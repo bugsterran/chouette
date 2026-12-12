@@ -489,6 +489,27 @@ def _use_rate(use):
     return creq, burn, rpm
 
 
+_TAIL_N0 = 400_000
+_TAIL_MAX = 6_400_000
+_ASSIST_RE = re.compile(r'"type":\s*"assistant"')
+
+
+def _tail_rows(fp):
+    """Tail rows that hold at least one assistant line (sid/model/ctx), widened x4 up to _TAIL_MAX.
+    ⚠A single tool result bigger than the window left zero complete lines: the row lost sid, model and ctx («?»)."""
+    n = _TAIL_N0
+    while True:
+        rows = _tail_lines(fp, nbytes=n, limit=600)
+        if n >= _TAIL_MAX or any(_ASSIST_RE.search(l) for l in rows):
+            return rows
+        try:
+            if os.path.getsize(fp) <= n:
+                return rows
+        except OSError:
+            return rows
+        n *= 4
+
+
 def _parse_transcript(fp):
     """Extract **metadata only** from the transcript tail (conversation is not copied). This result is the unit stored in the cache.
 
@@ -496,7 +517,7 @@ def _parse_transcript(fp):
       silently diverged, and it did — the cache path called `_ctx_window(None, …)`, so
       **only cache-hit sessions got no %.** Now the cache holds this parse result, and row assembly happens
       in **one place**, `_session_row()` (no spot left for the same bug to recur)."""
-    rows = _tail_lines(fp, nbytes=400_000, limit=600)   # background decisions share this tail (no duplicate reads)
+    rows = _tail_rows(fp)   # background decisions share this tail (no duplicate reads)
     # ★What is **running now** — tools called whose results have not arrived yet
     #   (running background tasks and subagent counts).
     #   Match `tool_use.id` against `tool_result.tool_use_id` — unmatched means still running.

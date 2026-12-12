@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Sessions: state, subagents, external CLIs
 
+- ⚠**A record bigger than the 400 KB parse tail emptied the row** (`parse._tail_rows`).
+  - Cause: `_tail_lines` drops the cut first line; a last tool result over 400 KB left zero complete lines, so sid, model and ctx were empty and the row showed «?».
+  - ⇒ re-read with the window x4 (400 KB → 1.6 MB → 6.4 MB cap) until the rows hold an assistant line or cover the file. Test `tests/test_parse_tail_widen.py`.
+  - ⚠The `type` key sits after `message` in Claude Code lines: search the whole line, not a prefix.
+
 - ⚠**«Compacts in ~N turns» counts API responses, not prompts** (`compact_eta.ctx_turns` · `row_eta`).
   - Cause: ctx grows per assistant response (one `message.id`, several lines); one human prompt can drive dozens, so N is in responses.
   - ⇒ one sample per message.id on the main thread (no `isSidechain`, no zero usage); the series is cut at a `compact_boundary` line or where a newer ctx is below 70% (`ETA_DROP`) of the older one. Test `tests/test_compact_eta.py`.
