@@ -17,7 +17,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const T = s => s;
 const TV = o => o.msg.replace(/\{(\w+)\}/g, (_, k) => o.vars[k]);
 """
-FNS = "\n".join(js_fn(n) for n in ("sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls")) + "\n"
+FNS = "\n".join(js_fn(n) for n in ("sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls", "sstSesLen")) + "\n"
 FULL = {"model": "opus-5", "ctx": 412000, "win": 1000000, "rsn": {"effort": "high", "think": True, "min": 38}}
 TAIL = " · as of the last response (cache read + write + input) · drops via auto-compaction when it hits the window"
 
@@ -89,6 +89,11 @@ class SessStripJs(unittest.TestCase):
         rows = [dict(FULL, rsn={"min": m}) for m in (0, 59, 60, 119, 120, 600)]
         cls = [[c for s in segs(h) if "sst-se" in s[0] for c in s[0] if c.startswith("s-")] for h in strips(rows)]
         self.assertEqual(cls, [["s-ok"], ["s-ok"], ["s-mid"], ["s-mid"], ["s-hot"], ["s-hot"]])
+
+    def test_R3_long_session_reads_hours_then_days(self):
+        # under 120 min stays «Nm»; a resumed session spanning days reads «XhYm» then «XdYh»
+        got = run("[0, 119, 120, 1439, 1440, 7602].map(sstSesLen)")
+        self.assertEqual(got, ["0m", "119m", "2h0m", "23h59m", "1d0h", "5d6h"])
 
     def test_R3_bar_ten_cells(self):
         self.assertEqual(run("[0, 4, 5, 50, 100, 130].map(sstBar)"),

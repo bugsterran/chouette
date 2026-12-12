@@ -116,6 +116,8 @@ function ctxCls(pct){ return pct ? (pct>=85 ? ' hot' : (pct>=60 ? ' mid' : (pct>
 function sstBar(pct){ const n = Math.max(0, Math.min(10, Math.round(pct/10))); return '['+'#'.repeat(n)+'-'.repeat(10-n)+']'; }
 // Session age colour: under 60 min ok · 60-119 mid · 120+ hot.
 function sstSesCls(m){ return m >= 120 ? 's-hot' : (m >= 60 ? 's-mid' : 's-ok'); }
+// A resumed session can span days: from 120 min the length reads «XhYm», from a day «XdYh» (the tooltip keeps exact minutes).
+function sstSesLen(m){ return m < 120 ? m+'m' : (m < 1440 ? Math.floor(m/60)+'h'+(m%60)+'m' : Math.floor(m/1440)+'d'+Math.floor(m%1440/60)+'h'); }
 // Context segment [class, keep, label, title] or null when there is no context reading (external rows send ctx 0).
 function sstCtx(x){
   // ★The ceiling is **the model window**, not ours (1m sessions ~1M · 200k models ~200k). Reaching it, the harness
@@ -150,7 +152,7 @@ function sessStrip(x){
   if(x.model) seg.push(['sst-md', 1, esc(x.model), '']);
   if(r.think === true) seg.push(['sst-th', 0, 'thinking', T('Extended thinking was on in the latest turn')]);
   if(typeof r.effort === 'string' && r.effort) seg.push(['sst-ef', 0, 'effort:'+esc(r.effort), T('Reasoning effort of the latest turn')]);
-  if(Number.isInteger(r.min) && r.min >= 0) seg.push(['sst-se '+sstSesCls(r.min), 0, 'session:'+r.min+'m',
+  if(Number.isInteger(r.min) && r.min >= 0) seg.push(['sst-se '+sstSesCls(r.min), 0, 'session:'+sstSesLen(r.min),
     TV({msg: 'Session running for {n} min (green under 60 · yellow 60-119 · red from 120)', vars: {n: r.min}})]);
   const cx = sstCtx(x);
   if(cx) seg.push(cx);
