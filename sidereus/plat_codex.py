@@ -3,7 +3,7 @@
 The generic code (sidereus/ext.py, timeline.py, history.py) reads this module through `ext.PLAT_MODS`.
 Formats: Codex CLI 0.156.1 (source tag rust-v0.156.1) — hooks.json events, rollout JSONL
 `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<ts>-<uuid>.jsonl` (+ `archived_sessions/`).
-⚠Metadata only: timestamps, ids, cwd, model, token counts, rate-limit numbers. Message text
+⚠Metadata only: timestamps, ids, cwd, model, reasoning_effort, token counts, rate-limit numbers. Message text
 (response_item, user prompts, tool input/output, last_assistant_message) is never read into a result.
 ⚠Codex tokens/cost never enter Claude's 5h/7d/cost totals — they stay in the ext store like Gemini's.
 """
@@ -114,13 +114,24 @@ def _parent_thread(p):
     return next((c for c in cands if isinstance(c, str) and _SID_CH.fullmatch(c)), "")
 
 
+# Line timestamp read from the head of a skipped line (RolloutLine serialises `timestamp` first), never its payload.
+_LINE_TS = re.compile(rb'^\s*\{\s*"timestamp"\s*:\s*"([^"\\]{1,40})"')
+
+
+def _level(v):
+    return v[:20] if isinstance(v, str) and v else None
+
+
 def read(path):
-    """One rollout file -> {head, msgs, acts, rate}. msgs: key -> per-request tuple; acts: key -> ts."""
+    """One rollout file -> {head, msgs, acts, rate, model, meta}. msgs: key -> per-request tuple; acts: key -> ts."""
     head, msgs, acts, rate = {}, {}, {}, None
-    model, prev = "", None
+    model, prev, effort, first, last = "", None, None, None, None
     try:
         with open(path, "rb") as f:
             for i, ln in enumerate(f):
+                m = _LINE_TS.match(ln, 0, 160)
+                if m:
+                    first, last = first or m.group(1), m.group(1)
                 if not any(w in ln for w in _WANT):
                     continue
                 try:
@@ -142,6 +153,10 @@ def read(path):
                 elif typ == "turn_context":
                     # ★session_meta has no model; it is per turn and can change.
                     model = str(p.get("model") or model)[:40]
+                    # R2: newest turn wins, a null effort included (-> None).
+                    cm = p.get("collaboration_mode")
+                    st = cm.get("settings") if isinstance(cm, dict) else None
+                    effort = _level(st.get("reasoning_effort") if isinstance(st, dict) else None)
                     if t:
                         acts["t%d" % i] = t
                 elif typ == "event_msg" and p.get("type") == "token_count":
@@ -163,7 +178,10 @@ def read(path):
                         acts[k] = t
     except OSError:
         return None
-    return {"head": head, "msgs": msgs, "acts": acts, "rate": rate, "model": model}
+    # R3: t0 = session start (header), t1 = newest line. ⚠think stays None: rollouts carry no thinking marker read here.
+    ep = lambda b: iso_epoch(b.decode("ascii", "replace")) if b else 0.0
+    meta = {"effort": effort, "think": None, "t0": head.get("start") or ep(first), "t1": ep(last)}
+    return {"head": head, "msgs": msgs, "acts": acts, "rate": rate, "model": model, "meta": meta}
 
 
 SCAN_MAX = 256 << 20      # skip rollout files larger than this
@@ -213,6 +231,20 @@ def session_msgs(path):
         return None
     r = _read_cached(path, st)
     return dict(r["msgs"]) if r else None
+
+
+def session_meta(path):
+    """Optional adapter key: {effort, think, t0, t1} of one rollout from the cached read pass, or None."""
+    if not path_ok(path):
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    if st.st_size > SCAN_MAX:
+        return None
+    r = _read_cached(path, st)
+    return dict(r["meta"]) if r else None
 
 
 def codex_rollouts(since=0.0):

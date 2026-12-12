@@ -10,7 +10,10 @@ Contract (template: sidereus/plat_TEMPLATE.py.txt), measured against plat_gemini
   and `rate` ((ts, {primary/secondary: {pct, win, reset}, plan}) or None). A msg value is the 7-tuple
   (uncached in, out, cache, thought, ts, model, cost USD | None).
 - optional: LANE, RULE_FILE, harness_items, hook_settings/hook_gaps/used_since/HOOK_*, cost/PRICE_VER,
-  TAIL_READ, TIME_BUDGET_S (default AD_TIME_BUDGET_S).
+  TAIL_READ, TIME_BUDGET_S (default AD_TIME_BUDGET_S),
+  session_meta(path) -> {"effort": str | None, "think": bool | None, "t0": epoch, "t1": epoch} | None — the newest
+  turn's reasoning level and whether it thought (None = not recorded, never «off»), first/last record time; filled by
+  the same (size, mtime)-cached pass as scan, never a second read; `think` from presence only, never thinking text.
 ⚠Adapters read local record files only: no network, no writes, metadata only (never message or tool text).
 Owns `ADAPTERS` and `AD_*`.
 """

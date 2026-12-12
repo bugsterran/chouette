@@ -26,6 +26,11 @@
 
 모두 필수다. 선택 항목(`LANE`, `harness_items`, `TIME_BUDGET_S` …)은 `sidereus/adapter.py` 에 있다.
 
+선택 항목 `session_meta(path)` 는 세션 행의 `thinking | effort | session | ctx` 줄을 채운다:
+`{"effort": str 또는 None, "think": bool 또는 None, "t0": epoch, "t1": epoch}` 또는 None. `effort` 는 가장 최근 턴의
+추론 수준, `think` 는 생각했는지 여부, `t0`/`t1` 은 첫 기록과 마지막 기록 시각이다. None 은 기록 없음이고 그 칸을
+뺀다. `scan` 과 같은 캐시 패스에서 채우고 파일을 다시 읽지 않는다. ⚠`think` 는 있는지만 본다. 생각 본문은 읽지 않는다.
+
 - ⚠로컬 파일만 읽는다. 네트워크도 쓰기도 없다. 토큰과 비용은 Claude 합계에 넣지 않는다.
 - 예외를 내는 `scan` 은 `[]` 와 경고 하나가 되고, `TIME_BUDGET_S`(1초)보다 느리면 경고한다.
 

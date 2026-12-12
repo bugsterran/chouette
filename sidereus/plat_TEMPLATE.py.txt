@@ -45,6 +45,9 @@ def session_msgs(path):
 # ── optional ────────────────────────────────────────────────────────────────
 # TIME_BUDGET_S = 1.0                # scan() slower than this logs one warning
 # TAIL_READ = 8 << 20                # max bytes read per session_msgs() refresh
+# def session_meta(path): -> {"effort": str|None, "think": bool|None, "t0": epoch, "t1": epoch} or None
+#   newest turn's reasoning level, whether it thought (presence only, never the text), first/last record time;
+#   None = not recorded. Take it from scan()'s cached pass, never a second read of the file.
 # PRICE_VER = "YYYY-MM-DD"; def cost(model, ...) -> USD or None   (adapter-internal signature)
 # LANE = {native hook event: harness lane event or ""}; RULE_FILE = "<NAME>.md"
 # def harness_items(proj, top=""): -> harness rows (sidereus/harness_plat.py)

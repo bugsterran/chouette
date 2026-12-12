@@ -2,7 +2,8 @@
 
 Records: `<agent dir>/sessions/--<cwd>--/<timestamp>_<id>.jsonl` — line 1 is the `session` header (id, cwd, timestamp),
 then tree entries (`message`, `model_change`, `usage`, `compaction`, `branch_summary`, ...).
-⚠Metadata only: header id/cwd/timestamp, entry ids and times, provider/model, token counts, cost and tool names.
+⚠Metadata only: header id/cwd/timestamp, entry ids and times, provider/model, thinkingLevel, token counts, cost
+and tool names.
 Message content, tool output, thinking, summaries, session names and system sections are never read; of tool arguments
 only the `path` of edit/write calls is read (gitinfo session repos, file_owner ownership).
 ⚠No hooks yet: rows come from the files alone (ext_presence), so state is always unknown; a running `pi` process
@@ -84,6 +85,10 @@ def _cut(head):
     return iso_epoch(hts) if head.get("parentSession") and isinstance(hts, str) else 0.0
 
 
+def _lvl(v):
+    return v[:20] if isinstance(v, str) and v else None
+
+
 def _entry(o, s):
     """Fold one parsed line into state `s` (msgs, acts, tools, model)."""
     if not isinstance(o, dict):
@@ -92,8 +97,11 @@ def _entry(o, s):
     eid = eid[:64] if isinstance(eid, str) and eid else ""
     ets = iso_epoch(o.get("timestamp")) if isinstance(o.get("timestamp"), str) else 0.0
     old = bool(s["cut"] and ets and ets < s["cut"])      # copied parent entry: model tracking only
+    s["t1"] = max(s.get("t1") or 0.0, ets)                # R3: newest entry time
     if typ == "model_change":
         s["model"] = _pm(o.get("provider"), o.get("modelId")) or s["model"]
+    elif typ == "thinking_level_change":
+        s["lvl"] = _lvl(o.get("thinkingLevel")) or s.get("lvl")   # R2: newest level wins (copied ones too, like model)
     elif typ == "message":
         m = o.get("message")
         if not isinstance(m, dict):
@@ -108,6 +116,7 @@ def _entry(o, s):
         if role == "assistant":
             pm = _pm(m.get("provider"), m.get("model"))
             s["model"] = pm or s["model"]
+            s["lvl"] = _lvl(m.get("thinkingLevel")) or s.get("lvl")
             if eid and not old and isinstance(m.get("usage"), dict):
                 s["msgs"][eid] = _tuple(m["usage"], ts, pm or s["model"])
         elif role == "toolResult":
@@ -158,7 +167,7 @@ def _resume(path, st, prev):
                 f.seek(s["off"])
             else:
                 s = {"head": None, "cut": 0.0, "model": "", "msgs": {}, "acts": {}, "tools": [],
-                     "off": 0, "chk": b"", "ino": st.st_ino}
+                     "off": 0, "chk": b"", "ino": st.st_ino, "lvl": None, "t1": 0.0}
                 f.seek(0)                         # ⚠the _chk probe above moved the position
                 if st.st_size > SCAN_MAX:
                     ln = f.readline(HEAD_MAX)
@@ -347,6 +356,23 @@ def session_msgs(path):
         return None
     r = _parsed(path, st)
     return dict(r["msgs"]) if r else None
+
+
+def session_meta(path):
+    """Optional adapter key: {effort, think, t0, t1} from the cached pass, or None. R2: think = level is not "off";
+    no level entry -> effort and think None (unknown, not off). t0 = this file's own header (a fork's, not the parent's)."""
+    if not path_ok(path):
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    r = _parsed(path, st)
+    if not r:
+        return None
+    lvl, ts = r.get("lvl"), r["head"].get("timestamp")
+    t0 = iso_epoch(ts) if isinstance(ts, str) else 0.0
+    return {"effort": lvl, "think": None if lvl is None else lvl != "off", "t0": t0, "t1": max(r.get("t1") or 0.0, t0)}
 
 
 def who_5h(start, now):

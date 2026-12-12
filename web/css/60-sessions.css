@@ -24,7 +24,7 @@ h2.sesh{margin-top:13px;padding-top:11px;border-top:1px solid #1a1f28}
 .sxg .sxac{margin-left:8px}   /* nested action group: 6px gap + 8px = the 14px group gap */
 .sxtl{display:inline-flex;flex-wrap:nowrap;gap:6px;align-items:baseline;flex:0 0 auto}
 .sxid:has(> .sxtl){flex-basis:auto}   /* identity carrying the glued tail: no later chips to align */
-.sxd1 .sxus .sz,.sxd2 .sxus .sk,.sxd3 .sxus .sm{display:none}   /* 40ba SX_DROP order; nohk (.sz) in .sxid stays */
+.sxd1 .sxus .sz,.sxd2 .sxus .sk,.sxd3 .sxus .sstx{display:none}   /* 40ba SX_DROP order; nohk (.sz) in .sxid stays */
 .sxid{flex-wrap:nowrap}   /* ⚠never wraps inside: when the 45% cap is narrower than the chips, the name ellipsizes */
 .sx .sxid > .sp{flex:0 1 auto;min-width:96px;overflow:hidden;text-overflow:ellipsis}
 /* Worktree tag sits at the right end of the identity group: the group grows only when it carries one. */
@@ -56,13 +56,22 @@ h2.sesh{margin-top:13px;padding-top:11px;border-top:1px solid #1a1f28}
 /* ★4-step context color (requested 2026-08-19: green or blue when low) — the number already states the value,
    so color is **a peripheral-vision aid** (colorblind users still read the %). Absolute values (k) with unknown window get no color. */
 .sc{font-size:10px;color:#8b95a7;flex:0 0 auto}
-.sc.cool{color:#6fd39a}                  /* ~39%  headroom */
-.sc.ok{color:#8ab4ff}                    /* 40~59% normal */
-.sc.mid{color:#c9a24a}                   /* 60~84% caution */
-.sc.hot{color:#e0725f;font-weight:600}
+/* Session strip (40ba sessStrip): model | thinking | effort | session | ctx in one nowrap chip; colour per segment. */
+.sst > span{white-space:nowrap}
+.sst .sst-sp{color:#4a5462}
+.sst .sst-md{font-size:9.5px;color:#6b7688}
+.sst .sst-th{color:#8ab4ff}   /* ⚠palette accent only: the light-theme twin remaps it (00-core.js tone) */
+.sst .sst-se.s-ok{color:#6fd39a}         /* under 60 min */
+.sst .sst-se.s-mid{color:#c9a24a}        /* 60~119 min */
+.sst .sst-se.s-hot{color:#e0725f;font-weight:600}   /* 120 min and over */
+.sst .sst-cx{font-variant-numeric:tabular-nums}
+.sst .sst-cx.cool{color:#6fd39a}         /* ~39%  headroom (ctxCls) */
+.sst .sst-cx.ok{color:#8ab4ff}           /* 40~59% normal */
+.sst .sst-cx.mid{color:#c9a24a}          /* 60~84% caution */
+.sst .sst-cx.hot{color:#e0725f;font-weight:600}
 /* ★Estimated window (learned from another session of the same model) — dashed line marks **weak evidence**.
    Solid = the session proved it itself (observed >200k or its own auto-compaction). The tooltip states the evidence. */
-.sc.est{border-bottom:1px dotted #4a5462}
+.sst .sst-cx.est{border-bottom:1px dotted #4a5462}
 /* Compaction ETA (40ba sessUsage, «Compacts in ~N turns»); ⚠not in SX_DROP, so nowrap keeps it one chip. */
 .sce{font-size:10px;color:#8b95a7;flex:0 0 auto;white-space:nowrap}
 .sce.warn{color:#e0725f;font-weight:600}

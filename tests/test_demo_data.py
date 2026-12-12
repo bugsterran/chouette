@@ -68,8 +68,8 @@ class SameKeysAsRealBuilders(_Patch):
             # `plrun` too: the real _session_row adds it only when the session has pipeline runs
             # `acct`/`acctDir`: only on a row from a non-primary Claude root (sessions._row_acct)
             # `bgIdle`/`bgLong`: only when the session has idle / long-running background shells
-            # `cmpEta`: only when compact_eta.row_eta has an estimate
-            self.assertEqual(set(r) - {"team", "term", "plrun", "acct", "acctDir", "bgIdle", "bgLong", "cmpEta"}, real, r["id"])
+            # `cmpEta`: only when compact_eta.row_eta has an estimate; `rsn`: only when the latest turn recorded reasoning
+            self.assertEqual(set(r) - {"team", "term", "plrun", "acct", "acctDir", "bgIdle", "bgLong", "cmpEta", "rsn"}, real, r["id"])
 
     def test_cart_long_shell_merged_sig(self):
         w = self.world()
@@ -115,7 +115,8 @@ class SameKeysAsRealBuilders(_Patch):
         mine = [r for r in self.world().state()["sessions"] if r["plat"] == "pi"]
         self.assertEqual(len(mine), 1)
         # `credit` is added by plat_pi.credit only for pi on Anthropic OAuth; the demo row carries it for the chip.
-        self.assertEqual(set(mine[0]) - {"credit"}, set(real))
+        # `rsn` is present-only (the latest turn recorded reasoning), so the bare real row may lack it.
+        self.assertEqual(set(mine[0]) - {"credit", "rsn"}, set(real) - {"rsn"})
         self.assertEqual(set(mine[0]["credit"]), {"lastAt", "tok"})
         self.assertEqual(mine[0]["extOld"], "reload")
         self.assertEqual(dd.GEM_ROW["extOld"], "")

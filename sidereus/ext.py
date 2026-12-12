@@ -9,6 +9,7 @@ from sidereus.warn import warn_once
 from sidereus.bus import _load, codex_cursor, codex_id_ok, codex_ok_set
 from sidereus.ident import _proj_name, _sid8, mbox_codex, mbox_pi
 from sidereus.timefmt import iso_local
+from sidereus.sess_strip import strip_rsn
 from sidereus.adapter import adapter_scan
 from sidereus.gitinfo import cwd_git
 from sidereus.write_repos import row_wrepos
@@ -29,6 +30,25 @@ from sidereus.ext_life import ext_gone_check, ext_dismiss
 
 EXT_NAME = {m.KEY: m.NAME for m in PLAT_MODS.values()}
 ROLL_WIN_S = EXT_ENDED_KEEP_S   # 600 s: a Codex rollout written this recently, with no hook event, gets a row
+# Platforms whose record file carries reasoning metadata; ⚠Cursor and Copilot have none, so they never get `rsn`.
+RSN_PLATS = ("codex", "gemini", "pi")
+
+
+def ext_rsn(plat, mod, path):
+    """Row `rsn` from the adapter's optional `session_meta(path)`; None (key absent) when missing, refused or failing.
+    ⚠The path may come from a hook POST: only the adapter's own `path_ok` lets it through."""
+    fn, ok = getattr(mod, "session_meta", None), getattr(mod, "path_ok", None)
+    if plat not in RSN_PLATS or fn is None or ok is None or not path:
+        return None
+    try:
+        m = fn(path) if ok(path) else None
+    except Exception as e:                        # a bad record file costs only the strip, never the row
+        warn_once("ext-rsn:" + plat, "Could not build external session rows ({err})",
+                  vars={"err": type(e).__name__}, soft=True)
+        return None
+    if not isinstance(m, dict):
+        return None
+    return strip_rsn(m.get("effort"), m.get("think"), m.get("t0"), m.get("t1"))
 
 
 def ext_runs(parent=None):
@@ -198,6 +218,9 @@ def ext_rollout_rows(now=None):
             })
             row.update(cwd_git(cwd))              # branch · git · repos · wt, same as Claude rows (Branches picker)
             row["mbox"], row["mboxSrc"] = mbox_codex(cwd)
+            rsn = ext_rsn("codex", PLAT_MODS.get("codex"), c.get("path") or "")
+            if rsn:
+                row["rsn"] = rsn
             rows.append(row)
     except Exception as e:                        # the rest of the list must survive
         # Reuses the ext_rows template so no new I18N.ko entry is needed.
@@ -354,6 +377,9 @@ def ext_rows():
                 cr = plat_pi.credit(plat_pi.session_msgs(tpath))
                 if cr:
                     row["credit"] = cr
+            rsn = ext_rsn(plat, PLAT_MODS.get(plat), tpath)   # reasoning strip; Cursor/Copilot: not in RSN_PLATS
+            if rsn:
+                row["rsn"] = rsn
             plm = None if dead or v.get("goneWhy") else plm_of(sid, now)   # shell-marker [pl:] stage; added only when live, like Claude rows
             if plm and st in ("wait", "abort") and _stop_after(v, now - plm.get("age", 0)):
                 plm = None   # ⚠turn ended after the mark: a held (45-min) shell marker would keep the stage «running»

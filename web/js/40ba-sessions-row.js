@@ -1,16 +1,18 @@
 // Session identity row (split from 40b-sessions-list.js): lead cell + chip groups, group fit, chip builders.
 // R1/R2: identity-row groups get box-wide widths so each group starts at the same x on every row; R3: drop levels
-// (box .sxd1..3, 60-sessions.css) hide size · cost/tokens · model only when that makes every row fit one line;
+// (box .sxd1..3, 60-sessions.css) hide size · cost/tokens · the strip's thinking/effort/session only when that makes every row fit one line;
 // otherwise nothing hides and whole groups wrap.
 // ⚠Errors, diff, leftovers, context, pipeline, to-do and ↻ never hide; the name only ellipsizes.
-const SX_DROP = ['sz', 'sk', 'sm'];
+// ⚠sstx replaced sm: the model now sits in the strip (sessStrip) and stays at every width.
+const SX_DROP = ['sz', 'sk', 'sstx'];
 function sessFit(box){
   // Identity collapse levels (box classes, 60-sessions.css), cumulative: chips shrink to a floor · name floor 64px · folder chip hides.
   const SX_COLLAPSE = ['sxidc', 'sxidn', 'sxidh'];
+  const SX_DCLS = SX_DROP.map((_, i) => 'sxd' + (i + 1));   // drop-level box classes, one per SX_DROP entry
   // ⚠Refit on width change only: a group wrap changes the box height and would loop the observer.
   if(!box._sxro && window.ResizeObserver){ box._sxro = new ResizeObserver(() => { if(box.clientWidth !== box._sxw) sessFit(box); }); box._sxro.observe(box); }
   box._sxw = box.clientWidth;
-  box.classList.remove('sxd1', 'sxd2', 'sxd3', ...SX_COLLAPSE);
+  box.classList.remove(...SX_DCLS, ...SX_COLLAPSE);
   for(const v of ['--sxlead', '--sxidw', '--sxusw']) box.style.removeProperty(v);
   const rows = [...box.querySelectorAll('.sx')].filter(r => r.clientWidth);
   if(!rows.length) return;
@@ -37,7 +39,7 @@ function sessFit(box){
     // ⚠Line test, not equal tops: baseline-aligned groups with mixed font sizes sit at different offsetTop on one line.
     return [...r.querySelectorAll('.sxg')].every(g => t === null || !g.firstChild || g.offsetTop < t + id.offsetHeight); });
   const level = lv => {
-    box.classList.remove('sxd1', 'sxd2', 'sxd3');
+    box.classList.remove(...SX_DCLS);
     for(let i = 1; i <= lv; i++) box.classList.add('sxd' + i);   // cumulative: level n hides the first n of SX_DROP
     box.style.removeProperty('--sxusw');
     // ⚠Capped at the row: a min-width 1px over a narrow pinned row scrolled the whole column sideways.
@@ -87,35 +89,11 @@ function sessFolderChip(x, n){
   return '<span class=sfn title="'+esc(TV({msg: '{n} live sessions share this folder — this row is a separate session. Project cost and To-do are folder totals, not per session', vars: {n: n}}))
     +'">'+esc(TV({msg: '{n} in folder', vars: {n: n}}))+'</span>';
 }
-// Usage group: context · size · cost (or external-CLI tokens) · model.
+// Usage group: strip (model · reasoning · session age · context) · size · cost (or external-CLI tokens).
 function sessUsage(x){
-  // ★Context **uses no bar** — limits differ per model (1M/200k), so one bar would be false.
-  //   Only the number is colored: 600k+ caution · 850k+ warning (for 1M sessions). Values with unknown limits get no color.
-  // ★The ceiling is **the model window**, not ours (1m sessions ~1M · 200k models ~200k). Reaching it, the harness
-  //   auto-compacts and this number drops sharply — so we don't clamp and use the value as-is.
-  //   From 1000k it is shown in M (more digits made the row jitter).
-  // ★% is better (2026-08-19) — absolute values mean nothing without the model window (150k on a 200k model is nearly full).
-  //   Models with unknown windows get no %, only the absolute value. Reaching the window, auto-compaction drops this value sharply.
-  const k = x.ctx ? Math.round(x.ctx/1000) : 0;
-  // Uppercase K/M to match fmtTok («264M» · «1.7B») — one token notation across the UI.
-  const abs = k>=1000 ? (x.ctx/1e6).toFixed(2).replace(/0$/,'')+'M' : k+'K';
-  const pct = (x.win && x.ctx) ? Math.round(x.ctx/x.win*100) : 0;
-  const est = pct && x.winSrc === 'model';        // window learned from **another session of the same model** (estimate)
-  const ctxCls = (pct ? (pct>=85 ? ' hot' : (pct>=60 ? ' mid' : (pct>=40 ? ' ok' : ' cool'))) : '')
-    + (est ? ' est' : '');
-  const ctxLbl = pct ? pct+'%' : abs;
-  // ★Evidence goes in the tooltip — window detection is observational, and if "where does this % come from" can't be asked it can't be trusted.
-  const winLbl = x.win>=1000000 ? '1M' : Math.round(x.win/1000)+'K';
-  const basis = est
-    ? TV({msg: 'estimate — a {w} window was observed in {n} {m} sessions on this machine (auto-compaction point or over 200K). This session has not passed 200K yet, so it has not proven it itself',
-          vars: {w: winLbl, n: (x.winN||0), m: x.model || T('same-model')}})
-    : T('proven by this session — seen over 200K, or its own auto-compaction point');
-  const ctxTip = (pct ? abs+' / '+winLbl+T(' window · ')+basis
-                      : abs+T(' (window unknown — no auto-compaction seen for this model yet, so no %)'))
-    + T(' · as of the last response (cache read + write + input) · drops via auto-compaction when it hits the window');
-  const ctx = k ? '<span class="sc'+ctxCls+'" title="'+esc(ctxTip)+'">'+ctxLbl+'</span>' : '';
+  // ⚠Guarded: some tests load sessUsage without the strip helpers.
+  const strip = typeof sessStrip === 'function' ? sessStrip(x) : '';
   const eta = sessEtaHtml(x);
-  const model =x.model ? '<span class=sm>'+esc(x.model)+'</span>' : '';
   // ★Cost is **the project total** (ccusage doesn't give per-session). Two sessions of the same project
   //   show the same value, so the tooltip says so — read per session it would be false.
   const cost = x.cost ? '<span class=sk title="'+esc(TV({msg: '{n} project total cost {m} — a per-project total, not per session; subagents are counted separately', vars: {n: x.project, m: money(x.cost)}}))
@@ -130,7 +108,58 @@ function sessUsage(x){
   const c = (x.credit && typeof x.credit === 'object') ? x.credit : null;
   const cred = c ? '<span class=scr title="'+esc(T(c.roll ? 'Billed to extra usage (credits) — tokens in the rolling last 5h'
       : 'Billed to extra usage (credits) — tokens in the current 5h window'))+'">'+esc(T('Credits'))+' '+esc(fmtTok(+c.tok || 0))+'</span>' : '';
-  return ctx + eta + size + cost + extTokChip(x) + cred + model;
+  return strip + eta + size + cost + extTokChip(x) + cred;
+}
+// Context % colour, shared by the strip's ctx segment (and any other context % reading): hot ≥85 · mid ≥60 · ok ≥40 · cool.
+function ctxCls(pct){ return pct ? (pct>=85 ? ' hot' : (pct>=60 ? ' mid' : (pct>=40 ? ' ok' : ' cool'))) : ''; }
+// 10-cell context bar of the model-window %, clamped to 0..10 cells.
+function sstBar(pct){ const n = Math.max(0, Math.min(10, Math.round(pct/10))); return '['+'#'.repeat(n)+'-'.repeat(10-n)+']'; }
+// Session age colour: under 60 min ok · 60-119 mid · 120+ hot.
+function sstSesCls(m){ return m >= 120 ? 's-hot' : (m >= 60 ? 's-mid' : 's-ok'); }
+// Context segment [class, keep, label, title] or null when there is no context reading (external rows send ctx 0).
+function sstCtx(x){
+  // ★The ceiling is **the model window**, not ours (1m sessions ~1M · 200k models ~200k). Reaching it, the harness
+  //   auto-compacts and this number drops sharply — so we don't clamp and use the value as-is.
+  //   From 1000k it is shown in M (more digits made the row jitter).
+  // ★% is better (2026-08-19) — absolute values mean nothing without the model window (150k on a 200k model is nearly full).
+  //   Models with unknown windows get no % and no bar, only the absolute value (a bar over an unknown limit would be false).
+  const k = x.ctx ? Math.round(x.ctx/1000) : 0;
+  if(!k) return null;
+  // Uppercase K/M to match fmtTok («264M» · «1.7B») — one token notation across the UI.
+  const abs = k>=1000 ? (x.ctx/1e6).toFixed(2).replace(/0$/,'')+'M' : k+'K';
+  const pct = (x.win && x.ctx) ? Math.round(x.ctx/x.win*100) : 0;
+  const est = pct && x.winSrc === 'model';        // window learned from **another session of the same model** (estimate)
+  // ★Evidence goes in the tooltip — window detection is observational, and if "where does this % come from" can't be asked it can't be trusted.
+  const winLbl = x.win>=1000000 ? '1M' : Math.round(x.win/1000)+'K';
+  const basis = est
+    ? TV({msg: 'estimate — a {w} window was observed in {n} {m} sessions on this machine (auto-compaction point or over 200K). This session has not passed 200K yet, so it has not proven it itself',
+          vars: {w: winLbl, n: (x.winN||0), m: x.model || T('same-model')}})
+    : T('proven by this session — seen over 200K, or its own auto-compaction point');
+  const tip = (pct ? abs+' / '+winLbl+T(' window · ')+basis
+                   : abs+T(' (window unknown — no auto-compaction seen for this model yet, so no %)'))
+    + T(' · as of the last response (cache read + write + input) · drops via auto-compaction when it hits the window');
+  return ['sst-cx'+ctxCls(pct)+(est ? ' est' : ''), 1, 'ctx:'+(pct ? sstBar(pct)+pct+'%' : abs), tip];
+}
+// R1: one strip «model | thinking | effort:<lvl> | session:Nm | ctx:[####------]N%» (oh-my-claudecode HUD order) from
+// present-only keys: x.model and x.rsn {effort, think, min} (server contract). The tokens thinking/effort:/session:/ctx: are not translated.
+// ⚠R2: a missing value drops its segment and its separator — never an empty cell or «?».
+// ⚠Class sstx (SX_DROP) hides thinking/effort/session at narrow widths; model and ctx stay, joined by the one separator kept.
+function sessStrip(x){
+  const r = (x.rsn && typeof x.rsn === 'object') ? x.rsn : {};
+  const seg = [];
+  if(x.model) seg.push(['sst-md', 1, esc(x.model), '']);
+  if(r.think === true) seg.push(['sst-th', 0, 'thinking', T('Extended thinking was on in the latest turn')]);
+  if(typeof r.effort === 'string' && r.effort) seg.push(['sst-ef', 0, 'effort:'+esc(r.effort), T('Reasoning effort of the latest turn')]);
+  if(Number.isInteger(r.min) && r.min >= 0) seg.push(['sst-se '+sstSesCls(r.min), 0, 'session:'+r.min+'m',
+    TV({msg: 'Session running for {n} min (green under 60 · yellow 60-119 · red from 120)', vars: {n: r.min}})]);
+  const cx = sstCtx(x);
+  if(cx) seg.push(cx);
+  if(!seg.length) return '';
+  // A separator stays at narrow widths only between two kept segments (model … ctx).
+  return '<span class="sc sst">' + seg.map((s, i) => {
+    const sep = i ? '<span class="sst-sp'+(s[1] && seg.slice(0, i).some(p => p[1]) ? '' : ' sstx')+'"> | </span>' : '';
+    return sep + '<span class="'+s[0]+(s[1] ? '' : ' sstx')+'"'+(s[3] ? ' title="'+esc(s[3])+'"' : '')+'>'+s[2]+'</span>';
+  }).join('') + '</span>';
 }
 // Compaction ETA: server sends cmpEta {n, pt, grow, k} only when it can predict; absent or n<1 = no chip (never a guess).
 // ⚠Class sce, never sc/sz/sk/sm: SX_DROP would hide it at narrow widths. warnOnly (worktree sub-lines): only n<=3.

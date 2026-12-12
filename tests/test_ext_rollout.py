@@ -91,7 +91,8 @@ class RolloutRows(unittest.TestCase):
         ext._ext[("codex", "other")] = {"cwd": "/w/x", "state": "think", "lastSeen": NOW, "firstSeen": NOW}
         hook = ext.ext_rows()[0]
         roll = ext.ext_rollout_rows(NOW)[0]
-        self.assertEqual(set(hook) - {"plm", "plrun"}, set(roll) - {"rollout"})
+        # `rsn` is present-only: the rollout row has a path for session_meta, this hook row has none.
+        self.assertEqual(set(hook) - {"plm", "plrun"}, set(roll) - {"rollout", "rsn"})
 
     def test_hook_entry_wins(self):
         self.rollout()

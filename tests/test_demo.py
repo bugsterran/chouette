@@ -70,7 +70,7 @@ class DemoTest(unittest.TestCase):
         self.assertEqual(set(st), STATE_KEYS)
         self.assertEqual(st["build"], "abc123def456")      # same as PAGE_BUILD, or the «new version» toast shows
         self.assertEqual([st[k] for k in ("saver", "saverView", "saverSwitch")], [None] * 3)   # saver hook is not shipped
-        self.assertEqual(len(st["sessions"]), 10)             # 6 Claude + Gemini + hook-fed pi + hook-less Cursor/Copilot
+        self.assertEqual(len(st["sessions"]), 11)             # 6 Claude + Gemini + hook-fed pi + hook-less Cursor/Copilot/Codex
         self.assertEqual([s["plat"] for s in st["sessions"]].count("gm"), 1)
         self.assertEqual(st["extUsage"]["gm"]["tok"], sum(st["extUsage"]["gm"][k] for k in ("in", "out", "cache", "thought")))
         self.assertEqual({s["state"] for s in st["sessions"]}, {"think", "tool", "ask", "wait", "done", "unknown"})
@@ -84,11 +84,27 @@ class DemoTest(unittest.TestCase):
 
     def test_hookless_cursor_copilot_rows_and_connect_chip(self):
         rows = {s["plat"]: s for s in self.get("/api/state", "since=0")["sessions"] if s.get("rollout")}
-        self.assertEqual(set(rows), {"cu", "cp"})
+        self.assertEqual(set(rows), {"cu", "cp", "cx"})
         self.assertEqual({r["state"] for r in rows.values()}, {"unknown"})
         self.assertTrue(all(r["cwd"].startswith("/home/demo/") for r in rows.values()))
         gem = next(s for s in self.get("/api/state", "since=0")["sessions"] if s["plat"] == "gm")
-        self.assertTrue(set(gem) - {"tok", "tokSplit", "estCost", "costMiss"} <= set(rows["cu"]))
+        self.assertTrue(set(gem) - {"tok", "tokSplit", "estCost", "costMiss", "rsn"} <= set(rows["cu"]))   # rsn: present-only
+
+    def test_reasoning_strip_examples_per_cli(self):
+        # R2 demo: one `rsn` example per CLI that records reasoning; Cursor/Copilot none; session minutes cover R3's 3 colours.
+        rows = self.get("/api/state", "since=0")["sessions"]
+        by = {}
+        for s in rows:
+            by.setdefault(s["plat"], []).append(s.get("rsn"))
+        self.assertEqual(by["cu"] + by["cp"], [None, None])
+        self.assertEqual(by["gm"], [{"think": True, "min": 41}])
+        self.assertEqual(by["pi"], [{"effort": "high", "think": True, "min": 96}])
+        self.assertEqual(by["cx"], [{"effort": "medium", "min": 27}])
+        mins = [r["min"] for r in by["cc"] if r]
+        self.assertTrue(any(m < 60 for m in mins) and any(60 <= m < 120 for m in mins) and any(m >= 120 for m in mins))
+        self.assertIn(None, by["cc"])   # one Claude row without the key (R2: no segment)
+        for r in filter(None, sum(by.values(), [])):
+            self.assertTrue(set(r) <= {"effort", "think", "min"} and r, r)   # present-only keys, never empty
         out = self.get("/api/hooks/connect")
         self.assertTrue(out["ok"])
         self.assertEqual([(x["plat"], x["state"], x["can"]) for x in out["plats"]],

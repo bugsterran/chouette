@@ -82,6 +82,18 @@ class SessionRowKeys(_Patch):
         self.assertEqual(r["targ"], "Fix the parser")
         self.assertNotIn("SECRET-7f3a", json.dumps(r, ensure_ascii=False))
 
+    def test_reasoning_strip_carries_no_body(self):
+        # R4: rsn reads the `effort` key and thinking block TYPES only — bodies inside them never reach the row.
+        ss = sidereus("sess_strip")
+        self.patch(ss, "head_ts", lambda fp: parse.iso_epoch(T0) - 600)
+        line = json.loads(_asst({"type": "thinking", "thinking": SECRET, "signature": SECRET},
+                                {"type": "redacted_thinking", "data": SECRET},
+                                {"type": "text", "text": SECRET + " reply"}))
+        line["effort"] = "high"
+        _p, r = self.row([_user(SECRET + " please"), json.dumps(line)])
+        self.assertEqual(r.get("rsn"), {"effort": "high", "think": True, "min": 10})   # R1-R3: strip present
+        self.assertNotIn("SECRET-7f3a", json.dumps(r, ensure_ascii=False))
+
 
 class AgentLastIsToolName(unittest.TestCase):
     def setUp(self):

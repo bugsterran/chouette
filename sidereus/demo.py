@@ -14,7 +14,7 @@ import threading
 import time
 
 # ⚠Fixtures, helpers and the tab payload builders (_WorldPanels) live in sidereus/demo_data.py; re-exported here
-from sidereus.demo_data import (CP_ROW, CU_ROW, CX, DEMO_TODO, GEM_ROW, H, MSG_FIRST, MSG_RANGE_MAX, hooks_connect_dry, REPOS, SEED,  # noqa: F401
+from sidereus.demo_data import (CP_ROW, CU_ROW, CX, CX_ROW, DEMO_RSN, DEMO_TODO, GEM_ROW, H, MSG_FIRST, MSG_RANGE_MAX, hooks_connect_dry, REPOS, SEED,  # noqa: F401
                              _WorldPanels, _hex, _iso, _local_iso, _uuid)
 from sidereus.demo_git import _WorldGit   # branch tab + rail payloads (split out of demo_data)
 from sidereus.demo_retro import _WorldRetro   # retro tab payload (split out of demo_data)
@@ -367,6 +367,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                 "mbox": s["mbox"], "mboxSrc": "identity", "cost": s["cost"], "ctx": s["ctx"],
                 "model": s["model"], "win": s["win"], "winSrc": "model", "winN": 0,
                 **({"cmpEta": DEMO_ETA[s["k"]]} if s["k"] in DEMO_ETA else {}),   # compact_eta.row_eta shape
+                **({"rsn": DEMO_RSN[s["k"]]} if s["k"] in DEMO_RSN else {}),   # present-only reasoning strip key
                 "git": {"web": "~4", "cart": "~2", "inv": "~1"}.get(s["k"], ""), "wreck": 0,
                 **({"bgIdle": CART_BG_IDLE} if s["k"] == "cart" else {}),   # sessions.py shape: one shell quiet 25 min
                 **({"bgLong": CART_BG_LONG} if s["k"] == "cart" else {}),
@@ -377,12 +378,13 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                 "term": None if s["state"] == "done" else {"app": "iterm", "tty": "ttys%03d" % (i + 1)},
                 # two sessions from an extra Claude root (sessions._row_acct shape)
                 **({"acct": "work", "acctDir": "/home/demo/.claude-work"} if s["k"] in ("docs", "search") else {})}))
-        sessions.append(dict(GEM_ROW, cwd=REPOS["docs-site"][0], ageSec=140))   # one external CLI (Gemini) row
+        sessions.append(dict(GEM_ROW, cwd=REPOS["docs-site"][0], ageSec=140, rsn=DEMO_RSN["gm"]))   # one external CLI (Gemini) row
         sessions.append(dict(CU_ROW, cwd=REPOS["acme-web"][0], ageSec=310))   # hook-less Cursor / Copilot rows
         # hook-fed pi row, «Old extension»; on Anthropic OAuth its spend is billed as credits (plat_pi.credit shape),
         # set here and not on PI_ROW so the shared row keeps the ext_rows key set
-        sessions.append(dict(PI_ROW, cwd=REPOS["acme-web"][0], ageSec=45, credit=PI_CREDIT(now)))
+        sessions.append(dict(PI_ROW, cwd=REPOS["acme-web"][0], ageSec=45, credit=PI_CREDIT(now), rsn=DEMO_RSN["pi"]))
         sessions.append(dict(CP_ROW, cwd=REPOS["billing-api"][0], ageSec=520))
+        sessions.append(dict(CX_ROW, cwd=REPOS["billing-api"][0], ageSec=31 * 60, rsn=DEMO_RSN["cx"]))   # hook-less Codex row (timeline CX)
         acks = {}
         names = [s["mbox"] for s in self.sess]
         for m in self.msgs:

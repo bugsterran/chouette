@@ -3,7 +3,8 @@ import json
 import os
 import re
 from sidereus.transcript import (_human_text, _line_ts, _noise_user, _reply_summary, _tail_lines,
-    _tool_target)
+    _tool_target, iso_epoch)
+from sidereus import sess_strip   # module access: tests patch `sess_strip.head_ts`
 from sidereus.ident import _cwd_from_slug
 from sidereus.bgtasks import _running_bg
 from sidereus.compact_eta import ctx_turns
@@ -409,7 +410,47 @@ def _scan_tail(rows):
             break
     return {"cwd": cwd, "branch": branch, "sid": sid, "tool": tool, "targ": targ, "kind": kind, "ctx": ctx,
             "model": model, "task": task, "actAt": act_at, "humanAt": human_at, "tailAt": tail_at,
-            "use": use, "shp": shp}
+            "use": use, "shp": shp, "askIds": ask_ids}
+
+
+_THINK_TYPES = ("thinking", "redacted_thinking")
+
+
+def _turn_rsn(rows, ask_ids):
+    """(effort, think, t1) for row `rsn`, newest first: effort = newest str top-level `effort` of an assistant line;
+    think = True when an assistant line newer than the newest human prompt holds a thinking block; t1 = newest stamp.
+    ⛔Block TYPES only — thinking/text bodies are never read or kept."""
+    effort = t1 = None
+    think, human = None, False
+    for line in reversed(rows):
+        open_k = not human and think is None
+        if t1 is not None and effort is not None and not open_k:
+            break
+        need_t = t1 is None and '"timestamp"' in line
+        need_e = effort is None and '"effort"' in line
+        need_k = open_k and ('"thinking"' in line or '"redacted_thinking"' in line)
+        need_h = open_k and ('"user"' in line or '"humanTurn"' in line)
+        if not (need_t or need_e or need_k or need_h):
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(d, dict):
+            continue
+        if need_t:
+            t1 = iso_epoch(d.get("timestamp"), None) if d.get("timestamp") else None
+        asst = d.get("type") == "assistant"
+        if need_e and asst and isinstance(d.get("effort"), str):
+            effort = d["effort"]
+        if need_k and asst:
+            c = (d.get("message") or {}).get("content")
+            if isinstance(c, list) and any(isinstance(x, dict) and x.get("type") in _THINK_TYPES for x in c):
+                think = True
+        # ⚠Stop thinking at the newest human prompt: an older turn's thinking says nothing about the current one.
+        if need_h and _human_line(d, ask_ids):
+            human = True
+    return effort, think, t1
 
 
 def _ask_pending(rows, shp):
@@ -470,7 +511,9 @@ def _parse_transcript(fp):
     creq, burn, rpm = _use_rate(t["use"])
     # ⚠no human line in the tail is not «no reply»: look past the tail (memoised, appended bytes only)
     human_at = t["humanAt"] or _human_deep(fp)
-    return {"actAt": t["actAt"], "humanAt": human_at, "tailAt": t["tailAt"], "creq": int(creq), "burn": int(burn), "rpm": rpm,
+    eff, think, t1 = _turn_rsn(rows, t["askIds"])   # reasoning strip (R1-R3): metadata keys and block types only
+    rsn = sess_strip.strip_rsn(eff, think, sess_strip.head_ts(fp) if t1 else None, t1)
+    return {"rsn": rsn,"actAt": t["actAt"], "humanAt": human_at, "tailAt": t["tailAt"], "creq": int(creq), "burn": int(burn), "rpm": rpm,
             "sid": t["sid"], "cwd": cwd, "branch": t["branch"], "tool": t["tool"], "targ": t["targ"],
             "kind": t["kind"], "ctx": t["ctx"], "ctxs": ctx_turns(rows, fp),   # per-response ctx since the last compaction (cmpEta)
             "sub": sub, "bgs": bgs, "mon": mon,

@@ -14,7 +14,7 @@ from sidereus import plat_copilot, plat_cursor, plat_pi
 from sidereus import ext_store   # module access: tests patch `ext_store._pid_start`
 from sidereus.ext_store import EXT_PLAT, EXT_EV_N, _ext, _ext_lock, _sid_ok, _tok_sum, ext_ended
 from sidereus import ext_side
-from sidereus.ext import ROLL_WIN_S, ext_work
+from sidereus.ext import ROLL_WIN_S, ext_rsn, ext_work
 from sidereus.adapter import adapter_scan
 from sidereus.gitinfo import cwd_git
 from sidereus.write_repos import row_wrepos
@@ -150,6 +150,9 @@ def _row(plat, c, now):
         cr = plat_pi.credit(c.get("msgs"))   # Anthropic OAuth spend; tok is filled by state._who_pi
         if cr:
             row["credit"] = cr
+        rsn = ext_rsn(plat, plat_pi, c.get("path") or "")   # reasoning strip; ⚠Cursor/Copilot rows never get one
+        if rsn:
+            row["rsn"] = rsn
     return row
 
 

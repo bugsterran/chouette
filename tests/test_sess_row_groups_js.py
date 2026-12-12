@@ -1,6 +1,6 @@
 """Session identity row groups (40ba sessIdRow): chips sit in [identity][usage][work][actions] groups (R1),
 usage/work are always emitted as placeholders (R2), «To-do n» never forms a group alone and sessFit drops only
-size · cost · model (R3). Pure functions under node with stubs."""
+size · cost · the strip's thinking/effort/session (R3). Pure functions under node with stubs."""
 import glob
 import json
 import os
@@ -28,7 +28,8 @@ function termBtnHtml(x){ return x.term ? '<button class="stm" data-term="s">›_
 function stodoChip(x){ return x.todo ? '<span class="stdc" data-todo="k">To-do 2</span>' : ''; }
 """
 FNS = "\n".join(js_fn(n) for n in ("sessIdRow", "sessGitChip", "sessUsage", "extTokChip", "sessWorkBadges",
-                                    "sessActs", "sessPlChip", "sessFit", "sessEtaHtml")) + "\n" + jconst("SX_DROP") + "\n"
+                                    "sessActs", "sessPlChip", "sessFit", "sessEtaHtml",
+                                    "sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls")) + "\n" + jconst("SX_DROP") + "\n"
 GROUPS = ("sxid", "sxus", "sxwk", "sxac")
 
 
@@ -74,7 +75,7 @@ class SessRowGroups(unittest.TestCase):
         h = run("console.log(JSON.stringify(sessIdRow(" + FULL + ")));")
         self.assertEqual(group_of(h, "class=sp"), "sxid")
         self.assertEqual(group_of(h, 'class="sg hit"'), "sxid")       # no-branch diff chip stays with identity
-        for c in ('class="sc', 'class="sz', "class=sk", "class=sm"):
+        for c in ('class="sc sst"', 'class="sst-md"', 'class="sz', "class=sk"):   # model sits in the strip
             self.assertEqual(group_of(h, c), "sxus", c)
         for c in ("class=se", "class=swr", 'class="spl splr"', 'class="stdc"'):
             self.assertEqual(group_of(h, c), "sxwk", c)
@@ -108,7 +109,7 @@ class SessRowGroups(unittest.TestCase):
             self.assertNotEqual(parents(h)["sxac"], "sxgs")              # never a top-level group that can wrap alone
 
     def test_r3_drop_order(self):
-        self.assertEqual(run("console.log(JSON.stringify(SX_DROP));"), ["sz", "sk", "sm"])
+        self.assertEqual(run("console.log(JSON.stringify(SX_DROP));"), ["sz", "sk", "sstx"])
 
 
 def fake(w, sp="null", sw=None, top=0):

@@ -53,6 +53,12 @@ def _nohook_row(plat, kind, sid, project, model, run):
 CU_ROW = _nohook_row("cu", "cursor", "5d2c8e14-7a3f-4b09-8e61-c4f0a2b9d375", "acme-web", "gpt-5", 12)
 CP_ROW = _nohook_row("cp", "copilot", "9a4f0b37-2e6d-4c18-b5a2-1f7e3c8d6b04", "billing-api", "claude-sonnet-4.5", 7)
 CP_ROW.update(tok=214_300, tokSplit={"in": 18_400, "out": 9_700, "cache": 186_200, "thought": 0})   # from its usage records
+# Row key `rsn` (present-only {effort, think, min}) per session key / CLI; added in state() so fixture key sets stay as ext_rows.
+# Session minutes cover all three colours (<60 · 60-119 · 120+); docs, Cursor and Copilot carry none (no strip segment).
+DEMO_RSN = {"web": {"effort": "high", "think": True, "min": 38}, "cart": {"effort": "medium", "min": 74},
+            "bill": {"think": True, "min": 152}, "inv": {"effort": "high", "think": True, "min": 131},
+            "search": {"effort": "low", "min": 12},
+            "gm": {"think": True, "min": 41}, "pi": {"effort": "high", "think": True, "min": 96}, "cx": {"effort": "medium", "min": 27}}
 # Demo GET /api/hooks/connect rows (hook_connect.listing() shape): Cursor/Copilot hooks missing, pi connected.
 HOOKS_CONNECT = [
     {"plat": "cursor", "name": "Cursor", "state": "missing", "file": "~/.cursor/hooks.json", "can": True, "why": "", "approve": ""},
@@ -80,10 +86,12 @@ def hooks_connect_dry(plat):
     return {"ok": True, "diff": "\n".join(diff) + "\n", "base": "", "adds": len(evs)}
 
 
-# Synthetic Codex CLI usage (timeline row + extUsage.cx with plan windows); no session row, so the drawer count stays 10.
+# Synthetic Codex CLI usage (timeline row + extUsage.cx with plan windows) and its hook-less session row (same sid).
 CX = {"sid": "3c9e5a71-8d20-4f6b-a1e4-7b0c2d9f5e38", "id": "3c9e5a71", "model": "gpt-5-codex",
       "tokSplit": {"in": 318_400, "out": 42_700, "cache": 1_106_200, "thought": 0}, "estCost": 0.87}
 CX["tok"] = sum(CX["tokSplit"].values())
+CX_ROW = _nohook_row("cx", "codex", CX["sid"], "billing-api", CX["model"], 27)
+CX_ROW.update(tok=CX["tok"], tokSplit=dict(CX["tokSplit"]), estCost=CX["estCost"])   # rollout token_count records
 DEMO_WT = {"web": [4, 1380], "cart": [2, 420], "bill": [3, 660]}   # session row `wt` = timeline._tl_sess_row
 # One `gemini -p` run launched from the billing session (ext-hooks/ask-gemini) — a timeline child row.
 GEM_CHILD = {"sid": "b41d7e09-2c6a-4f3e-8d15-9a0e6c3b7f24", "model": "gemini-2.5-flash", "tok": 48_200}

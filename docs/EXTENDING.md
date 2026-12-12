@@ -26,6 +26,12 @@ Reads another CLI's local record files for tokens, model and child runs; live st
 
 All required. Optional ones (`LANE`, `harness_items`, `TIME_BUDGET_S`, …) are listed in `sidereus/adapter.py`.
 
+Optional `session_meta(path)` feeds the session row's `thinking | effort | session | ctx` strip:
+`{"effort": str or None, "think": bool or None, "t0": epoch, "t1": epoch}` or None. `effort` is the newest turn's
+reasoning level, `think` whether it thought, `t0`/`t1` the first and last record time. None means not recorded and
+drops that cell. Fill it from the same cached pass as `scan`, never a second read. ⚠`think` comes from presence only;
+never read the thinking text.
+
 - ⚠Local files only: no network, no writes. Tokens and cost never count in Claude's totals.
 - A raising `scan` becomes `[]` plus a warning; one slower than `TIME_BUDGET_S` (1 s) warns.
 

@@ -40,7 +40,7 @@ class CreditChipJs(unittest.TestCase):
         self.assertNotIn("Credits", none)
 
     def test_R1_chip_in_usage_group(self):
-        self.assertTrue(re.search(r"extTokChip\(x\) \+ cred \+ model", js_all()))
+        self.assertTrue(re.search(r"extTokChip\(x\) \+ cred;", js_all()))   # last in usage; the model sits in the strip
         self.assertIn("'Credits': '크레딧'", js_all())
 
     def test_R1_chip_never_dropped(self):

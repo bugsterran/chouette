@@ -3,7 +3,8 @@
 The generic code (sidereus/ext.py, timeline.py, history.py) reads this module through `ext.PLAT_MODS`.
 Records: `~/.gemini/tmp/<name>/chats/session-*.jsonl` (header line, message lines, `$set` rewrites),
 project path from `tmp/<name>/.project_root` or `projects.json` (projectHash = sha256(path)).
-⚠Metadata only: header ids/times, project root path, and per-message id/timestamp/model/tokens (`_tok_msg`).
+⚠Metadata only: header ids/times, project root path, and per-message id/timestamp/model/tokens (`_tok_msg`);
+of `thoughts` only whether the newest reply has any (`_meta_msg`), never their text.
 ⚠Gemini tokens/cost never enter Claude's 5h/7d/cost totals — they stay in the ext store.
 """
 import json
@@ -162,8 +163,20 @@ _lock = threading.Lock()
 _cache = {}                  # path -> ((size, mtime, price ver), parsed)
 
 
+def _meta_msg(m, mt):
+    """Fold one message into mt = [think ts, think, newest ts]. R4: `thoughts` is checked by type and length only,
+    its items (subject/description text) are never read."""
+    if not isinstance(m, dict):
+        return
+    t = iso_epoch(m.get("timestamp"))
+    mt[2] = max(mt[2], t)
+    if m.get("type") == "gemini" and t >= mt[0]:      # R2: the newest gemini message decides; a `$set` repeat is the same
+        th = m.get("thoughts")
+        mt[0], mt[1] = t, isinstance(th, list) and len(th) > 0
+
+
 def read(path):
-    head, msgs, acts = {}, {}, {}
+    head, msgs, acts, mt = {}, {}, {}, [0.0, None, 0.0]
     try:
         with open(path, "rb") as f:
             for ln in f:
@@ -181,12 +194,16 @@ def read(path):
                     for m in st["messages"]:
                         _tok_msg(m, msgs)
                         _act_msg(m, acts)
+                        _meta_msg(m, mt)
                 else:
                     _tok_msg(o, msgs)
                     _act_msg(o, acts)
+                    _meta_msg(o, mt)
     except OSError:
         return None
-    return {"head": head, "msgs": msgs, "acts": acts}
+    # R3: t0 = header startTime, t1 = newest message time. Gemini records no effort level.
+    meta = {"effort": None, "think": mt[1], "t0": iso_epoch(head.get("startTime")), "t1": mt[2]}
+    return {"head": head, "msgs": msgs, "acts": acts, "meta": meta}
 
 
 def _roots(r):
@@ -226,6 +243,32 @@ def _parent(p):
     return "" if d == "chats" else d
 
 
+def _read_cached(p, st):
+    key = (st.st_size, st.st_mtime, PRICE_VER)
+    with _lock:
+        c = _cache.get(p)
+    if c and c[0] == key:
+        return c[1]
+    r = read(p)
+    with _lock:
+        _cache[p] = (key, r)
+    return r
+
+
+def session_meta(path):
+    """Optional adapter key: {effort, think, t0, t1} of one chat file from the cached scan pass, or None."""
+    if not path_ok(path):
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    if st.st_size > SCAN_MAX:
+        return None
+    r = _read_cached(path, st)
+    return dict(r["meta"]) if r else None
+
+
 def chats(since=0.0):
     """Gemini chat files modified since `since` → [{sid, path, cwd, project, start, kind, msgs, acts}],
     cached by (size, mtime). Subagent chats carry `parent` (parent sid) and kind "subagent"."""
@@ -239,15 +282,7 @@ def chats(since=0.0):
         if st.st_mtime < since or st.st_size > SCAN_MAX:
             continue
         seen.add(p)
-        key = (st.st_size, st.st_mtime, PRICE_VER)
-        with _lock:
-            c = _cache.get(p)
-        if c and c[0] == key:
-            r = c[1]
-        else:
-            r = read(p)
-            with _lock:
-                _cache[p] = (key, r)
+        r = _read_cached(p, st)
         if not r:
             continue
         par = _parent(p)
