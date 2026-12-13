@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A 60-day «fixed again» baseline read from evidence rows was always empty** (`pl_outcome._fx` · `_log` · `counts`).
+  - Cause: `hooks/ev_hook.py` and `scripts/evidence_rec.py` trim `evidence.jsonl` (all repos) to 200 rows past 400; ★2026-12-13 oldest row 9.95 days, 281 rows, while the ledger held 97 earlier `sidereus-change` runs. A 500-commit log cap also cut the earlier window (989 commits in 60 days).
+  - ⇒ `fx` counts ledger runs owning a code commit (runs whose 7 days elapsed); prev is unknown when the ledger's oldest row ends after now − 60 d; `OC_LOG_MAX` 1500; `counts()` clamps k ≤ n — k > n made the pooled share > 1 and `math.sqrt` raised ValueError.
+  - ⚠Never build a 60-day rate on `evidence.jsonl`. `log == []` is git answering «nothing landed», not a git miss; only `None` is. The «7» is also spelled in web `PLE_OC` and the ko dictionary. `tests/test_pl_outcome.py` `test_r1_r2_fx_windows_from_ledger` · `test_spawn_count_both_windows`.
 - **A run's 5th rest dropped its oldest gap** (hooks/pl_flow.py `GP_MAX` · `pl_runs.PLR_GP_MAX` · `pl_outcome.OC_GP_MAX`).
   - Cause: `gp` kept the newest 4, so the 5th rest of one run lost the oldest gap and run time counted those 6 h+ as work again.
   - ⇒ All three caps are 16; each gap is > `IDLE_S`, so an overflow needs > 4 idle days in one run.

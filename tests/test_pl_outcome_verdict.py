@@ -17,6 +17,14 @@ def oc(broke=0, runs=5, cur=(0, 10), prev=(0, 10)):
             "result": {"n": max(broke, 1), "broke": broke, "fixed": 0, "unchecked": 0, "partial": False, "list": []}}
 
 
+def rf(fix, prev, broke=0, runs=5, lb=((0, 10), (0, 10))):
+    """Raw outcome() with runs fixed again (k, n) in the last 30 days and the 30 days before (None = unknown, n 0)."""
+    o = oc(broke=broke, runs=runs, cur=lb[0], prev=lb[1])
+    prev = prev or (0, 0)
+    o["fx"] = {"cur": {"n": fix[1], "k": fix[0]}, "prev": {"n": prev[1], "k": prev[0]}}
+    return o
+
+
 class Verdict(unittest.TestCase):
     def test_r1_broke_first(self):
         self.assertEqual(OC.verdict(oc(broke=1, runs=3)), "pl_broke")
@@ -43,6 +51,34 @@ class Verdict(unittest.TestCase):
 
     def test_r1_missing_prev_is_not_zero(self):
         self.assertEqual(OC.verdict(oc(cur=(10, 10), prev=(0, 0))), "healthy")
+
+    def test_r2_refix_rise_boundary(self):
+        # same rise rule as loop-backs on the share of runs fixed again (fx): 0% pool -> the 5pp floor is the edge
+        self.assertEqual(OC.verdict(rf((40, 1000), (0, 1000))), "healthy")    # 4pp
+        self.assertEqual(OC.verdict(rf((50, 1000), (0, 1000))), "pl_refix")   # 5pp
+        self.assertEqual(OC.verdict(rf((17, 30), (12, 30))), "healthy")       # 17pp on 30 runs is noise
+        self.assertEqual(OC.verdict(rf((21, 30), (12, 30))), "pl_refix")
+
+    def test_r2_no_prev_is_not_refix(self):
+        self.assertEqual(OC.verdict(rf((10, 10), None)), "healthy")           # no earlier run: unknown, not a 0% baseline
+        self.assertEqual(OC.verdict(rf((0, 0), (0, 10))), "healthy")          # no current run
+        self.assertEqual(OC.counts(rf((10, 10), None))["fx"]["prev"], {"n": 0, "k": 0})
+        self.assertNotIn("fx", OC.counts(rf((0, 0), None)))                   # both unknown: absent, earlier body shape
+        self.assertNotIn("prev", OC.counts(rf((10, 10), (0, 10)))["result"])  # the baseline is fx, not a PASS window
+
+    def test_r2_order_broke_refix_too_few(self):
+        self.assertEqual(OC.verdict(rf((10, 10), (0, 10), broke=1)), "pl_broke")
+        self.assertEqual(OC.verdict(rf((10, 10), (0, 10), runs=3)), "pl_refix")
+        self.assertEqual(OC.verdict(rf((10, 10), (0, 10), lb=((10, 10), (0, 10)))), "pl_refix")
+
+    def test_r2_fixed_over_n_clamped(self):
+        # k > n would make the pooled share > 1 and sqrt of a negative raise ValueError
+        o = rf((20, 5), (9, 5))
+        o["result"].update(n=2, fixed=7)
+        self.assertEqual(OC.counts(o)["result"]["fixed"], 2)
+        self.assertEqual(OC.counts(o)["fx"], {"cur": {"n": 5, "k": 5}, "prev": {"n": 5, "k": 5}})
+        self.assertEqual(OC.verdict(o), "healthy")
+        self.assertEqual(OC.verdict(rf((20, 5), (0, 5))), "pl_refix")
 
     def test_r1_raw_and_counts_shapes_agree(self):
         for o in (oc(broke=1, runs=3), oc(runs=4), oc(cur=(15, 100)), oc()):
@@ -72,7 +108,7 @@ class Guides(unittest.TestCase):
 
     def test_r3_ids_load_en_and_ko(self):
         en, ko = VG.load("en"), VG.load("ko")
-        for vid, who in (("pl_broke", "ai"), ("pl_loopback", "ai"), ("pl_too_few", "owner")):
+        for vid, who in (("pl_broke", "ai"), ("pl_refix", "ai"), ("pl_loopback", "ai"), ("pl_too_few", "owner")):
             self.assertTrue(os.path.isfile(os.path.join(VG.VG_DIR, vid + ".ko.md")), vid)
             self.assertEqual(en[vid]["who"], who)
             self.assertEqual(ko[vid]["who"], who)

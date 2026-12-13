@@ -112,7 +112,7 @@ class TestShippedGuides(unittest.TestCase):
 
     def test_r3_ai_guides_and_bugfix_pipeline(self):
         en = VG.load("en")
-        self.assertEqual(sorted(k for k, g in en.items() if g["who"] == "ai"), ["pl_broke", "pl_loopback", "ref_missing", "refixed", "rule_big"])
+        self.assertEqual(sorted(k for k, g in en.items() if g["who"] == "ai"), ["pl_broke", "pl_loopback", "pl_refix", "ref_missing", "refixed", "rule_big"])
         self.assertEqual(en["refixed"]["pipeline"], "sidereus-bugfix")
         self.assertTrue(os.path.isfile(os.path.join(ROOT, ".claude", "pipelines", "sidereus-bugfix.json")))
 

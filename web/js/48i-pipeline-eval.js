@@ -86,7 +86,15 @@ function plEvalCi(ci){ return ci && ci.hi != null ? ' <span class=pleci title="'
 function plEvalAgree(a){ return a && a.n ? '<span class="pleag' + (a.k < a.n ? ' pleag-off' : '') + '">' + esc(TV({msg: '{k}/{n} agree', vars: {k: a.k | 0, n: a.n | 0}})) + '</span>' : ''; }
 // Server sentence templates (sidereus/pl_outcome.OC_SENT): msg = fixed English key, numbers are vars (never through T).
 const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'Procedure: {runs} runs, {jump} order violations blocked',
-  result: 'Result: {broke} of {n} passes broke later, fix followed {fixed}',
+  result: 'Result: {broke} of {n} passes broke later',
+  // Unchecked passes are unknown, not «not fixed»: their count by reason sits on the same line (uc only when unchecked > 0).
+  resultu: 'Result: {broke} of {n} passes broke later, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})',
+  // ⚠The «7» (days) is also spelled in pl_outcome.OC_SENT and the ko entries; change all three together. fx1 = Python key fx1.
+  fx: 'Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)',
+  fx1: 'Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data',
+  fxp: 'Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)',
+  // No pass in the window is unknown, never «0/0».
+  result0: 'Result: no pass checked yet', result0u: 'Result: no pass checked, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})',
   // Each % carries its k/n: a bare % hides how few runs it rests on (1/8 reads very differently from 100/800).
   lb: 'Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)', lb0: 'Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data',
   // No runs in the last 30 days is unknown, never «0% (0/0)» against the earlier window.
@@ -95,7 +103,8 @@ const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'P
 const plOcPct = c => c && c.n ? Math.round((c.k | 0) * 100 / c.n) : 0;
 // R4 verdict sentence per pl_outcome.OC_VERDICT id (fixed English keys); unknown/absent id = no line.
 const PLE_VD = { pl_broke: 'A pass from this pipeline broke later.', pl_too_few: 'Fewer than 5 runs in the last 30 days, too few to judge.',
-  pl_loopback: 'Review loop-backs rose sharply against the 30 days before.', healthy: 'No pass broke, enough runs, loop-backs steady.' };
+  pl_loopback: 'Review loop-backs rose sharply against the 30 days before.', pl_refix: 'Fixes after passes rose sharply against the 30 days before.',
+  healthy: 'No pass broke, enough runs, loop-backs steady.' };
 // Pure: first «Result layer» line; a non-healthy verdict carries 47g's «Next step» fold (same relay as the Harness report).
 function plEvalVerdict(o, name){
   const id = o && typeof o.verdict === 'string' && Object.prototype.hasOwnProperty.call(PLE_VD, o.verdict) ? o.verdict : '';
@@ -107,12 +116,20 @@ function plEvalVerdict(o, name){
 function plEvalOutcome(ev, name){
   const o = ev && ev.outcome;
   if(!o || !((o.result && o.result.n) || (o.proc && o.proc.runs))) return '';   // pl_outcome always sends outcome: hide it until there is data
-  const g = ev.graded || {}, p = o.proc || {}, r = o.result || {}, lb = o.lb || {}, cur = lb.cur || {}, prev = lb.prev || {};
+  const g = ev.graded || {}, p = o.proc || {}, r = o.result || {}, uc = r.uc;
+  const rv = {broke: r.broke | 0, n: r.n | 0}, n0 = !rv.n;
   const L = [TV({msg: PLE_OC.gate, vars: {g: g.n | 0, m: g.m | 0}}), TV({msg: PLE_OC.proc, vars: {runs: p.runs | 0, jump: p.jump | 0}}),
-    TV({msg: PLE_OC.result, vars: {broke: r.broke | 0, n: r.n | 0, fixed: r.fixed | 0}})];
-  const ck = Math.min(cur.k | 0, cur.n | 0), pk = Math.min(prev.k | 0, prev.n | 0);   // = pl_outcome.counts() clamp k <= n
-  if(prev.n && !cur.n) L.push(TV({msg: PLE_OC.lbp, vars: {prev: plOcPct(prev), pk: pk, pn: prev.n | 0}}));
-  else if(cur.n || prev.n) L.push(TV(prev.n ? {msg: PLE_OC.lb, vars: {cur: plOcPct(cur), prev: plOcPct(prev), ck: ck, cn: cur.n | 0, pk: pk, pn: prev.n | 0}} : {msg: PLE_OC.lb0, vars: {cur: plOcPct(cur), ck: ck, cn: cur.n | 0}}));   // no runs in either window: no line
+    uc && typeof uc === 'object' ? TV({msg: n0 ? PLE_OC.result0u : PLE_OC.resultu, vars: Object.assign(rv, {u: r.unchecked | 0, nc: uc.nocommit | 0, oh: uc.offlog | 0, ng: uc.git | 0})})
+      : n0 ? T(PLE_OC.result0) : TV({msg: PLE_OC.result, vars: rv})];
+  // Two-window trend line (fixed-again rate, review loop-backs): one choice rule for both; no runs in either window = no line.
+  const trend = (t, both, one, none) => {
+    if(!t || typeof t !== 'object') return;   // absent on older bodies: no line, never 0%
+    const cur = t.cur || {}, prev = t.prev || {}, ck = Math.min(cur.k | 0, cur.n | 0), pk = Math.min(prev.k | 0, prev.n | 0);   // = pl_outcome.counts() clamp k <= n
+    if(prev.n && !cur.n) L.push(TV({msg: none, vars: {prev: plOcPct(prev), pk: pk, pn: prev.n | 0}}));
+    else if(cur.n || prev.n) L.push(TV(prev.n ? {msg: both, vars: {cur: plOcPct(cur), prev: plOcPct(prev), ck: ck, cn: cur.n | 0, pk: pk, pn: prev.n | 0}} : {msg: one, vars: {cur: plOcPct(cur), ck: ck, cn: cur.n | 0}}));
+  };
+  trend(o.fx, PLE_OC.fx, PLE_OC.fx1, PLE_OC.fxp);
+  trend(o.lb || {}, PLE_OC.lb, PLE_OC.lb0, PLE_OC.lbp);
   const has = ev.rep && ev.rep.date, path = has ? String(ev.rep.path || '') : '';
   const rp = has ? TV({msg: PLE_OC.rep, vars: {date: String(ev.rep.date)}}) : T(PLE_OC.norep);
   // Path on its own line: inline after the label it broke at the date's hyphen («2026-10-|25.md»).

@@ -1,4 +1,5 @@
-"""Pipeline «Result layer»: per pipeline, did its PASSes hold, did a fix follow them, how often did review loop back.
+"""Pipeline «Result layer»: per pipeline, did its PASSes hold, how many runs were fixed again within 7 days and how
+often did review loop back (last 30 days vs the 30 days before).
 
 Sources: the run ledger `eval/<key>/runs.jsonl` (appended by hooks/pl_flow.py at every run end: titles, counts, hashes),
 evidence rows (harness_evidence) and read-only git. ⚠Metadata only: counts, stage titles, short shas and file names —
@@ -16,15 +17,18 @@ from sidereus import config, gitinfo, harness_evidence, harness_trail, pipeline_
 
 OC_DAY = 86400
 OC_WIN_S = 30 * OC_DAY         # «last 30 days» (PASSes, procedure, current loop-back window)
-OC_FIX_S = 14 * OC_DAY         # a commit this soon after a PASS touching its files = «fix followed»
+OC_FIX_S = 7 * OC_DAY          # a commit this soon after a PASS touching its files = «fixed again within 7 days»
 # a commit up to this long after a run ended still belongs to that run (orchestrator commits last); = harness_person
 # PS_GRACE_S. ★141 fix runs: first commit after run end within 60 s = 104, 300 s = 111, 900 s = 128, 1800 s = 137
 OC_FIX_GRACE_S = 900
 OC_NONCODE_DIRS = ("docs", "refactor", "tests", "test")
 OC_PRE_S, OC_POST_S = 5, 60    # PASS ↔ run window [t0-5, end+60], same as harness_flow
 OC_PASS_MAX = 30               # newest attributed PASSes examined
-OC_SPAWN_MAX = 2 + OC_PASS_MAX  # git per outcome(): rev-parse + log + one rev-list per resolved commit (states() has its own)
-OC_LOG_MAX = 500               # commits read by the one `log --name-only`
+# git per outcome(): rev-parse + log + one rev-list per resolved PASS commit + one per run of each fixed-again window
+OC_SPAWN_MAX = 2 + 3 * OC_PASS_MAX   # (states() has its own; _after memo shares PASS and run commits)
+# commits read by the one `log --name-only` over 61 days. ★2026-12-13 this repo: 989 commits in 60 days, 251 in 30 --
+# 500 cut the earlier window, so its PASSes read as «not in history»
+OC_LOG_MAX = 1500
 OC_FILES_MAX = 20              # file names kept per PASS in the report list
 OC_LEDGER_MAX = 2000           # = hooks/pl_flow.py OC_LEDGER_MAX (rows kept)
 OC_LEDGER_READ_MAX = 1024 * 1024
@@ -43,12 +47,21 @@ OC_SS_MAX = 32                 # stages kept per row / per «Stage cost» table
 OC_SENT = {
     "gate": "Gate: {g} of {m} gates confirmed able to fail",
     "proc": "Procedure: {runs} runs, {jump} order violations blocked",
-    "result": "Result: {broke} of {n} passes broke later, fix followed {fixed}",
+    "result": "Result: {broke} of {n} passes broke later",
+    "resultu": "Result: {broke} of {n} passes broke later, not checked {u} "
+               "(no commit {nc} · not in history {oh} · git did not answer {ng})",
+    # ⚠No checked pass is unknown, never «0/0» (= web PLE_OC result0/result0u)
+    "result0": "Result: no pass checked yet",
+    "result0u": "Result: no pass checked, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})",
     # ⚠Keyed twice: web PLE_OC.lb/lb0/lbp carry the same text (k/n beside each %: a bare % hides how few runs it rests on).
     "lb": "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
     "lb1": "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
     # ⚠No runs in the last 30 days is unknown, never «0% (0/0)» against the earlier window.
     "lbp": "Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
+    # ⚠Keyed twice: web PLE_OC.fx/fx1/fxp; the «7» (OC_FIX_S) is also spelled in the ko dictionary -- change all three.
+    "fx": "Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
+    "fx1": "Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
+    "fxp": "Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
     "rep": "Latest report {date} · {path}",
     "norep": "No report yet",
 }
@@ -61,6 +74,7 @@ OC_LB_RISE_SD = 2
 # ⚠pl_too_few spells OC_VERDICT_MIN_RUNS as «5» here, in PLE_VD and in the ko dictionary; change all three with it.
 OC_VERDICT = {
     "pl_broke": "A pass from this pipeline broke later.",
+    "pl_refix": "Fixes after passes rose sharply against the 30 days before.",
     "pl_too_few": "Fewer than 5 runs in the last 30 days, too few to judge.",
     "pl_loopback": "Review loop-backs rose sharply against the 30 days before.",
     "healthy": "No pass broke, enough runs, loop-backs steady.",
@@ -325,56 +339,91 @@ def _after(proj, sha, budget, memo):
     return out
 
 
-def _result(proj, rows, runs, now, git, every=None, fix=()):
-    """n = distinct commits the PASSes resolved to; unchecked = dirty PASSes with no landed commit plus commits git did
-    not answer for; partial = some git call failed or ran out of budget. `every` = ledger rows of all pipelines (commit
-    ownership), `fix` = bug-fix pipeline names: only a commit owned by a fix run can be «fix followed»."""
+def _groups(ps, log, uc):
+    """{resolved log index: [(pass, run row)]}: several PASSes on one commit are one entry. An unresolved PASS adds to
+    uc["nocommit"] (dirty: nothing landed in its run) or uc["offlog"] (clean: its head is not in the log read)."""
+    groups = {}
+    for p, w in ps:
+        i = _resolve(p, w["end"], log)
+        if i >= 0:
+            groups.setdefault(i, []).append((p, w))
+        else:
+            uc["nocommit" if p["dirty"] or not p["head"] else "offlog"] += 1
+    return groups
+
+
+def _fixed(log, i, g, aft, every, fix):
+    """Was commit log[i] (PASS group g) fixed again: a later descendant within OC_FIX_S, made by a fix run other than
+    the PASS's own, after that run ended, sharing a code file."""
+    code = set(f for f in log[i][2] if _code(f))
+    ts = max(p["ts"] for p, _w in g)
+    own = set(id(w) for _p, w in g)
+    floor = max(w["end"] for _p, w in g) + OC_POST_S
+    # ⚠any later commit sharing a file read as a fix (feature follow-ups, CHANGELOG): it counts only when a fix
+    # run made it, the run is not the PASS's own, and the overlap is on code files
+    # ⚠floor: a fix run nested in the PASS's own run and ending with it would otherwise own that run's last commit
+    return bool(code) and any(c[0] in aft and floor < c[1] and c[1] - ts <= OC_FIX_S and code & set(c[2])
+                              and _isfix(c[1], every, fix, own) for c in log[:i])
+
+
+def _result(proj, rows, runs, now, git, every, fix, lg):
+    """n = distinct commits the PASSes resolved to; unchecked = unresolved PASSes plus commits git did not answer for,
+    by reason in uc {nocommit, offlog, git}; partial = a git call failed or ran out of budget. `every` = all pipelines'
+    ledger rows (commit ownership), `fix` = bug-fix pipeline names, `lg` = (log, budget, memo) shared with _fx."""
     since = now - OC_WIN_S
-    every = runs if every is None else every
-    fix = set(fix or ())
     ps = _passes(rows, runs, since)
-    res = {"n": 0, "broke": 0, "fixed": 0, "unchecked": 0, "partial": False, "list": []}
+    uc = {"nocommit": 0, "offlog": 0, "git": 0}
+    res = {"n": 0, "broke": 0, "fixed": 0, "unchecked": 0, "partial": False, "list": [], "uc": uc}
     if not ps:
         return res
     st = {s["ts"]: s for s in harness_trail.states(rows, proj, since, git=git, only=set(p["ts"] for p, _e in ps))}
-    budget, memo = [OC_SPAWN_MAX], {}
-    log = _log(proj, since - OC_DAY, budget) if git else None
-    if not log:
-        res["unchecked"], res["partial"] = len(ps), bool(git)
+    log, budget, memo = lg
+    if log is None:   # ⚠[] is git answering «nothing landed» (a fact per PASS), not a git miss
+        res["unchecked"], res["partial"], uc["git"] = len(ps), bool(git), len(ps)
         return res
-    groups = {}   # resolved log index -> [(pass, run row)]: several PASSes on one commit are one entry
-    for p, w in ps:
-        i = _resolve(p, w["end"], log)
-        if i < 0:
-            res["unchecked"] += 1   # unresolved dirty PASS is a fact, not a git miss
-            continue
-        groups.setdefault(i, []).append((p, w))
+    groups = _groups(ps, log, uc)
+    res["unchecked"] = uc["nocommit"] + uc["offlog"]
     for i in sorted(groups, key=lambda j: -max(p["ts"] for p, _e in groups[j])):
         g = groups[i]
         aft = _after(proj, log[i][0], budget, memo)
         known = [st.get(p["ts"]) or {} for p, _w in g
                  if not ((st.get(p["ts"]) or {}).get("state") == "unchecked" and not p["dirty"])]
         if aft is None or not known:
-            res["unchecked"] += 1
-            res["partial"] = True
+            res["unchecked"], uc["git"], res["partial"] = res["unchecked"] + 1, uc["git"] + 1, True
             continue
-        sha, ct, files = log[i]
-        fs = set(files)
-        ts = max(p["ts"] for p, _w in g)
-        own = set(id(w) for _p, w in g)
-        floor = max(w["end"] for _p, w in g) + OC_POST_S
-        code = set(f for f in fs if _code(f))
-        # ⚠any later commit sharing a file read as a fix (feature follow-ups, CHANGELOG): it counts only when a fix
-        # run made it, the run is not the PASS's own, and the overlap is on code files
-        # ⚠floor: a fix run nested in the PASS's own run and ending with it would otherwise own that run's last commit
-        fixed = bool(code) and any(c[0] in aft and floor < c[1] and c[1] - ts <= OC_FIX_S and code & set(c[2])
-                                   and _isfix(c[1], every, fix, own) for c in log[:i])
+        fixed = _fixed(log, i, g, aft, every, fix)
         broke = any(h.get("state") in ("broke", "reverted", "gone") for h in known)
         res["n"] += 1
         res["broke"] += broke
         res["fixed"] += fixed
-        res["list"].append({"sha": sha[:12], "files": sorted(fs)[:OC_FILES_MAX], "broke": broke, "fixed": fixed})
+        res["list"].append({"sha": log[i][0][:12], "files": sorted(set(log[i][2]))[:OC_FILES_MAX], "broke": broke, "fixed": fixed})
     return res
+
+
+def _fx(proj, win, every, fix, lg):
+    """{n, k} over ledger runs `win`, ≤ OC_PASS_MAX newest: n = runs owning a code commit in the log (_owner, as _isfix)
+    whose rev-list answered, k = those with any owned code commit fixed again (_fixed).
+    ⚠From the ledger, not evidence.jsonl: the hooks trim evidence to ~10 days, too short for a 60-day baseline."""
+    out = {"n": 0, "k": 0}
+    log = lg[0]
+    if not log or not win:   # no log = unknown, n stays 0 (never «0 of n fixed»)
+        return out
+    tried = 0
+    for r in sorted(win, key=lambda x: -x["end"]):
+        own = [i for i, c in enumerate(log) if r["t0"] - OC_PRE_S <= c[1] <= r["end"] + OC_FIX_GRACE_S
+               and any(_code(f) for f in c[2]) and _owner(c[1], every) is r]
+        if not own:
+            continue
+        if tried >= OC_PASS_MAX:
+            break
+        tried += 1
+        # one rev-list per run: the oldest owned commit's descendants hold the fixes of its later ones too
+        aft = _after(proj, log[own[-1]][0], lg[1], lg[2])
+        if aft is None:   # unknown run is left out, never counted as «not fixed»
+            continue
+        out["n"] += 1
+        out["k"] += any(_fixed(log, i, [({"ts": log[i][1]}, r)], aft, every, fix) for i in own)
+    return out
 
 
 def _isfix(ct, every, fix, own):
@@ -383,13 +432,17 @@ def _isfix(ct, every, fix, own):
 
 
 def outcome(proj, name, review_titles, now=None, git=True, fix=(), tok_budget=None):
-    """{proc: {runs, jump}, lb: {cur: {n, k}, prev: {n, k}}, result: {n, broke, fixed, list: [{sha, files, broke, fixed}]}}.
+    """{proc: {runs, jump}, lb|fx: {cur: {n, k}, prev: {n, k}}, result: {n, broke, fixed, unchecked, partial,
+    uc: {nocommit, offlog, git}, list: [{sha, files, broke, fixed}]}}; fx = runs fixed again within OC_FIX_S.
     `fix` = bug-fix pipeline names (`pipeline.fix_pipes`), passed in: this core module must not import the pipeline feature.
     `tok_budget` = the pipeline's "budget.tok" (pipeline_schema.budget_tok), passed in for the same reason.
     ⚠`list` carries file names: the report writes it, the API body drops it (pl_eval_view)."""
     now = _now() if now is None else now
     key = repo_key(proj)
-    every = ledger(key, now - 2 * OC_WIN_S)
+    allr = ledger(key, 0)
+    # ⚠a ledger that starts inside the earlier window gives a partial baseline: prev fixed-again is unknown then
+    deep = bool(allr) and min(r["end"] for r in allr) <= now - 2 * OC_WIN_S
+    every = [r for r in allr if r["end"] >= now - 2 * OC_WIN_S]
     runs = [r for r in every if r["name"] == name]
     fix = sorted(set(f for f in fix or () if isinstance(f, str)))
     cur = [r for r in runs if r["end"] >= now - OC_WIN_S]
@@ -409,10 +462,16 @@ def outcome(proj, name, review_titles, now=None, git=True, fix=(), tok_budget=No
     ck = (os.path.realpath(proj), name, tuple(sorted(review)), head, rows[0]["ts"] if rows else 0, mt, int(now // 600), tuple(fix), tb)
     if head and ck in _OC_MEMO:
         return _OC_MEMO[ck]
+    budget, fsx = [OC_SPAWN_MAX], set(fix)
+    # one `git log` back to 61 days, shared by _result and _fx (no runs = nothing to attribute, no spawn)
+    lg = (_log(proj, now - 2 * OC_WIN_S - OC_DAY, budget) if head and runs else None, budget, {})
+    # fixed again: only runs whose 7-day window has elapsed; prev only when the ledger reaches back past its start
     out = {"proc": {"runs": len(cur), "jump": sum(r["dc"].get("jump", 0) for r in cur)},
            "lb": {"cur": _lb(cur, review), "prev": _lb(prev, review)},
-           "result": _result(proj, rows, cur + prev, now, bool(head), every, fix), "eff": stage_eff(cur),
+           "result": _result(proj, rows, cur + prev, now, bool(head), every, fsx, lg), "eff": stage_eff(cur),
            "cost": run_cost(cur, tb)}
+    out["fx"] = {"cur": _fx(proj, [r for r in cur if r["end"] <= now - OC_FIX_S], every, fsx, lg),
+                 "prev": _fx(proj, [r for r in prev if r["end"] > now - 2 * OC_WIN_S] if deep else [], every, fsx, lg)}
     if head:
         if len(_OC_MEMO) >= OC_CACHE_MAX:
             _OC_MEMO.clear()
@@ -429,10 +488,21 @@ def counts(oc):
     eff = {_title(t): {"n": _int(e.get("n")), "sec": _int(e.get("sec")), "tok": _tok(e.get("tok")), "tn": _int(e.get("tn"))}
            for t, e in list(ef.items())[:OC_SS_MAX] if _title(t) and isinstance(e, dict) and _int(e.get("n"))}
     nk = lambda d: {"n": _int((d or {}).get("n")), "k": min(_int((d or {}).get("k")), _int((d or {}).get("n")))}
+    n = _int(r.get("n"))
+    res = {"n": n, "broke": _int(r.get("broke")), "fixed": min(_int(r.get("fixed")), n),
+           "unchecked": _int(r.get("unchecked")), "partial": r.get("partial") is True}
+    u = r.get("uc")
+    # same rule; a body without uc keeps the plain line (unknown reasons are not zeros); clamped to sum <= unchecked
+    if res["unchecked"] and isinstance(u, dict):
+        left, res["uc"] = res["unchecked"], {}
+        for k in ("nocommit", "offlog", "git"):
+            res["uc"][k] = min(_int(u.get(k)), left)
+            left -= res["uc"][k]
+    fx = oc.get("fx") if isinstance(oc.get("fx"), dict) else {}
     out = {"proc": {"runs": _int(p.get("runs")), "jump": _int(p.get("jump"))},
-            "lb": {"cur": nk(lb.get("cur")), "prev": nk(lb.get("prev"))},
-            "result": {"n": _int(r.get("n")), "broke": _int(r.get("broke")), "fixed": _int(r.get("fixed")),
-                       "unchecked": _int(r.get("unchecked")), "partial": r.get("partial") is True}}
+           "lb": {"cur": nk(lb.get("cur")), "prev": nk(lb.get("prev"))}, "result": res}
+    if nk(fx.get("cur"))["n"] or nk(fx.get("prev"))["n"]:   # absent when both windows are unknown (earlier body shape)
+        out["fx"] = {"cur": nk(fx.get("cur")), "prev": nk(fx.get("prev"))}
     if eff:   # absent when empty: rows without per-stage data keep the earlier body shape
         out["eff"] = eff
     co = oc.get("cost") if isinstance(oc.get("cost"), dict) else {}
@@ -450,9 +520,13 @@ def counts(oc):
 
 
 def _verdict(c):
-    """R1 on a counts() body: first match of broke, too few runs, loop-back rise, else healthy."""
-    if c["result"]["broke"] >= 1:
+    """R1 on a counts() body: first match of broke, refix rise, too few runs, loop-back rise, else healthy."""
+    r = c["result"]
+    if r["broke"] >= 1:
         return "pl_broke"
+    cur, prv = (c.get("fx") or {"cur": {"n": 0}, "prev": {"n": 0}}).values()   # R2: same rise rule as loop-backs
+    if cur["n"] and prv["n"] and _pct(cur) - _pct(prv) >= lb_rise_pp(cur, prv):   # ⚠no earlier runs is unknown
+        return "pl_refix"
     if c["proc"]["runs"] < OC_VERDICT_MIN_RUNS:
         return "pl_too_few"
     cur, prev = c["lb"]["cur"], c["lb"]["prev"]
@@ -522,19 +596,25 @@ def _pct(nk):
     return int(nk["k"] * 100 / nk["n"] + 0.5) if nk["n"] else 0   # round half up, same as the panel's Math.round
 
 
+def _result_sent(r):
+    """«Result» line of a counts() result; with unchecked PASSes it names how many per reason (R3)."""
+    uc = r.get("uc")
+    if not uc:
+        return OC_SENT["result" if r["n"] else "result0"].format(**r)
+    return OC_SENT["resultu" if r["n"] else "result0u"].format(u=r["unchecked"], nc=uc["nocommit"], oh=uc["offlog"], ng=uc["git"], **r)
+
+
 def sentences(gate, oc, lang="en"):
-    """Result-layer fact sentences (OC_SENT, English) in panel order; the loop-back line is dropped with no runs at all.
+    """Result-layer fact sentences (OC_SENT, English) in panel order; fixed-again / loop-back lines drop with no runs.
     `lang` is reserved: the report is English, the panel translates the same keys through I18N."""
     g = gate if isinstance(gate, dict) else {}
     c = counts(oc) or counts({})
     out = [OC_SENT["gate"].format(g=_int(g.get("n")), m=_int(g.get("m"))),
            OC_SENT["proc"].format(**c["proc"]),
-           OC_SENT["result"].format(**c["result"])]
-    cur, prev = c["lb"]["cur"], c["lb"]["prev"]
-    if prev["n"] and not cur["n"]:
-        out.append(OC_SENT["lbp"].format(prev=_pct(prev), pk=prev["k"], pn=prev["n"]))
-    elif prev["n"]:
-        out.append(OC_SENT["lb"].format(cur=_pct(cur), prev=_pct(prev), ck=cur["k"], cn=cur["n"], pk=prev["k"], pn=prev["n"]))
-    elif cur["n"]:
-        out.append(OC_SENT["lb1"].format(cur=_pct(cur), ck=cur["k"], cn=cur["n"]))
+           _result_sent(c["result"])]
+    for key in ("fx", "lb")[0 if "fx" in c else 1:]:   # fixed-again line right after «Result»; none with no runs
+        cur, prev = c[key]["cur"], c[key]["prev"]
+        v = dict(cur=_pct(cur), prev=_pct(prev), ck=cur["k"], cn=cur["n"], pk=prev["k"], pn=prev["n"])
+        if prev["n"] or cur["n"]:
+            out.append(OC_SENT[key + ("p" if not cur["n"] else "" if prev["n"] else "1")].format(**v))
     return out

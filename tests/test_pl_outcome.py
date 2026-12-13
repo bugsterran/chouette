@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from tests._load import load, sidereus
 
@@ -222,17 +223,18 @@ class Outcome(unittest.TestCase):
         return OC.outcome(self.proj, N, ["review"], fix=self.fix)["result"]
 
     def test_fix_window_and_files(self):
-        """R1: a later commit counts only inside a fix run, within 14 days, sharing a file."""
+        """R1: a later commit counts only inside a fix run, within 7 days, sharing a file."""
         self.evidence((P, 0, "aaaaaaa", False))
-        base = [("b" * 40, int(P + 15 * D), ["b.py"]),   # day 15: too late
+        base = [("b" * 40, int(P + 8 * D), ["b.py"]),    # day 8: too late
                 ("c" * 40, int(P + 3 * D), ["c.py"]),     # untouched file
                 ("a" * 40, int(P - 30), ["a.py", "b.py"])] + FILL
-        self.ledger([BASE, fixrun(P + 15 * D), fixrun(P + 3 * D), fixrun(P + 13 * D)])
+        self.ledger([BASE, fixrun(P + 8 * D), fixrun(P + 3 * D), fixrun(P + 6 * D)])
         r = self.result(base)
         self.assertEqual((r["n"], r["broke"], r["fixed"]), (1, 0, 0))
         self.assertEqual(r["list"], [{"sha": "a" * 12, "files": ["a.py", "b.py"], "broke": False, "fixed": False}])
-        r = self.result([("d" * 40, int(P + 13 * D), ["a.py"])] + base)   # day 13 touching a.py
+        r = self.result([("d" * 40, int(P + 6 * D), ["a.py"])] + base)   # day 6 touching a.py
         self.assertEqual((r["n"], r["fixed"]), (1, 1))
+        self.assertEqual(OC.OC_FIX_S, 7 * D)
 
     def test_r1_non_fix_run_commit_not_a_fix(self):
         """R1: the same later commit made by a non-fix pipeline run (or no run at all) is not «fix followed»."""
@@ -491,8 +493,15 @@ class Outcome(unittest.TestCase):
         self.assertEqual(OC.counts(o)["eff"], {"impl": {"n": 3, "sec": 20, "tok": None, "tn": 0}})
         self.assertEqual(OC.sentences({"n": 2, "m": 3}, o), [
             "Gate: 2 of 3 gates confirmed able to fail", "Procedure: 8 runs, 1 order violations blocked",
-            "Result: 1 of 5 passes broke later, fix followed 2",
+            "Result: 1 of 5 passes broke later",
             "Review loop-backs: 13% of runs (1/8, last 30 days) vs 25% (3/12, 30 days before)"])   # R1: k/n per %; 12.5 rounds half up
+        o["fx"] = {"cur": {"n": 4, "k": 1}, "prev": {"n": 10, "k": 1}}   # R1: fixed-again line right after «Result»
+        self.assertEqual(OC.sentences(None, o)[3], "Fixed again within 7 days: 25% of runs (1/4, last 30 days) vs 10% (1/10, 30 days before)")
+        o["fx"]["prev"] = {"n": 0, "k": 0}
+        self.assertEqual(OC.sentences(None, o)[3], "Fixed again within 7 days: 25% of runs (1/4, last 30 days), no earlier data")
+        o["fx"] = {"cur": {"n": 0, "k": 0}, "prev": {"n": 10, "k": 1}}
+        self.assertEqual(OC.sentences(None, o)[3], "Fixed again within 7 days: no runs in the last 30 days vs 10% (1/10, 30 days before)")
+        del o["fx"]
         o["lb"]["prev"] = {"n": 0, "k": 0}
         self.assertEqual(OC.sentences(None, o)[-1], "Review loop-backs: 13% of runs (1/8, last 30 days), no earlier data")   # R2
         o["lb"]["cur"] = {"n": 0, "k": 0}
@@ -506,6 +515,105 @@ class Outcome(unittest.TestCase):
         self.assertEqual(last, "Review loop-backs: no runs in the last 30 days vs 25% (1/4, 30 days before)")
         self.assertNotIn("0%", last)
         self.assertNotIn("0/0", last)
+
+    def fx(self, commits):
+        self.git.commits = commits
+        OC._OC_MEMO.clear()
+        return OC.outcome(self.proj, N, ["review"], fix=self.fix)["fx"]
+
+    def test_r1_r2_fx_windows_from_ledger(self):
+        """R1/R2: fixed again counts ledger runs owning a code commit; a run younger than 7 days and a docs-only run are
+        out; the earlier window gives prev. No evidence rows at all: the hooks keep ~10 days of them."""
+        q, q2, y = P - 20 * D, P - 25 * D, self.now - 3 * D
+        deep = {"name": "other", "t0": P - 50 * D, "end": P - 50 * D}   # ledger reaches back past now - 60 d
+        doc = {"name": N, "t0": P + D, "end": P + D + 10}
+        runs = [deep, BASE, doc, {"name": N, "t0": q - 100, "end": q + 10}, {"name": N, "t0": q2 - 100, "end": q2 + 10},
+                {"name": N, "t0": y - 100, "end": y + 10}, fixrun(P + 3 * D), fixrun(q + 2 * D), fixrun(y + D)]
+        self.ledger(runs)
+        log = [("f" * 40, int(y + D), ["y.py"]), ("e" * 40, int(y + 5), ["y.py"]),       # young run: excluded
+               ("d" * 40, int(P + 3 * D), ["a.py"]), ("7" * 40, int(P + D + 5), ["docs/x.md"]),
+               ("a" * 40, int(P + 5), ["a.py"]), ("c" * 40, int(q + 2 * D), ["q.py"]),
+               ("b" * 40, int(q + 5), ["q.py"]), ("9" * 40, int(q2 + 5), ["r.py"])] + FILL
+        self.assertEqual(self.fx(log), {"cur": {"n": 1, "k": 1}, "prev": {"n": 2, "k": 1}})
+        self.ledger(runs[1:])   # oldest row inside the earlier window: a partial baseline is unknown, never 0%
+        self.assertEqual(self.fx(log), {"cur": {"n": 1, "k": 1}, "prev": {"n": 0, "k": 0}})
+        c = OC.counts(OC.outcome(self.proj, N, ["review"], fix=self.fix))
+        self.assertEqual(c["fx"]["prev"], {"n": 0, "k": 0})
+        self.assertNotIn("prev", c["result"])
+        log_arg = [a for a in self.git.calls if a[0] == "log"][-1]
+        self.assertIn("--since=@%d" % int(self.now - 2 * OC.OC_WIN_S - D), log_arg)   # one log covers both windows
+        self.assertEqual(OC.OC_LOG_MAX, 1500)
+
+    def test_r1_fx_own_run_commit_not_a_fix(self):
+        """R1: a fix pipeline's own later commit (inside its grace) is its work, not a fix again."""
+        self.fix = [N]
+        self.ledger([BASE])
+        log = [("d" * 40, int(P + 800), ["a.py"]), ("a" * 40, int(P + 5), ["a.py"])] + FILL
+        self.assertEqual(self.fx(log)["cur"], {"n": 1, "k": 0})
+        self.ledger([BASE, fixrun(P + 3 * D, name=N)])   # a later run of the same pipeline does count (and is a run too)
+        self.assertEqual(self.fx([("e" * 40, int(P + 3 * D), ["a.py"])] + log)["cur"], {"n": 2, "k": 1})
+
+    def test_r1_fx_git_miss_is_unknown(self):
+        self.ledger([BASE])
+        git = self.git
+        with mock.patch.object(OC, "_git", lambda repo, args: None if args[0] == "rev-list" else git(repo, args)):
+            self.assertEqual(self.fx([("a" * 40, int(P + 5), ["a.py"])] + FILL)["cur"], {"n": 0, "k": 0})
+
+    def test_r3_unchecked_reasons(self):
+        """R3: unchecked split into no commit (dirty, nothing landed) · not in history (clean head off the log) · git."""
+        self.ledger([BASE, {"name": N, "t0": P + 900, "end": P + 1100}, {"name": N, "t0": P + 1900, "end": P + 2100}])
+        self.evidence((P, 0, "aaaaaaa", False), (P + 1000, 0, "bbbbbbb", True), (P + 2000, 0, "7777777", False))
+        log = [("a" * 40, int(P - 30), ["a.py"])] + FILL
+        git = self.git
+        with mock.patch.object(OC, "_git", lambda repo, args: None if args[0] == "rev-list" else git(repo, args)):
+            r = self.result(log)
+        self.assertEqual((r["n"], r["unchecked"], r["partial"]), (0, 3, True))
+        self.assertEqual(r["uc"], {"nocommit": 1, "offlog": 1, "git": 1})
+        self.assertEqual(sum(r["uc"].values()), r["unchecked"])
+        r = self.result([])   # git answered with no commits: a fact per PASS, not a git miss
+        self.assertEqual((r["unchecked"], r["partial"], r["uc"]), (3, False, {"nocommit": 1, "offlog": 2, "git": 0}))
+        with mock.patch.object(OC, "_git", lambda repo, args: git(repo, args) if args[0] == "rev-parse" else None):
+            r = self.result(log)   # log itself missed
+        self.assertEqual((r["unchecked"], r["partial"], r["uc"]), (3, True, {"nocommit": 0, "offlog": 0, "git": 3}))
+        self.assertEqual(OC.sentences(None, {"result": r})[2],
+                         "Result: no pass checked, not checked 3 (no commit 0 · not in history 0 · git did not answer 3)")
+
+    def test_r1_no_checked_pass_is_not_zero(self):
+        """R1: n == 0 is unknown, never «0/0», with and without unchecked reasons."""
+        for r, want in (({"n": 0}, "Result: no pass checked yet"),
+                        ({"n": 0, "unchecked": 2, "uc": {"nocommit": 1, "offlog": 1, "git": 0}},
+                         "Result: no pass checked, not checked 2 (no commit 1 · not in history 1 · git did not answer 0)")):
+            s = OC.sentences(None, {"result": r})
+            self.assertEqual(s[2], want)
+            self.assertNotIn("0/0", " ".join(s))
+
+    def test_r3_counts_drop_empty_uc(self):
+        """R3: uc absent with nothing unchecked; clamps keep fixed <= n and the reason sum <= unchecked."""
+        c = OC.counts({"result": {"n": 2, "fixed": 5, "unchecked": 0, "uc": {"nocommit": 0, "offlog": 0, "git": 0}}})
+        self.assertEqual(c["result"], {"n": 2, "broke": 0, "fixed": 2, "unchecked": 0, "partial": False})
+        self.assertNotIn("fx", c)
+        c = OC.counts({"result": {"n": 1, "unchecked": 4, "uc": {"nocommit": 3, "offlog": 3, "git": 3}},
+                       "fx": {"cur": {"n": 2, "k": 9}, "prev": {"n": 1, "k": "x"}}})
+        self.assertEqual((c["result"]["uc"], c["fx"]), ({"nocommit": 3, "offlog": 1, "git": 0},
+                                                       {"cur": {"n": 2, "k": 2}, "prev": {"n": 1, "k": 0}}))
+        self.assertNotIn("uc", OC.counts({"result": {"unchecked": 2}})["result"])   # older body: reasons unknown, not 0
+
+    def test_spawn_count_both_windows(self):
+        """R2: OC_PASS_MAX PASSes plus OC_PASS_MAX runs per fixed-again window stay within OC_SPAWN_MAX git calls."""
+        self.assertEqual(OC.OC_SPAWN_MAX, 2 + 3 * OC.OC_PASS_MAX)
+        q, k = P - 20 * D, OC.OC_PASS_MAX + 5
+        sha = lambda i: ("%02x" % (i + 16)) * 20
+        rows = [{"name": "other", "t0": P - 50 * D, "end": P - 50 * D}]
+        rows += [{"name": N, "t0": t + 1000 * i, "end": t + 1000 * i + 100} for t in (P, q) for i in range(k)]
+        self.ledger(rows)
+        self.evidence(*[(P + 1000 * i + 50, 0, sha(i)[:8], False) for i in range(k)])
+        log = sorted([(sha(i + j), int(t + 1000 * i + 20), ["a%d.py" % (i + j)]) for t, j in ((P, 0), (q, k)) for i in range(k)],
+                     key=lambda c: -c[1])
+        self.git.commits = log
+        o = OC.outcome(self.proj, N, ["review"], fix=self.fix)   # one call: every git spawn of one outcome()
+        self.assertEqual((o["result"]["n"], o["fx"]["cur"]["n"], o["fx"]["prev"]["n"]), (OC.OC_PASS_MAX,) * 3)
+        self.assertEqual(len([a for a in self.git.calls if a[0] == "rev-list"]), 2 * OC.OC_PASS_MAX)   # cur runs share PASS commits
+        self.assertLessEqual(len(self.git.calls), OC.OC_SPAWN_MAX)
 
     def test_latest_report(self):
         self.assertIsNone(OC.latest_report(self.proj, "flow"))

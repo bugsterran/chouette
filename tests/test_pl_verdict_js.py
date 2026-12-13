@@ -12,10 +12,12 @@ from tests import test_harness_next_js as thn   # module import: its test class 
 
 _PIPE = {"pl_broke": {"meaning": "m-pb", "why": "w-pb", "who": "ai", "next": "n-pb"},
          "pl_loopback": {"meaning": "m-pl", "why": "w-pl", "who": "ai", "next": "n-pl"},
+         "pl_refix": {"meaning": "m-pr", "why": "w-pr", "who": "ai", "next": "n-pr"},
          "pl_too_few": {"meaning": "m-pt", "why": "w-pt", "who": "owner", "next": "n-pt", "ignore": "i-pt"}}
 _EN = {"pl_broke": "A pass from this pipeline broke later.",
        "pl_too_few": "Fewer than 5 runs in the last 30 days, too few to judge.",
        "pl_loopback": "Review loop-backs rose sharply against the 30 days before.",
+       "pl_refix": "Fixes after passes rose sharply against the 30 days before.",
        "healthy": "No pass broke, enough runs, loop-backs steady."}
 
 
@@ -33,7 +35,7 @@ def _js(body, lang="en"):
 
 
 def _ev(vd):
-    return {"outcome": {"verdict": vd, "proc": {"runs": 7, "jump": 0}, "result": {"n": 3, "broke": 1, "fixed": 0}, "lb": {}}, "graded": {}}
+    return {"outcome": {"verdict": vd, "proc": {"runs": 7, "jump": 0}, "result": {"n": 3, "broke": 1}, "lb": {}}, "graded": {}}
 
 
 class PlVerdict(unittest.TestCase):
@@ -52,6 +54,14 @@ class PlVerdict(unittest.TestCase):
         self.assertNotIn("hnnx", healthy)
         self.assertIn("Safe to ignore when", few)          # owner: no draft button
         self.assertNotIn("data-hnnxd=", few)
+
+    def test_r2_refix_is_bad_with_fold(self):
+        # R2: pl_refix renders like pl_loopback -- a bad verdict line carrying the «Next step» fold
+        h = _js("console.log(JSON.stringify(plEvalOutcome(%s, 'demo-pipe')))" % json.dumps(_ev("pl_refix")))
+        first = h.split("<ul>", 1)[1].split("</li>", 1)[0]
+        self.assertIn('class="plevd plevd-bad"', first)
+        self.assertIn(_EN["pl_refix"], first)
+        self.assertIn("<details class=hnnx", first)
 
     def test_r4_unknown_or_absent_no_line(self):
         r = _js("console.log(JSON.stringify([plEvalOutcome(%s, 'p'), plEvalOutcome(%s, 'p')]))"
@@ -83,7 +93,7 @@ hnNxDraft(k); console.log(JSON.stringify([HN_NXS.dr.body, POSTS.length]));
 
     def test_r4_every_sentence_has_ko(self):
         r = _js("console.log(JSON.stringify(Object.values(PLE_VD).map(s => T(s))))", lang="ko")
-        self.assertEqual(len(r), 4)
+        self.assertEqual(len(r), len(_EN))
         for en, ko in zip(_EN.values(), r):
             self.assertNotEqual(en, ko)
 

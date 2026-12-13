@@ -2,7 +2,7 @@
 """Pipeline result-layer report: DATA_DIR/eval/<key>/reports/<pipeline>/YYYY-MM-DD.md (core: sidereus/pl_outcome.py).
 
 usage: pl_report.py --repo R --pipeline P.json [--auto] [--data-dir D]
-  Writes the panel's fact sentences (pl_outcome.sentences) plus the PASSes that broke or had a fix follow
+  Writes the panel's fact sentences (pl_outcome.sentences) plus the PASSes that broke or were fixed again within 7 days
   (short sha, file names). ⚠Metadata only: no diffs, messages or file contents. Mode 0600, atomic replace.
   --auto      (pl_flow hook at run end, detached): exit 0 without writing while this pipeline's newest report is under 7 days old.
   --data-dir  data folder to use instead of MAILBOX_DIR (the hook passes its own, so tests stay in their temp dir).
@@ -74,9 +74,9 @@ def render(name, date, sents, oc, vd=None):
     lines.append("")
     lines += ["- %s" % s for s in sents]
     rows = [x for x in ((oc or {}).get("result") or {}).get("list") or [] if x.get("broke") or x.get("fixed")]
-    lines += ["", "## Passes that broke or had a fix follow", ""]
+    lines += ["", "## Passes that broke or were fixed again within 7 days", ""]
     if rows:
-        lines += ["| commit | broke | fix followed | files |", "|---|---|---|---|"]
+        lines += ["| commit | broke | fixed again within 7 days | files |", "|---|---|---|---|"]
         for x in rows:
             fs = ", ".join("`%s`" % f.replace("`", "").replace("|", "/") for f in x.get("files") or [])
             lines.append("| %s | %s | %s | %s |" % (x.get("sha", ""), "yes" if x.get("broke") else "no",

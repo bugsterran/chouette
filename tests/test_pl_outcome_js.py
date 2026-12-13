@@ -18,7 +18,13 @@ const I18N = { ko: {} };
 SENT = [
     "Gate: {g} of {m} gates confirmed able to fail",
     "Procedure: {runs} runs, {jump} order violations blocked",
-    "Result: {broke} of {n} passes broke later, fix followed {fixed}",
+    "Result: {broke} of {n} passes broke later",
+    "Result: {broke} of {n} passes broke later, not checked {u} (no commit {nc} \u00b7 not in history {oh} \u00b7 git did not answer {ng})",
+    "Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
+    "Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
+    "Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
+    "Result: no pass checked yet",
+    "Result: no pass checked, not checked {u} (no commit {nc} \u00b7 not in history {oh} \u00b7 git did not answer {ng})",
     "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
     "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
     "Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
@@ -61,10 +67,66 @@ class ResultLayer(unittest.TestCase):
     def test_sentences_en(self):
         h = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % EV)
         for s in ("Gate: 2 of 3 gates confirmed able to fail", "Procedure: 9 runs, 1 order violations blocked",
-                  "Result: 1 of 6 passes broke later, fix followed 2",
+                  "Result: 1 of 6 passes broke later</li>",
                   "Review loop-backs: 25% of runs (2/8, last 30 days) vs 50% (2/4, 30 days before)",
                   "Latest report 2026-10-11", "<span class=pleocp>/d/eval/k/reports/2026-10-11.md</span>"):
             self.assertIn(s, h)
+
+    def test_r1_r3_unchecked_reasons(self):
+        # R3: with uc the unchecked count by reason sits on the result line, without uc the plain line
+        o = "{ outcome: { proc: { runs: 5 }, result: { n: 6, broke: 0, unchecked: 3, uc: { nocommit: 1, offlog: 0, git: 2 } } } }"
+        en = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o)
+        self.assertIn("<li>Result: 0 of 6 passes broke later, not checked 3"
+                      " (no commit 1 \u00b7 not in history 0 \u00b7 git did not answer 2)</li>", en)
+        ko = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o, "ko")
+        self.assertIn("\ucee4\ubc0b \uc5c6\uc74c 1", ko)
+        self.assertIn("git \uc751\ub2f5 \uc5c6\uc74c 2", ko)
+        plain = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: { result: { n: 4, broke: 1, unchecked: 0 } } })));")
+        self.assertIn("<li>Result: 1 of 4 passes broke later</li>", plain)
+        self.assertNotIn("not checked", plain)
+        self.assertNotIn("Fixed again", plain)   # no fx on the body (older server): no line
+        # n == 0 with unchecked passes: reasons shown, never «0/0»
+        z = "{ outcome: { proc: { runs: 2 }, result: { n: 0, broke: 0, fixed: 0, unchecked: 2, uc: { nocommit: 2, offlog: 0, git: 0 } } } }"
+        zen = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % z)
+        self.assertIn("<li>Result: no pass checked, not checked 2 (no commit 2 \u00b7 not in history 0 \u00b7 git did not answer 0)</li>", zen)
+        self.assertNotIn("0/0", zen)
+        zko = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % z, "ko")
+        self.assertIn("\ucee4\ubc0b \uc5c6\uc74c 2", zko)
+        self.assertNotIn("0/0", zko)
+
+    def test_r1_fixed_again_line(self):
+        # R1: fx (run ledger, two 30-day windows) renders right after the result line, same choice rule as loop-backs
+        def fx(cur, prev):
+            return _run("console.log(JSON.stringify(plEvalOutcome({ outcome: { proc: { runs: 9 }, result: { n: 3, broke: 0 },"
+                        " fx: { cur: %s, prev: %s }, lb: { cur: { n: 9, k: 1 } } } })));" % (json.dumps(cur), json.dumps(prev)))
+        both = fx({"n": 8, "k": 2}, {"n": 4, "k": 1})
+        self.assertIn("<li>Result: 0 of 3 passes broke later</li><li>Fixed again within 7 days: 25% of runs (2/8, last 30 days)"
+                      " vs 25% (1/4, 30 days before)</li><li>Review loop-backs", both)
+        self.assertIn("<li>Fixed again within 7 days: 13% of runs (1/8, last 30 days), no earlier data</li>",
+                      fx({"n": 8, "k": 1}, {"n": 0, "k": 0}))
+        none = fx({"n": 0, "k": 0}, {"n": 4, "k": 1})
+        self.assertIn("<li>Fixed again within 7 days: no runs in the last 30 days vs 25% (1/4, 30 days before)</li>", none)
+        self.assertNotIn("0/0", none)
+        self.assertNotIn(" 0%", none)
+        self.assertNotIn("Fixed again", fx({"n": 0, "k": 0}, {"n": 0, "k": 0}))   # no runs in either window: no line
+        ko = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: { proc: { runs: 9 }, fx: { cur: { n: 8, k: 2 }, prev: { n: 4, k: 1 } } } })));", "ko")
+        self.assertIn("7\uc77c \uc548 \ub2e4\uc2dc \uace0\uce68: \uc2e4\ud589 25% (2/8", ko)
+
+    def test_r1_result_matches_server(self):
+        # R1: panel result/fx templates are byte-equal to pl_outcome.OC_SENT, and fx output equals sentences()
+        oc = sidereus("pl_outcome")
+        if "fx" not in oc.OC_SENT:
+            self.skipTest("pl_outcome.OC_SENT fx not landed yet")
+        with open(os.path.join(ROOT, "web", "js", "48i-pipeline-eval.js"), encoding="utf-8") as fh:
+            src = fh.read()
+        for k in ("result", "resultu", "result0", "result0u", "fx", "fx1", "fxp"):
+            self.assertIn(k + ": '" + oc.OC_SENT[k] + "'", src, k)
+        for cur, prev in (({"n": 0, "k": 0}, {"n": 4, "k": 1}), ({"n": 8, "k": 1}, {"n": 12, "k": 3}), ({"n": 8, "k": 1}, {"n": 0, "k": 0})):
+            o = {"proc": {"runs": 8, "jump": 0}, "fx": {"cur": cur, "prev": prev}, "result": {"n": 1, "broke": 0}}
+            want = [x for x in oc.sentences(None, o) if x.startswith("Fixed again")]
+            self.assertEqual(len(want), 1)
+            h = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: %s })));" % json.dumps(o))
+            self.assertIn("<li>" + want[0] + "</li>", h)
 
     def test_loopback_matches_server(self):
         # R3: panel template and output equal pl_outcome.OC_SENT / sentences() for the same counts (R1/R2 text)
@@ -83,9 +145,11 @@ class ResultLayer(unittest.TestCase):
 
     def test_no_recent_runs_is_not_zero(self):
         # C2: cur n=0 with earlier runs -> «no runs in the last 30 days», never «0% (0/0)»
+        # result n == 0 too: the result line says «no pass checked yet», never «0/0»
         o = "{ outcome: { proc: { runs: 4 }, lb: { cur: { n: 0, k: 0 }, prev: { n: 4, k: 1 } } } }"
         en = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o)
         self.assertIn("<li>Review loop-backs: no runs in the last 30 days vs 25% (1/4, 30 days before)</li>", en)
+        self.assertIn("<li>Result: no pass checked yet</li>", en)
         self.assertNotIn("0/0", en)
         ko = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o, "ko")
         self.assertIn("최근 30일 실행 없음", ko)

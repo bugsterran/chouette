@@ -71,7 +71,10 @@ class Report(unittest.TestCase):
         oc = OC.outcome(self.proj, "flow", ["review"], NOW, fix=["hotfix"])
         want = OC.sentences({"n": 1, "m": 2}, oc)
         self.assertEqual([ln[2:] for ln in text.splitlines() if ln.startswith("- ")], want)
-        self.assertIn("Result: 0 of 1 passes broke later, fix followed 1", want)
+        self.assertIn("Result: 0 of 1 passes broke later", want)
+        self.assertFalse([x for x in want if x.startswith("Fixed again")])   # R1: run younger than 7 days, ledger too short
+        self.assertIn("## Passes that broke or were fixed again within 7 days", text)
+        self.assertIn("| commit | broke | fixed again within 7 days | files |", text)
         self.assertIn("| aaaaaaaaaaaa | no | yes | `a.py`, `b.py` |", text)
         self.assertEqual(os.listdir(self.rep), ["2026-10-18.md"])   # no temp file left
         # R2: the verdict line follows «Date:» directly; the fact sentences stay as checked above
