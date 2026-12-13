@@ -34,7 +34,7 @@ class TailWiden(unittest.TestCase):
                   message={"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1",
                                                         "content": "x" * big}]}),
         ]
-        with open(self.fp, "w") as f:
+        with open(self.fp, "w", encoding="utf-8") as f:
             f.write("\n".join(rows) + "\n")
 
     def test_record_bigger_than_window_keeps_identity(self):
@@ -57,7 +57,7 @@ class TailWiden(unittest.TestCase):
         self.assertEqual(calls, [parse._TAIL_N0])
 
     def test_window_capped(self):
-        with open(self.fp, "w") as f:
+        with open(self.fp, "w", encoding="utf-8") as f:
             f.write(_line(type="user", message={"content": "y" * (parse._TAIL_MAX + 10)}) + "\n")
         calls = []
         real = parse._tail_lines
