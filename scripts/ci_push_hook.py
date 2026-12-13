@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 
@@ -148,9 +149,16 @@ def _code(s):
     return fence + pad + s + pad + fence
 
 
+# Absolute path resolved once: a bare "git" is looked up again by every spawn (bandit B607, partial executable path).
+# None when git is not on PATH; _git then answers "" like any other git failure, never retrying the bare name.
+_GIT = shutil.which("git")
+
+
 def _git(cwd, *argv):
+    if not _GIT:
+        return ""
     try:
-        r = subprocess.run(["git", *argv], cwd=cwd, capture_output=True, text=True,
+        r = subprocess.run([_GIT, *argv], cwd=cwd, capture_output=True, text=True,
                            encoding="utf-8", timeout=5)
         return r.stdout.strip() if r.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):

@@ -1304,12 +1304,20 @@ def _rubric_ids(proj, s):
     if not j or not (isinstance(proj, str) and os.path.isabs(proj)):
         return None
     try:
-        base = os.path.realpath(os.path.join(proj, ".claude", "rubrics"))
-        p = os.path.realpath(os.path.join(proj, j["rubric"]))
-        if not p.startswith(base + os.sep) or os.path.getsize(p) > RUBRIC_MAX:
+        # ⚠The base is built from the real project root and must already be real: resolving it as well let a
+        # symlinked `.claude` or `.claude/rubrics` move the base (and every rubric read) outside the repo.
+        base = os.path.join(os.path.realpath(proj), ".claude", "rubrics")
+        if os.path.realpath(base) != base:
             return None
-        with open(p, encoding="utf-8") as f:
-            d = json.load(f)
+        p = os.path.realpath(os.path.join(base, os.path.basename(j["rubric"])))
+        if not p.startswith(base + os.sep):
+            return None
+        # Bounded byte read instead of getsize-then-open: the file can grow between the two calls.
+        with open(p, "rb") as f:
+            raw = f.read(RUBRIC_MAX + 1)
+        if len(raw) > RUBRIC_MAX:
+            return None
+        d = json.loads(raw.decode("utf-8"))
     except (OSError, ValueError):
         return None
     items = d.get("items") if isinstance(d, dict) and d.get("v") == 1 else None

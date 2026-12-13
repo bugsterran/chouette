@@ -251,15 +251,31 @@ class Judge(_Base):
                 self.judge("설계", "a", "j1")
                 self.assertEqual(self.close()[-1]["jd"]["설계"], {"ids": [], "a": "rubric"}, name)
 
-    def test_r4_symlinked_rubrics_dir_resolved(self):
-        """A symlinked rubrics folder is resolved, not refused."""
+    def test_r4_symlinked_rubrics_dir_refused(self):
+        """A rubrics folder that is a symlink to outside the repo is refused ("rubric"): following it let the hook
+        read any small *.json on the machine."""
         real = os.path.join(self.tmp, "real-rubrics")
         os.rename(self.rub, real)
         os.symlink(real, self.rub)
         self.agent("j1", _report("JUDGE: scope=y slices=y tests=n risks=y"))
         self.design()
         self.judge("설계", "a", "j1")
-        self.assertEqual(self.close()[0]["jd"]["설계"], {"ids": IDS, "a": "yyny"})
+        self.assertEqual(self.close()[0]["jd"]["설계"], {"ids": [], "a": "rubric"})
+
+    def test_r4_rubric_ids_base_must_be_real(self):
+        """_rubric_ids: a normal folder gives the ids; a symlinked `.claude/rubrics` or `.claude` gives None."""
+        st = {"judge": JUDGE}
+        self.assertEqual(H._rubric_ids(self.proj, st), IDS)
+        real = os.path.join(self.tmp, "elsewhere-rubrics")
+        os.rename(self.rub, real)
+        os.symlink(real, self.rub)
+        self.assertIsNone(H._rubric_ids(self.proj, st))
+        os.remove(self.rub)
+        os.rename(real, self.rub)
+        cl, real_cl = os.path.join(self.proj, ".claude"), os.path.join(self.tmp, "elsewhere-claude")
+        os.rename(cl, real_cl)
+        os.symlink(real_cl, cl)
+        self.assertIsNone(H._rubric_ids(self.proj, st))
 
     def _reset(self):
         for fn in os.listdir(self.subs):

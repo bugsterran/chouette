@@ -8,8 +8,8 @@ How: `install(Handler, build)` swaps the handler's GET/POST route tables in one 
     see a stable world (message `t` must not move, or the incremental poll re-appends them) while ages grow.
 ⚠Keep it 100% synthetic — tests/test_demo.py scans every response against a denylist.
 """
+import hashlib
 import json
-import random
 import threading
 import time
 
@@ -20,6 +20,27 @@ from sidereus.demo_git import _WorldGit   # branch tab + rail payloads (split ou
 from sidereus.demo_retro import _WorldRetro   # retro tab payload (split out of demo_data)
 from sidereus.demo_tools import _demo_harness   # noqa: F401  tests reach it as demo._demo_harness
 from sidereus.demo_http import respond   # noqa: F401  install() + tests
+
+class _Seq:
+    """Deterministic draw stream for demo values (the `random.Random` subset the demo uses: randint, choice).
+    Draw i is SHA-256 of "<seed>:<i>", so the fake world is identical on every run and machine without any PRNG:
+    nothing here is a secret, and a hash stream keeps PRNG calls (bandit B311) out of the module entirely."""
+    __slots__ = ("_seed", "_i")
+
+    def __init__(self, seed):
+        self._seed, self._i = seed, 0
+
+    def _next(self):
+        h = hashlib.sha256(("%s:%d" % (self._seed, self._i)).encode("ascii")).digest()
+        self._i += 1
+        return int.from_bytes(h[:8], "big")   # 64 bits: modulo bias is negligible for the small ranges drawn here
+
+    def randint(self, lo, hi):
+        return lo + self._next() % (hi - lo + 1)
+
+    def choice(self, seq):
+        return seq[self._next() % len(seq)]
+
 
 DEMO_OLD = 240   # > MSG_FIRST - 8 so the oldest posts go out as stubs
 
@@ -42,7 +63,7 @@ INV_REP = {"n": 9, "tool": "Bash"}   # same call 9x in a row (attention «loop»
 DEMO_ETA = {"inv": {"n": 2, "pt": 1000000, "grow": 64000, "k": 10},   # «Compacts in ~N turns»: warning (n <= 3)
             "web": {"n": 12, "pt": 1000000, "grow": 49000, "k": 10}}
 SEARCH_FAIL = {"n": 5, "tool": "Edit"}   # same tool error 5x on the search session (attention «toolfail»)
-PI_SID = _uuid(random.Random(SEED + 31))   # hook-fed pi row (ext.py ext_rows key set), extension older than the template
+PI_SID = _uuid(_Seq(SEED + 31))   # hook-fed pi row (ext.py ext_rows key set), extension older than the template
 PI_ROW = dict(GEM_ROW, id=PI_SID[:8], sid=PI_SID, project="acme-web", kind="pi", plat="pi",
               model="anthropic/claude-sonnet-4-5", state="tool", otelEv="tool", tool="Bash", targ="", goneWhy="", pid=0, extOld="reload")
 PI_CREDIT = lambda now: {"lastAt": int(now) - 45, "tok": 1_240_000}   # «Credits» chip + «Spending credits» attention
@@ -60,7 +81,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
         self.a = int(anchor if anchor is not None else time.time())
         self.build = page_build
         self._now, self._req = now, threading.local()     # pin (tests): two Worlds with same anchor+now are byte-identical
-        rng = random.Random(SEED)  # nosec B311 -- seeded demo data / retry jitter, not a secret
+        rng = _Seq(SEED)
         self.rng = rng
         a = self.a
         R = REPOS
@@ -126,7 +147,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
         ]
         self.graph = {}
         for repo, (main, wts) in REPOS.items():
-            r = random.Random(SEED + len(repo))  # nosec B311 -- seeded demo data / retry jitter, not a secret
+            r = _Seq(SEED + len(repo))
             cm, t = [], a - 9 * 24 * H
             prev = None
             n_main = 14 if repo == "acme-web" else 10
@@ -253,7 +274,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
         """wf_public-shaped runs of session `k` (only the search session has one)."""
         if k != "search":
             return []
-        now, a, r = self.now(), self.a, random.Random(SEED + 29)   # own rng: keeps self.rng's sequence unchanged  # nosec B311 -- seeded demo data / retry jitter, not a secret
+        now, a, r = self.now(), self.a, _Seq(SEED + 29)   # own rng: keeps self.rng's sequence unchanged
         ags = [{"aid": "a" + _hex(r, 16), "lab": lab, "phase": ph, "st": st, "start": a - s0 * 60,
                 "end": now if e is None else a - e * 60, "tok": tok} for ph, lab, st, s0, e, tok in WF_AGENTS]
         return [{"id": "wf_" + _hex(r, 12), "name": "feature-change", "phase": "Verify",
@@ -269,7 +290,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
             return self._inv_run()
         if k != "web":
             return []
-        s, now, a, r = self.by["web"], self.now(), self.a, random.Random(SEED + 31)   # own rng: keeps self.rng unchanged  # nosec B311 -- seeded demo data / retry jitter, not a secret
+        s, now, a, r = self.by["web"], self.now(), self.a, _Seq(SEED + 31)   # own rng: keeps self.rng unchanged
 
         def ag(lab, t0, t1, run=False):
             return {"aid": "a" + _hex(r, 16), "tid": "toolu_" + _hex(r, 24), "lab": lab, "run": run, "t0": t0, "t1": t1}
@@ -307,7 +328,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
 
     def _inv_run(self):
         """Open run of the invoice session with no stage «run»: «Implement» done, the session waits on its own command (INV_BGS)."""
-        s, a, r = self.by["inv"], self.a, random.Random(SEED + 37)   # own rng: web run ids stay the same  # nosec B311 -- seeded demo data / retry jitter, not a secret
+        s, a, r = self.by["inv"], self.a, _Seq(SEED + 37)   # own rng: web run ids stay the same
 
         def ag(lab, t0, t1):
             return {"aid": "a" + _hex(r, 16), "tid": "toolu_" + _hex(r, 24), "lab": lab, "run": False, "t0": t0, "t1": t1}
