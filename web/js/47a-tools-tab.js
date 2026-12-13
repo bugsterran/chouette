@@ -13,6 +13,8 @@ function tlViewSeg(){
 // Single TLVIEW writer for switch clicks and jumps from other views (47b); off the tab it opens the tab.
 function tlSetView(v){
   v = TLVIEWS.includes(v) ? v : 'tools';
+  // 47r plugin panel sits on body; its «Plugins» row is gone outside the Tools list view.
+  if(v !== 'tools' && typeof PLTG !== 'undefined' && PLTG && typeof pltgClose === 'function') pltgClose(true);
   TLVIEW = v;
   lsSet('sidereus.tlview', v);
   if(mainView !== 'tools'){ setMainView('tools'); return; }

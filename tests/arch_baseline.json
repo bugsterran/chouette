@@ -11,6 +11,7 @@
   "file_owner -> git",
   "hook_diag -> harness",
   "hook_remove -> hook_connect",
+  "plugin_toggle -> hook_connect",
   "state -> failures",
   "state -> git",
   "state -> review",

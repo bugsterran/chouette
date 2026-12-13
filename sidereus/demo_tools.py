@@ -78,6 +78,7 @@ def _demo_row(a, i, t):
          "tok": int(round(b / 3.5)), "on": on, "ro": ro, "uses": us, "last": int(a - lh * H) if us else 0,
          "sha": "%064x" % (i + 1), "flags": fl, "loadB": lb, "load": None if lb is None else int(round(lb / 3.5)),
          "plug": "browser" if sc == "plugin" and len(t) <= 11 else ""}   # the one demo plugin
+    r["plugId"] = "browser@demo" if r["plug"] else ""   # same key as toolinv rows; the demo toggle POST writes nothing
     r["loadPart"] = r["load"]   # no demo hook shares its records
     if len(t) > 11:
         r["plat"] = t[11]   # Claude Code rows carry no plat key, like the real toolinv rows

@@ -115,7 +115,7 @@ class ToolLoadTest(unittest.TestCase):
         sums = {p["name"]: p for p in tv.plugin_sums(rows)}
         sk = cx._tok(len("s") + 35)
         hk = cx._tok(70)
-        self.assertEqual(sums["on"], {"name": "on", "on": True, "n": 2, "load": sk + hk, "uses": 3})
+        self.assertEqual(sums["on"], {"name": "on", "id": "on@mk", "on": True, "n": 2, "load": sk + hk, "uses": 3})
         # the off plugin's Stop hook shares the record with the on one: on rows count 1, plus itself
         self.assertEqual(sums["off"]["on"], False)
         self.assertEqual((sums["off"]["n"], sums["off"]["uses"]), (2, 1))

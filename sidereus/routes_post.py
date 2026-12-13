@@ -31,6 +31,7 @@ from sidereus.cc_settings import prefs_set_all
 from sidereus.hook_connect import connect as hook_connect
 from sidereus.hook_connect_pi import connect as hook_connect_pi
 from sidereus.hook_remove import remove as hook_remove
+from sidereus.plugin_toggle import toggle as plugin_toggle
 from sidereus.todo import add as todo_add, agent as todo_agent, set_state as todo_set
 from sidereus import room_check
 from sidereus import pl_reqs
@@ -385,6 +386,19 @@ class _PostRoutes:
             code, out = 500, {"ok": False, "err": type(e).__name__}
         return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
 
+    def _p_plugins_toggle(self, u):
+        # Tools «Disable»/«Enable» {id, on, dry} preview / {id, on, dry:false, base} write of enabledPlugins; ⚠viewer Origin required (writes settings, the diff shows file text)
+        if not _cfg.viewer_origin(self.headers.get("Origin")):
+            self._body_unread()
+            return self._send(403, json.dumps({"ok": False, "err": "viewer origin required"}),
+                              "application/json; charset=utf-8")
+        req = self._body_json(4096, None)
+        try:
+            code, out = plugin_toggle(req)
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": type(e).__name__}
+        return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
+
     def _p_todo(self, u):
         # «To-do» add/set (person, DATA_DIR store): viewer Origin required · /agent (sidereus MCP tool {cwd, sid, action, text?, id?}):
         # ⚠any Origin = 403 there — browsers always send one, the MCP sends none
@@ -436,7 +450,7 @@ class _PostRoutes:
         "/api/pipelines/delete": _p_pipelines_save,
         "/api/pipelines/projects/add": _p_pipelines_save, "/api/pipelines/projects/remove": _p_pipelines_save,
         "/api/pipelines/apply": _p_pipelines_save, "/api/pipelines/starter": _p_pipelines_save, "/api/pick-folder": _p_pick_folder, "/api/hooks/connect": _p_hooks_connect,
-        "/api/hooks/remove": _p_hooks_remove,
+        "/api/hooks/remove": _p_hooks_remove, "/api/plugins/toggle": _p_plugins_toggle,
         "/api/todo/add": _p_todo, "/api/todo/set": _p_todo, "/api/todo/agent": _p_todo,
         "/api/ui-prefs": _p_ui_prefs, "/api/ui-prefs/reset": _p_ui_prefs, "/api/act": _p_act,
     }

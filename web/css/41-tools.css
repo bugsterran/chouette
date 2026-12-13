@@ -19,6 +19,14 @@ html[data-mv=tools] .wrap{max-width:none}   /* same full width as the Pipelines 
 .tvwpt th:nth-child(1){width:auto}
 .tvwpt th:nth-child(2),.tvwpt th:nth-child(3),.tvwpt th:nth-child(4){width:12%;text-align:right}
 .tvwpt th:nth-child(5){width:8%;text-align:left}
+/* 47r «Disable»/«Enable» cell: fixed width so the name cell takes the ellipsis at 900; ⚠`.tvwt td` overflow:hidden clips an outset ring, so the focus ring is inset */
+.tvwpt th:nth-child(6){width:84px}
+.tvwt td.tvwpa{text-align:right}
+.tvwptb{font-size:10px;line-height:1.4;padding:0 6px;border-radius:3px;border:1px solid #3a4556;background:transparent;color:#9aa6b8;cursor:pointer;white-space:nowrap}
+.tvwptb:hover,.tvwptb:focus-visible{color:#c9d2df;border-color:#5b6b82}
+.tvwptb:focus-visible{outline:1px solid #5b8def;outline-offset:-1px}
+html[data-theme=light] .tvwptb{color:var(--nx-t2,#4b5565);border-color:var(--nx-rule,#c9d1dc)}
+html[data-theme=light] .tvwptb:hover,html[data-theme=light] .tvwptb:focus-visible{color:var(--nx-t1,#1d2633)}
 .tvwpl.off td,html[data-ui=next][data-ui] .tvwpl.off td{color:var(--nx-t3,#8b95a7)}
 .tvwpl.off .tvwo,html[data-ui=next][data-ui] .tvwpl.off .tvwo{color:#d8a35b}
 html[data-ui=next][data-ui][data-theme=light] .tvwpl.off .tvwo{color:var(--nx-warn,#8b6401)}

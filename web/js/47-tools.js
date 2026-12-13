@@ -89,18 +89,19 @@ function tvwGroupLoad(rs){
   if(!kn.length) return null;
   return { tot: Math.round(kn.reduce((a, x) => a + x.loadPart, 0)), part: kn.length < on.length };
 }
-// One line per plugin (name · items · ≈Load · 30-day uses · on/off); an off plugin is dimmed and left out of loadTotal (server side).
+// One line per plugin (name · items · ≈Load · 30-day uses · on/off · 47r toggle); an off plugin is dimmed and left out of loadTotal (server side).
 function tvwPlugins(ps, total){
   if(!Array.isArray(ps) || !ps.length) return '';
   return '<div class="tvwg tvwpg"><div class=brh2><b>' + esc(T('Plugins')) + '</b> <i>' + U(ps.length, '#')
     + (total != null ? ' · ≈' + fmtTok(total) + ' ' + esc(T('tokens')) : '') + '</i></div>'
     + '<table class="brt tvwt tvwpt"><thead><tr><th>' + esc(T('Plugin')) + '</th><th>' + esc(T('Items')) + '</th><th>' + esc(T('Load'))
-    + '</th><th>' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Status')) + '</th></tr></thead><tbody>'
+    + '</th><th>' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Status')) + '</th><th aria-label="' + esc(T('Action')) + '"></th></tr></thead><tbody>'
     + ps.map(p => '<tr class="tvwpl' + (p.on ? '' : ' off') + '"><td class=brn title="' + esc(p.name) + '">' + esc(p.name) + '</td>'
       + '<td class=brv>' + (p.n == null ? '' : esc(p.n)) + '</td>'
       + '<td class=brv>' + (p.load == null ? '' : '≈' + fmtTok(p.load)) + '</td>'
       + '<td class=brv>' + (p.uses == null ? '' : p.uses ? esc(p.uses) : '—') + '</td>'
-      + '<td class="brd tvwo">' + esc(p.on ? T('on') : T('off', 'state')) + '</td></tr>').join('')
+      + '<td class="brd tvwo">' + esc(p.on ? T('on') : T('off', 'state')) + '</td>'
+      + '<td class=tvwpa>' + (typeof tvwPlugBtn === 'function' ? tvwPlugBtn(p) : '') + '</td></tr>').join('')   // 47r «Disable»/«Enable»
     + '</tbody></table></div>';
 }
 // True when the list mixes CLIs (rows with plat pi/cx/gm next to Claude Code rows, which carry no plat).

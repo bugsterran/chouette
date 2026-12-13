@@ -175,6 +175,21 @@ class ToolInvTest(unittest.TestCase):
         self.assertFalse(by[("hook", "plugin", "PreToolUse Bash")]["on"])
         self.assertFalse(by[("mcp", "plugin", "pw")]["on"])
 
+    def test_plugins_three_tuple_kept_and_plug_id(self):
+        # R1: mcp_conn unpacks _plugins as (label, dir, on); the toggle id travels as plugId / plugin_sums id
+        us = {"enabledPlugins": {"pl@mk": False}}
+        plug = os.path.join(self.home, "plugins", "cache", "mk", "pl", "1.0")
+        self.assertEqual(tv._plugins(us), [("pl", plug, False)])
+        self.assertEqual(tv._plugin_list({}), [("pl@mk", "pl", plug, True)])
+        self.assertEqual(tv.installed_ids(), {"pl@mk"})
+        self.assertTrue(tv.plugin_on({}, "x@y"))
+        self.assertFalse(tv.plugin_on({"x@y": False}, "x@y"))
+        rows = tv.scan_items(30)
+        self.assertEqual({r["plugId"] for r in rows if r["scope"] == "plugin"}, {"pl@mk"})
+        self.assertEqual({r["plugId"] for r in rows if r["scope"] != "plugin"}, {""})
+        sums = tv.plugin_sums(rows)
+        self.assertEqual([(s["name"], s["id"], s["on"]) for s in sums], [("pl", "pl@mk", True)])
+
     def test_plugin_agent_templates_and_cmd_skill_fold(self):
         plug = os.path.join(self.home, "plugins", "cache", "mk", "pl", "1.0")
         self._w(os.path.join(plug, "agents", "real.md"), "---\nname: real\n---\n")

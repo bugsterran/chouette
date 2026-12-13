@@ -344,18 +344,38 @@ def _hook_items(file, hooks, scope, proj, ro=False, on=True, plug=""):
     return out
 
 
-def _plugins(user_settings):
-    """Installed plugins: [(label, install dir, enabled)]."""
+def plugin_on(en, k):
+    """Enabled state of plugin id `k` in an enabledPlugins dict: a missing key is enabled (one rule for the list and the toggle)."""
+    return bool(en.get(k, True))
+
+
+def _registry():
     reg = _read_json(os.path.join(ctxsrc.CLAUDE_DIR, "plugins", "installed_plugins.json")).get("plugins")
+    return reg if isinstance(reg, dict) else {}
+
+
+def installed_ids():
+    """Plugin ids (`name@marketplace`) listed in installed_plugins.json."""
+    return set(k for k in _registry() if isinstance(k, str))
+
+
+def _plugin_list(user_settings):
+    """Installed plugins: [(id, label, install dir, enabled)]."""
+    reg = _registry()
     en = user_settings.get("enabledPlugins") if isinstance(user_settings.get("enabledPlugins"), dict) else {}
     out = []
-    for k in sorted(reg if isinstance(reg, dict) else {}):
+    for k in sorted(reg):
         for inst in (reg[k] if isinstance(reg[k], list) else []):
             d = inst.get("installPath") if isinstance(inst, dict) else None
             if isinstance(d, str) and os.path.isdir(d):
-                out.append((str(k).split("@", 1)[0], d, bool(en.get(k, True))))
+                out.append((str(k), str(k).split("@", 1)[0], d, plugin_on(en, k)))
                 break
     return out
+
+
+def _plugins(user_settings):
+    """Installed plugins: [(label, install dir, enabled)] (mcp_conn unpacks three)."""
+    return [(lb, d, on) for _k, lb, d, on in _plugin_list(user_settings)]
 
 
 def _raw_items():
@@ -389,12 +409,13 @@ def _raw_items():
         sp = os.path.join(base, "settings.json")
         items += _hook_items(sp, _read_json(sp).get("hooks"), "project", proj, ro=True)
         items += _hook_items(loc_path, loc.get("hooks"), "project", proj)
-    for label, d, on in _plugins(us):
-        items += [dict(x, plug=label) for x in _md_items(d, "plugin", "", {}, prefix=label + ":", ro=True, plug_on=on)]
+    for pid, label, d, on in _plugin_list(us):
+        pi = _md_items(d, "plugin", "", {}, prefix=label + ":", ro=True, plug_on=on)
         mj = os.path.join(d, ".mcp.json")
-        items += _mcp_items(mj, ["mcpServers"], _read_json(mj).get("mcpServers"), "plugin", "", ro=True, on=on, plug=label)
+        pi += _mcp_items(mj, ["mcpServers"], _read_json(mj).get("mcpServers"), "plugin", "", ro=True, on=on, plug=label)
         hj = os.path.join(d, "hooks", "hooks.json")
-        items += _hook_items(hj, _read_json(hj).get("hooks"), "plugin", "", ro=True, on=on, plug=label)
+        pi += _hook_items(hj, _read_json(hj).get("hooks"), "plugin", "", ro=True, on=on, plug=label)
+        items += [dict(x, plug=label, plugId=pid) for x in pi]   # plugId = the enabledPlugins key «Disable»/«Enable» writes
     out, seen = [], set()
     for it in items:
         if not encodes(it):
@@ -487,7 +508,7 @@ def scan_items(days=30):
                      "proj": _abbrev(it["proj"]) if it["proj"] else "", "path": _abbrev(it["path"]),
                      "bytes": n, "tok": ctxsrc._tok(n), "on": it["on"], "ro": it["ro"],
                      "uses": int(u.get("n") or 0), "last": int(u.get("last") or 0), "sha": shas[it["file"]],
-                     "load": None, "loadB": None, "loadPart": None, "plug": it.get("plug") or ""})
+                     "load": None, "loadB": None, "loadPart": None, "plug": it.get("plug") or "", "plugId": it.get("plugId") or ""})
         if it["kind"] in ("skill", "agent", "cmd"):
             b = md_load_bytes(it)
             rows[-1].update(loadB=b, load=None if b is None else ctxsrc._tok(b), loadPart=None if b is None else ctxsrc._tok(b))
@@ -532,13 +553,14 @@ def load_total(rows):
 
 
 def plugin_sums(rows):
-    """[{name, on, n, load, uses}] per plugin label, sorted: item count, Load sum (off rows included), 30-day uses sum."""
+    """[{name, id, on, n, load, uses}] per plugin, sorted: item count, Load sum (off rows included), 30-day uses sum.
+    ⚠Keyed by (label, id): one label from two marketplaces is two plugins, each toggled by its own id."""
     by = {}
     for r in rows:
         if r.get("plug"):
-            by.setdefault(r["plug"], []).append(r)
-    return [{"name": p, "on": any(r.get("on") for r in rs), "n": len(rs), "load": _load_sum(rs),
-             "uses": sum(int(r.get("uses") or 0) for r in rs)} for p, rs in sorted(by.items())]
+            by.setdefault((r["plug"], r.get("plugId") or ""), []).append(r)
+    return [{"name": p, "id": pid, "on": any(r.get("on") for r in rs), "n": len(rs), "load": _load_sum(rs),
+             "uses": sum(int(r.get("uses") or 0) for r in rs)} for (p, pid), rs in sorted(by.items())]
 
 
 def hook_text(ev, g):

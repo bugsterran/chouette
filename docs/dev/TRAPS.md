@@ -14,7 +14,7 @@ Do not step on these again. One file per area under [traps/](traps/); read the a
 | [traps/mailbox.md](traps/mailbox.md) | Mailbox, chat rooms, mail watch (`mailbox_wake`) |
 | [traps/ui.md](traps/ui.md) | UI kit, CSS, layout, header, i18n (`T()`), animations, drag-resize |
 | [traps/server.md](traps/server.md) | Server, `/api/state` payload, caching, performance |
-| [traps/security.md](traps/security.md) | Security and privacy (CSP, guards, metadata-only) |
+| [traps/security.md](traps/security.md) | Security and privacy (CSP, guards, metadata-only, settings writes: hook remove, plugin toggle) |
 | [traps/platform.md](traps/platform.md) | Platform, config, launcher, Windows, plugin, tests, sweep sandbox (`SIDEREUS_USER_HOME`), «Session tools» readers (MCP, hook run keys) and tooling |
 | [traps/general.md](traps/general.md) | General lessons that span areas |
 | [traps/archive.md](traps/archive.md) | Removed features — evidence only, not current rules |

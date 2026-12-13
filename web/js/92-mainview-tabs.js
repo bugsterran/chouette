@@ -214,10 +214,14 @@ function ovCloseAll(keep){
 function mvCloseOverlays(){
   ovCloseAll();
   if(typeof ARCH !== 'undefined' && ARCH && ARCH.xm) ARCH.xm = '';   // Structure export menu: redrawn closed on return
-  if(typeof HNRM === 'undefined' || !HNRM || typeof hnRmClose !== 'function') return;
-  // ⚠hnRmClose focuses its opener; keep focus where it was (the tab button on keyboard switches) unless it was inside the dialog.
+  // Body-level dialogs: 47i «Remove hook» and 47r plugin «Disable»/«Enable» outlive their view otherwise.
+  const rm = typeof HNRM !== 'undefined' && HNRM && typeof hnRmClose === 'function';
+  const pt = typeof PLTG !== 'undefined' && PLTG && typeof pltgClose === 'function';
+  if(!rm && !pt) return;
+  // ⚠hnRmClose/pltgClose focus their opener; keep focus where it was (the tab button on keyboard switches) unless it was inside the dialog.
   const a = document.activeElement;
-  try{ hnRmClose(); }catch(e){ softErr('mvHnRm', e); }
+  if(rm) try{ hnRmClose(); }catch(e){ softErr('mvHnRm', e); }
+  if(pt) try{ pltgClose(); }catch(e){ softErr('mvPltg', e); }
   if(a && a !== document.body && a.isConnected && a !== document.activeElement && a.focus) a.focus({ preventScroll: true });
 }
 function setMainView(v){

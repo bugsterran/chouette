@@ -111,6 +111,7 @@ The **Tools** tab (right below Structure, `/#tools`) has its own view switch «T
 - For Claude Code, a skill used by a pipeline stage shows a «pipeline · stage» chip in its row, and a flagged skill or MCP server row carries its check result underneath. A skill a stage names but that is not installed is listed at the end of «Skills» as «not installed».
 - A user agent that has the same name as a project agent is marked «overridden»: Claude Code uses the project one in that project. Hover the mark to see which projects.
 - pi, Codex and Gemini skills, agents, commands, hooks and MCP servers are listed too, marked by their CLI logo in the Scope column. Those rows are read-only, and their use column stays blank: uses are counted for Claude Code only.
+- In «Plugins», «Disable» (or «Enable» on an off plugin) previews the one-line change to `enabledPlugins` in `~/.claude/settings.json`. «Apply» backs the file up to `tool-trash/` first, then writes; the plugin and its skills, agents and hooks show off after the list reloads. It applies to new sessions. A project's own `enabledPlugins` still wins in that project.
 
 ### Session tools
 
