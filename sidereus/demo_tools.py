@@ -21,6 +21,8 @@ DEMO_TOOLS = [
     ("mcp", "browser", "plugin", "", "~/.claude/plugins/cache/demo/browser/1.0/.mcp.json", 120, True, True, 0, 0,
      ["unused"]),
     ("hook", "Stop", "user", "", "~/.claude/settings.json", 140, True, False, 0, 0, []),
+    ("skill", "browser:screenshot", "plugin", "", "~/.claude/plugins/cache/demo/browser/1.0/skills/screenshot/SKILL.md",
+     2400, True, True, 1, 30, []),
     ("agent", "scout", "user", "", "~/.pi/agent/agents/scout.md", 1500, True, True, None, 0, [], "pi"),
     ("mcp", "mailbox", "user", "", "~/.codex/config.toml", 180, True, True, None, 0, [], "cx"),
     ("hook", "BeforeTool", "user", "", "~/.gemini/settings.json", 150, False, True, None, 0, [], "gm"),
@@ -64,11 +66,19 @@ def _demo_tid(kind, name):
     return "" if i is None else _DEMO_ID % (kind, i + 1)
 
 
+# Invented Load bytes (frontmatter name + description; hook = average injected bytes per run); MCP and other CLIs stay null
+DEMO_LOAD = {("skill", "release-notes"): 320, ("skill", "release-note"): 290, ("agent", "code-reviewer"): 410,
+             ("agent", "test-writer"): 360, ("cmd", "ship"): 140, ("hook", "Stop"): 1470, ("skill", "browser:screenshot"): 260}
+
+
 def _demo_row(a, i, t):
     k, n, sc, pj, p, b, on, ro, us, lh, fl = t[:11]
+    lb = None if len(t) > 11 else DEMO_LOAD.get((k, n))
     r = {"id": _DEMO_ID % (k, i + 1), "kind": k, "name": n, "scope": sc, "proj": pj, "path": p, "bytes": b,
          "tok": int(round(b / 3.5)), "on": on, "ro": ro, "uses": us, "last": int(a - lh * H) if us else 0,
-         "sha": "%064x" % (i + 1), "flags": fl}
+         "sha": "%064x" % (i + 1), "flags": fl, "loadB": lb, "load": None if lb is None else int(round(lb / 3.5)),
+         "plug": "browser" if sc == "plugin" and len(t) <= 11 else ""}   # the one demo plugin
+    r["loadPart"] = r["load"]   # no demo hook shares its records
     if len(t) > 11:
         r["plat"] = t[11]   # Claude Code rows carry no plat key, like the real toolinv rows
     return r
@@ -77,7 +87,8 @@ def _demo_row(a, i, t):
 def _demo_tools(a, path, tid):
     rows = [_demo_row(a, i, t) for i, t in enumerate(DEMO_TOOLS)]
     if path == "/api/tools":
-        return 200, {"ok": True, "items": rows}
+        from sidereus.toolinv import load_total, plugin_sums   # same sums as routes_get._g_tools
+        return 200, {"ok": True, "items": rows, "scanning": False, "plugins": plugin_sums(rows), "loadTotal": load_total(rows)}
     r = next((x for x in rows if x["id"] == tid), None)
     if path != "/api/tools/file" or not r:
         return 404, {"ok": False, "msg": "No such item."}

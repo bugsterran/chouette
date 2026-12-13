@@ -46,13 +46,14 @@ class ToolInvTest(unittest.TestCase):
         w(os.path.join(plug, ".mcp.json"), json.dumps({"mcpServers": {"pw": {"env": {"T": SECRET}}}}))
         w(os.path.join(self.home, "plugins", "installed_plugins.json"),
           json.dumps({"plugins": {"pl@mk": [{"installPath": plug}]}}))
-        self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses)
+        self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, tv.hook_load, tv.scanning)
         cx.CLAUDE_DIR, cx.CLAUDE_JSON = self.home, self.cj
         tv._allowed_cwds = lambda **k: {}
         tv.tool_uses = lambda days: {"skill:ship": {"n": 4, "last": 100}, "mcp:docs": {"n": 2, "last": 50}}
+        tv.hook_load, tv.scanning = (lambda days: {}), (lambda days=None: False)   # no live index, no scan thread
 
     def tearDown(self):
-        cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses = self.saved
+        cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, tv.hook_load, tv.scanning = self.saved
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     @staticmethod

@@ -34,7 +34,7 @@ def _run(body, fns):
 class NameTitle(unittest.TestCase):
     def test_every_row_has_full_name_title(self):
         out = _run("console.log(JSON.stringify([tvwRow({id: 'h', kind: 'hook', scope: 'user', name: 'PreToolUse \"a\" long hook', path: '/x', on: true}, null),"
-                   " tvwRow({id: 'p', kind: 'skill', scope: 'plugin', name: 'plg:sk', path: '/y', on: true, ro: true}, null)]))", ["tvwRow"])
+                   " tvwRow({id: 'p', kind: 'skill', scope: 'plugin', name: 'plg:sk', path: '/y', on: true, ro: true}, null)]))", ["tvwLoadCell", "tvwRow"])
         self.assertIn('title="PreToolUse &quot;a&quot; long hook"', out[0])
         self.assertIn('title="plg:sk · read-only">sk <s>read-only</s>', out[1])   # shown name drops the prefix, title keeps it
 

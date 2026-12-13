@@ -24,7 +24,7 @@ def _ailg():
 
 def _rows(items):
     """[mp, tvwRow html per item] for a list `items`, rendered as paintTools does."""
-    js = (_STUBS + _ailg() + js_fn("tvwMultiPlat") + "\n" + js_fn("tvwRow") + "\nconst IT = %s, MP = tvwMultiPlat(IT);"
+    js = (_STUBS + _ailg() + js_fn("tvwMultiPlat") + "\n" + js_fn("tvwLoadCell") + "\n" + js_fn("tvwRow") + "\nconst IT = %s, MP = tvwMultiPlat(IT);"
           " console.log(JSON.stringify([MP, IT.map(r => tvwRow(r, null, MP))]));" % json.dumps(items))
     return json.loads(subprocess.run(node_e(js), capture_output=True, text=True, check=True, encoding="utf-8").stdout)
 
@@ -37,7 +37,7 @@ def _row(**kw):
 
 
 def _uses_cell(html):
-    return re.findall(r"<td class=brv[^>]*>[^<]*</td>", html)[1]   # cells: ≈Tokens, Uses
+    return re.findall(r"<td class=brv[^>]*>[^<]*</td>", html)[1]   # cells: Load, Uses
 
 
 class ToolsExtJs(unittest.TestCase):

@@ -90,14 +90,18 @@ class ToolInvExtTest(unittest.TestCase):
         w(os.path.join(self.proj, ".gemini", "settings.json"), json.dumps({
             "hooksConfig": {"enabled": False}, "hooks": {"AfterTool": [{"hooks": [{"command": "p"}]}]}}))
         w(os.path.join(self.proj, ".gemini", "commands", "pc.toml"), "x")
-        self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, ppi.root, pcx.root, pgm.root)
+        self.saved = (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, ppi.root, pcx.root, pgm.root,
+                      tv.hook_load, tv.scanning)
         cx.CLAUDE_DIR, cx.CLAUDE_JSON = self.home, self.cj
         tv._allowed_cwds = lambda **k: {}
         tv.tool_uses = lambda days: {"skill:ship": {"n": 4, "last": 100}}
+        # ⚠the real toolidx can finish a scan between two scan_items calls (hook Load null -> 0)
+        tv.hook_load, tv.scanning = (lambda days: {}), (lambda days=None: False)
         ppi.root, pcx.root, pgm.root = (lambda: self.pi), (lambda: self.cx), (lambda: self.gm)
 
     def tearDown(self):
-        (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, ppi.root, pcx.root, pgm.root) = self.saved
+        (cx.CLAUDE_DIR, cx.CLAUDE_JSON, tv._allowed_cwds, tv.tool_uses, ppi.root, pcx.root, pgm.root,
+         tv.hook_load, tv.scanning) = self.saved
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     @staticmethod

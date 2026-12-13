@@ -12,6 +12,16 @@ html[data-mv=tools] .wrap{max-width:none}   /* same full width as the Pipelines 
 .tvwt th:nth-child(6){width:14%}
 .tvwt th:nth-child(7){width:7%}
 .tvwt th:nth-child(4),.tvwt th:nth-child(5){text-align:right}
+/* «Sort» select in the list head (47 tvwSortSel): right of the caption at 1920, wraps under it at 1100 and below */
+.tvw .wvh .tvwsl{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--nx-t2,#7e8896)}
+@media (max-width:1100px){.tvw .wvh .tvwsl{flex-basis:100%;margin-left:0}}
+/* «Plugins» block (47 tvwPlugins): 5 columns; ⚠`.tvwt th:nth-child(n)` widths above are for the 7-column kind tables */
+.tvwpt th:nth-child(1){width:auto}
+.tvwpt th:nth-child(2),.tvwpt th:nth-child(3),.tvwpt th:nth-child(4){width:12%;text-align:right}
+.tvwpt th:nth-child(5){width:8%;text-align:left}
+.tvwpl.off td,html[data-ui=next][data-ui] .tvwpl.off td{color:var(--nx-t3,#8b95a7)}
+.tvwpl.off .tvwo,html[data-ui=next][data-ui] .tvwpl.off .tvwo{color:#d8a35b}
+html[data-ui=next][data-ui][data-theme=light] .tvwpl.off .tvwo{color:var(--nx-warn,#8b6401)}
 .tvwt td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tvwt .brd{max-width:none}
 .tvwt .brn{overflow:hidden;text-overflow:ellipsis}

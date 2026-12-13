@@ -14,13 +14,14 @@ import re
 from sidereus import ctxsrc
 from sidereus.redact import redact
 from sidereus.work import _allowed_cwds
-from sidereus.toolidx import tool_uses
+from sidereus.toolidx import tool_uses, hook_load, scanning
 from sidereus.toolidx_fmt import _SRV_RE
 
 KINDS = ("skill", "agent", "cmd", "mcp", "hook")
 MASK = "••••"
 TOOL_FILE_MAX = 256 * 1024       # same cap the write side enforces
 NEAR_RATIO = 0.85                # difflib name similarity that earns the «Similar» flag
+HOOKCTX = "hookctx:"             # toolidx key prefix of hook_additional_context records (byte length only)
 _SECRET_KEY = re.compile(r"(?i)secret|token|key|passw(or)?d|auth|credential")
 _MASK_KEYS = ("headersHelper",)   # runs a command that prints headers; its text carries the secret
 _SECRET_FLAG = re.compile(r"(?i)^-{1,2}[a-z0-9_.-]*(key|token|secret|passw(or)?d|auth)[a-z0-9_.-]*$")
@@ -59,6 +60,62 @@ def _list_sha(p):
         _SHA_MEMO.clear()
     _SHA_MEMO[p] = (k, h)
     return h
+
+
+# path -> ((mtime_ns, size), (name bytes or None, description bytes)); bounded like _SHA_MEMO
+_LOAD_MEMO = {}
+
+
+def _front_bytes(p):
+    try:
+        st = os.stat(p)
+    except OSError:
+        return None
+    k = (st.st_mtime_ns, st.st_size)
+    hit = _LOAD_MEMO.get(p)
+    if hit and hit[0] == k:
+        return hit[1]
+    f = _front(p)
+    v = (_blen(f["name"]) if f.get("name") else None, _blen(f.get("description") or ""))
+    if len(_LOAD_MEMO) >= _SHA_MAX:
+        _LOAD_MEMO.clear()
+    _LOAD_MEMO[p] = (k, v)
+    return v
+
+
+def _blen(s):
+    return len(s.encode("utf-8", "surrogatepass"))
+
+
+def md_load_bytes(it):
+    """Bytes Claude Code puts in every session for a skill/agent/command: frontmatter name + description, or None.
+    ⚠Not the file size: the body loads only when the tool is used. No `name` = the row name; no description = name only."""
+    fb = _front_bytes(it["path"])
+    if fb is None:
+        return None
+    return (fb[0] if fb[0] is not None else _blen(it["name"])) + fb[1]
+
+
+def _hook_match(matcher, sub):
+    """Claude Code matcher rule on a hook sub-name: empty/`*` matches all, else a full regex match (bad regex = literal)."""
+    m = matcher if isinstance(matcher, str) else ""
+    if m in ("", "*") or not sub:
+        return True
+    try:
+        return re.fullmatch(m[:200], sub) is not None
+    except re.error:
+        return m == sub
+
+
+def hook_keys(ev, matcher, hl):
+    """`hookctx:` keys of `hl` one hook group (event `ev`, `matcher`) can have produced.
+    ⚠The record names the event (+ sub-name), never the command: every group on that event and matcher shares the key."""
+    out = []
+    for k in hl:
+        e, _s, sub = k[len(HOOKCTX):].partition(":")
+        if k.startswith(HOOKCTX) and e == str(ev) and _hook_match(matcher, sub):
+            out.append(k)
+    return frozenset(out)
 
 
 def _size(p):
@@ -269,11 +326,11 @@ def _mcp_items(file, key, servers, scope, proj, disabled=(), ro=False, on=True, 
         ks = mcp_keys(str(n), plug)
         out.append(dict(kind="mcp", scope=scope, proj=proj, name=str(n), path=file, file=file,
                         key=list(key) + [n], on=on and n not in disabled, ro=ro, entry=servers[n],
-                        ukey=ks[0], ukeys=ks[1:]))
+                        ukey=ks[0], ukeys=ks[1:], plug=plug))
     return out
 
 
-def _hook_items(file, hooks, scope, proj, ro=False, on=True):
+def _hook_items(file, hooks, scope, proj, ro=False, on=True, plug=""):
     # A disabled plugin's hooks.json stays on disk but Claude Code does not load it, so plugin hooks take the plugin's flag.
     out = []
     for ev in sorted(hooks if isinstance(hooks, dict) else {}):
@@ -283,7 +340,7 @@ def _hook_items(file, hooks, scope, proj, ro=False, on=True):
             m = g.get("matcher")
             nm = str(ev) + (" " + str(m) if isinstance(m, str) and m else "")
             out.append(dict(kind="hook", scope=scope, proj=proj, name=nm, path=file, file=file,
-                            key=["hooks", ev, i], on=on, ro=ro, entry=g, ukey=""))
+                            key=["hooks", ev, i], on=on, ro=ro, entry=g, ukey="", plug=plug))
     return out
 
 
@@ -333,11 +390,11 @@ def _raw_items():
         items += _hook_items(sp, _read_json(sp).get("hooks"), "project", proj, ro=True)
         items += _hook_items(loc_path, loc.get("hooks"), "project", proj)
     for label, d, on in _plugins(us):
-        items += _md_items(d, "plugin", "", {}, prefix=label + ":", ro=True, plug_on=on)
+        items += [dict(x, plug=label) for x in _md_items(d, "plugin", "", {}, prefix=label + ":", ro=True, plug_on=on)]
         mj = os.path.join(d, ".mcp.json")
         items += _mcp_items(mj, ["mcpServers"], _read_json(mj).get("mcpServers"), "plugin", "", ro=True, on=on, plug=label)
         hj = os.path.join(d, "hooks", "hooks.json")
-        items += _hook_items(hj, _read_json(hj).get("hooks"), "plugin", "", ro=True, on=on)
+        items += _hook_items(hj, _read_json(hj).get("hooks"), "plugin", "", ro=True, on=on, plug=label)
     out, seen = [], set()
     for it in items:
         if not encodes(it):
@@ -410,8 +467,16 @@ def _flags(rows):
 def scan_items(days=30):
     """Public rows for GET /api/tools: names, paths (~-abbreviated), sizes, usage — no config text."""
     uses = tool_uses(days)
+    try:
+        hl = hook_load(days)
+    except Exception:   # ⚠unknown, not 0: a failed read leaves hook Load null
+        hl = None
+    if scanning(days) or not isinstance(hl, dict):
+        hl = None   # ⚠partial index: a hook Load of 0 would read as «injects nothing»
+    else:
+        hl = {k: v for k, v in hl.items() if isinstance(k, str) and isinstance(v, dict)}
     shas = {}
-    rows = []
+    rows, hks = [], []
     for it in _raw_items():
         us = [uses.get(k) or {} for k in [it["ukey"]] + it.get("ukeys", []) if k]
         u = {"n": sum(int(x.get("n") or 0) for x in us), "last": max([int(x.get("last") or 0) for x in us] or [0])}
@@ -421,10 +486,59 @@ def scan_items(days=30):
         rows.append({"id": it["id"], "kind": it["kind"], "name": it["name"], "scope": it["scope"],
                      "proj": _abbrev(it["proj"]) if it["proj"] else "", "path": _abbrev(it["path"]),
                      "bytes": n, "tok": ctxsrc._tok(n), "on": it["on"], "ro": it["ro"],
-                     "uses": int(u.get("n") or 0), "last": int(u.get("last") or 0), "sha": shas[it["file"]]})
+                     "uses": int(u.get("n") or 0), "last": int(u.get("last") or 0), "sha": shas[it["file"]],
+                     "load": None, "loadB": None, "loadPart": None, "plug": it.get("plug") or ""})
+        if it["kind"] in ("skill", "agent", "cmd"):
+            b = md_load_bytes(it)
+            rows[-1].update(loadB=b, load=None if b is None else ctxsrc._tok(b), loadPart=None if b is None else ctxsrc._tok(b))
+        elif it["kind"] == "hook" and hl is not None:
+            ks = hook_keys(it["key"][1], it["entry"].get("matcher"), hl)
+            hks.append((rows[-1], ks))
+            n = sum(int(hl[k].get("n") or 0) for k in ks)
+            b = int(round(sum(int(hl[k].get("bytes") or 0) for k in ks) / n)) if n > 0 else 0
+            rows[-1].update(loadB=b, load=ctxsrc._tok(b))
+    _parts(hks, hl)
     _flags(rows)
     rows.sort(key=lambda r: (KINDS.index(r["kind"]), r["scope"], r["name"].lower(), r["path"]))
     return rows
+
+
+def _parts(hks, hl):
+    """`loadPart` (tokens) = a hook row's share of the totals: each `hookctx:` key's average bytes per run split evenly
+    among the on rows that claim it, so every key counts once in any sum. ⚠Key sets overlap (no matcher vs `startup`):
+    grouping by equal sets double-counted. An off row is priced as one more claimant (it stays out of `load_total`)."""
+    claim = {}
+    for r, ks in hks:
+        for k in ks if r["on"] else ():
+            claim[k] = claim.get(k, 0) + 1
+    for r, ks in hks:
+        b = 0.0
+        for k in ks:
+            n = int(hl[k].get("n") or 0)
+            if n > 0:
+                b += int(hl[k].get("bytes") or 0) / n / max(1, claim.get(k, 0) + (0 if r["on"] else 1))
+        r["loadPart"] = round(b / ctxsrc.CTX_BYTES_PER_TOK, 2)
+
+
+def _load_sum(rows):
+    """Sum of `loadPart` over rows with a known Load, rounded; None when none is known (unknown is not 0)."""
+    ls = [r["loadPart"] for r in rows if r.get("loadPart") is not None]
+    return int(round(sum(ls))) if ls else None
+
+
+def load_total(rows):
+    """Load of every on row (a disabled plugin's rows are off, so excluded)."""
+    return _load_sum([r for r in rows if r.get("on")])
+
+
+def plugin_sums(rows):
+    """[{name, on, n, load, uses}] per plugin label, sorted: item count, Load sum (off rows included), 30-day uses sum."""
+    by = {}
+    for r in rows:
+        if r.get("plug"):
+            by.setdefault(r["plug"], []).append(r)
+    return [{"name": p, "on": any(r.get("on") for r in rs), "n": len(rs), "load": _load_sum(rs),
+             "uses": sum(int(r.get("uses") or 0) for r in rs)} for p, rs in sorted(by.items())]
 
 
 def hook_text(ev, g):

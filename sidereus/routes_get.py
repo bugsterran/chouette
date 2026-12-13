@@ -18,6 +18,7 @@ from sidereus.ctxsrc import session_context
 from sidereus.toolidx import scanning as tools_scanning
 # Claude Code rows first, then pi/Codex/Gemini (read-only); the old names stay as the patch point tests use
 from sidereus.toolinv_ext import scan_all as scan_items, tool_file_all as tool_file
+from sidereus.toolinv import load_total as tools_load_total, plugin_sums as tools_plugin_sums
 from sidereus.mcp_conn import conn as mcp_conn
 from sidereus.pipeline import pipelines, runs_here as pipeline_runs_here
 from sidereus.sessions import sessions_snapshot
@@ -202,7 +203,11 @@ class _GetRoutes(_StructRoutes, _GitRoutes, _UsageRoutes):
             return self._raw_json(400, {"ok": False, "msg": "bad days"})
         try:
             items = scan_items(days)
-            code, out = 200, {"ok": True, "items": items, "scanning": tools_scanning(days)}
+            for r in items:   # other-CLI rows: Load unknown (null), never 0
+                for k, v in (("load", None), ("loadB", None), ("loadPart", None), ("plug", "")):
+                    r.setdefault(k, v)
+            code, out = 200, {"ok": True, "items": items, "scanning": tools_scanning(days),
+                              "plugins": tools_plugin_sums(items), "loadTotal": tools_load_total(items)}
         except Exception as e:
             code, out = 500, {"ok": False, **_exc_msg(e)}
         self._raw_json(code, out)

@@ -47,7 +47,8 @@ class HarnessTest(unittest.TestCase):
                       (CX, "CLAUDE_PROJECTS", CX.CLAUDE_PROJECTS), (CX, "_git_root", CX._git_root),
                       (TV, "known_projects", TV.known_projects), (PL, "_proj_ok", PL._proj_ok),
                       (H, "_proj_ok", H._proj_ok), (H, "tool_uses", H.tool_uses), (H, "scanning", H.scanning), (H, "mcp_status", H.mcp_status),
-                      (H, "DATA_DIR", H.DATA_DIR), (TV, "tool_uses", TV.tool_uses)]
+                      (H, "DATA_DIR", H.DATA_DIR), (TV, "tool_uses", TV.tool_uses),
+                      (TV, "hook_load", TV.hook_load), (TV, "scanning", TV.scanning)]
         CX.CLAUDE_DIR, CX.CLAUDE_JSON, CX.CLAUDE_PROJECTS = cd, os.path.join(t, "cj.json"), os.path.join(t, "projects")
         CX._git_root = lambda c: ""
         TV.known_projects = lambda: [self.proj]
@@ -56,6 +57,7 @@ class HarnessTest(unittest.TestCase):
                                  "hook:Stop": {"n": 2, "last": 5}, "agent:designer": {"n": 4, "last": 1}}
         H.scanning = lambda days=None: False
         TV.tool_uses = lambda d: {}   # scan_items() must not read live usage
+        TV.hook_load, TV.scanning = (lambda d: {}), (lambda days=None: False)   # nor start the toolidx scan thread
         H.mcp_status = lambda d: {}
         H.DATA_DIR = os.path.join(t, "data")
         H._EFF_CACHE.clear()

@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Server, /api/state payload, caching, performance
 
+- **A hook row's «Load» cannot be tied to one command** (2026-12-13, `sidereus/toolinv.py` `hook_keys`/`_parts`, `sidereus/toolidx.py` `hook_load`).
+  - Cause: a `hook_additional_context` record names the event (+ sub-name, e.g. `SessionStart:startup`), never the command, so every group on that event whose matcher fits gets the same bytes.
+  - ⇒ Attribute per event + matcher (empty/`*` = all, else full regex, bad regex = literal); `loadPart` = each key's average bytes per run split evenly among the on rows that claim it, and every sum adds `loadPart` (each key counted once).
+  - ⚠Never group rows by equal key sets: a no-matcher SessionStart {startup, resume} and a `startup` row {startup} share one record but differ as sets, and the startup bytes were summed twice. While `scanning(days)` the Load is null, never 0.
+  - ⚠`TI_CACHE_V` 7 (row element `hsz`) forces one full rescan after the upgrade: v6 offsets sit past the old records, so keeping them would leave every hook Load at 0.
+  - Test `tests/test_toolinv_load.py` (`test_R2_*`).
+
 - ★**Every /api/tools paid 0.24 s for the «Similar» flag** (`sidereus/toolinv.py` `_flags`): all-pairs `difflib.SequenceMatcher(...).ratio()` per kind, 14,661 full runs on 421 rows, recomputed per call (the warm floor of the request).
   - ⇒ One matcher per `b` (`set_seq2` caches its index) and the documented upper bounds `real_quick_ratio()`/`quick_ratio()` before `ratio()`: same flags, ★0.24 -> 0.02 s.
   - ⚠`ratio()` is not symmetric: the earlier sorted name stays seq1. Swapping it changed 87 -> 88 flagged names on real data.

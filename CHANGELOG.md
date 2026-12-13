@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- «Tools» list: a «Load» column shows what each item adds to every session — the name and description for skills, agents and commands, the average injected context per run for hooks (byte length only, never the text). A «Sort» choice «Load vs use» puts heavy, unused items first, and a «Plugins» block gives each plugin's items, Load, 30-day uses and on/off.
 - Pipeline evaluation: a stage with a `judge` rubric shows an «LLM judge» column — «LLM score a/n» (items both judge passes marked yes) and «agreement b/n» (items both passes answered the same), or «not scored» with the reason; it is kept apart from gates and seeds and never blocks a run.
 
 ### Changed

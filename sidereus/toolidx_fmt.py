@@ -104,14 +104,15 @@ def _ent_row(fp, ent, names):
     lk = array("I", [loc.setdefault(g, len(loc)) for g in ent["ki"]])
     keys = [names[g] for g in sorted(loc, key=loc.get)]
     return json.dumps([fp, ent["sz"], ent["off"], keys, _b64(ent["ids"]), _b64(ent["ts"]), _b64(lk),
-                       ent["fail"], ent.get("conn", {})], separators=(",", ":"))
+                       ent["fail"], ent.get("conn", {}), dict((str(x), b) for x, b in (ent.get("hsz") or {}).items())],
+                      separators=(",", ":"))
 
 
 def _ent_ref(ent):
     """Lock-time view of `ent`: arrays by reference + their length (scans only append in place; `_trim` swaps in new arrays)."""
-    ids, ts, ki, conn = ent["ids"], ent["ts"], ent["ki"], ent.get("conn")
+    ids, ts, ki, conn, hsz = ent["ids"], ent["ts"], ent["ki"], ent.get("conn"), ent.get("hsz")
     return (ent["sz"], ent["off"], ids, ts, ki, len(ids), len(ts), len(ki),
-            dict(ent["fail"]) if ent["fail"] else None, dict(conn) if conn else None)
+            dict(ent["fail"]) if ent["fail"] else None, dict(conn) if conn else None, dict(hsz) if hsz else None)
 
 
 class _Rows(object):
@@ -124,11 +125,11 @@ class _Rows(object):
 
     def __iter__(self):
         yield self.head
-        for fp, (sz, off, ids, ts, ki, ni, nt, nk, fail, conn) in self.refs:
+        for fp, (sz, off, ids, ts, ki, ni, nt, nk, fail, conn, hsz) in self.refs:
             # grown after the lock was released: cut back to the locked state
             yield _ent_row(fp, {"sz": sz, "off": off, "ids": ids if len(ids) == ni else ids[:ni],
                                 "ts": ts if len(ts) == nt else ts[:nt], "ki": ki if len(ki) == nk else ki[:nk],
-                                "fail": fail or {}, "conn": conn or {}}, self.names)
+                                "fail": fail or {}, "conn": conn or {}, "hsz": hsz or {}}, self.names)
 
     def __len__(self):
         return len(self.refs) + 1
@@ -140,6 +141,36 @@ class _Rows(object):
 def hook_hash(cmd):
     """12-hex digest of a hook command — matches config to `hook_success.command` without keeping the text."""
     return hashlib.sha1(cmd.encode("utf-8", "replace"), usedforsecurity=False).hexdigest()[:12]  # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1
+
+
+def _ctx_bytes(d):
+    """UTF-8 byte length of a `hook_additional_context` record's injected text, or None when its shape is unknown.
+    ⚠Length only (rule 1): the text is measured here and never stored, indexed or returned."""
+    a = d.get("attachment")
+    if d.get("type") != "attachment" or not isinstance(a, dict) or a.get("type") != "hook_additional_context":
+        return None
+    c = a.get("content")
+    parts = [c] if isinstance(c, str) else c if isinstance(c, list) and all(type(s) is str for s in c) else None
+    return None if parts is None else sum(len(s.encode("utf-8", "surrogatepass")) for s in parts)
+
+
+def hook_bytes(files, keys, cut):
+    """{"hookctx:<hook>": {"n", "bytes"}} at/after `cut` over the entries `files`, one count per id hash (a resumed
+    transcript copies the record; earliest copy wins). Only runs with a known size count, so bytes / n is the mean."""
+    hk = frozenset(i for i, k in enumerate(keys) if k.startswith("hookctx:"))
+    win = {}
+    for ent in files:
+        hsz = ent.get("hsz")
+        if not hsz or ent["hi"] < cut:
+            continue
+        for x, t, g in zip(ent["ids"], ent["ts"], ent["ki"]):
+            if g in hk and t >= cut and x in hsz and (x not in win or t < win[x][0]):
+                win[x] = (t, g, hsz[x])
+    out = {}
+    for _t, g, b in win.values():
+        r = out.setdefault(keys[g], {"n": 0, "bytes": 0})
+        r["n"], r["bytes"] = r["n"] + 1, r["bytes"] + b
+    return out
 
 
 def _fails_of(d):
@@ -260,7 +291,7 @@ def _line_events(d):
 
 def _new_ent(sz=-1, off=0):
     return {"sz": sz, "off": off, "ids": array("q"), "ts": array("d"), "ki": array("I"),
-            "lo": _INF, "hi": -_INF, "mc": {}, "fail": {}, "conn": {}}
+            "lo": _INF, "hi": -_INF, "mc": {}, "fail": {}, "conn": {}, "hsz": {}}   # hsz: id hash -> hookctx bytes
 
 
 def _hid(eid):
@@ -276,19 +307,27 @@ def _trim(ent, cut):
     for f, code in (("ids", "q"), ("ts", "d"), ("ki", "I")):
         ent[f] = array(code, map(ent[f].__getitem__, keep))
     ent["lo"], ent["hi"] = (min(ent["ts"]), ent["hi"]) if keep else (_INF, -_INF)
+    if ent.get("hsz"):      # sizes of dropped events go with them
+        live = set(ent["ids"])
+        ent["hsz"] = dict((x, b) for x, b in ent["hsz"].items() if x in live)
     return True
 
 
 def _ent_from(row, kid, cut=-_INF):
-    """One cache line `[path, sz, off, [keys], ids, ts, ki, fail, conn]` -> (path, entry); ValueError when malformed.
-    `kid` = key -> global key index (toolidx `_kid`). Events older than `cut` are dropped.
+    """One cache line `[path, sz, off, [keys], ids, ts, ki, fail, conn, hsz?]` -> (path, entry); ValueError when malformed.
+    `kid` = key -> global key index (toolidx `_kid`). Events older than `cut` are dropped. hsz = {str(id hash): bytes}.
     ⚠Full type check — a wrong inner type would crash every count and the warm thread."""
-    if not (isinstance(row, list) and len(row) == 9 and isinstance(row[0], str)):
+    if not (isinstance(row, list) and len(row) in (9, 10) and isinstance(row[0], str)):
         raise ValueError("row")
-    fp, sz, off, keys, ids, ts, lk, fail, conn = row
+    fp, sz, off, keys, ids, ts, lk, fail, conn = row[:9]
+    hraw = row[9] if len(row) == 10 else {}
     if not (type(sz) is int and type(off) is int and off >= 0 and isinstance(keys, list)
-            and all(type(k) is str for k in keys) and isinstance(fail, dict) and isinstance(conn, dict)):
+            and all(type(k) is str for k in keys) and isinstance(fail, dict) and isinstance(conn, dict)
+            and isinstance(hraw, dict) and all(type(b) is int and b >= 0 for b in hraw.values())):
         raise ValueError("entry")
+    hsz = dict((int(x), b) for x, b in hraw.items())    # ValueError on a non-numeric id
+    if not all(-(1 << 63) <= x < (1 << 63) for x in hsz):
+        raise ValueError("hsz")
     ids, ts, lk = _arr("q", ids), _arr("d", ts), _arr("I", lk)
     if not (len(ids) == len(ts) == len(lk) and (not lk or max(lk) < len(keys))):
         raise ValueError("ev")
@@ -296,7 +335,7 @@ def _ent_from(row, kid, cut=-_INF):
             and all(_num(v) for v in conn.values())):
         raise ValueError("fail/conn")
     ent = _new_ent(sz, off)
-    ent["fail"], ent["conn"] = dict((k, tuple(v)) for k, v in fail.items()), conn
+    ent["fail"], ent["conn"], ent["hsz"] = dict((k, tuple(v)) for k, v in fail.items()), conn, hsz
     gk = [kid(k) for k in keys]
     ent["ids"], ent["ts"], ent["ki"] = ids, ts, array("I", map(gk.__getitem__, lk))
     if ts:

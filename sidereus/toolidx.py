@@ -2,7 +2,8 @@
 
 ⚠Counts only: keys `tool:<Name>` · `mcp:<server>` · `skill:<name>` · `agent:<type>` · `cmd:<name>` · `hook:<hookName>` with a count and last-use epoch.
   Hook runs read only attachment `type`/`hookName` (+ a hash of `command`, `hookc:` keys) — never content/stdout/stderr
-  or the command text (nor stop_hook_summary).
+  or the command text (nor stop_hook_summary). `hook_additional_context` adds only the injected text's byte length
+  (`hsz`, for `hook_load`); the text itself is never kept.
   Tool inputs other than the skill name / agent type are never kept; message text is never read into the payload.
   MCP failures: `deferred_tools_delta` attachments' `failedMcpServers` — server name + errorCode only, never `error` text;
   the same attachments' `addedNames`/`readdedNames` (`mcp__<server>__<tool>`) are the connect evidence that clears one.
@@ -24,9 +25,9 @@ from sidereus import boot_queue
 from sidereus.transcript import CLAUDE_PROJECTS, iso_epoch
 from sidereus.agents import sub_globs
 from sidereus.claude_roots import projects_dirs
-from sidereus.toolidx_fmt import (_INF, _Rows, _canon, _conns_of, _ent_from, _ent_ref, _fails_of, _hid, _line_events,  # noqa: F401
-                                  _merge_sorted, _new_ent, _trim, _write_rows, count_of, hook_hash, mcp_agg, merged_dups,
-                                  sess_evidence)   # hook_hash re-exported for harness; _line_events/_new_ent for tests
+from sidereus.toolidx_fmt import (_INF, _Rows, _canon, _conns_of, _ctx_bytes, _ent_from, _ent_ref, _fails_of, _hid,  # noqa: F401
+                                  _line_events, _merge_sorted, _new_ent, _trim, _write_rows, count_of, hook_bytes, hook_hash,
+                                  mcp_agg, merged_dups, sess_evidence)   # hook_hash re-exported for harness; _line_events/_new_ent for tests
 
 TI_MAX_DAYS = 90             # widest window the screen can ask for; older files are not read
 TI_TTL_S = 30                # result cache per `days`
@@ -37,11 +38,12 @@ TI_BG = True                 # tests turn the background warm thread off
 # ★10-03: cold scan of 90 days = 4.64 GB / 3,970 files / 22 s, so «Loading» showed for that long after every restart.
 #   The cache (36.8 MB JSON, 0.23 s to load) brings a restart down to reading only the tails appended since the last save.
 TI_CACHE = os.path.join(DATA_DIR, "toolidx-cache.json")
-# 6: `conn` may hold `mcpauth:` keys (sign-in-only connectors) · 5: header line + one JSON line per file `[path, sz, off, [keys], ids, ts, ki, fail, conn]`, the three arrays
+# 7: row element 10 `hsz` {str(id hash): hookctx bytes} (v6 offsets sit past those records: a full rescan fills them)
+#   6: `conn` may hold `mcpauth:` keys (sign-in-only connectors) · 5: header line + one JSON line per file `[path, sz, off, [keys], ids, ts, ki, fail, conn]`, the three arrays
 #   base64 little-endian (int64 id hash · float64 ts · uint32 index into that row's keys); loaded line by line.
 #   4: "ev" grouped by key ({key: [[id strings], [ts]]}) · 3: `tool:` events deduped by id · 2: per-file "tools".
 #   ★10-13: v3 (one 80 MB JSON, 894k events, 80% hook runs) peaked at 489 MB in json.load; v4 see `_load_disk`.
-TI_CACHE_V = 6
+TI_CACHE_V = 7
 TI_SAVE_S = 120              # at most one save per this many seconds (★10-05: a dump is 0.31 s under the lock)
 _TI_ROOT = CLAUDE_PROJECTS   # ⚠disk cache only for the real projects dir — tests patch CLAUDE_PROJECTS and get no disk I/O
 _TI_HINT = (b"mcp__", b'"Skill"', b'"Task"', b'"Agent"', b"<command-name>", b'"hook_success"', b'"hook_additional_context"', b'"failedMcpServers"')
@@ -67,6 +69,7 @@ TI_REINDEX_MIN = 1 << 17
 TI_SORT_CHUNK = 1 << 17      # ids per sorted run in `_reindex` (bounds its transient list)
 _TI_RES = {}                 # days -> (computed at, result); only complete results are cached
 _TI_MCP = {}                 # days -> (computed at, mcp_status result)
+_TI_HL = {}                  # days -> (computed at, hook_load result); only complete results are cached
 _TI_SESS = {}                # sid -> last session_mcp result (served while the lock is busy)
 TI_SESS_WAIT, TI_SESS_N = 0.5, 64   # session_mcp lock wait (s) · results kept for that fallback
 TI_SESS_PRE = ("mcp:", "skill:", "agent:", "cmd:", "hook:")   # session_mcp keys; ⚠"hook:" never matches hookc:/hookctx: (same run again)
@@ -174,6 +177,10 @@ def _scan_file(fp, ent, limit, cut=-_INF):
         ts = iso_epoch(d.get("timestamp"), 0.0)
         for eid, k in _line_events(d):
             own = _add(ent, eid, k, ts, cut, own)
+            if k.startswith("hookctx:") and ts >= cut:
+                b = _ctx_bytes(d)        # ⚠length only (rule 1); unknown shape -> no size, never 0
+                if b is not None:
+                    ent.setdefault("hsz", {}).setdefault(_hid(eid), b)   # first copy in a file wins, as in `_add`
         for k, code in _fails_of(d):
             if ts >= ent["fail"].get(k, (0.0, ""))[0]:
                 ent["fail"][k] = (ts, code)
@@ -448,6 +455,27 @@ def mcp_status(days=30, now=None):
     return out
 
 
+def hook_load(days=30, now=None):
+    """{"hookctx:<hookName>": {"n": runs, "bytes": injected bytes}} over the last `days`, one count per id across files.
+    ⚠Partial while the index catches up: callers pair it with `scanning(days)` and show the load as unknown then."""
+    days = max(1, min(TI_MAX_DAYS, int(days)))
+    now = time.time() if now is None else now
+    hit = _TI_HL.get(days)
+    if hit and 0 <= now - hit[0] < TI_TTL_S:
+        return hit[1]
+    if not (_busy() or TI_BG and not _TI_STATE["loaded"]):   # same as session_mcp: advance the index first
+        tool_uses(days, now)
+    if not (_TI_LOCK.acquire(False) if hit else _req_lock()):
+        return hit[1] if hit else {}
+    try:
+        out = hook_bytes(_TI_FILES.values(), _TI_KEYS, now - days * 86400)
+    finally:
+        _TI_LOCK.release()
+    if not scanning(days):
+        _TI_HL[days] = (now, out)
+    return out
+
+
 def session_mcp(sid, cut, now=None):
     """One session's own evidence (transcript + subagent files, deduped by id, at/after `cut`): {"uses": {mcp key: {n, last}},
     "kinds": {skill:/agent:/cmd:/hook: key: {n, last}}, "st": {key: {status, err, fail_at, ok_at}}, "auth": {key: ts}, "scanning"}."""
@@ -469,7 +497,7 @@ def reset():
     """Drop every cache (tests)."""
     global _TI_SEEN
     with _TI_LOCK:
-        for c in (_TI_FILES, _TI_KIDX, _TI_NEW, _TI_DUP, _TI_RES, _TI_MCP, _TI_SESS):
+        for c in (_TI_FILES, _TI_KIDX, _TI_NEW, _TI_DUP, _TI_RES, _TI_MCP, _TI_HL, _TI_SESS):
             c.clear()
         _TI_KEYS[:], _TI_SEEN = [], array("q")
         _TI_STATE.update(pending=False, loaded=False, dirty=False, saved=0.0, rv=False)

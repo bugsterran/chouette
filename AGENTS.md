@@ -41,6 +41,7 @@ stderr    viewer.err                # ★append-only — old lines are fossils
    ⚠Message bodies appear nowhere (the description is only a one-line label passed by the parent).
    - The only exception = the **work-log popup** (`sidereus/work.py` `session_work`·`agent_work`·`ext_work_log` (pi only, the session file under `plat_pi.root()/sessions`), opens on click only · same allow-list as diff; owner-approved).
      ⚠Do not widen this exception to lists, timeline, cards or MCP.
+   - `hook_additional_context` records (hook output injected into a session): byte length only (`toolidx` `hsz` → a hook row's «Load» in Tools), never the text — not in the index, the cache or any response. Owner-approved.
 2. **`HOME` is `~/.mailbox-mcp`** (`:42`), not the user's home. Check it every time you build a path.
 3. **Two gates — both must pass before a restart.**
    - `for f in chat_server.py sidereus/*.py; do /usr/bin/python3 -m py_compile "$f"; done` — always `/usr/bin/python3` (3.9.6).
