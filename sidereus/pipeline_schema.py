@@ -52,6 +52,18 @@ def _ui_ok(u):
         "color" not in u or (isinstance(u["color"], str) and bool(_COLOR.fullmatch(u["color"]))))
 
 
+_RUBRIC = re.compile(r"\.claude/rubrics/[a-z0-9-]{1,40}\.json")   # stage.judge.rubric; fullmatch only
+JUDGE_KEYS = ("rubric", "agent", "model", "effort")
+
+
+def _judge_ok(j):
+    """stage.judge = {rubric, agent, model?, effort?}: the orchestrator's two read-only judge passes (never run by Sidereus)."""
+    return isinstance(j, dict) and {"rubric", "agent"} <= set(j) <= set(JUDGE_KEYS) and (
+        isinstance(j["rubric"], str) and bool(_RUBRIC.fullmatch(j["rubric"]))) and (
+        isinstance(j["agent"], str) and bool(_AGENT.fullmatch(j["agent"]))) and (
+        "model" not in j or j["model"] in MODELS) and ("effort" not in j or j["effort"] in EFFORTS)
+
+
 BUDGET_TOK_MAX = 10 ** 12   # = pl_outcome._tok clamp
 
 
@@ -142,6 +154,8 @@ def validate(P, name):
             errs.append(at + ".onError: stop|continue")
         if "onlyOnJump" in s and not isinstance(s["onlyOnJump"], bool):
             errs.append(at + ".onlyOnJump: boolean")
+        if "judge" in s and not _judge_ok(s["judge"]):
+            errs.append(at + ".judge: {rubric: .claude/rubrics/<name>.json, agent, model?, effort?}")
         if "ui" in s and not _ui_ok(s["ui"]):
             errs.append(at + ".ui: {x, y} numbers")
         if "onFail" in s:

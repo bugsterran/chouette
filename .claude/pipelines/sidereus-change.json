@@ -25,6 +25,7 @@
       "effort": "high",
       "task": "Write the spec for the request: summary, rules affected, tests, screen expectations, risk. Put them in summary. Read-only. Consume the request's R1..Rn criteria; each slice names the R ids it covers; tests cite R ids.",
       "produces": "slices",
+      "judge": { "rubric": ".claude/rubrics/sidereus-design.json", "agent": "sidereus-judge", "model": "opus" },
       "ui": { "x": 267, "y": 35 }
     },
     {
@@ -54,6 +55,7 @@
       "task": "Find candidate defects in the working-tree diff (git diff + untracked files); follow .claude/review-guide.md. Two reviewers in one message, one lens each: (a) AGENTS.md rules + security (esc, path/arg checks, git_argv, metadata only); (b) logic/behaviour bugs incl. regressions. Every finding = file:line + the rule or failure scenario + a short diff excerpt; style, naming, cleanup and nits are not findings. Report PASS with the candidates; 리뷰-확인 decides. After a loop-back, review only the fix diff. Small change (under ~100 changed lines, no security/metadata path: routes, work.py, MCP, innerHTML, git calls): one reviewer covering both lenses, its FAIL is final, then declare [pl-skip:sidereus-change/리뷰-확인].",
       "onFail": { "goto": "구현", "max": 1, "then": "재검증" },
       "parallel": 2,
+      "judge": { "rubric": ".claude/rubrics/sidereus-review.json", "agent": "sidereus-judge", "model": "opus" },
       "ui": { "x": 943, "y": 24 }
     },
     {

@@ -9,6 +9,8 @@ Bash descriptions `[pl-skip:<name>/<stage>]`, `[pl-model:<name>/<stage>=<model>]
 Per-stage outcome `st` = {title: {s: run|done|skip|back|fail, t0, t1, n}} (n = dispatches).
 Denies on a run: `deny` = count, `dl` = last DL_MAX {t, title, c} with c in DENY_CODES.
 PostToolUse (Task|Agent|SendMessage): when the stage's dispatches are back, adds «PASS → next … / FAIL → …» context.
+An Agent/Task tagged `[pl-judge:<name>/<stage>=a|b]` is a judge pass (score only): its agent id goes to `jg`, the ledger
+row gets rubric ids + y/n per pass (`jd`); it never advances, counts or blocks the run.
 `--platform <key>` (other CLIs): a shell command STARTING with `[pl:<name>/<stage>]` (Pre) starts a stage and
 `[pl-end:<name>/<stage>]` / `[pl-end:<name>/<stage>|fail]` (Post) ends it with the PASS / FAIL hand-off.
 No `--platform` = cc (Claude Code), unchanged.
@@ -46,6 +48,10 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")   # ⚠same set as the pipel
 # "inherit" = this run does not check the stage's effort: a client whose Agent tool has no `effort` parameter
 # could otherwise never dispatch a stage that sets one (missing key = "(none)" = mismatch).
 EFFORT_TAG = re.compile(r"\[pl-effort:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(low|medium|high|xhigh|max|inherit)\]")
+# Judge pass of a stage report (score only): never a stage tag, never advances or blocks the run (_judge).
+JUDGE_TAG = re.compile(r"\[pl-judge:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(a|b)\]")
+JUDGE_ID = re.compile(r"[a-z0-9-]{1,32}")   # rubric item id; ⚠same pattern as sidereus/pl_judge.py reads
+JD_WHY = ("missing", "malformed", "running", "rubric")   # ledger `jd` codes in place of a y/n string; = sidereus/pl_judge.py
 # Renamed recommended stage titles (old -> new): old tags and legacy files map to the new title. ⚠Same map in sidereus/pipeline_schema.py RENAMED.
 RENAMED = {"최종 검증": "재검증"}
 CLAUDE_DIR = None    # None = $CLAUDE_CONFIG_DIR or HOME_DIR/.claude (user agents); patched in tests
@@ -579,6 +585,12 @@ def _ledger_add(r, name, now):
             if isinstance(r.get(k), str) and _HEXH.fullmatch(r[k]):
                 row[k] = r[k]
         row["ss"] = _stage_summary(r, name, now)
+        try:
+            jd = _judge_row(r, name)   # rubric ids and y/n (or a JD_WHY code) only
+        except Exception:
+            jd = None   # ⚠a judge read error must not drop the run's row
+        if jd:
+            row["jd"] = jd
         if isinstance(r.get("gp"), list) and r["gp"]:
             row["gp"] = r["gp"]   # idle gaps, subtracted from end - t0 by readers
         d = os.path.join(DATA_DIR, "eval", _key(proj))
@@ -1222,6 +1234,15 @@ VERDICT_DENY = ("%s: every agent returned a passing verdict; loop back only on a
 def _agent_verdict(fp):
     """Last «VERDICT: <word>» of the final report in subagent transcript `fp`, or None (cut, still running, a prompt
     not answered yet, no verdict line). ⚠Returns the word only; the report text is never kept. Raises OSError."""
+    txt = _final_text(fp)
+    found = VERDICT_RE.findall(txt) if isinstance(txt, str) else []
+    return found[-1] if found else None
+
+
+def _final_text(fp):
+    """Final report text of subagent transcript `fp` (SubagentHandback message, else the last text reply; "" when it
+    has none), or None (cut, still running, a prompt not answered yet). ⚠Callers keep only what they parse from it,
+    never the text. Raises OSError."""
     with open(fp, "rb") as f:
         f.seek(0, 2)
         size = f.tell()
@@ -1232,7 +1253,9 @@ def _agent_verdict(fp):
             e = json.loads(raw)
         except ValueError:
             continue
-        m = e.get("message") if isinstance(e, dict) else None
+        if not isinstance(e, dict):
+            continue
+        m = e.get("message")
         c = m.get("content") if isinstance(m, dict) else None
         if e.get("type") == "user":
             if isinstance(c, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c):
@@ -1249,9 +1272,180 @@ def _agent_verdict(fp):
         else:
             txt = c if isinstance(c, str) else "\n".join(
                 b["text"] for b in bs if b.get("type") == "text" and isinstance(b.get("text"), str))
-        found = VERDICT_RE.findall(txt) if isinstance(txt, str) else []
-        return found[-1] if found else None
+        return txt if isinstance(txt, str) else ""
     return None
+
+
+JG_MAX = 4               # judged stage titles kept per run in r["jg"]
+RUBRIC_MAX = 16 * 1024   # bytes; a larger rubric file is unreadable ("rubric")
+RUBRIC_IDS_MAX = 32
+_RUBRIC_PATH = re.compile(r"\.claude/rubrics/[a-z0-9-]{1,40}\.json")   # = sidereus/pipeline_schema.py _RUBRIC
+_JUDGE_AG = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+_JUDGE_LINE = re.compile(r"^JUDGE:(.*)$", re.M)
+_JUDGE_ANS = re.compile(r"([a-z0-9-]{1,32})=(y|n)")
+
+
+def _judge_cfg(s):
+    """Stage `s`'s `judge` {rubric, agent, model?, effort?} when well-formed, else None."""
+    j = s.get("judge") if isinstance(s, dict) else None
+    if not (isinstance(j, dict) and isinstance(j.get("rubric"), str) and _RUBRIC_PATH.fullmatch(j["rubric"])
+            and isinstance(j.get("agent"), str) and _JUDGE_AG.fullmatch(j["agent"])):
+        return None
+    m, e = j.get("model"), j.get("effort")
+    return {"rubric": j["rubric"], "agent": j["agent"],
+            "model": m.strip().lower() if isinstance(m, str) and re.fullmatch(r"[A-Za-z0-9._-]{1,40}", m.strip()) else "",
+            "effort": e.strip().lower() if isinstance(e, str) and e.strip().lower() in EFFORTS else ""}
+
+
+def _rubric_ids(proj, s):
+    """Rubric item ids of stage `s` in file order, or None (no judge, unreadable, over RUBRIC_MAX, outside
+    <proj>/.claude/rubrics after symlinks, bad or repeated id). ⚠Ids only; item text is never read into the row."""
+    j = _judge_cfg(s)
+    if not j or not (isinstance(proj, str) and os.path.isabs(proj)):
+        return None
+    try:
+        base = os.path.realpath(os.path.join(proj, ".claude", "rubrics"))
+        p = os.path.realpath(os.path.join(proj, j["rubric"]))
+        if not p.startswith(base + os.sep) or os.path.getsize(p) > RUBRIC_MAX:
+            return None
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return None
+    items = d.get("items") if isinstance(d, dict) and d.get("v") == 1 else None
+    ids = [x.get("id") for x in items if isinstance(x, dict)] if isinstance(items, list) else []
+    ok = ids and len(ids) == len(items) <= RUBRIC_IDS_MAX and len(set(ids)) == len(ids) \
+        and all(isinstance(i, str) and JUDGE_ID.fullmatch(i) for i in ids)
+    return ids if ok else None
+
+
+def _judge_ans(fp, ids):
+    """y/n string of one judge pass in rubric order, or a JD_WHY code: the last «JUDGE:» line of its final report must
+    hold every id once as id=y|n. ⚠Only that string or code leaves here, never other transcript text."""
+    try:
+        txt = _final_text(fp)
+    except OSError:
+        return "missing"
+    if txt is None:
+        return "running"
+    found = _JUDGE_LINE.findall(txt)
+    if not found:
+        return "missing"
+    got = {}
+    for tok in re.split(r"[\s,;]+", found[-1].strip()):
+        m = _JUDGE_ANS.fullmatch(tok) if tok else None
+        if tok and (not m or m.group(1) in got):
+            return "malformed"
+        if m:
+            got[m.group(1)] = m.group(2)
+    return "".join(got[i] for i in ids) if set(got) == set(ids) else "malformed"
+
+
+def _judge_row(r, name):
+    """Ledger `jd` = {title: {ids, a, b}} for the judge passes in r["jg"] (a side absent = never returned), or None.
+    Read once at run end: a pass still running then stays «running»."""
+    jg = r.get("jg") if isinstance(r, dict) else None
+    if not isinstance(jg, dict) or not jg:
+        return None
+    proj = r.get("proj")
+    pl = _stages(proj, name) if isinstance(proj, str) and os.path.isabs(proj) else None
+    tp = _TP[0] if _TP else None
+    d = os.path.join(tp[:-len(".jsonl")], "subagents") if tp else None   # same layout as _stage_tokens
+    out = {}
+    for title, e in list(jg.items())[-JG_MAX:]:
+        if not isinstance(title, str) or not isinstance(e, dict):
+            continue
+        s = [x for x in (pl[0] if pl else []) if x["title"] == title]
+        ids = _rubric_ids(proj, s[0]) if s else None
+        row = {"ids": ids or []}
+        for side in ("a", "b"):
+            aid = e.get(side)
+            if not (isinstance(aid, str) and _AG_ID.fullmatch(aid)):
+                continue
+            if ids is None:
+                row[side] = "rubric"
+            else:
+                row[side] = _judge_ans(os.path.join(d, "agent-%s.jsonl" % aid), ids) if d else "missing"
+        out[title] = row
+    return out or None
+
+
+def _judge_why(ev, desc, path, name, title, now):
+    """Deny reason for a judge-tagged Agent/Task Pre, or None. ⚠Reads only; a deny writes nothing (no _deny_save, no
+    DENY_CODES entry): a judge is not a stage dispatch and its refusals are not run denies."""
+    if TAG.search(desc):
+        return "A dispatch carries a stage tag [pl:...] or a judge tag [pl-judge:...], never both."
+    cwd = ev.get("cwd")
+    r = _load(path)["runs"].get(name)
+    proj = r.get("proj") if isinstance(r, dict) else None
+    if _apply_off(cwd) or (isinstance(proj, str) and _apply_off(proj)):
+        return None
+    if not _is_open(r, now):
+        return "[pl-judge:%s/%s] needs an open %s run in this session." % (name, title, name)
+    pl = _stages(proj, name) if isinstance(proj, str) and os.path.isabs(proj) else None
+    i = _idx(pl[0], title) if pl else -1
+    j = _judge_cfg(pl[0][i]) if i >= 0 else None
+    if not j:
+        return "%s has no stage %s with a judge rubric." % (name, title)
+    e = r.get("st").get(title) if isinstance(r.get("st"), dict) else None
+    if not isinstance(e, dict) or e.get("s") == "skip":
+        return "Stage %s has no report to judge in this run (not run, or skipped)." % title
+    ti = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
+    sub = ti.get("subagent_type") if isinstance(ti.get("subagent_type"), str) and ti.get("subagent_type") else "general-purpose"
+    got = ti.get("model").strip().lower() if isinstance(ti.get("model"), str) else ""
+    ge = ti.get("effort").strip().lower() if isinstance(ti.get("effort"), str) else ""
+    ok_ag = sub == j["agent"] or (sub == "general-purpose" and not _installed(j["agent"], [proj, cwd, _git_root(cwd)]))
+    if ok_ag and (not j["model"] or j["model"] == "inherit" or got == j["model"]) and (not j["effort"] or ge == j["effort"]):
+        return None
+    exp = "subagent_type %s" % j["agent"] + "".join(" and %s %s" % (k, j[k]) for k in ("model", "effort")
+                                                    if j[k] and j[k] != "inherit")
+    return "[pl-judge:%s/%s] expects %s; this call has subagent_type %s, model %s%s." % (
+        name, title, exp, sub[:64], got[:40] or "(none)", (", effort %s" % (ge[:10] or "(none)")) if j["effort"] else "")
+
+
+def _judge(ev, desc, path):
+    """cc Agent/Task tagged `[pl-judge:<name>/<stage>=a|b]`: Pre denies a misfit; Post records the pass's agent id in
+    r["jg"][stage][a|b] (newest dispatch replaces, ≤JG_MAX stages). ⚠Never advances, counts or blocks the run:
+    cur, st, inflight, done, vp, ag and pend stay untouched; the ledger reads jg once at run end (_judge_row)."""
+    m = JUDGE_TAG.search(desc)
+    name, title, side, now = m.group(1), _ren(m.group(2).strip()), m.group(3), _now()
+    if ev.get("hook_event_name") == "PreToolUse":
+        why = _judge_why(ev, desc, path, name, title, now)
+        return _deny(why) if why else None
+    if ev.get("hook_event_name") != "PostToolUse" or TAG.search(desc) or not os.path.isfile(path):
+        return None
+    aid = _bg_aid(ev)
+    with _Lock(path, POST_LOCK_WAIT_S) as lk:
+        if not lk.ok:
+            return None
+        d = _load(path)
+        r = d["runs"].get(name)
+        if not isinstance(r, dict) or r.get("end"):
+            return None
+        jg = r["jg"] if isinstance(r.get("jg"), dict) else {}
+        e = jg.pop(title, None)
+        e = {k: v for k, v in e.items() if k in ("a", "b") and isinstance(v, str)} if isinstance(e, dict) else {}
+        e.pop(side, None)
+        if isinstance(aid, str) and _AG_ID.fullmatch(aid):
+            e[side] = aid
+        if e:
+            jg[title] = e
+        r["jg"] = dict(list(jg.items())[-JG_MAX:])
+        _save(path, d)
+    return None
+
+
+def _judge_line(name, s):
+    """Hand-off line asking for the two judge passes of returned stage `s`, or "" (no judge, untaggable title)."""
+    j = _judge_cfg(s)
+    t = s.get("title") if isinstance(s, dict) else None
+    if not j or not isinstance(t, str) or not JUDGE_TAG.fullmatch("[pl-judge:%s/%s=a]" % (name, t)):
+        return ""
+    return ("JUDGE (score only, never blocks or loops back): dispatch two read-only passes on this stage's report "
+            "(subagent_type %s, model %s%s, rubric %s) — [pl-judge:%s/%s=a] items in file order, [pl-judge:%s/%s=b] "
+            "items reversed; each ends with one line JUDGE: <id>=y|n covering every rubric id."
+            % (j["agent"], j["model"] or "inherit", (", effort %s" % j["effort"]) if j["effort"] else "", j["rubric"],
+               name, t, name, t))
 
 
 def _verdict_pass(r, title):
@@ -1379,6 +1573,8 @@ def pre(tool, cwd, name, title, st, r, now, shell=False, sh_decl=False):
         _mark(r, title, "run", now, 1 if count else 0)
     if newround and isinstance(r.get("vp"), dict):
         r["vp"].pop(title, None)
+    if newround and isinstance(r.get("jg"), dict):
+        r["jg"].pop(title, None)   # judge passes of the old round judged the old report
     if again and r["st"][title]["t0"] != now:
         e = r["st"][title]
         _ps(e, old)
@@ -1454,6 +1650,9 @@ def post(name, title, st, after, r, bg, now):
         _ledger_add(r, name, now)
         return "Run complete" + (": " + " · ".join(after) if after else ".")
     lines = [("When it finishes, next: " if bg else "PASS → next: ") + _step(name, st[j])]
+    jl = _judge_line(name, st[i])
+    if jl:
+        lines.append(jl)
     f = _onfail(st[i])
     if f:
         mx = int(f.get("max") or 1)
@@ -2507,6 +2706,20 @@ def _flow_pi(plat, ev):
     return _deny(why) if why else None
 
 
+def _untagged(ev, tool, desc, path):
+    """cc call without a stage tag: deny an untagged SendMessage while a run is open, else the Bash nudge.
+    ⚠Untagged Agent/Task is already denied by pl_mark.py nudge; only SendMessage is checked here."""
+    if ev.get("hook_event_name") == "PreToolUse" and tool == "SendMessage" and "[pl:-]" not in desc:
+        o = _open_run(path, _now())
+        if o:
+            _deny("Pipeline run %s is open (stage %s): start the summary with [pl:%s/<stage>], or [pl:-] "
+                  "if this message is outside the run." % (o[0], o[1] or "-", o[0]))
+            _deny_save(path, o[0], o[1], "tag", _now())
+            return True
+    _nudge(ev, desc, path, _now())
+    return None
+
+
 def _flow(plat, ev):
     event, tool = ev.get("hook_event_name"), ev.get("tool_name")
     sid, cwd = ev.get("session_id"), ev.get("cwd")
@@ -2525,18 +2738,11 @@ def _flow(plat, ev):
             why = _declare(ev, cwd, path, desc, _now())
             if why:
                 return _deny(why)
+        if tool in ("Agent", "Task") and JUDGE_TAG.search(desc):
+            return _judge(ev, desc, path)   # a judge pass, not a stage dispatch (both tags = denied there)
         m = TAG.search(desc)
         if not m:
-            # ⚠Untagged Agent/Task is already denied by pl_mark.py nudge; only SendMessage is checked here.
-            if event == "PreToolUse" and tool == "SendMessage" and "[pl:-]" not in desc:
-                o = _open_run(path, _now())
-                if o:
-                    _deny("Pipeline run %s is open (stage %s): start the summary with [pl:%s/<stage>], or [pl:-] "
-                          "if this message is outside the run." % (o[0], o[1] or "-", o[0]))
-                    _deny_save(path, o[0], o[1], "tag", _now())
-                    return True
-            _nudge(ev, desc, path, _now())
-            return
+            return _untagged(ev, tool, desc, path)
         name, title = m.group(1), _ren(m.group(2).strip())
     else:
         event = EVENT.get(event, event)

@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Pipeline evaluation: a stage with a `judge` rubric shows an «LLM judge» column — «LLM score a/n» (items both judge passes marked yes) and «agreement b/n» (items both passes answered the same), or «not scored» with the reason; it is kept apart from gates and seeds and never blocks a run.
+
 ### Changed
 
 - Pipeline evaluation: a new line «Fixed again within 7 days» gives the share of runs whose work a bug-fix run fixed within 7 days (was «fix followed» within 14 days), last 30 days against the 30 days before, read from the run ledger; a sharp rise gives the new verdict «Fixes after passes rose sharply» on the same rule as review loop-backs. Passes that could not be checked are counted by reason (no commit · not in history · git did not answer).

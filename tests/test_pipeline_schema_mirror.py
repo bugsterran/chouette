@@ -88,6 +88,22 @@ CASES = [  # (label, mutation, expected valid)
     ("stage effort bad", _set(S1 + ("effort",), "ultra"), False), ("stage effort null", _set(S1 + ("effort",), None), False),
     ("stage effort case", _set(S1 + ("effort",), "High"), False), ("stage effort num", _set(S1 + ("effort",), 1), False),
     ("defaults effort bad", _set(("defaults", "effort"), "none"), False), ("defaults effort empty", _set(("defaults", "effort"), ""), False),
+] + [  # R1/R5: stage.judge = {rubric, agent, model?, effort?}; other keys refused
+    ("judge " + lbl, _set(S1 + ("judge",), j), ok) for lbl, j, ok in (
+        ("min", {"rubric": ".claude/rubrics/r-1.json", "agent": "sidereus-judge"}, True),
+        ("full", {"rubric": ".claude/rubrics/r.json", "agent": "j", "model": "opus", "effort": "high"}, True),
+        ("stem 40", {"rubric": ".claude/rubrics/%s.json" % ("a" * 40), "agent": "j"}, True),
+        ("stem 41", {"rubric": ".claude/rubrics/%s.json" % ("a" * 41), "agent": "j"}, False),
+        ("traversal", {"rubric": ".claude/rubrics/../x.json", "agent": "j"}, False),
+        ("abs path", {"rubric": "/etc/rubrics/x.json", "agent": "j"}, False),
+        ("upper", {"rubric": ".claude/rubrics/R.json", "agent": "j"}, False),
+        ("trailing nl", {"rubric": ".claude/rubrics/r.json\n", "agent": "j"}, False),
+        ("extra key", {"rubric": ".claude/rubrics/r.json", "agent": "j", "x": 1}, False),
+        ("no agent", {"rubric": ".claude/rubrics/r.json"}, False), ("no rubric", {"agent": "j"}, False),
+        ("bad agent", {"rubric": ".claude/rubrics/r.json", "agent": "_j"}, False),
+        ("bad model", {"rubric": ".claude/rubrics/r.json", "agent": "j", "model": "gpt"}, False),
+        ("bad effort", {"rubric": ".claude/rubrics/r.json", "agent": "j", "effort": "ultra"}, False),
+        ("null", None, False), ("list", [], False), ("string", ".claude/rubrics/r.json", False))
 ]
 
 

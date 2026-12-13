@@ -156,6 +156,11 @@ S.forEach((s, i) => {
   }
   if (s.onError !== undefined && !['stop', 'continue'].includes(s.onError)) errs.push(`${at}.onError: stop|continue`)
   if (s.onlyOnJump !== undefined && typeof s.onlyOnJump !== 'boolean') errs.push(`${at}.onlyOnJump: boolean`)
+  // judge = two read-only judge passes the orchestrator runs on the stage report; never blocks or loops back
+  const J = s.judge
+  if (J !== undefined && !(J && typeof J === 'object' && !Array.isArray(J) && Object.keys(J).every(k => ['rubric', 'agent', 'model', 'effort'].includes(k))
+    && typeof J.rubric === 'string' && /^\.claude\/rubrics\/[a-z0-9-]{1,40}\.json$/.test(J.rubric) && typeof J.agent === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/.test(J.agent)
+    && (J.model === undefined || MODELS.includes(J.model)) && (J.effort === undefined || EFFORTS.includes(J.effort)))) errs.push(`${at}.judge: {rubric: .claude/rubrics/<name>.json, agent, model?, effort?}`)
   // ui = canvas position for Sidereus's editor only; the runner ignores it
   if (s.ui !== undefined && !(s.ui && typeof s.ui === 'object' && ['x,y', 'color,x,y'].includes(Object.keys(s.ui).sort().join()) && ['x', 'y'].every(k => typeof s.ui[k] === 'number' && Math.abs(s.ui[k]) <= 100000)
     && (s.ui.color === undefined || /^#[0-9a-f]{6}$/.test(s.ui.color)))) errs.push(`${at}.ui: {x, y} numbers (+ color "#rrggbb")`)

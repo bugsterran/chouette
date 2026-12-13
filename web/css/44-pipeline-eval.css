@@ -24,6 +24,10 @@ html[data-theme=light] .plevp td.plec-all{color:#1f7a3f}html[data-theme=light] .
 .pleag{color:#8fa0b8;margin-right:8px}.pleag-off{color:#e0a53d}
 html[data-theme=light] .plevp .pleci,html[data-theme=light] .pleag{color:#5b6a80}html[data-theme=light] .pleag-off{color:#9a5a00}
 .pleho td{border-top:1px solid #2b3445;color:#8fa0b8}
+/* «LLM judge» cell (48i plEvalJudge): each phrase stays whole, the two wrap as units inside a capped cell at 1100/900 */
+.plevp td.plej{max-width:170px}.plevp .plej span{display:inline-block;white-space:nowrap;margin-right:6px}
+.plevp .pleja,.plevp .plejw{color:#8fa0b8}.plevp .plejn{color:#e0a53d}
+html[data-theme=light] .plevp .pleja,html[data-theme=light] .plevp .plejw{color:#5b6a80}html[data-theme=light] .plevp .plejn{color:#9a5a00}
 .plerneed{font:inherit;font-size:11px;padding:0 6px;border:1px solid #e06c6c;border-radius:9px;background:transparent;color:#e06c6c;cursor:copy}   /* «red check needed»: click copies the command */
 .pleoc{margin-top:8px;padding-top:6px;border-top:1px solid #2b3445;max-width:560px;color:#c7d0dc}   /* «Result layer» facts (plEvalOutcome) */
 .pleoc b{font-weight:600}.pleoc ul{margin:4px 0 0;padding:0 0 0 14px}.pleoc li{padding:1px 0;line-height:1.4}

@@ -252,3 +252,11 @@ The panel's «Result layer» block states facts per pipeline, no score (`sidereu
 Basis: seeded defects stand in for real ones because mutant detection correlates with real-fault detection (Just et al., FSE 2014); a gate that passes and fails on the same code is flaky and its verdict carries no signal (Luo et al., FSE 2014); a check counts only once it is seen failing on a known-bad input, as SWE-bench Verified validated each task's tests against the broken and fixed code.
 
 Adapting it: seeds and the answer key are data — write your own `seeds.json` (schema `seed_errors`) and store it with `pl_eval.py seeds --set`. Matching is `matches()` and the kind → tool map `KIND_TOOLS`; the line window is `EVAL_LINE_K`, the unstable window `EVAL_FLAKY_DAYS`, the graded rule `graded_summary()` (all in `sidereus/pl_eval.py`). Breaks per gate mode are `inject()` in `scripts/pl_eval.py`; a new gate mode needs a row in `pipeline_schema.GATE_MODES`. Pass/fail of `score` (every public seed caught) is in `cmd_score()`.
+
+### LLM judge (two passes)
+
+- Field: stage `judge: {rubric: .claude/rubrics/<name>.json, agent, model?, effort?}`. After the stage reports, the orchestrator runs two read-only judge agents tagged `[pl-judge:<name>/<stage title>=a|b]` (a = rubric items in file order, b = reversed); each ends with `JUDGE: <id>=y|n …`.
+- Store: `hooks/pl_flow.py` adds `jd = {<stage title>: {ids: [file order], a: "yyn…" | why, b: …}}` to the run's ledger row (`eval/<key>/runs.jsonl`); why ∈ `missing · malformed · running · rubric`. Only rubric ids (`[a-z0-9-]{1,32}`) and y/n are kept.
+- Column «LLM judge» (`sidereus/pl_judge.py` → `stages[].llm`, 48i `plEvalJudge`), shown only when some stage is judged: newest run of this pipeline in the last 30 days that holds `jd[title]` → «LLM score a/n» (items both passes marked y) and «agreement b/n» (items with the same answer in both passes).
+- Otherwise «not scored» + reason: only one pass · no JUDGE line · JUDGE line malformed · pass still running · rubric unreadable · not judged yet (no judged run in the window). ⚠Unknown is never a number.
+- ⚠Separate from Catch, «Gates n/m» and the verdict — no combined grade. A judge score never blocks or loops back a run; Sidereus never calls an LLM or starts a judge.

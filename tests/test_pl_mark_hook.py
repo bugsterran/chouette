@@ -51,6 +51,18 @@ class Nudge(unittest.TestCase):
         self.assertIsNone(self._run("[pl:-] x"))
         self.assertIsNotNone(self._run("x"))
 
+    def test_r1_judge_tag_not_nudged(self):
+        """R1: a judge pass carries [pl-judge:...], not a stage tag: it passes the nudge and clears main's mark."""
+        self.assertIsNone(self._run("[pl-judge:db-migration/구현=a] judge"))
+        self.assertIsNone(self._run("[pl-judge:db-migration/구현=b] judge", tool="Task"))
+        mark = os.path.join(self.tmp, "plmark", "sess-0001.json")
+        os.makedirs(os.path.dirname(mark), exist_ok=True)
+        with open(mark, "w", encoding="utf-8") as f:
+            f.write("{}")
+        self._run("[pl-judge:db-migration/구현=a] judge")
+        self.assertFalse(os.path.exists(mark))
+        self.assertIsNotNone(self._run("[pl-judgement] x"))   # only the judge tag prefix counts
+
     def test_other_tools_and_projects_pass(self):
         self.assertIsNone(self._run("x", tool="SendMessage"))
         self.assertIsNone(self._run("x", tool="Bash"))

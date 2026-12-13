@@ -247,7 +247,8 @@ def nudge(ev, sid, desc):
     so runs lit only in part. `[pl:-]` is the one-token opt-out for work outside a pipeline.
     """
     cwd = ev.get("cwd")
-    if "[pl:" in desc or not (isinstance(cwd, str) and os.path.isabs(cwd)):
+    # a judge pass (pl_flow JUDGE_TAG) is tagged too; pl_flow checks it
+    if "[pl:" in desc or "[pl-judge:" in desc or not (isinstance(cwd, str) and os.path.isabs(cwd)):
         return None
     found = []   # (name, project dir): cwd first, then the projects this session works in
     for d in session_dirs(ev):
@@ -403,7 +404,7 @@ def main(argv=None):
                                          "permissionDecision": "deny", "permissionDecisionReason": why}}))
             return
     path = os.path.join(MARK_DIR, sid + ".json")
-    if "[pl:-]" in desc or (tool != "Bash" and "[pl:" in desc):
+    if "[pl:-]" in desc or (tool != "Bash" and ("[pl:" in desc or "[pl-judge:" in desc)):
         try:
             os.remove(path)
         except OSError:

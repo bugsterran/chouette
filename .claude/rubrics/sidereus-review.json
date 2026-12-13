@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "items": [
+    { "id": "file-line", "text": "Every finding cites a file:line location." },
+    { "id": "scenario", "text": "Every finding states the rule it breaks or a concrete failure scenario (input or action and the wrong result)." },
+    { "id": "diff-excerpt", "text": "Every finding quotes a short excerpt of the diff it is about." },
+    { "id": "in-diff-only", "text": "Every finding is about lines this diff adds or changes, not code that was already there." },
+    { "id": "no-nits", "text": "The report contains no style, naming, cleanup or other nit findings." },
+    { "id": "verdict-consistent", "text": "The report's VERDICT line matches its findings: CLEAN only with no blocking finding, BLOCKING only with at least one." }
+  ]
+}

@@ -84,6 +84,15 @@ function plEvalPre(S, L){ if(!S.init && L.length){ L.forEach((s, i) => { S.sel[i
 // Pure: «7/8» + muted 95% Wilson range (server-computed) · «2/3 agree» = runs at one commit matching the majority verdict.
 function plEvalCi(ci){ return ci && ci.hi != null ? ' <span class=pleci title="' + esc(T('Seeded defects n; the range narrows as more are seeded')) + '">' + esc(TV({msg: '95% {lo}–{hi}%', vars: {lo: ci.lo | 0, hi: ci.hi | 0}})) + '</span>' : ''; }
 function plEvalAgree(a){ return a && a.n ? '<span class="pleag' + (a.k < a.n ? ' pleag-off' : '') + '">' + esc(TV({msg: '{k}/{n} agree', vars: {k: a.k | 0, n: a.n | 0}})) + '</span>' : ''; }
+// Pure: «LLM judge» cell (sidereus/pl_judge) — score a/n + agreement b/n, or «not scored» + reason. ⚠Unknown is never a number; own column, never in Catch, Gates or the verdict.
+function plEvalJudge(j){
+  if(!j || typeof j !== 'object') return '–';
+  const R = { none: T('not judged yet'), single: T('only one pass'), missing: T('no JUDGE line'), malformed: T('JUDGE line malformed'), running: T('pass still running'), rubric: T('rubric unreadable') };
+  const ok = v => Number.isInteger(v) && v >= 0, n = j.n;
+  const why = j.why != null ? String(j.why) : !(ok(j.a) && ok(j.b) && ok(n) && n >= 1 && j.a <= j.b && j.b <= n) ? 'malformed' : '';
+  if(why) return '<span class=plejn>' + esc(T('not scored')) + '</span>' + (Object.prototype.hasOwnProperty.call(R, why) ? ' <span class=plejw>' + esc(R[why]) + '</span>' : '');
+  return '<span class=plejs>' + esc(TV({msg: 'LLM score {a}/{n}', vars: {a: j.a, n: n}})) + '</span> <span class=pleja>' + esc(TV({msg: 'agreement {b}/{n}', vars: {b: j.b, n: n}})) + '</span>';
+}
 // Server sentence templates (sidereus/pl_outcome.OC_SENT): msg = fixed English key, numbers are vars (never through T).
 const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'Procedure: {runs} runs, {jump} order violations blocked',
   result: 'Result: {broke} of {n} passes broke later',
@@ -169,20 +178,22 @@ function plEvalPanel(ev){
   const st = Array.isArray(ev.stages) ? ev.stages : [];
   const need = {}; plEvalSgList(ev).forEach(s => { if(s.code === 'redcheck') need[s.stage] = s.cmd; });   // «red check needed» = no record for the current gate text
   const cands = typeof PLS === 'object' ? plEvalCands() : [], rq = typeof plRedReqBtn === 'function';   // 48m «Request a red check»
+  const jd = typeof plEvalJudge === 'function' && st.some(s => s && s.llm);   // «LLM judge» column only when some stage is judged
   const rows = st.map(s => {
     const c = s.catch, r = PLE_RED[s.red], cmd = need[s.title];
     const cc = !c || !c.n ? '' : c.caught >= c.n ? ' class=plec-all' : c.caught > 0 ? ' class=plec-part' : ' class=plec-none';   // catch colour: all / some / none
     const rv = r ? '<span class=plerv' + (typeof s.why === 'string' && s.why ? ' title="' + esc(s.why) + '"' : '') + '>' + esc(T(r, 'redcheck')) + '</span>' : '';   // why = recorded reason, never through T()
     return '<tr><td>' + esc(typeof plgShow === 'function' ? plgShow(s.title) : s.title) + '</td><td' + cc + '>' + (c ? esc(c.caught + '/' + c.n) + plEvalCi(s.ci) : '–') + '</td><td class="pler' + (r ? ' pler-' + r : '') + '">' + (cmd != null ? rv + '<button type=button class=plerneed data-plecp="' + esc(cmd) + '" title="' + esc(plEvalRedHelp() + '\n' + cmd) + '">' + esc(T('red check needed')) + '</button>' + (rq ? plRedReqBtn(s.title, cands) : '') : rv || '–') + '</td><td>'
-      + plEvalAgree(s.agree) + (s.unstable ? '<span class=pleun>' + esc(T('unstable')) + '</span>' : '') + '</td></tr>';
+      + plEvalAgree(s.agree) + (s.unstable ? '<span class=pleun>' + esc(T('unstable')) + '</span>' : '') + '</td>' + (jd ? '<td class=plej>' + plEvalJudge(s.llm) + '</td>' : '') + '</tr>';
   }).join('');
   const h = ev.holdout;
-  const ho = h ? '<tr class=pleho><td title="' + esc(T('Holdout: planted defects kept out of tuning, used only to check the score is not overfit')) + '">' + esc(T('Holdout')) + '</td><td>' + esc(h.caught + '/' + h.n) + plEvalCi(h.ci) + '</td><td></td><td></td></tr>' : '';
-  const empty = !st.some(s => s.catch || PLE_RED[s.red]) && !h;
+  const ho = h ? '<tr class=pleho><td title="' + esc(T('Holdout: planted defects kept out of tuning, used only to check the score is not overfit')) + '">' + esc(T('Holdout')) + '</td><td>' + esc(h.caught + '/' + h.n) + plEvalCi(h.ci) + '</td><td></td><td></td>' + (jd ? '<td></td>' : '') + '</tr>' : '';
+  const empty = !st.some(s => s.catch || PLE_RED[s.red]) && !h && !jd;
   if(typeof requestAnimationFrame === 'function') requestAnimationFrame(plEvalPlace);   // placed after paintPipe writes it
   const S = typeof PLS === 'object' ? plEvalPre(plEvalState(plCur()), plEvalSgList(ev)) : { sel: {} }, fx = plEvalSgList(ev).length ? '' : plEvalFixRec(S),
     sg = fx ? '<div class=plesg>' + fx + '</div>' : plEvalSgList(ev).length ? plEvalSgHtml(ev, S, cands, typeof plCat === 'function' ? plCat() : null) : '';   // fixed: no suggestions left, the request line stays
-  return '<div id=plevp class="thpop plevp">' + (typeof plEvalSec === 'function' ? plEvalSec(ev.security, PLE_SEC_OPEN) : '') + '<table><tr><th>' + esc(T('Stage')) + '</th><th title="' + esc(T('Catch: share of deliberately planted defects (seeds) that this stage gate caught')) + '">' + esc(T('Catch')) + '</th><th title="' + esc(plEvalRedHelp()) + '">' + esc(T('Red check')) + '</th><th>' + esc(T('Agreement')) + '</th></tr>' + rows + ho + '</table>' + (typeof plEvalOutcome === 'function' ? plEvalOutcome(ev, PLEVAL_OPEN) : '')
+  return '<div id=plevp class="thpop plevp">' + (typeof plEvalSec === 'function' ? plEvalSec(ev.security, PLE_SEC_OPEN) : '') + '<table><tr><th>' + esc(T('Stage')) + '</th><th title="' + esc(T('Catch: share of deliberately planted defects (seeds) that this stage gate caught')) + '">' + esc(T('Catch')) + '</th><th title="' + esc(plEvalRedHelp()) + '">' + esc(T('Red check')) + '</th><th>' + esc(T('Agreement')) + '</th>'
+    + (jd ? '<th title="' + esc(T('LLM judge: an AI stage answered the rubric twice (file order, then reversed). Score = items both passes marked yes; agreement = items both passes answered the same. Separate from gates and seeds; it never blocks a run')) + '">' + esc(T('LLM judge')) + '</th>' : '') + '</tr>' + rows + ho + '</table>' + (typeof plEvalOutcome === 'function' ? plEvalOutcome(ev, PLEVAL_OPEN) : '')
     + (empty && !sg ? '<div class=hidnote>' + esc(T('No evaluation yet')) + '</div>' : '') + (rq ? plRedReqHtml(plRedReqState(), need[PLRR.stage], cands) : '') + sg + '</div>';
 }
 // Floating under the button (popAnchor, fixed): an inline panel pushed the canvas down. ⚠Rebuilt by every repaint ⇒ re-anchored each time.

@@ -75,4 +75,16 @@ Object.assign(I18N.ko, {
   'of budget {b}': '예산 {b}',
   'Over budget': '예산 초과',
   'Over budget in {k} of {m} runs': '실행 {m}회 중 {k}회 예산 초과',
+  // «LLM judge» column (48i plEvalJudge, sidereus/pl_judge.py)
+  'LLM judge': 'LLM 판정',
+  'LLM judge: an AI stage answered the rubric twice (file order, then reversed). Score = items both passes marked yes; agreement = items both passes answered the same. Separate from gates and seeds; it never blocks a run': 'LLM 판정: AI 단계가 채점 기준을 두 번 답한 결과(파일 순서, 그다음 역순). 점수 = 두 번 모두 예라고 한 항목, 일치 = 두 번 같은 답을 한 항목. 게이트·시드와 별개이며 실행을 막지 않는다',
+  'LLM score {a}/{n}': 'LLM 점수 {a}/{n}',
+  'agreement {b}/{n}': '일치 {b}/{n}',
+  'not scored': '점수 없음',
+  'not judged yet': '아직 판정 없음',
+  'only one pass': '한 번만 판정함',
+  'no JUDGE line': 'JUDGE 줄 없음',
+  'JUDGE line malformed': 'JUDGE 줄 형식 오류',
+  'pass still running': '판정 진행 중',
+  'rubric unreadable': '채점 기준을 읽지 못함',
 });

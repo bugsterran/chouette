@@ -77,6 +77,7 @@ __pycache__/
 !.claude/workflows/
 !.claude/pipelines/
 !.claude/skills/
+!.claude/rubrics/
 .claude/todo.md
 .claude.json
 

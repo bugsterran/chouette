@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "items": [
+    { "id": "slice-r-ids", "text": "Every slice in the spec names the R ids (R1..Rn) it covers, and every R id is covered by at least one slice." },
+    { "id": "files-disjoint", "text": "The slices' file lists are disjoint: no file appears in two slices." },
+    { "id": "tests-cite-r", "text": "Every test the spec asks for names the R id it checks." },
+    { "id": "screen-widths", "text": "The spec states the expected screen at 1920, 1440, 1100 and 900 px widths, or states that the change has no screen effect." },
+    { "id": "rules-named", "text": "The spec names the AGENTS.md rules the change touches (metadata only, esc, path/arg checks, git_argv, Python 3.9) or states that none apply." },
+    { "id": "risk-traps", "text": "The spec lists at least one concrete risk, and each risk names the trap or the guard (test or check) that prevents it." }
+  ]
+}

@@ -74,6 +74,29 @@ for (const [guards, want] of [[{ requireGates: ['구현', '검증', '문서 정�
   if (n !== want) errs.push(`runner: guards validate ${JSON.stringify(guards)} gave ${n} error(s), want ${want}`)
 }
 
+// Judge rubric (stage.judge.rubric): {v:1, items:[{id, text}]}, 2..8 items, unique ids ^[a-z0-9-]{1,32}$, text 1..300 chars.
+const rubricErrs = R => {
+  if (!R || typeof R !== 'object' || Array.isArray(R) || Object.keys(R).sort().join() !== 'items,v' || R.v !== 1) return ['top level must be {v: 1, items}']
+  if (!Array.isArray(R.items) || R.items.length < 2 || R.items.length > 8) return ['items: 2..8']
+  const e = [], seen = new Set()
+  R.items.forEach((it, i) => {
+    if (!it || typeof it !== 'object' || Array.isArray(it) || Object.keys(it).sort().join() !== 'id,text') { e.push(`items[${i}]: {id, text}`); return }
+    if (typeof it.id !== 'string' || !/^[a-z0-9-]{1,32}$/.test(it.id)) e.push(`items[${i}].id: ^[a-z0-9-]{1,32}$`)
+    else if (seen.has(it.id)) e.push(`items[${i}].id "${it.id}" duplicated`)
+    else seen.add(it.id)
+    if (typeof it.text !== 'string' || !it.text.trim() || it.text.length > 300) e.push(`items[${i}].text: 1..300 chars`)
+  })
+  return e
+}
+const it2 = n => Array.from({ length: n }, (_, i) => ({ id: 'a' + i, text: 't' }))
+for (const [R, want] of [[{ v: 1, items: it2(2) }, 0], [{ v: 1, items: it2(8) }, 0], [{ v: 1, items: it2(1) }, 1], [{ v: 1, items: it2(9) }, 1],
+  [{ v: 2, items: it2(2) }, 1], [{ v: 1, items: it2(2), x: 1 }, 1], [{ v: 1, items: [{ id: 'a', text: 't' }, { id: 'a', text: 't' }] }, 1],
+  [{ v: 1, items: [{ id: 'A', text: 't' }, { id: 'b', text: 't' }] }, 1], [{ v: 1, items: [{ id: 'a', text: '' }, { id: 'b', text: 'x'.repeat(301) }] }, 2],
+  [{ v: 1, items: [{ id: 'a', text: 't', w: 1 }, { id: 'b', text: 't' }] }, 1], [[], 1], [null, 1]]) {
+  const got = rubricErrs(R).length
+  if (got !== want) errs.push(`self-test: rubric ${JSON.stringify(R)} gave ${got} error(s), want ${want}`)
+}
+
 // .claude/pipelines/_defaults.json = copy of DEFAULT_TASKS for «세션 직접 실행» sessions (no runner involved); must stay identical.
 const dj = join(dir, '_defaults.json')
 if (existsSync(dj)) { try { if (JSON.stringify(JSON.parse(readFileSync(dj, 'utf8'))) !== JSON.stringify(DT)) errs.push('_defaults.json != runner DEFAULT_TASKS (regenerate it from the runner)') } catch (e) { errs.push(`_defaults.json: ${e.message}`) } }
@@ -84,6 +107,14 @@ for (const f of files) {
   let P
   try { P = JSON.parse(readFileSync(join(dir, f), 'utf8')) } catch (e) { errs.push(`${f}: ${e.message}`); continue }
   for (const e of validate(P, name, STAGE_TITLES, MODELS)) errs.push(`${f}: ${e}`)
+  // ⚠The path shape is checked by validate above; only a well-formed path is opened (no traversal: [a-z0-9-] stem).
+  for (const s of Array.isArray(P.stages) ? P.stages : []) {
+    const rp = s && s.judge && s.judge.rubric
+    if (typeof rp !== 'string' || !/^\.claude\/rubrics\/[a-z0-9-]{1,40}\.json$/.test(rp)) continue
+    let R
+    try { R = JSON.parse(readFileSync(join(root, rp), 'utf8')) } catch (e) { errs.push(`${f}: stage "${s.title}" judge.rubric ${rp}: ${e.code === 'ENOENT' ? 'not found' : e.message}`); continue }
+    for (const e of rubricErrs(R)) errs.push(`${f}: ${rp}: ${e}`)
+  }
   // Every stage must land on a runner phase (recommended title or a «사용자 단계 N» slot).
   if (ps && Array.isArray(P.stages)) { const m = new Function(ps[0] + '\nreturn phaseSlots')()(P.stages.filter(Boolean), STAGE_TITLES); for (const t in m) if (!phases.includes(m[t])) errs.push(`${f}: stage "${t}" has no runner phase`) }
 }

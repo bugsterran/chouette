@@ -44,6 +44,27 @@ def _oc():
         return None
 
 
+def _jd():
+    """sidereus.pl_judge or None (lazy like _oc: it imports the result layer)."""
+    try:
+        from sidereus import pl_judge
+        return pl_judge
+    except Exception:
+        return None
+
+
+def _judge(proj, name, stages):
+    """pl_judge.judge() or None when it is absent or fails (the column then stays hidden, never «0/n»)."""
+    m = _jd()
+    if m is None:
+        return None
+    try:
+        return m.judge(proj, name, stages, _now())
+    except Exception as e:
+        warn_once("pl_judge", "Pipeline evaluation could not be read: {e}", soft=True, vars={"e": type(e).__name__})
+        return None
+
+
 def _now():
     return time.time()
 
@@ -228,9 +249,10 @@ def _rep(r):
     return {"date": r["date"][:10], "path": r["path"][:400]}
 
 
-def body(name, titles, ev, red, graded, commit, sugg=None, agree=None, sec=None, outcome=None, rep=None):
+def body(name, titles, ev, red, graded, commit, sugg=None, agree=None, sec=None, outcome=None, rep=None, llm=None):
     """Response body from already-loaded parts (pure; tests drive it directly). agree = {title: {k, n}} (gate_agreement) ·
-    sec = pl_scorecard.score() result · outcome = pl_outcome.outcome() (only counts leave) · rep = latest report."""
+    sec = pl_scorecard.score() result · outcome = pl_outcome.outcome() (only counts leave) · rep = latest report ·
+    llm = pl_judge.judge() ({title: {a, b, n} | {why}}; a row gets `llm` only when its stage is judged)."""
     by = {}
     for s in (ev or {}).get("stages") or []:
         if isinstance(s, dict) and isinstance(s.get("title"), str):
@@ -247,6 +269,9 @@ def body(name, titles, ev, red, graded, commit, sugg=None, agree=None, sec=None,
                "agree": _agree((agree or {}).get(t)) if isinstance(agree, dict) else None}
         if row["red"] != "none" and isinstance(why, str) and why.strip():
             row["why"] = why.strip()[:300]   # reason behind the verdict (e.g. why a red check skipped); only when present
+        jm = _jd()
+        if jm and isinstance(llm, dict) and t in llm:   # ⚠its own field: never folded into catch, gates or the verdict
+            row["llm"] = jm.clean(llm[t])
         stages.append(row)
     ho = _counts((ev or {}).get("holdout"), "n", "caught") if isinstance(ev, dict) else None
     ho = dict(ho, ci=wilson(min(ho["caught"], ho["n"]), ho["n"])) if ho and ho["n"] else None   # pl_eval fills an absent holdout with zeros
@@ -277,9 +302,10 @@ def pl_eval(proj, name):
     except Exception as e:   # independent of the eval core: shown even when pl_eval is absent
         warn_once("pl_scorecard", "Pipeline evaluation could not be read: {e}", soft=True, vars={"e": type(e).__name__})
     oc, rp = _outcome(proj, name, stages, budget_tok(P))
+    llm = _judge(proj, name, stages)
     pe = _pe()
     if pe is None:
-        return 200, body(name, titles, None, None, None, commit, sec=sec, outcome=oc, rep=rp)
+        return 200, body(name, titles, None, None, None, commit, sec=sec, outcome=oc, rep=rp, llm=llm)
     ev = red = graded = agree = None
     sugg = []
     try:
@@ -296,7 +322,7 @@ def pl_eval(proj, name):
     except Exception as e:   # partial results still render; the header falls back to the editor count when graded is missing
         warn_once("pl_eval_view", "Pipeline evaluation could not be read: {e}", soft=True, vars={"e": type(e).__name__})
     return 200, body(name, titles, ev if isinstance(ev, dict) else None, red if isinstance(red, dict) else None, graded, commit,
-                     sugg, agree, sec, oc, rp)
+                     sugg, agree, sec, oc, rp, llm)
 
 
 def _catalog():

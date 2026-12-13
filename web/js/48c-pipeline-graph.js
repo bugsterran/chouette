@@ -20,7 +20,7 @@ function plgTplShow(title){ const d = PLG_TPL_NAMES[LANG] || {}; return Object.p
 const PLG_MODELS = ['inherit', 'opus', 'sonnet', 'haiku'];
 // Stage reasoning effort; no key = the session's effort. Same list as sidereus/pipeline.py.
 const PLG_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-const PLG_KEYS = ['title', 'agent', 'instr', 'model', 'effort', 'skill', 'retry', 'gate', 'parallel', 'produces', 'fanout', 'onError', 'onlyOnJump', 'ui'];
+const PLG_KEYS = ['title', 'agent', 'instr', 'model', 'effort', 'skill', 'retry', 'gate', 'parallel', 'produces', 'fanout', 'onError', 'onlyOnJump', 'judge', 'ui'];   // judge: kept through a save, not editable here
 const PLG_W = 184, PLG_H = 100, PLG_GX = 64, PLG_X0 = 44, PLG_Y0 = 24, PLG_LANE = 34, PLG_ROWTOL = 30;   // ROWTOL = plgRows middle-line tolerance   // X0 leaves a left gutter for cross-row loop-backs   // node size · gaps · loop-back lane spacing
 function plgFrom(p){
   const S = p.stages || [], ids = S.map((s, i) => 'n' + (i + 1));

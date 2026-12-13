@@ -617,3 +617,10 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Never refetch past `plEditHold` (Edit mode, unsaved edits, Save/Delete preview, New/draft form, drag): `plEnt` rebuilds on a new sha and drops unsaved edits; a failed refetch keeps the old list.
 - ⚠`plLoad(…, keep)` repaints with `plPaint(true)` (poll guards). A plain `plPaint()` rebuilt an open Run panel when the list changed: the request box lost focus mid-typing and an open model select closed (`plEditHold` does not cover `PLRUN`).
 - ⚠The «Ask AI for a draft» re-list in `plPoll` (every 20 s for 10 min) also loads with `keep`. A plain `plLoad(p, true)` repainted each time even with no change, dropping Run-panel focus and replacing an Edit in progress.
+
+## Judge passes are not stage dispatches (`hooks/pl_flow.py` `_judge` · `_judge_row` · `JUDGE_TAG`)
+- Cause: a judge scores a stage report but must not move, count or block the run, so it cannot carry the stage tag `[pl:]`.
+- Fix: `[pl-judge:<name>/<stage>=a|b]` is its own tag; Pre denies a misfit (writes nothing), Post stores only the agent id in `jg`; the ledger row `jd` holds rubric ids + y/n per pass or a `JD_WHY` code.
+- ⚠A description with both tags is denied. Never add a judge deny to `DENY_CODES` (pl_outcome and harness_flow mirror it) or let a judge pass touch cur/st/inflight/vp/pend.
+- ⚠`jd` is read once at run end: a pass still running then stays «running» for good.
+- ⚠Judge tokens fall outside «Stage cost»: `_stage_tokens` counts `[pl:]`-tagged agents only.
