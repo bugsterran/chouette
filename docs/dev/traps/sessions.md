@@ -490,3 +490,4 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Subagent Stop payloads carry `agent_id` and are ignored, so they never overwrite the session's value.
 - ⚠Never learn a model vote from the hook record (`_win_learn`) — it can be stale for one turn after /model; it is never written to `_win_seen` (persisted as `obs`) either.
 - ⚠`HW_MIN`/`HW_MAX` and the sid rule exist in both the hook and `ctx_marks`; the test pins them equal.
+- ⚠Every `_ctx_window` caller passes `sid` — `recent.py` once omitted it, so a Recent row's % used the model estimate while the session row used the hook value (`tests/test_recent.py` `test_pct_uses_the_hook_window_of_that_sid`). Recent passes no `key`: an ended file must not seed `_win_seen`.

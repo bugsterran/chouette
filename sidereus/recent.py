@@ -159,7 +159,8 @@ def recent_sessions(days=7):
         cwd = p["cwd"] or _cwd_from_slug(sl) or ""
         wt = _wt_of(cwd) if cwd and os.path.isdir(cwd) else None
         proj = _proj_name(cwd) or sl.lstrip("-") or "?"
-        win = _ctx_window(p["model"], p["ctx"])[0] if p["ctx"] else 0
+        # ⚠sid lets the Stop-hook window win, as on the session row; no key: an ended file must not seed _win_seen.
+        win = _ctx_window(p["model"], p["ctx"], sid=sid)[0] if p["ctx"] else 0
         rows.append({
             "sid": sid, "cwd": cwd,
             # same name as the board card (88b brBdName): wt.main == "" (main checkout) -> wt.name; linked worktree -> project

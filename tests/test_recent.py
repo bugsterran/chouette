@@ -43,14 +43,23 @@ class RecentList(unittest.TestCase):
             "_uidx_refresh": lambda: self.refresh.__setitem__(0, self.refresh[0] + 1),
             "sessions_rows": lambda **k: fake_sessions() or self.live_snap or [],
             "sid_alive": lambda s: s in self.alive, "_wt_of": lambda cwd: None,
-            "_cwd_from_slug": lambda sl: "", "_ctx_window": lambda m, c: (1_000_000 if c > 200_000 else 200_000, "x"),
+            "_cwd_from_slug": lambda sl: "", "_ctx_window": self.fake_win,
             "time": self.clock, "_recent_cache": {}, "_probe_memo": sidereus("memo").BoundedMemo(64),
         }
         for k, v in patches.items():
             self.saved[k] = getattr(R, k)
             setattr(R, k, v)
 
+    hook = {}   # sid -> window the Stop hook reported (stands in for ctx_marks.hook_win)
+
+    def fake_win(self, m, c, key="", sid=""):
+        hw = self.hook.get(sid, 0)
+        if hw and c <= hw:
+            return hw, "hook"
+        return (1_000_000 if c > 200_000 else 200_000, "x")
+
     def tearDown(self):
+        self.hook = {}
         for k, v in self.saved.items():
             setattr(R, k, v)
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -95,6 +104,14 @@ class RecentList(unittest.TestCase):
         self.assertNotIn("SECRET-PROMPT", json.dumps(out))
         self.assertFalse({"title", "task", "prompt", "reply"} & set(r))
         self.assertEqual(self.sess_calls[0], 1)          # one snapshot-helper call per list build
+
+    def test_pct_uses_the_hook_window_of_that_sid(self):
+        # ⚠Without the sid the Recent % used the model estimate while the session row used the hook value.
+        a = self.add(1, 60, ctx=100_000)
+        b = self.add(2, 90, ctx=100_000)
+        self.hook = {a: 1_000_000}
+        pct = {r["sid"]: r["pct"] for r in R.recent_sessions(7)["rows"]}
+        self.assertEqual((pct[a], pct[b]), (10, 50))
 
     def test_agent_desc_is_the_only_tool_input_kept(self):
         sid = self.add(1, 60)
