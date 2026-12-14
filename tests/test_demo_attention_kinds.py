@@ -100,6 +100,16 @@ class R2RowsMatchRealRanker(_Base):
         self.assertEqual(self.sess("docs")["state"], "done")
         self.assertEqual(set(self.kinds("docs")), {"fail", "bgdone"})
 
+    def test_r2_stalled_sub_bar_ends_where_it_went_quiet(self):
+        """[R2] live timeline ends an agent bar at its log mtime: the stalled sub's bar and last step stop at idleAt, not now."""
+        idle_at = A - demo.SUB_IDLE_M["Index builder for API pages"] * 60
+        tl = next(r for r in self.w.timeline()["rows"] if r.get("desc") == "Index builder for API pages")
+        self.assertTrue(tl["run"])
+        self.assertEqual(tl["end"], idle_at)
+        self.assertEqual(tl["segs"][-1][1], idle_at)
+        x = next(s for s in self.w.subs if s["desc"] == "Index builder for API pages")
+        self.assertEqual(self.w.agent_work(x["tid"])["last"], sidereus("demo_data")._iso(idle_at))
+
     def test_r2_new_card_carries_no_text(self):
         """[R2] metadata only: the failure card has no text and names its session by sid."""
         (c,) = [c for c in self.st["cards"] if c["kind"] == "fcut"]

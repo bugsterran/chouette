@@ -112,6 +112,8 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                                   tk=rng.randint(900, 6200) * 1000, tc=rng.randint(12, 90)))
         for s in self.subs:
             s["paid"] = self.subs[s["par"]]["aid"] if s["par"] is not None else ""
+            if s["desc"] in SUB_IDLE_M:   # live bar ends at the log's mtime: a stalled sub's bar stops where «stall» says it went quiet
+                s["idleAt"] = a - SUB_IDLE_M[s["desc"]] * 60
         # ── session activity segments (minutes ago) for the timeline
         self.segs = {"web": [(312, 262), (248, 196), (120, 64), (44, 0)], "cart": [(126, 98), (78, 40), (30, 0)],
                      "bill": [(265, 190), (160, 121), (40, 4)], "inv": [(215, 150), (128, 70), (58, 14)],

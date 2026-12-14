@@ -366,7 +366,7 @@ class _WorldPanels:
                          "parent": bs["sid"], "fin": 1, "tk": GEM_CHILD["tok"], "tks": [GEM_CHILD["tok"]]})
         for x in self.subs:
             s = self.by[x["k"]]
-            end = now if x["run"] else x["end"]
+            end = x.get("idleAt", now) if x["run"] else x["end"]
             if end < t0:
                 continue
             rows.append({"tid": x["tid"], "type": x["type"], "aid": x["aid"], "par": x["paid"], "desc": x["desc"],
@@ -528,7 +528,7 @@ class _WorldPanels:
         tool, targ = (x["now"].split(" · ", 1) + [""])[:2] if x["now"] else ("Read", "README.md")
         # sub `now` is the tool name only (rule 1); the work popup may show a target, so it lives here
         targ = targ or _DEMO_TARG.get(tool, "")
-        end = self.now() if x["run"] else x["end"]
+        end = x.get("idleAt", self.now()) if x["run"] else x["end"]
         return {"ok": True, "type": x["type"], "desc": x["desc"], "depth": x["depth"],
                 "first": _iso(x["start"]), "last": _iso(end), "prompt": "(demo)",
                 "says": [{"t": _iso(x["start"] + 60), "text": "Starting: " + x["desc"].split("] ")[-1] + "."}], "cutSays": 0, "cutEdits": 0,
