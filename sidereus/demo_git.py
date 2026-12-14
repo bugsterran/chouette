@@ -5,9 +5,8 @@ plus the rail file fixtures `_RAIL_FILES`/`_RAIL_COMMITTED`.
 ⚠Imported only by sidereus/demo.py (lazy, under --demo). Never import sidereus.demo from here (cycle).
 ⚠Keep it 100% synthetic — tests/test_demo.py scans every response against a denylist.
 """
-import random
 
-from sidereus.demo_data import H, REPOS, SEED
+from sidereus.demo_data import H, REPOS, SEED, _Seq
 
 
 class _WorldGit:
@@ -282,7 +281,7 @@ class _WorldGit:
         while has_up and sha in by and up not in by[sha]["refs"]:
             ahead += 1
             sha = (by[sha]["parents"] or [None])[0]
-        r = random.Random(SEED + len(cwd))  # nosec B311 -- seeded demo data / retry jitter, not a secret
+        r = _Seq(SEED + len(cwd))
         files = []
         key = self._rail_key(cwd)
         dirty = {rec[1] for rec in self._RAIL_FILES[key]}

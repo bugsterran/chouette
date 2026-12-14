@@ -404,3 +404,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `cpPaint` keeps the selection by `cpRowKey` (session `cpKey`, else `cpk:key`); a null list shows «Loading…», a failed one «Could not load»; `cpWarm` retries 20 × 400 ms while a load started elsewhere is still in flight (`tests/test_palette_groups_js.py`).
 - ⚠Group headers and «+n more» carry no `data-i` and never enter `cpRows`: ↑/↓ and the click handler index `cpRows` directly.
 - ⚠Search only names and metadata: pipeline `use`/`rules`/stage task and tool file text stay out of every `hay` (rule 1).
+
+## Demo values come from one hash stream (`sidereus/demo_data.py` `_Seq`)
+- Cause: demo_data and demo_git still drew from `random.Random` under `# nosec B311` after demo.py moved to the SHA-256 `_Seq`.
+- ⇒ `_Seq` (randint · choice · sample) lives in demo_data; demo.py and demo_git import it. Values changed, so the demo screen baseline was refreshed.
+- ⚠Never add `random` to a demo module — `tests/test_demo_data.py` `test_demo_modules_use_no_prng`.

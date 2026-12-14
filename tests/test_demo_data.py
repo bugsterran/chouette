@@ -311,5 +311,25 @@ class SyntheticAndDeterministic(_Patch):
         self.assertEqual({r.get("acct", "") for r in rows}, {"", "work"})
 
 
+class SeqStream(unittest.TestCase):
+    def test_sample_distinct_and_deterministic(self):
+        a, b = dd._Seq(5).sample(range(6), 4), dd._Seq(5).sample(range(6), 4)
+        self.assertEqual(a, b)
+        self.assertEqual(len(set(a)), 4)
+        self.assertTrue(set(a) <= set(range(6)))
+        self.assertEqual(sorted(dd._Seq(1).sample("abc", 3)), ["a", "b", "c"])
+        with self.assertRaises(ValueError):
+            dd._Seq(1).sample(range(2), 3)
+
+    def test_demo_modules_use_no_prng(self):
+        # ⚠One hash stream (_Seq) for all demo values: a stray random.Random brings back bandit B311 and its nosec.
+        for m in ("demo", "demo_data", "demo_git", "demo_retro", "demo_tools"):
+            with open(os.path.join(os.path.dirname(dd.__file__), m + ".py"), encoding="utf-8") as f:
+                src = f.read()
+            self.assertNotRegex(src, r"(?m)^\s*(import random|from random import)", m)
+            self.assertNotIn("nosec B311", src, m)
+        self.assertIs(demo._Seq, dd._Seq)
+
+
 if __name__ == "__main__":
     unittest.main()

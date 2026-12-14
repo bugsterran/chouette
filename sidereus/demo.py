@@ -8,7 +8,6 @@ How: `install(Handler, build)` swaps the handler's GET/POST route tables in one 
     see a stable world (message `t` must not move, or the incremental poll re-appends them) while ages grow.
 ⚠Keep it 100% synthetic — tests/test_demo.py scans every response against a denylist.
 """
-import hashlib
 import json
 import threading
 import time
@@ -16,31 +15,11 @@ import time
 # ⚠Fixtures, helpers and the tab payload builders (_WorldPanels) live in sidereus/demo_data.py; re-exported here
 from sidereus.demo_data import (CP_ROW, CU_ROW, CX, CX_ROW, DEMO_RSN, DEMO_TODO, GEM_ROW, H, MSG_FIRST, MSG_RANGE_MAX, hooks_connect_dry, REPOS, SEED,  # noqa: F401
                              _WorldPanels, _hex, _iso, _local_iso, _uuid)
+from sidereus.demo_data import _Seq   # defined there so demo_data/demo_git draw from the same hash stream
 from sidereus.demo_git import _WorldGit   # branch tab + rail payloads (split out of demo_data)
 from sidereus.demo_retro import _WorldRetro   # retro tab payload (split out of demo_data)
 from sidereus.demo_tools import _demo_harness   # noqa: F401  tests reach it as demo._demo_harness
 from sidereus.demo_http import respond   # noqa: F401  install() + tests
-
-class _Seq:
-    """Deterministic draw stream for demo values (the `random.Random` subset the demo uses: randint, choice).
-    Draw i is SHA-256 of "<seed>:<i>", so the fake world is identical on every run and machine without any PRNG:
-    nothing here is a secret, and a hash stream keeps PRNG calls (bandit B311) out of the module entirely."""
-    __slots__ = ("_seed", "_i")
-
-    def __init__(self, seed):
-        self._seed, self._i = seed, 0
-
-    def _next(self):
-        h = hashlib.sha256(("%s:%d" % (self._seed, self._i)).encode("ascii")).digest()
-        self._i += 1
-        return int.from_bytes(h[:8], "big")   # 64 bits: modulo bias is negligible for the small ranges drawn here
-
-    def randint(self, lo, hi):
-        return lo + self._next() % (hi - lo + 1)
-
-    def choice(self, seq):
-        return seq[self._next() % len(seq)]
-
 
 DEMO_OLD = 240   # > MSG_FIRST - 8 so the oldest posts go out as stubs
 
