@@ -144,7 +144,7 @@ def _accounts(home, rows, plugins):
                     p["version"] = _clean(inst["version"])
                 if lab not in p["accts"]:
                     p["accts"].append(lab)
-                p["on"] = p["on"] or en.get(k, True) is not False   # missing key = enabled (toolinv._plugins)
+                p["on"] = p["on"] or toolinv.plugin_on(en, k)   # same rule as the Tools list and the toggle
                 break
 
 

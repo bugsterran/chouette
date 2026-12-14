@@ -59,7 +59,7 @@ class HeadTs(unittest.TestCase):
         self.d = tempfile.mkdtemp(prefix="sidereus-strip-")
         self.addCleanup(shutil.rmtree, self.d, True)
         old = ss._HEAD_MEMO
-        ss._HEAD_MEMO = {}
+        ss._HEAD_MEMO = ss.BoundedMemo(ss.STRIP_MEMO_N)
         self.addCleanup(setattr, ss, "_HEAD_MEMO", old)
 
     def test_skips_first_line_without_timestamp(self):

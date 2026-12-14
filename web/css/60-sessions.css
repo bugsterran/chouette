@@ -77,7 +77,6 @@ h2.sesh{margin-top:13px;padding-top:11px;border-top:1px solid #1a1f28}
 .sce.warn{color:#e0725f;font-weight:600}
 .sg{font-size:10px;color:#8ab4ff;flex:0 0 auto}
 .se{font-size:10px;color:#e0725f;font-weight:700;flex:0 0 auto}
-.sm{font-size:9.5px;color:#6b7688;flex:0 0 auto}
 /* Account label chip (40b acctChip, >=2 accounts): colour from the row's .accN; text is a unique short prefix (acctShort), so no shrink; 10ch ellipsis is a safety cap. */
 :is(.sx .sacb,.srec .srecac){font-size:10px;color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 60%,transparent);background:color-mix(in srgb,var(--acc) 16%,transparent);border-radius:3px;padding:0 3px;flex:0 0 auto;min-width:3ch;max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ⚠Main (.acc0) owns teal; the pool keeps six hues apart from it (acc5 lime), so main never shares a colour with another account. */

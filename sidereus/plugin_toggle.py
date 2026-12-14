@@ -123,7 +123,9 @@ def _plan(raw, pid, val):
 
 def toggle(req):
     """(code, body) for POST /api/plugins/toggle; the caller has checked the viewer Origin."""
-    if not isinstance(req, dict) or not isinstance(req.get("id"), str) or not PT_ID_RE.fullmatch(req["id"]):
+    if not isinstance(req, dict) or not isinstance(req.get("id"), str):
+        return 400, {"ok": False, "err": PT_E_BAD}   # malformed request, not an unknown plugin
+    if not PT_ID_RE.fullmatch(req["id"]):
         return 404, {"ok": False, "err": PT_E_GONE}
     pid = req["id"]
     if not isinstance(req.get("on"), bool):
@@ -155,8 +157,7 @@ def toggle(req):
         new_raw, diff = pl
         base = hook_connect._sha(raw)
         if req.get("dry") is not False:
-            what = {"id": pid, "name": pid.split("@", 1)[0], "on": val}
-            return 200, {"ok": True, "diff": diff, "base": base, "what": what, "on": val, "id": pid}
+            return 200, {"ok": True, "diff": diff, "base": base, "on": val, "id": pid}
         if not isinstance(req.get("base"), str) or req["base"] != base:
             return 409, {"ok": False, "err": PT_E_BASE}
         code, bak = hook_connect._write(PT_LABEL, p, raw, new_raw)

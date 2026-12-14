@@ -7,14 +7,13 @@
 import math
 import os
 import re
-import threading
+from sidereus.memo import BoundedMemo
 from sidereus.transcript import _TSRAW_RE, iso_epoch
 
 STRIP_EFFORT_RE = re.compile(r"[a-z][a-z0-9-]{0,11}")   # a short level word; anything else is dropped, never shown
 STRIP_HEAD_BYTES = 65536    # first-timestamp search window at the head of a transcript
-STRIP_MEMO_N = 512          # head_ts memo entries; the oldest is dropped first
-_HEAD_MEMO = {}             # fp -> (inode, t0); only found values (a short new file may gain its first stamp later)
-_HEAD_LOCK = threading.Lock()   # sessions() runs on the poll and the refresh thread at once
+STRIP_MEMO_N = 512          # head_ts memo entries; least-recent dropped first
+_HEAD_MEMO = BoundedMemo(STRIP_MEMO_N)   # fp -> t0 stamped by inode; only found values (a short new file may gain its first stamp later)
 
 
 def effort_word(v):
@@ -45,19 +44,14 @@ def head_ts(fp):
     try:
         with open(fp, "rb") as f:
             ino = os.fstat(f.fileno()).st_ino
-            with _HEAD_LOCK:
-                hit = _HEAD_MEMO.get(fp)
-            if hit and hit[0] == ino:     # ⚠a rewritten file (new inode) is read again
-                return hit[1]
+            hit = _HEAD_MEMO.get(fp, stamp=ino)   # ⚠a rewritten file (new inode) is read again
+            if hit is not None:
+                return hit
             buf = f.read(STRIP_HEAD_BYTES)
     except OSError:
         return None
     for m in _TSRAW_RE.finditer(buf):
         t = iso_epoch(m.group(1).decode("ascii", "replace"), None)
         if t is not None:
-            with _HEAD_LOCK:
-                if len(_HEAD_MEMO) >= STRIP_MEMO_N:
-                    _HEAD_MEMO.pop(next(iter(_HEAD_MEMO)))
-                _HEAD_MEMO[fp] = (ino, t)
-            return t
+            return _HEAD_MEMO.put(fp, t, stamp=ino)
     return None

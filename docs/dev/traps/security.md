@@ -7,9 +7,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **Plugin toggle writes the primary settings.json only; a project or extra-account `enabledPlugins` can still override it** (`web/js/47r-tools-plugin.js`, POST `/api/plugins/toggle`).
   - Cause: Claude Code merges `enabledPlugins` from user, project and local settings; the toggle edits only `~/.claude/settings.json`.
   - ⇒ the panel says «Applies to new sessions»; a project override is out of scope and stays as the file says.
-  - ⇒ the id must be in `installed_plugins.json` (404), Apply posts the preview's base sha, backup to `tool-trash/` before the write; 400 symlink / non-bool `on` · 404 missing settings.json (never created) · 500 broken JSON / duplicate key / non-object.
+  - ⇒ the id must be in `installed_plugins.json` (404), Apply posts the preview's base sha, backup to `tool-trash/` before the write; 400 symlink / non-bool `on` / malformed body (not an object, no string `id`) · 404 missing settings.json (never created) · 500 broken JSON / duplicate key / non-object.
   - ⚠409 has two causes: sha mismatch («Preview again») and already in that state (stale list: reload, no «Preview again»); the client tells them apart by the `err` text.
   - ⚠Never write project or extra-account settings or plugin files from here, and never take the id from a list the page sent.
+  - ⚠The on/off rule is `toolinv.plugin_on` (`bool`, missing key = on) for the list, the toggle and `hook_diag`; a second copy of the rule let a non-bool value read differently per screen.
 
 - **Off-drive tool path crashes the security run** (`sidereus/sec_spring.py` `unread_rows`, `sidereus/arch_checks.py` `rel_path`): on Windows `os.path.relpath` raises ValueError («path is on mount 'D:', start on mount 'C:'») instead of returning `..`, so one osv-scanner line naming another drive aborted the run.
   - ⇒ each relpath on a tool-reported path is wrapped in `try/except ValueError` and treated as outside the repo (`tests/test_sec_spring.py` `test_off_drive_path`).

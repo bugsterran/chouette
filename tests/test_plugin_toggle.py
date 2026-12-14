@@ -110,7 +110,7 @@ class PluginToggle(unittest.TestCase):
         self.assertEqual(minus, ['-        "browser@mk": true'])
         self.assertEqual(plus, ['+        "browser@mk": false'])
         self.assertNotIn("SECRET-do-not-show", pv["diff"])
-        self.assertEqual((pv["id"], pv["on"], pv["what"]["name"]), (PID, False, "browser"))
+        self.assertEqual((pv["id"], pv["on"]), (PID, False))
         self.assertEqual(_b(self.us), before)
         self.assertEqual(self._trash_files(), [])
 
@@ -193,7 +193,8 @@ class PluginToggle(unittest.TestCase):
         self._refused({"id": "../etc/passwd", "on": False, "dry": True}, 404)
         self._refused({"id": PID + "x" * 300, "on": False, "dry": True}, 404)
         self._refused({"id": PID, "on": "false", "dry": True}, 400)
-        self._refused([PID], 404)
+        self._refused([PID], 400)                       # malformed body is 400, not «not installed»
+        self._refused({"on": False, "dry": True}, 400)
 
     def test_R3_symlinked_settings_400(self):
         real = os.path.join(self.tmp, "real-settings.json")
