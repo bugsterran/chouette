@@ -4,7 +4,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Server, /api/state payload, caching, performance
 
-- **A hook row's «Load» cannot be tied to one command** (2026-12-13, `sidereus/toolinv.py` `hook_keys`/`_parts`, `sidereus/toolidx.py` `hook_load`).
+- **A hook row's «Load» cannot be tied to one command** (2026-12-13, `sidereus/toolinv_load.py` `hook_keys`/`_parts`, `sidereus/toolidx.py` `hook_load`).
   - Cause: a `hook_additional_context` record names the event (+ sub-name, e.g. `SessionStart:startup`), never the command, so every group on that event whose matcher fits gets the same bytes.
   - ⇒ Attribute per event + matcher (empty/`*` = all, else full regex, bad regex = literal); `loadPart` = each key's average bytes per run split evenly among the on rows that claim it, and every sum adds `loadPart` (each key counted once).
   - ⚠Never group rows by equal key sets: a no-matcher SessionStart {startup, resume} and a `startup` row {startup} share one record but differ as sets, and the startup bytes were summed twice. While `scanning(days)` the Load is null, never 0.

@@ -16,12 +16,15 @@ from sidereus.redact import redact
 from sidereus.work import _allowed_cwds
 from sidereus.toolidx import tool_uses, hook_load, scanning
 from sidereus.toolidx_fmt import _SRV_RE
+# Load and frontmatter helpers are owned by toolinv_load (line cap); callers keep the old names.
+from sidereus.toolinv_load import (  # noqa: F401 (re-exported)
+    AGENT_DESC_MAX, HOOKCTX, _LOAD_MEMO, _SHA_MAX, _front, _load_sum, _parts, agent_desc, agent_name, hook_keys,
+    load_total, md_load_bytes, plugin_sums)
 
 KINDS = ("skill", "agent", "cmd", "mcp", "hook")
 MASK = "••••"
 TOOL_FILE_MAX = 256 * 1024       # same cap the write side enforces
 NEAR_RATIO = 0.85                # difflib name similarity that earns the «Similar» flag
-HOOKCTX = "hookctx:"             # toolidx key prefix of hook_additional_context records (byte length only)
 _SECRET_KEY = re.compile(r"(?i)secret|token|key|passw(or)?d|auth|credential")
 _MASK_KEYS = ("headersHelper",)   # runs a command that prints headers; its text carries the secret
 _SECRET_FLAG = re.compile(r"(?i)^-{1,2}[a-z0-9_.-]*(key|token|secret|passw(or)?d|auth)[a-z0-9_.-]*$")
@@ -43,7 +46,6 @@ def _sha(p):
 # cost 1.3-2.1 s while the tool-use scan competed for I/O; a stat is ~0.5 ms for ~340 files.
 # tool_file keeps the exact _sha (one file, read anyway). Cleared past _SHA_MAX so it cannot grow unbounded.
 _SHA_MEMO = {}
-_SHA_MAX = 4096
 
 
 def _list_sha(p):
@@ -60,62 +62,6 @@ def _list_sha(p):
         _SHA_MEMO.clear()
     _SHA_MEMO[p] = (k, h)
     return h
-
-
-# path -> ((mtime_ns, size), (name bytes or None, description bytes)); bounded like _SHA_MEMO
-_LOAD_MEMO = {}
-
-
-def _front_bytes(p):
-    try:
-        st = os.stat(p)
-    except OSError:
-        return None
-    k = (st.st_mtime_ns, st.st_size)
-    hit = _LOAD_MEMO.get(p)
-    if hit and hit[0] == k:
-        return hit[1]
-    f = _front(p)
-    v = (_blen(f["name"]) if f.get("name") else None, _blen(f.get("description") or ""))
-    if len(_LOAD_MEMO) >= _SHA_MAX:
-        _LOAD_MEMO.clear()
-    _LOAD_MEMO[p] = (k, v)
-    return v
-
-
-def _blen(s):
-    return len(s.encode("utf-8", "surrogatepass"))
-
-
-def md_load_bytes(it):
-    """Bytes Claude Code puts in every session for a skill/agent/command: frontmatter name + description, or None.
-    ⚠Not the file size: the body loads only when the tool is used. No `name` = the row name; no description = name only."""
-    fb = _front_bytes(it["path"])
-    if fb is None:
-        return None
-    return (fb[0] if fb[0] is not None else _blen(it["name"])) + fb[1]
-
-
-def _hook_match(matcher, sub):
-    """Claude Code matcher rule on a hook sub-name: empty/`*` matches all, else a full regex match (bad regex = literal)."""
-    m = matcher if isinstance(matcher, str) else ""
-    if m in ("", "*") or not sub:
-        return True
-    try:
-        return re.fullmatch(m[:200], sub) is not None
-    except re.error:
-        return m == sub
-
-
-def hook_keys(ev, matcher, hl):
-    """`hookctx:` keys of `hl` one hook group (event `ev`, `matcher`) can have produced.
-    ⚠The record names the event (+ sub-name), never the command: every group on that event and matcher shares the key."""
-    out = []
-    for k in hl:
-        e, _s, sub = k[len(HOOKCTX):].partition(":")
-        if k.startswith(HOOKCTX) and e == str(ev) and _hook_match(matcher, sub):
-            out.append(k)
-    return frozenset(out)
 
 
 def _size(p):
@@ -188,46 +134,6 @@ def _mask_deep(v):
     if isinstance(v, list):
         return [_mask_deep(x) for x in v]
     return redact(v) if isinstance(v, str) else v
-
-
-def _front(p):
-    """`name`/`description` from a markdown frontmatter (first 4 KB only)."""
-    try:
-        head = ctxsrc.read_text(p, 4096, errors="replace")
-    except OSError:
-        return {}
-    if not head.startswith("---"):
-        return {}
-    out, blk = {}, None
-    for ln in head.split("\n")[1:]:
-        if ln.strip() == "---":
-            break
-        if blk and ln[:1] in (" ", "\t"):   # YAML block scalar body (`description: |`): fold the indented lines into one
-            out[blk] = (out[blk] + " " + ln.strip()).strip()
-            continue
-        blk = None
-        k, sep, v = ln.partition(":")
-        if sep and k.rstrip() in ("name", "description"):   # ⚠column-0 keys only: a nested `  name:` is not the agent's
-            v = v.strip()
-            if v in ("|", ">", "|-", ">-", "|+", ">+"):
-                blk, v = k.rstrip(), ""
-            out[k.rstrip()] = v.strip("\"'")
-    return out
-
-
-def agent_name(p):
-    """Agent id the Agent tool's subagent_type uses: frontmatter `name`, else the file name."""
-    return _front(p).get("name") or os.path.splitext(os.path.basename(p))[0]
-
-
-AGENT_DESC_MAX = 120
-
-
-def agent_desc(p):
-    """One-line frontmatter `description` (<= AGENT_DESC_MAX chars + «…»), or "".
-    ⚠Most agent files use a block scalar (`description: |`); _front folds its indented body into one line."""
-    d = " ".join((_front(p).get("description") or "").split())
-    return d if len(d) <= AGENT_DESC_MAX else d[:AGENT_DESC_MAX].rstrip() + "…"
 
 
 def known_projects():
@@ -522,45 +428,6 @@ def scan_items(days=30):
     _flags(rows)
     rows.sort(key=lambda r: (KINDS.index(r["kind"]), r["scope"], r["name"].lower(), r["path"]))
     return rows
-
-
-def _parts(hks, hl):
-    """`loadPart` (tokens) = a hook row's share of the totals: each `hookctx:` key's average bytes per run split evenly
-    among the on rows that claim it, so every key counts once in any sum. ⚠Key sets overlap (no matcher vs `startup`):
-    grouping by equal sets double-counted. An off row is priced as one more claimant (it stays out of `load_total`)."""
-    claim = {}
-    for r, ks in hks:
-        for k in ks if r["on"] else ():
-            claim[k] = claim.get(k, 0) + 1
-    for r, ks in hks:
-        b = 0.0
-        for k in ks:
-            n = int(hl[k].get("n") or 0)
-            if n > 0:
-                b += int(hl[k].get("bytes") or 0) / n / max(1, claim.get(k, 0) + (0 if r["on"] else 1))
-        r["loadPart"] = round(b / ctxsrc.CTX_BYTES_PER_TOK, 2)
-
-
-def _load_sum(rows):
-    """Sum of `loadPart` over rows with a known Load, rounded; None when none is known (unknown is not 0)."""
-    ls = [r["loadPart"] for r in rows if r.get("loadPart") is not None]
-    return int(round(sum(ls))) if ls else None
-
-
-def load_total(rows):
-    """Load of every on row (a disabled plugin's rows are off, so excluded)."""
-    return _load_sum([r for r in rows if r.get("on")])
-
-
-def plugin_sums(rows):
-    """[{name, id, on, n, load, uses}] per plugin, sorted: item count, Load sum (off rows included), 30-day uses sum.
-    ⚠Keyed by (label, id): one label from two marketplaces is two plugins, each toggled by its own id."""
-    by = {}
-    for r in rows:
-        if r.get("plug"):
-            by.setdefault((r["plug"], r.get("plugId") or ""), []).append(r)
-    return [{"name": p, "id": pid, "on": any(r.get("on") for r in rs), "n": len(rs), "load": _load_sum(rs),
-             "uses": sum(int(r.get("uses") or 0) for r in rs)} for (p, pid), rs in sorted(by.items())]
 
 
 def hook_text(ev, g):

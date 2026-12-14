@@ -1,4 +1,4 @@
-"""«Tools» Load column (sidereus/toolinv.py): R1 frontmatter-only Load, R2 hook Load from hook_load + loadPart,
+"""«Tools» Load column (sidereus/toolinv_load.py, re-exported by toolinv): R1 frontmatter-only Load, R2 hook Load from hook_load + loadPart,
 R4 plugin_sums / load_total. Temp dirs only; toolinv's tool_uses/hook_load/scanning are patched (no live index, no clock)."""
 import json
 import os
@@ -170,6 +170,13 @@ class ToolLoadTest(unittest.TestCase):
         self.assertTrue(d["plugins"][0]["on"])
         self.assertTrue(all(r["load"] is None for r in d["items"] if r["kind"] == "mcp" or r.get("plat")))
         self.assertIsInstance(d["loadTotal"], int)
+
+    def test_reexport_identity(self):
+        # toolinv_load owns the Load helpers; toolinv re-exports the same objects (memo too, so a clear() reaches both)
+        tl = sidereus("toolinv_load")
+        for n in ("load_total", "plugin_sums", "_load_sum", "_parts", "md_load_bytes", "hook_keys", "agent_name",
+                  "agent_desc", "_front", "_LOAD_MEMO", "AGENT_DESC_MAX", "_SHA_MAX"):
+            self.assertIs(getattr(tv, n), getattr(tl, n), n)
 
 
 class _U(object):

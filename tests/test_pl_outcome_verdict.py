@@ -26,6 +26,12 @@ def rf(fix, prev, broke=0, runs=5, lb=((0, 10), (0, 10))):
 
 
 class Verdict(unittest.TestCase):
+    def test_reexport_identity(self):
+        # pl_outcome_counts owns the counts body; pl_outcome re-exports the same objects (callers use the old names)
+        OCC = sidereus("pl_outcome_counts")
+        for n in ("counts", "verdict", "sentences", "lb_rise_pp", "OC_SENT", "OC_VERDICT", "_int", "_title", "_tok", "_bud_tok"):
+            self.assertIs(getattr(OC, n), getattr(OCC, n), n)
+
     def test_r1_broke_first(self):
         self.assertEqual(OC.verdict(oc(broke=1, runs=3)), "pl_broke")
 

@@ -233,7 +233,7 @@ Borrowed into the schema:
 
 ### Reading the result layer
 
-The panel's «Result layer» block states facts per pipeline, no score (`sidereus/pl_outcome.py`, sentences `OC_SENT`).
+The panel's «Result layer» block states facts per pipeline, no score (`sidereus/pl_outcome.py`; sentences `OC_SENT`, `counts()` and the verdict in `sidereus/pl_outcome_counts.py`).
 
 - Gate: graded gates / gates (same as «Gates n/m»).
 - Procedure: ended runs in the ledger `eval/<key>/runs.jsonl` and order violations the `pl_flow` hook blocked (deny code `jump`).

@@ -64,7 +64,7 @@ def _judge_ok(j):
         "model" not in j or j["model"] in MODELS) and ("effort" not in j or j["effort"] in EFFORTS)
 
 
-BUDGET_TOK_MAX = 10 ** 12   # = pl_outcome._tok clamp
+BUDGET_TOK_MAX = 10 ** 12   # = pl_outcome_counts._tok clamp
 
 
 def budget_tok(P):

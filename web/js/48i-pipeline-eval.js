@@ -93,12 +93,12 @@ function plEvalJudge(j){
   if(why) return '<span class=plejn>' + esc(T('not scored')) + '</span>' + (Object.prototype.hasOwnProperty.call(R, why) ? ' <span class=plejw>' + esc(R[why]) + '</span>' : '');
   return '<span class=plejs>' + esc(TV({msg: 'LLM score {a}/{n}', vars: {a: j.a, n: n}})) + '</span> <span class=pleja>' + esc(TV({msg: 'agreement {b}/{n}', vars: {b: j.b, n: n}})) + '</span>';
 }
-// Server sentence templates (sidereus/pl_outcome.OC_SENT): msg = fixed English key, numbers are vars (never through T).
+// Server sentence templates (sidereus/pl_outcome_counts.OC_SENT): msg = fixed English key, numbers are vars (never through T).
 const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'Procedure: {runs} runs, {jump} order violations blocked',
   result: 'Result: {broke} of {n} passes broke later',
   // Unchecked passes are unknown, not «not fixed»: their count by reason sits on the same line (uc only when unchecked > 0).
   resultu: 'Result: {broke} of {n} passes broke later, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})',
-  // ⚠The «7» (days) is also spelled in pl_outcome.OC_SENT and the ko entries; change all three together. fx1 = Python key fx1.
+  // ⚠The «7» (days) is also spelled in pl_outcome_counts.OC_SENT and the ko entries; change all three together. fx1 = Python key fx1.
   fx: 'Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)',
   fx1: 'Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data',
   fxp: 'Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)',
@@ -110,7 +110,7 @@ const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'P
   lbp: 'Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)',
   rep: 'Latest report {date}', norep: 'No report yet' };
 const plOcPct = c => c && c.n ? Math.round((c.k | 0) * 100 / c.n) : 0;
-// R4 verdict sentence per pl_outcome.OC_VERDICT id (fixed English keys); unknown/absent id = no line.
+// R4 verdict sentence per pl_outcome_counts.OC_VERDICT id (fixed English keys); unknown/absent id = no line.
 const PLE_VD = { pl_broke: 'A pass from this pipeline broke later.', pl_too_few: 'Fewer than 5 runs in the last 30 days, too few to judge.',
   pl_loopback: 'Review loop-backs rose sharply against the 30 days before.', pl_refix: 'Fixes after passes rose sharply against the 30 days before.',
   healthy: 'No pass broke, enough runs, loop-backs steady.' };

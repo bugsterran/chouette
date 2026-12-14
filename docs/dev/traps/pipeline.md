@@ -37,7 +37,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠The Workflow runner does not pass effort (`agent()` opts do not document it); only a pipeline run directly with the Agent tool gets the stage effort.
   - ⚠Never add a separate deny code for effort without updating every deny-code count in the same change.
 
-- **Pipeline verdict sentences are keyed twice** (sidereus/pl_outcome.py `OC_VERDICT` · web `PLE_VD`).
+- **Pipeline verdict sentences are keyed twice** (sidereus/pl_outcome_counts.py `OC_VERDICT` · web `PLE_VD`).
   - Cause: the weekly report writes the English sentence from `OC_VERDICT`; the panel shows its own copy keyed by the same id.
   - ⇒ Change an id or sentence in both places in one change; guides live in `docs/verdicts/<id>.md` (+ `.ko.md`), `healthy` has none.
   - ⚠`pl_too_few` writes `OC_VERDICT_MIN_RUNS` as the literal «5» in `OC_VERDICT`, `PLE_VD` and `I18N.ko`; change the constant and all three sentences together.
@@ -254,7 +254,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Stage-name input: placeholder is the short «Stage name»; the long hint is its `title` (it clipped as a placeholder).
 
 
-## «Result layer» sentences are keyed twice (48i `PLE_OC`, `pl_outcome.OC_SENT`)
+## «Result layer» sentences are keyed twice (48i `PLE_OC`, `pl_outcome_counts.OC_SENT`)
 
 - Cause: the panel renders the sentences itself from counts; the report renders them in Python. Same English text, two places.
 - ⇒ `PLE_OC` values are the `OC_SENT` templates verbatim (each is also an `I18N.ko` key); numbers go in `vars`, never through `T()`. Percentages round half up in JS (`Math.round`).
@@ -511,7 +511,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Never take the Watch need from the current wrap (it never grew the canvas for 2 rows), never fit below `PL_ZWATCH` or past the right edge, never write the need into `sidereus.plwv`; outside Watch nothing changes. `tests/test_pipeline_canvas_height_js.py` `test_watch_fixtures_fit_both_axes`.
 - ⚠After a grip drag/key on this page load (`plWSave` sets `PLWUSER`, memory only; `plWReset` clears it) the need minimum is off: the person's split wins and only the zoom fits the canvas they set. `test_watch_grip_resize_wins_over_the_need`.
 
-## Loop-back verdict threshold is per pipeline, not one fixed rise (`pl_outcome.lb_rise_pp`)
+## Loop-back verdict threshold is per pipeline, not one fixed rise (`pl_outcome_counts.lb_rise_pp`)
 - Cause: one fixed 15pp rise for every pipeline. ★2026-11-13 26 days of runs: chance spread (2 sd) between two 30-day windows = change 11pp · bug-fix 7pp · verify 26pp · quick-fix 0, so verify flagged on noise and a bug-fix doubling (13% -> 25%) passed.
 - ⇒ Flag when the rise >= max(`OC_LB_RISE_MIN_PP` 5, `OC_LB_RISE_SD` 2 x sd), sd from the pooled share and both run counts. Still pure and deterministic; tests pin the bug-fix and verify sized cases.
 - ⚠No earlier runs stays unknown (healthy), never a 0% baseline. The guide `docs/verdicts/pl_loopback(.ko).md` states the rule — change it with the constants.

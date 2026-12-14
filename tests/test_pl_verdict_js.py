@@ -83,7 +83,8 @@ hnNxDraft(k); console.log(JSON.stringify([HN_NXS.dr.body, POSTS.length]));
         keys = _js("console.log(JSON.stringify(Object.keys(PLE_VD).sort()))")
         self.assertEqual(keys, sorted(_EN))
         self.assertEqual(_js("console.log(JSON.stringify(PLE_VD))"), _EN)
-        with open(os.path.join(ROOT, "sidereus", "pl_outcome.py"), encoding="utf-8") as f:
+        # ⚠Read the owner file: OC_VERDICT moved to pl_outcome_counts; a stale path would skip this check silently.
+        with open(os.path.join(ROOT, "sidereus", "pl_outcome_counts.py"), encoding="utf-8") as f:
             py = f.read()
         if "OC_VERDICT" not in py:
             self.skipTest("pl_outcome.OC_VERDICT not landed yet")
