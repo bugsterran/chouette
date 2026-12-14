@@ -124,7 +124,8 @@ class BrandMark(unittest.TestCase):
         self.assertEqual(self.fav.find(anchor), len(self.fav) - len(anchor))
         self.assertIn("viewBox='0 0 32 32'", self.fav)
         self.assertEqual(self.fav.count("%3C/svg%3E"), 1)
-        self.assertIn("%3Cpath d=", self.fav)   # lit half with the rough terminator
+        self.assertIn("%3Cpath d=", self.fav)   # lit half (mask path) and maria
+        self.assertIn("seed='7'", self.fav)     # fixed turbulence seed, same texture as the rail mark
         # the badge must not touch the moon disc or anything on it
         b = re.search(r"cx='([\d.]+)' cy='([\d.]+)' r='([\d.]+)'", js[m.end():])
         bx, by, br = (float(v) for v in b.groups())
