@@ -46,6 +46,14 @@ class EvalJudgeJs(unittest.TestCase):
                 self.assertIn("not scored", p)
                 self.assertNotIn("LLM score", p)
 
+    def test_judged_stage_without_a_pass_is_still_no_evaluation(self):
+        # ⚠A judged stage of a pipeline that never ran carries {why: none}: the column shows, and so does the empty note.
+        p = panel([{"title": "build", "catch": None, "red": "none"},
+                   {"title": "review", "catch": None, "red": "none", "llm": {"why": "none"}}])
+        self.assertIn("LLM judge</th>", p)
+        self.assertIn("No evaluation yet", p)
+        self.assertNotIn("No evaluation yet", panel([{"title": "review", "red": "none", "llm": {"why": "single"}}]))
+
     def test_column_hidden_without_llm(self):
         p = panel([{"title": "build", "catch": {"caught": 1, "n": 2}, "red": "pass"}], holdout={"caught": 1, "n": 2})
         self.assertNotIn("LLM judge", p)

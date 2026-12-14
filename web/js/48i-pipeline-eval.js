@@ -188,7 +188,8 @@ function plEvalPanel(ev){
   }).join('');
   const h = ev.holdout;
   const ho = h ? '<tr class=pleho><td title="' + esc(T('Holdout: planted defects kept out of tuning, used only to check the score is not overfit')) + '">' + esc(T('Holdout')) + '</td><td>' + esc(h.caught + '/' + h.n) + plEvalCi(h.ci) + '</td><td></td><td></td>' + (jd ? '<td></td>' : '') + '</tr>' : '';
-  const empty = !st.some(s => s.catch || PLE_RED[s.red]) && !h && !jd;
+  // ⚠A judged stage with no pass yet ({why: 'none'}) is not evaluation data: it keeps the column but not off the empty note.
+  const empty = !st.some(s => s.catch || PLE_RED[s.red] || (s.llm && s.llm.why !== 'none')) && !h;
   if(typeof requestAnimationFrame === 'function') requestAnimationFrame(plEvalPlace);   // placed after paintPipe writes it
   const S = typeof PLS === 'object' ? plEvalPre(plEvalState(plCur()), plEvalSgList(ev)) : { sel: {} }, fx = plEvalSgList(ev).length ? '' : plEvalFixRec(S),
     sg = fx ? '<div class=plesg>' + fx + '</div>' : plEvalSgList(ev).length ? plEvalSgHtml(ev, S, cands, typeof plCat === 'function' ? plCat() : null) : '';   // fixed: no suggestions left, the request line stays

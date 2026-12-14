@@ -623,5 +623,6 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Fix: `[pl-judge:<name>/<stage>=a|b]` is its own tag; Pre denies a misfit (writes nothing), Post stores only the agent id in `jg`; the ledger row `jd` holds rubric ids + y/n per pass or a `JD_WHY` code.
 - ⚠A description with both tags is denied. Never add a judge deny to `DENY_CODES` (pl_outcome and harness_flow mirror it) or let a judge pass touch cur/st/inflight/vp/pend.
 - ⚠`jd` is read once at run end: a pass still running then stays «running» for good.
+- ⚠Evaluation panel (`web/js/48i` `plEvalPanel`): a judged stage with no pass yet (`llm: {why: none}`) shows the «LLM judge» column but is not evaluation data — «No evaluation yet» still shows (`tests/test_pl_eval_judge_js.py`).
 - ⚠Judge tokens fall outside «Stage cost»: `_stage_tokens` counts `[pl:]`-tagged agents only.
 - ⚠`hooks/pl_mark.py` `nudge` lets an Agent/Task pass only on a whole `TAG`/`JUDGE_TAG` match or `[pl:-]`, never a prefix: pl_flow treats a misshapen tag (`[pl-judge:x/y]`, `[pl:x]`) as untagged and leaves the deny to pl_mark, so a prefix check let it through both. The patterns are pinned equal to pl_flow's (`tests/test_pl_mark_hook.py`).
