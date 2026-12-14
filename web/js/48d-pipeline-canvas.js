@@ -147,6 +147,18 @@ function plAgDesc(name){
   const a = (((PLS.data || {})[PLS.proj] || {}).agents || []).find(x => x && x.name === name);
   return (a && a.desc) || '';
 }
+// Model family of an id or alias ('' = unknown: no family, no comparison).
+function plMFam(x){ const m = /opus|sonnet|haiku/.exec(String(x || '').toLowerCase()); return m ? m[0] : ''; }
+// ≠ mark when a stage agent ran on another family than expected (L.xm from 48b plPrLt, ag[].m from pl_runs); display only.
+// ⚠Unknown is not a mismatch: no xm (past row), inherit/'' or no family, and agents without m show nothing.
+function plModelMis(L){
+  const xf = L && typeof L.xm === 'string' ? plMFam(L.xm) : '';
+  if(!xf) return '';
+  const am = (Array.isArray(L.ag) ? L.ag : []).map(a => a && typeof a.m === 'string' ? a.m : '').filter(m => plMFam(m));
+  if(!am.some(m => plMFam(m) !== xf)) return '';
+  const tip = TV({ msg: 'Expected model {e} · ran on {a}', vars: { e: L.xm, a: Array.from(new Set(am)).join(', ') } });
+  return ' <span class=plmm title="' + esc(tip) + '" aria-label="' + esc(T('Model mismatch') + ' — ' + tip) + '">≠</span>';
+}
 function plNodeHtml(E, n, bad, lt, cdy){   // cdy = 48c plgChipDy offset (status pill on the row's top)
   const G = E.G, L0 = lt && lt[n.title], pi = L0 ? plPassSel(E, n.id, L0) : -1, L = pi >= 0 ? Object.assign({}, L0, plPass(L0, pi)) : L0, eff = n.model || G.defaults.model;
   const warn = PL_JUDGED.includes(n.title) && PL_LOW.includes(eff) ? ' <span class=plwarn title="' + esc(T('Judgment stages should keep a strong model')) + '">⚠</span>' : '';
@@ -157,7 +169,7 @@ function plNodeHtml(E, n, bad, lt, cdy){   // cdy = 48c plgChipDy offset (status
   const def = !n.effort && G.defaults.effort && PLG_EFFORTS.includes(G.defaults.effort) ? G.defaults.effort : '', ev = n.effort || def;
   const etp = ev ? TV({ msg: 'Reasoning effort: {v}', vars: { v: ev } }) : '';
   const efx = etp ? '<span class=pleff title="' + esc(etp) + '" aria-label="' + esc(etp) + '"> · ' + esc(n.effort || T('default', 'short') + ' (' + def + ')') + '</span>' : '';
-  const mln = '<div class=plnm' + (inh ? ' title="' + esc(T("No model set; the stage uses the session's model")) + '"' : '') + '>' + esc(mtx) + efx + warn + '</div>';
+  const mln = '<div class=plnm' + (inh ? ' title="' + esc(T("No model set; the stage uses the session's model")) + '"' : '') + '>' + esc(mtx) + efx + warn + (L && L.xm ? plModelMis(L) : '') + '</div>';
   const ngt = T('No check command runs after this stage — nothing machine-checks it');
   const unv = String(n.gate || '').trim() ? '' : '<span class=plunv title="' + esc(ngt) + '" aria-label="' + esc(T('No gate') + ' — ' + ngt) + '">' + esc(T('No gate')) + '</span>';   // pairs with the «Gate» chip; judgment stages are expected here
   const oc = L && PL_OUTCOME[L.st] ? plOc(L.st) + (L.why ? ' (' + L.why + ')' : '') : '', lsTxt = L ? [oc, L.n ? T('Agents') + ' ' + L.n + ' · ' + ago(L.sec) : L.st === 'run' && L.sec > 0 ? ago(L.sec) : oc ? '' : T('Waiting')].filter(Boolean).join(' · ') : '';

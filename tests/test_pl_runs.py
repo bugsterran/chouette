@@ -191,7 +191,8 @@ class PlModel(unittest.TestCase):
         out = PR.pl_model(SID, self.sd, sub, None, NOW)
         self.assertEqual(len(out), 1)
         r = out[0]
-        self.assertEqual(set(r), {"name", "proj", "sid", "rid", "lab", "cur", "end", "t0", "t1", "stop", "stages", "past"})
+        self.assertEqual(set(r), {"name", "proj", "sid", "rid", "lab", "cur", "end", "t0", "t1", "stop", "stages", "past", "mo"})
+        self.assertEqual(r["mo"], {})   # no runs.json `models` -> no override
         self.assertEqual((r["rid"], r["lab"], r["past"]), (NOW - 100, "spec", []))   # earliest tagged agent in the run
         self.assertEqual((r["proj"], r["sid"]), ("/Users/x/proj", SID))
         s = r["stages"]

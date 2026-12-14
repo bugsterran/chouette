@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A stage agent's actual model can only be read from its transcript tail** (`pl_runs._ag_model` · `_meta_ags` · row `mo`).
+  - Cause: the Agent call records only the requested model; the model that ran is `message.model` on the subagent's assistant lines. ★2026-12-15, 300 subagent files: the last such line sat ≤ 28,238 B from the end (median 11,166), every file had one, no agent used two models.
+  - ⇒ Read the newest `PLR_MODEL_TAIL` 64 KB, take the last assistant `message.model` (skip `<synthetic>`), keep it for good once found; a miss re-reads only when (mtime, size) changes. Expected = row `mo` (`[pl-model:` override) else the stage `model`.
+  - ⚠Missing = unknown, never a mismatch. A SendMessage continuation copy drops `m` (it ran under its own stage's expectation). `past` has no `mo` (the hook does not archive `models`), so past runs show no mark. Display only — never deny or loop back on it. `tests/test_pl_runs_model.py`.
+
 - **A 60-day «fixed again» baseline read from evidence rows was always empty** (`pl_outcome._fx` · `_log` · `counts`).
   - Cause: `hooks/ev_hook.py` and `scripts/evidence_rec.py` trim `evidence.jsonl` (all repos) to 200 rows past 400; ★2026-12-13 oldest row 9.95 days, 281 rows, while the ledger held 97 earlier `sidereus-change` runs. A 500-commit log cap also cut the earlier window (989 commits in 60 days).
   - ⇒ `fx` counts ledger runs owning a code commit (runs whose 7 days elapsed); prev is unknown when the ledger's oldest row ends after now − 60 d; `OC_LOG_MAX` 1500; `counts()` clamps k ≤ n — k > n made the pooled share > 1 and `math.sqrt` raised ValueError.

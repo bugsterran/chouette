@@ -16,6 +16,7 @@ from sidereus.memo import BoundedMemo
 from sidereus.redact import redact
 from sidereus.pipeline_rules import NAME, RENAMED   # owner pipeline_rules (pipeline_schema is feature-owned: test_arch feature_couplings)
 from sidereus.agents import _agent_meta, _subs_mt
+from sidereus.transcript import _tail_lines
 
 PLR_DIR = os.path.join(DATA_DIR, "plmark")
 PLR_KEEP_S = 6 * 3600     # = hooks/pl_flow.py IDLE_S: an older run is over and the next tag opens a new one
@@ -48,6 +49,11 @@ PLR_PS_MAX = 6            # = hooks/pl_flow.py PS_MAX
 PLR_OPEN_S = 1800         # open run with no evidence this long and nothing live -> shown ended at its last evidence
 PLR_STALE_S = 600         # cur «run» with no tagged evidence this long -> «hold» idle (busy signal alone cannot keep it lit)
 PLR_TITLE_MAX = 80       # stage title cap = `_PLR_TAG` group 2; ⚠every cut must use it or one stage splits in two
+# ★300 subagent files: the last `message.model` line sat ≤ 28,238 B from the end (median 11,166); one model per agent
+PLR_MODEL_TAIL = 65536
+_PLR_MODEL_MEMO = BoundedMemo(512)   # jsonl path -> (model, None) for good once found, ("", (mtime, size)) on a miss
+_PLR_MODEL_RE = re.compile(r"^[A-Za-z0-9._:@\[\]/-]{1,64}$")
+_PLR_MO_RE = re.compile(r"^[A-Za-z0-9._-]{1,40}$")
 
 
 def _title(t):
@@ -258,8 +264,46 @@ def pl_runs_of(sid, now, _raw=None, rest=False):
     return out[:PLR_MAX]
 
 
+def _ag_model(jf):
+    """Model id a subagent actually ran on (`message.model` of its last assistant line), or "" when unknown.
+    ⚠Metadata only (rule 1): every other field of the line is dropped; `<synthetic>` (CLI-made lines) is not a model."""
+    hit = _PLR_MODEL_MEMO.get(jf)
+    if hit is not None and hit[0]:
+        return hit[0]
+    try:
+        st = os.stat(jf)
+    except OSError:
+        return ""
+    sig = (st.st_mtime, st.st_size)
+    if hit is not None and hit[1] == sig:
+        return ""
+    for ln in reversed(_tail_lines(jf, PLR_MODEL_TAIL)):
+        if '"model"' not in ln:
+            continue
+        try:
+            d = json.loads(ln)
+        except ValueError:
+            continue
+        msg = d.get("message") if isinstance(d, dict) and d.get("type") == "assistant" else None
+        mo = msg.get("model") if isinstance(msg, dict) else None
+        if isinstance(mo, str) and mo != "<synthetic>" and _PLR_MODEL_RE.fullmatch(mo):
+            return _PLR_MODEL_MEMO.put(jf, (mo, None))[0]
+    _PLR_MODEL_MEMO.put(jf, ("", sig))
+    return ""
+
+
+def _overrides(v):
+    """{stage title: model} of this run's `[pl-model:` overrides (runs.json `models`), lowercased; bad entries dropped."""
+    out = {}
+    for k, m in (list(v.items())[:PLR_STAGES_MAX] if isinstance(v, dict) else ()):
+        if (isinstance(k, str) and 0 < len(k) <= PLR_TITLE_MAX and not any(ord(c) < 32 or c == "\x7f" for c in k)
+                and isinstance(m, str) and _PLR_MO_RE.fullmatch(m)):
+            out[_title(k)] = m.lower()
+    return out
+
+
 def _ag_by_name(sess_dir, now):
-    """{run name: [agent {aid, tid, t, lab, t0, t1}]} from `[pl:<name>/<stage>]`-tagged subagent meta, memoized on
+    """{run name: [agent {aid, tid, t, lab, d, t0, t1, m?}]} from `[pl:<name>/<stage>]`-tagged subagent meta, memoized on
     (subagents/ mtime, PLR_AG_TTL_S bucket). ⚠Metadata only: `lab` = agentType + Agent description — never transcript text.
     ⚠Dir mtime alone misses jsonl growth (t1), hence the TTL bucket; the run window is applied per call, not cached."""
     sig = (_subs_mt(sess_dir), int(now // PLR_AG_TTL_S))
@@ -285,8 +329,11 @@ def _ag_by_name(sess_dir, now):
             jt = mt
         lab = (str(m.get("agentType") or "") + ": " + desc)[:120]
         d = redact(" ".join(_PLR_TAG.sub(" ", desc).split()))[:PLR_LAB_MAX]   # bare description -> run label `lab`
-        byname.setdefault(hit.group(1), []).append(
-            {"aid": str(m.get("_id") or ""), "tid": str(tid), "t": _title(hit.group(2)), "lab": redact(lab), "d": d, "t0": mt, "t1": jt})
+        a = {"aid": str(m.get("_id") or ""), "tid": str(tid), "t": _title(hit.group(2)), "lab": redact(lab), "d": d, "t0": mt, "t1": jt}
+        mo = _ag_model(jf)
+        if mo:   # absent = unknown (not yet written, older CLI): never a mismatch
+            a["m"] = mo
+        byname.setdefault(hit.group(1), []).append(a)
     return _PLR_AG_MEMO.put(sess_dir, byname, stamp=sig)
 
 
@@ -334,14 +381,16 @@ def _stage_map(r):
 
 def _meta_ags(byname, r, stages, lo, hi):
     """Finished agents of run `r` from tagged meta with t0 in [lo, hi] (+ SendMessage `ids` continuations), each with `_t`."""
-    ags = [{"aid": a["aid"], "tid": a["tid"], "lab": a["lab"][:PLR_LAB_MAX], "run": False, "t0": a["t0"], "t1": a["t1"],
-            "_t": a["t"]}
+    ags = [dict({"aid": a["aid"], "tid": a["tid"], "lab": a["lab"][:PLR_LAB_MAX], "run": False, "t0": a["t0"], "t1": a["t1"],
+                 "_t": a["t"]}, **({"m": a["m"]} if a.get("m") else {}))
            for a in byname.get(r["name"], ()) if a["t"] in stages and lo <= a["t0"] <= hi]
     # An agent continued (SendMessage) into another stage is listed there too, besides its own tagged stage.
     base = list(ags)
     for title, s in r["st"].items():
         for a in [a for a in base if a["aid"] in s.get("ids", ()) and a["_t"] != title]:
-            ags.append(dict(a, _t=title))
+            c = dict(a, _t=title)
+            c.pop("m", None)   # ⚠the model was checked against its own tagged stage only, not the stage it continued into
+            ags.append(c)
     return ags
 
 
@@ -363,8 +412,9 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
     """Row `plrun`: [{name, proj, sid, rid, lab, cur, end, t0, t1, stop, gp?, rest?, stages: {title: {o, n, t0, t1, from: {src: n}, ag?: [...]}},
     past: [{rid, t0, t1, end, cur, lab, stages}]}] — rid = t0, lab = first tagged agent's bare description, past = earlier
     runs of that name newest first (≤ PLR_PAST_MAX, meta-only `ag`, closed as idle).
-    Newest first, ≤ PLR_MODEL_MAX; `ag` [{aid, tid, lab, run, t0, t1}] on every ended run and past entry (meta only) and on
-    the newest PLR_MODEL_AG_RUNS open runs (+ live sub/bg rows and the main marker); other open runs carry no `ag`.
+    Newest first, ≤ PLR_MODEL_MAX; `mo` {title: model} overrides (current runs only); `ag` [{aid, tid, lab, run, t0, t1, m?}]
+    (m = actual model id) on every ended run and past entry (meta only) and on the newest PLR_MODEL_AG_RUNS open runs
+    (+ live sub/bg rows and the main marker); other open runs carry no `ag`.
     Sources: runs.json st/lb/proj · tagged subagent meta · live `sub` rows ([pl:] in lab) · open `bgs` rows (tagged
     Bash(run_in_background); label = redacted description) · `plm` main marker.
     ⚠Metadata only (rule 1): ids, titles, times, counts, agentType+description label — never message/prompt text."""
@@ -390,6 +440,7 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
         row = {"name": r["name"], "proj": _proj(rr.get("repo")) or _proj(rr.get("proj")), "sid": sid,
                "rid": r["t0"], "lab": _run_lab(byname.get(r["name"]), lo, hi),
                "cur": r["cur"], "end": r["end"], "t0": r["t0"], "t1": r["t1"], "stop": r["stop"], "stages": stages, "past": []}
+        row["mo"] = _overrides(rr.get("models"))   # [pl-model:] overrides by title; ⚠current runs only, past never archives them
         for k in ("gp", "rest"):   # ⚠rid stays t0 across a rest: the hook never rewrites t0, it records the gap instead
             if k in r:
                 row[k] = r[k]

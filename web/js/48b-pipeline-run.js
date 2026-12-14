@@ -194,7 +194,9 @@ function plPrLt(pr, stages, now){
     out[s.title] = { st: v.o, why: plWhy(v), main: !!v.main, n: Array.isArray(v.ag) ? ag.length : (v.n || 0), sec: Math.max(0, Math.round(end - (v.p0 || v.t0 || 0))),
       tot: Math.max(0, Math.round(end - (v.t0 || 0))), k: v.k || 1, p0: v.p0 || 0, retry: 0, w0: v.t0 || 0, w1: end,   // w0..w1 = stage window (s) for matching gate evidence
       from: v.from || {}, via: typeof v.via === 'string' ? v.via : '', ag, labs: plAgLabs(ag), ps: plPsOk(v.ps),
-      cm: Array.isArray(v.cm) ? v.cm.filter(c => typeof c === 'number').slice(-4) : [] };   // commit times (s) in this stage
+      cm: Array.isArray(v.cm) ? v.cm.filter(c => typeof c === 'number').slice(-4) : [],   // commit times (s) in this stage
+      // xm = expected model: run override (mo, current rows only) else the stage's own; null = past row, unknown. ⚠defaults.model is no expectation (pl_flow).
+      xm: pr && pr.mo && typeof pr.mo === 'object' ? (pr.mo[plTk(s.title)] || s.model || '') : null };
   });
   return out;
 }
