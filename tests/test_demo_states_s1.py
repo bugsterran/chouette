@@ -30,11 +30,11 @@ class _Base(unittest.TestCase):
 
 class R1LoopAndToolfail(_Base):
     def test_r1_inv_sigs_match_real_row_sigs(self):
-        """[R1] inv row signals = what the real ranker reads off the demo session row (loop + ctx85, no done)."""
+        """[R1] inv row signals = what the real ranker reads off the demo session row (no done); bgdone comes from a card."""
         real = att._row_sigs(self.row("inv"), self.at)
-        mine = self.att_row("inv")["sigs"]
+        mine = [s for s in self.att_row("inv")["sigs"] if s["k"] != "bgdone"]
         self.assertEqual({s["k"] for s in mine}, {s["k"] for s in real})
-        self.assertEqual({s["k"] for s in mine}, {"loop", "ctx85"})
+        self.assertEqual({s["k"] for s in mine}, {"mailidle", "loop", "bgidle", "ctx85"})
         byk = {s["k"]: s for s in real}
         for s in mine:
             self.assertEqual(s["why"], att._why(s["k"], s["v"]), s["k"])
@@ -44,13 +44,13 @@ class R1LoopAndToolfail(_Base):
         """[R1] score = top pts + 5 per extra signal; signals ordered by pts like attention._rank."""
         r = self.att_row("inv")
         self.assertEqual(r["score"], max(s["pts"] for s in r["sigs"]) + 5 * (len(r["sigs"]) - 1))
-        self.assertEqual([s["k"] for s in r["sigs"]], ["loop", "ctx85"])
+        self.assertEqual([s["k"] for s in r["sigs"]], ["mailidle", "loop", "bgidle", "ctx85", "bgdone"])
 
     def test_r1_search_toolfail_matches_real_builder(self):
         """[R1] search row toolfail = attention._toolfail_sigs fed the same failure index."""
         mine = self.att_row("search")["sigs"]
-        self.assertEqual([s["k"] for s in mine], ["toolfail"])
-        s = mine[0]
+        self.assertEqual([s["k"] for s in mine], ["blocked", "stall", "toolfail"])
+        s = mine[-1]
         self.assertEqual(s["why"], att._why("toolfail", s["v"]))
         sess = [r for r in self.st["sessions"] if isinstance(r, dict)]
         cwd = self.w.by["search"]["cwd"]

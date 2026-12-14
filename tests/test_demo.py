@@ -73,7 +73,7 @@ class DemoTest(unittest.TestCase):
         self.assertEqual(len(st["sessions"]), 11)             # 6 Claude + Gemini + hook-fed pi + hook-less Cursor/Copilot/Codex
         self.assertEqual([s["plat"] for s in st["sessions"]].count("gm"), 1)
         self.assertEqual(st["extUsage"]["gm"]["tok"], sum(st["extUsage"]["gm"][k] for k in ("in", "out", "cache", "thought")))
-        self.assertEqual({s["state"] for s in st["sessions"]}, {"think", "tool", "ask", "wait", "done", "unknown"})
+        self.assertEqual({s["state"] for s in st["sessions"]}, {"think", "tool", "ask", "abort", "wait", "done", "unknown"})
         self.assertTrue(any(s["sub"] for s in st["sessions"]))
         self.assertIn("conflict", {g["k"] for r in st["attention"]["rows"] for g in r["sigs"]})
         self.assertNotIn("_reset", st["quota"]["five_hour"])

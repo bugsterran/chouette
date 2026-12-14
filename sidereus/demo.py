@@ -42,6 +42,11 @@ INV_REP = {"n": 9, "tool": "Bash"}   # same call 9x in a row (attention «loop»
 DEMO_ETA = {"inv": {"n": 2, "pt": 1000000, "grow": 64000, "k": 10},   # «Compacts in ~N turns»: warning (n <= 3)
             "web": {"n": 12, "pt": 1000000, "grow": 49000, "k": 10}}
 SEARCH_FAIL = {"n": 5, "tool": "Edit"}   # same tool error 5x on the search session (attention «toolfail»)
+# Demo attention covers every attention.ATT_PTS kind (tests/test_demo_attention_kinds.py); minutes before the anchor:
+SEARCH_BLOCK_M = 5    # search: its running subagent waits for approval (perm_marks sub path: blocked + blockedAt)
+SUB_IDLE_M = {"Index builder for API pages": 32}   # sub log quiet since (agents row `idle` + absolute `idleAt`) -> «stall»
+INV_MAIL = (2, 41)    # inv: 2 unread posts, oldest 41 min (mail_idle row shape {n, age}) -> «mailidle»
+CART_WRECK = 2        # cart: half-edited files, same count as its git "~2" -> «wreck»
 PI_SID = _uuid(_Seq(SEED + 31))   # hook-fed pi row (ext.py ext_rows key set), extension older than the template
 PI_ROW = dict(GEM_ROW, id=PI_SID[:8], sid=PI_SID, project="acme-web", kind="pi", plat="pi",
               model="anthropic/claude-sonnet-4-5", state="tool", otelEv="tool", tool="Bash", targ="", goneWhy="", pid=0, extOld="reload")
@@ -67,11 +72,11 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
         # ── sessions: (key, repo, cwd, branch, state, tool, targ, model, win, ctx, age, mbox, born_h, cost)
         spec = [
             ("web", "acme-web", R["acme-web"][0], "feature/checkout-redesign", "think", "Agent", "Checkout form validation", "opus-5", 1000000, 412000, 6, "web-lead", 5.2, 38.40),
-            ("cart", "acme-web", R["acme-web"][1][0][0], "bugfix/cart-rounding", "tool", "Bash", "npm test -- cart", "sonnet-5", 200000, 96000, 21, "cart-fix", 2.1, 6.95),
-            ("bill", "billing-api", R["billing-api"][0], "develop", "ask", "", "", "opus-5", 1000000, 188000, 240, "billing", 4.4, 22.10),
+            ("cart", "acme-web", R["acme-web"][1][0][0], "bugfix/cart-rounding", "abort", "Bash", "npm test -- cart", "sonnet-5", 200000, 96000, 21, "cart-fix", 2.1, 6.95),
+            ("bill", "billing-api", R["billing-api"][0], "develop", "ask", "", "", "opus-5", 1000000, 960000, 240, "billing", 4.4, 22.10),
             ("inv", "billing-api", R["billing-api"][1][0][0], "feature/invoice-pdf", "wait", "", "", "opus-5", 1000000, 872000, 14 * 60, "invoice", 3.6, 31.75),
             ("docs", "docs-site", R["docs-site"][0], "main", "done", "", "", "sonnet-5", 200000, 61000, 52 * 60, "docs", 2.8, 4.20),
-            ("search", "docs-site", R["docs-site"][1][0][0], "feature/search-index", "think", "Monitor", "Watch search index build", "opus-5", 1000000, 233000, 3, "search", 1.3, 9.60),
+            ("search", "docs-site", R["docs-site"][1][0][0], "feature/search-index", "wait", "", "", "opus-5", 1000000, 233000, 6 * 60, "search", 1.3, 9.60),
         ]
         self.sess = []
         for (k, repo, cwd, br, st, tool, targ, model, win, ctx, age, mb, born_h, cost) in spec:
@@ -95,7 +100,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
             ("inv", "general-purpose", "Invoice PDF layout", 120, 64, 1, None, ""),
             ("inv", "general-purpose", "Tax line snapshot tests", 50, 19, 2, 8, ""),
             ("docs", "general-purpose", "Rewrite quickstart page", 170, 55, 1, None, ""),
-            ("search", "general-purpose", "Index builder for API pages", 26, None, 1, None, "Bash"),
+            ("search", "general-purpose", "Index builder for API pages", 44, None, 1, None, "Bash"),
         ]
         self.subs = []
         for (k, typ, desc, st_min, dur, depth, par, now_txt) in subs:
@@ -110,7 +115,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
         # ── session activity segments (minutes ago) for the timeline
         self.segs = {"web": [(312, 262), (248, 196), (120, 64), (44, 0)], "cart": [(126, 98), (78, 40), (30, 0)],
                      "bill": [(265, 190), (160, 121), (40, 4)], "inv": [(215, 150), (128, 70), (58, 14)],
-                     "docs": [(180, 112), (100, 52)], "search": [(78, 60), (30, 0)]}
+                     "docs": [(180, 112), (100, 52)], "search": [(78, 60), (30, 6)]}
         self._commits()
         self._chat()
 
@@ -350,8 +355,10 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
             age = s["age"] + (now - a)
             if s["state"] in ("think", "tool"):
                 age = s["age"]          # live sessions keep writing
-            sub = [{"lab": x["type"] + ": " + x["desc"], "min": max(1, (now - x["start"]) // 60), "now": x["now"],
-                    "tid": x["tid"], "idle": 0, "aid": x["aid"]} for x in run_subs]
+            sub = [dict({"lab": x["type"] + ": " + x["desc"], "min": max(1, (now - x["start"]) // 60), "now": x["now"],
+                         "tid": x["tid"], "idle": 0, "aid": x["aid"]},
+                        **({"idle": now - (a - SUB_IDLE_M[x["desc"]] * 60), "idleAt": a - SUB_IDLE_M[x["desc"]] * 60}
+                           if x["desc"] in SUB_IDLE_M else {})) for x in run_subs]
             pl = self.pl_runs(s["k"])
             sessions.append(dict({"team": TEAM} if s["k"] == "bill" else {}, **({"plrun": pl} if pl else {}), **{
                 "id": s["id"], "sid": s["sid"], "project": s["proj"], "gotPrompt": 0, "creq": s["ctx"] // 2, "burn": s["ctx"] * 3,
@@ -368,17 +375,23 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                 "model": s["model"], "win": s["win"], "winSrc": "model", "winN": 0,
                 **({"cmpEta": DEMO_ETA[s["k"]]} if s["k"] in DEMO_ETA else {}),   # compact_eta.row_eta shape
                 **({"rsn": DEMO_RSN[s["k"]]} if s["k"] in DEMO_RSN else {}),   # present-only reasoning strip key
-                "git": {"web": "~4", "cart": "~2", "inv": "~1"}.get(s["k"], ""), "wreck": 0,
+                "git": {"web": "~4", "cart": "~2", "inv": "~1"}.get(s["k"], ""), "wreck": CART_WRECK if s["k"] == "cart" else 0,
                 **({"bgIdle": CART_BG_IDLE} if s["k"] == "cart" else {}),   # sessions.py shape: one shell quiet 25 min
                 **({"bgLong": CART_BG_LONG} if s["k"] == "cart" else {}),
-                "state": s["state"], "blocked": "", "pmode": "bypassPermissions" if s["k"] == "web" else "default", "otel": True,
+                # inv: its pytest shell (INV_BGS) quiet since launch (bgtasks.bg_idle shape) + unread mail nothing wakes
+                **({"bgIdle": {"n": 1, "idle": 1, "max": now - (a - 16 * 60), "at": a - 16 * 60, "last": a - 16 * 60},
+                    "mailIdle": {"n": INV_MAIL[0], "age": now - (a - INV_MAIL[1] * 60)}} if s["k"] == "inv" else {}),
+                **({"blockedAt": a - SEARCH_BLOCK_M * 60} if s["k"] == "search" else {}),
+                "state": s["state"], "blocked": "subagent waiting for approval" if s["k"] == "search" else "",
+                "pmode": "bypassPermissions" if s["k"] == "web" else "default", "otel": True,
                 "otelEv": "tool_result" if s["state"] in ("think", "tool") else "", "otelAt": 0,
                 "err": False, "rep": INV_REP if s["k"] == "inv" else {"n": 1, "tool": s["tool"] or "Read"}, "plat": "cc",
                 # same as term.term_attach (added in state(), not _session_row): None once done
                 "term": None if s["state"] == "done" else {"app": "iterm", "tty": "ttys%03d" % (i + 1)},
                 # two sessions from an extra Claude root (sessions._row_acct shape)
                 **({"acct": "work", "acctDir": "/home/demo/.claude-work"} if s["k"] in ("docs", "search") else {})}))
-        sessions.append(dict(GEM_ROW, cwd=REPOS["docs-site"][0], ageSec=140, rsn=DEMO_RSN["gm"]))   # one external CLI (Gemini) row
+        # one external CLI (Gemini) row; turn ended a-140 s, so its «done» since stays fixed across polls
+        sessions.append(dict(GEM_ROW, cwd=REPOS["docs-site"][0], ageSec=140 + (now - a), rsn=DEMO_RSN["gm"]))
         sessions.append(dict(CU_ROW, cwd=REPOS["acme-web"][0], ageSec=310))   # hook-less Cursor / Copilot rows
         # hook-fed pi row, «Old extension»; on Anthropic OAuth its spend is billed as credits (plat_pi.credit shape),
         # set here and not on PI_ROW so the shared row keeps the ext_rows key set
@@ -449,32 +462,66 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
 
     def attention(self, sessions):
         a, now = self.a, self.now()
-        bs = {s["id"]: s for s in sessions}
-        w, c, b, i = self.by["web"], self.by["cart"], self.by["bill"], self.by["inv"]
-        # ⚠Same wire shape as attention._sig: English `why` (attention._why text) + nested `v`; demo stays stdlib-only, so literals.
-        cf = ("conflict", "Conflict risk · 1 file(s) · sessions %s, %s" % (w["id"], c["id"]),
-              {"files": 1, "sids": [w["id"], c["id"]]}, 85, a - 5 * 60)
-        ps, ia = now - PI_CREDIT(now)["lastAt"], bs[i["id"]]["ageSec"]
+        bs = {s["sid"]: s for s in sessions}
+        w, c, b, i, d, se = (self.by[k] for k in ("web", "cart", "bill", "inv", "docs", "search"))
+        t0 = {k: now - bs[self.by[k]["sid"]]["ageSec"] for k in self.by}   # attention._row_sigs t0 = now - ageSec
+        pct = lambda s: int(s["ctx"] * 100 / s["win"])
+
+        def sg(k, why, v, pts, since, **ex):
+            # ⚠Same wire shape as attention._sig (v None = no `v`, like blocked); demo stays stdlib-only, so `why` is a literal.
+            out = {"k": k, "why": why, "pts": pts, "since": int(since)}
+            out.update({"v": v} if v is not None else {}, **ex)
+            return out
+        cf = sg("conflict", "Conflict risk · 1 file(s) · sessions %s, %s" % (w["id"], c["id"]),
+                {"files": 1, "sids": [w["id"], c["id"]]}, 85, a - 5 * 60)
+        ps = now - PI_CREDIT(now)["lastAt"]
+        ba, ia = a - SEARCH_BLOCK_M * 60, a - SUB_IDLE_M["Index builder for API pages"] * 60
+        mi_at, bi_at, fc_at = a - INV_MAIL[1] * 60, a - 16 * 60, a - 12 * 60
+        # bgdone read keys = cards `at|kind|project` (attention._card_sigs); minutes match cards()
+        key = lambda m, s: "%s|agent|%s" % (_local_iso(a - m * 60), s["repo"])
+        gem = dict(GEM_ROW, cwd=REPOS["docs-site"][0], repo="docs-site")
+        gage = bs[GEM_ROW["sid"]]["ageSec"]
         rows = [
-            (b, 90, [("ask", "Asked a question", {"kept": False}, 90, now - bs[b["id"]]["ageSec"])]),
-            (c, 85, [cf, ("bglong", "Long background 1 · longest 41 min · 1 idle", {"n": 1, "m": 41, "idle": 1}, 30,
-                          now - CART_BG_LONG["max"])]),
-            (w, 85, [cf]),
+            (se, [sg("blocked", "subagent waiting for approval", None, 100, ba, ep=ba),
+                  sg("stall", "Subagent silent %d min · parent waiting" % ((now - ia) // 60), {"m": (now - ia) // 60}, 55, ia),
+                  # toolfail from the tool-failure index (attention._toolfail_sigs: since = last failure)
+                  sg("toolfail", "Same error repeated %d× · %s" % (SEARCH_FAIL["n"], SEARCH_FAIL["tool"]),
+                     dict(SEARCH_FAIL), 45, now - 150)]),
+            (b, [sg("ask", "Asked a question", {"kept": False}, 90, t0["bill"]),
+                 sg("ctx95", "Context %d%% — auto-compact soon" % pct(b), {"pct": pct(b)}, 65, t0["bill"])]),
+            (c, [cf, sg("abort", "Interrupted — needs a new instruction", {}, 70, t0["cart"]),
+                 sg("wreck", "Leftover edits in %d files" % CART_WRECK, {"n": CART_WRECK}, 60, t0["cart"]),
+                 sg("bglong", "Long background 1 · longest 41 min · 1 idle", {"n": 1, "m": 41, "idle": 1}, 30,
+                    now - CART_BG_LONG["max"])]),
+            (w, [cf]),
             # pi row spending credits (attention._row_sigs: v.s = seconds since the last spend)
-            ({"sid": PI_SID, "cwd": REPOS["acme-web"][0], "repo": "acme-web", "branch": PI_ROW.get("branch", "")}, 80,
-             [("credit", "Spending credits · %ds ago" % ps, {"s": ps}, 80, PI_CREDIT(now)["lastAt"])]),
-            # loop from the row's `rep` (score = top pts + 5 per extra, like attention._rank); no «done»: its open command (bgs) suppresses it
-            (i, 55, [("loop", "Same call repeated %d× · %s" % (INV_REP["n"], INV_REP["tool"]), dict(INV_REP), 50, now - ia),
-                     ("ctx85", "Context 87%", {"pct": 87}, 25, now - ia)]),
-            # toolfail from the tool-failure index (attention._toolfail_sigs: since = last failure)
-            (self.by["search"], 45, [("toolfail", "Same error repeated %d× · %s" % (SEARCH_FAIL["n"], SEARCH_FAIL["tool"]),
-                                      dict(SEARCH_FAIL), 45, now - 150)]),
+            ({"sid": PI_SID, "cwd": REPOS["acme-web"][0], "repo": "acme-web", "branch": PI_ROW.get("branch", "")},
+             [sg("credit", "Spending credits · %ds ago" % ps, {"s": ps}, 80, PI_CREDIT(now)["lastAt"])]),
+            # no «done» on inv: its open command (bgs) suppresses it; bgdone = the unread agent card 5 min ago
+            (i, [sg("mailidle", "Mail waiting · session idle · %d message(s) · %d min" % (INV_MAIL[0], (now - mi_at) // 60),
+                    {"n": INV_MAIL[0], "m": (now - mi_at) // 60}, 75, mi_at),
+                 sg("loop", "Same call repeated %d× · %s" % (INV_REP["n"], INV_REP["tool"]), dict(INV_REP), 50, t0["inv"]),
+                 sg("bgidle", "1 background shell(s) · 1 idle · longest %d min" % ((now - bi_at) // 60),
+                    {"n": 1, "idle": 1, "m": (now - bi_at) // 60}, 30, bi_at),
+                 sg("ctx85", "Context %d%%" % pct(i), {"pct": pct(i)}, 25, t0["inv"]),
+                 sg("bgdone", "1 agent completion(s) unread", {"n": 1, "src": ["agent"]}, 15, a - 5 * 60, keys=[key(5, i)])]),
+            # docs never resumes: its fcut card counts for 30 min (until) and its agent card stays unread
+            (d, [sg("fail", "Cut by external cause", {"kind": "fcut", "n": 1}, 60, fc_at, until=fc_at + 1800)] * (now <= fc_at + 1800)
+             + [sg("bgdone", "1 agent completion(s) unread", {"n": 1, "src": ["agent"]}, 15, a - 52 * 60, keys=[key(52, d)])]),
+            # Gemini turn ended and waits (attention.ATT_DONE_S window 15 s .. 30 min); list-only below the badge threshold
+            (gem, [sg("done", "Done · waiting for input " + ("%d min" % (gage // 60) if gage >= 60 else "%d s" % gage),
+                      {"s": gage}, 20, now - gage)] * (15 <= gage <= 1800)),
         ]
         out = []
-        for s, score, sg in rows:
-            sigs = [{"k": k, "why": why, "pts": p, "since": int(t), "v": v} for k, why, v, p, t in sg]
+        for s, sigs in rows:
+            if not sigs:
+                continue
+            sigs.sort(key=lambda x: (-x["pts"], x["since"]))   # same order, score and why as attention._rank
+            top, n = sigs[0], len(sigs)
             out.append({"sid": s["sid"], "cwd": s["cwd"], "project": s["repo"], "branch": s["branch"],
-                        "score": score, "why": sigs[0]["why"], "since": sigs[0]["since"], "sigs": sigs})
+                        "score": top["pts"] + 5 * (n - 1), "why": top["why"] + (" +%d more" % (n - 1) if n > 1 else ""),
+                        "since": top["since"], "sigs": sigs})
+        out.sort(key=lambda x: (-x["score"], x["since"]))
         return {"at": now, "rows": out}
 
     def cards(self):
@@ -482,13 +529,14 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
         c = [
             (3, "ask", self.by["bill"], "질문 대기", ""),        # ask/abort cards carry no text (rule 1)
             (5, "agent", self.by["inv"], "서브에이전트 완료", "general-purpose: Tax line snapshot tests"),
+            (12, "fcut", self.by["docs"], "Cut by external cause", ""),   # failures.FAIL_ALERT_TITLE; sid routes it to docs (attention «fail»)
             (14, "agent", self.by["web"], "서브에이전트 완료", "code-reviewer: Review coupon edge cases"),
             (31, "agent", self.by["cart"], "서브에이전트 완료", "general-purpose: Reproduce rounding drift"),
             (52, "agent", self.by["docs"], "서브에이전트 완료", "general-purpose: Rewrite quickstart page"),
             (96, "abort", self.by["docs"], "중단됨", ""),
         ]
-        return [{"at": _local_iso(a - m * 60), "kind": k, "project": s["repo"], "title": t, "text": x,
-                 "cwd": s["cwd"]} for m, k, s, t, x in c]
+        return [dict({"at": _local_iso(a - m * 60), "kind": k, "project": s["repo"], "title": t, "text": x,
+                      "cwd": s["cwd"]}, **({"sid": s["sid"]} if k.startswith("f") else {})) for m, k, s, t, x in c]
 
     def todo_counts(self):
         """State `todo` = todo.state_counts {cwd: {o, w, d}} for every session row whose repo has demo items."""

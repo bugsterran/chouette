@@ -69,7 +69,9 @@ class SameKeysAsRealBuilders(_Patch):
             # `acct`/`acctDir`: only on a row from a non-primary Claude root (sessions._row_acct)
             # `bgIdle`/`bgLong`: only when the session has idle / long-running background shells
             # `cmpEta`: only when compact_eta.row_eta has an estimate; `rsn`: only when the latest turn recorded reasoning
-            self.assertEqual(set(r) - {"team", "term", "plrun", "acct", "acctDir", "bgIdle", "bgLong", "cmpEta", "rsn"}, real, r["id"])
+            # `mailIdle`: mail_idle.annotate on unread mail; `blockedAt`: perm_marks on a pending approval
+            self.assertEqual(set(r) - {"team", "term", "plrun", "acct", "acctDir", "bgIdle", "bgLong", "cmpEta", "rsn",
+                                       "mailIdle", "blockedAt"}, real, r["id"])
 
     def test_cart_long_shell_merged_sig(self):
         w = self.world()
