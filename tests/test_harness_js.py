@@ -408,9 +408,10 @@ class Harness(unittest.TestCase):
         # R2: four tiles; «Broke again» = again + reverted, no Reverted tile
         self.assertEqual(re.findall(r'class="hnrepn hnrepn-(\w+)"[^>]*><b>(\d+)</b>', tiles), [("caught", "5"), ("held", "3"), ("again", "3"), ("person", "0")])
         self.assertIn("5건 중 4건 확인 · 1건은 브랜치 이력에서 빠짐", tiles)   # checked != caught said out loud; gone folds into the note
-        self.assertIn('class=hntip tabindex=0 role=img title="이후 다시 실패했거나 고친 커밋이 되돌려짐"', tiles)
+        self.assertIn('data-hntile=again aria-pressed=false title="이후 다시 실패했거나 고친 커밋이 되돌려짐\n누르면 이 카드만 보입니다"', tiles)
+        self.assertIn("<span class=hntip aria-hidden=true>?</span>", tiles)   # tip moved to the button title
         old = _js("console.log(JSON.stringify(hnReport({report: {counts: {caught: 1, held: 1, reverted: 0}}})))")
-        self.assertIn('hnrepn-again"><b>0</b>', old)   # older server without counts.again
+        self.assertRegex(old, r'hnrepn-again"[^>]*><b>0</b>')   # older server without counts.again
         same = _js("console.log(JSON.stringify(hnReport({report: {counts: {caught: 2, held: 2, reverted: 0, checked: 2}}})))")
         self.assertNotIn("hnrepk", same)
 
@@ -462,6 +463,78 @@ class Harness(unittest.TestCase):
         self.assertEqual(r["foc"][0], {"preventScroll": True})
         self.assertEqual(r["qs"][0], '.hnw [data-hncp="full"]')
         self.assertEqual(r["u"], [])   # no fetch
+
+    # Tile filter fixture: one incident per state; «Broke again» = again 2 + reverted 1 = the broke/refixed/reverted cards.
+    _INC = {"counts": {"caught": 5, "held": 1, "again": 2, "reverted": 1},
+            "incidents": [{"cp": "fast", "mode": "fast", "fail": {"ts": 100 + i * 10, "head": "a%07d" % i, "rc": 1},
+                           "pass": {"ts": 105 + i * 10, "head": "b%07d" % i}, "state": s}
+                          for i, s in enumerate(["held", "broke", "refixed", "reverted", "unchecked"])],
+            "checkpoints": {"fast": {"runs": 9, "caught": 5}, "full": {"runs": 4, "caught": 0}}}
+
+    @staticmethod
+    def _click(attr, key):
+        return "LST.click.forEach(f => f({target: {closest: s => s === '.hnw [data-%s]' ? {dataset: {%s: %s}} : null}}));" % (attr, attr, json.dumps(key))
+
+    @staticmethod
+    def _cards(h):
+        return h.split("class=hnrepc>", 1)[1]
+
+    def test_tiles_are_toggle_buttons(self):
+        rep = dict(self._INC, person={"runs": 1, "cards": [{"name": "p"}]})
+        stub = "function hnPerson(R, cp){ return (R.p.cards || []).map(() => '<div class=\"hnrun hnperson\" data-hncpc=person></div>').join(''); }"
+        r = _js_doc(stub + " const D = %s; const h0 = hnReport(D);" % json.dumps({"report": rep, "guards": {"runs": 0}})
+                    + self._click("hntile", "again") + " const a = [HN.tile, PAINTS, URLS.slice(), hnReport(D)];"
+                    + self._click("hntile", "held") + " const b = hnReport(D);"
+                    + self._click("hntile", "person") + " const c = hnReport(D); HN.tile = '';"
+                    + self._click("hntile", 'x"') + " console.log(JSON.stringify({h0: h0, a: a, b: b, c: c, x: HN.tile, qs: QS, foc: FOC}))")
+        tiles = r["h0"].split("class=hnrept>", 1)[1].split("class=hnrepg", 1)[0]
+        self.assertEqual(re.findall(r'<button type=button class="hnrepn hnrepn-(\w+)" data-hntile=(\w+) aria-pressed=false', tiles),
+                         [(k, k) for k in ("caught", "held", "again", "person")])
+        self.assertNotIn("tabindex=0", tiles)   # no focus stop nested inside a button
+        self.assertEqual(r["a"][:3], ["again", 1, []])   # repaint only, no fetch
+        a = r["a"][3]
+        self.assertIn('class="hnrepn hnrepn-again on" data-hntile=again aria-pressed=true', a)
+        self.assertRegex(a, r'data-hntile=again aria-pressed=true[^>]*><b>3</b>')
+        ca = self._cards(a)
+        self.assertEqual(ca.count('class="hnrun hninc'), 3)   # same number as the tile
+        for i, on in enumerate((False, True, True, True, False)):   # held, broke, refixed, reverted, unchecked
+            self.assertEqual(">a%07d<" % i in ca, on)
+        cb = self._cards(r["b"])
+        self.assertEqual(cb.count('class="hnrun hninc'), 1)
+        self.assertIn(">a0000000<", cb)
+        self.assertEqual(re.findall(r"data-hncpc=(\w+)", self._cards(r["c"])), ["person"])
+        self.assertEqual(r["x"], "")   # unknown key never becomes a filter
+        self.assertIn('.hnw [data-hntile="again"]', r["qs"])
+        self.assertNotIn('.hnw [data-hntile="x""]', r["qs"])
+        self.assertEqual(r["foc"][0], {"preventScroll": True})
+
+    def test_again_cards_red(self):
+        states = ["broke", "refixed", "reverted", "held", "unchecked"]
+        out = _js("console.log(JSON.stringify(%s.map(s => hnInc({state: s, fail: {}, pass: {}}))))" % json.dumps(states))
+        self.assertEqual(['class="hnrun hninc hnng"' in h for h in out], [True, True, True, False, False])
+        with open(os.path.join(ROOT, "web", "css", "41b-harness.css"), encoding="utf-8") as f:
+            css = f.read()
+        on = re.search(r"\.hnrepn\.on\{([^}]*)\}", css)
+        self.assertIsNotNone(on)
+        self.assertNotIn("border", on.group(1))   # would beat .hnrepn-again and erase its red top
+        for sel in (r"\.hnrun\.hnng\{", r"\.hnrepn-again\{"):
+            self.assertIn("var(--nx-err", re.search(sel + r"([^}]*)\}", css).group(1))
+
+    def test_tile_and_strip_exclusive(self):
+        t, c = (lambda k: self._click("hntile", k)), (lambda k: self._click("hncp", k))
+        r = _js_doc("const D = %s; const S = []; const snap = () => S.push({t: HN.tile, cp: HN.cp, h: hnReport(D)}); snap();"
+                    % json.dumps({"report": self._INC, "guards": {"runs": 0}})
+                    + t("again") + t("again") + " snap();" + t("again") + c("full") + " snap();" + t("held") + " snap();"
+                    + t("person") + " snap(); console.log(JSON.stringify(S))")
+        self.assertEqual([(s["t"], s["cp"]) for s in r], [("", ""), ("", ""), ("", "full"), ("held", ""), ("person", "")])
+        self.assertEqual(self._cards(r[1]["h"]), self._cards(r[0]["h"]))   # pressed twice: every card back
+        self.assertIn("hnquiet", self._cards(r[1]["h"]))
+        for s in r:
+            self.assertLessEqual(s["h"].count("aria-pressed=true"), 1)
+        self.assertIn("data-hncp=full aria-pressed=true", r[2]["h"])
+        self.assertIn("data-hntile=held aria-pressed=true", r[3]["h"])
+        self.assertIn("data-hntile=person aria-pressed=true", r[4]["h"])
+        self.assertIn("이 상태의 카드가 없습니다", self._cards(r[4]["h"]))   # empty tile: note, tile stays pressed
 
     def test_r5_no_flow_strip_and_folds_closed(self):
         data = {"ok": True, "events": [], "rules": [], "agents": [], "evidence": [], "report": self._REPORT, "guards": self._GUARDS,

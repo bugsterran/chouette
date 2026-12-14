@@ -158,6 +158,10 @@ html[data-theme=light] .hnvdr.hnvd-check,html[data-theme=light] .hnvdc.hnvd-chec
 .hnrepn-reverted{border-top-color:var(--nx-info,#5899f3)}
 .hnrepn-again{border-top-color:var(--nx-err,#f45460)}
 .hnrepn-person{border-top-color:#b58cf0}
+.hnrepn{font:inherit;background:transparent;color:inherit;text-align:left;cursor:pointer}   /* tiles are toggle buttons (HN.tile) */
+.hnrepn:hover{background:var(--nx-hover,#1b1e23)}
+.hnrepn:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
+.hnrepn.on{background:var(--seg-on-bg,rgba(88,153,243,.15));box-shadow:inset 0 0 0 1px var(--seg-on-bd,rgba(88,153,243,.67))}   /* ⚠no border-color: two classes beat .hnrepn-K and would erase the coloured top */
 .hnrun.hnperson{border-left-color:#b58cf0}
 .hnpss{flex-wrap:wrap;min-width:0}
 .hnpss .hnrc{overflow-wrap:anywhere;min-width:0}

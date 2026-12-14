@@ -16,4 +16,6 @@ Object.assign(I18N.ko, {
   'no guarding test': '지키는 테스트 없음',
   '{n} older find, not listed': '이전에 찾은 {n}건은 목록에 없음',
   '{n} older finds, not listed': '이전에 찾은 {n}건은 목록에 없음',
+  'Press to show only these cards': '누르면 이 카드만 보입니다',
+  'No card in this state': '이 상태의 카드가 없습니다',
 });

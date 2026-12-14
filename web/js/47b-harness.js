@@ -1,6 +1,6 @@
 // «Harness» view of the pipeline tab (48-pipeline.js PLVIEW, project = PLS.proj): gate report + hook lifecycle lane + rule files + agent ↔ pipeline map.
 // ⚠Metadata only (GET /api/harness): names, paths, sizes, counts. File text only on a card click (/api/harness/file by opaque ref) into 81's code window.
-const HN = { data: {}, at: {}, busy: {}, vdAt: {}, days: 30, opening: '', exOpen: false, cp: '', fold: {}, plat: lsGet('sidereus.hnplat', 'cc') || 'cc', flowOpen: lsGet('sidereus.hnflow', '1') !== '0', cfgOpen: (v => v === '1' ? true : v === '0' ? false : null)(lsGet('sidereus.hncfg', '')), cfgShown: false, go: null };   // go = incident target from a stage card's FAIL line (hnGo); opening = ref being fetched (double-click guard); exOpen survives repaints; plat = global choice
+const HN = { data: {}, at: {}, busy: {}, vdAt: {}, days: 30, opening: '', exOpen: false, cp: '', tile: '', fold: {}, plat: lsGet('sidereus.hnplat', 'cc') || 'cc', flowOpen: lsGet('sidereus.hnflow', '1') !== '0', cfgOpen: (v => v === '1' ? true : v === '0' ? false : null)(lsGet('sidereus.hncfg', '')), cfgShown: false, go: null };   // go = incident target from a stage card's FAIL line (hnGo); opening = ref being fetched (double-click guard); exOpen survives repaints; plat = global choice
 // Cache key per platform + project (the same project looks different per CLI).
 function hnKey(proj){ return HN.plat + '\n' + proj; }
 // Server msgs that are English or Korean literals -> one Korean key, translated by T().
@@ -359,9 +359,13 @@ function hnRep(d){
 // Strip keys for this report; «Other gates» only when it ran, «A person» only when a bug-fix pipeline exists, CI only with recorded runs.
 function hnCpKeys(R){ return HN_CPK.filter(k => k === 'person' ? Array.isArray(R.p.pipes) && R.p.pipes.length > 0 : k === 'ci' ? R.cp(k).runs > 0 : k !== 'other' || R.cp(k).runs || R.cp(k).caught); }
 function hnIncCp(x){ return x.cp !== 'hooks' && x.cp !== 'person' && HN_CP[x.cp] ? x.cp : 'other'; }
-// R1: three numbers straight from report.counts.
+// R1: four tile numbers straight from report.counts.
 // One-vs-many message key (English source); ko entries may share one text.
 function hnPl(n, one, many){ return Number(n) === 1 ? one : many; }
+// ⚠One source for the «Broke again» tile filter and the red card border: the server tallies broke+refixed as `again`, plus reverted (harness_trail.py).
+const HN_AGAIN = ['broke', 'refixed', 'reverted'];
+// Tile filters (HN.tile); person = 47e cards only. An unknown key is dropped by the own-key check.
+const HN_TILE = { caught: x => true, held: x => x.state === 'held', again: x => HN_AGAIN.indexOf(x.state) >= 0, person: null };
 function hnTiles(R){
   const k = x => hnN(R.c[x]);   // missing key (older server) = 0
   const t = [['caught', 'Caught (red→green)', 'A gate failed, then a later run of the same gate passed'],
@@ -372,8 +376,10 @@ function hnTiles(R){
   const note = [];
   if(R.c.checked != null && k('checked') !== k('caught')) note.push(TV({msg: 'checked {n} of {m}', vars: {n: k('checked'), m: k('caught')}}));
   if(k('gone')) note.push(TV({msg: '{n} no longer in branch history', vars: {n: k('gone')}}));
-  return '<div class=hnrept>' + t.map(([key, en, tip, q]) => '<div class="hnrepn hnrepn-' + key + '"' + (q ? '' : ' title="' + esc(T(tip)) + '"') + '><b>' + val(key) + '</b><span>' + esc(T(en))
-      + (q ? ' <span class=hntip tabindex=0 role=img title="' + esc(T(tip)) + '" aria-label="' + esc(T(tip)) + '">?</span>' : '') + '</span></div>').join('')
+  // Toggle buttons; key is from the literal list above. ⚠No focusable element inside a button: the «?» tip lives in the button title.
+  return '<div class=hnrept>' + t.map(([key, en, tip, q]) => { const on = HN.tile === key;
+    return '<button type=button class="hnrepn hnrepn-' + key + (on ? ' on' : '') + '" data-hntile=' + key + ' aria-pressed=' + on + ' title="' + esc(T(tip) + '\n' + T('Press to show only these cards')) + '"><b>' + val(key) + '</b><span>' + esc(T(en))
+      + (q ? ' <span class=hntip aria-hidden=true>?</span>' : '') + '</span></button>'; }).join('')
     + (note.length ? '<i class="hntm hnrepk">' + esc(note.join(' · ')) + '</i>' : '') + '</div>';
 }
 // R4: «What is guarding» — one button per checkpoint; «Other gates» only when it ran.
@@ -392,7 +398,8 @@ function hnInc(x, go){
   const fl = Array.isArray(x.flipped) ? x.flipped : [], st = Array.isArray(x.still) ? x.still : [];
   const rc = f.rc == null || f.rc === '' ? '?' : String(f.rc), fd = f.failed == null || f.failed === '' ? null : String(f.failed);
   const ev = TV(fd == null ? {msg: 'exit {n}', vars: {n: rc}} : {msg: 'exit {n} · failed {m}', vars: {n: rc, m: fd}}), ar = ' <span class=hntra>→</span> ';
-  return '<div class="hnrun hninc' + (x.state === 'broke' ? ' hnng' : '') + (go === true ? ' hngo" tabindex=-1' : '"') + ' data-hncpc=' + hnIncCp(x) + '><span class=hnrh>'
+  // Red border = same HN_AGAIN set as the «Broke again» tile.
+  return '<div class="hnrun hninc' + (HN_AGAIN.indexOf(x.state) >= 0 ? ' hnng' : '') + (go === true ? ' hngo" tabindex=-1' : '"') + ' data-hncpc=' + hnIncCp(x) + '><span class=hnrh>'
     + (x.mode ? '<em class=hnsc' + ((x.mode === 'fast' || x.mode === 'full' || x.mode === 'ci') ? ' title="' + esc(T(HN_CP[x.mode][2])) + '"' : '') + '>' + esc(x.mode) + '</em> ' : '') + hnTrHead(f) + ' ' + hnPF(false) + ' <i class=hnrepe>' + esc(ev) + '</i>' + ar
     + (typeof x.commits === 'number' ? '<i class=hntm>' + esc(TV({msg: hnPl(x.commits, '{n} commit', '{n} commits'), vars: {n: x.commits}})) + '</i>' + ar : '')
     + hnTrHead(p) + ' ' + hnPF(true) + ar
@@ -418,7 +425,7 @@ function hnQuiet(R, k){
 function hnGo(key){
   const m = String(key == null ? '' : key).match(/^([a-z0-9_-]{0,20})\|(\d+(?:\.\d+)?)$/), ts = m ? Number(m[2]) : NaN;
   if(!m || !isFinite(ts) || ts <= 0) return;
-  HN.go = { mode: m[1], ts: ts, proj: PLS.proj, done: false }; HN.cp = '';   // ⚠a checkpoint filter could hide the target card
+  HN.go = { mode: m[1], ts: ts, proj: PLS.proj, done: false }; HN.cp = ''; HN.tile = '';   // ⚠a checkpoint or tile filter could hide the target card
 }
 // Target incident for HN.go, or {note} when there is none. ⚠Number compare: report ts is float, the row key may be an int.
 function hnGoFind(R){
@@ -446,15 +453,22 @@ function hnGoScroll(){
 }
 function hnReport(d){
   if(HN.go && HN.go.proj !== PLS.proj) HN.go = null;   // target belongs to the project it was opened from
-  const R = hnRep(d), cp = hnCpKeys(R).indexOf(HN.cp) >= 0 ? HN.cp : '';   // ⚠a filter whose button is not shown (project/platform switch) is ignored
+  const R = hnRep(d), tl = Object.prototype.hasOwnProperty.call(HN_TILE, HN.tile) ? HN.tile : '';
+  if(tl) HN.cp = '';   // one filter at a time: a pressed tile wins, so the strip never shows a second pressed button
+  const cp = hnCpKeys(R).indexOf(HN.cp) >= 0 ? HN.cp : '';   // ⚠a filter whose button is not shown (project/platform switch) is ignored
   const inc = R.inc.map((x, i) => [x, i, hnMs((x.pass && x.pass.ts) || (x.fail && x.fail.ts))]).sort((a, b) => b[2] - a[2] || a[1] - b[1]).map(a => a[0]);   // newest first
   const any = inc.length || HN_CPK.some(k => R.cp(k).runs), go = HN.go ? hnGoFind(R) : null;
-  let cards = inc.filter(x => !cp || hnIncCp(x) === cp).map(x => hnInc(x, !!go && go.x === x)).join('') + HN_CPK.filter(k => !cp || k === cp).map(k => hnQuiet(R, k)).join('');
-  if((!cp || cp === 'person') && typeof hnPerson === 'function') cards += hnPerson(R, cp);
-  const old = cp && cp !== 'person' ? R.cp(cp).caught - R.cp(cp).listed : 0;   // person writes its own note
+  let cards = '', old = 0;
+  if(tl === 'person') cards = typeof hnPerson === 'function' ? hnPerson(R, 'person') : '';   // tile filter: no quiet cards
+  else if(tl){ cards = inc.filter(HN_TILE[tl]).map(x => hnInc(x, !!go && go.x === x)).join(''); old = tl === 'caught' ? hnN(R.c.caught) - R.inc.length : 0; }
+  else {
+    cards = inc.filter(x => !cp || hnIncCp(x) === cp).map(x => hnInc(x, !!go && go.x === x)).join('') + HN_CPK.filter(k => !cp || k === cp).map(k => hnQuiet(R, k)).join('');
+    if((!cp || cp === 'person') && typeof hnPerson === 'function') cards += hnPerson(R, cp);
+    old = cp && cp !== 'person' ? R.cp(cp).caught - R.cp(cp).listed : 0;   // person writes its own note
+  }
   if(old > 0) cards += '<div class=hidnote>' + esc(TV({msg: hnPl(old, '{n} older catch, not listed', '{n} older catches, not listed'), vars: {n: old}})) + '</div>';
-  if(!any) cards = '<div class=hidnote>' + esc(T('No gate records yet — running scripts/check.sh adds them')) + '</div>';
-  else if(!cards) cards = '<div class=hidnote>' + esc(T('Nothing recorded at this checkpoint')) + '</div>';
+  if(!any && !tl) cards = '<div class=hidnote>' + esc(T('No gate records yet — running scripts/check.sh adds them')) + '</div>';
+  else if(!cards) cards = '<div class=hidnote>' + esc(T(tl ? 'No card in this state' : 'Nothing recorded at this checkpoint')) + '</div>';
   if(go && go.note) cards = '<div class="hidnote hngonote">' + esc(T(go.note)) + '</div>' + cards;
   if(go && !HN.go.done) (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(hnGoScroll);   // after plPaint has put the HTML in place
   const since = hnWhen(R.since);
@@ -548,10 +562,19 @@ document.addEventListener('click', e => {
   if(vg){ hnVdGo(vg.dataset.hnvdgo === 'bad' ? 'bad' : 'check'); return; }
   const r = e.target.closest('.hnw [data-hnref]');
   if(r){ hnOpen(r.dataset.hnref, hnCardName(r)); return; }
+  const tb = e.target.closest('.hnw [data-hntile]');   // tile filter: same pattern as the strip below; one of the two at a time
+  if(tb){
+    const k = Object.prototype.hasOwnProperty.call(HN_TILE, tb.dataset.hntile) ? tb.dataset.hntile : '';
+    HN.tile = HN.tile === k ? '' : k; HN.cp = '';
+    plPaint();
+    const b = k && document.querySelector('.hnw [data-hntile="' + k + '"]');
+    if(b) b.focus({ preventScroll: true });
+    return;
+  }
   const cb = e.target.closest('.hnw [data-hncp]');   // checkpoint filter: in-memory choice + repaint, no fetch
   if(cb){
     const k = HN_CP[cb.dataset.hncp] ? cb.dataset.hncp : '';
-    HN.cp = HN.cp === k ? '' : k;
+    HN.cp = HN.cp === k ? '' : k; HN.tile = '';
     plPaint();
     const b = k && document.querySelector('.hnw [data-hncp="' + k + '"]');   // repaint replaced the button: keep keyboard focus, never scroll
     if(b) b.focus({ preventScroll: true });

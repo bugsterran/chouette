@@ -631,3 +631,9 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Evaluation panel (`web/js/48i` `plEvalPanel`): a judged stage with no pass yet (`llm: {why: none}`) shows the «LLM judge» column but is not evaluation data — «No evaluation yet» still shows (`tests/test_pl_eval_judge_js.py`).
 - ⚠Judge tokens fall outside «Stage cost»: `_stage_tokens` counts `[pl:]`-tagged agents only.
 - ⚠`hooks/pl_mark.py` `nudge` lets an Agent/Task pass only on a whole `TAG`/`JUDGE_TAG` match or `[pl:-]`, never a prefix: pl_flow treats a misshapen tag (`[pl-judge:x/y]`, `[pl:x]`) as untagged and leaves the deny to pl_mark, so a prefix check let it through both. The patterns are pinned equal to pl_flow's (`tests/test_pl_mark_hook.py`).
+
+## Harness summary tiles are filters: pressed fill vs tile colour, one «again» set (47b `hnTiles` · `HN_AGAIN` · `HN_TILE` · 41b `.hnrepn.on`)
+- Cause: the tile's coloured top border comes from `.hnrepn-again` etc.; a pressed rule that sets `border-color` has two classes and beats it, so the colour vanished once pressed.
+- ⇒ `.hnrepn.on` sets only `background` + `box-shadow`. `HN_AGAIN` (broke/refixed/reverted, mirrors `harness_trail.py` `again` + `reverted`) is the one source for the tile count, the `HN.tile` filter and the red `.hnrun.hnng` card border.
+- ⚠Never set `border*` in `.hnrepn.on`, and never re-list those states elsewhere: the tile count and the cards drift apart. Tests `test_harness_js.py` `test_again_cards_red` · `test_tiles_are_toggle_buttons`.
+- ⚠`HN.tile` and `HN.cp` are never both set (each click clears the other; `hnGo` clears both), else the list can be empty with no pressed control to undo it.

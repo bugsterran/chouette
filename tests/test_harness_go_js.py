@@ -61,6 +61,10 @@ class HarnessGo(unittest.TestCase):
         r = _js("HN.cp = 'full'; hnGo('fast|5'); console.log(JSON.stringify([HN.cp, HN.go.mode, HN.go.ts, HN.go.done]))")
         self.assertEqual(r, ["", "fast", 5, False])
 
+    def test_r3_clears_tile_filter(self):
+        r = _js("HN.tile = 'again'; hnGo('fast|5'); console.log(JSON.stringify([HN.tile, HN.cp]))")
+        self.assertEqual(r, ["", ""])   # a tile filter could hide the target card
+
     def test_r2_note_when_unpaired(self):
         r = _render(_data([_inc("fast", 100.0, 200.0)]), "fast|500", "HAS = '.hngonote'; RUNRAF();")
         self.assertEqual(r["n"], 0)
