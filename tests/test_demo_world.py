@@ -27,7 +27,8 @@ class DemoOneClockPerRequest(unittest.TestCase):
     def test_timeline_running_rows_share_now(self):
         code, out = _get(self.w, "/api/agents/timeline", "hours=3")
         self.assertEqual(code, 200)
-        ends = {r["end"] for r in out["rows"] if r.get("run")}
+        # a stalled sub (demo.SUB_IDLE_M) still runs but ends at its idleAt, like a live log mtime; the one-clock tie is for the rest
+        ends = {r["end"] for r in out["rows"] if r.get("run") and r.get("desc") not in demo.SUB_IDLE_M}
         self.assertTrue(any(r.get("kind") == "wf" for r in out["rows"]))   # workflow rows built through wf_runs
         self.assertEqual(ends, {out["at"]})
 
