@@ -115,6 +115,18 @@ class BrandMark(unittest.TestCase):
         self.assertNotRegex(css, r"h1\{display:none")
         self.assertNotIn("hf4", _read("web/css/93-header-toolbar.css"))
 
+    def test_icons_are_the_same_waxing_crescent(self):
+        # a static half moon read as flat at icon size; favicon, icon.svg and make_icons.py share one crescent
+        svg = _read("web/icon.svg")
+        gen = _read("scripts/make_icons.py")
+        mask = "d='M16,4A12 12 0 0 1 16,28A7 12 0 0 0 16,4Z'"
+        self.assertIn(mask, self.fav)
+        self.assertIn(mask, svg)
+        self.assertIn("TERM_RX = 7.0", gen)
+        self.assertIn("fill-opacity='.35' fill='%233a4253'", self.fav)
+        self.assertIn("fill-opacity='.35' fill='#3a4253'", svg)
+        self.assertIn("NIGHT_A = .35", gen)
+
     def test_fav_dot_anchor_found_once_at_end(self):
         js = _read("web/js/15-alarms.js")
         m = re.search(r'FAV_PLAIN\.replace\("([^"]+)"', js)

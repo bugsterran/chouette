@@ -71,7 +71,7 @@ What sets it apart: several platforms on one sky, pipeline stages with evidence,
 
 ## Look and voice
 
-- **Mark:** the Moon as Galileo drew it in *Sidereus Nuncius*: a rough terminator, maria and a lit peak. The icon is his first-quarter plate; in the app the mark shows tonight's phase, with the phase and age on hover. When the connection is lost, the lit part dims and the disc gets a red edge.
+- **Mark:** the Moon as Galileo drew it in *Sidereus Nuncius*: a rough terminator, maria and a lit peak. The icon is a waxing crescent; in the app the mark shows tonight's phase, with the phase and age on hover. When the connection is lost, the lit part dims and a small red dot appears.
 - **Colour:** a dark night sky, with ivory for the lit Moon and slate for its night side. Keep accents restrained. Avoid AI sparkles and coral.
 - **Motion:** one thing moves, the thing that needs you. The rest stays quiet.
 - **Voice:** an observation log. State the time, what was seen, and what verified it. No hype.

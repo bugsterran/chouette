@@ -1,4 +1,4 @@
-"""Rasterise the Sidereus mark (web/icon.svg, a photo-like first-quarter moon) to web/icon-192.png and web/icon-512.png.
+"""Rasterise the Sidereus mark (web/icon.svg, a photo-like waxing crescent) to web/icon-192.png and web/icon-512.png.
 
 Stdlib only (zlib + struct) and deterministic: limb darkening, maria, texture and the soft terminator of icon.svg are
 approximated procedurally with 4x4 supersampling (svg filters have no stdlib renderer), so re-running produces the
@@ -15,7 +15,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
 SS = 4  # samples per axis per pixel
 
+TERM_RX = 7.0   # terminator half-ellipse rx in viewBox units (r 12): waxing crescent, about a fifth of the disc lit
 NIGHT = (0x3a, 0x42, 0x53)
+NIGHT_A = .35   # night side opacity: a faint disc (earthshine) so the crescent dominates but still reads as a moon
 LIT_IN, LIT_OUT = (0xf6, 0xf1, 0xe4), (0xbd, 0xb4, 0xa0)   # radialGradient bmg-style limb darkening
 MARE = (0x6f, 0x6a, 0x60)
 # Near-side maria, same table as web/js/92e-moon.js MARIA: [x, y, rx, ry, rot deg, darkness] in disc units (y up).
@@ -49,7 +51,7 @@ def _noise(x, y):
 
 
 def _sample(x, y):
-    """Colour at viewBox point (x, y), or None when transparent. Static first quarter: right half lit."""
+    """(r, g, b, alpha) at viewBox point (x, y), or None outside the disc. Static waxing crescent: lit on the right."""
     d2 = (x - 16) ** 2 + (y - 16) ** 2
     if d2 > 12.0 ** 2:
         return None
@@ -67,9 +69,10 @@ def _sample(x, y):
         c = _mix(c, MARE, dark * .5 * (1 - _smooth(.72, 1.28, rho)))   # soft edge stands in for the .45 blur
     n = .6 * _noise(x * 1.1 * 4, y * 1.1 * 4) + .4 * _noise(x * 2.2 * 4, y * 2.2 * 4)
     c = tuple(ch * (1 - .16 * n) for ch in c)
-    lit = _smooth(16 - 1.1, 16 + 1.1, x)   # soft terminator (mask blur .55)
+    xt = 16 + TERM_RX * math.sqrt(max(0.0, 1 - ((y - 16) / 12) ** 2))   # terminator half-ellipse, bulging right
+    lit = _smooth(xt - 1.1, xt + 1.1, x)   # soft terminator (mask blur .55)
     c = _mix(NIGHT, c, lit)
-    return tuple(int(round(ch)) for ch in c)
+    return tuple(int(round(ch)) for ch in c) + (NIGHT_A + (1 - NIGHT_A) * lit,)
 
 
 def render(size):
@@ -86,12 +89,12 @@ def render(size):
                 for sx in range(SS):
                     c = _sample((px * SS + sx + .5) * step, y)
                     if c is not None:
-                        r += c[0]
-                        g += c[1]
-                        b += c[2]
-                        a += 1
+                        r += c[0] * c[3]
+                        g += c[1] * c[3]
+                        b += c[2] * c[3]
+                        a += c[3]
             if a:
-                row += bytes((r // a, g // a, b // a, (a * 255 + n // 2) // n))
+                row += bytes((int(r / a + .5), int(g / a + .5), int(b / a + .5), int(a * 255 / n + .5)))
             else:
                 row += b"\0\0\0\0"
         rows.append(bytes(row))
