@@ -437,5 +437,115 @@ class MailboxStop(unittest.TestCase):
         self.assertIsNone(self.run_hook())
 
 
+WSID = "0a1b2c3d-1111-2222-3333-444455556666"
+
+
+class CtxWindow(unittest.TestCase):
+    """Stop payload context_window_size -> DATA_DIR/ctxwin/<sid>.json = {sid, w, t} only (metadata, rule 1)."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        with open(os.path.join(self.d, "identity.json"), "w", encoding="utf-8") as f:
+            json.dump({CWD: ME}, f)
+        open(os.path.join(self.d, "bus.jsonl"), "w", encoding="utf-8").close()
+
+    def tearDown(self):
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def hook(self, inp, d=None):
+        env = dict(os.environ, MAILBOX_DIR=d or self.d, MAILBOX_STOP_BUDGET_S="inf")
+        r = subprocess.run([PY, HOOK], input=json.dumps(inp), capture_output=True, text=True,
+                           env=env, timeout=10, encoding="utf-8")
+        return r.returncode, r.stdout
+
+    def payload(self, **kv):
+        inp = {"session_id": WSID, "cwd": "/p/unregistered", "hook_event_name": "Stop", "transcript_path": "/x",
+               "stop_hook_active": False, "context_window": {"context_window_size": 1000000}}
+        inp.update(kv)
+        return inp
+
+    def files(self):
+        d = os.path.join(self.d, "ctxwin")
+        return sorted(os.listdir(d)) if os.path.isdir(d) else []
+
+    def test_stores_size_only_never_body(self):
+        body, tool = "ASSISTANT-BODY-7f3e", "TOOL-INPUT-9c1d"
+        rc, out = self.hook(self.payload(last_assistant_message=body, tool_input={"command": tool},
+                                         model="claude-opus-x"))
+        self.assertEqual((rc, out), (0, ""))
+        self.assertEqual(self.files(), [WSID + ".json"])
+        p = os.path.join(self.d, "ctxwin", WSID + ".json")
+        with open(p, encoding="utf-8") as f:
+            rec = json.load(f)
+        self.assertEqual(set(rec), {"sid", "w", "t"})
+        self.assertEqual((rec["sid"], rec["w"]), (WSID, 1000000))
+        self.assertIsInstance(rec["t"], int)
+        if os.name == "posix":
+            self.assertEqual(os.stat(p).st_mode & 0o777, 0o644)
+        for root, _dirs, names in os.walk(os.path.join(self.d, "ctxwin")):
+            for n in names:
+                with open(os.path.join(root, n), "rb") as f:
+                    raw = f.read()
+                for s in (body, tool, "claude-opus-x"):
+                    self.assertNotIn(s.encode(), raw)
+
+    def test_same_size_not_rewritten_new_size_is(self):
+        self.hook(self.payload())
+        p = os.path.join(self.d, "ctxwin", WSID + ".json")
+        os.utime(p, (1, 1))
+        self.hook(self.payload())
+        self.assertEqual(os.stat(p).st_mtime, 1)
+        self.hook(self.payload(context_window={"context_window_size": 200000}))
+        with open(p, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["w"], 200000)
+
+    def test_rejected_payloads_write_nothing(self):
+        cases = [
+            self.payload(agent_id="a1", agent_type="x"),
+            self.payload(context_window={"context_window_size": True}),
+            self.payload(context_window={"context_window_size": 50000}),
+            self.payload(context_window={"context_window_size": 20000000}),
+            self.payload(context_window={"context_window_size": "1000000"}),
+            self.payload(context_window={"context_window_size": 1000000.0}),
+            self.payload(context_window=1000000),
+            self.payload(session_id="../../etc"),
+            self.payload(session_id="short"),
+            self.payload(hook_event_name="SubagentStop"),
+        ]
+        for inp in cases:
+            rc, out = self.hook(inp)
+            self.assertEqual((rc, out), (0, ""), inp)
+        self.assertEqual(self.files(), [])
+
+    def test_bounds_inclusive(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("mailbox_stop_t", HOOK)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        for w, ok in ((m.HW_MIN, True), (m.HW_MAX, True), (m.HW_MIN - 1, False), (m.HW_MAX + 1, False)):
+            d = tempfile.mkdtemp()
+            try:
+                self.assertEqual(m.record_win(self.payload(context_window={"context_window_size": w}), d, 5), ok)
+            finally:
+                shutil.rmtree(d, ignore_errors=True)
+
+    def test_block_output_unchanged_by_context_window(self):
+        with open(os.path.join(self.d, "bus.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"id": "m1", "t": time.time_ns(), "from": "bob", "to": ME, "body": "B"}) + "\n")
+        d2 = tempfile.mkdtemp()
+        try:
+            shutil.rmtree(d2)
+            shutil.copytree(self.d, d2)
+            with_cw = self.hook(self.payload(cwd=CWD))
+            plain = self.payload(cwd=CWD)
+            del plain["context_window"]
+            without = self.hook(plain, d2)
+        finally:
+            shutil.rmtree(d2, ignore_errors=True)
+        self.assertEqual(with_cw, without)
+        self.assertEqual(json.loads(with_cw[1]).get("decision"), "block")
+        self.assertEqual(self.files(), [WSID + ".json"])
+
+
 if __name__ == "__main__":
     unittest.main()

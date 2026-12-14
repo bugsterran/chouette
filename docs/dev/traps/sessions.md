@@ -482,3 +482,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: `buildSessions` skips the redraw while `sessHover` is set, and only a `mouseover` outside `#sess` cleared it; leaving the window straight from the list, blur or a resting pointer kept the list stale (a new subagent row never appeared).
 - ⇒ Document `mouseout` with no `relatedTarget`, window `blur` and `visibilitychange` end the hold and flush; the hold lasts only `SESS_HOVER_HOLD_MS` (4s) after the last pointer move over `#sess`, then the poll redraws. Test `tests/test_sess_hover_js.py`.
 - ⚠Do not make the hold unbounded again; the native tooltip needs ~1s, not an indefinite freeze.
+
+## Context window from the Stop hook (`ctx_marks.hook_win` · `live_win._ctx_window` basis `hook`)
+- Cause: the transcript's model string has no window mark, so ctx % was estimated (compaction, >200k, same-model votes); Claude Code ≥2.1.345 sends `context_window.context_window_size` in the Stop payload.
+- ⇒ hooks/mailbox_stop.py stores only `{sid, w, t}` in `DATA_DIR/ctxwin/<sid>.json`; `_ctx_window(…, sid)` returns it as `hook` ahead of obs/model while ctx ≤ w, else falls back (stale after /model). Tests `tests/test_ctx_marks.py`.
+- ⚠The Stop payload also holds `last_assistant_message` and tool bodies — read and store the integer only.
+- ⚠Subagent Stop payloads carry `agent_id` and are ignored, so they never overwrite the session's value.
+- ⚠Never learn a model vote from the hook record (`_win_learn`) — it can be stale for one turn after /model; it is never written to `_win_seen` (persisted as `obs`) either.
+- ⚠`HW_MIN`/`HW_MAX` and the sid rule exist in both the hook and `ctx_marks`; the test pins them equal.

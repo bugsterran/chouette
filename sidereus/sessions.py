@@ -132,7 +132,7 @@ def _row_ctx(p, win, win_src):
         "ctx": p.get("ctx") or 0,         # context size of the last response (tokens)
         "model": _model_label(p.get("model")),
         "win": win,                       # context window (0 = unknown → no %)
-        "winSrc": win_src,                # obs=proven by that session · model=learned from measurements of the same model
+        "winSrc": win_src,                # hook=Stop hook reported it · obs=proven by that session · model=learned from measurements of the same model
         "winN": _model_win(p.get("model"))[1] if win_src == "model" else 0,
     }
 
@@ -165,7 +165,7 @@ def _session_row(fp, mt, now, live, p, stale=False):
     The result is the same as no process (ended), so it is frozen to done here — so that "currently running" things
     like sub·bgs·mon are emptied too (preserving the property that row assembly happens in one place)."""
     # ⚠Key order and call order match the pre-split literal (helpers are splatted in place).
-    win, win_src = _ctx_window(p.get("model"), p.get("ctx") or 0, fp)
+    win, win_src = _ctx_window(p.get("model"), p.get("ctx") or 0, fp, p.get("sid") or "")
     st0, o, got, dead = _row_state(mt, now, live, p, stale)
     _rw = merge_written(session_repos(fp, mt, p.get("cwd")), session_wrepos(fp, mt, p.get("cwd")))
     return {

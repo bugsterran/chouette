@@ -116,6 +116,16 @@ class SessStripJs(unittest.TestCase):
         self.assertIn("est", [s[0] for s in segs(est) if "sst-cx" in s[0]][0])
         self.assertEqual(tip(unknown), "150K (window unknown — no auto-compaction seen for this model yet, so no %)" + TAIL)
 
+    def test_hook_window_tooltip_solid(self):
+        # winSrc 'hook' (CLI Stop hook reported the window) is its own basis text and never dashed.
+        hook, obs = strips([dict(FULL, winSrc="hook"), dict(FULL, winSrc="obs")])
+        cls = lambda h: [s[0] for s in segs(h) if "sst-cx" in s[0]][0]
+        tip = lambda h: [s[1] for s in segs(h) if "sst-cx" in s[0]][0]
+        self.assertEqual(tip(hook), "412K / 1M window · window reported by Claude Code for this session" + TAIL)
+        self.assertNotIn("est", cls(hook))
+        self.assertNotIn("est", cls(obs))
+        self.assertNotEqual(tip(hook), tip(obs))
+
     def test_R1_narrow_keeps_model_and_ctx(self):
         full, nomodel, noctx = strips([FULL, dict(FULL, model=""), dict(FULL, ctx=0)])
         self.assertEqual(text(full, narrow=True), "opus-5 | ctx:[####------]41%")

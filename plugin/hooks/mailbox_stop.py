@@ -56,6 +56,9 @@ RELAY_TOTAL_MAX = 24000    # whole-reason cap: relays past it wait for the next 
 # ⚠Not "delivered": a mailbox watcher marks it within ~1s but only notifies, never hands over the body (measured 2026-09-27, relay 94037a59 skipped)
 RELAY_SEEN = ("hooked", "ack")
 PENDING_MAX_S = 600        # an older pending was not staged by the stop this retry answers: re-plan, never promote
+HW_MIN = 100_000           # context_window_size bounds; outside them the value is ignored (viewer keeps its estimate)
+HW_MAX = 10_000_000
+WIN_SID = re.compile(r"[0-9a-zA-Z-]{8,64}")   # = compact_mark.SID: the sid is a file name
 
 
 def data_dir():
@@ -147,6 +150,42 @@ def prune_states(d, now):
                 os.unlink(p)
     except Exception:
         pass
+
+
+def record_win(inp, store=None, now=None):
+    """Store the main session's context window size as <store>/ctxwin/<sid>.json = {sid, w, t}; return True if written.
+
+    ⚠Metadata only: reads hook_event_name, agent_id, session_id and context_window, never
+    last_assistant_message, tool_* or model. Subagent stops (agent_id) are skipped: the row is the main session's.
+    """
+    if inp.get("hook_event_name") != "Stop" or "agent_id" in inp:
+        return False
+    sid = inp.get("session_id")
+    if not isinstance(sid, str) or not WIN_SID.fullmatch(sid):
+        return False
+    cw = inp.get("context_window")
+    w = cw.get("context_window_size") if isinstance(cw, dict) else None
+    if not isinstance(w, int) or isinstance(w, bool) or not HW_MIN <= w <= HW_MAX:
+        return False
+    d = os.path.join(store or data_dir(), "ctxwin")
+    path = os.path.join(d, sid + ".json")
+    old = load(path, None)
+    if isinstance(old, dict) and old.get("w") == w:
+        return False
+    os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"sid": sid, "w": w, "t": int(time.time() if now is None else now)}, f)
+        os.chmod(tmp, 0o644)   # mkstemp makes 0600; keep it readable like the other data files
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return True
 
 
 def decide(inp, store=None, now_ns=None):
@@ -338,6 +377,10 @@ def main():
         inp = json.loads(raw) if raw.strip() else {}
         if not isinstance(inp, dict):
             return
+        try:   # before run(): its identity gate would skip unregistered sessions; never alters stdout or exit
+            record_win(inp)
+        except Exception:
+            pass
         run(inp, sys.stdout)
     except Exception:
         pass

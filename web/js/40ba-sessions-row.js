@@ -136,6 +136,8 @@ function sstCtx(x){
   const basis = est
     ? TV({msg: 'estimate — a {w} window was observed in {n} {m} sessions on this machine (auto-compaction point or over 200K). This session has not passed 200K yet, so it has not proven it itself',
           vars: {w: winLbl, n: (x.winN||0), m: x.model || T('same-model')}})
+    // 'hook' = window reported by the CLI's Stop hook (strongest basis), solid like 'obs'.
+    : x.winSrc === 'hook' ? T('window reported by Claude Code for this session')
     : T('proven by this session — seen over 200K, or its own auto-compaction point');
   const tip = (pct ? abs+' / '+winLbl+T(' window · ')+basis
                    : abs+T(' (window unknown — no auto-compaction seen for this model yet, so no %)'))

@@ -46,6 +46,7 @@ Object.assign(I18N.ko, {
   'acked': '확인',
   // 40b-sessions-list.js
   'proven by this session — seen over 200K, or its own auto-compaction point': '이 세션이 증명 — 200K 초과 관측 또는 자기 자동 압축 지점',
+  'window reported by Claude Code for this session': 'Claude Code 가 이 세션에 알려 준 창 크기',
   ' window · ': ' 창 · ',
   ' (window unknown — no auto-compaction seen for this model yet, so no %)': ' (창 미상 — 이 모델의 자동 압축을 아직 한 번도 못 봐서 %를 붙이지 않습니다)',
   ' · as of the last response (cache read + write + input) · drops via auto-compaction when it hits the window': ' · 마지막 응답 기준(캐시읽기+생성+입력) · 창에 닿으면 자동 압축으로 떨어집니다',

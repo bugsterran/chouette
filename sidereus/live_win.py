@@ -7,7 +7,7 @@ import threading
 import time
 from datetime import datetime
 from sidereus.config import DATA_DIR
-from sidereus import boot_queue, claude_roots
+from sidereus import boot_queue, claude_roots, ctx_marks
 from sidereus.warn import _LOOP_ERR, warn_once
 from sidereus.prefs import compact_hist
 from sidereus.bus import _atomic_write
@@ -23,8 +23,9 @@ from sidereus.transcript import CLAUDE_PROJECTS, _line_ts
 #     ⚠Use `trigger:"auto"` only. `manual` (user ran /compact) fires at points unrelated to the window
 #       (measured: sonnet-4-6 387k · opus-4-7 485k were those — mixing them learns the wrong window).
 #
-#   Three tiers, strongest first. Weak evidence is **shown as weak on screen** (dashed).
-#     ① obs   the session proves it itself — observed >200k (=1M), or its transcript has an auto compaction
+#   Tiers, strongest first. Weak evidence is **shown as weak on screen** (dashed).
+#     ⓪ hook  Claude Code's Stop hook reported `context_window_size` for this session (ctx_marks); skipped when ctx > it (stale after /model)
+#     ① obs  the session proves it itself — observed >200k (=1M), or its transcript has an auto compaction
 #     ② model value proven by ① in **another session** of the same model (this machine's learned value; no per-session proof yet)
 #     ③ none  model never seen ⇒ return 0 so the UI shows absolute (k) instead of %
 #   Learned (2026-08-19, 108 auto compactions): opus-5·opus-4-8·opus-4-7 = 1M · sonnet-4-6 = 200k.
@@ -153,9 +154,13 @@ def _model_win(model):
     return win, d[win]
 
 
-def _ctx_window(model, ctx=0, key=""):
-    """(window, basis) — basis is `obs` (session proved it) · `model` (same model's learned value) · `''` (unknown)."""
-    if ctx > 200_000:                       # past 200k = that session has a 1M window (nothing more to check)
+def _ctx_window(model, ctx=0, key="", sid=""):
+    """(window, basis) — basis is `hook` (the CLI reported it) · `obs` (session proved it) · `model` (same model's learned value) · `''` (unknown)."""
+    hw = ctx_marks.hook_win(sid) if sid else 0
+    if hw and ctx <= hw:
+        # ⚠Never written to _win_seen or voted into _win_ev: the record can be stale for one turn after /model.
+        return hw, "hook"
+    if ctx > 200_000:                      # past 200k = that session has a 1M window (nothing more to check)
         if key:
             _win_seen[key] = 1_000_000
         _win_learn(model, 1_000_000, key)
@@ -262,6 +267,7 @@ def _win_loop():
         try:
             with boot_queue.gate("win_loop"):   # ⚠first pass waits its boot turn; no-op after drain (traps/server.md)
                 _scan_windows()
+            ctx_marks.prune(time.time())    # Stop-hook window records: drop files older than 30 days
             _LOOP_ERR.pop("win", None)
             time.sleep(3600)
         except Exception as e:
