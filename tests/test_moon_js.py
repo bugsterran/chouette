@@ -69,23 +69,62 @@ class MoonJs(unittest.TestCase):
         self.assertRegex(self.js("moonPath(11, 16, 16, 12, 0)"), r"A[\d.]+ 12 0 0 1 16,4Z$")
         self.assertIn("A12 12 0 1 1", self.js("moonPath(%r, 16, 16, 12, 0)" % (P / 2)))
 
-    def test_rough_path_stays_in_disc_and_finite(self):
-        paths = self.js("[0, .85].flatMap(r => Array.from({length: 30}, (_, a) => moonPath(a + .37, 16, 16, 12, r)))")
+    def test_path_stays_in_disc_and_finite(self):
+        # [R4] the lit path is a clean limb arc + terminator ellipse; the soft edge comes from the mask blur
+        paths = self.js("Array.from({length: 30}, (_, a) => moonPath(a + .37, 16, 16, 12))")
         for age, d in enumerate(paths):
             self.assertNotIn("NaN", d)
             self.assertNotIn("Infinity", d)
-            for x, y in re.findall(r"L([\d.-]+),([\d.-]+)", d):
+            for x, y in re.findall(r"([\d.-]+),([\d.-]+)", d):
                 self.assertLessEqual(((float(x) - 16) ** 2 + (float(y) - 16) ** 2) ** .5, 12.01, (age, x, y))
-        # same input, same path: the jitter is a fixed table, not random
-        self.assertEqual(self.js("moonPath(9, 16, 16, 12, .85)"), self.js("moonPath(9, 16, 16, 12, .85)"))
 
-    def test_peak_only_crescent_to_gibbous(self):
-        self.assertIsNone(self.js("moonPeak(0.5, 16, 16, 12)"))
-        self.assertIsNone(self.js("moonPeak(14.7, 16, 16, 12)"))
-        x, y = self.js("moonPeak(7.38, 16, 16, 12)")   # first quarter: just left of the straight terminator
-        self.assertTrue(13 < x < 16 and y == 14.6, (x, y))
-        x, _ = self.js("moonPeak(22.15, 16, 16, 12)")   # last quarter: right of it
-        self.assertTrue(16 < x < 19, x)
+    def test_maria_table_and_blobs(self):
+        # [R1] ten named near-side maria plus Vaporum/Medii; shapes are fixed, not random
+        self.assertEqual(self.js("MARIA.length"), 11)
+        blobs = self.js("MARIA.map((m, i) => moonBlob(m[0], m[1], m[2], m[3], m[4], i * 2.3))")
+        self.assertEqual(blobs, self.js("MARIA.map((m, i) => moonBlob(m[0], m[1], m[2], m[3], m[4], i * 2.3))"))
+        for row, d in zip(self.js("MARIA"), blobs):
+            self.assertLess((row[0] ** 2 + row[1] ** 2) ** .5, 1, row)   # centre on the disc
+            pts = re.findall(r"([\d.-]+),([\d.-]+)", d)
+            self.assertEqual(len(pts), 21, d)   # M + 10 quadratic segments (control + end point)
+            for x, y in pts:
+                # ⚠Procellarum and Frigoris overhang the limb by up to ~0.25 unit; the disc clip trims it
+                self.assertLessEqual(((float(x) - 16) ** 2 + (float(y) - 16) ** 2) ** .5, 12.5, (row, x, y))
+
+    def dom(self, expr):
+        # minimal #dot stub: records appended maria, the mask d and the .es class; Date.now is fixed (hourly cycle, TZ=UTC)
+        src = """
+const T = s => s;
+const mk = () => ({kids: [], attrs: {}, get childElementCount(){ return this.kids.length; }, appendChild(c){ this.kids.push(c); }, setAttribute(k, v){ this.attrs[k] = String(v); }});
+const G = {'.bmmar': mk(), '.bmesm': mk(), 'path.bmlit': mk(), 'title': {textContent: ''}};
+const CLS = new Set();
+const EL = Object.assign(mk(), {querySelector: q => G[q] || null, classList: {toggle(c, on){ if(on) CLS.add(c); else CLS.delete(c); }}, addEventListener(){}});
+const document = {getElementById: () => EL, addEventListener() {}, hidden: false, createElementNS: () => mk()};
+const setInterval = () => 0, setTimeout = () => 0;
+const UIS = {getItem: () => null};
+let NOW = Date.parse('2026-10-12T07:30:00Z'); Date.now = () => NOW;
+const at = m => { NOW = Date.parse('2026-10-12T07:' + String(m).padStart(2, '0') + ':00Z'); moonPaint(); return CLS.has('es'); };
+""" + _src() + "\nprocess.stdout.write(JSON.stringify(" + expr + "));"
+        r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, env=dict(os.environ, TZ="UTC"), encoding="utf-8")
+        if r.returncode != 0:
+            raise AssertionError(r.stderr)
+        return json.loads(r.stdout)
+
+    def test_maria_filled_once(self):
+        # [R1] lit maria at half strength, [R2] earthshine maria at .3; a second init adds nothing
+        mar, esm = self.dom("(moonMariaInit(), [G['.bmmar'].kids.map(p => p.attrs['fill-opacity']), G['.bmesm'].kids.map(p => p.attrs['fill-opacity'])])")
+        rows = self.js("MARIA")
+        self.assertEqual(mar, ["%.2f" % (r[5] * .5) for r in rows])
+        self.assertEqual(esm, ["%.2f" % (r[5] * .3) for r in rows])
+
+    def test_earthshine_below_one_fifth_lit(self):
+        # [R2] k < .2 = earthshine: :05 (k≈.07) and :08 (k≈.17) on, :09 (k≈.21) and :30 (full) off
+        self.assertEqual(self.js("MOON_ES"), .2)
+        self.assertEqual(self.dom("[at(5), at(8), at(9), at(30), at(52)]"), [True, True, False, False, True])
+        # [R1] the paint moves only the mask path; new moon draws no lit part
+        d_full, d_new = self.dom("[(at(30), G['path.bmlit'].attrs.d), (at(0), G['path.bmlit'].attrs.d)]")
+        self.assertIn("A12 12 0 1 1", d_full)
+        self.assertEqual(d_new, "")
 
     def test_tooltip_text(self):
         self.assertEqual(self.js("moonTip({name: 'Waxing crescent', age: 3.4, k: .123})"), "Waxing crescent · day 4 · 12% lit")

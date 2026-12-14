@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Each session row shows one status strip in place of the model and context chips: `model | thinking | effort:<level> | session:Nm | ctx:[####------]N%`. Claude Code, Codex, pi and Gemini fill what their logs record (effort, thinking, session length); a missing value is left out.
 
+- The rail mark is now a photo-like moon (maria, surface texture, soft terminator, earthshine on thin-crescent days, no outline ring); when the viewer loses the server it dims and shows a small red dot instead of a red ring.
+
 - The first session list after the viewer starts is about 0.5 s faster: the running-session lookup (`claude agents`) and the transcript parsing now overlap instead of running one after the other.
 
 ### Fixed

@@ -22,21 +22,25 @@ html[data-ui=next] .hrow > #todo .td{white-space:nowrap}
   html[data-ui=next] .hrow > #todo .td.hk .tdl{display:none}
   html[data-ui=next] .hrow > #todo .td.hk .tds{display:inline}
 }
-/* brand mark = live moon phase (92e-moon.js paints the paths) + live indicator (#dot; poll() toggles .off: lit part dimmed, error outline); .es = new and thin-crescent days (earthshine: lighter night side with faint maria, cream rim) */
-/* ⚠Colours are variables so the light theme overrides values only: a html[data-theme=light] .bmol rule would outrank .off's error stroke */
-.brandmk{--bm-dk:#2b3140;--bm-lit:#efe6cf;--bm-mar:#c9bc9f;--bm-ol:#6b7385;--bm-es:#5b6780;--bm-esmar:#48536a;--bm-esol:#a89f88;width:32px;height:32px;margin:-4px 0;flex:none}
-/* light theme: darker unlit disc so a thin crescent still shows on white */
-html[data-theme=light] .brandmk{--bm-dk:#b8bdc7;--bm-lit:#f4ecd6;--bm-mar:#d6c8a4;--bm-ol:#5a4632;--bm-es:#a9b1bf;--bm-esmar:#939cad;--bm-esol:#5a4632}
-.brandmk .bmdk{fill:var(--bm-dk)}
-.brandmk .bmlit{fill:var(--bm-lit)}
+/* brand mark = live photo-like moon (92e-moon.js moves the lit mask and fills the maria) + live indicator (#dot; poll() toggles .off: lit part dimmed, small red dot); .es = new and thin-crescent days (earthshine: lighter night side with faint maria) */
+/* ⚠Colours are variables so the light theme overrides values only: a light-theme rule on a .bm* class would outrank the .off rules */
+.brandmk{--bm-night:#1d212b;--bm-es:#3a4253;--bm-li:#f6f1e4;--bm-lo:#bdb4a0;--bm-mar:#6f6a60;--bm-ray:#fffaf0;width:32px;height:32px;margin:-4px 0;flex:none}
+/* light theme: lighter night disc so the dark side still reads as a disc on white */
+html[data-theme=light] .brandmk{--bm-night:#c3c8d1;--bm-es:#a9b0bd;--bm-li:#f8f3e6;--bm-lo:#c4baa4;--bm-mar:#7d776b;--bm-ray:#fffaf0}
+/* ⚠No rule sets fill on .bmlit: it is the white mask shape, and any other colour makes the lit part half transparent */
+.brandmk .bmli{stop-color:var(--bm-li)}
+.brandmk .bmli2{stop-color:var(--bm-li);stop-opacity:.97}
+.brandmk .bmlo{stop-color:var(--bm-lo)}
+.brandmk .bmnt{fill:var(--bm-night)}
+.brandmk .bmesm{fill:var(--bm-night)}
 .brandmk .bmmar{fill:var(--bm-mar)}
-.brandmk .bmol{fill:none;stroke:var(--bm-ol);stroke-width:.8}
-.brandmk.es .bmdk{fill:var(--bm-es)}
-.brandmk.es .bmmar{fill:var(--bm-esmar)}
-.brandmk.es .bmol{stroke:var(--bm-esol);stroke-width:1.2}
-.brandmk.off .bmlit{opacity:.4}
-.brandmk.off .bmmar{opacity:.4}
-.brandmk.off .bmol{stroke:var(--nx-err,#f45460)}
+.brandmk .bmty,.brandmk .bmcp{fill:var(--bm-ray)}
+.brandmk .bmrays{stroke:var(--bm-ray)}
+.brandmk:not(.es) .bmesm{display:none}
+.brandmk.es .bmnt{fill:var(--bm-es)}
+.brandmk .bmerr{display:none;fill:var(--nx-err,#f45460)}
+.brandmk.off .bmerr{display:inline}
+.brandmk.off .bmlitg{opacity:.4}
 /* Toolbar row (last in the header, below the title row): only the current tab's slot is shown; the row collapses when that slot is empty */
 html[data-ui=next] .tbar{margin-top:10px}
 html[data-ui=next] .tbar:not(:has(> .tbs:not([hidden]):not(:empty))){display:none}

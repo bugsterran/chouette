@@ -37,26 +37,62 @@ class BrandMark(unittest.TestCase):
         self.assertNotIn("aria-hidden", tag)
         self.assertTrue(body.startswith("<title>Sidereus</title>"))
         self.assertEqual(body.count("<title>"), 1)   # 92e-moon.js rewrites this one as the phase tooltip
-        self.assertEqual(len(re.findall(r"<circle class=bmdk ", body)), 1)
-        self.assertEqual(len(re.findall(r"<path class=bmlit ", body)), 1)
-        self.assertIn('<circle class="bmlit bmpk" ', body)
-        self.assertEqual(len(re.findall(r"<circle class=bmol ", body)), 1)
-        # maria are clipped by the lit path (92e-moon.js writes the same d to both)
-        self.assertRegex(body, r'<clipPath id=bmclip><path d="[^"]+"/></clipPath>')
-        self.assertEqual(self.html.count("id=bmclip"), 1)
-        mar = re.search(r'<g class=bmmar clip-path="url\(#bmclip\)">(.*?)</g>', body)
-        self.assertTrue(mar and mar.group(1).count("<circle") >= 2)
-        for old in ("bmorb", "bmpl", "bmbd", "bmring"):
-            self.assertNotIn(old, body)
+        for old in ("bmorb", "bmpl", "bmbd", "bmring", "bmol", "bmpk", "bmclip", "bmdk"):
+            self.assertNotIn(old, body)   # [R1] no outline ring, lit peak or rough-terminator clip left
+
+    def _mark(self):
+        m = re.search(r"<svg class=brandmk id=dot[^>]*>(.*?)</svg><h1>", self.html, re.S)
+        self.assertIsNotNone(m)
+        return m.group(1)
+
+    def test_photo_moon_defs_and_layers(self):
+        # [R1] def ids are page-global: a duplicate would break every url(#...) reference
+        body = self._mark()
+        for i in ("bmg", "bmtx", "bmbl", "bmmb", "bmdc", "bmmk"):
+            self.assertEqual(self.html.count("id=%s " % i) + self.html.count("id=%s>" % i), 1, i)
+        self.assertEqual(self.html.count("id=dot"), 1)
+        # [R1] fixed turbulence seed: the texture is identical on every load
+        self.assertRegex(body, r'<feTurbulence [^>]*seed="7"')
+        # [R1] the lit part is the mask shape, white and softened (soft terminator)
+        mk = re.search(r"<mask id=bmmk [^>]*>(.*?)</mask>", body)
+        self.assertIsNotNone(mk)
+        self.assertRegex(mk.group(1), r'<path class=bmlit fill="#fff" filter="url\(#bmmb\)"')
+        self.assertEqual(len(re.findall(r"class=bmlit ", body)), 1)
+        # [R1] maria, texture and Tycho live inside the masked lit group, which sits inside the disc clip
+        clip = re.search(r'<g clip-path="url\(#bmdc\)">(.*)</g>', body)
+        self.assertIsNotNone(clip)
+        lit = clip.group(1)[clip.group(1).index('<g class=bmlitg mask="url(#bmmk)">'):]
+        for part in ("<g class=bmmar ", "<circle class=bmty ", "<g class=bmrays ", 'filter="url(#bmtx)"', 'fill="url(#bmg)"'):
+            self.assertIn(part, lit)
+        # [R2] earthshine maria sit on the night side, outside the lit mask
+        self.assertIn('<circle class=bmnt ', clip.group(1).split("<g class=bmlitg")[0])
+        self.assertIn('<g class=bmesm filter="url(#bmbl)">', clip.group(1).split("<g class=bmlitg")[0])
+
+    def test_offline_dot_clear_of_disc(self):
+        # [R3] the red dot is outside the disc clip, clear of the disc and inside the cropped viewBox 2 2 28 28
+        body = self._mark()
+        m = re.search(r'</g></g><circle class=bmerr cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/>$', body)
+        self.assertIsNotNone(m)
+        cx, cy, r = (float(v) for v in m.groups())
+        self.assertGreaterEqual(((cx - 16) ** 2 + (cy - 16) ** 2) ** .5 - 12 - r, 0.5)
+        self.assertTrue(2 <= cx - r and cx + r <= 30 and 2 <= cy - r and cy + r <= 30, (cx, cy, r))
 
     def test_off_rules_and_no_orbit_left(self):
         css = _read("web/css/93-header-toolbar.css")
-        self.assertRegex(css, r"\.brandmk\.off \.bmlit\{opacity:\.4\}")
-        self.assertRegex(css, r"\.brandmk\.off \.bmol\{stroke:var\(--nx-err")
-        self.assertRegex(css, r"\.brandmk\.es \.bmdk\{")   # new moon = earthshine disc
-        self.assertRegex(css, r"html\[data-theme=light\] \.brandmk\{--bm-dk:")
-        # light theme sets variables only: a themed .bmol rule would outrank the .off error stroke
+        # [R3] offline: lit part dimmed, red dot shown (hidden otherwise)
+        self.assertRegex(css, r"\.brandmk\.off \.bmlitg\{opacity:\.4\}")
+        self.assertRegex(css, r"\.brandmk \.bmerr\{display:none;fill:var\(--nx-err")
+        self.assertRegex(css, r"\.brandmk\.off \.bmerr\{display:inline\}")
+        # [R2] earthshine night disc; its maria are hidden on any other day
+        self.assertRegex(css, r"\.brandmk\.es \.bmnt\{fill:var\(--bm-es\)\}")
+        self.assertRegex(css, r"\.brandmk:not\(\.es\) \.bmesm\{display:none\}")
+        self.assertRegex(css, r"html\[data-theme=light\] \.brandmk\{--bm-night:")
+        # [R4] light theme sets variables only: a themed .bm* rule would outrank the .off rules
         self.assertNotRegex(css, r"html\[data-theme=light\] \.brandmk \.bm")
+        # [R1] the mask shape must stay white: no rule may colour .bmlit
+        self.assertNotRegex(re.sub(r"/\*.*?\*/", "", css, flags=re.S), r"\.bmlit[^{]*\{[^}]*fill")
+        for old in ("bmol", "bmpk", "bmdk", "--bm-lit"):
+            self.assertNotIn(old, css)
         for old in ("bmorb", "bmorbit", "bmpl", "bmring", "prefers-reduced-motion:reduce){.brandmk"):
             self.assertNotIn(old, css)
         self.assertNotIn("Jupiter", _read("web/index.html"))
