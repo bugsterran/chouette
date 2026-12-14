@@ -53,9 +53,10 @@ vm.runInContext(js('90-settings.js') + '\n' + js('90e-diag.js'), c);
   R.err = vm.runInContext("DX = {err: '<boom>'}; cfgPaneDx()", c);
   const box = {querySelector: () => null, contains: () => false}, m = {hidden: false};
   c.document.getElementById = id => id === 'cfgm' ? m : id === 'cfgbox' ? box : null;
-  vm.runInContext("vwLoad = () => []; cfgPaneMe = cfgPaneDisp = () => ''; cfgBind = () => {}; cfgShell = cats => { CATS = cats.map(x => x[0]); return ''; };", c);
+  vm.runInContext("vwLoad = () => []; cfgPaneMe = cfgPaneDisp = () => ''; cfgPaneFt = () => ''; cfgBind = () => {}; cfgShell = cats => { CATS = cats.map(x => x[0]); return ''; };", c);
   R.catsOn = vm.runInContext('FEATS = {}; paintCfg(); CATS', c);
   R.catsOff = vm.runInContext('FEATS = {diag: false}; paintCfg(); CATS', c);
+  R.ico = vm.runInContext('Object.keys(CFG_ICO)', c);
   console.log(JSON.stringify(R));
 })().catch(e => { console.error(e); process.exit(1); });
 """
@@ -140,6 +141,12 @@ class DiagPane(unittest.TestCase):
     def test_category_gated_by_feature(self):
         self.assertIn("dx", self.r["catsOn"])
         self.assertNotIn("dx", self.r["catsOff"])
+
+    def test_features_category_order(self):
+        # R1: «Features» sits after «Preferences», before «Diagnostics»; every menu item has a glyph (no icon = misaligned row)
+        self.assertEqual(self.r["catsOn"], ["disp", "al", "sv", "tl", "me", "ft", "dx"])
+        for k in self.r["catsOn"] + ["vw"]:
+            self.assertIn(k, self.r["ico"])
 
     def test_ko_entries(self):
         with open(os.path.join(ROOT, "web", "js", "90e-diag.js"), encoding="utf-8") as fh:

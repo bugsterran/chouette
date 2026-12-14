@@ -74,7 +74,7 @@ After the viewer was hidden or closed for 10 minutes or more, a «Since your las
 - A pipeline defined in another project appears only while it runs here: a chip «<name> · from <project>» («Sidereus built-in» for `arch-map`) at the end of the head row opens its read-only canvas.
 
 ### Harness report: did the work come out right?
-«Harness report» in the same tab (on by default; turn it off in «Preferences» › «Features»).
+«Harness report» in the same tab (on by default; turn it off in «Features»).
 
 ![Harness report: caught · held · reverted, «What is guarding», incident cards](images/harness-report-en.png)
 
@@ -278,11 +278,12 @@ Replay it from the «?» panel or Settings › «Replay the tour». `?tour=1` fo
 
 Settings (gear), one tab per group. Screen values are stored on the viewer server and apply at once; server values (`config.local.json`) apply after a restart. A dimmed row has no effect right now (hover for why).
 
-- «Display»: language, background tone (default «System»), text size, session list («Drawer» / «Pinned right»), token widgets (only with «Pinned right»), «Terminal integration» (Auto · iTerm2 · Terminal.app · Orca · Off).
+- «Display»: language, background tone (default «System»), text size, session list («Drawer» / «Pinned right»), token widgets (only with «Pinned right»), «Terminal integration» (Auto · iTerm2 · Terminal.app · Orca · Off), then «Start view», «Moon mark», «Tab order and visibility» (Timeline cannot be hidden), «Main account» and «Reset display settings».
 - «Alerts»: «Alert level», «Group repeats per session (30 min)», «Cards in the alerts list», «Notify when a session waits for me» (OS notification, off by default).
 - «Saver mode» (same file as `/saver`, every session): «Mode», «Target burn», «At the target limit» («Notify only» · «Warn, then allow» · «Block»), «What each level does».
 - «Timeline»: replay speed, refresh, range, «Changes baseline», task description on subagent rows.
-- «Preferences»: «Start view», «Moon mark», «Tab order and visibility» (Timeline cannot be hidden), «Main account», «Reset display settings», server values («My name», «Default room», «Advanced»: saver hook folder, «Port»), «Auto-compact» and «Compact threshold (tokens)», «Features», «Mailbox watch».
+- «Features»: the feature on/off switches and «Mailbox watch» (new-session notice and per-project exceptions).
+- «Preferences»: server values («My name», «Default room», «Advanced»: saver hook folder, «Port»), «Auto-compact» and «Compact threshold (tokens)».
 - «Diagnostics» (read-only): hooks on the same events, a CLAUDE.md shadowing AGENTS.md, hooks that look silently off, installed plugins, «Security tools».
 - «Saved views» (when one exists): «Apply» switches to it.
 

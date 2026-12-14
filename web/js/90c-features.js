@@ -1,4 +1,4 @@
-// Settings «Preferences» › «Features» (docs/dev/FEATURES.md): feature toggles from GET /api/prefs `features`; saved to config and applied at once (featsApply, 95-poll.js).
+// Settings «Features» (docs/dev/FEATURES.md): feature toggles from GET /api/prefs `features`; saved to config and applied at once (featsApply, 95-poll.js).
 let MPF_PEND = null, MPF_NOTE = null;   // {id: bool} toggles not saved yet (null = untouched) · {err|ok} after a save
 // Names for deps that are still core (no manifest, so no title in the listing) — ids are not for the screen.
 const MPF_CORE = {hist: 'History', failures: 'Failures', tokens: 'Tokens', tools: 'Tool', struct: 'Structure', br: 'Branches', timeline: 'Timeline'};
@@ -26,8 +26,7 @@ function mpfPane(){
   const w = mpfWant(rows), deps = {}, tl = {};
   rows.forEach(r => { deps[r.id] = r.deps || []; tl[r.id] = T(r.title || r.id); });
   const nm = id => tl[id] || (MPF_CORE[id] ? T(MPF_CORE[id]) : id), oo = b => b ? T('On', 'state') : T('Off', 'state');
-  let h = '<div class=cfgs>' + esc(T('Features')) + '</div>'
-    + '<div class=cfgpd>' + esc(T('A feature that is off stops its tab, requests and background work. Changes apply on Save.')) + '</div>';
+  let h = '<div class=cfgpd>' + esc(T('A feature that is off stops its tab, requests and background work. Changes apply on Save.')) + '</div>';
   // ⚠Save/Undo sit above the rows: below the last row they fell off-screen and read as «no Save button».
   const sh = mpfShown(rows, w), ch = rows.filter(r => w[r.id] !== (r.set !== false));
   if(ch.length) h += '<div class=cfgpd>' + esc(T('Changes') + ': ' + ch.map(r => nm(r.id) + ' ' + oo(r.set !== false) + ' → ' + oo(w[r.id])).join(' · ')) + '</div>'
@@ -41,6 +40,13 @@ function mpfPane(){
       + (sh[r.id] ? ' checked' : '') + (blk.length ? ' disabled' : '') + '> ' + esc(oo(sh[r.id])) + '</label>');
   }).join('');
   return h;
+}
+// «Features» pane (90-settings.js paintCfg 'ft'); «Mailbox watch» is mounted below it by 90d mwMount. Unknown never reads as an empty list.
+function cfgPaneFt(){
+  mpSrvLoad(false);
+  if(!MPSRV) return '<div class=cfgpd>' + esc(T('Loading…')) + '</div>';
+  if(!MPSRV.ok) return '<div class="cfgpd err">' + esc(T('Could not read the server settings')) + ': ' + esc(MPSRV.err ? TE(MPSRV) : T('unknown error')) + '</div>';
+  return mpfPane();
 }
 // mpf action: 'id:1|0' (checkbox) · 'undo' · 'save' (the button is the confirm step — nothing is sent before it).
 function mpfAct(v){

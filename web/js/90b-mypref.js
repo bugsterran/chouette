@@ -1,4 +1,4 @@
-// «Preferences» settings category (90-settings.js cfgPaneMe): screen prefs in UIS, server prefs via /api/prefs.
+// «Preferences» settings category (90-settings.js cfgPaneMe): server prefs via /api/prefs; UIS screen prefs render in «Display» (mpDispRows).
 // ⚠Empty storage must reproduce the stock screen byte for byte: every normaliser returns the built-in default for missing/bad input.
 const MP_TABS = ['pipe', 'time', 'struct', 'tools', 'br', 'token', 'hist', 'retro', 'chat'];   // stock tab order (92-mainview-tabs.js buildMv); a saved mbTabs order still wins
 // ⚠'tools' sits at index 3, right below Structure (both read a repo's setup); the shortcut digit is the rail position,
@@ -58,7 +58,7 @@ async function mpSrvLoad(force){
   mpVmDefault(MPSRV);
   MPSRV_LD = false; MPSRV_AT = Date.now();
   const m = document.getElementById('cfgm'), ae = document.activeElement;
-  if((CFGCAT !== 'me' && CFGCAT !== 'sv') || !m || m.hidden || (ae && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT') && m.contains(ae))) return;   // ⚠a repaint would drop typed text; 'sv' shows the compact hint
+  if((CFGCAT !== 'me' && CFGCAT !== 'sv' && CFGCAT !== 'ft') || !m || m.hidden || (ae && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT') && m.contains(ae))) return;   // ⚠a repaint would drop typed text; 'sv' shows the compact hint, 'ft' the feature toggles
   paintCfg();
 }
 const mpShow = v => v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
@@ -189,7 +189,7 @@ function mpCcPane(){
     const on = mpAcctOn();
     h += cfgSet(T('Account'), '', cfgSeg(T('Account'), cfgOpt('mpacm', 'off', T('Same for all accounts'), !on) + cfgOpt('mpacm', 'on', T('Per account'), on))
       + (on ? cfgOpt('mpacs', 'go', T('Apply to changed accounts'), false) + note('cc_accounts')
-        + (MPANOTE && !MPERR.cc_accounts ? '<span class=mpnote>' + esc(MPANOTE) + '</span>' : '') : ''), true);
+        + (MPANOTE && !MPERR.cc_accounts ? '<span class=mpnote>' + esc(MPANOTE) + '</span>' : '') : ''), on);   // ⚠inline at rest: stacked, the row pushed «Preferences» past 1920x900
     if(on) return h + mpAcctPane();
   }
   // Other accounts' settings.json: one line only where its value differs from the primary (a save writes them all).
@@ -370,10 +370,9 @@ function mpMainAcctRedraw(){
     if(f) try{ f(); }catch(e){ softErr('mpMainAcct', e); }
   });
 }
-// Pane body. Buttons use data-mp* keys that mpActs() handles via cfgBind's generic .strp binding.
-function cfgPaneMe(){
-  const opt = cfgOpt, set = cfgSet, seg = cfgSeg, sel = cfgSel, H = s => '<div class=cfgs>' + esc(s) + '</div>';
-  const lab = {time: T('Timeline'), chat: T('Chat'), struct: T('Structure'), br: T('Branches'), pipe: T('Pipelines'), token: T('Tokens'), hist: T('History'), retro: T('Insights'), tools: T('Tools')};
+// Display rows stored in UIS, appended to the «Display» pane (90-settings.js cfgPaneDisp); mpActs() handles their data-mp* keys.
+function mpDispRows(){
+  const opt = cfgOpt, set = cfgSet, sel = cfgSel, lab = {time: T('Timeline'), chat: T('Chat'), struct: T('Structure'), br: T('Branches'), pipe: T('Pipelines'), token: T('Tokens'), hist: T('History'), retro: T('Insights'), tools: T('Tools')};
   const list = (p, labs, k, lock) => '<div class=mpls>' + p.order.map((x, i) => {
     const hid = p.hide.includes(x);
     return '<div class="mpli' + (hid ? ' off' : '') + '"><span>' + esc(labs[x]) + '</span>'
@@ -383,9 +382,7 @@ function cfgPaneMe(){
          : '<button class="strp' + (hid ? '' : ' on') + '" data-' + k + '="' + x + ':' + (hid ? 'show' : 'hide') + '" aria-pressed=' + !hid + '>' + esc(hid ? T('hidden') : T('Shown', 'visible')) + '</button>')
       + '</div>';
   }).join('') + '</div>';
-  let h = '<div class=cfgpd>' + esc(T('Display items are saved on the viewer server and shared by every browser. Server items are written to config.local.json and apply after a restart.')) + '</div>'
-    + H(T('Display'))
-    + set(T('Start view'), T('The tab shown first in a newly opened tab. A refresh keeps the view that tab was on.'),
+  return set(T('Start view'), T('The tab shown first in a newly opened tab. A refresh keeps the view that tab was on.'),
           sel('mpv', T('Start view'), [['last', T('Last tab viewed')]].concat(MP_TABS.map(k => [k, lab[k]])), mpStart(lsGet('mbStartView', ''))))
     + set(T('Moon mark'), T('The sidebar mark runs through a full lunation every hour, or shows the real phase. Its tooltip always describes the real moon.'),
           sel('mpmoon', T('Moon mark'), [['', T('Hourly cycle')], ['1', T('Real phase')]], moonReal() ? '1' : ''))   // 92e-moon.js
@@ -393,14 +390,19 @@ function cfgPaneMe(){
           + opt('mpt', 'reset', T('default'), false), true)
     + mpMainAcctRow()
     + set(T('Reset display settings'), T('Returns display settings (sizes, filters, selected tabs and so on) to their initial state. Note drafts and notification permission stay.'),
-          opt('mpr', 'go', T('Reset'), false) + (MPERR.uireset ? '<span class="mpnote err">' + esc(mpErrTxt(MPERR.uireset)) + '</span>' : ''))
-    + H(T('Server') + ' · ' + T('Applies after restart'));
+          opt('mpr', 'go', T('Reset'), false) + (MPERR.uireset ? '<span class="mpnote err">' + esc(mpErrTxt(MPERR.uireset)) + '</span>' : ''));
+}
+// «Preferences» pane: server rows + Claude Code rows only. ⚠No .cfgs subheading: a heading that repeats a menu name reads as a second menu.
+function cfgPaneMe(){
+  const opt = cfgOpt, set = cfgSet;
   mpSrvLoad(false);
+  // ⚠The file path rides on the intro's tooltip, not its own line: with two accounts the extra line scrolled the pane at 1920x900.
+  const fp = MPSRV && MPSRV.ok && MPSRV.path ? ' title="' + esc(T('File') + ': ' + MPSRV.path) + '"' : '';
+  let h = '<div class=cfgpd' + fp + '>' + esc(T('Server items are written to config.local.json and apply after a restart.')) + '</div>';
   if(!MPSRV) return h + '<div class=cfgpd>' + esc(T('Loading…')) + '</div>';
   if(!MPSRV.ok) return h + '<div class="cfgpd err">' + esc(T('Could not read the server settings')) + ': ' + esc(MPSRV.err ? TE(MPSRV) : T('unknown error')) + '</div>';
   // ok with err: config.local.json is broken, so the rows show defaults — say why
   if(MPSRV.err) h += '<div class="cfgpd err">' + esc(TE(MPSRV)) + '</div>';
-  if(MPSRV.path) h += '<div class=cfgpd>' + esc(T('File')) + ': <code>' + esc(MPSRV.path) + '</code></div>';
   const row = k => {
     const it = MPSRV.keys[k] || {}, l = MP_SRV_LAB[k] || [k, ''], env = it.src === 'env', ro = env || k === 'compact_history';
     const src = '<span class="mpsrc s-' + esc(it.src || 'default') + '">' + esc(env ? 'env' : T(it.src === 'file' ? 'File' : 'default')) + '</span>';
@@ -422,7 +424,7 @@ function cfgPaneMe(){
   const advOpen = lsGet('sidereus.cfgadv', '') === '1';
   return h + keys.filter(k => !MP_ADV.includes(k)).map(row).join('')
     + (adv.length ? '<details class=mpadv' + (advOpen ? ' open' : '') + '><summary>' + esc(T('Advanced')) + '</summary>' + adv.map(row).join('') + '</details>' : '')
-    + mpCcPane() + mpfPane();   // mpfPane = «Features» (90c-features.js)
+    + mpCcPane();   // feature toggles live in the «Features» pane (90c-features.js cfgPaneFt)
 }
 // «Reset display settings»: the server moves the prefs file to the backup folder; then drop UIS + this tab's view state and reload.
 // ⚠rvnotes drafts and notification keys live in localStorage and are left alone; UIS.wipe() stops any later POST.

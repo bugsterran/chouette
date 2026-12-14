@@ -11,7 +11,7 @@ from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-SRC = i18n_prelude("'ko'", ("T", "KE", "U")) + r"""
+BODY = r"""
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const js = f => fs.readFileSync(path.join(ROOT, 'web', 'js', f), 'utf8');
 const mem = {};
@@ -23,11 +23,15 @@ const c = {T, KE, U, softErr: () => {}, tabGet: (k, d) => d,
   document: {documentElement: {dataset: {}, style: {p: {}, setProperty(k, v){ this.p[k] = v; }, removeProperty(k){ delete this.p[k]; }}}, getElementById: () => null, querySelector: () => null},
   APOL: {preset: 'imp', group: true, kinds: {}}, apolOf: () => 'badge', unreadOnly: false,
   NTF: false, ntfOn(){ return this.NTF; }, ntfPref: () => ({visible: false}), ntfHint: () => '',
-  mpfPane: () => '', moonReal: () => false, SVSW: {mode: 'auto', goal: null}, SVST: {}, SVERR: '', LANG: 'ko'};
+  moonReal: () => false, SVSW: {mode: 'auto', goal: null}, SVST: {}, SVERR: '', LANG: LANG0,
+  UIS: {getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }},
+  acctList: () => [{label: 'main', primary: true}, {label: 'work'}], mainAcct: () => '', TE: r => r.err,
+  tlHours: 6, TL_RSP: [['1', 'x1']], TL_EVERY: [[0, 'Manual']], tlRpSpeed: '1', tlAuto: 0, rangeLbl: h => h + 'h',
+  TLG_BASES: [['wt', 'Uncommitted']], tlgBase: 'wt', tlAgDesc: true};
 c.ntfOn = c.ntfOn.bind(c);
 vm.createContext(c);
 vm.runInContext('Date.now = () => 1790000000000', c);   // fixed clock inside the context (its own Date)
-vm.runInContext(js('90-settings.js') + '\n' + js('90b-mypref.js'), c);
+vm.runInContext(js('90-settings.js') + '\n' + js('90b-mypref.js') + '\n' + js('90c-features.js'), c);
 const R = {};
 const row = (h, lab) => { const i = h.indexOf('<b>' + lab + '</b>'); return i < 0 ? '' : h.slice(h.lastIndexOf('<div class="cfgr', i), h.indexOf('</div></div>', i)); };
 R.alImp = vm.runInContext('cfgPaneAl()', c);
@@ -39,7 +43,10 @@ R.svOff = row(vm.runInContext('cfgPaneSv()', c), '목표 소진율');
 R.osvOff = row(R.alImp, '탭이 보일 때도 알림');
 R.osvOn = row(R.alCustom, '탭이 보일 때도 알림');
 vm.runInContext("MPSRV = {ok: true, keys: {viewer_me: {value: 'me', default: '', src: 'default'}, port: {value: 8799, default: 8799, src: 'default'},"
-  + " compact_history: {value: [['2026-09-01', 5]], default: [], src: 'file'}, saver_hook_dir: {value: '/x', default: '/x', src: 'default'}}}; MPSRV_AT = 1790000000000;", c);
+  + " compact_history: {value: [['2026-09-01', 5]], default: [], src: 'file'}, saver_hook_dir: {value: '/x', default: '/x', src: 'default'}}, path: '/h/.mb/config.local.json'}; MPSRV_AT = 1790000000000;", c);
+vm.runInContext("MPSRV.features = [{id: 'retro', title: 'Insights', set: true, deps: []}]", c);
+R.ft = vm.runInContext('cfgPaneFt()', c);
+vm.runInContext("mpfPane = () => '<i>FEAT</i>'", c);   // sentinel: «Preferences» must not render the feature toggles
 R.me = vm.runInContext('cfgPaneMe()', c);
 mem['sidereus.cfgadv'] = '1';
 R.meOpen = vm.runInContext('cfgPaneMe()', c);
@@ -68,7 +75,11 @@ delete mem.mbFs; R.fsNone = vm.runInContext('fsPref()', c);
 vm.runInContext('setFs(110)', c); R.fs110 = [st.p['--fs'], mem.mbFs];
 vm.runInContext('setFs(100)', c); R.fs100 = ['--fs' in st.p, 'mbFs' in mem];
 Object.assign(c, {sesdrPinned: () => false, wkSide: () => true, BURN_OPEN: false, TERM_APP: 'auto'});
-R.fsRow = row(vm.runInContext('cfgPaneDisp()', c), '글자 크기');
+R.disp = vm.runInContext('cfgPaneDisp()', c);
+R.fsRow = row(R.disp, '글자 크기');
+R.panes = ['cfgPaneDisp', 'cfgPaneMe', 'cfgPaneAl', 'cfgPaneSv', 'cfgPaneTl', 'cfgPaneFt'].map(f => [f, vm.runInContext(f + '()', c)]);
+R.menu = ['Display', 'Alerts', 'Saver mode', 'Timeline', 'Preferences', 'Features', 'Diagnostics', 'Saved views'].map(x => T(x));
+delete mem.mbStartView; vm.runInContext("cfgActs().mpv('token')", c); R.mpv = mem.mbStartView;
 const seed = fs.readFileSync(path.join(ROOT, 'web', 'app-head.js'), 'utf8').split('\n').find(l => l.includes('UIS.mbFs'));
 R.fsSeed = ['90', '100', '110', '125', 'abc', undefined].map(v => {
   const hp = {}, h = {UIS: v === undefined ? {} : {mbFs: v}, document: {documentElement: {style: {setProperty: (k, x) => { hp[k] = x; }}}}};
@@ -80,14 +91,20 @@ process.stdout.write(JSON.stringify(R));
 """
 
 
+def _run(lang):
+    src = i18n_prelude("'%s'" % lang, ("T", "KE", "U")) + "const ROOT = %s, LANG0 = '%s';\n" % (json.dumps(ROOT), lang) + BODY
+    r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
+    if r.returncode != 0:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class SettingsPane(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        r = subprocess.run(node_e("const ROOT = %s;\n" % json.dumps(ROOT) + SRC), capture_output=True, text=True, timeout=20, encoding="utf-8")
-        if r.returncode != 0:
-            raise AssertionError(r.stderr)
-        cls.R = json.loads(r.stdout)
+        cls.R = _run("ko")
+        cls.EN = _run("en")
 
     def test_kind_rows_only_custom(self):
         self.assertNotIn("data-ak=", self.R["alImp"])
@@ -149,6 +166,36 @@ class SettingsPane(unittest.TestCase):
             self.assertIn('data-fs="%d"' % n, self.R["fsRow"])
         for a, b in self.R["fsSeed"]:   # first-paint seed == fsPref, or the page flashes
             self.assertEqual(a, b)
+
+    def test_display_has_moved_rows(self):
+        # R1: start view, moon mark, tab order, main account and reset render at the end of «Display»
+        d = self.R["disp"]
+        for k in ("data-k=mpv", "data-k=mpmoon", 'data-mpt="reset"', "data-k=mpma", 'data-mpr="go"'):
+            self.assertIn(k, d)
+        self.assertLess(d.index("<b>터미널 연동</b>"), d.index("<b>시작 화면</b>"))
+        self.assertGreater(d.index('data-mpr="go"'), max(d.index(k) for k in ("data-k=mpv", "data-k=mpmoon", 'data-mpt="reset"', "data-k=mpma")))
+        self.assertEqual(self.R["mpv"], "token")
+
+    def test_pref_pane_slim(self):
+        # R2: «Preferences» keeps only server and Claude Code rows
+        me = self.R["me"]
+        for k in ("<i>FEAT</i>", "data-k=mpv", "data-k=mpmoon", "data-k=mpma", "data-mpt=", "data-mpr=", "class=cfgs"):
+            self.assertNotIn(k, me)
+        self.assertIn("서버 항목은 config.local.json 에 쓰고 재시작 후 적용됩니다.", me)
+        # R2: the file path is the intro's tooltip, not a line of its own (one line too many scrolled the pane at 1920x900)
+        self.assertIn('<div class=cfgpd title="파일: /h/.mb/config.local.json">', me)
+        self.assertNotIn("<code>/h/.mb/config.local.json</code>", me)
+        self.assertIn('data-k=mpf value="retro"', self.R["ft"])
+
+    def test_no_heading_repeats_menu(self):
+        # R3: no subheading inside a pane repeats a left-menu name, in ko and en
+        for R in (self.R, self.EN):
+            self.assertEqual(len(R["panes"]), 6)
+            for name, h in R["panes"] + [["cfgPaneFt real", R["ft"]]]:
+                for m in R["menu"]:
+                    self.assertNotIn("<div class=cfgs>" + m, h, (name, m))
+        self.assertIn("Features", self.EN["menu"])
+        self.assertIn("기능", self.R["menu"])
 
 if __name__ == "__main__":
     unittest.main()

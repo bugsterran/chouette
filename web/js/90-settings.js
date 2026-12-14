@@ -129,7 +129,8 @@ function cfgPaneDisp(){
           seg(T('Token widgets on the right'), opt('wks','1',T('On'),wkSide()) + opt('wks','0',T('Off'),!wkSide())))
     + set(T('Terminal integration'), T('Auto = detected per session') + ' · ' + T('The «Terminal» button brings the session tab to the front; if it cannot, it copies a command.'),
           seg(T('Terminal integration'), [['auto',T('Auto')],['iterm','iTerm2'],['apple','Terminal.app'],['orca','Orca'],['off',T('Off', 'state')]]
-        .map(x => opt('termapp', x[0], x[1], TERM_APP === x[0])).join('')));   // ⚠not data-term: 88d-term.js's capture listener takes every [data-term] as a session jump
+        .map(x => opt('termapp', x[0], x[1], TERM_APP === x[0])).join('')))   // ⚠not data-term: 88d-term.js's capture listener takes every [data-term] as a session jump
+    + (typeof mpDispRows === 'function' ? mpDispRows() : '');   // start view · moon · tabs · main account · reset (90b-mypref.js), last so the rows above keep their place
 }
 function cfgPaneAl(){
   const opt = cfgOpt, set = cfgSet, seg = cfgSeg;
@@ -257,6 +258,7 @@ const CFG_ICO = {
   tl: '<path d="M2 8h12"/><circle cx="4.5" cy="8" r="1.4"/><circle cx="11.5" cy="8" r="1.4"/><path d="M8 4.5v7"/>',
   vw: '<path d="M4.5 2h7v12L8 11.2 4.5 14z"/>',
   me: '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5a5 5 0 0 1 10 0"/>',
+  ft: '<rect x="1.5" y="4.5" width="13" height="7" rx="3.5"/><circle cx="11" cy="8" r="1.6" fill="currentColor"/>',
   dx: '<path d="M2 8h3l1.5-4 3 8L11 8h3"/>',
 };
 const cfgIco = k => CFG_ICO[k] ? '<span class=cfgic aria-hidden=true><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"'
@@ -358,11 +360,12 @@ function paintCfg(){
   const ae = document.activeElement, fk = ae && box.contains && box.contains(ae) ? cfgFocusSel(ae) : null;
   const views = vwLoad();
   const dx = typeof cfgPaneDx === 'function' && !(typeof FEATS === 'object' && FEATS && FEATS.diag === false);   // «Diagnostics» (90e-diag.js): route 404s with the feature off
+  const ft = typeof cfgPaneFt === 'function';   // ⚠without the guard body=null would fall into cfgPaneVw
   const cats = [['disp', T('Display')], ['al', T('Alerts')], ['sv', T('Saver mode')], ['tl', T('Timeline')], ['me', T('Preferences')]]
-    .concat(dx ? [['dx', T('Diagnostics')]] : [], views.length ? [['vw', T('Saved views')]] : []);
+    .concat(ft ? [['ft', T('Features')]] : [], dx ? [['dx', T('Diagnostics')]] : [], views.length ? [['vw', T('Saved views')]] : []);
   const cat = cats.some(c => c[0] === CFGCAT) ? CFGCAT : 'disp';   // ⚠don't persist the fallback: views may come back
   const oldPn = box.querySelector('.cfgpn'), keepTop = (oldPn && oldPn.dataset.cat === cat) ? oldPn.scrollTop : 0;
-  const body = {disp: cfgPaneDisp, al: cfgPaneAl, sv: cfgPaneSv, tl: cfgPaneTl, me: cfgPaneMe, dx: typeof cfgPaneDx === 'function' ? cfgPaneDx : null}[cat];
+  const body = {disp: cfgPaneDisp, al: cfgPaneAl, sv: cfgPaneSv, tl: cfgPaneTl, me: cfgPaneMe, ft: ft ? cfgPaneFt : null, dx: typeof cfgPaneDx === 'function' ? cfgPaneDx : null}[cat];
   const pane = '<div class=cfgpt>' + esc(cats.find(c => c[0] === cat)[1]) + '</div>' + (body ? body() : cfgPaneVw(views));
   box.innerHTML = cfgShell(cats, cat, pane);
   // ⚠Mount the mailbox-watch section before restoring scroll: the observer adds it later and the shorter pane clamped scrollTop.

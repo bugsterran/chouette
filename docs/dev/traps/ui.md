@@ -409,3 +409,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: demo_data and demo_git still drew from `random.Random` under `# nosec B311` after demo.py moved to the SHA-256 `_Seq`.
 - ⇒ `_Seq` (randint · choice · sample) lives in demo_data; demo.py and demo_git import it. Values changed, so the demo screen baseline was refreshed.
 - ⚠Never add `random` to a demo module — `tests/test_demo_data.py` `test_demo_modules_use_no_prng`.
+
+## A Settings pane that reads `MPSRV` stays on «Loading…» (`90b` `mpSrvLoad` · `90d` `mwMount`)
+- Cause: `mpSrvLoad` repaints only for categories in its guard (`me`/`sv`/`ft`) and `mwMount` mounts «Mailbox watch» only for `CFGCAT === 'ft'`; a pane outside them gets no repaint when the load ends.
+- ⇒ Any new pane that renders `MPSRV` data is added to both checks (`tests/test_settings_ft_pane_js.py`).
+- ⚠Do not render it as empty on a null `MPSRV`: show «Loading…» or the error line.
+- ⚠«Preferences» must fit 1920×900 without scrolling (★live 12-15, two accounts: ko 687 vs 666 px with the file path on its own line; en 680 vs 654 with the «Account» row stacked; after both fixes content ends at ko 616/666, en 633/654). The path stays on the intro's tooltip (`tests/test_settings_js.py` `test_pref_pane_slim`) and «Account» stays inline until «Per account» is on; en has ~5 px left, so measure the live pane before adding a row.

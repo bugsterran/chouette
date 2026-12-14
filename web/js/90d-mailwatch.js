@@ -1,4 +1,4 @@
-// Settings «Preferences» › «Mailbox watch»: config `mailbox_watch` {mode, projects} (sidereus/prefs.py), read by the SessionStart hook.
+// Settings «Features» › «Mailbox watch»: config `mailbox_watch` {mode, projects} (sidereus/prefs.py), read by the SessionStart hook.
 // Mounted by observing #cfgbox (90-settings.js paintCfg rebuilds it); own delegated handlers, saved via /api/prefs/set after uiConfirm (08c).
 let MW_PEND = null, MW_NOTE = null, MW_PROJS = null, MW_LD = false;   // pending {mode, projects} · {err|ok} · /api/pipelines projects
 function mwSaved(){ const v = MPSRV && MPSRV.ok && MPSRV.mailbox_watch; return v ? { mode: v.mode, projects: Object.assign({}, v.projects) } : null; }
@@ -75,10 +75,10 @@ function mwFocusAfter(sec, a){
     || cs.find(x => ['mwsave', 'mwundo', 'mwg'].some(n => n in d && n in x.dataset)) || sec.querySelector('input[data-mwg]');
   if(t) t.focus();
 }
-// ⚠Only the «Preferences» pane; observer watches #cfgbox children only, so the insert below does not re-trigger it.
+// ⚠Only the «Features» pane; observer watches #cfgbox children only, so the insert below does not re-trigger it.
 function mwMount(){
   const box = document.getElementById('cfgbox'), pn = box && box.querySelector('.cfgpn');
-  if(!pn || typeof CFGCAT === 'undefined' || CFGCAT !== 'me' || pn.querySelector('.mwsec')) return;
+  if(!pn || typeof CFGCAT === 'undefined' || CFGCAT !== 'ft' || pn.querySelector('.mwsec')) return;
   const h = mwPane();
   if(h) pn.insertAdjacentHTML('beforeend', h);
 }
