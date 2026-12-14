@@ -24,6 +24,13 @@ plats = [sidereus(n) for n in ("plat_codex", "plat_gemini")]
 demo_data = sidereus("demo_data")
 plat_pi = sidereus("plat_pi")
 work = sidereus("work")
+ctxsrc = sidereus("ctxsrc")
+toolinv = sidereus("toolinv")
+notes = sidereus("notes")
+live_win = sidereus("live_win")
+ctx_marks = sidereus("ctx_marks")
+attention = sidereus("attention")
+bgtasks = sidereus("bgtasks")   # boot_time runs sysctl: stubbed in case h
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("sweep_world", os.path.join(ROOT, "scripts", "sweep_world.py"))
@@ -32,6 +39,7 @@ _spec.loader.exec_module(sw)
 
 NOW = 1767225600   # 2026-01-01T00:00:00Z
 _TOP = {"cwd", "sessionId", "timestamp", "type", "uuid", "message", "permissionMode", "subtype", "data"}
+_MSG = {"id", "role", "content", "stop_reason", "usage", "model"}   # usage/model: case h ctx only
 
 
 def _tree(d):
@@ -55,7 +63,7 @@ class SweepWorld(unittest.TestCase):
     def test_manifest_paths_exist(self):
         with open(os.path.join(ROOT, "tests", "fixtures", "sweep", "manifest.json"), encoding="utf-8") as f:
             man = json.load(f)
-        self.assertEqual([c["id"] for c in man["cases"]], ["a", "b", "c", "e", "f"])
+        self.assertEqual([c["id"] for c in man["cases"]], ["a", "b", "c", "e", "f", "g", "h"])   # [R4]
         for c in man["cases"]:
             self.assertTrue(os.path.exists(os.path.join(self.out, c["path"])), c["id"])
 
@@ -78,7 +86,11 @@ class SweepWorld(unittest.TestCase):
         self.assertEqual(sw.check_out(os.path.join(self.tmp, "fresh")), "")
 
     def test_deterministic(self):
+        # [R4] covers cases g and h too
         a = _tree(self.out)
+        o = os.path.realpath(self.out)
+        for fp in [os.path.join(o, "proj", "tools", ".mcp.json")] + [x[3] for x in sw.att_paths(self.out)]:
+            self.assertIn(os.path.relpath(fp, o), a)
         shutil.rmtree(self.out)
         sw.build(self.out, 8899, NOW)
         self.assertEqual(a, _tree(self.out))
@@ -91,6 +103,7 @@ class SweepWorld(unittest.TestCase):
             self.assertIn('"timestamp":"', ln, fp)
 
     def test_metadata_only(self):
+        # [R4] only the interrupt marker as text, and usage/model as the only extra message keys
         sw.append_ask(self.out, NOW)
         n = 0
         for base, _d, files in os.walk(os.path.join(self.out, "cc", "projects")):
@@ -100,13 +113,15 @@ class SweepWorld(unittest.TestCase):
                         d = json.loads(ln)
                         n += 1
                         self.assertLessEqual(set(d), _TOP, f)
+                        self.assertLessEqual(set(d.get("message") or {}), _MSG, f)
                         self.assertEqual(d.get("data", {}), {})
                         c = (d.get("message") or {}).get("content")
                         if isinstance(c, str):
                             self.assertEqual(c, "")
                         for x in c if isinstance(c, list) else ():
-                            for k in ("text", "thinking", "content"):
+                            for k in ("thinking", "content"):
                                 self.assertIn(x.get(k, ""), ("", None), f)
+                            self.assertIn(x.get("text", ""), ("", None, sw.INTERRUPT), f)
                             if x.get("type") == "tool_use":
                                 self.assertEqual(x["input"], {})
         self.assertGreater(n, 1000)
@@ -189,6 +204,79 @@ class SweepWorld(unittest.TestCase):
             self.assertTrue(p.startswith(home + os.sep), p)
         for p in files.values():
             self.assertTrue(os.path.isfile(p), p)
+
+    def _tools_patches(self):
+        cc = self.p["cc"]
+        for ctx in (mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": cc}),
+                    mock.patch.object(ctxsrc, "CLAUDE_DIR", cc),
+                    mock.patch.object(ctxsrc, "CLAUDE_JSON", os.path.join(cc, ".claude.json")),
+                    mock.patch.object(toolinv, "_allowed_cwds", lambda *a, **k: {})):   # no live session cwds
+            ctx.start()
+            self.addCleanup(ctx.stop)
+
+    def test_g_tools_sandbox_only(self):
+        # [R1] one hook/skill/agent (user, cc/) + one cmd/MCP server (project proj/tools), all inside the world
+        self._tools_patches()
+        items = toolinv._raw_items()
+        o = os.path.realpath(self.out)
+        tools = os.path.join(self.p["proj"], "tools")
+        got = sorted((it["kind"], it["scope"], it["name"], it["proj"]) for it in items)
+        self.assertEqual(got, [("agent", "user", "sweep-agent", ""), ("cmd", "project", "sweep-cmd", tools),
+                               ("hook", "user", "Stop", ""), ("mcp", "project", "sweep-mcp", tools),
+                               ("skill", "user", "sweep-skill", "")])
+        for it in items:
+            self.assertTrue(os.path.realpath(it["file"]).startswith(o + os.sep), it["file"])
+
+    def test_g_mcp_env_masked(self):
+        # [R2] the detail popup text carries the env key with MASK, never the value
+        self._tools_patches()
+        mid = next(it["id"] for it in toolinv._raw_items() if it["kind"] == "mcp")
+        code, body = toolinv.tool_file(mid)
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body["text"])["env"], {k: toolinv.MASK for k in sw.MCP_ENV})
+        for v in sw.MCP_ENV.values():
+            self.assertNotIn(v, json.dumps(body))
+
+    def _att_rows(self, live):
+        """Rows built from case h transcripts by the real parsers; liveness is the only stub."""
+        saved = dict(parse._HUMAN_SEEN)
+        self.addCleanup(lambda: (parse._HUMAN_SEEN.clear(), parse._HUMAN_SEEN.update(saved)))
+        rows = {}
+        with mock.patch.object(bgtasks, "boot_time", lambda: 0), \
+                mock.patch.object(ctx_marks, "hook_win", lambda sid: 0), mock.patch.object(live_win, "_win_seen", {}), \
+                mock.patch.object(live_win, "_win_ev", {}), mock.patch.object(notes, "sid_alive", lambda sid: False), \
+                mock.patch.object(notes, "sid_alive_stale", lambda sid: False):
+            for kind, sid, _cwd, fp in sw.att_paths(self.out):
+                p = parse._parse_transcript(fp)
+                self.assertEqual(p["sid"], sid)
+                lv = {p["cwd"]: 1} if live else {}
+                st = notes._sess_state(p["cwd"], p["shape"], lv, p["ask"], p["abort"], p["err"], sid=p["sid"],
+                                       ask_tool=bool(p["askTool"]))
+                win, _src = live_win._ctx_window(p["model"], p["ctx"] or 0, fp, p["sid"])
+                rows[kind] = {"sid": sid, "cwd": p["cwd"], "state": st, "ageSec": int(NOW - (p["actAt"] or os.path.getmtime(fp))),
+                              "ctx": p["ctx"] or 0, "win": win, "rep": p["rep"], "humanAt": int(p["humanAt"] or 0), "wreck": 0}
+        return rows
+
+    def test_h_attention_from_transcripts(self):
+        # [R3] done / abort / loop / ctx95 from transcript lines, one per sid
+        rows = self._att_rows(live=True)
+        self.assertEqual({k: r["state"] for k, r in rows.items()},
+                         {"done": "wait", "abort": "abort", "loop": "think", "ctx": "think"})
+        self.assertGreaterEqual(rows["loop"]["rep"]["n"], attention.ATT_LOOP_N)
+        self.assertTrue(attention.ATT_DONE_S[0] <= rows["done"]["ageSec"] <= attention.ATT_DONE_S[1])
+        with mock.patch.object(attention, "wreck_of", lambda *a: None):
+            ranked = attention._rank(list(rows.values()), {}, NOW)
+        top = {r["sid"]: r["sigs"][0]["k"] for r in ranked}
+        self.assertEqual(len(ranked), len(top))
+        self.assertEqual(top, {rows["done"]["sid"]: "done", rows["abort"]["sid"]: "abort",
+                               rows["loop"]["sid"]: "loop", rows["ctx"]["sid"]: "ctx95"})
+
+    def test_h_no_live_process_reads_done(self):
+        # [R3] negative: with no live process every case h row is done and nothing ranks
+        rows = self._att_rows(live=False)
+        self.assertEqual({r["state"] for r in rows.values()}, {"done"})
+        with mock.patch.object(attention, "wreck_of", lambda *a: None):
+            self.assertEqual(attention._rank(list(rows.values()), {}, NOW), [])
 
 
 class DemoSlug(unittest.TestCase):

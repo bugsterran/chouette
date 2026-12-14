@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **Sandbox liveness: every sandbox Claude Code row reads done** (`sidereus/notes.py` `_sess_state`, `scripts/sweep_world.py` case h).
+  - Cause: a row is live only with a `claude` process in its cwd (or its sid alive); the sandbox has none and Sidereus never starts one, so abort, loop, ctx95 and done (needs «wait») never reach `/api/state` attention.
+  - ⇒ `tests/test_sweep_world.py` runs the real parsers with liveness stubbed; a live check of case h needs a `claude` process started in that cwd and `--now` near the current time.
+  - ⚠`cc/settings.json` (case g) carries one non-Sidereus Stop hook, so «Claude Code connected» stays false in the sandbox — not a defect.
+  - ⚠Never fake liveness in the builder (no pid files, no attention values): the case must stay a parser input.
+
 - **pi/Codex/Gemini «Session tools» have no per-item call source** (`sidereus/mcp_conn.py` `_ext_kinds`, `_gm`): none of them records skill/agent/hook runs (Gemini: nor MCP calls) Sidereus can read.
   - ⇒ Nodes carry `n`/`last` null and each block `counts: false` (unknown, never 0); pi extensions show as hook nodes (one per name); project scope = what `toolinv_ext` reads (pi `.pi/agents`, Codex `.codex/skills`, Gemini `.gemini/*`) from cwd, else its git root. Gemini MCP servers are all `unknown` with `n` null.
   - ⚠Never pass pi extension rows (`key == []`) through `_hook_rows` (key[1] raises) or `_md_rows` (writes 0). `tests/test_mcp_conn_kinds.py` `test_r3_counts_null`, `test_r2_gemini_counts_null`.

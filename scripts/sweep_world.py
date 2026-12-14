@@ -7,9 +7,10 @@
 build writes DIR/{home,cc,data,proj} and prints the env lines + the launch line; append-ask appends the answer of case (b).
 Cases: (a) a project whose only pipeline file is invalid · (b) an AskUserQuestion pushed out of the 400 KB tail ·
 (c) a non-ASCII project folder + a Windows-shaped `C--Users-demo-app` folder · (e) external CLI hook files under home ·
-(f) one pi session file under home (work-log popup).
+(f) one pi session file under home (work-log popup) · (g) one Claude Code hook, skill, agent (cc/) and command,
+MCP server (proj/tools) for the Tools view · (h) four transcripts under proj/att-{done,abort,loop,ctx} for attention.
 Claude records are metadata only (empty text, tool input {}, empty tool_result), like tests/fixtures/states/README.md;
-the pi file carries obviously fake text only (the popup needs a step and a reply to show).
+case (h) adds only the interrupt marker and usage/model. The pi file and case (g) carry obviously fake text only.
 """
 import argparse
 import json
@@ -24,6 +25,7 @@ if REPO not in sys.path:
 
 from sidereus import ident  # noqa: E402  (slug rule lives in one place)
 from sidereus import plat_pi  # noqa: E402  (pi session folder rule)
+from sidereus.attention import ATT_DONE_S, ATT_LOOP_N  # noqa: E402  (thresholds case h must cross)
 
 ASK_SID = "5ee90000-0000-4000-8000-0000000000b1"  # leakscan: allow (synthetic)
 ASK_ID = "toolu_sweep_ask_b1"
@@ -36,6 +38,14 @@ WIN_SLUG = "C--Users-demo-app"
 WIN_CWD = "C:\\Users\\demo\\app"
 PI_SID = "5ee90000-0000-7000-8000-0000000000f1"  # leakscan: allow (synthetic)
 _TOOL_DIRS = (".claude", ".codex", ".cursor", ".gemini", ".copilot")
+MCP_ENV = {"SWEEP_SAMPLE": "sample-env-value"}   # fake value: the Tools detail must show it masked
+ATT_SIDS = (("done", "5ee90000-0000-4000-8000-000000000091"),   # leakscan: allow (synthetic)
+            ("abort", "5ee90000-0000-4000-8000-000000000092"),  # leakscan: allow (synthetic)
+            ("loop", "5ee90000-0000-4000-8000-000000000093"),   # leakscan: allow (synthetic)
+            ("ctx", "5ee90000-0000-4000-8000-000000000094"))    # leakscan: allow (synthetic)
+INTERRUPT = "[Request interrupted by user]"   # the marker parse._turn_shape reads as abort
+ATT_AGE = (ATT_DONE_S[0] + ATT_DONE_S[1]) // 2   # mid-window: a live check with --now near now stays inside it
+CTX_TOKENS = 960_000          # > 200k proves a 1M window (live_win._ctx_window); 96% of it crosses ctx95
 
 
 def _homes():
@@ -75,9 +85,10 @@ def _user(sid, cwd, t, n, content=""):
     return _rec(sid, cwd, t, "user", n, message={"role": "user", "content": content}, permissionMode="default")
 
 
-def _asst(sid, cwd, t, n, content, stop="end_turn"):
-    return _rec(sid, cwd, t, "assistant", n, message={"id": "msg_%06d" % n, "role": "assistant",
-                                                       "content": content, "stop_reason": stop})
+def _asst(sid, cwd, t, n, content, stop="end_turn", **msg):
+    m = {"id": "msg_%06d" % n, "role": "assistant", "content": content, "stop_reason": stop}
+    m.update(msg)   # usage / model only (case h)
+    return _rec(sid, cwd, t, "assistant", n, message=m)
 
 
 def _turn_end(sid, cwd, t, n):
@@ -155,6 +166,50 @@ def _pi_text(sid, cwd, now):
     return "".join(_line(r) for r in rows)
 
 
+def _tools_files(home_cc, tools):
+    """Case (g): user hook/skill/agent under the sandbox Claude dir, command and MCP server in one project."""
+    md = lambda n, k: "---\nname: %s\ndescription: sample %s\n---\nsample body\n" % (n, k)
+    js = lambda d: json.dumps(d, indent=2, sort_keys=True) + "\n"
+    return {os.path.join(home_cc, "skills", "sweep-skill", "SKILL.md"): md("sweep-skill", "skill"),
+            os.path.join(home_cc, "agents", "sweep-agent.md"): md("sweep-agent", "agent"),
+            os.path.join(home_cc, "settings.json"): js({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "true"}]}]}}),
+            os.path.join(tools, ".claude", "commands", "sweep-cmd.md"): md("sweep-cmd", "command"),
+            os.path.join(tools, ".mcp.json"): js({"mcpServers": {"sweep-mcp": {"command": "true", "env": dict(MCP_ENV)}}})}
+
+
+def att_paths(out):
+    """Case (h): [(kind, sid, cwd, transcript path)]."""
+    p = paths(out)
+    rows = []
+    for kind, sid in ATT_SIDS:
+        cwd = os.path.join(p["proj"], "att-" + kind)
+        rows.append((kind, sid, cwd, os.path.join(p["cc"], "projects", ident._slug(cwd), sid + ".jsonl")))
+    return rows
+
+
+def _att_text(kind, sid, cwd, now):
+    """One attention kind per transcript, from line shapes the real parsers read (no attention value is written)."""
+    t = now - ATT_AGE              # newest record time
+    rows = [_user(sid, cwd, t - 60, 1)]
+    if kind == "done":             # text turn closed by turn_duration -> «wait»
+        rows += [_asst(sid, cwd, t - 5, 2, [{"type": "text", "text": ""}]), _turn_end(sid, cwd, t, 3)]
+    elif kind == "abort":          # reply cut by esc: the interrupt marker as the newest user line
+        rows += [_asst(sid, cwd, t - 5, 2, [{"type": "text", "text": ""}], stop=None),
+                 _user(sid, cwd, t, 3, [{"type": "text", "text": INTERRUPT}])]
+    elif kind == "loop":           # ATT_LOOP_N identical calls in one turn (distinct ids), ending on a tool_result
+        for i in range(ATT_LOOP_N):
+            tid = "toolu_sweep_h3_%02d" % i
+            rows += [_asst(sid, cwd, t - 40 + 2 * i, 2 + 2 * i, [{"type": "tool_use", "id": tid, "name": "Bash", "input": {}}],
+                           stop="tool_use"),
+                     _user(sid, cwd, t - 39 + 2 * i if i < ATT_LOOP_N - 1 else t, 3 + 2 * i,
+                           [{"type": "tool_result", "tool_use_id": tid, "content": ""}])]
+    else:                          # ctx: one call whose usage fills 96% of a 1M window, ending on its tool_result
+        rows += [_asst(sid, cwd, t - 5, 2, [{"type": "tool_use", "id": "toolu_sweep_h4", "name": "Bash", "input": {}}],
+                       stop="tool_use", model="sample-model", usage={"cache_read_input_tokens": CTX_TOKENS}),
+                 _user(sid, cwd, t, 3, [{"type": "tool_result", "tool_use_id": "toolu_sweep_h4", "content": ""}])]
+    return "".join(_line(r) for r in rows)
+
+
 def pi_path(out, now):
     """`<out>/home/.pi/agent/sessions/--<cwd>--/<ts>_<id>.jsonl`, the layout plat_pi.root() resolves under SIDEREUS_USER_HOME."""
     p = paths(out)
@@ -191,7 +246,15 @@ def build(out, port=8899, now=None):
     # (f) one pi session under the sandbox home (lines() unsets PI_CODING_AGENT_DIR, so plat_pi.root() lands here)
     pcwd, pfp = pi_path(out, now)
     _write(pfp, _pi_text(PI_SID, pcwd, now), now - 176)
-    projs = {k: {} for k in sorted((bad, p["ask_cwd"], uni))}
+    # (g) Tools view: user hook/skill/agent + project command/MCP server (proj/tools is listed in .claude.json below)
+    tools = os.path.join(proj, "tools")
+    for fp, text in sorted(_tools_files(p["cc"], tools).items()):
+        _write(fp, text, now)
+    # (h) attention kinds from transcripts; ⚠non-done kinds need a live claude process in that cwd (TRAPS «Sandbox liveness»)
+    for kind, sid, cwd, fp in att_paths(out):
+        os.makedirs(cwd, exist_ok=True)
+        _write(fp, _att_text(kind, sid, cwd, now), now - ATT_AGE)
+    projs = {k: {} for k in sorted((bad, p["ask_cwd"], uni, tools))}
     _write(os.path.join(p["cc"], ".claude.json"), json.dumps({"projects": projs}, indent=1, sort_keys=True, ensure_ascii=False) + "\n", now)
     return lines(out, port)
 
