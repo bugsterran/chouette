@@ -20,6 +20,9 @@ MARK_DIR = os.path.join(DATA_DIR, "plmark")
 CONFIG_PATH = None   # None = same rule as pipelines_brief.py; patched in tests
 NAME = re.compile(r"[a-z0-9-]{1,40}")
 TAG = re.compile(r"\[pl:([a-z0-9-]{1,40})/([^\]\n]{1,40})\]")
+# ⚠Same pattern as pl_flow.JUDGE_TAG (tests pin it): pl_flow treats a misshapen judge tag as untagged and leaves
+#   the Agent/Task deny to this hook, so a prefix check here let it through both.
+JUDGE_TAG = re.compile(r"\[pl-judge:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(a|b)\]")
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 FIELD = {"Bash": "description", "Agent": "description", "Task": "description",
          "SendMessage": "summary"}
@@ -247,8 +250,8 @@ def nudge(ev, sid, desc):
     so runs lit only in part. `[pl:-]` is the one-token opt-out for work outside a pipeline.
     """
     cwd = ev.get("cwd")
-    # a judge pass (pl_flow JUDGE_TAG) is tagged too; pl_flow checks it
-    if "[pl:" in desc or "[pl-judge:" in desc or not (isinstance(cwd, str) and os.path.isabs(cwd)):
+    # a judge pass is tagged too; pl_flow checks its fit. ⚠Whole-tag match, never a prefix (see JUDGE_TAG).
+    if "[pl:-]" in desc or TAG.search(desc) or JUDGE_TAG.search(desc) or not (isinstance(cwd, str) and os.path.isabs(cwd)):
         return None
     found = []   # (name, project dir): cwd first, then the projects this session works in
     for d in session_dirs(ev):
@@ -274,8 +277,9 @@ def nudge(ev, sid, desc):
     if ext:
         en = ["%s (%s)" % (n, os.path.basename(d)) for n, d in ext]
         more = " Also valid (known projects): %s." % (", ".join(en[:8]) + (" …" if len(en) > 8 else ""))
+    bad = " A judge pass is tagged [pl-judge:<name>/<stage title>=a|b]." if "[pl-judge:" in desc else ""
     return ("%s pipelines: %s.%s If this work is a pipeline stage, prefix the description with "
-            "[pl:<name>/<stage title>]; otherwise prefix [pl:-]." % (where, shown, more))
+            "[pl:<name>/<stage title>]; otherwise prefix [pl:-].%s" % (where, shown, more, bad))
 
 
 def _platform(argv):

@@ -61,7 +61,23 @@ class Nudge(unittest.TestCase):
             f.write("{}")
         self._run("[pl-judge:db-migration/구현=a] judge")
         self.assertFalse(os.path.exists(mark))
-        self.assertIsNotNone(self._run("[pl-judgement] x"))   # only the judge tag prefix counts
+        self.assertIsNotNone(self._run("[pl-judgement] x"))   # only the judge tag counts
+
+    def test_misshapen_tags_are_denied(self):
+        # ⚠pl_flow treats these as untagged and leaves the Agent deny to pl_mark: a prefix check let them through both.
+        for d in ("[pl-judge:db-migration/구현] judge", "[pl-judge:db-migration/구현=c] judge",
+                  "[pl-judge:] judge", "[pl:db-migration] x", "[pl:db-migration/구현 x"):
+            o = self._run(d)
+            self.assertIsNotNone(o, d)
+            self.assertEqual(o["permissionDecision"], "deny")
+        self.assertIn("=a|b]", self._run("[pl-judge:x] j")["permissionDecisionReason"])
+        self.assertNotIn("=a|b]", self._run("[pl:x] j")["permissionDecisionReason"])
+
+    def test_judge_pattern_same_as_pl_flow(self):
+        sp = importlib.util.spec_from_file_location("pl_flow_pin", os.path.join(os.path.dirname(_P), "pl_flow.py"))
+        fl = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(fl)
+        self.assertEqual((H.TAG.pattern, H.JUDGE_TAG.pattern), (fl.TAG.pattern, fl.JUDGE_TAG.pattern))
 
     def test_other_tools_and_projects_pass(self):
         self.assertIsNone(self._run("x", tool="SendMessage"))
