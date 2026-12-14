@@ -376,6 +376,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `ovCloseAll(keep)` closes UIPOPS, the alarm and saved views; every opener (bell, vwb, «?» help, timeline popovers, Settings) and `mvCloseOverlays` call it. Body menus in Pipelines are registered with `popReg`. Shortcuts stay off while the Quota modal is open; ⌘K does nothing over Settings. Test `tests/test_overlay_solo_js.py`.
 - ⚠The alarm stays only while a control inside it has focus: `openAlarm` focuses `#alarm` itself, and counting that kept the alarm under help and across every view switch.
 
+## Health strip «Unread» opened and closed the alarm in one click (`25` buildTodo `.td`)
+- Cause: the cell called `openAlarm(true)` without stopping propagation, so the `95-poll` window outside-click listener saw a click outside `#alarm` with `alarmOpen` true and closed it.
+- ⇒ The bell branch does what `#bell` does: `e.stopPropagation(); ovCloseAll('alarm'); openAlarm(true)` (`tests/test_todo_unread_alarm_js.py`).
+- ⚠Any control outside `#alarm` that opens the alarm must stop propagation, or the same click closes it.
+
 ## «Session tools» kinds left the orbit (`47m` mcpcKindStage · `47k` mcpcSize)
 - Cause: skills, agents and hooks drew on the MCP orbit; 150 items grew the stage to ~4200px at 900 and a ring said nothing about order, scope or the hook lifecycle.
 - ⇒ `mcpcKindStage` = header + the per-kind view (47o/47p/47q, looked up with `typeof`, else `mcpcKindList`); `mcpcSize` returns the fit height for kinds; orbit, `mcpcGrowH` and drag-onto-core stay MCP-only (`tests/test_mcpconn_kinds_js.py` `test_R5_*`).

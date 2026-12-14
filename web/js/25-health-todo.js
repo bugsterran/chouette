@@ -111,9 +111,10 @@ function buildTodo(){
       + (stale.dead ? '<span class=tdnote title="' + esc(TV({msg: 'Quiet for over {n} days counts as a finished discussion, not a stale one (just missing the {t} tag)', vars: {n: DEAD_D, t: '[마침]'}})) + '">'
           + TV({msg: '{n}d+ · {m} excluded', vars: {n: DEAD_D, m: stale.dead}}) + '</span>' : '')
     : '');
-  bar.querySelectorAll('.td').forEach(el => el.onclick = () => {
+  bar.querySelectorAll('.td').forEach(el => el.onclick = (e) => {
     const go = el.dataset.go;
-    if(go === 'bell') return openAlarm(true);
+    // ⚠Same as #bell: without stopPropagation the 95-poll outside-click listener closes the alarm in this same click.
+    if(go === 'bell'){ e.stopPropagation(); ovCloseAll('alarm'); return openAlarm(true); }
     if(go === 'attn'){ sesdrReveal(true); const a = document.getElementById('attn'); if(a) a.scrollIntoView({behavior:'smooth', block:'nearest'}); return; }
     if(go === 'run'){ sesdrReveal(); document.querySelector('.lside').scrollIntoView({behavior:'smooth', block:'nearest'}); return; }
     if(go === 'stale'){ todoOpen = !todoOpen; if(!todoOpen) todoAsk = false; return buildTodo(); }   // a fold drops a pending «Clear» confirm so unfolding starts clean
