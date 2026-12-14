@@ -27,6 +27,14 @@ def _sid(i):
     return "%08x-1111-2222-3333-444455556666" % (0xab000000 + i)
 
 
+def _fake_win(t, c, sid):
+    # ⚠Module-level, not a method: test_recent_merge reuses RecentList.setUp on an unrelated TestCase.
+    hw = (getattr(t, "hook", None) or {}).get(sid, 0)   # sid -> window the Stop hook reported (ctx_marks.hook_win)
+    if hw and c <= hw:
+        return hw, "hook"
+    return (1_000_000 if c > 200_000 else 200_000, "x")
+
+
 class RecentList(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="sidereus-recent-")
@@ -43,23 +51,14 @@ class RecentList(unittest.TestCase):
             "_uidx_refresh": lambda: self.refresh.__setitem__(0, self.refresh[0] + 1),
             "sessions_rows": lambda **k: fake_sessions() or self.live_snap or [],
             "sid_alive": lambda s: s in self.alive, "_wt_of": lambda cwd: None,
-            "_cwd_from_slug": lambda sl: "", "_ctx_window": self.fake_win,
+            "_cwd_from_slug": lambda sl: "", "_ctx_window": lambda m, c, key="", sid="": _fake_win(self, c, sid),
             "time": self.clock, "_recent_cache": {}, "_probe_memo": sidereus("memo").BoundedMemo(64),
         }
         for k, v in patches.items():
             self.saved[k] = getattr(R, k)
             setattr(R, k, v)
 
-    hook = {}   # sid -> window the Stop hook reported (stands in for ctx_marks.hook_win)
-
-    def fake_win(self, m, c, key="", sid=""):
-        hw = self.hook.get(sid, 0)
-        if hw and c <= hw:
-            return hw, "hook"
-        return (1_000_000 if c > 200_000 else 200_000, "x")
-
     def tearDown(self):
-        self.hook = {}
         for k, v in self.saved.items():
             setattr(R, k, v)
         shutil.rmtree(self.tmp, ignore_errors=True)
