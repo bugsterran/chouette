@@ -112,7 +112,8 @@ const at = m => { NOW = Date.parse('2026-10-12T07:' + String(m).padStart(2, '0')
 
     def test_maria_filled_once(self):
         # [R1] lit maria at half strength, [R2] earthshine maria at .3; a second init adds nothing
-        mar, esm = self.dom("(moonMariaInit(), [G['.bmmar'].kids.map(p => p.attrs['fill-opacity']), G['.bmesm'].kids.map(p => p.attrs['fill-opacity'])])")
+        # two explicit calls: the guard is checked even if the load-time call in 92e-moon.js goes away
+        mar, esm = self.dom("(moonMariaInit(), moonMariaInit(), [G['.bmmar'].kids.map(p => p.attrs['fill-opacity']), G['.bmesm'].kids.map(p => p.attrs['fill-opacity'])])")
         rows = self.js("MARIA")
         self.assertEqual(mar, ["%.2f" % (r[5] * .5) for r in rows])
         self.assertEqual(esm, ["%.2f" % (r[5] * .3) for r in rows])
