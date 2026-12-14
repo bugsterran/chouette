@@ -43,10 +43,10 @@ TI_CACHE = os.path.join(DATA_DIR, "toolidx-cache.json")
 #   base64 little-endian (int64 id hash · float64 ts · uint32 index into that row's keys); loaded line by line.
 #   4: "ev" grouped by key ({key: [[id strings], [ts]]}) · 3: `tool:` events deduped by id · 2: per-file "tools".
 #   ★10-13: v3 (one 80 MB JSON, 894k events, 80% hook runs) peaked at 489 MB in json.load; v4 see `_load_disk`.
-TI_CACHE_V = 7
+TI_CACHE_V = 8               # 8: Read of a user/project SKILL.md counts as `skill:` use; the rescan backfills 90 days
 TI_SAVE_S = 120              # at most one save per this many seconds (★10-05: a dump is 0.31 s under the lock)
 _TI_ROOT = CLAUDE_PROJECTS   # ⚠disk cache only for the real projects dir — tests patch CLAUDE_PROJECTS and get no disk I/O
-_TI_HINT = (b"mcp__", b'"Skill"', b'"Task"', b'"Agent"', b"<command-name>", b'"hook_success"', b'"hook_additional_context"', b'"failedMcpServers"')
+_TI_HINT = (b"mcp__", b'"Skill"', b"/SKILL.md", b'"Task"', b'"Agent"', b"<command-name>", b'"hook_success"', b'"hook_additional_context"', b'"failedMcpServers"')
 # Tool names for hook-matcher checks, read off the raw line (no JSON parse: most tool lines carry no _TI_HINT).
 _TOOL_RE = re.compile(rb'"type":\s?"tool_use",\s?"id":\s?"([^"]{1,80})",\s?"name":\s?"([A-Za-z0-9_.:-]{1,120})"')
 _TS_RE = re.compile(rb'"timestamp":\s?"([^"]{1,40})"')

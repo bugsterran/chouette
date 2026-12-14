@@ -17,6 +17,11 @@ TI_NAME_MAX = 120            # keys are names, not text — cap anything odd
 _ERR_RE = re.compile(r"[A-Z_]{1,24}")
 _SRV_RE = re.compile(r"[^A-Za-z0-9_-]")   # config name -> tool-name prefix form (`claude.ai X` -> `claude_ai_X`)
 _AUTH_TOOLS = frozenset(("authenticate", "complete_authentication"))   # all a connector exposes before sign-in
+# A skill also runs when an agent is told «Follow the X skill» and opens its SKILL.md with Read instead of the Skill
+# tool; without this such a skill shows zero use and looks safe to archive. Only the skill name is kept (rule 1).
+# ⚠User/project skills only (`.claude*/skills/<n>/SKILL.md`): plugin skills run through Skill, and a Read under
+#   plugins/ is usually browsing a marketplace copy. A Read to edit a skill also counts — accepted, rare.
+_SKILL_READ_RE = re.compile(r"/\.claude[^/]*/skills/([a-z0-9-]{1,60})/SKILL\.md$")
 _HOOK_TYPES = {"hook_success": "hook:", "hook_additional_context": "hookctx:"}   # ⚠one run writes both records: kept apart, not summed
 _CMD_RE = re.compile(r"<command-name>/?([^<\s]{1,120})</command-name>")
 _INF = float("inf")
@@ -256,6 +261,10 @@ def _key_of(block):
     if nm == "Skill":
         sk = inp.get("skill") or inp.get("command")
         return "skill:" + str(sk).lstrip("/") if isinstance(sk, str) and sk.strip() else ""
+    if nm == "Read":
+        fp = inp.get("file_path")
+        m = _SKILL_READ_RE.search(fp) if isinstance(fp, str) and "/plugins/" not in fp else None
+        return "skill:" + m.group(1) if m else ""
     if nm in ("Task", "Agent"):
         st = inp.get("subagent_type")
         return "agent:" + (st if isinstance(st, str) and st.strip() else "general-purpose")

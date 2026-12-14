@@ -81,7 +81,7 @@ class HookLoadTest(unittest.TestCase):
         ti._save(ti._snapshot(NOW))
         with open(ti.TI_CACHE, "rb") as f:
             raw = f.read()
-        self.assertTrue(raw.startswith(b'{"v":7}\n'))
+        self.assertTrue(raw.startswith(b'{"v":%d}\n' % ti.TI_CACHE_V))
         self.assertNotIn(MARK.encode(), raw)
 
     def test_R2_cache_round_trip(self):
