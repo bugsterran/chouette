@@ -27,6 +27,7 @@ REL_SRC = {
     "app/service.py": "from app import store\n\n\ndef find(oid):\n    return store.load(oid)\n",
     "app/store.py": "from app.models import OrderModel\n\n\ndef load(oid):\n    return OrderModel(oid)\n",
     "app/models.py": "class Model:\n    pass\n\n\nclass OrderModel(Model):\n    def __init__(self, oid):\n        self.oid = oid\n",
+    "app/Dockerfile": "FROM python:3.9-slim\nWORKDIR /app\nCOPY . /app\nCMD [\"python\", \"-m\", \"app.api\"]\n",
 }
 def _ln(f, needle):
     """1-based line of the first line of REL_SRC[f] containing `needle` (evidence lines stay true to the demo source)."""
@@ -89,24 +90,30 @@ _SEC_ITEMS = [("gitleaks", "app/store.py", 3, "generic-api-key", "high", None),
               ("osv-scanner", "pay/gateway.go", 1, "GHSA-qppj-fm5r-hxr3", "high", "golang.org/x/net"),
               ("bandit", "app/api.py", 4, "B105", "medium", None),
               ("bandit", "app/service.py", 6, "B608", "medium", None)]
+# (rule, sev, pkg, fix) — trivy-image findings on the FROM line, stored shape after sec_trivy.merge (imgs, fix)
+_IMG_ITEMS = [("CVE-2099-0001", "critical", "openssl", True), ("CVE-2099-0002", "high", "libexpat1", True),
+              ("CVE-2099-0003", "high", "zlib1g", False), ("CVE-2099-0004", "medium", "libsqlite3-0", False)]
+_IMG_AT = ("app/Dockerfile", 1)
 
 
 def _demo_checks(now):
     """Demo `checks` (same keys as arch_checks.load_checks): empty top-level shell + `security` with a short history."""
     mods, n = {}, {}
-    for t, f, _ln, _r, sev, _p in _SEC_ITEMS:
+    img = [("trivy-image",) + _IMG_AT + (r, sev, pk) for r, sev, pk, _fx in _IMG_ITEMS]
+    for t, f, _ln, _r, sev, _p in _SEC_ITEMS + img:
         mods.setdefault(f.split("/", 1)[0], zero())[sev] += 1
         n.setdefault(t, zero())[sev] += 1
+    hc = [fx for _r, sev, _p, fx in _IMG_ITEMS if sev in ("high", "critical")]   # same rule as sec_trivy fixable/waiting
     z = zero()
     tools = [{"id": "gitleaks", "rules": "default", "status": "ok", "ms": 900, "files": 64, "n": n["gitleaks"]},
              {"id": "osv-scanner", "rules": "default", "status": "ok", "ms": 2100, "files": 2, "n": n["osv-scanner"]},
              {"id": "bandit", "rules": "default", "status": "ok", "ms": 700, "files": 4, "n": n["bandit"]},
              {"id": "semgrep", "rules": "project", "status": "missing", "why": "install: brew install semgrep", "ms": 0,
               "files": 0, "n": z}]
-    # trivy rows carry counts only: no items in `top`, so the Security badge count stays the same
+    # ⚠counts come from the `top` items, or the security window header disagrees with the listed rows
     tools += [{"id": "trivy-config", "rules": "default", "status": "ok", "ms": 1300, "files": 1, "n": dict(z)},
               {"id": "trivy-image", "rules": "default", "status": "ok", "ms": 8200, "files": 0, "target": "python:3.9-slim",
-               "fixable": 3, "waiting": 2, "n": dict(z, high=2, critical=1, medium=2)},
+               "fixable": sum(hc), "waiting": len(hc) - sum(hc), "n": n["trivy-image"]},
               {"id": "trivy-image", "rules": "default", "status": "fail", "why": "docker login ghcr.io needed", "ms": 600,
                "files": 0, "target": "ghcr.io/acme/shop-worker:1.4", "fixable": 0, "waiting": 0, "n": dict(z)}]
     rules = {"bandit:B105": {"desc": "hardcoded password string", "url": "https://bandit.readthedocs.io/en/latest/plugins/b105_hardcoded_password_string.html"},
@@ -114,6 +121,8 @@ def _demo_checks(now):
     top = [dict({"tool": t, "file": f, "line": ln, "rule": r, "sev": sev, "mod": f.split("/", 1)[0],
                  "rk": t + ":" + r if t + ":" + r in rules else ""}, **({"pkg": pk} if pk else {}))
            for t, f, ln, r, sev, pk in _SEC_ITEMS]
+    top += [{"tool": "trivy-image", "file": _IMG_AT[0], "line": _IMG_AT[1], "rule": r, "sev": sev, "mod": _IMG_AT[0].split("/", 1)[0],
+             "rk": "", "pkg": pk, "imgs": 1, "fix": fx} for r, sev, pk, fx in _IMG_ITEMS]
     at = now - 3600
 
     def row(sev, f, ln, key, desc, src, status):

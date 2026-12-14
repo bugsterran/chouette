@@ -409,6 +409,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: demo_data and demo_git still drew from `random.Random` under `# nosec B311` after demo.py moved to the SHA-256 `_Seq`.
 - ⇒ `_Seq` (randint · choice · sample) lives in demo_data; demo.py and demo_git import it. Values changed, so the demo screen baseline was refreshed.
 - ⚠Never add `random` to a demo module — `tests/test_demo_data.py` `test_demo_modules_use_no_prng`.
+- ⚠Demo scanner counts (`n`, trivy-image `fixable`/`waiting`) are derived from their `top` items (`sidereus/demo_rel.py`); a count with no items makes the security window header disagree with the list (`tests/test_demo_sec_images.py`).
 
 ## A Settings pane that reads `MPSRV` stays on «Loading…» (`90b` `mpSrvLoad` · `90d` `mwMount`)
 - Cause: `mpSrvLoad` repaints only for categories in its guard (`me`/`sv`/`ft`) and `mwMount` mounts «Mailbox watch» only for `CFGCAT === 'ft'`; a pane outside them gets no repaint when the load ends.
