@@ -1,6 +1,7 @@
 // Korean for the Cmd+K «Files» group and the file history panel (40e-filehist.js).
 Object.assign(I18N.ko, {
   'File history': '파일 이력',
+  '{n} edit': '{n}회',   // singular of 06-i18n-zm-b3 '{n} edits' (Cmd+K «Files» row)
   'Open in Timeline': '타임라인에서 열기',
   'Edit history is still being read — some files may be missing': '편집 이력을 아직 읽는 중 — 일부 파일이 빠졌을 수 있습니다',
   'Only the most recently edited files are searched': '최근에 편집된 파일만 검색합니다',

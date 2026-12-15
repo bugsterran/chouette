@@ -133,6 +133,13 @@ class PaletteGroups(unittest.TestCase):
         self.assertEqual(R["kinds"][-1], "file")
         self.assertEqual(R["kinds"][:-1], R["before"])   # earlier row indices stay the same
 
+    def test_file_row_edit_count_singular(self):
+        # «1 edit», not «1 edits»; other counts stay plural.
+        R = run("R.one = cpItemRow({cpk: 'file', key: 'k', p: '/w/a.py', rel: 'a.py', proj: 'app', t: 0, n: 1}, 0, false);"
+                "R.two = cpItemRow({cpk: 'file', key: 'k', p: '/w/a.py', rel: 'a.py', proj: 'app', t: 0, n: 2}, 0, false);")
+        self.assertIn("app · 1 edit<", R["one"])
+        self.assertIn("app · 2 edits<", R["two"])
+
     def test_r5_names_escaped_and_tabs_off_hide_group(self):
         R = run("R.html = cpGroupsHtml('x', [], '').html;"
                 "TABS_OFF = JSON.stringify(['tools', 'pipe', 'struct']);"

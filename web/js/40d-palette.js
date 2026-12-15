@@ -77,7 +77,7 @@ function cpItemRow(x, i, on){
   }
   if(x.cpk === 'file'){   // 40e fhRows: repo-relative path (abs in title) · project · edit count · last edit
     return head + '<span class=cmdkp title="' + esc(x.p) + '">' + esc(x.rel) + '</span>'
-      + '<span class=cmdks>' + esc([x.proj, T('{n} edits').replace('{n}', x.n)].filter(Boolean).join(' · ')) + '</span>'
+      + '<span class=cmdks>' + esc([x.proj, (x.n === 1 ? T('{n} edit') : T('{n} edits')).replace('{n}', x.n)].filter(Boolean).join(' · ')) + '</span>'
       + '<span class=cmdkc>' + esc(x.t ? agoAt(x.t) : '') + '</span></div>';
   }
   return head + '<span class=cmdkp>' + esc(x.name) + '</span>'

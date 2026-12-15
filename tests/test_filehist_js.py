@@ -85,7 +85,7 @@ class FileHistJs(unittest.TestCase):
         self.assertIn("&lt;x&gt;.py", R["esc"])
         self.assertNotIn("<x>", R["esc"])
         self.assertIn('title="/w/a/&lt;x&gt;.py"', R["esc"])   # abs path in the title
-        self.assertIn("1 edits", R["esc"])
+        self.assertIn("1 edit<", R["esc"])
         self.assertIn("ago:1", R["esc"])
 
     def test_r2_edit_rows_fields_only(self):
