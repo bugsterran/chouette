@@ -6,6 +6,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -285,6 +286,27 @@ class DemoSlug(unittest.TestCase):
         got = demo_data._WorldPanels.session_context(mock.Mock(a=0), cwd)["memory"]["dir"]
         self.assertEqual(got, "/home/demo/.claude/projects/" + ident._slug(cwd) + "/memory")
 
+
+
+
+class SweepWorldNoAttentionImport(unittest.TestCase):
+    def test_thresholds_read_without_importing_attention(self):
+        # The sweep tool must not import sidereus.attention (its import chain runs git and makes DATA_DIR folders).
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        code = ("import sys, runpy; sys.argv = ['sweep_world.py', '--help'];\n"
+                "try:\n runpy.run_path(%r, run_name='not_main')\nexcept SystemExit: pass\n"
+                "print('sidereus.attention' in sys.modules)") % os.path.join(root, "scripts", "sweep_world.py")
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip().splitlines()[-1], "False")
+
+    def test_thresholds_match_attention(self):
+        spec = importlib.util.spec_from_file_location("sweep_world_t", os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "sweep_world.py"))
+        sw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sw)
+        att = sidereus("attention")
+        self.assertEqual((sw.ATT_DONE_S, sw.ATT_LOOP_N), (att.ATT_DONE_S, att.ATT_LOOP_N))
 
 if __name__ == "__main__":
     unittest.main()

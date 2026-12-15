@@ -13,6 +13,7 @@ Claude records are metadata only (empty text, tool input {}, empty tool_result),
 case (h) adds only the interrupt marker and usage/model. The pi file and case (g) carry obviously fake text only.
 """
 import argparse
+import ast
 import json
 import os
 import shlex
@@ -25,7 +26,25 @@ if REPO not in sys.path:
 
 from sidereus import ident  # noqa: E402  (slug rule lives in one place)
 from sidereus import plat_pi  # noqa: E402  (pi session folder rule)
-from sidereus.attention import ATT_DONE_S, ATT_LOOP_N  # noqa: E402  (thresholds case h must cross)
+
+
+def _att_consts(*names):
+    """Literal values of module-level constants in sidereus/attention.py, read with ast.
+    ⚠Importing sidereus.attention runs its import chain (git --version, DATA_DIR makedirs) inside the sweep tool."""
+    with open(os.path.join(REPO, "sidereus", "attention.py"), encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            if node.targets[0].id in names:
+                found[node.targets[0].id] = ast.literal_eval(node.value)
+    missing = [n for n in names if n not in found]
+    if missing:
+        raise RuntimeError("sidereus/attention.py lost " + ", ".join(missing))
+    return tuple(found[n] for n in names)
+
+
+ATT_DONE_S, ATT_LOOP_N = _att_consts("ATT_DONE_S", "ATT_LOOP_N")   # thresholds case h must cross
 
 ASK_SID = "5ee90000-0000-4000-8000-0000000000b1"  # leakscan: allow (synthetic)
 ASK_ID = "toolu_sweep_ask_b1"

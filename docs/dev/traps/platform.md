@@ -7,6 +7,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **Sandbox liveness: every sandbox Claude Code row reads done** (`sidereus/notes.py` `_sess_state`, `scripts/sweep_world.py` case h).
   - Cause: a row is live only with a `claude` process in its cwd (or its sid alive); the sandbox has none and Sidereus never starts one, so abort, loop, ctx95 and done (needs «wait») never reach `/api/state` attention.
   - ⇒ `tests/test_sweep_world.py` runs the real parsers with liveness stubbed; a live check of case h needs a `claude` process started in that cwd and `--now` near the current time.
+  - ⚠`sweep_world.py` reads `ATT_DONE_S`/`ATT_LOOP_N` from `sidereus/attention.py` with ast (`_att_consts`), never by import: the import chain runs `git --version` and creates DATA_DIR folders. Test `test_thresholds_read_without_importing_attention`.
   - ⚠`cc/settings.json` (case g) carries one non-Sidereus Stop hook, so «Claude Code connected» stays false in the sandbox — not a defect.
   - ⚠Never fake liveness in the builder (no pid files, no attention values): the case must stay a parser input.
 
