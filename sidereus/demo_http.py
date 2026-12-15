@@ -170,8 +170,6 @@ def demo_filehist(w, path=None):
         for f in files:
             sid = detail[f["p"]]["edits"][0]["sid"]
             by_sid[sid] = by_sid.get(sid, 0) + 1
-        recent = [dict({"p": f["p"]}, **{x: detail[f["p"]]["edits"][0][x] for x in ("sid", "sid8", "aid", "agent", "desc")})
-                  for f in files[:8]]
-        return 200, {"ok": True, "partial": False, "files": files, "by_sid": by_sid, "recent": recent}
+        return 200, {"ok": True, "partial": False, "files": files, "by_sid": by_sid}
     hit = detail.get(path)
     return (200, hit) if hit else (404, {"ok": False, "err": "not in file history"})

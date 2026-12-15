@@ -118,7 +118,6 @@ function ovCardClick(t, e){
     return;
   }
   const k = t.dataset.ovk;
-  if(k === 'rv' || k === 'fh'){ if(typeof ovCodeClick === 'function') ovCodeClick(t); return; }   // 49c «Code changes» rows
   if(k === 'attn'){
     const x = OV.attn[t.dataset.ova];
     if(!x) return;

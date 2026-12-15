@@ -1,4 +1,4 @@
-/* «Overview» tab (49-overview.js · 49b-overview-cards.js · 49c-overview-code.js): KPI strip, live sessions (most of the width), side cards. Theme tokens only. */
+/* «Overview» tab (49-overview.js · 49b-overview-cards.js): KPI strip, live sessions (most of the width), side cards. Theme tokens only. */
 html[data-mv=ov] .wrap{max-width:none}
 .ovw{display:flex;flex-direction:column;gap:12px;padding:12px 16px 24px;min-width:0}
 .ovk{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;padding:8px 12px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px;font-size:12px;color:var(--nx-t2,#a8b3c4)}
@@ -6,8 +6,8 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovkp b{font-size:18px;font-weight:600;color:var(--nx-t1,#cdcedc);font-variant-numeric:tabular-nums}
 .ovkp-need b{color:var(--nx-warn,#fad83e)}.ovkp-work b,.ovkp-subs b{color:var(--nx-info,#5899f3)}
 /* 1920: sessions | 380px side column; side cards stack top-right. ⚠grid areas, not an aside: at 1100 the cards move above/below the sessions */
-.ovg{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses need" "ses pipe" "ses sec" "ses code" "ses .";grid-template-rows:auto auto auto auto 1fr;gap:12px;align-items:start;min-width:0}
-.ovses{grid-area:ses;min-width:0}.ovneed{grid-area:need}.ovpipe{grid-area:pipe}.ovsecc{grid-area:sec}.ovcode{grid-area:code}
+.ovg{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses need" "ses pipe" "ses sec" "ses .";grid-template-rows:auto auto auto 1fr;gap:12px;align-items:start;min-width:0}
+.ovses{grid-area:ses;min-width:0}.ovneed{grid-area:need}.ovpipe{grid-area:pipe}.ovsecc{grid-area:sec}
 .ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));grid-auto-rows:var(--ovch);gap:8px}
 /* ⚠Fixed card height: header · path · model strip · run · now line · one subagent row. Cards that grew with their content made
    ragged rows; every line below is one line high (nowrap + ellipsis), and more content scrolls inside the card (R5). */
@@ -75,10 +75,10 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovw .ovsa .plnagr>.plnow{flex:1 1 0;min-width:0;padding-left:8px}   /* one row: name, then its now line (ellipsis), instead of a second line the 24px box would hide */
 /* Side cards */
 .ovcd{min-width:0;padding:8px 10px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px}
-.ovar,.ovrun,.ovsec,.ovrv,.ovfh{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;width:100%;min-width:0;padding:5px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer}
-.ovar:hover,.ovrun:hover,.ovsec:hover,.ovrv:hover,.ovfh:hover,.ovmore:hover{background:var(--nx-hover,#1b1e23)}
-.ovar:focus-visible,.ovrun:focus-visible,.ovsec:focus-visible,.ovrv:focus-visible,.ovfh:focus-visible,.ovmore:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
-.ovar b,.ovrun b,.ovsec b,.ovrv b,.ovfh b{flex:0 1 auto;min-width:0;max-width:100%;color:var(--nx-t1,#cdcedc);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovar,.ovrun,.ovsec{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;width:100%;min-width:0;padding:5px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.ovar:hover,.ovrun:hover,.ovsec:hover,.ovmore:hover{background:var(--nx-hover,#1b1e23)}
+.ovar:focus-visible,.ovrun:focus-visible,.ovsec:focus-visible,.ovmore:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+.ovar b,.ovrun b,.ovsec b{flex:0 1 auto;min-width:0;max-width:100%;color:var(--nx-t1,#cdcedc);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovar.resp{box-shadow:inset 3px 0 0 var(--nx-err,#e5484d)}
 .ovtone{flex:none;width:8px;height:8px;border-radius:50%;background:var(--nx-info,#5899f3)}
 .ovtone-err{background:var(--nx-err,#e5484d)}.ovtone-warn{background:var(--nx-warn,#fad83e)}
@@ -98,20 +98,12 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovsev-critical:not(.z) b{color:var(--nx-err,#e5484d)}.ovsev-high:not(.z) b{color:var(--nx-warn,#fad83e)}
 .ovsev.z,.ovsev.z b{color:var(--nx-t3,#8b95a5);font-weight:400}
 .ovunk{flex:1 1 auto;min-width:0;font-size:11px;color:var(--nx-t3,#8b95a5)}
-/* «Code changes» (49c): review rows on one line (project shrinks first); file rows = name · folder · age, then project · sid8 · who */
-.ovrv{flex-wrap:nowrap}
-.ovnf,.ovln{flex:none;font-size:11px;color:var(--nx-t2,#a8b3c4);white-space:nowrap}
-.ovln i{font-style:normal}.ovla{color:var(--nx-ok,#71c269)}.ovld{color:var(--nx-err,#e5484d)}
-.ovfh{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:1px}   /* ⚠the shared row rule wraps: a wrapping column sized its line to the nowrap .ovfw and spilled out of the card */
-.ovf1{display:flex;align-items:baseline;gap:6px;min-width:0}
-.ovfd{flex:0 100 auto;min-width:0;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ovfw{min-width:0;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 1440: narrower side column (sessions take 1-2 columns) */
 @media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}
-/* 1100: one session column; Needs you above the sessions, Pipelines and Security in a row after them, Code changes below */
+/* 1100: one session column; Needs you above the sessions, Pipelines and Security in a row after them */
 @media (max-width:1279px){
-  .ovg{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"need need" "ses ses" "pipe sec" "code code";grid-template-rows:auto}
+  .ovg{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"need need" "ses ses" "pipe sec";grid-template-rows:auto}
   .ovsl{grid-template-columns:minmax(0,1fr)}
 }
 /* 900: single column; the strip wraps */
-@media (max-width:999px){.ovg{grid-template-columns:minmax(0,1fr);grid-template-areas:"need" "ses" "pipe" "sec" "code"}.ovw{padding:10px}}
+@media (max-width:999px){.ovg{grid-template-columns:minmax(0,1fr);grid-template-areas:"need" "ses" "pipe" "sec"}.ovw{padding:10px}}

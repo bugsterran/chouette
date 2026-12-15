@@ -446,4 +446,4 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## A control inside the Overview head button (`49-overview.js` ovSessCard · `98-a11y`)
 - Cause: «Changes» and the focusable stage track cannot sit in the `.ovsh` button (no nested controls), but the head must still open the work log on a click anywhere.
 - ⇒ `.ovhd` wraps the button and the lines and carries the same `data-ovcwd`; it has `tabindex=-1`, because `cursor:pointer` alone makes 98-a11y mark it `role=button` around the real button. `ovClick` finds `[data-ovdiff]` first and 49b stops it before the work popup.
-- ⚠The «Recently edited» fetch is the 3000-row `/api/filehist`: Overview calls `fhLoad` at most once per 120 s whatever the result (40e refetches on every call after a failure).
+- ⚠The «N files» chip fetch is the 3000-row `/api/filehist`: Overview calls `fhLoad` at most once per 120 s whatever the result (40e refetches on every call after a failure).

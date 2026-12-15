@@ -1,6 +1,6 @@
-"""«Overview» code changes + branch (49c-overview-code.js, 49 ovSessCard, 63-overview.css): «Code changes» card (R1 Unreviewed, R2 Recently
-edited), «N files» chip (R3), branch on the path line (R4), in-card scroll (R5), «Changes» button (R6), stage track + popover (R7).
-Node harness with stubs (tests.test_overview_js); REVIEW, FHL and timers are stubbed — no live files, clock or network."""
+"""«Overview» session cards (49 ovSessCard, 49c-overview-code.js, 63-overview.css): «N files» chip + its fetch budget (R3), branch on the
+path line (R4), in-card scroll (R5), «Changes» button (R6), stage track + popover (R7), card height (R8), details (R9); no «Code changes» card.
+Node harness with stubs (tests.test_overview_js); FHL and timers are stubbed — no live files, clock or network."""
 import os
 import re
 import shutil
@@ -12,10 +12,7 @@ from tests.test_pl_now_js import run
 
 STUB2 = """
 let FHL = null, fhBusy = false, FHCALLS = 0;
-var REVIEW = null;
 function fhLoad(force){ FHCALLS++; return Promise.resolve(); }
-function fhOpen(p){ CALLS.push(['fhOpen', p]); }
-function rvOpen(cwd, sid, opener){ CALLS.push(['rvOpen', cwd, sid, !!opener]); }
 function loadDiff(cwd){ CALLS.push(['loadDiff', cwd]); }
 function sessOpenRow(cwd, sid){ CALLS.push(['sessOpenRow', cwd, sid]); }
 function openAgent(){ CALLS.push(['openAgent']); }
@@ -33,10 +30,6 @@ H2 = H + STUB2 + _src("web", "js", "49c-overview-code.js") + "\n"
 CSS = _src("web", "css", "63-overview.css")
 
 
-def code(pre):
-    return run(H2 + pre + "\nconsole.log(JSON.stringify(ovCodeHtml()));")
-
-
 def cards(rows, pre=""):
     return run(H2 + pre + "\nSESS = " + js(rows) + "; console.log(JSON.stringify(ovHtml()));")
 
@@ -45,117 +38,21 @@ def card(h, sid):
     return re.search(r'<div class="ovc[^"]*" data-ovs="sid:' + sid + r'">.*?<div class=ovsa>', h, re.S).group(0)
 
 
-def rv(i, **kw):
-    d = {"sid": "s%d" % i, "cwd": "/w/r%d" % i, "root": "/w/r%d" % i, "branch": "dev", "nf": 2, "add": 5, "del": 1, "done": False, "since": 500 + i}
-    d.update(kw)
-    return d
-
-
 FILES = [{"p": "/w/app/src/a.py", "rel": "src/a.py", "repo": "/w/app", "proj": "app", "t": 900, "n": 2},
          {"p": "/w/app/README.md", "rel": "README.md", "repo": "/w/app", "proj": "app", "t": 800, "n": 1},
          {"p": "/w/app/lib/b.py", "rel": "lib/b.py", "repo": "/w/app", "proj": "app", "t": 700, "n": 1}]
-RECENT = [{"p": "/w/app/src/a.py", "sid": "s1", "sid8": "s1", "aid": "main", "agent": "", "desc": ""},
-          {"p": "/w/app/README.md", "sid": "s2", "sid8": "s2", "aid": "ab12", "agent": "general-purpose", "desc": "Fix the docs"},
-          {"p": "/w/app/lib/b.py", "sid": "s2", "sid8": "s2", "aid": "cd34", "agent": "Explore", "desc": ""}]
 
 
 def fhl(**kw):
-    d = {"ok": True, "partial": False, "files": FILES, "recent": RECENT, "by_sid": {}}
+    d = {"ok": True, "partial": False, "files": FILES, "by_sid": {}}
     d.update(kw)
     return "FHL = " + js(d) + ";"
 
 
-def section(h, title):
-    i = h.index('<div class=ovsub>' + title)
-    j = h.find('<div class=ovsub>', i + 1)
-    return h[i:j if j > 0 else len(h)]
-
-
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class OverviewCode(unittest.TestCase):
-    # R1 ──────────────────────────────────────────────────────────────────────
-    def test_codechg_r1_pending_rows_project_files_lines_age(self):
-        h = code("REVIEW = " + js({"n": 2, "rows": [rv(1, cwd="/w/app/sub", root="/w/app", nf=3, add=12, since=500, **{"del": 0}),
-                                                     rv(2, done=True)]}) + ";")
-        u = section(h, "Unreviewed")
-        self.assertIn("<small>1</small>", u)                       # the done row is not pending
-        self.assertEqual(re.findall(r"<b>([^<]+)</b>", u), ["app"])
-        t = text(u)
-        for part in ("3 files", "+12", "−0", "at500"):
-            self.assertIn(part, t)
-        self.assertIn('class="ovcd ovcode"', h)
-        self.assertIn("Code changes", h)
-        one = text(code("REVIEW = " + js({"n": 1, "rows": [rv(1, nf=1)]}) + ";"))
-        self.assertIn("1 file", one)
-
-    def test_codechg_r1_unloaded_is_loading_not_zero(self):
-        u = section(code("REVIEW = null;"), "Unreviewed")
-        self.assertIn("Loading…", u)
-        self.assertNotIn("<small>0</small>", u)
-        self.assertNotIn("No unreviewed changes", u)
-
-    def test_codechg_r1_unk_shows_checking_not_none(self):
-        u = section(code("REVIEW = {n: 0, rows: [], unk: 2};"), "Unreviewed")
-        self.assertIn("Checking for changes…", u)
-        self.assertNotIn("No unreviewed changes", u)
-        both = section(code("REVIEW = " + js({"n": 1, "rows": [rv(1)], "unk": 1}) + ";"), "Unreviewed")
-        self.assertIn("r1", both)
-        self.assertIn("Checking for changes…", both)               # rows known, another repo still unknown
-        none = section(code("REVIEW = {n: 0, rows: []};"), "Unreviewed")
-        self.assertIn("No unreviewed changes", none)
-        self.assertNotIn("Checking", none)
-
-    def test_codechg_r1_dedupe_sid_root_cap_5_more(self):
-        rows = [rv(i) for i in range(8)] + [rv(0), rv(1, since=9)] + [rv(0, root="/w/other", cwd="/w/other")]   # same sid, second repo: its own item
-        u = section(code("REVIEW = " + js({"n": 11, "rows": rows}) + ";"), "Unreviewed")
-        self.assertIn("<small>9</small>", u)
-        self.assertEqual(len(re.findall(r"class=ovrv ", u)), 5)
-        self.assertIn("+4 more", u)
-
-    def test_codechg_r1_click_rvopen_cwd_or_root(self):
-        rows = [rv(1, cwd="/w/app/sub", root="/w/app"), rv(2, cwd="/w/app2", root="/w/app"), rv(3, cwd="/w/c", root="/w/c")]
-        out = run(H2 + "REVIEW = " + js({"n": 3, "rows": rows}) + "; ovCodeHtml();"
-                  " ovCardClick({dataset: {ovk: 'rv', ovrk: 's1\\n/w/app'}}); ovCardClick({dataset: {ovk: 'rv', ovrk: 's2\\n/w/app'}});"
-                  " ovCardClick({dataset: {ovk: 'rv', ovrk: 's3\\n/w/c'}}); ovCardClick({dataset: {ovk: 'rv', ovrk: 'nope'}});"
-                  " console.log(JSON.stringify(CALLS));")
-        self.assertEqual(out, [["rvOpen", "/w/app/sub", "s1", True], ["rvOpen", "/w/app", "s2", True], ["rvOpen", "/w/c", "s3", True]])
-
-    # R2 ──────────────────────────────────────────────────────────────────────
-    def test_codechg_r2_recent_rows_label_main_or_desc_click_fhopen(self):
-        h = section(code(fhl()), "Recently edited")
-        self.assertEqual(re.findall(r'data-ovf="([^"]+)"', h), [r["p"] for r in RECENT])   # server order and cap
-        rows = [text(m) for m in re.findall(r"<button type=button class=ovfh.*?</button>", h)]
-        self.assertEqual(rows[0], "a.pysrcat900app · s1 · main")
-        self.assertEqual(rows[1], "README.mdat800app · s2 · Fix the docs")
-        self.assertEqual(rows[2], "b.pylibat700app · s2 · Explore")             # no description: its agent type
-        out = run(H2 + "ovCardClick({dataset: {ovk: 'fh', ovf: '/w/app/src/a.py'}}); console.log(JSON.stringify(CALLS));")
-        self.assertEqual(out, [["fhOpen", "/w/app/src/a.py"]])
-
-    def test_codechg_r2_rows_ellipsis_never_overflow(self):
-        # ⚠.ovfh overrides the shared wrapping row rule to a column: it must not wrap, or the nowrap .ovfw sizes the line past the card
-        shared = re.search(r"(?m)^([^{}\n]*\.ovfh[^{}\n]*)\{([^}]*)\}", CSS)
-        self.assertIn("flex-wrap:wrap", shared.group(2))
-        own = re.search(r"(?m)^\.ovfh\{([^}]*)\}", CSS).group(1)
-        self.assertIn("flex-direction:column", own)
-        self.assertIn("flex-wrap:nowrap", own)
-        self.assertGreater(CSS.index(".ovfh{"), CSS.index(shared.group(0)))   # the override comes after the shared rule
-        for sel in (".ovfw", ".ovfd"):
-            body = re.search(r"(?m)^" + re.escape(sel) + r"\{([^}]*)\}", CSS).group(1)
-            for p in ("min-width:0", "overflow:hidden", "text-overflow:ellipsis", "white-space:nowrap"):
-                self.assertIn(p, body, sel)
-        self.assertNotRegex(CSS, r"\.ovd-todo\{[^}]*100%")              # To-do chips keep content width, not a full-width bar
-
-    def test_codechg_r2_unloaded_failed_partial_states(self):
-        self.assertIn("Loading…", section(code("FHL = null;"), "Recently edited"))
-        self.assertIn("Could not load", section(code("FHL = {ok: false};"), "Recently edited"))
-        self.assertIn("Could not load", section(code("FHL = {ok: true, files: []};"), "Recently edited"))   # reply without `recent`: unknown
-        part = section(code(fhl(partial=True, recent=[])), "Recently edited")
-        self.assertIn("Edit history is still being read", part)
-        self.assertNotIn("No edits in the last 7 days", part)
-        self.assertIn("Edit history is still being read", section(code(fhl(partial=True)), "Recently edited"))
-        self.assertIn("No edits in the last 7 days", section(code(fhl(recent=[])), "Recently edited"))
-
-    def test_codechg_r2_fetch_budget_one_get_per_120s(self):
+    # R3 ──────────────────────────────────────────────────────────────────────
+    def test_codechg_r3_fetch_budget_one_get_per_120s(self):
         out = run(H2 + "const T0 = 1000000, n = [];"
                   " ovFhPoll(T0); n.push(FHCALLS); ovFhPoll(T0 + 60000); n.push(FHCALLS);"
                   " FHL = {ok: false}; ovFhPoll(T0 + 90000); n.push(FHCALLS);"              # a failure still waits for the budget
@@ -164,7 +61,6 @@ class OverviewCode(unittest.TestCase):
                   " console.log(JSON.stringify(n));")
         self.assertEqual(out, [1, 1, 1, 1, 2, 2])
 
-    # R3 ──────────────────────────────────────────────────────────────────────
     def test_codechg_r3_chip_from_by_sid(self):
         h = cards([sess(1), sess(2), sess(3)], fhl(by_sid={"s01": 3, "s02": 1}))
         self.assertIn("<span class=ovfn", card(h, "s01"))
@@ -416,31 +312,27 @@ ovFit(BOX); const a = PROPS['--ovfit']; SL.children.length = 12; ovFit(BOX); con
         self.assertIn(">label<", h)
         self.assertNotIn(S, h)
 
-    # R1 + R2 ─────────────────────────────────────────────────────────────────
-    def test_codechg_r1_r2_grid_area_every_width(self):
-        base = re.search(r'(?m)^\.ovg\{[^}]*grid-template-areas:([^;]+);', CSS).group(1)
-        self.assertIn('"ses code"', base)
-        self.assertIn(".ovcode{grid-area:code}", CSS)
-        m1100 = re.search(r"@media \(max-width:1279px\)\{(.*?)\n\}", CSS, re.S).group(1)
-        self.assertIn('"code code"', m1100)
-        m900 = re.search(r"@media \(max-width:999px\)\{(.*)", CSS).group(1)
-        self.assertIn('"sec" "code"', m900)
-        m1440 = re.search(r"@media \(max-width:1599px\)\{(.*)", CSS).group(1)
-        self.assertNotIn("grid-template-areas", m1440)                       # 1440 keeps the 1920 areas with a narrower column
+    def test_codechg_r9_todo_chip_keeps_content_width(self):
+        self.assertNotRegex(CSS, r"\.ovd-todo\{[^}]*100%")              # To-do chips keep content width, not a full-width bar
 
-    def test_codechg_r1_r2_metadata_only_sentinel(self):
+    def test_codechg_r7_run_stage_metadata_only_sentinel(self):
         S = SECRET
-        rows = [rv(1, diff=S, body=S, msg=S, patch=S, lines=[S])]
-        rec = [dict(RECENT[1], msg=S, input=S, diff=S, prompt=S, targ=S)]
-        files = [dict(FILES[1], content=S, diff=S)]
-        h = code("REVIEW = " + js({"n": 1, "rows": rows, "files": [S]}) + ";" + fhl(recent=rec, files=files, note=S))
-        self.assertIn("Fix the docs", h)                                     # the Agent description label is allowed
-        self.assertIn("README.md", h)
-        self.assertNotIn(S, h)
         c = cards([sess(1, branch="dev", plrun=[{"name": "chg", "cur": "Design", "t0": 1, "rid": 1, "stages": {"Design": {"o": "run", "targ": S, "prompt": S}}}])],
                   fhl(by_sid={"s01": 1}))
         self.assertNotIn(S, c)
 
+    # «Code changes» card removed ─────────────────────────────────────────────
+    def test_overview_no_code_changes_card(self):
+        js_src = "".join(_src("web", "js", f) for f in ("49-overview.js", "49b-overview-cards.js", "49c-overview-code.js"))
+        for name in ("ovCodeHtml", "ovCodeClick", "ovRv", "ovcode", "REVIEW", "Code changes"):
+            self.assertNotIn(name, js_src + CSS, name)
+        for areas in re.findall(r"grid-template-areas:([^;}]+)", CSS):
+            self.assertNotRegex(areas, r"\bcode\b", areas)
+        m1440 = re.search(r"@media \(max-width:1599px\)\{(.*)", CSS).group(1)
+        self.assertNotIn("grid-template-areas", m1440)                       # 1440 keeps the 1920 areas with a narrower column
+        h = cards([sess(1)], fhl(by_sid={"s01": 1}))
+        self.assertNotIn("ovcode", h)
+        self.assertNotIn("Code changes", h)
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,8 +2,8 @@
 // ⚠Metadata only (AGENTS.md rule 1): path, sid, model, the Agent description label and now-line fields — never targ, prompts or messages.
 // ⚠Built only from existing renderers (74b tlSessNmB, 40ba sessStrip, 40b sessAgoHtml/acctChip, 48j plNow*, 48ja nowl*); no new data or API.
 // Last paint's click targets: attention rows by id, runs by key, repos by path (49b fills them); forced arch refetch times (ms).
-// rv/fhAt: 49c «Code changes» click targets and fetch time · tk: R7 stage-track popover {k, by, open, tm} | null.
-const OV = { attn: {}, runs: {}, archAt: {}, wired: false, rv: {}, fhAt: 0, tk: null };
+// fhAt: 49c file-history fetch time · tk: R7 stage-track popover {k, by, open, tm} | null.
+const OV = { attn: {}, runs: {}, archAt: {}, wired: false, fhAt: 0, tk: null };
 const OV_RUN_MAX = 5, OV_EV_MAX = 6, OV_ARCH_MAX = 6, OV_ARCH_TTL = 300;
 // Live sessions in server order, no cap. ⚠Not 48j plNowLive: its cwd+plat dedup hid a second session in the same folder; dedup by sid only.
 function ovLive(ss){
@@ -149,8 +149,7 @@ function ovSessHtml(live, loaded){
 function ovHtml(){
   const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS);
   return '<div class=ovw>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '<div class=ovg>' + ovSessHtml(live, loaded) + ovNeedHtml(loaded)
-    + (typeof FEATS === 'object' && FEATS && FEATS.pipeline === false ? '' : ovPipeHtml()) + ovSecHtml(live)
-    + (typeof ovCodeHtml === 'function' ? ovCodeHtml() : '') + '</div></div>';
+    + (typeof FEATS === 'object' && FEATS && FEATS.pipeline === false ? '' : ovPipeHtml()) + ovSecHtml(live) + '</div></div>';
 }
 // R8 shared card height: fill the visible session column when the cards take few rows, clamped to [OV_FIT_MIN, OV_FIT_MAX].
 // ⚠OV_FIT_MIN = the CSS fallback in .ovw{--ovch:var(--ovfit,152px)}. Many rows stay at the minimum and the page scrolls.

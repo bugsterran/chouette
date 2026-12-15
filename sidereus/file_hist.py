@@ -36,7 +36,6 @@ FH_TICK_BYTES = 256 << 20      # bytes read per pass; the rest waits for the nex
 FH_CHUNK = 1 << 20             # read size
 FH_MAX = 200_000               # records kept in memory; the oldest are dropped past it
 FH_LIST_MAX = 3000             # /api/filehist rows
-FH_RECENT_N = 8                # /api/filehist `recent` rows (Overview «Recently edited»)
 FH_EDITS_MAX = 500             # /api/filehist/file edit rows
 FH_DESC_MAX = 200
 FH_MODEL_MAX = 80
@@ -412,14 +411,13 @@ def _where(p, memo):
 
 
 def _who_dict(r):
-    """{sid, sid8, aid, agent, desc} of one record — the one allow-list for file_detail edits and files_list `recent`."""
+    """{sid, sid8, aid, agent, desc} of one record — the allow-list for file_detail edits."""
     _t, s, a, g, d = r[:5]
     return {"sid": s, "sid8": _sid8(s), "aid": a, "agent": "" if a == FO_MAIN else g, "desc": "" if a == FO_MAIN else d}
 
 
 def files_list(now=None):
-    """(200, {ok, partial, files: [{p, rel, repo, proj, t, n}] newest first, cut?, by_sid: {sid: distinct files},
-    recent: [{p, sid, sid8, aid, agent, desc}] (each of the newest FH_RECENT_N files' newest edit)}) — last 7 days.
+    """(200, {ok, partial, files: [{p, rel, repo, proj, t, n}] newest first, cut?, by_sid: {sid: distinct files}}) — last 7 days.
     ⚠by_sid counts every in-window record before the FH_LIST_MAX cut (a cut must not lower a session's count)."""
     now = time.time() if now is None else now
     _ensure_loaded(now)
@@ -430,23 +428,19 @@ def files_list(now=None):
         for p, lst in _FH["by_p"].items():
             win = [r for r in lst if r[0] >= cut]
             if win:
-                rows.append((max(r[0] for r in win), len(win), p, max(win, key=lambda r: r[0])))
+                rows.append((max(r[0] for r in win), len(win), p))
                 for sid in {r[1] for r in win if r[1]}:
                     by_sid[sid] = by_sid.get(sid, 0) + 1
         partial = _FH["partial"]
     rows.sort(key=lambda x: (-x[0], x[2]))
-    out = {"ok": True, "partial": partial, "files": [], "by_sid": by_sid, "recent": []}
+    out = {"ok": True, "partial": partial, "files": [], "by_sid": by_sid}
     if len(rows) > FH_LIST_MAX:
         out["cut"] = len(rows) - FH_LIST_MAX
         rows = rows[:FH_LIST_MAX]
     memo = {}
-    for t, n, p, _newest in rows:
+    for t, n, p in rows:
         rel, repo, proj = _where(p, memo)
         out["files"].append({"p": p, "rel": rel, "repo": repo, "proj": proj, "t": t, "n": n})
-    for _t, _n, p, newest in rows[:FH_RECENT_N]:
-        d = {"p": p}
-        d.update(_who_dict(newest))
-        out["recent"].append(d)
     return 200, out
 
 
