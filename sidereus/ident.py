@@ -95,9 +95,11 @@ def bin_forget(name):
 # Lives here (not live_probe) only because live_probe is at its size cap; live_probe re-exports it.
 _CLAUDE_ARGV0 = ("claude", "claude.exe")
 _CLAUDE_HELPER_ARGS = ("--bg-spare", "--bg-pty-host", "bg-pty-host")
-# One-shot CLI subcommands (`claude --help` Commands) — never a session. `attach` is kept: it is the terminal client.
+# One-shot CLI subcommands (`claude --help` Commands) — never a session.
+# ⚠`attach` is only a viewer of a background job that keeps running on its own, and its argv has the short id, not the
+#   sid: counting it lent its cwd a second live slot. Its tab is never the jump target (term.py `_bg_term` uses the spawner).
 _CLAUDE_SUBCMDS = frozenset((
-    "daemon", "accept-program", "agents", "auth", "auto-mode", "config", "doctor", "gateway", "import", "install",
+    "daemon", "accept-program", "agents", "attach", "auth", "auto-mode", "config", "doctor", "gateway", "import", "install",
     "kill", "logs", "mcp", "migrate-installer", "plugin", "plugins", "purge", "respawn", "rm", "setup-token", "stop",
     "ultrareview", "update", "upgrade"))
 

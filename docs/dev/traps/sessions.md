@@ -508,4 +508,4 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## One extra live session in a folder from a `claude <subcommand>` (`ident.is_claude_argv`)
 - Cause: the viewer's own `claude agents --json` (and any `claude mcp`/`doctor`/… run in a repo) passed as a session process; with no sid in argv it lent the folder a free path slot, so the next-newest dead transcript showed live until the next snapshot (count 9→10→9).
 - ⇒ `is_claude_argv` rejects an exact one-shot subcommand word at argv[1] (`_CLAUDE_SUBCMDS`, from `claude --help` Commands). Test `tests/test_ident_subcmd.py`.
-- ⚠Match argv[1] exactly, never a later token: `claude --model opus fix the agents list`, `-p`, `--resume`, `--bg` and `attach` (the terminal client) must still count.
+- ⚠Match argv[1] exactly, never a later token: `claude --model opus fix the agents list`, `-p`, `--resume`, and `--bg` must still count. `attach` is rejected: it only views a background job that runs on its own (argv has the short id, no sid), so counting it lent its cwd a second slot; its tab is never the jump target (`_bg_term` uses the spawner).

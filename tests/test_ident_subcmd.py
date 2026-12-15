@@ -15,13 +15,13 @@ class Subcommands(unittest.TestCase):
         for cmd in ("claude agents --json", EXE + " agents --json", r"C:\npm\claude-code\bin\claude.exe agents --json",
                     "claude mcp list", "claude doctor", "claude update", "claude plugin list", "claude auth status",
                     "claude setup-token", "claude config get", "claude install stable", "claude logs ab12",
-                    "claude stop ab12", "claude daemon run"):
+                    "claude stop ab12", "claude daemon run", "claude attach ab12", EXE + " attach \"fix tests\""):
             self.assertFalse(ident.is_claude_argv(cmd), cmd)
 
     def test_session_forms_accepted(self):
         for cmd in ("claude", EXE, "claude --resume " + SID, "claude -c", "claude --continue", "claude -p hi",
                     "claude --print summarize agents", "claude --bg", "claude --model opus fix the agents list",
-                    "claude fix the tests", "claude agentsx", "claude --agents {}", "claude attach ab12",
+                    "claude fix the tests", "claude agentsx", "claude --agents {}", "claude --model opus attach the logs",
                     EXE + " --session-id %s --fork-session --resume /p/old.jsonl" % SID):
             self.assertTrue(ident.is_claude_argv(cmd), cmd)
 
