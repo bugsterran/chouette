@@ -221,11 +221,16 @@ def _scan_buf(buf, start, end, fp, kind, who, cut, out):
         sid, cwd, since = who
         seen = {}
         lines = [x.decode("utf-8", "replace") for x in _lines(buf, start, end, b'"toolCall"')]
-        for p, ts, aid, agent in _pi_edits(lines, cwd, since):
+        for p, ts, aid, agent, lid in _pi_edits(lines, cwd, since, ids=True):
             if ts < cut or len(p) > FH_PATH_MAX:
                 continue
-            j = seen[(aid, ts, p)] = seen.get((aid, ts, p), -1) + 1   # same call twice in one line: count both
-            out.append((p, (ts, sid, aid, agent or "", "", "", cwd, _key(sid, aid, ts, p, j) if j else _key(sid, aid, ts, p))))
+            # ⚠Timestamps are whole seconds and `seen` lives for one buffer: two same-second edits of one file read in
+            # different chunks or passes got one key and the second was dropped. The line's entry id is stable across
+            # re-reads; a line with no id keeps the old (sid, aid, ts, path) key.
+            g = (lid, aid, p) if lid else (aid, ts, p)
+            j = seen[g] = seen.get(g, -1) + 1   # same call twice in one line: count both
+            base = (sid, "id", lid, aid, p) if lid else (sid, aid, ts, p)
+            out.append((p, (ts, sid, aid, agent or "", "", "", cwd, _key(*base, j) if j else _key(*base))))
         return who
     if who is None or not who[4]:
         cl = [x.decode("utf-8", "replace") for x in _lines(buf, start, end, b'"cwd"', 3)]

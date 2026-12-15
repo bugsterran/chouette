@@ -216,6 +216,28 @@ class TestRows(Base):
         self.assertEqual([(e["sid"], e["aid"], e["model"]) for e in out["edits"]], [("pisess1", "main", "")])
         self.assertNotIn(MARK, json.dumps(self.store_lines()))
 
+    def test_pi_same_second_edits_in_two_passes_both_kept(self):
+        # Two edits of one file in the same second, read by different passes: the line id keeps them apart.
+        d = os.path.join(self.pi_root, "sessions", "--r-repo--")
+        os.makedirs(d)
+        fp = os.path.join(d, "2026-01-01_pisess1.jsonl")
+
+        def line(eid, tid):
+            return json.dumps({"type": "message", "id": eid, "timestamp": utc(NOW - 40), "message": {"role": "assistant", "content": [
+                {"type": "toolCall", "id": tid, "name": "edit", "arguments": {"path": "src/p.ts", "oldText": MARK}}]}}) + "\n"
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "session", "id": "pisess1", "cwd": REPO, "timestamp": utc(NOW - 500)}) + "\n")
+            f.write(line("e1", "c1"))
+        os.utime(fp, (NOW, NOW))
+        fh.scan_pass(NOW)
+        with open(fp, "a", encoding="utf-8") as f:
+            f.write(line("e2", "c2"))
+        os.utime(fp, (NOW + 1, NOW + 1))
+        fh.scan_pass(NOW + 1)
+        fh.scan_pass(NOW + 2)   # a repeat pass adds nothing
+        _, out = fh.file_detail(os.path.join(REPO, "src", "p.ts"), NOW + 2)
+        self.assertEqual(len(out["edits"]), 2)
+
 
 class TestCommits(Base):
     def setUp(self):

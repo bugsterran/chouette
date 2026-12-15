@@ -71,10 +71,10 @@ def _edits(lines):
     return out
 
 
-def _pi_edits(lines, cwd, since=0.0):
+def _pi_edits(lines, cwd, since=0.0, ids=False):
     """[(abs path, ts, aid, agent)] of pi edit/write toolCalls (path only): aid FO_MAIN for the session's own calls, the
     `subagent` toolCallId for its children's (agent = `results[].agent`, cwd = the parent's); entries older than `since`
-    were copied by /clone or /fork."""
+    were copied by /clone or /fork. ids=True appends the line's entry `id` ("" if none) to each tuple."""
     out = []
     for ln in lines:
         if '"toolCall"' not in ln:
@@ -89,14 +89,15 @@ def _pi_edits(lines, cwd, since=0.0):
         ts = _line_ts(e, 0)
         if not ts or ts < since:
             continue
+        lid = (e.get("id") if isinstance(e.get("id"), str) else "",) if ids else ()
         for it in m.get("content") if isinstance(m.get("content"), list) else ():
             p = pi_abs_path(pi_edit_path(it), cwd)
             if p:
-                out.append((p, ts, FO_MAIN, ""))
+                out.append((p, ts, FO_MAIN, "") + lid)
         for aid, agent, pth in pi_child_edits(m):
             p = pi_abs_path(pth, cwd)
             if p:
-                out.append((p, ts, aid, agent or "agent"))
+                out.append((p, ts, aid, agent or "agent") + lid)
     return out
 
 
