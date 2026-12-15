@@ -1,0 +1,75 @@
+/* «Overview» tab (49-overview.js · 49b-overview-cards.js): KPI strip, live sessions (most of the width), side cards. Theme tokens only. */
+html[data-mv=ov] .wrap{max-width:none}
+.ovw{display:flex;flex-direction:column;gap:12px;padding:12px 16px 24px;min-width:0}
+.ovk{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;padding:8px 12px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px;font-size:12px;color:var(--nx-t2,#a8b3c4)}
+.ovkp{white-space:nowrap}
+.ovkp b{font-size:18px;font-weight:600;color:var(--nx-t1,#cdcedc);font-variant-numeric:tabular-nums}
+.ovkp-need b{color:var(--nx-warn,#fad83e)}.ovkp-work b,.ovkp-subs b{color:var(--nx-info,#5899f3)}
+/* 1920: sessions | 380px side column; side cards stack top-right. ⚠grid areas, not an aside: at 1100 the cards move above/below the sessions */
+.ovg{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses need" "ses pipe" "ses sec" "ses .";grid-template-rows:auto auto auto 1fr;gap:12px;align-items:start;min-width:0}
+.ovses{grid-area:ses;min-width:0}.ovneed{grid-area:need}.ovpipe{grid-area:pipe}.ovsecc{grid-area:sec}
+.ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));gap:8px;align-items:start}
+.ovh{display:flex;align-items:baseline;gap:6px;margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--nx-t1,#cdcedc)}
+.ovh small{font-weight:400;color:var(--nx-t3,#8b95a5)}
+.ove{padding:4px 0;font-size:12px;color:var(--nx-t3,#8b95a5)}
+/* Session card */
+.ovc{display:flex;flex-direction:column;min-width:0;padding:3px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:6px}
+.ovc.ovc-need{box-shadow:inset 3px 0 0 var(--nx-warn,#fad83e)}
+.ovsh{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0;padding:5px 8px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ovsh:hover{background:var(--nx-hover,#1b1e23)}
+.ovsh:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+.ovs1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.ovs1>b{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;max-width:100%;font-size:12px;font-weight:600;overflow:hidden}
+.ovs1>b>.tlp{min-width:3ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovst{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
+.ovst-work{color:var(--nx-info,#5899f3)}.ovst-need{color:var(--nx-warn,#fad83e);font-weight:600}
+.ovag{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}
+.ovc .ovac{flex:none;max-width:10ch;padding:0 3px;font-size:10px;color:var(--acc,var(--nx-t2,#a8b3c4));border:1px solid color-mix(in srgb,var(--acc,#8b95a5) 60%,transparent);background:color-mix(in srgb,var(--acc,#8b95a5) 16%,transparent);border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovpath{display:block;min-width:0;max-width:100%;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovs2{display:block;min-width:0;max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovs2 .sst .sst-md{font-size:11px;color:var(--nx-t2,#a8b3c4)}
+.ovs3{display:flex;min-width:0;max-width:100%;font-size:11px}
+.ovw .ovs3 .spl{max-width:none;padding:0;border:0;background:none;font-size:11px;color:var(--nx-t3,#8b95a5)}   /* sessPlChip unboxed, as in the 48j list */
+/* Now line + subagent rows: copies of the 43c/43 rules, which are scoped to the Pipelines list (.plw .plnl) */
+.ovw .plnow{display:block;flex:0 0 100%;min-width:0;max-width:100%;font-size:11px;font-weight:400;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--nx-t2,#a8b3c4)}
+.ovw .plnow-ok,.ovw .plnow-fail,.ovw .plnow-end{color:var(--nx-t3,#8b95a5)}   /* finished = muted; ✓/✗ carries the outcome (no red/green text: light-theme contrast) */
+.ovw .plnagr.tlnm{flex:none;display:flex;flex-wrap:wrap;align-items:center;width:100%;min-height:24px;padding:2px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.ovw .plnagr.tlnm>b{flex:0 1 auto;min-width:0;font-size:11.5px;font-weight:500}
+.ovw .plnagr:hover{background:var(--nx-hover,#1b1e23)}
+.ovw .plnagr:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+.ovw .plnagr .tlagd~.tlagt{display:none}
+.ovw .plnagr>.plnow{padding-left:22px}
+/* Side cards */
+.ovcd{min-width:0;padding:8px 10px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px}
+.ovar,.ovrun,.ovsec{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;width:100%;min-width:0;padding:5px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.ovar:hover,.ovrun:hover,.ovsec:hover,.ovmore:hover{background:var(--nx-hover,#1b1e23)}
+.ovar:focus-visible,.ovrun:focus-visible,.ovsec:focus-visible,.ovmore:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+.ovar b,.ovrun b,.ovsec b{flex:0 1 auto;min-width:0;max-width:100%;color:var(--nx-t1,#cdcedc);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovar.resp{box-shadow:inset 3px 0 0 var(--nx-err,#e5484d)}
+.ovtone{flex:none;width:8px;height:8px;border-radius:50%;background:var(--nx-info,#5899f3)}
+.ovtone-err{background:var(--nx-err,#e5484d)}.ovtone-warn{background:var(--nx-warn,#fad83e)}
+.ovwhy{flex:1 1 8ch;min-width:0;color:var(--nx-t2,#a8b3c4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovago{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}
+.ovmore{padding:2px 6px;background:none;border:0;border-radius:4px;font:inherit;font-size:11px;color:var(--nx-t2,#a8b3c4);text-decoration:underline dotted;cursor:pointer}
+.ovsub{margin:6px 0 2px;font-size:11px;color:var(--nx-t3,#8b95a5)}
+.ovsub:first-of-type{margin-top:0}
+.ovstg{flex:0 1 auto;min-width:0;color:var(--nx-info,#5899f3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovpj{flex:0 1 auto;min-width:0;margin-left:auto;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovv{flex:none;padding:0 5px;border:1px solid currentColor;border-radius:3px;font-size:10.5px;font-weight:700;line-height:15px}
+.ovv-pass{color:var(--nx-ok,#71c269)}.ovv-fail{color:var(--nx-err,#e5484d)}.ovv-stop,.ovv-unknown{color:var(--nx-t3,#8b95a5)}
+.ovw .ovrun .plev{flex:0 0 100%;min-width:0;padding-left:2px;font-size:11px;font-weight:600;color:var(--nx-ok,#71c269);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovw .ovrun .plev.plevng{color:var(--nx-err,#e5484d)}
+.ovsev{flex:none;font-size:11px;color:var(--nx-t2,#a8b3c4)}
+.ovsev b{font-weight:700;color:var(--nx-t1,#cdcedc)}
+.ovsev-critical:not(.z) b{color:var(--nx-err,#e5484d)}.ovsev-high:not(.z) b{color:var(--nx-warn,#fad83e)}
+.ovsev.z,.ovsev.z b{color:var(--nx-t3,#8b95a5);font-weight:400}
+.ovunk{flex:1 1 auto;min-width:0;font-size:11px;color:var(--nx-t3,#8b95a5)}
+/* 1440: narrower side column (sessions take 1-2 columns) */
+@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}
+/* 1100: one session column; Needs you above the sessions, Pipelines and Security in a row after them */
+@media (max-width:1279px){
+  .ovg{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"need need" "ses ses" "pipe sec";grid-template-rows:auto}
+  .ovsl{grid-template-columns:minmax(0,1fr)}
+}
+/* 900: single column; the strip wraps */
+@media (max-width:999px){.ovg{grid-template-columns:minmax(0,1fr);grid-template-areas:"need" "ses" "pipe" "sec"}.ovw{padding:10px}}

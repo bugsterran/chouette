@@ -31,6 +31,7 @@ function featsApply(f){
   try{ buildMv(); }catch(e){ softErr('featsMv', e); }   // an off current tab falls back to Timeline there
   if(mainView === 'pipe') try{ plPaint(); }catch(e){ softErr('featsPipe', e); }
   if(mainView === 'tools') try{ tlPaint(); }catch(e){ softErr('featsTools', e); }   // the Tools list reads FEATS.harness (47 harness rows)
+  if(mainView === 'ov' && typeof ovPaint === 'function') try{ ovPaint(); }catch(e){ softErr('featsOv', e); }   // Overview hides its Pipelines card when pipeline is off
   try{ paintCfg(); }catch(e){ softErr('featsCfg', e); }   // no-op while Settings is closed
 }
 // Reconnected: a shown Timeline error note (tlErr, 70) would otherwise wait for tlAuto, or forever under «Manual».
@@ -147,6 +148,7 @@ async function poll(first){
     }
     pollChatFeed(fresh);
     refreshReceipts(); if(mainView === 'chat') buildPeople(); buildSessions(); buildTodo();   // Read state, participants, sessions and top bar in the same poll
+    if(mainView === 'ov' && typeof ovPaint === 'function') try{ ovPaint(); }catch(e){ softErr('ovPaint', e); }   // 49-overview.js: same state as the session list; unchanged HTML keeps the DOM
     try { brWtTick(s.wtOrder); } catch(e){ softErr('brWtTick', e); }
     loadWku();                       // Weekly tokens — has its own 5-min interval, so not called every poll
     if(agentTid) refreshAgent();      // The open agent modal on the same cycle too (see comment below)

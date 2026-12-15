@@ -198,12 +198,12 @@ function TN(s){
   // sidereus/burn_scan.py _slug_name placeholders stay Korean on the wire (stored group key); translated only here.
   return (s === '백그라운드 작업' || s === '임시(스크래치패드)' || s === '홈' || /^기타 \d+개$/.test(s)) ? srvEn(s) : s;
 }
-// Pipelines-first: nothing saved / invalid / old 'work' (now a modal) lands on Pipelines; Timeline only if pipe was feature-off.
+// Overview-first: nothing saved / invalid / old 'work' (now a modal) lands on Overview (no feature flag, so never in mbTabsOff).
 // ⚠mbTabsOff = tabs whose feature was off at the last poll (92 buildMv); without it a remembered tab calls its 404 route.
 // mvToolsMoved = 'tools'|'conn' when an old Tokens or Pipelines › Tools/Connections state was found (tab redirected to Tools unless a URL hash picked one)
 // (read by 47a TLVIEW; 46 then deletes the Tokens key, 48 rewrites the Pipelines key to 'pipe').
 let mvToolsMoved = '';
-let mainView = (() => { try { const off = JSON.parse(UIS.mbTabsOff || '[]'), ok = v => !(Array.isArray(off) && off.includes(v)) && (v === 'chat' || v === 'time'
+let mainView = (() => { try { const off = JSON.parse(UIS.mbTabsOff || '[]'), ok = v => !(Array.isArray(off) && off.includes(v)) && (v === 'ov' || v === 'chat' || v === 'time'
                                       || v === 'token' || v === 'struct'
                                       || v === 'br' || v === 'hist' || v === 'retro' || v === 'pipe' || v === 'tools');
                               // «Preferences» mbStartView: a tab key wins; 'last'/unset reopens mbMainView.
@@ -213,14 +213,14 @@ let mainView = (() => { try { const off = JSON.parse(UIS.mbTabsOff || '[]'), ok 
                               const h = (typeof mvHashKey !== 'function' || typeof ISPOP === 'undefined' || ISPOP || ISWP || ISBP) ? null : mvHashKey(location.hash);
                               const o = tabOwn('mbMainView'), s = UIS.mbStartView, v = ok(h) ? h : ok(o) ? o : ok(s) ? s : UIS.mbMainView;
                               // ⚠'fail' (tab removed 2026-09-23, now alerts) is not listed -> default tab.
-                              const r = ok(v) ? v : ok('pipe') ? 'pipe' : 'time', tk = UIS['sidereus.tkview'], pv = UIS['sidereus.plview'];   // ⚠property access: tests stub UIS as a plain object
+                              const r = ok(v) ? v : 'ov', tk = UIS['sidereus.tkview'], pv = UIS['sidereus.plview'];   // ⚠property access: tests stub UIS as a plain object
                               const mv = r === 'token' ? tk : r === 'pipe' ? pv : '';
                               // ⚠A typed hash still wins: the old sub-view only migrates to 47a TLVIEW, the tab stays the hash's.
                               if((mv === 'tools' || mv === 'conn') && ok('tools')){
                                 mvToolsMoved = mv; if(ok(h)) return r;
                                 if(typeof tabSet === 'function') tabSet('mbMainView', 'tools'); return 'tools'; }
                               return r; }
-                        catch(e){ return 'pipe'; } })();
+                        catch(e){ return 'ov'; } })();
 if(document.documentElement) document.documentElement.dataset.mv = mainView;   // same hook setMainView keeps current (75-structure.css)
 let place='all';                // 'all' | 'dm' | 'room:<name>'
 let filter='all', q='';

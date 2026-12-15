@@ -421,3 +421,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ Any new pane that renders `MPSRV` data is added to both checks (`tests/test_settings_ft_pane_js.py`).
 - ⚠Do not render it as empty on a null `MPSRV`: show «Loading…» or the error line.
 - ⚠«Preferences» must fit 1920×900 without scrolling (★live 12-15, two accounts: ko 687 vs 666 px with the file path on its own line; en 680 vs 654 with the «Account» row stacked; after both fixes content ends at ko 616/666, en 633/654). The path stays on the intro's tooltip (`tests/test_settings_js.py` `test_pref_pane_slim`) and «Account» stays inline until «Per account» is on; en has ~5 px left, so measure the live pane before adding a row.
+
+## Overview is tab 1, so every shortcut digit shifted (`90b` MP_TABS · `98-a11y` · `92` buildMv kbN)
+- Cause: the shortcut digit is the rail position; Overview at index 0 moved Pipelines to 2 and made the stock row 10 tabs.
+- ⇒ Digit 0 opens the 10th tab and the tab tooltip names it; `mpOrder` puts a missing stock-first key first, so orders saved before Overview get it at the top, the rest unchanged (`tests/test_overview_tab_js.py`).
+- ⚠An 11th tab gets no digit: add it after 'chat' or drop a tab, and update the «1–N» help label.
+- ⚠Overview has no `TAB_FEAT` entry and is the empty-storage default; 'time' stays the feature-off fallback and the unhideable tab.
+
+## Overview stayed blank after a tab round trip (`49-overview.js` ovPaint · `08` setHtml `_sh`)
+- Cause: other tabs write `#feed.innerHTML` without clearing `setHtml`'s `_sh`, so after ov -> token -> ov an unchanged Overview was skipped and the old tab stayed on screen.
+- ⇒ `ovPaint` drops `_sh` when `#feed` no longer starts with `.ovw`.
+- ⚠Any view that paints `#feed` through `setHtml` needs the same check; skip-on-same is only safe while the node still holds that view.

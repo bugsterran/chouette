@@ -14,7 +14,7 @@ import time
 
 # ⚠Fixtures, helpers and the tab payload builders (_WorldPanels) live in sidereus/demo_data.py; re-exported here
 from sidereus.demo_data import (CP_ROW, CU_ROW, CX, CX_ROW, DEMO_RSN, DEMO_TODO, GEM_ROW, H, MSG_FIRST, MSG_RANGE_MAX, hooks_connect_dry, REPOS, SEED,  # noqa: F401
-                             _WorldPanels, _hex, _iso, _local_iso, _uuid)
+                             _WorldPanels, _hex, _iso, _local_iso, _uuid, demo_now)
 from sidereus.demo_data import _Seq   # defined there so demo_data/demo_git draw from the same hash stream
 from sidereus.demo_git import _WorldGit   # branch tab + rail payloads (split out of demo_data)
 from sidereus.demo_retro import _WorldRetro   # retro tab payload (split out of demo_data)
@@ -377,6 +377,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                 "model": s["model"], "win": s["win"], "winSrc": "model", "winN": 0,
                 **({"cmpEta": DEMO_ETA[s["k"]]} if s["k"] in DEMO_ETA else {}),   # compact_eta.row_eta shape
                 **({"rsn": DEMO_RSN[s["k"]]} if s["k"] in DEMO_RSN else {}),   # present-only reasoning strip key
+                **demo_now(s["k"], s["cwd"], run_subs, a),   # now_marks.row_now keys (present-only)
                 "git": {"web": "~4", "cart": "~2", "inv": "~1"}.get(s["k"], ""), "wreck": CART_WRECK if s["k"] == "cart" else 0,
                 **({"bgIdle": CART_BG_IDLE} if s["k"] == "cart" else {}),   # sessions.py shape: one shell quiet 25 min
                 **({"bgLong": CART_BG_LONG} if s["k"] == "cart" else {}),

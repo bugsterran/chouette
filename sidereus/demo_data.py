@@ -92,6 +92,27 @@ DEMO_RSN = {"web": {"effort": "high", "think": True, "min": 38}, "cart": {"effor
             "bill": {"think": True, "min": 152}, "inv": {"effort": "high", "think": True, "min": 131},
             "search": {"effort": "low", "min": 12},
             "gm": {"think": True, "min": 41}, "pi": {"effort": "high", "think": True, "min": 96}, "cx": {"effort": "medium", "min": 27}}
+# Now-line records (now_marks.row_now: `nowl` while busy, `nowa` {aid: rec}; rec = {k, n, g, t0[, t1, ok]}), cc rows only.
+# Main line per session key (web is busy on its Agent call); subagent lines keyed by the running sub's desc minus its tag.
+# ⚠g = file path or a Bash `description` only, never a command (rule 1); seconds before the anchor, no rng.
+DEMO_NOWL = {"web": ("agent", "Agent", "", 38 * 60, None)}
+DEMO_NOWA = {"Checkout form validation": ("edit", "Edit", "/" + _DEMO_TARG["Edit"], 95, (88, 1)),
+             "Find address field usages": ("tool", "Grep", "", 20, None),
+             "Index builder for API pages": ("bash", "Bash", "Build the API search index", 32 * 60, None)}
+
+
+def _now_rec(spec, cwd, a):
+    k, n, g, t0, end = spec
+    rec = {"k": k, "n": n, "g": cwd + g if g.startswith("/") else g, "t0": a - t0}
+    return dict(rec, t1=a - end[0], ok=end[1]) if end else rec
+
+
+def demo_now(k, cwd, run_subs, a):
+    """Row keys `nowl`/`nowa` for one demo session; absent when it has no record (same as row_now)."""
+    out = {"nowl": _now_rec(DEMO_NOWL[k], cwd, a)} if k in DEMO_NOWL else {}
+    subs = {x["aid"]: _now_rec(DEMO_NOWA[d], cwd, a) for x, d in ((x, x["desc"].split("] ")[-1]) for x in run_subs)
+            if d in DEMO_NOWA}
+    return dict(out, nowa=subs) if subs else out
 # Demo GET /api/hooks/connect rows (hook_connect.listing() shape): Cursor/Copilot hooks missing, pi connected.
 HOOKS_CONNECT = [
     {"plat": "cursor", "name": "Cursor", "state": "missing", "file": "~/.cursor/hooks.json", "can": True, "why": "", "approve": ""},

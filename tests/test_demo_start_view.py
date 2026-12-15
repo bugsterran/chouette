@@ -1,4 +1,4 @@
-"""`--demo` opens on Pipelines: ui_prefs.memory_only(seed) seeds the in-memory prefs; the real viewer keeps its file.
+"""`--demo` opens on Overview: ui_prefs.memory_only(seed) seeds the in-memory prefs; the real viewer keeps its file.
 
 ⚠ui_prefs.PATH points at a temp file — the live ui-prefs.json is never read or written.
 """
@@ -37,14 +37,14 @@ class DemoStartView(unittest.TestCase):
         self.assertIsNone(U.load())                    # real viewer: no file -> migration signal, no seed
         self.assertFalse(os.path.exists(self.path))
 
-    def test_demo_main_seeds_pipelines(self):
+    def test_demo_main_seeds_overview(self):
         seen = []
         with mock.patch.object(cs, "argv", ["chat_server.py", "--demo", "--no-open"]), \
                 mock.patch.object(cs, "ui_prefs_memory_only", lambda seed=None: seen.append(seed)), \
                 mock.patch.object(cs, "pl_reqs_memory_only", lambda: None), \
                 mock.patch.object(DEMO, "serve", lambda *a: None):
             cs.main()
-        self.assertEqual(seen, [{"mbMainView": "pipe"}])
+        self.assertEqual(seen, [{"mbMainView": "ov"}])
 
 
 if __name__ == "__main__":

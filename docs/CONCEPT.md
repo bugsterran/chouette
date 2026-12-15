@@ -34,7 +34,7 @@ Where it aims:
 - A control view that doesn't miss what needs you. «Attention» ranks sessions from several vendors in one list by how much they block you (approval pending, then an open question, then the rest); tests in the full check keep blocked and asking sessions in the list and at the top. A click brings that session's terminal tab forward, and instructions go through the mailbox.
 - One view over terminal CLIs. Claude Code reads from its transcripts; Codex CLI and Gemini CLI report through hooks. Cursor and other CLIs can use the same hook, not yet verified.
 
-Shipped: the viewer opens on Pipelines (live sessions and subagents with a live now line each, beside the run canvas, stage result with gate evidence); look-back is the work log and ⌘K file history; Timeline is a secondary visual view.
+Shipped: the viewer opens on Overview (every live session and subagent with its now line, beside what needs a person, pipeline runs with gate evidence and security checks); Pipelines keeps the run canvas and stage results; look-back is the work log and ⌘K file history; Timeline is a secondary visual view.
 
 Next (planned):
 - Cursor and other hook-reporting CLIs verified on a real install.

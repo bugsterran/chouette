@@ -26,7 +26,7 @@ function ctx(init, ss){
 const mv = (init, ss) => { const c = ctx(init, ss); vm.runInContext(TABF + '\n' + js('05-i18n.js') + ';this.MV = mainView;', c); return c.MV; };
 R.mv = [mv({}), mv({mbMainView: 'chat'}), mv({mbMainView: 'chat', mbStartView: 'last'}), mv({mbMainView: 'chat', mbStartView: 'token'}),
         mv({mbMainView: 'br', mbStartView: 'bogus'}), mv({mbStartView: 'fail'})];
-// R1: no saved tab -> Pipelines; 'time' only when pipe was feature-off at the last poll; a saved tab still wins
+// R1: no saved tab -> Overview (never feature-off); a saved tab still wins
 R.mvOff = [mv({mbTabsOff: '["pipe"]'}), mv({mbMainView: 'work', mbTabsOff: '["pipe"]'}), mv({mbMainView: 'work'}), mv({mbTabsOff: '{bad'}),
            mv({mbMainView: 'time'}), mv({mbMainView: 'time', mbTabsOff: '["pipe"]'})];
 // per tab: this tab's own view beats mbStartView and the shared last view; a bogus one falls through
@@ -45,7 +45,7 @@ c.UIS.setItem('mbTabs', JSON.stringify({order: ['chat', 'pipe', 'time', 'struct'
 R.tabs3 = X.mpTabs();
 R.hideTime = X.mpOrderAct(X.mpOrder(null, X.MP_TABS, 'time'), X.MP_TABS, 'time', 'time', 'hide');
 R.up = X.mpOrderAct(X.mpOrder(null, X.MP_TABS, 'time'), X.MP_TABS, 'time', 'time', 'up');
-R.upTop = X.mpOrderAct(X.mpOrder(null, X.MP_TABS, 'time'), X.MP_TABS, 'time', 'pipe', 'up');
+R.upTop = X.mpOrderAct(X.mpOrder(null, X.MP_TABS, 'time'), X.MP_TABS, 'time', 'ov', 'up');
 R.allHidden = X.mpOrder({hide: X.MP_TABS}, X.MP_TABS, null);
 R.stock = [X.mpStock(X.mpOrder(null, X.MP_TABS, 'time'), X.MP_TABS), X.mpStock(R.up, X.MP_TABS)];
 R.parse = [X.mpParse('300', 300), X.mpParse('abc', 300)[0], X.mpParse('[["2026-09-01", 5]]', []), X.mpParse('[', [])[0], X.mpParse(' me ', 'x')];
@@ -123,7 +123,7 @@ A.mpma(''); R.maClr = c.UIS.getItem('mbMainAcct'); R.maRd = c.RD;
 R.omRow = vm.runInContext('mpMainAcctRow()', c); R.omAct = 'mpom' in A;
 """
 
-TABS = ['pipe', 'time', 'struct', 'tools', 'br', 'token', 'hist', 'retro', 'chat']
+TABS = ['ov', 'pipe', 'time', 'struct', 'tools', 'br', 'token', 'hist', 'retro', 'chat']
 
 # R4: server setting via the shared uiConfirm; Cancel/Esc = old false branch, nothing posted before it resolves.
 SRV = i18n_prelude("'en'", ("T", "KE", "TE")) + r"""
@@ -268,34 +268,34 @@ class MyPref(unittest.TestCase):
         cls.R = json.loads(r.stdout)
 
     def test_start_view_last_default(self):
-        # R1: an empty / invalid start lands on Pipelines
-        self.assertEqual(self.R["mv"], ["pipe", "chat", "chat", "token", "br", "pipe"])
+        # R1: an empty / invalid start lands on Overview
+        self.assertEqual(self.R["mv"], ["ov", "chat", "chat", "token", "br", "ov"])
         self.assertEqual(self.R["start"], ["last", "last", "retro", "last", "last"])
         self.assertEqual(self.R["mvTab"], ["struct", "chat"])
 
-    def test_default_falls_back_to_time_when_pipe_off(self):
-        # R1: pipe feature-off at the last poll -> Timeline; a saved tab still wins over the default.
-        self.assertEqual(self.R["mvOff"], ["time", "time", "pipe", "pipe", "time", "time"])
+    def test_default_ignores_pipe_off(self):
+        # R1: Overview has no feature flag, so pipe feature-off no longer moves the default; a saved tab still wins.
+        self.assertEqual(self.R["mvOff"], ["ov", "ov", "ov", "ov", "time", "time"])
 
-    def test_stock_order_pipe_first(self):
-        # R4: Timeline sits after Pipelines in the stock tab order.
-        self.assertEqual(TABS[:2], ["pipe", "time"])
+    def test_stock_order_ov_first(self):
+        # R1: Overview first, then Pipelines and Timeline in the stock tab order.
+        self.assertEqual(TABS[:3], ["ov", "pipe", "time"])
 
     def test_tabs_normalise(self):
         self.assertEqual(self.R["tabs0"], {"order": TABS, "hide": []})
-        self.assertEqual(self.R["tabs1"]["order"], ["retro", "chat", "pipe", "time", "struct", "tools", "br", "token", "hist"])
+        self.assertEqual(self.R["tabs1"]["order"], ["ov", "retro", "chat", "pipe", "time", "struct", "tools", "br", "token", "hist"])
         self.assertEqual(self.R["tabs1"]["hide"], ["chat"])     # 'time' dropped, unknown/dupes dropped
         self.assertEqual(self.R["tabs2"], {"order": TABS, "hide": []})
 
     def test_r1_old_saved_order_gets_tools_below_structure(self):
         # Prefs saved before the Tools tab keep their order and hidden tabs; Tools goes after its stock predecessor and is shown
-        self.assertEqual(self.R["tabs3"], {"order": ["chat", "pipe", "time", "struct", "tools", "br", "token", "hist", "retro"], "hide": ["retro"]})
+        self.assertEqual(self.R["tabs3"], {"order": ["ov", "chat", "pipe", "time", "struct", "tools", "br", "token", "hist", "retro"], "hide": ["retro"]})
 
     def test_time_unhideable(self):
         self.assertEqual(self.R["hideTime"]["hide"], [])
 
     def test_order_move_and_stock(self):
-        self.assertEqual(self.R["up"]["order"], ["time", "pipe"] + TABS[2:])
+        self.assertEqual(self.R["up"]["order"], ["ov", "time", "pipe"] + TABS[3:])
         self.assertEqual(self.R["upTop"]["order"], TABS)
         self.assertEqual(self.R["allHidden"]["hide"], [])
         self.assertEqual(self.R["stock"], [True, False])

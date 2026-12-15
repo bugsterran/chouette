@@ -72,14 +72,15 @@ function a11yRestore(){
   a11yOne(el);                                     // in case this pass skipped it
   if(a11yTracked(el)) el.focus({preventScroll: true});
 }
-// ★2026-09-28 UX audit: global shortcuts — 1–N tabs (current order) · / search palette (same as ⌘K) · s sessions · ? help.
+// ★2026-09-28 UX audit: global shortcuts — 1–N tabs (current order; 0 = the 10th tab) · / search palette (same as ⌘K) · s sessions · ? help.
 //   ⚠Ignored while typing (input/textarea/select/contenteditable), during IME composition and with Cmd/Ctrl/Alt.
 //   ⚠'1–N' is filled in at open time from the visible tab count — a fixed '1–7' went stale when an 8th tab was added.
 //   ⌘K is listed although it is handled in 40-sessions.js (the session palette).
 const KB_KEYS = [['1–N', 'Switch tabs (in the order shown)'], ['/', 'Open the search palette'], ['s', 'Open/close the sessions panel'],
                  ['⌘K / Ctrl+K', 'Find sessions, pipelines, tools and projects'], ['⌘B / Ctrl+B', 'Expand/collapse the sidebar'], ['?', 'Shortcut help'], ['Esc', 'Close']];
 function kbKeyLab(k){
-  return k === '1–N' ? '1–' + Math.max(1, Math.min(9, document.querySelectorAll('#mvw .mvb').length)) : k;
+  const n = document.querySelectorAll('#mvw .mvb').length;
+  return k === '1–N' ? (n >= 10 ? '1–9, 0' : '1–' + Math.max(1, n)) : k;
 }
 function kbTyping(t){
   return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')));
@@ -110,7 +111,7 @@ function kbKey(e){
   const c = e.code || '';
   if(c === 'KeyS') return e.shiftKey ? 'S' : 's';
   if(c === 'Slash') return e.shiftKey ? '?' : '/';
-  const d = /^Digit([1-9])$/.exec(c);
+  const d = /^Digit([0-9])$/.exec(c);
   return d ? d[1] : k;
 }
 document.addEventListener('keydown', e => {
@@ -121,12 +122,13 @@ document.addEventListener('keydown', e => {
   const k = kbKey(e);
   if(k === '?'){ e.preventDefault(); if(popIsOpen('kbhelp')) kbHelpClose(true); else kbHelpOpen(); return; }
   if(e.repeat) return;
-  if(/^[1-9]$/.test(k)){
+  const tabN = n => {
     if(popIsOpen('kbhelp')) return;                  // help is on top — digits must not switch the tab behind it
-    const b = document.querySelectorAll('#mvw .mvb')[+k - 1];
+    const b = document.querySelectorAll('#mvw .mvb')[n - 1];
     if(b){ e.preventDefault(); setMainView(b.dataset.mv); }
-    return;
-  }
+  };
+  if(k === '0'){ tabN(10); return; }   // ⚠Overview made the stock row 10 tabs: 0 reaches the 10th (chat)
+  if(/^[1-9]$/.test(k)){ tabN(+k); return; }
   // ⚠229 is checked here only: a global guard would drop `s`/digits typed with the Korean IME on (kbKey falls back to e.code).
   if(k === '/'){ if(e.keyCode !== 229 && !cpOn && typeof cpOpen === 'function'){ e.preventDefault(); kbHelpYield(); cpOpen(); } return; }
   if(k === 's' || k === 'S'){ const b = document.getElementById('sesb'); if(b && b.offsetParent !== null){ e.preventDefault(); kbHelpYield(); b.click(); } }

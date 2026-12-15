@@ -15,7 +15,7 @@ def _src(name):
         return f.read()
 
 
-TABS = ["pipe", "struct", "time", "chat", "br", "token", "hist", "retro", "tools"]
+TABS = ["ov", "pipe", "struct", "time", "chat", "br", "token", "hist", "retro", "tools"]
 
 
 def run(body):
@@ -56,7 +56,7 @@ class MainViewHash(unittest.TestCase):
         self.assertEqual(boot("", own={"mbMainView": "chat"}, ui={"mbStartView": "time"}), "chat")
         self.assertEqual(boot("", ui={"mbStartView": "br", "mbMainView": "time"}), "br")
         self.assertEqual(boot("", ui={"mbMainView": "hist"}), "hist")
-        self.assertEqual(boot("#nope"), "pipe")
+        self.assertEqual(boot("#nope"), "ov")
 
     def test_feature_off_tab_refused_from_hash(self):
         self.assertEqual(boot("#insights", own={"mbMainView": "chat"}, ui={"mbTabsOff": '["retro"]'}), "chat")
@@ -116,11 +116,11 @@ class MainViewHash(unittest.TestCase):
         """Tools sits right below Structure (both read a repo's setup); shortcut digit = rail position (92 buildMv kbN)."""
         mp = _src("90b-mypref.js")
         tabs = json.loads(re.search(r"^const MP_TABS = (\[[^\]]*\]);", mp, re.M).group(1).replace("'", '"'))
-        self.assertEqual(tabs, ["pipe", "time", "struct", "tools", "br", "token", "hist", "retro", "chat"])
+        self.assertEqual(tabs, ["ov", "pipe", "time", "struct", "tools", "br", "token", "hist", "retro", "chat"])
         mv = _src("92-mainview-tabs.js")
         self.assertNotRegex(re.search(r"^const TAB_FEAT = .*$", mv, re.M).group(0), r"tools")   # reachable with Pipelines off
         self.assertIn("tools: T('Tools')", mv)
-        self.assertIn("|| v === 'tools') ? v : 'time'", mv)
+        self.assertIn("|| v === 'tools') ? v : 'time'", mv)   # unknown stays Timeline (the unhideable fallback)
 
     def test_sync_uses_replace_state_and_skips_popups(self):
         tpl = ("let mainView = 'br'; const ISPOP = %s, ISWP = false, ISBP = false, calls = [];\n"

@@ -170,6 +170,7 @@ class HandledRowClosesDrawer(unittest.TestCase):
             self.assertIsNotNone(m, act)
             self.assertIn("if(sesdrAttn) sesdrOpen(false, false)", m.group(0), act)
         # only the Attention chip paths mark the opener; «Sessions» and other jumps do not
-        self.assertEqual(len(re.findall(r"sesdrReveal\(true\)", src)), 2)
+        # third caller: the Overview «Needs you» card «+N more» (49b ovCardClick), which opens the same Attention list
+        self.assertEqual(len(re.findall(r"sesdrReveal\(true\)", src)), 3)
         self.assertIn("sesdrAttn = false;", src)
         self.assertRegex(src, r"function sesdrOpen\(open, focus\)\{\n  if\(SESPIN")

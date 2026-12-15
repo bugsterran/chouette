@@ -1,8 +1,8 @@
 // «Preferences» settings category (90-settings.js cfgPaneMe): server prefs via /api/prefs; UIS screen prefs render in «Display» (mpDispRows).
 // ⚠Empty storage must reproduce the stock screen byte for byte: every normaliser returns the built-in default for missing/bad input.
-const MP_TABS = ['pipe', 'time', 'struct', 'tools', 'br', 'token', 'hist', 'retro', 'chat'];   // stock tab order (92-mainview-tabs.js buildMv); a saved mbTabs order still wins
-// ⚠'tools' sits at index 3, right below Structure (both read a repo's setup); the shortcut digit is the rail position,
-// so any new tab is appended after 'chat' — inserting one earlier would renumber every tab after it.
+const MP_TABS = ['ov', 'pipe', 'time', 'struct', 'tools', 'br', 'token', 'hist', 'retro', 'chat'];   // stock tab order (92-mainview-tabs.js buildMv); a saved mbTabs order still wins
+// ⚠The shortcut digit is the rail position: Overview at index 0 shifted every stock tab by one (Pipelines = 2, chat = 0, the 10th);
+// add later tabs after 'chat' unless the shift is intended, and an 11th tab gets no digit (98-a11y.js).
 function mpJson(k){ try{ return JSON.parse(UIS.getItem(k) || 'null'); }catch(e){ return null; } }
 function mpPut(k, v){ try{ if(v == null) UIS.removeItem(k); else UIS.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; }catch(e){ return false; } }
 // mbStartView: 'last' (default = reopen the last tab) or one tab key.
@@ -13,8 +13,11 @@ function mpOrder(raw, all, lock){
   const order = (Array.isArray(o.order) ? o.order : []).filter((k, i, a) => all.includes(k) && a.indexOf(k) === i);
   // A key missing from a saved order (a tab added after it was saved) goes right after its stock predecessor, not last,
   // so a new tab lands where the stock layout puts it without discarding the saved order; with no predecessor saved it goes last.
-  all.forEach((k, i) => { if(order.includes(k)) return; let j = i - 1; while(j >= 0 && !order.includes(all[j])) j--;
+  // ⚠A missing stock-first key (Overview in orders saved before it) goes first, not last, and is no predecessor for the rest.
+  const lead = order.includes(all[0]) ? null : all[0];
+  all.forEach((k, i) => { if(!i || order.includes(k)) return; let j = i - 1; while(j >= 0 && !order.includes(all[j])) j--;
     if(j < 0) order.push(k); else order.splice(order.indexOf(all[j]) + 1, 0, k); });
+  if(lead != null) order.unshift(lead);
   let hide = (Array.isArray(o.hide) ? o.hide : []).filter((k, i, a) => all.includes(k) && k !== lock && a.indexOf(k) === i);
   if(hide.length >= all.length) hide = [];   // never an empty strip
   return {order: order, hide: hide};
@@ -372,7 +375,7 @@ function mpMainAcctRedraw(){
 }
 // Display rows stored in UIS, appended to the «Display» pane (90-settings.js cfgPaneDisp); mpActs() handles their data-mp* keys.
 function mpDispRows(){
-  const opt = cfgOpt, set = cfgSet, sel = cfgSel, lab = {time: T('Timeline'), chat: T('Chat'), struct: T('Structure'), br: T('Branches'), pipe: T('Pipelines'), token: T('Tokens'), hist: T('History'), retro: T('Insights'), tools: T('Tools')};
+  const opt = cfgOpt, set = cfgSet, sel = cfgSel, lab = {ov: T('Overview'), time: T('Timeline'), chat: T('Chat'), struct: T('Structure'), br: T('Branches'), pipe: T('Pipelines'), token: T('Tokens'), hist: T('History'), retro: T('Insights'), tools: T('Tools')};
   const list = (p, labs, k, lock) => '<div class=mpls>' + p.order.map((x, i) => {
     const hid = p.hide.includes(x);
     return '<div class="mpli' + (hid ? ' off' : '') + '"><span>' + esc(labs[x]) + '</span>'

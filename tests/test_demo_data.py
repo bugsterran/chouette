@@ -70,8 +70,9 @@ class SameKeysAsRealBuilders(_Patch):
             # `bgIdle`/`bgLong`: only when the session has idle / long-running background shells
             # `cmpEta`: only when compact_eta.row_eta has an estimate; `rsn`: only when the latest turn recorded reasoning
             # `mailIdle`: mail_idle.annotate on unread mail; `blockedAt`: perm_marks on a pending approval
+            # `nowl`/`nowa`: present only when a now mark exists (sessions._session_row via now_marks.row_now)
             self.assertEqual(set(r) - {"team", "term", "plrun", "acct", "acctDir", "bgIdle", "bgLong", "cmpEta", "rsn",
-                                       "mailIdle", "blockedAt"}, real, r["id"])
+                                       "mailIdle", "blockedAt", "nowl", "nowa"}, real, r["id"])
 
     def test_cart_long_shell_merged_sig(self):
         w = self.world()

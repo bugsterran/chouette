@@ -1,5 +1,6 @@
 // Tab glyphs, self-drawn 16x16 line art like CFG_ICO (90-settings.js); timeline reuses the settings glyph.
 const TAB_ICO = {
+  ov: '<rect x="2" y="2" width="5" height="5" rx=".8"/><rect x="9" y="2" width="5" height="5" rx=".8"/><rect x="2" y="9" width="5" height="5" rx=".8"/><rect x="9" y="9" width="5" height="5" rx=".8"/>',
   time: CFG_ICO.tl,
   chat: '<path d="M2.5 4A1.5 1.5 0 0 1 4 2.5h8A1.5 1.5 0 0 1 13.5 4v5.5A1.5 1.5 0 0 1 12 11H7l-3 2.5V11a1.5 1.5 0 0 1-1.5-1.5z"/>',
   token: '<ellipse cx="8" cy="4.5" rx="5" ry="2"/><path d="M3 4.5V8c0 1.1 2.2 2 5 2s5-.9 5-2V4.5M3 8v3.5c0 1.1 2.2 2 5 2s5-.9 5-2V8"/>',
@@ -34,9 +35,10 @@ function buildMv(){
   const nWork = (SESS||[]).filter(x => x && (((x.state === 'tool' || x.state === 'think') && !(x.ageSec >= 600)) || waitOnLabel(x, x.state))).length;
   let nPl = 0; try{ const kn = plKnown(); nPl = plLiveN(plLiveProjs(SESS, plMem(), kn), kn); if(nPl && !kn && FEATS.pipeline !== false) plLoadProjs(); }catch(e){ softErr('plLiveProjs', e); }   // pipe tab dot (48-pipeline.js)
   let nMsg = 0; try{ nMsg = (mainView === 'chat') ? 0 : chatNew(); }catch(e){ softErr('chatNew', e); }
-  let kbN = 0;   // shortcut digit = position in the row (98-a11y.js reads the same order)
+  let kbN = 0;   // shortcut digit = position in the row (98-a11y.js reads the same order); ⚠the 10th tab is digit 0, an 11th has none
+  const kbD = n => n < 10 ? ' — ' + T('Shortcut') + ' ' + n : n === 10 ? ' — ' + T('Shortcut') + ' 0' : '';
   const tab = (k, lab) => '<button class="mvb'+(mainView===k?' on':'')+'" data-mv="'+k+'" role=tab aria-selected="'+(mainView===k)
-    +'" tabindex="'+(mainView===k?0:-1)+'" title="'+esc(lab+' — '+T('Shortcut')+' '+(++kbN)+' · ? '+T('help'))+'">'+tabIco(k)+'<span class=mvl>'+lab+'</span>'
+    +'" tabindex="'+(mainView===k?0:-1)+'" title="'+esc(lab+kbD(++kbN)+' · ? '+T('help'))+'">'+tabIco(k)+'<span class=mvl>'+lab+'</span>'
     + (k === 'time' && (nRun || nWork) ? '<i class=mvdot title="'+esc([nRun ? T('{n} subagents running', 'tab').replace('{n}', nRun) : '', nWork ? T('{n} sessions working', 'tab').replace('{n}', nWork) : ''].filter(Boolean).join(' · '))+'"></i>' : '')
     + (k === 'pipe' && nPl ? plLiveDot(nPl) : '')
     + (k === 'struct' && typeof archDoneDot === 'function' ? archDoneDot() : '')   // requested architecture map arrived, not yet seen (84jc)
@@ -56,7 +58,7 @@ function buildMv(){
   // ★«Structure» is a **separate tab** (pick a session, then view its projects' structure).
   // Same slot as tokens — uses the whole middle column.
   // ★Tab labels go through T() so the language pack can rename them without touching markup.
-  // Pipelines first, Timeline second (evidence view); «Activity» is no longer a tab but a modal (wkOpenModal).
+  // Overview first, then Pipelines and Timeline (evidence view); «Activity» is no longer a tab but a modal (wkOpenModal).
   // ★The «Failures» tab was removed — failures are bell alerts now.
   // ⚠The rebuild drops focus to <body>; remember it so a keyboard tab switch keeps focus (★ 2026-09-27 interaction audit).
   const hadF = el.contains(document.activeElement);
@@ -70,7 +72,7 @@ function buildMv(){
   try{ railTitle(); }catch(e){ softErr('railTitle', e); }   // #vtitle follows the active tab (92d-rail.js)
 }
 function mvLab(k){
-  return ({time: T('Timeline'), chat: T('Chat'), struct: T('Structure'), br: T('Branches'), pipe: T('Pipelines'), token: T('Tokens'), hist: T('History'), retro: T('Insights'), tools: T('Tools')})[k] || '';
+  return ({ov: T('Overview'), time: T('Timeline'), chat: T('Chat'), struct: T('Structure'), br: T('Branches'), pipe: T('Pipelines'), token: T('Tokens'), hist: T('History'), retro: T('Insights'), tools: T('Tools')})[k] || '';
 }
 // Up/Down (vertical rail) and Left/Right move between tabs (tablist pattern, wraps around); the move also switches the view.
 function mvKey(e){
@@ -142,6 +144,7 @@ function wkClose(){
 // ⚠Do not substitute `setMainView(mainView)` — its side effects (chatMark etc.) would mark things 'seen' just by refreshing.
 function bootView(){
   // ⚠`time` was missing here too: `#feed` stayed blank until the first timeline response. Fetch is already in flight (boot line).
+  if(mainView === 'ov'){    if(typeof ovPaint === 'function') ovPaint(); return; }   // 49-overview.js
   if(mainView === 'time'){  paintTl(); return; }
   if(mainView === 'token'){ paintToken(); loadWku(true); loadWkRange(true); return; }
   if(mainView === 'struct'){ paintStruct(); loadStruct(false); return; }
@@ -182,14 +185,14 @@ function mvScrollBack(){
 function mvScrollStop(){ ++mvScrollSeq; }
 // URL hash <-> tab id (/#pipelines opens Pipelines). ⚠Declarations with the map inside: 05-i18n calls mvHashKey before this file runs.
 function mvHashKey(h){
-  const m = {pipelines: 'pipe', structure: 'struct', timeline: 'time', chat: 'chat', branches: 'br', tokens: 'token', history: 'hist', insights: 'retro', tools: 'tools'};
+  const m = {overview: 'ov', pipelines: 'pipe', structure: 'struct', timeline: 'time', chat: 'chat', branches: 'br', tokens: 'token', history: 'hist', insights: 'retro', tools: 'tools'};
   const k = String(h || '').replace(/^#/, '').toLowerCase();
   if(Object.prototype.hasOwnProperty.call(m, k)) return m[k];
   for(const n in m){ if(m[n] === k) return k; }
   return null;
 }
 function mvHashOf(k){
-  const m = {pipe: 'pipelines', struct: 'structure', time: 'timeline', chat: 'chat', br: 'branches', token: 'tokens', hist: 'history', retro: 'insights', tools: 'tools'};
+  const m = {ov: 'overview', pipe: 'pipelines', struct: 'structure', time: 'timeline', chat: 'chat', br: 'branches', token: 'tokens', hist: 'history', retro: 'insights', tools: 'tools'};
   return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : '';
 }
 // ⚠replaceState, not location.hash: no history entry per tab switch; popups (diff/work/brdiff) own their URL and skip it.
@@ -228,7 +231,7 @@ function setMainView(v){
   const _prev = mainView;
   if(feed) mvScroll[_prev] = feed.scrollTop;
   // ⚠'work' is a popup window now (wkPopup); old saved 'work'/'fail' (tabs removed) and unknown values fall back to the timeline.
-  mainView = (v === 'chat' || v === 'time' || v === 'br'
+  mainView = (v === 'ov' || v === 'chat' || v === 'time' || v === 'br'
               || v === 'token' || v === 'struct' || v === 'hist' || v === 'retro' || v === 'pipe' || v === 'tools') ? v : 'time';
   if(mainView !== _prev) mvCloseOverlays();
   // ⚠Leaving the structure tab **stops playback** — otherwise it redraws an invisible screen every 0.6s
@@ -239,6 +242,11 @@ function setMainView(v){
   tabSet('mbMainView', mainView);
   mvHashSync();
   applyMainView();
+  if(mainView === 'ov'){
+    agView = 'modal';
+    buildMv(); if(typeof ovPaint === 'function') ovPaint(); mvScrollBack();   // 49-overview.js: reuses state(), nothing to load
+    return;
+  }
   if(mainView === 'time'){
     agView = 'modal';
     buildMv(); paintTl(); mvScrollBack(); loadTl(true);
