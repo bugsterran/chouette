@@ -64,7 +64,8 @@ _FH_GIT = {}                    # (repo root, rel) -> (at, [commit] | None), ins
 
 
 def _key(*parts):
-    return hashlib.sha1("|".join(str(x) for x in parts).encode("utf-8", "replace")).hexdigest()[:16]
+    # Dedup key, not a security hash: the flag keeps bandit B324 / semgrep quiet (release audit gate).
+    return hashlib.sha1("|".join(str(x) for x in parts).encode("utf-8", "replace"), usedforsecurity=False).hexdigest()[:16]
 
 
 def _s(v, cap):

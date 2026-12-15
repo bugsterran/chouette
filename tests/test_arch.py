@@ -622,6 +622,21 @@ class Arch(unittest.TestCase):
         self.assertEqual(js_top_names("var a = 1,\n  b = 2;\nfunction f(){ let c = 1; }\nconst {d, e: g} = h;"),
                          {"a": 1, "b": 2, "f": 3, "d": 4, "g": 4})
 
+    def test_weak_hash_flag(self):
+        # sha1/md5 here are cache/dedup keys; without the flag the release audit fails (bandit B324,
+        # semgrep insecure-hash-algorithm) and --fast never runs those scanners, so the rule lives here.
+        bad = []
+        for path in [os.path.join(ROOT, "chat_server.py")] + sorted(glob.glob(os.path.join(ROOT, "sidereus", "*.py"))):
+            for node in ast.walk(ast.parse(_read(path), path)):
+                fn = getattr(node, "func", None)
+                if not (isinstance(node, ast.Call) and isinstance(fn, ast.Attribute) and fn.attr in ("sha1", "md5")
+                        and isinstance(fn.value, ast.Name) and fn.value.id == "hashlib"):
+                    continue
+                if not any(k.arg == "usedforsecurity" and isinstance(k.value, ast.Constant) and k.value.value is False
+                           for k in node.keywords):
+                    bad.append("%s:%d" % (os.path.relpath(path, ROOT), node.lineno))
+        self.assertEqual(bad, [], "hashlib.sha1/md5 without usedforsecurity=False")
+
 
 if __name__ == "__main__":
     if "--dump" in sys.argv:
