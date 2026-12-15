@@ -46,8 +46,13 @@ function ovSessCard(x){
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span>'
     + '<span class=ovpath title="' + esc(cwd) + '">' + esc(cwd) + '</span>'
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
-    + '<span class=ovs3>' + plNowRun(x, k) + '</span>' + nl + '</button>'
-    + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + '</div>';
+    + '<span class=ovs3>' + plNowRun(x, k) + '</span>' + nl + '</button>' + ovSubsHtml(x) + '</div>';
+}
+// Subagent area: one row high so every card is the same size; the rest is folded into «+N» (the work popup lists them all).
+function ovSubsHtml(x){
+  const ag = plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '');
+  const n = (ag.match(/class="plnagr /g) || []).length;
+  return '<div class=ovsa>' + ag + '</div>' + (n > 1 ? '<span class=ovsam title="' + esc(TV({msg: '{n} subagents', vars: {n}})) + '">+' + (n - 1) + '</span>' : '');
 }
 function ovSessHtml(live, loaded){
   const body = !loaded && !live.length ? '<div class=ove>' + esc(T('Loading…')) + '</div>'

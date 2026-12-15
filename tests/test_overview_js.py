@@ -176,6 +176,17 @@ class Overview(unittest.TestCase):
         self.assertIn('class="plnow plnow-run"', ext)
         self.assertIn(">Shell<", ext)
 
+    def test_r3_fixed_size_card_folds_extra_subagents(self):
+        # Every card is the same height: subagents sit in a one-row .ovsa box and the rest show as «+N».
+        subs = [{"aid": "a%d" % i, "tid": "t%d" % i, "busy": 1, "lab": "general-purpose: job %d" % i} for i in range(3)]
+        h = html(js([sess(1, cwd="/w/app", sub=subs), sess(2, cwd="/w/two")]))
+        self.assertEqual(h.count("<div class=ovsa>"), 2)
+        self.assertIn(">+2</span>", h)
+        self.assertEqual(h.count("class=ovsam"), 1)              # one subagent or none: no chip
+        css = open(os.path.join(ROOT, "web", "css", "63-overview.css"), encoding="utf-8").read()
+        self.assertIn("grid-auto-rows:var(--ovch)", css)
+        self.assertRegex(css, r"\.ovc\{[^}]*height:var\(--ovch\)")
+
     def test_r3_counts_header(self):
         rows = [sess(1), sess(2, state="ask"), sess(3, state="wait"), sess(4, state="wait", blocked=True),
                 sess(5, state="think", sub=[{"aid": "a", "busy": 1, "lab": "x"}, {"aid": "b", "idle": 5, "lab": "y"}, {"aid": "c", "idle": 999, "lab": "z"}]),

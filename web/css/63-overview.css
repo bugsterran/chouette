@@ -8,17 +8,20 @@ html[data-mv=ov] .wrap{max-width:none}
 /* 1920: sessions | 380px side column; side cards stack top-right. ⚠grid areas, not an aside: at 1100 the cards move above/below the sessions */
 .ovg{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses need" "ses pipe" "ses sec" "ses .";grid-template-rows:auto auto auto 1fr;gap:12px;align-items:start;min-width:0}
 .ovses{grid-area:ses;min-width:0}.ovneed{grid-area:need}.ovpipe{grid-area:pipe}.ovsecc{grid-area:sec}
-.ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));gap:8px;align-items:start}
+.ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));grid-auto-rows:var(--ovch);gap:8px}
+/* ⚠Fixed card height: header · path · model strip · run · now line · one subagent row. Cards that grew with their content made
+   ragged rows; every line below is one line high (nowrap + ellipsis), and extra subagents fold into «+N». */
+.ovw{--ovch:142px}
 .ovh{display:flex;align-items:baseline;gap:6px;margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--nx-t1,#cdcedc)}
 .ovh small{font-weight:400;color:var(--nx-t3,#8b95a5)}
 .ove{padding:4px 0;font-size:12px;color:var(--nx-t3,#8b95a5)}
 /* Session card */
-.ovc{display:flex;flex-direction:column;min-width:0;padding:3px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:6px}
+.ovc{position:relative;display:flex;flex-direction:column;min-width:0;height:var(--ovch);overflow:hidden;padding:3px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:6px}
 .ovc.ovc-need{box-shadow:inset 3px 0 0 var(--nx-warn,#fad83e)}
 .ovsh{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0;padding:5px 8px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .ovsh:hover{background:var(--nx-hover,#1b1e23)}
 .ovsh:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
-.ovs1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.ovs1{display:flex;flex-wrap:nowrap;align-items:center;gap:4px 8px;min-width:0}
 .ovs1>b{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;max-width:100%;font-size:12px;font-weight:600;overflow:hidden}
 .ovs1>b>.tlp{min-width:3ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovst{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
@@ -39,6 +42,9 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovw .plnagr:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .ovw .plnagr .tlagd~.tlagt{display:none}
 .ovw .plnagr>.plnow{padding-left:22px}
+.ovsa{flex:none;max-height:24px;overflow:hidden}
+.ovw .ovsa .plnagm{display:none}
+.ovsam{position:absolute;right:8px;bottom:6px;padding:0 5px;font-size:10.5px;line-height:15px;color:var(--nx-t2,#a8b3c4);background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:3px}
 /* Side cards */
 .ovcd{min-width:0;padding:8px 10px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px}
 .ovar,.ovrun,.ovsec{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;width:100%;min-width:0;padding:5px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer}
