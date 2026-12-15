@@ -21,11 +21,19 @@ git clone https://github.com/bugsterran/sidereus.git ~/sidereus && cd ~/sidereus
 python3 -m sidereus start --demo --open      # port 18799, Ctrl-C stops it. Windows: py -m sidereus
 ```
 
+## Overview
+
+The viewer opens on this tab. A strip at the top counts live sessions, working and idle sessions, sessions that need you, and running subagents. Below it, every live session is a card with its subagents, and each carries its live line ([below](#what-each-agent-is-doing-now)). A working card has a blue bar on its left edge. A card that needs you is red and has a **Terminal** button that brings its terminal tab forward. Click a card to open its work log.
+
+Side cards show **Pipelines** (open and recently finished runs), **Structure** (the map date per repo, or **Not built**) and **Security** (checks per repo). Click a run to open it in the **Pipelines** tab, or a repo to open its map.
+
+![Overview tab: a summary strip on top; live session cards with their live lines, a working card with a blue left bar and a needs-you card in red with a Terminal button; side cards Pipelines, Structure and Security on the right](docs/images/overview-en.png)
+
 ## Pipelines
 
-The viewer opens on this tab. A pipeline is a stage order you declare once in `.claude/pipelines/*.json`, with an agent and model per stage, gates and loop-backs. Sessions tag their work with `[pl:<pipeline>/<stage>]`, and each stage lights up while it runs.
+A pipeline is a stage order you declare once in `.claude/pipelines/*.json`, with an agent and model per stage, gates and loop-backs. Sessions tag their work with `[pl:<pipeline>/<stage>]`, and each stage lights up while it runs.
 
-On the left, **Working now** lists every live session as a card with its run summary and subagent tree. On the right, the stage canvas shows the run; click a stage to see its result and gate evidence: PASS or FAIL, test count, commit, loop-backs, and whether a PASS broke again later. A bug planted on purpose checks that a gate really catches it.
+On the left, **Working now** lists the live sessions as cards, each with its run summary and subagent tree. On the right, the stage canvas shows the run; click a stage to see its result and gate evidence: PASS or FAIL, test count, commit, loop-backs, and whether a PASS broke again later. A bug planted on purpose checks that a gate really catches it.
 
 You can edit a pipeline on the canvas; saving shows a diff and makes a backup first. **Run** writes a request to a session, shows it to you, and sends it through the mailbox only after you confirm. In Claude Code, hooks deny a stage taken out of order and a `git commit` made before the required gates pass ([HOOKS.md](docs/HOOKS.md)).
 
@@ -35,7 +43,7 @@ No pipelines yet? Start from a template or ask a session for a draft. See the [g
 
 ## What each agent is doing now
 
-Every session and subagent in **Working now** has one live line, with or without a pipeline run: `Edit · src/app.py · 12s`, `Bash · Run the unit tests · 40s`, or `Waiting on 2 subagents`. When the tool finishes the line reads `✓` or `✗` with how long ago, and it clears when the turn ends. The details come from a Claude Code hook ([HOOKS.md](docs/HOOKS.md)); without it, and for other CLIs, the line shows the tool name and its age.
+Every session and subagent on **Overview** and in **Working now** has one live line, with or without a pipeline run: `Edit · src/app.py · 12s`, `Bash · Run the unit tests · 40s`, or `Waiting on 2 subagents`. When the tool finishes the line reads `✓` or `✗` with how long ago, and it clears when the turn ends. The details come from a Claude Code hook ([HOOKS.md](docs/HOOKS.md)); without it, and for other CLIs, the line shows the tool name and its age.
 
 To look back, click a session or subagent to open its work log, or press ⌘K and search **Files** to see who edited a file in the last 7 days and jump to that moment in the Timeline.
 
@@ -136,7 +144,7 @@ Agents rarely call them unprompted, so add a line about them to your `AGENTS.md`
 | [REVIEW-PIPELINES](docs/REVIEW-PIPELINES.md) | Review pipelines per CLI, with templates |
 | [sidereus-state.v1.json](docs/schema/sidereus-state.v1.json) | `GET /api/v1/state`, the stable metadata-only schema |
 
-Settings (the gear icon) hold language, background tone and **Preferences**. Server-side values are saved in `config.local.json` and apply after a restart; every key is in [CONFIG.md](docs/CONFIG.md).
+Settings (the gear icon) hold, among other panes, **Display** (language, background tone), **Preferences** and **Features** (turn a tab and its background work off; applies on Save). Server-side values are saved in `config.local.json` and apply after a restart; every key is in [CONFIG.md](docs/CONFIG.md).
 
 ## Contributing
 

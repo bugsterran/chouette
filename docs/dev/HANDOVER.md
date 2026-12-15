@@ -354,6 +354,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 
 ### Timeline first · work log in a popup window (2026-09-23)
 - Default view `time` (for none stored·invalid·old `work`). Tabs: Timeline · Chat · Tokens · Structure · Branches · History · Failures. No work-log tab.
+  - ⇒ Superseded (2026-12): Overview is the default view (`mainView` `ov`, «0.27.0 · Overview» below); Timeline is a secondary visual view.
 - Session card·timeline bar/name (`tlOpen`)·agent row → `wkPopup` → `/work?cwd&tid` window. The same document boots as `ISWP`, uses `#wkm` as the whole window with a one-line summary on top (`wkSum`). The main window's view does not change.
 - `popOpen` shared by the three popups (window per name · 30px cascade · resets every 8 · `POPS` registry · link toast when blocked): `sidereus_work_<tid>` · `sidereus_diff_<cwd>` · `sidereus_brdiff_<sha12>_<path>` (`/brdiff`, old `#brfm` modal removed).
 - ⚠The server paths `/work`·`/brdiff` must be in the `("/", "/diff", …)` list — missing, the popup 404s.
@@ -460,6 +461,26 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - ⚠Keys set by environment variables are read-only («env») and the server refuses writes — env wins over the file, so writing would have no effect.
 - ⚠Tests never touch the live `config.local.json` — monkeypatch `CONFIG_PATH` to a temp folder (tests/test_prefs.py).
 - ⚠Empty repo·empty config = the same pixels as the default screen. The timeline tab cannot be hidden.
+
+### 0.27.0 · Overview (2026-12)
+- **«now» line per session and subagent** (`sidereus/now_marks.py`, hook `hooks/now_mark.py`, plugin 0.9.14).
+  - Pre/Post/PostToolUseFailure write `DATA_DIR/nowmark/<sid>.json` (main) · `<sid>.<aid>.json` (subagent); rows carry `nowl`/`nowa`, drawn by 48ja.
+  - ★Hook cost 0.02 s real per call (5 runs, 2026-12-15) — it runs on every tool call.
+  - ⚠Label = tool name · Edit/Write/Read path · Bash `description` (≤80 chars); `command` and other tool input are never read (rule 1).
+- **File history** (`sidereus/file_hist.py`, 40e, `/api/filehist`): 7-day on-disk store `DATA_DIR/file-hist/`, filled by `filehist_loop` (30 s, `FH_TICK_BYTES` 256 MB per pass); ⌘K «Files» → per-file edits + commits; edit click → `tlJumpTo`.
+  - ⚠Path · time · session · agent · model only; `old_string`/`new_string`/`content` are parsed and dropped. Bash-made and Codex/Gemini/Cursor/Copilot edits are not recorded.
+  - ⚠`commits: null` = «Commits not loaded», never «no commits».
+- **Tools «Load» + plugin toggle** (`toolinv_load.py`, `plugin_toggle.py`, 47 · 47r): Load = frontmatter name + description for skill/agent/cmd, average injected bytes per run for hooks (`toolidx` `hsz`), MCP blank; «Load vs use» sort; «Plugins» block with on/off.
+  - ⇒ «Disable»/«Enable» writes one `enabledPlugins` line of the primary `~/.claude/settings.json` (diff + confirm · backup · base sha 409).
+  - ⚠Hook text never stored — byte length only. Never project or extra-account settings.
+- **ctx window from the Stop hook** (`hooks/mailbox_stop.py` `record_win` → `DATA_DIR/ctxwin/<sid>.json` = {sid, w, t}; read by `ctx_marks.hook_win`, used in `live_win`).
+  - Main session only (subagent stops skipped) · `HW_MIN` 100K ≤ size ≤ `HW_MAX` 10M · unchanged value not rewritten; 0 = fall back to the estimate.
+  - ⚠Never `last_assistant_message`, tool input or model.
+- **Settings «Features» item** (90c `ft`, 90d «Mailbox watch»): feature switches and «Mailbox watch» left «Preferences»; Start view · Moon mark · Tab order · Main account · Reset moved to the end of «Display» (90b `mpDispRows`).
+  - Features apply on Save without a restart (`features.save` → 95-poll `featsApply`).
+- **Overview = default view** (49 · 49b · 49c, `63-overview.css`): summary strip + one card per live session (now line, run track, details chips) + side cards Pipelines → Structure → Security.
+  - Needs-you cards red with 88d «Terminal»; working cards `.ovc-work` blue left bar; one shared card height (`ovFit`).
+  - ⚠Unknown reads «…» / «Not built» / «No security check yet», never 0 or a date. ⚠Age only via `ovTick`, never in the HTML.
 
 ## Open candidates (when the user asks)
 

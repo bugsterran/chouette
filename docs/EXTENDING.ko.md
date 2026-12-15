@@ -95,9 +95,10 @@ lang_register("rust", {"exts": (".rs",), "scan": rs_scan,
               {"title": "구현", "agent": "my-implementer", "fanout": "slices", "gate": "scripts/check.sh --fast"} ] }
 ```
 
-- 최상위 키: `v`, `name`, `title`, `use`(한 줄 120자까지, `pipelines_brief.py` 가 읽고 파이프라인 화면에도 뜬다), `rules`, `after`, `defaults`, `guards`(`requireGates`, `maxLoopBacks`), `stages`.
+- 최상위 키: `v`, `name`, `title`, `use`(한 줄 120자까지, `pipelines_brief.py` 가 읽고 파이프라인 화면에도 뜬다), `rules`, `after`, `defaults`, `guards`(`requireGates`, `maxLoopBacks`), `budget`(`tok`: 실행당 토큰 예산, 정수 1..10^12. 표시용이라 «단계별 비용» 에 마지막 실행 대비 비율과 넘은 실행 수만 보이고 실행을 멈추지 않는다), `stages`.
 - 단계 키: `title`, `agent`, `model`(`inherit|opus|sonnet|haiku`), `effort`(`low|medium|high|xhigh|max`), `skill`, `task`, `gate`, `produces`/`fanout`, `parallel`,
-  `retry`, `onError`(`stop|continue`), `onFail {goto, max 1..5, then?, stopOn?}`, `onlyOnJump`, `ui`.
+  `retry`, `onError`(`stop|continue`), `onFail {goto, max 1..5, then?, stopOn?}`, `onlyOnJump`, `ui`,
+  `judge {rubric, agent, model?, effort?}`(`rubric` = `.claude/rubrics/<name>.json`).
 - `effort` 는 선택이고 `model` 처럼 검사한다. 세션이 Agent 도구의 `effort` 로 넘기고, 다르면 `pl_flow.py` 가
   거절한다. 고르는 기준([model config](https://code.claude.com/docs/en/model-config.md)):
 
@@ -112,6 +113,8 @@ lang_register("rust", {"exts": (".rs",), "scan": rs_scan,
 - 표준 초안 «훅 변경» · «스킬 작성·변경» · «도구·MCP 추가» 가 이 두 단계로 AI 설정 작업을 점검한다.
 - 단계마다 Agent 설명에 `[pl:<pipeline>/<단계>]` 를 붙인다(40자). 태그 붙은 메인 에이전트 Bash 는 2분 동안 «main» 을
   켜고 `[pl:-]` 가 끈다([HOOKS](HOOKS.ko.md#pl_markpy)).
+- `judge` 가 있는 단계는 읽기만 하는 판정을 두 번 받는다. 태그는 `[pl-judge:<pipeline>/<단계>=a|b]`(a = 루브릭 순서,
+  b = 역순). 점수는 «평가» 에 뜨고 실행을 막거나 되돌리지 않는다. 파이프라인이 있는 프로젝트라면 모양이 틀린 판정 태그는 언제나 거절한다.
 - 어느 파이프라인에도 맞지 않는 작업: Bash 설명에 `[pl-none:<category>]`(`small-fix` · `no-fit` · `explore` · `other`).
   없으면 열린 실행이 없을 때 첫 편집·커밋을 한 번 거부한다([HOOKS](HOOKS.ko.md#pl_flowpy)).
 - `onFail`, `onlyOnJump`, `onError`, `after` 는 `pl_flow.py` 의 다음 단계 안내에도 쓰인다([HOOKS](HOOKS.ko.md#pl_flowpy)).

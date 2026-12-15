@@ -15,7 +15,7 @@
 
 | 스크립트 | 이벤트(matcher), 시간 제한 | 하는 일 |
 |---|---|---|
-| `mailbox_stop.py` | `Stop`, 5초 | 턴이 끝날 때 새 메일과 전달을 건넨다 |
+| `mailbox_stop.py` | `Stop`, 5초 | 턴이 끝날 때 새 메일과 전달을 건넨다. 메인 세션의 컨텍스트 창 크기를 기록한다 |
 | `mailbox_wake.py` | `Stop`, `SessionStart` (`clear\|resume`), `asyncRewake`, 6시간 | 턴이 끝나면(그리고 `/clear`·재개 직후) 뒤에서 기다리다 새 메일이 오면 쉬고 있는 세션을 깨운다 (Monitor·watch.sh 불필요) |
 | `invite_notice.py` | `SessionStart`, `UserPromptSubmit`, 10초 | 방 초대, 미등록 아이디, 깨우기 안내 |
 | `pipelines_brief.py` | `SessionStart`, `UserPromptSubmit`, 5초 | 프로젝트의 파이프라인 목록 |
@@ -23,13 +23,13 @@
 | `pl_mark.py` | `PreToolUse`(`Task\|Agent\|SendMessage`, `Bash`), 5초 | 메인 에이전트의 파이프라인 단계 기록 |
 | `pl_flow.py` | `PreToolUse`(`Task\|Agent\|SendMessage`, `Bash`, `Edit\|Write\|MultiEdit\|NotebookEdit`), `PostToolUse`(`Task\|Agent\|SendMessage`), 5초 | 태그 붙은 실행을 단계 순서대로 묶고 다음 단계를 넘겨준다 |
 | `ev_hook.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure`(모두 `Bash`), 3초 | 테스트·빌드·체크·린트 실행을 하네스 증거로 기록한다 |
-| `perm_mark.py` | `PermissionRequest` + `Notification`(`permission_prompt`), 5초 | 세션이 권한 확인 창에서 기다리는 중임을 표시한다 |
+| `perm_mark.py` | `Notification`(`permission_prompt\|elicitation_dialog`), 5초 | 세션이 권한 확인 창이나 MCP 입력 요청 창에서 기다리는 중임을 표시한다 |
 | `compact_mark.py` | `PreCompact`, `PostCompact`, 5초 | 세션이 컨텍스트를 압축하는 중임을 표시한다 |
 | `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure`(matcher 없음), 2초 | 행의 «지금» 줄에 쓸, 진행 중인 도구 호출을 기록한다 |
 | `room_auto.py` | `SessionStart` | `room-map.json` 의 경로별 방에 들어간다(선택. 플러그인에는 없다) |
 
 플러그인(`scripts/build_plugin.py`)이 `room_auto.py` 를 뺀 11개를 모두 등록한다(`hooks/pyrun.sh` 경유라 Windows 에서는 Git Bash 가 필요하다). `python3 -m sidereus setup-claude`(Windows: `py -m sidereus setup-claude`)는 이 클론 경로로
-같은 훅 11개를 출력만 하고, 설정 파일은 쓰지 않는다. ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
+같은 훅 11개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
 
 ⚠도구 호출을 거부하는 훅은 `pl_mark.py`, `pl_flow.py` 뿐이고(플러그인·수동 모두), `.claude/pipelines/*.json` 이 있는 프로젝트에서만이다
 (아래 참고). 나머지 훅은 문맥을 더하거나 표시 파일을 쓸 뿐이다.
@@ -55,6 +55,13 @@
 - ⚠`bus.jsonl` 끝 512 KB, `acks.jsonl` 끝 256 KB 만 읽고 0.25초를 넘으면 그만둔다. ★3 MB 버스에서 약 40 ms.
 - 상태: `.stop-hook/<session_id>.json`(`last_t`, `relay_t`, 있으면 `pending` = `{last_t, relay_t, receipts, at}`). 7일 지나면 지운다.
 - `mailbox_wake.py` 는 max(확정, `pending`) 보다 새 메일에만 깨운다. 깨울 때는 확정 커서 위 전부를 보여 주고 `pending` 을 지운다.
+
+Stop 의 `context_window_size` 로 메인 세션의 컨텍스트 창 크기도 기록한다: `ctxwin/<session_id>.json` = `{sid, w, t}`.
+시데레우스는 이 값을 그 세션의 창 크기로 쓰고, 기록이 없으면 자체 추정을 쓴다.
+
+- ⚠메타데이터만: 세션 id, 창 크기, 시각. 메시지 내용·도구 입력·모델은 남기지 않는다.
+- 메인 세션만 기록한다(서브에이전트 Stop 은 건너뛴다). 100K–10M 밖의 크기는 무시한다. 크기가 그대로면 다시 쓰지 않는다.
+- 아이디 검사보다 먼저 돌므로 메일박스 아이디가 없는 세션도 기록된다.
 
 전달은 `kind:"relay"`, `idSrc:"viewer"` 인 버스 행, 곧 사람이 시데레우스에서 보낸 지시다. 본문째 건넨다.
 
@@ -231,10 +238,11 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 
 ### perm_mark.py
 
-Claude Code 가 권한 확인 창을 띄우면 `permwait/<session_id>.json`(`sid`, 시각)을 쓴다. 이 시각이 세션의 마지막
-트랜스크립트 활동보다 새로우면 시데레우스가 «승인 대기» 로 보여 준다. `PermissionRequest` 는 창이 뜰 때 바로 오고,
-`Notification` 등록은 예비다. ⚠Claude Code 는 창이 뜨고 약 6초 뒤에 알림을
-보낸다(그 전에 답하면 보내지 않는다). 메시지·제목·도구 입력은 남기지 않고, 아무것도 출력하지 않는다.
+Claude Code 가 권한 확인 창이나 MCP 입력 요청 창을 띄우면 `permwait/<session_id>.json`(`sid`, 시각)을 쓴다. 이 시각이 세션의 마지막
+트랜스크립트 활동보다 새로우면 시데레우스가 «승인 대기» 로 보여 준다. 플러그인과 `setup-claude` 는 `Notification`
+(`permission_prompt|elicitation_dialog`)만 등록한다. ⚠Claude Code 는 창이 뜨고 약 6초 뒤에 알림을
+보낸다(그 전에 답하면 보내지 않는다). 창이 뜰 때 바로 오는 `PermissionRequest` 를 직접 등록하면 스크립트가 그것도 받는다.
+메시지·제목·도구 입력은 남기지 않고, 아무것도 출력하지 않는다.
 
 표시 파일 형식: 메인은 `permwait/<sid>.json` = `{sid, t[, tool]}`, 서브에이전트 이벤트(`agent_id` 있음)는
 `permwait/<sid>.<agent_id>.json` = `{sid, t, k, aid[, tool]}`(`k` = `req` | `perm` | `elicit`). `tool` 은

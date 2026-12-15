@@ -120,7 +120,7 @@ transcripts, a little later.
 Pick one way. ⚠ Not both: you would get every hook twice and two MCP servers (`sidereus` and `plugin:sidereus:sidereus`
 in `claude mcp list`). If you have both, keep the plugin and run `claude mcp remove sidereus -s user`.
 
-**Plugin (recommended).** Registers the `sidereus` MCP server and the nine hooks in
+**Plugin (recommended).** Registers the `sidereus` MCP server and the eleven hooks in
 [HOOKS.md](HOOKS.md#claude-code-hooks). Its hooks run `python3` on macOS/Linux; on Windows they look on PATH
 for Python 3.9+ as `py -3`, then `python3`, then `python` (the Microsoft Store `python3` alias is skipped, the find
 is cached), and run through Git Bash, so install Git for Windows.
@@ -176,7 +176,7 @@ python3 -m sidereus setup-claude [--mailbox-mcp DIR]
 
 Run the `claude mcp add` line and merge the hooks JSON into `~/.claude/settings.json`. On macOS the MCP line
 looks like `claude mcp add --scope user sidereus -- /usr/bin/python3 ~/sidereus/mcp/sidereus_mcp.py`; on Windows
-use the paths `setup-claude` prints. The hooks JSON holds the same nine hooks as the plugin.
+use the paths `setup-claude` prints. The hooks JSON holds the same eleven hooks as the plugin.
 
 Neither way registers the `mailbox` MCP server (§6).
 
@@ -210,7 +210,7 @@ claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run 
 
 ## 7. Check
 
-- Your sessions show up in the sessions drawer (top right).
+- Your sessions show up as cards on «Overview» (the first tab) and in the sessions drawer (top right).
 - The status bar shows the 5-hour figure with `≈`. It is an estimate and sharpens over a few cycles.
 - A new session asked to call `sidereus_quota` answers in a few lines.
 - `claude mcp list` shows `plugin:sidereus:sidereus ... ✔ Connected` (plugin) or `sidereus ... ✔ Connected` (manual).

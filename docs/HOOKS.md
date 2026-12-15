@@ -15,7 +15,7 @@ Every hook is standalone stdlib Python 3.9 and follows two rules:
 
 | Script | Event (matcher), timeout | Does |
 |---|---|---|
-| `mailbox_stop.py` | `Stop`, 5 s | hands new mail and relays over at turn end |
+| `mailbox_stop.py` | `Stop`, 5 s | hands new mail and relays over at turn end; records the main session's context window size |
 | `mailbox_wake.py` | `Stop`, `SessionStart` (`clear\|resume`), `asyncRewake`, 6 h | waits in the background after each turn (and right after `/clear` or resume) and wakes the idle session on new mail (no Monitor or watch.sh needed) |
 | `invite_notice.py` | `SessionStart`, `UserPromptSubmit`, 10 s | room invites, unregistered id, wake notice |
 | `pipelines_brief.py` | `SessionStart`, `UserPromptSubmit`, 5 s | lists the project's pipelines |
@@ -23,13 +23,13 @@ Every hook is standalone stdlib Python 3.9 and follows two rules:
 | `pl_mark.py` | `PreToolUse` (`Task\|Agent\|SendMessage`, `Bash`), 5 s | records the main agent's pipeline stage |
 | `pl_flow.py` | `PreToolUse` (`Task\|Agent\|SendMessage`, `Bash`, `Edit\|Write\|MultiEdit\|NotebookEdit`), `PostToolUse` (`Task\|Agent\|SendMessage`), 5 s | keeps a tagged run in stage order, hands off the next stage |
 | `ev_hook.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` (all `Bash`), 3 s | records test/build/check/lint runs as harness evidence |
-| `perm_mark.py` | `PermissionRequest` + `Notification` (`permission_prompt`), 5 s | marks the session as waiting on a permission prompt |
+| `perm_mark.py` | `Notification` (`permission_prompt\|elicitation_dialog`), 5 s | marks the session as waiting on a permission prompt or an MCP elicitation dialog |
 | `compact_mark.py` | `PreCompact`, `PostCompact`, 5 s | marks the session as compacting its context |
 | `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` (no matcher), 2 s | records the tool call in progress for the row's «now» line |
 | `room_auto.py` | `SessionStart` | joins rooms by path from `room-map.json` (optional, not in the plugin) |
 
 The plugin (`scripts/build_plugin.py`) registers the eleven hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m sidereus setup-claude` (Windows: `py -m sidereus setup-claude`) prints the
-same eleven hooks with this clone's paths; it never writes settings. ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
+same eleven hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
 
 ⚠`pl_mark.py` and `pl_flow.py` are the only hooks that deny a tool call (plugin or manual), and only in a
 project with `.claude/pipelines/*.json` (details below). Every other hook only adds context or writes a marker.
@@ -58,6 +58,13 @@ and senders (`bob(DM)`, or `bob(<room> r1)` with the Korean word for "room").
 - State: `.stop-hook/<session_id>.json` (`last_t`, `relay_t`, optional `pending` = `{last_t, relay_t, receipts, at}`), pruned after 7 days.
 - `mailbox_wake.py` wakes only for mail newer than max(confirmed, `pending`); it then shows everything above the
   confirmed cursor and clears `pending`.
+
+It also records the main session's context window from Stop's `context_window_size`: `ctxwin/<session_id>.json` =
+`{sid, w, t}`. Sidereus uses it as the session's window; without a record it keeps its own estimate.
+
+- ⚠Metadata only: session id, window size and time. Never message text, tool input or model.
+- Main session only (a subagent Stop is skipped). A size outside 100K–10M is ignored. An unchanged size is not rewritten.
+- It runs before the id check, so sessions without a mailbox id are recorded too.
 
 A relay is a bus row with `kind:"relay"` and `idSrc:"viewer"`: an instruction a person sent from Sidereus. It is
 delivered with its body.
@@ -248,10 +255,11 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 
 ### perm_mark.py
 
-Writes `permwait/<session_id>.json` (`sid`, time) when Claude Code shows a permission prompt; Sidereus shows «waiting for approval» while
-it is newer than the session's last transcript activity. `PermissionRequest` fires as the dialog opens; the
-`Notification` registration is the fallback. ⚠Claude Code sends the notification about 6 s after the dialog opens (none if
-answered sooner). Never the message, title or tool input; prints nothing.
+Writes `permwait/<session_id>.json` (`sid`, time) when Claude Code shows a permission prompt or an MCP elicitation dialog; Sidereus shows «waiting for approval» while
+it is newer than the session's last transcript activity. The plugin and `setup-claude` register only `Notification`
+(`permission_prompt|elicitation_dialog`). ⚠Claude Code sends the notification about 6 s after the dialog opens (none if
+answered sooner). The script also accepts `PermissionRequest`, which fires as the dialog opens, if you register it by hand.
+Never the message, title or tool input; prints nothing.
 
 Marker format: main `permwait/<sid>.json` = `{sid, t[, tool]}`; a subagent's event (has `agent_id`) writes
 `permwait/<sid>.<agent_id>.json` = `{sid, t, k, aid[, tool]}` (`k` = `req` | `perm` | `elicit`). `tool` is the

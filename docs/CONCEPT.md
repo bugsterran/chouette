@@ -17,13 +17,13 @@ Sidereus sits beside the terminals and gives one screen to verify, judge and dir
 - **the result** — did the gate pass, did a failing test turn green, did the pass hold, and can the gate catch a real defect at all;
 - **the process** — did the run follow the declared stages, with the chosen agent and model, and what is each session doing now.
 
-Two core views carry both: pipelines (the order is declared once, sessions follow it, and each stage shows its progress and the gate evidence behind its verdict) and structure analysis (an AI-drawn architecture map checked against the code at a commit). Monitoring shows what each agent is doing right now: one live line per session and subagent (tool, file or command label, and for how long), with or without a pipeline run. To look back, open a session's work log or search a file's history with ⌘K. The timeline is an optional visual view of the same activity.
+Three core features carry both, and all three show the same sessions. Monitoring puts every session on one screen, the ones waiting on a person first, with one live line per session and subagent (tool, file or command label, and for how long), with or without a pipeline run. Pipelines declare the order once; sessions follow it, each stage shows its progress and the gate evidence behind its verdict, and the Harness report shows whether the results held. Structure and security check the repo: an AI-drawn architecture map checked against the code at a commit, and security checks per module. The viewer opens on Overview, which shows all three at a glance. To look back, open a session's work log or search a file's history with ⌘K. The timeline is an optional visual view of the same activity.
 
 When an agent needs the developer — an answer, a permission, an approval — it rises to the top and stays there until
 they act or its session is known to have ended. They act from the same screen, and what they send is kept. Their conversations never leave the machine:
 metadata only, local, offline.
 
-It is a foundation to fork and extend, not a finished product. Use it if it fits how you work. If it doesn't, fork it and change it, or leave it ([how this project works](../README.md#how-this-project-works)).
+It is a foundation to fork and extend, not a finished product. Use it if it fits how you work. If it doesn't, fork it and change it, or leave it ([contributing](../README.md#contributing)).
 
 ## Direction and what we won't build
 

@@ -62,6 +62,7 @@ Sources were read 2026-10-17. Numbers are the ones the sources give.
 | Re-runs report only new findings | Find `task`: "after a loop-back, review only the fix diff" |
 | Round cap | Gate `onFail.max` (1 in the templates). `guards.maxLoopBacks` caps the whole run (Claude Code only) |
 | Measure outcomes | the Verify ledger (id, rule, verdict) and `after`. Sidereus records each run's stages, loop rounds and times |
+| Score a stage with an LLM judge | stage `judge` (rubric + `sidereus-judge` agent): two read-only passes give «LLM judge» score and agreement in «Evaluation». It never blocks a run |
 
 `use` is the one line each session sees in the pipeline list, so keep the purpose there.
 
@@ -77,8 +78,8 @@ The catalog's Security review stage also checks Spring API exposure when the dif
 |---|---|---|---|
 | Rules file the reviewer reads | `REVIEW.md` or `.claude/review-guide.md`, plus `AGENTS.md`/`CLAUDE.md` | `AGENTS.md` section «Code Review Rules» | `.gemini/styleguide.md` + `.gemini/config.yaml` |
 | How a stage runs | Agent tool subagent, with the description tagged `[pl:<name>/<stage>]`. Find runs two subagents in one message | One session runs the stages in turn. Each stage starts with a shell command `echo "[pl:<name>/<stage>]"` and ends with `[pl-end:<name>/<stage>]` (or `…\|fail]`) | Same shell markers as Codex |
-| Sidereus support | Stage lighting, order, agent and model checks (`pl_mark.py`, `pl_flow.py`), and `guards` before commit | Markers and next-stage hand-off (`pl_mark.py` / `pl_flow.py --platform codex`). No guards. ⚠Hook payload shape has not been checked against the real CLI | Markers and hand-off (`--platform gemini`). No guards. ⚠Payload shape not checked against the real CLI |
-| Template | same stages as this repo's own review (`sidereus-change`) | untested on the CLI | untested on the CLI |
+| Sidereus support | Stage lighting, order, agent and model checks (`pl_mark.py`, `pl_flow.py`), and `guards` before commit. An amber «≠» marks a stage agent that ran on another model family (display only) | Markers and next-stage hand-off (`pl_mark.py` / `pl_flow.py --platform codex`). No guards. ⚠Hook payload shape has not been checked against the real CLI | Markers and hand-off (`--platform gemini`). No guards. ⚠Payload shape not checked against the real CLI |
+| Template | same stages as this repo's own review (`sidereus-change`, which also judges «Design» and «Review-find») | untested on the CLI | untested on the CLI |
 
 - `model` accepts only `inherit|opus|sonnet|haiku`. The Codex and Gemini templates use `inherit`, so the CLI's own model is used.
 - `agent` is only a label on Codex and Gemini: nothing there checks it.

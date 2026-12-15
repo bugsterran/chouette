@@ -98,9 +98,10 @@ Internals: [dev/PIPELINE.md](dev/PIPELINE.md). Review pipelines per CLI, with te
               {"title": "Implement", "agent": "my-implementer", "fanout": "slices", "gate": "scripts/check.sh --fast"} ] }
 ```
 
-- Top keys: `v`, `name`, `title`, `use` (one line, up to 120 characters; read by `pipelines_brief.py` and shown on the Pipelines screen), `rules`, `after`, `defaults`, `guards` (`requireGates`, `maxLoopBacks`), `stages`.
+- Top keys: `v`, `name`, `title`, `use` (one line, up to 120 characters; read by `pipelines_brief.py` and shown on the Pipelines screen), `rules`, `after`, `defaults`, `guards` (`requireGates`, `maxLoopBacks`), `budget` (`tok`: token budget per run, integer 1..10^12; display only: «Stage cost» shows the last run against it and how many runs went over; it never stops a run), `stages`.
 - Stage keys: `title`, `agent`, `model` (`inherit|opus|sonnet|haiku`), `effort` (`low|medium|high|xhigh|max`), `skill`, `task`, `gate`, `produces`/`fanout`,
-  `parallel`, `retry`, `onError` (`stop|continue`), `onFail {goto, max 1..5, then?, stopOn?}`, `onlyOnJump`, `ui`.
+  `parallel`, `retry`, `onError` (`stop|continue`), `onFail {goto, max 1..5, then?, stopOn?}`, `onlyOnJump`, `ui`,
+  `judge {rubric, agent, model?, effort?}` (`rubric` = `.claude/rubrics/<name>.json`).
 - `effort` is optional and validated like `model`; the session passes it as the Agent tool's `effort`, and
   `pl_flow.py` denies a different one. Choosing it ([model config](https://code.claude.com/docs/en/model-config.md)):
 
@@ -116,6 +117,8 @@ Internals: [dev/PIPELINE.md](dev/PIPELINE.md). Review pipelines per CLI, with te
 - Standard drafts «Hook change» · «Skill write · change» · «Add tool · MCP» use these two stages for AI-configuration work.
 - Tag each stage's Agent description `[pl:<pipeline>/<stage>]` (40 chars). A tagged main-agent Bash lights «main» for
   2 min; `[pl:-]` clears it ([HOOKS](HOOKS.md#pl_markpy)).
+- A stage with `judge` gets two read-only judge passes, tagged `[pl-judge:<pipeline>/<stage>=a|b]` (a = rubric order,
+  b = reversed). The score shows in «Evaluation» and never blocks or loops back a run. A misshapen judge tag is refused in any project with pipelines.
 - Work that fits no pipeline: a Bash description `[pl-none:<category>]` (`small-fix` · `no-fit` · `explore` · `other`).
   Otherwise the first edit or commit with no open run is denied once ([HOOKS](HOOKS.md#pl_flowpy)).
 - `onFail`, `onlyOnJump`, `onError` and `after` also drive the hand-off text of `pl_flow.py` ([HOOKS](HOOKS.md#pl_flowpy)).

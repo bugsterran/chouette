@@ -16,6 +16,8 @@
 
 - 메타데이터만. 페이지·카드·타임라인·MCP 에는 경로, 세션 id, 모델, Agent 한 줄 `description` 만 싣고 메시지 본문과
   도구 입력은 싣지 않는다. 예외는 클릭해야 열리는 작업 내역 팝업(`sidereus/work.py`) 하나다.
+  «now» 줄은 여기에 도구 이름과 Edit/Write/Read 파일 경로나 Bash `description`(80자 이하)을 더한다. 명령은 싣지 않는다.
+  파일 이력(⌘K)은 파일별 편집 메타데이터(경로, 시각, 세션, 에이전트, 모델)를 7일 동안 두고, 파일 내용은 두지 않는다.
 - `127.0.0.1` 에만 묶이고 Python 3.9 표준 라이브러리(`/usr/bin/python3`)만 쓴다. 밖으로 나가는 호출은 선택 사항인
   한도 조회와 보안 점검의 `api.osv.dev` 패키지 조회뿐이다.
 - ⚠시데레우스는 세션에 입력하지 않고(pty, `tmux send-keys`, stdin 없음), 세션을 띄우거나 죽이지 않고, git 쓰기 명령을
@@ -27,9 +29,12 @@
 flowchart LR
   CC["Claude Code 세션"] -->|대화 기록, OTel /v1/logs| S
   X["다른 AI CLI"] -->|POST /api/hook| S
+  CC -->|now_mark.py 훅: 도구, 경로, Bash 설명| NM[("nowmark/")] --> S
+  CC -->|Stop 훅: 컨텍스트 창 크기| CW[("ctxwin/")] --> S
   G[("git 저장소")] --> S
   M[("bus.jsonl, acks.jsonl, identity.json")] --> S
   S["chat_server.py + sidereus/"] -->|GET /api/state, 2.5초| P["페이지 (web/)"]
+  S -->|GET /api/filehist, ⌘K 때| P
   P -->|POST /api/dm| S
   S -->|추가| M
   M --> H["mailbox_stop.py (Stop 훅)"] --> CC
@@ -43,14 +48,15 @@ flowchart LR
 ## 서버
 
 `chat_server.py` 에는 `Handler` 핵심부(gzip 을 하는 `_send`, 가드, 경로 일치 분기)와 `main()` 만 있다.
-라우트는 `sidereus/routes_get.py`(`_GET_ROUTES`, 경로 55개쯤, 그중 페이지 4개), `routes_struct.py`, `routes_git.py`, `routes_usage.py`,
+라우트는 `sidereus/routes_get.py`(`_GET_ROUTES`, 경로 65개쯤, 그중 페이지 4개), `routes_struct.py`, `routes_git.py`, `routes_usage.py`,
 `routes_post.py`(`_POST_ROUTES`, 30개쯤)에 있다. 모르는 경로는 404 다.
 
 가드: `_host_ok`(DNS 리바인딩), `_origin_ok`(다른 출처 POST. OTel 과 `/api/hook` 은 건너뜀),
 `/api/*` GET 의 `Sec-Fetch-Site: cross-site|same-site` 거부, chunked 본문 거부.
 
-`main()` 은 데몬 스레드 11개(창 학습, 사용량, 한도, 프로젝트 비용, 주간 사용량, 오늘, 실패, 잠자기 방지, 구조·타임라인·도구 색인
-예열)와 한도 소진 예열을 띄운다. 각각 `features.thread_on(name)` 이 허락할 때만 시작한다. `--demo` 는 스레드
+`main()` 은 데몬 반복 스레드 12개(창 학습, 사용량, 한도, 프로젝트 비용, 주간 사용량, 오늘, 실패, 파일 이력, 잠자기 방지,
+구조·타임라인·도구 색인 예열)와 한 번 도는 예열 2개(한도 소진, 브랜치 탭)를 띄운다. 각각 `features.thread_on(name)` 이
+허락할 때만 시작한다. `--demo` 는 스레드
 없이 가짜 세계를 띄우고 실제 파일은 읽지 않는다.
 
 기능(`features/<id>.json`, `sidereus/features.py`, `docs/dev/FEATURES.md`)은 자기 모듈, 라우트, 스레드, 상태 키, 웹 파일을
@@ -72,7 +78,7 @@ flowchart LR
 
 ### 모듈
 
-`sidereus/` 에 모듈이 135개쯤 있다. 낮은 쪽부터의 순서와 정확한 개수는 `refactor/STAGE3.md` 에 있다.
+`sidereus/` 에 모듈이 200개쯤 있다. 낮은 쪽부터의 순서와 정확한 개수는 `refactor/STAGE3.md` 에 있다.
 
 - 모듈은 앞선 모듈만 import 한다. `tests/test_arch.py` 가 순서, 목록, 개수를 검사한다. `chat_server.py` 는 쓰는 것만
   같은 순서로 import 한다.
@@ -137,6 +143,11 @@ sequenceDiagram
 | `win-model.json`, `compact-win.json` | `live_win`, `burn_scan` | 학습한 컨텍스트 창, 압축 창 |
 | `ext-sessions.json`, `ext-runs.json` | `ext_store` | 외부 CLI 행, 하위 실행 |
 | `.stop-hook/<sid>.json`, `plmark/<sid>.json` | `mailbox_stop.py`, `pl_mark.py` | 훅 커서, 파이프라인 표시 |
+| `nowmark/<sid>.json`, `<sid>.<aid>.json` | `now_mark.py` 훅, `now_marks` | «now» 줄: 도구 이름, Edit/Write/Read 경로나 Bash `description`(80자 이하), 시작·끝 시각. 명령은 없음 |
+| `ctxwin/<sid>.json` | `mailbox_stop.py`(Stop 훅), `ctx_marks` | 메인 세션의 컨텍스트 창: sid, 크기, 시각 |
+| `file-hist/` | `file_hist` | 7일 치 파일 편집: 경로, 시각, 세션, 에이전트, Agent `description`, 모델, cwd. 파일 내용은 없음 |
+| `eval/<key>/` | `pl_eval`, `pl_flow.py` | 저장소별 파이프라인 평가: `seeds.json`, 커밋별 `eval.json`, 실행 대장 `runs.jsonl`(단계 제목, 횟수, 판정 y/n) |
+| `eval/redcheck.json` | `pl_eval` | 모든 저장소의 빨간불 확인 결과. 저장소와 게이트를 키로 쓰는 공유 파일 하나 |
 | `viewer.log`, `viewer.err` | launchd | stdout, stderr. 추가만 |
 
 ## 게이트

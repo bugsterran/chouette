@@ -41,6 +41,14 @@ async function timeTab(P) {
   await P.wait(`!!document.getElementById('acpk-time') && !!document.getElementById('tlplhb')`, 'timeline accounts + runs');
 }
 const SHOTS = [
+  // Overview: live session cards (a working one with its blue bar, the asking session as «Needs you») and the side cards.
+  // ⚠Below 1280 CSS px the side cards drop under the sessions (63-overview.css), off-screen: zoom 0.8 = 1500 px wide.
+  { name: 'overview', zoom: 0.8, async run(P) {
+    await P.wait(`!!document.querySelector('#mvw .mvb[data-mv="ov"]')`, 'overview tab');
+    await P.ev(tab('ov'));
+    await P.wait(`!!document.querySelector('.ovc.ovc-work') && !!document.querySelector('.ovc.ovc-need')
+      && ['ovpipe', 'ovmapc', 'ovsecc'].every(c => !!document.querySelector('.ovcd.' + c))`, 'overview cards');
+  } },
   // tlnmW: the default name column (~290px at 1200px) truncates the row chips; the page clamps it to half the Gantt column.
   // The Gantt is full width; the toolbar «Changes» chip carries the file count once the diff summary reply lands.
   { name: 'timeline', prefs: { 'sidereus.tlnmW': '400' }, async run(P) {

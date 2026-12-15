@@ -80,8 +80,8 @@ To pick an account per folder from the terminal, see the optional [Orbit](../plu
 
 ## Settings API
 
-Settings › «Preferences» uses two routes. Writable keys: `saver_hook_dir`, `compact_history`, `viewer_me`,
-`default_room`, `port`, `features`, `pipeline_apply`, `mailbox_watch`, `claude_roots` (the last four are not listed in `GET`'s `keys`: three have their own panes, `claude_roots` has no UI yet).
+Settings › «Preferences» and «Features» (feature toggles, «Mailbox watch») use two routes. Writable keys: `saver_hook_dir`, `compact_history`, `viewer_me`,
+`default_room`, `port`, `features`, `pipeline_apply`, `mailbox_watch`, `claude_roots` (the last four are not listed in `GET`'s `keys`: `features` and `mailbox_watch` are set in «Features», `pipeline_apply` in the Pipelines tab, `claude_roots` has no UI yet).
 
 | Route | Body | Response |
 |---|---|---|

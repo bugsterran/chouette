@@ -16,6 +16,9 @@ Constraints that shape the design:
 
 - Metadata only. Pages, cards, timeline and MCP carry path, session id, model and the one-line Agent `description`,
   never message bodies or tool input. The one exception is the work log (`sidereus/work.py`), opened by a click.
+  The «now» line adds the tool name and the Edit/Write/Read file path or the Bash `description` (≤ 80 chars), never
+  the command. File history (⌘K) keeps 7 days of per-file edit metadata (path, time, session, agent, model), never
+  file contents.
 - `127.0.0.1` only, Python 3.9 stdlib (`/usr/bin/python3`), no packages. Outbound calls: the optional
   quota lookup and the security checks' package lookups at `api.osv.dev`.
 - ⚠Sidereus never types into a session (no pty, `tmux send-keys`, stdin), never spawns or kills one, never runs git
@@ -27,9 +30,12 @@ Constraints that shape the design:
 flowchart LR
   CC["Claude Code sessions"] -->|transcripts, OTel /v1/logs| S
   X["other AI CLIs"] -->|POST /api/hook| S
+  CC -->|now_mark.py hook: tool, path, Bash description| NM[("nowmark/")] --> S
+  CC -->|Stop hook: context window size| CW[("ctxwin/")] --> S
   G[("git repos")] --> S
   M[("bus.jsonl, acks.jsonl, identity.json")] --> S
   S["chat_server.py + sidereus/"] -->|GET /api/state, 2.5 s| P["page (web/)"]
+  S -->|GET /api/filehist, on ⌘K| P
   P -->|POST /api/dm| S
   S -->|append| M
   M --> H["mailbox_stop.py (Stop hook)"] --> CC
@@ -43,14 +49,15 @@ home. `CODE_DIR` is the repo root. Both are in `sidereus/config.py`. The mailbox
 ## Server
 
 `chat_server.py` holds the `Handler` core (`_send` with gzip, guards, exact-path dispatch) and `main()`.
-Routes are in `sidereus/routes_get.py` (`_GET_ROUTES`, about 55 paths, 4 of them pages), `routes_struct.py`, `routes_git.py`, `routes_usage.py` and
+Routes are in `sidereus/routes_get.py` (`_GET_ROUTES`, about 65 paths, 4 of them pages), `routes_struct.py`, `routes_git.py`, `routes_usage.py` and
 `routes_post.py` (`_POST_ROUTES`, about 30). Unknown paths get 404.
 
 Guards: `_host_ok` (DNS rebinding), `_origin_ok` (cross-origin POST; skipped for OTel and `/api/hook`),
 `Sec-Fetch-Site: cross-site|same-site` refused on `/api/*` GET, chunked bodies refused.
 
-`main()` starts eleven daemon threads (window learning, usage, quota, project cost, weekly usage, today, failures,
-keep-awake, structure, timeline and tool-index warm-up) and the quota-burn warm-up, each gated by `features.thread_on(name)`.
+`main()` starts twelve daemon loops (window learning, usage, quota, project cost, weekly usage, today, failures,
+file history, keep-awake, structure, timeline and tool-index warm-up) and two one-shot warm-ups (quota burn, Branch tab),
+each gated by `features.thread_on(name)`.
 `--demo` serves a synthetic world with no threads and reads nothing real.
 
 Features (`features/<id>.json`, `sidereus/features.py`, `docs/dev/FEATURES.md`) list their modules, routes, threads,
@@ -73,7 +80,7 @@ are omitted. Modules and web files still load, so `PAGE` is identical for any to
 
 ### Modules
 
-About 135 modules in `sidereus/`, listed low to high in `refactor/STAGE3.md` with the exact count.
+About 200 modules in `sidereus/`, listed low to high in `refactor/STAGE3.md` with the exact count.
 
 - A module imports only earlier ones. `tests/test_arch.py` checks order, listing and count. `chat_server.py` imports
   only what it uses, in the same order.
@@ -138,6 +145,11 @@ In the data folder, written atomically (temp file + `os.replace`). The owner mod
 | `win-model.json`, `compact-win.json` | `live_win`, `burn_scan` | learned context and compaction windows |
 | `ext-sessions.json`, `ext-runs.json` | `ext_store` | external CLI rows, child runs |
 | `.stop-hook/<sid>.json`, `plmark/<sid>.json` | `mailbox_stop.py`, `pl_mark.py` | hook cursors, pipeline marks |
+| `nowmark/<sid>.json`, `<sid>.<aid>.json` | `now_mark.py` hook, `now_marks` | «now» line: tool name, Edit/Write/Read path or Bash `description` (≤ 80 chars), start/end time; never the command |
+| `ctxwin/<sid>.json` | `mailbox_stop.py` (Stop hook), `ctx_marks` | main session's context window: sid, size, time |
+| `file-hist/` | `file_hist` | 7 days of file edits: path, time, session, agent, Agent `description`, model, cwd; never file contents |
+| `eval/<key>/` | `pl_eval`, `pl_flow.py` | pipeline evaluation per repo: `seeds.json`, per-commit `eval.json`, run ledger `runs.jsonl` (stage titles, counts, judge y/n) |
+| `eval/redcheck.json` | `pl_eval` | red-check verdicts of every repo, one shared file keyed by repo and gate |
 | `viewer.log`, `viewer.err` | launchd | stdout, stderr, append-only |
 
 ## Gates
