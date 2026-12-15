@@ -76,6 +76,30 @@ class SessionRowKeys(_Patch):
         self.assertEqual(r["tool"], "Bash")             # tool name is metadata
         self.assertNotIn("SECRET-7f3a", json.dumps(r, ensure_ascii=False))
 
+    def test_now_line_carries_no_command(self):
+        # R3: a forged nowmark record with `command` and a long `g` -> the row keeps neither the key nor more than 80 chars.
+        nm = sidereus("now_marks")
+        d = tempfile.mkdtemp(prefix="sidereus-nowmark-")
+        self.addCleanup(shutil.rmtree, d, True)
+        self.patch(nm, "NM_DIR", d)
+        self.patch(nm, "_NM_PRUNE_AT", [float(NOW)])
+        for c in (nm._NM_MEMO, nm._NM_LS):
+            c.clear()
+            self.addCleanup(c.clear)
+        sid = "0123abcd-4567"
+        with open(os.path.join(d, sid + ".json"), "w", encoding="utf-8") as f:
+            json.dump({"v": 1, "sid": sid, "u": "toolu_1", "k": "bash", "n": "Bash", "g": "z" * 400 + SECRET,
+                       "t0": int(NOW) - 5, "command": SECRET, "tool_input": {"command": SECRET}}, f)
+        line = json.loads(_asst({"type": "tool_use", "id": "b1", "name": "Bash",
+                                 "input": {"command": SECRET, "description": "list"}}))
+        line["sessionId"] = sid
+        _p, r = self.row([json.dumps(line)])
+        self.assertEqual(set(r["nowl"]), {"k", "n", "g", "t0"})
+        self.assertLessEqual(len(r["nowl"]["g"]), 80)
+        out = json.dumps(r, ensure_ascii=False)
+        self.assertNotIn("SECRET-7f3a", out)
+        self.assertNotIn("command", out)
+
     def test_agent_description_is_kept(self):
         _p, r = self.row([_asst({"type": "tool_use", "id": "a1", "name": "Agent",
                                  "input": {"description": "Fix the parser", "prompt": SECRET}})])

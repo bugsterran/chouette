@@ -31,10 +31,11 @@ function plNowAgents(x, only, cls, gtip){
   const ord = subs.filter(hot).concat(subs.filter(a => !hot(a))), shown = ord.slice(0, PLNOW_AGMAX), more = ord.length - shown.length;
   if(!shown.length) return '';
   return '<div class=' + (cls ? '"plnag ' + cls + '"' : 'plnag') + (gtip ? ' title="' + esc(gtip) + '"' : '') + '>' + shown.map((a, i) => {
-    const p = plLabParts(a.lab), d = plDescStage(a.lab), h = hot(a), tip = plLabTip(a.lab) + ' · ' + T(h ? 'Running' : 'Idle');   // state in words, not only the dot/dimming
+    const nl = a.aid && typeof nowlTxt === 'function' ? nowlTxt(x, a.aid) : '';   // 48ja live line, only for an aid in x.nowa
+    const p = plLabParts(a.lab), d = plDescStage(a.lab), h = hot(a), tip = plLabTip(a.lab) + ' · ' + T(h ? 'Running' : 'Idle') + (nl ? ' · ' + nl : '');   // state in words, not only the dot/dimming
     const g = { sess: false, type: p.type || T('Agent'), plat: a.plat || x.plat || '', br: i === shown.length - 1 && !more ? '└' : '├', items: [{ aid: a.aid || a.tid || 'a', desc: p.desc }] };
     return '<button type=button class="plnagr tlnm' + (h ? '' : ' quiet') + '" data-pnagc="' + esc(x.cwd || '') + '" data-pnplat="' + esc(x.plat || '') + '" data-pntid="' + esc(subWorkId(a)) + '"'
-      + (d && d.name !== '-' ? ' data-pnname="' + esc(d.name) + '" data-pnst="' + esc(d.title) + '"' : '') + ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"><b>' + tlAgNmB(g, h) + '</b></button>';
+      + (d && d.name !== '-' ? ' data-pnname="' + esc(d.name) + '" data-pnst="' + esc(d.title) + '"' : '') + ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '"><b>' + tlAgNmB(g, h) + '</b>' + (nl ? nowlHtml(x, a.aid) : '') + '</button>';
   }).join('') + (more > 0 ? '<div class=plnagm>' + esc(TV({msg: '+{n} more', vars: {n: more}})) + '</div>' : '') + '</div>';
 }
 // ⚠Only a sub whose [pl:] tag names the open run sits under it (plnagrn); untagged ones stay a plain group — liveness alone is no evidence, no time window.
@@ -83,17 +84,17 @@ function plNowList(ss){
   const head = '<div class=plnlh>' + (c ? '' : '<b>' + esc(T('Working now')) + '</b><small class=plnln>' + live.length + '</small>') + fold + '</div>';
   // Collapsed rail: one dot per live session; hover/focus shows the floating label (plNowTip, data-pnlp/pnls); a dot click expands and picks it.
   if(c) return '<aside class="plnl plnlc">' + head + live.map(x => { const k = plNowSt(x), on = !!PLS.nowSid && x.sid === PLS.nowSid, st = T(PLNOW_ST[k]); return '<button type=button class="plnlrd plnld-' + k + (k === 'work' ? ' plnlrp' : '') + (on ? ' on' : '') + '" data-pncwd="' + esc(x.cwd || '')
-    + '" data-pnplat="' + esc(x.plat || '') + '" data-pnlp="' + esc(x.project || '') + '" data-pnls="' + esc([st, plNowRunTxt(x)].filter(Boolean).join(' · ')) + '" aria-label="' + esc((x.project || '') + ' · ' + st) + '"' + (on ? ' aria-current=true' : '') + '></button>'; }).join('') + '</aside>';
+    + '" data-pnplat="' + esc(x.plat || '') + '" data-pnlp="' + esc(x.project || '') + '" data-pnls="' + esc([st, plNowRunTxt(x), typeof nowlTxt === 'function' ? nowlTxt(x) : ''].filter(Boolean).join(' · ')) + '" aria-label="' + esc((x.project || '') + ' · ' + st) + '"' + (on ? ' aria-current=true' : '') + '></button>'; }).join('') + '</aside>';
   const hc = typeof hcRow === 'function' ? hcRow('pl') : '';   // «Connect» notice for CLIs without Sidereus hooks (90f); expanded list only
   if(!live.length) return '<aside class=plnl>' + head + '<div class=plnle>' + esc(T('No sessions working now')) + '</div>' + hc + '</aside>';
   // Row = the Timeline's session name cell (74b tlSessNmB, bare: no time/token chips) + the run summary; one button per (cwd, plat).
   // wtKid: a linked-worktree run carries the «worktree» tag — its project name equals the main repo's.
   return '<aside class=plnl>' + head + live.map(x => {
     const on = !!PLS.nowSid && x.sid === PLS.nowSid, k = plNowSt(x), it = { cwd: x.cwd || '', plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (list item only, x untouched)
-    const st = T(PLNOW_ST[k]), al = [x.project || '', st, plNowRunTxt(x)].filter(Boolean).join(' · ');   // ⚠project is user data: never through T()
+    const nl = typeof nowlHtml === 'function' ? nowlHtml(x) : '', st = T(PLNOW_ST[k]), al = [x.project || '', st, plNowRunTxt(x), nl ? nowlTxt(x) : ''].filter(Boolean).join(' · ');   // ⚠project is user data: never through T(); nl = 48ja live line
     return '<div class="plnlr' + (on ? ' on' : '') + '"><button type=button class="plnli tlnm' + (on ? ' on' : '') + '" data-pncwd="' + esc(x.cwd || '') + '" data-pnplat="' + esc(x.plat || '') + '" title="' + esc((x.project || '') + '\n' + st) + '" aria-label="' + esc(al) + '"'
       + (on ? ' aria-current=true' : '') + '>' + tlSessNmB({ sess: true, cwd: x.cwd || '', plat: x.plat || '', proj: x.project || '', items: [it], wtKid: typeof tlWtOf === 'function' && tlWtOf(x.cwd || '') ? 1 : 0 }, it, 0, 0, true)
-      + (typeof gmsParChip === 'function' ? gmsParChip(x, 'plngpar') : '') + plNowRun(x, k) + '</button>' + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + '</div>';   // typeof: harnesses load plNowList alone
+      + (typeof gmsParChip === 'function' ? gmsParChip(x, 'plngpar') : '') + plNowRun(x, k) + nl + '</button>' + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + '</div>';   // typeof: harnesses load plNowList alone
   }).join('') + hc + '</aside>';
 }
 // List | run view; the list width uses the 81i grip (key sidereus.plmd, px).

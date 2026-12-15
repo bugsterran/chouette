@@ -28,6 +28,7 @@ from sidereus import pl_runs   # pl_act per row; tests stub pl_runs attributes t
 from sidereus.perm_marks import perm_wait
 from sidereus.compact_marks import compacting
 from sidereus import compact_eta
+from sidereus import now_marks   # tests patch NM_DIR on now_marks
 from sidereus.term import term_attach
 
 
@@ -190,6 +191,8 @@ def _session_row(fp, mt, now, live, p, stale=False):
         "ageSec": int(now - (p.get("actAt") or mt)),
         # «Compacting» marker (hooks/compact_mark.py): {at, estMs, n} or None; never on an ended row.
         "cmp": None if dead else compacting(p.get("sid") or "", fp, p.get("actAt") or mt, now),
+        # nowl/nowa «now» line from the tool hooks; read per build, outside the parse cache (a hook write leaves the transcript alone)
+        **now_marks.row_now(p.get("sid") or "", not dead, st0, p.get("humanAt") or 0, now),
         "humanAt": int(p.get("humanAt") or 0),   # newest real human prompt (time only): attention holds an unanswered «ask» card until it moves
         "tailAt": int(p.get("tailAt") or 0),     # oldest record time of the parsed tail (0 = unknown); attention no longer reads it — humanAt comes from a deep scan when the tail has no human line
         "bytes": (lambda: (os.path.getsize(fp) if os.path.exists(fp) else 0))(),  # transcript size

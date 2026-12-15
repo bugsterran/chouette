@@ -2,7 +2,7 @@
 
 Session control screen. `http://127.0.0.1:8799` · started by launchd `io.sidereus.viewer` (label = `<launchd_label_prefix>.viewer`; `python3 mailbox_config.py --label viewer` prints it).
 **`chat_server.py` = entry point** (~250 lines: `Handler` core (send · guards · dispatch) · `main()` — route bodies are `sidereus/routes_get.py`·`routes_post.py`, `state()` is `sidereus/state.py`, PAGE assembly is `sidereus/page.py`) · **Python body is `sidereus/<domain>.py`**
-(199 modules · order and ownership rules in `refactor/STAGE3.md`) · ⚠each global is owned by **one module only** — don't reassign another module's name, fix it in the owning module · **the screen is `web/`** — `index.html` (skeleton, `@@INCLUDE file@@` placeholders) +
+(200 modules · order and ownership rules in `refactor/STAGE3.md`) · ⚠each global is owned by **one module only** — don't reassign another module's name, fix it in the owning module · **the screen is `web/`** — `index.html` (skeleton, `@@INCLUDE file@@` placeholders) +
 `app-head.js` · `css/NN-*.css` · `js/NN-*.js` (per feature, `@@INCLUDE js/*.js@@` = concatenated in name order · NN is the order).
 The server reads them at import and assembles an **inline PAGE with the same bytes** as before (`_load_page`). Feature ↔ file map: `docs/dev/FILEMAP.md` (was the web/ file map section of `VIEWER-HANDOVER.md`).
 ⚠Split JS files **only at top-level statement boundaries** (each file passes `node --check` on its own) · removing/adding a trailing newline changes the PAGE bytes.
@@ -18,7 +18,7 @@ No external libraries (must run offline). **Git: GitHub remote `origin`; the orc
 Refuse work that does not fit this; long form in `docs/CONCEPT.md`.
 
 - **Identity**: a local observatory where one person verifies and judges the results and process of several AI coding sessions on one screen, and directs them by relaying instructions.
-- **Three core features**: (1) **monitoring** — every AI session on one screen, the ones waiting on a person first (sessions · attention · timeline as the evidence of what each agent did); (2) **pipelines + Harness report** — stage order, gates and whether the results held; (3) **structure + security** — module/flow map and security checks of the repo. All three show the same sessions, linked; the viewer opens on Pipelines. Gate evidence is what makes a verdict trustworthy — show it, not just the headline.
+- **Three core features**: (1) **monitoring** — every AI session on one screen, the ones waiting on a person first (sessions · attention · a live «now» line per session and subagent — what each agent is doing and how, with or without a pipeline run; look-back = the work log + ⌘K file history; the Timeline is a secondary visual view); (2) **pipelines + Harness report** — stage order, gates and whether the results held; (3) **structure + security** — module/flow map and security checks of the repo. All three show the same sessions, linked; the viewer opens on Pipelines. Gate evidence is what makes a verdict trustworthy — show it, not just the headline.
 - **Goal**: a foundation to fork and extend, not a finished product. Extension PRs (language plug-ins, CLI adapters, pipeline templates) accepted · core PRs closed · bug reports welcome (`CONTRIBUTING.md`).
 - **Never**: runs agents or attaches to terminals · shows conversation content · remote/enterprise monitoring · tied to one vendor (Claude Code, Codex CLI, Gemini CLI, …).
 - **Filter for new work, in order**: fits the identity? → helps others extend it? → fixes a real defect? A «no» stops it.
@@ -41,6 +41,7 @@ stderr    viewer.err                # ★append-only — old lines are fossils
    ⚠Message bodies appear nowhere (the description is only a one-line label passed by the parent).
    - The only exception = the **work-log popup** (`sidereus/work.py` `session_work`·`agent_work`·`ext_work_log` (pi only, the session file under `plat_pi.root()/sessions`), opens on click only · same allow-list as diff; owner-approved).
      ⚠Do not widen this exception to lists, timeline, cards or MCP.
+   - The «now» line (`sidereus/now_marks.py`, hook `hooks/now_mark.py`, `DATA_DIR/nowmark/`) shows the tool name, the Edit/Write/Read file path and the Bash `description` (≤80 chars, a one-line label like the Agent description) — never the command or any other tool input. Owner-approved.
    - `hook_additional_context` records (hook output injected into a session): byte length only (`toolidx` `hsz` → a hook row's «Load» in Tools), never the text — not in the index, the cache or any response. Owner-approved.
    - The Stop hook (`hooks/mailbox_stop.py` `record_win`) stores `context_window_size` only (integer, per main session, `DATA_DIR/ctxwin/<sid>.json` = sid · size · time), never `last_assistant_message`, tool input or model. Owner-approved.
 2. **`HOME` is `~/.mailbox-mcp`** (`:42`), not the user's home. Check it every time you build a path.

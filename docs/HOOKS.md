@@ -24,10 +24,12 @@ Every hook is standalone stdlib Python 3.9 and follows two rules:
 | `pl_flow.py` | `PreToolUse` (`Task\|Agent\|SendMessage`, `Bash`, `Edit\|Write\|MultiEdit\|NotebookEdit`), `PostToolUse` (`Task\|Agent\|SendMessage`), 5 s | keeps a tagged run in stage order, hands off the next stage |
 | `ev_hook.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` (all `Bash`), 3 s | records test/build/check/lint runs as harness evidence |
 | `perm_mark.py` | `PermissionRequest` + `Notification` (`permission_prompt`), 5 s | marks the session as waiting on a permission prompt |
+| `compact_mark.py` | `PreCompact`, `PostCompact`, 5 s | marks the session as compacting its context |
+| `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` (no matcher), 2 s | records the tool call in progress for the row's «now» line |
 | `room_auto.py` | `SessionStart` | joins rooms by path from `room-map.json` (optional, not in the plugin) |
 
-The plugin (`scripts/build_plugin.py`) registers the nine hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m sidereus setup-claude` (Windows: `py -m sidereus setup-claude`) prints the
-same nine hooks with this clone's paths; it never writes settings. ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
+The plugin (`scripts/build_plugin.py`) registers the eleven hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m sidereus setup-claude` (Windows: `py -m sidereus setup-claude`) prints the
+same eleven hooks with this clone's paths; it never writes settings. ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
 
 ⚠`pl_mark.py` and `pl_flow.py` are the only hooks that deny a tool call (plugin or manual), and only in a
 project with `.claude/pipelines/*.json` (details below). Every other hook only adds context or writes a marker.
@@ -257,6 +259,28 @@ Marker format: main `permwait/<sid>.json` = `{sid, t[, tool]}`; a subagent's eve
 agent's own activity, so it shows «subagent waiting for approval» whatever the main row is doing. Sub markers older than
 7 days are pruned on the next write. Old `{sid, t}` markers still parse.
 
+### now_mark.py
+
+Writes `nowmark/<session_id>.json` (main) or `nowmark/<session_id>.<agent_id>.json` (subagent) at `PreToolUse` =
+`{v:1, sid, aid?, u, k, n, g, t0}`: `u` tool_use_id, `k` `edit`·`read`·`bash`·`agent`·`tool`, `n` tool name, `g` label.
+Parallel calls of one message share the record: `o` keeps their open ids (at most 16). Each Post/Failure removes its id
+(an id not in `o` is ignored); the last one adds `t1` and `ok` (`0` if any call in the batch failed). Sidereus
+shows it as the row's «now» line: action, target and elapsed time while open, result and age once closed.
+
+| Tool | `g` |
+|---|---|
+| `Edit`, `Write`, `MultiEdit`, `Read` | `file_path` (one line, at most 300 chars) |
+| `NotebookEdit` | `notebook_path` (same) |
+| `Bash` | `description` only: one line, cut to 80 chars with an ellipsis |
+| `Agent`, `Task`, any other tool | empty (the name only) |
+
+- ⚠Metadata only: `tool_input` is read by `file_path`, `notebook_path` and `description` only. The command, search
+  pattern, file content, tool output and error text are never read or written.
+- Nothing is written for an invalid session id, agent id, tool name or tool_use_id, or when `nowmark/` is a symlink.
+  Writes are atomic (temp file + rename, mode 0644); one record stays under 1 KB. Files untouched for 7 days are
+  removed on a main-session write.
+- ★It runs on every tool call: python3 start plus imports is about 0.02 s (5 runs, 2026-12-15).
+
 ## Coexisting with other hooks
 
 Claude Code runs every hook on an event; outputs are combined and a `deny` from any `PreToolUse` hook wins.
@@ -272,6 +296,7 @@ Claude Code runs every hook on an event; outputs are combined and a `deny` from 
 | `pl_flow.py` | deny tool (stage order, agent/model, tag), inject context (Post) | its deny wins over an allow; if another hook denies a dispatch, the run has already moved to that stage and re-dispatching it passes | `pipeline_apply` off |
 | `ev_hook.py` | nothing, records | a denied run writes no row (its `evstart` marker is swept after 1 h) | remove from settings (`SIDEREUS_EVIDENCE` only moves the file) |
 | `perm_mark.py` | nothing, records | not affected | remove from settings |
+| `now_mark.py` | nothing, records | a denied call has no `PostToolUse`; the open record is replaced by the next call | remove from settings |
 | `room_auto.py` (optional) | inject context (one line on a new join) | not affected | no `room-map.json` entry for the path |
 
 ★ Checked live with no conflict (2026-10-11): oh-my-claudecode 5.6.2, superpowers 7.0.0, hookify 0.1.0, ralph-wiggum 1.0.0, security-guidance 2.0.0, claude-mem 13.35.0 — a dated observation, not a compatibility promise.

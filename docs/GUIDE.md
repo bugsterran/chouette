@@ -21,6 +21,8 @@ The Pipelines tab shows a project's stages from `.claude/pipelines/*.json` and l
 - Every live session, named as in the Timeline (logo, project, state), plus a one-line run summary: «● Working · <stage>», «● Needs you · <stage>» (amber), «● Idle · <stage>» (grey: run open, turn ended), «✓ <name> done». Without a run the row shows «No pipeline · <category>» or «Undeclared».
 - Click a session to open its run on the right. A run that starts working (after a reload, the newest working one) opens by itself while no working run is shown; when the shown run ends or goes idle, the newest working one opens.
 - Under each session: its subagents as in the Timeline (logo, type, one-line task, running dot). Running first, quiet ones dimmed, up to 6 then «+N more». Click one to open that run with its stage selected (when the agent is tagged).
+- Each session and subagent row has a live «now» line, with or without a run: `Edit · <path> · 12s` (Edit, Write and Read show the file path), `Bash · <description> · 40s` (the call's one-line description, cut at about 80 characters; never the command), other tools by name, or «Waiting on N subagents». When the tool ends the line reads `✓` or `✗` with the age («3m ago»); it disappears when the turn ends. The path and description come from the Claude Code hook `hooks/now_mark.py` (installed with the plugin, [HOOKS.md](HOOKS.md)); without it, and for other CLIs, the line shows the tool name and its age.
+- To look back: click a session or subagent for its work log, or press ⌘K and pick «Files» for who edited a file in the last 7 days (it can jump to that moment in the Timeline).
 - «‹» collapses the list to a rail of status dots (a dot click expands and opens it). Drag the edge to resize; the width is remembered.
 
 ### Watch view
@@ -179,7 +181,7 @@ How the diagram is built and verified: [STRUCTURE.md](STRUCTURE.md).
 
 ![Timeline with session and subagent rows](images/timeline-en.png)
 
-The Timeline is the evidence behind a verdict: what each agent actually did, and when.
+The Timeline is an optional visual view of what each agent did, and when. For day-to-day look-back, the work log (click a session or agent) and ⌘K «Files» (file history, 7 days) are usually quicker.
 
 1. Each session and subagent has a row; hover for the task. «Rows» › «Running only» hides finished subagents (remembered). Drag the name column edge to widen it (double-click resets). On a session row a red line marks a compaction, a dashed blue line a /clear.
 2. A session running a pipeline gets a stage progress bar under its name (green done, striped blue current, amber sent back, red failed); click it to open the run in Pipelines. «Runs N» in the header lists open and just-ended runs, outlined in the worst run's colour (yellow «Stuck»).

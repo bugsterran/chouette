@@ -1,0 +1,5 @@
+/* «Working now» live line (48ja nowlHtml): one 11px line under the card / subagent name, never wraps — ellipsis, full text in the title */
+.plw .plnl .plnow{flex:0 0 100%;display:block;min-width:0;max-width:100%;font-size:11px;font-weight:400;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--nx-t2,#a8b3c4)}
+.plw .plnl .plnow-ok,.plw .plnl .plnow-fail,.plw .plnl .plnow-end{color:var(--nx-t3,#8b95a5)}   /* finished = muted; ✓/✗ and the words in the title carry the outcome (no red/green text: light-theme contrast) */
+.plw .plnl .plnagr.tlnm:has(>.plnow){flex-wrap:wrap}   /* ⚠.plnagr is a nowrap flex row: without wrap the line sat beside the name and squeezed it */
+.plw .plnl .plnagr>.plnow{padding-left:22px}   /* under the description, past the ├ connector and logo */

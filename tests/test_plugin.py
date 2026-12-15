@@ -119,6 +119,17 @@ class PluginTest(unittest.TestCase):
             cmds = [c for g in h[e] if g.get("matcher") == "Bash" for c in g["hooks"] if "ev_hook.py" in c["command"]]
             self.assertEqual([c["timeout"] for c in cmds], [3], e)
 
+    def test_now_mark_shipped(self):
+        # R1: «now» line hook is allow-listed, byte-equal, and registered with no matcher on all three tool events.
+        self.assertIn("hooks/now_mark.py", _load_build().COPY)
+        with open(os.path.join(ROOT, "hooks", "now_mark.py"), "rb") as a, \
+                open(os.path.join(PLUGIN, "hooks", "now_mark.py"), "rb") as b:
+            self.assertEqual(a.read(), b.read())
+        h = _json("plugin/hooks/hooks.json")["hooks"]
+        for e in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+            cmds = [(g.get("matcher"), c["timeout"]) for g in h[e] for c in g["hooks"] if "now_mark.py" in c["command"]]
+            self.assertEqual(cmds, [(None, 2)], e)
+
     def test_perm_mark_matcher(self):
         # MCP elicitation dialogs mark «Awaiting approval» like permission prompts.
         h = _json("plugin/hooks/hooks.json")["hooks"]

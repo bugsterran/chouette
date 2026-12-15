@@ -13,9 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Demo (`--demo`): the attention list shows every attention kind (blocked, stall, abort, half-edited files, context 95%, mail waiting, idle background shells, done, failure alert, unread agent completions and the rest), each backed by a matching session state.
 - Session rows: with Claude Code 2.1.345 or later and the Sidereus Stop hook, a row's ctx % uses the context window Claude Code reports for that session (shown solid) from the end of its first turn; other sessions keep the estimate. Only the session id, window size and time are stored.
 - File history: a «Files» group in the Cmd+K palette finds files edited in the last 7 days by path; choosing one opens its history — each edit's time, project, session, main or the agent's task line and model, with the file's commits interleaved by time (no edit contents). Clicking an edit opens the Timeline at that time with the session row highlighted. The history is kept on disk, so it survives a viewer restart.
+- «Working now» live line: each Claude Code session and subagent row shows what it is doing now — `Edit · <path> · 12s`, `Bash · <description> · 40s`, `Waiting on N subagents`, then `✓|✗ … · 3m ago` — with or without a pipeline run, and OTel on or off. It comes from the new `now_mark` hook (PreToolUse / PostToolUse / PostToolUseFailure, plugin 0.9.14) and stores only the tool name, the file path and the Bash `description` (cut to 80 characters), never the command or other tool input. Without the hook, or for other CLIs, the row falls back to the tool name and its age.
 - Sweep world (`scripts/sweep_world.py`): sandbox Claude Code tool config (one hook, skill, agent, command and MCP server) for checking «Tools», and four transcripts that the attention parsers turn into done, abort, loop and ctx95.
 
 ### Changed
+
+- Docs: monitoring is sessions, attention and the live «now» line; the Timeline is described as a secondary visual view, and looking back goes through the work log and the Cmd+K file history.
 
 - Pipeline evaluation: a new line «Fixed again within 7 days» gives the share of runs whose work a bug-fix run fixed within 7 days (was «fix followed» within 14 days), last 30 days against the 30 days before, read from the run ledger; a sharp rise gives the new verdict «Fixes after passes rose sharply» on the same rule as review loop-backs. Passes that could not be checked are counted by reason (no commit · not in history · git did not answer).
 

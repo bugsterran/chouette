@@ -17,7 +17,7 @@ Sidereus sits beside the terminals and gives one screen to verify, judge and dir
 - **the result** — did the gate pass, did a failing test turn green, did the pass hold, and can the gate catch a real defect at all;
 - **the process** — did the run follow the declared stages, with the chosen agent and model, and what is each session doing now.
 
-Two core views carry both: pipelines (the order is declared once, sessions follow it, and each stage shows its progress and the gate evidence behind its verdict) and structure analysis (an AI-drawn architecture map checked against the code at a commit). The timeline is the evidence view behind them: what each agent actually did, with the stages overlaid.
+Two core views carry both: pipelines (the order is declared once, sessions follow it, and each stage shows its progress and the gate evidence behind its verdict) and structure analysis (an AI-drawn architecture map checked against the code at a commit). Monitoring shows what each agent is doing right now: one live line per session and subagent (tool, file or command label, and for how long), with or without a pipeline run. To look back, open a session's work log or search a file's history with ⌘K. The timeline is an optional visual view of the same activity.
 
 When an agent needs the developer — an answer, a permission, an approval — it rises to the top and stays there until
 they act or its session is known to have ended. They act from the same screen, and what they send is kept. Their conversations never leave the machine:
@@ -34,7 +34,7 @@ Where it aims:
 - A control view that doesn't miss what needs you. «Attention» ranks sessions from several vendors in one list by how much they block you (approval pending, then an open question, then the rest); tests in the full check keep blocked and asking sessions in the list and at the top. A click brings that session's terminal tab forward, and instructions go through the mailbox.
 - One view over terminal CLIs. Claude Code reads from its transcripts; Codex CLI and Gemini CLI report through hooks. Cursor and other CLIs can use the same hook, not yet verified.
 
-Shipped: the viewer opens on Pipelines (live sessions and subagents beside the run canvas, stage result with gate evidence); Timeline is the evidence view behind it.
+Shipped: the viewer opens on Pipelines (live sessions and subagents with a live now line each, beside the run canvas, stage result with gate evidence); look-back is the work log and ⌘K file history; Timeline is a secondary visual view.
 
 Next (planned):
 - Cursor and other hook-reporting CLIs verified on a real install.

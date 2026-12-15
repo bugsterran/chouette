@@ -20,7 +20,7 @@ The user's install keeps every feature on; a fresh public install starts core-on
 - ★2026-10-01 requirement: pipeline is a headline feature, not secondary.
 - First screen = Pipelines in Watch (no saved tab; Timeline only when `pipeline` is off): «Working now» list of live sessions + subagents (48j) beside the canvas | result pane | «Running N» card (48k). See FILEMAP.
 - «Since your last visit» strip above the Watch canvas (48n): after ≥10 min with no visible tab, counts of runs finished (passed/failed/unknown), commits after a pass, sessions waiting and sessions ended; client-only (localStorage `sidereus.visit`), no server history store, no notification outside the viewer.
-- Timeline is the evidence view; it carries open pipeline runs: per-session stage strip + gate result line + stage bands from `SESS[].plrun` (`web/js/74c-timeline-plrun.js`, `web/css/21-timeline-plrun.css`); click opens the Pipeline view.
+- Timeline is a secondary visual view (off on public first run); look-back = work log + ⌘K «Files». It carries open pipeline runs: per-session stage strip + gate result line + stage bands from `SESS[].plrun` (`web/js/74c-timeline-plrun.js`, `web/css/21-timeline-plrun.css`); click opens the Pipeline view.
   - Up to 3 live runs stack one line each (newest first, «+N» for more); ended runs in the window fold behind a «+N ended» chip (in-memory toggle). Row accent fail > run > fin; bands and the gate pill follow the top run. The work log stacks every run an agent appears in (session tab ≤ 3).
 - Everything else ships off (`default_on_public: false`) and is switched on in Settings › Features: branch · timeline · retro · history · tools · tokens · failures · awake.
 - ⚠The `struct` manifest (migration step) must set `default_on_public: true`.
@@ -29,6 +29,7 @@ The user's install keeps every feature on; a fresh public install starts core-on
 
 sessions · live · attention · cards · bus/chat · dm · otel · hook · term · work log · prefs · quota/usage/saver/burn · first-visit tour (`98b-tour.js`, no toggle; steps for off features are skipped; `/api/state` `codeDir` is core).
 
+- «now» line (`sidereus/now_marks.py`): hook `hooks/now_mark.py` (PreToolUse/PostToolUse/PostToolUseFailure) writes one record per session/subagent to `DATA_DIR/nowmark/`; «Working now» shows `Edit · <path> · 12s`, `Bash · <description> · 40s`, «Waiting on N subagents», then `✓|✗ … · 3m ago`, cleared at turn end; without the hook (other CLIs) tool name + age only. Tool name · Edit/Write/Read path · Bash `description` (≤80 chars) only, never the command or other tool input (AGENTS.md rule 1).
 - file history (`sidereus/file_hist.py`, no manifest): `/api/filehist` (files edited in the last 7 days, ⌘K «Files») · `/api/filehist/file?path=` (one file's edits + commits; `path` must be a store key) · thread `filehist_loop` (30 s, 256 MB per pass, store DATA_DIR/file-hist/). Path · time · session · agent · model only.
 - cards (bell): agent/background completions while the viewer was down ring after restart — only after the saved alive time (`bg-alive.json`, `bgtasks_parse._alive_beat`), ≤ `notes.CATCHUP_MAX` (20) per process, deduped by card `tid`/`aid`, cards carry `done_at`.
 

@@ -33,20 +33,21 @@ No pipelines yet? Start from a template or ask a session for a draft. See the [g
 
 ![Pipelines Watch view: Working now session cards with subagent trees on the left; the stage canvas, the selected stage's result pane and the Running N card on the right](docs/images/pipeline-run-en.png)
 
+## What each agent is doing now
+
+Every session and subagent in **Working now** has one live line, with or without a pipeline run: `Edit · src/app.py · 12s`, `Bash · Run the unit tests · 40s`, or `Waiting on 2 subagents`. When the tool finishes the line reads `✓` or `✗` with how long ago, and it clears when the turn ends. The details come from a Claude Code hook ([HOOKS.md](docs/HOOKS.md)); without it, and for other CLIs, the line shows the tool name and its age.
+
+To look back, click a session or subagent to open its work log, or press ⌘K and search **Files** to see who edited a file in the last 7 days and jump to that moment in the Timeline.
+
 ## Structure
 
 An agent draws the module map, and every edge is checked against the code (file, line, symbol) at a given commit. Each entry point gets its own flow. There is also a minimap, a treemap of how the code grew, and security scans (secrets, dependencies, SAST) per module. **Request fix** sends the findings to a session and asks it to run the check again once the fix is committed. See [STRUCTURE.md](docs/STRUCTURE.md).
 
 ![Architecture diagram with the Get an order flow lit from its HTTP entry through web and order to PostgreSQL, the flow list on the right and a minimap](docs/images/structure-arch-en.png)
 
-## Timeline
-
-The timeline shows what each session and subagent did and when, with pipeline stages laid over it. Open it when you want to check a result. The **Changes** chip counts files changed since a baseline, marks files that two sessions both touched, and opens the diff.
-
-![Subagent timeline; the head line carries the session picker, the Changes chip with its baseline badge and the pipeline key](docs/images/timeline-en.png)
-
 ## Also included
 
+- **Timeline**: an optional visual view of what each session and subagent did and when, with pipeline stages and a **Changes** chip (files changed since a baseline, files two sessions both touched, the diff).
 - **Attention** rail: blocked sessions and sessions asking a question stay on top, with Done, Later and Reply on each row.
 - Status bar with 5-hour and 7-day quota per account and the projected headroom at reset. Numbers marked `≈` are estimates ([GUIDE](docs/GUIDE.md)).
 - Sessions drawer, alerts, and chat (mailbox rooms and DMs between sessions, which you can post to).
@@ -100,7 +101,7 @@ Before you install:
 
 ## Privacy
 
-Conversations from other sessions never appear on the page. Lists, timeline, cards and the MCP server carry metadata only: path, session id, model, state, counts and an agent's one-line task description. This is enforced in code.
+Conversations from other sessions never appear on the page. Lists, timeline, cards and the MCP server carry metadata only: path, session id, model, state, counts and an agent's one-line task description. The live now line adds only the tool name, the file path of a read or edit, and a shell command's one-line description, never the command itself. This is enforced in code.
 
 The one exception is the work log. When you click a session or agent, Sidereus reads the end of that transcript and shows the recent instruction, replies, tool calls and file diffs. It does this only on click, and only for repos of sessions on this machine.
 

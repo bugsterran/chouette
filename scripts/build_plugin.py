@@ -20,7 +20,7 @@ MARKET = os.path.join(ROOT, ".claude-plugin", "marketplace.json")
 
 NAME = "sidereus"   # plugin + marketplace name (public)
 MCP_NAME = "sidereus"   # tools are mcp__sidereus__* in configs and hooks
-VERSION = "0.9.13"
+VERSION = "0.9.14"
 AUTHOR = "bugsterran"
 DESC = ("Sidereus for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, "
         "pipeline stage marks and hand-offs, and the Sidereus MCP server (one write tool: To-do labels). "
@@ -37,7 +37,8 @@ COPY = ("LICENSE", "mailbox_config.py", "mcp/sidereus_mcp.py",
         "hooks/invite_notice.py", "hooks/mailbox_stop.py", "hooks/mailbox_wake.py", "hooks/mail_wait.py",
         "hooks/pipelines_brief.py",
         "hooks/file_peers_notice.py", "hooks/pl_mark.py", "hooks/pl_flow.py", "hooks/pl_guard.py",
-        "hooks/perm_mark.py", "hooks/compact_mark.py", "hooks/ev_hook.py", "hooks/pyrun.sh")
+        "hooks/perm_mark.py", "hooks/compact_mark.py", "hooks/ev_hook.py", "hooks/now_mark.py",
+        "hooks/pyrun.sh")
 
 # Source of the hook set: `sidereus_cli.py setup-claude` prints plugin/hooks/hooks.json with the clone's real paths.
 # (event, matcher or None, script, timeout s)
@@ -64,7 +65,11 @@ HOOKS = (("SessionStart", None, "invite_notice.py", 10),
          # Harness evidence: test/build/check/lint Bash runs -> evidence.jsonl rows (metadata only).
          ("PreToolUse", "Bash", "ev_hook.py", 3),
          ("PostToolUse", "Bash", "ev_hook.py", 3),
-         ("PostToolUseFailure", "Bash", "ev_hook.py", 3))
+         ("PostToolUseFailure", "Bash", "ev_hook.py", 3),
+         # «now» line of a session row: every tool call, so no matcher (label rules in hooks/now_mark.py).
+         ("PreToolUse", None, "now_mark.py", 2),
+         ("PostToolUse", None, "now_mark.py", 2),
+         ("PostToolUseFailure", None, "now_mark.py", 2))
 
 
 def _json(obj):

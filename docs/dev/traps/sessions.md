@@ -491,3 +491,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Never learn a model vote from the hook record (`_win_learn`) — it can be stale for one turn after /model; it is never written to `_win_seen` (persisted as `obs`) either.
 - ⚠`HW_MIN`/`HW_MAX` and the sid rule exist in both the hook and `ctx_marks`; the test pins them equal.
 - ⚠Every `_ctx_window` caller passes `sid` — `recent.py` once omitted it, so a Recent row's % used the model estimate while the session row used the hook value (`tests/test_recent.py` `test_pct_uses_the_hook_window_of_that_sid`). Recent passes no `key`: an ended file must not seed `_win_seen`.
+
+## «Now» line from the tool hooks (`now_marks.row_now` · row `nowl`/`nowa`)
+- Cause: the transcript only shows a tool once its line is written and carries no Bash description on the row (rule 1), so «Working now» had no action/target.
+- ⇒ hooks/now_mark.py writes `nowmark/<sid>[.<aid>].json`; `now_marks` re-validates (sid/aid = file name, regular file ≤ 2 KB, allow-listed {k, n, g, t0, t1?, ok?}, `g` cut again to 80/300) and `_session_row` reads it on every build. Tests `tests/test_now_marks.py`, `tests/test_metadata_only.py`.
+- ⚠Read outside `_parse_src`'s cache: a hook write does not touch the transcript, so a cached parse would freeze the line.
+- ⚠`nowl` only while alive, st0 in tool/think/run and t0 ≥ `humanAt`; after the turn the row's own idle/needs-you state shows. No record = no key, never an empty line.
+- ⚠Never copy a record whole: a forged `command` key must not reach the row. The 80/300 cut mirrors the hook (test pins both sides).
