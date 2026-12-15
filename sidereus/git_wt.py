@@ -5,7 +5,8 @@ import subprocess
 import threading
 import time
 from sidereus.git_view import flow_base
-from sidereus.gitinfo import _git_run
+from sidereus.gitinfo import _git_run, _wt_main
+from sidereus.memo import MISS, BoundedMemo
 from sidereus.sessions import sessions_rows
 from sidereus.usage import WHO_KEEP, WHO_STEP, _usage, _usage_lock, quota_who
 from sidereus.warn import warn_once
@@ -20,6 +21,37 @@ _WT_SID = {}                # sid -> worktree-matchable root, remembered past th
 _WT_DAY = {"mid": 0, "bk": {}, "cov": 0, "last": 0}   # today's copies of 5-min `byc` buckets (byc keeps only ~5h)
 _WT_LOCK = threading.Lock()
 _WT_THR = []
+RM_TTL_S = 60               # a removed/added worktree shows within one bucket of this length
+RM_MAX = 512
+_RM = BoundedMemo(RM_MAX)   # repo string -> main realpath or "" (not a worktree), stamped by the RM_TTL_S bucket
+_mono = time.monotonic      # patched by tests (never the real clock there)
+
+
+def repo_mains(rows):
+    """Poll side (state() `repoMain`): {repo string as in a row's `repos`: main checkout realpath} for linked worktrees only.
+    One small `.git` file read per path per RM_TTL_S (gitinfo._wt_main, no git spawn). Only root paths leave (rule 1)."""
+    out, seen = {}, set()
+    if not isinstance(rows, list):
+        return out
+    tick = int(_mono() // RM_TTL_S)
+    for r in rows:
+        reps = r.get("repos") if isinstance(r, dict) else None
+        if not isinstance(reps, list):
+            continue
+        for p in reps:
+            if not isinstance(p, str) or not os.path.isabs(p) or p in seen:
+                continue
+            seen.add(p)
+            m = _RM.get(p, MISS, stamp=tick)
+            if m is MISS:
+                try:
+                    m = _wt_main(p) or ""
+                except Exception:
+                    continue              # ⚠an unexpected exception is not «no worktree»: skip, store nothing, retry next poll (_wt_main itself maps OSError/ValueError to "", which is memoized like _GITROOT_MISS)
+                _RM.put(p, m, stamp=tick)
+            if m:
+                out[p] = m
+    return out
 
 
 def _wt_key(p):

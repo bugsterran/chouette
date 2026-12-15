@@ -14,7 +14,7 @@ from sidereus.ext import ext_usage_today
 from sidereus.sessions import sessions_cached, snapshot_age
 from sidereus.perm_marks import perm_rows
 from sidereus.sessions_health import health, selfcheck
-from sidereus.git_wt import wt_orders
+from sidereus.git_wt import repo_mains, wt_orders
 from sidereus.quota import quota
 from sidereus.quota_roots import quota_accounts, same_labels as quota_same_labels
 from sidereus.claude_roots import accounts as claude_accounts
@@ -330,6 +330,7 @@ def _state_poll(since=0, ncards=50, acks_v=""):
         "profiles": _profiles,
         "sessions": _sessions,
         "projGone": _piece("projGone", proj_gone, [], _sessions),   # session folders gone from disk — dropped from project chips
+        "repoMain": _piece("repoMain", repo_mains, {}, _sessions),   # {row repo: main realpath} for worktrees only — Overview groups them
         "cards": _cards,
         "attention": _attn,       # who needs me now (metadata only)
         "review": _piece("review", review, None, _sessions),   # finished sessions' unreviewed uncommitted files (metadata only)

@@ -173,6 +173,8 @@ notes · parse_pmode · parse · adapter · plat_gemini · plat_codex · plat_cu
   - `git_wt` (2026-10-13, out of `git`, loads before it): the work-unit layer (`WT_*`, `_wt_*`, `_sid_roots`, `wt_tokens`/`wt_base`/`wt_signals`/`wt_order(s)`), sole owner of
     `_WT_SID`/`_WT_DAY`/`_WT_LOCK`/`_WT_THR`/`_WT_LAST`; `git` imports the 5 names it uses. ⚠`git` imports `git_wt`, so `wt_signals`/`wt_orders` import
     `BRANCH_TIMEOUT`/`_branch_cache` from `git` lazily. Patch `quota_who`/`_wt_fold`/`_WT_*` on `git_wt`; `wt_signals`/`wt_order` used by the graph on `git`.
+    + `repo_mains(rows)` (state `repoMain`: row `repos` string -> main realpath, linked worktrees only, via the imported `gitinfo._wt_main` `.git` file read); owns
+    `RM_TTL_S`/`RM_MAX`/`_RM` (BoundedMemo stamped by `_mono()//RM_TTL_S`; an exception stores nothing)/`_mono`. Tests patch `_wt_main`/`_mono` on `git_wt`.
   Proof: 76 top-level names = 45 + 31, 35 functions bytecode-identical, 235 global lookups same object, 9 imported names `is`-same.
 - `git_view` split in two (2026-09-25): `git_rail` (changes rail: `RAIL_*` except `RAIL_READ_MAX`, `_raw_numstat`/`_status_branch`/`_status_untracked`/
   `_status_tracked`/`_status_dirty`, `_untracked_rec` + `_rail_lc`/`_rail_lc_lock`, `_ref_exists`/`_default_branch`/`_session_start` + `_start_cache`,

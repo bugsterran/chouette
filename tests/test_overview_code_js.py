@@ -281,13 +281,12 @@ ovFit(BOX); const a = PROPS['--ovfit']; SL.children.length = 12; ovFit(BOX); con
                   self.R9 + todo)
         c1 = card(h, "s01")
         got = re.findall(r'class="ovd ovd-([a-z]+)"', c1)
-        self.assertEqual(got, ["git", "cost", "burn", "ctx", "eta", "pmode", "mbox", "wt", "repos", "human", "mon", "term", "todo", "todo", "todo", "todo"])
+        self.assertEqual(got, ["git", "cost", "burn", "ctx", "eta", "pmode", "mbox", "wt", "human", "mon", "term", "todo", "todo", "todo", "todo"])
         t = text(c1)
-        for part in ("↑2 ~3", "$13", "80K/req", "90K / 200K", "Compacts in ~2 turns", "acceptEdits", "✉ mb-7", "⎇ wt-a", "+lib, docs", "Monitors 1", "iTerm2",
+        for part in ("↑2 ~3", "$13", "80K/req", "90K / 200K", "Compacts in ~2 turns", "acceptEdits", "✉ mb-7", "⎇ wt-a", "Monitors 1", "iTerm2",
                      "second", "first", "third", "+2 more"):
             self.assertIn(part, t)
         self.assertNotIn("gone", t)                                        # done To-do items are not open
-        self.assertNotIn("/w/p01,", re.search(r'ovd-repos" title="([^"]*)"', c1).group(1))   # its own repo is not «other»
         for chip in re.findall(r'<span class="ovd [^"]+" title="([^"]*)"', c1):
             self.assertTrue(chip.strip(), "every chip names its field")
         self.assertIn('class="ovd ovd-todo" title="To-do">To-do 2<', card(h, "s02"))   # labels not loaded: the open count

@@ -395,6 +395,7 @@ let MSGS=[], CUR={}, ROOMS={}, PROF={}, MINE=[], PRES={}, ACK={}, SESS=[], since
 let ARCHRUN = {}, SECRUN = {}, SIDEREUS_DIR = '';   // state `archRun` (84j, 48h) · `secRun` (84l) · `codeDir` = the Sidereus repo holding its tool pipelines
 let PLREQ = {};   // state `plReq`: pipeline request records per repo (84l2 archReqRows)
 let PROJ_GONE = new Set();   // state `projGone`: session folders deleted from disk (80 strProjList skips them)
+let REPO_MAIN = {};   // state `repoMain`: linked-worktree repo string (as in a row's `repos`) -> its main checkout realpath (49 ovRepoGroups)
 // ⚠Empty `SESS` before the first /api/state is "not loaded", not "none" — views must show loading until this flips.
 let STATE_IN = false;
 let ACKSINCE=0;                      // acks for posts older than this are not sent by the server (receipt wording differs)

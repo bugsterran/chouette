@@ -76,27 +76,73 @@ function ovRunLine(x, r, k){
   const one = Object.assign({}, x, { plrun: [Object.assign({}, r, { end: 0 })] });
   return '<span class=ovs3>' + ovTrack(x, r, ovRunStages(x, r)) + plNowRun(one, k) + '</span>';
 }
-// One session card: head (button: logo · project · state dot · account · state · files · age / path · branch · «Changes» · «Terminal» / model strip / run / now line) then its subagents.
-// ⚠The path line, «Changes» and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
+// One session card: head (button: logo · project · +N repos · state dot · account · state · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line) then its subagents.
+// ⚠The path line, «Changes», the repo chips and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
 // ⚠.ovhd has tabindex=-1: cursor:pointer alone would make 98-a11y mark it role=button around the real button.
 // ⚠project, cwd, branch and model are user data: esc() only, never T().
 function ovSessCard(x){
   const k = plNowSt(x), st = T(PLNOW_ST[k]), cwd = x.cwd || '', fn = ovFilesN(x), ftx = fn ? ovFilesTxt(fn) : '', br = ovBranch(x), r = ovOpenRun(x);
   const it = { cwd, plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (as 48j)
   const nm = tlSessNmB({ sess: true, cwd, plat: x.plat || '', proj: x.project || '', items: [it], wtKid: 0 }, it, 0, 0, true);
-  const nl = nowlHtml(x), al = [x.project || '', st, ftx, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
+  const rg = ovRepoGroups(x), rn = rg.length ? TV({msg: '{n} other repos', vars: {n: rg.length}}) : '';
+  const nl = nowlHtml(x), al = [x.project || '', rn, st, ftx, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
   const strip = sessStrip(x), ac = typeof acctRowCls === 'function' ? acctRowCls(x) : '', at = ' data-ovcwd="' + esc(cwd) + '" data-ovsid="' + esc(x.sid || '') + '"';
   return '<div class="ovc' + (ac ? ' ' + ac : '') + ' ovc-' + k + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
     + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
-    + '<span class=ovs1>' + nm + acctChip(x, 'ovac') + '<span class="ovst ovst-' + k + '"><i class="plnld plnld-' + k + '"></i>' + esc(st) + '</span>'
+    + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac') + '<span class="ovst ovst-' + k + '"><i class="plnld plnld-' + k + '"></i>' + esc(st) + '</span>'
     + (ftx ? '<span class=ovfn title="' + esc(T('Files this session edited in the last 7 days')) + '">' + esc(ftx) + '</span>' : '')
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
     + (br && cwd ? '<button type=button class=ovdf data-ovdiff="' + esc(cwd) + '" title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')
     + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid); red fill on needs-you cards (63)
+    + ovRepoLine(rg)
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
     + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
+}
+// Other repos of a session (`repos` ∪ `wrepos`), grouped by main checkout via state `repoMain` (00-core REPO_MAIN: linked-worktree row string -> main realpath).
+// ⚠Own repo (cwd-prefix rule) and the whole group of x.wt (when cwd is inside wt.root) are never listed; no map entry = each worktree its own group.
+// ⚠wrepos not an array = unknown: neutral chips (u), never «touched, no writes». Order written, touched, then label: stable across polls (focus).
+const OV_REPO_MAX = 4;
+function ovRepoNorm(p){ return typeof brNorm === 'function' ? brNorm(p) : String(p || '').replace(/\/+$/, ''); }   // same rule as 40bb sessWtNorm
+function ovRepoGroups(x){
+  const M = typeof REPO_MAIN === 'object' && REPO_MAIN ? REPO_MAIN : {}, N = ovRepoNorm, wk = Array.isArray(x.wrepos);
+  const mainOf = p => Object.prototype.hasOwnProperty.call(M, p) && typeof M[p] === 'string' ? M[p] : '';
+  const key = p => N(mainOf(p) || p), cwd = N(x.cwd), own = new Set(), seen = new Set(), by = new Map();
+  const all = (Array.isArray(x.repos) ? x.repos : []).concat(wk ? x.wrepos : []).filter(p => typeof p === 'string' && p);
+  const wr = new Set(wk ? x.wrepos.filter(p => typeof p === 'string').map(N) : []);
+  all.forEach(p => { const q = N(p); if(cwd && (cwd === q || cwd.indexOf(q + '/') === 0)) own.add(key(p)); });
+  // ⚠Only when cwd is inside wt.root: a non-git cwd gets `wt` from repos[0] (gitinfo.repos_wt), and that repo must stay listed.
+  const wt = x.wt && typeof x.wt === 'object' ? x.wt : null, wr0 = wt && typeof wt.root === 'string' && wt.root ? N(wt.root) : '';
+  const wm = wr0 && cwd && (cwd === wr0 || cwd.indexOf(wr0 + '/') === 0) ? wt.main || wt.root : '';
+  if(typeof wm === 'string' && wm) own.add(key(wm));
+  all.forEach(p => {
+    const q = N(p), k = key(p);
+    if(seen.has(q) || own.has(k)) return;
+    seen.add(q);
+    if(!by.has(k)) by.set(k, {key: k, paths: [], w: false, nwt: 0});
+    const g = by.get(k);
+    g.paths.push(p);
+    if(wr.has(q)) g.w = true;
+    if(mainOf(p)) g.nwt++;
+  });
+  const gs = Array.from(by.values());
+  gs.forEach(g => {
+    g.cls = !wk ? 'u' : g.w ? 'w' : 't';
+    g.paths.sort((a, b) => (wr.has(N(a)) ? 0 : 1) - (wr.has(N(b)) ? 0 : 1));   // stable: a collapsed chip opens a written member first
+    g.lab = g.nwt ? TV({msg: '{name} (worktree {n})', vars: {name: ovProjName(g.key), n: g.nwt}}) : ovProjName(g.paths[0]);
+  });
+  const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  return gs.sort((a, b) => (a.cls === 'w' ? 0 : 1) - (b.cls === 'w' ? 0 : 1) || cmp(a.lab, b.lab) || cmp(a.key, b.key));
+}
+// R2/R3 «Repos» line: one button per group (data-ovdiff -> 49b ovCardClick -> 35c loadDiff; the server allow-list is cwd + repos), cap + «+N more».
+function ovRepoLine(gs){
+  if(!gs.length) return '';
+  const top = gs.slice(0, OV_REPO_MAX), rest = gs.slice(OV_REPO_MAX), why = {w: T('Wrote files here'), t: T('Touched, no writes')};
+  const chip = g => '<button type=button class="ovrp ovrp-' + g.cls + '" data-ovdiff="' + esc(g.paths[0]) + '" title="' + esc(g.paths.join('\n'))
+    + '" aria-label="' + esc(g.lab + (why[g.cls] ? ' · ' + why[g.cls] : '')) + '">' + (g.cls === 'w' ? '<span class=ovrpw aria-hidden=true>✎</span>' : '') + esc(g.lab) + '</button>';
+  return '<span class=ovrps role=group aria-label="' + esc(T('Repos')) + '"><span class=ovrpl>' + esc(T('Repos')) + '</span>' + top.map(chip).join('')
+    + (rest.length ? '<span class=ovrpm title="' + esc(rest.map(g => g.paths.join('\n')).join('\n')) + '">' + esc(TV({msg: '+{n} more', vars: {n: rest.length}})) + '</span>' : '') + '</span>';
 }
 // R9 details: wrapping chips for row fields the Sessions list already formats, one stable class each (ovd-<field>) so a field drops in one line.
 // ⚠Unknown/empty is omitted, never «0» or «—». Rule 1: counts, labels and ids only; To-do items are the stored one-line request labels.
@@ -104,7 +150,7 @@ function ovSessCard(x){
 const OV_TERM = { iterm: 'iTerm2', apple: 'Terminal', orca: 'Orca', bg: 'Background' }, OV_TODO_MAX = 3;
 function ovD(f, tip, inner){ return '<span class="ovd ovd-' + f + '" title="' + esc(tip) + '">' + inner + '</span>'; }
 function ovDetailsHtml(x){
-  const out = [], cwd = String(x.cwd || ''), num = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const out = [], num = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
   if(typeof x.git === 'string' && x.git) out.push(ovD('git', T('↑unpushed ~dirty ') + x.git, esc(x.git)));
   if(num(x.cost) && typeof money === 'function') out.push(ovD('cost', TV({msg: '{n} project total cost {m} — a per-project total, not per session; subagents are counted separately', vars: {n: x.project || '', m: money(x.cost)}}), esc(money(x.cost))));
   const tok = typeof extTokChip === 'function' ? extTokChip(x) : '', burn = typeof sessBurn === 'function' ? sessBurn(x) : '', eta = typeof sessEtaHtml === 'function' ? sessEtaHtml(x) : '';
@@ -115,9 +161,6 @@ function ovDetailsHtml(x){
   if(typeof x.pmode === 'string' && x.pmode) out.push(ovD('pmode', T('Permission: ') + x.pmode, esc(x.pmode)));
   if(typeof x.mbox === 'string' && x.mbox) out.push(ovD('mbox', T('Mailbox id'), esc('✉ ' + x.mbox)));
   if(x.wt && typeof x.wt === 'object' && x.wt.name) out.push(ovD('wt', T('Worktree') + ': ' + (x.wt.root || x.wt.name), esc('⎇ ' + x.wt.name)));
-  const own = (Array.isArray(x.repos) ? x.repos : []).concat(Array.isArray(x.wrepos) ? x.wrepos : []).filter(p => typeof p === 'string' && p);
-  const oth = own.filter((p, i) => own.indexOf(p) === i && !(cwd === p || cwd.indexOf(p.replace(/\/+$/, '') + '/') === 0));
-  if(oth.length) out.push(ovD('repos', T('Other repos') + ': ' + oth.join(', '), esc('+' + oth.map(ovProjName).join(', '))));
   if(num(x.humanAt) && typeof agoAt === 'function') out.push(ovD('human', T('Last input from a person'), esc(agoAt(x.humanAt))));
   if(Array.isArray(x.mon) && x.mon.length) out.push(ovD('mon', T('Monitors'), esc(T('Monitors') + ' ' + x.mon.length)));
   const ta = x.term && typeof x.term === 'object' && typeof x.term.app === 'string' ? x.term.app : '';
@@ -214,7 +257,7 @@ function ovTick(box){
 // 1 s tick (same cadence as 40b _cmpTick): now-line elapsed counts between polls; only while Overview shows. Guarded against a second install.
 if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(function(){ if(mainView === 'ov') try{ ovTick(); }catch(e){ softErr('ovTick', e); } }, 1000);
 // Delegated clicks: session head → its work log · subagent row → its popup (as 48j) · child CLI row → the parent's log · side cards (49b ovCardClick).
-// «Changes» (data-ovdiff, R6) sits inside the .ovhd click target: closest() finds it first and 49b stops it before the work popup.
+// «Changes» and the «Repos» chips (data-ovdiff) sit inside the .ovhd click target: closest() finds them first and 49b stops them before the work popup.
 function ovClick(e){
   const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovdiff]') : null;
   if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too

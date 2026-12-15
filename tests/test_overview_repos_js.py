@@ -1,0 +1,147 @@
+"""«Overview» card: other repos of a session (49 ovRepoGroups/ovRepoLine, 63-overview.css): +N head badge (R1), «Repos» chip line (R2),
+chip click opens «Changes» (R3), no old «+…» details chip (R4). Node harness from tests.test_overview_code_js; REPO_MAIN is set per test."""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+
+from tests._node import node_e
+from tests.test_overview_code_js import CSS, DOT, H2, _src, card, cards
+from tests.test_overview_js import FAKE_DOM, SECRET, js, sess, text
+from tests.test_pl_now_js import PRE, run
+
+MAP = "var REPO_MAIN = " + js({"/w/m-wt1": "/w/m", "/w/m-wt2": "/w/m"}) + ";"
+
+
+def chips(c):
+    return re.findall(r'<button type=button class="ovrp ovrp-(\w)" data-ovdiff="([^"]*)" title="([^"]*)" aria-label="([^"]*)">(.*?)</button>', c, re.S)
+
+
+def labels(c):
+    return [text(b[4]).replace("✎", "") for b in chips(c)]
+
+
+def head(c):
+    return re.search(r"<button type=button class=ovsh.*?</button>", c, re.S).group(0)
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class OverviewRepos(unittest.TestCase):
+    def test_r1_badge_counts_groups_once(self):
+        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/m-wt1", "/w/m-wt2", "/w/lib", "/w/docs"], wrepos=["/w/app", "/w/lib"])
+        h = cards([x, sess(2, repos=["/w/p02"], wrepos=["/w/p02"])], MAP)
+        hd = head(card(h, "s01"))
+        self.assertIn("<span class=ovrn>+3</span>", hd)                     # two worktrees of /w/m count once
+        self.assertRegex(hd, r'</b><span class=ovrn>\+3</span><span class="ovst ovst-')   # after the name, before the state
+        self.assertRegex(hd, r'aria-label="p01 · 3 other repos · ')
+        self.assertNotIn("ovrn", card(h, "s02"))
+        self.assertNotIn("ovrps", card(h, "s02"))
+
+    def test_r2_written_first_pencil_touched_dim(self):
+        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/zeta", "/w/beta", "/w/alpha"], wrepos=["/w/zeta"])
+        c = card(cards([x]), "s01")
+        cs = chips(c)
+        self.assertEqual([(b[0], b[1]) for b in cs], [("w", "/w/zeta"), ("t", "/w/alpha"), ("t", "/w/beta")])
+        self.assertIn("✎", cs[0][4])
+        self.assertTrue(all("✎" not in b[4] for b in cs[1:]))
+        self.assertEqual(cs[0][3], "zeta · Wrote files here")
+        self.assertEqual(cs[1][3], "alpha · Touched, no writes")
+        self.assertRegex(c, r"</span><span class=ovrps role=group aria-label=\"Repos\"><span class=ovrpl>Repos</span><button")   # right after the path line
+
+    def test_r2_unknown_wrepos_neutral(self):
+        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs"])]), "s01")
+        cs = chips(c)
+        self.assertEqual([b[0] for b in cs], ["u", "u"])
+        self.assertNotIn("✎", c)
+        self.assertNotIn("Touched, no writes", c)
+        self.assertNotIn("Wrote files here", c)
+
+    def test_r2_worktrees_collapse_only_with_repoMain(self):
+        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/m-wt1", "/w/m-wt2"], wrepos=["/w/m-wt2"])
+        c = card(cards([x], MAP), "s01")
+        cs = chips(c)
+        self.assertEqual(labels(c), ["m (worktree 2)"])
+        self.assertEqual(cs[0][1], "/w/m-wt2")                              # a written member opens first
+        self.assertEqual(cs[0][2], "/w/m-wt2\n/w/m-wt1")                    # every member in the tooltip
+        c2 = card(cards([x]), "s01")
+        self.assertEqual(labels(c2), ["m-wt2", "m-wt1"])
+        self.assertIn("+2</span>", c2)
+
+    def test_r2_own_repo_and_own_group_never_listed(self):
+        x = sess(1, cwd="/w/m-wt1/sub", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"},
+                 repos=["/w/m-wt1", "/w/m", "/w/m-wt2", "/w/lib"], wrepos=["/w/m-wt1", "/w/lib"])
+        c = card(cards([x], MAP), "s01")
+        self.assertEqual(labels(c), ["lib"])
+        self.assertIn("<span class=ovrn>+1</span>", c)
+        y = sess(2, cwd="/w/app", repos=["/w/app/", "/w/app"], wrepos=["/w/app"])     # trailing slash is the same repo
+        self.assertNotIn("ovrps", card(cards([y]), "s02"))
+        z = sess(3, cwd="/w/m-wt1", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"}, repos=["/w/m-wt1", "/w/m"], wrepos=[])
+        self.assertNotIn("ovrps", card(cards([z]), "s03"))                  # no map: wt.main still hides the main checkout
+
+    def test_r2_nongit_cwd_keeps_worktree_repo(self):
+        W = "/r/M/.claude/worktrees/x"
+        x = sess(1, cwd="/Users/a/scratch", wt={"name": "x", "root": W, "main": "/r/M"}, repos=[W, "/r/O"], wrepos=[W])
+        c = card(cards([x], "var REPO_MAIN = " + js({W: "/r/M"}) + ";"), "s01")
+        self.assertEqual(labels(c), ["M (worktree 1)", "O"])                # wt came from repos[0], not from cwd: still listed
+        self.assertIn("<span class=ovrn>+2</span>", c)
+        c2 = card(cards([x]), "s01")
+        self.assertEqual(labels(c2), ["x", "O"])
+        self.assertIn("<span class=ovrn>+2</span>", c2)                     # same count with and without repoMain
+
+    def test_r2_cap_4_more_lists_hidden(self):
+        rs = ["/w/r%d" % i for i in range(1, 7)]
+        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app"] + rs, wrepos=[])]), "s01")
+        self.assertEqual(labels(c), ["r1", "r2", "r3", "r4"])
+        self.assertIn("<span class=ovrn>+6</span>", c)                      # counted before the cap
+        m = re.search(r'<span class=ovrpm title="([^"]*)">([^<]*)</span>', c)
+        self.assertEqual(m.group(2), "+2 more")
+        self.assertEqual(m.group(1).split("\n"), ["/w/r5", "/w/r6"])
+
+    def test_r3_chip_click_loadDiff_not_worklog(self):
+        x = js([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"])])
+        out = run(H2 + FAKE_DOM + DOT + "var mainView = 'ov'; FEED = El('main'); SESS = " + x + "; ovPaint(); CALLS = [];"
+                  " const el = find(FEED, 'ovrp'), wrap = n => ({dataset: {ovdiff: n._a['data-ovdiff'], ovcwd: n._a['data-ovcwd'], ovsid: n._a['data-ovsid']},"
+                  " hasAttribute: k => k in n._a}); let STOP = 0;"
+                  " ovClick({target: {closest: q => wrap(el)}, stopPropagation(){ STOP++; }});"
+                  " console.log(JSON.stringify([CALLS, STOP, el.nodeName]));")
+        self.assertEqual(out, [[["loadDiff", "/w/lib"]], 1, "BUTTON"])        # no sessOpenRow: the work log stays closed
+        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"], branch="dev")]), "s01")
+        self.assertEqual(head(c).count("<button"), 1)                       # the badge is a span: no nested controls
+
+    def test_r4_no_ovd_repos(self):
+        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/docs"])]), "s01")
+        self.assertNotIn("ovd-repos", c)
+        self.assertNotIn("+lib", c)
+        src = _src("web", "js", "49-overview.js")
+        self.assertNotIn("ovd-repos", src)
+        self.assertNotIn("T('Other repos')", src)
+
+    def test_r4_css_one_line_no_white(self):
+        def rule(sel):
+            return re.search(r"(?m)^" + re.escape(sel) + r"\{([^}]*)\}", CSS).group(1)
+        for p in ("flex:none", "flex-wrap:nowrap", "white-space:nowrap", "overflow:hidden", "line-height:17px"):
+            self.assertIn(p, rule(".ovrps"))
+        for p in ("min-width:4ch", "max-width:40%", "text-overflow:ellipsis", "white-space:nowrap", "line-height:15px"):
+            self.assertIn(p, rule(".ovrp"))
+        self.assertIn("flex:none", rule(".ovrn"))
+        for m in re.finditer(r"(?m)^[^{\n]*\.ovr[a-z-]*[^{\n]*\{([^}]*)\}", CSS):
+            self.assertNotIn("#fff", m.group(1).lower())
+            self.assertNotRegex(m.group(1), r"background:(?!none|var\(--nx-hover)")
+
+    def test_metadata_and_esc_sentinel(self):
+        x = sess(1, cwd="/w/app", repos=["/w/app", '/w/a<"&b', "/w/Security"], wrepos=["/w/Security"], targ=SECRET, prompt=SECRET, msg=SECRET)
+        pre = PRE.replace("const T = s => s;", "const T = s => s === 'Security' ? 'XLATED' : s;")
+        r = subprocess.run(node_e(pre + H2 + "SESS = " + js([x]) + "; console.log(JSON.stringify(ovHtml()));"),
+                           capture_output=True, text=True, timeout=20, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        c = card(json.loads(r.stdout), "s01")
+        self.assertNotIn(SECRET, c)
+        self.assertNotIn('a<"&b', c)
+        self.assertIn('data-ovdiff="/w/a&lt;&quot;&amp;b"', c)
+        self.assertNotIn("XLATED", c)                                       # repo names never go through T()
+        self.assertIn("Security", labels(c))
+
+
+if __name__ == "__main__":
+    unittest.main()

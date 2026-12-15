@@ -452,3 +452,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the tab key `'Overview'` and the arch-brief strings («Draw overview»/«Verify overview» in `06-i18n-w.js`, `06-i18n-zzn-brief.js`, 84jc) used the same Korean word, so a global rename would retitle the arch-map pipeline too.
 - ⇒ Rename only the `'Overview'` key (tab button, its tooltip, «Start view»); `tests/test_overview_tab_js.py` `test_r5_ko_tab_label_dashboard_arch_overview_kept` pins the kept arch strings.
 - ⚠Never search-and-replace a Korean word across `06-i18n-*`; change the English key that owns the label.
+
+## Overview «Repos» chips: `REPO_MAIN` keys are row strings, values are realpaths (49 `ovRepoGroups`)
+- Cause: state `repoMain` maps the repo string exactly as it appears in a row's `repos` to its main checkout's realpath; a main checkout reached through a symlink never equals that realpath.
+- ⇒ Look up by the raw row string, compare by `ovRepoNorm` (40bb rule); the own repo's whole group (cwd-prefix repos + `wt.main || wt.root` only when cwd is inside `wt.root`) is excluded, so a worktree session never lists its main checkout. ⚠A non-git cwd gets `wt` from `repos[0]` (gitinfo `repos_wt`): excluding by `wt` alone hid the repo it worked in.
+- ⚠Never treat a missing `wrepos` as «touched only» (chips stay `ovrp-u`), and never resort the chips by anything that changes per poll (a focused chip would retarget).
