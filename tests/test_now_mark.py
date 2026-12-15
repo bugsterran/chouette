@@ -11,6 +11,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._fs import assert_mode   # POSIX-only mode check: Windows st_mode reflects only the read-only bit
+
 _P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "now_mark.py")
 _spec = importlib.util.spec_from_file_location("now_mark_hook", _P)
 H = importlib.util.module_from_spec(_spec)
@@ -77,7 +79,7 @@ class NowMark(unittest.TestCase):
             self.assertEqual(self._rec(), {"v": 1, "sid": SID, "u": "toolu_01", "k": k, "n": name, "g": g, "t0": NOW,
                                            "o": ["toolu_01"]},
                              name)
-        self.assertEqual(oct(os.stat(os.path.join(self.marks, SID + ".json")).st_mode & 0o777), "0o644")
+        assert_mode(self, os.path.join(self.marks, SID + ".json"), 0o644)
 
     def test_r1_subagent_own_file(self):
         self._hook(_ev("PreToolUse", "Read", {"file_path": "/r/a.py"}, agent_id=AID, agent_type="x"))
