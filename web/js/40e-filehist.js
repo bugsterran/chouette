@@ -114,6 +114,17 @@ function fhClick(ev){
   const b = t.closest && t.closest('[data-fhi]');
   if(b) fhJump(parseInt(b.getAttribute('data-fhi'), 10));
 }
+// true when the pinned Timeline cursor line (75 #tlcur) or its snapshot panel (#tlcurp) sits under this panel.
+// ⚠Recent edits put the cursor near the Timeline's right edge, which is exactly where the right-docked panel is.
+function fhCovers(){
+  const p = document.getElementById('fhp');
+  if(!p || !p.getBoundingClientRect) return false;
+  const a = p.getBoundingClientRect();
+  return ['tlcur', 'tlcurp'].some(id => {
+    const el = document.getElementById(id), b = el && el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+    return !!b && (b.width > 0 || b.height > 0) && b.left <= a.right && b.right >= a.left && b.top <= a.bottom && b.bottom >= a.top;
+  });
+}
 // R4: Timeline at that time with the session row flashed (75 tlJumpTo -> 'ok'|'nosess'|'out').
 async function fhJump(i){
   const s = FHP, x = s && s.rows[i];
@@ -121,7 +132,7 @@ async function fhJump(i){
   let r = '';
   if(typeof tlJumpTo === 'function'){ try{ r = await tlJumpTo(String(x.e.sid || ''), +x.e.t || 0); }catch(e){ r = ''; } }
   if(FHP !== s) return;   // panel closed or reopened while the Timeline loaded
-  if(r === 'ok' && window.innerWidth < 1280){ fhClose(); return; }   // ⚠a 640px panel would hide the flashed row on a narrow window
+  if(r === 'ok' && (window.innerWidth < 1280 || fhCovers())){ fhClose(); return; }   // ⚠a 640px panel would hide the flashed row or the cursor
   s.note =r === 'ok' ? '' : r === 'nosess' ? T('That session is not shown on the Timeline (hidden or filtered) — the cursor is at the edit time')
     : r === 'out' ? T('That time is outside the Timeline window') : T('Could not open the Timeline');
   fhPaint();

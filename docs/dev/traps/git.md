@@ -10,6 +10,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Records first, offsets second: a crash re-reads and the key (tool_use id + path; pi: sid|aid|t|p) drops repeats. Never key on the transcript file alone — a resumed session copies lines into a new file.
   - ⚠pi keys use the line's entry `id` (sid|id|lid|aid|p), not sid|aid|t|p: timestamps are whole seconds, so two same-second edits of one file read in different chunks or passes got one key and the second was dropped. A line with no `id` keeps the old key. Test `test_pi_same_second_edits_in_two_passes_both_kept`.
   - ⚠The Cmd+K list is cached 60 s, so a file can leave the 7-day store before its panel opens: `/api/filehist/file` 404 is «No edits in the last 7 days» (40e `st: 'gone'`), never «Could not load». Test `test_aged_out_404_reads_no_edits_not_could_not_load`.
+  - ⚠A jump to a recent edit pins the Timeline cursor near the right edge, under the right-docked 640px panel: the panel closes when it covers `#tlcur`/`#tlcurp` (40e `fhCovers`), not only below 1280px. Test `test_wide_jump_closes_panel_when_it_covers_the_cursor`.
   - ⚠A git timeout, busy slot or error is `commits: null` (unknown), never `[]`. Inputs (old_string/new_string/content) are parsed and dropped; only an allow-listed tuple is stored. Test `tests/test_file_hist.py`.
 
 - **Written roots must not edit the cached `repos` list** (`write_repos.merge_written`).

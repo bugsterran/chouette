@@ -9,7 +9,7 @@ from tests._load import js_fn
 from tests._node import node_e
 
 FNS = ("cpMatchBy", "cpBase", "cpTabsOff", "cpPipeOn", "cpTplEn", "cpPipeRows", "cpToolRows", "cpProjRows", "cpItemRow",
-       "cpGroupsHtml", "cpGoItem", "fhRows", "fhMerge", "fhEditRow", "fhCommitRow", "fhNotes", "fhBodyHtml", "fhOpen",
+       "cpGroupsHtml", "cpGoItem", "fhRows", "fhMerge", "fhEditRow", "fhCommitRow", "fhNotes", "fhBodyHtml", "fhOpen", "fhCovers",
        "fhClose", "fhClick", "fhJump")
 
 STUB = r"""
@@ -141,6 +141,20 @@ class FileHistJs(unittest.TestCase):
         self.assertIn("No edits in the last 7 days", R["body"])
         self.assertEqual(R["notes"], "")
         self.assertIn("Could not load", R["err"])
+
+    def test_wide_jump_closes_panel_when_it_covers_the_cursor(self):
+        # 1920: a recent edit pins the cursor near the right edge, under the right-docked panel -> close; elsewhere keep it.
+        extra = "const tlJumpTo = async () => 'ok';"
+        body = ("const e = " + EDITS + "; let CUR = null;"
+                "const R0 = {left: 1264, right: 1904, top: 16, bottom: 736, width: 640, height: 720};"
+                "document.getElementById = id => id === 'fhp' ? {getBoundingClientRect: () => R0}"
+                " : id === 'tlcur' && CUR ? {getBoundingClientRect: () => CUR} : null;"
+                "const open = () => { FHP = {p: '/w/x', st: 'ok', d: {ok: true, repo: '/w', edits: e, commits: []}, rows: fhMerge(e, []), note: ''}; };"
+                "open(); CUR = {left: 1700, right: 1701, top: 0, bottom: 900, width: 1, height: 900}; await fhJump(1); R.under = FHP;"
+                "open(); CUR = {left: 600, right: 601, top: 0, bottom: 900, width: 1, height: 900}; await fhJump(1); R.beside = !!FHP;")
+        R = run(body, extra)
+        self.assertIsNone(R["under"])
+        self.assertTrue(R["beside"])
 
     def test_r4_click_calls_tljumpto(self):
         extra = "let JR = 'ok'; const tlJumpTo = async (sid, t) => { LOG.push([sid, t]); return JR; };"
