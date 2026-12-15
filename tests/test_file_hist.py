@@ -3,6 +3,7 @@
 No live data: transcripts, pi sessions and the store live in a temp dir; git, git roots and the clock are patched.
 """
 import json
+import ntpath
 import os
 import shutil
 import subprocess
@@ -18,7 +19,9 @@ fh = sidereus("file_hist")
 fo = sidereus("file_owner")
 pp = sidereus("plat_pi")
 
-REPO = "/r/repo"
+# ⚠A drive path on Windows: py3.13+ ntpath.isabs("/r/repo/a.py") is False, so os.sep alone is not enough.
+REPO = r"C:\r\repo" if os.name == "nt" else "/r/repo"
+OUT = os.path.normpath(r"C:\elsewhere\c.txt" if os.name == "nt" else "/elsewhere/c.txt")
 SID = "11111111-aaaa-bbbb-cccc-000000000001"
 SID2 = "22222222-aaaa-bbbb-cccc-000000000002"
 MARK = "BODY-MARKER-7f3a"
@@ -61,7 +64,7 @@ class Base(unittest.TestCase):
 
         for name, val in (("FH_DIR", self.store), ("CLAUDE_PROJECTS", self.proj),
                           ("projects_dirs", lambda r: [r]), ("_git_run", git_run),
-                          ("_git_root", lambda d: REPO if (d + "/").startswith(REPO + "/") else ""),
+                          ("_git_root", lambda d: REPO if (d + os.sep).startswith(REPO + os.sep) else ""),
                           ("_proj_name", lambda c: "repo" if c else "")):
             p = mock.patch.object(fh, name, val)
             p.start()
@@ -98,16 +101,16 @@ class Base(unittest.TestCase):
 
 class TestList(Base):
     def test_r1_list_newest_first_with_edit_count(self):
-        self.write(SID + ".jsonl", [edit_line(NOW - 100, REPO + "/a.py", tid="t1"),
-                                    edit_line(NOW - 50, REPO + "/a.py", tid="t2"),
-                                    edit_line(NOW - 10, REPO + "/src/b.py", "Write", tid="t3"),
-                                    edit_line(NOW - 5, "/elsewhere/c.txt", tid="t4")])
+        self.write(SID + ".jsonl", [edit_line(NOW - 100, os.path.join(REPO, "a.py"), tid="t1"),
+                                    edit_line(NOW - 50, os.path.join(REPO, "a.py"), tid="t2"),
+                                    edit_line(NOW - 10, os.path.join(REPO, "src", "b.py"), "Write", tid="t3"),
+                                    edit_line(NOW - 5, OUT, tid="t4")])
         fh.scan_pass(NOW)
         code, out = fh.files_list(NOW)
         self.assertEqual(code, 200)
         self.assertFalse(out["partial"])
         rows = out["files"]
-        self.assertEqual([(r["rel"], r["n"]) for r in rows], [("/elsewhere/c.txt", 1), ("src/b.py", 1), ("a.py", 2)])
+        self.assertEqual([(r["rel"], r["n"]) for r in rows], [(OUT, 1), ("src/b.py", 1), ("a.py", 2)])
         self.assertEqual(rows[1]["repo"], REPO)
         self.assertEqual(rows[0]["repo"], "")         # outside any repo: abs path, no project
         self.assertEqual(rows[0]["proj"], "")
@@ -116,7 +119,7 @@ class TestList(Base):
 
     def test_r1_list_cap_reports_cut(self):
         with mock.patch.object(fh, "FH_LIST_MAX", 2):
-            self.write(SID + ".jsonl", [edit_line(NOW - i, REPO + "/f%d.py" % i, tid="t%d" % i) for i in range(1, 5)])
+            self.write(SID + ".jsonl", [edit_line(NOW - i, os.path.join(REPO, "f%d.py" % i), tid="t%d" % i) for i in range(1, 5)])
             fh.scan_pass(NOW)
             _, out = fh.files_list(NOW)
         self.assertEqual([r["rel"] for r in out["files"]], ["f1.py", "f2.py"])   # newest kept
@@ -125,13 +128,13 @@ class TestList(Base):
 
 class TestRows(Base):
     def test_r2_rows_metadata_only_and_no_body_on_disk(self):
-        self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/a.py", tid="t1")])
-        sub = self.write("agent-abc123.jsonl", [edit_line(NOW - 30, REPO + "/a.py", "MultiEdit", tid="t2", model="claude-sonnet-5")],
+        self.write(SID + ".jsonl", [edit_line(NOW - 60, os.path.join(REPO, "a.py"), tid="t1")])
+        sub = self.write("agent-abc123.jsonl", [edit_line(NOW - 30, os.path.join(REPO, "a.py"), "MultiEdit", tid="t2", model="claude-sonnet-5")],
                          sub=SID)
         with open(sub[:-6] + ".meta.json", "w", encoding="utf-8") as f:
             json.dump({"agentType": "general-purpose", "description": "Fix the parser"}, f)
         fh.scan_pass(NOW)
-        code, out = fh.file_detail(REPO + "/a.py", NOW)
+        code, out = fh.file_detail(os.path.join(REPO, "a.py"), NOW)
         self.assertEqual(code, 200)
         ed = out["edits"]
         self.assertEqual([(e["aid"], e["agent"], e["desc"], e["model"]) for e in ed],
@@ -154,9 +157,9 @@ class TestRows(Base):
     def test_r2_tampered_store_keys_never_reach_a_reply(self):
         os.makedirs(self.store)
         with open(os.path.join(self.store, "edits-%s.jsonl" % fh._day(NOW - 60)), "w", encoding="utf-8") as f:
-            f.write(json.dumps({"p": REPO + "/a.py", "t": NOW - 60, "s": SID, "a": "main", "g": "", "d": "", "m": "",
+            f.write(json.dumps({"p": os.path.join(REPO, "a.py"), "t": NOW - 60, "s": SID, "a": "main", "g": "", "d": "", "m": "",
                                 "c": REPO, "k": "0123456789abcdef", "old_string": MARK}) + "\n")
-        _, out = fh.file_detail(REPO + "/a.py", NOW)
+        _, out = fh.file_detail(os.path.join(REPO, "a.py"), NOW)
         self.assertNotIn(MARK, json.dumps(out))
 
     def test_pi_edit_recorded_with_empty_model(self):
@@ -169,7 +172,7 @@ class TestRows(Base):
                 {"type": "toolCall", "id": "c1", "name": "edit", "arguments": {"path": "src/p.ts", "oldText": MARK}}]}}) + "\n")
         os.utime(fp, (NOW, NOW))
         fh.scan_pass(NOW)
-        code, out = fh.file_detail(REPO + "/src/p.ts", NOW)
+        code, out = fh.file_detail(os.path.join(REPO, "src", "p.ts"), NOW)
         self.assertEqual(code, 200)
         self.assertEqual([(e["sid"], e["aid"], e["model"]) for e in out["edits"]], [("pisess1", "main", "")])
         self.assertNotIn(MARK, json.dumps(self.store_lines()))
@@ -178,11 +181,11 @@ class TestRows(Base):
 class TestCommits(Base):
     def setUp(self):
         super().setUp()
-        self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/src/a b[1].py", tid="t1")])
+        self.write(SID + ".jsonl", [edit_line(NOW - 60, os.path.join(REPO, "src", "a b[1].py"), tid="t1")])
         fh.scan_pass(NOW)
 
     def test_r3_git_argv_literal_since_and_cap(self):
-        _, out = fh.file_detail(REPO + "/src/a b[1].py", NOW)
+        _, out = fh.file_detail(os.path.join(REPO, "src", "a b[1].py"), NOW)
         self.assertEqual(out["commits"], [{"h": "abc1234", "t": int(NOW - 30), "s": "Fix the thing"}])
         root, args, timeout, wait = self.git_calls[0]
         self.assertEqual(root, REPO)
@@ -191,18 +194,18 @@ class TestCommits(Base):
         self.assertEqual(args[args.index("-n") + 1], "50")
         self.assertIn("--since=@%d" % int(NOW - fh.FH_KEEP_S), args)
         self.assertEqual((timeout, wait), (3, 0))
-        fh.file_detail(REPO + "/src/a b[1].py", NOW + 10)
+        fh.file_detail(os.path.join(REPO, "src", "a b[1].py"), NOW + 10)
         self.assertEqual(len(self.git_calls), 1)        # 60 s cache
 
     def test_r3_timeout_busy_or_error_is_unknown_not_empty(self):
         for reply in (subprocess.TimeoutExpired("git", 3), OSError("gone"), ("", 128)):
             fh._FH_GIT.clear()
             self.git_reply = reply
-            _, out = fh.file_detail(REPO + "/src/a b[1].py", NOW)
+            _, out = fh.file_detail(os.path.join(REPO, "src", "a b[1].py"), NOW)
             self.assertIsNone(out["commits"], reply)
         self.git_reply = ("", 0)
         fh._FH_GIT.clear()
-        self.assertEqual(fh.file_detail(REPO + "/src/a b[1].py", NOW)[1]["commits"], [])
+        self.assertEqual(fh.file_detail(os.path.join(REPO, "src", "a b[1].py"), NOW)[1]["commits"], [])
 
     def test_r3_colon_and_nul_refused_before_git(self):
         self.assertIsNone(fh._commits(REPO, ":(glob)**", NOW - 1, NOW))
@@ -210,18 +213,47 @@ class TestCommits(Base):
         self.assertEqual(self.git_calls, [])
 
     def test_path_guard_only_store_keys(self):
-        self.assertEqual(fh.file_detail(REPO + "/src/other.py", NOW)[0], 404)
+        self.assertEqual(fh.file_detail(os.path.join(REPO, "src", "other.py"), NOW)[0], 404)
         self.assertEqual(fh.file_detail("/etc/passwd", NOW)[0], 404)
-        self.assertEqual(fh.file_detail(REPO + "/src/a\0.py", NOW)[0], 400)
+        self.assertEqual(fh.file_detail(os.path.join(REPO, "src", "a\0.py"), NOW)[0], 400)
         self.assertEqual(fh.file_detail("", NOW)[0], 400)
         self.assertEqual(self.git_calls, [])
-        self.assertEqual(fh.file_detail(REPO + "/src/x/../a b[1].py", NOW)[0], 200)   # normpath compare
+        self.assertEqual(fh.file_detail(os.path.join(REPO, "src", "x", "..", "a b[1].py"), NOW)[0], 200)   # normpath compare
+
+
+class _NtOs:
+    """`os` with Windows path rules (ntpath, `\\` separator); everything else is the real os."""
+    sep, altsep, name, path = "\\", "/", "nt", ntpath
+
+    def __getattr__(self, name):
+        return getattr(os, name)
+
+
+class TestWindowsPaths(Base):
+    def test_drive_path_gets_repo_rel_and_literal_pathspec_on_any_os(self):
+        # Store injected directly: the disk loader would build FH_DIR paths with the fake `\` separator.
+        repo, p = r"C:\Users\me\repo", r"C:\Users\me\repo\a.py"
+        with fh._FH_LOCK:
+            fh._add(p, (NOW - 60, SID, "main", "", "", "", repo, "0123456789abcdef"))
+            fh._FH["loaded"] = True
+        for name, val in (("os", _NtOs()), ("_git_root", lambda d: repo if d == repo else "")):
+            m = mock.patch.object(fh, name, val)
+            m.start()
+            self.addCleanup(m.stop)
+        code, out = fh.file_detail(p, NOW)
+        self.assertEqual(code, 200)
+        self.assertEqual((out["rel"], out["repo"]), ("a.py", repo))
+        self.assertEqual(out["commits"], [{"h": "abc1234", "t": int(NOW - 30), "s": "Fix the thing"}])
+        root, args = self.git_calls[0][:2]
+        self.assertEqual(root, repo)
+        self.assertEqual(args[-2:], ["--", ":(literal)a.py"])
+        self.assertEqual([(r["rel"], r["repo"]) for r in fh.files_list(NOW)[1]["files"]], [("a.py", repo)])
 
 
 class TestRestart(Base):
     def test_r5_rescan_and_crash_replay_count_once(self):
-        fp = self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/a.py", tid="t1"),
-                                         edit_line(NOW - 50, REPO + "/a.py", tid="t2")])
+        fp = self.write(SID + ".jsonl", [edit_line(NOW - 60, os.path.join(REPO, "a.py"), tid="t1"),
+                                         edit_line(NOW - 50, os.path.join(REPO, "a.py"), tid="t2")])
         fh.scan_pass(NOW)
         fh.scan_pass(NOW)
         os.remove(os.path.join(self.store, "offsets.json"))   # crash after the append, before offsets
@@ -230,8 +262,8 @@ class TestRestart(Base):
         self.assertEqual(fh.files_list(NOW)[1]["files"][0]["n"], 2)
         self.assertEqual(len(self.store_lines()), 2)
         # A resumed session's copy of the same tool_use (new file, same id) is counted once.
-        self.write(SID2 + ".jsonl", [edit_line(NOW - 50, REPO + "/a.py", tid="t2")])
-        self.write(SID + ".jsonl", [edit_line(NOW - 20, REPO + "/a.py", tid="t3")], mode="a")
+        self.write(SID2 + ".jsonl", [edit_line(NOW - 50, os.path.join(REPO, "a.py"), tid="t2")])
+        self.write(SID + ".jsonl", [edit_line(NOW - 20, os.path.join(REPO, "a.py"), tid="t3")], mode="a")
         fh.scan_pass(NOW)
         self.assertEqual(fh.files_list(NOW)[1]["files"][0]["n"], 3)
         self.assertTrue(os.path.exists(fp))
@@ -240,14 +272,14 @@ class TestRestart(Base):
         os.makedirs(self.store)
         old_day = fh._day(NOW - 9 * 86400)
         with open(os.path.join(self.store, "edits-%s.jsonl" % old_day), "w", encoding="utf-8") as f:
-            f.write(json.dumps({"p": REPO + "/old.py", "t": NOW - 9 * 86400, "s": SID, "a": "main", "g": "", "d": "",
+            f.write(json.dumps({"p": os.path.join(REPO, "old.py"), "t": NOW - 9 * 86400, "s": SID, "a": "main", "g": "", "d": "",
                                 "m": "", "c": REPO, "k": "aaaaaaaaaaaaaaaa"}) + "\n")
-        self.write(SID + ".jsonl", [edit_line(NOW - 6 * 86400, REPO + "/six.py", tid="t6"),
-                                    edit_line(NOW - 60, REPO + "/now.py", tid="t0")])
+        self.write(SID + ".jsonl", [edit_line(NOW - 6 * 86400, os.path.join(REPO, "six.py"), tid="t6"),
+                                    edit_line(NOW - 60, os.path.join(REPO, "now.py"), tid="t0")])
         fh.scan_pass(NOW)
         # Edge: 7.5 days old sits in a kept day file but is past the read window.
         with open(os.path.join(self.store, "edits-%s.jsonl" % fh._day(NOW - 7.5 * 86400)), "a", encoding="utf-8") as f:
-            f.write(json.dumps({"p": REPO + "/edge.py", "t": NOW - 7.5 * 86400, "s": SID, "a": "main", "g": "", "d": "",
+            f.write(json.dumps({"p": os.path.join(REPO, "edge.py"), "t": NOW - 7.5 * 86400, "s": SID, "a": "main", "g": "", "d": "",
                                 "m": "", "c": REPO, "k": "bbbbbbbbbbbbbbbb"}) + "\n")
         self.assertFalse(os.path.exists(os.path.join(self.store, "edits-%s.jsonl" % old_day)))
         self.reset()                                    # restart: memory gone, disk kept
@@ -256,7 +288,7 @@ class TestRestart(Base):
         self.assertTrue(out["partial"])                 # no pass since the restart yet
 
     def test_r5_budgeted_pass_is_partial_until_every_file_is_read(self):
-        self.write(SID + ".jsonl", [edit_line(NOW - 100 + i, REPO + "/f%d.py" % i, tid="t%d" % i) for i in range(20)])
+        self.write(SID + ".jsonl", [edit_line(NOW - 100 + i, os.path.join(REPO, "f%d.py" % i), tid="t%d" % i) for i in range(20)])
         with mock.patch.object(fh, "FH_CHUNK", 256):
             fh.scan_pass(NOW, budget=600)
             first = fh.files_list(NOW)[1]
@@ -272,12 +304,12 @@ class TestRestart(Base):
         self.assertEqual(len(self.store_lines()), 20)
 
     def test_r5_rewritten_file_rereads_without_duplicates(self):
-        self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/a.py", tid="t1"),
-                                    edit_line(NOW - 50, REPO + "/long/" + "x" * 300 + ".py", tid="t2")])
+        self.write(SID + ".jsonl", [edit_line(NOW - 60, os.path.join(REPO, "a.py"), tid="t1"),
+                                    edit_line(NOW - 50, os.path.join(REPO, "long", "x" * 300 + ".py"), tid="t2")])
         fh.scan_pass(NOW)
         # Rewritten shorter (size < saved offset): read again from 0; t1 is not counted twice, t3 is new.
-        self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/a.py", tid="t1"),
-                                    edit_line(NOW - 40, REPO + "/b.py", tid="t3")])
+        self.write(SID + ".jsonl", [edit_line(NOW - 60, os.path.join(REPO, "a.py"), tid="t1"),
+                                    edit_line(NOW - 40, os.path.join(REPO, "b.py"), tid="t3")])
         fh.scan_pass(NOW)
         n = {r["rel"]: r["n"] for r in fh.files_list(NOW)[1]["files"]}
         self.assertEqual((n["a.py"], n["b.py"]), (1, 1))
