@@ -280,6 +280,15 @@ class Overview(unittest.TestCase):
             self.assertNotIn("--nx-warn", body, sel)
         self.assertNotRegex(css, r"(?:^|\})\.plnld-need\{")                                         # dot scoped to .ovw: Pipelines list stays amber
 
+    def test_ovcard_work_bar_blue_idle_none(self):
+        # Working cards carry the needs-you left bar in the «Working» blue; idle cards have no bar.
+        css = _css()
+        body = re.search(r"(?:^|\})\.ovc\.ovc-work\{([^}]*)\}", css, re.M).group(1)
+        self.assertIn("inset 3px 0 0 var(--nx-info", body)
+        self.assertNotRegex(css, r"\.ovc\.ovc-idle\{")
+        h = html(js([sess(1, state="tool")]))
+        self.assertIn("ovc-work", h)
+
     # Side cards R3: «Terminal» on needs-you cards ─────────────────────────────
     def test_ovcard_r3_terminal_on_need_cards_only(self):
         rows = [sess(1, branch="dev"), sess(2, state="ask", branch="dev", term={"app": "iterm"}), sess(3, state="wait", blocked=True), sess(4, state="wait")]

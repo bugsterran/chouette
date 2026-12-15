@@ -19,6 +19,7 @@ html[data-mv=ov] .wrap{max-width:none}
 /* Session card */
 .ovc{position:relative;display:flex;flex-direction:column;min-width:0;height:var(--ovch);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--nx-rule,#2b3545) transparent;padding:3px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:6px}
 .ovc.ovc-need{box-shadow:inset 3px 0 0 var(--nx-err,#e5484d)}
+.ovc.ovc-work{box-shadow:inset 3px 0 0 var(--nx-info,#5899f3)}   /* working = the same left bar in the «Working» blue; idle has none */
 .ovw .plnld-need{background:var(--nx-err,#e5484d)}   /* scoped: the Pipelines list keeps its amber dot */
 /* Head = .ovhd (click target, tabindex=-1) holding the header button and the lines with their own controls (path «Changes», stage track) */
 .ovhd{display:flex;flex:none;flex-direction:column;gap:3px;min-width:0;padding:5px 8px;border-radius:4px;cursor:pointer}
