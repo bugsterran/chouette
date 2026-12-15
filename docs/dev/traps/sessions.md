@@ -504,3 +504,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `row_now(…, fp)` also requires main t0 ≥ the newest main-thread `turn_duration`/`stop_hook_summary` time in the last 256 KB of the transcript (memo by (mtime_ns, size)). No marker in the tail = 0 = humanAt gate only. Test `tests/test_now_marks.py` `test_r2_woken_turn_hides_previous_record`.
 - ⚠Gate `nowl` only, never `nowa`: a background subagent outlives the turn that started it.
 - ⚠Compare raw t0, not the int-truncated output (`_out`): a tool started in the marker's second would be hidden.
+
+## One extra live session in a folder from a `claude <subcommand>` (`ident.is_claude_argv`)
+- Cause: the viewer's own `claude agents --json` (and any `claude mcp`/`doctor`/… run in a repo) passed as a session process; with no sid in argv it lent the folder a free path slot, so the next-newest dead transcript showed live until the next snapshot (count 9→10→9).
+- ⇒ `is_claude_argv` rejects an exact one-shot subcommand word at argv[1] (`_CLAUDE_SUBCMDS`, from `claude --help` Commands). Test `tests/test_ident_subcmd.py`.
+- ⚠Match argv[1] exactly, never a later token: `claude --model opus fix the agents list`, `-p`, `--resume`, `--bg` and `attach` (the terminal client) must still count.

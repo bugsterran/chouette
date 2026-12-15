@@ -95,16 +95,23 @@ def bin_forget(name):
 # Lives here (not live_probe) only because live_probe is at its size cap; live_probe re-exports it.
 _CLAUDE_ARGV0 = ("claude", "claude.exe")
 _CLAUDE_HELPER_ARGS = ("--bg-spare", "--bg-pty-host", "bg-pty-host")
+# One-shot CLI subcommands (`claude --help` Commands) — never a session. `attach` is kept: it is the terminal client.
+_CLAUDE_SUBCMDS = frozenset((
+    "daemon", "accept-program", "agents", "auth", "auto-mode", "config", "doctor", "gateway", "import", "install",
+    "kill", "logs", "mcp", "migrate-installer", "plugin", "plugins", "purge", "respawn", "rm", "setup-token", "stop",
+    "ultrareview", "update", "upgrade"))
 
 
 def is_claude_argv(cmd):
-    """True for a claude CLI session process (`ps` command line); False for daemon / pty-host / spare helpers."""
+    """True for a claude CLI session process (`ps` command line); False for helpers and one-shot subcommands."""
     # ⚠The npm install runs as `.../bin/claude.exe` (macOS too); daemon, pty host and spare are helpers with their
     #   own cwd (home, /tmp/cc-daemon-*) and must not lend a live path slot.
+    # ⚠A subcommand (the viewer's own `claude agents --json`) has no sid in argv, so counting it lent the folder a
+    #   free slot and a dead transcript showed live. Only an exact word at argv[1]; flags or prompt text still count.
     parts = (cmd or "").split()
     if not parts or os.path.basename(parts[0].replace("\\", "/")).lower() not in _CLAUDE_ARGV0:
         return False
-    if len(parts) > 1 and parts[1] == "daemon":
+    if len(parts) > 1 and parts[1] in _CLAUDE_SUBCMDS:
         return False
     return not any(t in _CLAUDE_HELPER_ARGS for t in parts[1:])
 
