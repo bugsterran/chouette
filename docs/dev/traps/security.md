@@ -155,5 +155,5 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Not covered: springdoc on only because no key disables it, values from env vars, Kotlin `authorize` DSL, permitAll on a path array constant.
   - ⚠Never read `extra.lines` / `extra.message`; never let an empty `--no-tests` copy become a 0-file semgrep run (gate EMPTY).
 - **Key hash without `usedforsecurity=False`** (`sidereus/file_hist.py` `_key`): a dedup key built with `hashlib.sha1(...)` and no flag failed the release audit (bandit B324 high, semgrep insecure-hash-algorithm medium); `--fast` does not run the scanners, so only the release «점검» stage saw it.
-  - ⇒ every `hashlib.sha1`/`md5` in `chat_server.py` and `sidereus/*.py` passes `usedforsecurity=False` (`tests/test_arch.py` `test_weak_hash_flag`, in `--fast`).
-  - ⚠Never add `# nosec` for this; the flag states the intent and works on 3.9.
+  - ⇒ every `hashlib.sha1`/`md5` in `chat_server.py` and `sidereus/*.py` passes `usedforsecurity=False` (bandit) and sits under a `# nosemgrep: …insecure-hash-algorithm-sha1 -- <why>` line (semgrep ignores the flag) — `tests/test_arch.py` `test_weak_hash_flag`, in `--fast`.
+  - ⚠Never `# nosec`; the flag states the intent and works on 3.9.

@@ -625,17 +625,24 @@ class Arch(unittest.TestCase):
     def test_weak_hash_flag(self):
         # sha1/md5 here are cache/dedup keys; without the flag the release audit fails (bandit B324,
         # semgrep insecure-hash-algorithm) and --fast never runs those scanners, so the rule lives here.
+        # semgrep's sha1 rule ignores the flag, so sha1 also needs a nosemgrep line right above the call.
         bad = []
         for path in [os.path.join(ROOT, "chat_server.py")] + sorted(glob.glob(os.path.join(ROOT, "sidereus", "*.py"))):
-            for node in ast.walk(ast.parse(_read(path), path)):
+            src = _read(path)
+            lines = src.split("\n")    # not splitlines(): it also splits on U+2028/\x1c.. and shifts AST line numbers
+            for node in ast.walk(ast.parse(src, path)):
                 fn = getattr(node, "func", None)
                 if not (isinstance(node, ast.Call) and isinstance(fn, ast.Attribute) and fn.attr in ("sha1", "md5")
                         and isinstance(fn.value, ast.Name) and fn.value.id == "hashlib"):
                     continue
+                where = "%s:%d" % (os.path.relpath(path, ROOT), node.lineno)
                 if not any(k.arg == "usedforsecurity" and isinstance(k.value, ast.Constant) and k.value.value is False
                            for k in node.keywords):
-                    bad.append("%s:%d" % (os.path.relpath(path, ROOT), node.lineno))
-        self.assertEqual(bad, [], "hashlib.sha1/md5 without usedforsecurity=False")
+                    bad.append(where + " usedforsecurity")
+                above = lines[node.lineno - 2] if node.lineno >= 2 else ""
+                if fn.attr == "sha1" and "nosemgrep" not in above and "nosemgrep" not in lines[node.lineno - 1]:
+                    bad.append(where + " nosemgrep")
+        self.assertEqual(bad, [], "hashlib.sha1/md5 needs usedforsecurity=False; sha1 also a nosemgrep line above")
 
 
 if __name__ == "__main__":
