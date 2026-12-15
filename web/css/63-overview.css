@@ -42,9 +42,16 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovdf{flex:none;padding:0 5px;font:inherit;font-size:10.5px;line-height:15px;color:var(--nx-info,#5899f3);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer}
 .ovdf:hover{background:var(--nx-hover,#1b1e23)}
 .ovdf:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
-/* R3 «Terminal» (88d termBtnHtml .tmgo, needs-you cards only): the .ovdf box, 15px + 1px border = the 17px path line */
-.ovw .tmgo{flex:none;padding:0 5px;font:inherit;font-size:10.5px;line-height:15px;color:var(--nx-info,#5899f3);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer}
+/* «Terminal» (88d termBtnHtml .tmgo) on every live card, as in the session list: 15px + 1px border = the 17px path line.
+   Outline like «Changes»; needs-you cards fill it red, since that is the card where it gets pressed. */
+.ovw .tmgo{flex:none;padding:0 6px;font:inherit;font-size:10.5px;line-height:15px;color:var(--nx-info,#5899f3);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer}
+.ovw .tmgo::before{content:'\203A_ ';font-family:ui-monospace,Menlo,monospace}
 .ovw .tmgo:hover{background:var(--nx-hover,#1b1e23)}
+.ovw .ovc-need .tmgo{padding:0 8px;font-weight:600}
+/* ⚠00-core writes data-ui twins of every rule (#fff text turns dark in light, backgrounds re-toned) that outrank .ovc-need;
+   a data-ui selector is skipped there, and [data-ui] twice outranks the twins. */
+html[data-ui=next][data-ui] .ovw .ovc-need .tmgo{color:#fff;background:var(--nx-err,#e5484d);border-color:var(--nx-err,#e5484d)}
+html[data-ui=next][data-ui] .ovw .ovc-need .tmgo:hover{background:var(--nx-err,#e5484d);filter:brightness(1.12)}
 .ovw .tmgo:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
 .ovs2{display:block;flex:none;min-width:0;max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovs2 .sst .sst-md{font-size:11px;color:var(--nx-t2,#a8b3c4)}

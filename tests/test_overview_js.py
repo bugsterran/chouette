@@ -9,7 +9,7 @@ from tests._load import ROOT, js_fn
 from tests.test_now_line_js import NL
 from tests.test_pl_now_js import NOW, _const, run
 
-SECRET = "SENTINEL-private-body-7f3a"
+SECRET = "SENTINEL-private-body-7f3a"  # gitleaks:allow (sentinel for the rule-1 leak check, not a key)
 FNS = ("setHtml", "morphHtml", "morphKids", "morphKind", "visitVerdict", "visitDefs", "sid8", "sessAgoHtml", "sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls", "sstSesLen", "plEvLine",
        "archChkN", "archChkTools", "archChkSum", "archChkSec", "archChkScanAt", "archChkRanOk", "archChkNever", "archChkLvLbl", "hhmm")
 # The shipped 88d «Terminal» button (no stub): R3 checks the real markup on the card.
@@ -290,7 +290,7 @@ class Overview(unittest.TestCase):
         self.assertIn("ovc-work", h)
 
     # Side cards R3: «Terminal» on needs-you cards ─────────────────────────────
-    def test_ovcard_r3_terminal_on_need_cards_only(self):
+    def test_ovcard_r3_terminal_on_every_live_card(self):
         rows = [sess(1, branch="dev"), sess(2, state="ask", branch="dev", term={"app": "iterm"}), sess(3, state="wait", blocked=True), sess(4, state="wait")]
         h = html(js(rows), TERM)
         for sid in ("s02", "s03"):                                                     # ask + blocked: inside .ovpath, after «Changes»
@@ -299,7 +299,7 @@ class Overview(unittest.TestCase):
         self.assertRegex(h, r'class=ovdf [^>]*>Changes</button><button class="tmgo" data-term="s02"[^>]*>Terminal</button>')   # focusable tab: «Terminal»
         for b in re.findall(r"<button type=button class=ovsh.*?</button>", h):           # never a button inside the head button
             self.assertNotIn("data-term", b)
-        self.assertEqual(sorted(set(re.findall(r'data-term="(s\d+)"', h))), ["s02", "s03"])   # working / idle: none
+        self.assertEqual(sorted(set(re.findall(r'data-term="(s\d+)"', h))), ["s01", "s02", "s03", "s04"])   # every live card, as the session list
         nosid = html(js([sess(5, state="ask", sid="")]), TERM)
         self.assertNotIn("data-term", nosid)
 
@@ -321,6 +321,10 @@ class Overview(unittest.TestCase):
         body = re.search(r"(?m)^\.ovw \.tmgo\{([^}]*)\}", css).group(1)
         for part in ("flex:none", "line-height:15px", "border:1px solid"):
             self.assertIn(part, body)
+        # needs-you: filled red, the card where it gets pressed; on a [data-ui] twice selector so 00-core's twins cannot re-tone it
+        need = re.search(r"(?m)^html\[data-ui=next\]\[data-ui\] \.ovw \.ovc-need \.tmgo\{([^}]*)\}", css).group(1)
+        for part in ("color:#fff", "background:var(--nx-err", "border-color:var(--nx-err"):
+            self.assertIn(part, need)
 
     # Side cards R4: Structure card ───────────────────────────────────────────
     def _map(self, pre, rows=None):

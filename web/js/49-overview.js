@@ -94,7 +94,7 @@ function ovSessCard(x){
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
     + (br && cwd ? '<button type=button class=ovdf data-ovdiff="' + esc(cwd) + '" title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')
-    + (k === 'need' && typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // R3: «Terminal» on needs-you cards only (88d; '' without a sid)
+    + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid); red fill on needs-you cards (63)
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
     + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
 }

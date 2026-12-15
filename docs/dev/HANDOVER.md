@@ -479,7 +479,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - **Settings «Features» item** (90c `ft`, 90d «Mailbox watch»): feature switches and «Mailbox watch» left «Preferences»; Start view · Moon mark · Tab order · Main account · Reset moved to the end of «Display» (90b `mpDispRows`).
   - Features apply on Save without a restart (`features.save` → 95-poll `featsApply`).
 - **Overview = default view** (49 · 49b · 49c, `63-overview.css`): summary strip + one card per live session (now line, run track, details chips) + side cards Pipelines → Structure → Security.
-  - Needs-you cards red with 88d «Terminal»; working cards `.ovc-work` blue left bar; one shared card height (`ovFit`).
+  - Every live card carries 88d «Terminal» (as the session list); needs-you cards red, button filled red (`html[data-ui=next][data-ui]` keeps #fff over the 00-core light twin); working cards `.ovc-work` blue left bar; one shared card height (`ovFit`).
   - ⚠Unknown reads «…» / «Not built» / «No security check yet», never 0 or a date. ⚠Age only via `ovTick`, never in the HTML.
 
 ## Open candidates (when the user asks)
