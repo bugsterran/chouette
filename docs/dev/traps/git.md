@@ -204,3 +204,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ A tag is version-shaped (`^v\d+\.\d+`); `backgroundTaskId` means no hint; `pushed_branches` returns every branch and each gets its own hint line.
 - ⚠Match the `error: ` prefix only: a localized git keeps it but translates «failed to push» (★a ko-locale push refused by the pre-push leak scan was announced as «Pushed»).
 - ⚠Do not drop the `is_error` check for this: a push that fails before printing (killed, timeout) has only the status.
+
+## Overview code-change counts (`review.review` `unk` · `file_hist.files_list` `by_sid`/`recent`)
+- Cause: `review()` drops a (sid, root) whose git answer is not cached yet or failed, so `{"n":0,"rows":[]}` read as «no unreviewed changes» while git had not answered.
+- ⇒ `unk` = count of such items, present only when > 0; the page shows «Checking for changes…», never «none».
+- ⇒ `by_sid` counts distinct files per sid over every in-window record before the `FH_LIST_MAX` cut (subagent edits under the parent sid, empty sids skipped); `recent` and `file_detail` edits share `_who_dict`, so both carry the same allow-list.
+- ⚠Only Claude Code and pi edits are recorded: a Codex/Gemini/Cursor/Copilot row has no `by_sid` entry, which means unknown, never «0 files».

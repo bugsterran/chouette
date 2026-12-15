@@ -437,3 +437,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the now-line rule was copied from the Pipelines list, where `flex:0 0 100%` wraps it in a row; in the fixed-height column `.ovsh` the 100% basis took the card height and the overflow-hidden `.ovpath`/`.ovs2` shrank to 0.
 - ⇒ Every line in the card is `flex:none`; only the now line inside the wrapping `.plnagr` row keeps `flex:0 0 100%` (`tests/test_overview_js.py` `test_r3_fixed_card_lines_never_shrink`).
 - ⚠Do not copy a row-wrap flex rule into a column flexbox; a `flex-basis` there sets height, not width.
+
+## Overview card height set on `.ovw` reset on every changed poll (`49-overview.js` ovFit · `08` morphHtml)
+- Cause: `morphKids` removes every attribute the new HTML lacks, so an inline `style` (`--ovch`) on `.ovw` vanished on the next changed poll and the cards jumped back to 152px.
+- ⇒ `ovFit` writes `--ovfit` on `#feed` (never morphed itself); CSS reads `.ovw{--ovch:var(--ovfit,152px)}`. Refit only on resize and card-count change (`test_codechg_r8_not_recomputed_on_tick`).
+- ⚠State a morphed subtree must keep goes on the container, in the HTML, or in a body-level node (the R7 stage popover `#ovtkp`); `scrollTop` survives only because the `.ovc` node is reused.
+
+## A control inside the Overview head button (`49-overview.js` ovSessCard · `98-a11y`)
+- Cause: «Changes» and the focusable stage track cannot sit in the `.ovsh` button (no nested controls), but the head must still open the work log on a click anywhere.
+- ⇒ `.ovhd` wraps the button and the lines and carries the same `data-ovcwd`; it has `tabindex=-1`, because `cursor:pointer` alone makes 98-a11y mark it `role=button` around the real button. `ovClick` finds `[data-ovdiff]` first and 49b stops it before the work popup.
+- ⚠The «Recently edited» fetch is the 3000-row `/api/filehist`: Overview calls `fhLoad` at most once per 120 s whatever the result (40e refetches on every call after a failure).

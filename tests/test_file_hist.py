@@ -126,6 +126,81 @@ class TestList(Base):
         self.assertEqual(out["cut"], 2)
 
 
+RECENT_KEYS = {"p", "sid", "sid8", "aid", "agent", "desc"}
+
+
+class TestOverviewKeys(Base):
+    def sub_edits(self, lines, aid="abc123", desc="Fix the parser"):
+        sub = self.write("agent-%s.jsonl" % aid, lines, sub=SID)
+        with open(sub[:-6] + ".meta.json", "w", encoding="utf-8") as f:
+            json.dump({"agentType": "general-purpose", "description": desc}, f)
+
+    def test_codechg_r3_by_sid_distinct_files_incl_subagents_before_cut(self):
+        # R3: distinct files per session, subagent edits under the parent sid, counted before the FH_LIST_MAX cut.
+        self.write(SID + ".jsonl", [edit_line(NOW - 100, os.path.join(REPO, "a.py"), tid="t1"),
+                                    edit_line(NOW - 90, os.path.join(REPO, "a.py"), tid="t2"),
+                                    edit_line(NOW - 80, os.path.join(REPO, "b.py"), tid="t3")])
+        self.sub_edits([edit_line(NOW - 70, os.path.join(REPO, "c.py"), tid="t4"),
+                        edit_line(NOW - 60, os.path.join(REPO, "a.py"), tid="t5")])
+        self.write(SID2 + ".jsonl", [edit_line(NOW - 50, os.path.join(REPO, "a.py"), tid="t6")])
+        fh.scan_pass(NOW)
+        with fh._FH_LOCK:
+            fh._add(os.path.join(REPO, "d.py"), (NOW - 40, "", "main", "", "", "", REPO, "0123456789abcdef"))
+            fh._add(os.path.join(REPO, "old.py"), (NOW - 8 * 86400, SID2, "main", "", "", "", REPO, "fedcba9876543210"))
+        with mock.patch.object(fh, "FH_LIST_MAX", 1):
+            _, out = fh.files_list(NOW)
+        self.assertEqual(out["cut"], 3)
+        self.assertEqual(out["by_sid"], {SID: 3, SID2: 1})   # empty sid skipped, out-of-window edit ignored
+
+    def test_codechg_r3_pi_edit_counts_under_pi_sid(self):
+        # R3: pi edits reach by_sid under the pi session id (every CLI path the store records).
+        d = os.path.join(self.pi_root, "sessions", "--r-repo--")
+        os.makedirs(d)
+        fp = os.path.join(d, "2026-01-01_pisess1.jsonl")
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "session", "id": "pisess1", "cwd": REPO, "timestamp": utc(NOW - 500)}) + "\n")
+            for i, (tid, pth) in enumerate((("c1", "src/p.ts"), ("c2", "src/q.ts"), ("c3", "src/p.ts"))):
+                f.write(json.dumps({"type": "message", "timestamp": utc(NOW - 40 + i), "message": {"role": "assistant", "content": [
+                    {"type": "toolCall", "id": tid, "name": "edit", "arguments": {"path": pth, "oldText": MARK}}]}}) + "\n")
+        os.utime(fp, (NOW, NOW))
+        fh.scan_pass(NOW)
+        _, out = fh.files_list(NOW)
+        self.assertEqual(out["by_sid"], {"pisess1": 2})
+        self.assertEqual([(r["sid"], r["aid"]) for r in out["recent"]], [("pisess1", "main")] * 2)
+
+    def test_codechg_r2_recent_newest_8_allow_listed(self):
+        # R2: newest FH_RECENT_N files in list order, allow-listed keys only, no tool input.
+        self.write(SID + ".jsonl", [edit_line(NOW - 100 + i, os.path.join(REPO, "f%d.py" % i), tid="t%d" % i)
+                                    for i in range(9)])
+        self.sub_edits([edit_line(NOW - 10, os.path.join(REPO, "s.py"), tid="ts")])
+        fh.scan_pass(NOW)
+        _, out = fh.files_list(NOW)
+        self.assertEqual(fh.FH_RECENT_N, 8)
+        rec = out["recent"]
+        self.assertEqual([r["p"] for r in rec], [f["p"] for f in out["files"][:8]])
+        self.assertEqual(len(out["files"]), 10)
+        for r in rec:
+            self.assertEqual(set(r), RECENT_KEYS)
+        self.assertEqual((rec[0]["aid"], rec[0]["agent"], rec[0]["desc"], rec[0]["sid8"]),
+                         ("abc123", "general-purpose", "Fix the parser", SID[:8]))
+        self.assertEqual((rec[1]["aid"], rec[1]["agent"], rec[1]["desc"]), ("main", "", ""))
+        self.assertNotIn(MARK, json.dumps(out))
+
+    def test_codechg_r2_recent_who_equals_file_detail_newest_edit(self):
+        # R2: one helper (_who_dict) — each recent row equals the file's newest edit in file_detail.
+        self.write(SID + ".jsonl", [edit_line(NOW - 100, os.path.join(REPO, "a.py"), tid="t1"),
+                                    edit_line(NOW - 20, os.path.join(REPO, "b.py"), tid="t2")])
+        self.sub_edits([edit_line(NOW - 50, os.path.join(REPO, "a.py"), tid="t3")])
+        self.write(SID2 + ".jsonl", [edit_line(NOW - 30, os.path.join(REPO, "b.py"), tid="t4")])
+        fh.scan_pass(NOW)
+        _, out = fh.files_list(NOW)
+        self.assertEqual(len(out["recent"]), 2)
+        for r in out["recent"]:
+            e = fh.file_detail(r["p"], NOW)[1]["edits"][0]
+            self.assertEqual({k: e[k] for k in RECENT_KEYS - {"p"}}, {k: r[k] for k in RECENT_KEYS - {"p"}})
+        self.assertEqual([r["aid"] for r in out["recent"]], ["main", "abc123"])
+
+
 class TestRows(Base):
     def test_r2_rows_metadata_only_and_no_body_on_disk(self):
         self.write(SID + ".jsonl", [edit_line(NOW - 60, os.path.join(REPO, "a.py"), tid="t1")])
@@ -344,6 +419,28 @@ class TestRoutesAndDemo(unittest.TestCase):
         self.assertEqual(demo.respond(w, "/api/filehist/file", U("path=/nowhere"))[0], 404)
         self.assertTrue(any(demo.respond(w, "/api/filehist/file", U("path=" + f["p"]))[1]["commits"] is None
                             for f in out["files"]))
+
+    def test_codechg_r2_r3_demo_recent_and_by_sid_shapes(self):
+        # R2/R3: the demo reply carries `recent` and `by_sid` with the live keys and meaning.
+        demo = sidereus("demo")
+        w = demo.World(anchor=1_790_000_000, page_build="b", now=1_790_000_000)
+
+        class U:
+            def __init__(self, q=""):
+                self.query = q
+        _, out = demo.respond(w, "/api/filehist", U())
+        rec = out["recent"]
+        self.assertTrue(0 < len(rec) <= 8)
+        self.assertEqual([r["p"] for r in rec], [f["p"] for f in out["files"][:len(rec)]])
+        for r in rec:
+            self.assertEqual(set(r), RECENT_KEYS)
+            e = demo.respond(w, "/api/filehist/file", U("path=" + r["p"]))[1]["edits"][0]
+            self.assertEqual({k: e[k] for k in RECENT_KEYS - {"p"}}, {k: r[k] for k in RECENT_KEYS - {"p"}})
+        self.assertTrue(any(r["aid"] != "main" and r["desc"] for r in rec))
+        self.assertTrue(out["by_sid"])
+        self.assertEqual(sum(out["by_sid"].values()), len(out["files"]))   # demo: one session per file
+        for sid, n in out["by_sid"].items():
+            self.assertTrue(sid and isinstance(n, int) and n >= 1)
 
 
 if __name__ == "__main__":

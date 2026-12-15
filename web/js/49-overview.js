@@ -2,7 +2,8 @@
 // ⚠Metadata only (AGENTS.md rule 1): path, sid, model, the Agent description label and now-line fields — never targ, prompts or messages.
 // ⚠Built only from existing renderers (74b tlSessNmB, 40ba sessStrip, 40b sessAgoHtml/acctChip, 48j plNow*, 48ja nowl*); no new data or API.
 // Last paint's click targets: attention rows by id, runs by key, repos by path (49b fills them); forced arch refetch times (ms).
-const OV = { attn: {}, runs: {}, archAt: {}, wired: false };
+// rv/fhAt: 49c «Code changes» click targets and fetch time · tk: R7 stage-track popover {k, by, open, tm} | null.
+const OV = { attn: {}, runs: {}, archAt: {}, wired: false, rv: {}, fhAt: 0, tk: null };
 const OV_RUN_MAX = 5, OV_EV_MAX = 6, OV_ARCH_MAX = 6, OV_ARCH_TTL = 300;
 // Live sessions in server order, no cap. ⚠Not 48j plNowLive: its cwd+plat dedup hid a second session in the same folder; dedup by sid only.
 function ovLive(ss){
@@ -32,27 +33,111 @@ function ovKpiHtml(c, loaded){
 }
 // Age slot: filled by ovTick (the «N ago» text changes every poll; in the HTML it would defeat setHtml's skip-on-same).
 function ovAgeHtml(x){ return typeof x.ageSec === 'number' && x.ageSec >= 0 ? sessAgoHtml(x, x.state) : ''; }   // ⚠unknown age = empty, never «0s»
-// One session card: head button (logo · project · state dot · account · state · age / path / model strip / run + now line) then its subagents.
-// ⚠project, cwd and model are user data: esc() only, never T().
+// R3: files this session edited in the last 7 days (40e FHL.by_sid; subagent edits count under the parent sid, server side).
+// ⚠Unknown is not zero: not loaded, failed, partial, an older reply without by_sid, no sid or a CLI the history never records -> 0 = no chip.
+function ovFilesN(x){
+  const f = typeof FHL !== 'undefined' ? FHL : null, b = f && f.ok && !f.partial && f.by_sid && typeof f.by_sid === 'object' ? f.by_sid : null;
+  const n = b && x && x.sid && Object.prototype.hasOwnProperty.call(b, x.sid) ? +b[x.sid] : 0;
+  return n >= 1 ? n : 0;
+}
+function ovFilesTxt(n){ return n === 1 ? T('1 file') : TV({msg: '{n} files', vars: {n}}); }
+// R4: the row's git branch; '' (detached HEAD, not a repo, unknown) and a literal 'HEAD' show no branch part.
+function ovBranch(x){ const b = x && x.branch; return typeof b === 'string' && b && b !== 'HEAD' ? b : ''; }
+// Open run = the ovRuns rule (49b): no end, or a resting head the hook continues. One predicate for the card and the Pipelines card.
+function ovRunOpen(r){ return !!r && !!r.name && (!r.end || r.rest === true); }
+function ovOpenRun(x){ return ((x && x.plrun) || []).find(ovRunOpen) || null; }
+// R7 stage track: one entry per definition stage (48n visitDefs, the titles ovVerdict grades with), state from the run's own stages map.
+// ⚠No definition yet: the recorded stages only, marked unk (shown «…»), never read as a complete run.
+const OV_TK_ST = { done: 'done', skip: 'skipped', cur: 'current', fail: 'failed', pend: 'pending' }, OV_TK_DELAY = 300;
+function ovStages(r, titles){
+  const S = (r && r.stages) || {}, known = Array.isArray(titles) && titles.length > 0, ts = known ? titles.slice() : Object.keys(S);
+  if(!known && r && r.cur && ts.indexOf(r.cur) < 0) ts.push(r.cur);
+  const out = ts.map(t => {
+    const o = S[t] && typeof S[t] === 'object' ? S[t].o : '';
+    return { t: String(t), s: o === 'fail' ? 'fail' : o === 'done' ? 'done' : o === 'skip' ? 'skip' : (o === 'run' || t === r.cur) ? 'cur' : 'pend' };
+  });
+  out.unk = !known;
+  return out;
+}
+function ovRunStages(x, r){
+  const proj = r.proj || x.cwd || '';
+  if(typeof visitDefsLoad === 'function') visitDefsLoad(proj);
+  return ovStages(r, visitDefs(proj, r.name));
+}
+function ovTkTxt(r, st){ return r.name + ': ' + st.map(s => plgShow(s.t) + ' ' + T(OV_TK_ST[s.s])).join(', '); }
+// Focusable track (tabindex, outside the .ovsh button: no nested controls); the popover reads the card by data-ovtk.
+function ovTrack(x, r, st){
+  if(!st.length) return '';
+  return '<span class=ovtk tabindex=0 role=img data-ovtk="' + esc(ovKey(x)) + '" aria-label="' + esc(ovTkTxt(r, st)) + '">'
+    + st.map(s => '<i class="ovtd ovtd-' + s.s + '"></i>').join('') + (st.unk ? '<i class="ovtd ovtd-unk">…</i>' : '') + '</span>';
+}
+// Run label = 48j plNowRun on that run alone (a resting head has an end stamp; plNowRun would read it «done»).
+function ovRunLine(x, r, k){
+  const one = Object.assign({}, x, { plrun: [Object.assign({}, r, { end: 0 })] });
+  return '<span class=ovs3>' + ovTrack(x, r, ovRunStages(x, r)) + plNowRun(one, k) + '</span>';
+}
+// One session card: head (button: logo · project · state dot · account · state · files · age / path · branch · «Changes» / model strip / run / now line) then its subagents.
+// ⚠The path line, «Changes» and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
+// ⚠.ovhd has tabindex=-1: cursor:pointer alone would make 98-a11y mark it role=button around the real button.
+// ⚠project, cwd, branch and model are user data: esc() only, never T().
 function ovSessCard(x){
-  const k = plNowSt(x), st = T(PLNOW_ST[k]), cwd = x.cwd || '';
+  const k = plNowSt(x), st = T(PLNOW_ST[k]), cwd = x.cwd || '', fn = ovFilesN(x), ftx = fn ? ovFilesTxt(fn) : '', br = ovBranch(x), r = ovOpenRun(x);
   const it = { cwd, plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (as 48j)
   const nm = tlSessNmB({ sess: true, cwd, plat: x.plat || '', proj: x.project || '', items: [it], wtKid: 0 }, it, 0, 0, true);
-  const nl = nowlHtml(x), al = [x.project || '', st, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
-  const strip = sessStrip(x), ac = typeof acctRowCls === 'function' ? acctRowCls(x) : '';
-  return '<div class="ovc' + (ac ? ' ' + ac : '') + ' ovc-' + k + '" data-ovs="' + esc(ovKey(x)) + '">'
-    + '<button type=button class=ovsh data-ovcwd="' + esc(cwd) + '" data-ovsid="' + esc(x.sid || '') + '" title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
+  const nl = nowlHtml(x), al = [x.project || '', st, ftx, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
+  const strip = sessStrip(x), ac = typeof acctRowCls === 'function' ? acctRowCls(x) : '', at = ' data-ovcwd="' + esc(cwd) + '" data-ovsid="' + esc(x.sid || '') + '"';
+  return '<div class="ovc' + (ac ? ' ' + ac : '') + ' ovc-' + k + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
+    + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
     + '<span class=ovs1>' + nm + acctChip(x, 'ovac') + '<span class="ovst ovst-' + k + '"><i class="plnld plnld-' + k + '"></i>' + esc(st) + '</span>'
-    + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span>'
-    + '<span class=ovpath title="' + esc(cwd) + '">' + esc(cwd) + '</span>'
+    + (ftx ? '<span class=ovfn title="' + esc(T('Files this session edited in the last 7 days')) + '">' + esc(ftx) + '</span>' : '')
+    + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
+    + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
+    + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
+    + (br && cwd ? '<button type=button class=ovdf data-ovdiff="' + esc(cwd) + '" title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '') + '</span>'
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
-    + '<span class=ovs3>' + plNowRun(x, k) + '</span>' + nl + '</button>' + ovSubsHtml(x) + '</div>';
+    + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
 }
-// Subagent area: one row high so every card is the same size; the rest is folded into «+N» (the work popup lists them all).
+// R9 details: wrapping chips for row fields the Sessions list already formats, one stable class each (ovd-<field>) so a field drops in one line.
+// ⚠Unknown/empty is omitted, never «0» or «—». Rule 1: counts, labels and ids only; To-do items are the stored one-line request labels.
+// ⚠Renderers live in 40ba/40b/40c (sessBurn, sessEtaHtml, extTokChip, stodo*): each guarded, tests load this file without them.
+const OV_TERM = { iterm: 'iTerm2', apple: 'Terminal', orca: 'Orca', bg: 'Background' }, OV_TODO_MAX = 3;
+function ovD(f, tip, inner){ return '<span class="ovd ovd-' + f + '" title="' + esc(tip) + '">' + inner + '</span>'; }
+function ovDetailsHtml(x){
+  const out = [], cwd = String(x.cwd || ''), num = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  if(typeof x.git === 'string' && x.git) out.push(ovD('git', T('↑unpushed ~dirty ') + x.git, esc(x.git)));
+  if(num(x.cost) && typeof money === 'function') out.push(ovD('cost', TV({msg: '{n} project total cost {m} — a per-project total, not per session; subagents are counted separately', vars: {n: x.project || '', m: money(x.cost)}}), esc(money(x.cost))));
+  const tok = typeof extTokChip === 'function' ? extTokChip(x) : '', burn = typeof sessBurn === 'function' ? sessBurn(x) : '', eta = typeof sessEtaHtml === 'function' ? sessEtaHtml(x) : '';
+  if(tok) out.push(ovD('tok', T('Tokens'), tok));
+  if(burn) out.push(ovD('burn', T('Context'), burn));
+  if(num(x.ctx) && typeof fmtTok === 'function') out.push(ovD('ctx', T('Context'), esc(fmtTok(x.ctx) + (num(x.win) ? ' / ' + fmtTok(x.win) : ''))));
+  if(eta) out.push(ovD('eta', T('Context'), eta));
+  if(typeof x.pmode === 'string' && x.pmode) out.push(ovD('pmode', T('Permission: ') + x.pmode, esc(x.pmode)));
+  if(typeof x.mbox === 'string' && x.mbox) out.push(ovD('mbox', T('Mailbox id'), esc('✉ ' + x.mbox)));
+  if(x.wt && typeof x.wt === 'object' && x.wt.name) out.push(ovD('wt', T('Worktree') + ': ' + (x.wt.root || x.wt.name), esc('⎇ ' + x.wt.name)));
+  const own = (Array.isArray(x.repos) ? x.repos : []).concat(Array.isArray(x.wrepos) ? x.wrepos : []).filter(p => typeof p === 'string' && p);
+  const oth = own.filter((p, i) => own.indexOf(p) === i && !(cwd === p || cwd.indexOf(p.replace(/\/+$/, '') + '/') === 0));
+  if(oth.length) out.push(ovD('repos', T('Other repos') + ': ' + oth.join(', '), esc('+' + oth.map(ovProjName).join(', '))));
+  if(num(x.humanAt) && typeof agoAt === 'function') out.push(ovD('human', T('Last input from a person'), esc(agoAt(x.humanAt))));
+  if(Array.isArray(x.mon) && x.mon.length) out.push(ovD('mon', T('Monitors'), esc(T('Monitors') + ' ' + x.mon.length)));
+  const ta = x.term && typeof x.term === 'object' && typeof x.term.app === 'string' ? x.term.app : '';
+  if(ta) out.push(ovD('term', T('Terminal'), esc(OV_TERM[ta] ? T(OV_TERM[ta]) : ta)));
+  out.push(ovTodoHtml(x));
+  const h = out.join('');
+  return h ? '<span class=ovdt>' + h + '</span>' : '';
+}
+// Open To-do of this folder (40c): cached labels (STODO_DATA, filled when its layer was opened), else the open count.
+function ovTodoHtml(x){
+  const c = typeof stodoCnt === 'function' ? stodoCnt(x) : null, n = c ? c.o + c.w : 0;
+  if(!(n > 0)) return '';
+  const dt = typeof STODO_DATA === 'object' && STODO_DATA ? STODO_DATA[x.cwd] : null;
+  const its = dt && Array.isArray(dt.items) && typeof stodoOrder === 'function' ? stodoOrder(dt.items).filter(it => it && it.s !== 'x' && it.t) : [];
+  if(!its.length) return ovD('todo', T('To-do'), esc(TV({msg: 'To-do {n}', vars: {n}})));
+  const top = its.slice(0, OV_TODO_MAX), more = its.length - top.length;
+  return top.map(it => ovD('todo', T('To-do') + ': ' + it.t, esc(String(it.t)))).join('') + (more > 0 ? ovD('todo', T('To-do'), esc(TV({msg: '+{n} more', vars: {n: more}}))) : '');
+}
+// Subagent area: every row is listed; the card scrolls inside its fixed height (R5). 48j's own cap still says «+N more».
 function ovSubsHtml(x){
-  const ag = plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '');
-  const n = (ag.match(/class="plnagr /g) || []).length;
-  return '<div class=ovsa>' + ag + '</div>' + (n > 1 ? '<span class=ovsam title="' + esc(TV({msg: '{n} subagents', vars: {n}})) + '">+' + (n - 1) + '</span>' : '');
+  return '<div class=ovsa>' + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + '</div>';
 }
 function ovSessHtml(live, loaded){
   const body = !loaded && !live.length ? '<div class=ove>' + esc(T('Loading…')) + '</div>'
@@ -64,18 +149,49 @@ function ovSessHtml(live, loaded){
 function ovHtml(){
   const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS);
   return '<div class=ovw>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '<div class=ovg>' + ovSessHtml(live, loaded) + ovNeedHtml(loaded)
-    + (typeof FEATS === 'object' && FEATS && FEATS.pipeline === false ? '' : ovPipeHtml()) + ovSecHtml(live) + '</div></div>';
+    + (typeof FEATS === 'object' && FEATS && FEATS.pipeline === false ? '' : ovPipeHtml()) + ovSecHtml(live)
+    + (typeof ovCodeHtml === 'function' ? ovCodeHtml() : '') + '</div></div>';
+}
+// R8 shared card height: fill the visible session column when the cards take few rows, clamped to [OV_FIT_MIN, OV_FIT_MAX].
+// ⚠OV_FIT_MIN = the CSS fallback in .ovw{--ovch:var(--ovfit,152px)}. Many rows stay at the minimum and the page scrolls.
+const OV_FIT_MIN = 152, OV_FIT_MAX = 320, OV_FIT_GAP = 8, OV_FIT_PAD = 24;
+function ovFitH(rows, avail){
+  if(!(rows > 0) || !(avail > 0)) return OV_FIT_MIN;   // unknown: the fixed minimum, never a guessed size
+  return Math.max(OV_FIT_MIN, Math.min(OV_FIT_MAX, Math.floor((avail - OV_FIT_GAP * (rows - 1)) / rows)));
+}
+// Writes --ovfit on #feed, not on .ovw: morphHtml drops attributes its HTML lacks, so a style on .ovw was cleared by each changed poll.
+// Stacked layout (one session column, the 63 CSS 1279px breakpoint): the column counts from the grid top, as if it led the page.
+function ovFit(box){
+  box = box || document.getElementById('feed');
+  const sl = box && box.querySelector ? box.querySelector('.ovsl') : null;
+  if(!sl || !box.style || typeof getComputedStyle !== 'function' || typeof innerHeight !== 'number') return;
+  const cols = Math.max(1, String(getComputedStyle(sl).gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean).length);
+  const g = box.querySelector('.ovg'), ses = box.querySelector('.ovses'), top = sl.getBoundingClientRect().top;
+  const stk = typeof innerWidth === 'number' && innerWidth < 1280 && g && ses;
+  const t = stk ? g.getBoundingClientRect().top + (top - ses.getBoundingClientRect().top) : top;
+  box.style.setProperty('--ovfit', ovFitH(Math.ceil(sl.children.length / cols), innerHeight - Math.max(0, t) - OV_FIT_PAD) + 'px');
+}
+// Resize only: the window (height) and #feed's width (drawer, side column). One frame per burst; nothing on the 1 s tick.
+function ovFitWire(box){
+  let raf = 0, w = -1;
+  const soon = () => { if(raf || typeof requestAnimationFrame !== 'function') return; raf = requestAnimationFrame(() => { raf = 0; if(typeof mainView === 'undefined' || mainView === 'ov') ovFit(box); }); };
+  if(typeof window === 'object' && window.addEventListener) window.addEventListener('resize', soon);
+  if(typeof ResizeObserver === 'function') new ResizeObserver(es => { const cw = es[0] && es[0].contentRect ? Math.round(es[0].contentRect.width) : -1; if(cw !== w){ w = cw; soon(); } }).observe(box);
 }
 // Paint into #feed (poll + tab switch) by morphHtml: a changed poll (ctx %, session:Nm, state) patches nodes in place, so focus and tooltips survive; ovTick then refreshes ages.
 // ⚠Other tabs write feed.innerHTML without clearing _sh: drop it when #feed no longer holds the overview (morphHtml then writes innerHTML once).
 function ovPaint(){
-  if(typeof mainView !== 'undefined' && mainView !== 'ov') return;
+  if(typeof mainView !== 'undefined' && mainView !== 'ov'){ if(OV.tk) ovTkHide(true); OV.fitN = -1; return; }   // R8: refit on return (resized meanwhile)
   const box = document.getElementById('feed');
   if(!box) return;
+  if(typeof ovFhPoll === 'function') ovFhPoll(Date.now());   // 49c: shared /api/filehist cache, at most once per OV_FH_TTL
   if(!(box.firstElementChild && box.firstElementChild.classList.contains('ovw'))) box._sh = undefined;
   morphHtml(box, ovHtml());   // ⚠not setHtml: replacing innerHTML every 2.5 s poll dropped focus to <body> and hid open tooltips
-  if(!OV.wired){ OV.wired = true; box.addEventListener('click', ovClick); }   // one delegated listener, attached once
+  if(!OV.wired){ OV.wired = true; box.addEventListener('click', ovClick); ovFitWire(box); }   // one delegated listener, attached once
+  const n = ovLive(SESS).length;
+  if(OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed (never per poll or tick otherwise)
   ovTick(box);
+  if(OV.tk && OV.tk.open) ovTkShow(OV.tk.k);   // R7: re-read the open popover (hcShow skips an unchanged body: no flicker)
 }
 // Elapsed refresh in place (no rebuild): now lines via 48ja nowlData, age slots via sessAgoHtml; rows resolved by the card's key.
 function ovTick(box){
@@ -98,10 +214,11 @@ function ovTick(box){
 // 1 s tick (same cadence as 40b _cmpTick): now-line elapsed counts between polls; only while Overview shows. Guarded against a second install.
 if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(function(){ if(mainView === 'ov') try{ ovTick(); }catch(e){ softErr('ovTick', e); } }, 1000);
 // Delegated clicks: session head → its work log · subagent row → its popup (as 48j) · child CLI row → the parent's log · side cards (49b ovCardClick).
+// «Changes» (data-ovdiff, R6) sits inside the .ovhd click target: closest() finds it first and 49b stops it before the work popup.
 function ovClick(e){
-  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovdiff]') : null;
   if(!t) return;
-  if(t.hasAttribute('data-ovk')){ ovCardClick(t); return; }
+  if(t.hasAttribute('data-ovk') || t.hasAttribute('data-ovdiff')){ ovCardClick(t, e); return; }
   if(t.hasAttribute('data-pnagc')){
     if(t.dataset.pntid){ openAgent(t.dataset.pnagc, t.dataset.pntid); return; }   // same popup as a Timeline agent row (rule 1 exception: click only)
     const c = t.closest('.ovc'), h = c && c.querySelector('.ovsh');
@@ -109,4 +226,66 @@ function ovClick(e){
     return;
   }
   sessOpenRow(t.dataset.ovcwd, t.dataset.ovsid);
+}
+// R7 popover: one fixed element on <body> (08 hcShow, .tlhc look), so the scrolling card cannot clip it and morphHtml never rebuilds it.
+// Opens OV_TK_DELAY ms after hover or keyboard focus on a track; closes on leave, blur, Escape, or a scroll that moves the track.
+// ⚠OV.tk keeps the key after Escape: mouseover from each dot <i> must not reopen it until the pointer leaves the track.
+function ovTkFind(k){
+  if(!k || typeof document !== 'object' || !document || typeof document.querySelectorAll !== 'function') return null;
+  return Array.from(document.querySelectorAll('.ovw .ovtk')).find(q => q.getAttribute('data-ovtk') === k) || null;
+}
+function ovTkPopHtml(r, st){
+  return '<div class=tlhch>' + esc(r.name) + '</div><ol class=ovtkl>' + st.map(s => '<li><i class="ovtd ovtd-' + s.s + '"></i><span>' + esc(plgShow(s.t)) + '</span><small>'
+    + esc(T(OV_TK_ST[s.s])) + '</small></li>').join('') + '</ol>' + (st.unk ? '<div class=tlhcf>' + esc(T('Stage list not loaded')) + '</div>' : '');
+}
+function ovTkShow(k){
+  const t = ovTkFind(k), x = t ? ovLive(SESS).find(q => ovKey(q) === k) : null, r = x ? ovOpenRun(x) : null;
+  if(!r){ ovTkHide(true); return; }   // run or card gone since hover: ended stays ended
+  const c = hcShow('ovtkp', ovTkPopHtml(r, ovRunStages(x, r)), 'tlhc ovtkp');
+  if(OV.tk) OV.tk.open = true;
+  ovTkPlace(c, t);
+}
+// Below the track; when that runs off the screen, above the card. ⚠Never over the card's own path line (it sits above the run line).
+function ovTkPlace(c, t){
+  if(!c || !c.style || !t || typeof t.getBoundingClientRect !== 'function') return;
+  const b = t.getBoundingClientRect(), cd = t.closest ? t.closest('.ovc') : null, top = cd && cd.getBoundingClientRect ? cd.getBoundingClientRect().top : b.top;
+  const h = c.offsetHeight || 0, w = c.offsetWidth || 0, vh = typeof innerHeight === 'number' ? innerHeight : 0, vw = typeof innerWidth === 'number' ? innerWidth : 0;
+  const y = b.bottom + 4 + h <= vh || top - h - 4 < 0 ? b.bottom + 4 : top - h - 4;
+  c.style.left = Math.max(4, Math.min(b.left, vw - w - 8)) + 'px';
+  c.style.top = y + 'px';
+}
+function ovTkHide(clear){
+  if(OV.tk && OV.tk.tm) clearTimeout(OV.tk.tm);
+  if(OV.tk && OV.tk.open && typeof hcHide === 'function') hcHide('ovtkp');
+  if(clear) OV.tk = null;
+  else if(OV.tk){ OV.tk.tm = 0; OV.tk.open = false; }
+}
+function ovTkOn(e){ return e && e.target && e.target.closest ? e.target.closest('.ovw .ovtk') : null; }
+// mouseover + focusin. Hover elsewhere closes a hover-opened popover only; focus elsewhere closes any.
+function ovTkOver(e){
+  const t = ovTkOn(e), by = e && e.type === 'focusin' ? 'focus' : 'hover';
+  if(!t){ if(OV.tk && (by === 'focus' || OV.tk.by === 'hover')) ovTkHide(true); return; }
+  const k = t.getAttribute('data-ovtk') || '';
+  if(OV.tk && OV.tk.k === k){ if(by === 'focus') OV.tk.by = 'focus'; return; }   // same track: pending, open, or dismissed by Escape
+  if(OV.tk) ovTkHide(true);
+  const tk = OV.tk = { k, by, open: false, tm: 0 };
+  tk.tm = setTimeout(() => { tk.tm = 0; if(OV.tk === tk && !tk.open) ovTkShow(k); }, OV_TK_DELAY);
+}
+function ovTkOut(e){ if(OV.tk && ovTkOn(e)) ovTkHide(true); }
+function ovTkKey(e){
+  if(!e || e.key !== 'Escape' || !OV.tk) return;
+  const k = OV.tk.k, by = OV.tk.by;
+  ovTkHide(true);
+  OV.tk = { k, by, open: false, tm: 0 };
+}
+function ovTkScroll(e){
+  if(!OV.tk || !OV.tk.open) return;
+  const t = ovTkFind(OV.tk.k), s = e && e.target;
+  if(!t || s === document || (s && typeof s.contains === 'function' && s.contains(t))) ovTkHide(true);
+}
+if(typeof window === 'object' && !window._ovTk && typeof document === 'object' && document && typeof document.addEventListener === 'function'){
+  window._ovTk = 1;
+  document.addEventListener('mouseover', ovTkOver); document.addEventListener('focusin', ovTkOver);
+  document.addEventListener('focusout', ovTkOut); document.addEventListener('keydown', ovTkKey);
+  document.addEventListener('scroll', ovTkScroll, true);
 }

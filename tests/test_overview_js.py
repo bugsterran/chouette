@@ -176,16 +176,23 @@ class Overview(unittest.TestCase):
         self.assertIn('class="plnow plnow-run"', ext)
         self.assertIn(">Shell<", ext)
 
-    def test_r3_fixed_size_card_folds_extra_subagents(self):
-        # Every card is the same height: subagents sit in a one-row .ovsa box and the rest show as «+N».
+    def test_codechg_r5_card_scrolls_all_subagents_listed(self):
+        # R5 (replaces the one-row .ovsa clip + «+N» chip): every card keeps the fixed height and scrolls inside; every subagent row is listed.
         subs = [{"aid": "a%d" % i, "tid": "t%d" % i, "busy": 1, "lab": "general-purpose: job %d" % i} for i in range(3)]
         h = html(js([sess(1, cwd="/w/app", sub=subs), sess(2, cwd="/w/two")]))
         self.assertEqual(h.count("<div class=ovsa>"), 2)
-        self.assertIn(">+2</span>", h)
-        self.assertEqual(h.count("class=ovsam"), 1)              # one subagent or none: no chip
-        css = open(os.path.join(ROOT, "web", "css", "63-overview.css"), encoding="utf-8").read()
+        self.assertEqual(re.findall(r'data-pntid="(t\d)"', h), ["t0", "t1", "t2"])
+        self.assertNotIn("ovsam", h)
+        self.assertNotIn(">+2<", h)
+        with open(os.path.join(ROOT, "web", "css", "63-overview.css"), encoding="utf-8") as f:
+            css = f.read()
         self.assertIn("grid-auto-rows:var(--ovch)", css)
-        self.assertRegex(css, r"\.ovc\{[^}]*height:var\(--ovch\)")
+        card = re.search(r"(?m)^\.ovc\{([^}]*)\}", css).group(1)
+        self.assertIn("height:var(--ovch)", card)
+        self.assertIn("overflow-y:auto", card)
+        self.assertIn("scrollbar-width:thin", card)
+        self.assertNotIn("ovsam", css)
+        self.assertNotRegex(css, r"\.ovsa\{[^}]*(max-height|overflow)")   # no one-row clip left
 
     def test_r3_fixed_card_lines_never_shrink(self):
         # ⚠A now line with flex:0 0 100% in the column .ovsh took the fixed card height and squeezed path/model strip to 0.

@@ -104,6 +104,24 @@ class Queue(_Base):
         self.patch(rv, "_git_run", busy)
         self.assertEqual(self.rows(NOW + 60)["rows"][0]["nf"], 2)
 
+    def test_codechg_r1_git_unknown_sets_unk(self):
+        # R1: no cached answer and git busy/failed -> counted as unknown, never an empty «no changes» reply.
+        def busy(*a, **k):
+            raise subprocess.TimeoutExpired("git (slot wait)", 0)
+        for git in (busy, lambda cwd, args, t, wait=None: subprocess.CompletedProcess(args, 128, "", "")):
+            self.fresh()
+            self.patch(rv, "_git_run", git)
+            self.assertEqual(self.rows(), {"n": 0, "rows": [], "unk": 1})
+
+    def test_codechg_r1_known_reply_has_no_unk(self):
+        # R1: git answered -> no `unk` key, whether files are pending or all committed.
+        out = self.rows()
+        self.assertNotIn("unk", out)
+        self.assertEqual(out["n"], 1)
+        self.diff.clear()
+        self.fresh()
+        self.assertEqual(self.rows(), {"n": 0, "rows": []})
+
 
 class Marks(_Base):
     def mark(self, **kw):

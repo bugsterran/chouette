@@ -29,7 +29,7 @@ function ovRuns(ss, live){
     if(!r || !r.name) return;
     const k = (x.sid || '') + '\n' + r.name + '\n' + (r.rid != null ? r.rid : r.t0);
     if(seen[k]) return;
-    if(r.end && r.rest !== true){ seen[k] = 1; fin.push({ k, x, r, proj: r.proj || x.cwd || '' }); }
+    if(!ovRunOpen(r)){ seen[k] = 1; fin.push({ k, x, r, proj: r.proj || x.cwd || '' }); }   // 49 ovRunOpen: same rule as the card's run line
     else if(lv[x.sid || ''] && !['done', 'abort', 'gone'].includes(x.state)){ seen[k] = 1; open.push({ k, x, r, proj: r.proj || x.cwd || '' }); }
   }));
   open.sort((a, b) => (b.r.t0 || 0) - (a.r.t0 || 0));
@@ -110,8 +110,15 @@ function ovSecHtml(live){
 }
 // Side-card clicks (from 49 ovClick). Attention row → 17 attnRowGo; «+N more» → the drawer's «Attention» list unfolded.
 // Run → Pipelines on that run (ended: pinned like 48n visitGo); repo → Structure › Architecture of that repo.
-function ovCardClick(t){
+// Card «Changes» (R6) → the Sessions branch chip's diff window (35c loadDiff); stopped here so the work popup never opens too.
+function ovCardClick(t, e){
+  if(t.dataset && t.dataset.ovdiff != null){
+    if(e && e.stopPropagation) e.stopPropagation();
+    if(t.dataset.ovdiff) loadDiff(t.dataset.ovdiff);
+    return;
+  }
   const k = t.dataset.ovk;
+  if(k === 'rv' || k === 'fh'){ if(typeof ovCodeClick === 'function') ovCodeClick(t); return; }   // 49c «Code changes» rows
   if(k === 'attn'){
     const x = OV.attn[t.dataset.ova];
     if(!x) return;

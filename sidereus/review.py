@@ -219,9 +219,11 @@ def _state_of(item, head, fs):
 
 
 def review(rows, now=None):
-    """state().review -> {n (pending rows), rows:[{sid, cwd, root, branch, nf, add, del, done, since}]}."""
+    """state().review -> {n (pending rows), rows:[{sid, cwd, root, branch, nf, add, del, done, since}], unk?}.
+    unk = (sid, root) items whose git answer is not known yet (no cache, git failed); present only when > 0
+    ⚠so a page never reads «no rows» as «no changes» while git has not answered."""
     now = time.time() if now is None else now
-    items, out = None, []                     # loaded lazily: no finished row -> no file read
+    items, out, unk = None, [], 0             # loaded lazily: no finished row -> no file read
     for r in rows or ():
         sid = r.get("sid") if isinstance(r, dict) else ""
         if not sid or not _wk._SID_SAFE.fullmatch(sid) or not _finished(r):
@@ -231,6 +233,8 @@ def review(rows, now=None):
             if root not in allowed:
                 continue
             got = _files(root, rels, now, bg=True)
+            if got is None and rels:
+                unk += 1
             if not got or not got[1]:
                 continue
             head, fs = got
@@ -241,7 +245,10 @@ def review(rows, now=None):
                         "del": sum(f["del"] for f in fs.values()), "done": done,
                         "since": int(now - (r.get("ageSec") or 0))})
     out.sort(key=lambda x: (x["done"], -x["since"]))
-    return {"n": sum(1 for x in out if not x["done"]), "rows": out}
+    res = {"n": sum(1 for x in out if not x["done"]), "rows": out}
+    if unk:
+        res["unk"] = unk
+    return res
 
 
 def _row_of(sid):

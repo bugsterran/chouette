@@ -366,6 +366,18 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
     regions['tab:' + k] = norm(s.tbar + '\n' + s.feed);
     s.soft.forEach(x => soft.add(x));
     overflow(s, 'tab ' + k);
+    // Overview cards (49 ovSessCard, R3/R4/R8): one shared height in [152, 320]; path and header stay one line high.
+    if (k === 'ov') {
+      const ov = await ev(`(() => { const c = [...document.querySelectorAll('.ovw .ovc')], h = c.map(e => e.offsetHeight);
+        const cd = document.querySelector('.ovw .ovcode'), cr = cd ? cd.getBoundingClientRect().right : 0;
+        const spill = cd ? [...cd.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > cr + 0.5).map(e => (typeof e.className === 'string' && e.className) || e.tagName).slice(0, 3) : [];
+        return { h, spill, path: Math.max(0, ...[...document.querySelectorAll('.ovw .ovpath')].map(e => e.offsetHeight)), s1: Math.max(0, ...[...document.querySelectorAll('.ovw .ovs1')].map(e => e.offsetHeight)) }; })()`);
+      if (ov && ov.spill.length) issues.push('overview «Code changes» content past the card edge: ' + ov.spill.join(', '));
+      if (ov && ov.h.length && new Set(ov.h).size > 1) issues.push('overview cards differ in height: ' + [...new Set(ov.h)].join('/'));
+      if (ov && ov.h.some(v => v < 152 || v > 320)) issues.push('overview card height outside 152-320: ' + ov.h[0]);
+      if (ov && ov.path > 18) issues.push('overview path line wraps: ' + ov.path + 'px');
+      if (ov && ov.s1 > 24) issues.push('overview header line wraps: ' + ov.s1 + 'px');
+    }
     await shot('tab-' + k);
     await tabWalk(k);
   }
