@@ -196,7 +196,9 @@ function plPrLt(pr, stages, now){
       from: v.from || {}, via: typeof v.via === 'string' ? v.via : '', ag, labs: plAgLabs(ag), ps: plPsOk(v.ps),
       cm: Array.isArray(v.cm) ? v.cm.filter(c => typeof c === 'number').slice(-4) : [],   // commit times (s) in this stage
       // xm = expected model: run override (mo, current rows only) else the stage's own; null = past row, unknown. ⚠defaults.model is no expectation (pl_flow).
-      xm: pr && pr.mo && typeof pr.mo === 'object' ? (pr.mo[plTk(s.title)] || s.model || '') : null };
+      xm: pr && pr.mo && typeof pr.mo === 'object' ? (pr.mo[plTk(s.title)] || s.model || '') : null,
+      // xo = xm came from a [pl-model:] override; the hook keeps only the latest one, so an earlier pass's expectation is unknown.
+      xo: !!(pr && pr.mo && typeof pr.mo === 'object' && pr.mo[plTk(s.title)]) };
   });
   return out;
 }
@@ -212,7 +214,7 @@ function plPass(L, i){
   if(!p) return null;
   const ag = (L.ag || []).filter(a => a && (a.t0 || 0) >= p.a - 5 && (a.t0 || 0) <= p.b + 5), cap = (ps[i + 1] || {}).a || L.p0 || 0;
   const cm = (L.cm || []).filter(c => c >= p.a - 5 && (!cap || c < cap));
-  return { st: p.s, w0: p.a, w1: p.b, p0: p.a, k: Math.max(1, (L.k || 1) - ps.length + i), ag, n: ag.length, labs: plAgLabs(ag), cm,
+  return { st: p.s, w0: p.a, w1: p.b, p0: p.a, past: true, k: Math.max(1, (L.k || 1) - ps.length + i), ag, n: ag.length, labs: plAgLabs(ag), cm,
     sec: Math.max(0, Math.round(p.b - p.a)), tot: Math.max(0, Math.round(p.b - (L.w0 || p.a))), why: '', via: '', cap };   // cap = next pass start (plEvLine)
 }
 // Seconds of the run's idle gaps (plrun gp [[from, to], ...], s) inside [lo, hi]; a missing or malformed gp counts nothing.

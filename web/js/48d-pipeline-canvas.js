@@ -151,10 +151,13 @@ function plAgDesc(name){
 function plMFam(x){ const m = /opus|sonnet|haiku/.exec(String(x || '').toLowerCase()); return m ? m[0] : ''; }
 // ≠ mark when a stage agent ran on another family than expected (L.xm from 48b plPrLt, ag[].m from pl_runs); display only.
 // ⚠Unknown is not a mismatch: no xm (past row), inherit/'' or no family, and agents without m show nothing.
+// ⚠A retry may change the model with [pl-model:]: the default view compares only the current pass's agents (started from
+//   p0 when earlier passes exist), and a picked earlier pass under an override compares nothing (its expectation is unknown).
 function plModelMis(L){
   const xf = L && typeof L.xm === 'string' ? plMFam(L.xm) : '';
-  if(!xf) return '';
-  const am = (Array.isArray(L.ag) ? L.ag : []).map(a => a && typeof a.m === 'string' ? a.m : '').filter(m => plMFam(m));
+  if(!xf || (L.past && L.xo)) return '';
+  const lo = !L.past && Array.isArray(L.ps) && L.ps.length && L.p0 ? L.p0 - 5 : -Infinity;
+  const am = (Array.isArray(L.ag) ? L.ag : []).filter(a => a && (a.t0 || 0) >= lo).map(a => typeof a.m === 'string' ? a.m : '').filter(m => plMFam(m));
   if(!am.some(m => plMFam(m) !== xf)) return '';
   const tip = TV({ msg: 'Expected model {e} · ran on {a}', vars: { e: L.xm, a: Array.from(new Set(am)).join(', ') } });
   return ' <span class=plmm title="' + esc(tip) + '" aria-label="' + esc(T('Model mismatch') + ' — ' + tip) + '">≠</span>';

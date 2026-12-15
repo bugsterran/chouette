@@ -104,6 +104,15 @@ class StageCard(unittest.TestCase):
         pr["stages"]["구현"]["ag"][0]["t0"] = 35                       # agent outside the picked pass window
         self.assertNotIn("plmm", self._card(pr, pick="E.pass = {a: {k: 2, i: 0}};"))
 
+    def test_retry_with_model_override_marks_only_matching_pass(self):
+        # pass 1 ran on sonnet, then [pl-model:]=opus for the retry (pass 2, p0=30) which ran on opus: no false mark.
+        pr = self._pr(["claude-sonnet-5-5", "claude-opus-5-5"], mo={"구현": "opus"}, ps=[{"a": 5, "b": 25, "s": "fail"}])
+        pr["stages"]["구현"]["ag"][1]["t0"] = 35
+        self.assertNotIn("plmm", self._card(pr, model="sonnet"))                                   # default view: pass 2 only
+        self.assertNotIn("plmm", self._card(pr, model="sonnet", pick="E.pass = {a: {k: 2, i: 0}};"))   # pass 1: expectation unknown
+        pr["stages"]["구현"]["ag"][1]["m"] = "claude-haiku-5-5"                                     # pass 2 really differs
+        self.assertIn("plmm", self._card(pr, model="sonnet"))
+
 
 if __name__ == "__main__":
     unittest.main()

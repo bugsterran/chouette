@@ -640,3 +640,8 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ `.hnrepn.on` sets only `background` + `box-shadow`. `HN_AGAIN` (broke/refixed/reverted, mirrors `harness_trail.py` `again` + `reverted`) is the one source for the tile count, the `HN.tile` filter and the red `.hnrun.hnng` card border.
 - ⚠Never set `border*` in `.hnrepn.on`, and never re-list those states elsewhere: the tile count and the cards drift apart. Tests `test_harness_js.py` `test_again_cards_red` · `test_tiles_are_toggle_buttons`.
 - ⚠`HN.tile` and `HN.cp` are never both set (each click clears the other; `hnGo` clears both), else the list can be empty with no pressed control to undo it.
+
+- **A retry with [pl-model:] made earlier passes show a false «≠»** (48d `plModelMis`, 48b `plPrLt` `xo` · `plPass` `past`).
+  - Cause: the hook keeps only the latest model override per stage, and the card compared every pass's agents with it.
+  - ⇒ The default view compares only agents started in the current pass (from `p0` when earlier passes exist); a picked earlier pass under an override compares nothing.
+  - ⚠Do not compare a past pass against `mo`: its expectation at that time is not recorded. Test `test_retry_with_model_override_marks_only_matching_pass`.
