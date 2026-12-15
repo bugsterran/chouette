@@ -1,4 +1,5 @@
 """«now» line hook: hooks/now_mark.py writes {v, sid, aid?, u, k, n, g, t0[, t1, ok]} per session/subagent. Tmp dirs only."""
+import ast
 import importlib.util
 import io
 import json
@@ -147,6 +148,61 @@ class NowMark(unittest.TestCase):
         self.assertEqual(self._rec()["o"], ["Z1"])
         self._hook(_ev("PostToolUse", "Read", {}, u="Z1"), t=NOW + 9)
         self.assertEqual((self._rec()["t1"], self._rec()["ok"]), (NOW + 9, 1))
+
+    def _transcript(self, results, name="s.jsonl"):
+        tp = os.path.join(self.tmp, name)
+        os.makedirs(os.path.dirname(tp), exist_ok=True)
+        with open(tp, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "D1"}]}}) + "\n")
+            for u in results:
+                f.write(json.dumps({"type": "user", "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": u, "is_error": True, "content": SECRET}]}}) + "\n")
+        return tp
+
+    def test_r1_denied_call_then_batch_of_two_closes(self):
+        # Denied D1 (no Post), then a new batch X1+X2 with no Post in between: D1 has a result in the transcript.
+        tp = self._transcript(["D1"])
+        self._hook(_ev("PreToolUse", "Agent", {}, u="D1", transcript_path=tp))
+        self._hook(_ev("PreToolUse", "Agent", {}, u="X1", transcript_path=tp), t=NOW + 9)
+        self._hook(_ev("PreToolUse", "Agent", {}, u="X2", transcript_path=tp), t=NOW + 19)
+        self.assertEqual(self._rec()["o"], ["D1", "X1", "X2"])
+        self._hook(_ev("PostToolUse", "Agent", {}, u="X2", transcript_path=tp), t=NOW + 30)
+        r = self._rec()
+        self.assertEqual(r["o"], ["X1"])          # running sibling (no result yet) stays open
+        self.assertNotIn("t1", r)
+        self._hook(_ev("PostToolUse", "Agent", {}, u="X1", transcript_path=tp), t=NOW + 31)
+        r = self._rec()
+        self.assertEqual((r["t1"], r["ok"]), (NOW + 31, 1))
+        self.assertNotIn(SECRET.encode(), self._all_bytes())
+
+    def test_r1_denied_call_subagent_transcript_and_unreadable(self):
+        main = os.path.join(self.tmp, SID + ".jsonl")
+        self._transcript(["D1"], name=os.path.join(SID, "subagents", "agent-" + AID + ".jsonl"))
+        sub = SID + "." + AID + ".json"
+        for u in ("D1", "X1"):
+            self._hook(_ev("PreToolUse", "Read", {}, u=u, agent_id=AID, transcript_path=main))
+        self._hook(_ev("PostToolUse", "Read", {}, u="X1", agent_id=AID, transcript_path=main), t=NOW + 2)
+        self.assertEqual(self._rec(sub)["t1"], NOW + 2)
+        # No readable transcript (missing, relative, '..'): the dead id is kept, as before.
+        for tp in (os.path.join(self.tmp, "none.jsonl"), "rel.jsonl", self.tmp + "/../x.jsonl", None):
+            self._hook(_ev("PreToolUse", "Read", {}, u="D1", transcript_path=tp), t=NOW + 10)
+            self._hook(_ev("PreToolUse", "Read", {}, u="X1", transcript_path=tp), t=NOW + 11)
+            self._hook(_ev("PostToolUse", "Read", {}, u="X1", transcript_path=tp), t=NOW + 12)
+            self.assertEqual(self._rec()["o"], ["D1"], tp)
+            self._hook(_ev("PostToolUse", "Read", {}, u="D1"), t=NOW + 13)
+
+    def test_data_dir_matches_config(self):
+        # Same expression as sidereus/config.py (config itself is not imported: it reads install files at import).
+        def expr(path):
+            with open(path, encoding="utf-8") as f:
+                src = f.read()
+            for n in ast.parse(src).body:
+                if isinstance(n, ast.Assign) and [getattr(t, "id", None) for t in n.targets] == ["DATA_DIR"]:
+                    return ast.dump(n.value)
+            return None
+        cfg = os.path.join(os.path.dirname(os.path.dirname(_P)), "sidereus", "config.py")
+        self.assertIsNotNone(expr(_P))
+        self.assertEqual(expr(_P), expr(cfg))
 
     def test_r2_mismatched_or_closed_is_noop(self):
         self._hook(_ev("PreToolUse", "Read", {"file_path": "/r/a.py"}, u="toolu_new"))

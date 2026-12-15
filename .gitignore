@@ -102,6 +102,7 @@ pipeline-projects.json
 plmark/
 ctxwin/
 file-hist/
+nowmark/
 plstop/
 plbrief/
 # permission-prompt marks from hooks/perm_mark.py (runtime state)

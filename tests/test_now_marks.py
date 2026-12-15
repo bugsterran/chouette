@@ -1,4 +1,5 @@
 """now_marks: the «now» line (row nowl/nowa) from hooks/now_mark.py records — R1 builds, R2 turn gating, R3 allow-list/leak, guards."""
+import datetime
 import importlib.util
 import io
 import json
@@ -31,7 +32,7 @@ class _Base(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.d)
         self.nm = os.path.join(self.d, "nowmark")
         os.mkdir(self.nm)
-        for c in (M._NM_MEMO, M._NM_LS):
+        for c in (M._NM_MEMO, M._NM_LS, M._NM_TURN):
             c.clear()
             self.addCleanup(c.clear)
         for p in (mock.patch.object(M, "NM_DIR", self.nm), mock.patch.object(M, "_NM_PRUNE_AT", [float(NOW)])):
@@ -171,6 +172,34 @@ class RowKeys(_Base):
         self.assertEqual(M.row_now(SID, False, "tool", 0, NOW), {})
         shutil.rmtree(self.nm)
         self.assertEqual(M.row_now(SID, True, "tool", 0, NOW), {})              # no record -> no key
+
+    def _transcript(self, end_at, sidechain_at=None):
+        fp = os.path.join(self.d, SID + ".jsonl")
+        iso = lambda t: datetime.datetime.utcfromtimestamp(t).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        lines = [{"type": "assistant", "timestamp": iso(end_at - 2), "message": {"content": [{"type": "text"}]}},
+                 {"type": "system", "subtype": "stop_hook_summary", "timestamp": iso(end_at)},
+                 {"type": "user", "timestamp": iso(end_at + 30), "message": {"content": "<task-notification>"}}]
+        if sidechain_at:
+            lines.append({"type": "system", "subtype": "turn_duration", "isSidechain": True, "timestamp": iso(sidechain_at)})
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(x) + "\n" for x in lines))
+        return fp
+
+    def test_r2_woken_turn_hides_previous_record(self):     # R2: asyncRewake turn, humanAt unchanged
+        fp = self._transcript(NOW - 40.5, sidechain_at=NOW - 10)
+        self.put(t0=NOW - 50, t1=NOW - 45, ok=1)            # previous turn's finished record
+        self.put(aid=AID, t0=NOW - 60)                      # background subagent from the old turn
+        r = M.row_now(SID, True, "think", NOW - 600, NOW, fp)
+        self.assertNotIn("nowl", r)
+        self.assertIn(AID, r["nowa"])                       # subagents are not turn-gated
+        self.assertIn("nowl", M.row_now(SID, True, "think", NOW - 600, NOW))     # no transcript = humanAt gate only
+        M._NM_MEMO.clear()
+        self.put(t0=NOW - 50)                               # previous turn's denied call (no t1)
+        self.assertNotIn("nowl", M.row_now(SID, True, "think", NOW - 600, NOW, fp))
+        M._NM_MEMO.clear()
+        self.put(t0=NOW - 40.2)                             # new Pre in the marker's second: raw t0 compared
+        self.assertEqual(M.row_now(SID, True, "tool", NOW - 600, NOW, fp)["nowl"]["t0"], NOW - 41)
+        self.assertEqual(M.turn_start(os.path.join(self.d, "missing.jsonl")), 0)
 
     def test_session_row_carries_nowl_nowa(self):
         self.put(k="bash", n="Bash", g="y" * 200, command=SECRET)

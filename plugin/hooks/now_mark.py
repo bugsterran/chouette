@@ -7,7 +7,8 @@ plus "o" (open ids of parallel calls), "bad" and "p" while open; the server igno
 Sidereus shows it as the row's «now» line (sidereus reads it; this hook never talks to the server).
 ⚠Metadata only: the label is the file path (Edit/Write/MultiEdit/Read/NotebookEdit) or the Bash `description`
 (one line, at most 80 chars). tool_input is read by those three keys only -- never `command`, `pattern`, `content`,
-`old_string` or anything else -- so no command text or file body can reach the page.
+`old_string` or anything else -- so no command text or file body can reach the page. At a Post that leaves parallel ids
+open, the transcript tail is searched for tool_result ids only (to drop denied calls); no transcript text is kept.
 ★Cost: python3 start + json/os/sys/time import 0.02 s real (5 runs, 2026-12-15); the hook runs on every tool call.
 Fail-silent, always exits 0, prints nothing. Stdlib only, Python 3.9.
 """
@@ -18,8 +19,8 @@ import sys
 import tempfile
 import time
 
-# Same derivation as sidereus/config.py DATA_DIR so the server reads the same folder.
-DATA_DIR = os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp")
+# ⚠Byte-for-byte the sidereus/config.py DATA_DIR rule (MAILBOX_DIR is not expanded) so both sides pick the same folder.
+DATA_DIR = os.environ.get("MAILBOX_DIR") or os.path.expanduser("~/.mailbox-mcp")
 MARK_DIR = os.path.join(DATA_DIR, "nowmark")
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 AID = re.compile(r"^[0-9a-zA-Z_-]{1,64}$")
@@ -33,6 +34,8 @@ DESC_MAX = 80
 REC_MAX = 1000            # bytes; a long non-ASCII path is cut further so one record stays under 1 KB
 PRUNE_S = 7 * 86400       # one file per subagent ever run: drop ones nobody has touched for a week
 O_MAX = 16                # open parallel ids kept; past it the oldest id is dropped (its Post becomes a no-op)
+TR_TAIL = 1024 * 1024     # transcript bytes scanned for tool_result ids (same tail as hooks/pl_flow.py PEND_TAIL)
+TR_ID = re.compile(rb'"tool_use_id":\s*"([0-9A-Za-z_.:-]{1,128})"')
 
 
 def _flat(s):
@@ -99,6 +102,27 @@ def _read(path):
         return rec if isinstance(rec, dict) else None
     except (OSError, ValueError):
         return None
+
+
+def _results(tp, aid):
+    """tool_use ids with a tool_result in the tail of this session's (or subagent's) transcript, or None if unreadable.
+    Ids only: a line is searched for the id key, never parsed or kept."""
+    if not isinstance(tp, str) or not os.path.isabs(tp) or not tp.endswith(".jsonl") or ".." in tp.split(os.sep):
+        return None
+    if aid and not os.path.basename(tp).startswith("agent-"):
+        tp = os.path.join(tp[:-len(".jsonl")], "subagents", "agent-" + aid + ".jsonl")   # same layout as pl_flow.py
+    try:
+        with open(tp, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - TR_TAIL))
+            data = f.read()
+    except (OSError, ValueError):
+        return None
+    ids = set()
+    for line in data.split(b"\n"):
+        if b'"tool_result"' in line:
+            ids.update(m.decode("ascii") for m in TR_ID.findall(line))
+    return ids
 
 
 def _prune(now, keep):
@@ -168,6 +192,14 @@ def main():
         if u not in o:
             return
         o.remove(u)
+        if o:
+            # ⚠A call denied by another hook never gets a Post and would hold this batch open. Its tool_result is already
+            # in the transcript, while a running sibling's is written only after its own Post (pl_flow.py _pend_prune
+            # measured this), so an open id with a result is dead. Order or time cannot tell them apart: parallel
+            # Agent Pres fire as each call streams, seconds apart. Unreadable transcript = keep (next Pre resets).
+            done = _results(ev.get("transcript_path"), aid)
+            if done:
+                o = [x for x in o if x not in done]
         old["p"] = 1
         if event == "PostToolUseFailure":
             old["bad"] = 1

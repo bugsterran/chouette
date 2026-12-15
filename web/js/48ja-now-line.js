@@ -12,8 +12,8 @@ function nowlRel(g, cwd){
   const c = String(cwd || '').replace(/\/+$/, '');
   return c && g.indexOf(c + '/') === 0 ? g.slice(c.length + 1) : g;
 }
-// {txt, tip, cls} or null. now = epoch seconds (tests pass it; the 2.5 s poll rebuild refreshes the elapsed part).
-function nowlData(x, aid, now){
+// {txt, tip, cls} or null. now = epoch seconds (tests pass it). bare = no elapsed part: the form that goes into the poll HTML (nowlRefresh adds it).
+function nowlData(x, aid, now, bare){
   if(!x) return null;
   if(now === undefined) now = Date.now() / 1000;
   const v = aid ? (x.nowa || {})[aid] : x.nowl;
@@ -23,7 +23,7 @@ function nowlData(x, aid, now){
     const g = v.k === 'edit' || v.k === 'read' ? nowlRel(full, x.cwd) : full, fin = v.t1 != null;
     const w = !fin && v.k === 'agent' ? nowlWaiting(x, aid) : 0;
     const base = w ? TV({msg: 'Waiting on {n} subagents', vars: {n: w}}) : [name, g].filter(Boolean).join(' · ');
-    const sec = t => typeof t === 'number' && t > 0 ? ago(Math.max(0, Math.round(now - t))) : '';   // ⚠unknown time = no age, never «0s»
+    const sec = t => !bare && typeof t === 'number' && t > 0 ? ago(Math.max(0, Math.round(now - t))) : '';   // ⚠unknown time = no age, never «0s»
     if(!fin){ const e = sec(v.t0); return { txt: base + (e ? ' · ' + e : ''), tip: [name, full, T('Running'), e].filter(Boolean).join(' · '), cls: 'run' }; }
     const ok = v.ok === 1 || v.ok === true ? 1 : v.ok === 0 || v.ok === false ? 0 : -1, e = sec(v.t1);   // -1 = outcome unknown: no ✓/✗
     return { txt: (ok < 0 ? '' : (ok ? '✓ ' : '✗ ')) + base + (e ? ' · ' + AGO(e) : ''),
@@ -31,14 +31,31 @@ function nowlData(x, aid, now){
   }
   // No hook data (other CLIs, or before the first PreToolUse): the state's own tool name + log age.
   if(!aid && x.state === 'tool' && typeof x.tool === 'string' && x.tool){
-    const e = typeof x.ageSec === 'number' && x.ageSec >= 0 ? ago(Math.round(x.ageSec)) : '';
+    const e = !bare && typeof x.ageSec === 'number' && x.ageSec >= 0 ? ago(Math.round(x.ageSec)) : '';
     return { txt: x.tool + (e ? ' · ' + e : ''), tip: [x.tool, T('Running'), e].filter(Boolean).join(' · '), cls: 'run' };
   }
   return null;
 }
-function nowlTxt(x, aid, now){ const d = nowlData(x, aid, now); return d ? d.txt : ''; }
+function nowlTxt(x, aid, now, bare){ const d = nowlData(x, aid, now, bare); return d ? d.txt : ''; }
+// Row key = 48j plNowLive's dedup key (cwd + plat), so nowlRefresh finds the session the row was built from.
+function nowlKey(x){ return (x.cwd || '') + '\n' + (x.plat || ''); }
 // One 11px ellipsised span (43c-now-line.css); a span, not a div, because it sits inside the row's button. Adds no focusable element.
-function nowlHtml(x, aid, now){
-  const d = nowlData(x, aid, now);
-  return d ? '<span class="plnow plnow-' + d.cls + '" title="' + esc(d.tip) + '">' + esc(d.txt) + '</span>' : '';
+// ⚠Bare (no elapsed) in the HTML: a ticking «12s» changed the Pipelines HTML every poll, so paintPipe rebuilt the list and dropped hovered tooltips.
+function nowlHtml(x, aid){
+  const d = nowlData(x, aid, undefined, true);
+  return d ? '<span class="plnow plnow-' + d.cls + '" data-nlk="' + esc(nowlKey(x)) + '" data-nla="' + esc(aid || '') + '" title="' + esc(d.tip) + '">' + esc(d.txt) + '</span>' : '';
+}
+// Every poll (48 paintPipe, rebuilt or not): elapsed text, title and the rail dot label updated in place from SESS.
+function nowlRefresh(box){
+  if(!box || !box.querySelectorAll || typeof plNowLive !== 'function') return;
+  const by = {}, now = Date.now() / 1000;
+  plNowLive(SESS).forEach(x => { by[nowlKey(x)] = x; });
+  box.querySelectorAll('.plnl .plnow[data-nlk]').forEach(s => {
+    const x = by[s.dataset.nlk], d = x && nowlData(x, s.dataset.nla || '', now);
+    if(!d) return;   // row gone since the build: keep the bare line, never a guessed age
+    if(s.textContent !== d.txt) s.textContent = d.txt;
+    if(s.title !== d.tip) s.title = d.tip;
+  });
+  box.querySelectorAll('.plnl .plnlrd[data-nlk]').forEach(b => { const x = by[b.dataset.nlk]; if(x) b.dataset.pnls = plNowRailTxt(x); });
+  if(typeof plNowTipSync === 'function') plNowTipSync();
 }

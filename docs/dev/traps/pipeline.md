@@ -239,6 +239,9 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ Subagents appear only as the session's live subagent tree (48j `plNowAgents`, max 6 + «+N more»); no per-row Timeline link.
 - ⚠Never size the list by its content or render it only when sessions exist.
 - ⇒ Child CLI runs (`x.gms`) sit under the card as `plNowGms` rows (no `data-pntid`: click = parent run, no popup); «parallel ×N» and `plNowSt` read one predicate, 40b `gmsLive`/`gmsRun` (deduped by child sid, only `g.run` counts). ⚠Never count `gms` elsewhere or show ×0. Test: `tests/test_pl_now_gms_js.py`.
+- Cause: the live «now» line's elapsed («12s» → «15s») was in the Pipelines HTML, so every 2.5 s poll failed `box._plw === h` and rebuilt the list — the hovered `.plnow` title tooltip dropped, and the rail label `#plnltip` kept the hover-start `data-pnls`.
+- ⇒ The poll HTML carries the bare line (48ja `nowlHtml`, `nowlTxt(…, bare)`, 48j `plNowRailTxt(x, true)`); 48ja `nowlRefresh` fills elapsed text, title and `data-pnls` in place on every `paintPipe` (before the skip/hold returns and after a rebuild), and 48j `plNowTipSync` re-reads the open rail label by row key (`data-nlk`).
+- ⚠Never put a ticking value (age, ageSec, countdown) into the Pipelines HTML or a row's title/aria-label — update it in place. Test: `test_poll_with_only_elapsed_changed_keeps_html`, `test_refresh_updates_line_and_open_rail_tip_in_place`.
 
 ## Watch/Edit split (48k `PLMODE`/`plModeSet`/`plWatchOn`, 48h `plRO`)
 

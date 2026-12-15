@@ -247,7 +247,8 @@ Claude Code 가 권한 확인 창을 띄우면 `permwait/<session_id>.json`(`sid
 `PreToolUse` 때 `nowmark/<session_id>.json`(메인) 또는 `nowmark/<session_id>.<agent_id>.json`(서브에이전트)에
 `{v:1, sid, aid?, u, k, n, g, t0}` 를 쓴다. `u` 는 tool_use_id, `k` 는 `edit`·`read`·`bash`·`agent`·`tool`, `n` 은 도구 이름, `g` 는 라벨이다.
 한 메시지의 병렬 호출은 기록 하나를 같이 쓴다. `o` 에 열린 id 를 최대 16개 둔다. Post/Failure 는 자기 id 를 빼고(`o` 에 없는 id 는
-무시), 마지막 하나가 `t1` 과 `ok` 를 더한다(묶음 중 하나라도 실패하면 `0`).
+무시), 마지막 하나가 `t1` 과 `ok` 를 더한다(묶음 중 하나라도 실패하면 `0`). 다른 훅이 거부한 호출은 Post 가 없다.
+Post 뒤에 열린 id 가 남으면, 세션(또는 서브에이전트) 기록에 이미 `tool_result` 가 있는 id 도 함께 빼서 다음 묶음을 붙잡지 않게 한다.
 시데레우스는 이것을 행의 «지금» 줄로 보여 준다. 열려 있으면 동작·대상·경과 시간, 닫히면 결과와 지난 시간이다.
 
 | 도구 | `g` |
@@ -258,7 +259,7 @@ Claude Code 가 권한 확인 창을 띄우면 `permwait/<session_id>.json`(`sid
 | `Agent`, `Task`, 그 밖의 도구 | 비움(이름만) |
 
 - ⚠메타데이터만. `tool_input` 은 `file_path`, `notebook_path`, `description` 키만 읽는다. 명령, 검색 패턴, 파일 내용,
-  도구 출력, 오류 문구는 읽지도 쓰지도 않는다.
+  도구 출력, 오류 문구는 읽지도 쓰지도 않는다. 기록 끝(1 MB)에서는 `tool_result` 의 id 만 찾고, 기록 내용은 남기지 않는다.
 - 세션 id, 에이전트 id, 도구 이름, tool_use_id 가 올바르지 않거나 `nowmark/` 가 심볼릭 링크면 아무것도 쓰지 않는다.
   쓰기는 원자적(임시 파일 + 이름 바꾸기, 권한 0644)이고 기록 하나는 1 KB 미만이다. 7일 동안 안 바뀐 파일은 메인 세션이
   쓸 때 지운다.
@@ -279,7 +280,7 @@ Claude Code 는 한 이벤트의 훅을 모두 돌린다. 출력은 합쳐지고
 | `pl_flow.py` | 도구 거부(단계 순서·에이전트/모델·태그), 문맥 추가(Post) | 이 훅의 거부가 허용을 이긴다. 다른 훅이 디스패치를 거부해도 실행은 이미 그 단계로 넘어갔고, 다시 디스패치하면 통과한다 | `pipeline_apply` off |
 | `ev_hook.py` | 없음, 기록만 | 거부된 실행은 행을 남기지 않는다(`evstart` 표시는 1시간 뒤 지운다) | 설정에서 뺀다(`SIDEREUS_EVIDENCE` 는 파일 위치만 바꾼다) |
 | `perm_mark.py` | 없음, 기록만 | 영향 없음 | 설정에서 뺀다 |
-| `now_mark.py` | 없음, 기록만 | 거부된 호출은 `PostToolUse` 가 없다. 열린 기록은 다음 호출이 덮어쓴다 | 설정에서 뺀다 |
+| `now_mark.py` | 없음, 기록만 | 거부된 호출은 `PostToolUse` 가 없다. 기록에 결과가 생기면 다음 Post 때 그 id 를 뺀다(못 읽으면 다음 호출이 덮어쓴다) | 설정에서 뺀다 |
 | `room_auto.py`(선택) | 문맥 추가(새로 들어갈 때 한 줄) | 영향 없음 | `room-map.json` 에 그 경로를 두지 않는다 |
 
 ★ 충돌 없음을 실제로 확인(2026-10-11): oh-my-claudecode 5.6.2, superpowers 7.0.0, hookify 0.1.0, ralph-wiggum 1.0.0, security-guidance 2.0.0, claude-mem 13.35.0 — 날짜가 붙은 관찰이지 호환 보증이 아니다.

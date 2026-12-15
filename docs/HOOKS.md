@@ -264,7 +264,9 @@ agent's own activity, so it shows «subagent waiting for approval» whatever the
 Writes `nowmark/<session_id>.json` (main) or `nowmark/<session_id>.<agent_id>.json` (subagent) at `PreToolUse` =
 `{v:1, sid, aid?, u, k, n, g, t0}`: `u` tool_use_id, `k` `edit`·`read`·`bash`·`agent`·`tool`, `n` tool name, `g` label.
 Parallel calls of one message share the record: `o` keeps their open ids (at most 16). Each Post/Failure removes its id
-(an id not in `o` is ignored); the last one adds `t1` and `ok` (`0` if any call in the batch failed). Sidereus
+(an id not in `o` is ignored); the last one adds `t1` and `ok` (`0` if any call in the batch failed). A call denied
+by another hook gets no Post: when a Post leaves ids open, any open id whose `tool_result` is already in the session
+(or subagent) transcript is dropped too, so it cannot hold the next batch open. Sidereus
 shows it as the row's «now» line: action, target and elapsed time while open, result and age once closed.
 
 | Tool | `g` |
@@ -275,7 +277,8 @@ shows it as the row's «now» line: action, target and elapsed time while open, 
 | `Agent`, `Task`, any other tool | empty (the name only) |
 
 - ⚠Metadata only: `tool_input` is read by `file_path`, `notebook_path` and `description` only. The command, search
-  pattern, file content, tool output and error text are never read or written.
+  pattern, file content, tool output and error text are never read or written. The transcript tail (1 MB) is searched
+  for `tool_result` ids only; no transcript text is kept.
 - Nothing is written for an invalid session id, agent id, tool name or tool_use_id, or when `nowmark/` is a symlink.
   Writes are atomic (temp file + rename, mode 0644); one record stays under 1 KB. Files untouched for 7 days are
   removed on a main-session write.
@@ -296,7 +299,7 @@ Claude Code runs every hook on an event; outputs are combined and a `deny` from 
 | `pl_flow.py` | deny tool (stage order, agent/model, tag), inject context (Post) | its deny wins over an allow; if another hook denies a dispatch, the run has already moved to that stage and re-dispatching it passes | `pipeline_apply` off |
 | `ev_hook.py` | nothing, records | a denied run writes no row (its `evstart` marker is swept after 1 h) | remove from settings (`SIDEREUS_EVIDENCE` only moves the file) |
 | `perm_mark.py` | nothing, records | not affected | remove from settings |
-| `now_mark.py` | nothing, records | a denied call has no `PostToolUse`; the open record is replaced by the next call | remove from settings |
+| `now_mark.py` | nothing, records | a denied call has no `PostToolUse`; its id is dropped at the next Post once its result is in the transcript (unreadable: the next call replaces the record) | remove from settings |
 | `room_auto.py` (optional) | inject context (one line on a new join) | not affected | no `room-map.json` entry for the path |
 
 ★ Checked live with no conflict (2026-10-11): oh-my-claudecode 5.6.2, superpowers 7.0.0, hookify 0.1.0, ralph-wiggum 1.0.0, security-guidance 2.0.0, claude-mem 13.35.0 — a dated observation, not a compatibility promise.

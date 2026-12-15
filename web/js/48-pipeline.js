@@ -489,6 +489,7 @@ function paintPipe(box, fromPoll){
   const body = PLS.off ? '<div class=hidnote>' + esc(T('The pipeline feature is off')) + '</div>'
     : (hv ? plChips() + hnHtml() : (plNowPickApply(), plNowShown() ? plNowWrap(plMainBody()) : plMainBody()));   // 48j list | run view; 48k Edit puts the palette in that column
   const h = '<div class="brep plw">' + head + body + '</div>';
+  if(typeof nowlRefresh === 'function') nowlRefresh(box);   // 48ja: live-line ages update in place (kept out of h), also on the skip/hold returns below
   if(box._plw === h && box.querySelector('.plw')) return;   // ⚠poll repaints would close an open <select>
   const fe = document.activeElement;   // ⚠a live run changes h every poll: never rebuild under an open select / the caret
   if(fromPoll && fe && fe.closest && fe.closest('.plw') && /^(SELECT|INPUT|TEXTAREA)$/.test(fe.tagName)) return;
@@ -502,6 +503,7 @@ function paintPipe(box, fromPoll){
   box._plw = h;
   const nl = box.querySelector('.plnl'), nst = nl ? nl.scrollTop : 0;   // ⚠innerHTML resets the list's own scroll on every poll
   box.innerHTML = h;
+  if(typeof nowlRefresh === 'function') nowlRefresh(box);   // the fresh nodes carry the bare line
   if(fk){ const t = box.querySelectorAll(fk.sel)[fk.i]; if(t && t.focus) t.focus({ preventScroll: true }); }
   const nl2 = nst && box.querySelector('.plnl'); if(nl2) nl2.scrollTop = nst;
   const pw = box.querySelector('.plw'); if(pw) pw.style.setProperty('--plt', (-performance.now()) + 'ms');   // ⚠rebuild restarts animations: negative delay = document time keeps the phase

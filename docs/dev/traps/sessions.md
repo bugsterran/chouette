@@ -498,3 +498,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Read outside `_parse_src`'s cache: a hook write does not touch the transcript, so a cached parse would freeze the line.
 - ⚠`nowl` only while alive, st0 in tool/think/run and t0 ≥ `humanAt`; after the turn the row's own idle/needs-you state shows. No record = no key, never an empty line.
 - ⚠Never copy a record whole: a forged `command` key must not reach the row. The 80/300 cut mirrors the hook (test pins both sides).
+
+## Woken turn showed the previous turn's «now» line (`now_marks.turn_start`)
+- Cause: a turn started by a Stop-hook asyncRewake or a task notification writes a `<task-notification` user line, not a human one, so `humanAt` stays put; until the first tool the row (st0 think) showed the last turn's «✓ … · Nm ago», or a growing «running» time when that call was denied (no t1).
+- ⇒ `row_now(…, fp)` also requires main t0 ≥ the newest main-thread `turn_duration`/`stop_hook_summary` time in the last 256 KB of the transcript (memo by (mtime_ns, size)). No marker in the tail = 0 = humanAt gate only. Test `tests/test_now_marks.py` `test_r2_woken_turn_hides_previous_record`.
+- ⚠Gate `nowl` only, never `nowa`: a background subagent outlives the turn that started it.
+- ⚠Compare raw t0, not the int-truncated output (`_out`): a tool started in the marker's second would be hidden.

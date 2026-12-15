@@ -2,6 +2,7 @@
 
 Files: `DATA_DIR/nowmark/<sid>.json` (main thread) · `<sid>.<aid>.json` (one per subagent).
 `now_lines(sid, since, now)` -> (main record or None, {aid: record}); `row_now(...)` = row keys `nowl`/`nowa`.
+`turn_start(fp)` = time of the newest turn-end marker in the transcript tail (the current turn began after it).
 Metadata only: a record leaves here as {k, n, g, t0[, t1, ok]} — kind, tool name, label (file path or the Bash
 `description`, cut again), start/end time, ok flag. Every other key in the file is dropped, whatever the hook wrote.
 """
@@ -14,6 +15,7 @@ import time
 
 from sidereus.config import DATA_DIR
 from sidereus.memo import BoundedMemo
+from sidereus.transcript import _tail_lines, iso_epoch
 
 NM_DIR = os.path.join(DATA_DIR, "nowmark")
 NM_READ_MAX = 2048                   # a hook record is < 1 KB (hooks/now_mark.py REC_MAX); larger is not ours
@@ -23,6 +25,8 @@ NM_PRUNE_S = 600                     # at most one retention sweep per 10 min
 NM_SKEW_S = 60                       # t0 further in the future than this is refused
 NM_SUB_MAX = 32                      # subagent records per session; newest kept (open ones first)
 NM_MEMO_MAX = 1024
+NM_TURN_TAIL = 262144                # transcript tail bytes searched for the last turn-end marker
+NM_TURN_ENDS = ("turn_duration", "stop_hook_summary")   # system subtypes stamped only when a turn ends (parse._scan_tail)
 # ⚠Same caps and cut as hooks/now_mark.py DESC_MAX / PATH_MAX / _label (tests/test_now_marks.py pins both sides).
 NM_DESC_MAX = 80
 NM_PATH_MAX = 300
@@ -33,6 +37,7 @@ _NAME_RE = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 _CTRL_RE = re.compile(u"[\x00-\x1f\x7f-\x9f  ]")
 _NM_MEMO = BoundedMemo(NM_MEMO_MAX)  # file name -> validated record or False, stamped by (mtime_ns, size)
 _NM_LS = {}                          # "v" -> (dir mtime_ns, {sid: [aid, ...]})
+_NM_TURN = BoundedMemo(NM_MEMO_MAX)  # transcript path -> last turn-end epoch (0 = none in the tail), stamped by (mtime_ns, size)
 _NM_PRUNE_AT = [0.0]
 _now = time.time
 
@@ -156,8 +161,37 @@ def prune(now):
     return n
 
 
-def now_lines(sid, since=0, now=None):
-    """(main record or None, {aid: record}) for one session; records with t0 < since or stale are left out."""
+def turn_start(fp):
+    """Epoch of the newest main-thread turn-end marker in the transcript tail; 0 = unknown (no file, none in the tail)."""
+    if not isinstance(fp, str) or not fp:
+        return 0
+    try:
+        st = os.stat(fp)
+    except OSError:
+        return 0
+    key = (st.st_mtime_ns, st.st_size)
+    v = _NM_TURN.get(fp, None, stamp=key)
+    if v is None:
+        v = 0
+        for line in reversed(_tail_lines(fp, nbytes=NM_TURN_TAIL, limit=100000)):
+            if not any(('"%s"' % k) in line for k in NM_TURN_ENDS):
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(d, dict) and d.get("type") == "system" and d.get("subtype") in NM_TURN_ENDS \
+                    and not d.get("isSidechain"):
+                v = iso_epoch(d.get("timestamp"), 0.0) or 0
+                if v:
+                    break
+        v = _NM_TURN.put(fp, v, stamp=key)
+    return v
+
+
+def now_lines(sid, since=0, now=None, turn_fp=None):
+    """(main record or None, {aid: record}) for one session; records with t0 < since or stale are left out.
+    With `turn_fp` the main record must also start after the transcript's last turn end (subagents may outlive a turn)."""
     now = _now() if now is None else now
     if not isinstance(sid, str) or not _SID_RE.fullmatch(sid):
         return None, {}
@@ -167,7 +201,7 @@ def now_lines(sid, since=0, now=None):
         return None, {}
     since = since if _num(since) else 0
     m = _load(sid + ".json", sid, "")
-    main = _out(m) if m and _fresh(m, since, now) else None
+    main = _out(m) if m and _fresh(m, since, now) and (not turn_fp or m["t0"] >= turn_start(turn_fp)) else None
     subs = []
     for aid in _subs_of(sid, dmt):
         r = _load("%s.%s.json" % (sid, aid), sid, aid)
@@ -178,14 +212,16 @@ def now_lines(sid, since=0, now=None):
     return main, {aid: _out(r) for aid, r in subs[:NM_SUB_MAX]}
 
 
-def row_now(sid, alive, st0, human_at, now):
+def row_now(sid, alive, st0, human_at, now, fp=None):
     """Row keys: `nowl` (main, only while the turn is live) and `nowa` {aid: record}; absent = no record (not zero)."""
     if not alive:
         return {}
-    main, subs = now_lines(sid, human_at or 0, now)
+    busy = st0 in ("tool", "think", "run")
+    # ⚠A turn woken without a prompt (asyncRewake, task notification) leaves humanAt behind: gate on the last turn end too.
+    main, subs = now_lines(sid, human_at or 0, now, fp if busy else None)
     out = {}
     # R2: once the turn has ended (wait/ask/idle) the line goes; the row shows its own state instead.
-    if main and st0 in ("tool", "think", "run"):
+    if main and busy:
         out["nowl"] = main
     if subs:
         out["nowa"] = subs
