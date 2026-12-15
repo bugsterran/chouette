@@ -357,3 +357,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Fix: an ended row inside the window keeps its event acts as a `state: "done"`, `fin: 1` row (`_ended_in`); the platform stays hook-only while it has one.
 - ⚠An ended sid with stored usage draws only from its generations — never both paths (one row per sid).
 - ★`tests/test_ext_ended_fold.py` `HookEndedTimeline`.
+
+### Jump to a moment searched a stale screen
+- Cause: `loadTl` returns at once while `tlBusy`, so a jump that widened `tlHours` during an in-flight poll got the old window back and searched rows that did not cover `t`.
+- Fix: `tlJumpTo` (75-timeline-cursor.js) notes `tlSeq` around `setMainView('time')`; if no fetch started, it waits for `tlBusy` to clear (bounded by `TL_TIMEOUT_S`) and fetches again. The flash `.tlrfh` is re-marked from `tlCurApply` because a poll repaint inside 2.5 s rebuilds the row.
+- ⚠Match the session by `data-tlt` suffix `'|' + sid` in JS; never build a selector from sid. Only drawn, visible rows count — a folded or filtered row returns 'nosess' and is not unfolded.
+- ⚠The widened window is not saved (`lsSet`): a jump must not change the person's chosen range.
+- ★`tests/test_tl_jump_js.py`.

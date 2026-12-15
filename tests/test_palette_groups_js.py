@@ -121,6 +121,18 @@ class PaletteGroups(unittest.TestCase):
         self.assertFalse(R["emptyHead"])
         self.assertEqual(R["selKept"], R["kinds"].index("tool") + 3)   # selection follows the row key, not the index
 
+    def test_files_group_last_and_absent_without_40e(self):
+        # File history R1: «Files» (40e fhRows) is appended after Projects; without 40e the groups are unchanged.
+        R = run("R.before = cpGroupsHtml('app', [], '').rows.map(x => x.cpk);"
+                "globalThis.fhRows = q => ({rows: [{cpk: 'file', key: '/w/app/a.py', p: '/w/app/a.py', rel: 'a.py', proj: 'app',"
+                " t: 0, n: 2}], wait: false, err: false, note: ''});"
+                "const g = cpGroupsHtml('app', [], '');"
+                "R.order = (g.html.match(/<div class=cmdkg>[^<]*/g) || []).map(s => s.slice(17)); R.kinds = g.rows.map(x => x.cpk);")
+        self.assertNotIn("file", R["before"])
+        self.assertEqual(R["order"], ["Projects", "Files"])
+        self.assertEqual(R["kinds"][-1], "file")
+        self.assertEqual(R["kinds"][:-1], R["before"])   # earlier row indices stay the same
+
     def test_r5_names_escaped_and_tabs_off_hide_group(self):
         R = run("R.html = cpGroupsHtml('x', [], '').html;"
                 "TABS_OFF = JSON.stringify(['tools', 'pipe', 'struct']);"

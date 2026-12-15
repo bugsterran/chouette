@@ -1,0 +1,125 @@
+// ── File history: Cmd+K «Files» group (40d cpGroupsHtml) + the #fhp panel. Server: sidereus/file_hist.py (/api/filehist[/file]).
+// ⚠Metadata only (rule 1): path · time · session · main or the Agent description · model · commit hash/subject. Never edit contents.
+// ⚠Unknown is not zero: an unloaded list is «Loading…», a failed one «Could not load», `commits: null` is «Commits not loaded».
+let FHL = null;   // last /api/filehist reply {ok, partial, files, cut} | {ok: false} | null (not loaded)
+let fhAt = 0, fhBusy = false;
+let FHP = null, fhSeq = 0, FHP_RET = null;   // open panel {p, st: 'busy'|'ok'|'err', d, rows, note}; seq drops a late reply for an old path
+// 60 s cache like loadTools; a failed reply is retried on the next palette open.
+async function fhLoad(force){
+  const now = Date.now();
+  if(fhBusy || (!force && FHL && FHL.ok && now - fhAt < 60000)) return;
+  fhBusy = true; fhAt = now;
+  try{ const r = await getJSON('/api/filehist', { timeout: 30000 }); FHL = r && r.ok ? r : { ok: false }; }
+  catch(e){ FHL = { ok: false }; }
+  fhBusy = false;
+}
+// Palette rows {rows, wait, err, note}: order and cap come from the server (newest first); hay = repo-relative path + project.
+function fhRows(q){
+  if(!FHL) return { rows: [], wait: true };
+  if(!FHL.ok) return { rows: [], err: true };
+  const all = [], seen = new Set();
+  (FHL.files || []).forEach(f => {
+    if(!f || !f.p || seen.has(f.p)) return;
+    seen.add(f.p);
+    all.push({ cpk: 'file', key: f.p, p: String(f.p), rel: String(f.rel || f.p), proj: String(f.proj || ''), t: +f.t || 0, n: +f.n || 0 });
+  });
+  const note = FHL.partial ? T('Edit history is still being read — some files may be missing') : FHL.cut ? T('Only the most recently edited files are searched') : '';
+  return { rows: cpMatchBy(q, all, x => x.rel + ' ' + x.proj), wait: false, err: false, note };
+}
+// Pure: edits and commits in one list, newest first; at the same second a commit sorts above the edit it contains.
+function fhMerge(edits, commits){
+  const a = (Array.isArray(edits) ? edits : []).filter(Boolean).map((e, i) => ({ k: 'e', t: +e.t || 0, i, e }));
+  const b = (Array.isArray(commits) ? commits : []).filter(Boolean).map((c, i) => ({ k: 'c', t: +c.t || 0, i, c }));
+  return a.concat(b).sort((x, y) => (y.t - x.t) || (x.k === y.k ? x.i - y.i : (x.k === 'c' ? -1 : 1)));
+}
+// Edit row: a button (R4 jump). who = «main» or the Agent description (else its type); desc/agent/model are never passed to T().
+function fhEditRow(e, i){
+  const main = e.aid === 'main', desc = String(e.desc || ''), agent = String(e.agent || '');
+  const who = main ? T('main') : (desc || agent || String(e.aid || ''));
+  const tip = main ? T('main') : [agent, desc].filter(Boolean).join(' · ');
+  const meta = [String(e.proj || ''), String(e.sid8 || ''), String(e.model || '') || '—'].filter(Boolean).join(' · ');
+  return '<button type=button class="fhr fhe" data-fhi="' + i + '" title="' + esc(T('Open in Timeline') + ' · ' + agoAt(+e.t || 0)) + '">'
+    + '<span class=fhtm>' + esc(hhmm(+e.t || 0, { date: 'other' })) + '</span>'
+    + '<span class=fhw><span class="fhwho' + (main ? ' fhmain' : '') + '" title="' + esc(tip) + '">' + esc(who) + '</span>'
+    + '<span class=fhmeta>' + esc(meta) + '</span></span></button>';
+}
+function fhCommitRow(c){
+  return '<div class="fhr fhc"><span class=fhtm>' + esc(hhmm(+c.t || 0, { date: 'other' })) + '</span>'
+    + '<span class=fhw><span class=fhcs title="' + esc(String(c.s || '')) + '"><code>⎇ ' + esc(String(c.h || '')) + '</code> ' + esc(String(c.s || '')) + '</span></span></div>';
+}
+// Notes above the list: jump result, partial scan, cut list, commits unknown.
+function fhNotes(){
+  const s = FHP, d = s && s.d, out = [];
+  if(s && s.note) out.push(s.note);
+  if(d && d.partial) out.push(T('Edit history is still being read — some edits may be missing'));
+  if(d && d.cut) out.push(T('Showing the newest {n} edits').replace('{n}', (d.edits || []).length));
+  if(d && !d.repo) out.push(T('Not in a git repository — no commits'));
+  else if(d && d.commits == null) out.push(T('Commits not loaded'));
+  return out.map(x => '<div class=fhnote>' + esc(x) + '</div>').join('');
+}
+function fhBodyHtml(){
+  const s = FHP;
+  if(!s || s.st === 'busy') return '<div class=fhempty>' + esc(T('Loading…')) + '</div>';
+  if(s.st === 'err') return '<div class=fhempty>' + esc(T('Could not load')) + '</div>';
+  if(!s.rows.length) return '<div class=fhempty>' + esc(T('No edits in the last 7 days')) + '</div>';
+  return s.rows.map((x, i) => x.k === 'e' ? fhEditRow(x.e, i) : fhCommitRow(x.c)).join('');
+}
+// One fixed panel on body; header/notes/body are separate nodes so a note never rebuilds the list (scroll and focus stay).
+function fhPaint(){
+  let el = document.getElementById('fhp');
+  if(!FHP){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div'); el.id = 'fhp'; el.className = 'fhp'; el.tabIndex = -1;
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'false');
+    el.innerHTML = '<div class=fhh><b class=fht></b><button type=button class=fhx data-fha=close>✕</button></div>'
+      + '<div class=fhpath></div><div class=fhns aria-live=polite></div><div class=fhb></div>';
+    el.addEventListener('click', fhClick);
+    el.addEventListener('keydown', ev => { if(ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); fhClose(); } });
+    document.body.appendChild(el);
+  }
+  el.setAttribute('aria-label', T('File history'));
+  const x = el.querySelector('.fhx'); x.title = T('Close'); x.setAttribute('aria-label', T('Close'));
+  el.querySelector('.fht').textContent = T('File history');
+  const d = FHP.d || {}, f = ((FHL && FHL.files) || []).find(r => r && r.p === FHP.p) || {};
+  const rel = String(d.rel || f.rel || FHP.p), proj = String(d.proj || f.proj || '');
+  setHtml(el.querySelector('.fhpath'), '<span class=fhrel title="' + esc(FHP.p) + '">' + esc(rel) + '</span>'
+    + (proj ? '<span class=fhproj title="' + esc(String(d.repo || f.repo || '')) + '">' + esc(proj) + '</span>' : ''));
+  setHtml(el.querySelector('.fhns'), fhNotes());
+  setHtml(el.querySelector('.fhb'), fhBodyHtml());
+}
+async function fhOpen(p){
+  if(!p) return;
+  if(!FHP) FHP_RET = document.activeElement;
+  const seq = ++fhSeq;
+  FHP = { p: String(p), st: 'busy', d: null, rows: [], note: '' };
+  fhPaint();
+  const el = document.getElementById('fhp'); if(el) el.focus({ preventScroll: true });   // Esc reaches the panel's own handler
+  let d = null;
+  try{ d = await getJSON('/api/filehist/file?path=' + encodeURIComponent(p), { timeout: 30000 }); }catch(e){ d = null; }
+  if(!FHP || seq !== fhSeq) return;   // closed or another file opened meanwhile
+  FHP = d && d.ok ? { p: FHP.p, st: 'ok', d, rows: fhMerge(d.edits, d.commits), note: '' } : { p: FHP.p, st: 'err', d: null, rows: [], note: '' };
+  fhPaint();
+}
+function fhClose(){
+  FHP = null; fhSeq++; fhPaint();
+  const r = FHP_RET; FHP_RET = null;
+  if(r && r !== document.body && r.isConnected && typeof r.focus === 'function') r.focus({ preventScroll: true });
+}
+function fhClick(ev){
+  const t = ev.target;
+  if(t.closest && t.closest('[data-fha=close]')){ fhClose(); return; }
+  const b = t.closest && t.closest('[data-fhi]');
+  if(b) fhJump(parseInt(b.getAttribute('data-fhi'), 10));
+}
+// R4: Timeline at that time with the session row flashed (75 tlJumpTo -> 'ok'|'nosess'|'out').
+async function fhJump(i){
+  const s = FHP, x = s && s.rows[i];
+  if(!x || x.k !== 'e') return;
+  let r = '';
+  if(typeof tlJumpTo === 'function'){ try{ r = await tlJumpTo(String(x.e.sid || ''), +x.e.t || 0); }catch(e){ r = ''; } }
+  if(FHP !== s) return;   // panel closed or reopened while the Timeline loaded
+  if(r === 'ok' && window.innerWidth < 1280){ fhClose(); return; }   // ⚠a 640px panel would hide the flashed row on a narrow window
+  s.note =r === 'ok' ? '' : r === 'nosess' ? T('That session is not shown on the Timeline (hidden or filtered) — the cursor is at the edit time')
+    : r === 'out' ? T('That time is outside the Timeline window') : T('Could not open the Timeline');
+  fhPaint();
+}

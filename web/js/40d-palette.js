@@ -1,5 +1,5 @@
-// ── Palette groups after Sessions: Pipelines · Tools · Projects (40-sessions cpPaint draws them for a non-empty query).
-// ⚠Names and metadata only: pipeline name/title, tool name/kind/scope, project folder. Never `use`/`rules`/stage task or file text (rule 1).
+// ── Palette groups after Sessions: Pipelines · Tools · Projects · Files (40-sessions cpPaint draws them for a non-empty query).
+// ⚠Names and metadata only: pipeline name/title, tool name/kind/scope, project folder, edited file path (40e). Never `use`/`rules`/stage task or file text (rule 1).
 // ⚠A list that is not loaded yet shows «Loading…», a failed one «Could not load» — never an empty group read as «none».
 const CP_CAP = 8;   // rows per group with a query; the rest is one «+n more» line
 const CP_KIND = { skill: 'Skill', agent: 'Agent', cmd: 'Command', mcp: 'MCP server', hook: 'Hook' };
@@ -75,21 +75,27 @@ function cpItemRow(x, i, on){
       + '<span class=cmdks>' + esc([kd, sc].filter(Boolean).join(' · ')) + '</span>'
       + (x.proj ? '<span class=cmdkc title="' + esc(x.proj) + '">' + esc(cpBase(x.proj)) + '</span>' : '') + '</div>';
   }
+  if(x.cpk === 'file'){   // 40e fhRows: repo-relative path (abs in title) · project · edit count · last edit
+    return head + '<span class=cmdkp title="' + esc(x.p) + '">' + esc(x.rel) + '</span>'
+      + '<span class=cmdks>' + esc([x.proj, T('{n} edits').replace('{n}', x.n)].filter(Boolean).join(' · ')) + '</span>'
+      + '<span class=cmdkc>' + esc(x.t ? agoAt(x.t) : '') + '</span></div>';
+  }
   return head + '<span class=cmdkp>' + esc(x.name) + '</span>'
     + '<span class=cmdkc title="' + esc(x.p) + '">' + esc(x.p) + '</span></div>';
 }
-// {html, rows, sel}: groups in fixed order Sessions → Pipelines → Tools → Projects; rows = the selectable rows only, in screen order.
+// {html, rows, sel}: groups in fixed order Sessions → Pipelines → Tools → Projects → Files; rows = the selectable rows only, in screen order.
 // sess = already-matched sessions. Empty query = Sessions only, uncapped (40-sessions keeps its own markup for that case).
 function cpGroupsHtml(q, sess, selKey){
   const s = String(q == null ? '' : q).trim();
   const gs = [['Sessions', { rows: sess || [] }]];
   if(s) gs.push(['Pipelines', cpPipeRows(s)], ['Tools', cpToolRows(s)], ['Projects', cpProjRows(s)]);
+  if(s && typeof fhRows === 'function') gs.push(['Files', fhRows(s)]);   // 40e; last so earlier row indices stay put
   const rows = [], parts = [];
   gs.forEach(([lbl, g]) => {
     if(!g) return;
     const shown = s ? g.rows.slice(0, CP_CAP) : g.rows.slice();
-    if(!shown.length && !g.wait && !g.err) return;
-    parts.push({ lbl, shown, at: rows.length, more: g.rows.length - shown.length, wait: g.wait, err: g.err });
+    if(!shown.length && !g.wait && !g.err && !g.note) return;   // ⚠a partial list with no match still says so
+    parts.push({ lbl, shown, at: rows.length, more: g.rows.length - shown.length, wait: g.wait, err: g.err, note: g.note || '' });
     shown.forEach(x => rows.push(x));
   });
   let sel = selKey ? rows.findIndex(x => cpRowKey(x) === selKey) : -1;
@@ -97,13 +103,15 @@ function cpGroupsHtml(q, sess, selKey){
   const html = parts.map(p => (s ? '<div class=cmdkg>' + esc(T(p.lbl)) + '</div>' : '')
     + p.shown.map((x, j) => { const i = p.at + j; return x.cpk ? cpItemRow(x, i, i === sel) : cpSessRow(x, i, i === sel); }).join('')
     + (p.more > 0 ? '<div class=cmdkmore>' + esc(T('+{n} more').replace('{n}', p.more)) + '</div>' : '')
-    + (p.wait ? '<div class=cmdke>' + esc(T('Loading…')) + '</div>' : p.err ? '<div class=cmdke>' + esc(T('Could not load')) + '</div>' : '')).join('');
+    + (p.wait ? '<div class=cmdke>' + esc(T('Loading…')) + '</div>' : p.err ? '<div class=cmdke>' + esc(T('Could not load')) + '</div>' : '')
+    + (p.note ? '<div class=cmdke>' + esc(p.note) + '</div>' : '')).join('');   // note arrives translated (40e fhRows)
   return { html: html || '<div class=cmdke>' + esc(T('No matches.')) + '</div>', rows, sel };
 }
 // Pending = a source the palette searches is still unknown (a load started elsewhere returns at once, list still null).
 function cpPending(){
   const off = cpTabsOff();
   if(!off.includes('tools') && typeof TOOLS !== 'undefined' && !TOOLS) return true;
+  if(typeof FHL !== 'undefined' && !FHL) return true;   // 40e file list not answered yet
   if(!cpPipeOn()) return false;
   if(!PLS.projs) return true;
   return !!PLS.projs.ok && (PLS.projs.projects || []).some(k => k && k.n > 0 && !PLS.data[k.path]);
@@ -112,6 +120,7 @@ function cpPending(){
 async function cpWarm(n){
   const off = cpTabsOff(), jobs = [];
   if(!off.includes('tools') && typeof loadTools === 'function') jobs.push(loadTools(false));
+  if(typeof fhLoad === 'function') jobs.push(fhLoad(false));   // 40e «Files» group
   if(cpPipeOn() && typeof plLoadProjs === 'function') jobs.push((async () => {
     await plLoadProjs();
     await Promise.all(((PLS.projs && PLS.projs.ok && PLS.projs.projects) || []).filter(k => k && k.n > 0 && !PLS.data[k.path]).map(k => plLoad(k.path, false)));
@@ -134,5 +143,6 @@ function cpGoItem(x){
     }, 0);
     return;
   }
-  if(x.cpk === 'proj'){ strPickProj(x.p); if(mainView !== 'struct') setMainView('struct'); }
+  if(x.cpk === 'proj'){ strPickProj(x.p); if(mainView !== 'struct') setMainView('struct'); return; }
+  if(x.cpk === 'file' && typeof fhOpen === 'function') fhOpen(x.p);   // 40e history panel
 }

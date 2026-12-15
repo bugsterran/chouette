@@ -29,6 +29,7 @@ The user's install keeps every feature on; a fresh public install starts core-on
 
 sessions · live · attention · cards · bus/chat · dm · otel · hook · term · work log · prefs · quota/usage/saver/burn · first-visit tour (`98b-tour.js`, no toggle; steps for off features are skipped; `/api/state` `codeDir` is core).
 
+- file history (`sidereus/file_hist.py`, no manifest): `/api/filehist` (files edited in the last 7 days, ⌘K «Files») · `/api/filehist/file?path=` (one file's edits + commits; `path` must be a store key) · thread `filehist_loop` (30 s, 256 MB per pass, store DATA_DIR/file-hist/). Path · time · session · agent · model only.
 - cards (bell): agent/background completions while the viewer was down ring after restart — only after the saved alive time (`bg-alive.json`, `bgtasks_parse._alive_beat`), ≤ `notes.CATCHUP_MAX` (20) per process, deduped by card `tid`/`aid`, cards carry `done_at`.
 
 ## Features and couplings (measured 2026-10-01)

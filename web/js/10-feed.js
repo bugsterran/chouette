@@ -186,7 +186,7 @@ function hdrLang(){
   set('bell',   e => { e.title = T('Alerts — done · failed'); e.setAttribute('aria-label', T('Alerts — done · failed'));
     e.setAttribute('aria-controls', 'alarm'); if(!e.hasAttribute('aria-expanded')) e.setAttribute('aria-expanded', 'false'); });
   set('gear',   e => { e.title = T('Settings'); e.setAttribute('aria-label', T('Settings')); });
-  set('cmdkq',  e => e.placeholder = T('Search sessions, pipelines, tools, projects — names and metadata only'));
+  set('cmdkq',  e => e.placeholder = T('Search sessions, pipelines, tools, projects, files — names and metadata only'));
   // The monitoring panel heading is static markup as well, so it rides along here.
   const sh = document.querySelector('h2.sesh .seshn'); if(sh) sh.textContent = T('Sessions');
   try{ sesdrLang(); }catch(e){ softErr('sesdrLang', e); }   // drawer button, pin/close labels (41-sesdrawer.js)

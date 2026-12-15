@@ -1,6 +1,9 @@
 // ── Timeline time cursor ────────────────────────────────────────────────────
 // Pierces «that moment» under the mouse with a vertical line and shows that moment's snapshot in a side panel.
 // All client-side computation — no new server API (the only input is the already-received `TLD`).
+// Jump flash target {sid, until} (tlJumpTo); declared first because tlCurApply reads it after every paintTl.
+let tlJumpFl = null;
+const TL_JUMP_FL_MS = 2500;
 function tlCurTrack(){
   // Every row's bar cell (.tlt) has the same width (same flex layout) — measure one.
   // ⚠`.tlaxr .tlt` (axis) has a different height. Take the one **inside .tlwrap**.
@@ -24,6 +27,7 @@ function tlCurApply(){
   const [wrap, tk] = tlCurTrack();
   const line = document.getElementById('tlcur'), pan = document.getElementById('tlcurp');
   if(!wrap || !line || !pan) return;
+  if(tlJumpFl) tlJumpMark();             // A poll repaint inside the jump flash rebuilt the row — mark it again
   const fut = document.getElementById('tlfut');
   if(!tlCurAt || !tk){
     line.hidden = true; pan.hidden = true;
@@ -177,4 +181,68 @@ function tlCurSnap(ts){
     '<u class=tlcx title="'+esc(TV({msg: 'Previous session {s}', vars: {s: String(c.c.old8 || '')}}))+'"><i class=tlclri></i>'
     + '<b>'+esc(c.g.proj || '')+'</b><s>'+esc(String(c.c.new8 || ''))+'</s></u>').join('');
   return h;
+}
+// ── Jump to a moment (File history edit row → Timeline) ─────────────────────
+// Drawn session row of `sid`: suffix match on data-tlt («sess:<cwd>|<sid>», «ext:<key>|<sid>») in JS.
+// ⚠Never build a selector from sid. A session head with no segments draws no bar, so its name cell is the fallback.
+// ⚠Only drawn, visible rows count: a folded worktree row or a row hidden by a filter stays hidden (no resurrection).
+function tlJumpRow(sid){
+  const wrap = document.querySelector('.tlwrap');
+  if(!wrap || !sid) return null;
+  const suf = '|' + sid;
+  const hit = list => {
+    for(const el of list){
+      if(!String(el.getAttribute('data-tlt') || '').endsWith(suf)) continue;
+      const r = el.closest('.tlr');
+      if(r && !r.closest('[hidden]') && r.getClientRects().length) return r;
+    }
+    return null;
+  };
+  return hit(wrap.querySelectorAll('.tlb.tlbs[data-tlt]')) || hit(wrap.querySelectorAll('.tlrs > .tlnm[data-tlt]'));
+}
+// Flash on while tlJumpFl is live, cleared once it has expired (also the setTimeout end of the flash).
+function tlJumpMark(){
+  const f = tlJumpFl;
+  if(f && Date.now() < f.until){
+    const r = tlJumpRow(f.sid);
+    if(r && !r.classList.contains('tlrfh')) r.classList.add('tlrfh');
+    return;
+  }
+  tlJumpFl = null;
+  document.querySelectorAll('.tlr.tlrfh').forEach(r => r.classList.remove('tlrfh'));
+}
+// Wait out an in-flight loadTl (it returns early while tlBusy, so a second call would fetch nothing).
+// ⚠Bounded by the fetch timeout, not a few seconds: a cold first load takes 5 s+, and searching a stale screen
+// would report «session not here» for a session that is simply not loaded yet.
+async function tlJumpIdle(){
+  for(let i = 0; tlBusy && i < (TL_TIMEOUT_S + 5) * 4; i++) await new Promise(r => setTimeout(r, 250));
+}
+// Open the Timeline at `t` (epoch s) with `sid`'s row flashed → 'ok' | 'nosess' (no drawn row) | 'out' (before the window).
+// The window only widens (≤168 h, same 0.1 rounding as tlCustomHours) and is not saved: a jump never changes the chosen range.
+async function tlJumpTo(sid, t){
+  sid = String(sid || ''); t = +t;
+  if(!isFinite(t) || t <= 0) return 'out';
+  const need = Math.min(168, Math.max(0.5, Math.ceil((Date.now() / 1000 - t) / 3600 + 0.5)));
+  const wide = need > tlHours;
+  if(wide) tlHours = Math.round(need * 10) / 10;
+  const s0 = tlSeq;
+  setMainView('time');                   // Starts loadTl(true) with the new window unless a fetch is already in flight
+  const fresh = tlSeq !== s0;
+  await tlJumpIdle();
+  // ⚠The in-flight fetch carried the old window — fetch again once it is done.
+  if(wide && !fresh){ await loadTl(true); await tlJumpIdle(); }
+  if(!tlCurT0 || t < tlCurT0) return 'out';
+  if(tlRpOn) tlRpStop(false);
+  tlCurAt = Math.min(t, tlCurT1 || t); tlCurPin = true;
+  tlJumpFl = null; tlJumpMark();         // An earlier jump's flash ends here
+  const row = tlJumpRow(sid);
+  if(row){
+    row.scrollIntoView({block: 'center'});
+    const wrap = document.querySelector('.tlwrap'), wr = wrap.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    tlCurXY = [0, rr.top - wr.top + rr.height / 2];   // Snapshot panel beside the flashed row, not at the last mouse spot
+    tlJumpFl = {sid: sid, until: Date.now() + TL_JUMP_FL_MS};
+    setTimeout(tlJumpMark, TL_JUMP_FL_MS + 20);
+  }
+  tlCurApply();                          // Draws the pinned line and marks the row (tlJumpMark)
+  return row ? 'ok' : 'nosess';
 }

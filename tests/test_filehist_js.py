@@ -1,0 +1,160 @@
+"""File history UI (40e-filehist.js + the 40d «Files» palette group): R1 match/cap/escape, R2 row fields with no body
+keys, R3 edit/commit interleave, R4 click -> tlJumpTo(sid, t). Node with stubs; no live files, clock or network."""
+import json
+import shutil
+import subprocess
+import unittest
+
+from tests._load import js_fn
+from tests._node import node_e
+
+FNS = ("cpMatchBy", "cpBase", "cpTabsOff", "cpPipeOn", "cpTplEn", "cpPipeRows", "cpToolRows", "cpProjRows", "cpItemRow",
+       "cpGroupsHtml", "cpGoItem", "fhRows", "fhMerge", "fhEditRow", "fhCommitRow", "fhNotes", "fhBodyHtml", "fhOpen",
+       "fhClose", "fhClick", "fhJump")
+
+STUB = r"""
+const LOG = [];
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const T = s => s;
+const lsGet = (k, d) => d;
+var FEATS = {};
+const PLS = {off: true, projs: null, data: {}};
+const TOOLS = {ok: true, items: []};
+const TOOL_SCOPE = {}, CP_KIND = {};
+const CP_CAP = 8;
+const strProjList = () => [];
+const agoAt = t => 'ago:' + t;
+const hhmm = t => 'hm:' + t;
+const cpSessRow = () => '';
+const cpRowKey = x => x.cpk + ':' + x.key;
+let FHL = null, FHP = null, fhSeq = 0, FHP_RET = null;
+let PAINTS = 0;
+function fhPaint(){ PAINTS++; }
+const window = {innerWidth: 1920};
+const document = {getElementById: () => null, activeElement: null, body: {}};
+const GJ = [];
+const getJSON = url => new Promise(res => GJ.push({url, res}));
+"""
+
+
+def run(body, extra=""):
+    src = STUB + extra + "\n" + "\n".join(js_fn(n) for n in FNS) + "\nconst R = {};\n(async () => {\n" + body \
+        + "\n})().then(() => process.stdout.write(JSON.stringify(R)));"
+    r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
+    if r.returncode != 0:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+FILES = ("FHL = {ok: true, partial: false, files: ["
+         "{p: '/w/app/sidereus/file_owner.py', rel: 'sidereus/file_owner.py', repo: '/w/app', proj: 'app', t: 300, n: 4},"
+         "{p: '/w/app/tests/test_file_owner.py', rel: 'tests/test_file_owner.py', repo: '/w/app', proj: 'app', t: 200, n: 1},"
+         "{p: '/w/lib/<b>.md', rel: '<b>.md', repo: '/w/lib', proj: 'lib', t: 100, n: 2}]};")
+EDITS = ("[{t: 50, sid: 'aaaaaaaa-1', sid8: 'aaaaaaaa', proj: 'app', aid: 'main', agent: '', desc: '', model: 'claude-x'},"
+         "{t: 30, sid: 'bbbbbbbb-2', sid8: 'bbbbbbbb', proj: 'app', aid: 'a1', agent: 'sidereus-implementer',"
+         " desc: '<i>fix</i> slice', model: ''}]")
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class FileHistJs(unittest.TestCase):
+    def test_r1_match_order_and_hay(self):
+        R = run(FILES + "R.owner = fhRows('file_owner').rows.map(x => x.rel); R.proj = fhRows('lib').rows.map(x => x.rel);"
+                "R.two = fhRows('app test').rows.map(x => x.rel); R.none = fhRows('zzz').rows.length;")
+        self.assertEqual(R["owner"], ["sidereus/file_owner.py", "tests/test_file_owner.py"])   # server order kept (newest first)
+        self.assertEqual(R["proj"], ["<b>.md"])   # hay includes the project
+        self.assertEqual(R["two"], ["tests/test_file_owner.py"])
+        self.assertEqual(R["none"], 0)
+
+    def test_r1_unknown_is_not_empty(self):
+        R = run("R.wait = fhRows('x').wait; FHL = {ok: false}; R.err = fhRows('x').err;"
+                "FHL = {ok: true, partial: true, files: []}; R.html = cpGroupsHtml('zzz', [], '').html;")
+        self.assertTrue(R["wait"])
+        self.assertTrue(R["err"])
+        self.assertIn("Files", R["html"])   # a partial scan with no match still says the list may be incomplete
+        self.assertIn("still being read", R["html"])
+        self.assertNotIn("No matches.", R["html"])
+
+    def test_r1_group_last_capped_and_escaped(self):
+        R = run("FHL = {ok: true, files: Array.from({length: 11}, (_, i) => ({p: '/w/a/f' + i + '.py', rel: 'f' + i + '.py',"
+                " proj: 'a', t: 100 - i, n: i + 1})).concat([{p: '/w/a/<x>.py', rel: '<x>.py', proj: 'a', t: 1, n: 1}])};"
+                "const g = cpGroupsHtml('py', [], ''); R.kinds = g.rows.map(x => x.cpk);"
+                "R.more = (g.html.match(/<div class=cmdkmore>[^<]*/) || [''])[0].slice(20);"
+                "R.esc = cpGroupsHtml('<x>', [], '').html;")
+        self.assertEqual(R["kinds"], ["file"] * 8)
+        self.assertEqual(R["more"], "+4 more")
+        self.assertIn("&lt;x&gt;.py", R["esc"])
+        self.assertNotIn("<x>", R["esc"])
+        self.assertIn('title="/w/a/&lt;x&gt;.py"', R["esc"])   # abs path in the title
+        self.assertIn("1 edits", R["esc"])
+        self.assertIn("ago:1", R["esc"])
+
+    def test_r2_edit_rows_fields_only(self):
+        R = run("const e = " + EDITS + ";"
+                "R.main = fhEditRow(e[0], 0); R.sub = fhEditRow(e[1], 1);"
+                "R.keys = Object.keys(fhMerge(e, []).find(x => x.k === 'e').e).sort();")
+        self.assertIn(">main<", R["main"])
+        self.assertIn("app · aaaaaaaa · claude-x", R["main"])
+        self.assertIn("&lt;i&gt;fix&lt;/i&gt; slice", R["sub"])   # description escaped, never markup
+        self.assertNotIn("<i>", R["sub"])
+        self.assertIn("app · bbbbbbbb · —", R["sub"])   # unknown model (pi) = «—»
+        self.assertIn('data-fhi="1"', R["sub"])
+        self.assertIn("hm:30", R["sub"])
+        for body in ("old_string", "new_string", "content", "input"):
+            self.assertNotIn(body, R["keys"])
+            self.assertNotIn(body, R["main"] + R["sub"])
+
+    def test_r3_merge_and_commits_unknown(self):
+        R = run("const e = " + EDITS + ";"
+                "R.m = fhMerge(e, [{h: 'abc1234', t: 40, s: 'Fix: <a>'}, {h: 'def5678', t: 50, s: 'tie'}]).map(x => x.k + x.t);"
+                "R.c = fhCommitRow({h: 'abc1234', t: 40, s: 'Fix: <a>'});"
+                "FHP = {p: '/w/app/x', st: 'ok', d: {ok: true, repo: '/w/app', edits: e, commits: null}, rows: [], note: ''};"
+                "R.nul = fhNotes();"
+                "FHP.d.commits = []; R.empty = fhNotes(); FHP.d.repo = ''; R.norepo = fhNotes();"
+                "FHP.d.repo = '/w/app'; FHP.d.cut = true; FHP.d.partial = true; R.cut = fhNotes();")
+        self.assertEqual(R["m"], ["c50", "e50", "c40", "e30"])   # newest first; a commit sorts above an edit of the same second
+        self.assertIn("⎇ abc1234", R["c"])
+        self.assertIn("Fix: &lt;a&gt;", R["c"])
+        self.assertIn("Commits not loaded", R["nul"])   # null = unknown, never «no commits»
+        self.assertEqual(R["empty"], "")
+        self.assertIn("Not in a git repository", R["norepo"])
+        self.assertIn("Showing the newest 2 edits", R["cut"])
+        self.assertIn("still being read", R["cut"])
+
+    def test_r2_late_reply_for_old_path_dropped(self):
+        R = run("const a = fhOpen('/w/a'); const b = fhOpen('/w/b');"
+                "R.urls = GJ.map(x => x.url);"
+                "GJ[1].res({ok: true, rel: 'b', repo: '/w', edits: [{t: 9, sid: 's'}], commits: []}); await b;"
+                "GJ[0].res({ok: true, rel: 'a', repo: '/w', edits: [], commits: []}); await a;"
+                "R.p = FHP.p; R.st = FHP.st; R.n = FHP.rows.length;"
+                "fhClose(); R.closed = FHP;")
+        self.assertEqual(R["urls"], ["/api/filehist/file?path=%2Fw%2Fa", "/api/filehist/file?path=%2Fw%2Fb"])
+        self.assertEqual([R["p"], R["st"], R["n"]], ["/w/b", "ok", 1])
+        self.assertIsNone(R["closed"])
+
+    def test_r4_click_calls_tljumpto(self):
+        extra = "let JR = 'ok'; const tlJumpTo = async (sid, t) => { LOG.push([sid, t]); return JR; };"
+        R = run("const e = " + EDITS + ";"
+                "FHP = {p: '/w/x', st: 'ok', d: {ok: true, repo: '/w', edits: e, commits: []}, rows: fhMerge(e, []), note: ''};"
+                "const btn = {getAttribute: () => '1'};"
+                "fhClick({target: {closest: s => s === '[data-fhi]' ? btn : null}}); await new Promise(r => setTimeout(r, 1));"
+                "R.log = LOG.slice(); R.ok = FHP.note;"
+                "JR = 'nosess'; await fhJump(0); R.nosess = FHP.note;"
+                "JR = 'out'; await fhJump(0); R.out = FHP.note;"
+                "window.innerWidth = 900; JR = 'ok'; await fhJump(0); R.narrow = FHP; R.all = LOG.slice();", extra)
+        self.assertEqual(R["log"], [["bbbbbbbb-2", 30]])   # row 1 of the merged list = the subagent edit at t=30
+        self.assertEqual(R["all"][1], ["aaaaaaaa-1", 50])
+        self.assertEqual(R["ok"], "")
+        self.assertIn("not shown on the Timeline", R["nosess"])
+        self.assertIn("outside the Timeline window", R["out"])
+        self.assertIsNone(R["narrow"])   # narrow window: the panel steps aside so the flashed row is visible
+
+    def test_r4_missing_tljumpto_and_dispatch(self):
+        R = run("FHP = {p: '/w/x', st: 'ok', d: {ok: true}, rows: fhMerge([{t: 1, sid: 's', aid: 'main'}], []), note: ''};"
+                "await fhJump(0); R.note = FHP.note; FHP = null;"
+                "cpGoItem({cpk: 'file', p: '/w/app/a.py'}); R.url = GJ.length ? GJ[0].url : '';")
+        self.assertEqual(R["note"], "Could not open the Timeline")
+        self.assertEqual(R["url"], "/api/filehist/file?path=%2Fw%2Fapp%2Fa.py")
+
+
+if __name__ == "__main__":
+    unittest.main()

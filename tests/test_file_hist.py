@@ -1,0 +1,318 @@
+"""sidereus/file_hist.py: 7-day file edit history store and its routes (R1 list, R2 rows, R3 commits, R5 restart).
+
+No live data: transcripts, pi sessions and the store live in a temp dir; git, git roots and the clock are patched.
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from unittest import mock
+
+from tests._clock import NOW
+from tests._load import load, sidereus
+
+fh = sidereus("file_hist")
+fo = sidereus("file_owner")
+pp = sidereus("plat_pi")
+
+REPO = "/r/repo"
+SID = "11111111-aaaa-bbbb-cccc-000000000001"
+SID2 = "22222222-aaaa-bbbb-cccc-000000000002"
+MARK = "BODY-MARKER-7f3a"
+STORE_KEYS = {"p", "t", "s", "a", "g", "d", "m", "c", "k"}
+EDIT_KEYS = {"t", "sid", "sid8", "proj", "aid", "agent", "desc", "model"}
+FILE_KEYS = {"p", "rel", "repo", "proj", "t", "n"}
+
+
+def utc(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def edit_line(ts, path, name="Edit", tid="", model="claude-opus-5", cwd=REPO):
+    key = "notebook_path" if name == "NotebookEdit" else "file_path"
+    inp = {key: path, "old_string": MARK, "new_string": MARK, "content": MARK}
+    blk = {"type": "tool_use", "name": name, "input": inp}
+    if tid:
+        blk["id"] = tid
+    return json.dumps({"type": "assistant", "timestamp": utc(ts), "cwd": cwd,
+                       "message": {"model": model, "content": [{"type": "text", "text": MARK}, blk]}})
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="fh-test-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.proj = os.path.join(self.tmp, "projects")
+        self.pi_root = os.path.join(self.tmp, "pi")
+        self.store = os.path.join(self.tmp, "file-hist")
+        self.git_calls = []
+        self.git_reply = ("abc1234\x1f%d\x1fFix the thing\n" % int(NOW - 30), 0)
+        os.makedirs(os.path.join(self.proj, "-r-repo"))
+
+        def git_run(root, args, timeout, wait=None):
+            self.git_calls.append((root, list(args), timeout, wait))
+            r = self.git_reply
+            if isinstance(r, Exception):
+                raise r
+            return subprocess.CompletedProcess(args, r[1], r[0], "")
+
+        for name, val in (("FH_DIR", self.store), ("CLAUDE_PROJECTS", self.proj),
+                          ("projects_dirs", lambda r: [r]), ("_git_run", git_run),
+                          ("_git_root", lambda d: REPO if (d + "/").startswith(REPO + "/") else ""),
+                          ("_proj_name", lambda c: "repo" if c else "")):
+            p = mock.patch.object(fh, name, val)
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch.object(pp, "root", lambda: self.pi_root)
+        p.start()
+        self.addCleanup(p.stop)
+        self.reset()
+        self.addCleanup(self.reset)
+
+    def reset(self):
+        fh._FH.clear()
+        fh._FH.update(fh._fresh())
+        fh._FH_GIT.clear()
+        fo._FO_PIH.clear()
+
+    def write(self, name, lines, mode="w", sub=None):
+        d = os.path.join(self.proj, "-r-repo") if sub is None else os.path.join(self.proj, "-r-repo", sub, "subagents")
+        os.makedirs(d, exist_ok=True)
+        fp = os.path.join(d, name)
+        with open(fp, mode, encoding="utf-8") as f:
+            f.write("".join(ln + "\n" for ln in lines))
+        os.utime(fp, (NOW, NOW))
+        return fp
+
+    def store_lines(self):
+        out = []
+        for fn in sorted(os.listdir(self.store)):
+            if fn.startswith("edits-"):
+                with open(os.path.join(self.store, fn), encoding="utf-8") as f:
+                    out += [json.loads(x) for x in f if x.strip()]
+        return out
+
+
+class TestList(Base):
+    def test_r1_list_newest_first_with_edit_count(self):
+        self.write(SID + ".jsonl", [edit_line(NOW - 100, REPO + "/a.py", tid="t1"),
+                                    edit_line(NOW - 50, REPO + "/a.py", tid="t2"),
+                                    edit_line(NOW - 10, REPO + "/src/b.py", "Write", tid="t3"),
+                                    edit_line(NOW - 5, "/elsewhere/c.txt", tid="t4")])
+        fh.scan_pass(NOW)
+        code, out = fh.files_list(NOW)
+        self.assertEqual(code, 200)
+        self.assertFalse(out["partial"])
+        rows = out["files"]
+        self.assertEqual([(r["rel"], r["n"]) for r in rows], [("/elsewhere/c.txt", 1), ("src/b.py", 1), ("a.py", 2)])
+        self.assertEqual(rows[1]["repo"], REPO)
+        self.assertEqual(rows[0]["repo"], "")         # outside any repo: abs path, no project
+        self.assertEqual(rows[0]["proj"], "")
+        for r in rows:
+            self.assertEqual(set(r), FILE_KEYS)
+
+    def test_r1_list_cap_reports_cut(self):
+        with mock.patch.object(fh, "FH_LIST_MAX", 2):
+            self.write(SID + ".jsonl", [edit_line(NOW - i, REPO + "/f%d.py" % i, tid="t%d" % i) for i in range(1, 5)])
+            fh.scan_pass(NOW)
+            _, out = fh.files_list(NOW)
+        self.assertEqual([r["rel"] for r in out["files"]], ["f1.py", "f2.py"])   # newest kept
+        self.assertEqual(out["cut"], 2)
+
+
+class TestRows(Base):
+    def test_r2_rows_metadata_only_and_no_body_on_disk(self):
+        self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/a.py", tid="t1")])
+        sub = self.write("agent-abc123.jsonl", [edit_line(NOW - 30, REPO + "/a.py", "MultiEdit", tid="t2", model="claude-sonnet-5")],
+                         sub=SID)
+        with open(sub[:-6] + ".meta.json", "w", encoding="utf-8") as f:
+            json.dump({"agentType": "general-purpose", "description": "Fix the parser"}, f)
+        fh.scan_pass(NOW)
+        code, out = fh.file_detail(REPO + "/a.py", NOW)
+        self.assertEqual(code, 200)
+        ed = out["edits"]
+        self.assertEqual([(e["aid"], e["agent"], e["desc"], e["model"]) for e in ed],
+                         [("abc123", "general-purpose", "Fix the parser", "claude-sonnet-5"),
+                          ("main", "", "", "claude-opus-5")])
+        self.assertEqual(ed[0]["sid"], SID)
+        self.assertEqual(ed[0]["sid8"], SID[:8])
+        self.assertEqual(ed[0]["proj"], "repo")
+        for e in ed:
+            self.assertEqual(set(e), EDIT_KEYS)
+        self.assertEqual(out["rel"], "a.py")
+        for rec in self.store_lines():
+            self.assertEqual(set(rec), STORE_KEYS)
+        for fn in os.listdir(self.store):
+            with open(os.path.join(self.store, fn), encoding="utf-8") as f:
+                self.assertNotIn(MARK, f.read(), fn)
+        self.assertNotIn(MARK, json.dumps(out))
+        self.assertNotIn(MARK, json.dumps(fh.files_list(NOW)[1]))
+
+    def test_r2_tampered_store_keys_never_reach_a_reply(self):
+        os.makedirs(self.store)
+        with open(os.path.join(self.store, "edits-%s.jsonl" % fh._day(NOW - 60)), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"p": REPO + "/a.py", "t": NOW - 60, "s": SID, "a": "main", "g": "", "d": "", "m": "",
+                                "c": REPO, "k": "0123456789abcdef", "old_string": MARK}) + "\n")
+        _, out = fh.file_detail(REPO + "/a.py", NOW)
+        self.assertNotIn(MARK, json.dumps(out))
+
+    def test_pi_edit_recorded_with_empty_model(self):
+        d = os.path.join(self.pi_root, "sessions", "--r-repo--")
+        os.makedirs(d)
+        fp = os.path.join(d, "2026-01-01_pisess1.jsonl")
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "session", "id": "pisess1", "cwd": REPO, "timestamp": utc(NOW - 500)}) + "\n")
+            f.write(json.dumps({"type": "message", "timestamp": utc(NOW - 40), "message": {"role": "assistant", "content": [
+                {"type": "toolCall", "id": "c1", "name": "edit", "arguments": {"path": "src/p.ts", "oldText": MARK}}]}}) + "\n")
+        os.utime(fp, (NOW, NOW))
+        fh.scan_pass(NOW)
+        code, out = fh.file_detail(REPO + "/src/p.ts", NOW)
+        self.assertEqual(code, 200)
+        self.assertEqual([(e["sid"], e["aid"], e["model"]) for e in out["edits"]], [("pisess1", "main", "")])
+        self.assertNotIn(MARK, json.dumps(self.store_lines()))
+
+
+class TestCommits(Base):
+    def setUp(self):
+        super().setUp()
+        self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/src/a b[1].py", tid="t1")])
+        fh.scan_pass(NOW)
+
+    def test_r3_git_argv_literal_since_and_cap(self):
+        _, out = fh.file_detail(REPO + "/src/a b[1].py", NOW)
+        self.assertEqual(out["commits"], [{"h": "abc1234", "t": int(NOW - 30), "s": "Fix the thing"}])
+        root, args, timeout, wait = self.git_calls[0]
+        self.assertEqual(root, REPO)
+        self.assertEqual(args[-2:], ["--", ":(literal)src/a b[1].py"])
+        self.assertIn("-n", args)
+        self.assertEqual(args[args.index("-n") + 1], "50")
+        self.assertIn("--since=@%d" % int(NOW - fh.FH_KEEP_S), args)
+        self.assertEqual((timeout, wait), (3, 0))
+        fh.file_detail(REPO + "/src/a b[1].py", NOW + 10)
+        self.assertEqual(len(self.git_calls), 1)        # 60 s cache
+
+    def test_r3_timeout_busy_or_error_is_unknown_not_empty(self):
+        for reply in (subprocess.TimeoutExpired("git", 3), OSError("gone"), ("", 128)):
+            fh._FH_GIT.clear()
+            self.git_reply = reply
+            _, out = fh.file_detail(REPO + "/src/a b[1].py", NOW)
+            self.assertIsNone(out["commits"], reply)
+        self.git_reply = ("", 0)
+        fh._FH_GIT.clear()
+        self.assertEqual(fh.file_detail(REPO + "/src/a b[1].py", NOW)[1]["commits"], [])
+
+    def test_r3_colon_and_nul_refused_before_git(self):
+        self.assertIsNone(fh._commits(REPO, ":(glob)**", NOW - 1, NOW))
+        self.assertIsNone(fh._commits(REPO, "a\0b", NOW - 1, NOW))
+        self.assertEqual(self.git_calls, [])
+
+    def test_path_guard_only_store_keys(self):
+        self.assertEqual(fh.file_detail(REPO + "/src/other.py", NOW)[0], 404)
+        self.assertEqual(fh.file_detail("/etc/passwd", NOW)[0], 404)
+        self.assertEqual(fh.file_detail(REPO + "/src/a\0.py", NOW)[0], 400)
+        self.assertEqual(fh.file_detail("", NOW)[0], 400)
+        self.assertEqual(self.git_calls, [])
+        self.assertEqual(fh.file_detail(REPO + "/src/x/../a b[1].py", NOW)[0], 200)   # normpath compare
+
+
+class TestRestart(Base):
+    def test_r5_rescan_and_crash_replay_count_once(self):
+        fp = self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/a.py", tid="t1"),
+                                         edit_line(NOW - 50, REPO + "/a.py", tid="t2")])
+        fh.scan_pass(NOW)
+        fh.scan_pass(NOW)
+        os.remove(os.path.join(self.store, "offsets.json"))   # crash after the append, before offsets
+        self.reset()
+        fh.scan_pass(NOW)
+        self.assertEqual(fh.files_list(NOW)[1]["files"][0]["n"], 2)
+        self.assertEqual(len(self.store_lines()), 2)
+        # A resumed session's copy of the same tool_use (new file, same id) is counted once.
+        self.write(SID2 + ".jsonl", [edit_line(NOW - 50, REPO + "/a.py", tid="t2")])
+        self.write(SID + ".jsonl", [edit_line(NOW - 20, REPO + "/a.py", tid="t3")], mode="a")
+        fh.scan_pass(NOW)
+        self.assertEqual(fh.files_list(NOW)[1]["files"][0]["n"], 3)
+        self.assertTrue(os.path.exists(fp))
+
+    def test_r5_reload_keeps_7_days_and_prunes_8(self):
+        os.makedirs(self.store)
+        old_day = fh._day(NOW - 9 * 86400)
+        with open(os.path.join(self.store, "edits-%s.jsonl" % old_day), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"p": REPO + "/old.py", "t": NOW - 9 * 86400, "s": SID, "a": "main", "g": "", "d": "",
+                                "m": "", "c": REPO, "k": "aaaaaaaaaaaaaaaa"}) + "\n")
+        self.write(SID + ".jsonl", [edit_line(NOW - 6 * 86400, REPO + "/six.py", tid="t6"),
+                                    edit_line(NOW - 60, REPO + "/now.py", tid="t0")])
+        fh.scan_pass(NOW)
+        # Edge: 7.5 days old sits in a kept day file but is past the read window.
+        with open(os.path.join(self.store, "edits-%s.jsonl" % fh._day(NOW - 7.5 * 86400)), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"p": REPO + "/edge.py", "t": NOW - 7.5 * 86400, "s": SID, "a": "main", "g": "", "d": "",
+                                "m": "", "c": REPO, "k": "bbbbbbbbbbbbbbbb"}) + "\n")
+        self.assertFalse(os.path.exists(os.path.join(self.store, "edits-%s.jsonl" % old_day)))
+        self.reset()                                    # restart: memory gone, disk kept
+        _, out = fh.files_list(NOW)
+        self.assertEqual(sorted(r["rel"] for r in out["files"]), ["now.py", "six.py"])
+        self.assertTrue(out["partial"])                 # no pass since the restart yet
+
+    def test_r5_budgeted_pass_is_partial_until_every_file_is_read(self):
+        self.write(SID + ".jsonl", [edit_line(NOW - 100 + i, REPO + "/f%d.py" % i, tid="t%d" % i) for i in range(20)])
+        with mock.patch.object(fh, "FH_CHUNK", 256):
+            fh.scan_pass(NOW, budget=600)
+            first = fh.files_list(NOW)[1]
+            self.assertTrue(first["partial"])
+            self.assertLess(len(first["files"]), 20)
+            for _ in range(40):
+                fh.scan_pass(NOW, budget=600)
+                if not fh.files_list(NOW)[1]["partial"]:
+                    break
+        out = fh.files_list(NOW)[1]
+        self.assertFalse(out["partial"])
+        self.assertEqual(len(out["files"]), 20)
+        self.assertEqual(len(self.store_lines()), 20)
+
+    def test_r5_rewritten_file_rereads_without_duplicates(self):
+        self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/a.py", tid="t1"),
+                                    edit_line(NOW - 50, REPO + "/long/" + "x" * 300 + ".py", tid="t2")])
+        fh.scan_pass(NOW)
+        # Rewritten shorter (size < saved offset): read again from 0; t1 is not counted twice, t3 is new.
+        self.write(SID + ".jsonl", [edit_line(NOW - 60, REPO + "/a.py", tid="t1"),
+                                    edit_line(NOW - 40, REPO + "/b.py", tid="t3")])
+        fh.scan_pass(NOW)
+        n = {r["rel"]: r["n"] for r in fh.files_list(NOW)[1]["files"]}
+        self.assertEqual((n["a.py"], n["b.py"]), (1, 1))
+        self.assertEqual(len(self.store_lines()), 3)
+
+
+class TestRoutesAndDemo(unittest.TestCase):
+    def test_routes_registered(self):
+        cs, rgit = load(), sidereus("routes_git")
+        self.assertIs(cs.Handler._GET_ROUTES["/api/filehist"], rgit._GitRoutes._g_filehist)
+        self.assertIs(cs.Handler._GET_ROUTES["/api/filehist/file"], rgit._GitRoutes._g_filehist_file)
+
+    def test_demo_shapes(self):
+        demo = sidereus("demo")
+        w = demo.World(anchor=1_790_000_000, page_build="b", now=1_790_000_000)
+
+        class U:
+            def __init__(self, q=""):
+                self.query = q
+        code, out = demo.respond(w, "/api/filehist", U())
+        self.assertEqual(code, 200)
+        ts = [f["t"] for f in out["files"]]
+        self.assertEqual(ts, sorted(ts, reverse=True))
+        for f in out["files"]:
+            self.assertEqual(set(f), FILE_KEYS)
+        p = out["files"][0]["p"]
+        code, d = demo.respond(w, "/api/filehist/file", U("path=" + p))
+        self.assertEqual(code, 200)
+        for e in d["edits"]:
+            self.assertEqual(set(e), EDIT_KEYS)
+        self.assertTrue(any(e["aid"] != "main" and e["desc"] for e in d["edits"]))
+        self.assertEqual(demo.respond(w, "/api/filehist/file", U("path=/nowhere"))[0], 404)
+        self.assertTrue(any(demo.respond(w, "/api/filehist/file", U("path=" + f["p"]))[1]["commits"] is None
+                            for f in out["files"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -63,6 +63,8 @@ def respond(world, path, u):
         if _q(u, "view") == "rail":
             return 200, w.git_rail(_q(u, "cwd"), _q(u, "base", "auto"), _q(u, "sid"))
         return 200, w.git_diff(_q(u, "cwd"))
+    if path in ("/api/filehist", "/api/filehist/file"):   # same shapes as sidereus/file_hist.py
+        return demo_filehist(w, _q(u, "path") if path.endswith("/file") else None)
     if path == "/api/review":
         return 200, w.review_files(_q(u, "cwd"), _q(u, "sid"))
     if path == "/api/history":
@@ -132,3 +134,37 @@ def demo_arch_files(mid):
         return dict(out, why="ext")
     hit = [f["p"] for f in demo_tree()["files"] if f["p"].startswith(mod["path"])]
     return dict(out, files=hit, total=len(hit), why="" if hit else "gone")
+
+
+# File history fixture: (session key, rel path, ((minutes ago, subagent description or "" = main), ...), commits)
+# commits = ((hash, minutes ago, subject), ...) or None (shows the «not loaded» state).
+_FH_DEMO = (
+    ("web", "src/checkout/Form.tsx", ((38, "Checkout form validation"), (96, ""), (281, "")),
+     (("9c41e07", 120, "Checkout: inline field errors"), ("51ab3d2", 300, "Checkout: split address step"))),
+    ("web", "src/checkout/steps.ts", ((101, ""),), (("9c41e07", 120, "Checkout: inline field errors"),)),
+    ("cart", "src/cart/total.ts", ((32, ""), (71, "Reproduce rounding drift")), ()),
+    ("inv", "src/invoice/pdf.ts", ((66, "Invoice PDF layout"), (118, "Invoice PDF layout")), None),
+    ("bill", "src/webhooks/retry.ts", ((190, "Webhook retry backoff"),), (("e07f6aa", 160, "Webhooks: retry with backoff"),)),
+    ("docs", "content/quickstart.md", ((120, "Rewrite quickstart page"), (150, "")), (("2d9b8c4", 60, "Docs: new quickstart"),)),
+)
+
+
+def demo_filehist(w, path=None):
+    """Demo `GET /api/filehist` (path None) or `/api/filehist/file?path=` — synthetic, keys as file_hist.py."""
+    a, files, detail = w.a, [], {}
+    for k, rel, edits, commits in _FH_DEMO:
+        s = w.by[k]
+        p = s["cwd"] + "/" + rel
+        rows = []
+        for ago, desc in edits:
+            sub = next((x for x in w.subs if x["k"] == k and x["desc"].endswith(desc)), None) if desc else None   # endswith: a [pl:...] tag
+            rows.append({"t": a - ago * 60, "sid": s["sid"], "sid8": s["id"], "proj": s["proj"],
+                         "aid": sub["aid"] if sub else "main", "agent": sub["type"] if sub else "",
+                         "desc": sub["desc"] if sub else "", "model": s["model"]})
+        files.append({"p": p, "rel": rel, "repo": s["cwd"], "proj": s["proj"], "t": rows[0]["t"], "n": len(rows)})
+        cm = None if commits is None else [{"h": h, "t": a - ago * 60, "s": subj} for h, ago, subj in commits]
+        detail[p] = {"ok": True, "partial": False, "path": p, "rel": rel, "repo": s["cwd"], "edits": rows, "commits": cm}
+    if path is None:
+        return 200, {"ok": True, "partial": False, "files": sorted(files, key=lambda f: -f["t"])}
+    hit = detail.get(path)
+    return (200, hit) if hit else (404, {"ok": False, "err": "not in file history"})

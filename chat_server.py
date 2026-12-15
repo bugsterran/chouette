@@ -69,6 +69,7 @@ import sidereus.work  # noqa: F401  (nothing used here; kept for import order)
 import sidereus.git_rail  # noqa: F401  (nothing used here; kept for import order — git_view.git_diff imports it lazily)
 import sidereus.git  # noqa: F401  (kept for import order)
 from sidereus.git import br_boot_warm_start
+from sidereus.file_hist import filehist_loop   # STAGE3 order: after git · file_owner, before history
 import sidereus.history  # noqa: F401  (nothing used here; kept for import order)
 import sidereus.toolidx  # warm() is started below; kept in this import order
 import sidereus.toolinv  # noqa: F401  (nothing used here; kept for import order)
@@ -292,6 +293,7 @@ def main():
         ("wkuse_loop", _wkuse_loop, "loop"),         # Weekly per-project tokens (measured 26s — separate thread)
         ("today_loop", _today_loop, "loop"),         # Today by hour (measured 0.75s — every minute)
         ("fail_loop", _fail_loop, "loop"),           # Failure event accumulation (first full scan 1.3GB=2.4s — done ahead)
+        ("filehist_loop", filehist_loop, "loop"),    # 7-day file edit history on disk (256 MB per pass, sidereus/file_hist.py)
         ("awake_loop", _awake_loop, "loop"),         # Keep-awake while sessions are running
         ("struct_warm", _struct_warm_loop, "loop"),  # Structure treemap idle pre-warm (one at a time)
         ("tl_warm", _tl_warm, "loop"),               # Timeline cache pre-warm (one shot, see TL_WARM_DELAY_S)

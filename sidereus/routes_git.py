@@ -5,6 +5,7 @@ from urllib.parse import parse_qs
 
 from sidereus.git import BRANCH_N_DEF, _branch_ok, branch_graph, git_commit, git_diff, git_file_diff, wt_files
 from sidereus.file_owner import wt_owners
+from sidereus.file_hist import file_detail as filehist_file, files_list as filehist_files
 from sidereus.commit_link import commit_links
 from sidereus.routes_struct import _q1, _exc_err
 
@@ -41,6 +42,22 @@ class _GitRoutes:
         q = parse_qs(u.query)
         try:
             code, out = wt_owners(_q1(q, "cwd"))
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": _exc_err(e)}
+        self._raw_json(code, out)
+
+    def _g_filehist(self, u):
+        # ⌘K «Files»: files edited in the last 7 days (metadata only, memory read; sidereus/file_hist.py).
+        try:
+            code, out = filehist_files()
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": _exc_err(e)}
+        self._raw_json(code, out)
+
+    def _g_filehist_file(self, u):
+        # One file's edits + commits (click only). ⚠`path` must be an exact store key — validation in file_detail().
+        try:
+            code, out = filehist_file(_q1(parse_qs(u.query), "path"))
         except Exception as e:
             code, out = 500, {"ok": False, "err": _exc_err(e)}
         self._raw_json(code, out)

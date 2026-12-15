@@ -400,3 +400,6 @@ html[data-ui=next][data-theme=light] .tlnm .tlpar.tlagt{color:var(--nx-t1)}
 .tlrw:first-child{margin-top:0}
 .tlrw .tlnm b{color:#9aa7b8}
 .tlrs.tlrwk{margin-top:2px}
+/* File history jump (75 tlJumpTo): the target session row flashes 2.5 s; tlCurApply re-marks it after a poll repaint. */
+.tlr.tlrfh,.tlr.tlrfh:hover{background:color-mix(in srgb,var(--nx-info,#5899f3) 24%,transparent);box-shadow:inset 0 0 0 1px var(--nx-info,#5899f3)}
+html[data-ui][data-theme=light] .tlr.tlrfh,html[data-ui][data-theme=light] .tlr.tlrfh:hover{background:color-mix(in srgb,var(--nx-info,#1961d4) 14%,transparent);box-shadow:inset 0 0 0 1px var(--nx-info,#1961d4)}
