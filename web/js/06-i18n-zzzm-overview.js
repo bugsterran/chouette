@@ -9,4 +9,5 @@ Object.assign(I18N.ko, {
   "Open this session's changed files": '이 세션의 변경 파일 열기',
   'Mailbox id': '메일박스 ID', 'Other repos': '다른 저장소', 'Last input from a person': '사람이 마지막으로 입력한 때',
   'current': '진행 중', 'pending': '대기', 'Stage list not loaded': '단계 목록을 아직 불러오지 못함',
+  'Not built': '아직 없음',
 });

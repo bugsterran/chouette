@@ -105,6 +105,21 @@ class OverviewTab(unittest.TestCase):
               + "process.stdout.write(JSON.stringify([SEEN, lab10, lab8]));")
         self.assertEqual(run(js), [["chat", "chat", "ov", "pipe"], "1–9, 0", "1–8"])
 
+    def test_r5_ko_tab_label_dashboard_arch_overview_kept(self):
+        """R5: only the tab key 'Overview' gets the dashboard word in Korean; the arch-brief overview strings keep theirs."""
+        def src(name):
+            with open(os.path.join(ROOT, "web", "js", name), encoding="utf-8") as f:
+                return f.read()
+        ko = run("const I18N = {ko: {}};\n" + src("06-i18n-zzzl-ovtab.js") + "\nprocess.stdout.write(JSON.stringify(I18N.ko.Overview));")
+        self.assertEqual(ko, "대시보드")
+        self.assertEqual(len(re.findall(r"'Overview'\s*:", js_all())), 1)   # no second dictionary entry overrides it
+        brief = src("06-i18n-zzn-brief.js")
+        for k in ("Open the big-picture overview in a new tab", "An overview request is in progress", "No overview for this commit yet"):
+            self.assertRegex(brief, r"'" + re.escape(k) + r"': '[^']*개요")
+        w = src("06-i18n-w.js")
+        self.assertIn("'개요 그리기': 'Draw overview'", w)
+        self.assertIn("'개요 검증': 'Verify overview'", w)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,9 +1,9 @@
-// «Overview» tab (key ov): KPI strip + every live session with its metadata (R3) + side cards Needs you / Pipelines / Security (49b).
+// «Overview» tab (key ov): KPI strip + every live session with its metadata (R3) + side cards Pipelines / Structure / Security (49b).
 // ⚠Metadata only (AGENTS.md rule 1): path, sid, model, the Agent description label and now-line fields — never targ, prompts or messages.
 // ⚠Built only from existing renderers (74b tlSessNmB, 40ba sessStrip, 40b sessAgoHtml/acctChip, 48j plNow*, 48ja nowl*); no new data or API.
-// Last paint's click targets: attention rows by id, runs by key, repos by path (49b fills them); forced arch refetch times (ms).
+// Last paint's click targets: runs by key (49b fills them); forced arch refetch times by repo path (ms).
 // fhAt: 49c file-history fetch time · tk: R7 stage-track popover {k, by, open, tm} | null.
-const OV = { attn: {}, runs: {}, archAt: {}, wired: false, fhAt: 0, tk: null };
+const OV = { runs: {}, archAt: {}, wired: false, fhAt: 0, tk: null };
 const OV_RUN_MAX = 5, OV_EV_MAX = 6, OV_ARCH_MAX = 6, OV_ARCH_TTL = 300;
 // Live sessions in server order, no cap. ⚠Not 48j plNowLive: its cwd+plat dedup hid a second session in the same folder; dedup by sid only.
 function ovLive(ss){
@@ -76,7 +76,7 @@ function ovRunLine(x, r, k){
   const one = Object.assign({}, x, { plrun: [Object.assign({}, r, { end: 0 })] });
   return '<span class=ovs3>' + ovTrack(x, r, ovRunStages(x, r)) + plNowRun(one, k) + '</span>';
 }
-// One session card: head (button: logo · project · state dot · account · state · files · age / path · branch · «Changes» / model strip / run / now line) then its subagents.
+// One session card: head (button: logo · project · state dot · account · state · files · age / path · branch · «Changes» · «Terminal» / model strip / run / now line) then its subagents.
 // ⚠The path line, «Changes» and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
 // ⚠.ovhd has tabindex=-1: cursor:pointer alone would make 98-a11y mark it role=button around the real button.
 // ⚠project, cwd, branch and model are user data: esc() only, never T().
@@ -93,7 +93,8 @@ function ovSessCard(x){
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
-    + (br && cwd ? '<button type=button class=ovdf data-ovdiff="' + esc(cwd) + '" title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '') + '</span>'
+    + (br && cwd ? '<button type=button class=ovdf data-ovdiff="' + esc(cwd) + '" title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')
+    + (k === 'need' && typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // R3: «Terminal» on needs-you cards only (88d; '' without a sid)
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
     + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
 }
@@ -145,11 +146,11 @@ function ovSessHtml(live, loaded){
     : '<div class=ovsl>' + live.map(ovSessCard).join('') + '</div>';
   return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + (live.length ? ' <small>' + live.length + '</small>' : '') + '</h3>' + body + '</section>';
 }
-// Whole tab body. ⚠attnRows() writes localStorage housekeeping: ovNeedHtml calls it once per paint.
+// Whole tab body; side column Pipelines → Structure → Security. ⚠.nopl (pipelines off) picks the grid areas without a pipe slot.
 function ovHtml(){
-  const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS);
-  return '<div class=ovw>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '<div class=ovg>' + ovSessHtml(live, loaded) + ovNeedHtml(loaded)
-    + (typeof FEATS === 'object' && FEATS && FEATS.pipeline === false ? '' : ovPipeHtml()) + ovSecHtml(live) + '</div></div>';
+  const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS), pl = !(typeof FEATS === 'object' && FEATS && FEATS.pipeline === false);
+  return '<div class=ovw>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '<div class="ovg' + (pl ? '' : ' nopl') + '">' + ovSessHtml(live, loaded)
+    + (pl ? ovPipeHtml() : '') + ovMapHtml(live) + ovSecHtml(live) + '</div></div>';
 }
 // R8 shared card height: fill the visible session column when the cards take few rows, clamped to [OV_FIT_MIN, OV_FIT_MAX].
 // ⚠OV_FIT_MIN = the CSS fallback in .ovw{--ovch:var(--ovfit,152px)}. Many rows stay at the minimum and the page scrolls.
@@ -215,8 +216,8 @@ if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(f
 // Delegated clicks: session head → its work log · subagent row → its popup (as 48j) · child CLI row → the parent's log · side cards (49b ovCardClick).
 // «Changes» (data-ovdiff, R6) sits inside the .ovhd click target: closest() finds it first and 49b stops it before the work popup.
 function ovClick(e){
-  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovdiff]') : null;
-  if(!t) return;
+  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovdiff]') : null;
+  if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too
   if(t.hasAttribute('data-ovk') || t.hasAttribute('data-ovdiff')){ ovCardClick(t, e); return; }
   if(t.hasAttribute('data-pnagc')){
     if(t.dataset.pntid){ openAgent(t.dataset.pnagc, t.dataset.pntid); return; }   // same popup as a Timeline agent row (rule 1 exception: click only)

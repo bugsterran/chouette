@@ -1,23 +1,7 @@
-// «Overview» side cards (49 ovHtml): Needs you (R2) · Pipelines (R4) · Security (R5). Metadata only; clicks open existing views.
-// ⚠Server text (project, run name, why, paths) is user data: esc() only, never T().
+// «Overview» side cards (49 ovHtml): Pipelines (R4) · Structure · Security (R5). Metadata only; clicks open existing views.
+// ⚠Server text (project, run name, commit, msg, paths) is user data: esc() only, never T().
 function ovCard(cls, title, n, body){
   return '<section class="ovcd ' + cls + '" aria-label="' + esc(title) + '"><h3 class=ovh>' + esc(title) + (n !== '' ? ' <small>' + esc(String(n)) + '</small>' : '') + '</h3>' + body + '</section>';
-}
-// R2: same rows and order as the «Attention» list (17 attnRows().shown, needs-reply first); top ATTN_MAX, then «+N more».
-// ⚠Called once per paint: attnRows() prunes localStorage acks/snoozes. Not loaded (ATTN null) = «…», never «0».
-function ovNeedHtml(loaded){
-  OV.attn = {};
-  if(!loaded) return ovCard('ovneed', T('Needs you'), '…', '<div class=ove>' + esc(T('Loading…')) + '</div>');
-  const a = attnRows(), rows = a.shown || [], top = rows.slice(0, ATTN_MAX), more = rows.length - top.length;
-  if(!rows.length) return ovCard('ovneed', T('Needs you'), 0, '<div class=ove>' + esc(T('Nothing in Attention')) + '</div>');
-  const li = top.map(x => {
-    const r = x.r, nm = attnName(r, attnSess(r));
-    OV.attn[x.id] = x;
-    return '<button type=button class="ovar' + (x.resp ? ' resp' : '') + '" data-ovk=attn data-ova="' + esc(x.id) + '" title="' + esc(nm + ' — ' + x.why) + '">'
-      + '<i class="ovtone ovtone-' + attnTone(x.score) + '"></i><b>' + esc(nm) + '</b><span class=ovwhy>' + esc(x.why) + '</span>'
-      + '<span class=ovago>' + esc(x.since ? agoAt(x.since) : '') + '</span></button>';
-  }).join('');
-  return ovCard('ovneed', T('Needs you'), rows.length, li + (more > 0 ? '<button type=button class=ovmore data-ovk=attnall>' + esc(TV({msg: '+{n} more', vars: {n: more}})) + '</button>' : ''));
 }
 // R4 data: open runs of live sessions (never capped) and the newest OV_RUN_MAX ended run heads across SESS.
 // Dedup key sid + name + rid (a run reaching us from two rows counts once). ⚠An open run of an ended session is not open (ended stays ended).
@@ -108,8 +92,30 @@ function ovSecHtml(live){
   ps.forEach(p => ovArchPoll(p, ms));
   return ovCard('ovsecc', T('Security'), '', ps.length ? ps.map(p => ovSecRow(p, ms / 1000)).join('') : '<div class=ove>' + esc(T('No live sessions')) + '</div>');
 }
-// Side-card clicks (from 49 ovClick). Attention row → 17 attnRowGo; «+N more» → the drawer's «Attention» list unfolded.
-// Run → Pipelines on that run (ended: pinned like 48n visitGo); repo → Structure › Architecture of that repo.
+// R4 Structure row: map time of the repo's module map (84j archHeadNote stamp), from the shared ARCH.cache only.
+// ⚠Not loaded «…», no map / failed «Not built»: never a 0 or a fake date. d.msg is server text (title, esc only).
+function ovMapRow(p){
+  const d = ARCH.cache[p], pn = ovProjName(p), at = d && d.ok && !d.empty && typeof d.at === 'number' && isFinite(d.at) && d.at > 0 ? d.at : 0;
+  let body, tip = p;
+  if(!d) body = '<span class=ovunk>' + esc(T('Loading…')) + '</span>';
+  else if(at){
+    const t = hhmm(at, { date: true, dsep: '-' }), c = String(d.commit || '').slice(0, 7);
+    tip = p + '\n' + (c ? T('Generated {t} · {c}').replace('{c}', c).replace('{t}', t) : t);
+    body = '<span class=ovago>' + esc(t + (d.stale ? ' ⚠ ' + T('stale') : '')) + '</span>';
+  }
+  else {
+    if(!d.ok && d.msg) tip = p + '\n' + String(d.msg);
+    body = '<span class=ovunk>' + esc(T('Not built')) + '</span>';
+  }
+  return '<button type=button class=ovmap data-ovk=map data-ovp="' + esc(p) + '" title="' + esc(tip) + '"><b>' + esc(pn) + '</b>' + body + '</button>';
+}
+// Same repos and order as Security; ⚠no ovArchPoll here: ovSecHtml polls the shared cache once per paint (no second fetch).
+function ovMapHtml(live){
+  const ps = ovRepos(live);
+  return ovCard('ovmapc', T('Structure'), '', ps.length ? ps.map(ovMapRow).join('') : '<div class=ove>' + esc(T('No live sessions')) + '</div>');
+}
+// Side-card clicks (from 49 ovClick). Run → Pipelines on that run (ended: pinned like 48n visitGo);
+// Structure or Security repo → Structure › Architecture of that repo.
 // Card «Changes» (R6) → the Sessions branch chip's diff window (35c loadDiff); stopped here so the work popup never opens too.
 function ovCardClick(t, e){
   if(t.dataset && t.dataset.ovdiff != null){
@@ -118,22 +124,6 @@ function ovCardClick(t, e){
     return;
   }
   const k = t.dataset.ovk;
-  if(k === 'attn'){
-    const x = OV.attn[t.dataset.ova];
-    if(!x) return;
-    attnRowGo(x.r, x.r.sid, x.r.cwd);
-    // Same as a click on the «Attention» row body (17): mark seen, ack done / this request, then redraw so the row hides.
-    const ch = [attnSeen(x.r), attnDoneAck(x.r), !!x.key && attnDone(x.id, x.key)].some(Boolean);
-    if(ch){ try{ buildAttn(); buildTodo(); attnTitle(); }catch(e){ softErr('ovAttnSeen', e); } ovPaint(); }
-    return;
-  }
-  if(k === 'attnall'){
-    try{ sesdrReveal(true); }catch(e){ softErr('ovAttnAll', e); }
-    if(!attnUnfold(true, false)) buildAttn();
-    const el = document.getElementById('attn');
-    if(el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
-    return;
-  }
   if(k === 'run'){
     const e = OV.runs[t.dataset.ovr];
     if(!e) return;
@@ -146,7 +136,7 @@ function ovCardClick(t, e){
     }
     return;
   }
-  if(k === 'sec'){
+  if(k === 'sec' || k === 'map'){
     const p = t.dataset.ovp;
     if(!p) return;
     setMainView('struct');

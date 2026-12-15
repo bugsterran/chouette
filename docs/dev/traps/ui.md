@@ -447,3 +447,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: «Changes» and the focusable stage track cannot sit in the `.ovsh` button (no nested controls), but the head must still open the work log on a click anywhere.
 - ⇒ `.ovhd` wraps the button and the lines and carries the same `data-ovcwd`; it has `tabindex=-1`, because `cursor:pointer` alone makes 98-a11y mark it `role=button` around the real button. `ovClick` finds `[data-ovdiff]` first and 49b stops it before the work popup.
 - ⚠The «N files» chip fetch is the 3000-row `/api/filehist`: Overview calls `fhLoad` at most once per 120 s whatever the result (40e refetches on every call after a failure).
+
+## The Korean word for «Overview» is two labels (`06-i18n-zzzl-ovtab.js` 'Overview' · arch-brief strings)
+- Cause: the tab key `'Overview'` and the arch-brief strings («Draw overview»/«Verify overview» in `06-i18n-w.js`, `06-i18n-zzn-brief.js`, 84jc) used the same Korean word, so a global rename would retitle the arch-map pipeline too.
+- ⇒ Rename only the `'Overview'` key (tab button, its tooltip, «Start view»); `tests/test_overview_tab_js.py` `test_r5_ko_tab_label_dashboard_arch_overview_kept` pins the kept arch strings.
+- ⚠Never search-and-replace a Korean word across `06-i18n-*`; change the English key that owns the label.

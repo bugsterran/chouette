@@ -4,10 +4,11 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovk{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;padding:8px 12px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px;font-size:12px;color:var(--nx-t2,#a8b3c4)}
 .ovkp{white-space:nowrap}
 .ovkp b{font-size:18px;font-weight:600;color:var(--nx-t1,#cdcedc);font-variant-numeric:tabular-nums}
-.ovkp-need b{color:var(--nx-warn,#fad83e)}.ovkp-work b,.ovkp-subs b{color:var(--nx-info,#5899f3)}
-/* 1920: sessions | 380px side column; side cards stack top-right. ⚠grid areas, not an aside: at 1100 the cards move above/below the sessions */
-.ovg{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses need" "ses pipe" "ses sec" "ses .";grid-template-rows:auto auto auto 1fr;gap:12px;align-items:start;min-width:0}
-.ovses{grid-area:ses;min-width:0}.ovneed{grid-area:need}.ovpipe{grid-area:pipe}.ovsecc{grid-area:sec}
+.ovkp-need b{color:var(--nx-err,#e5484d)}.ovkp-work b,.ovkp-subs b{color:var(--nx-info,#5899f3)}
+/* 1920: sessions | 380px side column; side cards Pipelines, Structure, Security stack top-right. ⚠grid areas, not an aside: at 1100 the cards move below the sessions */
+.ovg{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses pipe" "ses map" "ses sec" "ses .";grid-template-rows:auto auto auto 1fr;gap:12px;align-items:start;min-width:0}
+.ovses{grid-area:ses;min-width:0}.ovpipe{grid-area:pipe}.ovmapc{grid-area:map}.ovsecc{grid-area:sec}
+.ovg.nopl{grid-template-areas:"ses map" "ses sec" "ses .";grid-template-rows:auto auto 1fr}   /* pipelines off: no empty pipe slot; ⚠(0,2,0) beats the media .ovg rules, so each breakpoint repeats .ovg.nopl */
 .ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));grid-auto-rows:var(--ovch);gap:8px}
 /* ⚠Fixed card height: header · path · model strip · run · now line · one subagent row. Cards that grew with their content made
    ragged rows; every line below is one line high (nowrap + ellipsis), and more content scrolls inside the card (R5). */
@@ -17,7 +18,8 @@ html[data-mv=ov] .wrap{max-width:none}
 .ove{padding:4px 0;font-size:12px;color:var(--nx-t3,#8b95a5)}
 /* Session card */
 .ovc{position:relative;display:flex;flex-direction:column;min-width:0;height:var(--ovch);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--nx-rule,#2b3545) transparent;padding:3px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:6px}
-.ovc.ovc-need{box-shadow:inset 3px 0 0 var(--nx-warn,#fad83e)}
+.ovc.ovc-need{box-shadow:inset 3px 0 0 var(--nx-err,#e5484d)}
+.ovw .plnld-need{background:var(--nx-err,#e5484d)}   /* scoped: the Pipelines list keeps its amber dot */
 /* Head = .ovhd (click target, tabindex=-1) holding the header button and the lines with their own controls (path «Changes», stage track) */
 .ovhd{display:flex;flex:none;flex-direction:column;gap:3px;min-width:0;padding:5px 8px;border-radius:4px;cursor:pointer}
 .ovhd:hover{background:var(--nx-hover,#1b1e23)}
@@ -28,7 +30,7 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovs1>b{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;max-width:100%;font-size:12px;font-weight:600;overflow:hidden}
 .ovs1>b>.tlp{min-width:3ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovst{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
-.ovst-work{color:var(--nx-info,#5899f3)}.ovst-need{color:var(--nx-warn,#fad83e);font-weight:600}
+.ovst-work{color:var(--nx-info,#5899f3)}.ovst-need{color:var(--nx-err,#e5484d);font-weight:600}
 .ovag{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}
 .ovc .ovac{flex:none;max-width:10ch;padding:0 3px;font-size:10px;color:var(--acc,var(--nx-t2,#a8b3c4));border:1px solid color-mix(in srgb,var(--acc,#8b95a5) 60%,transparent);background:color-mix(in srgb,var(--acc,#8b95a5) 16%,transparent);border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovfn{flex:none;padding:0 4px;font-size:10.5px;line-height:15px;white-space:nowrap;color:var(--nx-t2,#a8b3c4);border:1px solid var(--nx-rule,#2b3545);border-radius:3px}
@@ -39,6 +41,10 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovdf{flex:none;padding:0 5px;font:inherit;font-size:10.5px;line-height:15px;color:var(--nx-info,#5899f3);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer}
 .ovdf:hover{background:var(--nx-hover,#1b1e23)}
 .ovdf:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
+/* R3 «Terminal» (88d termBtnHtml .tmgo, needs-you cards only): the .ovdf box, 15px + 1px border = the 17px path line */
+.ovw .tmgo{flex:none;padding:0 5px;font:inherit;font-size:10.5px;line-height:15px;color:var(--nx-info,#5899f3);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer}
+.ovw .tmgo:hover{background:var(--nx-hover,#1b1e23)}
+.ovw .tmgo:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
 .ovs2{display:block;flex:none;min-width:0;max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovs2 .sst .sst-md{font-size:11px;color:var(--nx-t2,#a8b3c4)}
 .ovs3{display:flex;flex:none;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:11px}
@@ -75,16 +81,11 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovw .ovsa .plnagr>.plnow{flex:1 1 0;min-width:0;padding-left:8px}   /* one row: name, then its now line (ellipsis), instead of a second line the 24px box would hide */
 /* Side cards */
 .ovcd{min-width:0;padding:8px 10px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px}
-.ovar,.ovrun,.ovsec{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;width:100%;min-width:0;padding:5px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer}
-.ovar:hover,.ovrun:hover,.ovsec:hover,.ovmore:hover{background:var(--nx-hover,#1b1e23)}
-.ovar:focus-visible,.ovrun:focus-visible,.ovsec:focus-visible,.ovmore:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
-.ovar b,.ovrun b,.ovsec b{flex:0 1 auto;min-width:0;max-width:100%;color:var(--nx-t1,#cdcedc);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ovar.resp{box-shadow:inset 3px 0 0 var(--nx-err,#e5484d)}
-.ovtone{flex:none;width:8px;height:8px;border-radius:50%;background:var(--nx-info,#5899f3)}
-.ovtone-err{background:var(--nx-err,#e5484d)}.ovtone-warn{background:var(--nx-warn,#fad83e)}
-.ovwhy{flex:1 1 8ch;min-width:0;color:var(--nx-t2,#a8b3c4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovrun,.ovsec,.ovmap{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;width:100%;min-width:0;padding:5px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.ovrun:hover,.ovsec:hover,.ovmap:hover{background:var(--nx-hover,#1b1e23)}
+.ovrun:focus-visible,.ovsec:focus-visible,.ovmap:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+.ovrun b,.ovsec b,.ovmap b{flex:0 1 auto;min-width:0;max-width:100%;color:var(--nx-t1,#cdcedc);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovago{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}
-.ovmore{padding:2px 6px;background:none;border:0;border-radius:4px;font:inherit;font-size:11px;color:var(--nx-t2,#a8b3c4);text-decoration:underline dotted;cursor:pointer}
 .ovsub{margin:6px 0 2px;font-size:11px;color:var(--nx-t3,#8b95a5)}
 .ovsub:first-of-type{margin-top:0}
 .ovstg{flex:0 1 auto;min-width:0;color:var(--nx-info,#5899f3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -100,10 +101,11 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovunk{flex:1 1 auto;min-width:0;font-size:11px;color:var(--nx-t3,#8b95a5)}
 /* 1440: narrower side column (sessions take 1-2 columns) */
 @media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}
-/* 1100: one session column; Needs you above the sessions, Pipelines and Security in a row after them */
+/* 1100: one session column; Pipelines, Structure and Security in one row after it */
 @media (max-width:1279px){
-  .ovg{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"need need" "ses ses" "pipe sec";grid-template-rows:auto}
+  .ovg{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"ses ses ses" "pipe map sec";grid-template-rows:auto}
+  .ovg.nopl{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"ses ses" "map sec";grid-template-rows:auto}
   .ovsl{grid-template-columns:minmax(0,1fr)}
 }
 /* 900: single column; the strip wraps */
-@media (max-width:999px){.ovg{grid-template-columns:minmax(0,1fr);grid-template-areas:"need" "ses" "pipe" "sec"}.ovw{padding:10px}}
+@media (max-width:999px){.ovg{grid-template-columns:minmax(0,1fr);grid-template-areas:"ses" "pipe" "map" "sec"}.ovg.nopl{grid-template-columns:minmax(0,1fr);grid-template-areas:"ses" "map" "sec";grid-template-rows:auto}.ovw{padding:10px}}

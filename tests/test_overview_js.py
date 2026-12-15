@@ -1,5 +1,5 @@
 """«Overview» tab body (49-overview.js · 49b-overview-cards.js): KPI strip, every live session with its metadata (R3),
-Needs you (R2), Pipelines (R4) and Security (R5) cards. Node harness with stubs; the clock is pinned, no live files or network."""
+side cards Pipelines (R4), Structure and Security (R5); no Needs-you card (test_ovcard_r1_*). Node harness with stubs; the clock is pinned, no live files or network."""
 import os
 import re
 import shutil
@@ -10,8 +10,10 @@ from tests.test_now_line_js import NL
 from tests.test_pl_now_js import NOW, _const, run
 
 SECRET = "SENTINEL-private-body-7f3a"
-FNS = ("setHtml", "morphHtml", "morphKids", "morphKind", "visitVerdict", "visitDefs", "sid8", "sessAgoHtml", "sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls", "sstSesLen", "attnName", "attnTone", "plEvLine",
-       "archChkN", "archChkTools", "archChkSum", "archChkSec", "archChkScanAt", "archChkRanOk", "archChkNever", "archChkLvLbl")
+FNS = ("setHtml", "morphHtml", "morphKids", "morphKind", "visitVerdict", "visitDefs", "sid8", "sessAgoHtml", "sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls", "sstSesLen", "plEvLine",
+       "archChkN", "archChkTools", "archChkSum", "archChkSec", "archChkScanAt", "archChkRanOk", "archChkNever", "archChkLvLbl", "hhmm")
+# The shipped 88d «Terminal» button (no stub): R3 checks the real markup on the card.
+TERM = "\nlet TERM_APP = 'auto';\n" + "\n".join(js_fn(n) for n in ("termLive", "termCanFocus", "termBtnHtml")) + "\n"
 STUB = """
 Date.now = () => 1000000;
 let ATTN = {rows: []}, ATTN_ROWS = [], ATTN_CALLS = 0, CALLS = [], EVROWS = [], strMode = 'arch', QBTN = null;
@@ -35,6 +37,7 @@ function plEvCommits(p){ return []; }
 function setMainView(v){ CALLS.push(['setMainView', v]); }
 function plOvPick(p, n, s){ CALLS.push(['plOvPick', p, n, s]); }
 function strPickProj(p){ CALLS.push(['strPickProj', p]); }
+function sessOpenRow(c, s){ CALLS.push(['sessOpenRow', c, s]); }
 let FEED = null;
 const document = { querySelector: q => QBTN, getElementById: () => FEED };
 """
@@ -83,6 +86,11 @@ function parse(h){
 document.createElement = t => El(t);
 function find(n, cls){ if(n.nodeType === 1 && String(n._a['class'] || '').split(' ').includes(cls)) return n; for(const c of n.childNodes || []){ const f = find(c, cls); if(f) return f; } return null; }
 """
+
+
+def _css():
+    with open(os.path.join(ROOT, "web", "css", "63-overview.css"), encoding="utf-8") as f:
+        return f.read()
 
 
 def html(sess, pre=""):
@@ -224,34 +232,129 @@ class Overview(unittest.TestCase):
         self.assertIn("Build", h)
         self.assertNotIn(S, h)
 
-    # R2 ──────────────────────────────────────────────────────────────────────
+    # Side cards R1 (no Needs-you card) ───────────────────────────────────────
     def _attn(self, n):
         return js([{"id": "id%d" % i, "r": {"sid": "a%d" % i, "cwd": "/c%d" % i, "project": "proj%d" % i},
                     "why": "why%d" % i, "score": 95 - i * 10, "since": 100 + i, "resp": i < 2, "key": "ask@%d" % i} for i in range(n)])
 
-    def test_r2_count_and_order_equal_attnRows(self):
-        out = run(H + "ATTN_ROWS = " + self._attn(7) + "; SESS = []; const h = ovHtml(); console.log(JSON.stringify([h, ATTN_CALLS]));")
+    def _side(self, h):
+        return re.findall(r'<section class="ovcd (\w+)"', h)
+
+    def test_ovcard_r1_no_needs_card_side_order(self):
+        # the «Attention» drawer keeps the list; Overview neither renders it nor runs attnRows() housekeeping
+        out = run(H + "ATTN_ROWS = " + self._attn(7) + "; SESS = " + js([sess(1, state="ask")]) + "; const h = ovHtml(); console.log(JSON.stringify([h, ATTN_CALLS]));")
         h, calls = out
-        self.assertEqual(calls, 1)                                   # once per paint (it prunes localStorage)
-        card = re.search(r'<section class="ovcd ovneed".*?</section>', h).group(0)
-        self.assertIn("<small>7</small>", card)
-        self.assertEqual(re.findall(r'data-ova="(id\d)"', card), ["id0", "id1", "id2", "id3", "id4"])   # same order, top ATTN_MAX
-        self.assertIn("+2 more", card)
-        self.assertIn("ovtone-err", card)
-        self.assertIn("why0", card)
-        none = run(H + "ATTN_ROWS = []; SESS = []; console.log(JSON.stringify(ovHtml()));")
-        self.assertIn("Nothing in Attention", none)
+        self.assertEqual(calls, 0)
+        self.assertNotIn("ovneed", h)
+        self.assertNotIn("data-ovk=attn", h)
+        self.assertNotIn("why0", h)
+        self.assertEqual(self._side(h), ["ovpipe", "ovmapc", "ovsecc"])   # Pipelines → Structure → Security
+        self.assertIn("<div class=\"ovg\">", h)
+        off = run(H + "var FEATS = {pipeline: false}; SESS = " + js([sess(1)]) + "; console.log(JSON.stringify(ovHtml()));")
+        self.assertEqual(self._side(off), ["ovmapc", "ovsecc"])
+        self.assertIn("<div class=\"ovg nopl\">", off)                   # grid areas without an empty pipe slot
 
-    def test_r2_click_calls_attnRowGo(self):
-        out = run(H + "ATTN_ROWS = " + self._attn(3) + "; SESS = []; ovHtml(); ovCardClick({dataset: {ovk: 'attn', ova: 'id1'}});"
-                  " console.log(JSON.stringify(CALLS.filter(c => c[0] === 'attnRowGo')));")
-        self.assertEqual(out, [["attnRowGo", "a1", "a1", "/c1"]])
+    def test_ovcard_r1_old_attn_clicks_do_nothing(self):
+        out = run(H + "ATTN_ROWS = " + self._attn(3) + "; SESS = []; ovHtml(); CALLS = [];"
+                  " ovCardClick({dataset: {ovk: 'attn', ova: 'id1'}}); ovCardClick({dataset: {ovk: 'attnall'}}); console.log(JSON.stringify(CALLS));")
+        self.assertEqual(out, [])
 
-    def test_r2_click_marks_seen(self):
-        # same as a click on the «Attention» row body: seen + ack this request, then redraw so the row hides
-        out = run(H + "var mainView = 'time'; ATTN_ROWS = " + self._attn(3) + "; SESS = []; ovHtml(); CALLS = [];"
-                  " ovCardClick({dataset: {ovk: 'attn', ova: 'id1'}}); console.log(JSON.stringify(CALLS));")
-        self.assertEqual(out, [["attnRowGo", "a1", "a1", "/c1"], ["attnSeen", "a1"], ["attnDoneAck", "a1"], ["attnDone", "id1", "ask@1"], ["buildAttn"]])
+    def test_ovcard_r1_css_grid_areas(self):
+        css = _css()
+        for dead in (".ovneed", ".ovar", ".ovtone", ".ovwhy", ".ovmore", '"need'):
+            self.assertNotIn(dead, css)
+        self.assertIn('grid-template-areas:"ses pipe" "ses map" "ses sec" "ses ."', css)            # 1920/1440
+        self.assertIn('grid-template-areas:"ses ses ses" "pipe map sec"', css)                     # 1100: one row of 3
+        self.assertIn('grid-template-areas:"ses" "pipe" "map" "sec"', css)                         # 900: stacked
+        for areas in ('"ses map" "ses sec" "ses ."', '"ses ses" "map sec"', '"ses" "map" "sec"'):   # .nopl at each breakpoint
+            self.assertRegex(css, r'\.ovg\.nopl\{[^}]*grid-template-areas:' + re.escape(areas))
+        for keep in (".ovago{", ".ovunk{"):                                                         # ovSecRow / ovMapRow use them
+            self.assertIn(keep, css)
+
+    # Side cards R2: needs-you state is red ────────────────────────────────────
+    def test_ovcard_r2_need_red_not_amber(self):
+        css = _css()
+        for sel in (r"\.ovkp-need b", r"\.ovc\.ovc-need", r"\.ovst-need", r"\.ovw \.plnld-need"):
+            body = re.search(r"(?:^|\})" + sel + r"\{([^}]*)\}", css, re.M).group(1)
+            self.assertIn("--nx-err", body, sel)
+            self.assertNotIn("--nx-warn", body, sel)
+        self.assertNotRegex(css, r"(?:^|\})\.plnld-need\{")                                         # dot scoped to .ovw: Pipelines list stays amber
+
+    # Side cards R3: «Terminal» on needs-you cards ─────────────────────────────
+    def test_ovcard_r3_terminal_on_need_cards_only(self):
+        rows = [sess(1, branch="dev"), sess(2, state="ask", branch="dev", term={"app": "iterm"}), sess(3, state="wait", blocked=True), sess(4, state="wait")]
+        h = html(js(rows), TERM)
+        for sid in ("s02", "s03"):                                                     # ask + blocked: inside .ovpath, after «Changes»
+            self.assertRegex(h, r'<span class=ovpath[^>]*><span class=ovpp>[^<]*</span>(?:<span class=ovbr>[^<]*</span>)?'
+                                r'(?:<button type=button class=ovdf [^>]*>[^<]*</button>)?<button class="tmgo[^"]*" data-term="' + sid + r'"[^>]*>[^<]+</button></span>')
+        self.assertRegex(h, r'class=ovdf [^>]*>Changes</button><button class="tmgo" data-term="s02"[^>]*>Terminal</button>')   # focusable tab: «Terminal»
+        for b in re.findall(r"<button type=button class=ovsh.*?</button>", h):           # never a button inside the head button
+            self.assertNotIn("data-term", b)
+        self.assertEqual(sorted(set(re.findall(r'data-term="(s\d+)"', h))), ["s02", "s03"])   # working / idle: none
+        nosid = html(js([sess(5, state="ask", sid="")]), TERM)
+        self.assertNotIn("data-term", nosid)
+
+    def test_ovcard_r3_terminal_click_never_opens_work_log(self):
+        hit = "{hasAttribute: () => false, dataset: {ovcwd: '/w', ovsid: 's1'}}"
+        tb = "{hasAttribute: k => k === 'data-term', dataset: {term: 's1', ovcwd: '/w', ovsid: 's1'}}"   # nearest match = the button itself
+        out = run(H + "let Q = ''; ovClick({target: {closest: q => { Q = q; return " + tb + "; }}});"
+                  " const a = CALLS.slice(); ovClick({target: {closest: q => (" + hit + ")}});"
+                  " console.log(JSON.stringify([a, CALLS, Q.indexOf('.ovw [data-term]') >= 0]));")
+        self.assertEqual(out, [[], [["sessOpenRow", "/w", "s1"]], True])               # head click still opens the log
+        src = _file("88d-term.js")
+        lis = re.search(r"document\.addEventListener\('click', e => \{\n(.*?)\n\}, true\);", src, re.S)   # capture phase
+        self.assertIsNotNone(lis)
+        self.assertIn("closest('[data-term]')", lis.group(1))
+        self.assertIn("e.stopPropagation()", lis.group(1))
+
+    def test_ovcard_r3_terminal_css_fits_path_line(self):
+        css = _css()
+        body = re.search(r"(?m)^\.ovw \.tmgo\{([^}]*)\}", css).group(1)
+        for part in ("flex:none", "line-height:15px", "border:1px solid"):
+            self.assertIn(part, body)
+
+    # Side cards R4: Structure card ───────────────────────────────────────────
+    def _map(self, pre, rows=None):
+        h = html(js(rows or [sess(1, repos=["/r"])]), pre)
+        return re.search(r'<section class="ovcd ovmapc".*?</section>', h, re.S).group(0)
+
+    def test_ovcard_r4_map_unknown_never_zero_or_date(self):
+        self.assertIn("Loading…", self._map(""))                                        # not loaded
+        for d in ("{ok: true, empty: true}", "{ok: true, at: 0, commit: 'abc'}", "{ok: false, msg: 'refused <x>'}"):
+            card = self._map("ARCH.cache['/r'] = " + d + ";")
+            self.assertIn("Not built", card)
+            self.assertNotRegex(card, r"\d\d-\d\d \d\d:\d\d")
+            self.assertNotIn("<b>0</b>", card)
+        bad = self._map("ARCH.cache['/r'] = {ok: false, msg: 'refused <x>'};")
+        self.assertIn('title="/r\nrefused &lt;x>"', bad)                                # server text in the title, escaped
+
+    def test_ovcard_r4_map_time_and_stale(self):
+        card = self._map("ARCH.cache['/r'] = {ok: true, at: 1700000000, commit: 'abcdef1234'};")
+        self.assertRegex(card, r"<span class=ovago>\d\d-\d\d \d\d:\d\d</span>")
+        self.assertIn("Generated", card)
+        self.assertIn("abcdef1", card)
+        self.assertNotIn("abcdef12", card)
+        self.assertIn('class=ovmap data-ovk=map data-ovp="/r"', card)
+        self.assertNotIn("stale", card)
+        st = self._map("ARCH.cache['/r'] = {ok: true, at: 1700000000, commit: 'abcdef1234', stale: true};")
+        self.assertRegex(st, r"\d\d-\d\d \d\d:\d\d ⚠ stale")
+
+    def test_ovcard_r4_same_repos_as_security_one_fetch(self):
+        rows = js([sess(i, repos=["/r%d" % i]) for i in range(3)] + [sess(9, cwd="/r0/sub", repos=["/r0"])])
+        out = run(H + "SESS = " + rows + "; const h = ovHtml(); console.log(JSON.stringify([h, CALLS.filter(c => c[0] === 'archFetch').map(c => c[1])]));")
+        h, fetched = out
+        self.assertEqual(fetched, ["/r0", "/r1", "/r2"])                                # one fetch per repo, not per card
+        sec = re.search(r'<section class="ovcd ovsecc".*?</section>', h, re.S).group(0)
+        mp = re.search(r'<section class="ovcd ovmapc".*?</section>', h, re.S).group(0)
+        self.assertEqual(re.findall(r'data-ovp="([^"]+)"', mp), re.findall(r'data-ovp="([^"]+)"', sec))
+
+    def test_ovcard_r4_map_click_same_as_security(self):
+        got = []
+        for k in ("sec", "map"):
+            got.append(run(H + "let CLK = 0; strMode = 'size'; QBTN = {click(){ CLK++; }};"
+                           " ovCardClick({dataset: {ovk: '" + k + "', ovp: '/r'}}); console.log(JSON.stringify([CALLS, CLK]));"))
+        self.assertEqual(got[0], got[1])
+        self.assertEqual(got[1], [[["setMainView", "struct"], ["strPickProj", "/r"]], 1])
 
     # R4 ──────────────────────────────────────────────────────────────────────
     def test_r4_open_run_cur_stage(self):
