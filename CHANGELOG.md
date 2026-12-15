@@ -5,16 +5,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.27.0] - 2026-12-15
+## [0.27.0] - 2026-12-16
 
 **Highlights**
 
+- «Overview» tab, the new default main screen: one card per live session (state, «now» line, subagents, branch, stage track, «Changes» and «Terminal»), the sessions that need you in red, and a side column for Pipelines, Structure and Security.
 - «Working now» live line: each Claude Code session and subagent row shows what it is doing right now (tool, file or Bash description, elapsed time), from the new `now_mark` hook; no command text or other tool input is stored.
 - File history: the Cmd+K palette finds files edited in the last 7 days and shows who edited each one, when, from which session or agent, interleaved with its commits.
 - «Tools» shows what each item adds to every session («Load») and lets you turn one installed plugin off or on after a diff preview.
 
 ### Added
 
+- «Overview» tab: the first tab and the default main screen (a saved tab, the «Preferences» start view or a URL hash still wins). Each live session gets one fixed-height card with logo, project, path and branch, the model strip, state, age, the «now» line, subagent rows (extra ones fold into «+N»), an «N files» chip, details chips, a stage track with a popover, and a «Changes» button that opens the session diff.
+- Overview: needs-you cards, the KPI number and state are red and working cards carry a blue left bar (idle cards none); every card has a «Terminal» button, filled red when the session needs you.
+- Overview: a session that worked in several repos shows a «+N» badge after the project name and a «Repos» line (repos it wrote to first, touched-only ones dimmed, worktrees folded under their main repo); a repo chip opens that repo's «Changes».
+- Overview side column: «Pipelines» (open runs with their stage, finished runs with their verdict or a dash when unknown), «Structure» (when each live project's structure map was built, or «Not built») and «Security» (per-repo severity counts and age).
 - «Tools» list: a «Load» column shows what each item adds to every session — the name and description for skills, agents and commands, the average injected context per run for hooks (byte length only, never the text). A «Sort» choice «Load vs use» puts heavy, unused items first, and a «Plugins» block gives each plugin's items, Load, 30-day uses and on/off.
 - «Tools» «Plugins»: «Disable» / «Enable» turns one installed plugin off or on in `enabledPlugins` of `~/.claude/settings.json` after a diff preview and confirm, with a backup first; it applies to new sessions.
 - Pipeline evaluation: a stage with a `judge` rubric shows an «LLM judge» column — «LLM score a/n» (items both judge passes marked yes) and «agreement b/n» (items both passes answered the same), or «not scored» with the reason; it is kept apart from gates and seeds and never blocks a run.
@@ -29,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Docs: monitoring is sessions, attention and the live «now» line; the Timeline is described as a secondary visual view, and looking back goes through the work log and the Cmd+K file history.
+- Docs: README (with an Overview screenshot), getting started, concept, guide, config, structure and pipeline docs describe the Overview tab; HOOKS notes that `setup-claude` only prints unless given `--write` (diff, confirm, backup, merge into `settings.json`).
 - Pipeline evaluation: a new line «Fixed again within 7 days» gives the share of runs whose work a bug-fix run fixed within 7 days (was «fix followed» within 14 days), last 30 days against the 30 days before, read from the run ledger; a sharp rise gives the new verdict «Fixes after passes rose sharply» on the same rule as review loop-backs. Passes that could not be checked are counted by reason (no commit · not in history · git did not answer).
 - Each session row shows one status strip in place of the model and context chips: `model | thinking | effort:<level> | session:Nm | ctx:[####------]N%`. Claude Code, Codex, pi and Gemini fill what their logs record (effort, thinking, session length); a missing value is left out. Long sessions read `XhYm` from 2 hours and `XdYh` from a day.
 - The rail mark is now a photo-like moon (maria, surface texture, soft terminator, earthshine on thin-crescent days, no outline ring); when the viewer loses the server it dims and shows a small red dot instead of a red ring. The tab icon and app icons use the same moon as a waxing crescent with a faint night side.
@@ -42,22 +48,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A background subagent row shows its current tool within a few seconds of the agent's log changing (it could lag up to ~38 s), and its «quiet Nm» advances on every refresh instead of in ~30 s steps.
 - Timeline keeps an ended Cursor-style session (hook events only, no usage on Stop) as a finished bar instead of dropping it the moment it ends.
 - Pipelines, the Timeline run row and the work window pick up a pipeline file changed on disk within about 30 s instead of only after a reload; nothing is refreshed while you edit a pipeline. The work window's run strip now updates about every 4 s instead of every 15 s.
-- Quota: the burndown header's «as of» time is when the usage was measured, not when the chart was computed, and «lookup is late» waits for the current lookup interval (up to 5 minutes at low usage) instead of a fixed 2 minutes.
+- Quota: the burndown header's «as of» time is when the usage was measured, not when the chart was computed, and «lookup is late» (and the credit line's «as of» mark) wait for the current lookup interval (up to 5 minutes at low usage) instead of a fixed 2 minutes.
 - Tokens: the «Today · this PC» tooltip's «counted Ns ago» is recomputed on each hover.
-- Quota: the credit line's «as of» mark also waits for the current lookup interval instead of a fixed 2 minutes.
 - Pipelines (strict mode): re-sending a stage call that the client refused after the hooks ran no longer closes the open run and refuses the stage as «You skipped …».
 - The `mail_idle_min` setting in `config.local.json` is honoured; it was dropped as an unknown key, so the mail-idle reminder always used 10 minutes.
 - Pipelines: after «Ask AI for a draft», the periodic re-list no longer rebuilds an open Run panel under the caret or replaces an Edit in progress; an unchanged list is left as it is.
-- Pipelines (strict mode): an Agent call with a misshapen stage or judge tag (for example `[pl-judge:x/y]` without `=a|b`) is refused instead of passing as tagged.
-- Pipelines: judge rubrics are read only from a real `.claude/rubrics` folder inside the project; a symlinked `.claude` or rubrics folder is refused, and each rubric read is size-capped.
-- Pipelines: the Evaluation panel shows «No evaluation yet» for a judged pipeline that has never run, instead of an empty table.
 - Session rows no longer show «?» for the session id, model and ctx when the transcript's last record is larger than the 400 KB read window; the read widens until a reply line is in range.
-- Recent: an ended session's ctx % uses the context window that session's Stop hook reported, like its live row, instead of the model estimate.
 - Tools: opening a skill's `SKILL.md` with Read counts as a use of that skill, so skills that subagents follow by reading no longer show zero use; usage is rescanned once for 90 days.
 - Tools: the detail popup opens for a config value that holds a lone surrogate escape (such as `\ud800`) instead of failing.
 - The top strip's «Unread» cell opens the alerts panel; the same click used to close it again.
 - Demo: the security window's trivy-image findings are listed as rows, so the header counts match the list and «Critical only» shows the critical one.
-- Demo: the stalled subagent's timeline bar and work log end where it went quiet, matching its «Subagent silent» attention row.
+- A `claude attach` client or a one-shot `claude` subcommand (such as `claude agents`) is no longer counted as a live session, so a dead transcript in that folder no longer shows as live.
+- Sweep world (`scripts/sweep_world.py`) reads the attention thresholds from the source instead of importing `sidereus.attention`, which ran git and created data folders.
 
 ## [0.26.0] - 2026-12-09
 
