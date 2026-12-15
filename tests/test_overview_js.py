@@ -187,6 +187,15 @@ class Overview(unittest.TestCase):
         self.assertIn("grid-auto-rows:var(--ovch)", css)
         self.assertRegex(css, r"\.ovc\{[^}]*height:var\(--ovch\)")
 
+    def test_r3_fixed_card_lines_never_shrink(self):
+        # ⚠A now line with flex:0 0 100% in the column .ovsh took the fixed card height and squeezed path/model strip to 0.
+        css = open(os.path.join(ROOT, "web", "css", "63-overview.css"), encoding="utf-8").read()
+        for sel, body in re.findall(r"([^{}]*\.plnow[^{}]*)\{([^}]*)\}", css):
+            if "flex:0 0 100%" in body.replace(" ", ""):
+                self.assertTrue(all(".plnagr>.plnow" in s for s in sel.split(",")), sel.strip())
+        for cls in ("ovs1", "ovpath", "ovs2", "ovs3"):
+            self.assertRegex(css, r"(?m)^\." + cls + r"\{[^}]*flex:none", cls)
+
     def test_r3_counts_header(self):
         rows = [sess(1), sess(2, state="ask"), sess(3, state="wait"), sess(4, state="wait", blocked=True),
                 sess(5, state="think", sub=[{"aid": "a", "busy": 1, "lab": "x"}, {"aid": "b", "idle": 5, "lab": "y"}, {"aid": "c", "idle": 999, "lab": "z"}]),

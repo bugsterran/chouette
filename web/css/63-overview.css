@@ -11,7 +11,7 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));grid-auto-rows:var(--ovch);gap:8px}
 /* ⚠Fixed card height: header · path · model strip · run · now line · one subagent row. Cards that grew with their content made
    ragged rows; every line below is one line high (nowrap + ellipsis), and extra subagents fold into «+N». */
-.ovw{--ovch:142px}
+.ovw{--ovch:152px}   /* ★measured live: header 23 · path 19 · strip 19 · run 19 · now 15 + gaps + one subagent row 24 = 150 */
 .ovh{display:flex;align-items:baseline;gap:6px;margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--nx-t1,#cdcedc)}
 .ovh small{font-weight:400;color:var(--nx-t3,#8b95a5)}
 .ove{padding:4px 0;font-size:12px;color:var(--nx-t3,#8b95a5)}
@@ -21,29 +21,32 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovsh{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0;padding:5px 8px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .ovsh:hover{background:var(--nx-hover,#1b1e23)}
 .ovsh:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
-.ovs1{display:flex;flex-wrap:nowrap;align-items:center;gap:4px 8px;min-width:0}
+.ovs1{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:4px 8px;min-width:0}
 .ovs1>b{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;max-width:100%;font-size:12px;font-weight:600;overflow:hidden}
 .ovs1>b>.tlp{min-width:3ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovst{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
 .ovst-work{color:var(--nx-info,#5899f3)}.ovst-need{color:var(--nx-warn,#fad83e);font-weight:600}
 .ovag{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}
 .ovc .ovac{flex:none;max-width:10ch;padding:0 3px;font-size:10px;color:var(--acc,var(--nx-t2,#a8b3c4));border:1px solid color-mix(in srgb,var(--acc,#8b95a5) 60%,transparent);background:color-mix(in srgb,var(--acc,#8b95a5) 16%,transparent);border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ovpath{display:block;min-width:0;max-width:100%;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ovs2{display:block;min-width:0;max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovpath{display:block;flex:none;min-width:0;max-width:100%;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovs2{display:block;flex:none;min-width:0;max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovs2 .sst .sst-md{font-size:11px;color:var(--nx-t2,#a8b3c4)}
-.ovs3{display:flex;min-width:0;max-width:100%;font-size:11px}
+.ovs3{display:flex;flex:none;min-width:0;max-width:100%;font-size:11px}
 .ovw .ovs3 .spl{max-width:none;padding:0;border:0;background:none;font-size:11px;color:var(--nx-t3,#8b95a5)}   /* sessPlChip unboxed, as in the 48j list */
 /* Now line + subagent rows: copies of the 43c/43 rules, which are scoped to the Pipelines list (.plw .plnl) */
-.ovw .plnow{display:block;flex:0 0 100%;min-width:0;max-width:100%;font-size:11px;font-weight:400;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--nx-t2,#a8b3c4)}
+/* ⚠flex:none, not the 43c flex:0 0 100%: in the fixed-height column .ovsh a 100% basis took the card height and squeezed the path and model strip to 0 */
+.ovw .plnow{display:block;flex:none;min-width:0;max-width:100%;font-size:11px;font-weight:400;line-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--nx-t2,#a8b3c4)}
 .ovw .plnow-ok,.ovw .plnow-fail,.ovw .plnow-end{color:var(--nx-t3,#8b95a5)}   /* finished = muted; ✓/✗ carries the outcome (no red/green text: light-theme contrast) */
 .ovw .plnagr.tlnm{flex:none;display:flex;flex-wrap:wrap;align-items:center;width:100%;min-height:24px;padding:2px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden}
 .ovw .plnagr.tlnm>b{flex:0 1 auto;min-width:0;font-size:11.5px;font-weight:500}
 .ovw .plnagr:hover{background:var(--nx-hover,#1b1e23)}
 .ovw .plnagr:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .ovw .plnagr .tlagd~.tlagt{display:none}
-.ovw .plnagr>.plnow{padding-left:22px}
+.ovw .plnagr>.plnow{flex:0 0 100%;padding-left:22px}   /* wrapping subagent row: full basis puts the line under the name */
 .ovsa{flex:none;max-height:24px;overflow:hidden}
 .ovw .ovsa .plnagm{display:none}
+.ovw .ovsa .plnagr.tlnm{flex-wrap:nowrap}
+.ovw .ovsa .plnagr>.plnow{flex:1 1 0;min-width:0;padding-left:8px}   /* one row: name, then its now line (ellipsis), instead of a second line the 24px box would hide */
 .ovsam{position:absolute;right:8px;bottom:6px;padding:0 5px;font-size:10.5px;line-height:15px;color:var(--nx-t2,#a8b3c4);background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:3px}
 /* Side cards */
 .ovcd{min-width:0;padding:8px 10px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px}

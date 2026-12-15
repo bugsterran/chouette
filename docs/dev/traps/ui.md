@@ -432,3 +432,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: other tabs write `#feed.innerHTML` without clearing `setHtml`'s `_sh`, so after ov -> token -> ov an unchanged Overview was skipped and the old tab stayed on screen.
 - ⇒ `ovPaint` drops `_sh` when `#feed` no longer starts with `.ovw`.
 - ⚠Any view that paints `#feed` through `setHtml` needs the same check; skip-on-same is only safe while the node still holds that view.
+
+## Overview card lost its path and model strip under a now line (`63-overview.css` `.ovw .plnow` · `.ovsh`)
+- Cause: the now-line rule was copied from the Pipelines list, where `flex:0 0 100%` wraps it in a row; in the fixed-height column `.ovsh` the 100% basis took the card height and the overflow-hidden `.ovpath`/`.ovs2` shrank to 0.
+- ⇒ Every line in the card is `flex:none`; only the now line inside the wrapping `.plnagr` row keeps `flex:0 0 100%` (`tests/test_overview_js.py` `test_r3_fixed_card_lines_never_shrink`).
+- ⚠Do not copy a row-wrap flex rule into a column flexbox; a `flex-basis` there sets height, not width.
