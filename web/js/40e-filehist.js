@@ -3,7 +3,7 @@
 // ⚠Unknown is not zero: an unloaded list is «Loading…», a failed one «Could not load», `commits: null` is «Commits not loaded».
 let FHL = null;   // last /api/filehist reply {ok, partial, files, cut} | {ok: false} | null (not loaded)
 let fhAt = 0, fhBusy = false;
-let FHP = null, fhSeq = 0, FHP_RET = null;   // open panel {p, st: 'busy'|'ok'|'err', d, rows, note}; seq drops a late reply for an old path
+let FHP = null, fhSeq = 0, FHP_RET = null;   // open panel {p, st: 'busy'|'ok'|'err'|'gone', d, rows, note}; seq drops a late reply for an old path
 // 60 s cache like loadTools; a failed reply is retried on the next palette open.
 async function fhLoad(force){
   const now = Date.now();
@@ -61,6 +61,7 @@ function fhBodyHtml(){
   const s = FHP;
   if(!s || s.st === 'busy') return '<div class=fhempty>' + esc(T('Loading…')) + '</div>';
   if(s.st === 'err') return '<div class=fhempty>' + esc(T('Could not load')) + '</div>';
+  if(s.st === 'gone') return '<div class=fhempty>' + esc(T('No edits in the last 7 days')) + '</div>';
   if(!s.rows.length) return '<div class=fhempty>' + esc(T('No edits in the last 7 days')) + '</div>';
   return s.rows.map((x, i) => x.k === 'e' ? fhEditRow(x.e, i) : fhCommitRow(x.c)).join('');
 }
@@ -95,9 +96,11 @@ async function fhOpen(p){
   fhPaint();
   const el = document.getElementById('fhp'); if(el) el.focus({ preventScroll: true });   // Esc reaches the panel's own handler
   let d = null;
-  try{ d = await getJSON('/api/filehist/file?path=' + encodeURIComponent(p), { timeout: 30000 }); }catch(e){ d = null; }
+  // ⚠404 = the path left the 7-day store after the 60 s cached list showed it (aged out), not a load failure.
+  try{ d = await getJSON('/api/filehist/file?path=' + encodeURIComponent(p), { timeout: 30000 }); }catch(e){ d = e && e.status === 404 ? { gone: true } : null; }
   if(!FHP || seq !== fhSeq) return;   // closed or another file opened meanwhile
-  FHP = d && d.ok ? { p: FHP.p, st: 'ok', d, rows: fhMerge(d.edits, d.commits), note: '' } : { p: FHP.p, st: 'err', d: null, rows: [], note: '' };
+  FHP = d && d.ok ? { p: FHP.p, st: 'ok', d, rows: fhMerge(d.edits, d.commits), note: '' }
+    : { p: FHP.p, st: d && d.gone ? 'gone' : 'err', d: null, rows: [], note: '' };
   fhPaint();
 }
 function fhClose(){

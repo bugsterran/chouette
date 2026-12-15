@@ -33,7 +33,7 @@ function fhPaint(){ PAINTS++; }
 const window = {innerWidth: 1920};
 const document = {getElementById: () => null, activeElement: null, body: {}};
 const GJ = [];
-const getJSON = url => new Promise(res => GJ.push({url, res}));
+const getJSON = url => new Promise((res, rej) => GJ.push({url, res, rej}));
 """
 
 
@@ -130,6 +130,17 @@ class FileHistJs(unittest.TestCase):
         self.assertEqual(R["urls"], ["/api/filehist/file?path=%2Fw%2Fa", "/api/filehist/file?path=%2Fw%2Fb"])
         self.assertEqual([R["p"], R["st"], R["n"]], ["/w/b", "ok", 1])
         self.assertIsNone(R["closed"])
+
+    def test_aged_out_404_reads_no_edits_not_could_not_load(self):
+        # The 60 s cached list can still show a file that just left the 7-day store: its 404 is «no edits», not a failure.
+        R = run("const a = fhOpen('/w/a'); const e = new Error('HTTP 404'); e.status = 404; GJ[0].rej(e); await a;"
+                "R.st = FHP.st; R.body = fhBodyHtml(); R.notes = fhNotes();"
+                "const b = fhOpen('/w/b'); const f = new Error('HTTP 500'); f.status = 500; GJ[1].rej(f); await b;"
+                "R.err = fhBodyHtml();")
+        self.assertEqual(R["st"], "gone")
+        self.assertIn("No edits in the last 7 days", R["body"])
+        self.assertEqual(R["notes"], "")
+        self.assertIn("Could not load", R["err"])
 
     def test_r4_click_calls_tljumpto(self):
         extra = "let JR = 'ok'; const tlJumpTo = async (sid, t) => { LOG.push([sid, t]); return JR; };"
