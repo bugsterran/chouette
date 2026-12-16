@@ -12,4 +12,14 @@ Object.assign(I18N.ko, {
   'Wrote files here': '여기에 파일을 씀', 'Touched, no writes': '접근만 함, 쓰기 없음',
   'current': '진행 중', 'pending': '대기', 'Stage list not loaded': '단계 목록을 아직 불러오지 못함',
   'Not built': '아직 없음',
+  // «Changes» pane (49d)
+  'Fold the Changes pane': '변경 창 접기', 'Unfold the Changes pane': '변경 창 펼치기',
+  'Open in window': '창으로 열기', 'Open this file in the diff window': '이 파일을 diff 창에서 열기',
+  'No net change': '순변경 없음', 'Edited, then restored — no difference from session start': '수정했다가 되돌림 — 세션 시작 때와 차이 없음',
+  'Secret-named file — shown only when clicked': '비밀값 이름의 파일 — 클릭할 때만 보여 줌',
+  'Some files are not listed': '일부 파일은 목록에 없음', 'No changed files since session start': '세션 시작 이후 바뀐 파일 없음',
+  'Select a file to show its diff': '파일을 고르면 diff 를 보여 줍니다', 'No session has changed files yet': '아직 파일을 바꾼 세션이 없음',
+  'File history does not record this CLI': '파일 이력이 이 CLI 를 기록하지 않음', '1 comment': '코멘트 1개',
+  'Review and send a change request to this session (preview + confirm)': '검토 후 이 세션에 수정 요청 보내기 (미리보기 + 확인)',
+  'Resize the Changes pane — drag · arrows 24px · double-click/Home = default width': '변경 창 너비 조절 — 드래그 · 방향키 24px · 더블클릭/Home = 기본 너비',
 });

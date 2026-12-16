@@ -15,10 +15,10 @@ BASE = i18n_prelude("'ko'", ("T",)) + r"""
 const NL = String.fromCharCode(10);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const hl = (s, lang) => esc(s);
-let RVN_SID = '';
+let RVN_SID = '', RVN_PANE = {sid: '', repo: ''};
 const proseCls = s => /^\s*(```|~~~)/.test(s) ? 'cc' : (/^#{1,6}\s/.test(s) ? 'ck' : '');
 """
-FNS = ("dhl", "diffHtml", "gitUnq", "dfHdrPath", "splitDiff", "sbsRows", "inlineMark", "sbsHtml", "pathTree", "dfTree", "dfCount", "rvnGut", "rvnAttr")
+FNS = ("dhl", "diffHtml", "gitUnq", "dfHdrPath", "splitDiff", "sbsRows", "inlineMark", "sbsHtml", "pathTree", "dfTree", "dfCount", "rvnSid", "rvnGut", "rvnAttr")
 
 DIFF = "\n".join([
     "diff --git a/src/a.py b/src/a.py", "index 1..2 100644", "--- a/src/a.py", "+++ b/src/a.py",

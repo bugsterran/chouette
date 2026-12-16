@@ -62,9 +62,11 @@ def respond(world, path, u):
     if path == "/api/git/diff":
         if _q(u, "view") == "rail":
             return 200, w.git_rail(_q(u, "cwd"), _q(u, "base", "auto"), _q(u, "sid"))
-        return 200, w.git_diff(_q(u, "cwd"))
+        return 200, w.git_diff(_q(u, "cwd"), _q(u, "path"))
     if path in ("/api/filehist", "/api/filehist/file"):   # same shapes as sidereus/file_hist.py
         return demo_filehist(w, _q(u, "path") if path.endswith("/file") else None)
+    if path == "/api/session/changes":   # same shape as sidereus/session_changes.py
+        return demo_session_changes(w, _q(u, "sid"))
     if path == "/api/review":
         return 200, w.review_files(_q(u, "cwd"), _q(u, "sid"))
     if path == "/api/history":
@@ -166,10 +168,32 @@ def demo_filehist(w, path=None):
         detail[p] = {"ok": True, "partial": False, "path": p, "rel": rel, "repo": s["cwd"], "edits": rows, "commits": cm}
     if path is None:
         files.sort(key=lambda f: -f["t"])
-        by_sid = {}
+        by_sid, last_sid = {}, {}
         for f in files:
             sid = detail[f["p"]]["edits"][0]["sid"]
             by_sid[sid] = by_sid.get(sid, 0) + 1
-        return 200, {"ok": True, "partial": False, "files": files, "by_sid": by_sid}
+            last_sid[sid] = max(f["t"], last_sid.get(sid, 0))
+        return 200, {"ok": True, "partial": False, "files": files, "by_sid": by_sid, "last_sid": last_sid}
     hit = detail.get(path)
     return (200, hit) if hit else (404, {"ok": False, "err": "not in file history"})
+
+
+_DEMO_BASE = "4b1e9d07c2a35f6e8d90b1a2c3d4e5f60718293a"   # synthetic «commit before the session started»
+
+
+def demo_session_changes(w, sid):
+    """Demo `GET /api/session/changes?sid=` — the session's _FH_DEMO files with made-up counts, keys as session_changes.py."""
+    s = next((x for x in w.sess if x["sid"] == sid), None)
+    if s is None:
+        return 404, {"ok": False, "err": "unknown session"}
+    rv = {p: (st, a, d) for st, p, a, d, _rv in w._REVIEW.get(s["k"], [])}
+    files = []
+    for k, rel, edits, _commits in _FH_DEMO:
+        if k != s["k"]:
+            continue
+        st, a, d = rv.get(rel) or ("M", 4 + len(rel) % 9, len(rel) % 4)
+        files.append({"rel": rel, "st": st, "add": a, "del": d, "untr": False, "bin": False, "same": False,
+                      "t": w.a - min(x[0] for x in edits) * 60, "sec": False})
+    files.sort(key=lambda f: (-f["t"], f["rel"]))
+    repos = [{"root": s["cwd"], "proj": s["proj"], "base": _DEMO_BASE, "kind": "start", "files": files}] if files else []
+    return 200, {"ok": True, "partial": False, "repos": repos}

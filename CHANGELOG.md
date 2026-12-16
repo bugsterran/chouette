@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- «Overview» «Changes» pane: the selected session's changed files and the diff of one file, docked beside the session cards with no popup. It opens on a session that changed files, keeps files edited then restored («No net change») and sessions that ended within 7 days, and supports line comments. A session card click now selects into the pane; the work log moved to the pane's «Work log» button.
+
 ## [0.27.0] - 2026-12-16
 
 **Highlights**

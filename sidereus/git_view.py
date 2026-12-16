@@ -18,6 +18,7 @@ from sidereus.git_flow import (BR_FETCH_STALE_H, _git_common_dir, flow_base, flo
 FULL_MAX = 400_000          # full-expand cap — a single file, so more generous than the diff cap
 STAT_FILES_MAX = 2000       # numstat rows sent with the diff window (the patch itself is cut at DIFF_MAX)
 DIFF_UNTR_MAX = 40          # untracked files appended with `untr=1`; each is read whole up to RAIL_READ_MAX
+PATH_ARG_MAX = 4096         # `path` query value of git_diff (one repo-relative file)
 
 
 def _numstat(text):
@@ -51,6 +52,17 @@ def _repo_ok(cwd, allowed):
     return bool(main) and main in allowed
 
 
+def _diff_repo_ok(cwd):
+    """The one repo allow-list of git_diff and git_file_diff: session cwds + repos on screen, plus file-history roots.
+    ⚠Both diff endpoints call this — a second copy drifted (ended-session diff opened, its full expand was refused)."""
+    allowed = set()
+    for r in sessions_rows():   # ⚠request path: snapshot allow-list, never a cold sessions()
+        if r.get("cwd"):
+            allowed.add(r["cwd"])
+        allowed.update(r.get("repos") or [])
+    return _repo_ok(cwd, allowed) or _recorded_ok(cwd)
+
+
 def git_file_diff(cwd, path, scope="all"):
     """One file with **full context**. A large `-U` yields the whole file as a diff (GitHub's expand all).
 
@@ -59,12 +71,7 @@ def git_file_diff(cwd, path, scope="all"):
     ★Path validation: the repo against the same allow list as git_diff; for the file, ask git directly whether the repo
       **tracks** it (`ls-files --error-unmatch`). Filtering `..` by string is bypassed by symlinks or
       encodings — leaving the decision to git is safer."""
-    allowed = set()
-    for r in sessions_rows():   # ⚠request path: snapshot allow-list, never a cold sessions()
-        if r.get("cwd"):
-            allowed.add(r["cwd"])
-        allowed.update(r.get("repos") or [])
-    if not _repo_ok(cwd, allowed):
+    if not _diff_repo_ok(cwd):
         return {"ok": False, "msg": "Only repositories touched by a session on screen can be viewed."}
     if not path:
         return {"ok": False, "msg": "A file path is required."}
@@ -290,25 +297,52 @@ def _base_scope(cwd, scope):
     return sha if p.returncode == 0 else None
 
 
-def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode="", untr=""):
+def _path_spec(path):
+    """`-- :(literal)<path>` for one repo-relative path ([] when empty), None when refused.
+    ⚠A leading ':' is pathspec magic, NUL ends argv, an absolute path escapes the repo — all refused."""
+    if not path:
+        return []
+    if not isinstance(path, str) or path.startswith(":") or "\0" in path or os.path.isabs(path) \
+            or path.startswith("/") or len(path) > PATH_ARG_MAX:
+        return None
+    return ["--", ":(literal)" + path]
+
+
+_RECORDED_SRC = None   # file_hist.recorded_roots, registered by file_hist at import (it loads after this module)
+
+
+def set_recorded_source(fn):
+    """file_hist registers its root reader here; unregistered = no extra allow-list source."""
+    global _RECORDED_SRC
+    _RECORDED_SRC = fn
+
+
+def _recorded_ok(cwd):
+    """One more allow-list source: a git root of a file-history edit in the 7-day window (an ended session's repo)."""
+    if not cwd or not isinstance(cwd, str) or "\0" in cwd or _RECORDED_SRC is None:
+        return False
+    roots = _RECORDED_SRC()
+    return cwd in roots or os.path.realpath(cwd) in roots
+
+
+def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode="", untr="", path=""):
     """Changes in the session's working tree. staged + unstaged at once, plus the unpushed commit list.
     view="rail": numstat file list + branch header + last commits only (`_git_rail`, no patch body);
     `base_mode` = one of RAIL_MODES ("" = auto); `sid` = the followed session, whose start time the start mode uses.
     scope="b:<sha>": working tree vs that baseline (the rail's file click; `_base_scope` guards it).
     untr="1": with scope work or b:, append up to DIFF_UNTR_MAX untracked files as all-added patches (diff window toggle).
+    path=<rel>: stat/numstat/patch of that one file only (Overview «Changes» pane); `new` keeps its own guards.
 
     ★cwd is allowed **only for paths of currently live sessions**. Accepting arbitrary paths would make this endpoint
       "a window that reads any directory" (even on loopback, a browser can reach it).
     ★Output is capped, and truncation is stated — silent truncation reads as "these are all the changes"."""
-    allowed = set()
-    for r in sessions_rows():   # ⚠request path: snapshot allow-list, never a cold sessions()
-        if r.get("cwd"):
-            allowed.add(r["cwd"])
-        allowed.update(r.get("repos") or [])
-    if not _repo_ok(cwd, allowed):
+    if not _diff_repo_ok(cwd):
         return {"ok": False, "msg": "Only repositories touched by a session on screen can be viewed."}
     if not os.path.isdir(os.path.join(cwd, ".git")) and not os.path.isdir(cwd):
         return {"ok": False, "msg": "Not a git repository."}
+    spec = _path_spec(path)
+    if spec is None:
+        return {"ok": False, "msg": "The file path is not valid."}
 
     def run(args):
         return _git_run(cwd, args, DIFF_TIMEOUT).stdout
@@ -343,9 +377,9 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
             _ps = _pushed_log(run, has_up, pwin)
             subj = run(["log", "-1", "--format=%h %s", sha]).strip()
             # -M everywhere so patch, stat, numstat and the Branches commit detail agree on renames.
-            body, total = _git_run_capped(cwd, ["show", "-M", sha, "--patch", "--format="], DIFF_TIMEOUT, DIFF_MAX)
-            stat = run(["show", "-M", sha, "--stat", "--format="]).strip()
-            nst = _numstat(run(["show", "-M", sha, "--numstat", "-z", "--format="]))
+            body, total = _git_run_capped(cwd, ["show", "-M", sha, "--patch", "--format="] + spec, DIFF_TIMEOUT, DIFF_MAX)
+            stat = run(["show", "-M", sha, "--stat", "--format="] + spec).strip()
+            nst = _numstat(run(["show", "-M", sha, "--numstat", "-z", "--format="] + spec))
             unpushed = _commits(run, "@{u}..HEAD") if has_up else []
             cut = total > DIFF_MAX
             # scopeCommit: "<short sha> <subject>"; the «Commit» label is built client-side so it follows the UI language.
@@ -368,9 +402,9 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
                 scope = "work"            # without an upstream, "unpushed" is meaningless
             args = {"all": ["@{u}"], "commit": ["@{u}", "HEAD"], "work": ["HEAD"]}[scope]
             label = DIFF_SCOPES[scope] if has_up or scope == "work" else DIFF_SCOPES["work"]
-        stat = run(["diff", "-M"] + args + ["--stat"]).strip()
-        nst = _numstat(run(["diff", "-M"] + args + ["--numstat", "-z"]))
-        body, total = _git_run_capped(cwd, ["diff", "-M"] + args, DIFF_TIMEOUT, DIFF_MAX)
+        stat = run(["diff", "-M"] + args + ["--stat"] + spec).strip()
+        nst = _numstat(run(["diff", "-M"] + args + ["--numstat", "-z"] + spec))
+        body, total = _git_run_capped(cwd, ["diff", "-M"] + args + spec, DIFF_TIMEOUT, DIFF_MAX)
         # One untracked file the rail asked for (`new`), appended as an all-added patch. ⚠Only that file —
         # the blanket untracked list stays out of this view (2026-08-25 decision above).
         if (new or untr) and (scope == "work" or base):
@@ -378,7 +412,8 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
             if untr:
                 from sidereus.git_rail import RAIL_STATUS, _status_untracked  # ⚠lazy: git_rail imports git_view
                 st = _git_run(cwd, RAIL_STATUS, DIFF_TIMEOUT)
-                paths += [p for p in _status_untracked(st.stdout if st.returncode == 0 else "") if p != new][:DIFF_UNTR_MAX]
+                paths += [p for p in _status_untracked(st.stdout if st.returncode == 0 else "")
+                          if p != new and (not path or p == path)][:DIFF_UNTR_MAX]
             for p in paths:
                 if total > DIFF_MAX:
                     break   # body is already capped; reading more untracked files only costs memory and git calls

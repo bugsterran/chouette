@@ -1,0 +1,342 @@
+"""sidereus/session_changes.py + file_hist.sid_files/last_sid + git_view.git_diff `path` (Overview «Changes» pane, R1-R4).
+
+No live data: the repo is a temp dir, git (`session_changes._git_run`, `git_view._git_run`), the visible row
+(`_row_of`/`_roots`), the session start and the file-history store (`file_hist._FH`) are faked; `now` is passed in.
+"""
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+from tests import _clock
+from tests._clock import NOW
+from tests._load import load, sidereus
+
+load()
+sc = sidereus("session_changes")
+fh = sidereus("file_hist")
+gv = sidereus("git_view")
+
+SID = "11111111-aaaa-bbbb-cccc-000000000001"
+SID2 = "22222222-aaaa-bbbb-cccc-000000000002"
+BASE = "4b1e9d07c2a35f6e8d90b1a2c3d4e5f60718293a"
+MARK = "BODY-MARKER-9c1e"
+TOP_KEYS = {"ok", "partial", "repos", "cut"}
+REPO_KEYS = {"root", "proj", "base", "kind", "files", "err"}
+FILE_KEYS = {"rel", "st", "add", "del", "untr", "bin", "t", "sec", "same"}
+
+
+def cp(out="", rc=0):
+    return subprocess.CompletedProcess([], rc, out, "")
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="sc-test-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.repo = os.path.join(self.tmp, "repo")
+        self.other = os.path.join(self.tmp, "other")
+        for d in (self.repo, self.other):
+            os.makedirs(os.path.join(d, ".git"))
+            os.makedirs(os.path.join(d, "src"))
+        saved = dict(fh._FH)
+        self.addCleanup(lambda: (fh._FH.clear(), fh._FH.update(saved)))
+        fh._FH.clear()
+        fh._FH.update(fh._fresh())
+        fh._FH.update(loaded=True, partial=False)
+        sc._OVC_CACHE.clear()
+        self.addCleanup(sc._OVC_CACHE.clear)
+        roots = (self.repo, self.other)
+        self._p(fh, "_git_root", lambda d: next((r for r in roots if d == r or d.startswith(r + os.sep)), ""))
+        self.row = {"sid": SID, "cwd": self.repo, "repos": [self.repo]}
+        self._p(sc, "_row_of", lambda sid: self.row if self.row and sid == SID else None)
+        self._p(sc, "_roots", lambda r: {self.repo})
+        self.start = NOW - 3600
+        self._p(sc, "_session_start", lambda cwd, sid: self.start)
+        self.calls, self.diff_out, self.untr_out, self.ancestor = [], "", "", True
+        self.fail = None
+
+        def run(root, args, timeout, wait=None):
+            self.calls.append(list(args))
+            if self.fail == "timeout":
+                raise subprocess.TimeoutExpired("git", timeout)
+            if args[0] == "rev-list":
+                return cp(BASE + "\n")
+            if args[0] == "diff":
+                return cp("", 128) if self.fail == "rc" else cp(self.diff_out)
+            if args[0] == "ls-files":
+                return cp(self.untr_out)
+            return cp("", 1)
+
+        def gv_run(root, args, timeout, wait=None):
+            self.calls.append(list(args))
+            if args[0] == "merge-base":
+                return cp("", 0 if self.ancestor else 1)
+            if args[0] == "ls-files":
+                return cp(self.untr_out)
+            return cp("")
+        self._p(sc, "_git_run", run)
+        self._p(gv, "_git_run", gv_run)
+
+    def _p(self, mod, name, val):
+        p = mock.patch.object(mod, name, val)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def rec(self, path, t, sid=SID, aid="main"):
+        k = "%016x" % (len(fh._FH["keys"]) + 1)
+        fh._add(path, (t, sid, aid, "", "", "", self.repo, k))
+
+    def diffs(self):
+        return [c for c in self.calls if c[0] == "diff"]
+
+
+class SidFiles(Base):
+    def test_r3_only_own_sid_in_shared_repo(self):
+        a, b = os.path.join(self.repo, "src", "a.py"), os.path.join(self.repo, "src", "b.py")
+        self.rec(a, NOW - 100)
+        self.rec(a, NOW - 50, aid="sub1")        # own subagent counts for the session
+        self.rec(b, NOW - 40, sid=SID2)          # another session, same repo
+        self.rec(os.path.join(self.repo, "old.py"), NOW - 8 * 86400)   # outside the 7-day window
+        got, partial, first = fh.sid_files(SID, NOW)
+        self.assertEqual(got, {a: NOW - 50})
+        self.assertEqual(first, NOW - 100)
+        self.assertFalse(partial)
+
+    def test_r3_last_sid_counted_before_cut(self):
+        self.rec(os.path.join(self.repo, "a.py"), NOW - 10)
+        self.rec(os.path.join(self.repo, "b.py"), NOW - 500, sid=SID2)
+        with mock.patch.object(fh, "FH_LIST_MAX", 1):
+            code, out = fh.files_list(NOW)
+        self.assertEqual(code, 200)
+        self.assertEqual(out["cut"], 1)
+        self.assertEqual(out["last_sid"], {SID: NOW - 10, SID2: NOW - 500})
+
+
+class Changes(Base):
+    def test_r3_roots_outside_row_dropped(self):
+        self.rec(os.path.join(self.repo, "src", "a.py"), NOW - 10)
+        self.rec(os.path.join(self.other, "x.py"), NOW - 5)
+        self.diff_out = ":100644 100644 aaa bbb M\0src/a.py\0" + "3\t1\tsrc/a.py\0"
+        code, out = sc.session_changes(SID, NOW)
+        self.assertEqual(code, 200)
+        self.assertEqual([r["root"] for r in out["repos"]], [self.repo])
+        f = out["repos"][0]["files"][0]
+        self.assertEqual((f["rel"], f["st"], f["add"], f["del"], f["same"]), ("src/a.py", "M", 3, 1, False))
+
+    def test_r3_start_base_and_literal_pathspec(self):
+        self.rec(os.path.join(self.repo, "src", "a*.py"), NOW - 10)
+        self.diff_out = "2\t0\tsrc/a*.py\0"
+        code, out = sc.session_changes(SID, NOW)
+        r = out["repos"][0]
+        self.assertEqual((r["kind"], r["base"]), ("start", BASE))
+        rl = next(c for c in self.calls if c[0] == "rev-list")
+        self.assertIn("--before=@%d" % int(self.start), rl)
+        d = self.diffs()[0]
+        self.assertEqual(d[:3], ["diff", "-M", BASE])
+        self.assertEqual(d[d.index("--") + 1:], [":(literal)src/a*.py"])
+        ls = next(c for c in self.calls if c[0] == "ls-files")
+        self.assertEqual(ls[ls.index("--") + 1:], [":(literal)src/a*.py"])
+
+    def test_r3_non_ancestor_base_falls_back_to_head(self):
+        self.ancestor = False
+        self.rec(os.path.join(self.repo, "a.py"), NOW - 10)
+        self.diff_out = "1\t1\ta.py\0"
+        _code, out = sc.session_changes(SID, NOW)
+        r = out["repos"][0]
+        self.assertEqual((r["kind"], r["base"]), ("head", ""))
+        self.assertEqual(self.diffs()[0][2], "HEAD")
+
+    def test_r3_untracked_counted(self):
+        with open(os.path.join(self.repo, "src", "new.py"), "w", encoding="utf-8") as f:
+            f.write("a\nb\nc\n")
+        self.rec(os.path.join(self.repo, "src", "new.py"), NOW - 10)
+        self.untr_out = "src/new.py\0"
+        _code, out = sc.session_changes(SID, NOW)
+        f = out["repos"][0]["files"][0]
+        self.assertEqual((f["st"], f["add"], f["del"], f["untr"], f["same"]), ("A", 3, 0, True, False))
+
+    def test_r3_secret_untracked_never_read(self):
+        self.rec(os.path.join(self.repo, ".env"), NOW - 10)
+        self.untr_out = ".env\0"
+        _code, out = sc.session_changes(SID, NOW)
+        f = out["repos"][0]["files"][0]
+        self.assertTrue(f["sec"])
+        self.assertIsNone(f["add"])           # unknown, not 0
+
+    def test_r3_no_net_change_kept_as_same(self):
+        self.rec(os.path.join(self.repo, "a.py"), NOW - 10)
+        self.rec(os.path.join(self.repo, "b.py"), NOW - 20)
+        self.diff_out = "4\t2\ta.py\0"
+        _code, out = sc.session_changes(SID, NOW)
+        fs = {f["rel"]: f for f in out["repos"][0]["files"]}
+        self.assertEqual(set(fs), {"a.py", "b.py"})
+        self.assertEqual((fs["b.py"]["same"], fs["b.py"]["add"], fs["b.py"]["del"]), (True, 0, 0))
+        self.assertFalse(fs["a.py"]["same"])
+
+    def test_git_timeout_is_unknown_not_empty(self):
+        self.rec(os.path.join(self.repo, "a.py"), NOW - 10)
+        self.fail = "timeout"
+        _code, out = sc.session_changes(SID, NOW)
+        r = out["repos"][0]
+        self.assertIsNone(r["files"])
+        self.assertEqual(r["err"], "timeout")
+
+    def test_git_error_is_unknown_not_empty(self):
+        self.rec(os.path.join(self.repo, "a.py"), NOW - 10)
+        self.fail = "rc"
+        _code, out = sc.session_changes(SID, NOW)
+        self.assertIsNone(out["repos"][0]["files"])
+        self.assertIn("err", out["repos"][0])
+
+    def test_bad_sid_400_unknown_404(self):
+        for bad in ("", "../etc", "zz" * 10, None, "a" * 80):
+            self.assertEqual(sc.session_changes(bad, NOW)[0], 400)
+        self.assertEqual(sc.session_changes(SID2, NOW)[0], 404)
+
+    def test_r3_ended_session_answers_from_records(self):
+        self.row = None
+        self.rec(os.path.join(self.other, "x.py"), NOW - 900)
+        self.rec(os.path.join(self.other, "y.py"), NOW - 30)
+        self.diff_out = "1\t0\tx.py\0"
+        code, out = sc.session_changes(SID, NOW)
+        self.assertEqual(code, 200)
+        self.assertEqual([r["root"] for r in out["repos"]], [self.other])
+        self.assertEqual(len(out["repos"][0]["files"]), 2)
+        rl = next(c for c in self.calls if c[0] == "rev-list")
+        self.assertIn("--before=@%d" % int(NOW - 900), rl)   # earliest recorded edit = start
+
+    def test_cut_keeps_newest(self):
+        for i in range(3):
+            self.rec(os.path.join(self.repo, "f%d.py" % i), NOW - 100 + i)
+        with mock.patch.object(sc, "OVC_FILES_MAX", 2):
+            _code, out = sc.session_changes(SID, NOW)
+        self.assertEqual(out["cut"], 1)
+        self.assertEqual([f["rel"] for f in out["repos"][0]["files"]], ["f2.py", "f1.py"])
+
+    def test_r4_reply_keys_allow_list_no_diff_text(self):
+        self.rec(os.path.join(self.repo, "src", "a.py"), NOW - 10)
+        self.diff_out = ":100644 100644 aaa bbb M\0src/a.py\0" + "3\t1\tsrc/a.py\0"
+        _code, out = sc.session_changes(SID, NOW)
+        self.assertLessEqual(set(out), TOP_KEYS)
+        for r in out["repos"]:
+            self.assertLessEqual(set(r), REPO_KEYS)
+            for f in r["files"]:
+                self.assertEqual(set(f), FILE_KEYS)
+        blob = json.dumps(out)
+        self.assertNotIn("@@", blob)
+        self.assertNotIn(MARK, blob)
+
+    def test_parse_rename_and_binary(self):
+        raw = ":100644 100644 a b R090\0old.py\0new.py\0:100644 100644 a b M\0img.png\0"
+        num = "2\t1\t\0old.py\0new.py\0-\t-\timg.png\0"
+        got = sc._parse(raw + num)
+        self.assertEqual(got["new.py"]["st"], "R")
+        self.assertTrue(got["img.png"]["bin"])
+
+
+class DiffPath(Base):
+    def setUp(self):
+        super().setUp()
+        self.argv = []
+        self._p(gv, "sessions_rows", lambda: [{"cwd": self.repo, "repos": [self.repo]}])
+
+        def run(root, args, timeout, wait=None):
+            self.argv.append(list(args))
+            return cp("")
+
+        def capped(root, args, timeout, cap, wait=None):
+            self.argv.append(list(args))
+            return "", 0
+        self._p(gv, "_git_run", run)
+        self._p(gv, "_git_run_capped", capped)
+
+    def test_r4_path_appends_literal_pathspec(self):
+        out = gv.git_diff(self.repo, "work", path="src/a b*.py")
+        self.assertTrue(out["ok"])
+        ds = [a for a in self.argv if a[0] == "diff"]
+        self.assertEqual(len(ds), 3)
+        for a in ds:
+            self.assertEqual(a[-2:], ["--", ":(literal)src/a b*.py"])
+
+    def test_r4_refused_paths(self):
+        for bad in (":(glob)**", "a\0b", os.path.abspath(os.sep + "etc"), "/x", "x" * 4097):
+            self.argv.clear()
+            out = gv.git_diff(self.repo, "work", path=bad)
+            self.assertFalse(out["ok"], bad)
+            self.assertEqual([a for a in self.argv if a[0] == "diff"], [])
+
+
+class RecordedRoots(Base):
+    """R3: an ended session's repo opens in git_diff only while file history holds an edit there (7 days)."""
+    def setUp(self):
+        super().setUp()
+        self._p(gv, "sessions_rows", lambda: [])
+        self._p(gv, "_git_run", lambda root, args, timeout, wait=None: cp(""))
+        self._p(gv, "_git_run_capped", lambda root, args, timeout, cap, wait=None: ("", 0))
+
+    def diff(self, cwd):
+        with _clock.frozen(fh):
+            return gv.git_diff(cwd, "work", path="x.py")
+
+    def test_r3_recorded_root_within_window_allowed(self):
+        self.rec(os.path.join(self.other, "x.py"), NOW - 3600)
+        self.assertTrue(self.diff(self.other)["ok"])
+        self.assertEqual(fh.recorded_roots(NOW), {self.other, os.path.realpath(self.other)})
+
+    def test_r3_recorded_root_older_than_window_refused(self):
+        self.rec(os.path.join(self.other, "x.py"), NOW - fh.FH_KEEP_S - 60)
+        self.assertFalse(self.diff(self.other)["ok"])
+
+    def test_r3_file_expand_same_allow_list(self):
+        self.rec(os.path.join(self.other, "x.py"), NOW - 3600)
+        with _clock.frozen(fh):
+            self.assertTrue(gv.git_file_diff(self.other, "x.py", "work")["ok"])
+        fh._FH.update(fh._fresh())
+        fh._FH.update(loaded=True, partial=False)
+        self.rec(os.path.join(self.other, "x.py"), NOW - fh.FH_KEEP_S - 60)
+        with _clock.frozen(fh):
+            out = gv.git_file_diff(self.other, "x.py", "work")
+        self.assertFalse(out["ok"])
+        self.assertIn("Only repositories", out["msg"])
+
+    def test_r3_root_in_neither_refused(self):
+        self.rec(os.path.join(self.other, "x.py"), NOW - 3600)
+        self.assertFalse(self.diff(self.repo)["ok"])
+        self.assertFalse(self.diff(os.path.join(self.tmp, "nowhere"))["ok"])
+
+
+class Demo(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.demo = sidereus("demo")
+        cls.dh = sidereus("demo_http")
+        a = 1_790_000_000
+        cls.w = cls.demo.World(anchor=a, page_build="abc123def456", now=a)
+
+    def test_r1_demo_shape(self):
+        sid = self.w.by["web"]["sid"]
+        code, out = self.dh.demo_session_changes(self.w, sid)
+        self.assertEqual(code, 200)
+        self.assertLessEqual(set(out), TOP_KEYS)
+        self.assertTrue(out["repos"])
+        for r in out["repos"]:
+            self.assertLessEqual(set(r), REPO_KEYS)
+            for f in r["files"]:
+                self.assertEqual(set(f), FILE_KEYS)
+        self.assertEqual(self.dh.demo_session_changes(self.w, SID2)[0], 404)
+        _c, fl = self.dh.demo_filehist(self.w)
+        self.assertIn(sid, fl["last_sid"])
+
+    def test_r4_demo_diff_one_path(self):
+        cwd = self.w.by["web"]["cwd"]
+        out = self.w.git_diff(cwd, "src/checkout/Form.tsx")
+        self.assertEqual(out["diff"].count("diff --git"), 1)
+        self.assertIn("src/checkout/Form.tsx", out["diff"])
+
+
+if __name__ == "__main__":
+    unittest.main()

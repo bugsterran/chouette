@@ -87,14 +87,15 @@ function ovSessCard(x){
   const rg = ovRepoGroups(x), rn = rg.length ? TV({msg: '{n} other repos', vars: {n: rg.length}}) : '';
   const nl = nowlHtml(x), al = [x.project || '', rn, st, ftx, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
   const strip = sessStrip(x), ac = typeof acctRowCls === 'function' ? acctRowCls(x) : '', at = ' data-ovcwd="' + esc(cwd) + '" data-ovsid="' + esc(x.sid || '') + '"';
-  return '<div class="ovc' + (ac ? ' ' + ac : '') + ' ovc-' + k + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
+  const on = !!x.sid && typeof OVCP === 'object' && OVCP.sid === x.sid;   // R1: the session the «Changes» pane shows
+  return '<div class="ovc' + (ac ? ' ' + ac : '') + ' ovc-' + k + (on ? ' ovsel' : '') + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
     + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
     + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac') + '<span class="ovst ovst-' + k + '"><i class="plnld plnld-' + k + '"></i>' + esc(st) + '</span>'
     + (ftx ? '<span class=ovfn title="' + esc(T('Files this session edited in the last 7 days')) + '">' + esc(ftx) + '</span>' : '')
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
-    + (br && cwd ? '<button type=button class=ovdf data-ovdiff="' + esc(cwd) + '" title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')
+    + (br && cwd && x.sid ? '<button type=button class=ovdf' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // R1: selects into the pane, as the head
     + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid); red fill on needs-you cards (63)
     + ovRepoLine(rg)
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
@@ -206,10 +207,13 @@ function ovSessHtml(live, loaded){
     : '<div class=ovsl>' + live.map(ovSessCard).join('') + '</div>';
   return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + (live.length ? ' <small>' + live.length + '</small>' : '') + '</h3>' + body + '</section>';
 }
-// Whole tab body; side column Pipelines → Structure → Security. ⚠.nopl (pipelines off) picks the grid areas without a pipe slot.
+// Whole tab body; «Changes» pane (49d) next to the sessions, side column Pipelines → Structure → Security. ⚠.nopl (pipelines off) picks the grid areas without a pipe slot.
 function ovHtml(){
   const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS), pl = !(typeof FEATS === 'object' && FEATS && FEATS.pipeline === false);
-  return '<div class=ovw>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '<div class="ovg' + (pl ? '' : ' nopl') + '">' + ovSessHtml(live, loaded)
+  const fold = typeof OVCP === 'object' && OVCP.fold;
+  // ⚠The «Changes» host stays the second child and carries data-mkeep: 08 morphKids keeps its children (49d fills them), or each poll empties it.
+  return '<div class=ovw>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '<div class="ovg' + (pl ? '' : ' nopl') + (fold ? ' ovcpf' : '') + '">' + ovSessHtml(live, loaded)
+    + '<section class=ovcp id=ovcp data-mkeep aria-label="' + esc(T('Changes', 'chip')) + '"></section>'
     + (pl ? ovPipeHtml() : '') + ovMapHtml(live) + ovSecHtml(live) + '</div></div>';
 }
 // R8 shared card height: fill the visible session column when the cards take few rows, clamped to [OV_FIT_MIN, OV_FIT_MAX].
@@ -246,11 +250,13 @@ function ovPaint(){
   if(!box) return;
   if(typeof ovFhPoll === 'function') ovFhPoll(Date.now());   // 49c: shared /api/filehist cache, at most once per OV_FH_TTL
   if(!(box.firstElementChild && box.firstElementChild.classList.contains('ovw'))) box._sh = undefined;
+  if(typeof ovcpSync === 'function') ovcpSync(ovLive(SESS));   // R2: auto-pick before the build, so the selected card is marked in this paint
   morphHtml(box, ovHtml());   // ⚠not setHtml: replacing innerHTML every 2.5 s poll dropped focus to <body> and hid open tooltips
   if(!OV.wired){ OV.wired = true; box.addEventListener('click', ovClick); ovFitWire(box); }   // one delegated listener, attached once
   const n = ovLive(SESS).length;
   if(OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed (never per poll or tick otherwise)
   ovTick(box);
+  if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget, then refill the kept (or recreated) pane host
   if(OV.tk && OV.tk.open) ovTkShow(OV.tk.k);   // R7: re-read the open popover (hcShow skips an unchanged body: no flicker)
 }
 // Elapsed refresh in place (no rebuild): now lines via 48ja nowlData, age slots via sessAgoHtml; rows resolved by the card's key.
@@ -273,11 +279,12 @@ function ovTick(box){
 }
 // 1 s tick (same cadence as 40b _cmpTick): now-line elapsed counts between polls; only while Overview shows. Guarded against a second install.
 if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(function(){ if(mainView === 'ov') try{ ovTick(); }catch(e){ softErr('ovTick', e); } }, 1000);
-// Delegated clicks: session head → its work log · subagent row → its popup (as 48j) · child CLI row → the parent's log · side cards (49b ovCardClick).
-// «Changes» and the «Repos» chips (data-ovdiff) sit inside the .ovhd click target: closest() finds them first and 49b stops them before the work popup.
+// Delegated clicks: session head and «Changes» → select into the «Changes» pane (49d) · subagent row → its popup (as 48j) · child CLI row → the parent's log
+// · pane controls (data-ovcpa/data-ovcpp) → 49d ovcpClick · side cards and «Repos» chips (49b ovCardClick; a chip opens the 35c diff window).
 function ovClick(e){
-  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovdiff]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovdiff]') : null;
   if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too
+  if(t.hasAttribute('data-ovcpa') || t.hasAttribute('data-ovcpp')){ ovcpClick(t, e); return; }
   if(t.hasAttribute('data-ovk') || t.hasAttribute('data-ovdiff')){ ovCardClick(t, e); return; }
   if(t.hasAttribute('data-pnagc')){
     if(t.dataset.pntid){ openAgent(t.dataset.pnagc, t.dataset.pntid); return; }   // same popup as a Timeline agent row (rule 1 exception: click only)
@@ -285,7 +292,8 @@ function ovClick(e){
     if(h) sessOpenRow(h.dataset.ovcwd, h.dataset.ovsid);
     return;
   }
-  sessOpenRow(t.dataset.ovcwd, t.dataset.ovsid);
+  if(t.dataset.ovsid){ ovcpSelect(t.dataset.ovsid, true); return; }   // R1: no popup; the work log moved to the pane's «Work log»
+  sessOpenRow(t.dataset.ovcwd, t.dataset.ovsid);   // a row without a sid has no changes to list
 }
 // R7 popover: one fixed element on <body> (08 hcShow, .tlhc look), so the scrolling card cannot clip it and morphHtml never rebuilds it.
 // Opens OV_TK_DELAY ms after hover or keyboard focus on a track; closes on leave, blur, Escape, or a scroll that moves the track.

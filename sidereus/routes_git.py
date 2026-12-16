@@ -7,6 +7,7 @@ from sidereus.git import BRANCH_N_DEF, _branch_ok, branch_graph, git_commit, git
 from sidereus.file_owner import wt_owners
 from sidereus.file_hist import file_detail as filehist_file, files_list as filehist_files
 from sidereus.commit_link import commit_links
+from sidereus.session_changes import session_changes
 from sidereus.routes_struct import _q1, _exc_err
 
 
@@ -50,6 +51,14 @@ class _GitRoutes:
         # ⌘K «Files»: files edited in the last 7 days (metadata only, memory read; sidereus/file_hist.py).
         try:
             code, out = filehist_files()
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": _exc_err(e)}
+        self._raw_json(code, out)
+
+    def _g_session_changes(self, u):
+        # Overview «Changes» pane list: one session's edited files with line counts, no diff text. Validation in session_changes().
+        try:
+            code, out = session_changes(_q1(parse_qs(u.query), "sid"))
         except Exception as e:
             code, out = 500, {"ok": False, "err": _exc_err(e)}
         self._raw_json(code, out)
@@ -98,7 +107,8 @@ class _GitRoutes:
         try:
             out = git_diff(cwd, (q.get("scope") or ["all"])[0],
                            (q.get("pw") or ["today"])[0], _q1(q, "view") or "", _q1(q, "new") or "",
-                           _q1(q, "sid") or "", _q1(q, "base") or "", "1" if _q1(q, "untr") == "1" else "")
+                           _q1(q, "sid") or "", _q1(q, "base") or "", "1" if _q1(q, "untr") == "1" else "",
+                           _q1(q, "path") or "")
         except Exception as e:
             out = {"ok": False, "msg": "Failed ({err})", "vars": {"err": f"{type(e).__name__}: {e}"}}
         self._raw_json(200, out)

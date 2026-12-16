@@ -374,6 +374,17 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (ov && ov.h.some(v => v < 152 || v > 320)) issues.push('overview card height outside 152-320: ' + ov.h[0]);
       if (ov && ov.path > 18) issues.push('overview path line wraps: ' + ov.path + 'px');
       if (ov && ov.s1 > 24) issues.push('overview header line wraps: ' + ov.s1 + 'px');
+      // «Changes» pane (49d, R1/R2/R5): docked right of the sessions at 1920, a row under them below 1600; auto-selected, no click.
+      const cp = await ev(`(() => { const p = document.querySelector('.ovw .ovcp'), s = document.querySelector('.ovw .ovses');
+        if (!p || !s) return null; const a = p.getBoundingClientRect(), b = s.getBoundingClientRect();
+        return { left: a.left, top: a.top, sr: b.right, sb: b.bottom }; })()`);
+      if (!cp) issues.push('overview «Changes» pane (#ovcp) missing');
+      else if (width >= 1600 && cp.left < cp.sr - 1) issues.push('overview «Changes» pane overlaps the sessions at ' + width);
+      else if (width < 1600 && cp.top < cp.sb - 1) issues.push('overview «Changes» pane is not below the sessions at ' + width);
+      if (cp && width >= 1600) {
+        const shown = await until(async () => await ev(`!!(document.querySelector('.ovcp .ovcpi') && document.querySelector('#ovcpb table.sbs'))`), 6000, tag + ' changes pane').catch(() => false);
+        if (!shown) issues.push('overview «Changes» pane shows no file list + diff without a click');
+      }
     }
     await shot('tab-' + k);
     await tabWalk(k);

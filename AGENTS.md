@@ -2,7 +2,7 @@
 
 Session control screen. `http://127.0.0.1:8799` · started by launchd `io.sidereus.viewer` (label = `<launchd_label_prefix>.viewer`; `python3 mailbox_config.py --label viewer` prints it).
 **`chat_server.py` = entry point** (~320 lines: `Handler` core (send · guards · dispatch) · `main()` — route bodies are `sidereus/routes_get.py`·`routes_post.py`, `state()` is `sidereus/state.py`, PAGE assembly is `sidereus/page.py`) · **Python body is `sidereus/<domain>.py`**
-(200 modules · order and ownership rules in `refactor/STAGE3.md`) · ⚠each global is owned by **one module only** — don't reassign another module's name, fix it in the owning module · **the screen is `web/`** — `index.html` (skeleton, `@@INCLUDE file@@` placeholders) +
+(201 modules · order and ownership rules in `refactor/STAGE3.md`) · ⚠each global is owned by **one module only** — don't reassign another module's name, fix it in the owning module · **the screen is `web/`** — `index.html` (skeleton, `@@INCLUDE file@@` placeholders) +
 `app-head.js` · `css/NN-*.css` · `js/NN-*.js` (per feature, `@@INCLUDE js/*.js@@` = concatenated in name order · NN is the order).
 The server reads them at import and assembles an **inline PAGE with the same bytes** as before (`_load_page`). Feature ↔ file map: `docs/dev/FILEMAP.md` (was the web/ file map section of `VIEWER-HANDOVER.md`).
 ⚠Split JS files **only at top-level statement boundaries** (each file passes `node --check` on its own) · removing/adding a trailing newline changes the PAGE bytes.
@@ -42,6 +42,7 @@ stderr    viewer.err                # ★append-only — old lines are fossils
    - The only exception = the **work-log popup** (`sidereus/work.py` `session_work`·`agent_work`·`ext_work_log` (pi only, the session file under `plat_pi.root()/sessions`), opens on click only · same allow-list as diff; owner-approved).
      ⚠Do not widen this exception to lists, timeline, cards or MCP.
    - The «now» line (`sidereus/now_marks.py`, hook `hooks/now_mark.py`, `DATA_DIR/nowmark/`) shows the tool name, the Edit/Write/Read file path and the Bash `description` (≤80 chars, a one-line label like the Agent description) — never the command or any other tool input. Owner-approved.
+   - Overview «Changes» pane (`web/js/49d-overview-changes.js`; list GET `/api/session/changes` = paths + line counts only; body via `/api/git/diff`) may show the git diff of files the selected session edited, auto-selected without a click. A git diff is repo content, not conversation content; no message bodies or tool input. Owner-approved.
    - `hook_additional_context` records (hook output injected into a session): byte length only (`toolidx` `hsz` → a hook row's «Load» in Tools), never the text — not in the index, the cache or any response. Owner-approved.
    - The Stop hook (`hooks/mailbox_stop.py` `record_win`) stores `context_window_size` only (integer, per main session, `DATA_DIR/ctxwin/<sid>.json` = sid · size · time), never `last_assistant_message`, tool input or model. Owner-approved.
 2. **`HOME` is `~/.mailbox-mcp`** (`DATA_DIR`, `sidereus/config.py:9`), not the user's home. Check it every time you build a path.

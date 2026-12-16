@@ -117,6 +117,7 @@ function morphKids(o, n){
     for(const at of Array.from(a.attributes))
       if(!b.hasAttribute(at.name) && !(kb && MORPH_KEEP[at.name])) a.removeAttribute(at.name);
     if(a.tagName === 'INPUT' && a.checked !== b.defaultChecked) a.checked = b.defaultChecked;
+    if(a.hasAttribute('data-mkeep') && b.hasAttribute('data-mkeep')) continue;   // ⚠host filled by its own painter (49d #ovcp): keep its children, or each poll empties it
     morphKids(a, b);
   }
   for(let i = ok.length - 1; i >= nk.length; i--) o.removeChild(ok[i]);

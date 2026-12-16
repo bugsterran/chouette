@@ -162,11 +162,15 @@ class _WorldGit:
                 " import { money } from './money';\n \n-// old total\n-const round = (n) => n;\n+%s\n+%s\n+%s\n"
                 " export default round;\n" % (path, path, path, path, new[0], new[1], new[2]))
 
-    def git_diff(self, cwd):
-        """Demo `GET /api/git/diff` (patch view): review files of the session at `cwd`, same keys as git_view.git_diff."""
+    def git_diff(self, cwd, path=""):
+        """Demo `GET /api/git/diff` (patch view): review files of the session at `cwd`, same keys as git_view.git_diff.
+        `path` = one file only (Overview «Changes» pane)."""
         k = next((k for k in self._REVIEW if self.by[k]["cwd"] == cwd), "")
         body = "".join(self._patch(st, p) for st, p, _a, _d, _rv in self._REVIEW.get(k, []))
-        if not k:   # ⚠no review entry: patch the rail's uncommitted files, else the «Uncommitted N files» chip opened an empty diff
+        if path:
+            st = next((x[0] for x in self._REVIEW.get(k, []) if x[1] == path), "M")
+            body = self._patch("A" if st == "A" else "M", path)
+        elif not k:   # ⚠no review entry: patch the rail's uncommitted files, else the «Uncommitted N files» chip opened an empty diff
             body = "".join(self._patch("A" if rec[0] == "A" else "M", rec[1]) for rec in self._RAIL_FILES.get(self._rail_key(cwd), []))
         return {"ok": True, "cwd": cwd, "scope": "Working tree (uncommitted)", "scopeBase": "", "scopeKey": "work", "hasUp": False, "stat": "",
                 "diff": body, "cutBytes": 0, "unpushed": [], "pushed": [], "pushedAll": 0, "pushedWin": "today"}

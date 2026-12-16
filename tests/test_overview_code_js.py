@@ -16,6 +16,7 @@ function fhLoad(force){ FHCALLS++; return Promise.resolve(); }
 function loadDiff(cwd){ CALLS.push(['loadDiff', cwd]); }
 function sessOpenRow(cwd, sid){ CALLS.push(['sessOpenRow', cwd, sid]); }
 function openAgent(){ CALLS.push(['openAgent']); }
+function ovcpSelect(sid, pin){ CALLS.push(['ovcpSelect', sid, pin]); }
 """
 # ⚠The PRE stub tlStateDot returns an unclosed <D> tag; the FAKE_DOM tests swap in a closed one so the parsed tree has the real nesting.
 DOT = "function tlStateDot(it){ return '<i class=dot></i>'; }\n"
@@ -137,13 +138,13 @@ class OverviewCode(unittest.TestCase):
     def test_codechg_r6_changes_button_only_with_branch(self):
         h = cards([sess(1, branch="dev"), sess(2), sess(3, branch="HEAD"), sess(4, branch="dev", cwd="")])
         c1 = card(h, "s01")
-        self.assertIn('<button type=button class=ovdf data-ovdiff="/w/p01" title="Open this session\'s changed files">Changes</button></span>', c1)
+        self.assertIn('<button type=button class=ovdf data-ovcwd="/w/p01" data-ovsid="s01" title="Open this session\'s changed files">Changes</button></span>', c1)   # R1: selects, no data-ovdiff
         head = re.search(r"<button type=button class=ovsh.*?</button>", c1, re.S).group(0)
         self.assertEqual(head.count("<button"), 1)                 # no nested buttons: «Changes» sits outside the head button
         for sid in ("s02", "s03", "s04"):
             self.assertNotIn("ovdf", card(h, sid), sid)
 
-    def test_codechg_r6_click_opens_diff_not_work_popup(self):
+    def test_codechg_r6_click_selects_not_work_popup(self):
         out = run(H2 + FAKE_DOM + DOT + "var mainView = 'ov'; FEED = El('main'); SESS = " + js([sess(1, branch="dev", cwd="/w/app")]) + "; ovPaint(); CALLS = [];"
                   " const el = find(FEED, 'ovdf'), hd = find(FEED, 'ovhd'), wrap = n => ({dataset: {ovdiff: n._a['data-ovdiff'], ovcwd: n._a['data-ovcwd'], ovsid: n._a['data-ovsid']},"
                   " hasAttribute: k => k in n._a}); let STOP = 0;"
@@ -151,9 +152,9 @@ class OverviewCode(unittest.TestCase):
                   " ovClick({target: {closest: q => wrap(hd)}, stopPropagation(){ STOP++; }});"
                   " console.log(JSON.stringify([a, CALLS, STOP]));")
         diff, head, stop = out
-        self.assertEqual(diff, [["loadDiff", "/w/app"]])           # no sessOpenRow: the work popup stays closed
-        self.assertEqual(stop, 1)
-        self.assertEqual(head, [["sessOpenRow", "/w/app", "s01"]])  # the rest of the head still opens the work log
+        self.assertEqual(diff, [["ovcpSelect", "s01", True]])       # R1: «Changes» selects into the pane; no loadDiff, no work popup
+        self.assertEqual(stop, 0)
+        self.assertEqual(head, [["ovcpSelect", "s01", True]])       # R1: the head selects too (work log = the pane's «Work log»)
 
     # R7 ──────────────────────────────────────────────────────────────────────
     DEFS = "VISIT_DEFS['/w/p01'] = {at: 1, map: {chg: ['Design', 'Implement', 'Verify']}};"
@@ -327,8 +328,8 @@ ovFit(BOX); const a = PROPS['--ovfit']; SL.children.length = 12; ovFit(BOX); con
             self.assertNotIn(name, js_src + CSS, name)
         for areas in re.findall(r"grid-template-areas:([^;}]+)", CSS):
             self.assertNotRegex(areas, r"\bcode\b", areas)
-        m1440 = re.search(r"@media \(max-width:1599px\)\{(.*)", CSS).group(1)
-        self.assertNotIn("grid-template-areas", m1440)                       # 1440 keeps the 1920 areas with a narrower column
+        m1440 = re.search(r"@media \(max-width:1599px\)\{(.*?)\n\}", CSS, re.S).group(1)
+        self.assertIn('"chg chg"', m1440)                                    # R5: 1440 adds only the «Changes» row under the sessions
         h = cards([sess(1)], fhl(by_sid={"s01": 1}))
         self.assertNotIn("ovcode", h)
         self.assertNotIn("Code changes", h)

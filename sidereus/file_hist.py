@@ -17,7 +17,7 @@ import sys
 import threading
 import time
 
-from sidereus import boot_queue, plat_pi   # module access: tests patch `plat_pi.root`
+from sidereus import boot_queue, git_view, plat_pi   # module access: tests patch `plat_pi.root`
 from sidereus.config import DATA_DIR
 from sidereus.redact import redact
 from sidereus.warn import warn_once
@@ -423,13 +423,56 @@ def _who_dict(r):
     return {"sid": s, "sid8": _sid8(s), "aid": a, "agent": "" if a == FO_MAIN else g, "desc": "" if a == FO_MAIN else redact(d)}
 
 
-def files_list(now=None):
-    """(200, {ok, partial, files: [{p, rel, repo, proj, t, n}] newest first, cut?, by_sid: {sid: distinct files}}) — last 7 days.
-    ⚠by_sid counts every in-window record before the FH_LIST_MAX cut (a cut must not lower a session's count)."""
+def sid_files(sid, now=None):
+    """({abs path: newest edit t}, partial, oldest edit t | 0) of one session (main + its subagents) in the 7-day window."""
+    now = time.time() if now is None else now
+    _ensure_loaded(now)
+    cut, out, first = now - FH_KEEP_S, {}, 0
+    if not isinstance(sid, str) or not sid:
+        return out, _FH["partial"], first
+    with _FH_LOCK:
+        for p, lst in _FH["by_p"].items():
+            for r in lst:
+                if r[1] == sid and r[0] >= cut:
+                    if r[0] > out.get(p, 0):
+                        out[p] = r[0]
+                    if not first or r[0] < first:
+                        first = r[0]
+        partial = _FH["partial"]
+    return out, partial, first
+
+
+def recorded_roots(now=None):
+    """Git roots (raw and realpath) of every path with an edit record in the 7-day window — the one rule for which
+    repos an ended session's diff may open (session_changes and git_view.git_diff both read it)."""
     now = time.time() if now is None else now
     _ensure_loaded(now)
     cut = now - FH_KEEP_S
-    by_sid = {}
+    with _FH_LOCK:
+        paths = [p for p, lst in _FH["by_p"].items() if any(r[0] >= cut for r in lst)]
+    memo, out = {}, set()
+    for p in paths:
+        d = os.path.dirname(p)
+        if d not in memo:
+            memo[d] = _git_root(d)
+        repo = memo[d]
+        if repo and p.startswith(repo.rstrip(os.sep) + os.sep):   # same root rule as _where, without _proj_name
+            out.add(repo)
+            out.add(os.path.realpath(repo))
+    return out
+
+
+git_view.set_recorded_source(recorded_roots)
+
+
+def files_list(now=None):
+    """(200, {ok, partial, files: [{p, rel, repo, proj, t, n}] newest first, cut?, by_sid: {sid: distinct files},
+    last_sid: {sid: newest edit t}}) — last 7 days.
+    ⚠by_sid and last_sid count every in-window record before the FH_LIST_MAX cut (a cut must not lower a session's count)."""
+    now = time.time() if now is None else now
+    _ensure_loaded(now)
+    cut = now - FH_KEEP_S
+    by_sid, last_sid = {}, {}
     with _FH_LOCK:
         rows = []
         for p, lst in _FH["by_p"].items():
@@ -438,9 +481,12 @@ def files_list(now=None):
                 rows.append((max(r[0] for r in win), len(win), p))
                 for sid in {r[1] for r in win if r[1]}:
                     by_sid[sid] = by_sid.get(sid, 0) + 1
+                for r in win:
+                    if r[1] and r[0] > last_sid.get(r[1], 0):
+                        last_sid[r[1]] = r[0]
         partial = _FH["partial"]
     rows.sort(key=lambda x: (-x[0], x[2]))
-    out = {"ok": True, "partial": partial, "files": [], "by_sid": by_sid}
+    out = {"ok": True, "partial": partial, "files": [], "by_sid": by_sid, "last_sid": last_sid}
     if len(rows) > FH_LIST_MAX:
         out["cut"] = len(rows) - FH_LIST_MAX
         rows = rows[:FH_LIST_MAX]
