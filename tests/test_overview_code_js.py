@@ -328,8 +328,8 @@ ovFit(BOX); const a = PROPS['--ovfit']; SL.children.length = 12; ovFit(BOX); con
             self.assertNotIn(name, js_src + CSS, name)
         for areas in re.findall(r"grid-template-areas:([^;}]+)", CSS):
             self.assertNotRegex(areas, r"\bcode\b", areas)
-        m1440 = re.search(r"@media \(max-width:1599px\)\{(.*?)\n\}", CSS, re.S).group(1)
-        self.assertIn('"chg chg"', m1440)                                    # R5: 1440 adds only the «Changes» row under the sessions
+        m1440 = re.search(r"@media \(max-width:1599px\)\{(.*)", CSS).group(1)
+        self.assertNotIn("grid-template-areas", m1440)                       # 1440 keeps the 1920 areas with a narrower column
         h = cards([sess(1)], fhl(by_sid={"s01": 1}))
         self.assertNotIn("ovcode", h)
         self.assertNotIn("Code changes", h)

@@ -374,20 +374,39 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (ov && ov.h.some(v => v < 152 || v > 320)) issues.push('overview card height outside 152-320: ' + ov.h[0]);
       if (ov && ov.path > 18) issues.push('overview path line wraps: ' + ov.path + 'px');
       if (ov && ov.s1 > 24) issues.push('overview header line wraps: ' + ov.s1 + 'px');
-      // «Changes» pane (49d, R1/R2/R5): docked right of the sessions at 1920, a row under them below 1600; auto-selected, no click.
-      const cp = await ev(`(() => { const p = document.querySelector('.ovw .ovcp'), s = document.querySelector('.ovw .ovses');
-        if (!p || !s) return null; const a = p.getBoundingClientRect(), b = s.getBoundingClientRect();
-        return { left: a.left, top: a.top, sr: b.right, sb: b.bottom }; })()`);
-      if (!cp) issues.push('overview «Changes» pane (#ovcp) missing');
-      else if (width >= 1600 && cp.left < cp.sr - 1) issues.push('overview «Changes» pane overlaps the sessions at ' + width);
-      else if (width < 1600 && cp.top < cp.sb - 1) issues.push('overview «Changes» pane is not below the sessions at ' + width);
-      if (cp && width >= 1600) {
-        const shown = await until(async () => await ev(`!!(document.querySelector('.ovcp .ovcpi') && document.querySelector('#ovcpb table.sbs'))`), 6000, tag + ' changes pane').catch(() => false);
-        if (!shown) issues.push('overview «Changes» pane shows no file list + diff without a click');
-      }
+      // «Changes» layer (49d, R1/R2): closed until clicked; the card grid is the one without it (sessions run up to the side column,
+      // or the full width under 1280); the opener sits at the right end of the KPI row, no taller than the strip.
+      const cp = await ev(`(() => { const r = e => e && e.getBoundingClientRect(), g = r(document.querySelector('.ovw .ovg')), s = r(document.querySelector('.ovw .ovses'));
+        const side = r(document.querySelector('.ovw .ovpipe, .ovw .ovmapc')), o = r(document.querySelector('.ovw .ovkr .ovcpo')), kr = r(document.querySelector('.ovw .ovkr')), k = r(document.querySelector('.ovw .ovkr .ovk'));
+        const p = document.querySelector('.ovw .ovcp'), cw = [...document.querySelectorAll('.ovw .ovsl > .ovc')].map(e => Math.round(e.getBoundingClientRect().width));
+        return { g: g && [g.left, g.right], s: s && [s.left, s.right], side: side && side.left, o: o && [o.right, o.top, o.height], kr: kr && kr.right, k: k && [k.top, k.height],
+          host: !!p, shown: !!(p && p.getClientRects().length), cw }; })()`);
+      if (!cp.host) issues.push('overview «Changes» layer (#ovcp) missing');
+      if (cp.shown) issues.push('overview «Changes» layer is open without a click');
+      if (cp.g && cp.s && width >= 1280 && cp.side != null && Math.abs(cp.side - cp.s[1] - 12) > 1) issues.push('overview sessions do not reach the side column at ' + width + ': ' + cp.s[1] + ' vs ' + cp.side);
+      if (cp.g && cp.s && width < 1280 && Math.abs(cp.g[1] - cp.s[1]) > 1) issues.push('overview sessions are not full width at ' + width);
+      if (cp.cw.length && Math.max(...cp.cw) - Math.min(...cp.cw) > 1) issues.push('overview cards differ in width: ' + [...new Set(cp.cw)].join('/'));
+      if (!cp.o) issues.push('overview «Changes» opener missing from the KPI row');
+      else if (Math.abs(cp.o[0] - cp.kr) > 1 || Math.abs(cp.o[1] - cp.k[0]) > 1 || cp.o[2] > cp.k[1] + 1) issues.push('overview «Changes» opener is not at the top-right of the KPI row');
     }
     await shot('tab-' + k);
     await tabWalk(k);
+    // R2 at 1920: the opener opens the layer over the cards (≈75% wide, under the header) with the file list left of the diff; Esc closes it.
+    if (k === 'ov' && width >= 1600) {
+      await ev(`(document.querySelector('.ovw .ovcpo').click(), 1)`);
+      const shown = await until(async () => await ev(`!!(document.querySelector('.ovcp.on .ovcpi') && document.querySelector('#ovcpb table.sbs'))`), 6000, tag + ' changes layer').catch(() => false);
+      if (!shown) issues.push('overview «Changes» layer shows no file list + diff after a click');
+      const ly = await ev(`(() => { const p = document.querySelector('.ovw .ovcp').getBoundingClientRect(), l = document.querySelector('.ovcp .ovcpl').getBoundingClientRect(),
+        b = document.querySelector('#ovcpb').getBoundingClientRect(), h = document.querySelector('body > header').getBoundingClientRect();
+        return { r: p.width / innerWidth, right: innerWidth - p.right, top: p.top - h.bottom, bottom: innerHeight - p.bottom, side: l.right <= b.left + 1 && l.width > 0 && b.width > l.width }; })()`);
+      if (Math.abs(ly.r - 0.75) > 0.02) issues.push('overview «Changes» layer width ' + Math.round(ly.r * 100) + '% of the viewport (expected ≈75%)');
+      if (Math.abs(ly.right) > 1 || Math.abs(ly.top) > 1 || Math.abs(ly.bottom) > 1) issues.push('overview «Changes» layer is not docked right under the header');
+      if (!ly.side) issues.push('overview «Changes» layer: file list is not left of the diff');
+      await shot('tab-ov-changes');
+      await ev(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), 1`);
+      const closed = await until(async () => await ev(`!document.querySelector('.ovw .ovcp').getClientRects().length`), 3000, tag + ' changes layer esc').catch(() => false);
+      if (!closed) issues.push('overview «Changes» layer does not close on Esc');
+    }
   }
   // Attention lists live outside #feed (session drawer #attn, rail #rattnl); without their own regions a dropped item went unseen.
   // Read after the tab walk: right after first render the attention poll has not painted them yet.

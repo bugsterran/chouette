@@ -263,11 +263,11 @@ class Overview(unittest.TestCase):
         css = _css()
         for dead in (".ovneed", ".ovar", ".ovtone", ".ovwhy", ".ovmore", '"need'):
             self.assertNotIn(dead, css)
-        self.assertIn('grid-template-areas:"ses chg pipe" "ses chg map" "ses chg sec" "ses chg ."', css)   # 1920: «Changes» pane (R5) between
-        self.assertIn('grid-template-areas:"ses pipe" "ses map" "ses sec" "ses ." "chg chg"', css)  # 1440: pane row under the sessions
-        self.assertIn('grid-template-areas:"ses ses ses" "chg chg chg" "pipe map sec"', css)       # 1100: one row of 3
-        self.assertIn('grid-template-areas:"ses" "chg" "pipe" "map" "sec"', css)                   # 900: stacked
-        for areas in ('"ses chg map" "ses chg sec" "ses chg ."', '"ses map" "ses sec" "ses ." "chg chg"', '"ses ses" "chg chg" "map sec"', '"ses" "chg" "map" "sec"'):   # .nopl at each breakpoint
+        self.assertIn('grid-template-areas:"ses pipe" "ses map" "ses sec" "ses ."', css)            # 1920/1440 (the «Changes» layer takes no area)
+        self.assertIn('grid-template-areas:"ses ses ses" "pipe map sec"', css)                     # 1100: one row of 3
+        self.assertIn('grid-template-areas:"ses" "pipe" "map" "sec"', css)                         # 900: stacked
+        self.assertNotIn("chg", css)
+        for areas in ('"ses map" "ses sec" "ses ."', '"ses ses" "map sec"', '"ses" "map" "sec"'):   # .nopl at each breakpoint
             self.assertRegex(css, r'\.ovg\.nopl\{[^}]*grid-template-areas:' + re.escape(areas))
         for keep in (".ovago{", ".ovunk{"):                                                         # ovSecRow / ovMapRow use them
             self.assertIn(keep, css)
@@ -310,7 +310,7 @@ class Overview(unittest.TestCase):
         out = run(H + "function ovcpSelect(s, p){ CALLS.push(['ovcpSelect', s, p]); } let Q = ''; ovClick({target: {closest: q => { Q = q; return " + tb + "; }}});"
                   " const a = CALLS.slice(); ovClick({target: {closest: q => (" + hit + ")}});"
                   " console.log(JSON.stringify([a, CALLS, Q.indexOf('.ovw [data-term]') >= 0]));")
-        self.assertEqual(out, [[], [["ovcpSelect", "s1", True]], True])                # R1: head click selects into the «Changes» pane
+        self.assertEqual(out, [[], [["ovcpSelect", "s1", True]], True])                # R2: head click opens the «Changes» layer on its session
         src = _file("88d-term.js")
         lis = re.search(r"document\.addEventListener\('click', e => \{\n(.*?)\n\}, true\);", src, re.S)   # capture phase
         self.assertIsNotNone(lis)

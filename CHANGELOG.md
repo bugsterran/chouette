@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- «Overview» «Changes» pane: the selected session's changed files and the diff of one file, docked beside the session cards with no popup. It opens on a session that changed files, keeps files edited then restored («No net change») and sessions that ended within 7 days, and supports line comments. A session card click now selects into the pane; the work log moved to the pane's «Work log» button.
+- «Overview» «Changes» layer: a session's changed files and the diff of one file, opened from the «Changes · project · N files» button at the top right (or a session card) over the cards, which keep their full width. It lists files edited then restored («No net change») and sessions that ended within 7 days, labels sessions by project, To-do task and time, and supports line comments. A session card click now opens the layer; the work log moved to its «Work log» button.
 
 ## [0.27.0] - 2026-12-16
 

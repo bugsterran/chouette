@@ -87,7 +87,7 @@ function ovSessCard(x){
   const rg = ovRepoGroups(x), rn = rg.length ? TV({msg: '{n} other repos', vars: {n: rg.length}}) : '';
   const nl = nowlHtml(x), al = [x.project || '', rn, st, ftx, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
   const strip = sessStrip(x), ac = typeof acctRowCls === 'function' ? acctRowCls(x) : '', at = ' data-ovcwd="' + esc(cwd) + '" data-ovsid="' + esc(x.sid || '') + '"';
-  const on = !!x.sid && typeof OVCP === 'object' && OVCP.sid === x.sid;   // R1: the session the «Changes» pane shows
+  const on = !!x.sid && typeof OVCP === 'object' && OVCP.sid === x.sid;   // the session the «Changes» opener and layer show
   return '<div class="ovc' + (ac ? ' ' + ac : '') + ' ovc-' + k + (on ? ' ovsel' : '') + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
     + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
     + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac') + '<span class="ovst ovst-' + k + '"><i class="plnld plnld-' + k + '"></i>' + esc(st) + '</span>'
@@ -95,7 +95,7 @@ function ovSessCard(x){
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
-    + (br && cwd && x.sid ? '<button type=button class=ovdf' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // R1: selects into the pane, as the head
+    + (br && cwd && x.sid ? '<button type=button class=ovdf' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // opens the «Changes» layer, as the head
     + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid); red fill on needs-you cards (63)
     + ovRepoLine(rg)
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
@@ -207,14 +207,17 @@ function ovSessHtml(live, loaded){
     : '<div class=ovsl>' + live.map(ovSessCard).join('') + '</div>';
   return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + (live.length ? ' <small>' + live.length + '</small>' : '') + '</h3>' + body + '</section>';
 }
-// Whole tab body; «Changes» pane (49d) next to the sessions, side column Pipelines → Structure → Security. ⚠.nopl (pipelines off) picks the grid areas without a pipe slot.
+// Whole tab body: KPI row with the «Changes» opener at its right end (49d), sessions + side column Pipelines → Structure → Security,
+// then the «Changes» layer host. ⚠.nopl (pipelines off) picks the grid areas without a pipe slot.
 function ovHtml(){
   const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS), pl = !(typeof FEATS === 'object' && FEATS && FEATS.pipeline === false);
-  const fold = typeof OVCP === 'object' && OVCP.fold;
-  // ⚠The «Changes» host stays the second child and carries data-mkeep: 08 morphKids keeps its children (49d fills them), or each poll empties it.
-  return '<div class=ovw>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '<div class="ovg' + (pl ? '' : ' nopl') + (fold ? ' ovcpf' : '') + '">' + ovSessHtml(live, loaded)
-    + '<section class=ovcp id=ovcp data-mkeep aria-label="' + esc(T('Changes', 'chip')) + '"></section>'
-    + (pl ? ovPipeHtml() : '') + ovMapHtml(live) + ovSecHtml(live) + '</div></div>';
+  const cp = typeof OVCP === 'object', open = cp && OVCP.open;
+  // ⚠The layer host is the last child and carries data-mkeep: 08 morphKids keeps its children (49d fills them), or each poll empties it.
+  //   Open state lives in this markup (class + hidden): morph syncs host attributes from it every poll.
+  return '<div class=ovw><div class=ovkr>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + (cp ? ovcpOpenerHtml() : '') + '</div>'
+    + '<div class="ovg' + (pl ? '' : ' nopl') + '">' + ovSessHtml(live, loaded) + (pl ? ovPipeHtml() : '') + ovMapHtml(live) + ovSecHtml(live) + '</div>'
+    + (cp ? '<section class="ovcp' + (open ? ' on' : '') + '" id=ovcp data-mkeep role=dialog aria-modal=false tabindex=-1 aria-label="' + esc(T('Changes', 'chip')) + '"' + (open ? '' : ' hidden') + '></section>' : '')
+    + '</div>';
 }
 // R8 shared card height: fill the visible session column when the cards take few rows, clamped to [OV_FIT_MIN, OV_FIT_MAX].
 // ⚠OV_FIT_MIN = the CSS fallback in .ovw{--ovch:var(--ovfit,152px)}. Many rows stay at the minimum and the page scrolls.
@@ -245,7 +248,7 @@ function ovFitWire(box){
 // Paint into #feed (poll + tab switch) by morphHtml: a changed poll (ctx %, session:Nm, state) patches nodes in place, so focus and tooltips survive; ovTick then refreshes ages.
 // ⚠Other tabs write feed.innerHTML without clearing _sh: drop it when #feed no longer holds the overview (morphHtml then writes innerHTML once).
 function ovPaint(){
-  if(typeof mainView !== 'undefined' && mainView !== 'ov'){ if(OV.tk) ovTkHide(true); OV.fitN = -1; return; }   // R8: refit on return (resized meanwhile)
+  if(typeof mainView !== 'undefined' && mainView !== 'ov'){ if(OV.tk) ovTkHide(true); OV.fitN = -1; if(typeof OVCP === 'object') OVCP.open = false; return; }   // R8: refit on return · the «Changes» layer opens only on a click
   const box = document.getElementById('feed');
   if(!box) return;
   if(typeof ovFhPoll === 'function') ovFhPoll(Date.now());   // 49c: shared /api/filehist cache, at most once per OV_FH_TTL
@@ -256,7 +259,7 @@ function ovPaint(){
   const n = ovLive(SESS).length;
   if(OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed (never per poll or tick otherwise)
   ovTick(box);
-  if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget, then refill the kept (or recreated) pane host
+  if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget (open layer only), then refill the kept (or recreated) host
   if(OV.tk && OV.tk.open) ovTkShow(OV.tk.k);   // R7: re-read the open popover (hcShow skips an unchanged body: no flicker)
 }
 // Elapsed refresh in place (no rebuild): now lines via 48ja nowlData, age slots via sessAgoHtml; rows resolved by the card's key.
@@ -279,8 +282,8 @@ function ovTick(box){
 }
 // 1 s tick (same cadence as 40b _cmpTick): now-line elapsed counts between polls; only while Overview shows. Guarded against a second install.
 if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(function(){ if(mainView === 'ov') try{ ovTick(); }catch(e){ softErr('ovTick', e); } }, 1000);
-// Delegated clicks: session head and «Changes» → select into the «Changes» pane (49d) · subagent row → its popup (as 48j) · child CLI row → the parent's log
-// · pane controls (data-ovcpa/data-ovcpp) → 49d ovcpClick · side cards and «Repos» chips (49b ovCardClick; a chip opens the 35c diff window).
+// Delegated clicks: session head and «Changes» → select the session and open the «Changes» layer (49d) · subagent row → its popup (as 48j) · child CLI row → the parent's log
+// · layer controls and its opener (data-ovcpa/data-ovcpp) → 49d ovcpClick · side cards and «Repos» chips (49b ovCardClick; a chip opens the 35c diff window).
 function ovClick(e){
   const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovdiff]') : null;
   if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too
@@ -292,7 +295,7 @@ function ovClick(e){
     if(h) sessOpenRow(h.dataset.ovcwd, h.dataset.ovsid);
     return;
   }
-  if(t.dataset.ovsid){ ovcpSelect(t.dataset.ovsid, true); return; }   // R1: no popup; the work log moved to the pane's «Work log»
+  if(t.dataset.ovsid){ ovcpSelect(t.dataset.ovsid, true, t); return; }   // R2: opens the «Changes» layer; the work log is its «Work log» button
   sessOpenRow(t.dataset.ovcwd, t.dataset.ovsid);   // a row without a sid has no changes to list
 }
 // R7 popover: one fixed element on <body> (08 hcShow, .tlhc look), so the scrolling card cannot clip it and morphHtml never rebuilds it.

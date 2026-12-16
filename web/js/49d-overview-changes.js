@@ -1,17 +1,21 @@
-// «Overview» «Changes» pane (#ovcp, R1-R5): one session's changed files (GET /api/session/changes) and one file's diff in place.
+// «Overview» «Changes» layer (#ovcp): one session's changed files (GET /api/session/changes) and one file's diff, over the cards from the right.
+// Opens only on a click (top-right opener · card head · card «Changes»); Esc, an outside click and «Close» shut it, focus goes back to the opener.
 // ⚠The body goes through the 30-diff renderers (splitDiff · diffHtml · sbsHtml), never diffBody (bound to the popup globals diffPick/sbsOn/...)
 //   and never the 35c document-handler classes (.dfi[data-fi] .dwsbs .dwfull .dgrip .dfc .dscb .dtb [data-dnav]): they call diffShow on the main page.
 // ⚠Rule 1: the list is metadata (path · +a −d); the body is the owner-approved git diff of the session's repo, shown in this pane only.
 // ⚠Non-goal: file level only. A file another session also edited shows its whole diff against the base, other sessions' lines included.
-const OVCP_TTL = 15, OVCP_WMIN = 360, OVCP_WMAX = 1000, OVCP_WDEF = 560, OVCP_STEP = 24, OVCP_OPT_MAX = 40;
-function ovcpW(v){ const n = Math.round(+v); return Number.isFinite(n) && n > 0 ? Math.max(OVCP_WMIN, Math.min(OVCP_WMAX, n)) : OVCP_WDEF; }
-// sid: chosen session ('' = none yet) · pin: chosen by a person · seq/bseq: drop late list/body replies · d: last list reply · at: its fetch time (ms)
+// Width: 0 = the CSS default (75vw); a dragged width is clamped here and again by CSS to the viewport minus 48px.
+const OVCP_TTL = 15, OVCP_WMIN = 640, OVCP_WMAX = 3840, OVCP_STEP = 24, OVCP_OPT_MAX = 40;
+function ovcpW(v){ const n = Math.round(+v); return Number.isFinite(n) && n > 0 ? Math.max(OVCP_WMIN, Math.min(OVCP_WMAX, n)) : 0; }
+// open: layer shown (never persisted) · ret: element focus returns to · sid: chosen session ('' = none yet) · pin: chosen by a person · seq/bseq: drop late list/body replies · d: last list reply · at: its fetch time (ms)
 // pick {root, rel}: shown file · raw {k, d}: last body reply · want: body key in flight · body {key, pk, html}: what #ovcpb holds.
-const OVCP = { sid: '', pin: false, seq: 0, d: null, at: 0, busy: false, err: false, pick: null, raw: null, want: '', bseq: 0, body: null,
-  fold: lsGet('sidereus.ovcp.fold', '0') === '1', w: ovcpW(lsGet('sidereus.ovcp.w', '')), sbs: lsGet('sidereus.ovcp.sbs', '0') === '1' };
+const OVCP = { open: false, ret: null, sid: '', pin: false, seq: 0, d: null, at: 0, busy: false, err: false, pick: null, raw: null, want: '', bseq: 0, body: null,
+  w: ovcpW(lsGet('sidereus.ovcp.w', '')), sbs: lsGet('sidereus.ovcp.sbs', '0') === '1' };
 const ovcpOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
-// 40e FHL.last_sid {sid: newest edit t} (7-day window); unknown = {} (never read as «no edits»: the pick just waits).
-function ovcpLast(){ const f = typeof FHL !== 'undefined' ? FHL : null; return f && f.ok && f.last_sid && typeof f.last_sid === 'object' ? f.last_sid : {}; }
+// 40e FHL.last_sid {sid: newest edit t} and sid_meta {sid: {proj, n, top, todo?}} (7-day window); unknown = {} (never read as «no edits»).
+function ovcpFh(k){ const f = typeof FHL !== 'undefined' ? FHL : null; return f && f.ok && f[k] && typeof f[k] === 'object' ? f[k] : {}; }
+function ovcpLast(){ return ovcpFh('last_sid'); }
+function ovcpMeta(sid){ const m = ovcpFh('sid_meta'); return ovcpOwn(m, sid) && m[sid] && typeof m[sid] === 'object' ? m[sid] : null; }
 // R2 pure pick, only sessions with file-history edits (a pick with nothing to show is useless): live sessions that need a person
 // (attention order, then «Needs you» cards), then the live sid with the newest edit, then the newest ended one. '' = empty-state line.
 function ovcpPick(live, attnRows, lastSid){
@@ -22,7 +26,8 @@ function ovcpPick(live, attnRows, lastSid){
   const newest = ks => { let b = '', bt = -Infinity; ks.forEach(k => { const t = +L[k]; if(ovcpOwn(L, k) && Number.isFinite(t) && t > bt){ bt = t; b = k; } }); return b; };
   return newest(ls.map(x => x.sid)) || newest(Object.keys(L));
 }
-// Picks only while nothing is chosen. ⚠A chosen session that ends stays selected (its files stay reachable); never jumps while reading.
+// Picks only while nothing is chosen; it decides what the opener shows and what the layer opens on (never opens it).
+// ⚠A chosen session that ends stays selected (its files stay reachable); never jumps while reading.
 // ⚠Waits for the first attention list (ATTN null = unknown): picking before it landed chose a lower-ranked session for good.
 function ovcpSync(live){
   if(OVCP.sid || typeof ATTN === 'undefined' || !ATTN) return;
@@ -36,25 +41,38 @@ function ovcpSet(sid, pin){
   OVCP.seq++; OVCP.bseq++;   // replies still in flight for the old sid are dropped
   return true;
 }
-// Card head / «Changes» / picker: select into the pane (unfolds it); the fetch starts from ovPaint's ovcpTick.
-function ovcpSelect(sid, pin){
+// Card head / card «Changes» (from = that element) / picker: select the session and open the layer on it.
+function ovcpSelect(sid, pin, from){
   if(!sid) return;
   ovcpSet(sid, pin);
-  if(OVCP.fold) ovcpFold(false); else ovPaint();
-  const h = typeof document === 'object' && document && document.querySelector ? document.querySelector('.ovw .ovcp') : null;
-  if(h && h.getBoundingClientRect && typeof innerHeight === 'number'){ const b = h.getBoundingClientRect(); if(b.top >= innerHeight || b.bottom <= 0) h.scrollIntoView({ block: 'start' }); }
+  if(from || !OVCP.open) ovcpOpen(from); else ovPaint();
 }
-function ovcpFold(on){
-  OVCP.fold = !!on;
-  lsSet('sidereus.ovcp.fold', OVCP.fold ? '1' : '0');
+// R2: opens only from a click. The list is refetched on open; focus moves into the layer.
+function ovcpOpen(from){
+  if(!OVCP.open || from) OVCP.ret = from && from.nodeType === 1 ? from : null;
+  OVCP.open = true;
+  if(!OVCP.busy) OVCP.at = 0;
   ovPaint();
+  const h = ovcpHost();
+  if(h && typeof h.focus === 'function' && !(h.contains && h.contains(document.activeElement))) h.focus({ preventScroll: true });
 }
+function ovcpClose(focus){
+  if(!OVCP.open) return;
+  OVCP.open = false;
+  const r = OVCP.ret;
+  OVCP.ret = null;
+  ovPaint();
+  if(!focus) return;
+  const t = r && r.isConnected ? r : (document.querySelector ? document.querySelector('.ovw .ovcpo') : null);
+  if(t && typeof t.focus === 'function') t.focus({ preventScroll: true });
+}
+function ovcpHost(){ return typeof document === 'object' && document && document.querySelector ? document.querySelector('.ovw .ovcp') : null; }
 function ovcpRow(){ return OVCP.sid ? ovLive(SESS).find(x => x.sid === OVCP.sid) || null : null; }
 // File history records Claude Code (no plat key) and pi only; another CLI's live row reads «does not record», never «no files».
 function ovcpCan(x){ const p = x ? x.plat || 'cc' : 'cc'; return p === 'cc' || p === 'pi'; }
-// Refetch every OVCP_TTL s while Overview shows and the pane is open (ovPaint runs only on the Overview tab).
+// Refetch every OVCP_TTL s while Overview shows and the layer is open (ovPaint runs only on the Overview tab).
 function ovcpTick(ms){
-  if(OVCP.fold || !OVCP.sid || OVCP.busy || !ovcpCan(ovcpRow())) return;
+  if(!OVCP.open || !OVCP.sid || OVCP.busy || !ovcpCan(ovcpRow())) return;
   if(OVCP.at && ms - OVCP.at < OVCP_TTL * 1000) return;
   ovcpLoad(ms);
 }
@@ -95,42 +113,64 @@ function ovcpCur(){
   if(!c){ OVCP.pick = ovcpAuto(d); c = find(OVCP.pick); }
   return c;
 }
-function ovcpName(x, d){
+// Project of a session: file history (most-edited file's repo), else the live row, else the loaded list's first repo.
+function ovcpName(x, d, m){
+  if(m && m.proj) return m.proj;
   if(x) return x.project || ovRepoName(x.cwd || '');
   const r = ovcpRepos(d)[0];
   return r ? r.proj || ovRepoName(r.root) : '';
 }
+// R3 task label: the newest To-do label the session recorded, else «N files · most-edited file». ⚠Never a prompt or any conversation text.
+function ovcpTask(m){
+  if(!m) return '';
+  if(typeof m.todo === 'string' && m.todo) return m.todo;
+  const n = +m.n;
+  return n > 0 ? ovFilesTxt(n) + (m.top ? ' · ' + m.top : '') : '';
+}
 // Picker: live sessions with edits (or the chosen one) + ended sids from FHL.last_sid, newest edit first; ended ones capped, never the live or chosen.
 function ovcpOpts(live, L, sel, selNm){
-  const by = new Map();
-  (live || []).forEach(x => { if(x && x.sid && (ovcpOwn(L, x.sid) || x.sid === sel) && !by.has(x.sid)) by.set(x.sid, { sid: x.sid, t: +L[x.sid] || 0, live: true, nm: ovcpName(x) }); });
-  const ended = Object.keys(L).filter(k => k && !by.has(k)).map(k => ({ sid: k, t: +L[k] || 0, live: false, nm: k === sel ? selNm : '' }))
-    .sort((a, b) => b.t - a.t);
+  const by = new Map(), o = (sid, x, nm) => { const m = ovcpMeta(sid); return { sid, t: +L[sid] || 0, live: !!x, nm: ovcpName(x, null, m) || nm || '', lab: ovcpTask(m) }; };
+  (live || []).forEach(x => { if(x && x.sid && (ovcpOwn(L, x.sid) || x.sid === sel) && !by.has(x.sid)) by.set(x.sid, o(x.sid, x)); });
+  const ended = Object.keys(L).filter(k => k && !by.has(k)).map(k => o(k, null, k === sel ? selNm : '')).sort((a, b) => b.t - a.t);
   const keep = ended.slice(0, OVCP_OPT_MAX);
-  if(sel && !by.has(sel) && !keep.some(o => o.sid === sel)) keep.push(ended.find(o => o.sid === sel) || { sid: sel, t: 0, live: false, nm: selNm });
+  if(sel && !by.has(sel) && !keep.some(e => e.sid === sel)) keep.push(ended.find(e => e.sid === sel) || o(sel, null, selNm));
   return Array.from(by.values()).concat(keep).sort((a, b) => b.t - a.t);
 }
+// R3 «<project> · <task label> · <time>» (+ «Ended»); sid8 only in the title.
 function ovcpOptTxt(o){
   const at = o.t > 0 && typeof hhmm === 'function' ? hhmm(o.t, { date: true }) : '';
-  return [o.nm, sid8(o.sid), at, o.live ? '' : T('Ended')].filter(Boolean).join(' · ');
+  return [o.nm, o.lab, at, o.live ? '' : T('Ended')].filter(Boolean).join(' · ');
+}
+// Options grouped by project (<optgroup>), groups in order of their newest session; user data through esc() only.
+function ovcpSelHtml(opts){
+  const gs = new Map();
+  opts.forEach(o => { const k = o.nm || ''; if(!gs.has(k)) gs.set(k, []); gs.get(k).push(o); });
+  const opt = o => '<option value="' + esc(o.sid) + '" title="' + esc(sid8(o.sid)) + '"' + (o.sid === OVCP.sid ? ' selected' : '') + '>' + esc(ovcpOptTxt(o)) + '</option>';
+  return '<select class=ovcpsel data-ovcpsel aria-label="' + esc(T('Session')) + '">' + Array.from(gs).map(g =>
+    '<optgroup label="' + esc(g[0] || T('Unknown project')) + '">' + g[1].map(opt).join('') + '</optgroup>').join('') + '</select>';
+}
+// Distinct files in the loaded list (0 = not loaded or none).
+function ovcpCount(d){ return ovcpRepos(d).reduce((n, r) => n + ovcpFilesOf(r).length, 0); }
+// R1 opener at the right end of the KPI row: «Changes · <project> · N files» for the current pick, «Changes» alone when none.
+function ovcpOpenerHtml(){
+  const sid = OVCP.sid, m = sid ? ovcpMeta(sid) : null, x = sid ? ovcpRow() : null;
+  const n = m && +m.n > 0 ? +m.n : ovcpCount(OVCP.d), lab = [T('Changes', 'chip'), sid ? ovcpName(x, OVCP.d, m) : '', sid && n ? ovFilesTxt(n) : ''].filter(Boolean).join(' · ');
+  return '<button type=button class=ovcpo data-ovcpa=open aria-controls=ovcp aria-haspopup=dialog aria-expanded=' + (OVCP.open ? 'true' : 'false')
+    + ' title="' + esc(T("Open this session's changed files") + (sid ? ' · ' + sid8(sid) : '')) + '">' + esc(lab) + '</button>';
 }
 function ovcpBtn(a, lab, tip, extra){ return '<button type=button class=ovcpbt data-ovcpa=' + a + (extra || '') + ' title="' + esc(tip || lab) + '">' + esc(lab) + '</button>'; }
-// Header: picker · scope · «Work log» · «Open in window» · «Unified»/«Side by side» · fold. Folded: the unfold button only.
+// Header: picker · scope · «Work log» · «Open in window» · «Unified»/«Side by side» · «Close».
 function ovcpHeadHtml(x, cur, cwd){
-  const ft = OVCP.fold ? T('Unfold the Changes pane') : T('Fold the Changes pane');
-  const fold = '<button type=button class="ovcpbt ovcpfo" data-ovcpa=fold aria-expanded=' + (OVCP.fold ? 'false' : 'true') + ' title="' + esc(ft) + '" aria-label="' + esc(ft) + '">'
-    + (OVCP.fold ? '◂ ' + esc(T('Changes', 'chip')) : '▸') + '</button>';
-  if(OVCP.fold) return fold;
+  const cl = '<button type=button class="ovcpbt ovcpcl" data-ovcpa=close title="' + esc(T('Close')) + '" aria-label="' + esc(T('Close')) + '">✕</button>';
   const opts = ovcpOpts(ovLive(SESS), ovcpLast(), OVCP.sid, ovcpName(x, OVCP.d));
-  const sel = opts.length ? '<select class=ovcpsel data-ovcpsel aria-label="' + esc(T('Session')) + '">' + opts.map(o => '<option value="' + esc(o.sid) + '"'
-    + (o.sid === OVCP.sid ? ' selected' : '') + '>' + esc(ovcpOptTxt(o)) + '</option>').join('') + '</select>' : '';
+  const sel = opts.length ? ovcpSelHtml(opts) : '';
   const r = cur ? cur.repo : ovcpRepos(OVCP.d)[0];
   return '<b class=ovcpt>' + esc(T('Changes', 'chip')) + '</b>' + sel + (r ? '<span class=ovcpx>' + esc(ovcpScopeTxt(r)) + '</span>' : '')
     + '<span class=ovcpsp></span>'
     + (cwd && OVCP.sid ? ovcpBtn('log', T('Work log'), T("Open this session's work log")) : '')
     + (cur ? ovcpBtn('win', T('Open in window'), T('Open this file in the diff window')) : '')
     + ovcpBtn('sbs', OVCP.sbs ? T('Side by side') : T('Unified'), T('Switch between side-by-side (IntelliJ style) and unified diff'), ' aria-pressed=' + (OVCP.sbs ? 'true' : 'false'))
-    + fold;
+    + cl;
 }
 // One file row. ⚠rel and root are user data: esc() only, never T().
 function ovcpRowHtml(r, f, on){
@@ -215,64 +255,96 @@ function ovcpFootHtml(x){
   return '<span class=ovcpcn>' + esc(n === 1 ? T('1 comment') : TV({ msg: '{n} comments', vars: { n } })) + '</span>'
     + (x && x.cwd ? ovcpBtn('rv', T('Request changes'), T('Review and send a change request to this session (preview + confirm)')) : '');
 }
-const OVCP_SKEL = '<div class=ovcph></div><div class=ovcpl></div><div class=ovcpb id=ovcpb></div><div class=ovcpft></div>'
+// Header on top, then file list (left) | diff (right), footer; the grip is the layer's left edge.
+const OVCP_SKEL = '<div class=ovcph></div><div class=ovcpm><div class=ovcpl></div><div class=ovcpb id=ovcpb></div></div><div class=ovcpft></div>'
   + '<div class=ovcpg tabindex=0 role=separator aria-orientation=vertical></div>';
 // Fills the morph-kept host (data-mkeep): a recreated host (first paint, tab switch) gets the skeleton and its listeners again.
+// A closed layer keeps its last content and does no work (no fetch, no repaint) until it opens.
 function ovcpPaint(box){
   const host = box && typeof box.querySelector === 'function' ? box.querySelector('.ovw .ovcp') : null;
   if(!host) return;
   if(!host._ovcp){ host._ovcp = 1; host.innerHTML = OVCP_SKEL; ovcpWire(host); }
   ovcpSetW(OVCP.w, false);
+  if(!OVCP.open) return;
+  ovcpTop(box);
   const q = s => host.querySelector(s), x = ovcpRow(), d = OVCP.d;
   let cur = null, list = { html: '', msg: '' };
   if(!OVCP.sid) list.msg = T('No session has changed files yet');
   else if(x && !ovcpCan(x)) list.msg = T('File history does not record this CLI');
-  else if(!OVCP.fold){ cur = ovcpCur(); list = ovcpList(d, cur); }
+  else{ cur = ovcpCur(); list = ovcpList(d, cur); }
   const cwd = x && x.cwd ? x.cwd : (ovcpRepos(d)[0] || {}).root || '';
   morphHtml(q('.ovcph'), ovcpHeadHtml(x, cur, cwd));
   const sel = q('.ovcpsel');
   if(sel && sel.value !== OVCP.sid) sel.value = OVCP.sid;   // ⚠a select the person changed ignores later «selected» attributes
-  if(OVCP.fold) return;
   morphHtml(q('.ovcpl'), list.html);
   ovcpBodyPaint(q('.ovcpb'), list.msg ? null : cur, list.msg);
   morphHtml(q('.ovcpft'), OVCP.sid ? ovcpFootHtml(x) : '');
-  const g = q('.ovcpg'), lab = T('Resize the Changes pane — drag · arrows 24px · double-click/Home = default width');
+  const g = q('.ovcpg'), lab = T('Resize the Changes layer — drag · arrows 24px · double-click/Home = default width');
   if(g && g.getAttribute('aria-label') !== lab){ g.setAttribute('aria-label', lab); g.title = lab; }
 }
-// Delegated from 49 ovClick (data-ovcpp / data-ovcpa targets inside the pane).
+// Delegated from 49 ovClick (data-ovcpp / data-ovcpa targets in the layer and the opener).
 function ovcpClick(t){
   const sid = OVCP.sid;
   if(t.hasAttribute('data-ovcpp')){ OVCP.pick = { root: t.getAttribute('data-ovcpr') || '', rel: t.getAttribute('data-ovcpp') || '' }; ovcpRender(); return; }
   const a = t.getAttribute('data-ovcpa'), x = ovcpRow();
-  if(a === 'fold'){ ovcpFold(!OVCP.fold); return; }
+  if(a === 'open'){ if(OVCP.open) ovcpClose(true); else ovcpOpen(t); return; }
+  if(a === 'close'){ ovcpClose(true); return; }
   if(a === 'sbs'){ OVCP.sbs = !OVCP.sbs; lsSet('sidereus.ovcp.sbs', OVCP.sbs ? '1' : '0'); ovcpRender(); return; }
   if(a === 'log'){ const c = x && x.cwd ? x.cwd : (ovcpRepos(OVCP.d)[0] || {}).root; if(c && sid) sessOpenRow(c, sid); return; }
   if(a === 'win'){ const c = ovcpCur(); if(c) loadDiff(c.repo.root, c.f.rel, ovcpScope(c.repo), sid, sid); return; }
-  if(a === 'rv' && x && x.cwd) rvOpen(x.cwd, sid);   // 88c drawer previews and confirms; the pane sends nothing itself (rule 7)
+  if(a === 'rv' && x && x.cwd) rvOpen(x.cwd, sid);   // 88c drawer previews and confirms; the layer sends nothing itself (rule 7)
 }
-// Width lives in --ovcpw on #feed (morphHtml drops attributes .ovw's markup lacks); clamped to [OVCP_WMIN, OVCP_WMAX].
+// Width lives in --ovcpw on #feed (morphHtml drops attributes the markup lacks); 0 = no property, the CSS default (75vw).
 function ovcpSetW(w, save){
   OVCP.w = ovcpW(w);
   const f = typeof document === 'object' && document ? document.getElementById('feed') : null;
-  if(f && f.style && f._ovcpw !== OVCP.w){ f._ovcpw = OVCP.w; f.style.setProperty('--ovcpw', OVCP.w + 'px'); }
-  if(save) lsSet('sidereus.ovcp.w', String(OVCP.w));
+  if(f && f.style && f._ovcpw !== OVCP.w){
+    f._ovcpw = OVCP.w;
+    if(OVCP.w) f.style.setProperty('--ovcpw', OVCP.w + 'px'); else if(f.style.removeProperty) f.style.removeProperty('--ovcpw');
+  }
+  if(save){ if(OVCP.w) lsSet('sidereus.ovcp.w', String(OVCP.w)); else lsDel('sidereus.ovcp.w'); }
 }
+// Layer top = the header's bottom (it wraps to more rows at narrow widths), as --ovcpt on #feed.
+function ovcpTop(f){
+  const h = typeof document === 'object' && document && document.querySelector ? document.querySelector('body > header') : null;
+  const t = h && h.getBoundingClientRect ? Math.max(0, Math.round(h.getBoundingClientRect().bottom)) : 0;
+  if(f && f.style && t && f._ovcpt !== t){ f._ovcpt = t; f.style.setProperty('--ovcpt', t + 'px'); }
+}
+function ovcpCurW(host){ return OVCP.w || (host && host.getBoundingClientRect ? Math.round(host.getBoundingClientRect().width) : 0) || OVCP_WMIN; }
 function ovcpWire(host){
   if(!host.addEventListener) return;
   host.addEventListener('change', e => { const s = e.target && e.target.closest ? e.target.closest('[data-ovcpsel]') : null; if(s && s.value) ovcpSelect(s.value, true); });
-  // Grip on the pane's left edge (docked right at >=1600; hidden below): dragging left widens.
+  // Grip on the layer's left edge: dragging left widens; the drag starts from the rendered width when none is saved.
   host.addEventListener('pointerdown', e => {
     const g = e.target && e.target.closest ? e.target.closest('.ovcpg') : null;
     if(!g || e.button) return;
     e.preventDefault();
-    const x0 = e.clientX, w0 = OVCP.w;
+    const x0 = e.clientX, w0 = ovcpCurW(host);
     dragTrack(e, g, ev => ovcpSetW(w0 + (x0 - ev.clientX), false), () => ovcpSetW(OVCP.w, true));
   });
   host.addEventListener('keydown', e => {
     if(!(e.target && e.target.classList && e.target.classList.contains('ovcpg'))) return;
     const k = e.key, dw = k === 'ArrowLeft' ? OVCP_STEP : k === 'ArrowRight' ? -OVCP_STEP : 0;
-    if(dw){ e.preventDefault(); ovcpSetW(OVCP.w + dw, true); }
-    else if(k === 'Home'){ e.preventDefault(); ovcpSetW(OVCP_WDEF, true); }
+    if(dw){ e.preventDefault(); ovcpSetW(ovcpCurW(host) + dw, true); }
+    else if(k === 'Home'){ e.preventDefault(); ovcpSetW(0, true); }
   });
-  host.addEventListener('dblclick', e => { if(e.target && e.target.closest && e.target.closest('.ovcpg')) ovcpSetW(OVCP_WDEF, true); });
+  host.addEventListener('dblclick', e => { if(e.target && e.target.closest && e.target.closest('.ovcpg')) ovcpSetW(0, true); });
+}
+// R2 close: Esc in the bubble phase (88e's editor Esc and 08 popovers stop it first, so they close before the layer) and a click outside.
+// ⚠Clicks on cards, the opener, other dialogs (review drawer, relay preview, confirm) and detached targets (a row a repaint replaced) keep it open.
+const OVCP_KEEP = '.ovw .ovcp, .ovw .ovcpo, .ovw [data-ovcwd], #rvpop, #rvq, .ucf, .thpop, .tlhc, [role=dialog], #toasts';
+function ovcpDocKey(e){
+  if(!OVCP.open || e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+  e.preventDefault();
+  ovcpClose(true);
+}
+function ovcpDocClick(e){
+  const t = e.target;
+  if(!OVCP.open || !t || !t.closest || t.isConnected === false || t.closest(OVCP_KEEP)) return;
+  ovcpClose(false);
+}
+if(typeof window === 'object' && !window._ovcpDoc && typeof document === 'object' && document && typeof document.addEventListener === 'function'){
+  window._ovcpDoc = 1;
+  document.addEventListener('keydown', ovcpDocKey);
+  document.addEventListener('click', ovcpDocClick);
 }

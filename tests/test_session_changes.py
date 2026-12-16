@@ -115,6 +115,40 @@ class SidFiles(Base):
         self.assertEqual(out["cut"], 1)
         self.assertEqual(out["last_sid"], {SID: NOW - 10, SID2: NOW - 500})
 
+    def test_r3_sid_meta_picker_label_before_cut(self):
+        a, b = os.path.join(self.repo, "src", "a.py"), os.path.join(self.repo, "b.py")
+        self.rec(a, NOW - 30)
+        self.rec(a, NOW - 20, aid="sub1")
+        self.rec(b, NOW - 10)                    # newer, but fewer edits: a.py stays the top file
+        self.rec(b, NOW - 500, sid=SID2)
+        seen = []
+        lab = {SID: "Fix the cart total api_key=sk-live-abcdef1234567890abcd", "zzz-not-in-window": "x"}  # gitleaks:allow (masking fixture)
+        with mock.patch.object(fh, "FH_LIST_MAX", 1), mock.patch.object(fh.todo, "sid_labels", lambda repos: seen.append(set(repos)) or lab):
+            _code, out = fh.files_list(NOW)
+        m = out["sid_meta"]
+        self.assertEqual(set(m), {SID, SID2})                                  # every session, before the list cut
+        self.assertEqual({k: m[SID][k] for k in ("proj", "n", "top")}, {"proj": "repo", "n": 2, "top": "a.py"})
+        self.assertNotIn("sk-live-abcdef1234567890abcd", m[SID]["todo"])       # masked like other model-written labels
+        self.assertEqual(m[SID2], {"proj": "repo", "n": 1, "top": "b.py"})     # no To-do label: no key (client shows files · top)
+        self.assertEqual(seen, [{self.repo}])                                   # one lookup for all sessions
+        for v in m.values():
+            self.assertLessEqual(set(v), {"proj", "n", "top", "todo"})         # rule 1: labels and counts only
+
+    def test_r3_todo_sid_labels_read_only_newest(self):
+        td = sidereus("todo")
+        led = os.path.join(self.tmp, "todo")
+        self._p(td, "LEDGER_DIR", led)
+        store = {"v": 2, "repo": self.repo, "seq": 3, "items": [
+            {"id": 1, "s": "x", "t": "Old task", "sid": SID, "add": NOW - 900, "done": NOW - 800},
+            {"id": 2, "s": "~", "t": "Newest task", "sid": SID, "add": NOW - 700, "start": NOW - 100},
+            {"id": 3, "s": " ", "t": "Person's item", "sid": "", "add": NOW - 50}]}
+        os.makedirs(led)
+        with open(td._ledger_path(self.repo), "w", encoding="utf-8") as f:
+            json.dump(store, f)
+        before = sorted(os.listdir(led))
+        self.assertEqual(td.sid_labels([self.repo, self.other, ""]), {SID: "Newest task"})
+        self.assertEqual(sorted(os.listdir(led)), before)                      # read-only: no import file written for `other`
+
 
 class Changes(Base):
     def test_r3_roots_outside_row_dropped(self):

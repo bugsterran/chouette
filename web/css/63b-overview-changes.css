@@ -1,10 +1,23 @@
-/* «Overview» «Changes» pane (49d-overview-changes.js #ovcp): header · file list · diff body (30-diff table.sbs) · footer. Theme tokens only. */
-.ovcp{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px;overflow:hidden}
-/* 1920: docked right of the sessions, sticky and viewport-tall; list above the diff */
-@media (min-width:1600px){.ovcp{position:sticky;top:8px;align-self:start;height:calc(100vh - 140px);min-height:420px}.ovg.ovcpf .ovcp{height:auto;min-height:0}}
-/* <=1599: a full-width row under the sessions; folded = the header only */
-@media (max-width:1599px){.ovcp{height:min(70vh,720px)}.ovg.ovcpf .ovcp{height:auto}.ovcpg{display:none}}
-.ovc.ovsel{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}   /* the card the pane shows */
+/* «Overview» «Changes» layer (49d-overview-changes.js #ovcp): header · file list | diff body (30-diff table.sbs) · footer. Theme tokens only.
+   ⚠Fixed over the cards from the right, outside the .ovg grid: the session cards keep the width and shared height they have without it.
+   Top = the header's bottom (--ovcpt, set by 49d on #feed); width = --ovcpw (dragged) or 75vw, never under min(640px) nor wider than the viewport minus 48px. */
+.ovcp{position:fixed;top:var(--ovcpt,48px);right:0;bottom:0;z-index:19;display:flex;flex-direction:column;box-sizing:border-box;
+  width:var(--ovcpw,75vw);min-width:min(640px,calc(100vw - 48px));max-width:calc(100vw - 48px);min-height:0;
+  background:var(--nx-panel,#121821);border-left:1px solid var(--nx-rule,#2b3545);box-shadow:-12px 0 32px rgba(0,0,0,.45);overflow:hidden}
+.ovcp[hidden]{display:none}
+.ovcp:focus{outline:none}
+.ovw:has(> .ovcp.on) .ovc.ovsel{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}   /* the card the open layer shows */
+/* Opener: right end of the KPI row; the strip keeps its own height (the opener stretches to it, never taller) */
+.ovkr{display:flex;align-items:stretch;gap:8px;min-width:0}
+.ovkr > .ovk{flex:1 1 auto;min-width:0}
+.ovcpo{flex:0 1 auto;max-width:42%;min-width:0;padding:0 12px;font:inherit;font-size:12px;color:var(--nx-info,#5899f3);background:var(--nx-panel,#121821);
+  border:1px solid var(--nx-rule,#2b3545);border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovcpo:hover{background:var(--nx-hover,#1b1e23)}
+.ovcpo[aria-expanded=true]{color:var(--nx-t1,#cdcedc);border-color:var(--nx-info,#5899f3)}
+.ovcpo:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+/* Body: file list (left) | diff (right); under 1000px the list stacks above the diff */
+.ovcpm{display:flex;flex:1 1 auto;min-height:0;min-width:0}
+@media (max-width:999px){.ovcpm{flex-direction:column}.ovcpm .ovcpl{flex:0 1 auto;width:auto;max-height:34%;border-right:0;border-bottom:1px solid var(--nx-rule,#2b3545)}}
 .ovcph{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;padding:6px 8px;border-bottom:1px solid var(--nx-rule,#2b3545);font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
 .ovcpt{flex:none;font-size:12.5px;font-weight:600;color:var(--nx-t1,#cdcedc)}
 .ovcpsel{flex:0 1 auto;min-width:8ch;max-width:100%;padding:1px 4px;font:inherit;font-size:11.5px;color:var(--nx-t1,#cdcedc);background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:4px}
@@ -14,11 +27,9 @@
 .ovcpbt:hover{background:var(--nx-hover,#1b1e23)}
 .ovcpbt[aria-pressed=true]{color:var(--nx-t1,#cdcedc)}
 .ovcpbt:focus-visible,.ovcpi:focus-visible,.ovcpsel:focus-visible,.ovcpg:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
-/* Folded at 1920: one 32px strip, the unfold button written top to bottom */
-@media (min-width:1600px){.ovg.ovcpf .ovcph{flex-direction:column;padding:6px 2px;border-bottom:0}.ovg.ovcpf .ovcpfo{writing-mode:vertical-rl;padding:6px 0;line-height:20px}}
-.ovg.ovcpf .ovcpl,.ovg.ovcpf .ovcpb,.ovg.ovcpf .ovcpft,.ovg.ovcpf .ovcpg{display:none}
+.ovcpcl{font-size:12px;color:var(--nx-t2,#a8b3c4)}
 /* File list: grouped by repo; changed files, then restored ones dimmed */
-.ovcpl{flex:0 1 auto;min-height:0;max-height:38%;overflow:auto;scrollbar-width:thin;border-bottom:1px solid var(--nx-rule,#2b3545)}
+.ovcpl{flex:0 0 auto;width:clamp(220px,24%,340px);min-height:0;overflow:auto;scrollbar-width:thin;border-right:1px solid var(--nx-rule,#2b3545)}
 .ovcpl:empty{display:none}
 .ovcprh{display:flex;align-items:baseline;gap:6px;min-width:0;padding:5px 8px 2px;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ovcprh b{color:var(--nx-t2,#a8b3c4);font-weight:600}
@@ -33,14 +44,14 @@
 .ovcpa{font-weight:600;color:var(--nx-ok,#71c269)}.ovcpd{font-weight:600;color:var(--nx-err,#e5484d)}
 .ovcpsm{color:var(--nx-t3,#8b95a5)}
 .ovcpnote{padding:3px 8px;font-size:11px;color:var(--nx-t3,#8b95a5)}
-/* Diff body: 30-diff table.sbs, scrolls inside the pane */
-.ovcpb{flex:1 1 auto;min-height:0;overflow:auto;padding:6px;scrollbar-width:thin}
+/* Diff body: 30-diff table.sbs, scrolls inside the layer */
+.ovcpb{flex:1 1 auto;min-width:0;min-height:0;overflow:auto;padding:6px;scrollbar-width:thin}
 .ovcpb table.sbs{margin:0}
-.ovcp .ovcpb .rvnbar{margin:0 0 4px;font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 88e comment bar: one line in the pane; the popup keeps its own */
+.ovcp .ovcpb .rvnbar{margin:0 0 4px;font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 88e comment bar: one line in the layer; the popup keeps its own */
 .ovcpe{padding:8px;font-size:12px;color:var(--nx-t3,#8b95a5)}
 .ovcpft{display:flex;flex:none;align-items:center;gap:8px;padding:5px 8px;border-top:1px solid var(--nx-rule,#2b3545);font-size:11px;color:var(--nx-t3,#8b95a5)}
 .ovcpft:empty{display:none}
 .ovcpcn{flex:1 1 auto;min-width:0}
-/* Resize grip on the left edge (docked layout only): drag, arrows 24px, double-click/Home = default */
+/* Resize grip on the layer's left edge: drag, arrows 24px, double-click/Home = default (75vw) */
 .ovcpg{position:absolute;top:0;bottom:0;left:0;width:6px;cursor:col-resize;z-index:1}
 .ovcpg:hover{background:color-mix(in srgb,var(--nx-info,#5899f3) 35%,transparent)}

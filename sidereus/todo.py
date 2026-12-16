@@ -224,6 +224,25 @@ def _prune(items, now):
         items[:] = [v for v in items if id(v) not in drop]
 
 
+def sid_labels(repos):
+    """{sid: newest To-do label that session recorded} over the given git roots, for the Overview «Changes» session picker
+    (file_hist.files_list `sid_meta`). Read-only: v2 store files only, no todo.md import, nothing written.
+    ⚠A one-line request label (≤ TEXT_MAX), never a message body."""
+    best = {}
+    for repo in sorted({r for r in repos if isinstance(r, str) and r}):
+        d = _read_store(repo)
+        if not d or d.get("v") != 2:
+            continue
+        for it in _v2(d)["items"]:
+            sid = it.get("sid")
+            if not sid:
+                continue
+            t = max(it.get(k) or 0 for k in ("add", "start", "done"))
+            if sid not in best or t > best[sid][0]:
+                best[sid] = (t, it["t"])
+    return {s: v[1] for s, v in best.items()}
+
+
 def _h(it):
     # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- stale-item check, not security
     return hashlib.sha1(("%d:%s:%s" % (it["id"], it["s"], it["t"])).encode("utf-8"), usedforsecurity=False).hexdigest()[:16]

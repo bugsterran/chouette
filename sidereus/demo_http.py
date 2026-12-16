@@ -7,7 +7,7 @@ Owns `respond(world, path, u)` — maps each /api GET to a `demo.World` method o
 import time
 from urllib.parse import parse_qs
 
-from sidereus.demo_data import HOOKS_CONNECT, MSG_FIRST
+from sidereus.demo_data import DEMO_TODO, HOOKS_CONNECT, MSG_FIRST
 from sidereus.demo_rel import _ARCH_COMMIT, _ARCH_MODS, demo_arch, demo_file, demo_src, demo_tree   # structure arch/tree payloads
 from sidereus.verdict_guide import load as verdict_guide
 from sidereus.demo_tools import (_demo_diag, _demo_eval, _demo_harness, _demo_mcp_conn, _demo_pl_evidence, _demo_pipelines,
@@ -168,12 +168,19 @@ def demo_filehist(w, path=None):
         detail[p] = {"ok": True, "partial": False, "path": p, "rel": rel, "repo": s["cwd"], "edits": rows, "commits": cm}
     if path is None:
         files.sort(key=lambda f: -f["t"])
-        by_sid, last_sid = {}, {}
+        by_sid, last_sid, sid_meta, top = {}, {}, {}, {}
         for f in files:
             sid = detail[f["p"]]["edits"][0]["sid"]
             by_sid[sid] = by_sid.get(sid, 0) + 1
             last_sid[sid] = max(f["t"], last_sid.get(sid, 0))
-        return 200, {"ok": True, "partial": False, "files": files, "by_sid": by_sid, "last_sid": last_sid}
+            if f["n"] > top.get(sid, (0, ""))[0]:
+                top[sid] = (f["n"], f["rel"].rsplit("/", 1)[-1])
+            sid_meta[sid] = {"proj": f["proj"], "n": by_sid[sid], "top": top[sid][1]}
+        for s in w.sess:   # newest To-do label the session recorded (demo store: in-progress items carry their session)
+            lab = next((t for st, t, o in DEMO_TODO.get(s["repo"], []) if o == s["k"]), "")
+            if lab and s["sid"] in sid_meta:
+                sid_meta[s["sid"]]["todo"] = lab
+        return 200, {"ok": True, "partial": False, "files": files, "by_sid": by_sid, "last_sid": last_sid, "sid_meta": sid_meta}
     hit = detail.get(path)
     return (200, hit) if hit else (404, {"ok": False, "err": "not in file history"})
 
