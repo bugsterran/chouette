@@ -93,6 +93,7 @@ class CardRepos(unittest.TestCase):
         self.assertIn(self.rb, w)
         self.assertEqual(c, [[self.rc, "t"]])
 
+    @unittest.skipIf(os.name == "nt", "POSIX shell text: a C:\\ path in a Bash command string is read as backslash escapes")
     def test_implicit_script_write_after_cd_is_not_written(self):
         _r, w, c = self.row([self.tu("Bash", command="cd %s && python3 -c \"f=open(name,'w')\"" % self.rb)])
         self.assertIn(self.rb, w)                         # `wrepos` keeps the cwd fallback
@@ -103,6 +104,7 @@ class CardRepos(unittest.TestCase):
                               self.tu("Bash", command="cd %s && git stash" % self.rb)])
         self.assertEqual(c, [[self.rb, "t"]])
 
+    @unittest.skipIf(os.name == "nt", "POSIX shell text: a C:\\ path in a Bash command string is read as backslash escapes")
     @unittest.skipUnless(shutil.which("git"), "git not installed")
     def test_git_ignored_explicit_write_is_not_written(self):
         ri = os.path.join(self.base, "u", "ri")
