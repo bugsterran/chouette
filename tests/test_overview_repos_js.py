@@ -17,9 +17,10 @@ MAP = "var REPO_MAIN = " + js({"/w/m-wt1": "/w/m", "/w/m-wt2": "/w/m"}) + ";"
 
 
 def rs(n, repos=(), wrepos=None, **kw):
-    """A row whose `crepos` marks every repo: "w" when in `wrepos`, else "t" (the server builds it the same way)."""
+    """A row whose `crepos` marks every repo written ("w"): the card lists written repos only, so these
+    tests exercise grouping, naming and caps; read-only ("t") rows are covered by their own test."""
     w = list(wrepos or [])
-    cr = [[p, "w" if p in w else "t"] for p in list(repos) + [q for q in w if q not in repos]]
+    cr = [[p, "w"] for p in list(repos) + [q for q in w if q not in repos]]
     return sess(n, repos=list(repos), wrepos=w, crepos=cr, **kw)
 
 
@@ -47,25 +48,24 @@ class OverviewRepos(unittest.TestCase):
         self.assertNotIn("ovrn", card(h, "s02"))
         self.assertNotIn("ovrps", card(h, "s02"))
 
-    def test_r2_written_first_pencil_touched_dim(self):
-        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/zeta", "/w/beta", "/w/alpha"], wrepos=["/w/zeta"])
-        c = card(cards([x]), "s01")
+    def test_r2_only_written_repos_listed(self):
+        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/zeta", "/w/beta", "/w/alpha"], wrepos=["/w/zeta"],
+                 crepos=[["/w/zeta", "w"], ["/w/beta", "t"], ["/w/alpha", "t"]])
+        h = cards([x])
+        c = card(h, "s01")
         cs = chips(c)
-        self.assertEqual([(b[0], b[1]) for b in cs], [("w", "/w/zeta"), ("t", "/w/alpha"), ("t", "/w/beta")])
+        self.assertEqual([(b[0], b[1]) for b in cs], [("w", "/w/zeta")])      # read-only repos are review, not work
         self.assertIn("✎", cs[0][4])
-        self.assertTrue(all("✎" not in b[4] for b in cs[1:]))
         self.assertEqual(cs[0][3], "zeta · Wrote files here")
-        self.assertEqual(cs[1][3], "alpha · Touched, no writes")
-        self.assertRegex(c, r"</span><span class=ovrps role=group aria-label=\"Repos\"><span class=ovrpl>Repos</span><button")   # right after the path line
+        self.assertIn("<span class=ovrn>+1</span>", head(c))
+        self.assertRegex(c, r"</span><span class=ovrps role=group aria-label=\"Repos\"><span class=ovrpl>Repos</span><button")
 
-    def test_r2_unknown_kind_neutral(self):
-        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs"], crepos=[["/w/lib", "?"], ["/w/docs", None]])
+    def test_r2_read_only_or_unknown_kind_no_line(self):
+        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs", "/w/q"],
+                 crepos=[["/w/lib", "t"], ["/w/docs", "?"], ["/w/q", None]])
         c = card(cards([x]), "s01")
-        cs = chips(c)
-        self.assertEqual([b[0] for b in cs], ["u", "u"])
-        self.assertNotIn("✎", c)
-        self.assertNotIn("Touched, no writes", c)
-        self.assertNotIn("Wrote files here", c)
+        self.assertNotIn("ovrps", c)
+        self.assertNotIn("ovrn", c)
 
     def test_r2_no_crepos_no_line_no_badge(self):
         c = card(cards([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"])]), "s01")
@@ -79,14 +79,14 @@ class OverviewRepos(unittest.TestCase):
         self.assertIn("<span class=ovrn>+1</span>", c)
 
     def test_r2_worktrees_collapse_only_with_repoMain(self):
-        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/m-wt1", "/w/m-wt2"], wrepos=["/w/m-wt2"])
+        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/m-wt2", "/w/m-wt1"])
         c = card(cards([x], MAP), "s01")
         cs = chips(c)
         self.assertEqual(labels(c), ["m (worktree 2)"])
-        self.assertEqual(cs[0][1], "/w/m-wt2")                              # a written member opens first
+        self.assertEqual(cs[0][1], "/w/m-wt2")                              # the first member opens
         self.assertEqual(cs[0][2], "/w/m-wt2\n/w/m-wt1")                    # every member in the tooltip
         c2 = card(cards([x]), "s01")
-        self.assertEqual(labels(c2), ["m-wt2", "m-wt1"])
+        self.assertEqual(labels(c2), ["m-wt1", "m-wt2"])   # by label: stable across polls
         self.assertIn("+2</span>", c2)
 
     def test_r2_own_repo_and_own_group_never_listed(self):
@@ -113,7 +113,7 @@ class OverviewRepos(unittest.TestCase):
     def test_r2_chip_named_like_card_title(self):
         x = rs(1, cwd="/w/app", repos=["/w/app", "/w/proj2/admin", "/w/k/api-wt"], wrepos=["/w/proj2/admin"])
         c = card(cards([x], "var REPO_MAIN = " + js({"/w/k/api-wt": "/w/k/api"}) + ";"), "s01")
-        self.assertEqual(labels(c), ["proj2/admin", "k/api (worktree 1)"])   # a generic leaf keeps its parent, as ident._proj_name
+        self.assertEqual(labels(c), ["k/api (worktree 1)", "proj2/admin"])   # a generic leaf keeps its parent, as ident._proj_name
 
     def test_repo_name_matches_server_proj_name(self):
         ident = sidereus("ident")

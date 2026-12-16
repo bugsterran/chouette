@@ -456,6 +456,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## Overview «Repos» chips read `crepos`, never `repos`/`wrepos` (write_repos `card_repos` · 49 `ovRepoGroups`)
 - Cause: `repos` takes every path a Bash command mentions (a grep, cat or `git log` adds a repo) and `wrepos` maps a script with no literal path to the cwd (`_Implicit`), so the card listed repos the session never worked in (★5 of 5 dim chips on a live card were Bash-only mentions).
 - ⇒ Row `crepos` = [[root, "w"|"t"]]: "t" = a Read/Edit/Write/MultiEdit/NotebookEdit (pi edit/write) path, "w" = an explicit, non-ignored write; roots are `repos` strings, so a chip's «Changes» stays in the allow-list (`tests/test_card_repos.py`).
+- ⚠The card lists "w" only (`ovRepoGroups` filters): a repo the session merely read is review, not work, and read as noise; "t" stays in `crepos` for other readers.
 - ⚠Do not narrow `repos`/`wrepos` instead — they feed the diff allow-list, the drawer and the Timeline. ⚠No `crepos` (scan not finished) shows no line and no badge, never a fallback to `repos`.
 - ⚠A root whose directory is gone (a subagent worktree removed after its run) is left out of `crepos` (`_isdir`, 60 s memo, re-asked per bucket): `repoMain` cannot read its `.git`, so it showed as a separate ✎ chip whose «Changes» opened a missing folder.
 - ⚠Chip names use `ovRepoName`, a port of `ident._proj_name` (card title rule: `proj2/admin`, not `admin`); `OV_GENERIC_DIRS` must stay equal to `ident.GENERIC_DIRS` (parity test). Do not switch back to `ovProjName` (basename only).

@@ -118,11 +118,13 @@ function ovRepoName(p){
 }
 function ovRepoGroups(x){
   if(!Array.isArray(x.crepos)) return [];
+  // ⚠Written repos only: a repo the session merely read is review, not work, and reads as noise on the card.
+  const cr = x.crepos.filter(e => Array.isArray(e) && e[1] === 'w');
   const M = typeof REPO_MAIN === 'object' && REPO_MAIN ? REPO_MAIN : {}, N = ovRepoNorm;
   const mainOf = p => Object.prototype.hasOwnProperty.call(M, p) && typeof M[p] === 'string' ? M[p] : '';
   const key = p => N(mainOf(p) || p), cwd = N(x.cwd), own = new Set(), seen = new Set(), by = new Map(), kd = new Map();
-  x.crepos.forEach(e => { if(Array.isArray(e) && typeof e[0] === 'string' && e[0]){ const q = N(e[0]), k = e[1] === 'w' || e[1] === 't' ? e[1] : 'u'; if(kd.get(q) !== 'w') kd.set(q, k); } });
-  const all = x.crepos.map(e => Array.isArray(e) ? e[0] : '').filter(p => typeof p === 'string' && p);
+  cr.forEach(e => { if(Array.isArray(e) && typeof e[0] === 'string' && e[0]){ const q = N(e[0]), k = e[1] === 'w' || e[1] === 't' ? e[1] : 'u'; if(kd.get(q) !== 'w') kd.set(q, k); } });
+  const all = cr.map(e => Array.isArray(e) ? e[0] : '').filter(p => typeof p === 'string' && p);
   const wr = new Set(Array.from(kd).filter(e => e[1] === 'w').map(e => e[0]));
   // own also from `repos`: the cwd's repo is often missing from crepos, but its worktree group still hides
   (Array.isArray(x.repos) ? x.repos : []).concat(all).forEach(p => { if(typeof p !== 'string') return; const q = N(p); if(cwd && (cwd === q || cwd.indexOf(q + '/') === 0)) own.add(key(p)); });
