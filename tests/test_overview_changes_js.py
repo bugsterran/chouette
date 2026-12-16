@@ -163,11 +163,11 @@ class OverviewChanges(unittest.TestCase):
         unknown, failed, picked, closed, opened = out
         for u in (unknown, failed):
             self.assertIn(">Changes</button>", u)                                      # unknown count: no number, never 0
-        self.assertIn('>Changes <small class=ovcpoc>2</small></button>', picked)       # R1: projects changed in 7 days
+        self.assertIn('>Changes <small class=ovcpoc>· 2 projects</small></button>', picked)       # R1: projects changed in 7 days
         self.assertNotIn("p01", picked)                                                # no session or project name in it
         self.assertIn("aria-expanded=false", picked)
         self.assertIn('title="2 projects changed in the last 7 days"', picked)
-        self.assertRegex(closed, r"^<div class=ovw><div class=ovkr><div class=ovk .*?</div><button type=button class=ovcpo [^>]*>Changes <small class=ovcpoc>2</small></button></div><div class=\"ovg\">")
+        self.assertRegex(closed, r"^<div class=ovw><div class=ovkr><div class=ovk .*?</div><button type=button class=ovcpo [^>]*>Changes <small class=ovcpoc>· 2 projects</small></button></div><div class=\"ovg\">")
         self.assertRegex(closed, r"</div><section class=\"ovcp\" id=ovcp data-mkeep [^>]* hidden></section></div>$")   # last child of .ovw, outside the grid
         self.assertEqual(closed.count('class="ovcp'), 1)                               # one host, none inside the card grid
         self.assertIn('<section class="ovcp on" id=ovcp data-mkeep', opened)

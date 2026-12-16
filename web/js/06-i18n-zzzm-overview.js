@@ -13,6 +13,7 @@ Object.assign(I18N.ko, {
   'current': '진행 중', 'pending': '대기', 'Stage list not loaded': '단계 목록을 아직 불러오지 못함',
   'Not built': '아직 없음',
   // «Changes» layer (49d)
+  '1 project': '프로젝트 1개', '{n} projects': '프로젝트 {n}개',
   '1 project changed in the last 7 days': '최근 7일 동안 바뀐 프로젝트 1개', '{n} projects changed in the last 7 days': '최근 7일 동안 바뀐 프로젝트 {n}개',
   'Files changed in the last 7 days, by project and session': '최근 7일 동안 바뀐 파일 — 프로젝트별, 세션별', 'All sessions': '모든 세션', '1 session': '세션 1개',
   'Open in window': '창으로 열기', 'Open this file in the diff window': '이 파일을 diff 창에서 열기',

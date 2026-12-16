@@ -169,12 +169,12 @@ function ovcpAt(t){ return t > 0 && typeof hhmm === 'function' ? hhmm(t, { date:
 function ovcpSessTxt(s, live){ return [ovcpTask(s), ovcpAt(+s.t), live ? '' : T('Ended')].filter(Boolean).join(' · '); }
 // Index entry of a sid (any project), for its label in tags, the header and a session outside the index.
 function ovcpSessOf(sid){ for(const p of ovcpPjs()) for(const s of p.sessions) if(s.sid === sid) return s; return null; }
-// R1 opener at the right end of the KPI row: «Changes» + the number of projects changed in the last 7 days (unknown = no number).
+// R1 opener at the right end of the KPI row: «Changes · N projects» changed in the last 7 days (unknown = no number); a bare number read as «N changes».
 function ovcpOpenerHtml(){
   const ix = OVCP.ix, n = ix && ix.ok && Array.isArray(ix.projects) ? ovcpPjs().length : -1;
   const tip = n >= 0 ? (n === 1 ? T('1 project changed in the last 7 days') : TV({ msg: '{n} projects changed in the last 7 days', vars: { n } })) : T('Files changed in the last 7 days, by project and session');
   return '<button type=button class=ovcpo data-ovcpa=open aria-controls=ovcp aria-haspopup=dialog aria-expanded=' + (OVCP.open ? 'true' : 'false')
-    + ' title="' + esc(tip) + '" aria-label="' + esc(T('Changes', 'chip') + ' · ' + tip) + '">' + esc(T('Changes', 'chip')) + (n > 0 ? ' <small class=ovcpoc>' + n + '</small>' : '') + '</button>';
+    + ' title="' + esc(tip) + '" aria-label="' + esc(T('Changes', 'chip') + ' · ' + tip) + '">' + esc(T('Changes', 'chip')) + (n > 0 ? ' <small class=ovcpoc>· ' + esc(n === 1 ? T('1 project') : TV({ msg: '{n} projects', vars: { n } })) + '</small>' : '') + '</button>';
 }
 function ovcpBtn(a, lab, tip, extra){ return '<button type=button class=ovcpbt data-ovcpa=' + a + (extra || '') + ' title="' + esc(tip || lab) + '">' + esc(lab) + '</button>'; }
 // Header: selection name · scope · «Work log» (session only) · «Open in window» · «Unified»/«Side by side» · «Close».
