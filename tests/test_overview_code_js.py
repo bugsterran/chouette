@@ -27,7 +27,7 @@ def _src(*p):
         return f.read()
 
 
-H2 = H + STUB2 + _src("web", "js", "49c-overview-code.js") + "\n"
+H2 = H + STUB2 + js_fn("ovcpCan") + "\n" + _src("web", "js", "49c-overview-code.js") + "\n"
 CSS = _src("web", "css", "63-overview.css")
 
 
@@ -50,6 +50,17 @@ def fhl(**kw):
     return "FHL = " + js(d) + ";"
 
 
+def ix(counts, **kw):
+    """49d «Changes» index stub: {sid: n} or {sid: [n, n]} = the same session total repeated under each project, as the server sends it."""
+    ps = {}
+    for sid, n in counts.items():
+        for i, k in enumerate(n if isinstance(n, list) else [n]):
+            ps.setdefault("/w/r%d" % i, []).append({"sid": sid, "t": 1, "n": k})
+    d = {"ok": True, "partial": False, "projects": [{"root": r, "proj": r[3:], "t": 1, "n": 1, "sessions": v} for r, v in ps.items()]}
+    d.update(kw)
+    return "var OVCP = {ix: " + js(d) + "}; function ovcpOpenerHtml(){ return ''; }"
+
+
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class OverviewCode(unittest.TestCase):
     # R3 ──────────────────────────────────────────────────────────────────────
@@ -62,8 +73,10 @@ class OverviewCode(unittest.TestCase):
                   " console.log(JSON.stringify(n));")
         self.assertEqual(out, [1, 1, 1, 1, 2, 2])
 
-    def test_codechg_r3_chip_from_by_sid(self):
-        h = cards([sess(1), sess(2), sess(3)], fhl(by_sid={"s01": 3, "s02": 1}))
+    def test_codechg_r3_chip_from_changes_index(self):
+        # Count rule: the chip shows the «Changes» index n (the layer's rows), never FHL.by_sid (5 there, 3 in the layer -> 3);
+        # a session under two projects carries its total in both -> 3, never 6.
+        h = cards([sess(1), sess(2), sess(3)], fhl(by_sid={"s01": 5, "s02": 4, "s03": 2}) + ix({"s01": [3, 3], "s02": 1}))
         self.assertIn("<span class=ovfn", card(h, "s01"))
         self.assertIn(">3 files</span>", card(h, "s01"))
         self.assertIn(">1 file</span>", card(h, "s02"))
@@ -72,8 +85,8 @@ class OverviewCode(unittest.TestCase):
         self.assertRegex(card(h, "s01"), r"<span class=ovfn[^>]*>3 files</span><span class=ovag")   # before the age slot
 
     def test_codechg_r3_unknown_partial_failed_zero_never_chip(self):
-        for pre in ("FHL = null;", "FHL = {ok: false};", fhl(partial=True, by_sid={"s01": 3}), "FHL = {ok: true, files: []};",
-                    fhl(by_sid={"s01": 0}), fhl(by_sid=None), fhl(by_sid={"s01": "x"})):
+        for pre in ("", fhl(by_sid={"s01": 3}), "var OVCP = {ix: null}; function ovcpOpenerHtml(){ return ''; }", "var OVCP = {ix: {ok: false}}; function ovcpOpenerHtml(){ return ''; }", ix({"s01": 3}, partial=True),
+                    ix({"s01": 3}, cut=True), "var OVCP = {ix: {ok: true}}; function ovcpOpenerHtml(){ return ''; }", ix({"s01": 0}), ix({"s02": 3}), ix({"s01": "x"})):
             c = card(cards([sess(1)], pre), "s01")
             self.assertNotIn("ovfn", c, pre)
             self.assertNotIn("0 files", c, pre)
@@ -81,7 +94,7 @@ class OverviewCode(unittest.TestCase):
     def test_codechg_r3_unrecorded_cli_row_no_chip(self):
         # the history records Claude Code and pi only: a Codex/Gemini/Cursor/Copilot row (or one without sid) shows no chip, never «0»
         rows = [sess(1, plat="cx"), sess(2, plat="gm"), sess(3, plat="pi"), {"state": "tool", "cwd": "/w/nosid", "plat": "cu", "ageSec": 3}]
-        h = cards(rows, fhl(by_sid={"s03": 2}))
+        h = cards(rows, ix({"s03": 2}))
         for sid in ("s01", "s02"):
             self.assertNotIn("ovfn", card(h, sid))
         self.assertIn(">2 files</span>", card(h, "s03"))           # pi edits are recorded
@@ -138,23 +151,33 @@ class OverviewCode(unittest.TestCase):
     def test_codechg_r6_changes_button_only_with_branch(self):
         h = cards([sess(1, branch="dev"), sess(2), sess(3, branch="HEAD"), sess(4, branch="dev", cwd="")])
         c1 = card(h, "s01")
-        self.assertIn('<button type=button class=ovdf data-ovcwd="/w/p01" data-ovsid="s01" title="Open this session\'s changed files">Changes</button></span>', c1)   # R1: selects, no data-ovdiff
+        self.assertIn('<button type=button class=ovdf data-ovchg data-ovcwd="/w/p01" data-ovsid="s01" title="Open this session\'s changed files">Changes</button></span>', c1)   # R5: data-ovchg = the «Changes» layer, no data-ovdiff
         head = re.search(r"<button type=button class=ovsh.*?</button>", c1, re.S).group(0)
         self.assertEqual(head.count("<button"), 1)                 # no nested buttons: «Changes» sits outside the head button
         for sid in ("s02", "s03", "s04"):
             self.assertNotIn("ovdf", card(h, sid), sid)
 
-    def test_codechg_r6_click_selects_not_work_popup(self):
+    def test_l4_cli_without_file_history_keeps_diff_window(self):
+        # Codex/Gemini/Cursor/Copilot rows (and a row without sid) have no layer list: «Changes» opens 35c loadDiff(cwd) as before.
+        for row in (sess(1, branch="dev", cwd="/w/app", plat="cx"), sess(1, branch="dev", cwd="/w/app", plat="gm"),
+                    sess(1, branch="dev", cwd="/w/app", plat="cu"), sess(1, branch="dev", cwd="/w/app", plat="cp"),
+                    {"state": "tool", "cwd": "/w/app", "branch": "dev", "ageSec": 3}):
+            out = run(H2 + FAKE_DOM + DOT + "var mainView = 'ov'; FEED = El('main'); SESS = " + js([row]) + "; ovPaint(); CALLS = [];"
+                      " const el = find(FEED, 'ovdf'), wrap = n => ({dataset: {ovcwd: n._a['data-ovcwd'], ovsid: n._a['data-ovsid']}, hasAttribute: k => k in n._a});"
+                      " ovClick({target: {closest: q => wrap(el)}}); console.log(JSON.stringify(CALLS));")
+            self.assertEqual(out, [["loadDiff", "/w/app"]], row)
+
+    def test_codechg_r6_r5_changes_opens_layer_head_opens_work_log(self):
         out = run(H2 + FAKE_DOM + DOT + "var mainView = 'ov'; FEED = El('main'); SESS = " + js([sess(1, branch="dev", cwd="/w/app")]) + "; ovPaint(); CALLS = [];"
-                  " const el = find(FEED, 'ovdf'), hd = find(FEED, 'ovhd'), wrap = n => ({dataset: {ovdiff: n._a['data-ovdiff'], ovcwd: n._a['data-ovcwd'], ovsid: n._a['data-ovsid']},"
+                  " const el = find(FEED, 'ovdf'), hd = find(FEED, 'ovhd'), wrap = n => ({dataset: {ovcwd: n._a['data-ovcwd'], ovsid: n._a['data-ovsid']},"
                   " hasAttribute: k => k in n._a}); let STOP = 0;"
                   " ovClick({target: {closest: q => wrap(el)}, stopPropagation(){ STOP++; }}); const a = CALLS.slice(); CALLS = [];"
                   " ovClick({target: {closest: q => wrap(hd)}, stopPropagation(){ STOP++; }});"
                   " console.log(JSON.stringify([a, CALLS, STOP]));")
         diff, head, stop = out
-        self.assertEqual(diff, [["ovcpSelect", "s01", True]])       # R1: «Changes» selects into the pane; no loadDiff, no work popup
+        self.assertEqual(diff, [["ovcpSelect", "s01", True]])       # R5: «Changes» opens the layer; no loadDiff, no work popup
         self.assertEqual(stop, 0)
-        self.assertEqual(head, [["ovcpSelect", "s01", True]])       # R1: the head selects too (work log = the pane's «Work log»)
+        self.assertEqual(head, [["sessOpenRow", "/w/app", "s01"]])  # R5: the head opens the work-log popup only
 
     # R7 ──────────────────────────────────────────────────────────────────────
     DEFS = "VISIT_DEFS['/w/p01'] = {at: 1, map: {chg: ['Design', 'Implement', 'Verify']}};"
@@ -318,7 +341,7 @@ ovFit(BOX); const a = PROPS['--ovfit']; SL.children.length = 12; ovFit(BOX); con
     def test_codechg_r7_run_stage_metadata_only_sentinel(self):
         S = SECRET
         c = cards([sess(1, branch="dev", plrun=[{"name": "chg", "cur": "Design", "t0": 1, "rid": 1, "stages": {"Design": {"o": "run", "targ": S, "prompt": S}}}])],
-                  fhl(by_sid={"s01": 1}))
+                  ix({"s01": 1}))
         self.assertNotIn(S, c)
 
     # «Code changes» card removed ─────────────────────────────────────────────

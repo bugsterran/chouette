@@ -225,8 +225,8 @@ def _prune(items, now):
 
 
 def sid_labels(repos):
-    """{sid: newest To-do label that session recorded} over the given git roots, for the Overview «Changes» session picker
-    (file_hist.files_list `sid_meta`). Read-only: v2 store files only, no todo.md import, nothing written.
+    """{sid: newest To-do label that session recorded} over the given git roots, for the Overview «Changes» layer's session
+    rows (session_changes.changes_index). Read-only: v2 store files only, no todo.md import, nothing written.
     ⚠A one-line request label (≤ TEXT_MAX), never a message body."""
     best = {}
     for repo in sorted({r for r in repos if isinstance(r, str) and r}):

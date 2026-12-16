@@ -60,46 +60,77 @@ function sbsHtml(src, lang, rvp){ return '<table class=sbs data-rvp="' + esc(rvp
 const agLang = p => 'py';
 function rvnEditing(){ return RVE; }
 function rvnPaneSet(s, r){ RVN.push(['set', s, r]); }
+function rvnPaneDrop(){ RVE = false; RVN.push(['drop']); }
 """
 # Shipped 30-diff renderers + 88e gutter (R4): a pane body row must carry the «+» gutter for its path, as in the popup.
 REAL_R = ("const agLang = p => 'none';\nconst RVN_SID = '';\nlet RVN_PANE = {sid: '', repo: ''}, RVN_ED = null;\n" + _const("proseCls", "30-diff.js") + "\n"
-          + "\n".join(js_fn(n) for n in ("diffHtml", "sbsHtml", "sbsRows", "inlineMark", "dhl", "rvnGut", "rvnAttr", "rvnSid", "rvnPaneSet", "rvnEditing")) + "\n")
+          + "\n".join(js_fn(n) for n in ("diffHtml", "sbsHtml", "sbsRows", "inlineMark", "dhl", "rvnGut", "rvnAttr", "rvnSid", "rvnPaneSet", "rvnPaneDrop", "rvnEditing")) + "\n")
 LIST = {"ok": True, "partial": False, "repos": [{"root": "/w/app", "proj": "app", "base": "abc1234", "kind": "start", "files": [
     {"rel": "src/a.py", "st": "M", "add": 3, "del": 1, "t": 900},
     {"rel": "lib/same.py", "st": "M", "add": 0, "del": 0, "same": True, "t": 950},
     {"rel": "new.txt", "st": "A", "add": 2, "del": 0, "untr": True, "t": 800}]}]}
 
 
+IX = {"ok": True, "partial": False, "projects": [{"root": "/w/app", "proj": "app", "t": 900, "n": 3, "sessions": [
+    {"sid": "s01", "t": 900, "n": 3, "top": "a.py"}, {"sid": "s02", "t": 800, "n": 1, "top": "b.py"}, {"sid": "sess-0001", "t": 700, "n": 3, "top": "a.py"}]}]}
+
+
 def h(pre, body, ls="", real=False):
-    """Harness: H2 + stubs, optional LS presets before 49d loads, then an async body that fills OUT."""
-    return run(H2 + FAKE_DOM + DOT + BASE + (REAL_R if real else FAKE_R) + ls + "\n" + SRC + "\n" + pre
+    """Harness: H2 + stubs, optional LS presets before 49d loads, a loaded index (IX, no refetch; tests override OVCP.ix), then an async body that fills OUT."""
+    return run(H2 + FAKE_DOM + DOT + BASE + (REAL_R if real else FAKE_R) + ls + "\n" + SRC + "\nOVCP.ix = " + js(IX) + "; OVCP.ixAt = 1e15;\n" + pre
                + "\n(async () => { const OUT = []; " + body + " console.log(JSON.stringify(OUT)); })().catch(e => { console.error(e.stack); process.exit(1); });")
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class OverviewChanges(unittest.TestCase):
-    # R1 ──────────────────────────────────────────────────────────────────────
-    def test_r2_head_click_opens_layer_no_popup(self):
+    # R4/R5 ───────────────────────────────────────────────────────────────────
+    def test_r5_head_opens_work_log_changes_chip_opens_layer(self):
         out = h("SESS = " + js([sess(1, branch="dev", cwd="/w/app"), sess(2, cwd="/w/b")]) + ";",
                 "FEED.innerHTML = '<div class=ovw><div class=ovg>' + ovSessHtml(ovLive(SESS), true) + '</div><section class=ovcp data-mkeep hidden></section></div>';"
-                " OVCP.sid = 'x'; OVCP.sid = ''; GETS = []; CALLS = [];"
-                " clickOn(findBy('data-ovsid', 's02')); OUT.push(OVCP.open && FOCUS.indexOf('ovcp') >= 0); OUT.push(OVCP.sid, OVCP.pin, CALLS.slice(), GETS.slice());"
+                " OVCP.sid = ''; GETS = []; CALLS = [];"
+                " clickOn(findBy('data-ovsid', 's02')); OUT.push(OVCP.open, CALLS.slice(), GETS.slice());"          # card head/body: work-log popup only
+                " CALLS = []; clickOn(findBy('data-ovchg', '')); OUT.push(OVCP.open && FOCUS.indexOf('ovcp') >= 0, OVCP.sid, OVCP.pin, OVCP.ctx, CALLS.slice(), GETS.slice());"
                 " reply('/api/session/changes', " + js(LIST) + "); await tick();"
                 " OUT.push(rowsOf()); reply('/api/git/diff', {ok: true, diff: 'diff --git a/src/a.py b/src/a.py' + NL + '@@ -1 +1 @@' + NL + '-x' + NL + '+y'}); await tick();"
                 " OUT.push(txt('ovcpb').indexOf('+y') >= 0, OVCP.body.html.indexOf('class=\"sbs uni\" data-rvp=\"src/a.py\"') >= 0, CALLS);")
-        opened, sid, pin, calls, gets, rows, has_y, uni, calls2 = out
-        self.assertTrue(opened)                                                        # opened by the click, focus moved into it
-        self.assertEqual((sid, pin), ("s02", True))
+        open0, calls0, gets0, opened, sid, pin, ctx, calls, gets, rows, has_y, uni, calls2 = out
+        self.assertEqual((open0, calls0, gets0), (False, [["sessOpenRow", "/w/b", "s02"]], []))
+        self.assertTrue(opened)                                                        # «Changes» opened it, focus moved into it
+        self.assertEqual((sid, pin, ctx), ("s01", True, "/w/app"))                     # shown under its project
         self.assertEqual(calls, [])                                                    # no sessOpenRow, loadDiff or popup
-        self.assertEqual(gets, ["/api/session/changes?sid=s02"])
+        self.assertEqual(gets, ["/api/session/changes?sid=s01"])
         self.assertEqual(rows[0][0], "src/a.py")
         self.assertIn("+3 −1", rows[0][2])                                         # +a −d on each changed row
         self.assertTrue(has_y and uni)                                                 # body = diffHtml (unified default) in place
         self.assertEqual(calls2, [])
 
-    def test_r2_changes_button_opens_layer_focus_returns(self):
+    def test_r5_one_action_per_card_control(self):
+        card = ("const CARD = {querySelector: s => s === '.ovsh' ? {dataset: {ovcwd: '/w/app', ovsid: 's01'}} : null};"
+                " const T5 = (attrs, ds) => ({hasAttribute: k => k in attrs, getAttribute: k => k in attrs ? attrs[k] : null, dataset: ds || {}, closest: q => CARD, nodeType: 1});")
+        out = h("SESS = " + js([sess(1, cwd="/w/app")]) + "; OVCP.ix = " + js({"ok": True, "projects": [
+                    {"root": "/w/app", "proj": "app", "t": 9, "n": 1, "sessions": [{"sid": "s01", "t": 9, "n": 2}]},
+                    {"root": "/w/lib", "proj": "lib", "t": 8, "n": 1, "sessions": [{"sid": "s01", "t": 8, "n": 2}]}]}) + ";" + card,
+                "const go = t => { CALLS = []; ovClick({target: {closest: q => t}}); return [CALLS.slice(), OVCP.open, OVCP.sid, OVCP.ctx, OVCP.pref]; };"
+                " OUT.push(go(T5({'data-ovcwd': '/w/app', 'data-ovsid': 's01'}, {ovcwd: '/w/app', ovsid: 's01'})));"   # head / body
+                " OUT.push(go(T5({'data-term': 's01'}, {term: 's01'})));"                                             # «Terminal»: 88d only
+                " OUT.push(go(T5({'data-ovdiff': '/w/lib'}, {ovdiff: '/w/lib'})));"                                   # «Repos» chip
+                " reply('/api/session/changes?sid=s01', {ok: true, repos: [{root: '/w/app', proj: 'app', base: '', kind: 'head', files: [{rel: 'a.py', add: 1, del: 0}]},"
+                " {root: '/w/lib', proj: 'lib', base: '', kind: 'head', files: [{rel: 'l.py', add: 1, del: 0}]}]}); await tick(); OUT.push(OVCP.pick);"
+                " ovcpClose(false); OUT.push(go(T5({'data-ovchg': '', 'data-ovcwd': '/w/app', 'data-ovsid': 's01'}, {ovcwd: '/w/app', ovsid: 's01'})));"
+                " OUT.push(go(T5({'data-pnagc': 'a1', 'data-pntid': 't1'}, {pnagc: 'a1', pntid: 't1'})));")
+        head, term, chip, pick, chg, sub = out
+        self.assertEqual(head, [[["sessOpenRow", "/w/app", "s01"]], False, "", "", ""])
+        self.assertEqual(term[:2], [[], False])
+        self.assertEqual(chip[:2], [[], True])
+        self.assertEqual(chip[2:], ["s01", "/w/lib", "/w/lib"])                        # that repo's project, its files picked first
+        self.assertEqual(pick, {"root": "/w/lib", "rel": "l.py"})
+        self.assertEqual(chg[:4], [[], True, "s01", "/w/app"])                         # «Changes»: newest project of that session
+        self.assertEqual(sub[0], [["openAgent"]])
+        self.assertNotIn("loadDiff", repr(out))                                        # no diff popup from the card
+
+    def test_r4_changes_button_opens_layer_focus_returns(self):
         out = h("SESS = " + js([sess(1, branch="dev", cwd="/w/app")]) + ";",
-                "const btn = El('button', {class: 'ovdf'}); const b = {hasAttribute: k => k === 'data-ovcwd' || k === 'data-ovsid', getAttribute: () => null, dataset: {ovcwd: '/w/app', ovsid: 's01'}, nodeType: 1};"
+                "const btn = El('button', {class: 'ovdf'}); const b = {hasAttribute: k => k === 'data-ovchg' || k === 'data-ovcwd' || k === 'data-ovsid', getAttribute: () => null, dataset: {ovcwd: '/w/app', ovsid: 's01'}, nodeType: 1};"
                 " ovcpSelect('s01', true, btn); OUT.push(OVCP.sid, OVCP.open, OVCP.ret === btn, CALLS, Object.keys(LS).filter(k => k.indexOf('fold') >= 0));"
                 " FOCUS = []; ovcpDocKey(esc_('Escape')); OUT.push(OVCP.open, FOCUS.slice());"
                 " ovClick({target: {closest: q => b}}); OUT.push(OVCP.open);")
@@ -125,15 +156,18 @@ class OverviewChanges(unittest.TestCase):
         self.assertTrue(out[14])
 
     def test_r1_opener_label_and_host_markup(self):
-        meta = {"s01": {"proj": "shop", "n": 2, "top": "a.py"}}
-        out = h("SESS = " + js([sess(1, state="ask", project="p01")]) + "; FHL = {ok: true, last_sid: {s01: 5}, sid_meta: " + js(meta) + "};",
-                "OUT.push(ovcpOpenerHtml()); ovPaint(); OUT.push(ovcpOpenerHtml(), ovHtml()); OVCP.open = true; OUT.push(ovHtml());")
-        empty, picked, closed, opened = out
-        self.assertIn(">Changes</button>", empty)                                      # nothing picked: «Changes» only
-        self.assertIn(">Changes · shop · 2 files</button>", picked)
+        two = {"ok": True, "projects": [dict(IX["projects"][0]), dict(IX["projects"][0], root="/w/lib", proj="lib")]}
+        out = h("SESS = " + js([sess(1, state="ask", project="p01")]) + ";",
+                "OVCP.ix = null; OUT.push(ovcpOpenerHtml()); OVCP.ix = {ok: false}; OUT.push(ovcpOpenerHtml());"
+                " OVCP.ix = " + js(two) + "; ovPaint(); OUT.push(ovcpOpenerHtml(), ovHtml()); OVCP.open = true; OUT.push(ovHtml());")
+        unknown, failed, picked, closed, opened = out
+        for u in (unknown, failed):
+            self.assertIn(">Changes</button>", u)                                      # unknown count: no number, never 0
+        self.assertIn('>Changes <small class=ovcpoc>2</small></button>', picked)       # R1: projects changed in 7 days
+        self.assertNotIn("p01", picked)                                                # no session or project name in it
         self.assertIn("aria-expanded=false", picked)
-        self.assertIn('title="Open this session\'s changed files · s01"', picked)      # sid8 only in the tooltip
-        self.assertRegex(closed, r"^<div class=ovw><div class=ovkr><div class=ovk .*?</div><button type=button class=ovcpo [^>]*>[^<]*</button></div><div class=\"ovg\">")
+        self.assertIn('title="2 projects changed in the last 7 days"', picked)
+        self.assertRegex(closed, r"^<div class=ovw><div class=ovkr><div class=ovk .*?</div><button type=button class=ovcpo [^>]*>Changes <small class=ovcpoc>2</small></button></div><div class=\"ovg\">")
         self.assertRegex(closed, r"</div><section class=\"ovcp\" id=ovcp data-mkeep [^>]* hidden></section></div>$")   # last child of .ovw, outside the grid
         self.assertEqual(closed.count('class="ovcp'), 1)                               # one host, none inside the card grid
         self.assertIn('<section class="ovcp on" id=ovcp data-mkeep', opened)
@@ -184,8 +218,9 @@ class OverviewChanges(unittest.TestCase):
         self.assertEqual(body, "No changed files since session start")
         wait = h("SESS = " + js([sess(1, state="ask")]) + "; ATTN = null;", "ovPaint(); OUT.push(OVCP.sid, GETS.slice()); ATTN = {rows: []}; ovPaint(); OUT.push(OVCP.sid);")
         self.assertEqual(wait, ["", [], "s01"])                                        # attention not loaded yet = unknown: no pick
-        none = h("SESS = []; FHL = null;", "ovcpOpen(); OUT.push(OVCP.sid, txt('ovcpb'), GETS);")
-        self.assertEqual(none, ["", "No session has changed files yet", []])
+        none = h("SESS = []; FHL = null; OVCP.ix = {ok: true, projects: []};", "ovcpOpen(); OUT.push(OVCP.sid, txt('ovcpb'), GETS);"
+                 " OVCP.ix = null; ovcpPaint(FEED); OUT.push(txt('ovcpb')); OVCP.ix = {ok: false}; ovcpPaint(FEED); OUT.push(txt('ovcpb'));")
+        self.assertEqual(none, ["", "No session has changed files yet", [], "Loading…", "Could not load"])   # unknown index is never «none»
         bad = h("SESS = " + js([sess(1, state="ask")]) + ";", "ovPaint(); ovcpOpen(); reply('/api/session/changes', 'fail'); await tick(); OUT.push(txt('ovcpb'));")
         self.assertEqual(bad, ["Could not load"])                                       # unknown (incl. 404), never «no files»
         cx = h("SESS = " + js([sess(1, state="ask", plat="cx")]) + ";", "ovPaint(); ovcpOpen(); OUT.push(txt('ovcpb'), GETS);")
@@ -203,53 +238,78 @@ class OverviewChanges(unittest.TestCase):
         self.assertNotIn(".env", "".join(out[1]))
         self.assertEqual(out[2:], [None, "Select a file to show its diff"])
 
-    def test_r4_ended_session_from_picker_and_kept(self):
-        out = h("SESS = " + js([sess(1, state="ask", cwd="/w/app")]) + "; FHL = {ok: true, last_sid: {s01: 100, 'old-ended-1': 200}};",
-                "OVCP.open = true; ovPaint(); const sel = part('ovcpsel'); OUT.push(sel.childNodes.flatMap(g => g.childNodes).map(o => [o._a.value, o.textContent]));"
-                " pane()._ls.change({target: {closest: q => ({value: 'old-ended-1'})}});"
-                " OUT.push(OVCP.sid, OVCP.pin, OVCP.open, GETS.slice(-1)[0]);"
-                " ovcpSelect('s01', true); SESS = []; ovPaint(); OUT.push(OVCP.sid);")      # the chosen session ends: still selected
-        opts, sid, pin, open_, url, kept = out
-        self.assertEqual([o[0] for o in opts], ["old-ended-1", "s01"])                  # newest edit first
-        self.assertIn("Ended", opts[0][1])
-        self.assertNotIn("Ended", opts[1][1])
-        self.assertEqual((sid, pin, open_), ("old-ended-1", True, True))               # picking keeps the layer open
-        self.assertEqual(url, "/api/session/changes?sid=old-ended-1")
-        self.assertEqual(kept, "s01")
-
-    def test_r3_picker_labels_grouped_by_project_sid8_in_title(self):
-        meta = {"s01": {"proj": "shop", "n": 2, "top": "cart.py", "todo": "Fix the <b>cart</b> total"},
-                "old-ended-1": {"proj": "lib", "n": 3, "top": "x.py"}, "s02": {"proj": "shop", "n": 1, "top": "a.py"}}
-        out = h("SESS = " + js([sess(1, state="ask", project="p01"), sess(2)]) + "; FHL = {ok: true, last_sid: {s01: 100, 'old-ended-1': 200, s02: 50, 'zz-nometa-9': 10}, sid_meta: " + js(meta) + "};"
+    def test_r2_tree_projects_sessions_files_labels(self):
+        ix = {"ok": True, "projects": [
+            {"root": "/w/lib", "proj": "lib", "t": 200, "n": 4, "sessions": [{"sid": "old-ended-1", "t": 200, "n": 4, "top": "x.py"}]},
+            {"root": "/w/shop", "proj": "shop", "t": 100, "n": 3, "sessions": [
+                {"sid": "old-ended-2", "t": 150, "n": 1, "top": "z.py"}, {"sid": "s02", "t": 50, "n": 1, "top": "a.py"},
+                {"sid": "s01", "t": 100, "n": 2, "top": "cart.py", "todo": "Fix the <b>cart</b> total"}]}]}
+        out = h("SESS = " + js([sess(1, state="ask", project="p01"), sess(2)]) + "; FHL = {ok: true, last_sid: {s01: 100}}; OVCP.ix = " + js(ix) + ";"
                 " function hhmm(t){ return 'T' + t; }",
-                "OVCP.open = true; ovPaint(); const sel = part('ovcpsel');"
-                " OUT.push(sel.childNodes.map(g => [g.nodeName, g._a.label, g.childNodes.map(o => [o._a.value, o._a.title, o.textContent])]), part('ovcph')._sh);")
-        groups, raw = out
-        self.assertEqual([(g[0], g[1]) for g in groups], [("OPTGROUP", "lib"), ("OPTGROUP", "shop"), ("OPTGROUP", "Unknown project")])   # newest group first
-        lib, shop, unk = (g[2] for g in groups)
-        self.assertEqual(lib, [["old-ended-1", "old-ende", "lib · 3 files · x.py · T200 · Ended"]])   # no To-do label: files · most-edited file
-        self.assertEqual([o[0] for o in shop], ["s01", "s02"])
-        self.assertEqual(shop[0][1], "s01")
-        self.assertIn("shop · Fix the &lt;b>cart&lt;/b> total · T100", shop[0][2])                     # To-do label, escaped
-        self.assertEqual(shop[1][2], "shop · 1 file · a.py · T50")
-        self.assertEqual(unk[0][0], "zz-nometa-9")
-        self.assertNotIn("<b>", raw)
-        self.assertNotIn("old-ende", lib[0][2])                                                         # sid8 only in the title
-        self.assertNotIn("s02", shop[1][2])
-        self.assertNotRegex(CODE, r"(prompt|firstPrompt|summary|transcript)")                             # rule 1: never conversation text
+                "OVCP.open = true; ovPaint(); const L = part('ovcpl');"
+                " const walk = (n, o) => { for(const c of n.childNodes || []){ if(c.nodeType === 1){ const k = c._a['class'] || '';"
+                " if(/\\bovcpj\\b/.test(k)) o.push(['P', c._a['data-ovcpj'], c.textContent]); if(/\\bovcps\\b/.test(k)) o.push(['S', c._a['data-ovcps'], c._a.title, c.textContent, /\\bon\\b/.test(k)]);"
+                " if(/\\bovcpi\\b/.test(k)) o.push(['F', c._a['data-ovcpp']]); walk(c, o); } } return o; };"
+                " reply('/api/session/changes?sid=s01', " + js(LIST) + "); await tick(); OUT.push(walk(L, []), L._sh);"
+                " clickOn(findBy('data-ovcps', 'old-ended-1')); OUT.push(OVCP.sid, OVCP.ctx, OVCP.open, GETS.slice(-1)[0]);"
+                " SESS = []; ovPaint(); OUT.push(OVCP.sid);")
+        tree, raw, sid, ctx, open_, url, kept = out
+        P = [r for r in tree if r[0] == "P"]
+        self.assertEqual(P, [["P", "/w/lib", "lib1 session · 4 files"], ["P", "/w/shop", "shop3 sessions · 3 files"]])   # newest project first, index counts
+        S = [r for r in tree if r[0] == "S"]
+        self.assertEqual([r[1] for r in S], ["old-ended-1", "s01", "s02", "old-ended-2"])   # live first, then ended; newest first
+        self.assertEqual(S[0][2:4], ["old-ende", "4 files · x.py · T200 · Ended"])         # no To-do label: files · newest file; sid8 only in the title
+        self.assertEqual(S[1][3], "Fix the &lt;b>cart&lt;/b> total · T100")                 # To-do label, escaped; live: no «Ended»
+        self.assertTrue(S[1][4])
+        self.assertEqual(S[2][3], "1 file · a.py · T50")
+        self.assertEqual([r[1] for r in tree if r[0] == "F"], ["src/a.py", "new.txt", "lib/same.py"])   # only the selected node's files
+        self.assertEqual([r[0] for r in tree].index("F"), [r[1] for r in tree].index("s01") + 1)        # right under the selected session
+        self.assertNotIn("<b>cart", raw)
+        self.assertEqual((sid, ctx, open_, url), ("old-ended-1", "/w/lib", True, "/api/session/changes?sid=old-ended-1"))
+        self.assertEqual(kept, "old-ended-1")                                           # an ended selection stays
+        self.assertNotIn("<select", raw)
+        self.assertNotRegex(CODE, r"(prompt|firstPrompt|summary|transcript)")          # rule 1: never conversation text
 
-    def test_r3_opener_falls_back_to_loaded_list(self):
+    def test_r3_project_lists_every_file_tagged_no_comments(self):
+        ix = {"ok": True, "projects": [{"root": "/w/app", "proj": "app", "t": 9, "n": 2, "sessions": [
+            {"sid": "s01", "t": 9, "n": 1, "todo": "Cart <total>"}, {"sid": "old-ended-1", "t": 8, "n": 2, "top": "b.py"}, {"sid": "old-ended-2", "t": 7, "n": 1, "top": "b.py"}]}]}
+        pj = {"ok": True, "repos": [{"root": "/w/app", "proj": "app", "base": "abc1234", "kind": "start", "files": [
+            {"rel": "a.py", "add": 1, "del": 0, "sids": ["s01", "old-ended-1"]}, {"rel": "b.py", "add": 2, "del": 1, "sids": ["old-ended-1", "old-ended-2", "s01"]}]}]}
+        out = h("SESS = " + js([sess(1, state="ask", sid="s01")]) + "; OVCP.ix = " + js(ix) + ";",
+                "OVCP.open = true; ovPaint(); reply('/api/session/changes?sid=s01', " + js(LIST) + "); await tick();"
+                " clickOn(findBy('data-ovcpj', '/w/app')); OUT.push(OVCP.sid, OVCP.root, GETS.slice(-1)[0]);"
+                " reply('/api/session/changes?root=', " + js(pj) + "); await tick(); OUT.push(rowsOf(), part('ovcpl')._sh);"
+                " reply('/api/git/diff?cwd=%2Fw%2Fapp&scope=b:abc1234&path=a.py', {ok: true, diff: '@@ -1 +1 @@' + NL + '+p'}); await tick(); OUT.push(RVN.slice(-2), txt('ovcpft'), part('ovcph')._sh, GETS.filter(u => u.indexOf('/api/git/diff') === 0));")
+        sid, root, url, rows, raw, rvn, foot, head, diffs = out
+        self.assertEqual((sid, root, url), ("", "/w/app", "/api/session/changes?root=%2Fw%2Fapp"))
+        self.assertEqual([r[0] for r in rows], ["a.py", "b.py"])
+        self.assertIn("Cart &lt;total>", raw)                                            # session labels as tags, escaped
+        self.assertIn("<span class=ovcptg>+1</span>", raw)                               # ≤2 tags + «+N»
+        self.assertEqual(diffs[-1], "/api/git/diff?cwd=%2Fw%2Fapp&scope=b:abc1234&path=a.py")   # base from the project reply
+        self.assertEqual(rvn[0], ["set", "", "/w/app"])                                 # no session: 88e draws no comment gutter
+        self.assertEqual(foot, "")
+        self.assertIn("All sessions", head)
+        self.assertNotIn("data-ovcpa=log", head)                                        # «Work log» is per session
+
+    def test_r2_counts_from_index_not_loaded_list(self):
         out = h("SESS = " + js([sess(1, state="ask", project="p01")]) + "; FHL = {ok: true, last_sid: {s01: 1}};",
-                "OVCP.open = true; ovPaint(); reply('/api/session/changes', " + js(LIST) + "); await tick(); OUT.push(ovcpOpenerHtml());")
-        self.assertIn(">Changes · p01 · 3 files</button>", out[0])                       # no sid_meta yet: the loaded list counts
+                "OVCP.open = true; ovPaint(); reply('/api/session/changes', {ok: true, repos: [{root: '/w/app', proj: 'app', base: '', kind: 'head', files: [{rel: 'only.py', add: 1, del: 0}]}]});"
+                " await tick(); OUT.push(part('ovcpl').textContent);")
+        self.assertIn("3 sessions · 3 files", out[0])                                   # project and session numbers = index n (server: same row rule)
+        self.assertIn("3 files · a.py", out[0])
+        self.assertNotRegex(CODE, r"FHL\.(by_sid|files|sid_meta)")                      # never raw file-history counts
 
     def test_r2_refetch_budget(self):
         out = h("SESS = " + js([sess(1, state="ask")]) + ";",
                 "ovcpSync(ovLive(SESS)); OVCP.open = true; ovcpTick(1000); reply('/api/session/changes', " + js(LIST) + "); await tick(); const n0 = GETS.length;"
                 " ovcpTick(1000 + 14000); OUT.push(GETS.length - n0); ovcpTick(1000 + 15000); OUT.push(GETS.length - n0);"
                 " reply('/api/session/changes', 'fail'); await tick(); OUT.push(OVCP.d.ok, OVCP.err);"
-                " OVCP.open = false; ovcpTick(1000 + 60000); OUT.push(GETS.length - n0);")
-        self.assertEqual(out, [0, 1, True, True, 1])                                    # a failed refresh keeps the last list and says so; closed = no fetch
+                " OVCP.open = false; ovcpTick(1000 + 60000); OUT.push(GETS.length - n0);"
+                " const ix = () => GETS.filter(u => u.indexOf('?index=1') > 0).length; OVCP.ixAt = 0; GETS = []; mainView = 'x';"   # no repaint from the index reply (its ovPaint would tick on the real clock)
+                " ovcpTick(5000); reply('/api/session/changes?index=1', 'fail'); await tick(); OUT.push(ix(), OVCP.ix.ok, OVCP.ix.projects.length);"
+                " ovcpTick(5000 + 59000); OUT.push(ix()); ovcpTick(5000 + 60000); OUT.push(ix());")
+        self.assertEqual(out[:5], [0, 1, True, True, 1])                                # a failed refresh keeps the last list and says so; closed = no list fetch
+        self.assertEqual(out[5:], [1, True, 1, 1, 2])                                   # closed: index every 60 s; a failed one keeps the last good index
 
     # R3 ──────────────────────────────────────────────────────────────────────
     def test_r3_list_only_from_reply_same_dimmed_last(self):
@@ -321,12 +381,57 @@ class OverviewChanges(unittest.TestCase):
                 " RVE = false; ovcpPaint(FEED); OUT.push(txt('ovcpb').indexOf('+v2') >= 0);"
                 " clickOn(findBy('data-ovcpa', 'rv')); OUT.push(CALLS);")
         rvn, foot, kept, fresh, calls = out
-        self.assertEqual(rvn, [["set", "s01", "/w/app"], ["set", "s01", "/w/app"], ["paint", "ovcpb"]])   # set before rendering, painted on #ovcpb after the write
+        self.assertEqual(rvn, [["drop"], ["set", "s01", "/w/app"], ["set", "s01", "/w/app"], ["paint", "ovcpb"]])   # drop on selecting, set before rendering, painted after
         self.assertIn("2 comments", foot)
         self.assertIn("Request changes", foot)
         self.assertTrue(kept)                                                          # open editor: the same file is not replaced
         self.assertTrue(fresh)
         self.assertEqual(calls, [["rvOpen", "/w/p01", "s01"]])                         # 88c drawer previews and confirms; the pane sends nothing
+
+    def test_l2_editor_on_one_file_never_freezes_another(self):
+        # An open comment editor on file A must not leave file B (or another session) on «Loading…».
+        out = h("SESS = " + js([sess(1, state="ask"), sess(2)]) + ";",
+                "OVCP.open = true; ovPaint(); reply('/api/session/changes', " + js(LIST) + "); await tick();"
+                " reply('/api/git/diff', {ok: true, diff: '@@ -1 +1 @@' + NL + '+fileA'}); await tick(); RVE = true; RVN = [];"
+                " clickOn(findBy('data-ovcpp', 'new.txt')); OUT.push(txt('ovcpb'));"
+                " reply('/api/git/diff', {ok: true, diff: '@@ -0,0 +1 @@' + NL + '+fileB'}); await tick(); OUT.push(txt('ovcpb'), RVN.slice());"
+                " RVE = true; clickOn(findBy('data-ovcpp', 'new.txt')); OUT.push(RVE);"                    # same file again: its editor stays
+                " ovcpSelect('s02', true); ovPaint(); OUT.push(RVE);")
+        loading, body, rvn, same, other = out
+        self.assertIn("Loading", loading)
+        self.assertIn("+fileB", body)
+        self.assertEqual(rvn[0], ["drop"])                     # dropped on the pick, before the new diff renders
+        self.assertTrue(same)
+        self.assertFalse(other)                                # another session drops it too
+
+    def test_l6_head_restored_ignored_renamed_rows(self):
+        # kind head: no session-start wording; ignored and a rename's old path: dimmed, no count, never auto-picked, no body fetch.
+        L = {"ok": True, "partial": False, "repos": [{"root": "/w/app", "proj": "app", "base": "", "kind": "head", "files": [
+            {"rel": "dist/out.js", "st": "!", "add": None, "del": None, "ign": True, "t": 990},
+            {"rel": "old/name.py", "st": "R", "add": None, "del": None, "same": False, "t": 980},
+            {"rel": "lib/same.py", "st": "M", "add": 0, "del": 0, "same": True, "t": 970},
+            {"rel": "new/name.py", "st": "R", "add": 1, "del": 0, "t": 960}]}]}
+        out = h("SESS = " + js([sess(1, state="ask")]) + ";",
+                "OVCP.open = true; ovPaint(); reply('/api/session/changes', " + js(L) + "); await tick();"
+                " OUT.push(rowsOf(), OVCP.pick, GETS.filter(u => u.indexOf('/api/git/diff') === 0));"
+                " for(const p of ['dist/out.js', 'old/name.py', 'lib/same.py']){ clickOn(findBy('data-ovcpp', p)); OUT.push(txt('ovcpb')); }"
+                " OUT.push(GETS.filter(u => u.indexOf('/api/git/diff') === 0).length);")
+        rows, pick, diffs, ign, ren, same, n = out
+        self.assertEqual([r[0] for r in rows], ["new/name.py", "dist/out.js", "old/name.py", "lib/same.py"])   # quiet rows last
+        lab = {r[0]: (r[1], r[2]) for r in rows}
+        self.assertIn(" sm", lab["dist/out.js"][0])
+        self.assertIn("Ignored by git", lab["dist/out.js"][1])
+        self.assertIn("Renamed", lab["old/name.py"][1])
+        for p_ in ("dist/out.js", "old/name.py"):
+            self.assertNotIn("No net change", lab[p_][1])
+            self.assertNotRegex(lab[p_][1], r"[+−]\d")                                  # no count
+        self.assertEqual(pick, {"root": "/w/app", "rel": "new/name.py"})                  # never auto-picked
+        self.assertEqual(len(diffs), 1)
+        self.assertIn("Ignored by git", ign)
+        self.assertIn("Renamed", ren)
+        self.assertIn("no uncommitted change", same)
+        self.assertNotIn("session start", same)                                          # kind head has no session-start base
+        self.assertEqual(n, 1)                                                           # quiet rows fetch no body
 
     def test_r1_card_grid_unchanged_layer_fixed_css(self):
         self.assertIn('grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses pipe" "ses map" "ses sec" "ses ."', CSS)   # the grid before the pane

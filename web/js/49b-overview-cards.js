@@ -115,14 +115,8 @@ function ovMapHtml(live){
   return ovCard('ovmapc', T('Structure'), '', ps.length ? ps.map(ovMapRow).join('') : '<div class=ove>' + esc(T('No live sessions')) + '</div>');
 }
 // Side-card clicks (from 49 ovClick). Run → Pipelines on that run (ended: pinned like 48n visitGo);
-// Structure or Security repo → Structure › Architecture of that repo.
-// Card «Changes» (R6) → the Sessions branch chip's diff window (35c loadDiff); stopped here so the work popup never opens too.
+// Structure or Security repo → Structure › Architecture of that repo. (Card «Changes» and «Repos» chips are handled in 49 ovClick → 49d.)
 function ovCardClick(t, e){
-  if(t.dataset && t.dataset.ovdiff != null){
-    if(e && e.stopPropagation) e.stopPropagation();
-    if(t.dataset.ovdiff) loadDiff(t.dataset.ovdiff);
-    return;
-  }
   const k = t.dataset.ovk;
   if(k === 'run'){
     const e = OV.runs[t.dataset.ovr];

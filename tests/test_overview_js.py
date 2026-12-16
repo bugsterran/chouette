@@ -310,7 +310,7 @@ class Overview(unittest.TestCase):
         out = run(H + "function ovcpSelect(s, p){ CALLS.push(['ovcpSelect', s, p]); } let Q = ''; ovClick({target: {closest: q => { Q = q; return " + tb + "; }}});"
                   " const a = CALLS.slice(); ovClick({target: {closest: q => (" + hit + ")}});"
                   " console.log(JSON.stringify([a, CALLS, Q.indexOf('.ovw [data-term]') >= 0]));")
-        self.assertEqual(out, [[], [["ovcpSelect", "s1", True]], True])                # R2: head click opens the «Changes» layer on its session
+        self.assertEqual(out, [[], [["sessOpenRow", "/w", "s1"]], True])               # R5: head click opens the work log (the layer is «Changes» only)
         src = _file("88d-term.js")
         lis = re.search(r"document\.addEventListener\('click', e => \{\n(.*?)\n\}, true\);", src, re.S)   # capture phase
         self.assertIsNotNone(lis)

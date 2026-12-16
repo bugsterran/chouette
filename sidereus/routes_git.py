@@ -7,7 +7,7 @@ from sidereus.git import BRANCH_N_DEF, _branch_ok, branch_graph, git_commit, git
 from sidereus.file_owner import wt_owners
 from sidereus.file_hist import file_detail as filehist_file, files_list as filehist_files
 from sidereus.commit_link import commit_links
-from sidereus.session_changes import session_changes
+from sidereus.session_changes import changes_index, project_changes, session_changes
 from sidereus.routes_struct import _q1, _exc_err
 
 
@@ -56,9 +56,15 @@ class _GitRoutes:
         self._raw_json(code, out)
 
     def _g_session_changes(self, u):
-        # Overview «Changes» pane list: one session's edited files with line counts, no diff text. Validation in session_changes().
+        # Overview «Changes» layer lists (?sid= · ?root= · ?index=1): paths and line counts, no diff text. Validation in session_changes.py.
         try:
-            code, out = session_changes(_q1(parse_qs(u.query), "sid"))
+            q = parse_qs(u.query)
+            if "root" in q:
+                code, out = project_changes(_q1(q, "root"))
+            elif _q1(q, "index") == "1":
+                code, out = changes_index()
+            else:
+                code, out = session_changes(_q1(q, "sid"))
         except Exception as e:
             code, out = 500, {"ok": False, "err": _exc_err(e)}
         self._raw_json(code, out)

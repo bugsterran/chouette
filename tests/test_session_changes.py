@@ -19,6 +19,7 @@ load()
 sc = sidereus("session_changes")
 fh = sidereus("file_hist")
 gv = sidereus("git_view")
+gi = sidereus("gitinfo")
 
 SID = "11111111-aaaa-bbbb-cccc-000000000001"
 SID2 = "22222222-aaaa-bbbb-cccc-000000000002"
@@ -50,13 +51,18 @@ class Base(unittest.TestCase):
         sc._OVC_CACHE.clear()
         self.addCleanup(sc._OVC_CACHE.clear)
         roots = (self.repo, self.other)
-        self._p(fh, "_git_root", lambda d: next((r for r in roots if d == r or d.startswith(r + os.sep)), ""))
+        groot = lambda d: next((r for r in roots if d == r or d.startswith(r + os.sep)), "")   # noqa: E731
+        self._p(fh, "_git_root", groot)
+        self._p(gi, "_git_root", groot)          # write_repos._root_of (recorded_roots' bound) reads gitinfo's
+        self._p(gi, "_PATH_RE", gi._path_re(os.path.dirname(self.tmp)))   # temp repos pass the home-parent bound
+        self._p(gi, "_HOME", os.path.join(self.tmp, "home"))
         self.row = {"sid": SID, "cwd": self.repo, "repos": [self.repo]}
         self._p(sc, "_row_of", lambda sid: self.row if self.row and sid == SID else None)
         self._p(sc, "_roots", lambda r: {self.repo})
         self.start = NOW - 3600
         self._p(sc, "_session_start", lambda cwd, sid: self.start)
         self.calls, self.diff_out, self.untr_out, self.ancestor = [], "", "", True
+        self.ign_out = ""
         self.fail = None
 
         def run(root, args, timeout, wait=None):
@@ -68,7 +74,7 @@ class Base(unittest.TestCase):
             if args[0] == "diff":
                 return cp("", 128) if self.fail == "rc" else cp(self.diff_out)
             if args[0] == "ls-files":
-                return cp(self.untr_out)
+                return cp(self.ign_out if "--ignored" in args else self.untr_out)
             return cp("", 1)
 
         def gv_run(root, args, timeout, wait=None):
@@ -115,24 +121,17 @@ class SidFiles(Base):
         self.assertEqual(out["cut"], 1)
         self.assertEqual(out["last_sid"], {SID: NOW - 10, SID2: NOW - 500})
 
-    def test_r3_sid_meta_picker_label_before_cut(self):
-        a, b = os.path.join(self.repo, "src", "a.py"), os.path.join(self.repo, "b.py")
+    def test_r3_sids_files_one_pass_matches_sid_files(self):
+        a = os.path.join(self.repo, "a.py")
         self.rec(a, NOW - 30)
         self.rec(a, NOW - 20, aid="sub1")
-        self.rec(b, NOW - 10)                    # newer, but fewer edits: a.py stays the top file
-        self.rec(b, NOW - 500, sid=SID2)
-        seen = []
-        lab = {SID: "Fix the cart total api_key=sk-live-abcdef1234567890abcd", "zzz-not-in-window": "x"}  # gitleaks:allow (masking fixture)
-        with mock.patch.object(fh, "FH_LIST_MAX", 1), mock.patch.object(fh.todo, "sid_labels", lambda repos: seen.append(set(repos)) or lab):
-            _code, out = fh.files_list(NOW)
-        m = out["sid_meta"]
-        self.assertEqual(set(m), {SID, SID2})                                  # every session, before the list cut
-        self.assertEqual({k: m[SID][k] for k in ("proj", "n", "top")}, {"proj": "repo", "n": 2, "top": "a.py"})
-        self.assertNotIn("sk-live-abcdef1234567890abcd", m[SID]["todo"])       # masked like other model-written labels
-        self.assertEqual(m[SID2], {"proj": "repo", "n": 1, "top": "b.py"})     # no To-do label: no key (client shows files · top)
-        self.assertEqual(seen, [{self.repo}])                                   # one lookup for all sessions
-        for v in m.values():
-            self.assertLessEqual(set(v), {"proj", "n", "top", "todo"})         # rule 1: labels and counts only
+        self.rec(os.path.join(self.repo, "b.py"), NOW - 500, sid=SID2)
+        self.rec(os.path.join(self.repo, "old.py"), NOW - 8 * 86400)
+        allp, partial, first = fh.sids_files(NOW)
+        for s in (SID, SID2):
+            got, _p, f1 = fh.sid_files(s, NOW)
+            self.assertEqual((allp[s], first[s]), (got, f1))
+        self.assertFalse(partial)
 
     def test_r3_todo_sid_labels_read_only_newest(self):
         td = sidereus("todo")
@@ -259,10 +258,33 @@ class Changes(Base):
         for r in out["repos"]:
             self.assertLessEqual(set(r), REPO_KEYS)
             for f in r["files"]:
-                self.assertEqual(set(f), FILE_KEYS)
+                self.assertEqual(set(f) - {"ign"}, FILE_KEYS)   # `ign` is optional, present only when true
+                self.assertIs(f.get("ign", True), True)
         blob = json.dumps(out)
         self.assertNotIn("@@", blob)
         self.assertNotIn(MARK, blob)
+
+    def test_r3_rename_old_path_not_same(self):
+        self.rec(os.path.join(self.repo, "old.py"), NOW - 30)
+        self.rec(os.path.join(self.repo, "new.py"), NOW - 10)
+        self.diff_out = ":100644 100644 a b R090\0old.py\0new.py\0" + "2\t1\t\0old.py\0new.py\0"
+        _code, out = sc.session_changes(SID, NOW)
+        fs = {f["rel"]: f for f in out["repos"][0]["files"]}
+        self.assertEqual((fs["new.py"]["st"], fs["new.py"]["add"], fs["new.py"]["same"]), ("R", 2, False))
+        self.assertEqual((fs["old.py"]["st"], fs["old.py"]["add"], fs["old.py"]["same"]), ("R", None, False))
+
+    def test_r3_ignored_file_flagged_not_same(self):
+        self.rec(os.path.join(self.repo, "build.log"), NOW - 10)
+        self.rec(os.path.join(self.repo, "a.py"), NOW - 20)
+        self.ign_out = "build.log\0"
+        _code, out = sc.session_changes(SID, NOW)
+        fs = {f["rel"]: f for f in out["repos"][0]["files"]}
+        f = fs["build.log"]
+        self.assertEqual((f["ign"], f["same"], f["add"], f["del"]), (True, False, None, None))
+        self.assertNotIn("ign", fs["a.py"])
+        self.assertTrue(fs["a.py"]["same"])
+        ig = next(c for c in self.calls if c[0] == "ls-files" and "--ignored" in c)
+        self.assertEqual(ig[ig.index("--") + 1:], [":(literal)a.py", ":(literal)build.log"])
 
     def test_parse_rename_and_binary(self):
         raw = ":100644 100644 a b R090\0old.py\0new.py\0:100644 100644 a b M\0img.png\0"
@@ -337,10 +359,87 @@ class RecordedRoots(Base):
         self.assertFalse(out["ok"])
         self.assertIn("Only repositories", out["msg"])
 
+    def test_r3_home_and_fs_root_add_no_root(self):
+        home = os.path.join(self.tmp, "home")
+        os.makedirs(os.path.join(home, ".git"))
+        self._p(gi, "_git_root", lambda d: home if d.startswith(home) else (os.sep if d.startswith(os.sep + "etc") else ""))
+        self.rec(os.path.join(home, "notes.md"), NOW - 60)
+        self.rec(os.path.join(os.sep + "etc", "hosts"), NOW - 60)
+        self.assertEqual(fh.recorded_roots(NOW), set())
+
     def test_r3_root_in_neither_refused(self):
         self.rec(os.path.join(self.other, "x.py"), NOW - 3600)
         self.assertFalse(self.diff(self.repo)["ok"])
         self.assertFalse(self.diff(os.path.join(self.tmp, "nowhere"))["ok"])
+
+
+class Projects(Base):
+    """Index (?index=1) and project list (?root=): counts = the rows the lists show; project base = earliest session start."""
+    def setUp(self):
+        super().setUp()
+        self.rec(os.path.join(self.repo, "src", "a.py"), NOW - 30)
+        self.rec(os.path.join(self.repo, "b.py"), NOW - 20, aid="sub1")
+        self.rec(os.path.join(self.other, "y.py"), NOW - 25)            # outside SID's row roots: never a row, never counted
+        self.rec(os.path.join(self.repo, "b.py"), NOW - 60, sid=SID2)   # ended session (no row): recorded roots
+        self.rec(os.path.join(self.repo, "c.py"), NOW - 7000, sid=SID2)
+        self.rec(os.path.join(self.other, "x.py"), NOW - 50, sid=SID2)
+        self.labs = {SID: "Fix the cart total api_key=sk-live-abcdef1234567890abcd"}  # gitleaks:allow (masking fixture)
+        self._p(sc.todo, "sid_labels", lambda repos: self.labs)
+
+    def rows(self, out):
+        return sum(len(r["files"]) for r in out["repos"])
+
+    def test_r2_index_counts_equal_list_rows(self):
+        code, ix = sc.changes_index(NOW)
+        self.assertEqual(code, 200)
+        pj = {p["root"]: p for p in ix["projects"]}
+        self.assertEqual(list(pj), [self.repo, self.other])                   # newest edit first
+        self.assertEqual({k: v for k, v in pj[self.repo].items() if k != "sessions"},
+                         {"root": self.repo, "proj": "repo", "t": NOW - 20, "n": 3})
+        ss = {s["sid"]: s for s in pj[self.repo]["sessions"]}
+        self.assertEqual({k: ss[SID][k] for k in ("t", "n", "top")}, {"t": NOW - 20, "n": 2, "top": "b.py"})
+        self.assertNotIn("sk-live-abcdef1234567890abcd", ss[SID]["todo"])  # masked model-written label
+        self.assertNotIn("todo", ss[SID2])
+        for s in ss.values():
+            self.assertLessEqual(set(s), {"sid", "t", "n", "top", "todo"})   # rule 1: labels and counts only
+        for sid in (SID, SID2):                                             # session count = its list's rows
+            self.assertEqual(ss[sid]["n"], self.rows(sc.session_changes(sid, NOW)[1]))
+        for root, p in pj.items():                                          # project count = its list's rows
+            self.assertEqual(p["n"], self.rows(sc.project_changes(root, NOW)[1]))
+        self.assertEqual([s["sid"] for s in pj[self.other]["sessions"]], [SID2])
+
+    def test_r3_project_files_tagged_base_earliest_start(self):
+        self.start = NOW - 3600
+        code, out = sc.project_changes(self.repo, NOW)
+        self.assertEqual(code, 200)
+        fs = {f["rel"]: f["sids"] for f in out["repos"][0]["files"]}
+        self.assertEqual(fs, {"src/a.py": [SID], "b.py": sorted([SID, SID2]), "c.py": [SID2]})
+        rl = next(c for c in self.calls if c[0] == "rev-list")
+        self.assertIn("--before=@%d" % (NOW - 7000), rl)                    # SID2's oldest edit is before SID's transcript start
+        self.calls.clear()
+        sc._OVC_CACHE.clear()
+        self.start = NOW - 9000
+        sc.project_changes(self.repo, NOW)
+        self.assertIn("--before=@%d" % (NOW - 9000), next(c for c in self.calls if c[0] == "rev-list"))
+
+    def test_r3_project_root_guarded(self):
+        for bad in ("", "rel/path", "/a\0b", "/" + "x" * 5000, None, 3):
+            self.assertEqual(sc.project_changes(bad, NOW)[0], 400, repr(bad))
+        self.assertEqual(sc.project_changes(os.path.join(self.tmp, "nowhere"), NOW)[0], 404)
+        self.assertEqual(self.calls, [])                                    # no git for a refused root
+
+    def test_r3_project_list_says_when_sessions_were_cut(self):
+        with mock.patch.object(sc, "OVC_IX_SESS_MAX", 0):
+            _c, out = sc.project_changes(self.repo, NOW)
+        self.assertEqual(out["cut"], 1)              # SID2 dropped by the cap: its files may be missing
+        _c, out = sc.project_changes(self.repo, NOW)
+        self.assertNotIn("cut", out)
+
+    def test_r2_index_cap_keeps_live(self):
+        with mock.patch.object(sc, "OVC_IX_SESS_MAX", 0):
+            _c, ix = sc.changes_index(NOW)
+        self.assertEqual(ix["cut"], 1)
+        self.assertEqual({s["sid"] for p in ix["projects"] for s in p["sessions"]}, {SID})   # the live one stays
 
 
 class Demo(unittest.TestCase):
@@ -360,10 +459,17 @@ class Demo(unittest.TestCase):
         for r in out["repos"]:
             self.assertLessEqual(set(r), REPO_KEYS)
             for f in r["files"]:
-                self.assertEqual(set(f), FILE_KEYS)
+                self.assertEqual(set(f) - {"ign"}, FILE_KEYS)   # `ign` is optional, present only when true
+                self.assertIs(f.get("ign", True), True)
         self.assertEqual(self.dh.demo_session_changes(self.w, SID2)[0], 404)
         _c, fl = self.dh.demo_filehist(self.w)
         self.assertIn(sid, fl["last_sid"])
+        _c, ix = self.dh.demo_changes_index(self.w)                         # demo counts = demo list rows, as the server
+        for p in ix["projects"]:
+            _c, pl = self.dh.demo_project_changes(self.w, p["root"])
+            self.assertEqual(p["n"], len(pl["repos"][0]["files"]))
+            for s in p["sessions"]:
+                self.assertEqual(s["n"], sum(len(r["files"]) for r in self.dh.demo_session_changes(self.w, s["sid"])[1]["repos"]))
 
     def test_r4_demo_diff_one_path(self):
         cwd = self.w.by["web"]["cwd"]

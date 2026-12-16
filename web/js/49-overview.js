@@ -33,12 +33,14 @@ function ovKpiHtml(c, loaded){
 }
 // Age slot: filled by ovTick (the «N ago» text changes every poll; in the HTML it would defeat setHtml's skip-on-same).
 function ovAgeHtml(x){ return typeof x.ageSec === 'number' && x.ageSec >= 0 ? sessAgoHtml(x, x.state) : ''; }   // ⚠unknown age = empty, never «0s»
-// R3: files this session edited in the last 7 days (40e FHL.by_sid; subagent edits count under the parent sid, server side).
-// ⚠Unknown is not zero: not loaded, failed, partial, an older reply without by_sid, no sid or a CLI the history never records -> 0 = no chip.
+// R3: this session's changed files = the 49d «Changes» index n (the session's total over all repos, the rows the layer lists).
+// ⚠The server repeats that total under every project the session touched: take the first entry, never a sum.
+// ⚠Never 40e FHL.by_sid (raw file-history counts differ from the layer). Unknown is not zero: index not loaded, failed, partial or cut -> 0 = no chip.
 function ovFilesN(x){
-  const f = typeof FHL !== 'undefined' ? FHL : null, b = f && f.ok && !f.partial && f.by_sid && typeof f.by_sid === 'object' ? f.by_sid : null;
-  const n = b && x && x.sid && Object.prototype.hasOwnProperty.call(b, x.sid) ? +b[x.sid] : 0;
-  return n >= 1 ? n : 0;
+  const ix = typeof OVCP !== 'undefined' && OVCP ? OVCP.ix : null;
+  if(!ix || !ix.ok || ix.partial || ix.cut || !Array.isArray(ix.projects) || !x || !x.sid) return 0;
+  for(const p of ix.projects) for(const s of (p && Array.isArray(p.sessions) ? p.sessions : [])) if(s && s.sid === x.sid) return +s.n > 0 ? +s.n : 0;
+  return 0;
 }
 function ovFilesTxt(n){ return n === 1 ? T('1 file') : TV({msg: '{n} files', vars: {n}}); }
 // R4: the row's git branch; '' (detached HEAD, not a repo, unknown) and a literal 'HEAD' show no branch part.
@@ -95,7 +97,7 @@ function ovSessCard(x){
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
-    + (br && cwd && x.sid ? '<button type=button class=ovdf' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // opens the «Changes» layer, as the head
+    + (br && cwd ? '<button type=button class=ovdf data-ovchg' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // the only card control that opens the «Changes» layer
     + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid); red fill on needs-you cards (63)
     + ovRepoLine(rg)
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
@@ -153,7 +155,7 @@ function ovRepoGroups(x){
   const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   return gs.sort((a, b) => (a.cls === 'w' ? 0 : 1) - (b.cls === 'w' ? 0 : 1) || cmp(a.lab, b.lab) || cmp(a.key, b.key));
 }
-// R2/R3 «Repos» line: one button per group (data-ovdiff -> 49b ovCardClick -> 35c loadDiff; the server allow-list is cwd + repos), cap + «+N more».
+// R2/R3 «Repos» line: one button per group (data-ovdiff -> ovClick -> 49d «Changes» layer on the card's session, that repo first), cap + «+N more».
 function ovRepoLine(gs){
   if(!gs.length) return '';
   const top = gs.slice(0, OV_REPO_MAX), rest = gs.slice(OV_REPO_MAX), why = {w: T('Wrote files here'), t: T('Touched, no writes')};
@@ -282,21 +284,33 @@ function ovTick(box){
 }
 // 1 s tick (same cadence as 40b _cmpTick): now-line elapsed counts between polls; only while Overview shows. Guarded against a second install.
 if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(function(){ if(mainView === 'ov') try{ ovTick(); }catch(e){ softErr('ovTick', e); } }, 1000);
-// Delegated clicks: session head and «Changes» → select the session and open the «Changes» layer (49d) · subagent row → its popup (as 48j) · child CLI row → the parent's log
-// · layer controls and its opener (data-ovcpa/data-ovcpp) → 49d ovcpClick · side cards and «Repos» chips (49b ovCardClick; a chip opens the 35c diff window).
+// Delegated clicks, one action per control (R5): card head/body → the session's work log · «Changes» (data-ovchg) → the «Changes» layer on that session
+// · «Repos» chip (data-ovdiff) → the layer on that session, that repo's files first · «Terminal» → 88d · subagent row → its popup (as 48j), child CLI row → the parent's log
+// · layer rows, controls and the opener (data-ovcpa/data-ovcpp/data-ovcps/data-ovcpj) → 49d ovcpClick · side cards (data-ovk) → 49b ovCardClick.
+// ⚠closest() picks the nearest match, so a control inside the head is found before the head's own data-ovcwd.
+// L4: a CLI the file history never records (49d ovcpCan false) or a row without a sid has no layer list: «Changes» and «Repos» keep 35c loadDiff.
+function ovUsesLayer(sid){ const x = sid && typeof ovcpCan === 'function' ? ovLive(SESS).find(r => r.sid === sid) : null; return !!x && ovcpCan(x); }
 function ovClick(e){
-  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovdiff]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcps],.ovw [data-ovcpj],.ovw [data-ovchg],.ovw [data-ovdiff],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk]') : null;
   if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too
-  if(t.hasAttribute('data-ovcpa') || t.hasAttribute('data-ovcpp')){ ovcpClick(t, e); return; }
-  if(t.hasAttribute('data-ovk') || t.hasAttribute('data-ovdiff')){ ovCardClick(t, e); return; }
+  if(t.hasAttribute('data-ovcpa') || t.hasAttribute('data-ovcpp') || t.hasAttribute('data-ovcps') || t.hasAttribute('data-ovcpj')){ ovcpClick(t, e); return; }
+  if(t.hasAttribute('data-ovchg')){
+    if(ovUsesLayer(t.dataset.ovsid)) ovcpSelect(t.dataset.ovsid, true, t); else if(t.dataset.ovcwd) loadDiff(t.dataset.ovcwd);
+    return;
+  }
+  if(t.hasAttribute('data-ovdiff')){   // the chip's card gives the session
+    const c = t.closest('.ovc'), h = c && c.querySelector('.ovsh'), sid = h && h.dataset.ovsid;
+    if(ovUsesLayer(sid)) ovcpSelect(sid, true, t, t.dataset.ovdiff); else if(t.dataset.ovdiff) loadDiff(t.dataset.ovdiff);
+    return;
+  }
+  if(t.hasAttribute('data-ovk')){ ovCardClick(t, e); return; }
   if(t.hasAttribute('data-pnagc')){
     if(t.dataset.pntid){ openAgent(t.dataset.pnagc, t.dataset.pntid); return; }   // same popup as a Timeline agent row (rule 1 exception: click only)
     const c = t.closest('.ovc'), h = c && c.querySelector('.ovsh');
     if(h) sessOpenRow(h.dataset.ovcwd, h.dataset.ovsid);
     return;
   }
-  if(t.dataset.ovsid){ ovcpSelect(t.dataset.ovsid, true, t); return; }   // R2: opens the «Changes» layer; the work log is its «Work log» button
-  sessOpenRow(t.dataset.ovcwd, t.dataset.ovsid);   // a row without a sid has no changes to list
+  sessOpenRow(t.dataset.ovcwd, t.dataset.ovsid);   // card head or body: the work-log popup
 }
 // R7 popover: one fixed element on <body> (08 hcShow, .tlhc look), so the scrolling card cannot clip it and morphHtml never rebuilds it.
 // Opens OV_TK_DELAY ms after hover or keyboard focus on a track; closes on leave, blur, Escape, or a scroll that moves the track.

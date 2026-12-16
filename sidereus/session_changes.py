@@ -1,11 +1,13 @@
-"""Overview «Changes» pane list (GET /api/session/changes): files one session edited, per repo, with line counts.
+"""Overview «Changes» layer lists (GET /api/session/changes): `?sid=` one session's files · `?root=` one project's files
+(every session's, each tagged with the sids that edited it) · `?index=1` projects → sessions with their row counts.
 
-Files = file history records of that session (main + its subagents; Claude Code and pi), so another session's edits in
-the same repo never mix in. A file edited at least once stays listed even with no net change (`same`). Counts are
-against the last commit before the session started (kind "start"), else against HEAD (kind "head", uncommitted only).
+Files = file history records of the session(s) (main + subagents; Claude Code and pi). Which records become rows is one
+rule (`_rows`) for all three replies, so every count the layer shows equals the rows it lists; git never drops a row —
+a file edited at least once stays with no net change (`same`). Counts are against the last commit before the start
+(kind "start"; a project: the earliest start of its sessions, `_project_start`), else against HEAD (kind "head").
 An ended session (no visible row) still answers from its file-history records.
-⛔Metadata only: paths, status letter, line counts, flags. Never diff text, Agent descriptions, messages or tool input —
-  the pane loads each file's diff through /api/git/diff. Read-only git.
+⛔Metadata only: paths, status letter, line counts, flags, sids and To-do labels (one-line labels). Never diff text,
+  Agent descriptions, messages or tool input — the layer loads each file's diff through /api/git/diff. Read-only git.
 """
 import os
 import re
@@ -13,17 +15,21 @@ import stat as _st
 import subprocess
 import time
 
+from sidereus import todo   # module access: tests patch `todo.sid_labels`
 from sidereus.memo import BoundedMemo
 from sidereus.ident import _proj_name
+from sidereus.redact import redact
 from sidereus.gitinfo import DIFF_TIMEOUT, SHA_HEX_RE, _git_run
 from sidereus.work import _SID_SAFE
 from sidereus.git_view import DIFF_UNTR_MAX, _base_scope, _numstat, _secret_name, _untracked_patch
 from sidereus.git_rail import _session_start
-from sidereus.file_hist import _where, recorded_roots, sid_files
+from sidereus.file_hist import _where, recorded_roots, sid_files, sids_files
 from sidereus.review import _roots, _row_of
 
 OVC_REPO_MAX = 6             # repos per reply, newest edit first
 OVC_FILES_MAX = 200          # files per reply (all repos), newest edit first; the rest is counted in `cut`
+OVC_IX_SESS_MAX = 120        # index sessions, newest edit first; live ones are never dropped (the rest is counted in `cut`)
+OVC_ROOT_MAX = 4096          # ?root= length
 OVC_TTL = 10                 # per (root, base, rels) git answer reused this long
 OVC_UNTR_MAX = DIFF_UNTR_MAX  # untracked files whose lines are counted (each read whole); past it add is unknown
 _OVC_CACHE = BoundedMemo(64)  # ("s", root, base, rels) -> {at, files} · ("b", root, start) -> {at, base}
@@ -42,9 +48,15 @@ def _parse(text):
             if i + 1 < len(toks):
                 st[toks[i + 1]] = letter
             i += 2
-    out = {}
+    out, gone = {}, []
     for x in _numstat("\0".join(toks[i:])):
         out[x["path"]] = {"st": st.get(x["path"], "M"), "add": x["add"], "del": x["del"], "untr": False, "bin": x["bin"]}
+        if x["from"] and st.get(x["path"]) == "R":
+            gone.append(x["from"])
+    for old in gone:
+        # ⚠A rename's old path is keyed nowhere in numstat; without this the session's edit of it read as `same`.
+        # Its lines are counted on the new path, so here they are unknown (None), never 0.
+        out.setdefault(old, {"st": "R", "add": None, "del": None, "untr": False, "bin": False})
     return out
 
 
@@ -104,6 +116,16 @@ def _stat(root, base, rels, now):
     untr = [x for x in (u.stdout or "").split("\0") if x and x not in files]
     for i, rel in enumerate(untr):
         files[rel] = _untracked(root, rel, i < OVC_UNTR_MAX)
+    rest = [x for x in rels if x not in files]
+    if rest:
+        # ⚠A gitignored file is in neither list above; without this it read as `same` (no change) — it is unknown.
+        g = _git_run(root, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--"]
+                     + [":(literal)" + x for x in rest], DIFF_TIMEOUT)
+        if g.returncode != 0:
+            return None
+        for x in (g.stdout or "").split("\0"):
+            if x in rest:
+                files[x] = {"st": "!", "add": None, "del": None, "untr": False, "bin": False, "ign": True}
     _OVC_CACHE.put(ck, {"at": now, "files": files})
     return files
 
@@ -130,6 +152,8 @@ def _repo_entry(root, rels, start, now):
         # Edited at least once but no net change against the base: kept, flagged `same` (the pane is access to it).
         f = {"rel": rel, "st": "M", "add": 0, "del": 0, "untr": False, "bin": False, "same": True} if v is None else \
             {"rel": rel, "st": v["st"], "add": v["add"], "del": v["del"], "untr": v["untr"], "bin": v["bin"], "same": False}
+        if v is not None and v.get("ign"):
+            f["ign"] = True              # ignored by git: no diff, counts unknown (key present only when true)
         f.update(t=t, sec=_secret_name(rel))
         files.append(f)
     files.sort(key=lambda f: (-f["t"], f["rel"]))
@@ -137,19 +161,11 @@ def _repo_entry(root, rels, start, now):
     return ent
 
 
-def session_changes(sid, now=None):
-    """(code, {ok, partial, repos: [{root, proj, base, kind, files | None, err?}], cut?}) for one session, live or
-    ended. 404 only when there is neither a visible row nor a file-history record."""
-    now = time.time() if now is None else now
-    if not isinstance(sid, str) or not _SID_SAFE.fullmatch(sid):
-        return 400, {"ok": False, "err": "bad sid"}
-    row = _row_of(sid)
-    paths, partial, first = sid_files(sid, now)
-    if row is None and not paths:
-        return 404, {"ok": False, "err": "unknown session"}
-    # ⚠Ended session: no row to bound the roots, so they are the recorded roots git_diff also accepts (one rule).
-    allowed = _roots(row) if row is not None else recorded_roots(now)
-    memo, groups, roots = {}, {}, {}
+def _rows(paths, allowed, memo):
+    """The one rule for which edit records become a session's rows (its list, the index counts, the project list):
+    (roots {realpath key: repo}, kept [(t, key, rel)] newest first, repo keys in order, cut). Paths outside every repo or
+    the allowed roots are dropped; ≤ OVC_REPO_MAX repos, ≤ OVC_FILES_MAX rows. ⚠git never drops a kept row."""
+    groups, roots = {}, {}
     for p, t in paths.items():
         rel, repo, _proj = _where(p, memo)
         if not repo or (repo not in allowed and os.path.realpath(repo) not in allowed):
@@ -165,13 +181,128 @@ def session_changes(sid, now=None):
             order.append(k)
     keep = set(order[:OVC_REPO_MAX])
     kept = [e for e in ents if e[1] in keep][:OVC_FILES_MAX]
-    # Start from the transcript; none (ended row gone, pi) -> the oldest recorded edit, still before every change.
-    start = (_session_start(row.get("cwd") or "", sid) if row is not None else 0) or first
+    return roots, kept, order[:OVC_REPO_MAX], len(ents) - len(kept)
+
+
+def _allowed(row, now, rec):
+    """Roots a session's rows may come from. ⚠Ended session: no row to bound them, so the recorded roots git_diff also
+    accepts (one rule). `rec` = one-item memo list for recorded_roots across many sessions."""
+    if row is not None:
+        return _roots(row)
+    if not rec:
+        rec.append(recorded_roots(now))
+    return rec[0]
+
+
+def _start_of(sid, row, first):
+    """Session start: the transcript's; none (ended row gone, pi) -> the oldest recorded edit, still before every change."""
+    return (_session_start(row.get("cwd") or "", sid) if row is not None else 0) or first
+
+
+def session_changes(sid, now=None):
+    """(code, {ok, partial, repos: [{root, proj, base, kind, files | None, err?}], cut?}) for one session, live or
+    ended. 404 only when there is neither a visible row nor a file-history record."""
+    now = time.time() if now is None else now
+    if not isinstance(sid, str) or not _SID_SAFE.fullmatch(sid):
+        return 400, {"ok": False, "err": "bad sid"}
+    row = _row_of(sid)
+    paths, partial, first = sid_files(sid, now)
+    if row is None and not paths:
+        return 404, {"ok": False, "err": "unknown session"}
+    roots, kept, order, cut = _rows(paths, _allowed(row, now, []), {})
+    start = _start_of(sid, row, first)
     out = {"ok": True, "partial": partial, "repos": []}
-    for k in order[:OVC_REPO_MAX]:
+    for k in order:
         rels = {rel: t for t, kk, rel in kept if kk == k}
         if rels:
             out["repos"].append(_repo_entry(roots[k], rels, start, now))
-    if len(ents) > len(kept):
-        out["cut"] = len(ents) - len(kept)
+    if cut:
+        out["cut"] = cut
+    return 200, out
+
+
+def _projects(now):
+    """({realpath key: {root, proj, t, rels: {rel: [t, {sid}]}, sess: [(sid, row, first, kept)]}}, partial, cut) over every
+    session with rows in the window — the index and the project list read this one result. Sessions newest first, capped
+    at OVC_IX_SESS_MAX; ⚠a live session is never dropped by the cap."""
+    by_sid, partial, firsts = sids_files(now)
+    memo, rec, ss = {}, [], []
+    for sid, paths in by_sid.items():
+        if not isinstance(sid, str) or not _SID_SAFE.fullmatch(sid):
+            continue
+        row = _row_of(sid)
+        roots, kept, _order, _cut = _rows(paths, _allowed(row, now, rec), memo)
+        if kept:
+            ss.append((sid, row, firsts.get(sid, 0), kept, roots))
+    ss.sort(key=lambda s: (-s[3][0][0], s[0]))
+    keep = [s for i, s in enumerate(ss) if i < OVC_IX_SESS_MAX or s[1] is not None]
+    out = {}
+    for sid, row, first, kept, roots in keep:
+        for t, k, rel in kept:
+            pj = out.get(k)
+            if pj is None:
+                pj = out[k] = {"root": roots[k], "proj": _proj_name(roots[k]), "t": 0, "rels": {}, "sess": []}
+            if not pj["sess"] or pj["sess"][-1][0] != sid:
+                pj["sess"].append((sid, row, first, kept))
+            pj["t"] = max(pj["t"], t)
+            e = pj["rels"].setdefault(rel, [0, set()])
+            e[0] = max(e[0], t)
+            e[1].add(sid)
+    return out, partial, len(ss) - len(keep)
+
+
+def _project_kept(pj):
+    """The project list's rows: every rel any of its sessions lists, newest first, ≤ OVC_FILES_MAX (the index count reads it)."""
+    ents = sorted(pj["rels"].items(), key=lambda kv: (-kv[1][0], kv[0]))
+    return ents[:OVC_FILES_MAX], max(0, len(ents) - OVC_FILES_MAX)
+
+
+def _project_start(pj):
+    """The one rule for a project list's base: the earliest start among its sessions (0 = none -> uncommitted)."""
+    st = [s for s in (_start_of(sid, row, first) for sid, row, first, _k in pj["sess"]) if s]
+    return min(st) if st else 0
+
+
+def changes_index(now=None):
+    """(200, {ok, partial, projects: [{root, proj, t, n, sessions: [{sid, t, n, top, todo?}]}], cut?}) — the layer's left
+    column, newest project first; a session's sessions entry repeats under every project it has rows in.
+    n = the rows the matching list shows (same `_rows` / `_project_kept`); top = its newest listed file's name;
+    todo = the newest To-do label it recorded (one-line label, masked)."""
+    now = time.time() if now is None else now
+    pjs, partial, cut = _projects(now)
+    labs = todo.sid_labels({pj["root"] for pj in pjs.values()})
+    out = {"ok": True, "partial": partial, "projects": []}
+    for pj in sorted(pjs.values(), key=lambda p: (-p["t"], p["root"])):
+        rows, _c = _project_kept(pj)
+        se = []
+        for sid, _row, _first, kept in pj["sess"]:
+            e = {"sid": sid, "t": kept[0][0], "n": len(kept), "top": kept[0][2].rsplit("/", 1)[-1]}
+            if labs.get(sid):
+                e["todo"] = redact(labs[sid])   # ⚠model-written label: masked like the file-history descriptions
+            se.append(e)
+        out["projects"].append({"root": pj["root"], "proj": pj["proj"], "t": pj["t"], "n": len(rows), "sessions": se})
+    if cut:
+        out["cut"] = cut
+    return 200, out
+
+
+def project_changes(root, now=None):
+    """(code, {ok, partial, repos: [one entry whose files carry `sids`], cut?}) — every file any session listed in this
+    project at least once (file level only, no per-line attribution). ⚠`root` is request input: only a project the index
+    holds answers, so it is bounded by the same allowed roots as the session lists."""
+    now = time.time() if now is None else now
+    if not isinstance(root, str) or not root or "\0" in root or len(root) > OVC_ROOT_MAX or not os.path.isabs(root):
+        return 400, {"ok": False, "err": "bad root"}
+    pjs, partial, scut = _projects(now)
+    pj = pjs.get(os.path.realpath(root))
+    if pj is None:
+        return 404, {"ok": False, "err": "no edits in this project"}
+    rows, cut = _project_kept(pj)
+    ent = _repo_entry(pj["root"], {rel: v[0] for rel, v in rows}, _project_start(pj), now)
+    sids = {rel: sorted(v[1]) for rel, v in rows}
+    for f in ent["files"] or []:
+        f["sids"] = sids.get(f["rel"], [])
+    out = {"ok": True, "partial": partial, "repos": [ent]}
+    if cut or scut:
+        out["cut"] = cut + scut          # dropped files + dropped sessions (their files may be missing too)
     return 200, out

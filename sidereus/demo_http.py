@@ -65,7 +65,11 @@ def respond(world, path, u):
         return 200, w.git_diff(_q(u, "cwd"), _q(u, "path"))
     if path in ("/api/filehist", "/api/filehist/file"):   # same shapes as sidereus/file_hist.py
         return demo_filehist(w, _q(u, "path") if path.endswith("/file") else None)
-    if path == "/api/session/changes":   # same shape as sidereus/session_changes.py
+    if path == "/api/session/changes":   # same shapes as sidereus/session_changes.py (?sid= · ?root= · ?index=1)
+        if _q(u, "root"):
+            return demo_project_changes(w, _q(u, "root"))
+        if _q(u, "index") == "1":
+            return demo_changes_index(w)
         return demo_session_changes(w, _q(u, "sid"))
     if path == "/api/review":
         return 200, w.review_files(_q(u, "cwd"), _q(u, "sid"))
@@ -168,19 +172,12 @@ def demo_filehist(w, path=None):
         detail[p] = {"ok": True, "partial": False, "path": p, "rel": rel, "repo": s["cwd"], "edits": rows, "commits": cm}
     if path is None:
         files.sort(key=lambda f: -f["t"])
-        by_sid, last_sid, sid_meta, top = {}, {}, {}, {}
+        by_sid, last_sid = {}, {}
         for f in files:
             sid = detail[f["p"]]["edits"][0]["sid"]
             by_sid[sid] = by_sid.get(sid, 0) + 1
             last_sid[sid] = max(f["t"], last_sid.get(sid, 0))
-            if f["n"] > top.get(sid, (0, ""))[0]:
-                top[sid] = (f["n"], f["rel"].rsplit("/", 1)[-1])
-            sid_meta[sid] = {"proj": f["proj"], "n": by_sid[sid], "top": top[sid][1]}
-        for s in w.sess:   # newest To-do label the session recorded (demo store: in-progress items carry their session)
-            lab = next((t for st, t, o in DEMO_TODO.get(s["repo"], []) if o == s["k"]), "")
-            if lab and s["sid"] in sid_meta:
-                sid_meta[s["sid"]]["todo"] = lab
-        return 200, {"ok": True, "partial": False, "files": files, "by_sid": by_sid, "last_sid": last_sid, "sid_meta": sid_meta}
+        return 200, {"ok": True, "partial": False, "files": files, "by_sid": by_sid, "last_sid": last_sid}
     hit = detail.get(path)
     return (200, hit) if hit else (404, {"ok": False, "err": "not in file history"})
 
@@ -193,6 +190,13 @@ def demo_session_changes(w, sid):
     s = next((x for x in w.sess if x["sid"] == sid), None)
     if s is None:
         return 404, {"ok": False, "err": "unknown session"}
+    files = _demo_sess_files(w, s)
+    repos = [{"root": s["cwd"], "proj": s["proj"], "base": _DEMO_BASE, "kind": "start", "files": files}] if files else []
+    return 200, {"ok": True, "partial": False, "repos": repos}
+
+
+def _demo_sess_files(w, s):
+    """One demo session's file rows (made-up counts), newest first."""
     rv = {p: (st, a, d) for st, p, a, d, _rv in w._REVIEW.get(s["k"], [])}
     files = []
     for k, rel, edits, _commits in _FH_DEMO:
@@ -201,6 +205,53 @@ def demo_session_changes(w, sid):
         st, a, d = rv.get(rel) or ("M", 4 + len(rel) % 9, len(rel) % 4)
         files.append({"rel": rel, "st": st, "add": a, "del": d, "untr": False, "bin": False, "same": False,
                       "t": w.a - min(x[0] for x in edits) * 60, "sec": False})
+    if files and s["k"] == "web":   # one gitignored edit and one rename pair, shaped as session_changes sends them
+        t = files[-1]["t"] - 600
+        files += [{"rel": "dist/checkout.js", "st": "!", "add": None, "del": None, "untr": False, "bin": False, "same": False, "ign": True, "t": t, "sec": False},
+                  {"rel": "src/checkout/fields.ts", "st": "R", "add": 6, "del": 2, "untr": False, "bin": False, "same": False, "t": t - 60, "sec": False},
+                  {"rel": "src/checkout/form.ts", "st": "R", "add": None, "del": None, "untr": False, "bin": False, "same": False, "t": t - 60, "sec": False}]
     files.sort(key=lambda f: (-f["t"], f["rel"]))
-    repos = [{"root": s["cwd"], "proj": s["proj"], "base": _DEMO_BASE, "kind": "start", "files": files}] if files else []
-    return 200, {"ok": True, "partial": False, "repos": repos}
+    return files
+
+
+def _demo_projects(w):
+    """{root: (proj, [(session, files)])} — demo projects = session cwds with file rows (as session_changes._projects)."""
+    out = {}
+    for s in w.sess:
+        fs = _demo_sess_files(w, s)
+        if fs:
+            out.setdefault(s["cwd"], (s["proj"], []))[1].append((s, fs))
+    return out
+
+
+def demo_changes_index(w):
+    """Demo `GET /api/session/changes?index=1` — counts = the rows the session / project lists show."""
+    projects = []
+    for root, (proj, ss) in _demo_projects(w).items():
+        se = []
+        for s, fs in sorted(ss, key=lambda x: -x[1][0]["t"]):
+            e = {"sid": s["sid"], "t": fs[0]["t"], "n": len(fs), "top": fs[0]["rel"].rsplit("/", 1)[-1]}
+            lab = next((t for _st, t, o in DEMO_TODO.get(s["repo"], []) if o == s["k"]), "")   # in-progress items carry their session
+            if lab:
+                e["todo"] = lab
+            se.append(e)
+        rels = {f["rel"] for _s, fs in ss for f in fs}
+        projects.append({"root": root, "proj": proj, "t": max(e["t"] for e in se), "n": len(rels), "sessions": se})
+    projects.sort(key=lambda p: -p["t"])
+    return 200, {"ok": True, "partial": False, "projects": projects}
+
+
+def demo_project_changes(w, root):
+    """Demo `GET /api/session/changes?root=` — every file of the project's sessions, tagged with their sids."""
+    hit = _demo_projects(w).get(root)
+    if hit is None:
+        return 404, {"ok": False, "err": "no edits in this project"}
+    proj, ss = hit
+    by = {}
+    for s, fs in ss:
+        for f in fs:
+            e = by.setdefault(f["rel"], dict(f, sids=[]))
+            e["t"] = max(e["t"], f["t"])
+            e["sids"].append(s["sid"])
+    files = sorted(by.values(), key=lambda f: (-f["t"], f["rel"]))
+    return 200, {"ok": True, "partial": False, "repos": [{"root": root, "proj": proj, "base": _DEMO_BASE, "kind": "start", "files": files}]}

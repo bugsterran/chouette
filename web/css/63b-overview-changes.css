@@ -20,17 +20,31 @@
 @media (max-width:999px){.ovcpm{flex-direction:column}.ovcpm .ovcpl{flex:0 1 auto;width:auto;max-height:34%;border-right:0;border-bottom:1px solid var(--nx-rule,#2b3545)}}
 .ovcph{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;padding:6px 8px;border-bottom:1px solid var(--nx-rule,#2b3545);font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
 .ovcpt{flex:none;font-size:12.5px;font-weight:600;color:var(--nx-t1,#cdcedc)}
-.ovcpsel{flex:0 1 auto;min-width:8ch;max-width:100%;padding:1px 4px;font:inherit;font-size:11.5px;color:var(--nx-t1,#cdcedc);background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:4px}
+.ovcpsn{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--nx-t1,#cdcedc)}
 .ovcpx{flex:none;color:var(--nx-t3,#8b95a5)}
 .ovcpsp{flex:1 1 0;min-width:0}
 .ovcpbt{flex:none;padding:0 6px;font:inherit;font-size:10.5px;line-height:17px;color:var(--nx-info,#5899f3);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer;white-space:nowrap}
 .ovcpbt:hover{background:var(--nx-hover,#1b1e23)}
 .ovcpbt[aria-pressed=true]{color:var(--nx-t1,#cdcedc)}
-.ovcpbt:focus-visible,.ovcpi:focus-visible,.ovcpsel:focus-visible,.ovcpg:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+.ovcpbt:focus-visible,.ovcpi:focus-visible,.ovcpj:focus-visible,.ovcps:focus-visible,.ovcpg:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .ovcpcl{font-size:12px;color:var(--nx-t2,#a8b3c4)}
-/* File list: grouped by repo; changed files, then restored ones dimmed */
-.ovcpl{flex:0 0 auto;width:clamp(220px,24%,340px);min-height:0;overflow:auto;scrollbar-width:thin;border-right:1px solid var(--nx-rule,#2b3545)}
+.ovcpoc{margin-left:4px;padding:0 5px;border-radius:8px;font-size:10.5px;color:var(--nx-t1,#cdcedc);background:var(--nx-hover,#1b1e23)}   /* opener: projects changed in 7 days */
+/* Left column: project rows → session rows → the selected node's files (grouped by repo; changed files, then restored ones dimmed) */
+.ovcpl{flex:0 0 auto;width:clamp(260px,28%,440px);min-height:0;overflow:auto;scrollbar-width:thin;border-right:1px solid var(--nx-rule,#2b3545)}
 .ovcpl:empty{display:none}
+.ovcpjg{border-bottom:1px solid var(--nx-rule,#2b3545);padding-bottom:2px}
+.ovcpj,.ovcps{display:flex;align-items:baseline;gap:6px;width:100%;min-width:0;font:inherit;background:none;border:0;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovcpj{padding:6px 8px 3px;font-size:12px;color:var(--nx-t1,#cdcedc)}
+.ovcpj b{flex:none;font-weight:600}
+.ovcpjm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--nx-t3,#8b95a5)}
+.ovcps{display:block;padding:2px 8px 2px 18px;font-size:11.5px;line-height:18px;color:var(--nx-t3,#8b95a5)}
+.ovcps.lv{color:var(--nx-t2,#a8b3c4)}
+.ovcps.lv::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--nx-info,#5899f3);vertical-align:1px}
+.ovcpj:hover,.ovcps:hover{background:var(--nx-hover,#1b1e23)}
+.ovcpj.on,.ovcps.on{color:var(--nx-t1,#cdcedc);background:color-mix(in srgb,var(--nx-info,#5899f3) 12%,transparent)}
+.ovcpfl{padding-left:10px}
+.ovcptgs{flex:0 1 auto;min-width:0;display:flex;gap:3px;overflow:hidden}
+.ovcptg{flex:0 1 auto;min-width:0;max-width:14ch;padding:0 4px;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;font-size:10px;line-height:14px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ovcprh{display:flex;align-items:baseline;gap:6px;min-width:0;padding:5px 8px 2px;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ovcprh b{color:var(--nx-t2,#a8b3c4);font-weight:600}
 .ovcpi{display:flex;align-items:center;gap:5px;width:100%;min-width:0;padding:2px 8px;font:inherit;font-size:11.5px;line-height:18px;color:var(--nx-t2,#a8b3c4);background:none;border:0;text-align:left;cursor:pointer}

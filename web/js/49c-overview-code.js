@@ -1,4 +1,4 @@
-// «Overview» file-history fetch budget for the R3 «N files» chip (49 ovFilesN reads 40e FHL.by_sid).
+// «Overview» file-history fetch budget: warms 40e FHL.last_sid for the 49d «Changes» auto-pick order (the «N files» chip counts from the 49d index, not here).
 // ⚠Reads 40e FHL/fhLoad/fhBusy; never writes them.
 const OV_FH_TTL = 120;
 // One GET per OV_FH_TTL s from this tab whatever the result (40e refetches on every call after a failure); none while 40e has one in flight.

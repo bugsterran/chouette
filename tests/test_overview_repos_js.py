@@ -137,16 +137,25 @@ class OverviewRepos(unittest.TestCase):
         self.assertEqual(m.group(2), "+2 more")
         self.assertEqual(m.group(1).split("\n"), ["/w/r5", "/w/r6"])
 
-    def test_r3_chip_click_loadDiff_not_worklog(self):
+    def test_r3_r5_chip_click_opens_changes_layer_not_worklog(self):
         x = js([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"])])
         out = run(H2 + FAKE_DOM + DOT + "var mainView = 'ov'; FEED = El('main'); SESS = " + x + "; ovPaint(); CALLS = [];"
                   " const el = find(FEED, 'ovrp'), wrap = n => ({dataset: {ovdiff: n._a['data-ovdiff'], ovcwd: n._a['data-ovcwd'], ovsid: n._a['data-ovsid']},"
-                  " hasAttribute: k => k in n._a}); let STOP = 0;"
-                  " ovClick({target: {closest: q => wrap(el)}, stopPropagation(){ STOP++; }});"
+                  " hasAttribute: k => k in n._a, closest: q => { const c = n.closest(q); return c && {querySelector: s => { const h = find(c, 'ovsh'); return h && {dataset: {ovsid: h._a['data-ovsid']}}; }}; }});"
+                  " let STOP = 0; ovClick({target: {closest: q => wrap(el)}, stopPropagation(){ STOP++; }});"
                   " console.log(JSON.stringify([CALLS, STOP, el.nodeName]));")
-        self.assertEqual(out, [[["loadDiff", "/w/lib"]], 1, "BUTTON"])        # no sessOpenRow: the work log stays closed
+        self.assertEqual(out, [[["ovcpSelect", "s01", True]], 0, "BUTTON"])   # R5: the «Changes» layer on the card's session; no loadDiff, no work log
         c = card(cards([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"], branch="dev")]), "s01")
         self.assertEqual(head(c).count("<button"), 1)                       # the badge is a span: no nested controls
+
+    def test_l4_chip_of_cli_without_file_history_opens_diff_window(self):
+        for plat in ("cx", "gm", "cu", "cp"):
+            x = js([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"], plat=plat)])
+            out = run(H2 + FAKE_DOM + DOT + "var mainView = 'ov'; FEED = El('main'); SESS = " + x + "; ovPaint(); CALLS = [];"
+                      " const el = find(FEED, 'ovrp'), wrap = n => ({dataset: {ovdiff: n._a['data-ovdiff']},"
+                      " hasAttribute: k => k in n._a, closest: q => { const c = n.closest(q); return c && {querySelector: s => { const h = find(c, 'ovsh'); return h && {dataset: {ovsid: h._a['data-ovsid']}}; }}; }});"
+                      " ovClick({target: {closest: q => wrap(el)}}); console.log(JSON.stringify(CALLS));")
+            self.assertEqual(out, [["loadDiff", "/w/lib"]], plat)                 # as before the layer: that repo's diff window
 
     def test_r4_no_ovd_repos(self):
         c = card(cards([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/docs"])]), "s01")

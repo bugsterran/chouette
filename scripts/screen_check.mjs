@@ -402,7 +402,23 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (Math.abs(ly.r - 0.75) > 0.02) issues.push('overview «Changes» layer width ' + Math.round(ly.r * 100) + '% of the viewport (expected ≈75%)');
       if (Math.abs(ly.right) > 1 || Math.abs(ly.top) > 1 || Math.abs(ly.bottom) > 1) issues.push('overview «Changes» layer is not docked right under the header');
       if (!ly.side) issues.push('overview «Changes» layer: file list is not left of the diff');
+      // Tree: project rows with their sessions, the selected session's files under it; a project row lists its files tagged with sessions.
+      const tr = await ev(`(() => { const l = document.querySelector('.ovcp .ovcpl'); return { p: l.querySelectorAll('.ovcpj').length, s: l.querySelectorAll('.ovcps').length,
+        on: !!l.querySelector('.ovcps.on + .ovcpfl .ovcpi'), sel: !!document.querySelector('.ovcp select') }; })()`);
+      if (!tr.p || !tr.s) issues.push('overview «Changes» layer: no project/session rows (' + tr.p + '/' + tr.s + ')');
+      if (!tr.on) issues.push('overview «Changes» layer: the selected session has no files under it');
+      if (tr.sel) issues.push('overview «Changes» layer still has a <select> picker');
       await shot('tab-ov-changes');
+      await ev(`(document.querySelector('.ovcp .ovcpj').click(), 1)`);
+      const pj = await until(async () => await ev(`!!(document.querySelector('.ovcp .ovcpj.on + .ovcpfl .ovcpi .ovcptg') && document.querySelector('#ovcpb table.sbs'))`), 6000, tag + ' changes project').catch(() => false);
+      if (!pj) issues.push('overview «Changes» layer: a project row shows no tagged file list + diff');
+      await shot('tab-ov-changes-project');
+      // Demo acme-web carries a gitignored edit and a rename's old path: dimmed rows, never the picked one.
+      await ev(`(() => { const b = document.querySelector('.ovcp .ovcpj[data-ovcpj$="/acme-web"]'); if (b) b.click(); return 1; })()`);
+      const qt = await until(async () => await ev(`(() => { const q = p => document.querySelector('.ovcp .ovcpi[data-ovcpp="' + p + '"]');
+        const a = q('dist/checkout.js'), b = q('src/checkout/form.ts'); return a && b ? { sm: a.classList.contains('sm') && b.classList.contains('sm'), on: a.classList.contains('on') || b.classList.contains('on') } : null; })()`), 6000, tag + ' changes quiet rows').catch(() => null);
+      if (!qt) issues.push('overview «Changes» layer: demo ignored/renamed rows missing');
+      else if (!qt.sm || qt.on) issues.push('overview «Changes» layer: ignored/renamed rows not dimmed or auto-picked');
       await ev(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), 1`);
       const closed = await until(async () => await ev(`!document.querySelector('.ovw .ovcp').getClientRects().length`), 3000, tag + ' changes layer esc').catch(() => false);
       if (!closed) issues.push('overview «Changes» layer does not close on Esc');

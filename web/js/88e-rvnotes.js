@@ -16,6 +16,8 @@ function rvnPaneSet(sid, repo){
   if(sid !== RVN_PANE.sid || repo !== RVN_PANE.repo) RVN_ED = null;
   RVN_PANE = {sid, repo};
 }
+// 49d picked another file, session or project: the open pane editor belongs to the old diff (popup windows keep theirs).
+function rvnPaneDrop(){ if(!RVN_SID) RVN_ED = null; }
 function rvnSid(){ return RVN_SID || RVN_PANE.sid; }
 function rvnBox(){ return document.getElementById(RVN_SID ? 'dbody' : 'ovcpb'); }   // popup keeps #dbody
 function rvnRepo(){ return RVN_SID ? diffRepo : RVN_PANE.repo; }
