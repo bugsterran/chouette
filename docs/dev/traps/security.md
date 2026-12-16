@@ -157,3 +157,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **Key hash without `usedforsecurity=False`** (`sidereus/file_hist.py` `_key`): a dedup key built with `hashlib.sha1(...)` and no flag failed the release audit (bandit B324 high, semgrep insecure-hash-algorithm medium); `--fast` does not run the scanners, so only the release audit stage saw it.
   - ⇒ every `hashlib.sha1`/`md5` in `chat_server.py` and `sidereus/*.py` passes `usedforsecurity=False` (bandit) and sits under a `# nosemgrep: …insecure-hash-algorithm-sha1 -- <why>` line (semgrep ignores the flag) — `tests/test_arch.py` `test_weak_hash_flag`, in `--fast`.
   - ⚠Never `# nosec`; the flag states the intent and works on 3.9.
+
+## Model-written one-line labels can quote a secret (`now_marks._cut`, `file_hist`)
+- Cause: the «now» line's Bash `description` and file history's Agent `description` are written by the model; a label like `export API_KEY=…` was stored and shown as-is (only cut to length).
+- ⇒ `redact()` runs before the cut in `now_marks._cut` (on read: the hook is standalone and cannot import `sidereus.redact`, plugin copy too) and in `file_hist` on write and again in `_who_dict` on read (older records). Test `tests/test_desc_redact.py`.
+- ⚠Mask before cutting, never after: a cut can leave half a token that no longer matches the pattern. Raw labels still sit in `DATA_DIR/nowmark/` until the record ages out; they never leave the server unmasked.

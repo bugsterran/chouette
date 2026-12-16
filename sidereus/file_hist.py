@@ -19,6 +19,7 @@ import time
 
 from sidereus import boot_queue, plat_pi   # module access: tests patch `plat_pi.root`
 from sidereus.config import DATA_DIR
+from sidereus.redact import redact
 from sidereus.warn import warn_once
 from sidereus.bus import _atomic_write
 from sidereus.claude_roots import projects_dirs
@@ -246,7 +247,7 @@ def _scan_buf(buf, start, end, fp, kind, who, cut, out):
                 continue
             # A tool_use id is unique across copies of the same line (a resumed session's new file): counted once.
             k = _key(tid, p) if tid else _key(sid, aid, ts, p)
-            out.append((p, (ts, sid, aid, agent, (desc or "")[:FH_DESC_MAX], model[:FH_MODEL_MAX], cwd, k)))
+            out.append((p, (ts, sid, aid, agent, (redact(desc or "") or "")[:FH_DESC_MAX], model[:FH_MODEL_MAX], cwd, k)))
     return who
 
 
@@ -418,7 +419,8 @@ def _where(p, memo):
 def _who_dict(r):
     """{sid, sid8, aid, agent, desc} of one record — the allow-list for file_detail edits."""
     _t, s, a, g, d = r[:5]
-    return {"sid": s, "sid8": _sid8(s), "aid": a, "agent": "" if a == FO_MAIN else g, "desc": "" if a == FO_MAIN else d}
+    # ⚠Masked again on read: records stored before the write-side mask keep the raw model-written description.
+    return {"sid": s, "sid8": _sid8(s), "aid": a, "agent": "" if a == FO_MAIN else g, "desc": "" if a == FO_MAIN else redact(d)}
 
 
 def files_list(now=None):

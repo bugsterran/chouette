@@ -15,6 +15,7 @@ import time
 
 from sidereus.config import DATA_DIR
 from sidereus.memo import BoundedMemo
+from sidereus.redact import redact
 from sidereus.transcript import _tail_lines, iso_epoch
 
 NM_DIR = os.path.join(DATA_DIR, "nowmark")
@@ -52,6 +53,9 @@ def _cut(k, g):
         return ""
     g = " ".join(_CTRL_RE.sub(" ", g).split())
     if k == "bash":
+        # ⚠The description is model-written and may quote a secret (`export API_KEY=...`); mask before the cut
+        #   so a cut never leaves a half token unmasked. The hook cannot import this module, so it is done on read.
+        g = redact(g)
         return g if len(g) <= NM_DESC_MAX else g[:NM_DESC_MAX - 1].rstrip() + u"…"
     return g[:NM_PATH_MAX]
 
