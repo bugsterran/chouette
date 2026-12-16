@@ -200,7 +200,7 @@ def git_branch(cwd, fallback=""):
 #   So **paths actually touched in the transcript** are collected and folded into git roots.
 #   No config list: where a session touched is already in its trace, and hand-written lists
 #   go stale. The security condition holds too — **paths never touched cannot be opened.**
-_REPO_CACHE = {}          # transcript path -> (mtime, [git roots], offset, recent, cwd's own root), LRU order (oldest first)
+_REPO_CACHE = {}          # transcript path -> (mtime, [git roots], offset, recent, cwd's own root, card-touched), LRU order (oldest first)
 _REPO_CACHE_MAX = 128
 # Home parent comes from expanduser (`/Users` on macOS, `/home` on Linux); on macOS the pattern is byte-identical to the old literal.
 def _path_re(base, win=os.sep == "\\"):
@@ -243,6 +243,13 @@ def _rel_paths(rel, cwd):
 
 
 _PI_EDIT_TOOLS = ("edit", "write")   # pi built-ins that change a file (`{path}`); read/bash are not edits
+_CARD_TOOLS = ("Read", "Edit", "Write", "MultiEdit", "NotebookEdit")   # their file path alone marks an Overview card repo
+
+
+class _Card(str):
+    """A `_tool_inputs` path string from a file tool's own path (Overview `crepos` "t"); equal to the plain str."""
+    # ⚠A str subclass, not a 4th tuple slot: callers and tests unpack (blob, cmd, rel) and compare with plain tuples.
+    __slots__ = ()
 
 
 def pi_edit_path(blk):
@@ -320,13 +327,16 @@ def _tool_inputs(fp, offset):
                     continue
                 inp = blk.get("input") if isinstance(blk.get("input"), dict) else {}
                 blob = " ".join(str(inp.get(k) or "") for k in ("file_path", "path", "notebook_path", "command"))
+                # ⚠Only a file tool's own path marks a card repo: a Bash mention or a Grep/Glob `path` never does.
+                if blk.get("name") in _CARD_TOOLS and not inp.get("path") and not inp.get("command"):
+                    blob = _Card(blob)
                 out.append((blob, str(inp.get("command") or ""), ()))
             for pth in pis:
                 # ⚠isabs too: a Windows `C:\...` path is absolute and belongs in the blob slot, like a Claude tool_use path
                 if pth.startswith(("/", "~")) or os.path.isabs(pth):
-                    out.append((pth, "", ()))
+                    out.append((_Card(pth), "", ()))
                 elif pth:
-                    out.append(("", "", (pth,)))   # pi allows cwd-relative paths; joined in session_repos
+                    out.append(("", "", (_Card(pth),)))   # pi allows cwd-relative paths; joined in session_repos
     return out, offset, restarted
 
 
@@ -356,24 +366,30 @@ def session_repos(fp, mt, cwd):
                 roots = list(hit[1])
                 _drop_same(roots, own, {})
                 roots.insert(0, own)
-                hit = (mt, roots[:8], hit[2], hit[3], own)
+                hit = (mt, roots[:8], hit[2], hit[3], own) + tuple(hit[5:])
         _REPO_CACHE[fp] = hit                # reinsert = most recently used
         return hit[1]
     # ⚠Incremental, not a tail window: a 1.5MB tail dropped repos edited earlier in a 27MB transcript.
     #   First scan reads the whole file; later scans only the appended bytes (from 0 if the file shrank).
     offset, recent = (hit[2], list(hit[3])) if hit is not None else (0, [])
+    card = list(hit[5]) if hit is not None and len(hit) > 5 else []
     memo = {}
     try:
         items, offset, restarted = _tool_inputs(fp, offset)
         if restarted:
-            recent = []
+            recent, card = [], []
         for blob, cmd, rel in items:
+            isc = isinstance(blob, _Card) or any(isinstance(x, _Card) for x in rel)
             for d in [m.group(0) for m in _PATH_RE.finditer(blob)] + _extra_paths(blob, cmd, cwd) + _rel_paths(rel, cwd):
                 r = _git_root(d if os.path.isdir(d) else os.path.dirname(d))
                 if r:
                     _drop_same(recent, r, memo)
                     recent.insert(0, r)      # most recently seen first
+                    if isc:
+                        _drop_same(card, r, memo)
+                        card.insert(0, r)
         del recent[32:]                      # bound the remembered list; only 8 are shown
+        del card[32:]
     except OSError:
         pass                                 # path vanished mid-scan: keep the roots found so far
     except Exception as e:
@@ -387,8 +403,16 @@ def session_repos(fp, mt, cwd):
     roots = roots[:8]                        # cap — a longer list is harder to choose from
     while len(_REPO_CACHE) >= _REPO_CACHE_MAX:
         _REPO_CACHE.pop(next(iter(_REPO_CACHE)), None)   # least recently used
-    _REPO_CACHE[fp] = (mt, roots, offset, recent, own)
+    _REPO_CACHE[fp] = (mt, roots, offset, recent, own, card)
     return roots
+
+
+def session_touched(fp, mt, cwd):
+    """Roots a Read/Edit/Write/MultiEdit/NotebookEdit (pi edit/write) file path reached, most recent first; None = unknown.
+    Same scan and cache as `session_repos` (no second pass); feeds only the Overview card `crepos` "t"."""
+    session_repos(fp, mt, cwd)
+    hit = _REPO_CACHE.get(fp)
+    return list(hit[5]) if hit is not None and hit[0] == mt and len(hit) > 5 else None
 
 
 DIFF_MAX = 220_000          # body cap — sending a huge diff whole freezes the page

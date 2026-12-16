@@ -100,18 +100,32 @@ function ovSessCard(x){
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
     + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
 }
-// Other repos of a session (`repos` ∪ `wrepos`), grouped by main checkout via state `repoMain` (00-core REPO_MAIN: linked-worktree row string -> main realpath).
+// Other repos of a session from row `crepos` ([[root, "w"|"t"]]: file-tool paths and explicit writes only, each root a `repos` string),
+// grouped by main checkout via state `repoMain` (00-core REPO_MAIN: linked-worktree row string -> main realpath).
+// ⚠Never `repos`/`wrepos`: they hold every path a Bash command mentions and a script's cwd fallback. No `crepos` = unknown: no line, no badge.
 // ⚠Own repo (cwd-prefix rule) and the whole group of x.wt (when cwd is inside wt.root) are never listed; no map entry = each worktree its own group.
-// ⚠wrepos not an array = unknown: neutral chips (u), never «touched, no writes». Order written, touched, then label: stable across polls (focus).
+// ⚠A kind other than w/t: neutral chip (u), never «touched, no writes». Order written, touched, then label: stable across polls (focus).
 const OV_REPO_MAX = 4;
 function ovRepoNorm(p){ return typeof brNorm === 'function' ? brNorm(p) : String(p || '').replace(/\/+$/, ''); }   // same rule as 40bb sessWtNorm
+// Chip name = the card title's project name for that root (server ident._proj_name: `.claude/worktrees/x` trimmed, a generic leaf gets its parent).
+// ⚠Port of a server rule: OV_GENERIC_DIRS and the trim must match ident.py (tests/test_overview_repos_js.py parity test).
+const OV_GENERIC_DIRS = new Set(['admin', 'api', 'web', 'app', 'server', 'src', 'backend', 'frontend', 'packages']);
+function ovRepoName(p){
+  let ps = String(p || '').replace(/\\/g, '/').split('/').filter(Boolean);
+  for(let i = 1; i < ps.length - 1; i++) if(ps[i] === '.claude' && ps[i + 1] === 'worktrees'){ ps = ps.slice(0, i); break; }
+  const b = ps.length ? ps[ps.length - 1] : '';
+  return b && OV_GENERIC_DIRS.has(b) && ps.length >= 2 ? ps[ps.length - 2] + '/' + b : b;
+}
 function ovRepoGroups(x){
-  const M = typeof REPO_MAIN === 'object' && REPO_MAIN ? REPO_MAIN : {}, N = ovRepoNorm, wk = Array.isArray(x.wrepos);
+  if(!Array.isArray(x.crepos)) return [];
+  const M = typeof REPO_MAIN === 'object' && REPO_MAIN ? REPO_MAIN : {}, N = ovRepoNorm;
   const mainOf = p => Object.prototype.hasOwnProperty.call(M, p) && typeof M[p] === 'string' ? M[p] : '';
-  const key = p => N(mainOf(p) || p), cwd = N(x.cwd), own = new Set(), seen = new Set(), by = new Map();
-  const all = (Array.isArray(x.repos) ? x.repos : []).concat(wk ? x.wrepos : []).filter(p => typeof p === 'string' && p);
-  const wr = new Set(wk ? x.wrepos.filter(p => typeof p === 'string').map(N) : []);
-  all.forEach(p => { const q = N(p); if(cwd && (cwd === q || cwd.indexOf(q + '/') === 0)) own.add(key(p)); });
+  const key = p => N(mainOf(p) || p), cwd = N(x.cwd), own = new Set(), seen = new Set(), by = new Map(), kd = new Map();
+  x.crepos.forEach(e => { if(Array.isArray(e) && typeof e[0] === 'string' && e[0]){ const q = N(e[0]), k = e[1] === 'w' || e[1] === 't' ? e[1] : 'u'; if(kd.get(q) !== 'w') kd.set(q, k); } });
+  const all = x.crepos.map(e => Array.isArray(e) ? e[0] : '').filter(p => typeof p === 'string' && p);
+  const wr = new Set(Array.from(kd).filter(e => e[1] === 'w').map(e => e[0]));
+  // own also from `repos`: the cwd's repo is often missing from crepos, but its worktree group still hides
+  (Array.isArray(x.repos) ? x.repos : []).concat(all).forEach(p => { if(typeof p !== 'string') return; const q = N(p); if(cwd && (cwd === q || cwd.indexOf(q + '/') === 0)) own.add(key(p)); });
   // ⚠Only when cwd is inside wt.root: a non-git cwd gets `wt` from repos[0] (gitinfo.repos_wt), and that repo must stay listed.
   const wt = x.wt && typeof x.wt === 'object' ? x.wt : null, wr0 = wt && typeof wt.root === 'string' && wt.root ? N(wt.root) : '';
   const wm = wr0 && cwd && (cwd === wr0 || cwd.indexOf(wr0 + '/') === 0) ? wt.main || wt.root : '';
@@ -120,17 +134,18 @@ function ovRepoGroups(x){
     const q = N(p), k = key(p);
     if(seen.has(q) || own.has(k)) return;
     seen.add(q);
-    if(!by.has(k)) by.set(k, {key: k, paths: [], w: false, nwt: 0});
+    if(!by.has(k)) by.set(k, {key: k, paths: [], w: false, u: false, nwt: 0});
     const g = by.get(k);
     g.paths.push(p);
     if(wr.has(q)) g.w = true;
+    if(kd.get(q) === 'u') g.u = true;
     if(mainOf(p)) g.nwt++;
   });
   const gs = Array.from(by.values());
   gs.forEach(g => {
-    g.cls = !wk ? 'u' : g.w ? 'w' : 't';
+    g.cls = g.w ? 'w' : g.u ? 'u' : 't';
     g.paths.sort((a, b) => (wr.has(N(a)) ? 0 : 1) - (wr.has(N(b)) ? 0 : 1));   // stable: a collapsed chip opens a written member first
-    g.lab = g.nwt ? TV({msg: '{name} (worktree {n})', vars: {name: ovProjName(g.key), n: g.nwt}}) : ovProjName(g.paths[0]);
+    g.lab = g.nwt ? TV({msg: '{name} (worktree {n})', vars: {name: ovRepoName(g.key), n: g.nwt}}) : ovRepoName(g.paths[0]);
   });
   const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   return gs.sort((a, b) => (a.cls === 'w' ? 0 : 1) - (b.cls === 'w' ? 0 : 1) || cmp(a.lab, b.lab) || cmp(a.key, b.key));

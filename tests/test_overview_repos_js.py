@@ -1,17 +1,26 @@
 """«Overview» card: other repos of a session (49 ovRepoGroups/ovRepoLine, 63-overview.css): +N head badge (R1), «Repos» chip line (R2),
-chip click opens «Changes» (R3), no old «+…» details chip (R4). Node harness from tests.test_overview_code_js; REPO_MAIN is set per test."""
+chip click opens «Changes» (R3), no old «+…» details chip (R4). Chips come from row `crepos` only, never `repos`/`wrepos`.
+Node harness from tests.test_overview_code_js; REPO_MAIN is set per test."""
 import json
 import re
 import shutil
 import subprocess
 import unittest
 
+from tests._load import sidereus
 from tests._node import node_e
 from tests.test_overview_code_js import CSS, DOT, H2, _src, card, cards
 from tests.test_overview_js import FAKE_DOM, SECRET, js, sess, text
 from tests.test_pl_now_js import PRE, run
 
 MAP = "var REPO_MAIN = " + js({"/w/m-wt1": "/w/m", "/w/m-wt2": "/w/m"}) + ";"
+
+
+def rs(n, repos=(), wrepos=None, **kw):
+    """A row whose `crepos` marks every repo: "w" when in `wrepos`, else "t" (the server builds it the same way)."""
+    w = list(wrepos or [])
+    cr = [[p, "w" if p in w else "t"] for p in list(repos) + [q for q in w if q not in repos]]
+    return sess(n, repos=list(repos), wrepos=w, crepos=cr, **kw)
 
 
 def chips(c):
@@ -29,8 +38,8 @@ def head(c):
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class OverviewRepos(unittest.TestCase):
     def test_r1_badge_counts_groups_once(self):
-        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/m-wt1", "/w/m-wt2", "/w/lib", "/w/docs"], wrepos=["/w/app", "/w/lib"])
-        h = cards([x, sess(2, repos=["/w/p02"], wrepos=["/w/p02"])], MAP)
+        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/m-wt1", "/w/m-wt2", "/w/lib", "/w/docs"], wrepos=["/w/app", "/w/lib"])
+        h = cards([x, rs(2, repos=["/w/p02"], wrepos=["/w/p02"])], MAP)
         hd = head(card(h, "s01"))
         self.assertIn("<span class=ovrn>+3</span>", hd)                     # two worktrees of /w/m count once
         self.assertRegex(hd, r'</b><span class=ovrn>\+3</span><span class="ovst ovst-')   # after the name, before the state
@@ -39,7 +48,7 @@ class OverviewRepos(unittest.TestCase):
         self.assertNotIn("ovrps", card(h, "s02"))
 
     def test_r2_written_first_pencil_touched_dim(self):
-        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/zeta", "/w/beta", "/w/alpha"], wrepos=["/w/zeta"])
+        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/zeta", "/w/beta", "/w/alpha"], wrepos=["/w/zeta"])
         c = card(cards([x]), "s01")
         cs = chips(c)
         self.assertEqual([(b[0], b[1]) for b in cs], [("w", "/w/zeta"), ("t", "/w/alpha"), ("t", "/w/beta")])
@@ -49,16 +58,28 @@ class OverviewRepos(unittest.TestCase):
         self.assertEqual(cs[1][3], "alpha · Touched, no writes")
         self.assertRegex(c, r"</span><span class=ovrps role=group aria-label=\"Repos\"><span class=ovrpl>Repos</span><button")   # right after the path line
 
-    def test_r2_unknown_wrepos_neutral(self):
-        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs"])]), "s01")
+    def test_r2_unknown_kind_neutral(self):
+        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs"], crepos=[["/w/lib", "?"], ["/w/docs", None]])
+        c = card(cards([x]), "s01")
         cs = chips(c)
         self.assertEqual([b[0] for b in cs], ["u", "u"])
         self.assertNotIn("✎", c)
         self.assertNotIn("Touched, no writes", c)
         self.assertNotIn("Wrote files here", c)
 
+    def test_r2_no_crepos_no_line_no_badge(self):
+        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"])]), "s01")
+        self.assertNotIn("ovrps", c)                                        # unknown: never falls back to repos/wrepos
+        self.assertNotIn("ovrn", c)
+
+    def test_r2_bash_only_repo_not_listed(self):
+        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/a", "/w/b"], wrepos=["/w/a", "/w/b"], crepos=[["/w/a", "w"]])
+        c = card(cards([x]), "s01")
+        self.assertEqual([(b[0], b[1]) for b in chips(c)], [("w", "/w/a")])   # /w/b is only in repos/wrepos
+        self.assertIn("<span class=ovrn>+1</span>", c)
+
     def test_r2_worktrees_collapse_only_with_repoMain(self):
-        x = sess(1, cwd="/w/app", repos=["/w/app", "/w/m-wt1", "/w/m-wt2"], wrepos=["/w/m-wt2"])
+        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/m-wt1", "/w/m-wt2"], wrepos=["/w/m-wt2"])
         c = card(cards([x], MAP), "s01")
         cs = chips(c)
         self.assertEqual(labels(c), ["m (worktree 2)"])
@@ -69,29 +90,47 @@ class OverviewRepos(unittest.TestCase):
         self.assertIn("+2</span>", c2)
 
     def test_r2_own_repo_and_own_group_never_listed(self):
-        x = sess(1, cwd="/w/m-wt1/sub", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"},
-                 repos=["/w/m-wt1", "/w/m", "/w/m-wt2", "/w/lib"], wrepos=["/w/m-wt1", "/w/lib"])
+        x = rs(1, cwd="/w/m-wt1/sub", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"},
+               repos=["/w/m-wt1", "/w/m", "/w/m-wt2", "/w/lib"], wrepos=["/w/m-wt1", "/w/lib"])
         c = card(cards([x], MAP), "s01")
         self.assertEqual(labels(c), ["lib"])
         self.assertIn("<span class=ovrn>+1</span>", c)
-        y = sess(2, cwd="/w/app", repos=["/w/app/", "/w/app"], wrepos=["/w/app"])     # trailing slash is the same repo
+        y = rs(2, cwd="/w/app", repos=["/w/app/", "/w/app"], wrepos=["/w/app"])     # trailing slash is the same repo
         self.assertNotIn("ovrps", card(cards([y]), "s02"))
-        z = sess(3, cwd="/w/m-wt1", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"}, repos=["/w/m-wt1", "/w/m"], wrepos=[])
+        z = rs(3, cwd="/w/m-wt1", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"}, repos=["/w/m-wt1", "/w/m"], wrepos=[])
         self.assertNotIn("ovrps", card(cards([z]), "s03"))                  # no map: wt.main still hides the main checkout
 
     def test_r2_nongit_cwd_keeps_worktree_repo(self):
         W = "/r/M/.claude/worktrees/x"
-        x = sess(1, cwd="/Users/a/scratch", wt={"name": "x", "root": W, "main": "/r/M"}, repos=[W, "/r/O"], wrepos=[W])
+        x = rs(1, cwd="/Users/a/scratch", wt={"name": "x", "root": W, "main": "/r/M"}, repos=[W, "/r/O"], wrepos=[W])
         c = card(cards([x], "var REPO_MAIN = " + js({W: "/r/M"}) + ";"), "s01")
         self.assertEqual(labels(c), ["M (worktree 1)", "O"])                # wt came from repos[0], not from cwd: still listed
         self.assertIn("<span class=ovrn>+2</span>", c)
         c2 = card(cards([x]), "s01")
-        self.assertEqual(labels(c2), ["x", "O"])
+        self.assertEqual(labels(c2), ["M", "O"])                            # named like a card for that root: worktree path trimmed
         self.assertIn("<span class=ovrn>+2</span>", c2)                     # same count with and without repoMain
 
+    def test_r2_chip_named_like_card_title(self):
+        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/proj2/admin", "/w/k/api-wt"], wrepos=["/w/proj2/admin"])
+        c = card(cards([x], "var REPO_MAIN = " + js({"/w/k/api-wt": "/w/k/api"}) + ";"), "s01")
+        self.assertEqual(labels(c), ["proj2/admin", "k/api (worktree 1)"])   # a generic leaf keeps its parent, as ident._proj_name
+
+    def test_repo_name_matches_server_proj_name(self):
+        ident = sidereus("ident")
+        ins = ["/w/proj2/admin", "/w/a/src", "/w/plain", "/r/M/.claude/worktrees/agent-x", "/r/p/admin/.claude/worktrees/a",
+               "/.claude/worktrees/x", "/w/app/", "/admin", "/w/x/.claude", "/w/api-docs"] + ["/q/%s" % d for d in sorted(ident.GENERIC_DIRS)]
+        old = ident._proj_root
+        ident._proj_root = lambda p: p
+        try:
+            want = [ident._proj_name(p) for p in ins]
+        finally:
+            ident._proj_root = old
+        got = run(H2 + "console.log(JSON.stringify([" + js(ins) + ".map(ovRepoName), Array.from(OV_GENERIC_DIRS).sort()]));")
+        self.assertEqual(got, [want, sorted(ident.GENERIC_DIRS)])
+
     def test_r2_cap_4_more_lists_hidden(self):
-        rs = ["/w/r%d" % i for i in range(1, 7)]
-        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app"] + rs, wrepos=[])]), "s01")
+        rr = ["/w/r%d" % i for i in range(1, 7)]
+        c = card(cards([rs(1, cwd="/w/app", repos=["/w/app"] + rr, wrepos=[])]), "s01")
         self.assertEqual(labels(c), ["r1", "r2", "r3", "r4"])
         self.assertIn("<span class=ovrn>+6</span>", c)                      # counted before the cap
         m = re.search(r'<span class=ovrpm title="([^"]*)">([^<]*)</span>', c)
@@ -99,18 +138,18 @@ class OverviewRepos(unittest.TestCase):
         self.assertEqual(m.group(1).split("\n"), ["/w/r5", "/w/r6"])
 
     def test_r3_chip_click_loadDiff_not_worklog(self):
-        x = js([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"])])
+        x = js([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"])])
         out = run(H2 + FAKE_DOM + DOT + "var mainView = 'ov'; FEED = El('main'); SESS = " + x + "; ovPaint(); CALLS = [];"
                   " const el = find(FEED, 'ovrp'), wrap = n => ({dataset: {ovdiff: n._a['data-ovdiff'], ovcwd: n._a['data-ovcwd'], ovsid: n._a['data-ovsid']},"
                   " hasAttribute: k => k in n._a}); let STOP = 0;"
                   " ovClick({target: {closest: q => wrap(el)}, stopPropagation(){ STOP++; }});"
                   " console.log(JSON.stringify([CALLS, STOP, el.nodeName]));")
         self.assertEqual(out, [[["loadDiff", "/w/lib"]], 1, "BUTTON"])        # no sessOpenRow: the work log stays closed
-        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"], branch="dev")]), "s01")
+        c = card(cards([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"], branch="dev")]), "s01")
         self.assertEqual(head(c).count("<button"), 1)                       # the badge is a span: no nested controls
 
     def test_r4_no_ovd_repos(self):
-        c = card(cards([sess(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/docs"])]), "s01")
+        c = card(cards([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/docs"])]), "s01")
         self.assertNotIn("ovd-repos", c)
         self.assertNotIn("+lib", c)
         src = _src("web", "js", "49-overview.js")
@@ -130,7 +169,7 @@ class OverviewRepos(unittest.TestCase):
             self.assertNotRegex(m.group(1), r"background:(?!none|var\(--nx-hover)")
 
     def test_metadata_and_esc_sentinel(self):
-        x = sess(1, cwd="/w/app", repos=["/w/app", '/w/a<"&b', "/w/Security"], wrepos=["/w/Security"], targ=SECRET, prompt=SECRET, msg=SECRET)
+        x = rs(1, cwd="/w/app", repos=["/w/app", '/w/a<"&b', "/w/Security"], wrepos=["/w/Security"], targ=SECRET, prompt=SECRET, msg=SECRET)
         pre = PRE.replace("const T = s => s;", "const T = s => s === 'Security' ? 'XLATED' : s;")
         r = subprocess.run(node_e(pre + H2 + "SESS = " + js([x]) + "; console.log(JSON.stringify(ovHtml()));"),
                            capture_output=True, text=True, timeout=20, encoding="utf-8")

@@ -19,11 +19,12 @@ WR_INLINE_MAX = 262144     # unscanned bytes read inline; more goes to the backg
 WR_PACE_N, WR_PACE_S = 32, 0.004   # background cold scan sleeps this long every N tool lines
 _now = time.time           # patched by tests (never the real clock there)
 _sleep = time.sleep
-_WR_FILE = BoundedMemo(WR_FILE_MAX)   # file -> (mtime, offset, [roots]) — incremental like gitinfo.session_repos
+_WR_FILE = BoundedMemo(WR_FILE_MAX)   # file -> (mtime, offset, [roots], [explicit roots]) — incremental like gitinfo.session_repos
 _WR_SUBS = BoundedMemo(WR_FILE_MAX)   # transcript -> (glob time, ((sub path, mtime), ...))
-_WR_OUT = BoundedMemo(WR_FILE_MAX)    # transcript -> ((mtime, glob time, cwd), [roots])
+_WR_OUT = BoundedMemo(WR_FILE_MAX)    # transcript -> ((mtime, glob time, cwd), [roots], [explicit roots])
 _WR_RP = BoundedMemo(WR_FILE_MAX)     # root -> realpath, stamped with a 60 s bucket (merge_written runs per row per poll)
 _WR_IGN = BoundedMemo(4096)           # (root, target) -> git-ignored there (a missed check is not stored)
+_WR_DIR = BoundedMemo(WR_FILE_MAX)    # root -> still a directory, stamped with a 60 s bucket (card_repos runs per row per poll)
 WR_GIT_TIMEOUT = 3                    # check-ignore timeout and git slot wait (s)
 WR_IGN_MAX = 256                      # paths per check-ignore call (argv length)
 _WR_PENDING = {}                      # transcript -> (files, cwd) waiting for the background cold scan
@@ -104,15 +105,23 @@ def _link(roots, r):
 
 def _scan_file(fp, mt, cwd, pace=False):
     """Roots written by one transcript file, most recent first; only appended complete lines are read again."""
+    return _scan_both(fp, mt, cwd, pace)[0]
+
+
+def _scan_both(fp, mt, cwd, pace=False):
+    """(roots written, roots with an explicit non-ignored target) of one transcript file, most recent first."""
+    # ⚠The second list drops `_Implicit` (cwd fallback of a literal-less script or git write): it feeds the Overview
+    #   card's «wrote» chip, where a script writing git-ignored data in the cwd's repo must not count.
     hit = _WR_FILE.get(fp)
     if hit is not None and hit[0] == mt:
-        return hit[2]
+        return hit[2], (hit[3] if len(hit) > 3 else [])
     offset, roots = (hit[1], list(hit[2])) if hit is not None else (0, [])
-    n, pend = 0, {}
+    eroots = list(hit[3]) if hit is not None and len(hit) > 3 else []
+    n, pend, epend = 0, {}, {}
     try:
         with open(fp, "rb") as f:
             if os.fstat(f.fileno()).st_size < offset:
-                offset, roots = 0, []    # rewritten file: read it again from the start
+                offset, roots, eroots = 0, [], []   # rewritten file: read it again from the start
             f.seek(offset)
             for raw in f:
                 if not raw.endswith(b"\n"):
@@ -125,7 +134,13 @@ def _scan_file(fp, mt, cwd, pace=False):
                     _sleep(WR_PACE_S)    # background scan: hand the GIL back to the poll build
                 for p in _line_targets(raw, cwd):
                     r = _root_of(p)
-                    if r and r not in roots and not isinstance(p, _Implicit):
+                    imp = isinstance(p, _Implicit)
+                    if r and not imp:
+                        if r in eroots:
+                            _link(eroots, r)
+                        else:
+                            epend.setdefault(r, []).append(p)
+                    if r and r not in roots and not imp:
                         pend.setdefault(r, []).append(p)   # explicit target of an unlinked root: ignore-check first
                     elif r:
                         _link(roots, r)
@@ -135,9 +150,13 @@ def _scan_file(fp, mt, cwd, pace=False):
     for r, ps in pend.items():           # one check-ignore per root per scan batch
         if r not in roots and set(ps) - _ignored(r, ps):
             _link(roots, r)
+    for r, ps in epend.items():          # _WR_IGN memo: paths pend already asked cost no second git call
+        if set(ps) - _ignored(r, ps):
+            _link(eroots, r)
     del roots[32:]
-    _WR_FILE.put(fp, (mt, offset, roots))
-    return roots
+    del eroots[32:]
+    _WR_FILE.put(fp, (mt, offset, roots, eroots))
+    return roots, eroots
 
 
 def _subs(fp, now):
@@ -166,6 +185,12 @@ def _realpath(r):
     return v if v is not None else _WR_RP.put(r, os.path.realpath(r), stamp=stamp)
 
 
+def _isdir(r):
+    stamp = int(_now() // 60)
+    v = _WR_DIR.get(r, stamp=stamp)
+    return v if v is not None else _WR_DIR.put(r, os.path.isdir(r), stamp=stamp)
+
+
 def _drain():
     """Background cold scans, one at a time (one thread for every pending session keeps the poll build's CPU share)."""
     while True:
@@ -184,14 +209,36 @@ def session_wrepos(fp, mt, cwd):
     """Git roots this session (main transcript + its subagents) wrote in, most recent first, ≤ WR_MAX.
     None = unknown: files never scanned above WR_INLINE_MAX in total are read off-thread first (no `wrepos` until then)."""
     # ★A cold inline scan made the first sessions() build 1.7 s -> 3.5 s (live set, 11 sessions, 144 files, 6.3k Bash commands).
+    got = _written(fp, mt, cwd)
+    return got[0] if got is not None else None
+
+
+def session_ewrepos(fp, mt, cwd):
+    """Roots with an explicit, non-ignored write target (no `_Implicit`), same scan and cache as `session_wrepos`; None = unknown."""
+    got = _written(fp, mt, cwd)
+    return got[1] if got is not None else None
+
+
+def _dedupe(rs):
+    out, seen = [], set()
+    for r in rs:
+        k = _realpath(r)
+        if k not in seen:
+            seen.add(k)
+            out.append(r)
+    return out[:WR_MAX]
+
+
+def _written(fp, mt, cwd):
+    """(wrepos, explicit wrepos) of a session, or None while unknown; memoised in `_WR_OUT`."""
     cwd = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else ""
     try:
         now = _now()
         gt, subs = _subs(fp, now)
         key = (mt, gt, cwd)
         hit = _WR_OUT.get(fp)
-        if hit is not None and hit[0] == key:
-            return hit[1]
+        if hit is not None and hit[0] == key and len(hit) > 2:
+            return hit[1], hit[2]
         files = ((fp, mt),) + subs
         # a file gone between isfile and getsize raises into the except below: unknown this poll, retried next
         if sum(os.path.getsize(p) for p, _m in files if _WR_FILE.get(p) is None and os.path.isfile(p)) > WR_INLINE_MAX:
@@ -200,18 +247,14 @@ def session_wrepos(fp, mt, cwd):
             _WR_BG.kick("scan", _drain)
             if any(_WR_FILE.get(p) is None for p, _m in files):   # ⚠re-read: an inline spawn (tests) has filled it
                 return None
-        allr = []
+        allr, alle = [], []
         for p, m in files:
-            allr += _scan_file(p, m, cwd)   # appended lines only
-        out, seen = [], set()
-        for r in allr:
-            k = _realpath(r)
-            if k not in seen:
-                seen.add(k)
-                out.append(r)
-        out = out[:WR_MAX]
-        _WR_OUT.put(fp, (key, out))
-        return out
+            r, e = _scan_both(p, m, cwd)   # appended lines only
+            allr += r
+            alle += e
+        out, eout = _dedupe(allr), _dedupe(alle)
+        _WR_OUT.put(fp, (key, out, eout))
+        return out, eout
     except Exception as e:
         warn_once("wrepos", "Could not list the session's repos ({err})", vars={"err": type(e).__name__}, soft=True)
         return None
@@ -237,8 +280,32 @@ def merge_written(repos, wr):
     return out, w
 
 
+def card_repos(repos, fp, mt, cwd):
+    """Row `crepos` (Overview card only): [[root, "w"|"t"]] in `repos` order, each root a `repos` string; None = unknown.
+    "w" = an explicit non-ignored write (main + subagents) · "t" = a Read/Edit/Write/MultiEdit/NotebookEdit (pi edit/write) path."""
+    # ⚠Not `repos`/`wrepos`: those take any path a Bash command mentions and a script's cwd fallback (the diff allow-list needs them).
+    try:
+        ew, tt = session_ewrepos(fp, mt, cwd), gitinfo.session_touched(fp, mt, cwd)
+        if ew is None or tt is None:
+            return None
+        wk, tk = {_realpath(r) for r in ew}, {_realpath(r) for r in tt}
+        out, seen = [], set()
+        for r in repos or ():
+            k = _realpath(r) if isinstance(r, str) and r else None
+            if k is None or k in seen:
+                continue
+            seen.add(k)
+            # ⚠A removed root (a subagent worktree deleted after its run) has no `.git` for repoMain and no diff: leave it out
+            if (k in wk or k in tk) and _isdir(r):
+                out.append([r, "w" if k in wk else "t"])
+        return out
+    except Exception as e:
+        warn_once("crepos", "Could not list the session's repos ({err})", vars={"err": type(e).__name__}, soft=True)
+        return None
+
+
 def row_wrepos(repos, fp, cwd):
-    """{"repos", "wrepos"} for an external row with a session file; {} when the file is unreadable (unknown, not none)."""
+    """{"repos", "wrepos", "crepos"?} for an external row with a session file; {} when the file is unreadable (unknown, not none)."""
     try:
         mt = os.path.getmtime(fp) if isinstance(fp, str) and fp else None
     except OSError:
@@ -246,4 +313,7 @@ def row_wrepos(repos, fp, cwd):
     if mt is None:
         return {}
     r, w = merge_written(repos, session_wrepos(fp, mt, cwd))
-    return {"repos": r, "wrepos": w} if w is not None else {}
+    if w is None:
+        return {}
+    c = card_repos(r, fp, mt, cwd)
+    return dict({"repos": r, "wrepos": w}, **({"crepos": c} if c is not None else {}))

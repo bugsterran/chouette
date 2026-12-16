@@ -12,7 +12,7 @@ from sidereus.live import (_blocked, _ctx_window, _model_win, _parse_cache,
     _live_retired, _parse_lock, live_cwds, sid_alive)
 from sidereus.gitinfo import _git_state, _wt_of, git_branch, repos_wt, session_repos
 from sidereus.agents import _DESC_TOOLS, _subs_mt, _subs_newer
-from sidereus.write_repos import merge_written, session_wrepos
+from sidereus.write_repos import card_repos, merge_written, session_wrepos
 from sidereus.cards import _WRECK_BY_CWD, _note_lock, _recent_age, _recent_transcripts, wreck_of
 from sidereus.memo import on_request_path
 from sidereus.usage import _sid_proj
@@ -169,6 +169,7 @@ def _session_row(fp, mt, now, live, p, stale=False):
     win, win_src = _ctx_window(p.get("model"), p.get("ctx") or 0, fp, p.get("sid") or "")
     st0, o, got, dead = _row_state(mt, now, live, p, stale)
     _rw = merge_written(session_repos(fp, mt, p.get("cwd")), session_wrepos(fp, mt, p.get("cwd")))
+    _cr = card_repos(_rw[0], fp, mt, p.get("cwd")) if _rw[1] is not None else None
     return {
         "id": _sid8(p.get("sid") or os.path.basename(fp)),
         "sid": p.get("sid") or "",        # ★full session id — used to build the `claude --resume` command (8 chars is not enough)
@@ -198,6 +199,8 @@ def _session_row(fp, mt, now, live, p, stale=False):
         "bytes": (lambda: (os.path.getsize(fp) if os.path.exists(fp) else 0))(),  # transcript size
         # repos touched (+ roots written outside them) · wt {root, main, name} · wrepos = roots written, absent = unknown
         **_row_repos_wt(p.get("cwd"), _rw[0]), **({"wrepos": _rw[1]} if _rw[1] is not None else {}),
+        # crepos = Overview card repos [[root, "w"|"t"]] (file-tool paths and explicit writes only), absent = unknown
+        **({"crepos": _cr} if _cr is not None else {}),
         # mbox = this session's mailbox id (including guesses) · mboxSrc = its source (weak = not an invite target); one lookup per row
         **dict(zip(("mbox", "mboxSrc"), mbox_of(p.get("cwd")))),
         "cost": round(_projcost_of(p.get("cwd")), 2),   # ★project total (not per session — comment above)

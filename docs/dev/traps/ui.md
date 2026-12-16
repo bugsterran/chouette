@@ -453,7 +453,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ Rename only the `'Overview'` key (tab button, its tooltip, «Start view»); `tests/test_overview_tab_js.py` `test_r5_ko_tab_label_dashboard_arch_overview_kept` pins the kept arch strings.
 - ⚠Never search-and-replace a Korean word across `06-i18n-*`; change the English key that owns the label.
 
+## Overview «Repos» chips read `crepos`, never `repos`/`wrepos` (write_repos `card_repos` · 49 `ovRepoGroups`)
+- Cause: `repos` takes every path a Bash command mentions (a grep, cat or `git log` adds a repo) and `wrepos` maps a script with no literal path to the cwd (`_Implicit`), so the card listed repos the session never worked in (★5 of 5 dim chips on a live card were Bash-only mentions).
+- ⇒ Row `crepos` = [[root, "w"|"t"]]: "t" = a Read/Edit/Write/MultiEdit/NotebookEdit (pi edit/write) path, "w" = an explicit, non-ignored write; roots are `repos` strings, so a chip's «Changes» stays in the allow-list (`tests/test_card_repos.py`).
+- ⚠Do not narrow `repos`/`wrepos` instead — they feed the diff allow-list, the drawer and the Timeline. ⚠No `crepos` (scan not finished) shows no line and no badge, never a fallback to `repos`.
+- ⚠A root whose directory is gone (a subagent worktree removed after its run) is left out of `crepos` (`_isdir`, 60 s memo, re-asked per bucket): `repoMain` cannot read its `.git`, so it showed as a separate ✎ chip whose «Changes» opened a missing folder.
+- ⚠Chip names use `ovRepoName`, a port of `ident._proj_name` (card title rule: `proj2/admin`, not `admin`); `OV_GENERIC_DIRS` must stay equal to `ident.GENERIC_DIRS` (parity test). Do not switch back to `ovProjName` (basename only).
+
 ## Overview «Repos» chips: `REPO_MAIN` keys are row strings, values are realpaths (49 `ovRepoGroups`)
 - Cause: state `repoMain` maps the repo string exactly as it appears in a row's `repos` to its main checkout's realpath; a main checkout reached through a symlink never equals that realpath.
 - ⇒ Look up by the raw row string, compare by `ovRepoNorm` (40bb rule); the own repo's whole group (cwd-prefix repos + `wt.main || wt.root` only when cwd is inside `wt.root`) is excluded, so a worktree session never lists its main checkout. ⚠A non-git cwd gets `wt` from `repos[0]` (gitinfo `repos_wt`): excluding by `wt` alone hid the repo it worked in.
-- ⚠Never treat a missing `wrepos` as «touched only» (chips stay `ovrp-u`), and never resort the chips by anything that changes per poll (a focused chip would retarget).
+- ⚠Never treat an unknown kind as «touched only» (chips stay `ovrp-u`), and never resort the chips by anything that changes per poll (a focused chip would retarget).
