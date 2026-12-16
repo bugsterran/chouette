@@ -8,14 +8,14 @@
 // ⚠Non-goal: file level only. A file another session also edited shows its whole diff against the base, other sessions' lines included.
 // Width: 0 = the CSS default (75vw); a dragged width is clamped here and again by CSS to the viewport minus 48px.
 // OVCP_IX_TTL: index refetch while closed (the opener's count); open = OVCP_TTL like the lists.
-const OVCP_TTL = 15, OVCP_IX_TTL = 60, OVCP_WMIN = 640, OVCP_WMAX = 3840, OVCP_STEP = 24, OVCP_TAG_MAX = 2;
+const OVCP_TTL = 15, OVCP_IX_TTL = 60, OVCP_WMIN = 640, OVCP_WMAX = 3840, OVCP_STEP = 24, OVCP_TAG_MAX = 2, OVCP_SESS_SHOW = 5;
 function ovcpW(v){ const n = Math.round(+v); return Number.isFinite(n) && n > 0 ? Math.max(OVCP_WMIN, Math.min(OVCP_WMAX, n)) : 0; }
 // open: layer shown (never persisted) · ret: element focus returns to · sid / root: the selection, one of them set (session / project; memory only, so
 // the opener reopens it) · ctx: project root the selected session is shown under · pref: repo whose files are picked first («Repos» chip)
 // · pin: chosen by a person · seq/bseq: drop late list/body replies · d: last list reply · at: its fetch time (ms) · ix/ixAt/ixBusy/ixSeq: the index
 // pick {root, rel}: shown file · raw {k, d}: last body reply · want: body key in flight · body {key, pk, html}: what #ovcpb holds.
 const OVCP = { open: false, ret: null, sid: '', root: '', ctx: '', pref: '', pin: false, seq: 0, d: null, at: 0, busy: false, err: false, pick: null, raw: null, want: '', bseq: 0, body: null,
-  ix: null, ixAt: 0, ixBusy: false, ixSeq: 0, w: ovcpW(lsGet('sidereus.ovcp.w', '')), sbs: lsGet('sidereus.ovcp.sbs', '0') === '1' };
+  ix: null, ixAt: 0, ixBusy: false, ixSeq: 0, fold: new Set(), more: new Set(), w: ovcpW(lsGet('sidereus.ovcp.w', '')), sbs: lsGet('sidereus.ovcp.sbs', '0') === '1' };
 const ovcpOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 // 40e FHL.last_sid {sid: newest edit t} (7-day window) — only for the auto-pick order; unknown = {} (never read as «no edits»).
 function ovcpLast(){ const f = typeof FHL !== 'undefined' ? FHL : null; return f && f.ok && f.last_sid && typeof f.last_sid === 'object' ? f.last_sid : {}; }
@@ -59,6 +59,7 @@ function ovcpSel(sid, root, ctx, pin){
   OVCP.pref = '';
   if(sid === OVCP.sid && root === OVCP.root) return false;
   if(typeof rvnPaneDrop === 'function') rvnPaneDrop();   // ⚠else the old file's editor freezes the new body on «Loading…»
+  OVCP.fold.clear();   // ⚠a fold flips the selection's default: kept across a selection change it would expand the old project
   Object.assign(OVCP, { sid, root, d: null, at: 0, busy: false, err: false, pick: null, raw: null, want: '', body: null });
   OVCP.seq++; OVCP.bseq++;   // replies still in flight for the old selection are dropped
   return true;
@@ -84,6 +85,7 @@ function ovcpOpen(from){
 function ovcpClose(focus){
   if(!OVCP.open) return;
   OVCP.open = false;
+  OVCP.fold.clear(); OVCP.more.clear();   // tree fold state lasts while the layer is open
   const r = OVCP.ret;
   OVCP.ret = null;
   ovPaint();
@@ -228,27 +230,42 @@ function ovcpList(d, cur){
   if(!n) return { html: notes + (bad ? h : ''), msg: bad ? T('Could not load') : T('No changed files since session start') };
   return { html: notes + h, msg: cur ? '' : T('Select a file to show its diff') };
 }
-// R2 left column: projects (newest first) → their sessions (live first, then ended; newest first) → the selected node's file list (`files`).
+// R2 left column: one row per project (newest first), collapsed except the selection's project (OVCP.fold flips that default per root);
+// an expanded project lists its sessions (live first, then newest) up to OVCP_SESS_SHOW + «{n} more» (OVCP.more), and the selected node's files (`files`).
 // A selection the index lacks (not loaded yet, a CLI file history does not record) is shown on top with its files. ⚠Labels are user data: esc() only.
+function ovcpSelRoot(pjs){
+  if(OVCP.root) return OVCP.root;
+  if(!OVCP.sid) return '';
+  if(OVCP.ctx && pjs.some(p => p.root === OVCP.ctx && p.sessions.some(s => s.sid === OVCP.sid))) return OVCP.ctx;
+  const p = pjs.find(q => q.sessions.some(s => s.sid === OVCP.sid));
+  return p ? p.root : '';
+}
+function ovcpExpanded(root, sel){ return (root === sel) !== OVCP.fold.has(root); }
 function ovcpTreeHtml(files){
-  const ix = OVCP.ix, pjs = ovcpPjs(), live = new Set(ovLive(SESS).map(x => x && x.sid).filter(Boolean));
-  const fl = '<div class=ovcpfl>' + files + '</div>';
+  const ix = OVCP.ix, pjs = ovcpPjs(), live = new Set(ovLive(SESS).map(x => x && x.sid).filter(Boolean)), sel = ovcpSelRoot(pjs);
+  const few = (String(files).match(/class="?ovcp(?:i|rh|note|e)[\s">]/g) || []).length <= 5;   // ≤5 rows: natural height (63b .few)
+  const fl = '<div class="ovcpfl' + (few ? ' few' : '') + '">' + files + '</div>';
   const sb = (s, root, on, lab) => '<button type=button class="ovcps' + (on ? ' on' : '') + (live.has(s.sid) ? ' lv' : '') + '" data-ovcps="' + esc(s.sid) + '"'
     + (root ? ' data-ovcpj="' + esc(root) + '"' : '') + ' title="' + esc(sid8(s.sid)) + '"' + (on ? ' aria-current=true' : '') + '>' + esc(lab || ovcpSessTxt(s, live.has(s.sid))) + '</button>';
-  const pb = (root, nm, meta, on) => '<button type=button class="ovcpj' + (on ? ' on' : '') + '" data-ovcpj="' + esc(root) + '" title="' + esc(root) + '"' + (on ? ' aria-current=true' : '') + '>'
-    + '<b>' + esc(nm) + '</b>' + (meta ? '<span class=ovcpjm>' + esc(meta) + '</span>' : '') + '</button>';
+  const pb = (root, nm, meta, on, ex) => '<button type=button class="ovcpj' + (on ? ' on' : '') + '" data-ovcpj="' + esc(root) + '" title="' + esc(root) + '"'
+    + ' aria-expanded=' + (ex ? 'true' : 'false') + (on ? ' aria-current=true' : '') + '><b>' + esc(nm) + '</b>' + (meta ? '<span class=ovcpjm>' + esc(meta) + '</span>' : '') + '</button>';
   let found = false;
   const h = pjs.map(p => {
     const ss = p.sessions.slice().sort((a, b) => (live.has(b.sid) ? 1 : 0) - (live.has(a.sid) ? 1 : 0) || (+b.t || 0) - (+a.t || 0));
-    const pon = OVCP.root === p.root, nm = p.proj || ovRepoName(p.root);
+    const pon = OVCP.root === p.root, nm = p.proj || ovRepoName(p.root), ex = ovcpExpanded(p.root, sel);
     const meta = [ss.length === 1 ? T('1 session') : TV({ msg: '{n} sessions', vars: { n: ss.length } }), +p.n > 0 ? ovFilesTxt(+p.n) : ''].filter(Boolean).join(' · ');
-    if(pon) found = true;
-    return '<div class=ovcpjg role=group aria-label="' + esc(nm) + '">' + pb(p.root, nm, meta, pon) + (pon ? fl : '')
-      + ss.map(s => { const on = OVCP.sid === s.sid && OVCP.ctx === p.root; if(on) found = true; return sb(s, p.root, on) + (on ? fl : ''); }).join('') + '</div>';
+    const son = s => !!OVCP.sid && OVCP.sid === s.sid && p.root === sel;
+    if(pon || ss.some(son)) found = true;
+    if(!ex) return '<div class=ovcpjg role=group aria-label="' + esc(nm) + '">' + pb(p.root, nm, meta, pon, false) + '</div>';   // R3: collapsed = the row only
+    const all = OVCP.more.has(p.root), shown = all ? ss : ss.filter((s, i) => i < OVCP_SESS_SHOW || son(s)), rest = ss.length - shown.length;
+    const fx = pon || shown.some(son);   // fx = holds the file box (flex-shrinks to keep the rows below on screen)
+    return '<div class="ovcpjg' + (fx ? ' fx' : '') + '" role=group aria-label="' + esc(nm) + '">' + pb(p.root, nm, meta, pon, true) + (pon ? fl : '')
+      + shown.map(s => { const on = son(s); return sb(s, p.root, on) + (on ? fl : ''); }).join('')
+      + (rest > 0 ? '<button type=button class=ovcpmr data-ovcpa=more data-ovcpr="' + esc(p.root) + '">' + esc(T('{n} more', 'sess').replace('{n}', String(rest))) + '</button>' : '') + '</div>';
   }).join('');
   let top = '';
-  if(!found && OVCP.sid){ const x = ovcpRow(); top = '<div class=ovcpjg>' + sb({ sid: OVCP.sid }, '', true, x ? x.project || ovRepoName(x.cwd || '') : T('Session')) + fl + '</div>'; }
-  else if(!found && OVCP.root) top = '<div class=ovcpjg>' + pb(OVCP.root, ovRepoName(OVCP.root), '', true) + fl + '</div>';
+  if(!found && OVCP.sid){ const x = ovcpRow(); top = '<div class="ovcpjg fx">' + sb({ sid: OVCP.sid }, '', true, x ? x.project || ovRepoName(x.cwd || '') : T('Session')) + fl + '</div>'; }
+  else if(!found && OVCP.root) top = '<div class="ovcpjg fx">' + pb(OVCP.root, ovRepoName(OVCP.root), '', true, true) + fl + '</div>';
   const note = !ix ? ovcpNote(T('Loading…')) : !ix.ok ? ovcpNote(T('Could not load')) : ix.partial ? ovcpNote(T('Edit history is still being read — some files may be missing')) : '';
   return note + top + h;
 }
@@ -344,8 +361,24 @@ function ovcpClick(t){
     OVCP.pick = pick; ovcpRender(); return;
   }
   if(t.hasAttribute('data-ovcps')){ const s = t.getAttribute('data-ovcps') || ''; if(s){ ovcpSel(s, '', t.getAttribute('data-ovcpj') || '', true); ovPaint(); } return; }
-  if(t.hasAttribute('data-ovcpj')){ const r = t.getAttribute('data-ovcpj') || ''; if(r){ ovcpSel('', r, r, true); ovPaint(); } return; }
+  if(t.hasAttribute('data-ovcpj')){   // R2: select + expand; a second click on the selected project folds/unfolds it
+    const r = t.getAttribute('data-ovcpj') || '';
+    if(!r) return;
+    if(OVCP.root === r && !OVCP.sid){ if(ovcpPjs().some(p => p.root === r)){ if(OVCP.fold.has(r)) OVCP.fold.delete(r); else OVCP.fold.add(r); } }   // ⚠the pre-index top row has no fold
+    else { OVCP.fold.delete(r); ovcpSel('', r, r, true); }
+    ovPaint(); return;
+  }
   const a = t.getAttribute('data-ovcpa'), x = ovcpRow();
+  if(a === 'more'){
+    const r = t.getAttribute('data-ovcpr') || '', h = ovcpHost();
+    if(!r) return;
+    const q = h && h.querySelectorAll && typeof CSS === 'object' && CSS && CSS.escape ? '.ovcps[data-ovcpj="' + CSS.escape(r) + '"]' : '';
+    const was = new Set(q ? Array.from(h.querySelectorAll(q)).map(n => n.getAttribute('data-ovcps')) : []);
+    OVCP.more.add(r); ovPaint();
+    const nx = q ? Array.from(h.querySelectorAll(q)).find(n => !was.has(n.getAttribute('data-ovcps'))) : null;   // ⚠the repaint removed the focused «more» button
+    if(nx && typeof nx.focus === 'function') nx.focus({ preventScroll: true });
+    return;
+  }
   if(a === 'open'){ if(OVCP.open) ovcpClose(true); else ovcpOpen(t); return; }
   if(a === 'close'){ ovcpClose(true); return; }
   if(a === 'sbs'){ OVCP.sbs = !OVCP.sbs; lsSet('sidereus.ovcp.sbs', OVCP.sbs ? '1' : '0'); ovcpRender(); return; }

@@ -18,7 +18,7 @@ Object.assign(I18N.ko, {
   'Files changed in the last 7 days, by project and session': '최근 7일 동안 바뀐 파일 — 프로젝트별, 세션별', 'All sessions': '모든 세션', '1 session': '세션 1개',
   'Open in window': '창으로 열기', 'Open this file in the diff window': '이 파일을 diff 창에서 열기',
   'No net change': '순변경 없음', 'Edited, then restored — no difference from session start': '수정했다가 되돌림 — 세션 시작 때와 차이 없음',
-  'Edited, then restored — no uncommitted change': '수정했다가 되돌림 — 커밋 안 된 변경 없음', 'Ignored by git': 'git 무시 파일', 'Renamed': '이름 바뀜',
+  'Edited, then restored — no uncommitted change': '수정했다가 되돌림 — 커밋 안 된 변경 없음', 'Ignored by git': 'git 무시 파일', '{n} more|sess': '{n}개 더', 'Renamed': '이름 바뀜',
   'Ignored by git — no diff to show': 'git 이 무시하는 파일 — 보여 줄 diff 없음', 'Renamed — the diff is under the new path': '이름 바뀜 — diff 는 새 경로에 있음',
   'Secret-named file — shown only when clicked': '비밀값 이름의 파일 — 클릭할 때만 보여 줌',
   'Some files are not listed': '일부 파일은 목록에 없음', 'No changed files since session start': '세션 시작 이후 바뀐 파일 없음',

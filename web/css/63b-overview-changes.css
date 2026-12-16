@@ -26,23 +26,36 @@
 .ovcpbt{flex:none;padding:0 6px;font:inherit;font-size:10.5px;line-height:17px;color:var(--nx-info,#5899f3);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer;white-space:nowrap}
 .ovcpbt:hover{background:var(--nx-hover,#1b1e23)}
 .ovcpbt[aria-pressed=true]{color:var(--nx-t1,#cdcedc)}
-.ovcpbt:focus-visible,.ovcpi:focus-visible,.ovcpj:focus-visible,.ovcps:focus-visible,.ovcpg:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+.ovcpbt:focus-visible,.ovcpi:focus-visible,.ovcpj:focus-visible,.ovcps:focus-visible,.ovcpmr:focus-visible,.ovcpg:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .ovcpcl{font-size:12px;color:var(--nx-t2,#a8b3c4)}
 .ovcpoc{margin-left:4px;padding:0 5px;border-radius:8px;font-size:10.5px;color:var(--nx-t1,#cdcedc);background:var(--nx-hover,#1b1e23)}   /* opener: projects changed in 7 days */
 /* Left column: project rows → session rows → the selected node's files (grouped by repo; changed files, then restored ones dimmed) */
-.ovcpl{flex:0 0 auto;width:clamp(260px,28%,440px);min-height:0;overflow:auto;scrollbar-width:thin;border-right:1px solid var(--nx-rule,#2b3545)}
+.ovcpl{flex:0 0 auto;display:flex;flex-direction:column;width:clamp(260px,28%,440px);min-height:0;overflow:auto;scrollbar-width:thin;border-right:1px solid var(--nx-rule,#2b3545)}
 .ovcpl:empty{display:none}
-.ovcpjg{border-bottom:1px solid var(--nx-rule,#2b3545);padding-bottom:2px}
-.ovcpj,.ovcps{display:flex;align-items:baseline;gap:6px;width:100%;min-width:0;font:inherit;background:none;border:0;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ovcpj{padding:6px 8px 3px;font-size:12px;color:var(--nx-t1,#cdcedc)}
-.ovcpj b{flex:none;font-weight:600}
-.ovcpjm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--nx-t3,#8b95a5)}
-.ovcps{display:block;padding:2px 8px 2px 18px;font-size:11.5px;line-height:18px;color:var(--nx-t3,#8b95a5)}
+.ovcpl>*{flex:none}
+.ovcpjg{border-bottom:1px solid var(--nx-rule,#2b3545)}
+/* Open group: grows into the free column height up to its content; its minimum is rows + a 120px file box (file box basis 0),
+   so a short column scrolls instead. ⚠min-height:0 here let the group shrink to 1px and paint over the next project rows. */
+.ovcpl>.ovcpjg.fx{flex:1 1 auto;max-height:max-content;display:flex;flex-direction:column}
+.ovcpjg.fx>*{flex:none}
+/* One row per project (name, dim meta right, chevron), sessions one level in, files under their node: rows of fixed height so ~15 projects fit at 1080. */
+.ovcpj,.ovcps,.ovcpmr{display:flex;align-items:center;gap:6px;width:100%;min-width:0;font:inherit;background:none;border:0;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ovcpj{height:28px;padding:0 8px;font-size:12px;color:var(--nx-t1,#cdcedc)}
+.ovcpj::before{content:'';flex:none;width:5px;height:5px;margin:0 3px 0 1px;border-right:1.5px solid var(--nx-t3,#8b95a5);border-bottom:1.5px solid var(--nx-t3,#8b95a5);transform:rotate(-45deg)}
+.ovcpj[aria-expanded=true]::before{transform:rotate(45deg) translate(-1px,-1px)}
+.ovcpj b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.ovcpjm{flex:0 1 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:var(--nx-t3,#8b95a5)}
+.ovcps,.ovcpmr{display:block;height:24px;padding:0 8px 0 26px;font-size:11.5px;line-height:24px;color:var(--nx-t3,#8b95a5)}
+.ovcpmr{color:var(--nx-info,#5899f3)}
 .ovcps.lv{color:var(--nx-t2,#a8b3c4)}
 .ovcps.lv::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--nx-info,#5899f3);vertical-align:1px}
-.ovcpj:hover,.ovcps:hover{background:var(--nx-hover,#1b1e23)}
+.ovcpj:hover,.ovcps:hover,.ovcpmr:hover{background:var(--nx-hover,#1b1e23)}
 .ovcpj.on,.ovcps.on{color:var(--nx-t1,#cdcedc);background:color-mix(in srgb,var(--nx-info,#5899f3) 12%,transparent)}
-.ovcpfl{padding-left:10px}
+/* The open file box takes what the column has left (≥120px) and scrolls inside, so every project row stays on screen; a vh cap overflowed at 15 projects. */
+.ovcpfl{padding-left:18px;overflow:auto;scrollbar-width:thin}
+.ovcpjg.fx>.ovcpfl{flex:1 1 0;min-height:120px}
+.ovcpjg.fx>.ovcpfl.few{flex:none;min-height:0}   /* a short list keeps its own height: no empty 120px box */
+.ovcps+.ovcpfl{padding-left:30px}
 .ovcptgs{flex:0 1 auto;min-width:0;display:flex;gap:3px;overflow:hidden}
 .ovcptg{flex:0 1 auto;min-width:0;max-width:14ch;padding:0 4px;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;font-size:10px;line-height:14px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ovcprh{display:flex;align-items:baseline;gap:6px;min-width:0;padding:5px 8px 2px;font-size:11px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
