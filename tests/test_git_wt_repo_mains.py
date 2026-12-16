@@ -67,6 +67,20 @@ class RepoMains(unittest.TestCase):
         g._wt_main = self._fake
         self.assertEqual(g.repo_mains([{"repos": [WT]}]), {WT: MAIN})   # retried, not served from a memo
 
+    def test_main_of_shares_memo_with_repo_mains(self):
+        g.repo_mains([{"repos": [WT]}])
+        self.assertEqual((g.main_of(WT), g.main_of(LIB)), (MAIN, ""))
+        self.assertEqual(self.calls, [WT, LIB])           # WT served from the repo_mains memo
+        g.repo_mains([{"repos": [LIB]}])
+        self.assertEqual(self.calls, [WT, LIB])           # and LIB from main_of's
+        self.assertEqual((g.main_of("rel/wt"), g.main_of(None)), ("", ""))
+
+        def boom(p):
+            raise RuntimeError("read")
+        g._wt_main = boom
+        self.assertIsNone(g.main_of("/repo/other"))       # error: unknown, nothing stored
+        self.assertNotIn("/repo/other", g._RM)
+
     def test_bad_rows_empty(self):
         for rows in (None, "x", {"repos": [WT]}, [None, "x", {"repos": None}, {"repos": WT},
                                                     {"repos": ["rel/wt", "", None, 3]}]):

@@ -1,5 +1,7 @@
 """Overview «Changes» layer lists (GET /api/session/changes): `?sid=` one session's files · `?root=` one project's files
 (every session's, each tagged with the sids that edited it) · `?index=1` projects → sessions with their row counts.
+Linked worktrees of one main checkout form a group (`_groups`): index entries carry `main`/`mproj`, and `?root=<group key>`
+answers every member repo (main first). A main with no records is only a group key — no git call, no entry.
 
 Files = file history records of the session(s) (main + subagents; Claude Code and pi). Which records become rows is one
 rule (`_rows`) for all three replies, so every count the layer shows equals the rows it lists; git never drops a row —
@@ -15,7 +17,7 @@ import stat as _st
 import subprocess
 import time
 
-from sidereus import todo   # module access: tests patch `todo.sid_labels`
+from sidereus import git_wt, todo   # module access: tests patch `git_wt.main_of`, `todo.sid_labels`
 from sidereus.memo import BoundedMemo
 from sidereus.ident import _proj_name
 from sidereus.redact import redact
@@ -263,15 +265,40 @@ def _project_start(pj):
     return min(st) if st else 0
 
 
+def _groups(pjs):
+    """{group key: [member keys newest first]} for main checkouts with ≥ 2 members among the projects. A member is a
+    project whose root is a linked worktree of an existing main (`git_wt.main_of`, one memo with repo_mains), plus the
+    main's own project when it has records. Group key = the main project's root if it has records, else the main realpath.
+    ⚠Members are matched by realpath, so /private and symlink spellings never split a group; a removed, unresolvable or
+    lone worktree stays ungrouped."""
+    by = {}
+    for k, pj in pjs.items():
+        m = git_wt.main_of(pj["root"])
+        if not m or not os.path.isdir(m):
+            continue
+        mk = os.path.realpath(m)
+        if mk != k:
+            by.setdefault(mk, []).append(k)
+    out = {}
+    for mk, wts in by.items():
+        mem = sorted(wts + ([mk] if mk in pjs else []), key=lambda k: (-pjs[k]["t"], k))
+        if len(mem) >= 2:
+            out[pjs[mk]["root"] if mk in pjs else mk] = mem
+    return out
+
+
 def changes_index(now=None):
-    """(200, {ok, partial, projects: [{root, proj, t, n, sessions: [{sid, t, n, top, todo?}]}], cut?}) — the layer's left
-    column, newest project first; a session's sessions entry repeats under every project it has rows in.
+    """(200, {ok, partial, projects: [{root, proj, t, n, main?, mproj?, sessions: [{sid, t, n, top, todo?}]}], cut?}) — the
+    layer's left column, newest project first; a session's sessions entry repeats under every project it has rows in.
+    main = the group key of a worktree group the project belongs to (`_groups`), mproj = that main's project name;
+    `projects` stays flat (same order and counts), the client nests by `main`.
     n = the rows the matching list shows (same `_rows` / `_project_kept`); top = its newest listed file's name;
     todo = the newest To-do label it recorded (one-line label, masked)."""
     now = time.time() if now is None else now
     pjs, partial, cut = _projects(now)
     labs = todo.sid_labels({pj["root"] for pj in pjs.values()})
     out = {"ok": True, "partial": partial, "projects": []}
+    gmain = {k: gk for gk, mem in _groups(pjs).items() for k in mem}
     for pj in sorted(pjs.values(), key=lambda p: (-p["t"], p["root"])):
         rows, _c = _project_kept(pj)
         se = []
@@ -280,29 +307,53 @@ def changes_index(now=None):
             if labs.get(sid):
                 e["todo"] = redact(labs[sid])   # ⚠model-written label: masked like the file-history descriptions
             se.append(e)
-        out["projects"].append({"root": pj["root"], "proj": pj["proj"], "t": pj["t"], "n": len(rows), "sessions": se})
+        e = {"root": pj["root"], "proj": pj["proj"], "t": pj["t"], "n": len(rows), "sessions": se}
+        gk = gmain.get(os.path.realpath(pj["root"]))
+        if gk:
+            e.update(main=gk, mproj=_proj_name(gk))
+        out["projects"].append(e)
     if cut:
         out["cut"] = cut
     return 200, out
 
 
-def project_changes(root, now=None):
-    """(code, {ok, partial, repos: [one entry whose files carry `sids`], cut?}) — every file any session listed in this
-    project at least once (file level only, no per-line attribution). ⚠`root` is request input: only a project the index
-    holds answers, so it is bounded by the same allowed roots as the session lists."""
-    now = time.time() if now is None else now
-    if not isinstance(root, str) or not root or "\0" in root or len(root) > OVC_ROOT_MAX or not os.path.isabs(root):
-        return 400, {"ok": False, "err": "bad root"}
-    pjs, partial, scut = _projects(now)
-    pj = pjs.get(os.path.realpath(root))
-    if pj is None:
-        return 404, {"ok": False, "err": "no edits in this project"}
+def _project_entry(pj, now):
+    """(repo entry whose files carry `sids`, files cut) of one project — one repo of a ?root= reply."""
     rows, cut = _project_kept(pj)
     ent = _repo_entry(pj["root"], {rel: v[0] for rel, v in rows}, _project_start(pj), now)
     sids = {rel: sorted(v[1]) for rel, v in rows}
     for f in ent["files"] or []:
         f["sids"] = sids.get(f["rel"], [])
-    out = {"ok": True, "partial": partial, "repos": [ent]}
+    return ent, cut
+
+
+def project_changes(root, now=None):
+    """(code, {ok, partial, repos: [entries whose files carry `sids`], cut?}) — every file any session listed in this
+    project (or, for a group key, in each member repo: main first, then worktrees newest first, ≤ OVC_REPO_MAX) at least once (file level only, no per-line attribution). ⚠`root` is request input: only a project the index
+    holds answers, so it is bounded by the same allowed roots as the session lists."""
+    now = time.time() if now is None else now
+    if not isinstance(root, str) or not root or "\0" in root or len(root) > OVC_ROOT_MAX or not os.path.isabs(root):
+        return 400, {"ok": False, "err": "bad root"}
+    pjs, partial, scut = _projects(now)
+    rk = os.path.realpath(root)
+    # ⚠A group key comes only from recorded worktrees (`_wt_main` of a recorded root), never from the request: the
+    # request only picks one, so no repo outside the recorded roots is opened (the /api/git/diff allow-list is unchanged).
+    mem = next((m for gk, m in _groups(pjs).items() if gk == root or os.path.realpath(gk) == rk), None)
+    if mem is None:
+        mem = [rk] if rk in pjs else []
+    elif rk in mem:
+        mem = [rk] + [k for k in mem if k != rk]   # main first, then worktrees newest first
+    if not mem:
+        return 404, {"ok": False, "err": "no edits in this project"}
+    repos, cut = [], 0
+    for i, k in enumerate(mem):
+        if i >= OVC_REPO_MAX:
+            cut += len(pjs[k]["rels"])   # dropped member: all its files are missing
+            continue
+        ent, c = _project_entry(pjs[k], now)
+        repos.append(ent)
+        cut += c
+    out = {"ok": True, "partial": partial, "repos": repos}
     if cut or scut:
         out["cut"] = cut + scut          # dropped files + dropped sessions (their files may be missing too)
     return 200, out

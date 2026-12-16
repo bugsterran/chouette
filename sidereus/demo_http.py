@@ -7,7 +7,7 @@ Owns `respond(world, path, u)` — maps each /api GET to a `demo.World` method o
 import time
 from urllib.parse import parse_qs
 
-from sidereus.demo_data import DEMO_TODO, HOOKS_CONNECT, MSG_FIRST
+from sidereus.demo_data import DEMO_TODO, HOOKS_CONNECT, MSG_FIRST, REPOS
 from sidereus.demo_rel import _ARCH_COMMIT, _ARCH_MODS, demo_arch, demo_file, demo_src, demo_tree   # structure arch/tree payloads
 from sidereus.verdict_guide import load as verdict_guide
 from sidereus.demo_tools import (_demo_diag, _demo_eval, _demo_harness, _demo_mcp_conn, _demo_pl_evidence, _demo_pipelines,
@@ -224,10 +224,33 @@ def _demo_projects(w):
     return out
 
 
+def _demo_groups(pjs):
+    """{main root: [member roots, main first]} — demo worktree groups by demo_data.REPOS, ≥ 2 members (as session_changes._groups)."""
+    out = {}
+    for _name, (main, wts) in REPOS.items():
+        mem = ([main] if main in pjs else []) + [p for p, _b in wts if p in pjs]
+        if len(mem) >= 2:
+            out[main] = mem
+    return out
+
+
+def _demo_repo(root, proj, ss):
+    """One project's repo entry: every file of its sessions, tagged with their sids."""
+    by = {}
+    for s, fs in ss:
+        for f in fs:
+            e = by.setdefault(f["rel"], dict(f, sids=[]))
+            e["t"] = max(e["t"], f["t"])
+            e["sids"].append(s["sid"])
+    files = sorted(by.values(), key=lambda f: (-f["t"], f["rel"]))
+    return {"root": root, "proj": proj, "base": _DEMO_BASE, "kind": "start", "files": files}
+
+
 def demo_changes_index(w):
     """Demo `GET /api/session/changes?index=1` — counts = the rows the session / project lists show."""
-    projects = []
-    for root, (proj, ss) in _demo_projects(w).items():
+    projects, pjs = [], _demo_projects(w)
+    gmain = {m: gk for gk, mem in _demo_groups(pjs).items() for m in mem}
+    for root, (proj, ss) in pjs.items():
         se = []
         for s, fs in sorted(ss, key=lambda x: -x[1][0]["t"]):
             e = {"sid": s["sid"], "t": fs[0]["t"], "n": len(fs), "top": fs[0]["rel"].rsplit("/", 1)[-1]}
@@ -236,22 +259,21 @@ def demo_changes_index(w):
                 e["todo"] = lab
             se.append(e)
         rels = {f["rel"] for _s, fs in ss for f in fs}
-        projects.append({"root": root, "proj": proj, "t": max(e["t"] for e in se), "n": len(rels), "sessions": se})
+        e = {"root": root, "proj": proj, "t": max(e["t"] for e in se), "n": len(rels), "sessions": se}
+        if root in gmain:
+            e.update(main=gmain[root], mproj=gmain[root].rsplit("/", 1)[-1])
+        projects.append(e)
     projects.sort(key=lambda p: -p["t"])
     return 200, {"ok": True, "partial": False, "projects": projects}
 
 
 def demo_project_changes(w, root):
     """Demo `GET /api/session/changes?root=` — every file of the project's sessions, tagged with their sids."""
-    hit = _demo_projects(w).get(root)
-    if hit is None:
+    pjs = _demo_projects(w)
+    mem = _demo_groups(pjs).get(root) or ([root] if root in pjs else [])
+    if not mem:
         return 404, {"ok": False, "err": "no edits in this project"}
-    proj, ss = hit
-    by = {}
-    for s, fs in ss:
-        for f in fs:
-            e = by.setdefault(f["rel"], dict(f, sids=[]))
-            e["t"] = max(e["t"], f["t"])
-            e["sids"].append(s["sid"])
-    files = sorted(by.values(), key=lambda f: (-f["t"], f["rel"]))
-    return 200, {"ok": True, "partial": False, "repos": [{"root": root, "proj": proj, "base": _DEMO_BASE, "kind": "start", "files": files}]}
+    # main first, then worktrees newest first (as session_changes.project_changes)
+    rest = sorted((r for r in mem if r != root), key=lambda r: -max(f["t"] for _s, fs in pjs[r][1] for f in fs))
+    mem = ([root] if root in pjs else []) + rest
+    return 200, {"ok": True, "partial": False, "repos": [_demo_repo(r, pjs[r][0], pjs[r][1]) for r in mem]}

@@ -42,16 +42,28 @@ def repo_mains(rows):
             if not isinstance(p, str) or not os.path.isabs(p) or p in seen:
                 continue
             seen.add(p)
-            m = _RM.get(p, MISS, stamp=tick)
-            if m is MISS:
-                try:
-                    m = _wt_main(p) or ""
-                except Exception:
-                    continue              # ⚠an unexpected exception is not «no worktree»: skip, store nothing, retry next poll (_wt_main itself maps OSError/ValueError to "", which is memoized like _GITROOT_MISS)
-                _RM.put(p, m, stamp=tick)
+            m = main_of(p, tick)
             if m:
                 out[p] = m
     return out
+
+
+def main_of(p, tick=None):
+    """Main checkout realpath of a linked worktree path, "" when it is not one, None on an unexpected error.
+    The one memo (`_RM`, RM_TTL_S bucket) behind repo_mains and the «Changes» worktree groups.
+    ⚠An unexpected exception is not «no worktree»: store nothing, retry next call (_wt_main itself maps OSError/ValueError
+    to "", which is memoized like _GITROOT_MISS)."""
+    if not isinstance(p, str) or not os.path.isabs(p):
+        return ""
+    tick = int(_mono() // RM_TTL_S) if tick is None else tick
+    m = _RM.get(p, MISS, stamp=tick)
+    if m is MISS:
+        try:
+            m = _wt_main(p) or ""
+        except Exception:
+            return None
+        _RM.put(p, m, stamp=tick)
+    return m
 
 
 def _wt_key(p):

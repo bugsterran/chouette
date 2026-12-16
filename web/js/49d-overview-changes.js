@@ -9,6 +9,8 @@
 // Width: 0 = the CSS default (75vw); a dragged width is clamped here and again by CSS to the viewport minus 48px.
 // OVCP_IX_TTL: index refetch while closed (the opener's count); open = OVCP_TTL like the lists.
 const OVCP_TTL = 15, OVCP_IX_TTL = 60, OVCP_WMIN = 640, OVCP_WMAX = 3840, OVCP_STEP = 24, OVCP_TAG_MAX = 2, OVCP_SESS_SHOW = 5;
+// ⚠Row heights of 63b (.ovcpj 28px · .ovcpj.wt 26px · .ovcps/.ovcpmr 24px): the open group's minimum = its rows + a 120px file box.
+const OVCP_ROW_H = { j: 28, wt: 26, s: 24 };
 function ovcpW(v){ const n = Math.round(+v); return Number.isFinite(n) && n > 0 ? Math.max(OVCP_WMIN, Math.min(OVCP_WMAX, n)) : 0; }
 // open: layer shown (never persisted) · ret: element focus returns to · sid / root: the selection, one of them set (session / project; memory only, so
 // the opener reopens it) · ctx: project root the selected session is shown under · pref: repo whose files are picked first («Repos» chip)
@@ -24,8 +26,24 @@ function ovcpKey(){ return OVCP.sid ? 's\0' + OVCP.sid : OVCP.root ? 'p\0' + OVC
 function ovcpPjs(){
   const ix = OVCP.ix;
   return ix && ix.ok && Array.isArray(ix.projects) ? ix.projects.filter(p => p && typeof p.root === 'string' && p.root)
-    .map(p => Object.assign({}, p, { sessions: Array.isArray(p.sessions) ? p.sessions.filter(s => s && typeof s.sid === 'string' && s.sid) : [] })) : [];
+    .map(p => Object.assign({}, p, { sessions: Array.isArray(p.sessions) ? p.sessions.filter(s => s && typeof s.sid === 'string' && s.sid) : [],
+      main: typeof p.main === 'string' ? p.main : '', mproj: typeof p.mproj === 'string' ? p.mproj : '' })) : [];
 }
+// Top-level rows: index projects sharing a `main` (server group key: the main checkout's root) join at their newest member's slot as
+// {grp, root: main, proj: mproj, main: the member whose root is the key or null, wts: the other members}; one member or no `main` = a plain row.
+function ovcpNodes(){
+  const ps = ovcpPjs(), cnt = {}, at = {}, out = [];
+  for(const p of ps) if(p.main) cnt[p.main] = (cnt[p.main] || 0) + 1;
+  for(const p of ps){
+    if(!p.main || cnt[p.main] < 2){ out.push(p); continue; }
+    let g = at[p.main];
+    if(!g){ g = at[p.main] = { grp: true, root: p.main, proj: p.mproj || ovRepoName(p.main), main: null, wts: [] }; out.push(g); }
+    if(p.root === p.main) g.main = p; else g.wts.push(p);
+  }
+  return out;
+}
+function ovcpNode(root){ return ovcpNodes().find(n => n.root === root) || null; }
+function ovcpMembers(g){ return g.grp ? (g.main ? [g.main] : []).concat(g.wts) : [g]; }
 // Same repo: equal paths (trailing slash ignored), else the same project name (a chip path may be a worktree row string).
 function ovcpSameRepo(a, b){ const n = p => String(p || '').replace(/\/+$/, ''); return !!a && !!b && (n(a) === n(b) || ovRepoName(a) === ovRepoName(b)); }
 // Project a session is shown under: the one matching `repo` (chip), else its newest project in the index; '' = not in the index.
@@ -173,7 +191,7 @@ function ovcpSessTxt(s, live){ return [ovcpTask(s), ovcpAt(+s.t), live ? '' : T(
 function ovcpSessOf(sid){ for(const p of ovcpPjs()) for(const s of p.sessions) if(s.sid === sid) return s; return null; }
 // R1 opener at the right end of the KPI row: «Changes · N projects» changed in the last 7 days (unknown = no number); a bare number read as «N changes».
 function ovcpOpenerHtml(){
-  const ix = OVCP.ix, n = ix && ix.ok && Array.isArray(ix.projects) ? ovcpPjs().length : -1;
+  const ix = OVCP.ix, n = ix && ix.ok && Array.isArray(ix.projects) ? ovcpNodes().length : -1;   // top-level rows: a worktree group counts once
   const tip = n >= 0 ? (n === 1 ? T('1 project changed in the last 7 days') : TV({ msg: '{n} projects changed in the last 7 days', vars: { n } })) : T('Files changed in the last 7 days, by project and session');
   return '<button type=button class=ovcpo data-ovcpa=open aria-controls=ovcp aria-haspopup=dialog aria-expanded=' + (OVCP.open ? 'true' : 'false')
     + ' title="' + esc(tip) + '" aria-label="' + esc(T('Changes', 'chip') + ' · ' + tip) + '">' + esc(T('Changes', 'chip')) + (n > 0 ? ' <small class=ovcpoc>· ' + esc(n === 1 ? T('1 project') : TV({ msg: '{n} projects', vars: { n } })) + '</small>' : '') + '</button>';
@@ -182,7 +200,7 @@ function ovcpBtn(a, lab, tip, extra){ return '<button type=button class=ovcpbt d
 // Header: selection name · scope · «Work log» (session only) · «Open in window» · «Unified»/«Side by side» · «Close».
 function ovcpHeadHtml(x, cur, cwd){
   const cl = '<button type=button class="ovcpbt ovcpcl" data-ovcpa=close title="' + esc(T('Close')) + '" aria-label="' + esc(T('Close')) + '">✕</button>';
-  const pj = ovcpPjs().find(p => p.root === (OVCP.root || OVCP.ctx)), s = OVCP.sid ? ovcpSessOf(OVCP.sid) : null;
+  const k = OVCP.root || OVCP.ctx, pj = (OVCP.root && ovcpNode(k)) || ovcpPjs().find(p => p.root === k), s = OVCP.sid ? ovcpSessOf(OVCP.sid) : null;   // a group is named by its main
   const nm = [pj ? pj.proj : x ? x.project || ovRepoName(x.cwd || '') : '', OVCP.sid ? ovcpTask(s) : T('All sessions')].filter(Boolean).join(' · ');
   const r = cur ? cur.repo : ovcpRepos(OVCP.d)[0];
   return '<b class=ovcpt>' + esc(T('Changes', 'chip')) + '</b>' + (ovcpKey() ? '<span class=ovcpsn title="' + esc(OVCP.sid ? sid8(OVCP.sid) : OVCP.root) + '">' + esc(nm) + '</span>' : '')
@@ -247,25 +265,46 @@ function ovcpTreeHtml(files){
   const fl = '<div class="ovcpfl' + (few ? ' few' : '') + '">' + files + '</div>';
   const sb = (s, root, on, lab) => '<button type=button class="ovcps' + (on ? ' on' : '') + (live.has(s.sid) ? ' lv' : '') + '" data-ovcps="' + esc(s.sid) + '"'
     + (root ? ' data-ovcpj="' + esc(root) + '"' : '') + ' title="' + esc(sid8(s.sid)) + '"' + (on ? ' aria-current=true' : '') + '>' + esc(lab || ovcpSessTxt(s, live.has(s.sid))) + '</button>';
-  const pb = (root, nm, meta, on, ex) => '<button type=button class="ovcpj' + (on ? ' on' : '') + '" data-ovcpj="' + esc(root) + '" title="' + esc(root) + '"'
+  const pb = (root, nm, meta, on, ex, wt) => '<button type=button class="ovcpj' + (wt ? ' wt' : '') + (on ? ' on' : '') + '" data-ovcpj="' + esc(root) + '" title="' + esc(root) + '"'
     + ' aria-expanded=' + (ex ? 'true' : 'false') + (on ? ' aria-current=true' : '') + '><b>' + esc(nm) + '</b>' + (meta ? '<span class=ovcpjm>' + esc(meta) + '</span>' : '') + '</button>';
-  let found = false;
-  const h = pjs.map(p => {
+  const meta = (nw, ns, nf) => [nw ? (nw === 1 ? T('1 worktree') : TV({ msg: '{n} worktrees', vars: { n: nw } })) : '',
+    ns === 1 ? T('1 session') : TV({ msg: '{n} sessions', vars: { n: ns } }), nf > 0 ? ovFilesTxt(nf) : ''].filter(Boolean).join(' · ');
+  const has = p => p.root === sel && (OVCP.root === p.root || (!!OVCP.sid && p.sessions.some(s => s.sid === OVCP.sid)));   // p holds the selection
+  // One member's sessions (live first, then newest): OVCP_SESS_SHOW + «{n} more» (OVCP.more key = its root); the selected one always shown, files under it.
+  const sess = p => {
     const ss = p.sessions.slice().sort((a, b) => (live.has(b.sid) ? 1 : 0) - (live.has(a.sid) ? 1 : 0) || (+b.t || 0) - (+a.t || 0));
-    const pon = OVCP.root === p.root, nm = p.proj || ovRepoName(p.root), ex = ovcpExpanded(p.root, sel);
-    const meta = [ss.length === 1 ? T('1 session') : TV({ msg: '{n} sessions', vars: { n: ss.length } }), +p.n > 0 ? ovFilesTxt(+p.n) : ''].filter(Boolean).join(' · ');
     const son = s => !!OVCP.sid && OVCP.sid === s.sid && p.root === sel;
-    if(pon || ss.some(son)) found = true;
-    if(!ex) return '<div class=ovcpjg role=group aria-label="' + esc(nm) + '">' + pb(p.root, nm, meta, pon, false) + '</div>';   // R3: collapsed = the row only
-    const all = OVCP.more.has(p.root), shown = all ? ss : ss.filter((s, i) => i < OVCP_SESS_SHOW || son(s)), rest = ss.length - shown.length;
-    const fx = pon || shown.some(son);   // fx = holds the file box (flex-shrinks to keep the rows below on screen)
-    return '<div class="ovcpjg' + (fx ? ' fx' : '') + '" role=group aria-label="' + esc(nm) + '">' + pb(p.root, nm, meta, pon, true) + (pon ? fl : '')
-      + shown.map(s => { const on = son(s); return sb(s, p.root, on) + (on ? fl : ''); }).join('')
-      + (rest > 0 ? '<button type=button class=ovcpmr data-ovcpa=more data-ovcpr="' + esc(p.root) + '">' + esc(T('{n} more', 'sess').replace('{n}', String(rest))) + '</button>' : '') + '</div>';
+    const shown = OVCP.more.has(p.root) ? ss : ss.filter((s, i) => i < OVCP_SESS_SHOW || son(s)), rest = ss.length - shown.length;
+    return { on: shown.some(son), h: shown.map(s => { const on = son(s); return sb(s, p.root, on) + (on ? fl : ''); }).join('')
+      + (rest > 0 ? '<button type=button class=ovcpmr data-ovcpa=more data-ovcpr="' + esc(p.root) + '">' + esc(T('{n} more', 'sess').replace('{n}', String(rest))) + '</button>' : '') };
+  };
+  // fx = holds the file box: it shrinks to rows + 120px (--ovcpgm = its rows), a short list (few) keeps its height (63b).
+  const gmin = h => { const r = h.replace(fl, ''), c = re => (r.match(re) || []).length;
+    const w = c(/class="ovcpj wt/g); return w * OVCP_ROW_H.wt + (c(/class="ovcpj[" ]/g) - w) * OVCP_ROW_H.j + c(/class="ovcps[" ]|class=ovcpmr /g) * OVCP_ROW_H.s; };
+  const grp = (nm, fx, h) => '<div class="ovcpjg' + (fx ? ' fx' + (few ? ' few' : '') : '') + '"' + (fx && !few ? ' style="--ovcpgm:' + gmin(h) + 'px"' : '')
+    + ' role=group aria-label="' + esc(nm) + '">' + h + '</div>';
+  let found = false;
+  const h = ovcpNodes().map(n => {
+    const ms = ovcpMembers(n), sids = new Set(), nf = ms.reduce((a, m) => a + (+m.n > 0 ? +m.n : 0), 0);
+    ms.forEach(m => m.sessions.forEach(s => sids.add(s.sid)));
+    const on = OVCP.root === n.root, ex = (sel === n.root || ms.some(m => m.root === sel)) !== OVCP.fold.has(n.root);
+    if(on || ms.some(has)) found = true;
+    const head = pb(n.root, n.proj || ovRepoName(n.root), meta(n.grp ? n.wts.length : 0, sids.size, nf), on, ex);
+    if(!ex) return grp(n.proj || ovRepoName(n.root), false, head);   // collapsed = the row only
+    let fx = on, body = on ? fl : '';
+    if(!n.grp || n.main){ const r = sess(n.grp ? n.main : n); fx = fx || r.on; body += r.h; }
+    // Worktree sub-rows: folder name · sessions · files; open when it is the selected root (fold flips it), then its own sessions.
+    if(n.grp) for(const w of n.wts){
+      const won = OVCP.root === w.root, wex = (sel === w.root) !== OVCP.fold.has(w.root);
+      body += pb(w.root, String(w.root).replace(/\/+$/, '').split('/').pop() || w.root, meta(0, w.sessions.length, +w.n), won, wex, true) + (won && wex ? fl : '');
+      fx = fx || (won && wex);
+      if(wex){ const r = sess(w); fx = fx || r.on; body += r.h; }
+    }
+    return grp(n.proj || ovRepoName(n.root), fx, head + body);
   }).join('');
   let top = '';
-  if(!found && OVCP.sid){ const x = ovcpRow(); top = '<div class="ovcpjg fx">' + sb({ sid: OVCP.sid }, '', true, x ? x.project || ovRepoName(x.cwd || '') : T('Session')) + fl + '</div>'; }
-  else if(!found && OVCP.root) top = '<div class="ovcpjg fx">' + pb(OVCP.root, ovRepoName(OVCP.root), '', true, true) + fl + '</div>';
+  if(!found && OVCP.sid){ const x = ovcpRow(); top = grp('', true, sb({ sid: OVCP.sid }, '', true, x ? x.project || ovRepoName(x.cwd || '') : T('Session')) + fl); }
+  else if(!found && OVCP.root) top = grp('', true, pb(OVCP.root, ovRepoName(OVCP.root), '', true, true) + fl);
   const note = !ix ? ovcpNote(T('Loading…')) : !ix.ok ? ovcpNote(T('Could not load')) : ix.partial ? ovcpNote(T('Edit history is still being read — some files may be missing')) : '';
   return note + top + h;
 }
@@ -364,7 +403,7 @@ function ovcpClick(t){
   if(t.hasAttribute('data-ovcpj')){   // R2: select + expand; a second click on the selected project folds/unfolds it
     const r = t.getAttribute('data-ovcpj') || '';
     if(!r) return;
-    if(OVCP.root === r && !OVCP.sid){ if(ovcpPjs().some(p => p.root === r)){ if(OVCP.fold.has(r)) OVCP.fold.delete(r); else OVCP.fold.add(r); } }   // ⚠the pre-index top row has no fold
+    if(OVCP.root === r && !OVCP.sid){ if(ovcpNode(r) || ovcpPjs().some(p => p.root === r)){ if(OVCP.fold.has(r)) OVCP.fold.delete(r); else OVCP.fold.add(r); } }   // ⚠the pre-index top row has no fold
     else { OVCP.fold.delete(r); ovcpSel('', r, r, true); }
     ovPaint(); return;
   }

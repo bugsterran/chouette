@@ -30,16 +30,19 @@ const HEIGHT = 900;
 // and the empty space left inside the open group (it must end at its content).
 const OVCP_MEASURE = `(() => { const l = document.querySelector('.ovcp .ovcpl'), lb = l.getBoundingClientRect().bottom, R = e => e.getBoundingClientRect();
   const els = [...l.querySelectorAll('.ovcpj,.ovcps,.ovcpmr,.ovcpfl')], js = [...l.querySelectorAll('.ovcpj')], g = l.querySelector('.ovcpjg.fx'), fl = l.querySelector('.ovcpfl');
-  return { n: js.length, below: js.filter(j => R(j).bottom > lb + 0.5).length, files: l.querySelectorAll('.ovcpfl .ovcpi').length,
+  return { n: l.querySelectorAll('.ovcpj:not(.wt)').length, below: js.filter(j => R(j).bottom > lb + 0.5).length, files: l.querySelectorAll('.ovcpfl .ovcpi').length,
     overlap: els.filter((e, i) => i && R(e).top < R(els[i - 1]).bottom - 0.5).length, flh: fl ? Math.round(R(fl).height) : -1,
     gap: g && g.lastElementChild ? Math.round(R(g).bottom - R(g.lastElementChild).bottom) : 0 }; })()`;
-// A real-sized index the demo lacks: 15 projects, 20 sessions in the open one, 24 restored files (never auto-picked: no diff fetched for the fake root).
-const OVCP_FAKE = `(() => { const ps = [];
-  for (let i = 0; i < 15; i++) ps.push({ root: '/fake/p' + i, proj: 'project-' + i, t: 2e9 - i, n: 24, sessions: Array.from({ length: i ? 2 : 20 }, (_, j) => ({ sid: 'fakesess-' + i + '-' + j, t: 2e9 - i - j, n: 24, top: 'f.txt' })) });
+// A real-sized index the demo lacks: 15 projects (p10..p14 = worktrees of one main -> 11 top-level rows), 20 sessions in p0,
+// 24 restored files under the selected session (never auto-picked: no diff fetched for the fake root).
+const ovcpFake = (sid, root) => `(() => { const ps = [];
+  for (let i = 0; i < 15; i++) ps.push(Object.assign({ root: '/fake/p' + i, proj: 'project-' + i, t: 2e9 - i, n: 24, sessions: Array.from({ length: i ? 2 : 20 }, (_, j) => ({ sid: 'fakesess-' + i + '-' + j, t: 2e9 - i - j, n: 24, top: 'f.txt' })) },
+    i >= 10 ? { main: '/fake/m', mproj: 'repo' } : {}));
   OVCP.ix = { ok: true, partial: false, projects: ps }; OVCP.ixAt = Date.now() + 1e9;
-  ovcpSel('fakesess-0-0', '', '/fake/p0', true);
-  OVCP.d = { ok: true, partial: false, repos: [{ root: '/fake/p0', proj: 'project-0', base: '', kind: 'head', files: Array.from({ length: 24 }, (_, k) => ({ rel: 'dir/file-' + k + '.txt', st: 'M', add: 0, del: 0, same: true, t: 1 })) }] };
+  ovcpSel('${sid}', '', '${root}', true);
+  OVCP.d = { ok: true, partial: false, repos: [{ root: '${root}', proj: 'p', base: '', kind: 'head', files: Array.from({ length: 24 }, (_, k) => ({ rel: 'dir/file-' + k + '.txt', st: 'M', add: 0, del: 0, same: true, t: 1 })) }] };
   OVCP.at = Date.now(); ovPaint(); const r = ${OVCP_MEASURE}; OVCP.ix = null; OVCP.ixAt = 0; return r; })()`;
+const OVCP_FAKE = ovcpFake('fakesess-0-0', '/fake/p0'), OVCP_FAKE_WT = ovcpFake('fakesess-12-0', '/fake/p12');
 const DEADLINE_MS = 85000;
 const CONCURRENCY = 3;
 const FIRST_SCREEN_MS = 2000;   // budget: cold navigation to `/` until the first-render marker (1100 en)
@@ -422,12 +425,15 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (!tr.p || !tr.s) issues.push('overview «Changes» layer: no project/session rows (' + tr.p + '/' + tr.s + ')');
       if (!tr.on) issues.push('overview «Changes» layer: the selected session has no files under it');
       if (tr.sel) issues.push('overview «Changes» layer still has a <select> picker');
-      // Fold: one row per index project; only the selection's project lists sessions/files.
+      // Fold: one row per top-level node (worktrees grouped under their main); only the selection's one lists sessions/files.
       const fd = await ev(`(() => { const l = document.querySelector('.ovcp .ovcpl'), gs = [...l.querySelectorAll('.ovcpjg')].filter(g => g.querySelector('.ovcpj'));
-        const ix = typeof OVCP === 'object' && OVCP.ix && Array.isArray(OVCP.ix.projects) ? OVCP.ix.projects.length : -1;
-        return { rows: l.querySelectorAll('.ovcpj').length, ix, open: gs.filter(g => g.querySelector('.ovcpj').getAttribute('aria-expanded') === 'true').length,
+        const ix = typeof ovcpNodes === 'function' ? ovcpNodes().length : -1;
+        return { rows: l.querySelectorAll('.ovcpj:not(.wt)').length, ix, open: gs.filter(g => g.querySelector('.ovcpj').getAttribute('aria-expanded') === 'true').length,
           leak: gs.filter(g => g.querySelector('.ovcpj').getAttribute('aria-expanded') !== 'true' && g.querySelector('.ovcps,.ovcpfl')).length }; })()`);
-      if (fd.rows !== fd.ix) issues.push('overview «Changes» layer: ' + fd.rows + ' project rows for ' + fd.ix + ' index projects');
+      if (fd.rows !== fd.ix) issues.push('overview «Changes» layer: ' + fd.rows + ' project rows for ' + fd.ix + ' top-level nodes');
+      // Demo worktrees: acme-web and billing-api each group one worktree -> 3 top-level rows.
+      const gr = await ev(`JSON.stringify([ovcpNodes().length, ovcpNodes().filter(n => n.grp).map(n => n.proj + ':' + n.wts.length).sort()])`);
+      if (gr !== JSON.stringify([3, ['acme-web:1', 'billing-api:1']])) issues.push('overview «Changes» layer: demo worktree groups ' + gr);
       if (fd.open !== 1 || fd.leak) issues.push('overview «Changes» layer: ' + fd.open + ' projects expanded, ' + fd.leak + ' collapsed ones list sessions/files');
       const dm = await ev(OVCP_MEASURE);
       if (dm.overlap || dm.below || dm.gap > 1) issues.push('overview «Changes» layer (demo): ' + JSON.stringify(dm));   // a short list leaves no empty box
@@ -437,25 +443,32 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (!pj) issues.push('overview «Changes» layer: a project row shows no tagged file list + diff');
       await shot('tab-ov-changes-project');
       // Demo acme-web carries a gitignored edit and a rename's old path: dimmed rows, never the picked one.
-      await ev(`(() => { const b = document.querySelector('.ovcp .ovcpj[data-ovcpj$="/acme-web"]'); if (b) b.click(); return 1; })()`);
+      await ev(`(() => { const b = document.querySelector('.ovcp .ovcpj:not(.wt)[data-ovcpj$="/acme-web"]'); if (b && !b.classList.contains('on')) b.click(); return 1; })()`);   // ⚠a second click folds it
       const qt = await until(async () => await ev(`(() => { const q = p => document.querySelector('.ovcp .ovcpi[data-ovcpp="' + p + '"]');
         const a = q('dist/checkout.js'), b = q('src/checkout/form.ts'); return a && b ? { sm: a.classList.contains('sm') && b.classList.contains('sm'), on: a.classList.contains('on') || b.classList.contains('on') } : null; })()`), 6000, tag + ' changes quiet rows').catch(() => null);
       if (!qt) issues.push('overview «Changes» layer: demo ignored/renamed rows missing');
       else if (!qt.sm || qt.on) issues.push('overview «Changes» layer: ignored/renamed rows not dimmed or auto-picked');
+      const wt = await ev(`(() => { const b = document.querySelector('.ovcp .ovcpj:not(.wt)[data-ovcpj$="/acme-web"]'), g = b && b.closest('.ovcpjg'); return g ? g.querySelectorAll('.ovcpj.wt').length : -1; })()`);
+      if (wt !== 1) issues.push('overview «Changes» layer: acme-web group shows ' + wt + ' worktree sub-rows (want 1)');
+      await shot('tab-ov-changes-worktree');
       // 15 projects at 1920x1080: every project row on screen, the file box fills the rest, nothing overlaps.
       await S('Emulation.setDeviceMetricsOverride', { width, height: 1080, deviceScaleFactor: 1, mobile: false });
       const big = await ev(OVCP_FAKE).catch(e => ({ err: String(e) }));
+      const bwt = await ev(OVCP_FAKE_WT).catch(e => ({ err: String(e) }));   // the selection inside the worktree group: group + 5 sub-rows open
       await S('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
-      if (big.err || big.n !== 15 || big.below || big.overlap || big.files !== 24 || big.flh < 119) issues.push('overview «Changes» layer at 1080 with 15 projects: ' + JSON.stringify(big));
+      if (big.err || big.n !== 11 || big.below || big.overlap || big.files !== 24 || big.flh < 300) issues.push('overview «Changes» layer at 1080 with 15 projects: ' + JSON.stringify(big));
+      if (bwt.err || bwt.n !== 11 || bwt.below || bwt.overlap || bwt.files !== 24) issues.push('overview «Changes» layer at 1080, worktree selected: ' + JSON.stringify(bwt));
       await ev(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), 1`);
       const closed = await until(async () => await ev(`!document.querySelector('.ovw .ovcp').getClientRects().length`), 3000, tag + ' changes layer esc').catch(() => false);
       if (!closed) issues.push('overview «Changes» layer does not close on Esc');
     }
-    if (k === 'ov' && width < 1000) {   // the column is stacked and capped here: it scrolls by design, but rows never overlap
+    if (k === 'ov' && width < 1600) {   // under 1000 the column is stacked and capped: it scrolls by design, but rows never overlap
       await ev(`(document.querySelector('.ovw .ovcpo').click(), 1)`);
       const up = await until(async () => await ev(`!!document.querySelector('.ovcp.on .ovcpj')`), 6000, tag + ' changes layer').catch(() => false);
-      const sm = up ? await ev(OVCP_FAKE).catch(e => ({ err: String(e) })) : { err: 'layer did not open' };
-      if (sm.err || sm.n !== 15 || sm.overlap || sm.files !== 24) issues.push('overview «Changes» layer at ' + width + ' with 15 projects: ' + JSON.stringify(sm));
+      for (const fk of [OVCP_FAKE, OVCP_FAKE_WT]) {
+        const sm = up ? await ev(fk).catch(e => ({ err: String(e) })) : { err: 'layer did not open' };
+        if (sm.err || sm.n !== 11 || sm.overlap || sm.files !== 24 || (width >= 1000 && sm.below)) issues.push('overview «Changes» layer at ' + width + ' with 15 projects: ' + JSON.stringify(sm));
+      }
       await ev(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), 1`);
     }
   }

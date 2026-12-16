@@ -341,14 +341,95 @@ class OverviewChanges(unittest.TestCase):
                 " OVCP.d = L; ovcpPaint(FEED); OUT.push(part('ovcpfl')._a['class']);")
         self.assertEqual(out, ["ovcpfl few", "ovcpfl"])                                   # header + 3 files: natural height; 10 rows: fills the column
 
+    def test_fold_open_group_min_is_its_rows(self):
+        out = self._wt("OUT.push(findBy('data-ovcpj', '/w/app')._a, null); clickOn(findBy('data-ovcpj', '/w/app/.claude/worktrees/wt-a'));"
+                       " const L = JSON.parse(JSON.stringify(" + js(LIST) + ")); for(let i = 0; i < 6; i++) L.repos[0].files.push({rel: 'x' + i + '.py', st: 'M', add: 1, del: 0, t: 1});"
+                       " reply('/api/session/changes?root=', L); await tick(); let g = null; (function w(n){ for(const c of n.childNodes || []){ if(c.nodeType === 1){"
+                       " if(/\\bfx\\b/.test(c._a['class'] || '')) g = c; w(c); } } })(part('ovcpl')); OUT.push(g._a.style, g._a['class']);")
+        _a, _n, style, cls = out
+        self.assertEqual(cls, "ovcpjg fx")
+        self.assertEqual(style, "--ovcpgm:%dpx" % (28 + 2 * 24 + 2 * 26 + 5 * 24 + 24))         # group row, main's 2 sessions, 2 sub-rows, 5 sessions + «more»
+
+    def _wt(self, body, extra=None, sel="ovcpSelect('s01', true);"):
+        # Group /w/app (main, 2 sessions) + worktrees /w/app/.claude/worktrees/wt-a (7 sessions) and wt-b; /w/solo carries a main with one member; /w/plain none.
+        wa = [{"sid": "sess-a%d" % i, "t": 700 - i, "n": 3, "top": "a.py"} for i in range(7)]
+        P = [{"root": "/w/app/.claude/worktrees/wt-a", "proj": "app", "t": 900, "n": 3, "main": "/w/app", "mproj": "app<x>", "sessions": wa},
+             {"root": "/w/plain", "proj": "plain", "t": 850, "n": 2, "sessions": [{"sid": "sess-p1", "t": 850, "n": 2, "top": "p.py"}]},
+             {"root": "/w/app", "proj": "app", "t": 800, "n": 4, "main": "/w/app", "mproj": "app<x>", "sessions": [
+                 {"sid": "s01", "t": 800, "n": 4, "top": "m.py"}, {"sid": "sess-a0", "t": 790, "n": 4, "top": "m.py"}]},
+             {"root": "/w/app/.claude/worktrees/wt-b", "proj": "app", "t": 600, "n": 1, "main": "/w/app", "mproj": "app<x>", "sessions": [{"sid": "sess-b1", "t": 600, "n": 1, "top": "b.py"}]},
+             {"root": "/w/solo/.claude/worktrees/w1", "proj": "solo", "t": 500, "n": 1, "main": "/w/solo", "mproj": "solo", "sessions": [{"sid": "sess-s1", "t": 500, "n": 1, "top": "s.py"}]},
+             {"root": "/w/odd", "proj": "odd", "t": 400, "n": 1, "main": 7, "mproj": None, "sessions": [{"sid": "sess-d1", "t": 400, "n": 1, "top": "d.py"}]}]
+        ix = {"ok": True, "partial": False, "projects": P + (extra or [])}
+        return h("SESS = " + js([sess(1, state="ask")]) + "; OVCP.ix = " + js(ix) + "; function hhmm(t){ return 'T' + t; }",
+                 "const tree = () => { const o = []; (function w(n){ for(const c of n.childNodes || []){ if(c.nodeType === 1){ const k = c._a['class'] || '';"
+                 " if(/\\bovcpj\\b/.test(k)) o.push([/\\bwt\\b/.test(k) ? 'W' : 'P', c._a['data-ovcpj'], c.textContent, c._a['aria-expanded']]);"
+                 " if(/\\bovcps\\b/.test(k)) o.push(['S', c._a['data-ovcps'], c._a['data-ovcpj']]); if(/\\bovcpmr\\b/.test(k)) o.push(['M', c._a['data-ovcpr'], c.textContent]);"
+                 " if(/\\bovcpfl\\b/.test(k)) o.push(['FL']); w(c); } } })(part('ovcpl')); return o; };"
+                 " OVCP.open = true; " + sel + " ovPaint(); " + body)
+
+    def test_r1_group_row_name_and_sums(self):
+        t = self._wt("OUT.push(tree());")[0]
+        P = [r for r in t if r[0] == "P"]
+        self.assertEqual([r[1] for r in P], ["/w/app", "/w/plain", "/w/solo/.claude/worktrees/w1", "/w/odd"])   # group at its newest member's slot
+        self.assertEqual(P[0][2], "app&lt;x>2 worktrees · 9 sessions · 8 files")             # mproj; distinct sids (sess-a0 in two members once); 3 + 4 + 1 files
+
+    def test_r2_group_expands_to_wt_subrows_with_more_rule(self):
+        out = self._wt("OUT.push(tree()); clickOn(findBy('data-ovcpj', '/w/app/.claude/worktrees/wt-a')); OUT.push(tree());"
+                       " clickOn(findBy('data-ovcpr', '/w/app/.claude/worktrees/wt-a')); OUT.push(tree());")
+        t0, t1, t2 = out
+        g0 = [r for r in t0 if r[0] != "P" or r[1] == "/w/app"]
+        self.assertEqual([r[:2] for r in g0][:6], [["P", "/w/app"], ["S", "s01"], ["FL"], ["S", "sess-a0"], ["W", "/w/app/.claude/worktrees/wt-a"], ["W", "/w/app/.claude/worktrees/wt-b"]])   # main's sessions, then sub-rows
+        W = {r[1]: r for r in t0 if r[0] == "W"}
+        self.assertEqual(W["/w/app/.claude/worktrees/wt-a"][2:], ["wt-a7 sessions · 3 files", "false"])          # folder name · sessions · files, closed
+        S1 = [r for r in t1 if r[0] == "S" and r[2] == "/w/app/.claude/worktrees/wt-a"]
+        self.assertEqual(len(S1), 5)                                                                       # max 5 + «more»
+        self.assertIn(["M", "/w/app/.claude/worktrees/wt-a", "2 more"], t1)
+        self.assertEqual(t1.index(["FL"]), [r[:2] for r in t1].index(["W", "/w/app/.claude/worktrees/wt-a"]) + 1)   # sub-row = its files
+        self.assertEqual(len([r for r in t2 if r[0] == "S" and r[2] == "/w/app/.claude/worktrees/wt-a"]), 7)
+
+    def test_r2_group_row_fetches_main_wt_row_fetches_wt(self):
+        out = self._wt("GETS = []; clickOn(findBy('data-ovcpj', '/w/app')); OUT.push(OVCP.root, GETS.filter(u => u.indexOf('/api/session/changes') === 0), txt('ovcph'));"
+                       " GETS = []; clickOn(findBy('data-ovcpj', '/w/app/.claude/worktrees/wt-b')); OUT.push(OVCP.root, GETS.filter(u => u.indexOf('/api/session/changes') === 0));")
+        r1, g1, head, r2, g2 = out
+        self.assertEqual((r1, g1), ("/w/app", ["/api/session/changes?root=%2Fw%2Fapp"]))
+        self.assertIn("app&lt;x> · All sessions", head)                                         # the group is named by its main
+        self.assertEqual((r2, g2), ("/w/app/.claude/worktrees/wt-b", ["/api/session/changes?root=%2Fw%2Fapp%2F.claude%2Fworktrees%2Fwt-b"]))
+
+    def test_r3_unmarked_and_single_member_stay_top_level(self):
+        t = self._wt("OUT.push(tree(), ovcpNodes().map(n => [n.root, !!n.grp]));")
+        tree, nodes = t
+        self.assertEqual(nodes, [["/w/app", True], ["/w/plain", False], ["/w/solo/.claude/worktrees/w1", False], ["/w/odd", False]])
+        P = {r[1]: r[2] for r in tree if r[0] == "P"}
+        self.assertTrue(P["/w/solo/.claude/worktrees/w1"].startswith("solo1 session"))    # a main with one member: a plain row, no worktree count
+        self.assertNotIn("worktree", P["/w/odd"])                                          # a non-string main is ignored
+
+    def test_r4_opener_counts_top_level_rows(self):
+        out = self._wt("OUT.push(ovcpOpenerHtml(), ovFilesN({sid: 'sess-a0'}));", sel="")
+        self.assertIn("4 projects", out[0])                                                # 6 index projects -> 4 rows
+        self.assertEqual(out[1], 3)                                                        # card chip: the session's own n, unchanged
+
+    def test_group_names_escaped(self):
+        S = "<img src=x onerror=1>"
+        t = self._wt("OUT.push(part('ovcpl')._sh || '');", extra=[
+            {"root": "/w/" + S, "proj": S, "t": 1, "n": 1, "main": "/w/m" + S, "mproj": S, "sessions": [{"sid": "sess-x1", "t": 1, "n": 1, "top": "x"}]},
+            {"root": "/w/m" + S, "proj": S, "t": 1, "n": 1, "main": "/w/m" + S, "mproj": S, "sessions": [{"sid": "sess-x2", "t": 1, "n": 1, "top": "x"}]}], sel="")[0]
+        self.assertNotIn("<img", t)
+        self.assertIn("&lt;img src=x onerror=1>", t)
+
     def test_fold_css_chevron_compact_rows(self):
         self.assertRegex(CSS_B, r"\.ovcpj::before\{content:''[^}]*border-right")            # chevron drawn by CSS borders, not a glyph
         self.assertIn(".ovcpj[aria-expanded=true]::before{transform:rotate(45deg)", CSS_B)
         self.assertRegex(CSS_B, r"\.ovcpj\{height:28px")
         self.assertRegex(CSS_B, r"\.ovcpjm\{[^}]*margin-left:auto")                         # meta right-aligned
-        self.assertIn(".ovcpl>.ovcpjg.fx{flex:1 1 auto;max-height:max-content;", CSS_B)         # open group: grows into free height up to its content
+        self.assertIn(".ovcpl>.ovcpjg.fx{flex:0 1 auto;min-height:calc(var(--ovcpgm,0px) + 120px);", CSS_B)   # open group: content height, never under rows + 120px
         self.assertNotRegex(CSS_B, r"\.ovcpjg\.fx\{[^}]*min-height:0")                           # ⚠min-height:0 let it shrink to 1px over the next rows
-        self.assertIn(".ovcpjg.fx>.ovcpfl{flex:1 1 0;min-height:120px}", CSS_B)               # file box: the rest of the column, ≥120px
+        self.assertNotIn("max-content", re.sub(r"/\*.*?\*/", "", CSS_B, flags=re.S))           # ⚠with a basis-0 box it pinned the box at 120px
+        self.assertIn(".ovcpjg.fx>.ovcpfl{flex:0 1 auto;min-height:120px}", CSS_B)
+        for k, px in (("j", 28), ("wt", 26), ("s", 24)):                                      # 49d OVCP_ROW_H = the 63b row heights
+            self.assertIn("%s: %d" % (k, px), SRC)
+        for rule in (".ovcpj{height:28px", ".ovcpj.wt{height:26px", ".ovcps,.ovcpmr{display:block;height:24px"):
+            self.assertIn(rule, CSS_B)
         self.assertIn(".ovcpjg.fx>.ovcpfl.few{flex:none;min-height:0}", CSS_B)
         self.assertIn(".ovcpl{flex:0 0 auto;display:flex;flex-direction:column;", CSS_B)
         self.assertNotRegex(CSS_B, r"\.ovcpfl\{[^}]*max-height")                                  # a vh cap overflowed at 15 projects

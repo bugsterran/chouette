@@ -212,3 +212,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: `files` is cut at `FH_LIST_MAX` rows, so a per-session count taken from that list undercounts a session whose files fell past the cut.
 - ⇒ `by_sid` counts distinct files per sid over every in-window record before the cut (subagent edits under the parent sid, empty sids skipped).
 - ⚠Only Claude Code and pi edits are recorded: a Codex/Gemini/Cursor/Copilot row has no `by_sid` entry, which means unknown, never «0 files».
+
+## «Changes» worktree groups (`session_changes._groups`)
+- Cause: a main checkout nobody edited has no file-history records, so it is never a project — yet its worktrees must still nest under one row named after it.
+- ⇒ The group key is derived from recorded worktrees only (`git_wt.main_of` of a recorded root, realpath-matched, ≥ 2 members); a main without records answers `?root=` only as that key, with no git call and no repo entry of its own.
+- ⚠Never take the main path from the request or add it to the `/api/git/diff` allow-list: the request only picks a key the records produced.

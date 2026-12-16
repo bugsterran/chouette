@@ -23,6 +23,7 @@ gi = sidereus("gitinfo")
 
 SID = "11111111-aaaa-bbbb-cccc-000000000001"
 SID2 = "22222222-aaaa-bbbb-cccc-000000000002"
+SID3 = "33333333-aaaa-bbbb-cccc-000000000003"
 BASE = "4b1e9d07c2a35f6e8d90b1a2c3d4e5f60718293a"
 MARK = "BODY-MARKER-9c1e"
 TOP_KEYS = {"ok", "partial", "repos", "cut"}
@@ -62,11 +63,14 @@ class Base(unittest.TestCase):
         self.start = NOW - 3600
         self._p(sc, "_session_start", lambda cwd, sid: self.start)
         self.calls, self.diff_out, self.untr_out, self.ancestor = [], "", "", True
+        self.git_roots = []
+        self._p(sc.git_wt, "main_of", lambda p, tick=None: "")   # no worktrees unless a test says so
         self.ign_out = ""
         self.fail = None
 
         def run(root, args, timeout, wait=None):
             self.calls.append(list(args))
+            self.git_roots.append(root)
             if self.fail == "timeout":
                 raise subprocess.TimeoutExpired("git", timeout)
             if args[0] == "rev-list":
@@ -442,11 +446,81 @@ class Projects(Base):
         self.assertEqual({s["sid"] for p in ix["projects"] for s in p["sessions"]}, {SID})   # the live one stays
 
 
+class Groups(Base):
+    """Worktrees of one main checkout grouped under it (R1-R3); worktree records belong to ended sessions (recorded roots)."""
+    def setUp(self):
+        super().setUp()
+        self.wt1, self.wt2 = os.path.join(self.tmp, "wt1"), os.path.join(self.tmp, "wt2")
+        for d in (self.wt1, self.wt2):
+            os.makedirs(os.path.join(d, ".git"))
+        roots = (self.repo, self.other, self.wt1, self.wt2)
+        groot = lambda d: next((r for r in roots if d == r or d.startswith(r + os.sep)), "")   # noqa: E731
+        self._p(fh, "_git_root", groot)
+        self._p(gi, "_git_root", groot)
+        self.mains = {self.wt1: self.repo, self.wt2: self.repo}
+        self._p(sc.git_wt, "main_of", lambda p, tick=None: self.mains.get(p, ""))
+        self.rec(os.path.join(self.wt1, "x.py"), NOW - 40, sid=SID2)
+        self.rec(os.path.join(self.wt2, "y.py"), NOW - 50, sid=SID3)
+
+    def index(self):
+        code, ix = sc.changes_index(NOW)
+        self.assertEqual(code, 200)
+        return {p["root"]: p for p in ix["projects"]}
+
+    def test_r1_index_groups_worktrees_main_absent(self):
+        pj = self.index()
+        self.assertEqual(set(pj), {self.wt1, self.wt2})                     # flat list, main has no row of its own
+        mk = os.path.realpath(self.repo)
+        for p in pj.values():
+            self.assertEqual((p["main"], p["mproj"]), (mk, "repo"))
+        code, out = sc.project_changes(self.repo, NOW)
+        self.assertEqual(code, 200)
+        self.assertEqual([r["root"] for r in out["repos"]], [self.wt1, self.wt2])   # newest first, no main entry
+        self.assertLessEqual(set(self.git_roots), {self.wt1, self.wt2})            # no git call for the main
+
+    def test_r1_main_with_edits_shares_group_string(self):
+        self.mains = {self.wt1: os.path.realpath(self.repo), self.wt2: self.repo}   # two spellings of one main
+        self.rec(os.path.join(self.repo, "a.py"), NOW - 10)
+        pj = self.index()
+        self.assertEqual({p["main"] for p in pj.values()}, {self.repo})
+        self.assertEqual(pj[self.repo]["n"], 1)                              # counts unchanged by the group
+
+    def test_r2_project_root_main_multi_repo(self):
+        self.rec(os.path.join(self.repo, "a.py"), NOW - 60)
+        code, out = sc.project_changes(self.repo, NOW)
+        self.assertEqual(code, 200)
+        self.assertEqual([r["root"] for r in out["repos"]], [self.repo, self.wt1, self.wt2])   # main first
+        sids = {r["root"]: [f["sids"] for f in r["files"]] for r in out["repos"]}
+        self.assertEqual(sids, {self.repo: [[SID]], self.wt1: [[SID2]], self.wt2: [[SID3]]})
+        self.assertEqual(set(self.git_roots), {self.repo, self.wt1, self.wt2})
+        _c, one = sc.project_changes(self.wt1, NOW)                          # a worktree root: its own files only
+        self.assertEqual([r["root"] for r in one["repos"]], [self.wt1])
+
+    def test_r3_unresolved_or_gone_or_lone_worktree_ungrouped(self):
+        gone = os.path.join(self.tmp, "gone-main")
+        for mains in ({self.wt1: None, self.wt2: None}, {self.wt1: gone, self.wt2: gone}, {self.wt1: self.other}):
+            self.mains = mains
+            pj = self.index()
+            self.assertEqual(set(pj), {self.wt1, self.wt2}, mains)
+            self.assertFalse([p for p in pj.values() if "main" in p], mains)
+
+    def test_r2_unrelated_main_404(self):
+        self.assertEqual(sc.project_changes(self.other, NOW)[0], 404)
+        self.assertEqual(sc.project_changes(os.path.join(self.tmp, "nowhere"), NOW)[0], 404)
+
+    def test_r2_group_members_capped_cut(self):
+        with mock.patch.object(sc, "OVC_REPO_MAX", 1):
+            _c, out = sc.project_changes(self.repo, NOW)
+        self.assertEqual([r["root"] for r in out["repos"]], [self.wt1])
+        self.assertEqual(out["cut"], 1)                                      # wt2's one file is not listed
+
+
 class Demo(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.demo = sidereus("demo")
         cls.dh = sidereus("demo_http")
+        cls.dd = sidereus("demo_data")
         a = 1_790_000_000
         cls.w = cls.demo.World(anchor=a, page_build="abc123def456", now=a)
 
@@ -470,6 +544,16 @@ class Demo(unittest.TestCase):
             self.assertEqual(p["n"], len(pl["repos"][0]["files"]))
             for s in p["sessions"]:
                 self.assertEqual(s["n"], sum(len(r["files"]) for r in self.dh.demo_session_changes(self.w, s["sid"])[1]["repos"]))
+
+    def test_r1_demo_groups(self):
+        main, wts = self.dd.REPOS["acme-web"]
+        _c, ix = self.dh.demo_changes_index(self.w)
+        pj = {p["root"]: p for p in ix["projects"]}
+        self.assertEqual((pj[main]["main"], pj[wts[0][0]]["main"], pj[main]["mproj"]), (main, main, "acme-web"))
+        _c, out = self.dh.demo_project_changes(self.w, main)
+        self.assertEqual([r["root"] for r in out["repos"]], [main, wts[0][0]])
+        _c, one = self.dh.demo_project_changes(self.w, wts[0][0])
+        self.assertEqual([r["root"] for r in one["repos"]], [wts[0][0]])
 
     def test_r4_demo_diff_one_path(self):
         cwd = self.w.by["web"]["cwd"]
