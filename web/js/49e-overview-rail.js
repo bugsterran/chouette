@@ -38,28 +38,32 @@ function ovgOpen(el){
   const ss = ovgSess(), gr = el.closest ? el.closest('.tlgrg') : null, gk = gr ? gr.getAttribute('data-k') || '' : '';
   const g = ss.find(s => s.key === gk), sids = g ? g.sids : [];
   const d = tlgRailD(ck), fs = (d && d.ok && Array.isArray(d.files) ? d.files : []).filter(f => f && (!file || String(f.path || '') === p));
-  const ixOk = !!(OVCP.ix && OVCP.ix.ok), live = ovLive(typeof SESS === 'undefined' ? [] : SESS);
+  // ixKnown: any index reply, failed included — a failed index lists no project, so waiting on it would leave the click doing nothing.
+  const ixOk = !!(OVCP.ix && OVCP.ix.ok), ixKnown = !!OVCP.ix, live = ovLive(typeof SESS === 'undefined' ? [] : SESS);
   const can = s => { const x = live.find(r => r.sid === s); return !!x && ovcpCan(x); };
   const cands = ovgOwners(fs, sids).filter(s => can(s) && (!ixOk || ovcpCtxOf(s, ck) !== '')), pj = ovcpPjs();
   const root = ((pj.find(q => ovgNorm(q.root) === ovgNorm(ck)) || pj.find(q => ovcpSameRepo(q.root, ck))) || {}).root || '';
   const q = ++OVG_SEQ;
   if(!file){
-    if(cands.length) ovcpSelect(cands[0], true, el, ck); else if(root) ovcpSelectRoot(root, el); else if(ixOk || !sids.some(can)) tlgRailOpen(ck, '', ss);
+    if(cands.length) ovcpSelect(cands[0], true, el, ck); else if(root) ovcpSelectRoot(root, el); else if(ixKnown || !sids.some(can)) tlgRailOpen(ck, '', ss);
     return Promise.resolve();
   }
   const get = u => getJSON(u, { timeout: 30000 }).then(j => j, () => null);
+  // ⚠A late reply must not move a layer someone opened, closed or re-pointed meanwhile (e.g. a card «Changes» chip): drop it then.
+  const st = () => (OVCP.open ? '1' : '0') + ovcpKey(), s0 = st(), stale = () => q !== OVG_SEQ || st() !== s0;
   return (async () => {
     for(const s of cands){
       const h = ovgHas(await get('/api/session/changes?sid=' + encodeURIComponent(s)), ck, p);
-      if(q !== OVG_SEQ) return;
+      if(stale()) return;
       if(h !== false){ ovcpSelectFile(s, ovcpCtxOf(s, ck), h || ck, p, el); return; }
     }
     if(root){
       const h = ovgHas(await get('/api/session/changes?root=' + encodeURIComponent(root)), ck, p);
-      if(q !== OVG_SEQ) return;
+      if(stale()) return;
       if(h !== false){ ovcpSelectRoot(root, el, { root: h || ck, rel: p }); return; }
     }
-    if(cands.length || root || ixOk || !sids.some(can)) tlgRailOpen(ck, p, ss);   // every list answered without the file, or nothing to ask
+    if(stale()) return;
+    if(cands.length || root || ixKnown || !sids.some(can)) tlgRailOpen(ck, p, ss);   // every list answered without the file, or nothing to ask
   })();
 }
 // Delegated from 49 ovClick (.ovw .ovgr controls): group header / «Collapse all» fold (shared with the Timeline rail) and repaint; rows open.

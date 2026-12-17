@@ -178,6 +178,20 @@ class OverviewRail(unittest.TestCase):
         self.assertEqual((sp, open_), (["tlgRailOpen"], False))                                       # owners s01 then s02, then the project: none lists it
         self.assertEqual(diffs, [["loadDiff", "/w/app", "src/a.py", "work", "", "s01"]])
 
+    def test_r3_failed_index_falls_back_to_diff_window(self):
+        # A failed index reply is known (it lists no project): the click must still open something, not wait forever.
+        out = h("await ovgClick(row('m.py')); OUT.push(SP, OVCP.open);", ix=False, pre="OVCP.ix = {ok: false};")
+        sp, open_ = out
+        self.assertEqual(sp[-1][:3], ["tlgRailOpen", "/w/lib", "m.py"])
+        self.assertFalse(open_)
+
+    def test_r3_late_reply_dropped_when_layer_repointed_meanwhile(self):
+        # A card chip re-points the layer while the box click waits on its list: the late reply must not move it back.
+        out = h("const P = ovgClick(row('src/a.py')); OVCP.open = true; OVCP.sid = 's03';"
+                " reply('/api/session/changes?sid=s01', " + js(_list("/w/app", "src/a.py")) + "); await P;"
+                " OUT.push(SP.filter(c => /^ovcpSelect|^tlgRailOpen/.test(c[0])), OVCP.sid);")
+        self.assertEqual(out, [[], "s03"])
+
     def test_r3_list_root_with_trailing_slash_is_the_pick_root_and_late_click_dropped(self):
         out = h("const P1 = ovgClick(row('src/a.py')); const P2 = ovgClick(row('b.py'));"
                 " reply('/api/session/changes?sid=s01', " + js(_list("/w/app/", "src/a.py")) + "); await P1; OUT.push(SP.slice());"
