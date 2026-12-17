@@ -25,8 +25,9 @@ html[data-ui=next] .hrow > #todo .td{white-space:nowrap}
 /* brand mark = live photo-like moon (92e-moon.js moves the lit mask and fills the maria) + live indicator (#dot; poll() toggles .off: lit part dimmed, small red dot); .es = new and thin-crescent days (earthshine: lighter night side with faint maria) */
 /* ⚠Colours are variables so the light theme overrides values only: a light-theme rule on a .bm* class would outrank the .off rules */
 .brandmk{--bm-night:#1d212b;--bm-es:#3a4253;--bm-li:#f6f1e4;--bm-lo:#bdb4a0;--bm-mar:#6f6a60;--bm-ray:#fffaf0;width:32px;height:32px;margin:-4px 0;flex:none}
-/* light theme: lighter night disc so the dark side still reads as a disc on white */
-html[data-theme=light] .brandmk{--bm-night:#c3c8d1;--bm-es:#a9b0bd;--bm-li:#f8f3e6;--bm-lo:#c4baa4;--bm-mar:#7d776b;--bm-ray:#fffaf0}
+/* light theme: slate night disc (over 3:1 on white, the non-text contrast floor, on both new-moon and other days) so the shadow reads as shadow, not a grey tint;
+   earthshine stays lighter than the night side as in the dark theme */
+html[data-theme=light] .brandmk{--bm-night:#6f7683;--bm-es:#838a97;--bm-li:#f8f3e6;--bm-lo:#c4baa4;--bm-mar:#7d776b;--bm-ray:#fffaf0}
 /* ⚠No rule sets fill on .bmlit: it is the white mask shape, and any other colour makes the lit part half transparent */
 .brandmk .bmli{stop-color:var(--bm-li)}
 .brandmk .bmli2{stop-color:var(--bm-li);stop-opacity:.97}
