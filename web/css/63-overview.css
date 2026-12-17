@@ -40,6 +40,10 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovs1>b>.tlp{min-width:3ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovst{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
 .ovst-work{color:var(--nx-info,#5899f3)}.ovst-need{color:var(--nx-err,#e5484d);font-weight:600}
+/* Working dot pulses with an outward ring (box-shadow, so the 8px dot and the row layout never move); scoped to the card state. */
+@keyframes ovstpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--nx-info,#5899f3) 65%,transparent)}100%{box-shadow:0 0 0 6px transparent}}
+.ovst-work>.plnld-work{animation:ovstpulse 1.6s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.ovst-work>.plnld-work{animation:none}}
 .ovag{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}
 .ovc .ovac{flex:none;max-width:10ch;padding:0 3px;font-size:10px;color:var(--acc,var(--nx-t2,#a8b3c4));border:1px solid color-mix(in srgb,var(--acc,#8b95a5) 60%,transparent);background:color-mix(in srgb,var(--acc,#8b95a5) 16%,transparent);border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovfn{flex:none;padding:0 4px;font-size:10.5px;line-height:15px;white-space:nowrap;color:var(--nx-t2,#a8b3c4);border:1px solid var(--nx-rule,#2b3545);border-radius:3px}
