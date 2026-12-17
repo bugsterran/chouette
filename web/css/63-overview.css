@@ -19,10 +19,26 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovgr>.tlgrp{position:relative;inset:auto;flex:1 1 auto;min-height:0}
 /* Baseline picker in the box header (77b tlgRailPickHtml), drawn like the .tlgbk badge. ⚠The header wraps instead of clipping the picker in a narrow column. */
 .ovgr .tlgrh{flex-wrap:wrap;row-gap:4px}
-.tlgbsel{flex:0 1 auto;max-width:100%;min-width:0;height:20px;font:inherit;font-size:10.5px;color:var(--nx-t2,#a3a4ab);background:var(--nx-panel,#141a23);
-  border:1px solid var(--nx-rule,#252629);border-radius:4px;padding:0 2px;cursor:pointer;text-overflow:ellipsis}
-.tlgbsel:hover,.tlgbsel:focus-visible{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-t3,#8d8f95)}
+.tlgbsel{display:inline-flex;align-items:center;gap:5px;flex:0 1 auto;max-width:100%;min-width:0;height:20px;padding:0 6px 0 7px;font:inherit;font-size:10.5px;
+  color:var(--nx-t2,#a3a4ab);background:var(--nx-hover,#1a1b1e);border:1px solid var(--nx-rule,#252629);border-radius:4px;cursor:pointer;transition:border-color .12s,color .12s}
+.tlgbsn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Thin chevron in currentColor (same 4px stroke as the 90-main-ui select chevron); turns up while the list is open. */
+.tlgbcv{flex:none;width:5px;height:5px;margin:-3px 1px 0 0;border:solid currentColor;border-width:0 1.2px 1.2px 0;transform:rotate(45deg);opacity:.7;transition:transform .12s}
+.tlgbsel[aria-expanded=true] .tlgbcv{transform:translateY(3px) rotate(-135deg)}
+.tlgbsel:hover,.tlgbsel:focus-visible,.tlgbsel[aria-expanded=true]{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-t3,#8d8f95)}
+.tlgbsel[aria-expanded=true]{border-color:var(--nx-info,#5899f3)}
+.tlgbsel:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
 .tlgbsel.tlgbkw{color:var(--nx-warn,var(--nx-err));border-color:var(--nx-warn,var(--nx-err))}
+/* Baseline list (49e ovgPickOpen): the .thpop shell (93), rows = name + one muted hint line, the current one checked in --nx-info. */
+html[data-ui=next] .thpop.tlgbpop{min-width:240px;max-width:min(320px,calc(100vw - 16px));padding:4px;gap:2px}
+.tlgbo{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:6px 10px 6px 26px;border:0;border-radius:5px;
+  background:none;color:var(--nx-t1,#dfe5ee);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.tlgbo:hover,.tlgbo:focus-visible{background:var(--seg-hv-bg,var(--nx-hover,#1a1b1e));outline:none}
+.tlgbo:focus-visible{box-shadow:inset 0 0 0 1px var(--nx-info,#5899f3)}
+.tlgbo.on{color:var(--nx-info,#5899f3);font-weight:600}
+.tlgbo.on::before{content:'';position:absolute;left:10px;top:10px;width:4px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.tlgbol{line-height:1.3}
+.tlgboh{font-size:10.5px;font-weight:400;line-height:1.3;color:var(--nx-t3,#8d8f95)}
 .ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));grid-auto-rows:var(--ovch);gap:8px}
 /* ⚠Fixed card height: header · path · model strip · run · now line · one subagent row. Cards that grew with their content made
    ragged rows; every line below is one line high (nowrap + ellipsis), and more content scrolls inside the card (R5). */

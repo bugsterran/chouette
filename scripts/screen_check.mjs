@@ -457,10 +457,16 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
         const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
         const hd = t.querySelector('.tlgrh'), kids = hd ? [...hd.children].filter(e => e.getClientRects().length) : [];
         const one = !!hd && kids.every(e => R(e).top < R(kids[0]).bottom && R(kids[0]).top < R(e).bottom);
-        // Baseline picker (77b tlgRailPickHtml): 4 enabled options in order; the header may wrap, but no two controls overlap and the picker is never cut.
-        const sel = hd && hd.querySelector('select.tlgbsel[data-tlgbase]'), ops = sel ? [...sel.options].filter(o => !o.disabled).map(o => o.value).join(',') : '';
+        // Baseline picker (77b tlgRailPickHtml + 49e ovgPickOpen): a themed button, never a native <select>; its .thpop list holds the 4 choices in order,
+        //   inside the viewport. The header may wrap, but no two controls overlap and the button is never cut.
+        const sel = hd && hd.querySelector('button.tlgbsel[data-tlgbase]'), nat = !!(hd && hd.querySelector('select'));
+        let ops = '', pin = false;
+        // ⚠At 1100/900 the box sits below the cards: a person scrolls the button into view before clicking, so the check does too.
+        if (sel) { sel.scrollIntoView({ block: 'center' }); ovgPickOpen(sel); const pp = document.getElementById('tlgbpop'), pr = pp && R(pp);
+          ops = [...document.querySelectorAll('#tlgbpop .tlgbo')].map(o => o.getAttribute('data-tlgbv')).join(',');
+          pin = !!pr && pr.left >= 0 && pr.top >= 0 && pr.right <= innerWidth && pr.bottom <= innerHeight && sel.getAttribute('aria-expanded') === 'true'; ovgPickClose(false); }
         let kov = 0; for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) if (hit(R(kids[i]), R(kids[j]))) kov++;
-        const pk = { sel: !!sel, ops, kov, scut: !!sel && (R(sel).right > R(hd).right + 0.5 || R(sel).left < R(hd).left - 0.5 || sel.scrollWidth > sel.clientWidth + 24) };
+        const pk = { sel: !!sel, nat, ops, pin, kov, scut: !!sel && (R(sel).right > R(hd).right + 0.5 || R(sel).left < R(hd).left - 0.5 || sel.scrollWidth > sel.clientWidth + 24) };
         const cut = !!hd && (hd.scrollWidth > hd.clientWidth + 1 || kids.some(e => R(e).right > R(hd).right + 0.5));
         const gs = [...t.querySelectorAll('.tlgrg')], full = gs.filter(g => { const h = g.querySelector('.tlgrgh'); return h && h.querySelector('.ailg,svg,img') && h.querySelector('.tlp') && h.querySelector('.tlgrgn'); }).length;
         const br = gs.filter(g => g.querySelector('.tlgrgh .tlgrbr')).length;
@@ -475,8 +481,10 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
         if (!tm.hd || !tm.ttl) issues.push('overview «Changes» box has no rail header .tlgrh with b#ovth');
         else {
           if (tm.gs && !tm.fa) issues.push('overview «Changes» box: groups but no «Collapse all» button (.tlgrfa)');
-          if (!tm.pk.sel) issues.push('overview «Changes» box header has no baseline picker (select.tlgbsel[data-tlgbase]) at ' + width);
-          else if (tm.pk.ops !== 'start,remote,head,upstream') issues.push('overview «Changes» box baseline picker options: ' + tm.pk.ops);
+          if (tm.pk.nat) issues.push('overview «Changes» box header uses a native <select> (browser-drawn list) at ' + width);
+          if (!tm.pk.sel) issues.push('overview «Changes» box header has no baseline picker (button.tlgbsel[data-tlgbase]) at ' + width);
+          else if (tm.pk.ops !== 'start,remote,head,upstream') issues.push('overview «Changes» box baseline list choices: ' + tm.pk.ops);
+          else if (!tm.pk.pin) issues.push('overview «Changes» box baseline list opens outside the viewport or without aria-expanded at ' + width);
           if (tm.pk.kov) issues.push('overview «Changes» box header: ' + tm.pk.kov + ' overlapping control pair(s) at ' + width);
           if (tm.pk.scut) issues.push('overview «Changes» box baseline picker is clipped at ' + width);
           if (tm.cut) issues.push('overview «Changes» box header overflows or cuts «Collapse all» at ' + width);

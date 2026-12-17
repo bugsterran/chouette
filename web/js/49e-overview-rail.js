@@ -5,22 +5,49 @@
 function ovgSess(){ return tlgRailSessOf(ovLive(typeof SESS === 'undefined' ? [] : SESS)); }
 // Called from 49 ovPaint: one rail fetch in flight; each reply comes back through 77 tlgPaint → ovPaint, so the queue chains.
 // ⚠Works without the Timeline tab ever being opened (no tlCurRows needed).
-function ovgTick(){ ovgPickSync(); tlgNextRepos(tlgRailRepos(ovgSess()), TLG_TTL_S); }
-// ⚠morphHtml moves only the options' `selected` attributes; once a person picked, the select ignores them, so a baseline changed
-// elsewhere (Settings, Timeline chip) is put on the live select here.
-function ovgPickSync(){
-  const s = typeof document === 'object' && document.querySelector ? document.querySelector('.ovw .ovgr select[data-tlgbase]') : null;
-  if(s && s.value !== tlgBase) s.value = tlgBase;
-}
-// Picker `change` (ovgChange below): 77 tlgBaseSet clears every rail reply (the box shows «Not fetched yet», never the
-// old baseline's counts) and repaints through tlgPaint → ovPaint, whose ovgTick starts the first refetch at once.
+function ovgTick(){ tlgNextRepos(tlgRailRepos(ovgSess()), TLG_TTL_S); }
+// A pick: 77 tlgBaseSet clears every rail reply (the box shows «Not fetched yet», never the old baseline's counts) and
+// repaints through tlgPaint → ovPaint, whose ovgTick starts the first refetch at once.
 function ovgBase(v){ if(TLG_PICK.indexOf(v) >= 0) tlgBaseSet(v); }
-// Delegated `change` on document, wired by 49e like 77b wires its rail; the closest() check keeps it to the Overview box picker.
-function ovgChange(e){
-  const t = e && e.target && e.target.closest ? e.target.closest('.ovw .ovgr [data-tlgbase]') : null;
-  if(t) ovgBase(t.value);
+// One-line meaning under each choice, so the four are told apart without the tooltip.
+const OVG_BASE_HINT = { start: 'Compared with the commit the session started on', remote: 'Compared with the default branch (main or master)',
+  head: 'Compared with the last commit', upstream: 'Compared with the pushed branch' };
+// Baseline list: a .thpop popover under the box's picker button (77b tlgRailPickHtml), current choice checked; ↑↓ move, Enter picks,
+// Esc / an outside click close (08 popReg) and focus returns to the button. ⚠The button may be replaced by a repaint: found by attribute.
+function ovgPickBtn(){ return document.querySelector('.ovw .ovgr [data-tlgbase]'); }
+function ovgPickClose(focusBack){ popHide('tlgbpop', ovgPickBtn(), focusBack, { preventScroll: true }); }
+function ovgPickOpen(btn){
+  if(popIsOpen('tlgbpop')){ ovgPickClose(true); return; }
+  const p = popGet('tlgbpop', 'thpop tlgbpop');
+  p.setAttribute('role', 'listbox'); p.setAttribute('aria-label', T('Changes baseline'));
+  p.innerHTML = TLG_PICK.map(v => '<button type=button class="tlgbo' + (v === tlgBase ? ' on' : '') + '" role=option aria-selected="' + (v === tlgBase) + '" data-tlgbv="' + esc(v) + '">'
+    + '<span class=tlgbol>' + esc(tlgBaseName(v)) + '</span><span class=tlgboh>' + esc(T(OVG_BASE_HINT[v])) + '</span></button>').join('');
+  popAnchor(p, btn, { flipY: true, w: 260 });
+  (p.querySelector('.tlgbo.on') || p.querySelector('.tlgbo')).focus({ preventScroll: true });
 }
-if(typeof document === 'object' && document && typeof document.addEventListener === 'function') document.addEventListener('change', ovgChange);
+function ovgPickKey(e){
+  if(e.key === 'Tab'){ popTabOut(e); return; }
+  if(e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const bs = [...document.querySelectorAll('#tlgbpop .tlgbo')], i = bs.indexOf(document.activeElement);
+  if(!bs.length) return;
+  e.preventDefault();
+  bs[ppStep(i, e.key === 'ArrowDown' ? 1 : -1, bs.length)].focus({ preventScroll: true });
+}
+// Delegated click: the box button toggles the list; a row picks (an unchanged pick only closes, no refetch).
+function ovgPickClick(e){
+  const t = e && e.target && e.target.closest ? e.target : null;
+  if(!t) return;
+  const b = t.closest('.ovw .ovgr [data-tlgbase]');
+  if(b){ ovgPickOpen(b); return; }
+  const o = t.closest('#tlgbpop [data-tlgbv]');
+  if(o){ const v = o.getAttribute('data-tlgbv'); ovgPickClose(true); if(v !== tlgBase) ovgBase(v); }
+}
+if(typeof document === 'object' && document && typeof document.addEventListener === 'function'){
+  popReg('tlgbpop', '#tlgbpop,.ovw .ovgr [data-tlgbase]', ovgPickClose);
+  document.addEventListener('click', ovgPickClick);
+  document.addEventListener('keydown', e => { if(e.target && e.target.closest && e.target.closest('#tlgbpop')) ovgPickKey(e); });
+  window.addEventListener('resize', () => ovgPickClose(false));
+}
 // Called by 49 ovHtml inside .ovside; #ovth is the header title (49d ovcpClose falls back to it).
 function ovgHtml(){
   return '<section class=ovgr aria-labelledby=ovth>'

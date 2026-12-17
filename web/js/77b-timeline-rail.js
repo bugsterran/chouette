@@ -212,15 +212,16 @@ function tlgRailTabInner(n){
   return '<span class=tlgrtl>' + esc(T('Changes', 'chip')) + '</span>' + (n == null ? '' : ' <b class=tlgrtn>' + n + '</b>');
 }
 function tlgRailCls(){ return 'tlgr' + (tlgRailOn && tlgRailFit ? ' tlgrd' : ' tlgrf' + (tlgRailOv ? ' tlgro' : '')); }
-// Baseline picker (o.pick, Overview only): native <select> over 77 TLG_PICK, writes the shared tlgBase (caller wires `change`).
-// One select spans many repos, so warn (.tlgbkw) when any listed repo's reply fell back (tlgBaseWarn); the tooltip names those
-// repos with their effective baseline (tlgBaseTip). ⚠No reply yet = no warning, never a guessed one.
+// Baseline picker (o.pick, Overview only): a themed button over 77 TLG_PICK whose list is a .thpop popover (49e ovgPick*),
+// never a native <select> — its open list is drawn by the browser/OS, outside the app theme. The button names the current
+// baseline (tlgBase; «Auto» from Settings shows as-is). One button spans many repos, so warn (.tlgbkw) when any listed repo's
+// reply fell back (tlgBaseWarn); the tooltip names those repos with their effective baseline (tlgBaseTip). ⚠No reply yet = no warning.
+function tlgBaseName(v){ return T((TLG_BASES.find(x => x[0] === v) || TLG_BASES[0])[1], 'base'); }
 function tlgRailPickHtml(ss){
-  const ws = tlgRailRepos(ss).filter(r => tlgBaseWarn(tlgRailD(r.ck))), lab = v => T((TLG_BASES.find(x => x[0] === v) || TLG_BASES[0])[1], 'base');
+  const ws = tlgRailRepos(ss).filter(r => tlgBaseWarn(tlgRailD(r.ck))), nm = tlgBaseName(tlgBase), open = typeof popIsOpen === 'function' && popIsOpen('tlgbpop');
   const tip = [T('Changes baseline')].concat(ws.slice(0, 5).map(r => tlgRepoName(r.ck) + ': ' + tlgBaseTip(tlgRailD(r.ck))), ws.length > 5 ? ['+' + (ws.length - 5)] : []).join('\n');
-  const opt = (v, cur) => '<option value="' + esc(v) + '"' + (v === tlgBase ? ' selected' : '') + (cur ? ' disabled hidden' : '') + '>' + esc(lab(v)) + '</option>';
-  return '<select class="tlgbsel' + (ws.length ? ' tlgbkw' : '') + '" data-tlgbase aria-label="' + esc(T('Changes baseline')) + '" title="' + esc(tip) + '">'
-    + (TLG_PICK.indexOf(tlgBase) < 0 ? opt(tlgBase, true) : '') + TLG_PICK.map(v => opt(v, false)).join('') + '</select>';
+  return '<button type=button class="tlgbsel' + (ws.length ? ' tlgbkw' : '') + '" data-tlgbase aria-haspopup=listbox aria-controls=tlgbpop aria-expanded="' + open + '"'
+    + ' aria-label="' + esc(T('Changes baseline') + ': ' + nm) + '" title="' + esc(tip) + '"><span class=tlgbsn>' + esc(nm) + '</span><i class=tlgbcv aria-hidden=true></i></button>';
 }
 // Panel = header (Changes N · baseline · Collapse all) + body (.tlgrb), shared by the Timeline rail and the Overview box.
 // o = {tl, title, empty, hid, pick}: pick = baseline <select> in place of the label (tlgRailPickHtml); only o.tl adds the rail ids, region role, width grip and × (77b's click/drag handlers key on them);

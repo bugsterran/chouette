@@ -24,7 +24,7 @@ CSS = _src("web", "css", "63-overview.css")
 RAIL_FNS = ("tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgRepos", "tlgReposAll", "tlgNum", "tlgNoGit", "tlgRepoName", "tlgRailItemSid",
             "tlgRailSess", "tlgRailSessOf", "tlgRailWrote", "tlgRailLinks", "tlgRailRepos", "tlgRailD", "tlgRailGroups", "tlgRailEmptySt",
             "tlgRailCount", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody", "tlgRailTree", "tlgRailBr", "tlgRailBrHtml",
-            "tlgRailRepoHead", "tlgRailKeys", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailPickHtml", "tlgRailPanelHtml", "tlgRailOpen")
+            "tlgRailRepoHead", "tlgRailKeys", "tlgRailAllFolded", "tlgRailFoldSet", "tlgBaseName", "tlgRailPickHtml", "tlgRailPanelHtml", "tlgRailOpen")
 # Shipped 77 baseline pieces (picker labels, warn, tooltip, set + repaint routing); tlgBase starts at 'head' unless a test sets it.
 BASE_FNS = ("tlgBaseTip", "tlgBaseText", "tlgBaseLabel", "tlgBaseWarn", "tlgBaseSet", "tlgPaint")
 
@@ -61,8 +61,12 @@ LIVE = [sess(1, cwd="/w/app", wrepos=["/w/app"]), sess(2, cwd="/w/app", wrepos=[
         sess(3, cwd="/w/lib", wrepos=["/w/lib"]), sess(9, cwd="/w/other", wrepos=[])]
 SECRET = "SENTINEL-agent-label-5c1e"
 OPTS = [("start", "Since session start"), ("remote", "Since the default branch"), ("head", "Uncommitted"), ("upstream", "Unpushed")]
-PICK_HEAD = ('<select class="tlgbsel" data-tlgbase aria-label="Changes baseline" title="Changes baseline">'
-             + "".join('<option value="%s"%s>%s</option>' % (v, " selected" if v == "head" else "", lab) for v, lab in OPTS) + "</select>")
+PICK_HEAD = ('<button type=button class="tlgbsel" data-tlgbase aria-haspopup=listbox aria-controls=tlgbpop aria-expanded="false"'
+             ' aria-label="Changes baseline: Uncommitted" title="Changes baseline"><span class=tlgbsn>Uncommitted</span><i class=tlgbcv aria-hidden=true></i></button>')
+# Popover stub for ovgPickOpen: records the list html; popIsOpen follows PO.open.
+POP = ("const PO = {open: false, html: '', at: null, attrs: {}}; popIsOpen = () => PO.open; popHide = () => { PO.open = false; return true; };"
+       " popGet = () => ({setAttribute(k, v){ PO.attrs[k] = v; }, set innerHTML(v){ PO.html = v; }, querySelector(){ return {focus(){}}; }});"
+       " popAnchor = (p, b) => { PO.open = true; PO.at = b; return 0; };")
 
 
 def _list(root, *rels):
@@ -225,34 +229,37 @@ class OverviewRail(unittest.TestCase):
         out = h("ovcpSelectRoot('/w/app', null, {root: '/w/app', rel: 'b.py'}); OUT.push(OVCP.root, OVCP.pick); ovcpSelectRoot('/w/app', null); OUT.push(OVCP.pick);")
         self.assertEqual(out, ["/w/app", {"root": "/w/app", "rel": "b.py"}, {"root": "/w/app", "rel": "b.py"}])   # no pick: the current one stays
 
-    def test_r1_baseline_picker_order_selected_and_auto_display_only(self):
-        out = h("OUT.push(ovgHtml()); tlgBase = 'auto'; OUT.push(ovgHtml()); tlgBase = 'upstream'; OUT.push(ovgHtml());")
-        sel = [re.search(r"<select [^>]*>(.*?)</select>", x).group(1) for x in out]
-        opt = r'<option value="([^"]*)"([^>]*)>([^<]*)</option>'
-        self.assertEqual([(v, lab) for v, _, lab in re.findall(opt, sel[0])], OPTS)                   # 4 choices, this order
-        self.assertEqual([v for v, a, _ in re.findall(opt, sel[0]) if "selected" in a], ["head"])
-        auto = re.findall(opt, sel[1])
-        self.assertEqual(auto[0], ("auto", " selected disabled hidden", "Auto"))                     # current value only, never a choice
-        self.assertEqual([(v, a) for v, a, _ in auto[1:]], [(v, "") for v, _ in OPTS])                # the 4 stay enabled, none selected
-        self.assertEqual([v for v, a, _ in re.findall(opt, sel[2]) if "selected" in a], ["upstream"])
-        self.assertEqual(len(re.findall(opt, sel[2])), 4)
+    def test_r1_baseline_picker_themed_list_order_current_and_auto_display_only(self):
+        out = h(POP + " OUT.push(ovgHtml()); ovgPickOpen('BTN'); OUT.push(PO.html, PO.attrs, PO.at);"
+                " PO.open = false; tlgBase = 'auto'; OUT.push(ovgHtml()); ovgPickOpen('BTN'); OUT.push(PO.html);")
+        h0, lst, attrs, at, h1, lst1 = out
+        self.assertNotIn("<select", h0)                                                                # never the browser's own list
+        self.assertRegex(h0, r'<button type=button class="tlgbsel" data-tlgbase [^>]*><span class=tlgbsn>Uncommitted</span>')
+        row = r'<button type=button class="tlgbo( on)?" role=option aria-selected="(true|false)" data-tlgbv="([^"]*)"><span class=tlgbol>([^<]*)</span><span class=tlgboh>[^<]+</span></button>'
+        rows = re.findall(row, lst)
+        self.assertEqual([(v, lab) for _, _, v, lab in rows], OPTS)                                    # 4 choices, this order, each with a hint
+        self.assertEqual([v for on, sel, v, _ in rows if on and sel == "true"], ["head"])              # current one checked
+        self.assertEqual((attrs.get("role"), at), ("listbox", "BTN"))
+        self.assertIn("<span class=tlgbsn>Auto</span>", h1)                                            # «Auto» shows on the button only
+        self.assertEqual([v for _, _, v, _ in re.findall(row, lst1)], [v for v, _ in OPTS])            # never a choice in the list
+        self.assertNotIn(" on", "".join(on for on, _, _, _ in re.findall(row, lst1)))
 
     def test_r2_pick_clears_replies_shows_not_fetched_and_refetches_at_once(self):
-        out = h("ovPaint = function(){ PAINTS++; ovgTick(); };"
-                " const ev = (v, inBox) => ({target: {value: v, closest: q => inBox && /\\.ovgr \\[data-tlgbase\\]/.test(q) ? {value: v} : null}});"
-                " ovgChange(ev('start', false)); OUT.push(tlgBase, PAINTS);"
-                " ovgChange(ev('start', true)); OUT.push(tlgBase, LS['sidereus.tlgbase'], Object.keys(tlgC), PAINTS, NEXT.slice(), ovgHtml());"
-                " ovgBase('auto'); ovgBase('<x>'); OUT.push(tlgBase);"
-                " const S = {value: 'head'}; document.querySelector = q => /\\.ovgr select\\[data-tlgbase\\]/.test(q) ? S : null; ovgPickSync(); OUT.push(S.value);")
-        b0, p0, base, saved, keys, paints, nxt, html, b2, synced = out
-        self.assertEqual((b0, p0), ("head", 0))                                                       # a select outside the box does nothing
+        out = h(POP + " ovPaint = function(){ PAINTS++; ovgTick(); };"
+                " const ev = (v, inPop) => ({target: {closest: q => inPop && /#tlgbpop \\[data-tlgbv\\]/.test(q) ? {getAttribute: () => v} : null}});"
+                " ovgPickClick(ev('start', false)); OUT.push(tlgBase, PAINTS); ovgPickClick(ev('head', true)); OUT.push(tlgBase, PAINTS);"
+                " ovgPickClick(ev('start', true)); OUT.push(tlgBase, LS['sidereus.tlgbase'], Object.keys(tlgC), PAINTS, NEXT.slice(), ovgHtml());"
+                " ovgBase('auto'); ovgBase('<x>'); OUT.push(tlgBase, PO.open);")
+        b0, p0, b1, p1, base, saved, keys, paints, nxt, html, b2, open_ = out
+        self.assertEqual((b0, p0), ("head", 0))                                                       # a click outside the list does nothing
+        self.assertEqual((b1, p1), ("head", 0))                                                       # the current choice only closes, no refetch
         self.assertEqual((base, saved, keys, paints), ("start", "start", [], 1))                       # shared setting, every reply dropped
         self.assertEqual(nxt, [[["/w/app", "/w/lib"], 30]])                                            # the repaint queues the first refetch
         self.assertIn("<span class=tlgrhn></span>", html)                                              # unknown count, not 0 and not the old 4
         self.assertIn("<div class=tlgrs>Not fetched yet</div>", html)
         self.assertNotIn("src/a.py", html)
-        self.assertIn('<option value="start" selected>', html)
-        self.assertEqual((b2, synced), ("start", "start"))                                             # auto / unknown values refused; live select follows
+        self.assertIn("<span class=tlgbsn>Since session start</span>", html)
+        self.assertEqual((b2, open_), ("start", False))                                                # auto / unknown values refused; list closed
 
     def test_r3_picker_warns_when_a_listed_repo_fell_back(self):
         out = h("OUT.push(ovgHtml());"
@@ -262,7 +269,7 @@ class OverviewRail(unittest.TestCase):
                 " {ok: true, baseKind: 'start', noRemote: true}, {ok: true, baseKind: 'head'}, {ok: true, baseKind: 'branch', baseMode: 'remote'}];"
                 " OUT.push(ds.map(d => [tlgBaseWarn(d), /tlgbkw/.test(tlgBaseLabel(d))]));")
         ok, warn, unknown, parity = out
-        sel = lambda x: re.search(r"<select [^>]*>", x).group(0)
+        sel = lambda x: re.search(r'<button type=button class="tlgbsel[^>]*>', x).group(0)
         self.assertIn('class="tlgbsel"', sel(ok))
         self.assertIn('class="tlgbsel tlgbkw"', sel(warn))
         self.assertIn('title="Changes baseline\nlib: Compared with: uncommitted changes\nNo such baseline here — showing uncommitted changes"', sel(warn))
@@ -272,7 +279,8 @@ class OverviewRail(unittest.TestCase):
 
     def test_r4_picker_css_wraps_header_and_never_clips(self):
         self.assertIn(".ovgr .tlgrh{flex-wrap:wrap;row-gap:4px}", CSS)
-        self.assertRegex(CSS, r"\.tlgbsel\{flex:0 1 auto;max-width:100%;min-width:0;")
+        self.assertRegex(CSS, r"\.tlgbsel\{display:inline-flex;align-items:center;gap:5px;flex:0 1 auto;max-width:100%;min-width:0;")
+        self.assertIn(".tlgbsn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}", CSS)   # long label shrinks, never clips the button
 
     def test_css_box_fills_slot_panel_in_flow(self):
         self.assertIn(".ovgr{display:flex;flex-direction:column;min-width:0;min-height:240px}", CSS)
