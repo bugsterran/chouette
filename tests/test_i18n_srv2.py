@@ -20,7 +20,7 @@ HANGUL = re.compile("[가-힣]")
 PARTS = ("repeated {n}× in {min} min — still slow", "still slow", "load {load} at the time",
          "Background thread {name} stopped — {exc}", "Background thread {name} stopped — {exc} ({where})",
          # action clauses sessions_health.health() appends to kept warnings (BANNER_KEEP)
-         "restart Sidereus", "install Claude Code or add it to PATH",
+         "restart Chouette", "install Claude Code or add it to PATH",
          "run `claude agents --json` in a terminal to see why", "fix or remove that file",
          "check free disk space and permissions of the data folder")
 # Phrases spliced into a template with `%` at the call site (usage.py `_shape_list(..., what)`).

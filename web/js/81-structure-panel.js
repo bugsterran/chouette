@@ -264,7 +264,7 @@ function strPopWrite(w){
   const css = Array.prototype.map.call(document.querySelectorAll('style'), z => z.textContent).join('\n');
   const d = w.document;
   d.open();
-  d.write('<!doctype html><meta charset=utf-8><title>' + esc(T('Structure — Sidereus')) + '</title><style>' + css + '</style>'
+  d.write('<!doctype html><meta charset=utf-8><title>' + esc(T('Structure — Chouette')) + '</title><style>' + css + '</style>'
     + '<body class=spop><div id=spop><div class=dhead>'
     + '<span class=dttl id=sptl></span><span class=dsub id=spsub></span>'
     + '<span class=strpnb id=spbtn></span></div><div class=dbody id=spbody></div></div>');

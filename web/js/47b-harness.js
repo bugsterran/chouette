@@ -339,7 +339,7 @@ function hnTrStep(s, ng, tail){ return '<span class="hnstp' + (ng ? ' hnng' : ''
 const HN_CP = { hooks: ['Before edit', 'hooks', 'Pipeline hook (hooks/pl_flow.py): refuses a step or edit that breaks the run order'],
   fast: ['Right after', 'check --fast', 'scripts/check.sh --fast: the quick gate an implementer runs right after editing'],
   full: ['Before commit', 'check --full', 'scripts/check.sh --full: the full gate (tests, screen check) the verifier runs before a commit'],
-  ci: ['After push (CI)', 'gh run watch', 'The evidence hook records the result of gh run watch --exit-status; Sidereus never calls GitHub'],
+  ci: ['After push (CI)', 'gh run watch', 'The evidence hook records the result of gh run watch --exit-status; Chouette never calls GitHub'],
   other: ['Other gates', '', 'Any other gate command recorded by a run'],
   person: ['A person', '', 'A bug-fix pipeline run (marked "catch": "person"): a person found the defect before any gate did'] };
 const HN_CPK = ['hooks', 'fast', 'full', 'ci', 'other', 'person'];

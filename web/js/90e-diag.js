@@ -21,11 +21,11 @@ function dxCmd(c){
   return Object.prototype.hasOwnProperty.call(m, s) ? m[s] : s;
 }
 const dxEmpty = s => '<div class=cfgpd>' + esc(s) + '</div>';
-// Pure: «Hooks on the same event» — per event, Sidereus hook chips first, then the other hooks on it.
+// Pure: «Hooks on the same event» — per event, Chouette hook chips first, then the other hooks on it.
 function dxOverlaps(d){
   const sid = d.sidereus && typeof d.sidereus === 'object' ? d.sidereus : {}, ov = dxArr(d.overlaps), evs = [];
   ov.forEach(o => { const e = String(o.event || ''); if(evs.indexOf(e) < 0) evs.push(e); });
-  if(!evs.length) return dxEmpty(T('No other hook shares an event with Sidereus'));
+  if(!evs.length) return dxEmpty(T('No other hook shares an event with Chouette'));
   return evs.map(e => '<div class=dxev><div class=dxevh><b>' + esc(e) + '</b>'
       + (Array.isArray(sid[e]) ? sid[e] : []).map(c => '<span class=dxchip title="' + esc(dxCmd(c)) + '">' + esc(dxCmd(c)) + '</span>').join('') + '</div><ul class=dxl>'
       + ov.filter(o => String(o.event || '') === e).map(o => '<li><span class=dxsrc>' + esc(o.src || '') + '</span><b>' + esc(o.name || '') + '</b> · <code title="' + esc(dxCmd(o.cmd)) + '">' + esc(dxCmd(o.cmd)) + '</code>'

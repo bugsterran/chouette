@@ -63,7 +63,7 @@ function ntfText(e, at){
            body: e.ks.map(k => k === 'fail' ? T('Failed', 'short') : (k === 'rv' ? T('Awaiting review') : attnLbl(k))).join(' · ') + ' · ' + U(min, 'm') + ' · ' + String(e.sid).slice(0, 8),
            tag: 'sidereus|' + e.sid };   // tag per session: the OS replaces instead of stacking
 }
-// Click on a blocked/ask notification raises that session's terminal tab when it can; else focuses Sidereus and opens the session
+// Click on a blocked/ask notification raises that session's terminal tab when it can; else focuses Chouette and opens the session
 //   (review drawer for a review-only item).
 function ntfClick(e){
   const js = e.ks.some(k => ALARM_TERM_KINDS.has(k)) ? termJumpSid(e.sid) : '';

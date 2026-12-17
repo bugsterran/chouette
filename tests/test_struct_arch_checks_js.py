@@ -176,7 +176,7 @@ class StructArchChecks(unittest.TestCase):
         self.assertIn("Fix these ru&lt;f&gt;f findings (commit abcdef12):", r[3])   # escaped in the preview
         self.assertEqual(r[4], "Pipeline security-fix run — request: «/r: security fix, 2 findings»\n"
                                "Target repository: /r — work there (cd), not in your own cwd.\n"
-                               "Pipeline: .claude/pipelines/security-fix.json (fix → re-scan → review); run it from the Sidereus repository with --repo /r\n"
+                               "Pipeline: .claude/pipelines/security-fix.json (fix → re-scan → review); run it from the Chouette repository with --repo /r\n"
                                "Gate: python3 scripts/arch_checks.py --verify --last --category security (Windows: py scripts/arch_checks.py --verify --last --category security)\n"
                                "Fix these ru<f>f, ruff findings (commit abcdef12):\n"
                                "- high · E<1>\" · a/<x>.py:7 — Bad thing\n- medium · W2 · b.py:1\n"
@@ -371,7 +371,7 @@ class StructArchChecks(unittest.TestCase):
         self.assertIn("data-cxhint", r[5])
         self.assertIn("[pl:security-checks/", r[5])
 
-    def test_run_cands_include_home_sessions(self):   # the run body names <home>/.claude/pipelines, so Sidereus-repo sessions can run it
+    def test_run_cands_include_home_sessions(self):   # the run body names <home>/.claude/pipelines, so Chouette-repo sessions can run it
         li = {"mboxSrc": "identity", "state": "idle"}
         sess = [dict(li, sid="h1", cwd="/sid", mbox="sid-a", ageSec=1), dict(li, sid="o1", cwd="/other", mbox="oth", ageSec=1),
                 dict(li, sid="s1", cwd="/x/shop", mbox="shop", ageSec=9), {"sid": "h2", "cwd": "/sid", "state": "idle", "ageSec": 0}]

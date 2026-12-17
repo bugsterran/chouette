@@ -63,10 +63,10 @@ python3 -m sidereus stop
 The first `start` writes `config.local.json` (never overwrites); its default `self.ids`, `<user>-sidereus`,
 is fine. Sessions appear within a few seconds. If Claude Code has never run here, the page is empty with
 no warnings. Without the launcher: `/usr/bin/python3 chat_server.py [--no-open] [--port N]`.
-A second clone or data dir needs its own `--port N`; on 8799 `start` stops with "another Sidereus (different data dir)".
+A second clone or data dir needs its own `--port N`; on 8799 `start` stops with "another Chouette (different data dir)".
 `stop --port N` stops only what this data dir started; a `--demo` or another data dir's viewer stops with Ctrl-C in its own terminal or `stop` from that data dir.
 
-By default Sidereus reads the Claude Code OAuth token for the quota lookup (macOS keychain; Windows and Linux:
+By default Chouette reads the Claude Code OAuth token for the quota lookup (macOS keychain; Windows and Linux:
 `<config dir>/.credentials.json`, i.e. `~/.claude/` or `CLAUDE_CONFIG_DIR`) and on macOS holds
 `caffeinate` while sessions work. Off: `"quota_lookup": false`, `"keep_awake": false` in
 `config.local.json`. See [SECURITY.md](../SECURITY.md).
@@ -100,7 +100,7 @@ see `Access is denied`, run the same `start --install-service` from a terminal o
 
 ## 4. Session state over OpenTelemetry
 
-Claude Code can send each session's state (thinking, which tool) straight to Sidereus. Add to the `env`
+Claude Code can send each session's state (thinking, which tool) straight to Chouette. Add to the `env`
 block of `~/.claude/settings.json`; the port must match the viewer's:
 
 ```json
@@ -112,7 +112,7 @@ block of `~/.claude/settings.json`; the port must match the viewer's:
 "OTEL_LOGS_EXPORT_INTERVAL": "3000"
 ```
 
-New sessions pick it up. No prompts, responses or tool details are sent. Without it Sidereus works from the
+New sessions pick it up. No prompts, responses or tool details are sent. Without it Chouette works from the
 transcripts, a little later.
 
 ## 5. MCP and hooks

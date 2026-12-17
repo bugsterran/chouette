@@ -1,5 +1,5 @@
 // Harness «Next step» fold per verdict id (#27): guide text from /api/verdict-guide (docs/verdicts/<id>.md), render + relay only.
-// ⚠Guide bodies are server data: esc() only, never T(). Sidereus fixes nothing and stores nothing; open folds live in HN.nx (memory).
+// ⚠Guide bodies are server data: esc() only, never T(). Chouette fixes nothing and stores nothing; open folds live in HN.nx (memory).
 // ⚠The relay never sends by itself: «Draft instruction» → preview + recipient pick → «Confirm — send» → /api/dm (AGENTS.md rule 7).
 const HN_NX_INC = ['refixed', 'reverted', 'unchecked'], HN_NX_GD = ['skipgate'];
 const HN_NX_WHO = { self: 'Yourself', ai: 'Hand to an AI session', owner: 'Owner decision' };

@@ -1,4 +1,4 @@
-/* «Connect» notice for CLIs without Sidereus hooks (90f-hookconn.js): in the «Working now» list (48j) and Settings «Diagnostics» (90e). */
+/* «Connect» notice for CLIs without Chouette hooks (90f-hookconn.js): in the «Working now» list (48j) and Settings «Diagnostics» (90e). */
 .hcwr:empty{display:none}
 .hcwr{display:flex;flex-direction:column;gap:4px;min-width:0}
 .plnl .hcwr{margin-top:6px;padding-top:6px;border-top:1px solid var(--nx-rule,#2b3545)}

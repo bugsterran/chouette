@@ -139,7 +139,7 @@ function archChkFixBody(p, c, items, home, sh){
   const h = home ? String(home).replace(/\/+$/, '') + '/' : '', pl = 'security-fix';   // = ARCH_FIX_PL; literal: other tests extract this function alone
   return 'Pipeline ' + pl + ' run — request: «' + p + ': security fix, ' + items.length + ' finding' + (items.length === 1 ? '' : 's') + '»\n'
     + 'Target repository: ' + p + ' — work there (cd), not in your own cwd.\n'   // recipient may be a session of another repo (tier 1/2)
-    + 'Pipeline: ' + h + '.claude/pipelines/' + pl + '.json (fix → re-scan → review); run it from ' + (h || 'the Sidereus repository') + ' with --repo ' + p + '\n'
+    + 'Pipeline: ' + h + '.claude/pipelines/' + pl + '.json (fix → re-scan → review); run it from ' + (h || 'the Chouette repository') + ' with --repo ' + p + '\n'
     + 'Gate: python3 ' + h + 'scripts/arch_checks.py --verify --last --category security (Windows: py ' + h + 'scripts/arch_checks.py --verify --last --category security)\n'
     + 'Fix these ' + tools + ' findings' + (cm ? ' (commit ' + cm + ')' : '') + ':\n'
     + items.map(x => { const hp = archChkHelp(c, x);
@@ -157,7 +157,7 @@ function archChkFixKeys(items){
   return k.length && k.length <= ARCH_FIX_KEYS && k.every(x => x.length <= ARCH_FIX_KEY_MAX) && k.reduce((n, x) => n + x.length, 0) <= ARCH_FIX_CHARS ? k : null;
 }
 // ── «Run security check»: relays a security-checks run request (preview + confirm), or shows the terminal command ──
-// ⚠Sidereus never runs the scanners itself (AGENTS.md rule 7): a session of the project runs the pipeline.
+// ⚠Chouette never runs the scanners itself (AGENTS.md rule 7): a session of the project runs the pipeline.
 const ARCH_SEC_PL = 'security-checks';
 // Pure: issues badge, or a «Security check» button that opens the window with no results yet (also on the no-map states).
 function archChkEntry(d){
@@ -165,15 +165,15 @@ function archChkEntry(d){
 }
 // Pure: map header entry ('' unless the map payload is ok).
 function archChkHdBtn(d){ return d && d.ok ? archChkEntry(d) : ''; }
-// Pure: recipients = logged-in live sessions whose cwd or repos is the project (tiers 0-1), then sessions in the Sidereus repo (home).
+// Pure: recipients = logged-in live sessions whose cwd or repos is the project (tiers 0-1), then sessions in the Chouette repo (home).
 // The home tier exists because the run body points at <home>/.claude/pipelines, so a session there can run it with --repo (same as 84j archCands).
 function archChkRunCands(cands, home){ return (cands || []).filter(c => c && c.login && (c.g <= 1 || (!!home && c.cwd === home))); }
-// Pure: DM body (mailbox wire text in the archDmBody format, not UI); absolute paths under the Sidereus repo (home).
+// Pure: DM body (mailbox wire text in the archDmBody format, not UI); absolute paths under the Chouette repo (home).
 function archChkRunBody(p, home, cx, img, tests){   // cx = non-Claude recipient (cand.sh) · img = «Include images» checked · tests = «Include test code» checked
   const h = home ? String(home).replace(/\/+$/, '') + '/' : '';
   return 'Pipeline ' + ARCH_SEC_PL + ' run — request: «' + p + ': security check»\n'
     + 'Target repository: ' + p + '\n'
-    + 'Pipeline: ' + h + '.claude/pipelines/' + ARCH_SEC_PL + '.json (scanners → threat-model review); run it from ' + (h || 'the Sidereus repository') + ' with --repo ' + p + '\n'
+    + 'Pipeline: ' + h + '.claude/pipelines/' + ARCH_SEC_PL + '.json (scanners → threat-model review); run it from ' + (h || 'the Chouette repository') + ' with --repo ' + p + '\n'
     + 'Gate: python3 ' + h + 'scripts/arch_checks.py --verify --last --category security (Windows: py ' + h + 'scripts/arch_checks.py --verify --last --category security)'
     + (img ? '\nInclude images: pass --images to the scanner run (trivy image on each Dockerfile FROM and compose image:).' : '')
     + (tests ? '' : '\nSkip test code: pass --no-tests to the scanner run (gitleaks, semgrep, bandit).')   // default = exclude

@@ -99,7 +99,7 @@ function plNowList(ss){
   // Collapsed rail: one dot per live session; hover/focus shows the floating label (plNowTip, data-pnlp/pnls); a dot click expands and picks it.
   if(c) return '<aside class="plnl plnlc">' + head + live.map(x => { const k = plNowSt(x), on = !!PLS.nowSid && x.sid === PLS.nowSid, st = T(PLNOW_ST[k]); return '<button type=button class="plnlrd plnld-' + k + (k === 'work' ? ' plnlrp' : '') + (on ? ' on' : '') + '" data-pncwd="' + esc(x.cwd || '')
     + '" data-pnplat="' + esc(x.plat || '') + '" data-pnlp="' + esc(x.project || '') + '" data-pnls="' + esc(plNowRailTxt(x, true)) + '"' + (typeof nowlKey === 'function' ? ' data-nlk="' + esc(nowlKey(x)) + '"' : '') + ' aria-label="' + esc((x.project || '') + ' · ' + st) + '"' + (on ? ' aria-current=true' : '') + '></button>'; }).join('') + '</aside>';
-  const hc = typeof hcRow === 'function' ? hcRow('pl') : '';   // «Connect» notice for CLIs without Sidereus hooks (90f); expanded list only
+  const hc = typeof hcRow === 'function' ? hcRow('pl') : '';   // «Connect» notice for CLIs without Chouette hooks (90f); expanded list only
   if(!live.length) return '<aside class=plnl>' + head + '<div class=plnle>' + esc(T('No sessions working now')) + '</div>' + hc + '</aside>';
   // Row = the Timeline's session name cell (74b tlSessNmB, bare: no time/token chips) + the run summary; one button per (cwd, plat).
   // wtKid: a linked-worktree run carries the «worktree» tag — its project name equals the main repo's.

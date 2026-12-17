@@ -289,14 +289,14 @@ function plDmDirect(p, req, models, dt){
   // Sent text read by an AI session, not UI: English, never through T(); stage titles stay verbatim because [pl:] tags match them.
   return 'Pipeline ' + p.name + ' run (session runs it) — request: «' + req + '»\n'
     + 'Run .claude/pipelines/' + p.name + '.json yourself with the Agent tool (not the Workflow tool). Stages in order:\n' + steps + '\n'
-    + mtag + 'Each stage: Agent(subagent_type = its agent, model unless inherit, ' + (de || p.stages.some(s => s.effort) ? 'effort when the stage sets one, ' : '') + 'description starting with "[pl:' + p.name + '/<stage title>]" — Sidereus lights stages from it), '
+    + mtag + 'Each stage: Agent(subagent_type = its agent, model unless inherit, ' + (de || p.stages.some(s => s.effort) ? 'effort when the stage sets one, ' : '') + 'description starting with "[pl:' + p.name + '/<stage title>]" — Chouette lights stages from it), '
     + 'prompt = the default instruction for the title + the stage "task" + the pipeline "rules" + this request + earlier stage summaries and changed files'
     + (p.stages.some(s => s.skill) ? ' + for a stage with a skill: "Follow the <skill> skill." (load it with the Skill tool first)' : '') + '. '
     + 'Each stage returns status PASS/FAIL, summary, findings (file/line/text), changed files.\n'
     + 'onFail: continue the goto stage\'s existing agent with SendMessage (attach the findings) instead of a new Agent, then rerun the failing stage the same way — at most max times; after it passes go to "then" if set. '
     + 'retry: SendMessage to the same agent. parallel / fanout: several Agent calls in one message.\n'
     + 'Report each stage in ≤10 lines. Never restart or commit unless the rules say so.\n'
-    + 'Default instructions (also .claude/pipelines/_defaults.json in the Sidereus repo):\n' + (defs || '(custom stages only — use their task)');
+    + 'Default instructions (also .claude/pipelines/_defaults.json in the Chouette repo):\n' + (defs || '(custom stages only — use their task)');
 }
 // Non-Claude recipient (Codex, pi, every other CLI): no Agent tool / SendMessage / Workflow, so one session runs every stage and lights it with shell markers
 // (same wording as hooks/pipelines_brief.py _RUN_CODEX; pl_mark.py --platform codex). ⚠Model overrides do not apply there.
@@ -312,7 +312,7 @@ function plDmCodex(p, req, models, dt){
     + 'Each stage: the default instruction for the title + the stage "task" + the pipeline "rules" + this request + earlier stage results. Each stage ends with status PASS/FAIL, summary, findings (file/line/text), changed files.\n'
     + 'onFail: redo the goto stage with the findings, then rerun the failing stage — at most max times; after it passes go to "then" if set.\n'
     + 'Run all stages back to back in this turn: do not end the turn or report between stages; report once after the last stage (≤10 lines per stage). Never restart or commit unless the rules say so.\n'   // ⚠Codex ended its turn after each stage
-    + 'Default instructions (also .claude/pipelines/_defaults.json in the Sidereus repo):\n' + (defs || '(custom stages only — use their task)');
+    + 'Default instructions (also .claude/pipelines/_defaults.json in the Chouette repo):\n' + (defs || '(custom stages only — use their task)');
 }
 function plModeOf(name){ return lsGet('sidereus.plmode.' + name, 'direct') === 'wf' ? 'wf' : 'direct'; }
 function plDmFor(p, req, models, cx){   // cx = non-Claude recipient (session.sh): ignores PLRUN.mode
@@ -374,7 +374,7 @@ function plRunPanel(p, models){
   const why = plGoWhy(cur, req, PLRUN.busy);
   // ⚠Not data-plmode: 48k's `.plw [data-plmode]` click handler read it as the Watch/Edit toggle and left Edit.
   // Side layer (fixed, 43-pipeline.css .plrun) so opening it never pushes the canvas; explanations live in tooltips, not extra lines.
-  return '<div class=plrun role=dialog aria-label="' + esc(T('Send a run request')) + '"><div class=brh2><b>' + esc(T('Send a run request')) + '</b> <span class=plhelp tabindex=0 title="' + esc(T('The session runs it — Sidereus runs nothing')) + '">?</span>'
+  return '<div class=plrun role=dialog aria-label="' + esc(T('Send a run request')) + '"><div class=brh2><b>' + esc(T('Send a run request')) + '</b> <span class=plhelp tabindex=0 title="' + esc(T('The session runs it — Chouette runs nothing')) + '">?</span>'
     + '<button class="wkrgb plrxx" data-plrx aria-label="' + esc(T('Cancel')) + '">✕</button></div>'
     + '<label class=pll title="' + esc(T('Direct reuses the same agent on loop-backs and retries (fewer tokens) · Workflow starts a new agent per stage')) + '"><span>' + esc(T('Mode', 'how')) + ' <i class=plhelp aria-hidden=true>?</i></span><select class=plrsel data-plrmode' + (cur && cur.sh ? ' disabled title="' + esc(T('Workflow mode is not available for this session')) + '"' : '') + '>'
     + '<option value=direct' + (PLRUN.mode === 'wf' && !(cur && cur.sh) ? '' : ' selected') + '>' + esc(T('Session runs it directly (default)')) + '</option>'
@@ -513,7 +513,7 @@ function plOverview(){
   const orph = [], live = plLiveProjs(SESS, plMem(), plKnown(), orph), now = Date.now(), rows = [];
   Object.keys(live).sort().forEach(proj => live[proj].forEach(name => {
     const ag = name === ARCH_PL && typeof plAgRun === 'function' ? plAgRun(proj) : null;
-    if(ag){ rows.push(plAgOvRow(proj, ag, now)); return; }   // Sidereus tool pipeline: not in proj's list, state from archRun
+    if(ag){ rows.push(plAgOvRow(proj, ag, now)); return; }   // Chouette tool pipeline: not in proj's list, state from archRun
     const d = PLS.data[proj];
     if(!d) plLoad(proj, false);
     const p = d && d.ok ? (d.pipelines || []).find(q => q.name === name) : null;

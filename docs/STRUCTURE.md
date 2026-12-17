@@ -5,7 +5,7 @@
 ![Architecture diagram](images/structure-arch-en.png)
 
 The Structure tab shows a project in two modes: «Architecture» (the default) and «Size». How to use the screen: [GUIDE](GUIDE.md#read-the-code-structure).
-Sidereus uses metadata only (names, paths, lines, counts) and never edits or writes into the project. Code opens only when you click.
+Chouette uses metadata only (names, paths, lines, counts) and never edits or writes into the project. Code opens only when you click.
 
 ## How the diagram is made
 
@@ -18,10 +18,10 @@ flowchart LR
   end
   V -. below 70% or schema error · once .-> M
   V -- verified diagram --> S[(Diagram store)]
-  S -- read only --> U[Sidereus screen]
+  S -- read only --> U[Chouette screen]
 ```
 
-- An agent in your session draws the diagram; Sidereus only reads the verified result and shows it.
+- An agent in your session draws the diagram; Chouette only reads the verified result and shows it.
 - The request button in the tab («Generate diagram» · «Update diagram» · «Redraw») sends the request to a session you pick as a DM, after a preview.
 - A diagram older than HEAD is shown as outdated.
 
@@ -93,7 +93,7 @@ Flows (`sidereus/arch_flow.py`) check every step the same way, but never change 
 ### Security checks
 
 `scripts/arch_checks.py --repo <repo> --category security [--offline] [--dev]` writes `checks-security.json`: rule, `file:line`, package only (dependency findings add optional `cve`: up to 3 CVE aliases, shown next to the GHSA rule; the finding key stays the rule).
-Each run also writes one Markdown report, `arch/<key>/security-report-YYYYMMDD-HHMM.md` (newest 10 kept): tool status, findings, triage, delta since the previous scan, and the `scripts/deps_audit.py` lines when the repo is this Sidereus checkout (`--dev` adds the dev tooling).
+Each run also writes one Markdown report, `arch/<key>/security-report-YYYYMMDD-HHMM.md` (newest 10 kept): tool status, findings, triage, delta since the previous scan, and the `scripts/deps_audit.py` lines when the repo is this Chouette checkout (`--dev` adds the dev tooling).
 For a Maven repo with a `pom.xml`, syft looks up versions managed by parent POMs / BOMs on Maven Central (through the same reachability probe); no build tool (Maven, Gradle) is ever run. Offline, syft still runs and the row says «Maven versions not resolved (offline)»; a Gradle build without `gradle.lockfile` shows «transitive dependencies not resolved».
 ⚠Secret values and matched text are never stored; advisory lookups (and semgrep registry packs when there is no local config) run online by default; offline or `--offline` = skipped, never «0 issues».
 

@@ -151,7 +151,7 @@ function plDraftBand(kind, why){
 }
 // A project without pipelines opens on its first
 // suggestion, unsaved. ⚠Never auto-saved or sent; «Save this suggestion» = the normal create preview + «Confirm».
-function plSugBody(d, ex, hd){   // ex = extra chips (48h Sidereus pipeline) · hd = head row sink (48 plHeadRow)
+function plSugBody(d, ex, hd){   // ex = extra chips (48h Chouette pipeline) · hd = head row sink (48 plHeadRow)
   const sg = d.suggest, i = Math.min(PLS.sugI || 0, sg.length - 1), p = sg[i], cv = plCanvas(p, d, null);
   const sel = sg.length > 1 ? plComboHtml({ cur: 'sug:' + i, items: sg.map((x, k) => ({ p: 'sug:' + k, name: T('Suggested') + ' · ' + x.title })) }) : '';
   return plHeadRow(hd, sel + plNewBtn() + (ex || '')) + plNewForm() + '<div class=pltpl>' + plStartBtns() + '</div>'
@@ -219,10 +219,10 @@ document.addEventListener('change', e => {
   plPaint();
 });
 // «Ask AI for a draft»: a DM asking a live session of this
-// project to write the file itself. ⚠Sidereus writes nothing on this path; preview + «Confirm» only (AGENTS.md rule 7).
+// project to write the file itself. ⚠Chouette writes nothing on this path; preview + «Confirm» only (AGENTS.md rule 7).
 let PLDRAFT = null;          // open form {desc, name, sid, busy, err}
 // `wf` = «Port an existing workflow»: a .claude/workflows/*.js file name, or 'doc:<rule file>' = «Port from a rule document»
-// ⚠Sidereus lists names only; the session reads the file. The head line is mailbox wire text (AI-read, English), not UI.
+// ⚠Chouette lists names only; the session reads the file. The head line is mailbox wire text (AI-read, English), not UI.
 // `proj` = project repo path; the head line names it so the receiver knows which project the file is for.
 // `ctx` = {tasks: GET default_tasks (runner DEFAULT_TASKS), skills: names}; tasks give one line per title, skills are capped.
 function plDraftText(name, desc, agents, titles, wf, proj, ctx){
@@ -248,7 +248,7 @@ function plDraftText(name, desc, agents, titles, wf, proj, ctx){
     + 'Agents here: ' + (agents.length ? agents.join(', ') : '(none)') + ' — otherwise use general-purpose.\n'
     + 'Skills here (optional "skill" per stage): ' + (sk.length ? sk.slice(0, 40).join(', ') + (sk.length > 40 ? ' (+' + (sk.length - 40) + ' more)' : '') : '(none)') + '\n'
     + 'Rules: docs/EXTENDING.md › Pipeline, if present in this repo.\n'
-    + 'Keep it valid: if scripts/pipeline_check.mjs exists run `node scripts/pipeline_check.mjs`, else check the schema above by hand. It shows up in Sidereus on the next refresh.';
+    + 'Keep it valid: if scripts/pipeline_check.mjs exists run `node scripts/pipeline_check.mjs`, else check the schema above by hand. It shows up in Chouette on the next refresh.';
 }
 // Same project-scoped list as the stage agent picker (48b plPickAgents), so the draft only names agents the project can use.
 function plDraftAgents(d, proj){ return plPickAgents((d || {}).agents, null, proj).map(a => a.name); }
@@ -271,7 +271,7 @@ function plDraftForm(){
   if(PLDRAFT.wf && !wfs.includes(PLDRAFT.wf) && !docs.includes(PLDRAFT.wf)) PLDRAFT.wf = '';
   const ok = plDraftOk(cur, nerr);
   const text = plDraftText(PLDRAFT.name || '…', PLDRAFT.desc.trim() || '…', plDraftAgents(d, PLS.proj), PLG_TITLES, PLDRAFT.wf, PLS.proj, plDraftCtx(d, PLS.proj));
-  return '<div class=plnew data-pldraft><div class=brh2><b>' + esc(T('Ask AI for a draft')) + '</b> <i>' + esc(T('The session writes the file — Sidereus writes nothing')) + '</i></div>'
+  return '<div class=plnew data-pldraft><div class=brh2><b>' + esc(T('Ask AI for a draft')) + '</b> <i>' + esc(T('The session writes the file — Chouette writes nothing')) + '</i></div>'
     + (wfs.length || docs.length ? '<label class=plfr><span>' + esc(T('Source', 'origin')) + '</span><select data-pldf=wf><option value="">' + esc(T('Write new from a purpose')) + '</option>'
       + docs.map(w => '<option value="' + esc(w) + '"' + (w === PLDRAFT.wf ? ' selected' : '') + '>' + esc(T('Port from a rule document') + ' · ' + w.slice(4)) + '</option>').join('')
       + wfs.map(w => '<option value="' + esc(w) + '"' + (w === PLDRAFT.wf ? ' selected' : '') + '>' + esc(T('Port an existing workflow') + ' · ' + w) + '</option>').join('') + '</select></label>' : '')

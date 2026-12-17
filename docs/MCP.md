@@ -1,9 +1,9 @@
-# Sidereus MCP server (`sidereus`)
+# Chouette MCP server (`sidereus`)
 
 **English** · [Korean](MCP.ko.md)
 
-`mcp/sidereus_mcp.py` lets a session query Sidereus. It never controls, blocks or messages a session.
-The only write is `sidereus_todo`: one-line to-do labels kept in the Sidereus data dir, never in the repo.
+`mcp/sidereus_mcp.py` lets a session query Chouette. It never controls, blocks or messages a session.
+The only write is `sidereus_todo`: one-line to-do labels kept in the Chouette data dir, never in the repo.
 Answers contain metadata only (ids, names, states, tool names, counts, times, to-do labels).
 
 ## Register
@@ -44,7 +44,7 @@ claude mcp add --scope user sidereus -- /usr/bin/python3 "$PWD/mcp/sidereus_mcp.
 - JSON-RPC 2.0 over stdio, standard library only, Python 3.9+ (`/usr/bin/python3` on macOS, `py` on Windows).
 - HTTP timeout 8 s; the first call after a viewer restart can take over 3 s.
 - Port: `SIDEREUS_PORT` > config `port` > 8799.
-- If Sidereus is down or too old (404), the tool returns an error text; the server does not exit.
-- ⚠ New routes need a viewer restart. Until then the tools answer «Sidereus answered HTTP 404 … — restart it to load the /api/agent routes».
+- If Chouette is down or too old (404), the tool returns an error text; the server does not exit.
+- ⚠ New routes need a viewer restart. Until then the tools answer «Chouette answered HTTP 404 … — restart it to load the /api/agent routes».
 
 Tests: `tests/test_sidereus_mcp.py` (protocol, tools over mocked HTTP, down path, no body text leaks), `tests/test_agent_brief.py` (briefs over patched readers).

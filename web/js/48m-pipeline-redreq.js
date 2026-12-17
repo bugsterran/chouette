@@ -1,5 +1,5 @@
 // «Request a red check» in the 48i Evaluation panel (Red check cell): preview (recipient + exact body) → «Confirm» relays one
-// mailbox message; the session runs the command on a temporary clone. ⚠Sidereus never runs the red check itself.
+// mailbox message; the session runs the command on a temporary clone. ⚠Chouette never runs the red check itself.
 let PLRR = { k: '', stage: '', sid: '', pick: false, busy: false, sent: null, msg: '' };
 const PLRR_OFF = 'Open an AI session in this project and log in to the mailbox to request it';
 function plRedReqState(){

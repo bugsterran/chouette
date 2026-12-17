@@ -2,7 +2,7 @@
 
 [English](CONTRIBUTING.md) · **한국어**
 
-시데레우스는 개인 도구이고, 있는 그대로 공유한다. 지원·로드맵 약속은 없다. 방향은 작성자가 정한다.
+슈에뜨는 개인 도구이고, 있는 그대로 공유한다. 지원·로드맵 약속은 없다. 방향은 작성자가 정한다.
 
 대부분은 코드 없이 설정 › «내 방식» 과 `config.local.json` 으로 된다 — [바꾸는 법](README.ko.md#설정-바꾸기) · [docs/CONFIG.ko.md](docs/CONFIG.ko.md).
 
@@ -61,4 +61,4 @@ PYTHON=py bash tests/run.sh
 - 루프백 전용. 모든 POST 에 Host/Origin 가드를 둔다. `innerHTML` 에 넣는 값은 `esc()` 한다.
 - git 쓰기·CLI 제어(pty, send-keys, spawn/kill) 없음. git 호출은 `git_argv` 를 거친다.
 - 표준 라이브러리만. 오프라인에서 돌아야 한다.
-- 시데레우스가 하지 않는 일과 각각의 끄는 스위치: [SECURITY.ko.md](SECURITY.ko.md).
+- 슈에뜨가 하지 않는 일과 각각의 끄는 스위치: [SECURITY.ko.md](SECURITY.ko.md).

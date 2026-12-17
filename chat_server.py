@@ -303,7 +303,7 @@ def main():
     ))
     start_threads()
     wm = ", ".join(f"{k.replace('claude-','')}={_model_win(k)[0]//1000}k({_model_win(k)[1]} sessions)" for k in sorted(_win_ev))
-    print(f"Sidereus (viewer) started — {url}  ({n} messages · 2.5s incremental refresh · no reload)", flush=True)
+    print(f"Chouette (viewer) started — {url}  ({n} messages · 2.5s incremental refresh · no reload)", flush=True)
     print(f"  Learned context windows: {wm or '(none yet — scanning)'}", flush=True)
     if "--no-open" not in argv:
         webbrowser.open(url)    # ★`open` is macOS-only — the standard library covers all 3 platforms at once

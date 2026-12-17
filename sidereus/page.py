@@ -89,11 +89,11 @@ def _read_bytes(name):
         return b""
 
 
-# Web app manifest + icons (same origin, so the CSP stays unchanged); PNGs are made by scripts/make_icons.py.
+# Web app manifest + icons (same origin, so the CSP stays unchanged); PNGs are rendered by scripts/make_icons.mjs.
 ICON_SVG = _read_bytes("icon.svg")
 ICON_PNG = {192: _read_bytes("icon-192.png"), 512: _read_bytes("icon-512.png")}
 MANIFEST = json.dumps({
-    "name": "Sidereus", "short_name": "Sidereus", "start_url": "/", "scope": "/", "display": "standalone",
+    "name": "Chouette", "short_name": "Chouette", "start_url": "/", "scope": "/", "display": "standalone",
     "background_color": "#0d1014", "theme_color": "#0d1014",
     "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
               {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},

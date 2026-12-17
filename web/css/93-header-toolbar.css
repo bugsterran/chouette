@@ -22,26 +22,14 @@ html[data-ui=next] .hrow > #todo .td{white-space:nowrap}
   html[data-ui=next] .hrow > #todo .td.hk .tdl{display:none}
   html[data-ui=next] .hrow > #todo .td.hk .tds{display:inline}
 }
-/* brand mark = live photo-like moon (92e-moon.js moves the lit mask and fills the maria) + live indicator (#dot; poll() toggles .off: lit part dimmed, small red dot); .es = new and thin-crescent days (earthshine: lighter night side with faint maria) */
-/* ⚠Colours are variables so the light theme overrides values only: a light-theme rule on a .bm* class would outrank the .off rules */
-.brandmk{--bm-night:#1d212b;--bm-es:#3a4253;--bm-li:#f6f1e4;--bm-lo:#bdb4a0;--bm-mar:#6f6a60;--bm-ray:#fffaf0;width:32px;height:32px;margin:-4px 0;flex:none}
-/* light theme: slate night disc (over 3:1 on white, the non-text contrast floor, on both new-moon and other days) so the shadow reads as shadow, not a grey tint;
-   earthshine stays lighter than the night side as in the dark theme */
-html[data-theme=light] .brandmk{--bm-night:#6f7683;--bm-es:#838a97;--bm-li:#f8f3e6;--bm-lo:#c4baa4;--bm-mar:#7d776b;--bm-ray:#fffaf0}
-/* ⚠No rule sets fill on .bmlit: it is the white mask shape, and any other colour makes the lit part half transparent */
-.brandmk .bmli{stop-color:var(--bm-li)}
-.brandmk .bmli2{stop-color:var(--bm-li);stop-opacity:.97}
-.brandmk .bmlo{stop-color:var(--bm-lo)}
-.brandmk .bmnt{fill:var(--bm-night)}
-.brandmk .bmesm{fill:var(--bm-night)}
-.brandmk .bmmar{fill:var(--bm-mar)}
-.brandmk .bmty,.brandmk .bmcp{fill:var(--bm-ray)}
-.brandmk .bmrays{stroke:var(--bm-ray)}
-.brandmk:not(.es) .bmesm{display:none}
-.brandmk.es .bmnt{fill:var(--bm-es)}
+/* brand mark = the Chouette owl + live indicator (#dot; poll() toggles .off: the owl closes its eyes and fades, a small red dot shows) */
+.brandmk{width:32px;height:32px;margin:-4px 0;flex:none}
+.brandmk .bmshut{display:none}
+.brandmk.off .bmshut{display:inline}
+.brandmk.off .bmeye{display:none}
+.brandmk.off .bmowl{opacity:.6}
 .brandmk .bmerr{display:none;fill:var(--nx-err,#f45460)}
 .brandmk.off .bmerr{display:inline}
-.brandmk.off .bmlitg{opacity:.4}
 /* Toolbar row (last in the header, below the title row): only the current tab's slot is shown; the row collapses when that slot is empty */
 html[data-ui=next] .tbar{margin-top:10px}
 html[data-ui=next] .tbar:not(:has(> .tbs:not([hidden]):not(:empty))){display:none}

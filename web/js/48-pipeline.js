@@ -86,7 +86,7 @@ async function plLoadProjs(){
   catch(e){ PLS.projs = { ok: false, msg: String((e && e.message) || e) }; PLS.off = !!(e && e.status === 404); }
   PLS.busy[''] = 0;
   // Last-picked project if it is still listed (even with no pipelines: reopening it is intended), else the first listed one.
-  // ⚠A self-only chip (Sidereus clone, no history/session there) is never the default: a fresh clone opened its developer pipelines.
+  // ⚠A self-only chip (Chouette clone, no history/session there) is never the default: a fresh clone opened its developer pipelines.
   const has = ((PLS.projs.ok && PLS.projs.projects) || []).filter(x => !x.self_only || x.path === PLS.proj).map(x => x.path);
   if(has.length && !has.includes(PLS.proj) && PLS.pend !== PLS.proj) PLS.proj = has[0];   // a jump made before the list loaded keeps its project
   PLS.pend = '';
@@ -140,7 +140,7 @@ function plLiveProjs(sess, mem, known, orph){
   let wait = false;
   const owns = (p, n) => !known || (known[p] && known[p].n > 0 && (n === '?' || !known[p].names || known[p].names.includes(n)));
   const add = (p, n) => { if(!owns(p, n) && !(typeof plBi === 'function' && plBi(known, n))) return; const l = out[p] || (out[p] = []); if(!l.includes(n)) l.push(n); };
-  // ⚠A session whose arch-map run already shows on its target (ARCHRUN, below) must not also dot the Sidereus repo:
+  // ⚠A session whose arch-map run already shows on its target (ARCHRUN, below) must not also dot the Chouette repo:
   //   its repos include the pipeline's home, so the tag landed there too and one run read «Running 2».
   const agSid = new Set(typeof plAgRun === 'function' ? Object.keys(ARCHRUN || {}).filter(p => plAgRun(p)).map(p => ARCHRUN[p].sid).filter(Boolean) : []);
   (sess || []).forEach(x => {
@@ -151,7 +151,7 @@ function plLiveProjs(sess, mem, known, orph){
     if(orph) aw.orph.forEach(n => orph.push({ sid: x.sid, name: n }));
     wait = wait || aw.wait;
   });
-  // Sidereus tool pipeline (48h) on its target project: not owned there, so the `owns` filter is bypassed.
+  // Chouette tool pipeline (48h) on its target project: not owned there, so the `owns` filter is bypassed.
   if(typeof plAgRun === 'function') Object.keys(ARCHRUN || {}).forEach(p => { if(plAgRun(p)){ const l = out[p] || (out[p] = []); if(!l.includes('arch-map')) l.push('arch-map'); } });
   if(wait && typeof plLoadAll === 'function') plLoadAll();   // a tag's home is undecided until every list is loaded
   return out;
@@ -228,7 +228,7 @@ function plKnown(){
   Object.defineProperty(k, 'bi', { value: new Set(PLS.projs.builtin || []) });
   return k;
 }
-// Sidereus builtin pipeline (security-fix): hidden from every list, so no project «owns» it; it lands on its run's recorded proj.
+// Chouette builtin pipeline (security-fix): hidden from every list, so no project «owns» it; it lands on its run's recorded proj.
 function plBi(known, n){ return !!(known && known.bi && known.bi.has(n)); }
 // Recorded target project of a session's builtin run (open run first, then newest), or ''.
 function plBiProj(x, n){
@@ -255,7 +255,7 @@ function plChips(){
   const rm = PLS.proj && added.includes(PLS.proj) ? '<button type=button class="strp plrm" data-plprojrm="' + esc(PLS.proj) + '" title="' + esc(T('Remove from list')) + '" aria-label="' + esc(T('Remove from list')) + '">×</button>' : '';
   return '<div class=plchips>' + ppComboHtml({ k: 'pl', label: T('Project'), items: items, cur: PLS.proj, rkey: 'sidereus.plrecent', badge: badge,
     tip: e => e.p + (e.n ? '\n' + TV({msg: '{n} pipelines', vars: {n: e.n}}) : ''),
-    note: e => (e.n ? ' <small class=strpc>' + e.n + '</small>' : '') + (e.last ? ' <small class=hidnote>' + esc(T('(built-in)')) + '</small>' : ''),   // self_only: Sidereus' own sample pipelines
+    note: e => (e.n ? ' <small class=strpc>' + e.n + '</small>' : '') + (e.last ? ' <small class=hidnote>' + esc(T('(built-in)')) + '</small>' : ''),   // self_only: Chouette' own sample pipelines
     pick: plPickProj, extra: plAddForm(), onExtra: plBrOpen }) + rm + '</div>';
 }
 // Every person-driven project switch; ⚠a form built for one project (48e PLNEW/PLDRAFT/PLSTD) must not survive into another (typed draft text is dropped, as PLNEW always was).
@@ -344,7 +344,7 @@ function plBody(ov, hd){
   // Running pipelines of this project get the same live dot as the project chips (after the name, like chips and timeline rows), so the one to open is visible on its button.
   const runs = plLiveProjs(SESS, plMem(), plKnown())[PLS.proj] || [];
   const names = sel => plPickHtml(ps, sel, runs);
-  const ag = typeof plAgRun === 'function' ? plAgRun(PLS.proj) : null, agc = ag && !plBorrowOf(d, ARCH_PL) ? plAgChip(ag, PLAG) : '';   // Sidereus tool pipeline running here (48h, read-only); a borrowed row replaces the chip
+  const ag = typeof plAgRun === 'function' ? plAgRun(PLS.proj) : null, agc = ag && !plBorrowOf(d, ARCH_PL) ? plAgChip(ag, PLAG) : '';   // Chouette tool pipeline running here (48h, read-only); a borrowed row replaces the chip
   const wfb = wfBtns(PLS.proj) + agc + plBorrowChips(d), wfv = PLS.wf && wfBody(PLS.wf.sid, PLS.wf.id);   // «Workflow» group + open run (48g, read-only)
   if(agc && PLAG) return plHeadRow(hd, names(null) + plNewBtn(!ps.length) + wfb) + plNewForm() + plAgBody(ag);
   if(wfv) return plHeadRow(hd, names(null) + plNewBtn(!ps.length) + wfb) + plNewForm() + wfv;
@@ -385,7 +385,7 @@ function plBody(ov, hd){
 }
 // Run = the primary filled button in both modes; dirty = disabled until saved.
 function plRunBtn(p, dirty){
-  return '<button class="wkrgb plsv plrn' + (PLRUN && PLRUN.name === p.name ? ' on' : '') + '" data-plrun title="' + esc(dirty ? T('Save before running') : T('Opens a run request: pick a live session of this project and write what to do. After you confirm, it goes to that session\'s mailbox and the session runs the pipeline itself; Sidereus runs nothing.')) + '"' + (dirty ? ' disabled' : '') + '><span aria-hidden=true>▶</span> ' + esc(T('Run')) + '</button>';
+  return '<button class="wkrgb plsv plrn' + (PLRUN && PLRUN.name === p.name ? ' on' : '') + '" data-plrun title="' + esc(dirty ? T('Save before running') : T('Opens a run request: pick a live session of this project and write what to do. After you confirm, it goes to that session\'s mailbox and the session runs the pipeline itself; Chouette runs nothing.')) + '"' + (dirty ? ' disabled' : '') + '><span aria-hidden=true>▶</span> ' + esc(T('Run')) + '</button>';
 }
 // «Gates n/m» chip + «Evaluation» button, shared by Edit and Watch. cov comes from the editor graph (unsaved gate edits count); ev is the saved file only (48i).
 function plCovEval(p, dirty){

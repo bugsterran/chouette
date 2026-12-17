@@ -29,7 +29,7 @@ function archReqRowHtml(r, open){
     + (r.state === 'run' ? '<i class=archspin></i>' : '') + '<span>' + st + '</span><span class=archprw>' + esc(archReqWho(r)) + '</span>'
     + (archReqStopOk(r) && !open ? '<button type=button class="wkrgb archstop" data-arstop="' + esc(r.id) + '">' + esc(T('Stop', 'pl request')) + '</button>' : '') + '</div>';
 }
-// Pure: stop preview (rule 7: Sidereus composes this text, so it needs preview + confirm).
+// Pure: stop preview (rule 7: Chouette composes this text, so it needs preview + confirm).
 function archReqStopHtml(r, repo, busy){
   return '<div class=archreq role=group aria-label="' + esc(T('Stop request preview')) + '"><div class=archrqh><b>' + esc(T('Stop request preview')) + '</b>'
     + '<span>' + esc(T('To session')) + ' ' + esc(archReqWho(r)) + '</span></div><pre class=archdm>' + esc(archStopBody(r.pipeline, repo, r.id)) + '</pre><div class=archrqb>'

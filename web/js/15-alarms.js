@@ -11,9 +11,9 @@ let unreadOnly=false;              // narrows the bell list to unread only
 unreadOnly = lsGet('mbUnreadOnly', null) === '1';
 const FAV_PLAIN = document.getElementById('fav') ? document.getElementById('fav').href : '';
 // With unread cards a badge sits at top right (the corner the mark leaves free); no ring, the favicon has no tile behind it.
-// ⚠Coordinates are in the favicon's 32-unit viewBox; the badge must clear the moon disc (16,16 r12).
+// ⚠Coordinates are in the favicon's 32-unit viewBox; a white ring keeps the badge apart from the owl's beret and outline.
 const FAV_DOT = FAV_PLAIN.replace("%3C/svg%3E",
-  "%3Ccircle cx='28.2' cy='3.8' r='3.8' fill='%23e0725f'/%3E%3C/svg%3E");
+  "%3Ccircle cx='27.4' cy='4.6' r='4' fill='%23e0725f' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E");
 const CKIND = { wait:'Awaiting input', ask:'Awaiting answer', abort:'Aborted', done:'Done', note:'Alerts', ctx:'Context nearly full',
                 agent:'Subagent done', bgdone:'Background done', fail:'Failures',
                 flimit:'Stopped by limit', fcut:'Cut by external cause', fcheck:'Cause needs a look', fwreck:'Half-edited files' };

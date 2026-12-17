@@ -260,7 +260,7 @@ Object.assign(I18N.ko, {
   // 25-health-todo.js
   '<b>{n}</b> background threads stopped — ': '백그라운드 스레드 <b>{n}개</b>가 멈췄습니다 — ',
   '<b>{n}</b> background thread stopped — ': '백그라운드 스레드 <b>{n}개</b>가 멈췄습니다 — ',
-  'Restart Sidereus to recover': 'Sidereus를 재시작하면 복구됩니다',
+  'Restart Chouette to recover': 'Chouette를 재시작하면 복구됩니다',
   '{n} posts · quiet {t}': '{n}글 · {t} 조용',
   'Posts a {t} note that closes this thread': '{t} 글을 남겨 이 스레드를 닫습니다',
   'Close {n} threads with a {t} note?': '스레드 {n}개에 {t} 을 남겨 닫을까요?',

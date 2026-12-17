@@ -18,7 +18,7 @@ from sidereus.sess_clear import clear_links
 _DISK = "check free disk space and permissions of the data folder"
 _FILE = "fix or remove that file"
 BANNER_KEEP = {
-    "thread:": "restart Sidereus",
+    "thread:": "restart Chouette",
     "hooks:": None,
     "agents-nobin": "install Claude Code or add it to PATH",
     "agents": "run `claude agents --json` in a terminal to see why",
@@ -136,7 +136,7 @@ def health():
             else:
                 diag.append({"key": w.get("key"), "at": w.get("at"), "msg": w.get("msg")})
         warns, diag = warns[-20:], diag[-20:]
-        dead = [dict(d, act="restart Sidereus") for d in dead]
+        dead = [dict(d, act="restart Chouette") for d in dead]
         # ★Carry the tier-1 (soft) tally **thinly** (2026-09-07) — even before promotion there must be a way to check
         #   "how many times it was slow now" (`viewer.err` has only one line per window). Key·count·last time only.
         #   ⚠**Do not draw it as a warning.** Doing so defeats the purpose of "removing unactionable warnings from the banner"

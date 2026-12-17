@@ -1,6 +1,6 @@
 
 const MY_BUILD = '__PAGE_BUILD__';     // filled in by the server (PAGE_BUILD)
-const PAGE_NAME = 'Sidereus';         // tab title — '(3) Sidereus' when there are unread items
+const PAGE_NAME = 'Chouette';         // tab title — '(3) Chouette' when there are unread items
 // Selectors allowed below the 12px floor -> their minimum px (selector text as written in web/css). Each needs a reason.
 const FS_KEEP = {};
 // Font size for one declared value: px -> ladder (+1 body, +2 from 14px) if laddered, 12px floor, x --fs; var() -> x --fs.
@@ -34,7 +34,7 @@ function fsApply(){
 }
 // The former ?ui=next preview is the only UI (2026-09-23). data-ui/data-tone are set by the <head> script.
 {
-  // Type/contrast ladder + Sidereus palette (tokens in 90-main-ui.css) under the flag. The stylesheet hard-codes ~300 px sizes and
+  // Type/contrast ladder + Chouette palette (tokens in 90-main-ui.css) under the flag. The stylesheet hard-codes ~300 px sizes and
   // colors, so instead of forking every rule we emit a flagged twin of each one. ⚠Twins are emitted for EVERY
   // rule with a size or color (mapped or not) so the original cascade order is preserved (+0,1,1 on all of them).
   try{
@@ -48,7 +48,7 @@ function fsApply(){
       const h = mx === r ? ((g-b)/d + 6) % 6 : mx === g ? (b-r)/d + 2 : (r-g)/d + 4; return [h*60, s, l, d]; };
     const out = (h, s, l, a) => 'hsl(' + h + ' ' + (s*100).toFixed(1) + '% ' + (l*100).toFixed(1) + '% / ' + a + ')';
     // Dark neutral surfaces/borders snap to the tone variables (so «Background tone» reaches hard-coded rules); other neutrals
-    // go grey; blue/green/yellow/red accents move to the Sidereus semantic hues at the same lightness. kind: 'text'|'bg'|'border'.
+    // go grey; blue/green/yellow/red accents move to the Chouette semantic hues at the same lightness. kind: 'text'|'bg'|'border'.
     // ⚠The HSL hues below (215/115/49/356) are the sRGB HSL hues of --nx-info/ok/warn/err — change them together.
     // ⚠Per-session hue classes (.c0-.c6) are skipped so sessions stay distinguishable.
     const tone = (c, sel, kind) => { const v = rgba(c); if(!v || /\.c\d\b/.test(sel)) return c;
@@ -392,7 +392,7 @@ const WPQ = new URLSearchParams(location.search);
 const ISWP = location.pathname === '/work' && !!(WPQ.get('cwd') && WPQ.get('tid'));
 const ISBP = location.pathname === '/brdiff' && !!(WPQ.get('repo') && WPQ.get('sha') && WPQ.get('path'));
 let MSGS=[], CUR={}, ROOMS={}, PROF={}, MINE=[], PRES={}, ACK={}, SESS=[], since=0;
-let ARCHRUN = {}, SECRUN = {}, SIDEREUS_DIR = '';   // state `archRun` (84j, 48h) · `secRun` (84l) · `codeDir` = the Sidereus repo holding its tool pipelines
+let ARCHRUN = {}, SECRUN = {}, SIDEREUS_DIR = '';   // state `archRun` (84j, 48h) · `secRun` (84l) · `codeDir` = the Chouette repo holding its tool pipelines
 let PLREQ = {};   // state `plReq`: pipeline request records per repo (84l2 archReqRows)
 let PROJ_GONE = new Set();   // state `projGone`: session folders deleted from disk (80 strProjList skips them)
 let REPO_MAIN = {};   // state `repoMain`: linked-worktree repo string (as in a row's `repos`) -> its main checkout realpath (49 ovRepoGroups)

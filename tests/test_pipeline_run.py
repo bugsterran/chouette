@@ -351,7 +351,7 @@ class Overview(unittest.TestCase):
         self.assertNotIn('plovr on', h)
 
     def test_arch_map_row_from_archrun(self):
-        # Sidereus's arch-map on a target project: the row comes from plAgRun/plAgOvRow (48h), not the empty tag-only row.
+        # Chouette's arch-map on a target project: the row comes from plAgRun/plAgOvRow (48h), not the empty tag-only row.
         stub = (self.STUB + " globalThis.T = s => s; globalThis.LOADS = []; Object.assign(globalThis, {SESS: [], PLS: {data: {}, proj: '/t'}, ARCH_PL: 'arch-map',"
                 " plLiveProjs: () => ({'/t': ['arch-map']}), plMem: () => ({}), plKnown: () => ({}), plCur: () => null, plOrphHtml: () => '',"
                 " plLoad: p => LOADS.push(p), plAgRun: p => p === '/t' ? {stage: 'b', n: 2, of: 3} : null,"
@@ -782,7 +782,7 @@ class RunPanelLayer(unittest.TestCase):
         self.assertIn('data-plrx aria-label="Cancel">', h)   # header close button
         self.assertIn('title="Direct reuses the same agent', h)   # mode explanation is a tooltip
         self.assertNotIn('<div class=plfd>Direct reuses', h)   # no longer an extra visible line
-        self.assertIn('title="The session runs it — Sidereus runs nothing">?</span>', h)
+        self.assertIn('title="The session runs it — Chouette runs nothing">?</span>', h)
         self.assertIn('data-plrmo aria-expanded=false>▸ Change models for this run only</button></div>', h)   # stage rows collapsed by default
         self.assertNotIn('data-plrm="A"', h)
 

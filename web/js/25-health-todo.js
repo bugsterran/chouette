@@ -18,7 +18,7 @@ function buildHealth(){
     const t = dead[0];
     cls = 'hlb';
     head = TV({msg: dead.length > 1 ? '<b>{n}</b> background threads stopped — ' : '<b>{n}</b> background thread stopped — ', vars: {n: dead.length}})
-         + esc(t.thread || '?') + ' · ' + esc(t.exc || '') + ' · ' + esc(T('Restart Sidereus to recover'));
+         + esc(t.thread || '?') + ' · ' + esc(t.exc || '') + ' · ' + esc(T('Restart Chouette to recover'));
     tip = dead.map(d => (d.thread || '?') + ' · ' + (d.exc || '') + (d.where ? ' · ' + d.where : '') + ' · ' + agoAt(d.at));
   } else {
     cls = 'hlb hlwarn hlclk';
@@ -81,7 +81,7 @@ function buildTodo(){
   if(nrun)         cells.push(['run',   T('Background tasks'), nrun,          'run', T('Jobs')]);
   if(unread)       cells.push(['unread',T('Unread'), unread,       'bell', T('Unread', 'short')]);
   if(stale.length) cells.push(['stale', T('Stale threads'), stale.length, 'stale', T('Stale')]);
-  // Detected CLIs without Sidereus hooks (90f). Platforms show as logos only (no platform name text on chips); the logo's own title names it.
+  // Detected CLIs without Chouette hooks (90f). Platforms show as logos only (no platform name text on chips); the logo's own title names it.
   if(typeof hcTodo === 'function'){
     if(!document.hidden) hcLoad(false);   // hidden: no refetch; the visibilitychange poll reloads once
     const hk = hcTodo();
@@ -129,7 +129,7 @@ function buildTodo(){
   });
   try{ sesdrBadge(); }catch(e){ softErr('sesdrBadge', e); }   // header «Sessions» badge rides every todo repaint (poll + attention redraws)
   try{ rvTick(); }catch(e){ softErr('rvTick', e); }   // open review drawer follows the same poll
-  // Single «Clear» posts a Sidereus-composed note too, so it confirms like «Clear all» (todoAsk = thread name).
+  // Single «Clear» posts a Chouette-composed note too, so it confirms like «Clear all» (todoAsk = thread name).
   const ask = (v) => { todoAsk = v; buildTodo(); const ok = bar2.querySelector('.tdq [data-q=ok]'); if(ok) ok.focus(); };
   bar2.querySelectorAll('.tdcl').forEach(b => b.onclick = e => { e.stopPropagation(); ask(b.dataset.cl); });
   const all = bar2.querySelector('.tdall');

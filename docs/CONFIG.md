@@ -65,7 +65,7 @@ Running sessions pick it up after their restart. `--port` on the CLI never touch
 
 ### Several Claude accounts
 
-If you run Claude Code with several config dirs (one per account, via `CLAUDE_CONFIG_DIR`), Sidereus finds them: the default account
+If you run Claude Code with several config dirs (one per account, via `CLAUDE_CONFIG_DIR`), Chouette finds them: the default account
 (`$CLAUDE_CONFIG_DIR`, else `~/.claude`), `~/.claude` when the viewer runs with `CLAUDE_CONFIG_DIR`, every `~/.claude-*` with a
 `projects/` folder, and `claude_roots` in `config.local.json` (restart to apply; `/` and your home are refused).
 A root's label is its `claude_roots` label, else its name in the Orbit registry (`~/.claude-accounts`), else the folder name.
@@ -74,9 +74,9 @@ On screen (account bands, status-bar layer, «Main account», pickers): [GUIDE](
 Browser-side keys (UIS): `mbAcctPick.<view>` per view (`hist`, `tok`, `retro` included; «All accounts» by default), `mbKpiAcct` for «Show in bar». The older «Only main account» setting carries over once as the Sessions pick.
 While another account is main, the plan, token estimates and pace (default account's) are hidden.
 Setting up accounts and logging in is Claude Code's topic: <https://code.claude.com/docs/en/authentication>.
-To pick an account per folder from the terminal, see the optional [Orbit](../plugins/orbit/README.md) plugin; Sidereus does not need it.
+To pick an account per folder from the terminal, see the optional [Orbit](../plugins/orbit/README.md) plugin; Chouette does not need it.
 
-⚠ Don't switch accounts in one config dir with `/logout` and `/login`. Its sessions mix and Sidereus cannot tell them apart.
+⚠ Don't switch accounts in one config dir with `/logout` and `/login`. Its sessions mix and Chouette cannot tell them apart.
 
 ## Settings API
 
@@ -224,9 +224,9 @@ inside `Stop` instead — unattended sessions only.
 
 ## Using with oh-my-claudecode
 
-Sidereus runs next to oh-my-claudecode (OMC) 3.x and 5.x without changing OMC or `~/.claude`.
+Chouette runs next to oh-my-claudecode (OMC) 3.x and 5.x without changing OMC or `~/.claude`.
 
-- **HUD quota.** One poller serves both: Sidereus writes the usage cache under both the 3.x and 5.x file names
+- **HUD quota.** One poller serves both: Chouette writes the usage cache under both the 3.x and 5.x file names
   in the OMC plugin dir, and reads OMC's cache when it is fresher.
 - **Mail delivery.** If an OMC hook ends a turn with `continue: false`, the mailbox Stop hook's block is dropped;
   the same mail is delivered again on the next stop.

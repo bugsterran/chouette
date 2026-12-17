@@ -1,4 +1,4 @@
-// «Connect» notice for CLIs installed without Sidereus hooks (GET/POST /api/hooks/connect, sidereus/hook_connect.py).
+// «Connect» notice for CLIs installed without Chouette hooks (GET/POST /api/hooks/connect, sidereus/hook_connect.py).
 // One renderer for two places: 'pl' = bottom of the expanded «Working now» list (48j), 'dx' = Settings «Diagnostics» (90e).
 // ⚠Rule 7: «Connect» only previews (dry); nothing is written before «Apply», which posts the preview's base sha (409 = file changed).
 // ⚠Metadata only on the list (names · states · paths); the diff is shown only after a click, like the other config-write previews.
@@ -35,7 +35,7 @@ function hcInner(where){
   const dx = where === 'dx', L = hcPlats(where).filter(x => hcPin(String(x.plat), where) || (dx ? (x.can || x.why) : x.can && !hcLater(String(x.plat))));
   const rows = L.map(x => {
     const p = String(x.plat), s = HCS[p] || {}, busy = s.st === 'busy', nm = String(x.name || p);
-    const lab = x.state === 'connected' ? '' : T(x.state === 'partial' ? 'Partly connected' : 'Sidereus hooks not connected');
+    const lab = x.state === 'connected' ? '' : T(x.state === 'partial' ? 'Partly connected' : 'Chouette hooks not connected');
     let h = '<div class="hcr' + (x.can ? '' : ' off') + '" data-hcp="' + esc(p) + '" aria-label="' + esc(nm + ' · ' + lab) + '">'
       + '<div class=hch>' + aiLogo(HC_LOGO[p] || p) + '<span class=hcl>' + esc(lab) + '</span>';
     // ⚠'pl' never previews in place: the diff was unreadable in the short «Working now» list, so «Connect» opens «Diagnostics».

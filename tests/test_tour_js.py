@@ -206,7 +206,7 @@ class TourI18n(unittest.TestCase):
     def test_neutral_strings_have_english(self):
         dict_src = open(os.path.join(ROOT, "web", "js", "06-i18n-z.js"), encoding="utf-8").read()
         self.assertIn("'AI coding-agent sessions on this computer gather here automatically': '이 컴퓨터의 AI 코딩 에이전트 세션이 자동으로 모입니다'", dict_src)
-        self.assertIn("'If you use Claude Code, these two lines install the Sidereus plugin", dict_src)
+        self.assertIn("'If you use Claude Code, these two lines install the Chouette plugin", dict_src)
         self.assertNotIn("이 컴퓨터의 Claude Code 세션", dict_src)
 
 

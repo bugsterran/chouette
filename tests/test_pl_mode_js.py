@@ -244,7 +244,7 @@ class PlMode(unittest.TestCase):
         act = row[row.index("<span class=plact>"):]
         self.assertLess(act.index("data-plmode=edit"), act.index("data-plrun"))   # [✎ Edit][▶ Run] one action group
         self.assertIn('class="wkrgb plsv plrn" data-plrun title="Opens a run request:', act)   # Run = primary filled, tooltip says what it does
-        self.assertIn('Sidereus runs nothing."><span aria-hidden=true>▶</span> Run', act)
+        self.assertIn('Chouette runs nothing."><span aria-hidden=true>▶</span> Run', act)
         for bad in ("data-plap", "data-plsave", "data-pldel"):
             self.assertNotIn(bad, row)
         wb = js_fn("plWatchBody")

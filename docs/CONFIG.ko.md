@@ -65,7 +65,7 @@ Windows 에서는 `py mailbox_config.py ...` 로 실행한다. 데이터 폴더 
 
 ### Claude 계정 여러 개
 
-Claude Code 를 설정 폴더 여러 개로 쓰면(`CLAUDE_CONFIG_DIR` 로 계정마다 하나) Sidereus 가 찾아낸다: 기본 루트
+Claude Code 를 설정 폴더 여러 개로 쓰면(`CLAUDE_CONFIG_DIR` 로 계정마다 하나) Chouette 가 찾아낸다: 기본 루트
 (`$CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`), 뷰어가 `CLAUDE_CONFIG_DIR` 로 떠 있을 때의 `~/.claude`, `projects/` 가 있는 모든
 `~/.claude-*`, `config.local.json` 의 `claude_roots`(재시작해야 적용 · `/` 와 홈은 거부).
 루트 라벨은 `claude_roots` 의 라벨, 없으면 Orbit 등록부(`~/.claude-accounts`)의 이름, 그것도 없으면 폴더 이름이다.
@@ -74,9 +74,9 @@ Claude Code 를 설정 폴더 여러 개로 쓰면(`CLAUDE_CONFIG_DIR` 로 계�
 브라우저 쪽 키(UIS): 화면마다 `mbAcctPick.<view>`(`hist`·`tok`·`retro` 포함, 기본 «모든 계정»), «바에 표시» 는 `mbKpiAcct`. 예전 «메인 계정만» 설정은 한 번 세션의 계정 선택으로 옮겨진다.
 다른 계정이 메인이면 요금제·토큰 추정·속도(기본 계정 값)는 숨긴다.
 계정 설정과 로그인은 Claude Code 쪽 주제다: <https://code.claude.com/docs/en/authentication>.
-터미널에서 폴더마다 계정을 고르려면 선택 플러그인 [Orbit](../plugins/orbit/README.ko.md) 를 본다. Sidereus 는 이것 없이도 동작한다.
+터미널에서 폴더마다 계정을 고르려면 선택 플러그인 [Orbit](../plugins/orbit/README.ko.md) 를 본다. Chouette 는 이것 없이도 동작한다.
 
-⚠ 설정 폴더 하나에서 `/logout`·`/login` 으로 계정을 바꿔 쓰지 않는다. 세션이 섞이고 Sidereus 는 둘을 구분하지 못한다.
+⚠ 설정 폴더 하나에서 `/logout`·`/login` 으로 계정을 바꿔 쓰지 않는다. 세션이 섞이고 Chouette 는 둘을 구분하지 못한다.
 
 ## 설정 API
 
@@ -222,9 +222,9 @@ Windows(확인 못 함): `--install-service` 가 로그온 작업 `Sidereus` 를
 
 ## oh-my-claudecode 와 함께 쓰기
 
-Sidereus 는 oh-my-claudecode(OMC) 3.x·5.x 와 함께 돈다. OMC 나 `~/.claude` 는 고치지 않는다.
+Chouette 는 oh-my-claudecode(OMC) 3.x·5.x 와 함께 돈다. OMC 나 `~/.claude` 는 고치지 않는다.
 
-- **HUD 사용량.** 조회는 한 곳에서만 한다. Sidereus 가 OMC 플러그인 폴더에 3.x·5.x 두 이름으로 사용량 캐시를 쓰고,
+- **HUD 사용량.** 조회는 한 곳에서만 한다. Chouette 가 OMC 플러그인 폴더에 3.x·5.x 두 이름으로 사용량 캐시를 쓰고,
   OMC 캐시가 더 새것이면 그쪽을 읽는다.
 - **메일 전달.** OMC 훅이 `continue: false` 로 턴을 끝내면 메일박스 Stop 훅의 차단이 무시된다. 같은 메일은 다음 멈춤에 다시 전달된다.
 - **이 저장소에서 `/omc-setup` 을 돌리지 않는다.** `CLAUDE.md` 를 만들고, 그러면 Claude Code 가 `AGENTS.md` 를 무시한다.

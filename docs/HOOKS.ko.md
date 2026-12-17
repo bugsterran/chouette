@@ -9,7 +9,7 @@
 모든 훅은 혼자 도는 표준 라이브러리 Python 3.9 이고 두 규칙을 지킨다.
 
 - ⚠세션을 가두지 않는다. 오류, 시간 초과, 예산 초과는 모두 빈 stdout 으로 0 종료한다.
-- ⚠메타데이터만. 예외는 시데레우스 전달 하나다.
+- ⚠메타데이터만. 예외는 슈에뜨 전달 하나다.
 
 ## Claude Code 훅
 
@@ -57,13 +57,13 @@
 - `mailbox_wake.py` 는 max(확정, `pending`) 보다 새 메일에만 깨운다. 깨울 때는 확정 커서 위 전부를 보여 주고 `pending` 을 지운다.
 
 Stop 의 `context_window_size` 로 메인 세션의 컨텍스트 창 크기도 기록한다: `ctxwin/<session_id>.json` = `{sid, w, t}`.
-시데레우스는 이 값을 그 세션의 창 크기로 쓰고, 기록이 없으면 자체 추정을 쓴다.
+슈에뜨는 이 값을 그 세션의 창 크기로 쓰고, 기록이 없으면 자체 추정을 쓴다.
 
 - ⚠메타데이터만: 세션 id, 창 크기, 시각. 메시지 내용·도구 입력·모델은 남기지 않는다.
 - 메인 세션만 기록한다(서브에이전트 Stop 은 건너뛴다). 100K–10M 밖의 크기는 무시한다. 크기가 그대로면 다시 쓰지 않는다.
 - 아이디 검사보다 먼저 돌므로 메일박스 아이디가 없는 세션도 기록된다.
 
-전달은 `kind:"relay"`, `idSrc:"viewer"` 인 버스 행, 곧 사람이 시데레우스에서 보낸 지시다. 본문째 건넨다.
+전달은 `kind:"relay"`, `idSrc:"viewer"` 인 버스 행, 곧 사람이 슈에뜨에서 보낸 지시다. 본문째 건넨다.
 
 | 검사 | 규칙 |
 |---|---|
@@ -239,7 +239,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 ### perm_mark.py
 
 Claude Code 가 권한 확인 창이나 MCP 입력 요청 창을 띄우면 `permwait/<session_id>.json`(`sid`, 시각)을 쓴다. 이 시각이 세션의 마지막
-트랜스크립트 활동보다 새로우면 시데레우스가 «승인 대기» 로 보여 준다. 플러그인과 `setup-claude` 는 `Notification`
+트랜스크립트 활동보다 새로우면 슈에뜨가 «승인 대기» 로 보여 준다. 플러그인과 `setup-claude` 는 `Notification`
 (`permission_prompt|elicitation_dialog`)만 등록한다. ⚠Claude Code 는 창이 뜨고 약 6초 뒤에 알림을
 보낸다(그 전에 답하면 보내지 않는다). 창이 뜰 때 바로 오는 `PermissionRequest` 를 직접 등록하면 스크립트가 그것도 받는다.
 메시지·제목·도구 입력은 남기지 않고, 아무것도 출력하지 않는다.
@@ -257,7 +257,7 @@ Claude Code 가 권한 확인 창이나 MCP 입력 요청 창을 띄우면 `perm
 한 메시지의 병렬 호출은 기록 하나를 같이 쓴다. `o` 에 열린 id 를 최대 16개 둔다. Post/Failure 는 자기 id 를 빼고(`o` 에 없는 id 는
 무시), 마지막 하나가 `t1` 과 `ok` 를 더한다(묶음 중 하나라도 실패하면 `0`). 다른 훅이 거부한 호출은 Post 가 없다.
 Post 뒤에 열린 id 가 남으면, 세션(또는 서브에이전트) 기록에 이미 `tool_result` 가 있는 id 도 함께 빼서 다음 묶음을 붙잡지 않게 한다.
-시데레우스는 이것을 행의 «지금» 줄로 보여 준다. 열려 있으면 동작·대상·경과 시간, 닫히면 결과와 지난 시간이다.
+슈에뜨는 이것을 행의 «지금» 줄로 보여 준다. 열려 있으면 동작·대상·경과 시간, 닫히면 결과와 지난 시간이다.
 
 | 도구 | `g` |
 |---|---|
@@ -294,14 +294,14 @@ Claude Code 는 한 이벤트의 훅을 모두 돌린다. 출력은 합쳐지고
 ★ 충돌 없음을 실제로 확인(2026-10-11): oh-my-claudecode 5.6.2, superpowers 7.0.0, hookify 0.1.0, ralph-wiggum 1.0.0, security-guidance 2.0.0, claude-mem 13.35.0 — 날짜가 붙은 관찰이지 호환 보증이 아니다.
 
 **충돌 신고.** 이슈에 붙일 것: `/plugin` 설치 목록, `~/.claude/settings.json` 과 프로젝트 `.claude/settings.json` 의 `hooks` 블록
-(이벤트·matcher·명령만, `env` 값이나 비밀 정보는 빼고, 훅 명령 안의 토큰과 경로도 가린다), Claude Code 버전(`claude --version`), Sidereus 커밋(`git rev-parse --short HEAD`).
+(이벤트·matcher·명령만, `env` 값이나 비밀 정보는 빼고, 훅 명령 안의 토큰과 경로도 가린다), Claude Code 버전(`claude --version`), Chouette 커밋(`git rev-parse --short HEAD`).
 
 ## 진단 (설정)
 
 <details><summary>보여 주는 것과 «silent» 판정 기준</summary>
 
 설정 › «진단»(`GET /api/diag`, 기능 `diag`)은 모든 계정의 설정·설치된 플러그인·알려진 프로젝트를 읽어 보여 준다:
-Sidereus 훅과 같은 이벤트에 걸린 훅(출처 plugin/user/project·이름·계정·matcher·스크립트 이름) · 출력이 Claude Code 에
+Chouette 훅과 같은 이벤트에 걸린 훅(출처 plugin/user/project·이름·계정·matcher·스크립트 이름) · 출력이 Claude Code 에
 읽히지 않는 플러그인 훅 · 설치된 플러그인 버전 · `CLAUDE.md` 가 `AGENTS.md` 를 가리는 프로젝트(둘 다 있고, `CLAUDE.md` 가
 `AGENTS.md` 로의 링크도 아니고 앞 4 KB 에 `@AGENTS.md` 도 없을 때). 읽기 전용이며 아무것도 고치지 않는다.
 
@@ -362,12 +362,12 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 
 ### 자동 연결
 
-설정 › «진단» › «CLI 훅» 과 첫 화면에, 설치돼 있지만 시데레우스 훅이 없는 CLI 마다 한 줄이 뜬다. 항목이 모두 있으면
+설정 › «진단» › «CLI 훅» 과 첫 화면에, 설치돼 있지만 슈에뜨 훅이 없는 CLI 마다 한 줄이 뜬다. 항목이 모두 있으면
 아무것도 뜨지 않는다. «나중에» 는 CLI 마다 숨긴다.
 
 - 찾는 것: Cursor(`cursor-agent`, 또는 `~/.cursor` 가 있을 때 `agent`) → `~/.cursor/hooks.json` · Codex(`codex`) →
   `$CODEX_HOME/hooks.json` · Gemini(`gemini`) → 그 `settings.json` · Copilot(`copilot`) →
-  `$COPILOT_HOME/hooks/sidereus.json`(기본 `~/.copilot`, 시데레우스 전용 파일이라 없으면 만든다). 설치됨 = `PATH` 에 있거나 설정 폴더가 있다.
+  `$COPILOT_HOME/hooks/sidereus.json`(기본 `~/.copilot`, 슈에뜨 전용 파일이라 없으면 만든다). 설치됨 = `PATH` 에 있거나 설정 폴더가 있다.
 - «연결» 은 diff 를 보여 주고 확인한 뒤에만 쓴다. 예시 파일의 항목 중 없는 것만 더한다(`<PYTHON>`, `<MAILBOX_CODE_DIR>`
   는 채워 넣는다). 사용자 훅 항목은 순서 그대로 남는다(`hooks` 값은 다시 직렬화되므로 서식은 바뀔 수 있다).
   그 밖의 최상위 키는 한 바이트도 바뀌지 않는다. Codex·Gemini 는 이벤트마다 새 그룹 하나를 붙이고
@@ -532,22 +532,22 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
     id 는 그래도 쓴다(같은 id 의 Claude 세션도 같은 메일에 깨어난다).
   - ⚠설치된 `sidereus.ts` 는 만들어 둔 사본이다. 설정 › «진단» › «연결» 로만 갱신되고, 그 뒤 pi 를 다시 시작하거나
     `/reload` 한다.
-- 모든 이벤트에 확장 버전(`rev`)이 실린다. 실행 중인 세션의 `rev` 가 Sidereus 가 가진 것과 다르거나 없으면(옛 확장)
+- 모든 이벤트에 확장 버전(`rev`)이 실린다. 실행 중인 세션의 `rev` 가 Chouette 가 가진 것과 다르거나 없으면(옛 확장)
   그 행에 "확장 구버전" 칩이 뜬다. 툴팁이 할 일을 알려 준다: 설치된 파일이 이미 최신이면 pi 에서 `/reload`, 아니면
-  먼저 설정 › 진단 에서 연결. 칩은 표시만 하고, Sidereus 는 확장을 다시 설치하거나 pi 를 다시 불러오지 않는다.
+  먼저 설정 › 진단 에서 연결. 칩은 표시만 하고, Chouette 는 확장을 다시 설치하거나 pi 를 다시 불러오지 않는다.
 - 훅 스크립트 호출마다 5초 제한(메일 대기자는 제한 없음)이며 예외를 던지지 않는다. Python 이 없으면 그 이벤트만 빠진다.
 
 #### Claude Code 설정을 pi 로 옮기기
 
 템플릿: [migrate-pi.json](examples/pipelines/migrate-pi.json)(미검증). `<project>/.claude/pipelines/` 에 복사해
-Claude Code 에서 돌린다: Inventory, Map, Convert, Verify, Report. 작업은 세션이 하고 Sidereus 는 단계만 켠다.
+Claude Code 에서 돌린다: Inventory, Map, Convert, Verify, Report. 작업은 세션이 하고 Chouette 는 단계만 켠다.
 
 - 원본은 Claude 파일이다. pi 에는 심볼릭 링크(`.claude/skills` -> `.agents/skills`)나 저장소 안 스크립트가 만든
   사본(`.pi/agents/*.md`, gitignore)을 준다. ⚠두 사본을 손으로 고치지 않는다.
 - pi 는 폴더마다 컨텍스트 파일 하나만 읽는다: 같은 폴더에서는 `AGENTS.md` 가 `CLAUDE.md` 보다 먼저다.
 - 프로젝트의 `.agents/skills` · `.pi/prompts` · `.pi/mcp.json` 은 프로젝트를 신뢰한 뒤에만 읽힌다.
 - 에이전트는 pi 예제 subagent 확장을 `~/.pi/agent/extensions/subagent/` 에 두고 `agentScope: "both"` 로 부른다.
-- Sidereus 훅은 위 «연결»로 들어온다. 프로젝트 전용 훅만 pi 확장으로 옮긴다.
+- Chouette 훅은 위 «연결»로 들어온다. 프로젝트 전용 훅만 pi 확장으로 옮긴다.
 - 옮기지 않는 것: 파이프라인 단계 태그. pi subagent 도구에는 description 필드가 없어 `[pl:]` 를 실을 수 없다.
 - 확장을 설치한 뒤 pi 에서 `/reload` 한다. 설치 전에 시작한 세션은 확장을 읽지 않는다.
 

@@ -4,7 +4,7 @@ Object.assign(I18N.ko, {
   'Not run yet': '아직 실행 안 함',
   'different commit': '다른 커밋',
   'results from commit {h}, not the current HEAD': '결과는 커밋 {h} 기준이며 지금 HEAD 가 아닙니다',
-  'Replays the fixed replay set of the Sidereus repo (not the picked project): each guard must catch its case and let its control through.': 'Sidereus 저장소의 고정 재현 세트를 다시 돌립니다(고른 프로젝트가 아님): 가드마다 잡아야 할 경우는 잡고, 대조 경우는 통과시켜야 합니다.',
+  'Replays the fixed replay set of the Chouette repo (not the picked project): each guard must catch its case and let its control through.': 'Chouette 저장소의 고정 재현 세트를 다시 돌립니다(고른 프로젝트가 아님): 가드마다 잡아야 할 경우는 잡고, 대조 경우는 통과시켜야 합니다.',
   'Situation fed': '넣은 상황',
   'Expected': '기대',
   'Actual': '실제',

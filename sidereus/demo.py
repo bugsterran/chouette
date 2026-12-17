@@ -595,7 +595,7 @@ def serve(handler_cls, port, page_build, open_browser):
     install(handler_cls, page_build)
     srv = ThreadingHTTPServer(("127.0.0.1", port), handler_cls)
     url = "http://127.0.0.1:%d/" % port
-    print("Sidereus demo (synthetic data) — %s" % url, flush=True)
+    print("Chouette demo (synthetic data) — %s" % url, flush=True)
     if open_browser:
         import webbrowser
         webbrowser.open(url)

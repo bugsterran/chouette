@@ -3,17 +3,17 @@
 **English** · [Korean](PARALLEL-WORK.ko.md)
 
 The Branches tab builds commands for running several branches at once, each in its own worktree and session.
-Sidereus only copies the command to the clipboard; you run it in a terminal.
+Chouette only copies the command to the clipboard; you run it in a terminal.
 
 ## Rules
 
-- Sidereus never runs a shell, git or a session. Claude Code starts sessions (`claude -w <name> --tmux` creates a worktree, starts a session and opens a tmux/iTerm2 pane); Sidereus watches them.
+- Chouette never runs a shell, git or a session. Claude Code starts sessions (`claude -w <name> --tmux` creates a worktree, starts a session and opens a tmux/iTerm2 pane); Chouette watches them.
 - ⚠ No endpoint that spawns processes from the page. With Host and Origin checks, local HTTP would still be a path to remote code execution.
 - ⚠ No checkout, merge, rebase or push. They change the working folder under a running agent. Use a terminal or Claude.
 
 ## Steps
 
-| Step | You | Sidereus |
+| Step | You | Chouette |
 |---|---|---|
 | Start | «＋ Parallel work», enter a name, paste the command into a terminal | `git worktree add … && claude` (see below) or `claude -w <name> --tmux` |
 | Work | give each pane its task | worktree cards (sessions, 5-hour share, uncommitted, ahead/behind), attention list, «Conflict risk» |
@@ -55,7 +55,7 @@ git -C '<repo>' worktree add '<repo>.wt/<type>-<name>' -b '<branch>' '<base>' &&
 | A worktree per task, an agent picker | that is what Orca (stablyai/orca) and Conductor do |
 | Commit search, blame, branch compare | GitKraken and the terminal do this |
 
-Sidereus adds the view across sessions, however they were started (`claude -w`, Orca, a hand-made worktree):
+Chouette adds the view across sessions, however they were started (`claude -w`, Orca, a hand-made worktree):
 quota share per worktree, sessions that need you, cross-session conflict alerts, the shared mailbox.
 
 Code: `web/js/89-branch-worktree.js` (`brPw*`, `brWrmHtml`, `brWtHtml`, `brWtMeta`), `sidereus/git_wt.py` `wt_signals`.

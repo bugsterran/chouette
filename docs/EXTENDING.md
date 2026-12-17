@@ -1,4 +1,4 @@
-# Extending Sidereus
+# Extending Chouette
 
 **English** · [Korean](EXTENDING.ko.md)
 

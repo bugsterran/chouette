@@ -1,6 +1,6 @@
 // ── "Sessions that need me now" strip (top of the sessions sidebar) ──────────────────
 //   Source: /api/state.attention (sidereus/attention.py). ⛔Metadata only — renders project, branch, why, since, score, sigs[].k/why.
-//   Sidereus stays read-only toward sessions: "resume" copies a command, nothing is sent.
+//   Chouette stays read-only toward sessions: "resume" copies a command, nothing is sent.
 //   ★This strip is now the source of the tab-title [N] and the top-bar count (replaced the blocked/ask/abort/85% cells).
 let ATTN = null, attnMore = false, attnMenu = '', attnHtml = '';
 // Copy feedback shared by «Copy resume command» here and «Copy command» (41b); kept in state so a redraw keeps it: {key, ok, until} on the button, box = key with the manual-copy box open.
@@ -61,7 +61,7 @@ async function attnRpSend(redraw){
   }catch(e){ attnRp.busy = false; note(T('Could not send') + ': ' + e.message); }   // note() sets textContent: no esc, no T() on data
   redraw();
 }
-// «Ask to check» on a background-shell row: Sidereus composes the text, so preview + Confirm (rule 7); one row at a time.
+// «Ask to check» on a background-shell row: Chouette composes the text, so preview + Confirm (rule 7); one row at a time.
 // ⚠body is fixed when the preview opens: what Confirm sends is exactly what was shown. Numbers only, never shell labels/output.
 let attnAsk = {id: '', to: '', body: '', busy: false};
 const ATTN_BG_KINDS = ['bglong', 'bgidle'];

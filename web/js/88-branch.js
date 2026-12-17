@@ -124,7 +124,7 @@ function brBarPaint(ps){
     ? ppComboHtml({ k: 'br', label: T('Repository'), items: ps.map(p => ({ p: p, name: strShort(p) })), cur: brRepo, rkey: 'sidereus.brrecent', pick: brPickRepo })
     : '<b>' + esc(T('Repository')) + '</b><span class=strpnl>' + esc(T(STATE_IN ? 'None' : 'Loading…')) + '</span>';
   tbSet('br', brModeHtml() + '<span class="strps tbg">' + chips + (BR && BR.ok ? '<button class="brfc brpwb' + (brPw ? ' on' : '') + '" id=brpwb title="'
-      + esc(T('Copy a command that makes another worktree and starts a separate session there (Sidereus does not run it)')) + '">' + esc(T('＋ Parallel work')) + '</button>' : '') + '</span>'
+      + esc(T('Copy a command that makes another worktree and starts a separate session there (Chouette does not run it)')) + '">' + esc(T('＋ Parallel work')) + '</button>' : '') + '</span>'
     + '<span class=tbx><em class=tlrf id=brrf title="' + esc(T('Reload now')) + '">↻</em></span>');
 }
 function brHeadHtml(n){ return '<div class="wvh wvht"><span>' + n + '</span></div>'; }

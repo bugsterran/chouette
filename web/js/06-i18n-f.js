@@ -1,7 +1,7 @@
 // Korean for the Branches tab parallel-work form and worktree cleanup command (88-branch.js brPw* / brWrmHtml).
 Object.assign(I18N.ko, {
   '＋ Parallel work': '＋ 병렬 작업', 'Parallel work': '병렬 작업', 'Copy command': '명령 복사',
-  'Copy a command that makes another worktree and starts a separate session there (Sidereus does not run it)': 'worktree 를 하나 더 만들어 세션을 따로 띄우는 명령을 복사합니다 (시데레우스는 실행하지 않습니다)',
+  'Copy a command that makes another worktree and starts a separate session there (Chouette does not run it)': 'worktree 를 하나 더 만들어 세션을 따로 띄우는 명령을 복사합니다 (슈에뜨는 실행하지 않습니다)',
   'name (a-z 0-9 . _ -)': '이름 (a-z 0-9 . _ -)',
   'Enter a name': '이름을 입력하세요',
   'Only lowercase letters, digits and . _ - (blocks characters the shell would interpret)': '소문자·숫자·. _ - 만 쓸 수 있습니다 (셸이 해석하는 문자를 막습니다)',
@@ -14,7 +14,7 @@ Object.assign(I18N.ko, {
   'Copied — paste it in a terminal': '복사했습니다 — 터미널에 붙여 넣으세요',
   'Could not copy — copy the command by hand': '복사하지 못했습니다 — 명령을 직접 복사하세요',
   'Cleanup cmd': '정리 명령',
-  'Copy only — Sidereus does not run it': '복사만 합니다 — 시데레우스는 실행하지 않습니다',
+  'Copy only — Chouette does not run it': '복사만 합니다 — 슈에뜨는 실행하지 않습니다',
   '{n} uncommitted — removing loses them': '미커밋 {n} — 지우면 사라진다',
   'git rejects this name (leading/trailing ., .., .lock)': 'git 이 받지 않는 이름입니다 (. 로 시작·끝, .., .lock)',
   'no develop — branching from {m}': 'develop 없음 — {m} 에서 가릅니다',
@@ -23,5 +23,5 @@ Object.assign(I18N.ko, {
   'No git-flow config — default prefixes (feature/ …)': 'git-flow 설정이 없어 기본 접두사(feature/ …)를 씁니다',
   'Paste it in a terminal: git creates the worktree and branch in a sibling folder, then Claude Code opens there': '터미널에 붙여 넣으면 git 이 옆 폴더에 worktree 와 브랜치를 만들고 그 폴더에서 Claude Code 를 엽니다',
   'base': '기준', 'PR to': 'PR 대상',
-  'PR target by git-flow rules (Sidereus does not open PRs)': 'git-flow 규칙으로 정한 PR 대상 (시데레우스는 PR 을 만들지 않습니다)',
+  'PR target by git-flow rules (Chouette does not open PRs)': 'git-flow 규칙으로 정한 PR 대상 (슈에뜨는 PR 을 만들지 않습니다)',
 });

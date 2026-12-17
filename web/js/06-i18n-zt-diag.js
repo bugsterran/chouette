@@ -12,7 +12,7 @@ Object.assign(I18N.ko, {
   'inline shell': '인라인 셸',
   'inline script': '인라인 스크립트',
   'Could not load': '불러오지 못함',
-  'No other hook shares an event with Sidereus': 'Sidereus 와 같은 이벤트를 쓰는 다른 훅이 없습니다',
+  'No other hook shares an event with Chouette': 'Chouette 와 같은 이벤트를 쓰는 다른 훅이 없습니다',
   'No CLAUDE.md shadows an AGENTS.md': 'AGENTS.md 를 가리는 CLAUDE.md 가 없습니다',
   'No silently-off hooks found': '조용히 꺼진 훅이 없습니다',
   'No plugins installed': '설치된 플러그인이 없습니다',

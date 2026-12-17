@@ -5,7 +5,7 @@ const PLST_KEY = 'sidereus.plStartDone';
 let PLST_DX = null;   // null = not asked · 'busy' · {on: true|false|null}; one lazy GET, never polled
 let PLST_OPEN = false;   // Watch: list folded to one line until «Show list» (session only)
 let PLST_PV = null;   // «Start with recommended setup» preview {proj, policy, busy, diff, files, cmd (null until the first reply), det, err, seq}
-// Pure: Sidereus hooks or plugin seen in a GET /api/diag reply; null = reply without either key (not a diag body).
+// Pure: Chouette hooks or plugin seen in a GET /api/diag reply; null = reply without either key (not a diag body).
 function plStartDxOn(d){
   if(!d || typeof d !== 'object' || d.ok === false) return null;
   const sid = d.sidereus && typeof d.sidereus === 'object' ? d.sidereus : null, pl = Array.isArray(d.plugins) ? d.plugins : null;
@@ -23,7 +23,7 @@ function plStartDx(){
   return PLST_DX === 'busy' ? null : PLST_DX.on;
 }
 // Pure: [{k, en, done}] with done true / false / null (unknown). projs = /api/pipelines list, data = PLS.data.
-// ⚠self_only rows (Sidereus' own sample pipelines in a clone) are not the person's project and never count.
+// ⚠self_only rows (Chouette' own sample pipelines in a clone) are not the person's project and never count.
 function plStartSteps(dx, projs, data){
   const L = projs && projs.ok ? (projs.projects || []).filter(x => x && !x.self_only) : null;
   const add = L ? L.length > 0 : null;

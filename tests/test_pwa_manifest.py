@@ -40,7 +40,7 @@ def _get(routes, path):
 class PwaManifest(unittest.TestCase):
     def test_manifest_fields(self):
         m = json.loads(pg.MANIFEST.decode("utf-8"))
-        self.assertEqual((m["name"], m["short_name"]), ("Sidereus", "Sidereus"))
+        self.assertEqual((m["name"], m["short_name"]), ("Chouette", "Chouette"))
         self.assertEqual((m["start_url"], m["scope"], m["display"]), ("/", "/", "standalone"))
         sizes = {i["sizes"]: i for i in m["icons"]}
         self.assertEqual(set(sizes), {"any", "192x192", "512x512"})

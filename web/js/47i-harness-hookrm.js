@@ -24,7 +24,7 @@ function hnRmHtml(){
   if(s.st === 'plug'){
     const cmd = '/plugin disable ' + s.plug;
     h += '<div class=hnrmw><span>' + esc(T('Plugin')) + '</span><code>' + esc(s.plug) + '</code></div>'
-      + '<small>' + esc(T('This hook comes from a plugin. Sidereus never writes plugin files; turn the plugin off inside Claude Code:')) + '</small>'
+      + '<small>' + esc(T('This hook comes from a plugin. Chouette never writes plugin files; turn the plugin off inside Claude Code:')) + '</small>'
       + '<div class=hnrmb2><code class=hnrmc>' + esc(cmd) + '</code><button type=button class=strp data-hnrma=copy>' + esc(T('Copy')) + '</button></div>';
   }
   else if(s.st === 'busy') h += '<small>' + esc(T('Loading…')) + '</small>';

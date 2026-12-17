@@ -2,11 +2,11 @@
 
 User docs have a Korean version alongside (`*.ko.md`).
 
-## Using Sidereus
+## Using Chouette
 
 | Document | For |
 |---|---|
-| [../README.md](../README.md) · [Korean](../README.ko.md) | What Sidereus is, install, uninstall |
+| [../README.md](../README.md) · [Korean](../README.ko.md) | What Chouette is, install, uninstall |
 | [CONCEPT.md](CONCEPT.md) · [Korean](CONCEPT.ko.md) | The idea: watch, record, relay — and what it never does |
 | [GETTING-STARTED.md](GETTING-STARTED.md) · [Korean](GETTING-STARTED.ko.md) | Setup step by step |
 | [GUIDE.md](GUIDE.md) · [Korean](GUIDE.ko.md) | Everyday tasks, with screenshots |
@@ -21,7 +21,7 @@ User docs have a Korean version alongside (`*.ko.md`).
 | [schema/sidereus-state.v1.json](schema/sidereus-state.v1.json) | `GET /api/v1/state`, the stable metadata-only schema. The Architecture map's `map.json`: [STRUCTURE](STRUCTURE.md) |
 | [../SECURITY.md](../SECURITY.md) · [../CONTRIBUTING.md](../CONTRIBUTING.md) · [../CHANGELOG.md](../CHANGELOG.md) | Security model, contribution policy, release notes |
 
-## Changing Sidereus
+## Changing Chouette
 
 | Document | For |
 |---|---|

@@ -342,7 +342,7 @@ function svParts(v, nowS, live){
     if(rec != null) sub.push(rec ? T('At once') + ' ' + U(rec,' max') : T('Subagents off'));
   }else if(pct == null){
     // ⚠auto without `pct` = **limit could not be read**, not headroom. Printing "headroom" would be a lie.
-    cls = 'svoff'; main = T('Limit unknown'); sub.push(T('No response from Sidereus'));
+    cls = 'svoff'; main = T('Limit unknown'); sub.push(T('No response from Chouette'));
   }else{
     // This state only means "no saver stage"; the % is already in the stat panels and the 5h bar.
     cls = 'svfree'; main = T('No throttle');

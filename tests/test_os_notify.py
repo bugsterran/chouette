@@ -47,7 +47,7 @@ class Notify(unittest.TestCase):
                   " (clock += 130000, ntfTick(A(R('a', 'ask'), R('b', 'blocked'))))];"   # a back -> fires again
                   "process.stdout.write(JSON.stringify({n, calls}));")
         self.assertEqual(out["n"], [0, 0, 1, 0, 1])
-        self.assertEqual(out["calls"][0], ["Sidereus — pb · bb", "막힘 · 2분 · b", "sidereus|b"])   # metadata only, tag = session
+        self.assertEqual(out["calls"][0], ["Chouette — pb · bb", "막힘 · 2분 · b", "sidereus|b"])   # metadata only, tag = session
         self.assertEqual(out["calls"][1][2], "sidereus|a")
 
     def test_title_uses_board_worktree_name(self):
@@ -55,7 +55,7 @@ class Notify(unittest.TestCase):
                   "SS = { project: 'invoice-pdf', wt: { main: '/r/billing-api', name: 'x' } }; const a = ntfText(e, 1000).title;"
                   "SS = { project: 'p', wt: { main: '', name: 'web' } }; const b = ntfText(e, 1000).title;"
                   "process.stdout.write(JSON.stringify([a, b]));")
-        self.assertEqual(out, ["Sidereus — invoice-pdf · ba", "Sidereus — web · ba"])
+        self.assertEqual(out, ["Chouette — invoice-pdf · ba", "Chouette — web · ba"])
 
     def test_legacy_key_and_default_off(self):
         out = run("ntfTick(A()); const off = ntfTick(A(R('a', 'ask')));"
@@ -87,7 +87,7 @@ class Notify(unittest.TestCase):
                   " {sid: 'r3', done: 1}]);"                           # r2 new; r3 already reviewed
                   "process.stdout.write(JSON.stringify({c: [p, miss, n], calls}));")
         self.assertEqual(out["c"], [0, 0, 1])
-        self.assertEqual(out["calls"], [["Sidereus — repo · x", "리뷰 대기 · 1분 · r2", "sidereus|r2"]])
+        self.assertEqual(out["calls"], [["Chouette — repo · x", "리뷰 대기 · 1분 · r2", "sidereus|r2"]])
 
     def test_rate_limit_and_coalesce(self):
         out = run("ON(); ntfTick(A());"
@@ -97,7 +97,7 @@ class Notify(unittest.TestCase):
                   "process.stdout.write(JSON.stringify({c: [one, same, many], calls}));")
         self.assertEqual(out["c"], [1, 0, 3])   # 4 per minute overall: a + b,c,d
         self.assertEqual(out["calls"][0][1], "질문 대기 · 실패 · 2분 · a")
-        self.assertEqual(out["calls"][-1], ["Sidereus", "외 2개 세션이 기다립니다", "sidereus|more"])
+        self.assertEqual(out["calls"][-1], ["Chouette", "외 2개 세션이 기다립니다", "sidereus|more"])
         self.assertEqual(len(out["calls"]), 5)
 
     def test_permission_dismissed_vs_denied(self):

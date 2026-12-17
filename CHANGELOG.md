@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The viewer is now called Chouette (French for owl). The window title, the sidebar name, every on-screen text and the user docs say Chouette; the package, CLI command, MCP server, plugin, launchd label and data folder keep the `sidereus` name.
+- New mark: a baby owl in a beret on a pastel tile, used for the sidebar, the tab icon and the app icons. When the viewer loses the server the owl closes its eyes and a red dot shows.
+
+### Removed
+
+- The moon mark and its «Moon mark» setting under Settings › «Preferences» (hourly cycle or real phase).
+
 ### Added
 
 - «Overview» right column: Pipelines, Structure and Security share one tabbed panel, each tab with a summary badge (open runs and worst verdict, stale maps, highest severity), the picked tab remembered; runs show a stage dot track, Security a severity bar per repo, Structure a map freshness bar with module and flow counts. Under it a «Changes» box is the Timeline «Changes» rail over the live sessions (same rows, counts, folding and «Collapse all», the fold state shared with the Timeline); clicking a file opens the «Changes» layer on that file, or the diff window when no session recorded it. The KPI-row «Changes» button is gone.

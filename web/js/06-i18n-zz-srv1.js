@@ -59,11 +59,11 @@ Object.assign(I18N.ko, {
   "branch warm-up failed ({err}) — computed on request instead": "브랜치 예열 실패({err}) — 요청 때 새로 계산합니다",
   "branch warm-up tick failed ({err}) — retrying next tick": "브랜치 예열 틱 실패({err}) — 다음 틱에 다시 합니다",
   "worktree usage fold failed ({err}) — retrying next minute": "워크트리 집계 접기 실패({err}) — 다음 분에 다시 합니다",
-  "git allow-list failed ({err}) — only the Sidereus repo is allowed": "git 허용 목록 조회 실패({err}) — 시데레우스 저장소만 허용합니다",
+  "git allow-list failed ({err}) — only the Chouette repo is allowed": "git 허용 목록 조회 실패({err}) — 슈에뜨 저장소만 허용합니다",
   "Could not list the session's repos ({err})": "세션 저장소 목록을 만들지 못했습니다({err})",
   "Could not read {name} history ({err})": "{name} 이력을 읽지 못했습니다({err})",
   // hook gaps warning: the doc reference is baked into the template (sidereus/ext.py, sidereus/plat_gemini.py HOOK_DOC_EN)
-  "Sidereus hooks are missing from {name} settings ({miss}) — re-merge them per the Gemini section of docs/HOOKS.md": "{name} 설정에서 시데레우스 훅이 빠졌습니다 ({miss}) — docs/HOOKS.md Gemini 절대로 다시 병합하세요",
+  "Chouette hooks are missing from {name} settings ({miss}) — re-merge them per the Gemini section of docs/HOOKS.md": "{name} 설정에서 슈에뜨 훅이 빠졌습니다 ({miss}) — docs/HOOKS.md Gemini 절대로 다시 병합하세요",
   // diff errors and pushed-window label (sidereus/git_view.py)
   "Only ancestor commits of this branch can be used as the base.": "이 브랜치의 조상 커밋만 기준으로 쓸 수 있습니다.",
   "The file path is not valid.": "파일 경로가 올바르지 않습니다.",

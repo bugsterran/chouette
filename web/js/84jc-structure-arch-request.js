@@ -1,6 +1,6 @@
 // Pure: DM body the person previews; names the pipeline and the target repo, read-only by contract.
 // Mailbox wire text in the same format as 48b pipeline run requests, not UI.
-// ⚠Absolute paths under the Sidereus repo (home): the recipient may run in another repo, where relative ones miss.
+// ⚠Absolute paths under the Chouette repo (home): the recipient may run in another repo, where relative ones miss.
 function archDmBody(name, repo, home, verb, cx, o, lang){   // verb = archReqOf(d).vb (wire text, default generate) · cx = non-Claude recipient (cand.sh) · o = {head(h), reread}: another pipeline's lines (84m), shared tail · lang = viewer LANG
   const h = home ? String(home).replace(/\/+$/, '') + '/' : '', ln = lang === 'ko' ? 'Korean' : 'English';
   return (o ? o.head(h) : 'Pipeline ' + name + ' run — request: «' + repo + ': ' + (verb || 'generate') + ' architecture diagram»\n'
@@ -15,7 +15,7 @@ function archDmBody(name, repo, home, verb, cx, o, lang){   // verb = archReqOf(
       // ⚠A Claude recipient in another repo tagged every dispatch [pl:-] and no run was recorded: name the tag.
       : '\nTag each stage dispatch description with [pl:' + name + '/<stage title>] (not [pl:-]); a stage you run yourself: Bash description with the same tag.');   // ⚠Codex ended its turn after each stage and waited for a new prompt
 }
-// Sidereus repo: the server's `sidereus` field, else the project whose pipeline list holds arch-map (48 PLS, if loaded).
+// Chouette repo: the server's `sidereus` field, else the project whose pipeline list holds arch-map (48 PLS, if loaded).
 function archHome(d){
   if(d && d.sidereus) return String(d.sidereus);
   const D = (typeof PLS !== 'undefined' && PLS && PLS.data) || {};
@@ -23,7 +23,7 @@ function archHome(d){
 }
 // Pure: last path segment (option labels tell sessions apart by folder).
 function archBase(p){ const s = String(p || '').replace(/[\\/]+$/, ''); return s.slice(Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\')) + 1) || s; }
-// Live sessions of every platform (metadata only; ⚠no platform allow-list — a new CLI must not need a picker change): target project p, then the Sidereus repo, then the rest; mailbox login first in each group.
+// Live sessions of every platform (metadata only; ⚠no platform allow-list — a new CLI must not need a picker change): target project p, then the Chouette repo, then the rest; mailbox login first in each group.
 // The first entry is the default recipient — the project's own session already holds that repo.
 function archCands(home, sess, p){
   const g = x => x.cwd === p ? 0 : home && x.cwd === home ? 1 : 2;
@@ -33,7 +33,7 @@ function archCands(home, sess, p){
     .sort((a, b) => a.g - b.g || (b.login ? 1 : 0) - (a.login ? 1 : 0) || a.i - b.i);
 }
 // Pure: no-home reason plus what to do; ⚠a pipx/uv install has no repo holding the pipeline and its scripts (arch_map.SIDEREUS_ROOT = '').
-function archNoHome(){ return T('The Sidereus repository location is unknown') + ' — ' + T('this needs Sidereus run from a git clone; the installed package cannot run this pipeline'); }
+function archNoHome(){ return T('The Chouette repository location is unknown') + ' — ' + T('this needs Chouette run from a git clone; the installed package cannot run this pipeline'); }
 // Why «Confirm — send» is disabled ('' = enabled).
 function archWhyOff(home, cands, cur){
   if(!home) return archNoHome();

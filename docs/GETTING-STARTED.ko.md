@@ -63,7 +63,7 @@ python3 -m sidereus stop
 처음 `start` 하면 `config.local.json` 을 만든다(있으면 덮어쓰지 않는다). `self.ids` 기본값 `<user>-sidereus` 는
 그대로 써도 된다. 세션은 몇 초 안에 나타난다. 이 기기에서 Claude Code 를 한 번도 안 돌렸다면 경고 없이
 빈 화면이 나온다. 런처 없이 띄우려면 `/usr/bin/python3 chat_server.py [--no-open] [--port N]`.
-두 번째 클론이나 다른 데이터 폴더는 `--port N` 으로 다른 포트를 써야 한다. 8799 에서는 `start` 가 «다른 Sidereus(다른 데이터 폴더)» 라며 멈춘다.
+두 번째 클론이나 다른 데이터 폴더는 `--port N` 으로 다른 포트를 써야 한다. 8799 에서는 `start` 가 «다른 Chouette(다른 데이터 폴더)» 라며 멈춘다.
 `stop --port N` 은 이 데이터 폴더에서 띄운 것만 멈춘다. `--demo` 나 다른 데이터 폴더의 뷰어는 띄운 터미널에서 Ctrl-C 로, 또는 그 데이터 폴더에서 `stop` 한다.
 
 기본 설정에서는 할당량 조회를 위해 Claude Code OAuth 토큰을 읽고(macOS 는 키체인, Windows·Linux 는
@@ -100,7 +100,7 @@ Windows 는 `schtasks /Create /SC ONLOGON` 으로 로그온 작업 `Sidereus` �
 
 ## 4. OpenTelemetry 로 세션 상태 보내기
 
-Claude Code 는 세션 상태(생각 중, 어떤 도구)를 Sidereus 로 바로 보낼 수 있다. `~/.claude/settings.json` 의
+Claude Code 는 세션 상태(생각 중, 어떤 도구)를 Chouette 로 바로 보낼 수 있다. `~/.claude/settings.json` 의
 `env` 블록에 넣는다. 포트는 뷰어 포트와 같아야 한다.
 
 ```json

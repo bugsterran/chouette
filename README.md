@@ -1,14 +1,18 @@
-# Sidereus
+# Chouette
 
 **English** · [Korean](README.ko.md)
+
+<img src="web/icon-192.png" alt="Chouette, a baby owl in a beret" width="96" align="right">
+
+*Chouette* is French for owl, and casually for «lovely». The project was called Sidereus before 0.28.0; the package, CLI command, MCP server and plugin still use the `sidereus` name.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.9, stdlib only](https://img.shields.io/badge/python-3.9%20stdlib%20only-3776AB.svg)
 ![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows-lightgrey.svg)
 
-Sidereus is a local viewer for checking the work of AI coding sessions. It runs next to the Claude Code, Codex CLI and Gemini CLI (Code Assist or a paid API key) sessions in your terminals and shows them on one screen: which ones are waiting for you, whether each run followed its pipeline, and what evidence backs each result. It also draws a module and flow map of the repo and runs security checks on it. It never starts your agents or types into your terminal. Antigravity CLI, which replaced Gemini CLI for personal Google accounts, is not supported yet.
+Chouette is a local viewer for checking the work of AI coding sessions. It runs next to the Claude Code, Codex CLI and Gemini CLI (Code Assist or a paid API key) sessions in your terminals and shows them on one screen: which ones are waiting for you, whether each run followed its pipeline, and what evidence backs each result. It also draws a module and flow map of the repo and runs security checks on it. It never starts your agents or types into your terminal. Antigravity CLI, which replaced Gemini CLI for personal Google accounts, is not supported yet.
 
-I usually have several Claude Code and Codex sessions running in different terminals and projects. I kept losing track of which one was waiting for me, and when a session reported "all tests pass" I had no quick way to check that it really ran them. I built Sidereus for that.
+I usually have several Claude Code and Codex sessions running in different terminals and projects. I kept losing track of which one was waiting for me, and when a session reported "all tests pass" I had no quick way to check that it really ran them. I built Chouette for that.
 
 ![Animated: a change-flow run lighting its stages in turn: Design, Implement, Verify, Review sends it back once, Implement and Verify again, then Review done](docs/images/hero-en.gif)
 
@@ -69,7 +73,7 @@ An agent draws the module map, and every edge is checked against the code (file,
 
 ## Scope
 
-Sidereus is meant for people who run several CLI agent sessions from a terminal, across vendors, accounts or projects; who cannot send their conversations to an outside service; and who run quality gates in pipelines. Claude Code is supported first. Codex, Gemini, Cursor CLI and Copilot CLI connect through hooks ([HOOKS.md](docs/HOOKS.md)); their tokens are counted apart from Claude's limits. pi sessions are read from their session files (session list, tokens, Timeline); «Connect» in Settings › «Diagnostics» adds pi's hooks (an extension) and the Sidereus MCP server. New mail wakes an idle pi session through that extension. Gemini's plan limits live on Google's server, so check them with `/stats`. Only CLI agents are in scope: IDEs and desktop apps (the Cursor IDE included) are not supported, and other CLIs are untested.
+Chouette is meant for people who run several CLI agent sessions from a terminal, across vendors, accounts or projects; who cannot send their conversations to an outside service; and who run quality gates in pipelines. Claude Code is supported first. Codex, Gemini, Cursor CLI and Copilot CLI connect through hooks ([HOOKS.md](docs/HOOKS.md)); their tokens are counted apart from Claude's limits. pi sessions are read from their session files (session list, tokens, Timeline); «Connect» in Settings › «Diagnostics» adds pi's hooks (an extension) and the Chouette MCP server. New mail wakes an idle pi session through that extension. Gemini's plan limits live on Google's server, so check them with `/stats`. Only CLI agents are in scope: IDEs and desktop apps (the Cursor IDE included) are not supported, and other CLIs are untested.
 
 It is probably not what you want if you use one or two agents inside an IDE, if you only use Claude Code and just want waiting sessions first (Claude Code's agent view does that), or if your team needs cloud execution or organisation-wide governance.
 
@@ -103,7 +107,7 @@ Before you install:
 - macOS is tested, Windows works with a few gaps, Linux is untested.
 - The viewer is a desktop page laid out for a 1920-pixel-wide window. It stays readable down to 900 pixels; phone screens are not supported.
 - The demo server uses about 50 MB of memory. A viewer watching real sessions uses about 250 MB (the Memory column in Activity Monitor), with a brief peak near 400 MB at startup.
-- [SECURITY.md](SECURITY.md) and [CONFIG.md](docs/CONFIG.md) describe what Sidereus reads and sends (keychain token for the quota lookup, advisory lookups, keeping the Mac awake), why other accounts on a shared Mac can reach its API, and how to turn each off.
+- [SECURITY.md](SECURITY.md) and [CONFIG.md](docs/CONFIG.md) describe what Chouette reads and sends (keychain token for the quota lookup, advisory lookups, keeping the Mac awake), why other accounts on a shared Mac can reach its API, and how to turn each off.
 
 [Getting started](docs/GETTING-STARTED.md) covers the rest: Windows setup, changing the port, manual hooks instead of the plugin, start at login, upgrading and uninstalling.
 
@@ -111,9 +115,9 @@ Before you install:
 
 Conversations from other sessions never appear on the page. Lists, timeline, cards and the MCP server carry metadata only: path, session id, model, state, counts and an agent's one-line task description. The live now line adds only the tool name, the file path of a read or edit, and a shell command's one-line description, never the command itself. This is enforced in code.
 
-The one exception is the work log. When you click a session or agent, Sidereus reads the end of that transcript and shows the recent instruction, replies, tool calls and file diffs. It does this only on click, and only for repos of sessions on this machine.
+The one exception is the work log. When you click a session or agent, Chouette reads the end of that transcript and shows the recent instruction, replies, tool calls and file diffs. It does this only on click, and only for repos of sessions on this machine.
 
-Sidereus never starts, stops or types into a session. Instructions you send go through the mailbox, and a copy stays there.
+Chouette never starts, stops or types into a session. Instructions you send go through the mailbox, and a copy stays there.
 
 ## MCP tools for agents
 
@@ -152,7 +156,7 @@ The project is shared as is, and forking is the way to change the core. Bug repo
 
 ## How this was made
 
-Most of the code and docs here were written by Claude Code sessions. I set the direction, reviewed the results and decided what shipped, watching those sessions in Sidereus itself.
+Most of the code and docs here were written by Claude Code sessions. I set the direction, reviewed the results and decided what shipped, watching those sessions in Chouette itself.
 
 ## Credits
 

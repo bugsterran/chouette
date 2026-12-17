@@ -18,7 +18,7 @@ function pltgErr(e){
   if(e && e.status === 409) return T('The file changed since the preview. Preview again.');
   if(e && e.status === 403 || /origin/i.test(m)) return T('Refused: the request did not come from the viewer page.');
   if(/symlink/i.test(m)) return T('Refused: the settings file is a symlink. Edit it by hand.');
-  if(/settings\.json not found/i.test(m)) return T('~/.claude/settings.json was not found. Sidereus does not create it.');
+  if(/settings\.json not found/i.test(m)) return T('~/.claude/settings.json was not found. Chouette does not create it.');
   if(e && e.status === 404) return T('This plugin is not installed. Reload the list.');
   return T('Not changed') + ': ' + (TE(b.err || b.error ? b : m) || m);
 }

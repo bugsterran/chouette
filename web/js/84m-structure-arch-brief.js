@@ -95,7 +95,7 @@ function archAskBody(repo, ask, sid, home, lang){   // lang = viewer LANG (previ
     + 'Language: ' + ln + ' — write all human text in brief.json (names, labels, notes, titles, roles) in ' + ln + '; ids, paths and code symbols stay as-is\n'
     + 'Format:\n' + String(a.fmt || '');
 }
-// Pure: preview of the ask request (rule 7: Sidereus composes it, so preview + confirm); '' without one. cands = owning sessions only.
+// Pure: preview of the ask request (rule 7: Chouette composes it, so preview + confirm); '' without one. cands = owning sessions only.
 function archBriefReqHtml(q, repo, home, cands, ask){
   if(!q) return '';
   const cur = cands.find(c => c.sid === q.sid) || null, why = archWhyOff(home, cands, cur);

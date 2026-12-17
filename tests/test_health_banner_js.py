@@ -33,12 +33,12 @@ class HealthBanner(unittest.TestCase):
     def test_dead_has_restart_clause(self):
         R = run("HLTH = {dead: [{thread: 'poll', exc: 'Boom', at: 1}], stale: [{key: 'k', label: 'x', at: 1}]};"
                 " buildHealth(); R.h = EL.html;")
-        self.assertIn("poll · Boom · Restart Sidereus to recover", R["h"])
+        self.assertIn("poll · Boom · Restart Chouette to recover", R["h"])
         self.assertNotIn("previous", R["h"])
 
     def test_dead_restart_clause_korean(self):
         R = run("HLTH = {dead: [{thread: 'poll', exc: 'Boom', at: 1}]}; buildHealth(); R.h = EL.html;", lang="'ko'")
-        self.assertIn("Sidereus를 재시작하면 복구됩니다", R["h"])
+        self.assertIn("Chouette를 재시작하면 복구됩니다", R["h"])
 
 
 TODO = ("const CELL = {dataset: {go: 'stale'}, onclick: null};\n"

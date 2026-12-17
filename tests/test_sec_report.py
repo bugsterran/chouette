@@ -61,7 +61,7 @@ class Render(unittest.TestCase):
         md = SR.render(_j(T_ALL[1:], []), {}, None, None, None)
         self.assertIn("No tool ran — this is not a clean result.", md)
         self.assertIn("n/a — no tool ran ok in this run", md)
-        self.assertIn("not applicable (covers the Sidereus checkout only)", md)
+        self.assertIn("not applicable (covers the Chouette checkout only)", md)
         self.assertIn("n/a — no earlier scan record", SR.render(_j(T_ALL, []), {}, None, [], []))
 
     def test_scan_pair(self):

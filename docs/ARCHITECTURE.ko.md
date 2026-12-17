@@ -8,7 +8,7 @@
 - 데이터·서버: `sidereus/<domain>.py`, 진입점은 `chat_server.py`.
 - 기능별 담당 파일: [dev/FILEMAP.md](dev/FILEMAP.md).
 
-시데레우스는 AI 코딩 세션을 보는 로컬 뷰어다. 세션과 서브에이전트가 무엇을 하는지 보여 주고, 사람이 쓴 지시를
+슈에뜨는 AI 코딩 세션을 보는 로컬 뷰어다. 세션과 서브에이전트가 무엇을 하는지 보여 주고, 사람이 쓴 지시를
 메일박스로 세션에 전달한다. 실행은 그 세션이 자기 권한으로 한다.
 규칙은 `AGENTS.md`, 함정은 `docs/dev/TRAPS.md`(`docs/dev/traps/` 목차), 모듈 순서는 `refactor/STAGE3.md` 에 있다.
 
@@ -20,7 +20,7 @@
   파일 이력(⌘K)은 파일별 편집 메타데이터(경로, 시각, 세션, 에이전트, 모델)를 7일 동안 두고, 파일 내용은 두지 않는다.
 - `127.0.0.1` 에만 묶이고 Python 3.9 표준 라이브러리(`/usr/bin/python3`)만 쓴다. 밖으로 나가는 호출은 선택 사항인
   한도 조회와 보안 점검의 `api.osv.dev` 패키지 조회뿐이다.
-- ⚠시데레우스는 세션에 입력하지 않고(pty, `tmux send-keys`, stdin 없음), 세션을 띄우거나 죽이지 않고, git 쓰기 명령을
+- ⚠슈에뜨는 세션에 입력하지 않고(pty, `tmux send-keys`, stdin 없음), 세션을 띄우거나 죽이지 않고, git 쓰기 명령을
   실행하지 않고, 스스로 보내지 않는다. 모든 전달은 미리보기와 확인을 거쳐 사람이 누른 것이다.
 
 ## 데이터 흐름
@@ -43,7 +43,7 @@ flowchart LR
 
 코드의 `HOME` 은 사용자 홈이 아니라 데이터 폴더 `~/.mailbox-mcp` 다(`DATA_DIR`, `MAILBOX_DIR` 로 바꿀 수 있다).
 `CODE_DIR` 는 저장소 루트다. 둘 다 `sidereus/config.py` 에 있다. 메일박스 프로토콜(`mailbox_*` 도구 9개, `bus.jsonl`,
-`identity.json`)은 모든 세션이 함께 쓰고, 시데레우스는 바꾸지 않는다.
+`identity.json`)은 모든 세션이 함께 쓰고, 슈에뜨는 바꾸지 않는다.
 
 ## 서버
 

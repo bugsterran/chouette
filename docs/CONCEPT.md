@@ -1,8 +1,8 @@
 # Concept
 
-**Sidereus** is named after Galileo's *Sidereus Nuncius* (1610), the "starry messenger".
+**Chouette** is named after Galileo's *Chouette Nuncius* (1610), the "starry messenger".
 Galileo watched the sky through a telescope, drew the Moon phase by phase, logged Jupiter's moons night by night, and published what he saw.
-Sidereus does the same for AI coding sessions.
+Chouette does the same for AI coding sessions.
 
 ## Synopsis
 
@@ -12,7 +12,7 @@ Nobody reads the streams; the developer looks up when something stops.
 Every tool shows a slice: a CLI its own sessions, a dashboard tokens, an app diffs. There is no one place to judge
 from, and a request that needs the developer can sit unseen.
 
-Sidereus sits beside the terminals and gives one screen to verify, judge and direct them from, by relaying instructions. It does not run the agents or take over a terminal. It checks two things:
+Chouette sits beside the terminals and gives one screen to verify, judge and direct them from, by relaying instructions. It does not run the agents or take over a terminal. It checks two things:
 
 - **the result** — did the gate pass, did a failing test turn green, did the pass hold, and can the gate catch a real defect at all;
 - **the process** — did the run follow the declared stages, with the chosen agent and model, and what is each session doing now.
@@ -27,7 +27,7 @@ It is a foundation to fork and extend, not a finished product. Use it if it fits
 
 ## Direction and what we won't build
 
-Sidereus is an observatory, not a dashboard and not an ADE.
+Chouette is an observatory, not a dashboard and not an ADE.
 
 Where it aims:
 - A verification layer for agent results: evidence per pipeline stage, and gate quality measured by seeded-defect catch rate, red checks and an unstable verdict ([PIPELINE.md](dev/PIPELINE.md#evaluation-seeds-red-check-flaky-gates)).
@@ -38,14 +38,14 @@ Shipped: the viewer opens on Overview (every live session and subagent with its 
 
 Next (planned):
 - Cursor and other hook-reporting CLIs verified on a real install.
-- Evidence export in the OpenTelemetry GenAI format, so existing observability tools can read it. Sidereus feeds those tools; it does not replace them.
+- Evidence export in the OpenTelemetry GenAI format, so existing observability tools can read it. Chouette feeds those tools; it does not replace them.
 
 Won't build: running agents, worktrees, diff→PR flows, cloud execution, team or org governance, conversation tracing.
 Other tools do these well, and each one conflicts with «metadata only, never drive the CLI».
 
 ## Three verbs
 
-| | Galileo | Sidereus |
+| | Galileo | Chouette |
 |---|---|---|
 | **Watch** | The Moon and Jupiter's moons, every night | Every session on one screen, the ones waiting on you first |
 | **Record** | Positions, with date and hour | Pipeline stage, gate, tests, commit, `file:line` evidence. "Verified by what", not "done" |
@@ -55,7 +55,7 @@ Other tools do these well, and each one conflicts with «metadata only, never dr
 
 An astronomer does not move the stars.
 
-- Sidereus never runs an agent, opens a terminal, or injects input. Sessions run in your own terminal.
+- Chouette never runs an agent, opens a terminal, or injects input. Sessions run in your own terminal.
 - Conversation content never reaches the page. It shows metadata only: path, session, model, task label.
 - It writes no git history and no files outside its config allow-list.
 
@@ -65,13 +65,13 @@ An astronomer does not move the stars.
 |---|---|---|
 | Cockpit / ADE | Agent Cockpit, Conductor, Vibe Kanban | You run agents inside it |
 | Hook dashboard | claude-code-hooks observability, agents-observe | You read events |
-| **Observatory** | **Sidereus** | Watch every agent, keep the evidence, relay your word |
+| **Observatory** | **Chouette** | Watch every agent, keep the evidence, relay your word |
 
 What sets it apart: several platforms on one sky, pipeline stages with evidence, a relay that leaves a record, and metadata only.
 
 ## Look and voice
 
-- **Mark:** the Moon as Galileo drew it in *Sidereus Nuncius*: a rough terminator, maria and a lit peak. The icon is a waxing crescent; in the app the mark shows tonight's phase, with the phase and age on hover. When the connection is lost, the lit part dims and a small red dot appears.
+- **Mark:** the Moon as Galileo drew it in *Chouette Nuncius*: a rough terminator, maria and a lit peak. The icon is a waxing crescent; in the app the mark shows tonight's phase, with the phase and age on hover. When the connection is lost, the lit part dims and a small red dot appears.
 - **Colour:** a dark night sky, with ivory for the lit Moon and slate for its night side. Keep accents restrained. Avoid AI sparkles and coral.
 - **Motion:** one thing moves, the thing that needs you. The rest stays quiet.
 - **Voice:** an observation log. State the time, what was seen, and what verified it. No hype.

@@ -449,7 +449,7 @@ def _branch_ok(cwd):
                 allowed.add(r["cwd"])
             allowed.update(r.get("repos") or [])
     except Exception as e:
-        warn_once("git-allow", "git allow-list failed ({err}) — only the Sidereus repo is allowed",
+        warn_once("git-allow", "git allow-list failed ({err}) — only the Chouette repo is allowed",
                   vars={"err": f"{type(e).__name__}: {e}"}, soft=True)
     for p in list(allowed):
         try:

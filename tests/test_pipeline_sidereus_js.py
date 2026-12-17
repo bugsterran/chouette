@@ -1,4 +1,4 @@
-"""«Pipelines» tab, Sidereus tool pipeline (web/js/48h-pipeline-sidereus.js): read-only arch-map chip on the target project
+"""«Pipelines» tab, Chouette tool pipeline (web/js/48h-pipeline-sidereus.js): read-only arch-map chip on the target project
 from state `archRun`, stages lit from the run's stage, project chip dot through plLiveProjs."""
 import json
 import os
@@ -35,16 +35,16 @@ def run(body):
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
-class PipelineSidereus(unittest.TestCase):
+class PipelineChouette(unittest.TestCase):
     def test_chip_only_with_run(self):
         r = run("const a = plAgChip(plAgRun('/t'), false); ARCHRUN = {'/t': " + json.dumps(RUN) + ", '/sidereus': " + json.dumps(RUN) + "};"
                 "console.log(JSON.stringify([a, plAgChip(plAgRun('/t'), true), plAgRun('/sidereus')]));")
         self.assertEqual(r[0], "")
         self.assertIn("data-plag", r[1])
-        self.assertIn("arch-map · Sidereus", r[1])
+        self.assertIn("arch-map · Chouette", r[1])
         self.assertIn("mvdot", r[1])
         self.assertIn(" on", r[1])
-        self.assertIsNone(r[2])            # the Sidereus repo shows its own file, not the borrowed chip
+        self.assertIsNone(r[2])            # the Chouette repo shows its own file, not the borrowed chip
 
     def test_stages_lit_and_read_only(self):
         r = run("PLS.data['/sidereus'] = " + json.dumps(DEF) + "; const b = plAgBody(" + json.dumps(RUN) + ", 1090e3);"
@@ -52,7 +52,7 @@ class PipelineSidereus(unittest.TestCase):
                 "console.log(JSON.stringify([b, c, LOADS]));")
         self.assertIn("<STEP ci=1 mod=lg>done:읽기 계획,run:모듈 그리기,wait:검증</STEP>", r[0])
         self.assertIn("2/3 단계 · 모듈 그리기 · 90s", r[0])
-        self.assertIn("시데레우스 파이프라인 — 보기 전용", r[0])
+        self.assertIn("슈에뜨 파이프라인 — 보기 전용", r[0])
         for k in ("data-plsave", "data-plrun", "data-pldel"):
             self.assertNotIn(k, r[0])
         self.assertIn("run:모듈 그리기", r[1])      # definition not loaded yet: current stage only, load asked
@@ -82,7 +82,7 @@ class PipelineSidereus(unittest.TestCase):
 
 
     def test_one_run_not_also_on_sidereus_home(self):
-        # a session with the Sidereus repo in its repos: its arch-map tag must not dot the home beside the target
+        # a session with the Chouette repo in its repos: its arch-map tag must not dot the home beside the target
         x = {"sid": "abcdef1234", "cwd": "/t", "repos": ["/t", "/sidereus"], "sub": [{"lab": "general-purpose: [pl:arch-map/모듈 그리기] t"}]}
         known = {"/t": {"n": 1, "names": ["change"]}, "/sidereus": {"n": 1, "names": ["arch-map"]}}
         r = run("function plTk(t){ return t; } ARCHRUN = {'/t': " + json.dumps(RUN) + "}; const x = " + json.dumps(x) + ", k = " + json.dumps(known) + ";"
@@ -151,7 +151,7 @@ class PipelineBorrow(unittest.TestCase):
         a, b, c = r
         self.assertEqual(a.count("data-plbor="), 2)
         self.assertIn('data-plbor="arch-map"', a)
-        self.assertIn("arch-map · Sidereus 내장", a)
+        self.assertIn("arch-map · Chouette 내장", a)
         self.assertIn("deploy · app에서", a)
         self.assertIn("mvdot", a)
         self.assertNotIn('data-plbor="old"', a)                    # listed by the server, run ended: no chip

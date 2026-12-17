@@ -2,7 +2,7 @@
 //   Name per item -> re-click focuses that window; new ones cascade 30px and wrap after 8. POPS drops closed windows.
 const POPS = {};
 function popName(pre, s){ return pre + String(s || '').replace(/[^A-Za-z0-9]/g, '_').slice(-120); }
-// ★2026-09-30 popups opened top-left on dual monitors ⇒ left/top are screen coords of the primary display, so place over the Sidereus window (same monitor), centred, cascading 30px.
+// ★2026-09-30 popups opened top-left on dual monitors ⇒ left/top are screen coords of the primary display, so place over the Chouette window (same monitor), centred, cascading 30px.
 function popFeat(w, h, n){
   const W = Math.min(screen.availWidth - 40, w), H = Math.min(screen.availHeight - 40, h);
   const x = window.screenX + Math.max(0, (window.outerWidth - W) / 2) + (n || 0) * 30;

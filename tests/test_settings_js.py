@@ -23,7 +23,7 @@ const c = {T, KE, U, softErr: () => {}, tabGet: (k, d) => d,
   document: {documentElement: {dataset: {}, style: {p: {}, setProperty(k, v){ this.p[k] = v; }, removeProperty(k){ delete this.p[k]; }}}, getElementById: () => null, querySelector: () => null},
   APOL: {preset: 'imp', group: true, kinds: {}}, apolOf: () => 'badge', unreadOnly: false,
   NTF: false, ntfOn(){ return this.NTF; }, ntfPref: () => ({visible: false}), ntfHint: () => '',
-  moonReal: () => false, SVSW: {mode: 'auto', goal: null}, SVST: {}, SVERR: '', LANG: LANG0,
+  SVSW: {mode: 'auto', goal: null}, SVST: {}, SVERR: '', LANG: LANG0,
   UIS: {getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }},
   acctList: () => [{label: 'main', primary: true}, {label: 'work'}], mainAcct: () => '', TE: r => r.err,
   tlHours: 6, TL_RSP: [['1', 'x1']], TL_EVERY: [[0, 'Manual']], tlRpSpeed: '1', tlAuto: 0, rangeLbl: h => h + 'h',
@@ -170,10 +170,10 @@ class SettingsPane(unittest.TestCase):
     def test_display_has_moved_rows(self):
         # R1: start view, moon mark, tab order, main account and reset render at the end of «Display»
         d = self.R["disp"]
-        for k in ("data-k=mpv", "data-k=mpmoon", 'data-mpt="reset"', "data-k=mpma", 'data-mpr="go"'):
+        for k in ("data-k=mpv", 'data-mpt="reset"', "data-k=mpma", 'data-mpr="go"'):
             self.assertIn(k, d)
         self.assertLess(d.index("<b>터미널 연동</b>"), d.index("<b>시작 화면</b>"))
-        self.assertGreater(d.index('data-mpr="go"'), max(d.index(k) for k in ("data-k=mpv", "data-k=mpmoon", 'data-mpt="reset"', "data-k=mpma")))
+        self.assertGreater(d.index('data-mpr="go"'), max(d.index(k) for k in ("data-k=mpv", 'data-mpt="reset"', "data-k=mpma")))
         self.assertEqual(self.R["mpv"], "token")
 
     def test_pref_pane_slim(self):

@@ -539,7 +539,7 @@ def _struct_warm_targets():
             cands.append(cwd)
             cands.extend(row.get("repos") or [])
     except Exception as e:
-        warn_once("struct-warm", "structure warm-up targets failed ({err}) — warming Sidereus only",
+        warn_once("struct-warm", "structure warm-up targets failed ({err}) — warming Chouette only",
                   soft=True, vars={"err": f"{type(e).__name__}: {e}"})
     out, seen = [], set()
     for p in cands:

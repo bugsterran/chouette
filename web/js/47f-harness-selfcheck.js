@@ -40,7 +40,7 @@ function hnSelfcheck(d){
   const head = typeof s.head === 'string' ? s.head.slice(0, 8) : '';
   const badge = !none && s.stale ? ' <em class="hnsc hnskst" title="' + esc(TV({msg: 'results from commit {h}, not the current HEAD', vars: {h: head || '?'}})) + '">' + esc(T('different commit')) + '</em>' : '';
   const sum = none ? ' <i>' + esc(T('Not run yet')) + '</i>' : ' <i>PASS ' + ok + '/' + cs.length + (s.ts ? ' · ' + esc(hnWhen(s.ts)) : '') + '</i>' + badge;
-  let body = '<div class="hntm hnskcap">' + esc(T('Replays the fixed replay set of the Sidereus repo (not the picked project): each guard must catch its case and let its control through.')) + '</div>';
+  let body = '<div class="hntm hnskcap">' + esc(T('Replays the fixed replay set of the Chouette repo (not the picked project): each guard must catch its case and let its control through.')) + '</div>';
   if(none) body += '<div class=hidnote>' + esc(T('Not run yet')) + ' — ' + esc(T('run:')) + ' <code class=hnrc>' + esc(cmd) + '</code></div>';
   else body += '<div class="hnskr hnskh"><span>' + esc(T('Situation fed')) + '</span><span>' + esc(T('Expected')) + '</span><span>' + esc(T('Actual')) + '</span><span></span></div>'
     + hnSkGroups(cs).map(g => {

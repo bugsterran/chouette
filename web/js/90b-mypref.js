@@ -387,8 +387,6 @@ function mpDispRows(){
   }).join('') + '</div>';
   return set(T('Start view'), T('The tab shown first in a newly opened tab. A refresh keeps the view that tab was on.'),
           sel('mpv', T('Start view'), [['last', T('Last tab viewed')]].concat(MP_TABS.map(k => [k, lab[k]])), mpStart(lsGet('mbStartView', ''))))
-    + set(T('Moon mark'), T('The sidebar mark runs through a full lunation every hour, or shows the real phase. Its tooltip always describes the real moon.'),
-          sel('mpmoon', T('Moon mark'), [['', T('Hourly cycle')], ['1', T('Real phase')]], moonReal() ? '1' : ''))   // 92e-moon.js
     + set(T('Tab order and visibility'), T('Reorder or hide the view tabs at the top. The timeline cannot be hidden.'), list(mpTabs(), lab, 'mpt', 'time')
           + opt('mpt', 'reset', T('default'), false), true)
     + mpMainAcctRow()
@@ -451,7 +449,6 @@ function mpActs(){
   };
   return {
     mpv: v => mpPut('mbStartView', v === 'last' ? null : mpStart(v)),
-    mpmoon: v => { mpPut('mbMoonReal', v === '1' ? '1' : null); try{ moonPaint(); }catch(e){ softErr('moonPaint', e); } },
     mpt: ord('mbTabs', MP_TABS, 'time', mpTabs, () => buildMv()),
     mpma: v => { mpPut('mbMainAcct', v || null); mpMainAcctRedraw(); },
     mps: v => { const i = v.lastIndexOf(':'); return mpSrvSet(v.slice(0, i), v.slice(i + 1) === 'reset'); },

@@ -43,7 +43,7 @@ def _servers():
 
 # A user's own `mailbox` entry (plain `uv run mailbox-mcp`) is kept by the merge, but without the launcher the server has no
 # project key: every pi login lands on identity.json["default"], so no pi session reads as logged in.
-FOREIGN_MAILBOX = "mailbox entry is not the Sidereus launcher — edit it by hand"
+FOREIGN_MAILBOX = "mailbox entry is not the Chouette launcher — edit it by hand"
 
 
 def _foreign_mailbox(ms):

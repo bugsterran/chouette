@@ -192,7 +192,7 @@ def render(j, view, prev_items, cur_items, deps):
                 out.append("- %s: %s · %s · %s" % (tag, _cell(x.get("key"), 80), _loc(x), _cell(x.get("sev"))))
     out += ["", "## Dependencies and runtimes", ""]
     if deps is None:
-        out.append("not applicable (covers the Sidereus checkout only)")
+        out.append("not applicable (covers the Chouette checkout only)")
     else:
         for lv, item, det in deps:
             out.append("- %s %s — %s" % (_cell(lv, 8), _cell(item, 120), _cell(det, 400)))

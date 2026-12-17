@@ -1,5 +1,5 @@
 // ── «To terminal» — bring a session's iTerm2 / Terminal / Ghostty tab to the front (POST /api/term/focus) ──────────
-// Sessions run in a terminal (iTerm2) with Sidereus instead of an ADE, so a card needs a one-click way back to that tab.
+// Sessions run in a terminal (iTerm2) with Chouette instead of an ADE, so a card needs a one-click way back to that tab.
 // ⚠Focus only — never type into the tab (AGENTS.md rule 7: no pty / send-keys). Anything else falls back to copying the server's `cmd`.
 // ⚠First use triggers the macOS Automation prompt; a denied prompt comes back as how 'error' with -1743 in err.
 const TERM_APPS = ['auto', 'iterm', 'apple', 'ghostty', 'orca', 'off'];

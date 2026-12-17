@@ -17,7 +17,7 @@ Object.assign(I18N.ko, {
   '«Apply» is off for this project, so its [pl:] tagged stages record no run — turn it on in Pipelines › Apply': '이 프로젝트는 «적용» 이 꺼져 있어 [pl:] 태그 단계가 실행으로 기록되지 않습니다 — 파이프라인 › 적용에서 켜세요',
   'Force delete': '강제 삭제',   // schema-breaking pipeline file (48 plBody)
   'Moves the file to the backup folder without reading it': '파일을 읽지 않고 백업 폴더로 옮깁니다',
-  'Sidereus built-in': 'Sidereus 내장',   // borrowed pipeline labels (48h plBorrowLab)
+  'Chouette built-in': 'Chouette 내장',   // borrowed pipeline labels (48h plBorrowLab)
   '{name} · from {proj}': '{name} · {proj}에서',
   'Defined in {proj} — read-only here': '{proj}에 정의됨 — 여기서는 보기 전용',
   'Sent back here {n} times': '이 단계로 {n}번 되돌아옴', 'Pass {k} of this stage — show an earlier pass': '이 단계의 {k}번째 회차 — 이전 회차 보기',   // ↺ marks (48d · 48b · 48k)

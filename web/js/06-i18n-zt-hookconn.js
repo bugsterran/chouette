@@ -2,7 +2,7 @@
 Object.assign(I18N.ko, {
   'CLI hooks': 'CLI 훅',
   'Connect': '연결',
-  'Sidereus hooks not connected': 'Sidereus 훅이 연결되지 않음',
+  'Chouette hooks not connected': 'Chouette 훅이 연결되지 않음',
   'Partly connected': '일부만 연결됨',
   'Nothing is written until Apply.': '적용을 누르기 전에는 아무것도 쓰지 않습니다.',
   'Already connected': '이미 연결됨',

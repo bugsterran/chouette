@@ -166,7 +166,7 @@ def otel_port_set(port):
         cur = env.get(OTEL_KEY) if isinstance(env, dict) else None
         m = _OTEL_RE.fullmatch(cur) if isinstance(cur, str) else None
         if not m:
-            return 400, {"ok": False, "err": "OTEL endpoint is not the local Sidereus URL — left as is"}
+            return 400, {"ok": False, "err": "OTEL endpoint is not the local Chouette URL — left as is"}
         val = m.group(1) + str(int(port)) + m.group(3)
         if val == cur:
             return 200, {"ok": True, "value": val, "changed": False}

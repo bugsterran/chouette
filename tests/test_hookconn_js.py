@@ -133,7 +133,7 @@ class HookConnNotice(unittest.TestCase):
         self.assertIn('data-hcp="cursor"', pl)
         self.assertIn('data-hcp="codex"', pl)
         self.assertNotIn("gemini", pl)
-        self.assertIn("Sidereus 훅이 연결되지 않음", pl)
+        self.assertIn("Chouette 훅이 연결되지 않음", pl)
         self.assertIn("일부만 연결됨", pl)
         self.assertIn("ailg-cu", pl)
         self.assertNotIn(">Cursor<", pl)                         # logo only, no CLI name text

@@ -2,7 +2,7 @@
 
 **English** · [Korean](CONTRIBUTING.ko.md)
 
-Sidereus is a personal tool, shared as-is. No support, no roadmap promise. The direction is the author's.
+Chouette is a personal tool, shared as-is. No support, no roadmap promise. The direction is the author's.
 
 Settings › «Preferences» and `config.local.json` cover most needs without code — see [Customising](README.md#customising) and [docs/CONFIG.md](docs/CONFIG.md).
 
@@ -61,4 +61,4 @@ PYTHON=py bash tests/run.sh
 - Loopback only; keep the Host/Origin guard on every POST. `esc()` anything put into `innerHTML`.
 - No git writes, no CLI control (pty, send-keys, spawn/kill). Git calls go through `git_argv`.
 - Standard library only; it must run offline.
-- What Sidereus never does, and each off switch: [SECURITY.md](SECURITY.md).
+- What Chouette never does, and each off switch: [SECURITY.md](SECURITY.md).

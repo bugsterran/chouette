@@ -28,7 +28,7 @@ function mcpcDropTask(name){
 // One line, at most 200 chars (same cap as a to-do label).
 function mcpcNote(v){ return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 200); }
 function mcpcPlat(p){ return p === 'codex' ? 'cx' : String(p || ''); }
-// The session's own status command (fixed text + server name). ⚠Sidereus never runs it; the session does, with its own permissions.
+// The session's own status command (fixed text + server name). ⚠Chouette never runs it; the session does, with its own permissions.
 // ⚠Command form only for a plain name: anything else could read as shell syntax in the session, so it gets the generic wording.
 function mcpcStatusCmd(plat, name){
   const p = mcpcPlat(plat);
@@ -62,7 +62,7 @@ function mcpcStepHtml(st, name){
 }
 function mcpcReconnHtml(row, srv, st){
   const S = mcpcSteps(row && row.plat, srv, st), cp = MCPC.cp === srv.name;
-  return '<div class=mcpcwhy>' + esc(T('A session cannot reconnect an MCP server by itself — a person does it in that terminal. Sidereus never touches the terminal.')) + '</div>'
+  return '<div class=mcpcwhy>' + esc(T('A session cannot reconnect an MCP server by itself — a person does it in that terminal. Chouette never touches the terminal.')) + '</div>'
     + '<ol class=mcpcsteps>' + S.steps.map(x => mcpcStepHtml(x, srv.name)).join('') + '</ol>'
     + (S.copy ? '<div class=mcpcgo><button type=button class=mcpcbtn data-mcpccp="' + esc(S.copy) + '">' + esc(cp ? T('Copied') : T('Copy') + ' ' + S.copy) + '</button></div>' : '');
 }

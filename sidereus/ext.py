@@ -529,7 +529,7 @@ def ext_hook_check(now=None):
                 miss = ", ".join(c["gaps"])
                 # The doc reference is a fixed per-platform phrase, so it is part of the template (Korean via I18N.ko).
                 warn_once("hooks:" + plat,
-                          "Sidereus hooks are missing from {name} settings ({miss}) — re-merge them per " + mod.HOOK_DOC_EN,
+                          "Chouette hooks are missing from {name} settings ({miss}) — re-merge them per " + mod.HOOK_DOC_EN,
                           vars={"name": mod.NAME, "miss": miss})
         if c["gaps"]:
             out[plat] = list(c["gaps"])

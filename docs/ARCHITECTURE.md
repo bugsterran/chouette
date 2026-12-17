@@ -8,7 +8,7 @@ Where to change things:
 - Data and server: `sidereus/<domain>.py`; the entry point is `chat_server.py`.
 - Which file owns which feature: [dev/FILEMAP.md](dev/FILEMAP.md).
 
-Sidereus is a local viewer for AI coding sessions. It shows what each session and subagent is doing and relays a
+Chouette is a local viewer for AI coding sessions. It shows what each session and subagent is doing and relays a
 person's instructions to a session through the mailbox; the session runs them with its own permissions.
 Rules: `AGENTS.md`. Traps: `docs/dev/TRAPS.md` (index of `docs/dev/traps/`). Module order: `refactor/STAGE3.md`.
 
@@ -21,7 +21,7 @@ Constraints that shape the design:
   file contents.
 - `127.0.0.1` only, Python 3.9 stdlib (`/usr/bin/python3`), no packages. Outbound calls: the optional
   quota lookup and the security checks' package lookups at `api.osv.dev`.
-- ⚠Sidereus never types into a session (no pty, `tmux send-keys`, stdin), never spawns or kills one, never runs git
+- ⚠Chouette never types into a session (no pty, `tmux send-keys`, stdin), never spawns or kills one, never runs git
   write commands, and never sends on its own: every relay is a click after a preview and a confirm.
 
 ## Data flow
@@ -44,7 +44,7 @@ flowchart LR
 
 `HOME` in the code is the data folder `~/.mailbox-mcp` (`DATA_DIR`, overridable with `MAILBOX_DIR`), not the user's
 home. `CODE_DIR` is the repo root. Both are in `sidereus/config.py`. The mailbox protocol (nine `mailbox_*` tools,
-`bus.jsonl`, `identity.json`) is shared with every session and Sidereus does not change it.
+`bus.jsonl`, `identity.json`) is shared with every session and Chouette does not change it.
 
 ## Server
 

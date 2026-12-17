@@ -130,7 +130,7 @@ function cfgPaneDisp(){
     + set(T('Terminal integration'), T('Auto = detected per session') + ' · ' + T('The «Terminal» button brings the session tab to the front; if it cannot, it copies a command.'),
           seg(T('Terminal integration'), [['auto',T('Auto')],['iterm','iTerm2'],['apple','Terminal.app'],['ghostty','Ghostty'],['orca','Orca'],['off',T('Off', 'state')]]
         .map(x => opt('termapp', x[0], x[1], TERM_APP === x[0])).join('')))   // ⚠not data-term: 88d-term.js's capture listener takes every [data-term] as a session jump
-    + (typeof mpDispRows === 'function' ? mpDispRows() : '');   // start view · moon · tabs · main account · reset (90b-mypref.js), last so the rows above keep their place
+    + (typeof mpDispRows === 'function' ? mpDispRows() : '');   // start view · tabs · main account · reset (90b-mypref.js), last so the rows above keep their place
 }
 function cfgPaneAl(){
   const opt = cfgOpt, set = cfgSet, seg = cfgSeg;

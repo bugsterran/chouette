@@ -1,7 +1,7 @@
 // ── Review queue: per-session review drawer (#rvpop) + mailbox relay preview (#rvq) ───────────────────────
 //   Source: /api/state.review {n, rows:[{sid,cwd,root,branch,nf,add,del,done,since}]} (sidereus/review.py) — metadata only.
 //   ★A human relay is within the rules (relaying is not direct control):
-//     Sidereus only relays a human's words into the session's mailbox — always a preview of the exact body, sent on explicit confirm.
+//     Chouette only relays a human's words into the session's mailbox — always a preview of the exact body, sent on explicit confirm.
 //   ⚠Never auto-send; recipient must be an identity-confirmed mailbox id (same rule as 36-wkcompose.js / sidereus/bus.py dm_send).
 var REVIEW = null;   // ⚠var, not let: buildTodo (25) may read it before this file runs. Fed by poll from s.review.
 let RV = {cwd: '', sid: '', files: null, done: false, err: '', rk: '', opener: null};

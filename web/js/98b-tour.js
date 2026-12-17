@@ -1,7 +1,7 @@
 // First-visit coach-mark tour (six steps over the live screen). Pipeline steps are the centrepiece (accent badge, richer bubble).
 //   ⚠Never scrolls (no scrollIntoView/scrollTo): a target outside the viewport counts as missing and the step is centred.
 //   ⚠Next and Back both switch to the step's tab; the tab open before the tour is restored on finish/skip.
-//   ⚠Commands are copy-only — Sidereus never spawns a process (AGENTS.md rule 7).
+//   ⚠Commands are copy-only — Chouette never spawns a process (AGENTS.md rule 7).
 // Pipelines lead (first screen); Timeline comes last as the evidence view.
 const TOUR_STEPS = [
   {id: 'pl-what',  feat: 'pipeline', pl: 1},
@@ -61,7 +61,7 @@ function tourStepper(){
 function tourCmdHtml(cmds){
   return cmds.map((c, i) => '<div class=tourcmd><code>' + esc(c) + '</code><button type=button data-tourcp="' + i + '">' + esc(T('Copy')) + '</button></div>').join('');
 }
-// Bubble body for one plan entry {id, mode, demo}; dir = Sidereus code folder (state.codeDir) for the plugin line.
+// Bubble body for one plan entry {id, mode, demo}; dir = Chouette code folder (state.codeDir) for the plugin line.
 function tourBody(p, dir){
   const P = s => '<p>' + esc(T(s)) + '</p>';
   const demo = [demoCmd(dir) + ' --open'];
@@ -86,7 +86,7 @@ function tourBody(p, dir){
   if(p.id === 'arch') return {t: 'Structure › Architecture', h: P('Architecture — a module diagram drawn by an agent; only edges that pass the evidence check remain')
     + P('The «Security issues N ↗» button in this row opens the security check results')};   // the only way into the security checks from this view
   return {t: 'You are set', cmds: tourPluginLines(dir),
-    h: P('If you use Claude Code, these two lines install the Sidereus plugin (mailbox relay · pipeline stage marks · MCP that reads sessions and writes only To-do labels).')};
+    h: P('If you use Claude Code, these two lines install the Chouette plugin (mailbox relay · pipeline stage marks · MCP that reads sessions and writes only To-do labels).')};
 }
 function tourHas(sel){ return !!tourRect(sel); }
 // Under 1000px the list is a dot rail (48j plNowFolded), so step 'pl-live' describes the dots instead.

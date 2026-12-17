@@ -8,8 +8,8 @@ Object.assign(I18N.ko, {
   'The diagram is older than the code — a new one is built from the latest commit.': '구조도가 지금 코드보다 오래되었습니다 — 다시 만들면 최신 커밋 기준이 됩니다.',
   'No edge passed the check.': '검증을 통과한 연결이 없습니다.', 'Click for evidence · click evidence for code': '누르면 근거 · 근거를 누르면 코드',
   'Evidence is inferred, not a direct reference': '근거가 직접 호출이 아니라 추정입니다',
-  'The Sidereus repository location is unknown': '시데레우스 저장소 위치를 모릅니다',
-  'this needs Sidereus run from a git clone; the installed package cannot run this pipeline': 'git clone 으로 받은 Sidereus 에서 실행해야 합니다. 설치 패키지로는 이 파이프라인을 돌릴 수 없습니다',
+  'The Chouette repository location is unknown': '슈에뜨 저장소 위치를 모릅니다',
+  'this needs Chouette run from a git clone; the installed package cannot run this pipeline': 'git clone 으로 받은 Chouette 에서 실행해야 합니다. 설치 패키지로는 이 파이프라인을 돌릴 수 없습니다',
   'Asks a live session to draw the map; you see the message before it is sent': '열린 세션에 지도를 그려 달라고 요청합니다. 보내기 전에 보낼 내용을 먼저 보여 줍니다',
   'No live session': '열린 세션이 없습니다',
   'That session is not logged in to the mailbox': '메일박스에 로그인하지 않은 세션입니다',
@@ -17,5 +17,5 @@ Object.assign(I18N.ko, {
   'Click a module to see only its edges': '모듈을 누르면 그 모듈의 연결만 봅니다', 'Click again to open the code': '다시 누르면 코드 열기',
   'All edges': '모든 연결', '{n} indirect edges hidden — click a module for all': '간접 연결 {n}개 생략 — 모듈을 누르면 전부',
   'Analysis requested': '분석 요청됨', 'Analysing': '분석 중', '{p} architecture diagram ready': '{p} 아키텍처 구조도 완성', 'Architecture diagram ready': '아키텍처 구조도 완성',
-  'Stage {n}/{m}': '{n}/{m} 단계', 'Sidereus pipeline — read-only': '시데레우스 파이프라인 — 보기 전용', 'A diagram run is in progress for this project — session {s}': '이 프로젝트의 구조도 생성이 진행 중입니다 — 세션 {s}',
+  'Stage {n}/{m}': '{n}/{m} 단계', 'Chouette pipeline — read-only': '슈에뜨 파이프라인 — 보기 전용', 'A diagram run is in progress for this project — session {s}': '이 프로젝트의 구조도 생성이 진행 중입니다 — 세션 {s}',
 });

@@ -9,7 +9,7 @@ another CLI's state so its sessions appear next to Claude's. See also [CONFIG](C
 Every hook is standalone stdlib Python 3.9 and follows two rules:
 
 - ⚠Never trap a session: any error, timeout or budget overrun exits 0 with empty stdout.
-- ⚠Metadata only. The one exception is a Sidereus relay.
+- ⚠Metadata only. The one exception is a Chouette relay.
 
 ## Claude Code hooks
 
@@ -60,13 +60,13 @@ and senders (`bob(DM)`, or `bob(<room> r1)` with the Korean word for "room").
   confirmed cursor and clears `pending`.
 
 It also records the main session's context window from Stop's `context_window_size`: `ctxwin/<session_id>.json` =
-`{sid, w, t}`. Sidereus uses it as the session's window; without a record it keeps its own estimate.
+`{sid, w, t}`. Chouette uses it as the session's window; without a record it keeps its own estimate.
 
 - ⚠Metadata only: session id, window size and time. Never message text, tool input or model.
 - Main session only (a subagent Stop is skipped). A size outside 100K–10M is ignored. An unchanged size is not rewritten.
 - It runs before the id check, so sessions without a mailbox id are recorded too.
 
-A relay is a bus row with `kind:"relay"` and `idSrc:"viewer"`: an instruction a person sent from Sidereus. It is
+A relay is a bus row with `kind:"relay"` and `idSrc:"viewer"`: an instruction a person sent from Chouette. It is
 delivered with its body.
 
 | Check | Rule |
@@ -255,7 +255,7 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 
 ### perm_mark.py
 
-Writes `permwait/<session_id>.json` (`sid`, time) when Claude Code shows a permission prompt or an MCP elicitation dialog; Sidereus shows «waiting for approval» while
+Writes `permwait/<session_id>.json` (`sid`, time) when Claude Code shows a permission prompt or an MCP elicitation dialog; Chouette shows «waiting for approval» while
 it is newer than the session's last transcript activity. The plugin and `setup-claude` register only `Notification`
 (`permission_prompt|elicitation_dialog`). ⚠Claude Code sends the notification about 6 s after the dialog opens (none if
 answered sooner). The script also accepts `PermissionRequest`, which fires as the dialog opens, if you register it by hand.
@@ -274,7 +274,7 @@ Writes `nowmark/<session_id>.json` (main) or `nowmark/<session_id>.<agent_id>.js
 Parallel calls of one message share the record: `o` keeps their open ids (at most 16). Each Post/Failure removes its id
 (an id not in `o` is ignored); the last one adds `t1` and `ok` (`0` if any call in the batch failed). A call denied
 by another hook gets no Post: when a Post leaves ids open, any open id whose `tool_result` is already in the session
-(or subagent) transcript is dropped too, so it cannot hold the next batch open. Sidereus
+(or subagent) transcript is dropped too, so it cannot hold the next batch open. Chouette
 shows it as the row's «now» line: action, target and elapsed time while open, result and age once closed.
 
 | Tool | `g` |
@@ -314,14 +314,14 @@ Claude Code runs every hook on an event; outputs are combined and a `deny` from 
 
 **Reporting a conflict.** Attach to the issue: the `/plugin` installed list; the `hooks` block of `~/.claude/settings.json`
 and of the project `.claude/settings.json` (event, matcher and command only, no `env` values or secrets; redact tokens and paths inside hook commands); the Claude Code
-version (`claude --version`); the Sidereus commit (`git rev-parse --short HEAD`).
+version (`claude --version`); the Chouette commit (`git rev-parse --short HEAD`).
 
 ## Diagnostics (Settings)
 
 <details><summary>What it shows and how «silent» is judged</summary>
 
 Settings › «Diagnostics» (`GET /api/diag`, feature `diag`) reads every account's settings, installed plugins and known
-projects, and shows: hooks on the same event as a Sidereus hook (source plugin/user/project, name, account, matcher,
+projects, and shows: hooks on the same event as a Chouette hook (source plugin/user/project, name, account, matcher,
 script basename) · plugin hooks whose output Claude Code does not read · installed plugin versions · projects where
 `CLAUDE.md` hides `AGENTS.md` (both exist, and `CLAUDE.md` neither links to `AGENTS.md` nor has `@AGENTS.md` in its first 4 KB).
 It is read-only and fixes nothing.
@@ -382,12 +382,12 @@ A `--url`/`SIDEREUS_HOOK_URL` whose scheme is not `http` or `https` is refused (
 
 ### Automatic connect
 
-Settings › «Diagnostics» › «CLI hooks» and the first screen show one line per installed CLI that lacks the Sidereus
+Settings › «Diagnostics» › «CLI hooks» and the first screen show one line per installed CLI that lacks the Chouette
 hooks; nothing shows when every entry is present. «Later» hides it per CLI.
 
 - Detected: Cursor (`cursor-agent`, or `agent` when `~/.cursor` exists) → `~/.cursor/hooks.json` · Codex (`codex`) →
   `$CODEX_HOME/hooks.json` · Gemini (`gemini`) → its `settings.json` · Copilot (`copilot`) →
-  `$COPILOT_HOME/hooks/sidereus.json` (default `~/.copilot`; a Sidereus-owned file, created if missing). Installed = on `PATH` or the config folder exists.
+  `$COPILOT_HOME/hooks/sidereus.json` (default `~/.copilot`; a Chouette-owned file, created if missing). Installed = on `PATH` or the config folder exists.
 - «Connect» shows a diff, writes only after confirm, and adds only the missing entries of the example file
   (`<PYTHON>` and `<MAILBOX_CODE_DIR>` filled in). Your hook entries are kept in order (the `hooks` value is re-serialised, so its formatting may change); every other
   top-level key stays byte for byte. Codex and
@@ -562,23 +562,23 @@ servers to `<agent dir>/mcp.json` (mailbox through `gemini_mailbox_mcp.sh pi`; n
     `pi:<cwd>` id is used even then (a Claude session on that id wakes on the same mail).
   - ⚠The installed `sidereus.ts` is a rendered copy: it updates only through Settings › «Diagnostics» › «Connect»,
     then restart pi or run `/reload`.
-- Every event carries the extension's version (`rev`). When a running session's `rev` differs from the one Sidereus
+- Every event carries the extension's version (`rev`). When a running session's `rev` differs from the one Chouette
   ships, or is missing (an older extension), its row shows an "Old extension" chip. The tooltip says what to do: run
   `/reload` in pi when the installed file is already current, otherwise Connect in Settings › Diagnostics first.
-  The chip is display only; Sidereus never reinstalls the extension or reloads pi.
+  The chip is display only; Chouette never reinstalls the extension or reloads pi.
 - Every hook-script call has a 5 s timeout (the mail waiter has none) and never throws; a missing Python only drops that event.
 
 #### Migrating a Claude Code setup
 
 Template: [migrate-pi.json](examples/pipelines/migrate-pi.json) (untested). Copy it to `<project>/.claude/pipelines/`
-and run it from Claude Code: Inventory, Map, Convert, Verify, Report. The session does the work; Sidereus lights the stages.
+and run it from Claude Code: Inventory, Map, Convert, Verify, Report. The session does the work; Chouette lights the stages.
 
 - Claude files stay the source. pi gets symlinks (`.claude/skills` -> `.agents/skills`) or copies made by a script in
   the repo (`.pi/agents/*.md`, gitignored). ⚠Never hand-edit two copies.
 - pi loads one context file per directory: `AGENTS.md` wins over `CLAUDE.md` in the same folder.
 - Project `.agents/skills`, `.pi/prompts` and `.pi/mcp.json` load only after project trust.
 - Agents need pi's example subagent extension in `~/.pi/agent/extensions/subagent/`, called with `agentScope: "both"`.
-- Sidereus hooks come from «Connect» above; only project-specific hooks need porting to a pi extension.
+- Chouette hooks come from «Connect» above; only project-specific hooks need porting to a pi extension.
 - Not mapped: pipeline stage tags. The pi subagent tool has no description field, so `[pl:]` cannot ride on it.
 - Run `/reload` in pi after an extension install; a session started before it does not load it.
 

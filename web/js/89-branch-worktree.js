@@ -22,7 +22,7 @@ function brSessTid(x){
   const dup = (SESS || []).filter(s => s && s.cwd === x.cwd && !extTid(s)).length > 1;   // ⚠Claude rows only — a Gemini row is not a sibling
   return 'sess:' + x.cwd + (dup && x.sid ? '|' + x.sid : '');
 }
-// ── Remote freshness (server: sidereus/git.py remote_info). Sidereus never fetches — it only says how old the remote refs are.
+// ── Remote freshness (server: sidereus/git.py remote_info). Chouette never fetches — it only says how old the remote refs are.
 // '' = fresh or no remote; else the tooltip for muted remote ahead/behind (threshold BR.fetchStaleH, default 24h).
 function brFetchStale(){
   const rs = (BR && BR.remote) || [];
@@ -40,7 +40,7 @@ function brFetchNote(){
   const cmd = 'git -C ' + (/^[\w@%+=:,./-]+$/.test(brRepo || '') ? brRepo : "'" + String(brRepo || '').replace(/'/g, "'\\''") + "'") + ' fetch';
   return ' · <span class="brfr' + (st ? ' brfro' : '') + '" title="' + esc(tip + (st ? '\n' + st : '')) + '">' + esc(T('remote')) + ' '
     + esc(rs.map(r => r.name).join(', ')) + ' · ' + esc(at ? T('last fetch') + ' ' + agoAt(at) : T('never fetched')) + '</span>'
-    + ' <button class=brfc data-fcp="' + esc(cmd) + '" title="' + esc(T('Copy the fetch command (Sidereus does not fetch)')) + '">' + esc(T('fetch cmd')) + '</button>';
+    + ' <button class=brfc data-fcp="' + esc(cmd) + '" title="' + esc(T('Copy the fetch command (Chouette does not fetch)')) + '">' + esc(T('fetch cmd')) + '</button>';
 }
 // Upstream ahead/behind is remote-based -> muted when the fetch is stale. ⚠Worktree ↑↓ vs base (brWtMeta) is local refs — stays normal.
 function brSgHtml(b){
@@ -62,7 +62,7 @@ function brWsRow(x){
     + (x.git ? '<u>' + esc(x.git) + '</u>' : '')
     + '<em>' + esc(AGO(ago(x.ageSec || 0))) + '</em></div>';
 }
-// ── Sidereus's own layer on each work unit: attention, 5h quota share, health (server: sidereus/git.py wt_signals).
+// ── Chouette's own layer on each work unit: attention, 5h quota share, health (server: sidereus/git.py wt_signals).
 function brWtSig(w){ return ((BR && BR.wtSig) || {})[w.path] || null; }
 // Top attention row among this worktree's sessions (any state); list-only kinds never show, same as the strip.
 function brWtAttn(path){
@@ -100,7 +100,7 @@ function brWtMeta(w, ss){
     if(s.ahead || s.behind) bits.push('<span title="' + esc(T('Commits ahead/behind the base branch (local refs, no fetch)') + ' · ' + s.base) + '">'
       + esc(T('base')) + ' ' + esc(s.base) + (s.ahead ? ' ↑' + s.ahead : '') + (s.behind ? ' ↓' + s.behind : '') + '</span>');
     // git-flow PR target by branch type (server wt_base): feature/bugfix -> develop, release/hotfix -> master + develop.
-    if(s.pr && s.pr.length) bits.push('<span class=brwpr title="' + esc(T('PR target by git-flow rules (Sidereus does not open PRs)')) + '">'
+    if(s.pr && s.pr.length) bits.push('<span class=brwpr title="' + esc(T('PR target by git-flow rules (Chouette does not open PRs)')) + '">'
       + esc(T('PR to')) + ': ' + esc(s.pr.join(' · ')) + '</span>');
     if(s.last) bits.push('<span>' + esc(T('last commit')) + ' ' + esc(agoAt(s.last)) + '</span>');
     const sd = (BR && BR.wtStaleDays) || 7;
@@ -365,7 +365,7 @@ document.addEventListener('keydown', e => {
   if(brDet) return brClose();
   brWu = ''; brWuF = null; brPanPaint();
 });
-// ── Parallel work (docs/PARALLEL-WORK.md): copy-only commands. ⛔Sidereus never runs them — no endpoint, no POST.
+// ── Parallel work (docs/PARALLEL-WORK.md): copy-only commands. ⛔Chouette never runs them — no endpoint, no POST.
 let brPw = null;                        // null = form closed; {name, type, focus} while open (type 'w' = claude -w)
 const BR_PW_RE = /^[a-z0-9._-]+$/;
 const BR_PW_TYPES = ['feature', 'bugfix', 'release', 'hotfix'];
@@ -478,7 +478,7 @@ function brPwWire(){
 // Cleanup command for a worktree card with no live session. ⚠Never --force: git refuses a dirty worktree, which is the point.
 function brWrmHtml(w){
   const s = brWtSig(w) || {}, cmd = 'git -C ' + brQ(brPwMain()) + ' worktree remove ' + brQ(w.path);
-  return '<button class="brfc brwrm" data-wrm="' + esc(cmd) + '" title="' + esc(cmd + '\n' + T('Copy only — Sidereus does not run it')) + '">'
+  return '<button class="brfc brwrm" data-wrm="' + esc(cmd) + '" title="' + esc(cmd + '\n' + T('Copy only — Chouette does not run it')) + '">'
     + esc(T('Cleanup cmd')) + '</button>'
     + (s.dirty ? '<span class=brwrw>' + esc(T('{n} uncommitted — removing loses them').replace('{n}', s.dirty)) + '</span>' : '');
 }

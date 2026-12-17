@@ -2,7 +2,7 @@
 
 **English** · [Korean](SECURITY.ko.md)
 
-Sidereus is a local monitor plus a control relay. Everything it does, and how to turn each part off.
+Chouette is a local monitor plus a control relay. Everything it does, and how to turn each part off.
 
 ## Model
 
@@ -43,9 +43,9 @@ Settings go in `config.local.json` ([docs/CONFIG.md](docs/CONFIG.md)); restart t
 
 ## Security tools
 
-`scripts/arch_checks.py --category security` uses these scanners when they are installed. Settings > Diagnostics > «Security tools» shows which ones are found on `PATH` and their version, read from the install's files; Sidereus never runs or installs them. «Copy» only puts the command on the clipboard.
+`scripts/arch_checks.py --category security` uses these scanners when they are installed. Settings > Diagnostics > «Security tools» shows which ones are found on `PATH` and their version, read from the install's files; Chouette never runs or installs them. «Copy» only puts the command on the clipboard.
 
-Each run writes one Markdown report, `arch/<key>/security-report-YYYYMMDD-HHMM.md` under `~/.mailbox-mcp` (the newest 10 are kept): each scanner's status (ok, skipped — offline, missing, failed) and counts, findings as rule id · `file:line` · severity (+ package), triage state, what is new or gone since the previous scan, and — only when the target is this Sidereus checkout — the dependency and runtime audit (`scripts/deps_audit.py`; `--dev` adds Node, Chrome and browser drivers). The report never holds tool messages, secret values or AI review text.
+Each run writes one Markdown report, `arch/<key>/security-report-YYYYMMDD-HHMM.md` under `~/.mailbox-mcp` (the newest 10 are kept): each scanner's status (ok, skipped — offline, missing, failed) and counts, findings as rule id · `file:line` · severity (+ package), triage state, what is new or gone since the previous scan, and — only when the target is this Chouette checkout — the dependency and runtime audit (`scripts/deps_audit.py`; `--dev` adds Node, Chrome and browser drivers). The report never holds tool messages, secret values or AI review text.
 
 | Tool | What it catches | Install (macOS · Windows) | Needs network? |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Each run writes one Markdown report, `arch/<key>/security-report-YYYYMMDD-HHMM.m
 
 - By default trivy only checks Dockerfiles (`trivy config`). Base images are scanned only with `--images`, or with «Include images» ticked in the run-request preview.
 - `--images` scans each Dockerfile `FROM` image and each compose `image:` — the local Docker daemon first, then the registry. Results are grouped per base image: fixable high/critical CVEs (⇒ replace the base image) and «waiting» ones with no fix yet. A CVE shared by several images is listed once with its image count.
-- Private registries use your own `docker login`; trivy reads it. Sidereus never asks for, reads or stores credentials, never builds images and never starts containers. A failed login or a missing image is a «failed» row with the reason, never a clean result.
+- Private registries use your own `docker login`; trivy reads it. Chouette never asks for, reads or stores credentials, never builds images and never starts containers. A failed login or a missing image is a «failed» row with the reason, never a clean result.
 - Behind a firewall, point trivy at a mirror with `TRIVY_DB_REPOSITORY` / `TRIVY_CHECKS_BUNDLE_REPOSITORY`; the runner passes your environment through.
 
 ## Reporting a problem

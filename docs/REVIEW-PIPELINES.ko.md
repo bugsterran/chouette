@@ -61,7 +61,7 @@
 | 짧고 범위가 좁은 규칙 파일 | `rules` 가 CLI 고유의 규칙 파일을 가리킨다. 긴 절차는 `skill` 로 |
 | 다시 돌릴 때는 새 지적만 | Find `task`: "되돌아온 뒤에는 수정 diff 만 리뷰" |
 | 라운드 상한 | Gate `onFail.max`(템플릿은 1). 실행 전체 상한은 `guards.maxLoopBacks`(Claude Code 만) |
-| 결과 측정 | Verify 대장(id, rule, verdict)과 `after`. Sidereus 는 실행마다 단계·되돌림 횟수·시간을 기록한다 |
+| 결과 측정 | Verify 대장(id, rule, verdict)과 `after`. Chouette 는 실행마다 단계·되돌림 횟수·시간을 기록한다 |
 | LLM 으로 단계 채점 | 단계 `judge`(루브릭 + `sidereus-judge` 에이전트): 읽기만 하는 두 번의 판정이 «평가» 에 «LLM 판정» 점수와 일치를 낸다. 실행을 막지 않는다 |
 
 `use` 는 세션마다 파이프라인 목록에서 보는 한 줄이다. 목적은 여기에 적는다.
@@ -78,7 +78,7 @@
 |---|---|---|---|
 | 리뷰어가 읽는 규칙 파일 | `REVIEW.md` 또는 `.claude/review-guide.md`, 그리고 `AGENTS.md`/`CLAUDE.md` | `AGENTS.md` 의 «Code Review Rules» 절 | `.gemini/styleguide.md` + `.gemini/config.yaml` |
 | 단계 실행 방식 | Agent 도구 서브에이전트, 설명에 `[pl:<name>/<stage>]` 태그. Find 는 한 메시지에서 서브에이전트 둘 | 한 세션이 단계를 차례로 돈다. 단계는 셸 명령 `echo "[pl:<name>/<stage>]"` 로 시작하고 `[pl-end:<name>/<stage>]`(또는 `…\|fail]`)로 끝낸다 | Codex 와 같은 셸 마커 |
-| Sidereus 지원 | 단계 표시, 순서·agent·model 확인(`pl_mark.py`, `pl_flow.py`), 커밋 전 `guards`. 다른 모델 계열로 돈 단계 에이전트에는 주황 «≠» 표시(표시만) | 마커와 다음 단계 안내(`pl_mark.py` / `pl_flow.py --platform codex`). guards 없음. ⚠훅 입력 형식은 실제 CLI 로 확인하지 않았다 | 마커와 안내(`--platform gemini`). guards 없음. ⚠입력 형식은 실제 CLI 로 확인하지 않았다 |
+| Chouette 지원 | 단계 표시, 순서·agent·model 확인(`pl_mark.py`, `pl_flow.py`), 커밋 전 `guards`. 다른 모델 계열로 돈 단계 에이전트에는 주황 «≠» 표시(표시만) | 마커와 다음 단계 안내(`pl_mark.py` / `pl_flow.py --platform codex`). guards 없음. ⚠훅 입력 형식은 실제 CLI 로 확인하지 않았다 | 마커와 안내(`--platform gemini`). guards 없음. ⚠입력 형식은 실제 CLI 로 확인하지 않았다 |
 | 템플릿 | 이 저장소의 리뷰(`sidereus-change`, 여기는 «설계» 와 «리뷰-찾기» 도 판정)와 같은 단계 | CLI 에서 미검증 | CLI 에서 미검증 |
 
 - `model` 은 `inherit|opus|sonnet|haiku` 만 받는다. Codex·Gemini 템플릿은 `inherit` 이라 CLI 자체 모델을 쓴다.

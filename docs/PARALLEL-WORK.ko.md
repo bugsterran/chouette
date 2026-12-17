@@ -3,17 +3,17 @@
 [English](PARALLEL-WORK.md) · **한국어**
 
 브랜치 탭은 여러 브랜치를 worktree 와 세션 하나씩으로 동시에 돌리는 명령을 만들어 준다.
-시데레우스는 명령을 클립보드에 복사만 하고, 실행은 터미널에서 직접 한다.
+슈에뜨는 명령을 클립보드에 복사만 하고, 실행은 터미널에서 직접 한다.
 
 ## 원칙
 
-- 시데레우스는 셸·git·세션을 직접 돌리지 않는다. 세션은 Claude Code 가 띄우고(`claude -w <이름> --tmux` 가 worktree 생성, 세션 시작, tmux/iTerm2 창까지 한다) 시데레우스는 지켜본다.
+- 슈에뜨는 셸·git·세션을 직접 돌리지 않는다. 세션은 Claude Code 가 띄우고(`claude -w <이름> --tmux` 가 worktree 생성, 세션 시작, tmux/iTerm2 창까지 한다) 슈에뜨는 지켜본다.
 - ⚠ 페이지에서 프로세스를 띄우는 엔드포인트는 두지 않는다. Host·Origin 검사가 있어도 로컬 HTTP 가 원격 코드 실행 경로가 된다.
 - ⚠ checkout·merge·rebase·push 는 넣지 않는다. 돌고 있는 에이전트의 작업 폴더를 바꿔 버린다. 터미널이나 Claude 로 한다.
 
 ## 순서
 
-| 단계 | 내가 하는 일 | 시데레우스 |
+| 단계 | 내가 하는 일 | 슈에뜨 |
 |---|---|---|
 | 시작 | «＋ 병렬 작업» 에 이름을 넣고 명령을 터미널에 붙여 넣는다 | `git worktree add … && claude`(아래 참고) 또는 `claude -w <이름> --tmux` |
 | 진행 | 창마다 일을 시킨다 | worktree 카드(세션, 5시간 점유, 미커밋, 앞섬/뒤짐), 주의 목록, «충돌 위험» |
@@ -55,7 +55,7 @@ git -C '<repo>' worktree add '<repo>.wt/<type>-<name>' -b '<branch>' '<base>' &&
 | 작업마다 worktree 자동 생성, 에이전트 선택 UI | Orca(stablyai/orca)·Conductor 가 하는 일 |
 | 커밋 검색, blame, 브랜치 비교 | GitKraken 과 터미널이 한다 |
 
-시데레우스가 더하는 것은 세션을 어떻게 띄웠든(`claude -w`, Orca, 직접 만든 worktree) 가로질러 보는 화면이다.
+슈에뜨가 더하는 것은 세션을 어떻게 띄웠든(`claude -w`, Orca, 직접 만든 worktree) 가로질러 보는 화면이다.
 worktree 별 할당량 점유, 나를 필요로 하는 세션, 세션 간 충돌 경고, 공용 메일박스.
 
 코드: `web/js/89-branch-worktree.js`(`brPw*`, `brWrmHtml`, `brWtHtml`, `brWtMeta`), `sidereus/git_wt.py` `wt_signals`.

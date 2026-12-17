@@ -136,7 +136,7 @@ class ReportRun(unittest.TestCase):
         self.assertEqual((rc, len(names)), (0, 1))
         self.assertIn(" · report %s · deps n/a" % names[0], line)
         md = SR.read_text(kdir, names[0])
-        self.assertIn("not applicable (covers the Sidereus checkout only)", md)
+        self.assertIn("not applicable (covers the Chouette checkout only)", md)
         self.assertIn("| bandit | ok |", md)
         self.assertIn("n/a — no earlier scan record", md)
         self.assertNotIn("PLANTED-MESSAGE", md)

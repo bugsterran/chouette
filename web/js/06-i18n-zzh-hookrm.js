@@ -6,7 +6,7 @@ Object.assign(I18N.ko, {
   'How to turn off': '끄는 방법',
   'Plugin hook': '플러그인 훅',
   'Plugin': '플러그인',
-  'This hook comes from a plugin. Sidereus never writes plugin files; turn the plugin off inside Claude Code:': '이 훅은 플러그인에서 옵니다. Sidereus 는 플러그인 파일을 쓰지 않습니다. Claude Code 안에서 플러그인을 끄세요:',
+  'This hook comes from a plugin. Chouette never writes plugin files; turn the plugin off inside Claude Code:': '이 훅은 플러그인에서 옵니다. Chouette 는 플러그인 파일을 쓰지 않습니다. Claude Code 안에서 플러그인을 끄세요:',
   'Matcher': '매처',
   'Preview again': '다시 미리보기',
   'Not removed': '제거하지 못함',

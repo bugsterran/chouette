@@ -1,12 +1,16 @@
-# Sidereus
+# Chouette
 
 [English](README.md) · **한국어**
+
+<img src="web/icon-192.png" alt="베레모를 쓴 아기 올빼미 Chouette" width="96" align="right">
+
+*Chouette*(슈에뜨)는 프랑스어로 올빼미, 그리고 일상어로 «귀엽다»라는 뜻입니다. 0.28.0 전까지 이름은 Sidereus였고, 패키지·CLI 명령·MCP 서버·플러그인은 아직 `sidereus` 이름을 씁니다.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.9, stdlib only](https://img.shields.io/badge/python-3.9%20stdlib%20only-3776AB.svg)
 ![Platform: macOS · Windows](https://img.shields.io/badge/platform-macOS%20%C2%B7%20Windows-lightgrey.svg)
 
-Sidereus는 AI 코딩 세션이 한 일을 확인하는 로컬 뷰어입니다. 터미널에서 돌고 있는 Claude Code, Codex CLI, Gemini CLI(Code Assist 또는 유료 API 키) 세션 옆에서 돌면서, 어떤 세션이 내 답을 기다리는지, 각 실행이 파이프라인을 따랐는지, 결과의 근거가 무엇인지를 한 화면에 보여 줍니다. 저장소의 모듈·흐름 지도를 그리고 보안 점검도 돌립니다. 에이전트를 직접 실행하거나 터미널에 입력하지는 않습니다. 개인 Google 계정에서 Gemini CLI를 대신하게 된 Antigravity CLI는 아직 지원하지 않습니다.
+Chouette는 AI 코딩 세션이 한 일을 확인하는 로컬 뷰어입니다. 터미널에서 돌고 있는 Claude Code, Codex CLI, Gemini CLI(Code Assist 또는 유료 API 키) 세션 옆에서 돌면서, 어떤 세션이 내 답을 기다리는지, 각 실행이 파이프라인을 따랐는지, 결과의 근거가 무엇인지를 한 화면에 보여 줍니다. 저장소의 모듈·흐름 지도를 그리고 보안 점검도 돌립니다. 에이전트를 직접 실행하거나 터미널에 입력하지는 않습니다. 개인 Google 계정에서 Gemini CLI를 대신하게 된 Antigravity CLI는 아직 지원하지 않습니다.
 
 저는 보통 Claude Code·Codex 세션 여러 개를 터미널과 프로젝트를 나눠 띄워 둡니다. 어느 세션이 제 답을 기다리는지 자꾸 놓쳤고, 세션이 "테스트 통과"라고 해도 정말 돌렸는지 바로 확인할 방법이 없었습니다. 그래서 만들었습니다.
 
@@ -69,7 +73,7 @@ python3 -m sidereus start --demo --open      # 18799 포트, Ctrl-C로 끕니다
 
 ## 누구에게 맞나
 
-터미널에서 여러 CLI 에이전트 세션을 도구·계정·프로젝트를 넘나들며 돌리고, 대화 내용을 외부 서비스로 보낼 수 없고, 파이프라인에서 품질 게이트를 돌리는 사람을 위해 만들었습니다. Claude Code를 가장 먼저 지원합니다. Codex, Gemini, Cursor CLI, Copilot CLI는 훅으로 연결하며([HOOKS.ko.md](docs/HOOKS.ko.md)), 이들의 토큰은 Claude 한도와 따로 셉니다. pi 세션은 세션 파일에서 읽습니다(세션 목록, 토큰, 타임라인). 설정 › «진단» 의 «연결» 이 pi 훅(확장)과 Sidereus MCP 서버를 추가합니다. 새 메일이 오면 그 확장이 쉬고 있는 pi 세션을 깨웁니다. Gemini 요금제 한도는 Google 서버에만 있으니 `/stats`로 확인하세요. 대상은 CLI 에이전트뿐이라 IDE와 데스크톱 앱(Cursor IDE 포함)은 지원하지 않고, 다른 CLI는 확인하지 않았습니다.
+터미널에서 여러 CLI 에이전트 세션을 도구·계정·프로젝트를 넘나들며 돌리고, 대화 내용을 외부 서비스로 보낼 수 없고, 파이프라인에서 품질 게이트를 돌리는 사람을 위해 만들었습니다. Claude Code를 가장 먼저 지원합니다. Codex, Gemini, Cursor CLI, Copilot CLI는 훅으로 연결하며([HOOKS.ko.md](docs/HOOKS.ko.md)), 이들의 토큰은 Claude 한도와 따로 셉니다. pi 세션은 세션 파일에서 읽습니다(세션 목록, 토큰, 타임라인). 설정 › «진단» 의 «연결» 이 pi 훅(확장)과 Chouette MCP 서버를 추가합니다. 새 메일이 오면 그 확장이 쉬고 있는 pi 세션을 깨웁니다. Gemini 요금제 한도는 Google 서버에만 있으니 `/stats`로 확인하세요. 대상은 CLI 에이전트뿐이라 IDE와 데스크톱 앱(Cursor IDE 포함)은 지원하지 않고, 다른 CLI는 확인하지 않았습니다.
 
 IDE 안에서 에이전트 한두 개만 쓰거나, Claude Code만 쓰면서 기다리는 세션만 먼저 보면 되거나(Claude Code의 agent view로 됩니다), 클라우드 실행이나 조직 단위 거버넌스가 필요한 팀이라면 맞지 않을 가능성이 큽니다.
 
@@ -103,7 +107,7 @@ Claude Code와 연결하려면 Claude Code 안에서 플러그인을 설치하�
 - macOS에서 테스트했고, Windows는 일부 빠진 기능이 있지만 동작하며, Linux는 테스트하지 않았습니다.
 - 화면은 데스크톱용으로, 가로 1920픽셀 창을 기준으로 배치했고 900픽셀까지는 편하게 읽힙니다. 휴대폰 화면은 지원하지 않습니다.
 - 데모 서버는 메모리를 50MB 정도 씁니다. 실제 세션을 보는 뷰어는 250MB 정도(활성 상태 보기의 메모리 열 기준)를 쓰고, 시작할 때 잠깐 400MB 가까이 올라갑니다.
-- Sidereus가 무엇을 읽고 보내는지(할당량 조회용 키체인 토큰, 취약점 정보 조회, Mac 잠자기 막기), 여러 계정이 쓰는 Mac에서 다른 계정도 API에 닿는 이유, 각각 끄는 방법은 [SECURITY.ko.md](SECURITY.ko.md)와 [CONFIG.ko.md](docs/CONFIG.ko.md)에 있습니다.
+- Chouette가 무엇을 읽고 보내는지(할당량 조회용 키체인 토큰, 취약점 정보 조회, Mac 잠자기 막기), 여러 계정이 쓰는 Mac에서 다른 계정도 API에 닿는 이유, 각각 끄는 방법은 [SECURITY.ko.md](SECURITY.ko.md)와 [CONFIG.ko.md](docs/CONFIG.ko.md)에 있습니다.
 
 나머지는 [시작하기](docs/GETTING-STARTED.ko.md)에 있습니다. Windows 준비, 포트 바꾸기, 플러그인 대신 수동 훅 쓰기, 로그인 시 자동 실행, 업그레이드와 제거까지 다룹니다.
 
@@ -113,7 +117,7 @@ Claude Code와 연결하려면 Claude Code 안에서 플러그인을 설치하�
 
 예외는 작업 내역 하나입니다. 세션이나 에이전트를 클릭하면 그 트랜스크립트의 끝부분을 읽어 최근 지시, 답변, 도구 호출, 파일 diff를 보여 줍니다. 클릭했을 때만, 그리고 이 기기에서 도는 세션의 저장소일 때만 엽니다.
 
-Sidereus는 세션을 시작하거나 멈추거나 세션에 입력하지 않습니다. 내가 보낸 지시는 메일박스로 가고, 보낸 내용은 거기 남습니다.
+Chouette는 세션을 시작하거나 멈추거나 세션에 입력하지 않습니다. 내가 보낸 지시는 메일박스로 가고, 보낸 내용은 거기 남습니다.
 
 ## 에이전트용 MCP 도구
 
@@ -152,7 +156,7 @@ Sidereus는 세션을 시작하거나 멈추거나 세션에 입력하지 않습
 
 ## 어떻게 만들었나
 
-코드와 문서는 대부분 Claude Code 세션이 썼습니다. 저는 방향을 정하고, 결과를 검토하고, 무엇을 낼지 정했습니다. 그 세션들은 Sidereus로 지켜봤습니다.
+코드와 문서는 대부분 Claude Code 세션이 썼습니다. 저는 방향을 정하고, 결과를 검토하고, 무엇을 낼지 정했습니다. 그 세션들은 Chouette로 지켜봤습니다.
 
 ## 감사의 말
 

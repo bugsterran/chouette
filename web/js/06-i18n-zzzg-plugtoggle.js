@@ -12,7 +12,7 @@ Object.assign(I18N.ko, {
   'Not changed': '바꾸지 못함',
   'Nothing to change.': '바꿀 것이 없습니다.',
   'The plugin is already in that state. Reload the list.': '플러그인이 이미 그 상태입니다. 목록을 다시 불러오세요.',
-  '~/.claude/settings.json was not found. Sidereus does not create it.': '~/.claude/settings.json 이 없습니다. Sidereus 는 이 파일을 만들지 않습니다.',
+  '~/.claude/settings.json was not found. Chouette does not create it.': '~/.claude/settings.json 이 없습니다. Chouette 는 이 파일을 만들지 않습니다.',
   'Turned on. Backup: {f}': '켰습니다. 백업: {f}',
   'Turned off. Backup: {f}': '껐습니다. 백업: {f}',
 });

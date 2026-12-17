@@ -7,8 +7,8 @@ Object.assign(I18N.ko, {
   '{a} connected': '연결 {a}', '{b} login needed': '로그인 필요 {b}',
   '{n} calls': '호출 {n}',
   '{n} unknown': '기록 없음 {n}',
-  'A session cannot reconnect an MCP server by itself — a person does it in that terminal. Sidereus never touches the terminal.':
-    '세션은 MCP 서버를 스스로 다시 붙일 수 없습니다 — 사람이 그 터미널에서 합니다. Sidereus 는 터미널을 건드리지 않습니다.',
+  'A session cannot reconnect an MCP server by itself — a person does it in that terminal. Chouette never touches the terminal.':
+    '세션은 MCP 서버를 스스로 다시 붙일 수 없습니다 — 사람이 그 터미널에서 합니다. Chouette 는 터미널을 건드리지 않습니다.',
   'Actions': '조치',
   'Called by this session (larger · thicker edge)': '이 세션이 호출함 (배지 크게 · 선 진하게)',
   'calls · last': '호출 수 · 마지막',

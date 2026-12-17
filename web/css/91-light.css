@@ -1,4 +1,4 @@
-/* Light theme (html[data-theme=light], set by the <head> script from localStorage.mbTheme). Sidereus palette, light roles.
+/* Light theme (html[data-theme=light], set by the <head> script from localStorage.mbTheme). Chouette palette, light roles.
    ⚠Redefines the same --nx-* tokens, so every token-based rule follows; the #nxlt twins (00-core.js) remap the rest.
    Derivation (OKLCH, same system as 90-main-ui.css): surfaces hue 262 — bg L .970 C .003 · panel .996 C .002 ·
    hover .948 C .006 · rule .892 C .009. Text t1 L .285 C .014 H254 · t2 .440 · t3 .505 · idle .550.

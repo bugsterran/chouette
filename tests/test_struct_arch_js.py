@@ -319,7 +319,7 @@ class StructArch(unittest.TestCase):
     def test_sent_one_line_states(self):
         # requested -> analysing (spinner) once the session works -> line gone and one «ready» line (no notice) when a new map arrives.
         r = run("const box = {innerHTML: '', querySelector(){ return null; }}, out = [];"
-                "ARCH.cache['/r'] = {ok: false, msg: 'none', empty: true}; ARCH.sent = {p: '/r', sid: 's1', id: 'Sidereus', at: 1000e3, base: ''};"
+                "ARCH.cache['/r'] = {ok: false, msg: 'none', empty: true}; ARCH.sent = {p: '/r', sid: 's1', id: 'Chouette', at: 1000e3, base: ''};"
                 "SESS = [{sid: 's1', state: 'idle'}]; archPaint(box, head); out.push(box.innerHTML);"
                 "SESS[0].state = 'tool'; box._arsig = ''; archPaint(box, head); out.push(box.innerHTML);"
                 "SESS[0].state = 'idle'; box._arsig = ''; archPaint(box, head); out.push(box.innerHTML);"
@@ -327,7 +327,7 @@ class StructArch(unittest.TestCase):
                 "globalThis.archMmd = s => '<M/>'; box._arsig = ''; archPaint(box, head); out.push(box.innerHTML, ARCH.sent, NOTES);"
                 "box._arsig = ''; archPaint(box, head); out.push(NOTES.length);"
                 "console.log(JSON.stringify(out));")
-        self.assertIn("분석 요청됨 · Sidereus · 15:00", r[0])
+        self.assertIn("분석 요청됨 · Chouette · 15:00", r[0])
         self.assertIn("data-arq aria-expanded=false disabled", r[0])   # fixed header button, off while the request is open
         self.assertNotIn("archspin", r[0])
         self.assertIn("분석 중 · ", r[1])
@@ -344,8 +344,8 @@ class StructArch(unittest.TestCase):
         r = run("const c = [{sid: 's1', login: true}];"
                 "console.log(JSON.stringify([archReqBtn('/r', '/h', c, null), archReqBtn('/r', '', c, null), archWhyOff('', c, c[0])]));")
         self.assertIn('title="열린 세션에 지도를 그려 달라고 요청합니다', r[0])
-        self.assertIn("git clone 으로 받은 Sidereus 에서 실행해야 합니다", r[1])
-        self.assertTrue(r[2].startswith("시데레우스 저장소 위치를 모릅니다 — git clone"))
+        self.assertIn("git clone 으로 받은 Chouette 에서 실행해야 합니다", r[1])
+        self.assertTrue(r[2].startswith("슈에뜨 저장소 위치를 모릅니다 — git clone"))
 
     def test_server_run_after_fresh_load(self):
         # No ARCH.sent (page reloaded): state `archRun` alone shows the run and hides the request; a stale map too.

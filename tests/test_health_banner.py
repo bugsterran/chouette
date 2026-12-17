@@ -54,7 +54,7 @@ class Banner(_Patch):
         h = self.run_health("thread:wkuse", "agents", "agents-nobin", "pref:x", "bus", "hooks:gm", "selfcheck-live")
         by = {w["key"]: w for w in h["warns"]}
         self.assertEqual(set(by), {"thread:wkuse", "agents", "agents-nobin", "pref:x", "bus", "hooks:gm", "selfcheck-live"})
-        self.assertEqual(by["thread:wkuse"]["tv"][-1], {"msg": "restart Sidereus"})
+        self.assertEqual(by["thread:wkuse"]["tv"][-1], {"msg": "restart Chouette"})
         self.assertTrue(by["agents"]["msgEn"].endswith("in a terminal to see why"))
         self.assertEqual(by["bus"]["tv"][-1]["msg"], "check free disk space and permissions of the data folder")
         self.assertEqual(by["hooks:gm"]["tv"], [{"msg": "m"}])          # its text already says what to do

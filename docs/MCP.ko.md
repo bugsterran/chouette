@@ -1,9 +1,9 @@
-# 시데레우스 MCP 서버 (`sidereus`)
+# 슈에뜨 MCP 서버 (`sidereus`)
 
 [English](MCP.md) · **한국어**
 
-`mcp/sidereus_mcp.py` 로 세션이 시데레우스에 물어볼 수 있다. 세션을 제어·차단하거나 메시지를 보내지 않는다.
-쓰는 것은 `sidereus_todo` 하나뿐이다. 한 줄짜리 할 일 라벨을 시데레우스 데이터 폴더에 두고, 저장소에는 쓰지 않는다.
+`mcp/sidereus_mcp.py` 로 세션이 슈에뜨에 물어볼 수 있다. 세션을 제어·차단하거나 메시지를 보내지 않는다.
+쓰는 것은 `sidereus_todo` 하나뿐이다. 한 줄짜리 할 일 라벨을 슈에뜨 데이터 폴더에 두고, 저장소에는 쓰지 않는다.
 답에는 메타데이터만 들어간다(id, 이름, 상태, 도구 이름, 개수, 시각, 할 일 라벨).
 
 ## 등록
@@ -44,7 +44,7 @@ claude mcp add --scope user sidereus -- /usr/bin/python3 "$PWD/mcp/sidereus_mcp.
 - stdio 위 JSON-RPC 2.0, 표준 라이브러리만, Python 3.9 이상(macOS `/usr/bin/python3`, Windows `py`).
 - HTTP 타임아웃 8 s. 뷰어 재시작 직후 첫 호출은 3 s 를 넘을 수 있다.
 - 포트: `SIDEREUS_PORT` > 설정 `port` > 8799.
-- 시데레우스가 꺼져 있거나 옛 버전(404)이면 도구가 오류 문구를 돌려줄 뿐 서버는 죽지 않는다.
-- ⚠ 새 라우트는 뷰어를 재시작해야 답한다. 그 전까지는 «Sidereus answered HTTP 404 … — restart it to load the /api/agent routes» 가 나온다.
+- 슈에뜨가 꺼져 있거나 옛 버전(404)이면 도구가 오류 문구를 돌려줄 뿐 서버는 죽지 않는다.
+- ⚠ 새 라우트는 뷰어를 재시작해야 답한다. 그 전까지는 «Chouette answered HTTP 404 … — restart it to load the /api/agent routes» 가 나온다.
 
 테스트: `tests/test_sidereus_mcp.py`(프로토콜, 모의 HTTP 위 도구, 다운 경로, 본문 유출 없음), `tests/test_agent_brief.py`(패치한 리더 위 브리프).
