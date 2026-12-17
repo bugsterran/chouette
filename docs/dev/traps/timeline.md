@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Timeline
 
+- **The «Changes» rail renderer is shared with the Overview box** (77b `tlgRailPanelHtml`, `tlgRailSessOf`; 77 `tlgNextRepos`).
+  - Cause: two renderers over the same git data drifted apart (other markup, other counts, other fold state).
+  - ⇒ every rail function takes an optional session list `ss` (default = the Gantt rows); both views read the same `tlgC` replies at the same `tlgBase` and fold by the same `sidereus.tlgRailFold` keys; `tlgPaint` on the Overview tab calls `ovPaint` instead of touching `#tlgb`/`#tlgr`.
+  - ⚠Claude Code SESS rows carry plat `cc`, Gantt rows none: `tlgRailSessOf` maps `cc` to '' or the fold keys split.
+  - ⚠Only `tl` mode emits the rail ids (`#tlgr*`) that 77b's document handlers key on; the Overview copy carries `data-*` only and is wired by its caller.
+  - ★`tests/test_tlg_rail_shared_js.py`.
+
 - **Git-ignored writes still linked a repo to the «Changes» rail on Windows** (`sidereus/write_repos.py` `_ignored`): the `git check-ignore` pathspec keys were built with `os.sep` ('arch\\n.json') while git prints '/' paths, so no output line matched and every ignored target counted.
   - ⇒ the key is `relpath(...).replace(os.sep, "/")` (`tests/test_write_repos.py` `test_ignore_check_keys_use_slash_on_windows`, ntpath on any OS).
   - ⚠Any key compared to git output must be '/'-separated; POSIX CI cannot see a '\\' key mismatch.

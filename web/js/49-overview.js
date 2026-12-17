@@ -1,4 +1,4 @@
-// «Overview» tab (key ov): KPI strip + every live session with its metadata (R3) + side column: one tabbed panel Pipelines / Structure / Security (49b), then the «Changes» tree (49e).
+// «Overview» tab (key ov): KPI strip + every live session with its metadata (R3) + side column: one tabbed panel Pipelines / Structure / Security (49b), then the «Changes» box (49e, the Timeline rail panel).
 // ⚠Metadata only (AGENTS.md rule 1): path, sid, model, the Agent description label and now-line fields — never targ, prompts or messages.
 // ⚠Built only from existing renderers (74b tlSessNmB, 40ba sessStrip, 40b sessAgoHtml/acctChip, 48j plNow*, 48ja nowl*); no new data or API.
 // Last paint's click targets: runs by key (49b fills them); forced arch refetch times by repo path (ms).
@@ -209,7 +209,7 @@ function ovSessHtml(live, loaded){
     : '<div class=ovsl>' + live.map(ovSessCard).join('') + '</div>';
   return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + (live.length ? ' <small>' + live.length + '</small>' : '') + '</h3>' + body + '</section>';
 }
-// Whole tab body: KPI row, sessions + side column (49b tabbed panel, then the 49e «Changes» tree), then the «Changes» layer host.
+// Whole tab body: KPI row, sessions + side column (49b tabbed panel, then the 49e «Changes» box), then the «Changes» layer host.
 // The layer opens from a card's «Changes» button or a «Repos» chip (no KPI-row opener).
 function ovHtml(){
   const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS);
@@ -217,7 +217,7 @@ function ovHtml(){
   // ⚠The layer host is the last child and carries data-mkeep: 08 morphKids keeps its children (49d fills them), or each poll empties it.
   //   Open state lives in this markup (class + hidden): morph syncs host attributes from it every poll.
   return '<div class=ovw><div class=ovkr>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '</div>'
-    + '<div class="ovg">' + ovSessHtml(live, loaded) + '<div class=ovside>' + ovSideHtml(live) + (typeof ovtHtml === 'function' ? ovtHtml(live) : '') + '</div></div>'
+    + '<div class="ovg">' + ovSessHtml(live, loaded) + '<div class=ovside>' + ovSideHtml(live) + (typeof ovgHtml === 'function' ? ovgHtml() : '') + '</div></div>'
     + (cp ? '<section class="ovcp' + (open ? ' on' : '') + '" id=ovcp data-mkeep role=dialog aria-modal=false tabindex=-1 aria-label="' + esc(T('Changes', 'chip')) + '"' + (open ? '' : ' hidden') + '></section>' : '')
     + '</div>';
 }
@@ -270,7 +270,8 @@ function ovPaint(){
   const n = ovLive(SESS).length;
   if(OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed (never per poll or tick otherwise)
   ovTick(box);
-  if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); if(typeof ovtTick === 'function') ovtTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget (open layer only), 49e tree budget, then refill the kept (or recreated) host
+  if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget (open layer only), then refill the kept (or recreated) host
+  if(typeof ovgTick === 'function') ovgTick();   // 49e: next rail fetch (77 queue, one in flight)
   if(OV.tk && OV.tk.open) ovTkShow(OV.tk.k);   // R7: re-read the open popover (hcShow skips an unchanged body: no flicker)
 }
 // Elapsed refresh in place (no rebuild): now lines via 48ja nowlData, age slots via sessAgoHtml; rows resolved by the card's key.
@@ -296,17 +297,17 @@ if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(f
 // Delegated clicks, one action per control (R5): card head/body → the session's work log · «Changes» (data-ovchg) → the «Changes» layer on that session
 // · «Repos» chip (data-ovdiff) → the layer on that session, that repo's files first · «Terminal» → 88d · subagent row → its popup (as 48j), child CLI row → the parent's log
 // · layer rows and controls (data-ovcpa/data-ovcpp/data-ovcps/data-ovcpj) → 49d ovcpClick · side panel rows (data-ovk) → 49b ovCardClick
-// · side panel tabs (data-ovtab) → 49b ovTabSet · «Changes» tree rows and controls (data-ovtj/ovts/ovtf/ovtm, fold carets data-ovtz) → 49e ovtClick.
+// · side panel tabs (data-ovtab) → 49b ovTabSet · «Changes» box controls (data-tlgrgf/tlgrfa/tlgrf/tlgrm inside .ovgr) → 49e ovgClick.
 // ⚠closest() picks the nearest match, so a control inside the head is found before the head's own data-ovcwd.
 // L4: a CLI the file history never records (49d ovcpCan false) or a row without a sid has no layer list: «Changes» and «Repos» keep 35c loadDiff.
 function ovUsesLayer(sid){ const x = sid && typeof ovcpCan === 'function' ? ovLive(SESS).find(r => r.sid === sid) : null; return !!x && ovcpCan(x); }
 function ovClick(e){
   const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcps],.ovw [data-ovcpj],.ovw [data-ovchg],.ovw [data-ovdiff],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],'
-    + '.ovw [data-ovtab],.ovw [data-ovtz],.ovw [data-ovtj],.ovw [data-ovts],.ovw [data-ovtf],.ovw [data-ovtm]') : null;
+    + '.ovw [data-ovtab],.ovw .ovgr [data-tlgrgf],.ovw .ovgr [data-tlgrfa],.ovw .ovgr [data-tlgrf],.ovw .ovgr [data-tlgrm]') : null;
   if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too
   if(t.hasAttribute('data-ovcpa') || t.hasAttribute('data-ovcpp') || t.hasAttribute('data-ovcps') || t.hasAttribute('data-ovcpj')){ ovcpClick(t, e); return; }
   if(t.hasAttribute('data-ovtab')){ ovTabSet(t.getAttribute('data-ovtab'), false); return; }
-  if(t.hasAttribute('data-ovtz') || t.hasAttribute('data-ovtj') || t.hasAttribute('data-ovts') || t.hasAttribute('data-ovtf') || t.hasAttribute('data-ovtm')){ if(typeof ovtClick === 'function') ovtClick(t, e); return; }
+  if(t.hasAttribute('data-tlgrgf') || t.hasAttribute('data-tlgrfa') || t.hasAttribute('data-tlgrf') || t.hasAttribute('data-tlgrm')){ if(typeof ovgClick === 'function') ovgClick(t, e); return; }
   if(t.hasAttribute('data-ovchg')){
     if(ovUsesLayer(t.dataset.ovsid)) ovcpSelect(t.dataset.ovsid, true, t); else if(t.dataset.ovcwd) loadDiff(t.dataset.ovcwd);
     return;

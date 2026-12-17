@@ -48,9 +48,9 @@ def run(body, store=None, fix=True):
     lets = "\n".join(m.group(0) for m in re.finditer(r"^let tlgRail\w+ = .*$", src, re.M))
     consts = re.search(r"^const TLG_RAIL_TRACK_MIN = .*$", src, re.M).group(0)
     fns = ("esc", "tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgReposAll", "tlgRepos", "tlgNum", "tlgNoGit", "tlgRepoName",
-           "tlgRailFits", "tlgRailWClamp", "tlgRailItemSid", "tlgRailSess", "tlgRailWrote", "tlgRailLinks", "tlgRailRepos", "tlgRailD",
+           "tlgRailFits", "tlgRailWClamp", "tlgRailItemSid", "tlgRailSess", "tlgRailSessOf", "tlgRailWrote", "tlgRailLinks", "tlgRailRepos", "tlgRailD",
            "tlgRailGroups", "tlgRailEmptySt", "tlgRailCount", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody",
-           "tlgRailTree", "tlgRailBr", "tlgRailBrHtml", "tlgRailRepoHead", "tlgRailKeys", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailTabInner", "tlgRailCls", "tlgRailHtml", "tlgRailNmW", "tlgRailFeedW", "tlgRailFitNow", "tlgRailApply",
+           "tlgRailTree", "tlgRailBr", "tlgRailBrHtml", "tlgRailRepoHead", "tlgRailKeys", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailTabInner", "tlgRailCls", "tlgRailPanelHtml", "tlgRailHtml", "tlgRailNmW", "tlgRailFeedW", "tlgRailFitNow", "tlgRailApply",
            "tlgRailTab", "tlgRailClose", "tlgRailOpen", "tlgRailHi")
     esc = re.search(r"^const esc = .*?;$", src, re.M | re.S).group(0)
     js = (PRE + "STORE = " + json.dumps(store or {}) + ";\n" + esc + "\n" + consts + "\n" + lets + "\n"

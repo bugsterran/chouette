@@ -48,7 +48,7 @@ const SHOTS = [
     await P.wait(`!!document.querySelector('#mvw .mvb[data-mv="ov"]')`, 'overview tab');
     await P.ev(tab('ov'));
     await P.wait(`!!document.querySelector('.ovc.ovc-work') && !!document.querySelector('.ovc.ovc-need')
-      && !!document.querySelector('.ovtabs .ovtp') && !!document.querySelector('.ovtr .ovtrs')`, 'overview cards, tab panel and changes tree');
+      && !!document.querySelector('.ovtabs .ovtp') && !!document.querySelector('.ovgr .tlgrg')`, 'overview cards, tab panel and changes box');
   } },
   // tlnmW: the default name column (~290px at 1200px) truncates the row chips; the page clamps it to half the Gantt column.
   // The Gantt is full width; the toolbar «Changes» chip carries the file count once the diff summary reply lands.

@@ -23,6 +23,7 @@ function setHtml(){ R.paints++; return false; } function tlgBaseText(){ return '
 function tlgShared(){ return []; }
 function tlgBaseLabel(){ return '<span class=tlgbk>Uncommitted</span>'; } function loadDiff(...a){ (R.opened = R.opened || []).push(a); }
 var document = {activeElement: null, getElementById: id => id === 'tlgb' ? {} : null};
+let mainView = 'time';
 """
 SESS = [{"sid": "s1aaaaaaaa", "cwd": "/r/a", "project": "a", "ageSec": 5, "state": "busy", "msg": "SECRET"},
         {"sid": "s2bbbbbbbb", "cwd": "/r/b", "project": "b", "ageSec": 90}]

@@ -119,15 +119,15 @@ class OverviewSide(unittest.TestCase):
         out = run(H + "SESS = " + rows + "; OV.tab = 'pipe'; ovHtml(); console.log(JSON.stringify(CALLS.filter(c => c[0] === 'archFetch').map(c => c[1])));")
         self.assertEqual(out, ["/r0", "/r1", "/r2"])                                         # badges need the cache on the Pipelines tab too
 
-    def test_r1_paint_wires_keydown_once_and_ticks_tree(self):
+    def test_r1_paint_wires_keydown_once_and_ticks_changes_box(self):
         out = run(H + FAKE_DOM + "var mainView = 'ov'; FEED = El('main'); const EV = []; FEED.addEventListener = k => EV.push(k);"
-                  " function ovcpTick(){} function ovcpPaint(){} const TT = []; function ovtTick(ms){ TT.push(ms); }"
+                  " function ovcpTick(){} function ovcpPaint(){} let TT = 0; function ovgTick(){ TT++; }"
                   " SESS = " + js([sess(1)]) + "; ovPaint(); ovPaint(); console.log(JSON.stringify([EV, TT]));")
-        self.assertEqual(out, [["click", "keydown"], [1000000, 1000000]])
-        tc = run(H + "const GOT = []; function ovtClick(t, e){ GOT.push(t.k); } let Q = '';"
-                 " for(const a of ['data-ovtj', 'data-ovts', 'data-ovtf', 'data-ovtm']) ovClick({target: {closest: q => { Q = q; return {k: a, hasAttribute: k => k === a}; }}});"
-                 " console.log(JSON.stringify([GOT, CALLS, /\\.ovw \\[data-ovtab\\]/.test(Q) && /\\.ovw \\[data-ovtm\\]/.test(Q)]));")
-        self.assertEqual(tc, [["data-ovtj", "data-ovts", "data-ovtf", "data-ovtm"], [], True])   # tree rows go to 49e, never the work log
+        self.assertEqual(out, [["click", "keydown"], 2])                                     # one 49e rail-fetch step per paint
+        tc = run(H + "const GOT = []; function ovgClick(t, e){ GOT.push(t.k); } let Q = '';"
+                 " for(const a of ['data-tlgrgf', 'data-tlgrfa', 'data-tlgrf', 'data-tlgrm']) ovClick({target: {closest: q => { Q = q; return {k: a, hasAttribute: k => k === a}; }}});"
+                 " console.log(JSON.stringify([GOT, CALLS, /\\.ovw \\[data-ovtab\\]/.test(Q) && /\\.ovw \\.ovgr \\[data-tlgrm\\]/.test(Q), /data-ovt[zjsfm]\\b/.test(Q)]));")
+        self.assertEqual(tc, [["data-tlgrgf", "data-tlgrfa", "data-tlgrf", "data-tlgrm"], [], True, False])   # box controls go to 49e, never the work log; old tree selectors gone
 
     # R2 ──────────────────────────────────────────────────────────────────────
     def test_r2_stage_track_states(self):

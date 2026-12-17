@@ -210,6 +210,7 @@ function tlgRestore(k){
   tlgWire();
 }
 function tlgPaint(){
+  if(mainView === 'ov'){ if(typeof ovPaint === 'function') ovPaint(); return; }   // Overview draws the 77b panel; a fetch landing there repaints it
   if(typeof tlgRailPaint === 'function') tlgRailPaint();   // ⚠before the early returns: an open picker must not freeze the rail
   const el = document.getElementById('tlgb');
   if(!el) return;
@@ -239,7 +240,21 @@ function tlgNext(){
     if(!r || !r.ck || seen[r.ck]) return;
     seen[r.ck] = 1; q.push({r, ttl: i < nf ? TLG_TTL_S : TLG_RAIL_TTL_S});
   });
-  const now = Date.now(), e = q.slice(0, TLG_MAX_REPOS).find(x => { const c = tlgC[x.r.ck]; return !c || now - c.at >= (tlgNoGit(c.d) ? TLG_NOGIT_TTL_S : x.ttl) * 1000; });
+  const e = tlgDue(q);
+  if(e) tlgFetch(e.r);
+}
+// First due {r, ttl} of the first TLG_MAX_REPOS queue entries (a no-git reply waits TLG_NOGIT_TTL_S), or undefined.
+function tlgDue(q){
+  const now = Date.now();
+  return q.slice(0, TLG_MAX_REPOS).find(x => { const c = tlgC[x.r.ck]; return !c || now - c.at >= (tlgNoGit(c.d) ? TLG_NOGIT_TTL_S : x.ttl) * 1000; });
+}
+// Overview «Changes» box: same queue rule over its own repo list ({ck,cwd,sid}, 77b tlgRailRepos(ss)); ttl in s, default TLG_RAIL_TTL_S.
+// ⚠Not gated on mainView: the caller runs it only while its view is shown. One fetch in flight across both views (shared tlgC).
+function tlgNextRepos(list, ttl){
+  if(document.hidden || Object.keys(tlgC).some(k => tlgC[k].busy)) return;
+  const seen = {}, q = [];
+  (list || []).forEach(r => { if(!r || !r.ck || seen[r.ck]) return; seen[r.ck] = 1; q.push({r, ttl: +ttl > 0 ? +ttl : TLG_RAIL_TTL_S}); });
+  const e = tlgDue(q);
   if(e) tlgFetch(e.r);
 }
 // Called from poll() (2.5 s) and the tab switch; fetches at most once per TLG_TTL_S per repo, only while the Timeline is shown and visible.

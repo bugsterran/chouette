@@ -7,7 +7,7 @@
 .ovcp[hidden]{display:none}
 .ovcp:focus{outline:none}
 .ovw:has(> .ovcp.on) .ovc.ovsel{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}   /* the card the open layer shows */
-/* KPI row: the strip fills it (the layer opens from cards and the 49e tree) */
+/* KPI row: the strip fills it (the layer opens from cards and the 49e rail box) */
 .ovkr{display:flex;align-items:stretch;gap:8px;min-width:0}
 .ovkr > .ovk{flex:1 1 auto;min-width:0}
 /* Body: file list (left) | diff (right); under 1000px the list stacks above the diff */

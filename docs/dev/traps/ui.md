@@ -476,19 +476,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Do not "simplify" the null guard away: every first open from the tree goes through that window.
 
 ## The «Changes» layer closed in the same click that opened it (49d `OVCP_KEEP`)
-- Cause: the outside-click handler sees the tree click after `ovcpSelectFile` opened the layer; a target outside `OVCP_KEEP` counts as outside and closes it again.
-- ⇒ `OVCP_KEEP` holds `.ovw .ovtr` (in place of the removed opener `.ovw .ovcpo`).
+- Cause: the outside-click handler sees the box click after `ovcpSelectFile` opened the layer; a target outside `OVCP_KEEP` counts as outside and closes it again.
+- ⇒ `OVCP_KEEP` holds `.ovw .ovgr` (the 49e «Changes» box; in place of the removed opener `.ovw .ovcpo`).
 - ⚠Any new control that opens the layer must be added to `OVCP_KEEP` in the same change.
 
-## «Changes» tree fetch budget (49e `ovtTick` · `OVT`)
-- Cause: the tree lists files per session through `GET /api/session/changes?sid=` (git per repo); one fetch per session per poll ran several git diffs every few seconds.
-- ⇒ One `?sid=` fetch in flight; a session refetches only when its index entry's `t`/`n` changed or its copy is older than `OVT_TTL` (120 s); a failed reply keeps the last good copy and shows unknown, never «No changes».
-- ⚠Never key the refetch on the poll tick or on a re-render.
-
-## «Changes» tree fold caret (49e `ovtCaret` · `OVT_FOLD`)
-- Cause: a project or session row button opens the 49d layer, so a fold toggle on the row itself (or a button nested in it) would steal that click.
-- ⇒ The caret is a sibling `button.ovtrk[data-ovtz]` before the row button; a folded session is skipped by `ovtTick` but keeps its `OVT` copy; `sidereus.ovtFold` is read once at load.
-- ⚠Never drop a folded session's `OVT` entry on fold (deletion stays keyed on «listed»), and never nest the caret inside the row button.
+## Overview «Changes» box file click (49e `ovgOpen`)
+- Cause: the box is the Timeline rail (repo `ck` + path, `own[]` sids), the 49d layer lists a session's or project's files from the index; a rail file whose owner is outside the group, a CLI file history never records, or absent from the index opens an empty layer.
+- ⇒ Owner sid in the group (main first) that `ovcpCan` and the index lists (unknown index = tried) whose `?sid=` list holds the file → `ovcpSelectFile`; else the index project whose `?root=` list holds it → `ovcpSelectRoot(root, el, {root: <list root>, rel: p})`; else the diff window (`tlgRailOpen`), only once the index is known or no group session can use the layer. ★Demo: `validation/rules.ts` is dirty in the rail but not in the session's list; picking it anyway showed `Form.tsx` (the auto pick).
+- ⚠Never fall back to the diff window on an unloaded index, never use a sid from another group, never build a selector from the path (focus return matches `data-ck` + `data-p`).
 
 ## Overview side column sized to the whole window after a scrolled resize (49 `ovFit` · `ovTop0`)
 - Cause: `--ovsdt` / `--ovfit` read the viewport `getBoundingClientRect().top`; a refit (resize, card count change) while the feed was scrolled clamped it to 0, so the column became 100vh − 24px and the tree bottom sat under the fold at scroll top.

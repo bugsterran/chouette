@@ -15,7 +15,7 @@ Object.assign(I18N.ko, {
   // Side panel tabs and rows (49b)
   '{n} open runs': '진행 중인 실행 {n}개', 'Worst recent verdict {v}': '최근 가장 나쁜 판정 {v}', '{n} stale maps': '오래된 지도 {n}개', '{n} flows': '흐름 {n}개',
   // «Changes» layer (49d)
-  'Files changed in the last 7 days, by project and session': '최근 7일 동안 바뀐 파일 — 프로젝트별, 세션별', 'All sessions': '모든 세션', '1 session': '세션 1개',
+  'All sessions': '모든 세션', '1 session': '세션 1개',
   'Open in window': '창으로 열기', 'Open this file in the diff window': '이 파일을 diff 창에서 열기',
   'No net change': '순변경 없음', 'Edited, then restored — no difference from session start': '수정했다가 되돌림 — 세션 시작 때와 차이 없음',
   'Edited, then restored — no uncommitted change': '수정했다가 되돌림 — 커밋 안 된 변경 없음', 'Ignored by git': 'git 무시 파일', '{n} more|sess': '{n}개 더', '1 worktree': '워크트리 1개', '{n} worktrees': '워크트리 {n}개', 'Renamed': '이름 바뀜',

@@ -5,15 +5,18 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovkp{white-space:nowrap}
 .ovkp b{font-size:18px;font-weight:600;color:var(--nx-t1,#cdcedc);font-variant-numeric:tabular-nums}
 .ovkp-need b{color:var(--nx-err,#e5484d)}.ovkp-work b,.ovkp-subs b{color:var(--nx-info,#5899f3)}
-/* 1920: sessions | 380px side column (.ovside: the tabbed panel Pipelines · Structure · Security, then the «Changes» tree). ⚠grid areas, not an aside: at 1100 the side column moves below the sessions.
+/* 1920: sessions | 380px side column (.ovside: the tabbed panel Pipelines · Structure · Security, then the «Changes» box). ⚠grid areas, not an aside: at 1100 the side column moves below the sessions.
    The «Changes» layer (49d, 63b) is fixed over the page and takes no grid area: the side column keeps its full width */
 .ovg{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses side";gap:12px;align-items:start;min-width:0}
 .ovses{grid-area:ses;min-width:0}
-/* Side column fits the window below its top (49 ovFit writes --ovsdt on #feed). ⚠height, not only max-height: the panel's max-height:50% and the tree's
-   flex:1 1 0 need a definite column height, or the tree stays at its minimum. The panel takes what it needs up to half and scrolls inside. */
+/* Side column fits the window below its top (49 ovFit writes --ovsdt on #feed). ⚠height, not only max-height: the panel's max-height:50% and the box's
+   flex:1 1 0 need a definite column height, or the box stays at its minimum. The panel takes what it needs up to half and scrolls inside. */
 .ovside{grid-area:side;display:flex;flex-direction:column;gap:12px;min-width:0;height:calc(100vh - var(--ovsdt,160px) - 24px);max-height:calc(100vh - var(--ovsdt,160px) - 24px);min-height:480px}
 .ovside>.ovtabs{flex:0 1 auto;max-height:50%}
 .ovside>:not(.ovtabs){flex:1 1 0;min-height:240px;min-width:0}
+/* «Changes» box (49e): the 22b rail panel in flow — static instead of the Timeline cell's absolute inset:0, filling the slot; the list scrolls inside */
+.ovgr{display:flex;flex-direction:column;min-width:0;min-height:240px}
+.ovgr>.tlgrp{position:relative;inset:auto;flex:1 1 auto;min-height:0}
 .ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));grid-auto-rows:var(--ovch);gap:8px}
 /* ⚠Fixed card height: header · path · model strip · run · now line · one subagent row. Cards that grew with their content made
    ragged rows; every line below is one line high (nowrap + ellipsis), and more content scrolls inside the card (R5). */
@@ -153,12 +156,12 @@ html[data-ui=next][data-ui] .ovw .ovc-need .tmgo:hover{background:var(--nx-err,#
 .ovunk{flex:1 1 auto;min-width:0;font-size:11px;color:var(--nx-t3,#8b95a5)}
 /* 1440: narrower side column (sessions take 1-2 columns) */
 @media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}
-/* 1100: one session column; the side column below it as a row, panel | tree, each at most 420px high */
+/* 1100: one session column; the side column below it as a row, panel | box, each at most 420px high */
 @media (max-width:1279px){
   .ovg{grid-template-columns:minmax(0,1fr);grid-template-areas:"ses" "side"}
   .ovside{flex-direction:row;align-items:stretch;height:auto;max-height:none;min-height:0}
   .ovside>.ovtabs,.ovside>:not(.ovtabs){flex:1 1 0;min-width:0;max-height:420px}
   .ovsl{grid-template-columns:minmax(0,1fr)}
 }
-/* 900: single column; panel above the tree; the strip wraps */
+/* 900: single column; panel above the box; the strip wraps */
 @media (max-width:999px){.ovside{flex-direction:column}.ovside>.ovtabs,.ovside>:not(.ovtabs){flex:none}.ovw{padding:10px}}

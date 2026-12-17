@@ -38,7 +38,7 @@ def run(body, real=False):
     consts = "\n".join(re.search(p, src, re.M).group(0) for p in (
         r"^const TLG_TTL_S = .*$", r"^const TLG_RAIL_TTL_S = .*$", r"^const tlgC = .*$",
         r"^const TLG_MAX_REPOS = .*$", r"^const TLG_NOGIT_TTL_S = .*$"))
-    fns = "\n".join(js_fn(n) for n in ("tlgNoGit", "tlgFetch", "tlgNext", "tlgPaint"))
+    fns = "\n".join(js_fn(n) for n in ("tlgNoGit", "tlgFetch", "tlgNext", "tlgDue", "tlgNextRepos", "tlgPaint"))
     extra = ("let SESS = [], tlCurRows = [];\n" + "\n".join(js_fn(n) for n in REAL)) if real else STUB
     js = PRE + extra + "\n" + consts + "\n" + fns + "\n" + body + "\nprocess.stdout.write(JSON.stringify(R));"
     r = subprocess.run(node_e(js), capture_output=True, text=True, timeout=20, encoding="utf-8")

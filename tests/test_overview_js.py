@@ -278,11 +278,11 @@ class Overview(unittest.TestCase):
         self.assertEqual(self._side(off), ["map", "sec"])
         self.assertIn("<div class=\"ovg\">", off)                        # no pipe slot to drop: the panel has no Pipelines tab
 
-    def test_side_r3_r5_panel_then_tree_no_kpi_opener(self):
-        # R3: .ovside = the tabbed panel, then the 49e «Changes» tree · R5: the KPI row holds the strip only (no «Changes» opener)
-        tree = "var OVCP = {open: false, ix: null}; function ovcpOpenerHtml(){ return '<button type=button class=ovcpo data-ovcpa=open>Changes</button>'; } function ovtHtml(l){ return '<section class=ovt>TREE' + l.length + '</section>'; }"
+    def test_side_r3_r5_panel_then_changes_box_no_kpi_opener(self):
+        # R3: .ovside = the tabbed panel, then the 49e «Changes» box · R5: the KPI row holds the strip only (no «Changes» opener)
+        tree = "var OVCP = {open: false, ix: null}; function ovcpOpenerHtml(){ return '<button type=button class=ovcpo data-ovcpa=open>Changes</button>'; } function ovgHtml(){ return '<section class=ovgr>BOX' + ovLive(SESS).length + '</section>'; }"
         h = html(js([sess(1)]), tree)
-        self.assertRegex(h, r'<div class=ovside><section class="ovcd ovtabs">.*?</section><section class=ovt>TREE1</section></div></div>')
+        self.assertRegex(h, r'<div class=ovside><section class="ovcd ovtabs">.*?</section><section class=ovgr>BOX1</section></div></div>')
         self.assertRegex(h, r"^<div class=ovw><div class=ovkr><div class=ovk role=status>.*?</div></div><div class=\"ovg\">")
         self.assertNotIn("ovcpo", h)
         self.assertNotIn("data-ovcpa=open", h)

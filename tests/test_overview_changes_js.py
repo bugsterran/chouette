@@ -37,10 +37,10 @@ const El0 = El;
 El = function(tag, a){ const e = El0(tag, a); e.querySelector = s => find(e, s.replace(/^.*\./, '')); e._ls = {}; e.addEventListener = (t, f) => { e._ls[t] = f; };
   e.style = {setProperty(k, v){ e.style[k] = v; }, removeProperty(k){ delete e.style[k]; }}; e.focus = () => FOCUS.push(e._a['class'] || e.nodeName); e.isConnected = true; return e; };
 FEED = El('main');
-FEED.innerHTML = '<div class=ovw><div class=ovkr><div class=ovk></div></div><div class=ovg><section class=ovses></section><section class=ovtr><h3 class=ovh id=ovth tabindex=-1>Changes</h3></section></div>'
+FEED.innerHTML = '<div class=ovw><div class=ovkr><div class=ovk></div></div><div class=ovg><section class=ovses></section><section class=ovgr><b class=ovh id=ovth tabindex=-1>Changes</b></section></div>'
   + '<section class=ovcp id=ovcp data-mkeep hidden></section></div>';
 document.querySelector = q => /#ovth/.test(q) ? findBy('id', 'ovth') : /\.ovcp\b/.test(q) ? find(FEED, 'ovcp') : null;
-document.querySelectorAll = q => { const o = []; (function w(n){ for(const c of n.childNodes || []){ if(c.nodeType === 1 && /\bovtri\b/.test(c._a['class'] || '') && 'data-ovtk' in c._a) o.push(c); w(c); } })(FEED); return o; };
+document.querySelectorAll = q => { const o = []; (function w(n){ for(const c of n.childNodes || []){ if(c.nodeType === 1 && /\btlgri\b/.test(c._a['class'] || '') && 'data-tlgrf' in c._a) o.push(c); w(c); } })(FEED); return o; };
 var mainView = 'ov';
 FHL = {ok: true, last_sid: {s01: 1, s02: 2, 'sess-0001': 1}};   // R2 auto-pick needs file-history edits; tests override it
 ovPaint = function(){ ovcpSync(ovLive(SESS)); ovcpTick(Date.now()); ovcpPaint(FEED); };
@@ -162,7 +162,7 @@ class OverviewChanges(unittest.TestCase):
         out = h("SESS = " + js([sess(1, state="ask", project="p01")]) + ";",
                 "OUT.push(typeof ovcpOpenerHtml); OVCP.ix = " + js(two) + "; ovPaint(); OUT.push(ovHtml()); OVCP.open = true; OUT.push(ovHtml());")
         kind, closed, opened = out
-        self.assertEqual(kind, "undefined")                                            # R5: the KPI-row opener is gone (the 49e tree replaces it)
+        self.assertEqual(kind, "undefined")                                            # R5: the KPI-row opener is gone (the 49e box replaces it)
         self.assertNotRegex(closed, r"ovcpo|data-ovcpa=open")
         self.assertRegex(closed, r"^<div class=ovw><div class=ovkr><div class=ovk .*?</div></div>")   # the KPI row holds the strip only
         self.assertRegex(closed, r"</div><section class=\"ovcp\" id=ovcp data-mkeep [^>]* hidden></section></div>$")   # last child of .ovw, outside the grid
@@ -174,7 +174,8 @@ class OverviewChanges(unittest.TestCase):
         self.assertNotIn("ovcpOpenerHtml", SRC)
         self.assertNotRegex(CODE, r"ovcpo\b|'open'")                                    # no opener markup or «open» action left
         keep = re.search(r"const OVCP_KEEP = '([^']*)'", SRC).group(1)
-        self.assertIn(".ovw .ovtr", keep)                                              # a tree click never closes the layer it opens
+        self.assertIn(".ovw .ovgr", keep)                                              # a «Changes» box click never closes the layer it opens
+        self.assertNotIn(".ovtr", keep)
         self.assertNotIn("ovcpo", keep)
         bare = re.sub(r"/\*.*?\*/", "", CSS_B, flags=re.S)
         self.assertNotRegex(bare, r"\.ovcpoc?\b")
@@ -620,7 +621,7 @@ class OverviewChanges(unittest.TestCase):
         self.assertEqual(n, 1)                                                           # quiet rows fetch no body
 
     def test_r1_card_grid_unchanged_layer_fixed_css(self):
-        self.assertIn('grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses side"', CSS)   # sessions | side column (panel + 49e tree); the layer takes no area
+        self.assertIn('grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses side"', CSS)   # sessions | side column (panel + 49e box); the layer takes no area
         self.assertIn("@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}", CSS)
         for gone in ("chg", "ovcp", "--ovcpw"):
             self.assertNotIn(gone, re.sub(r"/\*.*?\*/", "", CSS, flags=re.S), gone)                                  # the layer takes no grid column or row
