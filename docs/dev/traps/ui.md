@@ -469,3 +469,18 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: state `repoMain` maps the repo string exactly as it appears in a row's `repos` to its main checkout's realpath; a main checkout reached through a symlink never equals that realpath.
 - ⇒ Look up by the raw row string, compare by `ovRepoNorm` (40bb rule); the own repo's whole group (cwd-prefix repos + `wt.main || wt.root` only when cwd is inside `wt.root`) is excluded, so a worktree session never lists its main checkout. ⚠A non-git cwd gets `wt` from `repos[0]` (gitinfo `repos_wt`): excluding by `wt` alone hid the repo it worked in.
 - ⚠Never treat an unknown kind as «touched only» (chips stay `ovrp-u`), and never resort the chips by anything that changes per poll (a focused chip would retarget).
+
+## A tree row's file was lost before the «Changes» list arrived (49d `ovcpCur` · `OVCP.pick`)
+- Cause: `ovcpCur` reset `OVCP.pick` whenever the picked file was not in `OVCP.d`, and `OVCP.d` is still null right after a tree «View diff» click, so the layer fell back to the auto-pick.
+- ⇒ `ovcpCur` leaves `OVCP.pick` alone while `OVCP.d` is null; it only drops a pick that the arrived list does not hold (`scripts/screen_check.mjs` checks `.ovcpi.on[data-ovcpp]` = the clicked row).
+- ⚠Do not "simplify" the null guard away: every first open from the tree goes through that window.
+
+## The «Changes» layer closed in the same click that opened it (49d `OVCP_KEEP`)
+- Cause: the outside-click handler sees the tree click after `ovcpSelectFile` opened the layer; a target outside `OVCP_KEEP` counts as outside and closes it again.
+- ⇒ `OVCP_KEEP` holds `.ovw .ovtr` (in place of the removed opener `.ovw .ovcpo`).
+- ⚠Any new control that opens the layer must be added to `OVCP_KEEP` in the same change.
+
+## «Changes» tree fetch budget (49e `ovtTick` · `OVT`)
+- Cause: the tree lists files per session through `GET /api/session/changes?sid=` (git per repo); one fetch per session per poll ran several git diffs every few seconds.
+- ⇒ One `?sid=` fetch in flight; a session refetches only when its index entry's `t`/`n` changed or its copy is older than `OVT_TTL` (120 s); a failed reply keeps the last good copy and shows unknown, never «No changes».
+- ⚠Never key the refetch on the poll tick or on a re-render.

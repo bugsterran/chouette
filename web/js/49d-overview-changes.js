@@ -1,22 +1,22 @@
 // «Overview» «Changes» layer (#ovcp), over the cards from the right: left = projects → sessions → files (GET /api/session/changes ?index=1 ·
 // ?sid= one session's files · ?root= every file of a project, tagged with its sessions), right = one file's diff.
-// Opens only on a click (top-right opener · card «Changes» · «Repos» chip); Esc, an outside click and «Close» shut it, focus goes back to the opener.
-// ⚠Every count shown (opener, project, session) comes from the index, which the server builds with the same row rule as the lists.
+// Opens only on a click (card «Changes» · «Repos» chip · a 49e tree row); Esc, an outside click and «Close» shut it, focus goes back to what opened it.
+// ⚠Every count shown (project, session) comes from the index, which the server builds with the same row rule as the lists.
 // ⚠The body goes through the 30-diff renderers (splitDiff · diffHtml · sbsHtml), never diffBody (bound to the popup globals diffPick/sbsOn/...)
 //   and never the 35c document-handler classes (.dfi[data-fi] .dwsbs .dwfull .dgrip .dfc .dscb .dtb [data-dnav]): they call diffShow on the main page.
 // ⚠Rule 1: the list is metadata (path · +a −d); the body is the owner-approved git diff of the session's repo, shown in this pane only.
 // ⚠Non-goal: file level only. A file another session also edited shows its whole diff against the base, other sessions' lines included.
 // Width: 0 = the CSS default (75vw); a dragged width is clamped here and again by CSS to the viewport minus 48px.
-// OVCP_IX_TTL: index refetch while closed (the opener's count); open = OVCP_TTL like the lists.
+// OVCP_IX_TTL: index refetch while closed (the 49e tree and card chips read it); open = OVCP_TTL like the lists.
 const OVCP_TTL = 15, OVCP_IX_TTL = 60, OVCP_WMIN = 640, OVCP_WMAX = 3840, OVCP_STEP = 24, OVCP_TAG_MAX = 2, OVCP_SESS_SHOW = 5;
 // ⚠Row heights of 63b (.ovcpj 28px · .ovcpj.wt 26px · .ovcps/.ovcpmr 24px): the open group's minimum = its rows + a 120px file box.
 const OVCP_ROW_H = { j: 28, wt: 26, s: 24 };
 function ovcpW(v){ const n = Math.round(+v); return Number.isFinite(n) && n > 0 ? Math.max(OVCP_WMIN, Math.min(OVCP_WMAX, n)) : 0; }
-// open: layer shown (never persisted) · ret: element focus returns to · sid / root: the selection, one of them set (session / project; memory only, so
-// the opener reopens it) · ctx: project root the selected session is shown under · pref: repo whose files are picked first («Repos» chip)
+// open: layer shown (never persisted) · ret: element focus returns to · retk: its 49e data-ovtk (finds the row a repaint replaced)
+// · sid / root: the selection, one of them set (session / project; memory only) · ctx: project root the selected session is shown under · pref: repo whose files are picked first («Repos» chip)
 // · pin: chosen by a person · seq/bseq: drop late list/body replies · d: last list reply · at: its fetch time (ms) · ix/ixAt/ixBusy/ixSeq: the index
 // pick {root, rel}: shown file · raw {k, d}: last body reply · want: body key in flight · body {key, pk, html}: what #ovcpb holds.
-const OVCP = { open: false, ret: null, sid: '', root: '', ctx: '', pref: '', pin: false, seq: 0, d: null, at: 0, busy: false, err: false, pick: null, raw: null, want: '', bseq: 0, body: null,
+const OVCP = { open: false, ret: null, retk: '', sid: '', root: '', ctx: '', pref: '', pin: false, seq: 0, d: null, at: 0, busy: false, err: false, pick: null, raw: null, want: '', bseq: 0, body: null,
   ix: null, ixAt: 0, ixBusy: false, ixSeq: 0, fold: new Set(), more: new Set(), w: ovcpW(lsGet('sidereus.ovcp.w', '')), sbs: lsGet('sidereus.ovcp.sbs', '0') === '1' };
 const ovcpOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 // 40e FHL.last_sid {sid: newest edit t} (7-day window) — only for the auto-pick order; unknown = {} (never read as «no edits»).
@@ -49,7 +49,7 @@ function ovcpSameRepo(a, b){ const n = p => String(p || '').replace(/\/+$/, '');
 // Project a session is shown under: the one matching `repo` (chip), else its newest project in the index; '' = not in the index.
 function ovcpCtxOf(sid, repo){
   const ps = ovcpPjs().filter(p => p.sessions.some(s => s.sid === sid));
-  const m = repo ? ps.find(p => ovcpSameRepo(p.root, repo)) : null;
+  const n = p => String(p || '').replace(/\/+$/, ''), m = repo ? ps.find(p => n(p.root) === n(repo)) || ps.find(p => ovcpSameRepo(p.root, repo)) : null;   // ⚠exact path first: a worktree shares its main's name
   return (m || ps[0] || {}).root || '';
 }
 // R2 pure pick, only sessions with file-history edits (a pick with nothing to show is useless): live sessions that need a person
@@ -91,9 +91,31 @@ function ovcpSelect(sid, pin, from, repo){
   if(!changed && repo) OVCP.pick = null;   // same session, another repo chip: pick again in that repo
   if(from || !OVCP.open) ovcpOpen(from); else ovPaint();
 }
+// 49e tree «View diff»: that session under that project, that file picked. ⚠ovcpCur keeps the pick while the list is still loading.
+function ovcpSelectFile(sid, ctx, root, rel, from){
+  if(!sid) return;
+  const was = OVCP.pick;
+  if(!ovcpSel(sid, '', ctx || ovcpCtxOf(sid, root), true)){
+    if((!was || was.root !== root || was.rel !== rel) && typeof rvnPaneDrop === 'function') rvnPaneDrop();   // another file: its editor goes
+    // ⚠Same session, file not in the kept (or in-flight) list: drop it, or ovcpCur auto-picks from the stale list before the fresh one lands.
+    if(!ovcpRepos(OVCP.d).some(r => r.root === root && ovcpFilesOf(r).some(f => f.rel === rel))){ Object.assign(OVCP, { d: null, at: 0, busy: false, err: false }); OVCP.seq++; }
+  }
+  OVCP.pick = { root: root || '', rel: rel || '' };
+  ovcpOpen(from);
+}
+// 49e tree project row: every file of that project (or worktree group).
+function ovcpSelectRoot(root, from){
+  if(!root) return;
+  OVCP.fold.delete(root);
+  ovcpSel('', root, root, true);
+  ovcpOpen(from);
+}
 // R2: opens only from a click. The list is refetched on open; focus moves into the layer.
 function ovcpOpen(from){
-  if(!OVCP.open || from) OVCP.ret = from && from.nodeType === 1 ? from : null;
+  if(!OVCP.open || from){
+    OVCP.ret = from && from.nodeType === 1 ? from : null;
+    OVCP.retk = OVCP.ret && typeof OVCP.ret.getAttribute === 'function' ? OVCP.ret.getAttribute('data-ovtk') || '' : '';
+  }
   OVCP.open = true;
   if(!OVCP.busy) OVCP.at = 0;
   ovPaint();
@@ -104,12 +126,17 @@ function ovcpClose(focus){
   if(!OVCP.open) return;
   OVCP.open = false;
   OVCP.fold.clear(); OVCP.more.clear();   // tree fold state lasts while the layer is open
-  const r = OVCP.ret;
-  OVCP.ret = null;
+  const r = OVCP.ret, k = OVCP.retk;
+  OVCP.ret = null; OVCP.retk = '';
   ovPaint();
   if(!focus) return;
-  const t = r && r.isConnected ? r : (document.querySelector ? document.querySelector('.ovw .ovcpo') : null);
+  // A replaced tree row: its data-ovtk match (read by getAttribute: the key holds a newline), else the tree heading.
+  const t = r && r.isConnected ? r : ovcpRetFind(k) || (typeof document === 'object' && document && document.querySelector ? document.querySelector('#ovth') : null);
   if(t && typeof t.focus === 'function') t.focus({ preventScroll: true });
+}
+function ovcpRetFind(k){
+  if(!k || typeof document !== 'object' || !document || typeof document.querySelectorAll !== 'function') return null;
+  return Array.from(document.querySelectorAll('.ovw .ovtri[data-ovtk]')).find(q => q.getAttribute('data-ovtk') === k) || null;
 }
 function ovcpHost(){ return typeof document === 'object' && document && document.querySelector ? document.querySelector('.ovw .ovcp') : null; }
 function ovcpRow(){ return OVCP.sid ? ovLive(SESS).find(x => x.sid === OVCP.sid) || null : null; }
@@ -131,7 +158,7 @@ function ovcpIxLoad(ms){
     OVCP.ixBusy = false;
     if(j && j.ok && Array.isArray(j.projects)) OVCP.ix = j;
     else if(!(OVCP.ix && OVCP.ix.ok)) OVCP.ix = { ok: false };
-    if(typeof mainView === 'undefined' || mainView === 'ov') ovPaint();   // the opener's count is in ovHtml's markup
+    if(typeof mainView === 'undefined' || mainView === 'ov') ovPaint();   // the 49e tree and the card chips are in ovHtml's markup
   };
   return getJSON('/api/session/changes?index=1', { timeout: 30000 }).then(done, () => done(null));
 }
@@ -172,8 +199,11 @@ function ovcpAuto(d){
   return null;
 }
 // Current {repo, f}: the kept pick while it is still listed, else the auto file (stored, so a reorder never jumps the body).
+// ⚠No list yet (or a failed one): null, the pick untouched — auto-picking here dropped the tree's requested file before its list landed.
 function ovcpCur(){
-  const d = OVCP.d, find = p => { if(!p) return null; for(const r of ovcpRepos(d)) if(r.root === p.root) for(const f of ovcpFilesOf(r)) if(f.rel === p.rel) return { repo: r, f }; return null; };
+  const d = OVCP.d;
+  if(!d || !d.ok) return null;
+  const find = p => { if(!p) return null; for(const r of ovcpRepos(d)) if(r.root === p.root) for(const f of ovcpFilesOf(r)) if(f.rel === p.rel) return { repo: r, f }; return null; };
   let c = find(OVCP.pick);
   if(!c){ OVCP.pick = ovcpAuto(d); c = find(OVCP.pick); }
   return c;
@@ -189,13 +219,6 @@ function ovcpAt(t){ return t > 0 && typeof hhmm === 'function' ? hhmm(t, { date:
 function ovcpSessTxt(s, live){ return [ovcpTask(s), ovcpAt(+s.t), live ? '' : T('Ended')].filter(Boolean).join(' · '); }
 // Index entry of a sid (any project), for its label in tags, the header and a session outside the index.
 function ovcpSessOf(sid){ for(const p of ovcpPjs()) for(const s of p.sessions) if(s.sid === sid) return s; return null; }
-// R1 opener at the right end of the KPI row: «Changes · N projects» changed in the last 7 days (unknown = no number); a bare number read as «N changes».
-function ovcpOpenerHtml(){
-  const ix = OVCP.ix, n = ix && ix.ok && Array.isArray(ix.projects) ? ovcpNodes().length : -1;   // top-level rows: a worktree group counts once
-  const tip = n >= 0 ? (n === 1 ? T('1 project changed in the last 7 days') : TV({ msg: '{n} projects changed in the last 7 days', vars: { n } })) : T('Files changed in the last 7 days, by project and session');
-  return '<button type=button class=ovcpo data-ovcpa=open aria-controls=ovcp aria-haspopup=dialog aria-expanded=' + (OVCP.open ? 'true' : 'false')
-    + ' title="' + esc(tip) + '" aria-label="' + esc(T('Changes', 'chip') + ' · ' + tip) + '">' + esc(T('Changes', 'chip')) + (n > 0 ? ' <small class=ovcpoc>· ' + esc(n === 1 ? T('1 project') : TV({ msg: '{n} projects', vars: { n } })) + '</small>' : '') + '</button>';
-}
 function ovcpBtn(a, lab, tip, extra){ return '<button type=button class=ovcpbt data-ovcpa=' + a + (extra || '') + ' title="' + esc(tip || lab) + '">' + esc(lab) + '</button>'; }
 // Header: selection name · scope · «Work log» (session only) · «Open in window» · «Unified»/«Side by side» · «Close».
 function ovcpHeadHtml(x, cur, cwd){
@@ -390,7 +413,7 @@ function ovcpPaint(box){
   const g = q('.ovcpg'), lab = T('Resize the Changes layer — drag · arrows 24px · double-click/Home = default width');
   if(g && g.getAttribute('aria-label') !== lab){ g.setAttribute('aria-label', lab); g.title = lab; }
 }
-// Delegated from 49 ovClick (data-ovcpp file · data-ovcps session · data-ovcpj project · data-ovcpa action, in the layer and the opener).
+// Delegated from 49 ovClick (data-ovcpp file · data-ovcps session · data-ovcpj project · data-ovcpa action, in the layer).
 // R3: a session row lists that session's files; a project row lists every file its sessions edited.
 function ovcpClick(t){
   const sid = OVCP.sid;
@@ -418,7 +441,6 @@ function ovcpClick(t){
     if(nx && typeof nx.focus === 'function') nx.focus({ preventScroll: true });
     return;
   }
-  if(a === 'open'){ if(OVCP.open) ovcpClose(true); else ovcpOpen(t); return; }
   if(a === 'close'){ ovcpClose(true); return; }
   if(a === 'sbs'){ OVCP.sbs = !OVCP.sbs; lsSet('sidereus.ovcp.sbs', OVCP.sbs ? '1' : '0'); ovcpRender(); return; }
   if(a === 'log'){ const c = x && x.cwd ? x.cwd : (ovcpRepos(OVCP.d)[0] || {}).root; if(c && sid) sessOpenRow(c, sid); return; }
@@ -461,8 +483,8 @@ function ovcpWire(host){
   host.addEventListener('dblclick', e => { if(e.target && e.target.closest && e.target.closest('.ovcpg')) ovcpSetW(0, true); });
 }
 // R2 close: Esc in the bubble phase (88e's editor Esc and 08 popovers stop it first, so they close before the layer) and a click outside.
-// ⚠Clicks on cards, the opener, other dialogs (review drawer, relay preview, confirm) and detached targets (a row a repaint replaced) keep it open.
-const OVCP_KEEP = '.ovw .ovcp, .ovw .ovcpo, .ovw [data-ovcwd], #rvpop, #rvq, .ucf, .thpop, .tlhc, [role=dialog], #toasts';
+// ⚠Clicks on cards, the 49e tree, other dialogs (review drawer, relay preview, confirm) and detached targets (a row a repaint replaced) keep it open.
+const OVCP_KEEP = '.ovw .ovcp, .ovw .ovtr, .ovw [data-ovcwd], #rvpop, #rvq, .ucf, .thpop, .tlhc, [role=dialog], #toasts';
 function ovcpDocKey(e){
   if(!OVCP.open || e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
   e.preventDefault();

@@ -7,14 +7,9 @@
 .ovcp[hidden]{display:none}
 .ovcp:focus{outline:none}
 .ovw:has(> .ovcp.on) .ovc.ovsel{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}   /* the card the open layer shows */
-/* Opener: right end of the KPI row; the strip keeps its own height (the opener stretches to it, never taller) */
+/* KPI row: the strip fills it (the layer opens from cards and the 49e tree) */
 .ovkr{display:flex;align-items:stretch;gap:8px;min-width:0}
 .ovkr > .ovk{flex:1 1 auto;min-width:0}
-.ovcpo{flex:0 1 auto;max-width:42%;min-width:0;padding:0 12px;font:inherit;font-size:12px;color:var(--nx-info,#5899f3);background:var(--nx-panel,#121821);
-  border:1px solid var(--nx-rule,#2b3545);border-radius:8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ovcpo:hover{background:var(--nx-hover,#1b1e23)}
-.ovcpo[aria-expanded=true]{color:var(--nx-t1,#cdcedc);border-color:var(--nx-info,#5899f3)}
-.ovcpo:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 /* Body: file list (left) | diff (right); under 1000px the list stacks above the diff */
 .ovcpm{display:flex;flex:1 1 auto;min-height:0;min-width:0}
 @media (max-width:999px){.ovcpm{flex-direction:column}.ovcpm .ovcpl{flex:0 1 auto;width:auto;max-height:34%;border-right:0;border-bottom:1px solid var(--nx-rule,#2b3545)}}
@@ -28,7 +23,6 @@
 .ovcpbt[aria-pressed=true]{color:var(--nx-t1,#cdcedc)}
 .ovcpbt:focus-visible,.ovcpi:focus-visible,.ovcpj:focus-visible,.ovcps:focus-visible,.ovcpmr:focus-visible,.ovcpg:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .ovcpcl{font-size:12px;color:var(--nx-t2,#a8b3c4)}
-.ovcpoc{margin-left:4px;padding:0 5px;border-radius:8px;font-size:10.5px;color:var(--nx-t1,#cdcedc);background:var(--nx-hover,#1b1e23)}   /* opener: projects changed in 7 days */
 /* Left column: project rows → session rows → the selected node's files (grouped by repo; changed files, then restored ones dimmed) */
 .ovcpl{flex:0 0 auto;display:flex;flex-direction:column;width:clamp(260px,28%,440px);min-height:0;overflow:auto;scrollbar-width:thin;border-right:1px solid var(--nx-rule,#2b3545)}
 .ovcpl:empty{display:none}

@@ -1,7 +1,81 @@
-// «Overview» side cards (49 ovHtml): Pipelines (R4) · Structure · Security (R5). Metadata only; clicks open existing views.
+// «Overview» side panel (49 ovHtml): one panel, tabs Pipelines (R4) · Structure · Security (R5), each tab label with a summary badge.
+// Only the picked tab's body is built. Metadata only; clicks open existing views.
 // ⚠Server text (project, run name, commit, msg, paths) is user data: esc() only, never T().
-function ovCard(cls, title, n, body){
-  return '<section class="ovcd ' + cls + '" aria-label="' + esc(title) + '"><h3 class=ovh>' + esc(title) + (n !== '' ? ' <small>' + esc(String(n)) + '</small>' : '') + '</h3>' + body + '</section>';
+const OV_TAB_LBL = { pipe: 'Pipelines', map: 'Structure', sec: 'Security' }, OV_TAB_BODY = { pipe: 'ovpipe', map: 'ovmapc', sec: 'ovsecc' }, OV_TAB_PREF = 'sidereus.ovTab';
+function ovTabs(){ return (typeof FEATS === 'object' && FEATS && FEATS.pipeline === false ? [] : ['pipe']).concat(['map', 'sec']); }
+// Shown tab: this load's pick, else the stored pref; an unknown value or a tab that is off shows the first available tab (the pick is kept).
+function ovTabCur(){
+  if(OV.tab === null) OV.tab = typeof lsGet === 'function' ? String(lsGet(OV_TAB_PREF, '') || '') : '';
+  const ts = ovTabs();
+  return ts.indexOf(OV.tab) >= 0 ? OV.tab : ts[0];
+}
+function ovTabSet(k, focus){
+  if(ovTabs().indexOf(k) < 0) return;
+  OV.tab = k;
+  if(typeof lsSet === 'function') lsSet(OV_TAB_PREF, k);
+  ovPaint();
+  const b = focus && typeof document === 'object' && document && document.querySelector ? document.querySelector('.ovw [data-ovtab="' + k + '"]') : null;
+  if(b && typeof b.focus === 'function') b.focus();
+}
+// Roving tabindex (WAI-ARIA tabs): arrows move and select, Home/End jump to the ends. Wired once by 49 ovPaint.
+function ovTabKey(e){
+  const t = e && e.target && e.target.closest ? e.target.closest('.ovw [data-ovtab]') : null;
+  if(!t) return;
+  const ts = ovTabs(), n = ts.length, i = ts.indexOf(t.getAttribute('data-ovtab'));
+  const j = i < 0 ? -1 : e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+  if(j < 0) return;
+  if(e.preventDefault) e.preventDefault();
+  ovTabSet(ts[j], true);
+}
+// R1 badges -> {lvl, txt, dot?, say} | null (null = nothing to flag, no badge). say = the spoken form for the tab's aria-label.
+// ⚠Unknown is not zero: a repo still loading reads «…» until something is found; a repo never checked adds nothing, never «0».
+const OV_V_RANK = { pass: 0, unknown: 1, stop: 2, fail: 3 };
+function ovVerdictLbl(v){ return v === 'pass' ? 'PASS' : v === 'fail' ? 'FAIL' : v === 'stop' ? T('Stopped') : T('Unknown'); }
+function ovPipeBadge(d){
+  if(!d || (!d.open.length && !d.fin.length)) return null;
+  let w = '';
+  d.fin.forEach(e => { const v = ovVerdict(e), q = Object.prototype.hasOwnProperty.call(OV_V_RANK, v) ? v : 'unknown'; if(!w || OV_V_RANK[q] > OV_V_RANK[w]) w = q; });
+  const n = d.open.length, say = [n ? TV({msg: '{n} open runs', vars: {n}}) : '', w ? TV({msg: 'Worst recent verdict {v}', vars: {v: ovVerdictLbl(w)}}) : ''].filter(Boolean).join(' · ');
+  return { lvl: 'pipe', txt: n ? String(n) : '', dot: w, say };
+}
+// Built map time (seconds) or 0: the one predicate the Structure row and badge share.
+function ovMapAt(d){ return d && d.ok && !d.empty && typeof d.at === 'number' && isFinite(d.at) && d.at > 0 ? d.at : 0; }
+function ovMapBadge(ps){
+  let st = 0, ld = false;
+  ps.forEach(p => { const d = ARCH.cache[p]; if(!d) ld = true; else if(ovMapAt(d) && d.stale) st++; });
+  return st ? { lvl: 'warn', txt: String(st), say: TV({msg: '{n} stale maps', vars: {n: st}}) } : ld ? { lvl: 'unk', txt: '…', say: T('Loading…') } : null;
+}
+function ovSecBadge(ps){
+  const s = { critical: 0, high: 0, medium: 0, low: 0 };
+  let ld = false;
+  ps.forEach(p => {
+    const d = ARCH.cache[p];
+    if(!d){ ld = true; return; }
+    if(!d.ok || archChkNever(d) || !archChkRanOk(d)) return;   // never checked / failed: unknown, adds nothing
+    const q = archChkSum(archChkSec(d));
+    s.critical += q.c; s.high += q.h; s.medium += q.m; s.low += q.l;
+  });
+  const top = ['critical', 'high', 'medium', 'low'].find(l => s[l] > 0);
+  return top ? { lvl: top, txt: String(s[top]), say: archChkLvLbl(top) + ' ' + s[top] } : ld ? { lvl: 'unk', txt: '…', say: T('Loading…') } : null;
+}
+function ovBadgeHtml(b){
+  return b ? '<span class="ovbg ovbg-' + b.lvl + '" aria-hidden=true>' + (b.txt ? '<b>' + esc(b.txt) + '</b>' : '') + (b.dot ? '<i class="ovbgd ovbgd-' + b.dot + '"></i>' : '') + '</span>' : '';
+}
+function ovTabBtn(k, on, b){
+  const lab = T(OV_TAB_LBL[k]);
+  return '<button type=button role=tab class="ovtb' + (on ? ' on' : '') + '" id=ovtb-' + k + ' data-ovtab=' + k + ' aria-selected=' + (on ? 'true aria-controls=ovtp' : 'false')
+    + ' tabindex=' + (on ? '0' : '-1') + ' aria-label="' + esc(lab + (b && b.say ? ' · ' + b.say : '')) + '">' + esc(lab) + ovBadgeHtml(b) + '</button>';
+}
+// R1 panel. ⚠ovArchPoll runs for every repo on every paint whatever tab shows: the Structure and Security badges read the same cache.
+function ovSideHtml(live){
+  const ps = ovRepos(live), ms = Date.now(), ts = ovTabs(), cur = ovTabCur(), d = ts.indexOf('pipe') >= 0 ? ovRuns(SESS, live) : null;
+  ps.forEach(p => ovArchPoll(p, ms));
+  OV.runs = {};   // run click targets: only rows of this paint (filled by ovRunRow)
+  const bg = { pipe: ovPipeBadge(d), map: ovMapBadge(ps), sec: ovSecBadge(ps) };
+  const none = '<div class=ove>' + esc(T('No live sessions')) + '</div>';
+  const body = cur === 'pipe' ? ovPipeBody(d) : !ps.length ? none : cur === 'map' ? ps.map(p => ovMapRow(p, ms / 1000)).join('') : ps.map(p => ovSecRow(p, ms / 1000)).join('');
+  return '<section class="ovcd ovtabs"><div class=ovtbl role=tablist>' + ts.map(k => ovTabBtn(k, k === cur, bg[k])).join('') + '</div>'
+    + '<div class="ovtp ' + OV_TAB_BODY[cur] + '" id=ovtp role=tabpanel aria-labelledby=ovtb-' + cur + '>' + body + '</div></section>';
 }
 // R4 data: open runs of live sessions (never capped) and the newest OV_RUN_MAX ended run heads across SESS.
 // Dedup key sid + name + rid (a run reaching us from two rows counts once). ⚠An open run of an ended session is not open (ended stays ended).
@@ -38,19 +112,20 @@ function ovEvLine(e){
 function ovRunRow(e, fin, ev){
   const r = e.r, pn = ovProjName(e.proj);
   OV.runs[e.k] = e;
-  const stg = r.cur ? plgShow(r.cur) : '', v = fin ? ovVerdict(e) : '';
+  const stg = r.cur ? plgShow(r.cur) : '', v = fin ? ovVerdict(e) : '', st = ovRunStages(e.x, r);
   const vl = v === 'pass' ? 'PASS' : v === 'fail' ? 'FAIL' : v === 'stop' ? T('Stopped') : '—';
+  // R2 stage dot track (49 ovStages: done · cur · back · fail · skip · pend); the row's button holds no other control, so it is a plain span
+  const tk = st.length ? '<span class=ovrtk title="' + esc(ovTkTxt(r, st)) + '">' + st.map(s => '<i class="ovtd ovtd-' + s.s + '"></i>').join('') + (st.unk ? '<i class="ovtd ovtd-unk">…</i>' : '') + '</span>' : '';
   const lead = fin ? '<span class="ovv ovv-' + v + '"' + (v === 'unknown' ? ' title="' + esc(T('verdict unknown') + ' — ' + T('unknown = stopped, not at its last stage, an earlier archived run (never graded pass) or no definition loaded')) + '"' : '') + '>' + esc(vl) + '</span>'
     : '<i class="plnld plnld-' + (plPrLive(r) ? 'work plnlpulse' : 'idle') + '"></i>';
   const tip = [r.name, stg, e.proj, fin ? AGO(ago(Math.max(0, Math.round(Date.now() / 1000 - r.end)))) : ''].filter(Boolean).join(' · ');
   return '<button type=button class="ovrun' + (fin ? ' fin' : '') + '" data-ovk=run data-ovr="' + esc(e.k) + '" title="' + esc(tip) + '">' + lead
-    + '<b>' + esc(r.name) + '</b>' + (stg ? '<span class=ovstg>' + esc(stg) + '</span>' : '') + '<span class=ovpj title="' + esc(e.proj) + '">' + esc(pn) + '</span>'
+    + '<b>' + esc(r.name) + '</b>' + tk + (stg ? '<span class=ovstg>' + esc(stg) + '</span>' : '') + '<span class=ovpj title="' + esc(e.proj) + '">' + esc(pn) + '</span>'
     + (ev || '') + '</button>';
 }
-// R4 card: open runs with their current stage, then the newest ended runs with verdict + gate evidence (at most OV_EV_MAX projects fetched).
-function ovPipeHtml(){
-  OV.runs = {};
-  const d = ovRuns(SESS, ovLive(SESS)), evp = [];
+// R4 tab body: open runs with their current stage, then the newest ended runs with verdict + gate evidence (at most OV_EV_MAX projects fetched).
+function ovPipeBody(d){
+  const evp = [];
   const open = d.open.map(e => ovRunRow(e, false)).join('');
   const fin = d.fin.map(e => {
     if(evp.indexOf(e.proj) < 0 && evp.length < OV_EV_MAX) evp.push(e.proj);
@@ -58,7 +133,7 @@ function ovPipeHtml(){
   }).join('');
   const body = (open ? '<div class=ovsub>' + esc(T('Open runs')) + '</div>' + open : '')
     + (fin ? '<div class=ovsub>' + esc(T('Recently finished')) + '</div>' + fin : '');
-  return ovCard('ovpipe', T('Pipelines'), d.open.length, body || '<div class=ove>' + esc(T('No pipeline runs')) + '</div>');
+  return body || '<div class=ove>' + esc(T('No pipeline runs')) + '</div>';
 }
 // R5 repos: distinct repo roots of live sessions (repos[0], else cwd), at most OV_ARCH_MAX.
 function ovRepos(live){
@@ -73,7 +148,13 @@ function ovArchPoll(p, nowMs){
   if(!at){ OV.archAt[p] = nowMs; return; }
   if(nowMs - at >= OV_ARCH_TTL * 1000 && !ARCH.load[p]){ OV.archAt[p] = nowMs; archFetch(p, true); }
 }
-// One repo row: severity counts + age of the last check. ⚠No check / not loaded / failed reads as unknown, never «0».
+// R2 stacked severity bar: one segment per non-zero level, flex-grow = its count; a clean scan is one ok segment. Counts are integers (archChkN).
+const OV_SEV = ['critical', 'high', 'medium', 'low'];
+function ovSevBar(s){
+  const q = [s.c, s.h, s.m, s.l], segs = OV_SEV.map((l, i) => q[i] > 0 ? '<i class="ovsb-' + l + '" style="flex-grow:' + q[i] + '"></i>' : '').join('');
+  return '<span class=ovsb aria-hidden=true>' + (segs || '<i class=ovsb-ok style="flex-grow:1"></i>') + '</span>';
+}
+// One repo row: severity bar + counts + age of the last check. ⚠No check / not loaded / failed reads as unknown, never «0» and no bar.
 function ovSecRow(p, now){
   const d = ARCH.cache[p], pn = ovProjName(p);
   let body;
@@ -82,37 +163,32 @@ function ovSecRow(p, now){
   else if(!archChkRanOk(d)) body = '<span class=ovunk>' + esc(T('Security not checked')) + '</span>';
   else {
     const s = archChkSum(archChkSec(d)), at = archChkScanAt(d);
-    body = [['critical', s.c], ['high', s.h], ['medium', s.m], ['low', s.l]].map(q => '<span class="ovsev ovsev-' + q[0] + (q[1] ? '' : ' z') + '">' + esc(archChkLvLbl(q[0])) + ' <b>' + q[1] + '</b></span>').join('')
-      + (at ? '<span class=ovago>' + esc(AGO(ago(Math.max(0, Math.round(now - at))))) + '</span>' : '');
+    body = ovSevBar(s) + (at ? '<span class=ovago>' + esc(AGO(ago(Math.max(0, Math.round(now - at))))) + '</span>' : '')
+      + '<span class=ovsvs>' + OV_SEV.map((l, i) => { const n = [s.c, s.h, s.m, s.l][i]; return '<span class="ovsev ovsev-' + l + (n ? '' : ' z') + '">' + esc(archChkLvLbl(l)) + ' <b>' + n + '</b></span>'; }).join('') + '</span>';
   }
   return '<button type=button class=ovsec data-ovk=sec data-ovp="' + esc(p) + '" title="' + esc(p) + '"><b>' + esc(pn) + '</b>' + body + '</button>';
 }
-function ovSecHtml(live){
-  const ps = ovRepos(live), ms = Date.now();
-  ps.forEach(p => ovArchPoll(p, ms));
-  return ovCard('ovsecc', T('Security'), '', ps.length ? ps.map(p => ovSecRow(p, ms / 1000)).join('') : '<div class=ove>' + esc(T('No live sessions')) + '</div>');
-}
-// R4 Structure row: map time of the repo's module map (84j archHeadNote stamp), from the shared ARCH.cache only.
-// ⚠Not loaded «…», no map / failed «Not built»: never a 0 or a fake date. d.msg is server text (title, esc only).
-function ovMapRow(p){
-  const d = ARCH.cache[p], pn = ovProjName(p), at = d && d.ok && !d.empty && typeof d.at === 'number' && isFinite(d.at) && d.at > 0 ? d.at : 0;
+// R2 map freshness 0..100 (%) = 1 − age / OV_FR_DAYS, in 10% steps so a poll that only ages the map by seconds builds the same HTML.
+const OV_FR_DAYS = 7;
+function ovFresh(at, now){ const f = 1 - Math.max(0, now - at) / (OV_FR_DAYS * 86400); return Math.round(Math.max(0, Math.min(1, f)) * 10) * 10; }
+// R4 Structure row: freshness bar + map time of the repo's module map (84j archHeadNote stamp) + module/flow counts, from the shared ARCH.cache only.
+// ⚠Not loaded «…», no map / failed «Not built»: never a 0, a bar or a fake date. Counts only when the cache holds the arrays. d.msg is server text (title, esc only).
+function ovMapRow(p, now){
+  const d = ARCH.cache[p], pn = ovProjName(p), at = ovMapAt(d);
   let body, tip = p;
   if(!d) body = '<span class=ovunk>' + esc(T('Loading…')) + '</span>';
   else if(at){
     const t = hhmm(at, { date: true, dsep: '-' }), c = String(d.commit || '').slice(0, 7);
+    const mc = [Array.isArray(d.modules) ? TV({msg: '{n} modules', vars: {n: d.modules.length}}) : '', Array.isArray(d.flows) ? TV({msg: '{n} flows', vars: {n: d.flows.length}}) : ''].filter(Boolean).join(' · ');
     tip = p + '\n' + (c ? T('Generated {t} · {c}').replace('{c}', c).replace('{t}', t) : t);
-    body = '<span class=ovago>' + esc(t + (d.stale ? ' ⚠ ' + T('stale') : '')) + '</span>';
+    body = '<span class="ovfr' + (d.stale ? ' st' : '') + '" aria-hidden=true><i style="width:' + ovFresh(at, typeof now === 'number' ? now : Date.now() / 1000) + '%"></i></span>'
+      + '<span class=ovago>' + esc(t + (d.stale ? ' ⚠ ' + T('stale') : '')) + '</span>' + (mc ? '<span class=ovmc>' + esc(mc) + '</span>' : '');
   }
   else {
     if(!d.ok && d.msg) tip = p + '\n' + String(d.msg);
     body = '<span class=ovunk>' + esc(T('Not built')) + '</span>';
   }
   return '<button type=button class=ovmap data-ovk=map data-ovp="' + esc(p) + '" title="' + esc(tip) + '"><b>' + esc(pn) + '</b>' + body + '</button>';
-}
-// Same repos and order as Security; ⚠no ovArchPoll here: ovSecHtml polls the shared cache once per paint (no second fetch).
-function ovMapHtml(live){
-  const ps = ovRepos(live);
-  return ovCard('ovmapc', T('Structure'), '', ps.length ? ps.map(ovMapRow).join('') : '<div class=ove>' + esc(T('No live sessions')) + '</div>');
 }
 // Side-card clicks (from 49 ovClick). Run → Pipelines on that run (ended: pinned like 48n visitGo);
 // Structure or Security repo → Structure › Architecture of that repo. (Card «Changes» and «Repos» chips are handled in 49 ovClick → 49d.)

@@ -1,5 +1,6 @@
 """«Overview» tab body (49-overview.js · 49b-overview-cards.js): KPI strip, every live session with its metadata (R3),
-side cards Pipelines (R4), Structure and Security (R5); no Needs-you card (test_ovcard_r1_*). Node harness with stubs; the clock is pinned, no live files or network."""
+side panel tabs Pipelines (R4), Structure and Security (R5); no Needs-you card (test_ovcard_r1_*). Node harness with stubs; the clock is pinned, no live files or network.
+Tab bodies, badges and bars: tests/test_overview_side_js.py."""
 import os
 import re
 import shutil
@@ -95,6 +96,16 @@ def _css():
 
 def html(sess, pre=""):
     return run(H + pre + "SESS = " + sess + "; console.log(JSON.stringify(ovHtml()));")
+
+
+def body(h, cls):
+    """The side panel's one tab body (.ovtp) when it is `cls` (ovpipe | ovmapc | ovsecc)."""
+    m = re.search(r'<div class="ovtp ' + cls + r'"[^>]*>(.*?)</div></section>', h, re.S)
+    assert m, "tab body %s not shown" % cls
+    return m.group(0)
+
+
+TAB = {"ovpipe": "OV.tab = 'pipe';", "ovmapc": "OV.tab = 'map';", "ovsecc": "OV.tab = 'sec';"}
 
 
 def text(h):
@@ -249,7 +260,7 @@ class Overview(unittest.TestCase):
                     "why": "why%d" % i, "score": 95 - i * 10, "since": 100 + i, "resp": i < 2, "key": "ask@%d" % i} for i in range(n)])
 
     def _side(self, h):
-        return re.findall(r'<section class="ovcd (\w+)"', h)
+        return re.findall(r'data-ovtab=(\w+)', h)
 
     def test_ovcard_r1_no_needs_card_side_order(self):
         # the «Attention» drawer keeps the list; Overview neither renders it nor runs attnRows() housekeeping
@@ -259,11 +270,24 @@ class Overview(unittest.TestCase):
         self.assertNotIn("ovneed", h)
         self.assertNotIn("data-ovk=attn", h)
         self.assertNotIn("why0", h)
-        self.assertEqual(self._side(h), ["ovpipe", "ovmapc", "ovsecc"])   # Pipelines → Structure → Security
+        self.assertEqual(self._side(h), ["pipe", "map", "sec"])          # R1: one panel, tabs Pipelines → Structure → Security
+        self.assertEqual(h.count('class="ovcd ovtabs"'), 1)
+        self.assertEqual(len(re.findall(r'class="ovtp ', h)), 1)        # one tab body at a time
         self.assertIn("<div class=\"ovg\">", h)
         off = run(H + "var FEATS = {pipeline: false}; SESS = " + js([sess(1)]) + "; console.log(JSON.stringify(ovHtml()));")
-        self.assertEqual(self._side(off), ["ovmapc", "ovsecc"])
-        self.assertIn("<div class=\"ovg nopl\">", off)                   # grid areas without an empty pipe slot
+        self.assertEqual(self._side(off), ["map", "sec"])
+        self.assertIn("<div class=\"ovg\">", off)                        # no pipe slot to drop: the panel has no Pipelines tab
+
+    def test_side_r3_r5_panel_then_tree_no_kpi_opener(self):
+        # R3: .ovside = the tabbed panel, then the 49e «Changes» tree · R5: the KPI row holds the strip only (no «Changes» opener)
+        tree = "var OVCP = {open: false, ix: null}; function ovcpOpenerHtml(){ return '<button type=button class=ovcpo data-ovcpa=open>Changes</button>'; } function ovtHtml(l){ return '<section class=ovt>TREE' + l.length + '</section>'; }"
+        h = html(js([sess(1)]), tree)
+        self.assertRegex(h, r'<div class=ovside><section class="ovcd ovtabs">.*?</section><section class=ovt>TREE1</section></div></div>')
+        self.assertRegex(h, r"^<div class=ovw><div class=ovkr><div class=ovk role=status>.*?</div></div><div class=\"ovg\">")
+        self.assertNotIn("ovcpo", h)
+        self.assertNotIn("data-ovcpa=open", h)
+        bare = html(js([sess(1)]))                                       # 49e not loaded: the panel alone
+        self.assertRegex(bare, r'<div class=ovside><section class="ovcd ovtabs">.*?</section></div></div>')
 
     def test_ovcard_r1_old_attn_clicks_do_nothing(self):
         out = run(H + "ATTN_ROWS = " + self._attn(3) + "; SESS = []; ovHtml(); CALLS = [];"
@@ -274,12 +298,21 @@ class Overview(unittest.TestCase):
         css = _css()
         for dead in (".ovneed", ".ovar", ".ovtone", ".ovwhy", ".ovmore", '"need'):
             self.assertNotIn(dead, css)
-        self.assertIn('grid-template-areas:"ses pipe" "ses map" "ses sec" "ses ."', css)            # 1920/1440 (the «Changes» layer takes no area)
-        self.assertIn('grid-template-areas:"ses ses ses" "pipe map sec"', css)                     # 1100: one row of 3
-        self.assertIn('grid-template-areas:"ses" "pipe" "map" "sec"', css)                         # 900: stacked
+        self.assertIn('grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses side"', css)   # 1920 (the «Changes» layer takes no area)
+        self.assertIn("@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}", css)   # 1440: same areas, narrower column
+        self.assertIn('grid-template-areas:"ses" "side"', css)                                     # 1100 and 900: side column below the sessions
         self.assertNotIn("chg", css)
-        for areas in ('"ses map" "ses sec" "ses ."', '"ses ses" "map sec"', '"ses" "map" "sec"'):   # .nopl at each breakpoint
-            self.assertRegex(css, r'\.ovg\.nopl\{[^}]*grid-template-areas:' + re.escape(areas))
+        self.assertNotIn("nopl", css)                                                              # no pipe slot any more
+        for areas in re.findall(r"grid-template-areas:([^;}]+)", css):
+            self.assertTrue(set(re.findall(r"\w+", areas)) <= {"ses", "side"}, areas)               # never pipe/map/sec/code slots
+        side = re.search(r"(?m)^\.ovside\{([^}]*)\}", css).group(1)
+        for part in ("display:flex", "flex-direction:column", "max-height:calc(100vh - var(--ovsdt,160px) - 24px)"):
+            self.assertIn(part, side)
+        self.assertRegex(css, r"(?m)^\.ovside>\.ovtabs\{flex:0 1 auto;max-height:50%\}")             # panel: what it needs, at most half, scrolls inside
+        self.assertRegex(css, r"(?m)^\.ovside>:not\(\.ovtabs\)\{flex:1 1 0;min-height:240px")        # tree: the rest
+        m1100 = re.search(r"@media \(max-width:1279px\)\{(.*?)\n\}", css, re.S).group(1)
+        self.assertIn(".ovside{flex-direction:row", m1100)                                         # panel | tree
+        self.assertIn("max-height:420px", m1100)
         for keep in (".ovago{", ".ovunk{"):                                                         # ovSecRow / ovMapRow use them
             self.assertIn(keep, css)
 
@@ -340,8 +373,8 @@ class Overview(unittest.TestCase):
 
     # Side cards R4: Structure card ───────────────────────────────────────────
     def _map(self, pre, rows=None):
-        h = html(js(rows or [sess(1, repos=["/r"])]), pre)
-        return re.search(r'<section class="ovcd ovmapc".*?</section>', h, re.S).group(0)
+        h = html(js(rows or [sess(1, repos=["/r"])]), TAB["ovmapc"] + pre)
+        return body(h, "ovmapc")
 
     def test_ovcard_r4_map_unknown_never_zero_or_date(self):
         self.assertIn("Loading…", self._map(""))                                        # not loaded
@@ -366,11 +399,12 @@ class Overview(unittest.TestCase):
 
     def test_ovcard_r4_same_repos_as_security_one_fetch(self):
         rows = js([sess(i, repos=["/r%d" % i]) for i in range(3)] + [sess(9, cwd="/r0/sub", repos=["/r0"])])
-        out = run(H + "SESS = " + rows + "; const h = ovHtml(); console.log(JSON.stringify([h, CALLS.filter(c => c[0] === 'archFetch').map(c => c[1])]));")
-        h, fetched = out
-        self.assertEqual(fetched, ["/r0", "/r1", "/r2"])                                # one fetch per repo, not per card
-        sec = re.search(r'<section class="ovcd ovsecc".*?</section>', h, re.S).group(0)
-        mp = re.search(r'<section class="ovcd ovmapc".*?</section>', h, re.S).group(0)
+        out = run(H + "SESS = " + rows + "; OV.tab = 'sec'; const h = ovHtml(); OV.tab = 'map'; const h2 = ovHtml();"
+                  " console.log(JSON.stringify([h, h2, CALLS.filter(c => c[0] === 'archFetch').map(c => c[1])]));")
+        h, h2, fetched = out
+        self.assertEqual(fetched, ["/r0", "/r1", "/r2"])                                # one fetch per repo, not per tab
+        sec = body(h, "ovsecc")
+        mp = body(h2, "ovmapc")
         self.assertEqual(re.findall(r'data-ovp="([^"]+)"', mp), re.findall(r'data-ovp="([^"]+)"', sec))
 
     def test_ovcard_r4_map_click_same_as_security(self):
@@ -387,12 +421,12 @@ class Overview(unittest.TestCase):
         rows = [sess(1, plrun=runs), sess(2, plrun=runs[:1]),                            # another session's run of the same name: its own run
                 sess(3, state="gone", plrun=[{"name": "ghost", "cur": "Design", "t0": 1, "rid": 1}])]   # ended session: not open
         h = html(js(rows))
-        card = re.search(r'<section class="ovcd ovpipe".*?</section>', h, re.S).group(0)
+        card = body(h, "ovpipe")
         names = re.findall(r"<b>(run\d|ghost)</b>", card)
         self.assertEqual(len(names), 8)                              # open runs never capped
         self.assertNotIn("ghost", names)
         self.assertIn("D-shown", card)                               # current stage, display name
-        self.assertIn("<small>8</small>", card)
+        self.assertRegex(h, r'data-ovtab=pipe [^>]*>Pipelines<span class="ovbg ovbg-pipe" aria-hidden=true><b>8</b></span>')   # badge: open-run count
         dup = html(js([sess(1, plrun=runs[:1]), sess(1, plrun=runs[:1])]))   # same run reaching us twice: once
         self.assertEqual(len(re.findall(r"<b>run0</b>", dup)), 1)
         off = run(H + "var FEATS = {pipeline: false}; SESS = " + js(rows) + "; console.log(JSON.stringify(ovHtml()));")
@@ -407,7 +441,7 @@ class Overview(unittest.TestCase):
         ev = js([{"ts": 880, "rc": 0, "steps": [{"name": "tests", "rc": 0, "n": 12}]}])
         defs = "VISIT_DEFS['/w/p01'] = {at: 1, map: {ok: ['Design', 'Review'], bad: ['Design', 'Verify'], halt: ['Design', 'Ship']}};"
         h = html(js([sess(1, state="done", plrun=fin + old)]), "EVROWS = " + ev + ";" + defs)
-        card = re.search(r'<section class="ovcd ovpipe".*?</section>', h, re.S).group(0)
+        card = body(h, "ovpipe")
         self.assertEqual([list(m) for m in re.findall(r'class="ovv ovv-(\w+)">([^<]+)<', card)[:3]], [["pass", "PASS"], ["fail", "FAIL"], ["stop", "Stopped"]])
         self.assertEqual(len(re.findall(r'class="ovrun fin"', card)), 5)   # newest 5 ended
         self.assertIn("old3", card)
@@ -426,14 +460,14 @@ class Overview(unittest.TestCase):
         for pre in (defs, ""):                                               # with the definition, and before it loads
             out = run(H + pre + "SESS = " + js([sess(1, plrun=[gone, rest])]) + "; const h = ovHtml(); console.log(JSON.stringify([h, CALLS]));")
             h, calls = out
-            card = re.search(r'<section class="ovcd ovpipe".*?</section>', h, re.S).group(0)
+            card = body(h, "ovpipe")
             self.assertNotIn("PASS", card)
             self.assertIn('class="ovv ovv-unknown"', card)
             self.assertIn(">—<", card)
             self.assertIn(["visitDefsLoad", "/w/p01"], calls)
             self.assertEqual(len(re.findall(r'class="ovrun fin"', card)), 1)   # the resting head is not finished
             self.assertRegex(card, r'class="ovrun" data-ovk=run data-ovr="s01\nrst\n600"')   # it is open
-            self.assertIn("<small>1</small>", card)
+            self.assertRegex(h, r'data-ovtab=pipe [^>]*>Pipelines<span class="ovbg ovbg-pipe" aria-hidden=true><b>1</b><i class="ovbgd ovbgd-unknown"></i></span>')
 
     def test_r4_click_pipe_plOvPick(self):
         fin = [{"name": "rel", "cur": "Review", "t0": 500, "rid": 500, "end": 900, "proj": "/repo", "stages": {}}]
@@ -452,19 +486,19 @@ class Overview(unittest.TestCase):
     def test_r5_sev_counts_and_age(self):
         d = js({"ok": True, "checks": {"security": {"at": 10000 - 3600, "tools": [
             {"id": "semgrep", "status": "ok", "n": {"critical": 1, "high": 2, "medium": 3, "low": 0}}]}}})
-        h = html(js([sess(1, repos=["/r"])]), "Date.now = () => 10000 * 1000; ARCH.cache['/r'] = " + d + ";")
-        card = re.search(r'<section class="ovcd ovsecc".*?</section>', h).group(0)
+        h = html(js([sess(1, repos=["/r"])]), TAB["ovsecc"] + "Date.now = () => 10000 * 1000; ARCH.cache['/r'] = " + d + ";")
+        card = body(h, "ovsecc")
         self.assertEqual([list(m) for m in re.findall(r'ovsev-(\w+)[^"]*">\w+ <b>(\d+)</b>', card)], [["critical", "1"], ["high", "2"], ["medium", "3"], ["low", "0"]])
         self.assertIn("1h ago", card)
         self.assertIn('data-ovp="/r"', card)
 
     def test_r5_no_checks_is_unknown_not_zero(self):
         for pre in ("", "ARCH.cache['/r'] = {ok: true, checks: {}};", "ARCH.cache['/r'] = {ok: false, msg: 'refused'};"):
-            card = re.search(r'<section class="ovcd ovsecc".*?</section>', html(js([sess(1, repos=["/r"])]), pre)).group(0)
+            card = body(html(js([sess(1, repos=["/r"])]), TAB["ovsecc"] + pre), "ovsecc")
             self.assertNotIn("<b>0</b>", card)
             self.assertTrue("No security check yet" in card or "Loading…" in card, card)
         ran = js({"ok": True, "checks": {"security": {"at": 5, "tools": [{"id": "syft", "status": "ok"}]}}})   # syft checks nothing
-        card = re.search(r'<section class="ovcd ovsecc".*?</section>', html(js([sess(1, repos=["/r"])]), "ARCH.cache['/r'] = " + ran + ";")).group(0)
+        card = body(html(js([sess(1, repos=["/r"])]), TAB["ovsecc"] + "ARCH.cache['/r'] = " + ran + ";"), "ovsecc")
         self.assertIn("Security not checked", card)
         self.assertNotIn("<b>0</b>", card)
 

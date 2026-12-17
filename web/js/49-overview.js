@@ -1,9 +1,9 @@
-// «Overview» tab (key ov): KPI strip + every live session with its metadata (R3) + side cards Pipelines / Structure / Security (49b).
+// «Overview» tab (key ov): KPI strip + every live session with its metadata (R3) + side column: one tabbed panel Pipelines / Structure / Security (49b), then the «Changes» tree (49e).
 // ⚠Metadata only (AGENTS.md rule 1): path, sid, model, the Agent description label and now-line fields — never targ, prompts or messages.
 // ⚠Built only from existing renderers (74b tlSessNmB, 40ba sessStrip, 40b sessAgoHtml/acctChip, 48j plNow*, 48ja nowl*); no new data or API.
 // Last paint's click targets: runs by key (49b fills them); forced arch refetch times by repo path (ms).
-// fhAt: 49c file-history fetch time · tk: R7 stage-track popover {k, by, open, tm} | null.
-const OV = { runs: {}, archAt: {}, wired: false, fhAt: 0, tk: null };
+// fhAt: 49c file-history fetch time · tk: R7 stage-track popover {k, by, open, tm} | null · tab: side panel tab picked this load (null = read pref sidereus.ovTab).
+const OV = { runs: {}, archAt: {}, wired: false, fhAt: 0, tk: null, tab: null };
 const OV_RUN_MAX = 5, OV_EV_MAX = 6, OV_ARCH_MAX = 6, OV_ARCH_TTL = 300;
 // Live sessions in server order, no cap. ⚠Not 48j plNowLive: its cwd+plat dedup hid a second session in the same folder; dedup by sid only.
 function ovLive(ss){
@@ -50,13 +50,13 @@ function ovRunOpen(r){ return !!r && !!r.name && (!r.end || r.rest === true); }
 function ovOpenRun(x){ return ((x && x.plrun) || []).find(ovRunOpen) || null; }
 // R7 stage track: one entry per definition stage (48n visitDefs, the titles ovVerdict grades with), state from the run's own stages map.
 // ⚠No definition yet: the recorded stages only, marked unk (shown «…»), never read as a complete run.
-const OV_TK_ST = { done: 'done', skip: 'skipped', cur: 'current', fail: 'failed', pend: 'pending' }, OV_TK_DELAY = 300;
+const OV_TK_ST = { done: 'done', skip: 'skipped', cur: 'current', fail: 'failed', back: 'looped back', pend: 'pending' }, OV_TK_DELAY = 300;
 function ovStages(r, titles){
   const S = (r && r.stages) || {}, known = Array.isArray(titles) && titles.length > 0, ts = known ? titles.slice() : Object.keys(S);
   if(!known && r && r.cur && ts.indexOf(r.cur) < 0) ts.push(r.cur);
   const out = ts.map(t => {
     const o = S[t] && typeof S[t] === 'object' ? S[t].o : '';
-    return { t: String(t), s: o === 'fail' ? 'fail' : o === 'done' ? 'done' : o === 'skip' ? 'skip' : (o === 'run' || t === r.cur) ? 'cur' : 'pend' };
+    return { t: String(t), s: o === 'fail' ? 'fail' : o === 'done' ? 'done' : o === 'skip' ? 'skip' : o === 'back' ? 'back' : (o === 'run' || t === r.cur) ? 'cur' : 'pend' };   // back = sent back by a loop-back, not failed
   });
   out.unk = !known;
   return out;
@@ -209,15 +209,15 @@ function ovSessHtml(live, loaded){
     : '<div class=ovsl>' + live.map(ovSessCard).join('') + '</div>';
   return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + (live.length ? ' <small>' + live.length + '</small>' : '') + '</h3>' + body + '</section>';
 }
-// Whole tab body: KPI row with the «Changes» opener at its right end (49d), sessions + side column Pipelines → Structure → Security,
-// then the «Changes» layer host. ⚠.nopl (pipelines off) picks the grid areas without a pipe slot.
+// Whole tab body: KPI row, sessions + side column (49b tabbed panel, then the 49e «Changes» tree), then the «Changes» layer host.
+// The layer opens from a card's «Changes» button or a «Repos» chip (no KPI-row opener).
 function ovHtml(){
-  const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS), pl = !(typeof FEATS === 'object' && FEATS && FEATS.pipeline === false);
+  const loaded = typeof ATTN !== 'undefined' && ATTN !== null, live = ovLive(SESS);
   const cp = typeof OVCP === 'object', open = cp && OVCP.open;
   // ⚠The layer host is the last child and carries data-mkeep: 08 morphKids keeps its children (49d fills them), or each poll empties it.
   //   Open state lives in this markup (class + hidden): morph syncs host attributes from it every poll.
-  return '<div class=ovw><div class=ovkr>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + (cp ? ovcpOpenerHtml() : '') + '</div>'
-    + '<div class="ovg' + (pl ? '' : ' nopl') + '">' + ovSessHtml(live, loaded) + (pl ? ovPipeHtml() : '') + ovMapHtml(live) + ovSecHtml(live) + '</div>'
+  return '<div class=ovw><div class=ovkr>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '</div>'
+    + '<div class="ovg">' + ovSessHtml(live, loaded) + '<div class=ovside>' + ovSideHtml(live) + (typeof ovtHtml === 'function' ? ovtHtml(live) : '') + '</div></div>'
     + (cp ? '<section class="ovcp' + (open ? ' on' : '') + '" id=ovcp data-mkeep role=dialog aria-modal=false tabindex=-1 aria-label="' + esc(T('Changes', 'chip')) + '"' + (open ? '' : ' hidden') + '></section>' : '')
     + '</div>';
 }
@@ -232,6 +232,8 @@ function ovFitH(rows, avail){
 // Stacked layout (one session column, the 63 CSS 1279px breakpoint): the column counts from the grid top, as if it led the page.
 function ovFit(box){
   box = box || document.getElementById('feed');
+  const sd = box && box.querySelector ? box.querySelector('.ovside') : null;
+  if(sd && box.style && typeof sd.getBoundingClientRect === 'function') box.style.setProperty('--ovsdt', Math.max(0, Math.round(sd.getBoundingClientRect().top)) + 'px');   // 63 caps the side column to the window below this top
   const sl = box && box.querySelector ? box.querySelector('.ovsl') : null;
   if(!sl || !box.style || typeof getComputedStyle !== 'function' || typeof innerHeight !== 'number') return;
   const cols = Math.max(1, String(getComputedStyle(sl).gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean).length);
@@ -257,11 +259,11 @@ function ovPaint(){
   if(!(box.firstElementChild && box.firstElementChild.classList.contains('ovw'))) box._sh = undefined;
   if(typeof ovcpSync === 'function') ovcpSync(ovLive(SESS));   // R2: auto-pick before the build, so the selected card is marked in this paint
   morphHtml(box, ovHtml());   // ⚠not setHtml: replacing innerHTML every 2.5 s poll dropped focus to <body> and hid open tooltips
-  if(!OV.wired){ OV.wired = true; box.addEventListener('click', ovClick); ovFitWire(box); }   // one delegated listener, attached once
+  if(!OV.wired){ OV.wired = true; box.addEventListener('click', ovClick); box.addEventListener('keydown', ovTabKey); ovFitWire(box); }   // one delegated listener each, attached once (keydown: 49b tab arrows)
   const n = ovLive(SESS).length;
   if(OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed (never per poll or tick otherwise)
   ovTick(box);
-  if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget (open layer only), then refill the kept (or recreated) host
+  if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); if(typeof ovtTick === 'function') ovtTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget (open layer only), 49e tree budget, then refill the kept (or recreated) host
   if(OV.tk && OV.tk.open) ovTkShow(OV.tk.k);   // R7: re-read the open popover (hcShow skips an unchanged body: no flicker)
 }
 // Elapsed refresh in place (no rebuild): now lines via 48ja nowlData, age slots via sessAgoHtml; rows resolved by the card's key.
@@ -286,14 +288,18 @@ function ovTick(box){
 if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(function(){ if(mainView === 'ov') try{ ovTick(); }catch(e){ softErr('ovTick', e); } }, 1000);
 // Delegated clicks, one action per control (R5): card head/body → the session's work log · «Changes» (data-ovchg) → the «Changes» layer on that session
 // · «Repos» chip (data-ovdiff) → the layer on that session, that repo's files first · «Terminal» → 88d · subagent row → its popup (as 48j), child CLI row → the parent's log
-// · layer rows, controls and the opener (data-ovcpa/data-ovcpp/data-ovcps/data-ovcpj) → 49d ovcpClick · side cards (data-ovk) → 49b ovCardClick.
+// · layer rows and controls (data-ovcpa/data-ovcpp/data-ovcps/data-ovcpj) → 49d ovcpClick · side panel rows (data-ovk) → 49b ovCardClick
+// · side panel tabs (data-ovtab) → 49b ovTabSet · «Changes» tree rows and controls (data-ovtj/ovts/ovtf/ovtm) → 49e ovtClick.
 // ⚠closest() picks the nearest match, so a control inside the head is found before the head's own data-ovcwd.
 // L4: a CLI the file history never records (49d ovcpCan false) or a row without a sid has no layer list: «Changes» and «Repos» keep 35c loadDiff.
 function ovUsesLayer(sid){ const x = sid && typeof ovcpCan === 'function' ? ovLive(SESS).find(r => r.sid === sid) : null; return !!x && ovcpCan(x); }
 function ovClick(e){
-  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcps],.ovw [data-ovcpj],.ovw [data-ovchg],.ovw [data-ovdiff],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk]') : null;
+  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcps],.ovw [data-ovcpj],.ovw [data-ovchg],.ovw [data-ovdiff],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],'
+    + '.ovw [data-ovtab],.ovw [data-ovtj],.ovw [data-ovts],.ovw [data-ovtf],.ovw [data-ovtm]') : null;
   if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too
   if(t.hasAttribute('data-ovcpa') || t.hasAttribute('data-ovcpp') || t.hasAttribute('data-ovcps') || t.hasAttribute('data-ovcpj')){ ovcpClick(t, e); return; }
+  if(t.hasAttribute('data-ovtab')){ ovTabSet(t.getAttribute('data-ovtab'), false); return; }
+  if(t.hasAttribute('data-ovtj') || t.hasAttribute('data-ovts') || t.hasAttribute('data-ovtf') || t.hasAttribute('data-ovtm')){ if(typeof ovtClick === 'function') ovtClick(t, e); return; }
   if(t.hasAttribute('data-ovchg')){
     if(ovUsesLayer(t.dataset.ovsid)) ovcpSelect(t.dataset.ovsid, true, t); else if(t.dataset.ovcwd) loadDiff(t.dataset.ovcwd);
     return;

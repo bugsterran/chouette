@@ -391,26 +391,88 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (ov && ov.h.some(v => v < 152 || v > 320)) issues.push('overview card height outside 152-320: ' + ov.h[0]);
       if (ov && ov.path > 18) issues.push('overview path line wraps: ' + ov.path + 'px');
       if (ov && ov.s1 > 24) issues.push('overview header line wraps: ' + ov.s1 + 'px');
-      // «Changes» layer (49d, R1/R2): closed until clicked; the card grid is the one without it (sessions run up to the side column,
-      // or the full width under 1280); the opener sits at the right end of the KPI row, no taller than the strip.
+      // «Changes» layer (49d): closed until clicked; the card grid is the one without it (sessions run up to the side column `.ovside`
+      // and share its top at >=1280, full width under 1280). The KPI-row opener `.ovcpo` is gone: the tree under the tab panel opens it.
       const cp = await ev(`(() => { const r = e => e && e.getBoundingClientRect(), g = r(document.querySelector('.ovw .ovg')), s = r(document.querySelector('.ovw .ovses'));
-        const side = r(document.querySelector('.ovw .ovpipe, .ovw .ovmapc')), o = r(document.querySelector('.ovw .ovkr .ovcpo')), kr = r(document.querySelector('.ovw .ovkr')), k = r(document.querySelector('.ovw .ovkr .ovk'));
-        const p = document.querySelector('.ovw .ovcp'), cw = [...document.querySelectorAll('.ovw .ovsl > .ovc')].map(e => Math.round(e.getBoundingClientRect().width));
-        return { g: g && [g.left, g.right], s: s && [s.left, s.right], side: side && side.left, o: o && [o.right, o.top, o.height], kr: kr && kr.right, k: k && [k.top, k.height],
+        const side = r(document.querySelector('.ovw .ovg .ovside')), p = document.querySelector('.ovw .ovcp'), cw = [...document.querySelectorAll('.ovw .ovsl > .ovc')].map(e => Math.round(e.getBoundingClientRect().width));
+        return { g: g && [g.left, g.right], s: s && [s.left, s.right, s.top], side: side && [side.left, side.top], opener: !!document.querySelector('.ovcpo'),
           host: !!p, shown: !!(p && p.getClientRects().length), cw }; })()`);
       if (!cp.host) issues.push('overview «Changes» layer (#ovcp) missing');
       if (cp.shown) issues.push('overview «Changes» layer is open without a click');
-      if (cp.g && cp.s && width >= 1280 && cp.side != null && Math.abs(cp.side - cp.s[1] - 12) > 1) issues.push('overview sessions do not reach the side column at ' + width + ': ' + cp.s[1] + ' vs ' + cp.side);
+      if (cp.opener) issues.push('overview KPI-row «Changes» opener (.ovcpo) is back');
+      if (!cp.side) issues.push('overview side column (.ovg .ovside) missing');
+      if (cp.g && cp.s && cp.side && width >= 1280) {
+        const gap = cp.side[0] - cp.s[1];
+        if (gap < 0 || gap > 24) issues.push('overview sessions do not reach the side column at ' + width + ': ' + cp.s[1] + ' vs ' + cp.side[0]);
+        if (Math.abs(cp.side[1] - cp.s[2]) > 1) issues.push('overview side column top ' + cp.side[1] + ' != sessions top ' + cp.s[2]);
+      }
       if (cp.g && cp.s && width < 1280 && Math.abs(cp.g[1] - cp.s[1]) > 1) issues.push('overview sessions are not full width at ' + width);
       if (cp.cw.length && Math.max(...cp.cw) - Math.min(...cp.cw) > 1) issues.push('overview cards differ in width: ' + [...new Set(cp.cw)].join('/'));
-      if (!cp.o) issues.push('overview «Changes» opener missing from the KPI row');
-      else if (Math.abs(cp.o[0] - cp.kr) > 1 || Math.abs(cp.o[1] - cp.k[0]) > 1 || cp.o[2] > cp.k[1] + 1) issues.push('overview «Changes» opener is not at the top-right of the KPI row');
+      // Tab panel (49b, R1): one `.ovtabs`, exactly one body; the tab bar on one line with every badge inside its tab.
+      const OVTABS = `(() => { const ps = document.querySelectorAll('.ovw .ovtabs'), p = ps[0]; if (!p) return { n: 0 };
+        const tb = [...p.querySelectorAll('.ovtbl .ovtb[role=tab]')], R = e => e.getBoundingClientRect();
+        const tops = new Set(tb.map(b => Math.round(R(b).top))), l = p.querySelector('.ovtbl');
+        const clip = tb.filter(b => { const g = b.querySelector('.ovbg'); if (!g) return false; const a = R(g), c = R(b); return a.right > c.right + 0.5 || a.left < c.left - 0.5 || b.scrollWidth > b.clientWidth + 1; }).length;
+        return { n: ps.length, tabs: tb.length, keys: tb.map(b => b.dataset.ovtab).join(','), bodies: p.querySelectorAll('.ovtp').length, lines: tops.size, clip,
+          over: !!l && l.scrollWidth > l.clientWidth + 1 }; })()`;
+      const tb = await ev(OVTABS);
+      if (tb.n !== 1) issues.push('overview tab panel (.ovtabs): ' + tb.n + ' found (want 1)');
+      else {
+        if (tb.bodies !== 1) issues.push('overview tab panel shows ' + tb.bodies + ' bodies (.ovtp, want 1)');
+        if (width >= 1280 && tb.tabs !== 3) issues.push('overview tab panel has ' + tb.tabs + ' tabs at ' + width + ' (want 3: ' + tb.keys + ')');
+        if (tb.lines > 1 || tb.over) issues.push('overview tab bar wraps or overflows at ' + width);
+        if (tb.clip) issues.push('overview tab bar: ' + tb.clip + ' badge(s) clipped');
+      }
+      // Pipelines feature off: the Pipelines tab drops out and one body still shows (FEATS is reassigned by the next poll anyway).
+      if (width >= 1280 && tb.n === 1) {
+        const off = await ev(`(() => { if (typeof FEATS !== 'object' || !FEATS || typeof ovPaint !== 'function') return null; const had = 'pipeline' in FEATS, was = FEATS.pipeline;
+          FEATS.pipeline = false; ovPaint(); let r; try { r = ${OVTABS}; } finally { if (had) FEATS.pipeline = was; else delete FEATS.pipeline; ovPaint(); } return r; })()`).catch(e => ({ err: String(e) }));
+        if (off && (off.err || off.n !== 1 || off.tabs !== 2 || off.bodies !== 1 || /pipe/.test(off.keys))) issues.push('overview tab panel with pipelines off: ' + JSON.stringify(off));
+      }
+      // «Changes» tree (49e, R3): sessions listed without a click; no two rows overlap; the panel and the tree never overlap;
+      // nothing inside the side column scrolls sideways.
+      const trOk = await until(async () => await ev(`!!document.querySelector('.ovw section.ovtr .ovtrs')`), 6000, tag + ' changes tree').catch(() => false);
+      if (!trOk) issues.push('overview «Changes» tree (.ovtr) shows no session row on the demo');
+      const tm = await ev(`(() => { const t = document.querySelector('.ovw section.ovtr'), p = document.querySelector('.ovw .ovtabs'); if (!t) return null; const R = e => e.getBoundingClientRect();
+        const rows = [...t.querySelectorAll('.ovtrj,.ovtrs,.ovtri,[data-ovtm]')].filter(e => e.getClientRects().length);
+        const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        let overlap = 0; for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) if (!rows[i].contains(rows[j]) && !rows[j].contains(rows[i]) && hit(R(rows[i]), R(rows[j]))) overlap++;
+        const side = document.querySelector('.ovw .ovside') || t.parentElement;
+        const sx = [...side.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map(e => e.className).slice(0, 3);
+        return { head: !!t.querySelector('h3#ovth'), rows: rows.length, files: t.querySelectorAll('button.ovtri[data-ovtf][data-ovtk]').length, overlap, pt: !!p && hit(R(p), R(t)), sx }; })()`);
+      if (!tm) issues.push('overview «Changes» tree (section.ovtr) missing');
+      else {
+        if (!tm.head) issues.push('overview «Changes» tree has no heading h3#ovth');
+        if (tm.overlap) issues.push('overview «Changes» tree: ' + tm.overlap + ' overlapping row pair(s) at ' + width);
+        if (tm.pt) issues.push('overview tab panel and «Changes» tree overlap at ' + width);
+        if (tm.sx.length) issues.push('overview side column scrolls sideways at ' + width + ': ' + tm.sx.join(' | '));
+        if (trOk && !tm.files) issues.push('overview «Changes» tree lists sessions but no file row');
+      }
+      // R4: «View diff» on the first tree file row opens the layer with that file selected; Esc closes it and focus returns to that row.
+      const pick = await ev(`(() => { const b = document.querySelector('.ovw .ovtr .ovtri'); if (!b) return null; b.focus(); b.click(); return { f: b.dataset.ovtf || '', k: b.dataset.ovtk || '' }; })()`);
+      if (pick) {
+        const sel = await until(async () => await ev(`(() => { const e = document.querySelector('.ovcp.on .ovcpi.on[data-ovcpp]'); return e ? e.dataset.ovcpp : ''; })()`), 6000, tag + ' tree view diff').catch(() => '');
+        if (!sel) issues.push('overview «Changes» tree: «View diff» opened no layer with a selected file');
+        else if (sel !== pick.f && !pick.f.endsWith('/' + sel)) issues.push('overview «Changes» tree: layer selected ' + sel + ', clicked ' + pick.f);
+        await ev(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), 1`);
+        const back = await until(async () => await ev(`!document.querySelector('.ovw .ovcp').getClientRects().length`), 3000, tag + ' tree layer esc').catch(() => false);
+        if (!back) issues.push('overview «Changes» layer (from the tree) does not close on Esc');
+        else if (!(await ev(`(() => { const a = document.activeElement; return !!(a && a.matches('.ovtr .ovtri') && a.dataset.ovtk === ${JSON.stringify(pick.k)}); })()`))) issues.push('overview «Changes» layer: Esc did not return focus to the clicked tree row');
+      }
     }
     await shot('tab-' + k);
     await tabWalk(k);
-    // R2 at 1920: the opener opens the layer over the cards (≈75% wide, under the header) with the file list left of the diff; Esc closes it.
+    // R2 at 1920: a tree file row opens the layer over the cards (≈75% wide, under the header) with the file list left of the diff; Esc closes it.
+    // The clicked row's file must be the layer's selected file.
+    const OVT_OPEN = `(() => { const b = document.querySelector('.ovw .ovtr .ovtri'); if (!b) return ''; b.click(); return b.dataset.ovtf || ''; })()`;
+    const ovtSel = async (f, what) => {
+      const sel = await until(async () => await ev(`(() => { const e = document.querySelector('.ovcp.on .ovcpi.on[data-ovcpp]'); return e ? e.dataset.ovcpp : ''; })()`), 6000, tag + ' ' + what).catch(() => '');
+      if (f && sel && sel !== f && !f.endsWith('/' + sel)) issues.push('overview «Changes» layer selected ' + sel + ' after a click on tree row ' + f);
+    };
     if (k === 'ov' && width >= 1600) {
-      await ev(`(document.querySelector('.ovw .ovcpo').click(), 1)`);
+      const f0 = await ev(OVT_OPEN);
+      if (!f0) issues.push('overview «Changes» tree has no file row to open the layer');
+      await ovtSel(f0, 'changes layer pick');
       const shown = await until(async () => await ev(`!!(document.querySelector('.ovcp.on .ovcpi') && document.querySelector('#ovcpb table.sbs'))`), 6000, tag + ' changes layer').catch(() => false);
       if (!shown) issues.push('overview «Changes» layer shows no file list + diff after a click');
       const ly = await ev(`(() => { const p = document.querySelector('.ovw .ovcp').getBoundingClientRect(), l = document.querySelector('.ovcp .ovcpl').getBoundingClientRect(),
@@ -463,7 +525,8 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (!closed) issues.push('overview «Changes» layer does not close on Esc');
     }
     if (k === 'ov' && width < 1600) {   // under 1000 the column is stacked and capped: it scrolls by design, but rows never overlap
-      await ev(`(document.querySelector('.ovw .ovcpo').click(), 1)`);
+      const f1 = await ev(OVT_OPEN);
+      if (f1) await ovtSel(f1, 'changes layer pick');
       const up = await until(async () => await ev(`!!document.querySelector('.ovcp.on .ovcpj')`), 6000, tag + ' changes layer').catch(() => false);
       for (const fk of [OVCP_FAKE, OVCP_FAKE_WT]) {
         const sm = up ? await ev(fk).catch(e => ({ err: String(e) })) : { err: 'layer did not open' };

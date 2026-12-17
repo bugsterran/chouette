@@ -37,9 +37,10 @@ const El0 = El;
 El = function(tag, a){ const e = El0(tag, a); e.querySelector = s => find(e, s.replace(/^.*\./, '')); e._ls = {}; e.addEventListener = (t, f) => { e._ls[t] = f; };
   e.style = {setProperty(k, v){ e.style[k] = v; }, removeProperty(k){ delete e.style[k]; }}; e.focus = () => FOCUS.push(e._a['class'] || e.nodeName); e.isConnected = true; return e; };
 FEED = El('main');
-FEED.innerHTML = '<div class=ovw><div class=ovkr><div class=ovk></div><button class=ovcpo data-ovcpa=open></button></div><div class=ovg><section class=ovses></section></div>'
+FEED.innerHTML = '<div class=ovw><div class=ovkr><div class=ovk></div></div><div class=ovg><section class=ovses></section><section class=ovtr><h3 class=ovh id=ovth tabindex=-1>Changes</h3></section></div>'
   + '<section class=ovcp id=ovcp data-mkeep hidden></section></div>';
-document.querySelector = q => /ovcpo/.test(q) ? find(FEED, 'ovcpo') : /\.ovcp\b/.test(q) ? find(FEED, 'ovcp') : null;
+document.querySelector = q => /#ovth/.test(q) ? findBy('id', 'ovth') : /\.ovcp\b/.test(q) ? find(FEED, 'ovcp') : null;
+document.querySelectorAll = q => { const o = []; (function w(n){ for(const c of n.childNodes || []){ if(c.nodeType === 1 && /\bovtri\b/.test(c._a['class'] || '') && 'data-ovtk' in c._a) o.push(c); w(c); } })(FEED); return o; };
 var mainView = 'ov';
 FHL = {ok: true, last_sid: {s01: 1, s02: 2, 'sess-0001': 1}};   // R2 auto-pick needs file-history edits; tests override it
 ovPaint = function(){ ovcpSync(ovLive(SESS)); ovcpTick(Date.now()); ovcpPaint(FEED); };
@@ -138,41 +139,61 @@ class OverviewChanges(unittest.TestCase):
 
     def test_r2_opens_only_on_click_and_closes(self):
         out = h("SESS = " + js([sess(1, state="ask")]) + ";",
-                "ovPaint(); ovPaint(); OUT.push(OVCP.sid, OVCP.open, GETS.slice());"                       # auto-pick never opens or fetches
-                " clickOn(find(FEED, 'ovcpo')); OUT.push(OVCP.open, GETS.slice()); reply('/api/session/changes', " + js(LIST) + "); await tick();"
+                "const ob = El('button', {class: 'ovdf'});"
+                " ovPaint(); ovPaint(); OUT.push(OVCP.sid, OVCP.open, GETS.slice());"                       # auto-pick never opens or fetches
+                " ovcpSelect(OVCP.sid, true, ob); OUT.push(OVCP.open, GETS.slice()); reply('/api/session/changes', " + js(LIST) + "); await tick();"
                 " for(let i = 0; i < 3; i++) ovPaint(); OUT.push(OVCP.open, rowsOf().length);"              # polls keep it open and filled
                 " const pre = esc_('Escape'); pre.defaultPrevented = true; ovcpDocKey(pre); OUT.push(OVCP.open);"   # 88e editor / popover Esc came first
                 " const inside = {closest: q => ({}), isConnected: true}; ovcpDocClick({target: inside}); OUT.push(OVCP.open);"
                 " ovcpDocClick({target: {closest: q => null, isConnected: false}}); OUT.push(OVCP.open);"   # a node a repaint replaced
                 " FOCUS = []; ovcpDocClick({target: {closest: q => null, isConnected: true}}); OUT.push(OVCP.open, FOCUS.slice());"
-                " clickOn(find(FEED, 'ovcpo')); clickOn(findBy('data-ovcpa', 'close')); OUT.push(OVCP.open, FOCUS.slice());"
+                " ovcpSelect(OVCP.sid, true, ob); clickOn(findBy('data-ovcpa', 'close')); OUT.push(OVCP.open, FOCUS.slice());"
                 " ovcpOpen(); ovcpDocKey(esc_('Enter')); OUT.push(OVCP.open);")
         self.assertEqual(out[:3], ["s01", False, []])
         self.assertEqual(out[3:5], [True, ["/api/session/changes?sid=s01"]])
         self.assertEqual(out[5:7], [True, 3])
         self.assertEqual(out[7:10], [True, True, True])
         self.assertEqual(out[10:12], [False, []])                                       # outside click closes, focus left where the person clicked
-        self.assertEqual(out[12:14], [False, ["ovcp", "ovcpo"]])                       # «Close» returns focus to the opener
+        self.assertEqual(out[12:14], [False, ["ovcp", "ovdf"]])                        # «Close» returns focus to what opened it
         self.assertTrue(out[14])
 
-    def test_r1_opener_label_and_host_markup(self):
+    def test_r5_no_kpi_opener_host_markup(self):
         two = {"ok": True, "projects": [dict(IX["projects"][0]), dict(IX["projects"][0], root="/w/lib", proj="lib")]}
         out = h("SESS = " + js([sess(1, state="ask", project="p01")]) + ";",
-                "OVCP.ix = null; OUT.push(ovcpOpenerHtml()); OVCP.ix = {ok: false}; OUT.push(ovcpOpenerHtml());"
-                " OVCP.ix = " + js(two) + "; ovPaint(); OUT.push(ovcpOpenerHtml(), ovHtml()); OVCP.open = true; OUT.push(ovHtml());")
-        unknown, failed, picked, closed, opened = out
-        for u in (unknown, failed):
-            self.assertIn(">Changes</button>", u)                                      # unknown count: no number, never 0
-        self.assertIn('>Changes <small class=ovcpoc>· 2 projects</small></button>', picked)       # R1: projects changed in 7 days
-        self.assertNotIn("p01", picked)                                                # no session or project name in it
-        self.assertIn("aria-expanded=false", picked)
-        self.assertIn('title="2 projects changed in the last 7 days"', picked)
-        self.assertRegex(closed, r"^<div class=ovw><div class=ovkr><div class=ovk .*?</div><button type=button class=ovcpo [^>]*>Changes <small class=ovcpoc>· 2 projects</small></button></div><div class=\"ovg\">")
+                "OUT.push(typeof ovcpOpenerHtml); OVCP.ix = " + js(two) + "; ovPaint(); OUT.push(ovHtml()); OVCP.open = true; OUT.push(ovHtml());")
+        kind, closed, opened = out
+        self.assertEqual(kind, "undefined")                                            # R5: the KPI-row opener is gone (the 49e tree replaces it)
+        self.assertNotRegex(closed, r"ovcpo|data-ovcpa=open")
+        self.assertRegex(closed, r"^<div class=ovw><div class=ovkr><div class=ovk .*?</div></div>")   # the KPI row holds the strip only
         self.assertRegex(closed, r"</div><section class=\"ovcp\" id=ovcp data-mkeep [^>]* hidden></section></div>$")   # last child of .ovw, outside the grid
         self.assertEqual(closed.count('class="ovcp'), 1)                               # one host, none inside the card grid
         self.assertIn('<section class="ovcp on" id=ovcp data-mkeep', opened)
         self.assertNotIn(" hidden>", opened)
-        self.assertIn("aria-expanded=true", opened)
+
+    def test_r5_keep_list_css_and_opener_gone(self):
+        self.assertNotIn("ovcpOpenerHtml", SRC)
+        self.assertNotRegex(CODE, r"ovcpo\b|'open'")                                    # no opener markup or «open» action left
+        keep = re.search(r"const OVCP_KEEP = '([^']*)'", SRC).group(1)
+        self.assertIn(".ovw .ovtr", keep)                                              # a tree click never closes the layer it opens
+        self.assertNotIn("ovcpo", keep)
+        bare = re.sub(r"/\*.*?\*/", "", CSS_B, flags=re.S)
+        self.assertNotRegex(bare, r"\.ovcpoc?\b")
+        self.assertIn(".ovkr{display:flex;", bare)                                      # the KPI row rule stays
+
+    def test_r4_cur_keeps_pick_while_list_loads(self):
+        out = h("SESS = " + js([sess(1, state="ask")]) + ";",
+                "ovcpSel('s01', '', '/w/app', true); OVCP.pick = {root: '/w/app', rel: 'new.txt'}; OVCP.open = true; ovcpPaint(FEED); OUT.push(OVCP.pick, ovcpCur());"
+                " OVCP.d = {ok: false}; OUT.push(ovcpCur(), OVCP.pick); OVCP.d = null; ovcpTick(1); reply('/api/session/changes?sid=s01', " + js(LIST) + "); await tick();"
+                " OUT.push(OVCP.pick, GETS.filter(u => u.indexOf('/api/git/diff') === 0));")
+        pick0, cur0, cur1, pick1, pick2, diffs = out
+        self.assertEqual((pick0, cur0, cur1, pick1), ({"root": "/w/app", "rel": "new.txt"}, None, None, {"root": "/w/app", "rel": "new.txt"}))   # no list: pick untouched
+        self.assertEqual(pick2, {"root": "/w/app", "rel": "new.txt"})                  # the list landed: the requested file, not the auto one
+        self.assertEqual(diffs, ["/api/git/diff?cwd=%2Fw%2Fapp&scope=b:abc1234&path=new.txt&new=new.txt"])
+
+    def test_r4_close_focus_falls_back_to_tree_heading(self):
+        out = h("SESS = " + js([sess(1, state="ask")]) + ";",
+                "const b = El('button', {class: 'ovdf'}); ovcpSelect('s01', true, b); b.isConnected = false; FOCUS = []; ovcpDocKey(esc_('Escape')); OUT.push(FOCUS.slice());")
+        self.assertEqual(out, [["ovh"]])                                               # opener replaced, no tree key: the «Changes» heading
 
     def test_r2_mkeep_host_keeps_children_across_morph(self):
         out = h("", "const old = El('root'); old.innerHTML = '<div class=ovg><section class=ovses>a</section></div><section class=ovcp data-mkeep hidden><div class=ovcph>KEPT</div></section>';"
@@ -404,9 +425,9 @@ class OverviewChanges(unittest.TestCase):
         self.assertTrue(P["/w/solo/.claude/worktrees/w1"].startswith("solo1 session"))    # a main with one member: a plain row, no worktree count
         self.assertNotIn("worktree", P["/w/odd"])                                          # a non-string main is ignored
 
-    def test_r4_opener_counts_top_level_rows(self):
-        out = self._wt("OUT.push(ovcpOpenerHtml(), ovFilesN({sid: 'sess-a0'}));", sel="")
-        self.assertIn("4 projects", out[0])                                                # 6 index projects -> 4 rows
+    def test_r4_top_level_rows_group_once(self):
+        out = self._wt("OUT.push(ovcpNodes().length, ovFilesN({sid: 'sess-a0'}));", sel="")
+        self.assertEqual(out[0], 4)                                                        # 6 index projects -> 4 rows
         self.assertEqual(out[1], 3)                                                        # card chip: the session's own n, unchanged
 
     def test_group_names_escaped(self):
@@ -599,7 +620,7 @@ class OverviewChanges(unittest.TestCase):
         self.assertEqual(n, 1)                                                           # quiet rows fetch no body
 
     def test_r1_card_grid_unchanged_layer_fixed_css(self):
-        self.assertIn('grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses pipe" "ses map" "ses sec" "ses ."', CSS)   # the grid before the pane
+        self.assertIn('grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses side"', CSS)   # sessions | side column (panel + 49e tree); the layer takes no area
         self.assertIn("@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}", CSS)
         for gone in ("chg", "ovcp", "--ovcpw"):
             self.assertNotIn(gone, re.sub(r"/\*.*?\*/", "", CSS, flags=re.S), gone)                                  # the layer takes no grid column or row
