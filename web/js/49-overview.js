@@ -296,17 +296,17 @@ if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(f
 // Delegated clicks, one action per control (R5): card head/body → the session's work log · «Changes» (data-ovchg) → the «Changes» layer on that session
 // · «Repos» chip (data-ovdiff) → the layer on that session, that repo's files first · «Terminal» → 88d · subagent row → its popup (as 48j), child CLI row → the parent's log
 // · layer rows and controls (data-ovcpa/data-ovcpp/data-ovcps/data-ovcpj) → 49d ovcpClick · side panel rows (data-ovk) → 49b ovCardClick
-// · side panel tabs (data-ovtab) → 49b ovTabSet · «Changes» tree rows and controls (data-ovtj/ovts/ovtf/ovtm) → 49e ovtClick.
+// · side panel tabs (data-ovtab) → 49b ovTabSet · «Changes» tree rows and controls (data-ovtj/ovts/ovtf/ovtm, fold carets data-ovtz) → 49e ovtClick.
 // ⚠closest() picks the nearest match, so a control inside the head is found before the head's own data-ovcwd.
 // L4: a CLI the file history never records (49d ovcpCan false) or a row without a sid has no layer list: «Changes» and «Repos» keep 35c loadDiff.
 function ovUsesLayer(sid){ const x = sid && typeof ovcpCan === 'function' ? ovLive(SESS).find(r => r.sid === sid) : null; return !!x && ovcpCan(x); }
 function ovClick(e){
   const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcps],.ovw [data-ovcpj],.ovw [data-ovchg],.ovw [data-ovdiff],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],'
-    + '.ovw [data-ovtab],.ovw [data-ovtj],.ovw [data-ovts],.ovw [data-ovtf],.ovw [data-ovtm]') : null;
+    + '.ovw [data-ovtab],.ovw [data-ovtz],.ovw [data-ovtj],.ovw [data-ovts],.ovw [data-ovtf],.ovw [data-ovtm]') : null;
   if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too
   if(t.hasAttribute('data-ovcpa') || t.hasAttribute('data-ovcpp') || t.hasAttribute('data-ovcps') || t.hasAttribute('data-ovcpj')){ ovcpClick(t, e); return; }
   if(t.hasAttribute('data-ovtab')){ ovTabSet(t.getAttribute('data-ovtab'), false); return; }
-  if(t.hasAttribute('data-ovtj') || t.hasAttribute('data-ovts') || t.hasAttribute('data-ovtf') || t.hasAttribute('data-ovtm')){ if(typeof ovtClick === 'function') ovtClick(t, e); return; }
+  if(t.hasAttribute('data-ovtz') || t.hasAttribute('data-ovtj') || t.hasAttribute('data-ovts') || t.hasAttribute('data-ovtf') || t.hasAttribute('data-ovtm')){ if(typeof ovtClick === 'function') ovtClick(t, e); return; }
   if(t.hasAttribute('data-ovchg')){
     if(ovUsesLayer(t.dataset.ovsid)) ovcpSelect(t.dataset.ovsid, true, t); else if(t.dataset.ovcwd) loadDiff(t.dataset.ovcwd);
     return;

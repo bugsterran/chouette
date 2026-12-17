@@ -8,6 +8,25 @@
 const OVT_SESS_MAX = 8, OVT_FILE_MAX = 8, OVT_TTL = 120;
 // d: {sid: {d: last good reply | null, err, at: fetch ms, t/n: index values it was fetched for, q: seq}} · busy: the sid in flight ('' = none).
 const OVT = { d: {}, busy: '' };
+// Folded row keys «j:<root>» / «s:<sid>» (sidereus.ovtFold, JSON array, the 77b tlgRailFold rule): absent = expanded, so a new session shows expanded.
+// ⚠Read once at load (a reload re-reads it); strings only, the newest 100 kept.
+let OVT_FOLD = (a => Array.isArray(a) ? a.filter(k => typeof k === 'string').slice(-100) : [])(lsJson('sidereus.ovtFold', []));
+function ovtFolded(k){ return OVT_FOLD.indexOf(k) >= 0; }
+// A set key moves to the end (newest); s: keys of sessions the tree no longer lists are dropped, but only on a known, non-empty, complete index
+// (⚠a reload before the index arrives must not wipe session folds); over 100, the oldest s: keys go before any j: key.
+function ovtFoldSet(keys, on){
+  keys.forEach(k => { const i = OVT_FOLD.indexOf(k); if(i >= 0) OVT_FOLD.splice(i, 1); if(on) OVT_FOLD.push(k); });
+  const m = ovtModel(typeof SESS === 'undefined' ? [] : ovLive(SESS));
+  if(m.st === 'ok' && m.nodes.length && !m.partial){
+    const live = new Set();
+    m.nodes.forEach(n => n.ss.forEach(e => live.add('s:' + e.sid)));
+    OVT_FOLD = OVT_FOLD.filter(k => k.slice(0, 2) !== 's:' || live.has(k));
+  }
+  let over = OVT_FOLD.length - 100;
+  if(over > 0) OVT_FOLD = OVT_FOLD.filter(k => !(over > 0 && k.slice(0, 2) === 's:' && !(on && keys.indexOf(k) >= 0) && over--));   // never the keys just set
+  OVT_FOLD = OVT_FOLD.slice(-100);
+  lsSet('sidereus.ovtFold', JSON.stringify(OVT_FOLD));
+}
 function ovtNorm(p){ return String(p || '').replace(/\/+$/, ''); }
 // Tree model from the 49d index: {st: load|err|ok, nodes: [{root, proj, roots, nf, ss: [{sid, s, x, ctx, t, n, files}]}], ended: [index nodes], partial}.
 // ⚠A sid in two members of one group is one row (counted once); its ctx = the first member that lists it.
@@ -35,13 +54,19 @@ function ovtModel(live){
 }
 // Fetch budget (called from 49 ovPaint after ovcpTick): one request in flight; a listed session refetches only when its index t/n changed or after OVT_TTL.
 // ⚠Entries of sessions no longer listed (ended, past the cap) are dropped, so an ended row never comes back from an old reply.
+// A session folded (or under a folded project) everywhere it shows is not fetched but keeps its entry: unfolding shows the last copy at once.
 function ovtTick(ms){
-  const m = ovtModel(typeof SESS === 'undefined' ? [] : ovLive(SESS)), want = new Map();
+  const m = ovtModel(typeof SESS === 'undefined' ? [] : ovLive(SESS)), want = new Map(), vis = new Set();
   if(m.st !== 'ok') return;
-  m.nodes.forEach(n => n.ss.forEach(e => { if(e.files && !want.has(e.sid)) want.set(e.sid, e); }));
+  m.nodes.forEach(n => n.ss.forEach(e => {
+    if(!e.files) return;
+    if(!want.has(e.sid)) want.set(e.sid, e);
+    if(!ovtFolded('j:' + n.root) && !ovtFolded('s:' + e.sid)) vis.add(e.sid);
+  }));
   for(const s of Object.keys(OVT.d)) if(!want.has(s)) delete OVT.d[s];
   if(OVT.busy) return;
   for(const e of want.values()){
+    if(!vis.has(e.sid)) continue;
     const o = OVT.d[e.sid];
     if(!o || o.t !== e.t || o.n !== e.n || ms - o.at >= OVT_TTL * 1000){ ovtLoad(e, ms); return; }
   }
@@ -115,17 +140,34 @@ function ovtFilesHtml(n, e){
   }
   return notes + h + (more > 0 ? '<button type=button class=ovtrmo data-ovtm="' + esc(e.sid) + '" data-ovtc="' + esc(e.ctx) + '">' + esc(TV({ msg: '+{n} more', vars: { n: more } })) + '</button>' : '');
 }
-// Session row: state dot · To-do label (else «N files · newest file») · count; sid8 and model in the title. Past OVT_SESS_MAX: the row only.
+// Fold caret: a sibling button before the row button (no nested controls), so a click on the row still opens the 49d layer. ⚠z = a root or a sid: esc() only.
+function ovtCaret(z, fold){
+  return '<button type=button class=ovtrk data-ovtz="' + esc(z) + '" aria-expanded="' + !fold + '" aria-label="' + esc(T('Show or hide files')) + '" title="' + esc(T('Show or hide files')) + '">'
+    + '<span aria-hidden=true>' + (fold ? '\u25B8' : '\u25BE') + '</span></button>';
+}
+// Session row: caret (only when it lists files) · state dot · To-do label (else «N files · newest file») · count; sid8 and model in the title. Past OVT_SESS_MAX: the row only.
+// Folded: the row only; its count stays (in the label, or .ovtrm beside a To-do label — never both).
 function ovtSessHtml(n, e){
-  const x = e.x, k = typeof plNowSt === 'function' && x ? plNowSt(x) : '', lab = ovcpTask(e.s) || sid8(e.sid);
-  return '<button type=button class=ovtrs data-ovts="' + esc(e.sid) + '" data-ovtc="' + esc(e.ctx) + '" title="' + esc(sid8(e.sid) + (x && x.model ? ' · ' + x.model : '')) + '">'
+  const x = e.x, k = typeof plNowSt === 'function' && x ? plNowSt(x) : '', lab = ovcpTask(e.s) || sid8(e.sid), fold = e.files && ovtFolded('s:' + e.sid);
+  return '<div class="ovtrw ovtrws">' + (e.files ? ovtCaret('s:' + e.sid, fold) : '<span class=ovtrk0 aria-hidden=true></span>')
+    + '<button type=button class=ovtrs data-ovts="' + esc(e.sid) + '" data-ovtc="' + esc(e.ctx) + '" title="' + esc(sid8(e.sid) + (x && x.model ? ' · ' + x.model : '')) + '">'
     + (k ? '<i class="plnld plnld-' + esc(k) + '"></i>' : '') + '<span class=ovtrl>' + esc(lab) + '</span>'
-    + (e.s.todo && e.n ? '<span class=ovtrm>' + esc(ovFilesTxt(e.n)) + '</span>' : '') + '</button>' + (e.files ? ovtFilesHtml(n, e) : '');
+    + (e.s.todo && e.n ? '<span class=ovtrm>' + esc(ovFilesTxt(e.n)) + '</span>' : '') + '</button></div>' + (e.files && !fold ? ovtFilesHtml(n, e) : '');
 }
+// Project row: caret · name · file count (kept when folded); folded = no session rows under it.
 function ovtNodeHtml(n){
-  return '<div class=ovtrg role=group aria-label="' + esc(n.proj) + '"><button type=button class=ovtrj data-ovtj="' + esc(n.root) + '" title="' + esc(n.root) + '"><b>' + esc(n.proj) + '</b>'
-    + (n.nf > 0 ? '<span class=ovtrm>' + esc(ovFilesTxt(n.nf)) + '</span>' : '') + '</button>' + n.ss.map(e => ovtSessHtml(n, e)).join('') + '</div>';
+  const fold = ovtFolded('j:' + n.root);
+  return '<div class=ovtrg role=group aria-label="' + esc(n.proj) + '"><div class=ovtrw>' + ovtCaret('j:' + n.root, fold)
+    + '<button type=button class=ovtrj data-ovtj="' + esc(n.root) + '" title="' + esc(n.root) + '"><b>' + esc(n.proj) + '</b>'
+    + (n.nf > 0 ? '<span class=ovtrm>' + esc(ovFilesTxt(n.nf)) + '</span>' : '') + '</button></div>' + (fold ? '' : n.ss.map(e => ovtSessHtml(n, e)).join('')) + '</div>';
 }
+// Every fold key the tree shows now (sessions first, projects last).
+function ovtFoldKeys(m){
+  const ks = [];
+  m.nodes.forEach(n => n.ss.forEach(e => { if(e.files && ks.indexOf('s:' + e.sid) < 0) ks.push('s:' + e.sid); }));
+  return ks.concat(m.nodes.map(n => 'j:' + n.root));
+}
+function ovtAllFolded(m){ return m.st === 'ok' && m.nodes.length > 0 && m.nodes.every(n => ovtFolded('j:' + n.root)); }
 // Closing row for projects whose sessions all ended: opens the newest one as a project selection; their names in the title.
 function ovtEndedHtml(ended){
   const c = ended.length, lab = c === 1 ? T('1 project with ended sessions only') : TV({ msg: '{n} projects with ended sessions only', vars: { n: c } });
@@ -142,12 +184,21 @@ function ovtHtml(live){
       + (!m.nodes.length && !m.partial ? ovtNote(T('No live session changed files in the last 7 days')) : '')
       + m.nodes.map(ovtNodeHtml).join('') + (m.ended.length ? ovtEndedHtml(m.ended) : '');
   }
-  return '<section class=ovtr aria-labelledby=ovth><h3 class=ovh id=ovth tabindex=-1 title="' + esc(T('Files changed in the last 7 days, by project and session')) + '">'
-    + esc(T('Changes', 'chip')) + '</h3><div class=ovtrb>' + body + '</div></section>';
+  const fa = m.st === 'ok' && m.nodes.length ? '<button type=button class=ovtrfa data-ovtz="*">' + esc(ovtAllFolded(m) ? T('Expand all') : T('Collapse all')) + '</button>' : '';
+  return '<section class=ovtr aria-labelledby=ovth><div class=ovtrhd><h3 class=ovh id=ovth tabindex=-1 title="' + esc(T('Files changed in the last 7 days, by project and session')) + '">'
+    + esc(T('Changes', 'chip')) + '</h3>' + fa + '</div><div class=ovtrb>' + body + '</div></section>';
 }
-// Delegated from 49 ovClick: file → the layer on that file · «+N more» and session → the layer on that session (its project's repo first) · project → project selection.
+// Caret (data-ovtz = j:<root> | s:<sid>) toggles one row; «*» = «Collapse all», or «Expand all» when every project is folded. Saved, then one repaint.
+function ovtFoldClick(z){
+  if(z === '*'){ const m = ovtModel(typeof SESS === 'undefined' ? [] : ovLive(SESS)); if(m.st === 'ok') ovtFoldSet(ovtFoldKeys(m), !ovtAllFolded(m)); }
+  else if(/^[js]:./.test(z)) ovtFoldSet([z], !ovtFolded(z));
+  else return;
+  ovPaint();
+}
+// Delegated from 49 ovClick: caret / «Collapse all» → fold only · file → the layer on that file · «+N more» and session → the layer on that session (its project's repo first) · project → project selection.
 function ovtClick(t){
   const g = k => t.getAttribute(k) || '';
+  if(t.hasAttribute('data-ovtz')){ ovtFoldClick(g('data-ovtz')); return; }
   if(t.hasAttribute('data-ovtf')){ const s = g('data-ovtx'); if(s) ovcpSelectFile(s, g('data-ovtc'), g('data-ovtr'), g('data-ovtf'), t); return; }
   const s = t.hasAttribute('data-ovtm') ? g('data-ovtm') : t.hasAttribute('data-ovts') ? g('data-ovts') : '';
   if(s){ ovcpSelect(s, true, t, g('data-ovtc')); return; }

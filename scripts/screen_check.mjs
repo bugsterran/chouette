@@ -448,6 +448,23 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
         if (tm.sx.length) issues.push('overview side column scrolls sideways at ' + width + ': ' + tm.sx.join(' | '));
         if (trOk && !tm.files) issues.push('overview «Changes» tree lists sessions but no file row');
       }
+      // Fold (49e): the heading is one line (h3 and «Collapse all» share it, nothing wraps or spills sideways); every project row has a caret sibling.
+      const fz = await ev(`(() => { const t = document.querySelector('.ovw section.ovtr'); if (!t) return null; const R = e => e.getBoundingClientRect();
+        const hd = t.querySelector('.ovtrhd'), h = hd && hd.querySelector('h3#ovth'), b = hd && hd.querySelector('.ovtrfa');
+        const pj = [...t.querySelectorAll('.ovtrj:not(.ovtre)')], nok = pj.filter(j => !(j.previousElementSibling && j.previousElementSibling.matches('button.ovtrk[data-ovtz]'))).length;
+        if (!hd) return { hd: false, pj: pj.length, nok };
+        const hr = R(hd), one = !b || !h || (R(b).top < R(h).bottom && R(h).top < R(b).bottom && hr.height <= Math.max(R(b).height, R(h).height) + 2);
+        const cut = hd.scrollWidth > hd.clientWidth + 1 || (b && (b.scrollWidth > b.clientWidth + 1 || R(b).right > hr.right + 0.5));
+        return { hd: true, h: !!h, b: !!b, one, cut: !!cut, pj: pj.length, nok }; })()`);
+      if (fz) {
+        if (!fz.hd || !fz.h) issues.push('overview «Changes» tree: no heading row .ovtrhd with h3#ovth');
+        else {
+          if (fz.pj && !fz.b) issues.push('overview «Changes» tree: project rows but no «Collapse all» button (.ovtrfa)');
+          if (!fz.one) issues.push('overview «Changes» tree heading and «Collapse all» are not on one line at ' + width);
+          if (fz.cut) issues.push('overview «Changes» tree heading row overflows or cuts «Collapse all» at ' + width);
+        }
+        if (fz.nok) issues.push('overview «Changes» tree: ' + fz.nok + ' project row(s) without a fold caret (.ovtrk)');
+      }
       // R4: «View diff» on the first tree file row opens the layer with that file selected; Esc closes it and focus returns to that row.
       const pick = await ev(`(() => { const b = document.querySelector('.ovw .ovtr .ovtri'); if (!b) return null; b.focus(); b.click(); return { f: b.dataset.ovtf || '', k: b.dataset.ovtk || '' }; })()`);
       if (pick) {

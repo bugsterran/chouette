@@ -2,13 +2,27 @@
    Fills the flex slot 63 gives it and scrolls inside; never scrolls sideways: names ellipsize, counts and «View diff» never wrap. Theme tokens only. */
 .ovtr{display:flex;flex-direction:column;min-width:0;min-height:0;padding:8px 10px;box-sizing:border-box;overflow:hidden;
   background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px}
-.ovtr>.ovh{flex:none}
-.ovtr>.ovh:focus{outline:none}
-.ovtr>.ovh:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:2px}
+/* Heading row: h3 (ellipsized) + «Collapse all» on one line; the button never wraps or shrinks */
+.ovtrhd{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0;margin:0 0 6px}
+.ovtrhd .ovh{display:block;flex:0 1 auto;min-width:0;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ovtrhd .ovh:focus{outline:none}
+.ovtrhd .ovh:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:2px}
+.ovtrfa{flex:none;margin-left:auto;height:20px;padding:0 6px;font:inherit;font-size:10.5px;white-space:nowrap;color:var(--nx-t2,#a8b3c4);
+  background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:4px;cursor:pointer}
+.ovtrfa:hover,.ovtrfa:focus-visible{color:var(--nx-t1,#cdcedc);border-color:var(--nx-t3,#8b95a5)}
+.ovtrfa:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
 .ovtrb{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--nx-rule,#2b3545) transparent}
 .ovtrg{padding:2px 0 4px;border-bottom:1px solid var(--nx-rule,#2b3545)}
 .ovtrg:last-of-type{border-bottom:0}
 /* Rows: one line each; a button row is the whole width, its label gives way first */
+/* Project / session row = .ovtrw: fold caret (14px, its own button) + the row button filling the rest; a session row sits 14px in */
+.ovtrw{display:flex;align-items:stretch;min-width:0}
+.ovtrws{padding-left:14px}
+.ovtrw>.ovtrj,.ovtrw>.ovtrs{flex:1 1 0;width:auto;padding-left:4px}
+.ovtrk,.ovtrk0{flex:none;width:14px}
+.ovtrk{display:flex;align-items:center;justify-content:center;padding:0;font:inherit;font-size:9px;line-height:1;color:var(--nx-t3,#8b95a5);background:none;border:0;border-radius:3px;cursor:pointer}
+.ovtrk:hover{color:var(--nx-t1,#cdcedc);background:var(--nx-hover,#1b1e23)}
+.ovtrk:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .ovtrj,.ovtrs,.ovtri,.ovtrmo{display:flex;align-items:center;gap:6px;width:100%;min-width:0;box-sizing:border-box;padding:0 6px;font:inherit;background:none;border:0;border-radius:3px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden}
 .ovtrj:hover,.ovtrs:hover,.ovtri:hover,.ovtrmo:hover{background:var(--nx-hover,#1b1e23)}
 .ovtrj:focus-visible,.ovtrs:focus-visible,.ovtri:focus-visible,.ovtrmo:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
@@ -16,20 +30,20 @@
 .ovtrj b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .ovtrm{flex:none;margin-left:auto;font-size:10.5px;color:var(--nx-t3,#8b95a5);font-variant-numeric:tabular-nums}
 .ovtre{margin-top:4px;color:var(--nx-info,#5899f3)}   /* closing row: projects whose sessions all ended */
-.ovtrs{height:22px;padding-left:14px;font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
+.ovtrs{height:22px;font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
 .ovtrs .plnld{width:7px;height:7px}
 .ovtrl{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-/* Files: depth --d (folders above it, 49e), 12px a level, under the session's 26px indent */
-.ovtrh{padding:3px 6px 0 26px;font-size:10.5px;font-weight:600;color:var(--nx-t2,#a8b3c4);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ovtrd{padding:2px 6px 0 calc(26px + var(--d,0) * 12px);font-size:10.5px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ovtri{height:22px;padding-left:calc(26px + var(--d,0) * 12px);font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
+/* Files: depth --d (folders above it, 49e), 12px a level, under the session label's 32px indent */
+.ovtrh{padding:3px 6px 0 32px;font-size:10.5px;font-weight:600;color:var(--nx-t2,#a8b3c4);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ovtrd{padding:2px 6px 0 calc(32px + var(--d,0) * 12px);font-size:10.5px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ovtri{height:22px;padding-left:calc(32px + var(--d,0) * 12px);font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
 .ovtri.sm{color:var(--nx-t3,#8b95a5)}   /* restored, ignored or a rename's old path */
 .ovtri .fic{flex:none;margin-right:0}
 .ovtrfn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ovtrc{flex:none;font-size:11px;font-variant-numeric:tabular-nums}
 .ovtrv{flex:none;margin-left:auto;padding:0 5px;font-size:10px;line-height:15px;color:var(--nx-info,#5899f3);border:1px solid var(--nx-rule,#2b3545);border-radius:3px}
 .ovtri:hover .ovtrv,.ovtri:focus-visible .ovtrv{border-color:var(--nx-info,#5899f3)}
-.ovtrmo{height:20px;padding-left:26px;font-size:11px;color:var(--nx-info,#5899f3)}
+.ovtrmo{height:20px;padding-left:32px;font-size:11px;color:var(--nx-info,#5899f3)}
 .ovtrn{padding:3px 6px;font-size:11px;color:var(--nx-t3,#8b95a5)}
-.ovtrn.in{padding-left:26px}
+.ovtrn.in{padding-left:32px}
 @media (max-width:999px){.ovtr{max-height:420px}}   /* 900: 63 stacks the side column at content height; the tree still scrolls inside */
