@@ -1,4 +1,4 @@
-"""«To terminal»: bring a live session's terminal tab to the front (iTerm2 / Terminal.app / Orca).
+"""«To terminal»: bring a live session's terminal tab to the front (iTerm2 / Terminal.app / Ghostty / Orca).
 Detection is metadata only (tty + TERM_PROGRAM of the claude pid). Focus runs a fixed AppleScript with the tty
 as an argv item — never text injection (AGENTS.md rule 7). Orca: fixed `orca terminal switch` argv, same rule. Owns `TERM_CFG_FILE`, `_TTY_CACHE`, `_TTY_FAIL`, `_TTY_LOCK`, `_JUMP_FAILS`, `_CWD_CACHE`, `_CWD_FAIL`, `_BG_LAST`, `_BG_LOCK`."""
 import os
@@ -16,7 +16,7 @@ from sidereus.live_probe import _UUID_RE, _ps_snap_cache, _ps_snap, is_claude_ar
 from sidereus.live_agents import _av_cache, agent_view
 
 TERM_CFG_FILE = "term-cfg.json"            # under DATA_DIR, via bus._load/_save_json
-TERM_APPS = ("auto", "iterm", "apple", "orca", "off")
+TERM_APPS = ("auto", "iterm", "apple", "ghostty", "orca", "off")
 TTY_RE = re.compile(r"^ttys?\d{1,4}$")
 TTY_TTL = 60.0                             # tty/env of a pid never changes; re-probe only to bound pid reuse
 TTY_FAIL_TTL = 30.0                        # after a failed ps, do not fork again this long (poll path)
@@ -82,11 +82,28 @@ end repeat
 end tell
 return "notfound"
 end run"""
-_SCRIPTS = {"iterm": _SCRIPT_ITERM, "apple": _SCRIPT_APPLE}
+# Ghostty 1.4+ dictionary: application `terminals` carry `tty` ("/dev/ttysNNN") and respond to `focus` (selects the
+# surface and raises its window). ⚠Older Ghostty has no dictionary: the script fails to compile -> how 'error', copy fallback.
+# ⚠Only `focus`/`activate` — the dictionary also offers `input text`/`send key`, which rule 7 forbids.
+_SCRIPT_GHOSTTY = """on run argv
+set t to item 1 of argv
+if application "Ghostty" is not running then return "notrunning"
+tell application "Ghostty"
+repeat with s in terminals
+if (tty of s) is t then
+focus s
+activate
+return "ok"
+end if
+end repeat
+end tell
+return "notfound"
+end run"""
+_SCRIPTS = {"iterm": _SCRIPT_ITERM, "apple": _SCRIPT_APPLE, "ghostty": _SCRIPT_GHOSTTY}
 
 
 def term_cfg():
-    """Saved `termApp` (auto|iterm|apple|orca|off); anything else reads as auto."""
+    """Saved `termApp` (auto|iterm|apple|ghostty|orca|off); anything else reads as auto."""
     v = (_load(TERM_CFG_FILE, {}) or {})
     v = v.get("termApp") if isinstance(v, dict) else None
     return v if v in TERM_APPS else "auto"
@@ -96,13 +113,13 @@ def term_set(req):
     """`POST /api/term/set` body `{termApp}` -> (code, out)."""
     v = req.get("termApp") if isinstance(req, dict) else None
     if v not in TERM_APPS:
-        return 400, {"ok": False, "err": "termApp must be auto|iterm|apple|orca|off"}
+        return 400, {"ok": False, "err": "termApp must be auto|iterm|apple|ghostty|orca|off"}
     _save_json(TERM_CFG_FILE, {"termApp": v})
     return 200, {"ok": True, "termApp": v}
 
 
 def app_of_env(line):
-    """TERM_PROGRAM (last one — env follows argv in `ps -E`) -> iterm | apple | orca | other."""
+    """TERM_PROGRAM (last one — env follows argv in `ps -E`) -> iterm | apple | ghostty | orca | other."""
     m = _ENV_PROG.findall(line)
     prog = m[-1] if m else ""
     if prog == "Orca":
@@ -111,6 +128,8 @@ def app_of_env(line):
         return "iterm"
     if prog == "Apple_Terminal":
         return "apple"
+    if prog == "ghostty":
+        return "ghostty"
     lct = _ENV_LCT.findall(line)
     if not prog and lct and lct[-1] == "iTerm2":
         return "iterm"
@@ -189,7 +208,7 @@ def _term_of(pids):
 
 def _bg_term(pids, av, snap, force=False, last=None):
     """Background job (official kind, or parent argv has `--bg-pty-host`) -> the spawner's `{app, tty}` when that terminal
-    claude is alive in iTerm2/Terminal, else `{app: 'bg', tty: None}`. Not a background job -> None.
+    claude is alive in an AppleScript terminal (`_SCRIPTS`), else `{app: 'bg', tty: None}`. Not a background job -> None.
     Walk: session pid -> `--bg-pty-host` parent -> daemon parent whose `--spawned-by` names the spawning claude pid.
     `last` (poll path: `_BG_LAST`) = last good result per job pid, reused only when this lookup failed transiently."""
     par = {str(p): str(pp) for p, pp, _c in snap or []}
@@ -208,7 +227,7 @@ def _bg_term(pids, av, snap, force=False, last=None):
         if alive:
             _probe({str(sp)}, force=force, evict=False)
             t = _term_of([str(sp)])
-            # ⚠iTerm2/Terminal only: an Orca jump looks its handle up by the session's own pids, not the spawner's.
+            # ⚠AppleScript terminals only: an Orca jump looks its handle up by the session's own pids, not the spawner's.
             if t and t.get("app") in _SCRIPTS and t.get("tty"):
                 good = dict(t, bg=True)         # tag: _focus must not offer `--resume` (it opens a second session)
                 if last is not None:
@@ -218,7 +237,7 @@ def _bg_term(pids, av, snap, force=False, last=None):
                 return good
         if last is not None:
             # ⚠A daemon respawn gap (no spawner in this snapshot) or a skipped probe (fail cache) must not flip the jump
-            #   button to copy-only for one poll; a dead or non-iTerm spawner is a real answer and drops the entry.
+            #   button to copy-only for one poll; a dead or non-AppleScript-terminal spawner is a real answer and drops the entry.
             transient = sp is None or (alive and str(sp) not in _TTY_CACHE)
             with _BG_LOCK:
                 hit = last.get(str(pid))

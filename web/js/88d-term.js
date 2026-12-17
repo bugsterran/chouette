@@ -1,8 +1,9 @@
-// ── «To terminal» — bring a session's iTerm2 / Terminal tab to the front (POST /api/term/focus) ──────────
+// ── «To terminal» — bring a session's iTerm2 / Terminal / Ghostty tab to the front (POST /api/term/focus) ──────────
 // Sessions run in a terminal (iTerm2) with Sidereus instead of an ADE, so a card needs a one-click way back to that tab.
 // ⚠Focus only — never type into the tab (AGENTS.md rule 7: no pty / send-keys). Anything else falls back to copying the server's `cmd`.
 // ⚠First use triggers the macOS Automation prompt; a denied prompt comes back as how 'error' with -1743 in err.
-const TERM_APPS = ['auto', 'iterm', 'apple', 'orca', 'off'];
+const TERM_APPS = ['auto', 'iterm', 'apple', 'ghostty', 'orca', 'off'];
+const TERM_FOCUS_APPS = ['iterm', 'apple', 'ghostty', 'orca'];   // apps the server can raise a tab in (term.py)
 let TERM_APP = 'auto', TERM_PEND = false;
 // Poll (95-poll) hands over state().cfg.termApp; skipped while our own save is in flight so it does not flip back.
 function termCfg(v){ if(!TERM_PEND && TERM_APPS.includes(v)) TERM_APP = v; }
@@ -10,8 +11,8 @@ function termLive(x){ return !!(x && x.sid && x.state !== 'done' && x.state !== 
 // true = the server can raise the tab; false = the button will only copy a command.
 function termCanFocus(x){
   if(TERM_APP === 'off') return false;
-  if(TERM_APP === 'iterm' || TERM_APP === 'apple' || TERM_APP === 'orca') return true;
-  return !!(x && x.term && (x.term.app === 'iterm' || x.term.app === 'apple' || x.term.app === 'orca'));
+  if(TERM_FOCUS_APPS.includes(TERM_APP)) return true;
+  return !!(x && x.term && TERM_FOCUS_APPS.includes(x.term.app));
 }
 // kind: 'sx' session row chip · 'bd' board card · 'at' attention row. '' for sessions that are not live.
 function termBtnHtml(x, kind){
@@ -46,7 +47,7 @@ async function termGo(sid, btn){
     : 'Brought the Orca app forward only — install the CLI in Orca settings to reach the exact tab') + (cmd ? ' · ' + T('Copy command') + tail : ''));
   const more = cmd ? ' · ' + T('Copy command') + tail : '';
   // ⚠Only an AppleScript "not authorized" (-1743) is a permission problem; timeouts and other errors have their own text.
-  if(r.how === 'error' && /-1743|not authori[sz]ed|not allowed/i.test(String(r.err || ''))) return note(T('No permission to control the terminal — allow iTerm2 (or Terminal) under System Settings › Privacy & Security › Automation') + more);
+  if(r.how === 'error' && /-1743|not authori[sz]ed|not allowed/i.test(String(r.err || ''))) return note(T('No permission to control the terminal — allow iTerm2 (or Terminal, Ghostty) under System Settings › Privacy & Security › Automation') + more);
   if(r.how === 'error') return note(T('Could not control the terminal app') + more);
   if(r.how === 'timeout') return note(T('The terminal app did not answer in time (busy or many windows) — try again') + more);
   if(r.how === 'notfound') return note(T("Session's terminal not found — it may have closed or the list is refreshing") + more);

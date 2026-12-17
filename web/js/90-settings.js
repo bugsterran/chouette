@@ -128,7 +128,7 @@ function cfgPaneDisp(){
     + set(T('Token widgets on the right'), T('Keeps the weekly donut, daily, today-by-project and live charts under the session list. When off, they are in the Tokens tab and the 5h card at the top. Applies only while the session list is pinned.'),
           seg(T('Token widgets on the right'), opt('wks','1',T('On'),wkSide()) + opt('wks','0',T('Off'),!wkSide())))
     + set(T('Terminal integration'), T('Auto = detected per session') + ' · ' + T('The «Terminal» button brings the session tab to the front; if it cannot, it copies a command.'),
-          seg(T('Terminal integration'), [['auto',T('Auto')],['iterm','iTerm2'],['apple','Terminal.app'],['orca','Orca'],['off',T('Off', 'state')]]
+          seg(T('Terminal integration'), [['auto',T('Auto')],['iterm','iTerm2'],['apple','Terminal.app'],['ghostty','Ghostty'],['orca','Orca'],['off',T('Off', 'state')]]
         .map(x => opt('termapp', x[0], x[1], TERM_APP === x[0])).join('')))   // ⚠not data-term: 88d-term.js's capture listener takes every [data-term] as a session jump
     + (typeof mpDispRows === 'function' ? mpDispRows() : '');   // start view · moon · tabs · main account · reset (90b-mypref.js), last so the rows above keep their place
 }

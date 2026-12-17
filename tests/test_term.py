@@ -38,6 +38,7 @@ class Detect(Base):
         self.assertEqual(term.app_of_env("claude TERM_PROGRAM=Apple_Terminal"), "apple")
         self.assertEqual(term.app_of_env("claude TERM_PROGRAM=tmux LC_TERMINAL=iTerm2"), "other")
         self.assertEqual(term.app_of_env("claude LC_TERMINAL=iTerm2"), "iterm")
+        self.assertEqual(term.app_of_env("claude TERM_PROGRAM=ghostty TERM_PROGRAM_VERSION=1.4.0"), "ghostty")
         self.assertEqual(term.app_of_env("claude"), "other")
 
     def test_attach_maps_official_and_argv(self):
@@ -214,9 +215,21 @@ class Focus(Base):
     def test_override_and_off(self):
         code, out = term.term_focus(SID, [dict(self.ROW)], cfg="apple")
         self.assertEqual(self.run.calls[-1][2], term._SCRIPT_APPLE)
+        code, out = term.term_focus(SID, [dict(self.ROW)], cfg="ghostty")
+        self.assertEqual(self.run.calls[-1][2], term._SCRIPT_GHOSTTY)
+        self.assertEqual(self.run.calls[-1][3], "/dev/ttys003")
         code, out = term.term_focus(SID, [dict(self.ROW)], cfg="off")
         self.assertEqual((code, out["how"], out["cmd"]), (200, "off", "claude --resume " + SID))
-        self.assertEqual(len(self.run.calls), 1)
+        self.assertEqual(len(self.run.calls), 2)
+
+    def test_ghostty_auto_focus_only(self):
+        code, out = term.term_focus(SID, [dict(self.ROW, term={"app": "ghostty", "tty": "ttys013"})])
+        self.assertEqual((code, out["how"]), (200, "focused"))
+        [argv] = self.run.calls
+        self.assertEqual(argv[2:], [term._SCRIPT_GHOSTTY, "/dev/ttys013"])
+        for verb in ("input text", "send key", "perform action"):   # rule 7: focus only, never type into the tab
+            self.assertNotIn(verb, term._SCRIPT_GHOSTTY)
+        self.assertIn("ghostty", term.TERM_APPS)
 
     def test_unsupported_and_notfound(self):
         r = dict(self.ROW, term={"app": "other", "tty": "ttys003"})

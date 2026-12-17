@@ -177,7 +177,7 @@ Object.assign(I18N.ko, {
   'Background job — no terminal tab. Click to copy the `claude attach` command': '백그라운드 작업이라 터미널 탭이 없습니다. 누르면 `claude attach` 명령을 복사합니다',
   'Background job — no terminal tab': '백그라운드 작업이라 터미널 탭이 없습니다',
   'Background job — copied the attach command': '백그라운드 작업 — attach 명령을 복사했습니다',
-  'No permission to control the terminal — allow iTerm2 (or Terminal) under System Settings › Privacy & Security › Automation': '터미널을 제어할 권한이 없습니다 — 시스템 설정 › 개인정보 보호 및 보안 › 자동화 에서 iTerm2(또는 터미널) 제어를 허용하세요',
+  'No permission to control the terminal — allow iTerm2 (or Terminal, Ghostty) under System Settings › Privacy & Security › Automation': '터미널을 제어할 권한이 없습니다 — 시스템 설정 › 개인정보 보호 및 보안 › 자동화 에서 iTerm2(또는 터미널, Ghostty) 제어를 허용하세요',
   'Could not switch to the terminal — check the server': '터미널로 이동하지 못했습니다 — 서버를 확인하세요',
   'Could not copy the command': '명령을 복사하지 못했습니다',
   'Could not control the terminal app': '터미널 앱을 제어하지 못했습니다',

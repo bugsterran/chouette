@@ -167,7 +167,7 @@ function ovRepoLine(gs){
 // R9 details: wrapping chips for row fields the Sessions list already formats, one stable class each (ovd-<field>) so a field drops in one line.
 // ⚠Unknown/empty is omitted, never «0» or «—». Rule 1: counts, labels and ids only; To-do items are the stored one-line request labels.
 // ⚠Renderers live in 40ba/40b/40c (sessBurn, sessEtaHtml, extTokChip, stodo*): each guarded, tests load this file without them.
-const OV_TERM = { iterm: 'iTerm2', apple: 'Terminal', orca: 'Orca', bg: 'Background' }, OV_TODO_MAX = 3;
+const OV_TERM = { iterm: 'iTerm2', apple: 'Terminal', ghostty: 'Ghostty', orca: 'Orca', bg: 'Background' }, OV_TODO_MAX = 3;
 function ovD(f, tip, inner){ return '<span class="ovd ovd-' + f + '" title="' + esc(tip) + '">' + inner + '</span>'; }
 function ovDetailsHtml(x){
   const out = [], num = v => typeof v === 'number' && Number.isFinite(v) && v > 0;

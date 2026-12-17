@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Sessions: state, subagents, external CLIs
 
+- ⚠**A Ghostty session had no «Terminal» jump, only «Copy command»** (`term.app_of_env` · `_SCRIPT_GHOSTTY`).
+  - Cause: `TERM_PROGRAM=ghostty` mapped to `other`, so `_focus` answered `unsupported`.
+  - ⇒ `ghostty` app: Ghostty 1.4+ AppleScript, application `terminals` matched by `tty` (`/dev/ttysNNN`), then `focus` + `activate`. Test `tests/test_term.py`.
+  - ⚠Ghostty's dictionary also has `input text` / `send key` / `perform action` — never use them (rule 7, focus only). Ghostty before 1.4 has no dictionary: the script fails -> how `error`, copy fallback.
+
 - ⚠**A record bigger than the 400 KB parse tail emptied the row** (`parse._tail_rows`).
   - Cause: `_tail_lines` drops the cut first line; a last tool result over 400 KB left zero complete lines, so sid, model and ctx were empty and the row showed «?».
   - ⇒ re-read with the window x4 (400 KB → 1.6 MB → 6.4 MB cap) until the rows hold an assistant line or cover the file. Test `tests/test_parse_tail_widen.py`.
