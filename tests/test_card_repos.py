@@ -38,6 +38,8 @@ class CardRepos(unittest.TestCase):
             self.patch(wr, n, wr.BoundedMemo(64))
         self.patch(wr, "_WR_PENDING", {})
         self.patch(wr._WR_BG, "spawn", memo.run_inline)
+        # ⚠a test whose spawn never runs leaves its key in `_on`; later kicks in this process would then skip spawn
+        self.patch(wr._WR_BG, "_on", set())
         os.makedirs(os.path.join(self.base, "proj"))
         self.fp = os.path.join(self.base, "proj", "s1.jsonl")
 

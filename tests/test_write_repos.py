@@ -148,6 +148,8 @@ class SessionWrepos(unittest.TestCase):
             self.patch(wr, n, wr.BoundedMemo(64))
         self.patch(wr, "_WR_PENDING", {})
         self.patch(wr._WR_BG, "spawn", memo.run_inline)   # the cold scan runs in the caller
+        # ⚠a test whose spawn never runs leaves its key in `_on`; later kicks in this process would then skip spawn
+        self.patch(wr._WR_BG, "_on", set())
         proj = os.path.join(self.base, "proj")
         os.makedirs(proj)
         self.fp = os.path.join(proj, "s1.jsonl")
