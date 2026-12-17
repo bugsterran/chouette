@@ -484,3 +484,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the tree lists files per session through `GET /api/session/changes?sid=` (git per repo); one fetch per session per poll ran several git diffs every few seconds.
 - ⇒ One `?sid=` fetch in flight; a session refetches only when its index entry's `t`/`n` changed or its copy is older than `OVT_TTL` (120 s); a failed reply keeps the last good copy and shows unknown, never «No changes».
 - ⚠Never key the refetch on the poll tick or on a re-render.
+
+## Overview side column sized to the whole window after a scrolled resize (49 `ovFit` · `ovTop0`)
+- Cause: `--ovsdt` / `--ovfit` read the viewport `getBoundingClientRect().top`; a refit (resize, card count change) while the feed was scrolled clamped it to 0, so the column became 100vh − 24px and the tree bottom sat under the fold at scroll top.
+- ⇒ `ovTop0` adds every ancestor's `scrollTop` back, so a refit measures the top the column has at scroll start.
+- ⚠Never measure a layout top for a CSS size from the raw viewport rect.

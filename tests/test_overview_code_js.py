@@ -282,6 +282,19 @@ var innerHeight = 900, innerWidth = 1920; function getComputedStyle(){ return {g
 ovFit(BOX); const a = PROPS['--ovfit']; SL.children.length = 12; ovFit(BOX); console.log(JSON.stringify([a, PROPS['--ovfit']]));""")
         self.assertEqual(fit, ["320px", "152px"])   # 2 rows in 776 px: capped · 6 rows: the minimum, the page scrolls
 
+    def test_codechg_r8_fit_measures_unscrolled_top(self):
+        # A refit while an ancestor is scrolled must use the top the column has at scroll start, not the clamped viewport top.
+        fit = run(H2 + """
+const PROPS = {}, SCR = {scrollTop: 600, parentElement: null};
+const SD = {parentElement: SCR, getBoundingClientRect: () => ({top: -456})};
+const SL = {children: {length: 2}, parentElement: SCR, getBoundingClientRect: () => ({top: -456})};
+const BOX = {style: {setProperty: (k, v) => { PROPS[k] = v; }}, querySelector: q => q === '.ovsl' ? SL : q === '.ovside' ? SD : null};
+var innerHeight = 900, innerWidth = 1920; function getComputedStyle(){ return {gridTemplateColumns: '520px'}; }
+ovFit(BOX); const a = [PROPS['--ovsdt'], PROPS['--ovfit']]; SCR.scrollTop = 0;
+SD.getBoundingClientRect = SL.getBoundingClientRect = () => ({top: 144}); ovFit(BOX); console.log(JSON.stringify([a, [PROPS['--ovsdt'], PROPS['--ovfit']]]));""")
+        self.assertEqual(fit[0], fit[1])            # scrolled and unscrolled refits agree
+        self.assertEqual(fit[0][0], "144px")         # not 0px (the clamped viewport top)
+
     def test_codechg_r8_not_recomputed_on_tick(self):
         out = run(H2 + FAKE_DOM + DOT + "let FITS = 0; ovFit = function(){ FITS++; }; var mainView = 'ov'; FEED = El('main'); const n = [];"
                   " SESS = " + js([sess(1, ctx=50000, win=200000)]) + "; ovPaint(); n.push(FITS); ovTick(); ovTick(); n.push(FITS);"

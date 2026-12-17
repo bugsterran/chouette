@@ -230,16 +230,23 @@ function ovFitH(rows, avail){
 }
 // Writes --ovfit on #feed, not on .ovw: morphHtml drops attributes its HTML lacks, so a style on .ovw was cleared by each changed poll.
 // Stacked layout (one session column, the 63 CSS 1279px breakpoint): the column counts from the grid top, as if it led the page.
+// Top of el with every scroller above it at its start: a refit while the page was scrolled read a clamped viewport top (0),
+// which sized the side column to the whole window and pushed the tree bottom under the fold once scrolled back up.
+function ovTop0(el){
+  let t = el.getBoundingClientRect().top;
+  for(let p = el.parentElement; p; p = p.parentElement) t += p.scrollTop || 0;
+  return t;
+}
 function ovFit(box){
   box = box || document.getElementById('feed');
   const sd = box && box.querySelector ? box.querySelector('.ovside') : null;
-  if(sd && box.style && typeof sd.getBoundingClientRect === 'function') box.style.setProperty('--ovsdt', Math.max(0, Math.round(sd.getBoundingClientRect().top)) + 'px');   // 63 caps the side column to the window below this top
+  if(sd && box.style && typeof sd.getBoundingClientRect === 'function') box.style.setProperty('--ovsdt', Math.max(0, Math.round(ovTop0(sd))) + 'px');   // 63 caps the side column to the window below this top
   const sl = box && box.querySelector ? box.querySelector('.ovsl') : null;
   if(!sl || !box.style || typeof getComputedStyle !== 'function' || typeof innerHeight !== 'number') return;
   const cols = Math.max(1, String(getComputedStyle(sl).gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean).length);
-  const g = box.querySelector('.ovg'), ses = box.querySelector('.ovses'), top = sl.getBoundingClientRect().top;
+  const g = box.querySelector('.ovg'), ses = box.querySelector('.ovses'), top = ovTop0(sl);
   const stk = typeof innerWidth === 'number' && innerWidth < 1280 && g && ses;
-  const t = stk ? g.getBoundingClientRect().top + (top - ses.getBoundingClientRect().top) : top;
+  const t = stk ? ovTop0(g) + (top - ovTop0(ses)) : top;
   box.style.setProperty('--ovfit', ovFitH(Math.ceil(sl.children.length / cols), innerHeight - Math.max(0, t) - OV_FIT_PAD) + 'px');
 }
 // Resize only: the window (height) and #feed's width (drawer, side column). One frame per burst; nothing on the 1 s tick.
