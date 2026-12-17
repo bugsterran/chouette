@@ -1334,7 +1334,6 @@
 "터미널에 붙여 넣으면 Claude Code 가 worktree 를 만들고 새 창에서 세션을 엽니다":"Paste it in a terminal: Claude Code creates the worktree and opens the session in a new window",
 "터미널에 붙여 넣으면 git 이 옆 폴더에 worktree 와 브랜치를 만들고 그 폴더에서 Claude Code 를 엽니다":"Paste it in a terminal: git creates the worktree and branch in a sibling folder, then Claude Code opens there",
 "터미널에 붙여 넣으면 이 세션을 이어갑니다":"Paste into a terminal to resume this session",
-"터미널을 제어할 권한이 없습니다 — 시스템 설정 › 개인정보 보호 및 보안 › 자동화 에서 iTerm2(또는 터미널) 제어를 허용하세요":"No permission to control the terminal — allow iTerm2 (or Terminal) under System Settings › Privacy & Security › Automation",
 "터미널을 찾지 못해 명령을 복사했습니다":"Terminal tab not found — copied a command instead",
 "터미널을 찾지 못했습니다":"Terminal tab not found",
 "테두리만":"outline only",

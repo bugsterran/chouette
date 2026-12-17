@@ -3,16 +3,17 @@
 // ⚠Focus only — never type into the tab (AGENTS.md rule 7: no pty / send-keys). Anything else falls back to copying the server's `cmd`.
 // ⚠First use triggers the macOS Automation prompt; a denied prompt comes back as how 'error' with -1743 in err.
 const TERM_APPS = ['auto', 'iterm', 'apple', 'ghostty', 'orca', 'off'];
-const TERM_FOCUS_APPS = ['iterm', 'apple', 'ghostty', 'orca'];   // apps the server can raise a tab in (term.py)
 let TERM_APP = 'auto', TERM_PEND = false;
 // Poll (95-poll) hands over state().cfg.termApp; skipped while our own save is in flight so it does not flip back.
 function termCfg(v){ if(!TERM_PEND && TERM_APPS.includes(v)) TERM_APP = v; }
 function termLive(x){ return !!(x && x.sid && x.state !== 'done' && x.state !== 'gone'); }
 // true = the server can raise the tab; false = the button will only copy a command.
+// ⚠The app list is local: tests load this function alone (js_fn), so a file-level const is undefined there.
 function termCanFocus(x){
+  const apps = ['iterm', 'apple', 'ghostty', 'orca'];   // apps the server can raise a tab in (term.py)
   if(TERM_APP === 'off') return false;
-  if(TERM_FOCUS_APPS.includes(TERM_APP)) return true;
-  return !!(x && x.term && TERM_FOCUS_APPS.includes(x.term.app));
+  if(apps.includes(TERM_APP)) return true;
+  return !!(x && x.term && apps.includes(x.term.app));
 }
 // kind: 'sx' session row chip · 'bd' board card · 'at' attention row. '' for sessions that are not live.
 function termBtnHtml(x, kind){
