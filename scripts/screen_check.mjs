@@ -457,6 +457,10 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
         const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
         const hd = t.querySelector('.tlgrh'), kids = hd ? [...hd.children].filter(e => e.getClientRects().length) : [];
         const one = !!hd && kids.every(e => R(e).top < R(kids[0]).bottom && R(kids[0]).top < R(e).bottom);
+        // Baseline picker (77b tlgRailPickHtml): 4 enabled options in order; the header may wrap, but no two controls overlap and the picker is never cut.
+        const sel = hd && hd.querySelector('select.tlgbsel[data-tlgbase]'), ops = sel ? [...sel.options].filter(o => !o.disabled).map(o => o.value).join(',') : '';
+        let kov = 0; for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) if (hit(R(kids[i]), R(kids[j]))) kov++;
+        const pk = { sel: !!sel, ops, kov, scut: !!sel && (R(sel).right > R(hd).right + 0.5 || R(sel).left < R(hd).left - 0.5 || sel.scrollWidth > sel.clientWidth + 24) };
         const cut = !!hd && (hd.scrollWidth > hd.clientWidth + 1 || kids.some(e => R(e).right > R(hd).right + 0.5));
         const gs = [...t.querySelectorAll('.tlgrg')], full = gs.filter(g => { const h = g.querySelector('.tlgrgh'); return h && h.querySelector('.ailg,svg,img') && h.querySelector('.tlp') && h.querySelector('.tlgrgn'); }).length;
         const br = gs.filter(g => g.querySelector('.tlgrgh .tlgrbr')).length;
@@ -464,14 +468,17 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
         let overlap = 0; for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) if (!rows[i].contains(rows[j]) && !rows[j].contains(rows[i]) && hit(R(rows[i]), R(rows[j]))) overlap++;
         const side = document.querySelector('.ovw .ovside') || t.parentElement;
         const sx = [...side.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map(e => e.className).slice(0, 3);
-        return { hd: !!hd, ttl: !!(hd && hd.querySelector('b#ovth')), fa: !!(hd && hd.querySelector('button.tlgrfa[data-tlgrfa]')), one, cut, h: Math.round(R(t.querySelector('.tlgrp') || t).height),
+        return { pk, hd: !!hd, ttl: !!(hd && hd.querySelector('b#ovth')), fa: !!(hd && hd.querySelector('button.tlgrfa[data-tlgrfa]')), one, cut, h: Math.round(R(t.querySelector('.tlgrp') || t).height),
           gs: gs.length, full, br, files: t.querySelectorAll('button.tlgri[data-tlgrf]').length, old: !!t.querySelector('[data-ovtf],.ovtri'), overlap, pt: !!p && hit(R(p), R(t)), sx }; })()`);
       if (!tm) issues.push('overview «Changes» box (section.ovgr) missing');
       else {
         if (!tm.hd || !tm.ttl) issues.push('overview «Changes» box has no rail header .tlgrh with b#ovth');
         else {
           if (tm.gs && !tm.fa) issues.push('overview «Changes» box: groups but no «Collapse all» button (.tlgrfa)');
-          if (!tm.one) issues.push('overview «Changes» box header is not on one line at ' + width);
+          if (!tm.pk.sel) issues.push('overview «Changes» box header has no baseline picker (select.tlgbsel[data-tlgbase]) at ' + width);
+          else if (tm.pk.ops !== 'start,remote,head,upstream') issues.push('overview «Changes» box baseline picker options: ' + tm.pk.ops);
+          if (tm.pk.kov) issues.push('overview «Changes» box header: ' + tm.pk.kov + ' overlapping control pair(s) at ' + width);
+          if (tm.pk.scut) issues.push('overview «Changes» box baseline picker is clipped at ' + width);
           if (tm.cut) issues.push('overview «Changes» box header overflows or cuts «Collapse all» at ' + width);
         }
         if (tm.h < 120) issues.push('overview «Changes» box panel is ' + tm.h + 'px high at ' + width + ' (22b absolute panel not in flow?)');
@@ -483,7 +490,7 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
         if (tm.sx.length) issues.push('overview side column scrolls sideways at ' + width + ': ' + tm.sx.join(' | '));
         if (trOk && !tm.files) issues.push('overview «Changes» box lists groups but no file row');
       }
-      if (issues.length === n1) console.log('  ok   ' + tag + ' overview «Changes» box R1: rail header on one line, ' + tm.gs + ' group(s) with logo/project/branch/count, ' + tm.files + ' file row(s)');
+      if (issues.length === n1) console.log('  ok   ' + tag + ' overview «Changes» box R1/R4: rail header ' + (tm.one ? 'on one line' : 'wrapped') + ', baseline picker ' + tm.pk.ops + ' unclipped, ' + tm.gs + ' group(s) with logo/project/branch/count, ' + tm.files + ' file row(s)');
       const n4 = issues.length;
       // R4: a group header folds that group (.tlgrgz) and back; «Collapse all» folds every group, a second click restores them.
       const fz = await ev(`(() => { const q = () => document.querySelector('.ovw .ovgr .tlgrg'); const g = q(); if (!g) return null; const k = g.dataset.k;

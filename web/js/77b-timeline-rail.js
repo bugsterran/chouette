@@ -212,8 +212,18 @@ function tlgRailTabInner(n){
   return '<span class=tlgrtl>' + esc(T('Changes', 'chip')) + '</span>' + (n == null ? '' : ' <b class=tlgrtn>' + n + '</b>');
 }
 function tlgRailCls(){ return 'tlgr' + (tlgRailOn && tlgRailFit ? ' tlgrd' : ' tlgrf' + (tlgRailOv ? ' tlgro' : '')); }
+// Baseline picker (o.pick, Overview only): native <select> over 77 TLG_PICK, writes the shared tlgBase (caller wires `change`).
+// One select spans many repos, so warn (.tlgbkw) when any listed repo's reply fell back (tlgBaseWarn); the tooltip names those
+// repos with their effective baseline (tlgBaseTip). ⚠No reply yet = no warning, never a guessed one.
+function tlgRailPickHtml(ss){
+  const ws = tlgRailRepos(ss).filter(r => tlgBaseWarn(tlgRailD(r.ck))), lab = v => T((TLG_BASES.find(x => x[0] === v) || TLG_BASES[0])[1], 'base');
+  const tip = [T('Changes baseline')].concat(ws.slice(0, 5).map(r => tlgRepoName(r.ck) + ': ' + tlgBaseTip(tlgRailD(r.ck))), ws.length > 5 ? ['+' + (ws.length - 5)] : []).join('\n');
+  const opt = (v, cur) => '<option value="' + esc(v) + '"' + (v === tlgBase ? ' selected' : '') + (cur ? ' disabled hidden' : '') + '>' + esc(lab(v)) + '</option>';
+  return '<select class="tlgbsel' + (ws.length ? ' tlgbkw' : '') + '" data-tlgbase aria-label="' + esc(T('Changes baseline')) + '" title="' + esc(tip) + '">'
+    + (TLG_PICK.indexOf(tlgBase) < 0 ? opt(tlgBase, true) : '') + TLG_PICK.map(v => opt(v, false)).join('') + '</select>';
+}
 // Panel = header (Changes N · baseline · Collapse all) + body (.tlgrb), shared by the Timeline rail and the Overview box.
-// o = {tl, title, empty, hid}: only o.tl adds the rail ids, region role, width grip and × (77b's click/drag handlers key on them);
+// o = {tl, title, empty, hid, pick}: pick = baseline <select> in place of the label (tlgRailPickHtml); only o.tl adds the rail ids, region role, width grip and × (77b's click/drag handlers key on them);
 // hid = id of the header title (focus target, tabindex -1). ⚠Outside tl the controls carry data-* only: the caller wires clicks.
 function tlgRailPanelHtml(ss, o){
   o = o || {};
@@ -223,7 +233,7 @@ function tlgRailPanelHtml(ss, o){
     + (tl ? '<div class=tlgrgp id=tlgrgp role=separator aria-orientation=vertical title="' + esc(T('Drag to resize the Changes rail · double-click for default')) + '"></div>' : '')
     + '<div class=tlgrh' + (o.title ? ' title="' + esc(o.title) + '"' : '') + '><b' + (o.hid ? ' id="' + esc(o.hid) + '" tabindex=-1' : '') + '>' + esc(CH) + '</b>'
     + '<span class=tlgrhn' + (tl ? ' id=tlgrhn' : '') + '>' + (n == null ? '' : n) + '</span>'
-    + (typeof tlgBaseLabel === 'function' ? tlgBaseLabel(null) : '')
+    + (o.pick ? tlgRailPickHtml(ss) : typeof tlgBaseLabel === 'function' ? tlgBaseLabel(null) : '')
     + '<button type=button class=tlgrfa' + (tl ? ' id=tlgrfa' : '') + ' data-tlgrfa title="' + esc(T('Collapse all')) + ' / ' + esc(T('Expand all')) + '">' + esc(tlgRailAllFolded(ss) ? T('Expand all') : T('Collapse all')) + '</button>'
     + (tl ? '<button type=button class=tlgrx id=tlgrx aria-label="' + esc(xt) + '" title="' + esc(xt) + '">×</button>' : '') + '</div>'
     + '<div' + (tl ? ' id=tlgrb' : '') + ' class=tlgrb>' + tlgRailBody(ss, o.empty) + '</div></div>';

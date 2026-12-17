@@ -17,6 +17,12 @@ html[data-mv=ov] .wrap{max-width:none}
 /* «Changes» box (49e): the 22b rail panel in flow — static instead of the Timeline cell's absolute inset:0, filling the slot; the list scrolls inside */
 .ovgr{display:flex;flex-direction:column;min-width:0;min-height:240px}
 .ovgr>.tlgrp{position:relative;inset:auto;flex:1 1 auto;min-height:0}
+/* Baseline picker in the box header (77b tlgRailPickHtml), drawn like the .tlgbk badge. ⚠The header wraps instead of clipping the picker in a narrow column. */
+.ovgr .tlgrh{flex-wrap:wrap;row-gap:4px}
+.tlgbsel{flex:0 1 auto;max-width:100%;min-width:0;height:20px;font:inherit;font-size:10.5px;color:var(--nx-t2,#a3a4ab);background:var(--nx-panel,#141a23);
+  border:1px solid var(--nx-rule,#252629);border-radius:4px;padding:0 2px;cursor:pointer;text-overflow:ellipsis}
+.tlgbsel:hover,.tlgbsel:focus-visible{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-t3,#8d8f95)}
+.tlgbsel.tlgbkw{color:var(--nx-warn,var(--nx-err));border-color:var(--nx-warn,var(--nx-err))}
 .ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));grid-auto-rows:var(--ovch);gap:8px}
 /* ⚠Fixed card height: header · path · model strip · run · now line · one subagent row. Cards that grew with their content made
    ragged rows; every line below is one line high (nowrap + ellipsis), and more content scrolls inside the card (R5). */

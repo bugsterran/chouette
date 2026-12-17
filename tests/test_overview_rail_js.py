@@ -24,14 +24,18 @@ CSS = _src("web", "css", "63-overview.css")
 RAIL_FNS = ("tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgRepos", "tlgReposAll", "tlgNum", "tlgNoGit", "tlgRepoName", "tlgRailItemSid",
             "tlgRailSess", "tlgRailSessOf", "tlgRailWrote", "tlgRailLinks", "tlgRailRepos", "tlgRailD", "tlgRailGroups", "tlgRailEmptySt",
             "tlgRailCount", "tlgRailFile", "tlgRailSt", "tlgRailGroupHtml", "tlgRailBody", "tlgRailTree", "tlgRailBr", "tlgRailBrHtml",
-            "tlgRailRepoHead", "tlgRailKeys", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailPanelHtml", "tlgRailOpen")
+            "tlgRailRepoHead", "tlgRailKeys", "tlgRailAllFolded", "tlgRailFoldSet", "tlgRailPickHtml", "tlgRailPanelHtml", "tlgRailOpen")
+# Shipped 77 baseline pieces (picker labels, warn, tooltip, set + repaint routing); tlgBase starts at 'head' unless a test sets it.
+BASE_FNS = ("tlgBaseTip", "tlgBaseText", "tlgBaseLabel", "tlgBaseWarn", "tlgBaseSet", "tlgPaint")
 
 
 def _rail():
     src = js_all()
     lets = "\n".join(m.group(0) for m in re.finditer(r"^let tlgRail\w+ = .*$", src, re.M))
     consts = re.search(r"^const TLG_RAIL_TRACK_MIN = .*$", src, re.M).group(0)
-    return consts + "\n" + lets + "\n" + "\n".join(js_fn(n) for n in RAIL_FNS) + "\n"
+    base = "\n".join(re.search(p, src, re.M).group(0) for p in (r"^const TLG_BASES = .*$", r"^const TLG_KIND = .*$", r"^const TLG_PICK = .*$"))
+    return (consts + "\n" + lets + "\n" + base + "\nlet tlgBase = 'head'; function tlgTarget(){ return null; }\n"
+            + "\n".join(js_fn(n) for n in RAIL_FNS + BASE_FNS) + "\n")
 
 
 # ⚠document.getElementById: BASE returns FEED for any id, which tlgRailFoldSet would relabel as «#tlgrfa».
@@ -40,7 +44,6 @@ function lsJson(k, d){ try{ const v = JSON.parse(k in LS ? LS[k] : 'null'); retu
 document.getElementById = id => id === 'feed' ? FEED : null;
 const tlgC = {}, TLG_MAX_REPOS = 30, TLG_TTL_S = 30;
 let tlCurRows = [];
-function tlgBaseLabel(){ return '<span class=tlgbase>Uncommitted</span>'; }
 const NEXT = []; function tlgNextRepos(list, ttl){ NEXT.push([list.map(r => r.ck), ttl]); }
 const El2 = El;
 El = function(tag, a){ const e = El2(tag, a), c0 = e.closest; e.closest = q => { if(q !== '.tlgrg') return c0(q); let n = e; while(n && !(n._a && /\btlgrg\b/.test(n._a['class'] || ''))) n = n._par; return n || null; }; return e; };
@@ -57,6 +60,9 @@ IX = {"ok": True, "partial": False, "projects": [{"root": "/w/app", "proj": "app
 LIVE = [sess(1, cwd="/w/app", wrepos=["/w/app"]), sess(2, cwd="/w/app", wrepos=["/w/app"]),
         sess(3, cwd="/w/lib", wrepos=["/w/lib"]), sess(9, cwd="/w/other", wrepos=[])]
 SECRET = "SENTINEL-agent-label-5c1e"
+OPTS = [("start", "Since session start"), ("remote", "Since the default branch"), ("head", "Uncommitted"), ("upstream", "Unpushed")]
+PICK_HEAD = ('<select class="tlgbsel" data-tlgbase aria-label="Changes baseline" title="Changes baseline">'
+             + "".join('<option value="%s"%s>%s</option>' % (v, " selected" if v == "head" else "", lab) for v, lab in OPTS) + "</select>")
 
 
 def _list(root, *rels):
@@ -85,7 +91,7 @@ class OverviewRail(unittest.TestCase):
         (html,) = h("OUT.push(ovgHtml());")
         self.assertTrue(html.startswith('<section class=ovgr aria-labelledby=ovth><div class=tlgrp>'))
         self.assertTrue(html.endswith("</div></section>"))
-        self.assertIn('<b id="ovth" tabindex=-1>Changes</b><span class=tlgrhn>4</span><span class=tlgbase>Uncommitted</span>', html)
+        self.assertIn('<b id="ovth" tabindex=-1>Changes</b><span class=tlgrhn>4</span>' + PICK_HEAD, html)
         self.assertIn('class=tlgrfa data-tlgrfa', html)
         self.assertIn('title="Files changed by the live sessions"', html)
         self.assertEqual(re.findall(r'class=tlgrg data-k="([^"]*)"', html), ["S|/w/app", "S|/w/lib"])   # same keys as the Timeline rail
@@ -218,6 +224,55 @@ class OverviewRail(unittest.TestCase):
         self.assertNotIn(".ovtr", keep)
         out = h("ovcpSelectRoot('/w/app', null, {root: '/w/app', rel: 'b.py'}); OUT.push(OVCP.root, OVCP.pick); ovcpSelectRoot('/w/app', null); OUT.push(OVCP.pick);")
         self.assertEqual(out, ["/w/app", {"root": "/w/app", "rel": "b.py"}, {"root": "/w/app", "rel": "b.py"}])   # no pick: the current one stays
+
+    def test_r1_baseline_picker_order_selected_and_auto_display_only(self):
+        out = h("OUT.push(ovgHtml()); tlgBase = 'auto'; OUT.push(ovgHtml()); tlgBase = 'upstream'; OUT.push(ovgHtml());")
+        sel = [re.search(r"<select [^>]*>(.*?)</select>", x).group(1) for x in out]
+        opt = r'<option value="([^"]*)"([^>]*)>([^<]*)</option>'
+        self.assertEqual([(v, lab) for v, _, lab in re.findall(opt, sel[0])], OPTS)                   # 4 choices, this order
+        self.assertEqual([v for v, a, _ in re.findall(opt, sel[0]) if "selected" in a], ["head"])
+        auto = re.findall(opt, sel[1])
+        self.assertEqual(auto[0], ("auto", " selected disabled hidden", "Auto"))                     # current value only, never a choice
+        self.assertEqual([(v, a) for v, a, _ in auto[1:]], [(v, "") for v, _ in OPTS])                # the 4 stay enabled, none selected
+        self.assertEqual([v for v, a, _ in re.findall(opt, sel[2]) if "selected" in a], ["upstream"])
+        self.assertEqual(len(re.findall(opt, sel[2])), 4)
+
+    def test_r2_pick_clears_replies_shows_not_fetched_and_refetches_at_once(self):
+        out = h("ovPaint = function(){ PAINTS++; ovgTick(); };"
+                " const ev = (v, inBox) => ({target: {value: v, closest: q => inBox && /\\.ovgr \\[data-tlgbase\\]/.test(q) ? {value: v} : null}});"
+                " ovgChange(ev('start', false)); OUT.push(tlgBase, PAINTS);"
+                " ovgChange(ev('start', true)); OUT.push(tlgBase, LS['sidereus.tlgbase'], Object.keys(tlgC), PAINTS, NEXT.slice(), ovgHtml());"
+                " ovgBase('auto'); ovgBase('<x>'); OUT.push(tlgBase);"
+                " const S = {value: 'head'}; document.querySelector = q => /\\.ovgr select\\[data-tlgbase\\]/.test(q) ? S : null; ovgPickSync(); OUT.push(S.value);")
+        b0, p0, base, saved, keys, paints, nxt, html, b2, synced = out
+        self.assertEqual((b0, p0), ("head", 0))                                                       # a select outside the box does nothing
+        self.assertEqual((base, saved, keys, paints), ("start", "start", [], 1))                       # shared setting, every reply dropped
+        self.assertEqual(nxt, [[["/w/app", "/w/lib"], 30]])                                            # the repaint queues the first refetch
+        self.assertIn("<span class=tlgrhn></span>", html)                                              # unknown count, not 0 and not the old 4
+        self.assertIn("<div class=tlgrs>Not fetched yet</div>", html)
+        self.assertNotIn("src/a.py", html)
+        self.assertIn('<option value="start" selected>', html)
+        self.assertEqual((b2, synced), ("start", "start"))                                             # auto / unknown values refused; live select follows
+
+    def test_r3_picker_warns_when_a_listed_repo_fell_back(self):
+        out = h("OUT.push(ovgHtml());"
+                " tlgC['/w/lib'].d.baseKind = 'head'; tlgC['/w/lib'].d.baseMode = 'remote'; OUT.push(ovgHtml());"
+                " tlgC['/w/lib'].d = null; tlgC['/w/app'].d = {ok: false, noRemote: true}; OUT.push(ovgHtml());"
+                " const ds = [null, {ok: false, noRemote: true}, {ok: true}, {ok: true, baseKind: 'head', baseMode: 'head'}, {ok: true, baseKind: 'head', baseMode: 'remote'},"
+                " {ok: true, baseKind: 'start', noRemote: true}, {ok: true, baseKind: 'head'}, {ok: true, baseKind: 'branch', baseMode: 'remote'}];"
+                " OUT.push(ds.map(d => [tlgBaseWarn(d), /tlgbkw/.test(tlgBaseLabel(d))]));")
+        ok, warn, unknown, parity = out
+        sel = lambda x: re.search(r"<select [^>]*>", x).group(0)
+        self.assertIn('class="tlgbsel"', sel(ok))
+        self.assertIn('class="tlgbsel tlgbkw"', sel(warn))
+        self.assertIn('title="Changes baseline\nlib: Compared with: uncommitted changes\nNo such baseline here — showing uncommitted changes"', sel(warn))
+        self.assertIn('class="tlgbsel" ', sel(unknown))                                                # no reply / failed reply: no guessed warning
+        self.assertTrue(all(a == b for a, b in parity), parity)                                       # same predicate as the Timeline chip badge
+        self.assertEqual([a for a, _ in parity], [False, False, False, False, True, True, False, False])
+
+    def test_r4_picker_css_wraps_header_and_never_clips(self):
+        self.assertIn(".ovgr .tlgrh{flex-wrap:wrap;row-gap:4px}", CSS)
+        self.assertRegex(CSS, r"\.tlgbsel\{flex:0 1 auto;max-width:100%;min-width:0;")
 
     def test_css_box_fills_slot_panel_in_flow(self):
         self.assertIn(".ovgr{display:flex;flex-direction:column;min-width:0;min-height:240px}", CSS)

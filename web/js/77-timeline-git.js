@@ -47,6 +47,10 @@ function tlgBaseLabel(d){
   const warn = !!(d && d.ok && ((d.baseKind === 'head' && d.baseMode && d.baseMode !== 'head') || d.noRemote));
   return '<span class="tlgbk' + (warn ? ' tlgbkw' : '') + '">' + esc(tlgBaseText(d)) + '</span>';
 }
+// Same fallback predicate as tlgBaseLabel's warn, for the Overview picker (77b tlgRailPickHtml). ⚠Keep both equal: a parity test runs them on the same replies.
+function tlgBaseWarn(d){ return !!(d && d.ok && ((d.baseKind === 'head' && d.baseMode && d.baseMode !== 'head') || d.noRemote)); }
+// Overview «Changes» box picker order; 'auto' (Settings only) is never offered, only shown while it is the current value.
+const TLG_PICK = ['start', 'remote', 'head', 'upstream'];
 // Untracked files (server `new:True`) never count — scratch files read as changes. Same rule for files, +a and −d.
 function tlgShownN(d){ return Math.max(0, (d.n || 0) - (d.untracked || (d.files || []).filter(f => f.new).length)); }
 function tlgNum(a, d){ return '<span class=tlga>+' + a + '</span><span class=tlgd>−' + d + '</span>'; }

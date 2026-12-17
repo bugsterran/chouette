@@ -41,6 +41,9 @@ class TlgRailShared(unittest.TestCase):
         for k in ('<div class=tlgrp id=tlgrp role=region aria-label="Changes">', "id=tlgrgp", "<span class=tlgrhn id=tlgrhn>3</span>",
                   "class=tlgrfa id=tlgrfa data-tlgrfa", "id=tlgrx", "<div id=tlgrb class=tlgrb>", '<span class="tlgbk">Uncommitted</span>'):
             self.assertIn(k, r["p"])
+        # Non-goal of the Overview picker: the Timeline rail header keeps its text label, no <select>.
+        self.assertIn('<span class=tlgrhn id=tlgrhn>3</span><span class="tlgbk">Uncommitted</span><button type=button class=tlgrfa', r["p"])
+        self.assertNotIn("<select", r["h"])
 
     def test_r2_same_files_and_counts_as_the_timeline(self):
         r = rail.run(CC + OV + "const rows = " + ROWS + "; R.tl = rows(tlgRailGroups()); R.ov = rows(tlgRailGroups(OVS()));"

@@ -5,11 +5,26 @@
 function ovgSess(){ return tlgRailSessOf(ovLive(typeof SESS === 'undefined' ? [] : SESS)); }
 // Called from 49 ovPaint: one rail fetch in flight; each reply comes back through 77 tlgPaint → ovPaint, so the queue chains.
 // ⚠Works without the Timeline tab ever being opened (no tlCurRows needed).
-function ovgTick(){ tlgNextRepos(tlgRailRepos(ovgSess()), TLG_TTL_S); }
+function ovgTick(){ ovgPickSync(); tlgNextRepos(tlgRailRepos(ovgSess()), TLG_TTL_S); }
+// ⚠morphHtml moves only the options' `selected` attributes; once a person picked, the select ignores them, so a baseline changed
+// elsewhere (Settings, Timeline chip) is put on the live select here.
+function ovgPickSync(){
+  const s = typeof document === 'object' && document.querySelector ? document.querySelector('.ovw .ovgr select[data-tlgbase]') : null;
+  if(s && s.value !== tlgBase) s.value = tlgBase;
+}
+// Picker `change` (ovgChange below): 77 tlgBaseSet clears every rail reply (the box shows «Not fetched yet», never the
+// old baseline's counts) and repaints through tlgPaint → ovPaint, whose ovgTick starts the first refetch at once.
+function ovgBase(v){ if(TLG_PICK.indexOf(v) >= 0) tlgBaseSet(v); }
+// Delegated `change` on document, wired by 49e like 77b wires its rail; the closest() check keeps it to the Overview box picker.
+function ovgChange(e){
+  const t = e && e.target && e.target.closest ? e.target.closest('.ovw .ovgr [data-tlgbase]') : null;
+  if(t) ovgBase(t.value);
+}
+if(typeof document === 'object' && document && typeof document.addEventListener === 'function') document.addEventListener('change', ovgChange);
 // Called by 49 ovHtml inside .ovside; #ovth is the header title (49d ovcpClose falls back to it).
 function ovgHtml(){
   return '<section class=ovgr aria-labelledby=ovth>'
-    + tlgRailPanelHtml(ovgSess(), { title: T('Files changed by the live sessions'), empty: T('No live session changed a repository'), hid: 'ovth' }) + '</section>';
+    + tlgRailPanelHtml(ovgSess(), { title: T('Files changed by the live sessions'), empty: T('No live session changed a repository'), hid: 'ovth', pick: true }) + '</section>';
 }
 // Group sids that own files fs (own[].sid in the group), main-session owners first. ⚠Labels and agent names are never read.
 function ovgOwners(fs, sids){
