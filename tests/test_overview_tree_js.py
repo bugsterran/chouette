@@ -360,7 +360,7 @@ class OverviewTree(unittest.TestCase):
         self.assertIn("flex-wrap:nowrap", hd)
         self.assertRegex(bare, r"\.ovtrhd \.ovh\{[^}]*min-width:0;[^}]*white-space:nowrap;text-overflow:ellipsis")
         self.assertRegex(bare, r"\.ovtrfa\{flex:none;[^}]*white-space:nowrap")
-        self.assertRegex(bare, r"\.ovtrk,\.ovtrk0\{flex:none;width:14px\}")
+        self.assertRegex(bare, r"\.ovtrk,\.ovtrk0\{flex:none;width:18px;height:18px\}")
         self.assertNotRegex(bare, r"\.ovtr>\.ovh")
 
 
