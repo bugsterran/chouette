@@ -184,6 +184,17 @@ class Overview(unittest.TestCase):
         self.assertIn('class="plnow plnow-run"', ext)
         self.assertIn(">Shell<", ext)
 
+    def test_bg_shell_row_names_the_running_command(self):
+        # A turn that ended while its background shell runs reads «Working»; the card must say what runs (Bash description only).
+        h = html(js([sess(1, state="wait", cwd="/w/app", bgs=[{"lab": "Run FULL gate before push", "min": 6}])]))
+        self.assertIn("ovc-work", h)
+        self.assertIn('class="plnagr tlnm plnbg"', h)
+        self.assertIn("Command", text(h))
+        self.assertIn("Run FULL gate before push", text(h))
+        self.assertNotIn("plnbg", html(js([sess(2, state="wait", cwd="/w/two")])))
+        esc_h = html(js([sess(3, state="wait", cwd="/w/x", bgs=[{"lab": "<img src=x>"}])]))
+        self.assertNotIn("<img src=x>", esc_h)
+
     def test_codechg_r5_card_scrolls_all_subagents_listed(self):
         # R5 (replaces the one-row .ovsa clip + «+N» chip): every card keeps the fixed height and scrolls inside; every subagent row is listed.
         subs = [{"aid": "a%d" % i, "tid": "t%d" % i, "busy": 1, "lab": "general-purpose: job %d" % i} for i in range(3)]

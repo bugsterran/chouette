@@ -59,6 +59,18 @@ function plNowGms(x){
     return '<button type=button class="plnagr tlnm' + (c.run ? '' : ' quiet') + '" data-pnagc="' + esc(x.cwd || '') + '" data-pnplat="' + esc(x.plat || '') + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '"><b>' + tlAgNmB(g, !!c.run) + '</b></button>';
   }).join('') + (more > 0 ? '<div class=plnagm>' + esc(TV({msg: '+{n} more', vars: {n: more}})) + '</div>' : '') + '</div>';
 }
+// Open background shells (row `bgs`: Bash run_in_background still running) under the card, same row shape as a subagent.
+// ⚠A turn that ended while its bg shell runs reads «Working» (plNowSt) with no line saying what runs; this row names it.
+//   Label = the Bash `description` only (rule 1, like the now line), never the command. A div, not a button: nothing to open.
+function plNowBgs(x){
+  const all = (x.bgs || []).filter(b => b && b.lab != null), shown = all.slice(0, PLNOW_AGMAX), more = all.length - shown.length;
+  if(!shown.length) return '';
+  return '<div class=plnag>' + shown.map((b, i) => {
+    const lab = String(b.lab), m = typeof b.min === 'number' ? b.min : null, tip = [T('Command'), lab, m != null ? ago(m * 60) : ''].filter(Boolean).join(' · ');
+    return '<div class="plnagr tlnm plnbg" title="' + esc(tip) + '"><b><i class=tlbr2>' + (i === shown.length - 1 && !more ? '└' : '├') + '─</i>'
+      + '<i class="tlpar tlagt">' + esc(T('Command')) + '</i><em class=tlagd>' + esc(lab) + '</em><i class="tlds on"></i></b></div>';
+  }).join('') + (more > 0 ? '<div class=plnagm>' + esc(TV({msg: '+{n} more', vars: {n: more}})) + '</div>' : '') + '</div>';
+}
 // Status: need = blocked on the person · work = a turn is running, or (turn ended, 'wait') its open run / a live subagent / an open bg task still works · idle = else.
 // ⚠One predicate for the row, the rail dot and the canvas (plPrLive): state alone read «Idle» while tagged background work ran.
 function plNowSt(x){

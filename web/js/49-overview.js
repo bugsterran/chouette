@@ -201,7 +201,7 @@ function ovTodoHtml(x){
 }
 // Subagent area: every row is listed; the card scrolls inside its fixed height (R5). 48j's own cap still says «+N more».
 function ovSubsHtml(x){
-  return '<div class=ovsa>' + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + '</div>';
+  return '<div class=ovsa>' + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + (typeof plNowBgs === 'function' ? plNowBgs(x) : '') + '</div>';
 }
 function ovSessHtml(live, loaded){
   const body = !loaded && !live.length ? '<div class=ove>' + esc(T('Loading…')) + '</div>'
