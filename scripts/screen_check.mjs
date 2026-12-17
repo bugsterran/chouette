@@ -325,6 +325,8 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
   await Promise.all([S('Page.enable'), S('Runtime.enable'), S('Log.enable'), S('Network.enable')]);
   if (inject) await S('Fetch.enable', { patterns: [{ urlPattern: '*/api/agents/timeline*', requestStage: 'Request' }] });
   await S('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  // The rail owl blinks and waves (93 CSS, off under reduced motion): emulate it so no capture lands mid-blink against the baseline.
+  await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   // ⚠The tone default follows the OS and headless Chrome reports light — pin the dark tone the baselines were taken in.
   // ⚠UI prefs are server-backed (UIS): pin them through window.__UIP and swallow pref POSTs, so concurrent pages on one server never share state.
   // ⚠The cross-tab pull (GET /api/ui-prefs, on a uiRev change) answers with the pinned map too, or a pref saved live mid-run would replace mbLang/mbTone.
@@ -593,6 +595,8 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       const big = await ev(OVCP_FAKE).catch(e => ({ err: String(e) }));
       const bwt = await ev(OVCP_FAKE_WT).catch(e => ({ err: String(e) }));   // the selection inside the worktree group: group + 5 sub-rows open
       await S('Emulation.setDeviceMetricsOverride', { width, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
+  // The rail owl blinks and waves (93 CSS, off under reduced motion): emulate it so no capture lands mid-blink against the baseline.
+  await S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
       if (big.err || big.n !== 11 || big.below || big.overlap || big.files !== 24 || big.flh < 300) issues.push('overview «Changes» layer at 1080 with 15 projects: ' + JSON.stringify(big));
       if (bwt.err || bwt.n !== 11 || bwt.below || bwt.overlap || bwt.files !== 24) issues.push('overview «Changes» layer at 1080, worktree selected: ' + JSON.stringify(bwt));
       await ev(`(document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), 1`);

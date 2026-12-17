@@ -30,6 +30,20 @@ html[data-ui=next] .hrow > #todo .td{white-space:nowrap}
 .brandmk.off .bmowl{opacity:.6}
 .brandmk .bmerr{display:none;fill:var(--nx-err,#f45460)}
 .brandmk.off .bmerr{display:inline}
+/* idle life, CSS only (no timer): blink every few seconds; about every 24s the owl tilts and waves its right wing; hover waves at once.
+   ⚠.bmowl carries an svg transform attribute (the scale) — a CSS transform on it would replace that, so the tilt rotates the whole svg
+   and the blink/wave move child elements (transform-box:fill-box makes their origin their own box). Asleep (.off) or reduced motion: still. */
+.brandmk .bmeye,.brandmk .bmwr{transform-box:fill-box}
+.brandmk .bmeye{transform-origin:50% 55%;animation:bmblink 5.3s infinite}
+.brandmk .bmwr{transform-origin:20% 6%;animation:bmwave 24s 3s infinite}
+.brandmk{transform-origin:50% 88%;animation:bmtilt 24s 3s infinite}
+.brandmk:hover .bmwr{animation:bmwave1 1s}
+.brandmk.off,.brandmk.off .bmeye,.brandmk.off .bmwr{animation:none}
+@keyframes bmblink{0%,93%,100%{transform:none}95.5%{transform:scaleY(.12)}}
+@keyframes bmtilt{0%,90%,100%{transform:none}92%{transform:rotate(-9deg)}94.5%{transform:rotate(7deg)}96.5%{transform:rotate(-3deg)}}
+@keyframes bmwave{0%,90%,98%,100%{transform:none}92%,95.5%{transform:rotate(-42deg)}93.8%{transform:rotate(-18deg)}}
+@keyframes bmwave1{0%,100%{transform:none}25%,65%{transform:rotate(-42deg)}45%{transform:rotate(-18deg)}}
+@media (prefers-reduced-motion:reduce){.brandmk,.brandmk .bmeye,.brandmk .bmwr{animation:none}}
 /* Toolbar row (last in the header, below the title row): only the current tab's slot is shown; the row collapses when that slot is empty */
 html[data-ui=next] .tbar{margin-top:10px}
 html[data-ui=next] .tbar:not(:has(> .tbs:not([hidden]):not(:empty))){display:none}

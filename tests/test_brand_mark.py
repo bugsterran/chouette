@@ -65,6 +65,17 @@ class BrandMark(unittest.TestCase):
         for old in ("--bm-night", ".bmlitg", ".bmesm", ".bmmar"):
             self.assertNotIn(old, css)
 
+    def test_idle_animation_css_only_and_still_when_asleep(self):
+        css = _read("web/css/93-header-toolbar.css")
+        _, body = self._mark()
+        self.assertEqual(body.count("<path class=bmwr "), 1)   # the waving wing is its own element
+        for k in ("bmblink", "bmtilt", "bmwave", "bmwave1"):
+            self.assertIn("@keyframes %s{" % k, css)
+        # .bmowl has an svg transform attribute: a CSS animation on it would drop the scale
+        self.assertNotRegex(css, r"\.bmowl\{[^}]*animation")
+        self.assertIn(".brandmk.off,.brandmk.off .bmeye,.brandmk.off .bmwr{animation:none}", css)
+        self.assertIn("@media (prefers-reduced-motion:reduce){.brandmk,.brandmk .bmeye,.brandmk .bmwr{animation:none}}", css)
+
     def test_wordmark_clipped_while_collapsed_visible_when_open(self):
         css = _read("web/css/93b-rail.css")
         self.assertEqual(self.html.count("<h1>"), 1)
