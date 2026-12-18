@@ -1,7 +1,7 @@
 ---
 name: sidereus-implementer
 description: |
-  Sidereus viewer (~/.mailbox-mcp) implementer for ONE spec slice from sidereus-designer. Edits only the files in its slice,
+  Chouette viewer (~/.mailbox-mcp) implementer for ONE spec slice from sidereus-designer. Edits only the files in its slice,
   adds tests, runs `scripts/check.sh --fast`, reports in ≤8 lines. Never restarts, commits or touches git state.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: opus

@@ -17,9 +17,9 @@ Starter files for [Anthropic OSS Scanner](https://github.com/anthropics/oss-scan
 4. Enrol: follow the upstream [README](https://github.com/anthropics/oss-scanner#readme) and open a PR adding
    `projects/<name>/project.yaml` (filled from `project.yaml` here).
 
-Sidereus's own filled copy is in [`.oss-scanner/`](../../.oss-scanner/).
+Chouette's own filled copy is in [`.oss-scanner/`](../../.oss-scanner/).
 
-## Inside Sidereus
+## Inside Chouette
 
 The `security-checks` pipeline stage «threat-model review» reads `.oss-scanner/threat_model.md` from the project it
 runs on, so the same file guides both the upstream scanner and the local review. Without that file the review still runs with a default

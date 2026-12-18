@@ -1,4 +1,4 @@
-# Sidereus — developer handover (index)
+# Chouette — developer handover (index)
 
 The old 2,146-line handover was split on 2026-09-29. Content moved verbatim; nothing was dropped.
 

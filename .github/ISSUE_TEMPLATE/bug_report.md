@@ -1,12 +1,12 @@
 ---
 name: Bug report
-about: Something in Sidereus does not work as expected
+about: Something in Chouette does not work as expected
 labels: bug
 ---
 
 <!--
 Do not paste conversation text from any session, and do not paste private paths,
-hostnames or session ids. Sidereus shows metadata only; keep reports the same way.
+hostnames or session ids. Chouette shows metadata only; keep reports the same way.
 For screenshots, run the viewer with `--demo` so no real data is on screen.
 -->
 
@@ -22,7 +22,7 @@ For screenshots, run the viewer with `--demo` so no real data is on screen.
 - OS:
 - Python (`python3 --version`):
 - Node (`node --version`):
-- Sidereus commit:
+- Chouette commit:
 
 **Other plugins / hooks** (optional — see docs/HOOKS.md «Coexisting with other hooks»)
 - `/plugin` installed list:

@@ -1,9 +1,9 @@
 ---
 name: sidereus-ship
-description: Orchestrator's end-of-change procedure for the Sidereus viewer (~/.mailbox-mcp) — gates, restart, wait for 200, live screen check at 1920/1440/1100/900, backup, commit. Use when finishing / shipping a Sidereus change, or when asked to restart + check + commit it.
+description: Orchestrator's end-of-change procedure for the Chouette viewer (~/.mailbox-mcp) — gates, restart, wait for 200, live screen check at 1920/1440/1100/900, backup, commit. Use when finishing / shipping a Chouette change, or when asked to restart + check + commit it.
 ---
 
-# Ship a Sidereus change (orchestrator only)
+# Ship a Chouette change (orchestrator only)
 
 Agents never restart, back up or commit — the orchestrator does it once, at the end, in this order.
 Tag each Bash description with `[pl:<pipeline>/<stage>]` when running inside a pipeline (`[pl:-]` clears it).

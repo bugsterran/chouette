@@ -85,9 +85,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: the poll repaints every state; an unchanged `sig` keeps the cached DOM, so a field not in it (request record state/stage, stop preview) never repaints.
   - ⇒ Add the rendered value to `sig` (84l2 rows go through `archReqSig`).
   - ⚠Guard calls into 84l/84l2 with `typeof`: `tests/test_struct_arch_js.py` loads 84j without them.
-- **A Sidereus stop also blocks a hand-started run of that pipeline for 30 min** (`hooks/pl_guard.py` `STOP_PENDING_S`).
+- **A Chouette stop also blocks a hand-started run of that pipeline for 30 min** (`hooks/pl_guard.py` `STOP_PENDING_S`).
   - Cause: with no open run, the marker `DATA_DIR/plstop/<sid>.json` denies any tagged dispatch of that pipeline until it expires — the stop may arrive before the run opens.
-  - ⇒ A new Sidereus request for that pipeline lifts it (`pl_reqs.record`); the deny text names the request id.
+  - ⇒ A new Chouette request for that pipeline lifts it (`pl_reqs.record`); the deny text names the request id.
 - **Band index comes from `archBandPlan`, never `ARCH_LAYERS.indexOf(m.layer)`** (`84j2` `archBandPlan`/`archBandSrc`/`archBandFix`, `84j4` `archFocusPlan`/`archFocusBuild`).
   - Cause: feature-package maps spread one feature over five layer bands; loc styles (`feature-pkgs` · `apps` · ...) draw 4 bands L0 Entry · L1 Client · L2 Server (Code with no client) · L3 Stores, then Lx.
   - ⇒ Every band index, title and hover tip goes through the plan (`of` · `lbl` · `tip`); `bp.n` is the external band. `archKey` adds `\tloc` so cached layer-mode drawings are not reused.
@@ -230,7 +230,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠`arch_map` copies `ARCH_DIR` by value: tests patch `arch_map.ARCH_DIR` and `arch_verify.ARCH_DIR` separately.
   - ⚠`arch_track` (runs) holds its own `ARCH_DIR` copy too: a run test that patches only `arch_map.ARCH_DIR` reads the live store and can pass vacuously. It reads `SIDEREUS_ROOT`/`_REQ_SRC` as `arch_map.<name>` at call time — never from-import them.
 - **Check runner: spawning and stored fields** (`arch_checks`, `scripts/arch_checks.py`).
-  - ⚠Sidereus never runs a tool (rule 7): `sidereus/arch_checks.py` has no subprocess; only the pipeline runner spawns, in its own process group (killed whole on timeout).
+  - ⚠Chouette never runs a tool (rule 7): `sidereus/arch_checks.py` has no subprocess; only the pipeline runner spawns, in its own process group (killed whole on timeout).
   - ⚠Only file / line / rule / severity (+ package) are stored — `checks_errors` refuses unknown keys and `load_checks` re-drops bad rules and `..` paths.
   - ⚠`--category security` is required: without it the runner and gate exit 1 (the lint category was removed; an old gate must not pass on nothing).
 - **Security checks: secrets and network** (`sec_checks`, `scripts/arch_checks.py --category security`).
@@ -253,7 +253,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠The suffix match is a heuristic (base paths, params, open `/x/` + id tails), not router resolution. ⚠Express mounts (`app.use('/api', router)`) in another file are not resolved.
   - Stores drawn before this check have no FE->BE steps, so nothing regresses; redraw the map to get them.
 - **Arch `nodef` missed class attributes, import aliases and file names** (2026-10-12, `arch_sym.defined_in`).
-  - ★9/87 flow steps of the Sidereus map were false `nodef`: `_GET_ROUTES` (class-body attr), `pipeline_save` (`save as pipeline_save`), `index.html` (cut to `html`).
+  - ★9/87 flow steps of the Chouette map were false `nodef`: `_GET_ROUTES` (class-body attr), `pipeline_save` (`save as pipeline_save`), `index.html` (cut to `html`).
   - ⇒ (`ast`, .py only, unparsable = no) class-body Assign/AnnAssign/def counts; an import `X as sym` in the evidence file checks `X` in `to` only when its module is a file of `to`; a symbol equal to an owned file's name/path is defined.
   - ⚠Shared by map edges and flow steps (`defined_or_alias`) — change it once. Negative tests: undefined attr, alias to a missing name, file not in `to`.
   - ★Java (a Spring Boot + Lombok repo, 2026-10-15): of undeclared call names used >= 3 times ~54% were record components, ~1.4% Lombok, the rest JDK calls. ⇒ `.java` files of `to`: a record component counts only if the evidence file names the record type (`ev`); `getX`/`isX`/`setX` need field `x` + @Getter/@Data/@Value (@Setter/@Data) on class or field; `builder` needs @Builder; Lombok too needs the evidence file to name the class, and `AccessLevel.NONE` turns the accessor off. ⚠Without the type-name check `list.size()` / `obj.getId()` / `WebClient.builder()` pass on any record / @Data / @Builder class.
@@ -311,29 +311,29 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Cells changed at this point get a blue border** (2026-09-22). Gold stays «new cell» as before.
   - ⇒ When `strLastOf(a,f) === strSi(a)`, cell border `#5aa9e6`; the child list gets a «changed at this point» badge (`.strfl u.chg`).
 - ★**The treemap was one colour and clicking a cell meant nothing** (2026-09-22).
-  Cause: the only colour axis was churn, and **0 edits was 73.1% in Sidereus · 87.5% in repo-B · 83.2% in repo-A**. One of the largest cells, «+N more» (area cap 60), had a dead click.
+  Cause: the only colour axis was churn, and **0 edits was 73.1% in Chouette · 87.5% in repo-B · 83.2% in repo-A**. One of the largest cells, «+N more» (area cap 60), had a dead click.
   ⇒ ① the server attaches `last` (snapshot index of last change) per function and the default axis is **«recent change»** (`STR_AGE` = ratio **relative** to the previous snapshot · colour ramp stays `STR_COL`, legend text follows the axis) ② group-cell click = drill into that area + `?full=1` (`STRUCT_FULL_FNS`=400) ③ function-cell click = metadata panel (`file:line`·line count·churn·last change·line-count sparkline).
   ★Measured by canvas pixels, darkest colour **33.8% (edit count) → 19.4% (recent change)** · «Other» drill-down 60 cells → 227 (0 groups). ⚠Do not lift the cap on the full screen — repo-A 13,485 functions = 22MB response.
   ⚠**Never put source bodies in the panel** (rule 1: metadata only). ⚠Area drill-down was kept and only function cells moved to the panel — merging them removes the way to see a large area large.
 - ★**The structure cache was memory-only, so every restart was fully cold — disk cache + idle warm-up** (2026-09-22).
   ⇒ `~/.mailbox-mcp/struct-cache/*.json.gz` (temp file + `os.replace`). Three kinds: immutable snapshots (`blob` = git sha·tar·bak) · per-file parse of the current tree (`fcache`) · final response (`out`). Cap 200MB/30 days; cleanup only in the warm-up thread. `_struct_warm_loop()` warms the union of session `cwd`+`repos` **one at a time** and adds `warm` to the response.
   ⚠Mix the versions (`STRUCT_DISK_VER`·`STRUCT_RULES_VER`) **into the filename hash** — with only an in-body `rv` check, two versions overwrite the same file in turn and neither hits. ⚠Warm-up «idle» counts human input only (see the `/api/act` entry above). ⚠Read failures are silently ignored and recomputed.
-  ★Measured cold → new process: Sidereus 2.49→0.01s · repo-B 4.50→0.05s · repo-A 4.14→0.05s. `total`, top areas and churn distribution all identical. Editing one file re-parses **only that 1 file** (0.12s). Cache for 6 projects 4.4MB.
+  ★Measured cold → new process: Chouette 2.49→0.01s · repo-B 4.50→0.05s · repo-A 4.14→0.05s. `total`, top areas and churn distribution all identical. Editing one file re-parses **only that 1 file** (0.12s). Cache for 6 projects 4.4MB.
 - ★**Vendor name lists and tests swamped the structure — split by content and added `?tests=`** (2026-09-22).
   Cause: the name/version rule caught only `ace-builds-1.2.6`, so repo-A's `template/js` 18,434 lines (jindo·FusionCharts·dhtmlX) rose to the top areas; in repo-B `src/test` 111,052 lines beat `src/main` 96,315 for 1st and 2nd.
   ⇒ `_struct_vendor_blob()` = **content check** (longest line 500 · mean 200 · over 4,000 lines · licence header in the first 40 lines) + `_struct_is_test()` = path/filename. `/api/structure?tests=0|1` (**default 0**); with `tests=1` areas carry `test:true`. Every snap has `excluded{vendor,vendorLines,test,testLines}`.
   ⚠The content check is **js/ts family only** — generated JSP and large Java are the real code. Keep the name/path rules alongside it.
-  ⚠When rules change, bump `STRUCT_RULES_VER` — it is in the cache key (with `tests`). ★Measured tests=0: repo-A `template/js` 18,434→4,714 (2.2%) · `test/*` gone from repo-B's top · Sidereus 19,574 unchanged.
+  ⚠When rules change, bump `STRUCT_RULES_VER` — it is in the cache key (with `tests`). ★Measured tests=0: repo-A `template/js` 18,434→4,714 (2.2%) · `test/*` gone from repo-B's top · Chouette 19,574 unchanged.
 - ★**The structure parser missed the «main language» — added `.java`·`.jsp`, dropped static vendor js** (2026-09-22).
   Cause: extensions were only `.py/.js/.ts/.tsx/.jsx`, so repo-B's java 1,675 · repo-A's java 1,352 + jsp 400 were dropped wholesale. ★repo-A's 562,705 lines were almost all vendor js like `ace-builds`, hence churn 0 for 99.5% (87.2% after the fix).
   ⇒ ① `_java_scan()` = brace-depth scanner (names are **`Class.method`** · on breakage only that file is dropped and counted in `snap.skipped`) ② `.jsp/.jspf/.tag` = **one file = one cell** ③ `STRUCT_VENDOR_VER` (`<name>-<version>` directories) excludes 1,409 js files (36.7MB).
   ⚠Vendor exclusion is **js family only** — `lib` in `.java` is a package name, and `src/lib`·`src/assets` are app code (14 repo-B `frontend/src/lib/*.ts` files were lost).
-  ⚠Do not revert `STRUCT_DIR_MAX_SHARE` to 0.7 — `src/main/java/com/<company>/…` collapses into two cells, `main` and `test`. ★Cold: Sidereus 2.4s · repo-B 6.9s · repo-A 4.6s (minutes before vendor exclusion).
+  ⚠Do not revert `STRUCT_DIR_MAX_SHARE` to 0.7 — `src/main/java/com/<company>/…` collapses into two cells, `main` and `test`. ★Cold: Chouette 2.4s · repo-B 6.9s · repo-A 4.6s (minutes before vendor exclusion).
 - ★**Structure project chips select «one only»** (2026-09-22).
   ⇒ Chip `onclick` **replaces** rather than toggles (`strOn = [p]`). `strOn` is still an array, but holds one.
   ⚠The merged path in `strBuild()` (`merged:true`) is **not used now** — keep it (for when multi-select is needed).
 - ★**The structure treemap is a single `<canvas>` — do not revert to DOM cells** (2026-09-22).
-  Cause: 380 cells (★measured in Sidereus) and playback redraws everything every 0.6 s — creating elements runs layout that many times. ★canvas measured frame median 0.30ms · max 0.70ms (380 cells · dpr 2).
+  Cause: 380 cells (★measured in Chouette) and playback redraws everything every 0.6 s — creating elements runs layout that many times. ★canvas measured frame median 0.30ms · max 0.70ms (380 cells · dpr 2).
   ⇒ `paintStruct` (structure tab = `mainView 'struct'`) emits only the shell as HTML; `strSquarify` (own implementation · no library) → `strLayout` (outer = area · inner = function) → `strDraw` draws cells. Hover uses a **reverse coordinate index** over `strRects` (scan from the end so function cells are on top).
   ⚠If `area.more` (functions omitted by the 60 cap) is not drawn as a «+N more» cell, the area sum disagrees with `area.lines` · ⚠`snap.partial` is drawn with a dashed border (otherwise a step reads as «growth») · ⚠the target list uses **only `cwd` paths** from `SESS` — conversation content never goes on this screen.
   ⚠`/api/structure` is 2–4 s cold — responses go in `strCache[path]` and the slider/playback read only the cache (do not hang it on the poll).
@@ -362,8 +362,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `ARCH.sent.base` keeps the commit on screen at send ('' when empty); done = modules + commit ≠ base. Completion sets `ARCH.done` (tab dot + line above the map), no notice.
   - ⚠Not `toast(c)`: card toasts are server bell history and their click posts a read key to `/api/cards/read`.
 - **arch-map runs from a project with its own pipelines leave no `plrun`** (`sidereus/arch_track.py` `runs`, `48h-pipeline-sidereus.js`).
-  - Cause: `hooks/pl_flow.py:137` never borrows another project's pipelines when the cwd has its own, so arch-map (defined in the Sidereus repo) gets no runs.json entry.
-  - ⇒ Sidereus derives the run from live `[pl:arch-map/…]` stage tags (sub · plm · Agent targ) + the pending store dir → state `archRun`.
+  - Cause: `hooks/pl_flow.py:137` never borrows another project's pipelines when the cwd has its own, so arch-map (defined in the Chouette repo) gets no runs.json entry.
+  - ⇒ Chouette derives the run from live `[pl:arch-map/…]` stage tags (sub · plm · Agent targ) + the pending store dir → state `archRun`.
   - ⚠Do not «fix» it by writing pipeline files into the user's project.
 - **A finished arch-map run kept showing «Analysing · 4/4 · Verify»** (`sidereus/arch_track.py` `_finished`).
   - Cause: the orchestrating session stays busy with other work, so its signs (closed run's plm, lingering labels) plus the 180s carry-over kept the run alive; nothing looked at the gate result.
@@ -384,8 +384,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠A view-key change (focus → overview) must also take the saved entry (`archMmPick`): the carried `.archmap` scroll is the other view's.
 - **Map provenance (platform · model · session) must not be forgeable by the drawing model** (`sidereus/arch_prov.py`).
   - Cause: the agent may write anything under `arch/<key>/<commit>/`; a self-declared model there proves nothing.
-  - ⇒ Stored in `arch-prov/<key>/<commit>.json` (written only by Sidereus), sid from the run Sidereus tracked, models observed in transcripts (`message.model` · Codex `turn_context`), bound to verify.json mtime (±2 s).
-  - Fallback after a restart: exactly one plmark arch-map run whose session `cwd` is the repo (or its store dir) covering verify.json mtime, within `PROV_LATE_S` (6 h). ⚠Not runs.json `proj` — that is the pipeline owner (the Sidereus repo).
+  - ⇒ Stored in `arch-prov/<key>/<commit>.json` (written only by Chouette), sid from the run Chouette tracked, models observed in transcripts (`message.model` · Codex `turn_context`), bound to verify.json mtime (±2 s).
+  - Fallback after a restart: exactly one plmark arch-map run whose session `cwd` is the repo (or its store dir) covering verify.json mtime, within `PROV_LATE_S` (6 h). ⚠Not runs.json `proj` — that is the pipeline owner (the Chouette repo).
   - Capture also runs from the `runs()` gap loop: a run usually ends with no live sign left, so `_finished` alone missed it.
   - ⚠Unknown is never guessed: zero/several candidates, a sid in two accounts, or a vt mismatch -> `prov: null`. ⚠Never read map.json or files under the store dir for it.
 - **Cross-repo arch-map runs showed «Drawn by: unknown»** (`arch_prov._targets` · `_run_of` · `_tagged`).

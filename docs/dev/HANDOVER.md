@@ -1,4 +1,4 @@
-# Sidereus — developer handover
+# Chouette — developer handover
 
 What the viewer is, how to run and check it, and the feature record. Traps: [TRAPS.md](TRAPS.md) (index of `traps/`) · file map: [FILEMAP.md](FILEMAP.md) · rules: `AGENTS.md` (it wins over this file).
 
@@ -6,9 +6,9 @@ What the viewer is, how to run and check it, and the feature record. Traps: [TRA
 
 - Session control viewer at `http://127.0.0.1:8799`, started by launchd `<label>.viewer` (labels are `<label>.<job>`: viewer, watch, databackup; the prefix comes from config `launchd_labels`).
 - Entry `chat_server.py` · Python body in `sidereus/<domain>.py` · screen in `web/`, assembled into one inline PAGE at import (`_load_page`) ⇒ **restart to apply a UI change**.
-- Git remote `origin` is a private GitHub repo; the orchestrator commits and pushes only when the owner asks (agents never push; Sidereus itself never runs git write commands). Run `bash backup.sh` after a change (keeps the last 10).
+- Git remote `origin` is a private GitHub repo; the orchestrator commits and pushes only when the owner asks (agents never push; Chouette itself never runs git write commands). Run `bash backup.sh` after a change (keeps the last 10).
 - Separate owners: this folder (viewer) is one session; other projects have their own sessions. Their files do not overlap.
-- ★**Name** (owner decision 2026-08-19): «Mailbox» → «Agora» (a square: the place where agents exchange messages), since renamed **Sidereus** (2026-10-13). It started as a viewer for inter-session chat; session control, alarms and stale-thread detection now sit on top, so «mailbox» no longer fit.
+- ★**Name** (owner decision 2026-08-19): «Mailbox» → «Agora» (a square: the place where agents exchange messages), since renamed **Sidereus** (2026-10-13), then **Chouette** (0.28.0; code name stays `sidereus`). It started as a viewer for inter-session chat; session control, alarms and stale-thread detection now sit on top, so «mailbox» no longer fit.
   - ⚠**Only screen and document names changed.** `mailbox_*` tools · `MAILBOX_ME/SELF` · `~/.mailbox-mcp` · launchd labels · `bus.jsonl` stay as they are — they are baked into every session's config, and one wrong identity setting once swallowed messages (2026-08-07).
   - ⛔`advocate/CHARTER.md` was **deliberately left alone** — its sha256 **fingerprint is the contract** (§3 · §7), so even a one-line title change makes advocate report "the rules were changed behind our back". To rename it: announce in the room first and record it in §7.
 
@@ -182,7 +182,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
       "ended but unmarked" as stale.** Cutting at 14 days left 6, the same 6 as the initial server-side measurement.
     - The cut is **stated** at the end of the list as `14d+ · 11 excluded` (silent shrinking reads as "none").
     - The server was not touched — everything needed (all `MSGS`·the `DONE` tag set·`closedT`) is already on the page.
-23. **Name: «Mailbox» → a new product name** (since renamed Sidereus) (owner decision 2026-08-19) — screen title·h1·tab title·startup log·doc titles.
+23. **Name: «Mailbox» → a new product name** (since renamed Sidereus, then Chouette) (owner decision 2026-08-19) — screen title·h1·tab title·startup log·doc titles.
     ⛔`advocate/CHARTER.md` was **deliberately left alone**: its sha256 **fingerprint is the contract** (§3·§7), so changing just the title line
     makes advocate flag "the rules were changed behind our back". Fingerprints measured before and after: still `75c0d658`.
     The protocol (`mailbox_*`·`MAILBOX_ME/SELF`·`~/.mailbox-mcp`·launchd labels·`bus.jsonl`) is unchanged.
@@ -325,7 +325,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 ### Branch graph API (2026-09-23)
 `GET /api/branches?cwd=<absolute path>&n=<80, cap 300>` — read-only. `branch_graph()` (`sidereus/git.py`).
 - **Only 2** git calls: `for-each-ref` (branches·upstream·ahead/behind·time) + `log --all` (parents·subject·decorate).
-- Paths are confined by `_branch_ok()` — no new list; `_allowed_cwds()` (session cwds + touched repos) + Sidereus itself.
+- Paths are confined by `_branch_ok()` — no new list; `_allowed_cwds()` (session cwds + touched repos) + Chouette itself.
 - Same `(cwd, n)` is **cached 20 s** (`_git_state` convention) · git timeout 6 s (same cap as `DIFF_TIMEOUT`).
 - ⚠**Do not put it on the poll** — called only on click. `origin/HEAD` is excluded from both branches and `refs` (symbolic — the same commit would be drawn twice).
 - Not a repo → HTTP 200 + `{"ok":false,"err":"not a git repo"}` · missing path 400 · outside the list 403.
@@ -337,8 +337,8 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - ⚠Twins stay at runtime — they derive from the base CSS; freezing them statically means keeping two copies in step on every base-rule change. ⚠`AWAKE` (sleep prevention) is no longer drawn anywhere.
 - Below is the preview-era description ("unchanged without the flag" is no longer true).
 - The header key-number row `#kn` is removed; 5h/7d quota lives in the status bar (`buildSbar`).
-- Based on the dark tone of monitoring UIs (list layout after Datadog). The `#nxcss` twins add +1px to sizes, map dark neutral surfaces·lines to tone variables (`--nx-bg/panel/hover/rule`), and blue·green·yellow·red to Sidereus palette hues (HSL 215/115/49/356). Session colours `.c0~.c6` excluded.
-- **Sidereus palette (09-24)** — tokens in the first block of `web/css/90-main-ui.css` (three dark tones) · `web/css/91-light.css` (white). The derivation rules (OKLCH lightness steps · hue/chroma per role) are defined in both files' head comments. `thc()` literals·CSS `var(--nx-*,#fallback)` use the same values.
+- Based on the dark tone of monitoring UIs (list layout after Datadog). The `#nxcss` twins add +1px to sizes, map dark neutral surfaces·lines to tone variables (`--nx-bg/panel/hover/rule`), and blue·green·yellow·red to Chouette palette hues (HSL 215/115/49/356). Session colours `.c0~.c6` excluded.
+- **Chouette palette (09-24)** — tokens in the first block of `web/css/90-main-ui.css` (three dark tones) · `web/css/91-light.css` (white). The derivation rules (OKLCH lightness steps · hue/chroma per role) are defined in both files' head comments. `thc()` literals·CSS `var(--nx-*,#fallback)` use the same values.
   - ⚠New colours are **derived from this system** (role + L step). Do not paste hex from another product's theme — the public originality check caught Grafana values copied verbatim.
   - ⚠When token hues change, also align the HSL hues (215/115/49/356) in `00-core.js` `tone()`.
   - ⚠Body contrast ≥4.5 (bg·panel), glyphs ≥3. t3 is the lowest L above 4.6 over each tone's hover — lighten a surface and re-measure t3.
@@ -388,8 +388,8 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - ⚠Cost is **an estimate**: all tokens in the same file since the previous commit to the same repo (else file start). Subagents = parent sid + agentType. Test `tests/test_commit_link.py`.
 - ⚠Commands·output are read only on the server — the response is metadata only.
 
-### MCP `sidereus` — sessions ask Sidereus (2026-09-24)
-- ★Owner-approved: the session asks instead of a person watching the screen. Sidereus only answers questions — no session control.
+### MCP `sidereus` — sessions ask Chouette (2026-09-24)
+- ★Owner-approved: the session asks instead of a person watching the screen. Chouette only answers questions — no session control.
 - `mcp/sidereus_mcp.py` (stdio) → `GET /api/agent/{quota,peers,file,attention}` → `sidereus/agent_brief.py`. Tools·registration command in `docs/MCP.md`.
 - ⚠Responses are built field by field — session rows (`task`·`reply`·`sub[].now`) are never passed whole. Tests catch leaks.
 - ⚠Advice text only relays the saver hook verdict (`lv`·stage) — it creates no new rules.
@@ -424,8 +424,8 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - Branch tab toolbar «Work units | Board» (`sidereus.brboard`). Board column priority: blocked (blocked·ask·abort·err·attention signals blocked/ask/abort/conflict/loop/stall/toolfail/fail/wreck/ctx95) > running (tool/think·sub·bgs·wf) > review (not done) > done > waiting. Ended sessions not in review collapse into «N ended hidden».
 - Card = metadata only (name·branch·model·sid8·targ·age·ctx %·changed file count or git «~N»). Click: review/done → `rvOpen`, others → `wkPopup(cwd,'sess:cwd|sid')`. Buttons = one default per column + «Relay ▾» (fix·commit·stop·go·free).
 - ★2026-09-27: relaying a message a person wrote to that session's mailbox (preview + confirm, `/api/dm`) is not direct control, so it is within the rules.
-- ⚠Sidereus itself still runs no git write commands and kills no sessions · no automatic sending · no actions by drag.
-- ★Same day, principle change: Sidereus is no longer a read-only web page but also relays control ⇒ Sidereus = monitoring + relaying control (AGENTS.md rule 7). Control features are built as mailbox relays · ⛔no direct CLI connection (pty·send-keys·spawn/kill).
+- ⚠Chouette itself still runs no git write commands and kills no sessions · no automatic sending · no actions by drag.
+- ★Same day, principle change: Chouette is no longer a read-only web page but also relays control ⇒ Chouette = monitoring + relaying control (AGENTS.md rule 7). Control features are built as mailbox relays · ⛔no direct CLI connection (pty·send-keys·spawn/kill).
 - ⚠`paintBr` writes `#feed.innerHTML` directly, so the board decides same-HTML skipping by its own copy (`#feed._bd`) + whether `.bdtab` is mounted instead of `setHtml` (`_sh` is cleared).
 - Relay stage chip: card `.bdrl` (one line above the buttons) · review drawer head `.rvrl` = «→ Sent/Delivered/Read · Nm ago» (stage + time only). Relay = `/api/dm {relay:true, sid}` → `kind:"relay"`·`sid` on the bus post. Decided by `relayStat(sid)` (88b, tests/test_board.py): delivered = recipient id in `ACK[id].hooked` (Stop hook receipt), read = the recipient id's ack. ⚠The watcher's `delivered` alone keeps «Sent» (tooltip «watcher notified only») — it is only a notification, not delivery.
 - ⚠The preview (#rvq) does not focus «Send» (textarea or «Cancel» instead) — one Enter would send. Esc in the board «Relay ▾» menu closes only the menu via window capture (the drawer stays).
@@ -435,7 +435,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - ⚠Esc in the comment box is consumed in the document capture phase — otherwise 35c's Esc closes the diff window itself.
 
 ### Jump to terminal (2026-09-27)
-- ★2026-09-27 the workflow is iTerm2 + Sidereus rather than an ADE ⇒ a «Terminal» button on session rows `›_` · board cards · the attention list (live sessions only). `POST /api/term/focus {sid}` → `focused` = «Switched to the terminal», otherwise copies the `cmd` the server returned.
+- ★2026-09-27 the workflow is iTerm2 + Chouette rather than an ADE ⇒ a «Terminal» button on session rows `›_` · board cards · the attention list (live sessions only). `POST /api/term/focus {sid}` → `focused` = «Switched to the terminal», otherwise copies the `cmd` the server returned.
 - Setting «Terminal integration: Auto · iTerm2 · Terminal · off» (`cfg.termApp`, auto = `term.app` detected per session). When unavailable the button reads «Copy command».
 - ⚠Focus only — no input is typed into the tab (AGENTS.md rule 7: no pty·send-keys).
 - ⚠First use raises the macOS automation permission dialog. Denied → `how:'error'` → guidance to allow iTerm2 under System Settings › Privacy & Security › Automation.

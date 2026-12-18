@@ -1,8 +1,8 @@
-<!-- Sidereus threat model for Anthropic OSS Scanner, filled from templates/oss-scanner/threat_model.md. Facts are from SECURITY.md and AGENTS.md (rules 1, 2, 7); keep them in sync. -->
+<!-- Chouette threat model for Anthropic OSS Scanner, filled from templates/oss-scanner/threat_model.md. Facts are from SECURITY.md and AGENTS.md (rules 1, 2, 7); keep them in sync. -->
 # Threat model
 
 ## What this project does and where untrusted input enters
-Sidereus is a local session-control viewer for Claude Code: a Python standard-library HTTP server (`chat_server.py`,
+Chouette is a local session-control viewer for Claude Code: a Python standard-library HTTP server (`chat_server.py`,
 `sidereus/*.py`) plus an inline web page (`web/`) and a read-only MCP server (`mcp/sidereus_mcp.py`). It monitors
 sessions from local transcripts and relays a person's instructions to sessions through a file-based mailbox. One user,
 one machine, no external libraries, no auth beyond loopback.
@@ -30,7 +30,7 @@ In scope, most important:
   path inside the allow-list. Delete moves the file to the backup folder.
 - **Relay**: mailbox DMs go only to registered ids; only what a person pressed is sent.
 - **Rendering** in `web/`: every interpolated value into `innerHTML` must pass `esc()`.
-- **Git calls** go through `git_argv` with `core.fsmonitor=false` and `core.hooksPath=/dev/null`; Sidereus runs no
+- **Git calls** go through `git_argv` with `core.fsmonitor=false` and `core.hooksPath=/dev/null`; Chouette runs no
   git write commands.
 
 Less important: `--demo` mode (synthetic data, nothing real read or written), `scripts/`, `plugins/`, docs.

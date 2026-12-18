@@ -38,7 +38,7 @@ python3 scripts/sweep_world.py append-ask --out <tmp>
 | e | external CLI hook files under the sandbox home | Settings › «Diagnostics» reads only `<tmp>/home`, never the real home |
 | f | one pi session (`home/.pi/agent/sessions/--<cwd>--/`, cwd `proj/onlybad`, fake text: one `bash` step + two replies) | the pi row's work-log popup shows the step and the replies; ⚠it, case g and case h (the interrupt marker, `sample-model`) are the only fixtures with text — keep it obviously fake |
 | g | one Claude Code Stop hook (command `true`), skill, agent under `cc/`; one command and MCP server (`env` `SWEEP_SAMPLE`) in `proj/tools` | «Tools» lists exactly these five from the sandbox, nothing from the real `~/.claude`; the MCP detail shows the env value masked |
-| h | four transcripts, cwd `proj/att-{done,abort,loop,ctx}`: closed text turn · interrupt marker · `ATT_LOOP_N` identical calls · usage at 96% of a 1M window | attention ranks done, abort, loop and ctx95, one per session; ⚠live only with a `claude` process in that cwd and `--now` near the current time (Sidereus never starts one; without it every row is done) |
+| h | four transcripts, cwd `proj/att-{done,abort,loop,ctx}`: closed text turn · interrupt marker · `ATT_LOOP_N` identical calls · usage at 96% of a 1M window | attention ranks done, abort, loop and ctx95, one per session; ⚠live only with a `claude` process in that cwd and `--now` near the current time (Chouette never starts one; without it every row is done) |
 
 ## Adding a case
 

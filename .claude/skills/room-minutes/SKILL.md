@@ -35,5 +35,5 @@ Input: a room name. Output: one new section appended to `$PWD/docs/decisions/<sl
 ## Rules
 
 - ⚠Append only. Never edit, reorder or rewrite earlier sections — the reader cuts at the last marker, so a changed marker re-reads or skips messages.
-- Message bodies stay in this session and the doc; nothing goes to the Sidereus page or MCP.
+- Message bodies stay in this session and the doc; nothing goes to the Chouette page or MCP.
 - This is a project skill (loads in sessions started in this repo); other projects need a user-level install (`~/.claude/skills/room-minutes/` with the script path adjusted).

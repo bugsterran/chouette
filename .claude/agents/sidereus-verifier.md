@@ -1,7 +1,7 @@
 ---
 name: sidereus-verifier
 description: |
-  Sidereus viewer (~/.mailbox-mcp) verifier. Runs `scripts/check.sh --full` (gates, tests, leak scan, headless demo screen check)
+  Chouette viewer (~/.mailbox-mcp) verifier. Runs `scripts/check.sh --full` (gates, tests, leak scan, headless demo screen check)
   and reports PASS/FAIL with the exact failing step and file:line. Never fixes anything.
 tools: Read, Bash, Grep, Glob
 model: sonnet

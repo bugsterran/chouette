@@ -90,8 +90,8 @@ Moved from «Sessions: state, subagents, external CLIs».
 - **Run on another project's same-name pipeline drew the others as wait** (2026-10-14; `48-pipeline.js` `plHomes` fit scoring, `48b-pipeline-run.js` `plLiveRun` stand-in).
   - Cause: client fit scoring ignored `plrun.proj`; the tag-only stand-in then drew the other projects' stages as wait.
   - ⇒ `plHomes` returns the recorded `plrun.proj` before scoring; `plLiveRun` drops sessions whose run of that name has another `proj`. Scoring only places runs with no project.
-- ★**Pipeline direct-mode lit nothing for untagged subagents** (2026-10-01; a session outside Sidereus ran a `bugfix` pipeline untagged).
-  - Cause: lighting required `[pl:<name>/<title>]` in the label; sessions outside Sidereus's AGENTS.md never tag.
+- ★**Pipeline direct-mode lit nothing for untagged subagents** (2026-10-01; a session outside Chouette ran a `bugfix` pipeline untagged).
+  - Cause: lighting required `[pl:<name>/<title>]` in the label; sessions outside Chouette's AGENTS.md never tag.
   - ⇒ superseded by stage inference (next entry).
 - ★**Inferred stages lit every stage sharing an agent** (2026-10-05; the Verify / Final verify stages both `sidereus-verifier`, a stray reviewer lit the Review stage alone).
   - Cause: the untagged fallback mapped an agentType to all its stages, with no run start and no per-agent memory.
@@ -103,7 +103,7 @@ Moved from «Sessions: state, subagents, external CLIs».
   - ⇒ hook `~/.claude/hooks/pl-mark.py` writes `DATA_DIR/plmark/<sid>.json` on a `[pl:<name>/<stage>]` Bash description; `agents.plm_of` → row `plm` (≤ `PLM_LIVE_S` 120 s old) → 48b `plSubsOf` adds it as sub `main: [pl:…]`, id `main:<sid>`. `tests/test_plmark.py`.
   - ⚠Only `name`/`title`/`age` reach the page — never the file's `cwd` or anything else. `main` never uses the agent-type fallback.
   - ⚠Shell-marker marks (`"hold": 1`, non-Claude CLIs) get no per-tool refresh — 120 s would drop a running stage; they live `PLM_HOLD_S` (45 min = `pl_flow.LOST_S`) and `ext_rows` attaches the same `plm`.
-- ★**A pipeline created mid-session was never tagged** (2026-10-06, `db-migration.json` added after session start; Sidereus lit nothing). Cause: the tag guidance came only from the SessionStart brief.
+- ★**A pipeline created mid-session was never tagged** (2026-10-06, `db-migration.json` added after session start; Chouette lit nothing). Cause: the tag guidance came only from the SessionStart brief.
   - ⇒ `hooks/pipelines_brief.py` also runs on UserPromptSubmit and re-briefs when names/stage titles change (hashes in `plbrief/<sid>`); `hooks/pl_mark.py` denies the first untagged Agent/Task per session in a pipeline project (`plbrief/<sid>.nudged`). Tests `test_pipelines_brief.py`, `test_pl_mark_hook.py`.
   - ⚠No marker written = no deny, or every dispatch would be blocked. `[pl:-]` counts as tagged; the «Apply» (enforce) toggle off silences both.
 - ★**Stage hand-off hook cannot live on SubagentStop** (2026-10-06): SubagentStop carries no description (no `[pl:]` tag) and cannot add context to the main agent.
@@ -125,7 +125,7 @@ Moved from «Sessions: state, subagents, external CLIs».
 - **Commit times `cm` must survive `_mark`**: `_commit_close` stamps `st[cur].cm` (≤ `CM_MAX` 4, newest last) on every non-dry-run `git commit` Pre, then the stage's own Post marks it done — without the carry the stamp vanished at once.
   - ⇒ carry line in `_mark`; subagent commits (`agent_id`) only stamp, main stamps and closes. `pl_runs` keeps numbers only; `plPass` shows a commit only inside `[p.a-5, cap)`. ⚠No git spawn in the hook. Test: `edge-subagent-commit` cp 4 (`cm` kept after done).
 - **A closed run swallowed stages that ran, so the next stage was denied «You skipped …»** (2 denies in one session, 2026-10-14).
-  - Cause 1: `_commit_close` closed every open run of the commit's repo; arch-map's file lives in Sidereus but drives another repo, so an unrelated `[pl:-]` commit here ended it mid-run. Cause 2: the closed-run Bash branch in `_flow` (no new run, only `t1` moves) also caught a run closed on an earlier stage, so main's next-run Bash mark for its own first stage was dropped.
+  - Cause 1: `_commit_close` closed every open run of the commit's repo; arch-map's file lives in Chouette but drives another repo, so an unrelated `[pl:-]` commit here ended it mid-run. Cause 2: the closed-run Bash branch in `_flow` (no new run, only `t1` moves) also caught a run closed on an earlier stage, so main's next-run Bash mark for its own first stage was dropped.
   - ⇒ `[pl:-]` commits close nothing, `[pl:<name>/…]` closes only `<name>`; the closed-run branch needs the last stage (`_plain_next < 0`). Tests: `test_outside_commit_keeps_run_open`, `test_main_stage_bash_after_closed_run_counts`.
 - **A tagged commit at a middle stage closed the run, so the next stage was denied as a jump** (release v0.8.1, 2026-10-26: the tag stage committed, the deploy stage then ran under `[pl:-]`).
   - ⇒ `_commit_close`: main's `[pl:<name>/<stage>]` commit at a stage with a plain next stage only stamps `cm`; untagged or last-stage commits still close. Tests: `test_tagged_commit_mid_pipeline_keeps_next_stage`, `test_outside_commit_keeps_run_open`.
@@ -372,7 +372,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## A security-fix request locks a repo with no pipelines (`pl_flow._fix_gate` · `_fix_req`)
 - Cause: the request's repo usually has no `.claude/pipelines`, so `_none_gate` returned before any check and edits ran with no run.
 - Fix: `_fix_gate` runs first in `_none_gate`; an open `security-fix` request in `plreq.json` (< 24 h, no `stop`/`closed`) denies edits, commits and shell writes in that git root until a `security-fix` run of the session is open (or ended < `STRICT_GRACE_S`).
-- ⚠The run matches by name only: the pipeline file lives in the Sidereus home and runs with `--repo`, so its `proj` is the home.
+- ⚠The run matches by name only: the pipeline file lives in the Chouette home and runs with `--repo`, so its `proj` is the home.
 - ⚠`[pl-none]`, the nudge stamp and «Apply» off never lift it; only «Stop», `closed`, 24 h, or the recipient's run (t0 >= `at`) with its review stage done do.
 - ⚠`closed` is stamped only while a viewer tab polls `/api/state`, so the hook reads the recipient's runs.json itself.
 - ⚠Fail open on any read/parse error: this hook runs for every Claude Code session on the machine.
@@ -399,7 +399,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 ## Guard self-check: whose commit, and a build without the replay set (`scripts/harness_selfcheck.py` · `harness_selfcheck`)
 - Cause: the table reads one file for every project, and `tests/` may be stripped from a shipped build.
-- Fix: `head` is the Sidereus checkout the guards ran from; `stale` compares it with that checkout's HEAD, never the picked project. No fixtures → the runner prints «replay set not found», exits 2 and writes nothing.
+- Fix: `head` is the Chouette checkout the guards ran from; `stale` compares it with that checkout's HEAD, never the picked project. No fixtures → the runner prints «replay set not found», exits 2 and writes nothing.
 - ⚠Do not label the table with the Harness project's commit, and do not let the viewer run the replay to refresh it.
 - ⚠`stale` compares the HEAD sha only: a dirty worktree is not flagged, and a new commit shows up to 30 s late (`HSC_HEAD_TTL` memo).
 
@@ -504,7 +504,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Do not widen `_proj_ok` itself — it also guards `pipeline_del` and other write routes. `tests/test_harness_plat.py` `test_evidence_only_accepts_worktree_of_allowed_repo`.
 
 ## Builtin runs: proj = definition dir, repo = filing dir (`hooks/pl_flow.py` `_run_repo` · `sidereus/pl_runs.py`)
-- Cause: security-fix/security-checks live in the code dir, so `proj` (where `<name>.json` was found) filed a run on another repo's admin session under the Sidereus project: ledger, report and `plrun` row.
+- Cause: security-fix/security-checks live in the code dir, so `proj` (where `<name>.json` was found) filed a run on another repo's admin session under the Chouette project: ledger, report and `plrun` row.
 - Fix: at run start a builtin run gets `repo` once (newest open, fresh plreq.json entry for this sid and pipeline sent after the sid's previous run of it ended, else the cwd git root unless it is a code dir); ledger, `_head`, commit match, `_autoscore` row `proj` and `harness_flow._disk_runs` use `repo or proj`; `scripts/pl_report.py` accepts the code dir's builtin pf.
 - ⚠Never resolve stages, readonly or «Apply» from `repo`, and never spawn `pl_eval` for a builtin (its gates would run in the code dir); nothing is written in the target repo. `tests/test_pl_flow_builtin_repo.py`.
 

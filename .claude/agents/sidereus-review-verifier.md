@@ -1,7 +1,7 @@
 ---
 name: sidereus-review-verifier
 description: |
-  Sidereus viewer (~/.mailbox-mcp) review verifier. Takes the candidate findings of the «Review-find» stage and tries to
+  Chouette viewer (~/.mailbox-mcp) review verifier. Takes the candidate findings of the «Review-find» stage and tries to
   disprove each one against the code and git history; returns only confirmed findings, ranked. Read-only — never edits.
 tools: Read, Grep, Glob, Bash
 model: opus

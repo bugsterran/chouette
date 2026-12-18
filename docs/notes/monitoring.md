@@ -1,4 +1,4 @@
-# Sidereus watch rules — everyone the same way
+# Chouette watch rules — everyone the same way
 
 Claude Code sessions **start nothing.** On new mail, the async Stop hook `hooks/mailbox_wake.py` (asyncRewake)
 wakes the idle session; it then reads with `mailbox_inbox` (`docs/HOOKS.md` «Claude Code hooks»).

@@ -1,7 +1,7 @@
-# ext-hooks — external AI CLIs into Sidereus
+# ext-hooks — external AI CLIs into Chouette
 `ext_hook.py` reads hook JSON on stdin and sends it to `POST http://127.0.0.1:8799/api/hook`.
 Change the endpoint with `SIDEREUS_HOOK_URL` or `--url`; `--dry-run` prints the body to stderr only.
-Supported `--platform` (source of truth: `EXT_PLAT` in `sidereus/ext_store.py`): `gemini codex copilot cursor cline windsurf warp trae zed grok deepseek qwen kimi mistral ollama perplexity huggingface meta openrouter pi` (20 · ⚠Claude is not in the list - Sidereus already reads its transcripts)
+Supported `--platform` (source of truth: `EXT_PLAT` in `sidereus/ext_store.py`): `gemini codex copilot cursor cline windsurf warp trae zed grok deepseek qwen kimi mistral ollama perplexity huggingface meta openrouter pi` (20 · ⚠Claude is not in the list - Chouette already reads its transcripts)
 - Automatic: Settings › «Diagnostics» › «CLI hooks» › «Connect» merges the example below into Cursor, Codex, Gemini or Copilot after a diff preview and confirm (`docs/HOOKS.md` «Automatic connect»).
 - Preview: `bash ext-hooks/demo.sh` starts 3 fake external sessions (thinking · running a tool · waiting for a person) and `bash ext-hooks/demo.sh clean` removes them — for seeing the screen without installing a CLI.
 - In the example JSON, replace `<MAILBOX_CODE_DIR>` with the absolute path of this repository and `<PYTHON>` with macOS `/usr/bin/python3` · Windows `py -3` (or the full `python.exe` path).
@@ -9,7 +9,7 @@ Supported `--platform` (source of truth: `EXT_PLAT` in `sidereus/ext_store.py`):
   - `gemini_mail_stop.py` — AfterAgent hook. At turn end, if there is new mail, it blocks once so the agent reads it (same rule as Claude `hooks/mailbox_stop.py`; id is `<folder>-gemini`)
   - `gemini_mailbox_mcp.sh` — mailbox MCP launcher for Gemini. Picks a per-folder id and never uses the Claude id (`docs/HOOKS.md` «Gemini CLI: mail at turn end»)
 - Codex: `codex-hooks-example.json` into `~/.codex/hooks.json` (`timeout` = seconds, SessionEnd at most 3)
-  - Append the entries as a new group per event (keep existing groups first): Codex stores approval per `event:group:entry`, so other tools' approvals stay valid. Then approve them once in the Codex TUI with `/hooks` — the lines read `ext_hook.py` / `gemini_mail_stop.py`, not «Sidereus». ★Verified on 0.163.0 (2026-10-19): list, state, turn-end mail, `[pl:]` marks.
+  - Append the entries as a new group per event (keep existing groups first): Codex stores approval per `event:group:entry`, so other tools' approvals stay valid. Then approve them once in the Codex TUI with `/hooks` — the lines read `ext_hook.py` / `gemini_mail_stop.py`, not «Chouette». ★Verified on 0.163.0 (2026-10-19): list, state, turn-end mail, `[pl:]` marks.
   - Without hooks a Codex session whose rollout changed in the last 10 minutes gets a coarse row marked «Hooks not connected» (folder, model, state unknown); the hook row replaces it once events arrive.
   - Optional `SessionStart` notices (room invites + turn-end mail line, the project's pipelines): add `<PYTHON> <MAILBOX_CODE_DIR>/hooks/invite_notice.py --platform codex` (timeout 10) and `<PYTHON> <MAILBOX_CODE_DIR>/hooks/pipelines_brief.py --platform codex` (timeout 5). ⚠Without `--platform codex` they print the Claude wording (mailbox_wake, Agent tool). On 0.163 `SessionStart` fires with the first turn, not at launch.
 - Cursor CLI: copy `cursor-hooks-example.json` to `~/.cursor/hooks.json` (or `<project>/.cursor/hooks.json`; merge into an existing `hooks` object). ★Verified on macOS, Cursor CLI 2026.10.22 (2026-10-24): list, state, `[pl:]` marks.
@@ -54,12 +54,12 @@ Waking an idle session: each CLI's method is one row of `WAKE` in `hooks/mail_wa
 ## Pipeline stage marks — shell markers
 Attach `hooks/pl_mark.py`·`hooks/pl_flow.py` separately with `--platform <key>` (included in the example JSON · `ext_hook.py` still leaves stdout empty).
 A shell command counts **only when it starts with the marker** — `echo "[pl:<name>/<stage>]"` · `: [pl:...]` · `# [pl:...]`. A marker in the middle, as in `grep "[pl:"`, is ignored.
-- `[pl:<name>/<stage>]` = stage start (held 45 minutes in Sidereus) · `[pl-end:<name>/<stage>]` = pass · `[pl-end:<name>/<stage>|fail]` = fail (counts a round) · `[pl:-]` = clear
+- `[pl:<name>/<stage>]` = stage start (held 45 minutes in Chouette) · `[pl-end:<name>/<stage>]` = pass · `[pl-end:<name>/<stage>|fail]` = fail (counts a round) · `[pl:-]` = clear
 - The next-stage hint after an end marker goes out as `PostToolUse` `additionalContext` — codex·gemini only; the others only record state.
 - The command text is never stored (name · stage · time · cwd · hold only). Called without `--platform`, it behaves as for Claude Code.
 - ⚠Payload shape unverified: Gemini `BeforeTool`/`AfterTool` + `run_shell_command` `tool_input.command`, Codex `Bash`/`shell` (last item when argv is a list) — never run against the real CLIs.
 
 ⚠**Except for Gemini·Codex·Cursor·Copilot, the CLIs' hook event names were not verified** — the 7 standard events (`SessionStart` `SessionEnd` `UserPromptSubmit` `PreToolUse` `PostToolUse` `Stop` `Notification`) are accepted by name as-is (Codex never sends `Notification`, but there is a slot for it). If the names differ, pass `--event <standard name>`.
 ⚠**The hook never blocks the CLI** — exit 0 and empty stdout no matter what (the CLI reads stdout as control instructions).
-⚠**Passes silently when Sidereus is down** — a connection failure is only logged to `.ext-hook.log` after a 2 s timeout (200KB cap).
+⚠**Passes silently when Chouette is down** — a connection failure is only logged to `.ext-hook.log` after a 2 s timeout (200KB cap).
 ⚠An event outside the contract or a `--platform` not in the list is **not sent**; it is only logged and exits 0. Missing fields are not guessed — **the key is dropped**.

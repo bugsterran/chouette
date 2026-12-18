@@ -41,7 +41,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ Sessions record items via the sidereus MCP tool (POST `/api/todo/agent`) into DATA_DIR/todo/<sha1(repo)[:16]>.json; an old todo.md is imported once when no v2 file exists, then never read again (editing it changes nothing).
   - ⚠`/api/todo/agent` refuses any Origin header (browsers always send one, the MCP none); `/add`·`/set` keep the viewer-Origin check — the two guards are opposite, never unify them (`routes_post._p_todo`).
   - ⚠`start` demotes the same sid's other `~` to open: one item in progress per session. In progress is never inferred from session state.
-  - ⚠Person add/set no longer back up to `tool-trash/`: the store is Sidereus-owned, not a user file — do not restore the backup. An unreadable/oversized todo.md at first look is memoed as nothing-to-import until restart.
+  - ⚠Person add/set no longer back up to `tool-trash/`: the store is Chouette-owned, not a user file — do not restore the backup. An unreadable/oversized todo.md at first look is memoed as nothing-to-import until restart.
   - Item text is esc() only, never T(). Tests `tests/test_todo.py`, `tests/test_todo_js.py`.
 - ⚠**State fixes regressed because each had only a unit test of one helper** (2026-10-25; #23). ★Non-Mac open sessions listed as Ended, a long-tool subagent showed Idle — each passed its own test while the full path (`live_cwds` → `_parse_transcript` → `_row_state` → `_row_status`/`_bg_show`/`_row_acct`) broke.
   - ⇒ `tests/test_state_replay.py` replays every `tests/fixtures/states/<case>/` folder through that path; a new state fix adds a folder (schema: its README).
@@ -202,7 +202,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
     `_sid_claim_stale(8b12c025, cwd=.mailbox-mcp)` = **True** · same sid with `cwd=None` = **False** (old behaviour).
   - ⚠**The same bug was in `_watch_transcript()` too.** For a stale label it resolved only «the newest file in the sid's
     directory», **attached the watch to a dead session**, and since that row is «ended», `_session_row` cleared mon ⇒
-    **a running watch vanished from the screen** (one Sidereus watch on no row). Now the newer of the two directories is used
+    **a running watch vanished from the screen** (one Chouette watch on no row). Now the newer of the two directories is used
     (case 10d426f5 has both in the same directory, still correct). After the fix all 5 watches sat on their own sessions.
   - ⚠The verdict depends on cwd, so **include cwd in the `_sid_stale` cache key**.
 - **A completion notice may lack `<tool-use-id>`** (measured 2026-09-07).
@@ -436,7 +436,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Non-absolute session cwd widened the allow-list (`ident._git_walk`)
 
-- Cause: a relative cwd or one recorded on another OS (`C:\Users\demo\app` on macOS) went through `os.path.abspath`, resolved against the server's cwd, and gave that session repos=[Sidereus' own repo].
+- Cause: a relative cwd or one recorded on another OS (`C:\Users\demo\app` on macOS) went through `os.path.abspath`, resolved against the server's cwd, and gave that session repos=[Chouette' own repo].
 - ⇒ `_git_walk` returns "" for any non-absolute path (same check as `_proj_root`). Test `tests/test_git_walk_abs.py`.
 - ⚠Do not resolve a session cwd with `abspath`/`realpath` before an `isabs` check; the server's cwd is never a session's.
 

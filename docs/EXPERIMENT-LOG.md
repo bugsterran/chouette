@@ -1,8 +1,8 @@
 # Experiment log
 
-Sidereus is an experiment run by one person on one machine (n=1). This log keeps each idea about how it should work next to what was tried, what was measured and what was decided. Ideas that were dropped stay here with the rest.
+Chouette is an experiment run by one person on one machine (n=1). This log keeps each idea about how it should work next to what was tried, what was measured and what was decided. Ideas that were dropped stay here with the rest.
 
-CI checks what was pushed; Sidereus checks how it got there: stage order, gates and review at edit and commit time, across CLIs. Most entries below test whether that second kind of checking pays for itself.
+CI checks what was pushed; Chouette checks how it got there: stage order, gates and review at edit and commit time, across CLIs. Most entries below test whether that second kind of checking pays for itself.
 
 How to read a verdict: kept means the change stays and the number below is why; dropped means it was removed or the measure was abandoned; undecided means there is not enough data yet, and Next says what would settle it. Every number links to the commit or issue it comes from, with its period. Small samples are stated as such.
 

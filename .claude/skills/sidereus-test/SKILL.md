@@ -1,9 +1,9 @@
 ---
 name: sidereus-test
-description: How to load, measure and unit-test the Sidereus viewer (~/.mailbox-mcp) without touching the running server — importlib recipe, which module to patch, tests/run.sh and single-file runs. Use when writing or running Sidereus tests or measuring before/after a change.
+description: How to load, measure and unit-test the Chouette viewer (~/.mailbox-mcp) without touching the running server — importlib recipe, which module to patch, tests/run.sh and single-file runs. Use when writing or running Chouette tests or measuring before/after a change.
 ---
 
-# Testing Sidereus
+# Testing Chouette
 
 `main()` sits behind `if __name__ == "__main__"`, so loading the file as a module **starts none of the 8 background threads
 and leaves the running server alone.** This is the standard way to measure before/after a change.

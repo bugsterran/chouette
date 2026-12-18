@@ -1,7 +1,7 @@
 ---
 name: sidereus-judge
 description: |
-  Sidereus pipeline judge. Scores one stage report against a rubric file (yes/no per item) and ends with one
+  Chouette pipeline judge. Scores one stage report against a rubric file (yes/no per item) and ends with one
   `JUDGE:` line. Runs twice per judged stage (forward and reverse item order, separate agents). Read-only — never edits.
 tools: Read, Grep, Glob
 model: opus

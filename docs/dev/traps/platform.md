@@ -5,13 +5,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## Platform, config, launcher, tests and tooling
 
 - **Sandbox liveness: every sandbox Claude Code row reads done** (`sidereus/notes.py` `_sess_state`, `scripts/sweep_world.py` case h).
-  - Cause: a row is live only with a `claude` process in its cwd (or its sid alive); the sandbox has none and Sidereus never starts one, so abort, loop, ctx95 and done (needs «wait») never reach `/api/state` attention.
+  - Cause: a row is live only with a `claude` process in its cwd (or its sid alive); the sandbox has none and Chouette never starts one, so abort, loop, ctx95 and done (needs «wait») never reach `/api/state` attention.
   - ⇒ `tests/test_sweep_world.py` runs the real parsers with liveness stubbed; a live check of case h needs a `claude` process started in that cwd and `--now` near the current time.
   - ⚠`sweep_world.py` reads `ATT_DONE_S`/`ATT_LOOP_N` from `sidereus/attention.py` with ast (`_att_consts`), never by import: the import chain runs `git --version` and creates DATA_DIR folders. Test `test_thresholds_read_without_importing_attention`.
-  - ⚠`cc/settings.json` (case g) carries one non-Sidereus Stop hook, so «Claude Code connected» stays false in the sandbox — not a defect.
+  - ⚠`cc/settings.json` (case g) carries one non-Chouette Stop hook, so «Claude Code connected» stays false in the sandbox — not a defect.
   - ⚠Never fake liveness in the builder (no pid files, no attention values): the case must stay a parser input.
 
-- **pi/Codex/Gemini «Session tools» have no per-item call source** (`sidereus/mcp_conn.py` `_ext_kinds`, `_gm`): none of them records skill/agent/hook runs (Gemini: nor MCP calls) Sidereus can read.
+- **pi/Codex/Gemini «Session tools» have no per-item call source** (`sidereus/mcp_conn.py` `_ext_kinds`, `_gm`): none of them records skill/agent/hook runs (Gemini: nor MCP calls) Chouette can read.
   - ⇒ Nodes carry `n`/`last` null and each block `counts: false` (unknown, never 0); pi extensions show as hook nodes (one per name); project scope = what `toolinv_ext` reads (pi `.pi/agents`, Codex `.codex/skills`, Gemini `.gemini/*`) from cwd, else its git root. Gemini MCP servers are all `unknown` with `n` null.
   - ⚠Never pass pi extension rows (`key == []`) through `_hook_rows` (key[1] raises) or `_md_rows` (writes 0). `tests/test_mcp_conn_kinds.py` `test_r3_counts_null`, `test_r2_gemini_counts_null`.
   - ⚠Gemini hooks are listed even when `hooksConfig.enabled` is not true (kind nodes carry no on/off; the Tools tab shows them the same way), and project `.gemini` config is read regardless of `trustedFolders.json` or extension enablement (same gap as the Tools tab).
@@ -71,7 +71,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Do not "tidy" by merging into the user's group or reordering — every original entry must stay in place.
 - **`~/.cursor/hooks.json` is shared by Cursor CLI and the Cursor IDE** (`sidereus/hook_connect.py`).
   - Cause: both read the same user file, so a connected CLI also sends IDE agent events.
-  - ⇒ Append only the Sidereus `command` entries; the user's IDE hooks stay untouched.
+  - ⇒ Append only the Chouette `command` entries; the user's IDE hooks stay untouched.
   - ⚠Never replace the file or drop unknown keys to "own" it.
 - **A pipx/uv install cannot connect hooks** (`sidereus/hook_connect.py`, `setup.py` `BUNDLE`).
   - Cause: the bundle has no `ext-hooks/`, so there is no template or script path to write.
@@ -94,7 +94,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ Do not re-add `experimentalApi`; any failure (no daemon, thread not loaded, `codex exec`, Windows) = do nothing, «Mail waiting» is the fallback.
   - ⚠macOS `AF_UNIX` paths are capped at 104 bytes — do not build the socket path under a longer temp root.
   - ⚠Changing `~/.codex/hooks.json` (e.g. adding `--wake`) changes its hash: Codex skips the entry until re-approved with `/hooks`.
-  - ⚠Only the session's own hook may connect to app-server; the Sidereus server never does (AGENTS.md rule 7).
+  - ⚠Only the session's own hook may connect to app-server; the Chouette server never does (AGENTS.md rule 7).
   - ⚠Codex keeps appending turn-end rows to the rollout after the Stop hook returns, so the waiter takes its «typed» snapshot at the first check (`FIRST_S` = 3 s), not at spawn — a snapshot at spawn makes every waiter exit as typed. How late those rows can come is unmeasured.
 - **A Codex rollout-only row is a guess** (`sidereus/ext.py` `ext_rollout_rows`).
   - Cause: without approved hooks there are no events, only a rollout file whose mtime moved in `ROLL_WIN_S` (600 s).
@@ -176,7 +176,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   Cause: the file itself embeds the screen JS in that tag, so «extract embedded script → `node --check`» scraped **Python comments and regex literals** as JS. `py_compile` does not catch it.
   ⇒ If the tag is needed, **concatenate pieces**, e.g. `_STRUCT_SCRIPT = re.compile("<" + "script>(.*?)</" + "script>", re.S)` (above `_struct_one_file` in `chat_server.py`).
   ⚠Past snapshots use **read-only git commands only** (`log` · `ls-tree` · `cat-file`) — one `git archive` snapshot is 78MB (measured on a large repo), and `checkout` · `stash` · `reset` break the user's working tree.
-  ⚠Never put it on the poll — cold 2.4 s (Sidereus) to 3.3 s (560k lines). Minified files get line counts only, no function extraction (otherwise 2,572 one-line functions cover the treemap).
+  ⚠Never put it on the poll — cold 2.4 s (Chouette) to 3.3 s (560k lines). Minified files get line counts only, no function extraction (otherwise 2,572 one-line functions cover the treemap).
 - **«Tools»/«Harness» counts showed «loading» ~22 s after every restart** — toolidx rebuilt its index from 90 days of transcripts (★10-03: 4.64 GB · 3,970 files · 21.6 s).
   ⇒ `toolidx-cache.json` keeps per-file offsets + events; restart = load 0.23 s + appended tails (★0.38 s, scanning false).
   ⚠Disk is used only while `CLAUDE_PROJECTS` is the real dir — a test that patches it but also wants the cache must patch `_TI_ROOT`/`TI_CACHE` to temp paths.
@@ -189,7 +189,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **`plugin/` is generated** — `scripts/build_plugin.py` copies `hooks/` · `mcp/` into it; a hand edit there is overwritten, an edit only in `hooks/` leaves the plugin stale.
   ⇒ Edit `hooks/` and `mcp/`, then run `python3 scripts/build_plugin.py` (`tests/test_plugin.py` fails on drift).
   ⚠Never point the plugin source at the repo root — it copies live data (`bus.jsonl`, cursors, `config.local.json`) into every plugin cache.
-- **`hooks/ev_hook.py` records nothing until its entries are in settings** — Sidereus may write only three `settings.json` keys, so the live `~/.claude/settings.json` needs the owner to add the Pre/Post/PostToolUseFailure `Bash` entries by hand (`sidereus setup-claude` prints them) or use the plugin.
+- **`hooks/ev_hook.py` records nothing until its entries are in settings** — Chouette may write only three `settings.json` keys, so the live `~/.claude/settings.json` needs the owner to add the Pre/Post/PostToolUseFailure `Bash` entries by hand (`sidereus setup-claude` prints them) or use the plugin.
   ⚠`PostToolUseFailure` (`error` = «Exit code N…», `is_interrupt`) is assumed from the hook schema — verify one live failing run writes `rc` N; if the event never fires, failures leave no row at all (PASS-only evidence).
   ⚠A sandbox-blocked run fails with a non-zero exit and is recorded as a real FAIL; a permission-denied call never runs, so no Post event and no row.
 - **Plugin and `sidereus setup-claude` together register everything twice** — each hook fires twice and two `sidereus` MCP servers appear.
@@ -232,7 +232,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## `sidereus start`: a 200 on the port is not proof it is ours (`sidereus_cli.py` `is_ours`)
 
-- Cause: any Sidereus (another data dir) or app answering 200 on 8799 read as «Already running», exit 0, and its port was saved.
+- Cause: any Chouette (another data dir) or app answering 200 on 8799 read as «Already running», exit 0, and its port was saved.
 - ⇒ Every reply carries `X-Sidereus-Instance` (16-hex sha256 of the data dir realpath); a viewer without it counts as ours only when our `sidereus.pid` records a live pid on that port.
 - ⚠A viewer started before this header existed reads as «taken» until it is restarted.
 
@@ -320,7 +320,7 @@ Cause: pi has no hook config; events come only from a TypeScript extension it lo
 Cause: pi loads `extensions/sidereus.ts` once at start; a new template (or a re-Connect) changes nothing in a running session until `/reload`, and a stale installed copy looked «connected».
 ⇒ Connect renders `REV` = sha256(template bytes)[:12]; each event carries it (`ext_rev`, 12 hex, checked in `ext_hook.build` and again in `ext_store.ext_ingest`). A live pi hook row whose rev is missing or differs gets `extOld` «reload» (installed file current) or «connect» (installed file old too).
 ⚠No reference rev (template unreadable) means no chip; a rev-less event is an older extension, never «unknown = fine».
-⚠Display only: never reinstall the extension or send `/reload` from Sidereus.
+⚠Display only: never reinstall the extension or send `/reload` from Chouette.
 
 ### pi wake = extension turn, waiter is a child of pi (`ext-hooks/pi-extension.ts` · `ext-hooks/pi_wake.py`)
 Cause: pi has no hook that can resume an idle session; only extension code inside pi can start a turn (`pi.sendUserMessage`).
@@ -361,7 +361,7 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - ⚠Never share one append-mode log file between concurrently spawned test stubs; macOS/Linux appends hide the race.
 
 ## pi «Credits» chip can be a false positive (`sidereus/plat_pi.py` `auth_kinds` · `sidereus/ext_presence.py` `_row`)
-- Cause: the chip means «`auth.json` has `anthropic` with `type: oauth`» plus `anthropic/` entries in the session file; pi falls back to the `ANTHROPIC_API_KEY` env var, which Sidereus cannot see, so an API-key-billed session can still show the chip.
+- Cause: the chip means «`auth.json` has `anthropic` with `type: oauth`» plus `anthropic/` entries in the session file; pi falls back to the `ANTHROPIC_API_KEY` env var, which Chouette cannot see, so an API-key-billed session can still show the chip.
 - ⇒ No auth file or a non-`oauth` type = no chip (unknown is never treated as api_key or oauth). Tests `tests/test_pi_credit.py`, `tests/test_attention_credit.py`.
 - ⚠`auth.json` holds tokens: keep only each entry's `type` (memo included), report parse errors by exception type name only.
 

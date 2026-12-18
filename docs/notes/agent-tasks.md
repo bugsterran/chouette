@@ -22,10 +22,10 @@ References: Orca = typed inbox (worker_done · question) + blocking `check --wai
 ## Discovery
 The presence file holds a single integer and cannot carry capabilities ⇒ `profiles.json[id] = {role, platform, model, worker, cwd, updated}` (written by mailbox_login). Platform comes from the `CLAUDE_PROJECT_DIR` prefix (`gemini:`/`codex:`).
 
-## Sidereus (metadata only — no body · note · subject)
+## Chouette (metadata only — no body · note · subject)
 `state().tasks = [{id, root, parent, depth, from, to, state, t0, tu, deadline, expired, nUpd}]` · `state().agents = [{id, platform, model, worker, cwd, online, act}]` · timeline links go identity.json → session id.
 - ⚠`state().messages` already sends bus bodies (`messages()`, sidereus/bus.py:159) — whether task bodies show in the chat tab is the owner's decision.
 
 ## Phases (tests per phase)
-P1 `task_state` · chain checks (mailbox_core) → P2 server tools · guards → P3 discovery (login args · mailbox_agents · codex launcher) → P4 delivery (monitor_stream · mailbox_stop · gemini_mail_stop) → P5 Sidereus tasks/agents + screen → P6 live Codex integration.
+P1 `task_state` · chain checks (mailbox_core) → P2 server tools · guards → P3 discovery (login args · mailbox_agents · codex launcher) → P4 delivery (monitor_stream · mailbox_stop · gemini_mail_stop) → P5 Chouette tasks/agents + screen → P6 live Codex integration.
 - ⚠Codex Stop block · `queue --thread` · app-server are not confirmed in code (measure in P6).

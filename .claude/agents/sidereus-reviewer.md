@@ -1,7 +1,7 @@
 ---
 name: sidereus-reviewer
 description: |
-  Sidereus viewer (~/.mailbox-mcp) diff reviewer. Reviews `git diff` against AGENTS.md rules, security and simplicity;
+  Chouette viewer (~/.mailbox-mcp) diff reviewer. Reviews `git diff` against AGENTS.md rules, security and simplicity;
   returns blocking / non-blocking findings with file:line. Read-only — never edits.
 tools: Read, Grep, Glob, Bash
 model: opus

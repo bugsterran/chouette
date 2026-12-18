@@ -1,4 +1,4 @@
-# Sidereus — traps already hit
+# Chouette — traps already hit
 
 Do not step on these again. One file per area under [traps/](traps/); read the area before you touch it.
 
