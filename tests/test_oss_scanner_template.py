@@ -51,7 +51,7 @@ class OssScannerFiles(unittest.TestCase):
             self.assertIn(y["disabled"], ("true", "false"), d)
             self.assertTrue(y["repo"].startswith("https://"), d)
         self.assertTrue(yaml_top(read(".oss-scanner/project.yaml"))["repo"]
-                        .startswith("https://github.com/bugsterran/sidereus"))
+                        .startswith("https://github.com/bugsterran/chouette"))
 
     def test_no_hangul(self):
         for d in DIRS:

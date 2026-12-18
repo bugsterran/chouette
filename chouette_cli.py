@@ -204,8 +204,8 @@ MSG = {
                 "clone 을 쓰거나, 로그인할 때 `chouette start` 를 실행하세요.",
                 "--install-service works only from a git clone — the pipx/uv install path changes when its Python changes. "
                 "Use a clone, or run `chouette start` at login."),
-    "setup_pkg": ("# 먼저 GitHub 의 Chouette 플러그인을 권합니다 (Claude Code: /plugin marketplace add bugsterran/sidereus) — 아래는 수동 설정입니다",
-                  "# Prefer the Chouette plugin from GitHub first (Claude Code: /plugin marketplace add bugsterran/sidereus) — manual setup below"),
+    "setup_pkg": ("# 먼저 GitHub 의 Chouette 플러그인을 권합니다 (Claude Code: /plugin marketplace add bugsterran/chouette) — 아래는 수동 설정입니다",
+                  "# Prefer the Chouette plugin from GitHub first (Claude Code: /plugin marketplace add bugsterran/chouette) — manual setup below"),
     "w_mcp_ok": ("MCP: chouette 를 등록했습니다.", "MCP: chouette registered."),
     "w_mcp_fail": ("MCP 등록 실패 (rc=%s) — 직접 실행하세요:\n  %s", "MCP registration failed (rc=%s) — run it yourself:\n  %s"),
 }

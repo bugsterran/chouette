@@ -1,4 +1,4 @@
-"""Wheel for `pipx install git+https://github.com/bugsterran/sidereus` / `uv tool install git+...` (stdlib only at runtime).
+"""Wheel for `pipx install git+https://github.com/bugsterran/chouette` / `uv tool install git+...` (stdlib only at runtime).
 
 Code installs flat into site-packages (top-level modules + the `chouette` package), so a wheel's CODE_DIR is site-packages.
 Files the code reads through ASSET_DIR (web/, hooks/, docs/, ...) are copied into chouette/_bundle/ by build_py below;
@@ -81,7 +81,7 @@ if __name__ == "__main__":   # build_meta and legacy setup.py both run it as __m
         name="chouette",
         version=version(),
         description="Local viewer for several AI coding sessions: pipelines, timeline and structure on one screen.",
-        url="https://github.com/bugsterran/sidereus",
+        url="https://github.com/bugsterran/chouette",
         author="bugsterran",
         license="MIT",
         python_requires=">=3.9",

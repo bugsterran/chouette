@@ -21,7 +21,7 @@ I usually have several Claude Code and Codex sessions running in different termi
 The demo uses synthetic data and reads nothing from your machine.
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/chouette && cd ~/chouette
+git clone https://github.com/bugsterran/chouette.git ~/chouette && cd ~/chouette
 python3 -m chouette start --demo --open      # port 18799, Ctrl-C stops it. Windows: py -m chouette
 ```
 
@@ -82,21 +82,21 @@ This is one person's tool, published so others can fork it. The UI is in English
 ## Install
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/chouette && cd ~/chouette
+git clone https://github.com/bugsterran/chouette.git ~/chouette && cd ~/chouette
 python3 -m chouette start --open             # http://127.0.0.1:8799. Windows: chouette.cmd start --open
 ```
 
 Or install without a clone, using [pipx](https://pipx.pypa.io) or [uv](https://docs.astral.sh/uv/). A few features need a clone; the list is in Getting started.
 
 ```sh
-pipx install git+https://github.com/bugsterran/sidereus    # or: uv tool install git+https://github.com/bugsterran/sidereus
+pipx install git+https://github.com/bugsterran/chouette    # or: uv tool install git+https://github.com/bugsterran/chouette
 chouette start --open                                      # also: status · doctor · stop
 ```
 
 To connect Claude Code, install the plugin from inside Claude Code, then restart Claude Code once:
 
 ```text
-/plugin marketplace add bugsterran/sidereus
+/plugin marketplace add bugsterran/chouette
 /plugin install chouette@chouette
 ```
 
@@ -152,7 +152,7 @@ Settings (the gear icon) hold, among other panes, **Display** (language, backgro
 
 ## Contributing
 
-The project is shared as is, and forking is the way to change the core. Bug reports are welcome. Pull requests are accepted for extensions only: language plug-ins, CLI adapters and pipeline templates. See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) for private reports, [CHANGELOG.md](CHANGELOG.md), and the [milestones](https://github.com/bugsterran/sidereus/milestones) for the next release.
+The project is shared as is, and forking is the way to change the core. Bug reports are welcome. Pull requests are accepted for extensions only: language plug-ins, CLI adapters and pipeline templates. See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) for private reports, [CHANGELOG.md](CHANGELOG.md), and the [milestones](https://github.com/bugsterran/chouette/milestones) for the next release.
 
 ## How this was made
 

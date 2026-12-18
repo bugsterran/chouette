@@ -169,8 +169,8 @@ R.finish = {writes: writes.slice(), tabs: tabs.slice(), hidden: root.hidden};
 
     def test_plugin_lines(self):
         self.assertEqual(self.R["withDir"], ["/plugin marketplace add /opt/chouette", "/plugin install chouette@chouette"])
-        self.assertEqual(self.R["noDir"][0], "/plugin marketplace add bugsterran/sidereus")
-        self.assertEqual(self.R["noDirEn"][0], "/plugin marketplace add bugsterran/sidereus")
+        self.assertEqual(self.R["noDir"][0], "/plugin marketplace add bugsterran/chouette")
+        self.assertEqual(self.R["noDirEn"][0], "/plugin marketplace add bugsterran/chouette")
         self.assertEqual(self.R["doneBody"], self.R["withDir"])
 
     def test_guide_text_platform_neutral(self):

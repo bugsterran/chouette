@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The viewer is now called Chouette (French for owl), formerly Sidereus, and so is every identifier: package `chouette`, the `chouette` CLI, MCP server `chouette` (tools `chouette_*`), plugin and marketplace `chouette`, launchd labels `io.chouette.*`, `CHOUETTE_*` environment variables, `X-Chouette-*` headers and the pipelines, agents and skills (`chouette-change`, `chouette-ship`, ...). The data folder is unchanged.
+- The repository moved to github.com/bugsterran/chouette; the old address redirects.
 - Breaking, to move an existing install: re-add the MCP server under the name `chouette` (`chouette setup-claude` prints the lines) and remove the old `sidereus` entry; in Claude Code re-add the marketplace and enable plugins as `<name>@chouette`; reinstall the login service (`chouette start --install-service`) and unload the old `io.sidereus.*` launchd jobs; rename `SIDEREUS_*` environment variables to `CHOUETTE_*`; press «Connect» again in Settings › «Diagnostics» for Copilot and pi, then delete the old `~/.copilot/hooks/sidereus.json` and `~/.pi/agent/extensions/sidereus.ts`.
 - New mark: a baby owl in a beret on a pastel tile, used for the sidebar, the tab icon and the app icons. When the viewer loses the server the owl closes its eyes and a red dot shows.
 
@@ -158,7 +159,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Pipelines: the review loop-back line in the evaluation popup and the report shows the run counts behind each percentage, e.g. «72% of runs (43/60, last 30 days)» ([#33](https://github.com/bugsterran/sidereus/issues/33)).
+- Pipelines: the review loop-back line in the evaluation popup and the report shows the run counts behind each percentage, e.g. «72% of runs (43/60, last 30 days)» ([#33](https://github.com/bugsterran/chouette/issues/33)).
 - With several Claude Code accounts signed in, the official session lookup asks every account at once instead of one after another, so the first screen after a restart fills sooner.
 - Checks: `perf_budget.py --live` times a real `state()` build on the live data in a child process (a cold build, then a p90 over 10 builds) instead of a cached response, refusing every write outside the child's temp folder.
 
@@ -1088,9 +1089,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: the «Evaluation» panel's «Result layer» states per pipeline, without a score, how many gates were seen failing, runs and blocked order violations, how many gate passes in the last 30 days broke later or had a fix follow within 14 days, and the review loop-back share against the 30 days before; `scripts/pl_report.py` writes the same facts to a dated report, refreshed weekly at run end.
 - Timeline: the «Session» picker and «Changes» chip moved from the toolbar to the right of the «Subagent timeline» head line (the toolbar no longer wraps at 1100px). The «Changes» chip starts with a badge naming the baseline the files are counted against (Uncommitted, Unpushed, Since session start, Since the default branch); it turns the warning colour when the chosen baseline was not available and another was used.
 - Timeline: the head line no longer reflows as its text changes. The summary wraps by a fixed basis and ends in «…» when it runs long (full text in its tooltip); the «Session» label and the word «Changes» moved into the accessible name and tooltip; the pipeline key shows inline when the line has room and folds to «Pipeline ▾» with a hover/focus popover when it does not.
-- Plugin: installs straight from GitHub (`/plugin marketplace add bugsterran/sidereus`), no clone needed; a local clone still works. Without a clone, pipeline scoring is skipped.
+- Plugin: installs straight from GitHub (`/plugin marketplace add bugsterran/chouette`), no clone needed; a local clone still works. Without a clone, pipeline scoring is skipped.
 - Pipelines: the «Pipelines» empty state shows the template choices instead of a blank list.
-- Install without a clone: `pipx install git+https://github.com/bugsterran/sidereus` (or `uv tool install git+…`) puts `chouette` on PATH; `start`, `status`, `doctor` work from it, start at login still needs a clone.
+- Install without a clone: `pipx install git+https://github.com/bugsterran/chouette` (or `uv tool install git+…`) puts `chouette` on PATH; `start`, `status`, `doctor` work from it, start at login still needs a clone.
 - `python3 -m chouette doctor` prints one `OK`/`FAIL` line per setup check (Python 3.9+, git, claude, hooks connected, viewer answering; on Windows `CHOUETTE_PYTHON` and the Store alias) with the fix on each `FAIL`; exit 1 on any `FAIL`, writes nothing.
 - Tokens: the Codex row of «By platform» shows each plan-limit window with its used %, reset time and the plan name (read locally from the newest rollout record that carries limits; «No limit data» when none did); the Codex status-bar tooltip shows the same line.
 - Structure / Pipelines: arch-map and pipeline run requests can be sent to Codex sessions. A Codex recipient gets the stages to run in that session with `[pl:]` shell markers instead of the Agent tool; it needs one `mailbox_login` in that session first (until then send stays off, as for any session not logged in). Requests to Claude sessions are unchanged. With a Codex recipient both dialogs note that it picks the request up when its current or next turn ends (an idle Codex session is not woken).
@@ -1410,36 +1411,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - launchd labels default to neutral `io.chouette.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
-[Unreleased]: https://github.com/bugsterran/sidereus/compare/v0.27.0...HEAD
-[0.27.0]: https://github.com/bugsterran/sidereus/compare/v0.26.0...v0.27.0
-[0.26.0]: https://github.com/bugsterran/sidereus/compare/v0.25.0...v0.26.0
-[0.25.0]: https://github.com/bugsterran/sidereus/compare/v0.24.1...v0.25.0
-[0.24.1]: https://github.com/bugsterran/sidereus/compare/v0.24.0...v0.24.1
-[0.24.0]: https://github.com/bugsterran/sidereus/compare/v0.23.0...v0.24.0
-[0.23.0]: https://github.com/bugsterran/sidereus/compare/v0.22.0...v0.23.0
-[0.22.0]: https://github.com/bugsterran/sidereus/compare/v0.21.0...v0.22.0
-[0.21.0]: https://github.com/bugsterran/sidereus/compare/v0.20.0...v0.21.0
-[0.20.0]: https://github.com/bugsterran/sidereus/compare/v0.19.0...v0.20.0
-[0.19.0]: https://github.com/bugsterran/sidereus/compare/v0.18.0...v0.19.0
-[0.18.0]: https://github.com/bugsterran/sidereus/compare/v0.17.0...v0.18.0
-[0.17.0]: https://github.com/bugsterran/sidereus/compare/v0.16.0...v0.17.0
-[0.16.0]: https://github.com/bugsterran/sidereus/compare/v0.15.0...v0.16.0
-[0.15.0]: https://github.com/bugsterran/sidereus/compare/v0.14.1...v0.15.0
-[0.14.1]: https://github.com/bugsterran/sidereus/compare/v0.14.0...v0.14.1
-[0.14.0]: https://github.com/bugsterran/sidereus/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/bugsterran/sidereus/compare/v0.12.1...v0.13.0
-[0.12.1]: https://github.com/bugsterran/sidereus/compare/v0.12.0...v0.12.1
-[0.12.0]: https://github.com/bugsterran/sidereus/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/bugsterran/sidereus/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/bugsterran/sidereus/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/bugsterran/sidereus/compare/v0.8.1...v0.9.0
-[0.8.1]: https://github.com/bugsterran/sidereus/compare/v0.8.0...v0.8.1
-[0.8.0]: https://github.com/bugsterran/sidereus/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/bugsterran/sidereus/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/bugsterran/sidereus/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/bugsterran/sidereus/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/bugsterran/sidereus/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/bugsterran/sidereus/compare/v0.2.1...v0.3.0
-[0.2.1]: https://github.com/bugsterran/sidereus/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/bugsterran/sidereus/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/bugsterran/sidereus/releases/tag/v0.1.0
+[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/bugsterran/chouette/compare/v0.26.0...v0.27.0
+[0.26.0]: https://github.com/bugsterran/chouette/compare/v0.25.0...v0.26.0
+[0.25.0]: https://github.com/bugsterran/chouette/compare/v0.24.1...v0.25.0
+[0.24.1]: https://github.com/bugsterran/chouette/compare/v0.24.0...v0.24.1
+[0.24.0]: https://github.com/bugsterran/chouette/compare/v0.23.0...v0.24.0
+[0.23.0]: https://github.com/bugsterran/chouette/compare/v0.22.0...v0.23.0
+[0.22.0]: https://github.com/bugsterran/chouette/compare/v0.21.0...v0.22.0
+[0.21.0]: https://github.com/bugsterran/chouette/compare/v0.20.0...v0.21.0
+[0.20.0]: https://github.com/bugsterran/chouette/compare/v0.19.0...v0.20.0
+[0.19.0]: https://github.com/bugsterran/chouette/compare/v0.18.0...v0.19.0
+[0.18.0]: https://github.com/bugsterran/chouette/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/bugsterran/chouette/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/bugsterran/chouette/compare/v0.15.0...v0.16.0
+[0.15.0]: https://github.com/bugsterran/chouette/compare/v0.14.1...v0.15.0
+[0.14.1]: https://github.com/bugsterran/chouette/compare/v0.14.0...v0.14.1
+[0.14.0]: https://github.com/bugsterran/chouette/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/bugsterran/chouette/compare/v0.12.1...v0.13.0
+[0.12.1]: https://github.com/bugsterran/chouette/compare/v0.12.0...v0.12.1
+[0.12.0]: https://github.com/bugsterran/chouette/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/bugsterran/chouette/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/bugsterran/chouette/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/bugsterran/chouette/compare/v0.8.1...v0.9.0
+[0.8.1]: https://github.com/bugsterran/chouette/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/bugsterran/chouette/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/bugsterran/chouette/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/bugsterran/chouette/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/bugsterran/chouette/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/bugsterran/chouette/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/bugsterran/chouette/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/bugsterran/chouette/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/bugsterran/chouette/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/bugsterran/chouette/releases/tag/v0.1.0

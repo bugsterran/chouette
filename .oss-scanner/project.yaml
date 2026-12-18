@@ -2,7 +2,7 @@
 # Copy to projects/chouette/project.yaml in github.com/anthropics/oss-scanner to enrol.
 
 # REQUIRED. The ONE git repository to scan, as an https:// URL. Optionally add #branch or #tag to pin one.
-repo: https://github.com/bugsterran/sidereus#main
+repo: https://github.com/bugsterran/chouette#main
 
 # REQUIRED. Who should we email our reports to, and use as the primary contact for questions.
 # ⚠ Placeholder: the repo publishes no contact address (SECURITY.md uses GitHub private vulnerability reporting).
@@ -13,7 +13,7 @@ primary_contact: security@example.org
 auto_ccs: []
 
 # Optional. The project's home page.
-homepage: https://github.com/bugsterran/sidereus
+homepage: https://github.com/bugsterran/chouette
 
 # Optional. true pauses reports without removing the enrolment; false (or omitting it) enables your project.
 disabled: false

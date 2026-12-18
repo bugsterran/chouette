@@ -18,13 +18,13 @@
 ## 1. 코드 받기
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/chouette      # 폴더는 어디든 된다
+git clone https://github.com/bugsterran/chouette.git ~/chouette      # 폴더는 어디든 된다
 ```
 
 클론 없이 `chouette` 명령만 설치해도 된다(표준 라이브러리만 쓰고 의존성은 없다):
 
 ```sh
-pipx install git+https://github.com/bugsterran/sidereus    # 또는: uv tool install git+https://github.com/bugsterran/sidereus
+pipx install git+https://github.com/bugsterran/chouette    # 또는: uv tool install git+https://github.com/bugsterran/chouette
 chouette start --demo --open                               # 아래의 `python3 -m chouette` 대신 `chouette`
 chouette status
 chouette doctor
@@ -135,7 +135,7 @@ setx CHOUETTE_PYTHON py
 설치는 Claude Code 안에서:
 
 ```text
-/plugin marketplace add bugsterran/sidereus
+/plugin marketplace add bugsterran/chouette
 /plugin install chouette@chouette
 ```
 

@@ -21,7 +21,7 @@ Chouette는 AI 코딩 세션이 한 일을 확인하는 로컬 뷰어입니다. 
 데모는 합성 데이터만 쓰고, 내 컴퓨터의 데이터는 읽지 않습니다.
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/chouette && cd ~/chouette
+git clone https://github.com/bugsterran/chouette.git ~/chouette && cd ~/chouette
 python3 -m chouette start --demo --open      # 18799 포트, Ctrl-C로 끕니다. Windows: py -m chouette
 ```
 
@@ -82,21 +82,21 @@ IDE 안에서 에이전트 한두 개만 쓰거나, Claude Code만 쓰면서 기
 ## 설치
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/chouette && cd ~/chouette
+git clone https://github.com/bugsterran/chouette.git ~/chouette && cd ~/chouette
 python3 -m chouette start --open             # http://127.0.0.1:8799. Windows: chouette.cmd start --open
 ```
 
 클론 없이 [pipx](https://pipx.pypa.io)나 [uv](https://docs.astral.sh/uv/)로 설치해도 됩니다. 클론이 있어야 되는 기능이 몇 가지 있는데, 목록은 시작하기 문서에 있습니다.
 
 ```sh
-pipx install git+https://github.com/bugsterran/sidereus    # 또는: uv tool install git+https://github.com/bugsterran/sidereus
+pipx install git+https://github.com/bugsterran/chouette    # 또는: uv tool install git+https://github.com/bugsterran/chouette
 chouette start --open                                      # 그 밖에: status · doctor · stop
 ```
 
 Claude Code와 연결하려면 Claude Code 안에서 플러그인을 설치하고, Claude Code를 한 번 다시 시작하세요.
 
 ```text
-/plugin marketplace add bugsterran/sidereus
+/plugin marketplace add bugsterran/chouette
 /plugin install chouette@chouette
 ```
 
@@ -152,7 +152,7 @@ Chouette는 세션을 시작하거나 멈추거나 세션에 입력하지 않습
 
 ## 기여
 
-있는 그대로 공개한 프로젝트라, 핵심 기능을 바꾸려면 포크해 주세요. 버그 리포트는 환영합니다. PR은 언어 플러그인, CLI 어댑터, 파이프라인 템플릿 같은 확장 기능만 받습니다. [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md), 비공개 보안 신고는 [SECURITY.ko.md](SECURITY.ko.md), 변경 기록은 [CHANGELOG.md](CHANGELOG.md), 다음 출시는 [마일스톤](https://github.com/bugsterran/sidereus/milestones)을 보세요.
+있는 그대로 공개한 프로젝트라, 핵심 기능을 바꾸려면 포크해 주세요. 버그 리포트는 환영합니다. PR은 언어 플러그인, CLI 어댑터, 파이프라인 템플릿 같은 확장 기능만 받습니다. [CONTRIBUTING.ko.md](CONTRIBUTING.ko.md), 비공개 보안 신고는 [SECURITY.ko.md](SECURITY.ko.md), 변경 기록은 [CHANGELOG.md](CHANGELOG.md), 다음 출시는 [마일스톤](https://github.com/bugsterran/chouette/milestones)을 보세요.
 
 ## 어떻게 만들었나
 

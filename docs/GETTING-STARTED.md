@@ -18,13 +18,13 @@ After installing any of these, open a new terminal: an open one keeps the old PA
 ## 1. Get the code
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/chouette      # any folder works
+git clone https://github.com/bugsterran/chouette.git ~/chouette      # any folder works
 ```
 
 Or, without a clone, install the `chouette` command (stdlib only, no dependencies):
 
 ```sh
-pipx install git+https://github.com/bugsterran/sidereus    # or: uv tool install git+https://github.com/bugsterran/sidereus
+pipx install git+https://github.com/bugsterran/chouette    # or: uv tool install git+https://github.com/bugsterran/chouette
 chouette start --demo --open                               # `chouette` replaces `python3 -m chouette` below
 chouette status
 chouette doctor
@@ -136,7 +136,7 @@ setx CHOUETTE_PYTHON py
 Install, inside Claude Code:
 
 ```text
-/plugin marketplace add bugsterran/sidereus
+/plugin marketplace add bugsterran/chouette
 /plugin install chouette@chouette
 ```
 
