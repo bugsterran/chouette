@@ -53,13 +53,15 @@ function tlgRailSessOf(rows){
   }
   return out;
 }
-// Repos a session group wrote in, over its SESS rows (sid in s.sids, else cwd + platform): Map ck -> true when a row's server
+// Repos a session group wrote in, over its SESS rows (sid in s.sids only): Map ck -> true when a row's server
 // `wrepos` (git roots, same strings as `repos`) holds it, false = own-root fallback of a row without `wrepos` (no write
 // detector for that adapter, or its scan is pending); true wins over false.
+// ⚠Match by sid only, never by cwd + platform: tlgSessions() also holds ended rows, so a cwd match pulled an ended session's
+//   repos (e.g. the pre-/clear session in the same folder) into the Overview box built over live rows only.
 function tlgRailWrote(s){
   const m = new Map();
   tlgSessions().forEach(x => {
-    if(!((x.sid && s.sids.indexOf(x.sid) >= 0) || (x.cwd === s.cwd && (x.plat || '') === s.plat))) return;
+    if(!(x.sid && s.sids.indexOf(String(x.sid)) >= 0)) return;
     if(Array.isArray(x.wrepos)) x.wrepos.forEach(p => { if(typeof p === 'string' && p) m.set(p, true); });
     else { const p = x.root || x.cwd; if(p && !m.has(p)) m.set(p, false); }
   });

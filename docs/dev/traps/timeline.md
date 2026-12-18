@@ -371,3 +371,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Match the session by `data-tlt` suffix `'|' + sid` in JS; never build a selector from sid. Only drawn, visible rows count — a folded or filtered row returns 'nosess' and is not unfolded.
 - ⚠The widened window is not saved (`lsSet`): a jump must not change the person's chosen range.
 - ★`tests/test_tl_jump_js.py`.
+
+### Overview «Changes» box linked an ended session's repos by folder
+- Cause: `tlgRailWrote` (77b-timeline-rail.js) matched rows by sid or by cwd + platform over `tlgSessions()`, which also holds ended rows; for a non-cc platform an ended session in the same folder (e.g. before /clear) lent its `wrepos` to the live group. For cc rows the check compared `'cc'` with `''` and never matched, against its own comment.
+- Fix: match by sid only; groups already carry every sid they draw (Gantt items, live SESS rows).
+- ⚠Never link a group by cwd: the Overview box is built over live rows only, and a folder match brings ended sessions back.
+- ★`tests/test_tlg_rail_js.py` `test_ended_row_in_same_cwd_is_not_linked_by_cwd` (fails on the old match).

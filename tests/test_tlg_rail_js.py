@@ -199,6 +199,12 @@ class TlgRail(unittest.TestCase):
         self.assertEqual(r["g"], ["S|/r/a", "S|pi|/r/b"])
         self.assertEqual(r["g2"], ["S|pi|/r/b"])
 
+    def test_ended_row_in_same_cwd_is_not_linked_by_cwd(self):
+        # Overview passes live rows only; an ended pi row in the same folder (pre-/clear) must not lend its repos.
+        r = run("SESS.push({sid: 's2old', cwd: '/r/b', project: 'b', ageSec: 900, plat: 'pi', wrepos: ['/r/w']});"
+                "R.w = Array.from(tlgRailWrote(tlgRailSessOf([SESS[1]])[0]).keys());")
+        self.assertEqual(r["w"], ["/r/b"])
+
     def test_absent_wrepos_falls_back_to_own_root(self):
         r = run("delete SESS[0].wrepos; SESS[0].repos = ['/r/w']; tlgC['/r/w'] = {d: {ok: true, files: [{path: 'w', add: 1, del: 0}]}};"
                 "R.rp = tlgRailRepos().map(e => e.ck); R.g = tlgRailGroups()[0].files.map(x => x.e.ck + ':' + x.f.path);")
