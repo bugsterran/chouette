@@ -6,19 +6,19 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AM = sidereus("arch_map")
-AV = sidereus("arch_verify")
-AP = sidereus("arch_prov")
-PLR = sidereus("pl_runs")
+AM = chouette("arch_map")
+AV = chouette("arch_verify")
+AP = chouette("arch_prov")
+PLR = chouette("pl_runs")
 BEHIND_OF = AM.behind_of   # real reader; setUp patches the module attribute
 C1, C2 = "a" * 40, "b" * 40
 
 
 class LoadTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archload-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archload-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         self.store = os.path.join(self.tmp, "store")
@@ -60,13 +60,13 @@ class LoadTest(unittest.TestCase):
         out = AM.load(self.repo)
         self.assertFalse(out["ok"])
         self.assertNotIn("modules", out)
-        self.assertTrue(out["msg"] and out["sidereus"])
+        self.assertTrue(out["msg"] and out["chouette"])
 
     def test_empty_state(self):
         out = AM.load(self.repo)
         self.assertEqual((out["ok"], out["empty"], out["modules"], out["edges"], out["rate"]), (True, True, [], [], None))
         self.assertEqual(out["head"], C1)
-        self.assertEqual(out["sidereus"], os.path.realpath(sidereus("config").CODE_DIR))
+        self.assertEqual(out["chouette"], os.path.realpath(chouette("config").CODE_DIR))
         self.assertNotIn("msg", out)                    # empty is not an error: the view shows the request button
 
     def test_loads_newest_and_stale(self):
@@ -81,7 +81,7 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(set(out["edges"][0]), {"from", "to", "kind", "label", "est", "ok", "evidence"})
         self.assertNotIn("never shown", json.dumps(out))
         self.assertFalse(out["empty"])
-        self.assertTrue(out["sidereus"])
+        self.assertTrue(out["chouette"])
         self.assertEqual(out["behind"], 4)
         self.head = C2
         self.assertEqual((AM.load(self.repo)["stale"], AM.load(self.repo)["behind"]), (False, None))
@@ -214,7 +214,7 @@ class LoadTest(unittest.TestCase):
         step = {"from": "a", "to": "db", "label": "query", "evidence": {"file": "a/x.py", "line": 3, "symbol": "Pool"}}
         fl = {"id": "login", "name": "Login", "entry": {"kind": "http", "label": "POST /login"}, "steps": [step, dict(step, est=1)]}
         f = {"v": 1, "repo": self.repo, "commit": C1, "flows": [fl, dict(fl, id="bad", entry={"kind": "rpc", "label": "x"})]}
-        v = {"v": 1, "vv": sidereus("arch_flow").VERIFIER_V, "commit": C1, "flows": [{"id": "login", "ok": True, "steps": [{"ok": True, "why": None}]}], "body": "never shown"}
+        v = {"v": 1, "vv": chouette("arch_flow").VERIFIER_V, "commit": C1, "flows": [{"id": "login", "ok": True, "steps": [{"ok": True, "why": None}]}], "body": "never shown"}
         self.put_flows(C1, f, v)
         out = AM.load(self.repo)
         self.assertEqual([x["id"] for x in out["flows"]], ["login"])      # broken flow dropped alone

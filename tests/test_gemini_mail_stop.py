@@ -93,12 +93,12 @@ class GeminiMailWorker(GeminiMailStop):
 
     def setUp(self):
         super().setUp()
-        self._env = {k: os.environ.pop(k) for k in ("SIDEREUS_MAIL_WORKER", "SIDEREUS_MAIL_WORKER_MAX_IDLE")
+        self._env = {k: os.environ.pop(k) for k in ("CHOUETTE_MAIL_WORKER", "CHOUETTE_MAIL_WORKER_MAX_IDLE")
                      if k in os.environ}
 
     def tearDown(self):
-        os.environ.pop("SIDEREUS_MAIL_WORKER", None)
-        os.environ.pop("SIDEREUS_MAIL_WORKER_MAX_IDLE", None)
+        os.environ.pop("CHOUETTE_MAIL_WORKER", None)
+        os.environ.pop("CHOUETTE_MAIL_WORKER_MAX_IDLE", None)
         os.environ.update(self._env)
         super().tearDown()
 
@@ -125,7 +125,7 @@ class GeminiMailWorker(GeminiMailStop):
 
     def run_hook(self, active=True):
         env = dict(os.environ, MAILBOX_DIR=self.d, MAILBOX_STOP_BUDGET_S="inf")   # ⚠wall-clock budget flakes on loaded runners
-        env.pop("SIDEREUS_MAIL_WORKER", None)
+        env.pop("CHOUETTE_MAIL_WORKER", None)
         out = subprocess.run([sys.executable, HOOK], capture_output=True, text=True, env=env, timeout=10,
                              input=json.dumps({"session_id": "g9", "cwd": self.cwd, "stop_hook_active": active}), encoding="utf-8")
         self.assertEqual(out.returncode, 0)
@@ -143,12 +143,12 @@ class GeminiMailWorker(GeminiMailStop):
         self.assertIn("mailbox_send", out["reason"])
 
     def test_env_switch(self):
-        os.environ["SIDEREUS_MAIL_WORKER"] = "1"
+        os.environ["CHOUETTE_MAIL_WORKER"] = "1"
         self.assertEqual(self.work(human="hi")["decision"], "block")
 
     def test_k_limit_stops_blocking(self):
         self.mark()
-        os.environ["SIDEREUS_MAIL_WORKER_MAX_IDLE"] = "2"
+        os.environ["CHOUETTE_MAIL_WORKER_MAX_IDLE"] = "2"
         self.assertEqual(self.work(human="hi")["decision"], "block")     # idle 0
         self.assertEqual(self.work()["decision"], "block")               # idle 1
         out = self.work()                                                # idle 2 -> stop
@@ -161,7 +161,7 @@ class GeminiMailWorker(GeminiMailStop):
         # Live 2026-09-24: every round ended after a tool response with stop_hook_active=false and
         # the counter stayed at «0/12». It must count up.
         self.mark()
-        os.environ["SIDEREUS_MAIL_WORKER_MAX_IDLE"] = "12"
+        os.environ["CHOUETTE_MAIL_WORKER_MAX_IDLE"] = "12"
         r = [self.work(human="hi")["reason"]] + [self.work()["reason"] for _ in range(4)]
         self.assertIn("(empty waits 0/12)", r[0])
         self.assertIn("(empty waits 4/12)", r[4])
@@ -179,7 +179,7 @@ class GeminiMailWorker(GeminiMailStop):
     def test_each_block_asks_for_a_new_round(self):
         # Gemini aborts after 5 identical mailbox_wait calls in one prompt_id; args must differ.
         self.mark()
-        os.environ["SIDEREUS_MAIL_WORKER_MAX_IDLE"] = "12"
+        os.environ["CHOUETTE_MAIL_WORKER_MAX_IDLE"] = "12"
         r = [self.work(human="hi")["reason"]] + [self.work()["reason"] for _ in range(5)]
         rounds = [x.split("round=")[1].split()[0] for x in r]
         self.assertEqual(len(set(rounds)), 6)
@@ -203,7 +203,7 @@ class GeminiMailWorker(GeminiMailStop):
 
     def test_cursor_move_resets_idle(self):
         self.mark()
-        os.environ["SIDEREUS_MAIL_WORKER_MAX_IDLE"] = "2"
+        os.environ["CHOUETTE_MAIL_WORKER_MAX_IDLE"] = "2"
         self.work(human="hi")
         self.work()
         with open(self.p("read-gem-a.cursor"), "w", encoding="utf-8") as f:
@@ -238,7 +238,7 @@ class OtherPlatformMailStop(unittest.TestCase):
         shutil.rmtree(self.cwd, ignore_errors=True)
 
     def hook(self, *args):
-        env = dict(os.environ, MAILBOX_DIR=self.d, SIDEREUS_MAIL_WORKER="1", MAILBOX_STOP_BUDGET_S="inf")
+        env = dict(os.environ, MAILBOX_DIR=self.d, CHOUETTE_MAIL_WORKER="1", MAILBOX_STOP_BUDGET_S="inf")
         out = subprocess.run([sys.executable, HOOK] + list(args), capture_output=True, text=True, env=env,
                              timeout=10, input=json.dumps({"session_id": "c1", "cwd": self.cwd}), encoding="utf-8")
         self.assertEqual(out.returncode, 0)
@@ -257,7 +257,7 @@ class OtherPlatformMailStop(unittest.TestCase):
     def test_R2_worker_off_for_codex(self):
         open(os.path.join(self.cwd, gms.WORKER_MARK), "w", encoding="utf-8").close()
         self.hook("--platform", "codex")                         # consumes the pending-mail block
-        self.assertEqual(self.hook("--platform", "codex"), "")   # marker + SIDEREUS_MAIL_WORKER=1: still silent
+        self.assertEqual(self.hook("--platform", "codex"), "")   # marker + CHOUETTE_MAIL_WORKER=1: still silent
 
     def test_worker_stays_off_on_unmeasured_platforms(self):
         self.hook("--platform", "cursor")                        # consumes the pending-mail block if any
@@ -300,10 +300,10 @@ class CodexMailWait(unittest.TestCase):
             json.dump({self.cwd: "claude-a"}, f)
         open(os.path.join(self.d, "bus.jsonl"), "w", encoding="utf-8").close()
         self.tp = os.path.join(self.d, "rollout.jsonl")
-        self._keys = ("SIDEREUS_MAIL_WORKER", "SIDEREUS_MAIL_WORKER_MAX_IDLE", "SIDEREUS_MAIL_WAIT_S",
-                      "SIDEREUS_MAIL_WAIT_MAX")
+        self._keys = ("CHOUETTE_MAIL_WORKER", "CHOUETTE_MAIL_WORKER_MAX_IDLE", "CHOUETTE_MAIL_WAIT_S",
+                      "CHOUETTE_MAIL_WAIT_MAX")
         self._env = {k: os.environ.pop(k) for k in self._keys if k in os.environ}
-        os.environ["SIDEREUS_MAIL_WAIT_S"] = "60"
+        os.environ["CHOUETTE_MAIL_WAIT_S"] = "60"
         self.meta("codex-tui", "cli")
         gms.set_platform("codex")
 
@@ -357,7 +357,7 @@ class CodexMailWait(unittest.TestCase):
 
     def test_R2_worker_off_for_codex(self):
         self.assertFalse(gms.worker_on(self.cwd))
-        os.environ["SIDEREUS_MAIL_WORKER"] = "1"
+        os.environ["CHOUETTE_MAIL_WORKER"] = "1"
         open(os.path.join(self.cwd, gms.WORKER_MARK), "w", encoding="utf-8").close()
         self.assertFalse(gms.worker_on(self.cwd))
         self.assertIsNone(gms.worker({"session_id": "c1", "cwd": self.cwd}, store=self.d))
@@ -403,7 +403,7 @@ class CodexMailWait(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.d, ".wake")))
 
     def test_R2_runaway_cap_resets_on_human(self):
-        os.environ["SIDEREUS_MAIL_WAIT_MAX"] = "2"
+        os.environ["CHOUETTE_MAIL_WAIT_MAX"] = "2"
         self.assertEqual(self.wait(post_at=1, human="hi")["decision"], "block")
         self.assertEqual(self.wait(post_at=1)["decision"], "block")     # injected hook_prompt row is not human
         capped = self.wait(post_at=1)
@@ -461,7 +461,7 @@ class CodexMailWait(unittest.TestCase):
         self.assertEqual(self.wake_main(), ("", []))
 
     def test_wake_not_spawned_at_cap(self):
-        os.environ["SIDEREUS_MAIL_WAIT_MAX"] = "1"
+        os.environ["CHOUETTE_MAIL_WAIT_MAX"] = "1"
         sp = gms.ms.state_path(self.d, "codex:c1")
         gms.ms.save_state(sp, {"wake_n": 1})
         self.assertEqual(self.wake_main(), ("", []))

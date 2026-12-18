@@ -10,20 +10,20 @@ POSIX_MODS = {"fcntl", "pwd", "grp", "termios", "resource"}
 
 # os.kill(<pid>, 0) is TerminateProcess on Windows — allowed only where a Windows branch precedes it.
 KILL0_OK = {
-    ("sidereus/config.py", "pid_alive"),         # IS_WIN uses OpenProcess first
-    ("sidereus_cli.py", "pid_alive"),            # delegates to config.pid_alive; IS_WIN returns early
+    ("chouette/config.py", "pid_alive"),         # IS_WIN uses OpenProcess first
+    ("chouette_cli.py", "pid_alive"),            # delegates to config.pid_alive; IS_WIN returns early
     ("hooks/mailbox_stop.py", "watch_alive"),  # os.name == "nt" returns False first
 }
 # POSIX path literals allowed by (file, function).
 LITERAL_OK = {
-    ("sidereus_cli.py", "build_plist"),          # launchd plist default python (macOS only)
-    ("sidereus_cli.py", "setup_python"),         # documented macOS python, used only behind IS_MAC
-    ("sidereus/demo_tools.py", "_demo_runtime"),  # demo display string, never opened
+    ("chouette_cli.py", "build_plist"),          # launchd plist default python (macOS only)
+    ("chouette_cli.py", "setup_python"),         # documented macOS python, used only behind IS_MAC
+    ("chouette/demo_tools.py", "_demo_runtime"),  # demo display string, never opened
 }
 
 
 def _files():
-    pats = ["chat_server.py", "sidereus/*.py", "sidereus_cli.py", "mailbox_*.py", "monitor_stream.py",
+    pats = ["chat_server.py", "chouette/*.py", "chouette_cli.py", "mailbox_*.py", "monitor_stream.py",
             "watch_bus.py", "readcheck.py", "hooks/*.py"]
     out = []
     for p in pats:
@@ -74,7 +74,7 @@ class WinStatic(unittest.TestCase):
 
     def test_files_found(self):
         self.assertIn("chat_server.py", self.trees)
-        self.assertIn("sidereus_cli.py", self.trees)
+        self.assertIn("chouette_cli.py", self.trees)
 
     def test_no_module_level_posix_import(self):
         bad = []

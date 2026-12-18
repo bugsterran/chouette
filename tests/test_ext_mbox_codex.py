@@ -5,11 +5,11 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ident = sidereus("ident")
-ext = sidereus("ext")
-bus = sidereus("bus")
+ident = chouette("ident")
+ext = chouette("ext")
+bus = chouette("bus")
 
 
 class MboxCodex(unittest.TestCase):

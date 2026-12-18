@@ -3,9 +3,9 @@ import ntpath
 import posixpath
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
+gi = chouette("gitinfo")
 
 
 class WtSplitSep(unittest.TestCase):

@@ -24,7 +24,7 @@ from urllib.parse import quote, urljoin, urlparse
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import mailbox_config  # noqa: E402
 
-BASE_URL = "http://127.0.0.1:%d" % mailbox_config.port()   # live viewer: env SIDEREUS_PORT > config `port` > 8799
+BASE_URL = "http://127.0.0.1:%d" % mailbox_config.port()   # live viewer: env CHOUETTE_PORT > config `port` > 8799
 HERE = os.path.dirname(os.path.abspath(__file__))
 SNAP_DIR = os.path.join(HERE, "snap")
 SERVER_PY = os.path.join(os.path.dirname(HERE), "chat_server.py")
@@ -53,9 +53,9 @@ def discover_params():
     _, _, body = _get("/api/state")
     st = json.loads(body)
     sess = st.get("sessions") or []
-    sidereus = os.path.dirname(HERE)
-    pick = next((s for s in sess if s.get("cwd") == sidereus), None) or (sess[0] if sess else {})
-    cwd = pick.get("cwd") or sidereus
+    chouette = os.path.dirname(HERE)
+    pick = next((s for s in sess if s.get("cwd") == chouette), None) or (sess[0] if sess else {})
+    cwd = pick.get("cwd") or chouette
     tid = ""
     for s in [pick] + sess:
         for a in s.get("sub") or []:
@@ -66,11 +66,11 @@ def discover_params():
             break
     sid = next((s.get("sid") for s in sess if s.get("cwd") == cwd and s.get("sid")), "")
     try:
-        sha = subprocess.run(["git", "-C", sidereus, "rev-parse", "HEAD"], capture_output=True,  # nosec B607 -- PATH lookup on purpose: the tool's location differs per OS
+        sha = subprocess.run(["git", "-C", chouette, "rev-parse", "HEAD"], capture_output=True,  # nosec B607 -- PATH lookup on purpose: the tool's location differs per OS
                              text=True, timeout=10).stdout.strip()
     except Exception:
         sha = ""
-    return {"cwd": cwd, "sid": sid, "tid": tid, "repo": sidereus, "sha": sha,
+    return {"cwd": cwd, "sid": sid, "tid": tid, "repo": chouette, "sha": sha,
             "file": "chat_server.py", "smallfile": ".gitignore"}
 
 
@@ -254,21 +254,21 @@ def module_names():
     sys.modules["cs"] = cs
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         spec.loader.exec_module(cs)   # main() sits behind __main__: no threads, live server untouched
-    # Since 1e261ef chat_server.py is a thin entry point and the code lives in sidereus/<module>.py, so the
-    # check is the union of top-level names over chat_server + every loaded sidereus.* module, keyed by bare
+    # Since 1e261ef chat_server.py is a thin entry point and the code lives in chouette/<module>.py, so the
+    # check is the union of top-level names over chat_server + every loaded chouette.* module, keyed by bare
     # name (a name moving between modules is not a difference; a name vanishing everywhere is).
     # ⚠Snapshots taken before this change hold chat_server names only: diff them against each other only.
     mods = [cs] + [m for k, m in sorted(sys.modules.items())
-                   if m is not None and (k == "sidereus" or k.startswith("sidereus."))]
+                   if m is not None and (k == "chouette" or k.startswith("chouette."))]
     kinds = {}
     for m in mods:
         for n, v in vars(m).items():
             if n.startswith("__") and n.endswith("__"):
                 continue
-            if m is not cs and getattr(v, "__name__", "").startswith("sidereus.") and type(v).__name__ == "module":
-                continue   # package attribute for a submodule (sidereus.state vs state()): not a name of ours
+            if m is not cs and getattr(v, "__name__", "").startswith("chouette.") and type(v).__name__ == "module":
+                continue   # package attribute for a submodule (chouette.state vs state()): not a name of ours
             kinds.setdefault(n, set()).add(type(v).__name__)
-    out = ["# scope: chat_server + %d sidereus modules" % (len(mods) - 1)]
+    out = ["# scope: chat_server + %d chouette modules" % (len(mods) - 1)]
     for n in sorted(kinds):
         out.append("%s\t%s" % (n, "|".join(sorted(kinds[n]))))
     return out

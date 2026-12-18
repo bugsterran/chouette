@@ -1,4 +1,4 @@
-"""sidereus/pl_runs.py: plmark/<sid>.runs.json -> row `plrun` (allow-list, cap, stale/bad input). Tmp dir, fixed clock."""
+"""chouette/pl_runs.py: plmark/<sid>.runs.json -> row `plrun` (allow-list, cap, stale/bad input). Tmp dir, fixed clock."""
 import json
 import os
 import shutil
@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-PR = sidereus("pl_runs")
+PR = chouette("pl_runs")
 SID = "sess-0001"
 NOW = 1_000_000.0
 
@@ -39,13 +39,13 @@ class PlRuns(unittest.TestCase):
         return r
 
     def test_allow_list(self):
-        self._write({"v": 1, "runs": {"sidereus-change": self._run(NOW - 5)}})
+        self._write({"v": 1, "runs": {"chouette-change": self._run(NOW - 5)}})
         out = PR.pl_runs_of(SID, NOW)
         self.assertEqual(len(out), 1)
         r = out[0]
         self.assertEqual(set(r), {"name", "cur", "end", "t0", "t1", "st", "lb", "stop", "fin"})
         self.assertEqual(r["lb"], [])   # missing lb -> []; loops/ret never reach a row
-        self.assertEqual(r["name"], "sidereus-change")
+        self.assertEqual(r["name"], "chouette-change")
         self.assertEqual(r["cur"], "구현")
         self.assertEqual(set(r["st"]), {"설계", "리뷰", "리뷰2", "구현"})   # unknown state dropped
         self.assertEqual(r["st"]["설계"], {"s": "done", "t0": NOW - 55, "t1": NOW - 25, "n": 1})
@@ -57,14 +57,14 @@ class PlRuns(unittest.TestCase):
         bad = [{"f": 1, "g": "구현", "n": 1}, {"f": "검증", "g": None, "n": 1}, {"f": "a", "g": "b", "n": -1},
                {"f": "a", "g": "b", "n": True}, {"f": "a", "g": "b", "n": 0}, "x", {"f": "a", "g": "b", "n": 1.5}]
         lb = [good] + bad + [{"f": "p%d" % i, "g": "q", "n": 1, "t": "x"} for i in range(40)]
-        self._write({"v": 1, "runs": {"sidereus-change": self._run(NOW - 5, lb=lb)}})
+        self._write({"v": 1, "runs": {"chouette-change": self._run(NOW - 5, lb=lb)}})
         out = PR.pl_runs_of(SID, NOW)[0]["lb"]
         self.assertEqual(out[0], {"f": "검증", "g": "구현", "n": 2, "t": NOW - 1})   # extra key dropped
         self.assertEqual(len(out), 1 + PR.PLR_STAGES_MAX - 1 - len(bad))   # entries beyond 32 dropped
         self.assertEqual(out[-1], {"f": "p%d" % (PR.PLR_STAGES_MAX - 2 - len(bad)), "g": "q", "n": 1, "t": 0.0})
-        self._write({"v": 1, "runs": {"sidereus-change": self._run(NOW - 5, lb={"f": "a"})}})
+        self._write({"v": 1, "runs": {"chouette-change": self._run(NOW - 5, lb={"f": "a"})}})
         self.assertEqual(PR.pl_runs_of(SID, NOW)[0]["lb"], [])
-        self._write({"v": 1, "runs": {"sidereus-change": self._run(NOW - 5, lb=[{"f": "x" * 100, "g": "y", "n": 1}])}})
+        self._write({"v": 1, "runs": {"chouette-change": self._run(NOW - 5, lb=[{"f": "x" * 100, "g": "y", "n": 1}])}})
         self.assertEqual(PR.pl_runs_of(SID, NOW)[0]["lb"][0]["f"], "x" * PR.PLR_TITLE_MAX)
 
     def test_bad_input(self):
@@ -79,7 +79,7 @@ class PlRuns(unittest.TestCase):
         self.assertEqual(PR.pl_runs_of(SID, NOW), [])
 
     def test_stop_allow_listed_and_closes_run(self):
-        # R2: hooks/pl_guard.py stamps `stop` on a run stopped from Sidereus; it must never read as running
+        # R2: hooks/pl_guard.py stamps `stop` on a run stopped from Chouette; it must never read as running
         self._write({"v": 1, "runs": {"a": self._run(NOW, stop=NOW - 2), "b": self._run(NOW - 1, stop="x"),
                                       "c": self._run(NOW - 2, stop=True)}})
         by = {r["name"]: r for r in PR.pl_runs_of(SID, NOW)}
@@ -113,7 +113,7 @@ class AgByName(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def _ag(self, aid, desc, mt, typ="sidereus-implementer", jsonl=True, **extra):
+    def _ag(self, aid, desc, mt, typ="chouette-implementer", jsonl=True, **extra):
         base = os.path.join(self.sd, "subagents", "agent-" + aid)
         with open(base + ".meta.json", "w", encoding="utf-8") as f:
             f.write("{}")
@@ -128,42 +128,42 @@ class AgByName(unittest.TestCase):
         self.sig[0] += 1
 
     def test_match(self):
-        self._ag("a1", "[pl:sidereus-change/설계] spec", NOW - 90)
+        self._ag("a1", "[pl:chouette-change/설계] spec", NOW - 90)
         self._ag("a2", "[pl:other/설계] spec", NOW - 80)
         self._ag("a4", "no tag", NOW - 60)
         by = PR._ag_by_name(self.sd, NOW)
-        self.assertEqual(sorted(by), ["other", "sidereus-change"])
-        self.assertEqual(by["sidereus-change"], [{"aid": "a1", "tid": "tu_a1", "t": "설계",
-                                               "lab": "sidereus-implementer: [pl:sidereus-change/설계] spec", "d": "spec",
+        self.assertEqual(sorted(by), ["chouette-change", "other"])
+        self.assertEqual(by["chouette-change"], [{"aid": "a1", "tid": "tu_a1", "t": "설계",
+                                               "lab": "chouette-implementer: [pl:chouette-change/설계] spec", "d": "spec",
                                                "t0": NOW - 90, "t1": NOW - 87}])
 
     def test_lab_only_type_and_desc(self):
-        self._ag("a1", "[pl:sidereus-change/설계] " + "d" * 200, NOW - 50, message="SEND BODY", prompt="PROMPT")
-        a = PR._ag_by_name(self.sd, NOW)["sidereus-change"][0]
+        self._ag("a1", "[pl:chouette-change/설계] " + "d" * 200, NOW - 50, message="SEND BODY", prompt="PROMPT")
+        a = PR._ag_by_name(self.sd, NOW)["chouette-change"][0]
         self.assertEqual(set(a), {"aid", "tid", "t", "lab", "d", "t0", "t1"})
         self.assertEqual(a["d"], "d" * PR.PLR_LAB_MAX)   # bare description: tag stripped, capped
         self.assertEqual(len(a["lab"]), 120)
-        self.assertTrue(a["lab"].startswith("sidereus-implementer: [pl:sidereus-change/설계] d"))
+        self.assertTrue(a["lab"].startswith("chouette-implementer: [pl:chouette-change/설계] d"))
         self.assertNotIn("secret", json.dumps(a, ensure_ascii=False))
 
     def test_bad_or_missing(self):
-        self.meta = {"tu_x": "nope", "tu_y": {"description": 5}, "tu_z": {"description": "[pl:sidereus-change/설계] x"},
-                     "tu_w": {"description": "[pl:sidereus-change/설계] x", "_file": os.path.join(self.sd, "gone.jsonl")}}
+        self.meta = {"tu_x": "nope", "tu_y": {"description": 5}, "tu_z": {"description": "[pl:chouette-change/설계] x"},
+                     "tu_w": {"description": "[pl:chouette-change/설계] x", "_file": os.path.join(self.sd, "gone.jsonl")}}
         self.assertEqual(PR._ag_by_name(self.sd, NOW), {})
-        self._ag("a1", "[pl:sidereus-change/설계] nojsonl", NOW - 50, jsonl=False)   # jsonl missing -> t1 = meta mtime
-        self.assertEqual(PR._ag_by_name(self.sd, NOW)["sidereus-change"][0]["t1"], NOW - 50)
+        self._ag("a1", "[pl:chouette-change/설계] nojsonl", NOW - 50, jsonl=False)   # jsonl missing -> t1 = meta mtime
+        self.assertEqual(PR._ag_by_name(self.sd, NOW)["chouette-change"][0]["t1"], NOW - 50)
 
     def test_memo(self):
-        self._ag("a1", "[pl:sidereus-change/설계] x", NOW - 50)
+        self._ag("a1", "[pl:chouette-change/설계] x", NOW - 50)
         first = PR._ag_by_name(self.sd, NOW)
         with mock.patch.object(PR.os.path, "getmtime", side_effect=AssertionError("getmtime")) as gm, \
                 mock.patch.object(PR, "redact", side_effect=AssertionError("redact")) as rd:
             again = PR._ag_by_name(self.sd, NOW + 1)   # same signature: no rescan
             self.assertEqual((gm.call_count, rd.call_count), (0, 0))
         self.assertEqual(again, first)
-        self._ag("a2", "[pl:sidereus-change/구현] y", NOW - 45)   # new agent -> signature changes
-        self.assertEqual(len(PR._ag_by_name(self.sd, NOW)["sidereus-change"]), 2)
-        self.assertEqual(len(PR._ag_by_name(self.sd, NOW + PR.PLR_AG_TTL_S)["sidereus-change"]), 2)   # TTL bucket rescan
+        self._ag("a2", "[pl:chouette-change/구현] y", NOW - 45)   # new agent -> signature changes
+        self.assertEqual(len(PR._ag_by_name(self.sd, NOW)["chouette-change"]), 2)
+        self.assertEqual(len(PR._ag_by_name(self.sd, NOW + PR.PLR_AG_TTL_S)["chouette-change"]), 2)   # TTL bucket rescan
 
 
 class PlModel(unittest.TestCase):
@@ -184,10 +184,10 @@ class PlModel(unittest.TestCase):
         return r
 
     def test_meta_live_merge(self):
-        self._file({"sidereus-change": self._r()})
-        self._ag("a1", "[pl:sidereus-change/설계] spec", NOW - 90)
-        self._ag("a2", "[pl:sidereus-change/구현] impl", NOW - 50)
-        sub = [{"lab": "sidereus-implementer: [pl:sidereus-change/구현] impl", "min": 0, "aid": "a2", "tid": "tu_a2"}]
+        self._file({"chouette-change": self._r()})
+        self._ag("a1", "[pl:chouette-change/설계] spec", NOW - 90)
+        self._ag("a2", "[pl:chouette-change/구현] impl", NOW - 50)
+        sub = [{"lab": "chouette-implementer: [pl:chouette-change/구현] impl", "min": 0, "aid": "a2", "tid": "tu_a2"}]
         out = PR.pl_model(SID, self.sd, sub, None, NOW)
         self.assertEqual(len(out), 1)
         r = out[0]
@@ -199,7 +199,7 @@ class PlModel(unittest.TestCase):
         self.assertEqual(set(s["설계"]), {"o", "n", "t0", "t1", "from", "ag"})
         self.assertEqual(s["설계"]["from"], {"검증": 1})   # from lb f->g
         self.assertEqual(s["구현"]["from"], {})
-        self.assertEqual(s["설계"]["ag"], [{"aid": "a1", "tid": "tu_a1", "lab": "sidereus-implementer: [pl:sidereus-change/설계] spec",
+        self.assertEqual(s["설계"]["ag"], [{"aid": "a1", "tid": "tu_a1", "lab": "chouette-implementer: [pl:chouette-change/설계] spec",
                                             "run": False, "t0": NOW - 90, "t1": NOW - 87}])
         self.assertEqual([(a["aid"], a["run"]) for a in s["구현"]["ag"]], [("a2", True)])   # live flag
         self.assertEqual((s["설계"]["o"], s["구현"]["o"]), ("done", "run"))
@@ -208,34 +208,34 @@ class PlModel(unittest.TestCase):
             self.assertNotIn(bad, dump)
 
     def test_sub_without_meta_appended(self):
-        self._file({"sidereus-change": self._r()})
-        sub = [{"lab": "sidereus-reviewer: [pl:sidereus-change/리뷰] look", "min": 2, "aid": "z9", "tid": "tu_z9"},
-               {"lab": "sidereus-reviewer: [pl:other/리뷰] x", "min": 1, "aid": "z8"}, {"lab": "no tag", "min": 1}, "junk"]
+        self._file({"chouette-change": self._r()})
+        sub = [{"lab": "chouette-reviewer: [pl:chouette-change/리뷰] look", "min": 2, "aid": "z9", "tid": "tu_z9"},
+               {"lab": "chouette-reviewer: [pl:other/리뷰] x", "min": 1, "aid": "z8"}, {"lab": "no tag", "min": 1}, "junk"]
         s = PR.pl_model(SID, self.sd, sub, None, NOW)[0]["stages"]
         self.assertEqual(s["리뷰"]["o"], "run")
-        self.assertEqual(s["리뷰"]["ag"], [{"aid": "z9", "tid": "tu_z9", "lab": "sidereus-reviewer: [pl:sidereus-change/리뷰] look",
+        self.assertEqual(s["리뷰"]["ag"], [{"aid": "z9", "tid": "tu_z9", "lab": "chouette-reviewer: [pl:chouette-change/리뷰] look",
                                             "run": True, "t0": NOW - 120, "t1": NOW}])
         self.assertEqual(sum(len(v["ag"]) for v in s.values()), 1)
 
     def test_synth_stage_starts_at_agent_start(self):
         # A stage made from a live agent starts when the agent did, not at `now` (read «Running · 0s»).
-        self._file({"sidereus-change": self._r()})
-        sub = [{"lab": "sidereus-reviewer: [pl:sidereus-change/리뷰] look", "min": 7, "aid": "z9", "tid": "tu_z9"}]
+        self._file({"chouette-change": self._r()})
+        sub = [{"lab": "chouette-reviewer: [pl:chouette-change/리뷰] look", "min": 7, "aid": "z9", "tid": "tu_z9"}]
         st = PR.pl_model(SID, self.sd, sub, None, NOW)[0]["stages"]["리뷰"]
         self.assertEqual((st["t0"], st["t1"]), (NOW - 420, NOW))
 
     def test_long_title_one_stage(self):
         long = "긴단계" * 20   # 60 chars: over the old 40 cut, within the tag's 80
-        self._file({"sidereus-change": self._r(st={long: {"s": "run", "t0": NOW - 50, "t1": NOW - 10, "n": 1}})})
-        self._ag("m1", "[pl:sidereus-change/%s] meta" % long, NOW - 40)
-        sub = [{"lab": "sidereus-implementer: [pl:sidereus-change/%s] live" % long, "min": 1, "aid": "z9", "tid": "tu_z9"}]
+        self._file({"chouette-change": self._r(st={long: {"s": "run", "t0": NOW - 50, "t1": NOW - 10, "n": 1}})})
+        self._ag("m1", "[pl:chouette-change/%s] meta" % long, NOW - 40)
+        sub = [{"lab": "chouette-implementer: [pl:chouette-change/%s] live" % long, "min": 1, "aid": "z9", "tid": "tu_z9"}]
         s = PR.pl_model(SID, self.sd, sub, None, NOW)[0]["stages"]
         self.assertEqual(list(s), [long])
         self.assertEqual(sorted(a["aid"] for a in s[long]["ag"]), ["m1", "z9"])
 
     def test_plm_main(self):
-        self._file({"sidereus-change": self._r()})
-        s = PR.pl_model(SID, self.sd, [], {"name": "sidereus-change", "title": "구현", "age": 30}, NOW)[0]["stages"]
+        self._file({"chouette-change": self._r()})
+        s = PR.pl_model(SID, self.sd, [], {"name": "chouette-change", "title": "구현", "age": 30}, NOW)[0]["stages"]
         self.assertEqual(s["구현"]["ag"], [{"aid": "main", "tid": "", "lab": "main", "run": True, "t0": NOW - 30, "t1": NOW}])
         s = PR.pl_model(SID, self.sd, [], {"name": "other", "title": "구현", "age": 30}, NOW)[0]["stages"]
         self.assertEqual(s["구현"]["ag"], [])
@@ -243,11 +243,11 @@ class PlModel(unittest.TestCase):
     def test_open_bg_keeps_stage_run(self):
         # Turn ended (act idle), main marker expired: an open tagged bg task keeps its stage running; without it, done.
         st = {"구현": {"s": "run", "t0": NOW - 70, "t1": NOW - 60, "n": 1}}
-        self._file({"sidereus-change": self._r(st=st, t0=NOW - 300)})   # the bg task started inside the run
-        bgs = [{"lab": "[pl:sidereus-change/구현] run gates", "min": 3}, {"lab": "plain bg", "min": 1}]
+        self._file({"chouette-change": self._r(st=st, t0=NOW - 300)})   # the bg task started inside the run
+        bgs = [{"lab": "[pl:chouette-change/구현] run gates", "min": 3}, {"lab": "plain bg", "min": 1}]
         s = PR.pl_model(SID, self.sd, [], None, NOW, "idle", (), bgs)[0]["stages"]["구현"]
         self.assertEqual(s["o"], "run")
-        self.assertEqual([(a["lab"], a["run"], a["t0"]) for a in s["ag"]], [("[pl:sidereus-change/구현] run gates", True, NOW - 180)])
+        self.assertEqual([(a["lab"], a["run"], a["t0"]) for a in s["ag"]], [("[pl:chouette-change/구현] run gates", True, NOW - 180)])
         s = PR.pl_model(SID, self.sd, [], None, NOW, "idle", (), [])[0]["stages"]["구현"]   # bg ended -> no longer open
         self.assertEqual(s["o"], "done")
 
@@ -255,17 +255,17 @@ class PlModel(unittest.TestCase):
         st = {"설계": {"s": "run", "t0": NOW - 90, "t1": NOW - 80, "n": 1}, "구현": {"s": "run", "t0": NOW - 70, "t1": NOW, "n": 2},
               "검증": {"s": "done", "t0": NOW - 60, "t1": NOW - 50, "n": 1}, "라이브 검증": {"s": "run", "t0": NOW - 40, "t1": NOW - 30, "n": 1},
               "리뷰": {"s": "run", "t0": NOW - 45, "t1": NOW - 35, "n": 1}}
-        self._file({"sidereus-change": self._r(st=st)})
-        sub = [{"lab": "sidereus-reviewer: [pl:sidereus-change/리뷰] look", "min": 1, "aid": "z9"}]   # live fan-out stays run
+        self._file({"chouette-change": self._r(st=st)})
+        sub = [{"lab": "chouette-reviewer: [pl:chouette-change/리뷰] look", "min": 1, "aid": "z9"}]   # live fan-out stays run
         s = PR.pl_model(SID, self.sd, sub, None, NOW)[0]["stages"]
         self.assertEqual({k: v["o"] for k, v in s.items()},
                          {"설계": "done", "구현": "run", "검증": "done", "라이브 검증": "back", "리뷰": "run"})
-        s = PR.pl_model(SID, self.sd, [], {"name": "sidereus-change", "title": "설계", "age": 5}, NOW)[0]["stages"]
+        s = PR.pl_model(SID, self.sd, [], {"name": "chouette-change", "title": "설계", "age": 5}, NOW)[0]["stages"]
         self.assertEqual((s["설계"]["o"], s["리뷰"]["o"]), ("run", "back"))   # main marker counts as live
 
     def _cur(self, act, pend=()):
         st = {"구현": {"s": "run", "t0": NOW - 70, "t1": NOW, "n": 0}}
-        self._file({"sidereus-change": self._r(st=st)})
+        self._file({"chouette-change": self._r(st=st)})
         return PR.pl_model(SID, self.sd, [], None, NOW, act, list(pend))[0]["stages"]["구현"]
 
     def test_act_from_state(self):
@@ -288,8 +288,8 @@ class PlModel(unittest.TestCase):
 
     def _quiet(self, age, sub=(), plm=None):
         st = {"구현": {"s": "run", "t0": NOW - age - 100, "t1": NOW - age, "n": 1}}
-        self._file({"sidereus-change": self._r(t1=NOW - age, st=st)})
-        self._ag("q1", "[pl:sidereus-change/구현] impl", NOW - age - 3)   # finished agent: t1 = jsonl mtime = NOW - age
+        self._file({"chouette-change": self._r(t1=NOW - age, st=st)})
+        self._ag("q1", "[pl:chouette-change/구현] impl", NOW - age - 3)   # finished agent: t1 = jsonl mtime = NOW - age
         return PR.pl_model(SID, self.sd, list(sub), plm, NOW, "run")[0]["stages"]["구현"]
 
     def test_cur_busy_without_evidence_holds_idle(self):
@@ -298,17 +298,17 @@ class PlModel(unittest.TestCase):
         self.assertEqual(self._quiet(PR.PLR_STALE_S - 1)["o"], "run")
 
     def test_cur_quiet_but_live_stays_run(self):
-        sub = [{"lab": "sidereus-implementer: [pl:sidereus-change/구현] impl", "min": 20, "aid": "z9", "tid": "tu_z9"}]
+        sub = [{"lab": "chouette-implementer: [pl:chouette-change/구현] impl", "min": 20, "aid": "z9", "tid": "tu_z9"}]
         self.assertEqual(self._quiet(PR.PLR_STALE_S + 1, sub=sub)["o"], "run")
-        plm = {"name": "sidereus-change", "title": "구현", "age": 5}
+        plm = {"name": "chouette-change", "title": "구현", "age": 5}
         self.assertEqual(self._quiet(PR.PLR_STALE_S + 1, plm=plm)["o"], "run")
 
     def test_open_main_tail_lit_then_done(self):
         # pl_flow leaves a main-run last stage open (no end): the marker lights it; marker gone + idle = done
         st = {"리뷰": {"s": "done", "t0": NOW - 90, "t1": NOW - 60, "n": 1},
               "라이브 검증": {"s": "run", "t0": NOW - 50, "t1": NOW - 10, "n": 0, "m": True}}
-        self._file({"sidereus-change": self._r(st=st, cur="라이브 검증", tail="라이브 검증")})
-        plm = {"name": "sidereus-change", "title": "라이브 검증", "age": 5}
+        self._file({"chouette-change": self._r(st=st, cur="라이브 검증", tail="라이브 검증")})
+        plm = {"name": "chouette-change", "title": "라이브 검증", "age": 5}
         row = PR.pl_model(SID, self.sd, [], plm, NOW, "idle")[0]
         s = row["stages"]["라이브 검증"]
         self.assertEqual((row["end"], s["o"], [a["aid"] for a in s["ag"]]), (0, "run", ["main"]))
@@ -316,7 +316,7 @@ class PlModel(unittest.TestCase):
         self.assertNotIn("tail", json.dumps(row, ensure_ascii=False))   # hook-only key never reaches a row
 
     def test_cur_ended_with_pending_agent_holds(self):
-        pend = [{"lab": "sidereus-implementer: [pl:sidereus-change/구현] x", "min": 3}, "junk", {"lab": 5}]
+        pend = [{"lab": "chouette-implementer: [pl:chouette-change/구현] x", "min": 3}, "junk", {"lab": 5}]
         self.assertEqual((self._cur("end", pend)["o"], self._cur("end", pend)["why"]), ("hold", "end"))
         self.assertEqual(self._cur("end", [{"lab": "t: [pl:other/구현] x"}])["o"], "done")
 
@@ -359,11 +359,11 @@ class PlModel(unittest.TestCase):
 
     def test_main_marker_not_attached_to_closed_run(self):
         st = {"구현": {"s": "done", "t0": NOW - 70, "t1": NOW - 10, "n": 1}}
-        self._file({"sidereus-change": self._r(st=st, lb=[], end=NOW - 5)})
-        s = PR.pl_model(SID, self.sd, [], {"name": "sidereus-change", "title": "구현", "age": 30}, NOW)[0]["stages"]
+        self._file({"chouette-change": self._r(st=st, lb=[], end=NOW - 5)})
+        s = PR.pl_model(SID, self.sd, [], {"name": "chouette-change", "title": "구현", "age": 30}, NOW)[0]["stages"]
         self.assertEqual((s["구현"]["o"], s["구현"]["ag"]), ("done", []))
-        self._file({"sidereus-change": self._r(st=st, lb=[])})   # control: open run still takes it
-        s = PR.pl_model(SID, self.sd, [], {"name": "sidereus-change", "title": "구현", "age": 30}, NOW)[0]["stages"]
+        self._file({"chouette-change": self._r(st=st, lb=[])})   # control: open run still takes it
+        s = PR.pl_model(SID, self.sd, [], {"name": "chouette-change", "title": "구현", "age": 30}, NOW)[0]["stages"]
         self.assertEqual([a["aid"] for a in s["구현"]["ag"]], ["main"])
 
     def test_busy_credited_to_run_with_live_agent(self):
@@ -383,14 +383,14 @@ class PlModel(unittest.TestCase):
         st = {"원인": {"s": "done", "t0": NOW - 90, "t1": NOW - 60, "n": 1}, "수정": {"s": "run", "t0": NOW - 50, "t1": NOW, "n": 1, "ag": ["c1"]}}
         self._file({"bugfix": self._r(st=st, cur="수정", lb=[])})
         self._ag("c1", "[pl:bugfix/원인] find", NOW - 80)
-        sub = [{"lab": "sidereus-implementer: [pl:bugfix/원인] find", "min": 1, "aid": "c1"}]   # live row keeps the original tag
+        sub = [{"lab": "chouette-implementer: [pl:bugfix/원인] find", "min": 1, "aid": "c1"}]   # live row keeps the original tag
         s = PR.pl_model(SID, self.sd, sub, None, NOW, "idle")[0]["stages"]
         self.assertEqual((s["수정"]["o"], [a["run"] for a in s["수정"]["ag"]]), ("run", [True]))
 
     def test_pass_start(self):
         st = {"구현": {"s": "run", "t0": NOW - 900, "t1": NOW, "n": 4, "p0": NOW - 60, "k": 3},
               "검증": {"s": "done", "t0": NOW - 50, "t1": NOW - 40, "n": 1, "p0": "x", "k": 2}}
-        self._file({"sidereus-change": self._r(st=st, lb=[])})
+        self._file({"chouette-change": self._r(st=st, lb=[])})
         s = PR.pl_model(SID, self.sd, [], None, NOW, "run")[0]["stages"]
         self.assertEqual((s["구현"]["p0"], s["구현"]["k"]), (NOW - 60, 3))
         self.assertNotIn("p0", s["검증"])   # bad p0: falls back to t0 on the client
@@ -402,7 +402,7 @@ class PlModel(unittest.TestCase):
         st = {"구현": {"s": "run", "t0": NOW - 900, "t1": NOW, "n": 4, "p0": NOW - 60, "k": 3, "ps": ok}}
         for k, v in bad.items():
             st[k] = {"s": "done", "t0": NOW - 50, "t1": NOW - 40, "n": 1, "p0": NOW - 45, "k": 2, "ps": v}
-        self._file({"sidereus-change": self._r(st=st, lb=[])})
+        self._file({"chouette-change": self._r(st=st, lb=[])})
         s = PR.pl_model(SID, self.sd, [], None, NOW, "run")[0]["stages"]
         self.assertEqual(s["구현"]["ps"], ok)
         for k in bad:
@@ -412,17 +412,17 @@ class PlModel(unittest.TestCase):
         # Hook stamps lb t == p0 for the loop-back that opened a pass; older edges (and a later forward pass) give no via.
         st = {"구현": {"s": "run", "t0": NOW - 900, "t1": NOW, "n": 4, "p0": NOW - 60, "k": 3}}
         lb = [{"f": "검증", "g": "구현", "n": 2, "t": NOW - 300}, {"f": "리뷰", "g": "구현", "n": 1, "t": NOW - 60}]
-        self._file({"sidereus-change": self._r(st=st, lb=lb)})
+        self._file({"chouette-change": self._r(st=st, lb=lb)})
         s = PR.pl_model(SID, self.sd, [], None, NOW, "run")[0]["stages"]["구현"]
         self.assertEqual((s["from"], s["via"]), ({"검증": 2, "리뷰": 1}, "리뷰"))
         self.assertNotIn("_vt", s)
         st["구현"]["p0"] = NOW - 30   # a forward pass after the loop-back
-        self._file({"sidereus-change": self._r(st=st, lb=lb)})
+        self._file({"chouette-change": self._r(st=st, lb=lb)})
         self.assertNotIn("via", PR.pl_model(SID, self.sd, [], None, NOW, "run")[0]["stages"]["구현"])
 
     def test_main_flag(self):
         st = {"구현": {"s": "done", "t0": NOW - 70, "t1": NOW - 60, "n": 0, "m": True}, "검증": {"s": "done", "t0": NOW - 50, "t1": NOW - 40, "n": 1, "m": False}}
-        self._file({"sidereus-change": self._r(st=st, lb=[])})
+        self._file({"chouette-change": self._r(st=st, lb=[])})
         s = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]["stages"]
         self.assertEqual((s["구현"].get("main"), "main" in s["검증"]), (True, False))
 
@@ -433,7 +433,7 @@ class PlModel(unittest.TestCase):
         self._ag("c1", "[pl:bugfix/원인] find", NOW - 80)
         s = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]["stages"]
         self.assertEqual([a["aid"] for a in s["원인"]["ag"]], ["c1"])
-        self.assertEqual([(a["aid"], a["lab"]) for a in s["수정"]["ag"]], [("c1", "sidereus-implementer: [pl:bugfix/원인] find")])
+        self.assertEqual([(a["aid"], a["lab"]) for a in s["수정"]["ag"]], [("c1", "chouette-implementer: [pl:bugfix/원인] find")])
         self.assertNotIn("ids", s["수정"])   # internal key never reaches the row
         self.assertEqual(PR.pl_runs_of(SID, NOW)[0]["st"]["수정"]["ids"], ["c1", "x" * 64])
 
@@ -509,7 +509,7 @@ class PlModel(unittest.TestCase):
         self.assertEqual(ids(r["past"][1], "구현"), [("a1", "tu_a1", False)])
         self.assertEqual(ids(r["past"][0], "설계"), [("a2", "tu_a2", False)])
         a = r["past"][1]["stages"]["설계"]["ag"][0]
-        self.assertEqual((a["t0"], a["t1"], a["lab"]), (NOW - 995, NOW - 992, "sidereus-implementer: [pl:sc/설계] first request"))
+        self.assertEqual((a["t0"], a["t1"], a["lab"]), (NOW - 995, NOW - 992, "chouette-implementer: [pl:sc/설계] first request"))
         self.assertNotIn("a3", json.dumps(r["past"]))
         dump = json.dumps(r, ensure_ascii=False)
         for bad in ("/secret", "msg", "inflight", "junk"):
@@ -552,7 +552,7 @@ class PlModel(unittest.TestCase):
 
     def test_bad_proj(self):
         for bad in ("rel/path", "/a/../b", "/x\ny", "/" + "a" * 300, 5, None):
-            self._file({"sidereus-change": self._r(proj=bad)})
+            self._file({"chouette-change": self._r(proj=bad)})
             self.assertEqual(PR.pl_model(SID, self.sd, [], None, NOW)[0]["proj"], "")
         self.assertEqual(PR.pl_model("../bad", self.sd, [], None, NOW), [])
         self.assertEqual(PR.pl_model(SID, "", [], None, NOW)[0]["stages"]["설계"]["ag"], [])   # no sess dir

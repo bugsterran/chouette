@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Sidereus — session control viewer (local server).
+"""Chouette — session control viewer (local server).
 
 Name (user decision 2026-08-19): originally `mailbox`, built to read cross-session chat. Session control
     (state, context, idle, unpushed), alarm cards and stale-thread detection now sit on top, so "mailbox" no longer fits.
-    ⇒ **Sidereus** (public square): sessions speak in public, a human watches, a third party (advocate) reviews.
+    ⇒ **Chouette** (public square): sessions speak in public, a human watches, a third party (advocate) reviews.
     ⚠Only the **UI and document names** changed. The protocol (9 `mailbox_*` tools, `MAILBOX_ME/SELF`,
     `~/.mailbox-mcp`, launchd label, `bus.jsonl`) **stays as is** — it is baked into every session's config,
     and this project has had a real incident where one wrong identity setting **swallowed messages permanently** (2026-08-07).
@@ -18,8 +18,8 @@ Storage is still files (bus.jsonl etc.). The MCP server and watcher scripts shar
     If query speed becomes a problem, cache an index inside this server only (files remain the source of truth).
 
 Usage: python3 <repo>/chat_server.py [--port N] [--no-open] [--demo]
-       --port N > env SIDEREUS_PORT > config `port` > 8799 (mailbox_config.port(), sidereus/config.py)
-       --demo serves a synthetic world (sidereus/demo.py) — for screenshots and trying it without Claude Code
+       --port N > env CHOUETTE_PORT > config `port` > 8799 (mailbox_config.port(), chouette/config.py)
+       --demo serves a synthetic world (chouette/demo.py) — for screenshots and trying it without Claude Code
        http://127.0.0.1:<port>/       <- stays live while open
 Stop:  Ctrl+C  (or pkill -f chat_server.py)
 """
@@ -32,73 +32,73 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-# ★Stage 3 split (2026-09-23): the Python lives in sidereus/<domain>.py; this file keeps the HTTP handler core
-#   (send/guards/dispatch), and main(). 2026-09-24: state() -> sidereus/state.py, page -> sidereus/page.py,
-#   route bodies + route tables -> sidereus/routes_get.py / routes_post.py (mixins Handler inherits).
-#   ⇒ Tests and tools read a name from its owning module (tests/_load.py sidereus("<mod>")), not from this one.
+# ★Stage 3 split (2026-09-23): the Python lives in chouette/<domain>.py; this file keeps the HTTP handler core
+#   (send/guards/dispatch), and main(). 2026-09-24: state() -> chouette/state.py, page -> chouette/page.py,
+#   route bodies + route tables -> chouette/routes_get.py / routes_post.py (mixins Handler inherits).
+#   ⇒ Tests and tools read a name from its owning module (tests/_load.py chouette("<mod>")), not from this one.
 #   ⚠A module-level name is owned by exactly one module. Never rebind an imported name — change it in its owner.
 #   ⚠One import line per module in refactor/STAGE3.md order — it fixes the load order.
-#   The path insert makes `sidereus` importable when this file is loaded by path (importlib, refactor/snap.py).
+#   The path insert makes `chouette` importable when this file is loaded by path (importlib, refactor/snap.py).
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import sidereus.memo  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.config import GZIP_MIN, INSTANCE_ID, PORT, argv, viewer_origin
-from sidereus.warn import log_ts
-from sidereus.bus import ensure_bus, messages
-from sidereus.features import on as feature_on, register_threads, route_feature, start_threads
-from sidereus.ui_prefs import memory_only as ui_prefs_memory_only
-import sidereus.claude_roots  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.transcript  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.ident  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.live import _model_win, _win_ev, _win_load, _win_loop
-import sidereus.gitinfo  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.steps  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.agents  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.cards  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.usage  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.otel  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.projcost import _projcost_loop
-import sidereus.bgtasks  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.notes  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.parse  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.ext  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.sessions  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.timeline import _tl_warm
-from sidereus.failures import _fail_loop, _wdrop_load, _wsnap_load
-import sidereus.work  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.git_rail  # noqa: F401  (nothing used here; kept for import order — git_view.git_diff imports it lazily)
-import sidereus.git  # noqa: F401  (kept for import order)
-from sidereus.git import br_boot_warm_start
-from sidereus.file_hist import filehist_loop   # STAGE3 order: after git · file_owner, before history
-import sidereus.history  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.toolidx  # warm() is started below; kept in this import order
-import sidereus.toolinv  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.pipeline  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.hook_diag  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.quota  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.quota_loop import _quota_loop, _usage_loop
-import sidereus.agentcost  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.burn import _today_loop, _wkuse_loop, qburn_warm_start
-from sidereus.awake import _awake_loop
-import sidereus.saver  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.structure_scan  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.structure_snap  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.structure import STRUCT_PAGE_PATHS, _struct_warm_loop, struct_mark_act
-import sidereus.file_owner  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.pl_reqs import memory_only as pl_reqs_memory_only
-import sidereus.attention  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.review  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.retro  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.commit_link  # noqa: F401  (nothing used here; kept for import order)
-import sidereus.agent_brief  # noqa: F401  (nothing used here; kept for import order)
-from sidereus.page import BUILD_TIME, PAGE, PAGE_BUILD  # noqa: F401  (PAGE re-exported: tests read cs.PAGE)
-from sidereus.state import state  # noqa: F401  (re-exported: tests read cs.state)
-from sidereus.routes_post import _PostRoutes
-from sidereus.routes_get import _GetRoutes
+import chouette.memo  # noqa: F401  (nothing used here; kept for import order)
+from chouette.config import GZIP_MIN, INSTANCE_ID, PORT, argv, viewer_origin
+from chouette.warn import log_ts
+from chouette.bus import ensure_bus, messages
+from chouette.features import on as feature_on, register_threads, route_feature, start_threads
+from chouette.ui_prefs import memory_only as ui_prefs_memory_only
+import chouette.claude_roots  # noqa: F401  (nothing used here; kept for import order)
+import chouette.transcript  # noqa: F401  (nothing used here; kept for import order)
+import chouette.ident  # noqa: F401  (nothing used here; kept for import order)
+from chouette.live import _model_win, _win_ev, _win_load, _win_loop
+import chouette.gitinfo  # noqa: F401  (nothing used here; kept for import order)
+import chouette.steps  # noqa: F401  (nothing used here; kept for import order)
+import chouette.agents  # noqa: F401  (nothing used here; kept for import order)
+import chouette.cards  # noqa: F401  (nothing used here; kept for import order)
+import chouette.usage  # noqa: F401  (nothing used here; kept for import order)
+import chouette.otel  # noqa: F401  (nothing used here; kept for import order)
+from chouette.projcost import _projcost_loop
+import chouette.bgtasks  # noqa: F401  (nothing used here; kept for import order)
+import chouette.notes  # noqa: F401  (nothing used here; kept for import order)
+import chouette.parse  # noqa: F401  (nothing used here; kept for import order)
+import chouette.ext  # noqa: F401  (nothing used here; kept for import order)
+import chouette.sessions  # noqa: F401  (nothing used here; kept for import order)
+from chouette.timeline import _tl_warm
+from chouette.failures import _fail_loop, _wdrop_load, _wsnap_load
+import chouette.work  # noqa: F401  (nothing used here; kept for import order)
+import chouette.git_rail  # noqa: F401  (nothing used here; kept for import order — git_view.git_diff imports it lazily)
+import chouette.git  # noqa: F401  (kept for import order)
+from chouette.git import br_boot_warm_start
+from chouette.file_hist import filehist_loop   # STAGE3 order: after git · file_owner, before history
+import chouette.history  # noqa: F401  (nothing used here; kept for import order)
+import chouette.toolidx  # warm() is started below; kept in this import order
+import chouette.toolinv  # noqa: F401  (nothing used here; kept for import order)
+import chouette.pipeline  # noqa: F401  (nothing used here; kept for import order)
+import chouette.hook_diag  # noqa: F401  (nothing used here; kept for import order)
+import chouette.quota  # noqa: F401  (nothing used here; kept for import order)
+from chouette.quota_loop import _quota_loop, _usage_loop
+import chouette.agentcost  # noqa: F401  (nothing used here; kept for import order)
+from chouette.burn import _today_loop, _wkuse_loop, qburn_warm_start
+from chouette.awake import _awake_loop
+import chouette.saver  # noqa: F401  (nothing used here; kept for import order)
+import chouette.structure_scan  # noqa: F401  (nothing used here; kept for import order)
+import chouette.structure_snap  # noqa: F401  (nothing used here; kept for import order)
+from chouette.structure import STRUCT_PAGE_PATHS, _struct_warm_loop, struct_mark_act
+import chouette.file_owner  # noqa: F401  (nothing used here; kept for import order)
+from chouette.pl_reqs import memory_only as pl_reqs_memory_only
+import chouette.attention  # noqa: F401  (nothing used here; kept for import order)
+import chouette.review  # noqa: F401  (nothing used here; kept for import order)
+import chouette.retro  # noqa: F401  (nothing used here; kept for import order)
+import chouette.commit_link  # noqa: F401  (nothing used here; kept for import order)
+import chouette.agent_brief  # noqa: F401  (nothing used here; kept for import order)
+from chouette.page import BUILD_TIME, PAGE, PAGE_BUILD  # noqa: F401  (PAGE re-exported: tests read cs.PAGE)
+from chouette.state import state  # noqa: F401  (re-exported: tests read cs.state)
+from chouette.routes_post import _PostRoutes
+from chouette.routes_get import _GetRoutes
 
 
 class Handler(_GetRoutes, _PostRoutes, BaseHTTPRequestHandler):
-    # Route bodies and `_GET_ROUTES`/`_POST_ROUTES` come from the mixins (sidereus/routes_get.py, routes_post.py).
+    # Route bodies and `_GET_ROUTES`/`_POST_ROUTES` come from the mixins (chouette/routes_get.py, routes_post.py).
     protocol_version = "HTTP/1.1"
     # ⚠Per-socket-op timeout (slowloris: one thread per stalled connection). No route holds a connection open
     #   (no long-poll/SSE); an idle keep-alive socket is closed after 30s and the browser simply reconnects.
@@ -147,7 +147,7 @@ class Handler(_GetRoutes, _PostRoutes, BaseHTTPRequestHandler):
             self.send_header("Vary", "Accept-Encoding")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Sidereus-Instance", INSTANCE_ID)   # sidereus_cli: is the viewer on this port ours (same data dir)?
+            self.send_header("X-Chouette-Instance", INSTANCE_ID)   # chouette_cli: is the viewer on this port ours (same data dir)?
             self.send_header("X-Build-Time", BUILD_TIME)   # assembly time + PAGE_BUILD; changes only on restart
             self.end_headers()
             self.wfile.write(data)
@@ -213,7 +213,7 @@ class Handler(_GetRoutes, _PostRoutes, BaseHTTPRequestHandler):
             return default
 
     def _feature_off(self, path):
-        """404 `feature off` for a route claimed by a switched-off feature (sidereus/features.py) -> True if sent."""
+        """404 `feature off` for a route claimed by a switched-off feature (chouette/features.py) -> True if sent."""
         fid = route_feature(path)
         if fid is None or feature_on(fid):
             return False
@@ -270,8 +270,8 @@ class Handler(_GetRoutes, _PostRoutes, BaseHTTPRequestHandler):
 
 
 def main():
-    if "--demo" in argv:       # Synthetic world, no background threads, nothing real is read or written (sidereus/demo.py)
-        from sidereus import demo
+    if "--demo" in argv:       # Synthetic world, no background threads, nothing real is read or written (chouette/demo.py)
+        from chouette import demo
         ui_prefs_memory_only({"mbMainView": "ov"})   # in memory only; the demo opens on Overview like an empty real viewer
         pl_reqs_memory_only()    # run requests / stop markers too
         return demo.serve(Handler, PORT, PAGE_BUILD, "--no-open" not in argv)
@@ -293,13 +293,13 @@ def main():
         ("wkuse_loop", _wkuse_loop, "loop"),         # Weekly per-project tokens (measured 26s — separate thread)
         ("today_loop", _today_loop, "loop"),         # Today by hour (measured 0.75s — every minute)
         ("fail_loop", _fail_loop, "loop"),           # Failure event accumulation (first full scan 1.3GB=2.4s — done ahead)
-        ("filehist_loop", filehist_loop, "loop"),    # 7-day file edit history on disk (256 MB per pass, sidereus/file_hist.py)
+        ("filehist_loop", filehist_loop, "loop"),    # 7-day file edit history on disk (256 MB per pass, chouette/file_hist.py)
         ("awake_loop", _awake_loop, "loop"),         # Keep-awake while sessions are running
         ("struct_warm", _struct_warm_loop, "loop"),  # Structure treemap idle pre-warm (one at a time)
         ("tl_warm", _tl_warm, "loop"),               # Timeline cache pre-warm (one shot, see TL_WARM_DELAY_S)
-        ("toolidx_warm", sidereus.toolidx.warm, "loop"),   # Tool usage index + 30-day caches before the first Harness/Tools click
+        ("toolidx_warm", chouette.toolidx.warm, "loop"),   # Tool usage index + 30-day caches before the first Harness/Tools click
         ("qburn_warm_start", qburn_warm_start, "once"),       # /api/quota/burn: full body after the first live quota sample; light until then
-        ("br_boot_warm_start", br_boot_warm_start, "once"),   # Branch tab: rebuild keys requested before the restart (sidereus/git.py BR_WARM_FILE)
+        ("br_boot_warm_start", br_boot_warm_start, "once"),   # Branch tab: rebuild keys requested before the restart (chouette/git.py BR_WARM_FILE)
     ))
     start_threads()
     wm = ", ".join(f"{k.replace('claude-','')}={_model_win(k)[0]//1000}k({_model_win(k)[1]} sessions)" for k in sorted(_win_ev))

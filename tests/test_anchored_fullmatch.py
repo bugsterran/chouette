@@ -1,7 +1,7 @@
 """Anchored validators use fullmatch: `^...$` with match/search also accepts a value ending in "\\n".
 
 `$` matches before a trailing newline, so `RELAY_SID.match("abcdef12\\n")` passed and pl_reqs built `plstop/<sid>\\n.json`.
-The guard walks sidereus/*.py and the hook/script folders; the behaviour tests feed a trailing newline to the validators that guard paths or ids.
+The guard walks chouette/*.py and the hook/script folders; the behaviour tests feed a trailing newline to the validators that guard paths or ids.
 """
 import ast
 import importlib.util
@@ -11,9 +11,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-SRC = os.path.join(ROOT, "sidereus")
+SRC = os.path.join(ROOT, "chouette")
 # Not validators: findall with re.M, or used through .sub only.
 ALLOW = {("commit_link", "_OUT_RE"), ("transcript", "_LABEL_WRAP"), ("usage_index", "_MODEL_WRAP"),
          # leakscan: a match flags a possible secret; staying lenient flags more, which is the safe side.
@@ -67,15 +67,15 @@ def scan(trees, aliases=None):
     for mod, tree in trees.items():
         names, mods, loopvars = {}, dict(aliases or {}), {}
         for node in ast.walk(tree):
-            if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] == "sidereus":
+            if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] == "chouette":
                 for a in node.names:
-                    if node.module == "sidereus":
+                    if node.module == "chouette":
                         mods[a.asname or a.name] = a.name
                     else:
                         names[a.asname or a.name] = (node.module.split(".")[-1], a.name)
             elif isinstance(node, ast.Import):
                 mods.update((a.asname, a.name.split(".")[-1]) for a in node.names
-                            if a.asname and a.name.startswith("sidereus."))
+                            if a.asname and a.name.startswith("chouette."))
             gens = [node] if isinstance(node, ast.For) else getattr(node, "generators", None) or []
             for g in gens:
                 it = g.iter.func.value if isinstance(g.iter, ast.Call) and isinstance(g.iter.func, ast.Attribute) else g.iter
@@ -113,7 +113,7 @@ def _trees(files):
 
 
 class Guard(unittest.TestCase):
-    def test_no_anchored_match_in_sidereus(self):
+    def test_no_anchored_match_in_chouette(self):
         files = {}
         for fn in sorted(os.listdir(SRC)):
             if fn.endswith(".py"):
@@ -122,10 +122,10 @@ class Guard(unittest.TestCase):
         hits = scan(_trees(files))
         self.assertEqual(hits, [], "anchored ^...$ applied with match/search; use fullmatch:\n" + "\n".join(hits))
 
-    def test_no_anchored_match_outside_sidereus(self):
-        # Hook stdin session ids become MARK_DIR/<sid>.json paths, same hole as the sidereus/ validators.
+    def test_no_anchored_match_outside_chouette(self):
+        # Hook stdin session ids become MARK_DIR/<sid>.json paths, same hole as the chouette/ validators.
         # plugin/hooks/ is built from hooks/ by scripts/build_plugin.py, so the source folder covers it.
-        # Same folder list as the py_compile gate in scripts/check.sh (sidereus/ has its own test above).
+        # Same folder list as the py_compile gate in scripts/check.sh (chouette/ has its own test above).
         subs = [".", "mcp", "hooks", "scripts", "ext-hooks"]
         pdir = os.path.join(ROOT, "plugins")
         subs += sorted(os.path.join("plugins", p, "scripts") for p in os.listdir(pdir)
@@ -147,7 +147,7 @@ class Guard(unittest.TestCase):
                  "L = ((re.compile(r'^t_(.+)$'), 1),)\n"
                  "def f(s):\n    X.match(s); X.search(s); X.fullmatch(s); Y.match(s); Z.match(s)\n"
                  "    re.match(r'^b$', s); re.search(r'^b', s)\n    for rx, _ in L:\n        rx.match(s)\n",
-            "b": "from sidereus.a import X as Q\nfrom sidereus import a\ndef g(s):\n    Q.match(s); a.X.search(s)\n",
+            "b": "from chouette.a import X as Q\nfrom chouette import a\ndef g(s):\n    Q.match(s); a.X.search(s)\n",
         }))
         self.assertEqual(hits, ["a.py:7 X.match", "a.py:7 X.search", "a.py:8 inline re.match",
                                 "a.py:10 rx.match", "b.py:4 X.match", "b.py:4 X.search"])
@@ -164,7 +164,7 @@ class TrailingNewline(unittest.TestCase):
         self.addCleanup(p.stop)
 
     def test_pl_reqs_check_refuses_sid(self):
-        pq = sidereus("pl_reqs")
+        pq = chouette("pl_reqs")
         self.patch(pq, "PLSTOP_DIR", os.path.join(self.tmp, "plstop"))
         req = {"relay": True, "to": "alice"}
         plreq = {"kind": "req", "pipeline": "arch-map", "repo": "/tmp/repo"}  # nosec B108 -- never touched
@@ -174,7 +174,7 @@ class TrailingNewline(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "plstop")))   # no `<sid>\n.json` written
 
     def test_bus_dm_send_refuses_relay_sid(self):
-        bus = sidereus("bus")
+        bus = chouette("bus")
         self.patch(bus, "BUS", os.path.join(self.tmp, "bus.jsonl"))
         self.patch(bus, "_load", lambda name, d: {"/p/a": "alice"} if name == "identity.json" else d)
         out = bus.dm_send({"to": "alice", "body": "x", "relay": True, "sid": NL_SID}, "viewer-me")
@@ -184,7 +184,7 @@ class TrailingNewline(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "bus.jsonl")))
 
     def test_work_sid_path_refuses_sid(self):
-        work = sidereus("work")
+        work = chouette("work")
         fp = os.path.join(self.tmp, "t.jsonl")
         open(fp, "w", encoding="utf-8").close()
         self.patch(work, "_sid_transcript", lambda sid: fp)
@@ -194,17 +194,17 @@ class TrailingNewline(unittest.TestCase):
         self.assertEqual(work._sid_path("/p", NL_SID[:-1]), fp)
 
     def test_prefs_features_rejects_key(self):
-        prefs = sidereus("prefs")
+        prefs = chouette("prefs")
         with self.assertRaises(ValueError):
             prefs._v_features({"a\n": True})
         self.assertEqual(prefs._v_features({"a": True}), {"a": True})
 
     def test_todo_agent_refuses_sid(self):
-        todo = sidereus("todo")
+        todo = chouette("todo")
         self.assertEqual(todo.agent({"action": "list", "sid": NL_SID}), (400, {"ok": False, "err": "bad sid"}))
 
     def test_git_view_commit_refuses_sha(self):
-        gv = sidereus("git_view")
+        gv = chouette("git_view")
         self.patch(gv, "_branch_ok", lambda cwd: True)
         self.patch(gv, "_git_run", lambda *a, **k: self.fail("git must not run"))
         self.assertEqual(gv.git_commit(self.tmp, "abc1234\n"), (400, {"ok": False, "err": "sha must be 4-40 hex chars"}))

@@ -1,10 +1,10 @@
 """One-shot `claude <subcommand>` processes are not sessions (no free live path slot); session forms still count."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ident = sidereus("ident")
-lp = sidereus("live_probe")
+ident = chouette("ident")
+lp = chouette("live_probe")
 
 EXE = "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe"
 SID = "5a49e0bd-4bba-4d70-ac6a-fbcb75395c75"

@@ -2,9 +2,9 @@
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-notes = sidereus("notes")
+notes = chouette("notes")
 
 EXIT = "<command-name>/exit</command-name> <command-message>exit</command-message> <command-args></command-args>"
 

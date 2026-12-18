@@ -6,8 +6,8 @@ import unittest
 
 from tests import _load
 
-u = _load.sidereus("usage")
-bs = _load.sidereus("burn_scan")
+u = _load.chouette("usage")
+bs = _load.chouette("burn_scan")
 
 
 class UsageNo5hDenominator(unittest.TestCase):
@@ -41,7 +41,7 @@ class BurnScanNoLimit(unittest.TestCase):
 class CalibrateNeverWritesAnchor(unittest.TestCase):
     # ⚠usage-anchor.json is hand-maintained; a revived _quota_calibrate would overwrite blockLimitTokens.
     def test_fresh_quota_writes_nothing(self):
-        ql = _load.sidereus("quota_loop")
+        ql = _load.chouette("quota_loop")
         names = ("quota", "usage", "_anchors", "_atomic_write")
         saved = {k: getattr(ql, k) for k in names}
         writes = []

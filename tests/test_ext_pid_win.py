@@ -6,15 +6,15 @@ import time
 import unittest
 from unittest import mock
 
-import tests._load  # noqa: F401  (sets SIDEREUS_HOOK_NO_PID before the hook runs)
-from tests._load import sidereus
+import tests._load  # noqa: F401  (sets CHOUETTE_HOOK_NO_PID before the hook runs)
+from tests._load import chouette
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("ext_hook_win", os.path.join(ROOT, "ext-hooks", "ext_hook.py"))
 hook = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(hook)
-config = sidereus("config")
-st = sidereus("ext_store")
+config = chouette("config")
+st = chouette("ext_store")
 
 EPOCH = 1793530800                                   # fixed instant, never the clock
 FT = EPOCH * 10000000 + 116444736000000000           # same instant as a FILETIME
@@ -88,7 +88,7 @@ class HookWin(unittest.TestCase):
     def setUp(self):
         for p in (mock.patch.object(hook, "IS_WIN", True, create=True),
                   mock.patch.object(hook.os, "getppid", lambda: 300),
-                  mock.patch.dict(os.environ, {"SIDEREUS_HOOK_NO_PID": ""}),
+                  mock.patch.dict(os.environ, {"CHOUETTE_HOOK_NO_PID": ""}),
                   mock.patch.object(hook, "_ps", lambda pid: self.fail("ps must not run on Windows"))):
             p.start()
             self.addCleanup(p.stop)
@@ -128,7 +128,7 @@ class HookWin(unittest.TestCase):
         for e in (EPOCH, EPOCH + 86400 * 9 + 3661, 0):
             self.assertEqual(hook._lstart_fmt(e), config.lstart_fmt(e))
         # ext_presence._start_ts parses the same text back to the instant
-        self.assertEqual(sidereus("ext_presence")._start_ts(config.lstart_fmt(EPOCH)), EPOCH)
+        self.assertEqual(chouette("ext_presence")._start_ts(config.lstart_fmt(EPOCH)), EPOCH)
 
 
 class HookPosixDaemon(unittest.TestCase):
@@ -137,7 +137,7 @@ class HookPosixDaemon(unittest.TestCase):
         self.args = {}
         for p in (mock.patch.object(hook, "IS_WIN", False),
                   mock.patch.object(hook.os, "getppid", lambda: 100),
-                  mock.patch.dict(os.environ, {"SIDEREUS_HOOK_NO_PID": ""}),
+                  mock.patch.dict(os.environ, {"CHOUETTE_HOOK_NO_PID": ""}),
                   mock.patch.object(hook, "_ps", tree.get),
                   mock.patch.object(hook, "_ps_args", lambda pid: self.args.get(pid, ""), create=True)):
             p.start()

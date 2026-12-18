@@ -13,8 +13,8 @@ T0 = 1.7e9
 
 class PrimaryOwned(unittest.TestCase):
     def setUp(self):
-        self.cr = _load.sidereus("claude_roots")
-        self.home = tempfile.mkdtemp(prefix="sidereus-tokprim-")
+        self.cr = _load.chouette("claude_roots")
+        self.home = tempfile.mkdtemp(prefix="chouette-tokprim-")
         self.addCleanup(shutil.rmtree, self.home, True)
         self.prim = os.path.join(self.home, ".claude")
         self.pp = os.path.join(self.prim, "projects")
@@ -59,9 +59,9 @@ class PrimaryOwned(unittest.TestCase):
 class TokSums(unittest.TestCase):
     """`_tok_events` (cur.used_local / wk used sum it) and `_tok_scan` keep only the primary's sessions."""
     def setUp(self):
-        self.tl = _load.sidereus("timeline")
-        self.h = _load.sidereus("burn_hist")
-        self.d = tempfile.mkdtemp(prefix="sidereus-tokprim-")
+        self.tl = _load.chouette("timeline")
+        self.h = _load.chouette("burn_hist")
+        self.d = tempfile.mkdtemp(prefix="chouette-tokprim-")
         self.addCleanup(shutil.rmtree, self.d, True)
         os.makedirs(os.path.join(self.d, "p"))
         self.files = {}

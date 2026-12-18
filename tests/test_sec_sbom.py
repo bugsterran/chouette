@@ -1,4 +1,4 @@
-"""sidereus/sec_sbom.py (syft SBOM + grype SCA): plans, SBOM checks, the grype parser (fixture JSON in grype 0.121
+"""chouette/sec_sbom.py (syft SBOM + grype SCA): plans, SBOM checks, the grype parser (fixture JSON in grype 0.121
 `-o json --by-cve` shape), the judge, the checks-file summary and one runner run with both tools stubbed
 (no live tool, clock or network)."""
 import importlib.util
@@ -10,12 +10,12 @@ import unittest
 from unittest import mock
 
 from tests._fs import assert_mode
-from tests._load import sidereus, ROOT
+from tests._load import chouette, ROOT
 
-SB = sidereus("sec_sbom")
-SC = sidereus("sec_checks")
-AC = sidereus("arch_checks")
-AV = sidereus("arch_verify")
+SB = chouette("sec_sbom")
+SC = chouette("sec_checks")
+AC = chouette("arch_checks")
+AV = chouette("arch_verify")
 LEAK = ("PLANTED-DESCRIPTION", "https://planted.example/advisory", "PLANTED-MATCHER", "pkg:pypi/planted")
 HEAD = "b" * 40
 
@@ -50,8 +50,8 @@ MVN = [("library", "spring-web", "UNKNOWN", "/pom.xml", "pkg:maven/org.springfra
 
 class Tmp(unittest.TestCase):
     def setUp(self):
-        self.repo = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-sbom-"))
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-sbom-tmp-"))
+        self.repo = os.path.realpath(tempfile.mkdtemp(prefix="chouette-sbom-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-sbom-tmp-"))
         self.addCleanup(shutil.rmtree, self.repo, True)
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
@@ -378,7 +378,7 @@ class Run(Tmp):
 
     def setUp(self):
         super().setUp()
-        self.store = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-sbom-store-"))
+        self.store = os.path.realpath(tempfile.mkdtemp(prefix="chouette-sbom-store-"))
         self.addCleanup(shutil.rmtree, self.store, True)
         self.w("requirements.txt", "requests==2.19.0\n")
 
@@ -442,7 +442,7 @@ class Run(Tmp):
 
     def test_no_tests_copy_not_read(self):
         cli = self.cli()
-        code = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-sbom-code-"))
+        code = os.path.realpath(tempfile.mkdtemp(prefix="chouette-sbom-code-"))
         self.addCleanup(shutil.rmtree, code, True)
         with mock.patch.object(cli, "_which", lambda n: "/bin/" + n if n in SB.IDS else None):
             ps = [p for p in cli._plans(self.repo, True, None, False, code, ("k", HEAD)) if p["id"] == "syft"]

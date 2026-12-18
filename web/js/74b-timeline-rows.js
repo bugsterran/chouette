@@ -356,7 +356,7 @@ function tlWireCtl(apFo){
   if(ro){
     // ⚠paintTl rewrites the toolbar, so keyboard focus is put back on the new select.
     ro.onchange = () => { const f = document.activeElement === ro;
-      tlRunOnly = ro.value === '1'; lsSet('sidereus.tlrun', tlRunOnly ? '1' : '0'); paintTl();
+      tlRunOnly = ro.value === '1'; lsSet('chouette.tlrun', tlRunOnly ? '1' : '0'); paintTl();
       const n = f && document.getElementById('tlro'); if(n) n.focus({preventScroll: true}); };
   }
 }

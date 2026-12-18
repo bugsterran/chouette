@@ -1,10 +1,10 @@
 // ── Branch tab «Board» (review queue + board) ─────────────────────────────
-// Toolbar toggle «Work units | Board» (sidereus.brboard). The board groups every live session into 5 columns by priority:
+// Toolbar toggle «Work units | Board» (chouette.brboard). The board groups every live session into 5 columns by priority:
 //   «Blocked» > «Running» > «Review» > «Done» > «Waiting»; ended sessions not in the review queue are hidden and counted.
 // ⛔Metadata only (AGENTS.md rule 1): name · branch · model · sid8 · targ (Agent description) · age · ctx % · file counts.
 // ⚠Relays go through s2's rvRelay (preview + confirm, /api/dm) — the board never sends, runs git or kills anything itself.
 let brBoardOn = false, brBdMenu = '', brBdHidden = 0, brBdLast = null;   // brBdLast = model of the last paint (brBdFind)
-try { brBoardOn = UIS.getItem('sidereus.brboard') === '1'; } catch(e){ softErr('brboard-read', e); }
+try { brBoardOn = UIS.getItem('chouette.brboard') === '1'; } catch(e){ softErr('brboard-read', e); }
 const BD_COLS = [['blk', 'Blocked'], ['run', 'Running'], ['rv', 'Review'], ['ok', 'Done'], ['idle', 'Waiting']];
 const BD_EMPTY = { blk: 'Nothing blocked', run: 'Nothing running', rv: 'Nothing to review', ok: 'No reviewed changes', idle: 'No idle sessions' };
 // Attention signals that put a card in «Blocked» (17-attention.js sig k).
@@ -12,7 +12,7 @@ const BD_BLOCK = new Set(['blocked', 'ask', 'abort', 'conflict', 'loop', 'stall'
 // Relay kinds come from 88c RV_KINDS (single source). ⚠A function, not a const: 88c runs after this file (TDZ).
 function bdRelay(){ return Object.entries(RV_KINDS); }
 const BD_PRIMARY = { blk: 'go', run: 'stop', rv: 'fix', ok: 'commit', idle: 'go' };
-function brBoardSave(){ try { UIS.setItem('sidereus.brboard', brBoardOn ? '1' : '0'); } catch(e){ softErr('brboard-save', e); } }
+function brBoardSave(){ try { UIS.setItem('chouette.brboard', brBoardOn ? '1' : '0'); } catch(e){ softErr('brboard-save', e); } }
 // Open (true) / leave (false) the board; also used by the «Review N» chip from other tabs.
 function brBoard(open){
   brBoardOn = open !== false; brBdMenu = ''; brBoardSave();

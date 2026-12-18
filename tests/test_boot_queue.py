@@ -1,4 +1,4 @@
-"""sidereus/boot_queue.py: boot warm-ups run one at a time (R1) and each completion is observable (R4).
+"""chouette/boot_queue.py: boot warm-ups run one at a time (R1) and each completion is observable (R4).
 
 The module clock (_now), log (_log) and feature check (_thread_on) are patched; state is a fresh _BQ per test.
 """
@@ -6,9 +6,9 @@ import threading
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bq = sidereus("boot_queue")
+bq = chouette("boot_queue")
 
 
 class _Clock:

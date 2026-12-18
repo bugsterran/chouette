@@ -6,15 +6,15 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
 load()
-sv = sidereus("saver")
+sv = chouette("saver")
 
 
 class SaverViews(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-svviews-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-svviews-")
         self.accts = [{"dir": os.path.join(self.tmp, "a"), "label": "personal", "primary": True},
                       {"dir": os.path.join(self.tmp, "b"), "label": "work", "primary": False},
                       {"dir": os.path.join(self.tmp, "c"), "label": "side", "primary": False}]

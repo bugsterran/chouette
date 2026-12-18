@@ -23,8 +23,8 @@ PY_FUNC_CAP = 130
 # Outside STAGE3's import order: loaded lazily by main() under --demo only.
 LAZY_ONLY = {"demo", "demo_data", "demo_git", "demo_rel", "demo_retro", "demo_tools", "demo_http"}
 # The only places allowed to build a ["git", ...] argv.
-GIT_ARGV_OWNERS = {("sidereus/gitinfo.py", "git_argv"), ("sidereus/gitinfo.py", "_git_run"),
-                   ("sidereus/gitinfo.py", "_git_run_capped"), ("sidereus/gitinfo.py", "_git_version"),
+GIT_ARGV_OWNERS = {("chouette/gitinfo.py", "git_argv"), ("chouette/gitinfo.py", "_git_run"),
+                   ("chouette/gitinfo.py", "_git_run_capped"), ("chouette/gitinfo.py", "_git_version"),
                    # plugin ships hooks/ only, so the hook cannot import gitinfo; its opts are pinned equal to GIT_SAFE_OPTS in test_ev_hook
                    ("hooks/ev_hook.py", "git_status"), ("hooks/pl_flow.py", "_head")}
 # Work-popup files: the one place message bodies may be rendered (AGENTS.md rule 1 exception).
@@ -41,14 +41,14 @@ def _read(p):
         return f.read()
 
 
-def _sidereus_files():
-    return sorted(p for p in glob.glob(os.path.join(ROOT, "sidereus", "*.py"))
+def _chouette_files():
+    return sorted(p for p in glob.glob(os.path.join(ROOT, "chouette", "*.py"))
                   if os.path.basename(p) not in ("__init__.py", "__main__.py"))
 
 
 def _server_py():
-    """Server-side python outside tests: sidereus/, chat_server.py, mcp/, hooks/."""
-    out = _sidereus_files() + [os.path.join(ROOT, "chat_server.py")]
+    """Server-side python outside tests: chouette/, chat_server.py, mcp/, hooks/."""
+    out = _chouette_files() + [os.path.join(ROOT, "chat_server.py")]
     for d in ("mcp", "hooks"):
         out += sorted(glob.glob(os.path.join(ROOT, d, "*.py")))
     return out
@@ -76,33 +76,33 @@ def stage3_order():
     return [w.strip() for w in " ".join(lines).split("·") if w.strip()]
 
 
-def _sidereus_targets(node):
-    """sidereus module names an import node pulls in."""
+def _chouette_targets(node):
+    """chouette module names an import node pulls in."""
     out = []
     if isinstance(node, ast.Import):
         for a in node.names:
-            if a.name.startswith("sidereus."):
+            if a.name.startswith("chouette."):
                 out.append(a.name.split(".")[1])
     elif isinstance(node, ast.ImportFrom):
         mod = node.module or ""
-        if node.level == 1 or mod == "sidereus":
+        if node.level == 1 or mod == "chouette":
             if mod and node.level == 1:
                 out.append(mod.split(".")[0])
             else:
                 out += [a.name for a in node.names]
-        elif mod.startswith("sidereus."):
+        elif mod.startswith("chouette."):
             out.append(mod.split(".")[1])
     return out
 
 
 def _imports(p):
-    """(top-level sidereus imports, lazy [(func, mod)] imports) of one file."""
+    """(top-level chouette imports, lazy [(func, mod)] imports) of one file."""
     top, lazy = set(), []
 
     def walk(node, fn):
         for ch in ast.iter_child_nodes(node):
             if isinstance(ch, (ast.Import, ast.ImportFrom)):
-                for t in _sidereus_targets(ch):
+                for t in _chouette_targets(ch):
                     (lazy.append((fn, t)) if fn else top.add(t))
             elif isinstance(ch, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
                 walk(ch, getattr(ch, "name", "<lambda>") if fn is None else fn)
@@ -116,7 +116,7 @@ def layering():
     order = stage3_order()
     idx = {m: i for i, m in enumerate(order)}
     viol, lazy_up = [], []
-    for p in _sidereus_files():
+    for p in _chouette_files():
         me = os.path.basename(p)[:-3]
         top, lazy = _imports(p)
         for t in sorted(top):
@@ -142,7 +142,7 @@ def _mod_aliases(tree):
                 names.add(a.asname or a.name.split(".")[0])
         elif isinstance(n, ast.ImportFrom):
             src = n.module or ""
-            if n.level == 1 or src == "sidereus":
+            if n.level == 1 or src == "chouette":
                 for a in n.names:
                     names.add(a.asname or a.name)
     return names
@@ -248,7 +248,7 @@ _JS_EMPTY_CATCH = re.compile(r"\bcatch\s*(?:\(\s*[\w$]*\s*\))?\s*\{\s*\}")
 
 def silent_py():
     out = {}
-    for p in _sidereus_files():
+    for p in _chouette_files():
         n = sum(1 for h in ast.walk(_tree(p)) if isinstance(h, ast.ExceptHandler)
                 and len(h.body) == 1 and isinstance(h.body[0], ast.Pass))
         if n:
@@ -466,7 +466,7 @@ def feature_couplings():
     man = manifests()
     owner = {mod: fid for fid, m in man.items() for mod in m.get("modules", [])}
     out = set()
-    for p in _sidereus_files():
+    for p in _chouette_files():
         me = os.path.basename(p)[:-3]
         if me in FEATURE_WIRING:
             continue
@@ -487,7 +487,7 @@ def collect():
         "layering": viol,
         "lazy_upward_imports": lazy,
         "ownership": ownership(),
-        "py_file_lines": {_rel(p): _nlines(p) for p in _sidereus_files() if _nlines(p) > PY_FILE_CAP},
+        "py_file_lines": {_rel(p): _nlines(p) for p in _chouette_files() if _nlines(p) > PY_FILE_CAP},
         "js_file_lines": {_rel(p): _nlines(p) for p in _js_files() if _nlines(p) > JS_FILE_CAP},
         "py_func_lines": long_functions(),
         "safety": [re.sub(r":\d+ ", " ", v) for v in safety()],
@@ -530,8 +530,8 @@ class Arch(unittest.TestCase):
     def test_modules_registered_and_counted(self):
         order = stage3_order()
         self.assertEqual(len(order), len(set(order)), "duplicate module in STAGE3 order")
-        real = {os.path.basename(p)[:-3] for p in _sidereus_files()}
-        self.assertEqual(sorted(real - set(order) - LAZY_ONLY), [], "sidereus module missing from refactor/STAGE3.md order")
+        real = {os.path.basename(p)[:-3] for p in _chouette_files()}
+        self.assertEqual(sorted(real - set(order) - LAZY_ONLY), [], "chouette module missing from refactor/STAGE3.md order")
         self.assertEqual(sorted(set(order) - real), [], "STAGE3 order names a module that does not exist")
         st = re.search(r"(\d+) modules total", _read(os.path.join(ROOT, "refactor", "STAGE3.md")))
         ag = re.search(r"\((\d+) modules", _read(os.path.join(ROOT, "AGENTS.md")))
@@ -544,20 +544,20 @@ class Arch(unittest.TestCase):
         seq = []
         for node in _tree(os.path.join(ROOT, "chat_server.py")).body:
             if isinstance(node, (ast.Import, ast.ImportFrom)):
-                seq += [t for t in _sidereus_targets(node) if t in idx]
+                seq += [t for t in _chouette_targets(node) if t in idx]
         late, hi = [], -1
         for t in seq:
             if idx[t] < hi:
                 late.append(t)
             hi = max(hi, idx[t])
-        self._list_rule("chat_server_order", late, "chat_server.py imports these sidereus modules after a later one")
+        self._list_rule("chat_server_order", late, "chat_server.py imports these chouette modules after a later one")
 
     def test_global_ownership(self):
         self._list_rule("ownership", ownership(), "assignment to another module's global — fix it in the owner module")
 
     def test_size_caps(self):
-        self._count_rule("py_file_lines", {_rel(p): _nlines(p) for p in _sidereus_files()}, PY_FILE_CAP,
-                         "sidereus/*.py over %d lines — split it" % PY_FILE_CAP)
+        self._count_rule("py_file_lines", {_rel(p): _nlines(p) for p in _chouette_files()}, PY_FILE_CAP,
+                         "chouette/*.py over %d lines — split it" % PY_FILE_CAP)
         self._count_rule("js_file_lines", {_rel(p): _nlines(p) for p in _js_files()}, JS_FILE_CAP,
                          "web/js/*.js over %d lines — split it at a top-level statement" % JS_FILE_CAP)
         self._count_rule("py_func_lines", long_functions(), PY_FUNC_CAP,
@@ -591,7 +591,7 @@ class Arch(unittest.TestCase):
 
     def test_feature_manifests(self):
         man, order = manifests(), set(stage3_order()) | LAZY_ONLY
-        routes_src = _read(os.path.join(ROOT, "sidereus", "routes_get.py")) + _read(os.path.join(ROOT, "sidereus", "routes_post.py"))
+        routes_src = _read(os.path.join(ROOT, "chouette", "routes_get.py")) + _read(os.path.join(ROOT, "chouette", "routes_post.py"))
         claims = {}
         for fid, m in man.items():
             self.assertEqual(sorted(set(m["modules"]) - order), [], "%s: manifest module not in STAGE3" % fid)
@@ -627,7 +627,7 @@ class Arch(unittest.TestCase):
         # semgrep insecure-hash-algorithm) and --fast never runs those scanners, so the rule lives here.
         # semgrep's sha1 rule ignores the flag, so sha1 also needs a nosemgrep line right above the call.
         bad = []
-        for path in [os.path.join(ROOT, "chat_server.py")] + sorted(glob.glob(os.path.join(ROOT, "sidereus", "*.py"))):
+        for path in [os.path.join(ROOT, "chat_server.py")] + sorted(glob.glob(os.path.join(ROOT, "chouette", "*.py"))):
             src = _read(path)
             lines = src.split("\n")    # not splitlines(): it also splits on U+2028/\x1c.. and shifts AST line numbers
             for node in ast.walk(ast.parse(src, path)):

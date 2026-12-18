@@ -1,4 +1,4 @@
-"""Tools list rows of other CLIs (web/js/47-tools.js tvwRow + sidereus/demo_tools.py): CLI logo in the Scope cell only on a
+"""Tools list rows of other CLIs (web/js/47-tools.js tvwRow + chouette/demo_tools.py): CLI logo in the Scope cell only on a
 mixed list, a blank Uses cell with a reason for rows whose uses are not counted, demo pi/cx/gm rows read-only and masked.
 
 ⚠uses null means «not counted», not zero: printing «—» or 0 read as «never used»."""
@@ -7,7 +7,7 @@ import re
 import subprocess
 import unittest
 
-from tests._load import js_all, js_fn, sidereus
+from tests._load import js_all, js_fn, chouette
 from tests._node import node_e
 
 _STUBS = ("const T = s => s; const U = n => String(n); const fmtTok = n => String(n); const stamp = s => String(s);"
@@ -63,7 +63,7 @@ class ToolsExtJs(unittest.TestCase):
         self.assertEqual(_uses_cell(hs[0]), "<td class=brv>—</td>")
 
     def test_demo_rows_other_clis(self):
-        dt = sidereus("demo_tools")
+        dt = chouette("demo_tools")
         code, d = dt._demo_tools(1e9, "/api/tools", "")
         self.assertEqual((code, d["ok"]), (200, True))
         ext = {r["plat"]: r for r in d["items"] if "plat" in r}

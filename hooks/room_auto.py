@@ -23,7 +23,7 @@ import time
 import tempfile
 
 _UP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if not os.path.isfile(os.path.join(_UP, "mailbox_config.py")):   # pipx/uv: sidereus/_bundle/hooks -> site-packages
+if not os.path.isfile(os.path.join(_UP, "mailbox_config.py")):   # pipx/uv: chouette/_bundle/hooks -> site-packages
     _UP = os.path.dirname(os.path.dirname(_UP))
 sys.path.insert(0, _UP)
 import mailbox_config  # noqa: E402

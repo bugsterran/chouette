@@ -7,12 +7,12 @@ import time
 import unittest
 from datetime import datetime, timezone
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-usage = sidereus("usage")
-burn = sidereus("burn")
-gm = sidereus("plat_gemini")
+ext = chouette("ext")
+usage = chouette("usage")
+burn = chouette("burn")
+gm = chouette("plat_gemini")
 
 
 def _iso(t):
@@ -122,8 +122,8 @@ class ExtTok(unittest.TestCase):
             self.assertEqual(json.dumps(usage._usage, sort_keys=True, default=str), before)
         finally:
             usage._usage_add, burn.quota_burn = saved
-        src = "".join(open(m.__file__, encoding="utf-8").read() for m in (ext, sidereus("ext_store")))
-        for mod in ("sidereus.usage", "sidereus.burn", "sidereus.quota"):
+        src = "".join(open(m.__file__, encoding="utf-8").read() for m in (ext, chouette("ext_store")))
+        for mod in ("chouette.usage", "chouette.burn", "chouette.quota"):
             self.assertNotIn(mod, src)
 
     # ── cost estimate ──

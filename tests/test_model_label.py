@@ -1,10 +1,10 @@
 """Model label keeps family + full version; drops claude- prefix, [tags], provider wrappers and dates."""
 import unittest
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
 load()
-T = sidereus("transcript")
+T = chouette("transcript")
 
 
 class ModelLabel(unittest.TestCase):

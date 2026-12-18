@@ -68,7 +68,7 @@ class HarnessHookCost(unittest.TestCase):
         self.assertNotIn("<b>", h)
 
     def test_demo_rows(self):
-        from sidereus import demo
+        from chouette import demo
         d = demo._demo_harness(1e9, "/api/harness")[1]
         hooks = {h["cmd"]: h for e in d["events"] for h in e["hooks"]}
         self.assertEqual(hooks["load-context.py"]["cost"], {"runs": 220, "avg": 1450, "blk": 0, "out": 220, "k": 2})

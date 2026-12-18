@@ -2,10 +2,10 @@
 import subprocess
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-q = sidereus("quota")
-qf = sidereus("quota_fetch")
+q = chouette("quota")
+qf = chouette("quota_fetch")
 
 
 class _R:

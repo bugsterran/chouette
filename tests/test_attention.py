@@ -1,4 +1,4 @@
-"""Deterministic tests for sidereus/attention.py and sidereus/parse.py:_tail_rep.
+"""Deterministic tests for chouette/attention.py and chouette/parse.py:_tail_rep.
 
 No live data is read: `read`/`read_ids` are always passed so cards_read() never touches disk, and
 failures._FAIL_EV/_FAIL_LOCK are swapped for private objects per test.
@@ -11,12 +11,12 @@ from unittest import mock
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import sidereus
+from tests._load import chouette
 
-att = sidereus("attention")
-fl = sidereus("failures")
-parse = sidereus("parse")
-cards = sidereus("cards")
+att = chouette("attention")
+fl = chouette("failures")
+parse = chouette("parse")
+cards = chouette("cards")
 
 ROW_KEYS = {"sid", "cwd", "project", "branch", "score", "why", "since", "sigs"}
 SIG_KEYS = {"k", "why", "pts", "since", "v"}
@@ -353,7 +353,7 @@ class TestCards(Base):
     def test_bgdone_keys_round_trip_through_mark_cards_read(self):
         # The row's «Seen» posts sig.keys to /api/cards/read -> mark_cards_read; the next attention() has no bgdone.
         import os, tempfile
-        cards_mod = sidereus("cards")
+        cards_mod = chouette("cards")
         now = NOW
         a1, a2 = iso(now - 100), iso(now - 50)
         cards = [{"kind": "agent", "cwd": "/w/p", "at": a1, "project": "p"},
@@ -602,7 +602,7 @@ class TestExtAskCap(Base):
 
     def setUp(self):
         super().setUp()
-        ext = self.ext = sidereus("ext")
+        ext = self.ext = chouette("ext")
         names = ("_ext", "ext_gone_check", "_ext_prune_locked", "ext_tok_refresh", "ext_tok")
         self._saved = {n: getattr(ext, n) for n in names}
         self._eclk = _clock.frozen(ext)
@@ -669,7 +669,7 @@ class TestClaudePendingAge(Base):
         self.assertEqual(self.kinds(sess("d", state="done", age=60)), [])
 
     def test_unknown_liveness_keeps_ask(self):
-        notes = sidereus("notes")
+        notes = chouette("notes")
         self.assertEqual(notes._sess_state("/w/p", "text", None, asking=True), "ask")
         self.assertEqual(notes._sess_state("/w/p", "tool", None, ask_tool=True), "ask")
         self.assertEqual(notes._sess_state("/w/p", "text", None), "unknown")

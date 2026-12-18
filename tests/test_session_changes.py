@@ -1,4 +1,4 @@
-"""sidereus/session_changes.py + file_hist.sid_files/last_sid + git_view.git_diff `path` (Overview «Changes» pane, R1-R4).
+"""chouette/session_changes.py + file_hist.sid_files/last_sid + git_view.git_diff `path` (Overview «Changes» pane, R1-R4).
 
 No live data: the repo is a temp dir, git (`session_changes._git_run`, `git_view._git_run`), the visible row
 (`_row_of`/`_roots`), the session start and the file-history store (`file_hist._FH`) are faked; `now` is passed in.
@@ -13,13 +13,13 @@ from unittest import mock
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-sc = sidereus("session_changes")
-fh = sidereus("file_hist")
-gv = sidereus("git_view")
-gi = sidereus("gitinfo")
+sc = chouette("session_changes")
+fh = chouette("file_hist")
+gv = chouette("git_view")
+gi = chouette("gitinfo")
 
 SID = "11111111-aaaa-bbbb-cccc-000000000001"
 SID2 = "22222222-aaaa-bbbb-cccc-000000000002"
@@ -138,7 +138,7 @@ class SidFiles(Base):
         self.assertFalse(partial)
 
     def test_r3_todo_sid_labels_read_only_newest(self):
-        td = sidereus("todo")
+        td = chouette("todo")
         led = os.path.join(self.tmp, "todo")
         self._p(td, "LEDGER_DIR", led)
         store = {"v": 2, "repo": self.repo, "seq": 3, "items": [
@@ -518,9 +518,9 @@ class Groups(Base):
 class Demo(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.demo = sidereus("demo")
-        cls.dh = sidereus("demo_http")
-        cls.dd = sidereus("demo_data")
+        cls.demo = chouette("demo")
+        cls.dh = chouette("demo_http")
+        cls.dd = chouette("demo_data")
         a = 1_790_000_000
         cls.w = cls.demo.World(anchor=a, page_build="abc123def456", now=a)
 

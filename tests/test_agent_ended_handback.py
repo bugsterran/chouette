@@ -5,10 +5,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ag = sidereus("agents")
+ag = chouette("agents")
 
 
 def _rec(kind, content):
@@ -17,7 +17,7 @@ def _rec(kind, content):
 
 class HandbackEnded(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-agend-")
+        self.d = tempfile.mkdtemp(prefix="chouette-agend-")
 
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)

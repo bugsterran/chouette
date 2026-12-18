@@ -13,7 +13,7 @@ Object.assign(I18N.ko, {
   'That session is not shown on the Timeline (hidden or filtered) — the cursor is at the edit time': '그 세션이 타임라인에 보이지 않습니다(숨김 또는 필터) — 커서는 편집 시각에 있습니다',
   'That time is outside the Timeline window': '그 시각은 타임라인 범위 밖입니다',
   'Could not open the Timeline': '타임라인을 열지 못했습니다',
-  // Server warnings (sidereus/file_hist.py warn_once, shown through TV()).
+  // Server warnings (chouette/file_hist.py warn_once, shown through TV()).
   'File history holds over {n} edits — the oldest are dropped': '파일 이력이 편집 {n}건을 넘었습니다 — 가장 오래된 것부터 버립니다',
   'File history could not be saved ({err}) — edits since then may be lost on restart': '파일 이력을 저장하지 못했습니다({err}) — 그 뒤 편집은 재시작하면 사라질 수 있습니다',
   'File history refresh failed ({err}) — the file history may be stale': '파일 이력 갱신 실패({err}) — 파일 이력이 오래됐을 수 있습니다',

@@ -13,11 +13,11 @@ from tests._fs import assert_mode
 
 from tests import _load
 
-u = _load.sidereus("usage")
-b = _load.sidereus("burn")
-q = _load.sidereus("quota")
-ql = _load.sidereus("quota_local")
-bus = _load.sidereus("bus")
+u = _load.chouette("usage")
+b = _load.chouette("burn")
+q = _load.chouette("quota")
+ql = _load.chouette("quota_local")
+bus = _load.chouette("bus")
 
 
 def _hammer(fn, n=16, rounds=20):
@@ -39,7 +39,7 @@ def _hammer(fn, n=16, rounds=20):
 class AtomicSaves(unittest.TestCase):
 
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-atomic-")
+        self.d = tempfile.mkdtemp(prefix="chouette-atomic-")
         self.saved = []
 
     def tearDown(self):
@@ -135,11 +135,11 @@ class AtomicSaves(unittest.TestCase):
     def test_quota_calibrate_uses_atomic_write(self):
         # ⚠The ANCHOR_FILE write sits behind the disabled `return` in _quota_calibrate, so it cannot run;
         #   pin only that the name is the shared helper (a revival then writes atomically).
-        ql = _load.sidereus("quota_loop")
+        ql = _load.chouette("quota_loop")
         self.assertIs(ql._atomic_write, bus._atomic_write)
 
     def test_saver_write_bytes_and_tmp_name(self):
-        sv = _load.sidereus("saver")
+        sv = _load.chouette("saver")
         path = os.path.join(self.d, ".saver-force.json")
         seen, real = [], os.replace
 
@@ -170,7 +170,7 @@ class AtomicSaves(unittest.TestCase):
         self.assertEqual(self.leftovers("f.json"), [])
 
     def test_prefs_write_keeps_mode_no_tmp(self):
-        pr = _load.sidereus("prefs")
+        pr = _load.chouette("prefs")
         p = os.path.join(self.d, "sub", "config.local.json")
         self.patch(pr, CONFIG_PATH=p)
         pr._write({"a": 1})
@@ -187,7 +187,7 @@ class AtomicSaves(unittest.TestCase):
         self.assertEqual(sorted(os.listdir(os.path.dirname(p))), ["config.local.json", "config.local.json.bak"])
 
     def test_arch_verify_write_unique_tmp_no_leftover(self):
-        av = _load.sidereus("arch_verify")
+        av = _load.chouette("arch_verify")
         self.assertIs(av._atomic_write, bus._atomic_write)
         p = os.path.join(self.d, "verify.json")
         av._write(p, "{}\n")
@@ -198,7 +198,7 @@ class AtomicSaves(unittest.TestCase):
         self.assertEqual(self.leftovers("verify.json"), [])
 
     def test_pipeline_save_uses_atomic_write(self):
-        pl = _load.sidereus("pipeline")
+        pl = _load.chouette("pipeline")
         self.assertIs(pl._atomic_write, bus._atomic_write)
 
 
@@ -206,7 +206,7 @@ class ScopeMoved(unittest.TestCase):
     """Quota cache scope = account@organization: an org switch on the same account drops the old org's 5h/7d."""
 
     def test_scope_rules(self):
-        from sidereus.quota_local import _scope_moved
+        from chouette.quota_local import _scope_moved
         self.assertTrue(_scope_moved("A@org1", "A@org2"))      # same account, new organization
         self.assertFalse(_scope_moved("A@org1", "A@org1"))
         self.assertTrue(_scope_moved("A", "A@org1"))            # older cache with a bare uuid: org unknown, refetch

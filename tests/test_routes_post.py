@@ -12,17 +12,17 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 cs = load()
-RP = sidereus("routes_post")
-bus = sidereus("bus")
-cards = sidereus("cards")
-sv = sidereus("saver")
-bt = sidereus("bgtasks")
-bp = sidereus("bgtasks_parse")
-live = sidereus("live")
-wm = sidereus("warn")
+RP = chouette("routes_post")
+bus = chouette("bus")
+cards = chouette("cards")
+sv = chouette("saver")
+bt = chouette("bgtasks")
+bp = chouette("bgtasks_parse")
+live = chouette("live")
+wm = chouette("warn")
 PORT = cs.PORT
 HOST = "127.0.0.1:%d" % PORT
 EVIL = "http://evil.example"
@@ -73,7 +73,7 @@ def post(path, body=b"", clen=None, origin=None, te=None):
 
 class _Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-rp-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-rp-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.warns = []
         self.patch(RP, "warn_once", lambda *a, **k: self.warns.append(a[0]))

@@ -30,32 +30,32 @@ def run(body):
 class WkPopupTabs(unittest.TestCase):
     def test_closed_opens_window_then_open_adds_tab(self):
         R = run("wkPopup('/p', 'sess:/p'); wkPopup('/p', 'agA');")
-        self.assertEqual(R["opened"], ["sidereus_work_sess__p"])
-        self.assertEqual(R["reopen"], ["sidereus_work_sess__p:agA"])
+        self.assertEqual(R["opened"], ["chouette_work_sess__p"])
+        self.assertEqual(R["reopen"], ["chouette_work_sess__p:agA"])
 
     def test_closed_popup_opens_new_window(self):
-        R = run("wkPopup('/p', 'sess:/p'); POPS['sidereus_work_sess__p'].closed = true; wkPopup('/p', 'agA');")
-        self.assertEqual(R["opened"], ["sidereus_work_sess__p", "sidereus_work_agA"])
+        R = run("wkPopup('/p', 'sess:/p'); POPS['chouette_work_sess__p'].closed = true; wkPopup('/p', 'agA');")
+        self.assertEqual(R["opened"], ["chouette_work_sess__p", "chouette_work_agA"])
         self.assertEqual(R["reopen"], [])
 
     def test_shift_opens_separate_window(self):
         R = run("wkPopup('/p', 'sess:/p'); WKSHIFT = Date.now(); wkPopup('/p', 'agA');")
-        self.assertEqual(R["opened"], ["sidereus_work_sess__p", "sidereus_work_agA"])
+        self.assertEqual(R["opened"], ["chouette_work_sess__p", "chouette_work_agA"])
 
     def test_existing_tab_wins_over_last_host(self):
         R = run("wkPopup('/p', 'a1'); wkPopup('/p', 'a2'); WKSHIFT = Date.now(); wkPopup('/p', 'b1'); WKSHIFT = 0;"
                 "wkPopup('/p', 'a2');")
-        self.assertEqual(R["opened"], ["sidereus_work_a1", "sidereus_work_b1"])
-        self.assertEqual(R["reopen"], ["sidereus_work_a1:a2", "sidereus_work_a1:a2"])
+        self.assertEqual(R["opened"], ["chouette_work_a1", "chouette_work_b1"])
+        self.assertEqual(R["reopen"], ["chouette_work_a1:a2", "chouette_work_a1:a2"])
 
     def test_moment_is_own_window_and_never_host(self):
         R = run("wkPopup('/p', 'sess:/p|s', 100); wkPopup('/p', 'agA');")
-        self.assertEqual(R["opened"], ["sidereus_work_sess__p_s_100", "sidereus_work_agA"])
+        self.assertEqual(R["opened"], ["chouette_work_sess__p_s_100", "chouette_work_agA"])
         self.assertEqual(R["reopen"], [])
 
     def test_failing_cross_window_call_falls_back(self):
-        R = run("POPS.sidereus_work_x = fakeWin('sidereus_work_x', [], true); wkPopup('/p', 'agA');")
-        self.assertEqual(R["opened"], ["sidereus_work_agA"])
+        R = run("POPS.chouette_work_x = fakeWin('chouette_work_x', [], true); wkPopup('/p', 'agA');")
+        self.assertEqual(R["opened"], ["chouette_work_agA"])
         self.assertEqual(R["err"], ["wkReopen"])
 
 

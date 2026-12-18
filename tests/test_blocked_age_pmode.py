@@ -10,12 +10,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-lp = sidereus("live_probe")
-parse = sidereus("parse")
-parse_pmode = sidereus("parse_pmode")
-sessions = sidereus("sessions")
+lp = chouette("live_probe")
+parse = chouette("parse")
+parse_pmode = chouette("parse_pmode")
+sessions = chouette("sessions")
 
 
 class _Clock:

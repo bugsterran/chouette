@@ -9,14 +9,14 @@ import unittest
 
 from tests import _load
 
-ag = _load.sidereus("agents")
-fl = _load.sidereus("failures")
-qu = _load.sidereus("quota")
-ql = _load.sidereus("quota_local")
-bus = _load.sidereus("bus")
-ts = _load.sidereus("timeline_scan")
-ss = _load.sidereus("structure_cache")
-tr = _load.sidereus("transcript")
+ag = _load.chouette("agents")
+fl = _load.chouette("failures")
+qu = _load.chouette("quota")
+ql = _load.chouette("quota_local")
+bus = _load.chouette("bus")
+ts = _load.chouette("timeline_scan")
+ss = _load.chouette("structure_cache")
+tr = _load.chouette("transcript")
 
 
 class _Patch(object):

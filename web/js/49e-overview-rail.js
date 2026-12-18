@@ -1,5 +1,5 @@
 // «Overview» «Changes» box (side column, under the 49b tabbed panel): the 77b Timeline «Changes» panel over the live sessions —
-// same markup and CSS (22b), same data (77 tlgC rail replies), same group keys and fold pref (sidereus.tlgRailFold).
+// same markup and CSS (22b), same data (77 tlgC rail replies), same group keys and fold pref (chouette.tlgRailFold).
 // Only a file click differs: it opens the 49d layer (#ovcp) on that file, not the diff window.
 // ⚠Rule 1: path, +a −d, branch, project and platform logo only; own[].lab / own[].agent are never rendered; a diff body appears only inside #ovcp.
 function ovgSess(){ return tlgRailSessOf(ovLive(typeof SESS === 'undefined' ? [] : SESS)); }

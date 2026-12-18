@@ -165,7 +165,7 @@ def _wait_tcp(port, secs):
 def simulate_agents(lv, cfg_dir, seconds=60.0, tick=2.5, per_tick=3, on_tick=None):
     """Count `claude agents --json` spawns while agent_view() runs `per_tick` times per poll over `seconds`.
 
-    Clock, spawner, accounts and caches are swapped on `lv` (sidereus.live_agents) and restored after.
+    Clock, spawner, accounts and caches are swapped on `lv` (chouette.live_agents) and restored after.
     `on_tick(t)` runs before each poll (tests change the registry there)."""
     clock, calls = [1000.0], [0]
 
@@ -216,7 +216,7 @@ def simulate_agents(lv, cfg_dir, seconds=60.0, tick=2.5, per_tick=3, on_tick=Non
 
 def _agents_child(cfg_dir):
     sys.path.insert(0, ROOT)
-    from sidereus import live_agents
+    from chouette import live_agents
     os.makedirs(os.path.join(cfg_dir, "sessions"), exist_ok=True)
     with open(os.path.join(cfg_dir, "sessions", "%d.json" % os.getpid()), "w", encoding="utf-8") as f:
         json.dump({"pid": os.getpid(), "sessionId": "perf-budget", "cwd": cfg_dir}, f)
@@ -241,7 +241,7 @@ def run_demo():
     why = load_guard()
     if why:
         return None, why + ", not measured"
-    tmp = tempfile.mkdtemp(prefix="sidereus-perf.")
+    tmp = tempfile.mkdtemp(prefix="chouette-perf.")
     proc = None
     try:
         home = os.path.join(tmp, "home")
@@ -349,7 +349,7 @@ def _build_child(scratch):
     cs = importlib.util.module_from_spec(spec)
     sys.modules["perf_cs"] = cs
     spec.loader.exec_module(cs)
-    from sidereus import state as st
+    from chouette import state as st
     t0 = time.perf_counter()
     st.state()
     cold = (time.perf_counter() - t0) * 1000.0
@@ -369,7 +369,7 @@ BUILD_N = 10
 def live_build():
     """-> (cold ms, build p90 ms) from a child process, or (None, None) when it fails.
     The child's own Python writes only its temp dir (audit hook); CLIs it spawns (`claude agents`, git) are not audited."""
-    tmp = tempfile.mkdtemp(prefix="sidereus-perf-build.")
+    tmp = tempfile.mkdtemp(prefix="chouette-perf-build.")
     try:
         env = dict(os.environ, PYTHONPYCACHEPREFIX=os.path.join(tmp, "pyc"), GIT_OPTIONAL_LOCKS="0")
         r = subprocess.run([sys.executable, os.path.abspath(__file__), "--build-child", tmp],

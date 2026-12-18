@@ -1,4 +1,4 @@
-"""Per-day hook cost (sidereus/otel_hooks.py) and its feed from otel hook_execution_complete (R1, R2, R4).
+"""Per-day hook cost (chouette/otel_hooks.py) and its feed from otel hook_execution_complete (R1, R2, R4).
 
 File path and module state are swapped per test; timestamps are fixed — no live file, clock or network.
 """
@@ -12,8 +12,8 @@ from unittest import mock
 
 from tests import _load
 
-h = _load.sidereus("otel_hooks")
-o = _load.sidereus("otel")
+h = _load.chouette("otel_hooks")
+o = _load.chouette("otel")
 
 NOW = time.mktime(time.strptime("2026-10-01 12", "%Y-%m-%d %H"))
 

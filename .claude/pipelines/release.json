@@ -8,7 +8,7 @@
   "stages": [
     {
       "title": "점검",
-      "agent": "sidereus-verifier",
+      "agent": "chouette-verifier",
       "model": "sonnet",
       "effort": "low",
       "task": "Run `/usr/bin/python3 scripts/arch_checks.py --repo <this repo> --category security --dev` once from this repository: it runs the security scanners and the dependency/runtime audit (scripts/deps_audit.py, incl. its --dev tooling lines) and writes one Markdown report. Its printed summary line ends with `· report <name>` (plus `· deps N FAIL/M WARN`); the report is ${MAILBOX_DIR:-~/.mailbox-mcp}/arch/<key>/<name> (find it with `ls ${MAILBOX_DIR:-~/.mailbox-mcp}/arch/*/<name>`). Read it and report as findings every FAIL/WARN line of «Dependencies and runtimes» (item and detail only) and every scanner finding (rule id, file:line, severity); name tools that were skipped, missing or failed. List OK lines in summary. Also run `python3 scripts/perf_budget.py --live` once and report its last line (an over-budget value is a finding, not a block). The gate blocks a plugin/ change since the last tag without a VERSION bump. Change nothing; do not rerun.",
@@ -17,7 +17,7 @@
     },
     {
       "title": "전체 검증",
-      "agent": "sidereus-verifier",
+      "agent": "chouette-verifier",
       "model": "sonnet",
       "effort": "low",
       "task": "Run the gate once and report each failing step as a finding with file/line. Do not fix anything.",
@@ -28,7 +28,7 @@
       "title": "CI 확인",
       "agent": "main",
       "gate": "gh run watch \"$(gh run list --branch dev --commit \"$(git rev-parse HEAD)\" --limit 1 --json databaseId --jq '.[0].databaseId')\" --exit-status",
-      "task": "The orchestrator pushes dev (the owner approved pushing for this release), then waits for the CI run of that exact commit (`gh run list --branch dev --limit 1`, `gh run watch <id> --exit-status`). Pass only when the run and every job conclude success; read step conclusions too (a Windows job has hidden a failed step before). A run whose attempt > 1 or that has a re-run job is reported as FAIL with its attempt count (`gh run view <id> --json attempt`): a green re-run hides a flaky test. On failure: list each failing job, step and test with its error line (`gh run view <id> --log-failed`), say how long the branch has been red (`gh run list --branch main --limit 5`), and stop; fix through sidereus-bugfix, then rerun this stage. ⚠A local check --full on one OS is not a substitute: Windows and other Python versions only run in CI.",
+      "task": "The orchestrator pushes dev (the owner approved pushing for this release), then waits for the CI run of that exact commit (`gh run list --branch dev --limit 1`, `gh run watch <id> --exit-status`). Pass only when the run and every job conclude success; read step conclusions too (a Windows job has hidden a failed step before). A run whose attempt > 1 or that has a re-run job is reported as FAIL with its attempt count (`gh run view <id> --json attempt`): a green re-run hides a flaky test. On failure: list each failing job, step and test with its error line (`gh run view <id> --log-failed`), say how long the branch has been red (`gh run list --branch main --limit 5`), and stop; fix through chouette-bugfix, then rerun this stage. ⚠A local check --full on one OS is not a substitute: Windows and other Python versions only run in CI.",
       "ui": { "x": 540, "y": 24, "color": "#ff9f1c" }
     },
     {

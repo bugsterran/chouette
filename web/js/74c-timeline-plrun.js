@@ -153,7 +153,7 @@ function tlPlOffNote(g){
 }
 // Run summary at the timeline head: open runs and runs ended within TLPL_RECENT_S, from all of SESS[].plrun.
 const TLPL_RECENT_S = 600, TLPL_HMAX = 3;
-const TLPL_STALL_S = 1800;   // mirrors sidereus/attention.py ATT_STALL_S
+const TLPL_STALL_S = 1800;   // mirrors chouette/attention.py ATT_STALL_S
 const TLPL_HK = { fail: 0, back: 1, stuck: 2, run: 3, ok: 4, stop: 4 };   // chip order, most urgent first
 // -> [{sid, ri, proj, name, stages[], sec, k, why, ev, pl}]; k: fail > back > stuck > run for open runs, fail/ok/stop for ended ones.
 function tlPlHead(sess, attn, now){

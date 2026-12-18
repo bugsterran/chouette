@@ -6,13 +6,13 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")   # store internals are patched on their owner
-te = sidereus("timeline_ext")
+ext = chouette("ext")
+st = chouette("ext_store")   # store internals are patched on their owner
+te = chouette("timeline_ext")
 GM = ext.PLAT_MODS["gemini"]
-gm = sidereus("plat_gemini")
+gm = chouette("plat_gemini")
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ext-hooks", "ext_hook.py")
 _spec = importlib.util.spec_from_file_location("ext_hook_t", HOOK)
@@ -29,12 +29,12 @@ class HookParent(unittest.TestCase):
         saved = dict(os.environ)
         try:
             os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
-            os.environ["SIDEREUS_PARENT_SID"] = PAR
+            os.environ["CHOUETTE_PARENT_SID"] = PAR
             out, _ = hook.build("gemini", {"hook_event_name": "SessionStart", "session_id": "g1",
                                            "prompt": SECRET})
             self.assertEqual(out["parent"], PAR)
             self.assertNotIn(SECRET, json.dumps(out))
-            os.environ.pop("SIDEREUS_PARENT_SID")
+            os.environ.pop("CHOUETTE_PARENT_SID")
             out, _ = hook.build("gemini", {"hook_event_name": "SessionStart", "session_id": "g1"})
             self.assertNotIn("parent", out)
         finally:
@@ -43,7 +43,7 @@ class HookParent(unittest.TestCase):
 
     def test_claude_env_fallback_and_validation(self):
         self.assertEqual(hook.parent_sid({"CLAUDE_CODE_SESSION_ID": PAR}), PAR)
-        self.assertEqual(hook.parent_sid({"SIDEREUS_PARENT_SID": "x; rm -rf /"}), "")
+        self.assertEqual(hook.parent_sid({"CHOUETTE_PARENT_SID": "x; rm -rf /"}), "")
 
 
 class Runs(unittest.TestCase):

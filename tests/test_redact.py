@@ -7,12 +7,12 @@ except ImportError:
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-R = sidereus("redact")
-W = sidereus("work")
-S = sidereus("structure")
-ST = sidereus("steps")
+R = chouette("redact")
+W = chouette("work")
+S = chouette("structure")
+ST = chouette("steps")
 M = R.MASK
 
 

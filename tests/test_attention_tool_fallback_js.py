@@ -20,7 +20,7 @@ def why(k, v):
 
 class ToolFallback(unittest.TestCase):
     def test_unknown_tool_has_no_hangul(self):
-        # sidereus/attention.py sends tool null when the tool is unknown.
+        # chouette/attention.py sends tool null when the tool is unknown.
         self.assertEqual(why("toolfail", {"n": 4, "tool": None}), "Same error repeated 4×")
         self.assertEqual(why("loop", {"n": 6, "tool": None}), "Same action repeated 6×")
         for k, n in (("toolfail", 4), ("loop", 6)):

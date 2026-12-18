@@ -1,7 +1,7 @@
 """Wheel for `pipx install git+https://github.com/bugsterran/sidereus` / `uv tool install git+...` (stdlib only at runtime).
 
-Code installs flat into site-packages (top-level modules + the `sidereus` package), so a wheel's CODE_DIR is site-packages.
-Files the code reads through ASSET_DIR (web/, hooks/, docs/, ...) are copied into sidereus/_bundle/ by build_py below;
+Code installs flat into site-packages (top-level modules + the `chouette` package), so a wheel's CODE_DIR is site-packages.
+Files the code reads through ASSET_DIR (web/, hooks/, docs/, ...) are copied into chouette/_bundle/ by build_py below;
 mailbox_config.asset_dir() picks that folder when CODE_DIR has no web/ (a clone keeps reading its own tree).
 ⚠The bundle is an explicit allow-list: never glob the repo root — it may hold live data (bus.jsonl, identity.json, config.local.json).
 """
@@ -18,14 +18,14 @@ SRC = os.path.dirname(os.path.abspath(__file__))
 BUNDLE = (
     ("web", True),
     ("hooks", True),
-    ("ext-hooks", True),              # «Connect» templates + ext_hook.py (sidereus/hook_connect.py); ⚠dot-files (logs, .omc) skipped below
-    ("mcp/sidereus_mcp.py", False),
+    ("ext-hooks", True),              # «Connect» templates + ext_hook.py (chouette/hook_connect.py); ⚠dot-files (logs, .omc) skipped below
+    ("mcp/chouette_mcp.py", False),
     ("features", True),
     ("scripts/pl_eval.py", False),
     ("scripts/pl_report.py", False),
     ("scripts/evidence_rec.py", False),   # imported by scripts/pl_eval.py
     ("docs/schema", True),
-    ("docs/verdicts", True),          # Harness «Next step» guides (sidereus/verdict_guide.py)
+    ("docs/verdicts", True),          # Harness «Next step» guides (chouette/verdict_guide.py)
     ("docs/HOOKS.md", False),
     (".claude/workflows/pipeline.js", False),
     ("config.example.json", False),
@@ -56,7 +56,7 @@ def bundle_files(src=SRC):
 class BuildWithBundle(build_py):
     def run(self):
         build_py.run(self)
-        dest = os.path.join(self.build_lib, "sidereus", "_bundle")
+        dest = os.path.join(self.build_lib, "chouette", "_bundle")
         for rel in bundle_files():
             t = os.path.join(dest, rel)
             os.makedirs(os.path.dirname(t), exist_ok=True)
@@ -73,22 +73,22 @@ def version():
         return "0.0.0"
 
 
-PY_MODULES = ["chat_server", "mailbox_config", "mailbox_core", "monitor_stream", "readcheck", "sidereus_cli", "watch_bus"]
+PY_MODULES = ["chat_server", "mailbox_config", "mailbox_core", "monitor_stream", "readcheck", "chouette_cli", "watch_bus"]
 PACKAGE_DATA = ["stage_catalog.json", "plat_TEMPLATE.py.txt"]
 
 if __name__ == "__main__":   # build_meta and legacy setup.py both run it as __main__; tests import bundle_files() without building
     setup(
-        name="sidereus",
+        name="chouette",
         version=version(),
         description="Local viewer for several AI coding sessions: pipelines, timeline and structure on one screen.",
         url="https://github.com/bugsterran/sidereus",
         author="bugsterran",
         license="MIT",
         python_requires=">=3.9",
-        packages=["sidereus"],
-        package_data={"sidereus": PACKAGE_DATA},
+        packages=["chouette"],
+        package_data={"chouette": PACKAGE_DATA},
         py_modules=PY_MODULES,
-        entry_points={"console_scripts": ["sidereus=sidereus_cli:main"]},
+        entry_points={"console_scripts": ["chouette=chouette_cli:main"]},
         cmdclass={"build_py": BuildWithBundle},
         zip_safe=False,
     )

@@ -3,9 +3,9 @@ import time
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-hi = sidereus("history")
+hi = chouette("history")
 
 
 def _at(y, mo, d, h):

@@ -1,4 +1,4 @@
-"""osv-scanner usage judgement (sidereus/osv_use.py): grep over tmp trees, item `use`, schema and sort (R1-R3)."""
+"""osv-scanner usage judgement (chouette/osv_use.py): grep over tmp trees, item `use`, schema and sort (R1-R3)."""
 import json
 import os
 import shutil
@@ -6,13 +6,13 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-OU = sidereus("osv_use")
-AC = sidereus("arch_checks")
-AV = sidereus("arch_verify")
-SC = sidereus("sec_checks")
-TP = sidereus("sec_testpaths")
+OU = chouette("osv_use")
+AC = chouette("arch_checks")
+AV = chouette("arch_verify")
+SC = chouette("sec_checks")
+TP = chouette("sec_testpaths")
 C1 = "a" * 40
 GA, GB, GC = "GHSA-aaaa-bbbb-cccc", "GHSA-dddd-eeee-ffff", "GHSA-gggg-hhhh-iiii"
 SECRET_LINE = "class X { XsltViewResolver secretLineText; }"
@@ -32,7 +32,7 @@ def item(rule_id, sev="high", cve=None):
 
 class Tree(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-osvuse-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-osvuse-"))
         self.root = os.path.join(self.tmp, "src")
         os.makedirs(self.root)
 
@@ -191,7 +191,7 @@ class Schema(unittest.TestCase):
         self.assertIsNone(AC._clean_item(x, SC.SEC_IDS))
 
     def test_loader_keeps_use_and_counts(self):
-        tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-osvuse-load-"))
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-osvuse-load-"))
         try:
             repo = os.path.join(tmp, "repo")
             os.makedirs(repo)
@@ -218,7 +218,7 @@ class Rules(unittest.TestCase):
             self.assertEqual(OU.check_rule(r), [], r["name"])
 
     def test_symlinked_rule_file_refused(self):
-        tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-osvuse-rf-"))
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-osvuse-rf-"))
         try:
             real = os.path.join(tmp, "real.json")
             with open(real, "w", encoding="utf-8") as f:

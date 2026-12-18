@@ -10,11 +10,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-PL = sidereus("pipeline")
-PP = sidereus("pipeline_projects")
-CFG = sidereus("config")
+PL = chouette("pipeline")
+PP = chouette("pipeline_projects")
+CFG = chouette("config")
 
 
 def _mk(root, name):
@@ -29,7 +29,7 @@ class SelfOnly(unittest.TestCase):
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
-        self.me, self.other = os.path.join(self.tmp, "sidereus"), os.path.join(self.tmp, "other")
+        self.me, self.other = os.path.join(self.tmp, "chouette"), os.path.join(self.tmp, "other")
         os.makedirs(self.me)
         os.makedirs(self.other)
         _mk(self.me, "arch-map")

@@ -6,9 +6,9 @@ import threading
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-cards = sidereus("cards")
+cards = chouette("cards")
 
 
 class MarkCardReadTest(unittest.TestCase):

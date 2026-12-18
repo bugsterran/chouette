@@ -1,4 +1,4 @@
-"""Saver level table: `_saver_levels_clean` passthrough/validation (sidereus/saver.py) and the
+"""Saver level table: `_saver_levels_clean` passthrough/validation (chouette/saver.py) and the
 «What each level does» fold (web/js/90-settings.js svLevelsFold). Temp files only; node for the render."""
 import json
 import os
@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import js_all, js_fn, load, sidereus
+from tests._load import js_all, js_fn, load, chouette
 from tests._node import node_e
 
 load()
-sv = sidereus("saver")
+sv = chouette("saver")
 LV = [{"lv": 0, "cap": None, "rules": ["No cap"]}, {"lv": 1, "cap": 2, "rules": ["At most 2", "Batch"]},
       {"lv": 3, "cap": 0, "rules": ["No new subagents"]}]
 HOW = ["Auto brakes only when ...", "Pace badge ..."]
@@ -41,7 +41,7 @@ class Clean(unittest.TestCase):
             self.assertEqual(d["stage"], 2)
 
     def test_reader_applies_it(self):
-        tmp = tempfile.mkdtemp(prefix="sidereus-svlv-")
+        tmp = tempfile.mkdtemp(prefix="chouette-svlv-")
         self.addCleanup(shutil.rmtree, tmp, True)
         p = os.path.join(tmp, ".saver-view.json")
         with open(p, "w", encoding="utf-8") as f:

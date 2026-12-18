@@ -4,11 +4,11 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")   # store internals are patched on their owner
-pr = sidereus("ext_presence")
+ext = chouette("ext")
+st = chouette("ext_store")   # store internals are patched on their owner
+pr = chouette("ext_presence")
 PI = ext.PLAT_MODS["pi"]
 
 NOW = 1800000000.0
@@ -107,7 +107,7 @@ class PiChildren(unittest.TestCase):
 
 class PiChildTimelineLabel(unittest.TestCase):
     """A finished pi child's timeline row is typed by its stored agent name (the page groups by type)."""
-    tx = sidereus("timeline_ext")
+    tx = chouette("timeline_ext")
 
     def row(self, run, lv=None):
         return self.tx._ext_child(KID, run, lv, {}, [[NOW - 60, NOW - 30]], [], "m", NOW, "pi", PI.CHILD_LABEL)

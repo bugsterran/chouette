@@ -1,5 +1,5 @@
 // «Session tools» kind chips Skills / Agents / Hooks (47k chip row): one item per thing this session can load, from the `kinds`
-// block of GET /api/mcp-conn (sidereus/mcp_conn.py), drawn by a per-kind view (47o hook flow · 47p skill shelf · 47q agent roster;
+// block of GET /api/mcp-conn (chouette/mcp_conn.py), drawn by a per-kind view (47o hook flow · 47p skill shelf · 47q agent roster;
 // plain list when one is missing). Not the orbit: 150 items grew it to ~4200px and a ring said nothing about order or scope. Side cards, «Task» only.
 // View contract: one <div class="mcpcv k-<kind>" role=group>; each item a <button type=button data-mcpcn aria-pressed> with st-used|st-unused|st-unknown
 // (+ sel, dim) — the 47k click handler, the morph focus key and the side cards all key on data-mcpcn. No draggable, no inline position.

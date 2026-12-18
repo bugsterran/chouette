@@ -6,13 +6,13 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-pi = sidereus("plat_pi")
-st = sidereus("ext_store")
-life = sidereus("ext_life")
-pr = sidereus("ext_presence")
-te = sidereus("timeline_ext")
+pi = chouette("plat_pi")
+st = chouette("ext_store")
+life = chouette("ext_life")
+pr = chouette("ext_presence")
+te = chouette("timeline_ext")
 
 NOW = 1800000000.0
 SID = "0199aaaa-bbbb-7ccc-8ddd-0000000000d1"
@@ -51,7 +51,7 @@ def _lines():
 
 class PiRows(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-pi-rows-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-pi-rows-")
         self.root = os.path.join(self.tmp, "agent")
         d = os.path.join(self.root, "sessions", "--w-pi-proj--")
         os.makedirs(d)
@@ -139,7 +139,7 @@ class ExtOld(unittest.TestCase):
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ext-hooks", "ext_hook.py"))
         self.hook = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.hook)
-        self.ext = sidereus("ext")
+        self.ext = chouette("ext")
         self.inst = self.CUR
         self._ext = dict(st._ext)
         st._ext.clear()

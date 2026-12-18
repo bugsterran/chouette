@@ -1,11 +1,11 @@
 """A Read of a user/project SKILL.md counts as `skill:<name>` use; plugin copies and other files do not."""
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ti = sidereus("toolidx")
-fmt = sidereus("toolidx_fmt")
+ti = chouette("toolidx")
+fmt = chouette("toolidx_fmt")
 
 
 def _rec(name, inp, tid="t1"):
@@ -16,7 +16,7 @@ class SkillReadTest(unittest.TestCase):
     def test_read_of_user_and_project_skill_counts(self):
         for fp, want in (("/Users/a/.claude/skills/docnote/SKILL.md", "skill:docnote"),
                          ("/Users/a/.claude-work/skills/sonar/SKILL.md", "skill:sonar"),
-                         ("/repo/.claude/skills/sidereus-test/SKILL.md", "skill:sidereus-test")):
+                         ("/repo/.claude/skills/chouette-test/SKILL.md", "skill:chouette-test")):
             self.assertEqual(fmt._line_events(_rec("Read", {"file_path": fp})), [("t1", want)], fp)
 
     def test_other_reads_do_not_count(self):

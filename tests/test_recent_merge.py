@@ -1,4 +1,4 @@
-"""«Recently ended sessions» merges every `done` row of the session list (sidereus/recent.py _done_rows):
+"""«Recently ended sessions» merges every `done` row of the session list (chouette/recent.py _done_rows):
 external CLI rows and cc rows missing from the index appear once, live rows stay out, newest first, metadata only."""
 import json
 import unittest

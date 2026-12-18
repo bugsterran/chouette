@@ -8,11 +8,11 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-cx = sidereus("plat_codex")
-pi = sidereus("plat_pi")
-gm = sidereus("plat_gemini")
+cx = chouette("plat_codex")
+pi = chouette("plat_pi")
+gm = chouette("plat_gemini")
 
 SECRET = "SECRET-THOUGHT-TEXT"
 T0 = 1790000000.0

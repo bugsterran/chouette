@@ -38,8 +38,8 @@ class CompactStateTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         load()
-        cls.p = importlib.import_module("sidereus.parse")
-        cls.n = importlib.import_module("sidereus.notes")
+        cls.p = importlib.import_module("chouette.parse")
+        cls.n = importlib.import_module("chouette.notes")
 
     def scan(self, *recs):
         return self.p._scan_tail(_rows(*recs))

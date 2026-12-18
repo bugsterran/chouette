@@ -1,4 +1,4 @@
-"""sidereus/sec_trivy.py: plans, refs, parsers (fixture JSON in trivy `--format json` shape), fail reasons, merge, and
+"""chouette/sec_trivy.py: plans, refs, parsers (fixture JSON in trivy `--format json` shape), fail reasons, merge, and
 one runner run with trivy stubbed (no live tool, clock or network)."""
 import importlib.util
 import json
@@ -8,13 +8,13 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus, ROOT
+from tests._load import chouette, ROOT
 
-ST = sidereus("sec_trivy")
-SC = sidereus("sec_checks")
-AC = sidereus("arch_checks")
-AV = sidereus("arch_verify")
-SR = sidereus("sec_report")
+ST = chouette("sec_trivy")
+SC = chouette("sec_checks")
+AC = chouette("arch_checks")
+AV = chouette("arch_verify")
+SR = chouette("sec_report")
 LEAK = ("PLANTED-MESSAGE", "PLANTED-DESCRIPTION", "PLANTED-CODE", "9.9.9-installed")
 
 CONFIG = {"SchemaVersion": 2, "ArtifactName": ".", "Results": [{"Target": "Dockerfile", "Class": "config", "Misconfigurations": [
@@ -32,7 +32,7 @@ def image(*vs):
 
 class Tmp(unittest.TestCase):
     def setUp(self):
-        self.repo = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-trivy-"))
+        self.repo = os.path.realpath(tempfile.mkdtemp(prefix="chouette-trivy-"))
         self.addCleanup(shutil.rmtree, self.repo, True)
 
     def w(self, rel, text):
@@ -164,7 +164,7 @@ class Run(Tmp):
         spec = importlib.util.spec_from_file_location("arch_checks_cli_trivy", os.path.join(ROOT, "scripts", "arch_checks.py"))
         cli = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cli)
-        store = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-trivy-store-"))
+        store = os.path.realpath(tempfile.mkdtemp(prefix="chouette-trivy-store-"))
         self.addCleanup(shutil.rmtree, store, True)
         self.w("Dockerfile", "FROM alpine:3.19\nUSER root\n")
         self.w("compose.yml", "services:\n  a:\n    image: debian:12\n  b:\n    image: ghcr.io/org/private:1\n")

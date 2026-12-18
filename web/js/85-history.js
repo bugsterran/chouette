@@ -21,13 +21,13 @@ function loadHist(force, want){
                    if(mainView === 'hist') paintHist(); });
   return true;
 }
-// ★2026-09-28 UX audit: project pick + title search over the loaded list; kept in UIS sidereus.histf {p:[name] or [], q}.
+// ★2026-09-28 UX audit: project pick + title search over the loaded list; kept in UIS chouette.histf {p:[name] or [], q}.
 let histProj = [], histQ = '';
 // ⚠Single select: a stored multi-pick from the old chip row keeps only its first entry.
-try{ const v = JSON.parse(tabGet('sidereus.histf', null) || 'null');
+try{ const v = JSON.parse(tabGet('chouette.histf', null) || 'null');
      if(v && typeof v === 'object'){ histProj = Array.isArray(v.p) ? v.p.filter(x => typeof x === 'string').slice(0, 1) : [];
                                      histQ = typeof v.q === 'string' ? v.q.slice(0, 200) : ''; } }catch(e){ softErr('histf-read', e); }
-function histFSave(){ tabSetJson('sidereus.histf', {p: histProj, q: histQ}); }
+function histFSave(){ tabSetJson('chouette.histf', {p: histProj, q: histQ}); }
 // Projects in the loaded range (sorted) + distinct session count per project, all filters ignored.
 function histProjs(list){
   const cnt = {};
@@ -284,7 +284,7 @@ function histUnitsBind(hub){
     let url = '/work?cwd=' + encodeURIComponent(cwd) + '&tid=' + encodeURIComponent(ts[0]);
     if(ts.length > 1) url += '&lay=' + ['1', '1', 'h2', 'c3', 'g4'][ts.length]
       + '&more=' + encodeURIComponent(ts.slice(1).map(t => cwd + '\t' + t).join('\n'));
-    popOpen(url, popName('sidereus_hu_', hub.getAttribute('data-hk') + '_' + ts.length),
+    popOpen(url, popName('chouette_hu_', hub.getAttribute('data-hk') + '_' + ts.length),
             ts.length > 1 ? 1700 : 1100, ts.length > 3 ? 1100 : 800);
   };
 }

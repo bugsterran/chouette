@@ -5,10 +5,10 @@ import tempfile
 import unittest
 
 from tests._clock import NOW, frozen
-from tests._load import sidereus
+from tests._load import chouette
 
-st = sidereus("ext_store")
-life = sidereus("ext_life")   # reads store names as ext_store.X, so patches on `st` still apply
+st = chouette("ext_store")
+life = chouette("ext_life")   # reads store names as ext_store.X, so patches on `st` still apply
 
 IDLE = 30 * 3600
 
@@ -142,7 +142,7 @@ class TodayEntryForOpenSession(unittest.TestCase):
     """Status bar «Today 0»: an open CLI idle since yesterday still gets an entry; a gone or pid-less old row does not."""
 
     def setUp(self):
-        self.ext = sidereus("ext")
+        self.ext = chouette("ext")
         self.saved = (dict(st._ext), self.ext.PLAT_MODS, self.ext.ext_hook_msgs)
         st._ext.clear()
         self.ext.PLAT_MODS = {}

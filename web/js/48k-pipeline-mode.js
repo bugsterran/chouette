@@ -1,9 +1,9 @@
-// «Pipelines» Watch / Edit mode (key sidereus.plmode). Watch (default): «Working now» list (48j) | select-only canvas | the selected stage's result.
+// «Pipelines» Watch / Edit mode (key chouette.plmode). Watch (default): «Working now» list (48j) | select-only canvas | the selected stage's result.
 // Edit: palette | editable canvas | stage editor — the pre-mode layout, byte for byte. Drafts (std, suggestion, unsaved) always render as Edit.
 // ⚠Metadata only: the pane shows outcome, gate evidence and agent types; an Agent description goes only into title= (plLabTip).
-let PLMODE = lsGet('sidereus.plmode', 'watch') === 'edit' ? 'edit' : 'watch';
+let PLMODE = lsGet('chouette.plmode', 'watch') === 'edit' ? 'edit' : 'watch';
 function plModeSet(m, quiet){
-  PLMODE = m === 'edit' ? 'edit' : 'watch'; lsSet('sidereus.plmode', PLMODE);
+  PLMODE = m === 'edit' ? 'edit' : 'watch'; lsSet('chouette.plmode', PLMODE);
   if(PLMODE === 'watch'){ PLS.diff = null; PLS.del = null; }   // ⚠a pending Save/Delete preview with «Confirm» must not show in Watch
   if(PLMODE === 'watch') PLSTD = false;   // ⚠the template gallery (48e plStdList, also drawn by plWatchBody's plNewForm) is an Edit-only panel
   if(PLMODE === 'watch'){ PLNEW = null; PLDRAFT = null; }   // ⚠«+ New pipeline»/«Ask AI for a draft» forms (48e, drawn by plWatchBody's plNewForm) carry «Confirm»; Watch has no «New» entry
@@ -126,7 +126,7 @@ function plPmLine(lv){
   return pm.length ? '<div class=plwpm>' + esc(TV({msg: 'Ran without approval prompts — {m}', vars: {m: pm.join(', ')}})) + '</div>' : '';
 }
 // Watch is three stacked regions: canvas | result pane | «Running N» card, split by two drag grips (p, r).
-// Sizes are kept as shares of the free height (sidereus.plwv = [canvas, pane, card]) so a window resize keeps the proportions.
+// Sizes are kept as shares of the free height (chouette.plwv = [canvas, pane, card]) so a window resize keeps the proportions.
 // ⚠Mins canvas 260 · pane 80 · card 84 (header + 2 rows; 48 clipped the 2nd row); the whole stack ends at the feed bottom (plGwFit passes h) and never scrolls the page.
 const PLW_MIN = [260, 80, 84], PLW_GRIP = 24, PLW_DEF = [0.75, 0.14, 0.11];   // default shares of the free height; a longer pane/card scrolls inside
 let PLWDRAG = null;
@@ -142,7 +142,7 @@ function plWGrip(k){
 function plWatchOv(ov){
   return '<div class=plwov>' + (ov || '<div class=plov><b class=plovh>' + esc(TV({msg: 'Running {n}', vars: {n: 0}})) + '</b><span class=hidnote>' + esc(T('No runs running')) + '</span></div>') + '</div>';
 }
-function plWShares(){ const v = lsJson('sidereus.plwv', null); return Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && x > 0 && x < 1) ? v : null; }
+function plWShares(){ const v = lsJson('chouette.plwv', null); return Array.isArray(v) && v.length === 3 && v.every(x => typeof x === 'number' && x > 0 && x < 1) ? v : null; }
 // Heights [canvas, pane, card] for free height A; F = saved shares (else PLW_DEF).
 // Mins win over shares; when the canvas would drop under its min, the card then the pane give way first.
 // m = this paint's canvas need (plWatchFit needAt): raises the canvas min up to A - pane min - card min; ⚠never saved into the shares.
@@ -170,11 +170,11 @@ function plWStep(s0, i, dy){
 function plWNow(g, oc){ return [parseFloat(g.style.getPropertyValue('--plcvh')) || 0, parseFloat(g.style.getPropertyValue('--plwph')) || 0, oc.offsetHeight]; }
 function plWSave(s){
   const A = s[0] + s[1] + s[2];
-  if(A > 0) lsSetJson('sidereus.plwv', s.map(x => +(x / A).toFixed(4)));
+  if(A > 0) lsSetJson('chouette.plwv', s.map(x => +(x / A).toFixed(4)));
   PLWUSER = true;   // drag end and arrow keys both land here
   if(typeof plFitSoon === 'function') plFitSoon();   // re-fit the graph to the new canvas height
 }
-function plWReset(){ lsDel('sidereus.plwv'); PLWUSER = false; if(typeof plFitSoon === 'function') plFitSoon(); }   // default sizes include the need minimum again
+function plWReset(){ lsDel('chouette.plwv'); PLWUSER = false; if(typeof plFitSoon === 'function') plFitSoon(); }   // default sizes include the need minimum again
 // Keyboard twin of the drag: ArrowUp/ArrowDown move the boundary PLW_STEP px, Home = default.
 function plWKey(e){
   const gr = e.target && e.target.closest && e.target.closest('.plw .plwgr');
@@ -282,7 +282,7 @@ document.addEventListener('click', e => {
   if(!t || t.disabled) return;
   if(t.hasAttribute('data-plcancel')) return plCancelEdit();
   if(t.hasAttribute('data-plmode')) return plModeSet(t.dataset.plmode);
-  plOpenWork(t.dataset.plwsid, t.dataset.plwtid);   // work popup: the click-only exception (sidereus/work.py)
+  plOpenWork(t.dataset.plwsid, t.dataset.plwtid);   // work popup: the click-only exception (chouette/work.py)
 });
 // Running-stage card → same selection as a canvas node click (48d: E.sel + plPaint); its agent buttons keep the work-log path above.
 function plWCardSel(e){

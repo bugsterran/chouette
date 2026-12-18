@@ -1,20 +1,20 @@
 #!/bin/bash
-# demo.sh — synthetic hook that previews how external CLIs look on the Sidereus screen before installing them.
+# demo.sh — synthetic hook that previews how external CLIs look on the Chouette screen before installing them.
 # ★All session ids start with `demo-` so they never mix with real sessions. cwd is just a string — nothing is written there.
 #   bash demo.sh        start 3      bash demo.sh clean   remove all (SessionEnd)
 set -u
 
 CODE_DIR="$(cd "$(dirname "$0")/.." && pwd)"   # repo root, wherever it is checked out
-PORT="$(/usr/bin/python3 "$CODE_DIR/mailbox_config.py" --port 2>/dev/null || echo 8799)"   # env SIDEREUS_PORT > config port > 8799
-URL="${SIDEREUS_HOOK_URL:-http://127.0.0.1:$PORT/api/hook}"
-CS="$CODE_DIR/sidereus/ext_store.py"   # EXT_PLAT/EXT_STATE live here since the ext -> ext_store split
+PORT="$(/usr/bin/python3 "$CODE_DIR/mailbox_config.py" --port 2>/dev/null || echo 8799)"   # env CHOUETTE_PORT > config port > 8799
+URL="${CHOUETTE_HOOK_URL:-http://127.0.0.1:$PORT/api/hook}"
+CS="$CODE_DIR/chouette/ext_store.py"   # EXT_PLAT/EXT_STATE live here since the ext -> ext_store split
 EXT_JSON="${MAILBOX_DIR:-$HOME/.mailbox-mcp}/ext-sessions.json"   # data dir
 
-# ⚠Never invent platforms/events — read them from EXT_PLAT·EXT_STATE in sidereus/ext_store.py, the source of truth.
+# ⚠Never invent platforms/events — read them from EXT_PLAT·EXT_STATE in chouette/ext_store.py, the source of truth.
 PLATS="$(sed -n '/^EXT_PLAT = {/,/}/p' "$CS" | grep -o '"[a-z][a-z]*": "[a-z][a-z]"' | sed 's/":.*//;s/"//')"
 EVENTS="$(sed -n '/^EXT_STATE = {/,/}/p' "$CS" | grep -o '"[A-Za-z][A-Za-z]*": "[a-z][a-z]*"' | sed 's/":.*//;s/"//')"
 if [ -z "$PLATS" ] || [ -z "$EVENTS" ]; then
-  echo "sidereus/ext_store.py 에서 EXT_PLAT/EXT_STATE 를 읽지 못했습니다 — 데모를 건너뜁니다."; exit 0
+  echo "chouette/ext_store.py 에서 EXT_PLAT/EXT_STATE 를 읽지 못했습니다 — 데모를 건너뜁니다."; exit 0
 fi
 ok_plat() { printf '%s\n' "$PLATS" | grep -qx "$1"; }
 ok_ev()   { printf '%s\n' "$EVENTS" | grep -qx "$1" || [ "$1" = "SessionEnd" ]; }   # SessionEnd means «remove», so it is not in EXT_STATE
@@ -63,7 +63,7 @@ fi
 post gemini "$G_SID" SessionStart "$G_CWD" "gemini-2.5-pro" || true
 if [ "$DOWN" = "1" ]; then
   echo "아고라(${URL})가 응답하지 않습니다 — 데모를 건너뜁니다."
-  LABEL="$(/usr/bin/python3 "$CODE_DIR/mailbox_config.py" --label viewer 2>/dev/null || echo io.sidereus.viewer)"
+  LABEL="$(/usr/bin/python3 "$CODE_DIR/mailbox_config.py" --label viewer 2>/dev/null || echo io.chouette.viewer)"
   echo "  띄우기: launchctl kickstart -k gui/$(id -u)/$LABEL"
   exit 0
 fi

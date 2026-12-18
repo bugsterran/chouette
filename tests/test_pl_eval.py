@@ -1,4 +1,4 @@
-"""Pipeline evaluation core (sidereus/pl_eval.py): seeds, matching, holdout secrecy, flaky gates, red-check store."""
+"""Pipeline evaluation core (chouette/pl_eval.py): seeds, matching, holdout secrecy, flaky gates, red-check store."""
 import json
 import os
 import shutil
@@ -7,10 +7,10 @@ import unittest
 from unittest import mock
 
 from tests._fs import assert_mode
-from tests._load import sidereus
+from tests._load import chouette
 
-PE = sidereus("pl_eval")
-AV = sidereus("arch_verify")
+PE = chouette("pl_eval")
+AV = chouette("arch_verify")
 C1 = "a" * 40
 NOW = 1_800_000_000.0
 TPL = [{"id": "secrets", "title": {"ko": "비밀값 검사", "en": "Secrets"},
@@ -35,7 +35,7 @@ def item(tool, line, rule="no-unused-vars", f="src/a.ts", pkg=None):
 
 class Tmp(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-pleval-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-pleval-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         for mod, k, v in ((PE, "EVAL_DIR", os.path.join(self.tmp, "eval")), (AV, "ARCH_DIR", os.path.join(self.tmp, "arch")),

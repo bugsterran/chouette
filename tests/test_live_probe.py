@@ -1,4 +1,4 @@
-"""sidereus/live_probe.py decision logic with synthetic inputs: ps snapshot parsing and caches, agent_view
+"""chouette/live_probe.py decision logic with synthetic inputs: ps snapshot parsing and caches, agent_view
 success / stale fallback / negative cache, tool_busy, _blocked, sid transcript lookups and sid_alive.
 
 No live processes, clock or transcripts: subprocess, time, IS_MAC, warn_once, bin_path, rich_env and
@@ -12,10 +12,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-lp = sidereus("live_probe")
-la = sidereus("live_agents")
+lp = chouette("live_probe")
+la = chouette("live_agents")
 _REAL_SIG = la._av_registry_sig     # captured before _Base patches it out
 
 
@@ -391,7 +391,7 @@ class BlockedTest(_Base):
 
 class PmodeParseTest(unittest.TestCase):
     def test_latest_permission_mode_wins(self):
-        parse_pmode = sidereus("parse_pmode")
+        parse_pmode = chouette("parse_pmode")
         rows = [json.dumps({"type": "user", "permissionMode": "default"}), "not json",
                 json.dumps({"type": "user", "permissionMode": "auto"}), json.dumps({"type": "assistant"})]
         self.assertEqual(parse_pmode._tail_pmode(rows), "auto")
@@ -401,7 +401,7 @@ class PmodeParseTest(unittest.TestCase):
 class SidProbeTest(_Base):
     def setUp(self):
         super().setUp()
-        self.proj = tempfile.mkdtemp(prefix="sidereus-lp-")
+        self.proj = tempfile.mkdtemp(prefix="chouette-lp-")
         self.addCleanup(shutil.rmtree, self.proj, True)
         p = mock.patch.object(lp, "CLAUDE_PROJECTS", self.proj)
         p.start()

@@ -13,4 +13,4 @@ ai
 세션에 근본 원인을 찾고 다시 깨지지 않게 테스트를 더하라고 맡깁니다.
 
 ## Pipeline
-sidereus-bugfix
+chouette-bugfix

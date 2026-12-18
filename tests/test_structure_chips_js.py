@@ -24,8 +24,8 @@ def run(body):
 
 
 SESS = [
-    {"id": "a", "cwd": "/u/sidereus", "repos": ["/u/sidereus"], "model": "opus", "ageSec": 300},
-    {"id": "b", "cwd": "/u/x/origin", "repos": ["/u/x/origin", "/u/x/api", "/u/sidereus"], "model": "sonnet", "ageSec": 5},
+    {"id": "a", "cwd": "/u/chouette", "repos": ["/u/chouette"], "model": "opus", "ageSec": 300},
+    {"id": "b", "cwd": "/u/x/origin", "repos": ["/u/x/origin", "/u/x/api", "/u/chouette"], "model": "sonnet", "ageSec": 5},
     {"id": "c", "cwd": "/u/x/devil", "repos": ["/u/x/api", "/u/x/origin"], "ageSec": None},
     {"id": "c", "cwd": "/u/dup", "repos": []},                       # same id twice — counted once
     {"id": "d", "cwd": "/u/y/api", "repos": [], "ageSec": 60},       # same last folder as /u/x/api
@@ -45,13 +45,13 @@ SESS = [{id: 'z', cwd: '/u/zzz', ageSec: 0}].concat(SESS);
 strPickDef(); R.on2 = strOn.slice(); R.reb = rebuilt;
 SESS = []; strOn = []; strHome = '/u/home'; strAuto = 1;
 R.empty = strProjs(); strPickDef(); R.auto0 = strAuto;
-SESS = %s; strHome = ''; strOn = []; strAuto = 1; LS['sidereus.strp'] = '/u/y/api'; strPickDef(); R.saved = strOn.slice();
-strOn = []; strAuto = 1; LS['sidereus.strp'] = '/u/gone'; strPickDef(); R.gone = strOn.slice();
+SESS = %s; strHome = ''; strOn = []; strAuto = 1; LS['chouette.strp'] = '/u/y/api'; strPickDef(); R.saved = strOn.slice();
+strOn = []; strAuto = 1; LS['chouette.strp'] = '/u/gone'; strPickDef(); R.gone = strOn.slice();
 """ % (json.dumps(SESS), json.dumps(SESS)))
 
     def test_union_count_order(self):
         got = [(e["p"], len(e["ss"])) for e in self.R["list"]]
-        self.assertEqual(dict(got), {"/u/sidereus": 2, "/u/x/origin": 2, "/u/x/api": 2, "/u/x/devil": 1, "/u/y/api": 1})
+        self.assertEqual(dict(got), {"/u/chouette": 2, "/u/x/origin": 2, "/u/x/api": 2, "/u/x/devil": 1, "/u/y/api": 1})
         counts = [n for _, n in got]
         self.assertEqual(counts, sorted(counts, reverse=True))
 
@@ -65,8 +65,8 @@ strOn = []; strAuto = 1; LS['sidereus.strp'] = '/u/gone'; strPickDef(); R.gone =
         by = {e["p"]: e for e in self.R["list"]}
         self.assertEqual(by["/u/x/api"]["name"], "x/api")
         self.assertEqual(by["/u/y/api"]["name"], "y/api")
-        self.assertEqual(by["/u/sidereus"]["name"], "sidereus")
-        self.assertEqual(by["/u/sidereus"]["ss"], ["sidereus · opus", "origin · sonnet"])
+        self.assertEqual(by["/u/chouette"]["name"], "chouette")
+        self.assertEqual(by["/u/chouette"]["ss"], ["chouette · opus", "origin · sonnet"])
         names = [e["name"] for e in self.R["list"] if len(e["ss"]) == 2]
         self.assertEqual(names, sorted(names))
 

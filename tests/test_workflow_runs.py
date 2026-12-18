@@ -10,16 +10,16 @@ from unittest import mock
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ag = sidereus("agents")
-AW = sidereus("agents_wf")
-S = sidereus("sessions_children")
-T = sidereus("timeline")
-UI = sidereus("usage_index")
-CL = sidereus("commit_link")
-FS = sidereus("failures_scan")
+ag = chouette("agents")
+AW = chouette("agents_wf")
+S = chouette("sessions_children")
+T = chouette("timeline")
+UI = chouette("usage_index")
+CL = chouette("commit_link")
+FS = chouette("failures_scan")
 
 SECRET = "TOP-SECRET-REPORT-TEXT"
 SID = "0f0f0f0f-1111-2222-3333-444455556666"
@@ -40,7 +40,7 @@ def _usage_line(t, mid, n):
 
 class WorkflowRuns(unittest.TestCase):
     def setUp(self):
-        self.root = tempfile.mkdtemp(prefix="sidereus-wf-")
+        self.root = tempfile.mkdtemp(prefix="chouette-wf-")
         self.proj = os.path.join(self.root, "-Users-demo-repo")
         self.sd = os.path.join(self.proj, SID)
         self.rd = os.path.join(self.sd, "subagents", "workflows", "wf_abc123-d10")
@@ -48,7 +48,7 @@ class WorkflowRuns(unittest.TestCase):
         now = NOW
         with open(self.sd + ".jsonl", "w", encoding="utf-8") as f:        # parent transcript: the launch result names the script
             f.write(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "content":
-                    "Transcript dir: %s\nScript file: /repo/.claude/workflows/sidereus-change.js\nRun ID: wf_abc123-d10"
+                    "Transcript dir: %s\nScript file: /repo/.claude/workflows/chouette-change.js\nRun ID: wf_abc123-d10"
                     % self.rd}]}}) + "\n")
         os.makedirs(os.path.join(self.sd, "subagents"), exist_ok=True)
         with open(os.path.join(self.sd, "subagents", "agent-aplain.jsonl"), "w", encoding="utf-8") as f:
@@ -73,7 +73,7 @@ class WorkflowRuns(unittest.TestCase):
         for dp, _, fs in os.walk(self.root):        # liveness is mtime vs now: stamp the fixture at _clock.NOW
             for n in fs:
                 os.utime(os.path.join(dp, n), (NOW, NOW))
-        clk = _clock.frozen(ag, AW, S, T, UI, CL, FS, WM, sidereus("attention"))
+        clk = _clock.frozen(ag, AW, S, T, UI, CL, FS, WM, chouette("attention"))
         clk.__enter__()
         self.addCleanup(clk.__exit__, None, None, None)
         # ⚠boot_time() reads the live kern.boottime; a fixture stamped at _clock.NOW predates it and reads as orphaned
@@ -108,7 +108,7 @@ class WorkflowRuns(unittest.TestCase):
         runs = AW.wf_runs(self.sd, tokf=tok.get)
         self.assertEqual(len(runs), 1)
         r = runs[0]
-        self.assertEqual((r["id"], r["name"], r["phase"]), ("wf_abc123-d10", "sidereus-change", "Implement"))
+        self.assertEqual((r["id"], r["name"], r["phase"]), ("wf_abc123-d10", "chouette-change", "Implement"))
         self.assertEqual((r["done"], r["fail"], r["total"], r["tok"]), (1, 1, 3, 35))
         self.assertTrue(r["run"])
         self.assertEqual([(a["lab"], a["phase"], a["st"]) for a in r["agents"]],
@@ -117,10 +117,10 @@ class WorkflowRuns(unittest.TestCase):
     def test_name_drops_run_id_suffix_of_saved_script(self):
         with open(self.sd + ".jsonl", "w", encoding="utf-8") as f:        # saved-script launch: <sess>/workflows/scripts/<name>-<run_id>.js
             f.write(json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "content":
-                    "Transcript dir: %s\nScript file: %s/workflows/scripts/sidereus-wf-livecheck-wf_abc123-d10.js\nRun ID: wf_abc123-d10"
+                    "Transcript dir: %s\nScript file: %s/workflows/scripts/chouette-wf-livecheck-wf_abc123-d10.js\nRun ID: wf_abc123-d10"
                     % (self.rd, self.sd)}]}}) + "\n")
         AW._WF_NAME.clear()
-        self.assertEqual(AW.wf_runs(self.sd)[0]["name"], "sidereus-wf-livecheck")
+        self.assertEqual(AW.wf_runs(self.sd)[0]["name"], "chouette-wf-livecheck")
 
     def test_session_payload_is_metadata_only(self):
         idx = {"files": {self.files["a1"]: {"h": {"1": {"m": [1, 2, 3, 4]}}}}}
@@ -182,7 +182,7 @@ class WorkflowRuns(unittest.TestCase):
 
     def test_running_workflow_is_not_the_humans_turn(self):
         # Parent ended its turn (`wait`) right after the Workflow launch; the run is still live -> no "done" signal.
-        att = sidereus("attention")
+        att = chouette("attention")
         now = NOW
         row = {"sid": SID, "cwd": "/Users/demo/repo", "state": "wait", "ageSec": 600, "sub": [], "bgs": [],
                "wf": S._wf_sets(self.sd + ".jsonl", now, False)[0]}
@@ -208,7 +208,7 @@ class WorkflowRuns(unittest.TestCase):
         self.assertNotIn(SECRET, json.dumps(rows))
 
 
-WM = sidereus("wf_meta")
+WM = chouette("wf_meta")
 BODY_SENTINEL = "SCRIPT-BODY-SENTINEL"
 
 
@@ -297,8 +297,8 @@ class WorkflowPhases(unittest.TestCase):
 
     def test_name_from_script_basename(self):
         os.remove(self.sd + ".jsonl")                  # no launch result to name the run
-        self._script("export const meta = { phases: [] }", name="sidereus-ux-sample")
-        self.assertEqual(self._run()["name"], "sidereus-ux-sample")
+        self._script("export const meta = { phases: [] }", name="chouette-ux-sample")
+        self.assertEqual(self._run()["name"], "chouette-ux-sample")
 
 
 if __name__ == "__main__":

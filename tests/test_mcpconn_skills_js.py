@@ -144,7 +144,7 @@ class McpConnSkillsJs(unittest.TestCase):
                   " fire('click', {'data-skfold': {}}); const b = mcpcSkillShelf('skill', S, c), b2 = mcpcSkillShelf('skill', S, c);"
                   " MCPC.sid = 'sid-a'; mcpcPick('sid-b'); const sw = mcpcSkillShelf('skill', S, c);"
                   " fire('click', {'data-skfold': {}}); const d = mcpcSkillShelf('skill', S, c);"
-                  " console.log(JSON.stringify([a, b, b2, sw, d, typeof STORE['sidereus.mcpcskill']]))" % json.dumps(_SK))
+                  " console.log(JSON.stringify([a, b, b2, sw, d, typeof STORE['chouette.mcpcskill']]))" % json.dumps(_SK))
         self.assertEqual([_fold(h)[0] for h in out[:5]], ["false", "true", "true", "true", "false"])
         self.assertEqual(out[5], "undefined")                                # page-lifetime only, never stored
         self.assertNotIn("localStorage", _read(_MINE))

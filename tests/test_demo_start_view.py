@@ -8,16 +8,16 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 cs = load()
-U = sidereus("ui_prefs")
-DEMO = sidereus("demo")
+U = chouette("ui_prefs")
+DEMO = chouette("demo")
 
 
 class DemoStartView(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-demoview-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-demoview-")
         self.path = os.path.join(self.tmp, "ui-prefs.json")
         p = mock.patch.multiple(U, PATH=self.path, BAK_DIR=os.path.join(self.tmp, "bak"), _MEM={})
         p.start()

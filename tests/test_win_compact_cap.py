@@ -7,10 +7,10 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-L = sidereus("live_win")
-P = sidereus("prefs")
+L = chouette("live_win")
+P = chouette("prefs")
 # Pinned table (the built-in default is empty).
 HIST = P.compact_hist({"compact_history": [["2026-09-03", 300_000], ["2026-09-10", 200_000], ["2026-09-22", 450_000]]})
 

@@ -1,4 +1,4 @@
-"""Table tests for sidereus/structure_pairing.py helpers and name rules (test_structure_pair.py covers refs/endpoint).
+"""Table tests for chouette/structure_pairing.py helpers and name rules (test_structure_pair.py covers refs/endpoint).
 
 Pure inputs (file lists, synthetic bodies) plus one temp-dir walk for `_struct_pair_files`.
 """
@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-P = sidereus("structure_pairing")
+P = chouette("structure_pairing")
 
 
 def _m(rel, files):
@@ -76,7 +76,7 @@ class NameMatch(unittest.TestCase):
 
     def test_c_and_cs_plugins(self):
         # fake plug-ins own the test classification (structure_plug); the name rules live here
-        pl = sidereus("structure_plug")
+        pl = chouette("structure_plug")
         rows = [("src/foo.cc", ["src/foo.cc", "src/foo.h", "test/foo_test.cc", "test/foo_unittest.cpp"],
                  False, [("test/foo_test.cc", "name"), ("test/foo_unittest.cpp", "name")]),
                 ("src/foo.h", ["src/foo.h", "src/foo_test.cc"], False, [("src/foo_test.cc", "dir")]),
@@ -115,18 +115,18 @@ class Index(unittest.TestCase):
                                      "web/u": "web/u.js"})
 
     def test_py_code_blanks_strings_and_comments(self):
-        code, loads = P._struct_pair_py_code("x = sidereus('usage')  # import y\ns = 'sidereus(\"x\")'\n")
-        self.assertEqual(loads, [("sidereus", "usage")])
+        code, loads = P._struct_pair_py_code("x = chouette('usage')  # import y\ns = 'chouette(\"x\")'\n")
+        self.assertEqual(loads, [("chouette", "usage")])
         self.assertNotIn("import", code)
-        self.assertNotIn("sidereus(\"x\")", code)
+        self.assertNotIn("chouette(\"x\")", code)
         # untokenizable body falls back to regex loads
-        _c, loads = P._struct_pair_py_code("x = sidereus('a')\n  (\n")
-        self.assertEqual(loads, [("sidereus", "a")])
+        _c, loads = P._struct_pair_py_code("x = chouette('a')\n  (\n")
+        self.assertEqual(loads, [("chouette", "a")])
 
 
 class Files(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-pair-")
+        self.d = tempfile.mkdtemp(prefix="chouette-pair-")
         for rel in ["a.py", "tests/test_a.py", "node_modules/x.js", ".hidden/y.py", "doc.md", "src/B.java"]:
             p = os.path.join(self.d, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)

@@ -4,11 +4,11 @@ import json
 import os
 import tempfile
 import unittest
-from tests._load import sidereus
+from tests._load import chouette
 
-ab = sidereus("agent_brief")
-_P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mcp", "sidereus_mcp.py")
-_spec = importlib.util.spec_from_file_location("sidereus_mcp_peers", _P)
+ab = chouette("agent_brief")
+_P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mcp", "chouette_mcp.py")
+_spec = importlib.util.spec_from_file_location("chouette_mcp_peers", _P)
 m = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(m)
 ROOT = "/r/repo"
@@ -63,7 +63,7 @@ class TestWarning(unittest.TestCase):
         m._get = lambda p, q=None: _file([_ed("aaaaaaaa", "main"), _ed("cccccccc", "main")])
         self.addCleanup(setattr, m, "_get", self.patch_get)
         self.assertFalse(m.DETECT_SELF)
-        txt, err = m.call_tool("sidereus_file_peers", {"path": "a.py", "cwd": ROOT, "sid": "cccccccc-x"})
+        txt, err = m.call_tool("chouette_file_peers", {"path": "a.py", "cwd": ROOT, "sid": "cccccccc-x"})
         self.assertFalse(err)
         self.assertIn("another live session (aaaaaaaa)", txt)
 

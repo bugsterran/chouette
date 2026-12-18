@@ -8,12 +8,12 @@ import tempfile
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-wr = sidereus("write_repos")
-ws = sidereus("write_shell")
-memo = sidereus("memo")
-gi = sidereus("gitinfo")
+wr = chouette("write_repos")
+ws = chouette("write_shell")
+memo = chouette("memo")
+gi = chouette("gitinfo")
 
 NOW = 1790000000.0
 A, B = "/U/A", "/U/B"
@@ -133,7 +133,7 @@ class SessionWrepos(unittest.TestCase):
         self.addCleanup(setattr, mod, name, old)
 
     def setUp(self):
-        self.base = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-wr-"))
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="chouette-wr-"))
         self.addCleanup(shutil.rmtree, self.base, True)
         self.ra, self.rb, self.rc = (os.path.join(self.base, "u", n) for n in ("ra", "rb", "rc"))
         for r in (self.ra, self.rb, self.rc):
@@ -211,7 +211,7 @@ class SessionWrepos(unittest.TestCase):
         self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [])
 
     def test_outside_home_parent_dropped(self):
-        other = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-wr-out-"))   # a repo outside the home parent
+        other = os.path.realpath(tempfile.mkdtemp(prefix="chouette-wr-out-"))   # a repo outside the home parent
         self.addCleanup(shutil.rmtree, other, True)
         os.makedirs(os.path.join(other, ".git"))
         self._write(self.fp, [self._line("Edit", {"file_path": os.path.join(other, "f.py")}, self.ra),
@@ -249,7 +249,7 @@ class SessionWrepos(unittest.TestCase):
 
 class MergeWritten(unittest.TestCase):
     def setUp(self):
-        self.base = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-wrm-"))
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="chouette-wrm-"))
         self.addCleanup(shutil.rmtree, self.base, True)
         for n, v in (("_WR_RP", wr.BoundedMemo(64)), ("_now", lambda: NOW)):
             self.addCleanup(setattr, wr, n, getattr(wr, n))

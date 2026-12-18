@@ -33,8 +33,8 @@ PY_EOL = {"3.9": "2025-10-31", "3.10": "2026-10-01", "3.11": "2027-10-31", "3.12
 NODE_EOL = {"18": "2025-04-30", "20": "2026-04-30", "22": "2027-04-30", "24": "2028-04-30", "26": "2029-04-30"}
 EOL_SOON_DAYS = 180
 
-PY_DIRS = ("sidereus", "hooks", "plugin", "plugins", "mcp")
-PY_FILES = ("chat_server.py", "mailbox_config.py", "mailbox_core.py", "sidereus_cli.py")
+PY_DIRS = ("chouette", "hooks", "plugin", "plugins", "mcp")
+PY_FILES = ("chat_server.py", "mailbox_config.py", "mailbox_core.py", "chouette_cli.py")
 # Browser drivers a scripts/*.mjs may import besides node: builtins. screen_check.mjs drives Chrome over raw CDP (none today).
 KNOWN_DRIVERS = ("playwright", "playwright-core", "puppeteer", "puppeteer-core")
 # The viewer's LaunchAgent: any plist whose arguments run this checkout's chat_server.py (label is per-install).
@@ -360,7 +360,7 @@ def node_releases():
     return out
 
 
-_RANK = ("ok", "info", "unknown", "warn", "fail")   # = sidereus/sec_runtime.RT_LV (that module also owns the fix keys)
+_RANK = ("ok", "info", "unknown", "warn", "fail")   # = chouette/sec_runtime.RT_LV (that module also owns the fix keys)
 
 
 def _cycle(rt, v):

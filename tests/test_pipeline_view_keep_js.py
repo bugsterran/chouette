@@ -17,7 +17,7 @@ ASYNC = ("plSave",)   # js_fn matches `function name(` only
 
 
 STUBS = r"""
-const PL_ZMIN = 0.8, PL_ZFIT = 0.4, PL_SPLIT = { v: '--plpanh', key: 'sidereus.plpanh', min: 200, cv: 200 };
+const PL_ZMIN = 0.8, PL_ZFIT = 0.4, PL_SPLIT = { v: '--plpanh', key: 'chouette.plpanh', min: 200, cv: 200 };
 let PLDRAG = null, PLRO = null, mainView = 'pipe', innerHeight = 900, CENTRES = 0, FITS = 0;
 const PLS = { proj: '/p', g: {}, file: null };
 function plCur(){ return PLS.file; }

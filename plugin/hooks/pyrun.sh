@@ -1,12 +1,12 @@
 #!/bin/sh
 # Run a Python 3.9+ script for the plugin hooks (shell form: sh -c on macOS/Linux, Git Bash on Windows).
-# SIDEREUS_PYTHON (one executable) overrides; the plugin MCP server reads the same variable.
+# CHOUETTE_PYTHON (one executable) overrides; the plugin MCP server reads the same variable.
 # Not Windows: plain python3, the same process the hooks always ran.
-if [ "${OS:-}" != "Windows_NT" ]; then exec "${SIDEREUS_PYTHON:-python3}" "$@"; fi
-if [ -n "${SIDEREUS_PYTHON:-}" ]; then exec "$SIDEREUS_PYTHON" "$@"; fi
+if [ "${OS:-}" != "Windows_NT" ]; then exec "${CHOUETTE_PYTHON:-python3}" "$@"; fi
+if [ -n "${CHOUETTE_PYTHON:-}" ]; then exec "$CHOUETTE_PYTHON" "$@"; fi
 # ⚠Windows: each Python start costs ~0.5-1.5 s and the old probe ran up to three before the hook, which overran the
 # 10 s UserPromptSubmit timeout. The resolved exe is cached with the PATH it was found on (shell builtins only on a hit).
-f="${CLAUDE_PLUGIN_DATA:-${TMP:-${TEMP:-/tmp}}}/sidereus-pyrun.cache"
+f="${CLAUDE_PLUGIN_DATA:-${TMP:-${TEMP:-/tmp}}}/chouette-pyrun.cache"
 if [ -r "$f" ] && { IFS= read -r cp; IFS= read -r ce; } <"$f" && [ "$cp" = "$PATH" ] && [ -n "$ce" ] && [ -f "$ce" ]; then
   exec "$ce" "$@"
 fi
@@ -21,5 +21,5 @@ for c in "py -3" python3 python; do
   { printf '%s\n%s\n' "$PATH" "$e" >"$f.$$" && mv -f "$f.$$" "$f"; } 2>/dev/null || rm -f "$f.$$" 2>/dev/null
   exec "$e" "$@"
 done
-echo "sidereus: no Python 3.9+ found (tried py -3, python3, python; Store aliases skipped). Set SIDEREUS_PYTHON." >&2
+echo "chouette: no Python 3.9+ found (tried py -3, python3, python; Store aliases skipped). Set CHOUETTE_PYTHON." >&2
 exit 127

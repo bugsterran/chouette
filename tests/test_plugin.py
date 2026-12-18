@@ -19,7 +19,7 @@ VAR = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"\\\s]+)")
 GENERATED = ("plugin/.claude-plugin/plugin.json", "plugin/hooks/hooks.json", "plugin/.mcp.json",
              ".claude-plugin/marketplace.json", "hooks/pl_mark.py", "scripts/build_plugin.py")
 # ⚠Private project/company words come from tests/.private-deny (gitignored), never hard-coded here; «saver» stays
-# literal because it is also a public Sidereus feature name and so cannot go into the shared deny file.
+# literal because it is also a public Chouette feature name and so cannot go into the shared deny file.
 _PRIV = os.path.join(ROOT, "tests", ".private-deny")
 _WORDS = [w.strip() for w in (open(_PRIV, encoding="utf-8").read().splitlines() if os.path.exists(_PRIV) else [])
           if w.strip() and not w.startswith("#")]
@@ -42,7 +42,7 @@ class PluginTest(unittest.TestCase):
     def test_manifest(self):
         m = _json("plugin/.claude-plugin/plugin.json")
         self.assertRegex(m["name"], KEBAB)
-        self.assertEqual(m["name"], "sidereus")   # public plugin id; MCP server stays "sidereus" (test_mcp)
+        self.assertEqual(m["name"], "chouette")   # public plugin id; MCP server stays "chouette" (test_mcp)
         self.assertEqual(m["author"], {"name": "bugsterran"})
         for k in ("version", "description", "license"):
             self.assertTrue(m.get(k), k)
@@ -70,14 +70,14 @@ class PluginTest(unittest.TestCase):
                 self.assertTrue(os.path.isfile(os.path.join(PLUGIN, p)), p)
 
     def test_mcp(self):
-        s = _json("plugin/.mcp.json")["mcpServers"]["sidereus"]
-        self.assertEqual(s["command"], "${SIDEREUS_PYTHON:-python3}")   # Windows: python3 is the Store alias
-        self.assertEqual(s["args"], ["${CLAUDE_PLUGIN_ROOT}/mcp/sidereus_mcp.py"])
+        s = _json("plugin/.mcp.json")["mcpServers"]["chouette"]
+        self.assertEqual(s["command"], "${CHOUETTE_PYTHON:-python3}")   # Windows: python3 is the Store alias
+        self.assertEqual(s["args"], ["${CLAUDE_PLUGIN_ROOT}/mcp/chouette_mcp.py"])
 
     def test_marketplace_points_at_plugin(self):
         mk = _json(".claude-plugin/marketplace.json")
         self.assertRegex(mk["name"], KEBAB)
-        self.assertEqual((mk["name"], [p["name"] for p in mk["plugins"]]), ("sidereus", ["sidereus", "orbit"]))
+        self.assertEqual((mk["name"], [p["name"] for p in mk["plugins"]]), ("chouette", ["chouette", "orbit"]))
         self.assertEqual(mk["owner"], {"name": "bugsterran"})
         self.assertEqual([p["source"] for p in mk["plugins"]], ["./plugin", "./plugins/orbit"])
         for p in mk["plugins"]:
@@ -216,7 +216,7 @@ class SelfContainedTest(unittest.TestCase):
                "HOME": self.tmp, "USERPROFILE": self.tmp}
         try:
             with mock.patch.dict(os.environ, env), contextlib.redirect_stderr(io.StringIO()):   # config-missing notice
-                for k in ("MAILBOX_CONFIG", "SIDEREUS_PORT"):
+                for k in ("MAILBOX_CONFIG", "CHOUETTE_PORT"):
                     os.environ.pop(k, None)
                 files = [p for p in self.sources() if os.path.dirname(p) != self.copy]
                 for i, path in enumerate(files):
@@ -275,7 +275,7 @@ class PyrunTest(unittest.TestCase):
                               env=env, capture_output=True, text=True, timeout=10, encoding="utf-8")
 
     def drop_cache(self):
-        c = os.path.join(self.tmp, "sidereus-pyrun.cache")
+        c = os.path.join(self.tmp, "chouette-pyrun.cache")
         if os.path.exists(c):
             os.remove(c)
 
@@ -284,7 +284,7 @@ class PyrunTest(unittest.TestCase):
         r = self.run_sh(None)
         self.assertEqual((r.returncode, r.stdout), (7, "python3 a b.py x\n{}"))
         self.stub("mypy3", False)
-        r = self.run_sh(None, SIDEREUS_PYTHON="mypy3")
+        r = self.run_sh(None, CHOUETTE_PYTHON="mypy3")
         self.assertEqual((r.returncode, r.stdout), (7, "mypy3 a b.py x\n{}"))
 
     def test_windows_order(self):
@@ -324,7 +324,7 @@ class PyrunTest(unittest.TestCase):
     def test_windows_override(self):
         self.stub("py", True)
         self.stub("mypy", False)
-        r = self.run_sh("Windows_NT", SIDEREUS_PYTHON=os.path.join(self.tmp, "mypy"))
+        r = self.run_sh("Windows_NT", CHOUETTE_PYTHON=os.path.join(self.tmp, "mypy"))
         self.assertEqual((r.returncode, r.stdout, self.probes()), (7, "mypy a b.py x\n{}", []))
 
     def test_windows_none_found(self):

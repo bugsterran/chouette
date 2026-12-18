@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-PL = sidereus("structure_plug")
-LG = sidereus("structure_lang")
+PL = chouette("structure_plug")
+LG = chouette("structure_lang")
 
 
 class Registry(unittest.TestCase):
@@ -54,10 +54,10 @@ class Load(unittest.TestCase):
                     mock.patch.object(PL, "warn_once", lambda k, m, **kw: warned.append(k)):
                 got = PL.plug_load()
                 PL.plug_load()                                         # once each
-            want = ["sidereus.structure_lang_a", "sidereus.structure_lang_b", "sidereus.structure_lang_bad"]
+            want = ["chouette.structure_lang_a", "chouette.structure_lang_b", "chouette.structure_lang_bad"]
             self.assertEqual(seen, want)
             self.assertEqual(got, want)
-            self.assertEqual(warned, ["plug:sidereus.structure_lang_bad"])
+            self.assertEqual(warned, ["plug:chouette.structure_lang_bad"])
         finally:
             shutil.rmtree(d)
 

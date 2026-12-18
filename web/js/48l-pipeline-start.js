@@ -1,17 +1,17 @@
 // «Get started» checklist above the Pipelines body (48 plMainBody): four steps read from data the viewer already has.
-// Gone for good once every step is done or «Hide» is pressed (ui pref `sidereus.plStartDone`).
+// Gone for good once every step is done or «Hide» is pressed (ui pref `chouette.plStartDone`).
 // ⚠Unknown is not «not done»: a step still loading or an unexpected reply shape hides the list instead of showing a false gap.
-const PLST_KEY = 'sidereus.plStartDone';
+const PLST_KEY = 'chouette.plStartDone';
 let PLST_DX = null;   // null = not asked · 'busy' · {on: true|false|null}; one lazy GET, never polled
 let PLST_OPEN = false;   // Watch: list folded to one line until «Show list» (session only)
 let PLST_PV = null;   // «Start with recommended setup» preview {proj, policy, busy, diff, files, cmd (null until the first reply), det, err, seq}
 // Pure: Chouette hooks or plugin seen in a GET /api/diag reply; null = reply without either key (not a diag body).
 function plStartDxOn(d){
   if(!d || typeof d !== 'object' || d.ok === false) return null;
-  const sid = d.sidereus && typeof d.sidereus === 'object' ? d.sidereus : null, pl = Array.isArray(d.plugins) ? d.plugins : null;
+  const sid = d.chouette && typeof d.chouette === 'object' ? d.chouette : null, pl = Array.isArray(d.plugins) ? d.plugins : null;
   if(!sid && !pl) return null;
   if(sid && Object.keys(sid).some(k => Array.isArray(sid[k]) && sid[k].length)) return true;
-  return !!(pl && pl.some(x => x && x.name === 'sidereus' && x.on !== false));
+  return !!(pl && pl.some(x => x && x.name === 'chouette' && x.on !== false));
 }
 function plStartDx(){
   if(PLST_DX === null){

@@ -5,9 +5,9 @@ Pinned anchor and clock, no live files. The verdict rule mirrors the client (any
 import os
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-demo = sidereus("demo")
+demo = chouette("demo")
 
 A = 1_790_000_000
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -98,7 +98,7 @@ class R5DemoVisit(unittest.TestCase):
 
     def test_r5_real_state_never_emits_visit_demo(self):
         """[R5] the real state builder has no visitDemo key (demo-only)."""
-        with open(os.path.join(ROOT, "sidereus", "state.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "chouette", "state.py"), encoding="utf-8") as f:
             self.assertNotIn("visitDemo", f.read())
 
 

@@ -10,10 +10,10 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-gv = sidereus("git_view")
-ss = sidereus("structure_scan")
+gv = chouette("git_view")
+ss = chouette("structure_scan")
 
 
 class _NoFlagOs:
@@ -78,14 +78,14 @@ class WindowsPaths(unittest.TestCase):
     """Separator / case / drive-root rules, simulated by swapping a module's `os` for _NtOs."""
 
     def test_cmd_split_keeps_backslash_and_drops_inner_quotes(self):
-        hf, hn = sidereus("hook_fields"), sidereus("harness")
+        hf, hn = chouette("hook_fields"), chouette("harness")
         cmd = 'node "${R}"/scripts/run.cjs C:\\h\\x.mjs'
         with mock.patch.object(hf.os, "name", "nt"):
             for f in (hf.split_cmd, hn._argv):
                 self.assertEqual(f(cmd), ["node", "${R}/scripts/run.cjs", "C:\\h\\x.mjs"])
 
     def test_work_guard_refuses_drive_root(self):
-        w = sidereus("work")
+        w = chouette("work")
         with mock.patch.object(w, "os", _NtOs()):
             with mock.patch.object(w.claude_roots, "projects_dirs", lambda prim: ["D:\\"]):
                 self.assertEqual(w._under_projects("D:\\etc\\hosts"), "")
@@ -115,7 +115,7 @@ class WindowsPaths(unittest.TestCase):
             self.assertEqual(H._touched([home + "\\agent", home + "\\origin"], tp), [home + "\\agent"])
 
     def test_subagent_paths_any_separator(self):
-        ag = sidereus("agents")
+        ag = chouette("agents")
         with mock.patch.object(ag, "os", _NtOs()):
             self.assertEqual(ag.sub_sess_dir("C:\\p\\s1\\subagents\\agent-a.jsonl"), "C:\\p\\s1")
             self.assertEqual(ag.sub_sess_dir("C:\\p/s1/subagents\\workflows\\wf_x\\agent-a.jsonl"), "C:\\p/s1")
@@ -123,7 +123,7 @@ class WindowsPaths(unittest.TestCase):
             self.assertEqual(ag.sub_sess_dir("C:\\p\\s1.jsonl"), "")
 
     def test_agent_cost_counts_backslash_and_mixed_paths(self):
-        ac, ag = sidereus("agentcost"), sidereus("agents")
+        ac, ag = chouette("agentcost"), chouette("agents")
         h = {"7200": {"m": [10, 0, 0, 0]}}
         items = [("C:\\p\\s1\\subagents\\agent-a.jsonl", h), ("/p/s2/subagents\\agent-b.jsonl", h), ("C:\\p\\s1.jsonl", h)]
         with mock.patch.object(ag, "os", _NtOs()):
@@ -131,32 +131,32 @@ class WindowsPaths(unittest.TestCase):
         self.assertEqual((sorted(fp for _t, fp in runs), tot), (sorted(fp for fp, _h in items[:2]), 30))
 
     def test_workflow_name_from_escaped_windows_paths(self):
-        aw = sidereus("agents_wf")
+        aw = chouette("agents_wf")
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, True)
         sess = os.path.join(d, "s1")
         line = {"type": "user", "content": "Transcript dir: C:\\u\\s1\\subagents\\workflows\\wf_ab\n"
-                                           "Script file: C:\\repo\\.claude\\workflows\\sidereus-change.js\nRun ID: wf_ab"}
+                                           "Script file: C:\\repo\\.claude\\workflows\\chouette-change.js\nRun ID: wf_ab"}
         with open(sess + ".jsonl", "w", encoding="utf-8") as f:
             f.write(json.dumps(line) + "\n")
         with mock.patch.object(aw, "os", _NtOs()):
-            self.assertEqual(aw._wf_name(sess, "C:\\u\\s1\\subagents\\workflows\\wf_ab"), "sidereus-change")
+            self.assertEqual(aw._wf_name(sess, "C:\\u\\s1\\subagents\\workflows\\wf_ab"), "chouette-change")
 
     def test_mail_watch_prefix_ignores_case_and_separator(self):
-        pf = sidereus("prefs")
+        pf = chouette("prefs")
         v = {"mode": "off", "projects": {"c:/P/a": "on"}}
         with mock.patch.object(pf, "os", _NtOs()):
             self.assertTrue(pf.watch_on("C:\\p\\A\\sub", v))
             self.assertFalse(pf.watch_on("C:\\p\\ab", v))
 
     def test_pl_runs_proj_refuses_dotdot_either_separator(self):
-        pr = sidereus("pl_runs")
+        pr = chouette("pl_runs")
         for bad in ("/a/../b", "/a\\..\\b"):
             self.assertEqual(pr._proj(bad), "")
         self.assertEqual(pr._proj("/a/..b"), "/a/..b")
 
     def test_steps_cd_skips_cmd_d_flag(self):
-        st = sidereus("steps")
+        st = chouette("steps")
         cd, _w = st._path_res(True)
         self.assertEqual(cd.search("cd /d C:\\x\\y && echo > a.py").group(1), "C:\\x\\y")
         self.assertEqual(cd.search("cd C:\\RUNNER~1\\x").group(1), "C:\\RUNNER~1\\x")

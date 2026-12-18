@@ -8,17 +8,17 @@ import unittest
 from unittest import mock
 from urllib.parse import urlparse
 
-from tests._load import js_fn, load, sidereus
+from tests._load import js_fn, load, chouette
 from tests._node import node_e
 from tests.test_saver_quota_js import i18n, jconst
 
 load()
-bu = sidereus("burn")
-ba = sidereus("burn_acct")
-ru = sidereus("routes_usage")
-sc = sidereus("saver_cap")
-cr = sidereus("claude_roots")
-up = sidereus("ui_prefs")
+bu = chouette("burn")
+ba = chouette("burn_acct")
+ru = chouette("routes_usage")
+sc = chouette("saver_cap")
+cr = chouette("claude_roots")
+up = chouette("ui_prefs")
 
 NOW = 1_000_000.0
 ONE = [{"dir": "/p", "label": "me", "primary": True}]

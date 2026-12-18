@@ -14,9 +14,9 @@ import unittest
 import urllib.error
 import urllib.request
 
-from tests._load import sidereus
+from tests._load import chouette
 
-q = sidereus("quota_fetch")   # the fetch phases read these names from their own module
+q = chouette("quota_fetch")   # the fetch phases read these names from their own module
 
 GOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden", "quota_fetch.json")
 NOW = 1_790_000_000.0

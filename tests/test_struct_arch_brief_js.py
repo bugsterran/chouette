@@ -21,7 +21,7 @@ C = "a" * 40
 ST = "/data/arch/k1/" + C
 FMT = "brief.json v2 schema line one\nline two {\"layout\": numbers only}"
 ASK = {"dir": ST, "commit": C, "fmt": FMT}
-MAP = {"ok": True, "modules": [{"id": "m"}], "edges": [], "commit": C, "head": C, "sidereus": "/sid"}
+MAP = {"ok": True, "modules": [{"id": "m"}], "edges": [], "commit": C, "head": C, "chouette": "/sid"}
 OWN = {"sid": "own1234567890", "cwd": "/r", "mbox": "mb-own", "model": "opus-x", "plat": "cc"}
 OTHER = {"sid": "oth1234567890", "cwd": "/elsewhere", "mbox": "mb-oth", "model": "sonnet-y", "plat": "cc"}
 

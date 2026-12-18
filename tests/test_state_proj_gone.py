@@ -1,10 +1,10 @@
-"""sidereus/state.py `proj_gone`: session cwd/repos folders missing on disk, memoized per path for PROJ_DIR_TTL_S.
+"""chouette/state.py `proj_gone`: session cwd/repos folders missing on disk, memoized per path for PROJ_DIR_TTL_S.
 No live files or clock: `_isdir` and `_mono` are patched on the state module."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-st = sidereus("state")
+st = chouette("state")
 
 
 class ProjGone(unittest.TestCase):

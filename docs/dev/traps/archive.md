@@ -21,6 +21,6 @@ Traps whose code no longer exists (checked by grep, 2026-10-15). Kept for the �
 ## From «UI kit, CSS, layout, header, i18n»
 
 - ★**Collapsing is the whole right «column», not card by card** (2026-09-22). Per-card collapse (`#fbar` · `.f-*`) was **removed** the same day.
-  - ⇒ One `body.lsoff` removes `.lside` and shrinks the `.wrap` · `#composein` grids together to `360px 1fr`. **One** button `#lstog` (fixed at the right edge · text only `⟩ collapse`↔`⟨ expand`). ⚠Kept outside `.wrap` — inside, it vanishes on collapse. State in `localStorage.sidereusLsOff`.
-  - ⇒ Replaced by the drawer on 09-24 — `body.lsoff` · `#lstog` no longer exist; `sidereusLsOff` is only read by a one-time migration in `web/js/41-sesdrawer.js` (to be removed after 2026-10-24) (see «Right session column → top-right drawer» in [ui.md](ui.md)).
+  - ⇒ One `body.lsoff` removes `.lside` and shrinks the `.wrap` · `#composein` grids together to `360px 1fr`. **One** button `#lstog` (fixed at the right edge · text only `⟩ collapse`↔`⟨ expand`). ⚠Kept outside `.wrap` — inside, it vanishes on collapse. State in `localStorage.chouetteLsOff`.
+  - ⇒ Replaced by the drawer on 09-24 — `body.lsoff` · `#lstog` no longer exist; `chouetteLsOff` is only read by a one-time migration in `web/js/41-sesdrawer.js` (to be removed after 2026-10-24) (see «Right session column → top-right drawer» in [ui.md](ui.md)).
   - ⚠Never fix only one grid — the input spreads into the session area (precedent in the `#composein` comment).

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import ROOT, sidereus   # noqa: F401  (sets MAILBOX_DIR to a tmp dir before any import)
+from tests._load import ROOT, chouette   # noqa: F401  (sets MAILBOX_DIR to a tmp dir before any import)
 
 
 def _mod(name, rel):

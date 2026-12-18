@@ -3,10 +3,10 @@ import contextlib
 import threading
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline")
-bq = sidereus("boot_queue")
+tl = chouette("timeline")
+bq = chouette("boot_queue")
 
 
 class TlWarm(unittest.TestCase):

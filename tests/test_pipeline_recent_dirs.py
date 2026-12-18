@@ -1,4 +1,4 @@
-"""«Recent session folders» row of the «+ Add project» picker: sidereus/pipeline_projects.recent_dirs + GET ?recent=1.
+"""«Recent session folders» row of the «+ Add project» picker: chouette/pipeline_projects.recent_dirs + GET ?recent=1.
 
 ⚠Home is a tmp dir (`USER_HOME` patched); `history`, `project_list`, `CODE_DIR` patched — never live files or the clock.
 """
@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_prefs import get
 
 cs = load()
-PP = sidereus("pipeline_projects")
+PP = chouette("pipeline_projects")
 
 NOW = 1_800_000_000
 
@@ -30,10 +30,10 @@ class RecentDirs(unittest.TestCase):
         for i in range(12):
             os.makedirs(os.path.join(self.home, "p%02d" % i))
         os.makedirs(os.path.join(self.home, "added"))
-        os.makedirs(os.path.join(self.home, "sidereus"))
+        os.makedirs(os.path.join(self.home, "chouette"))
         os.makedirs(os.path.join(self.tmp, "outside"))
         self.rows, self.blocks, self.added = [], {}, [os.path.join(self.home, "added")]
-        for name, val in (("USER_HOME", self.home), ("CODE_DIR", os.path.join(self.home, "sidereus")),
+        for name, val in (("USER_HOME", self.home), ("CODE_DIR", os.path.join(self.home, "chouette")),
                           ("history", self._hist), ("project_list", lambda: (list(self.added), ""))):
             p = mock.patch.object(PP, name, val)
             p.start()
@@ -68,10 +68,10 @@ class RecentDirs(unittest.TestCase):
         self.assertEqual(PP.recent_dirs()[0]["at"], NOW)
 
     def test_r2_exclusions(self):
-        # R2: already added, outside home, gone, Sidereus itself, home itself
+        # R2: already added, outside home, gone, Chouette itself, home itself
         os.symlink(self.p("added"), self.p("alias"))                        # realpath = an added project
         self.rows = [_row(self.p("added"), NOW), _row(self.p("alias"), NOW), _row(os.path.join(self.tmp, "outside"), NOW),
-                     _row(self.p("gone"), NOW), _row(self.p("sidereus"), NOW), _row(self.home, NOW), _row("", NOW),
+                     _row(self.p("gone"), NOW), _row(self.p("chouette"), NOW), _row(self.home, NOW), _row("", NOW),
                      _row(None, NOW), _row("rel/dir", NOW), _row(self.p("p01"), NOW - 1)]
         self.assertEqual([x["path"] for x in PP.recent_dirs()], [self.p("p01")])
 

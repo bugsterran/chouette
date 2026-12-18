@@ -10,12 +10,12 @@ from datetime import datetime
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import sidereus
+from tests._load import chouette
 
-att = sidereus("attention")
-fl = sidereus("failures")
-cards_m = sidereus("cards")
-ab = sidereus("agent_brief")
+att = chouette("attention")
+fl = chouette("failures")
+cards_m = chouette("cards")
+ab = chouette("agent_brief")
 
 
 def iso(ts):

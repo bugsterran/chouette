@@ -1,9 +1,9 @@
 """_branch_ok reads repos from every session row, not one row per cwd (picker and gate share the same rows)."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gv = sidereus("git_view")
+gv = chouette("git_view")
 
 
 class BranchAllowRows(unittest.TestCase):

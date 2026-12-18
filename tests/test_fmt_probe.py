@@ -5,7 +5,7 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("fmt_probe", os.path.join(os.path.dirname(HERE), "scripts", "fmt_probe.py"))
@@ -48,7 +48,7 @@ class FmtProbe(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.d = self.tmp.name
-        self.mods = (sidereus("parse"), sidereus("plat_codex"), sidereus("plat_gemini"))
+        self.mods = (chouette("parse"), chouette("plat_codex"), chouette("plat_gemini"))
 
     def tearDown(self):
         self.tmp.cleanup()

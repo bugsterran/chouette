@@ -7,7 +7,7 @@ from tests import _load
 from tests.test_pl_eval_cli import Base, git
 
 _load.load()
-from sidereus import pipeline as PL  # noqa: E402
+from chouette import pipeline as PL  # noqa: E402
 
 # Fails only when a syntax error is present (clean = rc 0, broken = rc 1).
 SYNTAX = ("import ast, os, sys\n"
@@ -52,7 +52,7 @@ class CleanFirst(Base):
 class ChecklistCount(unittest.TestCase):
     def count(self, verdicts):
         rows = [{"ok": True, "stages": [{"title": str(i), "gate": "g%d" % i} for i in range(len(verdicts))]}]
-        from sidereus import pl_eval
+        from chouette import pl_eval
         with mock.patch.object(pl_eval, "redcheck_status",
                                lambda _n, st, _k: {s["title"]: {"verdict": v} for s, v in zip(st, verdicts) if v}):
             return PL._red_counts(rows, "/p")[0]["red"]

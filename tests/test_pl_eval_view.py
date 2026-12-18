@@ -1,4 +1,4 @@
-"""GET /api/pipelines/eval body (sidereus/pl_eval_view.py) and its header/panel render (web/js/48i). No live files."""
+"""GET /api/pipelines/eval body (chouette/pl_eval_view.py) and its header/panel render (web/js/48i). No live files."""
 import json
 import os
 import shlex
@@ -8,7 +8,7 @@ import tempfile
 import types
 import unittest
 
-from tests._load import ROOT, sidereus, js_fn
+from tests._load import ROOT, chouette, js_fn
 from tests._node import node_e
 
 PIPE = {"name": "flow", "title": "Flow", "defaults": {"model": "inherit", "retry": 0}, "rules": "",
@@ -18,16 +18,16 @@ PIPE = {"name": "flow", "title": "Flow", "defaults": {"model": "inherit", "retry
 
 class EvalApi(unittest.TestCase):
     def setUp(self):
-        self.v = sidereus("pl_eval_view")
+        self.v = chouette("pl_eval_view")
         self.proj = tempfile.mkdtemp(prefix="pl-eval-")
         d = os.path.join(self.proj, ".claude", "pipelines")
         os.makedirs(d)
         with open(os.path.join(d, "flow.json"), "w", encoding="utf-8") as f:
             json.dump(PIPE, f)
-        pp, sc = sidereus("pipeline_projects"), sidereus("pl_scorecard")
+        pp, sc = chouette("pipeline_projects"), chouette("pl_scorecard")
         self._saved = [(pp, "_proj_ok", pp._proj_ok), (self.v, "_pe", self.v._pe), (self.v, "_head", self.v._head),
                        (sc, "scorecard", sc.scorecard), (self.v, "_oc", self.v._oc)]
-        oc = sidereus("pl_outcome")
+        oc = chouette("pl_outcome")
         self.oc_calls = []
         fake_oc = types.SimpleNamespace(
             counts=oc.counts, latest_report=lambda p, n: {"date": "2026-10-14", "path": "/d/eval/k/reports/2026-10-14.md"},
@@ -124,10 +124,10 @@ class EvalApi(unittest.TestCase):
         self.assertEqual([s["red"] for s in b["stages"]], ["none"] * 3)
 
     def test_real_core(self):
-        pe = sidereus("pl_eval")
+        pe = chouette("pl_eval")
         saved = [(pe, k, getattr(pe, k)) for k in ("_red_gates", "flaky_modes", "load_eval")]
         try:
-            pe._red_gates = lambda: {pe.red_key(sidereus("arch_verify").repo_key(self.proj), "make test"): {"verdict": "pass"}}
+            pe._red_gates = lambda: {pe.red_key(chouette("arch_verify").repo_key(self.proj), "make test"): {"verdict": "pass"}}
             pe.flaky_modes = lambda root, now: set()
             pe.load_eval = lambda key, commit: None
             self.v._pe = lambda: pe
@@ -141,12 +141,12 @@ class EvalApi(unittest.TestCase):
 
     def test_demo(self):
         # demo_tools keeps a fixed copy (core may not import the pipeline feature); it must still be body()'s output
-        from sidereus import demo_tools as d
+        from chouette import demo_tools as d
         ev = {"stages": [{"title": "구현", "n": 8, "caught": 7}, {"title": "검증", "n": 6, "caught": 5}],
               "holdout": {"n": 12, "caught": 10}}
         red = {"구현": {"verdict": "fail"}, "검증": {"verdict": "none"}, "리뷰": {"verdict": "skip"}}
         sg = [d.DEMO_EVAL["sugg"][0], d.DEMO_EVAL["sugg"][1], {"code": "redcheck", "stage": "검증",
-                                       "cmd": self.v.redcheck_cmd("/demo", "change-flow", "검증", code_dir="/sidereus", nt=False)}]
+                                       "cmd": self.v.redcheck_cmd("/demo", "change-flow", "검증", code_dir="/chouette", nt=False)}]
         ag = {"구현": {"k": 3, "n": 3}, "검증": {"k": 2, "n": 3}}
         want = self.v.body("change-flow", ["설계", "구현", "검증", "리뷰"], ev, red, d.DEMO_EVAL["graded"], "3f9c2ab0d1e2", sg, ag,
                            sec=d.DEMO_EVAL["security"], outcome=d.DEMO_EVAL["outcome"], rep=d.DEMO_EVAL["rep"])
@@ -274,7 +274,7 @@ TPLS = [{"id": "dep-audit", "group": "security", "title": {"ko": "의존"}, "gat
 
 class Suggest(unittest.TestCase):
     def setUp(self):
-        self.v = sidereus("pl_eval_view")
+        self.v = chouette("pl_eval_view")
 
     def sg(self, stages, ev=None, red=None, unstable=(), kinds=None):
         return self.v.suggest(stages, ev, red, set(unstable), kinds or {}, TPLS, lambda t: "cmd " + t)

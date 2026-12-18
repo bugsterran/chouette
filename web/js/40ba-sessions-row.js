@@ -187,7 +187,7 @@ function sessWorkBadges(x){
   return errb + wrk + (typeof gmsParChip === 'function' ? gmsParChip(x, 'sgpar') : '')   // child CLIs running at once (40b)
     + (typeof sessPmChip === 'function' ? sessPmChip(x) : '') + sessPlChip(x);
 }
-// = sidereus/live_probe._NO_PROMPT_MODES (tests/test_sess_pm_chip_js.py keeps them equal).
+// = chouette/live_probe._NO_PROMPT_MODES (tests/test_sess_pm_chip_js.py keeps them equal).
 const SESS_NOPROMPT = ['bypassPermissions', 'auto', 'dontAsk'];
 // «No prompts»: the session's latest permission mode runs tools without approval prompts; default/unknown = nothing.
 // ⚠Class spm, never sz/sk/sm (SX_DROP would hide it); Claude Code rows only — other CLIs send no such mode.

@@ -45,9 +45,9 @@ class ToolsLoadJs(unittest.TestCase):
         pre = ("const LS = new Map(); function lsGet(k, d){ return LS.has(k) ? LS.get(k) : d; } function lsSet(k, v){ LS.set(k, v); }"
                " var PAINTS = 0; function tlPaint(){ PAINTS++; }"
                " const document = {activeElement: null, querySelector(){ return null; }};\n")
-        body = (_sort_init() + " const a = TOOLSORT; tvwSetSort('load'); const b = [TOOLSORT, LS.get('sidereus.toolsSort'), PAINTS];"
+        body = (_sort_init() + " const a = TOOLSORT; tvwSetSort('load'); const b = [TOOLSORT, LS.get('chouette.toolsSort'), PAINTS];"
                 " const again = eval('(() => { ' + %s + ' return TOOLSORT; })()');"
-                " LS.set('sidereus.toolsSort', '<x>'); const bad = eval('(() => { ' + %s + ' return TOOLSORT; })()');"
+                " LS.set('chouette.toolsSort', '<x>'); const bad = eval('(() => { ' + %s + ' return TOOLSORT; })()');"
                 " console.log(JSON.stringify([a, b, again, bad]));") % (json.dumps(_sort_init()), json.dumps(_sort_init()))
         out = _run(["tvwSetSort"], body, pre)
         self.assertEqual(out, ["default", ["load", "load", 1], "load", "default"])

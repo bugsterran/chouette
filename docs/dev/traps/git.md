@@ -4,7 +4,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Branch tab, board, git and worktrees
 
-- **File history must not trust a requested path or the file_owner tail** (`sidereus/file_hist.py`, `/api/filehist/file`).
+- **File history must not trust a requested path or the file_owner tail** (`chouette/file_hist.py`, `/api/filehist/file`).
   - Cause: file_owner keeps 24 h from a 1 MB tail, so a restart or a long transcript lost older edits; a path from the query would reach git for any file on disk.
   - ⇒ Own 7-day store (DATA_DIR/file-hist, full reads from saved offsets, 256 MB per pass, `partial` until every file reached its end); `path` must be an exact store key (normpath), else 404; git gets `:(literal)<rel>`, wait=0, 3 s timeout, 60 s cache.
   - ⚠Records first, offsets second: a crash re-reads and the key (tool_use id + path; pi: sid|aid|t|p) drops repeats. Never key on the transcript file alone — a resumed session copies lines into a new file.
@@ -32,7 +32,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠`commit -v` puts the diff after the scissors line `# --- >8 ---`; cut there first, or a staged `+Fixes #3` is refused. A message-only `--amend` of the release commit stages nothing ⇒ with an empty stage, HEAD's files (`diff-tree -r HEAD`) count. Test `tests/test_commit_msg_check.py`.
   - ⚠A hook file without the executable bit is skipped silently — `scripts/install-hooks.sh` re-runs `chmod +x .githooks/*`. ⚠`git commit --no-verify` bypasses it; the hook is a guard, not enforcement.
 - ★**Diff window «Include untracked files» (`untr=1`) is opt-in and capped** (2026-10-17). Cause: the blanket untracked list once buried real changes under build/ and logs (08-25 decision).
-  - ⇒ `git_diff(..., untr="1")` appends `_untracked_patch` for at most `DIFF_UNTR_MAX` = 40 status paths, only for scope `work` or `b:<sha>`; pref `sidereus.dfUntr` (35c).
+  - ⇒ `git_diff(..., untr="1")` appends `_untracked_patch` for at most `DIFF_UNTR_MAX` = 40 status paths, only for scope `work` or `b:<sha>`; pref `chouette.dfUntr` (35c).
   - ⚠Each path still goes through `_untracked_patch` (literal pathspec · realpath inside root · no symlink · `ls-files --others` · 1 MB read cap). Keep the `git_rail` import lazy — git_rail imports git_view.
   - ⚠Secret-named files (`_secret_name`: `.env`/`.env.*` except example/sample/template, `*.pem .key .p12 .pfx`, `id_*` private keys, `.netrc .npmrc .pypirc`, `credentials(.json)`) are never read: one added hunk line «(contents hidden: secret file)». Cause: an untracked `.env` is often not ignored yet and was shown in full. Keep the `---`/`+++`/`@@` lines — without them the note renders as an unchanged row.
   - ⚠«Since session start» / «vs main / master» ask `view=rail&base=start|remote` once and load `b:<sha>`; no base back = «Uncommitted», never «All». A repo tab click re-asks — a baseline sha belongs to one repo.
@@ -46,7 +46,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠No run endpoint, POST or `--force`. Uncommitted changes only warn; git is left to refuse. `tests/test_parallel_work.py` (node).
   - ⚠`setTheme`'s `full()` overwrites `#feed` with chat even on the branch tab (existing defect · if this form vanishes, this is why).
 - ★**Parallel work = git-flow by default** (2026-09-24). Form kind (feature · bugfix · release · hotfix) + name → `git -C '<main>' worktree add '<main>.wt/<kind>-<name>' -b '<prefix><name>' '<base>' && cd … && claude`. Last option «claude -w (from HEAD)».
-  - Server `sidereus/git_view.py flow_parse` (one `git config --get-regexp '^gitflow\.'`, inside the `branch_graph` cache) → payload `flow`. develop = configured value or local `develop`, else null → form «no develop — branching from main».
+  - Server `chouette/git_view.py flow_parse` (one `git config --get-regexp '^gitflow\.'`, inside the `branch_graph` cache) → payload `flow`. develop = configured value or local `develop`, else null → form «no develop — branching from main».
   - Card ↑↓ base = `wt_base`: feature/bugfix → develop, release/hotfix → master (+PR «main · develop»), otherwise the main checkout's branch. ⚠If the base is not a **local** branch, the old rule applies (no fetch).
   - ⚠Names starting/ending with `.`, containing `..` or `.lock` are refused by git → blocked before copying. Tests `tests/test_gitflow.py` · `test_parallel_work.py`.
   - ★**develop/main only on a remote** (fresh clone): `flow_info` uses `for-each-ref refs/remotes/*/<name>` to take `origin/…` (else the first remote by name) as base (`devRemote` · `mstRemote`). PR targets are bare names (`develop` · `main`); commands add `--no-track`; form «no local branch — branching from remote {m}».
@@ -55,7 +55,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ «open all work logs» `brWuOpenAll` → `/work?…&lay=&more=cwd\ttid\n…` (1 · h2 · c3 · g4, max 4). ⚠Layout lives in memory only — never overwrite `mbWtLayout`.
   - ⚠Compare paths with `brNorm` — the server uses realpath (`/private/tmp`), session cwd may be `/tmp`. Matching is **longest prefix** — the main checkout contains `.claude/worktrees/*`.
   - ⚠Sessions sharing a cwd open as `sess:<cwd>|<sid>` (`brSessTid`). Poll hook `brWtTick` does not repaint while the mouse is over the pane (it swallows a click in progress).
-  - ★**Work-unit signal line** (2026-09-24 · the layer that differs from Paseo). Server `sidereus/git_wt.py` `wt_signals` (`wtSig` · `wtTok` · `wtStaleDays` on the branch_graph result, sharing the 20s cache) · screen `brWtMeta` · `brWtOrder` · `brWtAttn`.
+  - ★**Work-unit signal line** (2026-09-24 · the layer that differs from Paseo). Server `chouette/git_wt.py` `wt_signals` (`wtSig` · `wtTok` · `wtStaleDays` on the branch_graph result, sharing the 20s cache) · screen `brWtMeta` · `brWtOrder` · `brWtAttn`.
     - Tokens = `byc` (5-min buckets keyed by sid · subagents already carry the parent sid) → `_sid_roots` (sessions() rows + `_WT_SID` memory) → `_wt_pick` longest prefix. Share % denominator = the whole current cycle (`quota_who` start).
     - Today = `_WT_DAY` copies byc buckets (byc keeps only ~5h) — 60s folder thread (started on first call). ⚠If coverage starts after midnight, show `~` (`dayPartial`).
     - Health = per worktree `status -uno` + `rev-list --left-right --count <main branch>...HEAD` (no fetch, first `WT_HEALTH_MAX`=12 only) · last commit = for-each-ref ts. Stale = 0 running sessions + `chg` older than `WT_STALE_DAYS` (7) days.
@@ -68,7 +68,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
     - Screen: header «remote origin · last fetch N days ago» + copy «fetch cmd» (Chouette never fetches). Past 24h upstream ↑↓ fades (`brSgHtml` `.brsgo`) with the reference time in the tooltip.
     - ⚠The worktree card's ↑↓ vs base branch (`brWtMeta`) uses local refs and does not fade.
   - Timeline session-row name tooltip shows `worktree: <name> · <root>` (not for main) — `74-timeline.js` `tlWtOf` (SESS `wt`, cwd ⊂ root match · no server addition).
-  - ★**Uncommitted file owner · conflict risk** (2026-09-24). `sidereus/file_owner.py` incrementally scans Edit/Write/MultiEdit/NotebookEdit `file_path` in session + subagent transcripts (per-file offset, 10s TTL, 24h retention, first read last 1MB) → `/api/git/owners?cwd=` (git reuses `wt_files`).
+  - ★**Uncommitted file owner · conflict risk** (2026-09-24). `chouette/file_owner.py` incrementally scans Edit/Write/MultiEdit/NotebookEdit `file_path` in session + subagent transcripts (per-file offset, 10s TTL, 24h retention, first read last 1MB) → `/api/git/owners?cwd=` (git reuses `wt_files`).
     - Owner unit = (parent sid, aid) — aid is the subagent id or `main`. Live unit = session row not done + subagent still in row `sub` (reuses the bgtasks completion rule).
     - Screen: per-session sid8 chips in the file line `<em>` (`brWoHtml`, ended sessions faded) · an uncommitted file edited by 2+ live units within 30 min (`FO_CONFLICT_S`) gets ⚠.
     - attention `conflict` 85 pts (below question wait 90) — one signal on the last editor's row: within one session «conflict risk · N files · subagents a, b» (description ≤24 chars); across sessions «sessions a, b».
@@ -82,7 +82,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Local/remote is a separate distinction — graph: filled chip (local) / outline only (remote); panel: `L`/`R` badges. Never merge the three into one colour.
 - ★**Branch list = folder tree** (2026-09-23, SourceTree style). `brTreeModel`→`brTreeHtml` (groups «local» · «remote <remote>», folders by `/`) · `brTreeSet` · `brTreeKey` (Enter · ←→↑↓).
   - ★With default expansion keyed only on 7 days, a repo with only old branches (44 branches, all 14+ days) showed closed folders plus one `L+R main` line and read as «remote only · no branches» (2026-09-23). ⇒ A group with no hot folder opens its first-level folders (`auto`) · `tests/test_branch_tree.py`.
-  - Default expansion: folders containing HEAD, a worktree or activity within 7 days. User expansion in `localStorage['sidereus.brtree.'+repo]`; merge (`L+R` badge, default ON) in `sidereus.brmerge`.
+  - Default expansion: folders containing HEAD, a worktree or activity within 7 days. User expansion in `localStorage['chouette.brtree.'+repo]`; merge (`L+R` badge, default ON) in `chouette.brmerge`.
   - ⚠The list is rebuilt inside `brPanBody` every time (not the old `brPanList` string cache) — the polling repaint (`brPanPaint`) carries scroll and focus over.
 - ★**Branch graph (`br` tab) lanes are bounded by «one lane = one awaited sha»** (2026-09-23).
   - The pure function `brLanes()` stores **exactly one** awaited sha per lane in `act[j]` ⇒ two commits can never share a lane at the same point. Only the first parent inherits the lane; second and later parents (merges) open new lanes — measured 80 commits · 28 merges → 3 lanes; 12 concurrent branches → 2.
@@ -118,7 +118,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   ⚠The home filter stays in `_rel_paths` (repo allow-list), not in file ownership.
 - ★**`_tool_inputs` sorts a pi path as absolute by `/`·`~` or `os.path.isabs`**
   ⚠Prefix-only put a Windows `C:\...` path in the cwd-relative slot (★CI windows 3.9/3.12 `test_subagent_child_paths_reach_tool_inputs` red on 2b3ea7cd). Keep `isabs`.
-- ★**Session git marks take a single `status --branch` — `_git_state()` (`sidereus/gitinfo.py`)**
+- ★**Session git marks take a single `status --branch` — `_git_state()` (`chouette/gitinfo.py`)**
   (2026-09-21 · found while measuring `_ps_snap()` above). Each session called `status --porcelain -uno` and
   `rev-list --count @{u}..HEAD` separately: **12 forks per refresh** (6 sessions × 2).
   ⇒ ①The unpushed count is already in the `--branch` header `## main...origin/main [ahead 3, behind 1]`, one call.
@@ -134,7 +134,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - The token index scan (`usage._uidx_meta`) picks them up in the same pass and stores entry `tc` · `ti` · `br`. Old caches (no `tv`) read only the last 2MB once (`_uidx_meta_probe`). Cold 560MB 1.27 → 1.53s.
   - ⚠**Never use the first user prompt as a fallback title** — conversation text would reach the page (metadata-only rule). No title → id.
   - ⚠`gitBranch` is searched only in the first/last 4KB of a line (measured 143k lines, all within · full find is +46%). Test `tests/test_hist_title.py`.
-- ★**«Insights» (retro) tab** (2026-09-23 · `retro`) — server `sidereus/retro.py` `retro(days)` → `GET /api/retro?days=7|30` · screen `web/js/86-retro.js` + `web/css/87-retro.css`.
+- ★**«Insights» (retro) tab** (2026-09-23 · `retro`) — server `chouette/retro.py` `retro(days)` → `GET /api/retro?days=7|30` · screen `web/js/86-retro.js` + `web/css/87-retro.css`.
   - Failure trend (stacked bars per day/kind + frequent signatures + `toolStats` failing tools) · weekly summary (weeks start Monday) · tokens per commit (per project).
   - Sources: tokens/sessions = `history(days)` · failures = `_fail_events()` (graded there — never regrade) · commits = one `git log --branches --no-merges -- .` per project (shortest cwd).
   - Measured (module load): cold 7 days 1.65s · 30 days 2.76s · warm 0ms (120 s cache, one lock prevents duplicate aggregation). Not attached to `state()`.
@@ -152,7 +152,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ★**«Activity by hour» is capped by bysrc retention** (2026-10-14 · `otel._otel_src_heat`, `rtHeat`). Source = `otel-bysrc` 5-min buckets, kept `OTEL_SRC_KEEP` = 8 days.
     - ⇒ A 30-day view holds at most 8 days; the header names the collection start via `rtPer(r, max(from, since))`.
     - ⚠Do not read it as a 30-day pattern, and do not widen retention just for this card — the file grows with every bucket.
-  - ★**Per-account OTel cards** (2026-10-15 · `sidereus/otel_acct.py`, `retro(days, acct, key)`). Account = `claude_roots._acct_rec(sid)` (SessionStart record) → label; primary = key `""`. Only the label is stored — never email, account uuid or config path.
+  - ★**Per-account OTel cards** (2026-10-15 · `chouette/otel_acct.py`, `retro(days, acct, key)`). Account = `claude_roots._acct_rec(sid)` (SessionStart record) → label; primary = key `""`. Only the label is stored — never email, account uuid or config path.
     - ⚠No record (sessions started before the hook, or no `session.id`) = unknown: not stored, counts only under All (`_otel_stat.acctUnk`). Do not fall back to `acct_of(sid, None)` — it returns the primary silently.
     - ⚠Keys are labels: renaming an extra account orphans its history under the old label (no back-fill, no migration).
     - ⚠«Tools failing most» (`tools`, memory since server start) stays All under a pick — it has no per-day or per-account source.
@@ -170,7 +170,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
     - ⚠Never mix `gm` into Claude `rows`/totals — `retro()` sums those rows as-is. Only the screen (85-history) interleaves them by end time.
   - ⚠Some paths cannot be recovered from the slug (`.` also becomes `-`) ⇒ `_cwd_probe()` extracts **only the `cwd` field** from the transcript. Conversation is not read.
 - ★**Clicking a history row expands the session's work units (main + subagents); clicking an item opens the `/work` popup** (2026-09-24).
-  - Source `history_units(sid)` (`/api/history/units?sid=`, `sidereus/history.py`, 30 s cache): tokens = usage index, times = file create/modify times, kind/description = `subagents/*.meta.json`, tool count = `_agent_tools` (incremental cache).
+  - Source `history_units(sid)` (`/api/history/units?sid=`, `chouette/history.py`, 30 s cache): tokens = usage index, times = file create/modify times, kind/description = `subagents/*.meta.json`, tool count = `_agent_tools` (incremental cache).
   - Main session length = `histActive(hours)` → «active about N h» (09-24, previously «N hour slots»). ⚠The source is hourly buckets, so minutes are impossible — keep «about».
   - ⚠The main page is **metadata only** — content appears only in the existing `/work` popup (`wkPopup`). The main transcript is not read, so its tool count is `None` (no estimating).
   - Ended sessions: `session_work`/`agent_work` allow a cwd outside the list via `_past_row(cwd, sid)` (only when the transcript is under the `_slug(cwd)` folder). Agent tid is `<toolUseId>|<sid>` → `workUrl` passes `&sid=`.

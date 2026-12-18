@@ -1,9 +1,9 @@
 """Background-job term: a transient lookup failure keeps the last good spawner tab. No real ps/files."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-term = sidereus("term")
+term = chouette("term")
 SID = "aa11aa11-1111-4111-8111-111111111111"
 SID2 = "bb22bb22-2222-4222-8222-222222222222"
 GOOD = {"app": "iterm", "tty": "ttys002", "bg": True}

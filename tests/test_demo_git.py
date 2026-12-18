@@ -1,9 +1,9 @@
-"""sidereus/demo_git.py (`_WorldGit`): per demo repo, branches/git_links/git_rail are deterministic, keyed, synthetic-only."""
+"""chouette/demo_git.py (`_WorldGit`): per demo repo, branches/git_links/git_rail are deterministic, keyed, synthetic-only."""
 import json
 import os
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 BRANCH_KEYS = {"ok", "remote", "fetchStaleH", "cwd", "repo", "head", "detached", "branches", "commits", "flow",
                "worktrees", "wtSig", "wtTok", "wtStaleDays", "truncated", "ms", "wtOrder"}
@@ -16,8 +16,8 @@ RAIL_KEYS = {"ok", "cwd", "view", "hasUp", "n", "add", "del", "files", "untracke
 class DemoGit(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.demo = sidereus("demo")
-        cls.dd = sidereus("demo_data")
+        cls.demo = chouette("demo")
+        cls.dd = chouette("demo_data")
         a = 1_790_000_000
         cls.w = cls.demo.World(anchor=a, page_build="abc123def456", now=a)
         # ⚠Real paths that must never leak into a demo payload.

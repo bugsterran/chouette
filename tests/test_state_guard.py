@@ -1,11 +1,11 @@
-"""/api/state per-piece guard (sidereus/state.py `_piece`) and the branch warm loop surviving a tick exception.
+"""/api/state per-piece guard (chouette/state.py `_piece`) and the branch warm loop surviving a tick exception.
 No live files: every reader state() calls is replaced on the state module; warn_once is captured."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-st = sidereus("state")
-g = sidereus("git")
+st = chouette("state")
+g = chouette("git")
 
 _READERS = {
     "quota": lambda: {"five_hour": {"pct": 10, "leftSec": 100}},
@@ -90,7 +90,7 @@ class WarmLoopSurvives(unittest.TestCase):
             calls.append(1)
             if len(calls) == 1:
                 raise RuntimeError("tick")
-        w = sidereus("warn")
+        w = chouette("warn")
         saved_w, warns = w.warn_once, []
         w.warn_once = lambda key, *a, **k: warns.append(key)
         g._br_warm_tick = tick

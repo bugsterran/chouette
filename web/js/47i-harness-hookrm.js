@@ -1,4 +1,4 @@
-// «Remove» on Config map hook chips (47b hnChip → hnRmBtn): one Claude Code hook entry out of user/project settings (POST /api/hooks/remove, sidereus/hook_remove.py).
+// «Remove» on Config map hook chips (47b hnChip → hnRmBtn): one Claude Code hook entry out of user/project settings (POST /api/hooks/remove, chouette/hook_remove.py).
 // ⚠Rule 7: «Remove» only previews (dry); nothing is written before «Apply», which posts the preview's base sha (409 = file changed). Plugin hooks are never written: they get the `/plugin disable` hint.
 let HNRM = null;   // {st: 'busy'|'prev'|'done'|'err'|'plug', proj, rm, diff, base, what, plug, msg, again}
 function hnRmBtn(h){

@@ -3,12 +3,12 @@ first % step gives the per-% (`step`), and usage polling is fast only while cali
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-b = sidereus("burn")
-bw = sidereus("burn_week")
+b = chouette("burn")
+bw = chouette("burn_week")
 B = (b, bw)          # burn imports `_qwk_pts`/`_tok_events`/`_cc_account` by name: patch both bindings
-q = sidereus("quota")
+q = chouette("quota")
 
 NOW = 1_800_000_000.0
 START = NOW - 3600

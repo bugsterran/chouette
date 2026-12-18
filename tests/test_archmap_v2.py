@@ -7,11 +7,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_archmap_verify import make_repo
 
-AV = sidereus("arch_verify")
-AM = sidereus("arch_map")
+AV = chouette("arch_verify")
+AM = chouette("arch_map")
 C1 = "a" * 40
 
 
@@ -42,7 +42,7 @@ def v2_map(repo, commit):
 
 
 class SchemaV2Test(unittest.TestCase):
-    R = "/tmp/sidereus-v2-repo"  # nosec B108 -- path value in an in-memory map, never touched on disk
+    R = "/tmp/chouette-v2-repo"  # nosec B108 -- path value in an in-memory map, never touched on disk
 
     def errs(self, m):
         return AV.schema_errors(m, None, None)
@@ -101,7 +101,7 @@ class SchemaV2Test(unittest.TestCase):
 class VerifyV2Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="sidereus-archv2-")
+        cls.tmp = tempfile.mkdtemp(prefix="chouette-archv2-")
         cls.repo, cls.commit = make_repo(cls.tmp)
 
     @classmethod
@@ -127,7 +127,7 @@ class VerifyV2Test(unittest.TestCase):
 
 class LoadV2Test(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archv2load-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archv2load-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         self.store = os.path.join(self.tmp, "store")

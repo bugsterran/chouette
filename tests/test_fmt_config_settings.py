@@ -11,14 +11,14 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-cx = sidereus("ctxsrc")
-tv = sidereus("toolinv")
-hn = sidereus("harness")
-cc = sidereus("cc_settings")
-bu = sidereus("burn_scan")
+cx = chouette("ctxsrc")
+tv = chouette("toolinv")
+hn = chouette("harness")
+cc = chouette("cc_settings")
+bu = chouette("burn_scan")
 
 BOM = "﻿"
 
@@ -56,7 +56,7 @@ def _hooks_bad():
 
 class _Base(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-fmtcfg-"))
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-fmtcfg-"))
         self.home = os.path.join(t, "home", ".claude")
         self.cj = os.path.join(t, "home", ".claude.json")
         self.proj = os.path.join(t, "work", "repo")

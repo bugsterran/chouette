@@ -1,10 +1,10 @@
 // «Session tools» view of the Tools tab (47a TLVIEW 'conn'): one live session at the centre, one node per MCP server it can load
-// (GET /api/mcp-conn, sidereus/mcp_conn.py); side panel, actions and request log are 47l.
+// (GET /api/mcp-conn, chouette/mcp_conn.py); side panel, actions and request log are 47l.
 // ⚠Metadata only: server names, scope, state words, error codes, counts and times — never tool arguments, results or error text.
 // Kind chips: MCP (this file) or skills / agents / hooks from the `kinds` block (47m); the pick persists across sessions.
 const MCPC_KINDS = ['mcp', 'skill', 'agent', 'hook'];
-const MCPC = {sid: lsGet('sidereus.mcpcsid', ''), sel: '', filt: '', cloudOpen: false, act: {}, note: {}, data: null, err: '',
-  busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('sidereus.mcpckind', 'mcp'), last: null, miss: 0, shown: '', order: []};
+const MCPC = {sid: lsGet('chouette.mcpcsid', ''), sel: '', filt: '', cloudOpen: false, act: {}, note: {}, data: null, err: '',
+  busy: '', wh: [0, 0], drag: '', sending: false, msg: '', log: null, cp: '', failAt: {}, kind: lsGet('chouette.mcpckind', 'mcp'), last: null, miss: 0, shown: '', order: []};
 if(!MCPC_KINDS.includes(MCPC.kind)) MCPC.kind = 'mcp';
 const MCPC_LIVE_S = 900;   // a call this recent (server clock) draws flowing dots; the legend reads its minutes from here
 const MCPC_BACKOFF_MS = 10000;   // ⚠after a failed load, repaints do not refetch (each paint calls loadMcpConn: a tight loop otherwise)
@@ -89,7 +89,7 @@ function mcpcPick(sid){
   MCPC.sid = sid; MCPC.sel = ''; MCPC.filt = ''; MCPC.cloudOpen = false; MCPC.msg = ''; MCPC.err = '';
   MCPC.last = mcpcRow(sid); MCPC.lastAt = mcpcRows().findIndex(x => x.sid === sid); MCPC.miss = 0;
   if(!mcpcSidOk(MCPC.data, sid)) MCPC.data = null;
-  lsSet('sidereus.mcpcsid', sid);
+  lsSet('chouette.mcpcsid', sid);
 }
 // A picked session missing from the live rows this long counts as ended; shorter gaps keep the pick and its last row.
 // ⚠Repicking on the first answer without the row moved a picked session to the top row on its own, seconds after the click.
@@ -538,7 +538,7 @@ if(typeof document !== 'undefined' && document.addEventListener){
     if(kc){
       const k = kc.dataset.mcpck;
       if(!MCPC_KINDS.includes(k)) return;
-      MCPC.kind = k; MCPC.sel = ''; MCPC.filt = ''; MCPC.msg = ''; lsSet('sidereus.mcpckind', k);
+      MCPC.kind = k; MCPC.sel = ''; MCPC.filt = ''; MCPC.msg = ''; lsSet('chouette.mcpckind', k);
       mcpcRepaint(); kbHold('.mcpc [data-mcpck][aria-pressed="true"]'); return;
     }
     if(t.closest('[data-mcpcc]')){ MCPC.cloudOpen = !MCPC.cloudOpen; mcpcRepaint(); kbHold('.mcpc [data-mcpcc]'); return; }

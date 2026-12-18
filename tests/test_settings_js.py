@@ -48,7 +48,7 @@ vm.runInContext("MPSRV.features = [{id: 'retro', title: 'Insights', set: true, d
 R.ft = vm.runInContext('cfgPaneFt()', c);
 vm.runInContext("mpfPane = () => '<i>FEAT</i>'", c);   // sentinel: «Preferences» must not render the feature toggles
 R.me = vm.runInContext('cfgPaneMe()', c);
-mem['sidereus.cfgadv'] = '1';
+mem['chouette.cfgadv'] = '1';
 R.meOpen = vm.runInContext('cfgPaneMe()', c);
 // saver mode row: one bar, «목표 시각» reveals the HH:MM input without sending
 c.SVSW = {mode: 'auto', goal: null};

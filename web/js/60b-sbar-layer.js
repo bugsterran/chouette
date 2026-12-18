@@ -10,7 +10,7 @@ function sblAccRows(q, list, main){
   const left = w => used(w) == null ? '—' : fmtPct(Math.max(0, 100 - w.pct));
   // resets_at arrives as an ISO string or epoch seconds.
   const rs = w => { const d = w && w.resets_at ? new Date(typeof w.resets_at === 'number' ? w.resets_at * 1000 : w.resets_at) : null; return d && !isNaN(d) ? CLK(d) : ''; };
-  // ⚠A failed refetch keeps the last pct next to err (sidereus/quota_roots.py): show it while age <= ROW_KEEP_S (1800 s, same cap
+  // ⚠A failed refetch keeps the last pct next to err (chouette/quota_roots.py): show it while age <= ROW_KEEP_S (1800 s, same cap
   //   as knQ) so the numbers survive the 429 backoff; no age or older = failed, never an unbounded stale %.
   const row = (a, prim) => { const e = !prim && !!a.err && !(typeof a.age === 'number' && a.age <= 1800), w5 = e ? null : a.five_hour, w7 = e ? null : a.seven_day;
     return {label: prim ? (pl || '—') : String(a.label || '—'), c: prim ? '' : String(a.label || ''),

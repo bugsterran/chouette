@@ -1,9 +1,9 @@
-"""Per-account tokens per 1% from history (sidereus/burn_hist.py). Fixtures only — no live file, clock, thread or network."""
+"""Per-account tokens per 1% from history (chouette/burn_hist.py). Fixtures only — no live file, clock, thread or network."""
 import unittest
 
 from tests import _load
 
-h = _load.sidereus("burn_hist")
+h = _load.chouette("burn_hist")
 
 W = 5 * 3600.0
 R1, R2, R3, R4 = 100 * W, 101 * W, 102 * W, 103 * W   # closed window ends (resets)

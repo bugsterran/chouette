@@ -1,12 +1,12 @@
 """Usage-index readers iterate a snapshot of the hour buckets, not the live dicts a concurrent scan mutates."""
 import unittest
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
 load()
-U = sidereus("usage_index")
-PC = sidereus("projcost")
-H = sidereus("history")
+U = chouette("usage_index")
+PC = chouette("projcost")
+H = chouette("history")
 
 FP = "/p/-slug/sid1.jsonl"
 

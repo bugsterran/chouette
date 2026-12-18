@@ -1,4 +1,4 @@
-"""Importing sidereus from a test module never touches the real data dir, even when `from sidereus import x`
+"""Importing chouette from a test module never touches the real data dir, even when `from chouette import x`
 comes before `tests._load` (ext_store, bgtasks_parse, features, live_win, config read data files at import)."""
 import os
 import subprocess
@@ -20,10 +20,10 @@ def _audit(ev, args):
             hits.append(p)
 sys.addaudithook(_audit)
 import tests                               # what every tests.* module runs first
-import sidereus.ext_store as ext           # a sidereus import before tests._load (the leaking order)
+import chouette.ext_store as ext           # a chouette import before tests._load (the leaking order)
 from tests import _load
 _load.load()
-import sidereus.config as cfg
+import chouette.config as cfg
 print("DATA_DIR_LIVE=%d" % os.path.realpath(cfg.DATA_DIR).startswith(real))
 print("SENTINEL=%d" % any(k[1] == "sentinel-live-row" for k in ext._ext))
 print("HITS=%r" % sorted(set(hits)))
@@ -38,7 +38,7 @@ class ImportIsolation(unittest.TestCase):
             with open(os.path.join(data, "ext-sessions.json"), "w", encoding="utf-8") as f:
                 f.write('[{"platform": "gemini", "session_id": "sentinel-live-row", "pid": 1, "lastSeen": 0}]')
             env = {k: v for k, v in os.environ.items()
-                   if k not in ("MAILBOX_DIR", "MAILBOX_CONFIG", "CODEX_HOME", "SIDEREUS_HOOK_NO_PID")}
+                   if k not in ("MAILBOX_DIR", "MAILBOX_CONFIG", "CODEX_HOME", "CHOUETTE_HOOK_NO_PID")}
             env["HOME"] = home
             r = subprocess.run([sys.executable, "-c", _CHILD], cwd=ROOT, env=env,
                                capture_output=True, text=True, encoding="utf-8", timeout=120)

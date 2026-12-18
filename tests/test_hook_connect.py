@@ -1,4 +1,4 @@
-"""«Connect» CLI hooks (sidereus/hook_connect.py, GET/POST /api/hooks/connect).
+"""«Connect» CLI hooks (chouette/hook_connect.py, GET/POST /api/hooks/connect).
 
 ⚠HC_FILES, TRASH_DIR, _which, _home and _python point at temp values — no real ~/.cursor, ~/.codex, ~/.copilot or Gemini file is read or written.
 """
@@ -10,16 +10,16 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post
 from tests.test_prefs import ORIGIN, get
 
 cs = load()
-HC = sidereus("hook_connect")
-DEMO = sidereus("demo")
+HC = chouette("hook_connect")
+DEMO = chouette("demo")
 
 PY = "/usr/bin/python3"
-ASSET = "/opt/sidereus"
+ASSET = "/opt/chouette"
 
 
 def _sub(cmd, py=PY, asset=ASSET, sep="/"):
@@ -52,13 +52,13 @@ def _example(plat, **kw):
 
 class HookConnect(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-hc-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-hc-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.home = os.path.join(self.tmp, "home")
         self.files = {"cursor": os.path.join(self.home, ".cursor", "hooks.json"),
                       "codex": os.path.join(self.home, ".codex", "hooks.json"),
                       "gemini": os.path.join(self.home, ".gemini", "settings.json"),
-                      "copilot": os.path.join(self.home, ".copilot", "hooks", "sidereus.json")}
+                      "copilot": os.path.join(self.home, ".copilot", "hooks", "chouette.json")}
         for plat, p in self.files.items():
             # ⚠copilot: only the home exists, hooks/ is left out so a write proves makedirs
             os.makedirs(os.path.dirname(os.path.dirname(p)) if plat == "copilot" else os.path.dirname(p))
@@ -168,11 +168,11 @@ class HookConnect(unittest.TestCase):
             self.assertEqual(json.loads(self._raw(plat)), dict(top, hooks=_example(plat)))
 
     def test_windows_quoting(self):
-        win_py, win_asset = r"C:\Program Files\Python\python.exe", r"C:\Users\A B\sidereus"
+        win_py, win_asset = r"C:\Program Files\Python\python.exe", r"C:\Users\A B\chouette"
         with mock.patch.object(HC, "_python", lambda: win_py), mock.patch.object(HC, "_asset", lambda: win_asset):
             got = HC._subst("<PYTHON> <MAILBOX_CODE_DIR>/ext-hooks/ext_hook.py --platform codex")
             self._apply("codex")
-        self.assertEqual(got, '"C:\\Program Files\\Python\\python.exe" "C:\\Users\\A B\\sidereus\\ext-hooks\\ext_hook.py" --platform codex')
+        self.assertEqual(got, '"C:\\Program Files\\Python\\python.exe" "C:\\Users\\A B\\chouette\\ext-hooks\\ext_hook.py" --platform codex')
         self.assertEqual(HC._key(got), ("ext_hook.py", "--platform codex"))
         self.assertEqual(json.loads(self._raw("codex")), {"hooks": _example("codex", py=win_py, asset=win_asset, sep="\\")})
 
@@ -305,7 +305,7 @@ class HookConnect(unittest.TestCase):
         self.assertEqual(by["gemini"]["state"], "missing")
         self.assertFalse(by["gemini"]["can"])
         self.assertEqual((by["copilot"]["state"], by["copilot"]["can"], by["copilot"]["approve"]), ("missing", True, ""))
-        self.assertEqual(by["copilot"]["file"], os.path.join("~", ".copilot", "hooks", "sidereus.json"))
+        self.assertEqual(by["copilot"]["file"], os.path.join("~", ".copilot", "hooks", "chouette.json"))
         self.assertEqual(set(by["codex"]), {"plat", "name", "state", "file", "can", "why", "approve"})
 
     def test_r4_copilot_missing_file_dry_diff_and_apply(self):
@@ -313,7 +313,7 @@ class HookConnect(unittest.TestCase):
         code, dry = HC.connect({"plat": "copilot", "dry": True})
         self.assertEqual(code, 200, dry)
         self.assertEqual(dry["base"], "")
-        self.assertIn("+++ " + os.path.join("~", ".copilot", "hooks", "sidereus.json"), dry["diff"])
+        self.assertIn("+++ " + os.path.join("~", ".copilot", "hooks", "chouette.json"), dry["diff"])
         self.assertIn('"PermissionRequest"', dry["diff"])
         self.assertFalse(os.path.exists(self.files["copilot"]))      # dry writes nothing
         code, out = HC.connect({"plat": "copilot", "dry": False, "base": dry["base"]})
@@ -388,10 +388,10 @@ class HookConnect(unittest.TestCase):
     def test_r4_copilot_relative_home_ignored(self):
         with mock.patch.object(HC, "HC_FILES", None):
             with mock.patch.dict(os.environ, {"COPILOT_HOME": "rel/copilot"}):
-                self.assertEqual(HC._files()["copilot"], os.path.join(self.home, ".copilot", "hooks", "sidereus.json"))
+                self.assertEqual(HC._files()["copilot"], os.path.join(self.home, ".copilot", "hooks", "chouette.json"))
             absd = os.path.join(self.tmp, "cph")
             with mock.patch.dict(os.environ, {"COPILOT_HOME": absd}):
-                self.assertEqual(HC._files()["copilot"], os.path.join(absd, "hooks", "sidereus.json"))
+                self.assertEqual(HC._files()["copilot"], os.path.join(absd, "hooks", "chouette.json"))
 
     def test_r4_copilot_base_mismatch_409(self):
         os.makedirs(os.path.dirname(self.files["copilot"]))
@@ -406,7 +406,7 @@ class HookConnect(unittest.TestCase):
         raw = self._put("copilot", {"version": 1, "hooks": {"Stop": [{"type": "command", "bash": "say done"}]}})
         _dry, out = self._apply("copilot")
         self.assertTrue(out["backup"].startswith(self.trash + os.sep))
-        self.assertTrue(out["backup"].endswith("copilot-sidereus.json"))
+        self.assertTrue(out["backup"].endswith("copilot-chouette.json"))
         with open(out["backup"], "rb") as f:
             self.assertEqual(f.read(), raw)
 
@@ -458,12 +458,12 @@ class HookConnect(unittest.TestCase):
         self.assertEqual(HC._state("copilot", self.files["copilot"]), ("connected", ""))
 
     def test_r4_copilot_windows_subst(self):
-        win_py, win_asset = r"C:\Program Files\Python\python.exe", r"C:\Users\A B\sidereus"
+        win_py, win_asset = r"C:\Program Files\Python\python.exe", r"C:\Users\A B\chouette"
         with mock.patch.object(HC, "_python", lambda: win_py), mock.patch.object(HC, "_asset", lambda: win_asset):
             self._apply("copilot")
         d = json.loads(self._raw("copilot"))
         ps = d["hooks"]["PreToolUse"][0]["powershell"]
-        self.assertEqual(ps, '& "C:\\Program Files\\Python\\python.exe" "C:\\Users\\A B\\sidereus\\ext-hooks\\ext_hook.py" --platform copilot')
+        self.assertEqual(ps, '& "C:\\Program Files\\Python\\python.exe" "C:\\Users\\A B\\chouette\\ext-hooks\\ext_hook.py" --platform copilot')
         self.assertEqual(HC._key(ps), ("ext_hook.py", "--platform copilot"))
         self.assertEqual(d, {"version": 1, "hooks": _example("copilot", py=win_py, asset=win_asset, sep="\\")})
 

@@ -2,9 +2,9 @@
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-C = sidereus("structure_lang_c")
+C = chouette("structure_lang_c")
 
 
 class TestMask(unittest.TestCase):
@@ -60,7 +60,7 @@ class TestLinearTime(unittest.TestCase):
              "nested": ("template <class T> struct S" + "<a" * 20000 + ">" * 20000 + " { T x; };\n") * 3}
 
     def test_pathological_input_is_fast(self):
-        L = sidereus("structure_lang")
+        L = chouette("structure_lang")
         for nm, src in sorted(self.CASES.items()):
             t = time.process_time()
             self.assertIsNotNone(L._struct_one_file(nm + ".cpp", src), nm)

@@ -64,7 +64,7 @@ Measured: the security gate's red check failed on this repo. The scanner reads a
 
 Verdict: kept.
 
-Next: run it for the gates not yet confirmed; the 2026-10-25 weekly report (local, see entry 6) counted 3 of 8 gates of the `sidereus-change` pipeline as confirmed able to fail.
+Next: run it for the gates not yet confirmed; the 2026-10-25 weekly report (local, see entry 6) counted 3 of 8 gates of the `chouette-change` pipeline as confirmed able to fail.
 
 ## 6. Did a gate pass hold up afterwards?
 
@@ -72,7 +72,7 @@ Hypothesis: whether a PASS held can be read from git alone: a later commit touch
 
 Tried: a weekly report per pipeline, written at run close (reports stay local; `eval/` is not committed).
 
-Measured: the 2026-10-25 local report for `sidereus-change`: 33 runs, 14 order violations blocked, 0 of 22 passes broke later, a fix followed all 22, review loop-backs in 70% of runs over the last 30 days. The 22 passes come from 4 commits: [0fbd6f55](https://github.com/bugsterran/sidereus/commit/0fbd6f55), [96b7e98b](https://github.com/bugsterran/sidereus/commit/96b7e98b), [d788c6f7](https://github.com/bugsterran/sidereus/commit/d788c6f7), [a8c82d5b](https://github.com/bugsterran/sidereus/commit/a8c82d5b).
+Measured: the 2026-10-25 local report for `chouette-change`: 33 runs, 14 order violations blocked, 0 of 22 passes broke later, a fix followed all 22, review loop-backs in 70% of runs over the last 30 days. The 22 passes come from 4 commits: [0fbd6f55](https://github.com/bugsterran/sidereus/commit/0fbd6f55), [96b7e98b](https://github.com/bugsterran/sidereus/commit/96b7e98b), [d788c6f7](https://github.com/bugsterran/sidereus/commit/d788c6f7), [a8c82d5b](https://github.com/bugsterran/sidereus/commit/a8c82d5b).
 
 Verdict: undecided. A signal that fires on every pass does not tell passes apart yet.
 

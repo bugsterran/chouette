@@ -18,24 +18,24 @@
 ## 1. 코드 받기
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/sidereus      # 폴더는 어디든 된다
+git clone https://github.com/bugsterran/sidereus.git ~/chouette      # 폴더는 어디든 된다
 ```
 
-클론 없이 `sidereus` 명령만 설치해도 된다(표준 라이브러리만 쓰고 의존성은 없다):
+클론 없이 `chouette` 명령만 설치해도 된다(표준 라이브러리만 쓰고 의존성은 없다):
 
 ```sh
 pipx install git+https://github.com/bugsterran/sidereus    # 또는: uv tool install git+https://github.com/bugsterran/sidereus
-sidereus start --demo --open                               # 아래의 `python3 -m sidereus` 대신 `sidereus`
-sidereus status
-sidereus doctor
+chouette start --demo --open                               # 아래의 `python3 -m chouette` 대신 `chouette`
+chouette status
+chouette doctor
 ```
 
 pipx 가 없으면 `py -m pip install --user pipx`, `py -m pipx ensurepath` 를 실행하고 터미널을 다시 연다(macOS/Linux 는 `python3 -m pip …`).
 
-업그레이드: `pipx upgrade sidereus`(`uv tool upgrade sidereus`). Windows 에서는 실행 중인 뷰어가 venv 의 `python.exe` 를 잡고 있어 실패하므로, 먼저 멈추고(`sidereus stop`, 로그온 작업이면 `schtasks /End /TN Sidereus`, 3장) 업그레이드한 뒤 다시 띄운다. 이 방식으로는 로그인 시 자동 실행
+업그레이드: `pipx upgrade chouette`(`uv tool upgrade chouette`). Windows 에서는 실행 중인 뷰어가 venv 의 `python.exe` 를 잡고 있어 실패하므로, 먼저 멈추고(`chouette stop`, 로그온 작업이면 `schtasks /End /TN Chouette`, 3장) 업그레이드한 뒤 다시 띄운다. 이 방식으로는 로그인 시 자동 실행
 (`start --install-service`, 3장 — 설치 경로가 다시 설치할 때마다 바뀐다)과 `scripts/` 도구를 쓸 수 없다.
 Claude Code 는 GitHub 플러그인으로 연결한다(5장).
-`sidereus redcheck` 는 설치본에서도 된다. 시드와 점수(`scripts/pl_eval.py`)는 여전히 클론이 있어야 한다.
+`chouette redcheck` 는 설치본에서도 된다. 시드와 점수(`scripts/pl_eval.py`)는 여전히 클론이 있어야 한다.
 구조도 요청과 보안 점검 요청도 클론에서만 된다(`arch-map`·`security-checks` 파이프라인이 저장소에 있다).
 0.7.0 으로 올린 뒤 처음 시작하면 도구 사용 캐시를 한 번 다시 만든다(도구·하네스에 1분쯤 «불러오는 중…»).
 
@@ -45,22 +45,22 @@ Python 3.9 이상만 있으면 된다. macOS 기본 `/usr/bin/python3` 로 된�
 
 **Windows**(Windows 11 PC 에서 확인, 2026-10-17): 이 문서의 `python3`·`/usr/bin/python3` 는 `py` 로 바꿔 쓴다.
 거기서 `python3` 는 대개 Microsoft Store 별칭이라 종료 코드 49 로 끝나고 아무것도 하지 않는다.
-`python3 -m sidereus …` 는 아무 폴더에서 `C:\path\sidereus\sidereus.cmd …` 로 해도 된다(`py -3`, 없으면 `python` 을 쓴다).
-`py -m sidereus` 는 클론 안에서만 된다. `~/.claude/settings.json` 은 `%USERPROFILE%\.claude\settings.json` 이다.
-PowerShell 에서 변수는 `$env:SIDEREUS_PYTHON` 으로 본다(`echo %SIDEREUS_PYTHON%` 는 cmd 문법이라 글자가 그대로 찍힌다).
+`python3 -m chouette …` 는 아무 폴더에서 `C:\path\chouette\chouette.cmd …` 로 해도 된다(`py -3`, 없으면 `python` 을 쓴다).
+`py -m chouette` 는 클론 안에서만 된다. `~/.claude/settings.json` 은 `%USERPROFILE%\.claude\settings.json` 이다.
+PowerShell 에서 변수는 `$env:CHOUETTE_PYTHON` 으로 본다(`echo %CHOUETTE_PYTHON%` 는 cmd 문법이라 글자가 그대로 찍힌다).
 `setx` 는 그 뒤에 연 창에만 적용된다. PowerShell 과 Claude Code 를 닫았다가 다시 연다.
 
 ## 2. 뷰어 띄우기
 
 ```sh
-cd ~/sidereus
-python3 -m sidereus start --demo --open      # 합성 데이터, :18799, 실제 데이터는 안 읽는다. Ctrl-C 로 끈다
-python3 -m sidereus start --open             # 내 세션, :8799. --port N 으로 옮긴다(저장됨)
-python3 -m sidereus status
-python3 -m sidereus stop
+cd ~/chouette
+python3 -m chouette start --demo --open      # 합성 데이터, :18799, 실제 데이터는 안 읽는다. Ctrl-C 로 끈다
+python3 -m chouette start --open             # 내 세션, :8799. --port N 으로 옮긴다(저장됨)
+python3 -m chouette status
+python3 -m chouette stop
 ```
 
-처음 `start` 하면 `config.local.json` 을 만든다(있으면 덮어쓰지 않는다). `self.ids` 기본값 `<user>-sidereus` 는
+처음 `start` 하면 `config.local.json` 을 만든다(있으면 덮어쓰지 않는다). `self.ids` 기본값 `<user>-chouette` 는
 그대로 써도 된다. 세션은 몇 초 안에 나타난다. 이 기기에서 Claude Code 를 한 번도 안 돌렸다면 경고 없이
 빈 화면이 나온다. 런처 없이 띄우려면 `/usr/bin/python3 chat_server.py [--no-open] [--port N]`.
 두 번째 클론이나 다른 데이터 폴더는 `--port N` 으로 다른 포트를 써야 한다. 8799 에서는 `start` 가 «다른 Chouette(다른 데이터 폴더)» 라며 멈춘다.
@@ -79,24 +79,24 @@ Windows 실제 PC 에서 뷰어·경로·플러그인 훅과 MCP·세션 목록�
 ## 3. 계속 띄워 두기
 
 ```sh
-python3 -m sidereus stop                         # 그냥 start 로 띄운 게 있으면
-python3 -m sidereus start --install-service      # 로그인할 때 뜨고, 죽으면 다시 뜬다
+python3 -m chouette stop                         # 그냥 start 로 띄운 게 있으면
+python3 -m chouette start --install-service      # 로그인할 때 뜨고, 죽으면 다시 뜬다
 ```
 
-macOS 는 `~/Library/LaunchAgents/io.sidereus.viewer.plist` 를 쓴다. 서비스는 `sidereus stop` 으로 꺼지지 않으니
+macOS 는 `~/Library/LaunchAgents/io.chouette.viewer.plist` 를 쓴다. 서비스는 `chouette stop` 으로 꺼지지 않으니
 launchctl 을 쓴다.
 
 ```sh
-launchctl kickstart -k gui/$(id -u)/io.sidereus.viewer     # 재시작
-launchctl bootout gui/$(id -u)/io.sidereus.viewer          # 멈춤
-rm ~/Library/LaunchAgents/io.sidereus.viewer.plist         # 제거. 안 지우면 stop/status 가 서비스가 있다고 본다
+launchctl kickstart -k gui/$(id -u)/io.chouette.viewer     # 재시작
+launchctl bootout gui/$(id -u)/io.chouette.viewer          # 멈춤
+rm ~/Library/LaunchAgents/io.chouette.viewer.plist         # 제거. 안 지우면 stop/status 가 서비스가 있다고 본다
 ```
 
-Windows 는 `schtasks /Create /SC ONLOGON` 으로 로그온 작업 `Sidereus` 를 만들고 한 번 실행한다(실제 PC 에서는 아직 확인 못 함).
+Windows 는 `schtasks /Create /SC ONLOGON` 으로 로그온 작업 `Chouette` 를 만들고 한 번 실행한다(실제 PC 에서는 아직 확인 못 함).
 로그인할 때 뜨지만 죽으면 다시 뜨지 않는다. 만들 때 관리자 권한이 필요할 수 있다. `Access is denied` 가 나오면
 «관리자 권한으로 실행» 한 터미널에서 같은 `start --install-service` 를 다시 실행한다.
-여기서도 `sidereus stop` 은 작업을 건드리지 않는다. 멈춤: `schtasks /End /TN Sidereus`, 다시 띄우기:
-`schtasks /Run /TN Sidereus`, 제거: `/End` 다음 `schtasks /Delete /TN Sidereus /F`.
+여기서도 `chouette stop` 은 작업을 건드리지 않는다. 멈춤: `schtasks /End /TN Chouette`, 다시 띄우기:
+`schtasks /Run /TN Chouette`, 제거: `/End` 다음 `schtasks /Delete /TN Chouette /F`.
 
 ## 4. OpenTelemetry 로 세션 상태 보내기
 
@@ -117,36 +117,36 @@ Claude Code 는 세션 상태(생각 중, 어떤 도구)를 Chouette 로 바로 
 
 ## 5. MCP 와 훅
 
-둘 중 한 방법만 고른다. ⚠ 둘 다 하면 훅이 모두 두 번 걸리고 `claude mcp list` 에 MCP 서버도 둘(`sidereus`, `plugin:sidereus:sidereus`)이 된다.
-둘 다 있으면 플러그인을 남기고 `claude mcp remove sidereus -s user` 를 실행한다.
+둘 중 한 방법만 고른다. ⚠ 둘 다 하면 훅이 모두 두 번 걸리고 `claude mcp list` 에 MCP 서버도 둘(`chouette`, `plugin:chouette:chouette`)이 된다.
+둘 다 있으면 플러그인을 남기고 `claude mcp remove chouette -s user` 를 실행한다.
 
-**플러그인 (권장).** `sidereus` MCP 서버와 [HOOKS.ko.md](HOOKS.ko.md#claude-code-훅) 의 훅 11개를 등록한다.
+**플러그인 (권장).** `chouette` MCP 서버와 [HOOKS.ko.md](HOOKS.ko.md#claude-code-훅) 의 훅 11개를 등록한다.
 훅은 macOS/Linux 에서 `python3` 를 부른다. Windows 에서는 PATH 에서 `py -3`, `python3`, `python` 순으로 Python 3.9 이상을 찾고
 (Microsoft Store 의 `python3` 별칭은 건너뛰고, 찾은 결과는 캐시한다) Git Bash 로 돌아가니 Git for Windows 를 설치한다.
-MCP 서버는 `python3` 를, `SIDEREUS_PYTHON` 이 있으면 그것을 부른다(훅도 같은 변수를 쓴다).
+MCP 서버는 `python3` 를, `CHOUETTE_PYTHON` 이 있으면 그것을 부른다(훅도 같은 변수를 쓴다).
 
 **Windows 는 플러그인 설치 전에:** PowerShell 에서 한 번 실행하고, PowerShell 과 Claude Code 를 닫았다가 다시 연다.
-안 하면 `claude mcp list` 에 `plugin:sidereus:sidereus: python3 ... ✘ Failed to connect` 가 나온다.
+안 하면 `claude mcp list` 에 `plugin:chouette:chouette: python3 ... ✘ Failed to connect` 가 나온다.
 
 ```powershell
-setx SIDEREUS_PYTHON py
+setx CHOUETTE_PYTHON py
 ```
 
 설치는 Claude Code 안에서:
 
 ```text
 /plugin marketplace add bugsterran/sidereus
-/plugin install sidereus@sidereus
+/plugin install chouette@chouette
 ```
 
-대안: 로컬 클론은 `/plugin marketplace add <클론 경로>`. 플러그인도 뷰어가 떠 있어야 하고(2장), `sidereus redcheck` 는
+대안: 로컬 클론은 `/plugin marketplace add <클론 경로>`. 플러그인도 뷰어가 떠 있어야 하고(2장), `chouette redcheck` 는
 설치본에서도 되지만 시드와 점수(`scripts/pl_eval.py`)는 여전히 클론이 있어야 한다.
 
 업데이트(로컬 클론은 `git pull` 뒤):
 
 ```sh
-claude plugin marketplace update sidereus
-claude plugin update sidereus@sidereus
+claude plugin marketplace update chouette
+claude plugin update chouette@chouette
 claude plugin list          # Claude Code 재시작 뒤. Version 이 새 버전이어야 한다
 ```
 
@@ -154,12 +154,12 @@ Claude Code 는 플러그인 버전별로 사본을 캐시하므로 `plugin/.cla
 업데이트가 들어온다. Version 이 그대로면 클론에서 `git status` 를 본다. 커밋 안 한 로컬 수정이 있으면 `git pull` 이
 멈춘다. 그것도 아니면 제거했다가 다시 설치한다.
 
-제거: `claude plugin uninstall sidereus@sidereus` 다음 `claude plugin marketplace remove sidereus`.
+제거: `claude plugin uninstall chouette@chouette` 다음 `claude plugin marketplace remove chouette`.
 
-**수동.** 명령에 맡긴다(Windows: `py -m sidereus setup-claude --write`).
+**수동.** 명령에 맡긴다(Windows: `py -m chouette setup-claude --write`).
 
 ```sh
-python3 -m sidereus setup-claude --write
+python3 -m chouette setup-claude --write
 ```
 
 실행할 `claude mcp add` 명령과 `settings.json`(`$CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 diff 를 보여 주고
@@ -170,11 +170,11 @@ python3 -m sidereus setup-claude --write
 손으로 하려면 이 클론의 경로와 Python 으로 만든 줄을 출력한다(아무것도 쓰지 않는다).
 
 ```sh
-python3 -m sidereus setup-claude [--mailbox-mcp DIR]
+python3 -m chouette setup-claude [--mailbox-mcp DIR]
 ```
 
 `claude mcp add` 줄을 실행하고 훅 JSON 을 `~/.claude/settings.json` 에 합친다. macOS 에서 MCP 줄은
-`claude mcp add --scope user sidereus -- /usr/bin/python3 ~/sidereus/mcp/sidereus_mcp.py` 꼴이다. Windows 에서는
+`claude mcp add --scope user chouette -- /usr/bin/python3 ~/chouette/mcp/chouette_mcp.py` 꼴이다. Windows 에서는
 `setup-claude` 가 출력한 경로를 쓴다. 훅 JSON 에는 플러그인과 같은 훅 11개가 들어 있다.
 
 어느 쪽도 `mailbox` MCP 서버는 등록하지 않는다(6장).
@@ -182,8 +182,8 @@ python3 -m sidereus setup-claude [--mailbox-mcp DIR]
 에이전트는 시키지 않으면 도구를 잘 부르지 않는다. `AGENTS.md` 나 `CLAUDE.md` 에 넣는다.
 
 ```md
-- Before spawning several subagents, call `sidereus_quota`; follow its advice line.
-- Before editing a file other agents may touch, call `sidereus_file_peers(path)`; if another live agent
+- Before spawning several subagents, call `chouette_quota`; follow its advice line.
+- Before editing a file other agents may touch, call `chouette_file_peers(path)`; if another live agent
   edited it in the last 30 min, coordinate or wait.
 ```
 
@@ -208,31 +208,31 @@ claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run 
 
 - «대시보드»(처음 열리는 탭)에 내 세션이 카드로 보이고, 세션 서랍(오른쪽 위)에도 보인다.
 - 상태 표시줄의 5시간 수치에 `≈` 가 붙어 나온다. 추정치라 몇 주기 지나면 정확해진다.
-- 새 세션에 `sidereus_quota` 를 불러 보라고 하면 몇 줄로 답한다.
-- `claude mcp list` 에 `plugin:sidereus:sidereus ... ✔ Connected`(플러그인) 또는 `sidereus ... ✔ Connected`(수동)가 보인다.
+- 새 세션에 `chouette_quota` 를 불러 보라고 하면 몇 줄로 답한다.
+- `claude mcp list` 에 `plugin:chouette:chouette ... ✔ Connected`(플러그인) 또는 `chouette ... ✔ Connected`(수동)가 보인다.
 - 프롬프트를 보낼 때 `UserPromptSubmit hook ... timed out after 10s` 가 나오지 않는다.
-- `python3 -m sidereus doctor` 가 모든 줄에 `OK` 를 낸다(Python, git, claude, 훅, 뷰어. Windows 는 인터프리터도).
+- `python3 -m chouette doctor` 가 모든 줄에 `OK` 를 낸다(Python, git, claude, 훅, 뷰어. Windows 는 인터프리터도).
   `FAIL` 줄 끝에 해결 방법이 붙는다. 아무 파일도 쓰지 않는다.
 
 평소 쓰는 법은 스크린샷과 함께 [GUIDE.ko.md](GUIDE.ko.md) 에 있다.
 
 ## 제거
 
-1. `python3 -m sidereus stop`. 서비스는 3장, 플러그인은 5장대로 지운다.
+1. `python3 -m chouette stop`. 서비스는 3장, 플러그인은 5장대로 지운다.
 2. 클론 폴더를 지운다. 데이터까지 지우려면 `~/.mailbox-mcp` 도 지운다.
 
 ## 이상할 때
 
 | 증상 | 할 일 |
 |---|---|
-| 무엇이 빠졌는지 모르겠다 | `python3 -m sidereus doctor`. 점검마다 `OK`/`FAIL` 한 줄, `FAIL` 에는 해결 방법이 붙는다 |
-| 화면이 안 뜬다 | `python3 -m sidereus status` 로 보고 띄운다(서비스면 `launchctl kickstart -k ...`, Windows 는 `schtasks /Run /TN Sidereus`) |
+| 무엇이 빠졌는지 모르겠다 | `python3 -m chouette doctor`. 점검마다 `OK`/`FAIL` 한 줄, `FAIL` 에는 해결 방법이 붙는다 |
+| 화면이 안 뜬다 | `python3 -m chouette status` 로 보고 띄운다(서비스면 `launchctl kickstart -k ...`, Windows 는 `schtasks /Run /TN Chouette`) |
 | 코드를 고쳤는데 안 바뀐다 | 화면은 시작할 때 만들어진다. 뷰어를 재시작한다. |
 | 세션이 하나도 안 보인다 | `~/.claude/projects/` 에 최근 `.jsonl` 파일이 있는지 본다. `CLAUDE_CONFIG_DIR` 을 쓰면 뷰어에도 같은 변수를 준다(launchd: `EnvironmentVariables`) |
 | MCP 도구가 "not reachable" | 뷰어가 꺼졌거나 막 재시작했다. 다시 부른다. |
 | MCP 도구가 없다 | `claude mcp add` 뒤에 시작한 세션에만 있다 |
 | `claude` 를 찾지 못한다(not recognized) | 터미널을 새로 연다. 열려 있던 터미널은 예전 PATH 를 쓴다 |
-| Windows: `plugin:sidereus:sidereus ... ✘ Failed to connect` | `setx SIDEREUS_PYTHON py` 뒤 PowerShell 과 Claude Code 를 다시 연다(5장) |
+| Windows: `plugin:chouette:chouette ... ✘ Failed to connect` | `setx CHOUETTE_PYTHON py` 뒤 PowerShell 과 Claude Code 를 다시 연다(5장) |
 | Windows: `UserPromptSubmit hook ... timed out after 10s` | 플러그인 0.3.2 에서 고쳤다. 플러그인을 업데이트한다(5장) |
 | Windows: 아무것도 안 듣는데 `start` 가 포트를 쓰는 중이라고 한다 | 지금 코드에서 고쳤다. `git pull` 한다 |
 

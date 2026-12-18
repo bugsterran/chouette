@@ -18,7 +18,7 @@ function plOc(s){ return s; } function plEvLine(){ return ''; } function plEvRow
 function plStageRows(){ return [{st: 'run', n: 2}]; } function plWatchDef(){ return null; }
 const NODES = {}, SESS = [];
 function plgNode(G, id){ return NODES[id]; }
-function plStageAgents(){ return [{tid: 't1', lab: 'sidereus-implementer: [pl:x/y] fix <b>x', run: 1, sec: 5}, {tid: 't2', lab: 'main: [pl:x/y]'}]; }
+function plStageAgents(){ return [{tid: 't1', lab: 'chouette-implementer: [pl:x/y] fix <b>x', run: 1, sec: 5}, {tid: 't2', lab: 'main: [pl:x/y]'}]; }
 """
 FNS = ("plLabParts", "plLabDesc", "plLabTip", "plAgDesc", "plAgNowLine", "plWBtn", "plWatchCards", "plWatchPane", "plNodeHtml")
 
@@ -43,7 +43,7 @@ CARD = ("const E = {G: {defaults: {model: 'sonnet'}, loops: []}};"
 class AgentDesc(unittest.TestCase):
     def test_R1_agent_button_shows_task_escaped(self):
         a = run(PANE)["a"]
-        self.assertIn("sidereus-implementer<span class=plwad>fix &lt;b>x</span>", a)
+        self.assertIn("chouette-implementer<span class=plwad>fix &lt;b>x</span>", a)
         self.assertIn("main<span class=plwad>orchestrator</span>", a)
         self.assertNotIn("<b>x", a)
 

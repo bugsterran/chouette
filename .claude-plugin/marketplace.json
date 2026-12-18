@@ -1,16 +1,16 @@
 {
-  "name": "sidereus",
+  "name": "chouette",
   "owner": {
     "name": "bugsterran"
   },
   "metadata": {
-    "description": "Sidereus: local session control viewer for Claude Code."
+    "description": "Chouette: local session control viewer for Claude Code."
   },
   "plugins": [
     {
-      "name": "sidereus",
+      "name": "chouette",
       "source": "./plugin",
-      "description": "Sidereus for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, pipeline stage marks and hand-offs, and the Sidereus MCP server (one write tool: To-do labels). Needs the local Sidereus viewer."
+      "description": "Chouette for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, pipeline stage marks and hand-offs, and the Chouette MCP server (one write tool: To-do labels). Needs the local Chouette viewer."
     },
     {
       "name": "orbit",

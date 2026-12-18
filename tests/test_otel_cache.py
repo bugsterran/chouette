@@ -1,4 +1,4 @@
-"""Per-day / per-session OTel cache split (sidereus/otel_cache.py) and its feed from otel api_request (R2, R3, R4).
+"""Per-day / per-session OTel cache split (chouette/otel_cache.py) and its feed from otel api_request (R2, R3, R4).
 
 File path and module state are swapped per test; timestamps are fixed — no live file, clock or network.
 """
@@ -11,8 +11,8 @@ import unittest
 
 from tests import _load
 
-c = _load.sidereus("otel_cache")
-o = _load.sidereus("otel")
+c = _load.chouette("otel_cache")
+o = _load.chouette("otel")
 
 
 def _ts(d, h=12):

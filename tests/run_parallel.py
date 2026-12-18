@@ -90,7 +90,7 @@ def main():
     sys.stdout.reconfigure(errors="backslashreplace")   # a console codec without a test's characters must not crash the summary
     t0 = time.time()
     groups = _groups(_mods(), _workers())
-    tmp = tempfile.mkdtemp(prefix="sidereus-tests-")
+    tmp = tempfile.mkdtemp(prefix="chouette-tests-")
     procs = []
     for i, g in enumerate(groups):
         log = open(os.path.join(tmp, "g%d.log" % i), "w+", encoding="utf-8", errors="replace")

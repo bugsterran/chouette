@@ -28,8 +28,8 @@ def _run(run, load=None):
 
 class LiveProjs(unittest.TestCase):
     def test_tagged_sub_marks_cwd_and_repos(self):
-        s = [{"sid": "a", "cwd": "/p", "repos": ["/q"], "sub": [{"lab": "sidereus-designer: [pl:sidereus-change/설계] spec"}]}]
-        self.assertEqual(_live(s), {"/p": ["sidereus-change"], "/q": ["sidereus-change"]})
+        s = [{"sid": "a", "cwd": "/p", "repos": ["/q"], "sub": [{"lab": "chouette-designer: [pl:chouette-change/설계] spec"}]}]
+        self.assertEqual(_live(s), {"/p": ["chouette-change"], "/q": ["chouette-change"]})
 
     def test_main_plm_marks(self):
         s = [{"sid": "a", "cwd": "/p", "sub": [], "plm": {"name": "bugfix", "title": "수정", "age": 3}}]
@@ -53,11 +53,11 @@ class LiveProjs(unittest.TestCase):
         self.assertEqual(_live([{"sid": "a", "cwd": "/p", "wf": [_run(True)]}]), {"/p": ["?"]})
 
     def test_distinct_names(self):
-        one = [{"sid": "a", "cwd": "/p", "sub": [{"lab": "x: [pl:sidereus-change/구현] s1"}, {"lab": "x: [pl:sidereus-change/구현] s2"}]}]
+        one = [{"sid": "a", "cwd": "/p", "sub": [{"lab": "x: [pl:chouette-change/구현] s1"}, {"lab": "x: [pl:chouette-change/구현] s2"}]}]
         self.assertEqual(len(_live(one)["/p"]), 1)
-        two = [{"sid": "a", "cwd": "/p", "sub": [{"lab": "x: [pl:sidereus-change/구현] s1"}]},
+        two = [{"sid": "a", "cwd": "/p", "sub": [{"lab": "x: [pl:chouette-change/구현] s1"}]},
                {"sid": "b", "cwd": "/p", "sub": [{"lab": "y: [pl:bugfix/원인] c"}]}]
-        self.assertEqual(sorted(_live(two)["/p"]), ["bugfix", "sidereus-change"])
+        self.assertEqual(sorted(_live(two)["/p"]), ["bugfix", "chouette-change"])
 
     def test_owner_only(self):
         s = [{"sid": "a", "cwd": "/origin", "repos": ["/api", "/other"], "sub": [{"lab": "x: [pl:bugfix/원인] c"}]}]

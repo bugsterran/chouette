@@ -3,9 +3,9 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bt = sidereus("bgtasks_parse")                          # the drop list and its writer live here
+bt = chouette("bgtasks_parse")                          # the drop list and its writer live here
 
 
 class BgDropAtomic(unittest.TestCase):

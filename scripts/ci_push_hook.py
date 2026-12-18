@@ -195,7 +195,7 @@ def main():
             continue
         msgs.append("Pushed %s (%s). Run %s once with run_in_background "
                     "and report its verdict line when it finishes; on FAIL list the failing tests and "
-                    "fix through quick-fix (cause known) or sidereus-bugfix."
+                    "fix through quick-fix (cause known) or chouette-bugfix."
                     # ⚠Quoted: git ref names may hold `$(...)` or backticks, and the session runs this line in a shell.
                     % (_code(branch), sha[:8], _code("bash scripts/ci_wait.sh %s %s" % (sha, shlex.quote(branch)))))
     if not msgs:

@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus   # noqa: F401  (sets MAILBOX_DIR to a tmp dir before any import)
-from sidereus import pipeline_schema
+from tests._load import chouette   # noqa: F401  (sets MAILBOX_DIR to a tmp dir before any import)
+from chouette import pipeline_schema
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -25,13 +25,13 @@ def _mod(name, rel):
 H = _mod("pl_flow_guard_t", "hooks/pl_flow.py")
 G = _mod("pl_guard_t", "hooks/pl_guard.py")
 
-N = "sidereus-change"
+N = "chouette-change"
 SID = "sess-0002"
 PIPE = {"v": 1, "name": N, "guards": {"requireGates": ["검증"], "maxLoopBacks": 1}, "stages": [
-    {"title": "설계", "agent": "sidereus-designer"},
-    {"title": "구현", "agent": "sidereus-implementer", "gate": "scripts/check.sh --fast"},
-    {"title": "검증", "agent": "sidereus-verifier", "gate": "scripts/check.sh --full", "onFail": {"goto": "구현", "max": 2}},
-    {"title": "리뷰", "agent": "sidereus-reviewer"}]}
+    {"title": "설계", "agent": "chouette-designer"},
+    {"title": "구현", "agent": "chouette-implementer", "gate": "scripts/check.sh --fast"},
+    {"title": "검증", "agent": "chouette-verifier", "gate": "scripts/check.sh --full", "onFail": {"goto": "구현", "max": 2}},
+    {"title": "리뷰", "agent": "chouette-reviewer"}]}
 
 
 class Guard(unittest.TestCase):
@@ -177,14 +177,14 @@ class Guard(unittest.TestCase):
 
     def agent(self, stage):
         return {"hook_event_name": "PreToolUse", "tool_name": "Agent", "session_id": SID, "cwd": self.proj,
-                "tool_input": {"description": "[pl:%s/%s] x" % (N, stage), "subagent_type": "sidereus-reviewer"}}
+                "tool_input": {"description": "[pl:%s/%s] x" % (N, stage), "subagent_type": "chouette-reviewer"}}
 
     def test_stop_denies_dispatch_and_ends_run(self):
         # R4: a stopped run's next stage dispatch is denied; the run is ended and the deny noted as «stop».
         self.runs({"검증": {"s": "run", "t0": 950.0, "t1": 950.0, "n": 1}}, cur="검증")
         self.stop({N: {"at": 995.0, "mid": "m1", "of": "req-7"}})
         why = self.check(self.agent("리뷰"))
-        self.assertIn("Run %s was stopped from Sidereus (request req-7)" % N, why)
+        self.assertIn("Run %s was stopped from Chouette (request req-7)" % N, why)
         r = self.saved()
         self.assertEqual((r["stop"], r["end"], r["st"]["검증"]["s"]), (995.0, 1000.0, "done"))
         self.assertEqual(r["dl"][-1]["c"], "stop")
@@ -249,7 +249,7 @@ class Guard(unittest.TestCase):
     def test_stop_then_skips_end_main_stage_run(self):
         r = self._main_stage_skips(True)
         self.assertEqual((r["stop"], r["end"], r["st"]["설계"]["s"], r["t0"]), (995.0, 1000.0, "done", 900.0))
-        PR, PQ = sidereus("pl_runs"), sidereus("pl_reqs")
+        PR, PQ = chouette("pl_runs"), chouette("pl_reqs")
         row = PR.pl_runs_of("", 1000.0, _raw={N: r})[0]
         rec = {"pipeline": N, "at": 900.0, "sid": SID, "repo": "/repo", "stop": {"mid": "m", "at": 995.0}}
         with mock.patch.object(PQ.arch_track, "_closed_by_result", return_value=False):
@@ -272,7 +272,7 @@ class Guard(unittest.TestCase):
 
 class Modes(unittest.TestCase):
     def test_deny_codes_equal(self):
-        from sidereus import harness_flow, pl_outcome
+        from chouette import harness_flow, pl_outcome
         self.assertEqual(H.DENY_CODES, harness_flow.HF_DENY_CODES)
         self.assertEqual(H.DENY_CODES, pl_outcome.OC_DENY_CODES)   # ⚠a code missing here is dropped from ledger dc
         self.assertIn("stop", H.DENY_CODES)

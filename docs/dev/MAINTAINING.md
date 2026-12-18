@@ -47,7 +47,7 @@ A bug report needs: OS, Claude Code version (`claude --version`), and the output
   3. Tag `vx.y.z` locally; a commit after it means re-tagging before publish. A pushed tag never moves.
   4. Release notes = that CHANGELOG section plus 3–5 highlights at the top.
   5. After the owner confirms: fast-forward `main` to `dev`, push both and the tag, check `main` CI and the GitHub release.
-- ⚠Screenshots only from `python3 -m sidereus start --demo` — never the real viewer.
+- ⚠Screenshots only from `python3 -m chouette start --demo` — never the real viewer.
 
 ## Milestones
 

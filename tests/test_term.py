@@ -3,9 +3,9 @@ import io
 import json
 import unittest
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
-term = sidereus("term")
+term = chouette("term")
 SID = "aa11aa11-1111-4111-8111-111111111111"
 SID2 = "bb22bb22-2222-4222-8222-222222222222"
 
@@ -512,13 +512,13 @@ class Route(Base):
         return got["code"], got["body"]
 
     def test_bad_sid_400(self):
-        rp = sidereus("routes_post")
+        rp = chouette("routes_post")
         self.patch(rp, "term_focus", lambda *a: self.fail("must not reach focus"))
         for b in ({"sid": "../../x"}, {"sid": 5}, {}, ["x"], b"x" * 600):
             self.assertEqual(self.post("/api/term/focus", b)[0], 400)
 
     def test_focus_uses_server_rows(self):
-        rp = sidereus("routes_post")
+        rp = chouette("routes_post")
         seen = []
         self.patch(rp, "sessions_rows", lambda **k: [{"sid": SID}])
         self.patch(rp, "term_focus", lambda sid, rows: seen.append((sid, rows)) or (200, {"ok": True}))
@@ -526,7 +526,7 @@ class Route(Base):
         self.assertEqual(seen, [(SID, [{"sid": SID}])])
 
     def test_set_route(self):
-        rp = sidereus("routes_post")
+        rp = chouette("routes_post")
         self.patch(rp, "term_set", lambda req: (200, {"ok": True, "termApp": req["termApp"]}))
         self.assertEqual(self.post("/api/term/set", {"termApp": "off"}), (200, {"ok": True, "termApp": "off"}))
 

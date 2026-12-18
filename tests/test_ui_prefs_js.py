@@ -45,11 +45,11 @@ function boot(uip, ls, s0, wd, search, ss, o2){
   return {c, U: c.UIS, posts, gets, run, hide, st, lsw: () => lsWrites, pending: () => timers.size};
 }
 // 1. seeded from __UIP: values readable in every form, _v hidden, nothing posted
-let b = boot({mbTone: 'grey', 'sidereus.x': '1', _v: 1});
-R.seed = [b.U.mbTone, b.U.getItem('sidereus.x'), b.U['sidereus.x'], b.U.getItem('nope'), b.U.nope === undefined, Object.keys(b.U).sort(),
+let b = boot({mbTone: 'grey', 'chouette.x': '1', _v: 1});
+R.seed = [b.U.mbTone, b.U.getItem('chouette.x'), b.U['chouette.x'], b.U.getItem('nope'), b.U.nope === undefined, Object.keys(b.U).sort(),
           b.U.length, 'mbTone' in b.U, b.c.document.documentElement.dataset.tone, b.posts.length];
 // 2. a burst of writes = one POST with the merged delta, after the debounce only
-b.U.a = 1; b.U.setItem('b', '2'); delete b.U['sidereus.x']; b.U.a = '3'; b.U.setItem('mbTone', 'grey');
+b.U.a = 1; b.U.setItem('b', '2'); delete b.U['chouette.x']; b.U.a = '3'; b.U.setItem('mbTone', 'grey');
 R.burstBefore = b.posts.length; R.pend = b.pending(); b.run();
 R.burst = b.posts.map(p => [p.url, p.method, p.body]);
 // unchanged value = no POST; pagehide flushes with keepalive
@@ -59,14 +59,14 @@ b.U.c = 'x'; b.hide.forEach(f => f()); R.hide = [b.posts.length, b.posts[1].body
 b.U.big = 'x'.repeat(20000); R.big = [b.posts.length, b.pending(), b.posts[2] && b.posts[2].keepalive];
 R.lsw1 = b.lsw();
 // 3. migration: __UIP null copies matching localStorage keys once, minus drafts and notification keys
-b = boot(null, {mbTone: 'blue', 'sidereus.y': '{"a":1}', 'sidereus.rvnotes.p': 'draft', 'sidereus.notify': '{}', 'sidereus.osntf': '1',
+b = boot(null, {mbTone: 'blue', 'chouette.y': '{"a":1}', 'chouette.rvnotes.p': 'draft', 'chouette.notify': '{}', 'chouette.osntf': '1',
                 agPH: '300', dfW: '40', relPaView: 'flow', other: 'z', agPHx: '1', mbTheme: 'light'});
 R.mig = [b.posts.length, b.posts[0] && b.posts[0].body, b.U.mbTone];
 b.U.mbLang = 'en'; b.U.removeItem('agPH'); b.run(); b.hide.forEach(f => f());
 R.lsw2 = b.lsw(); R.migPosts = b.posts.length;
 // the next load has a file (_v set): no second migration
-b = boot({_v: 1, mbTone: 'white'}, {mbTone: 'blue', 'sidereus.y': '1'});
-R.again = [b.posts.length, b.U.getItem('sidereus.y'), b.U.mbTone];
+b = boot({_v: 1, mbTone: 'white'}, {mbTone: 'blue', 'chouette.y': '1'});
+R.again = [b.posts.length, b.U.getItem('chouette.y'), b.U.mbTone];
 // 4. server script failed (__UIP undefined): defaults, writes kept in memory, nothing posted
 b = boot('UNDEF', {mbTone: 'grey'});
 b.U.z = '1'; b.run(); b.hide.forEach(f => f());
@@ -80,14 +80,14 @@ b = boot(null, {mbTone: 'blue'}, 200, true); b.run(); R.wdMig = [b.posts.length,
 const SS = (() => { const m = {}; return {getItem: k => k in m ? m[k] : null, setItem: (k, v) => { m[k] = String(v); }, m}; })();
 b = boot({mbTone: 'grey'}, null, 200, false, '?tour=0&nosave=1', SS);
 b.U.mbTone = 'blue'; b.run(); b.hide.forEach(f => f());
-R.ns = [b.U.mbTone, b.posts.length, b.hide.length, SS.m['sidereus.nosave']];
+R.ns = [b.U.mbTone, b.posts.length, b.hide.length, SS.m['chouette.nosave']];
 b = boot({mbTone: 'grey'}, null, 200, false, '?view=x', SS); b.U.mbTone = 'blue'; b.run(); R.nsNav = b.posts.length;
 b = boot(null, {mbTone: 'blue'}, 200, false, '?nosave=1', SS); b.run(); R.nsMig = b.posts.length;
 const SS2 = {getItem: () => null, setItem(){}};
 b = boot({mbTone: 'grey'}, null, 200, false, '?nosave=10', SS2); b.U.mbTone = 'blue'; b.run(); R.nsOff = [b.posts.length, b.hide.length];
 // 5. «Reset display settings»: uiConfirm → POST reset once → UIS emptied, tab state cleared, reload; later writes never post
 (async () => {
-  b = boot({mbTone: 'grey', 'sidereus.q': '1'});
+  b = boot({mbTone: 'grey', 'chouette.q': '1'});
   const calls = [], c = b.c;
   Object.assign(c, {T: s => s, KE: (k) => k, esc: s => String(s), softErr(){}, uiConfirm: async (t, o) => { R.resetOpt = o; return true; }, paintCfg(){}, MPERR_SEEN: 0,
     postJSON: async (url, body) => { calls.push(['post', url, body]); return {ok: true}; },
@@ -192,11 +192,11 @@ class UiPrefs(unittest.TestCase):
         cls.R = json.loads(r.stdout)
 
     def test_reads_from_uip(self):
-        self.assertEqual(self.R["seed"], ["grey", "1", "1", None, True, ["mbTone", "sidereus.x"], 2, True, "grey", 0])
+        self.assertEqual(self.R["seed"], ["grey", "1", "1", None, True, ["chouette.x", "mbTone"], 2, True, "grey", 0])
 
     def test_burst_is_one_post(self):
         self.assertEqual([self.R["burstBefore"], self.R["pend"]], [0, 1])
-        self.assertEqual(self.R["burst"], [["/api/ui-prefs", "POST", {"set": {"a": "3", "b": "2"}, "del": ["sidereus.x"]}]])
+        self.assertEqual(self.R["burst"], [["/api/ui-prefs", "POST", {"set": {"a": "3", "b": "2"}, "del": ["chouette.x"]}]])
         self.assertEqual(self.R["same"], 1)
         self.assertEqual(self.R["hide"], [2, {"set": {"c": "x"}, "del": []}, True, 0])
         self.assertEqual(self.R["big"], [3, 0, False])
@@ -205,7 +205,7 @@ class UiPrefs(unittest.TestCase):
     def test_migration_once(self):
         n, body, tone = self.R["mig"]
         self.assertEqual(n, 1)
-        self.assertEqual(body, {"set": {"mbTone": "blue", "sidereus.y": '{"a":1}', "agPH": "300", "dfW": "40",
+        self.assertEqual(body, {"set": {"mbTone": "blue", "chouette.y": '{"a":1}', "agPH": "300", "dfW": "40",
                                         "mbTheme": "light", "_v": 1}, "del": []})   # relPaView (removed view) is not carried over
         self.assertEqual(tone, "white")   # head script turns mbTheme=light into mbTone=white (in UIS only)
         self.assertEqual(self.R["lsw2"], 0)   # localStorage is never written, even by later UIS writes

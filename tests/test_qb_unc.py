@@ -1,9 +1,9 @@
 """Uncertainty of the back-computed quota denominator (`qb_unc`, `_qb_unc_ests`) — pure functions, no live data."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bu = sidereus("burn")
+bu = chouette("burn")
 
 
 class QbUnc(unittest.TestCase):

@@ -7,10 +7,10 @@ import tempfile
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
-ss = sidereus("structure_snap")
+gi = chouette("gitinfo")
+ss = chouette("structure_snap")
 
 
 class GitEnv(unittest.TestCase):

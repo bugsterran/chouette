@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests._node import node_e
 from tests.test_mcpconn_js import _EV, _FS, _PRE, _ROW, _read
 
@@ -81,7 +81,7 @@ class McpConnKindsJs(unittest.TestCase):
     def test_R1_four_chips_and_persisted_pick(self):
         out = _js(_EV + _set("mcp") + " const a = mcpcKindsHtml(D); fire('click', {'data-mcpck': {mcpck: 'skill'}});"
                   " const b = mcpcKindsHtml(D); fire('click', {'data-mcpck': {mcpck: 'bogus'}});"
-                  " console.log(JSON.stringify({a, b, kind: MCPC.kind, store: STORE['sidereus.mcpckind'],"
+                  " console.log(JSON.stringify({a, b, kind: MCPC.kind, store: STORE['chouette.mcpckind'],"
                   " old: mcpcKindsHtml(Object.assign({}, D, {kinds: undefined})), un: mcpcKindsHtml(%s)}))" % json.dumps(_UNSUP))
         self.assertEqual(re.findall(r'data-mcpck="(\w+)"', out["a"]), ["mcp", "skill", "agent", "hook"])
         self.assertIn('data-mcpck="mcp" aria-pressed="true"', out["a"])
@@ -93,12 +93,12 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertIn('data-mcpck="mcp" aria-pressed="true"', out["old"])     # older server: MCP only
         self.assertIn('data-mcpck="skill" aria-pressed="false" disabled', out["old"])
         self.assertIn("<span>훅</span><b>—</b>", out["un"])                    # unsupported = «—», never 0
-        self.assertTrue(sidereus("ui_prefs").KEY_RE.match("sidereus.mcpckind"))
+        self.assertTrue(chouette("ui_prefs").KEY_RE.match("chouette.mcpckind"))
 
     def test_R1_bad_stored_kind_falls_back(self):
-        out = _js("console.log(JSON.stringify(MCPC.kind))", pre="STORE['sidereus.mcpckind'] = 'evil';\n")
+        out = _js("console.log(JSON.stringify(MCPC.kind))", pre="STORE['chouette.mcpckind'] = 'evil';\n")
         self.assertEqual(out, "mcp")
-        out = _js("console.log(JSON.stringify(MCPC.kind))", pre="STORE['sidereus.mcpckind'] = 'hook';\n")
+        out = _js("console.log(JSON.stringify(MCPC.kind))", pre="STORE['chouette.mcpckind'] = 'hook';\n")
         self.assertEqual(out, "hook")
 
     def test_R2_used_unused_nodes_and_sorted_bars(self):
@@ -143,7 +143,7 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertEqual(u, "/api/dm")
         self.assertEqual(b, {"to": "mb-a", "body": out["want"], "relay": True, "sid": _ROW["sid"], "thread": "skill:docs"})
         self.assertEqual(out["want"], "Use the docs skill for this: update the readme")
-        self.assertTrue(sidereus("bus").DM_THREAD.match(b["thread"]))
+        self.assertTrue(chouette("bus").DM_THREAD.match(b["thread"]))
         self.assertEqual((out["log"][0]["k"], out["log"][0]["a"], out["log"][0]["s"]), ("skill", "task", "docs"))
         self.assertEqual(out["note"]["skill:docs"], "")
 
@@ -159,7 +159,7 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertEqual(out[4], "hook:a-b c")
         self.assertEqual(len(out[5]), 60)
         for t in out[4:]:
-            self.assertTrue(sidereus("bus").DM_THREAD.match(t))
+            self.assertTrue(chouette("bus").DM_THREAD.match(t))
 
     def test_R4_not_logged_in_disables(self):
         row = dict(_ROW, mboxSrc="env")

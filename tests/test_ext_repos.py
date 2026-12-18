@@ -5,11 +5,11 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-pr = sidereus("ext_presence")
-gi = sidereus("gitinfo")
+ext = chouette("ext")
+pr = chouette("ext_presence")
+gi = chouette("gitinfo")
 
 NOW = 1790000000.0
 
@@ -21,7 +21,7 @@ class ExtRepos(unittest.TestCase):
         self.addCleanup(setattr, mod, name, old)
 
     def setUp(self):
-        self.base = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-extbase-"))   # stands in for the home parent
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="chouette-extbase-"))   # stands in for the home parent
         self.addCleanup(shutil.rmtree, self.base, True)
         self.repo, self.plain, self.other = (os.path.join(self.base, "u", n) for n in ("repo", "plain", "other"))
         for d in (self.repo, self.plain, self.other):
@@ -130,12 +130,12 @@ class ExtRepos(unittest.TestCase):
         return fp
 
     def test_pi_wrepos_from_bash_and_edit(self):
-        wr = sidereus("write_repos")
+        wr = chouette("write_repos")
         for n in ("_WR_FILE", "_WR_SUBS", "_WR_OUT", "_WR_RP"):
             self.patch(wr, n, wr.BoundedMemo(16))
         self.patch(wr, "_now", lambda: NOW)
         self.patch(wr, "_WR_PENDING", {})
-        self.patch(wr._WR_BG, "spawn", sidereus("memo").run_inline)
+        self.patch(wr._WR_BG, "spawn", chouette("memo").run_inline)
         fp = self._pi_bash_file("sed -i s/a/b/ ../other/x.py")
         r = self._pi_row(self.repo, fp)
         self.assertEqual((r["repos"], r["wrepos"]), ([self.repo, self.other], [self.other]))

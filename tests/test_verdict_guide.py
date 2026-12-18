@@ -1,21 +1,21 @@
-"""#27 «Next step» guides (sidereus/verdict_guide.py, docs/verdicts/): R1 every verdict id the server emits has a guide
-with the four fields; R3 refixed names sidereus-bugfix; R4 owner guides say when to ignore. Fork files go in a tmp VG_DIR."""
+"""#27 «Next step» guides (chouette/verdict_guide.py, docs/verdicts/): R1 every verdict id the server emits has a guide
+with the four fields; R3 refixed names chouette-bugfix; R4 owner guides say when to ignore. Fork files go in a tmp VG_DIR."""
 import os
 import re
 import shutil
 import tempfile
 import unittest
 
-from tests._load import ROOT, load, sidereus
+from tests._load import ROOT, load, chouette
 
 load()
-VG = sidereus("verdict_guide")
+VG = chouette("verdict_guide")
 DOCS = os.path.join(ROOT, "docs", "verdicts")
 INCIDENT = ("refixed", "reverted", "unchecked")
 
 
 def _src(name):
-    with open(os.path.join(ROOT, "sidereus", name + ".py"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "chouette", name + ".py"), encoding="utf-8") as f:
         return f.read()
 
 
@@ -113,8 +113,8 @@ class TestShippedGuides(unittest.TestCase):
     def test_r3_ai_guides_and_bugfix_pipeline(self):
         en = VG.load("en")
         self.assertEqual(sorted(k for k, g in en.items() if g["who"] == "ai"), ["pl_broke", "pl_loopback", "pl_refix", "ref_missing", "refixed", "rule_big"])
-        self.assertEqual(en["refixed"]["pipeline"], "sidereus-bugfix")
-        self.assertTrue(os.path.isfile(os.path.join(ROOT, ".claude", "pipelines", "sidereus-bugfix.json")))
+        self.assertEqual(en["refixed"]["pipeline"], "chouette-bugfix")
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, ".claude", "pipelines", "chouette-bugfix.json")))
 
     def test_ko_differs_and_keeps_shape(self):
         en, ko = VG.load("en"), VG.load("ko")

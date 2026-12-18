@@ -18,27 +18,27 @@ from unittest import mock
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-live = sidereus("live")
-live_cont = sidereus("live_cont")
-lp = sidereus("live_probe")
-la = sidereus("live_agents")
-sessions = sidereus("sessions")
-notes = sidereus("notes")
-otel = sidereus("otel")
-agents = sidereus("agents")
-bgtasks = sidereus("bgtasks")
-cards = sidereus("cards")
-bgp = sidereus("bgtasks_parse")
-parse = sidereus("parse")
-transcript = sidereus("transcript")
-claude_roots = sidereus("claude_roots")
-ident = sidereus("ident")
+live = chouette("live")
+live_cont = chouette("live_cont")
+lp = chouette("live_probe")
+la = chouette("live_agents")
+sessions = chouette("sessions")
+notes = chouette("notes")
+otel = chouette("otel")
+agents = chouette("agents")
+bgtasks = chouette("bgtasks")
+cards = chouette("cards")
+bgp = chouette("bgtasks_parse")
+parse = chouette("parse")
+transcript = chouette("transcript")
+claude_roots = chouette("claude_roots")
+ident = chouette("ident")
 
 CASES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "states")
-CWD = "/nonexistent-sidereus/demo"   # ⚠must not exist: _session_cwd would otherwise restore a live path from the slug
+CWD = "/nonexistent-chouette/demo"   # ⚠must not exist: _session_cwd would otherwise restore a live path from the slug
 _META = {"case.json", "expected.json", "ps.json", "agents.json", "otel.json", "README.md"}
 _AGENTS_RE = re.compile(r"^agents\.([A-Za-z0-9_-]+)\.json$")   # per-account `claude agents --json` stdout
 
@@ -231,7 +231,7 @@ class StateReplay(unittest.TestCase):
     def _run_case(self, d):
         case = _read(d, "case.json")
         want = _read(d, "expected.json")
-        tmp = tempfile.mkdtemp(prefix="sidereus-states-")
+        tmp = tempfile.mkdtemp(prefix="chouette-states-")
         self.addCleanup(shutil.rmtree, tmp, True)
         self._reset_state()
         fps, dirs = self._install(d, case, tmp)

@@ -9,17 +9,17 @@
   "stages": [
     {
       "title": "맥락 파악",
-      "agent": "sidereus-designer",
+      "agent": "chouette-designer",
       "task": "Read the change and its purpose. Summarise what it does and which files matter. Change nothing."
     },
     {
       "title": "리뷰",
-      "agent": "sidereus-reviewer",
+      "agent": "chouette-reviewer",
       "effort": "high"
     },
     {
       "title": "리뷰-확인",
-      "agent": "sidereus-review-verifier",
+      "agent": "chouette-review-verifier",
       "effort": "high",
       "task": "Try to disprove each 리뷰 finding against the code, git blame and git log -L. Report only confirmed findings ranked by severity, plus one line per finding: id, rule, verdict (confirmed|disproved|pre-existing). Change nothing."
     }

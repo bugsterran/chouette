@@ -2,10 +2,10 @@
 import unittest
 from urllib.parse import urlparse
 
-from tests._load import sidereus
+from tests._load import chouette
 
-demo = sidereus("demo")
-todo = sidereus("todo")
+demo = chouette("demo")
+todo = chouette("todo")
 
 A = 1_790_000_000
 

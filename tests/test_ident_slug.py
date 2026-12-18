@@ -3,9 +3,9 @@ import ntpath
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ident = sidereus("ident")
+ident = chouette("ident")
 
 
 class Slug(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""Demo world (`chat_server.py --demo`, sidereus/demo.py): payload shapes and a leak guard.
+"""Demo world (`chat_server.py --demo`, chouette/demo.py): payload shapes and a leak guard.
 
 ★The demo feeds README screenshots, so a real name slipping in would be published. The denylist below
   holds the author's real home segment and project names; every demo response is scanned for them.
@@ -7,8 +7,8 @@ import json
 import os
 import unittest
 
-from sidereus import arch_schema
-from tests._load import sidereus
+from chouette import arch_schema
+from tests._load import chouette
 
 # ⚠Real project/company words must not ship in this file: they come from tests/.private-deny
 # (one word per line, gitignored and .distignored), so a fork's own names can be listed there too.
@@ -22,8 +22,8 @@ STATE_KEYS = {"presence", "acks", "acksSince", "messages", "cursors", "rooms", "
               "health", "cardsRead", "cardsReadIds", "extUsage", "mine", "cfg", "review", "accts", "todo",
               "visitDemo"}   # demo-only last-visit anchor for the «Since your last visit» strip (R5)
 
-# Same keys as sidereus/arch_map.load() output.
-ARCH_KEYS = {"ok", "prov", "empty", "sidereus", "commit", "head", "stale", "behind", "at", "v", "groups", "modules", "edges", "rate", "md",
+# Same keys as chouette/arch_map.load() output.
+ARCH_KEYS = {"ok", "prov", "empty", "chouette", "commit", "head", "stale", "behind", "at", "v", "groups", "modules", "edges", "rate", "md",
              "style", "dev", "flows", "checks", "brief"}
 
 
@@ -56,7 +56,7 @@ def all_responses(demo, world):
 class DemoTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.demo = sidereus("demo")
+        cls.demo = chouette("demo")
         cls.anchor = 1_790_000_000
         cls.w = cls.demo.World(anchor=cls.anchor, page_build="abc123def456", now=cls.anchor)
 
@@ -109,10 +109,10 @@ class DemoTest(unittest.TestCase):
         self.assertTrue(out["ok"])
         self.assertEqual([(x["plat"], x["state"], x["can"]) for x in out["plats"]],
                          [("cursor", "missing", True), ("copilot", "missing", True), ("pi", "connected", False)])
-        hc = sidereus("hook_connect")
+        hc = chouette("hook_connect")
         self.assertTrue(all(set(x) == {"plat", "name", "state", "file", "can", "why", "approve"} for x in out["plats"]))
-        hp = sidereus("hook_connect_pi")    # the live route appends hook_connect_pi.row() after hc.listing()
-        self.assertTrue(all((x["plat"], x["name"]) in hc.PLATS + ((hp.PLAT, sidereus("plat_pi").NAME),) for x in out["plats"]))
+        hp = chouette("hook_connect_pi")    # the live route appends hook_connect_pi.row() after hc.listing()
+        self.assertTrue(all((x["plat"], x["name"]) in hc.PLATS + ((hp.PLAT, chouette("plat_pi").NAME),) for x in out["plats"]))
 
     def test_hooks_connect_post_dry_previews_apply_writes_nothing(self):
         class H:
@@ -126,7 +126,7 @@ class DemoTest(unittest.TestCase):
             me = type("M", (), {"_body_json": lambda s, *a: body, "_raw_json": lambda s, c, o: sent.append((c, o))})()
             H._POST_ROUTES["/api/hooks/connect"](me, u)
             return sent[0]
-        for plat, f in (("cursor", "~/.cursor/hooks.json"), ("copilot", "~/.copilot/hooks/sidereus.json")):
+        for plat, f in (("cursor", "~/.cursor/hooks.json"), ("copilot", "~/.copilot/hooks/chouette.json")):
             code, out = post({"plat": plat, "dry": True})
             self.assertEqual((code, set(out)), (200, {"ok", "diff", "base", "adds"}))
             self.assertTrue(out["diff"].startswith("--- %s\n+++ %s\n" % (f, f)) and out["adds"] > 0)
@@ -136,7 +136,7 @@ class DemoTest(unittest.TestCase):
     def test_prefs_has_real_shape(self):
         # 90b-mypref.js treats a reply without `keys` as a read failure (red error in Preferences).
         out = self.get("/api/prefs")
-        prefs, cc = sidereus("prefs"), sidereus("cc_settings")
+        prefs, cc = chouette("prefs"), chouette("cc_settings")
         self.assertTrue(out["ok"])
         self.assertEqual(set(out["keys"]), (set(prefs.PREFS) - prefs.PREFS_OWN_PANE) | set(cc.CC_KEYS))
         self.assertTrue({"path", "cc_path", "otel", "features", "mailbox_watch"} <= set(out))
@@ -215,7 +215,7 @@ class DemoTest(unittest.TestCase):
         self.assertEqual({m["st"] for m in t["members"]}, {"run", "idle", "done"})
 
     def test_screen_evidence_covers_qa_widths(self):
-        dt = sidereus("demo_tools")
+        dt = chouette("demo_tools")
         rows = dt._demo_pl_evidence(self.anchor)["evidence"]
         for r in (x for x in rows if x.get("screen")):
             self.assertEqual(sorted({s["w"] for s in r["screen"]}), [900, 1100, 1440, 1920])
@@ -245,7 +245,7 @@ class DemoTest(unittest.TestCase):
         self.assertEqual(p["name"], r["name"])
         self.assertLessEqual(set(st), {s["title"] for s in p["stages"]})
         P = dict({k: p[k] for k in ("title", "defaults", "stages")}, v=1, name=p["name"])
-        self.assertEqual(sidereus("pipeline_schema").validate(P, p["name"]), [])   # a file the real loader would accept
+        self.assertEqual(chouette("pipeline_schema").validate(P, p["name"]), [])   # a file the real loader would accept
 
     def test_branches_and_links(self):
         root = self.demo.REPOS["acme-web"][0]
@@ -371,12 +371,12 @@ class DemoTest(unittest.TestCase):
             self.assertTrue({"id", "group", "title", "gate", "tools"} <= set(it), it)
             self.assertNotIn("task", it)
             self.assertTrue(all(x["avail"] is True for x in it["tools"]), it)
-        sc = sidereus("stage_catalog")
+        sc = chouette("stage_catalog")
         self.assertNotIn(sc.CODE_DIR, json.dumps(c))
-        self.assertIn("{sidereus}", json.dumps(sc.load()))   # the substitution is exercised
+        self.assertIn("{chouette}", json.dumps(sc.load()))   # the substitution is exercised
         # same body as the real catalog() with the demo's fake path and every tool available
         from unittest import mock
-        fake = os.path.join(os.path.dirname(proj), "sidereus")
+        fake = os.path.join(os.path.dirname(proj), "chouette")
         with mock.patch.object(sc, "CODE_DIR", fake), mock.patch.object(sc, "_which", lambda b: "/bin/" + b):
             self.assertEqual(c, sc.catalog())
 

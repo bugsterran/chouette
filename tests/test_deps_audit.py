@@ -16,7 +16,7 @@ class ImportGuard(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp(prefix="deps-audit-")
         self.addCleanup(shutil.rmtree, self.root)
-        os.makedirs(os.path.join(self.root, "sidereus"))
+        os.makedirs(os.path.join(self.root, "chouette"))
 
     def _w(self, rel, text):
         p = os.path.join(self.root, rel)
@@ -25,18 +25,18 @@ class ImportGuard(unittest.TestCase):
         return p
 
     def test_stdlib_and_first_party_pass(self):
-        self._w("sidereus/util.py", "x = 1\n")
-        f = self._w("sidereus/a.py", "import os, json\nfrom urllib import request\nfrom . import util\nimport util\n"
+        self._w("chouette/util.py", "x = 1\n")
+        f = self._w("chouette/a.py", "import os, json\nfrom urllib import request\nfrom . import util\nimport util\n"
                                    "try:\n    import zoneinfo\nexcept ImportError:\n    pass\n")
         self.assertEqual(da.foreign_py([f], self.root), [])
 
     def test_third_party_flagged(self):
-        f = self._w(os.path.join("sidereus", "b.py"), "import requests\nfrom yaml import safe_load\nimport os.path\n")
-        self.assertEqual(da.foreign_py([f], self.root), [(os.path.join("sidereus", "b.py"), "requests"), (os.path.join("sidereus", "b.py"), "yaml")])
+        f = self._w(os.path.join("chouette", "b.py"), "import requests\nfrom yaml import safe_load\nimport os.path\n")
+        self.assertEqual(da.foreign_py([f], self.root), [(os.path.join("chouette", "b.py"), "requests"), (os.path.join("chouette", "b.py"), "yaml")])
 
     def test_syntax_error_reported(self):
-        f = self._w(os.path.join("sidereus", "c.py"), "def (:\n")
-        self.assertEqual(da.foreign_py([f], self.root), [(os.path.join("sidereus", "c.py"), "<syntax>")])
+        f = self._w(os.path.join("chouette", "c.py"), "def (:\n")
+        self.assertEqual(da.foreign_py([f], self.root), [(os.path.join("chouette", "c.py"), "<syntax>")])
 
     def test_mjs_guard(self):
         ok = self._w("ok.mjs", "import fs from 'node:fs'\nimport { a } from './x.mjs'\nconst p = await import('playwright')\n")

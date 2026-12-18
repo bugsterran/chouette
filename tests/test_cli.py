@@ -1,4 +1,4 @@
-"""sidereus_cli.py: first-run config, single spawn, stop guard, service builders — temp DATA_DIR, nothing executed."""
+"""chouette_cli.py: first-run config, single spawn, stop guard, service builders — temp DATA_DIR, nothing executed."""
 import importlib.util
 import io
 import json
@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _load_cli():
-    spec = importlib.util.spec_from_file_location("sidereus_cli_t", os.path.join(ROOT, "sidereus_cli.py"))
+    spec = importlib.util.spec_from_file_location("chouette_cli_t", os.path.join(ROOT, "chouette_cli.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -36,16 +36,16 @@ class _Proc:
 
 class CliBase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-cli-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-cli-")
         self.cfg = os.path.join(self.tmp, "config.local.json")
-        self.env = mock.patch.dict(os.environ, {"MAILBOX_DIR": self.tmp, "MAILBOX_CONFIG": self.cfg, "SIDEREUS_PORT": "",
+        self.env = mock.patch.dict(os.environ, {"MAILBOX_DIR": self.tmp, "MAILBOX_CONFIG": self.cfg, "CHOUETTE_PORT": "",
                                                  "LC_ALL": "en_US.UTF-8"})
         self.env.start()
         self.cli = _load_cli()
         self.cli.mailbox_config._cache = None
         self.up = False          # does the fake /api/state answer?
-        self.foreign = 0         # non-zero: a non-Sidereus server on the port answers this HTTP status
-        self.ident = None        # X-Sidereus-Instance the fake sends; None = this data dir's id
+        self.foreign = 0         # non-zero: a non-Chouette server on the port answers this HTTP status
+        self.ident = None        # X-Chouette-Instance the fake sends; None = this data dir's id
         self.spawned = []
         self.tabs = []
         self.ran = []
@@ -62,7 +62,7 @@ class CliBase(unittest.TestCase):
         c._sleep = lambda s: None
         c._home = lambda p: os.path.join(self.tmp, "home")
         c.pid_alive = lambda pid: True
-        c.default_id = lambda: "tester-sidereus"
+        c.default_id = lambda: "tester-chouette"
         self._kill = mock.patch.object(c.os, "kill", lambda pid, sig: self.killed.append(pid))
         self._kill.start()
         self._out = mock.patch("sys.stdout", new=open(os.devnull, "w", encoding="utf-8"))
@@ -85,7 +85,7 @@ class CliBase(unittest.TestCase):
         if not self.up:
             raise OSError("refused")
         r = _Resp()
-        r.headers = {"X-Sidereus-Instance": self.ident if self.ident is not None
+        r.headers = {"X-Chouette-Instance": self.ident if self.ident is not None
                      else self.cli.mailbox_config.instance_id(self.tmp)}
         return r
 
@@ -100,15 +100,15 @@ class FirstRun(CliBase):
         self.assertEqual(self.cli.main(["start"]), 0)
         with open(self.cfg, encoding="utf-8") as f:
             cfg = json.load(f)
-        self.assertEqual(cfg["self"]["ids"], ["tester-sidereus"])
-        self.assertEqual(cfg["self"]["aliases"], ["tester-sidereus"])
+        self.assertEqual(cfg["self"]["ids"], ["tester-chouette"])
+        self.assertEqual(cfg["self"]["aliases"], ["tester-chouette"])
         assert_mode(self, self.cfg, 0o600)
         self.assertEqual(len(self.spawned), 1)
         self.assertEqual(self.tabs, [])     # a tab only with --open
         argv, kw = self.spawned[0]
         self.assertIn("--no-open", argv)
         self.assertTrue(kw.get("start_new_session") or kw.get("creationflags"))
-        with open(os.path.join(self.tmp, "sidereus.pid"), encoding="utf-8") as f:
+        with open(os.path.join(self.tmp, "chouette.pid"), encoding="utf-8") as f:
             rec = json.load(f)
         self.assertEqual((rec["pid"], rec["port"]), (43210, 8799))
 
@@ -159,11 +159,11 @@ class OpenAndDemo(CliBase):
         self.assertTrue(argv[1].endswith("chat_server.py"))
         self.assertEqual(argv[2:], ["--demo", "--port", "18799", "--no-open"])
         self.assertFalse(os.path.exists(self.cfg))
-        self.assertFalse(os.path.exists(os.path.join(self.tmp, "sidereus.pid")))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
         self.assertEqual((self.spawned, self.tabs), ([], []))
 
     def test_demo_points_data_dir_at_removed_temp(self):
-        # sidereus/config.py mkdirs DATA_DIR at import, so the child must not see the real one.
+        # chouette/config.py mkdirs DATA_DIR at import, so the child must not see the real one.
         seen = []
         def run(argv, env=None):
             seen.append((env["MAILBOX_DIR"], os.path.isdir(env["MAILBOX_DIR"]), "MAILBOX_CONFIG" in env))
@@ -223,15 +223,15 @@ class OpenAndDemo(CliBase):
 
 
 class ModuleEntry(unittest.TestCase):
-    def test_python_m_sidereus_delegates(self):
+    def test_python_m_chouette_delegates(self):
         before = list(sys.path)
         with mock.patch.object(sys, "path", list(sys.path)):
             cli = _load_cli()
         seen = []
         cli.main = lambda argv=None: seen.append(argv) or 7
-        spec = importlib.util.spec_from_file_location("sidereus_main_t", os.path.join(ROOT, "sidereus", "__main__.py"))
+        spec = importlib.util.spec_from_file_location("chouette_main_t", os.path.join(ROOT, "chouette", "__main__.py"))
         mod = importlib.util.module_from_spec(spec)
-        with mock.patch.dict(sys.modules, {"sidereus_cli": cli}), mock.patch.object(sys, "path", list(sys.path)):
+        with mock.patch.dict(sys.modules, {"chouette_cli": cli}), mock.patch.object(sys, "path", list(sys.path)):
             with self.assertRaises(SystemExit) as cm:
                 spec.loader.exec_module(mod)
         self.assertEqual(cm.exception.code, 7)
@@ -246,13 +246,13 @@ class SpawnGuard(CliBase):
         self.assertEqual(self.spawned, [])
         self.assertEqual(self.tabs, [])
 
-    def test_other_sidereus_on_port_is_not_already_running(self):
+    def test_other_chouette_on_port_is_not_already_running(self):
         self.up = True
         self.ident = "0123456789abcdef"      # another data dir's viewer
         buf = io.StringIO()
         with mock.patch("sys.stdout", new=buf):
             self.assertEqual(self.cli.main(["start", "--port", "8811"]), 1)
-        self.assertIn("another Sidereus", buf.getvalue())
+        self.assertIn("another Chouette", buf.getvalue())
         self.assertNotIn("Already running", buf.getvalue())
         self.assertEqual((self.spawned, self.tabs), ([], []))
         with open(self.cfg, encoding="utf-8") as f:
@@ -262,7 +262,7 @@ class SpawnGuard(CliBase):
         self.up = True
         self.ident = ""                      # an older viewer without the header
         self.assertEqual(self.cli.main(["start", "--port", "8811"]), 1)
-        with open(os.path.join(self.tmp, "sidereus.pid"), "w", encoding="utf-8") as f:
+        with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
             json.dump({"pid": 999, "port": 8811, "started": 1}, f)
         self.assertEqual(self.cli.main(["start", "--port", "8811"]), 0)
         self.assertEqual(self.spawned, [])
@@ -270,7 +270,7 @@ class SpawnGuard(CliBase):
     def test_recorded_live_pid_is_waited_not_respawned(self):
         with open(self.cfg, "w", encoding="utf-8") as f:
             f.write("{}\n")
-        with open(os.path.join(self.tmp, "sidereus.pid"), "w", encoding="utf-8") as f:
+        with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
             json.dump({"pid": 999, "port": 8799, "started": 1}, f)
         calls = []
 
@@ -318,10 +318,10 @@ class WindowsSpawn(CliBase):
         self.assertNotIn("creationflags", kw)
         self.assertNotIn("env", kw)
 
-    def test_sidereus_cmd_launcher(self):
-        with open(os.path.join(ROOT, "sidereus.cmd"), encoding="utf-8") as f:
+    def test_chouette_cmd_launcher(self):
+        with open(os.path.join(ROOT, "chouette.cmd"), encoding="utf-8") as f:
             txt = f.read()
-        self.assertIn('"%~dp0sidereus_cli.py" %*', txt)
+        self.assertIn('"%~dp0chouette_cli.py" %*', txt)
         self.assertTrue(txt.lower().startswith("@echo off"))
 
 
@@ -350,7 +350,7 @@ class PortConfig(CliBase):
         buf = io.StringIO()
         with mock.patch("sys.stdout", new=buf):
             self.assertEqual(self.cli.main(["start", "--port", "9123"]), 1)
-        self.assertIn("isn't Sidereus", buf.getvalue())
+        self.assertIn("isn't Chouette", buf.getvalue())
         self.assertEqual((self.spawned, self.tabs), ([], []))
         self.assertEqual(self._cfg_port(), 8799)    # the example default, not 9123
         self.assertEqual(self.cli.main(["start", "--port", "9123", "--install-service"]), 1)
@@ -359,7 +359,7 @@ class PortConfig(CliBase):
         with open(self.cfg, "w", encoding="utf-8") as f:
             json.dump({"_comment": "x", "port": 9124}, f)
         self.assertEqual(self.cli.main(["start"]), 0)
-        with open(os.path.join(self.tmp, "sidereus.pid"), encoding="utf-8") as f:
+        with open(os.path.join(self.tmp, "chouette.pid"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["port"], 9124)
         with open(self.cfg, encoding="utf-8") as f:
             self.assertEqual(json.load(f), {"_comment": "x", "port": 9124})   # untouched
@@ -391,14 +391,14 @@ class PortConfig(CliBase):
     def test_env_overrides_config(self):
         with open(self.cfg, "w", encoding="utf-8") as f:
             json.dump({"port": 9128}, f)
-        with mock.patch.dict(os.environ, {"SIDEREUS_PORT": "9129"}):
+        with mock.patch.dict(os.environ, {"CHOUETTE_PORT": "9129"}):
             self.assertEqual(self.cli.configured_port(), 9129)
         self.assertEqual(self.cli.configured_port(), 9128)
 
 
 class Stop(CliBase):
     def _pidfile(self, pid=555, port=8799):
-        with open(os.path.join(self.tmp, "sidereus.pid"), "w", encoding="utf-8") as f:
+        with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
             json.dump({"pid": pid, "port": port, "started": 1}, f)
 
     def test_no_pid_file_is_noop(self):
@@ -412,7 +412,7 @@ class Stop(CliBase):
         self.cli._sleep = lambda s: setattr(self, "up", False)
         self.assertEqual(self.cli.main(["stop"]), 0)
         self.assertEqual(self.killed, [555])
-        self.assertFalse(os.path.exists(os.path.join(self.tmp, "sidereus.pid")))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
 
     def test_dead_pid_not_killed(self):
         self._pidfile()
@@ -427,7 +427,7 @@ class Stop(CliBase):
         self.cli.service_installed = lambda: True
         self.cli.main(["stop"])
         self.assertEqual(self.killed, [])
-        self.assertTrue(os.path.exists(os.path.join(self.tmp, "sidereus.pid")))
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
 
     def test_status_writes_nothing(self):
         before = sorted(os.listdir(self.tmp))
@@ -468,7 +468,7 @@ class Stop(CliBase):
         self.up = True
         self.assertIn("something answers on 8799 (no run record)", self._status_out())
         self.foreign = 404
-        self.assertIn("isn't Sidereus", self._status_out())
+        self.assertIn("isn't Chouette", self._status_out())
 
     def _busy(self):
         import socket
@@ -523,7 +523,7 @@ class Stop(CliBase):
         self._busy()
         self.assertEqual(self.cli.main(["stop"]), 1)
         self.assertEqual(self.killed, [555])                    # a slow server is still ours to stop
-        self.assertTrue(os.path.exists(os.path.join(self.tmp, "sidereus.pid")))
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
 
     def test_start_busy_port_no_spawn_no_timeout_claim(self):
         self._busy()
@@ -571,9 +571,9 @@ class Locale(CliBase):
 
 class ServiceBuilders(CliBase):
     def test_plist_text(self):
-        txt = self.cli.build_plist("io.sidereus.viewer", 8799, "/d", code="/c")
+        txt = self.cli.build_plist("io.chouette.viewer", 8799, "/d", code="/c")
         d = plistlib.loads(txt.encode("utf-8"))
-        self.assertEqual(d["Label"], "io.sidereus.viewer")
+        self.assertEqual(d["Label"], "io.chouette.viewer")
         self.assertEqual(d["ProgramArguments"], ["/usr/bin/python3", os.path.join("/c", "chat_server.py"), "--no-open"])
         self.assertTrue(d["RunAtLoad"] and d["KeepAlive"])
         self.assertEqual(d["StandardErrorPath"], os.path.join("/d", "viewer.err"))
@@ -581,9 +581,9 @@ class ServiceBuilders(CliBase):
         self.assertIn("--port", plistlib.loads(self.cli.build_plist("x", 9000, "/d").encode())["ProgramArguments"])
 
     def test_schtasks_argv(self):
-        argv = self.cli.schtasks_argv(r"C:\Py\pythonw.exe", 8799, code=r"C:\sidereus")
-        self.assertEqual(argv[:7], ["schtasks", "/Create", "/SC", "ONLOGON", "/TN", "Sidereus", "/TR"])
-        self.assertTrue(argv[7].startswith('"C:\\Py\\pythonw.exe" "C:\\sidereus'))
+        argv = self.cli.schtasks_argv(r"C:\Py\pythonw.exe", 8799, code=r"C:\chouette")
+        self.assertEqual(argv[:7], ["schtasks", "/Create", "/SC", "ONLOGON", "/TN", "Chouette", "/TR"])
+        self.assertTrue(argv[7].startswith('"C:\\Py\\pythonw.exe" "C:\\chouette'))
         self.assertTrue(argv[7].endswith("chat_server.py\" --no-open"))
         self.assertEqual(self.ran, [])
         self.assertEqual(self.spawned, [])
@@ -603,7 +603,7 @@ class ServicePort(CliBase):
         self.up = True
 
     def _pidfile(self, pid, port):
-        with open(os.path.join(self.tmp, "sidereus.pid"), "w", encoding="utf-8") as f:
+        with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
             json.dump({"pid": pid, "port": port, "started": 1}, f)
 
     def _main(self, argv):
@@ -672,6 +672,6 @@ class RedcheckHelp(CliBase):
             self.assertEqual(self.cli.cmd_redcheck(["--help"]), 0)
             self.assertEqual(self.cli.cmd_redcheck([]), 2)
         out = buf.getvalue()
-        self.assertIn("usage: sidereus redcheck", out)
+        self.assertIn("usage: chouette redcheck", out)
         self.assertNotIn("seeds", out)
         self.assertEqual(self.spawned, [])

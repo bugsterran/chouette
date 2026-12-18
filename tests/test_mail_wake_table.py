@@ -1,4 +1,4 @@
-"""hooks/mail_wait.WAKE: one row per CLI naming how its idle session is woken (EXT_PLAT read as data, no sidereus import)."""
+"""hooks/mail_wait.WAKE: one row per CLI naming how its idle session is woken (EXT_PLAT read as data, no chouette import)."""
 import ast
 import importlib.util
 import os
@@ -11,7 +11,7 @@ _spec.loader.exec_module(MW)
 
 
 def ext_plat():
-    with open(os.path.join(ROOT, "sidereus", "ext_store.py"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "chouette", "ext_store.py"), encoding="utf-8") as f:
         tree = ast.parse(f.read())
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "EXT_PLAT" for t in node.targets):

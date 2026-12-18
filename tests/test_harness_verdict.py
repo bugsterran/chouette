@@ -1,14 +1,14 @@
-"""Harness check (sidereus/harness_verdict.py): every why code, priority, counts, ids, metadata-only args;
+"""Harness check (chouette/harness_verdict.py): every why code, priority, counts, ids, metadata-only args;
 harness._hook_rows `miss`/`ch` fields. Plain dicts only — no live files."""
 import os
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-V = sidereus("harness_verdict")
-H = sidereus("harness")
+V = chouette("harness_verdict")
+H = chouette("harness")
 
 
 def _hook(**kw):
@@ -112,7 +112,7 @@ class HookRowFieldsTest(unittest.TestCase):
         self.assertEqual(H._nomatch("PreToolUse", "(", tools), 1)           # bad regex: plain compare
 
     def test_miss_and_ch(self):
-        tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-vd-"))
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-vd-"))
         here = os.path.join(tmp, "here.py")
         with open(here, "w", encoding="utf-8") as f:
             f.write("print(1)\n")
@@ -155,8 +155,8 @@ class HookRowFieldsTest(unittest.TestCase):
         self.assertEqual((h["n"], h["quiet"], h["nsrc"]), (None, 1, ""))
 
     def test_plat_same_basename_not_dup(self):
-        P = sidereus("harness_plat")
-        tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-vdp-"))
+        P = chouette("harness_plat")
+        tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-vdp-"))
         for d in ("a", "b"):
             os.makedirs(os.path.join(tmp, d))
             with open(os.path.join(tmp, d, "hook.py"), "w", encoding="utf-8") as f:

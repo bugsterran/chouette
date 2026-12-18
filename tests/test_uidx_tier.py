@@ -8,11 +8,11 @@ import types
 import unittest
 from unittest import mock
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
 load()
-U = sidereus("usage_index")
-H = sidereus("history")
+U = chouette("usage_index")
+H = chouette("history")
 
 T0 = 1_899_997_200            # fixed on-the-hour epoch; nothing reads the clock
 HK = "claude-haiku-5-5"
@@ -36,7 +36,7 @@ def _line(i, model, inp, cc=0, cr=0, out=7, h1=None):
 
 class UidxTier(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-uidx-tier-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-uidx-tier-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.fp = os.path.join(self.tmp, "-proj", "s1.jsonl")
         os.makedirs(os.path.dirname(self.fp))

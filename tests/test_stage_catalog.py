@@ -1,5 +1,5 @@
-"""«Stage catalog» (sidereus/stage_catalog.py + stage_catalog.json): every shipped template validates as a stage, bad templates are
-dropped, `{sidereus}` is filled, `task` goes out as `instr`, tool availability comes from a patched `which` only."""
+"""«Stage catalog» (chouette/stage_catalog.py + stage_catalog.json): every shipped template validates as a stage, bad templates are
+dropped, `{chouette}` is filled, `task` goes out as `instr`, tool availability comes from a patched `which` only."""
 import json
 import os
 import re
@@ -7,12 +7,12 @@ import subprocess
 import tempfile
 import unittest
 
-from sidereus import pipeline_schema, stage_catalog
+from chouette import pipeline_schema, stage_catalog
 from tests._load import ROOT, js_all
 from tests._node import node_e
 
 GOOD = {"id": "lint", "group": "quality", "title": {"ko": "린트", "en": "Lint"}, "role": "check", "model": "sonnet",
-        "task": "Run {sidereus}/scripts/x.py once.", "gate": "python3 {sidereus}/scripts/x.py --verify", "gateHint": "", "asserts": "1+ files",
+        "task": "Run {chouette}/scripts/x.py once.", "gate": "python3 {chouette}/scripts/x.py --verify", "gateHint": "", "asserts": "1+ files",
         "loop": {"to": ["구현"], "max": 2},
         "tools": [{"id": "ruff", "bin": "ruff", "install": "pipx install ruff", "net": False},
                   {"id": "osv", "bin": "osv-scanner", "install": "brew install osv-scanner", "net": True}]}
@@ -36,14 +36,14 @@ class Shipped(unittest.TestCase):
                if not str(x.get("install", "")).startswith(pre)]
         self.assertEqual(bad, [])
 
-    def test_graded_templates_assert_and_use_sidereus_runner(self):
+    def test_graded_templates_assert_and_use_chouette_runner(self):
         for t in stage_catalog.load()["templates"]:
             if t["gate"]:
                 self.assertTrue(t["asserts"], t["id"])                       # a gate says what «did work» means
-                self.assertIn("{sidereus}/scripts/", t["gate"], t["id"])        # runs from any repo
+                self.assertIn("{chouette}/scripts/", t["gate"], t["id"])        # runs from any repo
 
     def test_covers_standard_templates(self):
-        from sidereus import pipeline_std
+        from chouette import pipeline_std
         cat = {t["title"]["ko"] for t in stage_catalog.load()["templates"]}
         need = {s[0] for _k, _t, _src, st in pipeline_std.STD for s in st}
         self.assertEqual(sorted(need - cat), [])                            # every standard-template stage is in the catalog
@@ -53,7 +53,7 @@ class Shipped(unittest.TestCase):
         self.assertLessEqual(max(per.values()), 10, per)                    # generic building blocks, not every pipeline's stage
 
     def test_every_template_has_an_instruction(self):
-        from sidereus import pipeline
+        from chouette import pipeline
         dt = pipeline.default_tasks()                                        # parsed from the runner file in this repo
         for t in stage_catalog.load()["templates"]:
             if t["title"]["ko"] in pipeline_schema.STAGE_TITLES:            # the runner always sends its default; a task would repeat it
@@ -70,7 +70,7 @@ class Shipped(unittest.TestCase):
             self.assertIn(w, task)
         self.assertEqual(stage_catalog.errors(t), [])
         self.assertLessEqual(len(task), 1000)
-        self.assertNotIn("{sidereus}", task)                                # a {sidereus} task is dropped on pipx/uv installs
+        self.assertNotIn("{chouette}", task)                                # a {chouette} task is dropped on pipx/uv installs
         with open(os.path.join(ROOT, "templates/oss-scanner/threat_model.md"), encoding="utf-8") as fh:
             tm = fh.read()
         sec = tm[tm.index("- Spring API exposure"):]
@@ -78,7 +78,7 @@ class Shipped(unittest.TestCase):
             self.assertIn(w, sec)
 
     def test_std_stage_without_task_takes_catalog_task(self):
-        from sidereus import pipeline_std
+        from chouette import pipeline_std
         old = pipeline_std.STD
         self.addCleanup(setattr, pipeline_std, "STD", old)
         pipeline_std.STD = (("x", "x", "", [("측정", "M", False, None, None), ("검증", "C", False, None, None)]),)
@@ -86,7 +86,7 @@ class Shipped(unittest.TestCase):
         self.assertEqual([s.get("task") for s in st], ["Measure it.", None])   # recommended title keeps the runner default only
 
     def test_only_lists_runner_tool_ids(self):
-        from sidereus import sec_checks
+        from chouette import sec_checks
         ids = {"security": set(sec_checks.SEC_IDS)}   # the runner has no other category
         for t in stage_catalog.load()["templates"]:
             self.assertNotIn("--category quality", (t.get("task") or "") + (t.get("gate") or ""), t["id"])
@@ -110,7 +110,7 @@ class Catalog(unittest.TestCase):
         self.old = (stage_catalog.CAT_FILE, stage_catalog._which, stage_catalog.CODE_DIR)
         self.addCleanup(self._restore)
         stage_catalog.CAT_FILE = os.path.join(self.tmp.name, "cat.json")
-        stage_catalog.CODE_DIR = "/opt/my sidereus"
+        stage_catalog.CODE_DIR = "/opt/my chouette"
         stage_catalog._which = lambda b: "/bin/" + b if b == "ruff" else None
 
     def _restore(self):
@@ -125,8 +125,8 @@ class Catalog(unittest.TestCase):
         c = stage_catalog.catalog()
         self.assertEqual(c["groups"], [{"id": "quality", "en": "Quality"}])
         it = c["items"][0]
-        self.assertEqual(it["gate"], "python3 '/opt/my sidereus'/scripts/x.py --verify")   # shell-quoted repo path
-        self.assertEqual(it["instr"], "Run '/opt/my sidereus'/scripts/x.py once.")
+        self.assertEqual(it["gate"], "python3 '/opt/my chouette'/scripts/x.py --verify")   # shell-quoted repo path
+        self.assertEqual(it["instr"], "Run '/opt/my chouette'/scripts/x.py once.")
         self.assertNotIn("task", it)                                                  # page code never reads `task`
         self.assertEqual([(x["id"], x["avail"]) for x in it["tools"]], [("ruff", True), ("osv", False)])
         self.assertEqual(it["loop"], {"to": ["구현"], "max": 2})
@@ -157,7 +157,7 @@ class Guards(unittest.TestCase):
          "stages": [{"title": "구현", "agent": "a"}, {"title": "검증", "agent": "a", "gate": "scripts/check.sh --fast"}]}
 
     def test_replace_sets_and_drops(self):
-        from sidereus import pipeline
+        from chouette import pipeline
         g = {"requireGates": ["검증"], "maxLoopBacks": 3}
         new = pipeline._replace(self.P, {"stages": self.P["stages"], "guards": g})
         self.assertEqual(new["guards"], g)
@@ -168,7 +168,7 @@ class Guards(unittest.TestCase):
             pipeline._replace(self.P, {"stages": self.P["stages"], "guards": ["검증"]})
 
     def test_rename_follows_require_gates(self):
-        from sidereus import pipeline
+        from chouette import pipeline
         P = dict(self.P, guards={"requireGates": ["검증"]})
         new = pipeline._apply(P, {"stages": {"검증": {"title": "빠른 검사"}}})
         self.assertEqual(new["guards"], {"requireGates": ["빠른 검사"]})

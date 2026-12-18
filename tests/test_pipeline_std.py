@@ -1,4 +1,4 @@
-"""«표준 초안» (sidereus/pipeline_std.py + pipeline.py std rows / create std:<key>).
+"""«표준 초안» (chouette/pipeline_std.py + pipeline.py std rows / create std:<key>).
 
 ⚠Project and backups live in a tmp dir: `_agents`/`_rule_files`/`_proj_ok`/`BAK_DIR`/`default_tasks` on pipeline are patched.
 """
@@ -9,17 +9,17 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests._node import node_e
 
 load()
-PL = sidereus("pipeline")
-PN = sidereus("pipeline_new")
-STD = sidereus("pipeline_std")
-PS = sidereus("pipeline_schema")
+PL = chouette("pipeline")
+PN = chouette("pipeline_new")
+STD = chouette("pipeline_std")
+PS = chouette("pipeline_schema")
 
-ROLE_AGENTS = ["sidereus-designer", "sidereus-implementer", "sidereus-verifier", "sidereus-reviewer"]
-FULL = ROLE_AGENTS + ["sidereus-triage", "sidereus-fixer", "sidereus-live", "sidereus-probe"]
+ROLE_AGENTS = ["chouette-designer", "chouette-implementer", "chouette-verifier", "chouette-reviewer"]
+FULL = ROLE_AGENTS + ["chouette-triage", "chouette-fixer", "chouette-live", "chouette-probe"]
 
 
 def _ag(names):
@@ -38,7 +38,7 @@ class StdDrafts(unittest.TestCase):
                         mock.patch.object(PN, "_proj_ok", lambda p: p == self.proj),
                         mock.patch.object(PL, "default_tasks", lambda: {}),
                         mock.patch.object(PL, "BAK_DIR", self.bak),
-                        mock.patch.object(sidereus("prefs"), "CONFIG_PATH", os.path.join(self.bak, "config.local.json"))]   # apply_get: never the live config
+                        mock.patch.object(chouette("prefs"), "CONFIG_PATH", os.path.join(self.bak, "config.local.json"))]   # apply_get: never the live config
         for p in self.patches:
             p.start()
 
@@ -86,7 +86,7 @@ class StdDrafts(unittest.TestCase):
             self.assertEqual(d["gp"], [s["title"] for s in d["P"]["stages"]])
 
     def test_roles_map(self):
-        want = {"P": "sidereus-designer", "B": "sidereus-implementer", "C": "sidereus-verifier", "R": "sidereus-reviewer"}
+        want = {"P": "chouette-designer", "B": "chouette-implementer", "C": "chouette-verifier", "R": "chouette-reviewer"}
         for d in self._drafts(ROLE_AGENTS):
             role = {c["title"]: c["role"] for c in d["chain"]}
             for s in d["P"]["stages"]:
@@ -111,8 +111,8 @@ class StdDrafts(unittest.TestCase):
     def test_fix_first(self):
         d = {x["name"]: x for x in self._drafts(FULL)}
         agent = lambda k, t: next(s["agent"] for s in d[k]["P"]["stages"] if s["title"] == t)
-        self.assertEqual(agent("bugfix", "수정"), "sidereus-fixer")
-        self.assertEqual(agent("feature", "구현"), "sidereus-implementer")
+        self.assertEqual(agent("bugfix", "수정"), "chouette-fixer")
+        self.assertEqual(agent("feature", "구현"), "chouette-implementer")
 
     def test_tasks(self):
         for d in self._drafts(FULL):

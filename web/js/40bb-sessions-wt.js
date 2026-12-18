@@ -9,7 +9,7 @@ function sessWtNorm(p){ return typeof brNorm === 'function' ? brNorm(p) : String
 function sessWtGroups(rows){
   const N = sessWtNorm, list = (rows || []).filter(Boolean), kids = new Map(), par = new Map(), done = new Set(), out = [];
   // ⚠Nest only when the session runs inside the worktree. A non-git cwd gets wt from the repo it last touched
-  //   (sidereus/sessions.py _row_repos_wt); nesting that row put it under a repo it does not live in.
+  //   (chouette/sessions.py _row_repos_wt); nesting that row put it under a repo it does not live in.
   const inWt = x => { const c = N(x.cwd), r = N(x.wt.root); return !c || !r || c === r || c.startsWith(r + '/'); };
   const mainOf = x => (x.wt && x.wt.main && inWt(x)) ? N(x.wt.main) : '';
   // ⚠A row without wt (git lookup failed) can still head its repo by cwd; a worktree row never heads one.

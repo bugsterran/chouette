@@ -25,11 +25,11 @@ Identity (must match the mailbox MCP server in ~/.gemini/settings.json):
 
 Mail worker mode (opt-in; docs/HOOKS.md "Mail worker mode"): with no pending mail at turn end, block with an
 instruction to call mailbox_wait, do the task that arrives, reply with mailbox_send, and end the turn.
-- On if env SIDEREUS_MAIL_WORKER=1 or a `.mail-worker` file sits in the session cwd. The marker is the main
+- On if env CHOUETTE_MAIL_WORKER=1 or a `.mail-worker` file sits in the session cwd. The marker is the main
   switch because the worker folder is also what the agent can read, so the choice belongs to that folder;
   the env var is for one-off runs.
 - Runaway guard: a wait round is "empty" when the read cursor did not move since the last worker block.
-  After SIDEREUS_MAIL_WORKER_MAX_IDLE (default 3, ~3 h at timeout_s=3540) consecutive empty rounds the hook stops
+  After CHOUETTE_MAIL_WORKER_MAX_IDLE (default 3, ~3 h at timeout_s=3540) consecutive empty rounds the hook stops
   blocking and shows a systemMessage. A new human prompt in the transcript resets the count.
   ⚠ Not stop_hook_active: Gemini 0.61.0 sends false whenever the turn ended after a tool response
   (the UI re-enters sendMessageStream without it), so it reset every round (live 2026-09-24: «0/12» x5).
@@ -42,7 +42,7 @@ hook itself waits on bus.jsonl; mail -> {"decision": "block", "reason"} exit 0, 
 ★Measured on Codex 0.163.0 (2026-10-20): a sync Stop wait has no timeout cap (default 600 s, 3600 accepted); a hook
 timeout ends the turn cleanly; a block continues the same turn; an empty exit 0 makes no model call; the TUI shows
 «Working · Running hook» while waiting; typed input queues until the wait ends; Esc aborts the wait.
-- Runaway guard: `wake_n` counts wait-blocks since the last human prompt (human_key); at SIDEREUS_MAIL_WAIT_MAX
+- Runaway guard: `wake_n` counts wait-blocks since the last human prompt (human_key); at CHOUETTE_MAIL_WAIT_MAX
   (default 20) it prints a systemMessage and stops waiting until a human prompt.
   ⚠Codex wraps our block reason in `<hook_prompt ...>` and logs environment context as a user row: human_key()
   skips both, or the injected rows would reset the count every round.
@@ -174,14 +174,14 @@ def worker_on(cwd):
     # Gemini only: Codex idles through the Stop-hook wait (`--wait`), which costs no model call per round.
     if PLATFORM != "gemini":
         return False
-    if os.environ.get("SIDEREUS_MAIL_WORKER") == "1":
+    if os.environ.get("CHOUETTE_MAIL_WORKER") == "1":
         return True
     return bool(cwd) and os.path.isfile(os.path.join(cwd, WORKER_MARK))
 
 
 def worker_max_idle():
     try:
-        return max(0, int(os.environ.get("SIDEREUS_MAIL_WORKER_MAX_IDLE", WORKER_MAX_IDLE)))
+        return max(0, int(os.environ.get("CHOUETTE_MAIL_WORKER_MAX_IDLE", WORKER_MAX_IDLE)))
     except (TypeError, ValueError):
         return WORKER_MAX_IDLE
 
@@ -319,7 +319,7 @@ def wait_mail(inp, store=None, sleep=time.sleep, clock=time.monotonic):
         global T0
         T0 = time.monotonic()      # ⚠decide() gives up after BUDGET_S from T0; each bus check gets a fresh budget
         return decide(inp, store=store)
-    got, reason = mw.wait(store, sid, me, check, _env_int("SIDEREUS_MAIL_WAIT_S", WAIT_S, 60, WAIT_S),
+    got, reason = mw.wait(store, sid, me, check, _env_int("CHOUETTE_MAIL_WAIT_S", WAIT_S, 60, WAIT_S),
                           sleep=sleep, clock=clock)
     if got != "hit":
         return None
@@ -333,7 +333,7 @@ def wake_count(inp, store):
     st = st if isinstance(st, dict) else {}
     human = human_key(inp)
     n = 0 if (human is not None and human != st.get("wake_human")) else int(st.get("wake_n") or 0)
-    return n, _env_int("SIDEREUS_MAIL_WAIT_MAX", WAIT_MAX, 0, 10 ** 6), human
+    return n, _env_int("CHOUETTE_MAIL_WAIT_MAX", WAIT_MAX, 0, 10 ** 6), human
 
 
 def bump_wake(inp, store, n, human):

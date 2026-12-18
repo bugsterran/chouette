@@ -22,7 +22,7 @@ function brSessTid(x){
   const dup = (SESS || []).filter(s => s && s.cwd === x.cwd && !extTid(s)).length > 1;   // ⚠Claude rows only — a Gemini row is not a sibling
   return 'sess:' + x.cwd + (dup && x.sid ? '|' + x.sid : '');
 }
-// ── Remote freshness (server: sidereus/git.py remote_info). Chouette never fetches — it only says how old the remote refs are.
+// ── Remote freshness (server: chouette/git.py remote_info). Chouette never fetches — it only says how old the remote refs are.
 // '' = fresh or no remote; else the tooltip for muted remote ahead/behind (threshold BR.fetchStaleH, default 24h).
 function brFetchStale(){
   const rs = (BR && BR.remote) || [];
@@ -62,7 +62,7 @@ function brWsRow(x){
     + (x.git ? '<u>' + esc(x.git) + '</u>' : '')
     + '<em>' + esc(AGO(ago(x.ageSec || 0))) + '</em></div>';
 }
-// ── Chouette's own layer on each work unit: attention, 5h quota share, health (server: sidereus/git.py wt_signals).
+// ── Chouette's own layer on each work unit: attention, 5h quota share, health (server: chouette/git.py wt_signals).
 function brWtSig(w){ return ((BR && BR.wtSig) || {})[w.path] || null; }
 // Top attention row among this worktree's sessions (any state); list-only kinds never show, same as the strip.
 function brWtAttn(path){
@@ -75,7 +75,7 @@ function brWtAttn(path){
   });
   return best;
 }
-// ⚠Card order comes from the server only (sidereus/git.py wt_order): the poll's per-repo order, else the fetch-time
+// ⚠Card order comes from the server only (chouette/git.py wt_order): the poll's per-repo order, else the fetch-time
 //   `BR.wtOrder`. Paths missing from it (graph refetched elsewhere) keep input order after the listed ones.
 let brWtOrd = {};
 function brWtSorted(){
@@ -127,13 +127,13 @@ function brPanBody(){ return brDet ? brDetHtml() : (brWu ? brWuHtml() : brWtHtml
 // Branch folder tree (SourceTree-style): groups local / remote <remote>, names split on '/'.
 // Open state per repo in UIS {nodeId: 1|0}; nodes absent there fall back to brTreeAuto.
 let brMerge = true, brTreeSt = {}, brTreeFor = null;
-brMerge = lsGet('sidereus.brmerge', null) !== '0';
+brMerge = lsGet('chouette.brmerge', null) !== '0';
 function brTreeLoad(){
   if(brTreeFor === brRepo) return;
   brTreeFor = brRepo; brTreeSt = {};
-  try { brTreeSt = JSON.parse(UIS.getItem('sidereus.brtree.' + brRepo) || '{}') || {}; } catch(e){ brTreeSt = {}; }
+  try { brTreeSt = JSON.parse(UIS.getItem('chouette.brtree.' + brRepo) || '{}') || {}; } catch(e){ brTreeSt = {}; }
 }
-function brTreeSave(){ lsSetJson('sidereus.brtree.' + brRepo, brTreeSt); }
+function brTreeSave(){ lsSetJson('chouette.brtree.' + brRepo, brTreeSt); }
 // Builds {id, label, kids:[], leaves:[], hot} nodes. Leaf = {b, pair (merged origin twin), label}.
 function brTreeModel(){
   const bl = ((BR && BR.branches) || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -306,7 +306,7 @@ function brWuOpenAll(){
   const lay = ['1', '1', 'h2', 'c3', 'g4'][ss.length];
   let url = '/work?cwd=' + encodeURIComponent(ss[0].cwd) + '&tid=' + encodeURIComponent(brSessTid(ss[0]));
   if(ss.length > 1) url += '&lay=' + lay + '&more=' + encodeURIComponent(ss.slice(1).map(x => x.cwd + '\t' + brSessTid(x)).join('\n'));
-  popOpen(url, popName('sidereus_wu_', w.path + '_' + ss.length), ss.length > 1 ? 1700 : 1100, ss.length > 3 ? 1100 : 800);
+  popOpen(url, popName('chouette_wu_', w.path + '_' + ss.length), ss.length > 1 ? 1700 : 1100, ss.length > 3 ? 1100 : 800);
 }
 function brWuHtml(){
   const w = brWtFind(brWu);
@@ -369,7 +369,7 @@ document.addEventListener('keydown', e => {
 let brPw = null;                        // null = form closed; {name, type, focus} while open (type 'w' = claude -w)
 const BR_PW_RE = /^[a-z0-9._-]+$/;
 const BR_PW_TYPES = ['feature', 'bugfix', 'release', 'hotfix'];
-// git-flow from the server (sidereus/git.py flow_parse); an older payload without it gets the default prefixes.
+// git-flow from the server (chouette/git.py flow_parse); an older payload without it gets the default prefixes.
 function brPwFlow(){
   const f = (BR && BR.flow) || {}, pre = {};
   BR_PW_TYPES.forEach(t => { pre[t] = (f.prefix && f.prefix[t] != null) ? f.prefix[t] : t + '/'; });

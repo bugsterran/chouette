@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Pipeline evaluation CLI (core: sidereus/pl_eval.py). Writes only temp clones and DATA_DIR/eval/.
+"""Pipeline evaluation CLI (core: chouette/pl_eval.py). Writes only temp clones and DATA_DIR/eval/.
 
 usage: pl_eval.py seeds --repo R (--set F | --check) | score --repo R --pipeline P.json [--findings F] [--auto] | redcheck --pipeline P.json --stage <title> --repo R [--timeout 600]
   seeds     validate seeds.json F and store it (0600), or validate the stored one; prints counts, never holdout ids.
@@ -11,7 +11,7 @@ usage: pl_eval.py seeds --repo R (--set F | --check) | score --repo R --pipeline
             than AUTO_STALE_S (crashed) is retaken. --since T (run closed by a `git commit` Pre): score only when HEAD's
             commit time >= T, i.e. the commit landed (a denied or cancelled commit leaves the old HEAD).
   redcheck  clone R (--shared) to a temp dir, inject one break for the stage's gate mode, run the producer and the gate
-            there (MAILBOX_DIR / SIDEREUS_EVIDENCE in the temp dir) and record pass|fail|skip under sha1(gate)[:16].
+            there (MAILBOX_DIR / CHOUETTE_EVIDENCE in the temp dir) and record pass|fail|skip under sha1(gate)[:16].
             ⚠R itself must be unchanged (HEAD + status) or the verdict is fail «target changed». Missing tool = skip.
             A gate with no evidence mode (npm test, pytest, ...) uses mode `rc`: one syntax break in the repo's main language.
             rc-judged modes (rc, fast, full) run the gate on the clean clone first; failing there = skip «gate fails on a
@@ -32,15 +32,15 @@ import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _UP = os.path.dirname(_HERE)
-if not os.path.isdir(os.path.join(_UP, "sidereus")):   # pipx/uv: sidereus/_bundle/scripts -> site-packages
+if not os.path.isdir(os.path.join(_UP, "chouette")):   # pipx/uv: chouette/_bundle/scripts -> site-packages
     _UP = os.path.dirname(os.path.dirname(_UP))
 sys.path.insert(0, _UP)
 sys.path.insert(0, _HERE)
-from sidereus import config  # noqa: E402  (path set just above)
-from sidereus import pl_eval as PE  # noqa: E402
-from sidereus import arch_verify as AV  # noqa: E402
-from sidereus.gitinfo import git_argv, git_env  # noqa: E402
-from sidereus.pipeline_schema import gate_mode  # noqa: E402
+from chouette import config  # noqa: E402  (path set just above)
+from chouette import pl_eval as PE  # noqa: E402
+from chouette import arch_verify as AV  # noqa: E402
+from chouette.gitinfo import git_argv, git_env  # noqa: E402
+from chouette.pipeline_schema import gate_mode  # noqa: E402
 import evidence_rec  # noqa: E402
 
 _which = shutil.which   # tests patch this, never PATH
@@ -52,9 +52,9 @@ _SKIP = {".git", "node_modules", "build", "target", "dist", "out", ".venv", "ven
 _SHELL = ("&&", "||", ";", "|", ">", "<", "&")
 RED_TOOLS = {"checks-security": ("gitleaks",)}
 # mode `rc` (a gate outside GATE_MODES): the break appended to the first file of the repo's most common language.
-RC_LANGS = ((".py", "def sidereus_red_check(:\n"), (".js", "function sidereus_red_check( {\n"),
-            (".ts", "function sidereus_red_check( {\n"), (".go", "func sidereus_red_check( {\n"),
-            (".rs", "fn sidereus_red_check( {\n"), (".java", "class SidereusRedCheck { void f( }\n"))
+RC_LANGS = ((".py", "def chouette_red_check(:\n"), (".js", "function chouette_red_check( {\n"),
+            (".ts", "function chouette_red_check( {\n"), (".go", "func chouette_red_check( {\n"),
+            (".rs", "fn chouette_red_check( {\n"), (".java", "class ChouetteRedCheck { void f( }\n"))
 RED_RC = {"pass": 0, "fail": 1, "skip": 2}  # nosec B105 -- verdict-to-exit-code map, not a password
 
 
@@ -118,7 +118,7 @@ def _load(fp):
 def _record(row):
     """Append one evidence row (best effort: never changes the exit code)."""
     try:
-        ev = os.environ.get("SIDEREUS_EVIDENCE") or os.path.join(config.DATA_DIR, "evidence.jsonl")
+        ev = os.environ.get("CHOUETTE_EVIDENCE") or os.path.join(config.DATA_DIR, "evidence.jsonl")
         return evidence_rec.append(ev, json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
     except Exception:   # noqa: BLE001 — recording is best effort
         return False
@@ -253,7 +253,7 @@ def _commit_in(clone, rel):
     """Commit `rel` in the temp clone (fixed identity, no signing, hooks off via GIT_SAFE_OPTS). True on success."""
     if _git(clone, ["add", "--", rel]) is None:
         return False
-    return _git(clone, ["-c", "user.name=sidereus-redcheck", "-c", "user.email=redcheck@sidereus.invalid",
+    return _git(clone, ["-c", "user.name=chouette-redcheck", "-c", "user.email=redcheck@chouette.invalid",
                         "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", "redcheck"]) is not None
 
 
@@ -261,9 +261,9 @@ def inject(mode, clone):
     """(expected findings, why). Expected = pseudo-seeds for checks-* modes ([] for rc-judged modes); None = nothing
     to break. ⚠Writes inside the clone only (symlinked files are never chosen)."""
     if mode == "checks-security":
-        rel = "sidereus-redcheck.cfg"
+        rel = "chouette-redcheck.cfg"
         # Token derived at run time so no secret-looking literal sits in this source.
-        tok = base64.urlsafe_b64encode(hashlib.sha256(("sidereus-red:" + clone).encode()).digest()).decode().rstrip("=")
+        tok = base64.urlsafe_b64encode(hashlib.sha256(("chouette-red:" + clone).encode()).digest()).decode().rstrip("=")
         with open(os.path.join(clone, rel), "w", encoding="utf-8") as f:
             f.write('api_key = "%s"\n' % tok)
         # ⚠The security producer scans a `git archive HEAD` export, so an untracked injection is never seen: commit it.
@@ -271,10 +271,10 @@ def inject(mode, clone):
             return None, "commit in clone failed"
         return [{"kind": "secret", "file": rel, "line": 1}], "fake api key in " + rel
     if mode in ("fast", "full"):
-        py = _files(clone, (".py",), prefer="sidereus")
+        py = _files(clone, (".py",), prefer="chouette")
         if not py:
             return None, "no .py file to break"
-        _append(os.path.join(clone, py[0]), "def sidereus_red_check(:\n")
+        _append(os.path.join(clone, py[0]), "def chouette_red_check(:\n")
         return [], "syntax error in " + py[0]
     if mode == "rc":
         found = [(_files(clone, (ext,)), brk) for ext, brk in RC_LANGS]
@@ -389,7 +389,7 @@ def red(pfile, gate, mode, repo, timeout):
     if before is None:
         return "skip", "target is not a git repo with a commit", ""
     t_end = _now() + timeout
-    tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-red-"))
+    tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-red-"))
     try:
         clone, store = os.path.join(tmp, "repo"), os.path.join(tmp, "store")
         os.makedirs(store)
@@ -414,7 +414,7 @@ def _red_in(pfile, argv, mode, repo, clone, store, tmp, head, t_end):
 
 def _red_gate(pfile, argv, mode, repo, clone, store, tmp, head, t_end):
     cwd = _gate_cwd(pfile, repo, clone)
-    env = dict(os.environ, MAILBOX_DIR=store, SIDEREUS_EVIDENCE=os.path.join(tmp, "ev.jsonl"))
+    env = dict(os.environ, MAILBOX_DIR=store, CHOUETTE_EVIDENCE=os.path.join(tmp, "ev.jsonl"))
     # ⚠Every rc-judged mode (rc, fast, full): a gate that already fails on the clean clone (wrong command, broken test,
     # unrelated red test) proves nothing. checks-* modes are judged by the expected finding, not by rc.
     if mode not in PE.CHECKS_FILES:

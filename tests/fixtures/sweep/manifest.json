@@ -4,7 +4,7 @@
   {"id": "a", "path": "proj/onlybad/.claude/pipelines/broken.json", "guards": "a project whose only pipeline file is invalid: Get started red step reads false, not unknown"},
   {"id": "b", "path": "proj/ask", "guards": "an AskUserQuestion pushed out of the 400 KB tail; the answer appended by append-ask counts on the incremental scan"},
   {"id": "c", "path": "cc/projects/C--Users-demo-app", "guards": "non-ASCII project folder uses ident._slug; a Windows drive slug resolves"},
-  {"id": "e", "path": "home/.cursor/hooks.json", "guards": "external CLI hook files resolve under SIDEREUS_USER_HOME, never the real home"},
+  {"id": "e", "path": "home/.cursor/hooks.json", "guards": "external CLI hook files resolve under CHOUETTE_USER_HOME, never the real home"},
   {"id": "f", "path": "home/.pi/agent/sessions", "guards": "one pi session file under the sandbox home (fake text only): the pi work-log popup shows its step and replies"},
   {"id": "g", "path": "proj/tools/.mcp.json", "guards": "Tools lists one Claude Code hook, skill, agent (cc/) and command, MCP server (proj/tools) from the sandbox only; the MCP env value shows masked"},
   {"id": "h", "path": "proj/att-done", "guards": "four transcripts (proj/att-{done,abort,loop,ctx}) the real parsers read as done, abort, loop and ctx95 attention while a claude process is live in that cwd"}

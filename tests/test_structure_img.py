@@ -8,17 +8,17 @@ import unittest
 from unittest import mock
 from urllib.parse import urlparse
 
-from tests._load import sidereus
+from tests._load import chouette
 
-T = sidereus("structure_tree")
-RS = sidereus("routes_struct")
+T = chouette("structure_tree")
+RS = chouette("routes_struct")
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg"/>'
 
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-img-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-img-"))
         self.root = os.path.join(self.tmp, "proj")
         self.claude = os.path.join(self.tmp, "home", ".claude")
         os.makedirs(self.root)

@@ -107,7 +107,7 @@ class PlNow(unittest.TestCase):
         self.assertEqual(h.count("aria-current"), 1)
 
     def test_r5_collapsed_rail_dots(self):
-        h = run(NOW + "LS['sidereus.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + LIVE + ")));")
+        h = run(NOW + "LS['chouette.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + LIVE + ")));")
         self.assertTrue(h.startswith('<aside class="plnl plnlc">'))
         self.assertIn('aria-label="Expand list"', h)
         self.assertEqual(re.findall(r'class="plnlrd plnld-(\w+)( plnlrp)?" data-pncwd="([^"]+)"', h), [("work", " plnlrp", "/a"), ("idle", "", "/b"), ("work", " plnlrp", "/c")])
@@ -118,13 +118,13 @@ class PlNow(unittest.TestCase):
         self.assertIn("html[data-ui] .plw aside.plnl.plnlc{padding:4px 0;border:0;background:none;overflow:hidden", css)
 
     def test_r5_fold_default_by_width(self):
-        r = run(NOW + "const o = []; globalThis.innerWidth = 900; o.push(plNowFolded()); LS['sidereus.plnowc'] = '0'; o.push(plNowFolded());"
-                + " delete LS['sidereus.plnowc']; globalThis.innerWidth = 1920; o.push(plNowFolded()); LS['sidereus.plnowc'] = '1'; o.push(plNowFolded());"
+        r = run(NOW + "const o = []; globalThis.innerWidth = 900; o.push(plNowFolded()); LS['chouette.plnowc'] = '0'; o.push(plNowFolded());"
+                + " delete LS['chouette.plnowc']; globalThis.innerWidth = 1920; o.push(plNowFolded()); LS['chouette.plnowc'] = '1'; o.push(plNowFolded());"
                 + " console.log(JSON.stringify(o));")
         self.assertEqual(r, [True, False, False, True])                         # unset: folded under 1000px; a stored choice wins
 
     def test_r5_collapsed_rail_marks_selected(self):
-        h = run(NOW + "LS['sidereus.plnowc'] = '1'; PLS.nowSid = 's2'; console.log(JSON.stringify(plNowList(" + LIVE + ")));")
+        h = run(NOW + "LS['chouette.plnowc'] = '1'; PLS.nowSid = 's2'; console.log(JSON.stringify(plNowList(" + LIVE + ")));")
         self.assertEqual(re.findall(r'class="plnlrd plnld-\w+ on" data-pncwd="([^"]+)"', h), ["/b"])
         self.assertEqual(h.count(" on\""), 1)
         self.assertEqual(h.count("aria-current=true"), 1)
@@ -135,7 +135,7 @@ class PlNow(unittest.TestCase):
     def test_r5_rail_label_and_pulse(self):
         r = run(NOW + js_fn("plNowTip") + "\nconsole.log(JSON.stringify(plNowTip('<x>', 'Working · Implement')));")
         self.assertEqual(r, '<b>&lt;x></b><span>Working · Implement</span>')
-        h = run(NOW + "LS['sidereus.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + LIVE + ")));")
+        h = run(NOW + "LS['chouette.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + LIVE + ")));")
         self.assertIn('data-pnlp="alpha" data-pnls="Working · Implement"', h)
         s = _src("48j-pipeline-now.js")
         for frag in ("document.addEventListener('mouseover', plNowTipOn);", "document.addEventListener('focusin', plNowTipOn);",
@@ -151,8 +151,8 @@ class PlNow(unittest.TestCase):
 
     def test_r5_rail_dot_click_expands_and_picks(self):
         s = _src("48j-pipeline-now.js")
-        self.assertIn("if(t.classList.contains('plnlrd')) lsSet('sidereus.plnowc', '0');", s)
-        self.assertLess(s.index("lsSet('sidereus.plnowc', '0');   // rail dot"), s.index("plNowPick(t.dataset.pncwd, t.dataset.pnplat);\n});"))
+        self.assertIn("if(t.classList.contains('plnlrd')) lsSet('chouette.plnowc', '0');", s)
+        self.assertLess(s.index("lsSet('chouette.plnowc', '0');   // rail dot"), s.index("plNowPick(t.dataset.pncwd, t.dataset.pnplat);\n});"))
 
     def test_r1_empty_note(self):
         h = run(NOW + "console.log(JSON.stringify(plNowList([])));")
@@ -169,7 +169,7 @@ class PlNow(unittest.TestCase):
 
     def test_r2_pick_open_run_project_beats_cwd(self):
         r = run(NOW + "SESS = [{state: 'tool', sid: 's1', cwd: '/a', plat: 'cx', plrun: [{name: 'old', end: 5, proj: '/z'}, {name: 'chg', proj: '/p'}]}];"
-                "plNowPick('/a', 'cx'); console.log(JSON.stringify([PLS.proj, PLS.sel, PLS.nowSid, PLS.runSel, PLS.std, PLS.wf, PLS.msg, LS['sidereus.plproj'], PAINT]));")
+                "plNowPick('/a', 'cx'); console.log(JSON.stringify([PLS.proj, PLS.sel, PLS.nowSid, PLS.runSel, PLS.std, PLS.wf, PLS.msg, LS['chouette.plproj'], PAINT]));")
         self.assertEqual(r, ["/p", "chg", "s1", None, "", None, "", "/p", 1])
 
     def test_r2_pick_tag_then_no_run(self):
@@ -236,7 +236,7 @@ class PlNow(unittest.TestCase):
         self.assertIn("nl2.scrollTop = nst", pp[i:])
 
     def test_r4_fold_and_wrap(self):
-        a, b = run(NOW + "const w = () => plNowWrap('BODY'); const a = w(); LS['sidereus.plnowc'] = '1'; LS['sidereus.plmd'] = '200';"
+        a, b = run(NOW + "const w = () => plNowWrap('BODY'); const a = w(); LS['chouette.plnowc'] = '1'; LS['chouette.plmd'] = '200';"
                    "console.log(JSON.stringify([a, w()]));")
         self.assertTrue(a.startswith('<div class="plmd">'))
         self.assertIn('data-pnfold aria-expanded="true"', a)
@@ -247,7 +247,7 @@ class PlNow(unittest.TestCase):
         self.assertNotIn("data-pncwd", b)
 
     def test_r4_split_key_and_drag_guard(self):
-        r = run(NOW + "LS['sidereus.plmd'] = '120'; const lo = strSplitGet('plmd'); LS['sidereus.plmd'] = '180';"
+        r = run(NOW + "LS['chouette.plmd'] = '120'; const lo = strSplitGet('plmd'); LS['chouette.plmd'] = '180';"
                 "console.log(JSON.stringify([STR_SPLIT_KEYS.includes('plmd'), lo, strSplitGet('plmd')]));")
         self.assertEqual(r, [True, 0, 180])                                   # below the 150px floor = default
         pp = js_fn("paintPipe")
@@ -290,7 +290,7 @@ class PlNow(unittest.TestCase):
         r = run(NOW + "console.log(JSON.stringify(" + xs + ".map(plNowSt)));")
         self.assertEqual(r, ["work", "work", "work", "need", "idle", "idle", "work"])
         h = run(NOW + "SESS = [{state: 'wait', sid: 's2', cwd: '/b', project: 'beta', bgs: [{lab: 'g', min: 1}]}];"
-                + "lsSet('sidereus.plnowc', '1'); console.log(JSON.stringify(plNowList()));")
+                + "lsSet('chouette.plnowc', '1'); console.log(JSON.stringify(plNowList()));")
         self.assertIn("plnld-work plnlrp", h)                                  # collapsed rail dot pulses
         h = run(NOW + "const S = [{state: 'wait', sid: 's2', cwd: '/b', project: 'beta', bgs: [{lab: 'g', min: 1}]}, {state: 'wait', sid: 's3', cwd: '/c', project: 'g'}];"
                 + "const o = plNowList(S); console.log(JSON.stringify([o, S[0].state]));")
@@ -334,7 +334,7 @@ class PlNow(unittest.TestCase):
         self.assertNotIn("data-pnname", rows[1][1])                           # untagged: session only
         self.assertIn("look &lt;x &amp;", h)                                  # escaped
         self.assertIn('<i class="tlds"></i>', rows[-1][2])                    # quiet: no running dot
-        c = run(NOW + "LS['sidereus.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + src + ")));")
+        c = run(NOW + "LS['chouette.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + src + ")));")
         self.assertNotIn("plnagr", c)                                         # hidden in the collapsed rail
 
     def test_untagged_sub_not_under_open_run(self):
@@ -393,7 +393,7 @@ class PlNow(unittest.TestCase):
         rows = re.findall(r'class="plnli tlnm[^"]*" data-pncwd="[^"]*" data-pnplat="[^"]*" title="([^"]*)" aria-label="([^"]*)"', h)
         self.assertEqual(rows, [("alpha\nWorking", "alpha · Working · Implement"), ("beta\nNeeds you", "beta · Needs you · old done"),
                                 ("gamma\nIdle", "gamma · Idle · Undeclared"), ("delta\nIdle", "delta · Idle")])
-        r = run(NOW + "LS['sidereus.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + ss + ")));")
+        r = run(NOW + "LS['chouette.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + ss + ")));")
         self.assertEqual(re.findall(r'class="plnlrd[^"]*"[^>]*aria-label="([^"]*)"', r), ["alpha · Working", "beta · Needs you", "gamma · Idle", "delta · Idle"])
         self.assertIn("plNowRunTxt(x)", js_fn("plNowList"))                    # project name never goes through T()
         self.assertNotIn("T(x.project", js_fn("plNowList"))
@@ -486,7 +486,7 @@ class PlNowFollow(unittest.TestCase):
 
     def test_b_r1_new_run_in_other_project_selected(self):
         r = run(FOL + "plNowFollow([]); plNowFollow([ses('s1', '/b', [{name: 'chg', rid: 5, t0: 5}])]);"
-                "console.log(JSON.stringify([S(), LS['sidereus.plproj'], PAINT, FIT]));")
+                "console.log(JSON.stringify([S(), LS['chouette.plproj'], PAINT, FIT]));")
         self.assertEqual(r, [["/b", "chg", "s1"], "/b", 0, 0])                 # moved, pref written, no paint / fit
 
     def test_c_two_new_runs_newest_wins(self):

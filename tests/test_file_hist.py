@@ -1,4 +1,4 @@
-"""sidereus/file_hist.py: 7-day file edit history store and its routes (R1 list, R2 rows, R3 commits, R5 restart).
+"""chouette/file_hist.py: 7-day file edit history store and its routes (R1 list, R2 rows, R3 commits, R5 restart).
 
 No live data: transcripts, pi sessions and the store live in a temp dir; git, git roots and the clock are patched.
 """
@@ -13,11 +13,11 @@ from datetime import datetime, timezone
 from unittest import mock
 
 from tests._clock import NOW
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
-fh = sidereus("file_hist")
-fo = sidereus("file_owner")
-pp = sidereus("plat_pi")
+fh = chouette("file_hist")
+fo = chouette("file_owner")
+pp = chouette("plat_pi")
 
 # ⚠A drive path on Windows: py3.13+ ntpath.isabs("/r/repo/a.py") is False, so os.sep alone is not enough.
 REPO = r"C:\r\repo" if os.name == "nt" else "/r/repo"
@@ -379,12 +379,12 @@ class TestRestart(Base):
 
 class TestRoutesAndDemo(unittest.TestCase):
     def test_routes_registered(self):
-        cs, rgit = load(), sidereus("routes_git")
+        cs, rgit = load(), chouette("routes_git")
         self.assertIs(cs.Handler._GET_ROUTES["/api/filehist"], rgit._GitRoutes._g_filehist)
         self.assertIs(cs.Handler._GET_ROUTES["/api/filehist/file"], rgit._GitRoutes._g_filehist_file)
 
     def test_demo_shapes(self):
-        demo = sidereus("demo")
+        demo = chouette("demo")
         w = demo.World(anchor=1_790_000_000, page_build="b", now=1_790_000_000)
 
         class U:
@@ -408,7 +408,7 @@ class TestRoutesAndDemo(unittest.TestCase):
 
     def test_codechg_r3_demo_by_sid_shape(self):
         # R3: the demo reply carries `by_sid` with the live meaning and, like the live reply, no `recent`.
-        demo = sidereus("demo")
+        demo = chouette("demo")
         w = demo.World(anchor=1_790_000_000, page_build="b", now=1_790_000_000)
 
         class U:

@@ -7,13 +7,13 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests._node import node_e
 
-te = sidereus("timeline_ext")
-ext = sidereus("ext")
-H = sidereus("history")
-pg = sidereus("plat_gemini")
+te = chouette("timeline_ext")
+ext = chouette("ext")
+H = chouette("history")
+pg = chouette("plat_gemini")
 
 T0 = 1_790_000_000
 PAR = "d6dd36b4-0000-4000-8000-000000000001"

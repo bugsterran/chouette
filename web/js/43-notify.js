@@ -5,16 +5,16 @@
 const NTF_KINDS = new Set(['blocked', 'ask', 'abort', 'fail']);
 const NTF_SID_MS = 120000, NTF_WIN_MS = 60000, NTF_MAX = 4, NTF_RVMARK = '*|rv';
 let NTF_SEEN = null, NTF_ERR = '', NTF_HIST = { sid: {}, all: [] };
-// Stored as sidereus.notify {on, visible}; the pre-09-27 key sidereus.osntf='1' still reads as on.
+// Stored as chouette.notify {on, visible}; the pre-09-27 key chouette.osntf='1' still reads as on.
 function ntfPref(){
   try{
-    const v = JSON.parse(localStorage.getItem('sidereus.notify') || 'null');
+    const v = JSON.parse(localStorage.getItem('chouette.notify') || 'null');
     if(v && typeof v === 'object') return { on: !!v.on, visible: !!v.visible };
-    return { on: localStorage.getItem('sidereus.osntf') === '1', visible: false };
+    return { on: localStorage.getItem('chouette.osntf') === '1', visible: false };
   }catch(e){ return { on: false, visible: false }; }
 }
 // ⚠localStorage, not UIS: ntfPref reads localStorage (app-head.js keeps the notify keys out of UIS); a UIS write never read back.
-function ntfSave(p){ try{ localStorage.setItem('sidereus.notify', JSON.stringify({ on: !!p.on, visible: !!p.visible })); }catch(e){ softErr('ls', e); } }
+function ntfSave(p){ try{ localStorage.setItem('chouette.notify', JSON.stringify({ on: !!p.on, visible: !!p.visible })); }catch(e){ softErr('ls', e); } }
 function ntfOn(){ return ntfPref().on && typeof Notification !== 'undefined' && Notification.permission === 'granted'; }
 // Pure step: -> {seen, fire:[{r, k, since}]}. First call (seen null) only seeds; a cleared sid|k drops out of seen so it can fire again.
 // ⚠Review rows are primed on their own (NTF_RVMARK): state().review can arrive after attention, and a missing review keeps its keys.
@@ -61,7 +61,7 @@ function ntfText(e, at){
   return { title: PAGE_NAME + ' — ' + name + (r.branch ? ' · ' + r.branch : ''),
            // fail: the shared «Failures» entry is a plural heading in English; one session's state reads «Failed».
            body: e.ks.map(k => k === 'fail' ? T('Failed', 'short') : (k === 'rv' ? T('Awaiting review') : attnLbl(k))).join(' · ') + ' · ' + U(min, 'm') + ' · ' + String(e.sid).slice(0, 8),
-           tag: 'sidereus|' + e.sid };   // tag per session: the OS replaces instead of stacking
+           tag: 'chouette|' + e.sid };   // tag per session: the OS replaces instead of stacking
 }
 // Click on a blocked/ask notification raises that session's terminal tab when it can; else focuses Chouette and opens the session
 //   (review drawer for a review-only item).
@@ -86,7 +86,7 @@ function ntfTick(a, rv){
   const pop = (t, fn) => { try{ const n = new Notification(t.title, { body: t.body, tag: t.tag });
     n.onclick = () => { if(fn) fn(); try{ n.close(); }catch(err){} }; }catch(err){ softErr('ntfPop', err); } };
   for(const e of g.send) pop(ntfText(e, a.at), () => ntfClick(e));
-  if(g.more) pop({ title: PAGE_NAME, body: T('{n} more sessions are waiting').replace('{n}', g.more), tag: 'sidereus|more' },
+  if(g.more) pop({ title: PAGE_NAME, body: T('{n} more sessions are waiting').replace('{n}', g.more), tag: 'chouette|more' },
                  () => { try{ window.focus(); }catch(err){} });
   return g.send.length;
 }

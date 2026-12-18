@@ -1,9 +1,9 @@
 """Omitted functions of a capped area are summarised per file in `rest` (sum invariant, cap folding)."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-SC = sidereus("structure_scan")
+SC = chouette("structure_scan")
 
 
 def _fns(spec):

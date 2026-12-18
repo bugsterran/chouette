@@ -75,8 +75,8 @@ class PipelineHeader(unittest.TestCase):
     def test_R1_pick_loads_project(self):
         r = run(CHIPS + "let CFG = null; function ppComboHtml(cfg){ CFG = cfg; return ''; }\n" + js_fn("plChips") + "\n" + js_fn("plProjGo") + "\n" + js_fn("plPickProj") + "\n"
                 "PLS.projs = {ok: true, projects: [{path: '/w/a', n: 1}, {path: '/w/b', n: 1}], added: []}; plChips();"
-                "CFG.pick('/w/a'); console.log(JSON.stringify([PLS.proj, LS['sidereus.plproj'], PAINT, PLNEW, CFG.rkey]));")
-        self.assertEqual(r, ["/w/a", "/w/a", 1, None, "sidereus.plrecent"])
+                "CFG.pick('/w/a'); console.log(JSON.stringify([PLS.proj, LS['chouette.plproj'], PAINT, PLNEW, CFG.rkey]));")
+        self.assertEqual(r, ["/w/a", "/w/a", 1, None, "chouette.plrecent"])
         # paintPipe loads the picked project's list (plLoad(PLS.proj)), as the chip click did
         self.assertIn("if(PLS.projs) plLoad(PLS.proj, false);", js_fn("paintPipe"))
 

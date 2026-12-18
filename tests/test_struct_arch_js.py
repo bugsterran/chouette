@@ -137,7 +137,7 @@ class StructArch(unittest.TestCase):
 
     def test_first_paint_records_run_sig(self):
         # a run seen at first paint that ends before archTick's first look still refetches the map
-        r = run("ARCH.cache['/r'] = {ok: true, empty: true, sidereus: '/r'}; ARCHRUN = {'/r': {stage: '검증', n: 3, of: 3, t0: 1, sid: 's1'}};"
+        r = run("ARCH.cache['/r'] = {ok: true, empty: true, chouette: '/r'}; ARCHRUN = {'/r': {stage: '검증', n: 3, of: 3, t0: 1, sid: 's1'}};"
                 "const box = {innerHTML: '', querySelector(){ return null; }}; archPaint(box, head); archFetch = (p, f) => FETCHES.push([p, f]);"
                 "ARCHRUN = {}; archTick(5e6); console.log(JSON.stringify([FETCHES]));")
         self.assertEqual(r[0], [["/r", True]])
@@ -251,7 +251,7 @@ class StructArch(unittest.TestCase):
         self.assertIn('title="x&quot;&gt;&lt;img src=y&gt;.py:2 · ', r)   # truncated path readable in the tooltip
 
     def test_empty_state_has_request(self):
-        r = run("ARCH.cache['/r'] = {ok: true, modules: [], edges: [], sidereus: '/r'}; const box = {innerHTML: '', querySelector(){ return null; }};"
+        r = run("ARCH.cache['/r'] = {ok: true, modules: [], edges: [], chouette: '/r'}; const box = {innerHTML: '', querySelector(){ return null; }};"
                 "archPaint(box, head); console.log(JSON.stringify(box.innerHTML));")
         self.assertIn("아직 아키텍처 구조도가 없습니다", r)
         self.assertIn("data-arq", r)
@@ -350,7 +350,7 @@ class StructArch(unittest.TestCase):
     def test_server_run_after_fresh_load(self):
         # No ARCH.sent (page reloaded): state `archRun` alone shows the run and hides the request; a stale map too.
         r = run("const box = {innerHTML: '', querySelector(){ return null; }}, out = [];"
-                "ARCH.cache['/r'] = {ok: true, empty: true, modules: [], edges: [], sidereus: '/r'};"
+                "ARCH.cache['/r'] = {ok: true, empty: true, modules: [], edges: [], chouette: '/r'};"
                 "ARCHRUN = {'/r': {stage: '모듈 그리기', n: 2, of: 3, t0: Date.now() / 1000 - 90, sid: 'abcdef1234'}};"
                 "archPaint(box, head); out.push(box.innerHTML);"
                 "ARCH.cache['/r'] = Object.assign({ok: true, commit: 'c1', stale: true}, " + json.dumps({"modules": MODS, "edges": EDGES}) + ");"
@@ -368,7 +368,7 @@ class StructArch(unittest.TestCase):
         self.assertNotIn("data-arq aria-expanded=false disabled", r[2])
 
     def test_server_run_blocks_send_and_end_refetches(self):
-        r = run("ARCH.cache['/r'] = {ok: true, empty: true, sidereus: '/r'}; SESS = [{sid: 's1', cwd: '/r', mbox: 'x', mboxSrc: 'identity', state: 'idle'}];"
+        r = run("ARCH.cache['/r'] = {ok: true, empty: true, chouette: '/r'}; SESS = [{sid: 's1', cwd: '/r', mbox: 'x', mboxSrc: 'identity', state: 'idle'}];"
                 "ARCHRUN = {'/r': {stage: '검증', n: 3, of: 3, t0: 1, sid: 's1'}}; ARCH.req = {p: '/r', sid: 's1', busy: false};"
                 "const sent = await archSend(); archFetch = (p, f) => FETCHES.push([p, f]);"
                 "archTick(5e6); const p0 = PAINTS; ARCHRUN = {}; archTick(5e6 + 5000);"
@@ -471,20 +471,20 @@ class StructArch(unittest.TestCase):
         self.assertIn("&lt;허용 목록에 없는 저장소&gt;", r)
 
     def test_dm_body(self):
-        r = run("console.log(JSON.stringify(archDmBody(ARCH_PL, '/repo/x', '/sidereus/')));")
+        r = run("console.log(JSON.stringify(archDmBody(ARCH_PL, '/repo/x', '/chouette/')));")
         self.assertTrue(r.startswith("Pipeline arch-map run"))
         self.assertIn("/repo/x", r)
         self.assertIn("Read-only: never write to the repository", r)
-        self.assertIn("/sidereus/.claude/pipelines/arch-map.json", r)   # absolute: the recipient may sit in another repo
+        self.assertIn("/chouette/.claude/pipelines/arch-map.json", r)   # absolute: the recipient may sit in another repo
         self.assertNotIn("/usr/bin/python3", r)   # absent on Windows
-        self.assertIn("Gate: python3 /sidereus/scripts/arch_verify.py --last (Windows: py /sidereus/scripts/arch_verify.py --last)", r)
-        self.assertIn("overview: python3 /sidereus/scripts/arch_brief.py --last", r)
+        self.assertIn("Gate: python3 /chouette/scripts/arch_verify.py --last (Windows: py /chouette/scripts/arch_verify.py --last)", r)
+        self.assertIn("overview: python3 /chouette/scripts/arch_brief.py --last", r)
         self.assertIn("검증 → 개요 그리기 → 개요 검증)", r)   # every stage title verbatim, matching the pipeline file
         self.assertIn("/arch/<key>/<commit>/", r)
 
     def test_no_send_without_confirm(self):
-        r = run("SESS = [{sid: 's1', cwd: '/sidereus', state: 'idle', mbox: 'me', mboxSrc: 'identity'}];"
-                "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], sidereus: '/sidereus'};"
+        r = run("SESS = [{sid: 's1', cwd: '/chouette', state: 'idle', mbox: 'me', mboxSrc: 'identity'}];"
+                "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], chouette: '/chouette'};"
                 "const box = {innerHTML: '', querySelector(){ return null; }};"
                 "archPaint(box, head); const before = POSTS.length, h1 = box.innerHTML;"   # painting alone sends nothing
                 "const r0 = await archSend();"                                              # no open preview -> refused
@@ -505,12 +505,12 @@ class StructArch(unittest.TestCase):
         self.assertIn("arch-map", body["body"])
 
     def test_cands_order_and_default(self):
-        r = run("SESS = [{sid: 'z1', cwd: '/other'}, {sid: 'a1', cwd: '/sidereus', mbox: 'ag', mboxSrc: 'identity'}, {sid: 'p1', cwd: '/r'},"
+        r = run("SESS = [{sid: 'z1', cwd: '/other'}, {sid: 'a1', cwd: '/chouette', mbox: 'ag', mboxSrc: 'identity'}, {sid: 'p1', cwd: '/r'},"
                 " {sid: 'p2', cwd: '/r', mbox: 'pm', mboxSrc: 'identity'}, {sid: 'c', cwd: '/r', state: 'done'}, {sid: 'd', cwd: '/r', plat: 'cx', mbox: 'cxm', mboxSrc: 'identity'},"
                 " {sid: 'g', cwd: '/r', plat: 'gm', mbox: 'gmm', mboxSrc: 'identity'}];"
-                "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], sidereus: '/sidereus'}; ARCH.req = {p: '/r', sid: 'gone', busy: false};"
+                "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], chouette: '/chouette'}; ARCH.req = {p: '/r', sid: 'gone', busy: false};"
                 "const box = {innerHTML: '', querySelector(){ return null; }}; archPaint(box, head);"
-                "console.log(JSON.stringify([archCands('/sidereus', SESS, '/r').map(c => c.sid), ARCH.req.sid, box.innerHTML, archCands('/sidereus', SESS, '/r').map(c => c.cx)]));")
+                "console.log(JSON.stringify([archCands('/chouette', SESS, '/r').map(c => c.sid), ARCH.req.sid, box.innerHTML, archCands('/chouette', SESS, '/r').map(c => c.cx)]));")
         self.assertEqual(r[0], ["p2", "d", "g", "p1", "a1", "z1"])   # every live platform included (no cc/cx allow-list)
         self.assertEqual(r[3], [False, True, False, False, False, False])
         self.assertEqual(r[1], "p2")                       # project session preselected
@@ -519,8 +519,8 @@ class StructArch(unittest.TestCase):
 
     def test_dm_body_language_r1(self):
         # R1: ko -> Korean, en -> English, on the line after the gates; the preview carries the same bytes as the sent body
-        r = run("console.log(JSON.stringify([archDmBody('arch-map', '/r', '/sidereus/', 'update', false, null, 'ko'),"
-                " archDmBody('arch-map', '/r', '/sidereus/', 'update', false, null, 'en')]));")
+        r = run("console.log(JSON.stringify([archDmBody('arch-map', '/r', '/chouette/', 'update', false, null, 'ko'),"
+                " archDmBody('arch-map', '/r', '/chouette/', 'update', false, null, 'en')]));")
         self.assertEqual(r[0].split("\n")[5], ARCH_DM_LANG % ("Korean", "Korean"))
         self.assertEqual(r[1].split("\n")[5], ARCH_DM_LANG % ("English", "English"))
         self.assertEqual(r[1], ARCH_DM_CC + ARCH_DM_TAG)
@@ -530,8 +530,8 @@ class StructArch(unittest.TestCase):
         self.assertIn("archDmBody(ARCH_PL, q.p, home, archReqOf(d).vb, !!cur.sh, null, LANG)", src)   # sent body
 
     def test_dm_body_codex_markers(self):
-        r = run("console.log(JSON.stringify([archDmBody('arch-map', '/r', '/sidereus/', 'update', false), archDmBody('arch-map', '/r', '/sidereus/', 'update'),"
-                " archDmBody('arch-map', '/r', '/sidereus/', 'update', true)]));")
+        r = run("console.log(JSON.stringify([archDmBody('arch-map', '/r', '/chouette/', 'update', false), archDmBody('arch-map', '/r', '/chouette/', 'update'),"
+                " archDmBody('arch-map', '/r', '/chouette/', 'update', true)]));")
         self.assertEqual(r[0], ARCH_DM_CC + ARCH_DM_TAG)   # Claude recipient: frozen bytes + the stage-tag line
         self.assertEqual(r[1], ARCH_DM_CC + ARCH_DM_TAG)
         self.assertTrue(r[2].startswith(ARCH_DM_CC + "\n"))
@@ -546,9 +546,9 @@ class StructArch(unittest.TestCase):
         out = []
         for plat in ("pi", "cu"):
             r = run("SESS = [{sid: 'e1', cwd: '/r', plat: '" + plat + "', mbox: 'em', mboxSrc: 'identity'}];"
-                    "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], sidereus: '/sidereus'}; ARCH.req = {p: '/r', sid: 'e1', busy: false};"
+                    "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], chouette: '/chouette'}; ARCH.req = {p: '/r', sid: 'e1', busy: false};"
                     "const box = {innerHTML: '', querySelector(){ return null; }}; archPaint(box, head); const h = box.innerHTML; await archSend();"
-                    "console.log(JSON.stringify([archCands('/sidereus', SESS, '/r').map(c => [c.sid, c.sh, c.cx]), h, POSTS[0][1].body]));")
+                    "console.log(JSON.stringify([archCands('/chouette', SESS, '/r').map(c => [c.sid, c.sh, c.cx]), h, POSTS[0][1].body]));")
             self.assertEqual(r[0], [["e1", True, False]])
             self.assertIn('echo "[pl:arch-map/<stage title>]"', r[2])
             self.assertNotIn(ARCH_DM_TAG, r[2])
@@ -560,7 +560,7 @@ class StructArch(unittest.TestCase):
 
     def test_codex_recipient_preview_matches_send(self):
         r = run("SESS = [{sid: 'd1', cwd: '/r', plat: 'cx', mbox: 'cx', mboxSrc: 'identity'}];"
-                "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], sidereus: '/sidereus'}; ARCH.req = {p: '/r', sid: 'd1', busy: false};"
+                "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], chouette: '/chouette'}; ARCH.req = {p: '/r', sid: 'd1', busy: false};"
                 "const box = {innerHTML: '', querySelector(){ return null; }}; archPaint(box, head); const h = box.innerHTML; await archSend();"
                 "console.log(JSON.stringify([h, POSTS[0][1].body]));")
         self.assertIn("[pl:arch-map/", r[1])
@@ -572,7 +572,7 @@ class StructArch(unittest.TestCase):
     def test_codex_turn_end_hint(self):
         # Codex recipient: UI-only hint under the preview; a Claude recipient gets none and the body never carries it
         js = ("SESS = [{sid: 'd1', cwd: '/r', plat: 'cx', mbox: 'cx', mboxSrc: 'identity'}, {sid: 'p1', cwd: '/r', mbox: 'pm', mboxSrc: 'identity'}];"
-              "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], sidereus: '/sidereus'}; const out = [];"
+              "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], chouette: '/chouette'}; const out = [];"
               "for(const s of ['d1', 'p1']){ ARCH.req = {p: '/r', sid: s, busy: false}; POSTS = [];"
               " const box = {innerHTML: '', querySelector(){ return null; }}; archPaint(box, head); await archSend(); out.push([box.innerHTML, POSTS[0][1].body]); }"
               "console.log(JSON.stringify(out));")
@@ -589,7 +589,7 @@ class StructArch(unittest.TestCase):
     def test_codex_launcher_env_id_sendable(self):
         # cx mboxSrc env = launcher id with a read cursor; the request goes to it
         r = run("SESS = [{sid: 'd1', cwd: '/r', plat: 'cx', mbox: 'r-codex', mboxSrc: 'env'}];"
-                "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], sidereus: '/sidereus'}; ARCH.req = {p: '/r', sid: 'd1', busy: false};"
+                "ARCH.cache['/r'] = {ok: true, modules: [], edges: [], chouette: '/chouette'}; ARCH.req = {p: '/r', sid: 'd1', busy: false};"
                 "const box = {innerHTML: '', querySelector(){ return null; }}; archPaint(box, head); await archSend();"
                 "console.log(JSON.stringify([POSTS.length, POSTS[0] && POSTS[0][1].to]));")
         self.assertEqual(r, [1, "r-codex"])
@@ -601,9 +601,9 @@ ARCH_DM_LANG = ("Language: %s — write all human text in map.json, flows.json a
 # frozen output of archDmBody for a Claude recipient (all six stages, map gate then overview gate)
 ARCH_DM_CC = ("Pipeline arch-map run — request: «/r: update architecture diagram»\nTarget repository: /r\n"
               "Read-only: never write to the repository — write only under ${MAILBOX_DIR:-~/.mailbox-mcp}/arch/<key>/<commit>/ (key: pipeline rules)\n"
-              "Pipeline: /sidereus/.claude/pipelines/arch-map.json (읽기 계획 → 모듈 그리기 → 흐름 그리기 → 검증 → 개요 그리기 → 개요 검증)\n"
-              "Gate: python3 /sidereus/scripts/arch_verify.py --last (Windows: py /sidereus/scripts/arch_verify.py --last); "
-              "overview: python3 /sidereus/scripts/arch_brief.py --last (Windows: py /sidereus/scripts/arch_brief.py --last)\n"
+              "Pipeline: /chouette/.claude/pipelines/arch-map.json (읽기 계획 → 모듈 그리기 → 흐름 그리기 → 검증 → 개요 그리기 → 개요 검증)\n"
+              "Gate: python3 /chouette/scripts/arch_verify.py --last (Windows: py /chouette/scripts/arch_verify.py --last); "
+              "overview: python3 /chouette/scripts/arch_brief.py --last (Windows: py /chouette/scripts/arch_brief.py --last)\n"
               + ARCH_DM_LANG % ("English", "English"))   # no lang argument = English
 # ⚠a Claude recipient in another repo tagged every dispatch [pl:-] without it, so no run was recorded
 ARCH_DM_TAG = ("\nTag each stage dispatch description with [pl:arch-map/<stage title>] (not [pl:-]); "
@@ -810,8 +810,8 @@ class ArchOverview(unittest.TestCase):
 class ArchMdRender(unittest.TestCase):
     def test_render_md_through_81e(self):
         # ⚠render_md emits a ```mermaid fence; mmdBlock takes the fence body (stripped here; the page builds src via archSrc).
-        from tests._load import sidereus
-        av = sidereus("arch_verify")
+        from tests._load import chouette
+        av = chouette("arch_verify")
         m = {"modules": [{"id": "a.b", "name": "Server + config", "kind": "pkg"}, {"id": "c-d", "name": "Web UI", "kind": "pkg"},
                          {"id": "x", "name": "Claude Code", "kind": "external"}],
              "edges": [{"from": "a.b", "to": "c-d", "label": "serves", "evidence": []},

@@ -10,12 +10,12 @@ case "${1:-}" in
 esac
 cd "$(dirname "$0")/.." || exit 2
 PY=/usr/bin/python3            # ⚠launchd runs 3.9.6; another python lets newer syntax slip through
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/sidereus-check.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/chouette-check.XXXXXX")
 T0=$(date +%s)
 S0=$T0; nf=0
-# Evidence: one JSON line per run (scripts/evidence_rec.py). ⚠ bash $HOME is the user's home, not Sidereus's HOME.
-EV="${SIDEREUS_EVIDENCE:-${MAILBOX_DIR:-$HOME/.mailbox-mcp}/evidence.jsonl}"
-export SIDEREUS_EV_SCREEN="$TMP/screen.json"
+# Evidence: one JSON line per run (scripts/evidence_rec.py). ⚠ bash $HOME is the user's home, not Chouette's HOME.
+EV="${CHOUETTE_EVIDENCE:-${MAILBOX_DIR:-$HOME/.mailbox-mcp}/evidence.jsonl}"
+export CHOUETTE_EV_SCREEN="$TMP/screen.json"
 finish() {
   local rc=$? head dirty=0
   head=$(git rev-parse --short HEAD 2>/dev/null)
@@ -36,7 +36,7 @@ need() { case "$3" in ''|*[!0-9]*) fail "$1" "EMPTY: $2 — nothing was checked"
 
 # 1. py_compile — one interpreter for all files (one process per file cost ~6s); temp cache keeps repo __pycache__ untouched
 # ⚠Root files, scripts/ and ext-hooks/ ship too: syntax that 3.9 lacks there escaped this gate when only named files were listed.
-pyf=(); for f in *.py sidereus/*.py mcp/*.py hooks/*.py scripts/*.py ext-hooks/*.py plugin/hooks/*.py plugins/*/scripts/*.py; do [ -f "$f" ] && pyf+=("$f"); done
+pyf=(); for f in *.py chouette/*.py mcp/*.py hooks/*.py scripts/*.py ext-hooks/*.py plugin/hooks/*.py plugins/*/scripts/*.py; do [ -f "$f" ] && pyf+=("$f"); done
 n=${#pyf[@]}; need py_compile py_compile "$n"
 PYTHONPYCACHEPREFIX="$TMP/pyc" "$PY" - "${pyf[@]}" >"$TMP/py.log" 2>&1 <<'EOF' || fail py_compile "$(tail -1 "$TMP/py.log")"
 import sys, py_compile

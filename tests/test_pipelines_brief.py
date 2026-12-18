@@ -29,7 +29,7 @@ class Brief(unittest.TestCase):
         self.dir = os.path.join(self.tmp, ".claude", "pipelines")
         os.makedirs(self.dir)
         self.user = os.path.join(self.tmp, "home-claude")
-        self.cfg = os.path.join(self.tmp, "config.local.json")   # ⚠never the live Sidereus config
+        self.cfg = os.path.join(self.tmp, "config.local.json")   # ⚠never the live Chouette config
         self.bdir = os.path.join(self.tmp, "plbrief")   # ⚠never the live data dir
         for p in (mock.patch.object(H, "CLAUDE_DIR", self.user), mock.patch.object(H, "CONFIG_PATH", self.cfg),
                   mock.patch.object(H, "BRIEF_DIR", self.bdir)):
@@ -59,18 +59,18 @@ class Brief(unittest.TestCase):
         self.assertIn("general-purpose", H.HOW)
         self.assertNotIn("secret", t)   # metadata only
 
-    def test_builtin_hidden_only_in_sidereus_repo(self):
+    def test_builtin_hidden_only_in_chouette_repo(self):
         self._w("change", _pipe("change"))
         self._w("security-checks", dict(_pipe("security-checks"), builtin=True))
-        os.makedirs(os.path.join(self.tmp, "sidereus"))
-        open(os.path.join(self.tmp, "sidereus", "config.py"), "w", encoding="utf-8").close()
+        os.makedirs(os.path.join(self.tmp, "chouette"))
+        open(os.path.join(self.tmp, "chouette", "config.py"), "w", encoding="utf-8").close()
         with mock.patch.object(H, "CODE_DIR", self.tmp):
             t = H.brief(self.tmp)
             self.assertIn("- change —", t)
             self.assertNotIn("security-checks", t)
         other = os.path.join(self.tmp, "code")   # ⚠another repo: the key is ignored, the file is offered
-        os.makedirs(os.path.join(other, "sidereus"))
-        open(os.path.join(other, "sidereus", "config.py"), "w", encoding="utf-8").close()
+        os.makedirs(os.path.join(other, "chouette"))
+        open(os.path.join(other, "chouette", "config.py"), "w", encoding="utf-8").close()
         with mock.patch.object(H, "CODE_DIR", other):
             self.assertIn("security-checks", H.brief(self.tmp))
         with mock.patch.object(H, "CODE_DIR", os.path.join(self.tmp, "nowhere")):   # unresolved = not hidden
@@ -95,11 +95,11 @@ class Brief(unittest.TestCase):
 
     def test_stage_skill_shown_by_name(self):
         P = _pipe("ship")
-        P["stages"][1]["skill"] = "sidereus-ship"
+        P["stages"][1]["skill"] = "chouette-ship"
         P["stages"][0]["skill"] = "bad name;x"                  # not a file-stem shape: not echoed
         self._w("ship", P)
         t = H.brief(self.tmp)
-        self.assertIn("stages: 설계 → 구현 (skill sidereus-ship)", t)
+        self.assertIn("stages: 설계 → 구현 (skill chouette-ship)", t)
         self.assertNotIn("bad name", t)
         self.assertIn("Follow the <skill> skill.", t)
 

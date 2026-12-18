@@ -12,11 +12,11 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from sidereus import redact as _r  # noqa: E402  (secret regexes shared with the work log)
+from chouette import redact as _r  # noqa: E402  (secret regexes shared with the work log)
 
 ALLOW_MARK = "leakscan: allow"
 # Fabricated ids and fake secrets are expected here (fixtures, demo data); identifiers are still scanned.
-FIXTURE_PREFIXES = ("tests/", "sidereus/demo_data.py")
+FIXTURE_PREFIXES = ("tests/", "chouette/demo_data.py")
 UUID = re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b")
 # /Users/<seg>: generic placeholder segments are fine, a real login is not.  leakscan: allow
 HOMEDIR = re.compile(r"/Users/([^/\s\"'`)]*)")  # leakscan: allow

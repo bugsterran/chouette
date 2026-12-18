@@ -22,7 +22,7 @@ class LiveProbeGuard(unittest.TestCase):
 
     def test_sessions_refresh_leaves_no_live_ps_rows(self):
         _load.load()
-        lp = __import__("sidereus.live_probe", fromlist=["x"])
+        lp = __import__("chouette.live_probe", fromlist=["x"])
         with mock.patch.object(lp, "IS_MAC", True), mock.patch.object(lp, "on_request_path", lambda: False), \
                 mock.patch.object(lp, "_ps_snap_cache", [0.0, None]), mock.patch.object(lp, "_ps_res", [0.0, {}]), \
                 mock.patch.object(lp, "_ps_snap_fail", [0.0, None]):

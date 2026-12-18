@@ -11,11 +11,11 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from tests._load import ROOT, sidereus, js_fn
+from tests._load import ROOT, chouette, js_fn
 from tests._node import node_e
 
-AV = sidereus("arch_verify")
-SYM = sidereus("arch_sym")
+AV = chouette("arch_verify")
+SYM = chouette("arch_sym")
 FIX = os.path.join(ROOT, "tests", "fixtures", "archmap_repo")
 # ⚠Setup git must not read the user's global/system config (hooks, signing, templates).
 GENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
@@ -54,7 +54,7 @@ def edge(evs, kind="call", f=None, t=None, **kw):
 class Base(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="sidereus-arch-")
+        cls.tmp = tempfile.mkdtemp(prefix="chouette-arch-")
         cls.repo, cls.commit = make_repo(cls.tmp)
 
     @classmethod
@@ -62,7 +62,7 @@ class Base(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def setUp(self):
-        self.store = tempfile.mkdtemp(prefix="sidereus-arch-store-")
+        self.store = tempfile.mkdtemp(prefix="chouette-arch-store-")
         self.p = mock.patch.object(AV, "ARCH_DIR", self.store)
         self.p.start()
 

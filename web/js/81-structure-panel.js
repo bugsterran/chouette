@@ -223,7 +223,7 @@ function strPopOpenText(f){
 }
 // Repaint the window (or blocked-popup overlay) already open for f.key; nothing when the user closed it.
 function strPopTextSet(f){
-  const q = strTextState(f), nm = strWinName('sidereus_code_', strPopKey({ text: q }));
+  const q = strTextState(f), nm = strWinName('chouette_code_', strPopKey({ text: q }));
   const w = strWins[nm];
   let live = false;
   try{ live = !!(w && !w.closed && w._sp); }catch(e){ softErr('strtext-win', e); }
@@ -278,7 +278,7 @@ function strWinTheme(w){
 }
 // Same target open -> focus it (a requested tab still applies); else a new window cascading 30px like 35c popOpen.
 function strPopShow(name){
-  const sp = strPop, nm = strWinName('sidereus_code_', strPopKey(sp));
+  const sp = strPop, nm = strWinName('chouette_code_', strPopKey(sp));
   for(const k in strWins){ try{ if(strWins[k].closed) delete strWins[k]; }catch(e){ delete strWins[k]; } }
   let w = strWins[nm] || null;
   if(w){
@@ -351,7 +351,7 @@ function strPanList(a, file){
 }
 // fk → { j, v } — first snapshot (up to the one being viewed) where each function of area `ak` appears, and its line count.
 // `j` = -1 when it was there from the area's first snapshot. `cap` = the snapshot before was over the cap, so it may be older.
-// ⚠«First seen», not «created»: measured 2026-09-25 sidereus (full) — 123 of 700 «appeared» at one snapshot because of the cap.
+// ⚠«First seen», not «created»: measured 2026-09-25 chouette (full) — 123 of 700 «appeared» at one snapshot because of the cap.
 function strFirstSeen(ak){
   const m = new Map(), snaps = (STR && STR.snaps) || [];
   let seen = 0, prevMore = 0;
@@ -402,7 +402,7 @@ function strPairBox(a, f){
       + '<u' + (x.reason === 'ref' ? ' class=weak' : '')
       + (x.uses ? ' title="' + esc(T('Times the test code uses it')) + '"' : '') + '>' + esc(T(STR_PAIR_WHY[x.reason] || x.reason || ''))
       + (x.via ? ' · ' + esc(x.via) : '')
-      // ref pairs are ranked by this count (sidereus/structure.py `_struct_pair_match`)
+      // ref pairs are ranked by this count (chouette/structure.py `_struct_pair_match`)
       + (x.uses ? ' · ' + esc(T('{n} uses').replace('{n}', x.uses)) : '') + '</u></button>').join('');
   return '<div class=strpr><div class=strpnh><b>' + esc(T('Source / Tests')) + '</b> · '
     + esc(T(g && g.isTest ? 'Test → source' : 'Source → tests')) + ' · ' + esc(T('Click to view side by side'))
@@ -437,7 +437,7 @@ function strPairPaint(t, s, b, body){
   b.innerHTML = '';
   body.innerHTML = '<div class=strsp' + strSplitStyle('strsp') + '>' + strPairCol(q.p, q.s, 'Source') + strPairCol(q.p, q.t, 'Tests') + strSplitGrip('strsp') + '</div>';
 }
-let strPnOpen = lsGet('sidereus.strpnl', '0') === '1';   // area list unfolded (drill-down panel)
+let strPnOpen = lsGet('chouette.strpnl', '0') === '1';   // area list unfolded (drill-down panel)
 function strPanel(snap){
   if(!strPan) return '';
   let a = null, f = null;
@@ -491,7 +491,7 @@ function strBrGo(p){
 // Switch the one selected project (toolbar chip or the 08b picker; the picker records recent itself).
 function strPickProj(p){
   if(!p || (strOn.length === 1 && strOn[0] === p)) return;
-  strOn = [p]; strAuto = 0; tabSet('sidereus.strp', p);
+  strOn = [p]; strAuto = 0; tabSet('chouette.strp', p);
   strStop(); strZoom = ''; strErr = '';
   strPan = null;   // ⚠the old project's cell key is absent in the new one -> panel showed «does not exist at this point»
   strRebuild(true); paintStruct(); loadStruct(false);
@@ -513,7 +513,7 @@ function strWire(){
     if(strMode === 'size') return;
     const hadF = document.activeElement === b;   // ⚠the repaint drops focus to <body>; keep a keyboard toggle on the new button
     strStop(); strMode = 'size';
-    tabSet('sidereus.strmd', 'size');
+    tabSet('chouette.strmd', 'size');
     paintStruct();
     if(hadF) kbHold('#strmd button[data-md]');
   });
@@ -526,7 +526,7 @@ function strWire(){
   const px = document.getElementById('strpx');
   if(px) px.onclick = () => { strPan = null; paintStruct(); };
   const pt = document.getElementById('strpnt');
-  if(pt) pt.onclick = () => { strPnOpen = !strPnOpen; lsSet('sidereus.strpnl', strPnOpen ? '1' : '0'); paintStruct(); };
+  if(pt) pt.onclick = () => { strPnOpen = !strPnOpen; lsSet('chouette.strpnl', strPnOpen ? '1' : '0'); paintStruct(); };
   // Code view / diff view — opens a **popup** (stacking in the panel narrows the treemap)
   document.querySelectorAll('#feed .strpnb button[data-sop]').forEach(b => b.onclick = () => {
     if(!strPan || !strPan.fk) return;

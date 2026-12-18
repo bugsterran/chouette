@@ -29,7 +29,7 @@ function buildBurn(noSbar){   // noSbar: poll() runs buildSbar(s.saver) itself l
     const tip = burnTitle(b);
     if(el.title !== tip) el.title = tip;
   }
-  // ⚠No collapse toggle — the curve is always shown (an old stored sidereus.burn value is ignored).
+  // ⚠No collapse toggle — the curve is always shown (an old stored chouette.burn value is ignored).
 }
 // ⚠Warning (`.bwarn`) reddens **only this one `.bpj`** — this number is the basis of `warn` (`pj.raw >= 100`).
 // ★`pj.pct == null` means **too few samples** (e.g. right after reset, 2026-09-22) — "? at reset" is unhelpful.
@@ -41,7 +41,7 @@ function burnSum(pj){
 // Only official % and times here — no token «used / headroom» (traps/quota.md «Token headroom»).
 // ⚠Do not bring back a token figure: tokens per 1% spread CV 0.29-0.49 in the backtest, ~7x between plans.
 // The 5h row carries the run-out time itself (the separate ⚠ «runs out» line was folded in).
-// «left ≈» from our history of tokens per 1% per account (server `est`, sidereus/burn_hist.py) — backtest
+// «left ≈» from our history of tokens per 1% per account (server `est`, chouette/burn_hist.py) — backtest
 //   median error at 30/50/70% used: window average 27/22/19% vs history 12/17/15% (traps/quota.md «Token headroom»).
 function burnEstTip(k, e){
   // plan changed: this window's own per-1% stands in for history (server `plan_est`)

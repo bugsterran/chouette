@@ -1,4 +1,4 @@
-"""Harness «Gate cost» (sidereus/harness_cost.py): tmp plmark dir, tmp pipeline file, fixed clock — no live files."""
+"""Harness «Gate cost» (chouette/harness_cost.py): tmp plmark dir, tmp pipeline file, fixed clock — no live files."""
 import json
 import os
 import shutil
@@ -6,12 +6,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-HC = sidereus("harness_cost")
-HF = sidereus("harness_flow")
-OH = sidereus("otel_hooks")
+HC = chouette("harness_cost")
+HF = chouette("harness_flow")
+OH = chouette("otel_hooks")
 NOW = 1_800_000_000.0
 SID = "aaaaaaaa1111"
 _real_policy = HC._policy   # captured before setUp stubs it

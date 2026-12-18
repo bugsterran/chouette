@@ -2,10 +2,10 @@
 import random
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline")
-tr = sidereus("transcript")
+tl = chouette("timeline")
+tr = chouette("transcript")
 
 
 def old(ts):

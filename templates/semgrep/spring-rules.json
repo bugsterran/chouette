@@ -1,7 +1,7 @@
 {
  "rules": [
   {
-   "id": "sidereus-spring-actuator-exposed",
+   "id": "chouette-spring-actuator-exposed",
    "languages": [
     "yaml"
    ],
@@ -35,7 +35,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-actuator-exposed-flat",
+   "id": "chouette-spring-actuator-exposed-flat",
    "languages": [
     "regex"
    ],
@@ -58,7 +58,7 @@
    "pattern-regex": "(?m)^[ \\t]*(management\\.)?endpoints\\.web\\.exposure\\.include[ \\t]*[:=][ \\t]*(?![\\\"']?\\$\\{)[^#\\n]*?(?<![\\w-])(\\*|env|heapdump|threaddump|gateway|jolokia|beans|mappings|configprops|logfile)(?![\\w-])"
   },
   {
-   "id": "sidereus-spring-gateway-endpoint",
+   "id": "chouette-spring-gateway-endpoint",
    "languages": [
     "yaml"
    ],
@@ -92,7 +92,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-gateway-endpoint-flat",
+   "id": "chouette-spring-gateway-endpoint-flat",
    "languages": [
     "regex"
    ],
@@ -115,7 +115,7 @@
    "pattern-regex": "(?m)^[ \\t]*management\\.endpoint\\.gateway\\.enabled[ \\t]*[:=][ \\t]*[\\\"']?true\\b"
   },
   {
-   "id": "sidereus-spring-api-docs-enabled",
+   "id": "chouette-spring-api-docs-enabled",
    "languages": [
     "yaml"
    ],
@@ -201,7 +201,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-api-docs-enabled-flat",
+   "id": "chouette-spring-api-docs-enabled-flat",
    "languages": [
     "regex"
    ],
@@ -224,7 +224,7 @@
    "pattern-regex": "(?m)^[ \\t]*(springdoc\\.(api-docs|swagger-ui)|springfox\\.documentation(\\.swagger-ui)?)\\.enabled[ \\t]*[:=][ \\t]*[\\\"']?true\\b"
   },
   {
-   "id": "sidereus-spring-openapi-unguarded",
+   "id": "chouette-spring-openapi-unguarded",
    "languages": [
     "java"
    ],
@@ -269,7 +269,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-springfox-unguarded",
+   "id": "chouette-spring-springfox-unguarded",
    "languages": [
     "java"
    ],
@@ -317,7 +317,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-permitall-actuator",
+   "id": "chouette-spring-permitall-actuator",
    "languages": [
     "java"
    ],
@@ -376,7 +376,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-permitall-api-docs",
+   "id": "chouette-spring-permitall-api-docs",
    "languages": [
     "java"
    ],
@@ -408,7 +408,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-permitall-any",
+   "id": "chouette-spring-permitall-any",
    "languages": [
     "java"
    ],
@@ -434,7 +434,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-ignoring-exposed",
+   "id": "chouette-spring-ignoring-exposed",
    "languages": [
     "java"
    ],
@@ -509,7 +509,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-error-detail",
+   "id": "chouette-spring-error-detail",
    "languages": [
     "yaml"
    ],
@@ -549,7 +549,7 @@
    ]
   },
   {
-   "id": "sidereus-spring-error-detail-flat",
+   "id": "chouette-spring-error-detail-flat",
    "languages": [
     "regex"
    ],

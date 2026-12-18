@@ -8,26 +8,26 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
 _P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "pl_flow.py")
 _spec = importlib.util.spec_from_file_location("pl_flow_hook", _P)
 H = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(H)
 
-N = "sidereus-change"
+N = "chouette-change"
 SID = "sess-0001"
-# Same stage shape as .claude/pipelines/sidereus-change.json (tasks trimmed).
+# Same stage shape as .claude/pipelines/chouette-change.json (tasks trimmed).
 PIPE = {"v": 1, "name": N, "after": ["restart", "commit"], "stages": [
-    {"title": "설계", "agent": "sidereus-designer", "produces": "slices"},
-    {"title": "구현", "agent": "sidereus-implementer", "fanout": "slices", "gate": "scripts/check.sh --fast",
+    {"title": "설계", "agent": "chouette-designer", "produces": "slices"},
+    {"title": "구현", "agent": "chouette-implementer", "fanout": "slices", "gate": "scripts/check.sh --fast",
      "onError": "continue"},
-    {"title": "검증", "agent": "sidereus-verifier", "model": "sonnet", "gate": "scripts/check.sh --full",
+    {"title": "검증", "agent": "chouette-verifier", "model": "sonnet", "gate": "scripts/check.sh --full",
      "onFail": {"goto": "구현", "max": 2}},
-    {"title": "리뷰", "agent": "sidereus-reviewer", "onFail": {"goto": "구현", "max": 1, "then": "재검증"}},
-    {"title": "재검증", "agent": "sidereus-verifier", "model": "sonnet", "gate": "scripts/check.sh --full",
+    {"title": "리뷰", "agent": "chouette-reviewer", "onFail": {"goto": "구현", "max": 1, "then": "재검증"}},
+    {"title": "재검증", "agent": "chouette-verifier", "model": "sonnet", "gate": "scripts/check.sh --full",
      "onlyOnJump": True, "onFail": {"goto": "구현", "max": 1}},
-    {"title": "라이브 검증", "skill": "sidereus-ship", "agent": "general-purpose"}]}
+    {"title": "라이브 검증", "skill": "chouette-ship", "agent": "general-purpose"}]}
 
 
 class Flow(unittest.TestCase):
@@ -148,11 +148,11 @@ class Flow(unittest.TestCase):
         r = self.run_()
         self.assertNotIn("h0", r)
         self.assertNotIn("h1", r)
-        self.assertIn("next: [pl:sidereus-change/구현]", t)
+        self.assertIn("next: [pl:chouette-change/구현]", t)
         self.assertEqual(len(calls), 2)   # h0 attempt + h1 attempt, each failing quietly
 
     def test_git_safe_opts_match_gitinfo(self):
-        with open(os.path.join(os.path.dirname(os.path.dirname(_P)), "sidereus", "gitinfo.py"), encoding="utf-8") as f:
+        with open(os.path.join(os.path.dirname(os.path.dirname(_P)), "chouette", "gitinfo.py"), encoding="utf-8") as f:
             src = f.read().replace('"', "'")
         self.assertIn("GIT_SAFE_OPTS = %r" % H.GIT_SAFE_OPTS, src)
 
@@ -165,7 +165,7 @@ class Flow(unittest.TestCase):
     def test_design_hands_off_to_impl(self):
         self.pre("설계")
         t = self.post("설계")
-        self.assertIn("PASS → next: [pl:sidereus-change/구현] · agent sidereus-implementer · gate scripts/check.sh --fast", t)
+        self.assertIn("PASS → next: [pl:chouette-change/구현] · agent chouette-implementer · gate scripts/check.sh --fast", t)
         self.assertNotIn("secret", t)
         self.assertNotIn("ok", t.split("agent")[0])
 
@@ -174,18 +174,18 @@ class Flow(unittest.TestCase):
         self.pre("구현"), self.pre("구현")
         self.assertIsNone(self.post("구현"))
         t = self.post("구현")
-        self.assertIn("[pl:sidereus-change/검증] · agent sidereus-verifier · model sonnet", t)
+        self.assertIn("[pl:chouette-change/검증] · agent chouette-verifier · model sonnet", t)
         self.assertIn("do not block", t)
 
     def test_verify_fail_branch_and_loop_back(self):
         self.pre("설계"), self.post("설계"), self.pre("구현"), self.post("구현"), self.pre("검증")
         t = self.post("검증")
-        self.assertIn("PASS → next: [pl:sidereus-change/리뷰]", t)
-        self.assertIn("FAIL → SendMessage the 구현 agent tagged [pl:sidereus-change/구현] (round 1/2", t)
+        self.assertIn("PASS → next: [pl:chouette-change/리뷰]", t)
+        self.assertIn("FAIL → SendMessage the 구현 agent tagged [pl:chouette-change/구현] (round 1/2", t)
         self.assertIsNone(self.pre("구현", tool="SendMessage"))
         self.assertEqual((self.run_()["loops"], self.run_()["ret"]), ({"검증": 1}, "검증"))
         t = self.post("구현", tool="SendMessage")
-        self.assertIn("PASS → next: [pl:sidereus-change/검증]", t)
+        self.assertIn("PASS → next: [pl:chouette-change/검증]", t)
         self.assertIsNone(self.pre("검증"))
         self.assertIn("round 2/2", self.post("검증"))
 
@@ -193,15 +193,15 @@ class Flow(unittest.TestCase):
         self.to_review()
         self.pre("리뷰")
         t = self.post("리뷰")
-        self.assertIn("PASS → next: [pl:sidereus-change/라이브 검증] · agent general-purpose · skill sidereus-ship", t)
-        self.assertNotIn("next: [pl:sidereus-change/재검증]", t)   # onlyOnJump is never the plain next
-        self.assertIn("round 1/1; at max → [pl:sidereus-change/재검증]", t)
+        self.assertIn("PASS → next: [pl:chouette-change/라이브 검증] · agent general-purpose · skill chouette-ship", t)
+        self.assertNotIn("next: [pl:chouette-change/재검증]", t)   # onlyOnJump is never the plain next
+        self.assertIn("round 1/1; at max → [pl:chouette-change/재검증]", t)
         self.pre("구현", tool="SendMessage")
         self.assertEqual(self.run_()["ret"], "재검증")
-        self.assertIn("PASS → next: [pl:sidereus-change/재검증]", self.post("구현", tool="SendMessage"))
+        self.assertIn("PASS → next: [pl:chouette-change/재검증]", self.post("구현", tool="SendMessage"))
         self.assertIsNone(self.pre("재검증"))   # jump allowed via ret
         self.assertEqual(self.run_()["ret"], "")
-        self.assertIn("next: [pl:sidereus-change/라이브 검증]", self.post("재검증"))
+        self.assertIn("next: [pl:chouette-change/라이브 검증]", self.post("재검증"))
 
     def test_loopback_edges(self):
         self.pre("설계"), self.post("설계"), self.pre("구현"), self.post("구현")
@@ -383,15 +383,15 @@ class Flow(unittest.TestCase):
             H.main()
         self.post("구현", tool="SendMessage"), self.pre("검증")
         self.assertEqual(self.run_()["cur"], "검증")
-        self._sub_commit("a1111111", "sidereus-verifier")   # id wins over agent_type
+        self._sub_commit("a1111111", "chouette-verifier")   # id wins over agent_type
         self.assertEqual(self._cms(), {"구현": 1})
         self.assertEqual(self.run_()["end"], 0)
 
     def test_subagent_commit_matches_agent_type(self):
         self.pre("설계"), self.post("설계"), self.pre("구현"), self.post("구현"), self.pre("검증")
-        self._sub_commit("a2222222", "sidereus-implementer")
+        self._sub_commit("a2222222", "chouette-implementer")
         self.assertEqual(self._cms(), {"구현": 1})
-        self._sub_commit("a2222222", "sidereus-verifier")   # two stages use it; only 검증 is running
+        self._sub_commit("a2222222", "chouette-verifier")   # two stages use it; only 검증 is running
         self.assertEqual(self._cms(), {"구현": 1, "검증": 1})
 
     def test_subagent_commit_without_match_stamps_cur(self):
@@ -428,8 +428,8 @@ class Flow(unittest.TestCase):
         g = "general-purpose"
         self._pipe({"v": 1, "name": N, "stages": [
             {"title": "기준선", "agent": g}, {"title": "계획", "agent": g}, {"title": "리팩토링", "agent": g},
-            {"title": "검증", "agent": "sidereus-verifier", "model": "sonnet"},
-            {"title": "리뷰", "agent": "sidereus-reviewer", "onFail": {"goto": "리팩토링", "max": 1}}]})
+            {"title": "검증", "agent": "chouette-verifier", "model": "sonnet"},
+            {"title": "리뷰", "agent": "chouette-reviewer", "onFail": {"goto": "리팩토링", "max": 1}}]})
         self.pre("기준선", sub=g), self.pre("계획", sub=g)
         self.post("기준선", sub=g), self.post("계획", sub=g)
         self.pre("리팩토링", sub=g), self.post("리팩토링", sub=g)
@@ -487,7 +487,7 @@ class Flow(unittest.TestCase):
 
     def test_loopback_denied_records_nothing(self):
         os.makedirs(os.path.join(self.proj, ".claude", "agents"))
-        open(os.path.join(self.proj, ".claude", "agents", "sidereus-implementer.md"), "w", encoding="utf-8").close()
+        open(os.path.join(self.proj, ".claude", "agents", "chouette-implementer.md"), "w", encoding="utf-8").close()
         self.pre("설계"), self.post("설계"), self.pre("구현"), self.post("구현"), self.pre("검증"), self.post("검증")
         self.assertEqual(self.pre("구현", sub="Explore")["permissionDecision"], "deny")   # loop-back dispatch refused
         self.assertEqual((self.run_()["lb"], self.run_()["loops"]), ([], {}))
@@ -498,7 +498,7 @@ class Flow(unittest.TestCase):
             o = self.pre("검증")
             self.assertEqual(o["permissionDecision"], "deny")
             self.assertIn("You skipped 구현;", o["permissionDecisionReason"])
-            self.assertIn("[pl-skip:sidereus-change/<stage>]", o["permissionDecisionReason"])
+            self.assertIn("[pl-skip:chouette-change/<stage>]", o["permissionDecisionReason"])
             self.assertNotIn("secret", o["permissionDecisionReason"])
         r = self.run_()
         self.assertEqual((r["cur"], r["skipok"]), ("설계", []))
@@ -791,7 +791,7 @@ class Flow(unittest.TestCase):
         self.pre("설계")
         o = msg("plain secret")
         self.assertEqual(o["permissionDecision"], "deny")
-        self.assertIn("[pl:sidereus-change/<stage>]", o["permissionDecisionReason"])
+        self.assertIn("[pl:chouette-change/<stage>]", o["permissionDecisionReason"])
         self.assertNotIn("secret", o["permissionDecisionReason"])
         self.assertIsNone(msg("[pl:-] side note"))
         self.assertIsNone(self.pre("설계", tool="SendMessage"))   # tagged passes
@@ -830,10 +830,10 @@ class Flow(unittest.TestCase):
 
     def test_agent_mismatch_denied(self):
         os.makedirs(os.path.join(self.proj, ".claude", "agents"))
-        open(os.path.join(self.proj, ".claude", "agents", "sidereus-designer.md"), "w", encoding="utf-8").close()
+        open(os.path.join(self.proj, ".claude", "agents", "chouette-designer.md"), "w", encoding="utf-8").close()
         o = self.pre("설계", sub="general-purpose")
         self.assertEqual(o["permissionDecision"], "deny")
-        self.assertIn("expects subagent_type sidereus-designer;", o["permissionDecisionReason"])
+        self.assertIn("expects subagent_type chouette-designer;", o["permissionDecisionReason"])
         self.assertFalse(os.path.exists(os.path.join(self.marks, SID + ".runs.json")))   # refused call not recorded
         self.assertIsNotNone(self.pre("설계", sub="Explore"))
         self.assertIsNone(self.pre("설계"))
@@ -844,7 +844,7 @@ class Flow(unittest.TestCase):
         o = self.pre("설계", sub="Explore")
         self.assertIn("general-purpose also accepted", o["permissionDecisionReason"])
         os.makedirs(os.path.join(self.user, "agents"))
-        open(os.path.join(self.user, "agents", "sidereus-designer.md"), "w", encoding="utf-8").close()   # user-level install counts
+        open(os.path.join(self.user, "agents", "chouette-designer.md"), "w", encoding="utf-8").close()   # user-level install counts
         self.assertIsNotNone(self.pre("설계", sub="general-purpose"))
 
     def test_model_mismatch_and_override(self):
@@ -938,7 +938,7 @@ class Flow(unittest.TestCase):
     def test_agent_override(self):
         ag = os.path.join(self.proj, ".claude", "agents")
         os.makedirs(ag)
-        for a in ("sidereus-designer", "proj-sec-auditor"):
+        for a in ("chouette-designer", "proj-sec-auditor"):
             open(os.path.join(ag, a + ".md"), "w", encoding="utf-8").close()
         self.assertIsNotNone(self.pre("설계", sub="proj-sec-auditor"))   # undeclared: denied
         self.assertIsNone(self.bash("[pl-agent:%s/설계=proj-sec-auditor] secret" % N))
@@ -1021,7 +1021,7 @@ class Flow(unittest.TestCase):
         self.pre("구현"), self.pre("구현"), self.pre("구현")   # one slice is refused and never gets a Post
         self.assertIsNone(self.post("구현"))
         self.t += H.LOST_S + 60
-        self.assertIn("PASS → next: [pl:sidereus-change/검증]", self.post("구현"))
+        self.assertIn("PASS → next: [pl:chouette-change/검증]", self.post("구현"))
 
     def test_idle_run_restarts(self):
         self.pre("설계"), self.post("설계")
@@ -1082,7 +1082,7 @@ class Flow(unittest.TestCase):
             H._gap_note(c, c["t1"] + H.IDLE_S + 1)
         self.assertEqual(len(c["gp"]), 5)
         # readers keep every gap the hook keeps (a smaller reader cap drops them again)
-        pr, po = sidereus("pl_runs"), sidereus("pl_outcome")
+        pr, po = chouette("pl_runs"), chouette("pl_outcome")
         self.assertEqual((pr.PLR_GP_MAX, po.OC_GP_MAX), (H.GP_MAX, H.GP_MAX))
         now = c["t1"] + 2 * H.IDLE_S
         self.assertEqual(pr._gaps(c["gp"], now), c["gp"])
@@ -1092,7 +1092,7 @@ class Flow(unittest.TestCase):
         self.pre("설계"), self.post("설계", bg=True)   # bg Post: t1 stays at the dispatch while the agent works
         r = self.run_()
         self.assertEqual(r["bgo"], ["설계"])
-        row = sidereus("pl_runs").pl_runs_of("", self.t, _raw={N: r})[0]
+        row = chouette("pl_runs").pl_runs_of("", self.t, _raw={N: r})[0]
         self.assertNotIn("bgo", json.dumps(row))   # internal flag never reaches the screen rows
         self.t += 7 * 3600
         self.assertIsNone(self.pre("구현"))
@@ -1144,7 +1144,7 @@ class Flow(unittest.TestCase):
     def test_background_keeps_inflight(self):
         self.pre("설계")
         t = self.post("설계", bg=True)
-        self.assertTrue(t.startswith("When it finishes, next: [pl:sidereus-change/구현]"))
+        self.assertTrue(t.startswith("When it finishes, next: [pl:chouette-change/구현]"))
         self.assertEqual(self.run_()["inflight"], {"설계": 0})   # the bg Post is the only one it gets
         self.pre("구현")
         t = self.post("구현", resp={"status": "async_launched", "agentId": "a1"})
@@ -1175,7 +1175,7 @@ class Flow(unittest.TestCase):
 
     def test_plm_of_ignores_runs_file(self):
         self.pre("설계")
-        ag = sidereus("agents")
+        ag = chouette("agents")
         with mock.patch.object(ag, "PLM_DIR", self.marks):
             self.assertIsNone(ag.plm_of(SID, 1000))
 
@@ -1190,7 +1190,7 @@ class Flow(unittest.TestCase):
                 H.main(argv)
             outs.append(out.getvalue())
         want = json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
-                           "PASS → next: [pl:sidereus-change/구현] · agent sidereus-implementer · gate scripts/check.sh --fast"}}, ensure_ascii=False)
+                           "PASS → next: [pl:chouette-change/구현] · agent chouette-implementer · gate scripts/check.sh --fast"}}, ensure_ascii=False)
         self.assertEqual(outs, [want, want])
 
     def sh(self, cmd, event, plat="gemini", tool="run_shell_command"):
@@ -1210,10 +1210,10 @@ class Flow(unittest.TestCase):
         o = self.stage("설계")
         self.assertEqual(o["hookEventName"], "PostToolUse")
         self.assertEqual(o["additionalContext"],
-                         "PASS → next: [pl:sidereus-change/구현] · agent sidereus-implementer · gate scripts/check.sh --fast")
+                         "PASS → next: [pl:chouette-change/구현] · agent chouette-implementer · gate scripts/check.sh --fast")
         self.stage("구현")
         t = self.stage("검증")["additionalContext"]
-        self.assertIn("PASS → next: [pl:sidereus-change/리뷰]", t)
+        self.assertIn("PASS → next: [pl:chouette-change/리뷰]", t)
         self.assertNotIn("FAIL", t)                     # result is known: PASS only
         with open(os.path.join(self.marks, SID + ".runs.json"), encoding="utf-8") as f:
             self.assertNotIn("secret", f.read())
@@ -1221,11 +1221,11 @@ class Flow(unittest.TestCase):
     def test_shell_fail_counts_round(self):
         self.stage("설계"), self.stage("구현")
         t = self.stage("검증", fail=True)["additionalContext"]
-        self.assertEqual(t, "FAIL (round 1/2) → next: [pl:sidereus-change/구현] · agent sidereus-implementer · gate scripts/check.sh --fast")
+        self.assertEqual(t, "FAIL (round 1/2) → next: [pl:chouette-change/구현] · agent chouette-implementer · gate scripts/check.sh --fast")
         r = self.run_()
         self.assertEqual((r["loops"], r["ret"], r["cur"]), ({"검증": 1}, "검증", "구현"))
         self.assertEqual([(e["f"], e["g"], e["n"]) for e in r["lb"]], [("검증", "구현", 1)])   # end() fail path
-        self.assertIn("PASS → next: [pl:sidereus-change/검증]", self.stage("구현")["additionalContext"])
+        self.assertIn("PASS → next: [pl:chouette-change/검증]", self.stage("구현")["additionalContext"])
         self.assertEqual(self.run_()["loops"], {"검증": 1})   # the loop-back start did not count again
         self.assertIn("round 2/2", self.stage("검증", fail=True)["additionalContext"])
         self.assertEqual(self.run_()["st"]["검증"]["s"], "fail")
@@ -1234,7 +1234,7 @@ class Flow(unittest.TestCase):
 
     def test_shell_skip_still_starts(self):
         self.stage("설계")
-        self.assertIn("PASS → next: [pl:sidereus-change/리뷰]", self.stage("검증")["additionalContext"])
+        self.assertIn("PASS → next: [pl:chouette-change/리뷰]", self.stage("검증")["additionalContext"])
         st = self.run_()["st"]
         self.assertEqual((st["설계"]["s"], st["구현"]["s"], st["검증"]["s"]), ("done", "skip", "done"))
 
@@ -1349,7 +1349,7 @@ class Flow(unittest.TestCase):
         self.assertNotIn("fin", self.run_())
         self.assertIn("run complete", self.post("라이브 검증", bg=True))
         r = self.run_()
-        self.assertEqual((r["fin"], r["end"]), ("라이브 검증", 0))   # Sidereus closes it once the agent finishes
+        self.assertEqual((r["fin"], r["end"]), ("라이브 검증", 0))   # Chouette closes it once the agent finishes
 
     def test_dispatch_on_other_stage_counts_only_it(self):
         self.pre("설계"), self.post("설계"), self.pre("구현")
@@ -1490,7 +1490,7 @@ class AwayHome(unittest.TestCase):
 
     def _proj(self, tp=True):
         ev = {"hook_event_name": "PreToolUse", "tool_name": "Agent", "session_id": SID, "cwd": self.cwd,
-              "tool_input": {"description": "[pl:%s/설계] x" % N, "subagent_type": "sidereus-designer"}}
+              "tool_input": {"description": "[pl:%s/설계] x" % N, "subagent_type": "chouette-designer"}}
         if tp:
             ev["transcript_path"] = self.tp
         with mock.patch("sys.stdin", io.StringIO(json.dumps(ev))), mock.patch("sys.stdout", io.StringIO()):

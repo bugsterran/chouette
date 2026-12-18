@@ -4,10 +4,10 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tr = sidereus("transcript")
-st = sidereus("steps")
+tr = chouette("transcript")
+st = chouette("steps")
 
 
 def _iso(t):

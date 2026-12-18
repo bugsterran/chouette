@@ -14,7 +14,7 @@ _FS = [os.path.join(ROOT, "web", "js", f) for f in ("47b-harness.js", "47g-harne
 _GUIDE = {
     "hook_missing": {"meaning": "m-hm", "why": "w-hm", "who": "self", "next": "/hooks"},
     "rule_big": {"meaning": "m-rb", "why": "w-rb", "who": "owner", "next": "n-rb", "ignore": "i-rb"},
-    "refixed": {"meaning": "m-rf", "why": "w-rf", "who": "ai", "next": "n-rf", "pipeline": "sidereus-bugfix"},
+    "refixed": {"meaning": "m-rf", "why": "w-rf", "who": "ai", "next": "n-rf", "pipeline": "chouette-bugfix"},
     "skipgate": {"meaning": "m-sg", "why": "w-sg", "who": "ai", "next": "n-sg"},
 }
 
@@ -87,12 +87,12 @@ class HarnessNext(unittest.TestCase):
         self.assertNotIn("SENTINEL", b)
         for s in ("Harness verdict: hook_missing (bad)", "File: guard.py", "Event: PreToolUse", "runs 3", "days 30", "docs/verdicts/hook_missing.md"):
             self.assertIn(s, b)
-        b = _js("console.log(JSON.stringify(hnNxBody('refixed', %s, '/w/a', {pipeline: 'sidereus-bugfix'}, ['sidereus-bugfix'])))" % json.dumps(_INC))
+        b = _js("console.log(JSON.stringify(hnNxBody('refixed', %s, '/w/a', {pipeline: 'chouette-bugfix'}, ['chouette-bugfix'])))" % json.dumps(_INC))
         self.assertNotIn("SENTINEL", b)
-        for s in ("Mode: fast", "Heads: abcdef01 → 01234567", "commits 2", "Pipeline: sidereus-bugfix"):
+        for s in ("Mode: fast", "Heads: abcdef01 → 01234567", "commits 2", "Pipeline: chouette-bugfix"):
             self.assertIn(s, b)
         for pipes in ("[]", "null"):   # pipeline missing from the project, or the list not loaded
-            b = _js("console.log(JSON.stringify(hnNxBody('refixed', %s, '/w/a', {pipeline: 'sidereus-bugfix'}, %s)))" % (json.dumps(_INC), pipes))
+            b = _js("console.log(JSON.stringify(hnNxBody('refixed', %s, '/w/a', {pipeline: 'chouette-bugfix'}, %s)))" % (json.dumps(_INC), pipes))
             self.assertNotIn("Pipeline:", b)
         b = _js("console.log(JSON.stringify(hnNxBody('refixed', {mode: 'x\\nInjected: 1', ev: 'a\\nb'}, '/w/a', null, null)))")
         self.assertNotIn("Injected", b)
@@ -130,20 +130,20 @@ setTimeout(() => console.log(JSON.stringify([n0, prev, POSTS, NOTES, HN_NXS.dr])
         ss = [dict(li, sid="pi1", plat="pi", mbox="pm"), dict(li, sid="cu1", plat="cu", mbox="cm"), dict(li, sid="cc1", mbox="cc")]
         real = "\n".join(js_fn(f) for f in ("archChkFixCands", "mboxIn", "archBase")) + "\n"   # hoisted: replaces the _DOC stub
         r = _js(real + """
-SESS = %s; PLS.data = {'/w/a': {ok: true, pipelines: [{name: 'sidereus-bugfix'}]}};
+SESS = %s; PLS.data = {'/w/a': {ok: true, pipelines: [{name: 'chouette-bugfix'}]}};
 const k = hnNxKey('refixed', %s); hnNxFold('refixed', %s);
 const click = m => LST.click.forEach(f => f({target: {closest: s => s in m ? m[s] : null}, stopPropagation(){}}));
 click({[HN_NX_SEL]: {}, '[data-hnnxd]': {dataset: {hnnxd: k}}});
 const sids = hnNxCands().map(c => [c.sid, c.sh]);
 HN_NXS.dr.sid = 'pi1'; const prev = hnNxFold('refixed', %s);
 click({[HN_NX_SEL]: {}, '[data-hnnxgo]': {}});
-setTimeout(() => console.log(JSON.stringify([sids, prev, POSTS, hnNxBody('refixed', %s, '/w/a', {pipeline: 'sidereus-bugfix'}, ['sidereus-bugfix'])])), 0);
+setTimeout(() => console.log(JSON.stringify([sids, prev, POSTS, hnNxBody('refixed', %s, '/w/a', {pipeline: 'chouette-bugfix'}, ['chouette-bugfix'])])), 0);
 """ % (json.dumps(ss), json.dumps(_INC), json.dumps(_INC), json.dumps(_INC), json.dumps(_INC)))
         sids, prev, posts, cc = r
         self.assertEqual(sorted(sids), [["cc1", False], ["cu1", True], ["pi1", True]])
         body = posts[0][1]["body"]
         self.assertEqual(posts[0][1]["sid"], "pi1")
-        self.assertIn('echo "[pl:sidereus-bugfix/<stage title>]"', body)
+        self.assertIn('echo "[pl:chouette-bugfix/<stage title>]"', body)
         self.assertIn("(no subagents)", body)
         self.assertIn(body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"), prev)   # preview = posted body
         self.assertNotIn("[pl:", cc)                                   # Claude body unchanged

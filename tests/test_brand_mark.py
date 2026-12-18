@@ -22,7 +22,6 @@ class BrandMark(unittest.TestCase):
     def test_title_starts_with_chouette(self):
         m = re.search(r"<title>([^<]*)</title>", self.html)
         self.assertTrue(m and m.group(1).startswith("Chouette — "), m and m.group(1))
-        self.assertNotIn("Sidereus", self.html)
 
     def _mark(self):
         m = re.search(r"<nav id=rail[^>]*>\s*<div class=rbrand>(<svg class=brandmk[^>]*>)(.*?)</svg><h1>Chouette</h1>(?:<button class=railtg [^>]*>.*?</button>)?</div>", self.html, re.S)

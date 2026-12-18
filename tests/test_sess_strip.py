@@ -1,4 +1,4 @@
-"""Row `rsn` reasoning strip (sidereus/sess_strip.py, parse._turn_rsn, ext.ext_rsn): synthetic lines and tmp files only."""
+"""Row `rsn` reasoning strip (chouette/sess_strip.py, parse._turn_rsn, ext.ext_rsn): synthetic lines and tmp files only."""
 import json
 import os
 import shutil
@@ -6,11 +6,11 @@ import tempfile
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ss = sidereus("sess_strip")
-parse = sidereus("parse")
-ext = sidereus("ext")
+ss = chouette("sess_strip")
+parse = chouette("parse")
+ext = chouette("ext")
 
 T_OLD = "2026-09-24T00:00:00.000Z"
 T_MID = "2026-09-24T00:30:00.000Z"
@@ -56,7 +56,7 @@ class StripRsn(unittest.TestCase):
 
 class HeadTs(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-strip-")
+        self.d = tempfile.mkdtemp(prefix="chouette-strip-")
         self.addCleanup(shutil.rmtree, self.d, True)
         old = ss._HEAD_MEMO
         ss._HEAD_MEMO = ss.BoundedMemo(ss.STRIP_MEMO_N)

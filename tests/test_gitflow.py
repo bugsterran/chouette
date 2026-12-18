@@ -1,10 +1,10 @@
-"""git-flow awareness in sidereus/git.py: config parsing, base/PR target per branch type. Synthetic data only."""
+"""git-flow awareness in chouette/git.py: config parsing, base/PR target per branch type. Synthetic data only."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-g = sidereus("git")
-gw = sidereus("git_wt")
+g = chouette("git")
+gw = chouette("git_wt")
 
 CFG = ("gitflow.branch.master production\ngitflow.branch.develop dev\n"
        "gitflow.prefix.feature feat/\ngitflow.prefix.hotfix hf/\ngitflow.prefix.versiontag v\n")
@@ -21,7 +21,7 @@ class FlowParse(unittest.TestCase):
     def test_default(self):
         f = g.flow_parse("", ["master", "main", "develop"])
         self.assertEqual((f["develop"], f["master"], f["src"]), ("develop", "main", "default"))
-        self.assertEqual(f["prefix"], {t: t + "/" for t in sidereus("git_flow").FLOW_TYPES})
+        self.assertEqual(f["prefix"], {t: t + "/" for t in chouette("git_flow").FLOW_TYPES})
 
     def test_no_develop(self):
         f = g.flow_parse("", ["master", "feature/x"])

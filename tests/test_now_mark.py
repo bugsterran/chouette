@@ -73,7 +73,7 @@ class NowMark(unittest.TestCase):
                  ("Agent", {"description": "d", "prompt": "p"}, "agent", ""),
                  ("Task", {"description": "d", "prompt": "p"}, "agent", ""),
                  ("Grep", {"pattern": "x"}, "tool", ""),
-                 ("mcp__sidereus__sidereus_todo", {"text": "x"}, "tool", ""))
+                 ("mcp__chouette__chouette_todo", {"text": "x"}, "tool", ""))
         for name, ti, k, g in cases:
             self._hook(_ev("PreToolUse", name, ti))
             self.assertEqual(self._rec(), {"v": 1, "sid": SID, "u": "toolu_01", "k": k, "n": name, "g": g, "t0": NOW,
@@ -194,7 +194,7 @@ class NowMark(unittest.TestCase):
             self._hook(_ev("PostToolUse", "Read", {}, u="D1"), t=NOW + 13)
 
     def test_data_dir_matches_config(self):
-        # Same expression as sidereus/config.py (config itself is not imported: it reads install files at import).
+        # Same expression as chouette/config.py (config itself is not imported: it reads install files at import).
         def expr(path):
             with open(path, encoding="utf-8") as f:
                 src = f.read()
@@ -202,7 +202,7 @@ class NowMark(unittest.TestCase):
                 if isinstance(n, ast.Assign) and [getattr(t, "id", None) for t in n.targets] == ["DATA_DIR"]:
                     return ast.dump(n.value)
             return None
-        cfg = os.path.join(os.path.dirname(os.path.dirname(_P)), "sidereus", "config.py")
+        cfg = os.path.join(os.path.dirname(os.path.dirname(_P)), "chouette", "config.py")
         self.assertIsNotNone(expr(_P))
         self.assertEqual(expr(_P), expr(cfg))
 

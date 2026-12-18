@@ -7,10 +7,10 @@ guards.requireGates = [stage title]: a `git commit` (main or subagent, Claude Co
   pass start, with no later rc!=0 row of that mode. Both denies are counted on the run (deny/dl codes gate · skipgate).
 guards.maxLoopBacks = n: once the run took n loop-backs, the next loop-back dispatch is denied and the FAIL hand-off
   says «loop budget n reached: stop and report».
-Stop marker <data dir>/plstop/<sid>.json (Sidereus «Stop»): a tagged dispatch of that run is denied (code stop) and the
+Stop marker <data dir>/plstop/<sid>.json (Chouette «Stop»): a tagged dispatch of that run is denied (code stop) and the
   run is ended; its Post hand-off becomes the stop line. Bash markers are not affected; a [pl-skip:] of the stopped run ends it.
 Reads stage titles, gates, run times and evidence rc/mode/ts only -- never commands, descriptions or task text.
-Fail-open: any problem = no guard (the flow hook runs as before). Stdlib only, Python 3.9, no sidereus imports.
+Fail-open: any problem = no guard (the flow hook runs as before). Stdlib only, Python 3.9, no chouette imports.
 """
 import contextlib
 import io
@@ -19,7 +19,7 @@ import os
 import re
 import sys
 
-# Gate command -> evidence mode; first match wins. ⚠Same table as sidereus/pipeline_schema.py GATE_MODES and the runner's
+# Gate command -> evidence mode; first match wins. ⚠Same table as chouette/pipeline_schema.py GATE_MODES and the runner's
 # validate block (.claude/workflows/pipeline.js); tests/test_pl_guard.py pins all three equal.
 GATE_MODES = (
     ("(?:^|[\\s/])check\\.sh\\s+--fast(?![\\w-])", "fast"),
@@ -27,8 +27,8 @@ GATE_MODES = (
     ("arch_checks\\.py(?=.*\\s--verify(?![\\w-])).*\\s--category[\\s=]+security(?![\\w-])", "checks-security"),
 )
 LOOP_MAX = 10
-EV_FILE = None             # None = $SIDEREUS_EVIDENCE or <flow DATA_DIR>/evidence.jsonl (same rule as scripts/check.sh)
-EV_READ_MAX = 512 * 1024   # tail only, like sidereus/harness_evidence.py
+EV_FILE = None             # None = $CHOUETTE_EVIDENCE or <flow DATA_DIR>/evidence.jsonl (same rule as scripts/check.sh)
+EV_READ_MAX = 512 * 1024   # tail only, like chouette/harness_evidence.py
 
 
 def gate_mode(gate):
@@ -61,7 +61,7 @@ def guards_of(proj, name):
 
 def _ev_rows(flow, repos):
     """Newest-first [(ts, mode, rc)] of v1 check rows whose repo is in `repos`; [] when unreadable."""
-    p = EV_FILE or os.environ.get("SIDEREUS_EVIDENCE") or os.path.join(flow.DATA_DIR, "evidence.jsonl")
+    p = EV_FILE or os.environ.get("CHOUETTE_EVIDENCE") or os.path.join(flow.DATA_DIR, "evidence.jsonl")
     try:
         with open(p, "rb") as f:
             f.seek(0, os.SEEK_END)
@@ -202,8 +202,8 @@ def _loopback(flow, path, name, title, now):
     return None
 
 
-# Stop marker <flow DATA_DIR>/plstop/<sid>.json = {name: {at, mid, of}}, written by Sidereus with its mailbox stop
-# instruction. It is a mailbox-dir signal like PAUSED that this session's own hook reads: Sidereus kills nothing,
+# Stop marker <flow DATA_DIR>/plstop/<sid>.json = {name: {at, mid, of}}, written by Chouette with its mailbox stop
+# instruction. It is a mailbox-dir signal like PAUSED that this session's own hook reads: Chouette kills nothing,
 # the session simply cannot dispatch the stopped run's next stage.
 STOP_PENDING_S = 1800      # with no open run, a stop this recent still applies (the next tag would open a new run)
 STOP_READ_MAX = 4096
@@ -243,7 +243,7 @@ def _stop_active(flow, path, sid, name, now):
 
 
 def _stop_line(name, of):
-    return ("Run %s was stopped from Sidereus (request %s): dispatch no further stages; report what was done and end."
+    return ("Run %s was stopped from Chouette (request %s): dispatch no further stages; report what was done and end."
             % (name, of))
 
 
@@ -280,7 +280,7 @@ def _end_stopped(flow, path, name, at, now, title=None):
 
 
 def _skip_stops(plat, ev, flow):
-    """(path, [(name, stop at)]) for a cc Bash Pre `[pl-skip:]` of an open run stopped from Sidereus, else None.
+    """(path, [(name, stop at)]) for a cc Bash Pre `[pl-skip:]` of an open run stopped from Chouette, else None.
     ⚠A stage main runs itself (Bash marker) is never denied, so no dispatch ends the run: main's skip of the rest is its
     answer to the stop and the only hook event left. Without a stop marker skips keep their normal meaning."""
     if plat != "cc" or ev.get("hook_event_name") != "PreToolUse" or ev.get("tool_name") not in ("Bash", "PowerShell"):

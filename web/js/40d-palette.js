@@ -133,7 +133,7 @@ async function cpWarm(n){
 // Enter on a non-session row: same entry points as a click in that view.
 function cpGoItem(x){
   if(!x) return;
-  if(x.cpk === 'pipe'){ setMainView('pipe'); plOvPick(x.proj, x.name); return; }   // as 35e sidereus.pljump
+  if(x.cpk === 'pipe'){ setMainView('pipe'); plOvPick(x.proj, x.name); return; }   // as 35e chouette.pljump
   if(x.cpk === 'tool'){
     tlSetView('tools');
     if(!(TOOLF && TOOLF.id === x.id)) tvwOpen(x.id);   // ⚠tvwOpen toggles: an already open row would close

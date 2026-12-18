@@ -28,10 +28,10 @@ class Cp949Test(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         try:
             env = dict(os.environ, PYTHONIOENCODING="cp949", HOME=tmp, USERPROFILE=tmp, MAILBOX_DIR=tmp,
-                       SIDEREUS_PORT="9")
+                       CHOUETTE_PORT="9")
             msgs = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}]
-            r = subprocess.run([PY, os.path.join(ROOT, "mcp", "sidereus_mcp.py")], cwd=tmp, env=env, timeout=20,
+            r = subprocess.run([PY, os.path.join(ROOT, "mcp", "chouette_mcp.py")], cwd=tmp, env=env, timeout=20,
                                input="".join(json.dumps(m) + "\n" for m in msgs).encode("utf-8"), capture_output=True)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -41,7 +41,7 @@ class Cp949Test(unittest.TestCase):
         self.assertIn("—", json.dumps(out[1]["result"]["tools"], ensure_ascii=False))
 
     def test_mcp_utf8_stdio(self):
-        spec = importlib.util.spec_from_file_location("sidereus_mcp_cp", os.path.join(ROOT, "mcp", "sidereus_mcp.py"))
+        spec = importlib.util.spec_from_file_location("chouette_mcp_cp", os.path.join(ROOT, "mcp", "chouette_mcp.py"))
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         s = _cp949()
@@ -51,7 +51,7 @@ class Cp949Test(unittest.TestCase):
         self.assertEqual(s.buffer.getvalue(), "—".encode("utf-8"))
 
     def test_cli_utf8_stdio_keeps_error_mode(self):
-        spec = importlib.util.spec_from_file_location("sidereus_cli_cp", os.path.join(ROOT, "sidereus_cli.py"))
+        spec = importlib.util.spec_from_file_location("chouette_cli_cp", os.path.join(ROOT, "chouette_cli.py"))
         cli = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cli)
         s = io.TextIOWrapper(io.BytesIO(), encoding="cp949", errors="backslashreplace")

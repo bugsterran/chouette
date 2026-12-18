@@ -11,10 +11,10 @@ import unittest
 
 from tests import _load
 
-ag = _load.sidereus("agents")
-lp = _load.sidereus("live_probe")
-bu = _load.sidereus("burn")
-bw = _load.sidereus("burn_week")
+ag = _load.chouette("agents")
+lp = _load.chouette("live_probe")
+bu = _load.chouette("burn")
+bw = _load.chouette("burn_week")
 
 
 class _Warns(object):
@@ -97,8 +97,8 @@ class QbWeek(unittest.TestCase):
         self.assertEqual([(k, s) for k, s, _e in got], [("qbweek", True)])
 
 
-bs = _load.sidereus("burn_scan")
-lv = _load.sidereus("live")
+bs = _load.chouette("burn_scan")
+lv = _load.chouette("live")
 
 
 class TodayScanVanishedFile(unittest.TestCase):

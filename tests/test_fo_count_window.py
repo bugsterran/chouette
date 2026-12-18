@@ -6,10 +6,10 @@ import unittest
 from datetime import datetime, timezone
 
 from tests import _clock
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
 load()
-fo = sidereus("file_owner")
+fo = chouette("file_owner")
 
 
 def _iso(t):

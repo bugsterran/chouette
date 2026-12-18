@@ -1,4 +1,4 @@
-"""84k flow steps without a current verdict (sidereus/arch_flow.py why «unchecked»: stale VERIFIER_V or no flows.verify.json)
+"""84k flow steps without a current verdict (chouette/arch_flow.py why «unchecked»: stale VERIFIER_V or no flows.verify.json)
 read as unknown, not failed: no ✗, no «Check failed»/archbad, no red .bad rate, no .archfx. A real failure (noroute) stays red,
 and every tooltip shows a reason label, never the raw why code."""
 import json

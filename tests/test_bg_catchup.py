@@ -9,11 +9,11 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bp = sidereus("bgtasks_parse")
-notes = sidereus("notes")
-cards = sidereus("cards")
+bp = chouette("bgtasks_parse")
+notes = chouette("notes")
+cards = chouette("cards")
 
 NOW = 1_790_000_000.0
 FP = "/s/sess.jsonl"

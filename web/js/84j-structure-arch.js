@@ -407,7 +407,7 @@ document.addEventListener('click', ev => {
   if(t.closest('#strmd button[data-ma]')){
     if(strMode === 'arch') return;
     const hadF = document.activeElement === t.closest('#strmd button[data-ma]');   // ⚠the repaint drops focus to <body>
-    strStop(); strMode = 'arch'; tabSet('sidereus.strmd', 'arch'); paintStruct();
+    strStop(); strMode = 'arch'; tabSet('chouette.strmd', 'arch'); paintStruct();
     if(hadF) kbHold('#strmd button[data-ma]');
     return;
   }

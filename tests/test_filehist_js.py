@@ -47,11 +47,11 @@ def run(body, extra=""):
 
 
 FILES = ("FHL = {ok: true, partial: false, files: ["
-         "{p: '/w/app/sidereus/file_owner.py', rel: 'sidereus/file_owner.py', repo: '/w/app', proj: 'app', t: 300, n: 4},"
+         "{p: '/w/app/chouette/file_owner.py', rel: 'chouette/file_owner.py', repo: '/w/app', proj: 'app', t: 300, n: 4},"
          "{p: '/w/app/tests/test_file_owner.py', rel: 'tests/test_file_owner.py', repo: '/w/app', proj: 'app', t: 200, n: 1},"
          "{p: '/w/lib/<b>.md', rel: '<b>.md', repo: '/w/lib', proj: 'lib', t: 100, n: 2}]};")
 EDITS = ("[{t: 50, sid: 'aaaaaaaa-1', sid8: 'aaaaaaaa', proj: 'app', aid: 'main', agent: '', desc: '', model: 'claude-x'},"
-         "{t: 30, sid: 'bbbbbbbb-2', sid8: 'bbbbbbbb', proj: 'app', aid: 'a1', agent: 'sidereus-implementer',"
+         "{t: 30, sid: 'bbbbbbbb-2', sid8: 'bbbbbbbb', proj: 'app', aid: 'a1', agent: 'chouette-implementer',"
          " desc: '<i>fix</i> slice', model: ''}]")
 
 
@@ -60,7 +60,7 @@ class FileHistJs(unittest.TestCase):
     def test_r1_match_order_and_hay(self):
         R = run(FILES + "R.owner = fhRows('file_owner').rows.map(x => x.rel); R.proj = fhRows('lib').rows.map(x => x.rel);"
                 "R.two = fhRows('app test').rows.map(x => x.rel); R.none = fhRows('zzz').rows.length;")
-        self.assertEqual(R["owner"], ["sidereus/file_owner.py", "tests/test_file_owner.py"])   # server order kept (newest first)
+        self.assertEqual(R["owner"], ["chouette/file_owner.py", "tests/test_file_owner.py"])   # server order kept (newest first)
         self.assertEqual(R["proj"], ["<b>.md"])   # hay includes the project
         self.assertEqual(R["two"], ["tests/test_file_owner.py"])
         self.assertEqual(R["none"], 0)

@@ -1,8 +1,8 @@
 #!/usr/bin/python3
-"""Gate of the arch-map pipeline: verify a stored map.json against its commit (sidereus/arch_verify.py).
+"""Gate of the arch-map pipeline: verify a stored map.json against its commit (chouette/arch_verify.py).
 
 usage: arch_verify.py --last | --repo <path> --commit <sha>
-Prints one line with the rate; exit 0 if rate >= ARCH_GATE_MIN and no quality check fails (sidereus/arch_quality.py),
+Prints one line with the rate; exit 0 if rate >= ARCH_GATE_MIN and no quality check fails (chouette/arch_quality.py),
 1 on schema error, a low rate or a quality FAIL, 2 on usage.
 Flows (flows.json) add an advisory suffix to that line; flow verdicts never change the exit code.
 """
@@ -10,9 +10,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sidereus import arch_verify as AV  # noqa: E402  (path set just above)
-from sidereus import arch_flow as AF  # noqa: E402
-from sidereus import arch_quality as AQ  # noqa: E402
+from chouette import arch_verify as AV  # noqa: E402  (path set just above)
+from chouette import arch_flow as AF  # noqa: E402
+from chouette import arch_quality as AQ  # noqa: E402
 
 
 def main(argv):

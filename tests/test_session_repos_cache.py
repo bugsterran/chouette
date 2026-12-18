@@ -1,18 +1,18 @@
-"""session_repos (sidereus/gitinfo.py): one cache entry per transcript; incremental scan keeps early repos."""
+"""session_repos (chouette/gitinfo.py): one cache entry per transcript; incremental scan keeps early repos."""
 import json
 import os
 import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
+gi = chouette("gitinfo")
 
 
 class SessionReposCache(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-repocache-")
+        self.d = tempfile.mkdtemp(prefix="chouette-repocache-")
         self.saved = (gi._tool_inputs, gi._git_root)
         self.reads = []
         gi._tool_inputs = lambda fp, off: (self.reads.append(fp), ([], off, False))[1]
@@ -52,7 +52,7 @@ class SessionReposIncremental(unittest.TestCase):
     """Roots are found anywhere in the transcript, not just in a tail window, and survive appended scans."""
 
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-repokeep-")
+        self.d = tempfile.mkdtemp(prefix="chouette-repokeep-")
         self.saved = gi._git_root
         base = os.path.dirname(os.path.expanduser("~")) or "/Users"
         self.wt = os.path.join(base, "someone", "proj-wt-agent")

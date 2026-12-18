@@ -5,10 +5,10 @@ attention._toolfail_sigs) from the demo session rows so the two never drift. Pin
 """
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-demo = sidereus("demo")
-att = sidereus("attention")
+demo = chouette("demo")
+att = chouette("attention")
 
 A = 1_790_000_000
 

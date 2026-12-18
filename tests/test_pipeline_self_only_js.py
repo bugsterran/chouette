@@ -28,7 +28,7 @@ def pick(projects, proj=""):
                "await plLoadProjs(); console.log(JSON.stringify(PLS.proj));")
 
 
-SELF = {"path": "/sidereus", "n": 7, "self_only": True}
+SELF = {"path": "/chouette", "n": 7, "self_only": True}
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -40,10 +40,10 @@ class SelfOnlyDefault(unittest.TestCase):
         self.assertEqual(pick([SELF, {"path": "/work", "n": 1}]), "/work")
 
     def test_self_with_session_is_default_as_before(self):
-        self.assertEqual(pick([{"path": "/sidereus", "n": 7}, {"path": "/work", "n": 1}]), "/sidereus")
+        self.assertEqual(pick([{"path": "/chouette", "n": 7}, {"path": "/work", "n": 1}]), "/chouette")
 
     def test_remembered_self_selection_kept(self):
-        self.assertEqual(pick([SELF, {"path": "/work", "n": 1}], "/sidereus"), "/sidereus")
+        self.assertEqual(pick([SELF, {"path": "/work", "n": 1}], "/chouette"), "/chouette")
 
     def test_self_only_sorts_last(self):
         js = "const ppByName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);\nconst PP_RECENT_N = 5;\n" + js_fn("ppGroups") + "\n"

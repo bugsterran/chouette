@@ -211,7 +211,7 @@ class OverviewRail(unittest.TestCase):
     def test_r4_header_and_collapse_all_fold_and_repaint(self):
         out = h("const hd = () => by(host(), 'data-tlgrgf', '') && Array.from(host().childNodes[0].childNodes[0].childNodes[1].childNodes).map(c => c._a['class']);"
                 " const g = by(host(), 'data-k', 'S|/w/app'); const gh = by(g, 'data-tlgrgf', '');"
-                " ovgClick(gh); OUT.push(PAINTS, tlgRailFold.slice(), LS['sidereus.tlgRailFold'], hd());"
+                " ovgClick(gh); OUT.push(PAINTS, tlgRailFold.slice(), LS['chouette.tlgRailFold'], hd());"
                 " ovgClick(gh); OUT.push(PAINTS, tlgRailFold.slice(), hd());"
                 " const fa = () => by(host(), 'data-tlgrfa', ''); ovgClick(fa()); OUT.push(PAINTS, tlgRailFold.slice(), fa().textContent, hd());"
                 " ovgClick(fa()); OUT.push(PAINTS, tlgRailFold.slice(), fa().textContent);")
@@ -248,7 +248,7 @@ class OverviewRail(unittest.TestCase):
         out = h(POP + " ovPaint = function(){ PAINTS++; ovgTick(); };"
                 " const ev = (v, inPop) => ({target: {closest: q => inPop && /#tlgbpop \\[data-tlgbv\\]/.test(q) ? {getAttribute: () => v} : null}});"
                 " ovgPickClick(ev('start', false)); OUT.push(tlgBase, PAINTS); ovgPickClick(ev('head', true)); OUT.push(tlgBase, PAINTS);"
-                " ovgPickClick(ev('start', true)); OUT.push(tlgBase, LS['sidereus.tlgbase'], Object.keys(tlgC), PAINTS, NEXT.slice(), ovgHtml());"
+                " ovgPickClick(ev('start', true)); OUT.push(tlgBase, LS['chouette.tlgbase'], Object.keys(tlgC), PAINTS, NEXT.slice(), ovgHtml());"
                 " ovgBase('auto'); ovgBase('<x>'); OUT.push(tlgBase, PO.open);")
         b0, p0, b1, p1, base, saved, keys, paints, nxt, html, b2, open_ = out
         self.assertEqual((b0, p0), ("head", 0))                                                       # a click outside the list does nothing

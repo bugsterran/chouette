@@ -3,9 +3,9 @@ import itertools
 import unittest
 from urllib.parse import urlparse
 
-from tests._load import sidereus
+from tests._load import chouette
 
-demo = sidereus("demo")
+demo = chouette("demo")
 
 A = 1_790_000_000
 

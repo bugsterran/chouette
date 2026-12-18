@@ -39,7 +39,7 @@ class AutoScore(_Base):
     def test_commit_close_spawns_once(self):
         self.seeds()
         self.close_by_commit()
-        pf = os.path.join(self.proj, ".claude", "pipelines", "sidereus-change.json")
+        pf = os.path.join(self.proj, ".claude", "pipelines", "chouette-change.json")
         self.assertEqual(len(self.spawned), 1)
         self.assertEqual(self.spawned[0][1:], ["/x/scripts/pl_eval.py", "score", "--repo", self.proj, "--pipeline", pf, "--auto",
                                                "--since", "1005"])   # commit close: score only if the commit lands
@@ -49,7 +49,7 @@ class AutoScore(_Base):
     def test_end_tag_and_last_stage(self):
         self.seeds()
         self.pre("설계")
-        self.pre("설계", tool="Bash", raw="[pl-end:sidereus-change/설계] done")
+        self.pre("설계", tool="Bash", raw="[pl-end:chouette-change/설계] done")
         self.assertEqual(len(self.spawned), 1)
         self.assertNotIn("--since", self.spawned[0])
         for s in ("설계", "구현", "검증", "리뷰"):
@@ -61,7 +61,7 @@ class AutoScore(_Base):
         os.makedirs(os.path.join(self.proj, ".git"))
         with mock.patch.object(H, "REPORT_SCRIPT", "/x/scripts/pl_report.py"):
             self.close_by_commit()
-        pf = os.path.join(self.proj, ".claude", "pipelines", "sidereus-change.json")
+        pf = os.path.join(self.proj, ".claude", "pipelines", "chouette-change.json")
         self.assertEqual([a[1:] for a in self.spawned],   # no seeds: only the report, every closed run
                          [["/x/scripts/pl_report.py", "--repo", self.proj, "--pipeline", pf, "--auto", "--data-dir", self.tmp]])
 

@@ -4,9 +4,9 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ident = sidereus("ident")
+ident = chouette("ident")
 
 
 class _CountJson:
@@ -20,7 +20,7 @@ class _CountJson:
 
 class MboxEnvMemo(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-cj-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-cj-")
         self.path = os.path.join(self.tmp, ".claude.json")
         self._write("alice", 1_000_000_000_000_000_000)
         self.counter = _CountJson()

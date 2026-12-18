@@ -58,4 +58,4 @@ git -C '<repo>' worktree add '<repo>.wt/<type>-<name>' -b '<branch>' '<base>' &&
 Chouette adds the view across sessions, however they were started (`claude -w`, Orca, a hand-made worktree):
 quota share per worktree, sessions that need you, cross-session conflict alerts, the shared mailbox.
 
-Code: `web/js/89-branch-worktree.js` (`brPw*`, `brWrmHtml`, `brWtHtml`, `brWtMeta`), `sidereus/git_wt.py` `wt_signals`.
+Code: `web/js/89-branch-worktree.js` (`brPw*`, `brWrmHtml`, `brWtHtml`, `brWtMeta`), `chouette/git_wt.py` `wt_signals`.

@@ -1,4 +1,4 @@
-"""pi session-file reader (sidereus/plat_pi.py): header fields (R1), token tuples and model (R2), bad input (R4)."""
+"""pi session-file reader (chouette/plat_pi.py): header fields (R1), token tuples and model (R2), bad input (R4)."""
 import json
 import os
 import shutil
@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-pi = sidereus("plat_pi")
-st = sidereus("ext_store")
+pi = chouette("plat_pi")
+st = chouette("ext_store")
 
 SID = "0199aaaa-bbbb-7ccc-8ddd-0000000000c1"
 T0 = 1791162000.0      # 2026-10-05T01:00:00Z
@@ -35,7 +35,7 @@ def asst(eid, dt, prov="anthropic", model="claude-sonnet-4-5", usage=None, ms=Tr
 
 class PiBase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-pi-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-pi-")
         self.root = os.path.join(self.tmp, "agent")
         self.sess = os.path.join(self.root, "sessions")
         os.makedirs(self.sess)
@@ -260,7 +260,7 @@ class R4Robust(PiBase):
 
 
 class R1Rev(PiBase):
-    """ext_rev (sha256[:12] of the template) and installed_rev (REV read from extensions/sidereus.ts)."""
+    """ext_rev (sha256[:12] of the template) and installed_rev (REV read from extensions/chouette.ts)."""
 
     def setUp(self):
         super().setUp()
@@ -268,8 +268,8 @@ class R1Rev(PiBase):
         self.addCleanup(pi._rev_memo.clear)
         self.tpl = os.path.join(self.tmp, "pi-extension.ts")
         with open(self.tpl, "wb") as f:
-            f.write(b'const REV: string = "<SIDEREUS_REV>";\n')
-        self.inst = os.path.join(self.root, "extensions", "sidereus.ts")
+            f.write(b'const REV: string = "<CHOUETTE_REV>";\n')
+        self.inst = os.path.join(self.root, "extensions", "chouette.ts")
         os.makedirs(os.path.dirname(self.inst))
 
     def put(self, text, path=None):
@@ -278,7 +278,7 @@ class R1Rev(PiBase):
 
     def test_r1_ext_rev_is_sha_prefix_and_follows_edits(self):
         import hashlib
-        want = hashlib.sha256(b'const REV: string = "<SIDEREUS_REV>";\n').hexdigest()[:12]
+        want = hashlib.sha256(b'const REV: string = "<CHOUETTE_REV>";\n').hexdigest()[:12]
         self.assertEqual(pi.ext_rev(self.tpl), want)
         self.assertTrue(pi.REV_HEX.fullmatch(want))
         self.put("// changed template, other size\n", self.tpl)
@@ -295,7 +295,7 @@ class R1Rev(PiBase):
         self.assertIsNone(pi.installed_rev())                       # missing
         self.put('// x\nconst REV: string = "0123456789ab";\n')
         self.assertEqual(pi.installed_rev(), "0123456789ab")
-        self.put('const REV: string = "<SIDEREUS_REV>";\n')     # unrendered / pre-rev copy
+        self.put('const REV: string = "<CHOUETTE_REV>";\n')     # unrendered / pre-rev copy
         self.assertIsNone(pi.installed_rev())
         self.put('const REV: string = "0123456789AB";\n')
         self.assertIsNone(pi.installed_rev())

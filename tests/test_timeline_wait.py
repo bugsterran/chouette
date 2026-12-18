@@ -7,10 +7,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ts = sidereus("timeline_scan")
-tl = sidereus("timeline")
+ts = chouette("timeline_scan")
+tl = chouette("timeline")
 
 T0 = 1_790_000_000          # fixture epoch, never the clock
 

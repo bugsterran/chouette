@@ -2,9 +2,9 @@
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
+gi = chouette("gitinfo")
 
 PORCELAIN = """worktree /repo/main
 HEAD ecf954a4aaaaaaaa

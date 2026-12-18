@@ -8,8 +8,8 @@ import types
 import unittest
 from unittest import mock
 
-import tests._load  # noqa: F401  (sets SIDEREUS_HOOK_NO_PID before the hook runs)
-from tests._load import sidereus
+import tests._load  # noqa: F401  (sets CHOUETTE_HOOK_NO_PID before the hook runs)
+from tests._load import chouette
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOK = os.path.join(ROOT, "ext-hooks", "ext_hook.py")
@@ -17,7 +17,7 @@ _spec = importlib.util.spec_from_file_location("ext_hook_copilot", HOOK)
 hook = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(hook)
 
-st = sidereus("ext_store")
+st = chouette("ext_store")
 
 SID = "cafe0000-1111-2222-3333-444455556666"
 SECRET = "SECRET-COPILOT-INPUT rm -rf x"
@@ -33,10 +33,10 @@ def _perm(name, **extra):
 
 class CopilotHook(unittest.TestCase):
     def setUp(self):
-        p = mock.patch.dict(os.environ, {"SIDEREUS_HOOK_NO_PID": "1"})
+        p = mock.patch.dict(os.environ, {"CHOUETTE_HOOK_NO_PID": "1"})
         p.start()
         self.addCleanup(p.stop)
-        os.environ.pop("SIDEREUS_PARENT_SID", None)
+        os.environ.pop("CHOUETTE_PARENT_SID", None)
         os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
 
     def test_r1_snake_payloads_map(self):

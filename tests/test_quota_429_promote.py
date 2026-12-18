@@ -7,10 +7,10 @@ import io
 import threading
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ql = sidereus("quota_loop")
-warn = sidereus("warn")
+ql = chouette("quota_loop")
+warn = chouette("warn")
 
 T0 = 1_800_000_000.0
 

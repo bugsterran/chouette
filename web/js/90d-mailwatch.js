@@ -1,4 +1,4 @@
-// Settings «Features» › «Mailbox watch»: config `mailbox_watch` {mode, projects} (sidereus/prefs.py), read by the SessionStart hook.
+// Settings «Features» › «Mailbox watch»: config `mailbox_watch` {mode, projects} (chouette/prefs.py), read by the SessionStart hook.
 // Mounted by observing #cfgbox (90-settings.js paintCfg rebuilds it); own delegated handlers, saved via /api/prefs/set after uiConfirm (08c).
 let MW_PEND = null, MW_NOTE = null, MW_PROJS = null, MW_LD = false;   // pending {mode, projects} · {err|ok} · /api/pipelines projects
 function mwSaved(){ const v = MPSRV && MPSRV.ok && MPSRV.mailbox_watch; return v ? { mode: v.mode, projects: Object.assign({}, v.projects) } : null; }

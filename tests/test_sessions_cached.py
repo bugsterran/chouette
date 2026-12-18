@@ -1,13 +1,13 @@
 """Request/hook paths never run sessions() in their own thread — `sessions_cached` snapshot + background refresh (2026-09-29).
-No live files: sessions() and the snapshot are replaced on sidereus.sessions; the refresh thread is joined."""
+No live files: sessions() and the snapshot are replaced on chouette.sessions; the refresh thread is joined."""
 import threading
 import time
 import unittest
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("sessions")
+S = chouette("sessions")
 
 
 class _TickingTime(object):
@@ -79,11 +79,11 @@ class Helper(_Base):
 class Callers(_Base):
     def test_request_modules_hold_no_sessions_binding(self):
         for m in REQUEST_MODULES:
-            self.assertFalse(hasattr(sidereus(m), "sessions"), m)
+            self.assertFalse(hasattr(chouette(m), "sessions"), m)
 
     def test_state_poll_serves_snapshot_under_slow_sessions(self):
         from tests.test_state_guard import _READERS
-        st = sidereus("state")
+        st = chouette("state")
         readers = {k: v for k, v in _READERS.items() if k != "sessions_cached"}
         saved = {k: getattr(st, k) for k in readers}
         self.addCleanup(lambda: [setattr(st, k, v) for k, v in saved.items()])
@@ -95,7 +95,7 @@ class Callers(_Base):
         self.assertEqual(self.calls, ["sessions_refresh"])
 
     def test_allow_list_uses_snapshot(self):
-        wk = sidereus("work")
+        wk = chouette("work")
         saved = list(wk._ALLOW)
         self.addCleanup(lambda: wk._ALLOW.__setitem__(slice(None), saved))
         wk._ALLOW[:] = [0, {}]
@@ -104,9 +104,9 @@ class Callers(_Base):
 
     def test_mcp_and_scan_names_use_snapshot(self):
         self.stale()
-        self.assertEqual(sidereus("agent_brief")._rows(), ROWS)
-        bs = sidereus("burn_scan")
-        self.assertEqual(bs._slug_name(sidereus("ident")._slug("/w/p")), bs._proj_name("/w/p") or "p")
+        self.assertEqual(chouette("agent_brief")._rows(), ROWS)
+        bs = chouette("burn_scan")
+        self.assertEqual(bs._slug_name(chouette("ident")._slug("/w/p")), bs._proj_name("/w/p") or "p")
 
 
 if __name__ == "__main__":

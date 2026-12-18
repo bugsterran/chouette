@@ -114,7 +114,7 @@ class NowLine(unittest.TestCase):
         self.assertNotIn("plnow", subs[1])                           # a2 not in nowa
         self.assertEqual(h.count("<button"), 4)                     # fold + card + 2 subs: no new focusable element
         self.assertNotIn("private-notes", h)
-        r = run(NOW + NL + CLOCK + "LS['sidereus.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + S + ")));")
+        r = run(NOW + NL + CLOCK + "LS['chouette.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + S + ")));")
         self.assertRegex(r, r'data-pnls="Working · [^"]*Edit · a\.py" data-nlk="/w\ncc"')
         self.assertNotIn("private-notes", r)
 
@@ -127,7 +127,7 @@ class NowLine(unittest.TestCase):
 
     def test_poll_with_only_elapsed_changed_keeps_html(self):
         # same HTML 5 s later ⇒ paintPipe's `box._plw === h` skip holds ⇒ no innerHTML rebuild under a hovered title tooltip
-        for fold in ("", "LS['sidereus.plnowc'] = '1';"):
+        for fold in ("", "LS['chouette.plnowc'] = '1';"):
             a, b = run(NOW + NL + fold + "Date.now = () => 1000000; const a = plNowList(" + self.S1 + ");"
                        " Date.now = () => 1005000; console.log(JSON.stringify([a, plNowList(" + self.S1 + ")]));")
             self.assertEqual(a, b, fold)

@@ -151,8 +151,8 @@ class DiffUntracked(unittest.TestCase):
     def setUp(self):
         import os
         import tempfile
-        from tests._load import sidereus
-        self.gv = gv = sidereus("git_view")
+        from tests._load import chouette
+        self.gv = gv = chouette("git_view")
         self.d = d = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(rmtree_force, d)
         self.addCleanup(setattr, gv, "sessions_rows", gv.sessions_rows)

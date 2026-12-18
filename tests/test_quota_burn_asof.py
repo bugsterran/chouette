@@ -10,11 +10,11 @@ import threading
 import unittest
 
 from tests import test_burn_js, test_quota_noacct_js
-from tests._load import js_fn, sidereus
+from tests._load import js_fn, chouette
 from tests._node import node_e
 from tests.test_saver_quota_js import i18n
 
-qm = sidereus("quota")
+qm = chouette("quota")
 T0 = 1_800_000_000
 
 

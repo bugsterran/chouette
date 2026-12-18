@@ -1,10 +1,10 @@
-"""sidereus/routes_get._page_reply — the static PAGE is gzip-served with an ETag and answers 304 on a match."""
+"""chouette/routes_get._page_reply — the static PAGE is gzip-served with an ETag and answers 304 on a match."""
 import gzip
 import unittest
-from tests._load import sidereus
+from tests._load import chouette
 
-rg = sidereus("routes_get")
-pg = sidereus("page")
+rg = chouette("routes_get")
+pg = chouette("page")
 
 
 class PageReply(unittest.TestCase):

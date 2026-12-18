@@ -2,9 +2,9 @@
 Server side via ext_usage_today with patched scanners (no live files)."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
+ext = chouette("ext")
 NOW = 1_790_000_000.0      # fixed clock, mid-day local time is irrelevant: all messages are within the same day
 
 

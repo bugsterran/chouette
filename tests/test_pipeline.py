@@ -1,4 +1,4 @@
-"""«파이프라인» (sidereus/pipeline.py): validation parity with the runner, GET listing, save dry/write/backup, guards.
+"""«파이프라인» (chouette/pipeline.py): validation parity with the runner, GET listing, save dry/write/backup, guards.
 
 ⚠Projects, agents and backups live in a tmp dir: `known_projects` (pipeline_projects) and `BAK_DIR` (pipeline) are patched,
   `CLAUDE_DIR` on ctxsrc — never the live ~/.claude or the repo's own .claude/pipelines.
@@ -10,17 +10,17 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_prefs import get
 from tests.test_routes_post import post, PORT, EVIL
 
 cs = load()
-PL = sidereus("pipeline")
-PN = sidereus("pipeline_new")
-F = sidereus("features")
-CX = sidereus("ctxsrc")
-PP = sidereus("pipeline_projects")
-PS = sidereus("pipeline_schema")
+PL = chouette("pipeline")
+PN = chouette("pipeline_new")
+F = chouette("features")
+CX = chouette("ctxsrc")
+PP = chouette("pipeline_projects")
+PS = chouette("pipeline_schema")
 ORIGIN = "http://127.0.0.1:%d" % PORT
 
 SAMPLE = {
@@ -96,7 +96,7 @@ class Validate(unittest.TestCase):
 
 class Suggest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-sug-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-sug-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     def _sug(self, proj, names, user=()):
@@ -134,17 +134,17 @@ class Suggest(unittest.TestCase):
                                           ("검증", "ledger-gate"), ("라이브 검증", "ledger-live")]})
         self.assertEqual(out[0]["stages"][3]["model"], "sonnet")
 
-    def test_sidereus(self):
-        got, out = self._sug(".mailbox-mcp", ["sidereus-designer", "sidereus-implementer", "sidereus-verifier", "sidereus-reviewer"])
-        self.assertEqual(got, {"change": [("설계", "sidereus-designer"), ("구현", "sidereus-implementer"), ("검증", "sidereus-verifier"),
-                                          ("리뷰", "sidereus-reviewer")]})
+    def test_chouette(self):
+        got, out = self._sug(".mailbox-mcp", ["chouette-designer", "chouette-implementer", "chouette-verifier", "chouette-reviewer"])
+        self.assertEqual(got, {"change": [("설계", "chouette-designer"), ("구현", "chouette-implementer"), ("검증", "chouette-verifier"),
+                                          ("리뷰", "chouette-reviewer")]})
         self.assertEqual(out[0]["stages"][2]["model"], "sonnet")
         self.assertEqual(self._sug("none", ["writer", "helper"])[0], {})
 
 
 class Routes(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-pipe-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-pipe-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(os.path.join(self.proj, ".claude", "pipelines"))
@@ -169,7 +169,7 @@ class Routes(unittest.TestCase):
                   mock.patch.object(PL, "_strftime", lambda fmt: "20261001-120000"),
                   mock.patch.object(CX, "CLAUDE_DIR", os.path.join(self.tmp, "home")),
                   mock.patch.object(F, "_TOGGLES", {}),
-                  mock.patch.object(sidereus("prefs"), "CONFIG_PATH", os.path.join(self.tmp, "config.local.json"))):   # apply_get: never the live config
+                  mock.patch.object(chouette("prefs"), "CONFIG_PATH", os.path.join(self.tmp, "config.local.json"))):   # apply_get: never the live config
             p.start()
             self.addCleanup(p.stop)
 
@@ -197,12 +197,12 @@ class Routes(unittest.TestCase):
         self.assertEqual(out["projects"], [{"path": self.proj, "n": 1}])
 
     def test_list_roles(self):
-        ag = [{"name": n, "scope": "project"} for n in ("sidereus-designer", "sidereus-implementer", "sidereus-verifier", "sidereus-reviewer", "sidereus-ux-reviewer")]
+        ag = [{"name": n, "scope": "project"} for n in ("chouette-designer", "chouette-implementer", "chouette-verifier", "chouette-reviewer", "chouette-ux-reviewer")]
         with mock.patch.object(PL, "_agents", lambda proj: ag):
             out = self._list()
         r = out["roles"]
         self.assertEqual((r["design"], r["build"], r["check"], r["review"], r["ux"]),
-                         ("sidereus-designer", "sidereus-implementer", "sidereus-verifier", "sidereus-reviewer", "sidereus-ux-reviewer"))
+                         ("chouette-designer", "chouette-implementer", "chouette-verifier", "chouette-reviewer", "chouette-ux-reviewer"))
         self.assertTrue(all(isinstance(v, str) for v in r.values()))                 # names only
 
     def test_unknown_project(self):
@@ -370,7 +370,7 @@ class Routes(unittest.TestCase):
         self._skill_dir(os.path.join(self.tmp, "home"), "proj-ship")            # project copy wins
         self._skill_dir(os.path.join(self.tmp, "home"), "no-md", md=False)
         self._skill_dir(os.path.join(self.tmp, "home"), "Bad_Name")
-        self._skill_dir(os.path.join(self.tmp, "home", "sidereus-off"), "parked")
+        self._skill_dir(os.path.join(self.tmp, "home", "chouette-off"), "parked")
         out = self._list()
         self.assertEqual(out["skills"], [{"name": "proj-ship", "scope": "project"}, {"name": "home-ship", "scope": "user"}])
         self.assertNotIn("secret-skill-body", json.dumps(out))                 # names only, SKILL.md never read
@@ -408,7 +408,7 @@ class Routes(unittest.TestCase):
                 P = json.load(f)
             self.assertEqual(PS.validate(P, name), [])
         row = [r for r in self._list()["pipelines"] if r["name"] == "t-change"][0]
-        # project has no sidereus-* agents -> general-purpose; the designer/impl names here do not match the template's
+        # project has no chouette-* agents -> general-purpose; the designer/impl names here do not match the template's
         self.assertEqual({s["agent"] for s in row["stages"]}, {"general-purpose"})
 
     def test_create_cross_review_keeps_main_r1(self):
@@ -429,13 +429,13 @@ class Routes(unittest.TestCase):
 
     def test_create_keeps_existing_agents_and_makes_dir(self):
         shutil.rmtree(os.path.join(self.proj, ".claude", "pipelines"))
-        open(os.path.join(self.proj, ".claude", "agents", "sidereus-verifier.md"), "w", encoding="utf-8").close()
+        open(os.path.join(self.proj, ".claude", "agents", "chouette-verifier.md"), "w", encoding="utf-8").close()
         code, out, _ = self._create({"name": "fresh", "title": "새 것", "dry": False})
         self.assertEqual(code, 200, out)
         with open(os.path.join(self.proj, ".claude", "pipelines", "fresh.json"), encoding="utf-8") as f:
             P = json.load(f)
         self.assertEqual(P["title"], "새 것")
-        self.assertEqual([s["agent"] for s in P["stages"]][2], "sidereus-verifier")
+        self.assertEqual([s["agent"] for s in P["stages"]][2], "chouette-verifier")
 
     def test_import_from_other_project(self):
         other = os.path.join(self.tmp, "other")
@@ -490,7 +490,7 @@ class Routes(unittest.TestCase):
         self.assertEqual((P["name"], P["stages"][1]["agent"]), ("bf", "fixer"))
 
     def test_chip_sources_are_allowed(self):
-        # chips = known projects ∪ session cwd/repos ∪ Sidereus (80-structure.js strProjList) -> all must open, nothing else
+        # chips = known projects ∪ session cwd/repos ∪ Chouette (80-structure.js strProjList) -> all must open, nothing else
         allowed = PP.allowed_projects()
         self.assertTrue({self.proj, self.repo} <= set(allowed))
         self.assertNotIn("/no/such/dir", allowed)

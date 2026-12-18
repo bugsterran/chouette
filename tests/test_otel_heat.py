@@ -1,4 +1,4 @@
-"""R1 «Activity by hour»: sidereus/otel.py `_otel_src_heat` folds bysrc 5-min buckets into a weekday x hour grid.
+"""R1 «Activity by hour»: chouette/otel.py `_otel_src_heat` folds bysrc 5-min buckets into a weekday x hour grid.
 
 `_otel_src` is swapped per test; no file, clock or network is used (`now` is passed in).
 """
@@ -8,7 +8,7 @@ import unittest
 
 from tests import _load
 
-o = _load.sidereus("otel")
+o = _load.chouette("otel")
 
 
 def _ts(d, h, m=0):

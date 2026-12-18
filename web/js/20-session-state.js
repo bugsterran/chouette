@@ -75,17 +75,17 @@ function burnBand(burn){
 function sessLabel(x){
   if(!x) return stateLbl('unknown');
   const st = x.state || 'unknown';
-  if(st === 'gone') return T(x.goneWhy === 'silent' ? 'Disconnected?' : 'Disconnected');   // external CLI killed without SessionEnd (sidereus/ext.py)
+  if(st === 'gone') return T(x.goneWhy === 'silent' ? 'Disconnected?' : 'Disconnected');   // external CLI killed without SessionEnd (chouette/ext.py)
   // ⚠Codex row read from its rollout file (no hooks): only the file's age is known — never an input/answer/blocked state.
   if(x.rollout) return typeof x.ageSec === 'number'
     ? TV({msg: 'Last activity {n}m ago', vars: {n: Math.max(0, Math.floor(x.ageSec / 60))}}) : stateLbl('unknown');
   // ⚠Fixed server label: must not reach the split below, or "subagent" is shown as a tool name.
   if(x.blocked === 'subagent waiting for approval') return T('Blocked') + ' · ' + T(x.blocked);
-  // sidereus/live_probe.py sends '<Tool> waiting for approval': the tool name stays as-is, only the suffix is translated.
+  // chouette/live_probe.py sends '<Tool> waiting for approval': the tool name stays as-is, only the suffix is translated.
   const bw = typeof x.blocked === 'string' && / waiting for approval$/.test(x.blocked) ? x.blocked.slice(0, -21) : null;
   if(bw) return T('Blocked') + ' · ' + bw + ' ' + T('waiting for approval');
   if(x.blocked) return T('Blocked') + ' · ' + T(srvEn(x.blocked));
-  if(x.cmp && !x.blocked) return T('Compacting');   // compaction marker (sidereus/compact_marks.py); approval wins
+  if(x.cmp && !x.blocked) return T('Compacting');   // compaction marker (chouette/compact_marks.py); approval wins
   // ★Prompt arrived but the transcript didn't move (server gotPrompt). Calling it «Thinking» is false, and
   //   calling it «Awaiting input» means it is the human's turn, also false — **only what is known** is written.
   if(x.gotPrompt > 0)

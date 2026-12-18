@@ -193,9 +193,9 @@ class PiExtension(unittest.TestCase):
     def _with_rev(self, rev):
         with open(self.ext, encoding="utf-8") as f:
             src = f.read()
-        self.assertEqual(src.count('"<SIDEREUS_REV>"'), 1)
+        self.assertEqual(src.count('"<CHOUETTE_REV>"'), 1)
         with open(self.ext, "w", encoding="utf-8") as f:
-            f.write(src.replace('"<SIDEREUS_REV>"', json.dumps(rev)))
+            f.write(src.replace('"<CHOUETTE_REV>"', json.dumps(rev)))
 
     def test_r1_rendered_rev_rides_on_events(self):
         self._with_rev("0123456789ab")
@@ -210,7 +210,7 @@ class PiExtension(unittest.TestCase):
 
     def test_before_agent_start_sets_section(self):
         out, calls = self.drive("prompt", 5)
-        self.assertEqual(out["sections"], {"sidereus": "INVITE\n\nBRIEF"})
+        self.assertEqual(out["sections"], {"chouette": "INVITE\n\nBRIEF"})
         self.assertNotIn("SECRET", json.dumps(calls))   # the prompt never leaves pi
         ups = [c for c in calls if c["stdin"]["hook_event_name"] == "UserPromptSubmit"]
         self.assertEqual(sorted(os.path.basename(c["argv"][0]) for c in ups), ["ext_hook.py", "pipelines_brief.py"])
@@ -299,9 +299,9 @@ class PiExtensionWake(unittest.TestCase):
     def wake(self, scenario, mode="block", busy=False, cap=None, quiet_delay=0):
         env = dict(os.environ, PI_TEST_LOG=self.log, PI_TEST_WLOG=self.wlog, PI_TEST_WAKE=mode,
                    PI_TEST_QUIET_DELAY=str(quiet_delay))
-        env.pop("SIDEREUS_MAIL_WAIT_MAX", None)
+        env.pop("CHOUETTE_MAIL_WAIT_MAX", None)
         if cap is not None:
-            env["SIDEREUS_MAIL_WAIT_MAX"] = str(cap)
+            env["CHOUETTE_MAIL_WAIT_MAX"] = str(cap)
         r = subprocess.run([NODE] + self.args + ["--no-warnings", self.wdriver, self.ext_url, scenario,
                                                  self.wlog, "1" if busy else "0"],
                            capture_output=True, text=True, encoding="utf-8", timeout=60, env=env)

@@ -7,17 +7,17 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AM = sidereus("arch_map")
-AV = sidereus("arch_verify")
+AM = chouette("arch_map")
+AV = chouette("arch_verify")
 C1 = "c" * 40
-TREE = ["README.md", "sidereus/a.py", "sidereus/sub/b.py", "sidereus2/x", "web/app.js"]
+TREE = ["README.md", "chouette/a.py", "chouette/sub/b.py", "chouette2/x", "web/app.js"]
 
 
 class FilesTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archfiles-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archfiles-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         self.store = os.path.join(self.tmp, "store")
@@ -40,7 +40,7 @@ class FilesTest(unittest.TestCase):
             p.stop()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def put(self, path="sidereus", kind="module"):
+    def put(self, path="chouette", kind="module"):
         d = os.path.join(self.store, AV.repo_key(self.repo), C1)
         os.makedirs(d, exist_ok=True)
         m = {"v": 1, "repo": self.repo, "commit": C1,
@@ -53,12 +53,12 @@ class FilesTest(unittest.TestCase):
                 f.write(data)
 
     def test_r1_prefix_lists_only_its_files(self):
-        self.put("sidereus/")
+        self.put("chouette/")
         out = AM.files(self.repo, "s")
         self.assertTrue(out["ok"])
         self.assertEqual((out["files"], out["total"], out["why"], out["commit"]),
-                         (["sidereus/a.py", "sidereus/sub/b.py"], 2, "", C1))
-        self.assertNotIn("sidereus2/x", out["files"])
+                         (["chouette/a.py", "chouette/sub/b.py"], 2, "", C1))
+        self.assertNotIn("chouette2/x", out["files"])
 
     def test_r1_single_file_and_root(self):
         self.put("./web/app.js")
@@ -67,14 +67,14 @@ class FilesTest(unittest.TestCase):
         self.assertEqual(AM.files(self.repo, "s")["total"], len(TREE))
 
     def test_r2_cap_keeps_real_total(self):
-        self.tree = ["sidereus/f%03d.py" % i for i in range(250)]
+        self.tree = ["chouette/f%03d.py" % i for i in range(250)]
         self.put()
         out = AM.files(self.repo, "s")
         self.assertEqual((len(out["files"]), out["total"]), (AM.FILES_MAX, 250))
 
     def test_r2_cut_flag(self):
         self.put()
-        with mock.patch.object(AM, "_ls", lambda r, c: (["sidereus/a.py"], True)):
+        with mock.patch.object(AM, "_ls", lambda r, c: (["chouette/a.py"], True)):
             self.assertTrue(AM.files(self.repo, "s")["cut"])
 
     def test_r3_reasons(self):

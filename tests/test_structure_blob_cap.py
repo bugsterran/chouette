@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-SC = sidereus("structure_scan")
-SN = sidereus("structure_snap")
+SC = chouette("structure_scan")
+SN = chouette("structure_snap")
 _DEC = SN._struct_dec_build
 _FAKE = (3, [{"file": "a.py", "name": "f", "lang": "py", "line": 1, "lines": 3, "h": "x"}],
          False, 1, 0, {"vendor": 0, "vendorLines": 0, "test": 0, "testLines": 0}, {"t.py"})

@@ -226,7 +226,7 @@ class Strict(unittest.TestCase):
             self.assertEqual(a.read(), b.read())
 
     def test_schema_readonly_must_be_bool(self):
-        from sidereus import pipeline_schema as PS
+        from chouette import pipeline_schema as PS
         P = {"v": 1, "name": "x", "title": "X", "defaults": {"model": "inherit", "retry": 0},
              "stages": [{"title": "s", "agent": "general-purpose"}]}
         self.assertNotIn("readonly: true|false", PS.validate(dict(P, readonly=True), "x"))

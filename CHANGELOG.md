@@ -7,7 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- The viewer is now called Chouette (French for owl). The window title, the sidebar name, every on-screen text and the user docs say Chouette; the package, CLI command, MCP server, plugin, launchd label and data folder keep the `sidereus` name.
+- The viewer is now called Chouette (French for owl), formerly Sidereus, and so is every identifier: package `chouette`, the `chouette` CLI, MCP server `chouette` (tools `chouette_*`), plugin and marketplace `chouette`, launchd labels `io.chouette.*`, `CHOUETTE_*` environment variables, `X-Chouette-*` headers and the pipelines, agents and skills (`chouette-change`, `chouette-ship`, ...). The data folder is unchanged.
+- Breaking, to move an existing install: re-add the MCP server under the name `chouette` (`chouette setup-claude` prints the lines) and remove the old `sidereus` entry; in Claude Code re-add the marketplace and enable plugins as `<name>@chouette`; reinstall the login service (`chouette start --install-service`) and unload the old `io.sidereus.*` launchd jobs; rename `SIDEREUS_*` environment variables to `CHOUETTE_*`; press «Connect» again in Settings › «Diagnostics» for Copilot and pi, then delete the old `~/.copilot/hooks/sidereus.json` and `~/.pi/agent/extensions/sidereus.ts`.
 - New mark: a baby owl in a beret on a pastel tile, used for the sidebar, the tab icon and the app icons. When the viewer loses the server the owl closes its eyes and a red dot shows.
 
 ### Removed
@@ -38,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - «Tools» «Plugins»: «Disable» / «Enable» turns one installed plugin off or on in `enabledPlugins` of `~/.claude/settings.json` after a diff preview and confirm, with a backup first; it applies to new sessions.
 - Pipeline evaluation: a stage with a `judge` rubric shows an «LLM judge» column — «LLM score a/n» (items both judge passes marked yes) and «agreement b/n» (items both passes answered the same), or «not scored» with the reason; it is kept apart from gates and seeds and never blocks a run.
 - Demo (`--demo`): the attention list shows every attention kind (blocked, stall, abort, half-edited files, context 95%, mail waiting, idle background shells, done, failure alert, unread agent completions and the rest), each backed by a matching session state.
-- Session rows: with Claude Code 2.1.345 or later and the Sidereus Stop hook, a row's ctx % uses the context window Claude Code reports for that session (shown solid) from the end of its first turn; other sessions keep the estimate. Only the session id, window size and time are stored.
+- Session rows: with Claude Code 2.1.345 or later and the Chouette Stop hook, a row's ctx % uses the context window Claude Code reports for that session (shown solid) from the end of its first turn; other sessions keep the estimate. Only the session id, window size and time are stored.
 - File history: a «Files» group in the Cmd+K palette finds files edited in the last 7 days by path; choosing one opens its history — each edit's time, project, session, main or the agent's task line and model, with the file's commits interleaved by time (no edit contents). Clicking an edit opens the Timeline at that time with the session row highlighted. The history is kept on disk, so it survives a viewer restart.
 - «Working now» live line: each Claude Code session and subagent row shows what it is doing now — `Edit · <path> · 12s`, `Bash · <description> · 40s`, `Waiting on N subagents`, then `✓|✗ … · 3m ago` — with or without a pipeline run, and OTel on or off. It comes from the new `now_mark` hook (PreToolUse / PostToolUse / PostToolUseFailure, plugin 0.9.14) and stores only the tool name, the file path and the Bash `description` (cut to 80 characters, secret-looking values masked like the work log), never the command or other tool input. Without the hook, or for other CLIs, the row falls back to the tool name and its age.
 - Sweep world (`scripts/sweep_world.py`): sandbox Claude Code tool config (one hook, skill, agent, command and MCP server) for checking «Tools», and four transcripts that the attention parsers turn into done, abort, loop and ctx95.
@@ -73,7 +74,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The top strip's «Unread» cell opens the alerts panel; the same click used to close it again.
 - Demo: the security window's trivy-image findings are listed as rows, so the header counts match the list and «Critical only» shows the critical one.
 - A `claude attach` client or a one-shot `claude` subcommand (such as `claude agents`) is no longer counted as a live session, so a dead transcript in that folder no longer shows as live.
-- Sweep world (`scripts/sweep_world.py`) reads the attention thresholds from the source instead of importing `sidereus.attention`, which ran git and created data folders.
+- Sweep world (`scripts/sweep_world.py`) reads the attention thresholds from the source instead of importing `chouette.attention`, which ran git and created data folders.
 
 ## [0.26.0] - 2026-12-09
 
@@ -86,7 +87,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Timeline: a light «Changes» rail on the right lists the files each session edited, with +/- counts; only repositories a session changed, by edit tools or shell commands, are shown. It is docked at wide screens and folds to a «Changes N» tab when the Gantt would get too narrow. Hovering a session row highlights its files, and clicking a file opens the diff window on it. Files show as a folder tree, each group carries its branch as a label, and groups fold one by one or all at once (remembered).
-- Security checks: Spring Boot / Spring Cloud repos also run a Spring rule set shipped with Sidereus (offline): actuator endpoints exposed, the gateway actuator endpoint on, Swagger/springdoc/springfox left on, `permitAll` on actuator/API-docs paths or every request, and error responses with stack traces. A Spring build file whose dependencies osv-scanner did not read shows «not checked» instead of a silent 0.
+- Security checks: Spring Boot / Spring Cloud repos also run a Spring rule set shipped with Chouette (offline): actuator endpoints exposed, the gateway actuator endpoint on, Swagger/springdoc/springfox left on, `permitAll` on actuator/API-docs paths or every request, and error responses with stack traces. A Spring build file whose dependencies osv-scanner did not read shows «not checked» instead of a silent 0.
 - Pipelines: the «Security review» stage template checks Spring diffs for authentication/authorisation on every new or changed endpoint, actuator/Swagger exposure, keys in config, and gateway routes built from untrusted input.
 - The search palette (⌘K or «/») finds pipelines, tools and projects as well as sessions; «/» now opens it instead of focusing the current tab's search box (those boxes stay reachable by click or Tab), and does nothing while you type in a field or compose with an IME.
 - Session tools: Agents rows show the green «Live» mark while an agent of that type is running, including one resumed with SendMessage.
@@ -128,7 +129,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Branch board: closing the board clears its row selection; closing a work tab clears the state tied to that tab.
 - Health: folding the «Stale» list drops a pending «Clear» confirm, so unfolding shows the list, not the old question.
 - Settings: closing without «Save» discards unsaved feature toggles, mailbox-watch choices and preference texts, so a reopen no longer shows an old «Changes … Save/Undo» bar.
-- Settings › Diagnostics: the Sidereus hook chips under «Hooks on the same event» use a light blue tint instead of the solid button blue, so their dark text is readable again (about 2.6:1 before in the light theme).
+- Settings › Diagnostics: the Chouette hook chips under «Hooks on the same event» use a light blue tint instead of the solid button blue, so their dark text is readable again (about 2.6:1 before in the light theme).
 - Timeline: keyboard focus on the summary «more» toggle, a worktree fold caret or a pipeline strip no longer drops to the page on the next automatic refresh.
 - Tools: a Codex MCP server whose quoted name uses an escape (for example `"café"`) shows its real name, and its detail opens with the entry instead of empty.
 - Settings › Preferences: after a Claude Code setting reads «Not applied» or «Could not re-read», typing in the field or applying the same value no longer leaves the row on «Checking…».
@@ -139,7 +140,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Chat box, Attention reply, work-popup composer, «To-do» add box and the search palette: the Enter that commits Korean/Japanese IME input in Safari no longer sends the message, saves a half-typed to-do or picks a palette row; a network failure in the chat box or composer shows the translated connection error instead of the browser's raw «Failed to fetch».
 - Participants: «Unread» counts only messages in the room or DM you are viewing, like the other columns.
 - Structure: a requested architecture analysis that finishes while you are on another tab now closes on its own, marks the Structure tab with a dot, and shows «Architecture diagram ready» above the map until dismissed.
-- Pipelines and the tour: the demo command for a cloned copy is `cd <dir> && python3 -m sidereus start --demo`, so it works when pasted in any folder.
+- Pipelines and the tour: the demo command for a cloned copy is `cd <dir> && python3 -m chouette start --demo`, so it works when pasted in any folder.
 
 ## [0.25.0] - 2026-12-02
 
@@ -260,7 +261,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- «Session tools» (Tools tab): pick a live session to see an orbit of the MCP servers it can load, each with that session's own state (connected, failed with its error code, login needed, unknown), call count and last call; Claude Code, Codex and pi (pi through the Sidereus pi extension, including calls made inside `codemode`; an extension installed before this release shows «Partly connected» in Settings › «Diagnostics» and its ok/fail stays unknown until pi «Connect» is run again). A node offers «Task», «Diagnose» and «Restart» as a mailbox message shown before it is sent and kept in a request log, and «Reconnect» as per-CLI steps with Copy. Sidereus never reconnects or restarts a server itself. The orbit fills the window height; more servers than fit on a ring spread over a staggered grid around the centre instead of overlapping. The project name in the centre shows in full (a smaller font for long names instead of an ellipsis), and a failed node keeps its error code on one line. Chips «MCP | Skills | Agents | Hooks» switch the orbit to the skills (including slash commands), agents and hook events a Claude Code session can load, each with that session's call or run count (unused items dimmed; never hook commands or output) and a «Task» request only; on Codex, pi and other CLIs those chips show «Not read for this CLI yet».
+- «Session tools» (Tools tab): pick a live session to see an orbit of the MCP servers it can load, each with that session's own state (connected, failed with its error code, login needed, unknown), call count and last call; Claude Code, Codex and pi (pi through the Chouette pi extension, including calls made inside `codemode`; an extension installed before this release shows «Partly connected» in Settings › «Diagnostics» and its ok/fail stays unknown until pi «Connect» is run again). A node offers «Task», «Diagnose» and «Restart» as a mailbox message shown before it is sent and kept in a request log, and «Reconnect» as per-CLI steps with Copy. Chouette never reconnects or restarts a server itself. The orbit fills the window height; more servers than fit on a ring spread over a staggered grid around the centre instead of overlapping. The project name in the centre shows in full (a smaller font for long names instead of an ellipsis), and a failed node keeps its error code on one line. Chips «MCP | Skills | Agents | Hooks» switch the orbit to the skills (including slash commands), agents and hook events a Claude Code session can load, each with that session's call or run count (unused items dimmed; never hook commands or output) and a «Task» request only; on Codex, pi and other CLIs those chips show «Not read for this CLI yet».
 - «Tools»: a user agent that has the same name as a project agent is marked «overridden», with the projects where Claude Code uses the project one in its tooltip.
 
 ### Changed
@@ -297,7 +298,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Attention: «Stopped by limit», «Cut by external cause» and «Cause needs a look» cards go to the row of the session that hit them, so its resume clears them instead of the card waiting out its 30 minutes on the newest row of the folder.
-- Attention: a single failure alert names its kind in English too («Stopped by limit», «Half-edited files», ...) instead of a bare «Failure alert», on screen and in the `sidereus_attention` reason; several still fold to «Failure alert (n)».
+- Attention: a single failure alert names its kind in English too («Stopped by limit», «Half-edited files», ...) instead of a bare «Failure alert», on screen and in the `chouette_attention` reason; several still fold to «Failure alert (n)».
 - Branches: a folder that becomes a repository after it was first seen (`git init`, clone), including one above an idle session's folder, now reaches the repository picker within 30 seconds instead of only after a restart, and an open Branches tab left on «No git repository in the session list yet» loads the repository as soon as one appears instead of only after a reload.
 - Branches: a repository reached both through a symlink and through its real path is listed once in the repository picker.
 - Branches: the HEAD branch chip ends with an ellipsis when it is cut, and a commit's sha and age in the side pane stay on one line.
@@ -318,7 +319,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Highlights**
 
-- Branches and Conflicts: repos and files worked on from pi, Codex, Cursor or Copilot sessions now show in the repository picker, work units and file ownership («Conflict risk», `sidereus_file_peers`).
+- Branches and Conflicts: repos and files worked on from pi, Codex, Cursor or Copilot sessions now show in the repository picker, work units and file ownership («Conflict risk», `chouette_file_peers`).
 - Pipelines: a failed check run on uncommitted work no longer turns every pipeline's verdict to `pl_broke`, and a review stage whose agents all passed can no longer loop back.
 - Attention: «Half-edited files» goes only to the session that left the files, instead of every session in that folder.
 
@@ -343,7 +344,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Attention: in English, the «Same error repeated» and «Same action repeated» rows no longer end with the Korean word for "tool" when the tool is unknown; a named tool is still shown.
 - Structure: flow steps with no current verdict (an older verifier or a missing verdict file) show as «Not checked» in grey with «?» in the flow picker instead of as red failures; step tooltips show the translated reason instead of a raw code.
 - Branches: repos worked on only from pi, Codex, Cursor or Copilot sessions now appear in the repository picker and in work units; for pi, repos it edited outside its working directory count too.
-- Conflicts: files edited from pi sessions now count for file ownership, so «Conflict risk», the file owners in Branches and the `sidereus_file_peers` tool see them.
+- Conflicts: files edited from pi sessions now count for file ownership, so «Conflict risk», the file owners in Branches and the `chouette_file_peers` tool see them.
 - Demo: the demo world now shows the loop and tool-failure attention rows, a pipeline run waiting on a command, the folded «Get started» checklist in Pipelines Watch (3 of 4 steps done) and a «Loop-back after a pass» (`verdict`) block in Harness; its pi row spends credits, so the «Credits» chip and the «Spending credits» row show as well.
 - Pipelines: a failed check run on uncommitted work no longer marks every earlier pass as broken, so one red run mid-change no longer turns the verdict to `pl_broke` for every pipeline; a failed check on committed code still does.
 - Pipelines: when one of several Agent calls sent in one message is refused before it runs, the stage no longer counts it and the «PASS → next» hand-off is no longer held back after the other calls return (plugin 0.9.7).
@@ -364,7 +365,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Security checks: syft writes a CycloneDX SBOM per scanned commit and grype checks it for CVEs (rows show «package version», beside osv-scanner). Maven versions managed by parent POMs are looked up on Maven Central when online; no build tool is run. The issues window and the Markdown report open with a summary: counts per category (CVE · SAST · Secret · Config), severity totals, the grype DB build time and «upgrade X to Y resolves N» per package.
-- Pipelines: stages take an optional reasoning effort next to the model, shown on the card and editable in the side panel; Sidereus' own pipelines use low for gate-only stages and high for judgment stages.
+- Pipelines: stages take an optional reasoning effort next to the model, shown on the card and editable in the side panel; Chouette' own pipelines use low for gate-only stages and high for judgment stages.
 - Structure: «Export HTML › Ask the session to draw» relays (preview + confirm) a request to a live session working in that repository to write the overview from its own analysis; the gated overview reads «drawn by <session id>». A brief.json may carry an optional numbers-only `layout` that is drawn as given and refused when boxes overlap, arrow ends leave a box border, labels cover a box or line, or anything leaves the figure.
 - Structure: «Export HTML › Simple» opens an older map's own overview too, marked «HEAD is N commits ahead» like «Detailed»; only a new overview request still needs the map at HEAD.
 - Structure: a store module's detail in «Architecture» shows «Data path» — the entry points that write it («Written by») and read it («Read by»), worked out from the map's verified read/write edges and the flows' checked steps; a row opens that flow.
@@ -393,7 +394,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Timeline: a pipeline run between stages no longer reads «Aborted» while its session waits on its own background command, subagent or workflow; the line names what it waits on.
 - Timeline: the tab dot also lights for a session whose turn ended while its own background command, subagents or workflow still run, instead of reading idle during a long build.
 - Status bar: the credit line no longer disappears when extra usage is disabled or used up; it stays with «off» and the reason.
-- Sessions: pi subagent child lines show their tokens instead of 0; the Sidereus pi extension now reports each child reply's token counts (run `/reload` in open pi sessions to load it).
+- Sessions: pi subagent child lines show their tokens instead of 0; the Chouette pi extension now reports each child reply's token counts (run `/reload` in open pi sessions to load it).
 - Attention: «Spending credits» and the «Credits» chip no longer show while extra usage is off; pi's requests then draw on the plan's 5h limit, not credits.
 - Status bar: the Korean label for «Machine busy» (load above twice the CPU count) now reads as overload, with the number named as load average; the English text is unchanged.
 - Tests: `bash tests/run.sh tests/test_x.py` runs that file instead of failing with «Start directory is not importable»; other arguments still go to unittest discover.
@@ -404,17 +405,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Highlights**
 
-- Platforms: pi connects through «Connect» (hooks, MCP servers, a Sidereus extension), and new mail wakes an idle pi session without a model turn while it waits.
+- Platforms: pi connects through «Connect» (hooks, MCP servers, a Chouette extension), and new mail wakes an idle pi session without a model turn while it waits.
 - Security checks: osv-scanner findings get a reachability verdict, and test code is left out of the code scanners by default («Include test code» scans it).
 - Requests: recipient pickers (security fixes, Harness «Next step», pipeline evaluation, runs) list live sessions of every platform, not only Claude Code.
 
 ### Added
 
-- Platforms: pi hooks and the Sidereus MCP server connect through «Connect» in Settings › «Diagnostics» (an extension plus `mcp.json`, previewed first); a pi row without hooks shows «Hooks not connected».
-- Platforms: new mail wakes an idle pi session through the Sidereus pi extension (one turn with the mail metadata only, sent only while pi is idle); no model turn runs while it waits.
+- Platforms: pi hooks and the Chouette MCP server connect through «Connect» in Settings › «Diagnostics» (an extension plus `mcp.json`, previewed first); a pi row without hooks shows «Hooks not connected».
+- Platforms: new mail wakes an idle pi session through the Chouette pi extension (one turn with the mail metadata only, sent only while pi is idle); no model turn runs while it waits.
 - Sessions: two live sessions in one folder each show a muted «n in folder» chip; its tooltip says cost and To-do are folder totals.
 - Sessions: pi subagent children hang under their pi parent row with the agent name as label (re-run «Connect» for pi).
-- Sessions: a running pi session whose loaded Sidereus extension is older than the current one shows an «Old extension» chip; its tooltip says to run `/reload` in pi, or to «Connect» pi in Settings › «Diagnostics» first when the installed file is old too.
+- Sessions: a running pi session whose loaded Chouette extension is older than the current one shows an «Old extension» chip; its tooltip says to run `/reload` in pi, or to «Connect» pi in Settings › «Diagnostics» first when the installed file is old too.
 - Sessions: the work-log popup shows steps and replies for pi sessions, read from the pi session file.
 - Docs: a pi migration pipeline template (`docs/examples/pipelines/migrate-pi.json`, stages Inventory, Map, Convert, Verify, Report) keeps the Claude Code files as the source and gives pi symlinks or generated copies; linked from the pi section of HOOKS (untested on pi).
 - Security checks: osv-scanner findings get a reachability verdict — «Unused (verified)» (collapsed, out of the counts), «Invalidated» with the hit file:line, or «Unjudged»; the builtin `osv-triage` pipeline reads the advisory preconditions of unjudged ids and appends fixed-string usage rules (source URL and date) through `scripts/osv_rules.py`.
@@ -443,7 +444,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: the one-page overview («Simple») gives every arrow its own lane and moves labels to a free spot, so a busy figure no longer stacks labels on each other or on box text; lanes are ordered to cross the fewest lines and labels and keep clear of band titles; an existing overview changes after «Redraw».
 - Plugin: the SessionStart hook shipped in the plugin includes the pi id prompt above (the plugin copy was stale).
 - Platforms: a pi session without a `pi:<cwd>` mailbox id is asked at start whether to register `<folder>-pi`, instead of being told the derived id as if it were logged in.
-- Platforms: pi «Connect» no longer reports connected while `~/.pi/agent/mcp.json` keeps its own `mailbox` entry that skips the Sidereus launcher (pi logins then never count); Diagnostics says to edit that entry by hand.
+- Platforms: pi «Connect» no longer reports connected while `~/.pi/agent/mcp.json` keeps its own `mailbox` entry that skips the Chouette launcher (pi logins then never count); Diagnostics says to edit that entry by hand.
 - Sessions: the branch chip shows the live git branch of the folder; a session back from an isolation worktree no longer keeps the `worktree-agent-…` name.
 - Platforms: an idle pi session no longer drops out of the mailbox after a refused wake (wake cap or busy); its waiter keeps the presence alive and wakes only on newer mail (re-run «Connect» for pi).
 - Accounts: a profile signed in to the primary's account is never taken as «Main account» or the in-use account.
@@ -480,7 +481,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Platforms: a Gemini `settings.json` or `~/.codex/hooks.json` saved with a UTF-8 BOM is read normally; Gemini showed «Sidereus hooks are missing» while Connect said connected, and the hook list was empty.
+- Platforms: a Gemini `settings.json` or `~/.codex/hooks.json` saved with a UTF-8 BOM is read normally; Gemini showed «Chouette hooks are missing» while Connect said connected, and the hook list was empty.
 - Quota details: a usage-billed seat (credit mode) no longer shows «Who is using the 5h»; that seat has no 5-hour window.
 - Work popup for pi, Cursor and Copilot sessions says «Session events» and that it reads the session file, not hook events; pi shows its real last tool.
 - Quota details: «Who is using the 5h» stays visible when the primary is a credit seat but the list is another account's.
@@ -604,8 +605,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Pipelines: the "Get started" checklist shows even when one project has an invalid pipeline file (it was hidden as "unknown").
 - Structure: edge labels in the architecture overview and focus view prefer spots clear of other edges' lines, so a label no longer reads as another edge's.
-- CLI: `sidereus status`/`stop` with `MAILBOX_DIR` set elsewhere no longer treat that instance as the installed service; a service without `--port` is read with its own data folder's port.
-- CLI: `sidereus redcheck --help` prints its own usage and exits 0.
+- CLI: `chouette status`/`stop` with `MAILBOX_DIR` set elsewhere no longer treat that instance as the installed service; a service without `--port` is read with its own data folder's port.
+- CLI: `chouette redcheck --help` prints its own usage and exits 0.
 
 ## [0.14.0] - 2026-11-03
 
@@ -619,14 +620,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Pipelines: a "Get started" checklist (Claude Code connected, Project added, First pipeline, Gate red-checked), built from existing data and gone once all are done or on "Hide".
 - Pipelines: "Start with recommended setup" writes quick-fix, change and bugfix pipelines with a gate from the detected test command or a one-line input; diff preview and confirm, never overwrites, strict mode is an unticked opt-in.
-- Pipelines: "Request a red check" in the evaluation panel relays a red-check request to a live session of the project after preview and confirm; `sidereus redcheck` runs the bundled runner, so red checks work in pipx and uv installs.
+- Pipelines: "Request a red check" in the evaluation panel relays a red-check request to a live session of the project after preview and confirm; `chouette redcheck` runs the bundled runner, so red checks work in pipx and uv installs.
 - Structure: zoom controls on the architecture map (- 100% + Fit); the % label follows Ctrl/Cmd+wheel zoom too.
 
 ### Changed
 
 - Header: the "CLI hooks not connected" chip shows the platforms as logos.
 - Pipelines: a running stage done by the orchestrator (no agents) shows its elapsed time on the canvas chip.
-- Pipelines: the Run button's tooltip says it opens a run request that the chosen session executes; Sidereus runs nothing.
+- Pipelines: the Run button's tooltip says it opens a run request that the chosen session executes; Chouette runs nothing.
 - Pipelines: "Run" opens a side layer that hangs right under its button instead of a block under the canvas; the canvas does not move.
 - Pipelines: the bundled refactor, docs and release pipelines gate every stage a command can grade (file-editing stages run `check.sh --fast`, verify stages `--full`, CI stages watch their exact commit).
 - Pipelines: recommended setup picks pytest only when the project configures it (pytest.ini, conftest.py, pyproject, setup.cfg or tox.ini); a `tests/` folder alone leaves the gate for you to fill.
@@ -635,11 +636,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Attention: an unanswered "Question waiting" card no longer drops when long unattended work pushes the question out of the parsed transcript tail; only a real reply after it clears the card.
 - Pipelines: a skipped red check shows its reason on hover and offers the red-check command.
-- Pipelines: run requests composed by Sidereus (Pipelines "Run", architecture map, security checks) are English; stage titles stay as written.
+- Pipelines: run requests composed by Chouette (Pipelines "Run", architecture map, security checks) are English; stage titles stay as written.
 - Structure: in the architecture map focus view the zoom bar has its own row and no longer covers the diagram at 1100 and 900.
 - Sessions: a background job resumed with `claude -r <id>` or from a path with spaces retires its pre-/clear row.
 - Pipelines: a red check result is kept per repository. The same gate text in another repository (`npm test`) no longer marks that repository's gate as red-checked or overwrites its result.
-- Plugin: version 0.6.0, so `claude plugin update` brings the hook and MCP fixes made since Sidereus 0.13.0 (Claude Code caches a plugin per version).
+- Plugin: version 0.6.0, so `claude plugin update` brings the hook and MCP fixes made since Chouette 0.13.0 (Claude Code caches a plugin per version).
 - Pipelines «Start with recommended setup»: the preview lists file names instead of «[object Object]», an empty test command saves without a gate (projects with no detected command could not save at all), a preview error keeps the form editable, and the saved message names the written files.
 - Pipelines «Request a red check»: the preview and the sent line scroll into view, the message names the target repository, and recipient labels show project and state (also for eval fix requests).
 - Demo: the room invite preview includes the Topic line like the real one.
@@ -670,7 +671,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Korean UI: server error messages (pipelines, settings, To-do, rooms, git, hooks) are translated; messages with a file name or count send it separately; OS and exception text stays as sent.
 - Quota details: the 5h % in the burn header and the saver badge each show their «as of» time, so two different figures in one modal no longer read as a contradiction.
 - Pipelines: a denied stage jump no longer lights the stage as «main»; a stage title over 40 characters is named in the hint instead of an unmatchable tag; the npm-audit install hint is a command.
-- MCP: an unknown tool name returns JSON-RPC -32602; `sidereus_attention` labels idle-mail and idle-shell signals; a bad To-do request body gets a body error.
+- MCP: an unknown tool name returns JSON-RPC -32602; `chouette_attention` labels idle-mail and idle-shell signals; a bad To-do request body gets a body error.
 - Structure › Architecture: with a flow lit, the toolbar hint no longer shrinks to a sliver at 900–1100 px; it hides, and a narrow bar shows the lit counter as numbers (full sentence in its tooltip).
 - Pipelines: a red check first runs the gate on the clean clone (also for `check.sh --fast`/`--full` gates); a gate that already fails is reported as skipped instead of recording a pass, and "Gate red-checked" counts only passes.
 - Pipelines: renaming and reordering a stage in one save keeps the stage's key order.
@@ -691,7 +692,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Highlights**
 
-- Plugin 0.5.0: `claude plugin update sidereus@sidereus` now brings every hook change since Sidereus 0.7.0 (strict mode, the To-do MCP tool, Windows fixes). Earlier releases kept the plugin at 0.4.0, so updating did nothing. The release audit now fails when plugin hooks change without a version bump.
+- Plugin 0.5.0: `claude plugin update chouette@chouette` now brings every hook change since Chouette 0.7.0 (strict mode, the To-do MCP tool, Windows fixes). Earlier releases kept the plugin at 0.4.0, so updating did nothing. The release audit now fails when plugin hooks change without a version bump.
 - Attention: sessions waiting for your approval or answer sit in their own "Needs your response" group on top.
 - Attention: a row marked "Done" stays dismissed instead of coming back on the next poll.
 
@@ -709,7 +710,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Settings: the "Burndown curve" option is gone; it changed nothing (the quota details always show the curve). "Token widgets on the right" now says it applies only while the session list is pinned.
 - Harness: the report title is just "Harness report", and a stale runtime check shows its check time once.
 - Sessions: a session card no longer repeats its to-do line when a running subagent row right below shows the same task.
-- A hidden viewer tab no longer polls harness evidence, branches or hook-connect status; the view refreshes once when it becomes visible. `/api/state` drops two keys nothing read (`fail1h`, `bgskip`), and `sidereus start/stop` checks liveness with a small request instead of the full state.
+- A hidden viewer tab no longer polls harness evidence, branches or hook-connect status; the view refreshes once when it becomes visible. `/api/state` drops two keys nothing read (`fail1h`, `bgskip`), and `chouette start/stop` checks liveness with a small request instead of the full state.
 - Pipelines: the run bar beside subagent rows in the Now list has a tooltip naming its run ("Subagents of pipeline run: <name>").
 - Pipelines: when the orchestrator does a stage itself (requirements, CI check, owner confirm, publish), the hand-off line and the skip message name the exact Bash tag that marks it, so the next stage is no longer refused.
 - Pipelines: the bundled implementer brief carries a self-check of the review findings that recur most (unknown shown as zero, double counting, ended rows coming back, and others), and the designer names the ones that apply under Risk.
@@ -718,7 +719,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Structure: the header reload button in Architecture view reloads the architecture map; it reloaded only the size view's data.
-- Plugin: version 0.5.0. The plugin stayed at 0.4.0 since Sidereus 0.7.0, so `claude plugin update` kept the old hooks (Claude Code caches a plugin per version); updating now brings strict mode, Windows gate evidence and the To-do MCP tool.
+- Plugin: version 0.5.0. The plugin stayed at 0.4.0 since Chouette 0.7.0, so `claude plugin update` kept the old hooks (Claude Code caches a plugin per version); updating now brings strict mode, Windows gate evidence and the To-do MCP tool.
 - Sessions: a long-running Bash in auto mode is no longer shown as "Bash waiting for approval".
 - Sessions: after `/clear`, the previous session id of the same process no longer shows as a second live row.
 - Terminal: a Claude Code background job jumps to the terminal tab of the claude that started it. When that tab is gone, the button says "Background" and copies `claude attach <id>` instead of `claude --resume`, which would open a second session.
@@ -741,7 +742,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sessions: the terminal hosting a Claude Code background job no longer adds a second "Waiting for input" row from an old transcript in the same folder.
 - Pipelines: a request whose last stage was renamed closes on screen when the run ends, as it already did for the hook.
 - Pipelines: when one session holds several open runs, the subagents of every run are grouped under their own run bar in the Now list; the second run's agents showed as plain rows.
-- Tour: the pipeline step says "Press Edit" when the Edit button exists but is scrolled out of view, and the plugin step no longer calls the Sidereus MCP server read-only.
+- Tour: the pipeline step says "Press Edit" when the Edit button exists but is scrolled out of view, and the plugin step no longer calls the Chouette MCP server read-only.
 - Chat: at 1100 px the toolbar wraps to a second line instead of scrolling the page sideways.
 - Quota: a half-written `.claude.json` no longer lets another account's OMC cache mix into the primary account's quota for 30 s, and the "OMC cache not read or written" warning is no longer logged again on each flip.
 
@@ -765,11 +766,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- To-do list per project: sessions record items (open, in progress, done) through the Sidereus MCP tool (nothing is written in the repo), the session row shows "To-do n", and the expanded list lets you add and check items and see them "By day".
+- To-do list per project: sessions record items (open, in progress, done) through the Chouette MCP tool (nothing is written in the repo), the session row shows "To-do n", and the expanded list lets you add and check items and see them "By day".
 - Copilot CLI: session list and state via hooks, and "Connect" installs the hooks file. Refs #10
 - Copilot CLI: token usage on session rows and the timeline, and its quota in the status bar. Refs #10
 - Copilot CLI: pipeline stages light up for Copilot sessions, and "Connect" also adds the pipeline hooks. Refs #10
-- Cursor CLI and Copilot CLI sessions appear in the session list and the timeline without Sidereus hooks (read from each CLI's own records, metadata only); a header chip flags CLIs whose hooks are missing. Refs #9 #10
+- Cursor CLI and Copilot CLI sessions appear in the session list and the timeline without Chouette hooks (read from each CLI's own records, metadata only); a header chip flags CLIs whose hooks are missing. Refs #9 #10
 - Attention: "Idle shells" flags a live session whose background shells have produced no output for 15 minutes.
 - Harness report: a gate cost line (caught, blocked, overridden; gate time, hook overhead, time paused by a block, last 7 days) next to what the gates caught. Refs #27
 
@@ -814,7 +815,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The «Harness» view is renamed «Harness report» (switch, view title, Settings › «Features») and is on by default for new installs; a saved setting that turns it off is kept. Refs #27
 - Harness: «Config map» moved to the top of Tokens › «Tools» (same content, open state remembered); the Harness report gains a folded «How to read this» explaining the four numbers, «What is guarding» and the incident cards. Its «problems» / «to check» counts open the map in Tools.
 - Harness report: fourth tile and checkpoint «Found by a person first» — ended runs of pipelines marked `"catch": "person"` (bug-fix pipelines), each card listing the commits in the run window and the `tests/` files they touched, or «no guarding test». «Failed again later» and «Reverted» merge into one «Broke again» tile; reverted cards stay as they were.
-- Harness report: «After push (CI)» checkpoint from `gh run watch --exit-status` results recorded by the evidence hook — run and caught counts, CI cards on click, red→green CI incidents, and «Holding: CI streak n/5» (newest greens in a row, reset by a red). Hidden with no CI records; Sidereus never calls GitHub. Refs #27
+- Harness report: «After push (CI)» checkpoint from `gh run watch --exit-status` results recorded by the evidence hook — run and caught counts, CI cards on click, red→green CI incidents, and «Holding: CI streak n/5» (newest greens in a row, reset by a red). Hidden with no CI records; Chouette never calls GitHub. Refs #27
 - Harness: folded «Guard self-check» table from `scripts/harness_selfcheck.py` results — per guard the case it must catch and the control it must let through (situation fed · expected · actual · PASS/FAIL), beside the real «Blocked n» / «caught n» counts; «Not run yet» with the command when there are no results, «different commit» when they come from another HEAD. The viewer only reads the results file. Refs #27
 
 ### Fixed
@@ -834,7 +835,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Harness: «Runtime behind latest patch» card from the newest security report — per runtime, current → latest patch in its cycle (security fix, end of life) and cycles behind the newest release, one next step each; a stale report asks for a rerun, no report shows «No check on record» with the command.
 - Security checks: trivy scans Dockerfiles for misconfigurations by default; `--images` also scans each base image (Dockerfile `FROM`, compose `image:`) for CVEs, deduplicated across images, (a `FROM ${ARG}` uses the ARG's default declared before the first `FROM`) with a «Base images» report section (fixable high/critical → replace base image, unfixed → waiting). A registry login or DB download failure is a failed row with its reason, never a clean result.
-- Structure: a running security check shows a run banner under the header, like the architecture-map run (stage, project · session, «Stop» when the request came from Sidereus).
+- Structure: a running security check shows a run banner under the header, like the architecture-map run (stage, project · session, «Stop» when the request came from Chouette).
 - Structure: the «N outside {style} flow» badge is a toggle: its tooltip says it is a review hint, not an error, and pressing it lists only those edges (each with its reason) under a «Not an error · N edges to review» line; pressing again, or picking a module or flow, restores the full list.
 - Pipelines: per-project strict mode — with `.claude/pipelines/_policy.json` `{"enforce":"writes"}`, Edit/Write and `git commit` are refused while no run of the session is open (15 minutes after a run ends still count, so the ship commit lands); Bash writes into the repo (redirects, `tee`, `sed -i`, also after `then`/`do`, `VAR=` and `env`) are gated too; a pipeline marked `"readonly": true` (review) does not unlock writes; a light `quick-fix` pipeline ships for known small fixes.
 - Pipelines: a stage card's «gate FAIL» line opens the Harness incident card that started from that failure (or says it is not fixed yet); «Pipelines» returns to the same pipeline and scroll.
@@ -897,7 +898,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Pipelines: the «pipeline file not found» note for a run from another folder names the session's folder and says to use «Add project» on the folder holding the pipeline file.
 - Header: the second number on «Sessions» reads «need you n» instead of a bare count next to the open-session count.
-- Structure: «Redraw» / «Generate diagram» say in their tooltip that they ask a live session (preview first), and the «repository location is unknown» reason now says it needs Sidereus run from a git clone.
+- Structure: «Redraw» / «Generate diagram» say in their tooltip that they ask a live session (preview first), and the «repository location is unknown» reason now says it needs Chouette run from a git clone.
 - Structure: the security badge reads «Security issues n», and its tooltip shows «ran · n found» per scanner instead of «ok», which read as «no findings» next to a non-zero count.
 - Structure: a sent «Request fix» from the security checks window survives a page reload and shows who got it, when, and whether the session acknowledged it.
 - Pipelines: a sent «Request fix» from the evaluation window survives a page reload and shows who got it, when, and the session's acknowledgement, for the open pipeline only.
@@ -919,7 +920,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sessions: the account tooltip no longer ends in an empty «config dir» when the directory is unknown.
 - Structure: at 900 px the map scrolls far enough that bottom-left modules can be brought out from under the floating detail panel.
 - Sessions, Timeline and Pipelines: clicking an agent started by a Claude Code workflow opens that agent's work log (it opened nothing, an empty log, or the whole session's log).
-- Structure: a diagram run requested for the Sidereus repository itself no longer shows as running (with a Stop button) on another project the same session drew earlier, and an older request from that session no longer reads «Running» once a newer one starts.
+- Structure: a diagram run requested for the Chouette repository itself no longer shows as running (with a Stop button) on another project the same session drew earlier, and an older request from that session no longer reads «Running» once a newer one starts.
 - Pipelines and Structure: a run whose last stage ran as a background agent reads done as soon as that agent finishes (it showed «Running» with a Stop button for up to 30 minutes), and «Stop» on a stage the main session runs itself now ends as «Stopped» instead of staying «Stopping».
 - Security: bandit reports nothing on shipped code — intentional patterns (silent hook error handling, subprocess with a fixed argument list) are declared once in `pyproject.toml` with the reason, the rest are checked one by one; the invite hook calls `/bin/ps` by full path.
 - Structure › security checks: the header stays on one line — «Run security check» no longer drops alone onto a second line; the two buttons stay together on the right and the folder·commit text shortens first.
@@ -941,7 +942,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: with two or more stages running at once (loop-backs, fan-out) and none picked, the result pane shows one card per running stage (stage, agent, running agents with «tool · ago»); a card click selects the stage like a canvas node click.
 - Pipelines: stages show what each agent does — result pane agent buttons carry the task line next to the type, and the stage header and canvas node show the agent file's one-line description.
 - Pipelines: each running stage agent in the run view shows what it is doing now — the current tool name and how long ago it last wrote («Bash · 12s», «Idle · 3m»); tool input never appears.
-- Hooks: Cursor, Codex and Gemini CLIs installed without Sidereus hooks get a «Connect» line on the first screen and in Settings › «Diagnostics»; it previews the diff, backs up the file and merges the Sidereus entries next to your own hooks (Codex then needs `/hooks` approval) (#21).
+- Hooks: Cursor, Codex and Gemini CLIs installed without Chouette hooks get a «Connect» line on the first screen and in Settings › «Diagnostics»; it previews the diff, backs up the file and merges the Chouette entries next to your own hooks (Codex then needs `/hooks` approval) (#21).
 - Hooks: Cursor CLI sessions show up through `ext_hook.py --platform cursor` — its camelCase events are mapped, the folder comes from `workspace_roots`, and `ext-hooks/cursor-hooks-example.json` is the hook file (macOS, Cursor CLI 2026.10.22). They also get a Timeline row, drawn from hook event times.
 - Tokens: Cursor CLI token counts from its `stop` hook (counts and generation id only) now reach «Today», Tokens › «By platform» and the Timeline row, counted once per turn and kept after the session ends or the viewer restarts.
 - Status bar: a CLI with a session today but no tokens yet (a failed first reply, or Cursor) shows «Today 0» instead of being left out.
@@ -961,7 +962,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Sessions: on Windows and Linux an open Claude Code session no longer lists as ended — liveness comes from `claude agents` when no process list is available.
-- CLI: `doctor` and the CLI hints name the command for how Sidereus was installed — `sidereus` for a pipx/uv install, `py -m sidereus` on Windows, else `python3 -m sidereus`.
+- CLI: `doctor` and the CLI hints name the command for how Chouette was installed — `chouette` for a pipx/uv install, `py -m chouette` on Windows, else `python3 -m chouette`.
 - Security checks: tracked files marked `export-ignore` in `.gitattributes` are scanned too; the scan used to see only the export set (1156 of 1209 files in this repo).
 - Pipelines: the security gate's red check commits its fake key inside the temp clone, so it no longer reports «injected break not reported» against a scanner that reads only committed files.
 - Bell: subagent and background-task completions that happen while the viewer is down are announced after it restarts (only those after its last scan, at most 20 and 24 h, never twice).
@@ -975,7 +976,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Server: the idle structure warm-up starts while a tab is open — only page loads and real input (pointer, keys, wheel; sent at most once per 10 s, viewer Origin only) count as activity, not timer polls (#19).
 - Attention: acknowledging a «blocked» row holds while sibling subagents come and go; a newer approval wait still shows it again.
 - Status bar: it follows a window resize as it happens instead of freezing until the drag stops.
-- MCP: `sidereus_attention` reports «blocked» sessions from permission marks (e.g. a subagent waiting for approval) like the screen does.
+- MCP: `chouette_attention` reports «blocked» sessions from permission marks (e.g. a subagent waiting for approval) like the screen does.
 - Work log: the split view refits its height on window resize instead of keeping the old height until a click.
 - Mailbox: a successful Codex mail wake no longer writes a stale daemon socket error to `.codex-wake.log`; scan errors are logged only when no daemon has the thread.
 - Work log: when the machine is too busy to confirm the request comes from your own user, the popup says «Viewer is busy — retrying…» and retries (2/4/8/16 s) instead of failing with HTTP 403; a real refusal is unchanged.
@@ -984,14 +985,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: a finished or earlier run's stage lists its agents (from tagged subagent records) instead of only «Agents N» with no buttons.
 - Pipelines: with no logged-in session in the project, «Start from a template» is the primary button instead of «Ask AI for a draft», which could not be sent.
 - Pipelines: the «Ask AI for a draft» message was partly Korean; it is now English.
-- Pipelines: the empty-screen demo hint and the first-visit tour show the demo command that matches the install (`python3 -m sidereus start --demo` for a clone, `sidereus start --demo` for pip/pipx/uv).
+- Pipelines: the empty-screen demo hint and the first-visit tour show the demo command that matches the install (`python3 -m chouette start --demo` for a clone, `chouette start --demo` for pip/pipx/uv).
 
 ## [0.7.0] - 2026-10-23
 
 ### Added
 
 - Structure: the security issues window header and the Security badge tooltip show when the project was last checked («Last check MM-DD HH:MM · 3d ago», or «Never checked»); past 30 days, the monthly cadence of `security-checks`, the line turns amber.
-- Pipelines: each pipeline shows its «When to use» line under the header in Watch and Edit (one muted line, full text on hover) and in the picker tooltip; refactor, review and sidereus-change got one.
+- Pipelines: each pipeline shows its «When to use» line under the header in Watch and Edit (one muted line, full text on hover) and in the picker tooltip; refactor, review and chouette-change got one.
 - Structure: the security issues window has a drag grip between the findings list and the history list (arrow keys step 24px, double-click or Home resets); each list keeps at least about three rows and the height is remembered.
 - Pipelines: a Bash description `[pl-agent:<name>/<stage>=<agent>]` lets a run use another subagent_type for one stage; the `security-checks` review stage uses a project's own security agent when the session has one, and reviews with a default lens when there is no threat model.
 - Pipelines: `[pl-none]` declarations are now logged per project (category and time only, kept 90 days) so the categories can be counted later; nothing is shown on screen yet (#16).
@@ -1005,7 +1006,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Hooks: `ext_hook.py` refuses a `--url` / `SIDEREUS_HOOK_URL` whose scheme is not http or https.
+- Hooks: `ext_hook.py` refuses a `--url` / `CHOUETTE_HOOK_URL` whose scheme is not http or https.
 - Pipelines: with four or more open runs in one session, an older run whose stage still runs as a tagged background agent no longer shows as ended after 30 minutes.
 - Pipelines: a `[pl-none]` declaration written while the log was being trimmed (over 256 KB or 90 days) is no longer lost.
 - Harness: opening Harness during start-up starts the tool usage scan at once instead of waiting for the earlier warm-ups to finish.
@@ -1014,12 +1015,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: a run whose last stage never closes it (main's push with no commit, a background last stage, or the remaining stages skipped) no longer shows as running for up to 6 hours; with no live agent or main marker for 30 minutes it shows ended at its last activity, and skipping every remaining stage after a finished stage ends the run.
 - Structure: an arch-map or security-check run request sent to a Claude session in another repo is now recorded as a run (a «Running» row and provenance); the request names the stage tag for Claude recipients too, and the untagged-dispatch reminder also lists the pipelines of known projects, so the session no longer tags every stage `[pl:-]`.
 - Structure: an arch map drawn by a session working in another repo (a cross-repo request, still-open run, or a folder with its own pipelines) no longer shows «Drawn by: unknown» after a restart; the page's request names the target and the run's tagged stage agents give the models.
-- Server: a viewer started with CLAUDE_CONFIG_DIR pointing at another spelling of the same projects folder (e.g. via `sidereus start`) no longer rescans every record and counts each event as a duplicate (tool index 719 → 288 MB peak) (#17).
+- Server: a viewer started with CLAUDE_CONFIG_DIR pointing at another spelling of the same projects folder (e.g. via `chouette start`) no longer rescans every record and counts each event as a duplicate (tool index 719 → 288 MB peak) (#17).
 - Pipelines: an arch-map run on a repo only its subagents touched no longer stays «running» after the map is verified; the run's target is the requested repo, and a finished agent's end no longer counts as activity after the result.
 - Pipelines: a «Running» row of a pipeline the session's folder does not own (e.g. arch-map run against another repo) opens that pipeline from its own repo, like the «Working now» tree, instead of silently showing the folder's first pipeline.
-- Structure: «Run security check» also offers sessions working in the Sidereus repo (where the pipeline file lives) as recipients, after sessions in the target repo; before, only sessions that had touched the target repo were listed.
+- Structure: «Run security check» also offers sessions working in the Chouette repo (where the pipeline file lives) as recipients, after sessions in the target repo; before, only sessions that had touched the target repo were listed.
 - Server: the tool usage index no longer holds every event id as a string; it keeps compact arrays, drops events older than 90 days and stops copying the whole index on each recompute. Measured on 1.5M events: index 328 → 55 MB, process peak 539 → 166 MB, cache file 96 → 47 MB. The first start after updating rebuilds the cache once (about a minute of «Loading» in Tools/Harness) (#17).
-- Pipelines: a first run with no session and no project picked now says what to do next (start a Claude Code, Codex or Gemini session, or try `sidereus start --demo`) instead of only «Pick a project»; the Sidereus clone's own row in the project picker is marked «(built-in)»; the «Agent and model per stage» caption shows only in Edit.
+- Pipelines: a first run with no session and no project picked now says what to do next (start a Claude Code, Codex or Gemini session, or try `chouette start --demo`) instead of only «Pick a project»; the Chouette clone's own row in the project picker is marked «(built-in)»; the «Agent and model per stage» caption shows only in Edit.
 - Server: structure snapshots read back from disk no longer pile up in memory without a limit; every cache write goes through one capped put and the cap is 32 instead of 200 (~5 MB each). Measured at 36-40 min uptime: footprint 715 → ~375 MB (#17).
 - Server: the structure snapshot cache keeps the gzip form in memory and decodes on a hit; background warm-up writes to disk only and no longer fills the 10-cell result cache, and a disk hit from the screen now respects that 10-cell limit. Footprint at 20-40 min uptime ~375 → ~272 MB; startup peak 483 MB (#17).
 - Pipelines: the stage pass pill («↻n») stays a 24px click target at any canvas zoom; the canvas scale (down to 0.4) had shrunk it to as little as 9.6px on screen. The visible pill is unchanged.
@@ -1033,10 +1034,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: clickable marks are at least 24px; session state is named in words (title and accessible name), not only by its dot; «↺n», «Unverified» and the stage commit explain themselves on hover; the canvas refits on first open when live run data widens the cards, so it no longer opens clipped at 900/1100.
 - Pipelines: a project with no pipeline opens on one primary start («Ask AI for a draft»); «Start from a template» is secondary, the quick templates fold behind «Quick templates ▾», and «Apply» appears once the project has a pipeline.
 - Pipelines: clicking a subagent in «Working now» also opens its work log, the same popup as a Timeline agent row.
-- Pipelines: «Cross-review (Codex)» template — one main stage where the session runs a read-only `codex exec` review of `git diff` (billed to the Codex account, one-shot; Sidereus never runs Codex). Copying a template now keeps agent `main` instead of turning it into general-purpose.
+- Pipelines: «Cross-review (Codex)» template — one main stage where the session runs a read-only `codex exec` review of `git diff` (billed to the Codex account, one-shot; Chouette never runs Codex). Copying a template now keeps agent `main` instead of turning it into general-purpose.
 - Pipelines: work outside a pipeline is declared with a Bash described `[pl-none:<category>]` (small-fix · no-fit · explore · other; only the category and time are kept). In a project with pipeline files, the first Edit/Write or git commit with no open run and no declaration is denied once with the project's pipeline names. Each session row shows a chip: the run «<name> · <stage>», «No pipeline · <category>» or «Undeclared».
 - Mailbox: Codex mail wake — the example Stop hook now runs `gemini_mail_stop.py --platform codex --wake`, which spawns a detached waiter that starts one turn on the session's own thread through the local Codex app-server socket when mail arrives (ids and a count only; exits if you type first; experimental API checked on 0.163.0; macOS/Linux only). `ext-hooks/codex-config-example.toml` auto-approves only the mailbox tools. `--wait` stays for unattended sessions.
-- Structure: the architecture header shows which AI drew the map — platform logo and model after «Generated», each model when stages used different ones (stage names in the tooltip). Sidereus records it from the running session's own metadata in its own store, not from the map files; older maps show «Drawn by: unknown».
+- Structure: the architecture header shows which AI drew the map — platform logo and model after «Generated», each model when stages used different ones (stage names in the tooltip). Chouette records it from the running session's own metadata in its own store, not from the map files; older maps show «Drawn by: unknown».
 
 ### Changed
 
@@ -1065,7 +1066,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: the «Working now» run summary names the stage as the canvas does (English display name in English, not the raw stage title).
 - Attention: a «done · waiting» row appears about 15 s after a session ends its turn (was 120–150 s); a hidden tab now polls every 10 s instead of 30 s.
 - Pipelines: the «Cross-review (Codex)» template now runs `codex exec` with `< /dev/null` (it hung with an open non-TTY stdin) and closes the run with `[pl-end:…]` after the review.
-- Pipelines: a fresh git clone with no session history no longer opens the Sidereus repo's own pipelines by default; that project is listed last and opens only when picked.
+- Pipelines: a fresh git clone with no session history no longer opens the Chouette repo's own pipelines by default; that project is listed last and opens only when picked.
 - Pipelines: copying a pipeline from another project keeps an orchestrator stage (agent `main`) instead of turning it into general-purpose and listing `main` as a replaced agent.
 - Structure: «Request fix» in the security window now asks the session to re-run the security check (it asked for an architecture re-analysis, which never refreshed the Security badge). A scan older than HEAD shows ⚠ and a dashed border on the badge, with «Scanned commit … · HEAD now …» in the tooltip.
 - Timeline: a connected session that sat idle longer than the window keeps its row (no bars) instead of disappearing.
@@ -1081,7 +1082,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Structure: the security issues window shows a running security check as «Running · stage n/of · <stage> · <elapsed>», the same progress line as an architecture-map run, for Claude and Codex sessions; a check ends only when the review stage writes its record (the scan stage's log record no longer ends it), and a dead session reads «No session».
 - Chat: room cards, the open room's member strip and the invite picker show each participant's platform logo (from the live session list; no logo when the id matches no session).
-- Mailbox: an idle Codex session can pick up mail (opt-in, for unattended sessions). Adding `--wait` (timeout 3600) to the Codex Stop hook (`ext-hooks/codex-hooks-example.json` ships it off, because typed input queues while it waits) makes it wait inside its own Stop by polling the bus file's stat every 2 s (same code on every OS, no model call while waiting; `SIDEREUS_MAIL_WAIT_MAX` caps wakes per human prompt) and skips the wait under `codex exec`. One wake-method table (`hooks/mail_wait.py`): Claude async rewake, Codex Stop wait, Gemini turn end, others none. A session that cannot be woken with mail unread for 10+ minutes shows in attention as «Mail waiting · session idle» (counts and age only). Refs #14.
+- Mailbox: an idle Codex session can pick up mail (opt-in, for unattended sessions). Adding `--wait` (timeout 3600) to the Codex Stop hook (`ext-hooks/codex-hooks-example.json` ships it off, because typed input queues while it waits) makes it wait inside its own Stop by polling the bus file's stat every 2 s (same code on every OS, no model call while waiting; `CHOUETTE_MAIL_WAIT_MAX` caps wakes per human prompt) and skips the wait under `codex exec`. One wake-method table (`hooks/mail_wait.py`): Claude async rewake, Codex Stop wait, Gemini turn end, others none. A session that cannot be woken with mail unread for 10+ minutes shows in attention as «Mail waiting · session idle» (counts and age only). Refs #14.
 - Structure: the security issues window filters by severity («All severities / High and above / Critical only») and tool, and «Hide rule» hides a rule per repo until «N rules hidden · Show»; the tab badge counts only rules not hidden (tooltip says how many are hidden). View only — check results, log and report are unchanged.
 - arch-map: the gate (`scripts/arch_verify.py`) also checks map quality and writes `quality.json`. It fails when edge labels only repeat the target module's name (3+ edges and 25%+ of edges) or two flows share one entry label, and warns on flows sharing 80%+ of their steps, accessor-only calls, modules with no edge and stores with no read/write. The arch-map rules state the same checks, an entry's flow covers only its own handler, and a single-session (Codex) run re-reads only the previous stage's files at each stage.
 - Pipelines: the «Evaluation» panel's «Result layer» states per pipeline, without a score, how many gates were seen failing, runs and blocked order violations, how many gate passes in the last 30 days broke later or had a fix follow within 14 days, and the review loop-back share against the 30 days before; `scripts/pl_report.py` writes the same facts to a dated report, refreshed weekly at run end.
@@ -1089,11 +1090,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Timeline: the head line no longer reflows as its text changes. The summary wraps by a fixed basis and ends in «…» when it runs long (full text in its tooltip); the «Session» label and the word «Changes» moved into the accessible name and tooltip; the pipeline key shows inline when the line has room and folds to «Pipeline ▾» with a hover/focus popover when it does not.
 - Plugin: installs straight from GitHub (`/plugin marketplace add bugsterran/sidereus`), no clone needed; a local clone still works. Without a clone, pipeline scoring is skipped.
 - Pipelines: the «Pipelines» empty state shows the template choices instead of a blank list.
-- Install without a clone: `pipx install git+https://github.com/bugsterran/sidereus` (or `uv tool install git+…`) puts `sidereus` on PATH; `start`, `status`, `doctor` work from it, start at login still needs a clone.
-- `python3 -m sidereus doctor` prints one `OK`/`FAIL` line per setup check (Python 3.9+, git, claude, hooks connected, viewer answering; on Windows `SIDEREUS_PYTHON` and the Store alias) with the fix on each `FAIL`; exit 1 on any `FAIL`, writes nothing.
+- Install without a clone: `pipx install git+https://github.com/bugsterran/sidereus` (or `uv tool install git+…`) puts `chouette` on PATH; `start`, `status`, `doctor` work from it, start at login still needs a clone.
+- `python3 -m chouette doctor` prints one `OK`/`FAIL` line per setup check (Python 3.9+, git, claude, hooks connected, viewer answering; on Windows `CHOUETTE_PYTHON` and the Store alias) with the fix on each `FAIL`; exit 1 on any `FAIL`, writes nothing.
 - Tokens: the Codex row of «By platform» shows each plan-limit window with its used %, reset time and the plan name (read locally from the newest rollout record that carries limits; «No limit data» when none did); the Codex status-bar tooltip shows the same line.
 - Structure / Pipelines: arch-map and pipeline run requests can be sent to Codex sessions. A Codex recipient gets the stages to run in that session with `[pl:]` shell markers instead of the Agent tool; it needs one `mailbox_login` in that session first (until then send stays off, as for any session not logged in). Requests to Claude sessions are unchanged. With a Codex recipient both dialogs note that it picks the request up when its current or next turn ends (an idle Codex session is not woken).
-- Codex: mail worker mode (`.mail-worker` in the folder or `SIDEREUS_MAIL_WORKER=1`, same opt-in as Gemini) keeps an idle Codex session waiting for mail at turn end: it calls `mailbox_wait`, does the task that arrives, replies on the same thread and stops after `SIDEREUS_MAIL_WORKER_MAX_IDLE` empty rounds; a new typed prompt resets the count. Needs `tool_timeout_sec = 3600` in `[mcp_servers.mailbox]` (Refs #14).
+- Codex: mail worker mode (`.mail-worker` in the folder or `CHOUETTE_MAIL_WORKER=1`, same opt-in as Gemini) keeps an idle Codex session waiting for mail at turn end: it calls `mailbox_wait`, does the task that arrives, replies on the same thread and stops after `CHOUETTE_MAIL_WORKER_MAX_IDLE` empty rounds; a new typed prompt resets the count. Needs `tool_timeout_sec = 3600` in `[mcp_servers.mailbox]` (Refs #14).
 
 ### Changed
 
@@ -1111,14 +1112,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Security checks: the dependency scan no longer disappears when a repo has no lockfile — the osv-scanner row shows «skipped» with the reason («Gradle without lockfile: gradle dependencies --write-locks» or «no dependency manifest»), so a Gradle repo no longer reads as clean. Java manifests osv-scanner reads are now detected: `pom.xml`, `buildscript-gradle.lockfile`, `gradle/verification-metadata.xml`, `gradle/libs.versions.toml`.
 - Pipelines: the editor canvas keeps where you panned it after «Save» (it snapped to the left edge) and after «Undo» (it re-centred, as on first open). A pipeline opened for the first time still fits and centres.
 - Structure: an arch-map request whose session never marked its last stage (a Codex run that skipped the verify marker) no longer shows «running · <stage>» forever; the gate's result written after the run's last stage sign closes it as «Done».
-- Structure: the «Run security check» recipient picker lists Codex sessions too (it showed Claude sessions only, so a repo with only a Codex session offered just the Sidereus session). A Codex recipient gets the stages with `[pl:]` shell markers, run back to back in one turn, and the same next-turn note as arch-map requests; «Request fix» stays Claude-only.
-- Codex pipeline runs: a Codex session running a pipeline whose file lives in another project (an arch-map request from Sidereus) now gets its run record, so the next-stage hand-off reaches it after each stage and it no longer ends its turn between stages; Codex run requests also say to run all stages back to back in one turn. The hook's owner lookup failed silently when `CLAUDE_CONFIG_DIR` was unset, as it always is for Codex. Structure: a request to a session without a run record shows «Done» once the repo's result is newer than the request, instead of staying «Sent», and an older result no longer ends a run that is still drawing.
+- Structure: the «Run security check» recipient picker lists Codex sessions too (it showed Claude sessions only, so a repo with only a Codex session offered just the Chouette session). A Codex recipient gets the stages with `[pl:]` shell markers, run back to back in one turn, and the same next-turn note as arch-map requests; «Request fix» stays Claude-only.
+- Codex pipeline runs: a Codex session running a pipeline whose file lives in another project (an arch-map request from Chouette) now gets its run record, so the next-stage hand-off reaches it after each stage and it no longer ends its turn between stages; Codex run requests also say to run all stages back to back in one turn. The hook's owner lookup failed silently when `CLAUDE_CONFIG_DIR` was unset, as it always is for Codex. Structure: a request to a session without a run record shows «Done» once the repo's result is newer than the request, instead of staying «Sent», and an older result no longer ends a run that is still drawing.
 - Structure: the «Stop» button on a running pipeline request is drawn in the error colour so it stands out on the status line.
 - Status bar: the primary account's 5h and 7d «used» (and the «left ≈» history behind them) count only that account's sessions. When accounts share one projects folder (a symlinked `projects/`), every account's sessions were summed, so the 7d figure ran far ahead of the 5h one.
-- Mailbox: a Codex session no longer shows as «not logged in» when its launcher id (`<folder>-codex`) has a reader — Sidereus hooks connected, or a read cursor for a rollout-only row — and no other live Codex session shares that id; viewer DMs, run requests and room invites reach it. Folder guesses stay refused, and the check fails closed until the first session poll.
+- Mailbox: a Codex session no longer shows as «not logged in» when its launcher id (`<folder>-codex`) has a reader — Chouette hooks connected, or a read cursor for a rollout-only row — and no other live Codex session shares that id; viewer DMs, run requests and room invites reach it. Folder guesses stay refused, and the check fails closed until the first session poll.
 - Status bar: with a main account chosen, the Claude 5h and 7d segments show that account's own «used ≈» tokens (counted from its own sessions, hourly, so approximate) instead of no token figure at all; without a main account nothing changes.
 - Pipelines: a running pipeline shows in the «Pipelines» tab as soon as the Timeline shows it, instead of 10–20 s later (the tab waited for subagent labels, refreshed every 20 s).
-- `sidereus stop --port N` / `status --port N`: a background service on another port no longer claims the port — `stop` used to print «Managed by a service» and exit 0 while a `--demo` on 18799 kept running. `stop` now takes `--port`, refuses only when the service serves that port, and points at Ctrl-C / the other data dir for a viewer it did not start; `status` shows the service's port (Refs #11).
+- `chouette stop --port N` / `status --port N`: a background service on another port no longer claims the port — `stop` used to print «Managed by a service» and exit 0 while a `--demo` on 18799 kept running. `stop` now takes `--port`, refuses only when the service serves that port, and points at Ctrl-C / the other data dir for a viewer it did not start; `status` shows the service's port (Refs #11).
 - Codex: a session whose hooks are not approved yet now appears in the session list when its rollout changed in the last 10 minutes, marked «Hooks not connected» (folder and model, state unknown); the hook row replaces it once events arrive (Refs #6).
 - Codex: a second Codex session no longer disappears from the list (every Codex TUI runs its hooks under one shared `codex app-server`, so two sessions reported the same pid and were merged as a resume); the session row's «Terminal» button now finds the Codex tab by its folder and brings it forward, and the copied command is `codex resume <sid>` instead of `claude --resume`. Measured on Codex 0.163.0: list, state, turn-end mail and `[pl:]` stage marks work through the hooks.
 - Codex: `hooks/invite_notice.py` and `hooks/pipelines_brief.py` take `--platform codex` for `SessionStart` notices that name the Codex parts (mail at turn end via the `Stop` hook under the `<folder>-codex` id, stages run in order with `[pl:]` shell markers) instead of `mailbox_wake` and the Agent tool; without the flag the output is unchanged (Refs #7).
@@ -1137,7 +1138,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Plugin version is 0.3.2 (was 0.1.0 since the first release): Claude Code caches plugins per version, so plugin fixes never reached installed copies on update.
 - Security checks: osv-scanner and npm audit findings also list their CVE ids (up to 3) next to the GHSA rule in the issues window and the report; finding keys and triage history are unchanged.
-- Pipelines: sidereus-change review is split into «Review-find» (two opus reviewers, one lens each, evidence required) and «Review-confirm» (a verifier that disproves each finding and blocks only on a confirmed Important from the diff), with a shared `.claude/review-guide.md`; the reviewer's UI-string rule now matches English-source + `I18N.ko`. Find/verify split after [Solving code review at Anthropic](https://claude.dev/blog/solving-code-review-at-anthropic/).
+- Pipelines: chouette-change review is split into «Review-find» (two opus reviewers, one lens each, evidence required) and «Review-confirm» (a verifier that disproves each finding and blocks only on a confirmed Important from the diff), with a shared `.claude/review-guide.md`; the reviewer's UI-string rule now matches English-source + `I18N.ko`. Find/verify split after [Solving code review at Anthropic](https://claude.dev/blog/solving-code-review-at-anthropic/).
 - Timeline: the «Changes» chip counts uncommitted changes by default (was everything since the default branch); Settings › Timeline «Changes baseline» picks Uncommitted · Unpushed · Since session start · Since the default branch · Auto, and the tooltip names the baseline; the diff window's «Uncommitted» tab now shows only uncommitted changes (no fallback to unpushed commits).
 - UI names: one concept, one name in English, Korean and the internal id — Pipelines «Tooling» is «Harness»; the attention list is «Attention» everywhere; the Korean labels of «Insights» and «Preferences» match their English names; «Stuck» no longer shares its Korean word with «Paused»; the canvas fail state reads «Failed»; «No subagents» reads «Subagents off».
 - UI names, second pass: the bell panel is «Alerts» everywhere (tooltip «Alerts — done · failed»); the work-log popup is «Work log» (was «Activity», «work popup»); the Korean for «Mailbox watch» no longer shares its word with «Monitors»; the Korean for «Stuck» and the saver table's «Level» no longer reuse the words of «Blocked» and pipeline «Stage»; the workflow agent table's fail state reads «Failed»; the Korean README names the History tab as the UI does.
@@ -1150,7 +1151,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Timeline: «Running only» is a «Rows» select («All rows» / «Running only») like Range instead of a toggle chip.
 - Timeline: the session picker beside «Changes» is the same search combobox as Pipelines, Structure and Branches instead of a native select (project · sid · state per row, «Auto (latest active)» first).
 - Structure: opening a module's focus view centres the focused module horizontally once; later clicks, polls and repaints of that view keep the scroll.
-- Docs: ARCHITECTURE opens with where to change things; setup pages, CONTRIBUTING, README, HOOKS and MCP give the Windows form of each command (`py` next to `/usr/bin/python3`, `sidereus.cmd`, `schtasks` for the logon task, `%USERPROFILE%` paths) and list what needs Git Bash or WSL; the Windows setup page follows a real Windows 11 run; AGENTS.md holds project rules only.
+- Docs: ARCHITECTURE opens with where to change things; setup pages, CONTRIBUTING, README, HOOKS and MCP give the Windows form of each command (`py` next to `/usr/bin/python3`, `chouette.cmd`, `schtasks` for the logon task, `%USERPROFILE%` paths) and list what needs Git Bash or WSL; the Windows setup page follows a real Windows 11 run; AGENTS.md holds project rules only.
 
 ### Fixed
 
@@ -1159,12 +1160,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: relayed arch-map and security-check requests name both the `python3` and the Windows `py` gate commands (was `/usr/bin/python3` only, which does not exist on Windows).
 - Quota history: a missing `quota-log.jsonl` on a fresh install is empty history instead of a `FileNotFoundError` repeated in the warning bar every minute.
 - Windows: the `invite_notice` and `room_auto` hooks looped forever walking up from the project folder (a drive root `C:\` is its own parent and never equals `/`), so every prompt waited for the 10 s hook timeout.
-- Plugin (Windows): hooks run through `hooks/pyrun.sh`, which finds a real Python 3.9+ (`py -3`, then `python3`, then `python`; a Microsoft Store alias under `WindowsApps` is never run) and caches the exe per PATH, so a hook starts one Python instead of up to three (UserPromptSubmit overran its 10 s timeout); `SIDEREUS_PYTHON` overrides it and also sets the plugin MCP server's command (`${SIDEREUS_PYTHON:-python3}`; `python3` alone hit the Store stub, exit 49); macOS/Linux still exec `python3`.
-- Windows: the MCP server, `sidereus` CLI, viewer banner, `mailbox_config.py`, `scripts/room_log.py` and `scripts/deps_audit.py` write UTF-8 stdout (a cp949 pipe could not encode «—», so `tools/list` and `setup-claude` crashed).
+- Plugin (Windows): hooks run through `hooks/pyrun.sh`, which finds a real Python 3.9+ (`py -3`, then `python3`, then `python`; a Microsoft Store alias under `WindowsApps` is never run) and caches the exe per PATH, so a hook starts one Python instead of up to three (UserPromptSubmit overran its 10 s timeout); `CHOUETTE_PYTHON` overrides it and also sets the plugin MCP server's command (`${CHOUETTE_PYTHON:-python3}`; `python3` alone hit the Store stub, exit 49); macOS/Linux still exec `python3`.
+- Windows: the MCP server, `chouette` CLI, viewer banner, `mailbox_config.py`, `scripts/room_log.py` and `scripts/deps_audit.py` write UTF-8 stdout (a cp949 pipe could not encode «—», so `tools/list` and `setup-claude` crashed).
 - Windows: every text-mode file open in the product and tests names `encoding="utf-8"` (the cp1252 default broke reads of UTF-8 files; guarded by `tests/test_open_encoding.py`), and a test module that fails to import is reported by name instead of aborting its whole parallel group.
 - Windows CI: checkouts keep LF (`.gitattributes` `* text=auto eol=lf`, images binary); tests remove temp git repos with read-only objects (`tests/_fs.py`), skip POSIX-only checks (permission bits, FIFOs, `pwd`/`resource`, the shell launcher and `check.sh`) and compare paths with the OS separator.
 - Windows: `C:\…` edit paths now count for file owners, conflicts, review and the git rail (were dropped as non-absolute); session repos, project names and hook script names parse `\` paths; the git rail reads files without `O_NOFOLLOW`; Structure dates no longer use `%-m`; pre-1970 cut-offs and near-epoch room-log times no longer raise Errno 22; `scripts/evidence_rec.py` imports without `fcntl` (no evidence row, like the hook).
-- Windows: hooks read and write UTF-8 on stdin/stdout (Korean block reasons came out empty on a cp1252 pipe); subagent, workflow-name, mailbox-watch, Structure pairing and pipeline-owner path checks accept `\`, mixed separators and any case; the transcript path guard refuses a drive root (`D:\`) like `/`; a runs.json project with `..` is refused on either separator; hook commands keep `\` and drop quotes inside a token; `cd /d C:\x` and 8.3 names (`RUNNER~1`) parse; Orbit reads its registry (Windows mode bits are not ACLs) and writes `~/...` paths; the pipeline-owner match no longer raises on a `C:\Users\…` home (it was read as a regex escape, so a session that only `cd ~/x` recorded no run). `sidereus start` no longer calls a free port «busy» (a closed localhost port times out instead of refusing on Windows, so the server was never spawned), and `status` prints the config path with one separator style.
+- Windows: hooks read and write UTF-8 on stdin/stdout (Korean block reasons came out empty on a cp1252 pipe); subagent, workflow-name, mailbox-watch, Structure pairing and pipeline-owner path checks accept `\`, mixed separators and any case; the transcript path guard refuses a drive root (`D:\`) like `/`; a runs.json project with `..` is refused on either separator; hook commands keep `\` and drop quotes inside a token; `cd /d C:\x` and 8.3 names (`RUNNER~1`) parse; Orbit reads its registry (Windows mode bits are not ACLs) and writes `~/...` paths; the pipeline-owner match no longer raises on a `C:\Users\…` home (it was read as a regex escape, so a session that only `cd ~/x` recorded no run). `chouette start` no longer calls a free port «busy» (a closed localhost port times out instead of refusing on Windows, so the server was never spawned), and `status` prints the config path with one separator style.
 
 ## [0.3.0] - 2026-10-17
 
@@ -1188,7 +1189,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
-- Timeline: the right «Changes» rail and its width grip, the per-file «edited by» chips and the conflict popover (stored prefs `sidereus.tlgit`/`tlgw`/`tlgUntr` are no longer read).
+- Timeline: the right «Changes» rail and its width grip, the per-file «edited by» chips and the conflict popover (stored prefs `chouette.tlgit`/`tlgw`/`tlgUntr` are no longer read).
 - Timeline «Window summary»: «Longest gap» and «Running now».
 
 ### Fixed
@@ -1223,7 +1224,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `templates/oss-scanner/`: threat model, `project.yaml` and Dockerfile in Anthropic OSS Scanner's format; Sidereus's own copy in `.oss-scanner/`.
+- `templates/oss-scanner/`: threat model, `project.yaml` and Dockerfile in Anthropic OSS Scanner's format; Chouette's own copy in `.oss-scanner/`.
 - security-checks: a threat-model review stage, and a per-repo findings log (open / resolved / false positive) opened from the Architecture map's «Security N» button, with the time since the last check.
 
 ### Changed
@@ -1264,10 +1265,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `room-minutes` skill + `scripts/room_log.py`: appends a dated Decisions / Open questions section for one mailbox room to `docs/decisions/<room>.md`, each line citing its message time and sender; reruns read only messages after the last section.
 - Status-bar layer: clicking the 5h/7d bar shows each signed-in account's 5h/7d left and reset (main marked) and open sessions (working / idle); «Quota details» opens the full quota window.
 - Status-bar layer: click another account's row to make it the main account (same setting as Preferences); names, % left and failure kinds are coloured.
-- New mark: the Moon as Galileo drew it in *Sidereus Nuncius*. The favicon is his first-quarter plate; the sidebar mark shows today's phase (rough terminator, maria, a lit peak, earthshine at new moon) with phase, age and % lit on hover, and still dims with a red edge when the viewer is offline. Replaces the orbiting Jupiter mark.
+- New mark: the Moon as Galileo drew it in *Chouette Nuncius*. The favicon is his first-quarter plate; the sidebar mark shows today's phase (rough terminator, maria, a lit peak, earthshine at new moon) with phase, age and % lit on hover, and still dims with a red edge when the viewer is offline. Replaces the orbiting Jupiter mark.
 - Several Claude Code accounts at once: sessions from every config root (`~/.claude`, `~/.claude-*`, `claude_roots`) with a label chip and a resume command that sets `CLAUDE_CONFIG_DIR`; limits and settings stay on the primary account. See docs/CONFIG.md.
-- Shown name is now Sidereus (also transliterated in the Korean UI), with a new mark and favicon (the Moon, see above). Identifiers followed in a later rename (see «Changed»).
-- SECURITY.md (+ .ko, repo root): what Sidereus never does, what a security review may ask about, and the switch for each; new `quota_lookup` (no keychain read, no quota call) and `keep_awake` config keys.
+- Shown name is now Chouette (also transliterated in the Korean UI), with a new mark and favicon (the Moon, see above). Identifiers followed in a later rename (see «Changed»).
+- SECURITY.md (+ .ko, repo root): what Chouette never does, what a security review may ask about, and the switch for each; new `quota_lookup` (no keychain read, no quota call) and `keep_awake` config keys.
 - Settings «Preferences»: saver hook folder, auto-compact history, viewer name/default room, relation node cap and terminal app (server, `config.local.json` via `/api/prefs`, apply after restart; env-set keys read-only), plus chat thread tiers, start tab, tab order/hide and KPI card order/hide (browser). Empty config and storage keep today's screens.
 - Package cycle warnings list each hop with the class link behind it and the count of further links (popup and DM body).
 - Selections survive a refresh: chat place, filter/thread and grouping, token range, structure project and per-repo relation scope (validated; a room or project that is gone falls back to the default).
@@ -1278,9 +1279,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Branches tab: folder tree, commit graph, commits linked to their session with cost, worktree cards (quota share, uncommitted files and their owners, ahead/behind), «conflict risk» alert, remote fetch freshness.
 - Work popup can send a mailbox DM to a session (`/api/dm`), with watch state and ack/reply status.
 - Mailbox Stop hook `hooks/mailbox_stop.py`: unread mail notice at the end of a turn.
-- Sidereus MCP server `mcp/sidereus_mcp.py`: read-only `sidereus_quota`, `sidereus_peers`, `sidereus_file_peers`, `sidereus_attention`.
+- Chouette MCP server `mcp/chouette_mcp.py`: read-only `chouette_quota`, `chouette_peers`, `chouette_file_peers`, `chouette_attention`.
 - OTel log collector built in; by-source counts persist across restarts with a transcript comparison.
-- Quota attribution, keyboard navigation, own Sidereus palette, background tones including white.
+- Quota attribution, keyboard navigation, own Chouette palette, background tones including white.
 - Unit tests (`tests/`), golden tests for split functions, and a snapshot tool for refactor proofs.
 - `THIRD_PARTY_NOTICES.md`, non-affiliation note, neutral CX/GK glyphs.
 - Timeline «Changes» rail: diff vs a selectable base (auto → remote/last commit, or head/start/remote), session and repo pickers, per-file owner chip (agent task or session, edit count) and a red «Conflict» chip for concurrent edits, click-through to the work popup or a peer list.
@@ -1309,15 +1310,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure › Architecture: «Other» connections become «Not on a traced flow · N · all verified» (or «· M unverified»), split into «Wiring» (import/config/di) and «Calls» sub-groups with counts, both opened by «Expand all»; every edge whose from→to pair is a flow step is credited to that flow instead of staying in Other.
 - Structure › Architecture: «Connections» is a flow tree — one node per flow (module and step counts) with its ordered steps, plus «Other connections (not in a flow · #)»; default collapsed with Expand all / Collapse all. Hovering a flow lights the whole flow, a step lights its edge and both modules; clicking pins (same item or empty map clears) and a pinned step shows its evidence. The view never moves.
 - Header KPI strip removed; 5-hour and 7-day quota show in the status bar only, and tab content starts right under the top bar.
-- Code name renamed to Sidereus everywhere (package `sidereus/`, `python3 -m sidereus`, `sidereus.cmd`, MCP server `sidereus` with `sidereus_*` tools, launchd labels `io.sidereus.*`, scheduled task `Sidereus`, `SIDEREUS_*` env vars, `X-Sidereus-*` headers, agent/skill/pipeline names). The old names are no longer recognised — no fallback. Migrate:
-  - Rename every old-prefix env var to `SIDEREUS_*` (e.g. `SIDEREUS_PORT`).
-  - MCP: `claude mcp remove` the old server and add `sidereus` (the line `python3 -m sidereus setup-claude` prints), or reinstall the plugin. Update permission allow-lists to `mcp__sidereus__*`.
-  - Service: remove the old launchd agent / scheduled task, then re-run `python3 -m sidereus start --install-service`.
-- Claude Code plugin and marketplace renamed to `sidereus`. Reinstall: uninstall the old plugin (and `folder-accounts` if installed), remove its marketplace, `/plugin marketplace add <clone>`, `/plugin install sidereus@sidereus`.
-- Optional accounts plugin renamed `folder-accounts` → Orbit (`plugins/orbit/`, install `orbit@sidereus`; command `orbit`, `claude-account` kept as an alias). Registry `~/.claude-accounts` and the rc block are unchanged. Reinstall: `/plugin uninstall folder-accounts@sidereus`, `/plugin install orbit@sidereus`.
+- Code name renamed to Chouette everywhere (package `chouette/`, `python3 -m chouette`, `chouette.cmd`, MCP server `chouette` with `chouette_*` tools, launchd labels `io.chouette.*`, scheduled task `Chouette`, `CHOUETTE_*` env vars, `X-Chouette-*` headers, agent/skill/pipeline names). The old names are no longer recognised — no fallback. Migrate:
+  - Rename every old-prefix env var to `CHOUETTE_*` (e.g. `CHOUETTE_PORT`).
+  - MCP: `claude mcp remove` the old server and add `chouette` (the line `python3 -m chouette setup-claude` prints), or reinstall the plugin. Update permission allow-lists to `mcp__chouette__*`.
+  - Service: remove the old launchd agent / scheduled task, then re-run `python3 -m chouette start --install-service`.
+- Claude Code plugin and marketplace renamed to `chouette`. Reinstall: uninstall the old plugin (and `folder-accounts` if installed), remove its marketplace, `/plugin marketplace add <clone>`, `/plugin install chouette@chouette`.
+- Optional accounts plugin renamed `folder-accounts` → Orbit (`plugins/orbit/`, install `orbit@chouette`; command `orbit`, `claude-account` kept as an alias). Registry `~/.claude-accounts` and the rc block are unchanged. Reinstall: `/plugin uninstall folder-accounts@chouette`, `/plugin install orbit@chouette`.
 - Main views moved into a collapsible left sidebar (56px icons, 208px open; pushes the page at ≥1200px, overlays below; Cmd/Ctrl+B; remembered; folded icons show a quick name tooltip with the shortcut digit). It also holds the logo, the «Attention» list of sessions that need you, and alerts/settings. The top bar is one 48px row: view title, running sessions, «needs me» chips, sessions. The header width-squeeze steps are gone.
 - Structure tab is now «Architecture» (agent-drawn, verified module map + process flows) and «Size» (treemap). The static relations view, its flow/path views, framework rules, warnings, `/api/structure/rel|path|calls`, the `rel_max_nodes` pref and `scripts/rel_route_check.mjs`/`stack_check.py` are removed. Language plug-in keys are now `exts`, `lang`, `scan`, `test`, `test_dirs`, `skip`, `gen`. A stored relations mode opens «Architecture».
-- Page moved into `web/` (byte-identical assembly); JS/CSS split into feature files, Python into the `sidereus/` package.
+- Page moved into `web/` (byte-identical assembly); JS/CSS split into feature files, Python into the `chouette/` package.
 - Route tables for GET/POST; large Python and JS functions split into named helpers; shared UI kit (overflow fold, popover, hover card).
 - Token widgets moved to the Tokens tab and the 5-hour card; per-tab toolbar below the KPI cards.
 - Failure tab replaced by actionable alert cards.
@@ -1406,7 +1407,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Docs and install
 - Fresh install verified with an empty HOME: first start creates an empty 0600 bus file and a missing `~/.claude/projects` is not a warning (0 warnings).
 - Docs say what ships here (bus, `watch.sh`, Stop hook) vs the external mailbox MCP tools; the saver hook is optional; `launchctl bootstrap/bootout` throughout; the OTel endpoint must match `--port`.
-- launchd labels default to neutral `io.sidereus.*`, overridable per install (`launchd_labels` in `config.local.json`).
+- launchd labels default to neutral `io.chouette.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
 [Unreleased]: https://github.com/bugsterran/sidereus/compare/v0.27.0...HEAD

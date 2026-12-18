@@ -1,4 +1,4 @@
-"""sidereus/demo_data.py + demo.World: demo payloads keep the real builders' key sets and stay metadata-only.
+"""chouette/demo_data.py + demo.World: demo payloads keep the real builders' key sets and stay metadata-only.
 
 ★The page reads demo and real payloads with the same code, so a key the real builder emits but the demo lacks
   breaks the demo screen (and the README screenshots) silently. Real key sets come from the real builders
@@ -13,16 +13,16 @@ import tempfile
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-demo = sidereus("demo")
-dd = sidereus("demo_data")
-parse = sidereus("parse")
-sessions = sidereus("sessions")
-children = sidereus("sessions_children")
-ext = sidereus("ext")
-work = sidereus("work")
-pl_runs = sidereus("pl_runs")
+demo = chouette("demo")
+dd = chouette("demo_data")
+parse = chouette("parse")
+sessions = chouette("sessions")
+children = chouette("sessions_children")
+ext = chouette("ext")
+work = chouette("work")
+pl_runs = chouette("pl_runs")
 
 A = 1_790_000_000
 SECRET = "SECRET-91c2 cat /w/private"
@@ -87,7 +87,7 @@ class SameKeysAsRealBuilders(_Patch):
         g = [g for g in row["sigs"] if g["k"] == "bglong"][0]
         self.assertEqual(g["since"], st["attention"]["at"] - 41 * 60)
         # the real ranker builds the same text from the demo row
-        att = sidereus("attention")
+        att = chouette("attention")
         real = [x for x in att._row_sigs(dict(cart, state="tool"), st["attention"]["at"]) if x["k"] == "bglong"]
         self.assertEqual(real[0]["why"], g["why"])
 
@@ -125,7 +125,7 @@ class SameKeysAsRealBuilders(_Patch):
         self.assertEqual(dd.GEM_ROW["extOld"], "")
 
     def _work_env(self):
-        d = tempfile.mkdtemp(prefix="sidereus-demo-work-")
+        d = tempfile.mkdtemp(prefix="chouette-demo-work-")
         self.addCleanup(shutil.rmtree, d, True)
         fp = os.path.join(d, "s.jsonl")
         open(fp, "w", encoding="utf-8").close()

@@ -1,16 +1,16 @@
-"""Harness «결과» evidence reader (sidereus/harness_evidence.py) and its attachment in harness_plat. EV_FILE points at a temp file."""
+"""Harness «결과» evidence reader (chouette/harness_evidence.py) and its attachment in harness_plat. EV_FILE points at a temp file."""
 import json
 import os
 import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-EV = sidereus("harness_evidence")
-HP = sidereus("harness_plat")
-H = sidereus("harness")
+EV = chouette("harness_evidence")
+HP = chouette("harness_plat")
+H = chouette("harness")
 
 
 def _rec(repo, ts, **kw):
@@ -22,7 +22,7 @@ def _rec(repo, ts, **kw):
 
 class EvidenceTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-ev-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-ev-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         self.other = os.path.join(self.tmp, "other")

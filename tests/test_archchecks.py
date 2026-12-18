@@ -10,11 +10,11 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from tests._load import sidereus, ROOT
+from tests._load import chouette, ROOT
 
-AC = sidereus("arch_checks")
-AV = sidereus("arch_verify")
-SC = sidereus("sec_checks")
+AC = chouette("arch_checks")
+AV = chouette("arch_verify")
+SC = chouette("sec_checks")
 C1, C2 = "a" * 40, "b" * 40
 
 
@@ -34,7 +34,7 @@ def _copy_export(repo, head, dest, tmp):
 
 class Tmp(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archchecks-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archchecks-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
 
@@ -204,7 +204,7 @@ class NoTestsTest(Tmp):
     @staticmethod
     def norm(row):
         import re
-        sub = lambda x: re.sub(r"[^ ]*sidereus-(src|code)-[^/ ]+", r"<\1>", x)
+        sub = lambda x: re.sub(r"[^ ]*chouette-(src|code)-[^/ ]+", r"<\1>", x)
         return (row[0], [sub(a) for a in row[1]], sub(row[2]))
 
     def test_code_scanners_skip_tests_deps_unchanged(self):
@@ -215,7 +215,7 @@ class NoTestsTest(Tmp):
         code = {r[0]: r for r in self.seen if r[0] in ("gitleaks", "semgrep", "bandit")}
         self.assertEqual(sorted(code), ["bandit", "gitleaks", "semgrep"])
         for r in code.values():
-            self.assertIn("sidereus-code-", r[2])
+            self.assertIn("chouette-code-", r[2])
             self.assertNotIn("tests/fixtures/mock_secret", r[3])
             self.assertNotIn("src/x.test.js", r[3])
             self.assertIn("a.py", r[3])
@@ -240,7 +240,7 @@ class NoTestsTest(Tmp):
         with mock.patch.object(self.cli.OU, "apply", lambda root, its: roots.append(root) or its):
             self.cli.run(self.repo, no_tests=True)
         self.assertEqual(len(roots), 1)
-        self.assertIn("sidereus-src-", roots[0])
+        self.assertIn("chouette-src-", roots[0])
 
     def test_only_test_files(self):   # nothing outside test code: code scanners are skipped with a reason, gate EMPTY
         for rel in ("a.py", "package-lock.json", "Dockerfile", "src/x.test.js"):

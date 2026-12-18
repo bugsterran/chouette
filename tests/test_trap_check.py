@@ -1,4 +1,4 @@
-"""scripts/trap_check.py: a sidereus/*.py fix needs a docs/dev/traps/*.md entry; git failure is FAIL, never PASS."""
+"""scripts/trap_check.py: a chouette/*.py fix needs a docs/dev/traps/*.md entry; git failure is FAIL, never PASS."""
 import contextlib
 import importlib.util
 import io
@@ -18,10 +18,10 @@ def _cp(rc, out="", err=""):
 
 class Verdict(unittest.TestCase):
     def test_code_alone_fails(self):
-        self.assertFalse(tc.verdict(["sidereus/x.py"])[0])
+        self.assertFalse(tc.verdict(["chouette/x.py"])[0])
 
     def test_code_with_trap_passes(self):
-        self.assertTrue(tc.verdict(["sidereus/x.py", "docs/dev/traps/ui.md"])[0])
+        self.assertTrue(tc.verdict(["chouette/x.py", "docs/dev/traps/ui.md"])[0])
 
     def test_web_only_passes(self):
         self.assertTrue(tc.verdict(["web/js/48-pipeline.js"])[0])
@@ -30,7 +30,7 @@ class Verdict(unittest.TestCase):
         self.assertTrue(tc.verdict(["tests/test_x.py"])[0])
 
     def test_trap_index_is_not_an_entry(self):
-        self.assertFalse(tc.verdict(["sidereus/x.py", "docs/dev/TRAPS.md"])[0])
+        self.assertFalse(tc.verdict(["chouette/x.py", "docs/dev/TRAPS.md"])[0])
 
 
 class Main(unittest.TestCase):
@@ -58,23 +58,23 @@ class Main(unittest.TestCase):
         self.assertIn("FAIL unknown", out)
 
     def test_untracked_trap_and_rename_parse(self):
-        out = " M sidereus/x.py\0?? docs/dev/traps/ui.md\0R  sidereus/new.py\0sidereus/old.py\0"
-        self.assertEqual(tc.parse_porcelain_z(out), (["sidereus/x.py", "docs/dev/traps/ui.md", "sidereus/new.py"], set()))
+        out = " M chouette/x.py\0?? docs/dev/traps/ui.md\0R  chouette/new.py\0chouette/old.py\0"
+        self.assertEqual(tc.parse_porcelain_z(out), (["chouette/x.py", "docs/dev/traps/ui.md", "chouette/new.py"], set()))
         rc, text = self._run(lambda a, c: _cp(0, out))
         self.assertEqual(rc, 0, text)
         self.assertIn("PASS", text)
 
     def test_deleted_trap_is_not_an_entry(self):
         for st in ("D ", " D"):
-            rc, text = self._run(lambda a, c, st=st: _cp(0, " M sidereus/x.py\0%s docs/dev/traps/ui.md\0" % st))
+            rc, text = self._run(lambda a, c, st=st: _cp(0, " M chouette/x.py\0%s docs/dev/traps/ui.md\0" % st))
             self.assertEqual(rc, 1, text)
 
     def test_deleted_code_still_needs_trap(self):
-        rc, text = self._run(lambda a, c: _cp(0, " D sidereus/x.py\0"))
+        rc, text = self._run(lambda a, c: _cp(0, " D chouette/x.py\0"))
         self.assertEqual(rc, 1, text)
 
     def test_code_without_trap_fails(self):
-        rc, text = self._run(lambda a, c: _cp(0, " M sidereus/x.py\0"))
+        rc, text = self._run(lambda a, c: _cp(0, " M chouette/x.py\0"))
         self.assertEqual(rc, 1)
         self.assertIn("FAIL", text)
 

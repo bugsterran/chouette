@@ -1,4 +1,4 @@
-"""«+ 프로젝트 불러오기» folder browser: GET /api/pipelines/projects/dirs (sidereus/pipeline_projects.browse_dirs) + 48f modal escaping.
+"""«+ 프로젝트 불러오기» folder browser: GET /api/pipelines/projects/dirs (chouette/pipeline_projects.browse_dirs) + 48f modal escaping.
 
 ⚠Home is a tmp dir (`USER_HOME` patched) — never the live ~.
 """
@@ -11,12 +11,12 @@ import unittest
 from unittest import mock
 
 from tests._i18n_js import i18n_prelude
-from tests._load import load, sidereus, ROOT
+from tests._load import load, chouette, ROOT
 from tests.test_prefs import get
 from tests._node import node_e
 
 cs = load()
-PP = sidereus("pipeline_projects")
+PP = chouette("pipeline_projects")
 
 
 class Browse(unittest.TestCase):

@@ -1,7 +1,7 @@
 """Demo /api/pipelines serves a second, empty project (the billing session cwd) so the empty-project start row is reachable."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 
 class _U:
@@ -12,7 +12,7 @@ class _U:
 class DemoPipelinesEmpty(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.demo = sidereus("demo")
+        cls.demo = chouette("demo")
         a = 1_790_000_000
         cls.w = cls.demo.World(anchor=a, page_build="abc123def456", now=a)
         cls.web = cls.w.by["web"]["cwd"]

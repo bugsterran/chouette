@@ -1,11 +1,11 @@
 {
  "cwd": {
-  "700": "/nonexistent-sidereus/demo"
+  "700": "/nonexistent-chouette/demo"
  },
  "procs": [
   ["700", "1", "claude --resume b9b90000-0000-4000-8000-00000000000c"],
-  ["701", "1", "claude.exe daemon run --origin transient --json-path @ACCT@/daemon.json --spawned-by {\"label\":\"claude\",\"cwd\":\"/nonexistent-sidereus/demo\",\"pid\":700}"],
-  ["702", "1", "claude.exe --bg-pty-host --resume @ACCT@/projects/-nonexistent-sidereus-demo/b9b90000-0000-4000-8000-00000000000c.jsonl"],
+  ["701", "1", "claude.exe daemon run --origin transient --json-path @ACCT@/daemon.json --spawned-by {\"label\":\"claude\",\"cwd\":\"/nonexistent-chouette/demo\",\"pid\":700}"],
+  ["702", "1", "claude.exe --bg-pty-host --resume @ACCT@/projects/-nonexistent-chouette-demo/b9b90000-0000-4000-8000-00000000000c.jsonl"],
   ["703", "702", "claude.exe --session-id b9b90000-0000-4000-8000-00000000000a --fork-session"]
  ]
 }

@@ -1,4 +1,4 @@
-"""Harness «Remove» of one Claude Code hook (sidereus/hook_remove.py, POST /api/hooks/remove).
+"""Harness «Remove» of one Claude Code hook (chouette/hook_remove.py, POST /api/hooks/remove).
 
 ⚠Every settings file, plugin dir and the backup folder live in a tmp dir: ctxsrc / claude_roots / toolinv / hook_connect patched.
 """
@@ -9,18 +9,18 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post
 from tests.test_prefs import ORIGIN
 
 load()
-H = sidereus("harness")
-HR = sidereus("hook_remove")
-HC = sidereus("hook_connect")
-CX = sidereus("ctxsrc")
-CR = sidereus("claude_roots")
-TV = sidereus("toolinv")
-PP = sidereus("pipeline_projects")
+H = chouette("harness")
+HR = chouette("hook_remove")
+HC = chouette("hook_connect")
+CX = chouette("ctxsrc")
+CR = chouette("claude_roots")
+TV = chouette("toolinv")
+PP = chouette("pipeline_projects")
 
 # ⚠Odd indentation and an env secret outside `hooks`: both must survive byte-for-byte, the secret masked in the diff.
 USER_TEXT = """{
@@ -72,7 +72,7 @@ def _b(p):
 
 class HookRemove(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = tempfile.mkdtemp(prefix="sidereus-hr-")
+        t = self.tmp = tempfile.mkdtemp(prefix="chouette-hr-")
         self.addCleanup(shutil.rmtree, t, True)
         self.cd, self.proj = os.path.join(t, "claude"), os.path.join(t, "proj")
         self.us = os.path.join(self.cd, "settings.json")

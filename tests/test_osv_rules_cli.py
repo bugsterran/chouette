@@ -9,12 +9,12 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-OU = sidereus("osv_use")
-AC = sidereus("arch_checks")
-AV = sidereus("arch_verify")
-SC = sidereus("sec_checks")
+OU = chouette("osv_use")
+AC = chouette("arch_checks")
+AV = chouette("arch_verify")
+SC = chouette("sec_checks")
 C1 = "c" * 40
 GA, GB = "GHSA-aaaa-bbbb-cccc", "GHSA-dddd-eeee-ffff"
 
@@ -35,7 +35,7 @@ def rule(name="xslt", **kw):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-osvrules-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-osvrules-"))
         self.arch = os.path.join(self.tmp, "arch")
         self.pack = os.path.join(self.tmp, "pack.json")
         with open(self.pack, "w", encoding="utf-8") as f:

@@ -1,4 +1,4 @@
-"""«Connect» for pi (sidereus/hook_connect_pi.py): mcp.json mcpServers merge + extensions/sidereus.ts.
+"""«Connect» for pi (chouette/hook_connect_pi.py): mcp.json mcpServers merge + extensions/chouette.ts.
 
 ⚠PI_FILES, TPL, hook_connect.TRASH_DIR/_which/_home/_python/_asset point at temp values — no real ~/.pi is read or written.
 """
@@ -10,13 +10,13 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post
 from tests.test_prefs import ORIGIN, get
 
 cs = load()
-HC = sidereus("hook_connect")
-HP = sidereus("hook_connect_pi")
+HC = chouette("hook_connect")
+HP = chouette("hook_connect_pi")
 _REAL_PYTHON = HC._python
 
 PY = '/opt/my py/bin\\python3'
@@ -26,13 +26,13 @@ TPL_TEXT = 'const PY = "<PYTHON>";\nconst CODE = "<MAILBOX_CODE_DIR>";\nexport d
 
 class HookConnectPi(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-hcpi-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-hcpi-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.home = os.path.join(self.tmp, "home")
         self.root = os.path.join(self.home, ".pi", "agent")
         os.makedirs(self.root)
         self.files = {"mcp": os.path.join(self.root, "mcp.json"),
-                      "ts": os.path.join(self.root, "extensions", "sidereus.ts")}
+                      "ts": os.path.join(self.root, "extensions", "chouette.ts")}
         self.tpl = os.path.join(self.tmp, "pi-extension.ts")
         with open(self.tpl, "w", encoding="utf-8") as f:
             f.write(TPL_TEXT)
@@ -61,7 +61,7 @@ class HookConnectPi(unittest.TestCase):
         return out, out2
 
     def _want(self):
-        return {"sidereus": {"command": PY, "args": [os.path.join(ASSET, "mcp", "sidereus_mcp.py")]},
+        return {"chouette": {"command": PY, "args": [os.path.join(ASSET, "mcp", "chouette_mcp.py")]},
                 "mailbox": {"command": os.path.join(ASSET, "ext-hooks", "gemini_mailbox_mcp.sh"), "args": ["pi"]}}
 
     def test_missing_files_created(self):
@@ -89,13 +89,13 @@ class HookConnectPi(unittest.TestCase):
         self._put(text)
         dry, _out = self._apply()
         self.assertNotIn("secret", dry["diff"])     # user server env masked in the preview
-        self.assertIn("sidereus_mcp.py", dry["diff"])
+        self.assertIn("chouette_mcp.py", dry["diff"])
         new = self._mcp()
         self.assertIn('"settings": {"x": [1, 2]}', new)
         self.assertIn('"tail": "  odd  spacing"', new)
         d = json.loads(new)
         self.assertEqual(list(d), ["settings", "mcpServers", "tail"])
-        self.assertEqual(list(d["mcpServers"]), ["mine", "sidereus", "mailbox"])
+        self.assertEqual(list(d["mcpServers"]), ["mine", "chouette", "mailbox"])
         self.assertEqual(d["mcpServers"]["mine"], {"command": "a", "env": {"K": "secret"}})
         baks = os.listdir(self.trash)
         self.assertEqual(len(baks), 1)
@@ -112,7 +112,7 @@ class HookConnectPi(unittest.TestCase):
             new = dry["new_raw"].decode("utf-8")
             self.assertTrue(new.startswith(text.split(mine)[0] + mine + ","), new)
             self.assertTrue(new.endswith(nl + "  }," + nl + '  "z": 1' + nl + "}" + nl))
-            self.assertEqual(list(json.loads(new)["mcpServers"]), ["mine", "sidereus", "mailbox"])
+            self.assertEqual(list(json.loads(new)["mcpServers"]), ["mine", "chouette", "mailbox"])
             body = [ln for ln in dry["diff"].splitlines()[2:] if not ln.startswith("@@")]
             # ⚠JSON needs a comma after the last user member: that line is the only -/+ pair, and only gains ","
             minus = [ln for ln in body if ln.startswith("-")]
@@ -129,12 +129,12 @@ class HookConnectPi(unittest.TestCase):
         self._put(text)
         self._apply()
         new = self._mcp()
-        self.assertTrue(new.startswith('{"mcpServers": {"mine": {"command": "a"}, "sidereus": '), new)
+        self.assertTrue(new.startswith('{"mcpServers": {"mine": {"command": "a"}, "chouette": '), new)
         self.assertEqual(new.count("\n"), 1)
         self.assertEqual(json.loads(new)["mcpServers"], dict({"mine": {"command": "a"}}, **self._want()))
 
     def test_folded_names_not_readded(self):
-        for name in ("sidereus", "side_reus"):
+        for name in ("chouette", "chou_ette"):
             self._put(json.dumps({"mcpServers": {name: {"command": "x"}, "Mail-box": {"command": "y"}}}))
             if os.path.exists(self.files["ts"]):
                 os.remove(self.files["ts"])
@@ -210,17 +210,17 @@ class HookConnectPi(unittest.TestCase):
         self.assertEqual((r["state"], r["can"]), ("partial", True))
         dry, out = self._apply()
         self.assertEqual(dry["adds"], 1)
-        self.assertTrue(out["backup"].endswith("pi-sidereus.ts"))
+        self.assertTrue(out["backup"].endswith("pi-chouette.ts"))
         self.assertEqual(HP.row()[0]["state"], "connected")
 
     def test_r2_rev_rendered_and_old_install_partial(self):
-        PL = sidereus("plat_pi")
+        PL = chouette("plat_pi")
         PL._rev_memo.clear()
         self.addCleanup(PL._rev_memo.clear)
         # ⚠newline="": ext_rev hashes raw bytes; text mode writes CRLF on Windows and the expected rev differs.
         with open(self.tpl, "w", encoding="utf-8", newline="") as f:
-            f.write(TPL_TEXT + 'const REV: string = "<SIDEREUS_REV>";\n')
-        rev = hashlib.sha256((TPL_TEXT + 'const REV: string = "<SIDEREUS_REV>";\n').encode()).hexdigest()[:12]
+            f.write(TPL_TEXT + 'const REV: string = "<CHOUETTE_REV>";\n')
+        rev = hashlib.sha256((TPL_TEXT + 'const REV: string = "<CHOUETTE_REV>";\n').encode()).hexdigest()[:12]
         self._apply()
         with open(self.files["ts"], encoding="utf-8") as f:
             self.assertIn('const REV: string = "%s";' % rev, f.read())
@@ -253,10 +253,10 @@ class HookConnectPi(unittest.TestCase):
 
     def test_windows_no_mailbox(self):
         with mock.patch.object(HC.config, "IS_WIN", True):
-            self.assertEqual([n for n, _ in HP._servers()], ["sidereus"])   # the plan itself, not only the write
+            self.assertEqual([n for n, _ in HP._servers()], ["chouette"])   # the plan itself, not only the write
             self._apply()
-        self.assertEqual([n for n, _ in HP._servers()], ["sidereus", "mailbox"])   # IS_WIN False on any runner
-        self.assertEqual(list(json.loads(self._mcp())["mcpServers"]), ["sidereus"])
+        self.assertEqual([n for n, _ in HP._servers()], ["chouette", "mailbox"])   # IS_WIN False on any runner
+        self.assertEqual(list(json.loads(self._mcp())["mcpServers"]), ["chouette"])
 
     def test_not_installed_no_row(self):
         shutil.rmtree(os.path.join(self.home, ".pi"))
@@ -286,7 +286,7 @@ class HookConnectPi(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(set(out), {"ok", "diff", "base", "adds"})
         self.assertFalse(os.path.exists(self.files["mcp"]))
-        with mock.patch.object(sidereus("routes_get"), "hook_connect_list", lambda: []):
+        with mock.patch.object(chouette("routes_get"), "hook_connect_list", lambda: []):
             code, out = get("/api/hooks/connect")
         self.assertEqual(code, 200)
         self.assertEqual([x["plat"] for x in out["plats"]], ["pi"])

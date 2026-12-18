@@ -1,4 +1,4 @@
-"""Parse cache in sidereus/bus.py: messages() and ack_map() on temp files only (never the live bus/acks)."""
+"""Parse cache in chouette/bus.py: messages() and ack_map() on temp files only (never the live bus/acks)."""
 import json
 import os
 import shutil
@@ -7,9 +7,9 @@ import time
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bus = sidereus("bus")
+bus = chouette("bus")
 import mailbox_core  # noqa: E402  (on sys.path after the loader)
 
 NOW = 1_800_000_000 * 10 ** 9

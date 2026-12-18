@@ -4,9 +4,9 @@ import time
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-hi = sidereus("history")
+hi = chouette("history")
 
 KEYS = {"date", "sid", "id", "slug", "cwd", "project", "plat", "model", "models", "from", "to", "hours",
         "tok", "cost", "sub", "title", "branch", "runFrom", "runTo"}

@@ -75,8 +75,8 @@ class PushedBranch(unittest.TestCase):
         self.assertEqual(d("(cd /x && git push)"), "/x")                   # push inside the same subshell
         self.assertEqual(d("cd /a && (cd /x && make) && git push"), "/a")
         self.assertEqual(d("cd && git push"), os.path.expanduser("~"))     # bare cd = home
-        with mock.patch.dict(os.environ, {"SIDEREUS_T_DIR": "/proj"}):
-            self.assertEqual(d('cd "$SIDEREUS_T_DIR" && git push'), "/proj")
+        with mock.patch.dict(os.environ, {"CHOUETTE_T_DIR": "/proj"}):
+            self.assertEqual(d('cd "$CHOUETTE_T_DIR" && git push'), "/proj")
         self.assertIsNone(d('git commit -m "fix; cd /x for y" && git push'))     # cd inside a quoted message
         self.assertEqual(d("git commit -m 'a && cd /x y' && cd /a && git push"), "/a")
         self.assertEqual(d('cd "/a;b" && git push'), "/a;b")

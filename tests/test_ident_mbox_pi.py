@@ -3,9 +3,9 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ident = sidereus("ident")
+ident = chouette("ident")
 
 
 class MboxPi(unittest.TestCase):

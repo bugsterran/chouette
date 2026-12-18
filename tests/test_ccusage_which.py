@@ -7,7 +7,7 @@ from unittest import mock
 
 from tests import _load
 
-u = _load.sidereus("usage")
+u = _load.chouette("usage")
 
 
 class CcusageWhichCase(unittest.TestCase):

@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("structure")
-W = sidereus("structure_warm")
+S = chouette("structure")
+W = chouette("structure_warm")
 
 
 class _Stop(Exception):
@@ -61,7 +61,7 @@ class _Base(unittest.TestCase):
         self.disk = {}
         self.builds = []
         self.warns = []
-        cur = sidereus("structure_scan")._struct_build([("a.py", b"def f():\n    return 1\n")])
+        cur = chouette("structure_scan")._struct_build([("a.py", b"def f():\n    return 1\n")])
 
         def now(r, t=False):
             self.builds.append(t)
@@ -93,12 +93,12 @@ class SpawnArgv(_Base):
         with mock.patch.object(S.subprocess, "run", run):
             self.assertIs(S._struct_warm_spawn(self.root, 2), True)
         argv, kw = seen[0]
-        self.assertEqual(argv, [sys.executable, "-m", "sidereus.structure_warm", self.root, "2"])
+        self.assertEqual(argv, [sys.executable, "-m", "chouette.structure_warm", self.root, "2"])
         for k in ("stdin", "stdout", "stderr"):
             self.assertEqual(kw[k], subprocess.DEVNULL)
         self.assertEqual(kw["timeout"], S.STRUCT_WARM_CHILD_TIMEOUT_S)   # R2: bounded child
         self.assertNotIn("shell", kw)
-        self.assertTrue(os.path.isfile(os.path.join(kw["cwd"], "sidereus", "structure_warm.py")))
+        self.assertTrue(os.path.isfile(os.path.join(kw["cwd"], "chouette", "structure_warm.py")))
         self.assertEqual(self.warns, [])
 
     def test_r2_timeout_one_warning_false(self):

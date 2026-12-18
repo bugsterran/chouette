@@ -7,11 +7,11 @@ import time
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bt = sidereus("bgtasks")
-bp = sidereus("bgtasks_parse")
-ss = sidereus("sessions_children")
+bt = chouette("bgtasks")
+bp = chouette("bgtasks_parse")
+ss = chouette("sessions_children")
 
 NOW = 1_800_000_000.0
 

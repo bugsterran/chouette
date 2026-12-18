@@ -1,7 +1,7 @@
 // «Pipelines» canvas editor (step 4): canvas on top, node panel | palette below (43-pipeline.css grid).
 // Nodes drag, background drag pans, Ctrl+wheel zooms; right port -> next stage (flow), bottom port -> earlier stage (loop-back = onFail).
 // ⚠Never auto-centre on a click — the view moves only on a drag, zoom, «Arrange» or the first open.
-const PL_SPLIT = { v: '--plpanh', key: 'sidereus.plpanh', min: 200, cv: 200 };   // pane row height under the canvas; cv = canvas row floor while dragged
+const PL_SPLIT = { v: '--plpanh', key: 'chouette.plpanh', min: 200, cv: 200 };   // pane row height under the canvas; cv = canvas row floor while dragged
 let PLDRAG = null;          // active pointer gesture {k: node|pan|edge|split, ...}; poll repaints wait while set
 function plEntKey(name){ return PLS.proj + '\n' + name; }
 // Editor entry per pipeline: graph copy, its saved key (dirty check), selection and view. Rebuilt when the file sha changes.

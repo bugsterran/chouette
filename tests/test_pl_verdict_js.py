@@ -84,12 +84,12 @@ hnNxDraft(k); console.log(JSON.stringify([HN_NXS.dr.body, POSTS.length]));
         self.assertEqual(keys, sorted(_EN))
         self.assertEqual(_js("console.log(JSON.stringify(PLE_VD))"), _EN)
         # ⚠Read the owner file: OC_VERDICT moved to pl_outcome_counts; a stale path would skip this check silently.
-        with open(os.path.join(ROOT, "sidereus", "pl_outcome_counts.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "chouette", "pl_outcome_counts.py"), encoding="utf-8") as f:
             py = f.read()
         if "OC_VERDICT" not in py:
             self.skipTest("pl_outcome.OC_VERDICT not landed yet")
-        from tests._load import sidereus
-        ids = getattr(sidereus("pl_outcome"), "OC_VERDICT")
+        from tests._load import chouette
+        ids = getattr(chouette("pl_outcome"), "OC_VERDICT")
         self.assertEqual(sorted(ids), sorted(_EN))
 
     def test_r4_every_sentence_has_ko(self):

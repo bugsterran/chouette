@@ -2,7 +2,7 @@
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
 A = 1_790_000_000   # pinned anchor; the harness clocks are patched to it
 
@@ -15,11 +15,11 @@ class _U:
 class DemoStatesS2(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.demo = sidereus("demo")
+        cls.demo = chouette("demo")
         cls.w = cls.demo.World(anchor=A, page_build="abc123def456", now=A)
-        cls.dt = sidereus("demo_tools")
-        cls.hc = sidereus("harness_cost")
-        cls.hf = sidereus("harness_flow")
+        cls.dt = chouette("demo_tools")
+        cls.hc = chouette("harness_cost")
+        cls.hf = chouette("harness_flow")
 
     def get(self, path, q=""):
         st, body = self.demo.respond(self.w, path, _U(q))
@@ -32,14 +32,14 @@ class DemoStatesS2(unittest.TestCase):
         self.assertEqual(st, 200)
         return body
 
-    def test_r3_diag_has_enabled_sidereus_plugin(self):
-        """[R3] /api/diag answers in the diag shape with an enabled sidereus plugin (checklist step 1 done, not unknown)."""
+    def test_r3_diag_has_enabled_chouette_plugin(self):
+        """[R3] /api/diag answers in the diag shape with an enabled chouette plugin (checklist step 1 done, not unknown)."""
         d = self.get("/api/diag")
         self.assertTrue(d["ok"])
         for k in ("overlaps", "silent", "shadow", "plugins"):
             self.assertIsInstance(d[k], list, k)
-        self.assertIsInstance(d["sidereus"], dict)
-        pl = [x for x in d["plugins"] if x["name"] == "sidereus"]
+        self.assertIsInstance(d["chouette"], dict)
+        pl = [x for x in d["plugins"] if x["name"] == "chouette"]
         self.assertEqual(len(pl), 1)
         self.assertIs(pl[0]["on"], True)
         self.assertTrue(pl[0]["version"] and pl[0]["accts"])
@@ -58,7 +58,7 @@ class DemoStatesS2(unittest.TestCase):
         ev, pipe = self.dt.DEMO_EVAL, self.dt.DEMO_PIPE
         self.assertEqual(pipe["red"], sum(1 for s in ev["stages"] if s["red"] == "pass"))
         self.assertEqual(ev["graded"]["n"], pipe["red"])
-        v = sidereus("pl_eval_view")
+        v = chouette("pl_eval_view")
         red = {s["title"]: s["red"] for s in ev["stages"]}
         got = v.suggest(pipe["stages"], None, red, set(ev["graded"]["unstable"]), {}, [], lambda t: "")
         self.assertEqual([(s["code"], s["stage"]) for s in got], [(s["code"], s["stage"]) for s in ev["sugg"]])
@@ -82,7 +82,7 @@ class DemoStatesS2(unittest.TestCase):
 
     def test_b3_gemini_project_paths_follow_session_project(self):
         """[B3] Demo Gemini project-scope agent/hook paths sit under the Gemini session's own project, not another repo."""
-        proj = sidereus("demo_data").GEM_ROW["project"]
+        proj = chouette("demo_data").GEM_ROW["project"]
         kinds = self.dt._demo_gm_kinds()
         paths = [p for kd in ("agent", "hook") for it in kinds[kd]["items"] if it["scope"] == "project"
                  for p in [it["path"]] + [f["path"] for f in it.get("files", [])]]

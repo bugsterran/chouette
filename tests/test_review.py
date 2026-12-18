@@ -1,4 +1,4 @@
-"""«리뷰» queue (sidereus/review.py): signatures reopen items, marks persist, request validation, prune, row filter.
+"""«리뷰» queue (chouette/review.py): signatures reopen items, marks persist, request validation, prune, row filter.
 No live data: git (`review._git_run`), edit ownership (`file_owner.index`), visible rows (`work._allowed_cwds`,
 `review.sessions_snapshot`) and the store path (`review.RV_FILE`) are all faked; the repo is a temp dir."""
 import http.client
@@ -11,20 +11,20 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 cs = load()
-rv = sidereus("review")
-fo = sidereus("file_owner")
-wk = sidereus("work")
-stm = sidereus("state")
+rv = chouette("review")
+fo = chouette("file_owner")
+wk = chouette("work")
+stm = chouette("state")
 SID = "0123abcd-0000-4000-8000-00000000beef"
 NOW = 1_800_000_000.0
 
 
 class _Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-rv-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-rv-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.root = os.path.join(self.tmp, "repo")
         os.makedirs(os.path.join(self.root, ".git"))
@@ -38,7 +38,7 @@ class _Base(unittest.TestCase):
                     "sub": [], "bgs": [], "wf": [], "repos": [self.root], "plat": "cc"}
         self.patch(rv, "RV_FILE", os.path.join(self.tmp, "review-state.json"))
         self.patch(rv, "_git_run", self._git)
-        self.patch(rv._RV_BG, "spawn", sidereus("memo").run_inline)   # poll-path refresh answers in this call
+        self.patch(rv._RV_BG, "spawn", chouette("memo").run_inline)   # poll-path refresh answers in this call
         self.patch(rv, "sessions_snapshot", lambda n=60: None)
         self.patch(fo, "index", lambda now=None: {
             os.path.join(self.root, f): {(SID, "main"): {"ts": NOW - 60, "n": 1, "agent": "", "desc": "",

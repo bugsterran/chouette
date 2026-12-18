@@ -1,4 +1,4 @@
-"""/api/state `acksV`: the server omits `acks` only for a page that sent the same version (sidereus/state.py, bus.ack_ver).
+"""/api/state `acksV`: the server omits `acks` only for a page that sent the same version (chouette/state.py, bus.ack_ver).
 No live files: every reader state() calls is replaced on the state module; ack_ver runs on a temp acks.jsonl."""
 import os
 import shutil
@@ -6,10 +6,10 @@ import tempfile
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-st = sidereus("state")
-bus = sidereus("bus")
+st = chouette("state")
+bus = chouette("bus")
 import mailbox_core  # noqa: E402  (on sys.path after the loader)
 
 ACKS = {"m1": {"delivered": ["bob"], "ack": []}}

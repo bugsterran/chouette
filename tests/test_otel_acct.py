@@ -1,4 +1,4 @@
-"""Per-account OTel aggregates (sidereus/otel_acct.py) fed from otel._otel_ingest.
+"""Per-account OTel aggregates (chouette/otel_acct.py) fed from otel._otel_ingest.
 
 No live files: OA_FILE is a tmp path (tests/_load.py); `claude_roots._acct_rec`/`accounts` are patched on their owner.
 """
@@ -9,13 +9,13 @@ import time
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-O = sidereus("otel")
-A = sidereus("otel_acct")
-C = sidereus("otel_cache")
-H = sidereus("otel_hooks")
-CR = sidereus("claude_roots")
+O = chouette("otel")
+A = chouette("otel_acct")
+C = chouette("otel_cache")
+H = chouette("otel_hooks")
+CR = chouette("claude_roots")
 
 ACCTS = [{"dir": "/cfg/main", "label": "me", "primary": True}, {"dir": "/cfg/work", "label": "work", "primary": False}]
 # _acct_rec returns a realpath (`D:\cfg\main` on Windows), so the fake does too

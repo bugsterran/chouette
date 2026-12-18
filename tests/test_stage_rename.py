@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,9 +29,9 @@ def _legacy_pipe():
 class Copies(unittest.TestCase):
     def test_maps_equal(self):
         want = {OLD: NEW}
-        self.assertEqual(sidereus("pipeline_schema").RENAMED, want)
-        self.assertEqual(sidereus("pl_runs").RENAMED, want)
-        self.assertEqual(sidereus("pipeline_rules").RENAMED, want)
+        self.assertEqual(chouette("pipeline_schema").RENAMED, want)
+        self.assertEqual(chouette("pl_runs").RENAMED, want)
+        self.assertEqual(chouette("pipeline_rules").RENAMED, want)
         self.assertEqual(H.RENAMED, want)
         with open(os.path.join(ROOT, ".claude", "workflows", "pipeline.js"), encoding="utf-8") as f:
             src = f.read()
@@ -42,7 +42,7 @@ class Copies(unittest.TestCase):
         self.assertEqual(json.loads(out), [NEW, "x", "constructor", None])
 
     def test_new_title_is_recommended(self):
-        S = sidereus("pipeline_schema")
+        S = chouette("pipeline_schema")
         self.assertIn(NEW, S.STAGE_TITLES)
         self.assertNotIn(OLD, S.STAGE_TITLES)
 
@@ -55,7 +55,7 @@ class Legacy(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_schema_accepts_legacy_file(self):
-        self.assertEqual(sidereus("pipeline_schema").validate(_legacy_pipe(), "demo"), [])   # no task needed: maps to a recommended title
+        self.assertEqual(chouette("pipeline_schema").validate(_legacy_pipe(), "demo"), [])   # no task needed: maps to a recommended title
 
     def test_hook_reads_legacy_file_under_new_title(self):
         d = os.path.join(self.tmp, ".claude", "pipelines")
@@ -68,7 +68,7 @@ class Legacy(unittest.TestCase):
         self.assertEqual(H._ren(OLD), NEW)
 
     def test_pl_runs_maps_stored_old_keys(self):
-        PR = sidereus("pl_runs")
+        PR = chouette("pl_runs")
         raw = {"demo": {"cur": OLD, "t0": 100.0, "t1": 200.0, "st": {"리뷰": {"s": "done", "t0": 100, "t1": 150, "n": 1},
                                                                        OLD: {"s": "run", "t0": 150, "t1": 200, "n": 1}},
                         "lb": [{"f": OLD, "g": "구현", "n": 1, "t": 160}]}}

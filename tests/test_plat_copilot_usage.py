@@ -5,9 +5,9 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-cp = sidereus("plat_copilot")
+cp = chouette("plat_copilot")
 
 SID = "1ec64219-92f6-43b6-8f39-ab6a91d31212"
 SID2 = "2fd75320-a3a7-47c4-9c3d-05aa1b2c3d4e"

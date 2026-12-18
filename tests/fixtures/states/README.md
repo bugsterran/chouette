@@ -9,7 +9,7 @@
 
 | File | Required | Meaning |
 |---|---|---|
-| `<sid>.jsonl` | yes | Session transcript, one or more. Copied to `<root>/projects/<slug>/<sid>.jsonl` (slug of `/nonexistent-sidereus/demo`). |
+| `<sid>.jsonl` | yes | Session transcript, one or more. Copied to `<root>/projects/<slug>/<sid>.jsonl` (slug of `/nonexistent-chouette/demo`). |
 | `subagents/agent-<id>.jsonl` + `.meta.json` | no | Subagent log and meta (`agentType`, `toolUseId`). Copied beside the transcript; only with exactly one transcript. |
 | `sessions/<pid>.json` | no | CLI session registry entry. Copied to `<root>/sessions/`. |
 | `ps.json` | no | `{"procs": [[pid, ppid, cmd]], "cwd": {pid: cwd}}` — Mac `ps` snapshot and `lsof` cwd map. Ignored when `os` is `win`. |

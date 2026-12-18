@@ -6,9 +6,9 @@ import tempfile
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bt = sidereus("bgtasks")
+bt = chouette("bgtasks")
 
 
 def _ts():

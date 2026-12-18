@@ -24,7 +24,7 @@ The presence file holds a single integer and cannot carry capabilities ⇒ `prof
 
 ## Chouette (metadata only — no body · note · subject)
 `state().tasks = [{id, root, parent, depth, from, to, state, t0, tu, deadline, expired, nUpd}]` · `state().agents = [{id, platform, model, worker, cwd, online, act}]` · timeline links go identity.json → session id.
-- ⚠`state().messages` already sends bus bodies (`messages()`, sidereus/bus.py:159) — whether task bodies show in the chat tab is the owner's decision.
+- ⚠`state().messages` already sends bus bodies (`messages()`, chouette/bus.py:159) — whether task bodies show in the chat tab is the owner's decision.
 
 ## Phases (tests per phase)
 P1 `task_state` · chain checks (mailbox_core) → P2 server tools · guards → P3 discovery (login args · mailbox_agents · codex launcher) → P4 delivery (monitor_stream · mailbox_stop · gemini_mail_stop) → P5 Chouette tasks/agents + screen → P6 live Codex integration.

@@ -11,12 +11,12 @@ wakes the idle session; it then reads with `mailbox_inbox` (`docs/HOOKS.md` «Cl
 | | What | Role | Required |
 |---|---|---|---|
 | Session wake | Stop hook `mailbox_wake.py` (asyncRewake) | wakes the idle session on new mail — no watch process needed | ✅ (hook) |
-| Always-on | launchd `io.sidereus.watch` → `watch_loop.sh` → `watch_bus.py` | independent of sessions and reboots; **loss prevention (cursor)** | optional |
+| Always-on | launchd `io.chouette.watch` → `watch_loop.sh` → `watch_bus.py` | independent of sessions and reboots; **loss prevention (cursor)** | optional |
 
 - The always-on watch **exits** on new mail (normal — the loop revives it).
 - The **cursor** (`.watch-cursor`, per role suffix) prevents loss — on restart it first reports mail from the period it was down.
-- Status: `launchctl list | grep io.sidereus.watch` · `tail ~/.mailbox-mcp/watch.log`
-- Remove: `launchctl bootout gui/$(id -u)/io.sidereus.watch` · register again: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.sidereus.watch.plist`
+- Status: `launchctl list | grep io.chouette.watch` · `tail ~/.mailbox-mcp/watch.log`
+- Remove: `launchctl bootout gui/$(id -u)/io.chouette.watch` · register again: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.watch.plist`
 - Label comes from `python3 mailbox_config.py --label watch`.
 
 ## Check presence
@@ -32,7 +32,7 @@ python3 -c "import sys;sys.path.insert(0,'$HOME/.mailbox-mcp');from mailbox_core
 ★Heartbeats (transcript `<task-notification>`) stopped being evidence: 7 watches on screen silent 70–73 h vs **3** real
 `monitor_stream.py` processes (2026-09-07) — live and dead watches looked the same. ⇒ detect by process.
 
-Now detection uses the **process chain** (`mailbox_watches()`, `sidereus/live.py:349`):
+Now detection uses the **process chain** (`mailbox_watches()`, `chouette/live.py:349`):
 
 1. **One full `ps` pass** finds watch processes — only those whose argv[0] is python and whose argument ends
    with `monitor_stream.py`. (⚠Counting by substring also catches the shell running `pgrep -f monitor_stream`.)

@@ -4,10 +4,10 @@ Everything is monkeypatched (clock, quota log points, token events, live-sample 
 """
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bu = sidereus("burn")
-bw = sidereus("burn_week")
+bu = chouette("burn")
+bw = chouette("burn_week")
 NOW = 1_790_000_000.0
 
 
@@ -42,7 +42,7 @@ class QburnWarm(unittest.TestCase):
                           ("_qb_warm", {"on": True, "done": False, "cold": False, "t0": int(NOW)}),   # log predates start
                           ("_anchors", lambda: {}), ("usage", lambda: {}), ("quota", lambda: {}),
                           ("_qwk_pts", lambda: []),
-                          ("burn_est", lambda out, acct: None)):   # never the live history pass (sidereus/burn_hist.py)
+                          ("burn_est", lambda out, acct: None)):   # never the live history pass (chouette/burn_hist.py)
             # burn imports the 7d names by name: patch every binding (burn_week owns `usage`)
             for m in [x for x in (bu, bw) if hasattr(x, name)]:
                 self.saved.append((m, name, getattr(m, name)))

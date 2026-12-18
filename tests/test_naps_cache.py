@@ -6,9 +6,9 @@ import threading
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline_scan")      # naps and its cache/fetch live here since the 2026-09-24 split
+tl = chouette("timeline_scan")      # naps and its cache/fetch live here since the 2026-09-24 split
 
 
 class _Clock:

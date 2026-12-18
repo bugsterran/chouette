@@ -12,8 +12,8 @@ var UIS=(function(){
   // ⚠Automated pages read the owner's prefs but never post: a stray click would overwrite them.
   // ⚠MCP playwright browsers report webdriver=false ⇒ automation opens ?nosave=1 (kept in sessionStorage for in-app navigation).
   var wd=false;try{wd=window.navigator.webdriver===true;}catch(e){wd=false;}
-  try{var SS=window.sessionStorage;if(/[?&]nosave=1(&|$)/.test((window.location&&window.location.search)||'')){wd=true;if(SS)SS.setItem('sidereus.nosave','1');}
-    else if(SS&&SS.getItem('sidereus.nosave')==='1')wd=true;}catch(e){}
+  try{var SS=window.sessionStorage;if(/[?&]nosave=1(&|$)/.test((window.location&&window.location.search)||'')){wd=true;if(SS)SS.setItem('chouette.nosave','1');}
+    else if(SS&&SS.getItem('chouette.nosave')==='1')wd=true;}catch(e){}
   var M=Object.create(null),up=window.__UIP,on=up!==undefined&&!wd,P={},D={},PP={},F={},tm=0,dead=false,LS=null;
   var known=typeof window.__UIPREV==='number'?window.__UIPREV:null,L=[],pulling=null,again=false,BC=null,LO={},conf=-1,cseq=0;
   try{LS=window.localStorage;}catch(e){LS=null;}
@@ -104,7 +104,7 @@ var UIS=(function(){
   };
   if(up&&typeof up==='object')Object.keys(up).forEach(function(k){var v=up[k];if(k!=='_v'&&v!==null&&v!==undefined)M[k]=typeof v==='string'?v:JSON.stringify(v);});
   else if(up===null){
-    var RE=/^(mb|sidereus\.|agPH$|dfW$)/,NO=/^(sidereus\.rvnotes\.|sidereus\.notify$|sidereus\.osntf$|sidereus\.visit$)/,s={};
+    var RE=/^(mb|chouette\.|agPH$|dfW$)/,NO=/^(chouette\.rvnotes\.|chouette\.notify$|chouette\.osntf$|chouette\.visit$)/,s={};
     try{if(LS)for(var i=0;i<LS.length;i++){var k=LS.key(i);if(k!==null&&RE.test(k)&&!NO.test(k)){var v=LS.getItem(k);if(v!==null)M[k]=v;}}}
     catch(e){console.warn('[UIS] migration read failed:',e);}
     Object.keys(M).forEach(function(k){s[k]=M[k];});
@@ -112,7 +112,7 @@ var UIS=(function(){
   }
   if(on)try{window.addEventListener('pagehide',function(){flush(true);});}catch(e){console.warn('[UIS] pagehide:',e);}
   // Another tab saved: pull now instead of waiting for the next poll. No BroadcastChannel = poll only.
-  try{if(typeof window.BroadcastChannel==='function'){BC=new window.BroadcastChannel('sidereus-prefs');
+  try{if(typeof window.BroadcastChannel==='function'){BC=new window.BroadcastChannel('chouette-prefs');
     BC.onmessage=function(e){var r=e&&e.data&&e.data.rev;if(typeof r==='number'&&r===known)return;pull();};}}catch(e){BC=null;}
   return new Proxy({},{
     get:function(t,p){if(typeof p!=='string')return undefined;if(p==='length')return Object.keys(M).length;

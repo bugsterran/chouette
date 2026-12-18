@@ -10,7 +10,7 @@ import os
 import re
 import unittest
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
 _HANGUL = re.compile("[가-힣]")
 # (file, key) sites deliberately left Korean-only (none today).
@@ -27,7 +27,7 @@ def _key(node):
 
 
 def _sites():
-    files = [os.path.join(ROOT, "chat_server.py")] + sorted(glob.glob(os.path.join(ROOT, "sidereus", "*.py")))
+    files = [os.path.join(ROOT, "chat_server.py")] + sorted(glob.glob(os.path.join(ROOT, "chouette", "*.py")))
     for fp in files:
         with open(fp, encoding="utf-8") as f:
             tree = ast.parse(f.read(), fp)
@@ -60,7 +60,7 @@ class WarnEnglish(unittest.TestCase):
         self.assertEqual(missing, [], "warn_once without en=: " + ", ".join(missing))
 
     def test_warn_once_carries_english(self):
-        W = sidereus("warn")
+        W = chouette("warn")
         saved = (list(W._WARN_LOG), set(W._warned), dict(W._SOFT), dict(W._wmute))
         try:
             W._WARN_LOG[:] = []

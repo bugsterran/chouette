@@ -1,4 +1,4 @@
-"""Per-account quota for extra signed-in roots (sidereus/quota_roots.py).
+"""Per-account quota for extra signed-in roots (chouette/quota_roots.py).
 
 Everything is patched on `quota_roots`: subprocess, urlopen, clock, roots, home and lookup switch. Temp dirs only.
 """
@@ -12,11 +12,11 @@ import unittest
 import urllib.error
 import urllib.request
 
-from tests._load import sidereus
+from tests._load import chouette
 
-qr = sidereus("quota_roots")
-q = sidereus("quota")
-st = sidereus("state")
+qr = chouette("quota_roots")
+q = chouette("quota")
+st = chouette("state")
 
 NOW = 1_790_000_000.0
 BODY = {"five_hour": {"utilization": 40, "resets_at": "2026-10-11T10:00:40Z"},
@@ -181,7 +181,7 @@ class OmcCache(Base):
         qr.tick()
         with open(p, encoding="utf-8") as f:
             c = json.load(f)
-        self.assertTrue(c["sidereus"])
+        self.assertTrue(c["chouette"])
         self.assertEqual(c["data"]["fiveHourPercent"], 40)
         self.assertIsNone(qr._omc_read(d))      # our own marked file is never adopted
 

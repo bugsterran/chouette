@@ -27,7 +27,7 @@ import sys
 import time
 
 _UP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if not os.path.isfile(os.path.join(_UP, "mailbox_config.py")):   # pipx/uv: sidereus/_bundle/hooks -> site-packages
+if not os.path.isfile(os.path.join(_UP, "mailbox_config.py")):   # pipx/uv: chouette/_bundle/hooks -> site-packages
     _UP = os.path.dirname(os.path.dirname(_UP))
 sys.path.insert(0, _UP)
 import mailbox_config  # noqa: E402
@@ -38,10 +38,10 @@ IDENTITY = os.path.join(STORE, "identity.json")
 SKIP = os.path.join(STORE, "identity-skip.json")
 SEEN = os.path.join(STORE, "invite-seen.json")
 CONFIG = mailbox_config.config_path()
-ACCT_DIR = os.path.join(STORE, "acct")      # <sid> -> config dir (metadata only; read by sidereus.claude_roots)
+ACCT_DIR = os.path.join(STORE, "acct")      # <sid> -> config dir (metadata only; read by chouette.claude_roots)
 ACCT_KEEP_S = 30 * 86400
 ACCT_SCAN_MAX = 2000
-# /clear pairing: SESSPID_DIR/<claude pid> = current sid; a clear appends {at, pid, old, new} (read by sidereus.sess_clear).
+# /clear pairing: SESSPID_DIR/<claude pid> = current sid; a clear appends {at, pid, old, new} (read by chouette.sess_clear).
 SESSPID_DIR = os.path.join(STORE, "sesspid")
 CLEAR_FILE = os.path.join(STORE, "clears.jsonl")
 CLEAR_MAX_BYTES = 128 * 1024        # over this, keep the newest CLEAR_KEEP lines
@@ -55,7 +55,7 @@ def _tilde(p):
     return "~" + p[len(h):] if p.startswith(h + "/") else p
 
 
-# Same rule as sidereus.config.claude_json (standalone hook: inlined, not imported).
+# Same rule as chouette.config.claude_json (standalone hook: inlined, not imported).
 CLAUDE_JSON = (os.path.join(os.path.expanduser(os.environ["CLAUDE_CONFIG_DIR"]), ".claude.json")
                if os.environ.get("CLAUDE_CONFIG_DIR") else os.path.expanduser("~/.claude.json"))
 
@@ -140,7 +140,7 @@ def skipped(cwd):
 def watch_mode(cwd):
     """'on' | 'off' from config `mailbox_watch` — longest project prefix of cwd wins, else `mode`; missing = on.
 
-    ⚠Reads the file directly: mailbox_config.load() drops unknown keys, and a hook must not import sidereus/*."""
+    ⚠Reads the file directly: mailbox_config.load() drops unknown keys, and a hook must not import chouette/*."""
     cfg = load(CONFIG, {})
     mw = cfg.get("mailbox_watch") if isinstance(cfg, dict) else None
     if not isinstance(mw, dict):
@@ -148,7 +148,7 @@ def watch_mode(cwd):
     best, val = -1, mw.get("mode")
     here = os.path.normcase(os.path.normpath(cwd)) if cwd else ""   # ⚠normcase: Windows ignores case, `/` = `\`
     projects = mw.get("projects")
-    # ⚠Same tie-break as sidereus/prefs.watch_on: keys equal after normcase (Windows case/slash) rank by exact spelling,
+    # ⚠Same tie-break as chouette/prefs.watch_on: keys equal after normcase (Windows case/slash) rank by exact spelling,
     # then sorted order — never dict order, or the result flips with the order keys were saved in.
     exact = -1
     for p in sorted(k for k in (projects if isinstance(projects, dict) else {}) if isinstance(k, str) and k):
@@ -166,8 +166,8 @@ WAKE_EN = ("New mail wakes this session via the Stop hook (mailbox_wake) — do 
            " When woken, read it with mailbox_inbox.")
 # Codex has no mailbox_wake/Monitor: ext-hooks/gemini_mail_stop.py --platform codex holds the turn end once on new mail.
 WAKE_EN_CODEX = "New mail is delivered at turn end by the Stop hook — when it arrives, read it with mailbox_inbox."
-# pi: the Sidereus extension's waiter starts one turn when mail arrives (ext-hooks/pi_wake.py).
-WAKE_EN_PI = "New mail wakes this idle session (Sidereus pi extension) — read it with mailbox_inbox."
+# pi: the Chouette extension's waiter starts one turn when mail arrives (ext-hooks/pi_wake.py).
+WAKE_EN_PI = "New mail wakes this idle session (Chouette pi extension) — read it with mailbox_inbox."
 PLATFORM = "cc"   # set from --platform in main(); "codex" and "pi" change the wording
 OTHER_PLATS = ("codex", "pi")   # non-Claude CLIs with their own mailbox id (ext-hooks/gemini_mailbox_mcp.sh <plat>)
 
@@ -224,7 +224,7 @@ def plat_id(cwd, plat):
 
 
 def codex_id(cwd):
-    """Codex id (sidereus/ident.py mirrors this rule)."""
+    """Codex id (chouette/ident.py mirrors this rule)."""
     return plat_id(cwd, "codex")
 
 

@@ -9,11 +9,11 @@ import json
 import os
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bu = sidereus("burn")
-bw = sidereus("burn_week")
-tl = sidereus("timeline")
+bu = chouette("burn")
+bw = chouette("burn_week")
+tl = chouette("timeline")
 BW_SHARED = ("quota", "_tok_events", "_qwk_pts")   # burn imports these by name: the 7d side reads its own binding
 
 GOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden")
@@ -99,7 +99,7 @@ class QuotaBurnGolden(_Golden):
         for k in BW_SHARED:
             self.p.set(bw, k, getattr(bu, k))
         self.p.set(bu, "_qburn_pts", lambda: [])
-        self.p.set(bu, "burn_est", lambda out, acct: None)   # never the live history pass (sidereus/burn_hist.py)
+        self.p.set(bu, "burn_est", lambda out, acct: None)   # never the live history pass (chouette/burn_hist.py)
 
     def tearDown(self):
         self.p.undo()

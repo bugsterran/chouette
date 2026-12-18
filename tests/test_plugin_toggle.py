@@ -1,4 +1,4 @@
-"""Tools «Disable»/«Enable» of one plugin (sidereus/plugin_toggle.py, POST /api/plugins/toggle).
+"""Tools «Disable»/«Enable» of one plugin (chouette/plugin_toggle.py, POST /api/plugins/toggle).
 
 ⚠Settings, the plugin registry and the backup folder live in a tmp dir: ctxsrc.CLAUDE_DIR / hook_connect.TRASH_DIR patched.
 """
@@ -9,15 +9,15 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post
 from tests.test_prefs import ORIGIN
 
 load()
-PT = sidereus("plugin_toggle")
-HC = sidereus("hook_connect")
-CX = sidereus("ctxsrc")
-TV = sidereus("toolinv")
+PT = chouette("plugin_toggle")
+HC = chouette("hook_connect")
+CX = chouette("ctxsrc")
+TV = chouette("toolinv")
 
 PID = "browser@mk"
 # ⚠4-space indent, odd spacing, raw non-ASCII and an env secret: every byte outside enabledPlugins.<id> must survive.
@@ -46,7 +46,7 @@ def _plus_minus(diff):
 
 class PluginToggle(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-pt-"))
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-pt-"))
         self.addCleanup(shutil.rmtree, t, True)
         self.cd = os.path.join(t, "claude")
         self.us = os.path.join(self.cd, "settings.json")

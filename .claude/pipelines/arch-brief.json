@@ -11,7 +11,7 @@
       "agent": "general-purpose",
       "model": "sonnet",
       "effort": "low",
-      "task": "Run `/usr/bin/python3 scripts/arch_brief.py --pre --repo <repo>` once (from the Sidereus folder) and report its line verbatim. On a miss it says to run arch-map first; stop there and edit nothing.",
+      "task": "Run `/usr/bin/python3 scripts/arch_brief.py --pre --repo <repo>` once (from the Chouette folder) and report its line verbatim. On a miss it says to run arch-map first; stop there and edit nothing.",
       "gate": "/usr/bin/python3 scripts/arch_brief.py --ready"
     },
     {

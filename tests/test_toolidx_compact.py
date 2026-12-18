@@ -1,4 +1,4 @@
-"""Compact tool usage index (sidereus/toolidx.py): events past TI_MAX_DAYS are dropped, ids in several files count
+"""Compact tool usage index (chouette/toolidx.py): events past TI_MAX_DAYS are dropped, ids in several files count
 once (earliest copy), and counts match the per-event dict algorithm it replaced. Temp transcripts only."""
 import json
 import os
@@ -7,17 +7,17 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_toolidx import NOW, _iso, _tu
 
 load()
-ti = sidereus("toolidx")
+ti = chouette("toolidx")
 DAY = 86400
 
 
 class ToolIdxCompactTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-tic-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-tic-")
         self.saved = (ti.CLAUDE_PROJECTS, ti.TI_BG, ti.TI_REINDEX_MIN)
         ti.CLAUDE_PROJECTS, ti.TI_BG = self.tmp, False
         ti.reset()

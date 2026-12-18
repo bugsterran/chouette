@@ -65,11 +65,11 @@ R.pin = md(%s);
 R.pind = md(%s, 1);
 R.xss = md(%s, 1);
 R.body = strMdBody('# a <b>', '<table></table>', 'split');
-LS['sidereus.srmds'] = '0.3'; R.split = [strMdBody('x', '', 'split'), strSplitStyle('strsp')];
-LS['sidereus.strsp'] = '0.99'; R.split.push(strSplitStyle('strsp'));
-R.srt = [strSplitStyle('srt')]; LS['sidereus.srt'] = '90'; R.srt.push(strSplitStyle('srt'));
-LS['sidereus.srt'] = '312.4'; R.srt.push(strSplitStyle('srt'));
-R.arb = [strSplitStyle('archbody')]; LS['sidereus.archbody'] = '200'; R.arb.push(strSplitStyle('archbody')); LS['sidereus.archbody'] = '420.6'; R.arb.push(strSplitStyle('archbody'));
+LS['chouette.srmds'] = '0.3'; R.split = [strMdBody('x', '', 'split'), strSplitStyle('strsp')];
+LS['chouette.strsp'] = '0.99'; R.split.push(strSplitStyle('strsp'));
+R.srt = [strSplitStyle('srt')]; LS['chouette.srt'] = '90'; R.srt.push(strSplitStyle('srt'));
+LS['chouette.srt'] = '312.4'; R.srt.push(strSplitStyle('srt'));
+R.arb = [strSplitStyle('archbody')]; LS['chouette.archbody'] = '200'; R.arb.push(strSplitStyle('archbody')); LS['chouette.archbody'] = '420.6'; R.arb.push(strSplitStyle('archbody'));
 R.rel = [strMdRel('docs/a.md', '../README.md'), strMdRel('a.md', '../../x'), strMdRel('d/a.md', '#top')];
 R.tbl = strSrcTable("import z from './<b>';\nRepo r = new Nope();", 'js', [[0, 1]]);
 R.decl = [strSrcDeclLine('x\n  public interface Repo {', 'Repo'), strSrcDeclLine('class Repox', 'Repo'), strSrcDeclLine('a', 'a(b')];
@@ -127,14 +127,14 @@ strNavMove(h, {file: 'c', line: 9}, -1); strNavPush(h, {file: 'b', line: 0}); R.
         keys = "".join(js_fn(f) for f in ("strSplitTracks", "strSplitAria", "strSplitAt", "strSplitSave", "strSplitReset", "strSplitKey"))
         r = run(keys + r"""
 const STR_SPLIT_KEYS = ['strsp', 'srt'], STR_SPLIT_STEP = 24; function lsSet(k, v){ LS[k] = v; } function lsDel(k){ delete LS[k]; }
-LS['sidereus.strsp'] = '0.3'; R.g = [strSplitGrip('strsp'), strSplitGrip('srt')];
+LS['chouette.strsp'] = '0.3'; R.g = [strSplitGrip('strsp'), strSplitGrip('srt')];
 const GR = {attrs: {}, getAttribute: () => 'srt', setAttribute(k, v){ this.attrs[k] = v; }};
 const BOX = {style: {}, cols: [200, 790], getBoundingClientRect: () => ({left: 0, right: 1000, width: 1000})};
 const D = {querySelector: () => BOX, querySelectorAll: () => [GR]};
 var getComputedStyle = b => ({columnGap: '10px', gridTemplateColumns: BOX.style.gridTemplateColumns ? BOX.style.gridTemplateColumns.replace(/min\((\d+)px.*/, (a, n) => n + 'px ' + (990 - n) + 'px') : '200px 790px'});
 const ev = k => ({key: k, target: {closest: () => GR}, p: 0, s: 0, preventDefault(){ this.p = 1; }, stopPropagation(){ this.s = 1; }});
-const e1 = ev('ArrowRight'); strSplitKey(D, e1); R.k = [e1.p, e1.s, LS['sidereus.srt'], BOX.style.gridTemplateColumns, GR.attrs['aria-valuenow']];
-for(let n = 0; n < 4; n++) strSplitKey(D, ev('ArrowLeft')); R.k.push(LS['sidereus.srt']);   // clamped at the 140px minimum
+const e1 = ev('ArrowRight'); strSplitKey(D, e1); R.k = [e1.p, e1.s, LS['chouette.srt'], BOX.style.gridTemplateColumns, GR.attrs['aria-valuenow']];
+for(let n = 0; n < 4; n++) strSplitKey(D, ev('ArrowLeft')); R.k.push(LS['chouette.srt']);   // clamped at the 140px minimum
 const e2 = ev('x'); strSplitKey(D, e2); R.k.push(e2.p);
 """)
         self.assertIn("<i class=strspg data-spk=strsp tabindex=0 role=separator aria-orientation=vertical aria-valuemin=0 aria-valuemax=100 aria-valuenow=30"

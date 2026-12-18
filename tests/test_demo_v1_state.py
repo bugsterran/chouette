@@ -1,7 +1,7 @@
 """Demo GET /api/v1/* refuses plainly instead of a 200 stub that does not match the v1 schema."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 
 class _U:
@@ -12,7 +12,7 @@ class _U:
 class DemoV1State(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.demo = sidereus("demo")
+        cls.demo = chouette("demo")
         a = 1_790_000_000
         cls.w = cls.demo.World(anchor=a, page_build="abc123def456", now=a)
 

@@ -235,7 +235,7 @@ def mark_ack(msg_ids, who, kind="ack", note=None):
 
 def ack_fold(out, lines, own=None):
     """Fold raw acks.jsonl lines into `out` (id → entry) in place and return it — the one ack merge rule
-    (acks() here and the viewer's incremental cache in sidereus/bus.py both call it).
+    (acks() here and the viewer's incremental cache in chouette/bus.py both call it).
 
     A malformed record (bad JSON, not a dict, non-int `t`, unhashable id) is skipped, never a stop.
     ⚠`own` = set of ids whose entries `out` owns: any other existing entry is shared with a cached map that readers

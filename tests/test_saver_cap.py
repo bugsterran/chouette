@@ -1,11 +1,11 @@
-"""sidereus/saver_cap.py: concurrency cap formula. Runs, snapshot and burn body are faked — no live files or clock."""
+"""chouette/saver_cap.py: concurrency cap formula. Runs, snapshot and burn body are faked — no live files or clock."""
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-sc = sidereus("saver_cap")
+sc = chouette("saver_cap")
 
 NOW = 1_000_000.0
 # 6 ended runs at 1.0M tokens/min each (10 min, 10M tokens) -> median 1.0M/min

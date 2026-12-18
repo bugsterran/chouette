@@ -69,43 +69,43 @@ class AgentPick(unittest.TestCase):
         self.assertIn("plSkOpts(sks, d.skills, n.skill || '')", js_fn("plPanel"))
 
 
-SKS = [{"name": "requirements", "scope": "project"}, {"name": "sidereus-ship", "scope": "project"},
-       {"name": "otherproj-review", "scope": "user"}, {"name": "docnote", "scope": "user"}, {"name": "sidereus-extra", "scope": "user"}]
+SKS = [{"name": "requirements", "scope": "project"}, {"name": "chouette-ship", "scope": "project"},
+       {"name": "otherproj-review", "scope": "user"}, {"name": "docnote", "scope": "user"}, {"name": "chouette-extra", "scope": "user"}]
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class SkillPick(unittest.TestCase):
-    PROJS = json.dumps(["/Users/x/.sidereus", "/w/otherproj", "/w/sidereus"])
+    PROJS = json.dumps(["/Users/x/.chouette", "/w/otherproj", "/w/chouette"])
 
     def test_other_project_skill_hidden_generic_kept(self):
-        r = _js("plPickSkills(%s, '', '/Users/x/.sidereus', %s)" % (json.dumps(SKS), self.PROJS))
+        r = _js("plPickSkills(%s, '', '/Users/x/.chouette', %s)" % (json.dumps(SKS), self.PROJS))
         self.assertEqual([(a["name"], a["grp"]) for a in r],
-                         [("requirements", "own"), ("sidereus-ship", "own"), ("sidereus-extra", "own"), ("docnote", "bi")])
+                         [("requirements", "own"), ("chouette-ship", "own"), ("chouette-extra", "own"), ("docnote", "bi")])
 
     def test_prefix_of_unknown_project_is_generic(self):
-        r = _js("plPickSkills(%s, '', '/w/sidereus', [])" % json.dumps(SKS))
+        r = _js("plPickSkills(%s, '', '/w/chouette', [])" % json.dumps(SKS))
         self.assertIn(("otherproj-review", "bi"), [(a["name"], a["grp"]) for a in r])
         r = _js("plPickSkills(%s, '', '/w/otherproj', %s)" % (json.dumps(SKS), self.PROJS))
         self.assertIn(("otherproj-review", "own"), [(a["name"], a["grp"]) for a in r])
-        self.assertNotIn("sidereus-extra", [a["name"] for a in r])
+        self.assertNotIn("chouette-extra", [a["name"] for a in r])
 
     def test_sibling_repo_stem_hides_and_generic_stays(self):
         sks = SKS + [{"name": "github-study-log", "scope": "user"}]
-        projs = json.dumps(["/Users/x/.sidereus", "/w/otherproj-api", "/w/otherproj-origin"])
-        r = _js("plPickSkills(%s, '', '/Users/x/.sidereus', %s)" % (json.dumps(sks), projs))
+        projs = json.dumps(["/Users/x/.chouette", "/w/otherproj-api", "/w/otherproj-origin"])
+        r = _js("plPickSkills(%s, '', '/Users/x/.chouette', %s)" % (json.dumps(sks), projs))
         self.assertNotIn("otherproj-review", [a["name"] for a in r])
         self.assertEqual([a["name"] for a in r if a["grp"] == "bi"], ["docnote", "github-study-log"])
         r = _js("plPickSkills(%s, '', '/w/otherproj-api', %s)" % (json.dumps(sks), projs))
         self.assertIn(("otherproj-review", "own"), [(a["name"], a["grp"]) for a in r])
 
     def test_set_outside_skill_kept_on_top(self):
-        r = _js("plPickSkills(%s, 'otherproj-review', '/w/sidereus', %s)" % (json.dumps(SKS), self.PROJS))
+        r = _js("plPickSkills(%s, 'otherproj-review', '/w/chouette', %s)" % (json.dumps(SKS), self.PROJS))
         self.assertEqual(r[0], {"name": "otherproj-review", "out": True, "grp": "out"})
-        h = _js("plSkOpts(plPickSkills(%s, 'otherproj-review', '/w/sidereus', %s), %s, 'otherproj-review')" % (json.dumps(SKS), self.PROJS, json.dumps(SKS)))
+        h = _js("plSkOpts(plPickSkills(%s, 'otherproj-review', '/w/chouette', %s), %s, 'otherproj-review')" % (json.dumps(SKS), self.PROJS, json.dumps(SKS)))
         self.assertTrue(h.startswith('<option value="otherproj-review" selected>otherproj-review (outside this project)</option><optgroup label="This project">'), h)
         self.assertIn('<optgroup label="General"><option value="docnote">', h)
         self.assertNotIn("Built-in", h)
-        h = _js("plSkOpts(plPickSkills(%s, 'ghost', '/w/sidereus'), %s, 'ghost')" % (json.dumps(SKS), json.dumps(SKS)))
+        h = _js("plSkOpts(plPickSkills(%s, 'ghost', '/w/chouette'), %s, 'ghost')" % (json.dumps(SKS), json.dumps(SKS)))
         self.assertTrue(h.startswith('<option value="ghost" selected>ghost (not installed)</option>'), h)
 
 

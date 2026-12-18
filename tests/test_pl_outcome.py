@@ -1,4 +1,4 @@
-"""Pipeline result layer (sidereus/pl_outcome.py): ledger, loop-back split, broke / fix-followed PASSes, sentences.
+"""Pipeline result layer (chouette/pl_outcome.py): ledger, loop-back split, broke / fix-followed PASSes, sentences.
 `_git`, `_now`, `OC_EVAL_DIR` and `harness_evidence.EV_FILE` are patched; no real git, clock or live files."""
 import json
 import os
@@ -7,12 +7,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-OC = sidereus("pl_outcome")
-EV = sidereus("harness_evidence")
-TR = sidereus("harness_trail")
+OC = chouette("pl_outcome")
+EV = chouette("harness_evidence")
+TR = chouette("harness_trail")
 D = 86400
 P = 1000000000.0   # PASS time
 N = "change"
@@ -27,24 +27,24 @@ def fixrun(ct, name=FIX):
 
 
 # R3: offline copy of the measured «fix followed» cases of this repo (read-only git + eval/<key>/runs.jsonl; R3_NOW =
-# the measuring time). Bug-fix pipelines there are quick-fix and sidereus-bugfix.
+# the measuring time). Bug-fix pipelines there are quick-fix and chouette-bugfix.
 R3_NOW = 1793493926
 R3_LOG = [   # newest first; file names cut to those the measured PASS commits touched
-    ('cd7b6594d6ff', 1793452278, ['refactor/STAGE3.md', 'sidereus/bgtasks_parse.py']),
-    ('10695f2416b9', 1793450241, ['sidereus/bgtasks_parse.py', 'tests/test_bg_stop.py']),
+    ('cd7b6594d6ff', 1793452278, ['refactor/STAGE3.md', 'chouette/bgtasks_parse.py']),
+    ('10695f2416b9', 1793450241, ['chouette/bgtasks_parse.py', 'tests/test_bg_stop.py']),
     ('8512a7470bf9', 1793447079, ['docs/GUIDE.ko.md', 'docs/GUIDE.md', 'docs/HOOKS.ko.md', 'docs/HOOKS.md',
                                   'docs/dev/FILEMAP.md', 'docs/dev/traps/platform.md', 'refactor/STAGE3.md',
                                   'scripts/screen_baseline/1100-en.json', 'scripts/screen_baseline/1100-ko.json',
                                   'scripts/screen_baseline/1440-en.json', 'scripts/screen_baseline/1440-ko.json',
                                   'scripts/screen_baseline/1920-en.json', 'scripts/screen_baseline/1920-ko.json',
                                   'scripts/screen_baseline/900-en.json', 'scripts/screen_baseline/900-ko.json',
-                                  'sidereus/demo.py', 'sidereus/demo_data.py', 'sidereus/ext.py',
-                                  'sidereus/ext_presence.py', 'sidereus/ext_store.py', 'sidereus/plat_copilot.py',
-                                  'sidereus/timeline_ext.py', 'tests/test_ext_copilot_tok.py',
+                                  'chouette/demo.py', 'chouette/demo_data.py', 'chouette/ext.py',
+                                  'chouette/ext_presence.py', 'chouette/ext_store.py', 'chouette/plat_copilot.py',
+                                  'chouette/timeline_ext.py', 'tests/test_ext_copilot_tok.py',
                                   'tests/test_plat_copilot_usage.py', 'tests/test_sbar_copilot_js.py',
                                   'tests/test_tl_presence.py', 'web/js/06-i18n-zzj-copilot.js',
                                   'web/js/46-tokens-tab.js', 'web/js/60-statusbar.js']),
-    ('1b06431a7fed', 1793440707, ['refactor/STAGE3.md', 'sidereus/timeline_ext.py', 'tests/test_tl_presence.py']),
+    ('1b06431a7fed', 1793440707, ['refactor/STAGE3.md', 'chouette/timeline_ext.py', 'tests/test_tl_presence.py']),
     ('5902fb686e86', 1793440319, ['docs/HOOKS.ko.md', 'docs/HOOKS.md']),
     ('bf73cd2e2642', 1793440216, ['docs/HOOKS.ko.md', 'docs/HOOKS.md', 'web/js/06-i18n-zt-hookconn.js',
                                   'web/js/90f-hookconn.js']),
@@ -54,11 +54,11 @@ R3_LOG = [   # newest first; file names cut to those the measured PASS commits t
                                   'scripts/screen_baseline/1440-en.json', 'scripts/screen_baseline/1440-ko.json',
                                   'scripts/screen_baseline/1920-en.json', 'scripts/screen_baseline/1920-ko.json',
                                   'scripts/screen_baseline/900-en.json', 'scripts/screen_baseline/900-ko.json',
-                                  'sidereus/demo.py', 'sidereus/demo_data.py', 'sidereus/ext_presence.py',
-                                  'sidereus/ext_store.py', 'sidereus/plat_copilot.py', 'tests/test_hook_connect.py',
+                                  'chouette/demo.py', 'chouette/demo_data.py', 'chouette/ext_presence.py',
+                                  'chouette/ext_store.py', 'chouette/plat_copilot.py', 'tests/test_hook_connect.py',
                                   'web/css/93-header-toolbar.css', 'web/js/90f-hookconn.js']),
-    ('b7512c449aeb', 1793434533, ['sidereus/hook_connect.py', 'tests/test_hook_connect.py']),
-    ('6580f96de993', 1793433937, ['docs/HOOKS.ko.md', 'docs/HOOKS.md', 'setup.py', 'sidereus/hook_connect.py',
+    ('b7512c449aeb', 1793434533, ['chouette/hook_connect.py', 'tests/test_hook_connect.py']),
+    ('6580f96de993', 1793433937, ['docs/HOOKS.ko.md', 'docs/HOOKS.md', 'setup.py', 'chouette/hook_connect.py',
                                   'tests/test_wheel_build.py']),
     ('90fe4f3d1122', 1793433202, ['web/css/93-header-toolbar.css']),
     ('a103c8f64ca4', 1793422223, ['scripts/screen_baseline/1100-en.json', 'scripts/screen_baseline/1100-ko.json',
@@ -73,20 +73,20 @@ R3_LOG = [   # newest first; file names cut to those the measured PASS commits t
                                   'plugin/hooks/pl_mark.py', 'tests/test_hook_connect.py', 'tests/test_pl_flow.py',
                                   'tests/test_pl_mark_hook.py']),
     ('b0daaa0f4831', 1793413339, ['docs/GUIDE.ko.md', 'docs/GUIDE.md', 'refactor/STAGE3.md',
-                                  'sidereus/bgtasks_parse.py', 'sidereus/demo.py']),
-    ('f6ed56bc38d3', 1793411479, ['sidereus/ext.py']),
+                                  'chouette/bgtasks_parse.py', 'chouette/demo.py']),
+    ('f6ed56bc38d3', 1793411479, ['chouette/ext.py']),
     ('3e09e0996625', 1793411229, ['CHANGELOG.md', 'docs/HOOKS.ko.md', 'docs/HOOKS.md', 'docs/dev/FILEMAP.md',
                                   'docs/dev/traps/platform.md', 'ext-hooks/copilot-hooks-example.json',
-                                  'sidereus/hook_connect.py', 'tests/test_hook_connect.py', 'web/js/90f-hookconn.js']),
+                                  'chouette/hook_connect.py', 'tests/test_hook_connect.py', 'web/js/90f-hookconn.js']),
     ('c4b44c5968d0', 1793409258, ['docs/GUIDE.ko.md', 'docs/GUIDE.md', 'docs/dev/FILEMAP.md', 'hooks/pl_flow.py',
-                                  'plugin/hooks/pl_flow.py', 'refactor/STAGE3.md', 'sidereus/pl_reqs.py',
+                                  'plugin/hooks/pl_flow.py', 'refactor/STAGE3.md', 'chouette/pl_reqs.py',
                                   'tests/test_pl_flow.py', 'tests/test_pl_reqs.py', 'web/css/41b-harness.css']),
     ('7756711c4555', 1793408057, ['docs/dev/FILEMAP.md', 'web/css/41b-harness.css']),
     ('c514e6d40e36', 1793407617, ['hooks/pl_flow.py', 'plugin/hooks/pl_flow.py']),
-    ('21a75b6273de', 1793406538, ['hooks/pl_flow.py', 'plugin/hooks/pl_flow.py', 'sidereus/pl_reqs.py',
+    ('21a75b6273de', 1793406538, ['hooks/pl_flow.py', 'plugin/hooks/pl_flow.py', 'chouette/pl_reqs.py',
                                   'tests/test_pl_flow_strict.py', 'tests/test_pl_reqs.py']),
     ('11a2673c9ccb', 1793405329, ['CHANGELOG.md']),
-    ('96f5d91cb96d', 1793403269, ['CHANGELOG.md', 'sidereus/hook_connect.py', 'tests/test_hook_connect.py',
+    ('96f5d91cb96d', 1793403269, ['CHANGELOG.md', 'chouette/hook_connect.py', 'tests/test_hook_connect.py',
                                   'tests/test_hook_remove.py']),
     ('b1e06c9f08bd', 1793365607, ['CHANGELOG.md', 'docs/GUIDE.ko.md', 'docs/GUIDE.md', 'docs/dev/FILEMAP.md',
                                   'docs/dev/TRAPS.md', 'refactor/STAGE3.md', 'tests/test_hook_remove.py',
@@ -97,20 +97,20 @@ R3_LOG = [   # newest first; file names cut to those the measured PASS commits t
                                   'web/css/41b-harness.css']),
 ]
 R3_RUNS = [   # ledger rows (name, t0, end) of every pipeline in the period
-    ('quick-fix', 1793339576, 1793339637), ('sidereus-change', 1793358306, 1793359406),
-    ('sidereus-bugfix', 1793403023, 1793403260), ('release', 1793404327, 1793404451),
-    ('quick-fix', 1793406425, 1793406533), ('sidereus-change', 1793406709, 1793408115),
-    ('sidereus-change', 1793408115, 1793410468), ('sidereus-bugfix', 1793411637, 1793412170),
-    ('sidereus-change', 1793412185, 1793413169), ('sidereus-change', 1793414818, 1793416576),
+    ('quick-fix', 1793339576, 1793339637), ('chouette-change', 1793358306, 1793359406),
+    ('chouette-bugfix', 1793403023, 1793403260), ('release', 1793404327, 1793404451),
+    ('quick-fix', 1793406425, 1793406533), ('chouette-change', 1793406709, 1793408115),
+    ('chouette-change', 1793408115, 1793410468), ('chouette-bugfix', 1793411637, 1793412170),
+    ('chouette-change', 1793412185, 1793413169), ('chouette-change', 1793414818, 1793416576),
     ('quick-fix', 1793417547, 1793417596), ('quick-fix', 1793421635, 1793421648),
     ('quick-fix', 1793421677, 1793421706), ('quick-fix', 1793421706, 1793421856),
     ('quick-fix', 1793421856, 1793421888), ('quick-fix', 1793421923, 1793422188),
     ('docs', 1793423826, 1793423837), ('quick-fix', 1793433166, 1793433197),
-    ('sidereus-bugfix', 1793433284, 1793433928), ('quick-fix', 1793434479, 1793434519),
-    ('sidereus-change', 1793434650, 1793436505), ('quick-fix', 1793440171, 1793440209),
-    ('docs', 1793440296, 1793440307), ('sidereus-change', 1793445599, 1793447070),
-    ('sidereus-bugfix', 1793440353, 1793448909), ('sidereus-bugfix', 1793448909, 1793449186),
-    ('sidereus-bugfix', 1793449824, 1793450234), ('sidereus-bugfix', 1793450258, 1793450757),
+    ('chouette-bugfix', 1793433284, 1793433928), ('quick-fix', 1793434479, 1793434519),
+    ('chouette-change', 1793434650, 1793436505), ('quick-fix', 1793440171, 1793440209),
+    ('docs', 1793440296, 1793440307), ('chouette-change', 1793445599, 1793447070),
+    ('chouette-bugfix', 1793440353, 1793448909), ('chouette-bugfix', 1793448909, 1793449186),
+    ('chouette-bugfix', 1793449824, 1793450234), ('chouette-bugfix', 1793450258, 1793450757),
     ('quick-fix', 1793452864, 1793452878),
 ]
 R3_CASES = [   # (pipeline, PASS commit, [(PASS ts, head, dirty)])
@@ -122,23 +122,23 @@ R3_CASES = [   # (pipeline, PASS commit, [(PASS ts, head, dirty)])
     ('quick-fix', '21a75b6273de', [(1793406520, '11a2673c', True)]),
     ('quick-fix', '366c9e032ca7', [(1793339594, 'c7720e47', True)]),
     ('release', '96f5d91cb96d', [(1793404431, '96f5d91c', False)]),
-    ('sidereus-bugfix', '10695f2416b9', [
+    ('chouette-bugfix', '10695f2416b9', [
         (1793450222, '23e17fdc', True), (1793450133, '23e17fdc', True), (1793450059, '23e17fdc', True),
         (1793449965, '23e17fdc', True),
     ]),
-    ('sidereus-bugfix', '8512a7470bf9', [
+    ('chouette-bugfix', '8512a7470bf9', [
         (1793447035, '1b06431a', True), (1793446947, '1b06431a', True), (1793446649, '1b06431a', True),
         (1793446480, '1b06431a', True), (1793446320, '1b06431a', True), (1793445996, '1b06431a', True),
         (1793445963, '1b06431a', True), (1793440711, 'be9e4b36', True),
     ]),
-    ('sidereus-bugfix', '1b06431a7fed', [(1793440707, '5902fb68', True)]),
-    ('sidereus-bugfix', '6580f96de993', [(1793433911, '90fe4f3d', True), (1793433812, '90fe4f3d', True)]),
-    ('sidereus-change', '8512a7470bf9', [
+    ('chouette-bugfix', '1b06431a7fed', [(1793440707, '5902fb68', True)]),
+    ('chouette-bugfix', '6580f96de993', [(1793433911, '90fe4f3d', True), (1793433812, '90fe4f3d', True)]),
+    ('chouette-change', '8512a7470bf9', [
         (1793447035, '1b06431a', True), (1793446947, '1b06431a', True), (1793446649, '1b06431a', True),
         (1793446480, '1b06431a', True), (1793446320, '1b06431a', True), (1793445996, '1b06431a', True),
         (1793445963, '1b06431a', True),
     ]),
-    ('sidereus-change', '36cec2577539', [
+    ('chouette-change', '36cec2577539', [
         (1793415517, 'b0daaa0f', True), (1793415414, 'b0daaa0f', True), (1793415270, 'b0daaa0f', True),
         (1793415181, 'b0daaa0f', True), (1793415052, 'b0daaa0f', True), (1793415034, 'b0daaa0f', True),
         (1793415008, 'b0daaa0f', True),
@@ -311,7 +311,7 @@ class Outcome(unittest.TestCase):
 
     def test_r3_measured_false_cases(self):
         """R3: the measured «fix followed» PASSes recompute to 0, except two real fix-run follow-ups."""
-        self.now, self.fix = R3_NOW, ["quick-fix", "sidereus-bugfix"]
+        self.now, self.fix = R3_NOW, ["quick-fix", "chouette-bugfix"]
         self.ledger([{"name": n, "t0": t0, "end": end} for n, t0, end in R3_RUNS])
         self.evidence(*[(ts, 0, h, dr) for _n, _s, ps in R3_CASES for ts, h, dr in ps])
         got = {}
@@ -320,9 +320,9 @@ class Outcome(unittest.TestCase):
             OC._OC_MEMO.clear()
             for x in OC.outcome(self.proj, name, [], fix=self.fix)["result"]["list"]:
                 got[(name, x["sha"])] = int(x["fixed"])
-        # ⚠6580f96d -> b7512c44: a quick-fix run edited the same sidereus/hook_connect.py 10 min later, a real same-code
+        # ⚠6580f96d -> b7512c44: a quick-fix run edited the same chouette/hook_connect.py 10 min later, a real same-code
         # fix-run follow-up that file names cannot tell apart; 96f5d91c (release) is followed by those same two commits
-        real = {("sidereus-bugfix", "6580f96de993"), ("release", "96f5d91cb96d")}
+        real = {("chouette-bugfix", "6580f96de993"), ("release", "96f5d91cb96d")}
         want = dict(((n, s), int((n, s) in real)) for n, s, _p in R3_CASES)
         self.assertEqual(dict((k, got.get(k)) for k in want), want)
 
@@ -330,8 +330,8 @@ class Outcome(unittest.TestCase):
         """R3: a fix run committing the same code file after the PASS gives 1."""
         self.evidence((P, 0, "aaaaaaa", False))
         self.ledger([BASE, fixrun(P + D)])
-        r = self.result([("d" * 40, int(P + D), ["sidereus/x.py", "CHANGELOG.md"]),
-                         ("a" * 40, int(P - 30), ["sidereus/x.py", "CHANGELOG.md"])] + FILL)
+        r = self.result([("d" * 40, int(P + D), ["chouette/x.py", "CHANGELOG.md"]),
+                         ("a" * 40, int(P - 30), ["chouette/x.py", "CHANGELOG.md"])] + FILL)
         self.assertEqual((r["n"], r["fixed"]), (1, 1))
 
     def test_broke_from_later_fail(self):

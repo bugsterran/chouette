@@ -20,7 +20,7 @@ def _ag(phase, st, lab, start=100, end=200):
     return {"aid": lab, "lab": lab, "phase": phase, "st": st, "start": start, "end": end, "tok": 0}
 
 
-RUN = {"id": "wf_1", "name": "sidereus-ux-sample", "run": True, "start": 100, "end": 400, "tok": 342200,
+RUN = {"id": "wf_1", "name": "chouette-ux-sample", "run": True, "start": 100, "end": 400, "tok": 342200,
        "phases": ["Scan", "Review", "Report"],
        "agents": [_ag("Scan", "done", "scan a"), _ag("Scan", "done", "scan b"), _ag("Review", "run", "review"), _ag("Review", "fail", "review 2")]}
 SESS = [{"sid": "s1", "cwd": "/p", "wf": [RUN, {"id": "wf_0", "name": "pipeline", "run": True, "agents": []}]},
@@ -64,15 +64,15 @@ class Light(unittest.TestCase):
 class Badge(unittest.TestCase):
     def test_timeline_workflow_agent_row_has_badge(self):
         g = {"type": "Review", "items": [{"tid": "wfa:review|s1", "par": "wf:wf_1", "aid": "review", "desc": "review"}]}
-        plain = {"type": "sidereus-implementer", "items": [{"tid": "toolu_1", "aid": "a1", "desc": "slice s1"}]}
+        plain = {"type": "chouette-implementer", "items": [{"tid": "toolu_1", "aid": "a1", "desc": "slice s1"}]}
         h = _js("[tlAgNm(%s, true), tlAgNm(%s, true)]" % (json.dumps(g), json.dumps(plain)), SESS, "tlAgNm", "tlAgLab", "wfBadge", "wfRunNameOf", "wfAll")
-        self.assertIn('title="Workflow · sidereus-ux-sample · Review">Workflow</i>', h[0])
+        self.assertIn('title="Workflow · chouette-ux-sample · Review">Workflow</i>', h[0])
         self.assertNotIn("Workflow", h[1])
 
     def test_session_tree_workflow_agent_has_badge(self):
         h = _js("sessWfHtml([%s])" % json.dumps(RUN), [], "sessWfHtml", "wfLine", "wfBar", "fmtTok", "wfBadge")
         self.assertEqual(h.count("wfbdg"), 4)
-        self.assertIn('title="Workflow · sidereus-ux-sample · Scan"', h)
+        self.assertIn('title="Workflow · chouette-ux-sample · Scan"', h)
 
 
 if __name__ == "__main__":

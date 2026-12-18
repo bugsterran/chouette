@@ -32,7 +32,7 @@ Object.assign(I18N.ko, {
   'No Claude Code login found': 'Claude Code 로그인 정보를 찾지 못했습니다',
   'Could not reach the usage API': '사용량 API 에 연결하지 못했습니다',
 });
-// Room name server errors (sidereus/room_check.py, sidereus/routes_post.py) — raw `error`/`msg` go through T().
+// Room name server errors (chouette/room_check.py, chouette/routes_post.py) — raw `error`/`msg` go through T().
 Object.assign(I18N.ko, {
   'A room name is required.': '방 이름이 필요합니다.', "'dm' cannot be used as a room name.": 'dm 은 방 이름으로 쓸 수 없습니다.',
   'Room names cannot contain control characters.': '방 이름에 제어 문자를 쓸 수 없습니다.',
@@ -42,7 +42,7 @@ Object.assign(I18N.ko, {
 Object.assign(I18N.ko, {
   'Pipeline running from another folder': '다른 폴더에서 실행 중인 파이프라인', 'pipeline file not found': '파이프라인 파일을 찾지 못했습니다', 'Use «Add project» on the folder that holds its pipeline file to see its stages.': '단계를 보려면 «프로젝트 불러오기»로 이 파이프라인 파일이 있는 폴더를 추가하세요.',
 });
-// Korean for the diff window scope labels (sidereus/git_view.py DIFF_SCOPES).
+// Korean for the diff window scope labels (chouette/git_view.py DIFF_SCOPES).
 Object.assign(I18N.ko, {
   'Unpushed + working tree': '미푸시 + 작업트리', 'Committed (unpushed)': '커밋됨(미푸시)', 'Working tree (uncommitted)': '작업트리(미커밋)',
 });

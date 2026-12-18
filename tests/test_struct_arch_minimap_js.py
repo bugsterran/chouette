@@ -154,7 +154,7 @@ class ArchMinimap(unittest.TestCase):
         self.assertEqual([x["left"] for x in r], [2000, 0, 1000])
 
     def test_pref_default_on(self):
-        r = run("const o = [archMmOn()]; STORE['sidereus.archmm'] = '0'; o.push(archMmOn()); STORE['sidereus.archmm'] = '1'; o.push(archMmOn());"
+        r = run("const o = [archMmOn()]; STORE['chouette.archmm'] = '0'; o.push(archMmOn()); STORE['chouette.archmm'] = '1'; o.push(archMmOn());"
                 "THROW = true; o.push(archMmOn()); console.log(JSON.stringify(o));")
         self.assertEqual(r, [True, False, True, True])
 

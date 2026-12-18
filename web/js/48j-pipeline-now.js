@@ -11,7 +11,7 @@ function plNowLive(ss){
   });
 }
 // Stored '1' folded / '0' open wins; unset = folded under 1000px (★the list squeezed to 163px at 900).
-function plNowFolded(){ const v = lsGet('sidereus.plnowc', ''); return v ? v === '1' : typeof innerWidth === 'number' && innerWidth < 1000; }
+function plNowFolded(){ const v = lsGet('chouette.plnowc', ''); return v ? v === '1' : typeof innerWidth === 'number' && innerWidth < 1000; }
 // Run summary where the timeline cell shows its stepper (74b tlPlStrip): open run «● Working · stage» (pulse) / «● Needs you · stage» (amber, same label as the rail dot) /
 // «● Idle · stage»; ended «✓ name done»; no run = sessPlChip's «No pipeline» / «Undeclared» (unboxed by CSS).
 function plNowRun(x, k){
@@ -111,7 +111,7 @@ function plNowList(ss){
       + (typeof gmsParChip === 'function' ? gmsParChip(x, 'plngpar') : '') + plNowRun(x, k) + nl + '</button>' + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + '</div>';   // typeof: harnesses load plNowList alone
   }).join('') + hc + '</aside>';
 }
-// List | run view; the list width uses the 81i grip (key sidereus.plmd, px).
+// List | run view; the list width uses the 81i grip (key chouette.plmd, px).
 function plNowWrap(body){
   // ⚠Folded class is plmdf, not plnc: .plnc is the node chip row (nowrap, overflow hidden) and clipped the run pane.
   return '<div class="plmd' + (plNowFolded() ? ' plmdf' : '') + '"' + strSplitStyle('plmd') + '>' + plNowList() + strSplitGrip('plmd') + '<div class=plmdr>' + body + '</div></div>';
@@ -221,7 +221,7 @@ document.addEventListener('click', e => {
     if(t.dataset.pntid) openAgent(t.dataset.pnagc, t.dataset.pntid);   // same popup as a Timeline agent row (rule 1 exception: click only)
     return;
   }
-  if(t.hasAttribute('data-pnfold')){ lsSet('sidereus.plnowc', plNowFolded() ? '0' : '1'); plPaint(); return; }
-  if(t.classList.contains('plnlrd')) lsSet('sidereus.plnowc', '0');   // rail dot: expand, then pick
+  if(t.hasAttribute('data-pnfold')){ lsSet('chouette.plnowc', plNowFolded() ? '0' : '1'); plPaint(); return; }
+  if(t.classList.contains('plnlrd')) lsSet('chouette.plnowc', '0');   // rail dot: expand, then pick
   plNowPick(t.dataset.pncwd, t.dataset.pnplat);
 });

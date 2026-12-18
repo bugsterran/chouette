@@ -7,14 +7,14 @@ import unittest
 from unittest import mock
 
 from tests._fs import rmtree_force
-from tests._load import sidereus
+from tests._load import chouette
 
-T = sidereus("structure_tree")
+T = chouette("structure_tree")
 
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-tree-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-tree-"))
         self.root = os.path.join(self.tmp, "proj")
         self.claude = os.path.join(self.tmp, "home", ".claude")
         os.makedirs(self.root)

@@ -4,9 +4,9 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bu = sidereus("burn_scan")  # _compact_win and its paths live there (burn_usage split 2026-09-25)
+bu = chouette("burn_scan")  # _compact_win and its paths live there (burn_usage split 2026-09-25)
 
 
 class CompactWinTest(unittest.TestCase):

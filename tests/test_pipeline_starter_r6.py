@@ -9,14 +9,14 @@ from unittest import mock
 from tests import _load
 
 _load.load()
-from sidereus import pipeline_schema as PS, pipeline_starter as ST, routes_post  # noqa: E402
+from chouette import pipeline_schema as PS, pipeline_starter as ST, routes_post  # noqa: E402
 
 NAMES = ("quick-fix", "change", "bugfix")
 
 
 class Starter(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-starter-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-starter-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)

@@ -9,14 +9,14 @@ import tempfile
 import unittest
 
 from tests._i18n_js import i18n_prelude
-from tests._load import sidereus, ROOT, js_all, js_fn
+from tests._load import chouette, ROOT, js_all, js_fn
 from tests._node import node_e
 
-ext = sidereus("ext")
-st = sidereus("ext_store")   # store internals are patched on their owner
-te = sidereus("timeline_ext")
-att = sidereus("attention")
-gm = sidereus("plat_gemini")
+ext = chouette("ext")
+st = chouette("ext_store")   # store internals are patched on their owner
+te = chouette("timeline_ext")
+att = chouette("attention")
+gm = chouette("plat_gemini")
 
 NOW = 1790000000.0
 
@@ -213,7 +213,7 @@ class HookPid(unittest.TestCase):
         tree = {100: (90, "Thu Sep 24 10:00:01 2026", "sh"), 90: (80, "Thu Sep 24 10:00:00 2026", "node")}
         saved = (hook._ps, hook.os.getppid)
         hook._ps, hook.os.getppid = tree.get, (lambda: 100)
-        off = os.environ.pop("SIDEREUS_HOOK_NO_PID", None)          # this test fakes ps itself
+        off = os.environ.pop("CHOUETTE_HOOK_NO_PID", None)          # this test fakes ps itself
         try:
             self.assertEqual(hook.cli_pid(), (90, "Thu Sep 24 10:00:00 2026"))
             out, _ = hook.build("gemini", {"hook_event_name": "BeforeAgent", "session_id": "g1"})
@@ -224,7 +224,7 @@ class HookPid(unittest.TestCase):
         finally:
             hook._ps, hook.os.getppid = saved
             if off is not None:
-                os.environ["SIDEREUS_HOOK_NO_PID"] = off
+                os.environ["CHOUETTE_HOOK_NO_PID"] = off
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

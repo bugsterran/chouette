@@ -9,7 +9,7 @@ from unittest import mock
 
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 from tests import test_pl_flow_verdict as V
-from tests._load import sidereus  # noqa: F401  (package bootstrap)
+from tests._load import chouette  # noqa: F401  (package bootstrap)
 
 H = F.H
 N, SID = F.N, F.SID
@@ -17,7 +17,7 @@ _Base = type("_Base", (V.Verdict,), {k: None for k in dir(V.Verdict) if k.starts
 BODY = "judge-body-marker-7731 never stored"
 IDS = ["scope", "slices", "tests", "risks"]
 RUBRIC = {"v": 1, "items": [{"id": i, "text": "rubric text %s" % i} for i in IDS]}
-JUDGE = {"rubric": ".claude/rubrics/design.json", "agent": "sidereus-judge", "model": "sonnet"}
+JUDGE = {"rubric": ".claude/rubrics/design.json", "agent": "chouette-judge", "model": "sonnet"}
 JPIPE = dict(F.PIPE, stages=[dict(s, judge=JUDGE) if s["title"] in ("설계", "리뷰") else s for s in F.PIPE["stages"]])
 
 
@@ -44,7 +44,7 @@ class Judge(_Base):
         with open(os.path.join(self.rub, name), "w", encoding="utf-8") as f:
             f.write(body if isinstance(body, str) else json.dumps(body))
 
-    def jev(self, event, stage, side, sub="sidereus-judge", model="sonnet", resp=None, desc=None, effort=None):
+    def jev(self, event, stage, side, sub="chouette-judge", model="sonnet", resp=None, desc=None, effort=None):
         ti = {"description": desc or "[pl-judge:%s/%s=%s] judge" % (N, stage, side), "subagent_type": sub}
         if model:
             ti["model"] = model
@@ -94,7 +94,7 @@ class Judge(_Base):
             return self._call(ev)
 
     def test_contract_literals(self):
-        """Shared with sidereus/pl_judge.py (slice s3)."""
+        """Shared with chouette/pl_judge.py (slice s3)."""
         self.assertEqual(H.JUDGE_ID.pattern, "[a-z0-9-]{1,32}")
         self.assertEqual(H.JD_WHY, ("missing", "malformed", "running", "rubric"))
         self.assertEqual(H.JUDGE_TAG.pattern, r"\[pl-judge:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(a|b)\]")
@@ -104,7 +104,7 @@ class Judge(_Base):
         line = [x for x in t.split("\n") if x.startswith("JUDGE")]
         self.assertEqual(len(line), 1)
         for s in ("[pl-judge:%s/설계=a]" % N, "[pl-judge:%s/설계=b]" % N, "file order", "reversed", "sonnet",
-                  "sidereus-judge", ".claude/rubrics/design.json", "score only", "never blocks"):
+                  "chouette-judge", ".claude/rubrics/design.json", "score only", "never blocks"):
             self.assertIn(s, line[0])
         self.assertTrue(t.startswith("PASS → next: [pl:%s/구현]" % N))
         self.pre("구현")
@@ -174,7 +174,7 @@ class Judge(_Base):
         self.design()
         self.assertIsNone(self.jev("PreToolUse", "설계", "a", sub="general-purpose"))
         os.makedirs(os.path.join(self.proj, ".claude", "agents"))
-        with open(os.path.join(self.proj, ".claude", "agents", "sidereus-judge.md"), "w", encoding="utf-8") as f:
+        with open(os.path.join(self.proj, ".claude", "agents", "chouette-judge.md"), "w", encoding="utf-8") as f:
             f.write("x")
         self.assertEqual(self.jev("PreToolUse", "설계", "a", sub="general-purpose")["permissionDecision"], "deny")
 

@@ -3,10 +3,10 @@ import os
 import unittest
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-gv = sidereus("git_rail")   # rail owner join moved from git_view (2026-09-25)
-fo = sidereus("file_owner")
+gv = chouette("git_rail")   # rail owner join moved from git_view (2026-09-25)
+fo = chouette("file_owner")
 
 
 def live(*sids, subs=()):

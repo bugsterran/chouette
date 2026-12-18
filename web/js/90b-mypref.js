@@ -46,10 +46,10 @@ const MP_SRV_LAB = {
   port: ['Port', 'Viewer address http://127.0.0.1:<port>/ (1024-65535). Hooks and MCP read the same value. Applies after a restart — open a new tab at the new address.'],
 };
 const MP_ADV = ['saver_hook_dir', 'compact_history', 'port'];   // server rows inside the collapsed «Advanced» fold
-// viewer_me unset or a default spelling posts as this UI language's default (sidereus/config.py viewer_me_for) — show that name.
+// viewer_me unset or a default spelling posts as this UI language's default (chouette/config.py viewer_me_for) — show that name.
 function mpVmDefault(s){
   const it = s && s.ok && s.keys && s.keys.viewer_me, d = T('user');
-  if(!it || it.src === 'env' || it.default !== '사용자') return;   // wire value from sidereus/config.py VIEWER_ME, not UI
+  if(!it || it.src === 'env' || it.default !== '사용자') return;   // wire value from chouette/config.py VIEWER_ME, not UI
   it.default = d;
   if(it.value === '사용자' || it.value === 'user') it.value = d;
 }
@@ -72,7 +72,7 @@ function mpParse(txt, dflt){
   if(dflt !== null && typeof dflt === 'object'){ try{ return [true, JSON.parse(t)]; }catch(e){ return [false, T('Not valid JSON')]; } }
   return [true, t];
 }
-// Client copy of the server validators (sidereus/prefs.py, sidereus/cc_settings.py), checked before the confirm.
+// Client copy of the server validators (chouette/prefs.py, chouette/cc_settings.py), checked before the confirm.
 //   ⚠Keep in step with PORT_MIN/MAX, WIN_MIN/MAX, _v_name, _v_dir.
 //   One rule for numbers: out of range is refused here, never clamped, so the preview is exactly what is typed.
 //   The server refuses out-of-range values the same way (cc_settings._v_win), it never clamps.
@@ -96,7 +96,7 @@ function mpCheck(key, v){
 // Typed text of a field whose value was refused: the repaint keeps it (with the error) instead of
 //   snapping back to the stored value. Dropped on a successful save or a cancelled confirm.
 const MPDRAFT = {};
-// Server validator messages (English, sidereus/prefs.py) -> Korean for the inline note.
+// Server validator messages (English, chouette/prefs.py) -> Korean for the inline note.
 const MP_SRV_ERR = [[/^port must be/, 'whole number only', '1024~65535 '],[/must be 1\.\.64 characters/, '1-64 characters, no / or \\'],
   [/^path must/, 'Enter a path starting with / or ~ (no ..)'], [/must be an integer/, 'Enter a whole number'], [/^set by env/, 'Set by an environment variable, so it cannot be changed here.'],
   [/^write failed/, 'Could not write the file'], [/^value missing|^unknown key/, 'Bad request']];
@@ -164,7 +164,7 @@ async function mpSrvSetRun(key, reset){
   else MPERR[key] = () => mpSrvErr(r);
   paintCfg();
 }
-// Claude Code keys (sidereus/cc_settings.py). ⚠Only these two keys of ~/.claude/settings.json are ever written.
+// Claude Code keys (chouette/cc_settings.py). ⚠Only these two keys of ~/.claude/settings.json are ever written.
 const MP_CC = {cc_auto_compact: 'autoCompactEnabled', cc_compact_window: 'autoCompactWindow'};
 // Read-only hint for the «Saver mode» pane (K = MPSRV.keys); '' = value unknown, line hidden.
 function mpCcHint(K){
@@ -422,7 +422,7 @@ function cfgPaneMe(){
       : ro ? ' · ' + T("Read-only — applying a compact threshold records it under today's date.") : ''), ctl + note, true);
   };
   const keys = Object.keys(MPSRV.keys).filter(k => !MP_CC[k]), adv = keys.filter(k => MP_ADV.includes(k));
-  const advOpen = lsGet('sidereus.cfgadv', '') === '1';
+  const advOpen = lsGet('chouette.cfgadv', '') === '1';
   return h + keys.filter(k => !MP_ADV.includes(k)).map(row).join('')
     + (adv.length ? '<details class=mpadv' + (advOpen ? ' open' : '') + '><summary>' + esc(T('Advanced')) + '</summary>' + adv.map(row).join('') + '</details>' : '')
     + mpCcPane();   // feature toggles live in the «Features» pane (90c-features.js cfgPaneFt)

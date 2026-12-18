@@ -1,9 +1,9 @@
 """Session wt: a non-git cwd falls back to repos[0] only when that is a linked worktree. Synthetic data only."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-s = sidereus("sessions")
+s = chouette("sessions")
 
 WTS = {
     "/w/app": {"root": "/w/app", "main": "", "name": "app"},

@@ -4,9 +4,9 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ss = sidereus("sessions_children")
+ss = chouette("sessions_children")
 SID = "7ba0c383-957c-46fe-92e4-2e401caef4c1"
 
 
@@ -14,7 +14,7 @@ class WakeWatch(unittest.TestCase):
     def setUp(self):
         g = ss._mon_rows.__globals__
         self.saved = {k: g[k] for k in ("DATA_DIR", "mailbox_watches")}
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-wake-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-wake-")
         g["DATA_DIR"] = self.tmp
         g["mailbox_watches"] = lambda: {}
         os.makedirs(os.path.join(self.tmp, ".wake"))

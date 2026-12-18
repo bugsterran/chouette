@@ -101,7 +101,7 @@ async function svSet(body){
 }
 // Selected settings category; survives repaints and reloads (UIS is optional).
 let CFGCAT = 'disp';
-CFGCAT = tabGet('sidereus.cfgcat', '') || 'disp';
+CFGCAT = tabGet('chouette.cfgcat', '') || 'disp';
 const cfgOpt = (k, v, lab, on) => '<button class="strp'+(on?' on':'')+'" data-'+k+'="'+esc(String(v))+'"'+(on?' aria-pressed=true':'')+'>'+esc(lab)+'</button>';
 // One card per setting: label + one-line description on the left, control on the right (below under 640px).
 // dis = reason string: the row is dimmed, titled with it, and every control in it is disabled (the stored value is untouched).
@@ -228,7 +228,7 @@ function svLevelsFold(){
   const rows = L.map(e => '<tr' + (e.lv === cur ? ' class=on aria-current=true' : '') + '><td>' + esc(String(e.lv)) + '</td><td>'
     + esc(e.cap == null ? T('No cap') : String(e.cap)) + '</td><td>' + (e.rules || []).map(r => esc(svTr(r))).join('<br>') + '</td></tr>').join('');
   const how = Array.isArray(SV.how) ? '<ul class=svlvh>' + SV.how.map(x => '<li>' + esc(svTr(x)) + '</li>').join('') + '</ul>' : '';
-  return '<details class=svlv' + (lsGet('sidereus.svlv', '') === '1' ? ' open' : '') + '><summary>' + esc(T('What each level does')) + '</summary>'
+  return '<details class=svlv' + (lsGet('chouette.svlv', '') === '1' ? ' open' : '') + '><summary>' + esc(T('What each level does')) + '</summary>'
     + '<table class=svlvt><thead><tr><th>' + esc(T('Level')) + '</th><th>' + esc(T('Max concurrent agents')) + '</th><th>' + esc(T('Rules added')) + '</th></tr></thead><tbody>'
     + rows + '</tbody></table>' + how + '</details>';
 }
@@ -293,7 +293,7 @@ function cfgActs(){
                  if(mainView === 'time'){ if(tlAuto) loadTl(true); else paintTl(); } },
     th:   v => { tlHours = +v; lsSet('mbTlHours', tlHours); if(mainView === 'time') loadTl(true); },
     tgb:  v => tlgBaseSet(v),   // 77-timeline-git.js
-    agd:  v => { tlAgDesc = (v === '1'); lsSet('sidereus.agdesc', tlAgDesc ? '1' : '0'); if(mainView === 'time') paintTl(); },
+    agd:  v => { tlAgDesc = (v === '1'); lsSet('chouette.agdesc', tlAgDesc ? '1' : '0'); if(mainView === 'time') paintTl(); },
     vw:   v => { const it = vwLoad()[+v]; cfgClose(); if(it) vwApply(it); },
     svl:  v => { SVERR = ''; return svLimSet(v); },   // any new saver action drops the stale error; ⚠return the save promise so cfgBind refocuses after the async repaint
     svm:  v => { SVERR = ''; SVPACE = v === 'pace'; if(!SVPACE) return svSet(v.startsWith('on') ? {mode:'on', stage:+v.slice(2)} : {mode:v}); },
@@ -302,7 +302,7 @@ function cfgActs(){
                  if(/^\d+$/.test(n) && +n <= 100) return svSet({goal: +n}); else { SVERR = T('Check the value') + ': ' + T('integer 0-100'); } },
     svp:  v => { SVERR = ''; if(v === 'clear'){ SVPACE = false; return svSet({mode:'auto'}); }
                  const el = document.getElementById('svpt'), t = el ? el.value.trim() : '';
-                 if(/^([01]?\d|2[0-3]):[0-5]\d$/.test(t)) return svSet({mode:'pace', until:t}); else { SVERR = T('Check the value') + ': ' + T('HH:MM format'); } },   // ⚠same pattern as sidereus/saver.py _SAVER_HHMM (one-digit hour ok)
+                 if(/^([01]?\d|2[0-3]):[0-5]\d$/.test(t)) return svSet({mode:'pace', until:t}); else { SVERR = T('Check the value') + ': ' + T('HH:MM format'); } },   // ⚠same pattern as chouette/saver.py _SAVER_HHMM (one-digit hour ok)
   });
 }
 // ⚠A repaint can drop the pressed button (save/undo vanish once clean): fall back to the same row's control, then the category tab, never BODY.
@@ -315,7 +315,7 @@ function cfgBind(box){
   const x = document.getElementById('cfgx'); if(x) x.onclick = () => cfgClose();
   const tb = document.getElementById('cfgtour'); if(tb) tb.onclick = () => { cfgClose(); tourOpen(0); };   // 98b-tour.js
   box.querySelectorAll('.cfgnv').forEach(b => b.onclick = () => {
-    CFGCAT = b.dataset.cat; tabSet('sidereus.cfgcat', CFGCAT);
+    CFGCAT = b.dataset.cat; tabSet('chouette.cfgcat', CFGCAT);
     paintCfg(); const nb = box.querySelector('.cfgnv[data-cat="' + CFGCAT + '"]'); if(nb) nb.focus();
   });
   const act = cfgActs();
@@ -333,9 +333,9 @@ function cfgBind(box){
   if(cg) cg.onclick = e => { e.preventDefault(); const nv = box.querySelector('.cfgnv[data-cat="me"]'); if(!nv) return; nv.click();
     const f = box.querySelector('[data-mpcin="cc_compact_window"]'); if(f){ f.scrollIntoView({block: 'center'}); f.focus(); } };
   const svl = box.querySelector('details.svlv');   // level table fold; open state survives repaints
-  if(svl) svl.ontoggle = () => lsSet('sidereus.svlv', svl.open ? '1' : '0');
+  if(svl) svl.ontoggle = () => lsSet('chouette.svlv', svl.open ? '1' : '0');
   const adv = box.querySelector('details.mpadv');   // «Advanced» fold (90b-mypref.js); open state survives repaints and reloads
-  if(adv) adv.ontoggle = () => lsSet('sidereus.cfgadv', adv.open ? '1' : '0');
+  if(adv) adv.ontoggle = () => lsSet('chouette.cfgadv', adv.open ? '1' : '0');
   box.querySelectorAll('select.cfgsel[data-k]').forEach(s => s.onchange = () => {
     const k = s.dataset.k; if(!act[k]) return; act[k](s.value); paintCfg();
     const ns = box.querySelector('select.cfgsel[data-k="'+k+'"]'); if(ns) ns.focus();

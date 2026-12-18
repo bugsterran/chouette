@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests._node import node_e
 
-notes = sidereus("notes")
-cards = sidereus("cards")
+notes = chouette("notes")
+cards = chouette("cards")
 
 JS = os.path.join(os.path.dirname(__file__), "..", "web", "js", "15-alarms.js")
 CORE = os.path.join(os.path.dirname(__file__), "..", "web", "js", "00-core.js")
@@ -62,7 +62,7 @@ class ResumeBumpTest(unittest.TestCase):
         self.assertFalse(any(c.get("resumes") for c in r))
 
     def test_sub_identity_real_type_and_aid(self):
-        bg = sidereus("bgtasks_parse")                  # _sub_identity reads _agent_meta from here
+        bg = chouette("bgtasks_parse")                  # _sub_identity reads _agent_meta from here
         with mock.patch.object(bg, "_agent_meta", lambda sd: self.meta), \
              mock.patch.dict(bg._bg_resume, {"toolu_SEND": "af3c"}, clear=True):
             self.assertEqual(bg._sub_identity("/s/x.jsonl", "toolu_A", "agent: Warm quota/burn at startup"),

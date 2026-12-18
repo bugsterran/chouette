@@ -1,5 +1,5 @@
 """«To-do» hooks (R1): pipelines_brief TODO line at SessionStart only (cc and codex, with no pipelines), silent with
-config `features.todo` false, pointing at the sidereus_todo MCP tool; pl_flow strict mode no longer exempts a
+config `features.todo` false, pointing at the chouette_todo MCP tool; pl_flow strict mode no longer exempts a
 repo todo.md (nothing is written in the repo). Tmp dirs only."""
 import io
 import json
@@ -41,7 +41,7 @@ class Brief(unittest.TestCase):
     def test_session_start_cc_and_codex_without_pipelines(self):
         for plat in (None, "codex"):
             t = self.run_hook("SessionStart", plat)
-            self.assertIn("sidereus_todo", t, plat)
+            self.assertIn("chouette_todo", t, plat)
             self.assertNotIn("todo.md", t)
             self.assertNotIn(self.repo, t)
             self.assertNotIn("Pipelines", t)
@@ -56,7 +56,7 @@ class Brief(unittest.TestCase):
         self.assertEqual(self.run_hook("SessionStart"), "")
         with open(self.cfg, "w", encoding="utf-8") as f:
             json.dump({"pipeline_apply": {"mode": "off"}}, f)
-        self.assertIn("sidereus_todo", self.run_hook("SessionStart"))
+        self.assertIn("chouette_todo", self.run_hook("SessionStart"))
 
     def test_off_switch_read_like_viewer(self):
         with open(self.cfg, "w", encoding="utf-8-sig") as f:   # BOM: the viewer still reads features.todo false
@@ -64,7 +64,7 @@ class Brief(unittest.TestCase):
         self.assertEqual(self.run_hook("SessionStart"), "")
         with open(self.cfg, "w", encoding="utf-8") as f:   # invalid dict: the viewer ignores it (all on)
             json.dump({"features": {"todo": False, "x": "no"}}, f)
-        self.assertIn("sidereus_todo", self.run_hook("SessionStart"))
+        self.assertIn("chouette_todo", self.run_hook("SessionStart"))
 
     def test_apply_mode_read_with_bom(self):
         with open(self.cfg, "w", encoding="utf-8-sig") as f:

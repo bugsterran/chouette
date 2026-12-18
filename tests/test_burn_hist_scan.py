@@ -10,7 +10,7 @@ from unittest import mock
 
 from tests import _load
 
-h = _load.sidereus("burn_hist")
+h = _load.chouette("burn_hist")
 T0 = 1.7e9
 
 

@@ -1,4 +1,4 @@
-"""Page UI prefs store (sidereus/ui_prefs.py + GET /api/ui-prefs.js, POST /api/ui-prefs[/reset]).
+"""Page UI prefs store (chouette/ui_prefs.py + GET /api/ui-prefs.js, POST /api/ui-prefs[/reset]).
 
 ⚠ui_prefs.PATH / BAK_DIR point at a temp dir in every test — the live ui-prefs.json is never read or written.
 """
@@ -11,12 +11,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post, HOST, PORT
 
 cs = load()
-U = sidereus("ui_prefs")
-B = sidereus("bus")
+U = chouette("ui_prefs")
+B = chouette("bus")
 ORIGIN = "http://127.0.0.1:%d" % PORT
 
 
@@ -35,7 +35,7 @@ def get_js(extra="Sec-Fetch-Site: same-origin\r\n", path="/api/ui-prefs.js"):
 
 class UiPrefs(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-uiprefs-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-uiprefs-")
         self.path = os.path.join(self.tmp, "ui-prefs.json")
         self.bak = os.path.join(self.tmp, "bak")
         for p in (mock.patch.object(U, "PATH", self.path), mock.patch.object(U, "BAK_DIR", self.bak),
@@ -72,10 +72,10 @@ class UiPrefs(unittest.TestCase):
             self.assertNotIn("secret-path", body)
 
     def test_merge_and_delete(self):
-        post("/api/ui-prefs", {"set": {"mbA": 1, "sidereus.x": [1, 2]}}, origin=ORIGIN)
+        post("/api/ui-prefs", {"set": {"mbA": 1, "chouette.x": [1, 2]}}, origin=ORIGIN)
         code, _, _ = post("/api/ui-prefs", {"set": {"mbB": "b"}, "del": ["mbA"]}, origin=ORIGIN)
         self.assertEqual(code, 200)
-        self.assertEqual(self._file(), {"sidereus.x": [1, 2], "mbB": "b"})
+        self.assertEqual(self._file(), {"chouette.x": [1, 2], "mbB": "b"})
 
     def test_bad_keys_skipped_rest_applied(self):
         long = "mb" + "x" * 200
@@ -206,7 +206,7 @@ class UiPrefs(unittest.TestCase):
 class StateUiRev(unittest.TestCase):
     def setUp(self):
         from tests.test_state_guard import _READERS
-        st = sidereus("state")
+        st = chouette("state")
         saved = {k: getattr(st, k) for k in list(_READERS) + ["warn_once", "state_off", "ui_prefs_rev"]}
         self.addCleanup(lambda: [setattr(st, k, v) for k, v in saved.items()])
         for k, v in _READERS.items():

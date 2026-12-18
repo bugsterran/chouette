@@ -17,7 +17,7 @@ function ovcpW(v){ const n = Math.round(+v); return Number.isFinite(n) && n > 0 
 // · pin: chosen by a person · seq/bseq: drop late list/body replies · d: last list reply · at: its fetch time (ms) · ix/ixAt/ixBusy/ixSeq: the index
 // pick {root, rel}: shown file · raw {k, d}: last body reply · want: body key in flight · body {key, pk, html}: what #ovcpb holds.
 const OVCP = { open: false, ret: null, retk: '', sid: '', root: '', ctx: '', pref: '', pin: false, seq: 0, d: null, at: 0, busy: false, err: false, pick: null, raw: null, want: '', bseq: 0, body: null,
-  ix: null, ixAt: 0, ixBusy: false, ixSeq: 0, fold: new Set(), more: new Set(), w: ovcpW(lsGet('sidereus.ovcp.w', '')), sbs: lsGet('sidereus.ovcp.sbs', '0') === '1' };
+  ix: null, ixAt: 0, ixBusy: false, ixSeq: 0, fold: new Set(), more: new Set(), w: ovcpW(lsGet('chouette.ovcp.w', '')), sbs: lsGet('chouette.ovcp.sbs', '0') === '1' };
 const ovcpOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 // 40e FHL.last_sid {sid: newest edit t} (7-day window) — only for the auto-pick order; unknown = {} (never read as «no edits»).
 function ovcpLast(){ const f = typeof FHL !== 'undefined' ? FHL : null; return f && f.ok && f.last_sid && typeof f.last_sid === 'object' ? f.last_sid : {}; }
@@ -448,7 +448,7 @@ function ovcpClick(t){
     return;
   }
   if(a === 'close'){ ovcpClose(true); return; }
-  if(a === 'sbs'){ OVCP.sbs = !OVCP.sbs; lsSet('sidereus.ovcp.sbs', OVCP.sbs ? '1' : '0'); ovcpRender(); return; }
+  if(a === 'sbs'){ OVCP.sbs = !OVCP.sbs; lsSet('chouette.ovcp.sbs', OVCP.sbs ? '1' : '0'); ovcpRender(); return; }
   if(a === 'log'){ const c = x && x.cwd ? x.cwd : (ovcpRepos(OVCP.d)[0] || {}).root; if(c && sid) sessOpenRow(c, sid); return; }
   if(a === 'win'){ const c = ovcpCur(); if(c) loadDiff(c.repo.root, c.f.rel, ovcpScope(c.repo), sid, sid); return; }
   if(a === 'rv' && x && x.cwd) rvOpen(x.cwd, sid);   // 88c drawer previews and confirms; the layer sends nothing itself (rule 7)
@@ -461,7 +461,7 @@ function ovcpSetW(w, save){
     f._ovcpw = OVCP.w;
     if(OVCP.w) f.style.setProperty('--ovcpw', OVCP.w + 'px'); else if(f.style.removeProperty) f.style.removeProperty('--ovcpw');
   }
-  if(save){ if(OVCP.w) lsSet('sidereus.ovcp.w', String(OVCP.w)); else lsDel('sidereus.ovcp.w'); }
+  if(save){ if(OVCP.w) lsSet('chouette.ovcp.w', String(OVCP.w)); else lsDel('chouette.ovcp.w'); }
 }
 // Layer top = the header's bottom (it wraps to more rows at narrow widths), as --ovcpt on #feed.
 function ovcpTop(f){

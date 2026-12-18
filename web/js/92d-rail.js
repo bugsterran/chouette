@@ -40,11 +40,11 @@ function railInert(on){
 // Esc/scrim close returns focus to what opened the overlay (toggle, Attention badge, a key press); the toggle if that is gone.
 let railOpener = null;
 function railBackTo(o, tg){ return o && o.isConnected && o !== document.body && o.getClientRects().length ? o : tg; }
-// ⚠A peek (opened by the Attention badge) never writes `sidereus.rail`; only railSet (toggle, Cmd/Ctrl+B) changes the saved pref.
+// ⚠A peek (opened by the Attention badge) never writes `chouette.rail`; only railSet (toggle, Cmd/Ctrl+B) changes the saved pref.
 let railPeek = false;
 function railShow(open, from){ if(open && !railOpen) railOpener = from || document.activeElement; if(!open) railOpener = null; railOpen = !!open; railTip(null); railApply(); }
 function railSet(open){
-  railPeek = false; lsSet('sidereus.rail', open ? '1' : '0'); railShow(open);
+  railPeek = false; lsSet('chouette.rail', open ? '1' : '0'); railShow(open);
 }
 function railPeekEnd(){ if(!railPeek) return false; railPeek = false; railShow(false); return true; }
 // Outside press ends a peek; presses inside the rail (incl. the attention list) do not.
@@ -124,7 +124,7 @@ function railTipBind(r){
 (function(){
   if(ISPOP || ISWP || ISBP || !document.getElementById('rail')) return;   // popup windows have no rail
   document.body.classList.add('rail');
-  railOpen = railRestore(lsGet('sidereus.rail', '0'), innerWidth);
+  railOpen = railRestore(lsGet('chouette.rail', '0'), innerWidth);
   railLang(); railApply(); railTitle();
   const tg = document.getElementById('railtg'); if(tg) tg.addEventListener('click', () => railSet(!railOpen));
   const ab = document.getElementById('rattnb');
@@ -135,7 +135,7 @@ function railTipBind(r){
   // Crossing 1200px re-reads the stored choice: open pushes when wide; never left as an overlay after a shrink.
   const mq = window.matchMedia && matchMedia('(min-width: ' + RAIL_W + 'px)');
   if(mq){
-    const re = () => { railPeek = false; railOpen = railRestore(lsGet('sidereus.rail', '0'), innerWidth); railTip(null); railApply(); };
+    const re = () => { railPeek = false; railOpen = railRestore(lsGet('chouette.rail', '0'), innerWidth); railTip(null); railApply(); };
     if(mq.addEventListener) mq.addEventListener('change', re); else if(mq.addListener) mq.addListener(re);
   }
   document.addEventListener('keydown', e => {

@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import unittest
 
-from sidereus.demo_rel import demo_arch
+from chouette.demo_rel import demo_arch
 from tests._load import js_fn
 from tests._node import node_e
 from tests.test_struct_arch_detail_js import CONSTS, DET_FNS, DOM, PRE, FNS, SEND, J

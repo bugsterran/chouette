@@ -7,13 +7,13 @@ import time
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-st = sidereus("state")
-lp = sidereus("live_probe")
-la = sidereus("live_agents")
-live = sidereus("live")
-SC = sidereus("sessions_health")
+st = chouette("state")
+lp = chouette("live_probe")
+la = chouette("live_agents")
+live = chouette("live")
+SC = chouette("sessions_health")
 
 
 class _SlowSub(object):

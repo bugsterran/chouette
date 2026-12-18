@@ -1,14 +1,14 @@
-"""Tests for Go support in the structure tab (sidereus/structure_scan.py `_go_scan` + test classification + pairing)."""
+"""Tests for Go support in the structure tab (chouette/structure_scan.py `_go_scan` + test classification + pairing)."""
 import os
 import shutil
 import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-SC = sidereus("structure_scan")
-S = sidereus("structure")
+SC = chouette("structure_scan")
+S = chouette("structure")
 
 GO_SRC = '''package store
 

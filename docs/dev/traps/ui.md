@@ -30,7 +30,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Check the computed style on the rendered page in both themes; the source CSS looks correct.
 - **UI prefs are server-backed (`UIS`, app-head.js), not localStorage.** ⇒ read/write prefs via `UIS` or `lsGet`/`lsSet`; `tests/test_arch.py` refuses bare `localStorage` outside `88e-rvnotes.js`·`43-notify.js`. ⚠localStorage is kept as a rollback copy and only read once (`__UIP === null` migration) — never clear it. ⚠Pref writes from a page (tests, screen_check) reach the server file: stub `fetch` / pin `window.__UIP`.
 - **«Reset display settings» wipes only the tab that pressed it.** Other open Chouette tabs keep their in-memory `UIS` and re-post any key they write afterwards (per-key last writer wins). ⚠Reload the other tabs after a reset; a 4xx batch is dropped (not retried), network/5xx failures are requeued.
-- ⚠**Automation pages must not write the owner's prefs.** A playwright live check loads the real `ui-prefs.json`, and one stray click (status-bar popup primary row) removed `mbMainAcct`. ⇒ `UIS` (app-head.js) never posts when `navigator.webdriver === true` or the page was opened with `?nosave=1` (kept in sessionStorage `sidereus.nosave` for the tab); changes stay in that page's memory. ⚠Use `?nosave=1` for every automated visit: MCP playwright browsers report `webdriver=false`. ⚠Do not move this check into callers — the single gate is the POST switch `on`.
+- ⚠**Automation pages must not write the owner's prefs.** A playwright live check loads the real `ui-prefs.json`, and one stray click (status-bar popup primary row) removed `mbMainAcct`. ⇒ `UIS` (app-head.js) never posts when `navigator.webdriver === true` or the page was opened with `?nosave=1` (kept in sessionStorage `chouette.nosave` for the tab); changes stay in that page's memory. ⚠Use `?nosave=1` for every automated visit: MCP playwright browsers report `webdriver=false`. ⚠Do not move this check into callers — the single gate is the POST switch `on`.
 - ★**Pipeline running animations hitched every poll** (2026-10-04). A live run changes the HTML each poll, so `paintPipe` rebuilds `.plw` and every CSS animation restarts at 0%.
   - ⇒ `paintPipe` sets `--plt = -performance.now() ms` on `.plw`; looping rules (`plbreath`·`plrot`·`tldot` in 43-pipeline.css) use `animation-delay:var(--plt,0s)` — same phase after any rebuild.
   - ⚠A new looping animation inside `.plw` needs the same delay; one-shot ones (`plpop`) must not get it.
@@ -48,7 +48,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Question waits and aborts counted as «idle»** (2026-09-24). ⇒ `sesCount().need` (ask · abort) = «Waiting on you» — same value in chips and header tooltip; sum = open. The activity line (42-activity `actRows`) uses the same classes — ask · abort are pills; waiting on background work (subagent + Bash background) is a running pill.
 - ★**The session drawer ended 70px above the footer** (1024×700). Cause: `#sess{max-height:46vh}` (for the pinned column). ⇒ Drawer mode only: `max-height:none` + bottom `--sesdr-bot` (`sesdrPlace` computes it from `#sbar` top).
 - ★**Scroll position lost on tab return**. Cause: `mvScrollBack` set it once before the async load → clamped on a short page. ⇒ Reapply via rAF for 4 s, stopping on user input (wheel · touch · pointer · key) or tab switch.
-- ★**Numbers without units or legends** (2026-09-24 UX audit). Structure treemap «sidereus 10,198» (no unit) · timeline hatching explained only in bar tooltips · drawer «opus-5» touching the scrollbar, looking clipped (1024).
+- ★**Numbers without units or legends** (2026-09-24 UX audit). Structure treemap «chouette 10,198» (no unit) · timeline hatching explained only in bar tooltips · drawer «opus-5» touching the scrollbar, looking clipped (1024).
   - ⇒ Treemap project/region labels use `U(n, <lines unit>)` (82-structure-canvas) · «asleep (sleep)» · «earlier records not read» chips in the axis row's empty name cell `.tllg` (74-timeline, adds 0 height; white in 91-light) · `#sess` gets `scrollbar-gutter:stable` + 6px (60-sessions.css).
   - ⇒ Token notation is one `fmtTok` (uppercase K/M/B) — 40b-sessions-list's `k` · the Korean 10^4-unit form of «1M» aligned. ⚠Never write new values in the Korean 10^4 unit (e.g. 300K as «30 × 10^4») (1 left in 45-tokens).
 - ★**Switching tabs carried the scroll over** (2026-09-24 UX audit: chat 4136 → the token tab opened mid-table at 1965). Cause: all tabs share the single `#feed` scroller and `setMainView` never touched scrollTop.
@@ -61,12 +61,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **The header activity strip `#actv` is removed** (42-activity · 94-activity.css). 42-activity renders only the needs-me pills of the rail «Attention» list `#rattnl` (red, same set as `attnRows().shown` badge rows); click → `actGo` → `sesdrReveal` + scroll/flash that session's drawer row `#attn .atr[data-aid]` (unfolds «+N more»/«N low-priority»), no row → `cpGo`; terminal jump stays on the drawer row's button. Hover = `#acthc`.
   - ⚠Metadata only: tools by **name** (`x.tool`) only — never put `x.targ` (command · file · pattern), task or reply on the pills or cards.
   - ⚠Do not bring the strip back into `.hrow`; `tests/test_header_no_activity_strip.py` fails on leftover strip code.
-- ★**Left rail + one-row top bar** (2026-10-11). `<nav id=rail>` (56px icons · 208px open, pushes content at ≥1200px, overlays below · Cmd/Ctrl+B · `sidereus.rail`) holds brand + `#dot`, «Attention» `#rattnl`, the `#mvw` views, bell · gear. Top bar `.hrow` (48px, nowrap) = `#vtitle` · `#todo` · `#sesb`.
+- ★**Left rail + one-row top bar** (2026-10-11). `<nav id=rail>` (56px icons · 208px open, pushes content at ≥1200px, overlays below · Cmd/Ctrl+B · `chouette.rail`) holds brand + `#dot`, «Attention» `#rattnl`, the `#mvw` views, bell · gear. Top bar `.hrow` (48px, nowrap) = `#vtitle` · `#todo` · `#sesb`.
   - ⚠The header squeeze ladder (`hdrFit`, `body.hf1..hf6`) is removed: with tabs out of the bar, `.hrow` stays 48px with no wrap or overflow at 900/1100/1440 (en, five `#todo` chips). Do not bring back width steps for the bar.
   - ⚠Collapsed rail labels (`.mvl` · `.rlab`) are clip-path visually-hidden, never `display:none` — `scripts/screen_check.mjs` reads tab names via `innerText`, which skips `display:none` text.
   - Toggle `#railtg` lives in `.rbrand`: open = borderless «‹» at the brand row's right end; collapsed = laid over the 28px mark, which swaps to «›» on hover/focus (expand = click the mark). Its name shows in `#railtip` right of the rail in both states. ⚠Keep the collapsed button exactly the mark's box (no shift) · the mark's moon tooltip shows only while open (the button covers it when collapsed) · do not put the toggle back in flow under the mark (read as a stray bordered box).
   - ⚠Needs-me pills render into `#rattnl` (rail); every pill selector (click · hover · `actTick` · `actHovShow` · drawer outside-click exceptions) targets `#rattnl`.
-  - ⚠The collapsed rail's Attention badge `#rattnb` opens a **peek** (`railShow`, no `lsSet`) — it once called `railSet(true)`, saving `sidereus.rail='1'` so the rail stayed open for good. The peek ends on an outside pointerdown, a jump from the list (`actGo` → `railPeekEnd`) or scrim/Esc. Only `railSet` (toggle · Cmd/Ctrl+B) writes the pref (92d-rail.js, test `test_rail_js.test_peek_keeps_saved_pref`).
+  - ⚠The collapsed rail's Attention badge `#rattnb` opens a **peek** (`railShow`, no `lsSet`) — it once called `railSet(true)`, saving `chouette.rail='1'` so the rail stayed open for good. The peek ends on an outside pointerdown, a jump from the list (`actGo` → `railPeekEnd`) or scrim/Esc. Only `railSet` (toggle · Cmd/Ctrl+B) writes the pref (92d-rail.js, test `test_rail_js.test_peek_keeps_saved_pref`).
 - ★**Per-tab toolbar `#tbar`** (2026-09-24). **`#tbar` at the very end of the header (right above the body)**. The header does not scroll, so the toolbar is always visible (no sticky needed).
   - ⇒ Contract: one `<div class=tbs data-tb=<mainView>>` per tab inside `#tbar`. `applyMainView` shows only the current tab's. Tabs draw with `tbSet('<mainView>', html)` and bind directly to the returned slot (or global ids). An empty slot collapses the row (`:has`).
   - ⇒ Moved so far: chat (room · filter · thread · count · search · time order · view, static markup) · time (replay · refresh · range · `?`) · token (period day/week/month) · br (repo · ↻) · struct (session · project chips · ↻) · hist (search · last 7/14/30/90 days · loading) · retro (last 7/30 days · loading). Structure's colour axis, test toggle and replay bar stay in the body, attached to the legend/canvas.
@@ -80,12 +80,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ Sub-view switches (Pipelines «Pipelines | Harness report» via `tbSlot('pipe')`, Tools «Tools | Session tools» via `tbSlot('tools')`) go in `#tbar`, never in the body.
   - ⚠The sticky caption has no bottom edge while stuck (accepted); a new caption/toolbar row must not add its own rule.
 - ★**Right session column → top-right drawer** (2026-09-24). Default is no column; the header «Session» button (`#sesb`, badge = running tool/think · needs-me sessions `attnBadgeN`) opens it. `#lstog` · `body.lsoff/lson` are gone.
-  - ⇒ State `sidereus.sespin` (1 = pinned = the old right column) · `sidereus.sesdr` (1 = drawer open). Old `sidereusLsOff` is migrated once ('0' → pinned, else → drawer) then deleted. `sidereus.wkside` shows only when pinned.
+  - ⇒ State `chouette.sespin` (1 = pinned = the old right column) · `chouette.sesdr` (1 = drawer open). Old `chouetteLsOff` is migrated once ('0' → pinned, else → drawer) then deleted. `chouette.wkside` shows only when pinned.
   - ⇒ Anything that goes to a row (`cpGo` · attention rows · top chips `#todo .td`) opens via `sesdrReveal()` first. Outside click is a capture `pointerdown` — correct even when a list repaint detaches the target.
   - ⚠Closed is `visibility:hidden` — `display:none` resets `#sess` scroll to 0. Poll repaints run even while closed.
   - ⚠Removing the outside-click exceptions (`#dpop` · `.cmdk` · `.cfgm` · `#alarm` · `#toasts` · `#sdrw`) closes the drawer the moment a diff or popup opened from it is clicked. Esc yields to windows on top, and `preventDefault` blocks the branch-detail Esc.
   - ⚠The drawer sits below `header .hrow` (`--sesdr-top`), not below the whole header.
-  - ⇒ Size (09-27): default 640px · height fits content. Left · bottom · bottom-left handles (`#sesrz`, drag · arrows 24px · double-click/Home = default) → `sidereus.sesdrsz` {w,h} (0 = default), w 420..min(1200, vw−32) · h (max-height) 240..vh−80. ⚠Handles are fixed siblings outside the aside — inside, they scroll up with it.
+  - ⇒ Size (09-27): default 640px · height fits content. Left · bottom · bottom-left handles (`#sesrz`, drag · arrows 24px · double-click/Home = default) → `chouette.sesdrsz` {w,h} (0 = default), w 420..min(1200, vw−32) · h (max-height) 240..vh−80. ⚠Handles are fixed siblings outside the aside — inside, they scroll up with it.
   - ⇒ 09-24 cleanup: removed 50's ≤1320px `.lside{display:none}` block (the 45 grid covered everything) · token/retro two-column split is `.split2` (50, #feed ≥1100px, left share `--split2-a`). Retro also emits `split2` (09-24) — ⚠do not delete 50's `.rtg.split2`: 87's default `.rtg` grid is a later file with equal specificity and beats a bare `.split2`. Also removed 60's ≤1000px `.wrap`/`#composein` grid (45 covers it) — only `aside{position:static;order:-1}` remains (removing it moves the feed at pinned 700px, measured by probe).
 - ★**Token widget removed from the right panel** (2026-09-24 owner-approved: the right side is the session column only). Off (default) → `body:not(.wkside) .lside > .wku{display:none}` + `buildWku` empties `#wku`.
   - ⚠The donut can appear in the side panel and the token tab at once, so ↻ is a delegated `.wkr` click with no `id` — never revert to `getElementById('wkr')`.
@@ -254,7 +254,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Map prefs from several tabs: patch one entry (`app-head.js` UIS.patch)
 - Cause: each tab wrote the whole `mbAttnAck`/`mbAttnSnooze` map back, so the last tab's save dropped the other tab's acks; tabs never re-read prefs.
-- ⇒ Per-entry `UIS.patch(key, sub, v|null)`; another tab's POST pings `BroadcastChannel('sidereus-prefs')` and a changed `/api/state.uiRev` pulls; keys with a pending local write are not overwritten.
+- ⇒ Per-entry `UIS.patch(key, sub, v|null)`; another tab's POST pings `BroadcastChannel('chouette-prefs')` and a changed `/api/state.uiRev` pulls; keys with a pending local write are not overwritten.
 - ⚠Never `lsSetJson` a map that two tabs edit, and never prune by rewriting it — patch `null` per removed entry.
 
 ## Tab in the URL hash (`92-mainview-tabs.js` mvHashKey/mvHashSync)
@@ -319,8 +319,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠`ucfKey` uses `stopImmediatePropagation`, not `stopPropagation`: the 98b tour keydown is on the same window-capture target and would still run.
 
 ## Old Tools/Connections views redirect to the Tools tab by load order (`05-i18n.js` mainView · `47a-tools-tab.js` TLVIEW · `46-tokens-tab.js` · `48-pipeline.js` PLVIEW)
-- Cause: «Tools» and «Connections» lived in the Tokens tab, then in Pipelines; a stored `sidereus.tkview` or `sidereus.plview` of `tools`/`conn` (or `#tokens`/`#pipelines` with it) must open that view in the Tools tab, but 46 deletes `sidereus.tkview` and 48 rewrites a `tools`/`conn` `sidereus.plview` to 'pipe' at load.
-- ⇒ 05 resolves `mainView` to 'tools', sets `mvToolsMoved` and calls `tabSet('mbMainView','tools')`; 47a seeds `TLVIEW` from `mvToolsMoved`, never the old keys, and saves `sidereus.tlview`.
+- Cause: «Tools» and «Connections» lived in the Tokens tab, then in Pipelines; a stored `chouette.tkview` or `chouette.plview` of `tools`/`conn` (or `#tokens`/`#pipelines` with it) must open that view in the Tools tab, but 46 deletes `chouette.tkview` and 48 rewrites a `tools`/`conn` `chouette.plview` to 'pipe' at load.
+- ⇒ 05 resolves `mainView` to 'tools', sets `mvToolsMoved` and calls `tabSet('mbMainView','tools')`; 47a seeds `TLVIEW` from `mvToolsMoved`, never the old keys, and saves `chouette.tlview`.
 - ⚠Without that `tabSet`, the stored tab stays 'token'/'pipe' and the old key is gone, so a second reload opens Tokens › Usage or Pipelines.
 - ⚠Only 05 reads the old values; it must stay before 46 and 48. Reading them in any later file loses the redirect.
 
@@ -350,7 +350,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ After resolving, a capped window (one MutationObserver, 3 s) focuses the first enabled `sels` twin only while focus is on BODY/null (`test_refocus_twin_after_caller_repaint`).
 - ⚠It ends on any focusin it did not cause, a pointerdown or a new dialog — never steal focus the person moved (`test_refocus_never_steals_and_ends`).
 - ⚠Prompt mode keeps the input focused on presses on title/body text (`ucfPtrKeep`); confirm/alert keep text selectable.
-- **The English demo showed a Korean stage name in a «pipeline · stage» chip** (`sidereus/demo_tools.py`): a demo skill row named a short stage title that `PLG_NAMES.en` (06-i18n-w.js) does not map, while the real release pipeline's longer title is mapped.
+- **The English demo showed a Korean stage name in a «pipeline · stage» chip** (`chouette/demo_tools.py`): a demo skill row named a short stage title that `PLG_NAMES.en` (06-i18n-w.js) does not map, while the real release pipeline's longer title is mapped.
   ⇒ Demo rows reuse real pipeline stage titles. Test `tests/test_demo_stage_names_en.py` checks every demo `"stage"` against `PLG_NAMES.en`.
   ⚠Do not rename demo stage titles to English — the Korean demo then shows English (same reason as the demo pipeline titles).
 
@@ -414,11 +414,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Group headers and «+n more» carry no `data-i` and never enter `cpRows`: ↑/↓ and the click handler index `cpRows` directly.
 - ⚠Search only names and metadata: pipeline `use`/`rules`/stage task and tool file text stay out of every `hay` (rule 1).
 
-## Demo values come from one hash stream (`sidereus/demo_data.py` `_Seq`)
+## Demo values come from one hash stream (`chouette/demo_data.py` `_Seq`)
 - Cause: demo_data and demo_git still drew from `random.Random` under `# nosec B311` after demo.py moved to the SHA-256 `_Seq`.
 - ⇒ `_Seq` (randint · choice · sample) lives in demo_data; demo.py and demo_git import it. Values changed, so the demo screen baseline was refreshed.
 - ⚠Never add `random` to a demo module — `tests/test_demo_data.py` `test_demo_modules_use_no_prng`.
-- ⚠Demo scanner counts (`n`, trivy-image `fixable`/`waiting`) are derived from their `top` items (`sidereus/demo_rel.py`); a count with no items makes the security window header disagree with the list (`tests/test_demo_sec_images.py`).
+- ⚠Demo scanner counts (`n`, trivy-image `fixable`/`waiting`) are derived from their `top` items (`chouette/demo_rel.py`); a count with no items makes the security window header disagree with the list (`tests/test_demo_sec_images.py`).
 
 ## A Settings pane that reads `MPSRV` stays on «Loading…» (`90b` `mpSrvLoad` · `90d` `mwMount`)
 - Cause: `mpSrvLoad` repaints only for categories in its guard (`me`/`sv`/`ft`) and `mwMount` mounts «Mailbox watch» only for `CFGCAT === 'ft'`; a pane outside them gets no repaint when the load ends.

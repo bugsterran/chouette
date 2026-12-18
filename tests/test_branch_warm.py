@@ -1,12 +1,12 @@
-"""Branch graph background warm-up (sidereus/git.py _br_warm_tick): rebuild only recently requested keys near expiry.
+"""Branch graph background warm-up (chouette/git.py _br_warm_tick): rebuild only recently requested keys near expiry.
 No git, no live files: branch_graph is replaced by a fake, and the clock is passed in."""
 import os
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-g = sidereus("git")
+g = chouette("git")
 K = ("/repo/a", 80)
 
 

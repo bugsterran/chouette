@@ -6,10 +6,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline")
-te = sidereus("timeline_ext")
+tl = chouette("timeline")
+te = chouette("timeline_ext")
 
 CUT, NOW = 1_800_000_000, 1_800_003_600
 CWD = "/x/proj"

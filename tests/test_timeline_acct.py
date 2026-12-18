@@ -1,10 +1,10 @@
 """Timeline rows carry `acct` (account picker filter) only for a non-primary account; primary rows have no key."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline")
-cr = sidereus("claude_roots")
+tl = chouette("timeline")
+cr = chouette("claude_roots")
 
 
 class _Stat:

@@ -1,4 +1,4 @@
-"""sidereus/pipeline_rules.py: the one owner of the pipeline schema building blocks core modules share.
+"""chouette/pipeline_rules.py: the one owner of the pipeline schema building blocks core modules share.
 Literal values, identity of every re-bound name, JS-equivalent helpers, and the module's purity. Repo sources only."""
 import ast
 import glob
@@ -6,10 +6,10 @@ import json
 import os
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-R = sidereus("pipeline_rules")
+R = chouette("pipeline_rules")
 
 
 class Values(unittest.TestCase):
@@ -42,28 +42,28 @@ class Values(unittest.TestCase):
 class Identity(unittest.TestCase):
     """Every module re-binds the one object: no copy can drift."""
     def test_pipeline_schema(self):
-        ps = sidereus("pipeline_schema")
+        ps = chouette("pipeline_schema")
         for mine, ours in (("MODELS", "MODELS"), ("EFFORTS", "EFFORTS"), ("RENAMED", "RENAMED"), ("_AGENT", "AGENT"),
                            ("_NAME", "NAME"), ("_JS_WS", "JS_WS"), ("_ulen", "ulen"), ("_is_int", "is_int")):
             self.assertIs(getattr(ps, mine), getattr(R, ours), mine)
 
     def test_core_modules(self):
-        self.assertIs(sidereus("pl_runs").RENAMED, R.RENAMED)
-        rq = sidereus("pl_reqs")
+        self.assertIs(chouette("pl_runs").RENAMED, R.RENAMED)
+        rq = chouette("pl_reqs")
         self.assertIs(rq.RENAMED, R.RENAMED)
         self.assertIs(rq._NAME, R.NAME)
-        sv = sidereus("state_v1")
+        sv = chouette("state_v1")
         for n in ("AGENT", "EFFORTS", "JS_WS", "MODELS", "NAME", "RENAMED", "is_int", "ulen"):
             self.assertIs(getattr(sv, n), getattr(R, n), n)
-        self.assertIs(sidereus("pl_outcome").OC_NAME, R.NAME)
-        self.assertIs(sidereus("harness_cost")._HC_NAME, R.NAME)
+        self.assertIs(chouette("pl_outcome").OC_NAME, R.NAME)
+        self.assertIs(chouette("harness_cost")._HC_NAME, R.NAME)
 
     def test_no_name_copy(self):
         # A second literal of the pipeline-name pattern drifts silently, and the `^...$` + re.match form also
         # accepts a trailing "\n"; use pipeline_rules.NAME.fullmatch. pl_eval SEED_ID is a seed id, not a name.
         bad, allow = {"[a-z0-9-]{1,40}", "^[a-z0-9-]{1,40}$"}, {"pipeline_rules.py", "pl_eval.py"}
         hits = []
-        for fp in sorted(glob.glob(os.path.join(ROOT, "sidereus", "*.py"))):
+        for fp in sorted(glob.glob(os.path.join(ROOT, "chouette", "*.py"))):
             if os.path.basename(fp) in allow:
                 continue
             with open(fp, encoding="utf-8") as f:
@@ -73,13 +73,13 @@ class Identity(unittest.TestCase):
         self.assertEqual(hits, [])
 
     def test_trailing_newline_name_refused(self):
-        self.assertEqual(sidereus("pl_runs").pl_runs_of("s", 0, _raw={"ok\n": {"t1": 1}}), [])
-        self.assertIsNone(sidereus("harness_flow")._parse("s", "ok\n", {"t1": 1}, 1))
+        self.assertEqual(chouette("pl_runs").pl_runs_of("s", 0, _raw={"ok\n": {"t1": 1}}), [])
+        self.assertIsNone(chouette("harness_flow")._parse("s", "ok\n", {"t1": 1}, 1))
 
 
 class Purity(unittest.TestCase):
-    def test_no_sidereus_import(self):
-        with open(os.path.join(ROOT, "sidereus", "pipeline_rules.py"), encoding="utf-8") as f:
+    def test_no_chouette_import(self):
+        with open(os.path.join(ROOT, "chouette", "pipeline_rules.py"), encoding="utf-8") as f:
             tree = ast.parse(f.read())
         names = []
         for n in ast.walk(tree):
@@ -88,7 +88,7 @@ class Purity(unittest.TestCase):
             elif isinstance(n, ast.ImportFrom):
                 names.append(n.module or "")
                 self.assertEqual(n.level, 0, "relative import")
-        self.assertEqual([m for m in names if m.split(".")[0] == "sidereus"], [])
+        self.assertEqual([m for m in names if m.split(".")[0] == "chouette"], [])
 
     def test_in_no_feature_manifest(self):
         for p in sorted(glob.glob(os.path.join(ROOT, "features", "*.json"))):

@@ -1,14 +1,14 @@
-"""Shared git process cap (sidereus/gitinfo.py _git_run/_git_slot) and branch warm-up skip when saturated.
+"""Shared git process cap (chouette/gitinfo.py _git_run/_git_slot) and branch warm-up skip when saturated.
 No live git: subprocess.run on gitinfo is replaced by a slow fake; the semaphore is swapped per test."""
 import subprocess
 import threading
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
-g = sidereus("git")
+gi = chouette("gitinfo")
+g = chouette("git")
 
 
 class GitCap(unittest.TestCase):

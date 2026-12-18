@@ -6,13 +6,13 @@ import tempfile
 import textwrap
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bq = sidereus("boot_queue")
-tl = sidereus("timeline")
-ti = sidereus("toolidx")
-burn = sidereus("burn")
-git = sidereus("git")
+bq = chouette("boot_queue")
+tl = chouette("timeline")
+ti = chouette("toolidx")
+burn = chouette("burn")
+git = chouette("git")
 
 # name -> (module, function): every ORDER entry has exactly one call site (R1).
 SITES = {"today_loop": ("burn_scan", "_today_loop"), "usage_loop": ("quota_loop", "_usage_loop"),
@@ -83,7 +83,7 @@ class GateRuns(Recorder):
         self.assertNotIn("body", [e[0] for e in self.log])
 
     def test_br_boot_warm_runs_inside_gate(self):  # R1 R4
-        d = tempfile.mkdtemp(prefix="sidereus-bq-")
+        d = tempfile.mkdtemp(prefix="chouette-bq-")
         saved = (git._br_seen_load, git._branch_ok, git.git_slot_free, git.branch_graph, git._br_warm_start,
                  dict(git._br_seen), dict(git._br_want))
         try:
@@ -141,7 +141,7 @@ class EarlyReturns(Recorder):
         self.assertEqual(self.log, [])
 
     def test_br_busy_slot_is_bounded_and_skips(self):
-        d = tempfile.mkdtemp(prefix="sidereus-bq-")
+        d = tempfile.mkdtemp(prefix="chouette-bq-")
         probes, naps = [], []
         saved = (git._br_seen_load, git._branch_ok, git.git_slot_free, git.branch_graph, git.time,
                  dict(git._br_seen))
@@ -161,7 +161,7 @@ class EarlyReturns(Recorder):
         self.assertEqual(self.log, [("enter", "br_boot_warm"), ("exit", "br_boot_warm")])
 
     def _struct_ticks(self, n, act, targets):
-        st = sidereus("structure")
+        st = chouette("structure")
         ticks, clock = [], [1000.0]
 
         def sleep(s):
@@ -215,7 +215,7 @@ class CallSites(unittest.TestCase):
         self.assertEqual(set(SITES), set(bq.ORDER))
         for name, (mod, fn) in SITES.items():
             with self.subTest(name=name):
-                self.assertEqual(_gate_names(getattr(sidereus(mod), fn)), [name])
+                self.assertEqual(_gate_names(getattr(chouette(mod), fn)), [name])
 
 
 if __name__ == "__main__":

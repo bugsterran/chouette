@@ -4,12 +4,12 @@ import math
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-st = sidereus("ext_store")
-PQ = sidereus("pl_reqs")
-PR = sidereus("pl_runs")
-AP = sidereus("arch_prov")
+st = chouette("ext_store")
+PQ = chouette("pl_reqs")
+PR = chouette("pl_runs")
+AP = chouette("arch_prov")
 
 SID = "c0ffee00-1111-2222-3333-444455556666"
 NOW = 1_000_000.0

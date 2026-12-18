@@ -5,9 +5,9 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ss = sidereus("sessions")
+ss = chouette("sessions")
 
 OLD = "cc33cc33-0000-4000-8000-000000000001"
 NEW = "dd44dd44-0000-4000-8000-000000000002"
@@ -99,7 +99,7 @@ class SessContinued(unittest.TestCase):
 
     def test_ext_rows_get_term_on_poll(self):
         # ⚠term_attach must run after ext_rows are merged, or Codex rows never get `term` («Copy command» only).
-        term = sidereus("term")
+        term = chouette("term")
         _write(self.old, [{"type": "user", "sessionId": OLD}])
         ss.ext_rows = lambda: [{"sid": "cx-1", "state": "ask", "plat": "cx", "cwd": "/w/b", "pid": 4671, "ageSec": 0}]
         ps = {"4507": "4507 ttys005 /x/codex TERM_PROGRAM=iTerm.app", "4671": "4671 ?? /y/codex app-server"}
@@ -127,8 +127,8 @@ class SessContinued(unittest.TestCase):
 class ContinueClaim(unittest.TestCase):
     """live._live_argv_claims: a `claude -c` pid claims the newest transcript sid of its cwd (same sid it appends to)."""
     def setUp(self):
-        self.live = sidereus("live")
-        self.lc = sidereus("live_cont")
+        self.live = chouette("live")
+        self.lc = chouette("live_cont")
         self._saved = (self.lc._newest_slug, dict(self.lc._cont_sid), list(self.lc._cont_newest))
         self.newest = {CWD: "/p/-Users-x-proj/" + NEW + ".jsonl"}
         self.lc._newest_slug = lambda cwd: self.newest.get(cwd, "")

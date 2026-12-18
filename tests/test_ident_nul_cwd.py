@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ident = sidereus("ident")
+ident = chouette("ident")
 
 
 def _strict_realpath(p):
@@ -52,7 +52,7 @@ class NulCwdProjectsReview(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_project_list_skips_nul_row(self):
-        pp = sidereus("pipeline_projects")
+        pp = chouette("pipeline_projects")
         with mock.patch.object(pp, "_allowed_cwds", lambda: self.rows), \
                 mock.patch.object(pp, "known_projects", lambda: []), \
                 mock.patch.object(pp, "_remembered", lambda: []), \
@@ -63,7 +63,7 @@ class NulCwdProjectsReview(unittest.TestCase):
         self.assertIn(self.good, lst)
 
     def test_review_roots_skip_nul(self):
-        rv = sidereus("review")
+        rv = chouette("review")
         with mock.patch.object(rv, "_git_root", lambda p: ""), \
                 mock.patch.object(rv.os.path, "realpath", _strict_realpath):
             self.assertEqual(rv._roots({"cwd": "/w/\0bad", "repos": [self.good]}), {self.good})

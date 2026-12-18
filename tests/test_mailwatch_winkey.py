@@ -13,12 +13,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import js_fn, sidereus
+from tests._load import js_fn, chouette
 from tests._node import node_e
 from tests.test_prefs import _ENV_CLEAR
 from tests.test_win_compat import _NtOs
 
-P = sidereus("prefs")
+P = chouette("prefs")
 
 
 class _PosixOs:
@@ -31,7 +31,7 @@ class _PosixOs:
 
 class ServerWinKeys(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-mwk-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-mwk-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.path = os.path.join(self.tmp, "config.local.json")
         for p in (mock.patch.object(P, "CONFIG_PATH", self.path), mock.patch.dict(os.environ, _ENV_CLEAR),

@@ -2,9 +2,9 @@
 import json
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bp = sidereus("bgtasks_parse")
+bp = chouette("bgtasks_parse")
 
 FP = "/tmp/x/sess.jsonl"
 NOW = 1_800_000_000.0

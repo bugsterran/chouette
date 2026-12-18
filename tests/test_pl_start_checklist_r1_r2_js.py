@@ -15,7 +15,7 @@ let LS = {}, GETS = [], DX_REPLY = null;
 function lsGet(k, d){ return k in LS ? LS[k] : d; } function lsSet(k, v){ LS[k] = v; return true; }
 function plPaint(){} function plLoadAll(){} function diffHtml(s){ return esc(s); }
 function getJSON(u){ GETS.push(u); return DX_REPLY; }
-const PLST_KEY = 'sidereus.plStartDone';
+const PLST_KEY = 'chouette.plStartDone';
 let PLST_DX = null, PLST_PV = null, PLST_OPEN = false, WATCH = false;
 function plWatchOn(){ return WATCH; }
 let PLS = { proj: '', projs: { ok: true, projects: [] }, data: {} };
@@ -34,9 +34,9 @@ def _run(body):
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class StartChecklist(unittest.TestCase):
     def test_dx_on(self):
-        r = _run("console.log(JSON.stringify([plStartDxOn({ok: true, sidereus: {Stop: ['x']}, plugins: []}),"
-                 " plStartDxOn({ok: true, sidereus: {}, plugins: [{name: 'sidereus', on: true}]}),"
-                 " plStartDxOn({ok: true, sidereus: {}, plugins: [{name: 'sidereus', on: false}, {name: 'other'}]}),"
+        r = _run("console.log(JSON.stringify([plStartDxOn({ok: true, chouette: {Stop: ['x']}, plugins: []}),"
+                 " plStartDxOn({ok: true, chouette: {}, plugins: [{name: 'chouette', on: true}]}),"
+                 " plStartDxOn({ok: true, chouette: {}, plugins: [{name: 'chouette', on: false}, {name: 'other'}]}),"
                  " plStartDxOn({ok: true})]));")
         self.assertEqual(r, [True, True, False, None])   # bare reply (demo) = unknown, not «not connected»
 
@@ -103,14 +103,14 @@ class StartChecklist(unittest.TestCase):
                  "console.log(JSON.stringify([a, ls, b]));")
         a, ls, b = r
         self.assertEqual(a, "")
-        self.assertEqual(ls, {"sidereus.plStartDone": "1"})
+        self.assertEqual(ls, {"chouette.plStartDone": "1"})
         self.assertEqual(b, "")                            # stays gone (reload reads the same pref)
 
     def test_pref_key_allowed_by_server(self):
         import re
-        from tests._load import sidereus
-        self.assertTrue(sidereus("ui_prefs").KEY_RE.match("sidereus.plStartDone"))
-        self.assertIsNotNone(re.search(r"^const PLST_KEY = 'sidereus\.plStartDone';$", js_all(), re.M))
+        from tests._load import chouette
+        self.assertTrue(chouette("ui_prefs").KEY_RE.match("chouette.plStartDone"))
+        self.assertIsNotNone(re.search(r"^const PLST_KEY = 'chouette\.plStartDone';$", js_all(), re.M))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Stage `judge` (two read-only judge passes on a stage report): rubric files, the sidereus-change wiring, schema checks,
+"""Stage `judge` (two read-only judge passes on a stage report): rubric files, the chouette-change wiring, schema checks,
 canvas round trip and the judge agent contract. Repo config files only (no live data, clock or network)."""
 import copy
 import json
@@ -7,15 +7,15 @@ import re
 import shutil
 import unittest
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 from tests.test_pipeline_schema_mirror import BASE, _runner
 
-PS = sidereus("pipeline_schema")
-PL = sidereus("pipeline")
-RUBRICS = {"설계": ".claude/rubrics/sidereus-design.json", "리뷰-찾기": ".claude/rubrics/sidereus-review.json"}
+PS = chouette("pipeline_schema")
+PL = chouette("pipeline")
+RUBRICS = {"설계": ".claude/rubrics/chouette-design.json", "리뷰-찾기": ".claude/rubrics/chouette-review.json"}
 WANT_IDS = {"설계": ["slice-r-ids", "files-disjoint", "tests-cite-r", "screen-widths", "rules-named", "risk-traps"],
             "리뷰-찾기": ["file-line", "scenario", "diff-excerpt", "in-diff-only", "no-nits", "verdict-consistent"]}
-J = {"rubric": ".claude/rubrics/sidereus-design.json", "agent": "sidereus-judge", "model": "opus"}
+J = {"rubric": ".claude/rubrics/chouette-design.json", "agent": "chouette-judge", "model": "opus"}
 
 
 def _read(rel):
@@ -40,12 +40,12 @@ class Rubrics(unittest.TestCase):
                 self.assertFalse(re.search(r"[가-힣]", it["text"]), it["id"])   # AI-read file: English
 
     def test_r5_change_pipeline_points_at_rubrics(self):
-        P = json.loads(_read(".claude/pipelines/sidereus-change.json"))
+        P = json.loads(_read(".claude/pipelines/chouette-change.json"))
         got = {s["title"]: s.get("judge") for s in P["stages"] if "judge" in s}
         self.assertEqual(sorted(got), sorted(RUBRICS))
         for title, rel in RUBRICS.items():
-            self.assertEqual(got[title], {"rubric": rel, "agent": "sidereus-judge", "model": "opus"}, title)
-        self.assertEqual(PS.validate(P, "sidereus-change"), [])
+            self.assertEqual(got[title], {"rubric": rel, "agent": "chouette-judge", "model": "opus"}, title)
+        self.assertEqual(PS.validate(P, "chouette-change"), [])
 
     def test_r5_rubrics_not_gitignored(self):
         # ⚠`.claude/*` is ignored; without this exception a clean clone has no rubric files
@@ -80,7 +80,7 @@ class Schema(unittest.TestCase):
     def test_dump_inlines_judge(self):
         P = copy.deepcopy(BASE)
         P["stages"][0]["judge"] = dict(J)
-        self.assertIn('\n      "judge": { "rubric": ".claude/rubrics/sidereus-design.json", "agent": "sidereus-judge", "model": "opus" }\n',
+        self.assertIn('\n      "judge": { "rubric": ".claude/rubrics/chouette-design.json", "agent": "chouette-judge", "model": "opus" }\n',
                       PS.dump(P))
 
 
@@ -115,9 +115,9 @@ class CanvasRoundTrip(unittest.TestCase):
 
 class JudgeAgent(unittest.TestCase):
     def test_r1_read_only_and_contract(self):
-        md = _read(".claude/agents/sidereus-judge.md")
+        md = _read(".claude/agents/chouette-judge.md")
         fm = md.split("---")[1]
-        self.assertRegex(fm, r"(?m)^name: sidereus-judge$")
+        self.assertRegex(fm, r"(?m)^name: chouette-judge$")
         self.assertEqual(re.search(r"(?m)^tools: (.*)$", fm).group(1).strip(), "Read, Grep, Glob")
         self.assertRegex(fm, r"(?m)^model: opus$")
         self.assertIn("JUDGE: <id>=y|n <id>=y|n ...", md)

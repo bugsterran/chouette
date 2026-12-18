@@ -13,7 +13,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HANGUL = re.compile("[가-힣ᄀ-ᇿ㄰-㆏]")
-GLOBS = ("chat_server.py", "*.py", "sidereus/*.py", "hooks/*.py", "mcp/*.py", "scripts/*.py")
+GLOBS = ("chat_server.py", "*.py", "chouette/*.py", "hooks/*.py", "mcp/*.py", "scripts/*.py")
 
 
 def shipped_files():

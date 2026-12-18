@@ -4,10 +4,10 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-st = sidereus("steps")
-wk = sidereus("work")
+st = chouette("steps")
+wk = chouette("work")
 
 
 def _session(fp, n):

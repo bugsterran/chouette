@@ -21,11 +21,11 @@ class SubLab(unittest.TestCase):
         self.assertEqual(self.run_("agent: x"), {"ty": "", "desc": "x"})
 
     def test_other_type_becomes_chip(self):
-        self.assertEqual(self.run_("sidereus-verifier: Gates"), {"ty": "sidereus-verifier", "desc": "Gates"})
+        self.assertEqual(self.run_("chouette-verifier: Gates"), {"ty": "chouette-verifier", "desc": "Gates"})
         self.assertEqual(self.run_("plugin:rev: a: b"), {"ty": "plugin:rev", "desc": "a: b"})
 
     def test_plain_labels_untouched(self):
-        for s in ("메일박스 감시 · Sidereus", "fix a: b", "", "general-purpose: "):
+        for s in ("메일박스 감시 · Chouette", "fix a: b", "", "general-purpose: "):
             r = self.run_(s)
             self.assertEqual(r["ty"], "", s)
         self.assertEqual(self.run_("fix a: b")["desc"], "fix a: b")      # a space before ':' = not a type prefix

@@ -1,4 +1,4 @@
-"""Compaction marker: hooks/compact_mark.py writes/removes {sid, t[, trig]}; sidereus.compact_marks.compacting reads it. Tmp dirs only."""
+"""Compaction marker: hooks/compact_mark.py writes/removes {sid, t[, trig]}; chouette.compact_marks.compacting reads it. Tmp dirs only."""
 import importlib.util
 import io
 import json
@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from sidereus import compact_marks as CM
-from sidereus import claude_roots, transcript
+from chouette import compact_marks as CM
+from chouette import claude_roots, transcript
 
 _P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "compact_mark.py")
 _spec = importlib.util.spec_from_file_location("compact_mark_hook", _P)

@@ -39,8 +39,8 @@ class LaunchdLabel(unittest.TestCase):
     def test_default_is_neutral(self):
         self._write({})
         mc = _fresh_config_module(self.cfg)
-        self.assertEqual(mc.launchd_label("viewer"), "io.sidereus.viewer")
-        self.assertEqual(mc.launchd_label("watch"), "io.sidereus.watch")
+        self.assertEqual(mc.launchd_label("viewer"), "io.chouette.viewer")
+        self.assertEqual(mc.launchd_label("watch"), "io.chouette.watch")
 
     def test_prefix(self):
         self._write({"launchd_label_prefix": "org.example"})
@@ -51,12 +51,12 @@ class LaunchdLabel(unittest.TestCase):
         self._write({"launchd_labels": {"viewer": "my.old-viewer"}})
         mc = _fresh_config_module(self.cfg)
         self.assertEqual(mc.launchd_label("viewer"), "my.old-viewer")
-        self.assertEqual(mc.launchd_label("watch"), "io.sidereus.watch")   # other jobs keep the prefix
+        self.assertEqual(mc.launchd_label("watch"), "io.chouette.watch")   # other jobs keep the prefix
 
     def test_example_config_matches_defaults(self):
         with open(os.path.join(ROOT, "config.example.json"), encoding="utf-8") as f:
             ex = json.load(f)
-        self.assertEqual(ex["launchd_label_prefix"], "io.sidereus")
+        self.assertEqual(ex["launchd_label_prefix"], "io.chouette")
         self.assertEqual(sorted(ex["launchd_labels"]), ["databackup", "viewer", "watch"])
 
 

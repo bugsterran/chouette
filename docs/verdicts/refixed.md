@@ -13,4 +13,4 @@ ai
 Hand it to a session to find the root cause and add a test that keeps it fixed.
 
 ## Pipeline
-sidereus-bugfix
+chouette-bugfix

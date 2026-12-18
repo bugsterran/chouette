@@ -1,6 +1,6 @@
-"""First-load stubs (sidereus/bus.py messages_first/messages_range) and state() wiring.
+"""First-load stubs (chouette/bus.py messages_first/messages_range) and state() wiring.
 
-Temp bus file only; every live piece of state() is monkeypatched on sidereus.state.
+Temp bus file only; every live piece of state() is monkeypatched on chouette.state.
 """
 import json
 import os
@@ -9,10 +9,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bus = sidereus("bus")
-st = sidereus("state")
+bus = chouette("bus")
+st = chouette("state")
 
 
 class FirstLoadStubs(unittest.TestCase):

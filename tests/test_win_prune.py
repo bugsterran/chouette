@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-L = sidereus("live_win")
+L = chouette("live_win")
 NOW = 1_790_000_000
 
 

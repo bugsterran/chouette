@@ -10,7 +10,7 @@ function tvwPlugBtn(p){
     + '">' + esc(T(p.on ? 'Disable' : 'Enable')) + '</button>';
 }
 // Server errors are English lines; known refusals map to our own text, the rest goes through TE() (known keys only).
-// ⚠409 has two causes (sidereus/plugin_toggle.py): sha mismatch («Preview again») and already in that state (stale list, reload).
+// ⚠409 has two causes (chouette/plugin_toggle.py): sha mismatch («Preview again») and already in that state (stale list, reload).
 function pltgSame(e){ return !!(e && e.status === 409 && /already/i.test(String(((e.body || {}).err) || e.message || ''))); }
 function pltgErr(e){
   const b = (e && e.body) || {}, m = String(b.err || b.error || (e && e.message) || e || '');

@@ -1,6 +1,6 @@
 """Cold sessions() build: live_cwds() (the `claude agents` wait) runs beside the transcript pre-parse (R1),
 gives the same rows as the sequential request-path build (R2) and leaves no helper thread behind (R3).
-No live files, clock or processes: every collaborator is replaced on sidereus.sessions; files are temp files."""
+No live files, clock or processes: every collaborator is replaced on chouette.sessions; files are temp files."""
 import os
 import shutil
 import tempfile
@@ -10,10 +10,10 @@ import types
 import unittest
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-ss = sidereus("sessions")
-memo = sidereus("memo")
+ss = chouette("sessions")
+memo = chouette("memo")
 
 CWD = "/w/proj"
 OTHER = "/w/other"

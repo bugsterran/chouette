@@ -2,12 +2,12 @@
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-te = sidereus("timeline_ext")
-pr = sidereus("ext_presence")
-st = sidereus("ext_store")
-ident = sidereus("ident")
+te = chouette("timeline_ext")
+pr = chouette("ext_presence")
+st = chouette("ext_store")
+ident = chouette("ident")
 
 NOW = 1800000000.0
 CUT = NOW - 3600

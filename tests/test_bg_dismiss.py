@@ -2,10 +2,10 @@
 import threading
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bt = sidereus("bgtasks")
-bp = sidereus("bgtasks_parse")                          # owns BG_DROP / warn_once read by _bg_drop_save
+bt = chouette("bgtasks")
+bp = chouette("bgtasks_parse")                          # owns BG_DROP / warn_once read by _bg_drop_save
 
 
 class BgDismiss(unittest.TestCase):

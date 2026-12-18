@@ -1,15 +1,15 @@
-"""LLM judge column data (sidereus/pl_judge.py, R3/R4): a/b/n from the ledger's jd, unknown is never a number. No live files."""
+"""LLM judge column data (chouette/pl_judge.py, R3/R4): a/b/n from the ledger's jd, unknown is never a number. No live files."""
 import json
 import os
 import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-J = sidereus("pl_judge")
-OC = sidereus("pl_outcome")
-V = sidereus("pl_eval_view")
+J = chouette("pl_judge")
+OC = chouette("pl_outcome")
+V = chouette("pl_eval_view")
 NOW = 2_000_000_000.0
 STAGES = [{"title": "build", "agent": "a"}, {"title": "review", "agent": "r", "judge": {"rubric": ".claude/rubrics/r.json", "agent": "j"}}]
 IDS = ["cites-lines", "no-scope-creep", "tests-named", "risk-noted"]

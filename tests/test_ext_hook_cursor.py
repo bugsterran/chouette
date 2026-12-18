@@ -7,7 +7,7 @@ import sys
 import unittest
 from unittest import mock
 
-import tests._load  # noqa: F401  (sets SIDEREUS_HOOK_NO_PID before the hook runs)
+import tests._load  # noqa: F401  (sets CHOUETTE_HOOK_NO_PID before the hook runs)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOOK = os.path.join(ROOT, "ext-hooks", "ext_hook.py")
@@ -31,10 +31,10 @@ def _payload(event, **extra):
 
 class CursorHook(unittest.TestCase):
     def setUp(self):
-        p = mock.patch.dict(os.environ, {"SIDEREUS_HOOK_NO_PID": "1"})
+        p = mock.patch.dict(os.environ, {"CHOUETTE_HOOK_NO_PID": "1"})
         p.start()
         self.addCleanup(p.stop)
-        os.environ.pop("SIDEREUS_PARENT_SID", None)
+        os.environ.pop("CHOUETTE_PARENT_SID", None)
         os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
 
     def test_mapping(self):

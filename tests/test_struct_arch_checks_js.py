@@ -39,7 +39,7 @@ PRE = "\n".join([
     "async function postJSON(u, b){ POSTS.push([u, b]); return { ok: true }; }",
 ])
 
-# /api/arch `checks.security` (sidereus/sec_checks); CK = the whole `checks` object.
+# /api/arch `checks.security` (chouette/sec_checks); CK = the whole `checks` object.
 CHECKS = {"commit": "abcdef123", "at": 1700000000,
           "tools": [{"id": "gitleaks", "rules": "project", "status": "ok", "ms": 120, "n": {"high": 2, "medium": 3}},
                     {"id": "semgrep", "rules": "default", "status": "fail", "why": "exit 2", "ms": 900, "n": {"high": 1, "medium": 0}},
@@ -234,7 +234,7 @@ class StructArchChecks(unittest.TestCase):
                                               "Target repository: /x/shop-api — work there (cd), not in your own cwd."])
 
     def test_r1_fix_body_is_security_fix_run_request(self):   # header as the run body: pipeline file + gate, then the findings
-        r = run("const it = [{tool: 'ruff', file: 'a.py', line: 3, rule: 'F1', sev: 'error'}], d = {sidereus: '/sid', checks: {security: {commit: '', top: [{tool: 'ruff', file: 'a.py', line: 3, rule: 'F1', sev: 'error', mod: 'a'}]}}};"
+        r = run("const it = [{tool: 'ruff', file: 'a.py', line: 3, rule: 'F1', sev: 'error'}], d = {chouette: '/sid', checks: {security: {commit: '', top: [{tool: 'ruff', file: 'a.py', line: 3, rule: 'F1', sev: 'error', mod: 'a'}]}}};"
                 "const S = {sel: {}, req: {sid: 's1', busy: false}}; S.sel[archChkKey(d.checks.security.top[0])] = 1;"
                 "console.log(JSON.stringify([archChkFixBody('/x/shop-api', {commit: ''}, it, '/sid'), archChkWinHtml('/x/shop-api', d, S, [{sid: 's1', g: 0, login: 1}])]));")
         for s in ("Pipeline: /sid/.claude/pipelines/security-fix.json (fix → re-scan → review); run it from /sid/ with --repo /x/shop-api",
@@ -263,7 +263,7 @@ class StructArchChecks(unittest.TestCase):
     def test_fix_last_pick_preselect(self):
         sess = [{"sid": "a1", "cwd": "/r", "mbox": "a", "mboxSrc": "identity", "state": "idle", "ageSec": 1},
                 {"sid": "b2", "cwd": "/z", "mbox": "b", "mboxSrc": "identity", "state": "idle", "ageSec": 1}]
-        r = run("const MEM = {'/r': 'b2', '/q': 'dead'}; globalThis.lsJson = (k, d) => k === 'sidereus.ckfix' ? MEM : d;"
+        r = run("const MEM = {'/r': 'b2', '/q': 'dead'}; globalThis.lsJson = (k, d) => k === 'chouette.ckfix' ? MEM : d;"
                 "const c = archChkFixCands(" + json.dumps(sess) + ", '/r'), c2 = archChkFixCands(" + json.dumps(sess) + ", '/q');"
                 "console.log(JSON.stringify([archChkPick(c, '/r'), archChkPick(c2, '/q'), archChkPick(c, '/none'), archChkPick([], '/r')]));")
         self.assertEqual(r, ["b2", "a1", "a1", ""])            # alive -> kept; dead/unknown -> first candidate
@@ -298,7 +298,7 @@ class StructArchChecks(unittest.TestCase):
         sess = [{"sid": "a1", "cwd": "/x/shop", "mbox": "a", "mboxSrc": "identity", "state": "idle", "ageSec": 1},
                 {"sid": "b2", "cwd": "/z", "repos": ["/x/shop"], "mbox": "b", "state": "idle", "ageSec": 1},
                 {"sid": "c3", "cwd": "/q", "mbox": "c", "mboxSrc": "identity", "state": "idle", "ageSec": 1}]
-        r = run("const d = {ok: true, sidereus: '/sid', checks: null}, c = archChkFixCands(" + json.dumps(sess) + ", '/x/shop'), rc = archChkRunCands(c);"
+        r = run("const d = {ok: true, chouette: '/sid', checks: null}, c = archChkFixCands(" + json.dumps(sess) + ", '/x/shop'), rc = archChkRunCands(c);"
                 "const S = {sel: {}, req: null, run: {sid: rc[0].sid, busy: false}, runSent: null};"
                 "const none = Object.assign({}, S, {run: {sid: '', busy: false}});"
                 "console.log(JSON.stringify([rc.map(x => x.sid), archChkRunBody('/x/shop', '/sid/'), archChkRunCmds('/x/shop', '/sid'),"
@@ -328,7 +328,7 @@ class StructArchChecks(unittest.TestCase):
         self.assertIn(">보안 점검</button>", e[0])            # no-map states still get the entry
         self.assertEqual(e[1], "")
         m = run("const S = {sel: {}, req: null, run: {sid: 'a1', busy: false}, runSent: null, runMsg: 'Could not send: boom', msg: ''};"
-                "console.log(JSON.stringify(archChkRunHtml('/x/shop', {sidereus: '/sid'}, S, [{sid: 'a1', g: 0, login: true}])));")
+                "console.log(JSON.stringify(archChkRunHtml('/x/shop', {chouette: '/sid'}, S, [{sid: 'a1', g: 0, login: true}])));")
         self.assertRegex(m, r'data-ckrx>.*</div></div><div class="archmsg archerr" role=alert>Could not send: boom</div>$')
         self.assertIn("data-ckrun aria-expanded=true disabled", r[9])   # busy: run toggle and confirm disabled
         self.assertIn("data-ckrgo disabled", r[9])
@@ -354,7 +354,7 @@ class StructArchChecks(unittest.TestCase):
         r = run("const fc = archChkFixCands(" + json.dumps(sess) + ", '/x/shop'), rc = archChkRunCands(archChkFixCands(" + json.dumps(sess) + ", '/x/shop', true));"
                 "const S = {sel: {}, req: null, run: {sid: 'x1', busy: false}, runSent: null};"
                 "console.log(JSON.stringify([fc.length, rc.map(x => [x.sid, x.g, x.cx]), archChkRunBody('/x/shop', '/sid/', true), archChkRunBody('/x/shop', '/sid/'),"
-                "archChkRunBody('/x/shop', '/sid/', false), archChkRunHtml('/x/shop', {sidereus: '/sid'}, S, rc)]));")
+                "archChkRunBody('/x/shop', '/sid/', false), archChkRunHtml('/x/shop', {chouette: '/sid'}, S, rc)]));")
         self.assertEqual(r[0], 0)
         self.assertEqual(r[1], [["x1", 0, True]])
         tag = "\nTag each stage dispatch description with [pl:security-checks/<stage title>] (not [pl:-])"
@@ -493,9 +493,9 @@ class StructArchCheckFilters(unittest.TestCase):
     def test_r4_hidden_persist_per_repo_and_show_restores(self):
         r = run(MEMJS + EVJS + "archChkSetHidden('/r', ['bandit:B110', 'bandit:B110', 'x'.repeat(201)]);"
                 "const a = [archChkHidden('/r'), archChkHidden('/other'), rows(archChkWinHtml('/r', d, {sel: {}}, [])), rows(archChkWinHtml('/other', d, {sel: {}}, []))];"
-                "const stored = MEM['sidereus.ckhide'];"   # a reopen / restart reads the same stored pref
+                "const stored = MEM['chouette.ckhide'];"   # a reopen / restart reads the same stored pref
                 "ARCH.cache['/r'] = d; ARCH_CW = {p: '/r', w: W, sel: {}}; archChkWinEv(ev('click', {ckunhide: ''}), W);"
-                "for(let i = 0; i < 45; i++) archChkSetHidden('/q' + i, ['a:b']); const keys = Object.keys(JSON.parse(MEM['sidereus.ckhide']));"
+                "for(let i = 0; i < 45; i++) archChkSetHidden('/q' + i, ['a:b']); const keys = Object.keys(JSON.parse(MEM['chouette.ckhide']));"
                 "archChkSetHidden('/big', Array.from({length: 250}, (_, i) => 't:' + i));"
                 "console.log(JSON.stringify([a, stored, archChkHidden('/r'), rows(archChkWinHtml('/r', d, {sel: {}}, [])), keys.length, keys[0], archChkHidden('/big').length]));", lang="en")
         self.assertEqual(r[0], [["bandit:B110"], [], 5, 7])      # per repo; over-long key dropped, duplicates merged
@@ -513,7 +513,7 @@ class StructArchCheckFilters(unittest.TestCase):
                 "archChkWinEv(ev('click', {ckhide: 'bandit:B602'}), W); archChkWinEv(ev('click', {ckunhide: ''}), W);"
                 "console.log(JSON.stringify([ARCH_CW.sev, ARCH_CW.tool, [...new Set(SETS)], POSTS, F]));")
         self.assertEqual(r[:2], ["high", "bandit"])   # an old "error" value maps to high
-        self.assertEqual(r[2], ["sidereus.ckhide"])               # the only write: the view pref
+        self.assertEqual(r[2], ["chouette.ckhide"])               # the only write: the view pref
         self.assertEqual([r[3], r[4]], [[], []])                  # no /api/arch* or /api/dm call
 
     def test_badge_respects_hidden(self):
@@ -669,8 +669,8 @@ class StructArchCheckFilters(unittest.TestCase):
                 "const key = k => { const e = {key: k, prevented: 0, preventDefault(){ this.prevented = 1; }}; const ok = archChkSplitKey(e, root); return [ok, e.prevented]; };"
                 "const win = archChkWinHtml('/r', {checks: {security: " + json.dumps(sec) + "}}, {sel: {}}, []);"
                 "const bare = archChkWinHtml('/r', {checks: CKS}, {sel: {}}, []);"
-                "const down = key('ArrowDown'), saved = MEM['sidereus.ckwh'], v1 = root.vars['--ckth'], now = G.attrs['aria-valuenow'];"
-                "T0.h = 380; L0.h = 100; key('ArrowDown'); const capped = MEM['sidereus.ckwh'];"
+                "const down = key('ArrowDown'), saved = MEM['chouette.ckwh'], v1 = root.vars['--ckth'], now = G.attrs['aria-valuenow'];"
+                "T0.h = 380; L0.h = 100; key('ArrowDown'); const capped = MEM['chouette.ckwh'];"
                 "const other = key('x'); key('Home');"
                 "console.log(JSON.stringify([win, bare, [archChkSplitClamp(10, 400), archChkSplitClamp(390, 400), archChkSplitClamp(200, 400)],"
                 " down, saved, v1, now, capped, other, DEL, root.cls.has('cksz'), '--ckth' in root.vars]));"
@@ -686,7 +686,7 @@ class StructArchCheckFilters(unittest.TestCase):
         self.assertEqual((r[4], r[5], r[6]), (174, "174px", 41))              # 150 + 24, saved in px; aria = share of the two lists
         self.assertEqual(r[7], 384)                                           # the history list keeps its minimum
         self.assertEqual(r[8], [False, 0])                                    # other keys pass through
-        self.assertEqual(r[9], ["sidereus.ckwh"])                             # Home = default: pref dropped
+        self.assertEqual(r[9], ["chouette.ckwh"])                             # Home = default: pref dropped
         self.assertEqual((r[10], r[11]), (False, False))
         with open(os.path.join(os.path.dirname(_SRC_P), "..", "css", "79-structure-arch.css"), encoding="utf-8") as fh:
             css = fh.read()
@@ -743,7 +743,7 @@ class StructArchCheckFilters(unittest.TestCase):
 
     def test_include_images_option(self):   # «Include images» adds --images to the relay body and the terminal command only when checked
         sess = [{"sid": "a1", "cwd": "/x/shop", "mbox": "a", "mboxSrc": "identity", "state": "idle", "ageSec": 1}]
-        r = run("const d = {ok: true, sidereus: '/sid', checks: null}, c = archChkFixCands(" + json.dumps(sess) + ", '/x/shop');"
+        r = run("const d = {ok: true, chouette: '/sid', checks: null}, c = archChkFixCands(" + json.dumps(sess) + ", '/x/shop');"
                 "const on = {sel: {}, req: null, run: {sid: 'a1', busy: false, img: true}, runSent: null}, off = {sel: {}, req: null, run: {sid: 'a1', busy: false}, runSent: null};"
                 "const non = {sel: {}, req: null, run: {sid: '', busy: false, img: true}, runSent: null};"
                 "console.log(JSON.stringify([archChkRunBody('/x/shop', '/sid/', false, true), archChkRunBody('/x/shop', '/sid/'), archChkRunCmds('/x/shop', '/sid', true), archChkRunCmds('/x/shop', '/sid'),"

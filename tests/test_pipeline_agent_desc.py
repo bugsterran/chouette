@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from sidereus import ctxsrc, demo_tools, pipeline, toolinv
+from chouette import ctxsrc, demo_tools, pipeline, toolinv
 
 
 def _md(d, fname, front):

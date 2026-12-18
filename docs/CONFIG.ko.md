@@ -38,7 +38,7 @@ Windows 에서는 `py mailbox_config.py ...` 로 실행한다. 데이터 폴더 
 | `saver_view_path` | 문자열 | `"~/.claude/hooks/.saver-view.json"` | 외부 절약 훅(동봉 안 함)이 쓰는 스냅숏. 파일이 없으면 절약 칩과 조언 줄이 안 뜰 뿐이다. 선택 키 `levels`(`[{lv, cap, rules}]`)·`how`(문자열 목록)가 있으면 설정 › «절약 모드» › «수준별 동작» 을 채운다. 없거나 형식이 틀리면 접기 자체를 숨긴다. |
 | `saver_hook_dir` | 문자열 | `"~/.claude/hooks"` | 절약 훅의 `.saver-force.json`·목표 파일 폴더. 절대 경로나 `~`, `..` 불가. |
 | `hook_session_patterns` | 문자열 목록 | `[]` | 훅이 띄운 세션의 작업 폴더 정규식. 맞으면 숨긴다. |
-| `launchd_label_prefix` | 문자열 | `"io.sidereus"` | `--label viewer` 가 `<접두어>.viewer` 를 낸다. `ext-hooks/demo.sh` 와 MCP 의 다운 안내가 쓴다. 동봉 plist 는 이 값을 읽지 않는다. |
+| `launchd_label_prefix` | 문자열 | `"io.chouette"` | `--label viewer` 가 `<접두어>.viewer` 를 낸다. `ext-hooks/demo.sh` 와 MCP 의 다운 안내가 쓴다. 동봉 plist 는 이 값을 읽지 않는다. |
 | `launchd_labels` | 객체 | `{"viewer": "", "watch": "", "databackup": ""}` | 작업별 전체 라벨. 비어 있지 않으면 `<접두어>.<이름>` 대신 쓴다. |
 | `quota_probe` | bool | `false` | 할당량 조회가 429 인 동안 120초마다 유료 Haiku 호출 1회(`max_tokens 1`, 약 $0.00002, 한 달 내내 429 여도 ~$0.02)로 응답 헤더의 크레딧 비율을 읽는다. ⚠ Claude Code 로그인 토큰으로 Claude Code 밖에서 추론 요청을 보낸다. Anthropic 약관이 서드파티 도구의 구독 자격 증명 사용을 제한할 수 있으니, 그 위험을 받아들이지 않으면 꺼 둔다. |
 | `quota_lookup` | bool | `true` | `false` 면 키체인의 OAuth 토큰을 읽지 않고 `api.anthropic.com` 도 부르지 않는다. 상태 표시줄의 5h/7d 수치가 빈다. ⚠ 조회는 Claude Code 로그인 토큰을 Claude Code 밖에서 쓴다(사용량 읽기만). Anthropic 약관이 서드파티 도구의 구독 자격 증명 사용을 제한할 수 있다. [SECURITY.md](../SECURITY.md) 참고. |
@@ -55,9 +55,9 @@ Windows 에서는 `py mailbox_config.py ...` 로 실행한다. 데이터 폴더 
 
 ### 포트
 
-정하는 순서: `--port N`(서버만) > `SIDEREUS_PORT` > `port` > 8799. 서버, `sidereus_cli.py`, MCP 서버,
+정하는 순서: `--port N`(서버만) > `CHOUETTE_PORT` > `port` > 8799. 서버, `chouette_cli.py`, MCP 서버,
 `hooks/file_peers_notice.py`, `ext-hooks/ext_hook.py`, 절약 훅이 모두 같은 방식으로 읽는다.
-`sidereus_cli.py start --port N` 은 그 값을 설정 파일에 쓴다. 바꾼 뒤에는 새 주소로 탭을 연다.
+`chouette_cli.py start --port N` 은 그 값을 설정 파일에 쓴다. 바꾼 뒤에는 새 주소로 탭을 연다.
 
 설정에서 «포트» 를 저장하면 같은 확인 창에서 `~/.claude/settings.json` 의 `env.OTEL_EXPORTER_OTLP_ENDPOINT` 포트도
 옮길 수 있다. 값이 `http://127.0.0.1:<포트>` 나 `http://localhost:<포트>` 꼴일 때만이다.
@@ -115,15 +115,15 @@ Claude Code 의 `settings.json` 에 쓰는 키가 둘 있다(`src:"claude"`). �
 | `MAILBOX_ME` | `mailbox_core.py`, `monitor_stream.py`, `watch.sh`, `hooks/` | `self.ids[0]` | 이 세션의 신원. |
 | `MAILBOX_ALIASES` | `mailbox_core.py` | `self.aliases` | 쉼표로 구분한 "나에게" 주소. |
 | `MAILBOX_SELF` | `mailbox_core.py`, `watch.sh` | `self.ids` | 쉼표로 구분한, 내 글로 칠 id. `watch.sh` 는 비어 있으면 `MAILBOX_ME` 로 채운다. |
-| `MAILBOX_VIEWER_ME` | `sidereus/config.py` | `viewer_me` | 뷰어 글의 이름. |
-| `MAILBOX_VIEWER_ROOM` | `sidereus/config.py` | `default_room` | 뷰어가 여는 방. |
-| `SIDEREUS_PORT` | 서버, CLI, MCP, 훅 | `port` | 뷰어 포트. |
+| `MAILBOX_VIEWER_ME` | `chouette/config.py` | `viewer_me` | 뷰어 글의 이름. |
+| `MAILBOX_VIEWER_ROOM` | `chouette/config.py` | `default_room` | 뷰어가 여는 방. |
+| `CHOUETTE_PORT` | 서버, CLI, MCP, 훅 | `port` | 뷰어 포트. |
 | `CLAUDE_CONFIG_DIR` | 서버, MCP | `~/.claude` | Claude Code 설정 루트: 트랜스크립트, `settings.json`, 스킬·에이전트·플러그인, 그 안의 `.claude.json`(없으면 `~/.claude.json`). |
-| `SIDEREUS_LAUNCHD_LABEL` | `mcp/sidereus_mcp.py` | 설정값 | MCP 다운 안내에 쓰는 뷰어 작업 라벨. |
-| `SIDEREUS_QUOTA_PROBE` | `sidereus/quota.py` | `quota_probe` | `1`/`0`: 유료 할당량 탐침 켜기/끄기. |
-| `SIDEREUS_QUOTA_LOOKUP` | `sidereus/quota.py` | `quota_lookup` | `1`/`0`: 키체인 읽기와 할당량 API 호출 허용/금지. |
-| `MAILBOX_CARD_WAIT` | `sidereus/notes.py` | 꺼짐 | `1`: 세션이 입력을 기다리며 멈추면 알림 카드. |
-| `MAILBOX_CARD_CTX` | `sidereus/notes.py` | 꺼짐 | `1`: 컨텍스트가 거의 차면 알림 카드. |
+| `CHOUETTE_LAUNCHD_LABEL` | `mcp/chouette_mcp.py` | 설정값 | MCP 다운 안내에 쓰는 뷰어 작업 라벨. |
+| `CHOUETTE_QUOTA_PROBE` | `chouette/quota.py` | `quota_probe` | `1`/`0`: 유료 할당량 탐침 켜기/끄기. |
+| `CHOUETTE_QUOTA_LOOKUP` | `chouette/quota.py` | `quota_lookup` | `1`/`0`: 키체인 읽기와 할당량 API 호출 허용/금지. |
+| `MAILBOX_CARD_WAIT` | `chouette/notes.py` | 꺼짐 | `1`: 세션이 입력을 기다리며 멈추면 알림 카드. |
+| `MAILBOX_CARD_CTX` | `chouette/notes.py` | 꺼짐 | `1`: 컨텍스트가 거의 차면 알림 카드. |
 | `MAILBOX_NAG_S` | `monitor_stream.py` | `300` | 확인 없이 이만큼(초) 지나면 재촉. |
 | `MAILBOX_NAG_EVERY_S` | `monitor_stream.py` | `600` | 재촉 간격(초). |
 | `MAILBOX_NAG_MAX_TIMES` | `monitor_stream.py` | `2` | 메시지당 재촉 횟수. |
@@ -133,7 +133,7 @@ Claude Code 의 `settings.json` 에 쓰는 키가 둘 있다(`src:"claude"`). �
 | `MAILBOX_BODY_CAP` | `monitor_stream.py` | `3000` | 본문을 몇 글자까지 찍을지. |
 | `MAILBOX_SKIP_QUIET_S` | `monitor_stream.py` | `1800` | 이만큼 전달이 없으면 경고. |
 | `MAILBOX_MCP_SRC` | `backup.sh` | `~/projects/mailbox-mcp` | 코드 백업에 넣을 메일박스 MCP 서버 체크아웃. |
-| `SIDEREUS_EVIDENCE` | `scripts/check.sh` | `$MAILBOX_DIR/evidence.jsonl` | 게이트 실행 기록 파일(실행당 JSON 한 줄, 개수만; 400줄을 넘으면 마지막 200줄만 남긴다). |
+| `CHOUETTE_EVIDENCE` | `scripts/check.sh` | `$MAILBOX_DIR/evidence.jsonl` | 게이트 실행 기록 파일(실행당 JSON 한 줄, 개수만; 400줄을 넘으면 마지막 200줄만 남긴다). |
 
 - ⚠ launchd 감시 데몬은 `MAILBOX_ME` 없이 뜬다. 신원은 `self.*` 에서 온다. `self.ids` 가 비었거나 틀리면 메일을 놓치거나 엉뚱한 사람 것으로 친다.
 - ⚠ `self.ids[0]`(또는 `MAILBOX_ME`)이 커서 파일 이름 `stream-<id>.cursor` 가 된다. 바꾸면 커서를 처음부터 새로 만든다.
@@ -154,7 +154,7 @@ launchd 는 `~` 를 풀지 않는다. `MAILBOX_DIR` 등 변수는 `EnvironmentVa
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>io.sidereus.viewer</string>
+  <key>Label</key><string>io.chouette.viewer</string>
   <key>ProgramArguments</key>
   <array>
     <string>/usr/bin/python3</string>
@@ -175,24 +175,24 @@ launchd 는 `~` 를 풀지 않는다. `MAILBOX_DIR` 등 변수는 `EnvironmentVa
 
 | 작업 | Label | ProgramArguments | 실행 시점 | 로그 |
 |---|---|---|---|---|
-| 감시 | `io.sidereus.watch` | `/bin/bash <CODE_DIR>/watch_loop.sh` | `RunAtLoad`, `KeepAlive`, `ThrottleInterval 10` | `<DATA_DIR>/watch.log`, `watch.err` |
-| 데이터 백업 | `io.sidereus.databackup` | `/bin/bash <CODE_DIR>/backup-data.sh` | `StartCalendarInterval` Hour 9 Minute 5, `RunAtLoad`. `KeepAlive` 없음 | `<DATA_DIR>/backup/data/backup-data.log`(둘 다) |
+| 감시 | `io.chouette.watch` | `/bin/bash <CODE_DIR>/watch_loop.sh` | `RunAtLoad`, `KeepAlive`, `ThrottleInterval 10` | `<DATA_DIR>/watch.log`, `watch.err` |
+| 데이터 백업 | `io.chouette.databackup` | `/bin/bash <CODE_DIR>/backup-data.sh` | `StartCalendarInterval` Hour 9 Minute 5, `RunAtLoad`. `KeepAlive` 없음 | `<DATA_DIR>/backup/data/backup-data.log`(둘 다) |
 
 - `watch_loop.sh` 가 `watch_bus.py` 를 다시 띄운다. `watch_bus.py` 는 새 메시지마다 일부러 종료한다.
 - ⚠ 백업 작업에 `KeepAlive` 를 넣으면 끝없이 다시 돈다. 09:05 에 잠들어 있었으면 깨어날 때 돈다.
 - 백업 작업을 올리기 전에 `<DATA_DIR>/backup/data` 를 만든다.
 
 ```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.sidereus.viewer.plist   # load
-launchctl kickstart -k gui/$(id -u)/io.sidereus.viewer                             # restart
-launchctl bootout gui/$(id -u)/io.sidereus.viewer                                  # unload
-rm ~/Library/LaunchAgents/io.sidereus.viewer.plist   # also delete it, or stop/status still see a service
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist   # load
+launchctl kickstart -k gui/$(id -u)/io.chouette.viewer                             # restart
+launchctl bootout gui/$(id -u)/io.chouette.viewer                                  # unload
+rm ~/Library/LaunchAgents/io.chouette.viewer.plist   # also delete it, or stop/status still see a service
 ```
 
-Windows(확인 못 함): `--install-service` 가 로그온 작업 `Sidereus` 를 만든다(`schtasks /Create /SC ONLOGON`,
+Windows(확인 못 함): `--install-service` 가 로그온 작업 `Chouette` 를 만든다(`schtasks /Create /SC ONLOGON`,
 `pythonw.exe chat_server.py --no-open` 실행). 죽으면 다시 뜨지 않는다. 만들 때 관리자 권한이 필요할 수 있다.
-`Access is denied` 가 나오면 «관리자 권한으로 실행» 한 터미널에서 다시 한다. 재시작: `schtasks /End /TN Sidereus` 다음
-`schtasks /Run /TN Sidereus`. 제거: `/End` 다음 `schtasks /Delete /TN Sidereus /F`.
+`Access is denied` 가 나오면 «관리자 권한으로 실행» 한 터미널에서 다시 한다. 재시작: `schtasks /End /TN Chouette` 다음
+`schtasks /Run /TN Chouette`. 제거: `/End` 다음 `schtasks /Delete /TN Chouette /F`.
 
 ## 백업
 

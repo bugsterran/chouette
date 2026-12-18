@@ -5,15 +5,15 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_routes_post import OWN, RP, post
 
-sv = sidereus("saver")
+sv = chouette("saver")
 
 
 class _Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-wcc-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-wcc-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.cleared = []
         self.patch(RP, "state_cache_clear", lambda: self.cleared.append(1))
@@ -26,13 +26,13 @@ class _Base(unittest.TestCase):
 
 class CacheClearTest(_Base):
     def test_say(self):
-        self.patch(sidereus("bus"), "BUS", os.path.join(self.tmp, "bus.jsonl"))
+        self.patch(chouette("bus"), "BUS", os.path.join(self.tmp, "bus.jsonl"))
         self.patch(RP.room_check, "say_room", lambda r, d: (r, ""))
         code, _, _ = post("/api/say", {"body": "hi", "room": "r1"})
         self.assertEqual((code, len(self.cleared)), (200, 1))
 
     def test_say_failed_write_keeps_cache(self):
-        self.patch(sidereus("bus"), "BUS", os.path.join(self.tmp, "no", "bus.jsonl"))
+        self.patch(chouette("bus"), "BUS", os.path.join(self.tmp, "no", "bus.jsonl"))
         self.patch(RP.room_check, "say_room", lambda r, d: (r, ""))
         code, _, _ = post("/api/say", {"body": "hi", "room": "r1"})
         self.assertEqual((code, self.cleared), (500, []))

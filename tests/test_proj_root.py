@@ -4,15 +4,15 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 from unittest import mock
 
 from tests import test_history_units as HU
 
-sessions = sidereus("sessions")
-gitinfo = sidereus("gitinfo")
-ident = sidereus("ident")
+sessions = chouette("sessions")
+gitinfo = chouette("gitinfo")
+ident = chouette("ident")
 H = HU.H
 
 

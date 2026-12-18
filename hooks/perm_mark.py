@@ -3,7 +3,7 @@
 
 Writes <data dir>/permwait/<session_id>.json = {"sid", "t"[, "tool"]}, or <session_id>.<agent_id>.json = {"sid", "t", "k", "aid"[, "tool"]}
 for a subagent's prompt -- never the message, title or tool input (metadata only; "tool" is the PermissionRequest tool_name).
-Sidereus shows «Awaiting approval» while the marker is newer than the session's last transcript activity (sidereus/perm_marks.perm_wait).
+Chouette shows «Awaiting approval» while the marker is newer than the session's last transcript activity (chouette/perm_marks.perm_wait).
 ⚠Claude Code sends this notification 6 s after the dialog opens (cancelled if answered sooner), in every permission mode.
 Also accepts the PermissionRequest event. Fail-silent, always exits 0, prints nothing. Stdlib only, Python 3.9.
 """
@@ -13,7 +13,7 @@ import re
 import sys
 import time
 
-# Same derivation as sidereus/config.py DATA_DIR so the server reads the same folder.
+# Same derivation as chouette/config.py DATA_DIR so the server reads the same folder.
 DATA_DIR = os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp")
 MARK_DIR = os.path.join(DATA_DIR, "permwait")
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")

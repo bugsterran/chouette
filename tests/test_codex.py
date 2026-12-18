@@ -1,4 +1,4 @@
-"""Codex platform (sidereus/plat_codex.py) from synthetic rollout files — tokens, model, limits, wiring, no text."""
+"""Codex platform (chouette/plat_codex.py) from synthetic rollout files — tokens, model, limits, wiring, no text."""
 import importlib.util
 import json
 import os
@@ -8,15 +8,15 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests._node import node_e
 
-ext = sidereus("ext")
-st = sidereus("ext_store")   # store internals are patched on their owner
-cx = sidereus("plat_codex")
-te = sidereus("timeline_ext")
-H = sidereus("history")
-gm = sidereus("plat_gemini")
+ext = chouette("ext")
+st = chouette("ext_store")   # store internals are patched on their owner
+cx = chouette("plat_codex")
+te = chouette("timeline_ext")
+H = chouette("history")
+gm = chouette("plat_gemini")
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ext-hooks", "ext_hook.py")
 _spec = importlib.util.spec_from_file_location("ext_hook_cx", HOOK)

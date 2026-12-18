@@ -7,14 +7,14 @@
 
 - 메타데이터만. id, 경로, 이름, 종류, 줄, 시각, 개수. 메시지 본문과 도구 입력은 넣지 않는다.
 - Python 3.9 표준 라이브러리, 네트워크 없음. 게이트: `bash scripts/check.sh --fast`.
-- `sidereus/` 에 새 모듈을 넣으면 `refactor/STAGE3.md` 의 순서와 개수에 올린다. 안 그러면 `tests/test_arch.py` 가 실패한다.
+- `chouette/` 에 새 모듈을 넣으면 `refactor/STAGE3.md` 의 순서와 개수에 올린다. 안 그러면 `tests/test_arch.py` 가 실패한다.
 - 테스트는 실제 파일, 시계, 네트워크를 쓰지 않는다. 주인 모듈을 패치한다.
 
 ## CLI 어댑터
 
 다른 CLI 의 로컬 기록 파일에서 토큰, 모델, 하위 실행을 읽는다. 실시간 상태는 그 CLI 의 훅에서 온다([HOOKS](HOOKS.ko.md)).
-`sidereus/plat_TEMPLATE.py.txt` 를 `sidereus/plat_<x>.py` 로 복사한다. 예: `plat_gemini.py`, `plat_codex.py`.
-`adapter_register()`(`sidereus/adapter.py`)가 import 때 계약을 검사하고 맞지 않으면 `ValueError` 를 낸다.
+`chouette/plat_TEMPLATE.py.txt` 를 `chouette/plat_<x>.py` 로 복사한다. 예: `plat_gemini.py`, `plat_codex.py`.
+`adapter_register()`(`chouette/adapter.py`)가 import 때 계약을 검사하고 맞지 않으면 `ValueError` 를 낸다.
 
 | 이름 | 뜻 |
 |---|---|
@@ -24,7 +24,7 @@
 | `scan(since)` | 행 `{sid, path, cwd, project, start, kind, msgs, acts}`(+ `parent`, `rate`) |
 | `session_msgs(path)` | `{id: (in, out, cache, thought, ts, model, cost 또는 None)}` 또는 None |
 
-모두 필수다. 선택 항목(`LANE`, `harness_items`, `TIME_BUDGET_S` …)은 `sidereus/adapter.py` 에 있다.
+모두 필수다. 선택 항목(`LANE`, `harness_items`, `TIME_BUDGET_S` …)은 `chouette/adapter.py` 에 있다.
 
 선택 항목 `session_meta(path)` 는 세션 행의 `thinking | effort | session | ctx` 줄을 채운다:
 `{"effort": str 또는 None, "think": bool 또는 None, "t0": epoch, "t1": epoch}` 또는 None. `effort` 는 가장 최근 턴의
@@ -34,19 +34,19 @@
 - ⚠로컬 파일만 읽는다. 네트워크도 쓰기도 없다. 토큰과 비용은 Claude 합계에 넣지 않는다.
 - 예외를 내는 `scan` 은 `[]` 와 경고 하나가 되고, `TIME_BUDGET_S`(1초)보다 느리면 경고한다.
 
-등록은 `sidereus/ext_store.py` 에서 한다. `EXT_PLAT` 에 `PLAT: KEY` 쌍, import, `PLAT_MODS` 튜플. STAGE3 에서는 `ext_store`
+등록은 `chouette/ext_store.py` 에서 한다. `EXT_PLAT` 에 `PLAT: KEY` 쌍, import, `PLAT_MODS` 튜플. STAGE3 에서는 `ext_store`
 앞에 둔다. 테스트: `tests/test_adapter_contract.py` 와 픽스처로 `scan` 을 보는 테스트(`tests/test_ext*.py`).
 
 훅 없이 세션 행(폴더, 시작, 마지막 활동)만 필요하고 읽을 토큰 기록이 없는 CLI 는 presence 등록부에 넣는다:
-`sidereus/ext_presence.py` 의 `PRES_MODS`(`plat_cursor.py`, `plat_copilot.py` 참고).
+`chouette/ext_presence.py` 의 `PRES_MODS`(`plat_cursor.py`, `plat_copilot.py` 참고).
 ⚠`PLAT_MODS` 에 넣지 않는다 — 그 등록부는 토큰 읽기도 맡는다(Cursor 토큰은 훅 `stop` 수치에서 온다).
 
 ## 언어 플러그인
 
-구조 탭 «크기» 트리맵에 언어 하나를 가르친다. 파일 `sidereus/structure_lang_<x>.py`, 예 `structure_lang_rs.py`.
+구조 탭 «크기» 트리맵에 언어 하나를 가르친다. 파일 `chouette/structure_lang_<x>.py`, 예 `structure_lang_rs.py`.
 
 ```python
-from sidereus.structure_plug import lang_register
+from chouette.structure_plug import lang_register
 
 lang_register("rust", {"exts": (".rs",), "scan": rs_scan,
                        "test": r"(?:_tests?|(?:^|/)tests?)\.rs$", "test_dirs": ("tests", "benches"), "skip": ("target",)})
@@ -77,7 +77,7 @@ lang_register("rust", {"exts": (".rs",), "scan": rs_scan,
 
 파이프라인은 단계의 순서이고, 스킬은 한 단계 안의 절차다(단계에 `skill` 을 지정할 수 있다).
 
-1. 작성: `<project>/.claude/pipelines/<name>.json`(키는 아래). 저장할 때 `sidereus/pipeline_schema.py` 가,
+1. 작성: `<project>/.claude/pipelines/<name>.json`(키는 아래). 저장할 때 `chouette/pipeline_schema.py` 가,
    `check.sh --fast` 에서 `scripts/pipeline_check.mjs` 가 검사한다.
 2. 전달: `pipelines_brief.py` 가 SessionStart 에 목록을 세션마다 넣는다([HOOKS](HOOKS.ko.md#pipelines_briefpy)).
 3. 강제: 세션이 Agent 도구로 단계를 직접 돌리고 `[pl:<pipeline>/<단계>]` 태그를 붙인다. `pl_mark.py` 는 태그 없는
@@ -87,7 +87,7 @@ lang_register("rust", {"exts": (".rs",), "scan": rs_scan,
 
 내부 구조: [dev/PIPELINE.md](dev/PIPELINE.md). CLI 별 리뷰 파이프라인과 템플릿: [REVIEW-PIPELINES.ko.md](REVIEW-PIPELINES.ko.md).
 
-`<project>/.claude/pipelines/<name>.json`, 이름은 `[a-z0-9-]{1,40}`. 예: `.claude/pipelines/sidereus-change.json`.
+`<project>/.claude/pipelines/<name>.json`, 이름은 `[a-z0-9-]{1,40}`. 예: `.claude/pipelines/chouette-change.json`.
 
 ```json
 { "v": 1, "name": "my-change", "title": "변경", "defaults": {"model": "inherit"},
@@ -124,7 +124,7 @@ lang_register("rust", {"exts": (".rs",), "scan": rs_scan,
 ## 판정 안내
 
 하네스 판정 id 마다 «다음 할 일» 안내 파일이 있다: `docs/verdicts/<id>.md`(영어)와 `<id>.ko.md`(한국어, 제목은 영어 그대로).
-새 판정 id 를 설명하려면 파일을 더한다. `sidereus/verdict_guide.py` 가 읽고 GET `/api/verdict-guide?lang=` 가 내준다.
+새 판정 id 를 설명하려면 파일을 더한다. `chouette/verdict_guide.py` 가 읽고 GET `/api/verdict-guide?lang=` 가 내준다.
 
 ```md
 # my_verdict
@@ -145,7 +145,7 @@ self
 Who acts 가 `owner` 면 필수.
 
 ## Pipeline
-선택: 맡길 파이프라인(`sidereus-bugfix`).
+선택: 맡길 파이프라인(`chouette-bugfix`).
 ```
 
 - id 는 `[a-z][a-z0-9_-]{0,40}`, `Who acts` 는 `self`·`ai`·`owner`, 칸마다 300자까지.
@@ -155,7 +155,7 @@ Who acts 가 `owner` 면 필수.
 
 ## 다른 프로그램에서 상태 읽기
 
-- `GET /api/v1/state` 를 쓴다(«sidereus-state v1», `sidereus/state_v1.py`, 스키마 `docs/schema/sidereus-state.v1.json`).
+- `GET /api/v1/state` 를 쓴다(«chouette-state v1», `chouette/state_v1.py`, 스키마 `docs/schema/chouette-state.v1.json`).
   `/api/state` 와 `/api/messages` 는 내부용이다(`n` 기본 200, 상한 1000, 0 이하는 400).
 - v1 에는 선택 필드를 더할 수 있다. 필드를 빼거나 이름·뜻을 바꾸면 v2 다.
 - Host 는 `127.0.0.1:<port>` 나 `localhost:<port>` 여야 하고, 브라우저의 cross-site·same-site 요청은 거부한다.

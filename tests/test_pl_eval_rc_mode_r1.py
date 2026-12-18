@@ -8,7 +8,7 @@ from tests import _load
 from tests.test_pl_eval_cli import AV, PE, Base, git
 
 _load.load()
-from sidereus import pipeline as PL, pipeline_schema as PS  # noqa: E402
+from chouette import pipeline as PL, pipeline_schema as PS  # noqa: E402
 
 GATE = "/usr/bin/python3 check.py"
 CHECK = ("import ast, os, sys\n"
@@ -53,7 +53,7 @@ class RcMode(Base):
         exp, why = self.cli.inject("rc", self.repo)
         self.assertEqual((exp, why), ([], "syntax error in web/b.js"))
         with open(os.path.join(self.repo, "web", "b.js"), encoding="utf-8") as f:
-            self.assertTrue(f.read().endswith("function sidereus_red_check( {\n"))
+            self.assertTrue(f.read().endswith("function chouette_red_check( {\n"))
         self.assertEqual(self.cli.inject("rc", os.path.join(self.repo, "web", "none")), (None, "no source file to break"))
 
 
@@ -66,14 +66,14 @@ class RedCount(unittest.TestCase):
         def status(name, stages, key):
             calls.append(len(stages))
             return {s["title"]: {"verdict": "pass"} for s in stages if s["gate"] in ("npm test", "go test")}
-        from sidereus import pl_eval
+        from chouette import pl_eval
         with mock.patch.object(pl_eval, "redcheck_status", status):
             out = PL._red_counts(rows, "/p")
         self.assertEqual([r.get("red") for r in out], [1, 1, None])
         self.assertEqual(calls, [3])   # one store read for every pipeline
 
     def test_unreadable_store_is_unknown(self):
-        from sidereus import pl_eval
+        from chouette import pl_eval
 
         def boom(name, stages, key):
             raise OSError

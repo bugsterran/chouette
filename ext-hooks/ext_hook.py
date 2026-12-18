@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""External AI CLI hook -> Sidereus (/api/hook) adapter. Supported platforms: see README (20).
+"""External AI CLI hook -> Chouette (/api/hook) adapter. Supported platforms: see README (20).
 
   python3 ext_hook.py --platform gemini   < hook.json
   python3 ext_hook.py --platform codex    < hook.json
@@ -8,7 +8,7 @@
 # Must hold
 #  - stdout always stays empty. Both CLIs read hook stdout as «control directives (JSON)».
 #  - exit 0 no matter what. A non-zero hook makes the CLI block the tool/turn.
-#  - stdlib only. Passes silently within 2s even when Sidereus is down.
+#  - stdlib only. Passes silently within 2s even when Chouette is down.
 """
 import json
 import os
@@ -20,10 +20,10 @@ import urllib.parse
 import urllib.request
 
 
-def sidereus_port():
-    """Viewer port: env SIDEREUS_PORT > config `port` > 8799. Mirrors mailbox_config.port() but reads the JSON directly
+def chouette_port():
+    """Viewer port: env CHOUETTE_PORT > config `port` > 8799. Mirrors mailbox_config.port() but reads the JSON directly
     (⚠standalone and fast: no repo import). Config: $MAILBOX_CONFIG, else ($MAILBOX_DIR or ~/.mailbox-mcp)/config.local.json."""
-    raw = (os.environ.get("SIDEREUS_PORT") or "").strip()
+    raw = (os.environ.get("CHOUETTE_PORT") or "").strip()
     if raw.isdigit() and 1 <= int(raw) <= 65535:
         return int(raw)
     path = os.environ.get("MAILBOX_CONFIG") or os.path.join(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp",
@@ -38,13 +38,13 @@ def sidereus_port():
     return 8799
 
 
-DEFAULT_URL = "http://127.0.0.1:%d/api/hook" % sidereus_port()
+DEFAULT_URL = "http://127.0.0.1:%d/api/hook" % chouette_port()
 TIMEOUT = 2.0
 LOG_PATH = os.path.join(os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp"),
                         "ext-hooks", ".ext-hook.log")   # data dir; ⚠ stays standalone (copied into other CLIs)
 LOG_MAX = 200 * 1024
 
-# The 7 events of the Sidereus wire protocol. Events not listed here are never sent.
+# The 7 events of the Chouette wire protocol. Events not listed here are never sent.
 EVENTS = {
     "gemini": {
         "SessionStart": "SessionStart",
@@ -71,7 +71,7 @@ EVENTS = {
         "Notification": "Notification",
     },
 }
-# ⚠The codex map mirrors sidereus/plat_codex.EVENTS (tests/test_codex.py checks they match).
+# ⚠The codex map mirrors chouette/plat_codex.EVENTS (tests/test_codex.py checks they match).
 #   The other platforms below copy it, so their standard names are unaffected by the two Codex-only keys.
 # ★Cursor CLI 2026.10.22 (macOS, 2026-10-24): camelCase names; afterAgentThought/afterAgentResponse carry text, so unmapped.
 #   ⚠`cursor-agent -p` sends no beforeSubmitPrompt/stop - a headless row stays in its last state until sessionEnd.
@@ -89,11 +89,11 @@ EVENTS["cursor"] = dict(EVENTS["codex"], **{
 #   even when registered PascalCase. ⚠Register PascalCase names only - camelCase too makes every event fire twice.
 EVENTS["copilot"] = dict(EVENTS["codex"], permissionRequest="Notification")
 
-# ★Accept every platform Sidereus knows (2026-09-22: commonly used AI platforms must be supported).
+# ★Accept every platform Chouette knows (2026-09-22: commonly used AI platforms must be supported).
 #   ⚠CLIs with different event names must pass the standard name via `--event` - the default mapping is the standard 7, same as Codex.
 for _p in ("copilot", "cursor", "cline", "windsurf", "warp", "trae", "zed", "grok",
            "deepseek", "qwen", "kimi", "mistral", "ollama", "perplexity",
-           "huggingface", "meta", "openrouter", "pi"):   # ⚠exclude Claude - Sidereus already sees it via transcripts
+           "huggingface", "meta", "openrouter", "pi"):   # ⚠exclude Claude - Chouette already sees it via transcripts
     EVENTS.setdefault(_p, dict(EVENTS["codex"]))
 # pi only: a subagent child has no session file, so its extension sends per-message token counts as `Usage`.
 EVENTS["pi"]["Usage"] = "Usage"
@@ -218,7 +218,7 @@ _MONS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "
 
 
 def _lstart_fmt(epoch):
-    """⚠Byte-identical copy of sidereus/config.py `lstart_fmt` (this file stays standalone): the server compares pstart verbatim."""
+    """⚠Byte-identical copy of chouette/config.py `lstart_fmt` (this file stays standalone): the server compares pstart verbatim."""
     t = time.localtime(int(epoch))
     return "%s %s %d %02d:%02d:%02d %d" % (_DAYS[t.tm_wday], _MONS[t.tm_mon - 1], t.tm_mday,
                                           t.tm_hour, t.tm_min, t.tm_sec, t.tm_year)
@@ -343,7 +343,7 @@ def cli_pid_ex():
     """(pid, start, why) of the CLI that ran this hook: walk up past shell/python wrappers.
     `why` is non-empty only when «no pid» is a finding (Codex daemon), empty when the lookup failed.
     ★Not os.getppid() alone — that is usually the short-lived `sh -c`, which would read as dead at once."""
-    if os.environ.get("SIDEREUS_HOOK_NO_PID"):      # tests (tests/_load.py): never run ps
+    if os.environ.get("CHOUETTE_HOOK_NO_PID"):      # tests (tests/_load.py): never run ps
         return 0, "", ""
     if IS_WIN:
         return _cli_pid_win()
@@ -367,10 +367,10 @@ def cli_pid():
 
 
 def parent_sid(env=None):
-    """Claude session that launched this CLI: `SIDEREUS_PARENT_SID` (ask-gemini), else Claude Code's own env.
+    """Claude session that launched this CLI: `CHOUETTE_PARENT_SID` (ask-gemini), else Claude Code's own env.
     ⚠Hooks inherit the CLI's env, so a `gemini -p` run from a Claude Bash tool call carries it."""
     env = os.environ if env is None else env
-    v = str(env.get("SIDEREUS_PARENT_SID") or env.get("CLAUDE_CODE_SESSION_ID") or "").strip()
+    v = str(env.get("CHOUETTE_PARENT_SID") or env.get("CLAUDE_CODE_SESSION_ID") or "").strip()
     ok = 0 < len(v) <= 64 and all(c.isalnum() or c in "-_" for c in v)
     return v if ok else ""
 
@@ -380,7 +380,7 @@ def main():
     if platform not in EVENTS:
         log("bad --platform %r" % platform)
         return
-    url = arg("--url") or os.environ.get("SIDEREUS_HOOK_URL") or DEFAULT_URL
+    url = arg("--url") or os.environ.get("CHOUETTE_HOOK_URL") or DEFAULT_URL
     dry = "--dry-run" in sys.argv
 
     try:

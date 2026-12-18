@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
-from tests._load import sidereus  # noqa: F401  (package bootstrap)
+from tests._load import chouette  # noqa: F401  (package bootstrap)
 
 H = F.H
 N, SID = F.N, F.SID

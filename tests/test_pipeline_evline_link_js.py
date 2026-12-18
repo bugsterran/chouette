@@ -84,7 +84,7 @@ function hnGoClear(){ CLR++; }
 function plPaint(){ PAINTS++; fd.scrollTop = 0; }   // innerHTML rebuild resets the feed scroll
 """ + js_fn("plPipeTopSave") + "\n" + js_fn("plPipeTopRestore") + "\n" + js_fn("plGoHarness") + "\n" + js_fn("plSetView") + "\n" + handler + r"""
 plGoHarness('fast|900');
-const mid = [PLVIEW, LS['sidereus.plview'], GO.slice(), PLS.pipeTop, fd.scrollTop, CLR];
+const mid = [PLVIEW, LS['chouette.plview'], GO.slice(), PLS.pipeTop, fd.scrollTop, CLR];
 const btn = { dataset: { plv: 'pipe' } };
 H.click({ target: { closest: s => s === '.wkrgb[data-plv]' ? btn : null } });
 const before = fd.scrollTop;

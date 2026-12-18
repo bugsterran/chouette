@@ -11,12 +11,12 @@ import unittest
 from unittest import mock
 
 from tests._fs import assert_mode
-from tests._load import ROOT, load, sidereus
+from tests._load import ROOT, load, chouette
 
 load()
-OC = sidereus("pl_outcome")
-EV = sidereus("harness_evidence")
-TR = sidereus("harness_trail")
+OC = chouette("pl_outcome")
+EV = chouette("harness_evidence")
+TR = chouette("harness_trail")
 _spec = importlib.util.spec_from_file_location("pl_report_t", os.path.join(ROOT, "scripts", "pl_report.py"))
 R = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(R)

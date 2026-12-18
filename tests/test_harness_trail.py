@@ -1,10 +1,10 @@
-"""Harness «Red→Green»/«Pass stability» trail (sidereus/harness_trail.py). `_git` and `_now` are patched; no real git runs."""
+"""Harness «Red→Green»/«Pass stability» trail (chouette/harness_trail.py). `_git` and `_now` are patched; no real git runs."""
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-TR = sidereus("harness_trail")
+TR = chouette("harness_trail")
 HEAD = "f" * 40
 
 

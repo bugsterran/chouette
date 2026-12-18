@@ -1,4 +1,4 @@
-"""«Preferences» server prefs (sidereus/prefs.py + GET /api/prefs, POST /api/prefs/set).
+"""«Preferences» server prefs (chouette/prefs.py + GET /api/prefs, POST /api/prefs/set).
 
 ⚠prefs.CONFIG_PATH points at a temp dir in every test — the live config.local.json is never read or written.
 """
@@ -12,14 +12,14 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post, HOST, PORT, EVIL
 
 cs = load()
-P = sidereus("prefs")
-CC = sidereus("cc_settings")
+P = chouette("prefs")
+CC = chouette("cc_settings")
 ORIGIN = "http://127.0.0.1:%d" % PORT
-_ENV_CLEAR = {"MAILBOX_VIEWER_ME": "", "MAILBOX_VIEWER_ROOM": "", "SIDEREUS_PORT": ""}
+_ENV_CLEAR = {"MAILBOX_VIEWER_ME": "", "MAILBOX_VIEWER_ROOM": "", "CHOUETTE_PORT": ""}
 
 
 def get(path):
@@ -37,7 +37,7 @@ def get(path):
 
 class Prefs(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-prefs-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-prefs-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.path = os.path.join(self.tmp, "config.local.json")
         # ⚠cc_settings paths too: GET /api/prefs also reads settings.json
@@ -63,7 +63,7 @@ class Prefs(unittest.TestCase):
         self.assertEqual(self._file()["port"], 9123)
         self.assertEqual(post("/api/prefs/set", {"key": "port", "value": 9200}, origin=EVIL)[0], 403)
         self.assertEqual(self._file()["port"], 9123)
-        with mock.patch.dict(os.environ, {"SIDEREUS_PORT": "9300"}):
+        with mock.patch.dict(os.environ, {"CHOUETTE_PORT": "9300"}):
             self.assertEqual(get("/api/prefs")[1]["keys"]["port"]["src"], "env")
             self.assertEqual(post("/api/prefs/set", {"key": "port", "value": 9200}, origin=ORIGIN)[0], 400)
 

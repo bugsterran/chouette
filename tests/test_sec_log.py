@@ -1,4 +1,4 @@
-"""Security log (sidereus/sec_checks.py log_*, scripts/arch_checks.py --log-review / --log-show / --mark): status
+"""Security log (chouette/sec_checks.py log_*, scripts/arch_checks.py --log-review / --log-show / --mark): status
 computed on read, scan/review isolation, caps, metadata only."""
 import io
 import json
@@ -10,13 +10,13 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 from tests._i18n_js import i18n_prelude
-from tests._load import js_fn, sidereus
+from tests._load import js_fn, chouette
 from tests._node import node_e
 from tests.test_archchecks import C1, Tmp, cli
 
-AC = sidereus("arch_checks")
-AV = sidereus("arch_verify")
-SC = sidereus("sec_checks")
+AC = chouette("arch_checks")
+AV = chouette("arch_verify")
+SC = chouette("sec_checks")
 C2, C3 = "b" * 40, "c" * 40
 SECRET = "AKIAREALLOOKING7Q2Z9XK"
 

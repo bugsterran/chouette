@@ -1,9 +1,9 @@
 """Structure code filter — tests=0 (source) · 1 (all) · only (tests only), 2026-09-25."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-SC = sidereus("structure_scan")
+SC = chouette("structure_scan")
 
 ITEMS = [("pkg/core.py", b"def f():\n    return 1\n"),
          ("tests/test_core.py", b"def test_f():\n    assert 1\n"),
@@ -18,8 +18,8 @@ class TModeTest(unittest.TestCase):
 
     def test_old_keys_unchanged(self):
         # 0/1 must format and hash like the old bool — existing disk/memory cache keys stay valid
-        self.assertEqual(sidereus("structure_cache")._struct_fc_key("/r", True), "fc|/r|1")
-        self.assertEqual(sidereus("structure_cache")._struct_fc_key("/r", False), "fc|/r|0")
+        self.assertEqual(chouette("structure_cache")._struct_fc_key("/r", True), "fc|/r|1")
+        self.assertEqual(chouette("structure_cache")._struct_fc_key("/r", False), "fc|/r|0")
         self.assertEqual(hash(("r", SC._struct_tmode(True))), hash(("r", True)))
 
     def _files(self, mode):

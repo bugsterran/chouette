@@ -5,9 +5,9 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline_scan")      # segment scan/caches live here since the 2026-09-24 split
+tl = chouette("timeline_scan")      # segment scan/caches live here since the 2026-09-24 split
 
 
 def _line(i, typ="assistant"):

@@ -15,7 +15,7 @@ Rules:
   heartbeat is fresh. ⚠Liveness is the lock file mtime, not os.kill — os.kill(pid, 0) terminates on Windows.
 - ⚠Exit 2 only for new mail or the lifetime renewal; any error -> exit 0 (an exit-2 loop would wake the
   session every turn). Every turn end starts a new waiter, so a renewal re-arms the watch.
-- Metadata only (from · room · count); bodies only for Sidereus relays, exactly as mailbox_stop.py.
+- Metadata only (from · room · count); bodies only for Chouette relays, exactly as mailbox_stop.py.
 """
 import json
 import os

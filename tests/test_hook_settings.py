@@ -5,11 +5,11 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-gm = sidereus("plat_gemini")
-warn = sidereus("warn")
+ext = chouette("ext")
+gm = chouette("plat_gemini")
+warn = chouette("warn")
 
 NOW = 1790000000.0
 

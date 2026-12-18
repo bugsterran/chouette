@@ -15,9 +15,9 @@ function archDmBody(name, repo, home, verb, cx, o, lang){   // verb = archReqOf(
       // ⚠A Claude recipient in another repo tagged every dispatch [pl:-] and no run was recorded: name the tag.
       : '\nTag each stage dispatch description with [pl:' + name + '/<stage title>] (not [pl:-]); a stage you run yourself: Bash description with the same tag.');   // ⚠Codex ended its turn after each stage and waited for a new prompt
 }
-// Chouette repo: the server's `sidereus` field, else the project whose pipeline list holds arch-map (48 PLS, if loaded).
+// Chouette repo: the server's `chouette` field, else the project whose pipeline list holds arch-map (48 PLS, if loaded).
 function archHome(d){
-  if(d && d.sidereus) return String(d.sidereus);
+  if(d && d.chouette) return String(d.chouette);
   const D = (typeof PLS !== 'undefined' && PLS && PLS.data) || {};
   return Object.keys(D).find(k => D[k] && D[k].ok && (D[k].pipelines || []).some(q => q && q.name === ARCH_PL)) || '';
 }
@@ -32,7 +32,7 @@ function archCands(home, sess, p){
       id: x.mbox || '', login: mboxIn(x), dir: archBase(x.cwd), g: g(x), i }))
     .sort((a, b) => a.g - b.g || (b.login ? 1 : 0) - (a.login ? 1 : 0) || a.i - b.i);
 }
-// Pure: no-home reason plus what to do; ⚠a pipx/uv install has no repo holding the pipeline and its scripts (arch_map.SIDEREUS_ROOT = '').
+// Pure: no-home reason plus what to do; ⚠a pipx/uv install has no repo holding the pipeline and its scripts (arch_map.CHOUETTE_ROOT = '').
 function archNoHome(){ return T('The Chouette repository location is unknown') + ' — ' + T('this needs Chouette run from a git clone; the installed package cannot run this pipeline'); }
 // Why «Confirm — send» is disabled ('' = enabled).
 function archWhyOff(home, cands, cur){
@@ -80,7 +80,7 @@ function archSentPh(p){
   return q.act ? 'run' : 'sent';
 }
 function archEl(q, now){ return ago(Math.max(0, Math.floor((now - q.at) / 1000))); }
-// Server-side run in progress for p (state `archRun`, sidereus/arch_track.runs; ARCHRUN in 00-core): survives reload, ends with the run.
+// Server-side run in progress for p (state `archRun`, chouette/arch_track.runs; ARCHRUN in 00-core): survives reload, ends with the run.
 // pl: pipeline name (default arch-map); security-checks = state `secRun` (SECRUN, 84l ARCH_SEC_PL). ⚠typeof: tests define ARCHRUN only.
 function archRunOf(p, pl){ const M = !pl || pl === ARCH_PL ? ARCHRUN : pl === 'security-checks' && typeof SECRUN !== 'undefined' ? SECRUN : null;
   const r = p && M && M[p]; return r && typeof r === 'object' && r.stage ? r : null; }
@@ -178,7 +178,7 @@ async function archSend(){
     const j = await postJSON('/api/dm', { to: cur.id, body: archDmBody(ARCH_PL, q.p, home, archReqOf(d).vb, !!cur.sh, null, LANG), relay: true, sid: cur.sid, thread: 'pipeline:' + ARCH_PL,
       plreq: { kind: 'req', pipeline: ARCH_PL, repo: q.p } });   // server records who received it (state `plReq`)
     if(!j || !j.ok) throw new Error((j && (j.error || j.err)) || '?');   // ⚠ok first: nothing went out, remember nothing
-    const m = plMem(); m[cur.sid] = { name: ARCH_PL, at: Date.now() }; lsSetJson('sidereus.plrun', m);   // same lighting memo as 48b plRunSend
+    const m = plMem(); m[cur.sid] = { name: ARCH_PL, at: Date.now() }; lsSetJson('chouette.plrun', m);   // same lighting memo as 48b plRunSend
     if(ARCH.done && ARCH.done.p === q.p) ARCH.done = null;   // a new request replaces the last «ready» mark
     ARCH.req = null; ARCH.msg = ''; ARCH.sent = { p: q.p, sid: cur.sid, id: cur.id, at: Date.now(), ph: 'sent',
       base: d && d.ok && !d.empty ? String(d.commit || '') : '' };   // base: a map with another commit means done

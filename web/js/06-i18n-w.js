@@ -4,7 +4,7 @@ const PLG_NAMES = { en: {
   '설계': 'Design', '구현': 'Implement', '검증': 'Verify', '리뷰': 'Review', '재검증': 'Re-verify', '최종 검증': 'Re-verify', '재현': 'Reproduce',
   '원인': 'Root cause', '수정': 'Fix', '회귀': 'Regression', '트리아지': 'Triage', '라이브 검증': 'Live verify', '탐색': 'Explore',
   'AI 설정 점검': 'AI config review', '프롬프트 검증': 'Prompt check',
-  // «Stage catalog» titles (sidereus/stage_catalog.json title.en) and former palette titles still found in saved pipelines
+  // «Stage catalog» titles (chouette/stage_catalog.json title.en) and former palette titles still found in saved pipelines
   '코드 지도': 'Code map', '린트·정적 분석': 'Lint + static analysis', '단위 테스트': 'Unit tests', '비밀 스캔': 'Secret scan',
   '의존성 감사': 'Dependency audit', 'API 계약 비교': 'API contract diff', '레거시 동등성': 'Legacy parity',
   '요구 정리': 'Requirements', '코드 탐색': 'Code explore', '테스트 작성': 'Write tests', '마이그레이션': 'Migration', '문서화': 'Docs',
@@ -20,7 +20,7 @@ const PLG_NAMES = { en: {
   '스파이크': 'Spike + prototype', '유사 도구 조사': 'Reference survey', '개선': 'Improve', '성능 개선': 'Optimize', '코드 정리': 'Cleanup',
   '읽기 계획': 'Reading plan', '모듈 그리기': 'Draw modules', '흐름 그리기': 'Draw flows', '준비': 'Prepare', '개요 그리기': 'Draw overview', '개요 검증': 'Verify overview', '점검 계획': 'Check plan', '점검': 'Check', '업데이트': 'Update',
   '검사 실행': 'Run checks', '보안 검사': 'Security checks', '화면 확인': 'Screen check', '수용 확인': 'Acceptance check',
-  // «Standard templates» stages (sidereus/pipeline_std.py STD)
+  // «Standard templates» stages (chouette/pipeline_std.py STD)
   '실패 테스트': 'Failing test', '기준선': 'Baseline', '계획': 'Plan', '리팩토링': 'Refactor', '측정': 'Measure', '병목 분석': 'Bottleneck analysis',
   '최적화': 'Optimise', '동등성 검증': 'Equivalence check', '재측정': 'Re-measure', '영향 평가': 'Impact assessment', '패치': 'Patch',
   '보안·회귀 테스트': 'Security · regression tests', '보안 리뷰': 'Security review', '배포 확인': 'Deploy check', '조사': 'Investigate',
@@ -35,7 +35,7 @@ const PLG_NAMES = { en: {
   'CHANGELOG 정리': 'CHANGELOG', '배포': 'Publish', '재검사': 'Re-check', '위협 모델 리뷰': 'Threat model review', '태그': 'Tag',
 } };
 PLG_NAMES.ko = {};   // Korean = the saved title itself
-// «Standard templates» card titles (sidereus/pipeline_std.py STD), same lookup rule (48e plgTplShow).
+// «Standard templates» card titles (chouette/pipeline_std.py STD), same lookup rule (48e plgTplShow).
 const PLG_TPL_NAMES = { en: {
   '버그 수정': 'Bug fix', '새 기능': 'New feature', '리팩토링': 'Refactoring', '성능 개선': 'Performance', '보안 수정': 'Security fix',
   '의존성 업그레이드': 'Dependency upgrade', '장애 대응': 'Incident response', '리뷰만': 'Review only',

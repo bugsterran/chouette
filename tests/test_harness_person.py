@@ -1,4 +1,4 @@
-"""Harness «Found by a person first» (sidereus/harness_person.py): catch=person pipelines, run windows, tests/ filter,
+"""Harness «Found by a person first» (chouette/harness_person.py): catch=person pipelines, run windows, tests/ filter,
 git budget and cache. Temp project + ledger dir; `_git`, `_now` and `pl_outcome.OC_EVAL_DIR` are patched."""
 import json
 import os
@@ -6,11 +6,11 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-HPS = sidereus("harness_person")
-OC = sidereus("pl_outcome")
+HPS = chouette("harness_person")
+OC = chouette("pl_outcome")
 
 
 def _w(p, body):
@@ -25,7 +25,7 @@ def _log_text(rows):
 
 class HarnessPersonTest(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-hps-"))
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-hps-"))
         self.proj = os.path.join(t, "proj")
         pd = os.path.join(self.proj, ".claude", "pipelines")
         _w(os.path.join(pd, "fix-a.json"), {"v": 1, "name": "fix-a", "catch": "person"})
@@ -114,7 +114,7 @@ class HarnessPersonTest(unittest.TestCase):
 
     def test_r4_non_test_names_absent_from_json(self):
         self._ledger([{"name": "fix-a", "t0": 1000, "end": 2000}])
-        self.log = [("a" * 40, 1500, ["sidereus/private_mod.py", "tests/test_ok.py", "README.md"])]
+        self.log = [("a" * 40, 1500, ["chouette/private_mod.py", "tests/test_ok.py", "README.md"])]
         s = json.dumps(HPS.person(self.proj))
         self.assertIn("tests/test_ok.py", s)
         self.assertNotIn("private_mod", s)
@@ -139,7 +139,7 @@ class HarnessPersonTest(unittest.TestCase):
 
     def test_join_does_not_mutate_trail_cache(self):
         """harness_plat._results copies the report: the harness_trail cache entry keeps its counts."""
-        TR, HP = sidereus("harness_trail"), sidereus("harness_plat")
+        TR, HP = chouette("harness_trail"), chouette("harness_plat")
         saved = (HP.harness_evidence.scan, HP.harness_flow.guards, HP.sec_runtime.view, TR._git, TR._now)
         rows = [{"kind": "check", "ts": 100.0, "mode": "fast", "rc": 1, "head": "abcd", "steps": [{"name": "t", "rc": 1}]},
                 {"kind": "check", "ts": 200.0, "mode": "fast", "rc": 0, "head": "abcd", "steps": [{"name": "t", "rc": 0}]}]

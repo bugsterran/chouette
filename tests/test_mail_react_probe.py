@@ -116,7 +116,7 @@ class MailReactProbeTest(unittest.TestCase):
         self.assertIn("nothing written", out.getvalue())
         self.assertFalse(os.path.exists(self.bus))
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(P.main(["--to", "tgt-codex", "--from", "Sidereus", "--dry-run"], store=self.d), 2)
+            self.assertEqual(P.main(["--to", "tgt-codex", "--from", "Chouette", "--dry-run"], store=self.d), 2)
 
 
 if __name__ == "__main__":

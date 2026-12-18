@@ -1,4 +1,4 @@
-"""Settings «기능» (sidereus/features.py listing/check_toggles + /api/prefs) and its web toggle logic (90c-features.js).
+"""Settings «기능» (chouette/features.py listing/check_toggles + /api/prefs) and its web toggle logic (90c-features.js).
 
 ⚠Manifests, config path and settings.json are patched to temp values — never the live files.
 """
@@ -10,23 +10,23 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus, js_fn
+from tests._load import load, chouette, js_fn
 from tests.test_prefs import get, ORIGIN, _ENV_CLEAR
 from tests.test_routes_post import post, EVIL
 from tests.test_features import _m
 from tests._node import node_e
 
 cs = load()
-F = sidereus("features")
-P = sidereus("prefs")
-CC = sidereus("cc_settings")
+F = chouette("features")
+P = chouette("prefs")
+CC = chouette("cc_settings")
 
 
 class FeaturePrefs(unittest.TestCase):
     def setUp(self):
         man = {"retro": _m("retro", deps=["hist", "failures"]), "hist": _m("hist")}
         man["retro"]["title"] = "돌아보기"
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-fprefs-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-fprefs-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.path = os.path.join(self.tmp, "config.local.json")
         for p in (mock.patch.object(F, "_MANIFESTS", man), mock.patch.object(F, "_TOGGLES", {}),

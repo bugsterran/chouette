@@ -4,7 +4,7 @@
   "title": "OSV 판정 — 기능 사용 규칙 작성",
   "builtin": true,
   "use": "Write usage rules for osv-scanner ids still judged «none» on a target repo, so the next scan can say Invalidated.",
-  "rules": "The target repo path is given in the request text (--repo). Do not edit, commit, checkout, install or run anything in the target repo; reading its files is allowed. Every write goes through `/usr/bin/python3 scripts/osv_rules.py --append` from the Sidereus repository (this pipeline's repo), which validates and atomically writes ${MAILBOX_DIR:-~/.mailbox-mcp}/arch/osv-rules.json. Never hand-edit that file or any other rule file. Rule JSON: {\"name\",\"ids\":[...],\"any\":[fixed strings, 3-80 printable ASCII, at most 20],\"globs\":[basename fnmatch, at most 12],\"src\":\"https://...\",\"at\":\"YYYY-MM-DD\"}; patterns are fixed strings, never regexes, and any hit means the vulnerable feature is used. Metadata only: never paste code lines, matched text or advisory bodies into the report or the mailbox; ids, package names, pattern strings and URLs are fine.",
+  "rules": "The target repo path is given in the request text (--repo). Do not edit, commit, checkout, install or run anything in the target repo; reading its files is allowed. Every write goes through `/usr/bin/python3 scripts/osv_rules.py --append` from the Chouette repository (this pipeline's repo), which validates and atomically writes ${MAILBOX_DIR:-~/.mailbox-mcp}/arch/osv-rules.json. Never hand-edit that file or any other rule file. Rule JSON: {\"name\",\"ids\":[...],\"any\":[fixed strings, 3-80 printable ASCII, at most 20],\"globs\":[basename fnmatch, at most 12],\"src\":\"https://...\",\"at\":\"YYYY-MM-DD\"}; patterns are fixed strings, never regexes, and any hit means the vulnerable feature is used. Metadata only: never paste code lines, matched text or advisory bodies into the report or the mailbox; ids, package names, pattern strings and URLs are fine.",
   "defaults": { "model": "inherit", "retry": 0 },
   "stages": [
     {
@@ -12,7 +12,7 @@
       "agent": "general-purpose",
       "model": "sonnet",
       "effort": "low",
-      "task": "Run `/usr/bin/python3 scripts/osv_rules.py --unjudged --repo <repo>` once from the Sidereus repository. Report the listed ids and packages only. If it lists nothing, report `nothing to judge` and stop: the orchestrator skips the remaining stage. If it fails, report the error line; never treat a failure as an empty list. Change nothing.",
+      "task": "Run `/usr/bin/python3 scripts/osv_rules.py --unjudged --repo <repo>` once from the Chouette repository. Report the listed ids and packages only. If it lists nothing, report `nothing to judge` and stop: the orchestrator skips the remaining stage. If it fails, report the error line; never treat a failure as an empty list. Change nothing.",
       "ui": { "x": 44, "y": 24 }
     },
     {

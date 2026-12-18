@@ -18,13 +18,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "plugin")
 MARKET = os.path.join(ROOT, ".claude-plugin", "marketplace.json")
 
-NAME = "sidereus"   # plugin + marketplace name (public)
-MCP_NAME = "sidereus"   # tools are mcp__sidereus__* in configs and hooks
+NAME = "chouette"   # plugin + marketplace name (public)
+MCP_NAME = "chouette"   # tools are mcp__chouette__* in configs and hooks
 VERSION = "0.9.14"
 AUTHOR = "bugsterran"
-DESC = ("Sidereus for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, "
-        "pipeline stage marks and hand-offs, and the Sidereus MCP server (one write tool: To-do labels). "
-        "Needs the local Sidereus viewer.")
+DESC = ("Chouette for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, "
+        "pipeline stage marks and hand-offs, and the Chouette MCP server (one write tool: To-do labels). "
+        "Needs the local Chouette viewer.")
 
 # Hand-written second plugin (plugins/orbit/): listed in the marketplace only, never copied by this build.
 FA_ENTRY = {"name": "orbit", "source": "./plugins/orbit",
@@ -32,15 +32,15 @@ FA_ENTRY = {"name": "orbit", "source": "./plugins/orbit",
                            "or swaps credentials."}
 
 # Repo file -> same relative path inside plugin/. mailbox_config.py sits at the plugin root because
-# hooks/invite_notice.py and mcp/sidereus_mcp.py import it from their parent folder.
-COPY = ("LICENSE", "mailbox_config.py", "mcp/sidereus_mcp.py",
+# hooks/invite_notice.py and mcp/chouette_mcp.py import it from their parent folder.
+COPY = ("LICENSE", "mailbox_config.py", "mcp/chouette_mcp.py",
         "hooks/invite_notice.py", "hooks/mailbox_stop.py", "hooks/mailbox_wake.py", "hooks/mail_wait.py",
         "hooks/pipelines_brief.py",
         "hooks/file_peers_notice.py", "hooks/pl_mark.py", "hooks/pl_flow.py", "hooks/pl_guard.py",
         "hooks/perm_mark.py", "hooks/compact_mark.py", "hooks/ev_hook.py", "hooks/now_mark.py",
         "hooks/pyrun.sh")
 
-# Source of the hook set: `sidereus_cli.py setup-claude` prints plugin/hooks/hooks.json with the clone's real paths.
+# Source of the hook set: `chouette_cli.py setup-claude` prints plugin/hooks/hooks.json with the clone's real paths.
 # (event, matcher or None, script, timeout s)
 HOOKS = (("SessionStart", None, "invite_notice.py", 10),
          ("SessionStart", None, "pipelines_brief.py", 5),
@@ -111,12 +111,12 @@ def expected():
         "author": {"name": AUTHOR}, "license": _license_id()})
     out["plugin/hooks/hooks.json"] = _json(hooks_json())
     # ⚠MCP stdio is spawned with no shell, so pyrun.sh cannot pick the Python here; on Windows `python3` is the Store
-    # alias (exit 49) and the user sets SIDEREUS_PYTHON=py. `${VAR:-default}` verified on Claude Code 2.1.302.
+    # alias (exit 49) and the user sets CHOUETTE_PYTHON=py. `${VAR:-default}` verified on Claude Code 2.1.302.
     out["plugin/.mcp.json"] = _json({"mcpServers": {MCP_NAME: {
-        "command": "${SIDEREUS_PYTHON:-python3}", "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/sidereus_mcp.py"]}}})
+        "command": "${CHOUETTE_PYTHON:-python3}", "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/chouette_mcp.py"]}}})
     out[".claude-plugin/marketplace.json"] = _json({
         "name": NAME, "owner": {"name": AUTHOR},
-        "metadata": {"description": "Sidereus: local session control viewer for Claude Code."},
+        "metadata": {"description": "Chouette: local session control viewer for Claude Code."},
         "plugins": [{"name": NAME, "source": "./plugin", "description": DESC}, FA_ENTRY]})
     return out
 

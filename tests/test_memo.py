@@ -1,15 +1,15 @@
-"""sidereus.memo.BoundedMemo: LRU order, cap, stamp check, dict compatibility, thread safety."""
+"""chouette.memo.BoundedMemo: LRU order, cap, stamp check, dict compatibility, thread safety."""
 import os
 import tempfile
 import threading
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-M = sidereus("memo")
-T = sidereus("transcript")
+M = chouette("memo")
+T = chouette("transcript")
 
 
 class BoundedMemoTest(unittest.TestCase):
@@ -72,7 +72,7 @@ class BoundedMemoTest(unittest.TestCase):
 
 class TailBytesTest(unittest.TestCase):
     def test_tail_bytes(self):
-        fd, p = tempfile.mkstemp(prefix="sidereus-memo-")
+        fd, p = tempfile.mkstemp(prefix="chouette-memo-")
         os.write(fd, b"0123456789")
         os.close(fd)
         try:

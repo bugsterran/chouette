@@ -4,14 +4,14 @@
 // ★Docked right of the Gantt only while the track keeps TLG_RAIL_TRACK_MIN px (the old 400px rail left ~386px at 1100 and hid bar labels);
 // otherwise it folds to a 22px «Changes N» tab whose click opens an overlay. No diff body, commit list or pickers here.
 const TLG_RAIL_TRACK_MIN = 700, TLG_RAIL_WMIN = 240, TLG_RAIL_WMAX = 480, TLG_RAIL_WDEF = 280, TLG_RAIL_FMAX = 12;
-// Prefs: sidereus.tlgRail ('0' = closed, default open) · sidereus.tlgRailW. ⚠The old rail's tlgit/tlgw/tlgUntr are never read.
-let tlgRailOn = lsGet('sidereus.tlgRail', '1') !== '0';
-let tlgRailW = (v => v >= TLG_RAIL_WMIN && v <= TLG_RAIL_WMAX ? Math.round(v) : TLG_RAIL_WDEF)(+lsGet('sidereus.tlgRailW', TLG_RAIL_WDEF) || 0);
+// Prefs: chouette.tlgRail ('0' = closed, default open) · chouette.tlgRailW. ⚠The old rail's tlgit/tlgw/tlgUntr are never read.
+let tlgRailOn = lsGet('chouette.tlgRail', '1') !== '0';
+let tlgRailW = (v => v >= TLG_RAIL_WMIN && v <= TLG_RAIL_WMAX ? Math.round(v) : TLG_RAIL_WDEF)(+lsGet('chouette.tlgRailW', TLG_RAIL_WDEF) || 0);
 let tlgRailFit = true;    // last measured fold check (tlgRailFitNow); paintTl rebuilds with it, the ResizeObserver corrects it
 let tlgRailOv = false;    // folded overlay open — survives repaints, never saved
 let tlgRailHk = '';       // hovered session key (tlgRailHi)
-// Folded group keys (sidereus.tlgRailFold, JSON array); a folded group keeps its header and file count only.
-let tlgRailFold = (a => Array.isArray(a) ? a.filter(k => typeof k === 'string').slice(-100) : [])(lsJson('sidereus.tlgRailFold', []));
+// Folded group keys (chouette.tlgRailFold, JSON array); a folded group keeps its header and file count only.
+let tlgRailFold = (a => Array.isArray(a) ? a.filter(k => typeof k === 'string').slice(-100) : [])(lsJson('chouette.tlgRailFold', []));
 let tlgRailRO = null;
 // feedW - name column - gap 12 - rail - gap 10 must leave the Gantt track TLG_RAIL_TRACK_MIN px.
 function tlgRailFits(feedW, nmW, railW){ return feedW - nmW - 12 - railW - 10 >= TLG_RAIL_TRACK_MIN; }
@@ -41,7 +41,7 @@ function tlgRailSess(){
   return out;
 }
 // Same groups from SESS-shaped rows (Overview: live sessions). ⚠Claude Code SESS rows carry plat 'cc' while its Gantt rows carry
-// none: 'cc' maps to '' so the key (and sidereus.tlgRailFold) matches tlgRailSess; rows sharing a key merge their sids.
+// none: 'cc' maps to '' so the key (and chouette.tlgRailFold) matches tlgRailSess; rows sharing a key merge their sids.
 function tlgRailSessOf(rows){
   const out = [], by = {};
   for(const x of (rows || [])){
@@ -204,7 +204,7 @@ function tlgRailAllFolded(ss){ const ks = tlgRailKeys(ss); return ks.length > 0 
 function tlgRailFoldSet(keys, on){
   keys.forEach(k => { const i = tlgRailFold.indexOf(k); if(on && i < 0) tlgRailFold.push(k); if(!on && i >= 0) tlgRailFold.splice(i, 1); });
   tlgRailFold = tlgRailFold.slice(-100);
-  lsSet('sidereus.tlgRailFold', JSON.stringify(tlgRailFold));
+  lsSet('chouette.tlgRailFold', JSON.stringify(tlgRailFold));
   const fa = document.getElementById('tlgrfa');
   if(fa) fa.textContent = tlgRailAllFolded() ? T('Expand all') : T('Collapse all');
 }
@@ -322,12 +322,12 @@ function tlgRailWatch(){
 // Tab: docks (and saves the pref) when it fits, else toggles the overlay. ⚠The overlay state is never saved.
 function tlgRailTab(){
   if(tlgRailOv){ tlgRailOv = false; tlgRailApply(); return; }
-  if(tlgRailFitNow(tlgRailFit)){ tlgRailOn = true; lsSet('sidereus.tlgRail', '1'); }
+  if(tlgRailFitNow(tlgRailFit)){ tlgRailOn = true; lsSet('chouette.tlgRail', '1'); }
   else tlgRailOv = true;
   tlgRailApply();
 }
 function tlgRailClose(){
-  if(tlgRailOn && tlgRailFit){ tlgRailOn = false; lsSet('sidereus.tlgRail', '0'); }
+  if(tlgRailOn && tlgRailFit){ tlgRailOn = false; lsSet('chouette.tlgRail', '0'); }
   tlgRailOv = false;
   tlgRailApply();
   const t = document.getElementById('tlgrt');
@@ -393,13 +393,13 @@ document.addEventListener('pointerdown', e => {
     tlgRailApply();
   }, () => {
     document.documentElement.classList.remove('tlgrdrag');
-    lsSet('sidereus.tlgRailW', String(tlgRailW));
+    lsSet('chouette.tlgRailW', String(tlgRailW));
   });
 });
 document.addEventListener('dblclick', e => {
   if(!(e.target.closest && e.target.closest('#tlgrgp'))) return;
   e.stopPropagation();
   tlgRailW = TLG_RAIL_WDEF;
-  lsDel('sidereus.tlgRailW');
+  lsDel('chouette.tlgRailW');
   tlgRailApply();
 });

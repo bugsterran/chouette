@@ -69,13 +69,13 @@ async function plBrLoad(path, fallback){
     plBrPaint(); return;
   }
   Object.assign(PLBR, { path: j.path, home: j.home, parent: j.parent, dirs: j.dirs, more: !!j.more, pick: !!j.pick });
-  lsSet('sidereus.plbrdir', j.path);
+  lsSet('chouette.plbrdir', j.path);
   plBrPaint();
   const i = document.querySelector('[data-plbrin]'); if(i) i.focus();
 }
 function plBrOpen(){
   PLBR = { path: '', home: '', parent: '', dirs: null, more: false, msg: '', busy: true, recent: [] };
-  plBrPaint(); plBrLoad(lsGet('sidereus.plbrdir', ''), true); plBrRecentLoad();   // parallel: the folder list never waits on it
+  plBrPaint(); plBrLoad(lsGet('chouette.plbrdir', ''), true); plBrRecentLoad();   // parallel: the folder list never waits on it
 }
 function plBrClose(){
   PLBR = null; plBrPaint();

@@ -9,12 +9,12 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-H = sidereus("history")
-us = sidereus("usage")
-pg = sidereus("plat_gemini")
+ext = chouette("ext")
+H = chouette("history")
+us = chouette("usage")
+pg = chouette("plat_gemini")
 
 
 class _Clock:

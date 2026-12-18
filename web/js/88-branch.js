@@ -105,7 +105,7 @@ function loadBr(force){
       if(mainView === 'br') paintBr(); });
 }
 // One-line reason — the server uses `err`, the old screen convention is `msg`, so check both
-// Known server `err` strings (sidereus/git.py) -> dictionary key, so T() shows the reworded text in both languages.
+// Known server `err` strings (chouette/git.py) -> dictionary key, so T() shows the reworded text in both languages.
 const BR_ERRS = {'not a git repo': 'Not a git repository', 'timeout': 'Timed out'};
 function brMsg(st, j){
   // Returns translated text (server msg filled by TV, never passed through T() again).
@@ -121,7 +121,7 @@ function brBarPaint(ps){
   // ⚠Skip while the picker is open: a poll repaint would replace its opener under the popover.
   if(popIsOpen('ppop')) return;
   const chips = ps.length
-    ? ppComboHtml({ k: 'br', label: T('Repository'), items: ps.map(p => ({ p: p, name: strShort(p) })), cur: brRepo, rkey: 'sidereus.brrecent', pick: brPickRepo })
+    ? ppComboHtml({ k: 'br', label: T('Repository'), items: ps.map(p => ({ p: p, name: strShort(p) })), cur: brRepo, rkey: 'chouette.brrecent', pick: brPickRepo })
     : '<b>' + esc(T('Repository')) + '</b><span class=strpnl>' + esc(T(STATE_IN ? 'None' : 'Loading…')) + '</span>';
   tbSet('br', brModeHtml() + '<span class="strps tbg">' + chips + (BR && BR.ok ? '<button class="brfc brpwb' + (brPw ? ' on' : '') + '" id=brpwb title="'
       + esc(T('Copy a command that makes another worktree and starts a separate session there (Chouette does not run it)')) + '">' + esc(T('＋ Parallel work')) + '</button>' : '') + '</span>'
@@ -284,7 +284,7 @@ function brWire(){
     if(t.closest('#brdb')) return brClose();
     const bt = t.closest('[data-bt]');
     if(bt) return brTreeSet(bt.dataset.bt);
-    if(t.closest('#brmg')){ brMerge = !brMerge; lsSet('sidereus.brmerge', brMerge ? '1' : '0');
+    if(t.closest('#brmg')){ brMerge = !brMerge; lsSet('chouette.brmerge', brMerge ? '1' : '0');
       brPanPaint(); return brTreeFocus('#brmg'); }
     const rm = t.closest('[data-wrm]');
     if(rm) return brCmdCopy(rm.dataset.wrm, null);
@@ -390,7 +390,7 @@ function brFile(i){
   const sha = d.j.sha;
   popOpen('/brdiff?repo=' + encodeURIComponent(d.repo) + '&sha=' + encodeURIComponent(sha)
           + '&path=' + encodeURIComponent(f.path) + '&add=' + (f.add || 0) + '&del=' + (f.del || 0) + (f.bin ? '&bin=1' : ''),
-          popName('sidereus_brdiff_', String(sha).slice(0, 12) + '_' + f.path), 1100, 800);
+          popName('chouette_brdiff_', String(sha).slice(0, 12) + '_' + f.path), 1100, 800);
 }
 // /brdiff popup body — header path · short sha · +/-, body = diffHtml of that one file.
 function brPopPaint(fd){
@@ -464,7 +464,7 @@ function brDetHtml(){
     + '<div class=hidnote>' + esc(T('Changed files')) + ' ' + (j.nfiles > fs.length ? fs.length + '/' + j.nfiles : fs.length)
     + ' · ' + esc(T('Click a file to see its diff in this commit · Esc to close')) + '</div>' + files;
 }
-// ── Commit -> Claude session link (server: sidereus/commit_link.py). Metadata only: sid · agent type · tokens · $ (estimate).
+// ── Commit -> Claude session link (server: chouette/commit_link.py). Metadata only: sid · agent type · tokens · $ (estimate).
 // Fetched after the graph paints (never blocks it); a cold server index answers busy -> retry a few times.
 let BRL = { repo: '', at: 0, st: '', m: {}, tries: 0 };
 function brLk(sha){ const m = BRL.repo === brRepo ? BRL.m : {}; return m[sha] || m[String(sha).slice(0, 7)] || null; }

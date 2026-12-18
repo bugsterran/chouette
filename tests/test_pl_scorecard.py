@@ -1,11 +1,11 @@
-"""sidereus/pl_scorecard.py: R1 per-check verdicts, R2 na outside m, R4 ids/verdicts/counts only. No live files, no git spawn."""
+"""chouette/pl_scorecard.py: R1 per-check verdicts, R2 na outside m, R4 ids/verdicts/counts only. No live files, no git spawn."""
 import json
 import os
 import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 BASE = ["LICENSE", "SECURITY.md", "package.json", "package-lock.json", ".github/dependabot.yml", "src/a.py"]
 SEC = ["python3 scripts/arch_checks.py --verify --last --category security"]
@@ -17,7 +17,7 @@ def _v(r):
 
 class Score(unittest.TestCase):
     def setUp(self):
-        self.m = sidereus("pl_scorecard")
+        self.m = chouette("pl_scorecard")
 
     def check(self, cid, files, gates, want):
         self.assertEqual(_v(self.m.score(files, gates))[cid], want, (cid, files, gates))
@@ -88,7 +88,7 @@ class Score(unittest.TestCase):
 
 class Scorecard(unittest.TestCase):
     def setUp(self):
-        self.m = sidereus("pl_scorecard")
+        self.m = chouette("pl_scorecard")
         self.proj = tempfile.mkdtemp(prefix="pl-sc-")
         d = os.path.join(self.proj, ".claude", "pipelines")
         os.makedirs(d)

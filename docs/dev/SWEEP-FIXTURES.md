@@ -19,13 +19,13 @@ python3 scripts/sweep_world.py append-ask --out <tmp>
 | `HOME` | `<tmp>/home` |
 | `CLAUDE_CONFIG_DIR` | `<tmp>/cc` |
 | `MAILBOX_DIR` | `<tmp>/data` |
-| `SIDEREUS_USER_HOME` | `<tmp>/home` (external CLI hook paths; see TRAPS «HOME override alone») |
-| `SIDEREUS_QUOTA_LOOKUP` | `0` (otherwise the sandbox calls the real usage API with the live keychain token) |
+| `CHOUETTE_USER_HOME` | `<tmp>/home` (external CLI hook paths; see TRAPS «HOME override alone») |
+| `CHOUETTE_QUOTA_LOOKUP` | `0` (otherwise the sandbox calls the real usage API with the live keychain token) |
 | port | a spare port (`--port`), never 8799 |
-| unset | `CODEX_HOME` `GEMINI_CLI_HOME` `COPILOT_HOME` `PI_CODING_AGENT_DIR` (they win over `SIDEREUS_USER_HOME`) |
+| unset | `CODEX_HOME` `GEMINI_CLI_HOME` `COPILOT_HOME` `PI_CODING_AGENT_DIR` (they win over `CHOUETTE_USER_HOME`) |
 
-`sidereus_cli.py start` opens no browser unless `--open` is passed.
-⚠Launch only with the printed `sidereus_cli.py start --port N` line (it passes `--no-open`); `chat_server.py --port N` run directly opens a visible browser tab unless `--no-open` is given.
+`chouette_cli.py start` opens no browser unless `--open` is passed.
+⚠Launch only with the printed `chouette_cli.py start --port N` line (it passes `--no-open`); `chat_server.py --port N` run directly opens a visible browser tab unless `--no-open` is given.
 
 ## Cases
 

@@ -24,7 +24,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Card fields are metadata only (tid · sid · sig · why · label · n · reset). Copied text never includes conversation content or the task description (adesc).
   - ⚠`/api/failures` · `/api/wreckage` stay (for attention and «Insights»). A stored `mbMainView='fail'` falls back to the timeline.
   - `POST /api/wreck/dismiss` · `/api/wreck/send` removed 09-24 — no screen called them (cards only copy). ⚠`wreck-dismissed.json` (7 entries) stays read-only and feeds the `wreckage()` filter.
-- ★**`state().attention` = ranking of sessions that need me** (2026-09-23 · `sidereus/attention.py`). Row `{sid,cwd,project,branch,score,why,since,sigs[{k,why,pts,since}]}`.
+- ★**`state().attention` = ranking of sessions that need me** (2026-09-23 · `chouette/attention.py`). Row `{sid,cwd,project,branch,score,why,since,sigs[{k,why,pts,since}]}`.
   - Score = top signal pts + 5 per signal kind · ties go to the older since. Table `ATT_PTS` (blocked 100 … bgdone 15). No quota signal (owner decision: nothing to do per session).
   - ⚠Several cards of one kind fold into **one signal** — unfolded, 29 unread done cards gave +145 and outranked an approval wait (100) (measured).
   - ⚠Card and tool failures attach only to the **single most recent session** of the cwd. Tool failures read `failures._FAIL_EV` via getattr only (30 s TTL).
@@ -56,7 +56,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Counts start at **first ingest** — days before rollout are empty (`from` = oldest day held). A restart no longer resets it.
   - ⚠A fail counts only on an **explicit false** `success`. Names, counts and durations only.
   - ⚠The load merges additively ⇒ `_otel_tday_load` re-checks `loaded` under the lock (save loop vs retro request would double-count).
-- **«Time spent» · «Cache rewrites» cards** (`_otel_tool_rank` `time`/`tms`/`fms`, `sidereus/otel_cache.py` `otel-cache.json`).
+- **«Time spent» · «Cache rewrites» cards** (`_otel_tool_rank` `time`/`tms`/`fms`, `chouette/otel_cache.py` `otel-cache.json`).
   - Tool rows gained a 5th field `failDurMs`; files written earlier hold 4-element rows ⇒ the load pads 0. ⚠Never drop non-5 rows (old days would vanish).
   - The cache split is a separate store; ⚠the token sum (`_tkn` → `_usage_add`, `_otel_src_add`, sparkline, quota) stays read + creation + input + output — do not subtract.
   - ⚠`_oc_add` runs with `_otel_lock` held ⇒ `otel_cache` uses only `_oc_lock` and must never take `_otel_lock` (deadlock).
@@ -121,7 +121,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
     ③`POST /api/health/dismiss` — also removes from `_warned`, so it is **not permanent silence.** (✕ rows removed 09-26 — strip click = dismiss all; see «Warning strip split into two layers» below.)
   ⚠A short TTL hides **live** problems of slow loops (`WK_RETRY_S=600` · `QUOTA_SLOW_S=300`).
   ⚠A stopped thread (`dead`) cannot be dismissed — it is not a past event but a current dead state.
-- **«Install Claude Code or add it to PATH» stayed 30 min after a CLI auto-update** (`sidereus/live_agents.py` `agent_view`, `warn.warn_resolved`).
+- **«Install Claude Code or add it to PATH» stayed 30 min after a CLI auto-update** (`chouette/live_agents.py` `agent_view`, `warn.warn_resolved`).
   The update swaps the binary for a moment, `agents-nobin` fires, and nothing cleared it when `claude agents` answered again.
   ⇒ the success path calls `warn_resolved("agents-nobin")`: drops the strip entry and `_warned`, no mute (a real miss shows at once). `tests/test_bin_nobin_log.py` `Recovers`.
   ⚠Use it only where the caller itself proves the condition is gone; TTL-only expiry stays the rule for slow loops.

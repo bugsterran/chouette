@@ -13,7 +13,7 @@ Object.assign(I18N.ko, {
   'unstable': '불안정',
   'Holdout': '홀드아웃',
   'No evaluation yet': '아직 평가 없음',
-  'Pipeline evaluation could not be read: {e}': '파이프라인 평가를 읽지 못했습니다: {e}',   // warn_once in sidereus/pl_eval_view.py
+  'Pipeline evaluation could not be read: {e}': '파이프라인 평가를 읽지 못했습니다: {e}',   // warn_once in chouette/pl_eval_view.py
   'red check needed': 'red 확인 필요',
   'Red check: the gate was run once on a deliberately broken copy and failed — proof it can catch a defect, not just pass': 'red 확인: 일부러 망가뜨린 사본에 게이트를 한 번 돌려 실패한 기록 — 통과만 하는 게 아니라 결함을 잡을 수 있다는 증거',
   'Catch: share of deliberately planted defects (seeds) that this stage gate caught': '잡음: 일부러 심은 결함(시드) 중 이 단계 게이트가 잡은 비율',
@@ -75,7 +75,7 @@ Object.assign(I18N.ko, {
   'of budget {b}': '예산 {b}',
   'Over budget': '예산 초과',
   'Over budget in {k} of {m} runs': '실행 {m}회 중 {k}회 예산 초과',
-  // «LLM judge» column (48i plEvalJudge, sidereus/pl_judge.py)
+  // «LLM judge» column (48i plEvalJudge, chouette/pl_judge.py)
   'LLM judge': 'LLM 판정',
   'LLM judge: an AI stage answered the rubric twice (file order, then reversed). Score = items both passes marked yes; agreement = items both passes answered the same. Separate from gates and seeds; it never blocks a run': 'LLM 판정: AI 단계가 채점 기준을 두 번 답한 결과(파일 순서, 그다음 역순). 점수 = 두 번 모두 예라고 한 항목, 일치 = 두 번 같은 답을 한 항목. 게이트·시드와 별개이며 실행을 막지 않는다',
   'LLM score {a}/{n}': 'LLM 점수 {a}/{n}',

@@ -2,7 +2,7 @@
 // ⚠Metadata only: the list shows names, paths, sizes, counts; config text appears only after a row click (/api/tools/file).
 let TOOLS = null, toolsAt = 0, toolsBusy = false, TOOLF = null;   // TOOLF = {id, name, path, text|err} of the opened row
 // List order inside each kind group: 'default' (server order) or 'load' (Load ÷ (30-day uses + 1), see tvwSort).
-let TOOLSORT = typeof lsGet === 'function' && lsGet('sidereus.toolsSort', 'default') === 'load' ? 'load' : 'default';
+let TOOLSORT = typeof lsGet === 'function' && lsGet('chouette.toolsSort', 'default') === 'load' ? 'load' : 'default';
 const TOOL_KINDS = [['skill', 'Skills'], ['agent', 'Agents'], ['cmd', 'Commands'], ['mcp', 'MCP servers'], ['hook', 'Hooks']];
 const TOOL_SCOPE = { user: 'user', project: 'project', plugin: 'plugin' };   // shown through T(); an unknown scope is shown raw
 const TOOL_FLAG = { unused: 'unused', dup: 'duplicate', near: 'similar', shadow: 'overridden' };
@@ -73,7 +73,7 @@ function tvwSort(rows, mode){
 }
 function tvwSetSort(v){
   TOOLSORT = v === 'load' ? 'load' : 'default';
-  if(typeof lsSet === 'function') lsSet('sidereus.toolsSort', TOOLSORT);
+  if(typeof lsSet === 'function') lsSet('chouette.toolsSort', TOOLSORT);
   const fe = document.activeElement, had = !!(fe && fe.matches && fe.matches('[data-tvws]'));
   tlPaint();
   const s = had && document.querySelector && document.querySelector('.tvw [data-tvws]');

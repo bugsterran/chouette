@@ -1,4 +1,4 @@
-"""«Tools» Load column (sidereus/toolinv_load.py, re-exported by toolinv): R1 frontmatter-only Load, R2 hook Load from hook_load + loadPart,
+"""«Tools» Load column (chouette/toolinv_load.py, re-exported by toolinv): R1 frontmatter-only Load, R2 hook Load from hook_load + loadPart,
 R4 plugin_sums / load_total. Temp dirs only; toolinv's tool_uses/hook_load/scanning are patched (no live index, no clock)."""
 import json
 import os
@@ -6,19 +6,19 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_toolidx import NOW, _iso
 
 load()
-cx = sidereus("ctxsrc")
-tv = sidereus("toolinv")
-ti = sidereus("toolidx")
+cx = chouette("ctxsrc")
+tv = chouette("toolinv")
+ti = chouette("toolidx")
 MARK = "LOAD-MARKER-91c2"
 
 
 class ToolLoadTest(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-tvl-"))
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-tvl-"))
         self.home = os.path.join(t, "home", ".claude")
         self.cj = os.path.join(t, "home", ".claude.json")
         w = self._w
@@ -139,7 +139,7 @@ class ToolLoadTest(unittest.TestCase):
         ti.CLAUDE_PROJECTS = ti._TI_ROOT = proj
         ti.TI_CACHE, ti.TI_BG = os.path.join(self.tmp, "cache.json"), False
         ti.reset()
-        rg = sidereus("routes_get")
+        rg = chouette("routes_get")
         rsaved = (rg.scan_items, rg.tools_scanning)
         tv.tool_uses = lambda days: ti.tool_uses(days, now=NOW)
         tv.hook_load = lambda days: ti.hook_load(days, now=NOW)
@@ -164,7 +164,7 @@ class ToolLoadTest(unittest.TestCase):
         self.assertIsInstance(got["out"]["loadTotal"], int)
 
     def test_demo_tools_plugin_block(self):
-        code, d = sidereus("demo_tools")._demo_tools(1e9, "/api/tools", "")
+        code, d = chouette("demo_tools")._demo_tools(1e9, "/api/tools", "")
         self.assertEqual(code, 200)
         self.assertEqual([p["name"] for p in d["plugins"]], ["browser"])
         self.assertTrue(d["plugins"][0]["on"])
@@ -173,7 +173,7 @@ class ToolLoadTest(unittest.TestCase):
 
     def test_reexport_identity(self):
         # toolinv_load owns the Load helpers; toolinv re-exports the same objects (memo too, so a clear() reaches both)
-        tl = sidereus("toolinv_load")
+        tl = chouette("toolinv_load")
         for n in ("load_total", "plugin_sums", "_load_sum", "_parts", "md_load_bytes", "hook_keys", "agent_name",
                   "agent_desc", "_front", "_LOAD_MEMO", "AGENT_DESC_MAX", "_SHA_MAX"):
             self.assertIs(getattr(tv, n), getattr(tl, n), n)

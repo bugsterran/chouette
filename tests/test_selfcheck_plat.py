@@ -1,10 +1,10 @@
 """selfcheck compares only Claude rows against the official list; ext rows (gm/cx) are not ghosts."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ss = sidereus("sessions_health")
-W = sidereus("warn")
+ss = chouette("sessions_health")
+W = chouette("warn")
 
 GM = "e6003e15-0000-4000-8000-000000000000"
 CC = "cc11cc11-0000-4000-8000-000000000000"

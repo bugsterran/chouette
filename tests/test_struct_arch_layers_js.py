@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import js_fn, sidereus
+from tests._load import js_fn, chouette
 from tests._node import node_e
 from tests.test_struct_arch_js import run, MODS, EDGES
 from tests.test_structure_mermaid_js import PRE as MPRE, FNS as MFNS, ROUTER
@@ -54,7 +54,7 @@ class ArchLayers(unittest.TestCase):
     def test_layer_list_matches_schema(self):
         # drift: the page's band order covers exactly the schema's layers
         names = set(re.search(r"^const ARCH_LAYERS = \[(.*?)\];", L2, re.M).group(1).replace("'", "").replace(" ", "").split(","))
-        self.assertEqual(names, set(sidereus("arch_schema").LAYERS))
+        self.assertEqual(names, set(chouette("arch_schema").LAYERS))
 
     def test_r1_bands_ordered_by_layer(self):
         r = render(BANDED + "const bs = g.slist.filter(s => !g.sgs[s].parent);"

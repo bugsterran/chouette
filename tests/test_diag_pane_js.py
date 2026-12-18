@@ -16,7 +16,7 @@ DATA = {"ok": True,
                      {"event": "Stop", "matcher": "Bash", "src": "user", "name": "notify", "acct": "work", "cmd": "say hi"},
                      {"event": "Stop", "matcher": "", "src": "user", "name": "inl", "acct": "main", "cmd": "inline shell"},
                      {"event": "Stop", "matcher": "", "src": "user", "name": "dict", "acct": "main", "cmd": "Plugins"}],
-        "sidereus": {"Stop": ["mailbox_wake.py"], "PreToolUse": ["pl_flow.py"]},
+        "chouette": {"Stop": ["mailbox_wake.py"], "PreToolUse": ["pl_flow.py"]},
         "silent": [{"plugin": "sp", "version": "1.2", "event": "SessionStart", "cmd": "sp.sh", "verdict": "never fires", "unread": ["tool_name", "x<y"]}],
         "plugins": [{"name": "sp", "market": "m", "version": "1.2", "accts": ["main", "work"], "on": True, "known": True, "checked": True},
                     {"name": "raw", "market": "m", "version": "0.1", "accts": ["main"], "on": True, "known": False, "checked": True}],
@@ -84,7 +84,7 @@ class DiagPane(unittest.TestCase):
     def test_sections_r1_r4(self):
         h = self.r["pane"]
         self.assertIn("같은 이벤트의 훅", h)                        # R1
-        self.assertLess(h.index("mailbox_wake.py"), h.index("notify"))   # Sidereus chips before other hooks
+        self.assertLess(h.index("mailbox_wake.py"), h.index("notify"))   # Chouette chips before other hooks
         self.assertIn("work · Bash", h)
         self.assertNotIn("pl_flow.py", h)                         # event without overlap is not listed
         self.assertIn("CLAUDE.md 가 AGENTS.md 를 가립니다", h)        # R2

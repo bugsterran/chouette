@@ -47,9 +47,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ Positive signal only: the page posts `/api/act` on pointerdown/keydown/wheel (≤ 1 per 10 s, `web/js/08-ui-kit.js` `actPing`) and page loads (`STRUCT_PAGE_PATHS`) mark; no other request does.
   - ⚠Do not mark from request paths again. `/api/act` needs the viewer Origin. Throttle stays well under `STRUCT_WARM_IDLE_S` (30). Test: `tests/test_struct_act.py`.
 
-- **Idle warm-up cells run in a child process** (issue #19 · `structure._struct_warm_spawn`, `sidereus/structure_warm.py`).
+- **Idle warm-up cells run in a child process** (issue #19 · `structure._struct_warm_spawn`, `chouette/structure_warm.py`).
   - Cause: a warm scan's peak memory stayed in the viewer heap; the child returns it to the OS on exit and the screen reads its disk cache entry.
-  - ⇒ One `python -m sidereus.structure_warm <root> <tests>` per cell, `STRUCT_WARM_CHILD_TIMEOUT_S` = 180; fail/timeout = one `struct-warm-child` soft warning, retried after `STRUCT_WARM_CYCLE_S`; the screen still computes in-process.
+  - ⇒ One `python -m chouette.structure_warm <root> <tests>` per cell, `STRUCT_WARM_CHILD_TIMEOUT_S` = 180; fail/timeout = one `struct-warm-child` soft warning, retried after `STRUCT_WARM_CYCLE_S`; the screen still computes in-process.
   - ⚠Child stderr is DEVNULL: its own `warn_once` lines are lost — debug by running the module by hand. `_git_slot` is per process, so a child's git calls do not share the viewer's slots.
   - ⚠Tests must patch `_struct_warm_spawn` (or `subprocess.run`) before running `_struct_warm_loop`, or they spawn a real process (`tests/test_structure_warm_child.py`).
 
@@ -73,7 +73,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ Clamp the pill centre into `[w/2 + 2, L.w - w/2 - 2]`; a pill wider than the SVG is left-aligned at 2.
   - ⚠Don't centre a wide pill on the narrow badge without clamping, and don't widen the layout instead (R3 above `archFocusStrip`).
 
-- **Arch-map quality thresholds come from two maps only** (`sidereus/arch_quality.py` `QUAL_*`).
+- **Arch-map quality thresholds come from two maps only** (`chouette/arch_quality.py` `QUAL_*`).
   - Cause: a map can pass every evidence check and still say nothing — copied flows, labels that repeat the target name.
   - ★2026-10-20: Codex map FAIL (flow pair Jaccard 0.949, label-target 165/179 = 0.92, 1 duplicate entry); Claude map PASS (J 0.705, 1/355 = 0.003).
   - ⇒ Fail on label-target (>= 3 edges and >= 25%) and entry-dup; flow-overlap (J >= 0.80, flows with >= 3 pairs) only warns. Re-measure before moving a threshold.
@@ -113,13 +113,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Do not pin flow nodes in `ARCH.op` again — Clear / select '' would leave the tree node lit.
 - **Fix-request recipient: `repos` sessions are tier 1 «Uses this repo», never tier 0** (`84l` `archChkFixCands`).
   - Cause: `repos` lists every repo a session touched, so treating it as «This project» put unrelated sessions on top; excluding it left the button dead when no session ran in the repo.
-  - ⇒ Tiers 0 cwd/under/worktree · 1 `repos` · 2 other live cc sessions; the DM body names the target repo (`Target repository: <p>`); last pick per repo in `sidereus.ckfix`.
+  - ⇒ Tiers 0 cwd/under/worktree · 1 `repos` · 2 other live cc sessions; the DM body names the target repo (`Target repository: <p>`); last pick per repo in `chouette.ckfix`.
   - ⚠Never move `repos` into tier 0, and never start a session — live sessions only.
-- **Module «Files» list takes the path from the map, not the request** (`sidereus/arch_map.py` `files`).
+- **Module «Files» list takes the path from the map, not the request** (`chouette/arch_map.py` `files`).
   - Cause: a client-sent path or commit would let any request list any tree of an allowed repo, and a git pathspec turns `:`/`-`/glob text into magic.
   - ⇒ Only `path` + module `id` come in; the path is read from the newest re-validated map, checked by `_mod_prefix`, and matched in Python (`rel == p or rel.startswith(p + "/")`) against a cached `ls-tree`.
-  - ⚠Never pass the module path to git (no pathspec) — `sidereus` would also match `sidereus2/` with a bare `startswith`.
-- **map.json v2 rules switch on `v`** (`sidereus/arch_schema.py` `_groups_errors`/`_mod_v2_errors`).
+  - ⚠Never pass the module path to git (no pathspec) — `chouette` would also match `chouette2/` with a bare `startswith`.
+- **map.json v2 rules switch on `v`** (`chouette/arch_schema.py` `_groups_errors`/`_mod_v2_errors`).
   - Cause: v1 maps must stay valid byte-for-byte, so v2 keys (groups, layer, group, summary, owns) and kinds (entry/store, read/write/serve/event) count as unknown when `v` is 1.
   - ⇒ v2 checks live only in the v2 branch; `owner_of` takes read/write evidence from `from` and serve evidence from `to`.
   - ⚠entry/store modules own no repo files, so read/write starting at an entry, or serve ending at a store, can never pass the owner check — the schema now refuses them with a reason (read/write must start, serve must end, at a kind:module).
@@ -228,9 +228,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Evidence counts only inside the edge's owner module (`from`; `to` when `from` is external; plan.json globs, else `path`) — symbol-only matching passed 48/48 live.
   - ⚠Labels swap `" | < > # & \`` for look-alikes, never `#NN;` entities — the page's flowchart parser (81e) shows those raw.
   - ⚠`arch_map` copies `ARCH_DIR` by value: tests patch `arch_map.ARCH_DIR` and `arch_verify.ARCH_DIR` separately.
-  - ⚠`arch_track` (runs) holds its own `ARCH_DIR` copy too: a run test that patches only `arch_map.ARCH_DIR` reads the live store and can pass vacuously. It reads `SIDEREUS_ROOT`/`_REQ_SRC` as `arch_map.<name>` at call time — never from-import them.
+  - ⚠`arch_track` (runs) holds its own `ARCH_DIR` copy too: a run test that patches only `arch_map.ARCH_DIR` reads the live store and can pass vacuously. It reads `CHOUETTE_ROOT`/`_REQ_SRC` as `arch_map.<name>` at call time — never from-import them.
 - **Check runner: spawning and stored fields** (`arch_checks`, `scripts/arch_checks.py`).
-  - ⚠Chouette never runs a tool (rule 7): `sidereus/arch_checks.py` has no subprocess; only the pipeline runner spawns, in its own process group (killed whole on timeout).
+  - ⚠Chouette never runs a tool (rule 7): `chouette/arch_checks.py` has no subprocess; only the pipeline runner spawns, in its own process group (killed whole on timeout).
   - ⚠Only file / line / rule / severity (+ package) are stored — `checks_errors` refuses unknown keys and `load_checks` re-drops bad rules and `..` paths.
   - ⚠`--category security` is required: without it the runner and gate exit 1 (the lint category was removed; an old gate must not pass on nothing).
 - **Security checks: secrets and network** (`sec_checks`, `scripts/arch_checks.py --category security`).
@@ -257,7 +257,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ (`ast`, .py only, unparsable = no) class-body Assign/AnnAssign/def counts; an import `X as sym` in the evidence file checks `X` in `to` only when its module is a file of `to`; a symbol equal to an owned file's name/path is defined.
   - ⚠Shared by map edges and flow steps (`defined_or_alias`) — change it once. Negative tests: undefined attr, alias to a missing name, file not in `to`.
   - ★Java (a Spring Boot + Lombok repo, 2026-10-15): of undeclared call names used >= 3 times ~54% were record components, ~1.4% Lombok, the rest JDK calls. ⇒ `.java` files of `to`: a record component counts only if the evidence file names the record type (`ev`); `getX`/`isX`/`setX` need field `x` + @Getter/@Data/@Value (@Setter/@Data) on class or field; `builder` needs @Builder; Lombok too needs the evidence file to name the class, and `AccessLevel.NONE` turns the accessor off. ⚠Without the type-name check `list.size()` / `obj.getId()` / `WebClient.builder()` pass on any record / @Data / @Builder class.
-- **Any `sidereus/structure_lang_*.py` becomes a language plug-in** (2026-10-05, `structure_plug.plug_load`, filename glob).
+- **Any `chouette/structure_lang_*.py` becomes a language plug-in** (2026-10-05, `structure_plug.plug_load`, filename glob).
   - Cause: plug-ins are found by name, not by an import list, and imported while `structure_scan` is still loading.
   - ⇒ Name helper modules anything else; a plug-in imports only modules earlier than `structure_scan`. A failing one is skipped with a warning.
   - ⚠Never name a non-plug-in file `structure_lang_<x>.py`; it is executed at import and its exts join `STRUCT_EXTS`.
@@ -271,7 +271,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Do not add `enum`/`data`/`annotation` etc. as decl keywords — they are modifiers before `class`.
 - **A settings row that has no effect in the current state is disabled, not hidden** (2026-10-05, `web/js/90-settings.js` `cfgSet(..., dis)`).
   - Cause: «Also when this tab is visible» with session alerts off, and the target burn rate outside «Auto», were clickable and did nothing.
-  - ⇒ Pass the reason as `dis`: the row dims, its controls are disabled, the reason is the title. Internal-path rows (hook folder, port, compact history) live under the «Advanced» fold (`sidereus.cfgadv`).
+  - ⇒ Pass the reason as `dis`: the row dims, its controls are disabled, the reason is the title. Internal-path rows (hook folder, port, compact history) live under the «Advanced» fold (`chouette.cfgadv`).
   - ⚠Never drop the pref key when moving or relabelling a row — only layout and labels change.
 - ★**81h `mmdSeqSvg` object 4th arg is for the 84k arch flows only** (2026-10-02; 84k passes `{tag: 1, fit: 0.75}`).
   - Cause: the same renderer draws the markdown preview (81e); md preview output is pinned by tests.
@@ -292,14 +292,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Right after reconnect the structure tab did not switch to another session** (2026-09-25; `bootView` drew before the first `/api/state` (SESS=[]) and nothing redrew it afterwards). ⇒ `poll()` (95-poll.js:23) redraws the structure tab only when `strSessKey() !== strSessSig` (80-structure.js:248,249,419). ⚠Never redraw on every poll without the session-key comparison — open cells and scroll flicker.
 - ★**Structure tab `cat-file --batch` feeds stdin from a thread and is killed at the deadline (`STRUCT_GIT_TIMEOUT`×3)** (2026-09-25 review). Writing every sha before reading filled git's stdout pipe and the write blocked forever (★measured: 18k sha/738KB blocked · 3k passed) — it holds a git slot (cap 3), so 3 of them starve all viewer git. ⇒ A failed git step (slot wait, deadline) is not put in `_struct_blob_cache`; a result with a failed step is returned as `incomplete` for this response only and not written to the memory/disk «out» cache (in a quiet repo the key does not change, so incomplete history survived restarts). Test `tests/test_structure_git_batch.py`.
 - ★**«source / test» pair in the structure panel** (2026-09-23).
-  - `/api/structure/pair?path=&file=` → `structure_pair()` (`sidereus/structure.py`) · pure matcher `_struct_pair_match()` (`sidereus/structure_pairing.py`). Rules by strength: `mirror` (`src/main`↔`src/test`) · `dir` (same/child folder·`__tests__`) · `name` (`test_x`·`x_test`·`.test/.spec`·`FooTest(s)/IT`) · `ref` only when no name match exists (top 5 · dimmed on screen). `ref` is **real references only**: py = import statements + real calls like `sidereus("usage")` after `tokenize` strips strings and comments · java/kt = a used `import <FQCN>` or a same-package word use outside comments/strings · js/ts = resolved import/require paths (`./`·`@/`).
+  - `/api/structure/pair?path=&file=` → `structure_pair()` (`chouette/structure.py`) · pure matcher `_struct_pair_match()` (`chouette/structure_pairing.py`). Rules by strength: `mirror` (`src/main`↔`src/test`) · `dir` (same/child folder·`__tests__`) · `name` (`test_x`·`x_test`·`.test/.spec`·`FooTest(s)/IT`) · `ref` only when no name match exists (top 5 · dimmed on screen). `ref` is **real references only**: py = import statements + real calls like `chouette("usage")` after `tokenize` strips strings and comments · java/kt = a used `import <FQCN>` or a same-package word use outside comments/strings · js/ts = resolved import/require paths (`./`·`@/`).
   - ⚠Do not revert to loose `\bName\b`/quote matching — a `"usage"` inside a string was picked as a pair (`_struct_pair_targets`).
   - ★**ref order = use count** (2026-09-24). Cause: ordering only by via (import>package) put a config test (2 uses) at the top for a controller in a Spring repo.
-    - ⇒ `_struct_pair_targets(..., uses)` counts the names a reference binds (java class name · py import/alias·`S = sidereus("x")` · js import name) in the code minus import statements. Sort by `-uses` (ties keep the old order), then top 5. Screen «reference · import · N times».
+    - ⇒ `_struct_pair_targets(..., uses)` counts the names a reference binds (java class name · py import/alias·`S = chouette("x")` · js import name) in the code minus import statements. Sort by `-uses` (ties keep the old order), then top 5. Screen «reference · import · N times».
     - ⚠The count only orders; it does not decide pairing — a reference with 0 uses stays.
   - Screen: `.strpr` list under the function-cell panel (`strPairBox`) → click opens the split popup `.strsp` (main code left · test right, `strPop.pair`). Independent of the test toggle.
   - ⚠Path confinement is the same `_struct_src_root`·`_struct_src_rel` as `/api/structure/src` — never remove it. ⚠Current tree only (not past snapshots) · 400-line cap per column (`STRUCT_SRC_MAX_LINES`). ⚠`.go` is outside `STRUCT_EXTS`, so it has rules but never appears in the list.
-  - ★Measured: `sidereus/usage.py`→`tests/test_quota_who.py` (ref) · `…/src/main/…Controller.java`→`…/src/test/…ControllerTest.java` (mirror) · `x.ts`→`x.test.ts` (dir). A Spring repo's main java 1,146 = mirror 122 · name 113 · ref 690 · none 221; 10 sampled refs, 0 false positives (all really used in code — but they are «tests that use it», not «that class's dedicated test»). ref fallback = ~55ms per source (cap 1,500 tests).
+  - ★Measured: `chouette/usage.py`→`tests/test_quota_who.py` (ref) · `…/src/main/…Controller.java`→`…/src/test/…ControllerTest.java` (mirror) · `x.ts`→`x.test.ts` (dir). A Spring repo's main java 1,146 = mirror 122 · name 113 · ref 690 · none 221; 10 sampled refs, 0 false positives (all really used in code — but they are «tests that use it», not «that class's dedicated test»). ref fallback = ~55ms per source (cap 1,500 tests).
 - ★**The structure tab shows code and changes** (2026-09-22).
   - New API `/api/structure/src` (`structure_src()`). The point in time is read as-is from git `show <rev>:<file>` · tar/bak · current file, in that order; **if unavailable it says so: current file + `exact:false` + screen text** (never pretend). Cap 400 lines (★measured 588-line function) · disk cache only for immutable points (`kind="src"`).
   - ⛔**Never remove path confinement — without it this is arbitrary file read.** ① allow-list is `_struct_warm_targets()` only ② reject `..`·absolute paths·unknown extensions ③ final `realpath` check that it is inside the project (symlinks are caught here). ★Measured rejections: `../../etc/passwd` · `/etc/passwd` · `path=/etc` · `path=/Users/<user>/<workspace>`.
@@ -352,37 +352,37 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   ⇒ `backup/old-baks/*.bak-*` (37 plain files · 9/02~) joined the candidates and `_struct_spread()` picks 20 by **farthest-point sampling**. ★Result: churn 0 for 66.3% · max 8. Labelled ones (`bak-rooms-073308`) have no date in the name, so mtime is used.
   ⚠`old-baks` hold only `chat_server.py`, so `total` at that point is not the whole project — told apart by snap `partial`·`files` (threshold **90% of the current tree's file count**).
   ⚠Do not use «closest to evenly spaced target times» — targets in empty stretches collapse onto one point and duplicate, and filling gaps from the front ends up picking only the dense stretch. ⚠`_struct_label` adds the year when years differ (otherwise multi-year commits read jumbled, `9/25 → 5/24`).
-- ★**Drill-down (`full=1`) never folds `rest` into «Other N files»** (2026-10-05: inside sidereus the «Other 90 files» cell, 6272 lines, did nothing on click).
+- ★**Drill-down (`full=1`) never folds `rest` into «Other N files»** (2026-10-05: inside chouette the «Other 90 files» cell, 6272 lines, did nothing on click).
   - Cause: `strClick` drills only once (`strFull` already 1), and `_struct_rest` still folded past 40 files, so the cell had no deeper level.
-  - ⇒ `_struct_group` passes `len(tail)` as the rest cap when `maxf > STRUCT_MAX_FNS`. ★sidereus: 41 rest entries → 130, 9.5KB → 55KB per area (`tests/test_structure_rest.py`).
+  - ⇒ `_struct_group` passes `len(tail)` as the rest cap when `maxf > STRUCT_MAX_FNS`. ★chouette: 41 rest entries → 130, 9.5KB → 55KB per area (`tests/test_structure_rest.py`).
   - ⚠Keep the 40-file cap on the full screen — every area would carry every file.
-- ★**Drill-down list starts folded, inside the map** (2026-10-05: the open list's 3/5 share cut the map 499 → 188px; a folded card as its own row still cost 73px). ⇒ `.strpnC` is rendered inside `.strwrap` on the zoomed area's 20px header band (80-structure.js) — map 575/535/531px before and after at 900/1100/1440; «Show list» (`sidereus.strpnl`). ⚠The `:has(.strpnL)` split rule must skip `.strpnC`, or the folded panel still takes 3/5.
+- ★**Drill-down list starts folded, inside the map** (2026-10-05: the open list's 3/5 share cut the map 499 → 188px; a folded card as its own row still cost 73px). ⇒ `.strpnC` is rendered inside `.strwrap` on the zoomed area's 20px header band (80-structure.js) — map 575/535/531px before and after at 900/1100/1440; «Show list» (`chouette.strpnl`). ⚠The `:has(.strpnL)` split rule must skip `.strpnC`, or the folded panel still takes 3/5.
 - **«Architecture» request done = a map with a new commit, not «a map exists»** (84j `archSentDone`).
   - Cause: a request sent from a «stale» map already has modules on screen; «has modules» would close it at once.
   - ⇒ `ARCH.sent.base` keeps the commit on screen at send ('' when empty); done = modules + commit ≠ base. Completion sets `ARCH.done` (tab dot + line above the map), no notice.
   - ⚠Not `toast(c)`: card toasts are server bell history and their click posts a read key to `/api/cards/read`.
-- **arch-map runs from a project with its own pipelines leave no `plrun`** (`sidereus/arch_track.py` `runs`, `48h-pipeline-sidereus.js`).
+- **arch-map runs from a project with its own pipelines leave no `plrun`** (`chouette/arch_track.py` `runs`, `48h-pipeline-chouette.js`).
   - Cause: `hooks/pl_flow.py:137` never borrows another project's pipelines when the cwd has its own, so arch-map (defined in the Chouette repo) gets no runs.json entry.
   - ⇒ Chouette derives the run from live `[pl:arch-map/…]` stage tags (sub · plm · Agent targ) + the pending store dir → state `archRun`.
   - ⚠Do not «fix» it by writing pipeline files into the user's project.
-- **A finished arch-map run kept showing «Analysing · 4/4 · Verify»** (`sidereus/arch_track.py` `_finished`).
+- **A finished arch-map run kept showing «Analysing · 4/4 · Verify»** (`chouette/arch_track.py` `_finished`).
   - Cause: the orchestrating session stays busy with other work, so its signs (closed run's plm, lingering labels) plus the 180s carry-over kept the run alive; nothing looked at the gate result.
   - ⇒ A run ends once the target store has a verify.json newer than every start sign of the run, and the run record closed after it or no tagged subagent / Agent call is live. The carry-over skips such runs.
   - ⚠Do not compare against the fallback t0 (`now` on first sight): only real start signs (plrun t0, sub age, pending plan.json, carried t0) may keep a run alive past a result.
-- **Issues window `sidereus_checks` runs its events through the opener** (`web/js/84l-structure-arch-checks.js` `ARCH_CW_JS` → `archChkWinEv`).
+- **Issues window `chouette_checks` runs its events through the opener** (`web/js/84l-structure-arch-checks.js` `ARCH_CW_JS` → `archChkWinEv`).
   - Cause: the window is about:blank written by the viewer; a row click opens the code popup with `window.open`, which needs the clicked window's user activation.
   - ⇒ A script inside the window forwards click/change/keydown to `opener.archChkWinEv(e, window)`; the handler acts only when `ARCH_CW.w === w`. Repaint is `innerHTML`, so `archChkWinPaint` saves and restores the list `scrollTop`.
   - ⚠Do not attach parent-realm listeners to the window's document instead — the code popup can be blocked. ⚠Any new repaint path must keep the scroll restore.
 - **Deleted worktrees left project chips behind** (Structure · Pipelines · mail-watch lists all read `80 strProjList`).
   - Cause: sessions keep their `cwd`/`repos` after the folder is removed, so every old worktree stayed a chip.
-  - ⇒ `/api/state` `projGone` (`sidereus/state.py` `proj_gone`, isdir memo per path `PROJ_DIR_TTL_S` 30 s) → `PROJ_GONE`; `strProjList`/`strDefProj` skip those paths, a selected gone project re-picks the default (Structure) or the first listed one (Pipelines).
+  - ⇒ `/api/state` `projGone` (`chouette/state.py` `proj_gone`, isdir memo per path `PROJ_DIR_TTL_S` 30 s) → `PROJ_GONE`; `strProjList`/`strDefProj` skip those paths, a selected gone project re-picks the default (Structure) or the first listed one (Pipelines).
   - ⚠Filter chips only — session rows, timeline and history keep the gone folder's sessions.
 - **Architecture map back from another tab sat at the top-left** (84j `archPaint`, 84j7 `archMmKeep`·`archMmPos`).
   - Cause: every main tab paints into the shared `#feed`; returning rebuilds `.archmap` at 0,0, `keep('.archmap')` finds no old node, and `archMmFirst` never re-centres a seen view.
   - ⇒ The capture scroll listener stores `[scrollTop, scrollLeft]` per view key (`archMmVk`: map identity + focused module); `archPaint` restores it when no `.archmap` is in the DOM, before `archDiagram` copies `box._arsm`.
   - ⚠Record on every scroll event, not inside the rAF throttle — the last position before leaving must win.
   - ⚠A view-key change (focus → overview) must also take the saved entry (`archMmPick`): the carried `.archmap` scroll is the other view's.
-- **Map provenance (platform · model · session) must not be forgeable by the drawing model** (`sidereus/arch_prov.py`).
+- **Map provenance (platform · model · session) must not be forgeable by the drawing model** (`chouette/arch_prov.py`).
   - Cause: the agent may write anything under `arch/<key>/<commit>/`; a self-declared model there proves nothing.
   - ⇒ Stored in `arch-prov/<key>/<commit>.json` (written only by Chouette), sid from the run Chouette tracked, models observed in transcripts (`message.model` · Codex `turn_context`), bound to verify.json mtime (±2 s).
   - Fallback after a restart: exactly one plmark arch-map run whose session `cwd` is the repo (or its store dir) covering verify.json mtime, within `PROV_LATE_S` (6 h). ⚠Not runs.json `proj` — that is the pipeline owner (the Chouette repo).
@@ -528,44 +528,44 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `archFhPaths` returns `wd` = `(ports on the busiest side + 1) * ARCH_FH.PS` (10px) per box; `archFhRoute` sets that as `min-width` (past the CSS `max-width:220px`) and re-measures. ★12 badged ends on a 60px box: step 4.6px → 10px.
 - ⚠Only grows: a box whose ports already fit keeps its size. Bundled links count as one port.
 
-## arch-map run ended at verify.json while its overview stages still ran (`sidereus/arch_track.py` `_late_titles`, `_end_at`)
+## arch-map run ended at verify.json while its overview stages still ran (`chouette/arch_track.py` `_late_titles`, `_end_at`)
 - Cause: arch-map now ends with Draw overview / Verify overview; the run-end checks (`_finished`, stage gap, `_closed_by_result`) treated verify.json as the end, so the run vanished (and «Simple» stayed absent) mid-overview.
 - ⇒ From the arch_verify-gated stage on, a run ends only on a `brief.ok.json` newer than verify.json; a pipeline file without later stages keeps ending on verify.json. Provenance and request closure still use verify.json.
 - ⚠Never make the overview gate a map gate: a failed overview leaves the verified map valid.
 
-## Overview figure stacked labels and runs on top of each other (`sidereus/arch_brief_html.py` `_plan`, `_geom`, `routes`)
+## Overview figure stacked labels and runs on top of each other (`chouette/arch_brief_html.py` `_plan`, `_geom`, `routes`)
 - Cause: lanes came from the global arrow index (3 lanes 4px apart, labels 13px tall), same-row neighbours drew side to side with a 92-125px label over a 28px gap, and every arrow attached at a side mid-point.
 - ⇒ Each arrow owns one lane per gap it uses, 16px apart, and the gap grows to fit; same-row arrows go around the row through the less used gap; attach points spread along the side ordered by where the line heads; a label slides along its run to skip other arrows' verticals. ★9 boxes / 24 arrows: label/label 17 → 0, label/box 8 → 0, runs within 4px 39 → 0, shared arrowheads 13 → 0; height 646 → 1032.
 - ⚠Never share a lane between arrows in one gap: a label's free band is exactly its lane's 16px, and no box may sit within 18px of a lane.
 - ⇒ `_order` sorts each gap's lanes by stub-over-run/label crossings; first-row top attach points and vertical lanes stay past the band title (`_title_w`); a label with no free run spot sits beside its own vertical (a taller gap frees nothing: stubs span the gap). ★same brief: labels crossed 1 → 0, band titles struck 2/4 → 0, segment crossings 55 → 35, height 1032 unchanged.
 
-## «Simple» off while an older map had a passed brief (`sidereus/arch_map.py` `load`, `web/js/84m-structure-arch-brief.js` `archXMenu`)
+## «Simple» off while an older map had a passed brief (`chouette/arch_map.py` `load`, `web/js/84m-structure-arch-brief.js` `archXMenu`)
 - Cause: `brief` was looked up for HEAD only, so a map a few commits behind showed «Simple» disabled although its own commit's brief.html had passed the gate.
 - ⇒ `load` falls back to the shown map commit's brief when HEAD has none; the menu item adds «HEAD is N commits ahead» like «Detailed». New overview requests still need the map at HEAD.
 - ⚠Do not stamp the served brief.html: its bytes must equal the gate's sha256, so the commit note lives in the menu only. Tests `test_older_map_offers_its_own_brief`, `test_older_map_brief_link_says_head_moved`.
 
-## Overview page scrolled sideways at 900px (`sidereus/arch_brief_html.py` CSS `td.ev`)
+## Overview page scrolled sideways at 900px (`chouette/arch_brief_html.py` CSS `td.ev`)
 - Cause: `td.ev` had `white-space: nowrap`; an evidence `file:line` is one unbreakable token, so the auto-layout decision table could not shrink below it. ★900px viewport: scrollWidth 935 → 900.
 - ⇒ `td.ev` uses `overflow-wrap: anywhere` with normal wrapping (needs both; either alone kept 935).
-- ⚠Stored briefs keep the old CSS until regenerated: served bytes must match the gate's sha256 (`sidereus/arch_map.py` `_brief_bytes`), so never patch a stored brief.html in place.
+- ⚠Stored briefs keep the old CSS until regenerated: served bytes must match the gate's sha256 (`chouette/arch_map.py` `_brief_bytes`), so never patch a stored brief.html in place.
 
-## Overview figure scrolled sideways inside .fig at 900px (`sidereus/arch_brief_html.py` CSS `svg`)
+## Overview figure scrolled sideways inside .fig at 900px (`chouette/arch_brief_html.py` CSS `svg`)
 - Cause: `svg { min-width: 900px }` is wider than the `.fig` inner width at a 900px viewport (900 - 32 padding - 2 border = 866), so the figure scrolled inside its box.
 - ⇒ `min-width: 840px` — still stops the 1200-wide viewBox shrinking to unreadable text on phones.
 - ⚠Keep min-width at or below 866 while main padding and the 900px floor stay; `tests/test_arch_brief_html.py` checks it. Stored briefs keep the old CSS until regenerated.
-- Covers v1 and v2: `sidereus/arch_brief_html_v2.py` had the same `min-width: 900px` (★900 width: `.fig` scrollWidth 900 > clientWidth 866) ⇒ 840px, checked by `tests/test_arch_brief_html_v2.py`.
+- Covers v1 and v2: `chouette/arch_brief_html_v2.py` had the same `min-width: 900px` (★900 width: `.fig` scrollWidth 900 > clientWidth 866) ⇒ 840px, checked by `tests/test_arch_brief_html_v2.py`.
 
-## Overview bands and arrows said nothing (`sidereus/arch_brief.py` `check`, `sidereus/arch_brief_html.py` `figure`)
+## Overview bands and arrows said nothing (`chouette/arch_brief.py` `check`, `chouette/arch_brief_html.py` `figure`)
 - Cause: the overview's language and naming were left to the model; one band held one same-named box and 7 of 24 arrows repeated "auth and mail".
 - ⇒ The gate refuses a band whose only box has its name (strip + casefold) and 4+ arrows into one box with the same label; a shared dependency goes in the band's `note` (<=80), drawn under the band name.
 - ⚠A note-less brief must render byte-identical (CSS rule and taller head only with a note): stored brief.html is sha256-gated.
 
-## Overview v2 principle evidence: unreadable tree is unknown, not missing (`sidereus/arch_brief_v2.py` `_ev_errors`)
+## Overview v2 principle evidence: unreadable tree is unknown, not missing (`chouette/arch_brief_v2.py` `_ev_errors`)
 - Cause: each design principle cites a file:line at the commit; a git timeout or unreadable tree used to read like a missing file.
 - ⇒ One helper `_ev_errors` checks every {file, line} evidence (v2 principles and v1 route rows): unsafe path · «commit tree unreadable» · «not in the commit» · «unreadable» · «outside 1..N».
 - ⚠Never fold tree None into «not in the commit»; v1 error strings must stay byte-identical. Tests `test_r4_unreadable_tree_is_unknown_not_missing`, `test_evidence_strings_unchanged_via_helper`.
 
-## Overview v1 render bytes are sha-gated (`sidereus/arch_brief.py` `render`, `sidereus/arch_brief_html.py`)
+## Overview v1 render bytes are sha-gated (`chouette/arch_brief.py` `render`, `chouette/arch_brief_html.py`)
 - Cause: stored brief.html files are served only when their bytes match the gate's `brief.ok.json` sha256; any v1 renderer change breaks every stored v1 brief.
 - ⇒ v2 lives in `arch_brief_v2` / `arch_brief_html_v2`; `arch_brief.render` dispatches on `v` and the v1 path stays `arch_brief_html.render`. `brief.ok.json` stays `{v:1, sha256, commit}` for both. The gate refuses a new v1 brief.json («redraw as v2»): it would skip the v2 rules.
 - ⚠Never touch the v1 path for a v2 need. `tests/test_arch_brief.py` `V1GoldenTest` pins the v1 sha.
@@ -575,7 +575,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ The slot shows whichever record is live (then the newer); a live `arch-brief` record also blocks a new ask (`archBriefBusy`), and `archXSig` watches both.
 - ★`tests/test_struct_arch_brief_js.py` `test_arch_brief_pipeline_record_keeps_row_and_stop`.
 
-## Framework chips cut at 80 chars and split inside parentheses (`sidereus/arch_verify.py` `FW_MAX`, `web/js/84j-structure-arch.js` `archFwParts`)
+## Framework chips cut at 80 chars and split inside parentheses (`chouette/arch_verify.py` `FW_MAX`, `web/js/84j-structure-arch.js` `archFwParts`)
 - Cause: plan.arch `framework` was cut to 79 chars + «…» before verify.json, so the last chip read «J…» at any width; the splitter also split on commas inside «Head (a, b)».
 - ⇒ `FW_MAX` is 200 (still a cap on model output); `archFwParts` splits only at paren depth 0 and turns «Head (a, b)» into Head, a, b. A store verified under the old cap shows plan.json's full string (`arch_map._full_fw`) only when it extends the stored prefix.
 - ⚠Nested or unbalanced parentheses stay one chip, never dropped. ★`test_framework_parts_respect_parentheses`, `test_style_framework_cut_by_old_cap_reads_plan`.

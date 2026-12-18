@@ -1,4 +1,4 @@
-"""session_repos (sidereus/gitinfo.py) folds `~/...` paths and `cd <dir>` targets into git roots, not only absolute paths.
+"""session_repos (chouette/gitinfo.py) folds `~/...` paths and `cd <dir>` targets into git roots, not only absolute paths.
 Temp dirs only: _HOME and _PATH_RE are patched to point inside a temp "home"."""
 import json
 import os
@@ -7,9 +7,9 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
+gi = chouette("gitinfo")
 
 
 def tu(**inp):
@@ -18,7 +18,7 @@ def tu(**inp):
 
 class SessionReposPaths(unittest.TestCase):
     def setUp(self):
-        self.home = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-home-"))
+        self.home = os.path.realpath(tempfile.mkdtemp(prefix="chouette-home-"))
         self.saved = (gi._HOME, gi._PATH_RE)
         gi._HOME = self.home
         gi._PATH_RE = gi._path_re(self.home)       # the product builder: `\` separators on Windows

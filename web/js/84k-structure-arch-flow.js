@@ -1,9 +1,9 @@
-// ── Structure «Architecture» view: agent-drawn process flows (/api/arch `flows`, verified per step by sidereus/arch_flow.py) ──────
+// ── Structure «Architecture» view: agent-drawn process flows (/api/arch `flows`, verified per step by chouette/arch_flow.py) ──────
 // A picked flow replaces the module diagram with a sequence diagram (81h mmdSeq*) and the edge list with step rows.
 // ⚠Evidence is file:line:symbol only; code opens on click through 81 strPopOpenRel, like the edge evidence in 84j.
 const ARCH_FLOW_KIND = { http: 'HTTP', cli: 'CLI', job: 'Job', event: 'Event', hook: 'Hook', mcp: 'MCP' };
 function archFlowKind(k){ k = String(k || ''); return Object.prototype.hasOwnProperty.call(ARCH_FLOW_KIND, k) ? T(ARCH_FLOW_KIND[k], 'arch flow kind') : k; }
-// Step verdict codes (sidereus/arch_flow.py WHYS + «unchecked») as short labels; ⚠an unknown code reads «Unknown reason», never the raw code.
+// Step verdict codes (chouette/arch_flow.py WHYS + «unchecked») as short labels; ⚠an unknown code reads «Unknown reason», never the raw code.
 const ARCH_FLOW_WHY = { nomod: 'Module not in the map', owner: 'File outside the module', overlap: 'File in several modules', nofile: 'File not found',
   range: 'Line out of range', nosym: 'Symbol not near the line', bad: 'Invalid file path', nodef: 'Symbol not defined in the target',
   noroute: 'No matching route in the target', unchecked: 'Not checked yet' };

@@ -1,4 +1,4 @@
-"""«도구» inventory (sidereus/toolinv.py): kinds, scopes, flags, masking, plugin ro, stable ids, demo.
+"""«도구» inventory (chouette/toolinv.py): kinds, scopes, flags, masking, plugin ro, stable ids, demo.
 Fixtures live in a temp dir; ctxsrc.CLAUDE_DIR/CLAUDE_JSON and toolinv's lookups are patched (never the live ~/.claude)."""
 import json
 import os
@@ -6,18 +6,18 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-cx = sidereus("ctxsrc")
-tv = sidereus("toolinv")
+cx = chouette("ctxsrc")
+tv = chouette("toolinv")
 SECRET = "SECRET-ENV-do-not-leak"
 HOOKSECRET = "API_TOKEN=abcdef0123456789abcdef"
 
 
 class ToolInvTest(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-tv-"))
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-tv-"))
         self.home = os.path.join(t, "home", ".claude")
         self.proj = os.path.join(t, "work", "repo")
         self.gone = os.path.join(t, "work", "gone")
@@ -27,7 +27,7 @@ class ToolInvTest(unittest.TestCase):
         w(os.path.join(self.home, "skills", "shipp", "SKILL.md"), "x")
         w(os.path.join(self.home, "skills", "quiet", "SKILL.md"), "x")
         w(os.path.join(self.home, "agents", "rev.md"), "---\nname: reviewer\ndescription: d\n---\n")
-        w(os.path.join(self.home, "sidereus-off", "agents", "parked.md"), "x")
+        w(os.path.join(self.home, "chouette-off", "agents", "parked.md"), "x")
         w(os.path.join(self.home, "commands", "git", "push.md"), "x")
         w(os.path.join(self.home, "settings.json"), json.dumps({
             "skillOverrides": {"quiet": "off"},
@@ -73,7 +73,7 @@ class ToolInvTest(unittest.TestCase):
 
     def test_known_projects_never_waits_for_sessions(self):
         # with no snapshot yet each wait>0 call blocked 0.5 s and the empty result was not cached (1.0 s per /api/tools)
-        S, wk = sidereus("sessions"), sidereus("work")
+        S, wk = chouette("sessions"), chouette("work")
         waits = []
         saved = (dict(S._SNAP), S._REFRESH["on"], S.sessions_snapshot_wait, list(wk._ALLOW))
 
@@ -149,7 +149,7 @@ class ToolInvTest(unittest.TestCase):
         w = self._w
         w(os.path.join(self.proj, ".claude", "agents", "r.md"), "---\nname: reviewer\n---\n")   # same frontmatter name, other file name
         w(os.path.join(self.proj, ".claude", "agents", "solo.md"), "---\nname: solo\n---\n")
-        w(os.path.join(self.proj, ".claude", "sidereus-off", "agents", "parked.md"), "x")    # off project agent shadows nothing
+        w(os.path.join(self.proj, ".claude", "chouette-off", "agents", "parked.md"), "x")    # off project agent shadows nothing
         by = self._by()
         u = by[("agent", "user", "reviewer")]
         self.assertIn("shadow", u["flags"])
@@ -326,7 +326,7 @@ class ToolInvTest(unittest.TestCase):
         self.assertEqual(tv.mcp_keys("docs"), ["mcp:docs"])
 
     def test_demo_tools(self):
-        demo = sidereus("demo")
+        demo = chouette("demo")
         w = demo.World(page_build="x")
         code, d = demo.respond(w, "/api/tools", _U(""))
         self.assertEqual((code, d["ok"]), (200, True))

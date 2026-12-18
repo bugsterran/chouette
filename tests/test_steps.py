@@ -1,4 +1,4 @@
-"""Table tests for sidereus/steps.py write-target extraction (_wrote_files / _edit_target / _work_scan wiring).
+"""Table tests for chouette/steps.py write-target extraction (_wrote_files / _edit_target / _work_scan wiring).
 
 No live data: repos are temp dirs with an empty `.git` dir; transcripts are synthetic JSON lines.
 """
@@ -8,10 +8,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests._node import node_e
 
-st = sidereus("steps")
+st = chouette("steps")
 
 
 class Base(unittest.TestCase):

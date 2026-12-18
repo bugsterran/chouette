@@ -3,9 +3,9 @@ import unittest
 from unittest import mock
 
 from tests._clock import NOW
-from tests._load import sidereus
+from tests._load import chouette
 
-bt = sidereus("bgtasks")
+bt = chouette("bgtasks")
 
 FP = "/nonexistent/test-bglong/sess.jsonl"
 
@@ -49,7 +49,7 @@ class TestBgLong(unittest.TestCase):
         self.assertIsNone(bt.bg_long("/nonexistent/other.jsonl", NOW))
 
     def test_owned_by_bgtasks(self):
-        att = sidereus("attention")
+        att = chouette("attention")
         self.assertEqual(bt.BG_LONG_S, 1800)
         self.assertIs(att.BG_LONG_S, bt.BG_LONG_S)
 

@@ -28,7 +28,7 @@ Every hook is standalone stdlib Python 3.9 and follows two rules:
 | `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` (no matcher), 2 s | records the tool call in progress for the row's «now» line |
 | `room_auto.py` | `SessionStart` | joins rooms by path from `room-map.json` (optional, not in the plugin) |
 
-The plugin (`scripts/build_plugin.py`) registers the eleven hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m sidereus setup-claude` (Windows: `py -m sidereus setup-claude`) prints the
+The plugin (`scripts/build_plugin.py`) registers the eleven hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m chouette setup-claude` (Windows: `py -m chouette setup-claude`) prints the
 same eleven hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
 
 ⚠`pl_mark.py` and `pl_flow.py` are the only hooks that deny a tool call (plugin or manual), and only in a
@@ -110,7 +110,7 @@ On `UserPromptSubmit` it re-sends the brief only when pipeline names or stage ti
 brief (hash in `plbrief/<session_id>`).
 
 At `SessionStart` it also adds one «To-do» line, with or without pipelines and with «Apply» off: record each person-level
-request with the `sidereus_todo` MCP tool (`add`; `start` when begun, one per session; `open` if paused; `done` when
+request with the `chouette_todo` MCP tool (`add`; `start` when begun, one per session; `open` if paused; `done` when
 finished), never as a file in the repo. The line has no file path. Off when config `features.todo` is false
 (Settings › «Features» › «To-do»); no line without a git root or for a repo at the home folder. `pl_flow.py` has no
 to-do exemption: a `todo.md` edit is gated like any file.
@@ -216,10 +216,10 @@ cannot start, times out or exits with an unexpected code then blocks the tool ca
 Off in the plugin. `pl_flow.py` runs before `Task|Agent|SendMessage`, `Bash` and `Edit|Write|MultiEdit|NotebookEdit`
 calls (`PreToolUse`) and again after `Task|Agent|SendMessage` (`PostToolUse`). To turn it on, add the key to every
 `pl_flow.py` entry in your settings, both events (plugin users: copy the manual block from
-`python3 -m sidereus setup-claude` into your own settings; ⚠run the plugin or the manual block, not both).
+`python3 -m chouette setup-claude` into your own settings; ⚠run the plugin or the manual block, not both).
 
 ```json
-{ "type": "command", "command": "python3 /path/to/sidereus/hooks/pl_flow.py", "timeout": 5, "onFailure": "block" }
+{ "type": "command", "command": "python3 /path/to/chouette/hooks/pl_flow.py", "timeout": 5, "onFailure": "block" }
 ```
 
 - ⚠Trade-off: `pl_flow.py` runs before every Task, Agent, SendMessage, Bash and Edit-family call (and after
@@ -251,7 +251,7 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 - `rc`: 0 on `PostToolUse`; on `PostToolUseFailure` the number in a leading «Exit code N», else 1.
 - ⚠Metadata only: never the command, stdout/stderr or error text. Seconds come from `evstart/<tool_use_id>` written
   at `PreToolUse` (missing = 0, older than 1 h swept).
-- `SIDEREUS_EVIDENCE` overrides the file, like `check.sh`. ★An unmatched command costs about 40 ms.
+- `CHOUETTE_EVIDENCE` overrides the file, like `check.sh`. ★An unmatched command costs about 40 ms.
 
 ### perm_mark.py
 
@@ -305,7 +305,7 @@ Claude Code runs every hook on an event; outputs are combined and a `deny` from 
 | `file_peers_notice.py` | inject context | a denied edit still counts as noticed (10 min per file and peer) | remove from settings (silent while the viewer is down) |
 | `pl_mark.py` | deny tool (untagged Agent/Task), record mark | its deny wins over an allow; if another hook denies, the mark is already written or cleared | `pipeline_apply` off stops the deny; marks are still recorded |
 | `pl_flow.py` | deny tool (stage order, agent/model, tag), inject context (Post) | its deny wins over an allow; if another hook denies a dispatch, the run has already moved to that stage and re-dispatching it passes | `pipeline_apply` off |
-| `ev_hook.py` | nothing, records | a denied run writes no row (its `evstart` marker is swept after 1 h) | remove from settings (`SIDEREUS_EVIDENCE` only moves the file) |
+| `ev_hook.py` | nothing, records | a denied run writes no row (its `evstart` marker is swept after 1 h) | remove from settings (`CHOUETTE_EVIDENCE` only moves the file) |
 | `perm_mark.py` | nothing, records | not affected | remove from settings |
 | `now_mark.py` | nothing, records | a denied call has no `PostToolUse`; its id is dropped at the next Post once its result is in the transcript (unreadable: the next call replaces the record) | remove from settings |
 | `room_auto.py` (optional) | inject context (one line on a new join) | not affected | no `room-map.json` entry for the path |
@@ -350,7 +350,7 @@ JSON output found (other events are always unknown).
 The CLI runs `ext-hooks/ext_hook.py --platform <key>`, which maps the stdin event to a standard name and POSTs it to
 `/api/hook`. The viewer keeps the last event per `(platform, session_id)` as a row.
 
-`--platform` must be a key of `EXT_PLAT` (`sidereus/ext_store.py`): `gemini`, `codex`, `copilot`, `cursor`, `cline`,
+`--platform` must be a key of `EXT_PLAT` (`chouette/ext_store.py`): `gemini`, `codex`, `copilot`, `cursor`, `cline`,
 `windsurf`, `warp`, `trae`, `zed`, `openrouter`, `grok`, `deepseek`, `qwen`, `kimi`, `mistral`, `ollama`,
 `perplexity`, `huggingface`, `meta`, `pi`. ⚠`claude` is not one; Claude sessions come from transcripts.
 
@@ -370,12 +370,12 @@ The CLI runs `ext-hooks/ext_hook.py --platform <key>`, which maps the stdin even
 - A dead pid or silence while busy lists the row as `done` at once; it folds like `SessionEnd`. The next event brings it back.
 - A hook row has no transcript, cost, context or git data and no resume chip. The model name is cut to 20 characters.
 
-`ext_hook.py` options: `--platform` (required), `--event`, `--url` or `SIDEREUS_HOOK_URL` (default port: `SIDEREUS_PORT` >
+`ext_hook.py` options: `--platform` (required), `--event`, `--url` or `CHOUETTE_HOOK_URL` (default port: `CHOUETTE_PORT` >
 config `port` > 8799), `--dry-run` (body to stderr), `MAILBOX_DIR` (log location). It forwards `session_id`, `cwd`,
 `transcript_path`, `model`, `tool_name`, `turn_id` when they are non-empty strings (no `session_id` = `conversation_id`;
 no `cwd` = the first absolute `workspace_roots` entry), and `parent` from
-`SIDEREUS_PARENT_SID` or `CLAUDE_CODE_SESSION_ID`. The server requires `session_id` and caps the body at 1 MB.
-A `--url`/`SIDEREUS_HOOK_URL` whose scheme is not `http` or `https` is refused (logged, nothing sent).
+`CHOUETTE_PARENT_SID` or `CLAUDE_CODE_SESSION_ID`. The server requires `session_id` and caps the body at 1 MB.
+A `--url`/`CHOUETTE_HOOK_URL` whose scheme is not `http` or `https` is refused (logged, nothing sent).
 
 ⚠stdout stays empty (CLIs read it as control JSON), exit is always 0, a dead viewer costs at most 2 s. Failures go to
 `ext-hooks/.ext-hook.log` (200 KB cap). `bash ext-hooks/demo.sh` adds three fake rows; always run `demo.sh clean` after.
@@ -387,7 +387,7 @@ hooks; nothing shows when every entry is present. «Later» hides it per CLI.
 
 - Detected: Cursor (`cursor-agent`, or `agent` when `~/.cursor` exists) → `~/.cursor/hooks.json` · Codex (`codex`) →
   `$CODEX_HOME/hooks.json` · Gemini (`gemini`) → its `settings.json` · Copilot (`copilot`) →
-  `$COPILOT_HOME/hooks/sidereus.json` (default `~/.copilot`; a Chouette-owned file, created if missing). Installed = on `PATH` or the config folder exists.
+  `$COPILOT_HOME/hooks/chouette.json` (default `~/.copilot`; a Chouette-owned file, created if missing). Installed = on `PATH` or the config folder exists.
 - «Connect» shows a diff, writes only after confirm, and adds only the missing entries of the example file
   (`<PYTHON>` and `<MAILBOX_CODE_DIR>` filled in). Your hook entries are kept in order (the `hooks` value is re-serialised, so its formatting may change); every other
   top-level key stays byte for byte. Codex and
@@ -414,14 +414,14 @@ Stop hook rules above; Gemini sends `reason` as a new prompt. `gemini_mailbox_mc
 
 <details><summary>Worker mode: an idle Gemini waits for mail</summary>
 
-Worker mode (`touch .mail-worker` in the folder, or `SIDEREUS_MAIL_WORKER=1`) keeps an idle Gemini waiting for mail:
+Worker mode (`touch .mail-worker` in the folder, or `CHOUETTE_MAIL_WORKER=1`) keeps an idle Gemini waiting for mail:
 at turn end with nothing pending it blocks with «`mailbox_wait`, do the task, reply on the same thread».
 
 - Each round is `mailbox_wait(timeout_s=3540, round=N)`. Set `mcpServers.mailbox.timeout` above it (e.g. 3600000 ms).
 - ⚠Unattended runs need `"trust": true` on `mcpServers.mailbox`.
 - ⚠The loop detector stops 5 identical calls (hence a fresh `round`) and judges loops after 30 turns; long runs need
   `{"model": {"disableLoopDetection": true}}` in the worker folder.
-- ★About $0.024 per empty round, one per hour. After `SIDEREUS_MAIL_WORKER_MAX_IDLE` (3) empty rounds it goes idle.
+- ★About $0.024 per empty round, one per hour. After `CHOUETTE_MAIL_WORKER_MAX_IDLE` (3) empty rounds it goes idle.
 - ⚠While waiting the TUI shows «Running a tool»; it is not hung. ⚠The worker folder decides what it can read.
 - Gemini only. Codex ignores `.mail-worker`: it waits in the Stop hook instead (below), with no model call per round.
 
@@ -449,7 +449,7 @@ Copy `ext-hooks/cursor-hooks-example.json` to `~/.cursor/hooks.json` or `<projec
 
 ### Copilot CLI
 
-Copy `ext-hooks/copilot-hooks-example.json` to `~/.copilot/hooks/sidereus.json` (or `$COPILOT_HOME/hooks/`), replacing
+Copy `ext-hooks/copilot-hooks-example.json` to `~/.copilot/hooks/chouette.json` (or `$COPILOT_HOME/hooks/`), replacing
 `<PYTHON>` and `<MAILBOX_CODE_DIR>`. ★Checked on macOS with Copilot CLI 1.0.105 (2026-10-31): session list and state
 (`Stop` → Idle, `SessionEnd` → Ended); `copilot -p` fires `SessionStart`, `UserPromptSubmit`, `PreToolUse`,
 `PermissionRequest`, `PostToolUse`, `Stop`, `SessionEnd`.
@@ -458,7 +458,7 @@ Copy `ext-hooks/copilot-hooks-example.json` to `~/.copilot/hooks/sidereus.json` 
   twice.
 - `PermissionRequest` arrives with camelCase keys (`hookName`, `sessionId`, `toolName`) even under a PascalCase
   registration; `ext_hook.py` falls back to them and marks the row blocked.
-- ⚠«Connect» writes only `sidereus.json`. It does not read other `~/.copilot/hooks/*.json` files, a repo's
+- ⚠«Connect» writes only `chouette.json`. It does not read other `~/.copilot/hooks/*.json` files, a repo's
   `.github/hooks`, or inline hooks in `~/.copilot/settings.json`; if you already added the same hooks there, events
   arrive twice.
 - `COPILOT_HOME` is read from the viewer's environment; under launchd it is usually unset, so `~/.copilot` is used.
@@ -468,7 +468,7 @@ Copy `ext-hooks/copilot-hooks-example.json` to `~/.copilot/hooks/sidereus.json` 
   `description` lights the stage.
   - ⚠An undeclared jump is recorded as a skip, never denied. There is no `[pl-end:]` hand-off text after the tool runs.
   - Already connected before this: press «Connect» again; only the three missing entries are appended.
-- Tokens and quota (with or without hooks): `sidereus/plat_copilot.py` reads `session.usage_record` lines of
+- Tokens and quota (with or without hooks): `chouette/plat_copilot.py` reads `session.usage_record` lines of
   `session-state/<id>/events.jsonl` (input, output, cache read + write, model) and the request quota
   (`quotaSnapshots`: used, entitlement, remaining %, reset date) from `model.model_call_success` lines.
   ⚠Never read: prompts, replies, request messages, tool calls or any other line; quota numbers are cut out by key, the
@@ -498,7 +498,7 @@ Copy `ext-hooks/codex-hooks-example.json` to `~/.codex/hooks.json`. Checked with
   the TUI; ★0.164.0, 2026-10-24: the same calls work without the experimental flag.
   ⚠macOS/Linux only; on Windows nothing is spawned.
 - Idle wake by blocking (**opt-in, unattended sessions only**): appending `--wait` instead (set timeout 3600) waits on `bus.jsonl` for up to 59 min
-  (`SIDEREUS_MAIL_WAIT_S`, 60-3540) and blocks with the mail line when mail arrives; no mail = exit 0, no output, no
+  (`CHOUETTE_MAIL_WAIT_S`, 60-3540) and blocks with the mail line when mail arrives; no mail = exit 0, no output, no
   model call. Re-approve with `/hooks` after the edit.
   ★0.163.0 (2026-10-20): no cap on a sync Stop wait (default 600 s, 3600 accepted); a timeout ends the turn cleanly;
   a block continues the same turn.
@@ -506,7 +506,7 @@ Copy `ext-hooks/codex-hooks-example.json` to `~/.codex/hooks.json`. Checked with
   (Codex does not cancel the hook) until mail, the timeout or Esc. ★Measured a 1884 s dead gap inside one turn; Codex
   looked hung on simple requests. Never make `--wait` the default for an interactive Codex.
   ⚠After 59 min the turn ends; waiting resumes only after the next prompt (the attention signal covers the gap).
-  After `SIDEREUS_MAIL_WAIT_MAX` (20) wakes without a human prompt it stops waiting until you type.
+  After `CHOUETTE_MAIL_WAIT_MAX` (20) wakes without a human prompt it stops waiting until you type.
   ⚠`codex exec` never waits: the rollout's `session_meta` (originator `codex_exec` / source `exec`) skips it, and so
   does an unreadable rollout.
 - Optional `SessionStart` notices: `<PYTHON> <MAILBOX_CODE_DIR>/hooks/invite_notice.py --platform codex` (timeout 10) and
@@ -520,7 +520,7 @@ Copy `ext-hooks/codex-hooks-example.json` to `~/.codex/hooks.json`. Checked with
   `~/.cursor/chats/*/<id>/` files changed in the last 10 minutes, a Copilot session whose
   `~/.copilot/session-state/<id>/inuse.<pid>.lock` names a running process. Folder, start and last activity only (Copilot also its token counts).
   The hook row wins (same id, or a hook row of that CLI in the same folder).
-- `sidereus/plat_codex.py` reads tokens, model, cost and rate limits from `$CODEX_HOME/sessions/**/rollout-*.jsonl` and
+- `chouette/plat_codex.py` reads tokens, model, cost and rate limits from `$CODEX_HOME/sessions/**/rollout-*.jsonl` and
   `archived_sessions/`, never message text.
   ⚠`input_tokens` includes cache (split out); requests sum `last_token_usage`, not the total.
   ⚠`.jsonl.zst` is skipped. ⚠Cost is an API list-price estimate. ⚠Limit % needs `rate_limits`, often null (#14880).
@@ -528,8 +528,8 @@ Copy `ext-hooks/codex-hooks-example.json` to `~/.codex/hooks.json`. Checked with
 
 ### pi
 
-«Connect» (Settings › «Diagnostics») writes `<agent dir>/extensions/sidereus.ts` (default `~/.pi/agent`,
-`PI_CODING_AGENT_DIR` honoured), rendered from `ext-hooks/pi-extension.ts`, and adds the `sidereus` and `mailbox`
+«Connect» (Settings › «Diagnostics») writes `<agent dir>/extensions/chouette.ts` (default `~/.pi/agent`,
+`PI_CODING_AGENT_DIR` honoured), rendered from `ext-hooks/pi-extension.ts`, and adds the `chouette` and `mailbox`
 servers to `<agent dir>/mcp.json` (mailbox through `gemini_mailbox_mcp.sh pi`; not on Windows). Restart pi after it.
 
 | pi event | Scripts (`--platform pi`) |
@@ -543,7 +543,7 @@ servers to `<agent dir>/mcp.json` (mailbox through `gemini_mailbox_mcp.sh pi`; n
 | `session_start` · `agent_settled` | start the mail waiter `ext-hooks/pi_wake.py <sid> <cwd>` (one per session) |
 | `input` · `before_agent_start` · `agent_start` · `session_shutdown` | stop the mail waiter |
 
-- The notices go into a system-prompt section (`systemPromptOptions.sections.sidereus`), not a stored message.
+- The notices go into a system-prompt section (`systemPromptOptions.sections.chouette`), not a stored message.
 - Payloads carry session id, cwd, event and tool name; only the bash command goes to `pl_mark.py`/`pl_flow.py`.
   ⚠The prompt and tool results are never sent.
 - A `pl_flow.py` deny blocks the bash call (`{block: true}`). Stages use shell markers, as on Codex.
@@ -552,7 +552,7 @@ servers to `<agent dir>/mcp.json` (mailbox through `gemini_mailbox_mcp.sh pi`; n
   polls `bus.jsonl` (no model turn while waiting); on new mail the extension starts one turn with
   `pi.sendUserMessage("[mailbox] N new mail …")` (from-id, room, count only) when pi is idle with nothing queued.
   - Only an «ok» ack marks the mail surfaced (same cursor as the turn-end line), so one mail wakes at most once.
-  - Busy, ended or over the cap (`SIDEREUS_MAIL_WAIT_MAX`, default 20 wakes without a typed prompt) = no turn; the
+  - Busy, ended or over the cap (`CHOUETTE_MAIL_WAIT_MAX`, default 20 wakes without a typed prompt) = no turn; the
     mail stays unread. The waiter re-arms quiet: it keeps the presence heartbeat and wakes again only on newer mail.
     After the waiter's 6 h lifetime it re-arms silently.
   - Login: a pi session counts as logged in only with an explicit `pi:<cwd>` entry (`mailbox_login`, which needs the
@@ -560,7 +560,7 @@ servers to `<agent dir>/mcp.json` (mailbox through `gemini_mailbox_mcp.sh pi`; n
     `<folder>-pi` (declining writes `pi:<cwd>` to `identity-skip.json`).
   - Off while `watch.sh` watches the id, or when the folder-derived `<folder>-pi` id equals a Claude id; an explicit
     `pi:<cwd>` id is used even then (a Claude session on that id wakes on the same mail).
-  - ⚠The installed `sidereus.ts` is a rendered copy: it updates only through Settings › «Diagnostics» › «Connect»,
+  - ⚠The installed `chouette.ts` is a rendered copy: it updates only through Settings › «Diagnostics» › «Connect»,
     then restart pi or run `/reload`.
 - Every event carries the extension's version (`rev`). When a running session's `rev` differs from the one Chouette
   ships, or is missing (an older extension), its row shows an "Old extension" chip. The tooltip says what to do: run

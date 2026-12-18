@@ -11,7 +11,7 @@ import unittest
 
 from tests import _load
 
-bs = _load.sidereus("burn_scan")
+bs = _load.chouette("burn_scan")
 NOW = time.mktime((2026, 10, 13, 12, 0, 0, 0, 0, -1))
 
 

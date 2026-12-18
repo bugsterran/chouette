@@ -11,7 +11,7 @@ const TOUR_STEPS = [
   {id: 'time',     tab: 'time',   sel: '#feed .tlr.tlrs'},
   {id: 'done'},
 ];
-const TOUR_KEY = 'sidereus.tourDone';   // ⚠must match sidereus/ui_prefs.py KEY_RE or the server drops it
+const TOUR_KEY = 'chouette.tourDone';   // ⚠must match chouette/ui_prefs.py KEY_RE or the server drops it
 // Pure: steps whose feature is off drop out; a step spotlights only when its target is on screen (hasSel(sel) -> bool).
 //   No sessions: the demo hint rides on the first live step — 'pl-live', or 'time' when pipelines are off.
 //   plEdit: the «Working now» list is not shown (Pipelines in Edit) ⇒ 'pl-live' drops. ⚠The tour never switches the Pipelines mode.
@@ -29,7 +29,7 @@ function tourShouldAuto(done, webdriver, search){
   return !(q === '0' || webdriver || done);
 }
 function tourPluginLines(dir){
-  return ['/plugin marketplace add ' + (dir || 'bugsterran/sidereus'), '/plugin install sidereus@sidereus'];   // no clone (pipx/uv) = GitHub
+  return ['/plugin marketplace add ' + (dir || 'bugsterran/sidereus'), '/plugin install chouette@chouette'];   // no clone (pipx/uv) = GitHub
 }
 let tourI = -1, tourList = [], tourFrom = '', tourBack = null, tourDir = '', tourTimer = 0, tourSpot = null, tourCmds = [];
 function tourIsOpen(){ const r = document.getElementById('tour'); return !!(r && !r.hidden); }

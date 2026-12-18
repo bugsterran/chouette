@@ -5,12 +5,12 @@ import io
 import os
 import unittest
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-lp = sidereus("live_probe")
-la = sidereus("live_agents")
-ident = sidereus("ident")
-warn = sidereus("warn")
+lp = chouette("live_probe")
+la = chouette("live_agents")
+ident = chouette("ident")
+warn = chouette("warn")
 
 
 class NoBinary(unittest.TestCase):

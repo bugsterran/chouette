@@ -6,14 +6,14 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-pi = sidereus("plat_pi")
-pres = sidereus("ext_presence")
-stt = sidereus("state")
-ext = sidereus("ext")
-est = sidereus("ext_store")
-att = sidereus("attention")
+pi = chouette("plat_pi")
+pres = chouette("ext_presence")
+stt = chouette("state")
+ext = chouette("ext")
+est = chouette("ext_store")
+att = chouette("attention")
 
 SID = "0199aaaa-bbbb-7ccc-8ddd-0000000000d1"
 T0 = 1791162000.0      # 2026-10-05T01:00:00Z
@@ -34,7 +34,7 @@ def asst(eid, dt, prov="anthropic"):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-pi-credit-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-pi-credit-")
         self.root = os.path.join(self.tmp, "agent")
         os.makedirs(os.path.join(self.root, "sessions"))
         self.p = [mock.patch.object(pi, "root", lambda: self.root),

@@ -1,5 +1,5 @@
 // ── "Sessions that need me now" strip (top of the sessions sidebar) ──────────────────
-//   Source: /api/state.attention (sidereus/attention.py). ⛔Metadata only — renders project, branch, why, since, score, sigs[].k/why.
+//   Source: /api/state.attention (chouette/attention.py). ⛔Metadata only — renders project, branch, why, since, score, sigs[].k/why.
 //   Chouette stays read-only toward sessions: "resume" copies a command, nothing is sent.
 //   ★This strip is now the source of the tab-title [N] and the top-bar count (replaced the blocked/ask/abort/85% cells).
 let ATTN = null, attnMore = false, attnMenu = '', attnHtml = '';
@@ -134,7 +134,7 @@ function attnPolOf(k){
   if(Array.isArray(m)){ const v = m.map(apolOf); return v.includes('badge') ? 'badge' : (v.includes('list') ? 'list' : 'hide'); }
   return apolOf(m);
 }
-// Reason text from the server's structured `v` (sidereus/attention.py); every language renders it from k + v.
+// Reason text from the server's structured `v` (chouette/attention.py); every language renders it from k + v.
 // ⚠Slots are filled after T() with a replace callback: values (tool names, sid8s, agent labels) are user data, may hold `$&`, never go through T().
 // No `v` (rows cached before the switch) = the server's `why`, unchanged. A missing number shows as '?', never 0.
 function attnWhy(g){

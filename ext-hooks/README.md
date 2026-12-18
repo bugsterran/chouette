@@ -1,7 +1,7 @@
 # ext-hooks — external AI CLIs into Chouette
 `ext_hook.py` reads hook JSON on stdin and sends it to `POST http://127.0.0.1:8799/api/hook`.
-Change the endpoint with `SIDEREUS_HOOK_URL` or `--url`; `--dry-run` prints the body to stderr only.
-Supported `--platform` (source of truth: `EXT_PLAT` in `sidereus/ext_store.py`): `gemini codex copilot cursor cline windsurf warp trae zed grok deepseek qwen kimi mistral ollama perplexity huggingface meta openrouter pi` (20 · ⚠Claude is not in the list - Chouette already reads its transcripts)
+Change the endpoint with `CHOUETTE_HOOK_URL` or `--url`; `--dry-run` prints the body to stderr only.
+Supported `--platform` (source of truth: `EXT_PLAT` in `chouette/ext_store.py`): `gemini codex copilot cursor cline windsurf warp trae zed grok deepseek qwen kimi mistral ollama perplexity huggingface meta openrouter pi` (20 · ⚠Claude is not in the list - Chouette already reads its transcripts)
 - Automatic: Settings › «Diagnostics» › «CLI hooks» › «Connect» merges the example below into Cursor, Codex, Gemini or Copilot after a diff preview and confirm (`docs/HOOKS.md` «Automatic connect»).
 - Preview: `bash ext-hooks/demo.sh` starts 3 fake external sessions (thinking · running a tool · waiting for a person) and `bash ext-hooks/demo.sh clean` removes them — for seeing the screen without installing a CLI.
 - In the example JSON, replace `<MAILBOX_CODE_DIR>` with the absolute path of this repository and `<PYTHON>` with macOS `/usr/bin/python3` · Windows `py -3` (or the full `python.exe` path).
@@ -16,11 +16,11 @@ Supported `--platform` (source of truth: `EXT_PLAT` in `sidereus/ext_store.py`):
   - Events are camelCase (`sessionStart` `beforeSubmitPrompt` `preToolUse` `postToolUse` `postToolUseFailure` `stop` `sessionEnd`); `afterAgentThought`/`afterAgentResponse` carry model text and are never sent.
   - The folder comes from the first `workspace_roots` entry (Cursor sends no base `cwd`); `user_email` and tool input are dropped.
   - ⚠`cursor-agent -p` sends no `beforeSubmitPrompt`/`stop`, so a headless row keeps its last state until `sessionEnd`.
-- pi: not a hooks file but an extension, `pi-extension.ts`. «Connect» renders it into `<agent dir>/extensions/sidereus.ts` (`~/.pi/agent` by default) and adds the `sidereus`/`mailbox` MCP servers to `<agent dir>/mcp.json` (`docs/HOOKS.md` «pi»).
+- pi: not a hooks file but an extension, `pi-extension.ts`. «Connect» renders it into `<agent dir>/extensions/chouette.ts` (`~/.pi/agent` by default) and adds the `chouette`/`mailbox` MCP servers to `<agent dir>/mcp.json` (`docs/HOOKS.md` «pi»).
   - It spawns `ext_hook.py`, `invite_notice.py`, `pipelines_brief.py`, `pl_mark.py` and `pl_flow.py` with `--platform pi` (5 s timeout, never throws); a `pl_flow.py` deny blocks the bash call.
   - ⚠Session id, cwd, event and tool name only; the bash command goes to `pl_mark.py`/`pl_flow.py` and nowhere else. Prompt and tool results are never sent.
   - Mail wake: a `pi_wake.py` child waits on the mailbox (no model turn) and the extension starts one «[mailbox] N new mail …» turn with `pi.sendUserMessage` while pi is idle; the id is `<folder>-pi` (or the `pi:<cwd>` key). Update the installed copy with «Connect», then restart pi or `/reload`.
-- Copilot CLI: copy `copilot-hooks-example.json` to `~/.copilot/hooks/sidereus.json` (or `$COPILOT_HOME/hooks/`). ★Verified on macOS, Copilot CLI 1.0.105 (2026-10-31): list, state.
+- Copilot CLI: copy `copilot-hooks-example.json` to `~/.copilot/hooks/chouette.json` (or `$COPILOT_HOME/hooks/`). ★Verified on macOS, Copilot CLI 1.0.105 (2026-10-31): list, state.
   - Register PascalCase event names only. ⚠Never also register the camelCase names - every event then fires twice.
   - `PermissionRequest` arrives camelCase (`hookName` `sessionId` `toolName`) even when registered PascalCase; it maps to `Notification` (waiting for approval until `PostToolUse`). `toolInput`, `permissionSuggestions` and `timestamp` are dropped.
 - The other 15: in `generic-hooks-example.json`, **replace every** `<PLATFORM>` with a value from the list above and use it as that CLI's hook config file (JSON allows no comments, so only the placeholder is left)
@@ -42,10 +42,10 @@ Waking an idle session: each CLI's method is one row of `WAKE` in `hooks/mail_wa
   - If you type first, the waiter exits. No daemon, a thread not loaded in it, or `codex exec` = nothing happens; «Mail waiting» stays the fallback.
   - Approval: `default_tools_approval_mode = "approve"` on `[mcp_servers.mailbox]` (`codex-config-example.toml`) lets the woken turn read mail without a prompt. Only this server's tools; shell and other approvals are unchanged. Restart the session after editing.
   - ⚠Limits: the methods it calls (`thread/loaded/list`, `thread/resume`, `turn/start`) are documented app-server methods not marked experimental, but the daemon socket path is undocumented (an implementation detail) and the WebSocket transport is experimental (stdio is the default). A Codex update can break the wake; it then exits quietly (`.codex-wake.log` records the step, error type and Codex version) and «Mail waiting» stays the fallback. ★0.163.0 (2026-10-21): the injected turn ran in 17 s, every hook fired, it showed in the TUI. ★0.164.0 (2026-10-24): works without `experimentalApi`. macOS/Linux only — on Windows the daemon has no unix socket, so nothing is spawned.
-- Codex: `stop-wait`, **opt-in, for unattended sessions only** — the example ships turn-end delivery. To enable, append `--wait` (instead of `--wake`) and set timeout 3600 in `~/.codex/hooks.json`, then re-approve with `/hooks` (the hash changes). It waits up to 59 min (`SIDEREUS_MAIL_WAIT_S`) and blocks when mail arrives.
+- Codex: `stop-wait`, **opt-in, for unattended sessions only** — the example ships turn-end delivery. To enable, append `--wait` (instead of `--wake`) and set timeout 3600 in `~/.codex/hooks.json`, then re-approve with `/hooks` (the hash changes). It waits up to 59 min (`CHOUETTE_MAIL_WAIT_S`) and blocks when mail arrives.
   - ⚠The wait runs after every interactive turn: the TUI shows «Working · Running hook» and a prompt you type only queues (Codex does not cancel the hook) until mail arrives, the timeout, or Esc. ★0.163.0 (2026-10-20): a 1884 s dead gap inside one turn — Codex looked hung on simple requests. Never make `--wait` the default for an interactive Codex.
   - ⚠After 59 min the turn ends and waiting resumes only after the next prompt; the attention signal covers that gap.
-  - After `SIDEREUS_MAIL_WAIT_MAX` (20) mail wakes without a human prompt it stops waiting until you type.
+  - After `CHOUETTE_MAIL_WAIT_MAX` (20) mail wakes without a human prompt it stops waiting until you type.
   - `codex exec` never waits (detected from the rollout's `session_meta`; an unreadable rollout also skips the wait).
 - Gemini: `turn-end` (no async key in the 0.61.0 bundle). Worker mode (`.mail-worker`, Gemini only) waits with `mailbox_wait`.
 - The other 17: `none` (unverified).

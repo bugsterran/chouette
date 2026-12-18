@@ -1,4 +1,4 @@
-"""Token tab «Connections» data (sidereus/mcp_conn.py): per-session MCP nodes and states for cc / Codex / pi.
+"""Token tab «Connections» data (chouette/mcp_conn.py): per-session MCP nodes and states for cc / Codex / pi.
 Every root is a temp dir and every reader is patched on its owner module (never the live ~/.claude, ~/.codex or ~/.pi)."""
 import ast
 import json
@@ -7,17 +7,17 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-MC = sidereus("mcp_conn")
-TI = sidereus("toolidx")
-TV = sidereus("toolinv")
-CX = sidereus("ctxsrc")
-PC = sidereus("plat_codex")
-PP = sidereus("plat_pi")
-PG = sidereus("plat_gemini")
-H = sidereus("harness")
+MC = chouette("mcp_conn")
+TI = chouette("toolidx")
+TV = chouette("toolinv")
+CX = chouette("ctxsrc")
+PC = chouette("plat_codex")
+PP = chouette("plat_pi")
+PG = chouette("plat_gemini")
+H = chouette("harness")
 NOW = 1_800_000_000.0
 SECRET = "SECRET-PAYLOAD-never-kept"
 S1, S2 = "11111111-aaaa-4bbb-8ccc-000000000001", "22222222-aaaa-4bbb-8ccc-000000000002"
@@ -54,7 +54,7 @@ def _w(p, data):
 
 class McpConnTest(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = tempfile.mkdtemp(prefix="sidereus-mc-")
+        t = self.tmp = tempfile.mkdtemp(prefix="chouette-mc-")
         self.cwd, self.other = os.path.join(t, "repo"), os.path.join(t, "other")
         os.makedirs(self.cwd)
         os.makedirs(self.other)
@@ -254,7 +254,7 @@ class McpConnTest(unittest.TestCase):
 
     def test_nongoal_no_spawn_imports(self):
         bad = {"subprocess", "socket", "pty", "multiprocessing", "asyncio", "http", "urllib"}
-        for mod in (MC, sidereus("toolidx_fmt")):
+        for mod in (MC, chouette("toolidx_fmt")):
             with open(mod.__file__, encoding="utf-8") as f:
                 tree = ast.parse(f.read())
             names = set()
@@ -276,7 +276,7 @@ class McpConnTest(unittest.TestCase):
     def test_route_registered_and_wired(self):
         cs = load()
         self.assertEqual(cs.Handler._GET_ROUTES["/api/mcp-conn"].__name__, "_g_mcp_conn")
-        rg, got = sidereus("routes_get"), {}
+        rg, got = chouette("routes_get"), {}
         saved = rg.mcp_conn
         rg.mcp_conn = lambda sid: {"ok": False, "msg": "m", "vars": {"sid": sid}}
         h = rg._GetRoutes()
@@ -288,7 +288,7 @@ class McpConnTest(unittest.TestCase):
         self.assertEqual((got["code"], got["out"]["vars"]["sid"]), (200, "abc"))
 
     def test_demo_shape_matches(self):
-        dt = sidereus("demo_tools")
+        dt = chouette("demo_tools")
         rows = [{"sid": "d-cc", "plat": "cc"}, {"sid": "d-pi", "plat": "pi"}, {"sid": "d-gm", "plat": "gm"}, {"sid": "d-cu", "plat": "cu"}]
         code, b = dt._demo_mcp_conn(NOW, "d-cc", rows)
         self.assertEqual((code, set(b), set(b["servers"][0])),

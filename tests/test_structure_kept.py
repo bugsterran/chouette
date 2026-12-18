@@ -6,10 +6,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-L = sidereus("structure_lang")
-S = sidereus("structure")
+L = chouette("structure_lang")
+S = chouette("structure")
 
 KT = ("package demo.ui\n\nenum class FeedbackState { IDLE, SENT; fun label(): String { return name } }\n"
       "annotation class Marker\ndata class Point(val x: Int, val y: Int) { fun len(): Int { return x } }\n"

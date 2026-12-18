@@ -3,13 +3,13 @@ import io
 import json
 import struct
 import unittest
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 cs = load()
-pg = sidereus("page")
-rg = sidereus("routes_get")
-feat = sidereus("features")
-demo = sidereus("demo")
+pg = chouette("page")
+rg = chouette("routes_get")
+feat = chouette("features")
+demo = chouette("demo")
 
 PATHS = {"/manifest.webmanifest": "application/manifest+json", "/icon.svg": "image/svg+xml",
          "/icon-192.png": "image/png", "/icon-512.png": "image/png"}

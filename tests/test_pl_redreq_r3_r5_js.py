@@ -13,7 +13,7 @@ STUBS = """
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const T = s => s;
 let PLS = { proj: '/p' }, POSTS = [], NOTES = [], CANDS = [];
-const EV = { ok: true, sugg: [{ code: 'redcheck', stage: '검증', cmd: 'sidereus redcheck --pipeline ci --stage 검증 --repo /p' }] };
+const EV = { ok: true, sugg: [{ code: 'redcheck', stage: '검증', cmd: 'chouette redcheck --pipeline ci --stage 검증 --repo /p' }] };
 function plCur(){ return { name: 'ci' }; } function plEvalOf(){ return EV; } function plEvalCands(){ return CANDS; }
 function plEvalSgList(ev){ return ev.sugg; } function plPaint(){} function hhmm(){ return '10:00'; } function note(m){ NOTES.push(m); }
 function archChkCandLabel(c){ return [c.proj, c.sid, c.id].filter(Boolean).join(' · '); }
@@ -58,7 +58,7 @@ class RedReq(unittest.TestCase):
         pv, before, posts, notes, after = r
         self.assertEqual(before, 0)                       # the preview alone sends nothing
         self.assertIn("agent-1", pv)                      # recipient shown
-        self.assertIn("sidereus redcheck --pipeline ci --stage 검증 --repo /p\nTarget repository: /p", pv)
+        self.assertIn("chouette redcheck --pipeline ci --stage 검증 --repo /p\nTarget repository: /p", pv)
         self.assertIn("Run the command above", pv)
         self.assertIn("temporary clone", pv)
         self.assertIn("data-plrrgo", pv)
@@ -68,7 +68,7 @@ class RedReq(unittest.TestCase):
         self.assertEqual(b["plreq"], {"kind": "req", "pipeline": "redcheck", "repo": "/p", "name": "ci", "stage": "검증"})
         self.assertTrue(b["relay"])
         self.assertEqual(b["to"], "agent-1")
-        self.assertTrue(b["body"].startswith("sidereus redcheck --pipeline ci --stage 검증 --repo /p\n"))
+        self.assertTrue(b["body"].startswith("chouette redcheck --pipeline ci --stage 검증 --repo /p\n"))
         self.assertEqual(notes, ["Red check requested → p · s1 · agent-1 · 10:00"])
         self.assertIn("Red check requested", after)
         self.assertNotIn("data-plrrgo", after)            # preview closed after sending

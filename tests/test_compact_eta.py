@@ -1,4 +1,4 @@
-"""Row `cmpEta` «Compacts in ~N turns» (sidereus/compact_eta.py): fixture transcripts and settings in a tmp dir only."""
+"""Row `cmpEta` «Compacts in ~N turns» (chouette/compact_eta.py): fixture transcripts and settings in a tmp dir only."""
 import json
 import os
 import shutil
@@ -7,13 +7,13 @@ import types
 from collections import OrderedDict
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ce = sidereus("compact_eta")
-parse = sidereus("parse")
-sessions = sidereus("sessions")
-children = sidereus("sessions_children")
-bu = sidereus("burn_scan")
+ce = chouette("compact_eta")
+parse = chouette("parse")
+sessions = chouette("sessions")
+children = chouette("sessions_children")
+bu = chouette("burn_scan")
 
 
 def _asst(ctx, mid, side=False):

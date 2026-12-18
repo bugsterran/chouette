@@ -1,10 +1,10 @@
 """boot_time caches a failed read too: a failing sysctl runs once, not on every call."""
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ag = sidereus("agents")
+ag = chouette("agents")
 
 
 class BootTimeCache(unittest.TestCase):

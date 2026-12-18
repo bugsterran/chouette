@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 from tests._node import node_e
 from tests.test_mcpconn_js import _FS, _PRE, _read
 
@@ -77,7 +77,7 @@ class McpConnHooksJs(unittest.TestCase):
         self.assertEqual(got["pretooluse"], {"step": 2, "branch": False})
 
     def test_R1_gemini_names_match_plat_gemini_lane(self):
-        lane = sidereus("plat_gemini").LANE
+        lane = chouette("plat_gemini").LANE
         out = _js("console.log(JSON.stringify({p: Object.fromEntries(%s.map(n => [n, mcpcHookPlace(n)])), m: MCPC_HOOK_MAIN}))"
                   % json.dumps(sorted(set(list(lane) + [v for v in lane.values() if v]))))
         for g, cc in lane.items():
@@ -162,11 +162,11 @@ class McpConnHooksJs(unittest.TestCase):
         self.assertIn('data-mcpcn="BeforeTool"', _stations(h)[2])
 
     def test_R1_pi_extensions_row_only(self):
-        h = _flow([_it("sidereus"), _it("Stop")], plat="pi", nc=True)
+        h = _flow([_it("chouette"), _it("Stop")], plat="pi", nc=True)
         self.assertNotIn("<ol", h)
         self.assertNotIn("ghost", h)
         self.assertIn("<span>확장</span><b>2</b>", h)
-        self.assertEqual(re.findall(r'data-mcpcn="([^"]*)"', h), ["sidereus", "Stop"])  # extension names, not placed on a rail
+        self.assertEqual(re.findall(r'data-mcpcn="([^"]*)"', h), ["chouette", "Stop"])  # extension names, not placed on a rail
 
     def test_R1_rule1_no_command_or_output(self):
         for plat, nc in (("cc", False), ("cx", True), ("gm", True), ("pi", True)):
@@ -237,7 +237,7 @@ class HookActiveMark(unittest.TestCase):
         self.assertIn('mcpchst none', cc)
         self.assertNotIn('mcpchst live', cc)
         pi = _js("console.log(JSON.stringify(mcpcKindLegend('hook', {ok: true, sid: 's', plat: 'pi', "
-                 "kinds: {hook: {items: [{name: 'sidereus', n: 1}]}}})))")
+                 "kinds: {hook: {items: [{name: 'chouette', n: 1}]}}})))")
         self.assertIn('mcpchst on', pi)
         self.assertNotIn('mcpchst live', pi)
         self.assertNotIn('mcpchst none', pi)

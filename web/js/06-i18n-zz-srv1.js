@@ -1,6 +1,6 @@
-// Korean for server text from chat_server.py and sidereus/a*-h*.py (English source; dynamic parts arrive as TV {msg, vars}).
+// Korean for server text from chat_server.py and chouette/a*-h*.py (English source; dynamic parts arrive as TV {msg, vars}).
 Object.assign(I18N.ko, {
-  // health-strip warnings (warn_once templates, sidereus/a*-h*.py; slots filled by TV)
+  // health-strip warnings (warn_once templates, chouette/a*-h*.py; slots filled by TV)
   "{name} record scan failed: {err}": "{name} 기록 읽기 실패: {err}",
   "{name} record scan is slow ({sec}s)": "{name} 기록 읽기가 느립니다 ({sec}s)",
   "Could not build the agent cost table ({err}) — the table is empty": "서브에이전트 원가표를 만들지 못했습니다({err}) — 표가 빕니다",
@@ -62,9 +62,9 @@ Object.assign(I18N.ko, {
   "git allow-list failed ({err}) — only the Chouette repo is allowed": "git 허용 목록 조회 실패({err}) — 슈에뜨 저장소만 허용합니다",
   "Could not list the session's repos ({err})": "세션 저장소 목록을 만들지 못했습니다({err})",
   "Could not read {name} history ({err})": "{name} 이력을 읽지 못했습니다({err})",
-  // hook gaps warning: the doc reference is baked into the template (sidereus/ext.py, sidereus/plat_gemini.py HOOK_DOC_EN)
+  // hook gaps warning: the doc reference is baked into the template (chouette/ext.py, chouette/plat_gemini.py HOOK_DOC_EN)
   "Chouette hooks are missing from {name} settings ({miss}) — re-merge them per the Gemini section of docs/HOOKS.md": "{name} 설정에서 슈에뜨 훅이 빠졌습니다 ({miss}) — docs/HOOKS.md Gemini 절대로 다시 병합하세요",
-  // diff errors and pushed-window label (sidereus/git_view.py)
+  // diff errors and pushed-window label (chouette/git_view.py)
   "Only ancestor commits of this branch can be used as the base.": "이 브랜치의 조상 커밋만 기준으로 쓸 수 있습니다.",
   "The file path is not valid.": "파일 경로가 올바르지 않습니다.",
   "Unknown base.": "알 수 없는 기준입니다.",
@@ -72,9 +72,9 @@ Object.assign(I18N.ko, {
   "git failed ({err})": "git 실패({err})",
   "Commit not in this repository ({sha}).": "이 저장소에 없는 커밋입니다({sha}).",
   "3 days": "3일",
-  // history transcript error (sidereus/history.py)
+  // history transcript error (chouette/history.py)
   "Could not find the transcript for session {sid}.": "세션 {sid} 의 트랜스크립트를 찾지 못했습니다.",
-  // viewer DM / thread-close errors (sidereus/bus.py)
+  // viewer DM / thread-close errors (chouette/bus.py)
   "Sender and recipient are the same": "보낸이와 받는이가 같습니다",
   "The message is too long": "본문이 너무 깁니다",
   "Invalid session id": "잘못된 세션 id 입니다",

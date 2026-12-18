@@ -56,7 +56,7 @@ class SessEndedMerged(unittest.TestCase):
         self.assertIn("1 hidden by filter", o["h"])
 
     def test_cpgo_done_opens_recent(self):
-        o = _js("cpGo(SESS[2]); console.log(JSON.stringify({open: SREC.open, err: SREC.err, st: STORE['sidereus.sesrec'],"
+        o = _js("cpGo(SESS[2]); console.log(JSON.stringify({open: SREC.open, err: SREC.err, st: STORE['chouette.sesrec'],"
                 " calls: CALLS, scrolled: els.sesrec.scrolled, flash: cpFlash, q: SREC.q, fin: FIN.value, go: SREC.go}));")
         self.assertTrue(o["open"])
         self.assertFalse(o["err"])

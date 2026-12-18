@@ -1,4 +1,4 @@
-"""«Tools» rows for pi, Codex and Gemini (sidereus/toolinv_ext.py): kinds, on/off, masking, read-only, Claude rows unchanged.
+"""«Tools» rows for pi, Codex and Gemini (chouette/toolinv_ext.py): kinds, on/off, masking, read-only, Claude rows unchanged.
 Fixtures live in a temp dir; plat_*.root, ctxsrc.CLAUDE_DIR/CLAUDE_JSON and toolinv's lookups are patched (never live config)."""
 import json
 import os
@@ -6,14 +6,14 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-cx = sidereus("ctxsrc")
-tv = sidereus("toolinv")
-te = sidereus("toolinv_ext")
-ppi, pcx, pgm = sidereus("plat_pi"), sidereus("plat_codex"), sidereus("plat_gemini")
-hr, hs = sidereus("hook_remove"), sidereus("harness")
+cx = chouette("ctxsrc")
+tv = chouette("toolinv")
+te = chouette("toolinv_ext")
+ppi, pcx, pgm = chouette("plat_pi"), chouette("plat_codex"), chouette("plat_gemini")
+hr, hs = chouette("hook_remove"), chouette("harness")
 SECRET = "SECRET-ENV-do-not-leak"
 ARGSECRET = "SECRET-ARG-do-not-leak"
 TOKEN = "abcdef0123456789abcdef"  # gitleaks:allow
@@ -47,7 +47,7 @@ model = "y"
 
 class ToolInvExtTest(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-tvx-"))
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-tvx-"))
         self.home = os.path.join(t, "home", ".claude")
         self.cj = os.path.join(t, "home", ".claude.json")
         self.proj = os.path.join(t, "work", "repo")

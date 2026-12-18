@@ -135,9 +135,9 @@ def _quiet(r):
 def _suspect(r, myrooms):
     """Is a skipped post evidence that «my identity is wrong»?
 
-    ★Measured 2026-09-22 (Sidereus): the warning "skipped N · delivery 0 for 299,655s" fired for 83 hours
-      while identity was correct (ME=SELF=Sidereus · registered). All 16 new bus posts in that span were in
-      **room-A, a room I had not joined**, and 1:1s to Sidereus were 0 in the whole 972-line bus — «delivery 0»
+    ★Measured 2026-09-22 (Chouette): the warning "skipped N · delivery 0 for 299,655s" fired for 83 hours
+      while identity was correct (ME=SELF=Chouette · registered). All 16 new bus posts in that span were in
+      **room-A, a room I had not joined**, and 1:1s to Chouette were 0 in the whole 972-line bus — «delivery 0»
       was normal; only the warning was wrong. The old condition was «any post by others», so a quiet identity nags forever.
     ⇒ Posts with another owner are not counted. Only two kinds of evidence:
       ⓐ a post in **my room** that got filtered — SELF overreach (the shape of the 2026-08-07 incident)

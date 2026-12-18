@@ -7,7 +7,7 @@ import unittest
 from tests._load import load
 
 load()
-from sidereus.transcript import _tail_incr
+from chouette.transcript import _tail_incr
 
 
 def _old(fp, nb, prev):

@@ -2,15 +2,15 @@
 //   ★Failure signatures and burn row names are still Korean on the wire (stored cards read them as is); srvEn() below gives
 //   their English at render time. ⚠Korean mode never reaches srvEn's English path.
 Object.assign(I18N.ko, {
-  // health strip — stale collector labels (sidereus/live.py _STALE_LABEL)
+  // health strip — stale collector labels (chouette/live.py _STALE_LABEL)
   'official sessions': '공식 세션', 'processes': '프로세스', 'watch processes': '감시 프로세스', 'tool runs': '툴 실행',
-  // failure grade basis phrases (sidereus/failures.py _fail_grade)
+  // failure grade basis phrases (chouette/failures.py _fail_grade)
   'api_error record (written by the harness itself)': 'api_error 기록(하네스가 직접 남긴 오류)',
   'Blocked by me — permission denial or hook block': '내가 막은 것 — 권한 거부·훅 차단',
   'A tool returned an error — part of the normal workflow': '도구가 오류를 돌려줌 — 작업 흐름의 일부',
-  // quota denominator source (sidereus/usage.py)
+  // quota denominator source (chouette/usage.py)
   'calibrated': '보정', 'observed max': '관측 최대',
-  // fixed error messages (sidereus/work.py, sidereus/structure.py, sidereus/demo.py, chat_server.py)
+  // fixed error messages (chouette/work.py, chouette/structure.py, chouette/demo.py, chat_server.py)
   'Only sessions shown on screen can be opened.': '화면에 있는 세션만 볼 수 있습니다.',
   'Could not find the session transcript.': '세션 트랜스크립트를 찾지 못했습니다.',
   "Could not find that subagent's record (it may not be written yet).": '그 서브에이전트의 기록을 찾지 못했습니다(아직 안 쓰였을 수 있습니다).',
@@ -20,8 +20,8 @@ Object.assign(I18N.ko, {
   'A room name and a target are required.': '방 이름과 대상이 필요합니다.',
   'The Size view is not available in demo mode': '데모 모드에서는 크기 보기를 쓸 수 없습니다',
 });
-// Korean phrases the server still sends: failure signatures (sidereus/failures_scan.py, failures.py), burn row names
-//   (sidereus/burn_scan.py, burn_usage.py), external blocked label (sidereus/ext.py). Callers holding such a field call srvEn().
+// Korean phrases the server still sends: failure signatures (chouette/failures_scan.py, failures.py), burn row names
+//   (chouette/burn_scan.py, burn_usage.py), external blocked label (chouette/ext.py). Callers holding such a field call srvEn().
 //   ⚠Patterns are anchored to the exact server templates; a miss returns the source text (never breaks the screen).
 const SRV_EN = {'도구 오류': 'Tool error', 'API 오류': 'API error', '백그라운드 작업': 'Background task',
                 '승인 대기': 'Waiting for approval', '(이름 없음)': '(unnamed)', '기타': 'Other',
@@ -52,7 +52,7 @@ function srvEn(s){
   for(const [rx, en] of SRV_EN_RX) o = o.replace(rx, en);
   return o;
 }
-// Health strip warning (sidereus/warn.py `warn_once`): the server sends English `msg`/`msgEn` and `tv` parts for Korean.
+// Health strip warning (chouette/warn.py `warn_once`): the server sends English `msg`/`msgEn` and `tv` parts for Korean.
 function hlMsg(w){
   const m = String((w && w.msg) || '');
   if(LANG !== 'en') return w && Array.isArray(w.tv) ? w.tv.map(x => TV(x)).join(' · ') : m;   // tv = [{msg, vars}] parts

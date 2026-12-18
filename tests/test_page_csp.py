@@ -5,10 +5,10 @@ import hashlib
 import re
 import unittest
 from html.parser import HTMLParser
-from tests._load import sidereus
+from tests._load import chouette
 
-rg = sidereus("routes_get")
-pg = sidereus("page")
+rg = chouette("routes_get")
+pg = chouette("page")
 
 # The CSP before hashing; only script-src may differ from it (R4).
 OLD_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "

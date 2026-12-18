@@ -7,7 +7,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
-from _load import load, sidereus  # noqa: E402
+from _load import load, chouette  # noqa: E402
 
 FROZEN = 1790000000.0          # fixed epoch; expected text is derived with the same local-time rules
 STAMP = time.strftime("%Y-%m-%d %H:%M:%S ", time.localtime(FROZEN))
@@ -15,7 +15,7 @@ STAMP = time.strftime("%Y-%m-%d %H:%M:%S ", time.localtime(FROZEN))
 
 class WarnTimestamp(unittest.TestCase):
     def setUp(self):
-        self.W = sidereus("warn")
+        self.W = chouette("warn")
         W = self.W
         self.saved = (list(W._WARN_LOG), set(W._warned), dict(W._SOFT), dict(W._wmute), W._clock)
         W._WARN_LOG[:] = []

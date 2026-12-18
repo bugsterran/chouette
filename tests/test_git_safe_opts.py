@@ -5,9 +5,9 @@ import subprocess
 import threading
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
+gi = chouette("gitinfo")
 
 
 class SafeArgv(unittest.TestCase):
@@ -119,8 +119,8 @@ class StructureSpawns(unittest.TestCase):
         self.td.cleanup()
 
     def test_log_and_show(self):
-        sidereus("structure_snap")._struct_git(self.td.name)
-        sidereus("structure")._struct_src_at(self.td.name, "a.py", "git", "abc1234", 0)
+        chouette("structure_snap")._struct_git(self.td.name)
+        chouette("structure")._struct_src_at(self.td.name, "a.py", "git", "abc1234", 0)
         log, show = self.seen[0], self.seen[1]
         n = len(gi.GIT_SAFE_OPTS) + 1
         self.assertEqual(log[1:n], gi.GIT_SAFE_OPTS)
@@ -130,7 +130,7 @@ class StructureSpawns(unittest.TestCase):
 
 class FileDiffCapped(unittest.TestCase):
     def setUp(self):
-        self.gv = gv = sidereus("git_view")
+        self.gv = gv = chouette("git_view")
         self._saved = (gv._git_run, gv._git_run_capped, gv.sessions_rows)
         gv.sessions_rows = lambda **k: [{"cwd": "/r", "repos": []}]
         gv._git_run = lambda cwd, args, timeout, wait=None: subprocess.CompletedProcess(args, 0, "", "")

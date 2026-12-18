@@ -1,15 +1,15 @@
 // ★Sessions drawer (replaces the right column with a top-right modal-like view). Header «Sessions» opens `aside.lside` top-right; pin = the old right column.
-//   ⚠Keys: sidereus.sespin ('1' pinned) · sidereus.sesdr ('1' drawer open). sidereusLsOff is migrated once ('0' forced open → pinned, else drawer) and removed.
+//   ⚠Keys: chouette.sespin ('1' pinned) · chouette.sesdr ('1' drawer open). chouetteLsOff is migrated once ('0' forced open → pinned, else drawer) and removed.
 let SESPIN = false, SESOPEN = false, sesdrBdg = '';
 (function(){
-  let p = lsGet('sidereus.sespin', null), ok = true;
-  // One-time sidereusLsOff migration (09-24) — remove after 2026-10-24, when every open tab has run it.
-  if(p === null){ p = lsGet('sidereusLsOff', null) === '0' ? '1' : '0'; ok = lsSet('sidereus.sespin', p) && lsDel('sidereusLsOff'); }
-  if(ok){ SESPIN = p === '1'; SESOPEN = lsGet('sidereus.sesdr', null) === '1'; }
+  let p = lsGet('chouette.sespin', null), ok = true;
+  // One-time chouetteLsOff migration (09-24) — remove after 2026-10-24, when every open tab has run it.
+  if(p === null){ p = lsGet('chouetteLsOff', null) === '0' ? '1' : '0'; ok = lsSet('chouette.sespin', p) && lsDel('chouetteLsOff'); }
+  if(ok){ SESPIN = p === '1'; SESOPEN = lsGet('chouette.sesdr', null) === '1'; }
   if(ISPOP || ISWP || ISBP) SESOPEN = false;       // popup windows have no header button
 })();
 function sesdrPinned(){ return SESPIN; }
-function sesdrSave(){ lsSet('sidereus.sespin', SESPIN ? '1' : '0') && lsSet('sidereus.sesdr', SESOPEN ? '1' : '0'); }
+function sesdrSave(){ lsSet('chouette.sespin', SESPIN ? '1' : '0') && lsSet('chouette.sesdr', SESOPEN ? '1' : '0'); }
 // Anchor right under the button row (like the alerts panel) — the header below it grows with tabs/cards and would eat the drawer height.
 function sesdrPlace(){
   const h = document.querySelector('header .hrow'); if(h) document.body.style.setProperty('--sesdr-top', Math.round(h.getBoundingClientRect().bottom + 6) + 'px');
@@ -67,11 +67,11 @@ function sesdrBadge(){
   if(btn) btn.title = TV({msg: 'Sessions — {o} open ({w} working · {n} waiting on you · {i} idle) · Attention {a}',
                           vars: {o: s.open, w: s.work, n: s.need, i: s.idle, a: at}}) + '\n' + T('Show sessions');
 }
-// ★Drawer size (resizable): sidereus.sesdrsz {w,h} = width / max-height px, 0 = default (640 · content-driven).
+// ★Drawer size (resizable): chouette.sesdrsz {w,h} = width / max-height px, 0 = default (640 · content-driven).
 //   ⚠Grips live in #sesrz, a fixed overlay sibling of the aside — the aside itself scrolls, so edge grips inside it would scroll away.
 const SESDR_STEP = 24;
 let SESDRSZ = {w: 0, h: 0};
-try{ const v = JSON.parse(UIS.getItem('sidereus.sesdrsz') || 'null'); if(v && typeof v === 'object') SESDRSZ = {w: +v.w || 0, h: +v.h || 0}; }catch(e){ softErr('sesdrsz-read', e); }
+try{ const v = JSON.parse(UIS.getItem('chouette.sesdrsz') || 'null'); if(v && typeof v === 'object') SESDRSZ = {w: +v.w || 0, h: +v.h || 0}; }catch(e){ softErr('sesdrsz-read', e); }
 function sesdrClampW(w){ return Math.round(Math.max(420, Math.min(Math.min(1200, innerWidth - 32), w))); }
 function sesdrClampH(h){ return Math.round(Math.max(240, Math.min(innerHeight - 80, h))); }
 function sesdrSzApply(){
@@ -79,7 +79,7 @@ function sesdrSzApply(){
   if(SESDRSZ.w) s.setProperty('--sesdr-w', sesdrClampW(SESDRSZ.w) + 'px'); else s.removeProperty('--sesdr-w');
   if(SESDRSZ.h) s.setProperty('--sesdr-mh', sesdrClampH(SESDRSZ.h) + 'px'); else s.removeProperty('--sesdr-mh');
 }
-function sesdrSzSave(){ try{ if(SESDRSZ.w || SESDRSZ.h) UIS.setItem('sidereus.sesdrsz', JSON.stringify(SESDRSZ)); else UIS.removeItem('sidereus.sesdrsz'); }catch(e){ softErr('sesdrsz-write', e); } }
+function sesdrSzSave(){ try{ if(SESDRSZ.w || SESDRSZ.h) UIS.setItem('chouette.sesdrsz', JSON.stringify(SESDRSZ)); else UIS.removeItem('chouette.sesdrsz'); }catch(e){ softErr('sesdrsz-write', e); } }
 // ⚠Reset is per grip on purpose: an edge resets its own axis, the corner resets both — the tooltip says which.
 function sesrzTips(o){
   if(!o) return;

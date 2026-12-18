@@ -1,4 +1,4 @@
-"""Attention-row lifetime note: server `until` on card signals only (sidereus/attention.py) and
+"""Attention-row lifetime note: server `until` on card signals only (chouette/attention.py) and
 web/js/17-attention.js attnLife wording for live vs after-the-fact signals."""
 import json
 import re

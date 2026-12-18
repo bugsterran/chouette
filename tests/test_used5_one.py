@@ -7,8 +7,8 @@ from datetime import datetime, timezone
 
 from tests import _load
 
-b = _load.sidereus("burn")
-st = _load.sidereus("state")
+b = _load.chouette("burn")
+st = _load.chouette("state")
 
 NOW = 1_800_000_000.0
 START = NOW - 3600.0

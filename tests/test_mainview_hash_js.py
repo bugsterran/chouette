@@ -65,20 +65,20 @@ class MainViewHash(unittest.TestCase):
         self.assertEqual(boot("#structure", own={"mbMainView": "chat"}, popup=True), "chat")
 
     def test_r4_stored_tokens_tools_lands_on_tools(self):
-        self.assertEqual(boot("", ui={"mbMainView": "token", "sidereus.tkview": "tools"}, full=True),
+        self.assertEqual(boot("", ui={"mbMainView": "token", "chouette.tkview": "tools"}, full=True),
                          ["tools", "tools", [["mbMainView", "tools"]]])
         # a typed hash wins: the old sub-view still migrates (mvToolsMoved) but the tab is the hash's
-        self.assertEqual(boot("#tokens", ui={"sidereus.tkview": "conn"}, full=True), ["token", "conn", []])
+        self.assertEqual(boot("#tokens", ui={"chouette.tkview": "conn"}, full=True), ["token", "conn", []])
 
     def test_r4_tokens_redirect_with_pipelines_off(self):
-        self.assertEqual(boot("", ui={"mbMainView": "token", "sidereus.tkview": "tools", "mbTabsOff": '["pipe"]'}, full=True),
+        self.assertEqual(boot("", ui={"mbMainView": "token", "chouette.tkview": "tools", "mbTabsOff": '["pipe"]'}, full=True),
                          ["tools", "tools", [["mbMainView", "tools"]]])
 
     def test_r4_stored_pipelines_tool_view_lands_on_tools(self):
-        self.assertEqual(boot("", ui={"mbMainView": "pipe", "sidereus.plview": "conn"}, full=True),
+        self.assertEqual(boot("", ui={"mbMainView": "pipe", "chouette.plview": "conn"}, full=True),
                          ["tools", "conn", [["mbMainView", "tools"]]])
-        self.assertEqual(boot("#pipelines", ui={"sidereus.plview": "tools"}, full=True), ["pipe", "tools", []])
-        self.assertEqual(boot("", own={"mbMainView": "pipe"}, ui={"sidereus.plview": "conn"}, full=True),
+        self.assertEqual(boot("#pipelines", ui={"chouette.plview": "tools"}, full=True), ["pipe", "tools", []])
+        self.assertEqual(boot("", own={"mbMainView": "pipe"}, ui={"chouette.plview": "conn"}, full=True),
                          ["tools", "conn", [["mbMainView", "tools"]]])
 
     def test_r4_end_to_end_tlview_and_plview_rewrite(self):
@@ -87,29 +87,29 @@ class MainViewHash(unittest.TestCase):
         tl = re.search(r"^const TLVIEWS = .*?^\}\)\(\);", src["47a-tools-tab.js"], re.S | re.M).group(0)
         pl = re.search(r"^const PLVIEWS = .*?^\}\)\(\);", src["48-pipeline.js"], re.S | re.M).group(0)
         iife = re.search(r"^let mainView = \(\(\) => \{.*?\}\)\(\);", js_all(), re.S | re.M).group(0)
-        for hash_, ui, tab, want in (("#pipelines", {"sidereus.plview": "tools"}, "pipe", "tools"),
-                                     ("", {"mbMainView": "pipe", "sidereus.plview": "conn"}, "tools", "conn"),
-                                     ("", {"mbMainView": "token", "sidereus.tkview": "conn", "mbTabsOff": '["pipe"]'}, "tools", "conn")):
+        for hash_, ui, tab, want in (("#pipelines", {"chouette.plview": "tools"}, "pipe", "tools"),
+                                     ("", {"mbMainView": "pipe", "chouette.plview": "conn"}, "tools", "conn"),
+                                     ("", {"mbMainView": "token", "chouette.tkview": "conn", "mbTabsOff": '["pipe"]'}, "tools", "conn")):
             body = ("const location = {hash: %s}, UIS = %s, SETS = [];\n" % (json.dumps(hash_), json.dumps(ui))
                     + "const ISPOP = false, ISWP = false, ISBP = false;\nlet mvToolsMoved = '';\n"
                     + "function tabOwn(k){ return null; } function tabSet(k, v){ SETS.push([k, v]); return true; }\n"
                     + "function lsGet(k, d){ return Object.prototype.hasOwnProperty.call(UIS, k) ? UIS[k] : d; } function lsSet(k, v){ UIS[k] = v; }\n"
                     + iife + "\n" + tl + "\n" + pl + "\n"
-                    + "process.stdout.write(JSON.stringify([mainView, TLVIEW, PLVIEW, UIS['sidereus.plview'] || null]));")
-            plv = "pipe" if "sidereus.plview" in ui else None
+                    + "process.stdout.write(JSON.stringify([mainView, TLVIEW, PLVIEW, UIS['chouette.plview'] || null]));")
+            plv = "pipe" if "chouette.plview" in ui else None
             self.assertEqual(run(body), [tab, want, "pipe", plv], (hash_, ui))
 
     def test_typed_hash_beats_old_tool_view_redirect(self):
         """/#pipelines with an old plview 'conn' opens Pipelines; no mbMainView write, the sub-view still reaches 47a."""
-        self.assertEqual(boot("#pipelines", ui={"sidereus.plview": "conn"}), "pipe")
-        self.assertEqual(boot("#pipelines", ui={"mbMainView": "time", "sidereus.plview": "conn"}, full=True), ["pipe", "conn", []])
+        self.assertEqual(boot("#pipelines", ui={"chouette.plview": "conn"}), "pipe")
+        self.assertEqual(boot("#pipelines", ui={"mbMainView": "time", "chouette.plview": "conn"}, full=True), ["pipe", "conn", []])
 
     def test_r4_usage_and_other_tabs_unchanged(self):
-        self.assertEqual(boot("#tokens", ui={"sidereus.tkview": "use"}, full=True), ["token", "", []])
+        self.assertEqual(boot("#tokens", ui={"chouette.tkview": "use"}, full=True), ["token", "", []])
         self.assertEqual(boot("#tokens", full=True), ["token", "", []])   # bare #tokens with no stored view still opens Usage
-        self.assertEqual(boot("", ui={"mbMainView": "time", "sidereus.tkview": "tools"}, full=True), ["time", "", []])
-        self.assertEqual(boot("", ui={"mbMainView": "time", "sidereus.plview": "conn"}, full=True), ["time", "", []])
-        self.assertEqual(boot("#pipelines", ui={"sidereus.plview": "harness"}, full=True), ["pipe", "", []])
+        self.assertEqual(boot("", ui={"mbMainView": "time", "chouette.tkview": "tools"}, full=True), ["time", "", []])
+        self.assertEqual(boot("", ui={"mbMainView": "time", "chouette.plview": "conn"}, full=True), ["time", "", []])
+        self.assertEqual(boot("#pipelines", ui={"chouette.plview": "harness"}, full=True), ["pipe", "", []])
         self.assertEqual(boot("#tools", full=True), ["tools", "", []])
 
     def test_r1_tools_tab_below_structure(self):

@@ -11,15 +11,15 @@ import unittest
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import sidereus
+from tests._load import chouette
 
-parse = sidereus("parse")
-sessions = sidereus("sessions")
-children = sidereus("sessions_children")
-agents = sidereus("agents")
-F = sidereus("failures")
-S = sidereus("failures_scan")
-_FROZEN = (parse, sessions, agents, F, S, sidereus("notes"), sidereus("cards"), sidereus("retro"))
+parse = chouette("parse")
+sessions = chouette("sessions")
+children = chouette("sessions_children")
+agents = chouette("agents")
+F = chouette("failures")
+S = chouette("failures_scan")
+_FROZEN = (parse, sessions, agents, F, S, chouette("notes"), chouette("cards"), chouette("retro"))
 
 SECRET = "SECRET-7f3a rm -rf /w/private-notes"
 CWD = "/w/repo-m"
@@ -78,8 +78,8 @@ class SessionRowKeys(_Patch):
 
     def test_now_line_carries_no_command(self):
         # R3: a forged nowmark record with `command` and a long `g` -> the row keeps neither the key nor more than 80 chars.
-        nm = sidereus("now_marks")
-        d = tempfile.mkdtemp(prefix="sidereus-nowmark-")
+        nm = chouette("now_marks")
+        d = tempfile.mkdtemp(prefix="chouette-nowmark-")
         self.addCleanup(shutil.rmtree, d, True)
         self.patch(nm, "NM_DIR", d)
         self.patch(nm, "_NM_PRUNE_AT", [float(NOW)])
@@ -108,7 +108,7 @@ class SessionRowKeys(_Patch):
 
     def test_reasoning_strip_carries_no_body(self):
         # R4: rsn reads the `effort` key and thinking block TYPES only — bodies inside them never reach the row.
-        ss = sidereus("sess_strip")
+        ss = chouette("sess_strip")
         self.patch(ss, "head_ts", lambda fp: parse.iso_epoch(T0) - 600)
         line = json.loads(_asst({"type": "thinking", "thinking": SECRET, "signature": SECRET},
                                 {"type": "redacted_thinking", "data": SECRET},
@@ -121,7 +121,7 @@ class SessionRowKeys(_Patch):
 
 class AgentLastIsToolName(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-meta-")
+        self.d = tempfile.mkdtemp(prefix="chouette-meta-")
         self.addCleanup(shutil.rmtree, self.d, True)
         agents._AGENT_LAST.clear()
 
@@ -168,7 +168,7 @@ class FailuresPayload(_Patch):
         self.assertEqual(ev["tool"], "")
 
     def test_fail_read_maps_tool_use_ids(self):
-        d = tempfile.mkdtemp(prefix="sidereus-meta-fr-")
+        d = tempfile.mkdtemp(prefix="chouette-meta-fr-")
         self.addCleanup(shutil.rmtree, d, True)
         fp = os.path.join(d, "s.jsonl")
         with open(fp, "w", encoding="utf-8") as f:
@@ -189,7 +189,7 @@ class FailuresPayload(_Patch):
 
 class WreckageSteps(_Patch):
     def test_steps_have_no_tool_input(self):
-        d = tempfile.mkdtemp(prefix="sidereus-meta-wr-")
+        d = tempfile.mkdtemp(prefix="chouette-meta-wr-")
         self.addCleanup(shutil.rmtree, d, True)
         fp = os.path.join(d, "agent-x.jsonl")
         open(fp, "w", encoding="utf-8").close()
@@ -205,7 +205,7 @@ class WreckageSteps(_Patch):
 
 class RetroSigs(_Patch):
     def test_tool_sigs_are_fixed_label_plus_tool(self):
-        R = sidereus("retro")
+        R = chouette("retro")
         now = NOW
         evs = [{"at": now - 60, "kind": "tool", "tool": "Bash", "sig": "Exit code N " + SECRET, "grade": "noise",
                 "proj": "p", "text": SECRET},
@@ -234,7 +234,7 @@ class RetroSigs(_Patch):
 
 class TransitionCardsNoText(_Patch):
     def test_ask_abort_cards_have_empty_body(self):
-        notes = sidereus("notes")
+        notes = chouette("notes")
         added = []
         self.patch(notes, "_card_add", lambda *a, **k: added.append(a))
         for end in ("ask", "abort"):
@@ -251,7 +251,7 @@ class TransitionCardsNoText(_Patch):
 
 class OldStoredCards(_Patch):
     def test_old_transition_card_body_is_sent_empty(self):
-        C = sidereus("cards")
+        C = chouette("cards")
         now = NOW
         stored = [json.dumps({"at": "2026-09-25T10:00:00", "kind": k, "project": "p", "title": "t",
                               "text": "지시: " + SECRET, "cwd": CWD}) for k in ("ask", "abort", "wait")]
@@ -266,7 +266,7 @@ class OldStoredCards(_Patch):
 
 class DemoRows(unittest.TestCase):
     def test_demo_sessions_and_cards_carry_no_text(self):
-        demo = sidereus("demo")
+        demo = chouette("demo")
         w = demo.World(anchor=1_790_000_000, page_build="x", now=1_790_000_000)
 
         class _U:

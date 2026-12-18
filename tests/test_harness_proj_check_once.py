@@ -3,13 +3,13 @@
 import os
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests import test_harness as TH
 
 load()
-H = sidereus("harness")
-PL = sidereus("pipeline")
-PP = sidereus("pipeline_projects")
+H = chouette("harness")
+PL = chouette("pipeline")
+PP = chouette("pipeline_projects")
 
 
 class ProjCheckOnceTest(unittest.TestCase):

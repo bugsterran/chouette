@@ -6,11 +6,11 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import js_fn, sidereus
+from tests._load import js_fn, chouette
 from tests.test_saver_quota_js import jconst
 from tests._node import node_e
 
-LP = sidereus("live_probe")
+LP = chouette("live_probe")
 PRE = r"""
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const T = s => s === 'No prompts' ? '[T]' + s : s;

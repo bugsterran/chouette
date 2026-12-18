@@ -12,12 +12,12 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 from tests.test_arch_brief_layout import layout
 from tests.test_arch_brief_v2 import COMMIT as V2_COMMIT, Base as V2Base
 
-AV = sidereus("arch_verify")
-AB = sidereus("arch_brief")
+AV = chouette("arch_verify")
+AB = chouette("arch_brief")
 FIX = os.path.join(ROOT, "tests", "fixtures", "archmap_repo")
 GENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
             GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid", GIT_AUTHOR_DATE="2000-01-01T00:00:00Z",
@@ -48,7 +48,7 @@ def ev(file, line, symbol):
 class Base(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="sidereus-brief-")
+        cls.tmp = tempfile.mkdtemp(prefix="chouette-brief-")
         repo = os.path.join(cls.tmp, "repo")
         shutil.copytree(FIX, repo)
         for a in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "fixture"]):
@@ -64,7 +64,7 @@ class Base(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def setUp(self):
-        self.store = tempfile.mkdtemp(prefix="sidereus-brief-store-")
+        self.store = tempfile.mkdtemp(prefix="chouette-brief-store-")
         self.p = mock.patch.object(AV, "ARCH_DIR", self.store)
         self.p.start()
 
@@ -385,7 +385,7 @@ class V1GoldenTest(unittest.TestCase):
     def test_v1_render_bytes_unchanged(self):
         import hashlib
         b = self.brief()
-        for h in (AB.render(b), sidereus("arch_brief_html").render(b)):
+        for h in (AB.render(b), chouette("arch_brief_html").render(b)):
             self.assertEqual(hashlib.sha256(h.encode("utf-8")).hexdigest(), self.GOLDEN)
 
 

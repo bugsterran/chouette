@@ -7,16 +7,16 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")
-side = sidereus("ext_side")
-pr = sidereus("ext_presence")
-te = sidereus("timeline_ext")
-cp = sidereus("plat_copilot")
-gm = sidereus("plat_gemini")
-cx = sidereus("plat_codex")
+ext = chouette("ext")
+st = chouette("ext_store")
+side = chouette("ext_side")
+pr = chouette("ext_presence")
+te = chouette("timeline_ext")
+cp = chouette("plat_copilot")
+gm = chouette("plat_gemini")
+cx = chouette("plat_codex")
 
 SID = "1ec64219-92f6-43b6-8f39-ab6a91d31212"
 NOW = datetime(2027, 1, 15, 12, 0, 0).timestamp()      # local noon: «today» never straddles midnight

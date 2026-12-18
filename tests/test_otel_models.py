@@ -1,4 +1,4 @@
-"""R1/R2 «Models»: sidereus/otel.py `_otel_src_models` folds bysrc buckets per model with a main/agent/side split.
+"""R1/R2 «Models»: chouette/otel.py `_otel_src_models` folds bysrc buckets per model with a main/agent/side split.
 
 `_otel_src` is swapped per test; no file, clock or network is used (`now` is passed in).
 """
@@ -8,7 +8,7 @@ import unittest
 
 from tests import _load
 
-o = _load.sidereus("otel")
+o = _load.chouette("otel")
 
 
 def _ts(d, h, m=0):

@@ -7,17 +7,17 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_archmap_v2 import C1, v2_map
 from tests.test_struct_arch_js import run
 
-AM = sidereus("arch_map")
-AV = sidereus("arch_verify")
+AM = chouette("arch_map")
+AV = chouette("arch_verify")
 
 
 def v2_load():
     """arch_map.load() of a stored v2 map (temp store, allow list and HEAD patched; no git)."""
-    tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archv2js-"))
+    tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archv2js-"))
     try:
         repo, store = os.path.join(tmp, "repo"), os.path.join(tmp, "store")
         os.makedirs(repo)

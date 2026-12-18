@@ -231,7 +231,7 @@ function gmsParChip(x, cls){
   return '<span class="gmspar' + (cls ? ' ' + cls : '') + '" title="' + esc(s) + '">' + esc(s) + '</span>';
 }
 // ★Workflow-tool runs (2026-09-26): agents under subagents/workflows/ were invisible. One collapsible node per run —
-//   «Workflow sidereus-change ▰▰▱▱ 1/4 · Implement · 4m · 11M tokens», children = journal labels. Metadata only.
+//   «Workflow chouette-change ▰▰▱▱ 1/4 · Implement · 4m · 11M tokens», children = journal labels. Metadata only.
 const wfFold = new Set();   // run ids the user collapsed (the list re-renders every poll, so <details> state lives here)
 // «Expand all / Collapse all» over every team/workflow group: expand forgets every collapse, collapse pins each id shut.
 function wfFoldAll(ids, open){
@@ -307,7 +307,7 @@ function subLab(lab){
   return {ty: SUB_PLAIN_TY.includes(ty) ? '' : ty, desc: desc || ty};
 }
 // Tree rows for one kind (agent 'a' · command 'b' · watch 'm').
-// Server row label -> shown text; the watcher label (sidereus/live.py «Mailbox watch[ · id]») is translated, the id suffix kept.
+// Server row label -> shown text; the watcher label (chouette/live.py «Mailbox watch[ · id]») is translated, the id suffix kept.
 function sessKidLab(s){
   const m = /^Mailbox watch( · .*)?$/.exec(s);
   // ⚠Other labels are agent/command descriptions (user data) — never through T().

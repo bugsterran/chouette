@@ -6,8 +6,8 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus  # noqa: F401  (puts the repo on sys.path)
-from sidereus import live_agents
+from tests._load import chouette  # noqa: F401  (puts the repo on sys.path)
+from chouette import live_agents
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("perf_budget", os.path.join(os.path.dirname(HERE), "scripts", "perf_budget.py"))
@@ -29,7 +29,7 @@ class Under(unittest.TestCase):
     def test_sibling_prefix_is_outside(self):
         # ⚠Built with os.path.join: _under splits on os.sep, so "/" literals failed on Windows
         tmp = os.path.join(os.sep, "tmp")
-        root = os.path.join(tmp, "sidereus-perf-build.ab")
+        root = os.path.join(tmp, "chouette-perf-build.ab")
         self.assertTrue(pb._under(root, root))
         self.assertTrue(pb._under(os.path.join(root, "pyc", "x.pyc"), root))
         self.assertFalse(pb._under(os.path.join(root + "2", "x"), root))   # a bare startswith let this through

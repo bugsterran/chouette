@@ -3,9 +3,9 @@ R1: a brief-ask DM is plain (sent · gone · done on a newer brief.ok.json, no s
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-PQ = sidereus("pl_reqs")
+PQ = chouette("pl_reqs")
 SID = "0a1b2c3d-0000"
 NOW = 1_000_000.0
 REPO = "/tmp/repo"  # nosec B108 -- fake path, never touched

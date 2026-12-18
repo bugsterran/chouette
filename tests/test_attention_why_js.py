@@ -1,5 +1,5 @@
 """17-attention.js attnWhy renders every attention reason from k + v in both languages.
-Korean must equal the server's former `why` strings (sidereus/attention.py templates) byte for byte;
+Korean must equal the server's former `why` strings (chouette/attention.py templates) byte for byte;
 English must equal the former en rebuild. Rows without v return the server `why` unchanged."""
 import json
 import shutil

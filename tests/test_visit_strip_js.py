@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import js_all, js_fn, sidereus
+from tests._load import js_all, js_fn, chouette
 from tests._node import node_e
 
 STUBS = r"""
@@ -211,13 +211,13 @@ class VisitHtml(unittest.TestCase):
         self.assertTrue(d[2])
 
     def test_keep_constants_match_server(self):
-        pr = sidereus("pl_runs")
+        pr = chouette("pl_runs")
         d = run(out("[VISIT_KEEP_S, VISIT_PAST_MAX, VISIT_RUNS_MAX]"))
         self.assertEqual(d, [pr.PLR_KEEP_S, pr.PLR_PAST_MAX, pr.PLR_MODEL_MAX])
 
 
 def tick_js(seen, sess, extra=""):
-    return ("LSM['sidereus.visit'] = JSON.stringify({seen: " + str(seen) + ", open: null}); SESS = " + json.dumps(sess) + ";"
+    return ("LSM['chouette.visit'] = JSON.stringify({seen: " + str(seen) + ", open: null}); SESS = " + json.dumps(sess) + ";"
             + extra + " visitTick({attention: {at: NOW, rows: []}});")
 
 
@@ -227,7 +227,7 @@ class VisitTick(unittest.TestCase):
             self.skipTest("node not installed")
 
     def test_r1_gap_with_change_shows_and_stores_window(self):
-        d = run("NOW = 2000;" + tick_js(1000, SESS) + out("{h: VISIT.html, rec: JSON.parse(LSM['sidereus.visit']), fit: FIT}"))
+        d = run("NOW = 2000;" + tick_js(1000, SESS) + out("{h: VISIT.html, rec: JSON.parse(LSM['chouette.visit']), fit: FIT}"))
         self.assertIn("Since your last visit", d["h"])
         self.assertEqual(d["rec"], {"seen": 2000, "open": {"since": 1000, "at": 2000}})
         self.assertEqual(d["fit"], 1)
@@ -235,7 +235,7 @@ class VisitTick(unittest.TestCase):
     def test_r3_short_gap_or_no_change_or_blocked_storage_shows_nothing(self):
         d = run("NOW = 2000;" + tick_js(1500, SESS) + " const a = VISIT.html;"
                 " VISIT = {ready: false, away: false, w: 0, html: '', data: null, pop: null};" + tick_js(100, [])
-                + " const b = VISIT.html, rb = JSON.parse(LSM['sidereus.visit']);"
+                + " const b = VISIT.html, rb = JSON.parse(LSM['chouette.visit']);"
                 " VISIT = {ready: false, away: false, w: 0, html: '', data: null, pop: null}; LSBAD = true; visitTick({attention: null});"
                 " visitAway(); visitDismiss();" + out("[a, b, rb, VISIT.html]"))
         self.assertEqual(d[0], "")
@@ -245,17 +245,17 @@ class VisitTick(unittest.TestCase):
 
     def test_r3_first_visit_only_seeds(self):
         d = run("NOW = 2000; SESS = " + json.dumps(SESS) + "; visitTick({attention: null});"
-                + out("{h: VISIT.html, rec: JSON.parse(LSM['sidereus.visit'])}"))
+                + out("{h: VISIT.html, rec: JSON.parse(LSM['chouette.visit'])}"))
         self.assertEqual(d, {"h": "", "rec": {"seen": 2000, "open": None}})
 
     def test_r3_hidden_tab_neither_checks_nor_writes(self):
-        d = run("NOW = 2000; document.hidden = true;" + tick_js(1000, SESS) + out("[VISIT.html, JSON.parse(LSM['sidereus.visit']).seen]"))
+        d = run("NOW = 2000; document.hidden = true;" + tick_js(1000, SESS) + out("[VISIT.html, JSON.parse(LSM['chouette.visit']).seen]"))
         self.assertEqual(d, ["", 1000])
 
     def test_r4_reload_before_dismiss_shows_again_dismiss_then_reload_does_not(self):
         fresh = " VISIT = {ready: false, away: false, w: 0, html: '', data: null, pop: null};"
         d = run("NOW = 2000;" + tick_js(1000, SESS) + fresh + " NOW = 2010; visitTick({attention: {at: NOW, rows: []}});"
-                " const again = VISIT.html; visitDismiss(); const gone = VISIT.html, rec = JSON.parse(LSM['sidereus.visit']);"
+                " const again = VISIT.html; visitDismiss(); const gone = VISIT.html, rec = JSON.parse(LSM['chouette.visit']);"
                 + fresh + " NOW = 2020; visitTick({attention: {at: NOW, rows: []}});"
                 + out("{again, gone, rec, after: VISIT.html}"))
         self.assertIn("Since your last visit", d["again"])
@@ -267,7 +267,7 @@ class VisitTick(unittest.TestCase):
         fresh = " VISIT = {ready: false, away: false, w: 0, html: '', data: null, pop: null};"
         st_ = "{visitDemo: 900, attention: {at: 2000, rows: []}}"   # demo clock (attention.at), not Date.now()
         d = run("NOW = 5000; SESS = " + json.dumps(SESS) + "; visitTick(" + st_ + ");"
-                " const shown = VISIT.html, rec = JSON.parse(LSM['sidereus.visit']); visitDismiss();" + fresh
+                " const shown = VISIT.html, rec = JSON.parse(LSM['chouette.visit']); visitDismiss();" + fresh
                 + " NOW = 5010; visitTick(" + st_ + ");" + out("{shown, rec, after: VISIT.html, d: VISIT.data}"))
         self.assertIn("Since your last visit", d["shown"])
         self.assertIn("<b>3</b>", d["shown"])
@@ -294,7 +294,7 @@ class VisitTick(unittest.TestCase):
         RESP = "[{r: {sid: 'w1', cwd: '/w/x'}, since: 1900}]"
         d = run("NOW = 2000; RESP = " + RESP + ";" + tick_js(1000, []) + " const shown = VISIT.html;"
                 " NOW = 2005; RESP = []; visitTick({attention: {at: NOW, rows: []}});"
-                + out("{shown, h: VISIT.html, rec: JSON.parse(LSM['sidereus.visit'])}"))
+                + out("{shown, h: VISIT.html, rec: JSON.parse(LSM['chouette.visit'])}"))
         self.assertIn("Since your last visit", d["shown"])
         self.assertEqual(d["h"], "")
         self.assertIsNone(d["rec"]["open"])
@@ -302,20 +302,20 @@ class VisitTick(unittest.TestCase):
     def test_r3_missing_attention_keeps_open_window(self):
         RESP = "[{r: {sid: 'w1', cwd: '/w/x'}, since: 1900}]"
         d = run("NOW = 2000; RESP = " + RESP + ";" + tick_js(1000, []) + " NOW = 2005; visitTick({});"
-                + out("JSON.parse(LSM['sidereus.visit']).open"))
+                + out("JSON.parse(LSM['chouette.visit']).open"))
         self.assertEqual(d, {"since": 1000, "at": 2000})
 
     def test_r5_new_demo_stamp_reopens_after_dismiss(self):
         d = run("NOW = 5000; SESS = " + json.dumps(SESS) + "; visitTick({visitDemo: 900, attention: {at: 2000, rows: []}}); visitDismiss();"
-                " const rec = JSON.parse(LSM['sidereus.visit']); NOW = 5010; visitTick({visitDemo: 950, attention: {at: 2000, rows: []}});"
-                + out("{rec, h: VISIT.html, open: JSON.parse(LSM['sidereus.visit']).open}"))
+                " const rec = JSON.parse(LSM['chouette.visit']); NOW = 5010; visitTick({visitDemo: 950, attention: {at: 2000, rows: []}});"
+                + out("{rec, h: VISIT.html, open: JSON.parse(LSM['chouette.visit']).open}"))
         self.assertEqual(d["rec"]["vd"], 900)
         self.assertIn("Since your last visit", d["h"])
         self.assertEqual(d["open"], {"since": 950, "at": 2000})
 
     def test_away_before_first_tick_keeps_seen(self):
-        d = run("LSM['sidereus.visit'] = JSON.stringify({seen: 1000, open: null}); NOW = 5000; visitAway();"
-                + out("JSON.parse(LSM['sidereus.visit']).seen"))
+        d = run("LSM['chouette.visit'] = JSON.stringify({seen: 1000, open: null}); NOW = 5000; visitAway();"
+                + out("JSON.parse(LSM['chouette.visit']).seen"))
         self.assertEqual(d, 1000)
 
 

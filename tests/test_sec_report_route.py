@@ -8,11 +8,11 @@ import unittest
 from unittest import mock
 from urllib.parse import quote, urlparse
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AM = sidereus("arch_map")
-AV = sidereus("arch_verify")
-RS = sidereus("routes_struct")
+AM = chouette("arch_map")
+AV = chouette("arch_verify")
+RS = chouette("routes_struct")
 NAME = "security-report-20261017-0930.md"
 
 
@@ -23,7 +23,7 @@ class _Stub(RS._StructRoutes):
 
 class SecReportRoute(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-secrep-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-secrep-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         self.store = os.path.join(self.tmp, "store")

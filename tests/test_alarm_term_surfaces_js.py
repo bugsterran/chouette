@@ -89,7 +89,7 @@ class OsNotification(unittest.TestCase):
         e = {"sid": "s1", "ks": ks, "r": {"sid": "s1", "cwd": "/w"}}
         return run(sess, "ntfClick(" + json.dumps(e) + ");")
 
-    def test_blocked_jumps_without_focusing_sidereus(self):
+    def test_blocked_jumps_without_focusing_chouette(self):
         self.assertEqual(self.go(LIVE, ["blocked"]), {"term": ["s1"], "cp": [], "read": [], "focus": 0})
 
     def test_fallback_focuses_and_opens(self):

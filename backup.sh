@@ -1,6 +1,6 @@
 #!/bin/bash
 # Mailbox code snapshot — **for reference, not rollback** (use git for history; this keeps a recent copy viewable).
-# Scope: code in this dir (*.py, sidereus/*.py, *.sh, web/* page files) + MCP server source. Data like bus.jsonl excluded (size/privacy).
+# Scope: code in this dir (*.py, chouette/*.py, *.sh, web/* page files) + MCP server source. Data like bus.jsonl excluded (size/privacy).
 # Retention: last 10. Run: bash <repo>/backup.sh
 set -u
 umask 077    # archives include config.local.json — private (0600 files, 0700 dir)
@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 
 # ⚠ls -d: plain `ls web/*` expands web/js and web/css into «web/js:» headers plus bare names, which tar cannot find.
 ARC="$OUT/mailbox-$STAMP.tar.gz"
-ARGS=(-C "$CODE_DIR" $(cd "$CODE_DIR" && ls -d *.py sidereus/*.py *.sh config.example.json features/*.json web/* hooks/*.py ext-hooks/*.py ext-hooks/*.sh ext-hooks/*.json ext-hooks/*.md 2>/dev/null | grep -v '^backup.sh$'))
+ARGS=(-C "$CODE_DIR" $(cd "$CODE_DIR" && ls -d *.py chouette/*.py *.sh config.example.json features/*.json web/* hooks/*.py ext-hooks/*.py ext-hooks/*.sh ext-hooks/*.json ext-hooks/*.md 2>/dev/null | grep -v '^backup.sh$'))
 [ -f "$DATA_DIR/config.local.json" ] && ARGS+=(-C "$DATA_DIR" config.local.json)
 # ⚠The MCP checkout is optional: a missing one made tar fail into a 0-byte archive reported as success, and the keep-10 prune then deleted real backups.
 if [ -d "$MCP_SRC/src" ]; then ARGS+=(-C "$MCP_SRC" src); [ -f "$MCP_SRC/pyproject.toml" ] && ARGS+=(pyproject.toml)

@@ -1,4 +1,4 @@
-"""sidereus/sec_spring.py (Spring API exposure): Spring build detection, the semgrep plans with the shipped rules, the
+"""chouette/sec_spring.py (Spring API exposure): Spring build detection, the semgrep plans with the shipped rules, the
 rule file contract, semgrep id normalisation and the osv-scanner «not checked» rows. Temp trees, fake which, canned
 tool output — no live tool, clock or network."""
 import fnmatch
@@ -11,14 +11,14 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus, ROOT
+from tests._load import chouette, ROOT
 
-SP = sidereus("sec_spring")
-SC = sidereus("sec_checks")
-AC = sidereus("arch_checks")
-AV = sidereus("arch_verify")
-CFG = sidereus("config")
-HELP_DESC_MAX = sidereus("arch_checks_parse").HELP_DESC_MAX
+SP = chouette("sec_spring")
+SC = chouette("sec_checks")
+AC = chouette("arch_checks")
+AV = chouette("arch_verify")
+CFG = chouette("config")
+HELP_DESC_MAX = chouette("arch_checks_parse").HELP_DESC_MAX
 SHIPPED = os.path.join(ROOT, "templates", "semgrep", "spring-rules.json")
 HEAD = "c" * 40
 POM = "<project><parent><groupId>org.springframework.boot</groupId></parent></project>\n"
@@ -31,7 +31,7 @@ def which_of(*names):
 
 class Tmp(unittest.TestCase):
     def setUp(self):
-        self.repo = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-spring-"))
+        self.repo = os.path.realpath(tempfile.mkdtemp(prefix="chouette-spring-"))
         self.addCleanup(shutil.rmtree, self.repo, True)
         self.rf = self.w("rules/spring-rules.json", '{"rules": []}\n', os.path.realpath(tempfile.mkdtemp()))
         self.addCleanup(shutil.rmtree, os.path.dirname(os.path.dirname(self.rf)), True)
@@ -125,7 +125,7 @@ class Amend(Tmp):
         self.w("pom.xml", POM)
         self.w("src/main/java/A.java", "class A {}\n")
         cli = _cli()
-        code = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-spring-code-"))
+        code = os.path.realpath(tempfile.mkdtemp(prefix="chouette-spring-code-"))
         self.addCleanup(shutil.rmtree, code, True)
         with mock.patch.object(cli, "_which", which_of("semgrep")):
             self.assertEqual(self.sg(cli._plans(self.repo, True, None, False, code))[0]["why"], cli.WHY_ONLY_TESTS)
@@ -150,7 +150,7 @@ class RulesFile(unittest.TestCase):
         ids = [r["id"] for r in self.rules]
         self.assertEqual(len(ids), len(set(ids)))
         for r in self.rules:
-            self.assertRegex(r["id"], r"^sidereus-spring-[a-z0-9-]+$")
+            self.assertRegex(r["id"], r"^chouette-spring-[a-z0-9-]+$")
             self.assertLessEqual(len(r["id"]), 60)
             why = r["metadata"]["why"]
             self.assertTrue(0 < len(why) <= HELP_DESC_MAX and why == r["message"], r["id"])
@@ -174,19 +174,19 @@ class RulesFile(unittest.TestCase):
 
     def test_flat_rules(self):
         cases = {
-            "sidereus-spring-actuator-exposed-flat": (
+            "chouette-spring-actuator-exposed-flat": (
                 ["management.endpoints.web.exposure.include=*", "management.endpoints.web.exposure.include: health,env",
                  "  management.endpoints.web.exposure.include = beans, heapdump", 'endpoints.web.exposure.include: "*"'],
                 ["management.endpoints.web.exposure.include=health,info,prometheus", "# management.endpoints.web.exposure.include=*",
                  "management.endpoints.web.exposure.exclude=*", "management.endpoints.web.exposure.include=${EXPOSE:*}",
                  "management.endpoints.web.exposure.include=environment"]),
-            "sidereus-spring-gateway-endpoint-flat": (
+            "chouette-spring-gateway-endpoint-flat": (
                 ["management.endpoint.gateway.enabled=true", "management.endpoint.gateway.enabled: 'true'"],
                 ["management.endpoint.gateway.enabled=false", "!management.endpoint.gateway.enabled=true"]),
-            "sidereus-spring-api-docs-enabled-flat": (
+            "chouette-spring-api-docs-enabled-flat": (
                 ["springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled: true", "springfox.documentation.enabled=true"],
                 ["springdoc.api-docs.enabled=false", "springdoc.swagger-ui.enabled=${SWAGGER:true}", "#springdoc.api-docs.enabled=true"]),
-            "sidereus-spring-error-detail-flat": (
+            "chouette-spring-error-detail-flat": (
                 ["server.error.include-stacktrace=always", "server.error.include-message: always", "server.error.includeStacktrace=always"],
                 ["server.error.include-stacktrace=on_param", "server.error.include-message=never", "# server.error.include-stacktrace=always"]),
         }
@@ -208,22 +208,22 @@ class Parse(unittest.TestCase):
                           "metadata": {"why": why, "source": "https://docs.spring.io/x"}}}
 
     def test_own_rule_id_and_desc(self):   # R1: config path prefix dropped, why as help, no source line or message
-        cid = "Users.someone..mailbox-mcp.templates.semgrep.sidereus-spring-actuator-exposed"
+        cid = "Users.someone..mailbox-mcp.templates.semgrep.chouette-spring-actuator-exposed"
         its = SC.parse_semgrep(self.out(self.res(cid), self.res(cid), self.res(cid, line=9)))
         self.assertEqual([(x["rule"], x["line"], x["sev"]) for x in its],
-                         [("sidereus-spring-actuator-exposed", 7, "high"), ("sidereus-spring-actuator-exposed", 9, "high")])
+                         [("chouette-spring-actuator-exposed", 7, "high"), ("chouette-spring-actuator-exposed", 9, "high")])
         self.assertEqual(its[0]["help"], {"desc": "Actuator exposes all", "url": "https://docs.spring.io/x"})
         blob = json.dumps(its)
         for leak in LEAK + ("Users", "lines", "message"):
             self.assertNotIn(leak, blob)
 
-    def test_folder_named_like_a_rule(self):   # R1: a sidereus-* parent folder (zip / tarball / fork) is never the id
-        pre = "Users.someone.sidereus-main.templates.semgrep."
-        its = SC.parse_semgrep(self.out(self.res(pre + "sidereus-spring-error-detail"),
-                                        self.res(pre + "sidereus-spring-actuator-exposed")))
-        self.assertEqual([x["rule"] for x in its], ["sidereus-spring-error-detail", "sidereus-spring-actuator-exposed"])
-        its = SC.parse_semgrep(self.out(self.res("sidereus-0.26.0.rules.my-rule", why="project why")))
-        self.assertEqual((its[0]["rule"], its[0]["help"].get("desc")), ("sidereus-0.26.0.rules.my-rule", ""))
+    def test_folder_named_like_a_rule(self):   # R1: a chouette-* parent folder (zip / tarball / fork) is never the id
+        pre = "Users.someone.chouette-main.templates.semgrep."
+        its = SC.parse_semgrep(self.out(self.res(pre + "chouette-spring-error-detail"),
+                                        self.res(pre + "chouette-spring-actuator-exposed")))
+        self.assertEqual([x["rule"] for x in its], ["chouette-spring-error-detail", "chouette-spring-actuator-exposed"])
+        its = SC.parse_semgrep(self.out(self.res("chouette-0.26.0.rules.my-rule", why="project why")))
+        self.assertEqual((its[0]["rule"], its[0]["help"].get("desc")), ("chouette-0.26.0.rules.my-rule", ""))
 
     def test_other_rules_unchanged(self):   # R1: registry / project rules keep their id, url only, no dedupe
         cid = "python.lang.security.audit.eval-detected"
@@ -301,7 +301,7 @@ def _cli():
 
 class Run(Tmp):
     def run_once(self, offline):
-        store = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-spring-store-"))
+        store = os.path.realpath(tempfile.mkdtemp(prefix="chouette-spring-store-"))
         self.addCleanup(shutil.rmtree, store, True)
         cli, seen = _cli(), []
 
@@ -311,7 +311,7 @@ class Run(Tmp):
                 err = "Scanned %s file and found 2 packages\nScanned %s file and found 0 packages\n" % (
                     os.path.join(p["cwd"], "pom.xml"), os.path.join(p["cwd"], "svc", "pom.xml"))
                 return {"rc": 0, "out": json.dumps({"results": []}), "err": err, "t0": 0, "ms": 1}
-            r = {"check_id": "tmp.x.sidereus-spring-actuator-exposed", "path": "src/main/resources/application.yml",
+            r = {"check_id": "tmp.x.chouette-spring-actuator-exposed", "path": "src/main/resources/application.yml",
                  "start": {"line": 3}, "extra": {"severity": "ERROR", "lines": LEAK[0], "message": LEAK[1],
                                                  "metadata": {"why": "why text", "source": "https://docs.spring.io/x"}}}
             return {"rc": 1, "out": json.dumps({"results": [r], "paths": {"scanned": ["src/main/resources/application.yml"]}}),
@@ -337,7 +337,7 @@ class Run(Tmp):
                          [("ok", None, None), ("skipped", SP.WHY_UNREAD, "svc/pom.xml")])
         it = [x for x in j["items"] if x["tool"] == "semgrep"]
         self.assertEqual([(x["rule"], x["file"], x["line"]) for x in it],
-                         [("sidereus-spring-actuator-exposed", "src/main/resources/application.yml", 3)])
+                         [("chouette-spring-actuator-exposed", "src/main/resources/application.yml", 3)])
         self.assertTrue(all(self.rf in p["argv"] for p in seen if p["argv"][0] == "/bin/semgrep"))
         for leak in LEAK:
             self.assertNotIn(leak, json.dumps(j))

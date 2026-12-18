@@ -7,10 +7,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-M = sidereus("ctx_marks")
-L = sidereus("live_win")
+M = chouette("ctx_marks")
+L = chouette("live_win")
 SID = "0123abcd-4567-89ef-0123-456789abcdef"
 NOW = 1_790_000_000
 FP = "/nonexistent/proj/" + SID + ".jsonl"

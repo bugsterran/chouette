@@ -58,4 +58,4 @@ git -C '<repo>' worktree add '<repo>.wt/<type>-<name>' -b '<branch>' '<base>' &&
 슈에뜨가 더하는 것은 세션을 어떻게 띄웠든(`claude -w`, Orca, 직접 만든 worktree) 가로질러 보는 화면이다.
 worktree 별 할당량 점유, 나를 필요로 하는 세션, 세션 간 충돌 경고, 공용 메일박스.
 
-코드: `web/js/89-branch-worktree.js`(`brPw*`, `brWrmHtml`, `brWtHtml`, `brWtMeta`), `sidereus/git_wt.py` `wt_signals`.
+코드: `web/js/89-branch-worktree.js`(`brPw*`, `brWrmHtml`, `brWtHtml`, `brWtMeta`), `chouette/git_wt.py` `wt_signals`.

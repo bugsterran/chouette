@@ -10,7 +10,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Missing = unknown, never a mismatch. A SendMessage continuation copy drops `m` (it ran under its own stage's expectation). `past` has no `mo` (the hook does not archive `models`), so past runs show no mark. Display only — never deny or loop back on it. `tests/test_pl_runs_model.py`.
 
 - **A 60-day «fixed again» baseline read from evidence rows was always empty** (`pl_outcome._fx` · `_log` · `counts`).
-  - Cause: `hooks/ev_hook.py` and `scripts/evidence_rec.py` trim `evidence.jsonl` (all repos) to 200 rows past 400; ★2026-12-13 oldest row 9.95 days, 281 rows, while the ledger held 97 earlier `sidereus-change` runs. A 500-commit log cap also cut the earlier window (989 commits in 60 days).
+  - Cause: `hooks/ev_hook.py` and `scripts/evidence_rec.py` trim `evidence.jsonl` (all repos) to 200 rows past 400; ★2026-12-13 oldest row 9.95 days, 281 rows, while the ledger held 97 earlier `chouette-change` runs. A 500-commit log cap also cut the earlier window (989 commits in 60 days).
   - ⇒ `fx` counts ledger runs owning a code commit (runs whose 7 days elapsed); prev is unknown when the ledger's oldest row ends after now − 60 d; `OC_LOG_MAX` 1500; `counts()` clamps k ≤ n — k > n made the pooled share > 1 and `math.sqrt` raised ValueError.
   - ⚠Never build a 60-day rate on `evidence.jsonl`. `log == []` is git answering «nothing landed», not a git miss; only `None` is. The «7» is also spelled in web `PLE_OC` and the ko dictionary. `tests/test_pl_outcome.py` `test_r1_r2_fx_windows_from_ledger` · `test_spawn_count_both_windows`.
 - **A run's 5th rest dropped its oldest gap** (hooks/pl_flow.py `GP_MAX` · `pl_runs.PLR_GP_MAX` · `pl_outcome.OC_GP_MAX`).
@@ -32,8 +32,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ An idle run stays open only for a forward step with `_jumped` empty, cur's onFail `goto` or the pending `ret`, or `cur` itself while `inflight[cur]` > 0.
   - ⚠Never use «`_jumped` is empty» alone as «continues the run» for titles at or before `cur`. `test_idle_run_backward_middle_stage_opens_new_run`, `test_idle_run_loop_back_continues`.
 
-- **A dirty-tree FAIL marked every earlier PASS «broke»** (sidereus/harness_trail.py `_evidence_state`).
-  - Cause: any later same-mode FAIL on an overlapping step broke a PASS, including a FAIL run on uncommitted work of the next change. ★2026-11-16: all 54 `full` PASSes of 30 days read «broke» from one dirty `screen` FAIL (head a68160f4, before its baseline update), so `pl_outcome` gave `pl_broke` for sidereus-change, sidereus-bugfix and quick-fix.
+- **A dirty-tree FAIL marked every earlier PASS «broke»** (chouette/harness_trail.py `_evidence_state`).
+  - Cause: any later same-mode FAIL on an overlapping step broke a PASS, including a FAIL run on uncommitted work of the next change. ★2026-11-16: all 54 `full` PASSes of 30 days read «broke» from one dirty `screen` FAIL (head a68160f4, before its baseline update), so `pl_outcome` gave `pl_broke` for chouette-change, chouette-bugfix and quick-fix.
   - ⇒ A FAIL row with `dirty` True is skipped: it neither breaks a PASS nor turns «refixed» back into «broke»; a clean FAIL keeps the old rule.
   - ⚠Never count a dirty FAIL against an earlier PASS — it tests code that PASS never saw. `tests/test_harness_trail.py` `test_dirty_fail_does_not_break_clean_pass`.
 
@@ -42,7 +42,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠The Workflow runner does not pass effort (`agent()` opts do not document it); only a pipeline run directly with the Agent tool gets the stage effort.
   - ⚠Never add a separate deny code for effort without updating every deny-code count in the same change.
 
-- **Pipeline verdict sentences are keyed twice** (sidereus/pl_outcome_counts.py `OC_VERDICT` · web `PLE_VD`).
+- **Pipeline verdict sentences are keyed twice** (chouette/pl_outcome_counts.py `OC_VERDICT` · web `PLE_VD`).
   - Cause: the weekly report writes the English sentence from `OC_VERDICT`; the panel shows its own copy keyed by the same id.
   - ⇒ Change an id or sentence in both places in one change; guides live in `docs/verdicts/<id>.md` (+ `.ko.md`), `healthy` has none.
   - ⚠`pl_too_few` writes `OC_VERDICT_MIN_RUNS` as the literal «5» in `OC_VERDICT`, `PLE_VD` and `I18N.ko`; change the constant and all three sentences together.
@@ -63,7 +63,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ The DM carries `plreq` pipeline `eval-fix` + `name`; `pl_reqs` records it (PLAIN: sent/gone, no run, no stop marker) and the panel shows it with the ACK receipt when `S.sent` is empty, also after the suggestions are gone.
   - ⚠One project holds several pipelines: match the row by `name`, never take the newest `eval-fix` of the repo (`archReqLast`). The view cap counts per (pipeline, name).
 
-- ⚠**`codex exec` hangs on an open non-TTY stdin** (★2026-10-21, codex-cli 0.163.0). From a Claude Bash call it waited 10+ min with no output and no rollout file; with `< /dev/null` it finished in about a minute. ⇒ The «Cross-review (Codex)» template task (`sidereus/pipeline_new.py` `_CROSS_TASK`) runs it with `< /dev/null` and ends with `[pl-end:<name>/<stage>]` (a last `main` stage otherwise leaves the run open). ⚠Never drop `< /dev/null` from the command. Test: `test_create_cross_review_keeps_main_r1`.
+- ⚠**`codex exec` hangs on an open non-TTY stdin** (★2026-10-21, codex-cli 0.163.0). From a Claude Bash call it waited 10+ min with no output and no rollout file; with `< /dev/null` it finished in about a minute. ⇒ The «Cross-review (Codex)» template task (`chouette/pipeline_new.py` `_CROSS_TASK`) runs it with `< /dev/null` and ends with `[pl-end:<name>/<stage>]` (a last `main` stage otherwise leaves the run open). ⚠Never drop `< /dev/null` from the command. Test: `test_create_cross_review_keeps_main_r1`.
 
 - **`_touched` lowercases the whole tool-input blob on Windows** (hooks/pl_flow.py `_pkey`).
   - Cause: inputs mix `\` and `/` (`~/x` expands onto a `C:\` home) and Windows paths ignore case, so `C:\u\agent` never matched `c:/u/agent/docs`.
@@ -93,11 +93,11 @@ Moved from «Sessions: state, subagents, external CLIs».
 - ★**Pipeline direct-mode lit nothing for untagged subagents** (2026-10-01; a session outside Chouette ran a `bugfix` pipeline untagged).
   - Cause: lighting required `[pl:<name>/<title>]` in the label; sessions outside Chouette's AGENTS.md never tag.
   - ⇒ superseded by stage inference (next entry).
-- ★**Inferred stages lit every stage sharing an agent** (2026-10-05; the Verify / Final verify stages both `sidereus-verifier`, a stray reviewer lit the Review stage alone).
+- ★**Inferred stages lit every stage sharing an agent** (2026-10-05; the Verify / Final verify stages both `chouette-verifier`, a stray reviewer lit the Review stage alone).
   - Cause: the untagged fallback mapped an agentType to all its stages, with no run start and no per-agent memory.
   - ⇒ `plAssign` (`web/js/48b-pipeline-run.js`): tag wins; one stage per aid, fixed once seen (SendMessage keeps the aid); new aid = first candidate after the highest seen stage, else latest at/before it; a run starts only on the first stage's type or 2+ types; owner tie → tab pick or nothing; `inf` marks «Estimated». `tests/test_pipeline_run.py`, `test_pipeline_live.py`.
   - ⚠Any `[pl:` text in a label disables inference (other pipeline, `[pl:-]`); `main`/generic types are never inferred.
-  - ⇒ superseded by plrun (see «Client-side run stitching drifted from the hook record» below; server `sidereus/pl_runs.pl_model`).
+  - ⇒ superseded by plrun (see «Client-side run stitching drifted from the hook record» below; server `chouette/pl_runs.pl_model`).
 - ★**Pipeline stages the MAIN agent runs never lit** (2026-10-01).
   - Cause: lighting read only subagent labels (`SESS[].sub`); the main agent has none.
   - ⇒ hook `~/.claude/hooks/pl-mark.py` writes `DATA_DIR/plmark/<sid>.json` on a `[pl:<name>/<stage>]` Bash description; `agents.plm_of` → row `plm` (≤ `PLM_LIVE_S` 120 s old) → 48b `plSubsOf` adds it as sub `main: [pl:…]`, id `main:<sid>`. `tests/test_plmark.py`.
@@ -130,14 +130,14 @@ Moved from «Sessions: state, subagents, external CLIs».
 - **A tagged commit at a middle stage closed the run, so the next stage was denied as a jump** (release v0.8.1, 2026-10-26: the tag stage committed, the deploy stage then ran under `[pl:-]`).
   - ⇒ `_commit_close`: main's `[pl:<name>/<stage>]` commit at a stage with a plain next stage only stamps `cm`; untagged or last-stage commits still close. Tests: `test_tagged_commit_mid_pipeline_keeps_next_stage`, `test_outside_commit_keeps_run_open`.
 - **Reload kept stage lights but lost the agents** (run table 0 rows, node click → session popup). ⇒ 48b `plPlrAgents` adds `plr[].ag` aids to PLSEEN every poll. ⚠It never sets `live`/`ep`/`infA` and skips when a stage started >60 s after the record (a newer run would inherit the old agents).
-  - ⇒ superseded by plrun (see «Client-side run stitching drifted from the hook record» below; server `sidereus/pl_runs.pl_model`).
+  - ⇒ superseded by plrun (see «Client-side run stitching drifted from the hook record» below; server `chouette/pl_runs.pl_model`).
 - **The retry dot keyed on the target's retry flashed every loop into that target** (two onFail edges into one stage both lit, whichever fired). ⇒ 48b `plPlrOverlay` copies `plr[].lb` to `lt[target].from = {source: n}`; 48d `plEdgesSvg` marks `.plel.fired` (solid) and fires the dot only on the edge whose own `n` grew (`E.seenRt`). Badge «↺ 1 from Verify · …» per source. `tests/test_pipeline_run.py` `LoopBack`.
   - ⚠Do not key the dot or the solid style on `lt[target].retry` again.
 - **Renamed stage title Final verify → Re-verify (Korean stage titles)** (2026-10-09). Old tags, other projects' files and stored runs still carry the old title.
-  - ⇒ One old→new map, copied where titles are compared: `hooks/pl_flow.py` `RENAMED` (tags + file stages/onFail), `sidereus/pipeline_rules.py` `RENAMED` (one object; `pipeline_schema`, `pl_runs`, `pl_reqs`, `state_v1` import it: validation · run keys, lb, cur, plm, sub tags), runner `.claude/workflows/pipeline.js` `RENAMED` (in-memory, before validate), 48c `plTk` (page lookups). `tests/test_stage_rename.py` keeps the remaining copies (hook, runner, 48c) equal; `tests/test_pipeline_rules.py` pins the sidereus side to one object.
+  - ⇒ One old→new map, copied where titles are compared: `hooks/pl_flow.py` `RENAMED` (tags + file stages/onFail), `chouette/pipeline_rules.py` `RENAMED` (one object; `pipeline_schema`, `pl_runs`, `pl_reqs`, `state_v1` import it: validation · run keys, lb, cur, plm, sub tags), runner `.claude/workflows/pipeline.js` `RENAMED` (in-memory, before validate), 48c `plTk` (page lookups). `tests/test_stage_rename.py` keeps the remaining copies (hook, runner, 48c) equal; `tests/test_pipeline_rules.py` pins the chouette side to one object.
   - ⚠A run open across the rename keeps its old keys inside the hook's runs.json (cur, skipok, loops); only display maps them. Files are never rewritten automatically.
-  - ⇒ superseded by plrun (see «Client-side run stitching drifted from the hook record» below; server `sidereus/pl_runs.pl_model`).
-- **Client-side run stitching drifted from the hook record** (inferred «Estimated» stages, faded previous run, per-row hide, PLSEEN/PLPREV rebuilt per tab). ⇒ the server builds one model, row `plrun` (`sidereus/pl_runs.pl_model`); 48b `plPrLt` only renders it, the loop-back pulse keys on `from[source]` while the target is `run`.
+  - ⇒ superseded by plrun (see «Client-side run stitching drifted from the hook record» below; server `chouette/pl_runs.pl_model`).
+- **Client-side run stitching drifted from the hook record** (inferred «Estimated» stages, faded previous run, per-row hide, PLSEEN/PLPREV rebuilt per tab). ⇒ the server builds one model, row `plrun` (`chouette/pl_runs.pl_model`); 48b `plPrLt` only renders it, the loop-back pulse keys on `from[source]` while the target is `run`.
   - ⚠A stage absent from `plrun` = wait. Never re-add client stitching (seen maps, agent-type inference, record overlays) — fix the server model instead.
 
 ## Schema, gates and evaluation
@@ -148,14 +148,14 @@ Moved from «Platform, config, launcher, tests and tooling».
   - Cause: the agent rule was `^[a-z0-9-]{1,60}$`; built-in agent types are capitalised (`Explore`, `Plan`).
   - ⇒ Agent: `^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$` in schema · 48c canvas check · preset fallback · `.claude/workflows/pipeline.js`. Skill names stay lowercase (`_SKILL`).
   - ⚠The four copies must change together — one strict copy re-breaks the file on save or on run.
-- **Red check of a checks-* gate is not its rc** (`scripts/pl_eval.py redcheck`, `sidereus/pl_eval.py`).
+- **Red check of a checks-* gate is not its rc** (`scripts/pl_eval.py redcheck`, `chouette/pl_eval.py`).
   - Cause: `arch_checks.py --verify` exits 0 when findings exist (it only fails EMPTY / schema), so rc≠0 never shows the break was seen.
   - ⇒ checks-* red = the injected item is in the temp clone's checks file; `fast`/`full` red = gate rc≠0. Missing tool or timeout = skip, never pass; any change to the target's HEAD/status = fail «target changed».
   - ⚠Holdout secrecy is by convention only: ids live in `eval/<key>/seeds.json` (0600) and leave it as counts (`holdout {n, caught}`) — never print, store or serve a holdout id.
 - **Gate → mode table lives in three places** (`pipeline_schema.GATE_MODES`, `hooks/pl_guard.py GATE_MODES`, runner validate block in `.claude/workflows/pipeline.js`).
-  - Cause: the hook must run without importing `sidereus/`, and the runner is plain JS; one drifted regex makes the editor, the validator and the hook disagree on which gates are graded and which evidence counts.
+  - Cause: the hook must run without importing `chouette/`, and the runner is plain JS; one drifted regex makes the editor, the validator and the hook disagree on which gates are graded and which evidence counts.
   - ⇒ `tests/test_pl_guard.py` pins all three equal. ⚠A new gate mode = edit all three in one change.
-- **Eval endpoint returns 400, not 404, for an unknown project** (`sidereus/pl_eval_view.py`, demo `_demo_eval`).
+- **Eval endpoint returns 400, not 404, for an unknown project** (`chouette/pl_eval_view.py`, demo `_demo_eval`).
   - Cause: the page reads a 404 as «feature off» and hides the view.
   - ⚠Keep 400 for bad input in any new pipeline sub-endpoint.
 
@@ -166,19 +166,19 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ Claim `eval/<key>/<commit>/auto-<name>` holds «run» then «done»; a «run» older than `AUTO_STALE_S` (crashed) is retaken.
 - ⚠Never read HEAD in the hook to compare: the scorer may start after a fast commit already landed.
 
-## Current stage stays «run» while the session works on something else (`sidereus/pl_runs.py` `_close_stale`)
+## Current stage stays «run» while the session works on something else (`chouette/pl_runs.py` `_close_stale`)
 
 - Cause: session activity `act == "run"` is session-wide (any tool use), so a cur stage with no tagged agent or marker stayed lit forever.
 - ⇒ `pl_model` passes the row's last evidence (run t1, stage t1, finished agent t1); older than `PLR_STALE_S` (600 s) the cur stage is «hold» `why: "idle"`.
 - ⚠A live tagged agent or the main marker still skips the check — never drop the `any(a.get("run"))` guard in front of it.
 
-## Orchestrator stage `agent: "main"` (`hooks/pipelines_brief.py`, sidereus-change Requirements stage)
+## Orchestrator stage `agent: "main"` (`hooks/pipelines_brief.py`, chouette-change Requirements stage)
 
 - Cause: `pipelines_brief.BUILTIN` lacked `"main"`, so the session brief listed «missing agents: main» for a stage the orchestrator runs itself.
 - ⇒ `main` is a built-in agent name there, as in `pl_flow.NO_AGENT`.
-- ⚠Every sidereus-change run does the Requirements stage (Bash `[pl:sidereus-change/<Requirements stage title>]`) or declares `[pl-skip:sidereus-change/<Requirements stage title>] <reason>` first — `pl_flow` denies an undeclared jump to the Design stage.
+- ⚠Every chouette-change run does the Requirements stage (Bash `[pl:chouette-change/<Requirements stage title>]`) or declares `[pl-skip:chouette-change/<Requirements stage title>] <reason>` first — `pl_flow` denies an undeclared jump to the Design stage.
 
-## Template copy turned `main` into general-purpose (`sidereus/pipeline_new.py` `_from_template`)
+## Template copy turned `main` into general-purpose (`chouette/pipeline_new.py` `_from_template`)
 
 - Cause: `_from_template` replaced every agent missing from the project with general-purpose, so the «Cross-review (Codex)» orchestrator stage became a subagent stage.
 - ⇒ `main` is kept like `general-purpose` (same as `pl_flow.NO_AGENT`). Test: `test_create_cross_review_keeps_main_r1`.
@@ -216,7 +216,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Pipelines tab: no side-by-side layout on wide screens (`web/css/43-pipeline.css`, 48d `PL_SPLIT`)
 
 - Cause: above a 1220px container the stage panel and palette moved beside the canvas, so the canvas was narrower at 1440 than at 1100 and a pipeline that fit in one row wrapped.
-- ⇒ below 1600px canvas (full width) stacks over palette (left, 220–360px) + stage panel (right, rest of the width, 2 field columns from ~710px, one-line fields ≤420px); one row-resize handle `.plgh`, height in `sidereus.plpanh`, double-click = 420.
+- ⇒ below 1600px canvas (full width) stacks over palette (left, 220–360px) + stage panel (right, rest of the width, 2 field columns from ~710px, one-line fields ≤420px); one row-resize handle `.plgh`, height in `chouette.plpanh`, double-click = 420.
 - ★Demo 4-stage pipeline, headless (2026-10-16): canvas 816 / 1016 / 1356 px at 900 / 1100 / 1440, one row at each (80% / 100% / 100%).
 - ⚠Do not put the stage panel beside the canvas; it costs canvas width exactly where there is the most room.
 - ⇒ Only the palette may sit beside it, and only at ≥1600px (`@media`, 280px column spanning all rows): the canvas loses 286px (≈1230px at 1600, still above 1100's 1016). ⚠Lowering the breakpoint toward 1440 brings back the narrower-than-1100 canvas.
@@ -235,7 +235,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ `aside.plnl` is always rendered with a fixed width (the saved split, or the collapsed rail); only its contents change with the sessions.
 - ⇒ `paintPipe` skips while the split is being dragged, so a poll never rebuilds the handle under the pointer.
 - ⇒ Collapsed, it is a rail of status dots, not hidden; a dot click expands and picks that session.
-- ⇒ Watch canvas | result pane | «Running N» card take shares of the free height (48k `plWatchFit`, ls `sidereus.plwv`, two grips), never their content; the card is always present.
+- ⇒ Watch canvas | result pane | «Running N» card take shares of the free height (48k `plWatchFit`, ls `chouette.plwv`, two grips), never their content; the card is always present.
 - ⇒ Subagents appear only as the session's live subagent tree (48j `plNowAgents`, max 6 + «+N more»); no per-row Timeline link.
 - ⚠Never size the list by its content or render it only when sessions exist.
 - ⇒ Child CLI runs (`x.gms`) sit under the card as `plNowGms` rows (no `data-pntid`: click = parent run, no popup); «parallel ×N» and `plNowSt` read one predicate, 40b `gmsLive`/`gmsRun` (deduped by child sid, only `g.run` counts). ⚠Never count `gms` elsewhere or show ×0. Test: `tests/test_pl_now_gms_js.py`.
@@ -258,7 +258,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 - Cause: the canvas row was a fixed clamp(360px, 62vh, 700px), so at 1440x900 a one-row chain left the stage panel (Custom, the default) below the fold.
 - ⇒ `plCvNeed(G, cw, vh)` = graph height at min(1, width-fit) zoom + 8px, clamped to [200, 62vh]; `plGwFit` sets `--plcvh` = need + toolbar strip every pass (cards grow on later paints), floor = row + 6 + 420. The changed canvas height re-fits through `plFitKey`.
-- ⚠A dragged split (`sidereus.plpanh`) drops `--plcvh` so the canvas row stays flexible; do not pin both rows in px (the leftover height would sit empty).
+- ⚠A dragged split (`chouette.plpanh`) drops `--plcvh` so the canvas row stays flexible; do not pin both rows in px (the leftover height would sit empty).
 - ⚠Stage-name input: placeholder is the short «Stage name»; the long hint is its `title` (it clipped as a placeholder).
 
 
@@ -289,7 +289,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 - ⚠`allowed_projects()` always adds `CODE_DIR` on a clone, so a fresh clone listed only it and the tab opened its developer pipelines (arch-map) instead of the empty state. ⇒ The list marks it `self_only` unless history, «+ Add project» or a live session's cwd/repos also name it; the default pick skips it and the picker sorts it last.
 - ⚠Never drop it from the allow-list, and never flag it when a session runs there — the developer's default would change.
-- The picker row says «(built-in)» (48 `plChips` note); with no project and no session `plBody` adds the next step (start a session, or `sidereus start --demo`) under «Pick a project».
+- The picker row says «(built-in)» (48 `plChips` note); with no project and no session `plBody` adds the next step (start a session, or `chouette start --demo`) under «Pick a project».
 
 ## First-open canvas fit went stale when cards grew (48d `plGwFit` · `plSizeKey`)
 
@@ -437,33 +437,33 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Picked run replaced by the newest after a reload (`48j plNowFollow`, `48b plViewRun`)
 
 - Cause: `nowSid`/`runSel` were memory only, and the first follow ran before sessions and project data loaded, so the newest live run overwrote the pick.
-- ⇒ both persist per project (`48 plProjPref`: `sidereus.plnowsid`, `sidereus.plrunsel`); follow and `plViewRun` validate the restored pick only once the data is in.
+- ⇒ both persist per project (`48 plProjPref`: `chouette.plnowsid`, `chouette.plrunsel`); follow and `plViewRun` validate the restored pick only once the data is in.
 - ⚠Do not clear the pick before sessions load — `tests/test_pl_now_js.py`, `tests/test_pipeline_sel_proj_js.py`.
 
 ## Red check on a pipx/uv install; gates outside GATE_MODES (`pl_eval_view.redcheck_cmd` · `scripts/pl_eval.py` mode `rc`)
-- Cause: the copied command named `<site-packages>/sidereus/_bundle/scripts/pl_eval.py`, a path a session has no reason to trust or find; and `npm test`-style gates had no mode, so every red check said «gate mode not graded».
-- Fix: install = `sidereus redcheck …` (`sidereus_cli.cmd_redcheck` runs the bundled script, same interpreter, no shell); clone keeps the script path. A gate with no evidence mode is red-checked as `rc`: one syntax break appended to the first file of the repo's most common language (.py/.js/.ts/.go/.rs/.java) in the temp clone, pass = gate rc ≠ 0.
+- Cause: the copied command named `<site-packages>/chouette/_bundle/scripts/pl_eval.py`, a path a session has no reason to trust or find; and `npm test`-style gates had no mode, so every red check said «gate mode not graded».
+- Fix: install = `chouette redcheck …` (`chouette_cli.cmd_redcheck` runs the bundled script, same interpreter, no shell); clone keeps the script path. A gate with no evidence mode is red-checked as `rc`: one syntax break appended to the first file of the repo's most common language (.py/.js/.ts/.go/.rs/.java) in the temp clone, pass = gate rc ≠ 0.
 - ⚠`rc` lives only in redcheck.json and the red row's step name — never add it to `GATE_MODES` or `evidence_rec.MODES` (graded runs would then expect evidence rows the gate never writes).
-- ⚠`sidereus redcheck` is dispatched before the `--help` check, or its own flags would print the launcher usage.
+- ⚠`chouette redcheck` is dispatched before the `--help` check, or its own flags would print the launcher usage.
 
 ## Red check `rc` false pass on an always-failing gate (`scripts/pl_eval.py` `_red_gate` · `pipeline._red_counts`)
 - Cause: `rc` judged only the broken clone, so a gate that always fails (wrong command, broken test, missing pytest) recorded «pass», and the «Gate red-checked» step counted any record (skip/fail too).
 - Fix: every rc-judged mode (`rc`, `fast`, `full`) runs the gate on the clean clone first; rc ≠ 0 there = skip «gate fails on a clean clone». Row `red` counts only verdict «pass».
 - ⚠Never judge a red check from the broken run alone — `tests/test_pl_eval_rc_clean_first.py`.
 
-## «Start with recommended setup» reply shape and blank gate (`sidereus/pipeline_starter.py` · `web/js/48l-pipeline-start.js`)
+## «Start with recommended setup» reply shape and blank gate (`chouette/pipeline_starter.py` · `web/js/48l-pipeline-start.js`)
 - Cause: the client printed `files` rows ({rel, state}) with `String()` and read a `written` list the server never sends; a blank gate got 400 though the input says «Empty — the gate is left out»; a dry error replaced the whole form.
 - Fix: show `rel`, build the saved message from rows with `state === 'written'`; a sent blank `gate` = no gate (missing key = detected); an error renders under the form with Confirm disabled.
 - ⚠Do not drop the `gate` key client-side when blank — the server would fall back to the detected command. JS test stubs must return the real server shape (`tests/test_pl_starter_preview_r6_js.py`).
 
-## Starter gate guessed pytest (`sidereus/pipeline_starter.py` `detect_test`)
+## Starter gate guessed pytest (`chouette/pipeline_starter.py` `detect_test`)
 - Cause: a `tests/` folder or any `pyproject.toml` returned `python3 -m pytest -q`, so unittest, JS and Go repos got a gate that cannot run.
 - Fix: pytest only on explicit config — `pytest.ini`, `conftest.py` (root or `tests/`), `[tool.pytest` in `pyproject.toml`, `[tool:pytest]` in `setup.cfg`, `[pytest]` in `tox.ini`; else undetected and the person types the gate (blank = no gate).
 - ⚠Never infer a runner from folder names or a bare manifest (`tests/test_pipeline_starter_r6.py`).
 
 ## Fix gates enforce structure rules and the trap entry (`scripts/check.sh` step `arch` · `scripts/trap_check.py`)
 - Cause: `tests/test_arch.py` ran only in `--full`, and a behaviour fix could pass the fix stage with no trap entry; both were patched by hand after review.
-- Fix: `--fast` runs `tests.test_arch` after leakscan (13 tests ≈5 s, «Ran N» via `need`). The quick-fix and sidereus-bugfix fix stages gate on `scripts/check.sh --fast && /usr/bin/python3 scripts/trap_check.py`: a changed `sidereus/*.py` (untracked counts) without a changed `docs/dev/traps/*.md` = FAIL.
+- Fix: `--fast` runs `tests.test_arch` after leakscan (13 tests ≈5 s, «Ran N» via `need`). The quick-fix and chouette-bugfix fix stages gate on `scripts/check.sh --fast && /usr/bin/python3 scripts/trap_check.py`: a changed `chouette/*.py` (untracked counts) without a changed `docs/dev/traps/*.md` = FAIL.
 - ⚠A git error is FAIL «unknown», never PASS (`tests/test_trap_check.py`). Keep `check.sh --fast` first in the compound gate — `GATE_MODES` grades it as `fast` by that substring. A deleted trap file (porcelain `D`) is not an entry.
 - ⚠Evidence limit: check.sh writes its `fast` row (rc 0) before trap_check runs, so a trap_check FAIL leaves no failing row and pl_eval/scorecard still read the gate as held. Do not make trap_check write a `fast` row — a pass and a fail on one clean commit marks `fast` flaky (`pl_eval.flaky`).
 
@@ -494,7 +494,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Rows are ≥196px apart (`plgRowH`); do not raise the tolerance toward that. `tests/test_pipeline_graph.py` `test_hand_dragged_tops_one_row`.
 
 ## Weekly report: only the first pipeline to close each week got one (`scripts/pl_report.py` · `pl_outcome.latest_report`)
-- Cause: reports were `eval/<key>/reports/<date>.md`, one folder per repo, and `--auto` skipped while any report in it was under 7 days old; ★11-06 real data: sidereus-change had no report since 10-25 because quick-fix closed first each week.
+- Cause: reports were `eval/<key>/reports/<date>.md`, one folder per repo, and `--auto` skipped while any report in it was under 7 days old; ★11-06 real data: chouette-change had no report since 10-25 because quick-fix closed first each week.
 - Fix: `reports/<pipeline>/<date>.md` (`report_dir`), and `latest_report(proj, name)` reads only that pipeline; a flat report from before still counts when its first line is `# Pipeline report: <name>`.
 - ⚠Never key the cadence by repo again. `tests/test_pl_report_cli.py` `test_auto_cadence_per_pipeline` · `test_auto_reads_legacy_flat_report`.
 
@@ -503,7 +503,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Fix: this read-only route also accepts `proj` when `gitinfo._wt_main(proj)` passes `_proj_ok` (same as `git_view._repo_ok`); evidence is still read for the given path (its own git root).
 - ⚠Do not widen `_proj_ok` itself — it also guards `pipeline_del` and other write routes. `tests/test_harness_plat.py` `test_evidence_only_accepts_worktree_of_allowed_repo`.
 
-## Builtin runs: proj = definition dir, repo = filing dir (`hooks/pl_flow.py` `_run_repo` · `sidereus/pl_runs.py`)
+## Builtin runs: proj = definition dir, repo = filing dir (`hooks/pl_flow.py` `_run_repo` · `chouette/pl_runs.py`)
 - Cause: security-fix/security-checks live in the code dir, so `proj` (where `<name>.json` was found) filed a run on another repo's admin session under the Chouette project: ledger, report and `plrun` row.
 - Fix: at run start a builtin run gets `repo` once (newest open, fresh plreq.json entry for this sid and pipeline sent after the sid's previous run of it ended, else the cwd git root unless it is a code dir); ledger, `_head`, commit match, `_autoscore` row `proj` and `harness_flow._disk_runs` use `repo or proj`; `scripts/pl_report.py` accepts the code dir's builtin pf.
 - ⚠Never resolve stages, readonly or «Apply» from `repo`, and never spawn `pl_eval` for a builtin (its gates would run in the code dir); nothing is written in the target repo. `tests/test_pl_flow_builtin_repo.py`.
@@ -516,7 +516,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Watch clipped the lower wrapped rows at <=1440 (48d `plWatchLay`/`plGwFit`/`plFit` · 48k `plWatchFit`/`plWSizes`)
 - Cause: Watch sized the canvas from the saved shares, took the need from the current layout and fitted at `plZFloor()` (1 at >=1100) or for height alone; ★900px high: 1440 verify canvas 307 / need 486; 1100 bugfix stayed one row at 100% in 598x281, cards 53/279px past the right edge; 1440 change (938x419) 7+1 columns at 70%, a card 173px past the edge (earlier a height-only fit gave 3 columns at 39%).
 - Fix: `plWatchLay(G, cw, H, pick)` picks columns, zoom and need in one pass over H = the largest canvas (A - pane min - card min - strip): the column count with the largest min(1, width fit, height fit) (ties keep fewer rows); under `PL_ZWATCH` 0.7 it takes 0.7 with the most columns readable at 0.7 and H, the rest pans. `plWrapCols(.., wt)` and `plFit` read it; the zoom is never above the width fit.
-- ⚠Never take the Watch need from the current wrap (it never grew the canvas for 2 rows), never fit below `PL_ZWATCH` or past the right edge, never write the need into `sidereus.plwv`; outside Watch nothing changes. `tests/test_pipeline_canvas_height_js.py` `test_watch_fixtures_fit_both_axes`.
+- ⚠Never take the Watch need from the current wrap (it never grew the canvas for 2 rows), never fit below `PL_ZWATCH` or past the right edge, never write the need into `chouette.plwv`; outside Watch nothing changes. `tests/test_pipeline_canvas_height_js.py` `test_watch_fixtures_fit_both_axes`.
 - ⚠After a grip drag/key on this page load (`plWSave` sets `PLWUSER`, memory only; `plWReset` clears it) the need minimum is off: the person's split wins and only the zoom fits the canvas they set. `test_watch_grip_resize_wins_over_the_need`.
 
 ## Loop-back verdict threshold is per pipeline, not one fixed rise (`pl_outcome_counts.lb_rise_pp`)
@@ -530,7 +530,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Never treat a missing `effort` key as unchecked by default (a model could skip the stage effort silently). `tests/test_pl_flow.py` `test_effort_inherit_unchecks_stage`.
 
 ## Loop-back after a passing review (`hooks/pl_flow.py` `_verdict_pass`)
-- Cause: nothing tied the `onFail.goto` loop-back to the review result, so the orchestrator went back to implement for minors. ★11-09..11-13: 5 of 17 review loop-backs in 22 sidereus-change runs went back on a CLEAN/PASS review to fix minors.
+- Cause: nothing tied the `onFail.goto` loop-back to the review result, so the orchestrator went back to implement for minors. ★11-09..11-13: 5 of 17 review loop-backs in 22 chouette-change runs went back on a CLEAN/PASS review to fix minors.
 - Fix: `pre()` denies the goto (deny code `verdict`) when every agent of the current pass (`r["vp"][stage]` = ids `a` + returned dispatches `n`, both counted at Post) ends with `VERDICT: CLEAN|PASS` (last line of the SubagentHandback message or final text, tail of `subagents/agent-<id>.jsonl`); a new round (entered from another stage, or after back/fail/skip) drops the old ids.
 - ⚠Unknown is never a pass: id count != dispatches, no transcript, still running, an unanswered SendMessage prompt or no verdict line allows the loop-back. Never store the report text, only the ids and count. Never count `n` at Pre: a refused or re-sent dispatch gets Pre but no Post (★live: every Agent call refused once by the auto-mode classifier left n=4 for 2 ids, so a CLEAN+CLEAN review still looped back). `vp` stays out of `r["st"]` (`_mark` rebuilds it). `tests/test_pl_flow_verdict.py`.
 - ⚠The caller records every `pre()` deny reason; only the exact `VERDICT_DENY % r["cur"]` text is `verdict`, the rest is `jump`. Recording it as `jump` showed a correct refusal as «Stage jump» and inflated the jump count. A new deny code goes into `DENY_CODES`, `HF_DENY_CODES`, `OC_DENY_CODES` and web `HN_GD` (+ ko) together (`tests/test_pl_guard.py` `test_deny_codes_equal`).
@@ -558,7 +558,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Filter to no-prompt modes inside `pl_pm`, never before: dropping a «default» span stretched the earlier bypass span over runs it never covered. A last prompt beyond the 8 MB scan (or the 64-span cap) is unknown, so nothing is shown, never «default». `tests/test_pl_runs_pm.py`.
 
 ## «Since your last visit»: one `seen` for every tab, absolute times only (`web/js/48n-pipeline-visit.js` `visitTick`)
-- Cause: `seen` lives in localStorage `sidereus.visit`, shared by every tab of the browser; any visible tab refreshes it (≤30 s), so a gap means no tab was visible for 10 min — a hidden tab returning while another stayed open shows nothing, by design.
+- Cause: `seen` lives in localStorage `chouette.visit`, shared by every tab of the browser; any visible tab refreshes it (≤30 s), so a gap means no tab was visible for 10 min — a hidden tab returning while another stayed open shows nothing, by design.
 - ⇒ The hide/pagehide write runs only after this tab's first visible tick, and pagehide skips a tab that was already hidden: either one moved `seen` past an absence nobody had seen yet.
 - ⚠Strip text uses hh:mm only. A relative «N min ago» changes every poll, so `paintPipe`'s unchanged-HTML skip never fires and the Watch view rebuilds (closing selects, dropping hover tooltips) every 2.5 s. `tests/test_visit_strip_js.py`.
 - ⚠«gate passed» needs a run with a stamped `end`, no `stop`, and `cur` = the definition's last stage done|skip (`visitVerdict`); «every stage done» passed a run stopped at stage 2 of 6, because `_close_stale` closes a stopped cur stage as done. No loaded definition = unknown.
@@ -570,7 +570,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ `visitGo` sets `nowSid` to the pinned sid only when it is in `plNowLive`, else ''; «Back to current» from a pin (48b `plBackCur`) marks the live run's session again, and so does `plViewRun` when the pinned row leaves SESS. `test_working_now_mark_follows_the_pin`, `test_pin_dropped_by_a_gone_session_marks_the_live_one`.
 - Cause: the run verdict exists twice — 48n `visitVerdict` (strip) and `state_v1.verdict` (`GET /api/v1/state` `sessions[].runs`); state_v1 reads definitions itself (`V1_DEFS`, `_def_dirs`) because it may not import `pipeline`.
 - ⇒ Change both together with `tests/fixtures/verdict_vectors.json`, the shared vector table both sides must pass.
-- ⚠state_v1 `_def_ok` mirrors the `pipeline_schema.validate` subset that gates titles (v, name = stem, title, defaults, stage title/agent/uniqueness) and skips a CODE_DIR builtin as `pipeline._listed` does; a server more lenient than the strip answered pass where it said unknown. Still differs: optional stage keys, custom-stage `task` and `guards` are not checked (server can still be more lenient there), and hints are not limited to known projects nor is the «first known project» fallback used. Never import `pipeline`/`pipeline_schema` into state_v1 (feature_couplings); its building blocks (`NAME`, `AGENT`, `MODELS`, `EFFORTS`, `RENAMED`, `JS_WS`, `ulen`, `is_int`) are the `sidereus/pipeline_rules.py` objects, so only the rule subset can drift. `tests/test_state_v1.py` `test_def_ok_never_more_lenient_than_schema`, `tests/test_pipeline_rules.py`.
+- ⚠state_v1 `_def_ok` mirrors the `pipeline_schema.validate` subset that gates titles (v, name = stem, title, defaults, stage title/agent/uniqueness) and skips a CODE_DIR builtin as `pipeline._listed` does; a server more lenient than the strip answered pass where it said unknown. Still differs: optional stage keys, custom-stage `task` and `guards` are not checked (server can still be more lenient there), and hints are not limited to known projects nor is the «first known project» fallback used. Never import `pipeline`/`pipeline_schema` into state_v1 (feature_couplings); its building blocks (`NAME`, `AGENT`, `MODELS`, `EFFORTS`, `RENAMED`, `JS_WS`, `ulen`, `is_int`) are the `chouette/pipeline_rules.py` objects, so only the rule subset can drift. `tests/test_state_v1.py` `test_def_ok_never_more_lenient_than_schema`, `tests/test_pipeline_rules.py`.
 
 ## Run token budget (`pipeline_schema.budget_tok` → `pl_outcome.outcome(tok_budget=)` → `counts()["cost"]["bud"]`)
 - Cause: `outcome()` is memoised on HEAD, evidence, ledger mtime and a 10-min bucket; a budget edit changes none of them.
@@ -578,10 +578,10 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Over-budget counts runs with any known tok only: an all-unknown run is never «over»; a partly unknown run counts its known part (lower bound), same as `run_cost` med.
 - ⚠pl_outcome never imports `pipeline`/`pipeline_schema` (STAGE3 order): the budget arrives as a plain int from `pl_eval_view`. No budget = no `bud` key, so the panel shows no budget text. `tests/test_pl_budget.py`.
 
-## A schema constant a core module needs (`sidereus/pipeline_rules.py`)
+## A schema constant a core module needs (`chouette/pipeline_rules.py`)
 - Cause: core modules (`pl_runs`, `pl_reqs`, `state_v1`, `pl_outcome`, `harness_cost`, `harness_flow`) may not import the feature-owned `pipeline_schema` (test_arch feature_couplings), so each kept its own copy of `RENAMED`/`NAME`/`MODELS`/... and only value-equality tests kept them in step.
-- ⇒ `pipeline_rules` (no sidereus imports, in no feature manifest) owns them; `pipeline_schema` and the core modules import the same objects. `tests/test_pipeline_rules.py` pins identity.
-- ⚠A schema constant a core module needs is moved into `pipeline_rules`, never copied; the only copies left are `hooks/pl_flow.py`, the runner and 48c (outside the sidereus package). `tests/test_pipeline_rules.py` `test_no_name_copy` fails on another `[a-z0-9-]{1,40}` pattern under `sidereus/`.
+- ⇒ `pipeline_rules` (no chouette imports, in no feature manifest) owns them; `pipeline_schema` and the core modules import the same objects. `tests/test_pipeline_rules.py` pins identity.
+- ⚠A schema constant a core module needs is moved into `pipeline_rules`, never copied; the only copies left are `hooks/pl_flow.py`, the runner and 48c (outside the chouette package). `tests/test_pipeline_rules.py` `test_no_name_copy` fails on another `[a-z0-9-]{1,40}` pattern under `chouette/`.
 - ⚠Check a run name with `NAME.fullmatch`, never `re.match(r"^...$")`: `$` also matches before a trailing "\n", so `pl_runs.pl_runs_of` and `harness_flow._parse` accepted a run keyed `"ok\n"`. `test_trailing_newline_name_refused`.
 
 ## Stage «Delete» and file «Delete» share no attribute (`48d-pipeline-canvas.js`)
@@ -589,7 +589,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ Inspector buttons use `data-plsdel`. Test `tests/test_pipeline_stage_del_js.py` (old code: one click reached both).
 - ⚠A new button handled by a document-level listener gets its own `data-*` name; never reuse one another listener matches.
 
-## Orchestrator stage agents are not missing agents (`sidereus/harness_verdict.py`)
+## Orchestrator stage agents are not missing agents (`chouette/harness_verdict.py`)
 - Cause: `_ref_vd` flagged agent `main` (a stage the main agent runs itself) as `ref_missing`; it was half of the live «bad» count.
 - ⇒ `VD_NO_AGENT = ("main", "claude")` skipped for agents only (a skill named `main` is still checked); a test pins it to `hooks/pl_flow.py` `NO_AGENT`.
 
@@ -608,7 +608,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ Every start opener goes through `plStartOnly(keep)` (48e): New/Import, AI draft, gallery, Workflow pick, arch-map chip, «Start with recommended setup». Write previews are one at a time too: Save/Delete/Run/edit close each other (`plRunDrop`, 48b). Tests `tests/test_pipeline_empty_tpl_js.py` `test_start_panels_close_each_other` · `tests/test_pipeline_panels_solo_js.py`.
 - ⚠`[data-plstdsave]` opens `PLNEW` with the gallery still open on purpose (the saved card stays marked); only the four menu starts are exclusive.
 
-## Demo Workflow run behind a 400 project (`sidereus/demo_http.py` → `demo_tools._demo_pipelines`)
+## Demo Workflow run behind a 400 project (`chouette/demo_http.py` → `demo_tools._demo_pipelines`)
 - Cause: the demo Workflow run belongs to the «search» session (docs-site folder), but demo `/api/pipelines` accepted only the web and bill folders; «Working now» opened that folder, got 400 "unknown project", and `plBody` stopped at `!d.ok` before the Workflow body.
 - ⇒ `_demo_pipelines(..., unlisted=(search cwd,))` answers it 200 with no pipelines, kept out of `projects`. Test `tests/test_demo_pipelines_wf.py`.
 - ⚠Any demo folder a session row can open in Pipelines must answer 200; adding it to `projects` instead changes the demo project chips.

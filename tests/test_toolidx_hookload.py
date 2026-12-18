@@ -1,4 +1,4 @@
-"""R2: hook rows' Load = mean injected bytes per `hook_additional_context` run (sidereus/toolidx.py `hook_load`).
+"""R2: hook rows' Load = mean injected bytes per `hook_additional_context` run (chouette/toolidx.py `hook_load`).
 Length only: the injected text never reaches the index, the disk cache or the result. Temp transcripts only."""
 import json
 import os
@@ -6,12 +6,12 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_toolidx import NOW, _iso
 
 load()
-ti = sidereus("toolidx")
-fmt = sidereus("toolidx_fmt")
+ti = chouette("toolidx")
+fmt = chouette("toolidx_fmt")
 DAY = 86400
 MARK = "MARKER-7f3a"
 TEXT_A = ["ctx %s " % MARK, "안녕 ☃"]         # multi-byte: bytes != characters
@@ -30,7 +30,7 @@ def _nbytes(c):
 
 class HookLoadTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-thl-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-thl-")
         self.saved = (ti.CLAUDE_PROJECTS, ti._TI_ROOT, ti.TI_CACHE, ti.TI_BG)
         ti.CLAUDE_PROJECTS = ti._TI_ROOT = self.tmp
         ti.TI_CACHE, ti.TI_BG = os.path.join(self.tmp, "cache.json"), False

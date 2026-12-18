@@ -1,4 +1,4 @@
-"""Primary OMC cache is ignored when another account writes it through a shared `plugins` dir (sidereus/quota_local.py).
+"""Primary OMC cache is ignored when another account writes it through a shared `plugins` dir (chouette/quota_local.py).
 
 Roots, account uuids, clock and cache paths are patched on `quota_local`/`quota_roots`/`claude_roots`. Temp dirs only.
 """
@@ -11,9 +11,9 @@ import unittest
 
 from tests import _load
 
-ql = _load.sidereus("quota_local")
-qr = _load.sidereus("quota_roots")
-cr = _load.sidereus("claude_roots")
+ql = _load.chouette("quota_local")
+qr = _load.chouette("quota_roots")
+cr = _load.chouette("claude_roots")
 
 NOW = 1800000000.0
 

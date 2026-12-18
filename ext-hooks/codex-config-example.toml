@@ -1,4 +1,4 @@
-# Sidereus mailbox MCP for Codex CLI: merge into ~/.codex/config.toml.
+# Chouette mailbox MCP for Codex CLI: merge into ~/.codex/config.toml.
 # Replace <MAILBOX_CODE_DIR> with the folder that holds ext-hooks/.
 [mcp_servers.mailbox]
 command = "<MAILBOX_CODE_DIR>/ext-hooks/gemini_mailbox_mcp.sh"

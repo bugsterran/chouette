@@ -1,14 +1,14 @@
-"""session_repos (sidereus/gitinfo.py): an idle session whose cwd becomes a repo later gets it after the miss TTL,
+"""session_repos (chouette/gitinfo.py): an idle session whose cwd becomes a repo later gets it after the miss TTL,
 not only after its transcript is written again. Fake clock and fake walk; no live files."""
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
+gi = chouette("gitinfo")
 
-CWD = "/nonexistent-sidereus/proj/r/sub"
-ROOT = "/nonexistent-sidereus/proj/r"
+CWD = "/nonexistent-chouette/proj/r/sub"
+ROOT = "/nonexistent-chouette/proj/r"
 
 
 class SessionReposLateInit(unittest.TestCase):
@@ -29,7 +29,7 @@ class SessionReposLateInit(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def test_git_init_reaches_idle_row_after_miss_ttl(self):
-        fp = "/nonexistent-sidereus/t.jsonl"
+        fp = "/nonexistent-chouette/t.jsonl"
         self.assertEqual(gi.session_repos(fp, 1.0, CWD), [])
         self.repo[0] = True                       # `git init proj/r` from outside; transcript mtime unchanged
         self.assertEqual(gi.session_repos(fp, 1.0, CWD), [])   # still inside the miss window
@@ -39,7 +39,7 @@ class SessionReposLateInit(unittest.TestCase):
 
     def test_hit_with_own_root_does_not_walk(self):
         self.repo[0] = True
-        fp = "/nonexistent-sidereus/u.jsonl"
+        fp = "/nonexistent-chouette/u.jsonl"
         self.assertEqual(gi.session_repos(fp, 1.0, CWD), [ROOT])
         self.walks.clear()
         gi._GITROOT.clear()                       # a re-ask would have to walk again
@@ -48,8 +48,8 @@ class SessionReposLateInit(unittest.TestCase):
         self.assertEqual(self.walks, [])
 
     def test_late_root_goes_first_and_cap_holds(self):
-        fp = "/nonexistent-sidereus/v.jsonl"
-        others = ["/nonexistent-sidereus/o%d" % i for i in range(8)]
+        fp = "/nonexistent-chouette/v.jsonl"
+        others = ["/nonexistent-chouette/o%d" % i for i in range(8)]
         gi._REPO_CACHE[fp] = (1.0, list(others), 0, list(others), "")
         self.repo[0] = True
         out = gi.session_repos(fp, 1.0, CWD)

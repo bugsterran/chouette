@@ -96,7 +96,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
   c.DATA = DATA; await vm.runInContext("hcLoad(true)", c);
   c.REPLY = {ok: true, diff: '+o', base: 'b4'}; const p0 = c.POSTS.length;
   await vm.runInContext("hcAct('open', 'cursor')", c);
-  R.open = vm.runInContext("[CFGCAT, OPENED, TABS['sidereus.cfgcat'], HCS.cursor.st]", c);
+  R.open = vm.runInContext("[CFGCAT, OPENED, TABS['chouette.cfgcat'], HCS.cursor.st]", c);
   R.openPosts = c.POSTS.slice(p0);
   c.GETS.length = 0;
   R.off = vm.runInContext("FEATS = {diag: false}; [hcRow('pl'), hcRow('dx'), hcInner('dx')]", c);
@@ -189,7 +189,7 @@ class HookConnNotice(unittest.TestCase):
         self.assertNotIn('data-hcp="codex"', self.r["later"])
         self.assertIn('data-hcp="cursor"', self.r["later"])
         self.assertIn('data-hcp="codex"', self.r["laterDx"])
-        self.assertEqual(self.r["ls"].get("sidereus.hclater.codex"), "1")
+        self.assertEqual(self.r["ls"].get("chouette.hclater.codex"), "1")
 
     def test_cannot_connect_hint_in_diagnostics_only(self):
         self.assertEqual(self.r["nocanPl"], "")

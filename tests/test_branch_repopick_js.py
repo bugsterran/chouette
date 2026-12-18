@@ -51,7 +51,7 @@ class BranchRepoPick(unittest.TestCase):
                 "R.after = [brRepo, brSel, brDet, BR, PPC.br.rkey];")
         self.assertEqual(r["set"], [["mbBrRepo", "/w/b"]])
         self.assertEqual(r["load"], [True])
-        self.assertEqual(r["after"], ["/w/b", "", None, None, "sidereus.brrecent"])
+        self.assertEqual(r["after"], ["/w/b", "", None, None, "chouette.brrecent"])
 
     def test_pi_row_with_git_fields_listed(self):
         # External rows now carry branch + repos (ext.cwd_git); a non-git row (branch '') adds no cwd.

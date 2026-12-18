@@ -47,13 +47,13 @@ const cells = () => (bar.html.match(/class="td hk"[^>]*>.*?<\/b><\/span>/g) || [
   vm.runInContext('buildTodo()', c);
   bar.els[0].onclick();
   R.acts = ACTS.slice();
-  LS['sidereus.hclater.cursor'] = '1';
+  LS['chouette.hclater.cursor'] = '1';
   vm.runInContext('hcPaint()', c);
   R.later = cells();
-  LS['sidereus.hclater.copilot'] = '1';
+  LS['chouette.hclater.copilot'] = '1';
   vm.runInContext('hcPaint()', c);
   R.allLater = cells().length;
-  delete LS['sidereus.hclater.cursor']; delete LS['sidereus.hclater.copilot'];
+  delete LS['chouette.hclater.cursor']; delete LS['chouette.hclater.copilot'];
   vm.runInContext("HC = {ok: true, plats: HC.plats.map(x => Object.assign({}, x, {state: 'connected'}))}; hcPaint()", c);
   R.connected = cells().length;
   vm.runInContext('FEATS = {diag: false}', c);

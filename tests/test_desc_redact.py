@@ -1,8 +1,8 @@
 """Model-written one-line labels (now-line Bash description, file-history Agent description) are masked."""
 import unittest
 
-from tests._load import sidereus  # noqa: F401  (puts the repo on sys.path)
-from sidereus import file_hist, now_marks
+from tests._load import chouette  # noqa: F401  (puts the repo on sys.path)
+from chouette import file_hist, now_marks
 
 FAKE = "sk-" + "x" * 24          # dummy token shape, not a real key
 

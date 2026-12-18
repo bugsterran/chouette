@@ -1,4 +1,4 @@
-"""sidereus/claude_roots.py: extra Claude config roots (temp dirs only)."""
+"""chouette/claude_roots.py: extra Claude config roots (temp dirs only)."""
 import os
 import shutil
 import tempfile
@@ -10,9 +10,9 @@ from tests import _load
 
 class ClaudeRootsTest(unittest.TestCase):
     def setUp(self):
-        self.cr = _load.sidereus("claude_roots")
-        self.prefs = _load.sidereus("prefs")
-        self.home = tempfile.mkdtemp(prefix="sidereus-roots-")
+        self.cr = _load.chouette("claude_roots")
+        self.prefs = _load.chouette("prefs")
+        self.home = tempfile.mkdtemp(prefix="chouette-roots-")
         self.prim = os.path.join(self.home, ".claude")
         os.makedirs(os.path.join(self.prim, "projects"))
         p = [mock.patch.object(self.cr, "SCAN_HOME", self.home),
@@ -59,7 +59,7 @@ class ClaudeRootsTest(unittest.TestCase):
         self.assertEqual([(x["dir"], x["label"]) for x in r[1:]], [(self.prim, "claude")])
 
     def test_prefs_entry_label_and_dedupe(self):
-        ext = tempfile.mkdtemp(prefix="sidereus-roots-ext-")
+        ext = tempfile.mkdtemp(prefix="chouette-roots-ext-")
         os.makedirs(os.path.join(ext, "projects"))
         work = self._mk(".claude-work")
         ents = [{"dir": ext, "label": "work"}, {"dir": work, "label": "dup"}]
@@ -96,7 +96,7 @@ class ClaudeRootsTest(unittest.TestCase):
         self.assertEqual(self.cr.roots()[1]["label"], "work")
 
     def test_registry_dirs_added_as_roots(self):
-        ext = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-roots-reg-"))
+        ext = os.path.realpath(tempfile.mkdtemp(prefix="chouette-roots-reg-"))
         self.addCleanup(shutil.rmtree, ext, True)
         os.makedirs(os.path.join(ext, "a", "projects"))
         os.makedirs(os.path.join(ext, "b"))
@@ -142,7 +142,7 @@ class ClaudeRootsTest(unittest.TestCase):
 
     def test_single_root_accounts_equal_roots(self):
         self.assertEqual(self.cr.accounts(), self.cr.roots())
-        st = _load.sidereus("state")
+        st = _load.chouette("state")
         self.assertIsNone(st._accts())
 
     def test_memo_ttl(self):
@@ -165,7 +165,7 @@ class ClaudeRootsTest(unittest.TestCase):
             self.assertEqual(len(self.cr.roots()), 1)
 
     def test_work_guard_refuses_slash(self):
-        w = _load.sidereus("work")
+        w = _load.chouette("work")
         with mock.patch.object(w.claude_roots, "projects_dirs", lambda prim: ["/"]):
             self.assertEqual(w._under_projects("/etc/hosts"), "")
 

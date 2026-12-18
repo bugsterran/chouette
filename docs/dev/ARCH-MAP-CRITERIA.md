@@ -1,7 +1,7 @@
 # Arch-map judging criteria
 
 Pre-registered standard for scoring `arch-map` results (`.claude/pipelines/arch-map.json`).
-Gate today: `scripts/arch_verify.py` — verified-edge rate below `ARCH_GATE_MIN` 0.7 fails (`sidereus/arch_verify.py`); quality checks (label-target / entry-dup FAIL, flow-overlap / accessor-call / isolated / store-rw warn) live in `sidereus/arch_quality.py`.
+Gate today: `scripts/arch_verify.py` — verified-edge rate below `ARCH_GATE_MIN` 0.7 fails (`chouette/arch_verify.py`); quality checks (label-target / entry-dup FAIL, flow-overlap / accessor-call / isolated / store-rw warn) live in `chouette/arch_quality.py`.
 
 ## Rule
 
@@ -87,4 +87,4 @@ Calibration runs:
 
 ## Not in this doc
 
-- ⚠The gate implementation (`scripts/arch_verify.py`, `sidereus/arch_quality.py`). Q checks move into it only after thresholds exist.
+- ⚠The gate implementation (`scripts/arch_verify.py`, `chouette/arch_quality.py`). Q checks move into it only after thresholds exist.

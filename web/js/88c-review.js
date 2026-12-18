@@ -1,8 +1,8 @@
 // ── Review queue: per-session review drawer (#rvpop) + mailbox relay preview (#rvq) ───────────────────────
-//   Source: /api/state.review {n, rows:[{sid,cwd,root,branch,nf,add,del,done,since}]} (sidereus/review.py) — metadata only.
+//   Source: /api/state.review {n, rows:[{sid,cwd,root,branch,nf,add,del,done,since}]} (chouette/review.py) — metadata only.
 //   ★A human relay is within the rules (relaying is not direct control):
 //     Chouette only relays a human's words into the session's mailbox — always a preview of the exact body, sent on explicit confirm.
-//   ⚠Never auto-send; recipient must be an identity-confirmed mailbox id (same rule as 36-wkcompose.js / sidereus/bus.py dm_send).
+//   ⚠Never auto-send; recipient must be an identity-confirmed mailbox id (same rule as 36-wkcompose.js / chouette/bus.py dm_send).
 var REVIEW = null;   // ⚠var, not let: buildTodo (25) may read it before this file runs. Fed by poll from s.review.
 let RV = {cwd: '', sid: '', files: null, done: false, err: '', rk: '', opener: null};
 let RVQ = null;      // open relay preview {row, kind, to, body, opener}
@@ -18,7 +18,7 @@ function rvTarget(sid){
   return {id, login: !!(id && mboxIn(x)), blocked: !!(x && x.blocked),
           watch: !!(x && (x.mon || []).some(v => v && v.src === 'proc')) || !!(pr && pr.online && pr.source === 'watch')};
 }
-// /api/dm body cap from state().cfg.dmMax (CFG, when the poll exposes it); 20000 = sidereus/bus.py DM_MAX.
+// /api/dm body cap from state().cfg.dmMax (CFG, when the poll exposes it); 20000 = chouette/bus.py DM_MAX.
 function rvDmMax(){ const c = typeof CFG !== 'undefined' ? CFG : null; return (c && +c.dmMax) || 20000; }
 function rvBase(p){ const s = String(p || '').replace(/\/+$/, ''); return s.slice(s.lastIndexOf('/') + 1) || s; }
 function rvHead(cwd, sid){

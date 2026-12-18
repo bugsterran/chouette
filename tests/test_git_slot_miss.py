@@ -8,10 +8,10 @@ import threading
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
-g = sidereus("git")
+gi = chouette("gitinfo")
+g = chouette("git")
 
 
 class GitStateSlotMiss(unittest.TestCase):

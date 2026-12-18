@@ -3,7 +3,7 @@
 
 ## What this project does and where untrusted input enters
 Chouette is a local session-control viewer for Claude Code: a Python standard-library HTTP server (`chat_server.py`,
-`sidereus/*.py`) plus an inline web page (`web/`) and a read-only MCP server (`mcp/sidereus_mcp.py`). It monitors
+`chouette/*.py`) plus an inline web page (`web/`) and a read-only MCP server (`mcp/chouette_mcp.py`). It monitors
 sessions from local transcripts and relays a person's instructions to sessions through a file-based mailbox. One user,
 one machine, no external libraries, no auth beyond loopback.
 
@@ -22,9 +22,9 @@ In scope, most important:
   DNS-rebinding guard), Origin check on POST, `/api/*` GET refused with `Sec-Fetch-Site: cross-site` or `same-site`,
   `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
 - **Metadata only**: conversation content never reaches the page or the MCP tools. A row carries path, session id,
-  model and the agent's one-line task label. The single exception is the work popup (`sidereus/work.py`
+  model and the agent's one-line task label. The single exception is the work popup (`chouette/work.py`
   `session_work` / `agent_work`), opened on click, limited to repos of sessions shown on screen (allowed-cwd list).
-- **Config writes** (`sidereus/pipeline.py`, `sidereus/cc_settings.py`): project `.claude/pipelines/*.json` and three
+- **Config writes** (`chouette/pipeline.py`, `chouette/cc_settings.py`): project `.claude/pipelines/*.json` and three
   keys of each account's `settings.json` (`autoCompactEnabled`, `autoCompactWindow`, plus the port of a local
   `env.OTEL_EXPORTER_OTLP_ENDPOINT`). Each write needs diff preview + confirm, a backup first, the viewer Origin, and a
   path inside the allow-list. Delete moves the file to the backup folder.

@@ -20,7 +20,7 @@ import uuid
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "hooks"))
-from sidereus.bus import _open_append  # noqa: E402  same 0600 single-line O_APPEND writer the viewer uses
+from chouette.bus import _open_append  # noqa: E402  same 0600 single-line O_APPEND writer the viewer uses
 import mailbox_stop as MS  # noqa: E402  same tail/cursor readers the Stop hooks use
 
 BUS_TAIL = 2 * 1024 * 1024     # the reply lands after the probe, so the tail always covers it

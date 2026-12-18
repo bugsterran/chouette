@@ -5,9 +5,9 @@ from datetime import datetime, timezone
 
 from tests import _load
 
-u = _load.sidereus("usage")
-b = _load.sidereus("burn")
-st = _load.sidereus("state")
+u = _load.chouette("usage")
+b = _load.chouette("burn")
+st = _load.chouette("state")
 
 NOW = 1_800_000_000.0
 H = 3600.0

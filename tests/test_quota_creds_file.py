@@ -6,16 +6,16 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-q = sidereus("quota")
-qf = sidereus("quota_fetch")
+q = chouette("quota")
+qf = chouette("quota_fetch")
 FAKE = "fake-token-for-tests"
 
 
 class CredsFile(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-creds-")
+        self.d = tempfile.mkdtemp(prefix="chouette-creds-")
         self.saved = (q.IS_MAC, q.claude_home, q._quota_lookup_on, q.subprocess.run, builtins.open)
         q.IS_MAC = False
         q.claude_home = lambda: self.d

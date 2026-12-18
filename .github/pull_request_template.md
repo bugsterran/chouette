@@ -1,7 +1,7 @@
 **What and why**
 
 **Gates** (CI runs the same)
-- [ ] `for f in chat_server.py sidereus/*.py; do /usr/bin/python3 -m py_compile "$f"; done`
+- [ ] `for f in chat_server.py chouette/*.py; do /usr/bin/python3 -m py_compile "$f"; done`
 - [ ] `for f in web/*.js web/js/*.js; do node --check "$f"; done`
 - [ ] `bash tests/run.sh`
 

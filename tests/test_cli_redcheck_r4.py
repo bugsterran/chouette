@@ -1,4 +1,4 @@
-"""R4: `sidereus redcheck ...` runs the bundled scripts/pl_eval.py in the foreground and returns its exit code."""
+"""R4: `chouette redcheck ...` runs the bundled scripts/pl_eval.py in the foreground and returns its exit code."""
 import importlib.util
 import os
 import sys
@@ -25,7 +25,7 @@ class RedcheckCli(CliBase):
 
     @unittest.skipUnless(importlib.util.find_spec("setuptools"), "test interpreter lacks setuptools (setup.py imports it)")
     def test_script_is_in_the_wheel_bundle(self):
-        spec = importlib.util.spec_from_file_location("sidereus_setup_t", os.path.join(ROOT, "setup.py"))
+        spec = importlib.util.spec_from_file_location("chouette_setup_t", os.path.join(ROOT, "setup.py"))
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         files = m.bundle_files()

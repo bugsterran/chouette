@@ -4,7 +4,7 @@
 // (`.burn em`) — on a monitoring screen an estimate that looks measured is a lie.
 // ⚠No new timer — piggybacks on `poll()` (2.5s) and throttles to 30s here.
 // (The server also caches with TTL 30s, so calling more often returns the same value.)
-// The curve is always shown; a stored `sidereus.burn` from the removed collapse setting is never read.
+// The curve is always shown; a stored `chouette.burn` from the removed collapse setting is never read.
 let BURN = null, BURN_AT = 0, BURN_BUSY = false;
 // BURNM = the non-primary «Main account»'s body (`?dir=`); BURN stays the primary's (drawer burndown, tokens).
 let BURNM = null, BURNM_DIR = '';

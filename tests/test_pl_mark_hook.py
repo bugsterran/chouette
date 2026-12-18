@@ -89,7 +89,7 @@ class Nudge(unittest.TestCase):
         self.assertIsNone(self._run("x"))                                   # «적용» off: no nudge
 
     def test_lists_known_project_pipelines(self):
-        sid = os.path.join(self.tmp, "sidereus")
+        sid = os.path.join(self.tmp, "chouette")
         os.makedirs(os.path.join(sid, ".claude", "pipelines"))
         with open(os.path.join(sid, ".claude", "pipelines", "arch-map.json"), "w", encoding="utf-8") as f:
             f.write("{}")
@@ -99,7 +99,7 @@ class Nudge(unittest.TestCase):
         with mock.patch.object(H._flow(), "CLAUDE_JSON", cj):
             r = self._run("x")["permissionDecisionReason"]
         self.assertIn("db-migration", r)
-        self.assertIn("arch-map (sidereus)", r)                              # cross-repo run name reads as valid
+        self.assertIn("arch-map (chouette)", r)                              # cross-repo run name reads as valid
         self.assertEqual(r.count("db-migration"), 1)                         # own project not listed twice
         self.assertNotIn("arch-map", self._run("x")["permissionDecisionReason"])   # unknown project: not listed
 
@@ -140,30 +140,30 @@ class ShellMarker(unittest.TestCase):
             return json.load(f)
 
     def test_gemini_marker_holds(self):
-        self.assertEqual(self._run('echo "[pl:sidereus-change/구현] secret text"'), "")
+        self.assertEqual(self._run('echo "[pl:chouette-change/구현] secret text"'), "")
         m = self.mark()
         self.assertEqual(sorted(m), ["cwd", "hold", "name", "t", "title"])   # never the command
-        self.assertEqual((m["name"], m["title"], m["hold"]), ("sidereus-change", "구현", 1))
-        self._run("[pl-end:sidereus-change/구현|fail]")
+        self.assertEqual((m["name"], m["title"], m["hold"]), ("chouette-change", "구현", 1))
+        self._run("[pl-end:chouette-change/구현|fail]")
         self.assertNotIn("hold", self.mark())
         self._run("# [pl:-]")
         self.assertFalse(os.path.exists(self.path))
 
     def test_not_a_marker(self):
         self._run('grep "[pl:" -r .')
-        self._run('ls | grep "[pl:sidereus-change/구현]"')   # `ls; echo "[pl:..]"` counts since mark_match segments
-        self._run('echo "[pl:sidereus-change/구현]"', event="AfterTool")
-        self._run('echo "[pl:sidereus-change/구현]"', argv=())                              # cc: command ignored
-        self._run('echo "[pl:sidereus-change/구현]"', argv=("--platform", "cc"), tool="Bash")
-        self._run('echo "[pl:sidereus-change/구현]"', argv=("--platform", "nope"))
+        self._run('ls | grep "[pl:chouette-change/구현]"')   # `ls; echo "[pl:..]"` counts since mark_match segments
+        self._run('echo "[pl:chouette-change/구현]"', event="AfterTool")
+        self._run('echo "[pl:chouette-change/구현]"', argv=())                              # cc: command ignored
+        self._run('echo "[pl:chouette-change/구현]"', argv=("--platform", "cc"), tool="Bash")
+        self._run('echo "[pl:chouette-change/구현]"', argv=("--platform", "nope"))
         self.assertFalse(os.path.exists(self.path))
 
     def test_codex_bash_and_argv_list(self):
-        self._run(["bash", "-lc", ": [pl:sidereus-change/검증]"], argv=("--platform", "codex"), tool="shell",
+        self._run(["bash", "-lc", ": [pl:chouette-change/검증]"], argv=("--platform", "codex"), tool="shell",
                   event="PreToolUse")
         self.assertEqual(self.mark()["title"], "검증")
         os.remove(self.path)
-        self._run("echo [pl:sidereus-change/리뷰]", argv=("--platform", "codex"), tool="Bash", event="PreToolUse")
+        self._run("echo [pl:chouette-change/리뷰]", argv=("--platform", "codex"), tool="Bash", event="PreToolUse")
         self.assertEqual(self.mark()["title"], "리뷰")
 
     def _raw(self, ev, plat="copilot"):
@@ -173,13 +173,13 @@ class ShellMarker(unittest.TestCase):
         return out.getvalue()
 
     def test_R1_copilot_bash_command_marker(self):
-        self.assertEqual(self._run("echo [pl:sidereus-change/구현]", argv=("--platform", "copilot"), tool="bash",
+        self.assertEqual(self._run("echo [pl:chouette-change/구현]", argv=("--platform", "copilot"), tool="bash",
                                    event="PreToolUse"), "")
         self.assertEqual(self.mark()["title"], "구현")
 
     def test_R1_copilot_description_tag(self):
         ev = {"sessionId": "sess-0001", "toolName": "bash", "cwd": self.tmp,
-              "toolArgs": json.dumps({"command": "ls secret-cmd", "description": "[pl:sidereus-change/검증] secret desc"})}
+              "toolArgs": json.dumps({"command": "ls secret-cmd", "description": "[pl:chouette-change/검증] secret desc"})}
         self.assertEqual(self._raw(ev), "")
         with open(self.path, encoding="utf-8") as f:
             raw = f.read()
@@ -188,7 +188,7 @@ class ShellMarker(unittest.TestCase):
         self.assertEqual(sorted(m), ["cwd", "hold", "name", "t", "title"])
         self.assertEqual(m["title"], "검증")
         # command marker wins over the description
-        ev["toolArgs"] = json.dumps({"command": ": [pl:sidereus-change/리뷰]", "description": "[pl:-]"})
+        ev["toolArgs"] = json.dumps({"command": ": [pl:chouette-change/리뷰]", "description": "[pl:-]"})
         self._raw(ev)
         self.assertEqual(self.mark()["title"], "리뷰")
         ev["toolArgs"] = json.dumps({"command": "ls", "description": "[pl:-] cleanup"})
@@ -197,22 +197,22 @@ class ShellMarker(unittest.TestCase):
 
     def test_R1_copilot_grep_not_marker(self):
         ev = {"sessionId": "sess-0001", "toolName": "bash", "cwd": self.tmp,
-              "toolArgs": json.dumps({"command": 'grep "[pl:sidereus-change/구현]" x', "description": "search [pl:x/y]"})}
+              "toolArgs": json.dumps({"command": 'grep "[pl:chouette-change/구현]" x', "description": "search [pl:x/y]"})}
         self._raw(ev)
         ev["toolResult"] = {"resultType": "success"}   # Post: never marks
-        ev["toolArgs"] = json.dumps({"command": "ls", "description": "[pl:sidereus-change/구현]"})
+        ev["toolArgs"] = json.dumps({"command": "ls", "description": "[pl:chouette-change/구현]"})
         self._raw(ev)
         self.assertFalse(os.path.exists(self.path))
 
     def test_R1_description_ignored_off_copilot(self):
         for plat, tool in (("codex", "Bash"), ("cursor", "Shell"), ("gemini", "run_shell_command")):
             self._raw({"hook_event_name": "PreToolUse", "session_id": "sess-0001", "tool_name": tool, "cwd": self.tmp,
-                       "tool_input": {"command": "ls", "description": "[pl:sidereus-change/구현]"}}, plat)
+                       "tool_input": {"command": "ls", "description": "[pl:chouette-change/구현]"}}, plat)
         self.assertFalse(os.path.exists(self.path))
 
     def test_platforms_match_ext_store(self):
-        from tests._load import sidereus
-        self.assertEqual(set(H.PLATFORMS) - {"cc"}, set(sidereus("ext_store").EXT_PLAT))
+        from tests._load import chouette
+        self.assertEqual(set(H.PLATFORMS) - {"cc"}, set(chouette("ext_store").EXT_PLAT))
 
 
 class DeniedBash(unittest.TestCase):

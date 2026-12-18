@@ -7,13 +7,13 @@ import tempfile
 import types
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-SC = sidereus("pipeline_schema")
-OC = sidereus("pl_outcome")
-EV = sidereus("harness_evidence")
-PL = sidereus("pipeline")
+SC = chouette("pipeline_schema")
+OC = chouette("pl_outcome")
+EV = chouette("harness_evidence")
+PL = chouette("pipeline")
 D = 86400
 NOW = 1000000000.0
 PIPE = {"v": 1, "name": "flow", "title": "Flow", "budget": {"tok": 300000}, "defaults": {"model": "inherit", "retry": 0},
@@ -57,7 +57,7 @@ class Schema(unittest.TestCase):
 
 
 class Save(unittest.TestCase):
-    """R1: Sidereus rewrites (stage edit = _apply, canvas = _replace) keep the budget key byte-for-byte in place."""
+    """R1: Chouette rewrites (stage edit = _apply, canvas = _replace) keep the budget key byte-for-byte in place."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="pl-bud-")
@@ -130,7 +130,7 @@ class Cost(unittest.TestCase):
             self.assertNotIn("bud", OC.counts(o)["cost"], bd)
 
     def test_demo_bud_survives_counts(self):
-        from sidereus import demo_tools as d
+        from chouette import demo_tools as d
         oc = d.DEMO_EVAL["outcome"]
         self.assertEqual(OC.counts(oc)["cost"]["bud"], oc["cost"]["bud"])
         self.assertGreater(oc["cost"]["last"]["tok"], oc["cost"]["bud"]["tok"])   # demo shows «Over budget»
@@ -170,11 +170,11 @@ class View(unittest.TestCase):
     """R2/R3 through GET /api/pipelines/eval: the file's budget reaches outcome(); no budget = no bud, call unchanged."""
 
     def setUp(self):
-        self.v = sidereus("pl_eval_view")
+        self.v = chouette("pl_eval_view")
         self.proj = tempfile.mkdtemp(prefix="pl-bud-v-")
         self.addCleanup(shutil.rmtree, self.proj, ignore_errors=True)
         os.makedirs(os.path.join(self.proj, ".claude", "pipelines"))
-        pp, sc = sidereus("pipeline_projects"), sidereus("pl_scorecard")
+        pp, sc = chouette("pipeline_projects"), chouette("pl_scorecard")
         patch(self, pp, "_proj_ok", lambda p: p == self.proj)
         patch(self, sc, "scorecard", lambda p, head: None)
         patch(self, self.v, "_head", lambda p: "a" * 40)

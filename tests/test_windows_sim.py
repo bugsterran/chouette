@@ -32,7 +32,7 @@ CHILD = textwrap.dedent(r'''
     spec = importlib.util.spec_from_file_location("cs", os.path.join(ROOT, "chat_server.py"))
     cs = importlib.util.module_from_spec(spec); sys.modules["cs"] = cs
     spec.loader.exec_module(cs)
-    import sidereus.config as cfg
+    import chouette.config as cfg
     out = {"is_mac": cfg.IS_MAC, "is_win": cfg.IS_WIN}
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), cs.Handler)
@@ -52,20 +52,20 @@ CHILD = textwrap.dedent(r'''
 
     import glob, importlib
     bad = []
-    for f in sorted(glob.glob(os.path.join(ROOT, "sidereus", "*.py"))) + ["sidereus_cli"]:
-        name = f if f == "sidereus_cli" else "sidereus." + os.path.basename(f)[:-3]
-        if name in ("sidereus.__main__",):
-            continue                   # runs sidereus_cli.main() on import
+    for f in sorted(glob.glob(os.path.join(ROOT, "chouette", "*.py"))) + ["chouette_cli"]:
+        name = f if f == "chouette_cli" else "chouette." + os.path.basename(f)[:-3]
+        if name in ("chouette.__main__",):
+            continue                   # runs chouette_cli.main() on import
         try:
             importlib.import_module(name)
         except Exception as e:
             bad.append("%s: %s: %s" % (name, type(e).__name__, e))
     out["import_bad"] = bad
 
-    import sidereus.live_win as lw
+    import chouette.live_win as lw
     lw._scan_windows()                 # empty HOME: must not raise on a Windows-shaped run
 
-    import sidereus.awake as aw
+    import chouette.awake as aw
     sets = []
     aw.IS_WIN, aw.IS_MAC, aw._win_held = True, False, [False]
     ctypes.windll = types.SimpleNamespace(kernel32=types.SimpleNamespace(
@@ -74,7 +74,7 @@ CHILD = textwrap.dedent(r'''
     aw._awake_apply(False); held_off = aw._awake_held()
     out["awake"] = [sets, held_on, held_off]
 
-    import sidereus_cli as cli
+    import chouette_cli as cli
     seen = {}
     class _P:
         pid = 4242
@@ -86,7 +86,7 @@ CHILD = textwrap.dedent(r'''
     out["spawn"] = {"flags": seen.get("creationflags"), "want": cli.WIN_SPAWN_FLAGS,
                     "utf8": (seen.get("env") or {}).get("PYTHONUTF8"), "sns": "start_new_session" in seen}
 
-    import sidereus.ident as idn
+    import chouette.ident as idn
     old_sep = os.pathsep
     try:
         os.pathsep = ";"
@@ -126,14 +126,14 @@ CHILD = textwrap.dedent(r'''
 
 class WindowsSim(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-winsim-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-winsim-")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     @unittest.skipIf(os.name == "nt", "simulates Windows on a POSIX host; on Windows the real suite and demo smoke run instead")
     def test_loads_and_serves_state(self):
-        env = dict(os.environ, MAILBOX_DIR=self.tmp, HOME=self.tmp, SIDEREUS_HOOK_NO_PID="1", PYTHONIOENCODING="utf-8",
+        env = dict(os.environ, MAILBOX_DIR=self.tmp, HOME=self.tmp, CHOUETTE_HOOK_NO_PID="1", PYTHONIOENCODING="utf-8",
                    CODEX_HOME=os.path.join(os.devnull, "no-codex-home"))
         env.pop("MAILBOX_CONFIG", None)
         p = subprocess.run([PY, "-c", CHILD, ROOT], env=env, cwd=self.tmp,

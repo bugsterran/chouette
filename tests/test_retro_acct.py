@@ -5,10 +5,10 @@ No live files, clock or git: the retro module's inputs are patched, and `_oa_sna
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_retro import CACHE, COMMITS, EVS, HEAT, HIST, HOOKS, MODELS, NOW, RANK, TOOLS
 
-R = sidereus("retro")
+R = chouette("retro")
 SNAP = {"t": {"2026-09-20": {"Bash": [3, 1, 30.0, 3, 10.0]}}, "s": {}, "c": {}, "h": {"2026-09-20": {"Stop": [2, 8, 0]}}}
 OTEL_KEYS = {"rank", "time", "cache", "heat", "models", "hooks"}
 
@@ -74,7 +74,7 @@ class RetroAcctTests(unittest.TestCase):
 
 class RouteAcctTests(unittest.TestCase):
     """`_g_retro` accepts only a known label; the primary maps to key ""."""
-    G = sidereus("routes_get")
+    G = chouette("routes_get")
 
     def _get(self, query):
         out = {}

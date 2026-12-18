@@ -1,4 +1,4 @@
-"""«폴더 선택…»: POST /api/pick-folder (sidereus/pipeline_projects.pick_folder) + hidden folders in the in-page browser.
+"""«폴더 선택…»: POST /api/pick-folder (chouette/pipeline_projects.pick_folder) + hidden folders in the in-page browser.
 
 ⚠The dialog runner `_run` is patched in every test — no real dialog opens.
 """
@@ -10,13 +10,13 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post, PORT, EVIL
 from tests._node import node_e
 
 cs = load()
-PP = sidereus("pipeline_projects")
-W = sidereus("warn")
+PP = chouette("pipeline_projects")
+W = chouette("warn")
 ORIGIN = "http://127.0.0.1:%d" % PORT
 
 
@@ -100,7 +100,7 @@ class Pick(unittest.TestCase):
         self.assertEqual(self._pick(_res(0, "/x"))[0][1]["path"], "/x")   # released after use
 
     def test_route_origin(self):
-        RP = sidereus("routes_post")
+        RP = chouette("routes_post")
         with mock.patch.object(RP, "pick_folder", side_effect=AssertionError("must not run")):
             for o in (None, EVIL):
                 self.assertEqual(post("/api/pick-folder", {}, origin=o)[0], 403, o)

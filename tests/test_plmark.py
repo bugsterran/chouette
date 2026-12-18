@@ -1,16 +1,16 @@
-"""Main agent's [pl:] stage marker (sidereus/agents.py plm_of): fresh -> {name, title, age}, stale/bad -> None."""
+"""Main agent's [pl:] stage marker (chouette/agents.py plm_of): fresh -> {name, title, age}, stale/bad -> None."""
 import json
 import os
 import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 
 class PlmOf(unittest.TestCase):
     def setUp(self):
-        self.ag = sidereus("agents")
+        self.ag = chouette("agents")
         self.tmp = tempfile.mkdtemp()
         self.old = self.ag.PLM_DIR
         self.ag.PLM_DIR = self.tmp
@@ -56,7 +56,7 @@ class ExtRowPlm(unittest.TestCase):
     NOW = 1_800_000_000.0
 
     def setUp(self):
-        ext = self.ext = sidereus("ext")
+        ext = self.ext = chouette("ext")
         names = ("_ext", "time", "ext_gone_check", "_ext_prune_locked", "ext_tok_refresh", "ext_tok", "plm_of", "mbox_codex")
         self._saved = {n: getattr(ext, n) for n in names}
         now = self.NOW

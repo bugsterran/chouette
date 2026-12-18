@@ -210,7 +210,7 @@ html[data-lang=en] .hst{min-width:16ch}
 .hun{display:flex;gap:8px;align-items:center;padding:3px 8px;font-size:11px;color:#a8b3c4;
   border-radius:3px;cursor:pointer;min-width:0}
 .hun:hover{background:#18202b}
-/* History filters — title search + project combobox in the toolbar (85-history.js, sidereus.histf) */
+/* History filters — title search + project combobox in the toolbar (85-history.js, chouette.histf) */
 .histq{flex:0 1 220px;width:220px;min-width:120px}
 .hsfn{display:flex;align-items:center;gap:8px}
 .hun.off{cursor:default;opacity:.6}

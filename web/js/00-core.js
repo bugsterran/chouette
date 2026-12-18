@@ -124,7 +124,7 @@ const esc = s => String(s).replace(/[&<>"']/g,
 // label, also right after a «type: » prefix. ⚠Never apply to the raw field: plDescStage/plTagNames/wpRunOf match on the tag.
 // Regex kept inline so tests can lift the function alone (tests/_load.py js_fn).
 function plStrip(s){ return s == null ? s : String(s).replace(/^((?:[^\s:]{1,60}: )?)\s*\[pl(?:-skip|-model|-effort|-agent|-none)?:[^\]\n]{0,160}\]\s*/, '$1'); }
-// 8-char display id for a session — mirrors sidereus/ident.py _sid8. ⚠Plain slice(0,8) of a gemini/codex file-stem id
+// 8-char display id for a session — mirrors chouette/ident.py _sid8. ⚠Plain slice(0,8) of a gemini/codex file-stem id
 // shows «session-»/«rollout-» for every row. Display only: never a lookup key.
 function sid8(s){
   let v = s ? String(s) : '';
@@ -392,7 +392,7 @@ const WPQ = new URLSearchParams(location.search);
 const ISWP = location.pathname === '/work' && !!(WPQ.get('cwd') && WPQ.get('tid'));
 const ISBP = location.pathname === '/brdiff' && !!(WPQ.get('repo') && WPQ.get('sha') && WPQ.get('path'));
 let MSGS=[], CUR={}, ROOMS={}, PROF={}, MINE=[], PRES={}, ACK={}, SESS=[], since=0;
-let ARCHRUN = {}, SECRUN = {}, SIDEREUS_DIR = '';   // state `archRun` (84j, 48h) · `secRun` (84l) · `codeDir` = the Chouette repo holding its tool pipelines
+let ARCHRUN = {}, SECRUN = {}, CHOUETTE_DIR = '';   // state `archRun` (84j, 48h) · `secRun` (84l) · `codeDir` = the Chouette repo holding its tool pipelines
 let PLREQ = {};   // state `plReq`: pipeline request records per repo (84l2 archReqRows)
 let PROJ_GONE = new Set();   // state `projGone`: session folders deleted from disk (80 strProjList skips them)
 let REPO_MAIN = {};   // state `repoMain`: linked-worktree repo string (as in a row's `repos`) -> its main checkout realpath (49 ovRepoGroups)

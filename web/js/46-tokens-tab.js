@@ -1,5 +1,5 @@
-// Tokens tab = usage only. ⚠Tools/Session tools moved to the Tools tab (47a TLVIEWS); only 05 reads an old `sidereus.tkview` (before this delete), 47a reads 05 mvToolsMoved.
-if(lsGet('sidereus.tkview', null) !== null) lsDel('sidereus.tkview');
+// Tokens tab = usage only. ⚠Tools/Session tools moved to the Tools tab (47a TLVIEWS); only 05 reads an old `chouette.tkview` (before this delete), 47a reads 05 mvToolsMoved.
+if(lsGet('chouette.tkview', null) !== null) lsDel('chouette.tkview');
 function tkBar(v, mx, col){
   return '<span class=brb><i style="width:'
       + Math.max(1, Math.min(100, v / Math.max(1, mx) * 100)).toFixed(1) + '%;background:'+col+'"></i></span>';
@@ -340,9 +340,9 @@ function tkModels(){
 }
 // «Token widgets on the right» (default off): on keeps donut/daily/today/live in the aside; off moves them to the token tab and 5h card.
 let WKSIDE = null;
-function wkSide(){ if(WKSIDE !== null) return WKSIDE; try{ return UIS.getItem('sidereus.wkside') === '1'; }catch(e){ return false; } }
+function wkSide(){ if(WKSIDE !== null) return WKSIDE; try{ return UIS.getItem('chouette.wkside') === '1'; }catch(e){ return false; } }
 // Turning it on refreshes live right after the caller's buildWku draws `.wkrt` (loadLive skips while none exists).
-function wkSideSet(on){ WKSIDE = !!on; lsSet('sidereus.wkside', on ? '1' : '0'); wkSideApply(); if(on) setTimeout(loadLive, 0); }
+function wkSideSet(on){ WKSIDE = !!on; lsSet('chouette.wkside', on ? '1' : '0'); wkSideApply(); if(on) setTimeout(loadLive, 0); }
 function wkSideApply(){ document.body.classList.toggle('wkside', wkSide()); }
 wkSideApply();
 function buildWku(){

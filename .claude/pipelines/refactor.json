@@ -8,7 +8,7 @@
   "stages": [
     {
       "title": "기준선",
-      "agent": "sidereus-verifier",
+      "agent": "chouette-verifier",
       "gate": "scripts/check.sh --full",
       "model": "sonnet",
       "effort": "low",
@@ -16,19 +16,19 @@
     },
     {
       "title": "계획",
-      "agent": "sidereus-designer",
+      "agent": "chouette-designer",
       "effort": "high",
       "task": "Plan the refactoring as small behaviour-preserving steps, each one testable on its own."
     },
     {
       "title": "리팩토링",
-      "agent": "sidereus-implementer",
+      "agent": "chouette-implementer",
       "gate": "scripts/check.sh --fast",
       "task": "Apply the planned steps with no behaviour change. Run the tests after each step; on red, revert the step rather than patch it."
     },
     {
       "title": "검증",
-      "agent": "sidereus-verifier",
+      "agent": "chouette-verifier",
       "gate": "scripts/check.sh --full",
       "model": "sonnet",
       "effort": "low",
@@ -36,7 +36,7 @@
     },
     {
       "title": "리뷰",
-      "agent": "sidereus-reviewer",
+      "agent": "chouette-reviewer",
       "effort": "high",
       "onFail": { "goto": "리팩토링", "max": 1 }
     }

@@ -1,7 +1,7 @@
 // «Session tools» Hooks chip (R1): a session-lifecycle rail instead of the orbit, called by 47m mcpcKindStage with ctx = {now, nc, plat}.
 // ⚠Rule 1: event name, scope and counts only — never the hook command, its output or the settings file text.
 // Click = 47k [data-mcpcn] handler (side card, «Task»). Order is fixed by the lifecycle, so a poll never reorders the rail.
-// Six stations; the second name is Gemini's native event for the same moment (sidereus/plat_gemini.LANE, test-checked).
+// Six stations; the second name is Gemini's native event for the same moment (chouette/plat_gemini.LANE, test-checked).
 const MCPC_HOOK_MAIN = [['SessionStart'], ['UserPromptSubmit', 'BeforeAgent'], ['PreToolUse', 'BeforeTool'], ['PostToolUse', 'AfterTool'],
   ['Stop', 'AfterAgent'], ['SessionEnd']];
 // Events that happen around a station hang under it; anything else lands in the «Other» row.

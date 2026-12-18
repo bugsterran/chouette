@@ -1,6 +1,6 @@
 // ── Review line comments: diff popup gutter «+» → per-session drafts → «Request changes» relay (88c rvRelay) ─────────
 //   A diff popup opened from the review drawer carries &rvsid=<sid>; only then do its new-side rows get a «+» button.
-//   Drafts live in localStorage sidereus.rvnotes.<sid> (shared by same-origin windows, memory fallback); the drawer in the
+//   Drafts live in localStorage chouette.rvnotes.<sid> (shared by same-origin windows, memory fallback); the drawer in the
 //   main window recounts them on the `storage` event and folds them into the fix relay text.
 //   ⚠Quoted lines are the session's own diff and leave only inside a human-confirmed relay — never lists/cards/MCP.
 const RVN_CAP = 50, RVN_CMAX = 2000;
@@ -24,7 +24,7 @@ function rvnRepo(){ return RVN_SID ? diffRepo : RVN_PANE.repo; }
 function rvnEditing(){ return !!RVN_ED; }
 // Write drafts of `sid`; in the main window the 88c drawer recounts at once (no `storage` event in the writing window).
 function rvnPut(sid, list){ rvnStore(sid, list); if(!RVN_SID) rvPaint(); }
-function rvnKey(sid){ return 'sidereus.rvnotes.' + sid; }
+function rvnKey(sid){ return 'chouette.rvnotes.' + sid; }
 function rvnLoad(sid){
   if(!sid) return [];
   let a;
@@ -187,7 +187,7 @@ document.addEventListener('keydown', e => {
 }, true);
 // Other windows (popup ↔ main drawer) edited the drafts: repaint whichever view shows that session.
 window.addEventListener('storage', e => {
-  if(!e.key || e.key.indexOf('sidereus.rvnotes.') !== 0) return;
+  if(!e.key || e.key.indexOf('chouette.rvnotes.') !== 0) return;
   if(RVN_SID){ if(e.key === rvnKey(RVN_SID)) rvnPaint(); return; }
   if(RVN_PANE.sid && e.key === rvnKey(RVN_PANE.sid)) rvnPaint();
   if(RV.sid && e.key === rvnKey(RV.sid)) rvPaint();

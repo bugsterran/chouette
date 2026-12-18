@@ -1,7 +1,7 @@
-// Timeline name column: one drag grip in the axis row sets `--tlnm-w` on #feed (every `.tlnm` reads it), pref `sidereus.tlnmW`;
+// Timeline name column: one drag grip in the axis row sets `--tlnm-w` on #feed (every `.tlnm` reads it), pref `chouette.tlnmW`;
 // pipeline steppers in the cell are name-less segment bars that shrink with it (21-timeline-plrun.css), so no fit pass is needed.
 const TLNM_MIN = 220;
-let tlNmW = (() => { const v = +lsGet('sidereus.tlnmW', 0) || 0; return v >= TLNM_MIN ? v : 0; })();   // 0 = CSS default clamp
+let tlNmW = (() => { const v = +lsGet('chouette.tlnmW', 0) || 0; return v >= TLNM_MIN ? v : 0; })();   // 0 = CSS default clamp
 // Width -> px within [220, half the timeline column]. ⚠Half of the Gantt column, not of #feed: with the git rail open half of #feed left ~150px of track.
 function tlNmWClamp(w, colW){
   const max = Math.max(TLNM_MIN, (colW || 0) / 2);
@@ -39,13 +39,13 @@ document.addEventListener('pointerdown', e => {
     tlNmApply();
   }, () => {
     document.documentElement.classList.remove('tlnmdrag');
-    if(tlNmW) lsSet('sidereus.tlnmW', String(tlNmW));
+    if(tlNmW) lsSet('chouette.tlnmW', String(tlNmW));
   });
 });
 document.addEventListener('dblclick', e => {
   if(!(e.target.closest && e.target.closest('.tlnmg'))) return;
   e.stopPropagation();
   tlNmW = 0;
-  lsDel('sidereus.tlnmW');
+  lsDel('chouette.tlnmW');
   tlNmApply();
 });

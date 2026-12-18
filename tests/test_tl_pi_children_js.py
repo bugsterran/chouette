@@ -17,7 +17,7 @@ def _sess(sid, plat, start, end):
 
 
 def _child(n, start, end, typ="scout"):
-    # same shape as sidereus/timeline_ext.py _ext_child (agent-kind row, no `kind`, `par` empty, `parent` = pi sid)
+    # same shape as chouette/timeline_ext.py _ext_child (agent-kind row, no `kind`, `par` empty, `parent` = pi sid)
     return {"tid": "ext:pi|kid-" + str(n), "type": typ, "aid": "", "par": "", "desc": typ,
             "segs": [[start, end]], "start": start, "end": end, "run": False, "state": "done",
             "done": True, "proj": "p", "cwd": CWD, "depth": 1, "plat": "pi", "model": "",

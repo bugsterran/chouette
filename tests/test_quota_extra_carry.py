@@ -6,11 +6,11 @@ import threading
 import unittest
 import urllib.error
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ql = sidereus("quota_loop")
-qm = sidereus("quota")
-warn = sidereus("warn")
+ql = chouette("quota_loop")
+qm = chouette("quota")
+warn = chouette("warn")
 
 T0 = 1_800_000_000
 

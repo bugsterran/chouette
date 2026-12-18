@@ -1,9 +1,9 @@
 """`_parse_src`: with a bg row open, a sub-log write past the 5 s floor re-parses; inside it the cache is served."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ss = sidereus("sessions")
+ss = chouette("sessions")
 
 FP = "/nonexistent/sess-bgfresh.jsonl"
 PATCH = ("_parse_transcript", "_continued", "_subs_mt", "_subs_newer")

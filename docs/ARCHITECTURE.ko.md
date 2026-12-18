@@ -5,7 +5,7 @@
 어디를 고치나:
 
 - 화면: `web/` — `index.html` 뼈대와 `js/NN-*.js`, `css/NN-*.css` 를 import 때 한 페이지로 합친다. 고친 뒤 뷰어를 재시작해야 보인다.
-- 데이터·서버: `sidereus/<domain>.py`, 진입점은 `chat_server.py`.
+- 데이터·서버: `chouette/<domain>.py`, 진입점은 `chat_server.py`.
 - 기능별 담당 파일: [dev/FILEMAP.md](dev/FILEMAP.md).
 
 슈에뜨는 AI 코딩 세션을 보는 로컬 뷰어다. 세션과 서브에이전트가 무엇을 하는지 보여 주고, 사람이 쓴 지시를
@@ -15,7 +15,7 @@
 설계를 정하는 제약:
 
 - 메타데이터만. 페이지·카드·타임라인·MCP 에는 경로, 세션 id, 모델, Agent 한 줄 `description` 만 싣고 메시지 본문과
-  도구 입력은 싣지 않는다. 예외는 클릭해야 열리는 작업 내역 팝업(`sidereus/work.py`) 하나다.
+  도구 입력은 싣지 않는다. 예외는 클릭해야 열리는 작업 내역 팝업(`chouette/work.py`) 하나다.
   «now» 줄은 여기에 도구 이름과 Edit/Write/Read 파일 경로나 Bash `description`(80자 이하)을 더한다. 명령은 싣지 않는다.
   파일 이력(⌘K)은 파일별 편집 메타데이터(경로, 시각, 세션, 에이전트, 모델)를 7일 동안 두고, 파일 내용은 두지 않는다.
 - `127.0.0.1` 에만 묶이고 Python 3.9 표준 라이브러리(`/usr/bin/python3`)만 쓴다. 밖으로 나가는 호출은 선택 사항인
@@ -33,22 +33,22 @@ flowchart LR
   CC -->|Stop 훅: 컨텍스트 창 크기| CW[("ctxwin/")] --> S
   G[("git 저장소")] --> S
   M[("bus.jsonl, acks.jsonl, identity.json")] --> S
-  S["chat_server.py + sidereus/"] -->|GET /api/state, 2.5초| P["페이지 (web/)"]
+  S["chat_server.py + chouette/"] -->|GET /api/state, 2.5초| P["페이지 (web/)"]
   S -->|GET /api/filehist, ⌘K 때| P
   P -->|POST /api/dm| S
   S -->|추가| M
   M --> H["mailbox_stop.py (Stop 훅)"] --> CC
-  MCP["sidereus_mcp.py, file_peers_notice.py"] -->|GET /api/agent/*| S
+  MCP["chouette_mcp.py, file_peers_notice.py"] -->|GET /api/agent/*| S
 ```
 
 코드의 `HOME` 은 사용자 홈이 아니라 데이터 폴더 `~/.mailbox-mcp` 다(`DATA_DIR`, `MAILBOX_DIR` 로 바꿀 수 있다).
-`CODE_DIR` 는 저장소 루트다. 둘 다 `sidereus/config.py` 에 있다. 메일박스 프로토콜(`mailbox_*` 도구 9개, `bus.jsonl`,
+`CODE_DIR` 는 저장소 루트다. 둘 다 `chouette/config.py` 에 있다. 메일박스 프로토콜(`mailbox_*` 도구 9개, `bus.jsonl`,
 `identity.json`)은 모든 세션이 함께 쓰고, 슈에뜨는 바꾸지 않는다.
 
 ## 서버
 
 `chat_server.py` 에는 `Handler` 핵심부(gzip 을 하는 `_send`, 가드, 경로 일치 분기)와 `main()` 만 있다.
-라우트는 `sidereus/routes_get.py`(`_GET_ROUTES`, 경로 65개쯤, 그중 페이지 4개), `routes_struct.py`, `routes_git.py`, `routes_usage.py`,
+라우트는 `chouette/routes_get.py`(`_GET_ROUTES`, 경로 65개쯤, 그중 페이지 4개), `routes_struct.py`, `routes_git.py`, `routes_usage.py`,
 `routes_post.py`(`_POST_ROUTES`, 30개쯤)에 있다. 모르는 경로는 404 다.
 
 가드: `_host_ok`(DNS 리바인딩), `_origin_ok`(다른 출처 POST. OTel 과 `/api/hook` 은 건너뜀),
@@ -59,13 +59,13 @@ flowchart LR
 허락할 때만 시작한다. `--demo` 는 스레드
 없이 가짜 세계를 띄우고 실제 파일은 읽지 않는다.
 
-기능(`features/<id>.json`, `sidereus/features.py`, `docs/dev/FEATURES.md`)은 자기 모듈, 라우트, 스레드, 상태 키, 웹 파일을
+기능(`features/<id>.json`, `chouette/features.py`, `docs/dev/FEATURES.md`)은 자기 모듈, 라우트, 스레드, 상태 키, 웹 파일을
 적어 둔다. 끄면 라우트는 404 `{"error":"feature off"}`, 스레드는 시작 안 함, 상태 키는 빠진다. 모듈과 웹 파일은 그대로
 불러오므로 `PAGE` 는 켜고 끔과 상관없이 같다.
 
 ### state()
 
-`sidereus/state.py` 가 `/api/state` 본문을 조각으로 만든다. 외부 공개용 안정 투영은 `sidereus/state_v1.py` 다.
+`chouette/state.py` 가 `/api/state` 본문을 조각으로 만든다. 외부 공개용 안정 투영은 `chouette/state_v1.py` 다.
 
 - 선택 조각은 `_piece(key, fn, default)` 를 거친다. 예외가 나면 기본값과 가벼운 경고를 낸다.
   ⚠핵심 조각(메일박스 묶음, sessions, cards, cardsRead)은 감싸지 않는다. 빈 기본값을 내면 오류 대신 틀린 화면이 나간다.
@@ -78,7 +78,7 @@ flowchart LR
 
 ### 모듈
 
-`sidereus/` 에 모듈이 200개쯤 있다. 낮은 쪽부터의 순서와 정확한 개수는 `refactor/STAGE3.md` 에 있다.
+`chouette/` 에 모듈이 200개쯤 있다. 낮은 쪽부터의 순서와 정확한 개수는 `refactor/STAGE3.md` 에 있다.
 
 - 모듈은 앞선 모듈만 import 한다. `tests/test_arch.py` 가 순서, 목록, 개수를 검사한다. `chat_server.py` 는 쓰는 것만
   같은 순서로 import 한다.
@@ -86,7 +86,7 @@ flowchart LR
   import 하지 않고 `structure_plug.plug_load()` 가 불러온다([EXTENDING](EXTENDING.ko.md)).
 - ⚠전역 이름마다 주인 모듈이 하나다. import 한 이름에 다시 대입하지 말고 주인 모듈에서 바꾼다. 함께 쓰는 컨테이너는
   제자리에서 고친다.
-- ⚠테스트는 그 이름을 읽는 모듈에서 패치한다(`sidereus.live_agents._av_cache`). `chat_server` 에서 하지 않는다.
+- ⚠테스트는 그 이름을 읽는 모듈에서 패치한다(`chouette.live_agents._av_cache`). `chat_server` 에서 하지 않는다.
 
 ## 전달
 
@@ -112,14 +112,14 @@ sequenceDiagram
 - ⚠프롬프트에서 쉬는 세션은 깨울 수 없다. 다음 턴이 끝날 때 도착한다.
 - 훅 규칙: [HOOKS](HOOKS.ko.md#claude-code-stop-훅).
 
-터미널 앞으로 가져오기(`POST /api/term/focus`, `sidereus/term.py`)는 서버 자신의 행에서 얻은 tty 를 고정된 `osascript`
+터미널 앞으로 가져오기(`POST /api/term/focus`, `chouette/term.py`)는 서버 자신의 행에서 얻은 tty 를 고정된 `osascript`
 에 인자로 넘긴다. 실패하면 페이지가 `claude --resume <sid>` 를 복사한다.
 ⚠앞으로 가져오기만 한다. tty 를 스크립트 문자열에 끼워 넣지 않고 아무것도 입력하지 않는다.
 
 ## 웹
 
 `web/index.html` 에는 표시가 세 개 있다. `@@INCLUDE app-head.js@@`, `@@INCLUDE css/*.css@@`, `@@INCLUDE js/*.js@@`.
-`sidereus/page.py` 의 `_load_page()` 가 import 때 이를 바꿔 넣는데, glob 은 이름순으로 이어 붙이므로 `NN-` 이 곧 불러오는
+`chouette/page.py` 의 `_load_page()` 가 import 때 이를 바꿔 넣는데, glob 은 이름순으로 이어 붙이므로 `NN-` 이 곧 불러오는
 순서다. 결과는 인라인 `PAGE` 하나이고 `PAGE_BUILD` 는 그 sha256 앞 12자리다. JS 는 모두 한 범위를 함께 쓴다.
 파일 지도: `docs/dev/FILEMAP.md`.
 
@@ -159,7 +159,7 @@ sequenceDiagram
 | `scripts/check.sh --full` | + `tests/run.sh`, `screen_check.mjs` |
 | `tests/test_arch.py` | 계층, STAGE3, 전역 주인, 크기 상한, 안전, 조용한 오류, JS 전역, 메타데이터만, 기능 정의 |
 
-- 크기 상한: `sidereus/*.py` 620줄, `web/js/*.js` 700줄, Python 함수 130줄. 이미 넘은 것은 `tests/arch_baseline.json` 에
+- 크기 상한: `chouette/*.py` 620줄, `web/js/*.js` 700줄, Python 함수 130줄. 이미 넘은 것은 `tests/arch_baseline.json` 에
   묶여 있다. ⚠고칠 때는 기준을 줄이고, 통과시키려고 늘리지 않는다.
 - ⚠컴파일은 `/usr/bin/python3`(3.9)로 한다. launchd 가 그것으로 돌리고, 다른 인터프리터로는 새 문법이 빠져나간다.
 - 화면 검사는 `--demo` 를 임시 포트의 헤드리스 Chrome 에서 돌린다. ⚠실제 뷰어는 건드리지 않는다. 기준 갱신

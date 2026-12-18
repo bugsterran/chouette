@@ -2,9 +2,9 @@
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-lv = sidereus("live")
+lv = chouette("live")
 
 OLD = "cc33cc33-0000-4000-8000-000000000001"
 NEW = "dd44dd44-0000-4000-8000-000000000002"

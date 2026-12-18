@@ -6,7 +6,7 @@ const STR_SRC_LAB = {
   bak: ['.bak copy', 'As of a .bak copy in the same folder']
 };
 // Swap only slider, label and total lines in place — a full repaint during playback stutters
-// Area label: the server's fixed areas (sidereus/structure_scan.py STRUCT_AREAS + 'etc') are dictionary keys; folder-derived labels are user data.
+// Area label: the server's fixed areas (chouette/structure_scan.py STRUCT_AREAS + 'etc') are dictionary keys; folder-derived labels are user data.
 const STR_AREA_FIXED = new Set(['quota', 'timeline', 'saver', 'http', 'bg', 'fail', 'chat', 'ui', 'etc']);
 function strAreaNm(a){ return a && STR_AREA_FIXED.has(a.key) ? T(a.name || '') : (a && a.name) || ''; }
 // Snapshot source without a STR_SRC_LAB entry: the merged view's '<n> merged' (80-structure.js) or server text as-is.

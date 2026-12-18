@@ -5,10 +5,10 @@ import subprocess
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-g = sidereus("git")
-gw = sidereus("git_wt")
+g = chouette("git")
+gw = chouette("git_wt")
 
 
 class _R(object):
@@ -62,7 +62,7 @@ class Untracked(unittest.TestCase):
 class SecretUntracked(unittest.TestCase):
     """An untracked `.env` shows its name but never its body, in both the diff window and the full-file view."""
     def setUp(self):
-        self.gv = gv = sidereus("git_view")
+        self.gv = gv = chouette("git_view")
         self.td = tempfile.TemporaryDirectory()
         self.root = os.path.realpath(self.td.name)
         os.mkdir(os.path.join(self.root, ".git"))

@@ -5,11 +5,11 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("sessions_children")
-P = sidereus("prefs")
-R = sidereus("pl_runs")
+S = chouette("sessions_children")
+P = chouette("prefs")
+R = chouette("pl_runs")
 
 
 class PlOff(unittest.TestCase):
@@ -34,7 +34,7 @@ class PlOff(unittest.TestCase):
         S._PL_APPLY.update(at=0.0, v=None)
 
     def test_tag_sources(self):
-        lab = [{"lab": "sidereus-implementer: [pl:sidereus-change/Implement] x"}]
+        lab = [{"lab": "chouette-implementer: [pl:chouette-change/Implement] x"}]
         self.assertTrue(S._pl_off("/w/p", "/sd", lab, "", 1000))
         self.assertTrue(S._pl_off("/w/p", "/sd", [], "[pl:x/Verify] run", 1000))
         self.ags = {"x": [{"t1": 1000 - S.PL_OFF_S + 1}]}

@@ -3,7 +3,7 @@
 // project/scope/tests/axis/kinds have their own keys). Saved when the page hides; only the main window saves.
 // Per browser tab (08 tabGet/tabSet): a refresh restores this tab's own choices, a new tab starts from the last saved.
 // ⚠Restored values are shape-checked here; a room that is gone falls back to the room list (buildRooms, 92).
-const UIK_KEY = 'sidereus.ui';
+const UIK_KEY = 'chouette.ui';
 function uiKeepSnap(){ return { place: place, filter: filter, wkr: WKRANGE }; }   // an old saved byThread key is ignored
 function uiKeepOk(v){ return typeof v === 'string' && v.length > 0 && v.length <= 200 && !/[\n\r]/.test(v); }
 function uiKeepApply(s){
@@ -14,7 +14,7 @@ function uiKeepApply(s){
 }
 // Timeline «Changes» chip: followed session or repo only (old saved rkey/repo/mode values are ignored).
 // ⚠A session that is gone falls back silently: tlgTarget drops a missing tlgSel once SESS is loaded.
-const TLGK_KEY = 'sidereus.tlgsel';
+const TLGK_KEY = 'chouette.tlgsel';
 function tlgKeepSnap(){ return { sel: tlgSel }; }
 function tlgKeepApply(s){
   if(!s || typeof s !== 'object') return;

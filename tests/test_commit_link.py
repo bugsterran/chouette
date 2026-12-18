@@ -1,13 +1,13 @@
-"""sidereus/commit_link: commit detection, subagent attribution, cost window, incremental offsets, subject fallback."""
+"""chouette/commit_link: commit detection, subagent attribution, cost window, incremental offsets, subject fallback."""
 import json
 import os
 import tempfile
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-cl = sidereus("commit_link")
+cl = chouette("commit_link")
 
 
 def _asst(ts, mid, tok, tool=None):

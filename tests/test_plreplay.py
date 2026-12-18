@@ -1,5 +1,5 @@
 """Replay recorded pipeline event sequences (tests/fixtures/plreplay/*.json) through hooks/pl_flow.py, then check each
-checkpoint at three layers: raw runs.json (1), sidereus/pl_runs.pl_model (2) and the UI derivation in web/js (3).
+checkpoint at three layers: raw runs.json (1), chouette/pl_runs.pl_model (2) and the UI derivation in web/js (3).
 Schema and cell grammar: tests/fixtures/plreplay/README.md. Tmp dirs only, fixed clock."""
 import glob
 import importlib.util
@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 
 from tests._i18n_js import i18n_prelude
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,7 +70,7 @@ class Replay(object):
     """One fixture run against hook module `hook` and pl_runs module `plr` (both swappable for pre-fix proofs)."""
 
     def __init__(self, fx, hook=H, plr=None):
-        self.fx, self.hook, self.plr = fx, hook, plr or sidereus("pl_runs")
+        self.fx, self.hook, self.plr = fx, hook, plr or chouette("pl_runs")
         self.name = fx["pipe"]["name"]
         self.tmp = tempfile.mkdtemp()
         self.proj = os.path.join(self.tmp, "proj")

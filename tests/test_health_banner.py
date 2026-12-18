@@ -6,11 +6,11 @@ No live files or clock: sessions_health globals (_WARN_LOG, _THREAD_DEAD, time, 
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_i18n_srv2 import PARTS
 
-ss = sidereus("sessions_health")
-W = sidereus("warn")
+ss = chouette("sessions_health")
+W = chouette("warn")
 
 NOW = 90_000.0
 A = "aa11aa11-0000-4000-8000-000000000000"

@@ -2,10 +2,10 @@
 import io
 import re
 import unittest
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 cs = load()
-pg = sidereus("page")
+pg = chouette("page")
 
 
 class BuildTimeHeader(unittest.TestCase):

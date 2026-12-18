@@ -8,13 +8,13 @@ import unittest
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import sidereus
+from tests._load import chouette
 
-parse = sidereus("parse")
-notes = sidereus("notes")
-sessions = sidereus("sessions")
-children = sidereus("sessions_children")
-att = sidereus("attention")
+parse = chouette("parse")
+notes = chouette("notes")
+sessions = chouette("sessions")
+children = chouette("sessions_children")
+att = chouette("attention")
 
 CWD = "/w/repo-s"
 T0 = "2026-09-24T00:58:18.937Z"

@@ -8,9 +8,9 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-parse = sidereus("parse")
+parse = chouette("parse")
 
 
 def rec(ts, typ, content):

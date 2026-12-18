@@ -15,7 +15,7 @@ async function dxLoad(force){
 }
 const dxArr = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
 const dxSec = (lab, note, body) => '<div class=cfgs>' + esc(lab) + (note ? ' <span class=dxnote>' + esc(note) + '</span>' : '') + '</div>' + body;
-// Fixed server labels for inline hooks (sidereus/hook_diag.py _disp): only these go through T(); any other cmd is data.
+// Fixed server labels for inline hooks (chouette/hook_diag.py _disp): only these go through T(); any other cmd is data.
 function dxCmd(c){
   const m = {'inline node': T('inline node'), 'inline python': T('inline python'), 'inline shell': T('inline shell'), 'inline script': T('inline script')}, s = String(c || '');
   return Object.prototype.hasOwnProperty.call(m, s) ? m[s] : s;
@@ -23,7 +23,7 @@ function dxCmd(c){
 const dxEmpty = s => '<div class=cfgpd>' + esc(s) + '</div>';
 // Pure: «Hooks on the same event» — per event, Chouette hook chips first, then the other hooks on it.
 function dxOverlaps(d){
-  const sid = d.sidereus && typeof d.sidereus === 'object' ? d.sidereus : {}, ov = dxArr(d.overlaps), evs = [];
+  const sid = d.chouette && typeof d.chouette === 'object' ? d.chouette : {}, ov = dxArr(d.overlaps), evs = [];
   ov.forEach(o => { const e = String(o.event || ''); if(evs.indexOf(e) < 0) evs.push(e); });
   if(!evs.length) return dxEmpty(T('No other hook shares an event with Chouette'));
   return evs.map(e => '<div class=dxev><div class=dxevh><b>' + esc(e) + '</b>'

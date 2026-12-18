@@ -81,9 +81,9 @@ function archChkKey(x){ return [x.tool || '', x.file, parseInt(x.line, 10) || 1,
 function archChkRk(x){ return String((x && x.tool) || '') + ':' + String((x && x.rule) || ''); }
 // ⚠null prototype: a «__proto__» rule key stays data.
 function archChkHidSet(hid){ const H = Object.create(null); (hid || []).forEach(k => { H[k] = 1; }); return H; }
-// Hidden rules per repo (localStorage sidereus.ckhide = {repo: ["tool:rule", ...]}); view-only, never sent anywhere.
+// Hidden rules per repo (localStorage chouette.ckhide = {repo: ["tool:rule", ...]}); view-only, never sent anywhere.
 function archChkHidPref(){
-  const m = typeof lsJson === 'function' ? lsJson('sidereus.ckhide', {}) : {};
+  const m = typeof lsJson === 'function' ? lsJson('chouette.ckhide', {}) : {};
   return Object.assign(Object.create(null), m && typeof m === 'object' && !Array.isArray(m) ? m : {});
 }
 function archChkHidden(p){
@@ -98,7 +98,7 @@ function archChkSetHidden(p, keys){
   if(ks.length) m[p] = ks;   // re-inserted last = most recent
   const rs = Object.keys(m);
   rs.slice(0, Math.max(0, rs.length - 40)).forEach(r => { delete m[r]; });
-  return lsSetJson('sidereus.ckhide', m);
+  return lsSetJson('chouette.ckhide', m);
 }
 // Pure: listed items = top issues minus hidden rules, then severity (S.sev 'all'|'high'|'critical') and tool (S.tool, '' = all) filters.
 function archChkView(d, S, hid){
@@ -126,14 +126,14 @@ function archChkFixCands(sess, p, all){   // all: every platform (84l pickers); 
 }
 // Metadata only: project · sid8 · mailbox id · state · model (no task text).
 function archChkCandLabel(c){ return [c.sh && typeof platName === 'function' ? platName(c.plat) : '', c.proj, sid8(c.sid), c.id, c.st, c.model].filter(Boolean).join(' · '); }
-// Last pick per repo (localStorage sidereus.ckfix = {repo: sid}) if still a candidate, else the first candidate.
+// Last pick per repo (localStorage chouette.ckfix = {repo: sid}) if still a candidate, else the first candidate.
 function archChkPick(cands, p){
-  const m = typeof lsJson === 'function' ? lsJson('sidereus.ckfix', {}) : {}, sid = m && typeof m === 'object' && Object.prototype.hasOwnProperty.call(m, p) ? m[p] : '';
+  const m = typeof lsJson === 'function' ? lsJson('chouette.ckfix', {}) : {}, sid = m && typeof m === 'object' && Object.prototype.hasOwnProperty.call(m, p) ? m[p] : '';
   return (cands.find(c => c.sid === sid) || cands[0] || {}).sid || '';
 }
 // Pure: DM body (mailbox wire text, not UI) = a security-fix run request (header as archChkRunBody) + rule · file:line · help only — no code text (rule 1).
 // ⚠The pipeline's re-scan stage moves the Security badge, not arch-map. sh = non-Claude recipient: shell-marker tail as archChkRunBody.
-const ARCH_FIX_PL = 'security-fix', ARCH_FIX_KEYS = 50, ARCH_FIX_KEY_MAX = 300, ARCH_FIX_CHARS = 6000;   // = sidereus/pl_reqs.py KEYS_MAX / KEY_MAX / KEYS_CHARS_MAX
+const ARCH_FIX_PL = 'security-fix', ARCH_FIX_KEYS = 50, ARCH_FIX_KEY_MAX = 300, ARCH_FIX_CHARS = 6000;   // = chouette/pl_reqs.py KEYS_MAX / KEY_MAX / KEYS_CHARS_MAX
 function archChkFixBody(p, c, items, home, sh){
   const tools = items.map(x => String(x.tool || '?')).filter((t, i, a) => a.indexOf(t) === i).join(', '), cm = String((c && ((c.security && c.security.commit) || c.commit)) || '').slice(0, 8);
   const h = home ? String(home).replace(/\/+$/, '') + '/' : '', pl = 'security-fix';   // = ARCH_FIX_PL; literal: other tests extract this function alone
@@ -305,11 +305,11 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
   return h + '<ol class=archckl>' + top.map(x => row(x, true)).join('') + '</ol>' + unz
     + (lg.indexOf('<ol class="archckl ckwlog">') >= 0 ? archChkSplitGrip() : '') + lg;   // grip only when there is a history list to share with
 }
-// Issues | history split (same pattern as the 48k Watch grips): the findings list height in px is kept in sidereus.ckwh,
+// Issues | history split (same pattern as the 48k Watch grips): the findings list height in px is kept in chouette.ckwh,
 // the history list takes the rest. Default (no key) = both lists flex as before.
 // ⚠Mins keep ~3 rows per list; #ckroot.cksz lets the findings list shrink to its min so the window never scrolls.
 const CK_SPLIT_MIN = 96, CK_SPLIT_STEP = 24;
-function archChkSplitGet(){ const v = lsJson('sidereus.ckwh', 0); return typeof v === 'number' && v >= CK_SPLIT_MIN && v <= 4000 ? Math.round(v) : 0; }
+function archChkSplitGet(){ const v = lsJson('chouette.ckwh', 0); return typeof v === 'number' && v >= CK_SPLIT_MIN && v <= 4000 ? Math.round(v) : 0; }
 function archChkSplitGrip(){
   return '<div class="plwgr ckwgr" data-ckgr tabindex=0 role=separator aria-orientation=horizontal aria-valuemin=0 aria-valuemax=100'
     + ' aria-label="' + esc(T('Resize issues and history lists')) + '" title="' + esc(T('Drag to resize · double-click for default')) + '"></div>';
@@ -341,7 +341,7 @@ function archChkSplitMove(root, dy, e0){
   archChkSplitSet(root, h); archChkSplitAria(root);
   return h;
 }
-function archChkSplitReset(root){ lsDel('sidereus.ckwh'); archChkSplitSet(root, 0); archChkSplitAria(root); }
+function archChkSplitReset(root){ lsDel('chouette.ckwh'); archChkSplitSet(root, 0); archChkSplitAria(root); }
 // Keyboard twin of the drag: ArrowUp/ArrowDown move the boundary CK_SPLIT_STEP px, Home = default.
 function archChkSplitKey(e, root){
   if(e.altKey || e.metaKey || e.ctrlKey) return false;
@@ -350,7 +350,7 @@ function archChkSplitKey(e, root){
   if(!dy) return false;
   e.preventDefault();
   const h = archChkSplitMove(root, dy);
-  if(h) lsSetJson('sidereus.ckwh', h);
+  if(h) lsSetJson('chouette.ckwh', h);
   return true;
 }
 // Pointer drag inside the issues window: listeners on its own document (dragTrack root).
@@ -363,10 +363,10 @@ function archChkSplitDrag(e, w, g){
   ARCH_CW.drag = 1; g.classList.add('on'); w.document.body.classList.add('dragging');
   dragTrack(e, g, ev => { h = archChkSplitMove(root, ev.clientY - y0, e0) || h; }, () => {
     ARCH_CW.drag = 0; g.classList.remove('on'); w.document.body.classList.remove('dragging');
-    if(h) lsSetJson('sidereus.ckwh', h);
+    if(h) lsSetJson('chouette.ckwh', h);
   }, w.document);
 }
-// Pure: read-only security history (sidereus/sec_checks.log_view) — last check age, then open / resolved / false-positive rows.
+// Pure: read-only security history (chouette/sec_checks.log_view) — last check age, then open / resolved / false-positive rows.
 //   Metadata only (sev · file:line · key · one-line desc); AI review rows are labelled as unverified model output.
 //   top = current check items: an open scan row whose items are all verified unused (84l5) is counted apart, not listed as open.
 function archChkLogHtml(L, rep, top){
@@ -449,7 +449,7 @@ function archChkWinOpen(p){
   let w = ARCH_CW && ARCH_CW.w;
   try{ if(w && w.closed) w = null; }catch(e){ w = null; }
   if(w && ARCH_CW.p === p){ try{ w.focus(); }catch(e){ softErr('archck-focus', e); } archChkWinPaint(); return; }
-  if(!w){ try{ w = window.open('', 'sidereus_checks', popFeat(1100, 760, 0) + ',scrollbars=yes,resizable=yes'); }catch(e){ w = null; softErr('archck-open', e); } }
+  if(!w){ try{ w = window.open('', 'chouette_checks', popFeat(1100, 760, 0) + ',scrollbars=yes,resizable=yes'); }catch(e){ w = null; softErr('archck-open', e); } }
   if(!w){ note(T('Popup blocked — allow popups for this site.')); return; }
   const css = archChkCssText(document), dc = w.document;
   dc.open();
@@ -548,7 +548,7 @@ function archChkTabRepaint(){
 // ⚠window.open runs before the fetch: after an await the click's user activation may be gone and the popup blocked.
 async function archChkReportOpen(p, name){
   let w = null;
-  try{ w = window.open('', 'sidereus_secreport', popFeat(900, 760, 0) + ',scrollbars=yes,resizable=yes'); }catch(e){ softErr('archrep-open', e); }
+  try{ w = window.open('', 'chouette_secreport', popFeat(900, 760, 0) + ',scrollbars=yes,resizable=yes'); }catch(e){ softErr('archrep-open', e); }
   if(!w){ note(T('Popup blocked — allow popups for this site.')); return; }
   const put = body => { const dc = w.document; dc.open(); dc.write('<!doctype html><meta charset=utf-8><title>' + esc(name) + '</title><body style="margin:0">' + body); dc.close(); };
   put('<pre style="padding:12px">' + esc(T('Loading…')) + '</pre>');
@@ -574,7 +574,7 @@ async function archChkFixSend(){
     if(!j || !j.ok) throw new Error((j && (j.error || j.err)) || '?');
     S.req = null; S.msg = ''; S.sent = { to: archChkCandLabel(cur), at: hhmm(new Date()), key };
     note(T('Requested → {s} · {t}').replace('{s}', () => S.sent.to).replace('{t}', () => S.sent.at));
-    const m = lsJson('sidereus.ckfix', {}), m2 = m && typeof m === 'object' && !Array.isArray(m) ? m : {}; m2[S.p] = cur.sid; lsSetJson('sidereus.ckfix', m2);   // only after the relay is accepted
+    const m = lsJson('chouette.ckfix', {}), m2 = m && typeof m === 'object' && !Array.isArray(m) ? m : {}; m2[S.p] = cur.sid; lsSetJson('chouette.ckfix', m2);   // only after the relay is accepted
   }catch(e){ q.busy = false; S.msg = T('Could not send') + ': ' + String((e && e.message) || e); }
   archChkWinPaint();
   return true;

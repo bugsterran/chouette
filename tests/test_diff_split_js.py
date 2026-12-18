@@ -10,11 +10,11 @@ import unittest
 
 from tests._i18n_js import i18n_switch
 from tests._fs import rmtree_force
-from tests._load import sidereus, js_all, js_fn
+from tests._load import chouette, js_all, js_fn
 from tests._node import node_e
 
-gv = sidereus("git_view")
-gi = sidereus("gitinfo")
+gv = chouette("git_view")
+gi = chouette("gitinfo")
 
 FNS = ("gitUnq", "dfHdrPath", "splitDiff", "dfFiles")
 

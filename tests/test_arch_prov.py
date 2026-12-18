@@ -1,4 +1,4 @@
-"""arch_prov: arch map provenance captured from Sidereus' own session metadata (temp dirs; clock, transcript lookup,
+"""arch_prov: arch map provenance captured from Chouette' own session metadata (temp dirs; clock, transcript lookup,
 Codex rollout lookup and account roots patched — no live files)."""
 import json
 import os
@@ -7,15 +7,15 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AP = sidereus("arch_prov")
-AM = sidereus("arch_map")
-AR = sidereus("arch_track")
-AV = sidereus("arch_verify")
-PL = sidereus("pl_runs")
-W = sidereus("work")
-CR = sidereus("claude_roots")
+AP = chouette("arch_prov")
+AM = chouette("arch_map")
+AR = chouette("arch_track")
+AV = chouette("arch_verify")
+PL = chouette("pl_runs")
+W = chouette("work")
+CR = chouette("claude_roots")
 C1 = "c" * 40
 T = 1_800_000_000.0
 SID, SID2 = "aaaabbbb-1111-2222-3333-444455556666", "ccccdddd-1111-2222-3333-444455556666"
@@ -39,11 +39,11 @@ def _asst(t, model, body="secret body"):
 
 class ProvTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-prov-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-prov-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
-        self.sidereus = os.path.join(self.tmp, "sidereus")
-        os.makedirs(self.sidereus)
+        self.chouette = os.path.join(self.tmp, "chouette")
+        os.makedirs(self.chouette)
         self.projects = os.path.join(self.tmp, "projects")
         self.plr = os.path.join(self.tmp, "plmark")
         os.makedirs(self.plr)
@@ -68,10 +68,10 @@ class ProvTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def runs_json(self, sid, t0, end, st, cwd=None):
-        # Real shape: `proj` = pipeline owner (the Sidereus repo for every arch-map run), `cwd` = the session's folder.
+        # Real shape: `proj` = pipeline owner (the Chouette repo for every arch-map run), `cwd` = the session's folder.
         fp = os.path.join(self.plr, sid + ".runs.json")
         with open(fp, "w", encoding="utf-8") as f:
-            json.dump({"v": 1, "runs": {"arch-map": {"cur": VER, "t0": t0, "t1": end, "end": end, "proj": self.sidereus,
+            json.dump({"v": 1, "runs": {"arch-map": {"cur": VER, "t0": t0, "t1": end, "end": end, "proj": self.chouette,
                                                       "cwd": cwd or self.repo,
                                                       "st": {k: {"s": "done", "t0": a, "t1": b, "n": 1} for k, (a, b) in st.items()}}}}, f)
         os.utime(fp, (T + 250, T + 250))
@@ -177,9 +177,9 @@ class ProvTest(unittest.TestCase):
         row = {"sid": SID, "plat": "cc", "cwd": self.repo, "model": "opus-4-1", "state": "think", "tool": "",
                "plm": {"name": "arch-map", "title": VER, "age": 100}, "plrun": []}
         seen = {self.repo: {"stage": VER, "sid": SID, "t0": T, "at": T + 100}}
-        # SIDEREUS_ROOT without a pipeline file = map-only arch-map, so verify.json ends the run
+        # CHOUETTE_ROOT without a pipeline file = map-only arch-map, so verify.json ends the run
         with mock.patch.object(AR, "_RUN_SEEN", seen), mock.patch.object(AR, "_titles", lambda: []), \
-                mock.patch.object(AM, "SIDEREUS_ROOT", self.sidereus), \
+                mock.patch.object(AM, "CHOUETTE_ROOT", self.chouette), \
                 mock.patch.object(AR, "_target", lambda s, now, pl="arch-map": (self.repo, 0.0)):
             AR.runs([row], now=T + 250)
         self.assertEqual(AP.get(self.repo, C1, T + 200)["sid"], SID)
@@ -202,7 +202,7 @@ class ProvTest(unittest.TestCase):
             AR.runs([row], now=T + 250)
         self.assertEqual(AP.get(self.repo, C1, T + 150)["sid"], SID)
 
-    def test_r1_fallback_matches_non_sidereus_repo(self):
+    def test_r1_fallback_matches_non_chouette_repo(self):
         # R1: the target is the session cwd (repo subfolder or its store dir), never runs.json `proj`.
         self.cc_session(SID, [])
         self.runs_json(SID, T, T + 210, {VER: (T + 190, T + 205)}, cwd=os.path.join(self.repo, "admin"))
@@ -216,7 +216,7 @@ class ProvTest(unittest.TestCase):
         self.runs_json(SID, T, T + 210, {VER: (T + 190, T + 205)}, cwd=store)
         self.assertEqual(AP.load_prov(self.repo, C1, T + 200)["sid"], SID)
         AP._MISS.clear()
-        self.runs_json(SID, T, T + 210, {VER: (T + 190, T + 205)}, cwd=self.sidereus)   # cwd = pipeline owner only
+        self.runs_json(SID, T, T + 210, {VER: (T + 190, T + 205)}, cwd=self.chouette)   # cwd = pipeline owner only
         self.assertIsNone(AP.load_prov(self.repo, "d" * 40, T + 200))
 
     def test_r2_stage_agent_without_model_is_omitted(self):
@@ -248,7 +248,7 @@ class ProvTest(unittest.TestCase):
         fp = self.cc_session(sid, [(a, s, t0, m) for a, s, t0, _t1, m in agents])
         for a, _s, _t0, t1, _m in agents:
             os.utime(os.path.join(fp[:-6], "subagents", "agent-%s.jsonl" % a), (t1, t1))
-        runs = {"arch-map": dict(run, cwd=other, proj=self.sidereus)} if run else {}
+        runs = {"arch-map": dict(run, cwd=other, proj=self.chouette)} if run else {}
         rj = os.path.join(self.plr, sid + ".runs.json")
         with open(rj, "w", encoding="utf-8") as f:
             json.dump({"v": 1, "runs": runs}, f)

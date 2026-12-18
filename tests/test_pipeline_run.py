@@ -23,7 +23,7 @@ def _ag(phase, st, lab, start, end):
 
 
 RUN = {"name": "pipeline", "phase": "검증", "run": True, "total": 5, "done": 3, "fail": 0, "start": 100, "end": 400,
-       "agents": [_ag("불러오기", "done", "load sidereus-change", 100, 110), _ag("설계", "done", "설계", 110, 200),
+       "agents": [_ag("불러오기", "done", "load chouette-change", 100, 110), _ag("설계", "done", "설계", 110, 200),
                   _ag("구현", "done", "구현 s1", 200, 290), _ag("구현", "done", "구현 s2", 200, 300),
                   _ag("검증", "fail", "검증", 300, 330), _ag("검증", "run", "검증 retry 1", 330, 400)]}
 STAGES = [{"title": t} for t in ("설계", "구현", "검증", "리뷰")]
@@ -31,12 +31,12 @@ STAGES = [{"title": t} for t in ("설계", "구현", "검증", "리뷰")]
 
 class Lighting(unittest.TestCase):
     def test_run_name_from_load_label(self):
-        self.assertEqual(_js("plRunName(%s, {}, 's')" % json.dumps(RUN), "plRunName"), "sidereus-change")
+        self.assertEqual(_js("plRunName(%s, {}, 's')" % json.dumps(RUN), "plRunName"), "chouette-change")
 
     def test_run_name_falls_back_to_memory(self):
         run = dict(RUN, agents=RUN["agents"][1:])
         self.assertEqual(_js("plRunName(%s, {s: {name: 'bugfix', at: 1}}, 's')" % json.dumps(run), "plRunName"), "bugfix")
-        self.assertEqual(_js("plRunName(%s, {}, 's')" % json.dumps(dict(RUN, name="sidereus-change")), "plRunName"), "")
+        self.assertEqual(_js("plRunName(%s, {}, 's')" % json.dumps(dict(RUN, name="chouette-change")), "plRunName"), "")
 
     def test_stage_states(self):
         L = _js("plLight(%s, %s)" % (json.dumps(STAGES), json.dumps(RUN)), "plLight")
@@ -58,9 +58,9 @@ class Lighting(unittest.TestCase):
 
 class Direct(unittest.TestCase):
     def test_desc_prefix(self):
-        out = _js("[plDescStage('sidereus-designer: [pl:sidereus-change/설계] spec'), plDescStage('x: [pl:a/문서 정리] y'), plDescStage('x: plain'),"
-                  " plDescStage('x: [pl:sidereus-change/최종 검')]", "plDescStage")
-        self.assertEqual(out[:3], [{"name": "sidereus-change", "title": "설계"}, {"name": "a", "title": "문서 정리"}, None])
+        out = _js("[plDescStage('chouette-designer: [pl:chouette-change/설계] spec'), plDescStage('x: [pl:a/문서 정리] y'), plDescStage('x: plain'),"
+                  " plDescStage('x: [pl:chouette-change/최종 검')]", "plDescStage")
+        self.assertEqual(out[:3], [{"name": "chouette-change", "title": "설계"}, {"name": "a", "title": "문서 정리"}, None])
         self.assertIsNone(out[3])                                        # truncated label: no guess
 
     def test_stage_display_names(self):
@@ -68,7 +68,7 @@ class Direct(unittest.TestCase):
         self.assertEqual(out, ["설계", "라이브 검증", "문서 정리", "constructor", "Fix"])   # unknown = as-is
 
     def test_std_names_all_have_english(self):
-        from sidereus import pipeline_std
+        from chouette import pipeline_std
         st = sorted({t for _k, _t, _s, sts in pipeline_std.STD for t, *_ in sts})
         tp = [t for _k, t, _s, _st in pipeline_std.STD]
         en, ten = _js("(() => { LANG = 'en'; return [%s.map(plgShow), %s.map(plgTplShow)]; })()" % (json.dumps(st), json.dumps(tp)), "plgShow")
@@ -95,7 +95,7 @@ def _pag(aid, run, t0, t1, lab=None):
     return {"aid": aid, "tid": "toolu_" + aid, "lab": lab or "impl: [pl:p/구현] " + aid, "run": run, "t0": t0, "t1": t1}
 
 
-# plrun row (sidereus/pl_runs.pl_model): 설계 done · 구현 running again after a 검증 loop-back · 검증 back · 리뷰 absent
+# plrun row (chouette/pl_runs.pl_model): 설계 done · 구현 running again after a 검증 loop-back · 검증 back · 리뷰 absent
 PR = {"name": "p", "proj": "/x/api", "sid": "s", "cur": "구현", "end": 0, "t0": N - 600, "t1": N - 10, "stages": {
     "설계": {"o": "done", "n": 1, "t0": N - 600, "t1": N - 500, "from": {}, "ag": [_pag("a1111111", False, N - 600, N - 500, "dz: [pl:p/설계] spec")]},
     "구현": {"o": "run", "n": 2, "t0": N - 500, "t1": N - 10, "from": {"검증": 1},
@@ -241,27 +241,27 @@ ESC = re.search(r"^const esc = .*?\n.*?$", js_all(), re.M).group(0).replace("con
 
 
 class DmText(unittest.TestCase):
-    P = {"name": "sidereus-change", "defaults": {"model": "inherit"},
-         "stages": [{"title": "설계", "agent": "sidereus-designer", "model": ""},
-                    {"title": "검증", "agent": "sidereus-verifier", "model": "sonnet"}]}
+    P = {"name": "chouette-change", "defaults": {"model": "inherit"},
+         "stages": [{"title": "설계", "agent": "chouette-designer", "model": ""},
+                    {"title": "검증", "agent": "chouette-verifier", "model": "sonnet"}]}
 
     def test_text(self):
         t = _js("plDmText(%s, '버튼 고치기', {검증: 'haiku', 설계: ''})" % json.dumps(self.P), "plDmText")
-        self.assertEqual(t.split("\n")[0], "Pipeline sidereus-change run — request: «버튼 고치기»")
+        self.assertEqual(t.split("\n")[0], "Pipeline chouette-change run — request: «버튼 고치기»")
         args = json.loads(t.split("\n")[1].split(" · args ", 1)[1])
-        self.assertEqual(args, {"pipeline": "sidereus-change", "request": "버튼 고치기", "models": {"검증": "haiku"}})
+        self.assertEqual(args, {"pipeline": "chouette-change", "request": "버튼 고치기", "models": {"검증": "haiku"}})
         self.assertIn("scriptPath .claude/workflows/pipeline.js", t)
-        self.assertEqual(t.split("\n")[2], "Stages: 설계(sidereus-designer·inherit)→검증(sidereus-verifier·haiku)")
+        self.assertEqual(t.split("\n")[2], "Stages: 설계(chouette-designer·inherit)→검증(chouette-verifier·haiku)")
 
     def test_direct_text(self):
         P = dict(self.P, stages=[dict(self.P["stages"][0]), dict(self.P["stages"][1], onFail={"goto": "설계", "max": 2})])
         t = _js("plDmDirect(%s, '버튼 고치기', {설계: 'opus'}, {설계: 'DEF-SPEC'})" % json.dumps(P), "plDmDirect")
-        self.assertTrue(t.startswith("Pipeline sidereus-change run (session runs it) — request: «버튼 고치기»"))
+        self.assertTrue(t.startswith("Pipeline chouette-change run (session runs it) — request: «버튼 고치기»"))
         q = _js("plDmDirect(%s, \"isn't 'x'\", {}, {})" % json.dumps(P), "plDmDirect")
-        self.assertTrue(q.startswith("Pipeline sidereus-change run (session runs it) — request: «isn't 'x'»\n"))   # ' inside stays unambiguous
-        self.assertIn("1. 설계 — agent sidereus-designer · model opus", t)
+        self.assertTrue(q.startswith("Pipeline chouette-change run (session runs it) — request: «isn't 'x'»\n"))   # ' inside stays unambiguous
+        self.assertIn("1. 설계 — agent chouette-designer · model opus", t)
         self.assertIn("onFail → 설계 (max 2)", t)
-        self.assertIn('[pl:sidereus-change/<stage title>]', t)
+        self.assertIn('[pl:chouette-change/<stage title>]', t)
         self.assertIn("SendMessage", t)
         self.assertIn("not the Workflow tool", t)
         self.assertTrue(t.endswith("설계: DEF-SPEC"))
@@ -276,15 +276,15 @@ class DmText(unittest.TestCase):
         self.assertNotIn("models", t.split("\n")[1])
 
     def test_ag_missing(self):
-        ags = [{"name": "sidereus-designer", "scope": "project"}]
-        r = _js("['general-purpose', 'Explore', 'Plan', 'sidereus-designer', 'ghost', ''].map(a => plAgMissing(a, %s))" % json.dumps(ags), "plAgMissing")
+        ags = [{"name": "chouette-designer", "scope": "project"}]
+        r = _js("['general-purpose', 'Explore', 'Plan', 'chouette-designer', 'ghost', ''].map(a => plAgMissing(a, %s))" % json.dumps(ags), "plAgMissing")
         self.assertEqual(r, [False, False, False, False, True, False])
 
     def test_dm_missing_line(self):
-        ags = [{"name": "sidereus-designer"}]
+        ags = [{"name": "chouette-designer"}]
         t = _js("plDmMissing(%s, %s)" % (json.dumps(self.P), json.dumps(ags)), "plAgMissing", "plDmMissing")
-        self.assertEqual(t, "\nMissing agents → run as general-purpose with the same task: sidereus-verifier")
-        self.assertEqual(_js("plDmMissing(%s, [{name: 'sidereus-designer'}, {name: 'sidereus-verifier'}])" % json.dumps(self.P), "plAgMissing", "plDmMissing"), "")
+        self.assertEqual(t, "\nMissing agents → run as general-purpose with the same task: chouette-verifier")
+        self.assertEqual(_js("plDmMissing(%s, [{name: 'chouette-designer'}, {name: 'chouette-verifier'}])" % json.dumps(self.P), "plAgMissing", "plDmMissing"), "")
         self.assertEqual(_js("plDmMissing(%s, undefined)" % json.dumps(self.P), "plAgMissing", "plDmMissing"), "")
 
 
@@ -581,7 +581,7 @@ class CssRules(unittest.TestCase):
     def test_canvas_full_row_when_narrow(self):
         # stacked at every width: side panes beside the canvas left 1440 narrower than 1100 (832 vs 1014px)
         self.assertNotIn("@container (max-width:1220px)", self.CSS)
-        self.assertIn("6px var(--plpanh,minmax(420px,2fr))", self.CSS)   # one row handle; dragged pane height persists (sidereus.plpanh)
+        self.assertIn("6px var(--plpanh,minmax(420px,2fr))", self.CSS)   # one row handle; dragged pane height persists (chouette.plpanh)
         self.assertIn(".plgw>.plgh{grid-area:2/1/3/3}", self.CSS)
         self.assertIn(".plgw{display:grid;grid-template-columns:minmax(220px,360px) minmax(0,1fr);", self.CSS)
         self.assertIn(".plgw>.plpan{grid-area:3/2/4/3}.plgw>.plpal{grid-area:3/1/4/2}", self.CSS)   # palette left, editor right

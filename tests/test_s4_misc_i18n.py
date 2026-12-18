@@ -46,13 +46,13 @@ class SessKidLab(unittest.TestCase):
     def test_monitor_prefix(self):
         with open(os.path.join(ROOT, "web", "js", "06-i18n-zo-misc.js"), encoding="utf-8") as fh:
             src = fh.read()
-        pre = "\uac10\uc2dc "   # the server's Korean Monitor prefix (sidereus/bgtasks_parse.py)
+        pre = "\uac10\uc2dc "   # the server's Korean Monitor prefix (chouette/bgtasks_parse.py)
         out = {}
         for lang in ("ko", "en"):
-            code = ("let LANG = '%s';\nconst I18N = {ko: {}};\n" % lang) + src + ("console.log(JSON.stringify([monLab('%sSidereus x'), monLab('Bash run'), monLab('x %s')]));" % (pre, pre))
+            code = ("let LANG = '%s';\nconst I18N = {ko: {}};\n" % lang) + src + ("console.log(JSON.stringify([monLab('%sChouette x'), monLab('Bash run'), monLab('x %s')]));" % (pre, pre))
             out[lang] = json.loads(subprocess.run(node_e(code), capture_output=True, text=True, check=True, encoding="utf-8").stdout)
-        self.assertEqual(out["ko"], [pre + "Sidereus x", "Bash run", "x " + pre])   # ko screen unchanged
-        self.assertEqual(out["en"], ["Monitor Sidereus x", "Bash run", "x " + pre])
+        self.assertEqual(out["ko"], [pre + "Chouette x", "Bash run", "x " + pre])   # ko screen unchanged
+        self.assertEqual(out["en"], ["Monitor Chouette x", "Bash run", "x " + pre])
 
 if __name__ == "__main__":
     unittest.main()

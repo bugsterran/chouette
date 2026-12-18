@@ -49,7 +49,7 @@ FOCUS = """sequenceDiagram
 RELAY = """sequenceDiagram
   actor U as Human
   participant W as Board / review drawer
-  participant A as Sidereus (bus.dm_send)
+  participant A as Chouette (bus.dm_send)
   participant B as bus.jsonl
   participant K as mailbox_stop.py
   participant S as Session

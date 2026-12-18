@@ -1,4 +1,4 @@
-"""Pipeline tab «적용» mode: config `pipeline_apply` (sidereus/prefs.py), POST /api/pipelines/apply, GET apply row, 48-pipeline.js render.
+"""Pipeline tab «적용» mode: config `pipeline_apply` (chouette/prefs.py), POST /api/pipelines/apply, GET apply row, 48-pipeline.js render.
 
 ⚠Project, config and store are tmp files (test_pipeline.Routes setUp) — never the live config.local.json.
 """
@@ -9,11 +9,11 @@ import unittest
 
 from tests import test_pipeline as TP
 from tests._i18n_js import i18n_prelude
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 from tests.test_routes_post import post, EVIL
 from tests._node import node_e
 
-PR = sidereus("prefs")
+PR = chouette("prefs")
 
 
 class Apply(unittest.TestCase):
@@ -50,7 +50,7 @@ class Apply(unittest.TestCase):
     def test_bad_config_value_reads_default(self):
         with open(PR.CONFIG_PATH, "w", encoding="utf-8") as f:
             json.dump({"pipeline_apply": {"mode": "loud"}}, f)
-        self.assertEqual(sidereus("pipeline_projects").apply_get(self.proj)["mode"], "auto")
+        self.assertEqual(chouette("pipeline_projects").apply_get(self.proj)["mode"], "auto")
 
 
 _F = os.path.join(ROOT, "web", "js", "48-pipeline.js")
@@ -63,7 +63,7 @@ const document = {addEventListener(){}};
 
 class EffortEdits(unittest.TestCase):
     """R1/R3: stage and defaults `effort` round-trip through _apply (per-stage edit) and _replace (canvas save)."""
-    PL = sidereus("pipeline")
+    PL = chouette("pipeline")
 
     def test_apply_order_and_drop(self):
         P = TP._copy()

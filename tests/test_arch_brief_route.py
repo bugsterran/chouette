@@ -10,12 +10,12 @@ import unittest
 from unittest import mock
 from urllib.parse import urlparse, quote
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AM = sidereus("arch_map")
-AR = sidereus("arch_track")
-AV = sidereus("arch_verify")
-RS = sidereus("routes_struct")
+AM = chouette("arch_map")
+AR = chouette("arch_track")
+AV = chouette("arch_verify")
+RS = chouette("routes_struct")
 HEAD, OLD = "a" * 40, "b" * 40
 HTML = b"<!doctype html><title>x</title><p>big picture</p>"
 CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
@@ -23,7 +23,7 @@ CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-brief-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-brief-"))
         self.repo = os.path.join(self.tmp, "repo")
         self.other = os.path.join(self.tmp, "other")
         os.makedirs(self.repo)
@@ -169,11 +169,11 @@ class BriefRuns(Base):
 
     def setUp(self):
         super().setUp()
-        self.home = os.path.join(self.tmp, "sidereus")
+        self.home = os.path.join(self.tmp, "chouette")
         os.makedirs(os.path.join(self.home, ".claude", "pipelines"))
         with open(os.path.join(self.home, ".claude", "pipelines", "arch-brief.json"), "w", encoding="utf-8") as f:
             json.dump({"stages": [{"title": "draft"}, {"title": "gate"}]}, f)
-        for p in (mock.patch.object(AM, "SIDEREUS_ROOT", self.home), mock.patch.object(AR, "_BRIEF_SEEN", {}),
+        for p in (mock.patch.object(AM, "CHOUETTE_ROOT", self.home), mock.patch.object(AR, "_BRIEF_SEEN", {}),
                   mock.patch.object(AR, "_RUN_SEEN", {}), mock.patch.object(AM, "_REQ_SRC", None),
                   mock.patch.object(AR, "ARCH_DIR", self.arch)):
             p.start()
@@ -195,7 +195,7 @@ class BriefRuns(Base):
         self.assertEqual(AR.brief_runs([s], n + 30), {})
 
     def test_state_piece(self):
-        st = __import__("tests._load", fromlist=["sidereus"]).sidereus("state")
+        st = __import__("tests._load", fromlist=["chouette"]).chouette("state")
         self.assertIs(st.brief_runs, AR.brief_runs)
         import inspect
         src = inspect.getsource(st)   # built once as _brun: plReq reuses it for the arch-brief request row
@@ -254,7 +254,7 @@ class Ask(Base):
         d = self.put_map()
         a = self.ask()["ask"]
         self.assertEqual((a["dir"], a["commit"]), (d, HEAD))
-        sb2, sal = sidereus("arch_brief_v2"), sidereus("arch_brief_layout")
+        sb2, sal = chouette("arch_brief_v2"), chouette("arch_brief_layout")
         self.assertEqual(a["fmt"], sb2.FORMAT + sal.FORMAT)
         self.assertIn("brief.json v2", a["fmt"])
         self.assertIn("layout?", a["fmt"])

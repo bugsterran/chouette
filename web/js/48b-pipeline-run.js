@@ -5,7 +5,7 @@ const PL_MEM_MS = 2 * 3600 * 1000;           // DM'd pipeline name per session, 
 const PL_RETRY_RE = / retry \d+$/;           // runner label for a retry launch (pipeline.js withRetry)
 let PLRUN = null;                            // open run panel {name, sid, req, models:{title: model}, busy}
 function plMem(){
-  const m = lsJson('sidereus.plrun', {}), now = Date.now(), out = {};
+  const m = lsJson('chouette.plrun', {}), now = Date.now(), out = {};
   Object.keys(m || {}).forEach(k => { if(m[k] && now - m[k].at < PL_MEM_MS) out[k] = m[k]; });
   return out;
 }
@@ -39,7 +39,7 @@ function plProjSess(proj){
   return s.filter(x => x.cwd === proj).concat(s.filter(x => x.cwd !== proj));
 }
 // Latest run of pipeline `name` among sessions of `proj` -> {sid, run, lt?, pr?} | null.
-// Workflow runner rows (x.wf) light through plLight; otherwise the server's merged model x.plrun (sidereus/pl_runs.pl_model).
+// Workflow runner rows (x.wf) light through plLight; otherwise the server's merged model x.plrun (chouette/pl_runs.pl_model).
 // ⚠Render only: a stage absent from plrun is «wait» — never stitch stages client-side again (traps/pipeline.md «Client-side run stitching drifted from the hook record»).
 //   One exception: a live-tagged session with no run record lights only its tagged stage (traps/pipeline.md «A running pipeline row drew another session's abandoned run»).
 function plLiveRun(proj, name){
@@ -77,7 +77,7 @@ function plLiveRun(proj, name){
   const p = ((PLS.data[proj] || {}).pipelines || []).find(q => q.name === name);
   return plPrLv(sid, pr, (p && p.stages) || [], Date.now());
 }
-// Run the canvas shows: an earlier run of the live session picked in the head menu (PLS.runSel {sid, name, rid, cur}, per project in sidereus.plrunsel), else plLiveRun.
+// Run the canvas shows: an earlier run of the live session picked in the head menu (PLS.runSel {sid, name, rid, cur}, per project in chouette.plrunsel), else plLiveRun.
 // ⚠The pick drops itself once the live session or its current rid changes — an old run must never cover a newly started one.
 // A pin (runSel.pin, 48n strip click) is exempt: plLiveRun prefers any live run, so an ended session's run of the same name was never shown.
 function plViewRun(proj, name){
@@ -314,7 +314,7 @@ function plDmCodex(p, req, models, dt){
     + 'Run all stages back to back in this turn: do not end the turn or report between stages; report once after the last stage (≤10 lines per stage). Never restart or commit unless the rules say so.\n'   // ⚠Codex ended its turn after each stage
     + 'Default instructions (also .claude/pipelines/_defaults.json in the Chouette repo):\n' + (defs || '(custom stages only — use their task)');
 }
-function plModeOf(name){ return lsGet('sidereus.plmode.' + name, 'direct') === 'wf' ? 'wf' : 'direct'; }
+function plModeOf(name){ return lsGet('chouette.plmode.' + name, 'direct') === 'wf' ? 'wf' : 'direct'; }
 function plDmFor(p, req, models, cx){   // cx = non-Claude recipient (session.sh): ignores PLRUN.mode
   const d = PLS.data[PLS.proj] || {};
   return (cx ? plDmCodex(p, req, models, d.default_tasks || {}) : PLRUN && PLRUN.mode === 'wf' ? plDmText(p, req, models) : plDmDirect(p, req, models, d.default_tasks || {})) + (cx ? '' : plDmMissing(p, d.agents));   // Codex runs no agents
@@ -421,7 +421,7 @@ function plStageAgents(lt, title, now){
   return ag.map(a => ({ id: a.aid || a.tid || '', run: !!a.run, lab: plAgLab(a), tid: a.aid === 'main' ? '' : subWorkId(a), t0: a.t0 || 0,
     sec: Math.max(0, Math.round((a.run ? now / 1000 : a.t1 || a.t0 || 0) - (a.t0 || 0))) })).sort((p, q) => (q.run - p.run) || (q.t0 - p.t0));
 }
-// Work log (sidereus/work.py, click only): an agent with a tid → its own log, else (main mark, workflow) the session's.
+// Work log (chouette/work.py, click only): an agent with a tid → its own log, else (main mark, workflow) the session's.
 function plOpenWork(sid, tid){
   const x = (SESS || []).find(r => r.sid === sid);
   if(!x || !x.cwd) return;
@@ -555,7 +555,7 @@ function plOvSid(proj, name, sid){
   return (x && x.sid) || '';
 }
 function plOvPick(proj, name, sid){   // same as a chip click + pipeline pick; ⚠never scroll or centre
-  if(PLVIEW !== 'pipe'){ PLVIEW = 'pipe'; lsSet('sidereus.plview', PLVIEW); }   // ⚠a remembered Harness sub-view would hide the picked pipeline
+  if(PLVIEW !== 'pipe'){ PLVIEW = 'pipe'; lsSet('chouette.plview', PLVIEW); }   // ⚠a remembered Harness sub-view would hide the picked pipeline
   const ns = plOvSid(proj, name, sid), d = PLS.data[proj];
   // ⚠proj is the session folder: a pipeline it does not own (arch-map) would fall back to ps[0] in plCur; go to the run's repo like plNowPick
   if(!(d && d.ok && (d.pipelines || []).some(x => x.name === name))){
@@ -602,7 +602,7 @@ async function plRunSend(){
   try{
     const j = await postJSON('/api/dm', { to: cur.id, body: plDmFor(p, req, plRunModels(p), !!cur.sh), relay: true, sid: cur.sid, thread: 'pipeline:' + p.name });
     if(!j || !j.ok) throw new Error((j && (j.error || j.err)) || '?');   // ⚠ok first: nothing went out, remember nothing
-    const m = plMem(); m[cur.sid] = { name: p.name, at: Date.now() }; lsSetJson('sidereus.plrun', m);
+    const m = plMem(); m[cur.sid] = { name: p.name, at: Date.now() }; lsSetJson('chouette.plrun', m);
     PLRUN = null; PLS.msg = T('Sent') + ' → ' + cur.id;
   }catch(e){ PLRUN.busy = false; PLS.msg = T('Could not send') + ': ' + TE((e && e.message) || e); }
   plPaint();
@@ -625,7 +625,7 @@ document.addEventListener('change', e => {
   const s = e.target;
   if(!PLRUN || !s || !s.closest || !s.closest('.plw')) return;
   if(s.dataset.plrs != null){ PLRUN.sid = s.value; plPaint(); plRunRefocus('data-plrs'); }
-  else if(s.dataset.plrmode != null){ PLRUN.mode = s.value === 'wf' ? 'wf' : 'direct'; lsSet('sidereus.plmode.' + PLRUN.name, PLRUN.mode); plPaint(); plRunRefocus('data-plrmode'); }
+  else if(s.dataset.plrmode != null){ PLRUN.mode = s.value === 'wf' ? 'wf' : 'direct'; lsSet('chouette.plmode.' + PLRUN.name, PLRUN.mode); plPaint(); plRunRefocus('data-plrmode'); }
   else if(s.dataset.plrm != null){ const k = s.dataset.plrm; PLRUN.models[k] = s.value; plPaint(); plRunRefocus('data-plrm', k); }
 });
 // Typing updates state + preview in place (a repaint would drop the caret).

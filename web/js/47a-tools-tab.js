@@ -2,8 +2,8 @@
 // ⚠An old Tokens › Tools/Connections or Pipelines › Tools/Connections state arrives as 05 mvToolsMoved; it wins once and is written back.
 const TLVIEWS = ['tools', 'conn'];
 let TLVIEW = (() => {
-  if(typeof mvToolsMoved !== 'undefined' && TLVIEWS.includes(mvToolsMoved)){ lsSet('sidereus.tlview', mvToolsMoved); return mvToolsMoved; }
-  const v = lsGet('sidereus.tlview', 'tools');
+  if(typeof mvToolsMoved !== 'undefined' && TLVIEWS.includes(mvToolsMoved)){ lsSet('chouette.tlview', mvToolsMoved); return mvToolsMoved; }
+  const v = lsGet('chouette.tlview', 'tools');
   return TLVIEWS.includes(v) ? v : 'tools';
 })();
 function tlViewSeg(){
@@ -16,7 +16,7 @@ function tlSetView(v){
   // 47r plugin panel sits on body; its «Plugins» row is gone outside the Tools list view.
   if(v !== 'tools' && typeof PLTG !== 'undefined' && PLTG && typeof pltgClose === 'function') pltgClose(true);
   TLVIEW = v;
-  lsSet('sidereus.tlview', v);
+  lsSet('chouette.tlview', v);
   if(mainView !== 'tools'){ setMainView('tools'); return; }
   tlPaint();
 }

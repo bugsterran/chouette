@@ -1,13 +1,13 @@
-"""Ruby plug-in (sidereus/structure_lang_rb.py): masking, treemap cells, test/skip paths and pathological input
+"""Ruby plug-in (chouette/structure_lang_rb.py): masking, treemap cells, test/skip paths and pathological input
 through the treemap entry — synthetic sources only."""
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-RB = sidereus("structure_lang_rb")
-P = sidereus("structure_plug")
-SL = sidereus("structure_lang")
+RB = chouette("structure_lang_rb")
+P = chouette("structure_plug")
+SL = chouette("structure_lang")
 
 CTL = ('# frozen_string_literal: true\n'
        'module Shop\n  module Admin\n    class OrdersController < ApplicationController\n'

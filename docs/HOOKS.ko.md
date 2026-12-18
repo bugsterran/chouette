@@ -28,7 +28,7 @@
 | `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure`(matcher 없음), 2초 | 행의 «지금» 줄에 쓸, 진행 중인 도구 호출을 기록한다 |
 | `room_auto.py` | `SessionStart` | `room-map.json` 의 경로별 방에 들어간다(선택. 플러그인에는 없다) |
 
-플러그인(`scripts/build_plugin.py`)이 `room_auto.py` 를 뺀 11개를 모두 등록한다(`hooks/pyrun.sh` 경유라 Windows 에서는 Git Bash 가 필요하다). `python3 -m sidereus setup-claude`(Windows: `py -m sidereus setup-claude`)는 이 클론 경로로
+플러그인(`scripts/build_plugin.py`)이 `room_auto.py` 를 뺀 11개를 모두 등록한다(`hooks/pyrun.sh` 경유라 Windows 에서는 Git Bash 가 필요하다). `python3 -m chouette setup-claude`(Windows: `py -m chouette setup-claude`)는 이 클론 경로로
 같은 훅 11개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
 
 ⚠도구 호출을 거부하는 훅은 `pl_mark.py`, `pl_flow.py` 뿐이고(플러그인·수동 모두), `.claude/pipelines/*.json` 이 있는 프로젝트에서만이다
@@ -104,7 +104,7 @@ Stop 의 `context_window_size` 로 메인 세션의 컨텍스트 창 크기도 �
 (해시는 `plbrief/<session_id>`).
 
 `SessionStart` 에는 파이프라인이 없어도, «적용» 이 꺼져 있어도 «할 일» 한 줄을 붙인다. 사람의 요청마다
-`sidereus_todo` MCP 도구로 적으라는 안내다(`add`, 시작하면 `start`(세션당 하나), 멈추면 `open`, 끝나면 `done`).
+`chouette_todo` MCP 도구로 적으라는 안내다(`add`, 시작하면 `start`(세션당 하나), 멈추면 `open`, 끝나면 `done`).
 저장소에 파일을 쓰지 않으며 안내에 파일 경로도 없다. 설정 `features.todo` 가 false 면 붙이지 않는다(설정 › «기능» ›
 «할 일»). git 루트가 없거나 홈 폴더 저장소면 붙이지 않는다. `pl_flow.py` 에 할 일 예외는 없다(`todo.md` 편집도
 다른 파일처럼 막힌다).
@@ -200,11 +200,11 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 
 플러그인에서는 꺼져 있다. `pl_flow.py` 는 `Task|Agent|SendMessage`·`Bash`·`Edit|Write|MultiEdit|NotebookEdit`
 호출 앞(`PreToolUse`)에서 돌고, `Task|Agent|SendMessage` 뒤(`PostToolUse`)에서도 돈다. 켜려면 설정의 `pl_flow.py`
-항목마다, 두 이벤트 모두에 이 키를 넣는다(플러그인 사용자는 `python3 -m sidereus setup-claude` 의 수동 블록을 자기
+항목마다, 두 이벤트 모두에 이 키를 넣는다(플러그인 사용자는 `python3 -m chouette setup-claude` 의 수동 블록을 자기
 설정에 넣는다. ⚠플러그인과 수동 블록 중 하나만 쓴다).
 
 ```json
-{ "type": "command", "command": "python3 /path/to/sidereus/hooks/pl_flow.py", "timeout": 5, "onFailure": "block" }
+{ "type": "command", "command": "python3 /path/to/chouette/hooks/pl_flow.py", "timeout": 5, "onFailure": "block" }
 ```
 
 - ⚠대가: `pl_flow.py` 는 Task·Agent·SendMessage·Bash·Edit 계열 호출마다 앞에서 돈다(Task·Agent·SendMessage 는 뒤에서도).
@@ -234,7 +234,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 - `rc`: `PostToolUse` 면 0, `PostToolUseFailure` 면 맨 앞 «Exit code N» 의 숫자, 없으면 1.
 - ⚠메타데이터만: 명령·stdout/stderr·오류 문구는 저장하지 않는다. 초는 `PreToolUse` 가 쓴 `evstart/<tool_use_id>` 로
   잰다(없으면 0, 1시간 지난 것은 지운다).
-- `SIDEREUS_EVIDENCE` 로 파일을 바꿀 수 있다(`check.sh` 와 같다). ★걸리지 않는 명령은 약 40ms.
+- `CHOUETTE_EVIDENCE` 로 파일을 바꿀 수 있다(`check.sh` 와 같다). ★걸리지 않는 명령은 약 40ms.
 
 ### perm_mark.py
 
@@ -286,7 +286,7 @@ Claude Code 는 한 이벤트의 훅을 모두 돌린다. 출력은 합쳐지고
 | `file_peers_notice.py` | 문맥 추가 | 편집이 거부돼도 알린 것으로 친다(파일·상대별 10분) | 설정에서 뺀다(뷰어가 꺼져 있으면 조용) |
 | `pl_mark.py` | 도구 거부(태그 없는 Agent/Task), 표시 기록 | 이 훅의 거부가 허용을 이긴다. 다른 훅이 거부해도 표시는 이미 쓰였거나 지워졌다 | `pipeline_apply` off 면 거부하지 않는다. 표시는 계속 기록한다 |
 | `pl_flow.py` | 도구 거부(단계 순서·에이전트/모델·태그), 문맥 추가(Post) | 이 훅의 거부가 허용을 이긴다. 다른 훅이 디스패치를 거부해도 실행은 이미 그 단계로 넘어갔고, 다시 디스패치하면 통과한다 | `pipeline_apply` off |
-| `ev_hook.py` | 없음, 기록만 | 거부된 실행은 행을 남기지 않는다(`evstart` 표시는 1시간 뒤 지운다) | 설정에서 뺀다(`SIDEREUS_EVIDENCE` 는 파일 위치만 바꾼다) |
+| `ev_hook.py` | 없음, 기록만 | 거부된 실행은 행을 남기지 않는다(`evstart` 표시는 1시간 뒤 지운다) | 설정에서 뺀다(`CHOUETTE_EVIDENCE` 는 파일 위치만 바꾼다) |
 | `perm_mark.py` | 없음, 기록만 | 영향 없음 | 설정에서 뺀다 |
 | `now_mark.py` | 없음, 기록만 | 거부된 호출은 `PostToolUse` 가 없다. 기록에 결과가 생기면 다음 Post 때 그 id 를 뺀다(못 읽으면 다음 호출이 덮어쓴다) | 설정에서 뺀다 |
 | `room_auto.py`(선택) | 문맥 추가(새로 들어갈 때 한 줄) | 영향 없음 | `room-map.json` 에 그 경로를 두지 않는다 |
@@ -329,7 +329,7 @@ exit 2 경로가 없음 · **partial** = 읽히는 키와 안 읽히는 키가 �
 CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트가 stdin 의 이벤트를 표준 이름으로 바꿔 `/api/hook`
 에 POST 한다. 뷰어는 `(platform, session_id)` 마다 마지막 이벤트를 행으로 보여 준다.
 
-`--platform` 은 `EXT_PLAT`(`sidereus/ext_store.py`)의 키여야 한다. `gemini`, `codex`, `copilot`, `cursor`, `cline`,
+`--platform` 은 `EXT_PLAT`(`chouette/ext_store.py`)의 키여야 한다. `gemini`, `codex`, `copilot`, `cursor`, `cline`,
 `windsurf`, `warp`, `trae`, `zed`, `openrouter`, `grok`, `deepseek`, `qwen`, `kimi`, `mistral`, `ollama`, `perplexity`,
 `huggingface`, `meta`, `pi`. ⚠`claude` 는 없다. Claude 세션은 대화 기록에서 읽는다.
 
@@ -349,12 +349,12 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 - 프로세스 종료(pid)나 작업 중 무소식이면 바로 `done` 으로 보이고 `SessionEnd` 처럼 접힌다. 다음 이벤트가 오면 다시 살아난다.
 - 훅 행에는 대화 기록, 비용, 컨텍스트, git 정보와 이어 하기 칩이 없다. 모델 이름은 20자에서 자른다.
 
-`ext_hook.py` 옵션: `--platform`(필수), `--event`, `--url` 또는 `SIDEREUS_HOOK_URL`(기본 포트 `SIDEREUS_PORT` > 설정 `port` >
+`ext_hook.py` 옵션: `--platform`(필수), `--event`, `--url` 또는 `CHOUETTE_HOOK_URL`(기본 포트 `CHOUETTE_PORT` > 설정 `port` >
 8799), `--dry-run`(본문을 stderr 로), `MAILBOX_DIR`(로그 위치). `session_id`, `cwd`, `transcript_path`, `model`,
 `tool_name`, `turn_id` 는 비어 있지 않은 문자열일 때만 넘기고(`session_id` 가 없으면 `conversation_id`, `cwd` 가 없으면
-`workspace_roots` 의 첫 절대 경로), `SIDEREUS_PARENT_SID` 나 `CLAUDE_CODE_SESSION_ID` 가 있으면
+`workspace_roots` 의 첫 절대 경로), `CHOUETTE_PARENT_SID` 나 `CLAUDE_CODE_SESSION_ID` 가 있으면
 `parent` 로 넘긴다. 서버는 `session_id` 를 요구하고 본문을 1 MB 로 제한한다.
-`--url`/`SIDEREUS_HOOK_URL` 의 스킴이 `http`·`https` 가 아니면 거절한다(로그만 남기고 보내지 않음).
+`--url`/`CHOUETTE_HOOK_URL` 의 스킴이 `http`·`https` 가 아니면 거절한다(로그만 남기고 보내지 않음).
 
 ⚠stdout 은 비워 둔다(CLI 가 제어 JSON 으로 읽는다). 종료 코드는 늘 0 이고 뷰어가 꺼져 있어도 최대 2초만 기다린다.
 실패는 `ext-hooks/.ext-hook.log`(200 KB 상한)에 남긴다. `bash ext-hooks/demo.sh` 는 가짜 행 세 개를 만든다. 끝나면
@@ -367,7 +367,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 
 - 찾는 것: Cursor(`cursor-agent`, 또는 `~/.cursor` 가 있을 때 `agent`) → `~/.cursor/hooks.json` · Codex(`codex`) →
   `$CODEX_HOME/hooks.json` · Gemini(`gemini`) → 그 `settings.json` · Copilot(`copilot`) →
-  `$COPILOT_HOME/hooks/sidereus.json`(기본 `~/.copilot`, 슈에뜨 전용 파일이라 없으면 만든다). 설치됨 = `PATH` 에 있거나 설정 폴더가 있다.
+  `$COPILOT_HOME/hooks/chouette.json`(기본 `~/.copilot`, 슈에뜨 전용 파일이라 없으면 만든다). 설치됨 = `PATH` 에 있거나 설정 폴더가 있다.
 - «연결» 은 diff 를 보여 주고 확인한 뒤에만 쓴다. 예시 파일의 항목 중 없는 것만 더한다(`<PYTHON>`, `<MAILBOX_CODE_DIR>`
   는 채워 넣는다). 사용자 훅 항목은 순서 그대로 남는다(`hooks` 값은 다시 직렬화되므로 서식은 바뀔 수 있다).
   그 밖의 최상위 키는 한 바이트도 바뀌지 않는다. Codex·Gemini 는 이벤트마다 새 그룹 하나를 붙이고
@@ -394,14 +394,14 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 
 <details><summary>일꾼 모드: 쉬는 Gemini·Codex 가 메일을 기다린다</summary>
 
-일꾼 모드(폴더에 `touch .mail-worker`, 또는 `SIDEREUS_MAIL_WORKER=1`)는 쉬는 Gemini 를 메일 대기 상태로 둔다. 턴이
+일꾼 모드(폴더에 `touch .mail-worker`, 또는 `CHOUETTE_MAIL_WORKER=1`)는 쉬는 Gemini 를 메일 대기 상태로 둔다. 턴이
 끝났는데 할 일이 없으면 «`mailbox_wait`, 일 하기, 같은 스레드로 답하기» 로 막는다.
 
 - 라운드마다 `mailbox_wait(timeout_s=3540, round=N)`. `mcpServers.mailbox.timeout` 은 그보다 크게(예: 3600000 ms).
 - ⚠사람 없이 돌리려면 `mcpServers.mailbox` 에 `"trust": true` 가 있어야 한다.
 - ⚠반복 감지기는 같은 호출 5번에 멈추고(그래서 `round` 를 매번 바꾼다) 30턴 뒤부터 반복을 판단한다. 오래 돌리려면
   일꾼 폴더에 `{"model": {"disableLoopDetection": true}}` 를 둔다.
-- ★빈 라운드 하나에 약 $0.024, 한 시간에 한 번. 빈 라운드가 `SIDEREUS_MAIL_WORKER_MAX_IDLE`(3)번 이어지면 쉰다.
+- ★빈 라운드 하나에 약 $0.024, 한 시간에 한 번. 빈 라운드가 `CHOUETTE_MAIL_WORKER_MAX_IDLE`(3)번 이어지면 쉰다.
 - ⚠기다리는 동안 TUI 에 «도구 실행 중» 이 보인다. 멈춘 것이 아니다. ⚠일꾼 폴더가 읽을 수 있는 파일을 정한다.
 - Codex(`Stop`, 켜는 법 같음): `[mcp_servers.mailbox]` 에 `tool_timeout_sec = 3600`. `codex exec` 는
   `-c 'mcp_servers.mailbox.default_tools_approval_mode="approve"'` 도 필요하다.
@@ -432,7 +432,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 
 ### Copilot CLI
 
-`ext-hooks/copilot-hooks-example.json` 을 `~/.copilot/hooks/sidereus.json`(또는 `$COPILOT_HOME/hooks/`)으로 복사하고
+`ext-hooks/copilot-hooks-example.json` 을 `~/.copilot/hooks/chouette.json`(또는 `$COPILOT_HOME/hooks/`)으로 복사하고
 `<PYTHON>`, `<MAILBOX_CODE_DIR>` 를 바꾼다. ★macOS, Copilot CLI 1.0.105 로 확인했다(2026-10-31): 세션 목록과 상태
 (`Stop` → 쉬는 중, `SessionEnd` → 끝남). `copilot -p` 는 `SessionStart`, `UserPromptSubmit`, `PreToolUse`,
 `PermissionRequest`, `PostToolUse`, `Stop`, `SessionEnd` 를 보낸다.
@@ -440,7 +440,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 - ⚠이벤트 이름은 PascalCase 로만 등록한다. Copilot 은 camelCase 이름도 받는데, 둘 다 등록하면 모든 이벤트가 두 번 온다.
 - `PermissionRequest` 는 PascalCase 로 등록해도 camelCase 키(`hookName`, `sessionId`, `toolName`)로 온다.
   `ext_hook.py` 가 그 키도 읽어 행을 막힘으로 표시한다.
-- ⚠«연결» 은 `sidereus.json` 만 쓴다. 다른 `~/.copilot/hooks/*.json`, 저장소의 `.github/hooks`, `~/.copilot/settings.json`
+- ⚠«연결» 은 `chouette.json` 만 쓴다. 다른 `~/.copilot/hooks/*.json`, 저장소의 `.github/hooks`, `~/.copilot/settings.json`
   안의 인라인 훅은 보지 않는다. 거기에 같은 훅을 이미 넣었다면 이벤트가 두 번 온다.
 - `COPILOT_HOME` 은 뷰어의 환경에서 읽는다. launchd 에는 보통 없으므로 `~/.copilot` 을 쓴다.
 - 파이프라인 단계 표시: `PreToolUse` 가 `hooks/pl_mark.py` 와 `hooks/pl_flow.py --platform copilot` 을, `PostToolUse` 가
@@ -449,7 +449,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
   그 단계에 불이 들어온다.
   - ⚠선언하지 않은 건너뛰기는 막지 않고 건너뜀으로 기록만 한다. 도구 실행 뒤 `[pl-end:]` 인계 문구는 없다.
   - 이전에 이미 연결했다면 «연결» 을 다시 누른다. 빠진 항목 세 개만 덧붙는다.
-- 토큰과 할당량(훅 유무와 무관): `sidereus/plat_copilot.py` 가 `session-state/<id>/events.jsonl` 의 `session.usage_record`
+- 토큰과 할당량(훅 유무와 무관): `chouette/plat_copilot.py` 가 `session-state/<id>/events.jsonl` 의 `session.usage_record`
   줄(입력, 출력, 캐시 읽기 + 쓰기, 모델)과 `model.model_call_success` 줄의 요청 할당량(`quotaSnapshots`: 사용, 한도,
   남은 %, 초기화 날짜)을 읽는다.
   ⚠읽지 않는 것: 프롬프트, 답변, 요청 메시지, 도구 호출, 그 밖의 모든 줄. 할당량 숫자는 키 위치에서 잘라 읽고 줄 전체는
@@ -489,7 +489,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
   `Stop` 훅으로 온다(아이디 `codex:<cwd>` 키 또는 `<폴더>-codex`)는 것과, 단계를 세션이 직접 순서대로 돌리며
   `echo "[pl:<name>/<stage>]"` / `[pl-end:...]` 셸 표시를 남긴다는 것이다. ⚠플래그가 없으면 Claude 문구(`mailbox_wake`,
   Agent 도구)가 나간다. 플래그만 보고, 페이로드로 추측하지 않는다. 0.163 에서는 `SessionStart` 가 첫 턴과 함께 실행된다.
-- `sidereus/plat_codex.py` 가 `$CODEX_HOME/sessions/**/rollout-*.jsonl` 과 `archived_sessions/` 에서 토큰, 모델, 비용, 사용
+- `chouette/plat_codex.py` 가 `$CODEX_HOME/sessions/**/rollout-*.jsonl` 과 `archived_sessions/` 에서 토큰, 모델, 비용, 사용
   한도를 읽는다. 메시지 내용은 읽지 않는다.
   ⚠`input_tokens` 에는 캐시가 들어 있어 따로 뺀다. 요청은 누적값이 아니라 `last_token_usage` 로 더한다.
   ⚠`.jsonl.zst` 는 건너뛴다. ⚠비용은 API 정가로 낸 추정치다. ⚠한도 비율은 `rate_limits` 가 있어야 보이는데 자주
@@ -498,8 +498,8 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 
 ### pi
 
-«연결»(설정 › «진단»)이 `ext-hooks/pi-extension.ts` 로 만든 `<agent dir>/extensions/sidereus.ts` 를 쓰고
-(기본 `~/.pi/agent`, `PI_CODING_AGENT_DIR` 를 따른다) `<agent dir>/mcp.json` 에 `sidereus`·`mailbox` 서버를 더한다
+«연결»(설정 › «진단»)이 `ext-hooks/pi-extension.ts` 로 만든 `<agent dir>/extensions/chouette.ts` 를 쓰고
+(기본 `~/.pi/agent`, `PI_CODING_AGENT_DIR` 를 따른다) `<agent dir>/mcp.json` 에 `chouette`·`mailbox` 서버를 더한다
 (mailbox 는 `gemini_mailbox_mcp.sh pi`; Windows 는 제외). 연결한 뒤 pi 를 다시 시작한다.
 
 | pi 이벤트 | 스크립트 (`--platform pi`) |
@@ -513,7 +513,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 | `session_start` · `agent_settled` | 메일 대기자 `ext-hooks/pi_wake.py <sid> <cwd>` 시작 (세션당 하나) |
 | `input` · `before_agent_start` · `agent_start` · `session_shutdown` | 메일 대기자 중지 |
 
-- 알림은 저장되는 메시지가 아니라 시스템 프롬프트 섹션(`systemPromptOptions.sections.sidereus`)에 들어간다.
+- 알림은 저장되는 메시지가 아니라 시스템 프롬프트 섹션(`systemPromptOptions.sections.chouette`)에 들어간다.
 - 보내는 것은 세션 id·cwd·이벤트·도구 이름뿐이고, bash 명령만 `pl_mark.py`/`pl_flow.py` 로 간다.
   ⚠프롬프트와 도구 결과는 보내지 않는다.
 - `pl_flow.py` 가 deny 하면 그 bash 호출을 막는다(`{block: true}`). 단계 표시는 Codex 처럼 셸 마커를 쓴다.
@@ -522,7 +522,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
   `bus.jsonl` 만 본다(기다리는 동안 모델 턴 없음). 새 메일이 오면 pi 가 한가하고 대기 메시지가 없을 때 확장이
   `pi.sendUserMessage("[mailbox] N new mail …")`(보낸 id·방·개수만)로 턴 하나를 시작한다.
   - «ok» 응답이 와야 메일을 표시한 것으로 기록한다(턴 끝 안내와 같은 커서). 한 메일은 많아야 한 번 깨운다.
-  - 바쁘거나 끝났거나 상한(`SIDEREUS_MAIL_WAIT_MAX`, 입력 없이 깨운 횟수 기본 20)을 넘으면 턴을 만들지 않고 메일은
+  - 바쁘거나 끝났거나 상한(`CHOUETTE_MAIL_WAIT_MAX`, 입력 없이 깨운 횟수 기본 20)을 넘으면 턴을 만들지 않고 메일은
     읽지 않은 채 남는다. 대기자는 조용한 모드로 다시 떠서 접속 표시만 유지하고, 더 새 메일이 와야 다시 깨운다.
     대기자 수명(6시간)이 끝나면 조용히 다시 건다.
   - 로그인: pi 세션은 `pi:<cwd>` 항목이 있어야 로그인한 것으로 친다(`mailbox_login`. `mailbox` 서버가
@@ -530,7 +530,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
     (거절하면 `identity-skip.json` 에 `pi:<cwd>` 를 적는다).
   - `watch.sh` 가 그 id 를 지켜보거나, 폴더에서 만든 `<폴더>-pi` id 가 Claude id 와 같으면 꺼진다. 명시한 `pi:<cwd>`
     id 는 그래도 쓴다(같은 id 의 Claude 세션도 같은 메일에 깨어난다).
-  - ⚠설치된 `sidereus.ts` 는 만들어 둔 사본이다. 설정 › «진단» › «연결» 로만 갱신되고, 그 뒤 pi 를 다시 시작하거나
+  - ⚠설치된 `chouette.ts` 는 만들어 둔 사본이다. 설정 › «진단» › «연결» 로만 갱신되고, 그 뒤 pi 를 다시 시작하거나
     `/reload` 한다.
 - 모든 이벤트에 확장 버전(`rev`)이 실린다. 실행 중인 세션의 `rev` 가 Chouette 가 가진 것과 다르거나 없으면(옛 확장)
   그 행에 "확장 구버전" 칩이 뜬다. 툴팁이 할 일을 알려 준다: 설치된 파일이 이미 최신이면 pi 에서 `/reload`, 아니면

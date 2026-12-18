@@ -3,9 +3,9 @@ import hashlib
 import re
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AH = sidereus("arch_brief_html")
+AH = chouette("arch_brief_html")
 
 
 def brief(n_boxes=3, route=None):

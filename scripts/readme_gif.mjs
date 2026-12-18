@@ -29,7 +29,7 @@ const { cleanup, startDemo, startChrome } = sandbox('readme-gif');
 
 // ---- page side: run steps -------------------------------------------------------
 // Each step: current minute `c` on a run timeline (minutes) and per-stage [outcome, start, end?, extra].
-// Stage keys are the demo file's titles (sidereus/demo_tools.py); the page translates them per language.
+// Stage keys are the demo file's titles (chouette/demo_tools.py); the page translates them per language.
 const STEPS = [
   { c: 6,  s: { '설계': ['run', 0] } },
   { c: 22, s: { '설계': ['done', 0, 14], '구현': ['run', 15] } },

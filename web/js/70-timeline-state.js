@@ -35,8 +35,8 @@ let tlAuto = (() => { try { const v = UIS.mbTlAuto;
                       catch(e){ return 30; } })();
 // ★Agent rows labeled by the Agent tool's one-line `description` (2026-09-25: rows of the same type were indistinguishable).
 // «Running only» filter: hides finished subagent rows (row `run`); session rows stay. Remembered per browser.
-let tlRunOnly = lsGet('sidereus.tlrun', '0') === '1';
-let tlAgDesc = (() => { try { return UIS.getItem('sidereus.agdesc') !== '0'; } catch(e){ return true; } })();
+let tlRunOnly = lsGet('chouette.tlrun', '0') === '1';
+let tlAgDesc = (() => { try { return UIS.getItem('chouette.agdesc') !== '0'; } catch(e){ return true; } })();
 // Agent row group -> {lab, type}; lab = latest run's description (Claude subagents only, `aid` set), else type. ⚠off = type only.
 function tlAgLab(g, on){
   const r = (g && g.items && g.items[g.items.length - 1]) || {};

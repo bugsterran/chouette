@@ -2,17 +2,17 @@
 
 agent_view() merges the accounts that answered, so `live` is a partial dict; rows of the blind account
 (agent_view_unknown()) read Unknown instead of Ended. macOS keeps rows alive through ps+lsof path slots.
-No live files, clock or processes: every collaborator is replaced on sidereus.sessions / sidereus.notes.
+No live files, clock or processes: every collaborator is replaced on chouette.sessions / chouette.notes.
 """
 import types
 import unittest
 from unittest import mock
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("sessions")
-N = sidereus("notes")
+S = chouette("sessions")
+N = chouette("notes")
 
 # sid -> (cwd, account label; "" = primary)
 ROWS = {"A": ("/a", ""), "B": ("/b", "work")}

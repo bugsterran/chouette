@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-SH = sidereus("sessions_health")
+SH = chouette("sessions_health")
 NOW = 1_800_000_000.0
 HOOKED = {"hooks": {"Notification": [{"matcher": "permission_prompt|elicitation_dialog",
                                       "hooks": [{"type": "command", "command": "python3 /x/hooks/perm_mark.py"}]}]},
@@ -45,7 +45,7 @@ class PermHookCheck(unittest.TestCase):
 
     def test_both_hooked_no_warning(self):
         self._write("main", HOOKED)
-        self._write("work", {"enabledPlugins": {"sidereus@sidereus": True}})
+        self._write("work", {"enabledPlugins": {"chouette@chouette": True}})
         self.assertEqual(SH.perm_hook_check(NOW), [])
         self.assertEqual(self.warns, [])
 

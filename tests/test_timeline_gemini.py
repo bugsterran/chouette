@@ -6,13 +6,13 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline")
-te = sidereus("timeline_ext")
-ext = sidereus("ext")
+tl = chouette("timeline")
+te = chouette("timeline_ext")
+ext = chouette("ext")
 GM = ext.PLAT_MODS["gemini"]
-pg = sidereus("plat_gemini")
+pg = chouette("plat_gemini")
 
 T0 = 1_790_000_000
 

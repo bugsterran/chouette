@@ -6,10 +6,10 @@ import tempfile
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bt = sidereus("bgtasks")
-bp = sidereus("bgtasks_parse")
+bt = chouette("bgtasks")
+bp = chouette("bgtasks_parse")
 
 
 def _ts(off=0):
@@ -70,14 +70,14 @@ class BgMonitor(unittest.TestCase):
         return sorted(r[0] for r in bt._running_bg(self.fp)[2])
 
     def test_monitor_shows_from_launch_and_expiry_ends_it(self):
-        self.add(_launch("TM1", "Monitor", {"command": "~/watch.sh A", "description": "Sidereus 상태"}),
+        self.add(_launch("TM1", "Monitor", {"command": "~/watch.sh A", "description": "Chouette 상태"}),
                  _result("TM1", _started("b0nbtoz0c")))
-        self.assertEqual(self.mons(), ["감시 Sidereus 상태"])      # no event yet, still a live watcher
-        self.add(_queued(_expired("b0nbtoz0c", "Sidereus 상태")))
+        self.assertEqual(self.mons(), ["감시 Chouette 상태"])      # no event yet, still a live watcher
+        self.add(_queued(_expired("b0nbtoz0c", "Chouette 상태")))
         self.assertEqual(self.mons(), [])                      # expiry notice is not a heartbeat
-        self.add(_launch("TM2", "Monitor", {"command": "~/watch.sh A", "description": "Sidereus 상태"}),
+        self.add(_launch("TM2", "Monitor", {"command": "~/watch.sh A", "description": "Chouette 상태"}),
                  _result("TM2", [{"type": "text", "text": _started("bgfwkew4t")}]))
-        self.assertEqual(self.mons(), ["감시 Sidereus 상태"])      # re-armed
+        self.assertEqual(self.mons(), ["감시 Chouette 상태"])      # re-armed
         rows = bt._running_bg(self.fp)[2]
         self.assertNotIn("watch.sh", json.dumps(rows))         # command text never reaches a row
 

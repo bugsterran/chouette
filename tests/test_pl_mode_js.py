@@ -124,12 +124,12 @@ class PlMode(unittest.TestCase):
         self.assertIn("plOpenWork(t.dataset.plwsid, t.dataset.plwtid)", s)
 
     def test_r6_mode_persists_and_paints(self):
-        r = run(MODE + "const a = PLMODE; plModeSet('edit'); const b = [PLMODE, LS['sidereus.plmode'], PAINT]; plModeSet('bogus');"
-                "console.log(JSON.stringify([a, b, PLMODE, LS['sidereus.plmode'], PAINT]));")
+        r = run(MODE + "const a = PLMODE; plModeSet('edit'); const b = [PLMODE, LS['chouette.plmode'], PAINT]; plModeSet('bogus');"
+                "console.log(JSON.stringify([a, b, PLMODE, LS['chouette.plmode'], PAINT]));")
         self.assertEqual(r, ["watch", ["edit", "edit", 1], "watch", "watch", 2])
 
     def test_r6_saved_mode_read_at_load(self):
-        r = run("LS['sidereus.plmode'] = 'edit';" + MODE + "console.log(JSON.stringify(PLMODE));")
+        r = run("LS['chouette.plmode'] = 'edit';" + MODE + "console.log(JSON.stringify(PLMODE));")
         self.assertEqual(r, "edit")
 
     def test_r6_dirty_graph_survives_toggle(self):
@@ -327,7 +327,7 @@ class PlMode(unittest.TestCase):
         self.assertEqual(r[2], [260, 80, 84])                                  # mins: card then pane give way, canvas keeps 260
         self.assertEqual(r[3], [1500, 280, 220])                               # no canvas maximum
         self.assertEqual(r[4], [260, 80, 84])                                  # small window: pane and card at their mins, canvas holds 260
-        r = run(MODE + "LS['sidereus.plwv'] = '[0.5,0.3,0.2]'; const a = plWShares(); LS['sidereus.plwv'] = '[1,0,0]';"
+        r = run(MODE + "LS['chouette.plwv'] = '[0.5,0.3,0.2]'; const a = plWShares(); LS['chouette.plwv'] = '[1,0,0]';"
                 " console.log(JSON.stringify([a, plWShares()]));")
         self.assertEqual(r, [[0.5, 0.3, 0.2], None])
 
@@ -344,7 +344,7 @@ class PlMode(unittest.TestCase):
                "var document = {querySelector(q){ return q.includes('plwov') ? OC : G; }, querySelectorAll(){ return [GR.p, GR.r]; }};"
                "const key = (k, g) => { const e = {key: k, target: {closest: () => g}, prevented: 0, preventDefault(){ this.prevented = 1; }}; plWKey(e); return e.prevented; };")
         r = run(MODE + dom + "plWApply(G, OC, [750, 140, 110]); const out = [];"
-                "out.push(key('ArrowDown', GR.p), ST['--plcvh'], ST['--plwph'], GR.p.attrs['aria-valuenow'], SAVED['sidereus.plwv']);"
+                "out.push(key('ArrowDown', GR.p), ST['--plcvh'], ST['--plwph'], GR.p.attrs['aria-valuenow'], SAVED['chouette.plwv']);"
                 "for(let n = 0; n < 5; n++) key('ArrowDown', GR.p); out.push(ST['--plcvh'], ST['--plwph']);"     # pane stops at PLW_MIN[1]
                 "OC.offsetHeight = 110; key('ArrowUp', GR.r); out.push(ST['--plwph'], OC.style.height, key('a', GR.p), key('ArrowDown', null));"
                 "console.log(JSON.stringify(out));")
@@ -368,8 +368,8 @@ class PlMode(unittest.TestCase):
         self.assertEqual(r[0], "<div class=plwov><div class=plov><b class=plovh>Running 0</b><span class=hidnote>No runs running</span></div></div>")
         self.assertEqual(r[1], "<div class=plwov><div class=plov>X</div></div>")
         s = _src("web/js/48k-pipeline-mode.js")
-        self.assertIn("lsSetJson('sidereus.plwv'", s)                          # drag end stores shares
-        self.assertIn("lsDel('sidereus.plwv')", s)                              # double-click resets
+        self.assertIn("lsSetJson('chouette.plwv'", s)                          # drag end stores shares
+        self.assertIn("lsDel('chouette.plwv')", s)                              # double-click resets
 
     def test_r6_draft_save_primary_in_action_group_with_back(self):
         stubs = ("function plCanvas(){ return {html: '<CV/>'}; } function plNewBtn(){ return ''; } function plNewForm(){ return ''; } function plStartBtns(){ return ''; }"
@@ -422,7 +422,7 @@ class PlMode(unittest.TestCase):
         self.assertEqual(mb, "")                                               # dirty: no «Close» before Run
         self.assertIn("data-plcancel", cancel)
         self.assertIn(">Cancel</button>", cancel)
-        self.assertEqual([reset, mode, msg, ls["sidereus.plmode"]], [1, "watch", "", "watch"])   # discard locally, back to Watch
+        self.assertEqual([reset, mode, msg, ls["chouette.plmode"]], [1, "watch", "", "watch"])   # discard locally, back to Watch
         self.assertNotIn("postJSON", js_fn("plCancelEdit"))                   # no server write
         body = _src("web/js/48-pipeline.js")
         self.assertIn("(typeof plCancelBtn === 'function' ? plCancelBtn(p) : '')\n    + '<button class=\"wkrgb plsv\" data-plsave", body)   # «Cancel» right before «Save»

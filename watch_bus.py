@@ -24,7 +24,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mailbox_core import HOME, latest_t, my_rooms, new_for_me, rows, where  # noqa: E402
-from sidereus.config import pid_alive  # noqa: E402
+from chouette.config import pid_alive  # noqa: E402
 
 ROLE = os.environ.get("WATCH_ROLE", "daemon")
 SUFFIX = "" if ROLE == "daemon" else f".{ROLE}"

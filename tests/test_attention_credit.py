@@ -1,10 +1,10 @@
 """«Spending credits» attention signal (R3): a row with `credit.lastAt` within ATT_CREDIT_S, not gone/done."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests._clock import NOW
 
-att = sidereus("attention")
+att = chouette("attention")
 
 
 def row(last_ago, state="unknown"):

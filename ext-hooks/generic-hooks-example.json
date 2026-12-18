@@ -1,5 +1,5 @@
 {
-  "description": "sidereus (mailbox viewer) session telemetry - replace <PLATFORM> with one of the supported platform values, <PYTHON> with /usr/bin/python3 (macOS) or py -3 / a full python.exe path (Windows). UNVERIFIED per CLI: the Stop event name and whether {decision: block, reason} continues the turn (gemini_mail_stop.py = mail at turn end)",
+  "description": "chouette (mailbox viewer) session telemetry - replace <PLATFORM> with one of the supported platform values, <PYTHON> with /usr/bin/python3 (macOS) or py -3 / a full python.exe path (Windows). UNVERIFIED per CLI: the Stop event name and whether {decision: block, reason} continues the turn (gemini_mail_stop.py = mail at turn end)",
   "hooks": {
     "SessionStart": [
       { "hooks": [ { "type": "command", "command": "<PYTHON> <MAILBOX_CODE_DIR>/ext-hooks/ext_hook.py --platform <PLATFORM>", "timeout": 5 } ] }

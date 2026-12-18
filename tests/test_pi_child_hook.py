@@ -11,7 +11,7 @@ import types
 import unittest
 from unittest import mock
 
-import tests._load  # noqa: F401  (sets SIDEREUS_HOOK_NO_PID before the hook runs)
+import tests._load  # noqa: F401  (sets CHOUETTE_HOOK_NO_PID before the hook runs)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "ext-hooks", "pi-extension.ts")
@@ -26,7 +26,7 @@ _spec2.loader.exec_module(harness)
 
 SCRIPTS = ("ext-hooks/ext_hook.py", "ext-hooks/pi_wake.py", "hooks/pl_mark.py", "hooks/pl_flow.py",
            "hooks/invite_notice.py", "hooks/pipelines_brief.py")
-ENV_KEYS = ("SIDEREUS_PARENT_SID", "SIDEREUS_PARENT_PLAT", "SIDEREUS_CHILD_AGENT")
+ENV_KEYS = ("CHOUETTE_PARENT_SID", "CHOUETTE_PARENT_PLAT", "CHOUETTE_CHILD_AGENT")
 
 # Every spawned script logs its name, stdin and the three window env values; pi_wake exits at once.
 # ⚠One atomic file per record (tmp + os.replace) in the PI_TEST_LOG dir: hooks are spawned fire-and-forget, and
@@ -53,7 +53,7 @@ const handlers = {};
 mod.default({ on: (n, f) => { handlers[n] = f; }, sendUserMessage: () => {} });
 const ctx = { cwd: "/tmp/proj", sessionManager: { getSessionId: () => "sess-0001" },
               isIdle: () => true, hasPendingMessages: () => false };
-const K = ["SIDEREUS_PARENT_SID", "SIDEREUS_PARENT_PLAT", "SIDEREUS_CHILD_AGENT"];
+const K = ["CHOUETTE_PARENT_SID", "CHOUETTE_PARENT_PLAT", "CHOUETTE_CHILD_AGENT"];
 const snaps = [];
 const snap = () => snaps.push(Object.fromEntries(K.map((k) => [k, process.env[k] ?? null])));
 const recs = () => { try { return fs.readdirSync(log).filter((x) => x.endsWith(".json")); } catch { return []; } };
@@ -172,44 +172,44 @@ class PiChildExtension(unittest.TestCase):
 
     def test_R1_window_sets_own_sid_and_restores(self):
         snaps, calls = self.drive("parent", 7, wake=True)
-        self.assertEqual(snaps[0], {"SIDEREUS_PARENT_SID": "sess-0001", "SIDEREUS_PARENT_PLAT": "pi",
-                                    "SIDEREUS_CHILD_AGENT": "scout"})
+        self.assertEqual(snaps[0], {"CHOUETTE_PARENT_SID": "sess-0001", "CHOUETTE_PARENT_PLAT": "pi",
+                                    "CHOUETTE_CHILD_AGENT": "scout"})
         self.assertEqual(snaps[1], dict.fromkeys(ENV_KEYS))
         hooks = [c for c in calls if c["script"] == "ext_hook.py"]
         self.assertTrue(any(c["stdin"]["hook_event_name"] == "PreToolUse" and c["stdin"].get("tool_name") == "read"
                             for c in hooks))   # an event sent inside the window
         for c in calls:   # the parent's own hooks never see its own sid as parent
-            self.assertIsNone(c["env"]["SIDEREUS_PARENT_SID"])
+            self.assertIsNone(c["env"]["CHOUETTE_PARENT_SID"])
             self.assertNotIn("agent_name", c["stdin"])
         self.assertNotIn("SECRET", json.dumps(calls))
         self.assertIn("pi_wake.py", [c["script"] for c in calls])
 
     def test_R1_preset_parent_reaches_own_hooks_not_window_sid(self):
-        snaps, calls = self.drive("parent", 7, env={"SIDEREUS_PARENT_SID": "outer-1"})
-        outer = {"SIDEREUS_PARENT_SID": "outer-1", "SIDEREUS_PARENT_PLAT": None, "SIDEREUS_CHILD_AGENT": None}
+        snaps, calls = self.drive("parent", 7, env={"CHOUETTE_PARENT_SID": "outer-1"})
+        outer = {"CHOUETTE_PARENT_SID": "outer-1", "CHOUETTE_PARENT_PLAT": None, "CHOUETTE_CHILD_AGENT": None}
         self.assertEqual(snaps, [outer, outer])   # parented pi: window stays shut, children keep the outer parent
         self.assertTrue(calls)
         for c in calls:
-            self.assertEqual(c["env"]["SIDEREUS_PARENT_SID"], "outer-1")
+            self.assertEqual(c["env"]["CHOUETTE_PARENT_SID"], "outer-1")
 
     def test_R1_R4_claude_parented_pi_leaves_env_untouched(self):
         snaps, calls = self.drive("parent", 7, env={"CLAUDE_CODE_SESSION_ID": "claude-1"})
         self.assertEqual(snaps, [dict.fromkeys(ENV_KEYS)] * 2)   # never own sid: subagents stay under the Claude row
         self.assertTrue(calls)
         for c in calls:
-            self.assertIsNone(c["env"]["SIDEREUS_PARENT_SID"])
+            self.assertIsNone(c["env"]["CHOUETTE_PARENT_SID"])
 
     def test_R3_overlapping_calls_refcount_and_shared_name(self):
         snaps, _ = self.drive("overlap", 0)
-        self.assertEqual(snaps[0]["SIDEREUS_CHILD_AGENT"], "scout")   # tasks[] all one name
-        self.assertIsNone(snaps[1]["SIDEREUS_CHILD_AGENT"])           # chain[] mixed names: no label
-        self.assertEqual(snaps[2]["SIDEREUS_PARENT_SID"], "sess-0001")  # one call still open
+        self.assertEqual(snaps[0]["CHOUETTE_CHILD_AGENT"], "scout")   # tasks[] all one name
+        self.assertIsNone(snaps[1]["CHOUETTE_CHILD_AGENT"])           # chain[] mixed names: no label
+        self.assertEqual(snaps[2]["CHOUETTE_PARENT_SID"], "sess-0001")  # one call still open
         self.assertEqual(snaps[3], dict.fromkeys(ENV_KEYS))
 
     def test_R1_R3_child_sends_agent_name_from_prompt_file(self):
         prompt = os.path.join(self.d, "pi-subagent-x", "prompt-scout.md")
-        _, calls = self.drive("child", 5, env={"SIDEREUS_PARENT_SID": "parent-1", "SIDEREUS_PARENT_PLAT": "pi",
-                                               "SIDEREUS_CHILD_AGENT": "other"},
+        _, calls = self.drive("child", 5, env={"CHOUETTE_PARENT_SID": "parent-1", "CHOUETTE_PARENT_PLAT": "pi",
+                                               "CHOUETTE_CHILD_AGENT": "other"},
                               extra=["--mode", "json", "-p", "--no-session", "--append-system-prompt", prompt,
                                      "Task: SECRET TASK prompt-evil.md"])
         scripts = [c["script"] for c in calls]
@@ -220,13 +220,13 @@ class PiChildExtension(unittest.TestCase):
                          ["PreToolUse", "SessionEnd", "SessionStart", "Stop"])
         for c in calls:
             self.assertEqual(c["stdin"].get("agent_name"), "scout")
-            self.assertEqual(c["env"]["SIDEREUS_PARENT_SID"], "parent-1")
+            self.assertEqual(c["env"]["CHOUETTE_PARENT_SID"], "parent-1")
         self.assertNotIn("SECRET", json.dumps(calls))
         self.assertNotIn("evil", json.dumps(calls))
 
     def test_R3_child_env_name_fallback_sanitized(self):
-        _, calls = self.drive("child", 5, env={"SIDEREUS_PARENT_SID": "parent-1", "SIDEREUS_PARENT_PLAT": "pi",
-                                               "SIDEREUS_CHILD_AGENT": "my agent!"},
+        _, calls = self.drive("child", 5, env={"CHOUETTE_PARENT_SID": "parent-1", "CHOUETTE_PARENT_PLAT": "pi",
+                                               "CHOUETTE_CHILD_AGENT": "my agent!"},
                               extra=["--append-system-prompt", "/tmp/notes.md"])
         self.assertTrue(calls)
         for c in calls:
@@ -240,10 +240,10 @@ class PiChildExtension(unittest.TestCase):
         self.assertIn("invite_notice.py", scripts)
         for c in calls:
             self.assertNotIn("agent_name", c["stdin"])
-            self.assertIsNone(c["env"]["SIDEREUS_PARENT_SID"])
+            self.assertIsNone(c["env"]["CHOUETTE_PARENT_SID"])
 
     def test_R4_parent_sid_without_pi_plat_is_not_a_child(self):
-        _, calls = self.drive("child", 7, wake=True, env={"SIDEREUS_PARENT_SID": "claude-1"},
+        _, calls = self.drive("child", 7, wake=True, env={"CHOUETTE_PARENT_SID": "claude-1"},
                               extra=["--append-system-prompt", os.path.join(self.d, "prompt-scout.md")])
         self.assertIn("pi_wake.py", [c["script"] for c in calls])
         for c in calls:

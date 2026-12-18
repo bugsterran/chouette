@@ -11,7 +11,7 @@ Settings › «Preferences» and `config.local.json` cover most needs without co
 | Tier | What | How |
 |---|---|---|
 | Bug reports | Welcome | An issue with steps to reproduce, and a check that the bug does not involve conversation text on the page (metadata only). |
-| Extension PRs | Accepted | Structure language plug-ins (`sidereus/structure_lang_*.py` via `lang_register`) · CLI adapters (platform readers like `sidereus/plat_codex.py`) · pipeline templates (`.claude/pipelines/*.json`). |
+| Extension PRs | Accepted | Structure language plug-ins (`chouette/structure_lang_*.py` via `lang_register`) · CLI adapters (platform readers like `chouette/plat_codex.py`) · pipeline templates (`.claude/pipelines/*.json`). |
 | Core PRs | Not accepted | Server, UI, state shape. **Fork** for these. |
 
 Why: extensions plug into shared formats, so forks stay compatible with each other.
@@ -50,14 +50,14 @@ bash tests/run.sh              # unit tests only
 - ⚠Windows: `scripts/check.sh` calls `/usr/bin/python3` only, so it fails in Git Bash. Run the same gates as the Windows CI job (Git Bash, Python 3.9 if you can):
 
 ```sh
-for f in chat_server.py sidereus/*.py hooks/*.py mcp/*.py; do py -m py_compile "$f"; done
+for f in chat_server.py chouette/*.py hooks/*.py mcp/*.py; do py -m py_compile "$f"; done
 for f in web/*.js web/js/*.js; do node --check "$f"; done
 PYTHON=py bash tests/run.sh
 ```
 
 ## Keep these if you want the metadata-only guarantee
 
-- Never put conversation text or tool inputs on the page or in an MCP answer — paths, session ids, models, states, counts and times only. The one exception is the click-to-open work log (`sidereus/work.py`).
+- Never put conversation text or tool inputs on the page or in an MCP answer — paths, session ids, models, states, counts and times only. The one exception is the click-to-open work log (`chouette/work.py`).
 - Loopback only; keep the Host/Origin guard on every POST. `esc()` anything put into `innerHTML`.
 - No git writes, no CLI control (pty, send-keys, spawn/kill). Git calls go through `git_argv`.
 - Standard library only; it must run offline.

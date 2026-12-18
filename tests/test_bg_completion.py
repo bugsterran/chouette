@@ -7,14 +7,14 @@ import time
 import unittest
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-bt = sidereus("bgtasks")
+bt = chouette("bgtasks")
 
 
 def _freeze(case):
     """Freeze every module the completion path reads `now` from; files get NOW-relative mtimes."""
-    fz = _clock.frozen(bt, sidereus("bgtasks_parse"), sidereus("agents"), sidereus("file_owner"))
+    fz = _clock.frozen(bt, chouette("bgtasks_parse"), chouette("agents"), chouette("file_owner"))
     fz.__enter__()
     case.addCleanup(fz.__exit__, None, None, None)
 
@@ -37,7 +37,7 @@ class BgCompletion(unittest.TestCase):
         bt.boot_time = lambda: 0
         self.lines = []
         _freeze(self)
-        sidereus("bgtasks_parse")._bg_said.clear()
+        chouette("bgtasks_parse")._bg_said.clear()
         bt._bg_sent.clear()
 
     def tearDown(self):
@@ -58,7 +58,7 @@ class BgCompletion(unittest.TestCase):
             f.write(json.dumps({"type": "attachment", "attachment": {"type": "hook_success"}}) + "\n")
         t = _clock.NOW - quiet_s
         os.utime(base + ".jsonl", (t, t))
-        sidereus("agents")._AGENT_META.pop(os.path.join(self.dir, "sess"), None)
+        chouette("agents")._AGENT_META.pop(os.path.join(self.dir, "sess"), None)
 
     def add(self, *recs):
         with open(self.fp, "a", encoding="utf-8") as f:
@@ -295,7 +295,7 @@ class BgCompletion(unittest.TestCase):
 
     def test_queued_message_to_running_agent_is_not_a_completion(self):
         # ⚠«Message queued» to a running agent must not land in the bell's «N개 완료» card
-        fin = sidereus("bgtasks_parse")._bg_finished
+        fin = chouette("bgtasks_parse")._bg_finished
         fin.pop(self.fp, None)
         self.agent("q1", "QT1", self.RUNNING_TOOL)
         self.launch("QT1")
@@ -316,7 +316,7 @@ class BgCompletion(unittest.TestCase):
 
     def test_subs_newer_sees_log_growth(self):
         # the sessions() parse cache re-reads on this even with `_bg_open` empty (the 11111111 sub=[] cause)
-        ag = sidereus("agents")
+        ag = chouette("agents")
         self.agent("b2", "U2", self.ENDED, quiet_s=100)
         sd = os.path.join(self.dir, "sess")
         self.assertFalse(ag._subs_newer(sd, _clock.NOW - 50))
@@ -374,7 +374,7 @@ class LiveSiblingsConflict(unittest.TestCase):
     """Two live sibling subagents, rows built by the real `_running_bg` → `_bg_show` path, fire the conflict rule."""
 
     def setUp(self):
-        self.fo = sidereus("file_owner")
+        self.fo = chouette("file_owner")
         self.tmp = tempfile.mkdtemp()
         self.proj = os.path.join(self.tmp, "projects")
         self.repo = os.path.join(self.tmp, "repo")
@@ -415,9 +415,9 @@ class LiveSiblingsConflict(unittest.TestCase):
                 f.write(json.dumps({"type": "assistant", "timestamp": _ts(-30), "cwd": self.repo, "message": {
                     "stop_reason": "tool_use", "content": [
                         {"type": "tool_use", "name": "Edit", "id": "e", "input": {"file_path": pa}}]}}) + "\n")
-        sidereus("agents")._AGENT_META.pop(self.sd, None)
+        chouette("agents")._AGENT_META.pop(self.sd, None)
         subs, _, _ = bt._running_bg(self.fp)
-        rows = [{"sid": "s1", "state": "tool", "sub": sidereus("agents")._bg_show(subs, now, False)}]
+        rows = [{"sid": "s1", "state": "tool", "sub": chouette("agents")._bg_show(subs, now, False)}]
         self.assertEqual(sorted(s["aid"] for s in rows[0]["sub"]), ["x1", "x2"])
         cf = self.fo.conflicts(rows, now)
         self.assertEqual(len(cf), 1)

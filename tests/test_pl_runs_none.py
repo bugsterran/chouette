@@ -5,9 +5,9 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-R = sidereus("pl_runs")
+R = chouette("pl_runs")
 SID = "abcd1234-0000"
 
 

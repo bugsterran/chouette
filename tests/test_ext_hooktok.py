@@ -7,12 +7,12 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")   # owner of _hooktok / EXT_HOOKTOK_FILE
-te = sidereus("timeline_ext")
-gm = sidereus("plat_gemini")
+ext = chouette("ext")
+st = chouette("ext_store")   # owner of _hooktok / EXT_HOOKTOK_FILE
+te = chouette("timeline_ext")
+gm = chouette("plat_gemini")
 
 SID = "c0ffee00-1111-2222-3333-444455556666"
 SECRET = "SECRET-CURSOR-TEXT"

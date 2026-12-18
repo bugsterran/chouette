@@ -1,4 +1,4 @@
-"""sidereus/sec_runtime.py (Harness runtime patch card): R2 stale, R3 none + cmd on any bad file, R4 fix keys, atomic
+"""chouette/sec_runtime.py (Harness runtime patch card): R2 stale, R3 none + cmd on any bad file, R4 fix keys, atomic
 0644 write; scripts/arch_checks.py `_rt_write`. Temp dirs only — no live files, clock or network."""
 import copy
 import importlib.util
@@ -10,11 +10,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import ROOT, load, sidereus
+from tests._load import ROOT, load, chouette
 
 load()
-SRT = sidereus("sec_runtime")
-AV = sidereus("arch_verify")
+SRT = chouette("sec_runtime")
+AV = chouette("arch_verify")
 NOW = 1_800_000_000.0
 D = 86400
 
@@ -90,7 +90,7 @@ class Shape(unittest.TestCase):
 
 class ViewWrite(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-rt-")
+        self.d = tempfile.mkdtemp(prefix="chouette-rt-")
         self.addCleanup(shutil.rmtree, self.d, True)
         self.fp = os.path.join(self.d, SRT.DEPS_FILE)
 
@@ -128,7 +128,7 @@ class RunnerWrite(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("arch_checks_cli_rt", os.path.join(ROOT, "scripts", "arch_checks.py"))
         self.cli = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.cli)
-        self.d = tempfile.mkdtemp(prefix="sidereus-rt-")
+        self.d = tempfile.mkdtemp(prefix="chouette-rt-")
         self.addCleanup(shutil.rmtree, self.d, True)
         p = mock.patch.object(AV, "ARCH_DIR", self.d)
         p.start()
@@ -153,7 +153,7 @@ class RunnerWrite(unittest.TestCase):
                 rich.append({"offline": False, "items": []})
                 return []
         rich = []
-        with mock.patch.object(self.cli, "SIDEREUS_ROOT", os.path.realpath(self.d)), \
+        with mock.patch.object(self.cli, "CHOUETTE_ROOT", os.path.realpath(self.d)), \
                 mock.patch.object(self.cli, "_load_deps", lambda: Deps):
             self.assertEqual(self.cli._deps(self.d, True, True, rich), [])
         self.assertEqual((seen, rich), ([["--dev", "--offline"]], [{"offline": False, "items": []}]))
@@ -161,9 +161,9 @@ class RunnerWrite(unittest.TestCase):
 
 class Demo(unittest.TestCase):
     def test_demo_runtime_card(self):
-        DT = sidereus("demo_tools")
+        DT = chouette("demo_tools")
         a = NOW
-        b = SRT.shape(DT._demo_runtime(a), a, root="/Users/demo/src/sidereus")
+        b = SRT.shape(DT._demo_runtime(a), a, root="/Users/demo/src/chouette")
         self.assertEqual((b["state"], b["age_d"], b["stale"]), ("behind", 9, True))
         lv = {x["path"]: (x["level"], x["patch"]["level"], x["newest"]["behind_n"], x["fix"]) for x in b["items"]}
         self.assertEqual(lv, {"/opt/homebrew/opt/node@22/bin/node": ("warn", "warn", 2, "brew-node"),

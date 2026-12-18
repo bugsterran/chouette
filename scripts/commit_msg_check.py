@@ -2,7 +2,7 @@
 """commit-msg hook body: refuse GitHub closing keywords («Closes #N») outside a release commit.
 
 A closing keyword in a dev commit closes the issue as soon as the commit lands on the default
-branch, and a Sidereus to-do number written as «#64» points at an unrelated GitHub issue.
+branch, and a Chouette to-do number written as «#64» points at an unrelated GitHub issue.
 Only the release commit (it stages CHANGELOG.md) may carry «Closes #N».
 """
 import re
@@ -11,7 +11,7 @@ import sys
 
 # GitHub closing keywords, optional colon, optional owner/repo before #N (case-insensitive).
 CLOSE_RE = re.compile(r"\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\b:?\s+([\w.-]+/[\w.-]+)?#\d+", re.I)
-HINT = 'use Refs #N; a Sidereus to-do number is not an issue — write "to-do 64" without #'
+HINT = 'use Refs #N; a Chouette to-do number is not an issue — write "to-do 64" without #'
 
 
 SCISSORS = "# ------------------------ >8 ------------------------"

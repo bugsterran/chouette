@@ -10,16 +10,16 @@ from unittest import mock
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-live = sidereus("live")
-lp = sidereus("live_probe")
-la = sidereus("live_agents")
-sessions = sidereus("sessions")
-notes = sidereus("notes")
+live = chouette("live")
+lp = chouette("live_probe")
+la = chouette("live_agents")
+sessions = chouette("sessions")
+notes = chouette("notes")
 
-CWD = "/nonexistent-sidereus/repo"
+CWD = "/nonexistent-chouette/repo"
 JOB = "db7d334e-0000-4000-8000-000000000001"
 OLD = "34647730-0000-4000-8000-000000000002"
 SIB = "adb32f2e-0000-4000-8000-000000000003"

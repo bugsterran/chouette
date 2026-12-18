@@ -1,4 +1,4 @@
-"""Default viewer id follows the UI language (X-Sidereus-Lang from postJSON); an explicit viewer_me is never changed;
+"""Default viewer id follows the UI language (X-Chouette-Lang from postJSON); an explicit viewer_me is never changed;
 both default spellings count as mine so a language switch keeps earlier posts mine."""
 import http.client
 import io
@@ -11,22 +11,22 @@ import unittest
 from unittest import mock
 
 from tests._i18n_js import i18n_switch
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_routes_post import HOST, _Rfile, cs
 from tests.test_state_first_load import StateWiring
 from tests._node import node_e
 
-cfg = sidereus("config")
-RP = sidereus("routes_post")
-RC = sidereus("room_check")
-st = sidereus("state")
+cfg = chouette("config")
+RP = chouette("routes_post")
+RC = chouette("room_check")
+st = chouette("state")
 
 
 def say(body, lang=None):
     raw = json.dumps(body).encode("utf-8")
     hdr = "Host: %s\r\nOrigin: http://%s\r\nContent-Type: application/json\r\nContent-Length: %d\r\n" % (HOST, HOST, len(raw))
     if lang is not None:
-        hdr += "X-Sidereus-Lang: %s\r\n" % lang
+        hdr += "X-Chouette-Lang: %s\r\n" % lang
     h = cs.Handler.__new__(cs.Handler)
     h.headers = http.client.parse_headers(io.BytesIO((hdr + "\r\n").encode("latin-1")))
     h.rfile, h.wfile = _Rfile(raw), io.BytesIO()
@@ -58,7 +58,7 @@ class PureRules(unittest.TestCase):
 
 class DmTarget(unittest.TestCase):
     def test_both_default_spellings_are_the_viewer(self):
-        bus = sidereus("bus")
+        bus = chouette("bus")
         with mock.patch.object(bus, "_load", lambda n, d: {"s1": "alice", "s2": "user"}):
             for to in ("사용자", "user"):
                 self.assertEqual(bus.dm_target_error(to, "사용자"), "Sender and recipient are the same", to)
@@ -68,10 +68,10 @@ class DmTarget(unittest.TestCase):
 
 class SayAuthor(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-vme-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-vme-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.busf = os.path.join(self.tmp, "bus.jsonl")
-        for obj, k, v in ((sidereus("bus"), "BUS", self.busf), (RP, "ROOM_DEFAULT", "home"),
+        for obj, k, v in ((chouette("bus"), "BUS", self.busf), (RP, "ROOM_DEFAULT", "home"),
                           (RC, "_room_known", lambda r: r == "r1")):
             p = mock.patch.object(obj, k, v)
             p.start()

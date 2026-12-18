@@ -1,9 +1,9 @@
 """_allowed_cwds keeps one row per cwd but unions the repos of every row in that cwd (repos are per session)."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-wk = sidereus("work")
+wk = chouette("work")
 
 
 class AllowReposUnion(unittest.TestCase):

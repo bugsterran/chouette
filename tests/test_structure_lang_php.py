@@ -1,13 +1,13 @@
-"""PHP plug-in (sidereus/structure_lang_php.py): masking, treemap cells, test/skip paths and pathological input
+"""PHP plug-in (chouette/structure_lang_php.py): masking, treemap cells, test/skip paths and pathological input
 through the treemap entry — synthetic sources only."""
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-P = sidereus("structure_lang_php")
-PL = sidereus("structure_plug")
-SL = sidereus("structure_lang")
+P = chouette("structure_lang_php")
+PL = chouette("structure_plug")
+SL = chouette("structure_lang")
 
 CTL = (r'''<?php
 namespace App\Http\Controllers;

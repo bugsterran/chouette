@@ -2,12 +2,12 @@
 import os
 import unittest
 
-from tests._load import ROOT, load, sidereus
+from tests._load import ROOT, load, chouette
 
 load()
-OC = sidereus("pl_outcome")
-VG = sidereus("verdict_guide")
-DT = sidereus("demo_tools")
+OC = chouette("pl_outcome")
+VG = chouette("verdict_guide")
+DT = chouette("demo_tools")
 
 
 def oc(broke=0, runs=5, cur=(0, 10), prev=(0, 10)):
@@ -28,7 +28,7 @@ def rf(fix, prev, broke=0, runs=5, lb=((0, 10), (0, 10))):
 class Verdict(unittest.TestCase):
     def test_reexport_identity(self):
         # pl_outcome_counts owns the counts body; pl_outcome re-exports the same objects (callers use the old names)
-        OCC = sidereus("pl_outcome_counts")
+        OCC = chouette("pl_outcome_counts")
         for n in ("counts", "verdict", "sentences", "lb_rise_pp", "OC_SENT", "OC_VERDICT", "_int", "_title", "_tok", "_bud_tok"):
             self.assertIs(getattr(OC, n), getattr(OCC, n), n)
 

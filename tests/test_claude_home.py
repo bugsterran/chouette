@@ -1,4 +1,4 @@
-"""Claude Code config root follows CLAUDE_CONFIG_DIR (else ~/.claude) for every sidereus reader."""
+"""Claude Code config root follows CLAUDE_CONFIG_DIR (else ~/.claude) for every chouette reader."""
 import json
 import os
 import subprocess
@@ -6,9 +6,9 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-cfg = sidereus("config")
+cfg = chouette("config")
 
 
 class ClaudeHomeTest(unittest.TestCase):
@@ -26,11 +26,11 @@ class ClaudeHomeTest(unittest.TestCase):
     def test_readers_follow_env(self):
         # Fresh interpreter: the path constants are computed at import, so only a new process sees the env.
         with tempfile.TemporaryDirectory() as td, tempfile.TemporaryDirectory() as data:
-            env = dict(os.environ, CLAUDE_CONFIG_DIR=td, MAILBOX_DIR=data, SIDEREUS_HOOK_NO_PID="1",
+            env = dict(os.environ, CLAUDE_CONFIG_DIR=td, MAILBOX_DIR=data, CHOUETTE_HOOK_NO_PID="1",
                        CODEX_HOME=os.path.join(os.devnull, "no-codex-home"))
             with open(os.path.join(data, "config.local.json"), "w", encoding="utf-8") as f:
                 f.write("{}\n")
-            code = ("import json, sidereus.transcript as t, sidereus.ctxsrc as c, sidereus.burn_scan as b, sidereus.quota_local as ql;"
+            code = ("import json, chouette.transcript as t, chouette.ctxsrc as c, chouette.burn_scan as b, chouette.quota_local as ql;"
                     "print(json.dumps([t.CLAUDE_PROJECTS, c.CLAUDE_DIR, c.CLAUDE_JSON, b.CLAUDE_SETTINGS,"
                     " ql.CLAUDE_CONF, ql.OMC_CACHE]))")
             out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True,

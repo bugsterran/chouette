@@ -2,7 +2,7 @@
 """Install-specific settings for the mailbox tools (identity, default room, paths).
 
 Lookup: $MAILBOX_CONFIG -> $MAILBOX_DIR/config.local.json -> ~/.mailbox-mcp/config.local.json
-(the first one that is *set* wins). config.local.json is not shipped; `sidereus start` creates it from config.example.json.
+(the first one that is *set* wins). config.local.json is not shipped; `chouette start` creates it from config.example.json.
 Precedence for callers: env var > config file > DEFAULTS.
 Paths: data (bus, cursors, presence, logs, config.local.json) live in data_dir() = $MAILBOX_DIR or
 ~/.mailbox-mcp; code (other scripts, imports) lives in CODE_DIR = this file's folder. They may differ.
@@ -30,23 +30,23 @@ DEFAULTS = {
     "readcheck_peer": "",
     "saver_view_path": "~/.claude/hooks/.saver-view.json",
     "hook_session_patterns": [],
-    "launchd_label_prefix": "io.sidereus",   # launchd labels are "<prefix>.viewer" etc.
+    "launchd_label_prefix": "io.chouette",   # launchd labels are "<prefix>.viewer" etc.
     # Full-label overrides per job ("" = "<prefix>.<name>"). ⚠Keys must be listed here: _merge drops unknown ones.
     "launchd_labels": {"viewer": "", "watch": "", "databackup": ""},
-    "quota_probe": False,   # paid Haiku call while the usage API 429s (env SIDEREUS_QUOTA_PROBE overrides)
-    "quota_lookup": True,   # read the OAuth token from the keychain for the quota API (env SIDEREUS_QUOTA_LOOKUP overrides)
+    "quota_probe": False,   # paid Haiku call while the usage API 429s (env CHOUETTE_QUOTA_PROBE overrides)
+    "quota_lookup": True,   # read the OAuth token from the keychain for the quota API (env CHOUETTE_QUOTA_LOOKUP overrides)
     "keep_awake": True,     # hold caffeinate while sessions work
-    # Whole minutes before unread mail on an unwatched session is flagged (sidereus/mail_idle.py; floored at 1).
+    # Whole minutes before unread mail on an unwatched session is flagged (chouette/mail_idle.py; floored at 1).
     # ⚠Int on purpose: _merge drops a float like 7.5 for an int default, and mail_idle.MI_MIN_DEFAULT must match this.
     "mail_idle_min": 10,
-    # «Preferences» (sidereus/prefs.py validates; the viewer applies them after a restart).
+    # «Preferences» (chouette/prefs.py validates; the viewer applies them after a restart).
     "saver_hook_dir": "~/.claude/hooks",   # folder of .saver-force.json / .saver-goal.json
     "compact_history": [],                 # [["YYYY-MM-DD", int|null], ...]; [] = current setting only
-    "port": 8799,                          # viewer port; env SIDEREUS_PORT > this > 8799 (resolve with port())
+    "port": 8799,                          # viewer port; env CHOUETTE_PORT > this > 8799 (resolve with port())
 }
 DEFAULT_PORT = 8799
 _PAIR_LISTS = ("compact_history",)   # lists of [str, int|null] rows, not strings
-# ⚠Top-level keys whose shape sidereus/prefs.py owns (nested dicts / lists of objects): passed through raw, unvalidated,
+# ⚠Top-level keys whose shape chouette/prefs.py owns (nested dicts / lists of objects): passed through raw, unvalidated,
 # with no «unknown key» warning. Must equal prefs.PREFS_OWN_PANE (tests/test_prefs_mailwatch.py asserts it).
 # ⚠Dropping them hides saved values from prefs.effective() (CFG) — features toggles were silently ignored that way.
 _PREFS_OWN = ("features", "pipeline_apply", "mailbox_watch", "claude_roots")
@@ -55,9 +55,9 @@ CODE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def asset_dir(code=CODE_DIR):
-    """Folder holding web/, docs/, hooks/, mcp/: `code` itself in a clone, else `code/sidereus/_bundle` (pipx/uv install).
+    """Folder holding web/, docs/, hooks/, mcp/: `code` itself in a clone, else `code/chouette/_bundle` (pipx/uv install).
     ⚠Clone first — a clone must resolve exactly as before, even if a stale _bundle sits next to it."""
-    return code if os.path.isdir(os.path.join(code, "web")) else os.path.join(code, "sidereus", "_bundle")
+    return code if os.path.isdir(os.path.join(code, "web")) else os.path.join(code, "chouette", "_bundle")
 
 _cache = None
 _warned = set()
@@ -76,7 +76,7 @@ def data_dir():
 
 
 def instance_id(d=None):
-    """Short id of a data dir. The viewer sends it as `X-Sidereus-Instance` so `sidereus start` can tell its own viewer from another."""
+    """Short id of a data dir. The viewer sends it as `X-Chouette-Instance` so `chouette start` can tell its own viewer from another."""
     import hashlib
     real = os.path.normcase(os.path.realpath(os.path.expanduser(d or data_dir())))
     return hashlib.sha256(real.encode("utf-8")).hexdigest()[:16]
@@ -97,7 +97,7 @@ def _merge(base, over, where=""):
             continue                      # "_comment" style keys in the example file
         if k not in base:
             if not where and k in _PREFS_OWN:
-                out[k] = copy.deepcopy(v)   # validated by sidereus/prefs.py (effective/saved), not here
+                out[k] = copy.deepcopy(v)   # validated by chouette/prefs.py (effective/saved), not here
                 continue
             _warn_once(f"unknown:{where}{k}", f"unknown key '{where}{k}' ignored")
             continue
@@ -143,7 +143,7 @@ def load(reload=False):
     except FileNotFoundError:
         # --demo never creates or reads the config, so a missing file is expected there — stay silent.
         if "--demo" not in sys.argv:
-            _warn_once("missing", f"{path} not found — using defaults (`python3 -m sidereus start` creates it)")
+            _warn_once("missing", f"{path} not found — using defaults (`python3 -m chouette start` creates it)")
         data, FILE_OK = {}, False
     except Exception as e:
         _warn_once("broken", f"{path} unreadable ({type(e).__name__}: {e}) — using defaults")
@@ -170,8 +170,8 @@ def valid_port(v):
 
 
 def port():
-    """Viewer port: env SIDEREUS_PORT > config `port` > 8799. ⚠The single source for every client and the server."""
-    raw = (os.environ.get("SIDEREUS_PORT") or "").strip()
+    """Viewer port: env CHOUETTE_PORT > config `port` > 8799. ⚠The single source for every client and the server."""
+    raw = (os.environ.get("CHOUETTE_PORT") or "").strip()
     if raw.isdigit() and valid_port(int(raw)):
         return int(raw)
     return valid_port(get("port")) or DEFAULT_PORT

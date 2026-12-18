@@ -1,8 +1,8 @@
 // ★«Recently ended sessions» (2026-09-27): ended sessions of the last 7 days in the sessions drawer, for `claude --resume` from a terminal.
-//   Collapsed by default (sidereus.sesrec '1' = open); GET /api/sessions/recent runs on expand only, never on the poll.
+//   Collapsed by default (chouette.sesrec '1' = open); GET /api/sessions/recent runs on expand only, never on the poll.
 //   ⚠Metadata only — name, branch, model, times; the command is built here from cwd + sid (sid checked hex/hyphen).
 let SREC = {open: false, rows: null, at: 0, err: false, q: '', busy: false};
-try{ SREC.open = UIS.getItem('sidereus.sesrec') === '1'; }catch(e){ softErr('sesrec-read', e); }
+try{ SREC.open = UIS.getItem('chouette.sesrec') === '1'; }catch(e){ softErr('sesrec-read', e); }
 const srecCC = r => (r.plat || 'cc') === 'cc';   // external CLI rows (merged from the session list) have no `claude --resume`
 function srecCmd(r){ return (r && (r.plat || 'cc') === 'cc') ? resumeCmd(r.cwd, r.sid, r.acctDir) : ''; }   // quoting lives in 40b resumeCmd
 function srecHead(){
@@ -61,7 +61,7 @@ function srecLoad(){
 }
 function srecToggle(){
   SREC.open = !SREC.open;
-  try{ UIS.setItem('sidereus.sesrec', SREC.open ? '1' : '0'); }catch(e){ softErr('sesrec-write', e); }
+  try{ UIS.setItem('chouette.sesrec', SREC.open ? '1' : '0'); }catch(e){ softErr('sesrec-write', e); }
   if(SREC.open){ SREC.err = false; srecLoad(); }
   srecPaint();
 }

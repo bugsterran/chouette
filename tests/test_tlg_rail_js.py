@@ -106,14 +106,14 @@ class TlgRail(unittest.TestCase):
         self.assertIn('data-tlgrf data-ck="/r/a" data-p="src/x.js"', run("R.h = tlgRailBody();")["h"])
 
     def test_r4_prefs(self):
-        r = run("R.on = tlgRailOn; R.w = tlgRailW;", {"sidereus.tlgit": "1", "sidereus.tlgw": "420", "sidereus.tlgUntr": "1"})
+        r = run("R.on = tlgRailOn; R.w = tlgRailW;", {"chouette.tlgit": "1", "chouette.tlgw": "420", "chouette.tlgUntr": "1"})
         self.assertEqual((r["on"], r["w"]), (True, 280))
-        r = run("R.on = tlgRailOn; R.w = tlgRailW;", {"sidereus.tlgRail": "0", "sidereus.tlgRailW": "350"})
+        r = run("R.on = tlgRailOn; R.w = tlgRailW;", {"chouette.tlgRail": "0", "chouette.tlgRailW": "350"})
         self.assertEqual((r["on"], r["w"]), (False, 350))
-        self.assertEqual(run("R.w = tlgRailW;", {"sidereus.tlgRailW": "9999"})["w"], 280)
+        self.assertEqual(run("R.w = tlgRailW;", {"chouette.tlgRailW": "9999"})["w"], 280)
         r = run("tlgRailClose(); R.a = Object.assign({}, R.saved); tlgRailTab(); R.b = Object.assign({}, R.saved);"
                 "tlgRailFit = false; R.saved = {}; tlgRailTab(); R.ov = tlgRailOv; R.c = R.saved; tlgRailTab(); R.ov2 = tlgRailOv;")
-        self.assertEqual((r["a"], r["b"]), ({"sidereus.tlgRail": "0"}, {"sidereus.tlgRail": "1"}))
+        self.assertEqual((r["a"], r["b"]), ({"chouette.tlgRail": "0"}, {"chouette.tlgRail": "1"}))
         self.assertEqual((r["ov"], r["c"], r["ov2"]), (True, {}, False))   # overlay state is never saved
 
     def test_two_repos_same_path_named_by_repo(self):
@@ -152,10 +152,10 @@ class TlgRail(unittest.TestCase):
         self.assertNotIn('data-k="S|/r/a"', r["h2"])                   # no edited file: the group is gone
 
     def test_fold_group_and_all(self):
-        r = run("tlgRailFoldSet(['S|/r/a'], true); R.s1 = R.saved['sidereus.tlgRailFold']; R.h = tlgRailBody();"
+        r = run("tlgRailFoldSet(['S|/r/a'], true); R.s1 = R.saved['chouette.tlgRailFold']; R.h = tlgRailBody();"
                 "tlgRailFoldSet(tlgRailSess().map(s => s.key), true); R.all = tlgRailAllFolded();"
                 "tlgRailFoldSet(tlgRailSess().map(s => s.key), false); R.none = tlgRailFold.length;",
-                {"sidereus.tlgRailFold": "[\"S|/r/c\", 3]"})
+                {"chouette.tlgRailFold": "[\"S|/r/c\", 3]"})
         self.assertEqual(r["s1"], '["S|/r/c","S|/r/a"]')                # stored pref kept, non-strings dropped
         self.assertIn('data-k="S|/r/a" aria-expanded="false"', r["h"])
         self.assertNotIn("src/x.js", r["h"])                            # folded group hides its rows

@@ -3,11 +3,11 @@ import os
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tr = sidereus("transcript")
-tsc = sidereus("timeline_scan")
-pm = sidereus("perm_marks")
+tr = chouette("transcript")
+tsc = chouette("timeline_scan")
+pm = chouette("perm_marks")
 
 # calendar.timegm of the same UTC wall times, computed by hand (independent of the code under test)
 CASES = [("2026-01-15T12:00:00.000Z", 1768478400.0), ("2026-07-15T12:00:00.000Z", 1784116800.0)]

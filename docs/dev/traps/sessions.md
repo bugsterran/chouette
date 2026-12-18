@@ -36,9 +36,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `term._orphan_spawner`: a live `daemon run` with `--json-path` under the host's account dir (`--resume <acct>/projects/…`) and `--spawned-by` cwd equal to the job cwd (av cwd, else slug) supplies the pid; the claude/iTerm/tty checks still follow. `tests/test_term.py`.
   - ⚠The daemon's `--spawned-by` is whoever started the daemon, not this job — never drop the account and cwd match; two daemons naming different pids stay «Background».
 
-- ⚠**Session to-do list — store in DATA_DIR, not the repo** (2026-11-01; `sidereus/todo.py`, 40c-sessions-todo.js).
+- ⚠**Session to-do list — store in DATA_DIR, not the repo** (2026-11-01; `chouette/todo.py`, 40c-sessions-todo.js).
   - Cause: a repo file (`.claude/todo.md`) needed a permission prompt per write and a byte-exact writer in the viewer.
-  - ⇒ Sessions record items via the sidereus MCP tool (POST `/api/todo/agent`) into DATA_DIR/todo/<sha1(repo)[:16]>.json; an old todo.md is imported once when no v2 file exists, then never read again (editing it changes nothing).
+  - ⇒ Sessions record items via the chouette MCP tool (POST `/api/todo/agent`) into DATA_DIR/todo/<sha1(repo)[:16]>.json; an old todo.md is imported once when no v2 file exists, then never read again (editing it changes nothing).
   - ⚠`/api/todo/agent` refuses any Origin header (browsers always send one, the MCP none); `/add`·`/set` keep the viewer-Origin check — the two guards are opposite, never unify them (`routes_post._p_todo`).
   - ⚠`start` demotes the same sid's other `~` to open: one item in progress per session. In progress is never inferred from session state.
   - ⚠Person add/set no longer back up to `tool-trash/`: the store is Chouette-owned, not a user file — do not restore the backup. An unreadable/oversized todo.md at first look is memoed as nothing-to-import until restart.
@@ -50,25 +50,25 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: the first scan cannot tell «finished while down» from «old completion in the 20MB window» — ★announcing all of them flooded 48 stale cards, so all were dropped.
   - ⇒ The per-fp scan clock is saved to `bg-alive.json` (≤ every 30 s, forced when a card is due); seeding announces only line times after it (unknown fp: newest saved time), within 24 h, ≤ 20 per process, skipped if the card tail has that `tid` or an `agent` card of that `aid` at/after `done_at`.
   - ⚠Never decide with `at=0` (no line time) and never when the file is missing/corrupt/future-stamped — that is the old 60 s grace, silent.
-- ⚠**`plmark/<sid>.none.json` is never merged into `<sid>.json`** (2026-10-21; `sidereus/pl_runs.py` `pl_none`). `<sid>.json` is the main-agent stage marker (`plm_of`) and `[pl-]` clears it; a declaration stored there would vanish or light a stage. ⇒ Separate file, read only by `pl_none` (cat allow-list, 4 KB cap). Test: `tests/test_pl_runs_none.py`.
+- ⚠**`plmark/<sid>.none.json` is never merged into `<sid>.json`** (2026-10-21; `chouette/pl_runs.py` `pl_none`). `<sid>.json` is the main-agent stage marker (`plm_of`) and `[pl-]` clears it; a declaration stored there would vanish or light a stage. ⇒ Separate file, read only by `pl_none` (cat allow-list, 4 KB cap). Test: `tests/test_pl_runs_none.py`.
 - ⚠**Fold-all must clear the session list's HTML cache** (2026-10-13). Toggling one `<details>` group changes the DOM but not `box._sh`, the cached HTML string the list compares before redrawing. «Expand all» right after closing one group then renders identical HTML and the redraw is skipped. ⇒ `wfFoldAll` clears `box._sh` before redrawing (40b-sessions-list.js). Test: `test_sess_wf_fold_all_js.py`.
-- **A background shell running over 2 h vanished from the session** (2026-10-15; `sidereus/bgtasks.py` `_bg_expire`).
+- **A background shell running over 2 h vanished from the session** (2026-10-15; `chouette/bgtasks.py` `_bg_expire`).
   - Cause: the RUN_STALE_S (7200 s) age expiry dropped every non-watcher row; a 5 h dev server (pid alive, no notice) showed `bgs: []`.
   - ⇒ `bg` rows are exempt like `task`; they close on their `<tool-use-id>` notice, an error receipt, session death or ✕. `sub` rows keep the 2 h backstop.
   - ⚠Never measure a shell's liveness by age. Test: `tests/test_bg_monitor.py` `BgExpiry`.
-- **A subagent's approval prompt never showed** (2026-10-14; `hooks/perm_mark.py`, `sidereus/perm_marks.py` `_sub_badge`).
+- **A subagent's approval prompt never showed** (2026-10-14; `hooks/perm_mark.py`, `chouette/perm_marks.py` `_sub_badge`).
   - Cause: one marker per sid with no agent id, compared with main-transcript activity; the main turn kept writing, `ask` rows were skipped, and a main AskUserQuestion notification overwrote the sub's marker.
   - ⇒ An event with `agent_id` writes `permwait/<sid>.<aid>.json`; any live row state shows «subagent waiting for approval» while it is newer than that sub's own activity (`sub[].idle` / `wf[].agents[].end`).
   - ⚠Never clear a sub badge via `_answered` (OTel decisions are session-wide; auto-approved tools emit them too). A main marker with `tool` "AskUserQuestion" is never a sub wait.
   - ⇒ Exception, attributable decisions only (`_sub_decided`): ★an approved long sub Bash kept the badge 186 s after the decision. A decision clears it only when it is the session's sole open prompt, the decision is newer and names the same tool, and no other writer (main, other sub, wf agent) is newer than marker+1 s. A tool-less main marker within 15 s is the Notification duplicate of the same prompt.
   - ⚠Recurrence (2026-10-14 15:15): ★the parent's own 90 s Bash made `tool_busy` mark the cwd busy (probe is per process cwd), so the sub's pending Bash read as «approved and running»; ★a sub log is flushed ~0.1 s after its line timestamps (185 logs, median 0.102 s) and landed 52 ms after the marker. ⇒ `_sub_badge` skips the shell check while the parent row is `tool`/Bash and allows `_SUB_FLUSH_S` = 1 s. `tests/test_perm_mark_sub.py`.
   - ⚠A sibling sub's Bash in the same cwd hid it the same way. ★Tool shells carry no agent id (`ps -E` shows the command only) and an approved Bash writes nothing until its result (1,352 sub Bash calls >30 s: only hook lines in between), so the probe can neither be attributed nor dropped. ⇒ `_sole_shell_owner`: a live shell clears the badge only when no parent Bash, other sub with `now` Bash or running workflow agent could own it; otherwise the badge stays (fail toward the badge).
-- **`claude agents` keeps the pre-/clear sid; pair by the hook's pid record** (2026-10-12; `hooks/invite_notice.py` `record_clear`, `sidereus/sess_clear.py`).
+- **`claude agents` keeps the pre-/clear sid; pair by the hook's pid record** (2026-10-12; `hooks/invite_notice.py` `record_clear`, `chouette/sess_clear.py`).
   - Cause: after /clear the process lists its old sid while transcripts move to a new one, so the two look like separate sessions.
   - ⇒ SessionStart writes `sesspid/<claude pid>` = sid; on `source` "clear" it appends `{at, pid, old, new}` to `clears.jsonl`; `clear_links()`/`clear_of(sid)` read it; timeline row `clr`.
   - ⚠Pid = hook parent, or its parent when that is a shell. Never pair by cwd (several sessions share one); rows without a record get no `clr` key.
   - ⚠The selfcheck cwd-staleness fallback (`sessions_health._cleared_in_cwd`, for clears before the hook existed) silences every unconfirmed row in that cwd — broad on purpose; narrow it if a real dead session ever hides behind it.
-- **A shared-history profile is an account but not a scan root** (2026-10-12; `sidereus/claude_roots.py`).
+- **A shared-history profile is an account but not a scan root** (2026-10-12; `chouette/claude_roots.py`).
   - Cause: a profile whose `projects/` symlinks to another root's writes transcripts there, so the file path cannot say which account ran a session; scanning it again would double every row.
   - ⇒ `roots()` drops it (projects realpath already seen); `accounts()` keeps it; `acct_of(sid, fp)` reads the SessionStart record `ACCT_DIR/<sid>` (one line = config dir) and falls back to `root_of(fp)`.
   - ⚠Never dedupe `accounts()` by projects realpath, and never add a shared profile to `roots()`/`projects_dirs()`.
@@ -110,11 +110,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ hook `_is_prompt` and `scripts/build_plugin.py` matcher accept `permission_prompt|elicitation_dialog`.
   - ⚠Each account's `settings.json` Notification matcher must include `elicitation_dialog` too, or the hook never runs.
 - **An account without the perm_mark hook fell back silently** (A6, `sessions_health`). Cause: no check that each signed-in account's settings run the hook.
-  - ⇒ `sessions_health` warns once per account label whose Notification hooks lack `perm_mark.py` and whose `enabledPlugins` has no enabled `sidereus@…` plugin (the plugin ships the hook; names only, never values).
-- Session-id truncation on screen and in MCP is one function: `_sid8` (sidereus/ident.py:14) · JS `sid8()` (00-core.js:92) (strips session-/rollout- prefixes, leaves uuids as-is). ⚠Never write `sid.slice(0,8)`/`sid[:8]` in a new place — gemini/codex filename ids get cut wrong.
+  - ⇒ `sessions_health` warns once per account label whose Notification hooks lack `perm_mark.py` and whose `enabledPlugins` has no enabled `chouette@…` plugin (the plugin ships the hook; names only, never values).
+- Session-id truncation on screen and in MCP is one function: `_sid8` (chouette/ident.py:14) · JS `sid8()` (00-core.js:92) (strips session-/rollout- prefixes, leaves uuids as-is). ⚠Never write `sid.slice(0,8)`/`sid[:8]` in a new place — gemini/codex filename ids get cut wrong.
 - ★**An external CLI's «cut off» pid is the CLI, not the shell** (2026-09-24). The hook's `os.getppid()` is a short-lived `sh -c`, so it went «cut off» at once ⇒ `ext_hook.cli_pid` walks up past shell/python. ⚠`ps lstart` follows the locale — hook and server both use `LC_ALL=C`, or the pid-reuse check declares a live session dead.
 - ★**External CLI rows (Gemini · Codex) open only by `(plat, sid)`** (2026-09-24; clicking Gemini showed Claude's work log). Cause: row click → `openSession(cwd)` → `/api/session/work?cwd=` → the newest Claude transcript in the same folder.
-  - ⇒ tid `ext:<plat>|<sid>` → `/api/ext/work` (`sidereus/ext.py ext_work`) → hook-metadata panel (`extBody`). `extTid`/`extTidOf` (35b-worklog-view.js) route row click, attention list, branch tab and popup boot through it. Events: a ring of the last 20 per session (`EXT_EV_N`, event name · tool name · time only).
+  - ⇒ tid `ext:<plat>|<sid>` → `/api/ext/work` (`chouette/ext.py ext_work`) → hook-metadata panel (`extBody`). `extTid`/`extTidOf` (35b-worklog-view.js) route row click, attention list, branch tab and popup boot through it. Events: a ring of the last 20 per session (`EXT_EV_N`, event name · tool name · time only).
   - ⚠Do not revive the cwd lookup for external rows · «Copy resume command» only when `plat==='cc'` · diff is labelled «Folder diff». Test `tests/test_ext_work.py`.
 - ★**AskUserQuestion on a sibling line showed as «tool»**. Cause: parallel tool_use blocks of one message (same id) are split across lines and only the latest line was read. ⇒ `parse._pending_ask_sibling` — an unanswered Ask/ExitPlanMode on a same-id line. `tests/test_ask_state.py`.
   - Same cause when the tail ends with a tool_result of another id (parallel Bash, unrelated call): shape went `result` and «Awaiting answer» cleared. ⇒ `_scan_tail` hands the newest assistant message id to `_ask_pending` for a user-line `result` shape; an open ask emits shape `tool`. ⚠Do not key on the newest line alone.
@@ -264,22 +264,22 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
     not a receipt. **Check the marker separating receipt from result every time.**
   - ★Live check (2026-09-08): both rows gone after restart. Attribution split too — the third (executed) had 2 notices and
     the existing path closed it; **the two blocked ones had 0 notices** and the existing path would never close them.
-- ⚠**«To terminal» for Orca** (2026-10-08, `sidereus/term.py` `_focus_orca`; unverified live — Orca not installed here).
+- ⚠**«To terminal» for Orca** (2026-10-08, `chouette/term.py` `_focus_orca`; unverified live — Orca not installed here).
   - The `ORCA_TERMINAL_HANDLE` is runtime-scoped: stale after an Orca restart. ⇒ a failed `terminal switch` falls back to `open -b com.stablyai.orca` (how `app`, hint `handle`).
   - The CLI exists only after Orca › Settings › General › Orca CLI; Linux names it `orca-ide`. launchd's PATH lacks Homebrew/`~/.local/bin` ⇒ `_orca_cli` searches them explicitly.
   - ⚠Never call `orca terminal list`/`show` — their output carries a `preview` of terminal content (rule 1). The handle stays server-side; `row.term` never carries it.
-- ⚠**«To terminal» failures looked like a permission problem** (2026-10-12; viewer.err «terminal tab lookup failed (TimeoutExpired)» at load 9–62, `sidereus/term.py`).
+- ⚠**«To terminal» failures looked like a permission problem** (2026-10-12; viewer.err «terminal tab lookup failed (TimeoutExpired)» at load 9–62, `chouette/term.py`).
   - Cause: `_probe` dropped a cache entry at TTL *before* re-probing, so one `ps -E` timeout + 30 s fail cache = term None; and every 400 / osascript timeout reached the page as how `error` = «no permission».
   - ⇒ A failed re-probe keeps the old entry (a pid's tty never changes; gone only when ps answers without it). A click on a row with no term re-resolves once (`_resolve`, forced probe). Missing row / bad tty = 200 how `notfound`; osascript timeout = how `timeout`; the page shows the permission text only for `-1743`.
   - ⇒ Every failed jump but `off` goes to viewer.err as `term-jump-<how>` with a running count (`tests/test_term.py`).
   - ⚠Do not return 400 from term focus again — `postJSON` throws and the body's `how` was read as a permission failure.
 - ★**A queued `SendMessage` result is not a completion** (2026-10-05: 3 running agents listed in the bell's «17 done»). «Message queued for delivery …» to a running agent closed the SendMessage row with `done=True`. ⇒ In `_bg_on_result`, a resume row whose result is not `_RESUME_OK_RE` closes with `done=False`; the agent's own row stays until its notice (`test_queued_message_to_running_agent_is_not_a_completion`). ⚠Never count a SendMessage tool_result as an end — only `<task-notification>` is one.
-- ⚠**Extra Claude roots (accounts) share slugs** (`sidereus/claude_roots.py`). The same cwd can have transcripts in two roots; one slug dir per root.
+- ⚠**Extra Claude roots (accounts) share slugs** (`chouette/claude_roots.py`). The same cwd can have transcripts in two roots; one slug dir per root.
   - ⇒ cwd/sid lookups (`live._newest_slug`, `live_probe._sid_transcript`, `cards._recent_transcripts` revival, `work._slug_files`) take the **newest mtime across roots**; a `/clear` successor is looked for in the **claimed file's own root**.
   - ⇒ The work/history path guard is `work._under_projects`: realpath strictly under one `projects_dirs()` entry. ⚠Never widen it to the root dir (`settings.json`, credentials sit there).
   - Team files and the window-learning cap come from the transcript's own root (`agents_wf.team_info`, `live_win._root_hist`). Rows get `acct`/`acctDir` only for a non-primary root — single-root output is unchanged.
 - ★**A run that reports via `SubagentHandback` ends on a `tool_result`, not on text** (2026-10-05: 90 of 94 timeline rows «cut off without a report»). `_agent_ended` treated any trailing tool record as still working. ⇒ Ended when the last tool_result is a non-error answer to a `SubagentHandback` tool_use (`tests/test_agent_ended_handback.py`). ⚠Do not widen this to other tools — a pending or failed handback is still running.
-- **An idle session showed «think» after auto-compact** (`sidereus/parse.py` `_scan_tail`).
+- **An idle session showed «think» after auto-compact** (`chouette/parse.py` `_scan_tail`).
   - Cause: the compact summary is a `user` line (`isCompactSummary`, string content); as the newest user line it mapped to shape `result` = think, and its text could become the task label.
   - ⇒ `_scan_tail` skips `isCompactSummary` lines for shape and task; the turn markers and assistant line before the boundary decide (`tests/test_compact_state.py`). `act_at` still counts it.
   - ⚠Never let the summary text reach `task` — it is conversation content (Rule 1).
@@ -303,7 +303,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `wtClose(key)` sets `WPCH = null` only when `WPCH.k === key`.
   - ⚠Closing another tab must leave the chooser open. Test: `tests/test_close_resets_child_js.py`.
 
-- ⚠**Whole-file diff: the change arrows need a sticky header** (2026-10-13). «▾ Show the whole file» in the unified view adds ▲▼ (`dfNav`, 30-diff.js) that scroll the next/previous run of +/- rows to a third of `.dbody`. Without `.dfh.dfhs{position:sticky}` the arrows scroll away with the file. ⇒ The step is read from the scroll position each click (no stored index), so a manual scroll is respected; ends wrap. Only one `.dfx` keeps `margin-left:auto` (`.dwnv ~ .dfx`), or the buttons spread across the row. Commit history above the diff folds to one line (`dfHistOpen`, ui pref `sidereus.dfhist`, folded by default). Test: `test_diff_change_nav_js.py`.
+- ⚠**Whole-file diff: the change arrows need a sticky header** (2026-10-13). «▾ Show the whole file» in the unified view adds ▲▼ (`dfNav`, 30-diff.js) that scroll the next/previous run of +/- rows to a third of `.dbody`. Without `.dfh.dfhs{position:sticky}` the arrows scroll away with the file. ⇒ The step is read from the scroll position each click (no stored index), so a manual scroll is respected; ends wrap. Only one `.dfx` keeps `margin-left:auto` (`.dwnv ~ .dfx`), or the buttons spread across the row. Commit history above the diff folds to one line (`dfHistOpen`, ui pref `chouette.dfhist`, folded by default). Test: `test_diff_change_nav_js.py`.
 - ★**Diff window counted files from the cut patch** (412 KB commit cut at 220000 B: «6 files» vs `git show --stat` 30; this repo's 111babd: patch 7 vs 29 files, +2603/−2264).
   - ⇒ `git_diff` sends `numstat` (`--numstat -z -M`, cap `STAT_FILES_MAX`) + `numstatN`; `dfFiles` (30-diff.js) takes counts from it and marks files past the cut «patch cut», the cut-through one «patch partial».
   - ⚠Key is `numstat`, not `files` — `files` means the rail view (`test_git_rail`). Branches commit detail uses `-M` too; a rename's patch needs both `:(literal)old` and `:(literal)new`, or git shows an added file.
@@ -344,7 +344,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Account chip `.sacb` read «myacc…» at every width** — `flex:0 9 auto` shrank it 9x before `.sp`/`.sb`; a cut prefix cannot tell accounts that share one apart.
   ⇒ `acctChip` shows `acctShort` (shortest prefix of 4+ chars unique among `acctList()` labels) with `acctTip` as its title; rule is `flex:0 0 auto`. Measured «myac» 36/36, «defa» 31/31 px, neighbours uncut at 900/1100/1440. Test `tests/test_acct_band_js.py`.
   ⚠Do not shorten `acctLabel` — it is the account filter key.
-- **«To-do» import times come from the v1 ledger, else the todo.md mtime** (`sidereus/todo.py` `_import_locked`).
+- **«To-do» import times come from the v1 ledger, else the todo.md mtime** (`chouette/todo.py` `_import_locked`).
   ⇒ v1 keys are text + occurrence number; done-only v1 entries no longer in the file are kept so «By day» keeps them. Test `test_r3_import_copies_items_and_v1_times`.
 - **Identity-row chips shifted with name length and wrapped one by one** (single ↻ or «To-do n» alone on line 2).
   ⇒ `sessIdRow` emits lead `.sxl` + groups `.sxid`/`.sxus`/`.sxwk`/`.sxac` in `.sxgs`; `sessFit` sets box-wide `--sxlead`/`--sxidw` (≤45%)/`--sxusw`/`--sxwkw`, then drop levels `.sxd1..3` (size · cost · model); past level 3 whole groups wrap under the name. `.sx2`/`.sq`/`.stree` indent by `--sxlead`. Tests `tests/test_sess_row_groups_js.py`.
@@ -448,7 +448,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ### pi room member showed the Claude logo
 - Cause: pi rows carried `mbox: ""`, so the room member id matched an older Claude row of the same folder (`rcPlat`, 92).
-- ⇒ pi rows take `ident.mbox_pi(cwd)` (`sidereus/ext.py`, `ext_presence.py`): `pi:<cwd>` or `<folder>-pi`, the id `gemini_mailbox_mcp.sh pi` logs in as and `pi_wake` waits on (`gemini_id`). Tests `tests/test_ident_mbox_pi.py` · `tests/test_ext_presence.py`.
+- ⇒ pi rows take `ident.mbox_pi(cwd)` (`chouette/ext.py`, `ext_presence.py`): `pi:<cwd>` or `<folder>-pi`, the id `gemini_mailbox_mcp.sh pi` logs in as and `pi_wake` waits on (`gemini_id`). Tests `tests/test_ident_mbox_pi.py` · `tests/test_ext_presence.py`.
 - ⚠Not `mbox_of`: `identity.json[cwd]` is the Claude id; the work-popup composer and run/red-check pickers sent to the Claude session.
 - ⚠Only an explicit `pi:<cwd>` entry may equal a Claude id (role takeover); then `rcPlat` (92) prefers a live row over an ended one. Test `tests/test_room_member_logo_js.py`.
 

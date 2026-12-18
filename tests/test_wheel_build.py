@@ -11,7 +11,7 @@ import unittest
 import zipfile
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = "/usr/bin/python3"
@@ -24,7 +24,7 @@ def _has_build_tools():
 
 
 def _setup_mod():
-    spec = importlib.util.spec_from_file_location("sidereus_setup_under_test", os.path.join(REPO, "setup.py"))
+    spec = importlib.util.spec_from_file_location("chouette_setup_under_test", os.path.join(REPO, "setup.py"))
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)   # setup() is guarded by __main__, so this only defines the lists
     return m
@@ -34,7 +34,7 @@ def _stage(dst):
     """Copy only what the build reads. ⚠Never build from the repo root: it holds live data next to the code."""
     s = _setup_mod()
     rels = ["setup.py", "pyproject.toml", "CHANGELOG.md"] + [m + ".py" for m in s.PY_MODULES]
-    rels += ["sidereus/" + f for f in sorted(os.listdir(os.path.join(REPO, "sidereus")))
+    rels += ["chouette/" + f for f in sorted(os.listdir(os.path.join(REPO, "chouette")))
              if f.endswith(".py") or f in s.PACKAGE_DATA]
     rels += s.bundle_files(REPO)
     for rel in rels:
@@ -45,7 +45,7 @@ def _stage(dst):
 
 PROBE = r"""
 import hashlib, json, os
-from sidereus import config, page
+from chouette import config, page
 print(json.dumps({"code": os.path.realpath(config.CODE_DIR), "asset": os.path.realpath(config.ASSET_DIR),
                   "clone": config.IS_CLONE, "page": hashlib.sha256(page.PAGE.encode("utf-8")).hexdigest()}))
 """
@@ -56,7 +56,7 @@ print(json.dumps({"code": os.path.realpath(config.CODE_DIR), "asset": os.path.re
 class WheelBuild(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp(prefix="sidereus-wheel-")
+        cls.tmp = tempfile.mkdtemp(prefix="chouette-wheel-")
         src, dist = os.path.join(cls.tmp, "src"), os.path.join(cls.tmp, "dist")
         _stage(src)
         r = subprocess.run([PY, "-m", "pip", "wheel", "--no-build-isolation", "--no-deps", "--no-index",
@@ -78,14 +78,14 @@ class WheelBuild(unittest.TestCase):
             names = z.namelist()
             ep = [n for n in names if n.endswith(".dist-info/entry_points.txt")]
             self.assertEqual(len(ep), 1)
-            self.assertIn("sidereus = sidereus_cli:main", z.read(ep[0]).decode("utf-8"))
+            self.assertIn("chouette = chouette_cli:main", z.read(ep[0]).decode("utf-8"))
         base = [os.path.basename(n) for n in names]
         self.assertFalse([n for n in base if n.endswith(".jsonl") or n in ("identity.json", "config.local.json")])
         self.assertFalse([n for n in names if "__pycache__" in n or ".bak" in n])
-        for want in ("chat_server.py", "sidereus_cli.py", "sidereus/stage_catalog.json",
-                     "sidereus/_bundle/web/index.html", "sidereus/_bundle/config.example.json",
-                     "sidereus/_bundle/mcp/sidereus_mcp.py", "sidereus/_bundle/docs/verdicts/dup.md", "sidereus/_bundle/plugin/hooks/hooks.json",
-                     "sidereus/_bundle/ext-hooks/ext_hook.py", "sidereus/_bundle/ext-hooks/copilot-hooks-example.json"):
+        for want in ("chat_server.py", "chouette_cli.py", "chouette/stage_catalog.json",
+                     "chouette/_bundle/web/index.html", "chouette/_bundle/config.example.json",
+                     "chouette/_bundle/mcp/chouette_mcp.py", "chouette/_bundle/docs/verdicts/dup.md", "chouette/_bundle/plugin/hooks/hooks.json",
+                     "chouette/_bundle/ext-hooks/ext_hook.py", "chouette/_bundle/ext-hooks/copilot-hooks-example.json"):
             self.assertIn(want, names)
 
     def test_installed_layout_resolves_bundle(self):
@@ -99,9 +99,9 @@ class WheelBuild(unittest.TestCase):
         got = json.loads(r.stdout.strip().splitlines()[-1])
         real = os.path.realpath(site)
         self.assertEqual(got["code"], real)
-        self.assertEqual(got["asset"], os.path.join(real, "sidereus", "_bundle"))
+        self.assertEqual(got["asset"], os.path.join(real, "chouette", "_bundle"))
         self.assertFalse(got["clone"])
-        clone = hashlib.sha256(sidereus("page").PAGE.encode("utf-8")).hexdigest()
+        clone = hashlib.sha256(chouette("page").PAGE.encode("utf-8")).hexdigest()
         self.assertEqual(got["page"], clone)
 
 
@@ -110,12 +110,12 @@ class BundleShipsExtHooks(unittest.TestCase):
     """«Connect» reads ASSET_DIR/ext-hooks; a bundle without it reports «no ext-hooks» on every pipx/uv install."""
 
     def test_templates_in_bundle_and_resolve(self):
-        hc = sidereus("hook_connect")
+        hc = chouette("hook_connect")
         rels = _setup_mod().bundle_files(REPO)
         want = ["ext-hooks/" + f for f in hc._TPL.values()] + ["ext-hooks/ext_hook.py"]
         self.assertEqual([w for w in want if w not in rels], [])
         self.assertFalse([r for r in rels if r.startswith("ext-hooks/") and ("__pycache__" in r or os.path.basename(r).startswith("."))])
-        tmp = tempfile.mkdtemp(prefix="sidereus-bundle-")
+        tmp = tempfile.mkdtemp(prefix="chouette-bundle-")
         self.addCleanup(shutil.rmtree, tmp, True)
         for rel in rels:
             t = os.path.join(tmp, rel)

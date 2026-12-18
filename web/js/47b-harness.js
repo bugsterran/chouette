@@ -1,6 +1,6 @@
 // «Harness» view of the pipeline tab (48-pipeline.js PLVIEW, project = PLS.proj): gate report + hook lifecycle lane + rule files + agent ↔ pipeline map.
 // ⚠Metadata only (GET /api/harness): names, paths, sizes, counts. File text only on a card click (/api/harness/file by opaque ref) into 81's code window.
-const HN = { data: {}, at: {}, busy: {}, vdAt: {}, days: 30, opening: '', exOpen: false, cp: '', tile: '', fold: {}, plat: lsGet('sidereus.hnplat', 'cc') || 'cc', flowOpen: lsGet('sidereus.hnflow', '1') !== '0', cfgOpen: (v => v === '1' ? true : v === '0' ? false : null)(lsGet('sidereus.hncfg', '')), cfgShown: false, go: null };   // go = incident target from a stage card's FAIL line (hnGo); opening = ref being fetched (double-click guard); exOpen survives repaints; plat = global choice
+const HN = { data: {}, at: {}, busy: {}, vdAt: {}, days: 30, opening: '', exOpen: false, cp: '', tile: '', fold: {}, plat: lsGet('chouette.hnplat', 'cc') || 'cc', flowOpen: lsGet('chouette.hnflow', '1') !== '0', cfgOpen: (v => v === '1' ? true : v === '0' ? false : null)(lsGet('chouette.hncfg', '')), cfgShown: false, go: null };   // go = incident target from a stage card's FAIL line (hnGo); opening = ref being fetched (double-click guard); exOpen survives repaints; plat = global choice
 // Cache key per platform + project (the same project looks different per CLI).
 function hnKey(proj){ return HN.plat + '\n' + proj; }
 // Server msgs that are English or Korean literals -> one Korean key, translated by T().
@@ -46,7 +46,7 @@ function hnBase(cmd){
   const t = String(cmd || '').trim().split(/\s+/).filter(Boolean), p = t.filter(x => /[\/.]/.test(x) && !/^-/.test(x)).pop() || t[0] || '';
   return p.replace(/^['"]|['"]$/g, '').split('/').pop() || '?';
 }
-// Check result (sidereus/harness_verdict.py): rows carry vd {lvl, why, vp, id}; the reason text is built here from codes.
+// Check result (chouette/harness_verdict.py): rows carry vd {lvl, why, vp, id}; the reason text is built here from codes.
 // Shown as T(x, 'verdict') — 'to check' alone is another Korean phrase.
 const HN_VDL = { bad: 'problems', check: 'to check' };
 // dup sources are scope keys (user · project-local · plugin …) — shown with HN_SCOPE labels.
@@ -274,7 +274,7 @@ function hnRepaint(poll){
   else if(hnTlOn()) tlPaint(poll === true);   // ⚠tlPaint holds a poll rebuild while focus/hover is inside .tvw
 }
 function hnSetPlat(p){
-  HN.plat = String(p || 'cc'); lsSet('sidereus.hnplat', HN.plat); HN.go = null;
+  HN.plat = String(p || 'cc'); lsSet('chouette.hnplat', HN.plat); HN.go = null;
   hnRepaint();
 }
 // Logo-only platform switch: the name lives in title/aria-label only (logos, never platform names, as visible text).
@@ -590,7 +590,7 @@ document.addEventListener('toggle', e => {
   if(!e.target.classList) return;
   if(e.target.classList.contains('hnex')) HN.exOpen = e.target.open;
   else if(e.target.classList.contains('hncfg')){ if(e.target.open === HN.cfgShown) return;   // ⚠the paint's own open fires toggle too: only a change is a choice
-    HN.cfgOpen = HN.cfgShown = e.target.open; lsSet('sidereus.hncfg', e.target.open ? '1' : '0'); }
-  else if(e.target.classList.contains('hnflow')){ HN.flowOpen = e.target.open; lsSet('sidereus.hnflow', e.target.open ? '1' : '0'); }
+    HN.cfgOpen = HN.cfgShown = e.target.open; lsSet('chouette.hncfg', e.target.open ? '1' : '0'); }
+  else if(e.target.classList.contains('hnflow')){ HN.flowOpen = e.target.open; lsSet('chouette.hnflow', e.target.open ? '1' : '0'); }
   else if(e.target.classList.contains('hnmore') && e.target.dataset) HN.fold[e.target.dataset.hnmore] = e.target.open;
 }, true);

@@ -6,7 +6,7 @@
   "stages": [
    {
     "title": "구현",
-    "agent": "sidereus-implementer",
+    "agent": "chouette-implementer",
     "gate": "scripts/check.sh --fast"
    },
    {
@@ -21,7 +21,7 @@
    "e": "pre",
    "tool": "Agent",
    "tag": "[pl:demo-flow/구현]",
-   "sub": "sidereus-implementer",
+   "sub": "chouette-implementer",
    "model": null,
    "bg": 0,
    "aid": "a01",
@@ -34,7 +34,7 @@
    "e": "post",
    "tool": "Agent",
    "tag": "[pl:demo-flow/구현]",
-   "sub": "sidereus-implementer",
+   "sub": "chouette-implementer",
    "model": null,
    "bg": 0,
    "aid": "a01",

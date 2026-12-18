@@ -5,10 +5,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ag = sidereus("agents")
+ag = chouette("agents")
 
 
 def _line(content):
@@ -22,7 +22,7 @@ class AgentCaches(unittest.TestCase):
         self.saved = (dict(ag._AGENT_LAST), dict(ag._AGENT_TOOLS), dict(ag._AGENT_FIN), ag._AGENT_LAST.cap)
         for d in (ag._AGENT_LAST, ag._AGENT_TOOLS, ag._AGENT_FIN):
             d.clear()
-        self.d = tempfile.mkdtemp(prefix="sidereus-agcache-")
+        self.d = tempfile.mkdtemp(prefix="chouette-agcache-")
         self.fps = []
         for i in range(self.N):
             fp = os.path.join(self.d, "agent-%d.jsonl" % i)

@@ -1,11 +1,11 @@
 // «Since your last visit» strip above the Watch canvas (48 plMainBody): runs finished, commits after a pass, sessions waiting, sessions ended.
 // ⚠Metadata only (rule 1): an item shows path · sid8 · pipeline name · stage title · verdict · hh:mm — never lab, agent labels, targ or why.
-// ⚠localStorage, not UIS (app-head.js keeps sidereus.visit out of the UIS migration): {seen, open:{since, at}} is per browser, shared by its tabs.
-const VISIT_KEY = 'sidereus.visit';
+// ⚠localStorage, not UIS (app-head.js keeps chouette.visit out of the UIS migration): {seen, open:{since, at}} is per browser, shared by its tabs.
+const VISIT_KEY = 'chouette.visit';
 const VISIT_GAP_S = 600, VISIT_SEEN_S = 30;   // away >= 10 min opens a window; `seen` is refreshed at most every 30 s while visible
-const VISIT_KEEP_S = 6 * 3600;   // = sidereus/pl_runs.py PLR_KEEP_S: older ended runs are gone from the rows (an un-ended one stays, rest: true)
-const VISIT_PAST_MAX = 5;        // = sidereus/pl_runs.py PLR_PAST_MAX: earlier runs per name, oldest dropped first
-const VISIT_RUNS_MAX = 6;        // = sidereus/pl_runs.py PLR_MODEL_MAX: runs per session row
+const VISIT_KEEP_S = 6 * 3600;   // = chouette/pl_runs.py PLR_KEEP_S: older ended runs are gone from the rows (an un-ended one stays, rest: true)
+const VISIT_PAST_MAX = 5;        // = chouette/pl_runs.py PLR_PAST_MAX: earlier runs per name, oldest dropped first
+const VISIT_RUNS_MAX = 6;        // = chouette/pl_runs.py PLR_MODEL_MAX: runs per session row
 let VISIT = { ready: false, away: false, w: 0, html: '', data: null, pop: null };
 // -> {seen, open, vd} | null when storage throws (the strip stays off). vd = the --demo visitDemo stamp already opened (or dismissed).
 function visitLoad(){
@@ -23,7 +23,7 @@ function visitSave(r){
 }
 // Run verdict: fail if any stage failed; pass only for a run that ended, was not stopped, and whose `cur` is the definition's last stage done|skip.
 // ⚠An archived (past) run with `stop` null was archived before the hook kept it: never pass, since _close_stale turns a stopped/idle cur stage into done.
-// ⚠Equals sidereus/state_v1.py verdict (GET /api/v1/state runs[].verdict); change both — vectors in tests/fixtures/verdict_vectors.json.
+// ⚠Equals chouette/state_v1.py verdict (GET /api/v1/state runs[].verdict); change both — vectors in tests/fixtures/verdict_vectors.json.
 function visitVerdict(S, end, stop, titles, cur, past){
   const v = Object.values(S || {}).filter(s => s && typeof s === 'object');
   if(v.some(s => s.o === 'fail')) return 'fail';

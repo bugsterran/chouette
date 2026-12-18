@@ -38,7 +38,7 @@ Copy `config.example.json`. Keys starting with `_` are comments. An unknown key 
 | `saver_view_path` | string | `"~/.claude/hooks/.saver-view.json"` | Snapshot written by an external saver hook (not shipped). Missing file: no saver chip or advice line. Optional `levels` (`[{lv, cap, rules}]`) and `how` (strings) fill Settings › «Saver mode» › «What each level does»; absent or malformed = fold hidden. |
 | `saver_hook_dir` | string | `"~/.claude/hooks"` | Folder of the saver hook's `.saver-force.json` and goal file. Absolute or `~`, no `..`. |
 | `hook_session_patterns` | string list | `[]` | Regexes for the working dirs of hook-spawned sessions; matches are hidden. |
-| `launchd_label_prefix` | string | `"io.sidereus"` | `--label viewer` prints `<prefix>.viewer`. Used by `ext-hooks/demo.sh` and the MCP down hint. The shipped plists do not read it. |
+| `launchd_label_prefix` | string | `"io.chouette"` | `--label viewer` prints `<prefix>.viewer`. Used by `ext-hooks/demo.sh` and the MCP down hint. The shipped plists do not read it. |
 | `launchd_labels` | object | `{"viewer": "", "watch": "", "databackup": ""}` | Full label per job. Non-empty overrides `<prefix>.<name>`. |
 | `quota_probe` | bool | `false` | While the quota lookup returns 429, send one paid Haiku call (`max_tokens 1`, about $0.00002; ~$0.02/month if 429 all month) every 120 s to read the credit ratio from headers. ⚠ Sends inference requests with the Claude Code sign-in token outside Claude Code; Anthropic's terms may restrict that for third-party tools — leave it off unless you accept the risk. |
 | `quota_lookup` | bool | `true` | `false`: never read the OAuth token from the keychain or call `api.anthropic.com`. The 5h/7d figures in the status bar go blank. ⚠ The lookup reuses the Claude Code sign-in token outside Claude Code (read-only usage call); Anthropic's terms may restrict use of subscription credentials by third-party tools. See [SECURITY.md](../SECURITY.md). |
@@ -55,9 +55,9 @@ Server-side keys apply after a viewer restart.
 
 ### Port
 
-Resolution: `--port N` (server only) > `SIDEREUS_PORT` > `port` > 8799. The server, `sidereus_cli.py`, the MCP server,
+Resolution: `--port N` (server only) > `CHOUETTE_PORT` > `port` > 8799. The server, `chouette_cli.py`, the MCP server,
 `hooks/file_peers_notice.py`, `ext-hooks/ext_hook.py` and the saver hook all resolve it the same way.
-`sidereus_cli.py start --port N` writes it to the config file. After a change, open a new tab at the new address.
+`chouette_cli.py start --port N` writes it to the config file. After a change, open a new tab at the new address.
 
 Saving «Port» in Settings can also move the port in `env.OTEL_EXPORTER_OTLP_ENDPOINT` of `~/.claude/settings.json`,
 in the same confirm, only while the value is `http://127.0.0.1:<port>` or `http://localhost:<port>`.
@@ -115,15 +115,15 @@ Two keys write Claude Code's `settings.json` (`src:"claude"`) — the default ac
 | `MAILBOX_ME` | `mailbox_core.py`, `monitor_stream.py`, `watch.sh`, `hooks/` | `self.ids[0]` | Identity of this session. |
 | `MAILBOX_ALIASES` | `mailbox_core.py` | `self.aliases` | Comma-separated "to me" addresses. |
 | `MAILBOX_SELF` | `mailbox_core.py`, `watch.sh` | `self.ids` | Comma-separated ids treated as my own posts. `watch.sh` sets it to `MAILBOX_ME` if unset. |
-| `MAILBOX_VIEWER_ME` | `sidereus/config.py` | `viewer_me` | Name on viewer posts. |
-| `MAILBOX_VIEWER_ROOM` | `sidereus/config.py` | `default_room` | Room the viewer opens. |
-| `SIDEREUS_PORT` | server, CLI, MCP, hooks | `port` | Viewer port. |
+| `MAILBOX_VIEWER_ME` | `chouette/config.py` | `viewer_me` | Name on viewer posts. |
+| `MAILBOX_VIEWER_ROOM` | `chouette/config.py` | `default_room` | Room the viewer opens. |
+| `CHOUETTE_PORT` | server, CLI, MCP, hooks | `port` | Viewer port. |
 | `CLAUDE_CONFIG_DIR` | server, MCP | `~/.claude` | Claude Code config root: transcripts, `settings.json`, skills/agents/plugins, and `.claude.json` inside it (unset: `~/.claude.json`). |
-| `SIDEREUS_LAUNCHD_LABEL` | `mcp/sidereus_mcp.py` | from config | Viewer job label in the MCP down hint. |
-| `SIDEREUS_QUOTA_PROBE` | `sidereus/quota.py` | `quota_probe` | `1` / `0`: paid quota probe on / off. |
-| `SIDEREUS_QUOTA_LOOKUP` | `sidereus/quota.py` | `quota_lookup` | `1` / `0`: allow / forbid the keychain read and quota API call. |
-| `MAILBOX_CARD_WAIT` | `sidereus/notes.py` | off | `1`: «Alerts» card when a session goes idle waiting for input. |
-| `MAILBOX_CARD_CTX` | `sidereus/notes.py` | off | `1`: «Alerts» card when context is nearly full. |
+| `CHOUETTE_LAUNCHD_LABEL` | `mcp/chouette_mcp.py` | from config | Viewer job label in the MCP down hint. |
+| `CHOUETTE_QUOTA_PROBE` | `chouette/quota.py` | `quota_probe` | `1` / `0`: paid quota probe on / off. |
+| `CHOUETTE_QUOTA_LOOKUP` | `chouette/quota.py` | `quota_lookup` | `1` / `0`: allow / forbid the keychain read and quota API call. |
+| `MAILBOX_CARD_WAIT` | `chouette/notes.py` | off | `1`: «Alerts» card when a session goes idle waiting for input. |
+| `MAILBOX_CARD_CTX` | `chouette/notes.py` | off | `1`: «Alerts» card when context is nearly full. |
 | `MAILBOX_NAG_S` | `monitor_stream.py` | `300` | Seconds unacknowledged before a reminder. |
 | `MAILBOX_NAG_EVERY_S` | `monitor_stream.py` | `600` | Seconds between reminders. |
 | `MAILBOX_NAG_MAX_TIMES` | `monitor_stream.py` | `2` | Reminders per message. |
@@ -133,7 +133,7 @@ Two keys write Claude Code's `settings.json` (`src:"claude"`) — the default ac
 | `MAILBOX_BODY_CAP` | `monitor_stream.py` | `3000` | Characters of a body printed. |
 | `MAILBOX_SKIP_QUIET_S` | `monitor_stream.py` | `1800` | Warn if nothing was delivered for this long. |
 | `MAILBOX_MCP_SRC` | `backup.sh` | `~/projects/mailbox-mcp` | Mailbox MCP server checkout included in code backups. |
-| `SIDEREUS_EVIDENCE` | `scripts/check.sh` | `$MAILBOX_DIR/evidence.jsonl` | Gate-run record file (one JSON line per run, counts only; last 200 kept past 400). |
+| `CHOUETTE_EVIDENCE` | `scripts/check.sh` | `$MAILBOX_DIR/evidence.jsonl` | Gate-run record file (one JSON line per run, counts only; last 200 kept past 400). |
 
 - ⚠ The launchd watch daemon starts without `MAILBOX_ME`; its identity comes from `self.*`. An empty or wrong `self.ids` drops or misattributes mail.
 - ⚠ `self.ids[0]` (or `MAILBOX_ME`) names the cursor file `stream-<id>.cursor`. Changing it starts a new cursor.
@@ -154,7 +154,7 @@ Viewer:
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>io.sidereus.viewer</string>
+  <key>Label</key><string>io.chouette.viewer</string>
   <key>ProgramArguments</key>
   <array>
     <string>/usr/bin/python3</string>
@@ -175,24 +175,24 @@ The other two jobs use the same skeleton with these changes:
 
 | Job | Label | ProgramArguments | Schedule | Logs |
 |---|---|---|---|---|
-| Watch | `io.sidereus.watch` | `/bin/bash <CODE_DIR>/watch_loop.sh` | `RunAtLoad`, `KeepAlive`, `ThrottleInterval 10` | `<DATA_DIR>/watch.log`, `watch.err` |
-| Data backup | `io.sidereus.databackup` | `/bin/bash <CODE_DIR>/backup-data.sh` | `StartCalendarInterval` Hour 9 Minute 5, `RunAtLoad`; no `KeepAlive` | `<DATA_DIR>/backup/data/backup-data.log` (both) |
+| Watch | `io.chouette.watch` | `/bin/bash <CODE_DIR>/watch_loop.sh` | `RunAtLoad`, `KeepAlive`, `ThrottleInterval 10` | `<DATA_DIR>/watch.log`, `watch.err` |
+| Data backup | `io.chouette.databackup` | `/bin/bash <CODE_DIR>/backup-data.sh` | `StartCalendarInterval` Hour 9 Minute 5, `RunAtLoad`; no `KeepAlive` | `<DATA_DIR>/backup/data/backup-data.log` (both) |
 
 - `watch_loop.sh` restarts `watch_bus.py`, which exits on each new message by design.
 - ⚠ `KeepAlive` on the backup job would rerun it forever. A missed 09:05 run happens on wake.
 - Create `<DATA_DIR>/backup/data` before loading the backup job.
 
 ```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.sidereus.viewer.plist   # load
-launchctl kickstart -k gui/$(id -u)/io.sidereus.viewer                             # restart
-launchctl bootout gui/$(id -u)/io.sidereus.viewer                                  # unload
-rm ~/Library/LaunchAgents/io.sidereus.viewer.plist   # also delete it, or stop/status still see a service
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist   # load
+launchctl kickstart -k gui/$(id -u)/io.chouette.viewer                             # restart
+launchctl bootout gui/$(id -u)/io.chouette.viewer                                  # unload
+rm ~/Library/LaunchAgents/io.chouette.viewer.plist   # also delete it, or stop/status still see a service
 ```
 
-Windows (unverified): `--install-service` creates the logon task `Sidereus` (`schtasks /Create /SC ONLOGON`, runs
+Windows (unverified): `--install-service` creates the logon task `Chouette` (`schtasks /Create /SC ONLOGON`, runs
 `pythonw.exe chat_server.py --no-open`). It is not restarted if it dies. Creating it may need an Administrator prompt;
-on `Access is denied`, rerun from «Run as administrator». Restart: `schtasks /End /TN Sidereus` then
-`schtasks /Run /TN Sidereus`. Remove: `/End`, then `schtasks /Delete /TN Sidereus /F`.
+on `Access is denied`, rerun from «Run as administrator». Restart: `schtasks /End /TN Chouette` then
+`schtasks /Run /TN Chouette`. Remove: `/End`, then `schtasks /Delete /TN Chouette /F`.
 
 ## Backups
 

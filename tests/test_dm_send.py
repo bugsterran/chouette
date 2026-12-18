@@ -4,9 +4,9 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
-bus = sidereus("bus")
+bus = chouette("bus")
 
 
 class DmSend(unittest.TestCase):

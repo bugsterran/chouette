@@ -1,6 +1,6 @@
 #!/bin/bash
 # ask-gemini "task" — run Gemini CLI once, read-only, as a sub-agent of the calling Claude session.
-# The Sidereus hooks (ext_hook.py) inherit SIDEREUS_PARENT_SID, so the run shows under that session in Sidereus.
+# The Chouette hooks (ext_hook.py) inherit CHOUETTE_PARENT_SID, so the run shows under that session in Chouette.
 # ⚠Read-only: `--approval-mode plan` (built-in plan policy: read/search tools only; writes and shell are denied
 #   in headless mode). Exits with gemini's own code.
 # ★2026-09-24 a run went silent for 8+ min after one google_web_search, process alive, caller got no signal.
@@ -14,7 +14,7 @@ if [ $# -eq 0 ]; then
   echo "usage: ask-gemini \"task\"" >&2
   exit 2
 fi
-export SIDEREUS_PARENT_SID="${SIDEREUS_PARENT_SID:-${CLAUDE_CODE_SESSION_ID:-}}"
+export CHOUETTE_PARENT_SID="${CHOUETTE_PARENT_SID:-${CLAUDE_CODE_SESSION_ID:-}}"
 HARD="${ASK_GEMINI_TIMEOUT:-600}"
 STALL="${ASK_GEMINI_STALL:-180}"
 SID="$(uuidgen | tr 'A-Z' 'a-z')" || exit 1

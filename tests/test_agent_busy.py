@@ -6,10 +6,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ag = sidereus("agents")
+ag = chouette("agents")
 
 
 def _rec(kind, content):
@@ -22,7 +22,7 @@ RES = _rec("user", [{"type": "tool_result", "tool_use_id": "toolu_b1", "content"
 
 class AgentBusy(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-busy-")
+        self.d = tempfile.mkdtemp(prefix="chouette-busy-")
         self.addCleanup(shutil.rmtree, self.d, True)
         saved = dict(ag._AGENT_LAST)
         ag._AGENT_LAST.clear()

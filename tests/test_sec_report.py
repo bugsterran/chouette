@@ -1,4 +1,4 @@
-"""sidereus/sec_report.py: Markdown content, metadata-only, prune and read guards — tmp dirs only."""
+"""chouette/sec_report.py: Markdown content, metadata-only, prune and read guards — tmp dirs only."""
 import importlib
 import os
 import shutil
@@ -8,7 +8,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-SR = importlib.import_module("sidereus.sec_report")
+SR = importlib.import_module("chouette.sec_report")
 
 SECRET, DESC, MSG = "AKIAPLANTEDSECRET0001", "model wrote this sentence", "tool said something private"
 AT = 1760000000.0

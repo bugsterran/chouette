@@ -6,10 +6,10 @@ failure-event lookup are patched so no live file is read.
 """
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-demo = sidereus("demo")
-att = sidereus("attention")
+demo = chouette("demo")
+att = chouette("attention")
 
 A = 1_790_000_000
 EXTRA_KEYS = {"v", "until", "keys", "ep"}   # optional wire keys of attention._sig / _card_sigs / blocked
@@ -108,7 +108,7 @@ class R2RowsMatchRealRanker(_Base):
         self.assertEqual(tl["end"], idle_at)
         self.assertEqual(tl["segs"][-1][1], idle_at)
         x = next(s for s in self.w.subs if s["desc"] == "Index builder for API pages")
-        self.assertEqual(self.w.agent_work(x["tid"])["last"], sidereus("demo_data")._iso(idle_at))
+        self.assertEqual(self.w.agent_work(x["tid"])["last"], chouette("demo_data")._iso(idle_at))
 
     def test_r2_new_card_carries_no_text(self):
         """[R2] metadata only: the failure card has no text and names its session by sid."""

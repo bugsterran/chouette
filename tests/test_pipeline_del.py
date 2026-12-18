@@ -1,4 +1,4 @@
-"""sidereus/pipeline_del.py gaps not covered by test_pipeline.py: non-dict body, symlinked pipelines dir, failed move.
+"""chouette/pipeline_del.py gaps not covered by test_pipeline.py: non-dict body, symlinked pipelines dir, failed move.
 
 ⚠Everything lives in a tmp dir: `BAK_DIR`/`_strftime` (pipeline) and `_proj_ok` (pipeline_del) are patched.
 """
@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-PL = sidereus("pipeline")
-PD = sidereus("pipeline_del")
+PL = chouette("pipeline")
+PD = chouette("pipeline_del")
 
 
 class PipelineDel(unittest.TestCase):

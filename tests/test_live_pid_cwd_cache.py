@@ -1,11 +1,11 @@
-"""sidereus/live.py _live_pid_cwds: cwd cached per pid — same pids spawn no lsof, a new pid spawns lsof for it only."""
+"""chouette/live.py _live_pid_cwds: cwd cached per pid — same pids spawn no lsof, a new pid spawns lsof for it only."""
 import types
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-L = sidereus("live")
+L = chouette("live")
 
 
 class PidCwdCache(unittest.TestCase):

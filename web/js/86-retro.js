@@ -8,7 +8,7 @@ const RT_KIND = {tool:['Tool error','#8b95a7','#6b7385'], hook:['Hook block','#e
                  api:['API error','#d96a6a','#c04444'], agent:['Subagent failure','#5b8def','#3a6fd4'], bg:['Background failure','#4fa8b8','#2f8394'],
                  monitor:['Monitor failure','#c9a227','#937411'], stop:['Aborted','#5fa96a','#3f8a4b']};
 const RT_GRADE = {check:'to check', cut:'external cause', mine:'own denial/block', noise:'noise'};
-// What each grade means and what to do (rules: sidereus/failures_scan.py _fail_grade) — shown as tooltips.
+// What each grade means and what to do (rules: chouette/failures_scan.py _fail_grade) — shown as tooltips.
 const RT_GRADE_TIP = {check:'A failure notice whose cause could not be read — look at it',
                       cut:'External cause (connection, limit, overload) — just rerun',
                       mine:'Something I blocked (permission denial, hook) — nothing to do',
@@ -16,7 +16,7 @@ const RT_GRADE_TIP = {check:'A failure notice whose cause could not be read — 
 const rtN = n => (+n || 0).toLocaleString();   // counts read like the other cards (36,774), never a bare 1976
 function rtKind(k){ const r = RT_KIND[k] || [k, '#7b7c82', '#62636a']; return [r[0], thc(r[1], r[2])]; }
 // ★2026-09-25: «Tool error 738» beside «Read 1/7» looked contradictory — each heading names its source and period.
-// Failure signatures come from the server (sidereus/failures_scan.py) in Korean; srvEn translates the fixed phrases only.
+// Failure signatures come from the server (chouette/failures_scan.py) in Korean; srvEn translates the fixed phrases only.
 function rtSig(s){ return s ? srvEn(s) : s; }
 // Same contract as loadHist: `want` becomes retroDays only after a successful load.
 function loadRetro(force, want){

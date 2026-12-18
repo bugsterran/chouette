@@ -25,9 +25,9 @@ except ImportError:
     msvcrt = None
 WIN_LOCK_TRIES, WIN_LOCK_STEP = 10, 0.1   # msvcrt lock wait: 1 s at most, then no row (ev_hook timeout is 3 s)
 
-# Same derivation as sidereus/config.py DATA_DIR; EV_FILE honours SIDEREUS_EVIDENCE like scripts/check.sh.
+# Same derivation as chouette/config.py DATA_DIR; EV_FILE honours CHOUETTE_EVIDENCE like scripts/check.sh.
 DATA_DIR = os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp")
-EV_FILE = os.environ.get("SIDEREUS_EVIDENCE") or os.path.join(DATA_DIR, "evidence.jsonl")
+EV_FILE = os.environ.get("CHOUETTE_EVIDENCE") or os.path.join(DATA_DIR, "evidence.jsonl")
 START_DIR = os.path.join(DATA_DIR, "evstart")
 EV_CAP = 400    # same as scripts/evidence_rec.py
 EV_KEEP = 200
@@ -198,7 +198,7 @@ def head_of(repo):
         return ""
 
 
-# Same as sidereus/gitinfo.py GIT_SAFE_OPTS + git_env (the plugin ships hooks/ only, so it cannot import gitinfo).
+# Same as chouette/gitinfo.py GIT_SAFE_OPTS + git_env (the plugin ships hooks/ only, so it cannot import gitinfo).
 # ⚠fsmonitor/hooksPath would run repo-configured programs; without GIT_OPTIONAL_LOCKS=0 status takes index.lock
 #   and can break the agent's own `git commit` right after the test run.
 GIT_SAFE_OPTS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false"]

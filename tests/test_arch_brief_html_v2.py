@@ -6,11 +6,11 @@ import re
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-H2 = sidereus("arch_brief_html_v2")
-G = sidereus("arch_brief_geom")
-AH = sidereus("arch_brief_html")
+H2 = chouette("arch_brief_html_v2")
+G = chouette("arch_brief_geom")
+AH = chouette("arch_brief_html")
 
 
 def comp(i, mods=None):

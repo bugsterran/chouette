@@ -11,10 +11,10 @@ import tempfile
 import unittest
 
 from tests._clock import NOW
-from tests._load import ROOT, load, sidereus
+from tests._load import ROOT, load, chouette
 
 load()
-HP, HT = sidereus("harness_plat"), sidereus("harness_trail")
+HP, HT = chouette("harness_plat"), chouette("harness_trail")
 
 
 def _mod(name, rel):

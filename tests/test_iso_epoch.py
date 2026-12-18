@@ -3,9 +3,9 @@ import time
 import unittest
 from datetime import datetime
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tr = sidereus("transcript")
+tr = chouette("transcript")
 
 
 class IsoEpoch(unittest.TestCase):

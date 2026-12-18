@@ -6,15 +6,15 @@ import unittest
 from unittest import mock
 from urllib.parse import urlparse
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
 load()
-bu = sidereus("burn")
-ba = sidereus("burn_acct")
-ru = sidereus("routes_usage")
+bu = chouette("burn")
+ba = chouette("burn_acct")
+ru = chouette("routes_usage")
 
 NOW = 1_000_000.0
-TMP = tempfile.mkdtemp(prefix="sidereus-burnacct-")
+TMP = tempfile.mkdtemp(prefix="chouette-burnacct-")
 PRIM, WORK = os.path.join(TMP, "prim"), os.path.join(TMP, "work")
 ACCTS = [{"dir": PRIM, "label": "personal", "primary": True}, {"dir": WORK, "label": "work", "primary": False}]
 USE_P = {"label": "personal", "primary": True, "src": "primary"}
@@ -123,7 +123,7 @@ class BurnAcct(unittest.TestCase):
             self.assertIsNone(c["cur"]["rate_pph"])
 
     def test_errored_or_missing_row(self):
-        old = dict(row(err="HTTPError 429"), age=sidereus("quota_roots").ROW_KEEP_S + 1)     # kept data past the cap = unmeasured
+        old = dict(row(err="HTTPError 429"), age=chouette("quota_roots").ROW_KEEP_S + 1)     # kept data past the cap = unmeasured
         self.rows([old])
         self.assertEqual(ba.quota_burn_acct("work"), {"ok": False, "why": "not measured"})
         ba._qb_acct.clear()
@@ -140,7 +140,7 @@ class BurnAcct(unittest.TestCase):
         self.assertEqual((c["cur"]["now_pct"], c["cur"]["age"]), (30.0, 5))
 
     def test_est_from_own_plan_row(self):
-        bh = sidereus("burn_hist")
+        bh = chouette("burn_hist")
         tab = {"u1": {"h5_per_pct": 9, "h5_n": 1},                    # plan-less legacy row: never picked
                "u1|claude_pro": {"h5_per_pct": None, "wk_per_pct": None},
                "u1|claude_max": {"h5_per_pct": 1000, "h5_n": 22, "wk_per_pct": 5000, "wk_n": 99}}
@@ -165,7 +165,7 @@ class BurnAcct(unittest.TestCase):
         self.assertIsNone(ba.quota_burn_acct("work")["est"])
 
     def _no_hist(self, tab):
-        bh = sidereus("burn_hist")
+        bh = chouette("burn_hist")
         conf = os.path.join(WORK, ".claude.json")
         with open(conf, "w", encoding="utf-8") as f:
             json.dump({"oauthAccount": {"accountUuid": "u2", "organizationType": "claude_pro"}}, f)
@@ -214,7 +214,7 @@ class BurnAcct(unittest.TestCase):
         self.assertNotIn("est_why", b)
 
     def test_acct_tokens_own_files_pro_rata(self):
-        ui = sidereus("usage_index")
+        ui = chouette("usage_index")
         files = {"/p/a.jsonl": {"h": {"3600": {"m": [100, 0, 0, 0]}, "7200": {"m": [10, 20, 30, 40]}}},
                  "/p/b.jsonl": {"h": {"7200": {"m": [999, 0, 0, 0]}}}}
         for obj, name, val in ((ui, "_uidx_refresh", lambda: (0, 0)), (ui, "_uidx", {"files": files}),

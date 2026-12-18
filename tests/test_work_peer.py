@@ -1,15 +1,15 @@
-"""Work-popup peer check (sidereus/peer.py) and its gate on the three work routes. lsof, pid, platform and clock are faked."""
+"""Work-popup peer check (chouette/peer.py) and its gate on the three work routes. lsof, pid, platform and clock are faked."""
 import subprocess
 import types
 import unittest
 from unittest import mock
 from urllib.parse import urlparse
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-peer = sidereus("peer")
-rg = sidereus("routes_get")
+peer = chouette("peer")
+rg = chouette("routes_get")
 
 VPORT = 8799
 CPORT = 51234

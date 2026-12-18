@@ -7,13 +7,13 @@ import unittest
 from unittest import mock
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("sessions")
-st = sidereus("state")
-rv = sidereus("review")
-PQ = sidereus("pl_reqs")
-HSC = sidereus("harness_selfcheck")
+S = chouette("sessions")
+st = chouette("state")
+rv = chouette("review")
+PQ = chouette("pl_reqs")
+HSC = chouette("harness_selfcheck")
 SHA = "a" * 40
 
 
@@ -52,7 +52,7 @@ class NoSubprocessOnRequest(_Gate):
     def test_review_poll_serves_cache_while_git_blocks(self):
         ck = ("/r", ("a.py",))
         old = {"at": 0.0, "head": "c0", "files": {"a.py": ("M", 1, 0)}}
-        with mock.patch.object(rv, "_RV_CACHE", sidereus("memo").BoundedMemo(8)), \
+        with mock.patch.object(rv, "_RV_CACHE", chouette("memo").BoundedMemo(8)), \
                 mock.patch.object(rv, "_root_stat", lambda *a: self.gate.wait(5)):
             self.assertIsNone(self.fast(rv._root_stat_bg, "/r", ["a.py"], 100.0))   # cold: unknown, not blocked
             rv._RV_CACHE.put(ck, old)

@@ -1,4 +1,4 @@
-"""Settings «Security tools» (sidereus/sec_tools.py): installed + version from the file layout only, install command per OS,
+"""Settings «Security tools» (chouette/sec_tools.py): installed + version from the file layout only, install command per OS,
 no paths in the reply, nothing executed, and the «what it catches» text matches SECURITY.md."""
 import json
 import os
@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-ST = sidereus("sec_tools")
-SC = sidereus("sec_checks")
+ST = chouette("sec_tools")
+SC = chouette("sec_checks")
 
 
 def _touch(p, text=""):
@@ -86,7 +86,7 @@ class SecTools(unittest.TestCase):
             self.assertEqual(sorted(r), ["cmd", "id", "installed", "net", "version"])
 
     def test_nothing_executed(self):
-        with open(os.path.join(ROOT, "sidereus", "sec_tools.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "chouette", "sec_tools.py"), encoding="utf-8") as f:
             src = f.read()
         for bad in ("subprocess", "os.system", "Popen", "popen", "os.exec", "spawn"):
             self.assertNotIn(bad, src)

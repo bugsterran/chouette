@@ -22,7 +22,7 @@ async function postJSON(u, b){ POSTS.push([u, b]);
   if(FAIL){ const x = new Error('400'); x.body = { ok: false, err: FAIL }; throw x; }
   const rows = [{ rel: '.claude/pipelines/ci.json', state: EXIST ? 'exists' : b.dry ? 'new' : 'written' }, { rel: '.claude/pipelines/old.json', state: 'exists' }];
   return { ok: true, dry: !!b.dry, diff: '+ new file ' + (b.policy ? '_policy.json' : 'ci.json') + ' gate=' + (b.gate || ''), files: rows, detected: DET }; }
-const PLST_KEY = 'sidereus.plStartDone';
+const PLST_KEY = 'chouette.plStartDone';
 let PLST_DX = { on: false }, PLST_PV = null;
 let PLS = { proj: '/a', projs: { ok: true, projects: [{ path: '/a', n: 0 }] }, data: { '/a': { ok: true, pipelines: [] } }, msg: '' };
 """

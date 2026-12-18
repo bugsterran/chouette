@@ -9,10 +9,10 @@ import unittest
 from unittest import mock
 
 from tests import test_pl_flow_none as N   # ⚠not `from … import PlNone`: its tests would run again here
-from tests._load import sidereus
+from tests._load import chouette
 
 H = N.H
-R = sidereus("pl_runs")
+R = chouette("pl_runs")
 DAY = 86400
 
 

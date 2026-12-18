@@ -60,7 +60,7 @@ def _start_src():
     hs = [_listener("48e-pipeline-new.js", "if(e.target.closest('[data-plnew]'))"),
           _listener("48e-pipeline-new.js", "if(e.target.closest('[data-pldnew]'))"),
           _listener("48g-pipeline-wf.js", "[data-wfi]"),
-          _listener("48h-pipeline-sidereus.js", "data-plag"),
+          _listener("48h-pipeline-chouette.js", "data-plag"),
           _listener("48l-pipeline-start.js", "[data-plstgo]")]
     return START + js_fn("plStartOnly") + "\n" + "\n".join(hs) + "\n"
 

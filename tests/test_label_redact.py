@@ -6,14 +6,14 @@ import tempfile
 import unittest
 from urllib.parse import urlparse
 
-from tests._load import sidereus
+from tests._load import chouette
 
-R = sidereus("redact")
-bp = sidereus("bgtasks_parse")
-aw = sidereus("agents_wf")
-rc = sidereus("recent")
-sv = sidereus("state_v1")
-rg = sidereus("routes_get")
+R = chouette("redact")
+bp = chouette("bgtasks_parse")
+aw = chouette("agents_wf")
+rc = chouette("recent")
+sv = chouette("state_v1")
+rg = chouette("routes_get")
 
 PW = "FakePw9xyz"
 URL = "https://deploy:" + PW + "@registry.example.com/push it"
@@ -65,7 +65,7 @@ class LabelRedact(unittest.TestCase):
 
 class SidecarDescRedact(unittest.TestCase):
     def _meta_pair(self, desc):
-        d = tempfile.mkdtemp(prefix="sidereus-lr-")
+        d = tempfile.mkdtemp(prefix="chouette-lr-")
         fp = os.path.join(d, "agent-a1.jsonl")
         with open(fp[:-6] + ".meta.json", "w", encoding="utf-8") as f:
             json.dump({"agentType": "x", "description": desc, "toolUseId": "t"}, f)
@@ -73,16 +73,16 @@ class SidecarDescRedact(unittest.TestCase):
 
     def test_agentcost_side(self):
         fp = self._meta_pair(URL)
-        self.assertNotIn(PW, sidereus("agentcost")._agc_side(fp)["d"])
+        self.assertNotIn(PW, chouette("agentcost")._agc_side(fp)["d"])
 
     def test_file_owner_who(self):
         fp = self._meta_pair(URL)
-        self.assertNotIn(PW, sidereus("file_owner")._who(fp, True, [])[3])
+        self.assertNotIn(PW, chouette("file_owner")._who(fp, True, [])[3])
 
     def test_every_description_read_is_redacted(self):
         # Static guard for the scan-heavy sources (history, failures, burn): each description read passes through redact().
         for mod in ("history", "failures_scan", "burn_scan", "agentcost", "file_owner"):
-            src = open(sidereus(mod).__file__, encoding="utf-8").read().splitlines()
+            src = open(chouette(mod).__file__, encoding="utf-8").read().splitlines()
             raw = [ln for ln in src if 'get("description")' in ln and "redact(" not in ln
                    and not ln.lstrip().startswith("#")]
             self.assertEqual(raw, [], mod)

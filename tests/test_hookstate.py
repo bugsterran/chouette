@@ -1,8 +1,8 @@
-"""sidereus/routes_get.hook_state — quota subset for saver.py. No live files: quota() is monkeypatched."""
+"""chouette/routes_get.hook_state — quota subset for saver.py. No live files: quota() is monkeypatched."""
 import unittest
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
-rg = sidereus("routes_get")
+rg = chouette("routes_get")
 
 FULL = {"at": 100, "age": 5, "err": None, "src": "api",
         "five_hour": {"pct": 42, "resets_at": "2026-09-25T12:00:00Z", "leftSec": 3600, "keptAt": 9},

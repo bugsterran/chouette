@@ -9,7 +9,7 @@ from tests._i18n_js import i18n_switch
 from tests._load import js_all, js_fn
 from tests._node import node_e
 
-WHY = "백그라운드 셸 3개 · 무출력 2개 · 최장 25분"   # sidereus/attention.py former Korean why for V
+WHY = "백그라운드 셸 3개 · 무출력 2개 · 최장 25분"   # chouette/attention.py former Korean why for V
 V = {"n": 3, "idle": 2, "m": 25}
 
 

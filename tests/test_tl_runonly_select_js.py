@@ -17,7 +17,7 @@ class TlRunOnlySelect(unittest.TestCase):
         src = js_fn("tlWireCtl")
         self.assertIn("ro.onchange", src)
         self.assertNotIn("ro.onclick", src)
-        self.assertTrue(re.search(r"lsSet\('sidereus\.tlrun', tlRunOnly \? '1' : '0'\)", src))
+        self.assertTrue(re.search(r"lsSet\('chouette\.tlrun', tlRunOnly \? '1' : '0'\)", src))
 
 
 if __name__ == "__main__":

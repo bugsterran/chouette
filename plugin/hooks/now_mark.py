@@ -4,7 +4,7 @@
 Writes <data dir>/nowmark/<session_id>.json (main) or <session_id>.<agent_id>.json (subagent) =
 {"v": 1, "sid", ["aid",] "u": tool_use_id, "k": edit|read|bash|agent|tool, "n": tool_name, "g": label, "t0"[, "t1", "ok"]}
 plus "o" (open ids of parallel calls), "bad" and "p" while open; the server ignores those keys.
-Sidereus shows it as the row's «now» line (sidereus reads it; this hook never talks to the server).
+Chouette shows it as the row's «now» line (chouette reads it; this hook never talks to the server).
 ⚠Metadata only: the label is the file path (Edit/Write/MultiEdit/Read/NotebookEdit) or the Bash `description`
 (one line, at most 80 chars). tool_input is read by those three keys only -- never `command`, `pattern`, `content`,
 `old_string` or anything else -- so no command text or file body can reach the page. At a Post that leaves parallel ids
@@ -19,7 +19,7 @@ import sys
 import tempfile
 import time
 
-# ⚠Byte-for-byte the sidereus/config.py DATA_DIR rule (MAILBOX_DIR is not expanded) so both sides pick the same folder.
+# ⚠Byte-for-byte the chouette/config.py DATA_DIR rule (MAILBOX_DIR is not expanded) so both sides pick the same folder.
 DATA_DIR = os.environ.get("MAILBOX_DIR") or os.path.expanduser("~/.mailbox-mcp")
 MARK_DIR = os.path.join(DATA_DIR, "nowmark")
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")

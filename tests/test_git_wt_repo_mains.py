@@ -1,12 +1,12 @@
-"""/api/state `repoMain` (sidereus/git_wt.py `repo_mains`): row repo string -> main checkout for linked worktrees.
+"""/api/state `repoMain` (chouette/git_wt.py `repo_mains`): row repo string -> main checkout for linked worktrees.
 No live files or clock: `git_wt._wt_main` and `git_wt._mono` are patched; the memo is cleared per test."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_state_guard import _READERS
 
-g = sidereus("git_wt")
-st = sidereus("state")
+g = chouette("git_wt")
+st = chouette("state")
 
 MAIN = "/repo/app"
 WT = "/repo/app/.claude/worktrees/fix-x"

@@ -2,9 +2,9 @@
 import os
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-qf = sidereus("quota_fetch")
+qf = chouette("quota_fetch")
 WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "js")
 
 

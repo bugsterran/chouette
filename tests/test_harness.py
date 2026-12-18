@@ -1,4 +1,4 @@
-"""«하네스 지도» (sidereus/harness.py): event order, matcher/basename/timeout, effect from the script text, secrets kept
+"""«하네스 지도» (chouette/harness.py): event order, matcher/basename/timeout, effect from the script text, secrets kept
 out, agent↔stage from a pipeline file, metadata only. Everything lives in a tmp dir (ctxsrc/toolinv/harness patched)."""
 import json
 import os
@@ -6,14 +6,14 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_pipeline import SAMPLE
 
 load()
-H = sidereus("harness")
-CX = sidereus("ctxsrc")
-TV = sidereus("toolinv")
-PL = sidereus("pipeline")
+H = chouette("harness")
+CX = chouette("ctxsrc")
+TV = chouette("toolinv")
+PL = chouette("pipeline")
 SENTINEL = "SENTINEL-transcript-body-do-not-leak"
 
 
@@ -25,7 +25,7 @@ def _w(p, body):
 
 class HarnessTest(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = tempfile.mkdtemp(prefix="sidereus-hn-")
+        t = self.tmp = tempfile.mkdtemp(prefix="chouette-hn-")
         cd, self.proj = os.path.join(t, "claude"), os.path.join(t, "proj")
         hk = os.path.join(cd, "hooks")
         _w(os.path.join(hk, "inject.py"), 'print(json.dumps({"hookSpecificOutput": {"additionalContext": "x"}}))\n')
@@ -77,7 +77,7 @@ class HarnessTest(unittest.TestCase):
         return next(e for e in b["events"] if e["ev"] == ev)["hooks"][0]
 
     def test_event_order_and_fields(self):
-        hk, hh = os.path.join(self.tmp, "claude", "hooks"), sidereus("toolidx").hook_hash
+        hk, hh = os.path.join(self.tmp, "claude", "hooks"), chouette("toolidx").hook_hash
         blk, log = "/usr/bin/python3 -u " + os.path.join(hk, "block.py") + " --token=xyzzy", "python3 " + os.path.join(hk, "log.py")
         H.tool_uses = lambda d: {"hookc:PreToolUse:Bash#" + hh(blk): {"n": 3, "last": 10}, "hookc:PreToolUse:Read#" + hh(blk): {"n": 9, "last": 20},
                                  "hookc:Stop#" + hh(log): {"n": 2, "last": 5}}
@@ -93,7 +93,7 @@ class HarnessTest(unittest.TestCase):
         _w(os.path.join(self.tmp, "claude", "settings.json"), {"hooks": {
             "Stop": [{"hooks": [{"type": "command", "command": a}, {"type": "command", "command": c}]}],
             "PreCompact": [{"hooks": [{"type": "command", "command": a}, {"type": "command", "command": c}]}]}})
-        tid = sidereus("toolidx")
+        tid = chouette("toolidx")
         H.tool_uses = lambda d: {"hook:Stop": {"n": 5, "last": 9}, "hookc:Stop#" + tid.hook_hash(a): {"n": 5, "last": 9},
                                  "hook:PreCompact": {"n": 4, "last": 8}}
         b = self._body()
@@ -382,7 +382,7 @@ class WindowsArgv(unittest.TestCase):
 
     def test_backslash_paths_kept(self):
         from unittest import mock
-        hf = sidereus("hook_fields")
+        hf = chouette("hook_fields")
         cmd = 'python "C:\\a b\\hooks\\inject.py" --x C:\\h\\y.py'
         with mock.patch.object(H.os, "name", "nt"):
             for f in (H._argv, hf._argv):

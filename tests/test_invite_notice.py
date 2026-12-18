@@ -132,7 +132,7 @@ class InviteNoticeWatch(unittest.TestCase):
         self.assertNotIn("Monitor", out)
 
     def test_no_login_prompt_without_mailbox_mcp(self):
-        self.write("claude.json", {"mcpServers": {"sidereus": {}}, "projects": {"/w/other": {"mcpServers": {"mailbox": {}}}}})
+        self.write("claude.json", {"mcpServers": {"chouette": {}}, "projects": {"/w/other": {"mcpServers": {"mailbox": {}}}}})
         self.assertEqual(self.run_hook(cwd="/w/unregistered"), "")
         self.write("claude.json", {"projects": {"/w/unregistered": {"mcpServers": {"mailbox": {}}}}})
         self.assertIn("no registered mailbox identity", self.run_hook(cwd="/w/unregistered"))     # project scope counts

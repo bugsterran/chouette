@@ -1,10 +1,10 @@
-"""sidereus/agent_brief.py — read-only briefs for the MCP server. No live files: every reader is monkeypatched."""
+"""chouette/agent_brief.py — read-only briefs for the MCP server. No live files: every reader is monkeypatched."""
 import json
 import os
 import unittest
-from tests._load import sidereus
+from tests._load import chouette
 
-ab = sidereus("agent_brief")
+ab = chouette("agent_brief")
 SECRET = "SECRET-CONVERSATION-TEXT"
 ROOT = "/r/repo"
 
@@ -177,7 +177,7 @@ class TestQuotaAcct(Patch):
         out = ab.brief_quota(now=1001, acct="work")
         self.assertEqual((out["ok"], out["fiveHour"]["pct"], out["age"]), (True, 12.0, 40))
         self.assertNotIn("err", out)
-        cap = sidereus("quota_roots").ROW_KEEP_S
+        cap = chouette("quota_roots").ROW_KEEP_S
         for r in ({"label": "work", "age": cap + 1, "err": "HTTPError 429", "five_hour": fh},
                   {"label": "work", "age": None, "err": "HTTPError 429"}):
             self.patch(ab, "quota_accounts", lambda r=r: [r])
@@ -212,10 +212,10 @@ class TestAttention(Patch):
 class TestAttentionPermMarks(Patch):
     def test_perm_marker_blocked_reaches_mcp_attention(self):
         """brief_attention ranked the raw snapshot without perm_rows, so a marker-only «blocked» (subagent waiting
-        for approval, score 100 on /api/state) never appeared in sidereus_attention. Rows must pass perm_rows first."""
+        for approval, score 100 on /api/state) never appeared in chouette_attention. Rows must pass perm_rows first."""
         import shutil
         import tempfile
-        from sidereus import perm_marks as LP
+        from chouette import perm_marks as LP
         sid, aid, now = "0123abcd-0000-4000-8000-0123456789ab", "a1b2c3d4e5f6", 1_800_000_000.0
         tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, tmp)
@@ -251,7 +251,7 @@ class TestRoutes(unittest.TestCase):
             self.assertIn(p, r)
 
     def test_quota_dir_resolves_account(self):
-        ru = sidereus("routes_usage")
+        ru = chouette("routes_usage")
         seen = []
         for name, val in (("claude_accounts", lambda: [{"label": "main", "dir": "/c/main", "primary": True},
                                                        {"label": "work", "dir": "/c/work", "primary": False}]),
@@ -275,7 +275,7 @@ class TestWhyEveryKind(unittest.TestCase):
          "conflict": {"files": 2, "sids": ["aaaaaaaa", "bbbbbbbb"]}, "credit": {"s": 5}}
 
     def test_every_attention_kind_has_english_label(self):
-        att = sidereus("attention")
+        att = chouette("attention")
         self.assertEqual(set(self.V) | {"blocked"}, set(att.ATT_PTS) | {"gone"})   # gone has its own pts=10
         for k, v in self.V.items():
             out = att._why(k, v)

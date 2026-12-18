@@ -7,15 +7,15 @@ import subprocess
 import unittest
 from unittest import mock
 
-from tests._load import js_fn, load, sidereus
+from tests._load import js_fn, load, chouette
 from tests._node import node_e
 
 load()
-qr = sidereus("quota_roots")
-ba = sidereus("burn_acct")
-st = sidereus("state")
-cr = sidereus("claude_roots")
-up = sidereus("ui_prefs")
+qr = chouette("quota_roots")
+ba = chouette("burn_acct")
+st = chouette("state")
+cr = chouette("claude_roots")
+up = chouette("ui_prefs")
 
 NOW = 1_000_000.0
 ACCTS = [{"dir": "/p", "label": "me", "primary": True}, {"dir": "/m", "label": "myacct", "primary": False},
@@ -41,7 +41,7 @@ class SameAcct(unittest.TestCase):
             self.assertEqual(qr.same_labels(), set())
 
     def test_agent_brief_same_is_primary(self):
-        ab = sidereus("agent_brief")
+        ab = chouette("agent_brief")
         q = {"age": 3, "five_hour": {"pct": 55.0, "resets_at": "x", "leftSec": 7000}, "seven_day": {}}
         with mock.patch.object(ab, "claude_accounts", lambda: [dict(a) for a in ACCTS]), \
              mock.patch.object(ab, "same_labels", qr.same_labels), \

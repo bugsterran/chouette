@@ -2,10 +2,10 @@
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tr = sidereus("transcript")
-memo = sidereus("memo")
+tr = chouette("transcript")
+memo = chouette("memo")
 
 
 class UserTextTest(unittest.TestCase):

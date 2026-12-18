@@ -19,7 +19,7 @@ class TlWindowSummary(unittest.TestCase):
 const rangeLbl = h => h + 'h', softErr = () => {};
 const T = s => s, U = (n, u) => n + u, fmtTok = n => 'K' + n, aiLogo = p => '[' + p + ']';
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const TLSUM_MORE_KEY = 'sidereus.tlsumMore';
+const TLSUM_MORE_KEY = 'chouette.tlsumMore';
 const document = { getElementById: () => null };
 let STORE = {}, THROW = false;
 const lsGet = (k, d) => { if(THROW) throw new Error('blocked'); return k in STORE ? STORE[k] : d; };
@@ -42,7 +42,7 @@ const TLD = { ok: true, at: 2000, hours: 1, tok: { t0: 1000, sum: 9 }, rows: [
   ag(1000, 1060), ag(1000, 1060), ag(1000, 1060), ag(1000, 1900)] };
 const draw = () => { const host = { innerHTML: '', firstChild: null }; tlSumHtml = ''; tlSumDraw(host); return host.innerHTML; };
 const out = { def: draw() };
-STORE['sidereus.tlsumMore'] = '1'; out.more = draw();
+STORE['chouette.tlsumMore'] = '1'; out.more = draw();
 THROW = true; out.thr = draw();
 let setOk = true; try { tlSumMoreSet(true); } catch(e) { setOk = false; }
 out.setOk = setOk;

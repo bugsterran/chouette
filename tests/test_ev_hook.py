@@ -259,7 +259,7 @@ class EvHook(unittest.TestCase):
         self.assertEqual(os.listdir(ev.START_DIR), ["new"])
 
     def test_git_safe_opts_match_gitinfo(self):
-        with open(os.path.join(ROOT, "sidereus", "gitinfo.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "chouette", "gitinfo.py"), encoding="utf-8") as f:
             src = f.read().replace('"', "'")
         self.assertIn("GIT_SAFE_OPTS = %r" % ev.GIT_SAFE_OPTS, src)
 

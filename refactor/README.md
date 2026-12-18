@@ -12,7 +12,7 @@ Tools that measure that each stage of the `chat_server.py` split (1 PAGE extract
 
 - **pages** — body sha256 of `/` `/diff` `/work` `/brdiff`. If the bytes differ, it compares the «assembled» page with same-origin `<script src>`·stylesheet `<link>` inlined (for the stage 2 JS split). If still different, a 40-line unified diff.
 - **api** — status · Content-Type · JSON **shape** (key set and types per path) of 22 `/api/*` routes + 4 error paths (400·404). Values are not compared.
-- **names** — loads the modules with importlib (no threads start) and writes top-level names and kinds to `names.txt`. A missing name or a changed kind is a failure. ⚠The 09-23 re-export removal drops 656 names versus base (intended) — after it, compare snaps with each other only. ⚠Since 09-25 the scope is the union of chat_server + every loaded `sidereus.*` (by name; moving between modules is not a difference) · first line of `names.txt` is `# scope:` — snaps with different scopes get a warning.
+- **names** — loads the modules with importlib (no threads start) and writes top-level names and kinds to `names.txt`. A missing name or a changed kind is a failure. ⚠The 09-23 re-export removal drops 656 names versus base (intended) — after it, compare snaps with each other only. ⚠Since 09-25 the scope is the union of chat_server + every loaded `chouette.*` (by name; moving between modules is not a difference) · first line of `names.txt` is `# scope:` — snaps with different scopes get a warning.
 - **shots** — screenshots in `snap/<name>/shots/` are manual (playwright, 1600x1000). The list is `shots.md`. No pixel comparison — compare by eye.
 
 Normalisation (volatile values):

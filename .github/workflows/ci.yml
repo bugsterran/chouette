@@ -46,7 +46,7 @@ jobs:
         env:
           PYTHON: ${{ steps.py.outputs.python-path }}
         run: |
-          for f in chat_server.py sidereus/*.py hooks/*.py mcp/*.py; do
+          for f in chat_server.py chouette/*.py hooks/*.py mcp/*.py; do
             "$PYTHON" -m py_compile "$f"
           done
 
@@ -71,7 +71,7 @@ jobs:
           # ⚠ Output goes to a file: an orphan holding the step's stdout keeps the step from finishing.
           # set -m puts the job in its own process group (pgid = pid; setsid is missing on macOS) so one kill reaches the chat_server child.
           set -m
-          "$PYTHON" -m sidereus start --demo --port "$port" > demo.log 2>&1 &
+          "$PYTHON" -m chouette start --demo --port "$port" > demo.log 2>&1 &
           pid=$!
           set +m
           code=000
@@ -81,7 +81,7 @@ jobs:
             sleep 1
           done
           ok=0
-          [ "$code" = "200" ] && grep -q '<title>Sidereus' page.html && ok=1
+          [ "$code" = "200" ] && grep -q '<title>Chouette' page.html && ok=1
           kill -TERM -- "-$pid" 2>/dev/null || true
           sleep 1
           kill -KILL -- "-$pid" 2>/dev/null || true
@@ -117,7 +117,7 @@ jobs:
         env:
           PYTHON: ${{ steps.py.outputs.python-path }}
         run: |
-          for f in chat_server.py sidereus/*.py hooks/*.py mcp/*.py; do
+          for f in chat_server.py chouette/*.py hooks/*.py mcp/*.py; do
             "$PYTHON" -m py_compile "$f"
           done
 
@@ -140,7 +140,7 @@ jobs:
         run: |
           port=18799
           # ⚠ Output goes to a file: an orphan holding the step's stdout keeps a Windows step from finishing.
-          "$PYTHON" -m sidereus start --demo --port "$port" > demo.log 2>&1 &
+          "$PYTHON" -m chouette start --demo --port "$port" > demo.log 2>&1 &
           pid=$!
           code=000
           for i in $(seq 1 30); do
@@ -149,7 +149,7 @@ jobs:
             sleep 1
           done
           ok=0
-          [ "$code" = "200" ] && grep -q '<title>Sidereus' page.html && ok=1
+          [ "$code" = "200" ] && grep -q '<title>Chouette' page.html && ok=1
           # ⚠ The launcher spawns chat_server.py as a child: kill the Windows process tree, not just the bash job.
           taskkill //F //T //PID "$(cat /proc/$pid/winpid)" > /dev/null 2>&1 || kill "$pid" || true
           if [ "$ok" != 1 ]; then

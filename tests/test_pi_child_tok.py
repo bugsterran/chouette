@@ -11,12 +11,12 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
-import tests._load  # noqa: F401  (sets SIDEREUS_HOOK_NO_PID before the hook runs)
-from tests._load import sidereus
+import tests._load  # noqa: F401  (sets CHOUETTE_HOOK_NO_PID before the hook runs)
+from tests._load import chouette
 from tests.test_pi_child_hook import ENV_KEYS, NODE, SRC, STUB, harness, hook, read_log
 
-ext = sidereus("ext")
-st = sidereus("ext_store")   # owner of _ext / _runs / _hooktok / EXT_HOOKTOK_FILE
+ext = chouette("ext")
+st = chouette("ext_store")   # owner of _ext / _runs / _hooktok / EXT_HOOKTOK_FILE
 PI = ext.PLAT_MODS["pi"]
 
 PAR = "0199aaaa-bbbb-7ccc-8ddd-0000000000p1"
@@ -71,7 +71,7 @@ class ChildTokStore(unittest.TestCase):
                   mock.patch.object(st, "_ext_save_locked", lambda: None),
                   mock.patch.object(PI, "session_msgs", lambda path: None),
                   mock.patch.object(ext, "adapter_scan", lambda mod, since: []),
-                  mock.patch.object(sidereus("plat_copilot"), "msgs_since", lambda since=0.0: {})):
+                  mock.patch.object(chouette("plat_copilot"), "msgs_since", lambda since=0.0: {})):
             p.start()
             self.addCleanup(p.stop)
         for d in (st._ext, st._runs, st._tok, st._hooktok, st._ext_ended):
@@ -177,7 +177,7 @@ await new Promise((r) => setTimeout(r, 300));
         return read_log(self.log)
 
     def test_child_sends_counts_only(self):
-        calls = self.drive({"SIDEREUS_PARENT_SID": "parent-1", "SIDEREUS_PARENT_PLAT": "pi"}, 2)
+        calls = self.drive({"CHOUETTE_PARENT_SID": "parent-1", "CHOUETTE_PARENT_PLAT": "pi"}, 2)
         got = [c["stdin"] for c in calls]
         self.assertEqual([c["hook_event_name"] for c in got], ["Usage", "Usage"])   # assistant messages only
         self.assertEqual(got[0]["generation_id"], "resp_1")

@@ -1,13 +1,13 @@
-"""C# plug-in (sidereus/structure_lang_cs.py): masking, treemap cells, test/skip paths and pathological input —
+"""C# plug-in (chouette/structure_lang_cs.py): masking, treemap cells, test/skip paths and pathological input —
 synthetic sources only."""
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-C = sidereus("structure_lang_cs")
-P = sidereus("structure_plug")
-SL = sidereus("structure_lang")
+C = chouette("structure_lang_cs")
+P = chouette("structure_plug")
+SL = chouette("structure_lang")
 
 SVC = ('using System;\nusing static System.Math;\nusing Ent = Shop.Domain.Order;\nglobal using Shop.Shared;\n'
        'namespace Shop.Services;\n\n'

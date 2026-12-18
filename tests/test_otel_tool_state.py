@@ -4,9 +4,9 @@ Synthetic parse dicts only; sessions._otel_state/_dead are monkeypatched and the
 """
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-sessions = sidereus("sessions")
+sessions = chouette("sessions")
 
 CWD = "/w/repo-o"
 NOW = 1_800_000_000.0

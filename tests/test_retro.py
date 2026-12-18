@@ -1,4 +1,4 @@
-"""Deterministic tests for sidereus/retro.py — the day/week/project fold and the cached endpoint.
+"""Deterministic tests for chouette/retro.py — the day/week/project fold and the cached endpoint.
 
 No live files, clock or git: `_retro_build` takes `now` and its inputs directly, and `retro()` is run
 with history/_fail_events/_retro_commits/_otel_tools_summary/time replaced on the retro module.
@@ -7,9 +7,9 @@ import time
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-R = sidereus("retro")
+R = chouette("retro")
 
 
 def _ts(d, h=12):
@@ -249,7 +249,7 @@ class EndpointTests(unittest.TestCase):
 
 class FailScanCapTests(unittest.TestCase):
     """retro asks for every file in the window; the failures tab keeps its count caps."""
-    F = sidereus("failures_scan")
+    F = chouette("failures_scan")
 
     def _files(self, capped):
         F = self.F

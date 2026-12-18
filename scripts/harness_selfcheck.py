@@ -24,9 +24,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from sidereus import gitinfo, harness_evidence as HE, harness_flow as HF, harness_trail as HT  # noqa: E402
-from sidereus.bus import _atomic_write  # noqa: E402
-from sidereus.config import DATA_DIR  # noqa: E402
+from chouette import gitinfo, harness_evidence as HE, harness_flow as HF, harness_trail as HT  # noqa: E402
+from chouette.bus import _atomic_write  # noqa: E402
+from chouette.config import DATA_DIR  # noqa: E402
 
 FX = os.path.join(ROOT, "tests", "fixtures", "harness_e2e")
 OUT = os.path.join(DATA_DIR, "harness-selfcheck.json")
@@ -69,7 +69,7 @@ class Replay(object):
     def __enter__(self):
         os.makedirs(self.marks, exist_ok=True)
         os.makedirs(self.proj, exist_ok=True)
-        env = dict((k, v) for k, v in os.environ.items() if k != "SIDEREUS_EVIDENCE")
+        env = dict((k, v) for k, v in os.environ.items() if k != "CHOUETTE_EVIDENCE")
         # ⚠_spawn stays patched: pl_flow otherwise starts the run-end report hook as a child process.
         pats = [mock.patch.object(o, k, v) for o, k, v in (
             (H, "MARK_DIR", self.marks), (H, "CONFIG_PATH", os.path.join(self.tmp, "cfg.json")),
@@ -200,7 +200,7 @@ def replay(name, tmp):
 
 
 def _head():
-    """Full HEAD sha of the Sidereus repo (the code the guards ran from), "" on a git miss."""
+    """Full HEAD sha of the Chouette repo (the code the guards ran from), "" on a git miss."""
     try:
         p = gitinfo._git_run(ROOT, ["rev-parse", "HEAD"], 10)
         s = (p.stdout or "").strip()

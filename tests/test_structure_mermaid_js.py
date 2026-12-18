@@ -89,13 +89,13 @@ ARCH = """flowchart LR
     PEER["file_peers_notice.py (PreToolUse)"]
     INV["invite_notice.py · room_auto.py"]
   end
-  subgraph SRV["Sidereus server 127.0.0.1:8799 (launchd)"]
-    CORE["chat_server.py + sidereus/*.py"]
+  subgraph SRV["Chouette server 127.0.0.1:8799 (launchd)"]
+    CORE["chat_server.py + chouette/*.py"]
   end
   QAPI["quota API (optional)"]
   PAGE["Browser page (web/)"]
   MMCP["mailbox MCP (separate package)"]
-  AMCP["mcp/sidereus_mcp.py"]
+  AMCP["mcp/chouette_mcp.py"]
 
   CC --> TR
   CC -->|"OTel POST /v1/logs"| CORE
@@ -356,7 +356,7 @@ R.tips = ['flowchart TD', 'flowchart LR'].map(h => { const g = mmdParse(h + SHAP
         import hashlib
         h = [hashlib.sha256(s.encode()).hexdigest() for s in self.R["pin"]]
         self.assertEqual(h, ["14cde5b0dda801fe589c9ca9a4d43c5b01e9252b90d4b7cdba8dbdb991f73fd4",
-                             "145a199fb635df0dc6632e09c854ecf18d91e63cfc03e1c548046c9d7ff4ff7c"])   # re-pinned: diagram labels renamed
+                             "a0e264d885690cd47030e5f7f9f58c336497eed6faa3cbef1ec51a196771cf0b"])   # re-pinned: diagram labels renamed
         for s in (self.R["md"], self.R["xss"]):
             self.assertNotIn("mmdfe", s)
             self.assertNotIn("data-c", s)

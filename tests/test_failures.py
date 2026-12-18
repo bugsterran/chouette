@@ -1,4 +1,4 @@
-"""Deterministic tests for sidereus/failures.py (grading, signatures, alerts, cards) and sidereus/cards.py.
+"""Deterministic tests for chouette/failures.py (grading, signatures, alerts, cards) and chouette/cards.py.
 
 No live files are written: `_card_add` is replaced by a recorder in failures, and the real
 `_card_add` is only exercised against a temp CARDS path. No threads are started (module load only).
@@ -12,12 +12,12 @@ from datetime import datetime, timezone
 from unittest import mock
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-F = sidereus("failures")
-S = sidereus("failures_scan")   # grading/signature/line parsing moved there 2026-09-24
-C = sidereus("cards")
-Q = sidereus("quota")
+F = chouette("failures")
+S = chouette("failures_scan")   # grading/signature/line parsing moved there 2026-09-24
+C = chouette("cards")
+Q = chouette("quota")
 _FROZEN = _clock.frozen(F, S)
 
 

@@ -10,7 +10,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from tests._load import sidereus, ROOT
+from tests._load import chouette, ROOT
 
 D = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude", "pipelines")
 
@@ -35,7 +35,7 @@ class SecurityPipelineTest(unittest.TestCase):
     def test_task_contract(self):
         t = self.st[1]["task"]
         for w in ("<repo>/.oss-scanner/threat_model.md", "<repo>/threat_model.md",
-                  "no threat model — copy <sidereus>/templates/oss-scanner/ to <repo>/.oss-scanner/",
+                  "no threat model — copy <chouette>/templates/oss-scanner/ to <repo>/.oss-scanner/",
                   "--log-show", "--mark <slug>@<file> resolved", "--log-review",
                   "Never quote", "unverified", "in-scope", "severity rubric", "no installs"):
             self.assertIn(w, t)
@@ -89,8 +89,8 @@ class SecurityPipelineTest(unittest.TestCase):
         self.assertIn("gh run view <id> --json attempt", st[0]["task"])
 
 
-AV = sidereus("arch_verify")
-SR = sidereus("sec_report")
+AV = chouette("arch_verify")
+SR = chouette("sec_report")
 BANDIT = {"results": [{"filename": "./a.py", "line_number": 1, "test_id": "B105", "issue_severity": "LOW",
                        "issue_text": "PLANTED-MESSAGE"}], "metrics": {"./a.py": {}, "_totals": {}}}
 
@@ -100,7 +100,7 @@ class ReportRun(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("arch_checks_cli_rep", os.path.join(ROOT, "scripts", "arch_checks.py"))
         self.cli = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.cli)
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-secrep-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-secrep-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.repo, self.store = os.path.join(self.tmp, "repo"), os.path.join(self.tmp, "store")
         os.makedirs(self.repo)
@@ -157,7 +157,7 @@ class ReportRun(unittest.TestCase):
                        "--quiet", "--", "alpine:3.19"], seen)
 
     def test_self_repo_deps_lines_and_delta(self):
-        with mock.patch.object(self.cli, "SIDEREUS_ROOT", self.repo):
+        with mock.patch.object(self.cli, "CHOUETTE_ROOT", self.repo):
             self.cli.run(self.repo, dev=True, offline=True)
             rc, line = self.cli.run(self.repo)
         kdir, names = self.reports()

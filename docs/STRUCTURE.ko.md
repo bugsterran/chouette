@@ -84,7 +84,7 @@ flowchart LR
 ### 검증 규칙
 
 `scripts/arch_verify.py` 는 `git show <커밋>:<파일>` 로 읽는다(작업 트리는 안 본다). 심볼 ±2줄(`ARCH_K`), 게이트 70%(`ARCH_GATE_MIN`).
-흐름(`sidereus/arch_flow.py`)도 단계마다 같은 방식으로 검증하지만 연결 비율·게이트 종료 코드·`map.md` 에는 영향이 없다.
+흐름(`chouette/arch_flow.py`)도 단계마다 같은 방식으로 검증하지만 연결 비율·게이트 종료 코드·`map.md` 에는 영향이 없다.
 
 ### 저장
 
@@ -118,7 +118,7 @@ flowchart LR
 
 ### 파일
 
-`sidereus/arch_map.py`(`/api/arch`) · `arch_track.py`(진행 중 실행) · `arch_verify.py`(연결 검증, 저장) · `arch_sym.py`(심볼 정의 확인) · `arch_flow.py`(흐름) · `arch_schema.py`(map.json 형식) ·
+`chouette/arch_map.py`(`/api/arch`) · `arch_track.py`(진행 중 실행) · `arch_verify.py`(연결 검증, 저장) · `arch_sym.py`(심볼 정의 확인) · `arch_flow.py`(흐름) · `arch_schema.py`(map.json 형식) ·
 `structure.py`, `structure_scan.py`, `structure_lang*.py`, `structure_plug.py`(트리맵) · `structure_tree.py`(소스 창) ·
 `arch_checks.py`(보안 검사 결과) · `web/js/80`–`84k-structure*.js`, `web/js/84l`–`84l6-structure-arch-*.js`(보안 검사, 실행 요청), `84m`/`84m2`(«HTML 추출») ·
 `scripts/arch_checks.py`(보안 검사 실행).

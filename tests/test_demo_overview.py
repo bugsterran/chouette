@@ -6,10 +6,10 @@ tests/test_demo.py keeps the name denylist scan over the whole demo payload.
 import json
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-demo = sidereus("demo")
-nm = sidereus("now_marks")
+demo = chouette("demo")
+nm = chouette("now_marks")
 
 A = 1_790_000_000
 KEYS = {"k", "n", "g", "t0", "t1", "ok"}

@@ -5,18 +5,18 @@ import unittest
 from types import SimpleNamespace
 
 from tests._fs import rmtree_force
-from tests._load import sidereus
+from tests._load import chouette
 
-gv = sidereus("git_view")
-gr = sidereus("git_rail")   # rail internals live here (split 2026-09-25)
+gv = chouette("git_view")
+gr = chouette("git_rail")   # rail internals live here (split 2026-09-25)
 
 RAW = ("\0".join([":100644 100644 aaa bbb M", "web/js/a.js",
                   ":000000 100644 000 ccc A", "web/css/new.css",
                   ":100644 000000 ddd 000 D", "old.txt",
-                  ":100644 100644 eee fff R087", "sidereus/x.py", "sidereus/y.py",
+                  ":100644 100644 eee fff R087", "chouette/x.py", "chouette/y.py",
                   ":100644 100644 111 222 M", "img.png",
                   "3\t1\tweb/js/a.js", "10\t0\tweb/css/new.css", "0\t7\told.txt",
-                  "2\t2\t", "sidereus/x.py", "sidereus/y.py", "-\t-\timg.png"]) + "\0")
+                  "2\t2\t", "chouette/x.py", "chouette/y.py", "-\t-\timg.png"]) + "\0")
 STATUS = ("# branch.oid 1234\n# branch.head feat/rail\n# branch.upstream origin/feat/rail\n"
           "# branch.ab +2 -1\n1 .M N... 100644 100644 100644 aaa bbb web/js/a.js\n")
 LOG = "abc1234\t1790000000\tFirst subject\ndef5678\t1789990000\tSecond\n"
@@ -46,11 +46,11 @@ class Rail(unittest.TestCase):
                          ("feat/rail", "origin/feat/rail", 2, 1, True))
         f = {x["path"]: x for x in d["files"]}
         self.assertEqual([x["path"] for x in d["files"]],
-                         ["web/js/a.js", "web/css/new.css", "old.txt", "sidereus/y.py", "img.png"])
+                         ["web/js/a.js", "web/css/new.css", "old.txt", "chouette/y.py", "img.png"])
         self.assertEqual((f["web/js/a.js"]["st"], f["web/js/a.js"]["add"], f["web/js/a.js"]["del"]), ("M", 3, 1))
         self.assertEqual(f["web/css/new.css"]["st"], "A")
         self.assertEqual((f["old.txt"]["st"], f["old.txt"]["del"]), ("D", 7))
-        self.assertEqual((f["sidereus/y.py"]["st"], f["sidereus/y.py"]["old"], f["sidereus/y.py"]["add"]), ("R", "sidereus/x.py", 2))
+        self.assertEqual((f["chouette/y.py"]["st"], f["chouette/y.py"]["old"], f["chouette/y.py"]["add"]), ("R", "chouette/x.py", 2))
         self.assertTrue(f["img.png"]["bin"])
         self.assertEqual((d["n"], d["add"], d["del"]), (5, 15, 10))
         self.assertEqual(d["commits"][0], {"sha": "abc1234", "at": 1790000000, "msg": "First subject"})

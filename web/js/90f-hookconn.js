@@ -1,4 +1,4 @@
-// «Connect» notice for CLIs installed without Chouette hooks (GET/POST /api/hooks/connect, sidereus/hook_connect.py).
+// «Connect» notice for CLIs installed without Chouette hooks (GET/POST /api/hooks/connect, chouette/hook_connect.py).
 // One renderer for two places: 'pl' = bottom of the expanded «Working now» list (48j), 'dx' = Settings «Diagnostics» (90e).
 // ⚠Rule 7: «Connect» only previews (dry); nothing is written before «Apply», which posts the preview's base sha (409 = file changed).
 // ⚠Metadata only on the list (names · states · paths); the diff is shown only after a click, like the other config-write previews.
@@ -9,7 +9,7 @@ function hcDropPrev(keep){ for(const k of Object.keys(HCS)) if(k !== keep && HCS
 const HC_TTL = 300000;                      // refetch at most every 5 min from repaints; «Refresh» and «Apply» force it
 const HC_LOGO = { cursor: 'cu', codex: 'cx', gemini: 'gm', copilot: 'cp', pi: 'pi' };
 const hcOn = () => !(typeof FEATS === 'object' && FEATS && FEATS.diag === false);   // ⚠the route 404s with the feature off
-const hcLater = p => lsGet('sidereus.hclater.' + p, '') === '1';
+const hcLater = p => lsGet('chouette.hclater.' + p, '') === '1';
 async function hcLoad(force){
   if(HC_LD && force) HC_AGAIN = true;   // ⚠a forced reload during a poll fetch must not be dropped: that fetch predates the write
   if(!hcOn() || HC_LD || (HC && !force && Date.now() - HC_AT < HC_TTL)) return;
@@ -77,11 +77,11 @@ const hcErr = e => e && e.status === 409 ? T('The file changed since the preview
 // A failed second write (pi) carries the first file's backup(s): ⚠shown so the person can undo the half-done write.
 const hcBak = e => { const b = e && e.body; const L = b && Array.isArray(b.backups) ? b.backups : (b && b.backup ? [b.backup] : []); return L.filter(x => typeof x === 'string' && x).join(', '); };
 async function hcAct(a, p){
-  if(a === 'later'){ lsSet('sidereus.hclater.' + p, '1'); hcPaint(); return; }
+  if(a === 'later'){ lsSet('chouette.hclater.' + p, '1'); hcPaint(); return; }
   if(a === 'cancel'){ delete HCS[p]; hcPaint(); return; }
   if(a === 'open'){   // Settings › «Diagnostics» (CFGCAT · cfgOpen, 90-settings.js), then the same dry preview there
     if(typeof cfgOpen !== 'function') return;
-    CFGCAT = 'dx'; if(typeof tabSet === 'function') tabSet('sidereus.cfgcat', 'dx');
+    CFGCAT = 'dx'; if(typeof tabSet === 'function') tabSet('chouette.cfgcat', 'dx');
     cfgOpen();
     if(!(HCS[p] && HCS[p].st === 'prev')) return hcAct('go', p);
     return;

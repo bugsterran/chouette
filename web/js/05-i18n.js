@@ -189,13 +189,13 @@ function TE(r){
   return v ? T(s).replace(/\{(\w+)\}/g, (all, k) => Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : all) : T(s);
 }
 // ⚠User data (project/agent names) must not go through T() or srvEn(): a name equal to a dictionary key or server phrase
-//   would be translated. Only the server's fixed placeholders are translated here (sidereus/burn_scan.py, sidereus/failures.py).
+//   would be translated. Only the server's fixed placeholders are translated here (chouette/burn_scan.py, chouette/failures.py).
 function TN(s){
-  // sidereus/burn.py subagent row '<name> (subagent, in Korean)': only the suffix is translated, the name stays user data.
+  // chouette/burn.py subagent row '<name> (subagent, in Korean)': only the suffix is translated, the name stays user data.
   if(LANG === 'en' && typeof s === 'string' && / \(서브에이전트\)$/.test(s)) return TN(s.slice(0, -9)) + ' (subagent)';
   // ⚠«Agent» = label on cards saved before the 2026-09-25 rename; singular here (T() of «Subagents» is the plural header).
   if(s === '서브에이전트' || s === '에이전트') return LANG === 'en' ? 'Subagent' : '서브에이전트';
-  // sidereus/burn_scan.py _slug_name placeholders stay Korean on the wire (stored group key); translated only here.
+  // chouette/burn_scan.py _slug_name placeholders stay Korean on the wire (stored group key); translated only here.
   return (s === '백그라운드 작업' || s === '임시(스크래치패드)' || s === '홈' || /^기타 \d+개$/.test(s)) ? srvEn(s) : s;
 }
 // Overview-first: nothing saved / invalid / old 'work' (now a modal) lands on Overview (no feature flag, so never in mbTabsOff).
@@ -213,7 +213,7 @@ let mainView = (() => { try { const off = JSON.parse(UIS.mbTabsOff || '[]'), ok 
                               const h = (typeof mvHashKey !== 'function' || typeof ISPOP === 'undefined' || ISPOP || ISWP || ISBP) ? null : mvHashKey(location.hash);
                               const o = tabOwn('mbMainView'), s = UIS.mbStartView, v = ok(h) ? h : ok(o) ? o : ok(s) ? s : UIS.mbMainView;
                               // ⚠'fail' (tab removed 2026-09-23, now alerts) is not listed -> default tab.
-                              const r = ok(v) ? v : 'ov', tk = UIS['sidereus.tkview'], pv = UIS['sidereus.plview'];   // ⚠property access: tests stub UIS as a plain object
+                              const r = ok(v) ? v : 'ov', tk = UIS['chouette.tkview'], pv = UIS['chouette.plview'];   // ⚠property access: tests stub UIS as a plain object
                               const mv = r === 'token' ? tk : r === 'pipe' ? pv : '';
                               // ⚠A typed hash still wins: the old sub-view only migrates to 47a TLVIEW, the tab stays the hash's.
                               if((mv === 'tools' || mv === 'conn') && ok('tools')){

@@ -9,11 +9,11 @@ import types
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-SN = sidereus("structure_snap")
-S = sidereus("structure")
-GI = sidereus("gitinfo")
+SN = chouette("structure_snap")
+S = chouette("structure")
+GI = chouette("gitinfo")
 
 
 class _BlockingPipe(object):
@@ -102,7 +102,7 @@ class FailedStageNotPersisted(unittest.TestCase):
 
     def _run(self, tree):
         writes = []
-        cur = sidereus("structure_scan")._struct_build([("a.py", b"def f():\n    return 1\n")])
+        cur = chouette("structure_scan")._struct_build([("a.py", b"def f():\n    return 1\n")])
         with mock.patch.object(S, "_struct_src_root", lambda p: self.root), \
                 mock.patch.object(S, "_struct_git", lambda r: [(1, "b" * 40)]), \
                 mock.patch.object(S, "_struct_git_tree", tree), \
@@ -120,7 +120,7 @@ class FailedStageNotPersisted(unittest.TestCase):
         self.assertEqual(S._struct_out_cache, {})
 
     def test_ok_stage_written(self):
-        cur = sidereus("structure_scan")._struct_build([("a.py", b"def f():\n    return 1\n")])
+        cur = chouette("structure_scan")._struct_build([("a.py", b"def f():\n    return 1\n")])
         out, writes = self._run(lambda r, s, t=False: cur)
         self.assertNotIn("incomplete", out)
         self.assertIn("out", writes)

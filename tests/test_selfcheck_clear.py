@@ -1,10 +1,10 @@
 """selfcheck: a /clear pair (official keeps the old sid on the same pid, our row has the new sid) is not a mismatch."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ss = sidereus("sessions_health")
-W = sidereus("warn")
+ss = chouette("sessions_health")
+W = chouette("warn")
 
 OLD = "aa11aa11-0000-4000-8000-000000000000"
 NEW = "bb22bb22-0000-4000-8000-000000000000"

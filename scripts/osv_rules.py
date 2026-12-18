@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Usage rules for osv-scanner findings (sidereus/osv_use.py): list unjudged ids, append a rule, validate the files.
+"""Usage rules for osv-scanner findings (chouette/osv_use.py): list unjudged ids, append a rule, validate the files.
 
 usage: osv_rules.py --unjudged --repo <path> | --append '<json rule>' | --check
   --unjudged --repo R   print `id<TAB>package<TAB>cves` of every osv-scanner finding whose use is «none» in R's newest
@@ -7,18 +7,18 @@ usage: osv_rules.py --unjudged --repo <path> | --append '<json rule>' | --check
   --append '<rule>'     validate one rule {name, ids, any, globs, src, at} and append it to <ARCH_DIR>/osv-rules.json
                         (atomic write; a duplicate name, a bad rule or a bad existing file leaves the file unchanged).
   --check               validate the pack (templates/osv-usage/pack.json) and the user file; exit 1 on any error.
-⚠Rules hold fixed strings only. The Sidereus server never runs this or writes the rule file.
+⚠Rules hold fixed strings only. The Chouette server never runs this or writes the rule file.
 """
 import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sidereus import arch_checks as AC  # noqa: E402  (path set just above)
-from sidereus import arch_verify as AV  # noqa: E402
-from sidereus import osv_use as OU  # noqa: E402
-from sidereus import sec_checks as SC  # noqa: E402
-from sidereus.bus import _atomic_write  # noqa: E402
+from chouette import arch_checks as AC  # noqa: E402  (path set just above)
+from chouette import arch_verify as AV  # noqa: E402
+from chouette import osv_use as OU  # noqa: E402
+from chouette import sec_checks as SC  # noqa: E402
+from chouette.bus import _atomic_write  # noqa: E402
 
 
 def unjudged(repo):

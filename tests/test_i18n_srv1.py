@@ -1,4 +1,4 @@
-"""Server text from chat_server.py and sidereus/a*-h*.py is English with a Korean entry in I18N.ko.
+"""Server text from chat_server.py and chouette/a*-h*.py is English with a Korean entry in I18N.ko.
 
 warn_once templates and {msg, vars} replies are looked up by TV() on the page; a missing ko entry falls back to
 English silently, so this test is the guard. Static source scan + the real dictionaries loaded in node.
@@ -19,7 +19,7 @@ def _read(p):
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = [os.path.join(ROOT, "chat_server.py")] + sorted(glob.glob(os.path.join(ROOT, "sidereus", "[a-h]*.py")))
+FILES = [os.path.join(ROOT, "chat_server.py")] + sorted(glob.glob(os.path.join(ROOT, "chouette", "[a-h]*.py")))
 HANGUL = re.compile("[가-힣]")
 
 _LOAD = r"""
@@ -39,7 +39,7 @@ def _ko():
 def _hook_docs():
     """HOOK_DOC_EN of every platform module (fixed phrase baked into the hooks warning template)."""
     out = []
-    for p in glob.glob(os.path.join(ROOT, "sidereus", "plat_*.py")):
+    for p in glob.glob(os.path.join(ROOT, "chouette", "plat_*.py")):
         m = re.search(r'^HOOK_DOC_EN = "([^"]+)"', _read(p), re.M)
         if m:
             out.append(m.group(1))

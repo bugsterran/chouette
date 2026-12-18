@@ -1,14 +1,14 @@
 """`live_cwds` off Mac: no process snapshot, liveness comes from `claude agents` alone. No live files or processes."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-lv = sidereus("live")
-nt = sidereus("notes")
+lv = chouette("live")
+nt = chouette("notes")
 
 SID = "87821821-791d-4b4d-a2f1-122463e2b2bb"
 NEW = "bb22bb22-0000-4000-8000-000000000002"
-CWD = "C:\\Users\\bugst\\sidereus"   # raw `claude agents --json` form; transcripts carry the same string
+CWD = "C:\\Users\\bugst\\chouette"   # raw `claude agents --json` form; transcripts carry the same string
 
 
 class LiveNonMac(unittest.TestCase):
@@ -31,7 +31,7 @@ class LiveNonMac(unittest.TestCase):
         # shape of a real Windows `claude agents --json` entry (keyed by pid string as agent_view returns)
         lv.agent_view = lambda ttl=None: {"29308": {"pid": 29308, "cwd": CWD, "kind": "interactive",
                                                     "startedAt": 1792885170431, "sessionId": SID,
-                                                    "name": "sidereus-85", "status": "idle"}}
+                                                    "name": "chouette-85", "status": "idle"}}
         live = lv.live_cwds(ttl=0)
         self.assertEqual(live, {})                 # bound by id, so no path slot (same as the Mac path)
         self.assertTrue(lv.sid_alive(SID))

@@ -116,15 +116,15 @@ class CodexWake(unittest.TestCase):
         self.meta("codex-tui", "cli")
         self.old = (cw.SOCK_DIR, cw.LOG, cw.FIRST_S, cw.CODEX_VER)
         cw.SOCK_DIR, cw.LOG, cw.CODEX_VER = self.sd, os.path.join(self.d, "wake.log"), None
-        self._env = os.environ.pop("SIDEREUS_MAIL_WAIT_MAX", None)
+        self._env = os.environ.pop("CHOUETTE_MAIL_WAIT_MAX", None)
         self.daemon = None
 
     def tearDown(self):
         cw.SOCK_DIR, cw.LOG, cw.FIRST_S, cw.CODEX_VER = self.old
         cw.gms.set_platform("gemini")
-        os.environ.pop("SIDEREUS_MAIL_WAIT_MAX", None)
+        os.environ.pop("CHOUETTE_MAIL_WAIT_MAX", None)
         if self._env is not None:
-            os.environ["SIDEREUS_MAIL_WAIT_MAX"] = self._env
+            os.environ["CHOUETTE_MAIL_WAIT_MAX"] = self._env
         if self.daemon:
             self.daemon.close()
         for p in (self.d, self.cwd, self.sd):
@@ -288,7 +288,7 @@ class CodexWake(unittest.TestCase):
         self.assertEqual(d.methods(), [])
 
     def test_cap_stops_turns(self):
-        os.environ["SIDEREUS_MAIL_WAIT_MAX"] = "1"
+        os.environ["CHOUETTE_MAIL_WAIT_MAX"] = "1"
         d = self.serve()
         self.assertEqual(self.run_cw(on_sleep=lambda n: self.dm() if n == 2 else None), "fired")
         self.assertEqual(self.wake_n(), 1)

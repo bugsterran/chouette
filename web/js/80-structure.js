@@ -30,13 +30,13 @@ let strTests = 0;          // Code filter — 0 «Source» (default) · 1 «All�
 { const v = lsGet('mbStrTests', ''); strTests = (v === '1') ? 1 : (v === '2') ? 2 : 0; }
 // ★Color axis — default is **"recent change"** (2026-09-22: too much gray, and clicking meant nothing).
 // churn (edit count) is **overwhelmingly 0**, so the screen becomes one color
-// — measured share of 0-edit cells: sidereus 64.3% · repo-B 87.5% · repo-A 83.2%.
+// — measured share of 0-edit cells: chouette 64.3% · repo-B 87.5% · repo-A 83.2%.
 // ⚠Do not create a new color family — both axes use `STR_COL` below (5-step blue) as is.
 let strAxis = 'recent';
 strAxis = (lsGet('mbStrAxis', '') === 'churn') ? 'churn' : 'recent';
 // ★View mode — 'arch' (module map, 84j) · 'size' (treemap). Default 'arch'; a saved value other than 'size' (old 'rel') falls back to it.
 let strMode = 'arch';
-{ const m = tabGet('sidereus.strmd', ''); strMode = m === 'size' ? 'size' : 'arch'; }
+{ const m = tabGet('chouette.strmd', ''); strMode = m === 'size' ? 'size' : 'arch'; }
 let strFull = 0;           // Drilling into "+N more" = 1. Passed to the server as `full=1` to lift the area cap
 let strPan = null;         // Open cell panel {ak, fk, name} · {ak, list:1, name} · null = closed
 // ★Code/diff bodies go in a **popup** (#spop), not the panel (2026-09-22: show code in a popup,
@@ -208,7 +208,7 @@ const STR_COL_LT = ['#eef1f5', '#d3e3f5', '#a6c8ee', '#5b9be3', '#2f78d0'], STR_
 function strColor(lv){ return lv < 0 ? thc(STR_MORE, STR_MORE_LT) : thc(STR_COL, STR_COL_LT)[Math.min(STR_COL.length - 1, lv || 0)]; }
 // ── Color levels ────────────────────────────────────────────────────────────────
 // "Recent change" is cut **relatively** (against number of past snapshots). Snapshot counts differ per project
-// (measured sidereus 21 · repo-B 11 · merged 30), so cutting by absolute count makes one side wholly bright or dark.
+// (measured chouette 21 · repo-B 11 · merged 30), so cutting by absolute count makes one side wholly bright or dark.
 const STR_AGE = [0, 0.1, 0.25, 0.6];   // At or below these ratios: levels 4·3·2·1 · above: 0 (darkest)
 // In the merged view each project has a different «snapshot index being viewed» — `strBuild()` attaches it to the area.
 function strSi(a){ return (a && a.si != null) ? a.si : strIdx; }
@@ -251,7 +251,7 @@ function strProjList(){
     // ⚠Deleted worktrees leave sessions behind — their folders get no chip (server `projGone`).
     new Set([x.root || x.cwd].concat(x.repos || [])).forEach(p => { if(p && !PROJ_GONE.has(p)){ const e = get(p); e.ss.push(who); if(x.state !== 'done') e.open++; } });
   });
-  [strOn[0], strHome].forEach(p => { if(p && !PROJ_GONE.has(p)) get(p); });   // the selection and sidereus itself always have a chip
+  [strOn[0], strHome].forEach(p => { if(p && !PROJ_GONE.has(p)) get(p); });   // the selection and chouette itself always have a chip
   const out = [...m.values()], cnt = {};
   out.forEach(e => { e.name = strShort(e.p); cnt[e.name] = (cnt[e.name] || 0) + 1; });
   // Same last folder name in two projects — prefix the parent folder (parent/child).
@@ -270,7 +270,7 @@ function strDefProj(){
 function strPickDef(){
   if(strOn[0] && PROJ_GONE.has(strOn[0])){ strStop(); strOn = []; strAuto = 1; }   // selected folder deleted -> back to the default pick
   if(!strAuto) return;
-  const w = tabGet('sidereus.strp', ''), d = (w && strProjs().indexOf(w) >= 0) ? w : strDefProj();   // last chosen project wins while it is still listed
+  const w = tabGet('chouette.strp', ''), d = (w && strProjs().indexOf(w) >= 0) ? w : strDefProj();   // last chosen project wins while it is still listed
   if(!d) return;
   strAuto = 0;
   if(strOn[0] !== d){ strStop(); strOn = [d]; strZoom = ''; strErr = ''; strRebuild(true); }
@@ -291,7 +291,7 @@ function strCacheGet(p){
 // ── Several projects in one treemap ────────────────────────────────────────────
 // Time axis: the **union** of snapshot times of the enabled projects; each project uses «the latest snapshot at or before
 // that time» (step-wise). Needed because each project's snapshot times differ
-// (measured 2026-09-22: sidereus 21 from 9/2 · repo-A 11 from 2017.8 → union 30).
+// (measured 2026-09-22: chouette 21 from 9/2 · repo-A 11 from 2017.8 → union 30).
 // ⚠At times earlier than a project's first snapshot, **drop it instead of drawing 0** — it did not exist then.
 // Leaving 0 reads as «existed but was empty».
 function strPick(snaps, t){          // Last snapshot index with at <= t (-1 if none)
@@ -474,7 +474,7 @@ function paintStruct(){
   const run = typeof plLiveProjs === 'function' && typeof PLS === 'object' ? plLiveProjs(SESS, plMem(), plKnown()) : {};
   const items = strProjList().map(e => Object.assign({}, e, { live: e.open > 0, run: !!run[e.p] }));
   // Button = name + live dot + «…» while loading; the session count lives in the tooltip and the popover rows only.
-  const pCombo = ppComboHtml({ k: 'str', label: T('Project'), items: items, cur: strOn[0] || '', rkey: 'sidereus.strrecent', pick: strPickProj,
+  const pCombo = ppComboHtml({ k: 'str', label: T('Project'), items: items, cur: strOn[0] || '', rkey: 'chouette.strrecent', pick: strPickProj,
     badge: e => (run[e.p] ? plLiveDot(run[e.p].length) : '') + (strLoad[strCk(e.p)] ? ' …' : ''),
     tip: e => { const ss = e.ss || [];
       return e.p + (ss.length ? '\n' + T('Sessions') + ' ' + ss.length + ': ' + ss.join(', ') : '') + (strLoad[strCk(e.p)] ? ' — ' + T('loading') : ''); },

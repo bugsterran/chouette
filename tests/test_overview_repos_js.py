@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests._node import node_e
 from tests.test_overview_code_js import CSS, DOT, H2, _src, card, cards
 from tests.test_overview_js import FAKE_DOM, SECRET, js, sess, text
@@ -116,7 +116,7 @@ class OverviewRepos(unittest.TestCase):
         self.assertEqual(labels(c), ["k/api (worktree 1)", "proj2/admin"])   # a generic leaf keeps its parent, as ident._proj_name
 
     def test_repo_name_matches_server_proj_name(self):
-        ident = sidereus("ident")
+        ident = chouette("ident")
         ins = ["/w/proj2/admin", "/w/a/src", "/w/plain", "/r/M/.claude/worktrees/agent-x", "/r/p/admin/.claude/worktrees/a",
                "/.claude/worktrees/x", "/w/app/", "/admin", "/w/x/.claude", "/w/api-docs"] + ["/q/%s" % d for d in sorted(ident.GENERIC_DIRS)]
         old = ident._proj_root

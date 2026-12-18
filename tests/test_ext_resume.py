@@ -5,11 +5,11 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")   # store internals are patched on their owner
-gm = sidereus("plat_gemini")
+ext = chouette("ext")
+st = chouette("ext_store")   # store internals are patched on their owner
+gm = chouette("plat_gemini")
 
 NOW = 1790000000.0
 
@@ -109,7 +109,7 @@ class Resume(unittest.TestCase):
         self.feed("UserPromptSubmit", NOW - 10, "c2", platform="codex", cwd="/w/two")
         rows = ext.ext_rows()
         self.assertEqual(sorted(r["sid"] for r in rows), ["c1", "c2"])
-        term = sidereus("term")
+        term = chouette("term")
         ps = {"4242": "4242 ?? codex app-server", "501": "501 ttys005 codex TERM_PROGRAM=iTerm.app",
               "502": "502 ttys006 codex TERM_PROGRAM=iTerm.app"}
         cwd = {"501": "/w/one", "502": "/w/two"}

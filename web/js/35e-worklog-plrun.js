@@ -170,7 +170,7 @@ function wpFetchOrder(proj){
     WPPL[proj] = m; wpRefresh(document);
   }).catch(e => softErr('wpOrder', e));
 }
-// Cross-window jump: the popup writes sidereus.pljump; the main window picks it up within 10 s, else ignores it.
+// Cross-window jump: the popup writes chouette.pljump; the main window picks it up within 10 s, else ignores it.
 function wpJumpRecv(raw, now){
   let v; try{ v = JSON.parse(raw || ''); }catch(e){ return null; }
   if(!v || typeof v.proj !== 'string' || typeof v.name !== 'string' || !v.proj || !v.name || typeof v.at !== 'number') return null;
@@ -188,7 +188,7 @@ document.addEventListener('click', e => {
   const j = t.closest('[data-wplj]');
   if(j){
     const w = j.closest('.wpl');
-    try{ localStorage.setItem('sidereus.pljump', JSON.stringify({ proj: w.dataset.wplp, name: w.dataset.wpln, at: Date.now() })); }catch(err){ softErr('pljump', err); }
+    try{ localStorage.setItem('chouette.pljump', JSON.stringify({ proj: w.dataset.wplp, name: w.dataset.wpln, at: Date.now() })); }catch(err){ softErr('pljump', err); }
     try{ if(window.opener) window.opener.focus(); }catch(err){ softErr('pljumpFocus', err); }
     return;
   }
@@ -206,7 +206,7 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Enter' && e.target && e.target.matches && e.target.matches('[data-wpls],[data-wplc]')){ e.preventDefault(); e.target.click(); }
 });
 window.addEventListener('storage', e => {
-  if(e.key !== 'sidereus.pljump' || ISWP || ISPOP) return;
+  if(e.key !== 'chouette.pljump' || ISWP || ISPOP) return;
   const j = wpJumpRecv(e.newValue, Date.now());
   if(!j || !wpJumpKnown(j.proj)) return;
   setMainView('pipe');      // ⚠no scroll / centre — plOvPick only repaints

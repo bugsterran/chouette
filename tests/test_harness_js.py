@@ -308,7 +308,7 @@ class Harness(unittest.TestCase):
         self.assertNotIn("class=hnl>", summ)
 
     def test_verdict_line_and_rows(self):
-        from sidereus import demo
+        from chouette import demo
         code, d = demo._demo_harness(1e9, "/api/harness")
         self.assertEqual(code, 200)
         whys = set()
@@ -321,7 +321,7 @@ class Harness(unittest.TestCase):
         d["agents"][1]["vd"]["vp"]["pipe"] = "<x>"
         d["mcps"][0]["vd"] = {"lvl": "<bad>", "why": "mcp_fail", "id": "v9"}   # unknown lvl is ignored, never reaches a class
         # R3: Claude Code skill/MCP rows live in the Tools tab list, so count over both views (Harness «Config map» fold + list): every count has a row.
-        from sidereus import demo_tools
+        from chouette import demo_tools
         _, tl = demo_tools._demo_tools(1e9, "/api/tools", "")
         hh, h = _js_tools("HN.data[hnKey('/w/a')] = %s; HN.at[hnKey('/w/a')] = NOW; TOOLS = %s; toolsAt = NOW;"
                           " const box = {innerHTML: '', querySelector(){ return null; }}; paintTools(box); console.log(JSON.stringify([hnHtml(), box.innerHTML]))"

@@ -20,7 +20,7 @@ Rules:
   ⚠Without the key the old commit-at-once path runs (other CLIs, ext-hooks/gemini_mail_stop.py).
 - ⚠ Never traps a session: any error or budget overrun -> exit 0 with empty stdout. Message bodies are
   never put in the reason (metadata only, never conversation text).
-- Exception: a Sidereus relay (kind "relay", idSrc "viewer" — a human-written instruction) is delivered with
+- Exception: a Chouette relay (kind "relay", idSrc "viewer" — a human-written instruction) is delivered with
   its body, even with a live watcher; each delivery is recorded as kind "hooked" in acks.jsonl and the
   per-session relay_t cursor, so it is never delivered twice.
 """
@@ -51,7 +51,7 @@ STATE_TTL_S = 7 * 86400
 MAX_NAMES = 5
 RELAY_LOOKBACK_S = 24 * 3600
 RELAY_MAX = 3
-RELAY_BODY_MAX = 20000     # = sidereus/bus.py DM_MAX, so a body the viewer accepted is handed over whole
+RELAY_BODY_MAX = 20000     # = chouette/bus.py DM_MAX, so a body the viewer accepted is handed over whole
 RELAY_TOTAL_MAX = 24000    # whole-reason cap: relays past it wait for the next stop instead of being cut
 # ⚠Not "delivered": a mailbox watcher marks it within ~1s but only notifies, never hands over the body (measured 2026-09-27, relay 94037a59 skipped)
 RELAY_SEEN = ("hooked", "ack")
@@ -199,7 +199,7 @@ def relay_part(t, m):
     body = str(m.get("body") or "")
     if len(body) > RELAY_BODY_MAX:
         body = body[:RELAY_BODY_MAX] + f"… (truncated — read the full text with mailbox_inbox, id {m.get('id')})"
-    return (f"[Sidereus relay — an instruction a person sent from Sidereus] from {m.get('from') or '?'} · {hm} "
+    return (f"[Chouette relay — an instruction a person sent from Chouette] from {m.get('from') or '?'} · {hm} "
             f"· id {m.get('id')}\n{body}")
 
 

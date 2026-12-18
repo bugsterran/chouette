@@ -5,10 +5,10 @@ What the viewer is, how to run and check it, and the feature record. Traps: [TRA
 ## What it is
 
 - Session control viewer at `http://127.0.0.1:8799`, started by launchd `<label>.viewer` (labels are `<label>.<job>`: viewer, watch, databackup; the prefix comes from config `launchd_labels`).
-- Entry `chat_server.py` · Python body in `sidereus/<domain>.py` · screen in `web/`, assembled into one inline PAGE at import (`_load_page`) ⇒ **restart to apply a UI change**.
+- Entry `chat_server.py` · Python body in `chouette/<domain>.py` · screen in `web/`, assembled into one inline PAGE at import (`_load_page`) ⇒ **restart to apply a UI change**.
 - Git remote `origin` is a private GitHub repo; the orchestrator commits and pushes only when the owner asks (agents never push; Chouette itself never runs git write commands). Run `bash backup.sh` after a change (keeps the last 10).
 - Separate owners: this folder (viewer) is one session; other projects have their own sessions. Their files do not overlap.
-- ★**Name** (owner decision 2026-08-19): «Mailbox» → «Agora» (a square: the place where agents exchange messages), since renamed **Sidereus** (2026-10-13), then **Chouette** (0.28.0; code name stays `sidereus`). It started as a viewer for inter-session chat; session control, alarms and stale-thread detection now sit on top, so «mailbox» no longer fit.
+- ★**Name** (owner decision 2026-08-19): «Mailbox» → «Agora» (a square: the place where agents exchange messages), since renamed **Chouette**. It started as a viewer for inter-session chat; session control, alarms and stale-thread detection now sit on top, so «mailbox» no longer fit.
   - ⚠**Only screen and document names changed.** `mailbox_*` tools · `MAILBOX_ME/SELF` · `~/.mailbox-mcp` · launchd labels · `bus.jsonl` stay as they are — they are baked into every session's config, and one wrong identity setting once swallowed messages (2026-08-07).
   - ⛔`advocate/CHARTER.md` was **deliberately left alone** — its sha256 **fingerprint is the contract** (§3 · §7), so even a one-line title change makes advocate report "the rules were changed behind our back". To rename it: announce in the room first and record it in §7.
 
@@ -182,7 +182,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
       "ended but unmarked" as stale.** Cutting at 14 days left 6, the same 6 as the initial server-side measurement.
     - The cut is **stated** at the end of the list as `14d+ · 11 excluded` (silent shrinking reads as "none").
     - The server was not touched — everything needed (all `MSGS`·the `DONE` tag set·`closedT`) is already on the page.
-23. **Name: «Mailbox» → a new product name** (since renamed Sidereus, then Chouette) (owner decision 2026-08-19) — screen title·h1·tab title·startup log·doc titles.
+23. **Name: «Mailbox» → a new product name** (since renamed Chouette) (owner decision 2026-08-19) — screen title·h1·tab title·startup log·doc titles.
     ⛔`advocate/CHARTER.md` was **deliberately left alone**: its sha256 **fingerprint is the contract** (§3·§7), so changing just the title line
     makes advocate flag "the rules were changed behind our back". Fingerprints measured before and after: still `75c0d658`.
     The protocol (`mailbox_*`·`MAILBOX_ME/SELF`·`~/.mailbox-mcp`·launchd labels·`bus.jsonl`) is unchanged.
@@ -214,7 +214,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
     - Verified: 8 isolated cases (84% ignored · 86% one · 91% re-call kept · 20 polls kept · released after compaction · one more on refill ·
       ended session ignored · win=0 ignored) + on the live server an 88% card appeared once and stayed one after 3 polls.
 
-29. **favicon: envelope → stoa (sidereus)** (2026-08-19) — the name changed, so the picture did too.
+29. **favicon: envelope → stoa (chouette)** (2026-08-19) — the name changed, so the picture did too.
     Roof (pediment) + 3 columns + base. Still a data URI for the same reason (file routes are only `/`·`/api`, so a file would 404).
     - **Unread badge** small in the top-right corner (`ring r=5.2` + `dot r=3.8`). First drawn large at `r=7`, it
       **ate the whole roof** and the icon became unreadable. A dark ring is drawn first so it reads as a badge (otherwise it blends into the blue roof).
@@ -323,7 +323,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 ## Feature notes (2026-09-23 →)
 
 ### Branch graph API (2026-09-23)
-`GET /api/branches?cwd=<absolute path>&n=<80, cap 300>` — read-only. `branch_graph()` (`sidereus/git.py`).
+`GET /api/branches?cwd=<absolute path>&n=<80, cap 300>` — read-only. `branch_graph()` (`chouette/git.py`).
 - **Only 2** git calls: `for-each-ref` (branches·upstream·ahead/behind·time) + `log --all` (parents·subject·decorate).
 - Paths are confined by `_branch_ok()` — no new list; `_allowed_cwds()` (session cwds + touched repos) + Chouette itself.
 - Same `(cwd, n)` is **cached 20 s** (`_git_state` convention) · git timeout 6 s (same cap as `DIFF_TIMEOUT`).
@@ -344,23 +344,23 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
   - ⚠Body contrast ≥4.5 (bg·panel), glyphs ≥3. t3 is the lowest L above 4.6 over each tone's hover — lighten a surface and re-measure t3.
 - Background tone `html[data-tone=black|grey|blue]` (`mbTone`, default black): only surface variables change; semantic colours are shared. The number row is a stat panel (remaining % below 10 red · below 30 yellow); participants·rooms are list rows (`.nxr`).
 - Settings is a header gear (`#gear`) modal (`#cfgm`, including the default view), not a tab. A stored `mbMainView='cfg'` falls back to chat. ⚠Modal rows use the same state·functions as the original controls — do not create new settings.
-- Two-pane settings modal (09-23): categories on the left (`CFGCAT`, `sidereus.cfgcat`; saved views only when present) · row cards on the right `set(label, description, control)` · button group `.cfgseg` · long lists (refresh interval·range) are `select.cfgsel[data-k]` → the same `act[k]`. Tabs on top below 640px.
+- Two-pane settings modal (09-23): categories on the left (`CFGCAT`, `chouette.cfgcat`; saved views only when present) · row cards on the right `set(label, description, control)` · button group `.cfgseg` · long lists (refresh interval·range) are `select.cfgsel[data-k]` → the same `act[k]`. Tabs on top below 640px.
   - ⚠CSS is scoped as `html[data-ui=next][data-ui] #cfgbox …` (excluded from twins + beats the old `.cfgbox`/`.strp` twins). ⚠`svSwSync` does not redraw while a `<select>` has focus (the open list would close).
 - Timeline `.tlnote` hidden → `?` (`.tlq`) title · `Replay`/`Refresh`/`Range` labels before the controls (`.tlgl`).
-- Bottom status bar `#sbar` (`buildSbar()`, called from `poll()`) + drawer `#sdrw` (`sidereus.sdrw`, click·Esc). The original `#burn/#saver/#quota` nodes are **moved** into the drawer so the existing builders draw them unchanged.
+- Bottom status bar `#sbar` (`buildSbar()`, called from `poll()`) + drawer `#sdrw` (`chouette.sdrw`, click·Esc). The original `#burn/#saver/#quota` nodes are **moved** into the drawer so the existing builders draw them unchanged.
 - Rule: never the same number twice — the drawer drops burn's current %·time to reset·5h/7d rows, the 5h line's remaining time·the 7d line's date, and the sleep-prevention line. Verdict names `SV_JLONG` («Way too slow» → «way slower than the target»), «Easy» → «No throttle».
-- ⚠No burn header click under the flag — it writes `sidereus.burn` and changes the default view's folded state. Times use `CLK`/`MDCLK` (ko keeps the original calls).
+- ⚠No burn header click under the flag — it writes `chouette.burn` and changes the default view's folded state. Times use `CLK`/`MDCLK` (ko keeps the original calls).
 - ⚠All flag CSS is scoped with `html[data-ui=next]`. Twins are made for **every** rule with size·colour — making only some reverses the original cascade order.
 
 ### Timeline first · work log in a popup window (2026-09-23)
 - Default view `time` (for none stored·invalid·old `work`). Tabs: Timeline · Chat · Tokens · Structure · Branches · History · Failures. No work-log tab.
   - ⇒ Superseded (2026-12): Overview is the default view (`mainView` `ov`, «0.27.0 · Overview» below); Timeline is a secondary visual view.
 - Session card·timeline bar/name (`tlOpen`)·agent row → `wkPopup` → `/work?cwd&tid` window. The same document boots as `ISWP`, uses `#wkm` as the whole window with a one-line summary on top (`wkSum`). The main window's view does not change.
-- `popOpen` shared by the three popups (window per name · 30px cascade · resets every 8 · `POPS` registry · link toast when blocked): `sidereus_work_<tid>` · `sidereus_diff_<cwd>` · `sidereus_brdiff_<sha12>_<path>` (`/brdiff`, old `#brfm` modal removed).
+- `popOpen` shared by the three popups (window per name · 30px cascade · resets every 8 · `POPS` registry · link toast when blocked): `chouette_work_<tid>` · `chouette_diff_<cwd>` · `chouette_brdiff_<sha12>_<path>` (`/brdiff`, old `#brfm` modal removed).
 - ⚠The server paths `/work`·`/brdiff` must be in the `("/", "/diff", …)` list — missing, the popup 404s.
 
 ### Sessions needing you `#attn` (2026-09-23)
-- `17-attention.js`·`62-attention.css`, source `/api/state.attention` (sidereus/attention.py). Right under the Claude sessions heading in the sidebar, 5 rows + `+N more`.
+- `17-attention.js`·`62-attention.css`, source `/api/state.attention` (chouette/attention.py). Right under the Claude sessions heading in the sidebar, 5 rows + `+N more`.
 - Tab title `[N]`·top bar «Need you N» = `attnBadgeN()` (top signal not list·not snoozed). The old blocked/question/abort/85% cells merged into this one.
 - Signal k → APOL kind (`ATTN_APOL`): hide removes the signal, list keeps the row but excludes it from the badge. `done` is always list.
 - ★list rows (incl. `done`·`bgdone`) are not drawn at all. Row/button click = acknowledge → `mbAttnAck` {sid: `sid|sorted k|top since`}; it reappears when the key changes (new signal·new since). Snooze is behind `⋯`. The server `why` is English (= MCP text); the page renders every label from k + `v` (traps/attention.md «Attention `why` wire contract»).
@@ -376,21 +376,21 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - `36-wkcompose.js` · `#wkc` (last cell of `.wkmin` in index.html) · CSS at the end of `10-worklog-split.css`. Visible only in the `/work` window (`ISWP`).
 - Recipient = cwd of the focused pane's tab → the `mbox` of that `SESS` row (agent tabs use the parent session). In a split one box follows focus (draft kept) · empty pane focused = pane 1.
 - State: `mboxSrc!=='identity'` → disabled «not logged in to the mailbox» · `mon[].src==='proc'` (or presence watch) → ●watch · otherwise ○No mailbox watch · `blocked` → «Waiting for permission».
-- Server `POST /api/dm` → `sidereus/bus.py:dm_send` — recipient id only from identity.json (no guessing from folders), body ≤ `DM_MAX`, `from`=`VIEWER_ME`, `thread=wk:<id>`. Test `tests/test_dm_send.py`.
+- Server `POST /api/dm` → `chouette/bus.py:dm_send` — recipient id only from identity.json (no guessing from folders), body ≤ `DM_MAX`, `from`=`VIEWER_ME`, `thread=wk:<id>`. Test `tests/test_dm_send.py`.
 - Progress `Queued/relayed → Confirm(ack) → Reply`: reuses `ACK`·`CUR`·`MSGS`. Polling = the 15 s poll + `wkcTick` for 10 min after sending (5 s, on the 2.5 s tick).
 - ⚠No automatic sending — Enter/button only. ○No mailbox watch goes through a confirm line (`#wkcq`). Esc does not close the window while a draft exists (92).
 - ⚠Immediate delivery needs a watcher (watch.sh) — without it the message waits in the mailbox and is read at the next mailbox tool call.
 
 ### Branch tab commit ↔ session·cost (2026-09-24)
-- `sidereus/commit_link.py` → `GET /api/git/links?repo&shas` → `{ok, busy, links:{sha:{sid,agent,proj,ts,tok,usd,tid,cwd,how}}}`. Screen `88-branch.js` `brLk*` (row chip «session ab12cd34 · 3M» · detail «Made by» + `Open work`=`wkPopup`) · CSS `81-branch-links.css`.
+- `chouette/commit_link.py` → `GET /api/git/links?repo&shas` → `{ok, busy, links:{sha:{sid,agent,proj,ts,tok,usd,tid,cwd,how}}}`. Screen `88-branch.js` `brLk*` (row chip «session ab12cd34 · 3M» · detail «Made by» + `Open work`=`wkPopup`) · CSS `81-branch-links.css`.
 - Pairs Bash `git commit` tool_use ↔ tool_result in transcripts (30 days). Per-file offset cache `commit-links.json` (cold 2.8GB 8.7 s in the background → `busy` · incremental 0.03 s).
 - ★`git commit -q` prints no `[branch sha]` (every orchestrator commit in this repo) ⇒ the command's subject (-m · heredoc) is matched against the `git log` subject within a 15-min window (`how:"subj"`). Measured 33/33 linked.
 - ⚠Cost is **an estimate**: all tokens in the same file since the previous commit to the same repo (else file start). Subagents = parent sid + agentType. Test `tests/test_commit_link.py`.
 - ⚠Commands·output are read only on the server — the response is metadata only.
 
-### MCP `sidereus` — sessions ask Chouette (2026-09-24)
+### MCP `chouette` — sessions ask Chouette (2026-09-24)
 - ★Owner-approved: the session asks instead of a person watching the screen. Chouette only answers questions — no session control.
-- `mcp/sidereus_mcp.py` (stdio) → `GET /api/agent/{quota,peers,file,attention}` → `sidereus/agent_brief.py`. Tools·registration command in `docs/MCP.md`.
+- `mcp/chouette_mcp.py` (stdio) → `GET /api/agent/{quota,peers,file,attention}` → `chouette/agent_brief.py`. Tools·registration command in `docs/MCP.md`.
 - ⚠Responses are built field by field — session rows (`task`·`reply`·`sub[].now`) are never passed whole. Tests catch leaks.
 - ⚠Advice text only relays the saver hook verdict (`lv`·stage) — it creates no new rules.
 - ⚠Routes exist only after a viewer restart — tool responses before that are «HTTP 404 — restart».
@@ -398,21 +398,21 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 
 ### Agent row = task description (2026-09-25)
 - Timeline agent row name = the newest run's `desc` (Agent description, 80 chars on the server) + type chip (`tlAgNm`) · Claude subagents (with `aid`) only · external CLI children keep their type.
-- Setting «Show task description on subagent rows» (`sidereus.agdesc`, on by default) · ⚠off = the description is written nowhere: rows, hover cards, cursor snapshots. Test `test_agent_desc_label`.
+- Setting «Show task description on subagent rows» (`chouette.agdesc`, on by default) · ⚠off = the description is written nowhere: rows, hover cards, cursor snapshots. Test `test_agent_desc_label`.
 
 ### Fresh install showed «2 warnings» (2026-09-26)
 - Cause: a new machine has no `bus.jsonl` and no `~/.claude/projects`; both reads raised and landed on the health strip (`bus`, `sessions`).
-- Fix: `main()` calls `sidereus/bus.py` `ensure_bus()` (empty file, 0600) · `sidereus/cards.py` `_recent_transcripts` returns `[]` when the projects dir is missing.
+- Fix: `main()` calls `chouette/bus.py` `ensure_bus()` (empty file, 0600) · `chouette/cards.py` `_recent_transcripts` returns `[]` when the projects dir is missing.
 - ⚠Do not silence the `bus`/`sessions` warnings themselves — a missing file on a running install is still a real fault. Test `tests/test_fresh_install.py`.
 - Labels: `<label>.<job>` (viewer, watch, databackup); launchd untouched. Test `tests/test_launchd_label.py`.
 
 ### Workflow-tool agents were invisible (2026-09-26)
 - Cause: they live at `<session>/subagents/workflows/wf_<id>/agent-*.jsonl` (+ `journal.jsonl`, meta without `toolUseId`); every scan globbed `subagents/*.jsonl` and derived the project/sid at a fixed depth.
-- Fix: `sidereus/agents.py` `sub_globs`/`sub_paths`/`sub_sess_dir` (usage index, burn, commit link, file owner, failures) · `sidereus/agents_wf.py` `wf_runs` → session row `wf` (tree node «Workflow name ▰▱ done/total») and timeline run row (`kind:"wf"`, children `par`=`wf:<id>`).
+- Fix: `chouette/agents.py` `sub_globs`/`sub_paths`/`sub_sess_dir` (usage index, burn, commit link, file owner, failures) · `chouette/agents_wf.py` `wf_runs` → session row `wf` (tree node «Workflow name ▰▱ done/total») and timeline run row (`kind:"wf"`, children `par`=`wf:<id>`).
 - ⚠Never read journal `result` payloads or the Workflow args — only type/agentId/label/phase and the script basename. ⚠Never derive project/sid with `dirname(dirname(…))` — use `sub_sess_dir`. Test `tests/test_workflow_runs.py`.
-- State: a live run (`wf[].run`) reads «Workflow running» (`20-session-state.js` `wfRunning`/`waitOnLabel`) in the list, timeline, activity pills and header count; `sidereus/attention.py` emits no `done` while it runs (a Workflow call returns at launch, so the parent sits in `wait`).
+- State: a live run (`wf[].run`) reads «Workflow running» (`20-session-state.js` `wfRunning`/`waitOnLabel`) in the list, timeline, activity pills and header count; `chouette/attention.py` emits no `done` while it runs (a Workflow call returns at launch, so the parent sits in `wait`).
 - Run row = one line «title [Workflow] [n/m] [phase]» (+ red «N failed»); time/tokens only on the bar (`70-timeline-state.js` `tlAgNm`). ⚠The old 3-line wrap came from `.tlnm b{display:flex}` hitting `<b class=wfn>` — don't put the run title in a bare `<b>` inside `.tlnm`.
-- `sidereus/demo.py` carries a workflow run + an agent team so `scripts/screen_check.mjs` covers those nodes.
+- `chouette/demo.py` carries a workflow run + an agent team so `scripts/screen_check.mjs` covers those nodes.
 
 ### Sessions list patches in place (2026-09-26)
 - Cause: every poll rebuilt all rows because only «Ns ago» text changed → `98-a11y` re-marked every node (★~48 writes/10s → 0 after) and keyboard focus was lost.
@@ -420,8 +420,8 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - ⚠Rows must use delegated listeners on the list box — no per-row listeners (a patched row is not a new node). ⚠An element that loses its clickable class keeps its old a11y marking until the row is rebuilt.
 
 ### Review queue · board (2026-09-27)
-- Server `sidereus/review.py` → `state().review = {n, rows:[{sid,cwd,root,branch,nf,add,del,done,since}]}` · screen `REVIEW` (88c, filled by 95-poll). Header «Review N» chip (25) → `brBoard(true)`.
-- Branch tab toolbar «Work units | Board» (`sidereus.brboard`). Board column priority: blocked (blocked·ask·abort·err·attention signals blocked/ask/abort/conflict/loop/stall/toolfail/fail/wreck/ctx95) > running (tool/think·sub·bgs·wf) > review (not done) > done > waiting. Ended sessions not in review collapse into «N ended hidden».
+- Server `chouette/review.py` → `state().review = {n, rows:[{sid,cwd,root,branch,nf,add,del,done,since}]}` · screen `REVIEW` (88c, filled by 95-poll). Header «Review N» chip (25) → `brBoard(true)`.
+- Branch tab toolbar «Work units | Board» (`chouette.brboard`). Board column priority: blocked (blocked·ask·abort·err·attention signals blocked/ask/abort/conflict/loop/stall/toolfail/fail/wreck/ctx95) > running (tool/think·sub·bgs·wf) > review (not done) > done > waiting. Ended sessions not in review collapse into «N ended hidden».
 - Card = metadata only (name·branch·model·sid8·targ·age·ctx %·changed file count or git «~N»). Click: review/done → `rvOpen`, others → `wkPopup(cwd,'sess:cwd|sid')`. Buttons = one default per column + «Relay ▾» (fix·commit·stop·go·free).
 - ★2026-09-27: relaying a message a person wrote to that session's mailbox (preview + confirm, `/api/dm`) is not direct control, so it is within the rules.
 - ⚠Chouette itself still runs no git write commands and kills no sessions · no automatic sending · no actions by drag.
@@ -431,7 +431,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 - ⚠The preview (#rvq) does not focus «Send» (textarea or «Cancel» instead) — one Enter would send. Esc in the board «Relay ▾» menu closes only the menu via window capture (the drawer stays).
 - ⚠A session idle at its input prompt cannot be woken — delivery happens **when its next turn ends**, by the Stop hook (`hooks/mailbox_stop.py`), which leaves a `kind:"hooked"` receipt in acks.jsonl. A watched session may see the same relay twice (hook text + inbox).
 - ⚠On screen a relay post cannot be found by `m.kind` — `decorate()` (10-feed) overwrites `m.kind` with the subject tag ⇒ find it by `sid` + `idSrc:'viewer'`.
-- Line comments (88e): review drawer «diff» → `loadDiff(cwd,path,'',sid)` → only with popup `&rvsid=` does a «+» appear on new-side lines (Shift+click = range, Ctrl/Cmd+Enter save, Esc cancel). Drafts = `localStorage sidereus.rvnotes.<sid>` (max 50, shared across windows via the `storage` event) · drawer «N comments» · the «Request changes» body gets `path:line` + quoted line (≤200 chars) + comment; after a successful send only what was sent is deleted. Merging happens inside `rvRelay` (kind fix), so the board «Relay ▾ Request changes» is the same · `rvnPack` cuts the body under `state().cfg.dmMax − 1000` (else 20000 − 1000) and appends «… N comments left out by the length limit».
+- Line comments (88e): review drawer «diff» → `loadDiff(cwd,path,'',sid)` → only with popup `&rvsid=` does a «+» appear on new-side lines (Shift+click = range, Ctrl/Cmd+Enter save, Esc cancel). Drafts = `localStorage chouette.rvnotes.<sid>` (max 50, shared across windows via the `storage` event) · drawer «N comments» · the «Request changes» body gets `path:line` + quoted line (≤200 chars) + comment; after a successful send only what was sent is deleted. Merging happens inside `rvRelay` (kind fix), so the board «Relay ▾ Request changes» is the same · `rvnPack` cuts the body under `state().cfg.dmMax − 1000` (else 20000 − 1000) and appends «… N comments left out by the length limit».
 - ⚠Esc in the comment box is consumed in the document capture phase — otherwise 35c's Esc closes the diff window itself.
 
 ### Jump to terminal (2026-09-27)
@@ -443,31 +443,31 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
 
 ### «Waiting on you» notifications (2026-09-27)
 - ★2026-09-27 priority 4 ⇒ when a session newly enters blocked·ask·abort·fail (attention signals) or review-waiting (`state().review` row, not done), an OS notification fires (43-notify `ntfTick`, called by 95-poll).
-- Settings › Alerts «Notify when a session waits for me: off · on» (turning on calls `requestPermission` in that click; denied → allow guidance in the description slot) · «Also when this tab is visible» (off = only when `document.hidden`). Stored `sidereus.notify {on, visible}` — the old `sidereus.osntf='1'` also reads as on.
+- Settings › Alerts «Notify when a session waits for me: off · on» (turning on calls `requestPermission` in that click; denied → allow guidance in the description slot) · «Also when this tab is visible» (off = only when `document.hidden`). Stored `chouette.notify {on, visible}` — the old `chouette.osntf='1'` also reads as on.
 - Transitions only: sid|kind keys held in memory, the first poll only seeds (no burst on reload) · review seeded separately (`*|rv`) · limits = 1 per session per 2 min, 4 per minute overall, overflow as one «+N more» (`ntfGate`, tests/test_os_notify.py).
-- Body = project·branch·state name·elapsed minutes·sid8 only. tag = `sidereus|<sid>`, so the OS replaces instead of stacking. Click = focus window + open the session (`rvOpen` when review only).
+- Body = project·branch·state name·elapsed minutes·sid8 only. tag = `chouette|<sid>`, so the OS replaces instead of stacking. Click = focus window + open the session (`rvOpen` when review only).
 - ⚠Off by default (quiet defaults) · ⚠no message bodies·tool input·relay text (AGENTS.md rule 1) · ⚠a click never goes on to the terminal — «Terminal» is pressed by a person.
 
 ### Context sources (2026-09-28)
-- Server `sidereus/ctxsrc.py` → `GET /api/session/context?cwd=&sid=` (60 s cache per cwd). 400 = missing cwd·relative path · sid format · cwd not on screen.
+- Server `chouette/ctxsrc.py` → `GET /api/session/context?cwd=&sid=` (60 s cache per cwd). 400 = missing cwd·relative path · sid format · cwd not on screen.
 - Response `{ok,cwd,root,at,bytes,tokens,instr:[{path,scope,bytes,tokens}],memory:{dir,index,bytes,tokens,files},mcp:[{name,scope}],hooks:[{event,n}],skills:{user,project},agents:{user,project},counts:{instr,memory,mcp,hooks}}`.
 - Scanned: `~/.claude/CLAUDE.md`·`~/.claude/rules` · `CLAUDE.md`/`CLAUDE.local.md`/`AGENTS.md`/`.claude/CLAUDE.md`/`.claude/rules/*.md` from git root→cwd (cwd only without a root) · `~/.claude/projects/<slug>/memory` (cwd → root slug) · MCP names = `~/.claude.json` (user·`projects[cwd]`) + `.mcp.json` · hooks = event counts in user/project `settings(.local).json` · counts of skills (folders with `SKILL.md`)·agents (`*.md`).
 - Screen: session work log (`sess:` tabs only), a folded line «Context ≈ N tokens · instructions · memory · MCP · hooks» under the received instruction. Tokens = bytes/3.5 rough estimate («≈»).
 - ⚠Paths·sizes·counts·names only — file contents·memory bodies·MCP commands/env·hook commands are never read into the response (AGENTS.md rule 1; tests/test_ctxsrc.py enforces it).
 
 ### Preferences (2026-09-28)
-- Files: `sidereus/prefs.py` (allow-list·validation·atomic write, `GET /api/prefs`·`POST /api/prefs/set`) · `web/js/90b-mypref.js` (settings «Preferences») · `web/js/06-i18n-q.js` (I18N.en). Key table in README «Customising»·docs/CONFIG.
+- Files: `chouette/prefs.py` (allow-list·validation·atomic write, `GET /api/prefs`·`POST /api/prefs/set`) · `web/js/90b-mypref.js` (settings «Preferences») · `web/js/06-i18n-q.js` (I18N.en). Key table in README «Customising»·docs/CONFIG.
 - ⚠Server values (`saver_hook_dir`·`compact_history`·`viewer_me`·`default_room`) are read at import ⇒ **applied after restart**. The screen shows «Applies after restart».
 - ⚠Keys set by environment variables are read-only («env») and the server refuses writes — env wins over the file, so writing would have no effect.
 - ⚠Tests never touch the live `config.local.json` — monkeypatch `CONFIG_PATH` to a temp folder (tests/test_prefs.py).
 - ⚠Empty repo·empty config = the same pixels as the default screen. The timeline tab cannot be hidden.
 
 ### 0.27.0 · Overview (2026-12)
-- **«now» line per session and subagent** (`sidereus/now_marks.py`, hook `hooks/now_mark.py`, plugin 0.9.14).
+- **«now» line per session and subagent** (`chouette/now_marks.py`, hook `hooks/now_mark.py`, plugin 0.9.14).
   - Pre/Post/PostToolUseFailure write `DATA_DIR/nowmark/<sid>.json` (main) · `<sid>.<aid>.json` (subagent); rows carry `nowl`/`nowa`, drawn by 48ja.
   - ★Hook cost 0.02 s real per call (5 runs, 2026-12-15) — it runs on every tool call.
   - ⚠Label = tool name · Edit/Write/Read path · Bash `description` (≤80 chars); `command` and other tool input are never read (rule 1).
-- **File history** (`sidereus/file_hist.py`, 40e, `/api/filehist`): 7-day on-disk store `DATA_DIR/file-hist/`, filled by `filehist_loop` (30 s, `FH_TICK_BYTES` 256 MB per pass); ⌘K «Files» → per-file edits + commits; edit click → `tlJumpTo`.
+- **File history** (`chouette/file_hist.py`, 40e, `/api/filehist`): 7-day on-disk store `DATA_DIR/file-hist/`, filled by `filehist_loop` (30 s, `FH_TICK_BYTES` 256 MB per pass); ⌘K «Files» → per-file edits + commits; edit click → `tlJumpTo`.
   - ⚠Path · time · session · agent · model only; `old_string`/`new_string`/`content` are parsed and dropped. Bash-made and Codex/Gemini/Cursor/Copilot edits are not recorded.
   - ⚠`commits: null` = «Commits not loaded», never «no commits».
 - **Tools «Load» + plugin toggle** (`toolinv_load.py`, `plugin_toggle.py`, 47 · 47r): Load = frontmatter name + description for skill/agent/cmd, average injected bytes per run for hooks (`toolidx` `hsz`), MCP blank; «Load vs use» sort; «Plugins» block with on/off.

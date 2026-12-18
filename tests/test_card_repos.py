@@ -7,11 +7,11 @@ import subprocess
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-wr = sidereus("write_repos")
-gi = sidereus("gitinfo")
-memo = sidereus("memo")
+wr = chouette("write_repos")
+gi = chouette("gitinfo")
+memo = chouette("memo")
 
 NOW = 1790000000.0
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -24,7 +24,7 @@ class CardRepos(unittest.TestCase):
         self.addCleanup(setattr, mod, name, old)
 
     def setUp(self):
-        self.base = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-cr-"))
+        self.base = os.path.realpath(tempfile.mkdtemp(prefix="chouette-cr-"))
         self.addCleanup(shutil.rmtree, self.base, True)
         self.ra, self.rb, self.rc = (self.repo(n) for n in ("ra", "rb", "rc"))
         self.patch(gi, "_HOME", os.path.join(self.base, "u"))
@@ -143,7 +143,7 @@ class CardRepos(unittest.TestCase):
         self.assertIsNone(wr.card_repos([self.ra, self.rb], self.fp, NOW, self.ra))   # unknown, never []
 
     def test_sessions_row_has_crepos(self):
-        with open(os.path.join(ROOT, "sidereus", "sessions.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "chouette", "sessions.py"), encoding="utf-8") as f:
             s = f.read()
         self.assertIn('"crepos": _cr', s)
         self.assertIn("card_repos(_rw[0], fp, mt", s)

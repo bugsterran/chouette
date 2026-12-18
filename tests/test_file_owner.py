@@ -1,4 +1,4 @@
-"""Deterministic tests for sidereus/file_owner.py and the attention 'conflict' signal.
+"""Deterministic tests for chouette/file_owner.py and the attention 'conflict' signal.
 
 No live data: CLAUDE_PROJECTS points at a temp dir, wt_files is monkeypatched, the index state is reset per test.
 """
@@ -10,10 +10,10 @@ import unittest
 from datetime import datetime, timezone
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-fo = sidereus("file_owner")
-att = sidereus("attention")
+fo = chouette("file_owner")
+att = chouette("attention")
 
 
 def _freeze(case):
@@ -241,8 +241,8 @@ class TestAttentionSignal(unittest.TestCase):
         self.assertEqual(out[0]["why"], "Conflict risk · 1 file(s) · subagents main, Explore")
 
 
-pp = sidereus("plat_pi")
-gi_mod = sidereus("gitinfo")
+pp = chouette("plat_pi")
+gi_mod = chouette("gitinfo")
 
 
 def pi_head(sid, cwd, ts, **kw):
@@ -385,7 +385,7 @@ class CacheBounds(unittest.TestCase):
             fo._FO_GIT.update(saved_git)
 
     def test_gitroot_bounded(self):
-        gi = sidereus("gitinfo")
+        gi = chouette("gitinfo")
         saved = dict(gi._GITROOT)
         gi._GITROOT.clear()
         try:

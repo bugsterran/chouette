@@ -7,12 +7,12 @@ import subprocess
 import tempfile
 import unittest
 
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests.test_saver_quota_js import i18n, jconst
 from tests._node import node_e
 
-st = sidereus("steps")
-wk = sidereus("work")
+st = chouette("steps")
+wk = chouette("work")
 cr = wk.claude_roots
 
 

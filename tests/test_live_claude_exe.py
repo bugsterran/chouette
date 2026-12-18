@@ -2,10 +2,10 @@
 import types
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-lv = sidereus("live")
-lp = sidereus("live_probe")
+lv = chouette("live")
+lp = chouette("live_probe")
 
 EXE = "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe"
 SID = "5a49e0bd-4bba-4d70-ac6a-fbcb75395c75"

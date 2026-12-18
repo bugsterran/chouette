@@ -1,7 +1,7 @@
 // Split panes are resizable by default -> drag the graph | .brpan border.
 // Width lives in --brpw on <html> + class brpsz (CSS 80-branch.css); unset = today's flex widths, so nothing moves until dragged.
 // ⚠No grip element: #brpan is rebuilt on every paint, so the hit zone is computed from its rect (left edge ±8px).
-const BRP_KEY = 'sidereus.brpan', BRP_MIN = 300, BRP_MAX = 900, BRP_GRAPH_MIN = 400;
+const BRP_KEY = 'chouette.brpan', BRP_MIN = 300, BRP_MAX = 900, BRP_GRAPH_MIN = 400;
 function brpPref(){ const v = +lsGet(BRP_KEY, 0) || 0; return v >= BRP_MIN ? v : 0; }
 // Pane and graph side by side right now? (narrow layouts wrap the pane below — no resize there)
 function brpGeo(){

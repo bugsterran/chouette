@@ -5,10 +5,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-us = sidereus("usage_index")
-hi = sidereus("history")
+us = chouette("usage_index")
+hi = chouette("history")
 
 
 def _line(**kw):

@@ -1,4 +1,4 @@
-"""Port resolution: env SIDEREUS_PORT > config `port` > 8799 — mailbox_config.port() and the standalone hook copies.
+"""Port resolution: env CHOUETTE_PORT > config `port` > 8799 — mailbox_config.port() and the standalone hook copies.
 
 ⚠Every case points MAILBOX_CONFIG at a temp file; the live config.local.json is never read.
 """
@@ -22,16 +22,16 @@ def _load(rel, name):
 
 MC = _load("mailbox_config.py", "mailbox_config_port_t")
 # Standalone copies (hooks never import the repo); each must agree with mailbox_config.port().
-HOOKS = [_load("hooks/file_peers_notice.py", "fpn_port_t").sidereus_port,
-         _load("ext-hooks/ext_hook.py", "exthook_port_t").sidereus_port]
+HOOKS = [_load("hooks/file_peers_notice.py", "fpn_port_t").chouette_port,
+         _load("ext-hooks/ext_hook.py", "exthook_port_t").chouette_port]
 
 
 class PortResolution(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-port-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-port-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.cfg = os.path.join(self.tmp, "config.local.json")
-        p = mock.patch.dict(os.environ, {"MAILBOX_CONFIG": self.cfg, "SIDEREUS_PORT": ""})
+        p = mock.patch.dict(os.environ, {"MAILBOX_CONFIG": self.cfg, "CHOUETTE_PORT": ""})
         p.start()
         self.addCleanup(p.stop)
         q = mock.patch.object(MC, "_warn_once", lambda *a: None)
@@ -42,7 +42,7 @@ class PortResolution(unittest.TestCase):
         if cfg is not None:
             with open(self.cfg, "w", encoding="utf-8") as f:
                 f.write(cfg if isinstance(cfg, str) else json.dumps(cfg))
-        with mock.patch.dict(os.environ, {"SIDEREUS_PORT": env}):
+        with mock.patch.dict(os.environ, {"CHOUETTE_PORT": env}):
             MC.load(reload=True)
             return [MC.port()] + [h() for h in HOOKS]
 

@@ -7,10 +7,10 @@ import threading
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-L = sidereus("live_win")
-F = sidereus("failures")
+L = chouette("live_win")
+F = chouette("failures")
 
 
 class WinSaveRaceTests(unittest.TestCase):

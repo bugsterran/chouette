@@ -179,8 +179,8 @@ async function getJSON(url, opts){
 function fetchErrMsg(e){ return e && e.status ? 'HTTP ' + e.status : T('check the server'); }
 // POST JSON body: the server's 400s carry {error|err|msg} (403 refusals are text) — non-2xx throws with that message, e.status and e.body.
 async function postJSON(url, body){
-  // X-Sidereus-Lang: an unset viewer_me posts as the default name of this UI language (sidereus/config.py viewer_me_for)
-  const h = { 'Content-Type': 'application/json', 'X-Sidereus-Lang': typeof LANG !== 'undefined' && LANG === 'en' ? 'en' : 'ko' };
+  // X-Chouette-Lang: an unset viewer_me posts as the default name of this UI language (chouette/config.py viewer_me_for)
+  const h = { 'Content-Type': 'application/json', 'X-Chouette-Lang': typeof LANG !== 'undefined' && LANG === 'en' ? 'en' : 'ko' };
   const r = await fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body === undefined ? {} : body) });
   let j = null;
   try{ j = await r.json(); }catch(e){ if(r.ok) throw e; }

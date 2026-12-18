@@ -1,4 +1,4 @@
-"""sidereus/pipeline_schema.validate == the runner's validate block (.claude/workflows/pipeline.js, as scripts/pipeline_check.mjs
+"""chouette/pipeline_schema.validate == the runner's validate block (.claude/workflows/pipeline.js, as scripts/pipeline_check.mjs
 runs it): boundary cases for every field both check must pass or fail in both. Also every repo pipeline file. No live data."""
 import copy
 import glob
@@ -9,10 +9,10 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 from tests._node import node_e
 
-PS = sidereus("pipeline_schema")
+PS = chouette("pipeline_schema")
 RUNNER = os.path.join(ROOT, ".claude", "workflows", "pipeline.js")
 
 BASE = {"v": 1, "name": "x", "title": "T", "use": "u", "rules": "r", "after": ["a"], "defaults": {"model": "inherit", "retry": 0},
@@ -90,7 +90,7 @@ CASES = [  # (label, mutation, expected valid)
     ("defaults effort bad", _set(("defaults", "effort"), "none"), False), ("defaults effort empty", _set(("defaults", "effort"), ""), False),
 ] + [  # R1/R5: stage.judge = {rubric, agent, model?, effort?}; other keys refused
     ("judge " + lbl, _set(S1 + ("judge",), j), ok) for lbl, j, ok in (
-        ("min", {"rubric": ".claude/rubrics/r-1.json", "agent": "sidereus-judge"}, True),
+        ("min", {"rubric": ".claude/rubrics/r-1.json", "agent": "chouette-judge"}, True),
         ("full", {"rubric": ".claude/rubrics/r.json", "agent": "j", "model": "opus", "effort": "high"}, True),
         ("stem 40", {"rubric": ".claude/rubrics/%s.json" % ("a" * 40), "agent": "j"}, True),
         ("stem 41", {"rubric": ".claude/rubrics/%s.json" % ("a" * 41), "agent": "j"}, False),
@@ -174,14 +174,14 @@ class CatchKey(unittest.TestCase):
         self.assertNotIn('catch: "person"', PS.validate(copy.deepcopy(BASE), "x"))
 
     def test_repo_bugfix_pipelines_marked(self):
-        for n in ("sidereus-bugfix", "quick-fix"):
+        for n in ("chouette-bugfix", "quick-fix"):
             with open(os.path.join(ROOT, ".claude", "pipelines", n + ".json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f).get("catch"), "person", n)
-        std = sidereus("pipeline_std").std_drafts({}, [])
+        std = chouette("pipeline_std").std_drafts({}, [])
         self.assertEqual([d["name"] for d in std if d["P"].get("catch") == "person"], ["bugfix"])
 
     def test_canvas_save_keeps_catch(self):
-        PL = sidereus("pipeline")
+        PL = chouette("pipeline")
         P = copy.deepcopy(BASE)
         P["catch"] = "person"
         new = PL._replace(P, {"stages": [{"title": "설계", "agent": "Explore"}]})
@@ -189,7 +189,7 @@ class CatchKey(unittest.TestCase):
 
     def test_canvas_rename_and_reorder_keeps_key_order(self):
         # `was` (old title) is the key order source when the same save also reorders; it never reaches the file.
-        PL = sidereus("pipeline")
+        PL = chouette("pipeline")
         P = copy.deepcopy(BASE)
         P["stages"] = [{"title": "A", "model": "opus", "agent": "x", "task": "t"},
                        {"title": "B", "task": "u", "agent": "y"}]

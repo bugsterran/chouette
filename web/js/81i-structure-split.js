@@ -1,6 +1,6 @@
 // ── Structure popup side-by-side splits: drag-resize grip ─────────────────────────────────
 // Split panes are resizable by default -> `.strsp` (source | test) and
-// `.srmds` (markdown source | preview) get a grip; the left share is kept per viewer in `sidereus.<class>`.
+// `.srmds` (markdown source | preview) get a grip; the left share is kept per viewer in `chouette.<class>`.
 // `.srt` (file tree | code) stores the tree width in px instead (min STR_SPLIT_PX, max 60% via CSS min()).
 // `.plmd` («Pipelines» «Working now» list | run view, 48j) stores the list width in px the same way.
 // `.archbody` (arch map | Edges list) stores the right pane width in px (STR_SPLIT_RPX; max 60% so the map keeps room).
@@ -8,7 +8,7 @@
 // ⚠The popup may be a child window and 81b stops dblclick bubbling inside .srt -> capture listeners per document.
 const STR_SPLIT_KEYS = ['strsp', 'srmds', 'srt', 'archbody', 'plmd'], STR_SPLIT_MIN = 0.15, STR_SPLIT_PX = { srt: 140, plmd: 150 }, STR_SPLIT_RPX = { archbody: 240 };
 function strSplitGet(k){
-  const v = +lsGet('sidereus.' + k, 0) || 0;
+  const v = +lsGet('chouette.' + k, 0) || 0;
   const px = STR_SPLIT_PX[k] || STR_SPLIT_RPX[k];
   if(px) return v >= px && v <= 4000 ? Math.round(v) : 0;
   return v >= STR_SPLIT_MIN && v <= 1 - STR_SPLIT_MIN ? v : 0;
@@ -45,9 +45,9 @@ function strSplitAt(D, k, clientX){
   if(STR_SPLIT_RPX[k]) box.style.setProperty('--spw', v + 'px'); else box.style.gridTemplateColumns = strSplitCols(v, k);
   return v;
 }
-function strSplitSave(k, v){ if(v) lsSet('sidereus.' + k, STR_SPLIT_PX[k] || STR_SPLIT_RPX[k] ? String(v) : v.toFixed(4)); }
+function strSplitSave(k, v){ if(v) lsSet('chouette.' + k, STR_SPLIT_PX[k] || STR_SPLIT_RPX[k] ? String(v) : v.toFixed(4)); }
 function strSplitReset(D, k){
-  lsDel('sidereus.' + k);
+  lsDel('chouette.' + k);
   D.querySelectorAll('.' + k).forEach(b => { b.style.gridTemplateColumns = ''; b.style.removeProperty('--spw'); });
 }
 function strSplitKey(D, e){

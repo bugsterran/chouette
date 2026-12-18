@@ -4,9 +4,9 @@ import subprocess
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
+gi = chouette("gitinfo")
 
 
 class LiveBranch(unittest.TestCase):

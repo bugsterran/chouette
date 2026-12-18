@@ -3,8 +3,8 @@
 // ⚠Grips are position:fixed (not children laid out in .wrap): making .wrap positioned would re-anchor absolute descendants.
 // ⚠#composein reads the same vars — the input stays aligned with the feed (45-saver-quota.css · 65-code-compose-alarm.css).
 const WR_SIDES = {
-  l: { key: 'sidereus.wrapl', v: '--wrl', min: 260, max: 600, col: () => document.querySelector('.wrap > .pside') },
-  r: { key: 'sidereus.wrapr', v: '--wrr', min: 320, max: 900, col: () => document.querySelector('.wrap > .lside') },
+  l: { key: 'chouette.wrapl', v: '--wrl', min: 260, max: 600, col: () => document.querySelector('.wrap > .pside') },
+  r: { key: 'chouette.wrapr', v: '--wrr', min: 320, max: 900, col: () => document.querySelector('.wrap > .lside') },
 };
 const WR_FEED_MIN = 400;
 function wrPref(s){ const v = +lsGet(WR_SIDES[s].key, 0) || 0; return v >= WR_SIDES[s].min ? v : 0; }

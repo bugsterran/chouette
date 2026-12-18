@@ -6,11 +6,11 @@ import unittest
 import warnings
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-L = sidereus("structure_lang")
-V = sidereus("arch_sym")
-B = sidereus("bus")
+L = chouette("structure_lang")
+V = chouette("arch_sym")
+B = chouette("bus")
 
 # Invalid escapes: SyntaxWarning on 3.12+ (printed to viewer.err as `<unknown>:N:`).
 SRC = 'def f():\n    return "\\{x\\}" + "\\9"\n'

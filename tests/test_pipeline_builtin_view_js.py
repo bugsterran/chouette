@@ -1,6 +1,6 @@
 """Builtin pipeline run shown on its target (48b plOverview, 48h plBorrowLv): the Running row lists the borrowed row's
 stages with states, and the borrowed canvas picks the live run whose proj is the target over an ended legacy run
-recorded under the Sidereus repo. Pure functions under node with stubs; no live files."""
+recorded under the Chouette repo. Pure functions under node with stubs; no live files."""
 import json
 import shutil
 import subprocess

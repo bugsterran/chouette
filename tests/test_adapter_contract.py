@@ -1,4 +1,4 @@
-"""CLI adapter contract (sidereus/adapter.py) over every registered adapter, on copies of tests/fixtures/adapters."""
+"""CLI adapter contract (chouette/adapter.py) over every registered adapter, on copies of tests/fixtures/adapters."""
 import json
 import os
 import shutil
@@ -9,15 +9,15 @@ import unittest
 import urllib.request
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ad = sidereus("adapter")
-st = sidereus("ext_store")      # importing it registers the adapters
-gm = sidereus("plat_gemini")
-cx = sidereus("plat_codex")
-pi = sidereus("plat_pi")
-sidereus("state_v1")
-from sidereus.state_v1 import load_schema, validate  # noqa: E402  (after the loader)
+ad = chouette("adapter")
+st = chouette("ext_store")      # importing it registers the adapters
+gm = chouette("plat_gemini")
+cx = chouette("plat_codex")
+pi = chouette("plat_pi")
+chouette("state_v1")
+from chouette.state_v1 import load_schema, validate  # noqa: E402  (after the loader)
 
 FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "adapters")
 FIX_DIR = {"gm": "gemini", "cx": "codex", "pi": "pi"}
@@ -32,7 +32,7 @@ class _Home:
         self.mod = mod
 
     def __enter__(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-adapter-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-adapter-")
         self.root = os.path.join(self.tmp, "home")
         shutil.copytree(os.path.join(FIX, FIX_DIR[self.mod.KEY]), self.root)
         self.files = []
@@ -128,7 +128,7 @@ class AdapterContract(unittest.TestCase):
         self.assertEqual(w.call_args[0][0], "adapter-slow-gm")
 
     def test_rows_conform_to_state_v1(self):
-        v1, schema = sidereus("state_v1"), load_schema()
+        v1, schema = chouette("state_v1"), load_schema()
         for m in ad.ADAPTERS.values():
             with self.subTest(adapter=m.KEY), _Home(m):
                 rows = ad.adapter_scan(m.KEY, 0.0)
@@ -137,7 +137,7 @@ class AdapterContract(unittest.TestCase):
                                      "cwd": r["cwd"], "kind": r["kind"], "state": "done",
                                      "model": max(r["msgs"].values(), key=lambda v: v[4],
                                                   default=(0, 0, 0, 0, 0, ""))[5]}) for r in rows]
-                obj = {"schema": "sidereus-state", "version": 1, "at": 0, "x": {}, "sessions": sess}
+                obj = {"schema": "chouette-state", "version": 1, "at": 0, "x": {}, "sessions": sess}
                 self.assertEqual(validate(obj, schema), [])
                 self.assertTrue(validate(dict(obj, sessions=[dict(sess[0], extra=1)]), schema))   # closed object
 

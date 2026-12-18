@@ -27,7 +27,7 @@ ITEMS = [
     {"p": "/u/beta", "name": "beta", "live": True, "run": True},
     {"p": "/u/old", "name": "old"},
     {"p": "/u/quiet", "name": "quiet"},
-    {"p": "/w/deep/Sidereus", "name": "Sidereus"},
+    {"p": "/w/deep/Chouette", "name": "Chouette"},
 ] + [{"p": "/r/r%d" % i, "name": "r%d" % i} for i in range(6)]
 
 
@@ -38,7 +38,7 @@ class ProjPick(unittest.TestCase):
         cls.R = run(r"""
 const I = %s;
 R.g = ppGroups(I, ['/u/old', '/u/alpha', '/gone'], '/u/quiet', '');
-R.f1 = ppGroups(I, [], '', 'SID');
+R.f1 = ppGroups(I, [], '', 'CHOU');
 R.f2 = ppGroups(I, [], '', 'deep');
 R.none = ppGroups(I, ['/u/old'], '/u/quiet', 'nothing-matches');
 R.cap = ppGroups(I, ['/r/r0', '/r/r1', '/r/r2', '/r/r3', '/r/r4', '/r/r5'], '', '');
@@ -57,8 +57,8 @@ R.step = [ppStep(0, 1, 3), ppStep(2, 1, 3), ppStep(0, -1, 3), ppStep(-1, 1, 3), 
         self.assertEqual(sorted(ps), sorted(e["p"] for e in ITEMS))
 
     def test_filter_name_and_path(self):
-        self.assertEqual([e["p"] for k in ("work", "rec", "all") for e in self.R["f1"][k]], ["/w/deep/Sidereus"])
-        self.assertEqual([e["p"] for k in ("work", "rec", "all") for e in self.R["f2"][k]], ["/w/deep/Sidereus"])
+        self.assertEqual([e["p"] for k in ("work", "rec", "all") for e in self.R["f1"][k]], ["/w/deep/Chouette"])
+        self.assertEqual([e["p"] for k in ("work", "rec", "all") for e in self.R["f2"][k]], ["/w/deep/Chouette"])
 
     def test_empty_result(self):
         n = self.R["none"]

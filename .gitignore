@@ -59,7 +59,7 @@ Library/
 .config-local.*
 .eval-*
 .arch-*
-.sidereus-tmp.*
+.chouette-tmp.*
 
 # logs, backups, screenshots, tool state
 *.log
@@ -95,7 +95,7 @@ tool-stash.json
 pipeline-bak/
 pipeline-projects.json
 
-# «To-do» ledger (sidereus/todo.py: add/start/done times per repo)
+# «To-do» ledger (chouette/todo.py: add/start/done times per repo)
 /todo/
 
 # pipeline stage marks from ~/.claude/hooks/pl-mark.py (runtime state)
@@ -120,7 +120,7 @@ otel-hooks.json
 otel-acct.json
 ui-prefs.json
 ui-prefs-bak/
-# Architecture maps (sidereus/arch_map.py store, DATA_DIR == repo root here) — generated, per machine
+# Architecture maps (chouette/arch_map.py store, DATA_DIR == repo root here) — generated, per machine
 /arch/
 /arch-prov/
 /eval/

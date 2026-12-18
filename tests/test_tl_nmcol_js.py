@@ -1,4 +1,4 @@
-"""Timeline name column (web/js/74d-timeline-nmcol.js): width clamp, pref sidereus.tlnmW on drag/dblclick. Fake DOM."""
+"""Timeline name column (web/js/74d-timeline-nmcol.js): width clamp, pref chouette.tlnmW on drag/dblclick. Fake DOM."""
 import json
 import os
 import shutil
@@ -20,7 +20,7 @@ def node(src):
 
 def drag(saved, cls="tlnmg"):
     """Load the file with pref `saved`, drag a target with classes `cls` to x=400 then x=900, release, double-click. Returns the event log."""
-    src = ("const log = [], L = {}, prefs = {'sidereus.tlnmW': " + json.dumps(saved) + "};\n"
+    src = ("const log = [], L = {}, prefs = {'chouette.tlnmW': " + json.dumps(saved) + "};\n"
            "function lsGet(k, d){ return k in prefs ? prefs[k] : d; }\n"
            "function lsSet(k, v){ log.push(['set', k, v]); prefs[k] = v; return true; }\n"
            "function lsDel(k){ log.push(['del', k]); delete prefs[k]; return true; }\n"
@@ -56,8 +56,8 @@ class TlNmCol(unittest.TestCase):
         self.assertEqual(log[0], ["w0", 300])
         self.assertIn(["css", "400px"], log)
         self.assertIn(["css", "500px"], log)                       # 900 > half of the 1000px column
-        self.assertIn(["set", "sidereus.tlnmW", "500"], log)
-        self.assertEqual([x for x in log if x[0] in ("set", "del")], [["set", "sidereus.tlnmW", "500"], ["del", "sidereus.tlnmW"]])
+        self.assertIn(["set", "chouette.tlnmW", "500"], log)
+        self.assertEqual([x for x in log if x[0] in ("set", "del")], [["set", "chouette.tlnmW", "500"], ["del", "chouette.tlnmW"]])
         self.assertEqual(log[-2:], [["css", ""], ["w1", 0]])
 
     def test_saved_below_min_is_default(self):
@@ -65,7 +65,7 @@ class TlNmCol(unittest.TestCase):
 
     def test_row_grip_drags_too(self):
         log = drag("300", "tlnmg tlnmgl")                       # full-height grip matches the same class
-        self.assertIn(["set", "sidereus.tlnmW", "500"], log)
+        self.assertIn(["set", "chouette.tlnmW", "500"], log)
         self.assertEqual(log[-1], ["w1", 0])
 
     def test_non_grip_target_does_not_drag(self):

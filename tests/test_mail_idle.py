@@ -1,12 +1,12 @@
-"""sidereus/mail_idle.py: unread mail on a session nothing will wake (temp store, injected now, no live files)."""
+"""chouette/mail_idle.py: unread mail on a session nothing will wake (temp store, injected now, no live files)."""
 import os
 import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-mi = sidereus("mail_idle")
+mi = chouette("mail_idle")
 
 NOW = 1_800_000_000.0
 NS = 10 ** 9

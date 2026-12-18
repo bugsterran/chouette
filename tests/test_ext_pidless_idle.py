@@ -1,12 +1,12 @@
 """A pid-less external CLI row idle in 'wait' past PIDLESS_IDLE_SEC shows as ended ('done'); a pid row keeps its rules."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")
-life = sidereus("ext_life")
-gm = sidereus("plat_gemini")
+ext = chouette("ext")
+st = chouette("ext_store")
+life = chouette("ext_life")
+gm = chouette("plat_gemini")
 
 NOW = 1790000000.0
 

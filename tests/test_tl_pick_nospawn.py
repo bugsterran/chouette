@@ -4,15 +4,15 @@ All sources monkeypatched: sessions, snapshots, projects dir, segment scan — n
 """
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline")
+tl = chouette("timeline")
 
 
 class TlPickNoSpawn(unittest.TestCase):
     def setUp(self):
         self.saved = []
-        self.set("CLAUDE_PROJECTS", "/nonexistent-sidereus-test")
+        self.set("CLAUDE_PROJECTS", "/nonexistent-chouette-test")
         self.set("_TOKEV", {})
 
     def set(self, name, val):

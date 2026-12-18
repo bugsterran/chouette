@@ -15,16 +15,16 @@
   "stages": [
    {
     "title": "Design",
-    "agent": "sidereus-designer"
+    "agent": "chouette-designer"
    },
    {
     "title": "Build",
-    "agent": "sidereus-implementer",
+    "agent": "chouette-implementer",
     "gate": "scripts/check.sh --fast"
    },
    {
     "title": "Verify",
-    "agent": "sidereus-verifier",
+    "agent": "chouette-verifier",
     "gate": "scripts/check.sh --full"
    }
   ]

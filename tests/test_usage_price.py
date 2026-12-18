@@ -1,10 +1,10 @@
 """Model price lookup: provider/date wrappers resolve to the bare id, unknown ids stay unpriced."""
 import unittest
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
 load()
-U = sidereus("usage_index")
+U = chouette("usage_index")
 
 
 class UsagePrice(unittest.TestCase):

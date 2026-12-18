@@ -1,5 +1,5 @@
 """Review line comments (web/js/88e-rvnotes.js) in the Overview «Changes» pane (#ovcpb): gutter only with a path and a pane
-session, drafts under sidereus.rvnotes.<sid>, the 88c drawer recounts after a save; the diff popup (&rvsid) is unchanged."""
+session, drafts under chouette.rvnotes.<sid>, the 88c drawer recounts after a save; the diff popup (&rvsid) is unchanged."""
 import json
 import os
 import subprocess
@@ -74,12 +74,12 @@ H.input({target: {matches: s => s === '.rvnta', inBox: 'ovcpb', value: '  fix th
 CALLS.ids = [];
 rvnSaveEd();
 OUT.after = rvnEditing(); OUT.ids = CALLS.ids; OUT.rvPaint = CALLS.rvPaint; OUT.keys = Object.keys(LS);
-OUT.n = JSON.parse(LS['sidereus.rvnotes.sess-abc123'])[0];
+OUT.n = JSON.parse(LS['chouette.rvnotes.sess-abc123'])[0];
 """)
         self.assertTrue(r["editing"])
         self.assertEqual(r["edRepo"], "/r")
         self.assertFalse(r["after"])
-        self.assertEqual(r["keys"], ["sidereus.rvnotes.sess-abc123"])
+        self.assertEqual(r["keys"], ["chouette.rvnotes.sess-abc123"])
         self.assertEqual((r["n"]["p"], r["n"]["ln"], r["n"]["repo"], r["n"]["c"]), ("a.py", 7, "/r", "fix this"))
         self.assertEqual(r["rvPaint"], 1)
         self.assertNotIn("dbody", r["ids"])
@@ -108,7 +108,7 @@ OUT.ids = CALLS.ids; OUT.rvPaint = CALLS.rvPaint; OUT.keys = Object.keys(LS);
 """)
         self.assertEqual(r["sid"], "popsid1")
         self.assertEqual(r["edRepo"], "/popup-repo")
-        self.assertEqual(r["keys"], ["sidereus.rvnotes.popsid1"])
+        self.assertEqual(r["keys"], ["chouette.rvnotes.popsid1"])
         self.assertEqual(r["rvPaint"], 0)
         self.assertNotIn("ovcpb", r["ids"])
 

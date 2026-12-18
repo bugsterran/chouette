@@ -1,14 +1,14 @@
-"""Harness «흐름» (sidereus/harness_flow.py): tmp plmark dir, fixture rows; `HF_DIR`, `_diff`, `_now` patched — no git, no clock."""
+"""Harness «흐름» (chouette/harness_flow.py): tmp plmark dir, fixture rows; `HF_DIR`, `_diff`, `_now` patched — no git, no clock."""
 import json
 import os
 import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-HF = sidereus("harness_flow")
+HF = chouette("harness_flow")
 NOW = 1_800_000_000.0
 KEYS = ["req", "guard", "edit", "gate", "review", "commit", "keep"]
 

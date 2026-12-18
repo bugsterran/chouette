@@ -6,7 +6,7 @@ import unittest
 from tests._load import load
 
 load()
-import sidereus.bgtasks as bg
+import chouette.bgtasks as bg
 
 
 def _done(data, start):
@@ -27,7 +27,7 @@ def _old(fp, start, end=None):
 
 class BgLinesStream(unittest.TestCase):
     def setUp(self):
-        self.d = tempfile.mkdtemp(prefix="sidereus-bgl-")
+        self.d = tempfile.mkdtemp(prefix="chouette-bgl-")
         self._off = dict(bg._bg_offset)
         bg._bg_offset.clear()
 

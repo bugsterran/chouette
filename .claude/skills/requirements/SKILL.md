@@ -1,12 +1,12 @@
 ---
 name: requirements
-description: Orchestrator's first stage of a change pipeline (sidereus-change, first stage) — turn the request into 2-5 checkable R1..Rn criteria plus one Non-goal, get one owner confirmation, and carry the ids through design, tests, live check and the commit body. Use before dispatching the design stage.
+description: Orchestrator's first stage of a change pipeline (chouette-change, first stage) — turn the request into 2-5 checkable R1..Rn criteria plus one Non-goal, get one owner confirmation, and carry the ids through design, tests, live check and the commit body. Use before dispatching the design stage.
 ---
 
 # Requirements (orchestrator only, no subagent)
 
-Written by the orchestrator itself. Mark the stage with a Bash described `[pl:sidereus-change/<stage title>]`, using the first stage's `title` from `.claude/pipelines/sidereus-change.json`.
-A run that skips it declares `[pl-skip:sidereus-change/<stage title>] <reason>` first.
+Written by the orchestrator itself. Mark the stage with a Bash described `[pl:chouette-change/<stage title>]`, using the first stage's `title` from `.claude/pipelines/chouette-change.json`.
+A run that skips it declares `[pl-skip:chouette-change/<stage title>] <reason>` first.
 
 ## Output
 

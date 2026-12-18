@@ -1,11 +1,11 @@
-"""Demo /api/history rows obey the real per-local-day split (sidereus/history.py): from/to inside the row's own
+"""Demo /api/history rows obey the real per-local-day split (chouette/history.py): from/to inside the row's own
 date, runFrom/runTo only where a run really continues across midnight. Fixed anchors — no live clock."""
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-demo = sidereus("demo")
+demo = chouette("demo")
 H = 3600
 
 

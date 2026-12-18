@@ -15,7 +15,7 @@ EVIL = '<img src=x onerror=alert(1)>"'
 SESS = [
     {"cwd": "/w/a", "plrun": [
         {"name": "ch", "proj": "/w/a", "sid": "s1", "t0": 100, "stages": {
-            "설계": {"o": "done", "n": 1, "from": {}, "ag": [{"aid": "a0123456789", "tid": "toolu_d", "lab": "sidereus-designer: x", "t0": 100}]},
+            "설계": {"o": "done", "n": 1, "from": {}, "ag": [{"aid": "a0123456789", "tid": "toolu_d", "lab": "chouette-designer: x", "t0": 100}]},
             "구현": {"o": "back", "n": 2, "from": {"검증": 2, "리뷰": 1},
                    "ag": [{"aid": "abcdef0", "tid": "toolu_i1", "lab": EVIL + ": a", "t0": 110},
                           {"aid": "abcdef1", "tid": "toolu_i2", "lab": "impl: b", "t0": 120}]},

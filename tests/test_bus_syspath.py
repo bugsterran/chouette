@@ -1,10 +1,10 @@
-"""sidereus/bus.py imports mailbox_core on every poll: sys.path must not grow with each call."""
+"""chouette/bus.py imports mailbox_core on every poll: sys.path must not grow with each call."""
 import sys
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bus = sidereus("bus")
+bus = chouette("bus")
 
 
 class BusSysPath(unittest.TestCase):

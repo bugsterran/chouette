@@ -20,7 +20,7 @@ class Notification { constructor(t, o){ calls.push([t, o.body, o.tag]); } close(
 Notification.permission = 'granted';
 const A = (...rows) => ({ at: 1000, rows });
 const R = (sid, ...ks) => ({ sid, cwd: '/w/' + sid, project: 'p' + sid, branch: 'b' + sid, sigs: ks.map(k => ({ k, since: 880 })) });
-const ON = () => { store['sidereus.notify'] = JSON.stringify({ on: true, visible: false }); };
+const ON = () => { store['chouette.notify'] = JSON.stringify({ on: true, visible: false }); };
 """
 CONSTS = ("PAGE_NAME", "NTF_KINDS", "NTF_SID_MS", "NTF_SEEN")
 
@@ -47,8 +47,8 @@ class Notify(unittest.TestCase):
                   " (clock += 130000, ntfTick(A(R('a', 'ask'), R('b', 'blocked'))))];"   # a back -> fires again
                   "process.stdout.write(JSON.stringify({n, calls}));")
         self.assertEqual(out["n"], [0, 0, 1, 0, 1])
-        self.assertEqual(out["calls"][0], ["Chouette — pb · bb", "막힘 · 2분 · b", "sidereus|b"])   # metadata only, tag = session
-        self.assertEqual(out["calls"][1][2], "sidereus|a")
+        self.assertEqual(out["calls"][0], ["Chouette — pb · bb", "막힘 · 2분 · b", "chouette|b"])   # metadata only, tag = session
+        self.assertEqual(out["calls"][1][2], "chouette|a")
 
     def test_title_uses_board_worktree_name(self):
         out = run("const e = { sid: 'a', r: R('a'), ks: ['ask'], since: 1000 };"
@@ -59,7 +59,7 @@ class Notify(unittest.TestCase):
 
     def test_legacy_key_and_default_off(self):
         out = run("ntfTick(A()); const off = ntfTick(A(R('a', 'ask')));"
-                  "store['sidereus.osntf'] = '1'; const legacy = ntfTick(A(R('a', 'ask'), R('b', 'fail')));"
+                  "store['chouette.osntf'] = '1'; const legacy = ntfTick(A(R('a', 'ask'), R('b', 'fail')));"
                   "process.stdout.write(JSON.stringify([off, legacy]));")
         self.assertEqual(out, [0, 1])
 
@@ -67,9 +67,9 @@ class Notify(unittest.TestCase):
         out = run("ON(); ntfTick(A()); hid = false;"
                   "const f = ntfTick(A(R('a', 'abort'))); hid = true;"
                   "const again = ntfTick(A(R('a', 'abort')));"         # consumed while visible: no late fire
-                  "store['sidereus.notify'] = JSON.stringify({ on: true, visible: true }); hid = false;"
+                  "store['chouette.notify'] = JSON.stringify({ on: true, visible: true }); hid = false;"
                   "const vis = ntfTick(A(R('a', 'abort'), R('v', 'ask')));"   # opted in: fires while visible
-                  "store['sidereus.notify'] = JSON.stringify({ on: false }); const off = ntfTick(A(R('c', 'ask')));"
+                  "store['chouette.notify'] = JSON.stringify({ on: false }); const off = ntfTick(A(R('c', 'ask')));"
                   "ON(); hid = true; Notification.permission = 'denied'; const denied = ntfTick(A(R('d', 'ask')));"
                   "process.stdout.write(JSON.stringify([f, again, vis, off, denied, calls.length]));")
         self.assertEqual(out, [0, 0, 1, 0, 0, 1])
@@ -87,7 +87,7 @@ class Notify(unittest.TestCase):
                   " {sid: 'r3', done: 1}]);"                           # r2 new; r3 already reviewed
                   "process.stdout.write(JSON.stringify({c: [p, miss, n], calls}));")
         self.assertEqual(out["c"], [0, 0, 1])
-        self.assertEqual(out["calls"], [["Chouette — repo · x", "리뷰 대기 · 1분 · r2", "sidereus|r2"]])
+        self.assertEqual(out["calls"], [["Chouette — repo · x", "리뷰 대기 · 1분 · r2", "chouette|r2"]])
 
     def test_rate_limit_and_coalesce(self):
         out = run("ON(); ntfTick(A());"
@@ -97,7 +97,7 @@ class Notify(unittest.TestCase):
                   "process.stdout.write(JSON.stringify({c: [one, same, many], calls}));")
         self.assertEqual(out["c"], [1, 0, 3])   # 4 per minute overall: a + b,c,d
         self.assertEqual(out["calls"][0][1], "질문 대기 · 실패 · 2분 · a")
-        self.assertEqual(out["calls"][-1], ["Chouette", "외 2개 세션이 기다립니다", "sidereus|more"])
+        self.assertEqual(out["calls"][-1], ["Chouette", "외 2개 세션이 기다립니다", "chouette|more"])
         self.assertEqual(len(out["calls"]), 5)
 
     def test_permission_dismissed_vs_denied(self):

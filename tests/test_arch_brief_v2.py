@@ -10,11 +10,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AV = sidereus("arch_verify")
-AB = sidereus("arch_brief")
-B2 = sidereus("arch_brief_v2")
+AV = chouette("arch_verify")
+AB = chouette("arch_brief")
+B2 = chouette("arch_brief_v2")
 COMMIT = "a" * 40
 TREE = {"app/main.py", "app/store.py"}
 
@@ -40,8 +40,8 @@ def show(_repo, _commit, rel):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.repo = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-brief2-"))
-        self.store = tempfile.mkdtemp(prefix="sidereus-brief2-store-")
+        self.repo = os.path.realpath(tempfile.mkdtemp(prefix="chouette-brief2-"))
+        self.store = tempfile.mkdtemp(prefix="chouette-brief2-store-")
         self.ps = [mock.patch.object(AV, "ARCH_DIR", self.store), mock.patch.object(AV, "_tree", return_value=set(TREE)),
                    mock.patch.object(AV, "_show", side_effect=show)]
         for p in self.ps:

@@ -5,7 +5,7 @@ import os
 import re
 import unittest
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 from tests import test_pl_flow as F
 
 PATH = os.path.join(ROOT, ".claude", "pipelines", "osv-triage.json")
@@ -19,7 +19,7 @@ class OsvTriagePipeline(unittest.TestCase):
 
     def test_parses_valid_and_builtin(self):
         self.assertIs(self.P.get("builtin"), True)
-        self.assertEqual(sidereus("pipeline_schema").validate(self.P, "osv-triage"), [])
+        self.assertEqual(chouette("pipeline_schema").validate(self.P, "osv-triage"), [])
 
     def test_commands_only_through_osv_rules(self):
         # ⚠A stage that ran another writer (sed, echo >, python -c) could hand-edit the rule file or touch the scanned repo.

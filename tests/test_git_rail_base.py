@@ -6,10 +6,10 @@ import tempfile
 import unittest
 
 from tests._fs import rmtree_force
-from tests._load import sidereus
+from tests._load import chouette
 
-gv = sidereus("git_view")
-gr = sidereus("git_rail")   # rail internals live here (split 2026-09-25)
+gv = chouette("git_view")
+gr = chouette("git_rail")   # rail internals live here (split 2026-09-25)
 
 T0, T2 = 1790000000, 1790007200          # two commit times; the session starts between them
 

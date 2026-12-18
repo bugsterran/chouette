@@ -12,18 +12,18 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_routes_post import OWN, post
 
-RP = sidereus("routes_post")
-RC = sidereus("room_check")
-bus = sidereus("bus")
-wm = sidereus("warn")
+RP = chouette("routes_post")
+RC = chouette("room_check")
+bus = chouette("bus")
+wm = chouette("warn")
 
 
 class _Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-say-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-say-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
     def patch(self, obj, name, val):
@@ -217,7 +217,7 @@ class DmRouteTest(_Base):
         code, out, _ = post("/api/dm", req, origin="")              # no Origin (agent curl) -> refused, not downgraded
         self.assertEqual((code, out["ok"], out["error"]), (403, False, "viewer origin required"))
         self.assertEqual(self.calls, [])
-        port = sidereus("config").PORT
+        port = chouette("config").PORT
         for o in ("http://127.0.0.1:%d" % port, "http://localhost:%d" % port):
             self.assertEqual(post("/api/dm", req, origin=o)[0], 200, o)
         self.assertEqual(post("/api/dm", {"to": "alice", "body": "hi"}, origin="")[0], 403)   # plain DM needs it too
@@ -258,7 +258,7 @@ class DmPlreqTest(_Base):
     def setUp(self):
         super().setUp()
         self.calls = []
-        PQ = sidereus("pl_reqs")
+        PQ = chouette("pl_reqs")
         self.pq, self.path = PQ, os.path.join(self.tmp, "plreq.json")
         self.patch(RP, "VIEWER_ME", "me")
         self.patch(PQ, "PLREQ_PATH", self.path)

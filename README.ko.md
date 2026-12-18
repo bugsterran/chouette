@@ -4,7 +4,7 @@
 
 <img src="web/icon-192.png" alt="베레모를 쓴 아기 올빼미 Chouette" width="96" align="right">
 
-*Chouette*(슈에뜨)는 프랑스어로 올빼미, 그리고 일상어로 «귀엽다»라는 뜻입니다. 0.28.0 전까지 이름은 Sidereus였고, 패키지·CLI 명령·MCP 서버·플러그인은 아직 `sidereus` 이름을 씁니다.
+*Chouette*(슈에뜨)는 프랑스어로 올빼미, 그리고 일상어로 «귀엽다»라는 뜻입니다. 0.28.0 전까지 이름은 Sidereus였고, 지금은 패키지·CLI 명령·MCP 서버·플러그인까지 모두 `chouette` 입니다. 기존 설치를 옮기는 방법은 [CHANGELOG](CHANGELOG.md)에 있습니다.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.9, stdlib only](https://img.shields.io/badge/python-3.9%20stdlib%20only-3776AB.svg)
@@ -21,8 +21,8 @@ Chouette는 AI 코딩 세션이 한 일을 확인하는 로컬 뷰어입니다. 
 데모는 합성 데이터만 쓰고, 내 컴퓨터의 데이터는 읽지 않습니다.
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/sidereus && cd ~/sidereus
-python3 -m sidereus start --demo --open      # 18799 포트, Ctrl-C로 끕니다. Windows: py -m sidereus
+git clone https://github.com/bugsterran/sidereus.git ~/chouette && cd ~/chouette
+python3 -m chouette start --demo --open      # 18799 포트, Ctrl-C로 끕니다. Windows: py -m chouette
 ```
 
 ## 대시보드
@@ -82,22 +82,22 @@ IDE 안에서 에이전트 한두 개만 쓰거나, Claude Code만 쓰면서 기
 ## 설치
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/sidereus && cd ~/sidereus
-python3 -m sidereus start --open             # http://127.0.0.1:8799. Windows: sidereus.cmd start --open
+git clone https://github.com/bugsterran/sidereus.git ~/chouette && cd ~/chouette
+python3 -m chouette start --open             # http://127.0.0.1:8799. Windows: chouette.cmd start --open
 ```
 
 클론 없이 [pipx](https://pipx.pypa.io)나 [uv](https://docs.astral.sh/uv/)로 설치해도 됩니다. 클론이 있어야 되는 기능이 몇 가지 있는데, 목록은 시작하기 문서에 있습니다.
 
 ```sh
 pipx install git+https://github.com/bugsterran/sidereus    # 또는: uv tool install git+https://github.com/bugsterran/sidereus
-sidereus start --open                                      # 그 밖에: status · doctor · stop
+chouette start --open                                      # 그 밖에: status · doctor · stop
 ```
 
 Claude Code와 연결하려면 Claude Code 안에서 플러그인을 설치하고, Claude Code를 한 번 다시 시작하세요.
 
 ```text
 /plugin marketplace add bugsterran/sidereus
-/plugin install sidereus@sidereus
+/plugin install chouette@chouette
 ```
 
 설치 전에 확인할 것:
@@ -125,10 +125,10 @@ Chouette는 세션을 시작하거나 멈추거나 세션에 입력하지 않습
 
 | 도구 | 반환값 |
 |---|---|
-| `sidereus_quota` | 5시간·7일 사용 %, 남은 토큰, 리셋 시각, 속도, 권고 한 줄 |
-| `sidereus_file_peers(path)` | 최근 30분 안에 이 파일을 고친 다른 세션과 커밋하지 않은 수정이 있는지 |
-| `sidereus_peers()` | 같은 저장소의 살아 있는 세션·서브에이전트와 상태, 컨텍스트 % |
-| `sidereus_attention()` | 사용자를 기다리는 세션 |
+| `chouette_quota` | 5시간·7일 사용 %, 남은 토큰, 리셋 시각, 속도, 권고 한 줄 |
+| `chouette_file_peers(path)` | 최근 30분 안에 이 파일을 고친 다른 세션과 커밋하지 않은 수정이 있는지 |
+| `chouette_peers()` | 같은 저장소의 살아 있는 세션·서브에이전트와 상태, 컨텍스트 % |
+| `chouette_attention()` | 사용자를 기다리는 세션 |
 
 에이전트는 시키지 않으면 잘 부르지 않으니 `AGENTS.md`나 `CLAUDE.md`에 한 줄 적어 두세요. 서버 자체는 Claude 토큰을 쓰지 않고, MCP 호출 한 번이 호출한 세션의 컨텍스트에 몇 줄을 더합니다.
 
@@ -140,13 +140,13 @@ Chouette는 세션을 시작하거나 멈추거나 세션에 입력하지 않습
 | [사용법](docs/GUIDE.ko.md) | 자주 하는 작업, 스크린샷 포함 |
 | [설정](docs/CONFIG.ko.md) | 경로, 설정 키, 환경 변수, launchd, 백업 |
 | [훅](docs/HOOKS.ko.md) | 훅, Codex·Gemini·Cursor CLI·Copilot CLI 연결, 메일박스 Stop 훅 |
-| [MCP](docs/MCP.ko.md) | `sidereus` MCP 서버 |
+| [MCP](docs/MCP.ko.md) | `chouette` MCP 서버 |
 | [병렬 작업](docs/PARALLEL-WORK.ko.md) | 병렬 worktree (`claude -w <이름> --tmux`) |
 | [구조](docs/STRUCTURE.ko.md) | 구조 탭: 아키텍처 구조도와 흐름, 크기 트리맵, 지원 언어 |
 | [아키텍처](docs/ARCHITECTURE.ko.md) | 서버·화면·훅·메일박스의 연결 구조 |
 | [확장하기](docs/EXTENDING.ko.md) | CLI 플랫폼·언어 플러그인·파이프라인 추가 |
 | [리뷰 파이프라인](docs/REVIEW-PIPELINES.ko.md) | CLI별 리뷰 파이프라인과 템플릿 |
-| [sidereus-state.v1.json](docs/schema/sidereus-state.v1.json) | `GET /api/v1/state`의 안정 메타데이터 스키마 |
+| [chouette-state.v1.json](docs/schema/chouette-state.v1.json) | `GET /api/v1/state`의 안정 메타데이터 스키마 |
 
 설정(톱니바퀴)에는 **화면**(언어, 배경 톤), **환경설정**, **기능**(탭과 그 백그라운드 작업 끄기, 저장하면 바로 적용) 등이 있습니다. 서버 쪽 값은 `config.local.json`에 저장되고 재시작하면 적용됩니다. 전체 키는 [CONFIG.ko.md](docs/CONFIG.ko.md)에 있습니다.
 

@@ -1,4 +1,4 @@
-"""Unit tests for the per model|query_source split of OTel api_request (sidereus/otel.py `bySrc`).
+"""Unit tests for the per model|query_source split of OTel api_request (chouette/otel.py `bySrc`).
 
 Module state (`_otel`, `_otel_stat`, `_otel_req`, `_otel_sample`, `_usage_add`) is swapped per test;
 no live server, file or network is used.
@@ -7,7 +7,7 @@ import unittest
 
 from tests import _load
 
-o = _load.sidereus("otel")
+o = _load.chouette("otel")
 
 
 def _rec(rid, model=None, src=None, inp=1, cr=10, cc=100, out=1000):

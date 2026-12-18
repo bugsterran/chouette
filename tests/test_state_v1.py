@@ -1,5 +1,5 @@
-"""sidereus/state_v1 — public sidereus-state v1 projection, its stdlib validator and GET /api/v1/state.
-No live files, clock or network: every source is monkeypatched on sidereus.state_v1."""
+"""chouette/state_v1 — public chouette-state v1 projection, its stdlib validator and GET /api/v1/state.
+No live files, clock or network: every source is monkeypatched on chouette.state_v1."""
 import copy
 import json
 import os
@@ -7,10 +7,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import ROOT, sidereus, load
+from tests._load import ROOT, chouette, load
 
-sv = sidereus("state_v1")
-rg = sidereus("routes_get")
+sv = chouette("state_v1")
+rg = chouette("routes_get")
 
 CANARY = "CANARY-BODY-7f3e please never leak"
 ROW = {"id": "demo0001", "sid": "demo0001-session", "project": "shop", "cwd": "/Users/demo/shop", "branch": "main",
@@ -46,7 +46,7 @@ class StateV1(unittest.TestCase):
     def test_build_validates(self):
         obj = sv.build(max_age=0)
         self.assertEqual(sv.validate(obj, self.schema), [])
-        self.assertEqual((obj["schema"], obj["version"], obj["at"]), ("sidereus-state", 1, 1790000000))
+        self.assertEqual((obj["schema"], obj["version"], obj["at"]), ("chouette-state", 1, 1790000000))
         self.assertEqual(obj["sessions"][0]["sub"][0]["lab"], "Explore: map it")
         self.assertEqual(obj["quota"]["plan"], {"tier": "t1", "seat": "s1"})
         self.assertEqual(obj["saver"], {"on": True, "pct": 42, "stage": 1})
@@ -293,7 +293,7 @@ class StateV1Runs(unittest.TestCase):
         self.assertEqual(self.build()["sessions"][0]["runs"][-1]["verdict"], "pass")
 
     def test_def_ok_never_more_lenient_than_schema(self):
-        ps = sidereus("pipeline_schema")
+        ps = chouette("pipeline_schema")
         self.assertEqual(ps.validate(DEF, "change"), [])
         self.assertTrue(sv._def_ok(DEF, "change"))
         for d in _bad_defs():

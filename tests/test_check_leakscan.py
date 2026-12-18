@@ -101,9 +101,9 @@ class Matcher(unittest.TestCase):
         self.assertEqual(kinds("a.py", 'p = "/Users/x/proj" or "/Users/demo"\n'), [])
 
     def test_uuid_outside_fixtures(self):
-        self.assertEqual(kinds("sidereus/x.py", "sid=" + UID + "\n"), ["uuid"])
+        self.assertEqual(kinds("chouette/x.py", "sid=" + UID + "\n"), ["uuid"])
         self.assertEqual(kinds("tests/test_x.py", "sid=" + UID + "\n"), [])
-        self.assertEqual(kinds("sidereus/demo_data.py", UID + "\n"), [])
+        self.assertEqual(kinds("chouette/demo_data.py", UID + "\n"), [])
 
     def test_secrets(self):
         self.assertEqual(kinds("a.py", "k = 'ghp_" + "A" * 20 + "'\n"), ["token"])

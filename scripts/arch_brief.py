@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Overview (arch-brief) pipeline steps (sidereus/arch_brief.py).
+"""Overview (arch-brief) pipeline steps (chouette/arch_brief.py).
 
 usage: arch_brief.py --pre --repo <path> | --ready | --last | --check --repo <path> --commit <sha> [--by <session id>]
 --pre: resolve HEAD, require a finished arch-map result, rewrite _brief_last.json; exit 1 on a miss.
@@ -12,9 +12,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sidereus import arch_brief as AB  # noqa: E402  (path set just above)
-from sidereus.arch_verify import COMMIT_RE  # noqa: E402
-from sidereus.bus import RELAY_SID  # noqa: E402  (the server's session id rule)
+from chouette import arch_brief as AB  # noqa: E402  (path set just above)
+from chouette.arch_verify import COMMIT_RE  # noqa: E402
+from chouette.bus import RELAY_SID  # noqa: E402  (the server's session id rule)
 
 
 def _check(argv):

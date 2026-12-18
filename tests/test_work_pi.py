@@ -8,13 +8,13 @@ import types
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-pi = sidereus("plat_pi")
-st = sidereus("ext_store")
-ext = sidereus("ext")
-pr = sidereus("ext_presence")
-wk = sidereus("work")
+pi = chouette("plat_pi")
+st = chouette("ext_store")
+ext = chouette("ext")
+pr = chouette("ext_presence")
+wk = chouette("work")
 
 NOW = 1800000000.0
 CLOCK = types.SimpleNamespace(time=lambda: NOW)   # fixed clock for the store/ingest modules
@@ -48,7 +48,7 @@ def _lines(cwd):
 
 class WorkPi(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-work-pi-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-work-pi-")
         self.root = os.path.join(self.tmp, "agent")
         self.cwd = os.path.join(self.tmp, "proj")
         os.makedirs(os.path.join(self.cwd, ".git"))              # tmp repo: edit target resolves to `wrote`

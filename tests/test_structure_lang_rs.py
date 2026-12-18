@@ -1,13 +1,13 @@
-"""Rust plug-in (sidereus/structure_lang_rs.py): masking, treemap cells, test/skip paths and pathological input
+"""Rust plug-in (chouette/structure_lang_rs.py): masking, treemap cells, test/skip paths and pathological input
 through the treemap entry — synthetic sources only."""
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-RS = sidereus("structure_lang_rs")
-P = sidereus("structure_plug")
-SL = sidereus("structure_lang")
+RS = chouette("structure_lang_rs")
+P = chouette("structure_plug")
+SL = chouette("structure_lang")
 
 
 class Mask(unittest.TestCase):

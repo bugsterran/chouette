@@ -1,12 +1,12 @@
-"""Remote freshness for the Branches tab (sidereus/git.py remote_info): FETCH_HEAD age, common-dir, URL host. Temp files only."""
+"""Remote freshness for the Branches tab (chouette/git.py remote_info): FETCH_HEAD age, common-dir, URL host. Temp files only."""
 import os
 import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-g = sidereus("git_flow")
+g = chouette("git_flow")
 
 CFG = """[core]
 \tbare = false

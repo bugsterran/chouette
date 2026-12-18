@@ -5,7 +5,7 @@
 Where to change things:
 
 - Screen: `web/` — `index.html` skeleton plus `js/NN-*.js` and `css/NN-*.css`, assembled into one page at import; restart the viewer to see a change.
-- Data and server: `sidereus/<domain>.py`; the entry point is `chat_server.py`.
+- Data and server: `chouette/<domain>.py`; the entry point is `chat_server.py`.
 - Which file owns which feature: [dev/FILEMAP.md](dev/FILEMAP.md).
 
 Chouette is a local viewer for AI coding sessions. It shows what each session and subagent is doing and relays a
@@ -15,7 +15,7 @@ Rules: `AGENTS.md`. Traps: `docs/dev/TRAPS.md` (index of `docs/dev/traps/`). Mod
 Constraints that shape the design:
 
 - Metadata only. Pages, cards, timeline and MCP carry path, session id, model and the one-line Agent `description`,
-  never message bodies or tool input. The one exception is the work log (`sidereus/work.py`), opened by a click.
+  never message bodies or tool input. The one exception is the work log (`chouette/work.py`), opened by a click.
   The «now» line adds the tool name and the Edit/Write/Read file path or the Bash `description` (≤ 80 chars), never
   the command. File history (⌘K) keeps 7 days of per-file edit metadata (path, time, session, agent, model), never
   file contents.
@@ -34,22 +34,22 @@ flowchart LR
   CC -->|Stop hook: context window size| CW[("ctxwin/")] --> S
   G[("git repos")] --> S
   M[("bus.jsonl, acks.jsonl, identity.json")] --> S
-  S["chat_server.py + sidereus/"] -->|GET /api/state, 2.5 s| P["page (web/)"]
+  S["chat_server.py + chouette/"] -->|GET /api/state, 2.5 s| P["page (web/)"]
   S -->|GET /api/filehist, on ⌘K| P
   P -->|POST /api/dm| S
   S -->|append| M
   M --> H["mailbox_stop.py (Stop hook)"] --> CC
-  MCP["sidereus_mcp.py, file_peers_notice.py"] -->|GET /api/agent/*| S
+  MCP["chouette_mcp.py, file_peers_notice.py"] -->|GET /api/agent/*| S
 ```
 
 `HOME` in the code is the data folder `~/.mailbox-mcp` (`DATA_DIR`, overridable with `MAILBOX_DIR`), not the user's
-home. `CODE_DIR` is the repo root. Both are in `sidereus/config.py`. The mailbox protocol (nine `mailbox_*` tools,
+home. `CODE_DIR` is the repo root. Both are in `chouette/config.py`. The mailbox protocol (nine `mailbox_*` tools,
 `bus.jsonl`, `identity.json`) is shared with every session and Chouette does not change it.
 
 ## Server
 
 `chat_server.py` holds the `Handler` core (`_send` with gzip, guards, exact-path dispatch) and `main()`.
-Routes are in `sidereus/routes_get.py` (`_GET_ROUTES`, about 65 paths, 4 of them pages), `routes_struct.py`, `routes_git.py`, `routes_usage.py` and
+Routes are in `chouette/routes_get.py` (`_GET_ROUTES`, about 65 paths, 4 of them pages), `routes_struct.py`, `routes_git.py`, `routes_usage.py` and
 `routes_post.py` (`_POST_ROUTES`, about 30). Unknown paths get 404.
 
 Guards: `_host_ok` (DNS rebinding), `_origin_ok` (cross-origin POST; skipped for OTel and `/api/hook`),
@@ -60,13 +60,13 @@ file history, keep-awake, structure, timeline and tool-index warm-up) and two on
 each gated by `features.thread_on(name)`.
 `--demo` serves a synthetic world with no threads and reads nothing real.
 
-Features (`features/<id>.json`, `sidereus/features.py`, `docs/dev/FEATURES.md`) list their modules, routes, threads,
+Features (`features/<id>.json`, `chouette/features.py`, `docs/dev/FEATURES.md`) list their modules, routes, threads,
 state keys and web files. Off means routes return 404 `{"error":"feature off"}`, threads do not start and state keys
 are omitted. Modules and web files still load, so `PAGE` is identical for any toggle state.
 
 ### state()
 
-`sidereus/state.py` builds the `/api/state` body from pieces; `sidereus/state_v1.py` is the stable public projection.
+`chouette/state.py` builds the `/api/state` body from pieces; `chouette/state_v1.py` is the stable public projection.
 
 - Optional pieces go through `_piece(key, fn, default)`: an exception gives the default and a soft warning.
   ⚠The core pieces (mailbox bundle, sessions, cards, cardsRead) are not wrapped; an empty default would show a
@@ -80,7 +80,7 @@ are omitted. Modules and web files still load, so `PAGE` is identical for any to
 
 ### Modules
 
-About 200 modules in `sidereus/`, listed low to high in `refactor/STAGE3.md` with the exact count.
+About 200 modules in `chouette/`, listed low to high in `refactor/STAGE3.md` with the exact count.
 
 - A module imports only earlier ones. `tests/test_arch.py` checks order, listing and count. `chat_server.py` imports
   only what it uses, in the same order.
@@ -88,7 +88,7 @@ About 200 modules in `sidereus/`, listed low to high in `refactor/STAGE3.md` wit
   by `structure_plug.plug_load()`, never by name ([EXTENDING](EXTENDING.md)).
 - ⚠Each global has one owning module. Never rebind an imported name; change it in the owner. Shared containers are
   mutated in place.
-- ⚠Tests patch the module that reads a name (`sidereus.live_agents._av_cache`), not `chat_server`.
+- ⚠Tests patch the module that reads a name (`chouette.live_agents._av_cache`), not `chat_server`.
 
 ## Relay
 
@@ -114,14 +114,14 @@ sequenceDiagram
 - ⚠A session idle at its prompt cannot be woken. The relay arrives when its next turn ends.
 - Hook rules: [HOOKS](HOOKS.md#claude-code-stop-hook).
 
-Terminal focus (`POST /api/term/focus`, `sidereus/term.py`) passes the tty, taken from the server's own rows, as an
+Terminal focus (`POST /api/term/focus`, `chouette/term.py`) passes the tty, taken from the server's own rows, as an
 argument to a fixed `osascript`. If that fails the page copies `claude --resume <sid>`.
 ⚠Focus only: the tty is never formatted into script text and nothing is typed.
 
 ## Web
 
 `web/index.html` has three markers, `@@INCLUDE app-head.js@@`, `@@INCLUDE css/*.css@@`, `@@INCLUDE js/*.js@@`.
-`sidereus/page.py` `_load_page()` replaces them at import, joining globbed files in name order, so `NN-` is the load
+`chouette/page.py` `_load_page()` replaces them at import, joining globbed files in name order, so `NN-` is the load
 order. The result is one inline `PAGE`; `PAGE_BUILD` is the first 12 hex digits of its sha256. All JS shares one
 scope. File map: `docs/dev/FILEMAP.md`.
 
@@ -161,7 +161,7 @@ In the data folder, written atomically (temp file + `os.replace`). The owner mod
 | `scripts/check.sh --full` | + `tests/run.sh`, `screen_check.mjs` |
 | `tests/test_arch.py` | layering, STAGE3, global ownership, size caps, safety, silent errors, JS globals, metadata only, feature manifests |
 
-- Size caps: `sidereus/*.py` 620 lines, `web/js/*.js` 700, a Python function 130. Old violations are frozen in
+- Size caps: `chouette/*.py` 620 lines, `web/js/*.js` 700, a Python function 130. Old violations are frozen in
   `tests/arch_baseline.json`. ⚠Shrink the baseline when fixing; never grow it to pass.
 - ⚠Compile with `/usr/bin/python3` (3.9); launchd runs it, and another interpreter lets newer syntax through.
 - The screen check runs `--demo` in headless Chrome on a temporary port. ⚠It never touches the live viewer. Its

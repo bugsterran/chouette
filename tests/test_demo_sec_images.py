@@ -1,8 +1,8 @@
-"""sidereus/demo_rel.py demo security payload: each scanner row's counts come from its `top` items, so the
+"""chouette/demo_rel.py demo security payload: each scanner row's counts come from its `top` items, so the
 security window header equals the listed rows (trivy-image included)."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 SEVS = ("critical", "high", "medium", "low")
 
@@ -10,7 +10,7 @@ SEVS = ("critical", "high", "medium", "low")
 class DemoSecImages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rel = sidereus("demo_rel")
+        cls.rel = chouette("demo_rel")
         cls.sec = cls.rel.demo_arch(1_790_000_000)["checks"]["security"]
 
     def test_tool_counts_match_top_items(self):

@@ -24,14 +24,14 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from sidereus import ident  # noqa: E402  (slug rule lives in one place)
-from sidereus import plat_pi  # noqa: E402  (pi session folder rule)
+from chouette import ident  # noqa: E402  (slug rule lives in one place)
+from chouette import plat_pi  # noqa: E402  (pi session folder rule)
 
 
 def _att_consts(*names):
-    """Literal values of module-level constants in sidereus/attention.py, read with ast.
-    ⚠Importing sidereus.attention runs its import chain (git --version, DATA_DIR makedirs) inside the sweep tool."""
-    with open(os.path.join(REPO, "sidereus", "attention.py"), encoding="utf-8") as f:
+    """Literal values of module-level constants in chouette/attention.py, read with ast.
+    ⚠Importing chouette.attention runs its import chain (git --version, DATA_DIR makedirs) inside the sweep tool."""
+    with open(os.path.join(REPO, "chouette", "attention.py"), encoding="utf-8") as f:
         tree = ast.parse(f.read())
     found = {}
     for node in tree.body:
@@ -40,7 +40,7 @@ def _att_consts(*names):
                 found[node.targets[0].id] = ast.literal_eval(node.value)
     missing = [n for n in names if n not in found]
     if missing:
-        raise RuntimeError("sidereus/attention.py lost " + ", ".join(missing))
+        raise RuntimeError("chouette/attention.py lost " + ", ".join(missing))
     return tuple(found[n] for n in names)
 
 
@@ -160,7 +160,7 @@ def _hook_files(home):
     return {os.path.join(home, ".cursor", "hooks.json"): {"version": 1, "hooks": {"stop": [{"command": "true"}]}},
             os.path.join(home, ".codex", "hooks.json"): {"hooks": {"Stop": [{"hooks": cmd}]}},
             os.path.join(home, ".gemini", "settings.json"): {"hooks": {"AfterAgent": [{"hooks": cmd}]}},
-            os.path.join(home, ".copilot", "hooks", "sidereus.json"): {"version": 1, "hooks": {}}}
+            os.path.join(home, ".copilot", "hooks", "chouette.json"): {"version": 1, "hooks": {}}}
 
 
 def _pi_ms(t):
@@ -230,7 +230,7 @@ def _att_text(kind, sid, cwd, now):
 
 
 def pi_path(out, now):
-    """`<out>/home/.pi/agent/sessions/--<cwd>--/<ts>_<id>.jsonl`, the layout plat_pi.root() resolves under SIDEREUS_USER_HOME."""
+    """`<out>/home/.pi/agent/sessions/--<cwd>--/<ts>_<id>.jsonl`, the layout plat_pi.root() resolves under CHOUETTE_USER_HOME."""
     p = paths(out)
     cwd = os.path.join(p["proj"], "onlybad")
     stamp = time.strftime("%Y-%m-%dT%H-%M-%S", time.gmtime(now - 180)) + "-000Z"
@@ -280,11 +280,11 @@ def build(out, port=8899, now=None):
 
 def lines(out, port):
     p = paths(out)
-    env = (("HOME", p["home"]), ("CLAUDE_CONFIG_DIR", p["cc"]), ("MAILBOX_DIR", p["data"]), ("SIDEREUS_USER_HOME", p["home"]),
-           ("SIDEREUS_QUOTA_LOOKUP", "0"))   # ⚠without it the sandbox reads the live keychain token and calls the usage API
-    # ⚠the per-CLI home overrides beat SIDEREUS_USER_HOME, so a set one would point the sandbox at real files
+    env = (("HOME", p["home"]), ("CLAUDE_CONFIG_DIR", p["cc"]), ("MAILBOX_DIR", p["data"]), ("CHOUETTE_USER_HOME", p["home"]),
+           ("CHOUETTE_QUOTA_LOOKUP", "0"))   # ⚠without it the sandbox reads the live keychain token and calls the usage API
+    # ⚠the per-CLI home overrides beat CHOUETTE_USER_HOME, so a set one would point the sandbox at real files
     return ["unset CODEX_HOME GEMINI_CLI_HOME COPILOT_HOME PI_CODING_AGENT_DIR"] + ["export %s=%s" % (k, shlex.quote(v)) for k, v in env] + \
-        ["python3 %s start --port %d" % (shlex.quote(os.path.join(REPO, "sidereus_cli.py")), int(port))]
+        ["python3 %s start --port %d" % (shlex.quote(os.path.join(REPO, "chouette_cli.py")), int(port))]
 
 
 def append_ask(out, now=None):

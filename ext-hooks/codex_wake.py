@@ -15,7 +15,7 @@ Flow:
   and bump wake_n. Exit without waiting for the turn.
 Rules:
 - ⚠The prompt is decide()'s reason only (ids, room names, a count): never a subject or body. It starts with
-  "[mailbox]" so gemini_mail_stop.human_key() does not count it as a human prompt; SIDEREUS_MAIL_WAIT_MAX caps loops.
+  "[mailbox]" so gemini_mail_stop.human_key() does not count it as a human prompt; CHOUETTE_MAIL_WAIT_MAX caps loops.
 - ⚠Never prints, never raises: errors go (step, type and the Codex `name/version` token only) to
   ext-hooks/.codex-wake.log, capped at LOG_MAX.
 - ⚠The socket path and WebSocket transport are undocumented/experimental (the methods are documented): a Codex
@@ -51,7 +51,7 @@ RECHECK_S = 60.0           # re-check thread/loaded/list while waiting: a quit T
 FRAME_MAX = 16 * 1024 * 1024
 LOG = os.path.join(_HERE, ".codex-wake.log")
 LOG_MAX = 64 * 1024
-CLIENT = {"name": "sidereus_mail_wake", "version": "1"}
+CLIENT = {"name": "chouette_mail_wake", "version": "1"}
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 CODEX_VER = None           # "name/version" from the last initialize userAgent; logged on failures
 _VER_RE = re.compile(r"^[\w.-]+/[\w.+-]+")

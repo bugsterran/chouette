@@ -1,12 +1,12 @@
-"""Table tests for sidereus/structure_lang.py — per-language function extraction and `_struct_one_file`.
+"""Table tests for chouette/structure_lang.py — per-language function extraction and `_struct_one_file`.
 
 Synthetic source strings only; nothing touches a live repo.
 """
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-L = sidereus("structure_lang")
+L = chouette("structure_lang")
 
 
 def _names(fns):

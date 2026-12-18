@@ -71,7 +71,7 @@ class I18nBridge(unittest.TestCase):
         self.assertGreaterEqual(r["ctx"], 33)   # one English text with two Korean readings -> a context key (slices add more)
 
     def test_server_text_corpus(self):
-        # Korean the server still sends (sidereus/failures_scan.py, failures.py, burn_scan.py, ext.py): srvEn() gives the English,
+        # Korean the server still sends (chouette/failures_scan.py, failures.py, burn_scan.py, ext.py): srvEn() gives the English,
         # Korean mode and unknown or non-Korean text pass through unchanged.
         want = {"기타 3개": "Other (3)", "훅이 막음 — rm -rf": "Blocked by hook — rm -rf",
                 "권한 거부 — 사용자가 거절": "Permission denied — rejected by user", "모델 일시 불가 — 529": "Model temporarily unavailable — 529",

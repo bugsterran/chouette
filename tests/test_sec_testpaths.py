@@ -6,11 +6,11 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-TP = sidereus("sec_testpaths")
-SC = sidereus("sec_checks")
-SR = sidereus("sec_report")
+TP = chouette("sec_testpaths")
+SC = chouette("sec_checks")
+SR = chouette("sec_report")
 C1, C2 = "a" * 40, "b" * 40
 
 
@@ -27,7 +27,7 @@ class IsTest(unittest.TestCase):
 
 class PruneCopy(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-testpaths-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-testpaths-"))
         self.src, self.dst = os.path.join(self.tmp, "src"), os.path.join(self.tmp, "dst")
 
     def tearDown(self):
@@ -71,7 +71,7 @@ class PruneCopy(unittest.TestCase):
 class NoTestsLog(unittest.TestCase):
     """A --no-tests scan keeps an earlier test finding open; a non-test finding missing from it resolves."""
     def setUp(self):
-        self.k = tempfile.mkdtemp(prefix="sidereus-testpaths-log-")
+        self.k = tempfile.mkdtemp(prefix="chouette-testpaths-log-")
 
     def tearDown(self):
         shutil.rmtree(self.k, ignore_errors=True)

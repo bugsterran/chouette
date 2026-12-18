@@ -7,11 +7,11 @@ import subprocess
 import unittest
 
 from tests import _clock
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests._node import node_e
 
-ext = sidereus("ext")
-pg = sidereus("plat_gemini")
+ext = chouette("ext")
+pg = chouette("plat_gemini")
 JS = os.path.join(os.path.dirname(__file__), "..", "web", "js")
 
 

@@ -46,7 +46,7 @@ export const meta = {
 // itself — the model cannot silently change a stage.
 //
 // Why the agentType fallback: project agent types are registered only in sessions started after
-// .claude/agents/ existed (see sidereus-change.js). If agentType is rejected, the stage runs as
+// .claude/agents/ existed (see chouette-change.js). If agentType is rejected, the stage runs as
 // general-purpose and loads .claude/agents/<agent>.md itself.
 //
 // ⚠retry restarts the stage agent with the full brief (never resumes) — n8n retryOnFail context-loss trap.
@@ -61,7 +61,7 @@ const STAGE_TITLES = ['설계', '구현', '검증', '리뷰', '재검증', '재�
 const phaseSlots = (S, titles) => { const rec = titles.filter(t => !t.startsWith('사용자 단계')), m = {}; let n = 0; for (const s of S) m[s.title] = rec.includes(s.title) ? s.title : '사용자 단계 ' + (++n); return m }
 const MODELS = ['inherit', 'opus', 'sonnet', 'haiku']
 // Default instruction per stage title; stage.task is appended as extra instructions (docs/dev/PIPELINE.md «Default tasks»).
-// ⚠Pure JSON between the markers: sidereus/pipeline.py (UI) and scripts/pipeline_check.mjs parse it — one source of truth.
+// ⚠Pure JSON between the markers: chouette/pipeline.py (UI) and scripts/pipeline_check.mjs parse it — one source of truth.
 // DEFAULT_TASKS-BEGIN
 const DEFAULT_TASKS = {
   "설계": "Read the request and the code it touches; change nothing. Put a spec in summary: goal, approach, files to change, rules affected, tests to add, risks. PASS when the spec is complete; FAIL with findings if the request is unclear or unsafe.",
@@ -109,14 +109,14 @@ let P
 try { P = JSON.parse(loaded.text) } catch (e) { throw new Error(`pipeline: ${file} is not valid JSON: ${e.message}`) }
 // ---- validate
 // ⚠scripts/pipeline_check.mjs executes the text from here to `if (errs.length)` — keep it self-contained (uses only P, pipelineName, STAGE_TITLES, MODELS).
-// ⚠Every check below is mirrored by sidereus/pipeline_schema.py validate (tests/test_pipeline_schema_mirror.py runs both on the same cases).
-// Renamed recommended titles (old -> new): a legacy file runs under the new title. ⚠Same map in sidereus/pipeline_schema.py RENAMED.
+// ⚠Every check below is mirrored by chouette/pipeline_schema.py validate (tests/test_pipeline_schema_mirror.py runs both on the same cases).
+// Renamed recommended titles (old -> new): a legacy file runs under the new title. ⚠Same map in chouette/pipeline_schema.py RENAMED.
 const RENAMED = { '최종 검증': '재검증' }, ren = t => (typeof t === 'string' && Object.prototype.hasOwnProperty.call(RENAMED, t)) ? RENAMED[t] : t
 if (Array.isArray(P.stages)) P.stages.forEach(s => { if (s && typeof s === 'object') { s.title = ren(s.title); if (s.onFail && typeof s.onFail === 'object') { s.onFail.goto = ren(s.onFail.goto); if (s.onFail.then !== undefined) s.onFail.then = ren(s.onFail.then) } } })
 if (P.guards && Array.isArray(P.guards.requireGates)) P.guards.requireGates = P.guards.requireGates.map(ren)
 
 const errs = []
-// Optional reasoning effort (stage/defaults). ⚠Inside the validate block (pipeline_check.mjs runs it alone); same literal as sidereus/pipeline_schema.py EFFORTS.
+// Optional reasoning effort (stage/defaults). ⚠Inside the validate block (pipeline_check.mjs runs it alone); same literal as chouette/pipeline_schema.py EFFORTS.
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 const isInt = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi
 const oneLine = (x, max) => typeof x === 'string' && x.length <= max && !/[\r\n]/.test(x)
@@ -161,7 +161,7 @@ S.forEach((s, i) => {
   if (J !== undefined && !(J && typeof J === 'object' && !Array.isArray(J) && Object.keys(J).every(k => ['rubric', 'agent', 'model', 'effort'].includes(k))
     && typeof J.rubric === 'string' && /^\.claude\/rubrics\/[a-z0-9-]{1,40}\.json$/.test(J.rubric) && typeof J.agent === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/.test(J.agent)
     && (J.model === undefined || MODELS.includes(J.model)) && (J.effort === undefined || EFFORTS.includes(J.effort)))) errs.push(`${at}.judge: {rubric: .claude/rubrics/<name>.json, agent, model?, effort?}`)
-  // ui = canvas position for Sidereus's editor only; the runner ignores it
+  // ui = canvas position for Chouette's editor only; the runner ignores it
   if (s.ui !== undefined && !(s.ui && typeof s.ui === 'object' && ['x,y', 'color,x,y'].includes(Object.keys(s.ui).sort().join()) && ['x', 'y'].every(k => typeof s.ui[k] === 'number' && Math.abs(s.ui[k]) <= 100000)
     && (s.ui.color === undefined || /^#[0-9a-f]{6}$/.test(s.ui.color)))) errs.push(`${at}.ui: {x, y} numbers (+ color "#rrggbb")`)
   if (s.onFail !== undefined) {
@@ -173,7 +173,7 @@ S.forEach((s, i) => {
     if (f.stopOn !== undefined && !(Array.isArray(f.stopOn) && f.stopOn.every(x => x === 'unrelated'))) errs.push(`${at}.onFail.stopOn: [] or ["unrelated"]`)
   }
 })
-// guards (enforced by hooks/pl_guard.py): requireGates stages need a graded gate. ⚠GATE_MODES = sidereus/pipeline_schema.py GATE_MODES (tests pin).
+// guards (enforced by hooks/pl_guard.py): requireGates stages need a graded gate. ⚠GATE_MODES = chouette/pipeline_schema.py GATE_MODES (tests pin).
 const GATE_MODES = [["(?:^|[\\s/])check\\.sh\\s+--fast(?![\\w-])", "fast"], ["(?:^|[\\s/])check\\.sh\\s+--full(?![\\w-])", "full"], ["arch_checks\\.py(?=.*\\s--verify(?![\\w-])).*\\s--category[\\s=]+security(?![\\w-])", "checks-security"]]
 if (P.guards !== undefined) {
   const G = P.guards

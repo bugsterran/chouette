@@ -18,24 +18,24 @@ After installing any of these, open a new terminal: an open one keeps the old PA
 ## 1. Get the code
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/sidereus      # any folder works
+git clone https://github.com/bugsterran/sidereus.git ~/chouette      # any folder works
 ```
 
-Or, without a clone, install the `sidereus` command (stdlib only, no dependencies):
+Or, without a clone, install the `chouette` command (stdlib only, no dependencies):
 
 ```sh
 pipx install git+https://github.com/bugsterran/sidereus    # or: uv tool install git+https://github.com/bugsterran/sidereus
-sidereus start --demo --open                               # `sidereus` replaces `python3 -m sidereus` below
-sidereus status
-sidereus doctor
+chouette start --demo --open                               # `chouette` replaces `python3 -m chouette` below
+chouette status
+chouette doctor
 ```
 
 No pipx yet: `py -m pip install --user pipx`, then `py -m pipx ensurepath` and reopen the terminal (`python3 -m pip …` on macOS/Linux).
 
-Upgrade: `pipx upgrade sidereus` (`uv tool upgrade sidereus`). On Windows a running viewer locks the venv's `python.exe`, so stop it first (`sidereus stop`, or `schtasks /End /TN Sidereus` if it runs as the logon task, §3), upgrade, then start it again. Not available this way: start at login
+Upgrade: `pipx upgrade chouette` (`uv tool upgrade chouette`). On Windows a running viewer locks the venv's `python.exe`, so stop it first (`chouette stop`, or `schtasks /End /TN Chouette` if it runs as the logon task, §3), upgrade, then start it again. Not available this way: start at login
 (`start --install-service`, §3 — the install path changes on every reinstall) and `scripts/` tools; connect Claude Code
 with the plugin from GitHub (§5).
-`sidereus redcheck` works in installs; seeds and score (`scripts/pl_eval.py`) still need a clone.
+`chouette redcheck` works in installs; seeds and score (`scripts/pl_eval.py`) still need a clone.
 Structure map and security check requests also need a clone (the `arch-map` and `security-checks` pipelines live in the repository).
 The first start after updating to 0.7.0 rebuilds the tool usage cache once (about a minute of «Loading…» in Tools and Harness).
 
@@ -44,23 +44,23 @@ Data (logs, caches, mailbox, config) goes to `$MAILBOX_DIR`, default `~/.mailbox
 (Windows: `%USERPROFILE%\.mailbox-mcp`).
 
 **Windows** (verified on a Windows 11 PC, 2026-10-17): wherever this page says `python3` or `/usr/bin/python3`, write
-`py`. `python3` there is usually the Microsoft Store alias: it exits with code 49 and does nothing. For `python3 -m sidereus …` you can also run `C:\path\sidereus\sidereus.cmd …` from any folder
-(it uses `py -3`, else `python`); `py -m sidereus` works only inside the clone.
+`py`. `python3` there is usually the Microsoft Store alias: it exits with code 49 and does nothing. For `python3 -m chouette …` you can also run `C:\path\chouette\chouette.cmd …` from any folder
+(it uses `py -3`, else `python`); `py -m chouette` works only inside the clone.
 `~/.claude/settings.json` is `%USERPROFILE%\.claude\settings.json`.
-In PowerShell read a variable with `$env:SIDEREUS_PYTHON` (`echo %SIDEREUS_PYTHON%` is cmd syntax and prints
+In PowerShell read a variable with `$env:CHOUETTE_PYTHON` (`echo %CHOUETTE_PYTHON%` is cmd syntax and prints
 the text as is). `setx` applies only to windows opened afterwards: close and reopen PowerShell and Claude Code.
 
 ## 2. Start the viewer
 
 ```sh
-cd ~/sidereus
-python3 -m sidereus start --demo --open      # synthetic data on :18799, nothing real read; Ctrl-C stops it
-python3 -m sidereus start --open             # your own sessions on :8799; --port N moves it (saved)
-python3 -m sidereus status
-python3 -m sidereus stop
+cd ~/chouette
+python3 -m chouette start --demo --open      # synthetic data on :18799, nothing real read; Ctrl-C stops it
+python3 -m chouette start --open             # your own sessions on :8799; --port N moves it (saved)
+python3 -m chouette status
+python3 -m chouette stop
 ```
 
-The first `start` writes `config.local.json` (never overwrites); its default `self.ids`, `<user>-sidereus`,
+The first `start` writes `config.local.json` (never overwrites); its default `self.ids`, `<user>-chouette`,
 is fine. Sessions appear within a few seconds. If Claude Code has never run here, the page is empty with
 no warnings. Without the launcher: `/usr/bin/python3 chat_server.py [--no-open] [--port N]`.
 A second clone or data dir needs its own `--port N`; on 8799 `start` stops with "another Chouette (different data dir)".
@@ -80,23 +80,23 @@ The shell scripts (`watch.sh`, `backup.sh`, `backup-data.sh`) need Git Bash or W
 ## 3. Keep it running
 
 ```sh
-python3 -m sidereus stop                         # if a plain start is running
-python3 -m sidereus start --install-service      # starts at login, restarts if it dies
+python3 -m chouette stop                         # if a plain start is running
+python3 -m chouette start --install-service      # starts at login, restarts if it dies
 ```
 
-macOS writes `~/Library/LaunchAgents/io.sidereus.viewer.plist`. `sidereus stop` leaves a service alone; use:
+macOS writes `~/Library/LaunchAgents/io.chouette.viewer.plist`. `chouette stop` leaves a service alone; use:
 
 ```sh
-launchctl kickstart -k gui/$(id -u)/io.sidereus.viewer     # restart
-launchctl bootout gui/$(id -u)/io.sidereus.viewer          # stop
-rm ~/Library/LaunchAgents/io.sidereus.viewer.plist         # uninstall; otherwise stop/status still see a service
+launchctl kickstart -k gui/$(id -u)/io.chouette.viewer     # restart
+launchctl bootout gui/$(id -u)/io.chouette.viewer          # stop
+rm ~/Library/LaunchAgents/io.chouette.viewer.plist         # uninstall; otherwise stop/status still see a service
 ```
 
-Windows (not yet checked on a real PC) creates the logon task `Sidereus` with `schtasks /Create /SC ONLOGON` and runs it once.
+Windows (not yet checked on a real PC) creates the logon task `Chouette` with `schtasks /Create /SC ONLOGON` and runs it once.
 It starts at login but is not restarted if it dies. Creating it may need an Administrator prompt: if you
 see `Access is denied`, run the same `start --install-service` from a terminal opened with «Run as administrator».
-`sidereus stop` leaves the task alone here too. Stop: `schtasks /End /TN Sidereus`; start again:
-`schtasks /Run /TN Sidereus`; uninstall: `/End`, then `schtasks /Delete /TN Sidereus /F`.
+`chouette stop` leaves the task alone here too. Stop: `schtasks /End /TN Chouette`; start again:
+`schtasks /Run /TN Chouette`; uninstall: `/End`, then `schtasks /Delete /TN Chouette /F`.
 
 ## 4. Session state over OpenTelemetry
 
@@ -117,37 +117,37 @@ transcripts, a little later.
 
 ## 5. MCP and hooks
 
-Pick one way. ⚠ Not both: you would get every hook twice and two MCP servers (`sidereus` and `plugin:sidereus:sidereus`
-in `claude mcp list`). If you have both, keep the plugin and run `claude mcp remove sidereus -s user`.
+Pick one way. ⚠ Not both: you would get every hook twice and two MCP servers (`chouette` and `plugin:chouette:chouette`
+in `claude mcp list`). If you have both, keep the plugin and run `claude mcp remove chouette -s user`.
 
-**Plugin (recommended).** Registers the `sidereus` MCP server and the eleven hooks in
+**Plugin (recommended).** Registers the `chouette` MCP server and the eleven hooks in
 [HOOKS.md](HOOKS.md#claude-code-hooks). Its hooks run `python3` on macOS/Linux; on Windows they look on PATH
 for Python 3.9+ as `py -3`, then `python3`, then `python` (the Microsoft Store `python3` alias is skipped, the find
 is cached), and run through Git Bash, so install Git for Windows.
-Its MCP server runs `python3`, or `SIDEREUS_PYTHON` when set (the hooks use the same variable).
+Its MCP server runs `python3`, or `CHOUETTE_PYTHON` when set (the hooks use the same variable).
 
 **Windows, before installing the plugin:** run this once in PowerShell, then close and reopen PowerShell and Claude Code.
-Without it `claude mcp list` shows `plugin:sidereus:sidereus: python3 ... ✘ Failed to connect`.
+Without it `claude mcp list` shows `plugin:chouette:chouette: python3 ... ✘ Failed to connect`.
 
 ```powershell
-setx SIDEREUS_PYTHON py
+setx CHOUETTE_PYTHON py
 ```
 
 Install, inside Claude Code:
 
 ```text
 /plugin marketplace add bugsterran/sidereus
-/plugin install sidereus@sidereus
+/plugin install chouette@chouette
 ```
 
 Alternative: local clone, `/plugin marketplace add <path to your clone>`. The plugin still needs a running viewer
-(§2); `sidereus redcheck` works in installs, but seeds and score (`scripts/pl_eval.py`) still need a clone.
+(§2); `chouette redcheck` works in installs, but seeds and score (`scripts/pl_eval.py`) still need a clone.
 
 Update (local clone: after `git pull`):
 
 ```sh
-claude plugin marketplace update sidereus
-claude plugin update sidereus@sidereus
+claude plugin marketplace update chouette
+claude plugin update chouette@chouette
 claude plugin list          # after restarting Claude Code: Version should be the new one
 ```
 
@@ -155,12 +155,12 @@ Claude Code keeps a cached copy per plugin version, so an update only arrives wh
 `plugin/.claude-plugin/plugin.json` changed. If Version stays the same, check `git status` in the clone: uncommitted
 local edits stop `git pull`. Otherwise uninstall and install again.
 
-Uninstall: `claude plugin uninstall sidereus@sidereus`, then `claude plugin marketplace remove sidereus`.
+Uninstall: `claude plugin uninstall chouette@chouette`, then `claude plugin marketplace remove chouette`.
 
-**Manual.** Let it do the work (Windows: `py -m sidereus setup-claude --write`):
+**Manual.** Let it do the work (Windows: `py -m chouette setup-claude --write`):
 
 ```sh
-python3 -m sidereus setup-claude --write
+python3 -m chouette setup-claude --write
 ```
 
 It shows the `claude mcp add` command it will run and a diff of `settings.json` (in `$CLAUDE_CONFIG_DIR`, else
@@ -171,11 +171,11 @@ run twice). `--yes` skips the question for scripts; without a terminal and witho
 To do it by hand instead, print the lines with this clone's paths and Python (writes nothing):
 
 ```sh
-python3 -m sidereus setup-claude [--mailbox-mcp DIR]
+python3 -m chouette setup-claude [--mailbox-mcp DIR]
 ```
 
 Run the `claude mcp add` line and merge the hooks JSON into `~/.claude/settings.json`. On macOS the MCP line
-looks like `claude mcp add --scope user sidereus -- /usr/bin/python3 ~/sidereus/mcp/sidereus_mcp.py`; on Windows
+looks like `claude mcp add --scope user chouette -- /usr/bin/python3 ~/chouette/mcp/chouette_mcp.py`; on Windows
 use the paths `setup-claude` prints. The hooks JSON holds the same eleven hooks as the plugin.
 
 Neither way registers the `mailbox` MCP server (§6).
@@ -183,8 +183,8 @@ Neither way registers the `mailbox` MCP server (§6).
 Agents rarely call the tools unprompted. Add to your `AGENTS.md` or `CLAUDE.md`:
 
 ```md
-- Before spawning several subagents, call `sidereus_quota`; follow its advice line.
-- Before editing a file other agents may touch, call `sidereus_file_peers(path)`; if another live agent
+- Before spawning several subagents, call `chouette_quota`; follow its advice line.
+- Before editing a file other agents may touch, call `chouette_file_peers(path)`; if another live agent
   edited it in the last 30 min, coordinate or wait.
 ```
 
@@ -212,31 +212,31 @@ claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run 
 
 - Your sessions show up as cards on «Overview» (the first tab) and in the sessions drawer (top right).
 - The status bar shows the 5-hour figure with `≈`. It is an estimate and sharpens over a few cycles.
-- A new session asked to call `sidereus_quota` answers in a few lines.
-- `claude mcp list` shows `plugin:sidereus:sidereus ... ✔ Connected` (plugin) or `sidereus ... ✔ Connected` (manual).
+- A new session asked to call `chouette_quota` answers in a few lines.
+- `claude mcp list` shows `plugin:chouette:chouette ... ✔ Connected` (plugin) or `chouette ... ✔ Connected` (manual).
 - A prompt does not show `UserPromptSubmit hook ... timed out after 10s`.
-- `python3 -m sidereus doctor` prints `OK` on every line (Python, git, claude, hooks, viewer; on Windows also the
+- `python3 -m chouette doctor` prints `OK` on every line (Python, git, claude, hooks, viewer; on Windows also the
   interpreter). A `FAIL` line ends with its fix; the command writes nothing.
 
 Everyday use, with screenshots: [GUIDE.md](GUIDE.md).
 
 ## Uninstall
 
-1. `python3 -m sidereus stop`; remove the service as in §3 and the plugin as in §5.
+1. `python3 -m chouette stop`; remove the service as in §3 and the plugin as in §5.
 2. Delete the clone and, if you want the data gone too, `~/.mailbox-mcp`.
 
 ## When something looks wrong
 
 | Symptom | Fix |
 |---|---|
-| Not sure what is missing | `python3 -m sidereus doctor`: one `OK`/`FAIL` line per check, each `FAIL` with its fix |
-| Page does not load | `python3 -m sidereus status`, then start it (service: `launchctl kickstart -k ...`; Windows: `schtasks /Run /TN Sidereus`) |
+| Not sure what is missing | `python3 -m chouette doctor`: one `OK`/`FAIL` line per check, each `FAIL` with its fix |
+| Page does not load | `python3 -m chouette status`, then start it (service: `launchctl kickstart -k ...`; Windows: `schtasks /Run /TN Chouette`) |
 | A code change does not show | The page is built at start. Restart the viewer. |
 | No sessions listed | Check that `~/.claude/projects/` has recent `.jsonl` files. With `CLAUDE_CONFIG_DIR` set, the viewer must see the same variable (launchd: `EnvironmentVariables`) |
 | MCP tools say "not reachable" | The viewer is down or just restarted. Call again. |
 | MCP tools missing | Only sessions started after `claude mcp add` have them |
 | `claude` is not recognized | Open a new terminal; the open one has the old PATH |
-| Windows: `plugin:sidereus:sidereus ... ✘ Failed to connect` | `setx SIDEREUS_PYTHON py`, then reopen PowerShell and Claude Code (§5) |
+| Windows: `plugin:chouette:chouette ... ✘ Failed to connect` | `setx CHOUETTE_PYTHON py`, then reopen PowerShell and Claude Code (§5) |
 | Windows: `UserPromptSubmit hook ... timed out after 10s` | Fixed in plugin 0.3.2. Update the plugin (§5) |
 | Windows: `start` says the port is busy but nothing listens | Fixed in the current code. `git pull` |
 

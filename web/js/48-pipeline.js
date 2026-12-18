@@ -4,16 +4,16 @@
 // ⚠Korean on purpose: matched against stage titles as saved in the pipeline JSON (data, not UI text).
 const PL_JUDGED = ['설계', '리뷰', '원인'];     // judgment stages: a lowered model gets the ⚠ hint (judgment output is not machine-checked, so a weaker model fails silently)
 const PL_LOW = ['sonnet', 'haiku'];
-const PLS = { projs: null, proj: lsGet('sidereus.plproj', ''), data: {}, busy: {}, at: {},
+const PLS = { projs: null, proj: lsGet('chouette.plproj', ''), data: {}, busy: {}, at: {},
   g: {}, diff: null, msg: '', saving: false, off: false, wf: null };   // g = canvas editor entries (48d plEnt) · wf = open Workflow run {sid, id} (48g) · at = proj -> ms of the last plLoad fetch
 // ⚠PLS.sel is remembered per project: one shared value opened a pipeline picked elsewhere as a borrowed read-only view in a project with none.
-// The legacy single key `sidereus.plsel` has no project, so it is ignored.
-function plSelMap(){ const m = lsJson('sidereus.plselp', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
+// The legacy single key `chouette.plsel` has no project, so it is ignored.
+function plSelMap(){ const m = lsJson('chouette.plselp', {}); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; }
 function plSelBind(o){
   let m = null;
   Object.defineProperty(o, 'sel', { enumerable: true,
     get(){ if(!m) m = plSelMap(); const v = m[o.proj]; return typeof v === 'string' ? v : ''; },
-    set(v){ if(!m) m = plSelMap(); if(v) m[o.proj] = String(v); else delete m[o.proj]; lsSetJson('sidereus.plselp', m); } });
+    set(v){ if(!m) m = plSelMap(); if(v) m[o.proj] = String(v); else delete m[o.proj]; lsSetJson('chouette.plselp', m); } });
 }
 plSelBind(PLS);
 // Per-project picks that survive a reload (48j nowSid, 48b runSel): memory only, a reload replaced the watched run with the newest live one.
@@ -25,14 +25,14 @@ function plProjPref(o, prop, key, def, ok){
     get(){ const v = map()[o.proj]; return ok(v) ? v : def; },
     set(v){ const mm = map(); if(v) mm[o.proj] = v; else if(o.proj in mm) delete mm[o.proj]; else return; lsSetJson(key, mm); } });
 }
-plProjPref(PLS, 'nowSid', 'sidereus.plnowsid', '', v => typeof v === 'string');
-plProjPref(PLS, 'runSel', 'sidereus.plrunsel', null, v => !!v && typeof v === 'object' && typeof v.sid === 'string' && typeof v.name === 'string' && v.rid != null);
+plProjPref(PLS, 'nowSid', 'chouette.plnowsid', '', v => typeof v === 'string');
+plProjPref(PLS, 'runSel', 'chouette.plrunsel', null, v => !!v && typeof v === 'object' && typeof v.sid === 'string' && typeof v.name === 'string' && v.rid != null);
 // «Pipelines | Harness report» view switch (harness = 47b hnHtml); no switch when Harness is off.
 // ⚠Tools/Session tools moved to their own tab (47a): a stored 'tools'/'conn' was redirected there by 05 mvToolsMoved, so it becomes 'pipe' here.
 const PLVIEWS = ['pipe', 'harness'];
 let PLVIEW = (() => {
-  const v = lsGet('sidereus.plview', 'pipe');
-  if(v === 'tools' || v === 'conn'){ lsSet('sidereus.plview', 'pipe'); return 'pipe'; }
+  const v = lsGet('chouette.plview', 'pipe');
+  if(v === 'tools' || v === 'conn'){ lsSet('chouette.plview', 'pipe'); return 'pipe'; }
   return PLVIEWS.includes(v) ? v : 'pipe';
 })();
 function plHnOn(){ return PLVIEW === 'harness' && FEATS.harness !== false && typeof hnHtml === 'function'; }
@@ -52,7 +52,7 @@ function plSetView(v){
   if(PLVIEW === 'harness' && v !== 'harness' && typeof hnGoClear === 'function') hnGoClear();   // leaving Harness: a later plain visit shows no stale incident highlight/note
   if(PLVIEW === 'harness' && v !== 'harness' && typeof hnRmClose === 'function' && typeof HNRM !== 'undefined' && HNRM) hnRmClose();   // ⚠47i «Remove hook» dialog sits on body, so it outlived the Harness view
   PLVIEW = v;
-  lsSet('sidereus.plview', v);
+  lsSet('chouette.plview', v);
   if(!on){ setMainView('pipe'); return; }
   plPaint();
   if(v === 'pipe') plPipeTopRestore();
@@ -75,7 +75,7 @@ function plGoHarness(key){
   if(FEATS.harness === false) return;
   if(PLVIEW === 'pipe') plPipeTopSave();
   PLVIEW = 'harness';
-  lsSet('sidereus.plview', PLVIEW);
+  lsSet('chouette.plview', PLVIEW);
   if(typeof hnGo === 'function') hnGo(String(key || ''));
   plPaint();
 }
@@ -253,7 +253,7 @@ function plChips(){
   // Button = name + live dot; the pipeline file count lives in the tooltip and the popover rows only.
   const badge = e => (live[e.p] ? plLiveDot(live[e.p].length) : '');
   const rm = PLS.proj && added.includes(PLS.proj) ? '<button type=button class="strp plrm" data-plprojrm="' + esc(PLS.proj) + '" title="' + esc(T('Remove from list')) + '" aria-label="' + esc(T('Remove from list')) + '">×</button>' : '';
-  return '<div class=plchips>' + ppComboHtml({ k: 'pl', label: T('Project'), items: items, cur: PLS.proj, rkey: 'sidereus.plrecent', badge: badge,
+  return '<div class=plchips>' + ppComboHtml({ k: 'pl', label: T('Project'), items: items, cur: PLS.proj, rkey: 'chouette.plrecent', badge: badge,
     tip: e => e.p + (e.n ? '\n' + TV({msg: '{n} pipelines', vars: {n: e.n}}) : ''),
     note: e => (e.n ? ' <small class=strpc>' + e.n + '</small>' : '') + (e.last ? ' <small class=hidnote>' + esc(T('(built-in)')) + '</small>' : ''),   // self_only: Chouette' own sample pipelines
     pick: plPickProj, extra: plAddForm(), onExtra: plBrOpen }) + rm + '</div>';
@@ -261,7 +261,7 @@ function plChips(){
 // Every person-driven project switch; ⚠a form built for one project (48e PLNEW/PLDRAFT/PLSTD) must not survive into another (typed draft text is dropped, as PLNEW always was).
 function plProjGo(p){
   if(p === PLS.proj) return false;
-  PLS.proj = p; lsSet('sidereus.plproj', PLS.proj); PLNEW = null; PLDRAFT = null; PLSTD = false; PLS.std = ''; PLS.wf = null; PLS.diff = null; PLS.del = null; PLS.msg = '';
+  PLS.proj = p; lsSet('chouette.plproj', PLS.proj); PLNEW = null; PLDRAFT = null; PLSTD = false; PLS.std = ''; PLS.wf = null; PLS.diff = null; PLS.del = null; PLS.msg = '';
   PLRUN = null;   // ⚠48b plRunPanel matches by pipeline name only: a typed request followed into a same-named pipeline elsewhere
   PLS.nowPick = null;   // 48j stage pick; ⚠nowSid/runSel are per project (plProjPref): clearing them here wiped the destination's saved pick
   const ss = typeof SESS === 'object' && SESS || [];   // restored nowSid whose session ended must not come back (runSel self-checks in 48b plViewRun)
@@ -327,14 +327,14 @@ function plComboHtml(o){
 function plUseLine(p){ const u = String((p && p.use) || '').trim(); return u ? '<div class=pluse title="' + esc(u) + '">' + esc(u) + '</div>' : ''; }
 // Head row items: in a .pltop (hd given, plMainBody) or as a standalone .plnames row (tests, callers without a head).
 function plHeadRow(hd, html){ if(hd){ hd.row = html; return ''; } return '<div class=plnames>' + html + '</div>'; }
-// Demo command for this install: a clone (dir = state codeDir) has no `sidereus` script on PATH, pip/pipx/uv installs do. Shared with the tour (98b).
-// ⚠The clone shape needs the cd: `-m sidereus` only resolves from the code dir, so a bare copy fails in any other folder.
-function demoCmd(dir){ return (dir ? 'cd ' + shq(dir) + ' && python3 -m sidereus' : 'sidereus') + ' start --demo'; }
+// Demo command for this install: a clone (dir = state codeDir) has no `chouette` script on PATH, pip/pipx/uv installs do. Shared with the tour (98b).
+// ⚠The clone shape needs the cd: `-m chouette` only resolves from the code dir, so a bare copy fails in any other folder.
+function demoCmd(dir){ return (dir ? 'cd ' + shq(dir) + ' && python3 -m chouette' : 'chouette') + ' start --demo'; }
 function plBody(ov, hd){
   const d = PLS.data[PLS.proj];
   // First run (no project, no session): say how something appears here instead of a bare «Pick a project».
   if(!PLS.proj) return '<div class=hidnote>' + esc(T('Pick a project')) + '</div>' + (typeof SESS !== 'undefined' && (SESS || []).length ? ''
-    : '<div class=hidnote>' + esc(T('Start a Claude Code, Codex or Gemini session and it shows up here.')) + '<br>' + esc(T('Or try the demo:')) + ' <code>' + esc(demoCmd(SIDEREUS_DIR)) + '</code></div>');
+    : '<div class=hidnote>' + esc(T('Start a Claude Code, Codex or Gemini session and it shows up here.')) + '<br>' + esc(T('Or try the demo:')) + ' <code>' + esc(demoCmd(CHOUETTE_DIR)) + '</code></div>');
   if(!d) return '<div class=hidnote>' + esc(T('Loading…')) + '</div>';
   // 400 = outside allowed_projects(): say how to get in (run a Claude session there once), not just «refused». ⚠never a raw «HTTP 400»
   if(!d.ok) return '<div class=hidnote>' + (d.status === 400 ? esc(T('Pipelines are saved in .claude/pipelines/ inside the project, so they open only for folders where a Claude session has run.'))

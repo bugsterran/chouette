@@ -5,12 +5,12 @@ import shutil
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")
-life = sidereus("ext_life")
-pr = sidereus("ext_presence")
+ext = chouette("ext")
+st = chouette("ext_store")
+life = chouette("ext_life")
+pr = chouette("ext_presence")
 
 NOW = 1800000000.0
 SID = "0199aaaa-bbbb-7ccc-8ddd-eeeeffff0042"
@@ -183,7 +183,7 @@ class HooksOff(unittest.TestCase):
 
     def setUp(self):
         import tempfile
-        self.cp = sidereus("plat_copilot")
+        self.cp = chouette("plat_copilot")
         self.cp._HOOKS_OFF.clear()
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = self.tmp.name
@@ -262,7 +262,7 @@ class PiRunning(unittest.TestCase):
     def setUp(self):
         import tempfile
         from unittest import mock
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-pipres-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-pipres-")
         self.root = os.path.join(self.tmp, "agent")
         self.cwd = "/w/pi-proj"
         lp = pr.live_probe

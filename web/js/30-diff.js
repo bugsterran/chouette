@@ -97,7 +97,7 @@ const fullCache = {};    // "repo\0path" → response
 let fullOn = false;      // whether the current file is viewed with full context
 // ★Side by side by default — unified is hard to compare (2026-08-26). A diff is for "what changed into
 //   what", and stacking vertically makes the eye shuttle between two spots. Unified remains a toggle.
-let dfHistOpen = lsGet('sidereus.dfhist', '0') === '1';   // commit history above the diff: folded by default (dozens of rows pushed the diff down)
+let dfHistOpen = lsGet('chouette.dfhist', '0') === '1';   // commit history above the diff: folded by default (dozens of rows pushed the diff down)
 let sbsOn = true;        // side-by-side view (left/right like IntelliJ diff) — default
 let diffScope = 'all';   // all=unpushed+worktree · commit=committed unpushed only · work=uncommitted only
 
@@ -391,7 +391,7 @@ function diffBody(d){
   const head = [];
   if(d.scopeCommit) head.push(T('Commit ') + d.scopeCommit);
   else if(d.scopeBase) head.push(TV({msg: 'Since {n}', vars: {n: d.scopeBase}}));
-  else if(d.scope) head.push(T(d.scope));   // fixed English DIFF_SCOPES labels (sidereus/git_view.py); Korean in I18N.ko
+  else if(d.scope) head.push(T(d.scope));   // fixed English DIFF_SCOPES labels (chouette/git_view.py); Korean in I18N.ko
   const nAll = Math.max(files.length, d.numstatN || 0);   // numstatN = uncapped numstat count
   if(nAll) head.push(TV({msg: '{n} files', vars: {n: nAll}}));
   if(d.unpushed && d.unpushed.length)

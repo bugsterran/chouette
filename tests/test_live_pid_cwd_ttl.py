@@ -1,11 +1,11 @@
-"""sidereus/live.py _live_pid_cwds: a fresh map covering the pids is reused (no second lsof within PID_CWD_TTL)."""
+"""chouette/live.py _live_pid_cwds: a fresh map covering the pids is reused (no second lsof within PID_CWD_TTL)."""
 import types
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-L = sidereus("live")
+L = chouette("live")
 
 
 class PidCwdTTL(unittest.TestCase):

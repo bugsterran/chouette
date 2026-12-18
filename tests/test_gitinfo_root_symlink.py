@@ -6,9 +6,9 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-gi = sidereus("gitinfo")
+gi = chouette("gitinfo")
 
 
 def tu(**inp):
@@ -22,7 +22,7 @@ class GitRootMissTtl(unittest.TestCase):
         gi._GITROOT_MISS.clear()
         self.now = [1000.0]
         gi._mono = lambda: self.now[0]
-        self.d = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-gr-"))
+        self.d = os.path.realpath(tempfile.mkdtemp(prefix="chouette-gr-"))
 
     def tearDown(self):
         gi._GITROOT.clear()
@@ -53,7 +53,7 @@ class GitRootMissTtl(unittest.TestCase):
 
 class SessionReposSymlink(unittest.TestCase):
     def setUp(self):
-        self.home = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-home-"))
+        self.home = os.path.realpath(tempfile.mkdtemp(prefix="chouette-home-"))
         self.saved = (gi._HOME, gi._PATH_RE)
         gi._HOME = self.home
         gi._PATH_RE = gi._path_re(self.home)

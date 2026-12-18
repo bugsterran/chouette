@@ -1,14 +1,14 @@
-"""«오늘 비싼 작업 상위 5»: top-N subagent runs from the usage index (sidereus/agentcost.py _agc_top/_day0/_agc_rows)."""
+"""«오늘 비싼 작업 상위 5»: top-N subagent runs from the usage index (chouette/agentcost.py _agc_top/_day0/_agc_rows)."""
 import json
 import os
 import tempfile
 import time
 import unittest
 
-from tests._load import sidereus, load
+from tests._load import chouette, load
 
 load()
-ac = sidereus("agentcost")
+ac = chouette("agentcost")
 
 
 def _h(pairs):

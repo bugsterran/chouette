@@ -40,7 +40,7 @@ document.addEventListener('keydown', e => { if(e.key === 'Enter') WKSHIFT = e.sh
 // Which open work log window takes this item: its own window, else one already holding the tab, else the last host.
 // ⚠A moment (&at=) window is never a host: its first tid reads the frozen window (workUrl), a live tab of it would too.
 function wkHostOf(cwd, tid, nm, solo){
-  const ok = k => { try{ const w = POPS[k]; return k.indexOf('sidereus_work_') === 0 && !WKAT[k] && !!w && !w.closed && typeof w.wkReopen === 'function'; }catch(e){ return false; } };
+  const ok = k => { try{ const w = POPS[k]; return k.indexOf('chouette_work_') === 0 && !WKAT[k] && !!w && !w.closed && typeof w.wkReopen === 'function'; }catch(e){ return false; } };
   const ks = Object.keys(POPS).filter(ok);
   if(ks.includes(nm)) return nm;
   if(solo || !ks.length) return '';
@@ -50,7 +50,7 @@ function wkHostOf(cwd, tid, nm, solo){
 // `at` (epoch s, optional) = open the session log at that moment instead of its live tail (retro failure rows) — always its own window.
 function wkPopup(cwd, tid, at){
   const a = at > 0 ? Math.round(at) : 0;
-  const nm = popName('sidereus_work_', tid + (a ? '@' + a : ''));
+  const nm = popName('chouette_work_', tid + (a ? '@' + a : ''));
   const h = a ? '' : wkHostOf(cwd, tid, nm, Date.now() - WKSHIFT < 1500);
   if(h){
     try{ POPS[h].wkReopen(cwd, tid); POPS[h].focus(); WKHOST = h; return POPS[h]; }
@@ -134,7 +134,7 @@ let dfWant = '';   // popup `file` param: pick this path once the first diff arr
 let dfNew = null;  // [repo, path]: the opened file sent as `new=` so an untracked one appears as an all-added patch
 let dfSid = '';    // popup `sid` param (Timeline chip): the session whose start «Since session start» measures from
 let dfBaseK = '';  // 'start' | 'remote' while a baseline button set diffScope; '' after any other scope pick
-let dfUntr = lsGet('sidereus.dfUntr', '') === '1';   // diff window «Include untracked files» pref
+let dfUntr = lsGet('chouette.dfUntr', '') === '1';   // diff window «Include untracked files» pref
 // «Since session start» / «vs main / master»: ask the rail endpoint for that baseline once, then load scope b:<sha>.
 // ⚠No base back (no session start, no remote) = the uncommitted view, never a silent «All».
 function dfBaseGo(k){
@@ -165,7 +165,7 @@ function loadDiff(cwd, file, scope, rvsid, sid){
   const url = '/diff?cwd=' + encodeURIComponent(cwd) + (file || scope ? '&scope=' + encodeURIComponent(scope || 'work') : '')
     + (file ? '&file=' + encodeURIComponent(file) : '') + (rvsid ? '&rvsid=' + encodeURIComponent(rvsid) : '')
     + (sid ? '&sid=' + encodeURIComponent(sid) : '');
-  const nm = 'sidereus_diff_' + cwd.replace(/[^A-Za-z0-9]/g, '_');
+  const nm = 'chouette_diff_' + cwd.replace(/[^A-Za-z0-9]/g, '_');
   if((file || scope) && POPS[nm]) try{ if(!POPS[nm].closed) POPS[nm].location.href = url; }catch(e){}   // popOpen only focuses an open window
   popOpen(url, nm, 1700, 1100);
 }
@@ -179,7 +179,7 @@ document.addEventListener('click', e => {
   if(e.target.closest && e.target.closest('.dwsbs')){ sbsOn = !sbsOn; diffShow(); return; }
   const nvb = e.target.closest && e.target.closest('[data-dnav]');
   if(nvb){ dfNav(nvb, +nvb.getAttribute('data-dnav')); return; }
-  if(e.target.closest && e.target.closest('[data-dhist]')){ dfHistOpen = !dfHistOpen; lsSet('sidereus.dfhist', dfHistOpen ? '1' : '0'); diffShow(); return; }
+  if(e.target.closest && e.target.closest('[data-dhist]')){ dfHistOpen = !dfHistOpen; lsSet('chouette.dfhist', dfHistOpen ? '1' : '0'); diffShow(); return; }
   const pwb = e.target.closest && e.target.closest('.dfc[data-pw]');
   if(pwb){ dfPW = pwb.getAttribute('data-pw'); if(diffRepo) loadRepo(diffRepo); return; }
   const df = e.target.closest && e.target.closest('.dfc[data-dfil]');
@@ -219,7 +219,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   if(!e.target || e.target.id !== 'dfun') return;
   dfUntr = !!e.target.checked;
-  lsSet('sidereus.dfUntr', dfUntr ? '1' : '0');
+  lsSet('chouette.dfUntr', dfUntr ? '1' : '0');
   if(diffRepo) loadRepo(diffRepo);
 });
 // diffShow replaces the whole body, so the picked row is re-focused (and marked by 98-a11y now, not next frame):

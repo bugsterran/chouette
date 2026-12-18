@@ -1,4 +1,4 @@
-"""«도구» usage index (sidereus/toolidx.py): keys, toolu dedup, day window, counts only.
+"""«도구» usage index (chouette/toolidx.py): keys, toolu dedup, day window, counts only.
 Fixture transcripts live in a temp dir; toolidx.CLAUDE_PROJECTS is patched (never the live ~/.claude)."""
 import json
 import os
@@ -7,10 +7,10 @@ import tempfile
 import time
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ti = sidereus("toolidx")
+ti = chouette("toolidx")
 SECRET = "SECRET-INPUT-do-not-keep"
 NOW = 1_800_000_000.0
 
@@ -33,7 +33,7 @@ def _ent_text(ent):
 
 class ToolIdxTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-ti-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-ti-")
         self.saved = ti.CLAUDE_PROJECTS
         self.saved_knobs = (ti.TI_BG, ti.TI_BUDGET, ti.TI_CHUNK_MIN)
         ti.CLAUDE_PROJECTS = self.tmp
@@ -414,7 +414,7 @@ class ToolIdxTest(unittest.TestCase):
         self.assertEqual(u["mcp:docs"]["n"], 3)
 
     def test_scanning_flag_in_route(self):
-        rg = sidereus("routes_get")
+        rg = chouette("routes_get")
         saved = (rg.scan_items, rg.tools_scanning)
         rg.scan_items, rg.tools_scanning = (lambda d: []), (lambda days=None: True)
         got = {}
@@ -610,7 +610,7 @@ class ToolIdxReindexTest(unittest.TestCase):
 
     def tearDown(self):
         ti.TI_SORT_CHUNK = self.saved_chunk
-        vars(sidereus("toolidx_fmt")).pop("sorted", None)
+        vars(chouette("toolidx_fmt")).pop("sorted", None)
         ti.reset()
 
     def test_same_as_full_sort(self):
@@ -632,7 +632,7 @@ class ToolIdxReindexTest(unittest.TestCase):
             out = builtins.sorted(it)
             assert len(out) <= lim, len(out)
             return out
-        sidereus("toolidx_fmt").sorted = guard
+        chouette("toolidx_fmt").sorted = guard
         ti._reindex()
         self.assertEqual(len(ti._TI_SEEN), 60 * 300 + 25)
 

@@ -132,8 +132,8 @@ class Graph(unittest.TestCase):
         self.assertEqual(out, ["plan", "build", "check", "review", "cust"])
 
     def test_draft_from_workflow(self):
-        t = _js("console.log(JSON.stringify(plDraftText('mig', '…', [], PLG_TITLES, 'sidereus-change.js')));")
-        self.assertTrue(t.startswith("Pipeline draft request — port .claude/workflows/sidereus-change.js\nRead .claude/workflows/sidereus-change.js"))
+        t = _js("console.log(JSON.stringify(plDraftText('mig', '…', [], PLG_TITLES, 'chouette-change.js')));")
+        self.assertTrue(t.startswith("Pipeline draft request — port .claude/workflows/chouette-change.js\nRead .claude/workflows/chouette-change.js"))
         self.assertIn("Do not run either and do not commit.", t)
         self.assertIn("custom stage", t)
 

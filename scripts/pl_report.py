@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Pipeline result-layer report: DATA_DIR/eval/<key>/reports/<pipeline>/YYYY-MM-DD.md (core: sidereus/pl_outcome.py).
+"""Pipeline result-layer report: DATA_DIR/eval/<key>/reports/<pipeline>/YYYY-MM-DD.md (core: chouette/pl_outcome.py).
 
 usage: pl_report.py --repo R --pipeline P.json [--auto] [--data-dir D]
   Writes the panel's fact sentences (pl_outcome.sentences) plus the PASSes that broke or were fixed again within 7 days
@@ -36,10 +36,10 @@ def _load(data_dir):
     if data_dir:
         os.environ["MAILBOX_DIR"] = data_dir
     up = os.path.dirname(_HERE)
-    if not os.path.isdir(os.path.join(up, "sidereus")):   # pipx/uv: sidereus/_bundle/scripts -> site-packages
+    if not os.path.isdir(os.path.join(up, "chouette")):   # pipx/uv: chouette/_bundle/scripts -> site-packages
         up = os.path.dirname(os.path.dirname(up))
     sys.path.insert(0, up)
-    from sidereus import pl_outcome, pl_eval_view
+    from chouette import pl_outcome, pl_eval_view
     return pl_outcome, pl_eval_view
 
 
@@ -58,7 +58,7 @@ def _builtin_pf(pf):
 def _gate(P, name, repo, now):
     """{n, m} graded gates, or None when the eval core is absent or fails."""
     try:
-        from sidereus import pl_eval
+        from chouette import pl_eval
         g = pl_eval.graded_summary(dict(P, name=name), repo, now)
         return {"n": g.get("n"), "m": g.get("m")} if isinstance(g, dict) else None
     except Exception:

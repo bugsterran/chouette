@@ -5,10 +5,10 @@ No live files, no network, no real clock."""
 import threading
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-qm = sidereus("quota")
-tr = sidereus("transcript")
+qm = chouette("quota")
+tr = chouette("transcript")
 
 T0 = 1_800_000_000          # whole minute (divisible by 60)
 

@@ -1,5 +1,5 @@
-# Sidereus enrolment for Anthropic OSS Scanner (filled from templates/oss-scanner/project.yaml).
-# Copy to projects/sidereus/project.yaml in github.com/anthropics/oss-scanner to enrol.
+# Chouette enrolment for Anthropic OSS Scanner (filled from templates/oss-scanner/project.yaml).
+# Copy to projects/chouette/project.yaml in github.com/anthropics/oss-scanner to enrol.
 
 # REQUIRED. The ONE git repository to scan, as an https:// URL. Optionally add #branch or #tag to pin one.
 repo: https://github.com/bugsterran/sidereus#main

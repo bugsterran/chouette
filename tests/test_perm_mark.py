@@ -1,4 +1,4 @@
-"""Permission-prompt marker: hooks/perm_mark.py writes {sid, t}; sidereus.perm_marks.perm_rows turns it into «승인 대기». Tmp dirs only."""
+"""Permission-prompt marker: hooks/perm_mark.py writes {sid, t}; chouette.perm_marks.perm_rows turns it into «승인 대기». Tmp dirs only."""
 import importlib.util
 import io
 import json
@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from sidereus import perm_marks as LP
-from sidereus import live_probe as LP_PROBE
+from chouette import perm_marks as LP
+from chouette import live_probe as LP_PROBE
 
 _P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "perm_mark.py")
 _spec = importlib.util.spec_from_file_location("perm_mark_hook", _P)

@@ -6,10 +6,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ti = sidereus("toolidx")
+ti = chouette("toolidx")
 NOW = 1_800_000_000.0
 
 
@@ -20,7 +20,7 @@ def _tu(tid, ts):
 
 class ToolIdxAliasTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-tialias-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-tialias-")
         self.real = os.path.join(self.tmp, "real", "projects")
         os.symlink(os.path.join(self.tmp, "real"), os.path.join(self.tmp, "alias"))
         self.alias = os.path.join(self.tmp, "alias", "projects")

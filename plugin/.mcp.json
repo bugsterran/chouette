@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "sidereus": {
-      "command": "${SIDEREUS_PYTHON:-python3}",
+    "chouette": {
+      "command": "${CHOUETTE_PYTHON:-python3}",
       "args": [
-        "${CLAUDE_PLUGIN_ROOT}/mcp/sidereus_mcp.py"
+        "${CLAUDE_PLUGIN_ROOT}/mcp/chouette_mcp.py"
       ]
     }
   }

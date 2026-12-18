@@ -9,21 +9,21 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post
 from tests.test_prefs import ORIGIN, get
 
 cs = load()
-P = sidereus("prefs")
-CC = sidereus("cc_settings")
-CR = sidereus("claude_roots")
+P = chouette("prefs")
+CC = chouette("cc_settings")
+CR = chouette("claude_roots")
 
 SETTINGS = {"model": "opus", "env": {"A": "1"}, "autoCompactWindow": 450000, "n": 1.5, "flag": None}
 
 
 class CcAccts(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-cca-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-cca-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.sp = os.path.join(self.tmp, "settings.json")
         self.cp = os.path.join(self.tmp, "config.local.json")

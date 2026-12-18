@@ -55,12 +55,12 @@ else {
 const stageTask = new Function('DEFAULT_TASKS', dt[2] + '\nreturn stageTask')(DT)
 if (stageTask({ title: '검증' }) !== DT['검증']) errs.push('runner: stageTask without task must be the default')
 if (stageTask({ title: '검증', task: 'X' }) !== DT['검증'] + '\n\nADDITIONAL INSTRUCTIONS:\nX') errs.push('runner: stageTask must append stage.task')
-if (stageTask({ title: '검증', skill: 'sidereus-ship' }) !== DT['검증'] + '\n\nFollow the sidereus-ship skill.') errs.push('runner: stageTask must append the stage skill')
+if (stageTask({ title: '검증', skill: 'chouette-ship' }) !== DT['검증'] + '\n\nFollow the chouette-ship skill.') errs.push('runner: stageTask must append the stage skill')
 
 const base = { v: 1, name: 'x', title: 'x', defaults: { model: 'inherit', retry: 0 } }
 for (const [stages, want] of [[[{ title: '문서 정리', agent: 'a', task: 'do' }], 0], [[{ title: '문서 정리', agent: 'a' }], 1],
   [[{ title: '사용자 단계 1', agent: 'a', task: 'x' }], 1], [[{ title: 'a\nb', agent: 'a', task: 'x' }], 1],
-  [[{ title: '검증', agent: 'a', skill: 'sidereus-ship' }], 0], [[{ title: '검증', agent: 'a', skill: 'Bad X' }], 1]]) {
+  [[{ title: '검증', agent: 'a', skill: 'chouette-ship' }], 0], [[{ title: '검증', agent: 'a', skill: 'Bad X' }], 1]]) {
   const n = validate({ ...base, stages }, 'x', STAGE_TITLES, MODELS).length
   if (n !== want) errs.push(`runner: custom-title validate ${JSON.stringify(stages)} gave ${n} error(s), want ${want}`)
 }

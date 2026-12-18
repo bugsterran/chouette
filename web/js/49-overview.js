@@ -2,7 +2,7 @@
 // ⚠Metadata only (AGENTS.md rule 1): path, sid, model, the Agent description label and now-line fields — never targ, prompts or messages.
 // ⚠Built only from existing renderers (74b tlSessNmB, 40ba sessStrip, 40b sessAgoHtml/acctChip, 48j plNow*, 48ja nowl*); no new data or API.
 // Last paint's click targets: runs by key (49b fills them); forced arch refetch times by repo path (ms).
-// fhAt: 49c file-history fetch time · tk: R7 stage-track popover {k, by, open, tm} | null · tab: side panel tab picked this load (null = read pref sidereus.ovTab).
+// fhAt: 49c file-history fetch time · tk: R7 stage-track popover {k, by, open, tm} | null · tab: side panel tab picked this load (null = read pref chouette.ovTab).
 const OV = { runs: {}, archAt: {}, wired: false, fhAt: 0, tk: null, tab: null };
 const OV_RUN_MAX = 5, OV_EV_MAX = 6, OV_ARCH_MAX = 6, OV_ARCH_TTL = 300;
 // Live sessions in server order, no cap. ⚠Not 48j plNowLive: its cwd+plat dedup hid a second session in the same folder; dedup by sid only.

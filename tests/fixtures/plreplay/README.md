@@ -3,7 +3,7 @@
 Recorded pipeline event sequences replayed by `tests/test_plreplay.py` through `hooks/pl_flow.py`, then checked at three layers per checkpoint:
 
 1. raw `plmark/<sid>.runs.json` (`st[t].s/k/n`, `end`, `cur`)
-2. `sidereus/pl_runs.pl_model` (`o/k/via/n`, `end`)
+2. `chouette/pl_runs.pl_model` (`o/k/via/n`, `end`)
 3. web/js: `tlPlOne` → `plPrLt` (`st/k/via`, ended-run cut), `tlPlCur`, `tlPlSt`, `plPulseOn`
 
 Metadata only: tags, tool names, agent types, booleans, relative seconds. No descriptions, prompts, commands or results.
@@ -15,7 +15,7 @@ Metadata only: tags, tool names, agent types, booleans, relative seconds. No des
  "pipe": {"name": "demo-flow", "stages": [...]},          // same shape as .claude/pipelines/<name>.json
  "ev": [{"t": 0, "e": "pre|post|bgdone", "tool": "Agent|Task|SendMessage|Bash",
          "tag": "[pl:demo-flow/Build]" | "[pl-skip:demo-flow/Verify]" | "",
-         "sub": "sidereus-implementer", "model": null, "bg": 0, "aid": "a01", "to": null, "commit": 0, "denied": 0}],
+         "sub": "chouette-implementer", "model": null, "bg": 0, "aid": "a01", "to": null, "commit": 0, "denied": 0}],
  "cp": [{"at": 3, "act": "run", "end": 0, "cur": "Build", "st": {"Design": "done n=1", "Build": "run k=2 via=Verify n=2"},
          "raw": {...}, "model": {...}, "view": {"status": "fin", "cur": "..."}, "pulse": [["Verify", "Build"]], "plm": "Build", "cm": {"Build": 1}}]}
 ```

@@ -10,14 +10,14 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-cx = sidereus("ctxsrc")
-tv = sidereus("toolinv")
-hn = sidereus("harness")
-pl = sidereus("pipeline")
-F = sidereus("features")
+cx = chouette("ctxsrc")
+tv = chouette("toolinv")
+hn = chouette("harness")
+pl = chouette("pipeline")
+F = chouette("features")
 
 BOM = "﻿"
 AGENT_FULL = ("---\nname: reviewer\ndescription: \"Reviews a diff: rules, security\"\ntools: Read, Grep, Bash\n"
@@ -26,7 +26,7 @@ AGENT_FULL = ("---\nname: reviewer\ndescription: \"Reviews a diff: rules, securi
 
 class _Base(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-fmtfm-"))
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-fmtfm-"))
         self.home = os.path.join(t, "home", ".claude")
         self.proj = os.path.join(t, "work", "repo")
         os.makedirs(self.home)
@@ -163,7 +163,7 @@ class FeatureManifests(_Base):
         self.w(os.path.join(self.d, fn), body if isinstance(body, str) else json.dumps(body))
 
     def test_full_minimal_extra(self):
-        self.m("full.json", {"id": "full", "title": "Full", "deps": ["mini"], "modules": ["sidereus.x"], "routes": ["/api/x*"],
+        self.m("full.json", {"id": "full", "title": "Full", "deps": ["mini"], "modules": ["chouette.x"], "routes": ["/api/x*"],
                              "threads": ["t"], "state_keys": ["k"], "web": ["js/x.js"], "settings": ["s"],
                              "default_on_public": True, "futureKey": {"a": 1}})
         self.m("mini.json", {"id": "mini"})

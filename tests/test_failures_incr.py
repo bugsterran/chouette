@@ -1,4 +1,4 @@
-"""Incremental read of sidereus/failures_scan._fail_read: no line lost or double-counted across reads."""
+"""Incremental read of chouette/failures_scan._fail_read: no line lost or double-counted across reads."""
 import json
 import os
 import tempfile
@@ -6,9 +6,9 @@ import unittest
 from datetime import datetime, timezone
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("failures_scan")
+S = chouette("failures_scan")
 _FROZEN = _clock.frozen(S)
 
 

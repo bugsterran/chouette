@@ -1,6 +1,6 @@
 {
  "cwd": {
-  "803": "/nonexistent-sidereus/demo"
+  "803": "/nonexistent-chouette/demo"
  },
  "procs": [
   ["801", "1", "claude.exe daemon run --origin transient"],

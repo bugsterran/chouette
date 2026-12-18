@@ -1,4 +1,4 @@
-"""arch_track.runs: `/api/state` `archRun` from session rows + a temp store (store dir, Sidereus root and stage titles patched)."""
+"""arch_track.runs: `/api/state` `archRun` from session rows + a temp store (store dir, Chouette root and stage titles patched)."""
 import json
 import os
 import shutil
@@ -6,15 +6,15 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AM = sidereus("arch_map")
-AR = sidereus("arch_track")
-AV = sidereus("arch_verify")
+AM = chouette("arch_map")
+AR = chouette("arch_track")
+AV = chouette("arch_verify")
 C1 = "a" * 40
 NOW = 1_000_000.0
 TITLES = ["읽기 계획", "모듈 그리기", "흐름 그리기", "검증", "개요 그리기", "개요 검증"]
-# pipeline file in the patched Sidereus root (no file there = a map-only pipeline: verify.json ends the run)
+# pipeline file in the patched Chouette root (no file there = a map-only pipeline: verify.json ends the run)
 PL_FILE = {"name": "arch-map", "stages": [{"title": t} for t in TITLES[:3]]
            + [{"title": "검증", "gate": "/usr/bin/python3 scripts/arch_verify.py --last"},
               {"title": "개요 그리기"}, {"title": "개요 검증", "gate": "/usr/bin/python3 scripts/arch_brief.py --last"}]}
@@ -22,12 +22,12 @@ PL_FILE = {"name": "arch-map", "stages": [{"title": t} for t in TITLES[:3]]
 
 class RunTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archrun-"))
-        self.repo, self.home = os.path.join(self.tmp, "repo"), os.path.join(self.tmp, "sidereus")
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archrun-"))
+        self.repo, self.home = os.path.join(self.tmp, "repo"), os.path.join(self.tmp, "chouette")
         os.makedirs(self.repo)
         os.makedirs(self.home)
         self.store = os.path.join(self.tmp, "store")
-        self.p = [mock.patch.object(AR, "ARCH_DIR", self.store), mock.patch.object(AM, "SIDEREUS_ROOT", self.home),
+        self.p = [mock.patch.object(AR, "ARCH_DIR", self.store), mock.patch.object(AM, "CHOUETTE_ROOT", self.home),
                   mock.patch.object(AR, "_titles", lambda: list(TITLES)), mock.patch.object(AR, "_RUN_SEEN", {})]
         for p in self.p:
             p.start()
@@ -53,19 +53,19 @@ class RunTest(unittest.TestCase):
         r = AR.runs([s], NOW)
         self.assertEqual(r, {self.repo: {"stage": "모듈 그리기", "n": 2, "of": 6, "t0": NOW - 120, "sid": "s1"}})
 
-    def test_agent_call_targ_and_sidereus_session_with_pending_store(self):
+    def test_agent_call_targ_and_chouette_session_with_pending_store(self):
         self.put("plan.json", NOW - 300)   # plan written, no verify.json yet -> this repo is the target
         s = self.row(cwd=self.home, tool="Agent", targ="[pl:arch-map/검증] repo verify")
         r = AR.runs([s], NOW)
         self.assertEqual(list(r), [self.repo])
         self.assertEqual((r[self.repo]["n"], r[self.repo]["t0"]), (4, NOW - 300))
 
-    def test_stage1_sidereus_cwd_falls_back_to_repo(self):
-        # no plan.json yet: the first non-Sidereus candidate is the target, so «Analysing» survives a reload
+    def test_stage1_chouette_cwd_falls_back_to_repo(self):
+        # no plan.json yet: the first non-Chouette candidate is the target, so «Analysing» survives a reload
         s = self.row(cwd=self.home, repos=[self.home, self.repo], sub=[{"lab": "[pl:arch-map/읽기 계획] x", "min": 1}])
         self.assertEqual(list(AR.runs([s], NOW)), [self.repo])
 
-    def test_sidereus_cwd_without_store_is_not_a_target(self):
+    def test_chouette_cwd_without_store_is_not_a_target(self):
         s = self.row(cwd=self.home, repos=[self.home], tool="Agent", targ="[pl:arch-map/읽기 계획] x")
         self.assertEqual(AR.runs([s], NOW), {})
 
@@ -227,7 +227,7 @@ class RunTest(unittest.TestCase):
 
     def test_store_dir_without_valid_plan_is_never_a_target(self):
         sub = [{"lab": "[pl:arch-map/모듈 그리기] x", "min": 1}]
-        for plan in ("not json", "[]", '{"repo": 5}', '{"repo": "rel/path"}', '{"repo": "/nonexistent-sidereus-x"}',
+        for plan in ("not json", "[]", '{"repo": 5}', '{"repo": "rel/path"}', '{"repo": "/nonexistent-chouette-x"}',
                      '{"repo": "%s"}' % self.home):   # home dir exists but its key does not match this store dir
             d = self.store_dir(plan)
             AR._RUN_SEEN.clear()
@@ -245,11 +245,11 @@ class RunTest(unittest.TestCase):
         other = os.path.join(self.tmp, "other")
         os.makedirs(other)
         self.assertEqual(AR._target(self.row(cwd=self.repo, repos=[other]), NOW), (self.repo, 0.0))   # cwd first
-        self.assertEqual(AR._target(self.row(cwd=self.home, repos=[self.home, other]), NOW), (other, 0.0))   # skip Sidereus
+        self.assertEqual(AR._target(self.row(cwd=self.home, repos=[self.home, other]), NOW), (other, 0.0))   # skip Chouette
         self.put("plan.json", NOW - 300)
         self.assertEqual(AR._target(self.row(cwd=other, repos=[other, self.repo]), NOW), (self.repo, NOW - 300))   # pending wins
 
-    def test_requested_sidereus_repo_is_the_target(self):
+    def test_requested_chouette_repo_is_the_target(self):
         # the home exclusion applies to cwd/repos guesses, never to the repo the page asked for
         s = self.row(cwd=self.home, repos=[self.home, self.repo], sub=[{"lab": "[pl:arch-map/흐름 그리기] x", "min": 1}])
         with mock.patch.object(AM, "_REQ_SRC", lambda sid, pl, now: self.home):
@@ -257,7 +257,7 @@ class RunTest(unittest.TestCase):
             self.assertEqual(list(AR.runs([s], NOW)), [self.home])
 
     def test_newer_request_takes_the_run_from_the_older(self):
-        PL, sid = sidereus("pl_reqs"), "5024a7e1-0000-4000-8000-000000000001"
+        PL, sid = chouette("pl_reqs"), "5024a7e1-0000-4000-8000-000000000001"
         mem = [{"id": "m2", "repo": self.home, "pipeline": "arch-map", "sid": sid, "to": "o", "mid": "m2", "at": NOW - 300},
                {"id": "m1", "repo": self.repo, "pipeline": "arch-map", "sid": sid, "to": "o", "mid": "m1", "at": NOW - 600}]
         pr = [{"name": "arch-map", "end": 0, "cur": "흐름 그리기", "t0": NOW - 200, "t1": NOW - 10}]
@@ -322,7 +322,7 @@ class SecRunTest(RunTest):
         self.log("review", NOW + 7)                                               # append changes size: re-read
         self.assertEqual(AR._sec_final_at(self.repo), NOW + 7)
 
-    def test_sidereus_repo_itself_is_a_security_target(self):
+    def test_chouette_repo_itself_is_a_security_target(self):
         s = self.row(cwd=self.home, repos=[self.home], sub=[{"lab": "[pl:security-checks/보안 검사] x", "min": 1}])
         self.assertEqual(list(AR.sec_runs([s], NOW)), [self.home])
         self.assertEqual(AR.runs([dict(s, sub=[{"lab": "[pl:arch-map/검증] x", "min": 1}])], NOW), {})   # arch-map exclusion kept

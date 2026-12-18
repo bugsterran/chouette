@@ -84,7 +84,7 @@ The agent writes `brief.json` v2, a figure of how the system is built: its name 
 ### Check rules
 
 `scripts/arch_verify.py` reads files with `git show <commit>:<file>`, never the working tree. Symbol within ±2 lines (`ARCH_K`), gate 70% (`ARCH_GATE_MIN`).
-Flows (`sidereus/arch_flow.py`) check every step the same way, but never change the edge rate, the gate's exit code or `map.md`.
+Flows (`chouette/arch_flow.py`) check every step the same way, but never change the edge rate, the gate's exit code or `map.md`.
 
 ### Store
 
@@ -118,7 +118,7 @@ A diagram without layers draws the older call-depth layout and says «No layers 
 
 ### Files
 
-`sidereus/arch_map.py` (`/api/arch`) · `arch_track.py` (runs in progress) · `arch_verify.py` (edge check, store) · `arch_sym.py` (symbol definitions) · `arch_flow.py` (flows) · `arch_schema.py` (map.json format) ·
+`chouette/arch_map.py` (`/api/arch`) · `arch_track.py` (runs in progress) · `arch_verify.py` (edge check, store) · `arch_sym.py` (symbol definitions) · `arch_flow.py` (flows) · `arch_schema.py` (map.json format) ·
 `structure.py`, `structure_scan.py`, `structure_lang*.py`, `structure_plug.py` (treemap) · `structure_tree.py`
 (source window) · `arch_checks.py` (security check results) · `web/js/80`–`84k-structure*.js`, `web/js/84l`–`84l6-structure-arch-*.js` (security checks, run requests), `84m`/`84m2` («Export HTML») ·
 `scripts/arch_checks.py` (security check runner).

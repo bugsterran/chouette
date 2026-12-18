@@ -6,12 +6,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 - **The «Changes» rail renderer is shared with the Overview box** (77b `tlgRailPanelHtml`, `tlgRailSessOf`; 77 `tlgNextRepos`).
   - Cause: two renderers over the same git data drifted apart (other markup, other counts, other fold state).
-  - ⇒ every rail function takes an optional session list `ss` (default = the Gantt rows); both views read the same `tlgC` replies at the same `tlgBase` and fold by the same `sidereus.tlgRailFold` keys; `tlgPaint` on the Overview tab calls `ovPaint` instead of touching `#tlgb`/`#tlgr`.
+  - ⇒ every rail function takes an optional session list `ss` (default = the Gantt rows); both views read the same `tlgC` replies at the same `tlgBase` and fold by the same `chouette.tlgRailFold` keys; `tlgPaint` on the Overview tab calls `ovPaint` instead of touching `#tlgb`/`#tlgr`.
   - ⚠Claude Code SESS rows carry plat `cc`, Gantt rows none: `tlgRailSessOf` maps `cc` to '' or the fold keys split.
   - ⚠Only `tl` mode emits the rail ids (`#tlgr*`) that 77b's document handlers key on; the Overview copy carries `data-*` only and is wired by its caller.
   - ★`tests/test_tlg_rail_shared_js.py`.
 
-- **Git-ignored writes still linked a repo to the «Changes» rail on Windows** (`sidereus/write_repos.py` `_ignored`): the `git check-ignore` pathspec keys were built with `os.sep` ('arch\\n.json') while git prints '/' paths, so no output line matched and every ignored target counted.
+- **Git-ignored writes still linked a repo to the «Changes» rail on Windows** (`chouette/write_repos.py` `_ignored`): the `git check-ignore` pathspec keys were built with `os.sep` ('arch\\n.json') while git prints '/' paths, so no output line matched and every ignored target counted.
   - ⇒ the key is `relpath(...).replace(os.sep, "/")` (`tests/test_write_repos.py` `test_ignore_check_keys_use_slash_on_windows`, ntpath on any OS).
   - ⚠Any key compared to git output must be '/'-separated; POSIX CI cannot see a '\\' key mismatch.
 
@@ -26,13 +26,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Do not let rail content set a height, and do not dock below the 700px track — fold instead (1100/900 bar labels stay as before).
 - ★**«Changes» rail links a group by `wrepos`, never `repos`** (2026-12-08, 77b-timeline-rail.js `tlgRailLinks`).
   - Cause: SESS `repos` (gitinfo.session_repos) also holds repos a session only read, so their dirty files showed as that session's changes.
-  - ⇒ links = union of row `wrepos` (server write detector `sidereus/write_repos.py`) over every SESS row of the group (sid or cwd + platform, several sids after `/clear`); a row without `wrepos` (no detector, or scan pending) falls back to its own root. Every tracked file of a `wrepos` repo is listed; a fallback-only repo lists only files the group owns.
+  - ⇒ links = union of row `wrepos` (server write detector `chouette/write_repos.py`) over every SESS row of the group (sid or cwd + platform, several sids after `/clear`); a row without `wrepos` (no detector, or scan pending) falls back to its own root. Every tracked file of a `wrepos` repo is listed; a fallback-only repo lists only files the group owns.
   - ⚠Do not go back to `repos`, and do not filter `wrepos` repos by `own[]` — shell writes (`sed -i`, redirects) leave no `own[]`; never list unowned files of a fallback link (a read-only Codex row would show a Claude session's edits).
   - ★`tests/test_tlg_rail_js.py` `test_read_only_repo_gives_no_group` · `test_written_repos_union_over_rows`; `tests/test_tlg_rail_queue_js.py` `test_written_repo_past_the_cap_is_queued`.
 - ★**The old 400px «Changes» rail was replaced by a toolbar chip** (2026-10-17); a light rail returned in 77b (entry above) that folds instead of squeezing. Cause: at 1100 the 400px rail left the Gantt ~386px and hid most bar labels; the old-rail entries below are history.
   - ⇒ `tlgChipHtml` (77, on the head line since 6cc16573) «[baseline badge] N files +a −d» (the word «Changes» is in aria-label/tooltip only), untracked excluded; «· ⚠ n shared» = rail files with `conflict` (tooltip lists paths only). Click = `loadDiff(cwd, '', b:<base>|work, '', sid)`; tree, baselines, untracked and repo tabs live in the diff window.
   - ⚠`tlgPaint` rewrites only `#tlgb` and clears the toolbar slot's `_sh`; without that, the next `tbSet` would compare against stale markup and skip a needed rewrite.
-  - ⚠Fetch only from `tlgTick` while `mainView === 'time'` and the tab is visible, 30 s per cwd (`TLG_TTL_S`). Saved snapshot is `{sel}` only; old `sidereus.tlgit`/`tlgw`/`tlgUntr` prefs are ignored.
+  - ⚠Fetch only from `tlgTick` while `mainView === 'time'` and the tab is visible, 30 s per cwd (`TLG_TTL_S`). Saved snapshot is `{sel}` only; old `chouette.tlgit`/`tlgw`/`tlgUntr` prefs are ignored.
   - ⚠The session button and the chip are two combos: session list `'tlgs'` (`tlgSelHtml`) · the followed session's repos `'tlgr'` (`tlgRepoCfg`, badge on the chip). Never point the chip at `'tlgs'` (5ded47fe made the session button list repos). Test `test_tlg_sesspick_js`.
 - ⚠**Timeline marks inside `.tlt` stay in the 4px band lane** (2026-10-08). Session bars fill 4..20px of the 24px track and `.tlt` is overflow:hidden; the pipeline «↺ sent back» glyph (`.tlplk`, 10px at bottom:3px) sat on top of the bars and read as broken. ⇒ It is now a 9x4px orange wedge in the band lane, text hidden, meaning kept in the title tooltip (21-timeline-plrun.css).
 - **«Runs N» chip slid left and right in the header.** It came before the stepper key and both had `margin-left:auto`, so they split the free space and the chip floated mid-header, moving whenever text widths changed or the key came and went. ⇒ key first, chip last (74c `tlPlLegendFor`), `.tlplg + .tlplhb{margin-left:8px}`. ⚠Keep the chip the last header item.
@@ -41,7 +41,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **Name-column grip (`#tlnmg`, 74d) caps at half the Gantt column (`.tlaxr`), not half of #feed.** With the «Changes» rail open, half of #feed would shrink the track to ~150px. ⇒ `tlNmWClamp(w, axisRow.clientWidth)`. ⚠Do not make the grip an `<i>`: `.tllg i` (20-timeline.css) gives it a legend swatch size and margin.
 - **Full-height name-column grip (`.tlnmgl`, 74d) lives on `.tlwrap`, not in a row.** Paint rewrites `.tlwrap`, so `tlNmColWire` re-adds it every paint; handlers match the class `.tlnmg` so both grips share one drag. ⇒ It covers the name cell's 4px padding-right + the 12px row gap only, so bars/names keep their clicks; `wrap.onclick` skips `.tlnmg` so a drag release does not pin the time cursor. ⚠Its `left` fallback clamp must equal `.tlnm`'s (`tests/test_tl_nmcol_js.py`), or the line drifts off the boundary when `--tlnm-w` is unset.
 - ★**`sessByIdle` sorts by `idle`, which only bgs rows carry** (2026-09-28, timeline «Changes» session picker). Session rows have `ageSec`, so the picker stayed in server order. ⇒ sort session rows by `ageSec` (newest first, name tie-break). ⚠Do not reuse `sessByIdle` on SESS rows.
-- ★**Restored UI picks must wait for data** (2026-09-28, `sidereus.tlgsel`). `tlgTarget` used to drop a missing pick at boot while SESS was still `[]`, wiping the restored value. ⇒ forget a missing pick only after SESS has loaded.
+- ★**Restored UI picks must wait for data** (2026-09-28, `chouette.tlgsel`). `tlgTarget` used to drop a missing pick at boot while SESS was still `[]`, wiping the restored value. ⇒ forget a missing pick only after SESS has loaded.
 - ★**The rail-width drag handle kept following the mouse during redraws** (2026-09-25 review; releasing the button outside the window sends no `pointerup`). ⇒ End at once when `ev.buttons` is 0 in `pointermove` (web/js/77-timeline-git.js:258). ⚠New drag handles must carry this guard too, not trust `pointerup` alone.
   - Rail commit-row click → reuses the existing diff popup pipeline with `scope=c:<sha>` (77-timeline-git.js:345, server check `_SHA_RE`/git_view.py:65,278). Popup boot accepts a scope with no file (99-boot.js:10). ⚠A new scope prefix must update both `_SHA_RE` and the boot parser — fixing only one opens the window with an empty diff.
 - The timeline sleep band merges DarkWake wakes shorter than `TL_NAP_JOIN_S=60` (seconds, 76-timeline-drawer.js:112) (★based on measured pmset DarkWake max 45 s). ⚠Lowering 60 splits sleeps at common DarkWakes and shortens «longest gap».
@@ -55,8 +55,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `#tlhc` card on `.tlnm` and bars (`data-tlh/tli/tls`) (74-timeline `tlHovHtml`): description (Agent `description`) · type · state (running/ended `fin`/stopped without report) · model (sessions only, SESS) · span · activity · this segment (bar) · tokens · tool calls `tc` · last tool · worktree · path·id. 150ms delay · edge flip · hidden while dragging/scrolling · also shown on focus.
   - ⚠Never show alongside a native `title` — `.tlnm` and bar titles were removed, and the state-dot title the 2.5 s sync re-adds is removed when the card opens.
   - ⚠Metadata only: last tool is **name only** (the ` · target` part of `last` is dropped). Session rows do not carry `desc` (the session task — it may be a prompt).
-- ★**Timeline right-side «Changes» rail** (2026-09-25 · view only). Toolbar «Changes» toggle (`sidereus.tlgit`, closed by default · hidden below 1100px) · target = cwd of the hovered row, else the most recently active session.
-  - Server `/api/git/diff?view=rail` → `sidereus/git_rail.py _git_rail` (split from git_view 09-25 · lazily imported by `git_diff`; 3 git calls: status v2 · `diff HEAD --raw --numstat -z -M` · log -5, no bodies). Existing calls unchanged.
+- ★**Timeline right-side «Changes» rail** (2026-09-25 · view only). Toolbar «Changes» toggle (`chouette.tlgit`, closed by default · hidden below 1100px) · target = cwd of the hovered row, else the most recently active session.
+  - Server `/api/git/diff?view=rail` → `chouette/git_rail.py _git_rail` (split from git_view 09-25 · lazily imported by `git_diff`; 3 git calls: status v2 · `diff HEAD --raw --numstat -z -M` · log -5, no bodies). Existing calls unchanged.
   - Untracked files (excluding .gitignore) also show as «added» — taken from the same status call (`-z --untracked-files=all`), so still 3 git calls · max 200 (`RAIL_UNTRACKED_MAX`; past that only `n` grows, «first N only») · line counts only for text ≤ 1 MB, counted directly; a NUL means binary. ⚠Paths are relative to the repo root (`_repo_root`).
   - Untracked file click → the popup appends `&new=<path>` (`dfNew`, scope=work only) and gets that single file as an all-added patch (`_untracked_patch`; the full-expand `/api/git/file` too). ⚠There is still no bulk untracked view (08-25 decision) · refused if realpath is outside the root, a symlink, or absent from `ls-files --others --exclude-standard`.
   - Polling is `tlgTick` in `poll()` — only while open and visible, 10 s per cwd (`TLG_TTL_S`). File click = `loadDiff(cwd, path)` → popup `&scope=work&file=` selects that file (`dfWant`).
@@ -68,7 +68,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠The `naps` cache has a 120 s TTL — warm-up cannot remove the 1.35s pmset of the first request after that.
 - ★**Timeline rows carry two fields, `tc` (tool count) and `fin` — not in meta.json, so the body is counted** (2026-09-22).
   Cause: the response had no tool-call count, so the summary card used the `segs` count (activity segments). The only source is `tool_use` blocks in the agent `.jsonl` body.
-  ⇒ `sidereus/timeline.py` `_tl_agent_row` (**agent rows only**) carries `_agent_tools(fp)`·`_agent_fin(fp)` (`sidereus/agents.py`); the summary card total changed from «N activity segments» ⇒ «N tool calls». ★Measured cold 46 files 20.7MB **0.10 s** · warm 0.0002 s.
+  ⇒ `chouette/timeline.py` `_tl_agent_row` (**agent rows only**) carries `_agent_tools(fp)`·`_agent_fin(fp)` (`chouette/agents.py`); the summary card total changed from «N activity segments» ⇒ «N tool calls». ★Measured cold 46 files 20.7MB **0.10 s** · warm 0.0002 s.
   ⚠**Never count by substring alone** — a `tool_use` quoted in a report counts as one. Only candidate lines are JSON-parsed.
   ⚠**Never call `fin` «abnormal exit»** — it only means «the last record is a tool call» (to avoid false positives on just-ended rows, only rows 5 minutes past `end` count).
 - ★**The empty space at the timeline bottom was not padding but the «selection detail drawer» (`#tldrw`)** (2026-09-22).
@@ -328,13 +328,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ### Demo timeline group order flaked in screen_check
 - Cause: running sessions tie on `sessLast` (every running `end` = now) and keep insertion order; the demo re-read the clock per call, so a second tick mid-response gave the workflow rows `now+1` and lifted «search-index» to the top (★1 in 3 runs: 36 lines in `tab:time`).
-- Fix: `demo.respond` freezes one clock per request in a thread-local that `World.now()` reads (`sidereus/demo.py`).
+- Fix: `demo.respond` freezes one clock per request in a thread-local that `World.now()` reads (`chouette/demo.py`).
 - ⚠Never call `time.time()` directly in a demo builder, and do not raise the screen_check tolerance for this — it hides real reorders.
 - ★`tests/test_demo_world.py`: with a clock ticking per read, running `end` values split before the fix and match after.
 
 ### `pmset` outlived its sleep-lookup timeout
 - Cause: `_naps_fetch` ran `sh -c "pmset -g log | grep …"` with `subprocess.run(timeout=12)`, which kills only `sh`; pmset and grep were re-parented to launchd and kept reading tens of MB, and `NAP_RETRY_S` (30 s) retries could stack them.
-- Fix: `Popen(start_new_session=True)` + `communicate(timeout=12)`; on timeout `os.killpg(pid, SIGKILL)` then reap (`sidereus/timeline_scan.py`). Return/cache behaviour unchanged (None, last good bands kept).
+- Fix: `Popen(start_new_session=True)` + `communicate(timeout=12)`; on timeout `os.killpg(pid, SIGKILL)` then reap (`chouette/timeline_scan.py`). Return/cache behaviour unchanged (None, last good bands kept).
 - ⚠Any shell pipeline with a timeout needs its own process group — `subprocess.run(timeout=)` never reaches grandchildren.
 - ★`tests/test_naps_timeout.py`: killpg on the group pid, then reap; errors before the fix.
 

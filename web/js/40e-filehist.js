@@ -1,4 +1,4 @@
-// ── File history: Cmd+K «Files» group (40d cpGroupsHtml) + the #fhp panel. Server: sidereus/file_hist.py (/api/filehist[/file]).
+// ── File history: Cmd+K «Files» group (40d cpGroupsHtml) + the #fhp panel. Server: chouette/file_hist.py (/api/filehist[/file]).
 // ⚠Metadata only (rule 1): path · time · session · main or the Agent description · model · commit hash/subject. Never edit contents.
 // ⚠Unknown is not zero: an unloaded list is «Loading…», a failed one «Could not load», `commits: null` is «Commits not loaded».
 let FHL = null;   // last /api/filehist reply {ok, partial, files, cut} | {ok: false} | null (not loaded)

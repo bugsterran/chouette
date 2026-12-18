@@ -7,8 +7,8 @@
 
 | Where | What |
 |---|---|
-| `sidereus/ext_store.py` | `POST /api/hook` receiver `ext_ingest()` (:204) · registry `ext-sessions.json` (24h) · `EXT_PLAT`/`PLAT_MODS` (:31-40) |
-| `sidereus/ext.py` | `ext_rows()` (:122) · merged into `sessions()` · row key `plat` · chips `GM`/`CX` |
+| `chouette/ext_store.py` | `POST /api/hook` receiver `ext_ingest()` (:204) · registry `ext-sessions.json` (24h) · `EXT_PLAT`/`PLAT_MODS` (:31-40) |
+| `chouette/ext.py` | `ext_rows()` (:122) · merged into `sessions()` · row key `plat` · chips `GM`/`CX` |
 | `ext-hooks/` | `ext_hook.py` (shared adapter for both CLIs) · 2 config examples · `README.md` |
 | Logos | 20 official AI marks (simple-icons 16.32.0) — `AILG` and `EXT_PLAT` use the same 2-letter key |
 
@@ -31,16 +31,16 @@ See `docs/HOOKS.md` (external CLI hooks) and `ext-hooks/README.md`. Failures are
 
 ## To do (in order)
 
-1. **Gemini started by a Claude session goes under that session** — kept as a timeline child row even after it ends. `SIDEREUS_PARENT_SID` → hook → `ext.py` parent map (survives restart) · `ext-hooks/ask-gemini` (read-only plan mode). ★Done 09-24 — measured: «gemini -p» row under parent b12214b1, still there after restart.
+1. **Gemini started by a Claude session goes under that session** — kept as a timeline child row even after it ends. `CHOUETTE_PARENT_SID` → hook → `ext.py` parent map (survives restart) · `ext-hooks/ask-gemini` (read-only plan mode). ★Done 09-24 — measured: «gemini -p» row under parent b12214b1, still there after restart.
 2. **Clean up dropped sessions** — when a forced kill means no `SessionEnd`, «Thinking» stays up to 24h (`EXT_TTL_S`). Silent N minutes ⇒ «cut off», check pid liveness. ★Done 09-24 — the hook sends CLI pid + start time (ancestor walk past the shell) → `ext_gone_check` (every 30 s `os.kill(pid,0)` + lstart) «cut off»; without a pid, busy and silent 20 min «cut off?», removed like SessionEnd 10 min later · child runs leave the drawer at once. ⚠pid works only on the same host · ⚠only CLIs using the new hook script send a pid.
-3. **Platform adapter structure** — every new platform meant too much work. What differs per platform: ①hook event names ②log file location · format (time · id · model · tokens) ③price table ④name · logo · features (turn-end mail · resume). Only these live in one `sidereus/platforms/<plat>.py`; shared code reads it. Move Gemini first with **output bytes unchanged** (golden). ★Done 09-24 — `sidereus/plat_gemini.py` (price table · chat file parser · live tail) · ext/timeline/history iterate only `ext_store.PLAT_MODS`. Proof: fixed clock · snapshot dump (extUsage · timeline · history · work panel · PAGE sha) identical before/after.
-   **Adding a new platform** (skeleton: `sidereus/plat_TEMPLATE.py.txt`)
-   1. `sidereus/plat_<x>.py` — constants `PLAT` (hook platform value) · `KEY` (row plat, 2 letters) · `NAME` · `CHILD_LABEL` (label for runs started by Claude).
+3. **Platform adapter structure** — every new platform meant too much work. What differs per platform: ①hook event names ②log file location · format (time · id · model · tokens) ③price table ④name · logo · features (turn-end mail · resume). Only these live in one `chouette/platforms/<plat>.py`; shared code reads it. Move Gemini first with **output bytes unchanged** (golden). ★Done 09-24 — `chouette/plat_gemini.py` (price table · chat file parser · live tail) · ext/timeline/history iterate only `ext_store.PLAT_MODS`. Proof: fixed clock · snapshot dump (extUsage · timeline · history · work panel · PAGE sha) identical before/after.
+   **Adding a new platform** (skeleton: `chouette/plat_TEMPLATE.py.txt`)
+   1. `chouette/plat_<x>.py` — constants `PLAT` (hook platform value) · `KEY` (row plat, 2 letters) · `NAME` · `CHILD_LABEL` (label for runs started by Claude).
    2. In the same file, `scan(since)` → `[{sid, path, cwd, project, start, kind, msgs, acts[, rate]}]` · `session_msgs(path)` → `{id: (in, out, cache, thought, ts, model, cost)}` or None (includes path check).
-   3. One entry in the `PLAT_MODS` tuple (`sidereus/ext_store.py:40`) — ⚠order = timeline and history output order. Add `PLAT: KEY` to `EXT_PLAT` (:31) if missing.
+   3. One entry in the `PLAT_MODS` tuple (`chouette/ext_store.py:40`) — ⚠order = timeline and history output order. Add `PLAT: KEY` to `EXT_PLAT` (:31) if missing.
    4. Logo `AILG.<KEY>` (`web/js/55-saver-quota.js`) · hook example `ext-hooks/<x>-hooks-example.json` (also the `ext_hook.py` table if event names differ).
    5. ⚠Metadata only (do not read bodies) · ⚠tokens and cost only in the ext store — never in Claude totals. Synthetic fixture test (shaped like `tests/test_codex.py`).
-4. **Codex adapter** — ★code done 09-24 (before live integration): one file `sidereus/plat_codex.py` (event table · rollout parser · price table · name) + shared code reads it via `ext_store.PLAT_MODS` (usage · timeline · history · work panel · child runs). Synthetic fixture `tests/test_codex.py`. `PermissionRequest`→`Notification`. Limit % only when `rate_limits` is present.
+4. **Codex adapter** — ★code done 09-24 (before live integration): one file `chouette/plat_codex.py` (event table · rollout parser · price table · name) + shared code reads it via `ext_store.PLAT_MODS` (usage · timeline · history · work panel · child runs). Synthetic fixture `tests/test_codex.py`. `PermissionRequest`→`Notification`. Limit % only when `rate_limits` is present.
    - ⚠Unverified (not run): whether hook `session_id` = `session_meta.id` · whether `cache_write_input_tokens` is included in `input_tokens` · long-context price basis (not on the page — short price only) · actual event flow after the trust gate.
    - Follow-up: turn-end mail (`gemini_mail_stop.py`) ties its identity rule to the Gemini MCP config, so Codex needs its own version.
 5. **README «Other CLIs» section + public screenshots updated** (demo mode — no real data). ★Done 09-24 (`feac4c4`).

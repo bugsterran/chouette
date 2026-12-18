@@ -4,7 +4,7 @@
 // Stage order = order along the flow chain; a loop-back edge = the source stage's onFail.goto (runner semantics unchanged).
 const PLG_TITLES = ['설계', '구현', '검증', '리뷰', '재검증', '재현', '원인', '수정', '회귀', '트리아지', '라이브 검증', 'AI 설정 점검', '프롬프트 검증'];   // = runner STAGE_TITLES
 // Stage display name for the current language (PLG_NAMES, 06-i18n-w.js); unknown titles show as-is. Display only.
-// Renamed recommended titles (old -> new): a legacy file or run still matches. ⚠Same map in sidereus/pipeline_schema.py RENAMED.
+// Renamed recommended titles (old -> new): a legacy file or run still matches. ⚠Same map in chouette/pipeline_schema.py RENAMED.
 function plTk(t){ const R = { '최종 검증': '재검증' }; return typeof t === 'string' && Object.prototype.hasOwnProperty.call(R, t) ? R[t] : t; }   // self-contained: test harnesses load it by name
 function plgShow(title){ const d = PLG_NAMES[LANG] || {}, h = k => Object.prototype.hasOwnProperty.call(d, k), b = plgBase(title);
   return h(title) ? d[title] : b !== title && h(b) ? d[b] + title.slice(b.length) : title; }   // a numbered copy shows as «Verify 2»
@@ -18,7 +18,7 @@ function plgFreeTitle(G, t){
 }
 function plgTplShow(title){ const d = PLG_TPL_NAMES[LANG] || {}; return Object.prototype.hasOwnProperty.call(d, title) ? d[title] : title; }
 const PLG_MODELS = ['inherit', 'opus', 'sonnet', 'haiku'];
-// Stage reasoning effort; no key = the session's effort. Same list as sidereus/pipeline.py.
+// Stage reasoning effort; no key = the session's effort. Same list as chouette/pipeline.py.
 const PLG_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const PLG_KEYS = ['title', 'agent', 'instr', 'model', 'effort', 'skill', 'retry', 'gate', 'parallel', 'produces', 'fanout', 'onError', 'onlyOnJump', 'judge', 'ui'];   // judge: kept through a save, not editable here
 const PLG_W = 184, PLG_H = 100, PLG_GX = 64, PLG_X0 = 44, PLG_Y0 = 24, PLG_LANE = 34, PLG_ROWTOL = 30;   // ROWTOL = plgRows middle-line tolerance   // X0 leaves a left gutter for cross-row loop-backs   // node size · gaps · loop-back lane spacing
@@ -354,7 +354,7 @@ function plgFam(title){ const h = k => Object.prototype.hasOwnProperty.call(PLG_
 // User colour = stage.ui.color; ⚠regex-checked before it reaches a style attribute.
 function plgColor(n){ const c = n && n.ui && n.ui.color; return /^#[0-9a-f]{6}$/.test(c || '') ? c : ''; }
 function plgPfc(n){ const c = plgHue(n); return c ? ' style="--pfc:' + c + '"' : ''; }
-// «Stage catalog» (GET /api/pipelines `catalog`, sidereus/stage_catalog.py): {groups:[{id, en}], items:[{id, group, title:{ko, en}, role|agent,
+// «Stage catalog» (GET /api/pipelines `catalog`, chouette/stage_catalog.py): {groups:[{id, en}], items:[{id, group, title:{ko, en}, role|agent,
 // model, instr, gate, gateHint, asserts, loop:{to:[titles], max}, tools:[{id, bin, install, net, avail}]}]}. The stage title written is title.ko.
 // ⚠Exact id/title only (no plgBase): a typed «Verify 2» must stay a custom stage, not resolve to «Verify» and be renumbered.
 function plgTpl(cat, key){ return ((cat && cat.items) || []).find(t => t.id === key || (t.title || {}).ko === key) || null; }
@@ -377,7 +377,7 @@ function plgAddTpl(G, tpl, ctx, at){
   if(to){ plgConnect(G, 'loop', id, to); G.loops.find(l => l.from === id).max = tpl.loop.max; }
   return id;
 }
-// Run guards saved as `guards` (validated by sidereus/pipeline_schema.py): requireGates = titles of graded stages that must pass
+// Run guards saved as `guards` (validated by chouette/pipeline_schema.py): requireGates = titles of graded stages that must pass
 // their gate, maxLoopBacks 1..10. Titles that left the graph or lost their gate drop out; {} = no guards.
 // modes = GET /api/pipelines `gate_modes` (schema GATE_MODES regexes): only a gate that records evidence can be required.
 function plgGraded(G, modes){ return G.nodes.filter(n => { const g = String(n.gate || '').trim(); return g && (!modes || modes.some(rx => new RegExp(rx).test(g))); }); }
@@ -388,7 +388,7 @@ function plgGuards(G, modes){
   if(Number.isInteger(g.maxLoopBacks) && g.maxLoopBacks >= 1 && g.maxLoopBacks <= 10) out.maxLoopBacks = g.maxLoopBacks;
   return out;
 }
-// Why a typed stage name is refused, or '' (trimmed `t`); ⚠same rules as sidereus/pipeline.py title_err.
+// Why a typed stage name is refused, or '' (trimmed `t`); ⚠same rules as chouette/pipeline.py title_err.
 function plTitleErr(G, n, t){
   if(!t) return T('Stage name is empty');
   if(t.length > 24) return T('Stage name: at most 24 characters');

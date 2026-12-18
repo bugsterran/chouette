@@ -5,11 +5,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("structure")
-SN = sidereus("structure_snap")
-SC = sidereus("structure_scan")
+S = chouette("structure")
+SN = chouette("structure_snap")
+SC = chouette("structure_scan")
 
 
 class _Tree(unittest.TestCase):
@@ -169,7 +169,7 @@ class WalkCap(_Tree):
         self.assertEqual(calls["dirs"], 4)
 
 
-SS = sidereus("sessions")
+SS = chouette("sessions")
 
 
 class _Clock:

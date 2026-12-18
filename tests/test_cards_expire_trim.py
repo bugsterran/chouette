@@ -11,10 +11,10 @@ import unittest
 from datetime import datetime
 from unittest import mock
 
-from tests._load import sidereus, ROOT
+from tests._load import chouette, ROOT
 
-cards = sidereus("cards")
-notes = sidereus("notes")
+cards = chouette("cards")
+notes = chouette("notes")
 
 NOW = datetime(2026, 9, 24, 12, 0, 0).timestamp()
 
@@ -159,7 +159,7 @@ class DedupWindowTest(unittest.TestCase):
     def test_every_recent_card_window_shorter_than_keep(self):
         # Trimming a card still inside a dedup window would re-alert — every caller's window must be < CARD_KEEP_S.
         found = 0
-        for fp in glob.glob(os.path.join(ROOT, "sidereus", "*.py")):
+        for fp in glob.glob(os.path.join(ROOT, "chouette", "*.py")):
             with open(fp, encoding="utf-8") as f:
                 for m in re.finditer(r"(?<!def )_recent_card\(.*,\s*([A-Za-z_][A-Za-z0-9_]*)\)", f.read()):
                     found += 1

@@ -5,11 +5,11 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-cu = sidereus("plat_cursor")
-cp = sidereus("plat_copilot")
-cfg = sidereus("config")
+cu = chouette("plat_cursor")
+cp = chouette("plat_copilot")
+cfg = chouette("config")
 
 NOW = 1800000000.0
 SECRET = "SECRET-TITLE"

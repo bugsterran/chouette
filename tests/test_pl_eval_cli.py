@@ -10,10 +10,10 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-PE = sidereus("pl_eval")
-AV = sidereus("arch_verify")
+PE = chouette("pl_eval")
+AV = chouette("arch_verify")
 NOW = 1_800_000_000.0
 SGATE = "/usr/bin/python3 scripts/arch_checks.py --verify --last --category security"
 
@@ -39,7 +39,7 @@ def git(repo, *args):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-plevalcli-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-plevalcli-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         self.ev = os.path.join(self.tmp, "ev.jsonl")
@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
             p = mock.patch.object(mod, k, v)
             p.start()
             self.addCleanup(p.stop)
-        p = mock.patch.dict(os.environ, {"SIDEREUS_EVIDENCE": self.ev})
+        p = mock.patch.dict(os.environ, {"CHOUETTE_EVIDENCE": self.ev})
         p.start()
         self.addCleanup(p.stop)
         self.cli = cli()
@@ -207,14 +207,14 @@ class Red(Base):
             if "--repo" in argv:   # producer: write the temp store's checks-security.json like scripts/arch_checks.py would
                 clone = argv[argv.index("--repo") + 1]
                 head = git(clone, "rev-parse", "HEAD").strip()
-                self.assertTrue(rd(clone, "sidereus-redcheck.cfg").startswith('api_key = "'))
+                self.assertTrue(rd(clone, "chouette-redcheck.cfg").startswith('api_key = "'))
                 d = os.path.join(env["MAILBOX_DIR"], "arch", AV.repo_key(clone), head)
                 os.makedirs(d)
-                items = [{"tool": "gitleaks", "file": "sidereus-redcheck.cfg", "line": 1, "rule": "generic-api-key",
+                items = [{"tool": "gitleaks", "file": "chouette-redcheck.cfg", "line": 1, "rule": "generic-api-key",
                           "sev": "error"}] if report else []
                 with open(os.path.join(d, "checks-security.json"), "w", encoding="utf-8") as f:
                     json.dump({"tools": [{"id": "gitleaks", "status": status}], "items": items}, f)
-            self.assertTrue(env["SIDEREUS_EVIDENCE"].startswith(env["MAILBOX_DIR"].rsplit("/", 1)[0]))
+            self.assertTrue(env["CHOUETTE_EVIDENCE"].startswith(env["MAILBOX_DIR"].rsplit("/", 1)[0]))
             return 0, False
         return run
 
@@ -232,10 +232,10 @@ class Red(Base):
     def test_inject_security_and_no_source(self):
         self.commit([{"title": "s", "agent": "x"}])
         exp, why = self.cli.inject("checks-security", self.repo)
-        self.assertEqual(exp, [{"kind": "secret", "file": "sidereus-redcheck.cfg", "line": 1}])
-        self.assertTrue(rd(self.repo, "sidereus-redcheck.cfg").startswith('api_key = "'))
+        self.assertEqual(exp, [{"kind": "secret", "file": "chouette-redcheck.cfg", "line": 1}])
+        self.assertTrue(rd(self.repo, "chouette-redcheck.cfg").startswith('api_key = "'))
         # the producer scans a HEAD export: the injection must be committed, not left untracked
-        self.assertIn("sidereus-redcheck.cfg", git(self.repo, "ls-tree", "--name-only", "HEAD").split())
+        self.assertIn("chouette-redcheck.cfg", git(self.repo, "ls-tree", "--name-only", "HEAD").split())
         self.assertEqual(git(self.repo, "status", "--porcelain"), "")
         self.assertEqual(self.cli.inject("fast", self.repo), (None, "no .py file to break"))
         self.assertEqual(self.main("redcheck", "--pipeline", self.pfile(), "--stage", "s", "--repo", self.repo)[0], 2)

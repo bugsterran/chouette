@@ -1,17 +1,17 @@
-"""sidereus/pl_runs.pl_model: an open run (end 0) with nothing live is shown ended after PLR_OPEN_S. Tmp dir, fixed clock."""
+"""chouette/pl_runs.pl_model: an open run (end 0) with nothing live is shown ended after PLR_OPEN_S. Tmp dir, fixed clock."""
 import json
 import os
 import unittest
 
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests import test_pl_runs as T   # module import: importing the class would re-run its tests here
 
-PR = sidereus("pl_runs")
-PQ = sidereus("pl_reqs")
+PR = chouette("pl_runs")
+PQ = chouette("pl_reqs")
 NOW, SID = T.NOW, T.SID
-N = "sidereus-change"
+N = "chouette-change"
 
 
 class OpenRun(unittest.TestCase):

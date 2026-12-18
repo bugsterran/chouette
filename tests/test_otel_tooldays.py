@@ -1,4 +1,4 @@
-"""Persisted per-day OTel tool tally (sidereus/otel.py `_otel_tday*`, `_otel_tool_rank`).
+"""Persisted per-day OTel tool tally (chouette/otel.py `_otel_tday*`, `_otel_tool_rank`).
 
 File path and module state are swapped per test; timestamps are fixed — no live file, clock or network.
 """
@@ -11,7 +11,7 @@ import unittest
 
 from tests import _load
 
-o = _load.sidereus("otel")
+o = _load.chouette("otel")
 
 
 def _ts(d, h=12):

@@ -11,7 +11,7 @@
 | 구분 | 무엇 | 방법 |
 |---|---|---|
 | 버그 신고 | 환영 | 재현 절차를 적은 이슈. 대화 내용이 화면에 실리는 문제가 아닌지(메타데이터만) 확인한다. |
-| 확장 PR | 받음 | 구조 언어 플러그인(`sidereus/structure_lang_*.py`, `lang_register`) · CLI 어댑터(`sidereus/plat_codex.py` 같은 플랫폼 리더) · 파이프라인 템플릿(`.claude/pipelines/*.json`). |
+| 확장 PR | 받음 | 구조 언어 플러그인(`chouette/structure_lang_*.py`, `lang_register`) · CLI 어댑터(`chouette/plat_codex.py` 같은 플랫폼 리더) · 파이프라인 템플릿(`.claude/pipelines/*.json`). |
 | 코어 PR | 받지 않음 | 서버, UI, state 형태. 이쪽은 **포크한다**. |
 
 이유: 확장은 공유 형식에 꽂히므로 포크끼리 호환이 유지된다.
@@ -50,14 +50,14 @@ bash tests/run.sh              # 단위 테스트만
 - ⚠Windows: `scripts/check.sh` 는 `/usr/bin/python3` 만 부르므로 Git Bash 에서 실패한다. Windows CI 작업과 같은 게이트를 돌린다(Git Bash, 되면 Python 3.9):
 
 ```sh
-for f in chat_server.py sidereus/*.py hooks/*.py mcp/*.py; do py -m py_compile "$f"; done
+for f in chat_server.py chouette/*.py hooks/*.py mcp/*.py; do py -m py_compile "$f"; done
 for f in web/*.js web/js/*.js; do node --check "$f"; done
 PYTHON=py bash tests/run.sh
 ```
 
 ## 메타데이터만 보장을 유지하려면 지킬 것
 
-- 대화 내용·도구 입력을 페이지나 MCP 답에 싣지 않는다 — 경로, 세션 id, 모델, 상태, 개수, 시각만. 예외는 클릭해야 열리는 작업 내역(`sidereus/work.py`) 하나다.
+- 대화 내용·도구 입력을 페이지나 MCP 답에 싣지 않는다 — 경로, 세션 id, 모델, 상태, 개수, 시각만. 예외는 클릭해야 열리는 작업 내역(`chouette/work.py`) 하나다.
 - 루프백 전용. 모든 POST 에 Host/Origin 가드를 둔다. `innerHTML` 에 넣는 값은 `esc()` 한다.
 - git 쓰기·CLI 제어(pty, send-keys, spawn/kill) 없음. git 호출은 `git_argv` 를 거친다.
 - 표준 라이브러리만. 오프라인에서 돌아야 한다.

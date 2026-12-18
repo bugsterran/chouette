@@ -10,14 +10,14 @@ from contextlib import redirect_stdout
 from unittest import mock
 
 from tests._i18n_js import i18n_prelude
-from tests._load import sidereus, js_fn, ROOT
+from tests._load import chouette, js_fn, ROOT
 from tests.test_archchecks import C1, Tmp, cli
 from tests._node import node_e
 
-AC = sidereus("arch_checks")
-ACP = sidereus("arch_checks_parse")
-AV = sidereus("arch_verify")
-SC = sidereus("sec_checks")
+AC = chouette("arch_checks")
+ACP = chouette("arch_checks_parse")
+AV = chouette("arch_verify")
+SC = chouette("sec_checks")
 SECRET, MATCH, LINE = "AKIAREALLOOKING7Q2Z9XK", "aws_key = AKIAREALLOOKING7Q2Z9XK", "    aws_key = 'AKIAREALLOOKING7Q2Z9XK'"
 NPM = {"auditReportVersion": 2, "vulnerabilities": {
     "lodash": {"name": "lodash", "severity": "high", "via": [
@@ -71,7 +71,7 @@ class Plans(Tmp):
         p = self.osv(True)
         self.assertEqual((p["status"], p["why"]), ("skipped", SC.WHY_GRADLE))
         self.assertLessEqual(len(SC.WHY_GRADLE), AC.WHY_MAX)
-        SR = sidereus("sec_report")
+        SR = chouette("sec_report")
         self.assertIsNone(SR._NET.search(SC.WHY_GRADLE))
         md = SR.render({"repo": "/r", "commit": "a" * 40, "at": 0, "tools": [dict(p, ms=0, files=0)], "items": []},
                        {}, None, None, None)
@@ -331,7 +331,7 @@ class Runner(Tmp):
         def mkstemp(**kw):
             made.append(real(**kw))
             return made[-1]
-        with mock.patch.dict(os.environ, {"SIDEREUS_EVIDENCE": ev}), mock.patch.object(self.cli.tempfile, "mkstemp", mkstemp):
+        with mock.patch.dict(os.environ, {"CHOUETTE_EVIDENCE": ev}), mock.patch.object(self.cli.tempfile, "mkstemp", mkstemp):
             self.assertEqual(self.main("--verify", "--last", "--category", "security")[0], 0)
             with mock.patch.object(self.cli, "_EV_PY", "/nonexistent/python"):   # recording failure keeps the rc
                 self.assertEqual(self.main("--verify", "--last", "--category", "security")[0], 0)

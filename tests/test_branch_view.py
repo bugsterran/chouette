@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import sidereus, js_all, js_fn
+from tests._load import chouette, js_all, js_fn
 from tests._node import node_e
 
 BASE = r"""
@@ -151,14 +151,14 @@ class _Res:
 
 
 class BranchUnborn(unittest.TestCase):
-    """sidereus/git.py _br_unborn: HEAD on a branch without commits is not detached. Fake `run`, no git."""
+    """chouette/git.py _br_unborn: HEAD on a branch without commits is not detached. Fake `run`, no git."""
     def test_unborn_branch(self):
-        g = sidereus("git")
+        g = chouette("git")
         self.assertEqual(g._br_unborn(lambda a: _Res(0, "main\n")), "main")
         self.assertEqual(g._br_unborn(lambda a: _Res(1, "")), "")     # real detached HEAD
 
     def test_timeout_is_not_unborn(self):
-        g = sidereus("git")
+        g = chouette("git")
 
         def boom(a):
             raise subprocess.TimeoutExpired(a, 1)

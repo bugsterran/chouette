@@ -10,10 +10,10 @@ import time
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-H = sidereus("history")
-W = sidereus("work")
+H = chouette("history")
+W = chouette("work")
 
 SID = "0123abcd-0000-4000-8000-000000000001"
 CWD = "/w/proj"

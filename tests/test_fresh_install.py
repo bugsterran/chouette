@@ -8,10 +8,10 @@ import time
 import unittest
 
 from tests._fs import assert_mode
-from tests._load import sidereus
+from tests._load import chouette
 
-bus = sidereus("bus")
-cards = sidereus("cards")
+bus = chouette("bus")
+cards = chouette("cards")
 
 
 class FreshInstall(unittest.TestCase):

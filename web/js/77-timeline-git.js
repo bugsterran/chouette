@@ -5,7 +5,7 @@
 // (files of the sessions on the timeline) lives in 77b; this file feeds it through tlgC (tlgNext) and repaints it (tlgPaint).
 const TLG_TTL_S = 30;
 const TLG_RAIL_TTL_S = 60;   // repos only the 77b rail lists (not the followed session's): refreshed half as often
-let tlgSel = '';   // 's:'/'c:' cpKey (row click) or 'r:<repo>' (combo pick); '' = auto, latest active; kept across refresh by 97b (sidereus.tlgsel)
+let tlgSel = '';   // 's:'/'c:' cpKey (row click) or 'r:<repo>' (combo pick); '' = auto, latest active; kept across refresh by 97b (chouette.tlgsel)
 const tlgC = {};   // repo (session root, else cwd, or a `repos` path) -> {at, d, busy}
 // ⚠★24 live repos measured, 0.07–0.13 s per rail fetch: every repo is fetched one at a time (tlgNext), so cap the list.
 const TLG_MAX_REPOS = 30;
@@ -14,10 +14,10 @@ const TLG_NOGIT_TTL_S = 600;   // a folder that is not a repo rarely becomes one
 function tlgNoGit(d){ return !!(d && d.ok === false && /^Not a git repository/.test(String(d.msg || ''))); }
 // Baseline = git_rail mode (Settings › Timeline «Changes baseline»). ⚠auto on a feature branch = since the default branch (hundreds of files).
 const TLG_BASES = [['head', 'Uncommitted'], ['upstream', 'Unpushed'], ['start', 'Since session start'], ['remote', 'Since the default branch'], ['auto', 'Auto']];
-let tlgBase = (v => TLG_BASES.some(x => x[0] === v) ? v : 'head')(lsGet('sidereus.tlgbase', 'head'));
+let tlgBase = (v => TLG_BASES.some(x => x[0] === v) ? v : 'head')(lsGet('chouette.tlgbase', 'head'));
 function tlgBaseSet(v){
   if(!TLG_BASES.some(x => x[0] === v)) return;
-  tlgBase = v; lsSet('sidereus.tlgbase', v);
+  tlgBase = v; lsSet('chouette.tlgbase', v);
   for(const k of Object.keys(tlgC)) delete tlgC[k];   // replies are per baseline; an in-flight one lands on its detached entry
   const tg = tlgTarget();
   if(tg && mainView === 'time') tlgFetch(tg, true);

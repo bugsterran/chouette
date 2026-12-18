@@ -37,7 +37,7 @@ def run(cases):
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class PlTagStrip(unittest.TestCase):
     def test_strip_display(self):
-        r = run(["[pl:-] ADR 0011 3단계", "general-purpose: [pl:sidereus-change/구현] 슬라이스 A",
+        r = run(["[pl:-] ADR 0011 3단계", "general-purpose: [pl:chouette-change/구현] 슬라이스 A",
                  "[pl-skip:x/리뷰] 불필요", "[pl-model:x/y=opus] go", "Explore: plain desc",
                  "note [pl:-] mid-text stays", None, "[pl-effort:x/y=low] go"])
         self.assertEqual([x[0] for x in r], ["ADR 0011 3단계", "general-purpose: 슬라이스 A", "불필요", "go",
@@ -47,8 +47,8 @@ class PlTagStrip(unittest.TestCase):
 
     def test_raw_tag_still_matches(self):
         # ⚠The matcher reads the raw label, so stripping for display must not have changed what it sees.
-        r = run(["general-purpose: [pl:sidereus-change/구현] 슬라이스 A"])
-        self.assertEqual(r[0][2], {"name": "sidereus-change", "title": "구현"})
+        r = run(["general-purpose: [pl:chouette-change/구현] 슬라이스 A"])
+        self.assertEqual(r[0][2], {"name": "chouette-change", "title": "구현"})
 
     def test_display_sites(self):
         # Session task line (40b), pipeline label parts (48b) and worktree sub rows (89) strip any leading tag.

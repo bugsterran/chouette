@@ -1,4 +1,4 @@
-"""«Preferences» Claude Code keys (sidereus/cc_settings.py): only autoCompactEnabled / autoCompactWindow of settings.json.
+"""«Preferences» Claude Code keys (chouette/cc_settings.py): only autoCompactEnabled / autoCompactWindow of settings.json.
 
 ⚠SETTINGS_PATH, TRASH_DIR and prefs.CONFIG_PATH point at a temp dir — the live ~/.claude/settings.json and
 config.local.json are never read or written.
@@ -11,13 +11,13 @@ import unittest
 from unittest import mock
 
 from tests._fs import assert_mode
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import post, EVIL
 from tests.test_prefs import ORIGIN, get
 
 cs = load()
-P = sidereus("prefs")
-CC = sidereus("cc_settings")
+P = chouette("prefs")
+CC = chouette("cc_settings")
 
 SETTINGS = {
     "model": "opus", "env": {"A": "1", "한글": "값"}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "x.py"}]}]},
@@ -27,7 +27,7 @@ SETTINGS = {
 
 class CcSettings(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-cc-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-cc-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.sp = os.path.join(self.tmp, "settings.json")
         self.cp = os.path.join(self.tmp, "config.local.json")
@@ -36,12 +36,12 @@ class CcSettings(unittest.TestCase):
                   mock.patch.object(P, "CONFIG_PATH", self.cp), mock.patch.object(P, "warn_once", lambda *a, **k: None),
                   mock.patch.object(CC, "_strftime", lambda fmt: "2026-09-29" if fmt == "%Y-%m-%d" else "20260929-120000"),
                   # _targets() reads claude_roots.accounts(): keep its primary and scan home in tmp (no live ~/.claude stat)
-                  mock.patch.object(sidereus("claude_roots"), "SCAN_HOME", os.path.join(self.tmp, "no-home")),
-                  mock.patch.object(sidereus("claude_roots"), "claude_home", lambda: os.path.join(self.tmp, "prim"))):
+                  mock.patch.object(chouette("claude_roots"), "SCAN_HOME", os.path.join(self.tmp, "no-home")),
+                  mock.patch.object(chouette("claude_roots"), "claude_home", lambda: os.path.join(self.tmp, "prim"))):
             p.start()
             self.addCleanup(p.stop)
-        sidereus("claude_roots").reset()
-        self.addCleanup(sidereus("claude_roots").reset)
+        chouette("claude_roots").reset()
+        self.addCleanup(chouette("claude_roots").reset)
 
     def _put(self, obj=None, text=None, mode=0o600):
         with open(self.sp, "w", encoding="utf-8", newline="") as f:   # exact bytes: no CRLF on Windows
@@ -76,7 +76,7 @@ class CcSettings(unittest.TestCase):
         for k in before:
             self.assertEqual(json.dumps(after[k], ensure_ascii=False).encode(), json.dumps(before[k], ensure_ascii=False).encode(), k)
         assert_mode(self, self.sp, 0o640)
-        self.assertFalse([f for f in os.listdir(self.tmp) if ".sidereus-tmp." in f])
+        self.assertFalse([f for f in os.listdir(self.tmp) if ".chouette-tmp." in f])
         self.assertFalse(os.path.exists(self.cp))                         # enabled toggle does not touch compact_history
 
     @unittest.skipIf(os.name == "nt", "symlinks need admin on Windows")
@@ -90,7 +90,7 @@ class CcSettings(unittest.TestCase):
         self.assertTrue(os.path.islink(self.sp))                          # link kept, target rewritten
         with open(real, encoding="utf-8") as f:
             self.assertIs(json.load(f)["autoCompactEnabled"], False)
-        self.assertFalse([f for f in os.listdir(self.tmp) if ".sidereus-tmp." in f])
+        self.assertFalse([f for f in os.listdir(self.tmp) if ".chouette-tmp." in f])
 
     def test_indent2_file_changes_one_line(self):
         self._put()
@@ -235,7 +235,7 @@ class OtelPort(CcSettings):
     """«포트» save with otel:true rewrites only the port of env.OTEL_EXPORTER_OTLP_ENDPOINT (user approval 10-01)."""
     def setUp(self):
         super().setUp()
-        p = mock.patch.dict(os.environ, {"SIDEREUS_PORT": ""})
+        p = mock.patch.dict(os.environ, {"CHOUETTE_PORT": ""})
         p.start()
         self.addCleanup(p.stop)
 
@@ -284,7 +284,7 @@ class OtelPort(CcSettings):
         self.assertEqual(self._bytes(), before)
 
 
-CR = sidereus("claude_roots")
+CR = chouette("claude_roots")
 
 
 class CcAccounts(OtelPort):

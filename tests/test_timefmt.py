@@ -1,18 +1,18 @@
-"""sidereus.timefmt: each helper matches the strftime call it replaced (fixed epochs, no real clock)."""
+"""chouette.timefmt: each helper matches the strftime call it replaced (fixed epochs, no real clock)."""
 import os
 import sys
 import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
-from _load import sidereus  # noqa: E402
+from _load import chouette  # noqa: E402
 
 T = 1790000000.75          # fractional on purpose: localtime/gmtime truncate
 
 
 class TimefmtTest(unittest.TestCase):
     def setUp(self):
-        self.tf = sidereus("timefmt")
+        self.tf = chouette("timefmt")
 
     def test_ymd_local(self):
         self.assertEqual(self.tf.ymd(T), time.strftime("%Y-%m-%d", time.localtime(T)))
@@ -41,8 +41,8 @@ class TimefmtTest(unittest.TestCase):
             self.assertEqual(self.tf.ymd(T), time.strftime("%Y-%m-%d", time.localtime(T)))
 
     def test_callers_bound(self):
-        self.assertIs(sidereus("retro")._rt_day, self.tf.ymd)
-        self.assertIs(sidereus("usage_index")._uidx_isoz, self.tf.iso_z)
+        self.assertIs(chouette("retro")._rt_day, self.tf.ymd)
+        self.assertIs(chouette("usage_index")._uidx_isoz, self.tf.iso_z)
 
 
 if __name__ == "__main__":

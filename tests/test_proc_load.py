@@ -1,4 +1,4 @@
-"""sidereus/proc_load.py: srvLoad.top from a synthetic ps snapshot — tree sums, outermost claude owner, pid-1 orphans,
+"""chouette/proc_load.py: srvLoad.top from a synthetic ps snapshot — tree sums, outermost claude owner, pid-1 orphans,
 decimal commas, garbage pcpu, argv never in the output, stale snapshot, request path serves cache only.
 
 No live processes, clock or repos: live_probe's caches are replaced, `_now`/`_proj_root` patched on proc_load and
@@ -7,11 +7,11 @@ import json
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-pl = sidereus("proc_load")
-lp = sidereus("live_probe")
-memo = sidereus("memo")
+pl = chouette("proc_load")
+lp = chouette("live_probe")
+memo = chouette("memo")
 
 NOW = 50_000.0
 ROWS = [

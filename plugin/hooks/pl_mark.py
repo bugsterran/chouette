@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook (Bash · Task|Agent|SendMessage): record the main agent's own pipeline stage for Sidereus.
+"""PreToolUse hook (Bash · Task|Agent|SendMessage): record the main agent's own pipeline stage for Chouette.
 
 A Bash description starting with `[pl:<name>/<stage>]` writes <data dir>/plmark/<session_id>.json; `[pl:-]` clears it.
 Stores only name/title/t/cwd -- never the description or command (metadata only).
@@ -14,7 +14,7 @@ import re
 import sys
 import time
 
-# Same derivation as sidereus/config.py DATA_DIR so the server reads the same folder.
+# Same derivation as chouette/config.py DATA_DIR so the server reads the same folder.
 DATA_DIR = os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp")
 MARK_DIR = os.path.join(DATA_DIR, "plmark")
 CONFIG_PATH = None   # None = same rule as pipelines_brief.py; patched in tests
@@ -26,7 +26,7 @@ JUDGE_TAG = re.compile(r"\[pl-judge:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(a|b)\]")
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 FIELD = {"Bash": "description", "Agent": "description", "Task": "description",
          "SendMessage": "summary"}
-# Same keys as sidereus/ext_store.py EXT_PLAT, plus cc; an unknown --platform does nothing.
+# Same keys as chouette/ext_store.py EXT_PLAT, plus cc; an unknown --platform does nothing.
 PLATFORMS = ("cc", "gemini", "codex", "copilot", "cursor", "cline", "windsurf", "warp", "trae", "zed", "grok",
              "deepseek", "qwen", "kimi", "mistral", "ollama", "perplexity", "huggingface", "meta", "openrouter", "pi")
 EVENT = {"BeforeTool": "PreToolUse", "AfterTool": "PostToolUse"}   # Gemini names
@@ -213,7 +213,7 @@ def session_dirs(ev, every=False):
 
 
 def _apply_off(cwd):
-    """True when Sidereus's «Apply» is off for `cwd` (same config rule as pipelines_brief.py); any problem = not off."""
+    """True when Chouette's «Apply» is off for `cwd` (same config rule as pipelines_brief.py); any problem = not off."""
     try:
         p = CONFIG_PATH or os.path.expanduser(os.environ.get("MAILBOX_CONFIG") or os.path.join(DATA_DIR, "config.local.json"))
         with open(p, encoding="utf-8") as f:

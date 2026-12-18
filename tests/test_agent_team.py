@@ -8,12 +8,12 @@ import time
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ag = sidereus("agents")
-aw = sidereus("agents_wf")
-S = sidereus("sessions_children")
+ag = chouette("agents")
+aw = chouette("agents_wf")
+S = chouette("sessions_children")
 
 SID = "ec5938f2-0000-1111-2222-333344445555"
 SECRET_D, SECRET_T = "SECRET-TASK-DESCRIPTION", "SECRET-INBOX-TEXT"
@@ -27,7 +27,7 @@ def _w(fp, obj):
 
 class AgentTeam(unittest.TestCase):
     def setUp(self):
-        self.home = tempfile.mkdtemp(prefix="sidereus-team-")
+        self.home = tempfile.mkdtemp(prefix="chouette-team-")
         self.sd = os.path.join(self.home, "projects", "-w-repo", SID)
         sub = os.path.join(self.sd, "subagents")
         for i, (st, own) in enumerate((("completed", "alpha"), ("in_progress", "beta"), ("pending", "beta"),

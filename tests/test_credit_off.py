@@ -1,9 +1,9 @@
 """Row `credit` (chip + «Spending credits») is dropped only while quota.extra.on is explicitly False."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-st = sidereus("state")
+st = chouette("state")
 
 
 def rows():

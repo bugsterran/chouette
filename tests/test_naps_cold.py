@@ -6,9 +6,9 @@ import threading
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-tl = sidereus("timeline_scan")
+tl = chouette("timeline_scan")
 
 
 class NapsCold(unittest.TestCase):

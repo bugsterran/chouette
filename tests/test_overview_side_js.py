@@ -99,19 +99,19 @@ class OverviewSide(unittest.TestCase):
 
     def test_r1_tab_click_stores_pref_reload_restores_unknown_defaults(self):
         hit = "{target: {closest: q => ({hasAttribute: k => k === 'data-ovtab', getAttribute: k => 'sec'})}}"
-        out = run(H + "SESS = " + js([sess(1)]) + "; ovClick(" + hit + "); console.log(JSON.stringify([LS['sidereus.ovTab'], OV.tab, ovHtml().match(/class=\"ovtp (\\w+)\"/)[1]]));")
+        out = run(H + "SESS = " + js([sess(1)]) + "; ovClick(" + hit + "); console.log(JSON.stringify([LS['chouette.ovTab'], OV.tab, ovHtml().match(/class=\"ovtp (\\w+)\"/)[1]]));")
         self.assertEqual(out, ["sec", "sec", "ovsecc"])
         for pref, pre, want in (("sec", "", "ovsecc"), ("map", "", "ovmapc"), ("bogus", "", "ovpipe"),
                                 ("pipe", "var FEATS = {pipeline: false};", "ovmapc")):              # reload: OV.tab null reads the pref
-            got = run(H + pre + "LS['sidereus.ovTab'] = " + js(pref) + "; SESS = " + js([sess(1)]) + "; console.log(JSON.stringify(ovHtml().match(/class=\"ovtp (\\w+)\"/)[1]));")
+            got = run(H + pre + "LS['chouette.ovTab'] = " + js(pref) + "; SESS = " + js([sess(1)]) + "; console.log(JSON.stringify(ovHtml().match(/class=\"ovtp (\\w+)\"/)[1]));")
             self.assertEqual(got, want, pref)
-        bad = run(H + "SESS = []; ovTabSet('code', false); console.log(JSON.stringify(['sidereus.ovTab' in LS, OV.tab]));")
+        bad = run(H + "SESS = []; ovTabSet('code', false); console.log(JSON.stringify(['chouette.ovTab' in LS, OV.tab]));")
         self.assertEqual(bad, [False, None])                                                  # an unknown tab is refused
 
     def test_r1_keyboard_arrows_home_end(self):
         out = run(H + "SESS = []; const got = []; const key = (k, on) => ovTabKey({key: k, preventDefault(){}, target: {closest: q => ({getAttribute: a => on})}});"
                   " key('ArrowRight', 'sec'); got.push(OV.tab); key('ArrowLeft', 'pipe'); got.push(OV.tab); key('Home', 'sec'); got.push(OV.tab);"
-                  " key('End', 'pipe'); got.push(OV.tab); key('Enter', 'map'); got.push(OV.tab); console.log(JSON.stringify([got, LS['sidereus.ovTab']]));")
+                  " key('End', 'pipe'); got.push(OV.tab); key('Enter', 'map'); got.push(OV.tab); console.log(JSON.stringify([got, LS['chouette.ovTab']]));")
         self.assertEqual(out, [["pipe", "sec", "pipe", "sec", "sec"], "sec"])              # wraps both ways; other keys do nothing
 
     def test_r1_arch_polled_whatever_tab(self):

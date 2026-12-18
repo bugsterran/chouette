@@ -1,4 +1,4 @@
-"""Deterministic tests for sidereus/saver.py switch validation and the HTTP host / repo allow-list guards.
+"""Deterministic tests for chouette/saver.py switch validation and the HTTP host / repo allow-list guards.
 
 Safety: the real ~/.claude/hooks/.saver-force.json and .saver-goal.json are never written —
 SAVER_FORCE / SAVER_GOAL are redirected to a temp dir before any call, and a module-level
@@ -11,12 +11,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 cs = load()   # only for Handler, which lives in chat_server.py itself
-cfg = sidereus("config")
-sv = sidereus("saver")
-gitm = sidereus("git_view")   # _repo_ok/_branch_ok and the sessions_rows they read live here
+cfg = chouette("config")
+sv = chouette("saver")
+gitm = chouette("git_view")   # _repo_ok/_branch_ok and the sessions_rows they read live here
 
 _REAL = [os.path.expanduser("~/.claude/hooks/.saver-force.json"),
          os.path.expanduser("~/.claude/hooks/.saver-goal.json"),
@@ -381,7 +381,7 @@ class RepoAllowListTest(unittest.TestCase):
         with mock.patch.object(gitm, "sessions_rows", lambda **k: rows):
             self.assertTrue(gitm._branch_ok(self.a))
             self.assertTrue(gitm._branch_ok(self.b))          # touched repo
-            self.assertTrue(gitm._branch_ok(gitm.CODE_DIR))   # Sidereus itself
+            self.assertTrue(gitm._branch_ok(gitm.CODE_DIR))   # Chouette itself
             self.assertFalse(gitm._branch_ok(self.out))
             # realpath("") resolves to the process cwd (= CODE_DIR); the guard must reject before that.
             for bad in ("", None, 0, b"/tmp", [self.a]):

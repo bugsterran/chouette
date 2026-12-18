@@ -6,9 +6,9 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-P = sidereus("parse_pmode")
+P = chouette("parse_pmode")
 
 
 def u(ts, mode, **kw):

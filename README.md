@@ -4,7 +4,7 @@
 
 <img src="web/icon-192.png" alt="Chouette, a baby owl in a beret" width="96" align="right">
 
-*Chouette* is French for owl, and casually for «lovely». The project was called Sidereus before 0.28.0; the package, CLI command, MCP server and plugin still use the `sidereus` name.
+*Chouette* is French for owl, and casually for «lovely». The project was called Sidereus before 0.28.0; every name is `chouette` now (package, CLI command, MCP server, plugin), and the [CHANGELOG](CHANGELOG.md) says how to move an existing install.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.9, stdlib only](https://img.shields.io/badge/python-3.9%20stdlib%20only-3776AB.svg)
@@ -21,8 +21,8 @@ I usually have several Claude Code and Codex sessions running in different termi
 The demo uses synthetic data and reads nothing from your machine.
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/sidereus && cd ~/sidereus
-python3 -m sidereus start --demo --open      # port 18799, Ctrl-C stops it. Windows: py -m sidereus
+git clone https://github.com/bugsterran/sidereus.git ~/chouette && cd ~/chouette
+python3 -m chouette start --demo --open      # port 18799, Ctrl-C stops it. Windows: py -m chouette
 ```
 
 ## Overview
@@ -82,22 +82,22 @@ This is one person's tool, published so others can fork it. The UI is in English
 ## Install
 
 ```sh
-git clone https://github.com/bugsterran/sidereus.git ~/sidereus && cd ~/sidereus
-python3 -m sidereus start --open             # http://127.0.0.1:8799. Windows: sidereus.cmd start --open
+git clone https://github.com/bugsterran/sidereus.git ~/chouette && cd ~/chouette
+python3 -m chouette start --open             # http://127.0.0.1:8799. Windows: chouette.cmd start --open
 ```
 
 Or install without a clone, using [pipx](https://pipx.pypa.io) or [uv](https://docs.astral.sh/uv/). A few features need a clone; the list is in Getting started.
 
 ```sh
 pipx install git+https://github.com/bugsterran/sidereus    # or: uv tool install git+https://github.com/bugsterran/sidereus
-sidereus start --open                                      # also: status · doctor · stop
+chouette start --open                                      # also: status · doctor · stop
 ```
 
 To connect Claude Code, install the plugin from inside Claude Code, then restart Claude Code once:
 
 ```text
 /plugin marketplace add bugsterran/sidereus
-/plugin install sidereus@sidereus
+/plugin install chouette@chouette
 ```
 
 Before you install:
@@ -125,10 +125,10 @@ The plugin registers these. For manual setup see [MCP.md](docs/MCP.md).
 
 | Tool | Returns |
 |---|---|
-| `sidereus_quota` | 5h/7d used %, tokens left, reset time, pace and one line of advice |
-| `sidereus_file_peers(path)` | Who else edited this file in the last 30 minutes, and whether they have uncommitted edits |
-| `sidereus_peers()` | Live sessions and subagents in the same repo, with state and context % |
-| `sidereus_attention()` | Sessions waiting for you |
+| `chouette_quota` | 5h/7d used %, tokens left, reset time, pace and one line of advice |
+| `chouette_file_peers(path)` | Who else edited this file in the last 30 minutes, and whether they have uncommitted edits |
+| `chouette_peers()` | Live sessions and subagents in the same repo, with state and context % |
+| `chouette_attention()` | Sessions waiting for you |
 
 Agents rarely call them unprompted, so add a line about them to your `AGENTS.md` or `CLAUDE.md`. The server itself uses no Claude tokens; each MCP call adds a few lines to the calling session's context.
 
@@ -140,13 +140,13 @@ Agents rarely call them unprompted, so add a line about them to your `AGENTS.md`
 | [GUIDE](docs/GUIDE.md) | Everyday tasks, with screenshots |
 | [CONFIG](docs/CONFIG.md) | Paths, config keys, environment variables, launchd, backups |
 | [HOOKS](docs/HOOKS.md) | Hooks; Codex, Gemini, Cursor CLI and Copilot CLI setup; the mailbox Stop hook |
-| [MCP](docs/MCP.md) | The `sidereus` MCP server |
+| [MCP](docs/MCP.md) | The `chouette` MCP server |
 | [PARALLEL-WORK](docs/PARALLEL-WORK.md) | Parallel worktrees (`claude -w <name> --tmux`) |
 | [STRUCTURE](docs/STRUCTURE.md) | Structure tab: architecture diagram and flows, size treemap, languages |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | How the server, page, hooks and mailbox fit together |
 | [EXTENDING](docs/EXTENDING.md) | Adding a CLI platform, language plug-in or pipeline |
 | [REVIEW-PIPELINES](docs/REVIEW-PIPELINES.md) | Review pipelines per CLI, with templates |
-| [sidereus-state.v1.json](docs/schema/sidereus-state.v1.json) | `GET /api/v1/state`, the stable metadata-only schema |
+| [chouette-state.v1.json](docs/schema/chouette-state.v1.json) | `GET /api/v1/state`, the stable metadata-only schema |
 
 Settings (the gear icon) hold, among other panes, **Display** (language, background tone), **Preferences** and **Features** (turn a tab and its background work off; applies on Save). Server-side values are saved in `config.local.json` and apply after a restart; every key is in [CONFIG.md](docs/CONFIG.md).
 

@@ -2,8 +2,8 @@
 """PreCompact/PostCompact hook: mark that a Claude Code session is compacting its context.
 
 PreCompact writes <data dir>/compacting/<session_id>.json = {"sid", "t"[, "trig"]}; PostCompact removes it.
-Metadata only: never custom_instructions. Sidereus shows «Compacting» while the marker is newer than the
-session's last transcript activity (sidereus/compact_marks.compacting).
+Metadata only: never custom_instructions. Chouette shows «Compacting» while the marker is newer than the
+session's last transcript activity (chouette/compact_marks.compacting).
 Fail-silent, always exits 0, prints nothing. Stdlib only, Python 3.9.
 """
 import json
@@ -12,7 +12,7 @@ import re
 import sys
 import time
 
-# Same derivation as sidereus/config.py DATA_DIR so the server reads the same folder.
+# Same derivation as chouette/config.py DATA_DIR so the server reads the same folder.
 DATA_DIR = os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp")
 MARK_DIR = os.path.join(DATA_DIR, "compacting")
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")

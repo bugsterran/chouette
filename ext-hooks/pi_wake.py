@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pi mail waiter: a child of the Sidereus pi extension that tells it when to start one «[mailbox]» turn.
+"""pi mail waiter: a child of the Chouette pi extension that tells it when to start one «[mailbox]» turn.
 
 Spawned by ext-hooks/pi-extension.ts (argv: session_id cwd; stdin/stdout pipes). hooks/mail_wait.py
 WAKE["pi"] == "extension-turn".

@@ -7,15 +7,15 @@ import subprocess
 import types
 import unittest
 
-from tests._load import sidereus, js_all, js_fn
+from tests._load import chouette, js_all, js_fn
 from tests.test_saver_quota_js import jconst
 from tests._node import node_e
 
 
 class StateCacheClear(unittest.TestCase):
     def setUp(self):
-        self.st = sidereus("state")
-        self.rp = sidereus("routes_post")
+        self.st = chouette("state")
+        self.rp = chouette("routes_post")
         self.calls = []
         self.orig = (self.st.state, self.st.time, self.rp.saver_set)
         self.st.state = lambda since, nc: self.calls.append((since, nc)) or {"n": len(self.calls)}

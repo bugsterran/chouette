@@ -3,10 +3,10 @@
 
 usage: arch_checks.py (--repo <path> | --last | --verify --last) --category security [--only <ids>] [--offline] [--dev] [--images] [--no-tests]
   --repo / --last   export HEAD's tracked files (git archive) to a temp dir, so results match the commit they are
-                    stored under; detect scanners there (sidereus/sec_checks.py), run each (300 s each, 900 s total), write
+                    stored under; detect scanners there (chouette/sec_checks.py), run each (300 s each, 900 s total), write
                     arch/<key>/<HEAD>/checks-security.json + its last pointer, and one Markdown report
                     arch/<key>/security-report-YYYYMMDD-HHMM.md (scanners, triage, delta, deps; newest 10 kept).
-                    Deps = scripts/deps_audit.py lines, only when the repo is this Sidereus checkout;
+                    Deps = scripts/deps_audit.py lines, only when the repo is this Chouette checkout;
                     --dev adds its dev tooling lines (node, Chrome, browser drivers) and writes
                     arch/deps-last.json (local Python/Node vs latest patch, read by the Harness runtime card).
                     --last = the repo of the last security checks (else of the last map run).
@@ -17,10 +17,10 @@ usage: arch_checks.py (--repo <path> | --last | --verify --last) --category secu
                     semgrep registry packs, grype DB, syft's Maven Central POM lookup for pom.xml) run by default after
                     one reachability probe; unreachable or --offline = skipped (syft runs without network).
                     No build tool (mvn, gradle) is ever run.
-                    Spring repo (sidereus/sec_spring.py): semgrep also reads templates/semgrep/spring-rules.json
+                    Spring repo (chouette/sec_spring.py): semgrep also reads templates/semgrep/spring-rules.json
                     (offline too); a Spring build osv-scanner read no dependencies for is a «not checked» row.
                     --net is accepted as a no-op (older callers).
-  --no-tests        gitleaks, semgrep and bandit read a copy without test code (sidereus/sec_testpaths.py); npm audit,
+  --no-tests        gitleaks, semgrep and bandit read a copy without test code (chouette/sec_testpaths.py); npm audit,
                     osv-scanner and trivy still read the full tree. Default = include (older callers pass no flag).
   --verify --last   validate the last checks-security.json; exit 1 if invalid, if no tool ran or an ok tool examined
                     0 files (EMPTY).
@@ -44,23 +44,23 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sidereus import arch_checks as AC  # noqa: E402  (path set just above)
-from sidereus import arch_verify as AV  # noqa: E402
-from sidereus import osv_use as OU  # noqa: E402
-from sidereus import sec_checks as SC  # noqa: E402
-from sidereus import sec_report as SR  # noqa: E402
-from sidereus import sec_runtime as SRT  # noqa: E402
-from sidereus import sec_sbom as SB  # noqa: E402
-from sidereus import sec_spring as SP  # noqa: E402
-from sidereus import sec_testpaths as TP  # noqa: E402
-from sidereus import sec_trivy as ST  # noqa: E402
-from sidereus.bus import _atomic_write  # noqa: E402
-from sidereus.gitinfo import git_argv, git_env  # noqa: E402
+from chouette import arch_checks as AC  # noqa: E402  (path set just above)
+from chouette import arch_verify as AV  # noqa: E402
+from chouette import osv_use as OU  # noqa: E402
+from chouette import sec_checks as SC  # noqa: E402
+from chouette import sec_report as SR  # noqa: E402
+from chouette import sec_runtime as SRT  # noqa: E402
+from chouette import sec_sbom as SB  # noqa: E402
+from chouette import sec_spring as SP  # noqa: E402
+from chouette import sec_testpaths as TP  # noqa: E402
+from chouette import sec_trivy as ST  # noqa: E402
+from chouette.bus import _atomic_write  # noqa: E402
+from chouette.gitinfo import git_argv, git_env  # noqa: E402
 
 
 _which = shutil.which   # tests patch this, never PATH
 HERE = os.path.dirname(os.path.abspath(__file__))
-SIDEREUS_ROOT = os.path.realpath(os.path.dirname(HERE))   # deps lines describe this checkout only
+CHOUETTE_ROOT = os.path.realpath(os.path.dirname(HERE))   # deps lines describe this checkout only
 PROBE_URL = "https://api.osv.dev/"
 
 
@@ -240,9 +240,9 @@ def _load_deps():
 
 
 def _deps(repo, dev, offline, rich=None):
-    """deps_audit lines for this Sidereus checkout, None for any other repo (its dependencies are not ours to judge).
+    """deps_audit lines for this Chouette checkout, None for any other repo (its dependencies are not ours to judge).
     rich: a list ⇒ deps_audit appends its runtime dict there."""
-    if os.path.realpath(repo) != SIDEREUS_ROOT:
+    if os.path.realpath(repo) != CHOUETTE_ROOT:
         return None
     try:
         return _load_deps().collect((["--dev"] if dev else []) + (["--offline"] if offline else []), rich=rich)
@@ -317,15 +317,15 @@ def run(repo, only=None, offline=False, dev=False, images=False, no_tests=False)
         return 1, "arch_checks: not a git repo with a commit"
     before = _git(repo, ["status", "--porcelain"])   # dirty is info only: the scan reads HEAD's tracked files
     t_all, tools, items, cache, cdx = time.time(), [], [], {}, None
-    tmp = tempfile.mkdtemp(prefix="sidereus-checks-")
+    tmp = tempfile.mkdtemp(prefix="chouette-checks-")
     # ⚠realpath: macOS /var -> /private/var, else tool paths fail rel_path against src
-    src = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-src-"))
+    src = os.path.realpath(tempfile.mkdtemp(prefix="chouette-src-"))
     code, tx = None, None
     try:
         if not _export(repo, head, src, tmp):
             return 1, "arch_checks: git archive of HEAD failed"
         if no_tests:   # export once, prune a copy: the dependency scanners keep reading src
-            code = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-code-"))
+            code = os.path.realpath(tempfile.mkdtemp(prefix="chouette-code-"))
             try:
                 tx = {"n": TP.prune_copy(src, code), "patterns": list(TP.PATTERNS)}
             except (OSError, shutil.Error):
@@ -485,9 +485,9 @@ def _record(rc, repo, commit):
         tools = j.get("tools") if isinstance(j, dict) and isinstance(j.get("tools"), list) else []
         top = (_git(repo, ["rev-parse", "--show-toplevel"]) or "").strip()
         root = os.path.realpath(top if os.path.isdir(top) else repo)
-        ev = os.environ.get("SIDEREUS_EVIDENCE") or os.path.join(
+        ev = os.environ.get("CHOUETTE_EVIDENCE") or os.path.join(
             os.environ.get("MAILBOX_DIR") or os.path.expanduser("~/.mailbox-mcp"), "evidence.jsonl")
-        fd, tsv = tempfile.mkstemp(prefix="sidereus-checks-ev-", suffix=".tsv")
+        fd, tsv = tempfile.mkstemp(prefix="chouette-checks-ev-", suffix=".tsv")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 for t in tools:

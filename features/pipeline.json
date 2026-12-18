@@ -7,6 +7,6 @@
   "routes": ["/api/pipelines", "/api/pipelines/save", "/api/pipelines/create", "/api/pipelines/delete", "/api/pipelines/projects/add", "/api/pipelines/projects/remove", "/api/pipelines/apply", "/api/pipelines/projects/dirs", "/api/pick-folder", "/api/pipelines/eval", "/api/pipelines/starter"],
   "threads": [],
   "state_keys": [],
-  "web": ["js/48-pipeline.js", "js/48b-pipeline-run.js", "js/48c-pipeline-graph.js", "js/48d-pipeline-canvas.js", "js/48e-pipeline-new.js", "js/48f-pipeline-browse.js", "js/48h-pipeline-sidereus.js", "css/43-pipeline.css"],
+  "web": ["js/48-pipeline.js", "js/48b-pipeline-run.js", "js/48c-pipeline-graph.js", "js/48d-pipeline-canvas.js", "js/48e-pipeline-new.js", "js/48f-pipeline-browse.js", "js/48h-pipeline-chouette.js", "css/43-pipeline.css"],
   "settings": []
 }

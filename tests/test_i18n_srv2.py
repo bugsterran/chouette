@@ -1,6 +1,6 @@
-"""Server text from sidereus/l*-z*.py is English with a Korean entry in I18N.ko (06-i18n-zz-srv2.js).
+"""Server text from chouette/l*-z*.py is English with a Korean entry in I18N.ko (06-i18n-zz-srv2.js).
 
-warn_once templates (+ the soft-promotion and load parts in sidereus/warn.py) and {msg, vars} replies are looked up by
+warn_once templates (+ the soft-promotion and load parts in chouette/warn.py) and {msg, vars} replies are looked up by
 TV() on the page; a missing ko entry falls back to English silently, so this test is the guard.
 Static source scan + the real dictionaries loaded in node (no live files).
 """
@@ -14,7 +14,7 @@ import unittest
 from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = sorted(f for f in glob.glob(os.path.join(ROOT, "sidereus", "*.py")) if "l" <= os.path.basename(f)[0] <= "z")
+FILES = sorted(f for f in glob.glob(os.path.join(ROOT, "chouette", "*.py")) if "l" <= os.path.basename(f)[0] <= "z")
 HANGUL = re.compile("[가-힣]")
 # Fixed parts warn.py / live_probe.py add to a warning (not a warn_once literal at a call site).
 PARTS = ("repeated {n}× in {min} min — still slow", "still slow", "load {load} at the time",

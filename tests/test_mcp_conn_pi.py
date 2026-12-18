@@ -1,5 +1,5 @@
 """pi MCP records for the «Connections» view: ext_store per-server counts from the pi extension hook events
-(sidereus/ext_store.py `_mcp_note`/`ext_mcp`) read by sidereus/mcp_conn.py `_pi`. Temp pi root, no live store writes."""
+(chouette/ext_store.py `_mcp_note`/`ext_mcp`) read by chouette/mcp_conn.py `_pi`. Temp pi root, no live store writes."""
 import json
 import os
 import shutil
@@ -8,12 +8,12 @@ import time
 import types
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-MC = sidereus("mcp_conn")
-ST = sidereus("ext_store")
-PP = sidereus("plat_pi")
+MC = chouette("mcp_conn")
+ST = chouette("ext_store")
+PP = chouette("plat_pi")
 NOW = 1_800_000_000.0
 SID = "01a1e376-e208-7556-b827-2f15b57f95f6"
 SECRET = "SECRET-PAYLOAD-never-kept"
@@ -21,7 +21,7 @@ SECRET = "SECRET-PAYLOAD-never-kept"
 
 class PiMcp(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-mcpi-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-mcpi-")
         os.makedirs(os.path.join(self.tmp, "pi"))
         with open(os.path.join(self.tmp, "pi", "mcp.json"), "w", encoding="utf-8") as f:
             json.dump({"mcpServers": {"mailbox": {"command": "x", "env": {"K": SECRET}}, "docs": {"url": "u"}}}, f)

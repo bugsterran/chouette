@@ -1,4 +1,4 @@
-"""Connections `kinds` block (sidereus/mcp_conn.py `_cc_kinds`): skills (+ slash commands), agents and hook events per session.
+"""Connections `kinds` block (chouette/mcp_conn.py `_cc_kinds`): skills (+ slash commands), agents and hook events per session.
 Every root is a temp dir and every reader is patched on its owner module (never the live ~/.claude)."""
 import json
 import os
@@ -7,18 +7,18 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_mcp_conn import CXS, NOW, S1, S2, SECRET, _iso, _w
 
 load()
-MC = sidereus("mcp_conn")
-TI = sidereus("toolidx")
-TV = sidereus("toolinv")
-CX = sidereus("ctxsrc")
-PC = sidereus("plat_codex")
-PP = sidereus("plat_pi")
-PG = sidereus("plat_gemini")
-TX = sidereus("toolinv_ext")
+MC = chouette("mcp_conn")
+TI = chouette("toolidx")
+TV = chouette("toolinv")
+CX = chouette("ctxsrc")
+PC = chouette("plat_codex")
+PP = chouette("plat_pi")
+PG = chouette("plat_gemini")
+TX = chouette("toolinv_ext")
 
 
 def _call(tid, name, inp, ts):
@@ -42,7 +42,7 @@ def _md(p, name=None):
 
 class McpConnKindsTest(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = tempfile.mkdtemp(prefix="sidereus-mck-")
+        t = self.tmp = tempfile.mkdtemp(prefix="chouette-mck-")
         self.cwd, self.other = os.path.join(t, "repo"), os.path.join(t, "other")
         cd = self.cd = os.path.join(t, "claude")
         live, dead = (os.path.join(cd, "plugins", "cache", "mk", p, "1.0.0") for p in ("browser", "dead"))
@@ -59,7 +59,7 @@ class McpConnKindsTest(unittest.TestCase):
         _md(os.path.join(cd, "commands", "ship.md"))
         _md(os.path.join(cd, "commands", "alpha.md"))                      # same name as a skill: one node
         _md(os.path.join(cd, "agents", "reviewer.md"), "reviewer")
-        _md(os.path.join(cd, "sidereus-off", "agents", "parked.md"), "parked")
+        _md(os.path.join(cd, "chouette-off", "agents", "parked.md"), "parked")
         _md(os.path.join(self.cwd, ".claude", "agents", "builder.md"), "builder")
         _md(os.path.join(self.other, ".claude", "agents", "far.md"), "far")
         _md(os.path.join(dead, "agents", "deadagent.md"), "deadagent")
@@ -453,7 +453,7 @@ class McpConnKindsTest(unittest.TestCase):
 
     def test_failure_unknown(self):
         self._pi_home()
-        tx = sidereus("toolinv_ext")
+        tx = chouette("toolinv_ext")
         saved = tx._pi
 
         def boom(projs):

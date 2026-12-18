@@ -6,13 +6,13 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_archmap_v2 import C1, v1_map, v2_map
 
-AS = sidereus("arch_schema")
-AV = sidereus("arch_verify")
-AM = sidereus("arch_map")
-R = "/tmp/sidereus-schema-repo"  # nosec B108 -- path value in an in-memory map, never touched on disk
+AS = chouette("arch_schema")
+AV = chouette("arch_verify")
+AM = chouette("arch_map")
+R = "/tmp/chouette-schema-repo"  # nosec B108 -- path value in an in-memory map, never touched on disk
 
 
 def mods(m):
@@ -61,7 +61,7 @@ class EndpointKindTest(unittest.TestCase):
 
 class LoadSurvivesTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archschema-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archschema-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         self.store = os.path.join(self.tmp, "store")

@@ -1,5 +1,5 @@
 """Harness «Guard self-check»: the runner (scripts/harness_selfcheck.py) writes 11 passing cases to --out, the loader
-(sidereus/harness_selfcheck.py) whitelists the file field by field, and harness_plat._results carries it.
+(chouette/harness_selfcheck.py) whitelists the file field by field, and harness_plat._results carries it.
 Temp files only; HEAD lookups (`_head` on both modules) are patched, so no live repo, clock or network is read."""
 import importlib.util
 import json
@@ -9,10 +9,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import ROOT, load, sidereus
+from tests._load import ROOT, load, chouette
 
 load()
-HSC, HP = sidereus("harness_selfcheck"), sidereus("harness_plat")
+HSC, HP = chouette("harness_selfcheck"), chouette("harness_plat")
 SHA = "a" * 40
 
 

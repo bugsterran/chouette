@@ -8,7 +8,7 @@ import subprocess
 import unittest
 
 from tests._i18n_js import i18n_switch
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,7 +49,7 @@ R.demoAt = tourPlan({}, all, 0).filter(p => p.demo).map(p => p.id);
 R.demoOffAt = tourPlan({pipeline: false}, all, 0).filter(p => p.demo).map(p => p.id);
 R.demo = tourPlan({}, all, 0).find(p => p.demo);
 R.demoBody = tourBody(R.demo, '');
-R.demoClone = tourBody(R.demo, '/opt/sidereus').cmds;
+R.demoClone = tourBody(R.demo, '/opt/chouette').cmds;
 R.demoOffBody = tourBody(tourPlan({pipeline: false}, all, 0).find(p => p.demo), '');
 R.nostrip = tourPlan({}, noStrip, 2).find(p => p.id === 'pl-live');
 R.nostripBody = tourBody(R.nostrip, '').h;
@@ -64,8 +64,8 @@ newEl = null; R.startMiss = tourBody({id: 'pl-start', mode: 'centre'}, '').h;
 R.missing = tourPlan({}, none, 2).map(p => p.mode);
 R.auto = {first: tourShouldAuto(false, false, ''), done: tourShouldAuto(true, false, ''), wd: tourShouldAuto(false, true, ''),
           q0: tourShouldAuto(false, false, '?tour=0'), q1: tourShouldAuto(true, true, '?tour=1')};
-R.withDir = tourPluginLines('/opt/sidereus'); R.noDir = tourPluginLines('');
-R.doneBody = tourBody({id: 'done', mode: 'centre'}, '/opt/sidereus').cmds;
+R.withDir = tourPluginLines('/opt/chouette'); R.noDir = tourPluginLines('');
+R.doneBody = tourBody({id: 'done', mode: 'centre'}, '/opt/chouette').cmds;
 R.doneH = tourBody({id: 'done', mode: 'centre'}, '').h;
 R.guideH = R.full.filter(p => p.id !== 'done').map(p => tourBody(p, '').h).join('') + R.demoBody.h;
 LANG = 'en'; R.noDirEn = tourPluginLines(''); LANG = 'ko';
@@ -109,10 +109,10 @@ R.finish = {writes: writes.slice(), tabs: tabs.slice(), hidden: root.hidden};
         self.assertEqual(self.R["demoOffAt"], ["time"])
         self.assertEqual(self.R["demo"]["mode"], "centre")
         for b in (self.R["demoBody"], self.R["demoOffBody"]):
-            self.assertEqual(b["cmds"], ["sidereus start --demo --open"])   # '' = pip install
+            self.assertEqual(b["cmds"], ["chouette start --demo --open"])   # '' = pip install
 
     def test_demo_cmd_follows_install(self):
-        self.assertEqual(self.R["demoClone"], ["cd '/opt/sidereus' && python3 -m sidereus start --demo --open"])
+        self.assertEqual(self.R["demoClone"], ["cd '/opt/chouette' && python3 -m chouette start --demo --open"])
 
     def test_no_strip_centres_pl_live_with_stepper(self):
         self.assertEqual(self.R["nostrip"]["mode"], "centre")
@@ -168,7 +168,7 @@ R.finish = {writes: writes.slice(), tabs: tabs.slice(), hidden: root.hidden};
         self.assertEqual(self.R["auto"], {"first": True, "done": False, "wd": False, "q0": False, "q1": True})
 
     def test_plugin_lines(self):
-        self.assertEqual(self.R["withDir"], ["/plugin marketplace add /opt/sidereus", "/plugin install sidereus@sidereus"])
+        self.assertEqual(self.R["withDir"], ["/plugin marketplace add /opt/chouette", "/plugin install chouette@chouette"])
         self.assertEqual(self.R["noDir"][0], "/plugin marketplace add bugsterran/sidereus")
         self.assertEqual(self.R["noDirEn"][0], "/plugin marketplace add bugsterran/sidereus")
         self.assertEqual(self.R["doneBody"], self.R["withDir"])
@@ -182,13 +182,13 @@ R.finish = {writes: writes.slice(), tabs: tabs.slice(), hidden: root.hidden};
     def test_skip_and_finish_write_flag_and_restore_tab(self):
         for k in ("skip", "finish"):
             self.assertTrue(self.R[k]["hidden"])
-        self.assertEqual(self.R["skip"]["writes"], [["sidereus.tourDone", "1"]])
+        self.assertEqual(self.R["skip"]["writes"], [["chouette.tourDone", "1"]])
         self.assertEqual(self.R["skip"]["tabs"], ["time"])
-        self.assertEqual(self.R["finish"]["writes"], [["sidereus.tourDone", "1"]] * 2)
+        self.assertEqual(self.R["finish"]["writes"], [["chouette.tourDone", "1"]] * 2)
         self.assertEqual(self.R["finish"]["tabs"], ["time", "time"])
 
     def test_done_key_passes_ui_prefs_filter(self):
-        self.assertTrue(sidereus("ui_prefs").KEY_RE.match("sidereus.tourDone"))
+        self.assertTrue(chouette("ui_prefs").KEY_RE.match("chouette.tourDone"))
 
 
 class TourI18n(unittest.TestCase):
@@ -251,7 +251,7 @@ class TourDrift(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Assembled PAGE minus the tour's own source and the dictionaries: what is left is markup + feature code.
-        cls.code = sidereus("page").PAGE.replace(SRC, "")
+        cls.code = chouette("page").PAGE.replace(SRC, "")
         for p in glob.glob(os.path.join(ROOT, "web", "js", "06-i18n-*.js")):
             with open(p, encoding="utf-8") as f:
                 cls.code = cls.code.replace(f.read(), "")

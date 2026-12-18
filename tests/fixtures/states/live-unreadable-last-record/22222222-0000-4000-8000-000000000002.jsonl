@@ -1,2 +1,2 @@
-{"cwd": "/nonexistent-sidereus/demo", "message": {"content": "", "role": "user"}, "permissionMode": "default", "sessionId": "22222222-0000-4000-8000-000000000002", "timestamp": "2025-12-31T23:58:00.000Z", "type": "user"}
-{"cwd": "/nonexistent-sidereus/demo", "message": {"content": "", "id": "msg_01", "role": "assistant"}, "sessionId": "22222222-0000-4000-8000-000000000002", "timestamp": "2025-12-31T23:58:20.000Z", "type": "assistant"}
+{"cwd": "/nonexistent-chouette/demo", "message": {"content": "", "role": "user"}, "permissionMode": "default", "sessionId": "22222222-0000-4000-8000-000000000002", "timestamp": "2025-12-31T23:58:00.000Z", "type": "user"}
+{"cwd": "/nonexistent-chouette/demo", "message": {"content": "", "id": "msg_01", "role": "assistant"}, "sessionId": "22222222-0000-4000-8000-000000000002", "timestamp": "2025-12-31T23:58:20.000Z", "type": "assistant"}

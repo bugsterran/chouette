@@ -1,13 +1,13 @@
-"""sidereus/awake.py: caffeinate hold while sessions are busy (tool/think), grace window, reaping, failure path.
+"""chouette/awake.py: caffeinate hold while sessions are busy (tool/think), grace window, reaping, failure path.
 
 No real process is spawned: subprocess.Popen, sessions(), IS_MAC and the module clock are monkeypatched.
 The loop is driven one tick at a time — the fake sleep raises a BaseException the loop does not catch.
 """
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-aw = sidereus("awake")
+aw = chouette("awake")
 
 
 class _Stop(BaseException):

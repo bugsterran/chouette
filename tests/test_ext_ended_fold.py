@@ -5,13 +5,13 @@ import tempfile
 import time as _real_time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")
-te = sidereus("timeline_ext")
-att = sidereus("attention")
-ses = sidereus("sessions")
+ext = chouette("ext")
+st = chouette("ext_store")
+te = chouette("timeline_ext")
+att = chouette("attention")
+ses = chouette("sessions")
 
 NOW = 1790000000.0
 PLATS = ("codex", "cursor", "copilot", "gemini")
@@ -222,7 +222,7 @@ class HookEndedTimeline(Base):
 
 class PresenceFolder(Base):
     def test_ended_row_does_not_hide_new_session_in_its_folder(self):
-        pr = sidereus("ext_presence")
+        pr = chouette("ext_presence")
         saved = (pr.plat_cursor.scan, pr.plat_copilot.scan)
         self.addCleanup(lambda: (setattr(pr.plat_cursor, "scan", saved[0]), setattr(pr.plat_copilot, "scan", saved[1]),
                                  pr._PRES_MEMO.clear()))

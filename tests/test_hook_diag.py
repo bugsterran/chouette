@@ -1,4 +1,4 @@
-"""Settings › Diagnostics (sidereus/hook_diag.py, hook_fields.py, GET /api/diag): hook overlaps, silent plugin hooks,
+"""Settings › Diagnostics (chouette/hook_diag.py, hook_fields.py, GET /api/diag): hook overlaps, silent plugin hooks,
 plugin versions, CLAUDE.md shadowing AGENTS.md.
 
 ⚠Every home, account dir, project and docs path points at a temp dir; scripts are fixtures and are never executed.
@@ -11,17 +11,17 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus, ROOT
+from tests._load import load, chouette, ROOT
 from tests.test_prefs import get
 
 cs = load()
-HD = sidereus("hook_diag")
-HF = sidereus("hook_fields")
-CR = sidereus("claude_roots")
-CX = sidereus("ctxsrc")
-TI = sidereus("toolinv")
-P = sidereus("prefs")
-F = sidereus("features")
+HD = chouette("hook_diag")
+HF = chouette("hook_fields")
+CR = chouette("claude_roots")
+CX = chouette("ctxsrc")
+TI = chouette("toolinv")
+P = chouette("prefs")
+F = chouette("features")
 FIX = os.path.join(ROOT, "tests", "fixtures", "hookdiag", "scripts")
 SENT = "SENTINEL_SCRIPT_BODY"
 DOC = "| Script | Event |\n|---|---|\n| `mailbox_stop.py` | `Stop` |\n| `pl_mark.py` | `PreToolUse` |\n"
@@ -39,7 +39,7 @@ def _hk(ev, cmd, matcher=""):
 
 class HookDiag(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-hd-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-hd-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         t = self.tmp
         self.prim, self.home, self.sh = os.path.join(t, "prim"), os.path.join(t, "home"), os.path.join(t, "sidhooks")
@@ -85,12 +85,12 @@ class HookDiag(unittest.TestCase):
 
     def test_R1_overlap_per_event(self):
         out = self._diag()
-        self.assertEqual(out["sidereus"], {"Stop": ["mailbox_stop.py"]})
+        self.assertEqual(out["chouette"], {"Stop": ["mailbox_stop.py"]})
         ov = {(o["src"], o["cmd"]) for o in out["overlaps"]}
         self.assertEqual(ov, {("plugin", "msg_only.mjs"), ("project", "guard.sh")})   # wrapper shows the inner script
         pl = [o for o in out["overlaps"] if o["src"] == "plugin"][0]
         self.assertEqual((pl["event"], pl["name"], pl["matcher"]), ("Stop", "omx", ""))
-        self.assertFalse(any(o["event"] != "Stop" for o in out["overlaps"]))   # only events a Sidereus hook handles
+        self.assertFalse(any(o["event"] != "Stop" for o in out["overlaps"]))   # only events a Chouette hook handles
 
     def test_R2_shadow_path(self):
         _w(os.path.join(self.proj, "AGENTS.md"), "rules\n")

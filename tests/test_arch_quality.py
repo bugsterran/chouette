@@ -9,10 +9,10 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-AV = sidereus("arch_verify")
-AQ = sidereus("arch_quality")
+AV = chouette("arch_verify")
+AQ = chouette("arch_quality")
 C = "c" * 40
 
 
@@ -88,7 +88,7 @@ class LabelTargetTest(unittest.TestCase):
         self.assertEqual(checks(AQ.check(m, []), "fail"), ["label-target"])
 
     def test_source_has_no_hangul(self):
-        with open(os.path.join(ROOT, "sidereus", "arch_quality.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "chouette", "arch_quality.py"), encoding="utf-8") as f:
             self.assertFalse(any("\uac00" <= c <= "\ud7a3" for c in f.read()))
 
     def test_under_floor_passes(self):
@@ -135,7 +135,7 @@ class WarnTest(unittest.TestCase):
 
 class MainTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archq-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archq-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         files = {"a/x.py": ["def go():", "    return main_db()"], "db/y.py": ["def main_db():", "    pass"]}

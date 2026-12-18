@@ -6,9 +6,9 @@ import tempfile
 import unittest
 
 from tests._fs import rmtree_force
-from tests._load import sidereus
+from tests._load import chouette
 
-gv = sidereus("git_view")
+gv = chouette("git_view")
 # ⚠'*' is invalid in Windows file names; '[ab]' is still a glob that must be taken literally.
 GLOB = "x*" if os.name == "posix" else "x[ab]"
 

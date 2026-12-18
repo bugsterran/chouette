@@ -6,12 +6,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-AM = sidereus("arch_map")
-AR = sidereus("arch_track")
-AV = sidereus("arch_verify")
-PL = sidereus("pl_reqs")
+AM = chouette("arch_map")
+AR = chouette("arch_track")
+AV = chouette("arch_verify")
+PL = chouette("pl_reqs")
 C1 = "b" * 40
 SID = "7abc9110-0000-4000-8000-000000000001"
 NOW = 1792637980.0
@@ -23,15 +23,15 @@ TITLES = ["읽기 계획", "모듈 그리기", "흐름 그리기", "검증", "�
 
 class ReqTargetTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archreq-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archreq-"))
         self.cwd, self.target = os.path.join(self.tmp, "origin"), os.path.join(self.tmp, "newrepo")
-        self.home = os.path.join(self.tmp, "sidereus")
+        self.home = os.path.join(self.tmp, "chouette")
         for d in (self.cwd, self.target, self.home):
             os.makedirs(d)
         self.store = os.path.join(self.tmp, "store")
         self.mem = [{"id": "m1", "repo": self.target, "pipeline": "arch-map", "sid": SID, "to": "orch", "mid": "m1",
                      "at": REQ_AT}]
-        self.p = [mock.patch.object(AR, "ARCH_DIR", self.store), mock.patch.object(AM, "SIDEREUS_ROOT", self.home),
+        self.p = [mock.patch.object(AR, "ARCH_DIR", self.store), mock.patch.object(AM, "CHOUETTE_ROOT", self.home),
                   mock.patch.object(AR, "_titles", lambda: list(TITLES)), mock.patch.object(AR, "_RUN_SEEN", {}),
                   mock.patch.object(PL, "PLREQ_PATH", None), mock.patch.object(PL, "PLSTOP_DIR", None),
                   mock.patch.object(PL, "_MEM", self.mem), mock.patch.object(PL, "_now", lambda: NOW)]

@@ -1,4 +1,4 @@
-"""sidereus/pl_reqs.py: run requests / stop markers (R1-R3). Tmp files, fixed clock."""
+"""chouette/pl_reqs.py: run requests / stop markers (R1-R3). Tmp files, fixed clock."""
 import importlib.util
 import json
 import os
@@ -7,11 +7,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-PQ = sidereus("pl_reqs")
-AM = sidereus("arch_map")
-AR = sidereus("arch_track")
+PQ = chouette("pl_reqs")
+AM = chouette("arch_map")
+AR = chouette("arch_track")
 SID = "0a1b2c3d-0000"
 NOW = 1_000_000.0
 REPO = "/tmp/repo"  # nosec B108 -- fake path, never touched

@@ -1,4 +1,4 @@
-"""Persisted 5-min OTel bySrc buckets (sidereus/otel.py `_otel_src*`).
+"""Persisted 5-min OTel bySrc buckets (chouette/otel.py `_otel_src*`).
 
 The file path is swapped to a temp dir and module state is swapped per test — no live file, clock or network.
 """
@@ -10,7 +10,7 @@ import unittest
 
 from tests import _load
 
-o = _load.sidereus("otel")
+o = _load.chouette("otel")
 
 T0 = 1_800_000_000 // 3600 * 3600      # an on-the-hour epoch
 

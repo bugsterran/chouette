@@ -1,5 +1,5 @@
-// Sidereus extension for pi (https://pi.dev): forwards session/tool events to the Sidereus hook scripts.
-// Installed by Settings › "Diagnostics" › "Connect" (sidereus/hook_connect_pi.py renders the three placeholders below).
+// Chouette extension for pi (https://pi.dev): forwards session/tool events to the Chouette hook scripts.
+// Installed by Settings › "Diagnostics" › "Connect" (chouette/hook_connect_pi.py renders the three placeholders below).
 // ⚠Metadata only: payloads carry session id, cwd, event, tool name and the extension rev (a child adds token counts
 //   and model); only the bash command goes to pl_mark/pl_flow.
 //   Prompt text and tool results are never sent.
@@ -11,21 +11,21 @@ import * as path from "node:path";
 
 const PY: string = "<PYTHON>";
 const CODE: string = "<MAILBOX_CODE_DIR>";
-// Extension rev (sha256[:12] of the template, rendered by hook_connect_pi): Sidereus compares it to flag an old copy.
-const REV: string = "<SIDEREUS_REV>";
+// Extension rev (sha256[:12] of the template, rendered by hook_connect_pi): Chouette compares it to flag an old copy.
+const REV: string = "<CHOUETTE_REV>";
 const REV_RE = /^[0-9a-f]{12}$/;
 const TIMEOUT_MS = 5000;
 const OUT_MAX = 64 * 1024;
 // Runaway cap: wakes in a row without a typed prompt (same env and default as the Codex wake).
 const WAKE_MAX = (() => {
-  const n = Number.parseInt(String(process.env.SIDEREUS_MAIL_WAIT_MAX ?? ""), 10);
+  const n = Number.parseInt(String(process.env.CHOUETTE_MAIL_WAIT_MAX ?? ""), 10);
   return Number.isFinite(n) ? Math.min(1e6, Math.max(0, n)) : 20;
 })();
 // hooks/mail_wait.STALE_S (15 s) + 1 s: a waiter lock left by a kill that skipped cleanup has gone stale by then.
 const REARM_MS = 16000;
 // Subagent child: a `pi -p` spawned by a parent pi's subagent tool inherits these (set only around that tool call).
-const PARENT0: string = String(process.env.SIDEREUS_PARENT_SID ?? "");
-const CHILD: boolean = process.env.SIDEREUS_PARENT_PLAT === "pi" && !!PARENT0;
+const PARENT0: string = String(process.env.CHOUETTE_PARENT_SID ?? "");
+const CHILD: boolean = process.env.CHOUETTE_PARENT_PLAT === "pi" && !!PARENT0;
 const NAME_RE = /^[\w.-]{1,64}$/;
 const PROMPT_RE = /^prompt-([\w.-]{1,64})\.md$/;
 
@@ -39,7 +39,7 @@ function childAgent(): string {
       if (m) return m[1];
     }
   } catch (_e) { /* fall through */ }
-  const s = String(process.env.SIDEREUS_CHILD_AGENT ?? "").replace(/[^\w.-]+/g, "_").slice(0, 64);
+  const s = String(process.env.CHOUETTE_CHILD_AGENT ?? "").replace(/[^\w.-]+/g, "_").slice(0, 64);
   return NAME_RE.test(s) ? s : "";
 }
 const AGENT: string = CHILD ? childAgent() : "";
@@ -48,7 +48,7 @@ const AGENT: string = CHILD ? childAgent() : "";
 //   session its own parent.
 function hookEnv(): any {
   const e: any = Object.assign({}, process.env);
-  if (PARENT0) e.SIDEREUS_PARENT_SID = PARENT0; else delete e.SIDEREUS_PARENT_SID;
+  if (PARENT0) e.CHOUETTE_PARENT_SID = PARENT0; else delete e.CHOUETTE_PARENT_SID;
   return e;
 }
 
@@ -125,7 +125,7 @@ export default function (pi: any) {
   // Subagent window: env the subagent tool's spawned `pi -p` inherits; saved values come back when the last call ends.
   const subCalls = new Set<string>();
   let saved: any = null;
-  const ENV_KEYS = ["SIDEREUS_PARENT_SID", "SIDEREUS_PARENT_PLAT", "SIDEREUS_CHILD_AGENT"];
+  const ENV_KEYS = ["CHOUETTE_PARENT_SID", "CHOUETTE_PARENT_PLAT", "CHOUETTE_CHILD_AGENT"];
   const openSub = (id: string, ctx: any, input: any) => {
     // ⚠A parented pi is never a top-level row, so children pointing at it would vanish: keep the outer parent.
     if (PARENT0 || process.env.CLAUDE_CODE_SESSION_ID) return;
@@ -137,10 +137,10 @@ export default function (pi: any) {
       for (const k of ENV_KEYS) saved[k] = process.env[k];
     }
     subCalls.add(id);
-    process.env.SIDEREUS_PARENT_SID = sid;
-    process.env.SIDEREUS_PARENT_PLAT = "pi";
+    process.env.CHOUETTE_PARENT_SID = sid;
+    process.env.CHOUETTE_PARENT_PLAT = "pi";
     const name = agentOf(input);
-    if (name) process.env.SIDEREUS_CHILD_AGENT = name; else delete process.env.SIDEREUS_CHILD_AGENT;
+    if (name) process.env.CHOUETTE_CHILD_AGENT = name; else delete process.env.CHOUETTE_CHILD_AGENT;
   };
   const closeSub = (id: string) => {
     if (!subCalls.delete(id) || subCalls.size || !saved) return;
@@ -266,7 +266,7 @@ export default function (pi: any) {
     const text = [invite, brief].filter((x) => x).join("\n\n");
     const sections = event?.systemPromptOptions?.sections;
     // ⚠A prompt section, not a persisted message or a systemPrompt replace: pi patches only changed sections.
-    if (text && sections && typeof sections === "object") sections.sidereus = text;
+    if (text && sections && typeof sections === "object") sections.chouette = text;
   });
 
   on("tool_call", async (event, ctx) => {
@@ -282,7 +282,7 @@ export default function (pi: any) {
     let h: any = null;
     try { h = JSON.parse(out.trim() || "{}")?.hookSpecificOutput; } catch (_e) { h = null; }
     if (h && h.permissionDecision === "deny") {
-      return { block: true, reason: String(h.permissionDecisionReason || "Denied by the Sidereus pipeline flow") };
+      return { block: true, reason: String(h.permissionDecisionReason || "Denied by the Chouette pipeline flow") };
     }
     return undefined;
   });

@@ -3,10 +3,10 @@ import threading
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-g = sidereus("git_wt")
-git = sidereus("git")   # owner of _branch_cache
+g = chouette("git_wt")
+git = chouette("git")   # owner of _branch_cache
 
 MAIN = "/repo/app"
 WT = "/repo/app/.claude/worktrees/fix-x"
@@ -17,7 +17,7 @@ START, MID = 10_000, 3_000
 class WtTokens(unittest.TestCase):
     def rows(self):
         return [{"sid": "s-main", "cwd": MAIN + "/web", "wt": {"root": MAIN}},
-                {"sid": "s-wt", "cwd": WT + "/sidereus", "wt": {"root": "/private" + WT}},   # /private realpath form
+                {"sid": "s-wt", "cwd": WT + "/chouette", "wt": {"root": "/private" + WT}},   # /private realpath form
                 {"sid": "s-out", "cwd": "/elsewhere"}]
 
     def test_longest_prefix_and_subagents_to_parent(self):
@@ -68,7 +68,7 @@ class WtSort(unittest.TestCase):
     def test_list_only_attention_and_nested_worktree(self):
         wts = [{"path": MAIN, "main": True}, {"path": WT}]
         sess = [{"sid": "m", "cwd": MAIN, "state": "done"},
-                {"sid": "w", "cwd": WT + "/sidereus", "wt": {"root": "/private" + WT}, "state": "done"}]
+                {"sid": "w", "cwd": WT + "/chouette", "wt": {"root": "/private" + WT}, "state": "done"}]
         # list-only kinds never rank; a real signal on the nested worktree's session lifts that card, not the main one
         self.assertEqual(g.wt_order(wts, {}, sess, [{"sid": "w", "score": 50, "sigs": [{"k": "gone"}]}], now=NOW), [MAIN, WT])
         self.assertEqual(g.wt_order(wts, {}, sess, [{"sid": "w", "score": 50, "sigs": [{"k": "fail"}]}], now=NOW), [WT, MAIN])
@@ -100,8 +100,8 @@ class WtRowsSource(unittest.TestCase):
            {"path": WT, "branch": "fix-x", "head": "b2"}]          # paths do not exist -> no git calls
 
     def setUp(self):
-        s = sidereus("sessions")
-        q = sidereus("quota")
+        s = chouette("sessions")
+        q = chouette("quota")
         self.saved = [(g, k, getattr(g, k)) for k in ("quota_who", "_wt_fold")]
         self.saved += [(q, "quota", q.quota), (s, "sessions", s.sessions)]
         self.snap0 = dict(s._SNAP)
@@ -124,7 +124,7 @@ class WtRowsSource(unittest.TestCase):
     def tearDown(self):
         for mod, k, v in self.saved:
             setattr(mod, k, v)
-        sidereus("sessions")._SNAP.update(self.snap0)
+        chouette("sessions")._SNAP.update(self.snap0)
         g._WT_THR[:] = self.thr
         with g._usage_lock:
             g._usage["byc"] = self.byc
@@ -135,14 +135,14 @@ class WtRowsSource(unittest.TestCase):
         return g.wt_signals(self.WTS, [], [], now=START + 100, **kw)
 
     def test_fresh_snapshot_served_without_sessions_call(self):
-        sidereus("sessions")._SNAP.update({"at": time.time() - 30, "rows": self.ROWS})
+        chouette("sessions")._SNAP.update({"at": time.time() - 30, "rows": self.ROWS})
         out = self.sig()
         self.assertEqual(self.calls, [])
         self.assertEqual(out, self.sig(rows=self.ROWS))            # same dict as the explicit-rows path
         self.assertEqual(out["wtSig"][WT]["cyc"], 10)
 
     def test_no_or_stale_snapshot_refreshes_in_background(self):
-        s = sidereus("sessions")
+        s = chouette("sessions")
         for at in (0, time.time() - g.WT_SNAP_S - 5):
             s._SNAP.update({"at": at, "rows": []})
             self.calls.clear()
@@ -151,7 +151,7 @@ class WtRowsSource(unittest.TestCase):
             self.assertEqual(out, self.sig(rows=self.ROWS))
 
     def test_snapshot_helper_age(self):
-        s = sidereus("sessions")
+        s = chouette("sessions")
         s._SNAP.update({"at": time.time() - 10, "rows": ["r"]})
         self.assertEqual(s.sessions_snapshot(60), ["r"])
         self.assertIsNone(s.sessions_snapshot(5))

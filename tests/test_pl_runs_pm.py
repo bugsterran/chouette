@@ -2,11 +2,11 @@
 Pure data; pl_model / pmode_spans and the row helpers are stubbed — no live files, clock or network."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-R = sidereus("pl_runs")
-S = sidereus("sessions_children")
-LP = sidereus("live_probe")
+R = chouette("pl_runs")
+S = chouette("sessions_children")
+LP = chouette("live_probe")
 M = LP._NO_PROMPT_MODES
 
 

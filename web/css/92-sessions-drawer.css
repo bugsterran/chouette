@@ -47,7 +47,7 @@ html[data-ui=next][data-ui] body:not(.sespin) .wrap > .lside > #sess{max-height:
 html[data-ui=next][data-ui] body:not(.sespin) .wrap > .lside{overflow-y:auto}
 html[data-ui=next][data-ui] body:not(.sespin) .wrap > .lside > h2.sesh{position:sticky;top:-11px;z-index:3;background:inherit}   /* keeps «Pin»/× in reach; -11px = aside padding */
 html[data-ui=next][data-ui] body:not(.sespin) .wrap > .lside > .srec{flex:0 0 auto}
-/* «Token widgets on the right» (sidereus.wkside) applies only to the pinned column */
+/* «Token widgets on the right» (chouette.wkside) applies only to the pinned column */
 html[data-ui=next] body:not(.sespin) .lside > .wku{display:none}
 /* Size grips (41 sesdrRzWire): #sesrz overlays the open drawer (--sesdr-ch = measured height); bars show on hover/focus only, like .relhg (76). */
 #sesrz{display:none}

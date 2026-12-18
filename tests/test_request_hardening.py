@@ -4,12 +4,12 @@ import unittest
 from http.server import ThreadingHTTPServer
 
 from tests._fs import assert_mode
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_guard_close import _exchange
 
 cs = load()
 PORT = cs.PORT
-RG = sidereus("routes_get")
+RG = chouette("routes_get")
 
 
 class RequestHardeningTest(unittest.TestCase):
@@ -82,8 +82,8 @@ class RequestHardeningTest(unittest.TestCase):
     def test_atomic_write_private(self):
         import os
         import tempfile
-        bus = sidereus("bus")
-        d = tempfile.mkdtemp(prefix="sidereus-test-")
+        bus = chouette("bus")
+        d = tempfile.mkdtemp(prefix="chouette-test-")
         for i, kw in enumerate(({}, {"tmp": os.path.join(d, "t.tmp")})):
             p = os.path.join(d, "f%d.json" % i)
             bus._atomic_write(p, b"{}", **kw)

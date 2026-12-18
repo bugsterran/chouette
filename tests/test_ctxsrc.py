@@ -1,4 +1,4 @@
-"""«컨텍스트 출처» (sidereus/ctxsrc.py): discovery, estimates, counts, validation, no content leakage.
+"""«컨텍스트 출처» (chouette/ctxsrc.py): discovery, estimates, counts, validation, no content leakage.
 Fixtures live in a temp dir; ctxsrc's path/lookup attributes are patched (never the live ~/.claude)."""
 import json
 import os
@@ -6,16 +6,16 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-cx = sidereus("ctxsrc")
+cx = chouette("ctxsrc")
 SECRET = "SECRET-BODY-TEXT-do-not-leak"
 
 
 class CtxSrcTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-ctx-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-ctx-"))
         t = self.tmp
         self.home = os.path.join(t, "home", ".claude")
         self.repo = os.path.join(t, "work", "repo")

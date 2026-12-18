@@ -169,11 +169,11 @@ PlRunsRepo.test_proj_from_repo = _repo_row
 
 
 class HarnessFlowRepo(unittest.TestCase):
-    """sidereus/harness_flow._disk_runs files a builtin run under `repo`, like the pl_runs row."""
+    """chouette/harness_flow._disk_runs files a builtin run under `repo`, like the pl_runs row."""
 
     def setUp(self):
-        from tests._load import sidereus
-        self.HF = sidereus("harness_flow")
+        from tests._load import chouette
+        self.HF = chouette("harness_flow")
         self.tmp = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         self.code, self.target = os.path.join(self.tmp, "code"), os.path.join(self.tmp, "admin")

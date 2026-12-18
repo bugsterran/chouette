@@ -8,8 +8,8 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-from sidereus import parse as P
-from sidereus import perm_marks as LP
+from chouette import parse as P
+from chouette import perm_marks as LP
 
 SID = "0123abcd-0000-4000-8000-0123456789ab"
 T0 = 1_800_000_000          # tool_use time

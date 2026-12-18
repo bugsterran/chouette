@@ -7,14 +7,14 @@ import subprocess
 import tempfile
 import unittest
 
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests.test_saver_quota_js import i18n
 from tests._node import node_e
 
-q = sidereus("quota")
-ql = sidereus("quota_local")
-h = sidereus("burn_hist")
-b = sidereus("burn")
+q = chouette("quota")
+ql = chouette("quota_local")
+h = chouette("burn_hist")
+b = chouette("burn")
 
 W = 5 * 3600.0
 NOW = 1_800_000_000.0

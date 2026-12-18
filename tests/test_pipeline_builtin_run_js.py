@@ -1,4 +1,4 @@
-"""Builtin pipeline runs (48 plKnown/plHomes/plAway/plLiveProjs): a Sidereus builtin (security-fix) lands on its run's
+"""Builtin pipeline runs (48 plKnown/plHomes/plAway/plLiveProjs): a Chouette builtin (security-fix) lands on its run's
 recorded proj, not as an orphan; non-builtin names keep the owner rule. Pure functions under node with stubs; no live files."""
 import json
 import shutil

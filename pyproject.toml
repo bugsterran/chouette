@@ -3,7 +3,7 @@
 requires = ["setuptools>=40.8", "wheel"]
 build-backend = "setuptools.build_meta"
 
-# Read by sidereus/sec_checks.py (bandit -c pyproject.toml). Only families that are intentional project-wide are skipped.
+# Read by chouette/sec_checks.py (bandit -c pyproject.toml). Only families that are intentional project-wide are skipped.
 [tool.bandit]
 # tests/ is not shipped: asserts, fake tokens and bare `git`/`node` argv are the fixtures, not defects
 exclude_dirs = ["tests"]

@@ -80,7 +80,7 @@ class PlViewMove(unittest.TestCase):
         self.assertEqual(_segs(h, "tlv"), [("tools", "Tools"), ("conn", "Session tools")])
 
     def test_r1_pl_set_view_on_tab_repaints(self):
-        r = _js("PLVIEW = 'harness'; plSetView('pipe'); const a = [PLVIEW, LS['sidereus.plview'], CLR, RESTORE, DRAWN.slice(), MV.slice()];"
+        r = _js("PLVIEW = 'harness'; plSetView('pipe'); const a = [PLVIEW, LS['chouette.plview'], CLR, RESTORE, DRAWN.slice(), MV.slice()];"
                 " plSetView('harness'); console.log(JSON.stringify([a, PLVIEW, SAVE, DRAWN, MV]))")
         a, view, save, drawn, mv = r
         self.assertEqual(a, ["pipe", "pipe", 1, 1, ["pipe"], []])   # leaving Harness clears the incident once
@@ -88,13 +88,13 @@ class PlViewMove(unittest.TestCase):
         self.assertEqual(_js("plSetView('tools'); console.log(JSON.stringify(PLVIEW))"), "pipe")   # old sub-view keys are no longer Pipelines views
 
     def test_r1_tl_set_view_on_tab_repaints(self):
-        r = _js("mainView = 'tools'; tlSetView('conn'); const a = [TLVIEW, LS['sidereus.tlview'], DRAWN.slice(), MV.slice()];"
+        r = _js("mainView = 'tools'; tlSetView('conn'); const a = [TLVIEW, LS['chouette.tlview'], DRAWN.slice(), MV.slice()];"
                 " tlSetView('tools'); console.log(JSON.stringify([a, TLVIEW, DRAWN, MV, TB.map(x => x[0])]))")
         self.assertEqual(r, [["conn", "conn", ["conn"], []], "tools", ["conn", "tools"], [], ["tools", "tools"]])
         self.assertEqual(_js("mainView = 'tools'; tlSetView('junk'); console.log(JSON.stringify(TLVIEW))"), "tools")
 
     def test_r1_tl_set_view_off_tab_opens_tools(self):
-        r = _js("mainView = 'pipe'; tlSetView('conn'); console.log(JSON.stringify([MV, mainView, TLVIEW, LS['sidereus.tlview'], DRAWN]))")
+        r = _js("mainView = 'pipe'; tlSetView('conn'); console.log(JSON.stringify([MV, mainView, TLVIEW, LS['chouette.tlview'], DRAWN]))")
         self.assertEqual(r, [["tools"], "tools", "conn", "conn", []])   # off the tab: open it, no repaint of the old tab
 
     def test_r1_paint_routes_by_tab(self):
@@ -131,10 +131,10 @@ class PlViewMove(unittest.TestCase):
         return _js("console.log(JSON.stringify([PLVIEW, LS]))", pre=pre)
 
     def test_r4_plview_init_rewrites_moved_views(self):
-        self.assertEqual(self._init({"sidereus.plview": "conn"}), ["pipe", {"sidereus.plview": "pipe"}])
-        self.assertEqual(self._init({"sidereus.plview": "tools"}), ["pipe", {"sidereus.plview": "pipe"}])
-        self.assertEqual(self._init({"sidereus.plview": "harness"}), ["harness", {}])
-        self.assertEqual(self._init({"sidereus.plview": "junk"}), ["pipe", {}])
+        self.assertEqual(self._init({"chouette.plview": "conn"}), ["pipe", {"chouette.plview": "pipe"}])
+        self.assertEqual(self._init({"chouette.plview": "tools"}), ["pipe", {"chouette.plview": "pipe"}])
+        self.assertEqual(self._init({"chouette.plview": "harness"}), ["harness", {}])
+        self.assertEqual(self._init({"chouette.plview": "junk"}), ["pipe", {}])
         self.assertEqual(self._init({}), ["pipe", {}])
 
     def _tlinit(self, moved, stored):
@@ -144,17 +144,17 @@ class PlViewMove(unittest.TestCase):
         return _js("console.log(JSON.stringify([TLVIEW, LS]))", pre=pre)
 
     def test_r4_tlview_init(self):
-        self.assertEqual(self._tlinit("conn", {"sidereus.tlview": "tools"}), ["conn", {"sidereus.tlview": "conn"}])
-        self.assertEqual(self._tlinit("tools", {}), ["tools", {"sidereus.tlview": "tools"}])
-        self.assertEqual(self._tlinit("", {"sidereus.tlview": "conn"}), ["conn", {}])
-        self.assertEqual(self._tlinit("", {"sidereus.tlview": "junk"}), ["tools", {}])
+        self.assertEqual(self._tlinit("conn", {"chouette.tlview": "tools"}), ["conn", {"chouette.tlview": "conn"}])
+        self.assertEqual(self._tlinit("tools", {}), ["tools", {"chouette.tlview": "tools"}])
+        self.assertEqual(self._tlinit("", {"chouette.tlview": "conn"}), ["conn", {}])
+        self.assertEqual(self._tlinit("", {"chouette.tlview": "junk"}), ["tools", {}])
         self.assertEqual(self._tlinit("", {}), ["tools", {}])
 
     def test_r2_token_tab_has_no_sub_views(self):
         tk = _read("46-tokens-tab.js")
         for gone in ("TKVIEW", "tkViewSeg", "data-tv", "paintTools", "paintMcpConn"):
             self.assertNotIn(gone, tk)
-        self.assertIn("if(lsGet('sidereus.tkview', null) !== null) lsDel('sidereus.tkview');", tk)
+        self.assertIn("if(lsGet('chouette.tkview', null) !== null) lsDel('chouette.tkview');", tk)
 
     def test_r4_load_order(self):
         names = sorted(os.listdir(_JS))
@@ -162,8 +162,8 @@ class PlViewMove(unittest.TestCase):
         self.assertLess(names.index("05-i18n.js"), names.index("47a-tools-tab.js"))
         self.assertLess(names.index("47a-tools-tab.js"), names.index("47k-mcpconn.js"))
         # ⚠47a reads mvToolsMoved (set in 05), not the stored key 46 deletes, so 46 running first is safe.
-        self.assertNotIn("sidereus.tkview", _PL)
-        self.assertNotIn("sidereus.tkview", _TL)
+        self.assertNotIn("chouette.tkview", _PL)
+        self.assertNotIn("chouette.tkview", _TL)
 
     def test_r5_no_token_view_jumps_left(self):
         for name in sorted(os.listdir(_JS)):
@@ -171,7 +171,7 @@ class PlViewMove(unittest.TestCase):
                 s = _read(name)
                 self.assertNotIn("TKVIEW", s, name)
                 if name != "46-tokens-tab.js":
-                    self.assertNotIn("sidereus.tkview", s.replace("UIS['sidereus.tkview']", ""), name)
+                    self.assertNotIn("chouette.tkview", s.replace("UIS['chouette.tkview']", ""), name)
 
 
 if __name__ == "__main__":

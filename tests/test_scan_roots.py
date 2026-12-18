@@ -6,18 +6,18 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
 T0 = 1_900_000_000   # fixed epoch: the scanners get `now` passed in, file mtimes are set with os.utime
 
-ui = sidereus("usage_index")
-ti = sidereus("toolidx")
-cl = sidereus("commit_link")
-fs = sidereus("failures_scan")
-gv = sidereus("git_rail")
-fo = sidereus("file_owner")
-st = sidereus("structure_tree")
-cr = sidereus("claude_roots")
+ui = chouette("usage_index")
+ti = chouette("toolidx")
+cl = chouette("commit_link")
+fs = chouette("failures_scan")
+gv = chouette("git_rail")
+fo = chouette("file_owner")
+st = chouette("structure_tree")
+cr = chouette("claude_roots")
 
 
 def _touch(*parts):
@@ -30,7 +30,7 @@ def _touch(*parts):
 
 class ScanRootsTest(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-scanroots-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-scanroots-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.prim = os.path.join(self.tmp, "a", "projects")
         self.extra = os.path.join(self.tmp, "b", "projects")
@@ -89,7 +89,7 @@ class ScanRootsTest(unittest.TestCase):
 
     def test_structure_refuses_shared_history_profile(self):
         # a profile whose projects/ is shared is not a scan root but is still an account: its config dir is refused
-        alt = tempfile.mkdtemp(prefix="sidereus-scanroots-alt-")
+        alt = tempfile.mkdtemp(prefix="chouette-scanroots-alt-")
         self.addCleanup(shutil.rmtree, alt, True)
         self._patch(cr, "roots", lambda: [])
         self._patch(cr, "accounts", lambda: [{"dir": alt, "label": "alt", "primary": False}])
@@ -99,7 +99,7 @@ class ScanRootsTest(unittest.TestCase):
 
 class SingleRootTest(unittest.TestCase):
     def test_single_root_is_unchanged(self):
-        home = tempfile.mkdtemp(prefix="sidereus-scanroots-home-")
+        home = tempfile.mkdtemp(prefix="chouette-scanroots-home-")
         self.addCleanup(shutil.rmtree, home, True)
         prim = os.path.join(home, ".claude")
         os.makedirs(os.path.join(prim, "projects"))

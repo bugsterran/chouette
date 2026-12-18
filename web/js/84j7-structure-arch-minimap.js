@@ -4,7 +4,7 @@
 // ⚠Only auto-scroll: first sight of a map identity (overview at 0,0) in archMmFirst; a drill-down click keeps the clicked node where it was (archMmAt), never centres.
 const ARCH_MM = { k: '', svg: null, raf: 0, seen: {}, pos: {}, at: null, pad: {} };   // pos: view key -> last .archmap [scrollTop, scrollLeft] · at: clicked node anchor · pad: view key -> .archdg [top, bottom] spacer
 // Pref: on unless stored '0' (missing key or a throwing store = on).
-function archMmOn(){ try{ return lsGet('sidereus.archmm', '1') !== '0'; }catch(e){ return true; } }
+function archMmOn(){ try{ return lsGet('chouette.archmm', '1') !== '0'; }catch(e){ return true; } }
 // Pure: slot + icon chip (label in title/aria-label); the clone is attached by archMmSync.
 function archMmHtml(on){
   const l = esc(T(on ? 'Hide minimap' : 'Show minimap'));
@@ -188,7 +188,7 @@ document.addEventListener('pointerdown', ev => {
 document.addEventListener('click', ev => {
   const t = ev.target && ev.target.closest ? ev.target : null, b = t && t.closest('.archtab [data-armm]');
   if(!b) return;
-  lsSet('sidereus.archmm', archMmOn() ? '0' : '1');
+  lsSet('chouette.archmm', archMmOn() ? '0' : '1');
   const hadF = document.activeElement === b, f = document.getElementById ? document.getElementById('feed') : null;   // ⚠the repaint drops focus to <body>
   if(f) f._arsig = '';   // same sig: archPaint would skip the repaint
   paintStruct();

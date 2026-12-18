@@ -1,4 +1,4 @@
-"""One run-verdict rule on both sides: sidereus/state_v1.py `verdict` (GET /api/v1/state runs[].verdict) and
+"""One run-verdict rule on both sides: chouette/state_v1.py `verdict` (GET /api/v1/state runs[].verdict) and
 48n `visitVerdict` («Since your last visit» strip) over the same vectors in tests/fixtures/verdict_vectors.json."""
 import json
 import os
@@ -6,10 +6,10 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import ROOT, js_fn, sidereus
+from tests._load import ROOT, js_fn, chouette
 from tests._node import node_e
 
-sv = sidereus("state_v1")
+sv = chouette("state_v1")
 VEC = os.path.join(ROOT, "tests", "fixtures", "verdict_vectors.json")
 ARGS = ("S", "end", "stop", "titles", "cur", "past")
 

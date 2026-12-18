@@ -31,7 +31,7 @@ function plEvalHead(ev, open){
     + '<button class="wkrgb plevb' + (open ? ' on' : '') + '" data-pleval>' + esc(T('Evaluation')) + '</button>';
 }
 const PLE_RED = { pass: 'pass', fail: 'fail', skip: 'skip' };
-// Server suggestion (sidereus/pl_eval_view.suggest) -> {msg, vars}; msg is a fixed English key, vars are data (never through T).
+// Server suggestion (chouette/pl_eval_view.suggest) -> {msg, vars}; msg is a fixed English key, vars are data (never through T).
 const PLE_SG = { 'add-gate': 'Stage {stage} has no gate and missed {kind} cases — add a gate like «{tpl}»',
   'tighten-gate': 'Stage {stage}: the gate stayed green on a broken repo — tighten it ({flags})',
   'unstable': 'Stage {stage}: the gate passed and failed on the same commit — pin tool versions, rerun to confirm',
@@ -84,7 +84,7 @@ function plEvalPre(S, L){ if(!S.init && L.length){ L.forEach((s, i) => { S.sel[i
 // Pure: «7/8» + muted 95% Wilson range (server-computed) · «2/3 agree» = runs at one commit matching the majority verdict.
 function plEvalCi(ci){ return ci && ci.hi != null ? ' <span class=pleci title="' + esc(T('Seeded defects n; the range narrows as more are seeded')) + '">' + esc(TV({msg: '95% {lo}–{hi}%', vars: {lo: ci.lo | 0, hi: ci.hi | 0}})) + '</span>' : ''; }
 function plEvalAgree(a){ return a && a.n ? '<span class="pleag' + (a.k < a.n ? ' pleag-off' : '') + '">' + esc(TV({msg: '{k}/{n} agree', vars: {k: a.k | 0, n: a.n | 0}})) + '</span>' : ''; }
-// Pure: «LLM judge» cell (sidereus/pl_judge) — score a/n + agreement b/n, or «not scored» + reason. ⚠Unknown is never a number; own column, never in Catch, Gates or the verdict.
+// Pure: «LLM judge» cell (chouette/pl_judge) — score a/n + agreement b/n, or «not scored» + reason. ⚠Unknown is never a number; own column, never in Catch, Gates or the verdict.
 function plEvalJudge(j){
   if(!j || typeof j !== 'object') return '–';
   const R = { none: T('not judged yet'), single: T('only one pass'), missing: T('no JUDGE line'), malformed: T('JUDGE line malformed'), running: T('pass still running'), rubric: T('rubric unreadable') };
@@ -93,7 +93,7 @@ function plEvalJudge(j){
   if(why) return '<span class=plejn>' + esc(T('not scored')) + '</span>' + (Object.prototype.hasOwnProperty.call(R, why) ? ' <span class=plejw>' + esc(R[why]) + '</span>' : '');
   return '<span class=plejs>' + esc(TV({msg: 'LLM score {a}/{n}', vars: {a: j.a, n: n}})) + '</span> <span class=pleja>' + esc(TV({msg: 'agreement {b}/{n}', vars: {b: j.b, n: n}})) + '</span>';
 }
-// Server sentence templates (sidereus/pl_outcome_counts.OC_SENT): msg = fixed English key, numbers are vars (never through T).
+// Server sentence templates (chouette/pl_outcome_counts.OC_SENT): msg = fixed English key, numbers are vars (never through T).
 const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'Procedure: {runs} runs, {jump} order violations blocked',
   result: 'Result: {broke} of {n} passes broke later',
   // Unchecked passes are unknown, not «not fixed»: their count by reason sits on the same line (uc only when unchecked > 0).

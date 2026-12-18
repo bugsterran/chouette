@@ -15,7 +15,7 @@ _I18N = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 class ArchTests(unittest.TestCase):
     def test_no_tests_flag(self):
         sess = [{"sid": "a1", "cwd": "/x/shop", "mbox": "a", "mboxSrc": "identity", "state": "idle", "ageSec": 1}]
-        r = run("const d = {ok: true, sidereus: '/sid', checks: null}, c = archChkFixCands(" + json.dumps(sess) + ", '/x/shop');"
+        r = run("const d = {ok: true, chouette: '/sid', checks: null}, c = archChkFixCands(" + json.dumps(sess) + ", '/x/shop');"
                 "const off = {sel: {}, req: null, run: {sid: 'a1', busy: false}, runSent: null}, on = {sel: {}, req: null, run: {sid: 'a1', busy: false, tests: true}, runSent: null};"
                 "const non = {sel: {}, req: null, run: {sid: '', busy: false}, runSent: null};"
                 "console.log(JSON.stringify([archChkRunBody('/x/shop', '/sid/'), archChkRunBody('/x/shop', '/sid/', false, false, true), archChkRunCmds('/x/shop', '/sid'), archChkRunCmds('/x/shop', '/sid', false, true),"
@@ -45,8 +45,8 @@ class ArchTests(unittest.TestCase):
 
     def test_badge_in_window(self):
         sec = {"commit": "abc", "at": 1700000000, "top": [], "tools": [{"id": "gitleaks", "status": "ok", "n": {}}], "tests_excluded": {"n": 4}}
-        r = run("const d = {ok: true, sidereus: '/sid', checks: {security: " + json.dumps(sec) + "}}, S = {sel: {}, req: null, run: null, runSent: null};"
-                "const d2 = {ok: true, sidereus: '/sid', checks: {security: " + json.dumps(dict(sec, tests_excluded=None)) + "}};"
+        r = run("const d = {ok: true, chouette: '/sid', checks: {security: " + json.dumps(sec) + "}}, S = {sel: {}, req: null, run: null, runSent: null};"
+                "const d2 = {ok: true, chouette: '/sid', checks: {security: " + json.dumps(dict(sec, tests_excluded=None)) + "}};"
                 "console.log(JSON.stringify([archChkWinHtml('/x/shop', d, S, []), archChkWinHtml('/x/shop', d2, S, [])]));", lang="en")
         self.assertIn("Test code excluded · 4 files", r[0])
         self.assertNotIn("Test code excluded", r[1])

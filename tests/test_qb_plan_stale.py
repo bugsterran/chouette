@@ -6,10 +6,10 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ql = sidereus("quota_local")
-b = sidereus("burn")
+ql = chouette("quota_local")
+b = chouette("burn")
 
 
 class _Patch(unittest.TestCase):

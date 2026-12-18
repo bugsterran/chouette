@@ -1,4 +1,4 @@
-"""sidereus/pl_runs.py: the model a stage agent actually ran on (`ag[].m`) and the run's model overrides (`mo`).
+"""chouette/pl_runs.py: the model a stage agent actually ran on (`ag[].m`) and the run's model overrides (`mo`).
 Tmp dir, fixed clock; meta reader and memos patched on pl_runs."""
 import json
 import os
@@ -7,12 +7,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-PR = sidereus("pl_runs")
+PR = chouette("pl_runs")
 SID = "sess-0001"
 NOW = 1_000_000.0
-NAME = "sidereus-change"
+NAME = "chouette-change"
 
 
 class PlRunsModel(unittest.TestCase):
@@ -38,7 +38,7 @@ class PlRunsModel(unittest.TestCase):
             for ln in lines:
                 f.write(json.dumps(ln) + "\n")
         os.utime(base + ".jsonl", (mt + 3, mt + 3))
-        self.meta["tu_" + aid] = {"toolUseId": "tu_" + aid, "agentType": "sidereus-reviewer", "_id": aid,
+        self.meta["tu_" + aid] = {"toolUseId": "tu_" + aid, "agentType": "chouette-reviewer", "_id": aid,
                                   "description": "[pl:%s/%s] look" % (NAME, title), "_file": base + ".jsonl"}
         self.sig[0] += 1
 

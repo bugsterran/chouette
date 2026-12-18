@@ -6,13 +6,13 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")
-cx = sidereus("plat_codex")
-lp = sidereus("live_probe")
-att = sidereus("attention")
+ext = chouette("ext")
+st = chouette("ext_store")
+cx = chouette("plat_codex")
+lp = chouette("live_probe")
+att = chouette("attention")
 
 NOW = 1800000000.0
 SECRET = "SECRET-ROLLOUT-BODY-TEXT"

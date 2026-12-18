@@ -13,14 +13,14 @@ from unittest import mock
 
 from tests import _clock
 from tests._clock import NOW
-from tests._load import sidereus
+from tests._load import chouette
 
-att = sidereus("attention")
-parse = sidereus("parse")
-notes = sidereus("notes")
-pm = sidereus("perm_marks")
-fl = sidereus("failures")
-cards_mod = sidereus("cards")
+att = chouette("attention")
+parse = chouette("parse")
+notes = chouette("notes")
+pm = chouette("perm_marks")
+fl = chouette("failures")
+cards_mod = chouette("cards")
 
 SID = "0b8a7c52-3f1e-4d2a-9c61-5e7f0a1b2c3d"
 CWD = "/w/p"

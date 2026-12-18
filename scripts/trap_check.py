@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fix-stage gate: a sidereus/*.py change must come with a docs/dev/traps/*.md entry.
+"""Fix-stage gate: a chouette/*.py change must come with a docs/dev/traps/*.md entry.
 
 Reads `git status --porcelain` only (untracked files count). Last line is PASS or FAIL.
 ⚠A git error is FAIL «unknown», never PASS: an unreadable worktree proves nothing.
@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _is_code(p):
-    return p.startswith("sidereus/") and p.endswith(".py")
+    return p.startswith("chouette/") and p.endswith(".py")
 
 
 def _is_trap(p):
@@ -24,10 +24,10 @@ def verdict(paths, deleted=()):
     code = sorted(p for p in paths if _is_code(p))
     traps = sorted(p for p in paths if _is_trap(p) and p not in deleted)
     if not code:
-        return True, "no sidereus/*.py change"
+        return True, "no chouette/*.py change"
     if traps:
-        return True, "%d sidereus/*.py + %s" % (len(code), ", ".join(traps))
-    return False, ("%d sidereus/*.py changed (%s) and no docs/dev/traps/*.md entry"
+        return True, "%d chouette/*.py + %s" % (len(code), ", ".join(traps))
+    return False, ("%d chouette/*.py changed (%s) and no docs/dev/traps/*.md entry"
                    % (len(code), ", ".join(code[:5]) + (" …" if len(code) > 5 else "")))
 
 

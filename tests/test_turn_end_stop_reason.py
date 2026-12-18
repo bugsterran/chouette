@@ -6,10 +6,10 @@ Synthetic transcript tails only — parse._tail_lines/_running_bg/_cwd_from_slug
 import json
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-parse = sidereus("parse")
-notes = sidereus("notes")
+parse = chouette("parse")
+notes = chouette("notes")
 
 CWD = "/w/repo-t"
 T0 = "2026-10-13T00:00:00.000Z"

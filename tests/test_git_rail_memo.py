@@ -5,9 +5,9 @@ import tempfile
 import unittest
 
 from tests._fs import rmtree_force
-from tests._load import sidereus
+from tests._load import chouette
 
-gr = sidereus("git_rail")
+gr = chouette("git_rail")
 
 
 class RailMemo(unittest.TestCase):

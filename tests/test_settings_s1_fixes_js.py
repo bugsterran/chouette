@@ -1,5 +1,5 @@
 """Settings fixes: «Terminal integration» buttons never reach the session [data-term] jump (88d-term.js),
-notify save/read share localStorage (43-notify.js), saver target time accepts a one-digit hour like sidereus/saver.py."""
+notify save/read share localStorage (43-notify.js), saver target time accepts a one-digit hour like chouette/saver.py."""
 import json
 import os
 import shutil
@@ -72,8 +72,8 @@ class SettingsS1Fixes(unittest.TestCase):
         self.assertEqual(self.r["notify"], {"on": True, "visible": True})
 
     def test_saver_target_time_matches_server(self):
-        from tests._load import sidereus
-        srv = sidereus("saver")._SAVER_HHMM
+        from tests._load import chouette
+        srv = chouette("saver")._SAVER_HHMM
         cases = ['9:05', '09:05', '23:59', '25:00', '24:00', '9:5']
         self.assertEqual(self.r["hhmm"], [True, True, True, False, False, False])
         self.assertEqual(self.r["hhmm"], [bool(srv.match(s)) for s in cases])

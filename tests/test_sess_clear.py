@@ -1,4 +1,4 @@
-"""sidereus/sess_clear.py — /clear pairs from a tmp CLEAR_FILE (never the live data dir)."""
+"""chouette/sess_clear.py — /clear pairs from a tmp CLEAR_FILE (never the live data dir)."""
 import json
 import os
 import shutil
@@ -8,7 +8,7 @@ import unittest
 from tests._load import load
 
 load()
-from sidereus import sess_clear as sc  # noqa: E402
+from chouette import sess_clear as sc  # noqa: E402
 
 A = "aaaaaaaa-1111-2222-3333-444444444444"
 B = "bbbbbbbb-1111-2222-3333-444444444444"

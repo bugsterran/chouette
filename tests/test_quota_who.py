@@ -1,4 +1,4 @@
-"""Unit tests for 5h attribution (sidereus/usage.py `_usage_add` buckets + `quota_who`).
+"""Unit tests for 5h attribution (chouette/usage.py `_usage_add` buckets + `quota_who`).
 
 `_usage` and `_sid_proj` are swapped for fresh dicts per test; `now` is passed in, so no
 live file, clock or network is used.
@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 
 from tests import _load
 
-u = _load.sidereus("usage")
+u = _load.chouette("usage")
 
 NOW = 1_800_000_000.0
 H = 3600.0
@@ -203,7 +203,7 @@ class InUseAccountCase(unittest.TestCase):
 
 class ScaleSidsCase(unittest.TestCase):
     def test_sids_sum_to_row_after_rescale(self):
-        st = _load.sidereus("state")
+        st = _load.chouette("state")
         rows = [{"name": "a", "tok": 6_700_000, "share": 97.1,
                  "sids": [{"sid": "s1", "tok": 6_500_001}, {"sid": "s2", "tok": 199_999}]},
                 {"name": "b", "tok": 200_000, "share": 2.9, "sids": [{"sid": "s3", "tok": 200_000}]}]

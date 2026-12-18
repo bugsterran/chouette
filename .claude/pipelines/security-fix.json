@@ -18,7 +18,7 @@
       "agent": "general-purpose",
       "model": "sonnet",
       "effort": "low",
-      "task": "Run `/usr/bin/python3 scripts/arch_checks.py --repo <repo> --category security` once from the Sidereus repository (this pipeline's repo). Report its printed line only. Do not fix findings, do not run any tool yourself.",
+      "task": "Run `/usr/bin/python3 scripts/arch_checks.py --repo <repo> --category security` once from the Chouette repository (this pipeline's repo). Report its printed line only. Do not fix findings, do not run any tool yourself.",
       "gate": "/usr/bin/python3 scripts/arch_checks.py --verify --last --category security",
       "onFail": { "goto": "수정", "max": 2 }
     },

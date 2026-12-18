@@ -714,8 +714,8 @@ async function main() {
   }
   console.log('screenshots: ' + SHOTS + ' · ' + secs + 's');
   // Per-combo counts for check.sh's evidence record (compare runs only; metadata, no diff text).
-  if (!SELFTEST && process.env.SIDEREUS_EV_SCREEN) {
-    try { fs.writeFileSync(process.env.SIDEREUS_EV_SCREEN, JSON.stringify(ev) + '\n'); } catch {}
+  if (!SELFTEST && process.env.CHOUETTE_EV_SCREEN) {
+    try { fs.writeFileSync(process.env.CHOUETTE_EV_SCREEN, JSON.stringify(ev) + '\n'); } catch {}
   }
   if (SELFTEST) {
     const all = results.flatMap(r => compare(r).fails).join('\n');

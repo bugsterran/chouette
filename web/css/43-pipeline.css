@@ -19,7 +19,7 @@ html[data-ui=next][data-ui] .pltpl .wkrgb:hover:not([disabled]){border-color:var
 html[data-ui=next][data-ui] .pltpl .wkrgb.plsv{min-height:30px;padding:5px 14px;font-size:13px;font-weight:600;background:var(--nx-info-bg);border-color:var(--nx-info-bg);color:#fff}
 html[data-ui=next][data-ui] .pltpl .wkrgb.plsv:hover:not([disabled]){background:color-mix(in srgb,var(--nx-info-bg) 82%,#000)}
 html[data-ui=next][data-ui] .pltpl .wkrgb:focus-visible{outline:2px solid var(--nx-info);outline-offset:2px}
-/* 48j «Working now» list | run view; list width = 81i grip (sidereus.plmd). ⚠.plmdr min-width:0 keeps a wide canvas from pushing the page sideways */
+/* 48j «Working now» list | run view; list width = 81i grip (chouette.plmd). ⚠.plmdr min-width:0 keeps a wide canvas from pushing the page sideways */
 .plmd{display:grid;grid-template-columns:clamp(150px,20%,240px) minmax(0,1fr);gap:12px;position:relative}
 /* ⚠folded = .plmdf, never .plnc (node chip row: nowrap + overflow hidden leaked into the run pane) */
 .plmd.plmdf{grid-template-columns:28px minmax(0,1fr)!important}
@@ -266,7 +266,7 @@ html[data-ui=next][data-ui] .plw :is(.ppcombo,.plcvt .wkrgb):hover:not([disabled
 html[data-ui=next][data-ui] .plw :is(.ppcombo,.plcvt .wkrgb):focus-visible{outline:2px solid var(--nx-info);outline-offset:2px}
 html[data-ui=next] .plw .plcvt .plzv{color:var(--nx-t1)}
 .plgw.plwt>.plwp{min-height:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain}.plgw.plwt>.plwgr{grid-area:2/1/3/-1}
-/* 48k Watch drag grips (canvas | pane | Running card): 24px rows with a centred bar, ns-resize; sizes kept as shares (sidereus.plwv) */
+/* 48k Watch drag grips (canvas | pane | Running card): 24px rows with a centred bar, ns-resize; sizes kept as shares (chouette.plwv) */
 .plwgr{position:relative;height:24px;cursor:ns-resize;touch-action:none}   /* 24px target in its own row (WCAG 2.5.8); ⚠a ::before overhang covered the canvas bottom and stole pans and .plpass clicks */
 .plwgr::after{content:'';position:absolute;left:50%;top:10px;width:44px;height:4px;margin-left:-22px;border-radius:2px;background:var(--nx-t2,#909298)}   /* full t2, no opacity: .55 of t3 was 2.3:1, under the 3:1 non-text minimum (WCAG 1.4.11) */
 .plwgr:hover::after,.plwgr.on::after,.plwgr:focus-visible::after{opacity:1;background:var(--nx-info,#5899f3)}

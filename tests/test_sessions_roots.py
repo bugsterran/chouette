@@ -27,8 +27,8 @@ def _w(fp, body="{}\n", mt=None):
 
 class RootsBase(unittest.TestCase):
     def setUp(self):
-        self.cr = _load.sidereus("claude_roots")
-        self.home = tempfile.mkdtemp(prefix="sidereus-sroots-")
+        self.cr = _load.chouette("claude_roots")
+        self.home = tempfile.mkdtemp(prefix="chouette-sroots-")
         self.addCleanup(shutil.rmtree, self.home, True)
         self.prim = os.path.join(self.home, ".claude")
         self.pp = os.path.join(self.prim, "projects")
@@ -40,7 +40,7 @@ class RootsBase(unittest.TestCase):
               mock.patch.object(self.cr, "claude_home", lambda: self.prim),
               mock.patch.object(self.cr, "effective", lambda k: [])]
         for m in ("work", "cards", "live_probe", "live_cont", "timeline", "history"):
-            ps.append(mock.patch.object(_load.sidereus(m), "CLAUDE_PROJECTS", self.pp))
+            ps.append(mock.patch.object(_load.chouette(m), "CLAUDE_PROJECTS", self.pp))
         for p in ps:
             p.start()
             self.addCleanup(p.stop)
@@ -50,7 +50,7 @@ class RootsBase(unittest.TestCase):
 
 class GuardTest(RootsBase):
     def test_accepts_only_under_a_projects_dir(self):
-        W = _load.sidereus("work")
+        W = _load.chouette("work")
         ok = _w(os.path.join(self.wp, SLUG, SID + ".jsonl"))
         self.assertEqual(W._under_projects(ok), os.path.realpath(ok))
         self.assertTrue(W._under_projects(_w(os.path.join(self.pp, SLUG, SID + ".jsonl"))))
@@ -63,7 +63,7 @@ class GuardTest(RootsBase):
             self.assertEqual(W._under_projects(b), "", b)
 
     def test_symlink_out_of_projects_refused(self):
-        W = _load.sidereus("work")
+        W = _load.chouette("work")
         sec = _w(os.path.join(self.work, ".credentials.json"))
         ln = os.path.join(self.wp, SLUG, SID + ".jsonl")
         os.makedirs(os.path.dirname(ln))
@@ -73,7 +73,7 @@ class GuardTest(RootsBase):
             self.assertEqual(W._sid_path("/w/proj", SID), "")
 
     def test_sid_path_extra_root(self):
-        W = _load.sidereus("work")
+        W = _load.chouette("work")
         fp = _w(os.path.join(self.wp, SLUG, SID + ".jsonl"))
         with mock.patch.object(W, "_sid_transcript", lambda s: ""):
             self.assertEqual(W._sid_path("/w/proj", SID), os.path.realpath(fp))
@@ -82,7 +82,7 @@ class GuardTest(RootsBase):
 
 class LookupTest(RootsBase):
     def test_sid_transcript_newest_across_roots(self):
-        lp = _load.sidereus("live_probe")
+        lp = _load.chouette("live_probe")
         now = NOW
         _w(os.path.join(self.pp, SLUG, SID + ".jsonl"), mt=now - 100)
         newer = _w(os.path.join(self.wp, SLUG, SID + ".jsonl"), mt=now - 10)
@@ -90,7 +90,7 @@ class LookupTest(RootsBase):
             self.assertEqual(lp._sid_transcript(SID), newer)
 
     def test_recent_transcripts_walk_every_root(self):
-        cards = _load.sidereus("cards")
+        cards = _load.chouette("cards")
         now = NOW
         a = _w(os.path.join(self.pp, SLUG, "a.jsonl"), mt=now - 60)
         b = _w(os.path.join(self.wp, SLUG, "b.jsonl"), mt=now - 30)
@@ -102,7 +102,7 @@ class LookupTest(RootsBase):
             self.assertIn(old, got)
 
     def test_team_root_follows_transcript_root(self):
-        aw = _load.sidereus("agents_wf")
+        aw = _load.chouette("agents_wf")
         sd = os.path.join(self.wp, SLUG, SID)
         _w(os.path.join(self.work, "tasks", SID, "1.json"),
            json.dumps({"id": "1", "subject": "s", "status": "pending", "owner": "x"}), mt=NOW - 10)
@@ -113,13 +113,13 @@ class LookupTest(RootsBase):
 
 class RowTest(RootsBase):
     def test_row_acct_only_for_extra_root(self):
-        S = _load.sidereus("sessions")
+        S = _load.chouette("sessions")
         self.assertEqual(S._row_acct(SID, os.path.join(self.wp, SLUG, SID + ".jsonl")),
                          {"acct": "work", "acctDir": self.work})
         self.assertEqual(S._row_acct(SID, os.path.join(self.pp, SLUG, SID + ".jsonl")), {})
 
     def _rec(self, sid, d):
-        ad = tempfile.mkdtemp(prefix="sidereus-acct-")
+        ad = tempfile.mkdtemp(prefix="chouette-acct-")
         self.addCleanup(shutil.rmtree, ad, True)
         p = mock.patch.object(self.cr, "ACCT_DIR", ad)
         p.start()
@@ -128,7 +128,7 @@ class RowTest(RootsBase):
             _w(os.path.join(ad, sid), d + "\n")
 
     def test_acct_record_beats_transcript_path(self):
-        S, R = _load.sidereus("sessions"), _load.sidereus("recent")
+        S, R = _load.chouette("sessions"), _load.chouette("recent")
         alt = os.path.join(self.home, ".claude-alt")
         os.makedirs(alt)
         os.symlink(self.pp, os.path.join(alt, "projects"))   # shared history with the primary
@@ -141,12 +141,12 @@ class RowTest(RootsBase):
         self.assertEqual(R._acct(SID, fp), {"acct": "job", "acctDir": alt})
 
     def test_acct_record_primary_absent(self):
-        S = _load.sidereus("sessions")
+        S = _load.chouette("sessions")
         self._rec(SID, self.prim)
         self.assertEqual(S._row_acct(SID, os.path.join(self.wp, SLUG, SID + ".jsonl")), {})
 
     def test_acct_no_record_or_bad_sid_falls_back(self):
-        S = _load.sidereus("sessions")
+        S = _load.chouette("sessions")
         self._rec(SID, None)
         fp = os.path.join(self.wp, SLUG, SID + ".jsonl")
         self.assertEqual(S._row_acct(SID, fp), {"acct": "work", "acctDir": self.work})
@@ -154,7 +154,7 @@ class RowTest(RootsBase):
 
     @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFOs are POSIX only")
     def test_acct_record_fifo_ignored(self):
-        S = _load.sidereus("sessions")
+        S = _load.chouette("sessions")
         self._rec(SID, None)
         os.mkfifo(os.path.join(self.cr.ACCT_DIR, SID))   # open() on it would block the poll
         fp = os.path.join(self.wp, SLUG, SID + ".jsonl")
@@ -165,14 +165,14 @@ class RowTest(RootsBase):
             f.write(text)
 
     def test_single_root_no_acct(self):
-        S = _load.sidereus("sessions")
+        S = _load.chouette("sessions")
         shutil.rmtree(self.work)
         self.cr.reset()
         self.assertEqual(S._row_acct(SID, os.path.join(self.pp, SLUG, SID + ".jsonl")), {})
         self.assertEqual(self.cr.projects_dirs(self.pp), [self.pp])
 
     def test_state_v1_acct(self):
-        v1 = _load.sidereus("state_v1")
+        v1 = _load.chouette("state_v1")
         self.assertNotIn("acct", v1._session({"sid": SID, "model": "m"}))
         s = v1._session({"sid": SID, "acct": "work", "acctDir": self.work})
         self.assertEqual(s["acct"], "work")

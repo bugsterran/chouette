@@ -11,9 +11,9 @@ import os
 import time as _rt
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bu = sidereus("burn_usage")
+bu = chouette("burn_usage")
 
 GOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden", "wkuse_fetch.json")
 NOW = 1_790_000_000.0

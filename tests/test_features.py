@@ -1,4 +1,4 @@
-"""Feature registry (sidereus/features.py): route / thread / state gates and toggle resolution.
+"""Feature registry (chouette/features.py): route / thread / state gates and toggle resolution.
 
 ⚠Manifests and toggles are patched on the features module — never the live config or features/ files.
 """
@@ -10,15 +10,15 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus, ROOT
+from tests._load import load, chouette, ROOT
 from tests.test_prefs import get
 from tests.test_routes_post import post
 from tests.test_state_guard import _READERS
 
 cs = load()
-F = sidereus("features")
-P = sidereus("prefs")
-ST = sidereus("state")
+F = chouette("features")
+P = chouette("prefs")
+ST = chouette("state")
 
 
 def _m(fid, deps=(), routes=(), threads=(), state_keys=()):
@@ -40,7 +40,7 @@ class Features(unittest.TestCase):
     def setUp(self):
         man = {"retro": _m("retro", deps=["hist"], routes=["/api/retro"], threads=["tl_warm"], state_keys=["extUsage"]),
                "hist": _m("hist", routes=["/api/prefs*"])}
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-feat-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-feat-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         for p in (mock.patch.object(F, "_MANIFESTS", man), mock.patch.object(F, "_TOGGLES", {}),
                   mock.patch.object(P, "CONFIG_PATH", os.path.join(self.tmp, "config.local.json"))):

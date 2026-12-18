@@ -63,7 +63,7 @@ class ToolsConfigMap(unittest.TestCase):
         self.assertIn("<details class=hncfg open>", a)   # no stored choice + problems: open
         self.assertIn("<details class=hncfg>", b)
         stored = _js(" console.log(JSON.stringify(hnCfgHtml(PLS.proj)))",
-                     stub=_STUB.replace("function lsGet(k, d){ return d; }", "function lsGet(k, d){ return k === 'sidereus.hncfg' ? '0' : d; }"))
+                     stub=_STUB.replace("function lsGet(k, d){ return d; }", "function lsGet(k, d){ return k === 'chouette.hncfg' ? '0' : d; }"))
         self.assertIn("<details class=hncfg>", stored)   # a stored «closed» wins over problems
 
     def test_r3_toggle_remembered(self):
@@ -71,7 +71,7 @@ class ToolsConfigMap(unittest.TestCase):
                 " t(true); const a = [HN.cfgOpen, LS.length]; t(false); console.log(JSON.stringify([a, HN.cfgOpen, LS]))")
         self.assertEqual(r[0], [None, 0])   # the paint's own open is not a choice
         self.assertEqual(r[1], False)
-        self.assertEqual(r[2], [["sidereus.hncfg", "0"]])
+        self.assertEqual(r[2], [["chouette.hncfg", "0"]])
 
     def test_r3_paint_tools_no_map_but_loads_harness(self):
         h, none, urls = _js(" TOOLS = {ok: true, items: [{id: 's1', kind: 'skill', name: 'sk', scope: 'user', path: '/p', on: true}]}; toolsAt = NOW;"

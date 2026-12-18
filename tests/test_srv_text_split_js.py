@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from tests._i18n_js import i18n_switch
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests._node import node_e
 
 
@@ -47,7 +47,7 @@ class PageSide(unittest.TestCase):
 
 class ServerSide(unittest.TestCase):
     def test_ctx_card_carries_numbers(self):
-        n = sidereus("notes")
+        n = chouette("notes")
         got = []
         with mock.patch.dict(os.environ, {"MAILBOX_CARD_CTX": "1"}), \
                 mock.patch.object(n, "_card_add", lambda *a: got.append(a)), \

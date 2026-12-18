@@ -1,4 +1,4 @@
-"""Asset folder: a clone reads web/ etc. from the repo root; a pipx/uv install reads them from sidereus/_bundle."""
+"""Asset folder: a clone reads web/ etc. from the repo root; a pipx/uv install reads them from chouette/_bundle."""
 import os
 import shutil
 import tempfile
@@ -11,24 +11,24 @@ from tests.test_cli import CliBase
 ROOT = _load.ROOT
 _load.load()
 import mailbox_config  # noqa: E402
-from sidereus import config, page, pipeline_projects as PP, pl_eval_view as PV, stage_catalog as SC  # noqa: E402
+from chouette import config, page, pipeline_projects as PP, pl_eval_view as PV, stage_catalog as SC  # noqa: E402
 
 
 class Resolver(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-asset-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-asset-")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_clone_tree_is_its_own_asset_dir(self):
         os.makedirs(os.path.join(self.tmp, "web"))
-        os.makedirs(os.path.join(self.tmp, "sidereus", "_bundle", "web"))   # a stale bundle must not win in a clone
+        os.makedirs(os.path.join(self.tmp, "chouette", "_bundle", "web"))   # a stale bundle must not win in a clone
         self.assertEqual(mailbox_config.asset_dir(self.tmp), self.tmp)
 
     def test_installed_tree_uses_bundle(self):
-        os.makedirs(os.path.join(self.tmp, "sidereus", "_bundle", "web"))
-        self.assertEqual(mailbox_config.asset_dir(self.tmp), os.path.join(self.tmp, "sidereus", "_bundle"))
+        os.makedirs(os.path.join(self.tmp, "chouette", "_bundle", "web"))
+        self.assertEqual(mailbox_config.asset_dir(self.tmp), os.path.join(self.tmp, "chouette", "_bundle"))
 
 
 class CloneUnchanged(unittest.TestCase):
@@ -41,7 +41,7 @@ class CloneUnchanged(unittest.TestCase):
 
 class InstalledPackage(unittest.TestCase):
     def test_pipeline_projects_drop_code_dir(self):
-        tmp = tempfile.mkdtemp(prefix="sidereus-asset-")
+        tmp = tempfile.mkdtemp(prefix="chouette-asset-")
         self.addCleanup(shutil.rmtree, tmp, True)
         with mock.patch.object(PP, "known_projects", lambda: []), mock.patch.object(PP, "_allowed_cwds", lambda: {}), \
                 mock.patch.object(PP, "PROJ_STORE", os.path.join(tmp, "none.json")):
@@ -53,7 +53,7 @@ class InstalledPackage(unittest.TestCase):
         with mock.patch.object(SC, "_which", lambda b: None):
             ids = {t["id"] for t in SC.catalog()["items"]}
             needs = {t["id"] for t in SC.load()["templates"]
-                     if any("{sidereus}" in str(t.get(k) or "") for k in ("gate", "task"))} & ids
+                     if any("{chouette}" in str(t.get(k) or "") for k in ("gate", "task"))} & ids
             self.assertTrue(needs)
             with mock.patch.object(config, "IS_CLONE", False):
                 left = SC.catalog()["items"]
@@ -61,11 +61,11 @@ class InstalledPackage(unittest.TestCase):
         self.assertNotIn(config.CODE_DIR, repr(left))
 
     def test_redcheck_install_uses_cli(self):
-        # An install has no clone path to quote: the session runs the `sidereus redcheck` entry point instead.
+        # An install has no clone path to quote: the session runs the `chouette redcheck` entry point instead.
         with mock.patch.object(PV.sys, "executable", "/venv/bin/python"):
             self.assertTrue(PV.redcheck_cmd("/p", "x", "t", nt=False).startswith("python3 "))
             with mock.patch.object(config, "IS_CLONE", False):
-                self.assertTrue(PV.redcheck_cmd("/p", "x", "t", nt=False).startswith("sidereus redcheck "))
+                self.assertTrue(PV.redcheck_cmd("/p", "x", "t", nt=False).startswith("chouette redcheck "))
 
 
 class InstallServiceRefused(CliBase):

@@ -10,9 +10,9 @@ import json
 import os
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ql = sidereus("quota_loop")
+ql = chouette("quota_loop")
 
 GOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden", "quota_loop.json")
 NOW = 1_790_000_000.0

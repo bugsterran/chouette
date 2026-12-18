@@ -20,7 +20,7 @@ class DemoStageNamesEn(unittest.TestCase):
         en = re.search(r"^const PLG_NAMES = \{ en: \{([\s\S]*?)^\}\s*\};?$", w, re.M)
         self.assertIsNotNone(en, "PLG_NAMES.en not found")
         keys = set(re.findall(r"'([^']+)':", en.group(1)))
-        stages = set(re.findall(r'"stage": "([^"]+)"', _read(os.path.join("sidereus", "demo_tools.py"))))
+        stages = set(re.findall(r'"stage": "([^"]+)"', _read(os.path.join("chouette", "demo_tools.py"))))
         self.assertTrue(stages)
         self.assertEqual(sorted(s for s in stages if re.search("[가-힣]", s) and s not in keys), [])
 

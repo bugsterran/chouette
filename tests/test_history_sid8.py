@@ -1,9 +1,9 @@
-"""Shared short session id (sidereus/ident.py _sid8): file-stem sids must not collapse to «session-»."""
+"""Shared short session id (chouette/ident.py _sid8): file-stem sids must not collapse to «session-»."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-H = sidereus("ident")
+H = chouette("ident")
 
 
 class Sid8(unittest.TestCase):

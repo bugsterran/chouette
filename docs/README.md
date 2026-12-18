@@ -12,13 +12,13 @@ User docs have a Korean version alongside (`*.ko.md`).
 | [GUIDE.md](GUIDE.md) · [Korean](GUIDE.ko.md) | Everyday tasks, with screenshots |
 | [CONFIG.md](CONFIG.md) · [Korean](CONFIG.ko.md) | Paths, `config.local.json` keys, environment variables, launchd, distribution exclusions |
 | [HOOKS.md](HOOKS.md) · [Korean](HOOKS.ko.md) | Hooks; Gemini, Codex and other CLIs next to Claude Code |
-| [MCP.md](MCP.md) · [Korean](MCP.ko.md) | The `sidereus` MCP server |
+| [MCP.md](MCP.md) · [Korean](MCP.ko.md) | The `chouette` MCP server |
 | [PARALLEL-WORK.md](PARALLEL-WORK.md) · [Korean](PARALLEL-WORK.ko.md) | Parallel worktrees from the Branches tab |
 | [STRUCTURE.md](STRUCTURE.md) · [Korean](STRUCTURE.ko.md) | Structure tab relations mode; supported languages and frameworks |
 | [EXTENDING.md](EXTENDING.md) · [Korean](EXTENDING.ko.md) | Adding platforms, language plug-ins and frameworks |
 | [REVIEW-PIPELINES.md](REVIEW-PIPELINES.md) · [Korean](REVIEW-PIPELINES.ko.md) | Writing a review pipeline: what the platforms publish, templates per CLI |
 | [EXPERIMENT-LOG.md](EXPERIMENT-LOG.md) · [Korean](EXPERIMENT-LOG.ko.md) | Each idea with what was tried, what was measured and the verdict |
-| [schema/sidereus-state.v1.json](schema/sidereus-state.v1.json) | `GET /api/v1/state`, the stable metadata-only schema. The Architecture map's `map.json`: [STRUCTURE](STRUCTURE.md) |
+| [schema/chouette-state.v1.json](schema/chouette-state.v1.json) | `GET /api/v1/state`, the stable metadata-only schema. The Architecture map's `map.json`: [STRUCTURE](STRUCTURE.md) |
 | [../SECURITY.md](../SECURITY.md) · [../CONTRIBUTING.md](../CONTRIBUTING.md) · [../CHANGELOG.md](../CHANGELOG.md) | Security model, contribution policy, release notes |
 
 ## Changing Chouette

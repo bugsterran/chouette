@@ -12,11 +12,11 @@ import unittest
 from unittest import mock
 from urllib.parse import urlparse
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ui = sidereus("usage_index")
-bu = sidereus("burn_usage")
-ru = sidereus("routes_usage")
+ui = chouette("usage_index")
+bu = chouette("burn_usage")
+ru = chouette("routes_usage")
 
 NOW = 1_790_000_000.0
 H0 = str(int(NOW // 3600) * 3600)

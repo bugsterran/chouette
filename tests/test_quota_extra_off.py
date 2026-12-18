@@ -6,11 +6,11 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import js_fn, sidereus
+from tests._load import js_fn, chouette
 from tests._node import node_e
 from tests.test_saver_quota_js import i18n, jconst
 
-qf = sidereus("quota_fetch")
+qf = chouette("quota_fetch")
 
 T0 = 1_800_000_000
 

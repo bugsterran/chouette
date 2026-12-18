@@ -174,7 +174,7 @@ class McpConnJs(unittest.TestCase):
 
     def test_R4_thread_label_fits_bus_rule(self):
         out = _js("console.log(JSON.stringify([mcpcThread('ctx7'), mcpcThread('a/b;c`d'), mcpcThread('x'.repeat(100))]))")
-        rx = re.compile(r"^[\w][\w .·:\-]{0,59}$")                     # sidereus/bus.py DM_THREAD (ASCII subset)
+        rx = re.compile(r"^[\w][\w .·:\-]{0,59}$")                     # chouette/bus.py DM_THREAD (ASCII subset)
         self.assertEqual(out[0], "mcp:ctx7")
         self.assertEqual(out[1], "mcp:a-b-c-d")
         self.assertEqual(len(out[2]), 60)
@@ -219,7 +219,7 @@ class McpConnJs(unittest.TestCase):
                   " MCPC.note.ctx7 = 'find the docs';"
                   " const before = POSTS.length; const want = mcpcBody('task', D.servers[0], SESS[0], 'find the docs');"
                   " fire('click', {'data-mcpcgo': {}});"
-                  " setTimeout(() => console.log(JSON.stringify({before, posts: POSTS, want, log: MCPC.log, store: STORE['sidereus.mcpclog'] || ''})), 0);"
+                  " setTimeout(() => console.log(JSON.stringify({before, posts: POSTS, want, log: MCPC.log, store: STORE['chouette.mcpclog'] || ''})), 0);"
                   % (json.dumps(_ROW), json.dumps(_DATA)))
         self.assertEqual(out["before"], 0)                               # picking a node / action / typing sends nothing
         self.assertEqual(len(out["posts"]), 1)

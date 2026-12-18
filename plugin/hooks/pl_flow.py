@@ -31,7 +31,7 @@ import sys
 import tempfile
 import time
 
-# Same derivation as sidereus/config.py DATA_DIR and hooks/pl_mark.py (this hook cannot import either).
+# Same derivation as chouette/config.py DATA_DIR and hooks/pl_mark.py (this hook cannot import either).
 DATA_DIR = os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp")
 MARK_DIR = os.path.join(DATA_DIR, "plmark")
 CONFIG_PATH = None   # None = same rule as pipelines_brief.py; patched in tests
@@ -50,9 +50,9 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")   # ⚠same set as the pipel
 EFFORT_TAG = re.compile(r"\[pl-effort:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(low|medium|high|xhigh|max|inherit)\]")
 # Judge pass of a stage report (score only): never a stage tag, never advances or blocks the run (_judge).
 JUDGE_TAG = re.compile(r"\[pl-judge:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(a|b)\]")
-JUDGE_ID = re.compile(r"[a-z0-9-]{1,32}")   # rubric item id; ⚠same pattern as sidereus/pl_judge.py reads
-JD_WHY = ("missing", "malformed", "running", "rubric")   # ledger `jd` codes in place of a y/n string; = sidereus/pl_judge.py
-# Renamed recommended stage titles (old -> new): old tags and legacy files map to the new title. ⚠Same map in sidereus/pipeline_schema.py RENAMED.
+JUDGE_ID = re.compile(r"[a-z0-9-]{1,32}")   # rubric item id; ⚠same pattern as chouette/pl_judge.py reads
+JD_WHY = ("missing", "malformed", "running", "rubric")   # ledger `jd` codes in place of a y/n string; = chouette/pl_judge.py
+# Renamed recommended stage titles (old -> new): old tags and legacy files map to the new title. ⚠Same map in chouette/pipeline_schema.py RENAMED.
 RENAMED = {"최종 검증": "재검증"}
 CLAUDE_DIR = None    # None = $CLAUDE_CONFIG_DIR or HOME_DIR/.claude (user agents); patched in tests
 BUILTIN = ("general-purpose", "Explore", "Plan")
@@ -60,7 +60,7 @@ NO_AGENT = ("", "main", "claude")   # a stage the main agent runs itself: no sub
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 FIELD = {"Bash": "description", "Agent": "description", "Task": "description", "SendMessage": "summary"}
 DISPATCH = ("Agent", "Task", "SendMessage")
-# Same keys as sidereus/ext_store.py EXT_PLAT, plus cc; an unknown --platform does nothing.
+# Same keys as chouette/ext_store.py EXT_PLAT, plus cc; an unknown --platform does nothing.
 PLATFORMS = ("cc", "gemini", "codex", "copilot", "cursor", "cline", "windsurf", "warp", "trae", "zed", "grok",
              "deepseek", "qwen", "kimi", "mistral", "ollama", "perplexity", "huggingface", "meta", "openrouter", "pi")
 EMIT = ("cc", "codex", "gemini")   # platforms that read PostToolUse additionalContext; others get no stdout
@@ -149,7 +149,7 @@ LOCK_WAIT_S, LOCK_STALE_S = 2.0, 5.0
 POST_LOCK_WAIT_S = 3.0
 HOOK_TIMEOUT_S, START_MAX_S = 5.0, 1.5   # registration timeout · worst interpreter start; pinned by a test
 NUDGE_S = 600         # at most one untagged-Bash reminder per open run in this window
-# Async receipts: Agent run_in_background launch, SendMessage resume / queue (same texts sidereus/bgtasks_parse.py reads).
+# Async receipts: Agent run_in_background launch, SendMessage resume / queue (same texts chouette/bgtasks_parse.py reads).
 BG_RE = re.compile(r"async_launched|Async agent launched|Resuming agent|resumed from transcript|resumedAgentId|"
                    r"Message queued")
 
@@ -263,7 +263,7 @@ def session_dirs(ev, every=False):
 # --- end session pipeline dirs ---
 
 
-# Same as sidereus/gitinfo.py GIT_SAFE_OPTS (the plugin ships hooks/ only); ⚠repo config must not run programs.
+# Same as chouette/gitinfo.py GIT_SAFE_OPTS (the plugin ships hooks/ only); ⚠repo config must not run programs.
 GIT_SAFE_OPTS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false"]
 
 
@@ -421,7 +421,7 @@ def _report_script():
 
 
 def _key(proj):
-    """= sidereus/arch_verify.repo_key (sha1 of realpath, 16 hex)."""
+    """= chouette/arch_verify.repo_key (sha1 of realpath, 16 hex)."""
     # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- persisted path key, not security
     return hashlib.sha1(os.path.realpath(proj).encode("utf-8", "surrogateescape"), usedforsecurity=False).hexdigest()[:16]
 
@@ -448,8 +448,8 @@ def _autoscore():
             pass
 
 
-# --- run ledger: one row per ended run in DATA_DIR/eval/<key>/runs.jsonl (sidereus/pl_outcome.py reads it) ---
-OC_LEDGER_MAX = 2000   # = sidereus/pl_outcome.py OC_LEDGER_MAX
+# --- run ledger: one row per ended run in DATA_DIR/eval/<key>/runs.jsonl (chouette/pl_outcome.py reads it) ---
+OC_LEDGER_MAX = 2000   # = chouette/pl_outcome.py OC_LEDGER_MAX
 _HEXH = re.compile(r"[0-9a-f]{4,40}")
 
 
@@ -484,7 +484,7 @@ def _stage_secs(e):
 
 def _jsonl_tokens(fp, seen):
     """input+output+cache_creation+cache_read of complete `"usage"` lines in fp, deduped by (message.id, requestId)
-    across `seen` (= sidereus/usage_index._uidx_scan + _req_rows). ⚠Reads counts only, never message content."""
+    across `seen` (= chouette/usage_index._uidx_scan + _req_rows). ⚠Reads counts only, never message content."""
     tok = 0
     with open(fp, "rb") as f:
         for raw in f:
@@ -512,7 +512,7 @@ def _jsonl_tokens(fp, seen):
 
 
 def _stage_tokens(r, name, now):
-    """{title: tokens} of `[pl:<name>/<title>]`-tagged subagents whose meta mtime is in [r.t0, now] (= sidereus/pl_runs
+    """{title: tokens} of `[pl:<name>/<title>]`-tagged subagents whose meta mtime is in [r.t0, now] (= chouette/pl_runs
     _meta_ags window); a title absent = unknown. None = no transcript or over TOK_BUDGET_S. ⚠Never stores text."""
     tp = _TP[0] if _TP else None
     if not tp:
@@ -683,7 +683,7 @@ def _open_run(path, now):
 
 
 def _apply_off(cwd):
-    """True when Sidereus's «Apply» is off for `cwd` (same rule as pl_mark.py); any problem = not off."""
+    """True when Chouette's «Apply» is off for `cwd` (same rule as pl_mark.py); any problem = not off."""
     try:
         p = CONFIG_PATH or os.path.expanduser(os.environ.get("MAILBOX_CONFIG") or os.path.join(DATA_DIR, "config.local.json"))
         with open(p, encoding="utf-8") as f:
@@ -724,14 +724,14 @@ def _project(ev, tool, name, title, keep):
 
 
 CLAUDE_JSON = None   # None = $CLAUDE_CONFIG_DIR/.claude.json or HOME_DIR/.claude.json; patched in tests
-PROJ_STORE = None    # None = DATA_DIR/pipeline-projects.json (sidereus/pipeline_projects.py PROJ_STORE); patched in tests
-TOUCH_TAIL = 1500000   # same tail as sidereus/gitinfo.session_repos (server `repos`)
+PROJ_STORE = None    # None = DATA_DIR/pipeline-projects.json (chouette/pipeline_projects.py PROJ_STORE); patched in tests
+TOUCH_TAIL = 1500000   # same tail as chouette/gitinfo.session_repos (server `repos`)
 
 
 def _known_owner(rel, ev=None):
-    """Known projects (~/.claude.json `projects` keys + Sidereus's added projects) owning `rel`: the sole owner, else the
+    """Known projects (~/.claude.json `projects` keys + Chouette's added projects) owning `rel`: the sole owner, else the
     owners this session touched. ⚠A session launched in another folder found no pipelines and recorded nothing, so
-    Sidereus drew another session's stale run. Any error = []."""
+    Chouette drew another session's stale run. Any error = []."""
     try:
         own = [k for k in _known_keys() if os.path.isfile(os.path.join(k, rel))]
         return own if len(own) <= 1 else _touched(own, (ev or {}).get("transcript_path"))
@@ -740,7 +740,7 @@ def _known_owner(rel, ev=None):
 
 
 def _known_keys():
-    """Absolute project dirs from ~/.claude.json `projects` keys + Sidereus's added projects (deduped, file order)."""
+    """Absolute project dirs from ~/.claude.json `projects` keys + Chouette's added projects (deduped, file order)."""
     c = os.environ.get("CLAUDE_CONFIG_DIR")
     # ⚠guard before expanduser: expanduser(None) raised when CLAUDE_CONFIG_DIR is unset (every Codex process) -> []
     cjs = [CLAUDE_JSON] if CLAUDE_JSON else ([os.path.join(os.path.expanduser(c), ".claude.json")] if c else []) + [
@@ -783,7 +783,7 @@ def known_pipelines(ev, skip=()):
 
 
 def _touched(own, tp):
-    """Owners whose paths appear in tool_use inputs of the transcript tail (sidereus/gitinfo.session_repos = server `repos`).
+    """Owners whose paths appear in tool_use inputs of the transcript tail (chouette/gitinfo.session_repos = server `repos`).
     ⚠Several known projects often own the same pipeline name; only the ones the session works in are candidates."""
     if not (isinstance(tp, str) and os.path.isabs(tp)):
         return []
@@ -927,7 +927,7 @@ def _new_run(cwd, now):
             "dl": []}
 
 
-DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict")   # gate/skipgate: pl_guard requireGates; same set as sidereus/harness_flow.py HF_DENY_CODES
+DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict")   # gate/skipgate: pl_guard requireGates; same set as chouette/harness_flow.py HF_DENY_CODES
 DL_MAX = 20   # deny log entries kept per run
 
 
@@ -1223,7 +1223,7 @@ def _bg_aid(ev):
         return None
 
 
-# Review verdict line of the reviewer / review-verifier report formats (.claude/agents/sidereus-review*.md).
+# Review verdict line of the reviewer / review-verifier report formats (.claude/agents/chouette-review*.md).
 VERDICT_RE = re.compile(r"^VERDICT:\s*(CLEAN|BLOCKING|PASS|FAIL)\b", re.M)
 VERDICT_OK = ("CLEAN", "PASS")
 VERDICT_TAIL = 256 * 1024   # bytes read from the end of one subagent transcript
@@ -1279,7 +1279,7 @@ def _final_text(fp):
 JG_MAX = 4               # judged stage titles kept per run in r["jg"]
 RUBRIC_MAX = 16 * 1024   # bytes; a larger rubric file is unreadable ("rubric")
 RUBRIC_IDS_MAX = 32
-_RUBRIC_PATH = re.compile(r"\.claude/rubrics/[a-z0-9-]{1,40}\.json")   # = sidereus/pipeline_schema.py _RUBRIC
+_RUBRIC_PATH = re.compile(r"\.claude/rubrics/[a-z0-9-]{1,40}\.json")   # = chouette/pipeline_schema.py _RUBRIC
 _JUDGE_AG = re.compile(r"[A-Za-z0-9._:-]{1,64}")
 _JUDGE_LINE = re.compile(r"^JUDGE:(.*)$", re.M)
 _JUDGE_ANS = re.compile(r"([a-z0-9-]{1,32})=(y|n)")
@@ -1652,7 +1652,7 @@ def post(name, title, st, after, r, bg, now):
         _mark(r, title, "done", now)
     if j < 0:
         if bg:
-            r["fin"] = title   # ⚠no later event ends a bg last stage; Sidereus closes the run once its agents finish
+            r["fin"] = title   # ⚠no later event ends a bg last stage; Chouette closes the run once its agents finish
             return "[pl:%s] when it finishes: last stage — run complete." % name
         r["end"] = now
         _ledger_add(r, name, now)
@@ -1843,7 +1843,7 @@ def _boundary(st, r, title, now, cont=False):
     return True
 
 
-GP_MAX = 16   # idle gaps kept per run in r["gp"] (newest); each is > IDLE_S, so an overflow needs > 4 idle days and drops the oldest (that run then overcounts its time). ⚠= sidereus/pl_runs.py PLR_GP_MAX = sidereus/pl_outcome.py OC_GP_MAX
+GP_MAX = 16   # idle gaps kept per run in r["gp"] (newest); each is > IDLE_S, so an overflow needs > 4 idle days and drops the oldest (that run then overcounts its time). ⚠= chouette/pl_runs.py PLR_GP_MAX = chouette/pl_outcome.py OC_GP_MAX
 
 
 def _gap_note(r, now):
@@ -2329,7 +2329,7 @@ def _fix_reviewed(sid, at):
 
 
 def _fix_req(repo, now):
-    """Newest open security-fix request (DATA_DIR/plreq.json, written only by sidereus/pl_reqs.py) for `repo`, else
+    """Newest open security-fix request (DATA_DIR/plreq.json, written only by chouette/pl_reqs.py) for `repo`, else
     None. ⚠Read-only, metadata only; any read/parse error = None (fail-open: this hook runs for every session)."""
     try:
         with open(os.path.join(DATA_DIR, "plreq.json"), encoding="utf-8") as f:

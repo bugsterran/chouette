@@ -122,7 +122,7 @@ function tlExtTok(rows, bs){
   return o;
 }
 // «More» state of the summary card. ⚠Storage may throw (private mode, quota); the card must still render.
-const TLSUM_MORE_KEY = 'sidereus.tlsumMore';
+const TLSUM_MORE_KEY = 'chouette.tlsumMore';
 function tlSumMoreOn(){ try{ return lsGet(TLSUM_MORE_KEY, '0') === '1'; }catch(e){ return false; } }
 function tlSumMoreSet(on){ try{ lsSet(TLSUM_MORE_KEY, on ? '1' : '0'); }catch(e){ softErr('ls', e); } }
 // Results + Evidence from the gate-evidence cache of 48f (PLEV, read only): commits, runs and gate rows inside [t0, t1].

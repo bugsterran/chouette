@@ -3,11 +3,11 @@ No live data: `file_owner.index`, `file_owner._by_sid` and `review._edit_target`
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-rv = sidereus("review")
-fo = sidereus("file_owner")
+rv = chouette("review")
+fo = chouette("file_owner")
 A, B, C = "aaaa0000-0000-4000-8000-000000000001", "bbbb0000-0000-4000-8000-000000000002", "cccc0000"
 NOW = 1_800_000_000.0
 N = 40

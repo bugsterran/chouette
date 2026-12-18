@@ -3,9 +3,9 @@ import time as _rt
 import unittest
 from datetime import date, timedelta
 
-from tests._load import sidereus
+from tests._load import chouette
 
-bu = sidereus("burn_usage")
+bu = chouette("burn_usage")
 NOW = 1_790_000_000.0   # 2026-09-21 UTC
 
 

@@ -1,6 +1,6 @@
 """Golden output for `live_cwds` on fixed inputs (guards behaviour-preserving splits).
 
-Every dependency is replaced on sidereus.live (clock, ps snapshot, lsof, agent_view, sid probes, warn/stale
+Every dependency is replaced on chouette.live (clock, ps snapshot, lsof, agent_view, sid probes, warn/stale
 hooks), so no live process, file or clock is touched. Each scenario records the return value, the ordered
 trace of dependency calls (with the fake clock reading) and the shared state it leaves behind
 (_live_cache, _live_sids, _live_pid_cwd). Regenerate only for an intended change:
@@ -13,9 +13,9 @@ import subprocess
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-lv = sidereus("live")
+lv = chouette("live")
 
 GOLD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "golden")
 T0 = 1_790_000_000.0

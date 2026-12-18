@@ -1,4 +1,4 @@
-"""OMC 3.x (`.usage-cache.json`) and 5.x (`.usage-cache-anthropic.json`) quota cache sharing (sidereus/quota_local.py).
+"""OMC 3.x (`.usage-cache.json`) and 5.x (`.usage-cache-anthropic.json`) quota cache sharing (chouette/quota_local.py).
 
 Both paths are redirected into a temp dir; the quota clock and file mtimes use the fixed epoch NOW.
 """
@@ -10,7 +10,7 @@ import unittest
 
 from tests import _load
 
-ql = _load.sidereus("quota_local")
+ql = _load.chouette("quota_local")
 
 NOW = 1800000000.0
 
@@ -54,7 +54,7 @@ class OmcCacheTests(unittest.TestCase):
         self.assertEqual(c["source"], "anthropic")
         self.assertEqual(c["lastSuccessAt"], OUT["at"] * 1000)
         self.assertEqual(c["data"]["fiveHourPercent"], 42)
-        self.assertTrue(c["sidereus"])
+        self.assertTrue(c["chouette"])
         for k in ("rateLimited", "rateLimitBackoffs", "errorReason", "credentialIdentity"):
             self.assertNotIn(k, c)
 
@@ -73,7 +73,7 @@ class OmcCacheTests(unittest.TestCase):
     def test_unusable_ignored(self):
         os.mkdir(self.dir)
         self._put(ql.OMC_CACHE, self._ok(30), age=60)
-        for bad in (self._ok(90, sidereus=True), self._ok(90, error=True),
+        for bad in (self._ok(90, chouette=True), self._ok(90, error=True),
                     self._ok(90, rateLimited=True), self._ok(90, source="zai")):
             self._put(ql.OMC_CACHE5, bad, age=1)
             self.assertEqual(ql._quota_from_omc()["data"]["five_hour"]["pct"], 30)

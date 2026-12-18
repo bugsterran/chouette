@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("structure")
+S = chouette("structure")
 
 
 class _Stop(Exception):
@@ -41,7 +41,7 @@ class WarmDiskOnly(unittest.TestCase):
         S._struct_warm_seen.clear()
 
     def _patches(self, clock):
-        cur = sidereus("structure_scan")._struct_build([("a.py", b"def f():\n    return 1\n")])
+        cur = chouette("structure_scan")._struct_build([("a.py", b"def f():\n    return 1\n")])
 
         def now(r, t=False):
             self.builds.append(t)

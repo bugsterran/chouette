@@ -3,14 +3,14 @@ import os
 import tempfile
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
 
 class GitWalkAbs(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.ident = sidereus("ident")
-        cls.gi = sidereus("gitinfo")
+        cls.ident = chouette("ident")
+        cls.gi = chouette("gitinfo")
 
     def setUp(self):
         self.gi._GITROOT.clear()

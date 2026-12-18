@@ -10,11 +10,11 @@ import unittest
 from datetime import datetime
 
 from tests._i18n_js import i18n_prelude
-from tests._load import sidereus, js_fn
+from tests._load import chouette, js_fn
 from tests._node import node_e
 
-att = sidereus("attention")
-work = sidereus("work")
+att = chouette("attention")
+work = chouette("work")
 JS = os.path.join(os.path.dirname(__file__), "..", "web", "js")
 
 

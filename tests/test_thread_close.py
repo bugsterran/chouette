@@ -6,11 +6,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_routes_post import post
 
-bus = sidereus("bus")
-RP = sidereus("routes_post")
+bus = chouette("bus")
+RP = chouette("routes_post")
 import mailbox_core  # noqa: E402  (on sys.path after the loader)
 
 
@@ -20,7 +20,7 @@ def _m(t, frm, th, room=None, to=None, subject=None):
 
 class ThreadClose(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-thclose-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-thclose-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.busf = os.path.join(self.tmp, "bus.jsonl")
         self.rows = []

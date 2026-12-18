@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Claude Code PreToolUse hook (Edit|Write|MultiEdit|NotebookEdit): tells the session when ANOTHER live session
-edited the same file recently, so it learns about a conflict without having to call sidereus_file_peers.
+edited the same file recently, so it learns about a conflict without having to call chouette_file_peers.
 
-- Asks the local viewer (`GET /api/agent/file`, same endpoint as mcp/sidereus_mcp.py sidereus_file_peers).
+- Asks the local viewer (`GET /api/agent/file`, same endpoint as mcp/chouette_mcp.py chouette_file_peers).
 - Emits one line as hookSpecificOutput.additionalContext. ⚠Never blocks (no permissionDecision) — advice only.
 - Silent (empty stdout, exit 0) when the viewer is down/slow/erroring, the tool is not an edit, or no other
   LIVE session edited the file within the viewer's window (30 min).
@@ -19,10 +19,10 @@ import urllib.parse
 import urllib.request
 
 
-def sidereus_port():
-    """Viewer port: env SIDEREUS_PORT > config `port` > 8799. Mirrors mailbox_config.port() but reads the JSON directly
+def chouette_port():
+    """Viewer port: env CHOUETTE_PORT > config `port` > 8799. Mirrors mailbox_config.port() but reads the JSON directly
     (⚠standalone and fast: no repo import). Config: $MAILBOX_CONFIG, else ($MAILBOX_DIR or ~/.mailbox-mcp)/config.local.json."""
-    raw = (os.environ.get("SIDEREUS_PORT") or "").strip()
+    raw = (os.environ.get("CHOUETTE_PORT") or "").strip()
     if raw.isdigit() and 1 <= int(raw) <= 65535:
         return int(raw)
     path = os.environ.get("MAILBOX_CONFIG") or os.path.join(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp",
@@ -37,7 +37,7 @@ def sidereus_port():
     return 8799
 
 
-BASE = "http://127.0.0.1:%d" % sidereus_port()
+BASE = "http://127.0.0.1:%d" % chouette_port()
 TIMEOUT_S = 0.5      # ⚠Runs before EVERY edit — a slow/cold viewer must cost at most this, then pass silently.
 NOTICE_TTL_S = 600   # same (session, file, peer) is not repeated within 10 min
 PRUNE_S = 3600       # state entries older than this are dropped on each write
@@ -129,7 +129,7 @@ def decide(inp, now=None):
     more = " +%d more" % (len(new) - 3) if len(new) > 3 else ""
     unc = " (uncommitted)" if d.get("uncommitted") else ""
     verb = "edited" if len(new) == 1 else "each edited"
-    return "Sidereus: %s%s %s this file%s — check before overwriting." % (who, more, verb, unc)
+    return "Chouette: %s%s %s this file%s — check before overwriting." % (who, more, verb, unc)
 
 
 def main():

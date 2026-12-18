@@ -7,14 +7,14 @@ parts) is in [ARCHITECTURE](ARCHITECTURE.md#extending).
 
 - Metadata only: ids, paths, names, kinds, lines, timestamps, counts. Never message bodies or tool input.
 - Python 3.9 stdlib, no network. Gate: `bash scripts/check.sh --fast`.
-- A new `sidereus/` module goes into the `refactor/STAGE3.md` order and count, or `tests/test_arch.py` fails.
+- A new `chouette/` module goes into the `refactor/STAGE3.md` order and count, or `tests/test_arch.py` fails.
 - Tests never read live files, the clock or the network; patch the owning module.
 
 ## CLI adapter
 
 Reads another CLI's local record files for tokens, model and child runs; live state comes from its hook
-([HOOKS](HOOKS.md)). Copy `sidereus/plat_TEMPLATE.py.txt` to `sidereus/plat_<x>.py`. Examples: `plat_gemini.py`,
-`plat_codex.py`. `adapter_register()` (`sidereus/adapter.py`) checks the contract at import and raises `ValueError`.
+([HOOKS](HOOKS.md)). Copy `chouette/plat_TEMPLATE.py.txt` to `chouette/plat_<x>.py`. Examples: `plat_gemini.py`,
+`plat_codex.py`. `adapter_register()` (`chouette/adapter.py`) checks the contract at import and raises `ValueError`.
 
 | Name | Meaning |
 |---|---|
@@ -24,7 +24,7 @@ Reads another CLI's local record files for tokens, model and child runs; live st
 | `scan(since)` | rows `{sid, path, cwd, project, start, kind, msgs, acts}` (+ `parent`, `rate`) |
 | `session_msgs(path)` | `{id: (in, out, cache, thought, ts, model, cost or None)}` or None |
 
-All required. Optional ones (`LANE`, `harness_items`, `TIME_BUDGET_S`, …) are listed in `sidereus/adapter.py`.
+All required. Optional ones (`LANE`, `harness_items`, `TIME_BUDGET_S`, …) are listed in `chouette/adapter.py`.
 
 Optional `session_meta(path)` feeds the session row's `thinking | effort | session | ctx` strip:
 `{"effort": str or None, "think": bool or None, "t0": epoch, "t1": epoch}` or None. `effort` is the newest turn's
@@ -35,20 +35,20 @@ never read the thinking text.
 - ⚠Local files only: no network, no writes. Tokens and cost never count in Claude's totals.
 - A raising `scan` becomes `[]` plus a warning; one slower than `TIME_BUDGET_S` (1 s) warns.
 
-Register in `sidereus/ext_store.py`: the `PLAT: KEY` pair in `EXT_PLAT`, the import, and the `PLAT_MODS` tuple. Place it
+Register in `chouette/ext_store.py`: the `PLAT: KEY` pair in `EXT_PLAT`, the import, and the `PLAT_MODS` tuple. Place it
 before `ext_store` in STAGE3. Tests: `tests/test_adapter_contract.py` and a fixture `scan` test (`tests/test_ext*.py`).
 
 A CLI that only needs a hook-less session row (folder, start, last activity) and has no token records to read goes in
-the presence registry instead: `PRES_MODS` in `sidereus/ext_presence.py` (see `plat_cursor.py`, `plat_copilot.py`).
+the presence registry instead: `PRES_MODS` in `chouette/ext_presence.py` (see `plat_cursor.py`, `plat_copilot.py`).
 ⚠Not in `PLAT_MODS` — that registry also drives token reads (Cursor's tokens come from hook `stop` counts).
 
 ## Language plug-in
 
-Teaches the Structure tab's «Size» treemap a language. File `sidereus/structure_lang_<x>.py`; example
+Teaches the Structure tab's «Size» treemap a language. File `chouette/structure_lang_<x>.py`; example
 `structure_lang_rs.py`.
 
 ```python
-from sidereus.structure_plug import lang_register
+from chouette.structure_plug import lang_register
 
 lang_register("rust", {"exts": (".rs",), "scan": rs_scan,
                        "test": r"(?:_tests?|(?:^|/)tests?)\.rs$", "test_dirs": ("tests", "benches"), "skip": ("target",)})
@@ -80,7 +80,7 @@ finishes in under 1 s.
 
 A pipeline is the order of stages; a skill is the procedure inside one stage (a stage can name a `skill`).
 
-1. Write: `<project>/.claude/pipelines/<name>.json` (keys below). Checked on save by `sidereus/pipeline_schema.py`
+1. Write: `<project>/.claude/pipelines/<name>.json` (keys below). Checked on save by `chouette/pipeline_schema.py`
    and in `check.sh --fast` by `scripts/pipeline_check.mjs`.
 2. Delivery: `pipelines_brief.py` adds the list to each session at SessionStart ([HOOKS](HOOKS.md#pipelines_briefpy)).
 3. Enforcement: the session runs the stages itself with the Agent tool, tagged `[pl:<pipeline>/<stage>]`. `pl_mark.py`
@@ -90,7 +90,7 @@ A pipeline is the order of stages; a skill is the procedure inside one stage (a 
 
 Internals: [dev/PIPELINE.md](dev/PIPELINE.md). Review pipelines per CLI, with templates: [REVIEW-PIPELINES.md](REVIEW-PIPELINES.md).
 
-`<project>/.claude/pipelines/<name>.json`, name `[a-z0-9-]{1,40}`. Example `.claude/pipelines/sidereus-change.json`.
+`<project>/.claude/pipelines/<name>.json`, name `[a-z0-9-]{1,40}`. Example `.claude/pipelines/chouette-change.json`.
 
 ```json
 { "v": 1, "name": "my-change", "title": "Change", "defaults": {"model": "inherit"},
@@ -128,7 +128,7 @@ Tests: `tests/test_pipeline*.py`; `check.sh --fast` also runs `scripts/pipeline_
 ## Verdict guide
 
 Each Harness verdict id has a «Next step» guide: `docs/verdicts/<id>.md` (English) and `<id>.ko.md` (Korean, same headings).
-Add a file to explain a new verdict id; `sidereus/verdict_guide.py` reads it, GET `/api/verdict-guide?lang=` serves it.
+Add a file to explain a new verdict id; `chouette/verdict_guide.py` reads it, GET `/api/verdict-guide?lang=` serves it.
 
 ```md
 # my_verdict
@@ -149,7 +149,7 @@ One line; for `self`, one command or setting location (`/hooks`).
 Required when Who acts is `owner`.
 
 ## Pipeline
-Optional: the pipeline to hand it to (`sidereus-bugfix`).
+Optional: the pipeline to hand it to (`chouette-bugfix`).
 ```
 
 - Id `[a-z][a-z0-9_-]{0,40}`; `Who acts` is `self`, `ai` or `owner`; each field up to 300 characters.
@@ -159,7 +159,7 @@ Tests: `tests/test_verdict_guide.py` (every id the server emits needs a file).
 
 ## Reading state from another program
 
-- Use `GET /api/v1/state` («sidereus-state v1», `sidereus/state_v1.py`; schema `docs/schema/sidereus-state.v1.json`).
+- Use `GET /api/v1/state` («chouette-state v1», `chouette/state_v1.py`; schema `docs/schema/chouette-state.v1.json`).
   `/api/state` and `/api/messages` are internal (`n` defaults to 200, caps at 1000, ≤ 0 is 400).
 - v1 may gain optional fields; removing, renaming or redefining one makes v2.
 - `sessions[].runs` (optional): the head pipeline run plus up to 5 earlier runs per pipeline name, newest first;

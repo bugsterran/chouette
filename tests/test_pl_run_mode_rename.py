@@ -1,12 +1,12 @@
 """Run panel «Mode» select must not be read as the Watch/Edit toggle; Save scrolls the diff preview in;
-canvas rename keeps the stage's own key order (sidereus/pipeline.py _replace). No live files."""
+canvas rename keeps the stage's own key order (chouette/pipeline.py _replace). No live files."""
 import os
 import re
 import unittest
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-PL = sidereus("pipeline")
+PL = chouette("pipeline")
 
 
 def _src(path):

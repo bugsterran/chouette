@@ -1,7 +1,7 @@
 // «Overview» side panel (49 ovHtml): one panel, tabs Pipelines (R4) · Structure · Security (R5), each tab label with a summary badge.
 // Only the picked tab's body is built. Metadata only; clicks open existing views.
 // ⚠Server text (project, run name, commit, msg, paths) is user data: esc() only, never T().
-const OV_TAB_LBL = { pipe: 'Pipelines', map: 'Structure', sec: 'Security' }, OV_TAB_BODY = { pipe: 'ovpipe', map: 'ovmapc', sec: 'ovsecc' }, OV_TAB_PREF = 'sidereus.ovTab';
+const OV_TAB_LBL = { pipe: 'Pipelines', map: 'Structure', sec: 'Security' }, OV_TAB_BODY = { pipe: 'ovpipe', map: 'ovmapc', sec: 'ovsecc' }, OV_TAB_PREF = 'chouette.ovTab';
 function ovTabs(){ return (typeof FEATS === 'object' && FEATS && FEATS.pipeline === false ? [] : ['pipe']).concat(['map', 'sec']); }
 // Shown tab: this load's pick, else the stored pref; an unknown value or a tab that is off shows the first available tab (the pick is kept).
 function ovTabCur(){

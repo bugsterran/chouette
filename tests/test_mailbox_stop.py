@@ -168,7 +168,7 @@ class MailboxStop(unittest.TestCase):
         self.assertTrue(read)
         self.assertLessEqual(sum(read), mod.BUS_TAIL)
 
-    # --- Sidereus relays (kind:relay, idSrc:viewer) ---
+    # --- Chouette relays (kind:relay, idSrc:viewer) ---
     def relay(self, sid=None, src="viewer", body="DO-THIS", to=ME):
         self.n += 1
         mid = f"r{self.n}"
@@ -202,7 +202,7 @@ class MailboxStop(unittest.TestCase):
     def test_relay_other_sid_or_source_ignored(self):
         self.relay(sid="other")
         self.assertIsNone(self.run_hook(sid="s1"))
-        self.relay(src="mcp")                               # not from Sidereus -> plain mail, metadata only
+        self.relay(src="mcp")                               # not from Chouette -> plain mail, metadata only
         out = self.run_hook(sid="s1")
         self.assertIn("[mailbox]", out["reason"])
         self.assertNotIn("DO-THIS", out["reason"])
@@ -251,7 +251,7 @@ class MailboxStop(unittest.TestCase):
         r = out["reason"]
         self.assertTrue("y" * 20000 + f"… (truncated — read the full text with mailbox_inbox, id {mid})" in r)
         self.assertFalse("y" * 20001 in r)
-        self.assertLess(r.index("[Sidereus relay"), r.index("[mailbox]"))
+        self.assertLess(r.index("[Chouette relay"), r.index("[mailbox]"))
         self.assertIn("1 new mail", r)                            # the relay is not counted as mail
 
     def test_relay_ui_sized_body_whole(self):

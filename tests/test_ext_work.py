@@ -2,10 +2,10 @@
 import time
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-ext = sidereus("ext")
-st = sidereus("ext_store")   # store internals are patched on their owner
+ext = chouette("ext")
+st = chouette("ext_store")   # store internals are patched on their owner
 
 
 class ExtWork(unittest.TestCase):

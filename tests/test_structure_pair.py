@@ -1,4 +1,4 @@
-"""Tests for source <-> test pairing (sidereus/structure.py `_struct_pair_match` + `structure_pair`).
+"""Tests for source <-> test pairing (chouette/structure.py `_struct_pair_match` + `structure_pair`).
 
 The matcher is pure (file list + reader in); the endpoint runs on a temp dir with the allow list patched.
 """
@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-S = sidereus("structure")
+S = chouette("structure")
 
 
 def _m(rel, files, bodies=None):
@@ -21,16 +21,16 @@ def _m(rel, files, bodies=None):
 
 class NameRules(unittest.TestCase):
     def test_python_test_prefix_and_suffix(self):
-        fs = ["sidereus/retro.py", "tests/test_retro.py", "sidereus/retro_test.py", "tests/test_other.py"]
-        t, got = _m("sidereus/retro.py", fs)
+        fs = ["chouette/retro.py", "tests/test_retro.py", "chouette/retro_test.py", "tests/test_other.py"]
+        t, got = _m("chouette/retro.py", fs)
         self.assertFalse(t)
-        self.assertEqual({f for f, _ in got}, {"tests/test_retro.py", "sidereus/retro_test.py"})
-        self.assertEqual(got[0], ("sidereus/retro_test.py", "dir"))
+        self.assertEqual({f for f, _ in got}, {"tests/test_retro.py", "chouette/retro_test.py"})
+        self.assertEqual(got[0], ("chouette/retro_test.py", "dir"))
 
     def test_python_reverse(self):
-        t, got = _m("tests/test_retro.py", ["sidereus/retro.py", "tests/test_retro.py", "web/retro.js"])
+        t, got = _m("tests/test_retro.py", ["chouette/retro.py", "tests/test_retro.py", "web/retro.js"])
         self.assertTrue(t)
-        self.assertEqual(got, [("sidereus/retro.py", "name")])
+        self.assertEqual(got, [("chouette/retro.py", "name")])
 
     def test_java_mirror_beats_name(self):
         fs = ["src/main/java/a/b/Foo.java", "src/test/java/a/b/FooTest.java",
@@ -49,34 +49,34 @@ class NameRules(unittest.TestCase):
         self.assertTrue(all(r == "dir" for _f, r in got))
 
     def test_other_language_is_not_a_pair(self):
-        _t, got = _m("sidereus/retro.py", ["sidereus/retro.py", "web/retro.test.js"])
+        _t, got = _m("chouette/retro.py", ["chouette/retro.py", "web/retro.test.js"])
         self.assertEqual(got, [])
 
 
 class RefFallback(unittest.TestCase):
     def test_python_quoted_module_name(self):
-        fs = ["sidereus/usage.py", "tests/test_quota_who.py", "tests/test_x.py"]
-        b = {"tests/test_quota_who.py": 'u = _load.sidereus("usage")\n', "tests/test_x.py": "usage = 1\n"}
-        _t, got = _m("sidereus/usage.py", fs, b)
+        fs = ["chouette/usage.py", "tests/test_quota_who.py", "tests/test_x.py"]
+        b = {"tests/test_quota_who.py": 'u = _load.chouette("usage")\n', "tests/test_x.py": "usage = 1\n"}
+        _t, got = _m("chouette/usage.py", fs, b)
         self.assertEqual(got, [("tests/test_quota_who.py", "ref")])
         _t, back = _m("tests/test_quota_who.py", fs, b)
-        self.assertEqual(back, [("sidereus/usage.py", "ref")])
+        self.assertEqual(back, [("chouette/usage.py", "ref")])
 
     def test_name_match_skips_fallback(self):
-        fs = ["sidereus/retro.py", "tests/test_retro.py", "tests/test_y.py"]
-        _t, got = _m("sidereus/retro.py", fs, {"tests/test_y.py": "import retro\n"})
+        fs = ["chouette/retro.py", "tests/test_retro.py", "tests/test_y.py"]
+        _t, got = _m("chouette/retro.py", fs, {"tests/test_y.py": "import retro\n"})
         self.assertEqual(got, [("tests/test_retro.py", "name")])
 
     def test_python_quoted_string_is_not_a_reference(self):
-        fs = ["sidereus/usage.py", "tests/test_other.py"]
-        b = {"tests/test_other.py": 'x = "usage"\ny = \'sidereus("usage")\'\n"""\nimport sidereus.usage\n"""\n# import sidereus.usage\n'}
-        self.assertEqual(_m("sidereus/usage.py", fs, b)[1], [])
+        fs = ["chouette/usage.py", "tests/test_other.py"]
+        b = {"tests/test_other.py": 'x = "usage"\ny = \'chouette("usage")\'\n"""\nimport chouette.usage\n"""\n# import chouette.usage\n'}
+        self.assertEqual(_m("chouette/usage.py", fs, b)[1], [])
 
     def test_python_import_forms(self):
-        fs = ["sidereus/usage.py", "tests/test_a.py", "tests/test_b.py", "tests/test_c.py"]
-        b = {"tests/test_a.py": "import sidereus.usage as u\n", "tests/test_b.py": "from sidereus import (live,\n  usage)\n",
-             "tests/test_c.py": "from sidereus.usage import quota_who\n"}
-        self.assertEqual(len(_m("sidereus/usage.py", fs, b)[1]), 3)
+        fs = ["chouette/usage.py", "tests/test_a.py", "tests/test_b.py", "tests/test_c.py"]
+        b = {"tests/test_a.py": "import chouette.usage as u\n", "tests/test_b.py": "from chouette import (live,\n  usage)\n",
+             "tests/test_c.py": "from chouette.usage import quota_who\n"}
+        self.assertEqual(len(_m("chouette/usage.py", fs, b)[1]), 3)
 
     def test_js_import_path(self):
         fs = ["src/lib/clock.ts", "src/app.test.ts", "src/other.test.ts"]
@@ -122,10 +122,10 @@ class RefOrderByUses(unittest.TestCase):
         self.assertEqual([f for f, _ in got[1:]], sorted([f for f, _ in got[1:]], key=lambda f: (len(f), f)))
 
     def test_python_loader_binding_and_js_names(self):
-        fs = ["sidereus/usage.py", "tests/test_a.py", "tests/test_b.py"]
-        b = {"tests/test_a.py": 'U = _load.sidereus("usage")\nU.f()\n',
-             "tests/test_b.py": 'from sidereus.usage import f, g as h\nf(); h(); h()\n# f f f\n'}
-        self.assertEqual(_u("sidereus/usage.py", fs, b), [("tests/test_b.py", 3), ("tests/test_a.py", 1)])
+        fs = ["chouette/usage.py", "tests/test_a.py", "tests/test_b.py"]
+        b = {"tests/test_a.py": 'U = _load.chouette("usage")\nU.f()\n',
+             "tests/test_b.py": 'from chouette.usage import f, g as h\nf(); h(); h()\n# f f f\n'}
+        self.assertEqual(_u("chouette/usage.py", fs, b), [("tests/test_b.py", 3), ("tests/test_a.py", 1)])
         fs = ["src/clock.ts", "src/a.test.ts", "src/b.test.ts"]
         b = {"src/a.test.ts": "import { now } from './clock'\nnow()\n",
              "src/b.test.ts": "import * as c from './clock'\nc.now(); c.tick() // c\n"}

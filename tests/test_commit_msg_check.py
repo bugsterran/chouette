@@ -9,7 +9,7 @@ _spec = importlib.util.spec_from_file_location("commit_msg_check", os.path.join(
 cmc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cmc)
 
-CODE = ["sidereus/a.py"]
+CODE = ["chouette/a.py"]
 REL = ["CHANGELOG.md", "pyproject.toml"]
 
 

@@ -1,4 +1,4 @@
-"""Config `mailbox_watch` (sidereus/prefs.py): validator, effective default (on), prefs_get/prefs_set round trip.
+"""Config `mailbox_watch` (chouette/prefs.py): validator, effective default (on), prefs_get/prefs_set round trip.
 
 ⚠Config path is a temp file — never the live config.local.json.
 """
@@ -9,15 +9,15 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_prefs import _ENV_CLEAR
 
-P = sidereus("prefs")
+P = chouette("prefs")
 
 
 class MailWatch(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-mw-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-mw-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.path = os.path.join(self.tmp, "config.local.json")
         for p in (mock.patch.object(P, "CONFIG_PATH", self.path), mock.patch.dict(os.environ, _ENV_CLEAR),
@@ -78,7 +78,7 @@ class MailWatch(unittest.TestCase):
 class MailboxConfigLoad(unittest.TestCase):
     def test_load_keeps_key_without_warning(self):
         import mailbox_config as mc
-        tmp = tempfile.mkdtemp(prefix="sidereus-mwcfg-")
+        tmp = tempfile.mkdtemp(prefix="chouette-mwcfg-")
         self.addCleanup(shutil.rmtree, tmp, True)
         path = os.path.join(tmp, "config.local.json")
         v = {"mode": "off", "projects": {"/w": "on"}}
@@ -110,17 +110,17 @@ class MailboxConfigLoad(unittest.TestCase):
         self.assertEqual(out["claude_roots"], roots)
 
     def test_server_import_sees_saved_feature_toggle(self):
-        # Fresh interpreter = the server's import order (sidereus.config CFG -> prefs.effective -> features._TOGGLES).
+        # Fresh interpreter = the server's import order (chouette.config CFG -> prefs.effective -> features._TOGGLES).
         import subprocess
         import sys
         from tests._load import ROOT
-        tmp = tempfile.mkdtemp(prefix="sidereus-mwfeat-")
+        tmp = tempfile.mkdtemp(prefix="chouette-mwfeat-")
         self.addCleanup(shutil.rmtree, tmp, True)
         path = os.path.join(tmp, "config.local.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"features": {"retro": False}, "pipeline_apply": {"mode": "off", "projects": {}}}, f)
         env = dict(os.environ, MAILBOX_DIR=tmp, MAILBOX_CONFIG=path)
-        code = ("import json; from sidereus import prefs, features; "
+        code = ("import json; from chouette import prefs, features; "
                 "print(json.dumps([prefs.effective('features'), features._TOGGLES, prefs.effective('pipeline_apply')['mode']]))")
         out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, encoding="utf-8")
         self.assertEqual(out.returncode, 0, out.stderr[-500:])

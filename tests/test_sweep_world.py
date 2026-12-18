@@ -11,27 +11,27 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import js_fn, sidereus
+from tests._load import js_fn, chouette
 from tests._node import node_e
 from tests.test_ident_slug import _fake_os
 from tests.test_pl_start_checklist_r1_r2_js import STUBS
 
-ident = sidereus("ident")
-parse = sidereus("parse")
-pipeline = sidereus("pipeline")
-hook_connect = sidereus("hook_connect")
+ident = chouette("ident")
+parse = chouette("parse")
+pipeline = chouette("pipeline")
+hook_connect = chouette("hook_connect")
 # plat_cursor/plat_copilot.root are stubbed by tests._load; their paths are covered through hook_connect._files
-plats = [sidereus(n) for n in ("plat_codex", "plat_gemini")]
-demo_data = sidereus("demo_data")
-plat_pi = sidereus("plat_pi")
-work = sidereus("work")
-ctxsrc = sidereus("ctxsrc")
-toolinv = sidereus("toolinv")
-notes = sidereus("notes")
-live_win = sidereus("live_win")
-ctx_marks = sidereus("ctx_marks")
-attention = sidereus("attention")
-bgtasks = sidereus("bgtasks")   # boot_time runs sysctl: stubbed in case h
+plats = [chouette(n) for n in ("plat_codex", "plat_gemini")]
+demo_data = chouette("demo_data")
+plat_pi = chouette("plat_pi")
+work = chouette("work")
+ctxsrc = chouette("ctxsrc")
+toolinv = chouette("toolinv")
+notes = chouette("notes")
+live_win = chouette("live_win")
+ctx_marks = chouette("ctx_marks")
+attention = chouette("attention")
+bgtasks = chouette("bgtasks")   # boot_time runs sysctl: stubbed in case h
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("sweep_world", os.path.join(ROOT, "scripts", "sweep_world.py"))
@@ -55,7 +55,7 @@ def _tree(d):
 
 class SweepWorld(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-sweep-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-sweep-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.out = os.path.join(self.tmp, "w")
         self.lines = sw.build(self.out, 8899, NOW)
@@ -70,13 +70,13 @@ class SweepWorld(unittest.TestCase):
 
     def test_env_and_launch_lines(self):
         o = os.path.realpath(self.out)
-        for k, sub in (("HOME", "home"), ("CLAUDE_CONFIG_DIR", "cc"), ("MAILBOX_DIR", "data"), ("SIDEREUS_USER_HOME", "home")):
+        for k, sub in (("HOME", "home"), ("CLAUDE_CONFIG_DIR", "cc"), ("MAILBOX_DIR", "data"), ("CHOUETTE_USER_HOME", "home")):
             self.assertIn("export %s=%s" % (k, shlex.quote(os.path.join(o, sub))), self.lines)   # Windows paths get quoted
         self.assertTrue(self.lines[-1].endswith(" start --port 8899"), self.lines[-1])
-        self.assertIn("sidereus_cli.py", self.lines[-1])   # quoted on Windows: ...sidereus_cli.py' start
+        self.assertIn("chouette_cli.py", self.lines[-1])   # quoted on Windows: ...chouette_cli.py' start
 
     def test_env_disables_quota_lookup(self):
-        self.assertIn("export SIDEREUS_QUOTA_LOOKUP=0", self.lines)   # sandbox must not read the keychain or call the usage API
+        self.assertIn("export CHOUETTE_QUOTA_LOOKUP=0", self.lines)   # sandbox must not read the keychain or call the usage API
 
     def test_refuses_non_empty_and_tool_dirs(self):
         with self.assertRaises(ValueError):
@@ -174,7 +174,7 @@ class SweepWorld(unittest.TestCase):
         self.assertTrue(os.path.isfile(fp))
         self.assertTrue(os.path.isdir(cwd))                               # cwd exists in the world
         self.assertTrue(fp.startswith(os.path.realpath(self.out) + os.sep))
-        root = os.path.join(home, ".pi", "agent")                          # plat_pi.root() default under SIDEREUS_USER_HOME
+        root = os.path.join(home, ".pi", "agent")                          # plat_pi.root() default under CHOUETTE_USER_HOME
         self.assertTrue(fp.startswith(os.path.join(root, "sessions") + os.sep))
         self.assertIn("PI_CODING_AGENT_DIR", self.lines[0])               # unset, so the sandbox home wins
         self.addCleanup(plat_pi._cache.clear)
@@ -193,7 +193,7 @@ class SweepWorld(unittest.TestCase):
 
     def test_e_hook_paths_under_sandbox_home(self):
         home = self.p["home"]
-        env = {"SIDEREUS_USER_HOME": home}
+        env = {"CHOUETTE_USER_HOME": home}
         with mock.patch.dict(os.environ, env), mock.patch.object(hook_connect, "HC_FILES", None):
             for k in ("CODEX_HOME", "GEMINI_CLI_HOME", "COPILOT_HOME"):
                 os.environ.pop(k, None)
@@ -291,11 +291,11 @@ class DemoSlug(unittest.TestCase):
 
 class SweepWorldNoAttentionImport(unittest.TestCase):
     def test_thresholds_read_without_importing_attention(self):
-        # The sweep tool must not import sidereus.attention (its import chain runs git and makes DATA_DIR folders).
+        # The sweep tool must not import chouette.attention (its import chain runs git and makes DATA_DIR folders).
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         code = ("import sys, runpy; sys.argv = ['sweep_world.py', '--help'];\n"
                 "try:\n runpy.run_path(%r, run_name='not_main')\nexcept SystemExit: pass\n"
-                "print('sidereus.attention' in sys.modules)") % os.path.join(root, "scripts", "sweep_world.py")
+                "print('chouette.attention' in sys.modules)") % os.path.join(root, "scripts", "sweep_world.py")
         r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, encoding="utf-8", timeout=30, cwd=root)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip().splitlines()[-1], "False")
@@ -305,7 +305,7 @@ class SweepWorldNoAttentionImport(unittest.TestCase):
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "sweep_world.py"))
         sw = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(sw)
-        att = sidereus("attention")
+        att = chouette("attention")
         self.assertEqual((sw.ATT_DONE_S, sw.ATT_LOOP_N), (att.ATT_DONE_S, att.ATT_LOOP_N))
 
 if __name__ == "__main__":

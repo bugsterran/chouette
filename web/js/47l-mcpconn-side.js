@@ -3,7 +3,7 @@
 // ⚠Rule 7: composed text leaves only through «Confirm — send» (mcpcSend); «Reconnect» shows steps + Copy and sends nothing.
 // ⚠Rule 1: the wire text carries the server name and the person's one-line note only — no state, error code, count or scope.
 const MCPC_SENDS = ['task', 'diag', 'restart'];
-const MCPC_LOG_KEY = 'sidereus.mcpclog', MCPC_LOG_MAX = 20;
+const MCPC_LOG_KEY = 'chouette.mcpclog', MCPC_LOG_MAX = 20;
 function mcpcActLbl(a, st){
   return a === 'task' ? T('Task') : a === 'diag' ? T('Diagnose') : a === 'restart' ? T('Restart', 'mcp') : st === 'auth' ? T('Login steps') : T('Reconnect');
 }
@@ -156,7 +156,7 @@ function mcpcSideHtml(d, row){
   if(kd !== 'mcp') return mcpcKindSide(d, row, kd) + mcpcLogCard();
   return mcpcStateCard(d) + mcpcCallsCard(d) + mcpcDetailCard(d, row) + mcpcLogCard();
 }
-// Mailbox thread label (pre = 'mcp' or the kind); ⚠must match sidereus/bus.py DM_THREAD (<= 60 chars of [\w .·:-]) or /api/dm refuses the send.
+// Mailbox thread label (pre = 'mcp' or the kind); ⚠must match chouette/bus.py DM_THREAD (<= 60 chars of [\w .·:-]) or /api/dm refuses the send.
 function mcpcThread(name, pre){ return ((pre || 'mcp') + ':' + String(name || '').replace(/[^\w .·:-]/g, '-')).slice(0, 60); }
 // The only sender. ⚠Recipient = the session's logged-in mailbox id (mboxIn); the body is recomputed from the same inputs the preview showed.
 // A kind item (47m) sends «Task» only; its note key is kind:name so a same-named MCP server keeps its own draft.

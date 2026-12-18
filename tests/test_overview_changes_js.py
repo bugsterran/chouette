@@ -637,10 +637,10 @@ class OverviewChanges(unittest.TestCase):
     def test_r2_width_pref_clamped_fold_pref_ignored(self):
         out = h("SESS = " + js([sess(1, state="ask")]) + ";",
                 "OUT.push(OVCP.w, OVCP.fold.size > 0, OVCP.sbs, ovcpW('abc'), ovcpW(100), ovcpW(700.4), ovcpW(99999));"
-                " ovcpSetW(5000, true); OUT.push(LS['sidereus.ovcp.w'], FEED.style['--ovcpw']);"
-                " ovcpSetW(0, true); OUT.push('sidereus.ovcp.w' in LS, '--ovcpw' in FEED.style);"
-                " ovcpOpen(); clickOn(findBy('data-ovcpa', 'sbs')); OUT.push(LS['sidereus.ovcp.sbs'], OVCP.sbs, LS['sidereus.ovcp.fold'], OVCP.open);",
-                ls="LS['sidereus.ovcp.w'] = '100'; LS['sidereus.ovcp.fold'] = '1'; LS['sidereus.ovcp.sbs'] = '1';")
+                " ovcpSetW(5000, true); OUT.push(LS['chouette.ovcp.w'], FEED.style['--ovcpw']);"
+                " ovcpSetW(0, true); OUT.push('chouette.ovcp.w' in LS, '--ovcpw' in FEED.style);"
+                " ovcpOpen(); clickOn(findBy('data-ovcpa', 'sbs')); OUT.push(LS['chouette.ovcp.sbs'], OVCP.sbs, LS['chouette.ovcp.fold'], OVCP.open);",
+                ls="LS['chouette.ovcp.w'] = '100'; LS['chouette.ovcp.fold'] = '1'; LS['chouette.ovcp.sbs'] = '1';")
         self.assertEqual(out[:7], [640, False, True, 0, 640, 700, 3840])                # saved 100 → 640 min; the old fold pref seeds no tree fold
         self.assertEqual(out[7:9], ["3840", "3840px"])
         self.assertEqual(out[9:11], [False, False])                                     # default = no property: CSS 75vw

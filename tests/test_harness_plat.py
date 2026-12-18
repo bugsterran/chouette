@@ -1,4 +1,4 @@
-"""Harness map per platform (sidereus/harness_plat.py + plat_codex/plat_gemini harness_items): lanes, transports,
+"""Harness map per platform (chouette/harness_plat.py + plat_codex/plat_gemini harness_items): lanes, transports,
 rule order, plats detection, refs. Fixture homes live in a temp dir; `root` is patched on the plat modules."""
 import json
 import os
@@ -6,14 +6,14 @@ import shutil
 import tempfile
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-HP = sidereus("harness_plat")
-H = sidereus("harness")
-CX = sidereus("plat_codex")
-GM = sidereus("plat_gemini")
-CS = sidereus("ctxsrc")
+HP = chouette("harness_plat")
+H = chouette("harness")
+CX = chouette("plat_codex")
+GM = chouette("plat_gemini")
+CS = chouette("ctxsrc")
 SECRET = "SENTINEL-sk-9f8e7d"  # gitleaks:allow
 
 
@@ -25,7 +25,7 @@ def _w(p, body):
 
 class HarnessPlatTest(unittest.TestCase):
     def setUp(self):
-        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-hp-"))
+        t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-hp-"))
         cx, gm, self.repo = os.path.join(t, "codex"), os.path.join(t, "gemini"), os.path.join(t, "repo")
         self.proj = os.path.join(self.repo, "sub", "proj")
         _w(os.path.join(cx, "hooks", "inject.py"), 'print({"additionalContext": 1})\n')
@@ -214,7 +214,7 @@ class HarnessPlatTest(unittest.TestCase):
 
     def test_demo_carries_person_cards(self):
         """R1/R4: the demo report has counts.person and cards with and without tests."""
-        from sidereus import demo
+        from chouette import demo
         rep = demo._demo_harness(1e9, "/api/harness")[1]["report"]
         p = rep["person"]
         self.assertEqual((rep["counts"]["person"], p["runs"], len(p["cards"])), (3, 3, 3))
@@ -231,7 +231,7 @@ class HarnessPlatTest(unittest.TestCase):
                 rt = self._body(plat)["runtime"]
                 self.assertEqual((rt["state"], rt["items"]), ("none", []), plat)
                 self.assertIn("--category security --dev", rt["cmd"])
-            sidereus("sec_runtime").write(HP.arch_verify.ARCH_DIR, {"at": 1.0, "report": "", "dev": False, "offline": True,
+            chouette("sec_runtime").write(HP.arch_verify.ARCH_DIR, {"at": 1.0, "report": "", "dev": False, "offline": True,
                                                                      "items": []})
             for plat in ("cc", "cx"):
                 rt = self._body(plat)["runtime"]
@@ -251,7 +251,7 @@ class HarnessPlatTest(unittest.TestCase):
         self.assertEqual((code, calls, b["commits"]), (200, [60], [{"h": "abcdef1", "ct": 5}]))
 
     def test_evidence_only_accepts_worktree_of_allowed_repo(self):
-        PP = sidereus("pipeline_projects")
+        PP = chouette("pipeline_projects")
         main, wt, other = (os.path.join(self.tmp, n) for n in ("main", "wt", "other"))
         os.makedirs(os.path.join(main, ".git", "worktrees", "x"))
         os.makedirs(other)

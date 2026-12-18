@@ -64,7 +64,7 @@ CI 는 푸시된 결과를 검사하고, Chouette 는 그 결과에 이른 과�
 
 판정: 유지.
 
-다음: 아직 확인되지 않은 게이트에도 돌린다. 2026-10-25 주간 리포트(로컬, 6번 항목 참고) 기준 `sidereus-change` 파이프라인 게이트 8개 중 3개만 실패할 수 있음이 확인됐다.
+다음: 아직 확인되지 않은 게이트에도 돌린다. 2026-10-25 주간 리포트(로컬, 6번 항목 참고) 기준 `chouette-change` 파이프라인 게이트 8개 중 3개만 실패할 수 있음이 확인됐다.
 
 ## 6. 게이트 통과가 그 뒤에도 유지됐나
 
@@ -72,7 +72,7 @@ CI 는 푸시된 결과를 검사하고, Chouette 는 그 결과에 이른 과�
 
 해 본 것: 실행이 끝날 때 파이프라인별로 쓰는 주간 리포트(리포트는 로컬에만 있고 `eval/` 은 커밋하지 않는다).
 
-측정: `sidereus-change` 의 2026-10-25 로컬 리포트: 실행 33회, 순서 위반 14건 차단, 통과 22건 중 나중에 깨진 것 0건, 22건 모두 수정이 뒤따름, 최근 30일 실행의 70% 에서 리뷰 되돌림. 통과 22건은 커밋 4개에서 나왔다: [0fbd6f55](https://github.com/bugsterran/sidereus/commit/0fbd6f55), [96b7e98b](https://github.com/bugsterran/sidereus/commit/96b7e98b), [d788c6f7](https://github.com/bugsterran/sidereus/commit/d788c6f7), [a8c82d5b](https://github.com/bugsterran/sidereus/commit/a8c82d5b).
+측정: `chouette-change` 의 2026-10-25 로컬 리포트: 실행 33회, 순서 위반 14건 차단, 통과 22건 중 나중에 깨진 것 0건, 22건 모두 수정이 뒤따름, 최근 30일 실행의 70% 에서 리뷰 되돌림. 통과 22건은 커밋 4개에서 나왔다: [0fbd6f55](https://github.com/bugsterran/sidereus/commit/0fbd6f55), [96b7e98b](https://github.com/bugsterran/sidereus/commit/96b7e98b), [d788c6f7](https://github.com/bugsterran/sidereus/commit/d788c6f7), [a8c82d5b](https://github.com/bugsterran/sidereus/commit/a8c82d5b).
 
 판정: 미정. 모든 통과에 켜지는 신호로는 아직 통과끼리 구분이 안 된다.
 

@@ -41,8 +41,8 @@ class TlgBase(unittest.TestCase):
         self.assertEqual(r["urls"], ["/api/git/diff?view=rail&cwd=%2Fr%2Fa&base=head&sid=s1"])
 
     def test_stored_and_invalid_pref(self):
-        self.assertEqual(run("R.base = tlgBase;", {"sidereus.tlgbase": "remote"})["base"], "remote")
-        self.assertEqual(run("R.base = tlgBase;", {"sidereus.tlgbase": "x;evil"})["base"], "head")
+        self.assertEqual(run("R.base = tlgBase;", {"chouette.tlgbase": "remote"})["base"], "remote")
+        self.assertEqual(run("R.base = tlgBase;", {"chouette.tlgbase": "x;evil"})["base"], "head")
 
     def test_options_match_rail_modes(self):
         r = run("R.opts = TLG_BASES.map(x => x[0]);")
@@ -56,7 +56,7 @@ class TlgBase(unittest.TestCase):
                 "tlgBaseSet('upstream'); R.keys = Object.keys(tlgC); tlgBaseSet('bogus'); R.base = tlgBase;")
         self.assertEqual(r["urls"], ["/api/git/diff?view=rail&cwd=%2Fr%2Fa&base=head&sid=s1",
                                      "/api/git/diff?view=rail&cwd=%2Fr%2Fa&base=upstream&sid=s1"])
-        self.assertEqual((r["base"], r["saved"], r["keys"]), ("upstream", {"sidereus.tlgbase": "upstream"}, ["/r/a"]))
+        self.assertEqual((r["base"], r["saved"], r["keys"]), ("upstream", {"chouette.tlgbase": "upstream"}, ["/r/a"]))
 
     def test_tip_names_baseline(self):
         r = run("R.t = [tlgBaseTip({ok: true, baseKind: 'head', baseMode: 'head', branch: 'dev'}),"

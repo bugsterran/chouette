@@ -6,11 +6,11 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import js_fn, sidereus
+from tests._load import js_fn, chouette
 from tests._node import node_e
 
-S = sidereus("sessions_children")
-R = sidereus("pl_runs")
+S = chouette("sessions_children")
+R = chouette("pl_runs")
 
 
 class RowKey(unittest.TestCase):
@@ -60,11 +60,11 @@ class Chip(unittest.TestCase):
 
     def test_three_differ(self):
         run, decl, und = self._chips([
-            {"plrun": [{"name": "old", "cur": "A", "end": 5}, {"name": "sidereus-change", "cur": "Verify"}]},
+            {"plrun": [{"name": "old", "cur": "A", "end": 5}, {"name": "chouette-change", "cur": "Verify"}]},
             {"plNone": {"cat": "explore"}},
             {"plNone": {"u": 1}},
         ])
-        self.assertIn('<span class="splnm">sidereus-change</span><span class="splst"> · Verify</span>', run)
+        self.assertIn('<span class="splnm">chouette-change</span><span class="splst"> · Verify</span>', run)
         self.assertIn('class="spl spln"', decl)
         self.assertIn(">No pipeline · explore</span>", decl)
         self.assertIn('class="spl splu"', und)
@@ -73,9 +73,9 @@ class Chip(unittest.TestCase):
 
     def test_ended_run_outranks_nudge(self):
         # R4: edit -> nudge -> pipeline run -> run ends: still a pipeline row, never «Undeclared».
-        ended, = self._chips([{"plrun": [{"name": "sidereus-change", "cur": "Commit", "end": 9}], "plNone": {"u": 1}}])
+        ended, = self._chips([{"plrun": [{"name": "chouette-change", "cur": "Commit", "end": 9}], "plNone": {"u": 1}}])
         self.assertIn('class="spl spln"', ended)
-        self.assertIn(">sidereus-change</span>", ended)
+        self.assertIn(">chouette-change</span>", ended)
         self.assertNotIn("Undeclared", ended)
 
     def test_empty_and_escaped(self):
@@ -87,10 +87,10 @@ class Chip(unittest.TestCase):
     def test_stage_title_localised(self):
         # The stage title goes through plgShow (English UI must not show the Korean stage title).
         pre = "const plgShow = t => ({'라이브 검증': 'Live verify'})[t] || t;\n"
-        x, y = self._chips([{"plrun": [{"name": "sidereus-bugfix", "cur": "라이브 검증"}]},
+        x, y = self._chips([{"plrun": [{"name": "chouette-bugfix", "cur": "라이브 검증"}]},
                             {"plrun": [{"name": "p", "cur": "Custom"}]}], pre)
         self.assertIn('<span class="splst"> · Live verify</span>', x)
-        self.assertIn('title="Pipeline run: sidereus-bugfix · Live verify"', x)
+        self.assertIn('title="Pipeline run: chouette-bugfix · Live verify"', x)
         self.assertFalse(any("가" <= c <= "힣" for c in x))
         self.assertIn('<span class="splst"> · Custom</span>', y)
         # Without plgShow loaded the raw title passes through.

@@ -1,4 +1,4 @@
-"""Server error templates (sidereus/hook_connect.py, sidereus/cc_settings.py) carry {e} in vars, have I18N.ko entries,
+"""Server error templates (chouette/hook_connect.py, chouette/cc_settings.py) carry {e} in vars, have I18N.ko entries,
 and the page shows them through TE() (40c to-do, 90f hook connect, 47i hook remove)."""
 import json
 import os
@@ -9,13 +9,13 @@ import unittest
 from unittest import mock
 
 from tests._i18n_js import i18n_prelude
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load()
-HC = sidereus("hook_connect")
-CS = sidereus("cc_settings")
+HC = chouette("hook_connect")
+CS = chouette("cc_settings")
 
 KEYS = ["unreadable ({e})", "not valid JSON — fix it by hand", "top level is not an object — fix it by hand",
         "`hooks` is not an object — fix it by hand", "settings.json not found", "settings.json unreadable ({e})",

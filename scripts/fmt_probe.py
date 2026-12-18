@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Record-format probe: runs Sidereus's own parsers over the newest real Claude Code / Codex / Gemini session files
+"""Record-format probe: runs Chouette's own parsers over the newest real Claude Code / Codex / Gemini session files
 and fails loudly when a field we depend on stops coming out (an upstream format change).
 
   /usr/bin/python3 scripts/fmt_probe.py [--n N] [--json]
@@ -91,8 +91,8 @@ def check_gemini(gemini_root, n, mod):
 
 def run(n, roots=None):
     sys.path.insert(0, ROOT)
-    from tests._load import sidereus
-    parse, cx, gm, tr = sidereus("parse"), sidereus("plat_codex"), sidereus("plat_gemini"), sidereus("transcript")
+    from tests._load import chouette
+    parse, cx, gm, tr = chouette("parse"), chouette("plat_codex"), chouette("plat_gemini"), chouette("transcript")
     roots = roots or {"claude": tr.CLAUDE_PROJECTS, "codex": cx.root(), "gemini": gm.root()}
     return [check_claude(roots["claude"], n, parse),
             check_codex(roots["codex"], n, cx),

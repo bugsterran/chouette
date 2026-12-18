@@ -1,5 +1,5 @@
 """First-run defaults: UI language follows the browser when nothing is saved (web/js/05-i18n.js langPick),
-Gemini root honours GEMINI_CLI_HOME like the Gemini CLI (sidereus/plat_gemini.py root). No live files, no clock."""
+Gemini root honours GEMINI_CLI_HOME like the Gemini CLI (chouette/plat_gemini.py root). No live files, no clock."""
 import json
 import os
 import shutil
@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 from tests.test_saver_quota_js import jconst
 from tests._node import node_e
 
@@ -25,7 +25,7 @@ class LangPick(unittest.TestCase):
 
 class GeminiRoot(unittest.TestCase):
     def setUp(self):
-        self.g = sidereus("plat_gemini")
+        self.g = chouette("plat_gemini")
 
     def test_env_override(self):
         with mock.patch.dict(os.environ, {"GEMINI_CLI_HOME": "/x/home"}):

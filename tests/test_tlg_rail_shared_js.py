@@ -74,7 +74,7 @@ class TlgRailShared(unittest.TestCase):
                      "tlgRailFoldSet(tlgRailKeys(OVS()), true); R.all = [tlgRailAllFolded(), tlgRailAllFolded(OVS())];"
                      "R.p = tlgRailPanelHtml(OVS(), {});")
         self.assertTrue(r["same"])
-        self.assertEqual(r["saved"]["sidereus.tlgRailFold"], '["S|/r/a","S|pi|/r/b"]')
+        self.assertEqual(r["saved"]["chouette.tlgRailFold"], '["S|/r/a","S|pi|/r/b"]')
         self.assertIn('data-k="S|/r/a" aria-expanded="false"', r["h"])
         self.assertNotIn("src/x.js", r["h"])
         self.assertEqual(r["all"], [True, True])

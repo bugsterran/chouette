@@ -1,4 +1,4 @@
-"""«최근 끝난 세션» (sidereus/recent.py + web/js/41b-sesrecent.js): window, live exclusion, cap, cache, metadata only, shell quoting."""
+"""«최근 끝난 세션» (chouette/recent.py + web/js/41b-sesrecent.js): window, live exclusion, cap, cache, metadata only, shell quoting."""
 import json
 import os
 import re
@@ -8,10 +8,10 @@ import tempfile
 import threading
 import unittest
 
-from tests._load import sidereus, js_all
+from tests._load import chouette, js_all
 from tests._node import node_e
 
-R = sidereus("recent")
+R = chouette("recent")
 NOW = 1_790_000_000.0
 
 
@@ -37,7 +37,7 @@ def _fake_win(t, c, sid):
 
 class RecentList(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-recent-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-recent-")
         self.files, self.saved = {}, {}
         self.live_snap, self.alive, self.sess_calls = [], set(), [0]
         self.refresh = [0]
@@ -52,7 +52,7 @@ class RecentList(unittest.TestCase):
             "sessions_rows": lambda **k: fake_sessions() or self.live_snap or [],
             "sid_alive": lambda s: s in self.alive, "_wt_of": lambda cwd: None,
             "_cwd_from_slug": lambda sl: "", "_ctx_window": lambda m, c, key="", sid="": _fake_win(self, c, sid),
-            "time": self.clock, "_recent_cache": {}, "_probe_memo": sidereus("memo").BoundedMemo(64),
+            "time": self.clock, "_recent_cache": {}, "_probe_memo": chouette("memo").BoundedMemo(64),
         }
         for k, v in patches.items():
             self.saved[k] = getattr(R, k)
@@ -171,7 +171,7 @@ class ShellQuote(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists("/bin/sh"), "needs /bin/sh")
     def test_paths_round_trip(self):
-        base = tempfile.mkdtemp(prefix="sidereus-shq-")
+        base = tempfile.mkdtemp(prefix="chouette-shq-")
         try:
             for name in ("plain", "with space", "it's", "a'b\"c $HOME `x` \\n"):
                 d = os.path.join(base, name)
@@ -191,7 +191,7 @@ class ShellQuote(unittest.TestCase):
 
 class DemoRecent(unittest.TestCase):
     def test_synthetic_rows_plus_merged_done(self):
-        demo = sidereus("demo")
+        demo = chouette("demo")
         w = demo.World(anchor=1_790_000_000, page_build="x", now=1_790_000_000)
 
         class U:

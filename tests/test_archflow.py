@@ -9,10 +9,10 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-AV = sidereus("arch_verify")
-AF = sidereus("arch_flow")
+AV = chouette("arch_verify")
+AF = chouette("arch_flow")
 C = "c" * 40
 FILES = {"app/api.py": ["from lib.db import connect", "def login():", "    return connect()"],
          "lib/db.py": ["def connect():", "    return 1"],
@@ -33,7 +33,7 @@ def flow(steps, fid="login", kind="http"):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="sidereus-archflow-"))
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-archflow-"))
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(self.repo)
         self.store = os.path.join(self.tmp, "store")

@@ -8,11 +8,11 @@ import unittest
 from unittest import mock
 
 from tests import _clock
-from tests._load import sidereus
+from tests._load import chouette
 
-bt = sidereus("bgtasks")
-bp = sidereus("bgtasks_parse")
-bo = sidereus("bgtasks_open")
+bt = chouette("bgtasks")
+bp = chouette("bgtasks_parse")
+bo = chouette("bgtasks_open")
 
 
 def _ts(off=0):
@@ -31,7 +31,7 @@ class BgOpenPersist(unittest.TestCase):
         os.makedirs(os.path.dirname(self.out))
         open(self.out, "w", encoding="utf-8").close()
         self.file = os.path.join(self.dir, "bg-open.json")
-        fz = _clock.frozen(bt, bp, sidereus("agents"), sidereus("file_owner"))
+        fz = _clock.frozen(bt, bp, chouette("agents"), chouette("file_owner"))
         fz.__enter__()
         self.addCleanup(fz.__exit__, None, None, None)
         for p in (mock.patch.object(bt, "boot_time", lambda: 0), mock.patch.object(bo, "BG_OPEN_FILE", self.file),

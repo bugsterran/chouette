@@ -7,11 +7,11 @@ import random
 import unittest
 from array import array
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-ti = sidereus("toolidx")
-fmt = sidereus("toolidx_fmt")
+ti = chouette("toolidx")
+fmt = chouette("toolidx_fmt")
 NOW = 1_800_000_000.0
 DAY = 86400.0
 KEYS = ["tool:Bash", "mcp:chrome", "skill:ship", "agent:general-purpose", "cmd:clear", "hook:Stop", "hookc:Stop#abc"]
@@ -48,7 +48,7 @@ def _ref_count(files, days):
 class ToolIdxFmtEvTest(unittest.TestCase):
     def setUp(self):
         self.saved = (ti.TI_BG, ti.CLAUDE_PROJECTS, ti.projects_dirs, ti.tool_uses)
-        ti.TI_BG, ti.CLAUDE_PROJECTS = False, os.path.join(os.sep, "nonexistent-sidereus-test")
+        ti.TI_BG, ti.CLAUDE_PROJECTS = False, os.path.join(os.sep, "nonexistent-chouette-test")
         ti.projects_dirs = lambda root: []
         ti.tool_uses = lambda days=30, now=None: {}      # session_mcp must not scan: entries are in memory only
         ti.reset()

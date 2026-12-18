@@ -46,7 +46,7 @@ class FilePeersNotice(unittest.TestCase):
     def test_other_live_session_noticed(self):
         self.file(ed("22222222", ago=180))
         line = fpn.decide(self.inp(), now=1000)
-        self.assertEqual(line, "Sidereus: 22222222 (proj) 3 min ago edited this file (uncommitted) — check before overwriting.")
+        self.assertEqual(line, "Chouette: 22222222 (proj) 3 min ago edited this file (uncommitted) — check before overwriting.")
         self.assertNotIn("SECRET", line)
 
     def test_own_session_and_dead_peers_silent(self):
@@ -81,7 +81,7 @@ class FilePeersNotice(unittest.TestCase):
         fpn.decide(self.inp(), now=1000)
         self.file(ed("44444444", ago=60, project="other"), ed("22222222"), ed("44444444", ago=900))
         self.assertEqual(fpn.decide(self.inp(), now=1010),
-                         "Sidereus: 44444444 (other) 1 min ago edited this file (uncommitted) — check before overwriting.")
+                         "Chouette: 44444444 (other) 1 min ago edited this file (uncommitted) — check before overwriting.")
 
     def test_state_pruned(self):
         with open(fpn.STATE, "w", encoding="utf-8") as f:
@@ -104,7 +104,7 @@ class FilePeersNotice(unittest.TestCase):
         hso = json.loads(out)["hookSpecificOutput"]
         self.assertEqual(hso["hookEventName"], "PreToolUse")
         self.assertNotIn("permissionDecision", hso)
-        self.assertTrue(hso["additionalContext"].startswith("Sidereus: 22222222"))
+        self.assertTrue(hso["additionalContext"].startswith("Chouette: 22222222"))
 
     def test_main_garbage_stdin_silent(self):
         old_in, old_out = sys.stdin, sys.stdout

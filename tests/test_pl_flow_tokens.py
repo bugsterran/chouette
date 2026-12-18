@@ -7,7 +7,7 @@ from unittest import mock
 
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 from tests import test_pl_flow_ledger as L
-from tests._load import sidereus  # noqa: F401  (package bootstrap)
+from tests._load import chouette  # noqa: F401  (package bootstrap)
 
 H = F.H
 _Base = type("_Base", (L.Ledger,), {k: None for k in dir(L.Ledger) if k.startswith("test")})   # helpers only
@@ -95,9 +95,9 @@ class Tokens(_Base):
             self.assertIsNone(self.ss(now=1101.0)["설계"]["tok"])   # row still written (ss() reads it)
 
     def test_r2_equals_usage_index_scan(self):
-        """R2: same total as sidereus.usage_index._uidx_scan on the same file."""
+        """R2: same total as chouette.usage_index._uidx_scan on the same file."""
         import importlib
-        ui = importlib.import_module("sidereus.usage_index")
+        ui = importlib.import_module("chouette.usage_index")
         lines = [_line("m%d" % i, "r%d" % i, i, 2 * i, 3 * i, 4 * i) for i in range(1, 6)] + [_line("m1", "r1")]
         lines.append(json.dumps({"requestId": "r9", "timestamp": "2026-11-01T01:00:00.000Z", "message": {
             "id": "m9", "model": "claude-opus-4", "usage": {"input_tokens": 1, "output_tokens": 1, "cache_creation_input_tokens": 2,
@@ -127,7 +127,7 @@ class Tokens(_Base):
     def test_r1_old_row_without_ss_still_read(self):
         """R1: rows written before `ss` existed still load in the ledger reader."""
         import importlib
-        oc = importlib.import_module("sidereus.pl_outcome")
+        oc = importlib.import_module("chouette.pl_outcome")
         self.assertEqual(oc._row({"name": F.N, "t0": 1.0, "end": 2.0, "lb": [], "deny": 0, "dc": {}})["name"], F.N)
         self.assertEqual(oc._row(dict({"name": F.N, "t0": 1.0, "end": 2.0}, ss=self.ss()))["name"], F.N)
 

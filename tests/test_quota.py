@@ -1,4 +1,4 @@
-"""Deterministic unit tests for the quota/burn math (sidereus/burn.py, sidereus/quota.py).
+"""Deterministic unit tests for the quota/burn math (chouette/burn.py, chouette/quota.py).
 
 Every IO path (quota log tail, transcripts, quota API cache, qb-lim-cache file, clock) is
 monkeypatched, so no live data file is read or written and no thread starts.
@@ -8,10 +8,10 @@ import unittest
 
 from tests import _load
 
-b = _load.sidereus("burn")
-bw = _load.sidereus("burn_week")
-q = _load.sidereus("quota")
-ql = _load.sidereus("quota_local")
+b = _load.chouette("burn")
+bw = _load.chouette("burn_week")
+q = _load.chouette("quota")
+ql = _load.chouette("quota_local")
 
 NOW = 1_800_000_000.0
 H = 3600.0
@@ -61,7 +61,7 @@ class _BurnFixture(unittest.TestCase):
             _qwk_rate=lambda now, wp: (0, 0.0, None, None),
             _qwk_pts=lambda: [],          # never read the live quota log (5h switch lookup)
             quota_calibrating=lambda on: None,   # never touch quota's poll interval
-            burn_est=lambda out, acct: None,     # never the live history pass (sidereus/burn_hist.py)
+            burn_est=lambda out, acct: None,     # never the live history pass (chouette/burn_hist.py)
         )
 
     def tearDown(self):
@@ -513,7 +513,7 @@ class HelperCase(unittest.TestCase):
 
 
 class QuotaPollCase(unittest.TestCase):
-    """Poll interval and 429 backoff in sidereus/quota.py."""
+    """Poll interval and 429 backoff in chouette/quota.py."""
 
     def setUp(self):
         self.p = _Patch(q)

@@ -9,10 +9,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import ROOT, sidereus
+from tests._load import ROOT, chouette
 
-M = sidereus("now_marks")
-S = sidereus("sessions")
+M = chouette("now_marks")
+S = chouette("sessions")
 SID = "0123abcd-4567-89ef-0123-456789abcdef"
 AID = "a1b2c3"
 NOW = 1_790_000_000

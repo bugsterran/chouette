@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import ROOT, js_all, js_fn, sidereus
+from tests._load import ROOT, js_all, js_fn, chouette
 from tests._node import node_e
 
 STUBS = """
@@ -114,7 +114,7 @@ class ResultLayer(unittest.TestCase):
 
     def test_r1_result_matches_server(self):
         # R1: panel result/fx templates are byte-equal to pl_outcome.OC_SENT, and fx output equals sentences()
-        oc = sidereus("pl_outcome")
+        oc = chouette("pl_outcome")
         if "fx" not in oc.OC_SENT:
             self.skipTest("pl_outcome.OC_SENT fx not landed yet")
         with open(os.path.join(ROOT, "web", "js", "48i-pipeline-eval.js"), encoding="utf-8") as fh:
@@ -130,7 +130,7 @@ class ResultLayer(unittest.TestCase):
 
     def test_loopback_matches_server(self):
         # R3: panel template and output equal pl_outcome.OC_SENT / sentences() for the same counts (R1/R2 text)
-        oc = sidereus("pl_outcome")
+        oc = chouette("pl_outcome")
         with open(os.path.join(ROOT, "web", "js", "48i-pipeline-eval.js"), encoding="utf-8") as fh:
             src = fh.read()
         self.assertIn("lb: '" + oc.OC_SENT["lb"] + "'", src)

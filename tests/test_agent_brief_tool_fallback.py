@@ -1,10 +1,10 @@
 """attention.py: an unknown tool is None in v (never a fallback word) and the English why drops the tail; a named tool shows."""
 import re
 import unittest
-from tests._load import sidereus
+from tests._load import chouette
 
-ab = sidereus("agent_brief")
-att = sidereus("attention")
+ab = chouette("agent_brief")
+att = chouette("attention")
 HANGUL = re.compile("[\uac00-\ud7a3]")
 
 

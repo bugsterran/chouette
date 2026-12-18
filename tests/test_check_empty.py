@@ -1,6 +1,6 @@
 """scripts/check.sh: a step that checked 0 files is a FAIL («EMPTY»), never a green 0 problems.
 
-Hermetic: check.sh is copied into a tmp skeleton with an empty sidereus/; evidence and logs go to tmp.
+Hermetic: check.sh is copied into a tmp skeleton with an empty chouette/; evidence and logs go to tmp.
 """
 import os
 import shutil
@@ -19,13 +19,13 @@ class CheckEmptyTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.repo = os.path.join(self.tmp, "repo")
-        for d in ("scripts", "sidereus", "web/js", "tmp"):
+        for d in ("scripts", "chouette", "web/js", "tmp"):
             os.makedirs(os.path.join(self.repo, d))
         shutil.copy(CHECK, os.path.join(self.repo, "scripts", "check.sh"))
 
     def test_fast_fails_on_empty_py_compile(self):
         env = dict(os.environ)
-        env["SIDEREUS_EVIDENCE"] = os.path.join(self.tmp, "evidence.jsonl")
+        env["CHOUETTE_EVIDENCE"] = os.path.join(self.tmp, "evidence.jsonl")
         env["TMPDIR"] = os.path.join(self.repo, "tmp")
         env["GIT_CEILING_DIRECTORIES"] = self.tmp
         p = subprocess.run(["bash", os.path.join(self.repo, "scripts", "check.sh"), "--fast"],

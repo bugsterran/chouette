@@ -3,11 +3,11 @@
 
 New pipelines reach agent sessions automatically, without being told each time.
 Output = SessionStart JSON with `additionalContext` (one line per pipeline + how to run one), at most MAX_BYTES.
-Sidereus's «Apply» mode (config `pipeline_apply`) picks the how-to line (auto / ask first) or silences the hook (off).
+Chouette's «Apply» mode (config `pipeline_apply`) picks the how-to line (auto / ask first) or silences the hook (off).
 ⚠Metadata only: name · title · use · stage titles · missing agent names — never `task` or `rules` text.
 UserPromptSubmit re-sends the brief only when the pipeline set changed since this session's last brief
 (fingerprint in <data dir>/plbrief/<sid>) -- a pipeline created mid-session is otherwise never announced.
-SessionStart also carries one TODO line (Sidereus «To-do» via the sidereus_todo MCP tool) in a git repo, with or without pipelines.
+SessionStart also carries one TODO line (Chouette «To-do» via the chouette_todo MCP tool) in a git repo, with or without pipelines.
 ⚠Never blocks a session: any failure prints nothing and exits 0. Stdlib only, Python 3.9 (/usr/bin/python3).
 """
 import glob
@@ -19,9 +19,9 @@ import sys
 import time
 
 MAX_BYTES = 4096   # ⚠at 2560 a 10-pipeline project lost its last lines to «+N more», hiding the «when» the pick depends on
-CLAUDE_DIR = os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")   # user agents root (sidereus.config.claude_home rule); patched in tests
+CLAUDE_DIR = os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")   # user agents root (chouette.config.claude_home rule); patched in tests
 BUILTIN = {"general-purpose", "Explore", "Plan", "main", "claude"}   # main/claude = orchestrator stage (pl_flow.NO_AGENT, JS PL_BUILTIN_AG)
-_NAME = re.compile(r"[a-z0-9-]{1,40}")   # same file-stem rule as sidereus/pipeline_schema.py; `_defaults.json` etc. are skipped
+_NAME = re.compile(r"[a-z0-9-]{1,40}")   # same file-stem rule as chouette/pipeline_schema.py; `_defaults.json` etc. are skipped
 _NAME_AG = re.compile(r"[A-Za-z0-9_.-]{1,64}")   # agent names echoed only when they look like a file stem
 _RUN = ("follow .claude/pipelines/<name>.json yourself with the Agent tool "
         "(stage order, agent, model, skill, gate, onFail; a stage skill means its prompt says Follow the <skill> skill.); start each stage's Agent description with "
@@ -50,11 +50,11 @@ HOW_ASK_CODEX = ("Before starting work on a request that fits one of these pipel
 PICK = ("Pick by «when»: file-changing work opens a run of the pipeline whose «when» fits; "
         "when starting a run, state the pick and the reason in one line.")
 STRICT = "Strict mode is on: file edits need an open run."   # <project>/.claude/pipelines/_policy.json {"enforce": "writes"}
-# Sidereus «To-do» (feature `todo`): one line at SessionStart even with no pipelines; config `features.todo` false = silent.
-# ⚠No file path: items live in the Sidereus data dir, written only by the MCP tool (nothing in the repo).
-TODO = ("To-do list: record each person-level request with the sidereus_todo tool (add; start when you begin, one per "
+# Chouette «To-do» (feature `todo`): one line at SessionStart even with no pipelines; config `features.todo` false = silent.
+# ⚠No file path: items live in the Chouette data dir, written only by the MCP tool (nothing in the repo).
+TODO = ("To-do list: record each person-level request with the chouette_todo tool (add; start when you begin, one per "
         "session, open if paused; done when finished); never write a to-do file in the repo; skip if the tool is unavailable.")
-# Sidereus's «Apply» setting (sidereus/prefs.py `pipeline_apply`): auto = HOW, ask = HOW_ASK, off = no output.
+# Chouette's «Apply» setting (chouette/prefs.py `pipeline_apply`): auto = HOW, ask = HOW_ASK, off = no output.
 BRIEF_DIR = os.path.join(os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp"), "plbrief")   # patched in tests
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 CONFIG_PATH = None   # None = $MAILBOX_CONFIG or ($MAILBOX_DIR or ~/.mailbox-mcp)/config.local.json; patched in tests
@@ -190,7 +190,7 @@ def _todo_line(cwd):
             os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp", "config.local.json"))
         with open(p, encoding="utf-8-sig") as f:   # ⚠BOM accepted, as the viewer reads it (mailbox_config.load)
             ft = json.load(f).get("features") or {}
-        # ⚠same check as sidereus/prefs.py _v_features: an invalid dict is ignored there (all on), so here too
+        # ⚠same check as chouette/prefs.py _v_features: an invalid dict is ignored there (all on), so here too
         ok = isinstance(ft, dict) and len(ft) <= 64 and all(
             isinstance(k, str) and re.fullmatch(r"^[a-z][a-z0-9_]{0,31}$", k) and isinstance(v, bool) for k, v in ft.items())
         if ok and ft.get("todo") is False:
@@ -198,7 +198,7 @@ def _todo_line(cwd):
     except Exception:
         pass   # no or bad config = feature default (on)
     root = _git_root(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) else ""
-    # ⚠same refusal as sidereus/todo.py repo_of: a dotfiles repo at home or `/` is not a project
+    # ⚠same refusal as chouette/todo.py repo_of: a dotfiles repo at home or `/` is not a project
     if not root or os.path.dirname(root) == root or os.path.normpath(root) == os.path.normpath(HOME_DIR):
         return ""
     return TODO
@@ -209,13 +209,13 @@ def _clip(s, n):
     return s if len(s) <= n else s[:n - 1] + "…"
 
 
-CODE_DIR = None   # None = Sidereus code dir found like pl_flow._score_script; patched in tests
+CODE_DIR = None   # None = Chouette code dir found like pl_flow._score_script; patched in tests
 
 
 def _is_code(d):
-    """True when `d` is the Sidereus repo itself (its `"builtin": true` pipelines are hidden); unresolved = False."""
+    """True when `d` is the Chouette repo itself (its `"builtin": true` pipelines are hidden); unresolved = False."""
     for c in ([CODE_DIR] if CODE_DIR else [os.path.dirname(os.path.dirname(os.path.abspath(__file__))), DATA_DIR]):
-        if os.path.isfile(os.path.join(c, "sidereus", "config.py")):
+        if os.path.isfile(os.path.join(c, "chouette", "config.py")):
             return os.path.realpath(c) == os.path.realpath(d)
     return False
 
@@ -286,7 +286,7 @@ def brief(cwd, extra=(), plat="cc"):
                 with open(p, encoding="utf-8") as f:
                     P = json.load(f)
                 shown = name if d == cwd else "%s (%s)" % (name, _short(d))
-                # builtin = Sidereus plumbing started by its own button; ⚠honoured only in the Sidereus repo
+                # builtin = Chouette plumbing started by its own button; ⚠honoured only in the Chouette repo
                 ln = _line(P, shown, have) if isinstance(P, dict) and not (P.get("builtin") is True and _is_code(d)) else None
             except Exception:   # bad JSON / unreadable file: skip that one
                 ln = None

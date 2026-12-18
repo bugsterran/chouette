@@ -11,10 +11,10 @@ import types
 import unittest
 from unittest import mock
 
-from tests._load import sidereus
+from tests._load import chouette
 
-lp = sidereus("live_probe")
-la = sidereus("live_agents")
+lp = chouette("live_probe")
+la = chouette("live_agents")
 
 HOME = "/nohome"
 PRIM = HOME + "/.claude-main"

@@ -1,4 +1,4 @@
-"""«To-do» (sidereus/todo.py + GET /api/todo, POST /api/todo/add · /set · /agent, /api/state `todo`).
+"""«To-do» (chouette/todo.py + GET /api/todo, POST /api/todo/add · /set · /agent, /api/state `todo`).
 ⚠Tmp repos only: `_allowed_cwds`, `_now`, `LEDGER_DIR`, `_MEMO`, `_NOIMPORT` are patched on the todo module."""
 import json
 import os
@@ -7,21 +7,21 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_prefs import get
 from tests.test_routes_post import post, EVIL
 from tests.test_prefs import ORIGIN
 from tests.test_state_guard import _READERS
 
 cs = load()
-TD = sidereus("todo")
-F = sidereus("features")
-ST = sidereus("state")
+TD = chouette("todo")
+F = chouette("features")
+ST = chouette("state")
 
 
 class Todo(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="sidereus-todo-")
+        self.tmp = tempfile.mkdtemp(prefix="chouette-todo-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(os.path.join(self.repo, ".git"))

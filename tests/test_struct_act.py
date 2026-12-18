@@ -5,12 +5,12 @@ import os
 import unittest
 from unittest import mock
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 from tests.test_routes_post import EVIL, HOST, OWN, post
 
 cs = load()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-st = sidereus("structure")
+st = chouette("structure")
 
 
 def get(path):

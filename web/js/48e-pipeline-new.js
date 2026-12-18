@@ -1,5 +1,5 @@
 // «+ New pipeline»: name + title + template -> preview of the whole new file -> «Confirm» creates it.
-// Server: POST /api/pipelines/create (sidereus/pipeline.py create — Origin, known_projects, never overwrites).
+// Server: POST /api/pipelines/create (chouette/pipeline.py create — Origin, known_projects, never overwrites).
 // «empty» first and default: «+ New pipeline» starting from a full change flow read as a copy of an existing pipeline.
 const PL_TPLS = [['empty', 'Empty pipeline (one stage)'], ['change', 'Change (design→implement→verify→review→re-verify)'],
   ['bugfix', 'Bug fix (reproduce→cause→fix→regression)'], ['triage', 'Triage'], ['live', 'Live check'],
@@ -326,10 +326,10 @@ function plDraftRestore(raw, now){
 }
 function plDraftSet(dr){
   PLS.draft = dr;
-  if(dr) lsSet('sidereus.pldraft', JSON.stringify({ id: dr.id, to: dr.to, proj: dr.proj, cwd: dr.cwd, name: dr.name, at: dr.at }));
-  else lsDel('sidereus.pldraft');
+  if(dr) lsSet('chouette.pldraft', JSON.stringify({ id: dr.id, to: dr.to, proj: dr.proj, cwd: dr.cwd, name: dr.name, at: dr.at }));
+  else lsDel('chouette.pldraft');
 }
-PLS.draft = plDraftRestore(lsGet('sidereus.pldraft', ''), Date.now());
+PLS.draft = plDraftRestore(lsGet('chouette.pldraft', ''), Date.now());
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw') || !PLS.draft) return;
   const o = e.target.closest('[data-pldro]'), c = e.target.closest('[data-pldrp]'), nm = PLS.draft.name;

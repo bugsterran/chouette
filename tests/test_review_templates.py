@@ -3,10 +3,10 @@ import json
 import os
 import unittest
 
-from tests._load import load, sidereus
+from tests._load import load, chouette
 
 load()
-PS = sidereus("pipeline_schema")
+PS = chouette("pipeline_schema")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, "docs", "examples", "pipelines")

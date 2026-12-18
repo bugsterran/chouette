@@ -1,9 +1,9 @@
 """`_RESUME_ID_RE` on ps-joined argv: `-r`, `--resume=`, paths with spaces, and lookalikes that must not match."""
 import unittest
 
-from tests._load import sidereus
+from tests._load import chouette
 
-lv = sidereus("live")
+lv = chouette("live")
 
 U = "cc33cc33-0000-4000-8000-000000000001"
 
