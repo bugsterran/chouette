@@ -42,8 +42,12 @@ class DetemplateOvCss(unittest.TestCase):
         # R1: the card box and its shared height stay; only the state bars and the dot pulse are gone.
         css = _css("63-overview.css")
         self.assertIn("--ovch:var(--ovfit,", css)
-        for dead in (".ovc.ovc-need{", ".ovc.ovc-work{", "ovstpulse"):
+        for dead in (".ovc.ovc-work{", "ovstpulse"):
             self.assertNotIn(dead, css, dead)
+        # R2: a needs-you card may style its box only with the border shorthand (red on all four sides), never one side.
+        need = re.findall(r"\.ovc\.ovc-need\{([^{}]*)\}", css)
+        self.assertEqual(len(need), 1)
+        self.assertRegex(need[0], r"^border:1\.5px solid var\(--stat-need\)$")
 
     def test_r2_ring_four_equal_sides(self):
         # R2: every rule that styles the working card's own box sets the border shorthand (all four sides), never one side.

@@ -54,7 +54,9 @@ html[data-ui=next] .thpop.tlgbpop{min-width:240px;max-width:min(320px,calc(100vw
    ⚠90deg only: one period = the card width, so 0% -> 100% loops without a jump (an angled gradient does not tile on x). */
 html[data-ui=next] .ovw .ovc.ovc-act{border:1.5px solid transparent;background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,linear-gradient(90deg,var(--stat-work-dim) 0%,var(--stat-work-edge) 25%,var(--stat-work-dim) 50%,var(--stat-work-edge) 75%,var(--stat-work-dim) 100%) border-box;background-size:100% 100%,100% 100%,200% 100%;animation:ovring 6s linear infinite}
 @keyframes ovring{from{background-position:0 0,0 0,0% 0}to{background-position:0 0,0 0,100% 0}}
-/* Needs-you stays the loudest: a needs-you card with a running turn keeps the tint but gets a still red border, not the blue ring. */
+/* Needs-you stays the loudest: every needs-you card has a still red border on all four sides (the sessions drawer rows do the same);
+   one with a running turn keeps the tint but gets the red border, not the blue ring. */
+html[data-ui=next] .ovw .ovc.ovc-need{border:1.5px solid var(--stat-need)}
 html[data-ui=next] .ovw .ovc.ovc-need.ovc-act{border:1.5px solid var(--stat-need);background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box;animation:none}
 @media (prefers-reduced-motion:reduce){html[data-ui=next] .ovw .ovc.ovc-act{animation:none;border:1.5px solid var(--stat-work-edge);background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box}}
 /* R3 ended / unknown card: page-tone fill and a dashed border; only the logo fades (text keeps >= 4.5 on --nx-bg). Idle live cards stay neutral. */
