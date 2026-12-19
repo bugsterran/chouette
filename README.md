@@ -31,7 +31,7 @@ The viewer opens on this tab. A strip at the top counts live sessions, working a
 
 Side cards show **Pipelines** (open and recently finished runs), **Structure** (the map date per repo, or **Not built**) and **Security** (checks per repo). Click a run to open it in the **Pipelines** tab, or a repo to open its map.
 
-![Overview tab: a summary strip on top; live session cards with their live lines, a working card framed by a slowly moving blue ring and a needs-you card in red with a Terminal button; side cards Pipelines, Structure and Security on the right](docs/images/overview-en.png)
+![Overview tab: a summary strip on top; live session cards with their live lines, a working card framed by a blue ring with a spinning bright arc and a needs-you card in red with a Terminal button; side cards Pipelines, Structure and Security on the right](docs/images/overview-en.png)
 
 ## Pipelines
 

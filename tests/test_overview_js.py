@@ -369,10 +369,12 @@ class Overview(unittest.TestCase):
         ring = re.search(r"(?m)^html\[data-ui=next\] \.ovw \.ovc\.ovc-act\{([^}]*)\}", css).group(1)
         self.assertIn("border:1.5px solid transparent", ring)                       # one width on all four sides (no stripe)
         self.assertNotRegex(ring, r"border-(left|right|top|bottom)")
-        for tok in ("var(--stat-work-bg) padding-box", "var(--stat-work-edge)", "var(--stat-work-dim)", ") border-box", "animation:ovring"):
+        for tok in ("conic-gradient(from var(--ovsa)", "var(--stat-work-edge)", "var(--stat-work-dim)", ") border-box", "animation:ovspin"):
             self.assertIn(tok, ring)
-        kf = re.search(r"@keyframes ovring\{(.*?)\}\}", css, re.S).group(1)
-        self.assertEqual(set(re.findall(r"([a-z-]+):", kf)), {"background-position"})   # only background-position animates
+        self.assertNotIn("--stat-work-bg", ring)                                    # border only: the inside keeps the plain panel fill
+        self.assertIn("@property --ovsa{syntax:'<angle>'", css)                     # the angle must be registered to animate
+        kf = re.search(r"@keyframes ovspin\{(.*?)\}\}", css, re.S).group(1)
+        self.assertEqual(set(re.findall(r"(--?[a-z-]+):", kf)), {"--ovsa"})      # only the arc angle animates
         need = re.search(r"(?m)^html\[data-ui=next\] \.ovw \.ovc\.ovc-need\.ovc-act\{([^}]*)\}", css).group(1)
         self.assertIn("border:1.5px solid var(--stat-need)", need)
         self.assertIn("animation:none", need)

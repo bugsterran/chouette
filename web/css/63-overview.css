@@ -48,17 +48,18 @@ html[data-ui=next] .thpop.tlgbpop{min-width:240px;max-width:min(320px,calc(100vw
 .ove{padding:4px 0;font-size:12px;color:var(--nx-t3,#8b95a5)}
 /* Session card */
 .ovc{position:relative;display:flex;flex-direction:column;min-width:0;height:var(--ovch);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--nx-rule,#2b3545) transparent;padding:3px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:6px}
-/* R2 working card (49 .ovc-act): the whole 1.5px border is a blue ring whose bright bands sweep across (a border-box gradient, only
-   background-position animates) over the 02-status whole-card tint. No side stripe: all four sides are the same width (R5).
+/* R2 working card (49 .ovc-act): only the border shows it, like a spinner: one bright arc runs round the 1.5px ring (a border-box
+   conic-gradient whose start angle --ovsa animates); inside, the card keeps the plain panel fill. All four sides are the same width (R5).
    ⚠Not a ::before ring: the card scrolls (overflow-y:auto), so a positioned layer would scroll away with the content.
-   ⚠90deg only: one period = the card width, so 0% -> 100% loops without a jump (an angled gradient does not tile on x). */
-html[data-ui=next] .ovw .ovc.ovc-act{border:1.5px solid transparent;background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,linear-gradient(90deg,var(--stat-work-dim) 0%,var(--stat-work-edge) 25%,var(--stat-work-dim) 50%,var(--stat-work-edge) 75%,var(--stat-work-dim) 100%) border-box;background-size:100% 100%,100% 100%,200% 100%;animation:ovring 6s linear infinite}
-@keyframes ovring{from{background-position:0 0,0 0,0% 0}to{background-position:0 0,0 0,100% 0}}
+   ⚠--ovsa is registered with @property so the angle can animate; without @property the arc stands still (still a blue ring). */
+@property --ovsa{syntax:'<angle>';inherits:false;initial-value:0deg}
+html[data-ui=next] .ovw .ovc.ovc-act{border:1.5px solid transparent;background:linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,conic-gradient(from var(--ovsa),var(--stat-work-dim) 0deg,var(--stat-work-dim) 240deg,var(--stat-work-edge) 330deg,var(--stat-work-dim) 360deg) border-box;animation:ovspin 1.8s linear infinite}
+@keyframes ovspin{to{--ovsa:360deg}}
 /* Needs-you stays the loudest: every needs-you card has a still red border on all four sides (the sessions drawer rows do the same);
-   one with a running turn keeps the tint but gets the red border, not the blue ring. */
+   one with a running turn gets the red border, not the spinning ring. */
 html[data-ui=next] .ovw .ovc.ovc-need{border:1.5px solid var(--stat-need)}
-html[data-ui=next] .ovw .ovc.ovc-need.ovc-act{border:1.5px solid var(--stat-need);background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box;animation:none}
-@media (prefers-reduced-motion:reduce){html[data-ui=next] .ovw .ovc.ovc-act{animation:none;border:1.5px solid var(--stat-work-edge);background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box}}
+html[data-ui=next] .ovw .ovc.ovc-need.ovc-act{border:1.5px solid var(--stat-need);background:var(--nx-panel);animation:none}
+@media (prefers-reduced-motion:reduce){html[data-ui=next] .ovw .ovc.ovc-act{animation:none;border:1.5px solid var(--stat-work-edge);background:var(--nx-panel)}}
 /* R3 ended / unknown card: page-tone fill and a dashed border; only the logo fades (text keeps >= 4.5 on --nx-bg). Idle live cards stay neutral. */
 html[data-ui=next] .ovw .ovc.ovc-dim{background:var(--nx-bg);border-style:dashed}
 html[data-ui=next] .ovw .ovc-dim .ailg{opacity:.5}

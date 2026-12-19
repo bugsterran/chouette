@@ -13,7 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - New mark: a baby owl in a beret on a pastel tile, used for the sidebar, the tab icon and the app icons. When the viewer loses the server the owl closes its eyes and a red dot shows.
 - File icons: every file list (diff window, work log, «Changes» layer and box, Timeline «Changes» rail, Structure source tree, branch work unit) draws the same 16px file-type glyphs in the theme palette, with technology marks from simple-icons and self-drawn shapes for the rest; folders show an open/closed shape and a tint for source, test, resources, output, docs and config folders. The letter tiles are gone.
 
-- Overview cards: state is a glyph and a coloured word instead of a left colour bar; a working card has a slowly moving blue ring on all four sides over a faint blue tint (still under reduced motion), a needs-you card that is running has a red border, and ended or unknown cards are dimmed («Ended» / «Unknown») and never counted as live.
+- Overview cards: state is a glyph and a coloured word instead of a left colour bar; a working card shows it on the border only, a blue ring with one bright arc running round it like a spinner (still under reduced motion), a needs-you card has a red border, and ended or unknown cards are dimmed («Ended» / «Unknown») and never counted as live.
 - Sessions drawer: each session is one row (state word, now line, subagent count, age); a click or Enter expands it to the full detail and the choice survives polls and reloads; «Work log» is a button on the row.
 - Chat keeps its bubbles; the «Room» pill is shown only where posts of several rooms are mixed (search from the room list), and left stripes are gone from chat, attention rows and alerts.
 

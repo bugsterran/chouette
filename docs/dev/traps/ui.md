@@ -452,9 +452,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `.ovhd` wraps the button and the lines and carries the same `data-ovcwd`; it has `tabindex=-1`, because `cursor:pointer` alone makes 98-a11y mark it `role=button` around the real button. `ovClick` finds `[data-ovdiff]` first and 49b stops it before the work popup.
 - ⚠The «N files» chip fetch is the 3000-row `/api/filehist`: Overview calls `fhLoad` at most once per 120 s whatever the result (40e refetches on every call after a failure).
 
-## Overview working ring must be a border-box background, not a `::before` (`63-overview.css` `.ovc-act` · `ovring`)
-- Cause: `.ovc` scrolls inside (`overflow-y:auto`), so an absolutely placed ring layer scrolls away with the content; an angled gradient does not repeat on x, so its loop jumps.
-- ⇒ `border:1.5px solid transparent` + a `90deg` gradient on `border-box` (200% wide) under two `padding-box` layers; only its `background-position` animates 0% → 100% (one period). Reduced motion = a still `--stat-work-edge` border; needs-you + working = red border, no ring.
+## Overview working ring must be a border-box background, not a `::before` (`63-overview.css` `.ovc-act` · `ovspin`)
+- Cause: `.ovc` scrolls inside (`overflow-y:auto`), so an absolutely placed ring layer scrolls away with the content.
+- ⇒ `border:1.5px solid transparent` + a `conic-gradient(from var(--ovsa), …)` on `border-box` under a plain `--nx-panel` `padding-box` layer (no inside tint); `--ovsa` is an `@property <angle>` that animates 0 → 360deg, so one bright arc runs round the border like a spinner. Without `@property` the arc stands still. Reduced motion = a still `--stat-work-edge` border; needs-you + working = red border, no ring.
 - ⚠Never a one-side border or inset shadow for state: `scripts/screen_check.mjs` R5 scan and `tests/test_detemplate_ov_css.py` fail on it.
 
 ## The Korean word for «Overview» is two labels (`06-i18n-zzzl-ovtab.js` 'Overview' · arch-brief strings)
