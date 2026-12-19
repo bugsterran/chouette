@@ -63,9 +63,11 @@ const FI_SVG = {
   agentdoc: FI_PAGE + '<path d="M8 6.3l.75 1.75 1.75.75-1.75.75L8 11.3l-.75-1.75L5.5 8.8l1.75-.75z" fill="currentColor"/>',
   file: FI_PAGE,
 };
-// <i class="ftic ftic-KEY"> (⚠not .fic — 30-diff.js/50-layout-feed.css own that) with the inline SVG; fixed box so names beside it truncate, not the icon.
+// <i class="ftic ftic-KEY"> with the inline SVG; fixed box so names beside it truncate, not the icon.
 // Brand marks fill their whole 24-unit box, the 16-unit glyphs leave a ~1.5 margin: draw brands at 6/7 of the box so both read the same size.
 // ⚠FI_BRAND is declared in 07b (concatenated after this file) — read it here at call time only, never at top level.
+//   On the page the const is in its TDZ until 07b runs and `typeof` throws there too (the guard below only helps test
+//   harnesses that load 07 alone), so no top-level code in 07 or any earlier file may call fileIco.
 function fileIco(name, px){
   const k = fileIcoKey(name), s = px || 14, open = '<i class="ftic ftic-' + k + '" aria-hidden=true>';
   const b = typeof FI_BRAND === 'undefined' ? undefined : fiGet(FI_BRAND, k);
