@@ -35,7 +35,8 @@ SUMMARY: <one line>
 SLICES:
 - id: s1 | files: <path>, <path> | task: <one line>
 - id: s2 | ...
-RULES: <which AGENTS.md / STAGE3 / metadata-only rules apply and how>
+RULES: one line per check, each «applies: how» or «none: why» — never omit one:
+  metadata-only (rule 1) · esc() on every value / T() never on user data · path and argument checks · git_argv owners · Python 3.9 · one owner per global (STAGE3)
 TESTS: <new/changed test files and what they assert>
 SCREEN: <what scripts/screen_check.mjs should show; whether baseline needs --update and why>
 RISK: <what can break; decisions made without asking; which «Self-check» classes in chouette-implementer.md each slice touches>
