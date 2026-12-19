@@ -2,7 +2,7 @@
 R6: collapsed row = dot · project · branch · state glyph + word · now line · ×N · age · «Work log» · terminal, no detail lines;
     a click on the row toggles aria-expanded and the full card, kept per key in UIS chouette.sesx.
 R7: controls (terminal, «Work log», to-do chip, other buttons) never toggle; «Work log» opens the work log.
-R8: working = tint + 1.5px ring on four sides, needs you = red ring, ended = dimmed; no side stripe, no animation."""
+R8: working = 1px ring on four sides with no fill, needs you = red ring, ended = dimmed; no side stripe, no animation."""
 import json
 import os
 import re
@@ -157,10 +157,10 @@ class SessRowsCss(unittest.TestCase):
         self.assertIsNotNone(m, sel)
         return m.group(1)
 
-    def test_r8_work_ring_and_tint(self):
+    def test_r8_work_ring_no_fill(self):
         b = self.rule("html[data-ui=next] #sess .sxw.sxk-work")
-        self.assertIn("var(--stat-work-bg", b)
-        self.assertIn("inset 0 0 0 1.5px var(--stat-work-edge", b)
+        self.assertNotIn("background", b)                                           # border only: the row keeps the drawer fill
+        self.assertIn("inset 0 0 0 1px var(--stat-work-edge", b)
         self.assertNotIn("animation", b)
 
     def test_r8_need_red_and_end_dim(self):

@@ -119,9 +119,9 @@ html[data-ui=next] #sess .sxr > .stm{margin-right:2px}
 html[data-ui=next] #sess .sxw > :is(.sx,.sx2,.sq){cursor:auto}
 html[data-ui=next] #sess .sxw.sxo > .sxr{margin-bottom:2px}
 html[data-ui=next] #sess .sxw.sxo > .sx .stm{display:none}   /* ›_ once: the summary row keeps it; only the card under an open summary drops its copy */
-/* R8: working = faint blue tint + a still 1.5px ring on all four sides (box-shadow: no layout shift, no animation — the drawer has many rows);
+/* R8: working = a still 1px blue ring on all four sides, no fill (box-shadow: no layout shift, no animation — the drawer has many rows);
    needs you = red ring; ended / unknown = dimmed. ⚠No side stripe. Tokens are 02-status.css (fallbacks keep the ring if they are missing). */
 html[data-ui=next] #sess .sxw:is(.sxk-work,.sxk-need){border-radius:6px;border-bottom-color:transparent;margin:2px 0;padding-left:0;padding-right:2px}
-html[data-ui=next] #sess .sxw.sxk-work{background:var(--stat-work-bg,transparent);box-shadow:inset 0 0 0 1.5px var(--stat-work-edge,var(--nx-info,#5899f3))}
-html[data-ui=next] #sess .sxw.sxk-need{box-shadow:inset 0 0 0 1.5px var(--stat-need,var(--nx-err,#f45460))}
+html[data-ui=next] #sess .sxw.sxk-work{box-shadow:inset 0 0 0 1px var(--stat-work-edge,var(--nx-info,#5899f3))}
+html[data-ui=next] #sess .sxw.sxk-need{box-shadow:inset 0 0 0 1px var(--stat-need,var(--nx-err,#f45460))}
 html[data-ui=next] #sess .sxw:is(.sxk-end,.sxk-unk) > .sxr{opacity:.62}

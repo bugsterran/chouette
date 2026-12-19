@@ -401,7 +401,7 @@ Token widget placement:
 | `87-retro.css` |  |  |  |
 | `90-main-ui.css` | data-ui=next layer — must be last to win · work-log tool badge `.knad` | `.knad` |  |
 | `91-light.css` | Light theme tokens + light overrides of data-ui rules |  |  |
-| `92-sessions-drawer.css` | Session drawer · `--nx-shadow` · one-line session rows `#sess .sxr` (28px, nowrap + ellipsis) · `.sxk-work` tint + still 1.5px inset ring (`--stat-work-bg`/`--stat-work-edge`), `.sxk-need` red ring, `.sxk-end`/`.sxk-unk` dimmed, no side stripe |  |  |
+| `92-sessions-drawer.css` | Session drawer · `--nx-shadow` · one-line session rows `#sess .sxr` (28px, nowrap + ellipsis) · `.sxk-work` still 1px inset ring, no fill (`--stat-work-edge`), `.sxk-need` red 1px ring, `.sxk-end`/`.sxk-unk` dimmed, no side stripe |  |  |
 | `93-header-toolbar.css` | One-row top bar `.hrow` (48px) · brand mark (Chouette owl; `.off` = eyes closed, faded + red dot) · `#tbar` toolbar · `#thpop` | `.hrow`, `.brandmk`, `#tbar`, `#thpop` | ⚠light theme overrides mark variables only |
 | `93b-rail.css` | Left rail `#rail` (56px / 208px), push `body.railpush` · overlay + `#railscrim`, hidden in popups | `#rail`, `#railscrim`, `body.rail`, `body.railpush` | ⚠collapsed labels are clip-hidden, not `display:none` (screen_check reads `innerText`) |
 | `94-activity.css` | Needs-me pill look (`.acp`) · `#acthc` | `.acp` |  |
