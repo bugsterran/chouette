@@ -165,7 +165,7 @@ aside{align-self:start;max-height:100%;min-height:0;overflow-y:auto;overscroll-b
     .dfar{display:inline-block;width:11px;color:#6b7688}
     .dfd:hover .dfar{color:#8b95a7}
     .dfcn{margin-left:6px;color:#6b7688}
-    .fic{width:13px;height:13px;vertical-align:-2.5px;margin-right:5px;flex:0 0 auto}
+    .dfd .ftic,.dfi .ftic,.agtd .ftic,.agtn .ftic{vertical-align:-3px;margin-right:5px}   /* box size: 07-file-icons.css */
     .dfi .fp{display:flex;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;
       white-space:nowrap}
     .dfi{align-items:center !important}

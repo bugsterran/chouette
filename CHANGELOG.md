@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The repository moved to github.com/bugsterran/chouette; the old address redirects.
 - Breaking, to move an existing install: re-add the MCP server under the name `chouette` (`chouette setup-claude` prints the lines) and remove the old `sidereus` entry; in Claude Code re-add the marketplace and enable plugins as `<name>@chouette`; reinstall the login service (`chouette start --install-service`) and unload the old `io.sidereus.*` launchd jobs; rename `SIDEREUS_*` environment variables to `CHOUETTE_*`; press «Connect» again in Settings › «Diagnostics» for Copilot and pi, then delete the old `~/.copilot/hooks/sidereus.json` and `~/.pi/agent/extensions/sidereus.ts`.
 - New mark: a baby owl in a beret on a pastel tile, used for the sidebar, the tab icon and the app icons. When the viewer loses the server the owl closes its eyes and a red dot shows.
+- File icons: every file list (diff window, work log, «Changes» layer and box, Timeline «Changes» rail, Structure source tree, branch work unit) draws the same 16px file-type glyphs in the theme palette, with technology marks from simple-icons and self-drawn shapes for the rest; folders show an open/closed shape and a tint for source, test, resources, output, docs and config folders. The letter tiles are gone.
 
 ### Removed
 

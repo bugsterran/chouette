@@ -490,3 +490,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: `--ovsdt` / `--ovfit` read the viewport `getBoundingClientRect().top`; a refit (resize, card count change) while the feed was scrolled clamped it to 0, so the column became 100vh − 24px and the tree bottom sat under the fold at scroll top.
 - ⇒ `ovTop0` adds every ancestor's `scrollTop` back, so a refit measures the top the column has at scroll start.
 - ⚠Never measure a layout top for a CSS size from the raw viewport rect.
+
+## File/folder icons: brand paths verbatim, `.ftic` only, contrast per theme (`07-file-icons.js` · `07b-file-brands.js`)
+- Cause: brand marks carry their owners' licenses; simple-icons 16.32.0 lists `openjdk` BSD-3-Clause, `rust` CC-BY-SA-4.0 and `git` CC-BY-3.0, so those three are drawn glyphs instead.
+- ⇒ `FI_BRAND` paths are copied unchanged from the package (CC0-1.0 or MIT only); the slug set must equal the NOTICES «File-type icons» list (`tests/test_file_icons_js.py`). Hues live in `07-file-icons.css`, one lightness/chroma pair per theme.
+- ⚠Never hand-edit or retype a path. Never style the `.fic` class (removed) — icons are `.ftic`/`.ftdir`. ★Every hue measured ≥4.8:1 dark and ≥3.7:1 light against all row backgrounds incl. `.on`; re-measure both themes after any colour change.
+- ⚠`FI_BRAND` is declared in 07b, after 07: read it inside a function only; a top-level read in 07 throws (TDZ).

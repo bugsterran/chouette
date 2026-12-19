@@ -64,7 +64,7 @@
 .ovcpi:hover{background:var(--nx-hover,#1b1e23)}
 .ovcpi.on{color:var(--nx-t1,#cdcedc);background:color-mix(in srgb,var(--nx-info,#5899f3) 18%,transparent)}
 .ovcpi.sm{color:var(--nx-t3,#8b95a5)}
-.ovcpi .fic{margin-right:0}
+.ovcpi .ftic{margin-right:0}
 .ovcpst{flex:none;font-style:normal;font-size:10px;color:var(--nx-t3,#8b95a5)}
 .ovcpp{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovcpn{flex:none;font-size:11px;font-variant-numeric:tabular-nums}

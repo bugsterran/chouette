@@ -1,16 +1,24 @@
-/* File-type icons (07-file-icons.js fileIco). One hue per type; lightness/chroma per theme so glyphs follow light/dark.
-   ⚠Ink on filled tiles (.fo) is the panel colour, so it stays readable on both themes' tile lightness. */
-:root{--fic-l:.78;--fic-c:.12;--fic-on:var(--nx-panel,#0f1419)}
-html[data-theme=light]{--fic-l:.52;--fic-c:.14;--fic-on:var(--nx-panel,#fff)}
+/* File/folder icons (07-file-icons.js fileIco/folderIco). One hue per type; one lightness/chroma pair per theme, brand marks included.
+   ★Computed vs every row background (bg/panel/hover of the default, grey and blue tones, diff .on, Overview .on): every hue
+   >= 4.8:1 dark (L .78) and >= 3.7:1 light (L .50); neutral --fi-dir 5.1 / 4.3, dimmed --fi-dim 3.8 / 3.3.
+   ⚠Not --nx-t3: the default t3 on a blue-tinted selected row of the grey tone falls to 2.8:1. Re-measure if a value changes. */
+:root{--fic-l:.78;--fic-c:.12;--fi-dir:oklch(.78 .015 260);--fi-dim:oklch(.70 .015 260)}
+html[data-theme=light]{--fic-l:.50;--fic-c:.14;--fi-dir:oklch(.50 .015 260);--fi-dim:oklch(.56 .015 260)}
 .ftic{flex:none;display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;font-style:normal;line-height:0;
-  --h:262;--h2:var(--h);color:oklch(var(--fic-l) var(--fic-c) var(--h))}
+  --h:262;color:oklch(var(--fic-l) var(--fic-c) var(--h))}
 .ftic svg{display:block;overflow:visible}
-.ftic .fo{fill:var(--fic-on);font:800 7px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.4px}
-.ftic .fs{stroke:var(--fic-on);fill:none;stroke-linecap:round}
-.ftic .f2{fill:oklch(var(--fic-l) var(--fic-c) var(--h2))}
-.ftic-js{--h:95}.ftic-ts{--h:245}.ftic-jsx{--h:205;--h2:175}.ftic-tsx{--h:240;--h2:205}
-.ftic-py{--h:255;--h2:88}.ftic-java{--h:28}.ftic-kt{--h:300;--h2:40}.ftic-go{--h:210}.ftic-rs{--h:48}
-.ftic-html{--h:40}.ftic-css{--h:292}.ftic-json{--h:80}.ftic-config{--h:345}.ftic-sh{--h:145}.ftic-sql{--h:185}
-.ftic-image{--h:330}.ftic-lock{--h:65}.ftic-git{--h:30}.ftic-docker{--h:228}.ftic-make{--h:120}.ftic-readme{--h:175}
+.ftic-js{--h:95}.ftic-ts{--h:245}.ftic-react{--h:205}.ftic-py{--h:255}.ftic-go{--h:210}.ftic-kt{--h:300}.ftic-java{--h:28}.ftic-rs{--h:48}
+.ftic-html{--h:40}.ftic-xml{--h:60}.ftic-css{--h:292}.ftic-json{--h:80}.ftic-yaml{--h:20}.ftic-toml{--h:35}.ftic-config{--h:345}
+.ftic-sh{--h:145}.ftic-bat{--h:130}.ftic-sql{--h:185}.ftic-gradle{--h:190}.ftic-docker{--h:235}.ftic-npm{--h:25}.ftic-jar{--h:55}
+.ftic-image{--h:330}.ftic-lock{--h:65}.ftic-git{--h:30}.ftic-make{--h:120}.ftic-readme{--h:175}.ftic-agentdoc{--h:40}
 .ftic-md,.ftic-txt,.ftic-file{--fic-c:.02}
-html[data-theme=light] .ftic-js{--fic-l:.8;--fic-c:.16;--fic-on:oklch(.28 .03 95)}   /* yellow is only yellow when light: dark ink */
+/* Folders: neutral outline, role tint (~18%) on the body, badge in the role hue; output/node_modules folders are dimmed. */
+.ftdir{--fi-role:var(--fi-dir);color:var(--fi-dir)}
+.ftdir .ft-t{fill:color-mix(in oklch,var(--fi-role) 18%,transparent)}
+.ftdir .ft-b{fill:var(--fi-role)}
+.ftdir .ft-bs{stroke:var(--fi-role)}
+.ftdir-source,.ftdir-test,.ftdir-resources,.ftdir-output,.ftdir-docs,.ftdir-config,.ftdir-node_modules{--fi-role:oklch(var(--fic-l) var(--fic-c) var(--h))}
+.ftdir-source{--h:255}.ftdir-test{--h:145}.ftdir-resources{--h:75}.ftdir-output{--h:50}.ftdir-docs{--h:250;--fic-c:.05}
+.ftdir-config,.ftdir-node_modules{--fic-c:.02}
+.ftdir-output,.ftdir-node_modules{color:var(--fi-dim)}
+.ftdir-output .ft-t,.ftdir-node_modules .ft-t{fill:color-mix(in oklch,var(--fi-role) 10%,transparent)}

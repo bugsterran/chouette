@@ -185,38 +185,7 @@ function sbsHtml(src, lang, rvp){
   }).join('') + '</table>';
 }
 
-// ★File type icons (2026-08-31, IntelliJ-like). No external icon set;
-//   drawn as **inline SVG** — the viewer is a single file that loads without network, and one icon is not worth breaking
-//   that. Shape is color + one or two letters: unrecognized extensions fall back to a gray dot (no lying).
-const FT = {
-  java:['#E8913A','C'], kt:['#A175E8','K'], scala:['#DE3423','S'], cs:['#68217A','C#'],
-  ts:['#3178C6','TS'], tsx:['#3178C6','TS'], js:['#E9C46A','JS'], jsx:['#E9C46A','JS'], mjs:['#E9C46A','JS'],
-  py:['#4B8BBE','PY'], go:['#00ADD8','GO'], rs:['#DE7C3F','RS'], rb:['#CC342D','RB'],
-  c:['#7A9CC6','C'], h:['#7A9CC6','H'], cpp:['#7A9CC6','C+'],
-  sql:['#5FA9D8','SQ'], xml:['#E8A33D','<>'], html:['#E8A33D','<>'], jsp:['#E8A33D','<>'],
-  json:['#C9A227','{}'], yaml:['#8FBF6A','Y'], yml:['#8FBF6A','Y'], toml:['#8FBF6A','T'],
-  md:['#8B95A7','M'], sh:['#6A9955','$'], bash:['#6A9955','$'],
-  gradle:['#5FA9D8','G'], properties:['#8B95A7','P'], css:['#5B9BD5','#'], g4:['#B07ACC','G4'],
-};
-// Light-theme letter ink per FT hue: the dark hues fall to 1.5\u20132.4:1 on a light tile; these reach >=3:1. Tile keeps the hue.
-const FTL = {'#E8913A':'#a85a10', '#A175E8':'#7446c4', '#E9C46A':'#8a6d10', '#4B8BBE':'#2f6a99', '#00ADD8':'#00718e',
-  '#DE7C3F':'#a5521a', '#7A9CC6':'#466c9c', '#5FA9D8':'#2f6f9c', '#E8A33D':'#9a6410', '#C9A227':'#8a6d10',
-  '#8FBF6A':'#4d7a2a', '#8B95A7':'#5d6779', '#6A9955':'#47703a', '#5B9BD5':'#2f6aa6', '#B07ACC':'#7f4aa0', '#7A8494':'#5d6779'};
-function ficon(name){
-  const ext = (String(name).split('.').pop() || '').toLowerCase();
-  const v = FT[ext] || ['#7A8494', '\u00b7'];
-  const c = v[0], t = v[1], fs = t.length > 1 ? 6 : 8.4, ink = thc(c, FTL[c] || c);
-  return '<svg class=fic viewBox="0 0 16 16" aria-hidden=true>'
-    + '<rect x=1.5 y=1.5 width=13 height=13 rx=3.2 fill="'+c+'" fill-opacity=".16" '
-    + 'stroke="'+c+'" stroke-opacity=".5"/>'
-    + '<text x=8 y=11.3 text-anchor=middle font-size="'+fs+'" font-weight=600 fill="'+ink+'">'
-    + t + '</text></svg>';
-}
-function dicon(shut){
-  return '<svg class=fic viewBox="0 0 16 16" aria-hidden=true>'
-    + '<path d="M1.6 4.3c0-.7.5-1.2 1.2-1.2h3.1l1.5 1.6h6.8c.7 0 1.2.5 1.2 1.2v6.4c0 .7-.5 1.2-1.2 1.2H2.8'
-    + 'c-.7 0-1.2-.5-1.2-1.2z" fill="#C7A76C" fill-opacity="'+(shut ? '.45' : '.8')+'"/></svg>';
-}
+// File/folder icons: fileIco / folderIco (07-file-icons.js), shared by every file list.
 // ★Default is **a 3:7 ratio** (2026-08-31). Fixed px makes only the list look narrow on a wider window.
 //   dfW is filled **only when a human dragged** — empty means 30% of the current width each time.
 const DFW_MIN = 200, DFW_MAX = 1000;
@@ -294,7 +263,7 @@ function dfTreeHtml(node, depth, prefix, deco){
   if(node.label){
     const shut = dfShut.has(full);
     out += '<div '+(deco ? 'class="dfd'+deco.dir(full)+'"' : 'class=dfd')+' data-dir="'+esc(full)+'" style="padding-left:'+(depth*13+6)+'px">'
-      + '<span class=dfar>'+(shut?'▸':'▾')+'</span>'+dicon(shut)+esc(node.label)+'/'
+      + '<span class=dfar>'+(shut?'▸':'▾')+'</span>'+folderIco(node.label, !shut)+esc(node.label)+'/'
       + (shut ? '<span class=dfcn>'+dfCount(node)+'</span>' : '') + '</div>';
     if(shut) return out;
   }
@@ -303,7 +272,7 @@ function dfTreeHtml(node, depth, prefix, deco){
     const r = deco ? deco.file(x) : null;
     out += '<div class="dfi'+(r ? r.cls : (diffPick===x.i?' on':'')+(x.test?' dft':''))+'" '+(r ? r.attr : 'data-fi="'+x.i+'"')+' '
       + 'style="padding-left:'+(d2*13+6)+'px" title="'+esc(x.f.path)+(r ? r.tip : '')+'">'
-      + '<span class=fp>'+ficon(x.name)+esc(x.name)+'</span>'
+      + '<span class=fp>'+fileIco(x.name)+esc(x.name)+'</span>'
       + (r ? '<span class=fd>'+r.fd+'</span>' : '<span class=fd>'+[x.f.cut==='all'?T('patch cut'):(x.f.cut==='part'?T('patch partial'):''),
         x.f.isBin?T('binary'):(x.f.isNew?T('new'):(x.f.isGone?T('deleted'):''))].filter(Boolean).join(' ')+'</span>'
       + (x.f.isBin ? '' : '<span class=fa>+'+x.f.add+'</span><span class=fr>-'+x.f.del+'</span>'))

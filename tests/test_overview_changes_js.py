@@ -25,7 +25,9 @@ let PEND = [], GETS = [], RVN = [];
 function getJSON(u){ GETS.push(u); return new Promise((res, rej) => PEND.push({u, res, rej})); }
 function reply(pfx, v){ const i = PEND.findIndex(p => p.u.indexOf(pfx) === 0); if(i < 0) throw new Error('no request ' + pfx); const p = PEND.splice(i, 1)[0]; if(v === 'fail') p.rej(new Error('x')); else p.res(v); }
 const tick = () => new Promise(r => setTimeout(r, 0));
-function ficon(n){ return '<svg class=fic></svg>'; }
+// R1: shared icon builder stubs (07-file-icons.js)
+function fileIco(n){ return '<i class=ftic></i>'; }
+function folderIco(l, o){ return '<i class="ftic ftdir' + (o ? ' ftdir-open' : '') + '"></i>'; }
 function rvnPaint(el){ RVN.push(['paint', el && el._a ? el._a.id : '']); }
 function rvnLoad(s){ return [{id: 'a'}, {id: 'b'}]; }
 function rvOpen(c, s){ CALLS.push(['rvOpen', c, s]); }

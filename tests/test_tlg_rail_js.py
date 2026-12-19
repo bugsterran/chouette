@@ -23,6 +23,8 @@ const window = {innerWidth: 1920};
 function loadDiff(){ R.diff.push([].slice.call(arguments)); }
 function setHtml(){ return false; }
 function dragTrack(){}
+// R1: shared icon builder stubs (07-file-icons.js)
+const fileIco = n => '<i class=ftic></i>', folderIco = (l, o) => '<i class="ftic ftdir' + (o ? ' ftdir-open' : '') + '"></i>';
 const txt = h => h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
 """
 FIX = r"""
@@ -75,7 +77,7 @@ class TlgRail(unittest.TestCase):
         h = r["h"]
         for lab in ("tlgred", "Main session", "Fix rail", "worker", "impl"):   # rows carry no editor labels
             self.assertNotIn(lab, h)
-        self.assertRegex(h, r'data-p="z\.md"[^>]*><span class=tlgrfn>z\.md</span><span class=tlga>\+2</span><span class=tlgd>−2</span></button>')
+        self.assertRegex(h, r'data-p="z\.md"[^>]*><i class=ftic></i><span class=tlgrfn>z\.md</span><span class=tlga>\+2</span><span class=tlgd>−2</span></button>')
         self.assertNotIn("other files", h)
         self.assertNotIn('data-k="S|/r/c"', h)                         # a session that wrote nowhere has no group
         self.assertNotIn("new.txt", h)
@@ -138,7 +140,7 @@ class TlgRail(unittest.TestCase):
         r = run("const own = [{sid: 's1', main: true}]; tlgC['/r/b'].d.files = []; tlgC['/r/a'].d.files = ["
                 "{path: 'src/cart/total.ts', add: 1, del: 0, own}, {path: 'src/cart/fmt.ts', add: 1, del: 0, own},"
                 "{path: 'src/ui/a/b/Btn.tsx', add: 1, del: 0, own}, {path: 'README.md', add: 1, del: 0, own}];"
-                "R.rows = (tlgRailBody().match(/class=(tlgrdir|tlgri)[^>]*style=\"--d:\\d+\"[^>]*>(<span class=tlgrfn>)?[^<]*/g) || [])"
+                "R.rows = (tlgRailBody().match(/class=(tlgrdir|tlgri)[^>]*style=\"--d:\\d+\"[^>]*>(<i class=[^>]*><\\/i>)?(<span class=tlgrfn>)?[^<]*/g) || [])"
                 ".map(x => x.match(/--d:(\\d+)/)[1] + ' ' + x.replace(/^.*>/, ''));")
         self.assertEqual(r["rows"], ["0 src/", "1 cart/", "2 total.ts", "2 fmt.ts", "1 ui/a/b/", "2 Btn.tsx", "0 README.md"])
 

@@ -76,7 +76,7 @@ One maintenance day a month:
 - **Docs split by audience, not translated** — public `README` · `docs/HOOKS.md` · `docs/CONFIG.md` (English + `.ko.md`); internal `AGENTS.md` · `docs/dev/` · `docs/notes/` are left out of the zip by `.distignore` (git and forks still contain them).
 - **UI strings are English-source**, Korean in `I18N.ko` (`AGENTS.md` «Style»).
 - `.distignore`: `refactor/` ships (`snap.py`, README, `STAGE3.md`) but `refactor/snap/` does not (live metadata); `tests/` incl. `golden/` ships (synthetic, leak grep 0); `.playwright-mcp/`, `HANDOVER-*`, `NOTES-*`, `AUDIT-*` stay out.
-- Provenance (2026-09-24): copied code · CDN · bundled libraries **0**; file-type icons (`web/js/07-file-icons.js`) and favicon self-made; Codex and Grok marks replaced by self-made «CX» / «GK» glyphs; the other logos are simple-icons, attributed in `THIRD_PARTY_NOTICES.md` (CC0 17 + Copilot MIT).
+- Provenance (2026-09-24): copied code · CDN · bundled libraries **0**; file/folder icons (`web/js/07-file-icons.js`) and favicon self-made, file-type brand marks in `web/js/07b-file-brands.js` from simple-icons (CC0 14 + MIT 2: `javascript`, `gnubash`); Codex and Grok marks replaced by self-made «CX» / «GK» glyphs; the other logos are simple-icons, attributed in `THIRD_PARTY_NOTICES.md` (CC0 17 + Copilot MIT).
 
 | Feature | Verdict | Kept as |
 |---|---|---|

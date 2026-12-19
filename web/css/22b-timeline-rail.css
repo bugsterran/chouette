@@ -65,10 +65,13 @@ html[data-mv=time] #feed:has(> #tlgr) > #tldrw{grid-row:5}
 .tlgrfn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlgri > .tlga,.tlgri > .tlgd{flex:0 0 auto;white-space:nowrap}
 .tlgrm{white-space:nowrap}
-.tlgri{padding-left:calc(4px + var(--d,0) * 12px)}
+/* Indent step = icon box (14px): a child's icon starts where its parent folder's icon ends. */
+.tlgri{padding-left:calc(4px + var(--d,0) * 14px)}
+.tlgri > .ftic{align-self:center}
 /* Folder row of the file tree: depth via --d, dim, not clickable. */
-.tlgrdir{padding:2px 4px 0 calc(4px + var(--d,0) * 12px);font-size:10.5px;color:var(--nx-t3,#8d8f95);
+.tlgrdir{padding:2px 4px 0 calc(4px + var(--d,0) * 14px);font-size:10.5px;color:var(--nx-t3,#8d8f95);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tlgrdir .ftic{display:inline-flex;vertical-align:-3px;margin-right:6px}
 .tlgrcf{flex:none;color:var(--nx-warn,var(--nx-err))}
 .tlgrs{font-size:10.5px;color:var(--nx-t3,#8d8f95);padding:2px 4px}
 .tlgrfa + .tlgrx{margin-left:0}

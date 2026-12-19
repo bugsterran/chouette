@@ -78,13 +78,13 @@ function agTree(items){
 function agTreeHtml(node, depth){
   let out = '';
   if(node.label){
-    out += '<div class=agtd style="padding-left:'+(depth*14)+'px">'+dicon(false)+esc(node.label)+'</div>';
+    out += '<div class=agtd style="padding-left:'+(depth*14)+'px">'+folderIco(node.label, true)+esc(node.label)+'</div>';
   }
   for(const d2 of node.dirs) out += agTreeHtml(d2, depth + (node.label ? 1 : 0));
   for(const f of node.files.sort((a,b) => a.name.localeCompare(b.name))){
     out += '<div class="agtf'+(f.test?' agtt':'')+'" style="padding-left:'+((depth+(node.label?1:0))*14)+'px" '
       + 'data-go="'+esc(f.repo + '|' + f.rel)+'" title="'+esc(f.rel)+'">'
-      + '<span class=agtn>'+ficon(f.name)+esc(f.name)+'</span><span class=agts>'
+      + '<span class=agtn>'+fileIco(f.name)+esc(f.name)+'</span><span class=agts>'
       + (f.f.del?'<b class=edmn>-'+f.f.del+'</b> ':'') + (f.f.add?'<b class=edpl>+'+f.f.add+'</b>':'')
       + '</span></div>';
   }

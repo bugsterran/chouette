@@ -134,7 +134,7 @@ function tlgRailFile(x, multi, d){
   const p = String(x.f.path || ''), i = p.lastIndexOf('/'), cf = !!x.f.conflict, rn = multi ? tlgRepoName(x.e.ck) : '';
   const tip = (rn ? rn + ' · ' : '') + p + (cf ? '\n⚠ ' + T('Also edited by another live session within 30 min:') : '');
   return '<button type=button class=tlgri data-tlgrf data-ck="' + esc(x.e.ck) + '" data-p="' + esc(p) + '" title="' + esc(tip) + '" style="--d:' + (d | 0) + '">'
-    + '<span class=tlgrfn>' + esc(p.slice(i + 1)) + '</span>'
+    + fileIco(p) + '<span class=tlgrfn>' + esc(p.slice(i + 1)) + '</span>'
     + tlgNum(Math.max(0, +x.f.add || 0), Math.max(0, +x.f.del || 0))
     + (cf ? '<span class=tlgrcf title="' + esc(T('Also edited by another live session within 30 min:') + '\n' + p) + '">⚠</span>' : '') + '</button>';
 }
@@ -155,7 +155,7 @@ function tlgRailTree(xs, multi){
   const walk = (n, d) => n.dirs.map(c => {
     let nm = c.nm, z = c;
     while(z.dirs.length === 1 && !z.files.length){ z = z.dirs[0]; nm += '/' + z.nm; }
-    return '<div class=tlgrdir style="--d:' + d + '" title="' + esc(nm) + '">' + esc(nm) + '/</div>' + walk(z, d + 1);
+    return '<div class=tlgrdir style="--d:' + d + '" title="' + esc(nm) + '">' + folderIco(nm, true) + esc(nm) + '/</div>' + walk(z, d + 1);   // fully expanded: always open
   }).join('') + n.files.map(x => tlgRailFile(x, multi, d)).join('');
   return walk(root, 0);
 }

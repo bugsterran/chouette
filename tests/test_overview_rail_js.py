@@ -100,7 +100,7 @@ class OverviewRail(unittest.TestCase):
         self.assertIn('title="Files changed by the live sessions"', html)
         self.assertEqual(re.findall(r'class=tlgrg data-k="([^"]*)"', html), ["S|/w/app", "S|/w/lib"])   # same keys as the Timeline rail
         self.assertRegex(html, r'class=tlgrgh data-tlgrgf data-k="S\|/w/app"[^>]*>.*?<i class="ailg ailg-cc"></i><i class="tlp c1">p01</i>.*?<span class=tlgrbr[^>]*>.*?dev.*?<span class=tlgrgn>2 files</span>')
-        self.assertIn('<div class=tlgrdir style="--d:0" title="src">src/</div>', html)
+        self.assertIn('<div class=tlgrdir style="--d:0" title="src"><i class="ftic ftdir ftdir-open"></i>src/</div>', html)   # R1: folder icon via folderIco
         self.assertEqual(re.findall(r'class=tlgri data-tlgrf data-ck="([^"]*)" data-p="([^"]*)"', html),
                          [("/w/app", "src/a.py"), ("/w/app", "b.py"), ("/w/lib", "l.py"), ("/w/lib", "m.py")])   # untracked new.txt left out, as on the rail
         self.assertNotRegex(html, r"data-ovt|ovtr|id=tlgr[pbx]|id=tlgrfa|tlgrgp")                     # no old tree, no Timeline-only ids or grip

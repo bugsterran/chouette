@@ -254,7 +254,7 @@ function ovcpRowHtml(r, f, on){
     : (Number.isFinite(+f.add) && Number.isFinite(+f.del) && f.add != null && f.del != null ? '<b class=ovcpa>+' + (+f.add) + '</b> <b class=ovcpd>−' + (+f.del) + '</b>' : '');
   const tg = ovcpTags(f), tip = f.rel + (f.sec ? '\n' + T('Secret-named file — shown only when clicked') : '') + (f.same ? '\n' + ovcpSameTxt(r) : '') + tg.tip;
   return '<button type=button class="ovcpi' + (on ? ' on' : '') + (q ? ' sm' : '') + (f.sec ? ' sec' : '') + '" data-ovcpr="' + esc(r.root) + '" data-ovcpp="' + esc(f.rel)
-    + '" title="' + esc(tip) + '"' + (on ? ' aria-current=true' : '') + '>' + ficon(f.rel) + (f.st ? '<i class=ovcpst>' + esc(String(f.st).slice(0, 2)) + '</i>' : '')
+    + '" title="' + esc(tip) + '"' + (on ? ' aria-current=true' : '') + '>' + fileIco(f.rel) + (f.st ? '<i class=ovcpst>' + esc(String(f.st).slice(0, 2)) + '</i>' : '')
     + '<span class=ovcpp>' + esc(f.rel) + '</span>' + (tg.html ? '<span class=ovcptgs>' + tg.html + '</span>' : '') + '<span class=ovcpn>' + n + '</span></button>';
 }
 function ovcpNote(s){ return '<div class=ovcpnote>' + esc(s) + '</div>'; }

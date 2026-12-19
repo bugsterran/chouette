@@ -10,12 +10,12 @@ from tests._i18n_js import i18n_prelude
 from tests._load import js_fn
 from tests._node import node_e
 
-FNS = ("ficon", "dicon", "pathTree", "dfTree", "dfCount", "dfTreeHtml", "strTreeDirs", "strTreeHtml", "strTreeAdapt", "strTreeFoldAll")
+FNS = ("pathTree", "dfTree", "dfCount", "dfTreeHtml", "strTreeDirs", "strTreeHtml", "strTreeAdapt", "strTreeFoldAll")
 
 
 def run(body):
     src = ("const esc = s => String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'})[c]);\n"
-           "const FT = {}, FTL = {}; const thc = (dk, lt) => dk; let diffPick = 0; const dfShut = new Set();\n" + i18n_prelude("'ko'", ("T", "U"))
+           "const fileIco = n => '<i class=ftic></i>', folderIco = (l, o) => '<i class=\"ftic ftdir' + (o ? ' ftdir-open' : '') + '\"></i>'; let diffPick = 0; const dfShut = new Set();\n" + i18n_prelude("'ko'", ("T", "U"))
            + "const STR_TREE_ST = { A: 'A', R: 'A', M: 'M', D: 'D' };\n"
            + "\n".join(js_fn(f) for f in FNS) + "\nconst R = {};\n" + body
            + "\nprocess.stdout.write(JSON.stringify(R));")
@@ -56,7 +56,14 @@ R.dirs = all;
 R.exAll = openOf(strTreeFoldAll(new Set(all), all, true));
 R.exFlt = openOf(strTreeFoldAll(new Set(all), strTreeHtml(F, 'readme', '', '').dirs, true));
 R.col = openOf(strTreeFoldAll(new Set(), all, false));
+R.ico = strTreeHtml(F, '', '', '').html; dfShut.add('src'); R.icoShut = strTreeHtml(F, '', '', '').html; dfShut.clear();
 """ % json.dumps(FILES))
+
+    def test_shared_icons_follow_fold_state(self):   # R1 shared builder, R3 open/closed folder
+        h, s = self.R["ico"], self.R["icoShut"]
+        self.assertEqual(h.count("<i class=ftic></i>"), len(FILES))                  # every file row: fileIco
+        self.assertIn('data-dir="src" style="padding-left:6px"><span class=dfar>▾</span><i class="ftic ftdir ftdir-open">', h)
+        self.assertIn('data-dir="src" style="padding-left:6px"><span class=dfar>▸</span><i class="ftic ftdir">', s)   # closed: no open flap
 
     def test_names_escaped(self):
         h = self.R["all"]["html"]
