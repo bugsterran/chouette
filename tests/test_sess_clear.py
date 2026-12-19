@@ -67,6 +67,21 @@ class SessClear(unittest.TestCase):
         sc.clear_links()[0]["old"] = "mutated"
         self.assertEqual(sc.clear_links()[0]["old"], A)
 
+    def test_mark_cleared_sets_successor_only(self):
+        # #290: the pre-/clear row carries clrBy = the new sid so Overview does not draw it as an «Ended» ghost
+        self.write([{"at": 1, "pid": "5", "old": A, "new": B}])
+        rows = [{"sid": B, "state": "wait"}, {"sid": A, "state": "done"}, {"sid": C, "state": "done"}, {"state": "done"}]
+        sc.mark_cleared(rows)
+        self.assertEqual(rows[1]["clrBy"], B)
+        self.assertNotIn("clrBy", rows[0])
+        self.assertNotIn("clrBy", rows[2])
+        self.assertNotIn("clrBy", rows[3])
+
+    def test_mark_cleared_no_file(self):
+        rows = [{"sid": A, "state": "done"}]
+        sc.mark_cleared(rows)
+        self.assertNotIn("clrBy", rows[0])
+
 
 if __name__ == "__main__":
     unittest.main()

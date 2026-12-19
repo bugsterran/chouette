@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Overview: after `/clear` in Claude Code the terminal's earlier session no longer stays as a dimmed «Ended» card next to the live one.
 - Harness report: the viewer's own runtime check and «Guard self-check» were drawn inside each project's «What the gates caught» box, so switching project looked like nothing changed. They now sit in a «Chouette viewer (all projects)» section after «Gate runs»; the project's «Seen in real runs» counts stay in the box, and «Hook overhead» in the gate cost line is marked «(all projects)».
 
 ## [0.27.0] - 2026-12-16

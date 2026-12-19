@@ -112,6 +112,7 @@ Object.assign(I18N.ko, {
   "review git read failed ({err})": "리뷰 목록 git 조회 실패({err})",
   "Could not attach child Gemini runs ({err})": "하위 Gemini 실행을 붙이지 못했습니다({err})",
   "Could not attach terminal tab info ({err})": "터미널 탭 정보를 붙이지 못했습니다({err})",
+  "Could not read /clear links ({err})": "/clear 연결 기록을 읽지 못했습니다({err})",
   "Could not read session state ({err})": "세션 상태를 읽지 못했습니다({err})",
   "Could not read agent-team files ({err})": "에이전트 팀 정보를 읽지 못했습니다({err})",
   "Could not read workflow runs ({err})": "워크플로 실행을 읽지 못했습니다({err})",

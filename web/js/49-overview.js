@@ -86,7 +86,8 @@ function ovUnk(x){ return !!x && !x.blocked && (!x.state || x.state === 'unknown
 // Ended rows shown under the live cards: deduped by key, never a live key, most recent first (unknown age last), at most OV_END_MAX.
 function ovEnded(ss, live){
   const seen = new Set((live || []).map(ovKey)), out = [];
-  (ss || []).forEach(x => { if(ovEndOf(x) && !seen.has(ovKey(x))){ seen.add(ovKey(x)); out.push(x); } });
+  // ⚠A row with clrBy is the pre-/clear sid of a terminal that lives on under a new sid: not a separate ended session.
+  (ss || []).forEach(x => { if(ovEndOf(x) && !x.clrBy && !seen.has(ovKey(x))){ seen.add(ovKey(x)); out.push(x); } });
   const age = x => typeof x.ageSec === 'number' && x.ageSec >= 0 ? x.ageSec : Infinity;
   return out.sort((a, b) => age(a) - age(b));
 }

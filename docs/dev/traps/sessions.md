@@ -514,3 +514,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the viewer's own `claude agents --json` (and any `claude mcp`/`doctor`/… run in a repo) passed as a session process; with no sid in argv it lent the folder a free path slot, so the next-newest dead transcript showed live until the next snapshot (count 9→10→9).
 - ⇒ `is_claude_argv` rejects an exact one-shot subcommand word at argv[1] (`_CLAUDE_SUBCMDS`, from `claude --help` Commands). Test `tests/test_ident_subcmd.py`.
 - ⚠Match argv[1] exactly, never a later token: `claude --model opus fix the agents list`, `-p`, `--resume`, and `--bg` must still count. `attach` is rejected: it only views a background job that runs on its own (argv has the short id, no sid), so counting it lent its cwd a second slot; its tab is never the jump target (`_bg_term` uses the spawner).
+
+## Overview showed the pre-/clear sid as an «Ended» card (`sess_clear.mark_cleared` · row `clrBy`)
+- Cause: `sessions()` keeps every transcript of the last 12 h; after /clear the old sid loses its path slot to the new one and goes done, and `ovEnded` drew it next to the live card of the same terminal.
+- ⇒ `_sessions` calls `mark_cleared(out)`, which sets `clrBy` = the new sid on rows whose sid is an `old` in `clears.jsonl`; `ovEnded` skips them. Tests `tests/test_sess_clear.py` `test_mark_cleared_*`, `tests/test_overview_js.py` `test_r3_cleared_sid_not_ended`.
+- ⚠Pair by the /clear record only, never by cwd: two real sessions in one folder must both stay visible.

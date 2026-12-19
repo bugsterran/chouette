@@ -27,6 +27,7 @@ from chouette.sessions_children import _row_children   # sub/bgs/mon/wf/team/plr
 from chouette import pl_runs   # pl_act per row; tests stub pl_runs attributes through this module
 from chouette.perm_marks import perm_wait
 from chouette.compact_marks import compacting
+from chouette.sess_clear import mark_cleared
 from chouette import compact_eta
 from chouette import now_marks   # tests patch NM_DIR on now_marks
 from chouette.term import term_attach
@@ -352,6 +353,10 @@ def _sessions(max_age_h, cap):
     except Exception as e:                        # emptying silently would be misread as "no sessions"
         warn_once("sessions", "Could not read session state ({err})", vars={"err": f"{type(e).__name__}: {e}"})
     _wreck_stamp(out)
+    try:   # the pre-/clear sid of the same terminal gets clrBy = its successor, so it is not drawn as a separate «Ended» card
+        mark_cleared(out)
+    except Exception as e:
+        warn_once("sess-clear", "Could not read /clear links ({err})", vars={"err": type(e).__name__}, soft=True)
     # ★Sort by state first — the purpose of the screen is "is it my turn", so those rows must be on top.
     # ★Transition decisions happen **inside a dedicated lock** (2026-09-07). This spot reads-and-modifies `_prev_state`, so
     #   overlapping shows the same card twice. Previously `state()`'s `_lock` happened to serialize polls, but

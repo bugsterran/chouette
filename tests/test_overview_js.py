@@ -415,6 +415,13 @@ class Overview(unittest.TestCase):
         self.assertIn("<b>1</b> Working", k)
         self.assertEqual(run(H + "SESS = " + js([sess(1), sess(2, state="done")]) + "; console.log(JSON.stringify(ovLive(SESS).map(x => x.sid)));"), ["s01"])   # ovLive unchanged (49d uses it)
 
+    def test_r3_cleared_sid_not_ended(self):
+        # #290: the pre-/clear sid (clrBy) of a live terminal is no «Ended» ghost; an unrelated ended row still is
+        rows = [sess(2), sess(1, state="done", cwd="/w/p02", clrBy="s02"), sess(3, state="done")]
+        self.assertEqual(run(H + "SESS = " + js(rows) + "; console.log(JSON.stringify(ovEnded(SESS, ovLive(SESS)).map(x => x.sid)));"), ["s03"])
+        h = html(js(rows))
+        self.assertEqual(re.findall(r'class="ovc ovc-end ovc-dim" data-ovs="sid:(s\d+)"', h), ["s03"])
+
     def test_r3_dim_css(self):
         css = _css()
         dim = re.search(r"(?m)^html\[data-ui=next\] \.ovw \.ovc\.ovc-dim\{([^}]*)\}", css).group(1)

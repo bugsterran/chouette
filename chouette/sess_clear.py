@@ -62,3 +62,15 @@ def clear_of(sid):
     if not sid:
         return []
     return [x for x in clear_links() if x["new"] == sid]
+
+
+def mark_cleared(rows):
+    """Set `clrBy` (the new sid only) on each row whose sid an /clear replaced; Overview drops those from «Ended»."""
+    by = {x["old"]: x["new"] for x in clear_links()}     # newest link wins (oldest first)
+    if not by:
+        return rows
+    for r in rows:
+        sid = r.get("sid") if isinstance(r, dict) else None
+        if sid and sid in by:
+            r["clrBy"] = by[sid]
+    return rows
