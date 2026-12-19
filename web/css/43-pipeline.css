@@ -196,8 +196,8 @@ html[data-ui=next][data-ui] .plact .wkrgb[disabled]{opacity:.45;cursor:default}
 .plrtb th,.plrtb td{padding:4px 6px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--nx-rule,#252629)}
 .plrtb th{color:var(--nx-t1,#cdcedc);font-weight:600;background:color-mix(in srgb,var(--nx-info,#5899f3) 7%,var(--nx-panel,#121417))}
 .plrtb td{color:var(--nx-t2,#909298)}
-.plrtb tr.on td{color:var(--nx-t1,#cdcedc);background:color-mix(in srgb,var(--nx-active,#5b8def) 6%,var(--nx-panel,#121417))}
-.plrtb tr.on td:first-child{box-shadow:inset 3px 0 0 var(--nx-active,#5b8def)}
+/* selected run = background tone + weight, no inset left stripe on the first cell (#285) */
+.plrtb tr.on td{color:var(--nx-t1,#cdcedc);font-weight:600;background:color-mix(in srgb,var(--nx-active,#5b8def) 6%,var(--nx-panel,#121417))}
 /* «Status» pill: text mixed toward t1 keeps >=4.5:1 on its own tint in both themes */
 .plrtpl{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;padding:0 7px;border-radius:9px;line-height:17px;font-size:11px}
 .plrtb td.plrt-run .plrtpl{color:color-mix(in srgb,var(--nx-active,#5b8def) 75%,var(--nx-t1,#cdcedc));background:color-mix(in srgb,var(--nx-active,#5b8def) 14%,transparent)}

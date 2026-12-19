@@ -54,7 +54,8 @@ html[data-ui=next] .nxr.nxh:hover{background:none}
 /* ⚠An `auto` owner column never shrank: a long owner id pushed the room name to 0 px and overflowed .pside */
 html[data-ui=next] .nxr.nxrm{grid-template-columns:minmax(80px,1fr) minmax(0,max-content) 40px}
 html[data-ui=next] .nxr.nxrm > .nxm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-html[data-ui=next] .nxr.nxrm.on{box-shadow:inset 2px 0 0 var(--nx-info)}
+html[data-ui=next] .nxr.nxrm.on{background:var(--nx-hover)}   /* selected room = tone + weight, no left stripe */
+html[data-ui=next] .nxr.nxrm.on .nxn b{font-weight:600}
 html[data-ui=next] .nxn{min-width:0}
 html[data-ui=next] .nxn :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-ui=next] .nxn b{font-weight:500;color:var(--nx-t1)}

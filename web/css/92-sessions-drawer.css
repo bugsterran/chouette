@@ -124,3 +124,11 @@ html[data-ui=next] #sess .sxw:is(.sxk-work,.sxk-need){border-radius:6px;border-b
 html[data-ui=next] #sess .sxw.sxk-work{box-shadow:inset 0 0 0 1px var(--stat-work-edge,var(--nx-info,#5899f3))}
 html[data-ui=next] #sess .sxw.sxk-need{box-shadow:inset 0 0 0 1px var(--stat-need,var(--nx-err,#f45460))}
 html[data-ui=next] #sess .sxw:is(.sxk-end,.sxk-unk) > .sxr{opacity:.62}
+/* R3: action chips inside an expanded drawer card use the shared segment-button look (05-controls tokens): no fill, 1px border, --seg-r radius.
+   ⚠Scoped to #sess .sxw.sxo: Overview cards render the same chips (40ba sessIdRow) and stay as they are. The id beats 50-layout-feed, 60b and the #nxcss/#nxlt twins. */
+html[data-ui=next][data-ui] #sess .sxw.sxo :is(.hit[data-diff],.stdc,.stdb,.swt){background:var(--seg-bg);border:1px solid var(--seg-bd);border-radius:var(--seg-r);color:var(--seg-c);box-shadow:none}
+html[data-ui=next][data-ui] #sess .sxw.sxo :is(.hit[data-diff],.stdc,.stdb,.swt):hover{background:var(--seg-hv-bg);color:var(--seg-hv-c)}
+/* ⚠The :hover twin matches the hover rule's specificity so a selected chip keeps its tone under the pointer. */
+html[data-ui=next][data-ui] #sess .sxw.sxo :is(.sg.on,.stdc.on,.stdb.on),
+html[data-ui=next][data-ui] #sess .sxw.sxo :is(.sg.on,.stdc.on,.stdb.on):hover{background:var(--seg-on-bg);border-color:var(--seg-on-bd);color:var(--seg-on-c)}
+html[data-ui=next][data-ui] #sess .sxw.sxo .stdc.w,html[data-ui=next][data-ui] #sess .sxw.sxo .stdc.w:hover{color:var(--stat-warn)}   /* the to-do warning keeps its coloured word (was #e8c372 text); ⚠:hover twin outranks the hover rule */

@@ -15,16 +15,17 @@
 .archfh-sr{display:flex;flex-wrap:wrap;justify-content:center;column-gap:24px;row-gap:inherit}
 .archfh .archfh-n{--ac:var(--nx-info,#5899f3);box-sizing:border-box;height:30px;max-width:220px;margin:0;padding:0 12px;font:inherit;font-size:12px;line-height:28px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:var(--nx-t1,#dfe5ee);
-  background:color-mix(in srgb,var(--ac) 8%,var(--nx-panel,#151b24));border:1px solid color-mix(in srgb,var(--ac) 40%,var(--nx-rule,#2a3442));border-left:3px solid var(--ac);border-radius:8px}
+  background:color-mix(in srgb,var(--ac) 8%,var(--nx-panel,#151b24));border:1px solid color-mix(in srgb,var(--ac) 70%,var(--nx-rule,#2a3442));border-radius:8px}
+/* kind colour = the even 1px border + tint; a thicker left edge read as a template stripe (#285) */
 .archfh .archfh-n:hover{border-color:var(--ac)}
 .archfh .archfh-n:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:2px}
 .archfh .archfh-n[data-kd=store]{--ac:var(--st-dat,#b07cf0)}
-.archfh .archfh-n[data-kd=external]{--ac:var(--nx-t3,#8b95a7);border-radius:15px;border-left-width:1px;border-style:dashed}
-.archfh .archfh-n[data-kd=ifx]{border-style:dashed;border-left-width:1px}
+.archfh .archfh-n[data-kd=external]{--ac:var(--nx-t3,#8b95a7);border-radius:15px;border-style:dashed}
+.archfh .archfh-n[data-kd=ifx]{border-style:dashed}
 /* entry nodes and paired entry modules: hexagon (clip-path drops the border, so a tinted fill carries it) */
 .archfh .archfh-n.hx{border:0;padding:0 18px;border-radius:0;background:color-mix(in srgb,var(--ac) 22%,var(--nx-panel,#151b24));
   clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%)}
-.archfh .archfh-n[data-on]{border:2px solid var(--nx-t1,#dfe5ee);border-left-width:4px;font-weight:700;background:color-mix(in srgb,var(--ac) 18%,var(--nx-panel,#151b24))}
+.archfh .archfh-n[data-on]{border:2px solid var(--nx-t1,#dfe5ee);font-weight:700;background:color-mix(in srgb,var(--ac) 18%,var(--nx-panel,#151b24))}
 /* ⚠hexagon hub: the clip-path cuts the border above into white slivers at the slanted corners, so a stronger fill marks it instead */
 .archfh .archfh-n.hx[data-on]{border:0;background:color-mix(in srgb,var(--ac) 45%,var(--nx-panel,#151b24))}
 /* connectors: overlay is click-through except the 10px hit stroke */

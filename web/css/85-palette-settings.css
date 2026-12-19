@@ -58,7 +58,7 @@ html[data-ui=next][data-ui] #cfgbox .cfgnav{flex:0 0 150px;display:flex;flex-dir
 html[data-ui=next][data-ui] #cfgbox .cfgnv{background:none;border:0;text-align:left;color:var(--nx-t2);font:inherit;font-size:13px;
   padding:8px 10px;border-radius:3px;cursor:pointer;white-space:nowrap}
 html[data-ui=next][data-ui] #cfgbox .cfgnv:hover{background:var(--nx-hover);color:var(--nx-t1)}
-html[data-ui=next][data-ui] #cfgbox .cfgnv.on{background:var(--nx-hover);color:var(--nx-t1);font-weight:600;box-shadow:inset 3px 0 0 var(--nx-info)}
+html[data-ui=next][data-ui] #cfgbox .cfgnv.on{background:var(--nx-hover);color:var(--nx-t1);font-weight:600}   /* selection = tone + weight, no left stripe */
 html[data-ui=next][data-ui] #cfgbox .cfgnv:focus-visible{outline:2px solid var(--nx-info);outline-offset:-2px}
 /* Category icon tile: muted tint, brighter on hover, accent when active. */
 html[data-ui=next][data-ui] #cfgbox .cfgnv{display:flex;align-items:center;gap:9px;padding:6px 10px 6px 7px}
@@ -69,10 +69,10 @@ html[data-ui=next][data-ui] #cfgbox .cfgnv.on .cfgic{color:#fff;background:var(-
 html[data-ui=next][data-ui] #cfgbox .cfgpn{flex:1 1 auto;min-width:0;overflow:auto;scrollbar-gutter:stable;padding:4px 20px 16px}
 html[data-ui=next][data-ui] #cfgbox .cfgpt{font-size:15px;font-weight:600;color:var(--nx-t1);margin:14px 0 6px}
 html[data-ui=next][data-ui] #cfgbox .cfgpd{font-size:12px;color:var(--nx-t2);margin:0 0 6px;line-height:1.5}
-html[data-ui=next][data-ui] #cfgbox .cfgsum{margin:6px 0 10px;padding:10px 12px;border:1px solid var(--nx-rule);border-left:3px solid var(--nx-info);
-  border-radius:4px;background:var(--nx-bg)}
+html[data-ui=next][data-ui] #cfgbox .cfgsum{margin:6px 0 10px;padding:10px 12px;border:1px solid var(--nx-rule);
+  border-radius:4px;background:var(--nx-bg)}   /* even 1px box; the error state is the coloured #svnow line, not a left stripe */
 html[data-ui=next][data-ui] #cfgbox .cfgsum b{display:block;font-size:13.5px;font-weight:600;color:var(--nx-t1)}
-html[data-ui=next][data-ui] #cfgbox .cfgsum b.err{color:var(--nx-err)}
+html[data-ui=next][data-ui] #cfgbox .cfgsum b.err{color:var(--stat-fail)}
 html[data-ui=next][data-ui] #cfgbox .cfgsum span{display:block;font-size:12px;color:var(--nx-t2);margin-top:4px}
 html[data-ui=next][data-ui] #cfgbox .cfgr{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;
   border-top:1px solid var(--nx-rule)}
@@ -119,8 +119,8 @@ html[data-ui=next][data-ui] #cfgbox .svlvt{width:100%;border-collapse:collapse;f
 html[data-ui=next][data-ui] #cfgbox .svlvt th{text-align:left;font-weight:600;padding:4px 8px;border-bottom:1px solid var(--nx-rule)}
 html[data-ui=next][data-ui] #cfgbox .svlvt td{padding:5px 8px;vertical-align:top;border-bottom:1px solid var(--nx-rule);line-height:1.45}
 html[data-ui=next][data-ui] #cfgbox .svlvt td:first-child,html[data-ui=next][data-ui] #cfgbox .svlvt td:nth-child(2){white-space:nowrap}
-html[data-ui=next][data-ui] #cfgbox .svlvt tr.on td{color:var(--nx-t1);background:var(--nx-info-bg)}
-html[data-ui=next][data-ui] #cfgbox .svlvt tr.on td:first-child{box-shadow:inset 2px 0 0 var(--nx-info)}
+html[data-ui=next][data-ui] #cfgbox .svlvt tr.on td{color:var(--nx-t1);background:color-mix(in srgb,var(--nx-info) 14%,transparent);font-weight:600}
+/* ⚠Current level = tint + weight, no stripe. t1 on the solid --nx-info-bg was ~2.6:1 light / ~3.3:1 dark; a 14% tint keeps >=4.5. */
 html[data-ui=next][data-ui] #cfgbox .svlvh{margin:8px 0 4px;padding-left:18px;font-size:11.5px;color:var(--nx-t2);line-height:1.5}
 html[data-ui=next][data-ui] #cfgbox .svcc a{color:inherit;text-decoration:underline dotted;text-underline-offset:2px}
 html[data-ui=next][data-ui] #cfgbox .mpls{display:flex;flex-direction:column;gap:4px;width:100%}

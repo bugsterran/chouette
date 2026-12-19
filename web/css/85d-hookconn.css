@@ -2,8 +2,10 @@
 .hcwr:empty{display:none}
 .hcwr{display:flex;flex-direction:column;gap:4px;min-width:0}
 .plnl .hcwr{margin-top:6px;padding-top:6px;border-top:1px solid var(--nx-rule,#2b3545)}
-.hcr{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 8px;border:1px solid var(--nx-rule,#2b3545);border-left:2px solid var(--nx-warn,#e0a53d);border-radius:6px;font-size:12px}
-.hcr.off{border-left-color:var(--nx-rule,#2b3545);color:var(--nx-t3,#6b7280)}
+.hcr{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 8px;border:1px solid var(--nx-rule,#2b3545);border-radius:6px;font-size:12px}
+.hcr.off{color:var(--nx-t3,#6b7280)}
+/* Not-connected state = the coloured state word, no left stripe. ⚠Recolour only, never .stat-w: it forces nowrap and the label overflows at 900. */
+html[data-ui=next] .hcr:not(.off) .hcl{color:var(--stat-warn)}
 .hch{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0}
 .hch .ailg svg{width:13px;height:13px}
 .hcl{flex:1 1 auto;min-width:0}

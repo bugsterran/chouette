@@ -3,8 +3,10 @@
    ⚠State rules set custom properties only and one base rule reads them: a state rule setting a colour directly gets its own next-UI twin and the cascade order flips.
    ⚠Markup uses i/strong, not b/span: `.tlnm b` / `.tlnm span` (20-timeline.css) and their twins would restyle them. */
 .tlnm:has(> .tlpl){flex-wrap:wrap;row-gap:3px}
-/* Row accent: 3px bar inside the name cell — padding there (not on the row) keeps the bar track aligned with the time axis. */
-.tlrs.tlrpl > .tlnm{box-shadow:inset 3px 0 0 var(--tlpl-ac);padding-left:9px}
+/* Row accent: a 7px dot first in the name cell, coloured by the run state (#285: no inset left stripe).
+   ⚠flex:none + the name's max-width minus dot+gap (7+7-2) keep the dot on the name's line in the wrapping .tlnm. */
+.tlrs.tlrpl > .tlnm::before{content:'';flex:none;order:-1;width:7px;height:7px;border-radius:50%;background:var(--tlpl-ac);margin-right:-2px}
+.tlrs.tlrpl > .tlnm > b{max-width:calc(100% - 12px)}
 .tlrpl-run{--tlpl-ac:var(--nx-info,#5899f3)}
 .tlrpl-fail{--tlpl-ac:var(--nx-err,#f45460)}
 .tlrpl-fin{--tlpl-ac:color-mix(in srgb,var(--nx-t3,#84868c) 55%,transparent)}

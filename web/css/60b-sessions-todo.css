@@ -3,7 +3,8 @@
 .sx .stdc.w{color:#e8c372;border-color:#5a4a24}
 .sx .stdc.on{background:#1d2a22}
 /* ⚠The layer wraps (normal white-space, anywhere breaks): long request text must never widen the column at 900. */
-.stdl{margin:2px 0 4px 18px;padding:4px 8px;border-left:2px solid #2d4a37;font-size:11.5px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;cursor:default}
+/* 1px grey tree guide like .hub (60-sessions.css), not a coloured side stripe. */
+.stdl{margin:2px 0 4px 18px;padding:4px 8px 4px 9px;border-left:1px solid var(--stat-rule,#243044);font-size:11.5px;line-height:1.45;white-space:normal;overflow-wrap:anywhere;cursor:default}
 .stdhd{display:flex;align-items:center;gap:8px;margin-bottom:3px}
 .stdh{color:#8b95a7;font-size:10.5px;flex:1 1 auto}
 .stdb{font:inherit;font-size:10.5px;color:#8b95a7;background:none;border:1px solid #2a313d;border-radius:3px;padding:0 5px;cursor:pointer}

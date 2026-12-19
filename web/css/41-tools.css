@@ -40,9 +40,7 @@ html[data-ui=next][data-ui][data-theme=light] .tvwpl.off .tvwo{color:var(--nx-wa
 .tvwt td.tvwnp{white-space:normal;overflow-wrap:anywhere}
 .tvwt td:first-child{white-space:normal;overflow-wrap:anywhere}   /* Scope cell: CLI logo + scope + project name overflow 15% below 1440, so wrap instead of hiding the project */
 .tvwt .hnpc{display:inline-block;vertical-align:middle;margin:1px 3px 1px 0;max-width:100%;box-sizing:border-box}   /* ⚠41b caps chips at 220px nowrap; the Name cell is ~145px at 900px, so cap to the cell and let the ellipsis + title carry the rest */
-/* Claude Code harness rows joined by id (47 tvwRow): flagged accent on the row, reason + «Next step» in a full-width row below */
-.tvwr.hnvd-bad td:first-child{box-shadow:inset 2px 0 0 #a05548}
-.tvwr.hnvd-check td:first-child{box-shadow:inset 2px 0 0 #8a6a3a}
+/* Claude Code harness rows joined by id (47 tvwRow): the coloured reason line (.hnvdr, 41b) below carries the flag, no left stripe */
 .tvwr.hnvdon td{background:color-mix(in srgb,#7f9cc6 14%,transparent)}
 .tvwt .tvwvdr td{white-space:normal;overflow:visible;padding-top:0}
 .tvwr.tvwmiss{cursor:default}   /* ⚠two classes: `.tvwr{cursor:pointer}` comes later */
@@ -76,5 +74,3 @@ html[data-theme=light] .tvwr.on td{background:var(--nx-hover,#eef2f7)}
 html[data-theme=light] .tvwv{background:var(--nx-panel);border-color:var(--nx-rule)}
 html[data-theme=light] .tvwpre{color:var(--nx-t1)}
 html[data-theme=light] .tvwf{border-color:var(--nx-rule)}
-html[data-theme=light] .tvwr.hnvd-bad td:first-child{box-shadow:inset 2px 0 0 #b0473a}
-html[data-theme=light] .tvwr.hnvd-check td:first-child{box-shadow:inset 2px 0 0 #8a5a12}

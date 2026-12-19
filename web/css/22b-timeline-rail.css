@@ -36,7 +36,10 @@ html[data-mv=time] #feed:has(> #tlgr) > #tldrw{grid-row:5}
 #tlgrb,.tlgrb{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 /* Session group; .tlghi = the hovered Gantt session row's group. */
 .tlgrg{padding:5px 8px 6px;border-bottom:1px solid var(--nx-rule,#252629)}
-.tlgrg.tlghi{background:var(--nx-hover,#1b1d20);box-shadow:inset 2px 0 0 var(--nx-info,#3f6ea8)}
+/* highlight = background tone + header weight, no inset left stripe (#285).
+   ⚠Weight on the header only: file rows use font:inherit, so weight on .tlgrg re-bolds and re-truncates them on every Gantt hover. */
+.tlgrg.tlghi{background:var(--nx-hover,#1b1d20)}
+.tlgrg.tlghi > .tlgrgh{font-weight:600}
 .tlgrgh{display:flex;align-items:center;gap:5px;width:100%;min-width:0;font:inherit;font-size:11px;margin:0 0 2px;padding:1px 2px;
   background:none;border:none;border-radius:4px;color:inherit;text-align:left;cursor:pointer}
 .tlgrgh:hover,.tlgrgh:focus-visible{background:var(--nx-hover,#1b1d20)}

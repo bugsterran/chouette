@@ -52,7 +52,8 @@
 .strh .strbg-prov .ailg{display:inline-flex;vertical-align:-1px}
 .arche.bad .archen b{color:var(--nx-t2,#aab4c3)}
 .archel{font-size:12px;color:var(--nx-t2,#aab4c3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.archev{list-style:none;margin:0 0 6px;padding:0 8px 0 18px;border-left:2px solid color-mix(in srgb,var(--nx-info,#5899f3) 45%,transparent);margin-left:10px}
+/* 1px grey tree guide, not a coloured stripe (#285) */
+.archev{list-style:none;margin:0 0 6px;padding:0 8px 0 18px;border-left:1px solid var(--nx-rule,#2a3442);margin-left:10px}
 .archev li+li{margin-top:1px}
 .archev button{display:flex;align-items:baseline;gap:0;width:100%;min-width:0;text-align:left;border:0;background:transparent;cursor:pointer;
   font:inherit;font-size:12px;color:var(--nx-t2,#aab4c3);padding:3px 4px;border-radius:4px}
@@ -317,19 +318,19 @@ body.ckwin{margin:0;padding:0;height:100vh;overflow:hidden}
 .archckh{display:flex;flex-wrap:wrap;gap:4px 10px;padding:0 8px 6px calc(3em + 8px);font-size:12px;line-height:1.5;color:var(--nx-t3,#8b95a7)}
 .archckh a{color:var(--nx-info,#5899f3);white-space:nowrap}
 .archckl{flex:1 1 auto;min-height:0;list-style:none;margin:0;padding:4px;overflow-y:auto;border:1px solid var(--nx-rule,#2a3442);border-radius:8px;background:var(--nx-panel,#141a23)}
-.archckl li{border-left:3px solid var(--nx-warn,#e3b341);padding-left:4px}
-.archckl li.critical,.archckl li.high{border-left-color:var(--nx-err,#f45460)}
-.archckl li.low{border-left-color:var(--nx-t3,#7d8796)}
+/* Severity is the coloured word b.archcks only, no left stripe on the row (#285) */
+.archckl li{padding-left:4px}
 .archckl li+li{margin-top:1px}
 .archckl button{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;width:100%;min-width:0;text-align:left;border:0;background:transparent;cursor:pointer;
   font:inherit;font-size:12.5px;line-height:1.5;color:var(--nx-t2,#aab4c3);padding:6px 8px;border-radius:4px}
 .archckl button:hover{background:var(--nx-hover,#1b2230);color:var(--nx-t1,#dfe5ee)}
 .archckl button>*{flex:0 0 auto;margin-right:8px;white-space:nowrap}
 .archckl .archcks{width:4.8em;font-size:11px;   /* fits bold «critical» (~42px at 11px); 3em clipped «medium» into the tool name */
-color:var(--nx-warn,#e3b341)}
-.archckl li.critical .archcks,.archckl li.high .archcks{color:var(--nx-err,#f45460)}
+color:var(--stat-warn,var(--nx-warn))}
+/* --stat-* (02-status) hold >=4.5:1 on panel and hover in both themes; --nx-err/-warn did not */
+.archckl li.critical .archcks,.archckl li.high .archcks{color:var(--stat-fail,var(--nx-err))}
 .archckl li.critical .archcks{font-weight:700}
-.archckl li.low .archcks{color:var(--nx-t3,#7d8796)}
+.archckl li.low .archcks{color:var(--stat-idle,var(--nx-t3))}
 .archckl small{font-size:11px;color:var(--nx-t3,#8b95a7)}
 .archckl code{flex:0 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:11.5px;color:var(--nx-t1,#dfe5ee)}
 .archckl .archckf{flex:1 1 220px;min-width:0;white-space:normal;overflow-wrap:anywhere}
@@ -363,10 +364,11 @@ color:var(--nx-warn,#e3b341)}
 .archnxb{display:flex;align-items:baseline;gap:6px;width:100%;text-align:left;padding:3px 4px;color:var(--nx-t1,#dfe5ee)}
 .archnxb i{font-style:normal;color:var(--nx-t3,#8b95a7);width:10px}
 .archnxb small{color:var(--nx-t3,#8b95a7)}
-.archnxd.in{--lc:var(--nx-ok,#71c269)}.archnxd.out{--lc:var(--nx-info,#5899f3)}
-.archnxd>.archnxb{font-weight:600;border-left:2.4px solid var(--lc)}
+/* In/Out heads: the bold In/Out word marks them, no coloured left stripe (#285) */
+.archnxd>.archnxb{font-weight:600}
 .archfv button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:4px 6px}
-.archfv button.on{background:var(--nx-hover,#1b2230);box-shadow:inset 2.4px 0 0 var(--nx-warn,#e3b341);color:var(--nx-t1,#dfe5ee)}
+/* selection = background tone + weight, no inset left stripe (#285) */
+.archfv button.on{background:var(--nx-hover,#1b2230);font-weight:600;color:var(--nx-t1,#dfe5ee)}
 .archfv small{color:var(--nx-t3,#8b95a7)}
 .archdps{font-size:11.5px;color:var(--nx-t3,#8b95a7);padding:4px 6px 2px}
 .archfv [data-ardp] b,.archfv [data-ardp] small{overflow-wrap:anywhere;max-width:100%}

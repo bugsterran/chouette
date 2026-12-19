@@ -39,9 +39,9 @@ html[data-ui=next] .mcpchmt{display:flex;flex-wrap:wrap;gap:2px 8px;padding-left
 html[data-ui=next] .mcpchc{font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:12px;color:var(--nx-t2);white-space:nowrap}
 html[data-ui=next] .mcpchev.st-used .mcpchc{color:var(--nx-t1);font-weight:700}
 html[data-ui=next] .mcpcha{white-space:nowrap}
-/* Branches hang under their station on a thin connector from the knot; chips wrap inside the station column. */
+/* Branches hang under their station on a 1px grey tree guide (structural line, not a coloured state stripe); chips wrap inside the station column. */
 html[data-ui=next] .mcpchb{display:flex;flex-wrap:wrap;gap:6px;min-width:0;margin-left:6px;padding:2px 0 2px 8px;
-  border-left:2px solid color-mix(in srgb,var(--mcpc-kc) 30%,var(--nx-rule))}
+  border-left:1px solid var(--nx-rule)}
 html[data-ui=next] .mcpchev.br{flex-direction:row;align-items:flex-start;gap:6px;width:auto;max-width:100%;padding:4px 8px}
 html[data-ui=next] .mcpchev.br .mcpchc{line-height:18px}
 html[data-ui=next] .mcpchev.br .mcpchn{font-size:12px;font-weight:600}
