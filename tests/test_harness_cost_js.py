@@ -82,7 +82,7 @@ class HarnessCostJs(unittest.TestCase):
         self.assertIn("Gate time ≥2m 5s", h)
         self.assertIn('title="lower bound"', h)
         self.assertIn("Hook overhead 800 ms", h)
-        self.assertIn("all projects", h)
+        self.assertIn("(all projects)", h)
         self.assertIn("Overridden 2", h)
         self.assertIn("unknown 1", h)
         self.assertIn('data-hncost=overridden aria-expanded=false', h)

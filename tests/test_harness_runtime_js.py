@@ -82,8 +82,8 @@ class HarnessRuntimeJs(unittest.TestCase):
         self.assertIn("security fix", h)
         self.assertIn("end of life 2026-04-30", h)
         self.assertRegex(h, r"2 cycles behind</b> <span class=hntra>→</span> <code class=hnrc>24\.2\.0")
-        self.assertIn("hnrun hnrt hnrtl-fail", h)
-        self.assertIn("hnrun hnrt hnrtl-warn", h)
+        self.assertIn("hnrti hnrtl-fail", h)
+        self.assertIn("hnrti hnrtl-warn", h)
 
     def test_r2_stale_no_current_claim(self):
         h = self.R["stale"]
@@ -145,7 +145,7 @@ class HarnessRuntimeJs(unittest.TestCase):
 
     def test_unknown_keys_no_class_and_escaped(self):
         h = self.R["bad"]
-        self.assertIn('class="hnrun hnrt">', h)
+        self.assertIn('class="hnrti">', h)
         self.assertIn('class="hnrtb">', h)
         self.assertNotIn("zz", h.replace("hnrtw", ""))
         self.assertNotIn("evil", h)
@@ -155,7 +155,7 @@ class HarnessRuntimeJs(unittest.TestCase):
         self.assertIn("Update it with the tool that installed it", h)
         self.assertNotIn("rm -rf", h)
         p = self.R["proto"]
-        self.assertIn('class="hnrun hnrt">', p)
+        self.assertIn('class="hnrti">', p)
         self.assertIn("latest unknown", p)
         self.assertIn("Update it with the tool that installed it", p)
         self.assertNotIn("function", p)

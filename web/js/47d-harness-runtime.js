@@ -30,7 +30,8 @@ function hnRtItem(it, stale){
   // Only the viewer's own interpreter needs a viewer restart (it runs on Python); a patch-ok item gets no step (a newer cycle alone is the label's hint).
   const re = f[1] ? (it.viewer && it.rt === 'python' ? 'then restart the viewer' : 'then restart the sessions or tools that use it') : '';
   const step = p.level === 'ok' && !p.eol_past ? '' : '<span class=hnrtn>' + esc(T(msg)) + (cmd ? ' ' + hnRtCmd(cmd) : '') + (re ? ' ' + esc(T(re)) : '') + '</span>';
-  return '<div class="hnrun hnrt' + hnRtCls(HN_RTL, it.level) + '"><span class=hnrh><b>' + esc(hnRtGet(HN_RTN, it.rt) || s(it.rt)) + '</b>'
+  // Plain row, not an .hnrun card: this block is viewer-wide (47b hnGlobal) and must not read as a project incident.
+  return '<div class="hnrti' + hnRtCls(HN_RTL, it.level) + '"><span class=hnrh><b>' + esc(hnRtGet(HN_RTN, it.rt) || s(it.rt)) + '</b>'
     + (it.path ? ' <code class=hnrc>' + esc(it.path) + '</code>' : '') + (it.viewer ? ' <span class=hnstp>' + esc(T('runs the viewer')) + '</span>' : '') + '</span>'
     + '<span class=hnrtr><i class=hnrtk>' + esc(T('Latest patch in its cycle')) + '</i> <code class=hnrc>' + esc(s(it.cur)) + '</code>' + ar + '<code class=hnrc>' + esc(s(p.target)) + '</code>'
     + (pLab ? ' <b class="hnrtb' + hnRtCls(HN_RTL, p.level) + '">' + esc(T(pLab)) + '</b>' : '')

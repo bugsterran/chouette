@@ -41,7 +41,7 @@ function hnCost(d){
     + dot + hnCostItem(c, 'overridden', TV({msg: 'Overridden {n}', vars: {n: cn(c.overridden)}}))
     + dot + hnCostItem(c, 'unknown', TV({msg: 'unknown {n}', vars: {n: cn(c.unknown)}})) + ' <i class=hntm>' + esc(T('last 7 days')) + '</i></span>';
   const times = '<span class=hncg>' + hnCostItem(c, 'gate', TV({msg: 'Gate time {d}', vars: {d: gate}}), c.gate_ms != null && c.gate_lb ? T('lower bound') : '')
-    + dot + '<span class=hncg>' + hnCostItem(c, 'hook', TV({msg: 'Hook overhead {d}', vars: {d: hnCostDur(c.hook_ms)}})) + ' <i class=hntm>' + esc(T('all projects')) + '</i></span>'
+    + dot + '<span class=hncg>' + hnCostItem(c, 'hook', TV({msg: 'Hook overhead {d}', vars: {d: hnCostDur(c.hook_ms)}})) + ' <i class=hntm>' + esc(T('(all projects)')) + '</i></span>'   // ⚠hook_ms is the only viewer-wide figure here (harness_cost._hook takes no proj)
     + dot + hnCostItem(c, 'pause', TV({msg: 'Paused by a block {d}', vars: {d: hnCostDur(c.pause_ms)}})) + '</span>';
   return '<div class="hncost hncl">' + counts + dot + times + '<i class="hntm hncnote">' + esc(T('Counts only — no combined score')) + '</i></div>'
     + (HN.fold.cost ? hnCostEv(c, HN.fold.cost) : '');

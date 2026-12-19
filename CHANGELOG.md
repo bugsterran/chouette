@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - «Overview» right column: Pipelines, Structure and Security share one tabbed panel, each tab with a summary badge (open runs and worst verdict, stale maps, highest severity), the picked tab remembered; runs show a stage dot track, Security a severity bar per repo, Structure a map freshness bar with module and flow counts. Under it a «Changes» box is the Timeline «Changes» rail over the live sessions (same rows, counts, folding and «Collapse all», the fold state shared with the Timeline); clicking a file opens the «Changes» layer on that file, or the diff window when no session recorded it. The KPI-row «Changes» button is gone.
 - «Overview» «Changes» layer: files changed in the last 7 days and the diff of one file, opened over the cards (which keep their full width) from a file in the Overview «Changes» box, a card's «Changes» button or a «Repos» chip. Its left column lists projects → sessions (live first, then ended, as To-do task and time) → files, with session and file counts taken from the same rows the list shows; a project shows every file its sessions changed, tagged by session. Files edited then restored show as «No net change», and line comments go to the session. Each card control now does one thing: the card opens the work log, «Changes» and «Repos» open the layer, «Terminal» the terminal.
 
+### Fixed
+
+- Harness report: the viewer's own runtime check and «Guard self-check» were drawn inside each project's «What the gates caught» box, so switching project looked like nothing changed. They now sit in a «Chouette viewer (all projects)» section after «Gate runs»; the project's «Seen in real runs» counts stay in the box, and «Hook overhead» in the gate cost line is marked «(all projects)».
+
 ## [0.27.0] - 2026-12-16
 
 **Highlights**

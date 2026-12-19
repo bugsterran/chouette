@@ -75,8 +75,9 @@ class Selfcheck(unittest.TestCase):
         self.assertIn("통과시킴", groups[1])
 
     def test_r3_side_cells(self):
-        h = _js("console.log(JSON.stringify(hnSelfcheck(%s)))" % _data(_OK))
-        side = re.findall(r'<div class=hnske[^>]*>([^<]*)</div>', h)
+        self.assertNotIn("hnske", _js("console.log(JSON.stringify(hnSelfcheck(%s)))" % _data(_OK)))   # per-project counts live in hnSkReal
+        h = _js("console.log(JSON.stringify(hnSkReal(%s)))" % _data(_OK))
+        side = re.findall(r'<span class=hnske>(?:<b>[^<]*</b> )?([^<]*)</span>', h)
         self.assertEqual(side[1], "게이트 전 커밋: 차단 4")
         self.assertEqual(side[2], "단계 건너뛰기: 차단 2")
         self.assertEqual(side[3], "필수 게이트 건너뛰기: 차단 0")
@@ -94,19 +95,20 @@ class Selfcheck(unittest.TestCase):
         self.assertNotIn("다른 커밋", _js("console.log(JSON.stringify(hnSelfcheck(%s)))" % _data(_OK)))
 
     def test_en_and_hnhtml(self):
-        en = _js("LANG = 'en'; console.log(JSON.stringify(hnSelfcheck(%s)))" % _data(dict(_OK, stale=True)))
+        en = _js("LANG = 'en'; const d = %s; console.log(JSON.stringify(hnSelfcheck(d) + hnSkReal(d)))" % _data(dict(_OK, stale=True)))
         for s in ("Guard self-check", "different commit", "Situation fed", "Stage jump: Blocked 2", "let through"):
             self.assertIn(s, en)
         self.assertFalse(any("가" <= ch <= "힣" for ch in en))
         d = _data(_OK)
         h = _js("HN.data[hnKey(PLS.proj)] = %s; HN.at[hnKey(PLS.proj)] = NOW; console.log(JSON.stringify(hnHtml()))" % d)
         self.assertLess(h.index("data-hnmore=read"), h.index("data-hnmore=sc"))
-        self.assertLess(h.index("data-hnmore=sc"), h.index("data-hnmore=runs"))
+        self.assertLess(h.index("data-hnmore=runs"), h.index("class=hngl "))   # viewer-wide section comes after the project's own blocks
+        self.assertLess(h.index("class=hngl "), h.index("data-hnmore=sc"))
 
     def test_css_wraps(self):
         with open(os.path.join(ROOT, "web", "css", "41b-harness.css"), encoding="utf-8") as f:
             css = f.read()
-        self.assertIn("@media (max-width:1439px){.hnske{flex-basis:100%", css)
+        self.assertIn(".hnskreal{display:flex;flex-wrap:wrap", css)
         self.assertIn(".hnskg{display:flex;flex-wrap:wrap", css)
 
 

@@ -473,7 +473,14 @@ function hnReport(d){
   if(go && !HN.go.done) (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(hnGoScroll);   // after plPaint has put the HTML in place
   const since = hnWhen(R.since);
   return '<div class=hnrep><div class=brh2><b>' + esc(T('What the gates caught')) + '</b>' + (since ? ' <i>' + esc(TV({msg: 'since {d}', vars: {d: since}})) + '</i>' : '') + '</div>'
-    + (typeof hnRuntime === 'function' ? hnRuntime(d) : '') + (typeof hnCost === 'function' ? hnCost(d) : '') + hnTiles(R) + hnStrip(R) + '<div class=hnrepc>' + cards + '</div></div>';
+    + (typeof hnCost === 'function' ? hnCost(d) : '') + hnTiles(R) + hnStrip(R) + (typeof hnSkReal === 'function' ? hnSkReal(d) : '') + '<div class=hnrepc>' + cards + '</div></div>';
+}
+// ⚠Viewer-wide blocks (47d runtime, 47f guard self-check) are the same for every project: never inside the per-project .hnrep, always under this labelled section.
+function hnGlobal(d){
+  const inner = (typeof hnRuntime === 'function' ? hnRuntime(d) : '') + (typeof hnSelfcheck === 'function' ? hnSelfcheck(d) : '');
+  if(!inner) return '';
+  return '<section class=hngl aria-label="' + esc(T('Chouette viewer (all projects)')) + '"><div class="brh2 hnglh"><b>' + esc(T('Chouette viewer (all projects)')) + '</b></div>'
+    + '<div class="hntm hnglcap">' + esc(T('The same for every project: the viewer\'s own runtimes and guard replay, not the picked project.')) + '</div>' + inner + '</section>';
 }
 // Verdict counts as plain text for the «Config map» summary (buttons inside <summary> would toggle the fold).
 function hnVdSum(c){
@@ -492,10 +499,10 @@ function hnHtml(){
   if(!proj) body = '<div class=hidnote>' + esc(T('Pick a project')) + '</div>';
   else if(!d) body = '<div class=hidnote>' + esc(T('Loading…')) + '</div>';
   else if(d.ok === false) body = '<div class=hidnote>' + esc(T('Could not read the harness')) + (d.msg ? ' — ' + esc(hnMsg(d.msg)) : '') + '</div>';
-  // Report + check-results line (its counts step the «Config map» fold, then the Tools tab list), then «How to read this» and raw «Gate runs», closed by default.
-  else body = hnReport(d) + hnVdLine(d.verdict) + hnCfgHtml(proj, true) + hnReadHtml() + (typeof hnSelfcheck === 'function' ? hnSelfcheck(d) : '')   // 47f «Guard self-check»
+  // Report + check-results line (its counts step the «Config map» fold, then the Tools tab list), then «How to read this» and raw «Gate runs», closed by default; viewer-wide blocks last.
+  else body = hnReport(d) + hnVdLine(d.verdict) + hnCfgHtml(proj, true) + hnReadHtml()
     + '<details class="hnmore hnruns" data-hnmore=runs' + (HN.fold.runs ? ' open' : '') + '><summary><div class=brh2><b>' + esc(T('Gate runs')) + '</b></div></summary>'
-    + hnRes(d.evidence, true) + '</details>';
+    + hnRes(d.evidence, true) + '</details>' + hnGlobal(d);
   return '<div class=hnw>' + (proj ? hnPlatSwitch(HN.plats) : '') + body + '</div>';
 }
 const HN_READ = [['Caught (red→green)', 'a gate failed and a later run of the same gate passed: a defect found and fixed before it shipped'],

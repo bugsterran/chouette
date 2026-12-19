@@ -206,27 +206,27 @@ html[data-theme=light] .hnvdr.hnvd-check,html[data-theme=light] .hnvdc.hnvd-chec
 .hnvdq.hnvd-check{color:#d8b07a}
 html[data-theme=light] .hnvdq.hnvd-bad{color:#b0473a}
 html[data-theme=light] .hnvdq.hnvd-check{color:#8a5a12}
-/* «Runtime behind latest patch» card (47d): left accent per level via HN_RTL only; rows wrap at 900, no sideways scroll */
+/* «Chouette viewer (all projects)» section (47b hnGlobal): heading + divider, no accent stripe; its folds read as sub-rows */
+.hngl{margin:4px 0 10px;min-width:0}
+.hnglcap{display:block;font-size:11px;margin:0 0 6px}
+.hngl .hnmore>summary .brh2{border-top:0;padding-top:0;margin:4px 0 6px;font-weight:500}
+/* «Runtime behind latest patch» (47d): plain rows, level colour on the badge only via HN_RTL; rows wrap at 900, no sideways scroll */
 .hnrtw{margin:0 0 10px;min-width:0}
 .hnrtw>summary{display:block;cursor:pointer;list-style:none}
 .hnrtw>summary::-webkit-details-marker{display:none}
-.hnrtw>summary .brh2{flex-wrap:wrap;gap:4px 8px;margin:4px 0 6px;border-top:0;padding-top:0}   /* one line, wraps at 900 (no ellipsis); sits right under the report heading */
+.hnrtw>summary .brh2{flex-wrap:wrap;gap:4px 8px;margin:4px 0 6px;border-top:0;padding-top:0}   /* one line, wraps at 900 (no ellipsis) */
 .hnrtw>summary .brh2::before{content:'▸';color:#5d6878}
 .hnrtw[open]>summary .brh2::before{content:'▾'}
 .hnrtsm{font-weight:400;color:var(--nx-t2,#909298)}   /* one inline run so the « · » separators wrap with their text */
-.hnrt{flex-direction:column;align-items:stretch;gap:3px}
-.hnrt .hnrh,.hnrtr,.hnrtn{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;min-width:0}
-.hnrt .hnrc,.hnrtc{overflow-wrap:anywhere;min-width:0}
+.hnrti{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:4px 0;font-size:11px;border-bottom:1px solid var(--nx-rule,#232c38);min-width:0}
+.hnrti .hnrh,.hnrtr,.hnrtn{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;min-width:0}
+.hnrti .hnrc,.hnrtc{overflow-wrap:anywhere;min-width:0}
 .hnrtk{font-style:normal;color:var(--nx-t2,#909298);min-width:150px}
 .hnrtn{color:var(--nx-t1,#c9d2df)}
 .hnrtc{font-family:var(--mono,monospace);padding:0 5px;border-radius:3px;border:1px solid var(--nx-rule,#232c38);user-select:all}
 .hnrtb{font-size:10px;font-weight:700;padding:0 5px;border-radius:3px;border:1px solid var(--nx-rule,#232c38);color:var(--nx-t2,#909298)}
-.hnrtq{font-size:11px;padding:3px 8px;margin:0 0 10px;border-left:3px solid var(--nx-ok,#71c269)}
+.hnrtq{font-size:11px;padding:3px 0;margin:0 0 10px}
 .hnrtlim{font-size:11px}
-.hnrun.hnrtl-fail{border-left-color:var(--nx-err,#f45460)}
-.hnrun.hnrtl-warn{border-left-color:var(--nx-warn,#fad83e)}
-.hnrun.hnrtl-info{border-left-color:var(--nx-info,#5899f3)}
-.hnrun.hnrtl-unk{border-left-color:var(--nx-idle,#7d7e85)}
 .hnrtb.hnrtl-fail{color:var(--nx-err,#f45460);border-color:var(--nx-err,#f45460)}
 .hnrtb.hnrtl-warn{color:var(--nx-warn,#fad83e);border-color:var(--nx-warn,#fad83e)}
 .hnrtb.hnrtl-info{color:var(--nx-info,#5899f3);border-color:var(--nx-info,#5899f3)}
@@ -242,14 +242,17 @@ html[data-theme=light] .hnrtb.hnrtl-warn{color:#8a5a12;border-color:#8a5a12}
 .hnskr{display:grid;grid-template-columns:minmax(0,1fr) 120px 120px 44px;gap:2px 10px;align-items:baseline;font-size:12px;padding:2px 0;min-width:0}
 .hnskr>span{min-width:0;overflow-wrap:anywhere}
 .hnskr.hnng .hnsks{color:var(--nx-err,#f45460)}
-.hnskh{font-size:11px;color:var(--nx-t2,#909298);border-bottom:1px solid var(--nx-rule,#232c38);max-width:calc(100% - 240px)}
+.hnskh{font-size:11px;color:var(--nx-t2,#909298);border-bottom:1px solid var(--nx-rule,#232c38)}
 .hnskg{display:flex;flex-wrap:wrap;gap:4px 16px;padding:6px 0;border-bottom:1px solid var(--nx-rule,#232c38);min-width:0}
 .hnskb{flex:1 1 600px;min-width:0}
 .hnskt{display:block;font-size:11px;color:var(--nx-t1,#c9d2df);margin-bottom:2px}
-.hnske{flex:0 0 224px;font-size:11px;color:var(--nx-t2,#909298);align-self:center;overflow-wrap:anywhere}
+/* Per-project real-run counts per guard (47f hnSkReal) inside .hnrep: one wrapping line */
+.hnskreal{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:11px;margin:0 0 10px;min-width:0}
+.hnskrh{font-size:12px;color:var(--nx-t1,#c9d2df)}
+.hnske{color:var(--nx-t2,#909298);overflow-wrap:anywhere;min-width:0}
+.hnske>b{font-weight:500;color:var(--nx-t1,#c9d2df)}
 .hnskst{color:var(--nx-warn,#fad83e);border-color:var(--nx-warn,#fad83e)}
 html[data-theme=light] .hnskst{color:#8a5a12;border-color:#8a5a12}
-@media (max-width:1439px){.hnske{flex-basis:100%;align-self:auto}.hnskh{max-width:none}}
 @media (max-width:1100px){.hnskr{grid-template-columns:minmax(0,1fr) 96px 96px 44px}}
 @media (max-width:960px){.hnskr{grid-template-columns:1fr 1fr 44px}.hnskr>.hnsks{grid-column:1/-1}.hnskh>span:first-child{grid-column:1/-1}}
 /* 47i «Remove» / «How to turn off» on hook chips + its fixed panel (never in the lane flow, so nothing shifts) */

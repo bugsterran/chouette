@@ -1,6 +1,8 @@
-// Korean for the Harness «Guard self-check» fold (47f-harness-selfcheck.js).
+// Korean for the Harness «Guard self-check» fold (47f-harness-selfcheck.js) and the viewer-wide section around it (47b hnGlobal).
 Object.assign(I18N.ko, {
   'Guard self-check': '가드 자가 점검',
+  'Chouette viewer (all projects)': 'Chouette 뷰어 (모든 프로젝트 공통)',
+  'The same for every project: the viewer\'s own runtimes and guard replay, not the picked project.': '모든 프로젝트에 똑같이 보입니다: 고른 프로젝트가 아니라 뷰어 자신의 런타임과 가드 재연 결과입니다.',
   'Not run yet': '아직 실행 안 함',
   'different commit': '다른 커밋',
   'results from commit {h}, not the current HEAD': '결과는 커밋 {h} 기준이며 지금 HEAD 가 아닙니다',

@@ -635,6 +635,11 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Judge tokens fall outside «Stage cost»: `_stage_tokens` counts `[pl:]`-tagged agents only.
 - ⚠`hooks/pl_mark.py` `nudge` lets an Agent/Task pass only on a whole `TAG`/`JUDGE_TAG` match or `[pl:-]`, never a prefix: pl_flow treats a misshapen tag (`[pl-judge:x/y]`, `[pl:x]`) as untagged and leaves the deny to pl_mark, so a prefix check let it through both. The patterns are pinned equal to pl_flow's (`tests/test_pl_mark_hook.py`).
 
+## Harness: viewer-wide blocks never sit in a project's report (47b `hnGlobal` · 47d `hnRuntime` · 47f `hnSelfcheck`)
+- Cause: `runtime` and `selfcheck` from `/api/harness` describe the viewer itself (`harness_plat.py` reads `arch_verify.ARCH_DIR` / `CODE_DIR`), yet were drawn inside each project's «What the gates caught» box as `.hnrun` cards, so switching project looked like nothing changed.
+- ⇒ `hnGlobal` draws both under a labelled «Chouette viewer (all projects)» section after the project's blocks; runtime items are plain `.hnrti` rows. The self-check's per-project real-run counts (47f `hnSkReal`) stay inside `.hnrep`; «Hook overhead» (the one all-projects cost figure) carries «(all projects)».
+- ⚠Never put Chouette-global data inside `.hnrep` (or any per-project block) without a global label, and never reuse `.hnrun` for it. Test `tests/test_harness_global_js.py`.
+
 ## Harness summary tiles are filters: pressed fill vs tile colour, one «again» set (47b `hnTiles` · `HN_AGAIN` · `HN_TILE` · 41b `.hnrepn.on`)
 - Cause: the tile's coloured top border comes from `.hnrepn-again` etc.; a pressed rule that sets `border-color` has two classes and beats it, so the colour vanished once pressed.
 - ⇒ `.hnrepn.on` sets only `background` + `box-shadow`. `HN_AGAIN` (broke/refixed/reverted, mirrors `harness_trail.py` `again` + `reverted`) is the one source for the tile count, the `HN.tile` filter and the red `.hnrun.hnng` card border.

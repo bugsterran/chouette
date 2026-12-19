@@ -43,10 +43,19 @@ function hnSelfcheck(d){
   let body = '<div class="hntm hnskcap">' + esc(T('Replays the fixed replay set of the Chouette repo (not the picked project): each guard must catch its case and let its control through.')) + '</div>';
   if(none) body += '<div class=hidnote>' + esc(T('Not run yet')) + ' — ' + esc(T('run:')) + ' <code class=hnrc>' + esc(cmd) + '</code></div>';
   else body += '<div class="hnskr hnskh"><span>' + esc(T('Situation fed')) + '</span><span>' + esc(T('Expected')) + '</span><span>' + esc(T('Actual')) + '</span><span></span></div>'
-    + hnSkGroups(cs).map(g => {
-      const side = hnSkSide(g, hnRep(d));
-      return '<div class=hnskg><div class=hnskb><b class=hnskt>' + esc(hnSkTitle(g)) + '</b>' + g.map(hnSkRow).join('') + '</div>'
-        + '<div class=hnske title="' + esc(T('Seen in real runs of this project')) + '">' + esc(side || '—') + '</div></div>';
-    }).join('');
+    + hnSkGroups(cs).map(g => '<div class=hnskg><div class=hnskb><b class=hnskt>' + esc(hnSkTitle(g)) + '</b>' + g.map(hnSkRow).join('') + '</div></div>').join('');
   return '<details class="hnmore hnskw" data-hnmore=sc' + (HN.fold.sc ? ' open' : '') + '><summary><div class=brh2><b>' + esc(T('Guard self-check')) + '</b>' + sum + '</div></summary>' + body + '</details>';
+}
+// ⚠Per-project real-run counts per self-check guard: drawn inside the project's .hnrep (47b hnReport), never in the viewer-wide section.
+function hnSkReal(d){
+  const s = d && d.selfcheck && typeof d.selfcheck === 'object' ? d.selfcheck : null;
+  const cs = s && s.state === 'ok' && Array.isArray(s.cases) ? s.cases.filter(c => c && typeof c === 'object' && typeof c.name === 'string') : [];
+  if(!cs.length) return '';
+  const R = hnRep(d);
+  const cells = hnSkGroups(cs).map(g => {
+    const side = hnSkSide(g, R);
+    if(!side) return '';
+    return '<span class=hnske>' + (g[0].guard === 'guard' ? '' : '<b>' + esc(hnSkTitle(g)) + '</b> ') + esc(side) + '</span>';   // guard cells already name their code
+  }).filter(Boolean);
+  return cells.length ? '<div class=hnskreal><b class=hnskrh>' + esc(T('Seen in real runs of this project')) + '</b>' + cells.join('') + '</div>' : '';
 }
