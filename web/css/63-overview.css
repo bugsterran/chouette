@@ -51,9 +51,11 @@ html[data-ui=next] .thpop.tlgbpop{min-width:240px;max-width:min(320px,calc(100vw
 /* R2 working card (49 .ovc-act): only the border shows it, like a spinner: one bright arc runs round the 1.5px ring (a border-box
    conic-gradient whose start angle --ovsa animates); inside, the card keeps the plain panel fill. All four sides are the same width (R5).
    ⚠Not a ::before ring: the card scrolls (overflow-y:auto), so a positioned layer would scroll away with the content.
-   ⚠--ovsa is registered with @property so the angle can animate; without @property the arc stands still (still a blue ring). */
+   ⚠--ovsa is registered with @property so the angle can animate; without @property the arc stands still (still a blue ring).
+   ⚠A constant angle speed runs faster along the long sides near the corners; a long soft arc (130deg fade in, 80deg out) at 3.2s per turn
+   hides that. A short sharp arc or < 2s per turn reads as jerky. */
 @property --ovsa{syntax:'<angle>';inherits:false;initial-value:0deg}
-html[data-ui=next] .ovw .ovc.ovc-act{border:1.5px solid transparent;background:linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,conic-gradient(from var(--ovsa),var(--stat-work-dim) 0deg,var(--stat-work-dim) 240deg,var(--stat-work-edge) 330deg,var(--stat-work-dim) 360deg) border-box;animation:ovspin 1.8s linear infinite}
+html[data-ui=next] .ovw .ovc.ovc-act{border:1.5px solid transparent;background:linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,conic-gradient(from var(--ovsa),var(--stat-work-dim) 0deg,var(--stat-work-dim) 150deg,var(--stat-work-edge) 280deg,var(--stat-work-dim) 360deg) border-box;animation:ovspin 3.2s linear infinite}
 @keyframes ovspin{to{--ovsa:360deg}}
 /* Needs-you stays the loudest: every needs-you card has a still red border on all four sides (the sessions drawer rows do the same);
    one with a running turn gets the red border, not the spinning ring. */
