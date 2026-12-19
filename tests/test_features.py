@@ -52,6 +52,17 @@ class Features(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
+    def test_default_on_false_needs_a_toggle(self):
+        man = {"gitops": dict(_m("gitops", routes=["/api/git/op"]), default_on=False), "hist": _m("hist")}
+        with mock.patch.object(F, "_MANIFESTS", man):
+            self.assertEqual(F.snapshot(), {"gitops": False, "hist": True})   # missing toggle = manifest default
+            self.assertFalse(F.on("gitops"))
+            with mock.patch.object(F, "_TOGGLES", {"gitops": True}):
+                self.assertTrue(F.on("gitops"))
+        real = F._load(F.FEATURES_DIR)
+        self.assertIs(real["gitops"]["default_on"], False)
+        self.assertTrue(all(m["default_on"] for fid, m in real.items() if fid != "gitops"))   # nobody else flips
+
     def test_missing_key_all_on(self):
         self.assertEqual(F.snapshot(), {"hist": True, "retro": True})
         self.assertTrue(F.thread_on("tl_warm"))

@@ -1,6 +1,7 @@
 """structure_lang_jsp + tpl_jsp_parse: JSP preview render and mock (R2-R5); fixtures + a fake dict read, no I/O."""
 import os
 import posixpath
+import re
 import unittest
 
 from tests._load import chouette
@@ -9,6 +10,7 @@ PL = chouette("structure_plug")
 LG = chouette("structure_lang")
 JP = chouette("tpl_jsp_parse")
 J = chouette("structure_lang_jsp")
+TH = chouette("tpl_html")
 
 FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "jsp")
 
@@ -114,8 +116,10 @@ class Escape(unittest.TestCase):
                '<my:widget a="1"><i>in</i></my:widget>${a.b(}')
         r = render("p.jsp", {}, {"p.jsp": src})
         b = r["body"]
-        for k in ("scriptlet", "expression", "declaration"):
-            self.assertIn('<span class="tplph" data-k="%s">%s</span>' % (k, k), b)
+        self.assertTrue(b.startswith('<span class="tplph" data-k="expression">expr</span><span'))   # scriptlet,
+        self.assertNotIn('data-k="scriptlet"', b)                                         # declaration: notes only
+        self.assertNotIn('data-k="declaration"', b)
+        self.assertEqual([n["k"] for n in r["notes"]][:3], ["scriptlet", "expression", "declaration"])
         self.assertIn('<span class="tplph" data-k="tag">&lt;my:widget&gt;</span><i>in</i>', b)
         self.assertIn('data-k="el">EL error', b)
         self.assertNotIn("println", b)
@@ -125,6 +129,32 @@ class Escape(unittest.TestCase):
         r = render("c.jsp", {}, {"c.jsp": '<c:forEach begin="0" end="1000000000" var="i">.</c:forEach>'})
         self.assertTrue(r["cut"])
         self.assertEqual(r["body"], "." * J.LOOP_MAX)
+
+
+class Spring(unittest.TestCase):
+    def test_r2_r4_tags_stay_intact_and_spring_values(self):
+        r = render("spring.jsp", mock("spring.jsp"))
+        b = r["body"]
+        self.assertIn('<link href="/css/app.css" rel="stylesheet" />', b)      # <%= %> in a value -> ""
+        self.assertIn('<img src="/images/ico.gif" width="5" height="7" class="icon">', b)
+        self.assertIn("label.title</h2>", b)                                    # spring:message code
+        self.assertIn('<p title="Tip text">', b)                                # text wins, inside an attribute
+        self.assertIn('<a href="/list"', b)                                     # c:url inside an attribute
+        self.assertIn('<span class="lv">label.var</span>', b)                   # var
+        self.assertIn('<a href="/item?id=id">', b)                              # spring:url + spring:param
+        self.assertIn("total | when", b)                                        # fmt:formatNumber / formatDate
+        self.assertIn('<p class="expr"><span class="tplph" data-k="expression">expr</span></p>', b)
+        self.assertIn('<span class="tplph" data-k="tag">&lt;html:button&gt;</span>', b)
+        self.assertNotIn('data-k="scriptlet"', b)
+        page = TH.page(b, {}).split("<body>", 1)[1]
+        self.assertIsNone(re.search(r'>[^<]*"\s*/?>', re.sub(r'"[^"]*"', '""', page)))   # no `" />` leaks as text
+
+    def test_r4_inside_a_start_tag(self):
+        src = ('<%@ taglib prefix="x" uri="u" %><a class="<x:cls/>" title="<%= t %>" href="${u}">a</a>'
+               '<option <c:if test="${s}">selected</c:if>>o</option><i title="${a.b(}">i</i>')
+        r = render("t.jsp", {"u": "/p", "s": True}, {"t.jsp": src})
+        self.assertEqual(r["body"], '<a class="" title="" href="/p">a</a><option selected>o</option><i title="">i</i>')
+        self.assertIn("<x:cls> inside an HTML tag left out", [n["label"] for n in r["notes"]])
 
 
 class Mock(unittest.TestCase):

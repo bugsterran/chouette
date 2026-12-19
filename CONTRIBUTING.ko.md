@@ -59,6 +59,6 @@ PYTHON=py bash tests/run.sh
 
 - 대화 내용·도구 입력을 페이지나 MCP 답에 싣지 않는다 — 경로, 세션 id, 모델, 상태, 개수, 시각만. 예외는 클릭해야 열리는 작업 내역(`chouette/work.py`) 하나다.
 - 루프백 전용. 모든 POST 에 Host/Origin 가드를 둔다. `innerHTML` 에 넣는 값은 `esc()` 한다.
-- git 쓰기·CLI 제어(pty, send-keys, spawn/kill) 없음. git 호출은 `git_argv` 를 거친다.
+- CLI 제어(pty, send-keys, spawn/kill) 없음. git 호출은 `git_argv` 를 거친다. git 쓰기는 opt-in `gitops` 기능에만 있다: argv 허용 목록은 `chouette/git_ops.py` 에만, `git_write_argv` 호출은 `chouette/git_write.py` 에만 둔다(`tests/test_arch.py`, `.semgrep.yml`). 다른 곳에 쓰기 동사를 넣지 말고, 강제 push·`reset --hard`·`clean`·`branch -D`·기록 다시 쓰기는 절대 넣지 않는다.
 - 표준 라이브러리만. 오프라인에서 돌아야 한다.
 - 슈에뜨가 하지 않는 일과 각각의 끄는 스위치: [SECURITY.ko.md](SECURITY.ko.md).

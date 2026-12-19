@@ -13,7 +13,7 @@
 - **루프백 말고는 인증이 없다.** 같은 기계의 로컬 프로세스나 다른 OS 사용자는 API 를 부를 수 있다. 브라우저는 Host·Origin·`Sec-Fetch-Site` 검사로 막고, 페이지는 다른 페이지 안에 넣을 수 없다(`frame-ancestors 'none'`, `X-Frame-Options: DENY`).
 - **macOS 에서 작업 내역 팝업 엔드포인트는 같은 사용자만.** `/api/session/work`, `/api/agent/work`, `/api/ext/work` 는 대화 기록 끝부분을 돌려주므로, 루프백 연결의 클라이언트 쪽 소켓을 뷰어와 같은 OS 사용자의 프로세스가 쥐고 있지 않으면 403 이다(`/usr/sbin/lsof` 로 확인; `lsof` 가 없거나 느려도 403).
   ⚠ 다른 OS 에서는 이 엔드포인트를 여전히 로컬 프로세스 누구나(다른 사용자의 `curl` 포함) 읽을 수 있다. 모든 OS 에서 나머지 `/api` 는 인증이 없고, `/work` HTML 껍데기는 로컬 누구에게나 나간다.
-- **프로세스를 띄우는 엔드포인트 없음.** 페이지의 어떤 요청도 셸·git checkout/merge·세션을 돌리지 않는다.
+- **프로세스를 띄우는 엔드포인트 없음** (아래 opt-in 브랜치 작업만 예외). 페이지의 어떤 요청도 셸이나 세션을 돌리지 않는다.
 - **메일박스 DM 은 등록된 id 에만**(`identity.json`) 보낸다. 추측한 이름으로는 보내지 않는다.
 - 밖으로 나가는 요청은 선택 사항인 `api.anthropic.com` 할당량 조회 하나뿐이고, Claude Code OAuth 토큰을 쓴다(macOS 는 키체인, Windows·Linux 는 `<설정 폴더>/.credentials.json`).
 - **뷰어가 아닌 개발 스크립트:** `scripts/arch_checks.py --category security` 와 `scripts/deps_audit.py` 는 실행할 때 무료 취약점 소스(OSV.dev·npm·semgrep 레지스트리·endoflife.date)를 조회한다 — 패키지 이름과 버전만 보낸다. `--offline` 이면 건너뛰고, 네트워크가 안 닿으면 «문제 없음» 이 아니라 건너뜀으로 적는다.
@@ -23,7 +23,7 @@
 
 - **텔레메트리가 없다.** 사용자나 세션에 관한 정보가 이 컴퓨터를 떠나지 않는다(예외는 위 할당량 조회 하나).
 - **대화 내용을 페이지나 MCP 도구에 올리지 않는다.** 경로, 세션 id, 모델, 에이전트의 한 줄 작업 설명 같은 메타데이터만 쓴다. 유일한 예외는 클릭해야 열리는 작업 내역 팝업이다. 유출 검사와 테스트가 이 규칙을 지킨다.
-- **git 에 쓰지 않는다.** 모든 git 호출이 `git_argv` 를 거치고, `core.fsmonitor=false`, `core.hooksPath=/dev/null` 을 붙인다.
+- **opt-in 브랜치 작업 밖에서는 git 에 쓰지 않는다.** 모든 git 호출이 `git_argv`(쓰기는 `git_write_argv`)를 거치고, `core.fsmonitor=false`, `core.hooksPath=/dev/null` 을 붙인다. `gitops` 기능은 공개 설치에서 기본으로 꺼져 있다. 켜면 고정된 argv 허용 목록(`chouette/git_ops.py`)만, 셸 없이, 명령 미리보기와 확인 뒤에, 뷰어 자신의 Origin 에서만 실행한다. 실행마다 `~/.mailbox-mcp/gitops.jsonl` 에 기록한다. switch·merge·rebase·pull·stash 는 그 폴더에서 일하는 살아 있는 세션이 없을 때만 직접 실행하고, 있으면 메일박스로 그 세션에 요청한다. push 확인 창은 원격과 브랜치를 보여 준다. 강제 push, `reset --hard`, `clean`, `branch -D`, 푸시된 기록 다시 쓰기는 제공하지 않고 서버가 거부한다.
 - **CLI 를 직접 조작하지 않는다.** pty, stdin 주입, send-keys, 세션 실행이나 종료가 없다. 지시는 메일박스로만 가고, 사람이 미리보기를 보고 확인한 것만 간다.
 
 ## 보안 검토에서 물어볼 만한 동작
@@ -37,6 +37,7 @@
 | 5 | Claude Code 설정을 쓴다: 프로젝트 `.claude/pipelines/*.json`(단계의 에이전트·모델만)과 `~/.claude/settings.json` 의 두 키(`autoCompactEnabled`, `autoCompactWindow`). 쓸 때마다 diff 미리보기를 보여 주고 확인을 받는다. 쓰기 전에 원래 파일을 백업하고, 뷰어 Origin 이 필요하다. 허용 목록 밖 경로는 거부한다. 스킬, 에이전트, 커맨드, MCP 서버, 훅은 읽기 전용으로 보여 주기만 한다(MCP `env` 값은 가린다). | `chouette/pipeline.py`, `chouette/cc_settings.py` | 뷰어에서 파이프라인·자동 압축 편집 | 그 편집기를 쓰지 않으면 아무것도 쓰지 않는다 |
 | 6 | `~/.claude/projects/` 아래 대화 기록을 로컬에서 읽어 메타데이터를 뽑는다. | `chouette/sessions.py` 외 | 관제 자체 | 이 기능이 제품의 본체다 |
 | 7 | 읽기 전용 시스템 명령: `ps`, `lsof`, `sysctl`, `pmset`, `git`, `ccusage`(선택). | `chouette/live*.py`, `chouette/gitinfo.py`, `chouette/burn_usage.py` | 실시간 세션 감지, 잠든 구간, git 화면, 일별 합계 | — |
+| 8 | Branches 패널의 git 브랜치 작업(fetch, 브랜치 만들기/병합된 브랜치 지우기, tag, switch, merge, rebase, pull, stash, push, abort): 고정 argv 허용 목록, 셸 없음, 미리보기 + 확인, 뷰어 Origin, `gitops.jsonl` 기록. 거부: 강제 push, `reset --hard`, `clean`, `branch -D`, 푸시된 기록 다시 쓰기. | `chouette/git_ops.py`, `chouette/git_write.py` | 뷰어를 떠나지 않고 브랜치 관리 | 공개 설치에서 기본 꺼짐 (기능 `gitops`) |
 
 설정은 `config.local.json` 에 넣는다([docs/CONFIG.ko.md](docs/CONFIG.ko.md)). 넣은 뒤 뷰어를 재시작한다.
 
@@ -49,7 +50,7 @@
 | 도구 | 잡는 것 | 설치 (macOS · Windows) | 네트워크 필요? |
 |---|---|---|---|
 | `gitleaks` | 저장소에 커밋된 비밀값 (API 키·토큰·비밀번호) | `brew install gitleaks` · `winget install Gitleaks.Gitleaks` | 아니오 |
-| `semgrep` | 여러 언어의 위험한 코드 패턴 (인젝션·안전하지 않은 호출 등) | `brew install semgrep` · `pip install semgrep` | 레지스트리 규칙만 (로컬 `.semgrep.yml` 이 없을 때) |
+| `semgrep` | 여러 언어의 위험한 코드 패턴 (인젝션·안전하지 않은 호출 등) | `brew install semgrep` · `pip install semgrep` | 레지스트리 규칙만 (로컬 `.semgrep.yml` 은 오프라인에서도 돌고, 온라인이면 레지스트리 규칙과 함께 돈다) |
 | `bandit` | Python 코드의 흔한 보안 문제 | `brew install bandit` · `pip install bandit` | 아니오 |
 | `osv-scanner` | 락파일로 읽은 의존성의 알려진 취약점 | `brew install osv-scanner` · `winget install Google.OSVScanner` | 예 |
 | `npm` | npm 패키지의 알려진 취약점 (npm audit) | `brew install node` · `winget install OpenJS.NodeJS.LTS` | 예 |

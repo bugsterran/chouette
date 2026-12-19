@@ -2,9 +2,11 @@
 
 Nodes are dicts (`line` = 1-based line in their own file):
   text {s} · el {e, ast | err} · act {p, n, a, kids[, rel, stk, base]} · ph {k, label} · inc {rel, kids}.
+el/act/ph carry `tag: True` when they sit inside an HTML start tag (quote-aware scan of the template text), so the
+renderer emits plain text there and never a placeholder box that would break the tag.
 `<%-- --%>` is dropped; page/taglib directives are stripped (taglib prefixes collected); static includes are expanded
 through `read(target, from_rel) -> (rel, text) | (None, reason)`; scriptlets, expressions and declarations become
-placeholders. Action tags are `p:name` with p in `BASE_PREFIXES` or a declared taglib prefix.
+notes only (an expression keeps a small «expr» placeholder). Action tags are `p:name` with p in `BASE_PREFIXES` or a declared taglib prefix.
 ⚠Nothing is evaluated here. Owns `INC_DEPTH_MAX`, `INC_FILES_MAX`, `NEST_MAX`, `NOTES_MAX`, `TAG_HEAD_MAX`, `BASE_PREFIXES`.
 """
 import bisect
@@ -22,7 +24,25 @@ _QNAME = re.compile(r"<(/?)([A-Za-z][\w-]*):([A-Za-z][\w.-]*)")
 _ANAME = re.compile(r"\s*([A-Za-z_][\w:.-]*)\s*=\s*")
 _DATTR = re.compile(r"""([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 _DNAME = re.compile(r"\s*([A-Za-z][\w.]*)")
-_PH = {"<%=": ("expression", "expression"), "<%!": ("declaration", "declaration")}
+_PH = {"<%=": ("expression", "expr"), "<%!": ("declaration", "declaration")}
+_HTML_CH = re.compile(r"[<>\"']")
+
+
+def _hstate(src, i, j, st):
+    """HTML start-tag state after template text src[i:j]: None = outside a tag, "" = inside, a quote = in a value."""
+    for m in _HTML_CH.finditer(src, i, j):
+        c = m.group()
+        if st is None:
+            if c == "<" and src[m.end():m.end() + 1].isalpha():
+                st = ""
+        elif st == "":
+            if c == ">":
+                st = None
+            elif c != "<":
+                st = c
+        elif c == st:
+            st = ""
+    return st
 
 
 class JspDoc(object):
@@ -31,7 +51,7 @@ class JspDoc(object):
     def __init__(self, read):
         self.read, self.notes, self.inc, self.reads = read, [], [], 0
         self.prefixes = set(BASE_PREFIXES)
-        self.kids = []
+        self.kids, self.hs = [], None
 
     def note(self, k, label, line):
         if len(self.notes) < NOTES_MAX:
@@ -84,6 +104,7 @@ class JspDoc(object):
             return bisect.bisect_left(nl, i) + 1
         root = {"t": "root", "kids": []}
         stack, buf, at = [root], [], [0]
+        outer_hs, self.hs = self.hs, None              # HTML start-tag state; an include starts outside any tag
 
         def flush():
             if buf:
@@ -94,6 +115,7 @@ class JspDoc(object):
             if not buf:
                 at[0] = i
             buf.append(s)
+            self.hs = _hstate(src, i, i + len(s), self.hs)
         i, n = 0, len(src)
         while i < n:
             m = _CAND.search(src, i)
@@ -113,6 +135,7 @@ class JspDoc(object):
         flush()
         for nd in stack[1:]:
             self.note("unclosed", "<%s:%s> not closed; closed at end of file" % (nd["p"], nd["n"]), nd["line"])
+        self.hs = outer_hs
         return root["kids"]
 
     def _el(self, src, j, buf, text, flush, stack, ln):
@@ -126,7 +149,7 @@ class JspDoc(object):
             text(src[j:j + 2], j)
             return j + 2
         flush()
-        node = {"t": "el", "e": src[j + 2:e - 1], "line": ln(j)}
+        node = self._mark({"t": "el", "e": src[j + 2:e - 1], "line": ln(j)})
         try:
             node["ast"] = el_parse(node["e"])
         except ElError as x:
@@ -153,9 +176,15 @@ class JspDoc(object):
                 kids.append(node)
             return end
         k, lab = _PH.get(src[j:j + 3], ("scriptlet", "scriptlet"))
-        self.note(k, lab + " not run", line)
-        kids.append({"t": "ph", "k": k, "label": lab, "line": line})
+        self.note(k, k + " not run", line)
+        if k == "expression":                           # scriptlets and declarations leave a note only
+            kids.append(self._mark({"t": "ph", "k": k, "label": lab, "line": line}))
         return end
+
+    def _mark(self, node):
+        if self.hs is not None:
+            node["tag"] = True
+        return node
 
     def _attrs(self, src, k):
         """(attrs, end, self_closing) of an action tag whose attributes start at `k`, or None when malformed."""
@@ -216,12 +245,12 @@ class JspDoc(object):
             if node is not None:
                 stack[-1]["kids"].append(node)
             return end
-        node = {"t": "act", "p": p, "n": nm, "a": attrs, "kids": [], "line": line}
+        node = self._mark({"t": "act", "p": p, "n": nm, "a": attrs, "kids": [], "line": line})
         if qn == "jsp:include":
             node.update(rel=rel, stk=stk, base=depth)
         if depth >= NEST_MAX:
             self.note("tag", "<%s> nested too deep" % qn, line)
-            node = {"t": "ph", "k": "tag", "label": "<%s>" % qn, "line": line}
+            node = self._mark({"t": "ph", "k": "tag", "label": "<%s>" % qn, "line": line})
             selfc = True
         stack[-1]["kids"].append(node)
         if not selfc:

@@ -21,8 +21,10 @@ Constraints that shape the design:
   file contents.
 - `127.0.0.1` only, Python 3.9 stdlib (`/usr/bin/python3`), no packages. Outbound calls: the optional
   quota lookup and the security checks' package lookups at `api.osv.dev`.
-- ⚠Chouette never types into a session (no pty, `tmux send-keys`, stdin), never spawns or kills one, never runs git
-  write commands, and never sends on its own: every relay is a click after a preview and a confirm.
+- ⚠Chouette never types into a session (no pty, `tmux send-keys`, stdin), never spawns or kills one, runs git
+  write commands only through the opt-in `gitops` feature (allow-list in `chouette/git_ops.py`, run by
+  `chouette/git_write.py`, preview + confirm, a mailbox relay when a live session works in that folder), and never
+  sends on its own: every relay is a click after a preview and a confirm.
 
 ## Data flow
 

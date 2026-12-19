@@ -34,13 +34,13 @@ class _WorldGit:
             for ref in c["refs"]:
                 if ref != "HEAD":
                     tip.setdefault(ref, c)
-        brs = []
+        brs, reach = [], self._reach(cm, tip[g["head"]]["sha"] if g["head"] in tip else "")
         for name, c in tip.items():
             kind = "remote" if name.startswith("origin/") else "local"
             up = ("origin/" + name) if kind == "local" and ("origin/" + name) in tip else ""
             ahead = len(self._chain(cm, c["sha"], g["base"])) if kind == "local" and name != g["main"] else 0
             brs.append({"name": name, "kind": kind, "sha": c["sha"], "upstream": up, "ahead": ahead, "behind": 0,
-                        "ts": c["ts"]})
+                        "ts": c["ts"], "merged": c["sha"] in reach and name != g["head"]})
         head_c = tip.get(g["head"])
         wtl = [{"path": main, "head": head_c["sha"] if head_c else cm[0]["sha"], "branch": g["head"], "main": True,
                 "detached": False}]
@@ -71,6 +71,17 @@ class _WorldGit:
         from chouette.git_wt import wt_order   # same sorter as the real server (no poll-side order in the demo)
         st = self.state()
         return wt_order(wtl, sig, st["sessions"], st["attention"]["rows"])
+
+    @staticmethod
+    def _reach(cm, sha):
+        """Shas reachable from `sha` over every parent (demo `merged` mark, as `for-each-ref --merged=HEAD`)."""
+        by, seen, todo = {c["sha"]: c for c in cm}, set(), [sha]
+        while todo:
+            x = todo.pop()
+            if x and x in by and x not in seen:
+                seen.add(x)
+                todo += by[x]["parents"]
+        return seen
 
     @staticmethod
     def _chain(cm, sha, stop):

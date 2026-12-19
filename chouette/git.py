@@ -271,6 +271,7 @@ def branch_graph(cwd, n=BRANCH_N_DEF, _warm=False):
     unborn = _br_unborn(run) if detached else ""
     if unborn:                            # ⚠HEAD on a branch with no commit yet is not detached (empty repo / orphan)
         head, detached = unborn, False
+    _br_merged(run, branches, head, detached or bool(unborn))
     commits, truncated = _br_commits(log_out, n)
     if detached:                          # detached has no name — answer with the sha of the commit carrying HEAD
         for c in commits:
@@ -317,6 +318,32 @@ def _br_refs(stdout):
                          "behind": int(b.group(1)) if b else 0,
                          "ts": int(ts) if ts.isdigit() else 0})
     return branches, head, detached
+
+
+def _br_merged(run, branches, head, skip):
+    """Set `merged` (tip reachable from HEAD) on every branch but HEAD's own; detached/unborn: no key (no HEAD to compare).
+    ⚠A timeout leaves `merged` None (unknown, never False) and run() records the miss, so the graph is not cached."""
+    if skip:
+        return
+    try:
+        r = run(["for-each-ref", "--merged=HEAD", "--format=%(refname)", "refs/heads", "refs/remotes"])
+        got = set(r.stdout.split("\n")) if r.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError):
+        got = None
+    for b in branches:
+        full = ("refs/heads/" if b["kind"] == "local" else "refs/remotes/") + b["name"]
+        b["merged"] = None if got is None else (full in got and not (b["kind"] == "local" and b["name"] == head))
+
+
+def branch_cache_drop(cwd):
+    """Forget cached graphs of `cwd` (any n, raw or realpath match) after a git write changed its refs."""
+    try:
+        rc = os.path.realpath(cwd)
+    except (OSError, ValueError, TypeError):
+        rc = cwd
+    for k in list(_branch_cache):
+        if k[0] == cwd or os.path.realpath(k[0]) == rc:
+            _branch_cache.pop(k, None)
 
 
 def _br_unborn(run):

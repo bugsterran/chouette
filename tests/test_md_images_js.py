@@ -67,7 +67,9 @@ R.ok = S('docs/x.png'); R.sp = S('docs/a%%20b.svg'); R.sp2 = strMdImgSrc('/r/p',
         self.assertNotIn("innerHTML", body)
         self.assertNotIn("T(", body)
         with open(os.path.join(ROOT, "web/js/81b-structure-tree.js"), encoding="utf-8") as f:
-            self.assertTrue(re.search(r"el\.innerHTML = strTreeCode\(g, q\);\n\s*strMdImgs\(el, q\);", f.read()))
+            # hydration follows the innerHTML set; only 81j's DOM-property mount (strTplMount) may sit between them
+            self.assertTrue(re.search(r"el\.innerHTML = strTreeCode\(g, q\);\n(?:\s*strTplMount\(el, q\);\n)?\s*strMdImgs\(el, q\);",
+                                      f.read()))
 
 
 if __name__ == "__main__":

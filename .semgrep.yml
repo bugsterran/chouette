@@ -1,0 +1,90 @@
+# Project rules for `scripts/arch_checks.py --category security` (offline; online they run with the registry packs).
+# ⚠Rule ids start with `chouette-` and hold no dots: chouette/sec_checks.py parse_semgrep keeps only that last part.
+# Git writes: the argv allow-list lives in chouette/git_ops.py only and git_write_argv runs from chouette/git_write.py
+# only (AGENTS.md rule 7); tests/test_arch.py checks the same two rules on the AST.
+rules:
+  - id: chouette-git-write-argv-outside-git-write
+    languages: [python]
+    severity: ERROR
+    message: git_write_argv is called only from chouette/git_write.py (AGENTS.md rule 7)
+    metadata:
+      why: git_write_argv called outside chouette/git_write.py
+      source: AGENTS.md rule 7
+    paths:
+      exclude:
+        - /chouette/git_write.py
+        - /tests/
+    pattern-either:
+      - pattern: git_write_argv(...)
+      - pattern: $M.git_write_argv(...)
+
+  - id: chouette-git-write-verb-outside-ops
+    languages: [python]
+    severity: ERROR
+    message: a git write verb in an argv literal belongs in chouette/git_ops.py OPS (AGENTS.md rule 7)
+    metadata:
+      why: git write verb outside the chouette/git_ops.py allow-list
+      source: AGENTS.md rule 7
+    paths:
+      exclude:
+        - /chouette/git_ops.py
+        - /tests/
+        - /scripts/
+    patterns:
+      - pattern-either:
+          - pattern: '["git", $V, ...]'
+          - patterns:
+              - pattern: '[$V, ...]'
+              - pattern-either:
+                  - pattern-inside: git_argv(...)
+                  - pattern-inside: $M.git_argv(...)
+                  - pattern-inside: git_write_argv(...)
+                  - pattern-inside: $M.git_write_argv(...)
+                  - pattern-inside: _git_run(...)
+                  - pattern-inside: $M._git_run(...)
+                  - pattern-inside: _git_run_capped(...)
+                  - pattern-inside: $M._git_run_capped(...)
+      - metavariable-regex:
+          metavariable: $V
+          regex: ^["'](push|pull|fetch|merge|rebase|reset|checkout|switch|commit|cherry-pick|revert|stash|tag|branch|clean|am|apply|restore|rm|mv|add|gc|prune|filter-branch|filter-repo|replace|update-ref|reflog|worktree|clone|init|notes|submodule)["']$
+      # read-only forms of those verbs (same list as tests/test_arch.py GIT_READ_FORMS)
+      - pattern-not: '[$V, "list", ...]'
+      - pattern-not: '[$V, "show", ...]'
+      - pattern-not: '[$V, "--list", ...]'
+      - pattern-not: '[$V, "-l", ...]'
+      - pattern-not: '[$V, "--show-current", ...]'
+      - pattern-not: '["git", $V, "list", ...]'
+      - pattern-not: '["git", $V, "show", ...]'
+      - pattern-not: '["git", $V, "--list", ...]'
+      - pattern-not: '["git", $V, "-l", ...]'
+      - pattern-not: '["git", $V, "--show-current", ...]'
+
+  - id: chouette-git-force-token
+    languages: [python]
+    severity: ERROR
+    message: force / hard-reset / mirror tokens are refused git arguments; only chouette/git_ops.py deny() names them (AGENTS.md rule 7)
+    metadata:
+      why: forbidden git token outside the chouette/git_ops.py deny list
+      source: AGENTS.md rule 7
+    paths:
+      exclude:
+        - /chouette/git_ops.py
+        - /tests/
+        - /scripts/
+    pattern-either:
+      - pattern: '"--force"'
+      - pattern: '"--force-with-lease"'
+      - pattern: '"--hard"'
+      - pattern: '"--mirror"'
+
+  - id: chouette-subprocess-shell
+    languages: [python]
+    severity: ERROR
+    message: no shell for subprocess calls; pass an argv list (AGENTS.md rule 7)
+    metadata:
+      why: subprocess call with shell=True
+      source: AGENTS.md rule 7
+    pattern-either:
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)

@@ -2,8 +2,10 @@
 
 `jsp_render(src, mock, ctx)` walks the `tpl_jsp_parse` tree with the mock as the EL scope; `jsp_mock(src, ctx)` builds
 that mock from the EL paths the page reads. `ctx.rel` = the file, `ctx.read(target, from_rel)` = guarded repo read.
-⚠Nothing is executed: scriptlets, expressions and unknown tags become `.tplph` placeholders, and every EL value is
-html-escaped except `<c:out escapeXml="false">` (the page stays sandboxed; the envelope is `tpl_html`, not here).
+⚠Nothing is executed: scriptlets and declarations leave a note, expressions a small «expr» box, unknown tags a
+labelled `.tplph` box; every EL value is html-escaped except `<c:out escapeXml="false">` (the page stays sandboxed;
+the envelope is `tpl_html`, not here). Inside an HTML start tag nothing emits a box (it would break the tag):
+expressions and unknown tags print "" (noted), value tags (c:out, c:url, fmt:message, spring:message, ...) print text.
 The treemap keeps one cell per JSP file (`structure_lang` handles `.jsp` before plug-ins); `.tag` files are left out.
 ⚠Loaded while `structure_scan` is importing: imports only `structure_plug` and `tpl_*`.
 Owns `LOOP_MAX`, `STEPS_MAX`, `OUT_MAX`, `MOCK_PATHS_MAX`, `MOCK_DEPTH_MAX`, `MOCK_LIST_N`, `MOCK_INDEX_MAX`, `NUM_MAX`.
@@ -90,15 +92,22 @@ class _R(object):
             self.emit(n["s"])
         elif t == "el":
             v = self.ev(n.get("ast"), n.get("err"), n["line"])
-            self.emit(_ph("el", "EL error") if v is _MISS else _esc(v))
+            if v is not _MISS:
+                self.emit(_esc(v))
+            elif not n.get("tag"):
+                self.emit(_ph("el", "EL error"))
         elif t == "inc":
             self.nodes(n["kids"])
         elif t == "ph":
-            self.emit(_ph(n["k"], n["label"]))
+            if not n.get("tag"):                        # ⚠a box inside a start tag spills the rest of the tag as text
+                self.emit(_ph(n["k"], n["label"]))
         elif t == "act":
-            f = _ACT.get(n["p"] + ":" + n["n"])
-            if f is None:
-                self.emit(_ph("tag", "<%s:%s>" % (n["p"], n["n"])))
+            qn = n["p"] + ":" + n["n"]
+            f = _ACT.get(qn)
+            if n.get("tag") and (f is None or f in _BOXES):
+                self.doc.note("tag", "<%s> inside an HTML tag left out" % qn, n["line"])
+            elif f is None:
+                self.emit(_ph("tag", "<%s>" % qn))
                 self.nodes(n["kids"])
             else:
                 f(self, n)
@@ -274,7 +283,7 @@ def _c_remove(r, n):
 def _c_url(r, n):
     u = el_str(r.val(n, "value"))
     ps = ["%s=%s" % (quote_plus(el_str(r.val(k, "name"))), quote_plus(el_str(r.val(k, "value"))))
-          for k in n["kids"] if k["t"] == "act" and k["p"] == "c" and k["n"] == "param"]
+          for k in n["kids"] if k["t"] == "act" and k["p"] == n["p"] and k["n"] == "param"]
     if ps:
         u += ("&" if "?" in u else "?") + "&".join(ps)
     _set_or_emit(r, n, u)
@@ -291,6 +300,11 @@ def _none(r, n):
 def _fmt_message(r, n):
     k = r.val(n, "key")
     _set_or_emit(r, n, el_str(k) if k is not None else r.capture(n["kids"]).strip())
+
+
+def _spring_message(r, n):
+    t = r.val(n, "text")
+    _set_or_emit(r, n, el_str(t) if t is not None else el_str(r.val(n, "code")))
 
 
 def _fmt_value(r, n):
@@ -313,14 +327,19 @@ def _ph_body(k, label):
     return f
 
 
+_IMPORT = _ph_body("include", "<c:import> not fetched")
+
+
 _ACT = {"c:if": _c_if, "c:choose": _c_choose, "c:when": _c_if, "c:otherwise": _body, "c:forEach": _c_foreach,
         "c:forTokens": _c_fortokens, "c:out": _c_out, "c:set": _c_set, "c:remove": _c_remove, "c:url": _c_url,
-        "c:param": _none, "c:catch": _body, "c:import": _ph_body("include", "<c:import> not fetched"),
+        "c:param": _none, "c:catch": _body, "c:import": _IMPORT,
         "fmt:message": _fmt_message, "fmt:setBundle": _none, "fmt:setLocale": _none, "fmt:requestEncoding": _none,
         "fmt:setTimeZone": _none, "fmt:param": _none, "fmt:bundle": _body, "fmt:timeZone": _body,
         "fmt:formatNumber": _fmt_value, "fmt:formatDate": _fmt_value, "fmt:parseNumber": _fmt_value,
         "fmt:parseDate": _fmt_value, "jsp:include": _jsp_include, "jsp:param": _none, "jsp:params": _none,
-        "jsp:text": _body, "jsp:body": _body, "jsp:attribute": _none, "jsp:element": _body}
+        "jsp:text": _body, "jsp:body": _body, "jsp:attribute": _none, "jsp:element": _body,
+        "spring:message": _spring_message, "spring:url": _c_url, "spring:param": _none}
+_BOXES = (_IMPORT,)                                 # handlers that draw a box: left out inside a start tag
 
 
 def jsp_render(src, mock, ctx):

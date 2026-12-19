@@ -59,6 +59,6 @@ PYTHON=py bash tests/run.sh
 
 - Never put conversation text or tool inputs on the page or in an MCP answer — paths, session ids, models, states, counts and times only. The one exception is the click-to-open work log (`chouette/work.py`).
 - Loopback only; keep the Host/Origin guard on every POST. `esc()` anything put into `innerHTML`.
-- No git writes, no CLI control (pty, send-keys, spawn/kill). Git calls go through `git_argv`.
+- No CLI control (pty, send-keys, spawn/kill). Git calls go through `git_argv`. Git writes exist only in the opt-in `gitops` feature: its argv allow-list lives in `chouette/git_ops.py` alone and `git_write_argv` is called from `chouette/git_write.py` alone (`tests/test_arch.py`, `.semgrep.yml`). Do not add a write verb anywhere else, and never add force push, `reset --hard`, `clean`, `branch -D` or history rewriting.
 - Standard library only; it must run offline.
 - What Chouette never does, and each off switch: [SECURITY.md](SECURITY.md).

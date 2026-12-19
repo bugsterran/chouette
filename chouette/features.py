@@ -38,6 +38,7 @@ def _load(folder):
                 if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
                     raise ValueError("%s must be a list of strings" % k)
             m["default_on_public"] = m.get("default_on_public") is True
+            m["default_on"] = m.get("default_on") is not False   # state with no saved toggle; only literal false = off
         except (OSError, ValueError) as e:
             warn_once("feature:" + os.path.basename(p), "Feature manifest {file} skipped ({err})",
                       vars={"file": os.path.basename(p), "err": str(e)})
@@ -61,7 +62,8 @@ def _on(fid, t, seen):
     if fid in seen:              # ⚠dep cycle: stop instead of recursing forever
         return True
     seen.add(fid)
-    return t.get(fid, True) is not False and all(_on(d, t, seen) for d in m["deps"])
+    # ⚠No saved toggle = the manifest's `default_on` (not `default_on_public`: that would flip features for existing users)
+    return t.get(fid, m.get("default_on", True)) is not False and all(_on(d, t, seen) for d in m["deps"])
 
 
 def on(fid):
@@ -103,7 +105,8 @@ def listing():
     """GET /api/prefs `features` rows (metadata only): running state `on` (cache) and the saved toggle `set` (file)."""
     want, t = saved("features"), _TOGGLES
     return [{"id": fid, "title": str(m.get("title") or fid)[:64], "deps": m["deps"], "default_on_public": m["default_on_public"],
-             "on": _on(fid, t, set()), "set": want.get(fid, True) is not False} for fid, m in sorted(_MANIFESTS.items())]
+             "default_on": m.get("default_on", True),
+             "on": _on(fid, t, set()), "set": want.get(fid, m.get("default_on", True)) is not False} for fid, m in sorted(_MANIFESTS.items())]
 
 
 def check_toggles(v):

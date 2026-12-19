@@ -25,6 +25,7 @@ LAZY_ONLY = {"demo", "demo_data", "demo_git", "demo_rel", "demo_retro", "demo_to
 # The only places allowed to build a ["git", ...] argv.
 GIT_ARGV_OWNERS = {("chouette/gitinfo.py", "git_argv"), ("chouette/gitinfo.py", "_git_run"),
                    ("chouette/gitinfo.py", "_git_run_capped"), ("chouette/gitinfo.py", "_git_version"),
+                   ("chouette/gitinfo.py", "git_write_argv"),
                    # plugin ships hooks/ only, so the hook cannot import gitinfo; its opts are pinned equal to GIT_SAFE_OPTS in test_ev_hook
                    ("hooks/ev_hook.py", "git_status"), ("hooks/pl_flow.py", "_head")}
 # Work-popup files: the one place message bodies may be rendered (AGENTS.md rule 1 exception).
@@ -239,6 +240,59 @@ def safety():
                 walk(ch, f)
         walk(tree, None)
     return out
+
+
+# ── 4b. git writes (AGENTS.md rule 7) ───────────────────────────────────────
+# Same rules as .semgrep.yml (chouette-git-write-*): keep the verb list and the read forms equal in both.
+
+GIT_OPS_FILE, GIT_WRITE_FILE = "chouette/git_ops.py", "chouette/git_write.py"
+GIT_CALLS = ("git_argv", "git_write_argv", "_git_run", "_git_run_capped")
+GIT_WRITE_VERBS = frozenset((
+    "push", "pull", "fetch", "merge", "rebase", "reset", "checkout", "switch", "commit", "cherry-pick", "revert", "stash",
+    "tag", "branch", "clean", "am", "apply", "restore", "rm", "mv", "add", "gc", "prune", "filter-branch", "filter-repo",
+    "replace", "update-ref", "reflog", "worktree", "clone", "init", "notes", "submodule"))
+GIT_READ_FORMS = ("list", "show", "--list", "-l", "--show-current")   # second token that makes a write verb read-only
+
+
+def _call_name(node):
+    f = node.func
+    return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
+
+
+def _git_write_verb(elts):
+    """The write verb of an argv literal (after `-c k=v` / `-C dir` pairs), or None for a read or unknown verb."""
+    vals = [e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None for e in elts]
+    i = 0
+    while i + 1 < len(vals) and vals[i] in ("-c", "-C"):
+        i += 2
+    v = vals[i] if i < len(vals) else None
+    nxt = vals[i + 1] if i + 1 < len(vals) else None
+    return v if v in GIT_WRITE_VERBS and nxt not in GIT_READ_FORMS else None
+
+
+def git_write_finds(rp, tree):
+    """Rule 7 bounds on one file: a write verb in a git argv literal outside git_ops.py; git_write_argv called
+    outside git_write.py."""
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and _call_name(n) == "git_write_argv" and rp != GIT_WRITE_FILE:
+            out.append("%s:%d git_write_argv call" % (rp, n.lineno))
+        if rp == GIT_OPS_FILE:
+            continue
+        lists = []
+        if isinstance(n, ast.Call) and _call_name(n) in GIT_CALLS:
+            lists = [a.elts for a in n.args if isinstance(a, ast.List)]
+        elif isinstance(n, ast.List) and n.elts and isinstance(n.elts[0], ast.Constant) and n.elts[0].value == "git":
+            lists = [n.elts[1:]]
+        for elts in lists:
+            v = _git_write_verb(elts)
+            if v:
+                out.append("%s:%d git write verb %r" % (rp, n.lineno, v))
+    return out
+
+
+def git_writes():
+    return [x for p in _server_py() for x in git_write_finds(_rel(p), _tree(p))]
 
 
 # ── 5. silent errors ─────────────────────────────────────────────────────────
@@ -566,6 +620,31 @@ class Arch(unittest.TestCase):
     def test_safety(self):
         found = [re.sub(r":\d+ ", " ", v) for v in safety()]
         self._list_rule("safety", found, "shell=True / eval / exec / pickle / yaml.load / git argv outside gitinfo.git_argv")
+
+    def test_git_writes_confined(self):   # R5: allow-list in git_ops.py only, git_write_argv from git_write.py only
+        self.assertEqual(git_writes(), [], "git write outside chouette/git_ops.py / git_write.py (AGENTS.md rule 7)")
+        src = ("from chouette import gitinfo as G\n"
+               "def f(c, a):\n"
+               "    G.git_write_argv(c, a)\n"
+               "    G.git_argv(c, ['push', 'origin'])\n"
+               "    G._git_run(c, ['-c', 'x=y', 'commit', '-m', 'm'])\n"
+               "    x = ['git', 'branch', '-D', 'b']\n"
+               "    G.git_argv(c, ['stash', 'list'])\n"
+               "    G.git_argv(c, ['branch', '--show-current'])\n"
+               "    G._git_run(c, ['log', '-1'])\n")
+        bad = [re.sub(r":\d+ ", " ", v) for v in git_write_finds("chouette/x.py", ast.parse(src))]
+        self.assertEqual(sorted(bad), ["chouette/x.py git write verb 'branch'", "chouette/x.py git write verb 'commit'",
+                                       "chouette/x.py git write verb 'push'", "chouette/x.py git_write_argv call"])
+        self.assertEqual(git_write_finds(GIT_WRITE_FILE, ast.parse("def r(c, a):\n    return git_write_argv(c, a)\n")), [])
+        self.assertEqual(git_write_finds(GIT_OPS_FILE, ast.parse("OPS = {'push': ['push']}\ngit_argv(c, ['push'])\n")), [])
+
+    def test_semgrep_rules_match_arch(self):   # R5: one verb list and read forms for .semgrep.yml and this file
+        y = _read(os.path.join(ROOT, ".semgrep.yml"))
+        m = re.search(r"regex: \^\[\"'\]\(([a-z|-]+)\)\[\"'\]\$", y)
+        self.assertIsNotNone(m, ".semgrep.yml chouette-git-write-verb-outside-ops regex not found")
+        self.assertEqual(set(m.group(1).split("|")), set(GIT_WRITE_VERBS))
+        forms = set(re.findall(r"pattern-not: '\[\$V, \"([^\"]+)\", \.\.\.\]'", y))
+        self.assertEqual(forms, set(GIT_READ_FORMS))
 
     def test_silent_errors(self):
         self._count_rule("silent_py", silent_py(), 0, "`except ...: pass` count rose — use warn_once")

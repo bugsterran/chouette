@@ -46,7 +46,7 @@ class FeaturePrefs(unittest.TestCase):
             json.dump({"features": {"hist": False}}, f)
         rows = F.listing()
         self.assertEqual([r["id"] for r in rows], ["hist", "retro"])
-        self.assertEqual(sorted(rows[0]), ["default_on_public", "deps", "id", "on", "set", "title"])   # ⚠allow-list, metadata only
+        self.assertEqual(sorted(rows[0]), ["default_on", "default_on_public", "deps", "id", "on", "set", "title"])   # ⚠allow-list, metadata only
         self.assertEqual((rows[0]["on"], rows[0]["set"]), (True, False))     # running = cache; saved = file now
         self.assertEqual((rows[1]["title"], rows[1]["deps"], rows[1]["set"]), ("돌아보기", ["hist", "failures"], True))
 
@@ -145,6 +145,26 @@ class FeaturePaneJs(unittest.TestCase):
         R = json.loads(r.stdout)
         self.assertIn("Changes: pipeline On → Off · harness Off → On</div>", R["pane"])   # Changes = what Save writes
         self.assertEqual(R["sent"], {"key": "features", "value": {"pipeline": False, "harness": True}})
+
+    def _save_js(self, feats):
+        stub = ("let MPSRV = {features: %s}, MPF_PEND = null, MPF_NOTE = null, SENT = null;\n" % json.dumps(feats)
+                + "const MPF_CORE = {}, T = s => s, esc = s => String(s), paintCfg = () => {};\n"
+                "const postJSON = async (u, b) => { SENT = b; return {ok: true}; };\n"
+                "const cfgSet = (n, h, c) => '<div class=row>' + c + '</div>';\n"
+                "const cfgOpt = (k, v, l) => '<button data-v=' + v + '>' + l + '</button>';\n")
+        js = "(async () => { mpfAct('gitops:1'); await mpfAct('save'); process.stdout.write(JSON.stringify(SENT)); })();"
+        src = stub + "\n".join(js_fn(f) for f in ("mpfRows", "mpfWant", "mpfEff", "mpfShown", "mpfPane", "mpfAct")) + "\n" + js_fn("mpfSave") + "\n" + js
+        r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_default_off_feature_turned_on_is_saved_not_reset(self):
+        # All on + gitops (default_on false) on: a reset would drop the key and gitops would fall back to off.
+        sent = self._save_js([{"id": "pipeline", "set": True, "on": True},
+                              {"id": "gitops", "set": False, "on": False, "default_on": False}])
+        self.assertEqual(sent, {"key": "features", "value": {"pipeline": True, "gitops": True}})
+        sent = self._save_js([{"id": "pipeline", "set": True, "on": True}, {"id": "gitops", "set": False, "on": False}])
+        self.assertEqual(sent, {"key": "features", "reset": True})   # no default_on = on: every choice at its default
 
     def test_dep_off_keeps_dependent_choice(self):
         # Turning Pipelines off must not save Harness off: re-enabling Pipelines would leave Harness lost.

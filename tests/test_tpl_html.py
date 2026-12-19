@@ -23,17 +23,32 @@ class Page(unittest.TestCase):
 
 
 class Inert(unittest.TestCase):
-    def test_r4_dropped_tags_become_placeholders(self):
-        for t in ("script", "link", "iframe", "frame", "object", "embed", "applet", "portal", "base", "meta"):
+    def test_r4_dropped_tags_silent_or_boxed_and_counted(self):
+        for t in ("iframe", "frame", "object", "embed", "applet", "portal"):      # content the reader expects
             out = H.inert("a<%s x=1>b" % t)
             self.assertNotIn("<" + t, out.lower(), t)
             self.assertIn('class="tplph"', out, t)
             self.assertIn("&lt;%s&gt;" % t, out, t)
+        d = {}
+        out = H.inert('a<script>x()</script><link rel=stylesheet href=x.css><meta charset=x><base href=/><script src=y>'
+                      '</script>b', d)
+        self.assertEqual(out, "ab")                                               # head-only tags vanish silently
+        self.assertEqual(d, {"script": 2, "link": 1, "meta": 1, "base": 1})
+        self.assertEqual(H.dropped_label(d), "script 2 · base 1 · link 1 · meta 1")
+        self.assertEqual(H.dropped_label({}), "")
+
+    def test_r4_only_inline_data_images_keep_src(self):
+        out = H.inert('<img src="data:image/png;base64,AAA="><img src="x.png"><a src="data:image/png;base64,A">'
+                      '<img src="data:text/html,x">')
+        self.assertIn('<img src="data:image/png;base64,AAA=">', out)
+        self.assertIn('<img data-tpl-src="x.png">', out)
+        self.assertIn('<a data-tpl-src=', out)
+        self.assertIn('<img data-tpl-src="data:text/html,x">', out)
 
     def test_r4_script_body_and_case(self):
         out = H.inert("a<SCRIPT type=x>if(a<b){x()}</ScRiPt >c")
         self.assertNotIn("x()", out)
-        self.assertTrue(out.startswith("a<span") and out.endswith("c"))
+        self.assertEqual(out, "ac")
         self.assertNotIn("alert", H.inert("<script/>alert(1)</script>"))
 
     def test_r4_unclosed_script_dropped(self):

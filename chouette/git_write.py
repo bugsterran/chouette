@@ -1,0 +1,451 @@
+"""Branches tab git writes (feature `gitops`): POST /api/git/op preview (`dry`) and run.
+
+Flow: allow-listed repo (`_branch_ok`) -> work folder must be one of the repo's worktrees -> repo-local config gate ->
+`git_ops.build()` -> op checks -> token (op, argv, folder, HEAD). Run: same token, no live session in the folder for
+work-folder ops (unknown = busy), one Chouette write per repo, no `index.lock`, `deny()` on the final argv, then spawn.
+Every run (refusals too) appends one metadata line to DATA_DIR/gitops.jsonl. Never a shell; never stdin.
+"""
+import hashlib
+import json
+import os
+import signal
+import subprocess
+import threading
+import time
+
+from chouette.config import DATA_DIR
+from chouette.bus import _atomic_write
+from chouette.redact import redact
+from chouette.live import live_cwds
+from chouette.gitinfo import GIT_VERSION_TEXT, _git_run, _worktrees, _wt_of, git_env, git_write_argv
+from chouette.sessions import sessions_rows
+from chouette.git import _branch_ok, branch_cache_drop
+from chouette import git_ops as G
+
+LOG_PATH = os.path.join(DATA_DIR, "gitops.jsonl")
+LOG_KEEP = 2000
+T_LOCAL, T_NET = 30, 90           # seconds; past it the process group is killed (outcome "timeout")
+T_READ = 10
+TAIL_MAX = 2000
+PATH_MAX = 1024
+_LOCKS = {}                       # main checkout realpath -> Lock (one Chouette write per repo at a time)
+_LOCKS_GUARD = threading.Lock()
+_LOG_LOCK = threading.Lock()
+_POP_CONFLICT = {}                # work folder -> HEAD sha when our own `stash pop` conflicted on a clean tree
+
+
+class _Stop(Exception):
+    def __init__(self, code, out):
+        Exception.__init__(self, out.get("err"))
+        self.code, self.out = code, out
+
+
+def _refuse(why, code=400, **extra):
+    raise _Stop(code, dict({"ok": False, "err": why}, **extra))
+
+
+def _read(d, args, timeout=T_READ):
+    """Read-only git in `d` (safe opts, shared slot). ⚠Raises TimeoutExpired/OSError."""
+    return _git_run(d, args, timeout)
+
+
+def _ok(d, args):
+    return _read(d, args).returncode == 0
+
+
+def _out(d, args):
+    r = _read(d, args)
+    return r.stdout if r.returncode == 0 else None
+
+
+# ── work folder, config gate, op checks ─────────────────────────────────────
+
+def _folder(req, op):
+    """(work folder realpath, main checkout realpath, worktrees). Folder = `wt` for work-folder ops, else the repo."""
+    repo = req.get("repo")
+    if not isinstance(repo, str) or not os.path.isabs(repo) or "\0" in repo or len(repo) > PATH_MAX:
+        _refuse("repo required")
+    if not _branch_ok(repo):
+        _refuse("not allowed", 403)
+    if not G.version_ok(GIT_VERSION_TEXT):
+        _refuse("git 2.24 or newer required")
+    wts = _worktrees(lambda a: _read(repo, a))
+    if not wts:
+        _refuse("not a git repo")
+    paths = [w["path"] for w in wts]
+    wt = req.get("wt") if (op == "state" or G.OPS[op]["r3"]) and req.get("wt") else repo
+    if not isinstance(wt, str) or not os.path.isabs(wt) or "\0" in wt or len(wt) > PATH_MAX:
+        _refuse("bad work folder")
+    d = os.path.realpath(wt)
+    if d not in paths:
+        # ⚠A session cwd is often a subfolder: resolve its top level, but run git only inside a known worktree
+        if not any(d.startswith(p.rstrip(os.sep) + os.sep) for p in paths):
+            _refuse("work folder is not a worktree of this repo")
+        top = _out(d, ["rev-parse", "--show-toplevel"])
+        d = os.path.realpath(top.strip()) if top and top.strip() else ""
+        if d not in paths:
+            _refuse("work folder is not a worktree of this repo")
+    return d, wts[0]["path"], wts
+
+
+def _gate(d):
+    """Remote names from repo-local config; refuses a repo whose local config would make git run a program."""
+    txt = _out(d, ["config", "--local", "--null", "--list"])
+    if txt is None:
+        _refuse("repo config unreadable")
+    keys = G.local_exec_keys(txt)
+    # ⚠Any spelling of the key (true/yes/on/1) enables it: scan the worktree file whenever the key is present
+    if "\0extensions.worktreeconfig\n" in "\0" + txt.lower():
+        wtxt = _out(d, ["config", "--worktree", "--null", "--list"])
+        if wtxt is None:
+            _refuse("worktree config unreadable")
+        keys = sorted(set(keys) | set(G.local_exec_keys(wtxt)))
+    if keys:
+        _refuse("repo-local config runs programs; run this in a terminal", keys=keys[:20])
+    rems = []
+    for rec in txt.split("\0"):
+        k = rec.split("\n", 1)[0]
+        if k.lower().startswith("remote.") and k.lower().endswith(".url"):
+            rems.append(k[7:-4])
+    return rems
+
+
+def _exists(d, ref):
+    return _ok(d, ["rev-parse", "-q", "--verify", ref])
+
+
+def _commit_ok(d, rev):
+    return _ok(d, ["rev-parse", "-q", "--verify", rev + "^{commit}"])   # rev passed git_ops.rev_ok: no leading "-"
+
+
+def _new_branch(d, name):
+    if not _ok(d, ["check-ref-format", "--branch", name]):
+        _refuse("bad branch name")
+    if _exists(d, "refs/heads/" + name):
+        _refuse("branch exists")
+
+
+def _lfs(d, gitdirs):
+    try:
+        with open(os.path.join(d, ".gitattributes"), encoding="utf-8", errors="replace") as f:
+            txt = f.read(200_000)
+    except OSError:
+        txt = ""                  # no .gitattributes: not LFS by attributes
+    return "filter=lfs" in txt or any(os.path.isdir(os.path.join(g, "lfs")) for g in gitdirs)
+
+
+def _check(op, p, d, wts, gitdirs):
+    """Per-op checks that need the repo; raises _Stop."""
+    if op == "create":
+        _new_branch(d, p["name"])
+        if not _commit_ok(d, p["start"]):
+            _refuse("start not found")
+    elif op == "delete":
+        if not _exists(d, "refs/heads/" + p["name"]):
+            _refuse("no such branch")
+        if p["name"] in [w.get("branch") for w in wts]:
+            _refuse("branch is checked out in a worktree")
+        got = _out(d, ["for-each-ref", "--merged=HEAD", "--format=%(refname)", "refs/heads/" + p["name"]]) or ""
+        if "refs/heads/" + p["name"] not in got.split("\n"):
+            _refuse("branch is not merged into HEAD")
+    elif op == "tag":
+        if not _ok(d, ["check-ref-format", "refs/tags/" + p["name"]]) or _exists(d, "refs/tags/" + p["name"]):
+            _refuse("bad or existing tag name")
+        if not _commit_ok(d, p["target"]):
+            _refuse("target not found")
+    elif op == "push":
+        _check_push_url(p, d)
+        _check_push(p, d, gitdirs)
+    else:
+        _check_r3(op, p, d)
+
+
+def _check_push(p, d, gitdirs):
+    if _lfs(d, gitdirs):
+        _refuse("LFS repo: push from a terminal")
+    if p.get("tag"):
+        if not _exists(d, "refs/tags/" + p["tag"]):
+            _refuse("no such tag")
+        return
+    if not _exists(d, "refs/heads/" + p["branch"]):
+        _refuse("no such branch")
+    if not _ok(d, ["check-ref-format", "--branch", p.get("dst") or p["branch"]]):
+        _refuse("bad target branch name")
+
+
+def _check_push_url(p, d):
+    """The resolved push URL (insteadOf applied) must be a network remote; a local repo would run its own hooks."""
+    url = _out(d, ["remote", "get-url", "--push", p["remote"]])
+    if not G.push_url_ok(url):
+        _refuse("push to a local path or file:// remote is not offered; push from a terminal")
+
+
+def _check_r3(op, p, d):
+    if op == "switch":
+        if p.get("track"):
+            _new_branch(d, p["name"])
+            if not _exists(d, "refs/remotes/" + p["track"]):
+                _refuse("no such remote branch")
+        elif not _exists(d, "refs/heads/" + p["name"]):
+            _refuse("no such branch")
+    elif op in ("merge", "rebase"):
+        ref = p["ref"] if op == "merge" else p["upstream"]
+        if not _commit_ok(d, ref):
+            _refuse("ref not found")
+        if op == "rebase":
+            rng = ref + "..HEAD"
+            mine = _out(d, ["rev-list", "--count", rng])
+            local = _out(d, ["rev-list", "--count", rng, "--not", "--remotes"])
+            if mine is None or local is None or mine.strip() != local.strip():
+                _refuse("rebase would rewrite pushed commits")
+    elif op == "pull":
+        if not _ok(d, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]):
+            _refuse("no upstream branch")
+    elif op == "stash" and p.get("action") == "pop":
+        if not _exists(d, "refs/stash"):
+            _refuse("no stash entry")
+        if _out(d, ["status", "--porcelain", "-uno"]) != "":
+            _refuse("work folder has changes")
+    elif op == "abort":
+        st = op_state(d)
+        if not st or st.get(p["kind"]) is not True:
+            _refuse("nothing to abort")
+        if p["kind"] == G.ABORT_KINDS[2] and _POP_CONFLICT.get(d) != _head(d):
+            _refuse("not a Chouette stash pop; resolve it in the session")
+
+
+def _head(d):
+    return (_out(d, ["rev-parse", "-q", "--verify", "HEAD"]) or "").strip()
+
+
+def _gitdirs(d):
+    """(gitdir, common dir) absolute; [] when git does not answer."""
+    out = _out(d, ["rev-parse", "--absolute-git-dir", "--git-common-dir"])
+    ls = (out or "").split("\n")
+    if len(ls) < 2 or not ls[0]:
+        return []
+    return [ls[0], os.path.normpath(os.path.join(d, ls[1]))]
+
+
+def op_state(d):
+    """In-progress merge/rebase/stash-pop conflict of a work folder; unmerged None = unknown. None outside git."""
+    gds = _gitdirs(d)
+    if not gds:
+        return None
+    gd = gds[0]
+    merge = os.path.isfile(os.path.join(gd, "MERGE_HEAD"))
+    rebase = os.path.isdir(os.path.join(gd, "rebase-merge")) or os.path.isdir(os.path.join(gd, "rebase-apply"))
+    um = _out(d, ["ls-files", "-u", "-z"])
+    n = None if um is None else len({rec.split("\t", 1)[-1] for rec in um.split("\0") if "\t" in rec})
+    pop = None if n is None else (n > 0 and not merge and not rebase)
+    return dict(zip(G.STATE_KEYS, (merge, rebase, pop)), unmerged=n)
+
+
+# ── live sessions (fail closed) ─────────────────────────────────────────────
+
+def _real(p):
+    try:
+        return os.path.realpath(p)
+    except (OSError, ValueError, TypeError):
+        return ""
+
+
+def _row_in(r, root):
+    wt = r.get("wt")
+    if isinstance(wt, dict) and wt.get("root") == root:
+        return True
+    c = r.get("cwd")
+    w = _wt_of(c) if isinstance(c, str) and c else None
+    if w and w.get("root") == root:
+        return True
+    return any(isinstance(x, str) and _real(x) == root for x in r.get("repos") or ())
+
+
+def _live_in(root):
+    """[{sid, mbox, project}] of live sessions in work folder `root` (every CLI row; state other than "done" = live,
+    "unknown" included) plus running Claude processes there. None = unknown (no rows or no process list)."""
+    root = _real(root)
+    try:
+        rows = sessions_rows()
+        cw = live_cwds()
+    except Exception:
+        return None
+    if rows is None or cw is None or not root:
+        return None
+    out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
+           for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, root)]
+    if not out:
+        for k in cw:
+            w = _wt_of(k)
+            if w and w.get("root") == root:
+                out.append({"sid": "", "mbox": "", "project": os.path.basename(root)})
+                break
+    return out
+
+
+# ── plan / run ──────────────────────────────────────────────────────────────
+
+def _params(req):
+    return {k: v for k, v in req.items() if k not in ("op", "repo", "wt", "dry", "token")}
+
+
+def _prepare(req):
+    """Validated context for an op; raises _Stop."""
+    if not isinstance(req, dict):
+        _refuse("body must be an object")
+    op = req.get("op")
+    if not isinstance(op, str) or (op not in G.OPS and op != "state"):
+        _refuse("unknown op")
+    d, main, wts = _folder(req, op)
+    if op == "state":
+        return {"op": op, "dir": d}
+    rems = _gate(d)
+    try:
+        tail = G.build(op, _params(req), rems)
+    except G.Refused as e:
+        _refuse(str(e))
+    gds = _gitdirs(d)
+    if not gds:
+        _refuse("not a git repo")
+    _check(op, _params(req), d, wts, gds)
+    head = _head(d)
+    tok = hashlib.sha256(json.dumps([op, tail, d, head]).encode("utf-8")).hexdigest()
+    return {"op": op, "dir": d, "main": main, "tail": tail, "head": head, "token": tok, "gitdir": gds[0],
+            "repo": req["repo"], "r3": G.OPS[op]["r3"], "net": G.OPS[op]["net"]}
+
+
+def plan(req):
+    """dry: {ok, cmd, target, live, token, r3}; live None = unknown (the UI offers «Ask the session», never Run)."""
+    c = _prepare(req)
+    if c["op"] == "state":
+        return 200, dict(op_state(c["dir"]) or {}, ok=True)
+    return 200, {"ok": True, "op": c["op"], "cmd": G.display(c["dir"], c["tail"]), "target": c["dir"],
+                 "live": _live_in(c["dir"]), "token": c["token"], "r3": c["r3"]}
+
+
+def _lock(key):
+    with _LOCKS_GUARD:
+        return _LOCKS.setdefault(key, threading.Lock())
+
+
+def _final_argv(d, tail):
+    """git_write_argv + second check: the prefix is exactly the writer's and the tail passes deny()."""
+    extra = G.PUSH_OPTS if tail[:1] == ["push"] else ()
+    argv, pre = git_write_argv(d, tail, extra), git_write_argv(d, [], extra)
+    if argv[:len(pre)] != pre or argv[len(pre):] != tail:
+        _refuse("argv mismatch", 500)
+    why = G.deny(argv[len(pre):])
+    if why:
+        _refuse(why)
+    return argv
+
+
+def _spawn(argv, timeout):
+    """(rc or None on timeout, stderr+stdout text). No shell, stdin closed, own process group (killed on timeout)."""
+    env = git_env()
+    env.update(GIT_TERMINAL_PROMPT="0", GIT_EDITOR=":", GIT_SEQUENCE_EDITOR=":", GIT_MERGE_AUTOEDIT="no")
+    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+                         start_new_session=True)
+    try:
+        out, err = p.communicate(timeout=timeout)
+        rc = p.returncode
+    except subprocess.TimeoutExpired:
+        try:                      # ⚠the group too: ssh/credential children would otherwise outlive git
+            if hasattr(os, "killpg"):
+                os.killpg(p.pid, signal.SIGKILL)
+            else:
+                p.kill()
+        except OSError:
+            p.kill()
+        out, err = p.communicate()
+        rc = None
+    return rc, (err or b"").decode("utf-8", "replace") + (out or b"").decode("utf-8", "replace")
+
+
+def _log(e):
+    """Append one line to LOG_PATH keeping the newest LOG_KEEP (metadata: argv tail with messages as lengths)."""
+    line = json.dumps(e, ensure_ascii=False)
+    with _LOG_LOCK:
+        try:
+            with open(LOG_PATH, encoding="utf-8") as f:
+                old = f.read().splitlines()
+        except OSError:
+            old = []
+        keep = (old + [line])[-LOG_KEEP:]
+        try:
+            _atomic_write(LOG_PATH, ("\n".join(keep) + "\n").encode("utf-8"))
+        except OSError:
+            return False
+    return True
+
+
+def _exec(c):
+    """Run a prepared op under the repo lock -> (code, out, outcome)."""
+    lk = _lock(c["main"])
+    if not lk.acquire(False):
+        _refuse("another Chouette git operation is running on this repo", 409)
+    try:
+        if os.path.exists(os.path.join(c["gitdir"], "index.lock")):
+            _refuse("index.lock present: git is busy in this folder", 409)
+        argv = _final_argv(c["dir"], c["tail"])
+        rc, text = _spawn(argv, T_NET if c["net"] else T_LOCAL)
+    finally:
+        lk.release()
+    out = {"ok": rc == 0, "rc": rc, "tail": redact(text)[:TAIL_MAX]}
+    outcome = "ok" if rc == 0 else "timeout" if rc is None else "error"
+    if rc != 0 and c["r3"]:
+        st = op_state(c["dir"])
+        out["state"] = st
+        if st and (any(st.get(k) for k in G.STATE_KEYS) or (st.get("unmerged") or 0) > 0):
+            out["conflict"], outcome = True, "conflict"
+            if c["op"] == "stash" and st.get(G.STATE_KEYS[2]):
+                _POP_CONFLICT[c["dir"]] = c["head"]
+    if rc == 0:
+        if c["r3"]:
+            _POP_CONFLICT.pop(c["dir"], None)
+        for k in {c["repo"], c["dir"], c["main"]}:
+            branch_cache_drop(k)
+    return 200, dict(out, outcome=outcome), outcome
+
+
+def run(req):
+    """dry:false: token must match the preview; work-folder ops refuse a live or unknown session (409 busy)."""
+    t0, c = time.time(), None
+    entry = {"t": int(t0), "op": str(req.get("op"))[:20] if isinstance(req, dict) else "", "root": "", "argv": [],
+             "rc": None, "ms": 0, "outcome": "refused", "why": ""}
+    try:
+        c = _prepare(req)
+        entry.update(root=c["dir"], argv=G.log_tail(c.get("tail") or []))
+        if c["op"] == "state":
+            return 200, dict(op_state(c["dir"]) or {}, ok=True)
+        if req.get("token") != c["token"]:
+            _refuse("moved", 409)
+        if c["r3"]:
+            live = _live_in(c["dir"])
+            if live is None or live:
+                _refuse("busy", 409, busy=live)
+        code, out, entry["outcome"] = _exec(c)
+        entry["rc"] = out.get("rc")
+        return code, out
+    except _Stop as e:
+        entry["why"] = str(e.out.get("err"))[:200]
+        return e.code, e.out
+    finally:
+        if not (c and c["op"] == "state"):
+            entry["ms"] = int((time.time() - t0) * 1000)
+            _log(entry)
+
+
+def handle(req):
+    """POST /api/git/op body -> (code, out). `dry` must be a bool (true = preview, false = run); op "state" needs none."""
+    dry = req.get("dry") if isinstance(req, dict) else None
+    if isinstance(req, dict) and req.get("op") == "state":
+        dry = True                # read-only: no preview/run split
+    if not isinstance(dry, bool):
+        return 400, {"ok": False, "err": "dry must be true or false"}
+    if not dry:
+        return run(req)
+    try:
+        return plan(req)
+    except _Stop as e:
+        return e.code, e.out

@@ -13,7 +13,7 @@ Chouette is a local monitor plus a control relay. Everything it does, and how to
 - **No auth beyond loopback.** Any local process, or another OS user on the same machine, can call the API. Browsers are kept out by the Host, Origin and `Sec-Fetch-Site` checks, and the page refuses to be framed (`frame-ancestors 'none'`, `X-Frame-Options: DENY`).
 - **Work-log endpoints are same-user only on macOS.** `/api/session/work`, `/api/agent/work` and `/api/ext/work` return transcript tails, so they return 403 unless the client end of the loopback connection belongs to a process of the viewer's own OS user (checked with `/usr/sbin/lsof`; a missing or slow `lsof` also means 403).
   ⚠ On other OSes those endpoints are still readable by any local process, including another user's `curl`. On every OS the rest of `/api` stays unauthenticated, and the `/work` HTML shell is served to anyone local.
-- **No process-spawning endpoints.** No request from the page runs a shell, git checkout/merge or a session.
+- **No process-spawning endpoints**, except the opt-in branch operations below. No request from the page runs a shell or a session.
 - **Mailbox DMs only to registered ids** (`identity.json`), never to a guessed name.
 - The only outbound request is the optional quota lookup to `api.anthropic.com`, using the Claude Code OAuth token (macOS keychain; Windows and Linux: `<config dir>/.credentials.json`).
 - **Dev scripts, not the viewer:** `scripts/arch_checks.py --category security` and `scripts/deps_audit.py` query free advisory sources (OSV.dev, npm, semgrep registry, endoflife.date) when you run them — package names and versions only; `--offline` skips them, and an unreachable network is reported as skipped, never as clean.
@@ -24,7 +24,7 @@ Chouette is a local monitor plus a control relay. Everything it does, and how to
 
 - **No telemetry.** Nothing about you or your sessions leaves the machine (the one exception is the quota lookup above).
 - **Conversation content never reaches the page or the MCP tools.** Only metadata: path, session id, model, the agent's one-line task label. The single exception is the work log, which opens only on click. The leak scan and the tests enforce this.
-- **No git writes.** Every git call goes through `git_argv`, with `core.fsmonitor=false` and `core.hooksPath=/dev/null`.
+- **No git writes outside the opt-in branch operations.** Every git call goes through `git_argv` (writes: `git_write_argv`), with `core.fsmonitor=false` and `core.hooksPath=/dev/null`. The `gitops` feature is off by default on public installs. When on, it runs only a fixed argv allow-list (`chouette/git_ops.py`), never through a shell, after a command preview and your confirm, and only from the viewer's own Origin. Each run is logged to `~/.mailbox-mcp/gitops.jsonl`. Switch, merge, rebase, pull and stash run only when no live session works in that folder; otherwise the request goes to the session through the mailbox. A push confirm names the remote and the branch. Force push, `reset --hard`, `clean`, `branch -D` and rewriting pushed history are never offered and are refused by the server.
 - **No direct CLI control.** No pty, no stdin injection, no send-keys, no spawn or kill of sessions. Instructions go through the mailbox, and only after you preview and confirm them.
 
 ## What it does that a security review may ask about
@@ -38,6 +38,7 @@ Chouette is a local monitor plus a control relay. Everything it does, and how to
 | 5 | Writes Claude Code config: project `.claude/pipelines/*.json` (stage agent/model only) and two keys of `~/.claude/settings.json` (`autoCompactEnabled`, `autoCompactWindow`). Each write shows a diff preview and needs confirmation. The old file is backed up first, and the viewer Origin is required. Paths outside the allow-list are refused. Skills, agents, commands, MCP servers and hooks are shown read-only (MCP `env` values masked); nothing writes them. | `chouette/pipeline.py`, `chouette/cc_settings.py` | edit pipelines and auto-compact from the viewer | do not use those editors; nothing is written otherwise |
 | 6 | Reads transcripts under `~/.claude/projects/`, locally, to derive metadata. | `chouette/sessions.py` and others | the monitor itself | this is the product |
 | 7 | Read-only system commands: `ps`, `lsof`, `sysctl`, `pmset`, `git`, `ccusage` (optional). | `chouette/live*.py`, `chouette/gitinfo.py`, `chouette/burn_usage.py` | live-session detection, sleep gaps, git views, daily totals | — |
+| 8 | Git branch operations (fetch, create/delete a merged branch, tag, switch, merge, rebase, pull, stash, push, abort) from the Branches panel: fixed argv allow-list, no shell, preview + confirm, viewer Origin, log in `gitops.jsonl`. Refused: force push, `reset --hard`, `clean`, `branch -D`, rewriting pushed history. | `chouette/git_ops.py`, `chouette/git_write.py` | manage branches without leaving the viewer | Off by default on public installs (feature `gitops`) |
 
 Settings go in `config.local.json` ([docs/CONFIG.md](docs/CONFIG.md)); restart the viewer afterwards.
 
@@ -50,7 +51,7 @@ Each run writes one Markdown report, `arch/<key>/security-report-YYYYMMDD-HHMM.m
 | Tool | What it catches | Install (macOS · Windows) | Needs network? |
 |---|---|---|---|
 | `gitleaks` | Secrets committed to the repo (API keys, tokens, passwords) | `brew install gitleaks` · `winget install Gitleaks.Gitleaks` | no |
-| `semgrep` | Risky code patterns such as injection or unsafe calls, in many languages | `brew install semgrep` · `pip install semgrep` | only for registry rules (no local `.semgrep.yml`) |
+| `semgrep` | Risky code patterns such as injection or unsafe calls, in many languages | `brew install semgrep` · `pip install semgrep` | only for registry rules (a local `.semgrep.yml` runs offline too, and with the registry rules when online) |
 | `bandit` | Common security issues in Python code | `brew install bandit` · `pip install bandit` | no |
 | `osv-scanner` | Known vulnerabilities in dependencies, read from lockfiles | `brew install osv-scanner` · `winget install Google.OSVScanner` | yes |
 | `npm` | Known vulnerabilities in npm packages (npm audit) | `brew install node` · `winget install OpenJS.NodeJS.LTS` | yes |

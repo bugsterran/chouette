@@ -2,7 +2,7 @@
 
 Session control screen. `http://127.0.0.1:8799` · started by launchd `io.chouette.viewer` (label = `<launchd_label_prefix>.viewer`; `python3 mailbox_config.py --label viewer` prints it).
 **`chat_server.py` = entry point** (~320 lines: `Handler` core (send · guards · dispatch) · `main()` — route bodies are `chouette/routes_get.py`·`routes_post.py`, `state()` is `chouette/state.py`, PAGE assembly is `chouette/page.py`) · **Python body is `chouette/<domain>.py`**
-(208 modules · order and ownership rules in `refactor/STAGE3.md`) · ⚠each global is owned by **one module only** — don't reassign another module's name, fix it in the owning module · **the screen is `web/`** — `index.html` (skeleton, `@@INCLUDE file@@` placeholders) +
+(210 modules · order and ownership rules in `refactor/STAGE3.md`) · ⚠each global is owned by **one module only** — don't reassign another module's name, fix it in the owning module · **the screen is `web/`** — `index.html` (skeleton, `@@INCLUDE file@@` placeholders) +
 `app-head.js` · `css/NN-*.css` · `js/NN-*.js` (per feature, `@@INCLUDE js/*.js@@` = concatenated in name order · NN is the order).
 The server reads them at import and assembles an **inline PAGE with the same bytes** as before (`_load_page`). Feature ↔ file map: `docs/dev/FILEMAP.md` (was the web/ file map section of `VIEWER-HANDOVER.md`).
 ⚠Split JS files **only at top-level statement boundaries** (each file passes `node --check` on its own) · removing/adding a trailing newline changes the PAGE bytes.
@@ -59,11 +59,17 @@ stderr    viewer.err                # ★append-only — old lines are fossils
    - Allowed: sending instructions via the mailbox (DM · room) · signals the session reads itself, such as the mailbox-wide switch (`PAUSED`).
    - ⚠Send only what a person pressed — preview + confirm, no automatic sending. What was sent stays in the mailbox.
      Typed messages (chat box, work-popup composer) send on Enter with no extra confirm — the person wrote the text and the visible recipient is the preview (owner decision). Confirm stays for anything Chouette composes for the person (pipeline run requests, red-check requests).
-   - ⛔No direct CLI connection (pty · tmux send-keys · process spawn/kill · stdin injection) · Chouette itself never runs git write commands.
+   - ⛔No direct CLI connection (pty · tmux send-keys · process spawn/kill · stdin injection) · Chouette runs git write commands only within the bounds below.
      - A session's own hook (`ext-hooks/codex_wake.py`) may start one turn on its own thread via the Codex app-server daemon socket (documented methods; the socket path is undocumented) after mail arrives; the Chouette server never connects to app-server, spawns, or injects.
      - The pi extension (`ext-hooks/pi-extension.ts`, the session's own code inside pi) may start one turn on its own session via pi's documented `sendUserMessage` after mail arrives (waiter child `ext-hooks/pi_wake.py`); the Chouette server never spawns, connects or injects. Owner-approved.
      - The viewer's own structure warm-up worker (`python -m chouette.structure_warm`, same interpreter, reads repos and writes only the structure cache, timeout-killed) is allowed; spawning or attaching to agent CLIs stays forbidden.
      - `claude agents --json` (read-only listing, never starts or attaches to a session) is allowed for liveness (`chouette/live_agents.py`; off macOS it is the only liveness source).
+   - **Git writes: only the opt-in feature `gitops`** (`features/gitops.json`, off by default for public installs; `chouette/git_write.py` runs what `chouette/git_ops.py` builds). Owner-approved.
+     - Direct after a command preview + confirm, no work-folder change: `fetch` · create a branch (`branch --no-track`, no checkout) · delete a merged branch (`branch -d` only) · `tag` (lightweight or annotated).
+     - Direct only when no live session's cwd or repos is in that work folder (unknown liveness counts as live), otherwise «Ask the session» = a mailbox relay (preview + confirm): `switch`/checkout · `merge` · `rebase` (unpushed commits only) · `pull` (`--ff-only` by default) · `stash` push/pop · abort of a conflicted merge, rebase or stash pop (`merge --abort` · `rebase --abort` · `reset --merge`). The read-only `state` op reports which of these is in progress.
+     - `push`: the confirm names the remote and the target branch (or the one tag).
+     - ⛔Never offered and refused server-side: force push (`--force` · `--force-with-lease` · `+refspec`) · `reset --hard` · `clean` · `branch -D` · rewriting pushed history (filter-branch · filter-repo · `update-ref` · rebase of pushed commits).
+     - ⚠The fixed argv allow-list lives in `chouette/git_ops.py` only (`OPS`, then `deny()` on the final argv; `tests/test_arch.py` and `.semgrep.yml` enforce it) · `git_write_argv` is called from `chouette/git_write.py` only · no shell · viewer Origin on every write (403 before the body is read) · every op is logged to `DATA_DIR/gitops.jsonl` (argv tail, rc, outcome; a tag message as its length only).
    - Rule 1 (metadata only) still holds — relaying goes outward; bringing conversation onto the page is still not allowed.
    - **Writing tool config is allowed** (owner decision — the feature set outgrew a read-only limit).
      Targets are only skill · agent · command files · MCP servers · hook settings (`~/.claude/` · project `.claude/` · `.mcp.json`).

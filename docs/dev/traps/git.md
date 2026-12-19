@@ -217,3 +217,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: a main checkout nobody edited has no file-history records, so it is never a project — yet its worktrees must still nest under one row named after it.
 - ⇒ The group key is derived from recorded worktrees only (`git_wt.main_of` of a recorded root, realpath-matched, ≥ 2 members); a main without records answers `?root=` only as that key, with no git call and no repo entry of its own.
 - ⚠Never take the main path from the request or add it to the `/api/git/diff` allow-list: the request only picks a key the records produced.
+
+## Branch operations (`git_write`, feature `gitops`)
+- Cause: writes run with `GIT_WRITE_OPTS`, not `GIT_SAFE_OPTS` — `--attr-source=<empty tree>` would make checkout/merge ignore the repo's `.gitattributes` (eol). Filter/merge drivers stay off because the repo-local config gate refuses any key that runs a program.
+- ⇒ Every write goes `git_ops.build()` → op checks → token → `_final_argv` (prefix equal to `git_write_argv(dir, [])`, tail through `deny()`) → `_spawn`. Liveness `None` (no rows, no process list) is busy.
+- ⚠`abort` kind `stashpop` (`reset --merge`) is allowed only after Chouette's own conflicting `stash pop` on a clean tree (`_POP_CONFLICT`, in memory): after a restart the person resolves it in the session.
+- ⚠`core.hooksPath`/`core.fsmonitor` are not in the gate: the `-c` overrides already neutralise them, and refusing them would block every husky repo.
+- ⚠Signing would run a program from any config level (`gpg.program`, `gpg.ssh.defaultKeyCommand`): `GIT_WRITE_OPTS` pins `tag.gpgSign=false`/`commit.gpgSign=false`, and the gate also refuses every repo-local `gpg.*program|command` key.
+- ⚠Push to a local path or `file://` runs the target repo's hooks: the resolved `remote get-url --push` must be a network URL (`git_ops.push_url_ok`), and push argv adds `-c protocol.file.allow=never`.

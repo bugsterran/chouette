@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **A local `.semgrep.yml` used to replace the registry packs** (`chouette/sec_checks.py` `detect`, repo `.semgrep.yml`).
+  - Cause: with a project config the plan ran only that config, so adding the git-write rule pack would have dropped `p/python` · `p/javascript` · `p/secrets` from Chouette's own scan.
+  - ⇒ online: `--config .semgrep.yml` + the registry packs in one run (`net: True`); offline: the project config alone (`tests/test_sec_semgrep_cfg.py`).
+  - ⚠a network failure during that online run makes the whole row `skipped` (needs network), project rules included — unknown, never «0 issues»; an unreachable probe re-plans it offline before it runs.
+  - ⚠The git write verb list and read forms are kept twice, in `.semgrep.yml` (`chouette-git-write-verb-outside-ops`) and `tests/test_arch.py` (`GIT_WRITE_VERBS` · `GIT_READ_FORMS`); `test_semgrep_rules_match_arch` fails when they differ.
+  - ⚠Rule ids start with `chouette-` and hold no dots, or `parse_semgrep` shows semgrep's path-prefixed id (a home path) on the page.
+
 - **Plugin toggle writes the primary settings.json only; a project or extra-account `enabledPlugins` can still override it** (`web/js/47r-tools-plugin.js`, POST `/api/plugins/toggle`).
   - Cause: Claude Code merges `enabledPlugins` from user, project and local settings; the toggle edits only `~/.claude/settings.json`.
   - ⇒ the panel says «Applies to new sessions»; a project override is out of scope and stays as the file says.
@@ -165,5 +172,6 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Template preview frame inherits the viewer's origin unless sandboxed (`structure_preview`, `tpl_html`, 81j)
 - Cause: a srcdoc iframe runs with the viewer's origin; a rendered JSP holds repo markup (`<script>`, `<meta refresh>`, `<img src=http…>`, `<form action>`) that could call `/api/*` or fetch the network.
-- ⇒ iframe `sandbox=""` (no allow-* token) + `referrerpolicy=no-referrer`; `tpl_html.page` puts the CSP meta first in `<head>`; `inert()` drops script/link/iframe/object/embed/base/meta/… and renames every URL attribute to `data-tpl-*`; the page enters only through the `srcdoc` DOM property. Includes resolve through `_Ctx.read` (listing, realpath under the root, secret, *.jsonl; ".." never above the root). Tests `tests/test_tpl_html.py`, `tests/test_structure_preview.py`, `tests/test_structure_tplprev_js.py`.
+- ⇒ iframe `sandbox=""` (no allow-* token) + `referrerpolicy=no-referrer`; `tpl_html.page` puts the CSP meta first in `<head>`; `inert()` drops script/link/iframe/object/embed/base/meta/… (head-only tags silently, counted in the «dropped» note; iframe/object/embed/applet/frame/portal keep a box) and renames every URL attribute to `data-tpl-*` except `<img src="data:image/…">`; the page enters only through the `srcdoc` DOM property. Includes resolve through `_Ctx.read` (listing, realpath under the root, secret, *.jsonl; ".." never above the root). Tests `tests/test_tpl_html.py`, `tests/test_structure_preview.py`, `tests/test_structure_tplprev_js.py`.
 - ⚠Never add `allow-scripts` or `allow-same-origin`, never build the frame with `srcdoc=` in markup, never copy a comment through `inert()` (a browser can end it earlier at `--!>`).
+- Assets (`structure_preview.inline_assets`, before `page`): only repo files through `_Ctx.resolve`/`_bytes` (same guards; CSS reads count toward `READS_MAX`) become `<style>` text (`</style` stripped, `@import` one level) or data: images (≤ `ASSET_MAX` 256 KB each, `INLINE_FILES_MAX` 32, `INLINE_BUDGET` 4 MB). ⚠Never widen the CSP, never inline JS, never fetch a URL with a scheme or `//`.

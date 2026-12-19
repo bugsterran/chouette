@@ -191,8 +191,8 @@ The Structure tab opens on «Architecture», a diagram of the project's modules.
 ### Size and Markdown
 - «Size»: a line-count treemap; «Code» switches Source / All / Tests, «Color» the colouring.
 - The source viewer shows relative in-project Markdown images (png, jpg, gif, webp, svg, up to 5 MB); remote, secret or missing images stay as alt text.
-- JSP files (`.jsp`, `.jspf`) get «Source» / «Preview». Preview renders the page approximately with mock data in a sandboxed frame (no scripts, no network); scriptlets, custom tags and CSS/JS assets show as placeholders. Edit «Mock data (JSON)» beside it to re-render; your data is kept per file, and «Reset to generated» goes back to the data built from the template.
-- HTML files (`.html`, `.htm`) get the same «Preview», static only: scripts, frames and links are dropped and nothing is fetched; there is no mock pane.
+- JSP files (`.jsp`, `.jspf`) get «Source» / «Preview». Preview renders the page approximately with mock data in a sandboxed frame (no scripts, no network). The page's stylesheets and images are inlined from the repo only (nothing outside it is fetched, JS never runs). Scriptlets are left out, `<%= %>` shows a small «expr» box, custom tags show a labelled box, and the notes count lists what was dropped or inlined. Edit «Mock data (JSON)» beside it to re-render; your data is kept per file, and «Reset to generated» goes back to the data built from the template.
+- HTML files (`.html`, `.htm`) get the same «Preview», static only: scripts are dropped, repo stylesheets and images are inlined and nothing outside the repo is fetched; there is no mock pane.
 
 How the diagram is built and verified: [STRUCTURE.md](STRUCTURE.md).
 
@@ -273,6 +273,16 @@ The saver verdict changes only when the projection is more than 3 minutes past a
 3. To ask one session to stop, write in its work log's message box (preview, then the mailbox).
 
 Sessions can check this themselves with the MCP tool `chouette_file_peers` ([MCP.md](MCP.md)).
+
+## Branch operations (optional feature)
+
+With the «gitops» feature turned on (off by default), the Branches tab can run a short list of git commands. Every one shows the exact command and the folder first and runs only after you confirm.
+
+- Merged local branches carry a dim «✓ merged» in the branch tree. «Fetch» sits next to the remote's last-fetch time.
+- Under the tree header, the work-folder row has Pull (fast-forward only unless «Merge if needed» is checked), Stash and Pop stash. Click a branch to get its row: Switch, Merge into the current branch («Merge commit» on by default), Rebase onto it, New branch from here, Tag, Push (the confirm names the remote and branch) and, for a merged branch only, Delete.
+- Commands that change the work folder (switch, merge, rebase, pull, stash, abort) run only when no live session is working in that folder. Otherwise, or while the session list has not loaded, the button reads «Ask the session: …» and sends the command to that session through the mailbox, after a preview you confirm.
+- If a merge, rebase or stash pop stops on a conflict, a banner shows the count of unmerged files with «Abort» and «Tell a session». Chouette has no conflict editor.
+- Force push, hard reset, clean and deleting an unmerged branch are never offered, and the server refuses them.
 
 ## See where tokens went
 

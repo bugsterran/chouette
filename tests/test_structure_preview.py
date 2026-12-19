@@ -128,7 +128,7 @@ class Includes(Base):
         self.assertIn("TOP", self.body("b.jsp"))                # no WEB-INF above: repo root
 
     def test_r2_refused_targets(self):
-        with open(os.path.join(self.outside, "x.jspf"), "w") as f:
+        with open(os.path.join(self.outside, "x.jspf"), "w", encoding="utf-8") as f:
             f.write("LEAK")
         os.symlink(os.path.join(self.outside, "x.jspf"), os.path.join(self.root, "link.jspf"))
         self.keep.add("link.jspf")
@@ -141,7 +141,7 @@ class Includes(Base):
         self.assertNotIn("HIDDEN", b)
         self.assertNotIn("K=1", b)
         self.assertEqual(r["inc"], [])
-        self.assertEqual([n["label"].rsplit("(", 1)[1] for n in r["notes"]],
+        self.assertEqual([n["label"].rsplit("(", 1)[1] for n in r["notes"] if n["k"] == "include"],
                          ["outside repo)", "outside repo)", "not found)", "outside repo)", "outside repo)", "locked)"])
 
     def test_r2_read_cap(self):
@@ -173,7 +173,7 @@ class Store(Base):
         names = os.listdir(self.store)
         self.assertEqual(len(names), 1)
         self.assertRegex(names[0], r"^[0-9a-f]{24}\.json$")
-        with open(os.path.join(self.store, names[0])) as f:
+        with open(os.path.join(self.store, names[0]), encoding="utf-8") as f:
             rec = json.load(f)
         self.assertEqual((rec["v"], rec["repo"], rec["file"]), (1, self.root, "a.jsp"))
         code, r3 = self.post({"path": self.root, "file": "a.jsp", "mock": None})
@@ -220,6 +220,98 @@ class Store(Base):
         u = os.umask(0)
         os.umask(u)
         return u
+
+
+PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+       b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
+RAW = {"render": lambda src, data, ctx: {"body": src, "notes": [], "inc": [], "cut": False},
+       "mock": lambda src, ctx: {}, "label": "RAW"}
+
+
+class Assets(Base):
+    """Repo stylesheets and images inlined before tpl_html.page (R1/R4)."""
+
+    def setUp(self):
+        super().setUp()
+        self.p.append(mock.patch.object(SPV, "_spec_for", lambda rel: RAW))
+        self.p[-1].start()
+        self.put("web/WEB-INF/web.xml", "<web-app/>")
+        self.put("web/css/app.css", '@import "base.css";\n.icon { background: url(img/ico.png) }\n</style><b>')
+        self.put("web/css/base.css", "body { color: #123456 }")
+        fp = os.path.join(self.root, "web", "css", "img", "ico.png")
+        os.makedirs(os.path.dirname(fp))
+        with open(fp, "wb") as f:
+            f.write(PNG)
+        self.keep.add("web/css/img/ico.png")
+
+    def notes(self, r, k):
+        return [n["label"] for n in r["notes"] if n["k"] == k]
+
+    def test_r1_css_import_and_image_inlined(self):
+        self.put("web/v/a.jsp", '<link href="/css/app.css" rel="stylesheet" /><img src="/css/img/ico.png" class="i">'
+                                '<script src="/js/app.js"></script><p>x</p>')
+        r = self.get("web/v/a.jsp")[1]
+        h = r["html"].split("<body>", 1)[1]
+        self.assertNotIn("<link", h)
+        self.assertIn("color: #123456", h)                                   # @import followed
+        self.assertIn('url("data:image/png;base64,', h)
+        self.assertIn('<img src="data:image/png;base64,', h)                 # data: src survives inert()
+        self.assertNotIn("</style><b>", h)                                   # `</style` stripped from the sheet
+        self.assertNotIn("app.js", h)                                         # JS never inlined
+        self.assertEqual(self.notes(r, "assets"), ["css 2 inlined · img 1 inlined"])   # same image twice = one read
+        self.assertEqual(self.notes(r, "dropped"), ["script 1"])
+        self.assertIn("img-src data:;", SPV.tpl_html.PREVIEW_CSP)
+
+    def test_r4_outside_external_and_secret_not_inlined(self):
+        with open(os.path.join(self.outside, "x.png"), "wb") as f:
+            f.write(PNG)
+        self.put("web/my-secret.css", "LEAK { }")
+        self.put("web/a.jsp", '<img src="../../outside/x.png"><img src="http://h/x.png"><img src="//h/y.png">'
+                              '<link rel="stylesheet" href="/my-secret.css"><link rel="stylesheet" href="/nope.css">')
+        r = self.get("web/a.jsp")[1]
+        h = r["html"].split("<body>", 1)[1]
+        self.assertNotIn("base64", h)
+        self.assertNotIn("LEAK", h)
+        self.assertIn('data-tpl-src="http://h/x.png"', h)
+        self.assertEqual(self.notes(r, "assets"), ["css 1 locked · 1 not found · img 2 external · 1 outside repo"])
+
+    def test_r4_mock_context_path_stripped_by_whole_segment(self):
+        spec = dict(RAW, mock=lambda src, ctx: {"pageContext": {"request": {"contextPath": "/app"}}})
+        self.put("web/a.jsp", '<link rel="stylesheet" href="/app/css/base.css"><link rel="stylesheet" '
+                              'href="/apple/css/base.css"><img src="/app/css/img/ico.png">')
+        with mock.patch.object(SPV, "_spec_for", lambda rel: spec):
+            r = self.get("web/a.jsp")[1]
+        self.assertEqual(self.notes(r, "assets"), ["css 1 inlined · 1 not found · img 1 inlined"])
+        il = SPV._Inline(None, "/app/")
+        self.assertEqual([il._local("css", u) for u in ("/apple/x.css", "/app/x.css", "/app", "/app?v=1")],
+                         ["/apple/x.css", "/x.css", "/app", "?v=1"])                  # whole segment only
+        self.assertEqual(SPV._Inline(None, "/")._local("css", "/x.css"), "/x.css")   # "/" strips nothing
+        self.assertEqual(SPV._cpath({"pageContext": {"request": {"contextPath": 3}}}), "")
+
+    def test_r4_repeated_image_charged_per_copy(self):
+        uri_len = len("data:image/png;base64,") + 4 * ((len(PNG) + 2) // 3)
+        self.put("web/a.jsp", '<img src="/css/img/ico.png">' * 5)
+        reads = []
+        real = SPV._bytes
+        with mock.patch.object(SPV, "INLINE_BUDGET", uri_len * 3), \
+                mock.patch.object(SPV, "_bytes", lambda *a: reads.append(a[2]) or real(*a)):
+            r = self.get("web/a.jsp")[1]
+        self.assertEqual(r["html"].count('<img src="data:image/png'), 3)            # budget stops copies 4 and 5
+        self.assertEqual(r["html"].count('data-tpl-src="/css/img/ico.png"'), 2)
+        self.assertEqual(self.notes(r, "assets"), ["img 1 inlined · 2 over the inline cap"])
+        self.assertEqual(reads.count("web/css/img/ico.png"), 1)                     # file read once
+
+    def test_r4_inline_caps_noted(self):
+        self.put("web/a.jsp", '<img src="/css/img/ico.png"><link rel="stylesheet" href="/css/base.css">')
+        with mock.patch.object(SPV, "INLINE_FILES_MAX", 1):
+            r = self.get("web/a.jsp")[1]
+        self.assertEqual(self.notes(r, "assets"), ["css 1 over the inline cap · img 1 inlined"])
+        with mock.patch.object(SPV, "ASSET_MAX", 10):
+            r = self.get("web/a.jsp")[1]
+        self.assertEqual(self.notes(r, "assets"), ["css 1 inlined · img 1 too large"])
+        with mock.patch.object(SPV, "INLINE_BUDGET", 30):
+            r = self.get("web/a.jsp")[1]
+        self.assertIn("over the inline cap", self.notes(r, "assets")[0])
 
 
 class Routes(unittest.TestCase):

@@ -22,7 +22,7 @@ function brSessTid(x){
   const dup = (SESS || []).filter(s => s && s.cwd === x.cwd && !extTid(s)).length > 1;   // ⚠Claude rows only — a Gemini row is not a sibling
   return 'sess:' + x.cwd + (dup && x.sid ? '|' + x.sid : '');
 }
-// ── Remote freshness (server: chouette/git.py remote_info). Chouette never fetches — it only says how old the remote refs are.
+// ── Remote freshness (server: chouette/git.py remote_info): how old the remote refs are. Fetching is only the gitops «Fetch» (89c).
 // '' = fresh or no remote; else the tooltip for muted remote ahead/behind (threshold BR.fetchStaleH, default 24h).
 function brFetchStale(){
   const rs = (BR && BR.remote) || [];
@@ -40,7 +40,8 @@ function brFetchNote(){
   const cmd = 'git -C ' + (/^[\w@%+=:,./-]+$/.test(brRepo || '') ? brRepo : "'" + String(brRepo || '').replace(/'/g, "'\\''") + "'") + ' fetch';
   return ' · <span class="brfr' + (st ? ' brfro' : '') + '" title="' + esc(tip + (st ? '\n' + st : '')) + '">' + esc(T('remote')) + ' '
     + esc(rs.map(r => r.name).join(', ')) + ' · ' + esc(at ? T('last fetch') + ' ' + agoAt(at) : T('never fetched')) + '</span>'
-    + ' <button class=brfc data-fcp="' + esc(cmd) + '" title="' + esc(T('Copy the fetch command (Chouette does not fetch)')) + '">' + esc(T('fetch cmd')) + '</button>';
+    + ' ' + (typeof brOpsOn === 'function' && brOpsOn() ? brOpsFetchBtn()   // feature «gitops» on: preview + confirm, else copy-only
+      : '<button class=brfc data-fcp="' + esc(cmd) + '" title="' + esc(T('Copy the fetch command (Chouette does not fetch)')) + '">' + esc(T('fetch cmd')) + '</button>');
 }
 // Upstream ahead/behind is remote-based -> muted when the fetch is stale. ⚠Worktree ↑↓ vs base (brWtMeta) is local refs — stays normal.
 function brSgHtml(b){
@@ -123,7 +124,8 @@ function brWtHtml(){
             + (w.main ? '' : brWrmHtml(w)) + '</div>');
       }).join('') + '<div class=brwsep></div>';
 }
-function brPanBody(){ return brDet ? brDetHtml() : (brWu ? brWuHtml() : brWtHtml() + brTreeHtml()); }
+// ⚠89c ships in PAGE whatever the toggle (FEATURES.md), so `typeof` alone is always true: brOpsOn() (the running feature) decides.
+function brPanBody(){ return brDet ? (typeof brOpsOn === 'function' && brOpsOn() ? brOpsInDet(brDetHtml()) : brDetHtml()) : (brWu ? brWuHtml() : brWtHtml() + brTreeHtml()); }
 // Branch folder tree (SourceTree-style): groups local / remote <remote>, names split on '/'.
 // Open state per repo in UIS {nodeId: 1|0}; nodes absent there fall back to brTreeAuto.
 let brMerge = true, brTreeSt = {}, brTreeFor = null;
@@ -188,6 +190,7 @@ function brTreeHtml(){
       + '<i class="brf ' + (b.kind === 'remote' ? 'brm' : 'brl') + (x.hd ? ' brh' : '') + '">' + (b.kind === 'remote' ? 'R' : (p ? 'L+R' : 'L')) + '</i>'
       + '<b>' + esc(x.label) + '</b>' + (x.hd ? '<span class=brhd>HEAD</span>' : '')
       + (x.wt ? '<span class=brtw title="' + esc(T('checked out in a worktree')) + '">wt</span>' : '') + sg
+      + (typeof brOpsOn === 'function' && brOpsOn() ? brOpsMark(b, x.hd) : '')
       + '<em>' + (b.ts ? agoAt(b.ts) : '') + '</em></button>';
   };
   const walk = (n, depth) => {
@@ -202,7 +205,7 @@ function brTreeHtml(){
     + '<button class="brmg' + (brMerge ? ' on' : '') + '" id=brmg aria-pressed=' + brMerge + ' title="'
     + esc(T('Show local X and origin/X as one row when both exist')) + '">' + esc(T('Merge local·remote')) + '</button>'
     + (all.length ? [['1', 'Expand all'], ['0', 'Collapse all']].map(t => '<button class="relfx brtall" data-bta=' + t[0] + '>' + esc(T(t[1])) + '</button>').join('') : '')
-    + '</div>'
+    + '</div>' + (typeof brOpsOn === 'function' && brOpsOn() ? brOps() : '')   // gitops (89c): folder/branch toolbars under the header
     + (all.length ? '<div class=brtree role=tree>' + gs.map(g => walk(g, 0)).join('') + '</div>'
       : '<div class=strpnl>' + esc(T('No branches here')) + '</div>');
 }

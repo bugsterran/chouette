@@ -40,7 +40,7 @@ def _demo_prefs():
     keys.update({k: {"value": d, "default": d, "src": "claude", "path": cc, "restart": False, "apply": "new_session"}
                  for k, (_s, _c, d) in CC_KEYS.items()})
     feats = [{"id": f, "title": str(m.get("title") or f)[:64], "deps": m["deps"], "default_on_public": m["default_on_public"],
-              "on": True, "set": True} for f, m in sorted(_MANIFESTS.items())]
+              "default_on": m["default_on"], "on": m["default_on"], "set": m["default_on"]} for f, m in sorted(_MANIFESTS.items())]
     return {"ok": True, "path": "~/.mailbox-mcp/config.local.json", "keys": keys,
             "mailbox_watch": {"mode": "on", "projects": {}}, "cc_path": cc, "cc_primary_label": "primary",
             "otel": {"value": "http://127.0.0.1:8799", "ok": True}, "features": feats}

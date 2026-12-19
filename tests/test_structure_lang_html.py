@@ -16,7 +16,7 @@ class Ctx(object):
 
 
 class HtmlPreview(unittest.TestCase):
-    def test_r1_r4_markup_kept_scripts_and_handlers_inert(self):
+    def test_r1_r4_markup_kept_scripts_dropped_handlers_removed(self):
         sp = PL.plug_preview("docs/A.HTM")
         self.assertIs(sp, PL.plug_preview("a.html"))
         self.assertEqual(sp["mock"]("<p>${x}</p>", Ctx()), {})
@@ -27,8 +27,9 @@ class HtmlPreview(unittest.TestCase):
         body = page.split("<body>", 1)[1]
         self.assertIn("<b>x</b>", body)
         self.assertNotIn("<script", body)
-        self.assertIn('class="tplph"', body)                                       # script -> placeholder
-        self.assertIn("&lt;script&gt;", body)
+        d = {}
+        TH.page(r["body"], d)
+        self.assertEqual(d, {"script": 1})                                         # script dropped, counted in notes
         self.assertNotIn("onclick", body)
 
     def test_r5_preview_only_stays_out_of_the_walk(self):

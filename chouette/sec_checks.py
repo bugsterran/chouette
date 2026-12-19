@@ -76,7 +76,7 @@ _BUILDS = ("build.gradle", "build.gradle.kts", "settings.gradle", "settings.grad
 WHY_GRADLE = "Gradle without lockfile: gradle dependencies --write-locks"   # ⚠must not match sec_report._NET
 WHY_NO_DEPS = "no dependency manifest"
 _SEMGREP_CFG = (".semgrep.yml", ".semgrep.yaml", ".semgrep")
-SEMGREP_PACKS = ("p/python", "p/javascript", "p/secrets")   # registry packs used online when no local config
+SEMGREP_PACKS = ("p/python", "p/javascript", "p/secrets")   # registry packs used online (with the local config if any)
 SG_TAIL = ("--json", "--metrics=off", "--disable-version-check", "--quiet", ".")   # sec_spring builds its run from it
 WHY_SG_OFFLINE = "no local rules; registry packs offline"   # ⚠sec_spring turns this exact row into a Spring-only run
 _SKIP = {".git", "node_modules", "build", "target", ".gradle", "dist", "out", ".venv", "venv", "__pycache__", ".idea",
@@ -153,7 +153,10 @@ def detect(repo, which, net=False):
     tail = list(SG_TAIL)
     # ⚠not `--config auto`: semgrep refuses auto with --metrics=off, so name registry packs explicitly.
     reg = [a for p in SEMGREP_PACKS for a in ("--config", p)]
+    # ⚠a local config adds to the registry packs online (it held only project rules); offline it runs alone
     out.append(_tool("semgrep", "project", status="missing", why=install_hint("semgrep")) if not exe else
+               _tool("semgrep", "project", argv=[exe, "scan", "--config", cfg] + reg + tail, cwd=repo, src="stdout",
+                     ok_rc=(0, 1), net=True) if cfg and net else
                _tool("semgrep", "project", argv=[exe, "scan", "--config", cfg] + tail, cwd=repo, src="stdout",
                      ok_rc=(0, 1)) if cfg else
                _tool("semgrep", "default", argv=[exe, "scan"] + reg + tail, cwd=repo, src="stdout", ok_rc=(0, 1),

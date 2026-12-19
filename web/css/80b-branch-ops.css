@@ -1,0 +1,15 @@
+/* Branch operations toolbars (89c, feature «gitops»). One wrapping row each, under the tree header; no side stripe, no pill.
+   ⚠flex-wrap: at 1100/900 the pane is ~300px wide, so buttons go to the next line instead of shrinking. */
+.brops{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:4px 0;font-size:11px;color:var(--nx-t2,#b4bcc8)}
+.brops .bropn{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brops .bropn b{font-weight:600;color:var(--nx-t1,#dfe5ee)}
+.brops .brop{font-size:11px;padding:1px 7px;margin-left:0;white-space:nowrap}
+.brops .brop.ask{border-style:dashed}
+.brops .brfc[disabled]{opacity:.55;cursor:default}
+.brops .bropx{display:inline-flex;align-items:center;gap:3px;font-size:10px;color:var(--nx-t3,#8b95a7);white-space:nowrap;cursor:pointer}
+.brops .bropclr{margin-left:auto;font-size:10px}
+.brops-b{padding-top:4px;border-top:1px solid var(--nx-rule,#252629)}
+.bropr{flex-wrap:wrap}
+.bropr .broptl{flex:1 1 100%;margin:2px 0 0;max-height:120px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:10px;color:var(--nx-t3,#8b95a7)}
+/* Merged mark on a tree leaf: dim word + check, same weight as the age column. */
+.brmd{flex:0 0 auto;font-size:10px;color:var(--nx-t3,#8b95a7);white-space:nowrap;font-variant-emoji:text}

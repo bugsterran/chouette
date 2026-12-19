@@ -90,7 +90,13 @@ def _git_version():
         return ""
 
 
-GIT_SAFE_OPTS += _attr_opts(_git_version())
+GIT_VERSION_TEXT = _git_version()
+GIT_SAFE_OPTS += _attr_opts(GIT_VERSION_TEXT)
+# Writes (chouette/git_write.py): no --attr-source, since checkout/merge must apply the repo's .gitattributes (eol);
+# filter/merge drivers stay safe because git_write refuses repo-local config that defines them. No submodule recursion.
+# Never signs: a gpg/ssh signing program from any config level would run, and the confirm does not mention signing.
+GIT_WRITE_OPTS = [o for o in GIT_SAFE_OPTS if not o.startswith("--attr-source=")] + [
+    "-c", "submodule.recurse=false", "-c", "tag.gpgSign=false", "-c", "commit.gpgSign=false"]
 _DIFF_CMDS = ("diff", "show", "log")
 _DIFF_SAFE = ["--no-ext-diff", "--no-textconv"]     # diff.external / diff.<drv>.command / textconv
 
@@ -101,6 +107,11 @@ def git_argv(cwd, args):
     if args and args[0] in _DIFF_CMDS:
         args[1:1] = _DIFF_SAFE
     return ["git"] + GIT_SAFE_OPTS + ["-C", cwd] + args
+
+
+def git_write_argv(cwd, args, extra=()):
+    """Full argv for a git write (`extra` = more -c pairs, e.g. push); ⚠called only from chouette/git_write.py."""
+    return ["git"] + GIT_WRITE_OPTS + list(extra) + ["-C", cwd] + list(args)
 
 
 def _git_run(cwd, args, timeout, wait=None):

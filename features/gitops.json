@@ -1,0 +1,13 @@
+{
+  "id": "gitops",
+  "title": "Branch actions",
+  "default_on_public": false,
+  "default_on": false,
+  "deps": [],
+  "modules": ["git_ops", "git_write"],
+  "routes": ["/api/git/op"],
+  "threads": [],
+  "state_keys": [],
+  "web": ["js/89c-branch-ops.js", "css/80b-branch-ops.css", "js/06-i18n-zzzo-gitops.js"],
+  "settings": []
+}

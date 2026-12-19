@@ -58,8 +58,9 @@ function mpfAct(v){
   MPF_PEND = Object.assign({}, MPF_PEND || {}); MPF_PEND[id] = v.slice(i + 1) === '1'; MPF_NOTE = null;
 }
 async function mpfSave(rows){
-  const w = mpfWant(rows), all = rows.every(r => w[r.id]);   // the user's own choices; the server applies deps (features.on)
-  const body = all ? {key: 'features', reset: true} : {key: 'features', value: w};   // all on = drop the key (missing = all on)
+  // ⚠Reset only when every choice equals its manifest default: a missing key means `default_on`, which is false for gitops
+  const w = mpfWant(rows), all = rows.every(r => w[r.id] === (r.default_on !== false));   // the server applies deps (features.on)
+  const body = all ? {key: 'features', reset: true} : {key: 'features', value: w};   // all defaults = drop the key
   let r = null;
   try{ r = await postJSON('/api/prefs/set', body); }catch(e){ r = e.body || {ok: false, err: String((e && e.message) || e)}; }
   if(r && r.ok){
