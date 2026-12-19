@@ -53,7 +53,7 @@ class NoStripes(unittest.TestCase):
         s60, s62, s70 = css("60-sessions.css"), css("62-attention.css"), css("70-health.css")
         self.assertNotIn(".acb:is(", s60)               # account band -> account mark next to the name
         self.assertNotIn("s-tool::before", s60)         # running bar -> the pulsing .sd dot alone
-        self.assertNotIn(".atr.resp{", s62)             # needs-you bar -> red gutter glyph + word
+        self.assertNotIn(".atr.resp{", s62)             # needs-you bar -> red state word
         self.assertNotIn(".atd", s62)                   # colour-only dot -> shaped glyph
         self.assertNotRegex(s70, r"\.card\.k-")         # per-kind stripe colours -> glyph + word
 

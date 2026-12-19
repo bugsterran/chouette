@@ -1,4 +1,4 @@
-"""R5: «Needs your response» rows carry no left bar (inset shadow or border) — the signal is the red gutter glyph + word (R2)."""
+"""R5: «Needs your response» rows carry no left bar (inset shadow or border) — the signal is the red state word (R2)."""
 import os
 import re
 import unittest

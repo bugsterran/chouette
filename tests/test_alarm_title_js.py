@@ -1,5 +1,5 @@
 """Alarm card title (web/js/15-alarms.js cardHTML): a session-written `title` is user data and never goes through T().
-R2: the kind word is a `stat-w` state word after its `stat-g` gutter glyph."""
+R2: the kind word is a `stat-w` state word, with no `stat-g` glyph before it."""
 import json
 import re
 import shutil
@@ -36,14 +36,15 @@ class AlarmTitle(unittest.TestCase):
         self.assertIn('<b class="stat-w is-info">알림</b>', card("ko", {"kind": "custom"}))
         self.assertIn('<b class="stat-w is-info">Alerts</b>', card("en", {"kind": "custom"}))
 
-    def test_r2_kind_glyph_and_word_share_one_state(self):
-        """R2: the gutter glyph and the kind word carry the same state; needs-you kinds are is-need, failures is-fail."""
+    def test_r2_kind_word_carries_the_state(self):
+        """R2: the kind word alone carries the state (no glyph); needs-you kinds are is-need, failures is-fail."""
         want = {"ask": "need", "wait": "need", "abort": "fail", "fail": "fail", "flimit": "fail", "fwreck": "fail",
                 "fcheck": "fail", "ctx": "warn", "fcut": "warn", "done": "ok", "agent": "ok", "bgdone": "ok",
                 "note": "info", "custom": "info"}
         for kind, st in want.items():
             h = card("en", {"kind": kind})
-            self.assertIn('<i class="stat-g is-%s" aria-hidden=true></i><b class="stat-w is-%s">' % (st, st), h, kind)
+            self.assertIn('<div class=crow1><b class="stat-w is-%s">' % st, h, kind)
+            self.assertNotIn("stat-g", h, kind)
             self.assertNotIn("border-left", h)
 
 

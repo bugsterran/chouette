@@ -3,7 +3,7 @@ html[data-ui=next] .attn{margin:4px 0 8px}
 html[data-ui=next] .attn .ath{font-size:12px;color:var(--nx-t2);padding:2px 0 5px;display:flex;align-items:baseline;gap:6px}
 html[data-ui=next] .attn .ath b{color:var(--nx-t1)}
 html[data-ui=next] .attn .ath.none{color:var(--nx-t3);padding:0}
-/* FYI header is muted and spaced from the group above; needs-you is the red gutter glyph + word (02-status.css), never a bar */
+/* FYI header is muted and spaced from the group above; needs-you is the red state word (02-status.css), never a bar */
 html[data-ui=next] .attn .ath{flex-wrap:wrap}
 html[data-ui=next] .attn .ath.fyi{color:var(--nx-t3)}
 html[data-ui=next] .attn .atr.resp+.ath.fyi{margin-top:6px}
@@ -19,8 +19,6 @@ html[data-ui=next] .attn .atr{transition:opacity .15s ease}
 html[data-ui=next] .attn .atr.gone{opacity:0;pointer-events:none}
 html[data-ui=next] .attn .at2 button.atx{padding:0 5px;border-color:transparent;background:none;color:var(--nx-t3);letter-spacing:1px}
 html[data-ui=next] .attn .at1{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:12.5px}
-/* Lines under the first one start past the 16px gutter + 6px gap, so actions line up with the name */
-html[data-ui=next] .attn .atr > :not(.at1){margin-left:22px}
 html[data-ui=next] .attn .at1 b{flex:none;color:var(--nx-t1);font-weight:600;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ★max-width:22% cut the branch 150→131px. ⇒ Full branch; it shrinks by wrapping (the reason text gives way first). */
 html[data-ui=next] .attn .atbr{flex:0 1 auto;min-width:0;color:var(--nx-t3);font-size:11px;overflow-wrap:anywhere}

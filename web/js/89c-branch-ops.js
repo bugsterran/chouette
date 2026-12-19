@@ -52,7 +52,7 @@ function brOpsBtn(id, op, p, label, wt, tip){
 function brOpsLiveHtml(wt){
   const l = brOpsLive(wt);
   const k = !l.known ? ['idle', T('Liveness unknown')] : l.ss.length ? ['work', T('Session working here')] : ['idle', T('No live session here')];
-  return '<i class="stat-g is-' + k[0] + '" aria-hidden=true></i><span class="stat-w is-' + k[0] + '">' + esc(k[1]) + '</span>';
+  return '<span class="stat-w is-' + k[0] + '">' + esc(k[1]) + '</span>';
 }
 // Branch behind the selection, re-found in the current payload (a refetch replaces the objects).
 function brOpsSelB(){
@@ -127,7 +127,7 @@ function brOpsConfHtml(wt){
   if(!s || brNorm(s.wt) !== brNorm(wt)) return '';
   const lab = { merge: T('Merge conflict'), rebase: T('Rebase stopped'), stashpop: T('Stash pop conflict') }[s.k];
   const why = brOpsTo(brOpsLive(wt).ss) ? '' : T('No live session in this folder has a mailbox');
-  return '<div class="brops bropc" role=status><i class="stat-g is-fail" aria-hidden=true></i><span class="stat-w is-fail">' + esc(lab) + '</span>'
+  return '<div class="brops bropc" role=status><span class="stat-w is-fail">' + esc(lab) + '</span>'
     + (s.n == null ? '' : '<span>' + esc(T('{n} unmerged files').replace('{n}', s.n)) + '</span>')
     + brOpsBtn('brop-abort', 'abort', { kind: s.k }, T('Abort'), wt)
     + '<button class=brfc id=brop-tell' + (why ? ' disabled' : '') + ' title="' + esc(why) + '">' + esc(T('Tell a session')) + '</button></div>';
@@ -158,7 +158,7 @@ function brOpsLastHtml(){
   const r = BROPS.last;
   if(!r || r.repo !== brRepo) return '';
   const k = r.ok ? 'ok' : r.conflict ? 'fail' : 'warn';
-  return '<div class="brops bropr"><i class="stat-g is-' + k + '" aria-hidden=true></i><span class="stat-w is-' + k + '">'
+  return '<div class="brops bropr"><span class="stat-w is-' + k + '">'
     + esc(r.ok ? T('Done') : r.conflict ? T('Conflict') : T('git failed')) + '</span><span>' + esc(r.label) + '</span>'
     + (r.tail ? '<pre class=broptl>' + esc(r.tail) + '</pre>' : '') + '</div>';
 }

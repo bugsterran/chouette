@@ -56,10 +56,10 @@ class Findings(unittest.TestCase):
         self.assertIn("Request fix", h)
         self.assertIn("Ignore", h)
 
-    def test_r1_state_glyph_and_word_no_pill(self):
+    def test_r1_state_word_no_glyph_no_pill(self):
         h = _run("FD.cache['/r/p'] = { items: ALL4, cut: false }; console.log(JSON.stringify(ovFdSection(['/r/p'])));")
-        self.assertIn('<i class="stat-g is-fail" aria-hidden=true></i><span class="stat-w is-fail">Unresolved</span>', h)
-        self.assertIn('class="stat-g is-need"', h)
+        self.assertIn('<span class="stat-w is-fail">Unresolved</span>', h)
+        self.assertNotIn("stat-g", h)
         self.assertIn('class="stat-w is-need"', h)
         self.assertNotRegex(h, r"class=\"?[^\">]*\b(pill|ovbg|chip)\b")
         with open("web/css/63c-overview-findings.css", encoding="utf-8") as f:

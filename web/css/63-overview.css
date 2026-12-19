@@ -76,8 +76,7 @@ html[data-ui=next] .ovw .ovc-dim .ovs1>b>.tlp{color:var(--nx-t2)}
 .ovs1{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:4px 8px;min-width:0}
 .ovs1>b{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;max-width:100%;font-size:12px;font-weight:600;overflow:hidden}
 .ovs1>b>.tlp{min-width:3ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* State = the 02-status glyph (leading) + coloured word; the name's own state dot is hidden so the card carries one state signal. */
-html[data-ui=next] .ovw .ovs1>.stat-g{width:12px;font-size:11px}
+/* State = the 02-status coloured word; the name's own state dot is hidden so the card carries one state signal. */
 html[data-ui=next] .ovw .ovs1 .tlsi{display:none}
 .ovst{flex:none;font-size:11.5px}
 .ovag{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}

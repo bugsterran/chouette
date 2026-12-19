@@ -31,7 +31,7 @@
 .toast.out{animation:tout .3s ease-in forwards}
 @keyframes tin{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
 @keyframes tout{to{transform:translateY(-4px);opacity:0}}
-/* Alert rows: hairline-separated, no stripe or radius — the kind is the gutter glyph + coloured word (15 cardHTML, 02-status.css).
+/* Alert rows: hairline-separated, no stripe or radius — the kind is the coloured word (15 cardHTML, 02-status.css).
    ⚠Delete stripe declarations here at the source: 00-core twins every top-level rule, so an override would leave the twin behind. */
 .card{border-bottom:1px solid #232a35;padding:6px 4px;margin:0}
 .toast .card{border-bottom:0;padding:0}
@@ -49,7 +49,7 @@
 html:not([data-theme=light]) .chint{color:#6b8a74}   /* dark: #5f7a68 was 3.93:1 on the card, below 4.5 */
 #alist .card.new:hover .chint,.toast:hover .chint{color:#7ad4a0}
 .aact #aunread.on{color:#e0b45f}
-/* Failure alerts (replaced the «Failures» tab 2026-09-23): response line + action buttons. Fail vs done is the ✕/✓ glyph and word colour. */
+/* Failure alerts (replaced the «Failures» tab 2026-09-23): response line + action buttons. Fail vs done is the kind word and its colour. */
 html[data-ui=next] .cfa{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 html[data-ui=next] .cfab{font:inherit;font-size:11px;padding:2px 9px;border-radius:6px;cursor:pointer;
   background:#1d2533;border:1px solid #33425a;color:#c3d3ea}

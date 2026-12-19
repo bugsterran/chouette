@@ -1,4 +1,4 @@
-"""R2 shared status tokens (web/css/02-status.css): one definer, seven distinct glyphs, WCAG contrast per theme/tone, only «need» bold.
+"""R2 shared status tokens (web/css/02-status.css): one definer, state = coloured word only (no glyph), WCAG contrast per theme/tone, only «need» bold.
 Reads the shipped CSS files only (no live data); the surfaces come from 90-main-ui.css (dark tones) and 91-light.css."""
 import glob
 import os
@@ -9,7 +9,7 @@ from tests._load import ROOT
 
 CSS_DIR = os.path.join(ROOT, "web", "css")
 STATES = ("need", "work", "idle", "ok", "fail", "warn", "info")
-GLYPH = {"need": "25CF", "work": "25D0", "idle": "25CB", "ok": "2713", "fail": "2715", "warn": "25B2", "info": "25C7"}
+JS_DIR = os.path.join(ROOT, "web", "js")
 
 
 def _read(name):
@@ -61,7 +61,7 @@ class StatusTokens(unittest.TestCase):
         self.css = _read("02-status.css")
 
     def test_r2_one_definer(self):
-        # Only 02-status.css declares --stat-* or styles .stat-g/.stat-w/.stat-rows; s2/s3 files only use the classes.
+        # Only 02-status.css declares --stat-* or styles .stat-w/.stat-rows; s2/s3 files only use the classes.
         for p in sorted(glob.glob(os.path.join(CSS_DIR, "*.css"))):
             if os.path.basename(p) == "02-status.css":
                 continue
@@ -70,22 +70,20 @@ class StatusTokens(unittest.TestCase):
             self.assertNotRegex(src, r"--stat-[\w-]+\s*:", p)
             for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", src):
                 for one in _split(sel):
-                    # consumers may place the classes inside their rows; a bare redefinition or a new glyph is a second definer
-                    self.assertNotRegex(one, r"^(html\[data-ui=next\](\[[^\]]*\])*\s+)?(:is\([^)]*\))?\.stat-(g|w|rows)(\.is-\w+)?(::before)?$", p)
-                    if re.search(r"\.stat-g[^ ]*::before", one):
-                        self.assertNotIn("content:", body, p)
+                    # consumers may place the classes inside their rows; a bare redefinition is a second definer
+                    self.assertNotRegex(one, r"^(html\[data-ui=next\](\[[^\]]*\])*\s+)?(:is\([^)]*\))?\.stat-(w|rows)(\.is-\w+)?(::before)?$", p)
 
-    def test_r2_seven_distinct_glyphs(self):
-        got = dict(re.findall(r"\.stat-g\.is-(\w+)::before\{content:'\\([0-9A-F]{4})'", self.css))
-        self.assertEqual(got, GLYPH)
-        self.assertEqual(len(set(got.values())), 7)                      # shape differs per state: never colour alone
-        g = re.search(r"\.stat-g\{([^}]*)\}", self.css).group(1)
-        for part in ("width:16px", "font-variant-emoji:text", "flex:none"):
-            self.assertIn(part, g)
+    def test_no_state_glyph_anywhere(self):
+        # The state word carries the state; a shape glyph beside it only repeated it, so no CSS or JS emits .stat-g.
+        self.assertNotIn("stat-g", self.css)
+        for d, ext in ((CSS_DIR, "*.css"), (JS_DIR, "*.js")):
+            for p in sorted(glob.glob(os.path.join(d, ext))):
+                with open(p, encoding="utf-8") as f:
+                    self.assertNotIn("stat-g", f.read(), p)
 
     def test_r2_every_state_has_a_colour_rule(self):
         for s in STATES:
-            self.assertRegex(self.css, r":is\(\.stat-g,\.stat-w\)\.is-" + s + r"\{color:var\(--stat-" + s + r"\)\}", s)
+            self.assertRegex(self.css, r"\.stat-w\.is-" + s + r"\{color:var\(--stat-" + s + r"\)\}", s)
 
     def test_r2_contrast_per_theme_tone(self):
         # ★Each --stat-* >= 4.5:1 on that theme's --nx-bg, --nx-panel and --nx-hover (dark need was 4.08 with --nx-err on grey hover).

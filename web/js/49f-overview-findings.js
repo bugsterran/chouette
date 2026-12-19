@@ -48,7 +48,7 @@ function fdCands(proj, it){
 }
 function fdStat(s){
   const c = fdHas(FD_ST, s) ? FD_ST[s] : 'idle', w = fdHas(FD_LBL, s) ? T(FD_LBL[s]) : T('Unknown');
-  return '<i class="stat-g is-' + c + '" aria-hidden=true></i><span class="stat-w is-' + c + '">' + esc(w) + '</span>';
+  return '<span class="stat-w is-' + c + '">' + esc(w) + '</span>';
 }
 function fdWhen(t){ return t && typeof hnWhen === 'function' ? hnWhen(t) : ''; }
 // Coarse age (hours, then days) so a repaint between polls builds the same HTML and morphHtml does not churn.

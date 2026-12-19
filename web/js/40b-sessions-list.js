@@ -160,7 +160,7 @@ function sessXToggle(k){
   return on;
 }
 // Row state for the summary: same split as the Overview card (49 ovSessCard) — ended (done/abort/gone) and unknown are dimmed,
-//   the rest is plNowSt (48j) need / work / idle. k = row class key, g = 02-status glyph/word tone, w = word.
+//   the rest is plNowSt (48j) need / work / idle. k = row class key, g = 02-status word tone, w = word.
 const SESX_END = ['done', 'abort', 'gone'];
 function sessXSt(x){
   if(SESX_END.indexOf(x.state) >= 0) return {k: 'end', g: 'idle', w: T(x.state === 'abort' ? 'Aborted' : 'Ended')};
@@ -174,7 +174,7 @@ function sessXSubN(x){
   (x.sub || []).forEach((v, i) => seen.add(String((v && (v.tid || v.aid)) || '#' + i)));
   return seen.size;
 }
-// One-line summary (R6): live dot · logo | toggle button [state glyph · project · branch · state word · now line · ×N · age] | «Work log» · terminal.
+// One-line summary (R6): live dot · logo | toggle button [project · branch · state word · now line · ×N · age] | «Work log» · terminal.
 // ⚠The toggle is its own <button> and the controls are its siblings, never nested in it. ⚠project, branch and the now line are user data: esc() only, never T().
 // ⚠Now line in its bare form (no ticking elapsed) so an unchanged poll leaves the HTML identical.
 function sessXRow(x, s, open){
@@ -184,7 +184,7 @@ function sessXRow(x, s, open){
   const nt = n ? TV({msg: '{n} subagents', vars: {n: n}}) : '', al = [x.project || '', x.branch || '', s.w, now, nt].filter(Boolean).join(' · ');
   return '<div class=sxr data-sxt="'+esc(cpKey(x))+'"><span class=sxl><span class=sd></span>'+aiLogo(x.plat)+'</span>'
     + '<button type=button class=sxrb aria-expanded='+(open ? 'true' : 'false')+' aria-label="'+esc(al)+'" title="'+esc(T(open ? 'Collapse session details' : 'Expand session details'))+'">'
-    + '<i class="stat-g is-'+s.g+'" aria-hidden=true></i><span class=sxrn>'+esc(x.project || '')+'</span>'
+    + '<span class=sxrn>'+esc(x.project || '')+'</span>'
     + (x.branch ? '<span class=sxrbr>'+esc(x.branch)+'</span>' : '')
     + '<span class="sxrst stat-w is-'+s.g+'">'+esc(s.w)+'</span>'
     + (now ? '<span class=sxrnow>'+esc(now)+'</span>' : '<span class=sxrnow></span>')

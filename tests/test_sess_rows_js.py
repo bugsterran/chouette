@@ -1,5 +1,5 @@
 """Sessions drawer one-line rows (web/js/40b sessRowHtml / sessXRow / sessXToggle / sessClick, CSS 92-sessions-drawer.css).
-R6: collapsed row = dot · project · branch · state glyph + word · now line · ×N · age · «Work log» · terminal, no detail lines;
+R6: collapsed row = dot · project · branch · state word · now line · ×N · age · «Work log» · terminal, no detail lines;
     a click on the row toggles aria-expanded and the full card, kept per key in UIS chouette.sesx.
 R7: controls (terminal, «Work log», to-do chip, other buttons) never toggle; «Work log» opens the work log.
 R8: working = 1px ring on four sides with no fill, needs you = red ring, ended = dimmed; no side stripe, no animation."""
@@ -98,11 +98,12 @@ class SessRows(unittest.TestCase):
     def test_r6_collapsed_row_fields(self):
         h = self.R["w"]
         for frag in ("class=sxr", "class=sd", "<span class=sxrn>app</span>", "<span class=sxrbr>dev</span>",
-                     '<i class="stat-g is-work" aria-hidden=true>', '<span class="sxrst stat-w is-work">Working</span>',
+                     '<span class="sxrst stat-w is-work">Working</span>',
                      "<span class=sxrnow>Edit · a.py</span>", "<span class=sxrage>1m</span>", "class=sxlog", 'data-term="w1"'):
             self.assertIn(frag, h)
         self.assertIn(">×2</span>", h)            # t1 listed twice counts once + a2
         self.assertIn("aria-expanded=false", h)
+        self.assertNotIn("stat-g", h)             # the state word alone carries the state
 
     def test_r6_collapsed_row_has_no_detail_lines(self):
         for k in ("w", "n", "e", "i"):

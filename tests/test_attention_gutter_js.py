@@ -1,4 +1,4 @@
-"""R2: attention rows (web/js/17-attention.js attnRowHTML) show state as a gutter glyph + coloured word, the account as a
+"""R2: attention rows (web/js/17-attention.js attnRowHTML) show state as a coloured word (no glyph), the account as a
 mark next to the name (cc rows only), and the markup change drops no row (zero missed)."""
 import json
 import re
@@ -20,7 +20,7 @@ def rows_html(h):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class Gutter(unittest.TestCase):
-    def test_r2_glyph_and_word_per_tone(self):
+    def test_r2_word_per_tone_no_glyph(self):
         def r(sid, k, pts, v):
             return {"sid": sid, "cwd": "/w/" + sid, "project": sid, "sigs": [{"k": k, "pts": pts, "since": 1000, "v": v}]}
         o = run([r("n1", "ask", 90, {}), r("f1", "ctx85", 95, {"pct": 87}), r("w1", "loop", 60, {"n": 3}),
@@ -29,7 +29,7 @@ class Gutter(unittest.TestCase):
         for aid, st, why, lbl in (("n1", "need", "Awaiting answer", "Awaiting answer"), ("f1", "fail", "Context 87%", "Context 85%+"),
                                   ("w1", "warn", "Same action repeated 3×", "Repeated calls"),
                                   ("i1", "info", "Same action repeated 2×", "Repeated calls")):
-            self.assertIn('<i class="stat-g is-%s" aria-hidden=true></i>' % st, rs[aid], aid)
+            self.assertNotIn("stat-g", rs[aid], aid)   # the word carries the state; no glyph before the name
             # the why text is the state word: .atw carries stat-w, no separate attnLbl span
             self.assertIn('<span class="atw stat-w is-%s">%s</span>' % (st, why), rs[aid], aid)
             at1 = rs[aid].split("<div class=at1>")[1].split("<div class=at2>")[0]   # visible line, not the title tooltip
@@ -61,7 +61,7 @@ class Gutter(unittest.TestCase):
         for more in (True, False):
             o = run(rows, more=more)
             ids = list(rows_html(o["h"]))
-            self.assertEqual(o["h"].count('class="stat-g '), len(ids))   # one glyph per row, none extra
+            self.assertEqual(o["h"].count('class="atw stat-w '), len(ids))   # one state word per row, none extra
             self.assertTrue(set(o["resp"]) <= set(ids))                   # needs-you rows are never folded
             if more:
                 self.assertEqual(sorted(ids), sorted(o["resp"] + o["info"]))

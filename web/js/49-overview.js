@@ -90,8 +90,8 @@ function ovEnded(ss, live){
   const age = x => typeof x.ageSec === 'number' && x.ageSec >= 0 ? x.ageSec : Infinity;
   return out.sort((a, b) => age(a) - age(b));
 }
-// One session card: head (button: glyph · logo · project · +N repos · account · state word · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line) then its subagents.
-// State = 02-status glyph (.stat-g) + coloured word (.stat-w); no side stripe (R5). ⚠The path line, «Changes», the repo chips and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
+// One session card: head (button: logo · project · +N repos · account · state word · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line) then its subagents.
+// State = 02-status coloured word (.stat-w) only; no glyph, no side stripe (R5). ⚠The path line, «Changes», the repo chips and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
 // ⚠.ovhd has tabindex=-1: cursor:pointer alone would make 98-a11y mark it role=button around the real button.
 // ⚠project, cwd, branch and model are user data: esc() only, never T().
 function ovSessCard(x){
@@ -108,7 +108,7 @@ function ovSessCard(x){
   const kc = end ? ' ovc-end ovc-dim' : unk ? ' ovc-unk ovc-dim' : ' ovc-' + k + (act ? ' ovc-act' : '');
   return '<div class="ovc' + (ac ? ' ' + ac : '') + kc + (on ? ' ovsel' : '') + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
     + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
-    + '<span class=ovs1><i class="stat-g is-' + k + '" aria-hidden=true></i>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac')
+    + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac')
     + '<span class="ovst stat-w is-' + k + '">' + esc(st) + '</span>'
     + (ftx ? '<span class=ovfn title="' + esc(T('Files this session edited in the last 7 days')) + '">' + esc(ftx) + '</span>' : '')
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
@@ -228,8 +228,8 @@ function ovSessHtml(live, loaded){
     : (live.length ? '' : '<div class=ove>' + esc(T('No live sessions')) + '</div>')
       + '<div class=ovsl>' + live.map(ovSessCard).join('') + endTop.map(ovSessCard).join('') + '</div>'
       + (more > 0 ? '<div class=ove>' + esc(TV({msg: '+{n} more', vars: {n: more}})) + '</div>' : '');
-  const nLive = live.filter(x => !ovUnk(x)).length;   // same count as the KPI strip: an unknown state is not live
-  return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + (nLive ? ' <small>' + nLive + '</small>' : '') + '</h3>' + body + '</section>';
+  // Title only: the KPI strip above already shows the live count, so a second number here only repeated it.
+  return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + '</h3>' + body + '</section>';
 }
 // Whole tab body: KPI row, sessions + side column (49b tabbed panel, then the 49e «Changes» box), then the «Changes» layer host.
 // The layer opens from a card's «Changes» button or a «Repos» chip (no KPI-row opener).

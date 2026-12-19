@@ -316,17 +316,18 @@ class Overview(unittest.TestCase):
         for keep in (".ovago{", ".ovunk{"):                                                         # ovSecRow / ovMapRow use them
             self.assertIn(keep, css)
 
-    # R1/R2: state = 02-status glyph + coloured word in the card head; needs-you red ──────
+    # R1/R2: state = 02-status coloured word in the card head (no glyph); needs-you red ──────
     def _card(self, h, sid):
         return re.search(r'<div class="ovc[^"]*" data-ovs="sid:' + sid + r'">.*?</button>', h, re.S).group(0)
 
-    def test_r1_card_head_glyph_and_word(self):
+    def test_r1_card_head_word_no_glyph(self):
         rows = [sess(1, state="ask"), sess(2, state="wait", blocked=True), sess(3, state="tool"), sess(4, state="wait"), sess(5, state="think", blocked=True)]
         h = html(js(rows))
         want = {"s01": "need", "s02": "need", "s03": "work", "s04": "idle", "s05": "need"}
         for sid, k in want.items():
             c = self._card(h, sid)
-            self.assertIn('<span class=ovs1><i class="stat-g is-' + k + '" aria-hidden=true></i><b>', c, sid)   # leading glyph
+            self.assertIn('<span class=ovs1><b>', c, sid)   # name leads: no state glyph
+            self.assertNotIn("stat-g", c, sid)
             self.assertIn('<span class="ovst stat-w is-' + k + '">', c, sid)
             self.assertNotIn("plnld", c, sid)                                         # one state signal, no second dot
         css = _css()
@@ -394,7 +395,8 @@ class Overview(unittest.TestCase):
         self.assertIn('<span class="ovst stat-w is-idle">Ended</span>', c)
         k = re.search(r"<div class=ovk role=status>(.*?)</div>", h).group(1)
         self.assertIn("<b>1</b> Live sessions", k)                                  # ended rows are never counted live
-        self.assertIn("<h3 class=ovh>Live sessions <small>1</small></h3>", h)       # the section count agrees with the strip
+        self.assertIn("<h3 class=ovh>Live sessions</h3>", h)                        # title only: the strip carries the count
+        self.assertNotIn("<small>", re.search(r"<h3 class=ovh>Live sessions.*?</h3>", h).group(0))
         t = html(js([sess(1), sess(2, state="done"), sess(3, state="gone"), sess(4, state="abort")]), TERM)
         self.assertEqual(sorted(set(re.findall(r'data-term="(s\d+)"', t))), ["s01", "s04"])   # 88d termLive: no «Terminal» once done/gone
         self.assertIn('<span class="ovst stat-w is-idle">Aborted</span>', self._card(t, "s04"))   # abort keeps its own word, still dimmed
