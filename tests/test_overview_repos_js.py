@@ -43,7 +43,7 @@ class OverviewRepos(unittest.TestCase):
         h = cards([x, rs(2, repos=["/w/p02"], wrepos=["/w/p02"])], MAP)
         hd = head(card(h, "s01"))
         self.assertIn("<span class=ovrn>+3</span>", hd)                     # two worktrees of /w/m count once
-        self.assertRegex(hd, r'</b><span class=ovrn>\+3</span><span class="ovst ovst-')   # after the name, before the state
+        self.assertRegex(hd, r'</b><span class=ovrn>\+3</span><span class="ovst stat-w is-')   # after the name, before the state word
         self.assertRegex(hd, r'aria-label="p01 · 3 other repos · ')
         self.assertNotIn("ovrn", card(h, "s02"))
         self.assertNotIn("ovrps", card(h, "s02"))

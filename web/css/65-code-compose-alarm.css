@@ -33,7 +33,7 @@ div.bd > :is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6){max-width:90ch}   /* readable
 .bd.clamp{max-height:300px;overflow:hidden;
   -webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
 /* ★The input row sits on **the same width and grid as the conversation column** — it used to span the full screen, wider than bubbles,
-   making the eye move twice (user report). Uses the same max-width/grid as `.wrap`, with the right column left empty. */
+   making the eye move twice. Uses the same max-width/grid as `.wrap`, with the right column left empty. */
 #compose{flex:0 0 auto;position:relative;background:#0d1014;border-top:1px solid #1a1f28;
   padding:8px 0 12px}
 /* ★Must be **the same grid and max width** as .wrap for the input to align exactly with the feed column.
@@ -56,11 +56,12 @@ div.bd > :is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6){max-width:90ch}   /* readable
 #cto{font-size:11.5px;color:#8b95a7;margin-bottom:6px}
 #cto b{color:var(--nx-t1,#e6edf3);font-weight:600}
 #cto .ctono{color:#d9a}
-.reply{font-size:11.5px;color:#8b95a7;border-left:2px solid #2f4258;padding:2px 0 2px 8px;margin:0 0 5px}
+/* Quote/summary guides are a 1px hairline (an indent guide, not an accent stripe) */
+.reply{font-size:11.5px;color:#8b95a7;border-left:1px solid var(--stat-rule,#2f4258);padding:2px 0 2px 8px;margin:0 0 5px}
 .reply b{color:#8ab4ff;font-weight:600}
 .rbtn{background:none;border:0;color:#5b7ba8;cursor:pointer;font:inherit;font-size:11px;padding:0 0 0 6px}
 .hidnote{font-size:11px;color:#7e8896;margin:2px 0 8px}
-.sum{margin-top:5px;border-left:2px solid #2f4258;padding-left:9px}
+.sum{margin-top:5px;border-left:1px solid var(--stat-rule,#2f4258);padding-left:9px}
 .sl{font-size:13px;color:#dbe4f0;margin:3px 0;line-height:1.55}
 .sl::before{content:'· ';color:#5b7ba8}
 .smeta{font-size:11px;color:#7e8896;margin-top:5px}
@@ -74,7 +75,7 @@ div.bd > :is(p,ul,ol,blockquote,h1,h2,h3,h4,h5,h6){max-width:90ch}   /* readable
 .rd.ok{color:#6fb894}
 .rd.part{color:#c9a45c}
 .rd em{color:#8a7a4d;font-style:normal}
-/* ★Fixed position (bottom:16px) **covered the send button** (user report). Changed to absolute inside `#compose`
+/* ★Fixed position (bottom:16px) **covered the send button**. Changed to absolute inside `#compose`
    so it floats **right above** the input row — rises with the input when it grows to several lines (not a fixed value). */
 /* ★Alarms are **separate** from the session panel — session state is "how is it now", alarms are "what finished",
    and it replaces external messenger notifications, so it must stand out (2026-08-19). */

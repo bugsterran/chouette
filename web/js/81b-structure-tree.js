@@ -94,6 +94,7 @@ function strTreeCode(g, q){
   const notes = (g.truncated ? '<div class=strpnh>' + esc(T('First 512 KB only')) + '</div>' : '')
     + ((g.note || enc) ? '<div class=strpnh>' + esc(T(g.note || 'Not UTF-8 — shown with a guessed encoding'))
                          + (enc ? ' (' + esc(enc) + ')' : '') + '</div>' : '');
+  if(strIsTpl(q.file) && strTplv === 'prev') return notes + strTplBody(strTplGet(q.p, q.file));   // 81j; filled by strTplMount
   if(!q.fold || q.fold.file !== q.file) q.fold = { file: q.file, ranges: strFoldRanges(g.text, strFoldKind(q.file)), shut: new Set() };
   if(q.line > 0) strFoldReveal(q.fold.ranges, q.fold.shut, q.line - 1);     // a deep link never lands inside a fold
   const md1 = strIsMd(q.file);
@@ -152,12 +153,13 @@ function strTreePaintCode(body){
   const g = del ? { ok: false, gone: true } : strTreeFile(q.p, q.file, q.line);     // deleted: never fetched
   if(g && g.ok && q.find){ q.line = strSrcDeclLine(g.text, q.find) || q.line; q.find = ''; }
   const k = q.p + '\n' + q.file + '\n' + q.line + '\n' + (g ? (g.ok ? 1 : 2) : 0);
-  const k2 = strIsMd(q.file) ? strTreeMdv : '';
+  const k2 = strIsMd(q.file) ? strTreeMdv : strIsTpl(q.file) ? strTplK2(q) : '';
   if(el.dataset.k === k && el.dataset.k2 === k2) return;    // same file already shown — keep the reader's scroll
   const keep = el.dataset.k === k ? Array.prototype.map.call(el.querySelectorAll('.srmdc,.srmdp'), x => x.scrollTop) : null;
   const top = el.scrollTop;
   el.dataset.k = k; el.dataset.k2 = k2;
   el.innerHTML = strTreeCode(g, q);
+  strTplMount(el, q);
   strMdImgs(el, q);
   strFoldApply(el);
   const tr = (g && g.ok && q.line > 0) ? el.querySelector('table.srft tr[data-l="' + q.line + '"]') : null;

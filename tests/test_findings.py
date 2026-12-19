@@ -1,0 +1,170 @@
+"""Gate catch / judge «n» findings (chouette/findings.py, R2/R3): fold states, ignore, store, route guards. No live files."""
+import json
+import os
+import shutil
+import tempfile
+import unittest
+
+from tests._load import chouette
+from tests.test_routes_post import post
+
+FD = chouette("findings")
+OC = chouette("pl_outcome")
+PP = chouette("pipeline_projects")
+NOW = 2_000_000_000.0
+SID = "0123abcd-0000-4000-8000-00000000beef"
+IDS = ["cites-lines", "tests-named"]
+
+
+def row(end, gc=None, ss=None, jd=None, name="flow", sid=SID):
+    r = {"name": name, "t0": end - 100, "end": end, "ss": {t: {"s": s} for t, s in (ss or {}).items()}}
+    if gc is not None:
+        r["gc"] = gc
+    if jd is not None:
+        r["jd"] = jd
+    if sid:
+        r["sid"] = sid
+    return r
+
+
+def states(items):
+    return {(it["kind"], it["stage"], it["id"]): it["state"] for it in items}
+
+
+class Fold(unittest.TestCase):
+    def gate(self, *rows, store=None):
+        return FD.fold(list(rows), store or {}, NOW)
+
+    def r(self, end, **kw):
+        # whitelisted shape, as _rows returns it
+        d = row(end, **kw)
+        return {"name": d["name"], "t0": d["t0"], "end": end, "sid": d.get("sid", ""),
+                "ss": {t: e["s"] for t, e in d["ss"].items()}, "gc": d.get("gc"), "jd": d.get("jd") or {}}
+
+    def test_r3_gate_transitions(self):
+        fail = self.r(NOW - 400, gc={"verify": 1}, ss={"verify": "back"})
+        ok = self.r(NOW - 300, gc={}, ss={"verify": "done"})
+        fail2 = self.r(NOW - 200, gc={"verify": 2}, ss={"verify": "fail"})
+        ok2 = self.r(NOW - 100, gc={}, ss={"verify": "done"})
+        key = ("gate", "verify", "")
+        self.assertEqual(states(self.gate(fail))[key], "unresolved")              # none -> fail
+        self.assertEqual(states(self.gate(fail, ok))[key], "resolved")            # + pass
+        self.assertEqual(states(self.gate(fail, ok, fail2))[key], "recurred")     # resolved + fail
+        self.assertEqual(states(self.gate(fail, ok, fail2, ok2))[key], "resolved")   # recurred + pass
+        self.assertEqual(self.gate(ok), [])                                       # pass with no fail = no item
+        it = self.gate(fail, ok, fail2)[0]
+        self.assertEqual((it["n"], it["first"], it["last"]), (2, NOW - 400, NOW - 200))
+        self.assertEqual(it["run"], {"t0": NOW - 300, "end": NOW - 200, "sid": SID})
+        self.assertEqual(it["k"], FD.item_key("gate", "flow", "verify", ""))
+
+    def test_r3_fixed_in_run_is_resolved(self):
+        self.assertEqual(states(self.gate(self.r(NOW - 10, gc={"verify": 1}, ss={"verify": "done"}))),
+                         {("gate", "verify", ""): "resolved"})
+
+    def test_r3_row_without_gc_is_unknown(self):
+        # older ledger rows: no gate events, so a done stage does not resolve an open catch
+        fail = self.r(NOW - 400, gc={"verify": 1}, ss={"verify": "back"})
+        old = self.r(NOW - 100, ss={"verify": "done"})
+        self.assertEqual(states(self.gate(fail, old)), {("gate", "verify", ""): "unresolved"})
+
+    def test_r3_judge_events(self):
+        jd = lambda a, b: {"review": {"ids": IDS, "a": a, "b": b}}   # noqa: E731
+        ev = FD.events(self.r(NOW, jd=jd("yn", "yy")))
+        self.assertEqual(ev, [("judge", "review", "cites-lines", True), ("judge", "review", "tests-named", False)])
+        # why codes and a single pass never read as a pass
+        self.assertEqual(FD.events(self.r(NOW, jd=jd("yy", "running"))), [])
+        self.assertEqual(FD.events(self.r(NOW, jd=jd("missing", "malformed"))), [])
+        self.assertEqual(FD.events(self.r(NOW, jd=jd("yn", "running"))), [("judge", "review", "tests-named", False)])
+        n = self.r(NOW - 200, jd=jd("yn", "yn"))
+        why = self.r(NOW - 100, jd=jd("yy", "rubric"))
+        self.assertEqual(states(self.gate(n, why))[("judge", "review", "tests-named")], "unresolved")
+        y = self.r(NOW - 50, jd=jd("yy", "yy"))
+        self.assertEqual(states(self.gate(n, why, y))[("judge", "review", "tests-named")], "resolved")
+
+    def test_r3_ignore_then_later_fail_recurs(self):
+        fail = self.r(NOW - 400, gc={"verify": 1}, ss={"verify": "back"})
+        k = FD.item_key("gate", "flow", "verify", "")
+        store = {k: {"ig": NOW - 350, "req": None}}
+        it = self.gate(fail, store=store)[0]
+        self.assertEqual((it["state"], it["ig"]), ("ignored", NOW - 350))
+        fail2 = self.r(NOW - 100, gc={"verify": 1}, ss={"verify": "fail"})
+        self.assertEqual(self.gate(fail, fail2, store=store)[0]["state"], "recurred")
+        # ignored then fixed = resolved
+        ok = self.r(NOW - 100, gc={}, ss={"verify": "done"})
+        self.assertEqual(self.gate(fail, ok, store=store)[0]["state"], "resolved")
+
+    def test_window_and_other_kinds(self):
+        old = self.r(NOW - FD.FD_WIN_S - 10, gc={"verify": 1}, ss={"verify": "back"})
+        self.assertEqual(self.gate(old), [])
+        # ungated done stages give pass events only, never an item
+        self.assertEqual(self.gate(self.r(NOW, gc={}, ss={"build": "done", "review": "skip"})), [])
+
+    def test_cap_keeps_open_items(self):
+        items = [{"k": "%016x" % i, "state": "resolved", "last": NOW - i} for i in range(FD.FD_MAX + 5)]
+        items.append({"k": "f" * 16, "state": "unresolved", "last": 1.0})
+        kept, cut = FD._sorted(items)
+        self.assertTrue(cut)
+        self.assertEqual(len(kept), FD.FD_MAX)
+        self.assertEqual(kept[0]["state"], "unresolved")
+
+
+class Store(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="findings-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.proj = os.path.join(self.tmp, "proj")
+        os.makedirs(self.proj)
+        saved = [(OC, "OC_EVAL_DIR"), (FD, "_now"), (PP, "allowed_projects")]
+        for m, k in saved:
+            self.addCleanup(setattr, m, k, getattr(m, k))
+        OC.OC_EVAL_DIR = os.path.join(self.tmp, "eval")
+        FD._now = lambda: NOW
+        PP.allowed_projects = lambda: [self.proj]
+        p = OC._ledger_path(OC.repo_key(self.proj))
+        os.makedirs(os.path.dirname(p))
+        rows = [row(NOW - 300, gc={"verify": 1}, ss={"verify": "back"}),
+                row(NOW - 200, ss={"verify": "done"}, sid=""),                       # older row shape: no gc, no sid
+                row(NOW - 100, jd={"review": {"ids": IDS, "a": "ny", "b": "yy"}}, gc={}, ss={"review": "done"})]
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("not json\n" + "\n".join(json.dumps(r) for r in rows) + "\n")
+        self.gk = FD.item_key("gate", "flow", "verify", "")
+
+    def test_r3_findings_body(self):
+        code, out = FD.findings(self.proj)
+        self.assertEqual((code, out["ok"], out["cut"], out["now"]), (200, True, False, NOW))
+        self.assertEqual(states(out["items"]), {("gate", "verify", ""): "unresolved", ("judge", "review", "cites-lines"): "unresolved"})
+        for it in out["items"]:
+            self.assertEqual(set(it), {"k", "kind", "pipe", "stage", "id", "state", "n", "first", "last", "run", "ig", "req"})
+
+    def test_r2_store_round_trip(self):
+        self.assertEqual(FD.set_item({"proj": self.proj, "k": self.gk, "act": "ignore"})[0], 200)
+        path = FD._path(OC.repo_key(self.proj))
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"v": 1, "items": {self.gk: {"ig": NOW, "req": None}}})
+        self.assertEqual(states(FD.findings(self.proj)[1]["items"])[("gate", "verify", "")], "ignored")
+        code, out = FD.set_item({"proj": self.proj, "k": self.gk, "act": "req", "to": "mbox-a"})
+        self.assertEqual((code, out["req"]), (200, {"at": NOW, "to": "mbox-a"}))
+        FD.set_item({"proj": self.proj, "k": self.gk, "act": "unignore"})
+        it = [x for x in FD.findings(self.proj)[1]["items"] if x["k"] == self.gk][0]
+        self.assertEqual((it["state"], it["ig"], it["req"]), ("unresolved", 0, {"at": NOW, "to": "mbox-a"}))
+
+    def test_r2_bad_input_400(self):
+        self.assertEqual(FD.findings(os.path.join(self.tmp, "other"))[0], 400)
+        bad = [{"proj": "/nope", "k": self.gk, "act": "ignore"}, {"proj": self.proj, "k": "XYZ", "act": "ignore"},
+               {"proj": self.proj, "k": self.gk, "act": "send"}, {"proj": self.proj, "k": self.gk, "act": "req"},
+               {"proj": self.proj, "k": self.gk, "act": "req", "to": "a\nb"}, {"proj": self.proj, "k": "0" * 16, "act": "ignore"},
+               None]
+        for req in bad:
+            self.assertEqual(FD.set_item(req)[0], 400, req)
+        self.assertFalse(os.path.exists(FD._path(OC.repo_key(self.proj))))
+
+    def test_r2_post_needs_viewer_origin(self):
+        body = {"proj": self.proj, "k": self.gk, "act": "ignore"}
+        self.assertEqual(post("/api/findings/set", body)[0], 403)                          # no Origin
+        self.assertEqual(post("/api/findings/set", body, origin="http://evil.example")[0], 403)
+        self.assertFalse(os.path.exists(FD._path(OC.repo_key(self.proj))))
+
+
+if __name__ == "__main__":
+    unittest.main()

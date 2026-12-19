@@ -3,29 +3,29 @@ html[data-ui=next] .attn{margin:4px 0 8px}
 html[data-ui=next] .attn .ath{font-size:12px;color:var(--nx-t2);padding:2px 0 5px;display:flex;align-items:baseline;gap:6px}
 html[data-ui=next] .attn .ath b{color:var(--nx-t1)}
 html[data-ui=next] .attn .ath.none{color:var(--nx-t3);padding:0}
-/* Needs-your-response rows get a red bar; FYI header is muted and spaced from the group above */
+/* FYI header is muted and spaced from the group above; needs-you is the red gutter glyph + word (02-status.css), never a bar */
 html[data-ui=next] .attn .ath{flex-wrap:wrap}
 html[data-ui=next] .attn .ath.fyi{color:var(--nx-t3)}
 html[data-ui=next] .attn .atr.resp+.ath.fyi{margin-top:6px}
-html[data-ui=next] .attn .atr.resp{box-shadow:inset 3px 0 0 var(--nx-err)}
 html[data-ui=next] .attn .atz{margin-left:auto;font-size:11px;color:var(--nx-t3);cursor:pointer;text-decoration:underline dotted}
 html[data-ui=next] .attn .atz+.atz{margin-left:0}
 /* ⚠Dim below-threshold rows by colour, not opacity: .6 opacity measured 2.5-4.9:1 (under 4.5) */
 html[data-ui=next] .attn .atr.low,html[data-ui=next] .attn .atr.low *{color:var(--nx-t2)}
 html[data-ui=next] .attn .atr.low:hover,html[data-ui=next] .attn .atr.low:hover b{color:var(--nx-t1)}
-html[data-ui=next] .attn .atr{border:1px solid var(--nx-rule);border-radius:6px;background:var(--nx-panel);padding:6px 8px;margin-bottom:5px;cursor:pointer}
+/* Flat rows split by a hairline: no box, radius or panel fill (a card inside the drawer card read as a template) */
+html[data-ui=next] .attn .atr{border:0;border-bottom:1px solid var(--stat-rule,var(--nx-rule));border-radius:0;background:none;padding:5px 2px;margin:0;cursor:pointer}
 html[data-ui=next] .attn .atr:hover{background:var(--nx-hover)}
 html[data-ui=next] .attn .atr{transition:opacity .15s ease}
 html[data-ui=next] .attn .atr.gone{opacity:0;pointer-events:none}
 html[data-ui=next] .attn .at2 button.atx{padding:0 5px;border-color:transparent;background:none;color:var(--nx-t3);letter-spacing:1px}
 html[data-ui=next] .attn .at1{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:12.5px}
-html[data-ui=next] .attn .atd{flex:none;width:8px;height:8px;border-radius:50%;align-self:center;background:var(--nx-info)}
-html[data-ui=next] .attn .atd.err{background:var(--nx-err)}
-html[data-ui=next] .attn .atd.warn{background:var(--nx-warn)}
+/* Lines under the first one start past the 16px gutter + 6px gap, so actions line up with the name */
+html[data-ui=next] .attn .atr > :not(.at1){margin-left:22px}
 html[data-ui=next] .attn .at1 b{flex:none;color:var(--nx-t1);font-weight:600;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ★max-width:22% cut the branch 150→131px. ⇒ Full branch; it shrinks by wrapping (the reason text gives way first). */
 html[data-ui=next] .attn .atbr{flex:0 1 auto;min-width:0;color:var(--nx-t3);font-size:11px;overflow-wrap:anywhere}
-html[data-ui=next] .attn .atw{flex:1 1 auto;min-width:0;color:var(--nx-t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ⚠No colour here: .atw is also the stat-w state word, and this rule (same specificity, later file) would override it */
+html[data-ui=next] .attn .atw{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-ui=next] .attn .ata{flex:none;color:var(--nx-t3);font-size:11px}
 html[data-ui=next] .attn .at2{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;position:relative}
 html[data-ui=next] .attn .at2 button{font:inherit;font-size:11px;padding:1px 7px;border:1px solid var(--nx-rule);border-radius:4px;background:var(--nx-bg);color:var(--nx-t2);cursor:pointer}

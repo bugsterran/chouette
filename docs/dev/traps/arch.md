@@ -261,6 +261,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: plug-ins are found by name, not by an import list, and imported while `structure_scan` is still loading.
   - ⇒ Name helper modules anything else; a plug-in imports only modules earlier than `structure_scan`. A failing one is skipped with a warning.
   - ⚠Never name a non-plug-in file `structure_lang_<x>.py`; it is executed at import and its exts join `STRUCT_EXTS`.
+- **A template `preview` plug-in renders the body only — escaping is its job, sandboxing is not** (2026-12-19, `structure_lang_jsp`, `tpl_el`).
+  - Cause: the plug-in turns repo text + a person-typed mock into HTML; one unescaped value path is an injection into the popup's iframe.
+  - ⇒ Every EL value goes through `_esc` (html.escape) except `<c:out escapeXml="false">`; `Safe` marks only already-escaped text (fn:escapeXml, captured bodies). The envelope/CSP/`inert` stay in `tpl_html`.
+  - ⚠`structure_lang.py` handles `.jsp` before plug-ins, so registering `.jsp` must not add a `scan` (treemap stays one cell). Loops/steps/output are capped (`LOOP_MAX`, `STEPS_MAX`, `OUT_MAX`) — never iterate an unclamped `end`.
 - **C/C++ `#if` parses only the first branch** (2026-10-05, `structure_lang_c`).
   - Cause: both branches of `#if/#else` often open the same block (`{` twice, one `}`), so reading both breaks brace depth.
   - ⇒ The first branch is kept (`#if 0` / `#if false` hand it to the next), the other branches are blanked (lines kept).

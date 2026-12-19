@@ -25,7 +25,7 @@ function plNowRun(x, k){
 // Live x.sub rows only; running first, quiet ones (no log write for PLNOW_QUIET s) dimmed; at most PLNOW_AGMAX, then «+N more».
 // ⚠Metadata only: the Agent description label (rule 1); a [pl:name/stage] tag makes the row select that stage on the canvas.
 const PLNOW_AGMAX = 6, PLNOW_QUIET = 120;
-// gtip: hover text of the group; the run bar (plnagrn border) carries no label of its own, so it says which run it marks.
+// gtip: hover text of the group; the run tone (plnagrn, a faint blue background) carries no label of its own, so it says which run it marks.
 function plNowAgents(x, only, cls, gtip){
   const subs = (x.sub || []).filter(a => a && a.lab && (!only || only(a))), hot = a => a.busy || !(a.idle > PLNOW_QUIET);   // busy: pending tool call, log silent but working
   const ord = subs.filter(hot).concat(subs.filter(a => !hot(a))), shown = ord.slice(0, PLNOW_AGMAX), more = ord.length - shown.length;

@@ -1,4 +1,5 @@
-"""Sessions list: the tool-state bar shares the account band's geometry (left 0, full height, 3px)."""
+"""R5: sessions-list rows carry no left bar — neither the tool-state bar (the pulsing .s-tool .sd dot says «running»)
+nor the account band (the account is a coloured mark next to the name)."""
 import os
 import re
 import unittest
@@ -11,31 +12,20 @@ def css(name):
         return re.sub(r"/\*.*?\*/", "", fh.read(), flags=re.S)
 
 
-def decl(src, selector):
-    m = re.search(re.escape(selector) + r"\{([^}]*)\}", src)
-    assert m, selector
-    return dict(
-        (k.strip(), v.strip())
-        for k, v in (p.split(":", 1) for p in m.group(1).split(";") if ":" in p)
-    )
-
-
-class ToolBarGeometry(unittest.TestCase):
-    def test_tool_bar_matches_account_band(self):
-        src = css("60-sessions.css")
-        band = decl(src, ".acb:is(.sxw,.srecr,.atr)")
-        self.assertEqual(band["box-shadow"], "inset 3px 0 0 var(--acc)")
-        bar = decl(src, ".sxw.s-tool::before")
-        self.assertEqual(bar["left"], "0")
-        self.assertEqual(bar["top"], "0")
-        self.assertEqual(bar["bottom"], "0")
-        self.assertEqual(bar["width"], "3px")
-
-    def test_no_override_moves_the_bar(self):
+class NoRowBars(unittest.TestCase):
+    def test_r5_no_tool_bar_or_account_band_anywhere(self):
         for name in sorted(os.listdir(os.path.join(ROOT, "web", "css"))):
             if name.endswith(".css"):
-                for m in re.finditer(r"s-tool::before\{([^}]*)\}", css(name)):
-                    self.assertNotIn("left:-", m.group(1), name)
+                src = css(name)
+                self.assertNotRegex(src, r"\.sxw\.s-tool::before", name)
+                self.assertNotRegex(src, r"\.acb:is\(", name)
+                self.assertNotRegex(src, r"@keyframes bar\{", name)
+
+    def test_r5_running_dot_still_pulses(self):
+        # the signal the bar duplicated stays (reduced-motion turns it off)
+        src = css("60-sessions.css")
+        self.assertRegex(src, r"\.s-tool \.sd\{[^}]*animation:pl ")
+        self.assertRegex(src, r"prefers-reduced-motion:reduce\)\{\s*\.s-tool \.sd,")
 
 
 if __name__ == "__main__":

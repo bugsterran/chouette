@@ -398,6 +398,20 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
     }
     return out;
   };
+  // R5 (de-template): no left stripe >= 2px and no inset left shadow on the restyled cards and rows, in the dark and the light theme.
+  // Runs after each tab paint (each tab fills different parts); ⚠one issue per selector+theme, not per row (the region diff already counts rows).
+  const R5_SEL = '.ovw .ovc, #attn .atr, #alist .card, #feed .row, #todo .td, .hnrun, .plprog>i', r5Seen = new Set();
+  const r5Scan = async k => {
+    const bad = await ev(`(() => { const out = [], root = document.documentElement, was = root.getAttribute('data-theme');
+      const scan = th => { for (const sel of ${JSON.stringify(R5_SEL)}.split(', ')) for (const e of document.querySelectorAll(sel)) {
+        const cs = getComputedStyle(e), bl = cs.borderLeftStyle !== 'none' ? parseFloat(cs.borderLeftWidth) || 0 : 0;
+        const sh = /inset/.test(cs.boxShadow) && cs.boxShadow.split(/,(?![^(]*\\))/).some(p => { const n = (p.replace(/rgba?\\([^)]*\\)|#[0-9a-f]+|inset/gi, '').match(/-?\\d+(?:\\.\\d+)?px/g) || []).map(parseFloat);
+          return /inset/.test(p) && Math.abs(n[0] || 0) >= 2 && !(n[1] || 0); });
+        if (bl >= 2 || sh) { out.push(th + ' ' + sel + (bl >= 2 ? ' border-left ' + bl + 'px' : ' inset left shadow')); break; } } };
+      scan(was || 'dark'); root.setAttribute('data-theme', was === 'light' ? 'dark' : 'light'); scan(was === 'light' ? 'dark' : 'light');
+      if (was == null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', was); return out; })()`);
+    for (const b of bad) if (!r5Seen.has(b)) { r5Seen.add(b); issues.push('R5 stripe on tab ' + k + ': ' + b); }
+  };
   for (const k of keys) {
     await ev(`(() => { const b = document.querySelector('#mvw .mvb[data-mv="${k}"]'); if (!b) throw new Error('tab ${k} gone'); b.click(); return 1; })()`);
     s = await settle();
@@ -405,14 +419,18 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
     regions['tab:' + k] = norm(s.tbar + '\n' + s.feed);
     s.soft.forEach(x => soft.add(x));
     overflow(s, 'tab ' + k);
+    await r5Scan(k);
     // Overview cards (49 ovSessCard, R3/R4/R8): one shared height in [152, 320]; path and header stay one line high.
     if (k === 'ov') {
       const ov = await ev(`(() => { const c = [...document.querySelectorAll('.ovw .ovc')], h = c.map(e => e.offsetHeight);
-        return { h, path: Math.max(0, ...[...document.querySelectorAll('.ovw .ovpath')].map(e => e.offsetHeight)), s1: Math.max(0, ...[...document.querySelectorAll('.ovw .ovs1')].map(e => e.offsetHeight)) }; })()`);
+        const act = [...document.querySelectorAll('.ovw .ovc.ovc-act')].map(e => { const cs = getComputedStyle(e); return [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth]; });
+        return { h, act, path: Math.max(0, ...[...document.querySelectorAll('.ovw .ovpath')].map(e => e.offsetHeight)), s1: Math.max(0, ...[...document.querySelectorAll('.ovw .ovs1')].map(e => e.offsetHeight)) }; })()`);
       if (ov && ov.h.length && new Set(ov.h).size > 1) issues.push('overview cards differ in height: ' + [...new Set(ov.h)].join('/'));
       if (ov && ov.h.some(v => v < 152 || v > 320)) issues.push('overview card height outside 152-320: ' + ov.h[0]);
       if (ov && ov.path > 18) issues.push('overview path line wraps: ' + ov.path + 'px');
       if (ov && ov.s1 > 24) issues.push('overview header line wraps: ' + ov.s1 + 'px');
+      // R2: the working ring is the same width on all four sides (a ring, never a side stripe).
+      for (const w of (ov && ov.act) || []) if (new Set(w).size > 1) { issues.push('overview working card border sides differ: ' + w.join('/')); break; }
       // «Changes» layer (49d): closed until clicked; the card grid is the one without it (sessions run up to the side column `.ovside`
       // and share its top at >=1280, full width under 1280). The KPI-row opener `.ovcpo` is gone: the tree under the tab panel opens it.
       const cp = await ev(`(() => { const r = e => e && e.getBoundingClientRect(), g = r(document.querySelector('.ovw .ovg')), s = r(document.querySelector('.ovw .ovses'));

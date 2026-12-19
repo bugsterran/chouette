@@ -1,6 +1,5 @@
-/* Review queue (88c-review.js): #todo «Review» chip, right-side drawer #rvpop, relay preview #rvq. Tokens only (light twin via --nx-*). */
+/* Review queue (88c-review.js): #todo «Review» cell (text run, 50-layout-feed.css), right-side drawer #rvpop, relay preview #rvq. Tokens only (light twin via --nx-*). */
 html[data-ui=next] #rvpop[hidden],html[data-ui=next] #rvq[hidden],html[data-ui=next] #bdmq[hidden],#rvpop[hidden],#rvq[hidden],#bdmq[hidden]{display:none}   /* ⚠must match the display:flex rule's specificity */
-.td.rv{background:#1d2b42;border-color:#3a5a8c;color:#bcd4f5}
 html[data-ui=next] #rvpop,html[data-ui=next] #rvq,html[data-ui=next] #bdmq{position:fixed;z-index:47;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;
   padding:10px 12px;background:var(--nx-panel);color:var(--nx-t1);border:var(--pop-bd);border-radius:var(--pop-r);box-shadow:var(--pop-sh);font-size:12.5px}
 html[data-ui=next] #rvpop{top:56px;right:12px;width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 72px)}

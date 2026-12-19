@@ -1,0 +1,19 @@
+/* «Findings» rows (49f Overview Pipelines tab, 47s Harness report): hairline list from 02-status .stat-rows, state = .stat-g + .stat-w.
+   No box, capsule or side stripe on a row. A row wraps (time, age and actions drop to a second line) in the 340px column instead of cramming. */
+.fdov{margin:0 0 6px}
+.fdgrp+.fdgrp{margin-top:6px}
+.fdrepo{overflow:hidden;font-size:11.5px;font-weight:600;color:var(--nx-t2,#a8b3c4);white-space:nowrap;text-overflow:ellipsis}
+.fdr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0;padding:4px 0;font-size:12px;color:var(--nx-t2,#a8b3c4)}
+.fdr .stat-g{margin-right:-4px}
+.fdsg{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;font-weight:600;color:var(--nx-t1,#cdcedc);white-space:nowrap;text-overflow:ellipsis}
+.fdid{flex:none;color:var(--nx-t2,#a8b3c4)}
+.fdt,.fdage,.fdn,.fdrq{flex:none;color:var(--nx-t3,#8b95a5);font-variant-numeric:tabular-nums}
+.fdact{display:flex;flex:none;gap:6px;margin-left:auto}
+.fdpv{flex:1 0 100%;box-sizing:border-box;margin:4px 0 2px}
+.fdpv .archdm{max-height:160px;margin:0;overflow:auto;white-space:pre-wrap}
+.fdnote{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 0;font-size:12px;color:var(--nx-t2,#a8b3c4)}
+/* Harness report: heading + one wrapping line of the four state counts above the same rows. */
+.hnfd{margin:10px 0 4px}
+.hnfdc{display:flex;flex-wrap:wrap;gap:4px 16px;margin:4px 0;font-size:12px}
+.hnfdn{display:inline-flex;align-items:center;gap:4px}
+.hnfdn b{color:var(--nx-t1,#cdcedc);font-variant-numeric:tabular-nums}

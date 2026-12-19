@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - New mark: a baby owl in a beret on a pastel tile, used for the sidebar, the tab icon and the app icons. When the viewer loses the server the owl closes its eyes and a red dot shows.
 - File icons: every file list (diff window, work log, «Changes» layer and box, Timeline «Changes» rail, Structure source tree, branch work unit) draws the same 16px file-type glyphs in the theme palette, with technology marks from simple-icons and self-drawn shapes for the rest; folders show an open/closed shape and a tint for source, test, resources, output, docs and config folders. The letter tiles are gone.
 
+- Overview cards: state is a glyph and a coloured word instead of a left colour bar; a working card has a slowly moving blue ring on all four sides over a faint blue tint (still under reduced motion), a needs-you card that is running has a red border, and ended or unknown cards are dimmed («Ended» / «Unknown») and never counted as live.
+- Sessions drawer: each session is one row (state word, now line, subagent count, age); a click or Enter expands it to the full detail and the choice survives polls and reloads; «Work log» is a button on the row.
+- Chat keeps its bubbles; the «Room» pill is shown only where posts of several rooms are mixed (search from the room list), and left stripes are gone from chat, attention rows and alerts.
+
 ### Removed
 
 - The moon mark and its «Moon mark» setting under Settings › «Preferences» (hourly cycle or real phase).
@@ -21,6 +25,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - «Overview» right column: Pipelines, Structure and Security share one tabbed panel, each tab with a summary badge (open runs and worst verdict, stale maps, highest severity), the picked tab remembered; runs show a stage dot track, Security a severity bar per repo, Structure a map freshness bar with module and flow counts. Under it a «Changes» box is the Timeline «Changes» rail over the live sessions (same rows, counts, folding and «Collapse all», the fold state shared with the Timeline); clicking a file opens the «Changes» layer on that file, or the diff window when no session recorded it. The KPI-row «Changes» button is gone.
 - «Overview» «Changes» layer: files changed in the last 7 days and the diff of one file, opened over the cards (which keep their full width) from a file in the Overview «Changes» box, a card's «Changes» button or a «Repos» chip. Its left column lists projects → sessions (live first, then ended, as To-do task and time) → files, with session and file counts taken from the same rows the list shows; a project shows every file its sessions changed, tagged by session. Files edited then restored show as «No net change», and line comments go to the session. Each card control now does one thing: the card opens the work log, «Changes» and «Repos» open the layer, «Terminal» the terminal.
+
+- Gate and judge findings: every gate catch and judge «n» becomes an item with a state (unresolved, resolved, recurred, ignored). Overview's Pipelines tab lists the open ones per repo with «Request fix» (preview, then a mailbox message to the session that ran it) and «Ignore»; the Harness report shows all four states; the CLI session gets one suggestion line when a stage is caught.
+- Template preview in Structure «Source»: JSP (EL, JSTL core, includes inside the repo) rendered with an editable mock JSON generated from the EL paths, and plain HTML shown static; the page runs in a sandboxed frame with no scripts and no network, and scriptlets or unknown tags appear as labelled placeholders.
 
 ### Fixed
 

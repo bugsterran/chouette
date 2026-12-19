@@ -4,6 +4,7 @@ from urllib.parse import parse_qs
 
 from chouette.structure import structure, structure_src, structure_pair, _struct_src_root
 from chouette.structure_tree import structure_file, structure_img, structure_tree
+from chouette.structure_preview import preview as structure_preview
 from chouette.arch_map import files as arch_files, load as arch_load, security_report as arch_secreport, brief_html as arch_brief
 from chouette import arch_brief as AB
 
@@ -69,6 +70,15 @@ class _StructRoutes:
         except Exception as e:
             out = {"ok": False, **_exc_msg(e)}
         self._raw_json(200, out)
+
+    def _g_structure_preview(self, u):
+        # Template «Preview» (srcdoc page + mock); listing/realpath/secret guards and the plug-in lookup are inside preview().
+        q = parse_qs(u.query)
+        try:
+            code, out = structure_preview(_q1(q, "path") or None, _q1(q, "file"))
+        except Exception as e:
+            code, out = 200, {"ok": False, **_exc_msg(e)}
+        self._raw_json(code, out)
 
     def _g_structure_img(self, u):
         # Image bytes for inline Markdown images (R3/R4); same listing + realpath guards as structure_file.

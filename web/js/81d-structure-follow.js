@@ -47,10 +47,11 @@ function strSrcBtns(q){
     + '>' + esc(lab) + '</button>';
   let h = bt('nav:-1', '◀', q.nav.b.length > 0, T('Back (Alt+←)')) + bt('nav:1', '▶', q.nav.f.length > 0, T('Forward (Alt+→)'));
   if(!q.file) return h;
-  const md1 = strIsMd(q.file);
-  if(q.fold && q.fold.file === q.file && q.fold.ranges.length && !(md1 && strTreeMdv === 'prev'))
+  const md1 = strIsMd(q.file), tp1 = strIsTpl(q.file);
+  if(q.fold && q.fold.file === q.file && q.fold.ranges.length && !(md1 && strTreeMdv === 'prev') && !(tp1 && strTplv === 'prev'))
     h += bt('fold:1', T('Collapse all')) + bt('fold:0', T('Expand all'));
   if(md1) h += strMdBtns();
+  else if(tp1) h += strTplBtns();
   return h;
 }
 function strSrcBtnClick(ev){
@@ -60,6 +61,11 @@ function strSrcBtnClick(ev){
   if(a === 'nav:-1' || a === 'nav:1'){ strSrcMove(a === 'nav:1' ? 1 : -1); return; }
   if(a === 'fold:1' || a === 'fold:0'){ strFoldAll(el, a === 'fold:1'); return; }
   if(a.indexOf('md:') === 0){ strTreeMdv = a.slice(3); strPopPaint(); }
+  if(a.indexOf('tpl:') === 0){        // «Preview» always renders afresh: the file or its includes may have changed
+    strTplv = a.slice(4) === 'prev' ? 'prev' : 'src';
+    if(strTplv === 'prev' && !strTplLoad[strTplKey(q.p, q.file)]) delete strTplC[strTplKey(q.p, q.file)];
+    strPopPaint();
+  }
 }
 // Clicks inside the right pane; true = handled. ⚠A drag-selection ends in a click too — never navigate on one.
 function strSrcClick(ev){

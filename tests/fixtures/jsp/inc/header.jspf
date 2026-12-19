@@ -1,0 +1,2 @@
+<header>${site.title}</header>
+<c:if test="${not empty menu}"><nav>${menu}</nav></c:if>

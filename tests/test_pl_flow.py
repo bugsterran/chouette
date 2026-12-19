@@ -88,6 +88,11 @@ class Flow(unittest.TestCase):
         with open(os.path.join(self.marks, SID + ".runs.json"), encoding="utf-8") as f:
             return json.load(f)["runs"][N]
 
+    def gate_note(self, o, title="검증"):
+        """A gated loop-back Pre: no deny, only the one finding line (#281 R4)."""
+        self.assertNotIn("permissionDecision", o or {})
+        self.assertEqual(o, {"hookEventName": "PreToolUse", "additionalContext": H.FD_GATE % (title, N)})
+
     def to_review(self):
         self.pre("설계"), self.post("설계")
         self.pre("구현"), self.post("구현")
@@ -182,7 +187,7 @@ class Flow(unittest.TestCase):
         t = self.post("검증")
         self.assertIn("PASS → next: [pl:chouette-change/리뷰]", t)
         self.assertIn("FAIL → SendMessage the 구현 agent tagged [pl:chouette-change/구현] (round 1/2", t)
-        self.assertIsNone(self.pre("구현", tool="SendMessage"))
+        self.gate_note(self.pre("구현", tool="SendMessage"))   # 검증 has a gate: not denied, one finding line
         self.assertEqual((self.run_()["loops"], self.run_()["ret"]), ({"검증": 1}, "검증"))
         t = self.post("구현", tool="SendMessage")
         self.assertIn("PASS → next: [pl:chouette-change/검증]", t)
@@ -578,7 +583,7 @@ class Flow(unittest.TestCase):
     def test_loop_back_mid_run_keeps_run(self):
         self._with_req()
         self.pre("요구사항", tool="Bash"), self.to_review()
-        self.assertIsNone(self.pre("구현", tool="SendMessage"))   # 검증 onFail goto 구현
+        self.gate_note(self.pre("구현", tool="SendMessage"))   # 검증 onFail goto 구현; gated, so a finding line, no deny
         r = self.run_()
         self.assertEqual((r["t0"], r["cur"], r["st"]["검증"]["s"], self._past()), (1000.0, "구현", "back", []))
 
@@ -857,7 +862,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.run_()["models"], {"검증": "opus"})
         self.assertIsNotNone(self.pre("검증"))                # stage default no longer matches
         self.assertIsNone(self.pre("검증", model="opus"))
-        self.assertIsNone(self.pre("구현", tool="SendMessage"))   # SendMessage: no agent/model check
+        self.gate_note(self.pre("구현", tool="SendMessage"))   # SendMessage: no agent/model check; gated loop-back line only
 
     def _effort_pipe(self, stage_effort=None, default=None):
         st = [dict(x) for x in PIPE["stages"]]
@@ -1119,7 +1124,7 @@ class Flow(unittest.TestCase):
         self.to_review()
         t0 = self.run_()["t0"]
         self.t += H.IDLE_S + 1   # cur's onFail goto after a long gap stays in the same run
-        self.assertIsNone(self.pre("구현"))
+        self.gate_note(self.pre("구현"))   # gated loop-back: finding line, not a deny
         r = self.run_()
         self.assertEqual((r["t0"], r["cur"], r["st"]["설계"]["s"]), (t0, "구현", "done"))
 
@@ -1221,7 +1226,9 @@ class Flow(unittest.TestCase):
     def test_shell_fail_counts_round(self):
         self.stage("설계"), self.stage("구현")
         t = self.stage("검증", fail=True)["additionalContext"]
-        self.assertEqual(t, "FAIL (round 1/2) → next: [pl:chouette-change/구현] · agent chouette-implementer · gate scripts/check.sh --fast")
+        # the hand-off stays first; 검증's gate failure adds the finding line after it
+        self.assertEqual(t.split("\n"), ["FAIL (round 1/2) → next: [pl:chouette-change/구현] · agent chouette-implementer · gate scripts/check.sh --fast",
+                                         H.FD_GATE % ("검증", N)])
         r = self.run_()
         self.assertEqual((r["loops"], r["ret"], r["cur"]), ({"검증": 1}, "검증", "구현"))
         self.assertEqual([(e["f"], e["g"], e["n"]) for e in r["lb"]], [("검증", "구현", 1)])   # end() fail path

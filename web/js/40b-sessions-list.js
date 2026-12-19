@@ -125,17 +125,73 @@ function sessTreeHtml(x){
 function sessCardTip(x){
   return (x.cwd||'')+' · '+x.id+(x.model?' · '+x.model:'')+(x.pmode ? NL+T('Permission: ')+x.pmode : '');
 }
-// One session card (identity row · state row · current task · agent/command/watch tree); `tail` = extra sub-lines (40bb worktrees).
+// One session: the one-line summary (sessXRow) always; the full card (identity row · state row · current task · agent/command/watch tree)
+//   only while its key is in the expanded set (R6). `tail` = extra sub-lines (40bb worktrees), always shown: they are other sessions.
 function sessRowHtml(x, tail){
   const cls = (x.ageSec<90 && x.state !== 'gone' ? 'run' : '') + (cpFlash && cpFlash === cpKey(x) ? ' cphit' : '');   // ⚠`warm` was dropped — no CSS applies to it. `run` is used by `.sxw.run .sp`
   const at = acctTip(x), tip = esc(sessCardTip(x) + (at ? NL + at : ''));
   const st = x.state || 'unknown';
   const idl = isIdle(x, markMin()) ? ' idlelong' : '';
   const ac = acctRowCls(x);   // '' with <2 accounts
+  const s = sessXSt(x), open = sessXSet().has(cpKey(x));
   // ★`data-ssid` first — several sessions share a cwd (`:8782`), so finding by cwd goes to the first row
-  return '<div class="sxw s-'+esc(st)+' '+cls+idl+(ac ? ' '+ac : '')+'" data-ssid="'+esc(x.sid||'')+'" data-scwd="'+esc(x.cwd||'')+'" title="'+tip+'">'
-    + sessIdRow(x) + sessStateRow(x, st) + sessTaskHtml(x) + (typeof stodoLayer === 'function' ? stodoLayer(x) : '') + sessTreeHtml(x)   // to-do layer (40c; guarded: tests load 40b alone)
+  return '<div class="sxw s-'+esc(st)+' '+cls+idl+(ac ? ' '+ac : '')+' sxk-'+s.k+(open ? ' sxo' : '')+'" data-ssid="'+esc(x.sid||'')+'" data-scwd="'+esc(x.cwd||'')+'" title="'+tip+'">'
+    + sessXRow(x, s, open)
+    + (open ? sessIdRow(x) + sessStateRow(x, st) + sessTaskHtml(x) + (typeof stodoLayer === 'function' ? stodoLayer(x) : '') + sessTreeHtml(x) : '')   // to-do layer (40c; guarded: tests load 40b alone)
     + (tail || '') + '</div>';
+}
+// Expanded summary rows: keys (cpKey) in UIS chouette.sesx (JSON array); parsed once per stored string.
+const SESX_KEY = 'chouette.sesx';
+let sesxRaw = null, sesxSet = new Set();
+function sessXSet(){
+  const raw = lsGet(SESX_KEY, '');
+  if(raw === sesxRaw) return sesxSet;
+  let a = null; try{ a = JSON.parse(raw || '[]'); }catch(e){ a = null; }
+  sesxRaw = raw; sesxSet = new Set(Array.isArray(a) ? a.filter(k => typeof k === 'string') : []);
+  return sesxSet;
+}
+// Flip one key; keys with no row in SESS are dropped on write so the pref never grows (none dropped while SESS is empty or unknown).
+function sessXToggle(k){
+  const s = new Set(sessXSet()), on = !s.has(k);
+  if(on) s.add(k); else s.delete(k);
+  const live = new Set((Array.isArray(SESS) ? SESS : []).map(cpKey));
+  const out = [...s].filter(v => !live.size || live.has(v) || v === k);
+  if(out.length) lsSet(SESX_KEY, JSON.stringify(out)); else lsDel(SESX_KEY);
+  return on;
+}
+// Row state for the summary: same split as the Overview card (49 ovSessCard) — ended (done/abort/gone) and unknown are dimmed,
+//   the rest is plNowSt (48j) need / work / idle. k = row class key, g = 02-status glyph/word tone, w = word.
+const SESX_END = ['done', 'abort', 'gone'];
+function sessXSt(x){
+  if(SESX_END.indexOf(x.state) >= 0) return {k: 'end', g: 'idle', w: T(x.state === 'abort' ? 'Aborted' : 'Ended')};
+  if(!x.blocked && (!x.state || x.state === 'unknown')) return {k: 'unk', g: 'idle', w: T('Unknown', 'short')};
+  const k = plNowSt(x);
+  return {k: k, g: k, w: T(PLNOW_ST[k])};
+}
+// Subagents listed on the row, each counted once (tid, else aid; a row with neither counts by position).
+function sessXSubN(x){
+  const seen = new Set();
+  (x.sub || []).forEach((v, i) => seen.add(String((v && (v.tid || v.aid)) || '#' + i)));
+  return seen.size;
+}
+// One-line summary (R6): live dot · logo | toggle button [state glyph · project · branch · state word · now line · ×N · age] | «Work log» · terminal.
+// ⚠The toggle is its own <button> and the controls are its siblings, never nested in it. ⚠project, branch and the now line are user data: esc() only, never T().
+// ⚠Now line in its bare form (no ticking elapsed) so an unchanged poll leaves the HTML identical.
+function sessXRow(x, s, open){
+  const run = x.state === 'tool' || x.state === 'think';
+  const now = s.k === 'end' ? '' : ((typeof nowlTxt === 'function' ? nowlTxt(x, undefined, undefined, true) : '') || (run ? plStrip(x.targ || '') : ''));
+  const n = sessXSubN(x), sec = typeof x.ageSec === 'number' && x.ageSec >= 0 ? x.ageSec : null;   // unknown age = no age, never «0s»
+  const nt = n ? TV({msg: '{n} subagents', vars: {n: n}}) : '', al = [x.project || '', x.branch || '', s.w, now, nt].filter(Boolean).join(' · ');
+  return '<div class=sxr data-sxt="'+esc(cpKey(x))+'"><span class=sxl><span class=sd></span>'+aiLogo(x.plat)+'</span>'
+    + '<button type=button class=sxrb aria-expanded='+(open ? 'true' : 'false')+' aria-label="'+esc(al)+'" title="'+esc(T(open ? 'Collapse session details' : 'Expand session details'))+'">'
+    + '<i class="stat-g is-'+s.g+'" aria-hidden=true></i><span class=sxrn>'+esc(x.project || '')+'</span>'
+    + (x.branch ? '<span class=sxrbr>'+esc(x.branch)+'</span>' : '')
+    + '<span class="sxrst stat-w is-'+s.g+'">'+esc(s.w)+'</span>'
+    + (now ? '<span class=sxrnow>'+esc(now)+'</span>' : '<span class=sxrnow></span>')
+    + (n ? '<span class=sxrsub title="'+esc(nt)+'">×'+n+'</span>' : '')
+    + (sec !== null ? '<span class=sxrage>'+esc(ago(sec))+'</span>' : '') + '</button>'
+    + '<button type=button class=sxlog title="'+esc(T("Open this session's work log"))+'">'+esc(T('Work log'))+'</button>'
+    + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'sx') : '') + '</div>';
 }
 // Context-per-request / burn chip on the state row ('' without creq).
 function sessBurn(x){
@@ -446,8 +502,6 @@ function sessClick(e){
   // ★Row click → path copy was removed (2026-08-27). Once badges, branch and checkbox all became click
   //   targets, the clipboard changing on a click in empty space went against intent.
   //   If the path is needed, the diff modal header shows the full path.
-  // A click on the card's header area opens its work log (replaces the removed «Log» badge).
-  //   Skipped while text is selected, and inside the agent list / details, which have their own targets.
   // Worktree sub-line (40bb) opens that session like its own row would; before the header test (it sits inside .sxw).
   const wts = e.target.closest && e.target.closest('.swts[data-ssid]');
   if(wts){
@@ -455,10 +509,24 @@ function sessClick(e){
     if(!sel && sessOpenRow(wts.getAttribute('data-scwd'), wts.getAttribute('data-ssid'))) e.stopPropagation();
     return;
   }
-  const hd = e.target.closest && e.target.closest('.sxw > .sx, .sxw > .sx2, .sxw > .sq');
-  if(hd && !(e.target.closest('a,input,label,button,summary,details'))){   // label: pick box padding (forwards its click to the input)
-    const sel = window.getSelection && String(window.getSelection());
-    if(!sel && sessOpenRow(hd.closest('.sxw').getAttribute('data-scwd'), hd.closest('.sxw').getAttribute('data-ssid'))) e.stopPropagation();
+  // R7: the work log opens from the row's «Work log» button only; the card's header lines no longer open it.
+  const lg = e.target.closest && e.target.closest('.sxr .sxlog');
+  if(lg){
+    e.stopPropagation();
+    const w = lg.closest('.sxw');
+    if(w) sessOpenRow(w.getAttribute('data-scwd'), w.getAttribute('data-ssid'));
+    return;
+  }
+  // R6: a click on the summary row (its toggle button or the lead cell) expands or collapses that card in place.
+  //   ⚠Other controls (terminal is taken by 88d's capture listener) never toggle; a mouse click with text selected does not either.
+  const sr = e.target.closest && e.target.closest('.sxr[data-sxt]');
+  if(sr && !e.target.closest('a,input,select,textarea,label,[data-term],button:not(.sxrb)')){
+    const sel = e.detail > 0 && window.getSelection && String(window.getSelection());   // keyboard-activated click: detail 0
+    if(sel) return;
+    e.stopPropagation();
+    sessXToggle(sr.getAttribute('data-sxt'));
+    // ⚠The click is under the mouse: lift the hover hold so the toggle paints now.
+    sessHover = false; sessDirty = false; buildSessions();
   }
 }
 // Open one session's work log; true when something was opened.

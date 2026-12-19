@@ -19,6 +19,8 @@ const CKIND = { wait:'Awaiting input', ask:'Awaiting answer', abort:'Aborted', d
                 flimit:'Stopped by limit', fcut:'Cut by external cause', fcheck:'Cause needs a look', fwreck:'Half-edited files' };
 // Shown name of a card kind ('' = unknown kind); 'Aborted' alone is a different Korean word, hence the context.
 const ckName = k => CKIND[k] ? T(CKIND[k], k === 'abort' ? 'state' : null) : '';   // ★a name collided with the existing KIND and killed JS (2026-08-19)
+// Card kind -> status state (02-status.css gutter glyph + word colour); unknown/custom kinds read as info, never as ok.
+const ckStat = k => ({ask:'need', wait:'need', blocked:'need', abort:'fail', fail:'fail', flimit:'fail', fwreck:'fail', fcheck:'fail', ctx:'warn', fcut:'warn', done:'ok', agent:'ok', bgdone:'ok'})[k] || 'info';
 function ckey(c){ return c.at+'|'+c.kind+'|'+c.project; }
 function isoHM(iso){ return (iso||'').slice(11,16); }   // ⚠string slice of the stored ISO; not hhmm() (05-i18n.js), which converts epoch/Date
 // ★Unread = newer than the watermark **and not individually read**. Why both are kept is in the server comment
@@ -141,9 +143,9 @@ function alarmTermClick(e){
 const ALIST_EL = document.getElementById('alist');
 if(ALIST_EL) ALIST_EL.addEventListener('click', alarmTermClick);
 function cardHTML(c, cls, noHint, term){
-  const tip = faTip(c) || (term && alarmTermSid(c) ? T('Click to open its terminal') : '');
+  const tip = faTip(c) || (term && alarmTermSid(c) ? T('Click to open its terminal') : ''), st = ckStat(c.kind);
   return '<div class="card '+(cls||'')+' k-'+esc(c.kind||'note')+'" data-ck="'+esc(ckey(c))+'"'+(tip?' title="'+esc(tip)+'"':'')+'>'
-    + '<div class=crow1><b>'+esc(ckName(c.kind)||c.title||T('Alerts'))   /* ⚠title is session-written data: never through T() */+'</b>'
+    + '<div class=crow1><i class="stat-g is-'+st+'" aria-hidden=true></i><b class="stat-w is-'+st+'">'+esc(ckName(c.kind)||c.title||T('Alerts'))   /* ⚠title is session-written data: never through T() */+'</b>'
     + (c.project?'<span class=cproj>'+esc(c.project)+'</span>':'')
     + '<span class=ctime>'+esc(isoHM(c.at))+'</span>'
     + (!noHint && (cls||'').indexOf('new') >= 0 && !FA_ACTS[c.kind] ? '<span class=chint>'+esc(T('click = mark read'))+'</span>' : '')
@@ -162,9 +164,9 @@ function groupHTML(g, i){
   const ttl = g.kind === 'agent' ? T('{n} subagents done').replace('{n}', d)
             : g.kind === 'bgdone' ? T('{n} background jobs done').replace('{n}', d)
             : (ckName(g.kind) || c.title || T('Alerts')) + ' ×' + n;
-  const tip = faTip(c) || (alarmTermSid(c) ? T('Click to open its terminal') : '');
+  const tip = faTip(c) || (alarmTermSid(c) ? T('Click to open its terminal') : ''), st = ckStat(g.kind);
   return '<div class="card '+(nw?'new':'')+' k-'+esc(g.kind||'note')+'" data-ck="'+esc(ckey(c))+'" data-gi="'+i+'"'+(tip?' title="'+esc(tip)+'"':'')+'>'
-    + '<div class=crow1><b>'+esc(ttl)+'</b>'
+    + '<div class=crow1><i class="stat-g is-'+st+'" aria-hidden=true></i><b class="stat-w is-'+st+'">'+esc(ttl)+'</b>'
     + (c.project?'<span class=cproj>'+esc(c.project)+'</span>':'')
     + '<span class=ctime>'+esc(isoHM(g.items[n-1].at)+'–'+isoHM(c.at))+'</span>'
     + '</div>'

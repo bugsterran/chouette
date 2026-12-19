@@ -21,7 +21,7 @@ function ovHot(a){ return !!a && (a.busy || !(a.idle > PLNOW_QUIET)); }
 // -> {n, work, need, idle, subs}; state per 48j plNowSt (same as the «Working now» row and rail dot).
 function ovCounts(live){
   const c = { n: live.length, work: 0, need: 0, idle: 0, subs: 0 };
-  live.forEach(x => { c[plNowSt(x)]++; c.subs += (x.sub || []).filter(ovHot).length; });
+  live.forEach(x => { if(ovUnk(x)){ c.n--; return; } c[plNowSt(x)]++; c.subs += (x.sub || []).filter(ovHot).length; });   // R3: an unknown state is never counted as live
   return c;
 }
 // KPI strip; loaded = false before the first /api/state: unknown reads «…», never 0.
@@ -78,27 +78,44 @@ function ovRunLine(x, r, k){
   const one = Object.assign({}, x, { plrun: [Object.assign({}, r, { end: 0 })] });
   return '<span class=ovs3>' + ovTrack(x, r, ovRunStages(x, r)) + plNowRun(one, k) + '</span>';
 }
-// One session card: head (button: logo · project · +N repos · state dot · account · state · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line) then its subagents.
-// ⚠The path line, «Changes», the repo chips and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
+// R3 card kind beyond plNowSt: an ended row (done/abort/gone) or one whose state is unknown is never drawn as live (dimmed card).
+// R2 «active turn» = plNowSt work, or a blocked/needs-you row whose turn is still running (tool, think…): that card carries the blue ring.
+const OV_END_ST = ['done', 'abort', 'gone'], OV_ACT_ST = ['tool', 'think', 'run', 'sent', 'stopping'], OV_END_MAX = 6;
+function ovEndOf(x){ return !!x && OV_END_ST.indexOf(x.state) >= 0; }
+function ovUnk(x){ return !!x && !x.blocked && (!x.state || x.state === 'unknown'); }
+// Ended rows shown under the live cards: deduped by key, never a live key, most recent first (unknown age last), at most OV_END_MAX.
+function ovEnded(ss, live){
+  const seen = new Set((live || []).map(ovKey)), out = [];
+  (ss || []).forEach(x => { if(ovEndOf(x) && !seen.has(ovKey(x))){ seen.add(ovKey(x)); out.push(x); } });
+  const age = x => typeof x.ageSec === 'number' && x.ageSec >= 0 ? x.ageSec : Infinity;
+  return out.sort((a, b) => age(a) - age(b));
+}
+// One session card: head (button: glyph · logo · project · +N repos · account · state word · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line) then its subagents.
+// State = 02-status glyph (.stat-g) + coloured word (.stat-w); no side stripe (R5). ⚠The path line, «Changes», the repo chips and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
 // ⚠.ovhd has tabindex=-1: cursor:pointer alone would make 98-a11y mark it role=button around the real button.
 // ⚠project, cwd, branch and model are user data: esc() only, never T().
 function ovSessCard(x){
-  const k = plNowSt(x), st = T(PLNOW_ST[k]), cwd = x.cwd || '', fn = ovFilesN(x), ftx = fn ? ovFilesTxt(fn) : '', br = ovBranch(x), r = ovOpenRun(x);
+  const end = ovEndOf(x), unk = !end && ovUnk(x), dim = end || unk, k = dim ? 'idle' : plNowSt(x);
+  const st = end ? T(x.state === 'abort' ? 'Aborted' : 'Ended') : unk ? T('Unknown', 'short') : T(PLNOW_ST[k]);   // abort keeps its own word (20 LBL): the process may still hold its tab
+  const act = !dim && (k === 'work' || OV_ACT_ST.indexOf(x.state) >= 0);
+  const cwd = x.cwd || '', fn = ovFilesN(x), ftx = fn ? ovFilesTxt(fn) : '', br = ovBranch(x), r = dim ? null : ovOpenRun(x);
   const it = { cwd, plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (as 48j)
   const nm = tlSessNmB({ sess: true, cwd, plat: x.plat || '', proj: x.project || '', items: [it], wtKid: 0 }, it, 0, 0, true);
   const rg = ovRepoGroups(x), rn = rg.length ? TV({msg: '{n} other repos', vars: {n: rg.length}}) : '';
-  const nl = nowlHtml(x), al = [x.project || '', rn, st, ftx, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
+  const nl = dim ? '' : nowlHtml(x), al = [x.project || '', rn, st, ftx, dim ? '' : plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
   const strip = sessStrip(x), ac = typeof acctRowCls === 'function' ? acctRowCls(x) : '', at = ' data-ovcwd="' + esc(cwd) + '" data-ovsid="' + esc(x.sid || '') + '"';
   const on = !!x.sid && typeof OVCP === 'object' && OVCP.sid === x.sid;   // the session the «Changes» opener and layer show
-  return '<div class="ovc' + (ac ? ' ' + ac : '') + ' ovc-' + k + (on ? ' ovsel' : '') + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
+  const kc = end ? ' ovc-end ovc-dim' : unk ? ' ovc-unk ovc-dim' : ' ovc-' + k + (act ? ' ovc-act' : '');
+  return '<div class="ovc' + (ac ? ' ' + ac : '') + kc + (on ? ' ovsel' : '') + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
     + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
-    + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac') + '<span class="ovst ovst-' + k + '"><i class="plnld plnld-' + k + '"></i>' + esc(st) + '</span>'
+    + '<span class=ovs1><i class="stat-g is-' + k + '" aria-hidden=true></i>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac')
+    + '<span class="ovst stat-w is-' + k + '">' + esc(st) + '</span>'
     + (ftx ? '<span class=ovfn title="' + esc(T('Files this session edited in the last 7 days')) + '">' + esc(ftx) + '</span>' : '')
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
     + (br && cwd ? '<button type=button class=ovdf data-ovchg' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // the only card control that opens the «Changes» layer
-    + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid); red fill on needs-you cards (63)
+    + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid or once ended); red on needs-you cards (63)
     + ovRepoLine(rg)
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
     + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
@@ -203,11 +220,16 @@ function ovTodoHtml(x){
 function ovSubsHtml(x){
   return '<div class=ovsa>' + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + (typeof plNowBgs === 'function' ? plNowBgs(x) : '') + '</div>';
 }
+// R3: ended cards (dimmed, «Ended») follow the live ones; the cap drops the oldest ended rows and says so, never a live card.
 function ovSessHtml(live, loaded){
+  const ended = ovEnded(typeof SESS !== 'undefined' ? SESS : [], live), endTop = ended.slice(0, OV_END_MAX), more = ended.length - endTop.length;
   const body = !loaded && !live.length ? '<div class=ove>' + esc(T('Loading…')) + '</div>'
-    : !live.length ? '<div class=ove>' + esc(T('No live sessions')) + '</div>'
-    : '<div class=ovsl>' + live.map(ovSessCard).join('') + '</div>';
-  return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + (live.length ? ' <small>' + live.length + '</small>' : '') + '</h3>' + body + '</section>';
+    : !live.length && !endTop.length ? '<div class=ove>' + esc(T('No live sessions')) + '</div>'
+    : (live.length ? '' : '<div class=ove>' + esc(T('No live sessions')) + '</div>')
+      + '<div class=ovsl>' + live.map(ovSessCard).join('') + endTop.map(ovSessCard).join('') + '</div>'
+      + (more > 0 ? '<div class=ove>' + esc(TV({msg: '+{n} more', vars: {n: more}})) + '</div>' : '');
+  const nLive = live.filter(x => !ovUnk(x)).length;   // same count as the KPI strip: an unknown state is not live
+  return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + (nLive ? ' <small>' + nLive + '</small>' : '') + '</h3>' + body + '</section>';
 }
 // Whole tab body: KPI row, sessions + side column (49b tabbed panel, then the 49e «Changes» box), then the «Changes» layer host.
 // The layer opens from a card's «Changes» button or a «Repos» chip (no KPI-row opener).
@@ -267,8 +289,8 @@ function ovPaint(){
   if(typeof ovcpSync === 'function') ovcpSync(ovLive(SESS));   // R2: auto-pick before the build, so the selected card is marked in this paint
   morphHtml(box, ovHtml());   // ⚠not setHtml: replacing innerHTML every 2.5 s poll dropped focus to <body> and hid open tooltips
   if(!OV.wired){ OV.wired = true; box.addEventListener('click', ovClick); box.addEventListener('keydown', ovTabKey); ovFitWire(box); }   // one delegated listener each, attached once (keydown: 49b tab arrows)
-  const n = ovLive(SESS).length;
-  if(OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed (never per poll or tick otherwise)
+  const lv = ovLive(SESS), n = lv.length + Math.min(OV_END_MAX, ovEnded(SESS, lv).length);
+  if(OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed, ended cards included (never per poll or tick otherwise)
   ovTick(box);
   if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget (open layer only), then refill the kept (or recreated) host
   if(typeof ovgTick === 'function') ovgTick();   // 49e: next rail fetch (77 queue, one in flight)
@@ -279,7 +301,8 @@ function ovTick(box){
   box = box || document.getElementById('feed');
   if(!box || !box.querySelectorAll) return;
   const by = {}, now = Date.now() / 1000;
-  ovLive(SESS).forEach(x => { by[ovKey(x)] = x; });
+  const lv = ovLive(SESS);
+  lv.concat(ovEnded(SESS, lv)).forEach(x => { by[ovKey(x)] = x; });   // ended cards keep their age slot
   box.querySelectorAll('.ovw .plnow[data-nlk]').forEach(s => {
     const c = s.closest('[data-ovs]'), x = c && by[c.getAttribute('data-ovs')], d = x && nowlData(x, s.getAttribute('data-nla') || '', now);
     if(!d) return;   // row gone since the build: keep the bare line, never a guessed age

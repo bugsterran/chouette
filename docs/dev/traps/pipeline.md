@@ -635,15 +635,21 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Judge tokens fall outside «Stage cost»: `_stage_tokens` counts `[pl:]`-tagged agents only.
 - ⚠`hooks/pl_mark.py` `nudge` lets an Agent/Task pass only on a whole `TAG`/`JUDGE_TAG` match or `[pl:-]`, never a prefix: pl_flow treats a misshapen tag (`[pl-judge:x/y]`, `[pl:x]`) as untagged and leaves the deny to pl_mark, so a prefix check let it through both. The patterns are pinned equal to pl_flow's (`tests/test_pl_mark_hook.py`).
 
+## Finding lines never read as a deny (`hooks/pl_flow.py` `_gate_catch` · `_judge_fd` · `_fd_emit` · `r["gc"]`/`r["fn"]`)
+- Cause: `_flow` returned `bool(out)` on Pre, and every Pre output used to be a deny; a gate-catch note on the loop-back Pre would make `_main` skip `_none_clear`/`_commit_close` as if the call were refused.
+- ⇒ `denied` is taken before `_fd_emit` merges the line; a note is sent once per item per run (`r["fn"]` keys `g|<title>` · `j|<title>|<id>`); the ledger row always carries `gc` (`{}` = no gate failed) and `sid`.
+- ⚠Only a stage with a `gate` counts; an ungated review loop-back is not a gate catch. A background judge pass is still running at its Post, so it gets no line (the ledger `jd` at run end still files it). pi is not in `EMIT`: counted, nothing printed.
+- ⚠Lines name stage, pipeline and rubric ids only — never tool input or report text. Test `tests/test_pl_flow_findings.py`.
+
 ## Harness: viewer-wide blocks never sit in a project's report (47b `hnGlobal` · 47d `hnRuntime` · 47f `hnSelfcheck`)
 - Cause: `runtime` and `selfcheck` from `/api/harness` describe the viewer itself (`harness_plat.py` reads `arch_verify.ARCH_DIR` / `CODE_DIR`), yet were drawn inside each project's «What the gates caught» box as `.hnrun` cards, so switching project looked like nothing changed.
 - ⇒ `hnGlobal` draws both under a labelled «Chouette viewer (all projects)» section after the project's blocks; runtime items are plain `.hnrti` rows. The self-check's per-project real-run counts (47f `hnSkReal`) stay inside `.hnrep`; «Hook overhead» (the one all-projects cost figure) carries «(all projects)».
 - ⚠Never put Chouette-global data inside `.hnrep` (or any per-project block) without a global label, and never reuse `.hnrun` for it. Test `tests/test_harness_global_js.py`.
 
-## Harness summary tiles are filters: pressed fill vs tile colour, one «again» set (47b `hnTiles` · `HN_AGAIN` · `HN_TILE` · 41b `.hnrepn.on`)
-- Cause: the tile's coloured top border comes from `.hnrepn-again` etc.; a pressed rule that sets `border-color` has two classes and beats it, so the colour vanished once pressed.
-- ⇒ `.hnrepn.on` sets only `background` + `box-shadow`. `HN_AGAIN` (broke/refixed/reverted, mirrors `harness_trail.py` `again` + `reverted`) is the one source for the tile count, the `HN.tile` filter and the red `.hnrun.hnng` card border.
-- ⚠Never set `border*` in `.hnrepn.on`, and never re-list those states elsewhere: the tile count and the cards drift apart. Tests `test_harness_js.py` `test_again_cards_red` · `test_tiles_are_toggle_buttons`.
+## Harness summary counts are filters: one «again» set, verdict by word (47b `hnTiles` · `HN_AGAIN` · `HN_TILE` · `HN_TRS` · 41b `.hnrepn.on`)
+- Cause: the counts were tiles with a coloured top border and the cards had a red side stripe; a pressed rule with `border-color` beat the tile colour, and the stripe was the only «broke» signal.
+- ⇒ The counts are one sentence of buttons; `.hnrepn.on` = underline only (no border, fill or box-shadow). `HN_AGAIN` (broke/refixed/reverted, mirrors `harness_trail.py` `again` + `reverted`) is the one source for the count, the `HN.tile` filter and the `.hnng` row class; the row's verdict colour comes from the `.stat-w.is-*` tone in `HN_TRS`, not a stripe.
+- ⚠Never re-list those states elsewhere (the count and the rows drift apart), and never bring back `.hnrun.hnng`/`.hnrepn-*` border colours: R5 scans for them. Tests `test_harness_js.py` `test_again_cards_red` · `test_tiles_are_toggle_buttons` · `test_detemplate_r4_css.py`.
 - ⚠`HN.tile` and `HN.cp` are never both set (each click clears the other; `hnGo` clears both), else the list can be empty with no pressed control to undo it.
 
 - **A retry with [pl-model:] made earlier passes show a false «≠»** (48d `plModelMis`, 48b `plPrLt` `xo` · `plPass` `past`).

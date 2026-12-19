@@ -25,6 +25,7 @@ from chouette.sessions import sessions_snapshot
 from chouette.arch_track import ARCH_PL, seen_runs as arch_seen_runs
 from chouette.pipeline_projects import browse_dirs as pipeline_dirs, recent_dirs as pipeline_recent_dirs
 from chouette.pl_eval_view import pl_eval as pipeline_eval
+from chouette.findings import findings as pipeline_findings
 from chouette.harness_plat import harness_evidence_only, harness_plat, harness_plat_file
 from chouette.harness_cost import cost as harness_cost
 from chouette.verdict_guide import load as verdict_guide
@@ -227,6 +228,14 @@ class _GetRoutes(_StructRoutes, _GitRoutes, _UsageRoutes):
         try:
             q = parse_qs(u.query)
             code, out = pipeline_eval(_q1(q, "proj"), _q1(q, "name"))
+        except Exception as e:
+            code, out = 500, {"ok": False, **_exc_msg(e)}
+        self._raw_json(code, out)
+
+    def _g_findings(self, u):
+        # Gate catches / judge «n» items of one repo with their state — titles, rubric ids, times and sid only
+        try:
+            code, out = pipeline_findings(_q1(parse_qs(u.query), "proj"))
         except Exception as e:
             code, out = 500, {"ok": False, **_exc_msg(e)}
         self._raw_json(code, out)
@@ -484,13 +493,13 @@ class _GetRoutes(_StructRoutes, _GitRoutes, _UsageRoutes):
         "/api/otel": _UsageRoutes._g_otel, "/api/agent/work": _g_agent_work, "/api/live": _UsageRoutes._g_live,
         "/api/quota/burn": _UsageRoutes._g_quota_burn, "/api/structure/src": _StructRoutes._g_structure_src,
         "/api/structure/pair": _StructRoutes._g_structure_pair, "/api/structure": _StructRoutes._g_structure,
-        "/api/structure/tree": _StructRoutes._g_structure_tree,
+        "/api/structure/tree": _StructRoutes._g_structure_tree, "/api/structure/preview": _StructRoutes._g_structure_preview,
         "/api/structure/file": _StructRoutes._g_structure_file, "/api/structure/img": _StructRoutes._g_structure_img, "/api/arch": _StructRoutes._g_arch, "/api/arch/files": _StructRoutes._g_arch_files, "/api/arch/secreport": _StructRoutes._g_arch_secreport, "/api/arch/brief": _StructRoutes._g_arch_brief, "/api/wkuse": _UsageRoutes._g_wkuse,
         "/api/retro": _g_retro, "/api/review": _g_review, "/api/history": _g_history, "/api/history/units": _g_history_units,
         "/api/sessions/recent": _g_sessions_recent, "/api/prefs": _g_prefs, "/api/ui-prefs.js": _g_ui_prefs, "/api/ui-prefs": _g_ui_prefs,
         "/api/session/context": _g_session_context,
         "/api/tools": _g_tools, "/api/tools/file": _g_tools_file, "/api/mcp-conn": _g_mcp_conn,
-        "/api/pipelines": _g_pipelines, "/api/pipelines/projects/dirs": _g_pipeline_dirs, "/api/pipelines/eval": _g_pipeline_eval, "/api/harness": _g_harness, "/api/harness/file": _g_harness_file, "/api/harness/evidence": _g_harness_evidence, "/api/verdict-guide": _g_verdict_guide, "/api/diag": _g_diag, "/api/sec-tools": _g_sec_tools, "/api/hooks/connect": _g_hooks_connect,
+        "/api/pipelines": _g_pipelines, "/api/pipelines/projects/dirs": _g_pipeline_dirs, "/api/pipelines/eval": _g_pipeline_eval, "/api/findings": _g_findings, "/api/harness": _g_harness, "/api/harness/file": _g_harness_file, "/api/harness/evidence": _g_harness_evidence, "/api/verdict-guide": _g_verdict_guide, "/api/diag": _g_diag, "/api/sec-tools": _g_sec_tools, "/api/hooks/connect": _g_hooks_connect,
         "/api/agents/timeline": _g_timeline, "/api/failures": _g_failures, "/api/wreckage": _g_failures,
         "/api/session/work": _g_session_work, "/api/ext/work": _g_ext_work, "/api/git/file": _GitRoutes._g_git_file, "/api/git/diff": _GitRoutes._g_git_diff,
         "/api/todo": _g_todo, "/api/cards": _g_cards, "/api/messages": _g_messages, "/api/state": _g_state, "/api/v1/state": _g_state_v1, "/api/hookstate": _g_hookstate,

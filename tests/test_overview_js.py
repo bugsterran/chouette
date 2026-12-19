@@ -133,10 +133,10 @@ class Overview(unittest.TestCase):
         rows.append(sess(0))                                     # same sid twice: counted once
         rows.append(sess(99, cwd="/w/p01", project="p01"))       # second session in the same folder + platform: still its own card
         h = html(js(rows))
-        cards = re.findall(r'class="ovc[^"]*" data-ovs="sid:(s\d+)"', h)
-        self.assertEqual(cards, ["s%02d" % i for i in range(15)] + ["s99"])   # server order, no cap
-        self.assertNotIn("s90", cards)
-        self.assertNotIn("s91", cards)
+        live = re.findall(r'class="ovc(?![^"]*ovc-dim)[^"]*" data-ovs="sid:(s\d+)"', h)
+        self.assertEqual(live, ["s%02d" % i for i in range(15)] + ["s99"])    # server order, no cap
+        ended = re.findall(r'class="ovc[^"]*ovc-end ovc-dim[^"]*" data-ovs="sid:(s\d+)"', h)
+        self.assertEqual(ended, ["s90", "s91"])                                # R3: ended rows follow as dimmed cards, never among the live ones
 
     def test_r3_card_has_logo_model_effort_ctx_age_state(self):
         x = sess(1, plat="cx", model="gpt-5", rsn={"effort": "high", "think": True, "min": 42}, ctx=50000, win=200000, ageSec=150)
@@ -316,23 +316,108 @@ class Overview(unittest.TestCase):
         for keep in (".ovago{", ".ovunk{"):                                                         # ovSecRow / ovMapRow use them
             self.assertIn(keep, css)
 
-    # Side cards R2: needs-you state is red ────────────────────────────────────
-    def test_ovcard_r2_need_red_not_amber(self):
+    # R1/R2: state = 02-status glyph + coloured word in the card head; needs-you red ──────
+    def _card(self, h, sid):
+        return re.search(r'<div class="ovc[^"]*" data-ovs="sid:' + sid + r'">.*?</button>', h, re.S).group(0)
+
+    def test_r1_card_head_glyph_and_word(self):
+        rows = [sess(1, state="ask"), sess(2, state="wait", blocked=True), sess(3, state="tool"), sess(4, state="wait"), sess(5, state="think", blocked=True)]
+        h = html(js(rows))
+        want = {"s01": "need", "s02": "need", "s03": "work", "s04": "idle", "s05": "need"}
+        for sid, k in want.items():
+            c = self._card(h, sid)
+            self.assertIn('<span class=ovs1><i class="stat-g is-' + k + '" aria-hidden=true></i><b>', c, sid)   # leading glyph
+            self.assertIn('<span class="ovst stat-w is-' + k + '">', c, sid)
+            self.assertNotIn("plnld", c, sid)                                         # one state signal, no second dot
         css = _css()
-        for sel in (r"\.ovkp-need b", r"\.ovc\.ovc-need", r"\.ovst-need", r"\.ovw \.plnld-need"):
+        for sel in (r"\.ovkp-need b", r"\.ovw \.plnld-need"):
             body = re.search(r"(?:^|\})" + sel + r"\{([^}]*)\}", css, re.M).group(1)
             self.assertIn("--nx-err", body, sel)
-            self.assertNotIn("--nx-warn", body, sel)
         self.assertNotRegex(css, r"(?:^|\})\.plnld-need\{")                                         # dot scoped to .ovw: Pipelines list stays amber
+        self.assertRegex(css, r"(?m)^html\[data-ui=next\] \.ovw \.ovs1 \.tlsi\{display:none\}")
 
-    def test_ovcard_work_bar_blue_idle_none(self):
-        # Working cards carry the needs-you left bar in the «Working» blue; idle cards have no bar.
+    def test_r1_card_box_kept_no_state_stripe(self):
+        # R1: cards keep the shared height and box; R5: no side stripe or inset bar for any state (the glyph + word carry it).
         css = _css()
-        body = re.search(r"(?:^|\})\.ovc\.ovc-work\{([^}]*)\}", css, re.M).group(1)
-        self.assertIn("inset 3px 0 0 var(--nx-info", body)
-        self.assertNotRegex(css, r"\.ovc\.ovc-idle\{")
-        h = html(js([sess(1, state="tool")]))
-        self.assertIn("ovc-work", h)
+        card = re.search(r"(?m)^\.ovc\{([^}]*)\}", css).group(1)
+        for p in ("height:var(--ovch)", "border:1px solid", "border-radius:6px"):
+            self.assertIn(p, card)
+        self.assertNotRegex(css, r"inset\s+[2-9]\d*px\s+0\s+0")
+        self.assertNotRegex(css, r"border-left(-width)?:\s*[2-9]")
+        self.assertNotRegex(css, r"\.ovc\.ovc-(work|idle)\{")
+
+    def test_r1_user_data_escaped(self):
+        # R1: branch, project and path are user data: esc() in text and attributes, never raw markup.
+        h = html(js([sess(1, branch="x<b>y", project="p<b>", cwd="/w/<b>\"q")]))
+        self.assertNotIn("<b>y", h)
+        self.assertNotIn(">p<b><", h)
+        self.assertIn("⎇ x&lt;b>y", h)
+        self.assertNotIn('"/w/<b>"q"', h)
+        self.assertIn('data-ovcwd="/w/&lt;b>&quot;q"', h)
+
+    # R2: a working card = blue ring around the whole border + whole-card tint ──────
+    def test_r2_act_class_only_on_running_turns(self):
+        rows = [sess(1, state="tool"), sess(2, state="think"), sess(3, state="wait"), sess(4, state="ask"), sess(5, state="tool", blocked=True),
+                sess(6, state="wait", sub=[{"aid": "a", "busy": 1, "lab": "x"}]), sess(7, state="done"), sess(8, state="unknown")]
+        h = html(js(rows))
+        act = lambda sid: "ovc-act" in re.search(r'class="(ovc[^"]*)" data-ovs="sid:' + sid + '"', h).group(1)
+        self.assertEqual([act("s%02d" % i) for i in range(1, 9)], [True, True, False, False, True, True, False, False])
+        self.assertRegex(h, r'class="ovc ovc-need ovc-act" data-ovs="sid:s05"')     # needs-you with a running turn: both classes (red border wins)
+
+    def test_r2_ring_css(self):
+        css = _css()
+        ring = re.search(r"(?m)^html\[data-ui=next\] \.ovw \.ovc\.ovc-act\{([^}]*)\}", css).group(1)
+        self.assertIn("border:1.5px solid transparent", ring)                       # one width on all four sides (no stripe)
+        self.assertNotRegex(ring, r"border-(left|right|top|bottom)")
+        for tok in ("var(--stat-work-bg) padding-box", "var(--stat-work-edge)", "var(--stat-work-dim)", ") border-box", "animation:ovring"):
+            self.assertIn(tok, ring)
+        kf = re.search(r"@keyframes ovring\{(.*?)\}\}", css, re.S).group(1)
+        self.assertEqual(set(re.findall(r"([a-z-]+):", kf)), {"background-position"})   # only background-position animates
+        need = re.search(r"(?m)^html\[data-ui=next\] \.ovw \.ovc\.ovc-need\.ovc-act\{([^}]*)\}", css).group(1)
+        self.assertIn("border:1.5px solid var(--stat-need)", need)
+        self.assertIn("animation:none", need)
+        rm = re.search(r"@media \(prefers-reduced-motion:reduce\)\{html\[data-ui=next\] \.ovw \.ovc\.ovc-act\{([^}]*)\}\}", css).group(1)
+        self.assertIn("animation:none", rm)
+        self.assertIn("border:1.5px solid var(--stat-work-edge)", rm)
+        self.assertEqual(len(re.findall(r"animation:ov", css)), 1)                  # only working cards animate
+
+    # R3: ended / unknown never read as live ─────────────────────────────────
+    def test_r3_ended_card_dimmed_capped(self):
+        rows = [sess(1)] + [sess(10 + i, state="done", ageSec=100 + i) for i in range(8)] + [sess(30, state="gone", ageSec=1), sess(10, state="done")]
+        h = html(js(rows))
+        ended = re.findall(r'class="ovc ovc-end ovc-dim" data-ovs="sid:(s\d+)"', h)
+        self.assertEqual(ended, ["s30", "s10", "s11", "s12", "s13", "s14"])        # most recent first, deduped, capped at OV_END_MAX
+        self.assertIn(">+3 more<", h)                                                # the cap says it truncated
+        c = self._card(h, "s30")
+        self.assertIn('<span class="ovst stat-w is-idle">Ended</span>', c)
+        k = re.search(r"<div class=ovk role=status>(.*?)</div>", h).group(1)
+        self.assertIn("<b>1</b> Live sessions", k)                                  # ended rows are never counted live
+        self.assertIn("<h3 class=ovh>Live sessions <small>1</small></h3>", h)       # the section count agrees with the strip
+        t = html(js([sess(1), sess(2, state="done"), sess(3, state="gone"), sess(4, state="abort")]), TERM)
+        self.assertEqual(sorted(set(re.findall(r'data-term="(s\d+)"', t))), ["s01", "s04"])   # 88d termLive: no «Terminal» once done/gone
+        self.assertIn('<span class="ovst stat-w is-idle">Aborted</span>', self._card(t, "s04"))   # abort keeps its own word, still dimmed
+        self.assertRegex(t, r'class="ovc ovc-end ovc-dim" data-ovs="sid:s04"')
+        only = html(js([sess(2, state="done")]))
+        self.assertIn(">No live sessions<", only)
+        self.assertIn("ovc-end", only)
+
+    def test_r3_unknown_state_not_live(self):
+        h = html(js([sess(1), sess(2, state="unknown"), sess(3, state="")]))
+        for sid in ("s02", "s03"):
+            self.assertRegex(h, r'class="ovc ovc-unk ovc-dim" data-ovs="sid:' + sid + '"')
+            self.assertNotIn("stat-w is-work", self._card(h, sid))
+        k = re.search(r"<div class=ovk role=status>(.*?)</div>", h).group(1)
+        self.assertIn("<b>1</b> Live sessions", k)
+        self.assertIn("<b>1</b> Working", k)
+        self.assertEqual(run(H + "SESS = " + js([sess(1), sess(2, state="done")]) + "; console.log(JSON.stringify(ovLive(SESS).map(x => x.sid)));"), ["s01"])   # ovLive unchanged (49d uses it)
+
+    def test_r3_dim_css(self):
+        css = _css()
+        dim = re.search(r"(?m)^html\[data-ui=next\] \.ovw \.ovc\.ovc-dim\{([^}]*)\}", css).group(1)
+        self.assertIn("background:var(--nx-bg)", dim)
+        self.assertIn("border-style:dashed", dim)
+        self.assertNotIn("opacity", dim)                                            # text keeps its contrast; only the logo fades
+        self.assertRegex(css, r"(?m)^html\[data-ui=next\] \.ovw \.ovc-dim \.ailg\{opacity:")
 
     # Side cards R3: «Terminal» on needs-you cards ─────────────────────────────
     def test_ovcard_r3_terminal_on_every_live_card(self):

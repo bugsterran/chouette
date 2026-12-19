@@ -337,8 +337,10 @@ function attnRowGo(r, sid, cwd){
 }
 function attnRowHTML(x){
   const r = x.r, ss = attnSess(r), s = ss || {}, nm = attnName(r, s);
-  const ac = ss ? acctRowCls(ss) : '', at = ss ? acctTip(ss) : '';   // account band only when the session is known
-  const tone = attnTone(x.score);
+  const ac = ss ? acctRowCls(ss) : '', at = ss ? acctTip(ss) : '';   // .accN sets --acc for the account mark; known sessions only
+  // Gutter glyph + word state (02-status.css): needs-you wins, else the score tone. ⚠Inline: row harnesses load functions by name only.
+  const tone = attnTone(x.score), st = x.resp ? 'need' : ({err: 'fail', warn: 'warn'})[tone] || 'info';
+  const am = ss && typeof acctChip === 'function' ? acctChip(ss, 'atac') : '';   // cc-only: acctLabel is '' for other CLIs
   const tip = x.vis.map(g => attnLbl(g.k) + ' — ' + attnWhy(g) + (g.since ? ' · ' + agoAt(g.since) : '') + '\n   ' + attnLife(g)).join('\n')
     + '\n\n' + (attnTermSid(r) ? T('Click to open its terminal') : T(x.key ? 'Click to jump to that session card; the row hides until its signal changes'
                                                                 : x.vis.some(g => g.k === 'done') ? 'Click to jump to that session card; Done hides until the next turn ends' : 'Click to jump to that session card; low-priority rows stay listed'))
@@ -354,9 +356,10 @@ function attnRowHTML(x){
     ? '<div class=atm><button data-aa="snz30">' + esc(T('30 min')) + '</button><button data-aa="snzclr" title="'
       + esc(T('Wakes automatically when a higher signal appears')) + '">' + esc(T('Until the signal clears')) + '</button></div>' : '';
   return '<div class="atr' + (x.key ? '' : ' low') + (x.resp ? ' resp' : '') + (ac ? ' ' + ac : '') + '" data-akey="' + esc(x.key) + '" data-aid="' + esc(x.id) + '" data-asid="' + esc(r.sid) + '" data-acwd="' + esc(r.cwd) + '" title="' + esc(tip) + '">'
-    + '<div class=at1><i class="atd ' + tone + '"></i><b' + (r.project && r.project !== nm ? ' title="' + esc(r.project) + '"' : '') + '>' + esc(nm) + '</b>'
+    + '<div class=at1><i class="stat-g is-' + st + '" aria-hidden=true></i><b' + (r.project && r.project !== nm ? ' title="' + esc(r.project) + '"' : '') + '>' + esc(nm) + '</b>' + am
     + (r.branch ? '<span class=atbr>' + esc(r.branch) + '</span>' : '')
-    + '<span class=atw>' + esc(x.why) + '</span><span class=ata>' + esc(x.since ? agoAt(x.since) : '') + '</span></div>'
+    // ⚠The why text is the state word: attnWhy already starts with attnLbl(top.k), so a separate label span read it twice.
+    + '<span class="atw stat-w is-' + st + '">' + esc(x.why) + '</span><span class=ata>' + esc(x.since ? agoAt(x.since) : '') + '</span></div>'
     + '<div class=at2>' + b('work', T('Work log'),T("Open this session's work log"))
     + (hasDiff ? (isExt ? b('diff', T('Folder diff'), T('View changes (diff) in this folder — by folder, not by session'))
                         : b('diff', 'diff', T("View this session's changes (diff)"))) : '')

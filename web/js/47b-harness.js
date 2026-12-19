@@ -323,9 +323,9 @@ function hnRes(list, bare){
   });
   return '<div class=hnres>' + head + hnFold(rows, 5, 'ev') + '</div>';
 }
-// Incident states (report incidents, harness_trail). ⚠state reaches a class only via this map.
-const HN_TRS = { held: ['Stable', 'ok'], broke: ['Regressed', 'ng'], refixed: ['Re-fixed', 're'], reverted: ['Reverted', 'rv'], gone: ['Dropped', 'gn'],
-  unchecked: ['Unverified (uncommitted)', 'uc'] };
+// Incident states (report incidents, harness_trail): [label, legacy class, verdict word tone (02-status.css .stat-w.is-*)]. ⚠state reaches a class only via this map.
+const HN_TRS = { held: ['Stable', 'ok', 'ok'], broke: ['Regressed', 'ng', 'fail'], refixed: ['Re-fixed', 're', 'info'], reverted: ['Reverted', 'rv', 'fail'], gone: ['Dropped', 'gn', 'warn'],
+  unchecked: ['Unverified (uncommitted)', 'uc', 'idle'] };
 function hnTrHead(x){
   x = x || {};
   const h = String(x.head == null ? '' : x.head);
@@ -376,10 +376,11 @@ function hnTiles(R){
   const note = [];
   if(R.c.checked != null && k('checked') !== k('caught')) note.push(TV({msg: 'checked {n} of {m}', vars: {n: k('checked'), m: k('caught')}}));
   if(k('gone')) note.push(TV({msg: '{n} no longer in branch history', vars: {n: k('gone')}}));
-  // Toggle buttons; key is from the literal list above. ⚠No focusable element inside a button: the «?» tip lives in the button title.
-  return '<div class=hnrept>' + t.map(([key, en, tip, q]) => { const on = HN.tile === key;
-    return '<button type=button class="hnrepn hnrepn-' + key + (on ? ' on' : '') + '" data-hntile=' + key + ' aria-pressed=' + on + ' title="' + esc(T(tip) + '\n' + T('Press to show only these cards')) + '"><b>' + val(key) + '</b><span>' + esc(T(en))
-      + (q ? ' <span class=hntip aria-hidden=true>?</span>' : '') + '</span></button>'; }).join('')
+  // One sentence of toggle buttons «label n» (41b-harness.css); key is from the literal list above. Only a non-zero «Broke again» number is red.
+  // ⚠No focusable element inside a button: the «?» tip lives in the button title.
+  return '<div class=hnrept>' + t.map(([key, en, tip, q]) => { const on = HN.tile === key, v = val(key);
+    return '<button type=button class="hnrepn hnrepn-' + key + (on ? ' on' : '') + '" data-hntile=' + key + ' aria-pressed=' + on + ' title="' + esc(T(tip) + '\n' + T('Press to show only these cards')) + '"><span>' + esc(T(en))
+      + (q ? ' <span class=hntip aria-hidden=true>?</span>' : '') + '</span> <b' + (key === 'again' && v ? ' class="stat-w is-fail"' : '') + '>' + v + '</b></button>'; }).join('')
     + (note.length ? '<i class="hntm hnrepk">' + esc(note.join(' · ')) + '</i>' : '') + '</div>';
 }
 // R4: «What is guarding» — one button per checkpoint; «Other gates» only when it ran.
@@ -403,7 +404,7 @@ function hnInc(x, go){
     + (x.mode ? '<em class=hnsc' + ((x.mode === 'fast' || x.mode === 'full' || x.mode === 'ci') ? ' title="' + esc(T(HN_CP[x.mode][2])) + '"' : '') + '>' + esc(x.mode) + '</em> ' : '') + hnTrHead(f) + ' ' + hnPF(false) + ' <i class=hnrepe>' + esc(ev) + '</i>' + ar
     + (typeof x.commits === 'number' ? '<i class=hntm>' + esc(TV({msg: hnPl(x.commits, '{n} commit', '{n} commits'), vars: {n: x.commits}})) + '</i>' + ar : '')
     + hnTrHead(p) + ' ' + hnPF(true) + ar
-    + (s ? '<b class="hntrs hntrs-' + s[1] + '">' + esc(T(s[0])) + '</b>' : '<b class=hntrs>' + esc(x.state == null ? '?' : x.state) + '</b>')
+    + (s ? '<b class="hntrs hntrs-' + s[1] + ' stat-w is-' + s[2] + '">' + esc(T(s[0])) + '</b>' : '<b class="hntrs stat-w is-idle">' + esc(x.state == null ? '?' : x.state) + '</b>')   // unknown state: muted text, never a verdict colour
     + (x.at && (x.state === 'broke' || x.state === 'reverted') ? ' <i class=hntm>' + esc(hnWhen(x.at)) + '</i>' : '') + '</span>'
     + (fl.length || st.length ? '<span class=hnsteps>' + fl.map(v => hnTrStep(v, false, 'FAIL→PASS')).join('') + st.map(v => hnTrStep(v, true, T('unchanged'))).join('') + '</span>' : '')
     + (typeof hnNxFold === 'function' && HN_NX_INC.indexOf(x.state) >= 0 ? hnNxFold(x.state, x) : '') + '</div>';
@@ -473,7 +474,7 @@ function hnReport(d){
   if(go && !HN.go.done) (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(hnGoScroll);   // after plPaint has put the HTML in place
   const since = hnWhen(R.since);
   return '<div class=hnrep><div class=brh2><b>' + esc(T('What the gates caught')) + '</b>' + (since ? ' <i>' + esc(TV({msg: 'since {d}', vars: {d: since}})) + '</i>' : '') + '</div>'
-    + (typeof hnCost === 'function' ? hnCost(d) : '') + hnTiles(R) + hnStrip(R) + (typeof hnSkReal === 'function' ? hnSkReal(d) : '') + '<div class=hnrepc>' + cards + '</div></div>';
+    + (typeof hnCost === 'function' ? hnCost(d) : '') + hnTiles(R) + hnStrip(R) + (typeof hnFdHtml === 'function' ? hnFdHtml(PLS.proj) : '') + (typeof hnSkReal === 'function' ? hnSkReal(d) : '') + '<div class=hnrepc>' + cards + '</div></div>';
 }
 // ⚠Viewer-wide blocks (47d runtime, 47f guard self-check) are the same for every project: never inside the per-project .hnrep, always under this labelled section.
 function hnGlobal(d){

@@ -11,6 +11,8 @@ from tests._load import ROOT
 from tests._node import node_e
 
 _F = os.path.join(ROOT, "web", "js", "47b-harness.js")
+# R4: KPI tile = «label n» button; groups (key, class on the number, number)
+_TILE = r'class="hnrepn hnrepn-(\w+)"[^>]*><span>.*?</span> <b((?: class="[^"]*")?)>(\d+)</b>'
 _STUB = """
 const NOW = 1790000000000; Date.now = () => NOW;   // fixed clock: HN.at below is set from NOW, so the data reads as fresh
 var LANG = 'ko', mainView = 'pipe', PLVIEW = 'harness', SESS = [], URLS = [], PAINTS = 0;
@@ -405,13 +407,13 @@ class Harness(unittest.TestCase):
     def test_r1_tiles_equal_counts(self):
         h = self._rep()
         tiles = h.split("class=hnrept>", 1)[1].split("class=hnrepg", 1)[0]
-        # R2: four tiles; «Broke again» = again + reverted, no Reverted tile
-        self.assertEqual(re.findall(r'class="hnrepn hnrepn-(\w+)"[^>]*><b>(\d+)</b>', tiles), [("caught", "5"), ("held", "3"), ("again", "3"), ("person", "0")])
+        # R2: four tiles; «Broke again» = again + reverted, no Reverted tile. R4 (de-template): one sentence «label n», red only on a non-zero «Broke again»
+        self.assertEqual(re.findall(_TILE, tiles), [("caught", "", "5"), ("held", "", "3"), ("again", ' class="stat-w is-fail"', "3"), ("person", "", "0")])
         self.assertIn("5건 중 4건 확인 · 1건은 브랜치 이력에서 빠짐", tiles)   # checked != caught said out loud; gone folds into the note
         self.assertIn('data-hntile=again aria-pressed=false title="이후 다시 실패했거나 고친 커밋이 되돌려짐\n누르면 이 카드만 보입니다"', tiles)
         self.assertIn("<span class=hntip aria-hidden=true>?</span>", tiles)   # tip moved to the button title
         old = _js("console.log(JSON.stringify(hnReport({report: {counts: {caught: 1, held: 1, reverted: 0}}})))")
-        self.assertRegex(old, r'hnrepn-again"[^>]*><b>0</b>')   # older server without counts.again
+        self.assertRegex(old, r'hnrepn-again"[^>]*><span>.*?</span> <b>0</b>')   # older server without counts.again; zero is not red
         same = _js("console.log(JSON.stringify(hnReport({report: {counts: {caught: 2, held: 2, reverted: 0, checked: 2}}})))")
         self.assertNotIn("hnrepk", same)
 
@@ -421,7 +423,7 @@ class Harness(unittest.TestCase):
         self.assertLess(cards.index(">cccc3333<"), cards.index(">aaaa1111<"))   # newest first
         a = cards[cards.index('data-hncpc=fast'):]
         a = a[:a.index("</div>")]
-        seq = [">aaaa1111<", "FAIL", "종료 코드 1 · 실패 3", "커밋 2개", ">bbbb2222<", "PASS", 'class="hntrs hntrs-ok">유지<']
+        seq = [">aaaa1111<", "FAIL", "종료 코드 1 · 실패 3", "커밋 2개", ">bbbb2222<", "PASS", 'class="hntrs hntrs-ok stat-w is-ok">유지<']
         idx = [a.index(t) for t in seq]
         self.assertEqual(idx, sorted(idx))
         self.assertIn("변경 있음", a)
@@ -429,7 +431,7 @@ class Harness(unittest.TestCase):
         self.assertIn("종료 코드 2<", h)   # no failure count -> exit code only
         for bad in ("<img", "<x>", "onclick=1\""):
             self.assertNotIn(bad, h)
-        self.assertIn("<b class=hntrs>evil&quot; onclick=1</b>", h)   # unknown state: text only, no state class
+        self.assertIn('<b class="hntrs stat-w is-idle">evil&quot; onclick=1</b>', h)   # unknown state: muted text only, no state class
         self.assertEqual(h.count("hntrs-"), 1)
 
     def test_r3_quiet_cards(self):
@@ -494,7 +496,7 @@ class Harness(unittest.TestCase):
         self.assertEqual(r["a"][:3], ["again", 1, []])   # repaint only, no fetch
         a = r["a"][3]
         self.assertIn('class="hnrepn hnrepn-again on" data-hntile=again aria-pressed=true', a)
-        self.assertRegex(a, r'data-hntile=again aria-pressed=true[^>]*><b>3</b>')
+        self.assertRegex(a, r'data-hntile=again aria-pressed=true[^>]*><span>.*?</span> <b class="stat-w is-fail">3</b>')
         ca = self._cards(a)
         self.assertEqual(ca.count('class="hnrun hninc'), 3)   # same number as the tile
         for i, on in enumerate((False, True, True, True, False)):   # held, broke, refixed, reverted, unchecked
@@ -512,13 +514,16 @@ class Harness(unittest.TestCase):
         states = ["broke", "refixed", "reverted", "held", "unchecked"]
         out = _js("console.log(JSON.stringify(%s.map(s => hnInc({state: s, fail: {}, pass: {}}))))" % json.dumps(states))
         self.assertEqual(['class="hnrun hninc hnng"' in h for h in out], [True, True, True, False, False])
+        # R4: the verdict is a coloured word (.stat-w.is-*), not a red side stripe
+        self.assertEqual([re.search(r'class="hntrs hntrs-\w+ stat-w is-(\w+)"', h).group(1) for h in out], ["fail", "info", "fail", "ok", "idle"])
         with open(os.path.join(ROOT, "web", "css", "41b-harness.css"), encoding="utf-8") as f:
             css = f.read()
         on = re.search(r"\.hnrepn\.on\{([^}]*)\}", css)
         self.assertIsNotNone(on)
-        self.assertNotIn("border", on.group(1))   # would beat .hnrepn-again and erase its red top
+        self.assertNotIn("border", on.group(1))
+        self.assertNotIn("box-shadow", on.group(1))   # R4: pressed = underline, no box
         for sel in (r"\.hnrun\.hnng\{", r"\.hnrepn-again\{"):
-            self.assertIn("var(--nx-err", re.search(sel + r"([^}]*)\}", css).group(1))
+            self.assertIsNone(re.search(sel, css))   # R5: stripe colour rules are gone
 
     def test_tile_and_strip_exclusive(self):
         t, c = (lambda k: self._click("hntile", k)), (lambda k: self._click("hncp", k))

@@ -1,0 +1,39 @@
+/* Shared status tokens: one glyph + one coloured word per state (Overview cards, attention rows, alerts, Harness verdicts).
+   ⚠This file is the only definer of --stat-*, .stat-g, .stat-w and .stat-rows; other files consume the class names only.
+   ⚠Every rule is scoped to html[data-ui=next] so the #nxcss twin generator (00-core) skips it (no remapped colours, no +1px).
+   Markup: <i class="stat-g is-X" aria-hidden=true></i><span class="stat-w is-X">word</span>, X = need|work|idle|ok|fail|warn|info.
+   The glyph shape differs per state, so the state never rests on colour alone; only is-need is bold (the loudest signal).
+   ★Contrast (WCAG, tests/test_status_tokens_css.py): every --stat-* >= 4.5:1 on its theme's --nx-bg, --nx-panel and --nx-hover.
+   Dark need/fail #ff6b74 = 4.85 on grey hover (--nx-err #f45460 was 4.08) · light ok #1f6635 = 6.01 on hover (--nx-ok #2a7d43 was 4.37).
+   idle = the tone's --nx-t3 (>= 4.6 on its hover); light warn #8b6401 = 4.61 on hover (lowest pair).
+   Working card (63 .ovc-act): --stat-work-edge/-dim = the moving border ring, --stat-work-bg = the whole-card tint (strongest stop top-left).
+   ★Tint 8% dark / 10% light over --nx-panel keeps every --nx-t1..t3 and --stat-* >= 4.5 (lowest: black t3 4.55, light warn 4.58). */
+html[data-ui=next]{--stat-need:#ff6b74;--stat-work:#5899f3;--stat-idle:#84868c;--stat-ok:#71c269;--stat-fail:#ff6b74;--stat-warn:#fad83e;--stat-info:#5899f3;
+  --stat-rule:var(--nx-rule);--stat-work-edge:#5899f3;--stat-work-dim:rgba(88,153,243,.28);--stat-work-bg:linear-gradient(135deg,rgba(88,153,243,.08),rgba(88,153,243,.03) 45%,rgba(88,153,243,0) 75%)}
+html[data-ui=next][data-tone=grey]{--stat-idle:#96989f}
+html[data-ui=next][data-tone=blue]{--stat-idle:#8d8f95}
+/* ⚠Last: the same specificity as the tone rules, so light wins when a tone attribute is also set. */
+html[data-ui=next][data-theme=light]{--stat-need:#c11e32;--stat-work:#1961d4;--stat-idle:#61656c;--stat-ok:#1f6635;--stat-fail:#c11e32;--stat-warn:#8b6401;--stat-info:#1961d4;
+  --stat-work-edge:#1961d4;--stat-work-dim:rgba(25,97,212,.25);--stat-work-bg:linear-gradient(135deg,rgba(25,97,212,.10),rgba(25,97,212,.04) 45%,rgba(25,97,212,0) 75%)}
+/* 16px leading gutter; text presentation so a glyph never turns into a colour emoji. */
+html[data-ui=next] .stat-g{display:inline-block;flex:none;width:16px;font-style:normal;font-weight:400;line-height:1;text-align:center;font-variant-emoji:text;color:var(--stat-idle)}
+html[data-ui=next] .stat-g::before{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI Symbol',sans-serif}
+html[data-ui=next] .stat-g.is-need::before{content:'\25CF'}
+html[data-ui=next] .stat-g.is-work::before{content:'\25D0'}
+html[data-ui=next] .stat-g.is-idle::before{content:'\25CB'}
+html[data-ui=next] .stat-g.is-ok::before{content:'\2713'}
+html[data-ui=next] .stat-g.is-fail::before{content:'\2715'}
+html[data-ui=next] .stat-g.is-warn::before{content:'\25B2';font-size:.8em}
+html[data-ui=next] .stat-g.is-info::before{content:'\25C7'}
+html[data-ui=next] .stat-w{font-weight:400;white-space:nowrap}
+html[data-ui=next] :is(.stat-g,.stat-w).is-need{color:var(--stat-need)}
+html[data-ui=next] :is(.stat-g,.stat-w).is-work{color:var(--stat-work)}
+html[data-ui=next] :is(.stat-g,.stat-w).is-idle{color:var(--stat-idle)}
+html[data-ui=next] :is(.stat-g,.stat-w).is-ok{color:var(--stat-ok)}
+html[data-ui=next] :is(.stat-g,.stat-w).is-fail{color:var(--stat-fail)}
+html[data-ui=next] :is(.stat-g,.stat-w).is-warn{color:var(--stat-warn)}
+html[data-ui=next] :is(.stat-g,.stat-w).is-info{color:var(--stat-info)}
+html[data-ui=next] .stat-w.is-need{font-weight:600}
+/* Hairline row list: rows split by a 1px rule only (no box, radius, background or side stripe). */
+html[data-ui=next] .stat-rows{margin:0;padding:0;list-style:none}
+html[data-ui=next] .stat-rows>*+*{border-top:1px solid var(--stat-rule)}

@@ -1,4 +1,4 @@
-/* ★Claude session work state — not the conversation but **what the session is doing now** (requested 2026-08-18).
+/* ★Claude session work state — not the conversation but **what the session is doing now**.
    No content: project, last tool and elapsed only (another session's prompts belong to that user). */
 h2.sesh{margin-top:13px;padding-top:11px;border-top:1px solid #1a1f28}
 .sx{display:grid;grid-template-columns:var(--sxlead,max-content) minmax(0,1fr);align-items:baseline;font-size:12.5px;padding:2px 0;line-height:1.45}
@@ -53,7 +53,7 @@ h2.sesh{margin-top:13px;padding-top:11px;border-top:1px solid #1a1f28}
 .sx2{font-size:11.5px;color:#8b95a7;padding-left:var(--sxlead,44px)}   /* R4: under the name */
 .sq{font-size:11.5px;color:#98a4b6;padding-left:var(--sxlead,44px);margin-top:2px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* ★4-step context color (requested 2026-08-19: green or blue when low) — the number already states the value,
+/* ★4-step context color (green or blue when low) — the number already states the value,
    so color is **a peripheral-vision aid** (colorblind users still read the %). Absolute values (k) with unknown window get no color. */
 .sc{font-size:10px;color:#8b95a7;flex:0 0 auto}
 /* Session strip (40ba sessStrip): model | thinking | effort | session | ctx in one nowrap chip; colour per segment. */
@@ -77,12 +77,11 @@ h2.sesh{margin-top:13px;padding-top:11px;border-top:1px solid #1a1f28}
 .sce.warn{color:#e0725f;font-weight:600}
 .sg{font-size:10px;color:#8ab4ff;flex:0 0 auto}
 .se{font-size:10px;color:#e0725f;font-weight:700;flex:0 0 auto}
-/* Account label chip (40b acctChip, >=2 accounts): colour from the row's .accN; text is a unique short prefix (acctShort), so no shrink; 10ch ellipsis is a safety cap. */
-:is(.sx .sacb,.srec .srecac){font-size:10px;color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 60%,transparent);background:color-mix(in srgb,var(--acc) 16%,transparent);border-radius:3px;padding:0 3px;flex:0 0 auto;min-width:3ch;max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Account mark (40b acctChip, >=2 accounts): coloured text from the row's .accN, no box; this mark is the only account signal (no row band). Unique short prefix (acctShort), 10ch ellipsis is a safety cap. */
+:is(.sx .sacb,.srec .srecac){font-size:10px;font-weight:600;color:var(--acc);flex:0 0 auto;min-width:3ch;max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attn .atac{font-size:10px;font-weight:600;color:var(--acc,var(--nx-t2));flex:0 0 auto;min-width:3ch;max-width:10ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* same mark in attention rows (17 attnRowHTML) */
 /* ⚠Main (.acc0) owns teal; the pool keeps six hues apart from it (acc5 lime), so main never shares a colour with another account. */
 .acc0{--acc:#3cc6c0}.acc1{--acc:#4fa3ff}.acc2{--acc:#e0a03a}.acc3{--acc:#3fbf7f}.acc4{--acc:#d070d0}.acc5{--acc:#a8c94a}.acc6{--acc:#b48cff}
-/* Account band (>=2 accounts, 40b acctCls): inset shadow, no layout shift. ⚠A blocked row's red .sxw:has(.sl.sblk) wins (higher specificity). */
-.acb:is(.sxw,.srecr,.atr){box-shadow:inset 3px 0 0 var(--acc)}
 /* Account pick collapsed line (40b acctOthHtml); dot = a hidden row needs you. */
 .acoth{font-size:10.5px;color:var(--nx-t2,#8a94a6);cursor:pointer;padding:3px 8px;display:flex;align-items:center;gap:5px}
 .acoth:hover{text-decoration:underline}
@@ -203,7 +202,7 @@ html[data-lang=en] .hst{min-width:16ch}
 /* ⚠Project name keeps its width (capped) — with «Running» + «Copy resume» at 900 it shrank to «acme-w…» first; the title shrinks instead */
 .hsr > b{flex:0 0 auto;max-width:180px}
 .hslv{flex:none;font-size:10px;color:var(--nx-ok,#71c269);border:1px solid currentColor;border-radius:8px;padding:0 5px;white-space:nowrap}
-.hub{margin:2px 0 8px 18px;border-left:2px solid #243044;padding:4px 0 4px 6px}
+.hub{margin:2px 0 8px 18px;border-left:1px solid var(--stat-rule,#243044);padding:4px 0 4px 7px}   /* 1px tree guide, not a stripe */
 @media (min-width:1441px){ .hsd,.hsr{max-width:1200px} .hub{max-width:1182px} }   /* ★1920: rows ran 1828px with the time/tokens 1300px from the title */
 .huh{display:flex;align-items:center;gap:8px;font-size:11px;color:#8b95a7;margin:0 0 4px}
 .huh .wkrgb{margin-left:auto}
@@ -254,8 +253,8 @@ html[data-lang=en] .hst{min-width:16ch}
 #sess::-webkit-scrollbar{width:6px}
 .srecr.cphit{outline:1px solid #8ab4ff;outline-offset:2px;border-radius:5px}   /* same flash as :is(.sxw,.atr).cphit (85) */
 #sess::-webkit-scrollbar-thumb{background:#242c38;border-radius:3px}
-/* ★The pulse lets you notice "running" **even peripherally** (requested 2026-08-18).
-   The dot's ring spreads, three dots flow after the label, a faint band breathes at the row's left.
+/* ★The pulse lets you notice "running" **even peripherally**.
+   The dot's ring spreads and three dots flow after the label.
    ⚠Accessibility: with prefers-reduced-motion all of it is off, falling back to static display (some users are motion-sensitive). */
 .s-tool .sd{background:#6fd39a;position:relative;animation:pl 1.5s cubic-bezier(.4,0,.6,1) infinite}
 /* ⚠Rings are transform/opacity on ::after and dots a clip-path reveal: box-shadow/content keyframes restyled every frame (~590 recalcs/10 s each, drawer open). */
@@ -265,13 +264,10 @@ html[data-lang=en] .hst{min-width:16ch}
 .s-tool .sl::after{content:'···';display:inline-block;margin-right:.14em;text-align:left;
   animation:dots 1.5s step-end infinite}
 .sxw.s-tool,.sxw.s-think{position:relative}
-/* ⚠Same x, width and full height as the .acb account band (inset 3px), so a tool bar and a band on stacked rows line up. */
-.sxw.s-tool::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:0 2px 2px 0;
-  background:#5fbf82;animation:bar 1.5s ease-in-out infinite}
+/* No left bar for a running row: the pulsing .s-tool .sd dot already says «running» (a bar read as a template stripe). */
 @keyframes dots{0%{clip-path:inset(0 100% 0 0)}12.5%{clip-path:inset(0 66.667% 0 0)}37.5%{clip-path:inset(0 33.333% 0 0)}62.5%,100%{clip-path:inset(0)}}
-@keyframes bar{0%,100%{opacity:.25}50%{opacity:.9}}
 @media(prefers-reduced-motion:reduce){
-  .sxw.s-tool::before,.s-tool .sd,.s-ask .sd::after,.s-tool .sl::after{animation:none}
+  .s-tool .sd,.s-ask .sd::after,.s-tool .sl::after{animation:none}
   .s-tool .sd::after{display:none}
   .s-ask .sd::after{transform:scale(1.857);opacity:.18}
 }
@@ -325,11 +321,12 @@ html[data-lang=en] .hst{min-width:16ch}
 .pill{border:1px solid #2a3342;border-radius:999px;padding:0 6px;font-size:10px;color:#8b95a7}
 .pill.thp{border-style:dashed;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kind{border-radius:5px;padding:0 6px;font-size:10.5px;font-weight:650}
-.k-ask{background:#3b2f10;color:#f0c674;border:1px solid #5a4718}
-.k-ans{background:#12301f;color:#7ee0a3;border:1px solid #1e4a30}
-.k-fix{background:#3a1a1a;color:#f09090;border:1px solid #5c2626}
-.k-note{background:#16283f;color:#8fbdf0;border:1px solid #24405f}
-.k-done{background:#1d2329;color:#8b95a7;border:1px solid #2b333d}
+/* ⚠Scoped to .kind: alert cards (15 cardHTML) carry the same k-* kind classes and took this fill and border. */
+.kind.k-ask{background:#3b2f10;color:#f0c674;border:1px solid #5a4718}
+.kind.k-ans{background:#12301f;color:#7ee0a3;border:1px solid #1e4a30}
+.kind.k-fix{background:#3a1a1a;color:#f09090;border:1px solid #5c2626}
+.kind.k-note{background:#16283f;color:#8fbdf0;border:1px solid #24405f}
+.kind.k-done{background:#1d2329;color:#8b95a7;border:1px solid #2b333d}
 /* «Awaiting reply» pill (10-feed.js) — scoped to span so state classes (#rail.open, #alarm.open) don't inherit it */
 span.open{background:#3b2f10;color:#f0c674;border:1px solid #5a4718;border-radius:5px;padding:0 6px;font-size:10.5px}
 .bub{background:#151a22;border:1px solid #232a35;border-radius:13px;padding:8px 13px;

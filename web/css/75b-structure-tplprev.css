@@ -1,0 +1,23 @@
+/* Source viewer: template preview (81j) — frame | mock JSON. ⚠Child window has no --nx-* tokens — keep the fallbacks. */
+.srtpl{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,32%);gap:10px;height:100%;min-height:0}
+/* ⚠White frame: rendered pages assume a light page; the placeholder style inside the frame is tpl_html._CSS. */
+.srtplf{width:100%;height:100%;min-height:0;border:1px solid var(--nx-rule,#2a3442);border-radius:5px;background:#fff}
+/* No mock pane (static HTML, no EL): frame only. */
+.srtpl.srtpl1{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.srtplm{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+.srtplh{color:var(--nx-t2,#aab4c3);font-size:11px}
+.srtplt{flex:1 1 auto;min-height:160px;resize:none;padding:6px 8px;font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;
+  background:var(--nx-bg,#0f141b);color:var(--nx-t1,#c8d0dc);border:1px solid var(--nx-rule,#2a3442);border-radius:5px}
+.srtplt:focus{outline:none;border-color:var(--nx-info,#3a6fb8)}
+.srtple{color:var(--nx-warn,#e3b341);font-size:11px;min-height:0}
+.srtple:empty,.srtpln:empty{display:none}
+.srtpln{color:var(--nx-t3,#8b95a7);font-size:11px}
+.srtplr{align-self:flex-start;padding:3px 9px;font-size:11px;background:transparent;color:var(--nx-t2,#aab4c3);
+  border:1px solid var(--nx-rule,#2a3442);border-radius:5px;cursor:pointer}
+.srtplr:hover{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-info,#3a6fb8)}
+/* Narrow windows stack the mock pane under the frame instead of squeezing both. */
+@media (max-width:900px){
+  .srtpl{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(260px,1fr) auto;height:auto;min-height:100%}
+  .srtplt{min-height:180px}
+  .srtpl.srtpl1{grid-template-rows:minmax(260px,1fr) auto}
+}

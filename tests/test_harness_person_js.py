@@ -45,12 +45,13 @@ class Person(unittest.TestCase):
     def test_r1_r2_four_tiles(self):
         h = _js("console.log(JSON.stringify(hnReport(%s)))" % _data())
         tiles = h.split("class=hnrept>", 1)[1].split("class=hnrepg", 1)[0]
-        self.assertEqual(re.findall(r'hnrepn-(\w+)"[^>]*><b>(\d+)</b>', tiles), [("caught", "5"), ("held", "3"), ("again", "3"), ("person", "3")])
+        # R4 (de-template): tile = «label n» in one sentence
+        self.assertEqual(re.findall(r'hnrepn-(\w+)"[^>]*><span>.*?</span> <b[^>]*>(\d+)</b>', tiles), [("caught", "5"), ("held", "3"), ("again", "3"), ("person", "3")])
         self.assertIn("사람이 먼저 찾음", tiles)
         self.assertIn("다시 깨짐", tiles)
         self.assertNotIn("hnrepn-reverted", tiles)   # R2: no Reverted tile
         inc = _js("console.log(JSON.stringify(hnInc({cp: 'fast', mode: 'fast', fail: {ts: 1, rc: 1}, pass: {ts: 2}, state: 'reverted', at: 3})))")
-        self.assertIn('class="hntrs hntrs-rv">되돌려짐<', inc)   # R2: Reverted stays on the incident card
+        self.assertIn('class="hntrs hntrs-rv stat-w is-fail">되돌려짐<', inc)   # R2: Reverted stays on the incident card
 
     def test_r3_strip_and_filter(self):
         d = _data()
@@ -72,6 +73,7 @@ class Person(unittest.TestCase):
     def test_r4_card_contents_escaped(self):
         h = _js("HN.cp = 'person'; console.log(JSON.stringify(hnReport(%s)))" % _data(dict(_PERSON, runs=5)))
         a, b, c = h.split('class="hnrun hnperson"')[1:4]
+        self.assertTrue(a.startswith(' data-hncpc=person><span class=hnrh><b class="stat-w is-warn">'), a[:80])   # R4: person verdict word = warn
         self.assertIn("bug&lt;fix&gt;", a)
         self.assertIn('>abcdef01</code>', a)
         self.assertIn('title="이제 이것을 지키는 테스트">tests/test_&lt;x&gt;.py<', a)
@@ -89,7 +91,8 @@ class Person(unittest.TestCase):
     def test_css_wraps(self):
         with open(os.path.join(ROOT, "web", "css", "41b-harness.css"), encoding="utf-8") as f:
             css = f.read()
-        self.assertIn(".hnrepn-person{", css)
+        self.assertNotIn(".hnrepn-person{", css)   # R5: no coloured top-border tile
+        self.assertNotIn(".hnrun.hnperson{", css)   # R5: no side stripe; the person row says it with a word
         self.assertIn(".hnpss{flex-wrap:wrap;min-width:0}", css)
 
 

@@ -85,13 +85,15 @@ function waiting(m){
   return !answered(m);
 }
 
+// «Room» pill only when the post's room is not the open view (it repeated on every bubble there); search from the room list
+// ('all') and the DM view still name the room. ⚠A DM always keeps its «→ to» pill.
 function bubble(m, fresh){
   const k=m.kind;
   return '<div class="row'+(m.mine?' me':'')+(m.selfaddr?' odd':'')+(fresh?' fresh':'')+'" data-id="'+esc(m.id)+'" data-t="'+m.t+'">'
     +'<div class=av'+avSty(m.from)+'>'+esc(ini(m.from))+'</div><div class=col>'
     +'<div class=nm><b'+nmSty(m.from)+'>'+esc(m.from)+(m.selfaddr?' ⚠':'')+'</b>'
     +(m.role?'<span>'+esc(m.role)+'</span>':'')+'<span>'+hm(m.t)+'</span>'
-    +'<span class=pill>'+(m.room?T('Room ')+esc(m.room):'→ '+esc(m.to))+'</span>'
+    +(m.room?(place==='room:'+m.room?'':'<span class=pill>'+T('Room ')+esc(m.room)+'</span>'):'<span class=pill>→ '+esc(m.to)+'</span>')
     // thread name: identical posts sent to several threads (e.g. a «[DONE] cleanup» post) otherwise read as duplicates; wk:<id> is auto-made
     +(m.thread && !/^wk:/.test(m.thread) ? '<span class="pill thp" title="'+esc(T('Thread')+' · '+m.thread)+'">'+esc(m.thread)+'</span>' : '')
     +(waiting(m)?'<span class=open>'+T('Awaiting reply')+'</span>':'')

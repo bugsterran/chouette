@@ -2,7 +2,8 @@
 
 Pure apart from `plug_load` (imports the plug-in modules). `structure_scan` loads them at import; the treemap
 (`structure_lang._struct_one_file`) falls back to `lang_for(rel)` after its built-in languages.
-Owns `LANGS` (name -> spec), `PLUG_DIR`, `_loaded`. Metadata only: hooks return names, kinds, paths, lines.
+Owns `LANGS` (name -> spec), `PLUG_DIR`, `_loaded`. Metadata only: hooks return names, kinds, paths, lines
+(a `preview` renders repo file content that the «Source» popup already shows).
 """
 import fnmatch
 import glob
@@ -16,8 +17,10 @@ PLUG_GLOB = "structure_lang_*.py"      # ⚠every chouette file matching this is
 LANGS = {}
 _loaded = []
 # exts · lang(rel, src) or str -> row lang · scan(src) -> treemap fns (None = parse failure) ·
-# test/gen (regex, str or rel -> bool) · test_dirs (regex or dir names) · skip (dir names, fnmatch globs)
-_KEYS = frozenset(("exts", "lang", "scan", "test", "test_dirs", "skip", "gen"))
+# test/gen (regex, str or rel -> bool) · test_dirs (regex or dir names) · skip (dir names, fnmatch globs) ·
+# preview {render(src, mock, ctx), mock(src, ctx), label?} -> «Source» popup template preview (structure_preview)
+_KEYS = frozenset(("exts", "lang", "scan", "test", "test_dirs", "skip", "gen", "preview"))
+_PREVIEW_KEYS = frozenset(("render", "mock", "label"))
 _RX = ("test", "test_dirs", "gen")
 
 
@@ -29,6 +32,10 @@ def lang_register(name, spec):
     exts = tuple(spec.get("exts") or ())
     if not exts or not all(isinstance(e, str) and e.startswith(".") for e in exts):
         raise ValueError("plug-in %s: exts must be a non-empty tuple of '.ext'" % name)
+    pv = spec.get("preview")
+    if pv is not None and (not isinstance(pv, dict) or set(pv) - _PREVIEW_KEYS or not callable(pv.get("render"))
+                           or not callable(pv.get("mock")) or not isinstance(pv.get("label", ""), str)):
+        raise ValueError("plug-in %s: preview must be {render, mock, label?} with callable render and mock" % name)
     s = dict((k, None) for k in _KEYS)
     s.update(spec)
     s.update(name=name, exts=exts, skip=tuple(spec.get("skip") or ()))
@@ -55,10 +62,19 @@ def lang_for(rel):
     return best
 
 
+def plug_preview(rel):
+    """Preview spec {render, mock, label?} of the plug-in owning `rel` (ext case-insensitive, like 81j strIsTpl), or None."""
+    s = lang_for(rel.lower())
+    return s["preview"] if s else None
+
+
 def plug_exts():
-    """All plug-in extensions, registration order, no repeats."""
+    """Plug-in extensions of the Structure walk, registration order, no repeats.
+    ⚠A preview-only plug-in (preview, no scan) is left out: its files must not join the treemap/size view."""
     out = []
     for s in LANGS.values():
+        if s["preview"] is not None and s["scan"] is None:
+            continue
         out += [e for e in s["exts"] if e not in out]
     return tuple(out)
 

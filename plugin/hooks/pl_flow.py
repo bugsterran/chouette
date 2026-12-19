@@ -466,6 +466,81 @@ SS_STATES = {"done": "done", "run": "done", "skip": "skip", "back": "back", "fai
 TOK_BUDGET_S = 0.3     # ⚠token scan wall budget per ledger row; past it every stage's tok is null (unknown)
 TOK_FILE_MAX = 64 * 1024 * 1024   # a larger subagent transcript leaves its stage's tok null
 _TP = []               # validated transcript_path of this hook call (set in _main), read by _ledger_add
+_SID = []              # validated session_id of this hook call (set in _main): the ledger row's runner
+_FD_NOTE = []          # finding lines of this hook call (gate catch, judge «n»); _flow/_judge emit them
+FN_MAX = 32            # finding item keys kept per run in r["fn"] (one line per item per run)
+FD_GATE = ("Chouette finding: gate of stage %s (pipeline %s) failed in this run. Suggested: fix the cause and re-run "
+           "that stage; it stays open in Overview until a later run passes it.")
+FD_JUDGE = ("Chouette finding: judge scored n on %s at stage %s (pipeline %s). Suggested: address those rubric items "
+            "and re-run that stage; it stays open in Overview until a later run scores them y.")
+
+
+def _fd_note(r, key, line=None):
+    """True when finding `key` is new in run `r` (then kept in r["fn"], and `line` queued); ⚠never raises — runs live.
+    Titles and rubric ids only: the line never carries tool input or report text."""
+    try:
+        fn = [x for x in r.get("fn") if isinstance(x, str)] if isinstance(r.get("fn"), list) else []
+        if key in fn:
+            return False
+        fn.append(key)
+        r["fn"] = fn[-FN_MAX:]
+        if line:
+            _FD_NOTE.append(line)
+        return True
+    except Exception:
+        return False
+
+
+def _gate_catch(r, name, s, title):
+    """Count a failed gate of stage `s` (title `title`) in r["gc"] and queue its line once per run; a stage without a
+    `gate` (e.g. a review) is never a gate catch. ⚠never raises — runs live."""
+    try:
+        if not (isinstance(s, dict) and isinstance(s.get("gate"), str) and s["gate"].strip()):
+            return
+        gc = r["gc"] if isinstance(r.get("gc"), dict) else {}
+        if title not in gc and len(gc) >= SS_MAX:
+            return
+        gc[title] = int(gc.get(title) or 0) + 1
+        r["gc"] = gc
+        _fd_note(r, "g|" + title, FD_GATE % (title, name))
+    except Exception:
+        pass
+
+
+def _judge_fd(r, name, title, aid):
+    """Queue one line naming the rubric ids judge pass `aid` scored «n» at `title` and not yet noted in this run.
+    ⚠Reads the pass's y/n string only (_judge_ans); a running or unreadable pass notes nothing."""
+    try:
+        proj, tp = r.get("proj"), (_TP[0] if _TP else None)
+        pl = _stages(proj, name) if isinstance(proj, str) and os.path.isabs(proj) and tp else None
+        s = [x for x in (pl[0] if pl else []) if x["title"] == title]
+        ids = _rubric_ids(proj, s[0]) if s else None
+        if not ids:
+            return
+        ans = _judge_ans(os.path.join(tp[:-len(".jsonl")], "subagents", "agent-%s.jsonl" % aid), ids)
+        if not (isinstance(ans, str) and len(ans) == len(ids) and set(ans) <= {"y", "n"}):
+            return
+        new = [i for i, a in zip(ids, ans) if a == "n" and _fd_note(r, "j|%s|%s" % (title, i))]
+        if new:
+            _FD_NOTE.append(FD_JUDGE % (",".join(new), title, name))
+    except Exception:
+        pass
+
+
+def _fd_emit(out, event, plat):
+    """Hook output `out` with this call's finding lines: appended to a Post hand-off, or a new Pre context when `out` is
+    None. ⚠A Pre deny is never merged into (no finding is queued on a deny path anyway)."""
+    if not _FD_NOTE or plat not in EMIT:
+        return out
+    txt = "\n".join(_FD_NOTE)
+    h = out.get("hookSpecificOutput") if isinstance(out, dict) else None
+    if event == "PostToolUse" and isinstance(h, dict) and isinstance(h.get("additionalContext"), str):
+        h["additionalContext"] += "\n" + txt
+        return out
+    # ⚠Pre context is cc-only (EMIT covers Post only; no other CLI's Pre additionalContext is verified)
+    if out is None and (event == "PostToolUse" or (event == "PreToolUse" and plat == "cc")):
+        return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": txt}}
+    return out
 
 
 def _mono():
@@ -593,6 +668,11 @@ def _ledger_add(r, name, now):
             row["jd"] = jd
         if isinstance(r.get("gp"), list) and r["gp"]:
             row["gp"] = r["gp"]   # idle gaps, subtracted from end - t0 by readers
+        if _SID:
+            row["sid"] = _SID[0]   # the session that ran it: a finding's fix request goes there
+        # ⚠Always written ({} = no gate failed): a row without gc is an older row, unknown — not «passed»
+        row["gc"] = {t: int(n) for t, n in (r.get("gc") or {}).items()
+                     if isinstance(t, str) and isinstance(n, int) and n > 0} if isinstance(r.get("gc"), dict) else {}
         d = os.path.join(DATA_DIR, "eval", _key(proj))
         os.makedirs(d, mode=0o700, exist_ok=True)
         p = os.path.join(d, "runs.jsonl")
@@ -1439,7 +1519,12 @@ def _judge(ev, desc, path):
         if e:
             jg[title] = e
         r["jg"] = dict(list(jg.items())[-JG_MAX:])
+        if e.get(side):
+            _judge_fd(r, name, title, e[side])
         _save(path, d)
+    out = _fd_emit(None, "PostToolUse", "cc")
+    if out:
+        sys.stdout.write(json.dumps(out, ensure_ascii=False))
     return None
 
 
@@ -1561,6 +1646,7 @@ def pre(tool, cwd, name, title, st, r, now, shell=False, sh_decl=False):
         if f and f["goto"] == title:
             r["loops"][r["cur"]] = int(r["loops"].get(r["cur"]) or 0) + 1
             _lb(r, r["cur"], title, now)
+            _gate_catch(r, name, st[c], r["cur"])   # a gated stage sent back = its gate failed
             then = f.get("then")
             r["ret"] = then if isinstance(then, str) and _idx(st, then) >= 0 else r["cur"]
             _mark(r, r["cur"], "back", now)   # sent back (e.g. review fixes), not failed; a later pass marks it done
@@ -1692,6 +1778,7 @@ def end(name, title, st, after, r, fail, now):
         return "\n".join(x for x in t.split("\n") if not x.startswith("FAIL")) if t else t
     r["inflight"][title] = 0
     _mark(r, title, "fail", now)
+    _gate_catch(r, name, st[i], title)
     f = _onfail(st[i])
     if not f:
         return "FAIL → %s has no onFail: stop and report." % title
@@ -2533,6 +2620,9 @@ def main(argv=None):
 def _main(plat, ev):
     denied = False
     del _NONE_NOTE[:]
+    del _FD_NOTE[:]
+    sid = ev.get("session_id")
+    _SID[:] = [sid] if isinstance(sid, str) and SID.fullmatch(sid) else []
     tp = ev.get("transcript_path")
     _TP[:] = [tp] if isinstance(tp, str) and os.path.isabs(tp) and tp.endswith(".jsonl") and ".." not in tp.split(os.sep) else []
     try:
@@ -2847,9 +2937,11 @@ def _flow(plat, ev):
                 out = {"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                               "permissionDecision": "deny", "permissionDecisionReason": why}}
         _save(path, d)
+    denied = bool(out) and event == "PreToolUse"   # ⚠before the finding merge: a Pre note must not read as a deny
+    out = _fd_emit(out, event, plat)
     if out:
         sys.stdout.write(json.dumps(out, ensure_ascii=False))
-    return bool(out) and event == "PreToolUse"
+    return denied
 
 
 if __name__ == "__main__":

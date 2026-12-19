@@ -31,12 +31,16 @@
 .toast.out{animation:tout .3s ease-in forwards}
 @keyframes tin{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
 @keyframes tout{to{transform:translateY(-4px);opacity:0}}
-.card{border-left:3px solid #2f4258;background:#151a22;border-radius:8px;padding:7px 9px;margin:6px 0}
-.card.new{border-left-color:#5fbf82;background:#16211c}
-/* ★Unread cards **mark read on click** (requested 2026-08-19) — cursor and hover signal clickability.
-   Read cards are history, not click targets (no mark-unread feature — it was not requested). */
+/* Alert rows: hairline-separated, no stripe or radius — the kind is the gutter glyph + coloured word (15 cardHTML, 02-status.css).
+   ⚠Delete stripe declarations here at the source: 00-core twins every top-level rule, so an override would leave the twin behind. */
+.card{border-bottom:1px solid #232a35;padding:6px 4px;margin:0}
+.toast .card{border-bottom:0;padding:0}
+/* Unread keeps a faint tint (no bar): it is the only read/unread signal besides the «click = mark read» hint */
+.card.new{background:#16211c}
+/* ★Unread cards **mark read on click** — cursor and hover signal clickability.
+   Read cards are history, not click targets (no mark-unread feature). */
 #alist .card.new{cursor:pointer}
-#alist .card.new:hover{background:#1a2a20;border-left-color:#7ad4a0}
+#alist .card.new:hover{background:#1a2a20}
 .toast .card.new{cursor:pointer}
 /* ★The hint is **a real child of the title row**. It was first lifted one line with `::after{float:right;margin-top:-14px}`,
    and when the body's last line reached the right edge it **overlapped** (2026-08-19: overflow over the mark-read hint).
@@ -45,15 +49,7 @@
 html:not([data-theme=light]) .chint{color:#6b8a74}   /* dark: #5f7a68 was 3.93:1 on the card, below 4.5 */
 #alist .card.new:hover .chint,.toast:hover .chint{color:#7ad4a0}
 .aact #aunread.on{color:#e0b45f}
-.card.k-ask{border-left-color:#e0b45f}
-.card.k-abort{border-left-color:#e0725f}
-.card.k-done{border-left-color:#8ab4ff}
-.card.k-ctx{border-left-color:#e0725f}      /* compaction imminent — a card needing action */
-.card.k-fail{border-left-color:#e0736c;background:#1c1418}   /* failure — must be visually distinct from done */
-.card.k-agent,.card.k-bgdone{border-left-color:#7ad4a0}   /* a result arrived */
-/* Failure alerts (replaced the «Failures» tab 2026-09-23): response line + action buttons. */
-html[data-ui=next] .card.k-flimit,html[data-ui=next] .card.k-fwreck,html[data-ui=next] .card.k-fcheck{border-left-color:#e0736c}
-html[data-ui=next] .card.k-fcut{border-left-color:#e8b478}
+/* Failure alerts (replaced the «Failures» tab 2026-09-23): response line + action buttons. Fail vs done is the ✕/✓ glyph and word colour. */
 html[data-ui=next] .cfa{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 html[data-ui=next] .cfab{font:inherit;font-size:11px;padding:2px 9px;border-radius:6px;cursor:pointer;
   background:#1d2533;border:1px solid #33425a;color:#c3d3ea}
@@ -62,7 +58,9 @@ html[data-ui=next] .cfab:hover{background:#26324a;border-color:#4a6490;color:#ea
 html[data-ui=next] #alist .card.new:has(> .cfa){cursor:default}
 html[data-ui=next] .cfab.cfar{margin-left:auto;background:none;color:var(--nx-t2)}
 .crow1{display:flex;gap:7px;align-items:baseline;font-size:12px}
-.crow1 b{color:#eaf1fa;flex:0 0 auto;white-space:nowrap}   /* ⚠without it the kind label shrinks and wraps per character */
+.crow1 b{flex:0 0 auto;white-space:nowrap}   /* ⚠without it the kind label shrinks and wraps per character */
+/* ⚠:not(.stat-w): the kind word takes its state colour; a bare colour here would be twinned at higher specificity and win */
+.crow1 b:not(.stat-w){color:#eaf1fa}
 .cproj{color:#8ab4ff;font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ctime{margin-left:auto;color:#7e8896;font-size:10.5px;flex:0 0 auto}
 .ctxt{font-size:11.5px;color:#a8b3c4;margin-top:3px;white-space:pre-wrap;word-break:break-word}

@@ -58,8 +58,9 @@ function ovSecBadge(ps){
   const top = ['critical', 'high', 'medium', 'low'].find(l => s[l] > 0);
   return top ? { lvl: top, txt: String(s[top]), say: archChkLvLbl(top) + ' ' + s[top] } : ld ? { lvl: 'unk', txt: '…', say: T('Loading…') } : null;
 }
+// A say-only badge (49f findings on a tab with no run badge) draws nothing visible: no empty capsule.
 function ovBadgeHtml(b){
-  return b ? '<span class="ovbg ovbg-' + b.lvl + '" aria-hidden=true>' + (b.txt ? '<b>' + esc(b.txt) + '</b>' : '') + (b.dot ? '<i class="ovbgd ovbgd-' + b.dot + '"></i>' : '') + '</span>' : '';
+  return b && (b.txt || b.dot) ? '<span class="ovbg ovbg-' + b.lvl + '" aria-hidden=true>' + (b.txt ? '<b>' + esc(b.txt) + '</b>' : '') + (b.dot ? '<i class="ovbgd ovbgd-' + b.dot + '"></i>' : '') + '</span>' : '';
 }
 function ovTabBtn(k, on, b){
   const lab = T(OV_TAB_LBL[k]);
@@ -72,8 +73,11 @@ function ovSideHtml(live){
   ps.forEach(p => ovArchPoll(p, ms));
   OV.runs = {};   // run click targets: only rows of this paint (filled by ovRunRow)
   const bg = { pipe: ovPipeBadge(d), map: ovMapBadge(ps), sec: ovSecBadge(ps) };
+  // 49f findings: the spoken badge part (polls each live repo); a badge-less tab still gets it in its aria-label
+  const fs = d && typeof ovFdSay === 'function' ? ovFdSay(ps) : '';
+  if(fs) bg.pipe = bg.pipe ? Object.assign({}, bg.pipe, { say: [bg.pipe.say, fs].filter(Boolean).join(' · ') }) : { say: fs };
   const none = '<div class=ove>' + esc(T('No live sessions')) + '</div>';
-  const body = cur === 'pipe' ? ovPipeBody(d) : !ps.length ? none : cur === 'map' ? ps.map(p => ovMapRow(p, ms / 1000)).join('') : ps.map(p => ovSecRow(p, ms / 1000)).join('');
+  const body = cur === 'pipe' ? (typeof ovFdSection === 'function' ? ovFdSection(ps) : '') + ovPipeBody(d) :!ps.length ? none : cur === 'map' ? ps.map(p => ovMapRow(p, ms / 1000)).join('') : ps.map(p => ovSecRow(p, ms / 1000)).join('');
   return '<section class="ovcd ovtabs"><div class=ovtbl role=tablist>' + ts.map(k => ovTabBtn(k, k === cur, bg[k])).join('') + '</div>'
     + '<div class="ovtp ' + OV_TAB_BODY[cur] + '" id=ovtp role=tabpanel aria-labelledby=ovtb-' + cur + '>' + body + '</div></section>';
 }

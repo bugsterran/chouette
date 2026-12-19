@@ -8,17 +8,14 @@
 .todo:empty,.todo2:empty{display:none}
 .todo{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
 .todo2{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
-.td{background:#151a22;border:1px solid #232a35;border-radius:999px;padding:2px 11px;font-size:11.5px;
-  color:#9aa5b8;cursor:pointer;user-select:none;white-space:nowrap}
-.td:hover{border-color:#3a4756;color:#e6edf6}
-.td b{font-weight:700}
-.td.ask{background:#2a2417;border-color:#6b5a2e;color:#edc472}
-.td.abort{background:#2a1c19;border-color:#6b3a2e;color:#ef8a76}
-.td.hot{background:#2a1c19;border-color:#7a3b2e;color:#f0917c}
-.td.unread{background:#16211c;border-color:#2f5f42;color:#7ad4a0}
-.td.run{background:#16211c;border-color:#2f5f42;color:#7ad4a0}
-.td.stale{background:#1d2b42;border-color:#3a5a8c;color:#bcd4f5}
-.td.on{outline:1px solid #8ab4ff}
+/* Header text run (25 buildTodo): «label n» cells joined by «·», no box; only a non-zero «Needs your response» count (.td.blk b) is red.
+   ⚠Scoped html[data-ui=next] + tokens so the #nxcss twin generator skips them (the old pill rules were twinned). */
+html[data-ui=next] .td{font-size:12.5px;line-height:20px;color:var(--nx-t2);cursor:pointer;user-select:none;white-space:nowrap}
+html[data-ui=next] .td+.td::before{content:'·';display:inline-block;margin:0 7px 0 6px;color:var(--nx-t3)}   /* ⚠inline-block: the .on underline does not reach it */
+html[data-ui=next] .td:hover{color:var(--nx-t1)}
+html[data-ui=next] .td b{font-weight:600;color:var(--nx-t1);font-variant-numeric:tabular-nums}
+html[data-ui=next] .td.blk b{color:var(--stat-need,var(--nx-err))}
+html[data-ui=next] .td.on{color:var(--nx-t1);text-decoration:underline;text-underline-offset:3px}
 .tdth{background:#151a22;border:1px solid #232a35;border-radius:6px;padding:1px 8px;font-size:10.5px;
   color:#9aa5b8;cursor:pointer;white-space:nowrap}
 .tdth:hover{border-color:#3a5a8c;color:#bcd4f5}
@@ -202,17 +199,11 @@ aside{align-self:start;max-height:100%;min-height:0;overflow-y:auto;overscroll-b
       font-size:10.5px;color:#8b95a7;user-select:none}
     .agtc:hover{color:#dfe5ee;border-color:#35435a}
     .agtc.on{background:#1d2836;color:#dfe5ee;border-color:#35435a}
-    /* Blocked spot — must stand out most in the top bar (nothing happens unless you press) */
-    .td.blk{background:#3a1f22;border-color:#6b2f34;color:#ffb3ac}
-    .td.blk b{color:#fff}
-    /* ⚠Auto light twin of #ffb3ac on its pink fill was 4.15:1 */
-    html[data-ui=next][data-theme=light] .td.blk{color:var(--nx-err)}
-    /* Attention chip FYI tail (25 buildTodo): neutral pill beside the red count; ≤1500px drops the «FYI» word (full text in title) */
-    html[data-ui=next] .td .tdf{display:inline-block;margin-left:5px;padding:0 5px;line-height:15px;border:1px solid var(--nx-rule);border-radius:8px;background:var(--nx-hover);color:var(--nx-t1);font-weight:600}
+    /* Attention cell FYI tail (25 buildTodo): muted «FYI n» text after the red count; ≤1500px drops the «FYI» word (full text in title) */
+    html[data-ui=next] .td .tdf{margin-left:6px;color:var(--nx-t2);font-weight:400}
     html[data-ui=next] .td .tdf .tdfs{display:none}
     @media (max-width:1500px){html[data-ui=next] .td .tdf .tdfl{display:none}html[data-ui=next] .td .tdf .tdfs{display:inline}}
     .sl.sblk{color:#ffb3ac;font-weight:700}
-    .sxw:has(.sl.sblk){box-shadow:inset 2px 0 0 #b3474f}
     .agtrp{margin:6px 0 2px;font-size:10.5px;color:#7e8896;letter-spacing:.02em}
     .agtd{font:11px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;color:#7e8896}
     .agtf{display:flex;gap:8px;justify-content:space-between;cursor:pointer;border-radius:4px;

@@ -48,8 +48,19 @@ html[data-ui=next] .thpop.tlgbpop{min-width:240px;max-width:min(320px,calc(100vw
 .ove{padding:4px 0;font-size:12px;color:var(--nx-t3,#8b95a5)}
 /* Session card */
 .ovc{position:relative;display:flex;flex-direction:column;min-width:0;height:var(--ovch);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--nx-rule,#2b3545) transparent;padding:3px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:6px}
-.ovc.ovc-need{box-shadow:inset 3px 0 0 var(--nx-err,#e5484d)}
-.ovc.ovc-work{box-shadow:inset 3px 0 0 var(--nx-info,#5899f3)}   /* working = the same left bar in the «Working» blue; idle has none */
+/* R2 working card (49 .ovc-act): the whole 1.5px border is a blue ring whose bright bands sweep across (a border-box gradient, only
+   background-position animates) over the 02-status whole-card tint. No side stripe: all four sides are the same width (R5).
+   ⚠Not a ::before ring: the card scrolls (overflow-y:auto), so a positioned layer would scroll away with the content.
+   ⚠90deg only: one period = the card width, so 0% -> 100% loops without a jump (an angled gradient does not tile on x). */
+html[data-ui=next] .ovw .ovc.ovc-act{border:1.5px solid transparent;background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,linear-gradient(90deg,var(--stat-work-dim) 0%,var(--stat-work-edge) 25%,var(--stat-work-dim) 50%,var(--stat-work-edge) 75%,var(--stat-work-dim) 100%) border-box;background-size:100% 100%,100% 100%,200% 100%;animation:ovring 6s linear infinite}
+@keyframes ovring{from{background-position:0 0,0 0,0% 0}to{background-position:0 0,0 0,100% 0}}
+/* Needs-you stays the loudest: a needs-you card with a running turn keeps the tint but gets a still red border, not the blue ring. */
+html[data-ui=next] .ovw .ovc.ovc-need.ovc-act{border:1.5px solid var(--stat-need);background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box;animation:none}
+@media (prefers-reduced-motion:reduce){html[data-ui=next] .ovw .ovc.ovc-act{animation:none;border:1.5px solid var(--stat-work-edge);background:var(--stat-work-bg) padding-box,linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box}}
+/* R3 ended / unknown card: page-tone fill and a dashed border; only the logo fades (text keeps >= 4.5 on --nx-bg). Idle live cards stay neutral. */
+html[data-ui=next] .ovw .ovc.ovc-dim{background:var(--nx-bg);border-style:dashed}
+html[data-ui=next] .ovw .ovc-dim .ailg{opacity:.5}
+html[data-ui=next] .ovw .ovc-dim .ovs1>b>.tlp{color:var(--nx-t2)}
 .ovw .plnld-need{background:var(--nx-err,#e5484d)}   /* scoped: the Pipelines list keeps its amber dot */
 /* Head = .ovhd (click target, tabindex=-1) holding the header button and the lines with their own controls (path «Changes», stage track) */
 .ovhd{display:flex;flex:none;flex-direction:column;gap:3px;min-width:0;padding:5px 8px;border-radius:4px;cursor:pointer}
@@ -60,12 +71,10 @@ html[data-ui=next] .thpop.tlgbpop{min-width:240px;max-width:min(320px,calc(100vw
 .ovs1{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:4px 8px;min-width:0}
 .ovs1>b{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;max-width:100%;font-size:12px;font-weight:600;overflow:hidden}
 .ovs1>b>.tlp{min-width:3ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ovst{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:11.5px;color:var(--nx-t2,#a8b3c4)}
-.ovst-work{color:var(--nx-info,#5899f3)}.ovst-need{color:var(--nx-err,#e5484d);font-weight:600}
-/* Working dot pulses with an outward ring (box-shadow, so the 8px dot and the row layout never move); scoped to the card state. */
-@keyframes ovstpulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--nx-info,#5899f3) 65%,transparent)}100%{box-shadow:0 0 0 6px transparent}}
-.ovst-work>.plnld-work{animation:ovstpulse 1.6s ease-out infinite}
-@media (prefers-reduced-motion:reduce){.ovst-work>.plnld-work{animation:none}}
+/* State = the 02-status glyph (leading) + coloured word; the name's own state dot is hidden so the card carries one state signal. */
+html[data-ui=next] .ovw .ovs1>.stat-g{width:12px;font-size:11px}
+html[data-ui=next] .ovw .ovs1 .tlsi{display:none}
+.ovst{flex:none;font-size:11.5px}
 .ovag{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}
 .ovc .ovac{flex:none;max-width:10ch;padding:0 3px;font-size:10px;color:var(--acc,var(--nx-t2,#a8b3c4));border:1px solid color-mix(in srgb,var(--acc,#8b95a5) 60%,transparent);background:color-mix(in srgb,var(--acc,#8b95a5) 16%,transparent);border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovfn{flex:none;padding:0 4px;font-size:10.5px;line-height:15px;white-space:nowrap;color:var(--nx-t2,#a8b3c4);border:1px solid var(--nx-rule,#2b3545);border-radius:3px}

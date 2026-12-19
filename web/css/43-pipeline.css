@@ -53,7 +53,7 @@ html[data-ui=next][data-ui] .pltpl .wkrgb:focus-visible{outline:2px solid var(--
 html[data-theme=light] .plnlh>small.plnln{color:color-mix(in srgb,var(--nx-info,#1961d4) 75%,var(--nx-t1,#252b31))}   /* ★light info on its 20% tint was 4.19:1 at 10.8px; now 5.36 (dark 4.71 unchanged) */
 /* Subagent tree under a card: the Timeline agent name cell (74b tlAgNmB) as flat buttons; quiet = no log write for 2 min */
 .plnag{display:flex;flex-direction:column;gap:1px;margin:2px 0 2px 8px;min-width:0;border-left:2px solid transparent;padding-left:4px}   /* ⚠same bar width on every group: only the run group's bar is coloured, else untagged rows sat 6px further left */
-.plnag.plnagrn{border-left-color:var(--nx-info,#5899f3)}   /* tagged subs of the open run; untagged ones keep the plain group */
+.plnag.plnagrn{background:color-mix(in srgb,var(--nx-info,#5899f3) 7%,transparent);border-radius:4px}   /* tagged subs of the open run = a faint blue tone (no side stripe); untagged ones keep the plain group */
 .plw .plnl .plnagr.tlnm{flex:none;display:flex;width:100%;min-height:24px;padding:2px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden}
 .plw .plnl .plnagr.tlnm>b{flex:0 1 auto;min-width:0;font-size:11.5px;font-weight:500}
 .plw .plnl .plnagr:hover{background:var(--nx-hover,#1b1e23)}
@@ -420,12 +420,8 @@ html[data-ui] .plstdc.on{border-color:var(--nx-warn)}
    Title t2 = ≥5.15:1 dark / 6.95:1 light, pill t2 on panel = 5.93 / 7.67. */
 html[data-ui=next] .plw .plnd:is(.pl-hold,.pl-wait){background:color-mix(in srgb,var(--pf,var(--nx-t3)) 7%,var(--nx-panel));border-color:color-mix(in srgb,var(--pf,var(--nx-t3)) 35%,var(--nx-rule))}
 html[data-ui=next] .plw .plnd:is(.pl-hold,.pl-wait) .plt{color:var(--nx-t2)}
-/* ★Running glow animates opacity only: box-shadow, a conic @property angle and background-position each forced
-   ~60 style recalcs/s (demo pipeline tab 1,584/25s). Glow = static big shadow on ::before whose opacity breathes over a small base glow. */
-html[data-ui=next] .plw .plnd.pl-run{border-color:var(--pf);box-shadow:0 0 6px 1px color-mix(in srgb,var(--pf) 35%,transparent)}   /* running keeps the stage-family hue; «sent back» has its own ↺ badge */
-html[data-ui=next] .plw .plnd.pl-run::before,.wfnd.pl-run::before{content:'';position:absolute;inset:-2px;width:auto;border-radius:6px;background:none;pointer-events:none;
-  box-shadow:0 0 24px 7px color-mix(in srgb,var(--pf) 70%,transparent);opacity:0;animation:plbreath 1.8s ease-in-out infinite;animation-delay:var(--plt,0s)}
-@keyframes plbreath{0%,100%{opacity:0}50%{opacity:1}}
+/* Running node = 2px family-hue border + the .plspin spinner; no glow or breathing halo (the spinner already says «live»). */
+html[data-ui=next] .plw .plnd.pl-run{border-color:var(--pf)}   /* running keeps the stage-family hue; «sent back» has its own ↺ badge */
 html[data-ui=next] .plw .plspin{display:inline-block;width:10px;height:10px;margin-right:6px;border:2px solid color-mix(in srgb,var(--pf) 30%,transparent);border-top-color:var(--pf);border-radius:50%;animation:plrot .8s linear infinite;animation-delay:var(--plt,0s);vertical-align:-1px;box-sizing:border-box}
 @keyframes plrot{to{transform:rotate(360deg)}}
 html[data-ui=next] .plw .plok{color:var(--nx-ok);margin-right:6px;display:inline-block}
@@ -433,8 +429,6 @@ html[data-ui=next] .plw .plx{color:var(--nx-err);margin-right:6px;display:inline
 .plsk{color:#9aa6b8;margin-right:6px;display:inline-block}.plsk.plbk{color:var(--pl-back)}
 html[data-ui=next] .plw .plnd.pl-new .plok{animation:plpop .5s cubic-bezier(.3,1.8,.5,1)}
 @keyframes plpop{from{transform:scale(0)}to{transform:scale(1)}}
-html[data-ui=next] .plw .plnd.pl-done.pl-new{animation:plflash .9s ease-out}
-@keyframes plflash{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--nx-ok) 90%,transparent)}to{box-shadow:0 0 0 16px transparent}}
 html[data-ui=next] .plw .plnd.pl-fail.pl-new{animation:plshake .45s}
 @keyframes plshake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
 html[data-ui=next] .plw .plrb{margin-left:6px;font-size:11px;font-weight:700;padding:0 6px;border-radius:8px;background:color-mix(in srgb,var(--nx-warn) 20%,transparent);color:var(--nx-warn);vertical-align:1px}   /* tint, not a solid fill: it marks a finished stage */
@@ -453,16 +447,12 @@ html[data-ui=next] .plw .plbar>.plrunst .plprog{height:4px}
 @media (max-width:1439px){html[data-ui=next] .plw .plbar>.plrunst>span,html[data-ui=next] .plw .pltop>.plwrun>.plrunst>span{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}}   /* keep-all: ko breaks between words; anywhere still splits a token that overflows. ★en 282/319, ko 272/311px cut at 1100/900: wrap below 1440 (the bar may grow a line there); 640px cap unchanged */
 @media (max-width:1439px){.plbar>.plrunst{flex-basis:320px}}   /* ⚠basis 0 + wrap squeezed it to one word per line (★900 en 28px wide, 15 lines): a 320px floor wraps it under the title instead */
 html[data-ui=next] .plw .plprog{display:block;height:6px;border-radius:3px;background:var(--nx-hover);overflow:hidden}
-html[data-ui=next] .plw .plprog>i{display:block;position:relative;overflow:hidden;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--plf-plan),var(--plf-build),var(--plf-cust),var(--plf-plan));background-size:200% 100%;transition:width .6s}
-/* Flowing gradient = a 4x-wide layer of two pattern periods translated by one period (transform only; was background-position). */
-html[data-ui=next] .plw .plrunst.on .plprog>i::before{content:'';position:absolute;top:0;bottom:0;left:0;width:400%;pointer-events:none;
-  background:linear-gradient(90deg,var(--plf-plan),var(--plf-build),var(--plf-cust),var(--plf-plan)) 0 0/50% 100% repeat-x;animation:plgrad 2.4s linear infinite}
-@keyframes plgrad{from{transform:translateX(-50%)}to{transform:translateX(0)}}
-html[data-ui=next] .plw .plrunst.fin{color:var(--nx-ok)}
-html[data-ui=next] .plw .plrunst.fin .plprog>i{background:var(--nx-ok)}
+/* Progress = one solid colour + the «n/m done» number in the line above (48b plLiveHead); static, no flowing gradient. */
+html[data-ui=next] .plw .plprog>i{display:block;height:100%;border-radius:3px;background:var(--nx-info);transition:width .6s}
+html[data-ui=next] .plw .plrunst.fin{color:var(--stat-ok,var(--nx-ok))}
+html[data-ui=next] .plw .plrunst.fin .plprog>i{background:var(--stat-ok,var(--nx-ok))}
 .plrunst .plrest{font-style:italic;color:var(--nx-t3,#84868c)}   /* «Resting» (48b): a quiet italic label so it reads apart from «Last run»; theme token, light and dark */
-@media (prefers-reduced-motion:reduce){html[data-ui=next] .plw .plnd.pl-run::before,html[data-ui=next] .plw .plspin,html[data-ui=next] .plw .plrunst.on .plprog>i::before,html[data-ui=next] .plw .plnd.pl-new,html[data-ui=next] .plw .plnd.pl-new .plok{animation:none}}
-@media (prefers-reduced-motion:reduce){html[data-ui=next] .plw .plnd.pl-run::before{opacity:.5}}   /* ⚠animation:none left opacity 0: the glow vanished */
+@media (prefers-reduced-motion:reduce){html[data-ui=next] .plw .plspin,html[data-ui=next] .plw .plnd.pl-new,html[data-ui=next] .plw .plnd.pl-new .plok{animation:none}}
 @media (prefers-reduced-motion:reduce){html[data-ui=next] .plw .plef.run{stroke-width:2.5}}
 /* Modern edges (not default slide-deck arrows): thin muted line, round caps, small open chevron. Scoped so the #nxcss twins of the old hex rules lose. */
 html[data-ui=next] .plw .plef{stroke:color-mix(in srgb,var(--nx-t3) 65%,var(--nx-info));stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -500,12 +490,11 @@ html[data-ui=next] .plw .plef.pldrop{opacity:1;stroke-width:4;filter:drop-shadow
 .wfnd{--pf:var(--nx-active,#5b8def);position:relative;min-width:120px;max-width:240px;box-sizing:border-box;padding:6px 10px;border:1.5px solid var(--nx-rule,#252629);border-radius:6px;background:var(--nx-panel,#121417)}
 .wfnd .plt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:600;color:var(--nx-t1,#cdcedc)}
 .wfnd .plls{font-size:11px;color:var(--nx-t2,#909298)}
-.wfnd.pl-run{border:2px solid var(--pf);box-shadow:0 0 6px 1px color-mix(in srgb,var(--pf) 35%,transparent)}   /* glow layer: ::before with the canvas node (plbreath) */
+.wfnd.pl-run{border:2px solid var(--pf)}   /* no glow, same as the canvas running node */
 .wfnd.pl-done{border:2px solid var(--nx-ok,#71c269)}
 .wfnd.pl-fail{border:2px solid var(--nx-err,#e5484d)}
 html[data-ui] .wfnd.pl-wait .plt{color:var(--nx-t2,#909298);font-weight:500}   /* wait = plain rule border + muted title (canvas .pl-wait); ⚠dashed means skip everywhere, no opacity (.7 put «Waiting» at 3.5:1) */
 .plrtb td.plrt-fail .plrtpl{color:color-mix(in srgb,var(--nx-err,#e5484d) 75%,var(--nx-t1,#cdcedc));background:color-mix(in srgb,var(--nx-err,#e5484d) 14%,transparent)}
-@media (prefers-reduced-motion:reduce){.wfnd.pl-run::before{animation:none}}
 .wfsum{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--nx-t2,#909298);font-size:12px}
 .wfsum b{color:var(--nx-t1,#cdcedc);font-weight:600}
 /* two classes: must beat .plw .hidnote{margin:4px 0} above */

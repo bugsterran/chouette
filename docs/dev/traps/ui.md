@@ -32,7 +32,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **«Reset display settings» wipes only the tab that pressed it.** Other open Chouette tabs keep their in-memory `UIS` and re-post any key they write afterwards (per-key last writer wins). ⚠Reload the other tabs after a reset; a 4xx batch is dropped (not retried), network/5xx failures are requeued.
 - ⚠**Automation pages must not write the owner's prefs.** A playwright live check loads the real `ui-prefs.json`, and one stray click (status-bar popup primary row) removed `mbMainAcct`. ⇒ `UIS` (app-head.js) never posts when `navigator.webdriver === true` or the page was opened with `?nosave=1` (kept in sessionStorage `chouette.nosave` for the tab); changes stay in that page's memory. ⚠Use `?nosave=1` for every automated visit: MCP playwright browsers report `webdriver=false`. ⚠Do not move this check into callers — the single gate is the POST switch `on`.
 - ★**Pipeline running animations hitched every poll** (2026-10-04). A live run changes the HTML each poll, so `paintPipe` rebuilds `.plw` and every CSS animation restarts at 0%.
-  - ⇒ `paintPipe` sets `--plt = -performance.now() ms` on `.plw`; looping rules (`plbreath`·`plrot`·`tldot` in 43-pipeline.css) use `animation-delay:var(--plt,0s)` — same phase after any rebuild.
+  - ⇒ `paintPipe` sets `--plt = -performance.now() ms` on `.plw`; looping rules (`plrot`·`tldot`·`plpulse` in 43-pipeline.css) use `animation-delay:var(--plt,0s)` — same phase after any rebuild.
   - ⚠A new looping animation inside `.plw` needs the same delay; one-shot ones (`plpop`) must not get it.
 - **Pipeline stage colours are display-only**. Nodes, chevrons and catalog items read `plgHue(n)` = the stage's own `ui.color`, else its catalog group colour (`plgFam`).
   - ⚠Never write a preset colour into `ui.color` — it would be saved and outlive a rename. A user `ui.color` always wins.
@@ -452,6 +452,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `.ovhd` wraps the button and the lines and carries the same `data-ovcwd`; it has `tabindex=-1`, because `cursor:pointer` alone makes 98-a11y mark it `role=button` around the real button. `ovClick` finds `[data-ovdiff]` first and 49b stops it before the work popup.
 - ⚠The «N files» chip fetch is the 3000-row `/api/filehist`: Overview calls `fhLoad` at most once per 120 s whatever the result (40e refetches on every call after a failure).
 
+## Overview working ring must be a border-box background, not a `::before` (`63-overview.css` `.ovc-act` · `ovring`)
+- Cause: `.ovc` scrolls inside (`overflow-y:auto`), so an absolutely placed ring layer scrolls away with the content; an angled gradient does not repeat on x, so its loop jumps.
+- ⇒ `border:1.5px solid transparent` + a `90deg` gradient on `border-box` (200% wide) under two `padding-box` layers; only its `background-position` animates 0% → 100% (one period). Reduced motion = a still `--stat-work-edge` border; needs-you + working = red border, no ring.
+- ⚠Never a one-side border or inset shadow for state: `scripts/screen_check.mjs` R5 scan and `tests/test_detemplate_ov_css.py` fail on it.
+
 ## The Korean word for «Overview» is two labels (`06-i18n-zzzl-ovtab.js` 'Overview' · arch-brief strings)
 - Cause: the tab key `'Overview'` and the arch-brief strings («Draw overview»/«Verify overview» in `06-i18n-w.js`, `06-i18n-zzn-brief.js`, 84jc) used the same Korean word, so a global rename would retitle the arch-map pipeline too.
 - ⇒ Rename only the `'Overview'` key (tab button, its tooltip, «Start view»); `tests/test_overview_tab_js.py` `test_r5_ko_tab_label_dashboard_arch_overview_kept` pins the kept arch strings.
@@ -496,3 +501,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `FI_BRAND` paths are copied unchanged from the package (CC0-1.0 or MIT only); the slug set must equal the NOTICES «File-type icons» list (`tests/test_file_icons_js.py`). Hues live in `07-file-icons.css`, one lightness/chroma pair per theme.
 - ⚠Never hand-edit or retype a path. Never style the `.fic` class (removed) — icons are `.ftic`/`.ftdir`. ★Every hue measured ≥4.8:1 dark and ≥3.7:1 light against all row backgrounds incl. `.on`; re-measure both themes after any colour change.
 - ⚠`FI_BRAND` is declared in 07b, after 07: read it inside a function only; a top-level read in 07 throws (TDZ).
+
+## Sessions drawer row: toggle vs. controls (40b `sessXRow` · `sessClick`)
+- Cause: the row is a summary that expands in place, but it also holds «Work log» and the terminal ›_, and the expanded card holds the to-do, pipeline, subagent and ↻ controls; a row-level role=button would nest them.
+- ⇒ The toggle is its own `<button class=sxrb aria-expanded>` with the controls as siblings; `sessClick` toggles only inside `.sxr` and skips `[data-term]` and any other button; the expanded keys live in UIS `chouette.sesx`, so a poll morph keeps focus and state.
+- ⚠Do not give `.sxr` or the card lines `cursor:pointer`: 98-a11y would mark them role=button around real buttons (92 sets `.sxw > :is(.sx,.sx2,.sq)` back to `cursor:auto`).
+- ⚠The working ring is a still `box-shadow` inset, never an animated border: the drawer lists every live session at once.
+
+## Overview tab badge with only a spoken part (49b `ovBadgeHtml` · 49f `ovFdSay`)
+- Cause: findings add to the Pipelines tab's aria-label even when no run badge exists; a badge object with no `txt`/`dot` drew an empty 16px capsule.
+- ⇒ `ovBadgeHtml` draws nothing unless the badge has `txt` or `dot`; the `say` part still reaches the tab's aria-label.
+- ⚠Findings keys are per repo: `FD.open` is `proj + '\n' + k` (the server key hashes pipeline/stage/id, not the repo).

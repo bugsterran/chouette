@@ -75,12 +75,15 @@ R.b = ['work', 'side', 'z<b>', ''].map(acctCls); R.again = acctCls('work');
 
 
 class AcctChipCss(unittest.TestCase):
-    def test_chip_tinted_and_main_hued(self):
+    def test_r2_mark_is_text_and_main_hued(self):
+        """R2: the account mark is coloured text next to the name — no background, border or band."""
         p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "css", "60-sessions.css")
         with open(p, encoding="utf-8") as f:
             css = f.read()
         base = next(l for l in css.splitlines() if l.startswith(":is(.sx .sacb,.srec .srecac){"))
-        self.assertIn("background:color-mix(in srgb,var(--acc)", base)
+        self.assertIn("color:var(--acc)", base)
+        self.assertNotIn("background", base)
+        self.assertNotIn("border", base)
         shrink = int(base.split("flex:")[1].split()[1])
         self.assertLess(shrink, 9)          # a 9x shrink cut labels to a shared prefix
         # Main (.acc0) has its own hue, so its chip follows --acc like every account (no ink override).

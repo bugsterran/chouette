@@ -65,7 +65,7 @@ function buildTodo(){
   const stale = staleThreads();
   const cells = [];
   // ★Blocked/ask/abort/85% cells merged into one attention count (2026-09-23) — same sessions as the #attn strip, same number as the tab [N].
-  // Red number = «Needs your response» rows only; FYI rows ride as a neutral tail (.tdf). No red rows -> neutral chip. null (unknown) -> no chip.
+  // Header text run (50-layout-feed.css): red number = «Needs your response» rows only (.td.blk b, same split as #sesba); FYI rows ride as a muted tail (.tdf). No red rows -> neutral cell. null (unknown) -> no cell.
   const asp = attnSplitN();
   if(asp && (asp.resp || asp.fyi)){
     const fl = T('FYI {n}').replace('{n}', asp.fyi);

@@ -162,3 +162,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the «now» line's Bash `description` and file history's Agent `description` are written by the model; a label like `export API_KEY=…` was stored and shown as-is (only cut to length).
 - ⇒ `redact()` runs before the cut in `now_marks._cut` (on read: the hook is standalone and cannot import `chouette.redact`, plugin copy too) and in `file_hist` on write and again in `_who_dict` on read (older records). Test `tests/test_desc_redact.py`.
 - ⚠Mask before cutting, never after: a cut can leave half a token that no longer matches the pattern. Raw labels still sit in `DATA_DIR/nowmark/` until the record ages out; they never leave the server unmasked.
+
+## Template preview frame inherits the viewer's origin unless sandboxed (`structure_preview`, `tpl_html`, 81j)
+- Cause: a srcdoc iframe runs with the viewer's origin; a rendered JSP holds repo markup (`<script>`, `<meta refresh>`, `<img src=http…>`, `<form action>`) that could call `/api/*` or fetch the network.
+- ⇒ iframe `sandbox=""` (no allow-* token) + `referrerpolicy=no-referrer`; `tpl_html.page` puts the CSP meta first in `<head>`; `inert()` drops script/link/iframe/object/embed/base/meta/… and renames every URL attribute to `data-tpl-*`; the page enters only through the `srcdoc` DOM property. Includes resolve through `_Ctx.read` (listing, realpath under the root, secret, *.jsonl; ".." never above the root). Tests `tests/test_tpl_html.py`, `tests/test_structure_preview.py`, `tests/test_structure_tplprev_js.py`.
+- ⚠Never add `allow-scripts` or `allow-same-origin`, never build the frame with `srcdoc=` in markup, never copy a comment through `inert()` (a browser can end it earlier at `--!>`).

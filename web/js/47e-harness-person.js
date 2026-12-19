@@ -9,7 +9,7 @@ function hnPersonCard(x){
   // Unknown commits leave the guarding test unknown too: no «no guarding test» claim then.
   const tip = T('test that now guards it'), tests = ts.length ? ts.map(t => '<span class="hnstp hnpst" title="' + esc(tip) + '">' + esc(t) + '</span>').join('')
     : sha == null ? '' : '<span class="hnstp hnng">' + esc(T('no guarding test')) + '</span>';
-  return '<div class="hnrun hnperson" data-hncpc=person><span class=hnrh><b>' + esc(T('A person')) + '</b> <em class=hnsc>' + esc(x.name == null ? '?' : x.name) + '</em>'
+  return '<div class="hnrun hnperson" data-hncpc=person><span class=hnrh><b class="stat-w is-warn">' + esc(T('A person')) + '</b> <em class=hnsc>' + esc(x.name == null ? '?' : x.name) + '</em>'
     + ' <i class=hntm>' + esc(hnWhen(x.end || x.t0)) + '</i></span><span class="hnsteps hnpss">' + chips + tests + '</span></div>';
 }
 function hnPerson(R, cp){

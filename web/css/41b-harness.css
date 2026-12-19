@@ -135,8 +135,8 @@ html[data-theme=light] .hnvdr.hnvd-check,html[data-theme=light] .hnvdc.hnvd-chec
 .hnnxpre{margin:0;padding:4px 6px;max-width:100%;box-sizing:border-box;white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono,monospace);font-size:10.5px;border:1px solid var(--nx-rule,#232c38);border-radius:4px}
 /* «Results» rows (gate evidence) + «Config map» fold; rows wrap, never scroll sideways */
 .hnres{margin:0 0 12px;min-width:0}
-.hnrun{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:4px 8px;margin:0 0 4px;border:1px solid var(--nx-rule,#232c38);border-left:3px solid var(--nx-ok,#71c269);border-radius:5px;font-size:11px;min-width:0}
-.hnrun.hnng{border-left-color:var(--nx-err,#f45460)}
+/* Gate runs, incidents, quiet checkpoints and person finds are hairline table rows; the verdict is a coloured word (PASS/FAIL, .hntrs), never a side stripe */
+html[data-ui=next] .hnrun{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:5px 2px;margin:0;border:0;border-bottom:1px solid var(--stat-rule,var(--nx-rule));border-radius:0;font-size:11px;min-width:0}
 .hnrh{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px;min-width:0}
 .hntm{font-style:normal;color:var(--nx-t2,#909298);font-variant-numeric:tabular-nums}   /* own class: .hnrt is the rules table (width:100%) */
 .hnrc{font-family:var(--mono,monospace);color:var(--nx-t1,#c9d2df)}
@@ -147,27 +147,22 @@ html[data-theme=light] .hnvdr.hnvd-check,html[data-theme=light] .hnvdc.hnvd-chec
 .hnsteps{display:flex;flex-wrap:wrap;gap:3px 6px;min-width:0;flex:1 1 300px}
 .hnstp{font-family:var(--mono,monospace);font-size:10px;padding:0 5px;border-radius:3px;border:1px solid var(--nx-rule,#232c38);color:var(--nx-t2,#909298);overflow-wrap:anywhere;min-width:0}
 .hnstp.hnng{color:var(--nx-err,#f45460);border-color:var(--nx-err,#f45460)}
-/* Gate report (#27): count tiles, «What is guarding» strip (wraps at 900, no sideways scroll), incident/quiet cards; text colours are >=4.5 tokens, no opacity */
+/* Gate report (#27): count sentence, «What is guarding» strip (wraps at 900, no sideways scroll), incident/quiet rows; text colours are >=4.5 tokens, no opacity */
 .hnrep{margin:0 0 12px;min-width:0}
-.hnrept{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;margin:0 0 10px}
-.hnrepn{display:flex;flex-direction:column;min-width:110px;padding:6px 12px;border:1px solid var(--nx-rule,#232c38);border-top:3px solid var(--nx-idle,#7d7e85);border-radius:6px}
-.hnrepn b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--nx-t1,#c9d2df)}
-.hnrepn span{font-size:11px;color:var(--nx-t2,#909298)}
-.hnrepn-caught{border-top-color:var(--nx-warn,#fad83e)}
-.hnrepn-held{border-top-color:var(--nx-ok,#71c269)}
-.hnrepn-reverted{border-top-color:var(--nx-info,#5899f3)}
-.hnrepn-again{border-top-color:var(--nx-err,#f45460)}
-.hnrepn-person{border-top-color:#b58cf0}
-.hnrepn{font:inherit;background:transparent;color:inherit;text-align:left;cursor:pointer}   /* tiles are toggle buttons (HN.tile) */
-.hnrepn:hover{background:var(--nx-hover,#1b1e23)}
-.hnrepn:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
-.hnrepn.on{background:var(--seg-on-bg,rgba(88,153,243,.15));box-shadow:inset 0 0 0 1px var(--seg-on-bd,rgba(88,153,243,.67))}   /* ⚠no border-color: two classes beat .hnrepn-K and would erase the coloured top */
-.hnrun.hnperson{border-left-color:#b58cf0}
+/* KPI = one sentence of toggle buttons «label n» joined by «·» (47b hnTiles, HN.tile); only a non-zero «Broke again» number is red (.stat-w.is-fail) */
+html[data-ui=next] .hnrept{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 0;margin:0 0 10px;font-size:13px}
+html[data-ui=next] .hnrepn{display:inline;padding:0;margin:0;border:0;border-radius:0;background:none;font:inherit;color:var(--nx-t2);text-align:left;cursor:pointer;white-space:nowrap}
+html[data-ui=next] .hnrepn+.hnrepn::before{content:'·';display:inline-block;margin:0 8px 0 7px;color:var(--nx-t3)}   /* ⚠inline-block: the .on underline does not reach it */
+html[data-ui=next] .hnrepn b{font-variant-numeric:tabular-nums}
+html[data-ui=next] .hnrepn b:not(.stat-w){font-weight:600;color:var(--nx-t1)}
+html[data-ui=next] .hnrepn:hover{color:var(--nx-t1)}
+html[data-ui=next] .hnrepn:focus-visible{outline:2px solid var(--nx-info);outline-offset:2px}
+html[data-ui=next] .hnrepn.on{color:var(--nx-t1);text-decoration:underline;text-underline-offset:3px}
 .hnpss{flex-wrap:wrap;min-width:0}
 .hnpss .hnrc{overflow-wrap:anywhere;min-width:0}
 .hntip{display:inline-block;width:14px;height:14px;line-height:12px;text-align:center;font-size:10px;font-weight:700;border-radius:50%;border:1px solid var(--nx-rule,#232c38);color:var(--nx-t2,#909298);cursor:help}
 .hntip:focus-visible{outline:1px solid var(--nx-info,#5899f3)}
-.hnrepk{font-size:11px}
+.hnrepk{font-size:11px;margin-left:10px}
 .hnrepg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;min-width:0}
 .hnrepgh{font-size:12px;margin-right:2px}
 .hncpb{font:inherit;font-size:11px;display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px;padding:3px 9px;border-radius:12px;border:1px solid var(--nx-rule,#232c38);background:transparent;color:var(--nx-t1,#c9d2df);cursor:pointer;min-width:0}
@@ -175,20 +170,14 @@ html[data-theme=light] .hnvdr.hnvd-check,html[data-theme=light] .hnvdc.hnvd-chec
 .hncpb.on{background:var(--seg-on-bg,rgba(88,153,243,.15));border-color:var(--seg-on-bd,rgba(88,153,243,.67))}
 .hncpb:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
 .hnrepc{min-width:0}
-.hninc.hngo{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px;box-shadow:0 0 0 4px rgba(88,153,243,.18)}
+.hninc.hngo{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
 .hnrepe{font-style:normal;font-family:var(--mono,monospace);color:var(--nx-err,#f45460)}
-.hnrun.hnquiet{border-left-color:var(--nx-idle,#7d7e85)}
 .hnruns>summary{display:block;cursor:pointer;list-style:none;margin-bottom:6px}
 .hnruns>summary::-webkit-details-marker{display:none}
 .hnruns>summary .brh2::before{content:'▸';color:#5d6878}
 .hnruns[open]>summary .brh2::before{content:'▾'}
 .hntra{color:var(--nx-t2,#909298)}
-.hntrs{font-size:10px;font-weight:700;padding:0 5px;border-radius:3px;border:1px solid var(--nx-rule,#232c38);color:var(--nx-t2,#909298)}
-.hntrs-ok{color:var(--nx-ok,#71c269);border-color:var(--nx-ok,#71c269)}
-.hntrs-ng{color:var(--nx-err,#f45460);border-color:var(--nx-err,#f45460)}
-.hntrs-re,.hntrs-rv{color:var(--nx-info,#5899f3);border-color:var(--nx-info,#5899f3)}
-.hntrs-gn{color:var(--nx-warn,#fad83e);border-color:var(--nx-warn,#fad83e)}
-.hntrs-uc{color:var(--nx-t2,#909298)}
+html[data-ui=next] .hntrs{font-size:11px}   /* verdict word: colour and weight come from .stat-w.is-* (47b HN_TRS), no box */
 .hncfg>summary{display:block;cursor:pointer;list-style:none;margin-bottom:6px}
 .hncfg>summary::-webkit-details-marker{display:none}
 .hncfg>summary .brh2::before{content:'▸';color:#5d6878}

@@ -8,14 +8,14 @@ html[data-ui=next] .sesb{display:inline-flex;align-items:center;gap:5px}
 html[data-ui=next] .sesb{min-height:calc(1lh + 10px)}
 html[data-ui=next] .sesb .ic{margin-right:0}
 html[data-ui=next] .sesb .sesbl{font-size:12.5px}
-html[data-ui=next] .sesb b{font:inherit;font-size:11px;font-weight:600;line-height:16px;min-width:16px;padding:0 4px;border-radius:8px;text-align:center}
+/* Badges are bare numbers (no fill, border or radius), «·»-joined like the header text run */
+html[data-ui=next] .sesb b{font:inherit;font-size:12.5px;font-weight:600;line-height:16px;font-variant-numeric:tabular-nums}
 html[data-ui=next] .sesb b:empty{display:none}
-html[data-ui=next] .sesb .sesbn{background:var(--nx-hover);color:var(--nx-t2);border:1px solid var(--nx-rule)}
-/* Red = «Needs your response» rows only (same number as the header chip's red count); FYI rows sit in the neutral #sesbf */
-html[data-ui=next] .sesb .sesba{background:var(--nx-err);color:#fff;border:1px solid transparent}
-/* ⚠Dark only: #fff on dark --nx-err is 3.34:1; 80% err + black gives 4.96:1 (same fix as the rail badge) */
-html[data-ui=next]:not([data-theme=light]) .sesb .sesba{background:color-mix(in srgb,var(--nx-err) 80%,black)}
-html[data-ui=next] .sesb .sesbf{background:none;color:var(--nx-t2);border:1px dashed var(--nx-rule)}
+html[data-ui=next] .sesb b:not(:empty)~b:not(:empty)::before{content:'·';margin-right:5px;color:var(--nx-t3);font-weight:400}
+html[data-ui=next] .sesb .sesbn{color:var(--nx-t2)}
+/* Red = «Needs your response» rows only (same number as the header cell's red count); FYI rows are the muted #sesbf */
+html[data-ui=next] .sesb .sesba{color:var(--stat-need,var(--nx-err))}
+html[data-ui=next] .sesb .sesbf{color:var(--nx-t2);font-weight:400}
 html[data-ui=next] .sesb[aria-expanded=true]{border-color:var(--nx-info);color:var(--nx-t1)}
 /* Drawer head: title · pin · close */
 html[data-ui=next] h2.sesh{align-items:center}
@@ -94,3 +94,34 @@ html[data-ui=next][data-ui] body:not(.sespin) .wrap > .lside .sx .sxid{flex-wrap
 html[data-ui=next][data-ui] body:not(.sespin) .wrap > .lside .sx .sxid > :is(.sb,.swt){max-width:100%;overflow:visible;text-overflow:clip}
 html[data-ui=next][data-ui] body:not(.sespin) .wrap > .lside .sx .sxid > .swt,
 html[data-ui=next][data-ui] body:not(.sespin) .wrap > .lside .sx .sb .sbt{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
+/* R6 one-line session row (40b sessXRow): lead (dot · logo) | toggle button (glyph · project · branch · state word · now · ×N · age) | «Work log» · ›_.
+   ⚠Everything nowrap: name, branch and the now line ellipsize (the now line gives way first), so a narrow drawer never wraps the row. */
+html[data-ui=next] #sess .sxr{display:flex;align-items:center;gap:6px;min-height:28px;min-width:0}
+html[data-ui=next] #sess .sxr > .sxl{height:auto;align-self:center;padding:0 0 0 6px}
+html[data-ui=next] #sess .sxr > .sxl::before{content:none}
+html[data-ui=next] #sess .sxr .sd{width:7px;height:7px;border-radius:50%;flex:0 0 auto}   /* ⚠no background here: this ID rule would beat the .s-* state colours (60) */
+:where(html[data-ui=next] #sess .sxr) .sd{background:#3d4553}   /* base for states without a colour; (0,1,0) so every .s-* .sd wins */
+html[data-ui=next] #sess .sxrb{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;background:none;border:0;padding:2px 0;margin:0;
+  font:inherit;font-size:12px;color:var(--nx-t1);text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;border-radius:4px}
+html[data-ui=next] #sess .sxrb:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
+html[data-ui=next] #sess .sxrb > .stat-g{width:12px}
+html[data-ui=next] #sess .sxrn{font-weight:600;flex:0 1 auto;min-width:3ch;max-width:34%;overflow:hidden;text-overflow:ellipsis}
+html[data-ui=next] #sess .sxrb:hover .sxrn{text-decoration:underline;text-underline-offset:2px}
+html[data-ui=next] #sess .sxrbr{color:var(--nx-info);flex:0 9 auto;min-width:0;max-width:24%;overflow:hidden;text-overflow:ellipsis}
+html[data-ui=next] #sess .sxrst{flex:none}
+html[data-ui=next] #sess .sxrnow{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--nx-t2)}
+html[data-ui=next] #sess .sxrsub,html[data-ui=next] #sess .sxrage{flex:none;color:var(--nx-t2);font-variant-numeric:tabular-nums}
+html[data-ui=next] #sess .sxlog{flex:none;background:none;border:1px solid var(--nx-rule);color:var(--nx-t2);border-radius:5px;font:inherit;font-size:12px;line-height:1.2;padding:1px 6px;cursor:pointer}
+html[data-ui=next] #sess .sxlog:hover{color:var(--nx-t1);border-color:var(--nx-info)}
+html[data-ui=next] #sess .sxlog:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
+html[data-ui=next] #sess .sxr > .stm{margin-right:2px}
+/* R7: the expanded card's header lines no longer open the work log (the «Work log» button does) — no pointer, so 98-a11y does not make them buttons. */
+html[data-ui=next] #sess .sxw > :is(.sx,.sx2,.sq){cursor:auto}
+html[data-ui=next] #sess .sxw.sxo > .sxr{margin-bottom:2px}
+html[data-ui=next] #sess .sxw.sxo > .sx .stm{display:none}   /* ›_ once: the summary row keeps it; only the card under an open summary drops its copy */
+/* R8: working = faint blue tint + a still 1.5px ring on all four sides (box-shadow: no layout shift, no animation — the drawer has many rows);
+   needs you = red ring; ended / unknown = dimmed. ⚠No side stripe. Tokens are 02-status.css (fallbacks keep the ring if they are missing). */
+html[data-ui=next] #sess .sxw:is(.sxk-work,.sxk-need){border-radius:6px;border-bottom-color:transparent;margin:2px 0;padding-left:0;padding-right:2px}
+html[data-ui=next] #sess .sxw.sxk-work{background:var(--stat-work-bg,transparent);box-shadow:inset 0 0 0 1.5px var(--stat-work-edge,var(--nx-info,#5899f3))}
+html[data-ui=next] #sess .sxw.sxk-need{box-shadow:inset 0 0 0 1.5px var(--stat-need,var(--nx-err,#f45460))}
+html[data-ui=next] #sess .sxw:is(.sxk-end,.sxk-unk) > .sxr{opacity:.62}

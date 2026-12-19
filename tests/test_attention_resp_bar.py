@@ -1,4 +1,4 @@
-"""The «Needs your response» bar is an inset shadow, not a wider border (keeps row content aligned)."""
+"""R5: «Needs your response» rows carry no left bar (inset shadow or border) — the signal is the red gutter glyph + word (R2)."""
 import os
 import re
 import unittest
@@ -7,15 +7,12 @@ CSS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 
 
 class AttentionRespBar(unittest.TestCase):
-    def test_resp_row_uses_inset_shadow(self):
+    def test_r5_resp_row_has_no_left_bar(self):
         with open(CSS, encoding="utf-8") as f:
-            src = f.read()
-        rules = re.findall(r"html\[data-ui=next\] \.attn \.atr\.resp\{([^}]*)\}", src)
-        self.assertTrue(rules)
-        body = ";".join(rules)
-        self.assertNotIn("border-left", body)
-        # ⚠ must out-specify `.acb:is(.sxw,.srecr,.atr)` (60-sessions.css) so the teal shadow does not stack
-        self.assertIn("box-shadow:inset 3px 0 0 var(--nx-err)", body)
+            src = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+        for sel, body in re.findall(r"([^{}]*\.atr[^{}]*)\{([^}]*)\}", src):
+            self.assertNotRegex(body, r"inset\s+[1-9]", sel)
+            self.assertNotRegex(body, r"border-left(-width)?:", sel)
 
 
 if __name__ == "__main__":

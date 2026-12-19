@@ -126,7 +126,8 @@ class SessionsButton(unittest.TestCase):
         self.assertIn("<b id=rattnn></b><i id=rattnf></i>", html)
         with open(os.path.join(ROOT, "web", "css", "92-sessions-drawer.css"), encoding="utf-8") as f:
             css = f.read()
-        self.assertIn(".sesb .sesba{background:var(--nx-err)", css)
+        self.assertIn(".sesb .sesba{color:var(--stat-need,var(--nx-err))}", css)   # R4: red text only, no filled badge
+        self.assertNotRegex(css, r"\.sesb \.sesb[naf]\{[^}]*(background:var|border:1px|border-radius)")
 
 
 class KoEntries(unittest.TestCase):

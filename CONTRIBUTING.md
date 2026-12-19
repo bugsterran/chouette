@@ -11,7 +11,7 @@ Settings › «Preferences» and `config.local.json` cover most needs without co
 | Tier | What | How |
 |---|---|---|
 | Bug reports | Welcome | An issue with steps to reproduce, and a check that the bug does not involve conversation text on the page (metadata only). |
-| Extension PRs | Accepted | Structure language plug-ins (`chouette/structure_lang_*.py` via `lang_register`) · CLI adapters (platform readers like `chouette/plat_codex.py`) · pipeline templates (`.claude/pipelines/*.json`). |
+| Extension PRs | Accepted | Structure language plug-ins (`chouette/structure_lang_*.py` via `lang_register`; a template language adds a `preview` {render, mock} like `structure_lang_jsp.py`) · CLI adapters (platform readers like `chouette/plat_codex.py`) · pipeline templates (`.claude/pipelines/*.json`). |
 | Core PRs | Not accepted | Server, UI, state shape. **Fork** for these. |
 
 Why: extensions plug into shared formats, so forks stay compatible with each other.
