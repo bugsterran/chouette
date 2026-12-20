@@ -400,7 +400,7 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
   };
   // R5 (de-template): no left stripe >= 2px and no inset left shadow on the restyled cards and rows, in the dark and the light theme.
   // Runs after each tab paint (each tab fills different parts); ⚠one issue per selector+theme, not per row (the region diff already counts rows).
-  const R5_SEL = '.ovw .ovc, #attn .atr, #alist .card, #feed .row, #todo .td, .hnrun, .plprog>i', r5Seen = new Set();
+  const R5_SEL = '.ovw .ovc, #attn .atr, #alist .card, #feed .row, #todo .td, .hnrun, .plprog>i, .bdc, .brr.on, .brdf.on, .brwt.on, .plmband, .plov, .plvs, .plci, .plnag, .dcm.on, .rvnc, .fhr', r5Seen = new Set();
   const r5Scan = async k => {
     const bad = await ev(`(() => { const out = [], root = document.documentElement, was = root.getAttribute('data-theme');
       const scan = th => { for (const sel of ${JSON.stringify(R5_SEL)}.split(', ')) for (const e of document.querySelectorAll(sel)) {

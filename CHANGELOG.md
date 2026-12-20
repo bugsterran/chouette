@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sessions drawer: each session is one row (state word, now line, subagent count, age); a click or Enter expands it to the full detail and the choice survives polls and reloads; «Work log» is a button on the row.
 - Chat keeps its bubbles; the «Room» pill is shown only where posts of several rooms are mixed (search from the room list), and left stripes are gone from chat, attention rows and alerts.
 - Left colour stripes are gone from Tools, Harness report, Settings (including Diagnostics and hook connect), Structure and the Timeline too: a state shows as a coloured word, a selected item as a tinted, bold row, a running pipeline row as a coloured dot before its name; buttons in an expanded sessions-drawer card use the shared button look.
+- The branch view, diff commit list, review notes, board cards and file history drop their left colour stripes as well: a selected row is tinted and bold, a board card shows its state as a dot before the title in its column's colour.
 
 ### Removed
 

@@ -1,4 +1,4 @@
-"""Subagent groups under a card line up: the run bar is a colour, never extra width.
+"""Subagent groups under a card line up: the run group is a tint, never extra width.
 
 Reads web/css/43-pipeline.css only.
 """
@@ -21,8 +21,9 @@ class PlnagIndent(unittest.TestCase):
         base, run = rule(css, ".plnag"), rule(css, ".plnag.plnagrn")
         self.assertIsNotNone(base)
         self.assertIsNotNone(run)
-        self.assertIn("border-left:2px solid transparent", base)
-        self.assertIn("padding-left:4px", base)
+        # R1 (#291): no left border at all (not even a transparent one); the old 2px bar width moved into the padding.
+        self.assertNotIn("border-left", base)
+        self.assertIn("padding-left:6px", base)
         for prop in ("padding", "margin", "border-left:", "border-left-width", "border-width"):
             self.assertNotIn(prop, run, prop)
 

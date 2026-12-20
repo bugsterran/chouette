@@ -7,7 +7,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠**A state word that wraps is recoloured, never given `.stat-w`** (#285, `41b-harness.css` `.hnvdr` · `85d-hookconn.css` `.hcl` · `85c-diag.css`). `.stat-w` forces `white-space:nowrap`, so a long harness reason or «Partly connected» label overflows its row at 900px.
   - ⇒ Replace a left stripe with `color:var(--stat-fail|--stat-warn)` on the existing element, in a rule scoped `html[data-ui=next]`; selection = background tone + `font-weight:600`.
   - ⚠Delete the stripe and any unscoped hex colour in the source rule. An unscoped rule gets a `#nxcss` twin (`00-core.js`) of the same specificity that comes later, so a scoped override loses to it.
-  - Test: `test_detemplate285_tools_css.py`.
+  - A board card's state is a `.bdt b::before` dot using the same token as its column's `h4::before` dot; the palette chip stays tint-only (#291).
+  - Test: `test_detemplate285_tools_css.py` · `test_detemplate291_rows_css.py` (branch, diff commit list, review note, board, file history).
 - ⚠**A morph-patched host must carry `data-mkeep`** (`08-ui-kit.js` `morphKids` · `49-overview.js` `ovHtml` · `49d-overview-changes.js`). `ovPaint` morphs `#feed` every poll from markup where the «Changes» layer host `#ovcp` is empty, so without the marker each poll wiped the inline diff and the open line-comment editor.
   - ⇒ A node with `data-mkeep` on both sides gets its attributes synced and its children kept; its own painter (`ovcpPaint`) fills them and rebuilds a recreated host (tab switch).
   - ⚠Attributes are synced from markup, so the layer's open state (`on` class, `hidden`) must be in `ovHtml`'s markup; set it on the node by hand and the next poll reverts it.

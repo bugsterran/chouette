@@ -54,7 +54,7 @@ html[data-ui=next][data-ui] .rvnb{position:absolute;left:1px;top:1px;width:16px;
 html[data-ui=next] table.sbs tr:hover .rvnb,html[data-ui=next] .rvnb:focus-visible{opacity:1}
 html[data-ui=next] table.sbs tr.rvnr td{padding:4px 8px;background:var(--nx-panel);white-space:normal}
 html[data-ui=next] .rvnc{box-sizing:border-box;max-width:760px;padding:6px 8px;background:var(--nx-bg);color:var(--nx-t1);
-  border:1px solid var(--nx-rule);border-left:3px solid var(--nx-info);border-radius:var(--pop-r);font-family:var(--nx-sans)}
+  border:1px solid var(--nx-rule);border-radius:var(--pop-r);font-family:var(--nx-sans)}
 html[data-ui=next] .rvnh{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--nx-t2)}
 html[data-ui=next] .rvnh b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--nx-t1);font:12px ui-monospace,monospace}
 html[data-ui=next] .rvnh b + button,html[data-ui=next] .rvnk{margin-left:auto}

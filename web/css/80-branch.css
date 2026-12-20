@@ -26,9 +26,8 @@ html[data-ui=next] .brsvg.dim path.hl{stroke-width:2.6}
 @container (max-width:560px){.brr>u{display:none}}
 @container (max-width:380px){.brr>s{display:none}}
 .brr:hover{background:#161c25}
-/* ⚠The old 15% bg + dim outline read as "nothing happened" in every tone. The inset bar is a box-shadow on
-   purpose: the ?ui=next twins remap background/border/outline colors but never box-shadow. */
-.brr.on{background:#1f6feb47;outline:1px solid #4a8fe8;box-shadow:inset 3px 0 0 #58a6ff}
+/* ⚠The old 15% bg + dim outline read as "nothing happened" in every tone: selection = 28% tint + 1px outline + bold title, no left stripe. */
+.brr.on{background:#1f6feb47;outline:1px solid #4a8fe8}
 .brr.on b{color:#eaf1fa;font-weight:600}
 /* ⚠Huge shrink on <b>: inside .brsj the title gives way first, ref chips (shrink 1) only once it hits 0. */
 .brr b{flex:1 1000000 auto;min-width:64px;overflow:hidden;text-overflow:ellipsis;color:#c3ccda;
@@ -117,8 +116,9 @@ html.brpgr .brpan{border-left-color:var(--nx-t3,#3a4657)}
 .brdf{display:flex;gap:6px;align-items:center;width:100%;text-align:left;background:none;border:0;
   border-bottom:1px solid #161d27;color:#a8b3c4;font:inherit;font-size:11px;padding:3px 3px;cursor:pointer}
 .brdf:hover{background:#1b2231}
-.brdf.on{background:#1d2b42;box-shadow:inset 3px 0 0 #58a6ff}
+.brdf.on{background:#1d2b42}
 .brdf b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;color:#c3ccda}
+.brdf.on b{font-weight:600}
 /* sha · age never wraps: the subject <b> (min-width 0) gives way instead; it broke mid-token at every width. */
 .brdf em{font-style:normal;color:#6b7688;font-size:10px}
 .brdf[data-bpp] em{flex:0 0 auto;white-space:nowrap}
@@ -132,7 +132,9 @@ html.brpgr .brpan{border-left-color:var(--nx-t3,#3a4657)}
 html[data-ui=next] .brwt{display:flex;gap:5px;align-items:center;width:100%;text-align:left;cursor:pointer;background:none;
   border:0;border-top:1px solid var(--nx-rule);color:var(--nx-t1);font:inherit;font-size:11px;padding:5px 3px 3px}
 html[data-ui=next] .brwt:hover{background:var(--nx-hover)}
-html[data-ui=next] .brwt.on{box-shadow:inset 3px 0 0 var(--nx-info)}
+html[data-ui=next] .brwt.on{background:color-mix(in srgb,var(--nx-info) 12%,transparent)}
+/* ⚠t3 on the 12% info tint is 4.30:1 on the dark panel ⇒ t2 (>= 5.03:1 in every tone). */
+html[data-ui=next] .brwt.on em{color:var(--nx-t2)}
 /* ★Worktree title was 61/57px clipped: wrap at / or - instead of ellipsis. */
 html[data-ui=next] .brwt b{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;font-weight:600}
 html[data-ui=next] .brwt em{margin-left:auto;font-style:normal;color:var(--nx-t3);font-size:10px;flex:0 0 auto}

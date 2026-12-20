@@ -176,7 +176,7 @@ aside{align-self:start;max-height:100%;min-height:0;overflow-y:auto;overscroll-b
       font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#a8b3c4}
     .dcm+.dcm{border-top:1px solid #1a212b}
     .dcm:hover{background:#1b2431;color:#fff}
-    .dcm.on{background:#1d2836;color:#fff;box-shadow:inset 2px 0 0 #5a8fd6}
+    .dcm.on{background:#1d2836;color:#fff;font-weight:600}
     .dcs{flex:0 0 auto;color:#e8913a}
     .dct{flex:0 0 auto;color:#8b95a7;font-size:11px}
     .dca{flex:0 0 auto;color:#6b7688;font-size:10.5px;min-width:52px}
