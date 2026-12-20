@@ -84,7 +84,9 @@ const SHOTS = [
   } },
   { name: 'tokens', async run(P) {
     await P.ev(tab('token'));
-    await P.wait(`/1\\.6B/.test(document.getElementById('feed').innerText)`, 'token cards');
+    // ⚠Wait on the shape of the weekly total (any "<n>B"), not a fixed value: the demo total moves with the
+    // generated data (was 1.6B, then 1.9B) and a hard-coded number timed the whole run out.
+    await P.wait(`/\\b\\d+(\\.\\d+)?B\\b/.test(document.getElementById('feed').innerText)`, 'token cards');
   } },
   // GUIDE.md only: the session drawer stays in its own shot.
   { name: 'sessions-drawer', async run(P) {
