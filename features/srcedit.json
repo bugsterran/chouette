@@ -1,0 +1,13 @@
+{
+  "id": "srcedit",
+  "title": "Source edits",
+  "default_on_public": false,
+  "default_on": false,
+  "deps": [],
+  "modules": ["srcedit"],
+  "routes": ["/api/structure/save"],
+  "threads": [],
+  "state_keys": [],
+  "web": [],
+  "settings": []
+}

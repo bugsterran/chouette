@@ -25,7 +25,10 @@ function strTreeAdapt(kind, j){
   if(!j || !j.ok) return { ok: false, locked: !!(j && j.locked), bin: !!(j && j.bin), gone: !!(j && j.gone), msg: fail.msg, vars: fail.vars };
   const code = (j.code != null) ? j.code : j.text;
   return { ok: true, text: String(code == null ? '' : code), lines: +(j.n || j.lines) || 0, bytes: +j.bytes || 0,
-           truncated: !!j.truncated, enc: String(j.enc || ''), note: j.note ? String(j.note) : '' };
+           truncated: !!j.truncated, enc: String(j.enc || ''), note: j.note ? String(j.note) : '',
+           // 81k: sha256 of the full raw bytes (the save base) and whether the server lets this file be edited — never re-derived here
+           sha: /^[0-9a-f]{64}$/.test(String(j.sha || '')) ? String(j.sha) : '',
+           edit: { ok: !!(j.edit && j.edit.ok === true), why: String((j.edit && j.edit.why) || '') } };
 }
 function strTreeRedraw(){ if(strPop && strPop.tree) strPopPaint(); }
 function strTreeGet(p){
@@ -91,9 +94,10 @@ function strTreeCode(g, q){
   if(!g) return '<div class=strpnl>' + esc(T('Reading the code…')) + '</div>';
   if(!g.ok) return '<div class=strpnl>' + esc(g.gone ? T('Deleted file') : g.locked ? T('File cannot be opened') : g.bin ? T('Binary file') : TV(g)) + '</div>';
   const enc = (g.enc && g.enc !== 'utf-8') ? g.enc : '';
-  const notes = (g.truncated ? '<div class=strpnh>' + esc(T('First 512 KB only')) + '</div>' : '')
+  let notes = (g.truncated ? '<div class=strpnh>' + esc(T('First 512 KB only')) + '</div>' : '')
     + ((g.note || enc) ? '<div class=strpnh>' + esc(T(g.note || 'Not UTF-8 — shown with a guessed encoding'))
                          + (enc ? ' (' + esc(enc) + ')' : '') + '</div>' : '');
+  notes = srcEdDoneHtml(q) + notes;
   if(strIsTpl(q.file) && strTplv === 'prev') return notes + strTplBody(strTplGet(q.p, q.file));   // 81j; filled by strTplMount
   if(!q.fold || q.fold.file !== q.file) q.fold = { file: q.file, ranges: strFoldRanges(g.text, strFoldKind(q.file)), shut: new Set() };
   if(q.line > 0) strFoldReveal(q.fold.ranges, q.fold.shut, q.line - 1);     // a deep link never lands inside a fold
@@ -149,6 +153,8 @@ function strTreePaintCode(body){
   if(!el) return;
   if(!q.file){ el.innerHTML = '<div class=strpnl>' + esc(T('Pick a file on the left · ↑↓ move · Enter open · ←→ fold')) + '</div>';
                el.dataset.k = ''; return; }
+  if(q.edit && (q.edit.p !== q.p || q.edit.file !== q.file)) q.edit = null;
+  if(q.edit){ srcEdPaint(el, q); return; }        // 81k: no fold or markdown paint while editing
   const ls = strTreeLs[q.p], del = !!(ls && ls.ok && ls.files.some(e => e.p === q.file && e.st === 'D'));
   const g = del ? { ok: false, gone: true } : strTreeFile(q.p, q.file, q.line);     // deleted: never fetched
   if(g && g.ok && q.find){ q.line = strSrcDeclLine(g.text, q.find) || q.line; q.find = ''; }
@@ -207,7 +213,8 @@ function strTreeBrSync(){
   t.insertAdjacentHTML('afterend', h);
   const bb = D.getElementById('spbr'), p = strPop.tree.p;
   // ⚠Overlay mode (window.open blocked) covers the page — close it first; a real window stays open.
-  if(bb) bb.onclick = () => { if(!(strWin && !strWin.closed)) strPopClose(); strBrGo(p); try{ window.focus(); }catch(e){ softErr('spbr-focus', e); } };
+  if(bb) bb.onclick = () => { if(!(strWin && !strWin.closed)){ strPopClose(); if(strPop) return; }   // still open = unsaved edits asked (81k)
+    strBrGo(p); try{ window.focus(); }catch(e){ softErr('spbr-focus', e); } };
 }
 function strTreeOpenFile(p){ strSrcGo(p, 0, ''); }
 // Arrows open the file row the cursor settles on: one fetch + nav entry per burst, not per keypress.

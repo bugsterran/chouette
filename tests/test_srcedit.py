@@ -1,0 +1,287 @@
+"""R1-R4: chouette/srcedit.py save() on temp dirs only.
+Patched on srcedit: `sessions_rows`, `live_cwds`, `_wt_of`, `TRASH_DIR`, `LOG_PATH`; on structure_tree: `_struct_src_root`,
+`_claude_dirs`, `_tree_git_ls` (no git runs). The live repo and DATA_DIR are never touched."""
+import glob
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+from tests._load import chouette
+
+S = chouette("srcedit")
+T = chouette("structure_tree")
+MARK = "SRCEDIT-MARKER-7f3a"
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-srcedit-"))
+        self.root = os.path.join(self.tmp, "proj")
+        self.out = os.path.join(self.tmp, "outside")
+        self.trash = os.path.join(self.tmp, "trash")
+        self.log = os.path.join(self.tmp, "data", "srcedit.jsonl")
+        for d in (self.root, self.out, os.path.join(self.tmp, "claude")):
+            os.makedirs(d)
+        self.rows = []
+        self.listed = None                      # None = walk the tmp root
+        T._tree_cache.clear()
+        roots = lambda p: (os.path.realpath(p) if p and os.path.realpath(p) == self.root else "")
+        pats = [mock.patch.object(T, "_struct_src_root", roots),
+                mock.patch.object(T, "_claude_dirs", lambda: {os.path.join(self.tmp, "claude")}),
+                mock.patch.object(S, "sessions_rows", lambda: self.rows),
+                mock.patch.object(S, "live_cwds", lambda: {}),
+                mock.patch.object(S, "_wt_of", lambda c: None),
+                mock.patch.object(S, "TRASH_DIR", self.trash),
+                mock.patch.object(S, "LOG_PATH", self.log)]
+        for p in pats:
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(T._tree_cache.clear)
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def put(self, rel, data, base=None):
+        fp = os.path.join(base or self.root, rel)
+        os.makedirs(os.path.dirname(fp), exist_ok=True)
+        with open(fp, "wb") as f:
+            f.write(data)
+        return fp
+
+    def raw(self, rel):
+        with open(os.path.join(self.root, rel), "rb") as f:
+            return f.read()
+
+    def save(self, rel, text, base=None, dry=False):
+        T._tree_cache.clear()
+        if base is None:
+            base = sha(self.raw(rel)) if os.path.isfile(os.path.join(self.root, rel)) else "0" * 64
+        return S.save({"path": self.root, "file": rel, "text": text, "base": base, "dry": dry})
+
+    def backups(self):
+        return glob.glob(os.path.join(self.trash, "*", "*"))
+
+    def logs(self):
+        try:
+            with open(self.log, encoding="utf-8") as f:
+                return [json.loads(x) for x in f.read().splitlines()]
+        except OSError:
+            return []
+
+
+class SaveTest(Base):
+    def test_R1_dry_diff_then_write_and_backup(self):
+        self.put("a.py", b"one\ntwo\n")
+        code, out = self.save("a.py", "one\nTWO\n", dry=True)
+        self.assertEqual(code, 200, out)
+        self.assertIn("-two\n+TWO\n", out["diff"])
+        self.assertEqual((out["base"], out["live"]), (sha(b"one\ntwo\n"), []))
+        self.assertNotIn("cut", out)
+        self.assertEqual(self.raw("a.py"), b"one\ntwo\n")             # dry writes nothing
+        code, out = self.save("a.py", "one\nTWO\n")
+        self.assertEqual(code, 200, out)
+        self.assertEqual(self.raw("a.py"), b"one\nTWO\n")
+        self.assertEqual(out["sha"], sha(b"one\nTWO\n"))
+        with open(out["backup"], "rb") as f:
+            self.assertEqual(f.read(), b"one\ntwo\n")
+        self.assertTrue(os.path.basename(out["backup"]).startswith("srcedit-a.py"))
+
+    def test_R1_crlf_and_bom_kept(self):
+        self.put("w.txt", b"\xef\xbb\xbfa\r\nb\r\n")
+        code, out = self.save("w.txt", "\ufeffa\nB\n")
+        self.assertEqual(code, 200, out)
+        self.assertEqual(self.raw("w.txt"), b"\xef\xbb\xbfa\r\nB\r\n")
+        self.put("n.txt", b"x\n")
+        code, out = self.save("n.txt", "x\ny")                       # no BOM added, LF kept
+        self.assertEqual((code, self.raw("n.txt")), (200, b"x\ny"))
+
+    def test_R1_mode_kept_and_no_change_refused(self):
+        fp = self.put("run.sh", b"echo 1\n")
+        os.chmod(fp, 0o755)
+        self.assertEqual(self.save("run.sh", "echo 2\n")[0], 200)
+        self.assertEqual(os.stat(fp).st_mode & 0o777, 0o755)
+        self.assertEqual(self.save("run.sh", "echo 2\n")[0], 400)   # same bytes: no write, no backup
+        self.assertEqual(len(self.backups()), 1)
+
+    def test_R1_diff_cap_cut(self):
+        self.put("big.txt", b"a\n" * 1000)
+        with mock.patch.object(S, "SE_DIFF_MAX", 200):
+            code, out = self.save("big.txt", "b\n" * 1000, dry=True)
+        self.assertEqual(code, 200)
+        self.assertTrue(out["cut"])
+        self.assertLessEqual(len(out["diff"].encode("utf-8")), 200)
+
+    def test_R2_changed_on_disk_409(self):
+        self.put("a.py", b"v1\n")
+        base = sha(b"v1\n")
+        self.put("a.py", b"v2 from an editor\n")
+        for dry in (True, False):
+            code, out = self.save("a.py", "mine\n", base=base, dry=dry)
+            self.assertEqual((code, out.get("changed")), (409, True))
+        self.assertEqual(self.raw("a.py"), b"v2 from an editor\n")
+        self.assertEqual(self.backups(), [])
+
+    def test_R2_changed_between_check_and_replace(self):
+        self.put("a.py", b"v1\n")
+        real = S._read_old
+        calls = []
+
+        def late(fp):
+            calls.append(fp)
+            if len(calls) == 2:                                       # the re-read inside _write
+                with open(fp, "wb") as f:
+                    f.write(b"raced\n")
+            return real(fp)
+        with mock.patch.object(S, "_read_old", late):
+            code, out = self.save("a.py", "mine\n")
+        self.assertEqual((code, out.get("changed")), (409, True))
+        self.assertEqual(self.raw("a.py"), b"raced\n")
+        self.assertEqual([p for p in os.listdir(self.root) if "chouette-tmp" in p], [])
+
+    def test_R3_live_session_busy(self):
+        self.put("a.py", b"x\n")
+        self.rows = [{"sid": "s1", "mbox": "m1", "project": "proj", "state": "idle", "cwd": os.path.join(self.root, "sub")}]
+        code, out = self.save("a.py", "y\n", dry=True)
+        self.assertEqual((code, out["live"]), (200, [{"sid": "s1", "mbox": "m1", "project": "proj"}]))
+        code, out = self.save("a.py", "y\n")
+        self.assertEqual((code, out["busy"]), (409, True))
+        self.rows = [{"sid": "s2", "state": "unknown", "cwd": self.tmp}]     # a parent folder covers the root too
+        self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
+        self.rows = [{"sid": "s3", "state": "done", "cwd": self.root}]       # ended rows do not block
+        self.assertEqual(self.save("a.py", "y\n")[0], 200)
+
+    def test_R3_unknown_liveness_busy_null(self):
+        self.put("a.py", b"x\n")
+
+        def boom():
+            raise OSError("ps failed")
+        with mock.patch.object(S, "sessions_rows", boom):
+            code, out = self.save("a.py", "y\n")
+            self.assertEqual((code, out["busy"]), (409, None))
+            self.assertIsNone(self.save("a.py", "y\n", dry=True)[1]["live"])
+        with mock.patch.object(S, "live_cwds", lambda: None):
+            self.assertEqual(self.save("a.py", "y\n")[1]["busy"], None)
+        with mock.patch.object(S, "live_cwds", lambda: {self.root: 1}):     # a process there, no row
+            self.assertEqual(self.save("a.py", "y\n")[1]["busy"], True)
+        self.assertEqual(self.raw("a.py"), b"x\n")
+        self.assertEqual(self.backups(), [])
+
+
+class GuardTest(Base):
+    def refused(self, rel, text="new\n", code=None, base=None):
+        before = {p: open(p, "rb").read() for p in glob.glob(os.path.join(self.tmp, "**", "*"), recursive=True)
+                  if os.path.isfile(p) and not os.path.islink(p) and p != self.log}
+        c, out = self.save(rel, text, base=base)
+        self.assertGreaterEqual(c, 400, (rel, out))
+        if code:
+            self.assertEqual(c, code, (rel, out))
+        self.assertFalse(out["ok"])
+        after = {p: open(p, "rb").read() for p in before}
+        self.assertEqual(before, after, rel)
+        self.assertEqual(self.backups(), [])
+        return out
+
+    def test_R4_paths(self):
+        self.put("a.py", b"x\n")
+        self.put("secret.txt", b"x\n", base=self.out)
+        self.refused("../outside/secret.txt", code=400)
+        self.refused(os.path.join(self.out, "secret.txt"), code=400)
+        self.put(".git/config", b"[core]\n")
+        self.refused(".git/config", code=403)
+        self.refused("sub/.GIT/x", code=403)
+
+    def test_R4_symlinks(self):
+        self.put("x.txt", b"out\n", base=self.out)
+        os.symlink(os.path.join(self.out, "x.txt"), os.path.join(self.root, "esc.txt"))
+        self.put("real.txt", b"in\n")
+        os.symlink(os.path.join(self.root, "real.txt"), os.path.join(self.root, "link.txt"))
+        self.refused("esc.txt", base=sha(b"out\n"), code=403)
+        self.refused("link.txt", base=sha(b"in\n"), code=403)
+        self.assertTrue(os.path.islink(os.path.join(self.root, "link.txt")))
+        self.put("config", b"[core]\n", base=os.path.join(self.root, ".git"))
+        os.symlink(os.path.join(self.root, ".git"), os.path.join(self.root, "g"))   # a dir link into .git
+        with mock.patch.object(T, "_tree_get", lambda r: ((None, {"g/config"}, False, False), False)):
+            self.refused("g/config", base=sha(b"[core]\n"), code=403)
+
+    def test_R4_tool_config_refused(self):
+        rels = [".claude/agents/x.md", "sub/.Claude/settings.json", ".mcp.json", "pkg/.MCP.json", "cfg/settings.json"]
+        for rel in rels[:4]:
+            self.put(rel, b"{}\n")
+        os.symlink(os.path.join(self.root, ".claude"), os.path.join(self.root, "cfg"))   # a dir link into .claude
+        self.put("settings.json", b"{}\n", base=os.path.join(self.root, ".claude"))
+        with mock.patch.object(T, "_tree_get", lambda r: ((None, set(rels), False, False), False)):
+            for rel in rels:
+                with self.subTest(rel=rel):
+                    out = self.refused(rel, base=sha(b"{}\n"), code=403)
+                    self.assertEqual(out["err"], T.TOOL_CFG_WHY)
+
+    def test_R4_fifo_and_unlisted(self):
+        os.mkfifo(os.path.join(self.root, "pipe"))
+        with mock.patch.object(T, "_tree_get", lambda r: ((None, {"pipe"}, False, False), False)):
+            self.refused("pipe", code=400)
+        self.refused("nope.py", code=404)
+
+    def test_R4_content(self):
+        self.put("bin.dat", b"a\x00b\n")
+        self.refused("bin.dat", base=sha(b"a\x00b\n"))
+        self.put("a.py", b"x\n")
+        self.refused("a.py", text="x\x00\n")
+        self.refused("a.py", text="ok\rmac\n")
+        self.put("k.txt", b"-----BEGIN RSA PRIVATE KEY-----\n")
+        self.refused("k.txt", code=403)
+        self.refused("a.py", text="-----BEGIN PRIVATE KEY-----\n", code=403)
+        self.put("ko.txt", "\ud55c\uae00\n".encode("cp949"))
+        self.refused("ko.txt", code=400)
+        self.put("mix.txt", b"a\r\nb\n")
+        self.refused("mix.txt", code=400)
+        self.put(".env", b"K=1\n")
+        with mock.patch.object(T, "_tree_get", lambda r: ((None, {".env"}, False, False), False)):
+            self.refused(".env", code=403)
+
+    def test_R4_size_caps(self):
+        with mock.patch.object(T, "FILE_MAX_BYTES", 64):
+            self.put("big.txt", b"x" * 65)
+            self.refused("big.txt", code=413)
+            self.put("s.txt", b"x\n")
+            self.refused("s.txt", text="y" * 65, code=413)
+
+    def test_R4_bad_args(self):
+        self.put("a.py", b"x\n")
+        good = {"path": self.root, "file": "a.py", "text": "y\n", "base": sha(b"x\n"), "dry": False}
+        for k, v in (("base", "ABC"), ("base", sha(b"x\n") + "\n"), ("dry", "false"), ("text", None), ("file", 3)):
+            with self.subTest(k=k, v=v):
+                self.assertEqual(S.save(dict(good, **{k: v}))[0], 400)
+        self.assertEqual(S.save(None)[0], 400)
+        self.assertEqual(S.save(dict(good, path=self.out))[0], 403)
+        self.assertEqual(self.raw("a.py"), b"x\n")
+
+    def test_R4_log_metadata_only(self):
+        self.put("a.py", b"x\n")
+        self.save("a.py", MARK + "\n", dry=True)                   # a clean preview is not logged
+        self.save("a.py", MARK + "\n")
+        self.save("a.py", MARK + "\n", base="0" * 64)
+        rows = self.logs()
+        self.assertEqual(len(rows), 2)
+        for r in rows:
+            self.assertEqual(set(r), {"t", "root", "file", "old", "new", "outcome", "code"})
+        self.assertEqual([(r["file"], r["old"], r["new"], r["outcome"], r["code"]) for r in rows],
+                         [("a.py", 2, len(MARK) + 1, "ok", 200), ("a.py", len(MARK) + 1, None, "changed", 409)])
+        with open(self.log, encoding="utf-8") as f:
+            self.assertNotIn(MARK, f.read())
+
+    def test_R4_log_keeps_newest(self):
+        self.put("a.py", b"x\n")
+        with mock.patch.object(S, "LOG_KEEP", 3):
+            for _ in range(5):
+                self.save("nope.py", "y\n")
+        self.assertEqual(len(self.logs()), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

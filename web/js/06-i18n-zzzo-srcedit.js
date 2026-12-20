@@ -1,0 +1,32 @@
+// Korean for the source viewer «Edit» → «Save» (81k, feature «srcedit»).
+Object.assign(I18N.ko, {
+  'A session is working in this folder (or it cannot be told) — the change is relayed instead of written.': '이 폴더에서 세션이 작업 중입니다 (또는 알 수 없습니다) — 파일을 쓰지 않고 변경을 세션에 전달합니다.',
+  'A session is working in this folder': '이 폴더에서 세션이 작업 중입니다',
+  'A session may be working in this folder but none has a mailbox — ask it in its terminal': '이 폴더에서 세션이 작업 중일 수 있지만 메일박스가 있는 세션이 없습니다 — 그 터미널에서 요청하세요',
+  'Back to edit': '편집으로 돌아가기',
+  'Confirm save': '저장 확인',
+  'Discard edits': '편집 버리기',
+  'Discard the unsaved edits?': '저장하지 않은 편집을 버릴까요?',
+  'Discard the unsaved edits and close?': '저장하지 않은 편집을 버리고 닫을까요?',
+  'Edit this file (preview, then confirm)': '이 파일 편집 (미리보기 후 확인)',
+  'File changed on disk since you opened it': '연 뒤에 디스크의 파일이 바뀌었습니다',
+  'File text': '파일 내용',
+  'Keep editing': '계속 편집',
+  'No changes to save': '저장할 변경이 없습니다',
+  'Reload drops your edits': '새로고침하면 편집 내용이 사라집니다',
+  'Saved — the previous version is in the backup folder': '저장했습니다 — 이전 버전은 백업 폴더에 있습니다',
+  'The current file is copied to the backup folder before it is written': '쓰기 전에 현재 파일을 백업 폴더에 복사합니다',
+  'This file cannot be edited here': '이 파일은 여기서 편집할 수 없습니다',
+  'Too large to relay — ask in its terminal': '전달하기에 너무 큽니다 — 그 터미널에서 요청하세요',
+  'Unsaved edits — discard them and open {file}?': '저장하지 않은 편집이 있습니다 — 버리고 {file}을(를) 열까요?',
+  // chouette/structure_tree.py _edit_why and chouette/srcedit.py refusals (shown through TE)
+  'Repository internals cannot be edited': '저장소 내부 파일은 편집할 수 없습니다',
+  'Symlinked file cannot be edited': '심볼릭 링크 파일은 편집할 수 없습니다',
+  'Only UTF-8 files can be edited': 'UTF-8 파일만 편집할 수 있습니다',
+  'Mixed line endings cannot be edited here': '줄 끝이 섞인 파일은 여기서 편집할 수 없습니다',
+  'File too large to edit': '편집하기에 너무 큰 파일입니다',
+  'Not a regular file': '일반 파일이 아닙니다',
+  'Tool config is edited from Tools, not here': '도구 설정은 여기가 아니라 도구 화면에서 고칩니다',
+  'bad path': '잘못된 경로',
+  'Source edits': '소스 편집',   // features/srcedit.json title (Settings › «Features»)
+});

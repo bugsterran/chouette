@@ -296,7 +296,13 @@ function strPopShow(name){
     w._sp = sp; strWins[nm] = w;
     const act = () => { strPop = w._sp; strWin = w; };   // the window being used becomes the active one
     w.addEventListener('focus', act); w.addEventListener('pointerdown', act, true);
-    w.addEventListener('keydown', ev => { act(); if(ev.key === 'Escape') w.close(); }, true);   // Esc closes this window only
+    w.addEventListener('keydown', ev => {   // Esc closes this window only; unsaved source edits (81k) ask first
+      act();
+      if(ev.key !== 'Escape') return;
+      if(srcEdEsc(w._sp)){ ev.preventDefault(); ev.stopPropagation(); return; }
+      w.close();
+    }, true);
+    w.addEventListener('beforeunload', ev => { if(srcEdUnsaved(w._sp)){ ev.preventDefault(); ev.returnValue = ''; } });   // window close button
     w.addEventListener('unload', () => { delete strWins[nm]; if(strWin === w){ strWin = null; strPop = null; } });
     try{ w.document.title = T('Structure') + ' — ' + (name || ''); w.focus(); }catch(e){ softErr('strpop-title', e); }
   }else{
@@ -307,6 +313,7 @@ function strPopShow(name){
   strPopPaint();
 }
 function strPopClose(){
+  if(srcEdEsc(strPop)) return;               // unsaved source edits (81k): the pane asks first, strPop stays set
   strPop = null;
   if(strWin && !strWin.closed){ try{ strWin.close(); }catch(e){} }
   strWin = null;

@@ -38,6 +38,7 @@ from chouette import pl_reqs
 from chouette.structure_preview import MOCK_MAX as TPL_MOCK_MAX, preview_post as tpl_preview_post
 from chouette.findings import set_item as findings_set
 from chouette.git_write import handle as git_op
+from chouette.srcedit import SE_BODY_MAX, save as srcedit_save
 
 class _PostRoutes:
     # ★The user **writes directly.** Before it was read-only: humans only watched and had to go through an agent to speak
@@ -480,6 +481,27 @@ class _PostRoutes:
             code, out = 500, {"ok": False, "err": type(e).__name__}
         return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
 
+    def _p_structure_save(self, u):
+        # Source «Edit» → «Save» {path, file, text, base, dry} (chouette/srcedit.py); ⚠viewer Origin first, body unread on refusal
+        if not _cfg.viewer_origin(self.headers.get("Origin")):
+            self._body_unread()
+            return self._send(403, json.dumps({"ok": False, "err": "viewer origin required"}),
+                              "application/json; charset=utf-8")
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n > SE_BODY_MAX:      # _body_json alone would answer None (400); the screen needs «too large»
+            self._body_unread()
+            return self._send(413, json.dumps({"ok": False, "err": "File too large to edit"}),
+                              "application/json; charset=utf-8")
+        req = self._body_json(SE_BODY_MAX, None)
+        try:
+            code, out = srcedit_save(req)
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": type(e).__name__}
+        return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
+
     # ⚠Acts as the person or runs a process: viewer Origin required (no Origin = 403); do_POST lets Origin-less posts through.
     _vo = lambda fn: lambda self, u: None if self._refuse_origin() else fn(self, u)   # noqa: E731
     _POST_ROUTES = {
@@ -496,5 +518,5 @@ class _PostRoutes:
         "/api/hooks/remove": _p_hooks_remove, "/api/plugins/toggle": _p_plugins_toggle, "/api/git/op": _p_git_op,
         "/api/todo/add": _p_todo, "/api/todo/set": _p_todo, "/api/todo/agent": _p_todo,
         "/api/ui-prefs": _p_ui_prefs, "/api/ui-prefs/reset": _p_ui_prefs, "/api/act": _p_act,
-        "/api/structure/preview": _vo(_p_struct_preview),
+        "/api/structure/preview": _vo(_p_struct_preview), "/api/structure/save": _p_structure_save,
     }

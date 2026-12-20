@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **A browser textarea turns CRLF into LF and keeps an invisible BOM** (`chouette/srcedit.py` `_new_bytes`, `structure_tree._edit_why`).
+  - Cause: saving `textarea.value` as-is rewrote every line of a CRLF file and could double a BOM.
+  - ⇒ the server strips a leading U+FEFF, re-adds the old BOM, and turns `\n` back into `\r\n` when every old line ended in CRLF; a mixed or bare-CR file is not editable (`edit.ok` false, 400 on save).
+  - ⚠The rule lives in `structure_tree` only (`_eol_kind` · `_edit_why`); the client takes `edit.ok` from the server and never re-derives it.
+  - ⚠`os.replace` over a symlink turns it into a regular file: a symlinked final file is refused, and a `.git` segment is checked on the realpath too (a dir link into `.git`).
+
 - **A local `.semgrep.yml` used to replace the registry packs** (`chouette/sec_checks.py` `detect`, repo `.semgrep.yml`).
   - Cause: with a project config the plan ran only that config, so adding the git-write rule pack would have dropped `p/python` · `p/javascript` · `p/secrets` from Chouette's own scan.
   - ⇒ online: `--config .semgrep.yml` + the registry packs in one run (`net: True`); offline: the project config alone (`tests/test_sec_semgrep_cfg.py`).

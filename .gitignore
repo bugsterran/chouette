@@ -132,6 +132,9 @@ evstart/
 acct/
 sesspid/
 clears.jsonl
+# write logs of the opt-in writers (metadata only, local to this install)
+gitops.jsonl
+srcedit.jsonl
 
 # wheel build output (setup.py)
 build/

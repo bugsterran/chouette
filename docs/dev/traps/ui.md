@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**Questions inside the «Source» popup are inline, never `uiConfirm`** (#287, `81k-structure-edit.js`). The popup is usually a child window; `uiConfirm` opens its `<dialog>` in the opener document, unseen, and the save waits forever.
+  - ⇒ The save preview, «Ask the session», the 409 «Reload» bar and the unsaved-switch question are drawn in the popup's right pane (`srcEdPaint`, buttons `data-se` through 81d `strSrcClick`).
+  - ⚠The editor textarea is built once per edit and mode (`dataset.k = se:<id>:<mode>`); rebuilding it on a poll repaint drops typed text, caret and scroll. Its keydown stops propagation, or the tree's arrows and Alt+←→ fire while typing.
+  - ⚠Esc in the child window is caught by 81 `strPopShow`'s capture listener before the textarea sees it. ⇒ That listener and `strPopClose` (overlay Esc via 35c, ×, the branch badge) call `srcEdEsc` first: with unsaved text they show the inline «Discard the unsaved edits and close?» and keep the popup; the window close button gets `beforeunload`. Never call `w.close()` without that check.
+
 - ⚠**A state word that wraps is recoloured, never given `.stat-w`** (#285, `41b-harness.css` `.hnvdr` · `85d-hookconn.css` `.hcl` · `85c-diag.css`). `.stat-w` forces `white-space:nowrap`, so a long harness reason or «Partly connected» label overflows its row at 900px.
   - ⇒ Replace a left stripe with `color:var(--stat-fail|--stat-warn)` on the existing element, in a rule scoped `html[data-ui=next]`; selection = background tone + `font-weight:600`.
   - ⚠Delete the stripe and any unscoped hex colour in the source rule. An unscoped rule gets a `#nxcss` twin (`00-core.js`) of the same specificity that comes later, so a scoped override loses to it.

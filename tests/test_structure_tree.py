@@ -1,4 +1,5 @@
 """structure_tree: «소스» popup listing + file endpoint (temp dirs only; allow list, ~/.claude and git patched)."""
+import hashlib
 import os
 import shutil
 import subprocess
@@ -111,7 +112,8 @@ class FileTest(Base):
         self.assertTrue(out["ok"])
         self.assertIn("password=hunter22", out["code"])
         self.assertEqual((out["file"], out["line"], out["n"], out["enc"], out["truncated"]), ("app.py", 2, 4, "utf-8", False))
-        self.assertEqual(set(out), {"ok", "path", "file", "line", "n", "code", "truncated", "bytes", "enc", "note"})
+        self.assertEqual(set(out), {"ok", "path", "file", "line", "n", "code", "truncated", "bytes", "enc", "note",
+                                    "sha", "edit"})
 
     def test_refusals(self):
         self.put("a.py")
@@ -278,6 +280,56 @@ class GitStatusTest(Base):
             stdout = b"R  new.py\x00old.py\x00 M m.py\x00?? d/\x00?? ../x\x00 D bus.jsonl\x00?? bad\xff\x00"
         with mock.patch.object(T.subprocess, "run", lambda *a, **k: R()):
             self.assertEqual(T._tree_git_status(self.root), ({"new.py": "R", "m.py": "M"}, ("d/",)))
+
+
+class EditFlagTest(Base):
+    """R1/R2: `sha` is the base a save must match; `edit` is the one editability rule (srcedit re-applies it)."""
+
+    def test_R1_R2_sha_of_full_bytes_and_editable(self):
+        raw = b"\xef\xbb\xbfa\r\nb\r\n"
+        self.put("w.txt", raw)
+        out = self.file("w.txt")
+        self.assertEqual(out["sha"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(out["edit"], {"ok": True, "why": ""})
+
+    def test_R1_not_editable_when_truncated_non_utf8_or_mixed_eol(self):
+        self.put("k.txt", "\ud55c\n".encode("cp949"))
+        self.put("mix.txt", b"a\r\nb\n")
+        self.put("cr.txt", b"a\rb\n")
+        for rel in ("k.txt", "mix.txt", "cr.txt"):
+            with self.subTest(rel=rel):
+                e = self.file(rel)["edit"]
+                self.assertFalse(e["ok"])
+                self.assertTrue(e["why"])
+        self.put("big.txt", b"x\n" * 40)
+        with mock.patch.object(T, "FILE_MAX_BYTES", 16):
+            out = self.file("big.txt")
+        self.assertTrue(out["truncated"])
+        self.assertIsNone(out["sha"])                       # only a prefix was read: unknown, never a partial hash
+        self.assertFalse(out["edit"]["ok"])
+        with mock.patch.object(T, "FILE_MAX_LINES", 3):
+            out = self.file("big.txt")
+        self.assertEqual((out["truncated"], out["edit"]["ok"]), (True, False))
+
+    def test_R4_tool_config_not_editable(self):
+        rels = [".claude/pipelines/p.json", "a/.CLAUDE/agents/x.md", ".mcp.json", "b/.Mcp.Json"]
+        for rel in rels:
+            self.put(rel, b"{}\n")
+        with mock.patch.object(T, "_tree_get", lambda r: ((None, set(rels), False, False), False)):
+            for rel in rels:
+                with self.subTest(rel=rel):
+                    out = T.structure_file(self.root, rel)
+                    self.assertTrue(out["ok"], out)
+                    self.assertEqual(out["edit"], {"ok": False, "why": T.TOOL_CFG_WHY})
+
+    def test_R1_symlink_not_editable(self):
+        self.put("real.txt", b"x\n")
+        os.symlink(os.path.join(self.root, "real.txt"), os.path.join(self.root, "ln.txt"))
+        out = self.file("ln.txt")
+        self.assertTrue(out["ok"])
+        self.assertFalse(out["edit"]["ok"])
+        self.assertEqual(T._eol_kind(b"a\nb"), "lf")
+        self.assertEqual(T._eol_kind(b"a\r\nb\r\n"), "crlf")
 
 
 if __name__ == "__main__":

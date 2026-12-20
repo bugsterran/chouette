@@ -31,13 +31,15 @@ function strSrcShow(file, line, find){
 }
 function strSrcGo(file, line, find){
   const q = strPop && strPop.tree;
-  if(!q || !file) return;
+  if(!q || !file || srcEdHold(q, { file: file, line: line, find: find })) return;   // 81k: unsaved edits ask first
   strNavPush(q.nav, { file: q.file, line: q.line });
   strSrcShow(file, line, find);
 }
 function strSrcMove(dir){
   const q = strPop && strPop.tree;
   if(!q) return;
+  const st = dir < 0 ? q.nav.b : q.nav.f, nx = st[st.length - 1];
+  if(nx && srcEdHold(q, { mv: dir, file: nx.file })) return;        // 81k: unsaved edits ask first
   const e = strNavMove(q.nav, { file: q.file, line: q.line }, dir);
   if(e) strSrcShow(e.file, e.line, '');
 }
@@ -47,18 +49,20 @@ function strSrcBtns(q){
     + '>' + esc(lab) + '</button>';
   let h = bt('nav:-1', '◀', q.nav.b.length > 0, T('Back (Alt+←)')) + bt('nav:1', '▶', q.nav.f.length > 0, T('Forward (Alt+→)'));
   if(!q.file) return h;
+  if(q.edit) return h + srcEdBtns(q.edit);      // 81k: no fold/markdown buttons while editing
   const md1 = strIsMd(q.file), tp1 = strIsTpl(q.file);
   if(q.fold && q.fold.file === q.file && q.fold.ranges.length && !(md1 && strTreeMdv === 'prev') && !(tp1 && strTplv === 'prev'))
     h += bt('fold:1', T('Collapse all')) + bt('fold:0', T('Expand all'));
   if(md1) h += strMdBtns();
   else if(tp1) h += strTplBtns();
-  return h;
+  return h + srcEdBtn(q);
 }
 function strSrcBtnClick(ev){
   const x = ev.target && ev.target.closest ? ev.target.closest('button[data-srb]') : null, q = strPop && strPop.tree;
   if(!x || !q || x.disabled) return;
   const a = x.getAttribute('data-srb'), D = strPopDoc(), el = D.querySelector('#spbody .srtc');
   if(a === 'nav:-1' || a === 'nav:1'){ strSrcMove(a === 'nav:1' ? 1 : -1); return; }
+  if(a.indexOf('edit:') === 0){ srcEdAct(q, a.slice(5)); return; }
   if(a === 'fold:1' || a === 'fold:0'){ strFoldAll(el, a === 'fold:1'); return; }
   if(a.indexOf('md:') === 0){ strTreeMdv = a.slice(3); strPopPaint(); }
   if(a.indexOf('tpl:') === 0){        // «Preview» always renders afresh: the file or its includes may have changed
@@ -70,6 +74,9 @@ function strSrcBtnClick(ev){
 // Clicks inside the right pane; true = handled. ⚠A drag-selection ends in a click too — never navigate on one.
 function strSrcClick(ev){
   const q = strPop.tree, t = ev.target, W = t.ownerDocument.defaultView;
+  const se = t.closest('button[data-se]');
+  if(se){ if(!se.disabled) srcEdAct(q, se.getAttribute('data-se')); return true; }   // 81k pane buttons
+  if(q.edit) return !!t.closest('.srtc');
   const sel = W && W.getSelection ? String(W.getSelection() || '') : '';
   const fb = t.closest('.srfb');
   if(fb){

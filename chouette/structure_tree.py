@@ -4,6 +4,7 @@
 ⚠CODE_DIR (~/.mailbox-mcp) holds bus.jsonl and friends — *.jsonl is refused everywhere (conversation data, rule 1).
 ⚠Anything under realpath(~/.claude) is refused (transcripts, credentials); secret-looking names are locked."""
 import fnmatch
+import hashlib
 import os
 import stat
 import subprocess
@@ -282,6 +283,47 @@ def structure_tree(path=None):
     return out
 
 
+def _git_seg(rel):
+    """True if any path segment is `.git` (any case): repo internals are never written."""
+    return any(p.lower() == ".git" for p in rel.replace(os.sep, "/").split("/"))
+
+
+TOOL_CFG_WHY = "Tool config is edited from Tools, not here"
+
+
+def _tool_cfg(rel):
+    """True for a `.claude` segment or a `.mcp.json` name (any case): tool config has its own guarded writers (AGENTS.md rule 7)."""
+    parts = [p.lower() for p in rel.replace(os.sep, "/").split("/")]
+    return ".claude" in parts or parts[-1] == ".mcp.json"
+
+
+def _eol_kind(raw):
+    """"lf" | "crlf" | None (mixed, or a bare CR). ⚠One rule for the `edit` flag and the srcedit write."""
+    cr, crlf, lf = raw.count(b"\r"), raw.count(b"\r\n"), raw.count(b"\n")
+    if cr != crlf:
+        return None
+    if not crlf:
+        return "lf"
+    return "crlf" if crlf == lf else None
+
+
+def _edit_why(root, rel, fp, raw):
+    """Why the full raw bytes of a listed file cannot be edited in place, or "" (srcedit re-applies it before writing)."""
+    if _git_seg(rel) or _git_seg(os.path.relpath(fp, root)):
+        return "Repository internals cannot be edited"
+    if _tool_cfg(rel) or _tool_cfg(os.path.relpath(fp, root)):
+        return TOOL_CFG_WHY
+    if os.path.islink(os.path.join(root, rel)):
+        return "Symlinked file cannot be edited"   # ⚠os.replace would turn the link into a regular file
+    try:
+        raw[3:].decode("utf-8") if raw.startswith(b"\xef\xbb\xbf") else raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return "Only UTF-8 files can be edited"
+    if _eol_kind(raw) is None:
+        return "Mixed line endings cannot be edited here"
+    return ""
+
+
 def _decode(data):
     for enc in ("utf-8", "cp949"):
         try:
@@ -327,6 +369,9 @@ def structure_file(path=None, file="", line=1):
     if b"PRIVATE KEY-----" in data:
         return {"ok": False, "locked": True, "msg": "This file cannot be opened."}
     trunc = size > FILE_MAX_BYTES or len(data) > FILE_MAX_BYTES
+    # sha of the full raw bytes = the base a save must match; None when only a prefix was read (never editable)
+    sha = None if trunc else hashlib.sha256(data).hexdigest()
+    why = "File too large to edit" if trunc else _edit_why(root, rel, fp, data)
     if trunc:
         data = data[:FILE_MAX_BYTES]
         cut = data.rfind(b"\n")
@@ -335,11 +380,13 @@ def structure_file(path=None, file="", line=1):
     lines = body.split("\n")
     if len(lines) > FILE_MAX_LINES:
         lines, trunc = lines[:FILE_MAX_LINES], True
+        why = why or "File too large to edit"
     # ⚠Lines are not redacted: a source viewer that blanks values (`KEY = •••`) reads as if the file held them.
     #   The guards above stay — secret file names lock, PRIVATE KEY refuses, *.jsonl and ~/.claude refuse.
     note = "" if enc != "replace" else "Characters not readable as UTF-8/CP949 show as replacement characters"
     return {"ok": True, "path": root, "file": rel, "line": min(line, len(lines)), "n": len(lines),
-            "code": "\n".join(lines), "truncated": trunc, "bytes": size, "enc": enc, "note": note}
+            "code": "\n".join(lines), "truncated": trunc, "bytes": size, "enc": enc, "note": note,
+            "sha": sha, "edit": {"ok": not why, "why": why}}
 
 
 def _img_ext(p):

@@ -1,0 +1,36 @@
+/* Source viewer: «Edit» → «Save» (81k). ⚠Child window has no --nx-* tokens — keep the fallbacks. No left colour stripe: status = text colour + background tone. */
+.sed{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0}
+.sedw{flex:1 1 auto;display:flex;min-height:0;border:1px solid var(--nx-rule,#2a3442);border-radius:5px;background:var(--nx-bg,#0f141b);overflow:hidden}
+/* ⚠Gutter and textarea share font, line-height and vertical padding, or the numbers drift from their lines. */
+.sedg,.sedt{margin:0;padding:6px 8px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.sedg{flex:0 0 auto;min-width:3ch;overflow:hidden;text-align:right;color:var(--nx-t3,#6b7688);background:var(--nx-panel,#121923);
+  border-right:1px solid var(--nx-rule,#2a3442);user-select:none;white-space:pre}
+.sedt{flex:1 1 auto;min-width:0;resize:none;border:0;outline:none;white-space:pre;overflow:auto;tab-size:4;
+  background:transparent;color:var(--nx-t1,#c8d0dc)}
+/* ⚠.sedw clips the global textarea focus outline (95-focus, !important) to a left-edge line: focus shows on the wrapper, four sides. */
+.sedw .sedt:focus,.sedw .sedt:focus-visible{outline:none!important}
+.sedw:focus-within{border-color:var(--nx-info,#3a6fb8);box-shadow:0 0 0 1px var(--nx-info,#3a6fb8)}
+.sedbx:empty{display:none}
+.sedbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:5px 8px;border-radius:5px;font-size:11.5px;
+  color:var(--nx-t2,#aab4c3);background:var(--nx-hover,#161c25)}
+.sedbar span{min-width:0;overflow-wrap:anywhere}
+.sedbar small{color:var(--nx-t3,#8b95a7);font-size:10.5px}
+.sedbar.sedw1 span{color:var(--nx-warn,#e3b341)}
+.sedbar.sedok span{color:var(--nx-ok,#3fb950)}
+.sedbar button,.sedf button{padding:3px 10px;font-size:11px;background:transparent;color:var(--nx-t2,#aab4c3);
+  border:1px solid var(--nx-rule,#2a3442);border-radius:5px;cursor:pointer}
+.sedbar button:hover,.sedf button:hover{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-info,#3a6fb8)}
+.sedf button.on{color:var(--nx-t1,#dfe5ee);background:var(--nx-info-bg,#1d2b42);border-color:var(--nx-info,#3f6ea8)}
+.sedf button:disabled,.sedbar button:disabled{opacity:.5;cursor:default}
+/* Preview: meta line · diff · sticky bottom bar. */
+.sedp{height:auto;min-height:100%}
+.sedm{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:11.5px;color:var(--nx-t3,#8b95a7)}
+.sedm b{color:var(--nx-t1,#dfe5ee);font-weight:600;overflow-wrap:anywhere}
+.sedm .sedad{color:var(--nx-ok,#3fb950)}
+.sedm .seddl{color:var(--nx-err,#f85149)}
+.sedd{flex:1 1 auto;margin:0;overflow:auto}
+.sedf{position:sticky;bottom:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:7px 0 2px;
+  background:var(--nx-panel,#0f141b);border-top:1px solid var(--nx-rule,#2a3442)}
+.sedf .sedto{flex:1 1 320px;min-width:0;font-size:11.5px;color:var(--nx-t2,#aab4c3);overflow-wrap:anywhere}
+.sedf .sedto b{color:var(--nx-t1,#dfe5ee)}
+.sedsaved,#spop .strpnh.sedsaved{color:var(--nx-ok,#3fb950)}
