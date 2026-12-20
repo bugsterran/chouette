@@ -27,7 +27,7 @@ python3 -m chouette start --demo --open      # port 18799, Ctrl-C stops it. Wind
 
 ## Overview
 
-The viewer opens on this tab. A strip at the top counts live sessions, working and idle sessions, sessions that need you, and running subagents. Below it, every live session is a card with its subagents, and each carries its live line ([below](#what-each-agent-is-doing-now)). A working card has a blue bar on its left edge. Every card has a **Terminal** button that brings its terminal tab forward, as in the session list; on a card that needs you the card and the button are red. Click a card to open its work log.
+The viewer opens on this tab. A strip at the top counts live sessions, working and idle sessions, sessions that need you, and running subagents. Below it, every live session is a card with its subagents, and each carries its live line ([below](#what-each-agent-is-doing-now)). A working card is framed by a blue ring with a bright arc turning around it. Every card has a **Terminal** button that brings its terminal tab forward, as in the session list; on a card that needs you the card and the button are red. Click a card to open its work log.
 
 Side cards show **Pipelines** (open and recently finished runs), **Structure** (the map date per repo, or **Not built**) and **Security** (checks per repo). Click a run to open it in the **Pipelines** tab, or a repo to open its map.
 
