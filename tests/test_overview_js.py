@@ -395,8 +395,8 @@ class Overview(unittest.TestCase):
         self.assertIn('<span class="ovst stat-w is-idle">Ended</span>', c)
         k = re.search(r"<div class=ovk role=status>(.*?)</div>", h).group(1)
         self.assertIn("<b>1</b> Live sessions", k)                                  # ended rows are never counted live
-        self.assertIn("<h3 class=ovh>Live sessions</h3>", h)                        # title only: the strip carries the count
-        self.assertNotIn("<small>", re.search(r"<h3 class=ovh>Live sessions.*?</h3>", h).group(0))
+        self.assertNotIn("<h3 class=ovh>", h)                                       # no header: the strip already says «Live sessions»
+        self.assertIn('<section class=ovses aria-label="Live sessions">', h)        # the region keeps its accessible name
         t = html(js([sess(1), sess(2, state="done"), sess(3, state="gone"), sess(4, state="abort")]), TERM)
         self.assertEqual(sorted(set(re.findall(r'data-term="(s\d+)"', t))), ["s01", "s04"])   # 88d termLive: no «Terminal» once done/gone
         self.assertIn('<span class="ovst stat-w is-idle">Aborted</span>', self._card(t, "s04"))   # abort keeps its own word, still dimmed

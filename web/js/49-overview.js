@@ -229,8 +229,9 @@ function ovSessHtml(live, loaded){
     : (live.length ? '' : '<div class=ove>' + esc(T('No live sessions')) + '</div>')
       + '<div class=ovsl>' + live.map(ovSessCard).join('') + endTop.map(ovSessCard).join('') + '</div>'
       + (more > 0 ? '<div class=ove>' + esc(TV({msg: '+{n} more', vars: {n: more}})) + '</div>' : '');
-  // Title only: the KPI strip above already shows the live count, so a second number here only repeated it.
-  return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '"><h3 class=ovh>' + esc(T('Live sessions')) + '</h3>' + body + '</section>';
+  // No visible title: the KPI strip right above already reads «N Live sessions», so a header only repeated the words.
+  // The section keeps aria-label so screen readers still name the region.
+  return '<section class=ovses aria-label="' + esc(T('Live sessions')) + '">' + body + '</section>';
 }
 // Whole tab body: KPI row, sessions + side column (49b tabbed panel, then the 49e «Changes» box), then the «Changes» layer host.
 // The layer opens from a card's «Changes» button or a «Repos» chip (no KPI-row opener).
