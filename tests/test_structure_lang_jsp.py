@@ -156,6 +156,27 @@ class Spring(unittest.TestCase):
         self.assertEqual(r["body"], '<a class="" title="" href="/p">a</a><option selected>o</option><i title="">i</i>')
         self.assertIn("<x:cls> inside an HTML tag left out", [n["label"] for n in r["notes"]])
 
+    FRAG = ('<font title="<my:message key="a.b" />" onclick="f(event);" style="color:<ui:label id="${x}" />;">'
+            ' X</font>\n<input value="<fmt:formatDate value="${t}" pattern="yyyy.MM.dd"/>"><b>ok</b>')
+
+    def test_fragment_undeclared_prefix_in_attribute_keeps_the_tag(self):
+        r = render("f.jsp", {"x": "1", "t": "d"}, {"f.jsp": self.FRAG})     # include fragment: no taglib lines
+        b = r["body"]
+        self.assertTrue(b.startswith('<font title="" onclick="f(event);" style="color:;"> X</font>\n'))
+        self.assertNotIn("<my:", b)
+        self.assertNotIn("<ui:", b)
+        labs = [n["label"] for n in r["notes"]]
+        self.assertEqual(sum("undeclared taglib prefix" in x for x in labs), 2)   # once per prefix
+
+    def test_fragment_later_fmt_tag_in_attribute_still_parses(self):
+        b = render("f.jsp", {"x": "1", "t": "d"}, {"f.jsp": self.FRAG})["body"]
+        self.assertTrue(b.endswith('\n<input value="d"><b>ok</b>'))
+
+    def test_undeclared_prefix_outside_a_tag_stays_text(self):
+        r = render("o.jsp", {}, {"o.jsp": '<p>a</p><my:x a="1"/><my:y>b</my:y>'})
+        self.assertEqual(r["body"], '<p>a</p><my:x a="1"/><my:y>b</my:y>')
+        self.assertEqual(r["notes"], [])
+
 
 class Mock(unittest.TestCase):
     def test_r3_generated_from_paths(self):

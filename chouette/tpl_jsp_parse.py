@@ -6,7 +6,8 @@ el/act/ph carry `tag: True` when they sit inside an HTML start tag (quote-aware 
 renderer emits plain text there and never a placeholder box that would break the tag.
 `<%-- --%>` is dropped; page/taglib directives are stripped (taglib prefixes collected); static includes are expanded
 through `read(target, from_rel) -> (rel, text) | (None, reason)`; scriptlets, expressions and declarations become
-notes only (an expression keeps a small «expr» placeholder). Action tags are `p:name` with p in `BASE_PREFIXES` or a declared taglib prefix.
+notes only (an expression keeps a small «expr» placeholder). Action tags are `p:name` with p in `BASE_PREFIXES` or a declared taglib prefix;
+inside an HTML start tag any prefix is a tag (an include fragment has no taglib lines; noted once per prefix).
 ⚠Nothing is evaluated here. Owns `INC_DEPTH_MAX`, `INC_FILES_MAX`, `NEST_MAX`, `NOTES_MAX`, `TAG_HEAD_MAX`, `BASE_PREFIXES`.
 """
 import bisect
@@ -50,7 +51,7 @@ class JspDoc(object):
 
     def __init__(self, read):
         self.read, self.notes, self.inc, self.reads = read, [], [], 0
-        self.prefixes = set(BASE_PREFIXES)
+        self.prefixes, self.undecl = set(BASE_PREFIXES), set()
         self.kids, self.hs = [], None
 
     def note(self, k, label, line):
@@ -218,8 +219,13 @@ class JspDoc(object):
         m = _QNAME.match(src, j)
         close, p, nm = m.group(1), m.group(2), m.group(3)
         if p not in self.prefixes:
-            text("<", j)
-            return j + 1
+            # ⚠fragments lack taglib lines; as text a `<p:x` in a start tag's value flips the quote state for the file
+            if self.hs is None and not (close and any(nd["p"] == p for nd in stack[1:])):
+                text("<", j)
+                return j + 1
+            if not close and p not in self.undecl:
+                self.undecl.add(p)
+                self.note("tag", "<%s:...> undeclared taglib prefix (fragment?) treated as a tag" % p, ln(j))
         qn = p + ":" + nm
         if close:
             gt = src.find(">", m.end())

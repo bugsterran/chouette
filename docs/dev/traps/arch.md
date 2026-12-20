@@ -265,6 +265,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: the plug-in turns repo text + a person-typed mock into HTML; one unescaped value path is an injection into the popup's iframe.
   - ⇒ Every EL value goes through `_esc` (html.escape) except `<c:out escapeXml="false">`; `Safe` marks only already-escaped text (fn:escapeXml, captured bodies). The envelope/CSP/`inert` stay in `tpl_html`.
   - ⚠`structure_lang.py` handles `.jsp` before plug-ins, so registering `.jsp` must not add a `scan` (treemap stays one cell). Loops/steps/output are capped (`LOOP_MAX`, `STEPS_MAX`, `OUT_MAX`) — never iterate an unclamped `end`.
+- **A JSP include fragment broke the preview from its first custom tag in an attribute** (2026-12-20, `tpl_jsp_parse.JspDoc._tag`).
+  - Cause: a fragment has no `<%@ taglib %>` (its includer declares them), so `<my:x key="a"/>` inside `title="..."` was text and its quotes flipped the start-tag quote state for the rest of the file.
+  - ⇒ Inside an HTML start tag (`hs is not None`) an undeclared prefix is parsed as an action tag (rendered as nothing there, one note per prefix).
+  - ⚠Outside a tag an undeclared prefix stays text — `<p:x>` there may be real markup (XML, SVG namespaces).
 - **C/C++ `#if` parses only the first branch** (2026-10-05, `structure_lang_c`).
   - Cause: both branches of `#if/#else` often open the same block (`{` twice, one `}`), so reading both breaks brace depth.
   - ⇒ The first branch is kept (`#if 0` / `#if false` hand it to the next), the other branches are blanked (lines kept).
