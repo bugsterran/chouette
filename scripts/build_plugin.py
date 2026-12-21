@@ -26,6 +26,12 @@ DESC = ("Chouette for Claude Code: mailbox invites and stop-hook relay, pipeline
         "pipeline stage marks and hand-offs, and the Chouette MCP server (one write tool: To-do labels). "
         "Needs the local Chouette viewer.")
 
+# Old plugin name -> current: Claude Code rewrites `enabledPlugins` (<old>@<mk> -> <new>@<mk>) on load and installs the
+# new entry at the next session start. Without it an existing `sidereus@sidereus` install fails to load after a
+# marketplace update («Plugin sidereus not found in marketplace»), so its hooks stop. The local marketplace key keeps
+# the name it was added under, so no re-add is needed. Measured on Claude Code 2.1.353 (directory marketplace).
+RENAMES = {"sidereus": NAME}
+
 # Hand-written second plugin (plugins/orbit/): listed in the marketplace only, never copied by this build.
 FA_ENTRY = {"name": "orbit", "source": "./plugins/orbit",
             "description": "Pick a Claude Code config folder (CLAUDE_CONFIG_DIR) per project folder; never copies "
@@ -117,6 +123,7 @@ def expected():
     out[".claude-plugin/marketplace.json"] = _json({
         "name": NAME, "owner": {"name": AUTHOR},
         "metadata": {"description": "Chouette: local session control viewer for Claude Code."},
+        "renames": RENAMES,
         "plugins": [{"name": NAME, "source": "./plugin", "description": DESC}, FA_ENTRY]})
     return out
 

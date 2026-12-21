@@ -6,6 +6,9 @@
   "metadata": {
     "description": "Chouette: local session control viewer for Claude Code."
   },
+  "renames": {
+    "sidereus": "chouette"
+  },
   "plugins": [
     {
       "name": "chouette",

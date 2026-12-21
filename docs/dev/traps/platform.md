@@ -243,6 +243,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠MCP stdio is spawned with no shell: `pyrun.sh` cannot pick the server's Python and there is no per-platform config, so Windows users must set `CHOUETTE_PYTHON` (docs). Do not change the command to `py` — macOS/Linux have none.
 - ⚠The probe writes `sys.executable` with `/` and no newline: a Windows `print` adds `\r`, which `$(...)` keeps and the cached path then never exists.
 
+### Renaming the plugin breaks existing installs unless the marketplace has `renames`
+Cause: an install is keyed `<entry>@<local marketplace key>`; after a marketplace update with no entry of that name it shows «✘ failed to load — Plugin <old> not found in marketplace <key>» and its hooks stop. The local key keeps the name the marketplace was added under, even when the remote `name` changes.
+Fix: `RENAMES` in `scripts/build_plugin.py` writes `"renames": {"sidereus": "chouette"}`; Claude Code rewrites `enabledPlugins` on load and installs the new entry at the next session start. `tests/test_build_plugin_version.py` `MarketplaceRenames`.
+⚠Never add an entry under the old name as well: it shadows the rename and keeps the old install. Keep the map for as long as old installs may exist. ★2026-12-21 measured on Claude Code 2.1.353 with a directory marketplace (git source not measured); managed settings are not rewritten (docs).
+
 ### Plugin update brings nothing when `version` is unchanged
 Cause: Claude Code caches an installed plugin per `version` in `plugin.json`; `plugin update` with the same version keeps the old copy.
 Fix: bump `VERSION` in `scripts/build_plugin.py` (then rebuild) in every commit that changes `plugin/`.

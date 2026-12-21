@@ -81,3 +81,16 @@ class TagVersionCheck(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MarketplaceRenames(unittest.TestCase):
+    """An install made under the old plugin name must be migrated by Claude Code, not left failing to load."""
+
+    def test_old_name_maps_to_current(self):
+        import json
+        mod = _load()
+        mk = json.loads(mod.expected()[".claude-plugin/marketplace.json"])
+        self.assertEqual(mk["renames"], {"sidereus": "chouette"})
+        names = [p["name"] for p in mk["plugins"]]
+        self.assertIn(mk["renames"]["sidereus"], names)           # the target must exist in the marketplace
+        self.assertNotIn("sidereus", names)                        # an entry under the old name would shadow the rename
