@@ -100,7 +100,7 @@ function ovEndRows(live){
 function ovEndBtn(n){
   if(!n) return '';
   const on = ovEndOn();
-  return '<button type=button class=ovend data-ovend aria-pressed=' + on + '><span class=ovendc aria-hidden=true>' + (on ? '✓' : '') + '</span>' + esc(T('Ended sessions')) + ' <b>' + esc(String(n)) + '</b></button>';
+  return '<button type=button class=ovend data-ovend aria-pressed=' + on + '><span class=ovendc aria-hidden=true></span><span>' + esc(T('Ended sessions')) + '</span> <b>' + esc(String(n)) + '</b></button>';
 }
 // One session card: head (button: logo · project · +N repos · account · state word · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line) then its subagents.
 // State = 02-status coloured word (.stat-w) only; no glyph, no side stripe (R5). ⚠The path line, «Changes», the repo chips and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.

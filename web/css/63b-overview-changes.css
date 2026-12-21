@@ -8,7 +8,7 @@
 .ovcp:focus{outline:none}
 .ovw:has(> .ovcp.on) .ovc.ovsel{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}   /* the card the open layer shows */
 /* KPI row: the strip fills it (the layer opens from cards and the 49e rail box) */
-.ovkr{display:flex;align-items:stretch;gap:8px;min-width:0}
+.ovkr{display:flex;align-items:stretch;gap:8px;min-width:0;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px}   /* the box holds the counts and the toggle; .ovk alone is the role=status part */
 .ovkr > .ovk{flex:1 1 auto;min-width:0}
 /* Body: file list (left) | diff (right); under 1000px the list stacks above the diff */
 .ovcpm{display:flex;flex:1 1 auto;min-height:0;min-width:0}

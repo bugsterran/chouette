@@ -429,8 +429,13 @@ class Overview(unittest.TestCase):
         rows = [sess(1), sess(2, state="ask")] + [sess(10 + i, state="done", ageSec=100 + i) for i in range(8)] + [sess(30, state="done", clrBy="s01")]
         on, off = html(js(rows)), html(js(rows), "LS['chouette.ovEnd'] = '0';")
         btn = lambda h: re.search(r"</div>(<button type=button class=ovend data-ovend .*?</button>)</div><div class=\"ovg\"", h).group(1)   # last in .ovkr, outside the role=status strip
-        self.assertEqual(text(btn(on)), "✓Ended sessions 8")                       # all 8, not the 6 drawn; the clrBy row is not counted
-        self.assertEqual(text(btn(off)), "Ended sessions 8")                        # check mark, not colour alone
+        self.assertEqual(text(btn(on)), "Ended sessions 8")                       # all 8, not the 6 drawn; the clrBy row is not counted
+        self.assertEqual(text(btn(off)), "Ended sessions 8")
+        css = _css()
+        self.assertRegex(css, r"\.ovend\[aria-pressed=true\] \.ovendc::after\{left:14px")   # on/off = knob position, not colour alone
+        base = re.search(r"(?m)^\.ovend\{([^}]*)\}", css).group(1)
+        self.assertIn("background:var(--nx-hover", base)                             # a button, not the strip's panel fill
+        self.assertIn("align-self:center", base)
         self.assertIn("aria-pressed=true", btn(on))
         self.assertIn("aria-pressed=false", btn(off))
         self.assertEqual(on.count("ovc-end"), 6)
