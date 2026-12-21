@@ -29,7 +29,7 @@ model: opus
 - Keep slices few (1–3). Tests for a slice's code belong to that slice. Docs go in the slice that owns the behavior.
 - If the request is ambiguous, decide from context and note the choice under Risk — do not ask back.
 
-## Output (fixed format, ≤40 lines, nothing else)
+## Output (fixed format, ≤45 lines, nothing else)
 ```
 SUMMARY: <one line>
 SLICES:
@@ -37,8 +37,10 @@ SLICES:
 - id: s2 | ...
 RULES: one line per check, each «applies: how» or «none: why» — never omit one:
   metadata-only (rule 1) · esc() on every value / T() never on user data · path and argument checks · git_argv owners · Python 3.9 · one owner per global (STAGE3)
-TESTS: <new/changed test files and what they assert>
-SCREEN: <what scripts/screen_check.mjs should show; whether baseline needs --update and why>
+TESTS: one line per test, each «R<n> — <test file::name>: <what it asserts>»; a test with no R id is not listed
+SCREEN: «none: no screen effect», or one line per width, all four, never merged or omitted (the same layout still gets its own line):
+  1920: <what shows> · 1440: <what shows> · 1100: <what wraps or collapses> · 900: <what wraps or collapses>
+  Then: what scripts/screen_check.mjs should show; whether baseline needs --update and why
 RISK: one line per risk (at least one), each «<what can break> — guard: <test file::name, or check/trap that catches it>»; a risk with no guard yet names the test its slice must add.
   Then: decisions made without asking; which «Self-check» classes in chouette-implementer.md each slice touches
 ```
