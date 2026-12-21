@@ -36,6 +36,7 @@ KEY_MAX = 300
 KEYS_CHARS_MAX = 6000     # per record: 50 records x 6000 stay under READ_MAX (_write also drops the oldest past it)
 FIX_PL = "security-fix"
 REVIEW_STAGE = "리뷰"      # fallback only: the review is the last stage of .claude/pipelines/security-fix.json (_review_title)
+FIX_REQ_S = 86400         # = hooks/pl_flow.py FIX_REQ_S: an open security-fix request gates its repo this long (`gates`)
 VIEW_PER_REPO = 5
 RUN_SLACK_S = 60          # a run whose t0 is this far before the request still answers it (clock / tag order)
 _ID = re.compile(r"^[0-9A-Za-z]{1,32}$")
@@ -297,6 +298,20 @@ def _fix_state(r, run, alive):
     return ("sent" if alive else "gone"), ""
 
 
+def _fix_gates(r, row, now):
+    """True while security-fix record r still gates edits in its repo by the hooks/pl_flow.py _fix_req rule: not stopped,
+    not closed, younger than FIX_REQ_S, no reviewed run of the recipient (current or past) started at/after `at`.
+    ⚠Not the shown state: an ack or a newer closed request does not lift it, and a newer request's run does (hook has no `until`)."""
+    if r["pipeline"] != FIX_PL or r.get("stop") or r.get("closed") or now - r["at"] >= FIX_REQ_S:
+        return False
+    for x in (row.get("plrun") or ()) if isinstance(row, dict) else ():
+        if isinstance(x, dict) and x.get("name") == FIX_PL:
+            for y in [x] + [p for p in (x.get("past") or ()) if isinstance(p, dict)]:
+                if _num(y.get("t0")) >= r["at"] and _review_done(y):
+                    return False
+    return True
+
+
 def _close(ids, now):
     """Stamp `closed` once on each security-fix record that just reached «done» (hooks/pl_flow.py reads it)."""
     with _LOCK:
@@ -384,8 +399,8 @@ def _fix_fill(repo, at, now):
 
 
 def view(sessions, arch_run, sec_run=None, now=None, brief_run=None):
-    """`/api/state` `plReq`: {repo: [{id, pipeline, sid, to, project, state, stage, at, stopAt?, name?, keys?, reviewOk?, fix?}]} newest first
-    (redcheck: `stage` = the requested stage title)."""
+    """`/api/state` `plReq`: {repo: [{id, pipeline, sid, to, project, state, stage, at, stopAt?, name?, keys?, reviewOk?, gates?, fix?}]} newest first
+    (redcheck: `stage` = the requested stage title; gates = a security-fix request the hook still enforces, _fix_gates)."""
     now = _now() if now is None else now
     with _LOCK:
         recs = _read(now)
@@ -400,9 +415,11 @@ def view(sessions, arch_run, sec_run=None, now=None, brief_run=None):
         k = (r["sid"], r["pipeline"])
         until = newer.get(k, 0.0)
         newer[k] = r["at"]
-        if sum(1 for x in out.get(r["repo"], ()) if x["pipeline"] == r["pipeline"] and x.get("name") == r.get("name")) >= VIEW_PER_REPO:   # per pipeline (+ eval-fix name): fix DMs never crowd out runs
-            continue
         row = rows.get(r["sid"])
+        gates = _fix_gates(r, row, now)
+        if sum(1 for x in out.get(r["repo"], ()) if x["pipeline"] == r["pipeline"] and x.get("name") == r.get("name")) >= VIEW_PER_REPO \
+                and not gates:   # per pipeline (+ eval-fix name): fix DMs never crowd out runs · ⚠a request that still gates is never capped away
+            continue
         st, stage = _state(r, row, runs.get(r["pipeline"], {}).get(r["repo"]), until)
         v = {"id": r["id"], "pipeline": r["pipeline"], "sid": r["sid"], "to": r["to"],
              "project": (row.get("project") if isinstance(row, dict) and isinstance(row.get("project"), str) else ""),
@@ -416,6 +433,8 @@ def view(sessions, arch_run, sec_run=None, now=None, brief_run=None):
         if r["pipeline"] == FIX_PL:
             v["keys"] = list(r.get("keys") or ())
             v["reviewOk"] = st == "done"
+            if gates and st != "done":   # ⚠st done = review seen with RUN_SLACK_S; the hook lifts the gate on the same review
+                v["gates"] = True
             if st == "done" and not r.get("closed"):
                 closing.add(r["id"])
         # ⚠security-fix: the hash is shown only with no run attached («handled without the pipeline»)

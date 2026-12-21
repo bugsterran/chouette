@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -475,6 +476,45 @@ class SecurityFixTest(_Base):
         run = {"name": "security-fix", "t0": NOW + 5, "end": NOW + 60, "cur": "수정", "stages": {"수정": {"o": "done"}}}
         self.assertNotIn("fix", PQ.view([self.row(run)], {})[REPO][0])
         self.assertEqual(len(self.git), 1)                                # no git call while a run is attached
+
+    def test_older_open_request_still_gates_under_newer_closed(self):   # #270: the hook keeps denying on the older acked-only request
+        sid2, done = "1a1b2c3d-0000", {"Review": {"o": "done"}}
+        p = mock.patch.object(PQ, "_review_title", lambda: "Review")
+        p.start()
+        self.addCleanup(p.stop)
+        self.send(mid="o1")                                               # older: only acked, never run
+        with mock.patch.object(PQ, "_now", lambda: NOW + 100):
+            p2, _ = PQ.check({"kind": "req", "pipeline": "security-fix", "repo": REPO, "keys": [self.KEY]}, {"relay": True, "sid": sid2, "to": "bob"})
+            PQ.record(p2, sid2, "bob", "n1")
+        other = {"sid": sid2, "state": "think", "plrun": [{"name": "security-fix", "t0": NOW + 150, "end": NOW + 900, "stages": done}]}
+        with mock.patch.object(PQ, "_now", lambda: NOW + 1000):
+            v = {x["id"]: x for x in PQ.view([self.row(), other], {})[REPO]}
+            self.assertEqual((v["n1"]["state"], v["n1"].get("gates")), ("done", None))
+            self.assertEqual((v["o1"]["state"], v["o1"].get("gates")), ("sent", True))   # before: no flag, the screen read lifted
+            past = {"name": "security-fix", "t0": NOW + 2000, "end": 0, "stages": {}, "past": [{"t0": NOW + 10, "stages": done}]}
+            self.assertNotIn("gates", PQ.view([self.row(past), other], {})[REPO][1])   # a reviewed run of its recipient (past entry) lifts it, like _fix_reviewed
+        with mock.patch.object(PQ, "_now", lambda: NOW + PQ.FIX_REQ_S):
+            self.assertNotIn("gates", PQ.view([self.row(), other], {})[REPO][1])        # 24 h: the hook skips it at now - at >= FIX_REQ_S
+        PQ.stop({"of": "o1", "pipeline": "security-fix"}, SID, "alice", "x1")
+        with mock.patch.object(PQ, "_now", lambda: NOW + 1000):
+            self.assertNotIn("gates", PQ.view([self.row(), other], {})[REPO][1])        # «Stop» lifts it
+
+    def test_gating_request_is_never_capped(self):   # VIEW_PER_REPO drops the oldest rows, never one the hook still enforces
+        self.send(mid="o1")
+        for i in range(PQ.VIEW_PER_REPO):
+            with mock.patch.object(PQ, "_now", lambda i=i: NOW + 10 + i):
+                self.send(mid="n%d" % i)
+            PQ._close({"n%d" % i}, NOW + 20)
+        with mock.patch.object(PQ, "_now", lambda: NOW + 30):
+            rows = PQ.view([self.row()], {})[REPO]
+        self.assertEqual([x["id"] for x in rows if x.get("gates")], ["o1"])
+        self.assertEqual(len(rows), PQ.VIEW_PER_REPO + 1)
+
+    def test_fix_req_window_matches_hook(self):   # one rule, two places: the hook's FIX_REQ_S is the viewer's
+        fp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "pl_flow.py")
+        with open(fp, encoding="utf-8") as f:
+            m = re.search(r"^FIX_REQ_S = (\d+)", f.read(), re.M)
+        self.assertEqual(int(m.group(1)), PQ.FIX_REQ_S)
 
     def test_large_store_sheds_oldest_not_all(self):   # ⚠past READ_MAX _read would drop the whole file
         keys = ["k%02d" % i + "x" * 110 for i in range(PQ.KEYS_MAX)]

@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **The «Request fix» line read lifted while an older request still gated edits** (`chouette/pl_reqs.py` `_fix_gates`, plReq `gates`; `web/js/84l-structure-arch-checks.js` `archChkFixGateHtml`).
+  - Cause: the hook gates on any security-fix request of the repo that is not stopped, not closed, < 24 h old and has no reviewed run of its recipient; the page showed only the newest request, so a newer closed one read «Done» over an older acked-only one.
+  - ⇒ `view()` flags every such record `gates` by the hook's rule (never capped by VIEW_PER_REPO) and the issues window adds a warning line per older one (`test_older_open_request_still_gates_under_newer_closed`).
+  - ⚠An ack or a newer closed request never lifts the older one (keys may differ); keep `FIX_REQ_S` equal to the hook's (`test_fix_req_window_matches_hook`).
+
 - **WebAuthn takes only rpId `localhost`, so the stored passkey origin carries the port** (`hooks/perm_approve.py` `check_decision`, feature `approve`).
   - Cause: a browser refuses an IP address as rpId, so the ceremony runs on `http://localhost:<port>`, never `127.0.0.1`; `passkey.json` `origin` is that exact string.
   - ⇒ a port change makes every decision fail the origin check (`rej` `origin`) until the passkey is registered again — fails safe, the terminal dialog stays (`tests/test_perm_approve.py` `test_r2_port_change_fails_origin`).

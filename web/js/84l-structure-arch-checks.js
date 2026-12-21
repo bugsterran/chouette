@@ -283,6 +283,7 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
       + '<button type=button class=wkrgb data-ckx>' + esc(T('Cancel')) + '</button>' + (off ? '<span class=archwhy>' + esc(off) + '</span>' : '') + '</div></div>';
   }
   h += (S.sent ? '' : archChkFixRecHtml(p)) + archChkSentHtml(S);   // after a reload S.sent is gone: the server record (plReq) stands in
+  if(typeof archChkFixGateHtml === 'function') h += archChkFixGateHtml(p);   // an earlier request still gating edits (shown with S.sent too)
   const lg = sec ? archChkLogHtml(sec.log, sec.report, archChkTop(d)) : '<div class=archckst>' + esc(T('No security check yet')) + '</div>';
   // one issue row; ck = selectable (live rows only) ⚠a closure, not a top-level function: other tests extract archChkWinHtml alone
   const row = (x, ck) => {
@@ -439,6 +440,14 @@ function archChkFixRecHtml(p, rec){
     : (Array.isArray(a.delivered) && a.delivered.length ? T('Delivered') : r.state === 'gone' ? T('No session', 'pl request') : '');
   return '<div class="archckst archsent" role=status data-ckfx="' + esc(r.id) + '"><span aria-hidden=true>✓</span> '
     + esc(T('Requested → {s} · {t}').replace('{s}', () => archReqWho(r)).replace('{t}', () => hhmm(new Date(archReqMs(r))))) + (rc ? ' · ' + esc(rc) : '') + '</div>';
+}
+// Pure: older security-fix requests of repo p the hook still enforces (server `gates`, pl_reqs._fix_gates).
+//   ⚠The newest line alone read as lifted while an earlier acked-only request kept denying edits: an ack or a newer closed request never lifts it.
+function archChkFixGateHtml(p){
+  const rows = typeof archReqRows === 'function' ? archReqRows(p).filter(x => x.pipeline === 'security-fix') : [];   // ⚠typeof: some tests load without 84l2
+  return rows.slice(1).filter(x => x.gates === true).map(r => '<div class="archckst archckgap" role=status data-ckgate="' + esc(r.id) + '" title="' + esc(T('It lifts when its review stage passes, or 24 h after it was sent')) + '">⚠ '
+    + esc(T('An earlier request (sent {t}, to {s}) still gates edits and commits in this repo').replace('{t}', () => hhmm(new Date(archReqMs(r)), {date: 'other'})).replace('{s}', () => archReqWho(r)))
+    + ' · ' + esc(T(ARCH_REQ_LBL[r.state] || '?', 'pl request')) + '</div>').join('');
 }
 // Issues window: one named window (about:blank written like 81 strPopWrite, no route); ARCH_CW = {p, w, sel, req, sent, msg}.
 let ARCH_CW = null;
@@ -614,7 +623,8 @@ function archChkTick(now){
   try{ if(!S.w || S.w.closed) return false; }catch(e){ return false; }
   const d = ARCH.cache[S.p], sr = archRunOf(S.p, ARCH_SEC_PL), pr = typeof archReqLast === 'function' ? archReqLast(S.p, ARCH_SEC_PL, now) : null;
   const fx = archChkFixLast(S.p, now);
-  const sig = JSON.stringify([sr && [sr.stage, sr.n, sr.sid], pr && [pr.id, pr.state, pr.stage], fx && [fx.id, fx.state, fx.stage, fx.fix, typeof ACK !== 'undefined' && ACK ? ACK[fx.id] || null : null]]), was = S.rsig || '';
+  const gt = typeof archReqRows === 'function' ? archReqRows(S.p).filter(x => x.pipeline === ARCH_FIX_PL && x.gates === true).map(x => [x.id, x.state]) : [];   // ⚠a gate line that appears or lifts must repaint
+  const sig = JSON.stringify([sr && [sr.stage, sr.n, sr.sid], pr && [pr.id, pr.state, pr.stage], fx && [fx.id, fx.state, fx.stage, fx.fix, typeof ACK !== 'undefined' && ACK ? ACK[fx.id] || null : null], gt]), was = S.rsig || '';
   if(d !== S.seen || sig !== was){ S.seen = d; S.rsig = sig; archChkWinPaint();
     if(was && JSON.parse(was)[0] && !sr && !ARCH.load[S.p]){ archFetch(S.p, true); return true; } }   // run ended: pull the new results at once
   else if(sr){ try{ const el = S.w.document.querySelector('.archrun [data-arel]'); if(el) el.textContent = archRunEl(sr, now); }catch(e){ softErr('archck-el', e); } }

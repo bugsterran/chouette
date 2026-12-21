@@ -19,7 +19,7 @@ FNS += ["archChkTid", "archChkImgGap", "archChkImgBox", "archChkImgHtml"]   # 84
 FNS += ["archChkTestBox", "archChkTestBadge"]   # 84l4: «Include test code» box, excluded-tests line
 FNS += ["archChkRk", "archChkHidSet", "archChkHidPref", "archChkHidden", "archChkSetHidden", "archChkView", "archChkWinEv", "archChkLiveN"]   # view filters + hidden rules
 FNS += ["ago", "archRunOf", "archRunEl", "archRunHtml", "archReqMs", "archReqRows", "archReqLive", "archReqLast", "archReqStopOk", "archReqWho",
-        "archReqRowHtml", "archChkProgHtml", "archChkFixLast", "archChkFixProg", "archChkFixKeys", "archChkFixRecHtml"]   # run progress line (84j archRun* shared with arch-map, 84l2 request rows)
+        "archReqRowHtml", "archChkProgHtml", "archChkFixLast", "archChkFixProg", "archChkFixKeys", "archChkFixRecHtml", "archChkFixGateHtml"]   # run progress line (84j archRun* shared with arch-map, 84l2 request rows)
 FNS += ["archChkSplitGet", "archChkSplitGrip", "archChkSplitClamp", "archChkSplitEls", "archChkSplitAria", "archChkSplitSet", "archChkSplitMove", "archChkSplitReset", "archChkSplitKey"]   # issues | history grip
 FNS += ["archChkSplitPaint", "archChkCssText", "archChkWinCss"]   # split restore on paint, window CSS resync
 _SRC_P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "js", "84l-structure-arch-checks.js")
@@ -643,6 +643,23 @@ class StructArchCheckFilters(unittest.TestCase):
         self.assertIn(" · Running · 수정&lt;b&gt;</div>", r[4])           # no newer scan yet: stage title escaped, never T()
         self.assertIn(" · handled without the pipeline abc1234</div>", r[5])
         self.assertEqual(r[6], "f2")                                      # newest of security-fix / old checks-fix records
+
+    def test_earlier_gating_request_is_shown(self):   # #270: newest line «Done» while an older request still gates (server `gates`)
+        new = {"id": "n1", "pipeline": "security-fix", "sid": "s2abcdef99", "to": "bob", "project": "r", "state": "done", "reviewOk": True, "keys": ["k"], "at": 1700000000}
+        old = {"id": "o<1", "pipeline": "security-fix", "sid": "s1abcdef99", "to": "a<b>", "project": "r", "state": "sent", "gates": True, "at": 1699990000}
+        r = run("const d = {checks: " + json.dumps(CK) + "}; ARCH.cache['/r'] = d; const ACK = globalThis.ACK = {};"
+                "PLREQ = {'/r': [" + json.dumps(new) + ", " + json.dumps(old) + "]}; const W = S => archChkWinHtml('/r', d, S, []);"
+                "const h0 = W({sel: {}, req: null}), h1 = W({sel: {}, req: null, sent: {to: 'x', at: '1:00', key: 'k'}});"
+                "PLREQ = {'/r': [" + json.dumps(dict(old, gates=False)) + "]}; const h2 = W({sel: {}, req: null});"
+                "PLREQ = {'/r': [" + json.dumps(dict(new, state="sent", gates=True)) + "]}; const h3 = W({sel: {}, req: null});"
+                "console.log(JSON.stringify([h0, h1, h2, h3]));", lang="en")
+        self.assertIn('data-ckgate="o&lt;1"', r[0])
+        self.assertIn("An earlier request (sent ", r[0])
+        self.assertIn(", to r · s1abcdef · a&lt;b&gt;) still gates edits and commits in this repo · Sent</div>", r[0])
+        self.assertIn("(sent 11/14 ", r[0])                                    # up to 24 h old: the date shows when it is not today
+        self.assertIn("data-ckgate", r[1])                                    # this tab's own send line does not hide the gate
+        self.assertNotIn("data-ckgate", r[2])                                 # no server flag: no line
+        self.assertNotIn("data-ckgate", r[3])                                 # the newest request is its own line, not «earlier»
 
     def test_r4_line_shift_is_not_a_fix(self):   # counted on tool+file+rule with multiplicity; the line number is ignored
         rec = {"id": "f1", "pipeline": "security-fix", "sid": "s1abcdef99", "to": "me", "project": "r", "state": "done", "reviewOk": True, "at": 1699990000}
