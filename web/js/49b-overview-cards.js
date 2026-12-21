@@ -77,7 +77,7 @@ function ovSideHtml(live){
   const fs = d && typeof ovFdSay === 'function' ? ovFdSay(ps) : '';
   if(fs) bg.pipe = bg.pipe ? Object.assign({}, bg.pipe, { say: [bg.pipe.say, fs].filter(Boolean).join(' · ') }) : { say: fs };
   const none = '<div class=ove>' + esc(T('No live sessions')) + '</div>';
-  const body = cur === 'pipe' ? (typeof ovFdSection === 'function' ? ovFdSection(ps) : '') + ovPipeBody(d) :!ps.length ? none : cur === 'map' ? ps.map(p => ovMapRow(p, ms / 1000)).join('') : ps.map(p => ovSecRow(p, ms / 1000)).join('');
+  const body = cur === 'pipe' ? ovPipeBody(d) + (typeof ovFdSection === 'function' ? ovFdSection(ps) : '') :!ps.length ? none : cur === 'map' ? ps.map(p => ovMapRow(p, ms / 1000)).join('') : ps.map(p => ovSecRow(p, ms / 1000)).join('');
   return '<section class="ovcd ovtabs"><div class=ovtbl role=tablist>' + ts.map(k => ovTabBtn(k, k === cur, bg[k])).join('') + '</div>'
     + '<div class="ovtp ' + OV_TAB_BODY[cur] + '" id=ovtp role=tabpanel aria-labelledby=ovtb-' + cur + '>' + body + '</div></section>';
 }

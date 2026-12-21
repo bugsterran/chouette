@@ -531,4 +531,5 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## Overview tab badge with only a spoken part (49b `ovBadgeHtml` · 49f `ovFdSay`)
 - Cause: findings add to the Pipelines tab's aria-label even when no run badge exists; a badge object with no `txt`/`dot` drew an empty 16px capsule.
 - ⇒ `ovBadgeHtml` draws nothing unless the badge has `txt` or `dot`; the `say` part still reaches the tab's aria-label.
+- ⚠Findings render after `ovPipeBody`, never before: ★2026-12-22, 5 open findings (two lines each) left one run row visible at 1920x1080 because the panel is capped at 50% height.
 - ⚠Findings keys are per repo: `FD.open` is `proj + '\n' + k` (the server key hashes pipeline/stage/id, not the repo).

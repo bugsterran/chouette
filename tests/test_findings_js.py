@@ -46,6 +46,10 @@ def _run(body):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class Findings(unittest.TestCase):
+    def test_overview_runs_come_before_findings(self):   # the panel is half height: findings on top pushed the runs out of view
+        src = js_fn("ovSideHtml")
+        self.assertLess(src.index("ovPipeBody(d)"), src.index("ovFdSection(ps)"))
+
     def test_r1_overview_lists_unresolved_and_recurred_only(self):
         h = _run("FD.cache['/r/p'] = { items: ALL4, cut: false }; console.log(JSON.stringify(ovFdSection(['/r/p'])));")
         self.assertIn('data-fdk="aaaaaaaaaaaaaaaa"', h)

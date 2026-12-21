@@ -1,5 +1,5 @@
 // «Findings»: gate catches and judge «n» items per repo from GET /api/findings?proj= (chouette/findings.py folds the ledger).
-// Overview (49b, top of the Pipelines tab) lists unresolved + recurred only; the Harness report (47s hnFdHtml) lists all four states.
+// Overview (49b, under the runs of the Pipelines tab: above them five rows pushed every run out of the half-height panel) lists unresolved + recurred only; the Harness report (47s hnFdHtml) lists all four states.
 // ⚠Metadata only: stage title, gate or rubric id, run time, mailbox id. Stage, id, pipeline and path are user data: esc() only, never T().
 // ⚠Rule 7: «Request fix» opens a preview; only its «Confirm — send» reaches fdSend. «Ignore»/«Undo» write the store and send nothing.
 const FD_TTL = 30000, FD_OPEN = { unresolved: 1, recurred: 1 }, FD_KRE = /^[0-9a-f]{16}$/;
