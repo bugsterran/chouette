@@ -434,7 +434,7 @@ class Overview(unittest.TestCase):
         css = _css()
         self.assertRegex(css, r"\.ovend\[aria-pressed=true\] \.ovendc::after\{left:14px")   # on/off = knob position, not colour alone
         base = re.search(r"(?m)^\.ovend\{([^}]*)\}", css).group(1)
-        self.assertIn("background:var(--nx-hover", base)                             # a button, not the strip's panel fill
+        self.assertIn("background:none;border:0", base)                              # switch + label, not a second box in the strip
         self.assertIn("align-self:center", base)
         self.assertIn("aria-pressed=true", btn(on))
         self.assertIn("aria-pressed=false", btn(off))
