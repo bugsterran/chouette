@@ -40,8 +40,9 @@ class ApproveCli(CliBase):
         self.assertEqual(len(code), 8)
         self.assertTrue(set(code) <= set(A.ARM_ALPHABET))
         self.assertIn("One-time code: %s-%s\n" % (code[:4], code[4:]), out)   # printed as XXXX-XXXX
-        self.assertEqual(stat.S_IMODE(os.lstat(arm).st_mode), 0o600)
-        self.assertEqual(stat.S_IMODE(os.lstat(self.d).st_mode) & 0o077, 0)
+        if os.name != "nt":                                          # Windows has no POSIX mode bits
+            self.assertEqual(stat.S_IMODE(os.lstat(arm).st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(os.lstat(self.d).st_mode) & 0o077, 0)
         os.utime(arm, (NOW - A.ARM_MAX_S - 5, NOW - A.ARM_MAX_S - 5))
         self.assertEqual(self.run_cli("arm")[0], 0)
         with open(arm, encoding="ascii") as f:

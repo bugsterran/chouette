@@ -466,7 +466,7 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - ⇒ A Read whose `file_path` ends in `/.claude*/skills/<n>/SKILL.md` counts as `skill:<n>`; `/SKILL.md` joins `_TI_HINT` so the line is parsed; `TI_CACHE_V` 8 forces one rescan that backfills 90 days. `tests/test_toolidx_skill_read.py`.
 - ⚠Only the skill name leaves the record (rule 1). Paths under `/plugins/` are skipped (marketplace copies are browsed, not run). A Read to edit a skill also counts — accepted.
 
-## Tests that assumed POSIX broke the Windows CI job (`tests/test_srcedit*.py` · `test_findings.py` · `test_structure_preview.py` · `test_branch_ops_js.py` · `test_structure_blame_js.py`)
+## Tests that assumed POSIX broke the Windows CI job (`tests/test_srcedit*.py` · `test_findings.py` · `test_structure_preview.py` · `test_branch_ops_js.py` · `test_structure_blame_js.py` · `test_approve*.py`)
 - Cause: mode-bit asserts (Windows reports 0o666/0o777), `os.mkfifo` (absent on Windows) and node `import("<abs path>")` (Windows ESM needs a `file://` URL: `ERR_UNSUPPORTED_ESM_URL_SCHEME`, protocol `d:`).
 - ⇒ Mode asserts run only when `os.name != "nt"`; FIFO tests `skipUnless(hasattr(os, "mkfifo"))`; ESM loads go through `pathToFileURL(p).href` (as `test_i18n_flip.py` already did).
 - ⚠macOS/Linux gates cannot catch these — only the Windows CI job does; copy the `pathToFileURL` form for any new `import()` of a repo file.

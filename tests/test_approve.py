@@ -215,7 +215,8 @@ class Decide(_Base):
         body = self.assertion()
         self.assertEqual(A.decide(body), (200, {"ok": True}))
         fp = os.path.join(A.DEC_DIR, NONCE + ".json")
-        self.assertEqual(stat.S_IMODE(os.stat(fp).st_mode), 0o600)
+        if os.name != "nt":                                          # Windows has no POSIX mode bits
+            self.assertEqual(stat.S_IMODE(os.stat(fp).st_mode), 0o600)
         rec = json.loads(_read(fp))
         self.assertEqual(rec["v"], 1)
         self.assertEqual({k: rec[k] for k in body}, body)
@@ -284,7 +285,8 @@ class Passkey(_Base):
         self.assertNotIn("armed", A.pending("")[1])                     # no observable arm signal over HTTP
         code, out = A.passkey_op(self.reg(), ORIGIN)
         self.assertEqual((code, out), (200, {"ok": True, "origin": ORIGIN}))
-        self.assertEqual(stat.S_IMODE(os.stat(A.PASSKEY_PATH).st_mode), 0o600)
+        if os.name != "nt":                                          # Windows has no POSIX mode bits
+            self.assertEqual(stat.S_IMODE(os.stat(A.PASSKEY_PATH).st_mode), 0o600)
         self.assertEqual(A.passkey(), {"cred": "Y3JlZA", "x": b64u(GX), "y": b64u(GY), "origin": ORIGIN, "created": NOW})
         self.assertFalse(os.path.lexists(A.ARM_PATH))                  # arm consumed once
         self.assertEqual(A.passkey_op(self.reg(), ORIGIN), (409, {"ok": False, "err": "passkey exists"}))
