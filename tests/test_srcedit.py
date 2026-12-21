@@ -105,7 +105,8 @@ class SaveTest(Base):
         fp = self.put("run.sh", b"echo 1\n")
         os.chmod(fp, 0o755)
         self.assertEqual(self.save("run.sh", "echo 2\n")[0], 200)
-        self.assertEqual(os.stat(fp).st_mode & 0o777, 0o755)
+        if os.name != "nt":                                          # Windows has no POSIX mode bits to keep
+            self.assertEqual(os.stat(fp).st_mode & 0o777, 0o755)
         self.assertEqual(self.save("run.sh", "echo 2\n")[0], 400)   # same bytes: no write, no backup
         self.assertEqual(len(self.backups()), 1)
 
@@ -221,6 +222,7 @@ class GuardTest(Base):
                     out = self.refused(rel, base=sha(b"{}\n"), code=403)
                     self.assertEqual(out["err"], T.TOOL_CFG_WHY)
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFOs on this platform")
     def test_R4_fifo_and_unlisted(self):
         os.mkfifo(os.path.join(self.root, "pipe"))
         with mock.patch.object(T, "_tree_get", lambda r: ((None, {"pipe"}, False, False), False)):

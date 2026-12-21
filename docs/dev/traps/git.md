@@ -231,3 +231,5 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠`core.hooksPath`/`core.fsmonitor` are not in the gate: the `-c` overrides already neutralise them, and refusing them would block every husky repo.
 - ⚠Signing would run a program from any config level (`gpg.program`, `gpg.ssh.defaultKeyCommand`): `GIT_WRITE_OPTS` pins `tag.gpgSign=false`/`commit.gpgSign=false`, and the gate also refuses every repo-local `gpg.*program|command` key.
 - ⚠Push to a local path or `file://` runs the target repo's hooks: the resolved `remote get-url --push` must be a network URL (`git_ops.push_url_ok`), and push argv adds `-c protocol.file.allow=never`.
+- Cause: the confirm preview was shlex-quoted (`git -C 'C:\…'`); cmd.exe keeps single quotes, so a preview pasted into cmd failed.
+- ⇒ `git_ops.display` uses `subprocess.list2cmdline` on Windows (double quotes only where needed); POSIX keeps shlex quoting. Display only — nothing runs through a shell.

@@ -1,6 +1,7 @@
 """R2/R4: chouette/git_ops.py — exact argv per op, ref validation, deny() on the final argv, repo-local config gate.
 Pure module: no git, no files."""
 import unittest
+from unittest import mock
 
 from tests._load import chouette
 
@@ -87,8 +88,18 @@ class BuildArgv(unittest.TestCase):
 
     def test_R2_display_and_log_tail(self):
         t = ["tag", "-a", "-m", "it's done", EOO, "v1", "abc1234"]
-        self.assertEqual(G.display("/r/my repo", t), "git -C '/r/my repo' tag -a -m 'it'\"'\"'s done' --end-of-options v1 abc1234")
+        with mock.patch.object(G, "_WIN", False):
+            self.assertEqual(G.display("/r/my repo", t), "git -C '/r/my repo' tag -a -m 'it'\"'\"'s done' --end-of-options v1 abc1234")
         self.assertEqual(G.log_tail(t), ["tag", "-a", "-m", "<msg:9>", EOO, "v1", "abc1234"])
+
+    def test_display_windows_uses_cmd_quoting(self):
+        # cmd.exe keeps single quotes: a pasted preview must use double quotes only where needed
+        t = ["branch", "--no-track", EOO, "feat", "refs/heads/main"]
+        with mock.patch.object(G, "_WIN", True):
+            self.assertEqual(G.display("C:\\r\\repo", t),
+                             "git -C C:\\r\\repo branch --no-track --end-of-options feat refs/heads/main")
+            self.assertEqual(G.display("C:\\my repo", ["tag", "-a", "-m", "it's done", EOO, "v1"]),
+                             'git -C "C:\\my repo" tag -a -m "it\'s done" --end-of-options v1')
 
 
 class Deny(unittest.TestCase):

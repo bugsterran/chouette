@@ -213,7 +213,8 @@ class Store(Base):
         self.assertEqual(sorted(os.listdir(self.root)), before[1])
         self.assertEqual(sorted(os.listdir(self.tmp)), sorted(before[0] + ["data"]))
         self.assertEqual(os.listdir(os.path.dirname(self.store)), ["tplmock"])
-        self.assertEqual(oct(os.stat(self.store).st_mode & 0o777), oct(0o700 & ~self._umask()))
+        if os.name != "nt":                                          # Windows has no POSIX mode bits
+            self.assertEqual(oct(os.stat(self.store).st_mode & 0o777), oct(0o700 & ~self._umask()))
 
     @staticmethod
     def _umask():

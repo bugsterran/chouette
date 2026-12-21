@@ -252,7 +252,7 @@ class SrcEditJs(unittest.TestCase):
         lits = sorted(set(re.findall(r"\bT\('((?:[^'\\]|\\.)*)'\)", src)))
         self.assertGreater(len(lits), 15)
         self.assertNotIn("uiConfirm(", src)                # the popup may be a child window
-        js = ("import(%s).then(m => { const ko = m.loadI18n().I18N.ko;"
+        js = ("import('node:url').then(u => import(u.pathToFileURL(%s).href)).then(m => { const ko = m.loadI18n().I18N.ko;"
               " process.stdout.write(JSON.stringify(%s.filter(k => !Object.prototype.hasOwnProperty.call(ko, k)))); })"
               % (json.dumps(os.path.join(ROOT, "scripts", "i18n_flip.mjs")), json.dumps(lits)))
         r = subprocess.run(node_e(js), capture_output=True, text=True, timeout=30, encoding="utf-8")

@@ -4,8 +4,10 @@
 the final argv (second check, independent of the builder) · `local_exec_keys(text)` lists repo-local config keys that
 would make git run a program. chouette/git_write.py is the only caller; it is the only place git write verbs appear.
 """
+import os
 import re
 import shlex
+import subprocess
 
 # op -> verb, r3 (changes the work folder: refused while a live session works there), net (network timeout)
 OPS = {
@@ -251,8 +253,14 @@ def deny(tail):
     return ""
 
 
+# ⚠cmd.exe keeps single quotes, so a shlex-quoted preview pasted there fails; Windows shows MS C runtime quoting instead.
+_WIN = os.name == "nt"
+
+
 def display(cwd, tail):
-    """The command a person confirms: `git -C '<dir>' <tail>` (shell-quoted for reading; never executed by a shell)."""
+    """The command a person confirms: `git -C '<dir>' <tail>` (quoted for reading; never executed by a shell)."""
+    if _WIN:
+        return "git -C " + subprocess.list2cmdline([cwd] + list(tail))   # pure string join; nothing is spawned
     return "git -C %s %s" % (shlex.quote(cwd), " ".join(shlex.quote(t) for t in tail))
 
 

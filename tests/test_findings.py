@@ -139,7 +139,8 @@ class Store(unittest.TestCase):
     def test_r2_store_round_trip(self):
         self.assertEqual(FD.set_item({"proj": self.proj, "k": self.gk, "act": "ignore"})[0], 200)
         path = FD._path(OC.repo_key(self.proj))
-        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        if os.name != "nt":                                          # Windows has no POSIX mode bits
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
         with open(path, encoding="utf-8") as f:
             self.assertEqual(json.load(f), {"v": 1, "items": {self.gk: {"ig": NOW, "req": None}}})
         self.assertEqual(states(FD.findings(self.proj)[1]["items"])[("gate", "verify", "")], "ignored")
