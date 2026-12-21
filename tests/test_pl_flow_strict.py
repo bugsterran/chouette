@@ -275,11 +275,20 @@ class FixReq(unittest.TestCase):
         self.run_()
         self.assertFalse(self.denied(self.x_edit()))
         self.assertFalse(self.denied(self.bash("git commit -m x", "c", cwd=self.bare)))
-        self.run_(t1=1.0)   # main: idle past IDLE_S; a subagent still passes
+        self.run_(t1=1.0)   # an older run untouched since before the request: neither main nor a subagent passes
         self.t = 1.0 + H.IDLE_S + 1
         self.req(at=self.t - 10)
         self.assertTrue(self.denied(self.x_edit()))
+        self.assertTrue(self.denied(self.x_edit(agent="agent-1")))
+
+    def test_r3_subagent_long_stage_after_request_passes(self):
+        self.req(at=900.0)
+        self.run_(t1=950.0)   # touched after the request; main idle past IDLE_S, a subagent of the long stage passes
+        self.t = 950.0 + H.IDLE_S + 1
+        self.assertTrue(self.denied(self.x_edit()))
         self.assertFalse(self.denied(self.x_edit(agent="agent-1")))
+        self.run_(t1=900.0 - H.FIX_RUN_SLACK_S - 1)   # last touched before the request (beyond slack): denied
+        self.assertTrue(self.denied(self.x_edit(agent="agent-1")))
 
     def test_r3_grace_after_run_ended_and_other_name_does_not_count(self):
         self.run_(end=950.0)

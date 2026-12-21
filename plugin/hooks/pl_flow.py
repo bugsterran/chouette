@@ -2387,6 +2387,7 @@ def _bash_writes(cmd, cwd, proj):
 
 FIX_PL = "security-fix"
 FIX_REQ_S = 86400   # an open security-fix request gates its repo this long after it was sent
+FIX_RUN_SLACK_S = 60   # = chouette/pl_reqs.py RUN_SLACK_S: a run touched this far before the request still answers it
 FIX_REVIEW = "리뷰"   # fallback only: the review is the file's last stage, so a renamed title still lifts the gate
 
 
@@ -2462,7 +2463,10 @@ def _fix_gate(ev, sid, tool, sub, now):
                 return False
         r = _load(os.path.join(MARK_DIR, sid + ".runs.json"))["runs"].get(FIX_PL)
         if isinstance(r, dict):
-            if not r.get("end") and (sub or now - float(r.get("t1") or 0) <= IDLE_S):
+            # ⚠subagent: no IDLE_S (a long stage is never cut off), but the run must have moved since this request
+            #   was sent (every tagged stage entry/dispatch sets t1); an abandoned older run licensed subagents forever
+            t1 = float(r.get("t1") or 0)
+            if not r.get("end") and (t1 >= req["at"] - FIX_RUN_SLACK_S if sub else now - t1 <= IDLE_S):
                 return False
             if r.get("end") and 0 <= now - float(r.get("end") or 0) <= STRICT_GRACE_S:
                 return False

@@ -546,8 +546,11 @@ class SecurityFixTest(_Base):
     def test_fix_req_window_matches_hook(self):   # one rule, two places: the hook's FIX_REQ_S is the viewer's
         fp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "pl_flow.py")
         with open(fp, encoding="utf-8") as f:
-            m = re.search(r"^FIX_REQ_S = (\d+)", f.read(), re.M)
+            src = f.read()
+        m = re.search(r"^FIX_REQ_S = (\d+)", src, re.M)
         self.assertEqual(int(m.group(1)), PQ.FIX_REQ_S)
+        m = re.search(r"^FIX_RUN_SLACK_S = (\d+)", src, re.M)   # a subagent's run answers the request by the same slack
+        self.assertEqual(int(m.group(1)), PQ.RUN_SLACK_S)
 
     def test_large_store_sheds_oldest_not_all(self):   # ⚠past READ_MAX _read would drop the whole file
         keys = ["k%02d" % i + "x" * 110 for i in range(PQ.KEYS_MAX)]

@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Security checks: the issues window no longer reads as if the edit/commit gate had lifted when only the newest «Request fix» was done. An earlier security-fix request that still gates the repo (acked without a reviewed run, not stopped, under 24 h old) now shows its own warning line under the newest one.
 - Security fix requests: a run whose review stage was only closed because the session went idle (no review agent came back) no longer counts as a reviewed fix, so it no longer lifts the edit/commit gate.
+- Security fix requests: a subagent no longer passes the edit/commit gate on an older security-fix run of its session that has not moved since the request was sent; a long stage started after the request still passes.
 
 ## [0.28.0] - 2026-12-21
 

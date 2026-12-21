@@ -4,6 +4,16 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **A subagent passed the security-fix gate on an abandoned older run** (`hooks/pl_flow.py` `_fix_gate`).
+  - Cause: the subagent branch skipped `IDLE_S` so a long stage is never cut off, but it also skipped any link to the request: an un-ended security-fix run from before the request licensed every subagent of that session.
+  - ⇒ a subagent passes only when the run's `t1` (set on every tagged stage entry/dispatch) is at or after the request's `at` − `FIX_RUN_SLACK_S`; main keeps `IDLE_S` (`test_r3_subagent_long_stage_after_request_passes`).
+  - ⚠Keep `FIX_RUN_SLACK_S` equal to `chouette/pl_reqs.py` `RUN_SLACK_S`; never restore the bare `sub or` exemption.
+
+- **An idle close read as a passed review lifted the security-fix gate** (`chouette/pl_reqs.py` `_review_done`, `chouette/pl_runs.py` `_close_stale`).
+  - Cause: `_close_stale` marks the current stage «done» whenever the session is not busy (and every archived run as idle); `_review_done` trusted that «done», so a review opened by a tagged Bash only or a killed review agent stamped `closed` and `hooks/pl_flow.py` `_fix_req` let edits and commits through.
+  - ⇒ `_close_stale` sets `guess` on every «done» it infers; `_review_done` accepts a `guess` stage only with a finished non-main agent in its `ag` (`tests/test_pl_reqs.py` `test_idle_close_*`, `tests/test_pl_runs.py` `test_hook_done_not_marked_guess`).
+  - ⚠Never read a view-side «done» as gate evidence without `guess` checked; the display keeps «done» (Harness and run views share it).
+
 - **The «Request fix» line read lifted while an older request still gated edits** (`chouette/pl_reqs.py` `_fix_gates`, plReq `gates`; `web/js/84l-structure-arch-checks.js` `archChkFixGateHtml`).
   - Cause: the hook gates on any security-fix request of the repo that is not stopped, not closed, < 24 h old and has no reviewed run of its recipient; the page showed only the newest request, so a newer closed one read «Done» over an older acked-only one.
   - ⇒ `view()` flags every such record `gates` by the hook's rule (never capped by VIEW_PER_REPO) and the issues window adds a warning line per older one (`test_older_open_request_still_gates_under_newer_closed`).
@@ -212,8 +222,3 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ iframe `sandbox=""` (no allow-* token) + `referrerpolicy=no-referrer`; `tpl_html.page` puts the CSP meta first in `<head>`; `inert()` drops script/link/iframe/object/embed/base/meta/… (head-only tags silently, counted in the «dropped» note; iframe/object/embed/applet/frame/portal keep a box) and renames every URL attribute to `data-tpl-*` except `<img src="data:image/…">`; the page enters only through the `srcdoc` DOM property. Includes resolve through `_Ctx.read` (listing, realpath under the root, secret, *.jsonl; ".." never above the root). Tests `tests/test_tpl_html.py`, `tests/test_structure_preview.py`, `tests/test_structure_tplprev_js.py`.
 - ⚠Never add `allow-scripts` or `allow-same-origin`, never build the frame with `srcdoc=` in markup, never copy a comment through `inert()` (a browser can end it earlier at `--!>`).
 - Assets (`structure_preview.inline_assets`, before `page`): only repo files through `_Ctx.resolve`/`_bytes` (same guards; CSS reads count toward `READS_MAX`) become `<style>` text (`</style` stripped, `@import` one level) or data: images (≤ `ASSET_MAX` 256 KB each, `INLINE_FILES_MAX` 32, `INLINE_BUDGET` 4 MB). ⚠Never widen the CSP, never inline JS, never fetch a URL with a scheme or `//`.
-
-## An idle close read as a passed review lifted the security-fix gate (`pl_reqs._review_done`, `pl_runs._close_stale`)
-- Cause: `_close_stale` marks the current stage «done» whenever the session is not busy (and every archived run as idle); `_review_done` trusted that «done», so a review opened by a tagged Bash only or a killed review agent stamped `closed` and `hooks/pl_flow.py` `_fix_req` let edits and commits through.
-- ⇒ `_close_stale` sets `guess` on every «done» it infers; `_review_done` accepts a `guess` stage only with a finished non-main agent in its `ag` (the background-review path). Tests `tests/test_pl_reqs.py` `test_idle_close_*`, `tests/test_pl_runs.py` `test_hook_done_not_marked_guess`.
-- ⚠Never read a view-side «done» as gate evidence without `guess` checked; the display keeps «done» (Harness and run views share it).
