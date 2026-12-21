@@ -282,8 +282,14 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
       + '<button type=button class="wkrgb archok" data-ckgo' + (off || S.req.busy ? ' disabled' : '') + (off ? ' title="' + esc(off) + '"' : '') + '>' + esc(T(archChkGoLabel(S, archChkReqKey(S.req.sid, archChkFixBody(p, c, sel, archHome(d), !!(cur && cur.sh)))))) + '</button>'
       + '<button type=button class=wkrgb data-ckx>' + esc(T('Cancel')) + '</button>' + (off ? '<span class=archwhy>' + esc(off) + '</span>' : '') + '</div></div>';
   }
-  h += (S.sent ? '' : archChkFixRecHtml(p)) + archChkSentHtml(S);   // after a reload S.sent is gone: the server record (plReq) stands in
-  if(typeof archChkFixGateHtml === 'function') h += archChkFixGateHtml(p);   // an earlier request still gating edits (shown with S.sent too)
+  // after a reload S.sent is gone: the server record (plReq) stands in; ⚠it also replaces this tab's send line once that record arrives
+  //   (newest security-fix at/after the send − 60 s), else the newest gating request had no «Stop» until a reload
+  const fl = S.sent && +S.sent.t > 0 && typeof archChkFixLast === 'function' ? archChkFixLast(p) : null;
+  const recOn = !S.sent || !!(fl && fl.pipeline === 'security-fix' && archReqMs(fl) >= S.sent.t - 60000);
+  const shown = recOn && typeof archChkFixLast === 'function' ? archChkFixLast(p) : null;   // the row the record line renders (archChkFixRecHtml reads the same)
+  h += (recOn ? archChkFixRecHtml(p) : '') + archChkSentHtml(recOn && S.sent ? { msg: S.msg } : S);
+  if(typeof archChkFixGateHtml === 'function') h += archChkFixGateHtml(p, shown ? shown.id : '');   // every other request still gating edits (shown with S.sent too)
+  if(S.stop && typeof archChkStopHtml === 'function') h += archChkStopHtml(S, archChkStopRow(S));   // 84l2 stop preview, under the lines it stops
   const lg = sec ? archChkLogHtml(sec.log, sec.report, archChkTop(d)) : '<div class=archckst>' + esc(T('No security check yet')) + '</div>';
   // one issue row; ck = selectable (live rows only) ⚠a closure, not a top-level function: other tests extract archChkWinHtml alone
   const row = (x, ck) => {
@@ -433,21 +439,25 @@ function archChkFixRecHtml(p, rec){
   // ⚠checks-fix closes only on evidence (a commit, then a re-scan); what the session says (ack note) is not shown.
   const fx = typeof r.fix === 'string' && /^[0-9a-f]{7,12}$/.test(r.fix) ? r.fix : '', dl = ak.length || (Array.isArray(a.delivered) && a.delivered.length);
   const sf = r.pipeline === 'security-fix' ? archChkFixProg(p, r) : '';   // literal, not ARCH_FIX_PL: 48i tests extract this function alone
-  const rc = sf ? sf : r.pipeline === 'security-fix' ? (dl ? T('Delivered') : r.state === 'gone' ? T('No session', 'pl request') : '')
+  const sx = r.pipeline === 'security-fix' && (r.state === 'stopping' || r.state === 'stopped') ? (r.state === 'stopping' ? T('Stopping', 'pl request') : T('Stopped', 'pl request')) : '';
+  const rc = sx ? sx + (sf ? ' · ' + sf : '') : sf ? sf : r.pipeline === 'security-fix' ? (dl ? T('Delivered') : r.state === 'gone' ? T('No session', 'pl request') : '')
     : r.pipeline === 'checks-fix' ? (r.state === 'done' ? T('re-scan done — {n} issues left').replace('{n}', () => (ARCH.cache[p] ? archChkLiveN(ARCH.cache[p], {}, archChkHidden(p)) : 0))
     : fx ? T('fix commit seen {h}').replace('{h}', () => fx) : dl ? T('Delivered') : r.state === 'gone' ? T('No session', 'pl request') : '')
     : r.state === 'done' ? T('Done', 'pl request') : ak.length ? T('acked') + ' · ' + ak.map(x => String(x.who) + (x.note ? ' — ' + String(x.note).slice(0, 60) : '')).join(' · ')
     : (Array.isArray(a.delivered) && a.delivered.length ? T('Delivered') : r.state === 'gone' ? T('No session', 'pl request') : '');
   return '<div class="archckst archsent" role=status data-ckfx="' + esc(r.id) + '"><span aria-hidden=true>✓</span> '
-    + esc(T('Requested → {s} · {t}').replace('{s}', () => archReqWho(r)).replace('{t}', () => hhmm(new Date(archReqMs(r))))) + (rc ? ' · ' + esc(rc) : '') + '</div>';
+    + esc(T('Requested → {s} · {t}').replace('{s}', () => archReqWho(r)).replace('{t}', () => hhmm(new Date(archReqMs(r))))) + (rc ? ' · ' + esc(rc) : '')
+    + (typeof archChkStopBtn === 'function' ? archChkStopBtn(r, p) : '') + '</div>';   // 84l2: a gating security-fix request only (never eval-fix / checks-fix)
 }
-// Pure: older security-fix requests of repo p the hook still enforces (server `gates`, pl_reqs._fix_gates).
+// Pure: security-fix requests of repo p the hook still enforces (server `gates`, pl_reqs._fix_gates), except `skip` = the id the record line rendered.
 //   ⚠The newest line alone read as lifted while an earlier acked-only request kept denying edits: an ack or a newer closed request never lifts it.
-function archChkFixGateHtml(p){
+//   ⚠Skip by rendered id, never «the newest row»: archReqLast drops a finished (gone) row after 1 h while `gates` holds 24 h, so that row had no line and no «Stop».
+function archChkFixGateHtml(p, skip){
   const rows = typeof archReqRows === 'function' ? archReqRows(p).filter(x => x.pipeline === 'security-fix') : [];   // ⚠typeof: some tests load without 84l2
-  return rows.slice(1).filter(x => x.gates === true).map(r => '<div class="archckst archckgap" role=status data-ckgate="' + esc(r.id) + '" title="' + esc(T('It lifts when its review stage passes, or 24 h after it was sent')) + '">⚠ '
+  if(skip === undefined){ const l = typeof archChkFixLast === 'function' ? archChkFixLast(p) : null; skip = l ? l.id : ''; }   // default: what archChkFixRecHtml(p) renders
+  return rows.filter(x => x.gates === true && x.id !== skip).map(r => '<div class="archckst archckgap" role=status data-ckgate="' + esc(r.id) + '" title="' + esc(T('It lifts when its review stage passes, on «Stop», or 24 h after it was sent')) + '">⚠ '
     + esc(T('An earlier request (sent {t}, to {s}) still gates edits and commits in this repo').replace('{t}', () => hhmm(new Date(archReqMs(r)), {date: 'other'})).replace('{s}', () => archReqWho(r)))
-    + ' · ' + esc(T(ARCH_REQ_LBL[r.state] || '?', 'pl request')) + '</div>').join('');
+    + ' · ' + esc(T(ARCH_REQ_LBL[r.state] || '?', 'pl request')) + (typeof archChkStopBtn === 'function' ? archChkStopBtn(r, p) : '') + '</div>').join('');
 }
 // Issues window: one named window (about:blank written like 81 strPopWrite, no route); ARCH_CW = {p, w, sel, req, sent, msg}.
 let ARCH_CW = null;
@@ -466,7 +476,8 @@ function archChkWinOpen(p){
     + '<body class=ckwin><div id=ckroot></div><script>' + ARCH_CW_JS + '</' + 'script>');
   dc.close();
   strWinTheme(w);
-  ARCH_CW = { p, w, sel: Object.create(null), req: null, sent: '', msg: '', run: null, runSent: null, cp: null, seen: ARCH.cache[p], sev: 'all', tool: '', unz: false, sfc: false };   // filters reset on reopen; unz = «Unused (verified)» group open, sfc = «Upgrades» group closed
+  ARCH_CW = { p, w, sel: Object.create(null), req: null, sent: '', msg: '', run: null, runSent: null, cp: null, seen: ARCH.cache[p], sev: 'all', tool: '', unz: false, sfc: false,
+    stop: null, stopped: Object.create(null) };   // filters reset on reopen; unz = «Unused (verified)» group open, sfc = «Upgrades» group closed; stop = 84l2 stop preview {id, busy}
   try{ w.focus(); }catch(e){ softErr('archck-focus', e); }
   archChkWinPaint();
 }
@@ -506,6 +517,7 @@ function archChkWinEv(e, w){
     if(root && archChkSplitKey(e, root)) return;
     if(e.key !== 'Escape') return;
     e.preventDefault();
+    if(S.stop && !S.stop.busy){ const vis = typeof archChkStopRow === 'function' && archChkStopRow(S); S.stop = null; archChkWinPaint(); if(vis) return; }   // stop preview first
     if(S.req && !S.req.busy){ S.req = null; archChkWinPaint(); } else w.close();
     return;
   }
@@ -544,6 +556,13 @@ function archChkWinEv(e, w){
   if(t.closest('[data-ckrx]')){ if(S.run && !S.run.busy) S.run = null; archChkWinPaint(); return; }
   if(t.closest('[data-ckrgo]')){ archChkRunSend(); return; }
   if((b = t.closest('[data-ckcp]'))){ archChkCopy(S, w, b); return; }
+  if((b = t.closest('[data-ckstop]'))){   // 84l2: open the stop preview; a second press on the same request closes it
+    const id = String(b.dataset.ckstop || '');
+    if(!(S.stop && S.stop.busy)){ S.stop = S.stop && S.stop.id === id ? null : { id, busy: false }; S.msg = ''; }
+    archChkWinPaint(); return;
+  }
+  if(t.closest('[data-ckstopx]')){ if(S.stop && !S.stop.busy) S.stop = null; archChkWinPaint(); return; }
+  if(t.closest('[data-ckstopgo]')){ archChkStopSend(); return; }
   if(t.closest('[data-ckx]')){ if(S.req && !S.req.busy) S.req = null; archChkWinPaint(); return; }
   if(t.closest('[data-ckgo]')) archChkFixSend();
 }
@@ -581,7 +600,7 @@ async function archChkFixSend(){
     const j = await postJSON('/api/dm', { to: cur.id, body, relay: true, sid: cur.sid, thread: 'pipeline:' + ARCH_FIX_PL,
       plreq: { kind: 'req', pipeline: ARCH_FIX_PL, repo: S.p, keys } });   // server keeps who got it + what (plReq) so the line survives a reload
     if(!j || !j.ok) throw new Error((j && (j.error || j.err)) || '?');
-    S.req = null; S.msg = ''; S.sent = { to: archChkCandLabel(cur), at: hhmm(new Date()), key };
+    S.req = null; S.msg = ''; S.sent = { to: archChkCandLabel(cur), at: hhmm(new Date()), key, t: Date.now() };   // t: when the server record may replace this line
     note(T('Requested → {s} · {t}').replace('{s}', () => S.sent.to).replace('{t}', () => S.sent.at));
     const m = lsJson('chouette.ckfix', {}), m2 = m && typeof m === 'object' && !Array.isArray(m) ? m : {}; m2[S.p] = cur.sid; lsSetJson('chouette.ckfix', m2);   // only after the relay is accepted
   }catch(e){ q.busy = false; S.msg = T('Could not send') + ': ' + String((e && e.message) || e); }
@@ -624,7 +643,7 @@ function archChkTick(now){
   const d = ARCH.cache[S.p], sr = archRunOf(S.p, ARCH_SEC_PL), pr = typeof archReqLast === 'function' ? archReqLast(S.p, ARCH_SEC_PL, now) : null;
   const fx = archChkFixLast(S.p, now);
   const gt = typeof archReqRows === 'function' ? archReqRows(S.p).filter(x => x.pipeline === ARCH_FIX_PL && x.gates === true).map(x => [x.id, x.state]) : [];   // ⚠a gate line that appears or lifts must repaint
-  const sig = JSON.stringify([sr && [sr.stage, sr.n, sr.sid], pr && [pr.id, pr.state, pr.stage], fx && [fx.id, fx.state, fx.stage, fx.fix, typeof ACK !== 'undefined' && ACK ? ACK[fx.id] || null : null], gt]), was = S.rsig || '';
+  const sig = JSON.stringify([sr && [sr.stage, sr.n, sr.sid], pr && [pr.id, pr.state, pr.stage], fx && [fx.id, fx.state, fx.stage, fx.fix, fx.gates, typeof ACK !== 'undefined' && ACK ? ACK[fx.id] || null : null], gt]), was = S.rsig || '';
   if(d !== S.seen || sig !== was){ S.seen = d; S.rsig = sig; archChkWinPaint();
     if(was && JSON.parse(was)[0] && !sr && !ARCH.load[S.p]){ archFetch(S.p, true); return true; } }   // run ended: pull the new results at once
   else if(sr){ try{ const el = S.w.document.querySelector('.archrun [data-arel]'); if(el) el.textContent = archRunEl(sr, now); }catch(e){ softErr('archck-el', e); } }

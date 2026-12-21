@@ -499,6 +499,48 @@ class SecurityFixTest(_Base):
         with mock.patch.object(PQ, "_now", lambda: NOW + 1000):
             self.assertNotIn("gates", PQ.view([self.row(), other], {})[REPO][1])        # «Stop» lifts it
 
+    def test_r2_stop_unrun_request_lifts_gate(self):   # «Stop» on a «Sent» request nobody ran: same stop path as arch-map
+        self.send()
+        stop = {"kind": "stop", "pipeline": "security-fix", "repo": REPO, "of": "s1"}
+        self.assertTrue(PQ.view([self.row()], {})[REPO][0].get("gates"))
+        for bad, who in ((dict(stop, repo="/other"), self.OK), (dict(stop, of="nope"), self.OK), (stop, dict(self.OK, to="bob")),
+                         (stop, dict(self.OK, sid="ffff0000-1111"))):
+            self.assertIsNotNone(PQ.check(bad, who)[1], (bad, who))
+        p, why = PQ.check(stop, self.OK)
+        self.assertIsNone(why)
+        PQ.stop(p, SID, "alice", "x1")
+        v = PQ.view([self.row()], {})[REPO][0]
+        self.assertEqual((v["state"], v.get("gates"), v["stopAt"]), ("stopped", None, NOW))
+        self.assertEqual(self.stored()[0]["stop"], {"mid": "x1", "at": NOW})   # the shape hooks/pl_flow.py _fix_req skips
+        self.assertEqual(self.marker(), {"security-fix": {"at": NOW, "mid": "x1", "of": "s1"}})
+
+    def test_r2_stop_of_closed_request_refused(self):   # nothing left to lift: no stray plstop marker
+        self.send()
+        PQ._close({"s1"}, NOW)
+        self.assertIsNotNone(PQ.check({"kind": "stop", "pipeline": "security-fix", "repo": REPO, "of": "s1"}, self.OK)[1])
+        self.assertFalse(os.path.exists(os.path.join(self.stop_dir, SID + ".json")))
+
+    def test_r2_stop_of_older_request_refused_while_newer_open_to_same_sid(self):   # the marker would kill the newer run
+        stop = {"kind": "stop", "pipeline": "security-fix", "repo": REPO, "of": "a1"}
+
+        def older_and_newer(sid2=SID, to2="alice"):
+            if os.path.exists(self.path):
+                os.remove(self.path)
+            self.send(mid="a1")
+            with mock.patch.object(PQ, "_now", lambda: NOW + 10):
+                p, _ = PQ.check({"kind": "req", "pipeline": "security-fix", "repo": REPO, "keys": [self.KEY]}, {"relay": True, "sid": sid2, "to": to2})
+                PQ.record(p, sid2, to2, "b1")
+        older_and_newer()
+        self.assertIsNotNone(PQ.check(stop, self.OK)[1])
+        self.assertFalse(os.path.exists(os.path.join(self.stop_dir, SID + ".json")))
+        PQ.stop({"pipeline": "security-fix", "of": "b1"}, SID, "alice", "x1")   # newer one stopped: the older can be stopped
+        self.assertIsNone(PQ.check(stop, self.OK)[1])
+        older_and_newer()
+        PQ._close({"b1"}, NOW + 20)                                         # newer one closed
+        self.assertIsNone(PQ.check(stop, self.OK)[1])
+        older_and_newer(sid2="1a1b2c3d-0000", to2="bob")                    # newer one to another session
+        self.assertIsNone(PQ.check(stop, self.OK)[1])
+
     def _idle_closed(self, ag):   # #294: review stage stored «run», closed by pl_runs._close_stale on an idle session
         PR = chouette("pl_runs")
         run = {"name": "security-fix", "t0": NOW + 5, "end": NOW + 50, "cur": "Review", "stop": 0,

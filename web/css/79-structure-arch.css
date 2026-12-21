@@ -200,9 +200,9 @@ html[data-ui=next][data-ui] #strmd button.on:hover{background:color-mix(in srgb,
 .archdonex:hover{color:var(--nx-t1,#dfe5ee)}
 .mvdot.archdot{background:var(--nx-ok,#71c269);animation:none}
 /* Stop on a running request (84l2): error colour so the one destructive action on the line stands out; selector matches 05-controls' .wkrgb specificity */
-html[data-ui] .archsent .wkrgb.archstop{color:var(--nx-err,#e5534b);border-color:color-mix(in srgb,var(--nx-err,#e5534b) 60%,transparent);
+html[data-ui] .archsent .wkrgb.archstop,html[data-ui] [data-ckgate] .wkrgb.archstop{color:var(--nx-err,#e5534b);border-color:color-mix(in srgb,var(--nx-err,#e5534b) 60%,transparent);
   background:color-mix(in srgb,var(--nx-err,#e5534b) 12%,transparent);font-weight:600}
-html[data-ui] .archsent .wkrgb.archstop:hover{background:color-mix(in srgb,var(--nx-err,#e5534b) 24%,transparent);color:var(--nx-err,#e5534b)}
+html[data-ui] .archsent .wkrgb.archstop:hover,html[data-ui] [data-ckgate] .wkrgb.archstop:hover{background:color-mix(in srgb,var(--nx-err,#e5534b) 24%,transparent);color:var(--nx-err,#e5534b)}
 /* Legend under the toolbar (84j archLegHtml): swatches are the diagram's own .mmde/.mmdn/.archdim classes; .mmd only supplies the --mmd-* vars */
 .archleg.mmd{display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;margin:0;padding:0 6px 6px;border:0;background:none;font-size:11.5px;color:var(--nx-t3,#8b95a7)}
 .archleg>span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
@@ -271,6 +271,10 @@ html[data-ui] .archsent .wkrgb.archstop:hover{background:color-mix(in srgb,var(-
 .archxm a.archxi small{margin-left:6px;color:var(--nx-t2);font-size:11px;white-space:nowrap}   /* flex drops the space before the older-map note */
 .archckst{font-size:12.5px;color:var(--nx-t2,#aab4c3)}
 .archckst.archckgap{color:var(--nx-warn,#e0a84a);font-weight:600}   /* image-scan gap: must read as a gap, not as one more scanner status */
+/* Gating request lines + «Stop» (84l archChkFixGateHtml / archChkFixRecHtml): the button wraps under the text at narrow widths, never squeezes it */
+.archckst[data-ckgate]{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.ckwin .archsent[data-ckfx]{flex-wrap:wrap}
+.archckst[data-ckgate] .archstop,.archsent[data-ckfx] .archstop{padding:2px 10px}
 /* Request record row (84l2 archReqRowHtml): state · receiving session · «Stop»; finished rows muted */
 .archpr{flex-wrap:wrap;margin:0}
 .archpr .archprw{color:var(--nx-t2,#aab4c3)}

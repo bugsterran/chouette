@@ -11,7 +11,7 @@ from tests._i18n_js import i18n_prelude
 from tests._load import js_fn
 from tests._node import node_e
 
-FNS = ["archReqMs", "archReqRows", "archReqLive", "archReqLast", "archReqStopOk", "archReqBusy", "archStopBody", "archReqWho",
+FNS = ["archReqMs", "archReqRows", "archReqLive", "archReqLast", "archReqStopOk", "archReqFixStopOk", "archReqBusy", "archStopBody", "archReqWho",
        "archReqRowHtml", "archReqStopHtml", "archReqSlot", "archReqSig", "archSecRunHtml", "archSecRunSig"]
 _SRC_P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "js", "84l2-structure-arch-req.js")
 with open(_SRC_P, encoding="utf-8") as fh:
@@ -142,6 +142,23 @@ class StructArchReq(unittest.TestCase):
         self.assertEqual(r[1][0][1]["thread"], "pipeline:security-checks")
         self.assertTrue(r[2])     # stop sent: pstop cleared again, same record
         self.assertFalse(r[3])    # a security stage change changes the arch paint sig (repaint)
+
+    def test_r1_fix_stop_ok_truth_table(self):   # #296 R1: «Stop» on any security-fix request the hook still enforces; arch-map rule unchanged
+        F = rows(pipeline="security-fix", state="sent", gates=True)
+        cases = [F, dict(F, state="run"), dict(F, state="gone"), dict(F, gates=False), dict(F, gates="true"), {k: v for k, v in F.items() if k != "gates"},
+                 dict(F, state="done"), dict(F, state="stopped"), dict(F, state="stopping"), dict(F, to=""), dict(F, sid=""),
+                 dict(F, pipeline="checks-fix"), dict(F, pipeline="eval-fix"), dict(F, pipeline="arch-map")]
+        r = run("const C = " + json.dumps(cases) + "; console.log(JSON.stringify([C.map(x => archReqFixStopOk(x, '/r')), archReqFixStopOk(null, '/r'),"
+                " archReqStopOk(C[0]), archReqStopOk(C[1]), archReqStopHtml(C[0], '/r', false, 'ck'), archReqStopHtml(C[0], '/r', true), archReqFixStopOk(C[0])]));", lang="en")
+        self.assertEqual(r[0], [True, True, True] + [False] * 11)
+        self.assertFalse(r[1])
+        self.assertFalse(r[6])                           # R2: no repo, no newer-request check -> refused
+        self.assertEqual([r[2], r[3]], [False, True])   # archReqStopOk stays run/stopping-only: a sent security-fix has no run
+        self.assertIn("data-ckstopgo>", r[4])            # window prefix; same body and recipient line
+        self.assertIn("data-ckstopx>", r[4])
+        self.assertNotIn("data-arstop", r[4])
+        self.assertIn("Stop pipeline security-fix for /r (request m-1)", r[4])
+        self.assertIn("data-arstopgo disabled", r[5])    # default prefix unchanged
 
 
 if __name__ == "__main__":

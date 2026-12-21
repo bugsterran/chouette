@@ -262,7 +262,8 @@ class FixReq(unittest.TestCase):
         o = self.x_edit()
         self.assertTrue(self.denied(o))
         why = o["permissionDecisionReason"]
-        for s in (self.bare, "[pl:security-fix/수정]", "security-fix.json", "Stop"):
+        for s in (self.bare, "[pl:security-fix/수정]", "security-fix.json", "«Stop»", "Structure › Architecture",
+                  "«Security issues N»", "issues window"):   # R3: names where the button is
             self.assertIn(s, why)
         self.assertTrue(self.denied(self.x_edit()))   # every time, no nudge stamp
         self.assertTrue(self.denied(self.bash("git commit -m x", "c", cwd=self.bare)))
@@ -309,6 +310,22 @@ class FixReq(unittest.TestCase):
         self.assertFalse(self.denied(self.x_edit()))
         self.req(pipeline="security-checks")
         self.assertFalse(self.denied(self.x_edit()))
+
+    def test_r2_stop_written_by_server_lifts(self):   # R2: the record chouette/pl_reqs.py stop() writes is the shape _fix_req skips
+        from unittest import mock
+        from tests._load import chouette
+        PQ = chouette("pl_reqs")
+        sid = "0a1b2c3d-0000"
+        with mock.patch.object(PQ, "PLREQ_PATH", os.path.join(self.tmp, "plreq.json")), \
+                mock.patch.object(PQ, "PLSTOP_DIR", os.path.join(self.tmp, "plstop")), mock.patch.object(PQ, "_now", lambda: 900.0):
+            PQ.record({"kind": "req", "pipeline": "security-fix", "repo": self.bare, "keys": ["k"]}, sid, "x", "m1")
+            self.assertTrue(self.denied(self.x_edit()))
+            p, why = PQ.check({"kind": "stop", "pipeline": "security-fix", "repo": self.bare, "of": "m1"},
+                              {"relay": True, "sid": sid, "to": "x"})
+            self.assertIsNone(why)
+            PQ.stop(p, sid, "x", "s1")
+        self.assertFalse(self.denied(self.x_edit()))
+        self.assertFalse(self.denied(self.bash("git commit -m x", "c", cwd=self.bare)))
 
     def recip_run(self, t0, s, past=False):
         os.makedirs(self.marks, exist_ok=True)

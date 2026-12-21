@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Security checks: a security-fix request that still gates the repo's edits and commits has a «Stop» button in the issues window (preview + confirm, sent through the mailbox like other pipeline stops), so a person can lift the gate before 24 h, e.g. when the session acked an already-fixed issue. An older request has no «Stop» while a newer open request goes to the same session, since a stop would also end that session's run for the newer one.
+
 - Approvals (opt-in, off by default): answer a pending Claude Code permission prompt from a session's work-log popup with «Allow» or «Deny» after a passkey check (Touch ID or another WebAuthn authenticator); the terminal dialog stays answerable and the first answer wins. macOS only. Run `chouette approve arm` in a terminal, then type the one-time code it prints and register the passkey within 10 minutes in Settings › «Features» on `http://localhost:<port>`; `chouette approve reset` removes it.
 
 ### Fixed

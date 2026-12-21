@@ -22,12 +22,14 @@ FNS += ["ago", "archRunOf", "archRunEl", "archRunHtml", "archReqMs", "archReqRow
         "archReqRowHtml", "archChkProgHtml", "archChkFixLast", "archChkFixProg", "archChkFixKeys", "archChkFixRecHtml", "archChkFixGateHtml"]   # run progress line (84j archRun* shared with arch-map, 84l2 request rows)
 FNS += ["archChkSplitGet", "archChkSplitGrip", "archChkSplitClamp", "archChkSplitEls", "archChkSplitAria", "archChkSplitSet", "archChkSplitMove", "archChkSplitReset", "archChkSplitKey"]   # issues | history grip
 FNS += ["archChkSplitPaint", "archChkCssText", "archChkWinCss"]   # split restore on paint, window CSS resync
+FNS += ["archReqFixStopOk", "archStopBody", "archReqStopHtml", "archChkStopBtn", "archChkStopRow", "archChkStopHtml"]   # 84l2: «Stop» on gating security-fix requests (#296)
 _SRC_P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "js", "84l-structure-arch-checks.js")
 with open(_SRC_P, encoding="utf-8") as fh:
     _SRC = fh.read()
 with open(os.path.join(os.path.dirname(_SRC_P), "84l2-structure-arch-req.js"), encoding="utf-8") as fh:
     _REQ_SRC = fh.read()
 FIXSEND = re.search(r"^async function archChkFixSend\(.*?^}", _SRC, re.S | re.M).group(0)
+STOPSEND = re.search(r"^async function archChkStopSend\(.*?^}", _REQ_SRC, re.S | re.M).group(0)
 PRE = "\n".join([
     "let LANG = 'ko';", i18n_prelude("LANG", ("T", "KE", "U", "TV", "AGO")), "function sid8(s){ return String(s).slice(0, 8); }", "function agoAt(s){ return '@' + s; }",
     "const esc = s => String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));",
@@ -655,11 +657,118 @@ class StructArchCheckFilters(unittest.TestCase):
                 "console.log(JSON.stringify([h0, h1, h2, h3]));", lang="en")
         self.assertIn('data-ckgate="o&lt;1"', r[0])
         self.assertIn("An earlier request (sent ", r[0])
-        self.assertIn(", to r · s1abcdef · a&lt;b&gt;) still gates edits and commits in this repo · Sent</div>", r[0])
+        self.assertIn(", to r · s1abcdef · a&lt;b&gt;) still gates edits and commits in this repo · Sent<button type=button class=\"wkrgb archstop\" data-ckstop=\"o&lt;1\"", r[0])   # #296 R1
         self.assertIn("(sent 11/14 ", r[0])                                    # up to 24 h old: the date shows when it is not today
         self.assertIn("data-ckgate", r[1])                                    # this tab's own send line does not hide the gate
         self.assertNotIn("data-ckgate", r[2])                                 # no server flag: no line
         self.assertNotIn("data-ckgate", r[3])                                 # the newest request is its own line, not «earlier»
+        self.assertIn('data-ckfx="n1"', r[3])
+        self.assertIn('data-ckstop="n1"', r[3])                               # #296 R1: the newest gating line has «Stop» too
+
+    def test_r1_stop_on_every_gating_line(self):   # #296 R1: rec + gate lines, gates true in sent/run/gone; never without gates or on other pipelines
+        F = {"pipeline": "security-fix", "sid": "s1abcdef99", "to": "me", "project": "r", "gates": True}
+        rs = [dict(F, id="n1", state="run", stage="fix", at=1700000000), dict(F, id="o1", sid="s2abcdef99", state="gone", at=1699999000), dict(F, id="o2", sid="s3abcdef99", state="sent", at=1699998000),
+              dict(F, id="o3", state="sent", gates=False, at=1699997000), dict(F, id="o4", state="done", at=1699996000), dict(F, id="o5", state="stopped", at=1699995000)]
+        r = run("const d = {checks: " + json.dumps(CK) + "}; ARCH.cache['/r'] = d; const ACK = globalThis.ACK = {};"
+                "PLREQ = {'/r': " + json.dumps(rs) + "}; const h0 = archChkWinHtml('/r', d, {sel: {}, req: null}, []);"
+                "const R = x => archChkFixRecHtml('/r', x), F = " + json.dumps(F) + ";"
+                "console.log(JSON.stringify([h0, R(Object.assign({}, F, {id: 'a', state: 'sent', gates: false, at: 1})), R(Object.assign({}, F, {id: 'b', state: 'stopping', gates: false, at: 1})),"
+                " R(Object.assign({}, F, {id: 'c', state: 'stopped', at: 1})), R(Object.assign({}, F, {id: 'e', pipeline: 'eval-fix', name: 'p', state: 'sent', at: 1})),"
+                " R(Object.assign({}, F, {id: 'f', pipeline: 'checks-fix', state: 'sent', at: 1})), R(Object.assign({}, F, {id: 'g', state: 'done', at: 1}))]));", lang="en")
+        h = r[0]
+        self.assertEqual(sorted(re.findall(r'data-ckstop="([^"]+)"', h)), ["n1", "o1", "o2"])
+        self.assertIn('data-ckfx="n1"', h)
+        self.assertIn(' · Running · fix<button type=button class="wkrgb archstop" data-ckstop="n1" aria-expanded=false>Stop</button></div>', h)
+        self.assertIn('data-ckgate="o1"', h)
+        self.assertIn("It lifts when its review stage passes, on «Stop», or 24 h after it was sent", h)
+        self.assertNotIn("data-ckgate=\"o3\"", h)                              # gates false: no line, no button
+        self.assertNotIn("data-ckstopgo", h)                                   # no preview until pressed
+        self.assertNotIn("data-ckstop", r[1])                                  # newest line without gates
+        self.assertIn(" · Stopping</div>", r[2])                               # stop recorded: the line says so, no button
+        self.assertIn(" · Stopped</div>", r[3])
+        self.assertNotIn("data-ckstop", r[3])                                  # stopped even with a stale gates flag
+        self.assertNotIn("data-ckstop", r[4])                                  # 48i eval-fix row never gets it
+        self.assertNotIn("data-ckstop", r[5])                                  # old checks-fix DM never gets it
+        self.assertNotIn("data-ckstop", r[6])
+
+    def test_r2_stop_preview_confirm_posts_once(self):   # #296 R2: press -> preview (no POST) · Cancel / Esc close · confirm -> one stop POST
+        F = {"pipeline": "security-fix", "sid": "s1abcdef99", "to": "me", "project": "r", "gates": True}
+        rs = [dict(F, id="n1", sid="s9abcdef99", state="sent", at=1700000000), dict(F, id="o1", state="gone", at=1699999000)]   # different sessions (see test_r2_no_stop_under_newer_request_of_same_session)
+        r = run(EVJS + "const d = {checks: " + json.dumps(CK) + "}; ARCH.cache['/r'] = d; const ACK = globalThis.ACK = {}; PLREQ = {'/r': " + json.dumps(rs) + "};"
+                "let HTML = '', CLOSED = 0, PEND = null; W.close = () => { CLOSED++; };"
+                "globalThis.archChkWinPaint = () => { PAINTS++; HTML = archChkWinHtml('/r', d, ARCH_CW, []); };"
+                "postJSON = (u, b) => { POSTS.push([u, b]); return new Promise(res => { PEND = res; }); };\n" + STOPSEND + "\nglobalThis.archChkStopSend = archChkStopSend;"
+                "ARCH_CW = {p: '/r', w: W, sel: {}, req: null, sent: '', msg: '', stop: null, stopped: Object.create(null)};"
+                "const esc_ = () => { const k = ev('keydown', {}); k.key = 'Escape'; k.preventDefault = () => {}; archChkWinEv(k, W); };"
+                "archChkWinEv(ev('click', {ckstop: 'o1'}), W); const open = HTML, n0 = POSTS.length;"
+                "archChkWinEv(ev('click', {ckstopx: ''}), W); const cancel = [ARCH_CW.stop, HTML.indexOf('data-ckstopgo')];"
+                "archChkWinEv(ev('click', {ckstop: 'o1'}), W); esc_(); const esc1 = [ARCH_CW.stop, CLOSED];"
+                "archChkWinEv(ev('click', {ckstop: 'o1'}), W); archChkWinEv(ev('click', {ckstopgo: ''}), W); const busy = HTML;"
+                "archChkWinEv(ev('click', {ckstopgo: ''}), W); const dup = await archChkStopSend(); const n1 = POSTS.length; PEND({ok: true}); await new Promise(res => setTimeout(res, 0));"
+                "const after = HTML, st = ARCH_CW.stop;"
+                "archChkWinEv(ev('click', {ckstop: 'n1'}), W); PLREQ = {'/r': [Object.assign({}, " + json.dumps(rs[0]) + ", {gates: false})]};"
+                "const lost = await archChkStopSend(); archChkWinPaint(); const lostH = HTML;"
+                "PLREQ = {'/r': " + json.dumps(rs) + "}; const p2 = archChkStopSend(); PEND({ok: false, error: 'boom'}); await p2;"
+                "console.log(JSON.stringify([open, n0, cancel, esc1, busy, dup, n1, POSTS[0], after, st, lost, lostH, ARCH_CW.msg, POSTS.length]));", lang="en")
+        self.assertIn('data-ckstop="o1" aria-expanded=true', r[0])
+        self.assertIn("data-ckstopgo>Confirm — send</button>", r[0])
+        self.assertIn("Stop pipeline security-fix for /r (request o1)", r[0])
+        self.assertIn("To session r · s1abcdef · me", r[0])                     # recipient shown
+        self.assertLess(r[0].index('data-ckgate="o1"'), r[0].index("data-ckstopgo"))   # preview under the gate lines
+        self.assertEqual(r[1], 0)                                              # pressing «Stop» sends nothing
+        self.assertEqual(r[2], [None, -1])                                     # Cancel closes the preview
+        self.assertEqual(r[3], [None, 0])                                      # Esc closes the preview, not the window
+        self.assertIn("data-ckstopgo disabled>Sending…", r[4])
+        self.assertEqual([r[5], r[6]], [False, 1])                             # double click while busy: one POST
+        u, b = r[7]
+        self.assertEqual(u, "/api/dm")
+        self.assertEqual([b["to"], b["sid"], b["relay"], b["thread"]], ["me", "s1abcdef99", True, "pipeline:security-fix"])
+        self.assertEqual(b["plreq"], {"kind": "stop", "pipeline": "security-fix", "repo": "/r", "of": "o1"})
+        self.assertEqual(b["body"], "Stop pipeline security-fix for /r (request o1): let the running stage agent finish, dispatch no further stages, report and end.")
+        self.assertNotIn('data-ckstop="o1"', r[8])                             # sent: no second «Stop» before the poll drops `gates`
+        self.assertIsNone(r[9])
+        self.assertFalse(r[10])                                                # row lost gates: no POST, no preview
+        self.assertNotIn("data-ckstopgo", r[11])
+        self.assertIn("boom", r[12])                                           # failure -> S.msg
+        self.assertEqual(r[13], 2)
+
+    def test_r1_old_gone_newest_still_gets_a_gate_line(self):   # #296 R1: a gone newest row leaves archReqLast after 1 h but `gates` holds 24 h
+        g = {"id": "g1", "pipeline": "security-fix", "sid": "s1abcdef99", "to": "me", "project": "r", "state": "gone", "gates": True, "at": 1700000000 - 7200}
+        r = run("const d = {checks: " + json.dumps(CK) + "}; ARCH.cache['/r'] = d; const ACK = globalThis.ACK = {}; PLREQ = {'/r': [" + json.dumps(g) + "]};"
+                "const realNow = Date.now; Date.now = () => 1700000000 * 1000;"
+                "const h = archChkWinHtml('/r', d, {sel: {}, req: null}, []); Date.now = realNow; console.log(JSON.stringify(h));", lang="en")
+        self.assertNotIn("data-ckfx", r)                                       # no record line (finished row past ARCH_REQ_KEEP_MS)
+        self.assertEqual(r.count("data-ckgate="), 1)                           # ... so it gets the gate line
+        self.assertIn('data-ckstop="g1"', r)
+
+    def test_r2_no_stop_under_newer_request_of_same_session(self):   # #296 R2: the stop marker is per session + pipeline, so it would kill the newer request's run
+        F = {"pipeline": "security-fix", "to": "me", "project": "r", "gates": True}
+        A = dict(F, id="a1", sid="s1abcdef99", state="sent", at=1699990000)
+        r = run("const d = {checks: " + json.dumps(CK) + "}; ARCH.cache['/r'] = d; const ACK = globalThis.ACK = {};"
+                "const W = rs => { PLREQ = {'/r': rs}; return archChkWinHtml('/r', d, {sel: {}, req: null}, []); }, A = " + json.dumps(A) + ", B = x => Object.assign({}, A, {id: 'b1', at: 1700000000}, x);"
+                "console.log(JSON.stringify([W([B({state: 'sent'}), A]), W([B({state: 'run'}), A]), W([B({state: 'stopping', gates: false}), A]), W([B({state: 'stopped', gates: false}), A]),"
+                " W([B({sid: 's2abcdef99'}), A]), archReqFixStopOk(A, '/r'), archReqFixStopOk(A)]));", lang="en")
+        for h in r[:2]:
+            self.assertIn('data-ckstop="b1"', h)                               # the newer request itself can be stopped
+            self.assertIn('data-ckgate="a1"', h)                               # the older one still shows as gating
+            self.assertNotIn('data-ckstop="a1"', h)                            # ... without «Stop»
+        self.assertIn('data-ckstop="a1"', r[2])                                # newer one stopping / stopped: «Stop» on the older
+        self.assertIn('data-ckstop="a1"', r[3])
+        self.assertIn('data-ckstop="a1"', r[4])                                # different sessions: both
+        self.assertIn('data-ckstop="b1"', r[4])
+        self.assertEqual([r[5], r[6]], [True, False])                          # newer row of another session only: allowed; no repo -> refused
+
+    def test_r1_sent_line_yields_to_fresh_record(self):   # #296 R1: this tab's send line hides the rec line until the server record of that send arrives
+        rec = {"id": "n1", "pipeline": "security-fix", "sid": "s1abcdef99", "to": "me", "project": "r", "state": "sent", "gates": True, "at": 1700000000}
+        r = run("const d = {checks: " + json.dumps(CK) + "}; ARCH.cache['/r'] = d; const ACK = globalThis.ACK = {}; PLREQ = {'/r': [" + json.dumps(rec) + "]};"
+                "const S = t => ({sel: {}, req: null, msg: 'oops', sent: {to: 'x · cand', at: '1:00', key: 'k', t}});"
+                "console.log(JSON.stringify([archChkWinHtml('/r', d, S(1700000000 * 1000 + 30000), []), archChkWinHtml('/r', d, S(1700000000 * 1000 + 120000), [])]));", lang="en")
+        self.assertIn('data-ckfx="n1"', r[0])
+        self.assertIn('data-ckstop="n1"', r[0])
+        self.assertNotIn("x · cand", r[0])                                     # the record stands in for the send line
+        self.assertIn("oops", r[0])                                            # an error line still shows
+        self.assertNotIn("data-ckfx", r[1])                                    # older record than the send: not this send
+        self.assertIn("x · cand", r[1])
 
     def test_r4_line_shift_is_not_a_fix(self):   # counted on tool+file+rule with multiplicity; the line number is ignored
         rec = {"id": "f1", "pipeline": "security-fix", "sid": "s1abcdef99", "to": "me", "project": "r", "state": "done", "reviewOk": True, "at": 1699990000}

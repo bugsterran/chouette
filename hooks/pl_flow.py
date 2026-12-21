@@ -2472,7 +2472,8 @@ def _fix_gate(ev, sid, tool, sub, now):
                 return False
         return _deny("An open security-fix request for %s (sent %s) gates edits and git commit in that repo. It lifts "
                      "when the run's review stage finishes, on «Stop», or after 24 h. Open the run with an Agent/Bash description tagged [pl:security-fix/%s], "
-                     "following %s, or the owner can press «Stop» on the request line."
+                     "following %s, or the owner can press «Stop» on the request line in Chouette Structure › Architecture › "
+                     "«Security issues N» badge (issues window)."   # = web/js/84l badge label and 84l2 «Stop» row
                      % (req["repo"], time.strftime("%Y-%m-%d %H:%M", time.localtime(req["at"])), _fix_titles()[0],
                         os.path.join(DATA_DIR, ".claude", "pipelines", FIX_PL + ".json")))
     except Exception:

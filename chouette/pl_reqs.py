@@ -191,9 +191,15 @@ def check(plreq, req):
         out["keys"] = list(plreq["keys"])
     if kind == "stop":
         of = plreq.get("of")
+        # ⚠a closed security-fix no longer gates anything: a stop would only leave a stray plstop marker
+        # ⚠a newer open security-fix request to the same sid: the marker (pl_guard matches by pipeline) would kill its run
         with _LOCK:
+            recs = _read(_now())
             hit = isinstance(of, str) and any(r["id"] == of and r["sid"] == sid and r["to"] == to and r["pipeline"] == pipeline
-                                              and r["repo"] == repo for r in _read(_now()))
+                                              and r["repo"] == repo and not (pipeline == FIX_PL and (r.get("closed") or any(
+                                                  n["pipeline"] == FIX_PL and n["sid"] == sid and n["at"] > r["at"]
+                                                  and not n.get("stop") and not n.get("closed") for n in recs)))
+                                              for r in recs)
         if not hit:
             return None, "No such request to stop"
         out["of"] = of

@@ -377,6 +377,14 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠`closed` is stamped only while a viewer tab polls `/api/state`, so the hook reads the recipient's runs.json itself.
 - ⚠Fail open on any read/parse error: this hook runs for every Claude Code session on the machine.
 
+## A gating security-fix request needs its own «Stop» (84l2 `archReqFixStopOk` · `archChkStopSend` · 84l `archChkFixGateHtml`)
+- Cause: «Stop» lifts the gate, but the window offered it nowhere: `archReqStopOk` allows only run/stopping, and a sent or gone request (no run) still denies edits for 24 h.
+- ⇒ `archReqFixStopOk` = server `gates` + state sent/run/gone; the newest line and each earlier gate line get «Stop» → preview → confirm → the existing stop `plreq`. Once the server record of this tab's send arrives (at ≥ send − 60 s) it replaces the send line, so the newest request gets «Stop» too.
+- ⚠Never widen `archReqStopOk` for this: arch-map rows would offer «Stop» on a request with no run.
+- ⚠`ARCH_CW.stopped` hides the button after a sent stop until the poll drops `gates`; without it a second click relays a second stop DM. Tests `test_r1_stop_on_every_gating_line` · `test_r2_stop_preview_confirm_posts_once`.
+- ⚠Gate lines skip only the id the record line rendered, never «the newest row»: `archReqLast` drops a gone row after 1 h while `gates` holds 24 h (`test_r1_old_gone_newest_still_gets_a_gate_line`).
+- ⚠No «Stop» on a request whose session has a newer unstopped security-fix request: the stop marker is per session + pipeline (`hooks/pl_guard.py` `_stop_active` ignores `of`) and would kill the newer request's run. That run's review lifts the older gate (`test_r2_no_stop_under_newer_request_of_same_session`).
+
 ## Stage card «gate FAIL» line opens its Harness incident (48f `data-plevf` · 48 `plGoHarness`)
 - Cause: the line sits inside a draggable, selectable `.plnd`; a bubbling handler let the click also start a drag or select the stage.
 - Fix: pointerdown/click/keydown listeners in capture phase on `.plnd [data-plevf]` call `stopPropagation` (same as 48b `.plpass`), then `plGoHarness("mode|ts")`.
