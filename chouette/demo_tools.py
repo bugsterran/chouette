@@ -4,7 +4,7 @@ import json
 import os
 import shlex
 
-from chouette.demo_data import GEM_ROW, H
+from chouette.demo_data import DEMO_FEATS, GEM_ROW, H
 
 
 # «Tools» tab: (kind, name, scope, proj, path, bytes, on, ro, uses, last_h, flags[, plat]) — invented; never the real ~/.claude
@@ -40,7 +40,8 @@ def _demo_prefs():
     keys.update({k: {"value": d, "default": d, "src": "claude", "path": cc, "restart": False, "apply": "new_session"}
                  for k, (_s, _c, d) in CC_KEYS.items()})
     feats = [{"id": f, "title": str(m.get("title") or f)[:64], "deps": m["deps"], "default_on_public": m["default_on_public"],
-              "default_on": m["default_on"], "on": m["default_on"], "set": m["default_on"]} for f, m in sorted(_MANIFESTS.items())]
+              "default_on": m["default_on"], "on": DEMO_FEATS.get(f, m["default_on"]), "set": DEMO_FEATS.get(f, m["default_on"])}
+             for f, m in sorted(_MANIFESTS.items())]   # DEMO_FEATS: on in the demo state too («Approvals»)
     return {"ok": True, "path": "~/.mailbox-mcp/config.local.json", "keys": keys,
             "mailbox_watch": {"mode": "on", "projects": {}}, "cc_path": cc, "cc_primary_label": "primary",
             "otel": {"value": "http://127.0.0.1:8799", "ok": True}, "features": feats}

@@ -1,0 +1,37 @@
+/* «Approvals» panel in the /work popup (35f-approve.js): between the log and the composer, same tokens as .wkc.
+   ⚠No left colour stripe or pill: the waiting state is the dot and the warn-toned border. */
+.apv{flex:0 0 auto;max-height:55vh;overflow:auto;border-top:1px solid var(--nx-rule,#252629);background:var(--nx-bg,#0a0b0e);color:var(--nx-t1,#cdcedc);padding:8px 14px 6px;font-size:12.5px}
+.apv[hidden]{display:none}
+.apvi{border:1px solid var(--nx-warn,#fad83e);border-radius:3px;padding:8px 10px;margin-bottom:6px}
+.apvh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:6px;min-width:0}
+.apvh b{font-weight:600}
+.apvdot{width:8px;height:8px;border-radius:50%;background:var(--nx-warn,#fad83e);flex:0 0 auto;align-self:center}
+.apvt{font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace);color:var(--nx-t1,#cdcedc)}
+.apvw{color:var(--nx-t2,#909298);min-width:0;overflow-wrap:anywhere}
+/* ⚠Long input wraps inside the pre and scrolls past 40vh; the panel itself never grows past 55vh. */
+.apvin{margin:0 0 6px;padding:6px 8px;max-height:40vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
+  background:var(--nx-panel,#121417);border:1px solid var(--nx-rule,#252629);border-radius:3px;font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:1.45}
+.apvin:focus{outline:none;border-color:var(--nx-info,#5899f3)}
+.apvk{color:var(--nx-t3,#84868c)}
+.apvrej,.apverr{color:var(--nx-err,#f45460);margin:0 0 6px}
+.apvq{font-weight:600;margin:0 0 6px}
+.apva{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.apvb{background:transparent;color:var(--nx-t1,#cdcedc);border:1px solid var(--nx-rule,#252629);border-radius:3px;padding:5px 14px;cursor:pointer;font:inherit}
+.apvb.apvok{background:var(--nx-info-bg,#2e6bca);border-color:var(--nx-info-bg,#2e6bca);color:#fff}
+.apvb:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
+.apvb:disabled{opacity:.5;cursor:default}
+.apvs{flex:1 1 240px;color:var(--nx-t2,#909298);min-width:0}
+.apvs.err{color:var(--nx-err,#f45460)}
+.apvgone{color:var(--nx-t2,#909298);padding:12px 0}
+/* ⚠The fill must be data-ui scoped: 00-core's #nxcss twin of `.apvb` (html[data-ui=next] .apvb, background transparent) outranks the
+   unscoped `.apvb.apvok`, and a var() background gets no twin of its own, so «Allow» rendered unfilled with white text.
+   White on --nx-info-bg is 5.2-5.4:1 in both themes (the light twin would remap #fff to #1a1a1a). */
+html[data-ui=next][data-ui] .apvb.apvok{background:var(--nx-info-bg,#2e6bca);border-color:var(--nx-info-bg,#2e6bca);color:#fff}
+/* Localhost passkey window (body.pkwin): only the panel, filling the window. */
+body.pkwin .wkmh,body.pkwin .wkmb,body.pkwin #wkc{display:none !important}
+body.pkwin .apv{flex:1 1 auto;max-height:none;border-top:0;padding:14px}
+#cfgbox .apvlk{color:var(--nx-info,#5899f3)}
+#cfgbox .apvcode{width:9.5em;font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace);letter-spacing:.06em;text-transform:uppercase;background:var(--nx-panel,#121417);color:var(--nx-t1,#cdcedc);border:1px solid var(--nx-rule,#252629);border-radius:3px;padding:3px 6px;font-size:12.5px}
+#cfgbox .apvcode:focus{outline:none;border-color:var(--nx-info,#5899f3)}
+/* Terminal commands in the Settings row: one click selects the whole command for copying. */
+#cfgbox .apvcmd{user-select:all;white-space:normal;overflow-wrap:anywhere;font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace);padding:0 4px;border:1px solid var(--nx-rule,#252629);border-radius:3px;color:var(--nx-t1,#cdcedc)}

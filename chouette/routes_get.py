@@ -12,6 +12,7 @@ from chouette.failures import FAIL_HOURS, failures, wreckage
 # hook row first, then the Cursor/Copilot/pi record folder; a pi session file adds its steps (work-log exception)
 from chouette.work import agent_work, ext_work_log as ext_work, session_work
 from chouette.peer import peer_state
+from chouette.approve import pending as approve_pending
 from chouette.history import history, history_units
 from chouette.recent import recent_sessions
 from chouette.ctxsrc import session_context
@@ -381,6 +382,16 @@ class _GetRoutes(_StructRoutes, _GitRoutes, _UsageRoutes):
             code, out = 500, {"ok": False, "err": _exc_err(e)}
         self._raw_json(code, out)
 
+    def _g_approve_pending(self, u):
+        # Feature `approve`: the one pending request's tool input (work-log popup exception) — same peer gate as the work routes
+        if self._peer_refused():
+            return
+        try:
+            code, out = approve_pending(_q1(parse_qs(u.query), "sid"))
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": _exc_err(e)}
+        self._raw_json(code, out)
+
     def _g_ext_work(self, u):
         if self._peer_refused():
             return
@@ -502,7 +513,7 @@ class _GetRoutes(_StructRoutes, _GitRoutes, _UsageRoutes):
         "/api/tools": _g_tools, "/api/tools/file": _g_tools_file, "/api/mcp-conn": _g_mcp_conn,
         "/api/pipelines": _g_pipelines, "/api/pipelines/projects/dirs": _g_pipeline_dirs, "/api/pipelines/eval": _g_pipeline_eval, "/api/findings": _g_findings, "/api/harness": _g_harness, "/api/harness/file": _g_harness_file, "/api/harness/evidence": _g_harness_evidence, "/api/verdict-guide": _g_verdict_guide, "/api/diag": _g_diag, "/api/sec-tools": _g_sec_tools, "/api/hooks/connect": _g_hooks_connect,
         "/api/agents/timeline": _g_timeline, "/api/failures": _g_failures, "/api/wreckage": _g_failures,
-        "/api/session/work": _g_session_work, "/api/ext/work": _g_ext_work, "/api/git/file": _GitRoutes._g_git_file, "/api/git/diff": _GitRoutes._g_git_diff,
+        "/api/session/work": _g_session_work, "/api/ext/work": _g_ext_work, "/api/approve/pending": _g_approve_pending, "/api/git/file": _GitRoutes._g_git_file, "/api/git/diff": _GitRoutes._g_git_diff,
         "/api/todo": _g_todo, "/api/cards": _g_cards, "/api/messages": _g_messages, "/api/state": _g_state, "/api/v1/state": _g_state_v1, "/api/hookstate": _g_hookstate,
         "/api/agent/quota": _g_agent_brief, "/api/agent/peers": _g_agent_brief,
         "/api/agent/file": _g_agent_brief, "/api/agent/attention": _g_agent_brief,

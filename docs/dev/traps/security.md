@@ -4,6 +4,32 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **WebAuthn takes only rpId `localhost`, so the stored passkey origin carries the port** (`hooks/perm_approve.py` `check_decision`, feature `approve`).
+  - Cause: a browser refuses an IP address as rpId, so the ceremony runs on `http://localhost:<port>`, never `127.0.0.1`; `passkey.json` `origin` is that exact string.
+  - ⇒ a port change makes every decision fail the origin check (`rej` `origin`) until the passkey is registered again — fails safe, the terminal dialog stays (`tests/test_perm_approve.py` `test_r2_port_change_fails_origin`).
+  - ⚠Never relax the origin compare to a host-only match or accept `127.0.0.1`; register again instead.
+
+- **Claude Code does not cancel a PermissionRequest hook answered in the terminal** (`hooks/perm_approve.py` `watch`).
+  - ★Measured on 2.1.353: hook starts ~20 ms after the dialog, both stay live, first answer wins; after a terminal answer the hook runs to its own timeout (default 10 min).
+  - ⇒ the hook exits on its own: `tool_result` / interrupt / newer assistant message in the transcript (new bytes only), for Bash only, a shell-snapshot child of an ancestor whose command line contains the pending command, started after t0 (`ps`, 1 s; main and subagents share one `claude` process, so any other agent's Bash is also such a child), feature or passkey gone (5 s), SIGTERM/SIGHUP, 585 s (`tests/test_perm_approve.py` `R3Exit`).
+  - ⚠A long non-Bash tool approved in the terminal (MCP, WebFetch, Agent) or a Bash command `ps` does not show verbatim gives no signal until its result; the entry stays up to 585 s. A late «Allow» does nothing.
+  - ⚠Never drop the command match: an unrelated agent's Bash would end a still-pending request (`test_r3_other_agent_shell_keeps_waiting`).
+
+- **PermissionRequest also fires for AskUserQuestion (and plan approval)** (`hooks/perm_approve.py` `SKIP_TOOLS`).
+  - Cause: an «allow» from the hook would answer the question dialog with no answer.
+  - ⇒ `AskUserQuestion` and `ExitPlanMode` are skipped before anything is written (`test_r4_ask_and_plan_tools_skipped`).
+  - ⚠Keep the skip list in the hook; the viewer never sees those requests.
+
+- **The signed hash is of the canonical input string, not of the hook's raw JSON** (`hooks/perm_approve.py` `canon`, `chouette/approve.py`, `web/js/35f-approve.js`).
+  - Cause: key order and escaping differ between Claude Code's hook input, the transcript and `JSON.stringify`, so a hash of either raw form never matched the other side.
+  - ⇒ `json.dumps(sort_keys=True, ensure_ascii=False, separators=(",", ":"))` once in the hook; that string is stored as `input`, hashed, shown and re-hashed by the popup (mismatch = no signature). The transcript `tool_use` is matched by the same canonical form.
+  - ⚠Never re-serialise `input` in the viewer or the page; display and hash the stored string.
+
+- **A process running as the same user can rewrite `approve/passkey.json` and approve** (feature `approve`).
+  - Cause: the hook trusts the key file in `DATA_DIR` (0600, `O_NOFOLLOW`); anything with the user's file access can replace it with its own key.
+  - ⇒ documented limit (AGENTS.md rule 7, docs/HOOKS.md). The passkey guards against the page and other OS users only because the feature is macOS-only (the same-UID peer gate exists only there; the hook is silent elsewhere, `test_r4_off_macos_silent`); register needs `chouette approve arm` and removal is `chouette approve reset`, both in a terminal.
+  - ⚠Do not describe the feature as protection against local malware or the own account; never enable it off macOS without a peer check.
+
 - **A browser textarea turns CRLF into LF and keeps an invisible BOM** (`chouette/srcedit.py` `_new_bytes`, `structure_tree._edit_why`).
   - Cause: saving `textarea.value` as-is rewrote every line of a CRLF file and could double a BOM.
   - ⇒ the server strips a leading U+FEFF, re-adds the old BOM, and turns `\n` back into `\r\n` when every old line ended in CRLF; a mixed or bare-CR file is not editable (`edit.ok` false, 400 on save).

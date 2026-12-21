@@ -99,6 +99,10 @@ DEMO_NOWL = {"web": ("agent", "Agent", "", 38 * 60, None)}
 DEMO_NOWA = {"Checkout form validation": ("edit", "Edit", "/" + _DEMO_TARG["Edit"], 95, (88, 1)),
              "Find address field usages": ("tool", "Grep", "", 20, None),
              "Index builder for API pages": ("bash", "Bash", "Build the API search index", 32 * 60, None)}
+# «Approvals»: features the demo state reports running, and the one pending request (the blocked «search» subagent's Bash call).
+DEMO_FEATS = {"approve": True}
+DEMO_APPROVE = {"agent": "Index builder for API pages", "nonce": "DemoSearchBuildIndex0001", "tool": "Bash", "ago": 5 * 60,
+                "input": {"command": _DEMO_TARG["Bash"], "description": DEMO_NOWA["Index builder for API pages"][2]}}
 
 
 def _now_rec(spec, cwd, a):

@@ -16,6 +16,9 @@ doctor  one OK/FAIL line per setup check (Python, git, claude, hooks, viewer; Wi
 setup-claude [--mailbox-mcp DIR]
         prints the `claude mcp add` lines and the hooks JSON block with this clone's real paths; writes nothing.
         --write shows the MCP command and a settings.json diff, asks, then backs up, merges hooks and registers MCP.
+approve arm|reset
+        arm: prints a one-time code (also in DATA_DIR/approve/arm) to type into Settings › «Features» within 10 minutes; one try.
+        reset: moves the registered passkey to DATA_DIR/tool-trash/ (macOS only; the viewer cannot remove it).
 redcheck --pipeline P.json --stage S --repo R [--timeout N]
         runs scripts/pl_eval.py redcheck (bundled on a pipx/uv install) in the foreground and returns its exit code.
 """
@@ -24,6 +27,7 @@ import json
 import os
 import plistlib
 import re
+import secrets
 import shutil
 import signal
 import socket
@@ -145,10 +149,17 @@ MSG = {
     "st_unowned": ("%d 포트에 무언가 응답합니다 (실행 기록 없음)", "something answers on %d (no run record)"),
     "usage": ("사용법: {cmd} start [--port N] [--open] [--demo] [--install-service] | stop [--port N] | status [--port N]"
               " | setup-claude [--mailbox-mcp DIR] [--write [--yes]] | doctor [--port N]"
-              " | redcheck --pipeline P.json --stage S --repo R",
+              " | approve arm|reset | redcheck --pipeline P.json --stage S --repo R",
               "usage: {cmd} start [--port N] [--open] [--demo] [--install-service] | stop [--port N] | status [--port N]"
               " | setup-claude [--mailbox-mcp DIR] [--write [--yes]] | doctor [--port N]"
-              " | redcheck --pipeline P.json --stage S --repo R"),
+              " | approve arm|reset | redcheck --pipeline P.json --stage S --repo R"),
+    "apv_mac": ("승인(Approvals)은 macOS 에서만 됩니다.", "Approvals work on macOS only."),
+    "apv_haskey": ("패스키가 이미 등록되어 있습니다 — 먼저 `{cmd} approve reset`", "A passkey is already registered — run `{cmd} approve reset` first."),
+    "apv_armed": ("일회용 코드: %s\n10분 안에 http://localhost:%d/ 의 설정 › 기능 «Approvals» 에 이 코드를 입력하고 패스키를 등록하세요 (한 번만 시도할 수 있습니다).",
+                  "One-time code: %s\nType it into Settings › Features «Approvals» on http://localhost:%d/ within 10 minutes to register a passkey (one try)."),
+    "apv_nokey": ("등록된 패스키가 없습니다.", "No passkey is registered."),
+    "apv_reset": ("패스키를 옮겼습니다: %s", "Passkey moved to %s"),
+    "apv_fail": ("실패: %s", "Failed: %s"),
     "rc_missing": ("레드 체크 스크립트가 없습니다: %s", "Red-check script missing: %s"),
     "dr_line": ("%-4s  %s — %s", "%-4s  %s — %s"),
     "dr_fix": (" — 해결: %s", " — fix: %s"),
@@ -1043,6 +1054,58 @@ def cmd_doctor(port=None):
     return 0 if all(r[1] for r in rows) else 1
 
 
+APPROVE_ARM_S = 600   # same as chouette/approve.py ARM_MAX_S (tests/test_approve_cli.py pins it)
+APPROVE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # same as approve.ARM_ALPHABET; no 0/O/1/I to misread
+
+
+def cmd_approve(rest):
+    """`approve arm|reset`: the passkey trust root is set up and removed from a terminal only (the viewer has no remove route)."""
+    if len(rest) != 1 or rest[0] not in ("arm", "reset"):
+        print(t("usage"))
+        return 2
+    if not IS_MAC:
+        print(t("apv_mac"))
+        return 2
+    d = os.path.join(data_dir(), "approve")
+    pk = os.path.join(d, "passkey.json")
+    try:
+        if rest[0] == "arm":
+            if os.path.lexists(pk):
+                print(t("apv_haskey"))
+                return 1
+            os.makedirs(d, 0o700, exist_ok=True)
+            if os.path.islink(d) or not os.path.isdir(d):
+                raise OSError("not a folder: " + d)
+            arm = os.path.join(d, "arm")
+            if os.path.lexists(arm):
+                os.unlink(arm)          # a stale arm is replaced, so the 10 minutes start now
+            # ⚠The code is what proves the register comes from the person at this terminal; it is printed, never served
+            code = "".join(secrets.choice(APPROVE_ALPHABET) for _ in range(8))
+            fd = os.open(arm, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            try:
+                os.write(fd, code.encode("ascii"))
+            finally:
+                os.close(fd)
+            print(t("apv_armed", code[:4] + "-" + code[4:], configured_port()))
+            return 0
+        if not os.path.lexists(pk):
+            print(t("apv_nokey"))
+            return 1
+        trash = os.path.join(data_dir(), "tool-trash")
+        os.makedirs(trash, exist_ok=True)
+        base = os.path.join(trash, "approve-passkey-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())))
+        dst, n = base + ".json", 1
+        while os.path.lexists(dst):
+            n += 1
+            dst = "%s-%d.json" % (base, n)
+        os.replace(pk, dst)             # moves a symlink itself, never its target
+        print(t("apv_reset", dst))
+        return 0
+    except OSError as e:
+        print(t("apv_fail", e), file=sys.stderr)
+        return 1
+
+
 def cmd_redcheck(rest):
     """`redcheck ...` = scripts/pl_eval.py redcheck in the foreground (same interpreter, argv list, no shell); its exit code.
     ⚠Install layout: setup.py BUNDLE ships scripts/pl_eval.py under chouette/_bundle, so ASSET_DIR holds it with or without a clone."""
@@ -1067,12 +1130,14 @@ def main(argv=None):
     if argv and (argv[0] == "help" or "--help" in argv or "-h" in argv):
         print(t("usage"))
         return 0
-    if not argv or argv[0] not in ("start", "stop", "status", "setup-claude", "doctor"):
+    if not argv or argv[0] not in ("start", "stop", "status", "setup-claude", "doctor", "approve"):
         print(t("usage"))
         return 2
     cmd, rest = argv[0], argv[1:]
     if cmd == "setup-claude":
         return cmd_setup_claude(rest)
+    if cmd == "approve":
+        return cmd_approve(rest)
     port = None
     if "--port" in rest:
         try:

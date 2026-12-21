@@ -1,0 +1,13 @@
+{
+  "id": "approve",
+  "title": "Approvals",
+  "default_on_public": false,
+  "default_on": false,
+  "deps": [],
+  "modules": ["approve"],
+  "routes": ["/api/approve/pending", "/api/approve/decide", "/api/approve/passkey"],
+  "threads": [],
+  "state_keys": [],
+  "web": ["js/35f-approve.js", "css/65b-approve.css", "js/06-i18n-zzzp-approve.js"],
+  "settings": []
+}

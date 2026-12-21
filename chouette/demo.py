@@ -19,7 +19,7 @@ from chouette.demo_data import _Seq   # defined there so demo_data/demo_git draw
 from chouette.demo_git import _WorldGit   # branch tab + rail payloads (split out of demo_data)
 from chouette.demo_retro import _WorldRetro   # retro tab payload (split out of demo_data)
 from chouette.demo_tools import _demo_harness   # noqa: F401  tests reach it as demo._demo_harness
-from chouette.demo_http import respond   # noqa: F401  install() + tests
+from chouette.demo_http import demo_feature_off, respond   # noqa: F401  install() + tests
 
 DEMO_OLD = 240   # > MSG_FIRST - 8 so the oldest posts go out as stubs
 
@@ -586,6 +586,7 @@ def install(handler_cls, page_build):
             routes[p] = _get
     handler_cls._GET_ROUTES = routes
     handler_cls._POST_ROUTES = {p: _post for p in handler_cls._POST_ROUTES}
+    handler_cls._feature_off = demo_feature_off   # ⚠the feature gate reads the demo set, never the real config
     return world
 
 

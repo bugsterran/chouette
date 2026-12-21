@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Approvals (opt-in, off by default): answer a pending Claude Code permission prompt from a session's work-log popup with «Allow» or «Deny» after a passkey check (Touch ID or another WebAuthn authenticator); the terminal dialog stays answerable and the first answer wins. macOS only. Run `chouette approve arm` in a terminal, then type the one-time code it prints and register the passkey within 10 minutes in Settings › «Features» on `http://localhost:<port>`; `chouette approve reset` removes it.
+
 ## [0.28.0] - 2026-12-21
 
 ### Changed

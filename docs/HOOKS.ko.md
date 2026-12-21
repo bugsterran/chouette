@@ -24,12 +24,13 @@
 | `pl_flow.py` | `PreToolUse`(`Task\|Agent\|SendMessage`, `Bash`, `Edit\|Write\|MultiEdit\|NotebookEdit`), `PostToolUse`(`Task\|Agent\|SendMessage`), 5초 | 태그 붙은 실행을 단계 순서대로 묶고 다음 단계를 넘겨준다 |
 | `ev_hook.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure`(모두 `Bash`), 3초 | 테스트·빌드·체크·린트 실행을 하네스 증거로 기록한다 |
 | `perm_mark.py` | `Notification`(`permission_prompt\|elicitation_dialog`), 5초 | 세션이 권한 확인 창이나 MCP 입력 요청 창에서 기다리는 중임을 표시한다 |
+| `perm_approve.py` | `PermissionRequest`, 600초 | 선택 기능 «승인»(Approvals): 대기 중인 권한 확인을 작업 기록 팝업에 띄우고, 패스키로 서명된 결정이 오면 답한다 |
 | `compact_mark.py` | `PreCompact`, `PostCompact`, 5초 | 세션이 컨텍스트를 압축하는 중임을 표시한다 |
 | `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure`(matcher 없음), 2초 | 행의 «지금» 줄에 쓸, 진행 중인 도구 호출을 기록한다 |
 | `room_auto.py` | `SessionStart` | `room-map.json` 의 경로별 방에 들어간다(선택. 플러그인에는 없다) |
 
-플러그인(`scripts/build_plugin.py`)이 `room_auto.py` 를 뺀 11개를 모두 등록한다(`hooks/pyrun.sh` 경유라 Windows 에서는 Git Bash 가 필요하다). `python3 -m chouette setup-claude`(Windows: `py -m chouette setup-claude`)는 이 클론 경로로
-같은 훅 11개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
+플러그인(`scripts/build_plugin.py`)이 `room_auto.py` 를 뺀 12개를 모두 등록한다(`hooks/pyrun.sh` 경유라 Windows 에서는 Git Bash 가 필요하다). `python3 -m chouette setup-claude`(Windows: `py -m chouette setup-claude`)는 이 클론 경로로
+같은 훅 12개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
 
 ⚠도구 호출을 거부하는 훅은 `pl_mark.py`, `pl_flow.py` 뿐이고(플러그인·수동 모두), `.claude/pipelines/*.json` 이 있는 프로젝트에서만이다
 (아래 참고). 나머지 훅은 문맥을 더하거나 표시 파일을 쓸 뿐이다.
@@ -250,6 +251,40 @@ Claude Code 가 권한 확인 창이나 MCP 입력 요청 창을 띄우면 `perm
 에이전트 자신의 활동과 비교하므로 메인 줄 상태와 관계없이 «서브에이전트 승인 대기» 가 뜬다. 7일 지난 서브 표시는
 다음 기록 때 지운다. 예전 `{sid, t}` 표시도 그대로 읽는다.
 
+### perm_approve.py
+
+macOS 전용. «승인»(Approvals) 기능이 켜져 있고(`config.local.json` 의 `features.approve` 가 `true`) 설정에서 패스키를
+등록했을 때만(터미널에서 `chouette approve arm` 을 먼저 실행) 동작한다. 아니면 아무것도 출력하지 않고 아무것도 쓰지 않고 바로 끝난다 — 터미널 확인 창은 예전 그대로다.
+옆에 `hooks/p256.py`(순수 Python P-256 ECDSA 검증, 외부 라이브러리 없음)가 함께 들어간다.
+
+켜져 있으면 권한 확인마다(`AskUserQuestion`, `ExitPlanMode` 제외):
+
+1. 세션(또는 서브에이전트) 트랜스크립트에서 대기 중인 `tool_use` 를 2초 안에 찾는다: 같은 도구 이름, 같은 정규화 입력
+   (`json.dumps(sort_keys=True, ensure_ascii=False, separators=(",", ":"))`), `tool_result` 없음. 128 KiB 를 넘는 입력은
+   띄우지 않는다.
+2. `approve/req/<nonce>.json` = `{v, sid, aid, nonce, tool, input, hash, t0}` 를 쓰고(폴더 0700, 파일 0600, 심볼릭 링크는
+   따라가지 않는다) 1초마다 갱신한다. 5초 넘게 갱신이 없으면 뷰어가 숨긴다.
+3. `approve/dec/<nonce>.json` 을 0.5초마다 본다. 결정은 한 번만 쓰이고(읽으면 지운다) 요청과 맞아야 하며, 2분 안에
+   서명됐고, `type webauthn.get`·서명한 메시지의 챌린지·등록된 origin·rpId `localhost` 와 사용자 확인·인증 플래그·
+   `approve/passkey.json` 으로 검증되는 strict DER ES256 서명을 갖춰야 한다. 그러면 `allow`, 또는
+   "Denied in Chouette (passkey verified)" 와 함께 `deny` 를 출력한다. 검사에 실패하면 팝업에 표시하고(`rej`) 확인 창은
+   그대로 둔다.
+4. 터미널에서 먼저 답하면 조용히 끝난다: 트랜스크립트에 `tool_result`·중단·새 assistant 메시지가 생김, 요청 뒤에
+   Bash 라면 그 명령을 실행하는 세션의 셸이 시작됨(`ps`, 1초마다. 다른 에이전트의 Bash 는 세지 않는다), 기능이나 패스키가 사라짐(5초마다), `SIGTERM`/`SIGHUP`, 또는 585초.
+
+끝날 때마다 req·dec 파일을 지우고 `approve.jsonl` 에 `{t, sid, aid, tool, outcome}` 을 붙인다(도구 이름만, 입력은
+남기지 않는다. 1 MiB 를 넘으면 마지막 1000줄만 남긴다).
+
+- ⚠도구 입력은 훅이 도는 동안 req 파일에만 있고, 작업 기록 팝업만 읽는다.
+- ⚠터미널에서 답해도 Claude Code 는 이 훅을 멈추지 않는다. 위 종료 신호가 멈춘다. 터미널에서 승인한 오래 걸리는
+  Bash 아닌 도구(MCP, WebFetch, Agent)나 `ps` 에 그대로 보이지 않는 Bash 명령(따옴표, 여러 줄)은 결과가 올 때까지
+  (최대 585초) 항목이 남는다. 그 뒤 누른 «Allow» 는 아무 일도 하지 않는다.
+- ⚠패스키가 페이지와 다른 OS 사용자로부터 지켜 주는 것은 이 기능이 macOS 전용이라서다. macOS 에서만 뷰어가 로컬 호출자가
+  나와 같은 사용자인지 확인한다. 등록은 터미널에서 `chouette approve arm` 을 먼저 실행해야 하고, 패스키 삭제는 터미널의
+  `chouette approve reset` 으로만 한다. HTTP 만으로는 둘 다 할 수 없다.
+- ⚠내 계정으로 도는 프로세스가 `approve/passkey.json` 을 바꿔 쓰면 여전히 승인할 수 있다. 패스키는 내 계정 자체로부터
+  지키는 장치가 아니다.
+
 ### now_mark.py
 
 `PreToolUse` 때 `nowmark/<session_id>.json`(메인) 또는 `nowmark/<session_id>.<agent_id>.json`(서브에이전트)에
@@ -288,6 +323,7 @@ Claude Code 는 한 이벤트의 훅을 모두 돌린다. 출력은 합쳐지고
 | `pl_flow.py` | 도구 거부(단계 순서·에이전트/모델·태그), 문맥 추가(Post) | 이 훅의 거부가 허용을 이긴다. 다른 훅이 디스패치를 거부해도 실행은 이미 그 단계로 넘어갔고, 다시 디스패치하면 통과한다 | `pipeline_apply` off |
 | `ev_hook.py` | 없음, 기록만 | 거부된 실행은 행을 남기지 않는다(`evstart` 표시는 1시간 뒤 지운다) | 설정에서 뺀다(`CHOUETTE_EVIDENCE` 는 파일 위치만 바꾼다) |
 | `perm_mark.py` | 없음, 기록만 | 영향 없음 | 설정에서 뺀다 |
+| `perm_approve.py` | 권한 확인 허용·거부(패스키로 검증된 결정일 때만) | 먼저 온 답이 이긴다(터미널, 이 훅, 다른 `PermissionRequest` 훅) | «승인» 기능을 끄거나 패스키를 지운다 |
 | `now_mark.py` | 없음, 기록만 | 거부된 호출은 `PostToolUse` 가 없다. 기록에 결과가 생기면 다음 Post 때 그 id 를 뺀다(못 읽으면 다음 호출이 덮어쓴다) | 설정에서 뺀다 |
 | `room_auto.py`(선택) | 문맥 추가(새로 들어갈 때 한 줄) | 영향 없음 | `room-map.json` 에 그 경로를 두지 않는다 |
 

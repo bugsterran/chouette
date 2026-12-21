@@ -20,7 +20,8 @@ DENY = ("mailbox-mcp", "/Users/") + tuple(
 STATE_KEYS = {"presence", "acks", "acksSince", "messages", "cursors", "rooms", "profiles", "sessions", "cards",
               "attention", "build", "usage", "quota", "quotaWho", "saver", "saverView", "saverSwitch",
               "health", "cardsRead", "cardsReadIds", "extUsage", "mine", "cfg", "review", "accts", "todo",
-              "visitDemo"}   # demo-only last-visit anchor for the «Since your last visit» strip (R5)
+              "visitDemo",   # demo-only last-visit anchor for the «Since your last visit» strip (R5)
+              "features"}    # running feature map, as live state; the demo turns «Approvals» on (demo_data.DEMO_FEATS)
 
 # Same keys as chouette/arch_map.load() output.
 ARCH_KEYS = {"ok", "prov", "empty", "chouette", "commit", "head", "stale", "behind", "at", "v", "groups", "modules", "edges", "rate", "md",

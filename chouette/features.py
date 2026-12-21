@@ -71,6 +71,11 @@ def on(fid):
     return _on(fid, _TOGGLES, set())   # ⚠one dict ref per call, so a concurrent save() never mixes old and new
 
 
+def on_with(fid, toggles):
+    """on() against a given {id: bool} instead of the saved toggles (the demo's own feature set; unlisted ids = manifest default)."""
+    return _on(fid, toggles, set())
+
+
 def route_feature(path):
     """Id of the feature that claims `path` (exact, or `prefix*`), else None (core)."""
     for fid, m in _MANIFESTS.items():

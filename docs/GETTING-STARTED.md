@@ -120,7 +120,7 @@ transcripts, a little later.
 Pick one way. ⚠ Not both: you would get every hook twice and two MCP servers (`chouette` and `plugin:chouette:chouette`
 in `claude mcp list`). If you have both, keep the plugin and run `claude mcp remove chouette -s user`.
 
-**Plugin (recommended).** Registers the `chouette` MCP server and the eleven hooks in
+**Plugin (recommended).** Registers the `chouette` MCP server and the twelve hooks in
 [HOOKS.md](HOOKS.md#claude-code-hooks). Its hooks run `python3` on macOS/Linux; on Windows they look on PATH
 for Python 3.9+ as `py -3`, then `python3`, then `python` (the Microsoft Store `python3` alias is skipped, the find
 is cached), and run through Git Bash, so install Git for Windows.
@@ -176,7 +176,7 @@ python3 -m chouette setup-claude [--mailbox-mcp DIR]
 
 Run the `claude mcp add` line and merge the hooks JSON into `~/.claude/settings.json`. On macOS the MCP line
 looks like `claude mcp add --scope user chouette -- /usr/bin/python3 ~/chouette/mcp/chouette_mcp.py`; on Windows
-use the paths `setup-claude` prints. The hooks JSON holds the same eleven hooks as the plugin.
+use the paths `setup-claude` prints. The hooks JSON holds the same twelve hooks as the plugin.
 
 Neither way registers the `mailbox` MCP server (§6).
 

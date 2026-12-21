@@ -20,7 +20,7 @@ MARKET = os.path.join(ROOT, ".claude-plugin", "marketplace.json")
 
 NAME = "chouette"   # plugin + marketplace name (public)
 MCP_NAME = "chouette"   # tools are mcp__chouette__* in configs and hooks
-VERSION = "0.9.15"
+VERSION = "0.9.16"
 AUTHOR = "bugsterran"
 DESC = ("Chouette for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, "
         "pipeline stage marks and hand-offs, and the Chouette MCP server (one write tool: To-do labels). "
@@ -44,7 +44,7 @@ COPY = ("LICENSE", "mailbox_config.py", "mcp/chouette_mcp.py",
         "hooks/pipelines_brief.py",
         "hooks/file_peers_notice.py", "hooks/pl_mark.py", "hooks/pl_flow.py", "hooks/pl_guard.py",
         "hooks/perm_mark.py", "hooks/compact_mark.py", "hooks/ev_hook.py", "hooks/now_mark.py",
-        "hooks/pyrun.sh")
+        "hooks/perm_approve.py", "hooks/p256.py", "hooks/pyrun.sh")
 
 # Source of the hook set: `chouette_cli.py setup-claude` prints plugin/hooks/hooks.json with the clone's real paths.
 # (event, matcher or None, script, timeout s)
@@ -75,7 +75,9 @@ HOOKS = (("SessionStart", None, "invite_notice.py", 10),
          # «now» line of a session row: every tool call, so no matcher (label rules in hooks/now_mark.py).
          ("PreToolUse", None, "now_mark.py", 2),
          ("PostToolUse", None, "now_mark.py", 2),
-         ("PostToolUseFailure", None, "now_mark.py", 2))
+         ("PostToolUseFailure", None, "now_mark.py", 2),
+         # Opt-in «Approvals»: silent unless features.approve and a passkey; exits on its own when the terminal answers.
+         ("PermissionRequest", None, "perm_approve.py", 600))
 
 
 def _json(obj):

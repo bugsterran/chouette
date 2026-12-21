@@ -39,6 +39,7 @@ from chouette.structure_preview import MOCK_MAX as TPL_MOCK_MAX, preview_post as
 from chouette.findings import set_item as findings_set
 from chouette.git_write import handle as git_op
 from chouette.srcedit import SE_BODY_MAX, save as srcedit_save
+from chouette.approve import BODY_MAX as APPROVE_BODY_MAX, decide as approve_decide, passkey_op as approve_passkey
 
 class _PostRoutes:
     # ★The user **writes directly.** Before it was read-only: humans only watched and had to go through an agent to speak
@@ -502,6 +503,30 @@ class _PostRoutes:
             code, out = 500, {"ok": False, "err": type(e).__name__}
         return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
 
+    def _p_approve(self, u):
+        # Feature `approve` decide/passkey (chouette/approve.py); ⚠Origin required and checked before the body, then the work routes' peer gate
+        if self._refuse_origin():
+            return
+        if self._peer_refused():
+            self._body_unread()
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n > APPROVE_BODY_MAX:
+            self._body_unread()
+            return self._send(413, json.dumps({"ok": False, "err": "too large"}), "application/json; charset=utf-8")
+        req = self._body_json(APPROVE_BODY_MAX, None)
+        try:
+            if u.path == "/api/approve/decide":
+                code, out = approve_decide(req)
+            else:
+                code, out = approve_passkey(req, (self.headers.get("Origin") or "").strip())
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": type(e).__name__}
+        return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
+
     # ⚠Acts as the person or runs a process: viewer Origin required (no Origin = 403); do_POST lets Origin-less posts through.
     _vo = lambda fn: lambda self, u: None if self._refuse_origin() else fn(self, u)   # noqa: E731
     _POST_ROUTES = {
@@ -519,4 +544,5 @@ class _PostRoutes:
         "/api/todo/add": _p_todo, "/api/todo/set": _p_todo, "/api/todo/agent": _p_todo,
         "/api/ui-prefs": _p_ui_prefs, "/api/ui-prefs/reset": _p_ui_prefs, "/api/act": _p_act,
         "/api/structure/preview": _vo(_p_struct_preview), "/api/structure/save": _p_structure_save,
+        "/api/approve/decide": _p_approve, "/api/approve/passkey": _p_approve,
     }

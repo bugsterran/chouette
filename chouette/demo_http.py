@@ -4,11 +4,14 @@ Owns `respond(world, path, u)` — maps each /api GET to a `demo.World` method o
 ⚠Imported only by chouette/demo.py (lazy, under --demo). Never import chouette.demo from here (cycle).
 ⚠Keep it 100% synthetic — tests/test_demo.py scans every response against a denylist.
 """
+import hashlib
+import json
 import time
 from urllib.parse import parse_qs
 
-from chouette.demo_data import DEMO_TODO, HOOKS_CONNECT, MSG_FIRST, REPOS
+from chouette.demo_data import DEMO_APPROVE, DEMO_FEATS, DEMO_TODO, HOOKS_CONNECT, MSG_FIRST, REPOS
 from chouette.demo_rel import _ARCH_COMMIT, _ARCH_MODS, demo_arch, demo_file, demo_src, demo_tree   # structure arch/tree payloads
+from chouette.features import on_with as feature_on_with, route_feature
 from chouette.verdict_guide import load as verdict_guide
 from chouette.demo_tools import (_demo_diag, _demo_eval, _demo_harness, _demo_mcp_conn, _demo_pl_evidence, _demo_pipelines,
                                  _demo_prefs, _demo_tools)   # tools/harness/prefs/diag/mcp-conn payloads
@@ -32,8 +35,10 @@ def respond(world, path, u):
     w._req.now = max(int(time.time()), w.a)   # ⚠one clock per request (per thread): a second tick mid-build split running `end` ties and reordered timeline groups
     if path == "/api/state":
         since = _q(u, "since", "0")     # ⚠ns epoch (19 digits) — int(), never float(), or the last message repeats
-        return 200, w.state(int(since) if since.isdigit() else 0,
-                            max(1, min(300, int(_num(_q(u, "cards", "50"), 50)))))
+        return 200, dict(w.state(int(since) if since.isdigit() else 0,
+                                 max(1, min(300, int(_num(_q(u, "cards", "50"), 50))))), features=dict(DEMO_FEATS))
+    if path == "/api/approve/pending":   # decide/passkey POSTs stay the demo no-op; the page never calls credentials in demo
+        return 200, demo_approve_pending(w, _q(u, "sid"))
     if path == "/api/messages":
         after, before, n = _q(u, "after", "0"), _q(u, "before", "0"), _q(u, "n", str(MSG_FIRST))   # no n = bus.MSG_RANGE_DEFAULT
         if not (after.isdigit() and before.isdigit() and n.isdigit()):   # ⚠ns epochs — int() only, like the live route
@@ -129,6 +134,29 @@ def respond(world, path, u):
         # so a program reading the demo gets a plain refusal instead.
         return 404, {"error": "not available in demo mode"}
     return 200, {"ok": True}
+
+
+def demo_feature_off(handler, path):
+    """Demo `Handler._feature_off`: 404 `feature off` by DEMO_FEATS (else manifest defaults) — the real saved toggles never apply."""
+    fid = route_feature(path)
+    if fid is None or feature_on_with(fid, DEMO_FEATS):
+        return False
+    handler._send(404, json.dumps({"error": "feature off"}), "application/json; charset=utf-8")
+    return True
+
+
+def demo_approve_pending(w, sid):
+    """Demo `GET /api/approve/pending` (chouette/approve.py shape): one Bash item on the blocked «search» session, else none."""
+    out = {"ok": True, "passkey": True, "supported": True, "created": w.a - 3 * 24 * 3600,
+           "cred": "ZGVtby1wYXNza2V5", "demo": True, "items": []}
+    s = w.by["search"]
+    if sid != s["sid"]:
+        return out
+    sub = next((x for x in w.subs if x["k"] == "search" and x["desc"].endswith(DEMO_APPROVE["agent"])), None)
+    inp = json.dumps(DEMO_APPROVE["input"], sort_keys=True, ensure_ascii=False, separators=(",", ":"))   # the hook's canonical form
+    out["items"] = [{"nonce": DEMO_APPROVE["nonce"], "aid": sub["aid"] if sub else "", "tool": DEMO_APPROVE["tool"], "input": inp,
+                     "hash": hashlib.sha256(inp.encode("utf-8")).hexdigest(), "t0": w.a - DEMO_APPROVE["ago"], "rej": ""}]
+    return out
 
 
 def demo_arch_files(mid):

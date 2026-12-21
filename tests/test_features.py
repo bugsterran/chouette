@@ -60,7 +60,7 @@ class Features(unittest.TestCase):
             with mock.patch.object(F, "_TOGGLES", {"gitops": True}):
                 self.assertTrue(F.on("gitops"))
         real = F._load(F.FEATURES_DIR)
-        off = ("gitops", "srcedit")       # writes the person opts into; nobody else flips
+        off = ("gitops", "srcedit", "approve")       # writes the person opts into; nobody else flips
         for fid in off:
             self.assertIs(real[fid]["default_on"], False)
         self.assertTrue(all(m["default_on"] for fid, m in real.items() if fid not in off))

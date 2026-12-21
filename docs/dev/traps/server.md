@@ -134,3 +134,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: `harness` calls `tool_uses` then `mcp_status`; with no cached MCP result each took `_req_lock`, which waits `TI_SESS_WAIT` (0.5 s) behind a running scan, so one request could block 1.0 s.
 - ⇒ A request thread whose wait just timed out (within `TI_SESS_WAIT × 4`) tries the lock once without waiting; the first caller still waits, and `scanning()` keeps the screen polling (Harness every 5 s). `tests/test_toolidx.py` `test_second_lock_wait_in_one_request_skipped`.
 - ⚠The miss mark is per thread (`threading.local`): never make it module-wide, or one slow request would stop every other request from waiting.
+
+## Approvals: the decide route checks shape, the hook checks the signature (`chouette/approve.py` · `hooks/perm_approve.py`)
+- Cause: the server cannot import `hooks/p256.py` and the hook must not trust the server, so the passkey signature is verified only in the hook; the server refuses only what can never pass (no passkey, gone req, `|now - t|` over `DEC_MAX_S`, wrong challenge/origin/flags).
+- ⇒ `decide` writes `dec/<nonce>.json` once (O_EXCL; a second write = 409) and the hook re-checks everything; `pending` serves only req files whose heartbeat mtime is within `HB_STALE_S`, re-hashed against `hash`.
+- ⚠Register needs the exact `http://localhost:<port>` Origin: WebAuthn refuses an IP as rpId, and the stored origin is what `cdj.origin` must equal — a port change means registering again (`tests/test_approve.py` port cases).
+- ⚠Never add an HTTP route that removes or replaces the key: off macOS the peer gate always allows, and Origin is forgeable outside a browser, so the trust root is armed (`chouette approve arm` prints a one-time code; one register try within `ARM_MAX_S`) and removed (`chouette approve reset`) from a terminal only. ⚠Never expose whether an arm exists: a local process polling an `armed` flag could register its own key first.
+- ⚠The hook keeps its own copies of the paths and limits; change both sides together (`tests/test_approve_pin.py`).

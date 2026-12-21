@@ -286,6 +286,19 @@ With the «gitops» feature turned on (off by default), the Branches tab can run
 - If a merge, rebase or stash pop stops on a conflict, a banner shows the count of unmerged files with «Abort» and «Tell a session». Chouette has no conflict editor.
 - Force push, hard reset, clean and deleting an unmerged branch are never offered, and the server refuses them.
 
+## Answer a permission prompt from the work log (optional feature)
+
+With the «Approvals» feature turned on (off by default) and a passkey registered, a Claude Code session's pending permission prompt also shows in that session's work-log popup, above the message box: the tool name and the same input the terminal dialog shows, with «Allow» and «Deny». The terminal dialog stays open; whichever answer comes first wins.
+
+1. Open Chouette at `http://localhost:<port>/` (passkeys do not work on `127.0.0.1`). In Settings › Features, turn on «Approvals» and save. Run `chouette approve arm` in a terminal, type the one-time code it prints (XXXX-XXXX) into the field, then press «Register passkey» and confirm with Touch ID or your passkey. A wrong code uses it up; run the command again for a new one. macOS only.
+2. When a session asks for permission, open its work log. Press «Allow» or «Deny» and confirm with the passkey. The terminal dialog closes within a few seconds and the tool runs, or is denied.
+3. From a popup on `127.0.0.1`, the button opens a small localhost window with one «Confirm with passkey» button; it closes after sending.
+
+- A decision is checked by the session's own hook: it must be signed by the registered passkey, for that request, and less than 2 minutes old. Anything else is ignored and the terminal dialog stays.
+- Answering in the terminal first removes the request from the popup within a few seconds.
+- AskUserQuestion, plan approval and other CLIs are not offered here; answer them in the terminal.
+- To remove the passkey, run `chouette approve reset` in a terminal; the viewer has no remove button. A program running as your user that rewrites the key file could still approve; registering again after a port change is needed.
+
 ## See where tokens went
 
 ![Tokens tab](images/tokens-en.png)

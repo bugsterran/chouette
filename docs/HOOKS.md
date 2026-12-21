@@ -24,12 +24,13 @@ Every hook is standalone stdlib Python 3.9 and follows two rules:
 | `pl_flow.py` | `PreToolUse` (`Task\|Agent\|SendMessage`, `Bash`, `Edit\|Write\|MultiEdit\|NotebookEdit`), `PostToolUse` (`Task\|Agent\|SendMessage`), 5 s | keeps a tagged run in stage order, hands off the next stage |
 | `ev_hook.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` (all `Bash`), 3 s | records test/build/check/lint runs as harness evidence |
 | `perm_mark.py` | `Notification` (`permission_prompt\|elicitation_dialog`), 5 s | marks the session as waiting on a permission prompt or an MCP elicitation dialog |
+| `perm_approve.py` | `PermissionRequest`, 600 s | opt-in «Approvals»: offers the pending permission prompt in the work-log popup and answers it on a passkey-signed decision |
 | `compact_mark.py` | `PreCompact`, `PostCompact`, 5 s | marks the session as compacting its context |
 | `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` (no matcher), 2 s | records the tool call in progress for the row's «now» line |
 | `room_auto.py` | `SessionStart` | joins rooms by path from `room-map.json` (optional, not in the plugin) |
 
-The plugin (`scripts/build_plugin.py`) registers the eleven hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m chouette setup-claude` (Windows: `py -m chouette setup-claude`) prints the
-same eleven hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
+The plugin (`scripts/build_plugin.py`) registers the twelve hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m chouette setup-claude` (Windows: `py -m chouette setup-claude`) prints the
+same twelve hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
 
 ⚠`pl_mark.py` and `pl_flow.py` are the only hooks that deny a tool call (plugin or manual), and only in a
 project with `.claude/pipelines/*.json` (details below). Every other hook only adds context or writes a marker.
@@ -267,6 +268,42 @@ Marker format: main `permwait/<sid>.json` = `{sid, t[, tool]}`; a subagent's eve
 agent's own activity, so it shows «subagent waiting for approval» whatever the main row is doing. Sub markers older than
 7 days are pruned on the next write. Old `{sid, t}` markers still parse.
 
+### perm_approve.py
+
+macOS only. Off unless the feature «Approvals» is on (`features.approve` is `true` in `config.local.json`) and a
+passkey is registered in Settings (after `chouette approve arm` in a terminal). Otherwise it prints nothing, writes nothing and exits at once — the terminal dialog works as
+before. `hooks/p256.py` (pure-Python P-256 ECDSA verify, no external libraries) ships next to it.
+
+When on, for each permission prompt (not `AskUserQuestion` or `ExitPlanMode`):
+
+1. Finds the pending `tool_use` in the session (or subagent) transcript within 2 s: same tool name, same canonical
+   input (`json.dumps(sort_keys=True, ensure_ascii=False, separators=(",", ":"))`), no `tool_result`. Inputs over 128 KiB
+   are not offered.
+2. Writes `approve/req/<nonce>.json` = `{v, sid, aid, nonce, tool, input, hash, t0}` (folder 0700, file 0600, never through
+   a symlink) and touches it every second; the viewer hides it once it is 5 s old.
+3. Polls `approve/dec/<nonce>.json` every 0.5 s. A decision is used once (deleted on read) and must match the request,
+   be signed within 2 minutes, carry `type webauthn.get`, the challenge of the signed message, the registered origin,
+   rpId `localhost` with user presence and verification, and a strict-DER ES256 signature that verifies against
+   `approve/passkey.json`. Then it prints `allow`, or `deny` with "Denied in Chouette (passkey verified)". A failed
+   check is shown in the popup (`rej`) and the prompt stays.
+4. Exits silently when the terminal answered first: the transcript gains the `tool_result`, an interrupt or a newer
+   assistant message; for Bash, a shell of the session running that command starts after the request (`ps`, every
+   second; another agent's Bash does not count); the feature or the
+   passkey goes away (every 5 s); `SIGTERM`/`SIGHUP`; or 585 s.
+
+Every exit deletes the req and dec files and appends `{t, sid, aid, tool, outcome}` to `approve.jsonl` (tool name only,
+never the input; trimmed to the last 1000 lines past 1 MiB).
+
+- ⚠The tool input is in the req file only while the hook runs, and is read only by the work-log popup.
+- ⚠Claude Code does not stop this hook when you answer in the terminal; the exit signals above do. A long non-Bash tool
+  approved in the terminal (MCP, WebFetch, Agent), or a Bash command that `ps` does not show verbatim (quotes,
+  several lines), keeps the entry until its result arrives (at most 585 s); a late «Allow» then does nothing.
+- ⚠The passkey guards against the page and against other OS users only because the feature is macOS-only, where the
+  viewer checks that a local caller runs as you. Registering needs `chouette approve arm` in a terminal first, and the
+  passkey is removed with `chouette approve reset` in a terminal; neither is possible over HTTP alone.
+- ⚠A process running as you that rewrites `approve/passkey.json` can still approve. The passkey does not protect
+  against your own account.
+
 ### now_mark.py
 
 Writes `nowmark/<session_id>.json` (main) or `nowmark/<session_id>.<agent_id>.json` (subagent) at `PreToolUse` =
@@ -307,6 +344,7 @@ Claude Code runs every hook on an event; outputs are combined and a `deny` from 
 | `pl_flow.py` | deny tool (stage order, agent/model, tag), inject context (Post) | its deny wins over an allow; if another hook denies a dispatch, the run has already moved to that stage and re-dispatching it passes | `pipeline_apply` off |
 | `ev_hook.py` | nothing, records | a denied run writes no row (its `evstart` marker is swept after 1 h) | remove from settings (`CHOUETTE_EVIDENCE` only moves the file) |
 | `perm_mark.py` | nothing, records | not affected | remove from settings |
+| `perm_approve.py` | allow or deny a permission prompt (only on a passkey-verified decision) | the first answer wins (terminal, this hook or another `PermissionRequest` hook) | feature «Approvals» off, or remove the passkey |
 | `now_mark.py` | nothing, records | a denied call has no `PostToolUse`; its id is dropped at the next Post once its result is in the transcript (unreadable: the next call replaces the record) | remove from settings |
 | `room_auto.py` (optional) | inject context (one line on a new join) | not affected | no `room-map.json` entry for the path |
 
