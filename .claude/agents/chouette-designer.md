@@ -33,7 +33,7 @@ model: opus
 ```
 SUMMARY: <one line>
 SLICES:
-- id: s1 | files: <path>, <path> | task: <one line>
+- id: s1 | covers: R<n>, R<n> | files: <path>, <path> | task: <one line>   (every R id is covered by at least one slice, also when there is only one)
 - id: s2 | ...
 RULES: one line per check, each «applies: how» or «none: why» — never omit one:
   metadata-only (rule 1) · esc() on every value / T() never on user data · path and argument checks · git_argv owners · Python 3.9 · one owner per global (STAGE3)
