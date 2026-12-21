@@ -499,6 +499,39 @@ class SecurityFixTest(_Base):
         with mock.patch.object(PQ, "_now", lambda: NOW + 1000):
             self.assertNotIn("gates", PQ.view([self.row(), other], {})[REPO][1])        # «Stop» lifts it
 
+    def _idle_closed(self, ag):   # #294: review stage stored «run», closed by pl_runs._close_stale on an idle session
+        PR = chouette("pl_runs")
+        run = {"name": "security-fix", "t0": NOW + 5, "end": NOW + 50, "cur": "Review", "stop": 0,
+               "stages": {"Review": {"o": "run", "n": 1, "t0": NOW + 10, "t1": NOW + 50, "from": {}, "ag": ag}}}
+        PR._close_stale(run, "idle", ())
+        return run
+
+    def test_idle_close_without_review_agent_does_not_lift(self):
+        p = mock.patch.object(PQ, "_review_title", lambda: "Review")
+        p.start()
+        self.addCleanup(p.stop)
+        self.send()
+        for ag in ([], [{"aid": "main", "tid": "", "lab": "main", "run": False, "t0": NOW + 10, "t1": NOW + 50}]):
+            run = self._idle_closed(ag)
+            self.assertEqual(run["stages"]["Review"]["o"], "done")   # display semantics unchanged
+            with mock.patch.object(PQ, "_close") as cl, mock.patch.object(PQ, "_now", lambda: NOW + 100):
+                v = PQ.view([self.row(run, state="wait")], {})[REPO][0]
+            self.assertNotEqual(v["state"], "done", ag)
+            self.assertTrue(v.get("gates"), ag)
+            cl.assert_not_called()
+        self.assertNotIn("closed", self.stored()[0])
+
+    def test_idle_close_after_finished_review_agent_lifts(self):   # background review agent finished, hook never wrote done
+        p = mock.patch.object(PQ, "_review_title", lambda: "Review")
+        p.start()
+        self.addCleanup(p.stop)
+        self.send()
+        run = self._idle_closed([{"aid": "a1", "tid": "t1", "lab": "Explore: review", "run": False, "t0": NOW + 10, "t1": NOW + 46}])
+        with mock.patch.object(PQ, "_now", lambda: NOW + 100):
+            v = PQ.view([self.row(run, state="wait")], {})[REPO][0]
+        self.assertEqual(v["state"], "done")
+        self.assertTrue(self.stored()[0]["closed"])
+
     def test_gating_request_is_never_capped(self):   # VIEW_PER_REPO drops the oldest rows, never one the hook still enforces
         self.send(mid="o1")
         for i in range(PQ.VIEW_PER_REPO):

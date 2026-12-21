@@ -278,13 +278,21 @@ def _review_title():
 
 
 def _review_done(run):
+    """True when the review stage of `run` passed: a hook-recorded «done», or a view-inferred one (pl_runs._close_stale
+    `guess`) backed by a finished non-main agent of that stage. ⚠An idle/stopped close with only the main marker or
+    no agent is not a review: stamping `closed` on it lifted the hooks/pl_flow.py edit gate."""
     st = run.get("stages") if isinstance(run, dict) and isinstance(run.get("stages"), dict) else {}
     s = st.get(_review_title())
-    return isinstance(s, dict) and s.get("o") == "done"
+    if not isinstance(s, dict) or s.get("o") != "done":
+        return False
+    if not s.get("guess"):
+        return True
+    return any(isinstance(a, dict) and (a.get("aid") or a.get("tid")) and a.get("aid") != "main" and not a.get("run")
+               for a in s.get("ag") or ())
 
 
 def _fix_state(r, run, alive):
-    """security-fix: «done» only on evidence that the review stage passed (now, or recorded as `closed` earlier).
+    """security-fix: «done» only on evidence that the review stage passed (_review_done now, or `closed` earlier).
     ⚠No result_at / superseded shortcut: a re-scan alone (or a newer request) is not a reviewed fix."""
     if r.get("closed") or _review_done(run):
         return "done", ""

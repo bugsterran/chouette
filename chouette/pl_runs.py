@@ -571,7 +571,8 @@ def _close_stale(row, act, pend, last=None, now=None):
     """A stored «run» stage with no live agent (ag run / main marker): not cur -> «back» after cur, else «done» (older
     hooks never closed it on an undeclared backward move); cur -> by session evidence: busy «run» · ask/perm «hold» ·
     ended with a tagged agent still pending «hold» · busy but no evidence (`last`) for PLR_STALE_S «hold» idle ·
-    otherwise «done». ⚠Order = runs.json st insertion order."""
+    otherwise «done». Every «done» set here gets `guess` (no hook evidence; pl_reqs._review_done needs more).
+    ⚠Order = runs.json st insertion order."""
     order = list(row["stages"])
     c = order.index(row["cur"]) if row["cur"] in order else -1
     for i, title in enumerate(order):
@@ -580,9 +581,11 @@ def _close_stale(row, act, pend, last=None, now=None):
             continue
         if title != row["cur"]:
             s["o"] = "back" if 0 <= c < i else "done"
+            if s["o"] == "done":
+                s["guess"] = True   # ⚠inferred, not a hook «done»: the security-fix gate must not read it as a pass
         elif act in ("ask", "perm") or (act == "end" and (row["name"], title) in pend):
             s["o"], s["why"] = "hold", act
         elif act != "run":
-            s["o"] = "done"
+            s["o"], s["guess"] = "done", True   # ⚠idle/ended/stopped is not proof the stage passed
         elif last is not None and now is not None and now - last > PLR_STALE_S:
             s["o"], s["why"] = "hold", "idle"   # ⚠session «run» is session-wide (any tool use), not proof this stage works

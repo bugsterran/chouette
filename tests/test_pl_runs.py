@@ -285,6 +285,13 @@ class PlModel(unittest.TestCase):
         s = self._cur("idle")   # Bash-only stage (n=0, no ag) and every agent finished: same answer
         self.assertEqual(s["o"], "done")
         self.assertNotIn("why", s)
+        self.assertTrue(s["guess"])   # #294: an inferred close is marked so the security-fix gate can tell it from a hook «done»
+
+    def test_hook_done_not_marked_guess(self):
+        st = {"구현": {"s": "done", "t0": NOW - 70, "t1": NOW, "n": 0}}
+        self._file({"chouette-change": self._r(st=st)})
+        s = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]["stages"]["구현"]
+        self.assertEqual((s["o"], s.get("guess")), ("done", None))
 
     def _quiet(self, age, sub=(), plm=None):
         st = {"구현": {"s": "run", "t0": NOW - age - 100, "t1": NOW - age, "n": 1}}
