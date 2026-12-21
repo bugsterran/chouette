@@ -480,6 +480,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠A root whose directory is gone (a subagent worktree removed after its run) is left out of `crepos` (`_isdir`, 60 s memo, re-asked per bucket): `repoMain` cannot read its `.git`, so it showed as a separate ✎ chip whose «Changes» opened a missing folder.
 - ⚠Chip names use `ovRepoName`, a port of `ident._proj_name` (card title rule: `proj2/admin`, not `admin`); `OV_GENERIC_DIRS` must stay equal to `ident.GENERIC_DIRS` (parity test). Do not switch back to `ovProjName` (basename only).
 
+## A repo written only through git is a "w" chip (write_shell `_git` → `_GitW`)
+- Cause: a git write verb (`git -C ../b commit`, `cd ../b && git merge`) returned `_Implicit`, so `session_ewrepos` dropped it and a card never listed a second repo the session only committed to (★live session: 3 of 3 targets in its second repo were `_Implicit`).
+- ⇒ `_git` returns `_GitW`: explicit (in `crepos` as "w") and linked without `check-ignore`, since a commit writes the repo even from an ignored cwd; `write_targets` dedupe lets a later write replace an equal `_Implicit` (`tests/test_card_repos.py` `test_git_c_commit_in_other_repo_is_written`).
+- ⚠Keep `_Implicit` for the literal-less script and `xargs` cwd fallbacks: they may write git-ignored data and must not make a "w" chip.
+
 ## Overview «Repos» chips: `REPO_MAIN` keys are row strings, values are realpaths (49 `ovRepoGroups`)
 - Cause: state `repoMain` maps the repo string exactly as it appears in a row's `repos` to its main checkout's realpath; a main checkout reached through a symlink never equals that realpath.
 - ⇒ Look up by the raw row string, compare by `ovRepoNorm` (40bb rule); the own repo's whole group (cwd-prefix repos + `wt.main || wt.root` only when cwd is inside `wt.root`) is excluded, so a worktree session never lists its main checkout. ⚠A non-git cwd gets `wt` from `repos[0]` (gitinfo `repos_wt`): excluding by `wt` alone hid the repo it worked in.

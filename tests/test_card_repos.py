@@ -101,10 +101,32 @@ class CardRepos(unittest.TestCase):
         self.assertIn(self.rb, w)                         # `wrepos` keeps the cwd fallback
         self.assertEqual(c, [])
 
+    @unittest.skipIf(os.name == "nt", "POSIX shell text: a C:\\ path in a Bash command string is read as backslash escapes")
     def test_implicit_write_does_not_upgrade_a_read(self):
         _r, _w, c = self.row([self.tu("Read", file_path=os.path.join(self.rb, "x.py")),
-                              self.tu("Bash", command="cd %s && git stash" % self.rb)])
+                              self.tu("Bash", command="cd %s && python3 -c \"f=open(name,'w')\"" % self.rb)])
         self.assertEqual(c, [[self.rb, "t"]])
+
+    @unittest.skipIf(os.name == "nt", "POSIX shell text: a C:\\ path in a Bash command string is read as backslash escapes")
+    def test_git_c_commit_in_other_repo_is_written(self):
+        _r, w, c = self.row([self.tu("Bash", command="git -C %s commit -m x" % self.rb)])
+        self.assertIn(self.rb, w)
+        self.assertEqual(c, [[self.rb, "w"]])
+
+    @unittest.skipIf(os.name == "nt", "POSIX shell text: a C:\\ path in a Bash command string is read as backslash escapes")
+    def test_cd_then_git_write_in_other_repo_is_written(self):
+        _r, _w, c = self.row([self.tu("Read", file_path=os.path.join(self.rc, "y.py")),
+                              self.tu("Bash", command="cd %s && git merge dev" % self.rc),
+                              # a cwd fallback in the same command never masks the git write
+                              self.tu("Bash", command="cd %s && python3 -c \"f=open(name,'w')\" && git commit -m x"
+                                      % self.rb)])
+        self.assertEqual(sorted(c), [[self.rb, "w"], [self.rc, "w"]])
+
+    @unittest.skipIf(os.name == "nt", "POSIX shell text: a C:\\ path in a Bash command string is read as backslash escapes")
+    def test_literal_less_script_in_cwd_stays_implicit(self):
+        _r, w, c = self.row([self.tu("Bash", command="python3 -c \"f=open(name,'w')\"")])
+        self.assertIn(self.ra, w)                         # cwd fallback still feeds `wrepos`
+        self.assertEqual(c, [])
 
     @unittest.skipIf(os.name == "nt", "POSIX shell text: a C:\\ path in a Bash command string is read as backslash escapes")
     @unittest.skipUnless(shutil.which("git"), "git not installed")

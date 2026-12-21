@@ -10,7 +10,11 @@ WR_DEPTH = 2               # `bash -c "..."` nesting followed
 
 
 class _Implicit(str):
-    """A cwd fallback target (git write, literal-less script, xargs): never git-ignore checked."""
+    """A cwd fallback target (literal-less script, xargs): never git-ignore checked, never an explicit write."""
+
+
+class _GitW(str):
+    """The work tree of a git write verb (`git -C d commit`): an explicit repo write, never git-ignore checked."""
 
 
 _HD_RE = re.compile(r"(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([A-Za-z_][\w.-]*))")
@@ -268,7 +272,7 @@ def _git(args, cwd):
         return []
     if sub == "apply" and any(r in ("--check", "--stat", "--numstat") for r in rest):
         return []
-    return [_Implicit(g)]
+    return [_GitW(g)]                    # ⚠explicit: a commit/merge/rebase writes the repo even from an ignored cwd
 
 
 def _strip_wrappers(words):
@@ -400,7 +404,11 @@ def write_targets(cmd, cwd, _depth=0):
         elif tok == ")" and stack:
             cwd = stack.pop()
     flush()
-    return list(dict.fromkeys(out))
+    seen = {}
+    for p in out:                        # ⚠an equal str key keeps its first object: never let `_Implicit` mask a later write
+        if p not in seen or isinstance(seen[p], _Implicit):
+            seen[p] = p
+    return list(seen.values())
 
 
 _EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")

@@ -9,7 +9,7 @@ import time
 from chouette.warn import warn_once
 from chouette.memo import BoundedMemo, Refresher
 from chouette import gitinfo   # module access: tests patch `gitinfo._git_root` / `_HOME` / `_GITROOT`
-from chouette.write_shell import _Implicit, tool_write_targets, write_targets  # noqa: F401 (re-exported)
+from chouette.write_shell import _GitW, _Implicit, tool_write_targets, write_targets  # noqa: F401 (re-exported)
 
 WR_KEEP_S = 86400          # subagent files older than this are not scanned
 WR_SUB_TTL_S = 10          # the subagent file list is re-globbed at most this often
@@ -110,8 +110,9 @@ def _scan_file(fp, mt, cwd, pace=False):
 
 def _scan_both(fp, mt, cwd, pace=False):
     """(roots written, roots with an explicit non-ignored target) of one transcript file, most recent first."""
-    # ⚠The second list drops `_Implicit` (cwd fallback of a literal-less script or git write): it feeds the Overview
+    # ⚠The second list drops `_Implicit` (cwd fallback of a literal-less script): it feeds the Overview
     #   card's «wrote» chip, where a script writing git-ignored data in the cwd's repo must not count.
+    # ⚠A git write verb (`_GitW`) is explicit and skips the ignore check: it writes the repo, whatever the cwd.
     hit = _WR_FILE.get(fp)
     if hit is not None and hit[0] == mt:
         return hit[2], (hit[3] if len(hit) > 3 else [])
@@ -134,6 +135,10 @@ def _scan_both(fp, mt, cwd, pace=False):
                     _sleep(WR_PACE_S)    # background scan: hand the GIL back to the poll build
                 for p in _line_targets(raw, cwd):
                     r = _root_of(p)
+                    if r and isinstance(p, _GitW):
+                        _link(roots, r)
+                        _link(eroots, r)
+                        continue
                     imp = isinstance(p, _Implicit)
                     if r and not imp:
                         if r in eroots:
