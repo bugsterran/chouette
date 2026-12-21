@@ -73,6 +73,17 @@ node scripts/pipeline_check.mjs >"$TMP/pipe.log" 2>&1 || { grep '^FAIL' "$TMP/pi
 need pipeline pipelines "$(tail -1 "$TMP/pipe.log" | grep -oE '[0-9]+ pipeline' | grep -oE '^[0-9]+')"
 ok pipeline "$(tail -1 "$TMP/pipe.log" | sed 's/^pipeline_check: //')"
 
+# 3c. plugin VERSION bumped when plugin/ changed since the last release tag (Claude Code caches a plugin per version,
+# so an unbumped plugin keeps the old hooks after `plugin update`).
+# ⚠CI runs --version-check only on a tag push, so a missing bump surfaced only at release time; the pre-commit hook runs --fast.
+# A clone with no v* tag at all (fresh fork) has nothing to compare with; every other unknown (shallow clone) fails.
+if git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD >/dev/null 2>&1; then
+  $PY scripts/build_plugin.py --version-check >"$TMP/ver.log" 2>&1 || { head -5 "$TMP/ver.log"; fail version "$(tail -1 "$TMP/ver.log")"; }
+  ok version "$(tail -1 "$TMP/ver.log")"
+else
+  ok version "skipped (no release tag v* in this clone)"
+fi
+
 # 3c. i18n: every T()/U() literal has its dictionary entry (a missing ko entry falls back to English silently).
 #   ⚠--stage follows the English-source migration (A bridge · B web literals · D bridge removed); raise it when a stage lands.
 node scripts/i18n_check.mjs --stage=D >"$TMP/i18n.log" 2>&1 || { grep '^FAIL' "$TMP/i18n.log" | head -15; fail i18n "$(tail -1 "$TMP/i18n.log")"; }

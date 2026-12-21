@@ -1,6 +1,6 @@
 {
   "name": "chouette",
-  "version": "0.9.14",
+  "version": "0.9.15",
   "description": "Chouette for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, pipeline stage marks and hand-offs, and the Chouette MCP server (one write tool: To-do labels). Needs the local Chouette viewer.",
   "author": {
     "name": "bugsterran"

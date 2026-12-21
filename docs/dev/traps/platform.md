@@ -248,6 +248,7 @@ Cause: Claude Code caches an installed plugin per `version` in `plugin.json`; `p
 Fix: bump `VERSION` in `scripts/build_plugin.py` (then rebuild) in every commit that changes `plugin/`.
 Check: `build_plugin.py --version-check` (release audit gate · CI on tag push) exits 1 when `plugin/` changed since the last `v*` tag and VERSION equals the tag's, or when no tag is reachable / the clone is shallow. ★2026-11-02: stuck at 0.4.0 for 23 commits (0.7.0..0.12.x).
 ⚠ ★2026-10-17: version stayed 0.1.0 through three releases; the Windows hook fix did not arrive on a real PC after update.
+Gate: `scripts/check.sh --fast` (pre-commit hook) runs the same check as step `version`, so a `plugin/` commit without a bump is refused before it lands; a clone with no `v*` tag skips it. ★2026-12-21: 0.9.14 missed the rename and template commits (2 commits) because CI checks only on tag push.
 
 ### Evidence rows need a lock on Windows too (`scripts/evidence_rec.py` · `hooks/ev_hook.py` `_win_append`)
 Cause: both recorders appended only under `fcntl.flock`; on Windows they wrote no row, so `requireGates` (`hooks/pl_guard.py`) denied every commit in an open run and the Harness gate/keep nodes stayed empty.
