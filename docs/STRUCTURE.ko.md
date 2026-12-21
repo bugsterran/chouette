@@ -119,7 +119,7 @@ flowchart LR
 ### 파일
 
 `chouette/arch_map.py`(`/api/arch`) · `arch_track.py`(진행 중 실행) · `arch_verify.py`(연결 검증, 저장) · `arch_sym.py`(심볼 정의 확인) · `arch_flow.py`(흐름) · `arch_schema.py`(map.json 형식) ·
-`structure.py`, `structure_scan.py`, `structure_lang*.py`, `structure_plug.py`(트리맵) · `structure_tree.py`(소스 창) ·
+`structure.py`, `structure_scan.py`, `structure_lang*.py`, `structure_plug.py`(트리맵) · `structure_tree.py`(소스 창) · `structure_blame.py` + `web/js/81l-structure-blame.js`(소스 창 마우스 오버 blame, 읽기 전용) ·
 `arch_checks.py`(보안 검사 결과) · `web/js/80`–`84k-structure*.js`, `web/js/84l`–`84l6-structure-arch-*.js`(보안 검사, 실행 요청), `84m`/`84m2`(«HTML 추출») ·
 `scripts/arch_checks.py`(보안 검사 실행).
 

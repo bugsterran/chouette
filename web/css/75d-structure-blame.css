@@ -1,0 +1,6 @@
+/* Source view hover blame (81l #srbltip). Same tone and text colours as #plnltip; no left colour stripe. ⚠Child window: keep the fallbacks. */
+#srbltip{position:fixed;z-index:260;display:flex;flex-direction:column;gap:2px;max-width:min(420px,calc(100vw - 8px));padding:5px 9px;background:var(--nx-panel,#121417);border:1px solid var(--nx-rule,#252629);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:12px;line-height:1.35;color:var(--nx-t2,#909298);pointer-events:none;white-space:normal;overflow-wrap:anywhere}
+#srbltip b{color:var(--nx-t1,#cdcedc);font-weight:600}
+#srbltip code{font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--nx-t1,#cdcedc)}
+#srbltip .srbls{color:var(--nx-t1,#cdcedc)}
+#srbltip .srbln{font-style:italic}

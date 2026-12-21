@@ -9,7 +9,7 @@ Do not step on these again. One file per area under [traps/](traps/); read the a
 | [traps/quota.md](traps/quota.md) | Quota, burndown, saver mode, token and usage accounting |
 | [traps/sessions.md](traps/sessions.md) | Session state, subagents, external CLIs, permission badges, work-log popup and diff window |
 | [traps/pipeline.md](traps/pipeline.md) | Pipeline runs, `pl_flow` stage hooks, stage lighting, gates, evaluation |
-| [traps/git.md](traps/git.md) | Branch tab, board, git, worktrees, History and retro tabs |
+| [traps/git.md](traps/git.md) | Branch tab, board, git, worktrees, hover blame, History and retro tabs |
 | [traps/attention.md](traps/attention.md) | Alarms, cards, health strip, attention ranking |
 | [traps/mailbox.md](traps/mailbox.md) | Mailbox, chat rooms, mail watch (`mailbox_wake`) |
 | [traps/ui.md](traps/ui.md) | UI kit, CSS, layout, header, i18n (`T()`), animations, drag-resize |

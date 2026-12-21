@@ -9,7 +9,7 @@ from tests._load import js_fn
 from tests._node import node_e
 
 FNS = ("cpMatchBy", "cpBase", "cpTabsOff", "cpPipeOn", "cpTplEn", "cpPipeRows", "cpToolRows", "cpProjRows", "cpItemRow",
-       "cpGroupsHtml", "cpGoItem", "fhRows", "fhMerge", "fhEditRow", "fhCommitRow", "fhNotes", "fhBodyHtml", "fhOpen", "fhCovers",
+       "cpGroupsHtml", "cpGoItem", "fhRows", "fhMerge", "fhWho", "fhEditRow", "fhCommitRow", "fhNotes", "fhBodyHtml", "fhOpen", "fhCovers",
        "fhClose", "fhClick", "fhJump")
 
 STUB = r"""

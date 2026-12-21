@@ -277,6 +277,7 @@ function strTreeKey(ev, body){
 function strTreeWire(body){
   if(body._srtw) return;
   body._srtw = 1;
+  strBlameWire(body);                           // 81l: hover blame on code rows
   const on = () => !!(strPop && strPop.tree);
   body.addEventListener('click', ev => {
     if(!on() || !ev.target.closest || !ev.target.closest('.srt')) return;

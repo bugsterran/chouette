@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**The «Source» hover blame reads the hovered window's state, not `strPop`** (#293, `81l-structure-blame.js`). Several popup windows share one script; `strPop` is the active one, so a hover in another window would fetch blame for the wrong file.
+  - ⇒ `strBlameWire` takes `body.ownerDocument.defaultView._sp || strPop` (overlay mode has no `_sp`) and appends `#srbltip` to that document.
+  - ⚠The tip is `position:fixed`: a pane repaint (file switch, fold, «Edit») replaces the rows under it. ⇒ A MutationObserver on `.srtc` hides it; scroll, key, click and blur hide it too.
+  - ⚠Cache key is `p\nfile\nsha`: after «Save» `srcEdConfirm` drops `strTreeFc`, the refetched file has a new sha and blame reloads. A reply whose sha differs is «changed since it was opened», never shown against the new lines.
+
 - ⚠**Questions inside the «Source» popup are inline, never `uiConfirm`** (#287, `81k-structure-edit.js`). The popup is usually a child window; `uiConfirm` opens its `<dialog>` in the opener document, unseen, and the save waits forever.
   - ⇒ The save preview, «Ask the session», the 409 «Reload» bar and the unsaved-switch question are drawn in the popup's right pane (`srcEdPaint`, buttons `data-se` through 81d `strSrcClick`).
   - ⚠The editor textarea is built once per edit and mode (`dataset.k = se:<id>:<mode>`); rebuilding it on a poll repaint drops typed text, caret and scroll. Its keydown stops propagation, or the tree's arrows and Alt+←→ fire while typing.

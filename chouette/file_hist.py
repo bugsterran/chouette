@@ -423,6 +423,29 @@ def _who_dict(r):
     return {"sid": s, "sid8": _sid8(s), "aid": a, "agent": "" if a == FO_MAIN else g, "desc": "" if a == FO_MAIN else redact(d)}
 
 
+def edits_after(fp_real, since, now=None, limit=5):
+    """([{sid8, main, agent, desc, model, t}] newest first, one per (sid, aid), ≤ limit; partial) — edits of one file
+    after `since` (None = unknown: the 7-day window only). Keys match by basename, then realpath (symlinked roots)."""
+    now = time.time() if now is None else now
+    _ensure_loaded(now)
+    cut, base = now - FH_KEEP_S, os.path.basename(fp_real)
+    with _FH_LOCK:
+        cand = [(p, list(lst)) for p, lst in _FH["by_p"].items() if os.path.basename(p) == base]
+        partial = _FH["partial"]
+    best = {}
+    for p, lst in cand:
+        if p != fp_real and os.path.realpath(p) != fp_real:   # realpath outside the lock: it touches the disk
+            continue
+        for r in lst:
+            if r[0] >= cut and (since is None or r[0] > since) and r[0] > best.get((r[1], r[2]), (0,))[0]:
+                best[(r[1], r[2])] = r
+    out = []
+    for r in sorted(best.values(), key=lambda r: -r[0])[:limit]:
+        w = _who_dict(r)
+        out.append({"sid8": w["sid8"], "main": r[2] == FO_MAIN, "agent": w["agent"], "desc": w["desc"], "model": r[5], "t": r[0]})
+    return out, partial
+
+
 def sid_files(sid, now=None):
     """({abs path: newest edit t}, partial, oldest edit t | 0) of one session (main + its subagents) in the 7-day window."""
     now = time.time() if now is None else now

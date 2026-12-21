@@ -32,10 +32,15 @@ function fhMerge(edits, commits){
   const b = (Array.isArray(commits) ? commits : []).filter(Boolean).map((c, i) => ({ k: 'c', t: +c.t || 0, i, c }));
   return a.concat(b).sort((x, y) => (y.t - x.t) || (x.k === y.k ? x.i - y.i : (x.k === 'c' ? -1 : 1)));
 }
-// Edit row: a button (R4 jump). who = «main» or the Agent description (else its type); desc/agent/model are never passed to T().
+// Who edited: «main» or the Agent description (else its type) — shared with the hover blame (81l); desc/agent never go to T().
+function fhWho(e){
+  if(e.aid === 'main' || e.main === true) return T('main');
+  return String(e.desc || '') || String(e.agent || '') || String(e.aid || '');
+}
+// Edit row: a button (R4 jump).
 function fhEditRow(e, i){
   const main = e.aid === 'main', desc = String(e.desc || ''), agent = String(e.agent || '');
-  const who = main ? T('main') : (desc || agent || String(e.aid || ''));
+  const who = fhWho(e);
   const tip = main ? T('main') : [agent, desc].filter(Boolean).join(' · ');
   const meta = [String(e.proj || ''), String(e.sid8 || ''), String(e.model || '') || '—'].filter(Boolean).join(' · ');
   return '<button type=button class="fhr fhe" data-fhi="' + i + '" title="' + esc(T('Open in Timeline') + ' · ' + agoAt(+e.t || 0)) + '">'

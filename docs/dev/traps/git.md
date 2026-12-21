@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Branch tab, board, git and worktrees
 
+- **Hover blame must not read a failed blame as «uncommitted»** (`chouette/structure_blame.py`, `/api/structure/blame`).
+  - Cause: `_git_run_capped` returns no exit code, and a failed `git blame` prints nothing; an untracked or staged-new file fails with «no such path in HEAD»; `:(literal)` is not accepted as the blame path.
+  - ⇒ Ranges must cover lines 1..n exactly, else `why: "git"`; status `A` skips blame (all lines work tree); blame takes the bare rel after `--`, `log -1` takes `:(literal)rel`.
+  - ⚠`-c blame.ignoreRevsFile=` stays: a repo setting naming a missing file makes every blame fail. Clean filters do not run (`--attr-source` empty tree), same as the other reads.
+  - ⚠Uncommitted lines are attributed per file (file history has no line ranges); a failed `log -1` gives `since: null` and the 7-day window, never «No recorded session».
+
 - **File history must not trust a requested path or the file_owner tail** (`chouette/file_hist.py`, `/api/filehist/file`).
   - Cause: file_owner keeps 24 h from a 1 MB tail, so a restart or a long transcript lost older edits; a path from the query would reach git for any file on disk.
   - ⇒ Own 7-day store (DATA_DIR/file-hist, full reads from saved offsets, 256 MB per pass, `partial` until every file reached its end); `path` must be an exact store key (normpath), else 404; git gets `:(literal)<rel>`, wait=0, 3 s timeout, 60 s cache.

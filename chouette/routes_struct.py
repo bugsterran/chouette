@@ -5,6 +5,7 @@ from urllib.parse import parse_qs
 from chouette.structure import structure, structure_src, structure_pair, _struct_src_root
 from chouette.structure_tree import structure_file, structure_img, structure_tree
 from chouette.structure_preview import preview as structure_preview
+from chouette.structure_blame import blame as structure_blame
 from chouette.arch_map import files as arch_files, load as arch_load, security_report as arch_secreport, brief_html as arch_brief
 from chouette import arch_brief as AB
 
@@ -69,6 +70,15 @@ class _StructRoutes:
             out = structure_file(_q1(q, "path") or None, _q1(q, "file"), _q1(q, "line", "1"))
         except Exception as e:
             out = {"ok": False, **_exc_msg(e)}
+        self._raw_json(200, out)
+
+    def _g_structure_blame(self, u):
+        # Hover blame (commit metadata per line range); root allow list, listing, realpath and secret guards inside blame().
+        q = parse_qs(u.query)
+        try:
+            out = structure_blame(_q1(q, "path") or None, _q1(q, "file"))
+        except Exception as e:
+            out = {"ok": False, "why": "git", **_exc_msg(e)}
         self._raw_json(200, out)
 
     def _g_structure_preview(self, u):
