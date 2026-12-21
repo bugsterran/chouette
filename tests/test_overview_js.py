@@ -298,8 +298,8 @@ class Overview(unittest.TestCase):
         css = _css()
         for dead in (".ovneed", ".ovar", ".ovtone", ".ovwhy", ".ovmore", '"need'):
             self.assertNotIn(dead, css)
-        self.assertIn('grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses side"', css)   # 1920 (the «Changes» layer takes no area)
-        self.assertIn("@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}", css)   # 1440: same areas, narrower column
+        self.assertIn('grid-template-columns:minmax(0,1fr) min(var(--spw,380px),60%);grid-template-areas:"ses side"', css)   # 1920 (the «Changes» layer takes no area)
+        self.assertIn("@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) min(var(--spw,340px),60%)}}", css)   # 1440: same areas, narrower column
         self.assertIn('grid-template-areas:"ses" "side"', css)                                     # 1100 and 900: side column below the sessions
         self.assertNotIn("chg", css)
         self.assertNotIn("nopl", css)                                                              # no pipe slot any more
@@ -313,6 +313,8 @@ class Overview(unittest.TestCase):
         m1100 = re.search(r"@media \(max-width:1279px\)\{(.*?)\n\}", css, re.S).group(1)
         self.assertIn(".ovside{flex-direction:row", m1100)                                         # panel | tree
         self.assertIn("max-height:420px", m1100)
+        self.assertIn(".ovg{grid-template-columns:minmax(0,1fr);", m1100)                              # one column: a saved --spw is not read
+        self.assertIn(".ovg>.strspg,.ovside>.ovspg{display:none}", m1100)                         # and neither divider shows
         for keep in (".ovago{", ".ovunk{"):                                                         # ovSecRow / ovMapRow use them
             self.assertIn(keep, css)
 
@@ -421,6 +423,36 @@ class Overview(unittest.TestCase):
         self.assertEqual(run(H + "SESS = " + js(rows) + "; console.log(JSON.stringify(ovEnded(SESS, ovLive(SESS)).map(x => x.sid)));"), ["s03"])
         h = html(js(rows))
         self.assertEqual(re.findall(r'class="ovc ovc-end ovc-dim" data-ovs="sid:(s\d+)"', h), ["s03"])
+
+    # R4/R5: «Ended sessions» toggle ─────────────────────────────────────────
+    def test_r4_ended_toggle_off_hides_cards_keeps_count(self):
+        rows = [sess(1), sess(2, state="ask")] + [sess(10 + i, state="done", ageSec=100 + i) for i in range(8)] + [sess(30, state="done", clrBy="s01")]
+        on, off = html(js(rows)), html(js(rows), "LS['chouette.ovEnd'] = '0';")
+        btn = lambda h: re.search(r"</div>(<button type=button class=ovend data-ovend .*?</button>)</div><div class=\"ovg\"", h).group(1)   # last in .ovkr, outside the role=status strip
+        self.assertEqual(text(btn(on)), "✓Ended sessions 8")                       # all 8, not the 6 drawn; the clrBy row is not counted
+        self.assertEqual(text(btn(off)), "Ended sessions 8")                        # check mark, not colour alone
+        self.assertIn("aria-pressed=true", btn(on))
+        self.assertIn("aria-pressed=false", btn(off))
+        self.assertEqual(on.count("ovc-end"), 6)
+        self.assertIn(">+2 more<", on)
+        self.assertNotIn("ovc-end", off)
+        self.assertNotIn("more<", off)
+        live = lambda h: re.findall(r'<div class="ovc ovc-(?:work|need).*?</button>', h, re.S)
+        self.assertEqual(len(live(off)), 2)
+        self.assertEqual(live(on), live(off))
+        self.assertNotIn("data-ovend", html(js([sess(1)])))                         # nothing ended: no toggle
+        only = html(js([sess(2, state="gone")]), "LS['chouette.ovEnd'] = '0';")
+        self.assertIn(">No live sessions<", only)
+        self.assertNotIn("class=ovsl", only)
+
+    def test_r5_ended_toggle_default_shown_and_kept(self):
+        rows = js([sess(1), sess(2, state="done")])
+        out = run(H + FAKE_DOM + "var mainView = 'ov'; FEED = El('main'); let FITS = 0; ovFit = function(){ FITS++; }; SESS = " + rows + ";"
+                  " const T0 = {hasAttribute: k => k === 'data-ovend', dataset: {}}, click = () => ovClick({target: {closest: q => q.split(',').includes('.ovw [data-ovend]') ? T0 : null}});"
+                  " const st = () => [!!find(FEED, 'ovc-end'), 'chouette.ovEnd' in LS ? LS['chouette.ovEnd'] : null, FITS];"
+                  " ovPaint(); const OUT = [st()], b = find(FEED, 'ovend'); click(); OUT.push(st(), find(FEED, 'ovend') === b);"
+                  " FEED = El('main'); OV.fitN = -1; ovPaint(); OUT.push(st()); click(); OUT.push(st()); console.log(JSON.stringify(OUT));")
+        self.assertEqual(out, [[True, None, 1], [False, "0", 2], True, [False, "0", 3], [True, "1", 4]])   # default shown · stored · kept by a fresh load · back on; each change refits
 
     def test_r3_dim_css(self):
         css = _css()

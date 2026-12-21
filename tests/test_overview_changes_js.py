@@ -623,8 +623,8 @@ class OverviewChanges(unittest.TestCase):
         self.assertEqual(n, 1)                                                           # quiet rows fetch no body
 
     def test_r1_card_grid_unchanged_layer_fixed_css(self):
-        self.assertIn('grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses side"', CSS)   # sessions | side column (panel + 49e box); the layer takes no area
-        self.assertIn("@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}", CSS)
+        self.assertIn('grid-template-columns:minmax(0,1fr) min(var(--spw,380px),60%);grid-template-areas:"ses side"', CSS)   # sessions | side column (panel + 49e box); the layer takes no area
+        self.assertIn("@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) min(var(--spw,340px),60%)}}", CSS)
         for gone in ("chg", "ovcp", "--ovcpw"):
             self.assertNotIn(gone, re.sub(r"/\*.*?\*/", "", CSS, flags=re.S), gone)                                  # the layer takes no grid column or row
         lay = re.search(r"\n\.ovcp\{([^}]*)\}", CSS_B).group(1)

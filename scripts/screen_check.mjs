@@ -469,6 +469,50 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
           FEATS.pipeline = false; ovPaint(); let r; try { r = ${OVTABS}; } finally { if (had) FEATS.pipeline = was; else delete FEATS.pipeline; ovPaint(); } return r; })()`).catch(e => ({ err: String(e) }));
         if (off && (off.err || off.n !== 1 || off.tabs !== 2 || off.bodies !== 1 || /pipe/.test(off.keys))) issues.push('overview tab panel with pipelines off: ' + JSON.stringify(off));
       }
+      // Dividers (81i key ovg, 49g) and the «Ended sessions» toggle. ⚠Each step puts its pref back: a leftover one leaks into the later checks.
+      const SZ = `(() => { const q = s => document.querySelector('.ovw ' + s), R = e => e.getBoundingClientRect(), vis = e => !!e && e.getClientRects().length > 0 && R(e).width > 0 && R(e).height > 0;
+        const a = q('.ovg>.strspg'), b = q('.ovside>.ovspg'), s = q('.ovses'), d = q('.ovside'), p = q('.ovtabs'), c = q('.ovgr'), o = q('.ovg');
+        return { a: vis(a), b: vis(b), ses: R(s).width, side: R(d).width, panel: R(p).height, box: R(c).height, w: R(o).width, over: R(p).bottom > R(c).top + 0.5 && R(p).right > R(c).left + 0.5,
+          ax: a && R(a).left + R(a).width / 2, ay: R(d).top + 60, ah: a ? R(a).height : 0, bx: b && R(b).left + 30, by: b && R(b).top + R(b).height / 2 }; })()`;
+      const clean = `(lsDel('chouette.ovg'), lsDel('chouette.ovh'), ovPaint(), ovFit(), 1)`;
+      const z0 = await ev(SZ), n5 = issues.length;
+      if (width >= 1280) {
+        const press = (sel, k) => ev(`(() => { const g = document.querySelector('.ovw ${sel}'); g.focus({ preventScroll: true }); g.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true })); g.blur(); return ${SZ}; })()`);
+        const mouse = (type, x, y, buttons) => S('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
+        const drag = async (x, y, dx, dy) => { await mouse('mouseMoved', x, y, 0); await mouse('mousePressed', x, y, 1); await mouse('mouseMoved', x + dx, y + dy, 1); await mouse('mouseReleased', x + dx, y + dy, 0); return ev(SZ); };
+        const near = (a, b) => Math.abs(a - b) <= 1.5;
+        if (!z0.a || !z0.b || z0.ah < 100) issues.push('overview dividers not visible at ' + width + ': ' + JSON.stringify([z0.a, z0.b, z0.ah]));
+        else {
+          const w1 = await press('.ovg>.strspg', 'ArrowLeft'), w2 = await press('.ovg>.strspg', 'Home');
+          if (!near(w1.side, z0.side + 24) || !near(w1.ses, z0.ses - 24)) issues.push('overview width divider: ArrowLeft ' + z0.side + ' -> ' + w1.side);
+          if (!near(w2.side, z0.side)) issues.push('overview width divider: Home left ' + w2.side + ' (default ' + z0.side + ')');
+          const h1 = await press('.ovside>.ovspg', 'ArrowDown'), h2 = await press('.ovside>.ovspg', 'Home');
+          if (!near(h1.panel, z0.panel + 24) || !near(h1.box, z0.box - 24)) issues.push('overview height divider: ArrowDown ' + z0.panel + ' -> ' + h1.panel);
+          if (!near(h2.panel, z0.panel)) issues.push('overview height divider: Home left ' + h2.panel + ' (default ' + z0.panel + ')');
+          const d1 = await drag(z0.ax, z0.ay, -60, 0); await ev(clean);
+          const z1 = await ev(SZ), d2 = await drag(z1.bx, z1.by, 0, 40); await ev(clean);
+          if (!near(z1.ay, z0.ay)) issues.push('overview width divider: a drag scrolled the page ' + z0.ay + ' -> ' + z1.ay);
+          if (!near(d1.side, z0.side + 60)) issues.push('overview width divider: a 60px drag moved the side column ' + z0.side + ' -> ' + d1.side);
+          if (!near(d2.panel, z0.panel + 40)) issues.push('overview height divider: a 40px drag moved the panel ' + z0.panel + ' -> ' + d2.panel);
+        }
+      } else if (z0.a || z0.b) issues.push('overview dividers show in the stacked layout at ' + width);
+      // Both sizes saved: a width from a wider window is capped at 60% beside the cards and ignored (like the height) in the stacked layouts.
+      const sv = await ev(`(lsSet('chouette.ovg', '4000'), lsSet('chouette.ovh', '0.9'), ovPaint(), ovFit(), ${SZ})`);
+      if (width >= 1280 ? sv.side > sv.w * 0.6 + 1 || sv.box < 239 || sv.over : Math.abs(sv.side - z0.side) > 1 || Math.abs(sv.panel - z0.panel) > 1) issues.push('overview saved sizes at ' + width + ': ' + JSON.stringify(sv) + ' (before ' + JSON.stringify(z0) + ')');
+      if (width >= 1280) {
+        const mn = await ev(`(lsSet('chouette.ovg', String(STR_SPLIT_RPX.ovg)), ovPaint(), ovFit(), ${OVTABS})`);
+        if (mn.lines > 1 || mn.over || mn.clip) issues.push('overview tab bar wraps, overflows or clips at the minimum side column width (' + width + ')');
+      }
+      await ev(clean);
+      const en = await ev(`(() => { const b = () => document.querySelector('.ovkr > [data-ovend]'), st = () => [document.querySelectorAll('.ovw .ovc-end').length, b() && b().getAttribute('aria-pressed'), b() && b().querySelector('b').textContent];
+        if (!b()) return null; const r0 = st(); b().click(); const r1 = st(); b().click(); const r2 = st(); lsDel('chouette.ovEnd');
+        const k = document.querySelector('.ovkr > .ovk').getBoundingClientRect(), q = b().getBoundingClientRect(); return { r0, r1, r2, row: q.left >= k.right && q.top < k.bottom && q.right <= innerWidth }; })()`);
+      if (!en) issues.push('overview «Ended sessions» toggle missing (the demo has an ended session)');
+      else {
+        if (!(en.r0[0] > 0) || en.r0[1] !== 'true' || en.r1[0] !== 0 || en.r1[1] !== 'false' || en.r1[2] !== en.r0[2] || JSON.stringify(en.r2) !== JSON.stringify(en.r0)) issues.push('overview «Ended sessions» toggle: ' + JSON.stringify(en));
+        if (!en.row) issues.push('overview «Ended sessions» toggle is not at the right end of the summary strip at ' + width);
+      }
+      if (issues.length === n5) console.log('  ok   ' + tag + ' overview dividers (' + (width >= 1280 ? 'keys + drag' : 'hidden') + ') and «Ended sessions» toggle');
       // «Changes» box (49e, R1): the 77b Timeline rail panel — header «Changes N · baseline · Collapse all» on one line, group rows with
       // platform logo, project chip (.tlp), branch (.tlgrbr) and «N files»; no two rows overlap; nothing in the side column scrolls sideways.
       const n1 = issues.length, trOk = await until(async () => await ev(`!!document.querySelector('.ovw section.ovgr .tlgrg')`), 6000, tag + ' changes box').catch(() => false);

@@ -91,6 +91,17 @@ function ovEnded(ss, live){
   const age = x => typeof x.ageSec === 'number' && x.ageSec >= 0 ? x.ageSec : Infinity;
   return out.sort((a, b) => age(a) - age(b));
 }
+// «Ended sessions» toggle: '0' = off, no key = shown. -> {n: all ended, top: rows drawn, more: rows the cap dropped}; off draws none.
+function ovEndOn(){ return lsGet('chouette.ovEnd', '1') !== '0'; }
+function ovEndRows(live){
+  const ended = ovEnded(typeof SESS !== 'undefined' ? SESS : [], live), top = ovEndOn() ? ended.slice(0, OV_END_MAX) : [];
+  return { n: ended.length, top, more: ovEndOn() ? ended.length - top.length : 0 };
+}
+function ovEndBtn(n){
+  if(!n) return '';
+  const on = ovEndOn();
+  return '<button type=button class=ovend data-ovend aria-pressed=' + on + '><span class=ovendc aria-hidden=true>' + (on ? '✓' : '') + '</span>' + esc(T('Ended sessions')) + ' <b>' + esc(String(n)) + '</b></button>';
+}
 // One session card: head (button: logo · project · +N repos · account · state word · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line) then its subagents.
 // State = 02-status coloured word (.stat-w) only; no glyph, no side stripe (R5). ⚠The path line, «Changes», the repo chips and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
 // ⚠.ovhd has tabindex=-1: cursor:pointer alone would make 98-a11y mark it role=button around the real button.
@@ -223,7 +234,7 @@ function ovSubsHtml(x){
 }
 // R3: ended cards (dimmed, «Ended») follow the live ones; the cap drops the oldest ended rows and says so, never a live card.
 function ovSessHtml(live, loaded){
-  const ended = ovEnded(typeof SESS !== 'undefined' ? SESS : [], live), endTop = ended.slice(0, OV_END_MAX), more = ended.length - endTop.length;
+  const er = ovEndRows(live), endTop = er.top, more = er.more;
   const body = !loaded && !live.length ? '<div class=ove>' + esc(T('Loading…')) + '</div>'
     : !live.length && !endTop.length ? '<div class=ove>' + esc(T('No live sessions')) + '</div>'
     : (live.length ? '' : '<div class=ove>' + esc(T('No live sessions')) + '</div>')
@@ -240,8 +251,10 @@ function ovHtml(){
   const cp = typeof OVCP === 'object', open = cp && OVCP.open;
   // ⚠The layer host is the last child and carries data-mkeep: 08 morphKids keeps its children (49d fills them), or each poll empties it.
   //   Open state lives in this markup (class + hidden): morph syncs host attributes from it every poll.
-  return '<div class=ovw><div class=ovkr>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + '</div>'
-    + '<div class="ovg">' + ovSessHtml(live, loaded) + '<div class=ovside>' + ovSideHtml(live) + (typeof ovgHtml === 'function' ? ovgHtml() : '') + '</div></div>'
+  const box = typeof ovgHtml === 'function' ? ovgHtml() : '', sp = typeof strSplitGrip === 'function', vs = typeof ovSpGrip === 'function';   // 81i width grip, 49g height grip
+  return '<div class=ovw><div class=ovkr>' + ovKpiHtml(ovCounts(live), loaded || live.length > 0) + ovEndBtn(ovEndRows(live).n) + '</div>'
+    + '<div class="ovg"' + (sp ? strSplitStyle('ovg') : '') + '>' + ovSessHtml(live, loaded) + (sp ? strSplitGrip('ovg') : '')
+    + '<div' + (vs && box ? ovSpAttr() : ' class=ovside') + '>' + ovSideHtml(live) + (vs && box ? ovSpGrip() : '') + box + '</div></div>'
     + (cp ? '<section class="ovcp' + (open ? ' on' : '') + '" id=ovcp data-mkeep role=dialog aria-modal=false tabindex=-1 aria-label="' + esc(T('Changes', 'chip')) + '"' + (open ? '' : ' hidden') + '></section>' : '')
     + '</div>';
 }
@@ -289,10 +302,12 @@ function ovPaint(){
   if(typeof ovFhPoll === 'function') ovFhPoll(Date.now());   // 49c: shared /api/filehist cache, at most once per OV_FH_TTL
   if(!(box.firstElementChild && box.firstElementChild.classList.contains('ovw'))) box._sh = undefined;
   if(typeof ovcpSync === 'function') ovcpSync(ovLive(SESS));   // R2: auto-pick before the build, so the selected card is marked in this paint
-  morphHtml(box, ovHtml());   // ⚠not setHtml: replacing innerHTML every 2.5 s poll dropped focus to <body> and hid open tooltips
+  // ⚠A morph mid-drag writes the saved size back over the dragged one and can drop the captured grip.
+  const hold = box._sh !== undefined && !!document.body && document.body.classList.contains('dragging');
+  if(!hold && morphHtml(box, ovHtml()) && typeof ovGripAria === 'function') ovGripAria();   // ⚠not setHtml: replacing innerHTML every 2.5 s poll dropped focus to <body> and hid open tooltips
   if(!OV.wired){ OV.wired = true; box.addEventListener('click', ovClick); box.addEventListener('keydown', ovTabKey); ovFitWire(box); }   // one delegated listener each, attached once (keydown: 49b tab arrows)
-  const lv = ovLive(SESS), n = lv.length + Math.min(OV_END_MAX, ovEnded(SESS, lv).length);
-  if(OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed, ended cards included (never per poll or tick otherwise)
+  const lv = ovLive(SESS), n = lv.length + ovEndRows(lv).top.length;
+  if(!hold && OV.fitN !== n){ OV.fitN = n; ovFit(box); }   // R8: card count changed, ended cards included (never per poll or tick otherwise)
   ovTick(box);
   if(typeof ovcpPaint === 'function'){ ovcpTick(Date.now()); ovcpPaint(box); }   // 49d: refetch budget (open layer only), then refill the kept (or recreated) host
   if(typeof ovgTick === 'function') ovgTick();   // 49e: next rail fetch (77 queue, one in flight)
@@ -322,15 +337,16 @@ if(typeof window === 'object' && !window._ovTick) window._ovTick = setInterval(f
 // Delegated clicks, one action per control (R5): card head/body → the session's work log · «Changes» (data-ovchg) → the «Changes» layer on that session
 // · «Repos» chip (data-ovdiff) → the layer on that session, that repo's files first · «Terminal» → 88d · subagent row → its popup (as 48j), child CLI row → the parent's log
 // · layer rows and controls (data-ovcpa/data-ovcpp/data-ovcps/data-ovcpj) → 49d ovcpClick · side panel rows (data-ovk) → 49b ovCardClick
-// · side panel tabs (data-ovtab) → 49b ovTabSet · «Changes» box controls (data-tlgrgf/tlgrfa/tlgrf/tlgrm inside .ovgr) → 49e ovgClick.
+// · «Ended sessions» (data-ovend) → pref + repaint · side panel tabs (data-ovtab) → 49b ovTabSet · «Changes» box controls (data-tlgrgf/tlgrfa/tlgrf/tlgrm inside .ovgr) → 49e ovgClick.
 // ⚠closest() picks the nearest match, so a control inside the head is found before the head's own data-ovcwd.
 // L4: a CLI the file history never records (49d ovcpCan false) or a row without a sid has no layer list: «Changes» and «Repos» keep 35c loadDiff.
 function ovUsesLayer(sid){ const x = sid && typeof ovcpCan === 'function' ? ovLive(SESS).find(r => r.sid === sid) : null; return !!x && ovcpCan(x); }
 function ovClick(e){
-  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcps],.ovw [data-ovcpj],.ovw [data-ovchg],.ovw [data-ovdiff],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],'
+  const t = e.target && e.target.closest ? e.target.closest('.ovw [data-term],.ovw [data-ovcpa],.ovw [data-ovcpp],.ovw [data-ovcps],.ovw [data-ovcpj],.ovw [data-ovchg],.ovw [data-ovdiff],.ovw [data-ovcwd],.ovw [data-pnagc],.ovw [data-ovk],.ovw [data-ovend],'
     + '.ovw [data-ovtab],.ovw .ovgr [data-tlgrgf],.ovw .ovgr [data-tlgrfa],.ovw .ovgr [data-tlgrf],.ovw .ovgr [data-tlgrm]') : null;
   if(!t || t.hasAttribute('data-term')) return;   // R3: 88d's capture listener owns «Terminal»; second guard so the work log never opens too
   if(t.hasAttribute('data-ovcpa') || t.hasAttribute('data-ovcpp') || t.hasAttribute('data-ovcps') || t.hasAttribute('data-ovcpj')){ ovcpClick(t, e); return; }
+  if(t.hasAttribute('data-ovend')){ lsSet('chouette.ovEnd', ovEndOn() ? '0' : '1'); ovPaint(); return; }
   if(t.hasAttribute('data-ovtab')){ ovTabSet(t.getAttribute('data-ovtab'), false); return; }
   if(t.hasAttribute('data-tlgrgf') || t.hasAttribute('data-tlgrfa') || t.hasAttribute('data-tlgrf') || t.hasAttribute('data-tlgrm')){ if(typeof ovgClick === 'function') ovgClick(t, e); return; }
   if(t.hasAttribute('data-ovchg')){

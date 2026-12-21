@@ -4,16 +4,33 @@ html[data-mv=ov] .wrap{max-width:none}
 .ovk{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 20px;padding:8px 12px;background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px;font-size:12px;color:var(--nx-t2,#a8b3c4)}
 .ovkp{white-space:nowrap}
 .ovkp b{font-size:18px;font-weight:600;color:var(--nx-t1,#cdcedc);font-variant-numeric:tabular-nums}
+/* «Ended sessions» toggle at the right end of the strip; the check slot keeps its width so the label does not move */
+.ovend{flex:none;align-self:stretch;padding:0 12px 0 8px;font:inherit;font-size:12px;white-space:nowrap;color:var(--nx-t2,#a8b3c4);background:var(--nx-panel,#121821);border:1px solid var(--nx-rule,#2b3545);border-radius:8px;cursor:pointer}
+.ovend:hover{background:var(--nx-hover,#1b1e23)}
+.ovend:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
+.ovend[aria-pressed=true],.ovend b{color:var(--nx-t1,#cdcedc)}
+.ovendc{display:inline-block;width:16px;color:var(--nx-info,#5899f3)}
 .ovkp-need b{color:var(--nx-err,#e5484d)}.ovkp-work b,.ovkp-subs b{color:var(--nx-info,#5899f3)}
 /* 1920: sessions | 380px side column (.ovside: the tabbed panel Pipelines · Structure · Security, then the «Changes» box). ⚠grid areas, not an aside: at 1100 the side column moves below the sessions.
    The «Changes» layer (49d, 63b) is fixed over the page and takes no grid area: the side column keeps its full width */
-.ovg{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-areas:"ses side";gap:12px;align-items:start;min-width:0}
+/* --spw = the dragged side width (81i key ovg), capped at 60% so a width saved on a wider window keeps the sessions; position = the grip's box */
+.ovg{position:relative;display:grid;grid-template-columns:minmax(0,1fr) min(var(--spw,380px),60%);grid-template-areas:"ses side";gap:12px;align-items:start;min-width:0}
 .ovses{grid-area:ses;min-width:0}
 /* Side column fits the window below its top (49 ovFit writes --ovsdt on #feed). ⚠height, not only max-height: the panel's max-height:50% and the box's
    flex:1 1 0 need a definite column height, or the box stays at its minimum. The panel takes what it needs up to half and scrolls inside. */
 .ovside{grid-area:side;display:flex;flex-direction:column;gap:12px;min-width:0;height:calc(100vh - var(--ovsdt,160px) - 24px);max-height:calc(100vh - var(--ovsdt,160px) - 24px);min-height:480px}
 .ovside>.ovtabs{flex:0 1 auto;max-height:50%}
 .ovside>:not(.ovtabs){flex:1 1 0;min-height:240px;min-width:0}
+/* Dragged panel height (49g, --ovsh = share of the column). ⚠Same limits as 49g OVSP_MIN / OVSP_REST; ≥1280 only, the stacked layouts size by content. */
+@media (min-width:1280px){.ovside.ovhs>.ovtabs{flex:none;max-height:none;height:clamp(120px,var(--ovsh),calc(100% - 252px))}}
+/* Grips sit inside the 12px gaps. ⚠.ovspg resets the :not(.ovtabs) rule above (it would be a third 240px panel); its negative margin cancels one gap. */
+.ovside>.ovspg{position:relative;flex:none;height:12px;min-height:0;margin:-12px 0;cursor:ns-resize;touch-action:none}
+.ovg>.strspg{align-self:stretch;left:-10px}   /* ⚠align-items:start on .ovg would shrink the absolute grip to its 0px content */
+.ovspg:focus{outline:none}
+.ovspg::after{content:'';position:absolute;left:50%;top:4px;width:44px;height:4px;margin-left:-22px;border-radius:2px}
+.ovg>.strspg::after{left:2px;top:calc((100vh - var(--ovsdt,160px) - 24px)/2 - 22px);bottom:auto;width:4px;height:44px;border-radius:2px}   /* middle of the side column, not of the taller card list */
+html[data-ui] :is(.ovside>.ovspg,.ovg>.strspg)::after{background:var(--nx-t3,#8b95a5)}
+html[data-ui] :is(.ovside>.ovspg,.ovg>.strspg):is(:hover,.on,:focus-visible)::after{background:var(--nx-info,#5899f3)}
 /* «Changes» box (49e): the 22b rail panel in flow — static instead of the Timeline cell's absolute inset:0, filling the slot; the list scrolls inside */
 .ovgr{display:flex;flex-direction:column;min-width:0;min-height:240px}
 .ovgr>.tlgrp{position:relative;inset:auto;flex:1 1 auto;min-height:0}
@@ -194,10 +211,11 @@ html[data-ui=next][data-ui] .ovw .ovc-need .tmgo:hover{background:var(--nx-err,#
 .ovsev.z,.ovsev.z b{color:var(--nx-t3,#8b95a5);font-weight:400}
 .ovunk{flex:1 1 auto;min-width:0;font-size:11px;color:var(--nx-t3,#8b95a5)}
 /* 1440: narrower side column (sessions take 1-2 columns) */
-@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) 340px}}
+@media (max-width:1599px){.ovg{grid-template-columns:minmax(0,1fr) min(var(--spw,340px),60%)}}
 /* 1100: one session column; the side column below it as a row, panel | box, each at most 420px high */
 @media (max-width:1279px){
   .ovg{grid-template-columns:minmax(0,1fr);grid-template-areas:"ses" "side"}
+  .ovg>.strspg,.ovside>.ovspg{display:none}
   .ovside{flex-direction:row;align-items:stretch;height:auto;max-height:none;min-height:0}
   .ovside>.ovtabs,.ovside>:not(.ovtabs){flex:1 1 0;min-width:0;max-height:420px}
   .ovsl{grid-template-columns:minmax(0,1fr)}

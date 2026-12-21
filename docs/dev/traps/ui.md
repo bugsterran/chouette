@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**A poll morph must not run while an Overview divider is dragged** (`49-overview.js` `ovPaint` · `49g-overview-split.js` · 81i key `ovg`). The markup holds the last saved size, so a morph puts it back over the dragged one and can drop the captured grip.
+  - ⇒ `ovPaint` skips the morph and the card refit while `body.dragging` is set; the first paint after release applies the new rows.
+  - ⚠Saved sizes must be in `ovHtml`'s markup (`style`, class `ovhs`): set by hand on the node only, the next morph removes them.
+  - ⚠`.ovside>:not(.ovtabs)` matches every added child (flex 1, 240px minimum): a new child needs its own later rule, as `.ovspg` has.
+  - ⚠The height limits exist twice, `OVSP_MIN`/`OVSP_REST` in JS and `clamp()` in 63; `tests/test_overview_split_js.py` compares them.
+  - ⚠`.ovg` has `align-items:start`: an absolute grip in it needs `align-self:stretch`, or it is 0px high.
+
 - ⚠**The «Source» hover blame reads the hovered window's state, not `strPop`** (#293, `81l-structure-blame.js`). Several popup windows share one script; `strPop` is the active one, so a hover in another window would fetch blame for the wrong file.
   - ⇒ `strBlameWire` takes `body.ownerDocument.defaultView._sp || strPop` (overlay mode has no `_sp`) and appends `#srbltip` to that document.
   - ⚠The tip is `position:fixed`: a pane repaint (file switch, fold, «Edit») replaces the rows under it. ⇒ A MutationObserver on `.srtc` hides it; scroll, key, click and blur hide it too.
