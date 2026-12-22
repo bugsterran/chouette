@@ -320,6 +320,7 @@ def _secure_dir(path):
     os.makedirs(path, mode=0o700, exist_ok=True)
     if os.path.islink(path) or not os.path.isdir(path):
         raise OSError("not a folder")
+    # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions -- a folder needs x; owner only
     os.chmod(path, 0o700)
 
 
