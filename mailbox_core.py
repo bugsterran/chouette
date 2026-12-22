@@ -340,38 +340,6 @@ def is_closed(r, st=None):
     return bool(st.get(k, {}).get("closed"))
 
 
-def advance_cursor(who, t):
-    """**Only advance** the read cursor to t (never move it back).
-
-    ★Why: since alerts carry the body, peers read without opening `inbox` — but the cursor only moved
-      in `inbox`. So **even after reading and replying it stayed "unread"** (measured 2026-08-07:
-      a peer replied to 1d5dd704 while its cursor was stuck at 11:23). A reply/confirmation is evidence of reading.
-    """
-    t = int(t or 0)
-    if not who or t <= 0:
-        return 0
-    f = os.path.join(HOME, f"read-{who}.cursor")
-    try:
-        cur = int(open(f, encoding="utf-8", errors="replace").read().strip())
-    except Exception:
-        cur = 0
-    if t <= cur:
-        return cur
-    # ⚠tmp + os.replace: an in-place "w" truncates first, so a concurrent reader saw "" -> 0 and every message turned unread.
-    tmp = "%s.%d.tmp" % (f, os.getpid())
-    try:
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(str(t))
-        os.replace(tmp, f)
-    except Exception:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        return cur
-    return t
-
-
 def where(r):
     return f"방 {r['room']}" if r.get("room") else f"to={r.get('to')}"
 
