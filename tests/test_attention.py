@@ -253,7 +253,7 @@ class TestStall(Base):
 class TestCards(Base):
     def test_fail_card_by_cwd_prefix(self):
         now = NOW
-        c = {"kind": "fcheck", "cwd": "/w/p/sub/dir", "at": iso(now - 60)}
+        c = {"kind": "fcheck", "cwd": att.os.sep.join(("/w/p", "sub", "dir")), "at": iso(now - 60)}   # _under compares with the native separator
         row = self.one(sess("a", cwd="/w/p"), [c])
         self.assertEqual(row["sigs"][0]["k"], "fail")
         self.assertEqual(row["why"], "Cause needs a look")
