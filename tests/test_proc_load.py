@@ -3,6 +3,7 @@ decimal commas, garbage pcpu, argv never in the output, stale snapshot, request 
 
 No live processes, clock or repos: live_probe's caches are replaced, `_now`/`_proj_root` patched on proc_load and
 subprocess on live_probe; the background refresh runs inline (memo.run_inline)."""
+import io
 import json
 import unittest
 from unittest import mock
@@ -100,6 +101,60 @@ class TopTest(_Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SlowLogTest(unittest.TestCase):
+    """One viewer.err line per slow /api/state build: what it says, when it stays silent, that it carries no argument."""
+    SRV = {"load1": 252.1, "ncpu": 12, "slow": [["sessions", 7900]],
+           "top": {"repo": "proj-a", "cpu": 812.5, "rssMb": 1, "n": 40, "exe": [["node", 35], ["claude", 2]], "unowned": None}}
+
+    def setUp(self):
+        self.t = [NOW]
+        self.err = io.StringIO()
+        for p in (mock.patch.object(pl, "_now", lambda: self.t[0]), mock.patch.object(pl.sys, "stderr", self.err),
+                  mock.patch.object(pl, "log_ts", lambda: ""),
+                  mock.patch.object(pl, "_slow_log", {"at": None, "skip": 0, "seen": True})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def lines(self):
+        return self.err.getvalue().splitlines()
+
+    def test_line(self):
+        pl.note_slow(8.44, 0.8, self.SRV)
+        self.assertEqual(self.lines(), ["/api/state took 8.4 s · viewer cpu 0.8 s · load 252.1 on 12 cpus · "
+                                        "busiest session proj-a 812.5% (node x35, claude x2) · slow pieces sessions 7.9 s"])
+
+    def test_unknown_is_not_zero(self):
+        for srv in (None, {}, {"load1": None, "top": None, "slow": []}):
+            self.t[0] += 100
+            pl.note_slow(6, 1, srv)
+        self.assertEqual(set(self.lines()), {"/api/state took 6.0 s · viewer cpu 1.0 s · load unknown · busiest session unknown"})
+
+    def test_fast_build_is_silent_and_uses_up_first(self):
+        pl._slow_log["seen"] = False
+        pl.note_slow(pl.SLOW_LOG_S - 0.1, 1, self.SRV)
+        self.assertEqual(self.lines(), [])
+        pl.note_slow(9, 1, None)
+        self.assertNotIn("first build", self.lines()[0])
+
+    def test_first_build_is_marked(self):
+        pl._slow_log["seen"] = False
+        pl.note_slow(9, 1, None)
+        self.assertIn("(first build after a start)", self.lines()[0])
+
+    def test_one_line_a_minute_with_the_count(self):
+        for dt in (0, 10, 10, pl.SLOW_LOG_EVERY_S):
+            self.t[0] += dt
+            pl.note_slow(9, 1, None)
+        self.assertEqual(len(self.lines()), 2)
+        self.assertTrue(self.lines()[1].endswith("2 more since the last line"))
+
+    def test_odd_shape_never_raises(self):
+        warned = []
+        with mock.patch.object(pl, "warn_once", lambda key, *a, **k: warned.append(key)):
+            pl.note_slow(9, 1, {"slow": [["x"]], "top": {"exe": [1]}})
+        self.assertEqual((self.lines(), warned), ([], ["slow-log"]))
 
 
 class TornSnapshotTest(_Base):

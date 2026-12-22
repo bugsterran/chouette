@@ -69,6 +69,15 @@ class StateAcksV(unittest.TestCase):
         self.assertIn('"acks":', full)
         self.assertEqual((again, calls), (omit, ["5-9-600", ""]))
 
+    def test_each_build_reports_its_time_once(self):
+        got, real = [], st.proc_load.note_slow
+        st.proc_load.note_slow = lambda sec, cpu, srv: got.append((sec >= 0, cpu >= 0, srv))
+        self.addCleanup(setattr, st.proc_load, "note_slow", real)
+        st.state = lambda since, nc, av="": {"srvLoad": {"load1": 3}}
+        st._state_body(5, 50)
+        st._state_body(5, 50)        # served from the body cache: no build, no report
+        self.assertEqual(got, [(True, True, {"load1": 3})])
+
     def test_stale_body_is_only_served_for_the_same_key(self):
         st._state_body(5, 50, "5-9-600")
         with st._state_cache_lock:

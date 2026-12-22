@@ -7,12 +7,14 @@
 """
 import os
 import re
+import sys
+import threading
 import time
 
 from chouette import live_probe
 from chouette.ident import _proj_root, is_claude_argv, folder_name
 from chouette.memo import on_request_path, serve_last
-from chouette.warn import warn_once
+from chouette.warn import log_ts, warn_once
 
 PL_TOP_TTL = 2.0       # s — recompute at most this often (the snapshot itself turns over every PS_SNAP_TTL)
 PL_EXE_MAX = 5
@@ -21,6 +23,10 @@ PL_REPO_LEN = 80
 _EXE_BAD = re.compile(r"[^A-Za-z0-9._+-]")
 _top_cache = [0.0, None, 0.0]   # (snapshot time, top dict or None, computed at)
 _now = time.time                # ⚠tests patch this
+SLOW_LOG_S = 5.0                # a /api/state build at least this slow leaves one line in viewer.err
+SLOW_LOG_EVERY_S = 60.0         # at most one line per this long; the next one says how many were left out
+_slow_log = {"at": None, "skip": 0, "seen": False}
+_slow_lock = threading.Lock()
 
 
 def _num(s, cast):
@@ -115,3 +121,41 @@ def top():
     at, val = _calc(now)
     _top_cache[0], _top_cache[1], _top_cache[2] = at, val, now
     return val
+
+
+def slow_line(sec, cpu, srv, first=False, skipped=0):
+    """One log line for a slow /api/state build: seconds, viewer CPU, machine load, busiest session tree, slow pieces.
+    `cpu` near `sec` = the viewer itself was busy; far below = it waited (machine load, spawns). Missing = «unknown», never 0."""
+    srv = srv if isinstance(srv, dict) else {}
+    t, load, ncpu = srv.get("top"), srv.get("load1"), srv.get("ncpu")
+    out = ["/api/state took %.1f s%s" % (sec, " (first build after a start)" if first else ""), "viewer cpu %.1f s" % cpu,
+           ("load %s" % load if load is not None else "load unknown") + (" on %s cpus" % ncpu if ncpu else "")]
+    if isinstance(t, dict):
+        exe = ", ".join("%s x%s" % (k, n) for k, n in (t.get("exe") or [])[:3])
+        out.append("busiest session %s %s%%%s" % (t.get("repo") or "?", t.get("cpu"), " (%s)" % exe if exe else ""))
+    else:
+        out.append("busiest session unknown")
+    if srv.get("slow"):
+        out.append("slow pieces " + ", ".join("%s %.1f s" % (k, ms / 1000.0) for k, ms in srv["slow"]))
+    if skipped:
+        out.append("%d more since the last line" % skipped)
+    return " · ".join(out)
+
+
+def note_slow(sec, cpu, srv):
+    """Log a slow build to stderr (viewer.err) only: a «Data delayed» or «Disconnected» report can be traced afterwards.
+    ⚠Not warn_once: the page already shows the delay, and one line per process would lose every later stall."""
+    with _slow_lock:
+        first, _slow_log["seen"] = not _slow_log["seen"], True
+        if sec < SLOW_LOG_S:
+            return
+        now, at = _now(), _slow_log["at"]
+        if at is not None and 0 <= now - at < SLOW_LOG_EVERY_S:
+            _slow_log["skip"] += 1
+            return
+        skipped, _slow_log["skip"], _slow_log["at"] = _slow_log["skip"], 0, now
+    try:
+        line = slow_line(sec, cpu, srv, first, skipped)
+    except (TypeError, ValueError) as e:      # a log line must never fail the poll
+        return warn_once("slow-log", "Could not write the slow-answer line ({err})", vars={"err": type(e).__name__}, soft=True)
+    print(log_ts() + line, file=sys.stderr, flush=True)

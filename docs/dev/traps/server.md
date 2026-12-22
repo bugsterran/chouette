@@ -46,6 +46,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠No `<config dir>/sessions/` dir ⇒ `_av_registry_sig` returns None ⇒ plain `AGENTS_TTL` 8 s ≈ 7.5 spawns/min (chouette/live_agents.py `_av_one`).
   - ⇒ The budget run writes a `sessions/<pid>.json` first; never call `agent_view(ttl=…)` from a poll path.
   - ⚠`--live` warm p90 is a plain GET served from cache (★2 ms) — labelled `warm p90 (cached)`, informational, not a state() cost.
+- **A past «Data delayed» / «Disconnected» could not be explained** (`proc_load.note_slow`): `srvLoad` is live only, so load and the busiest session at that moment were gone (★2026-12-22: load 252 at 10:50, cause unknown afterwards).
+  - ⇒ A `/api/state` build of 5 s or more writes one line to `viewer.err`. Viewer cpu near the time taken = our own work; far below = it waited on the machine or a spawn.
+  - ⚠Repo name, executable basenames and numbers only, like `srvLoad.top`; never arguments. ⚠No line does not prove there was no stall: a request the server never got to run is not measured.
 - ★**Boot warm-up threads ran in parallel and spiked memory** (2026-10-22, #20, `chouette/boot_queue.py`): ★peak ~478 MB parallel vs ~301 MB serial.
   - ⇒ Each one-shot warm wraps its heavy pass in `boot_queue.gate(name)`: one holder at a time, `ORDER` decides who goes next, drained after all finish or `BQ_DRAIN_MAX` 600 s. Switched-off warms are pre-marked done.
   - ⚠Register a warm's «busy» state inside its gate, not before: `toolidx.warm()` set `_TI_STATE["bg"]` while still queued, so `_kick()` from Harness saw a live scan and started none until the earlier warms released.

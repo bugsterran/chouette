@@ -49,6 +49,7 @@ STATE_SERVE_S = 5.0
 SLOW_PIECE_MS = 300   # srvLoad.slow: pieces of one build at least this slow
 SLOW_MAX = 5
 _tick = time.monotonic       # piece timing; ⚠tests patch
+_cpu = time.process_time     # CPU seconds of this process, all threads
 _loadavg = getattr(os, "getloadavg", None)   # absent on Windows -> load1 None
 _build = threading.local()   # .slow = [(piece, ms)] of the state() build running on this thread
 
@@ -426,11 +427,14 @@ def _state_body(since, nc, acks_v=""):
         if key in _state_building and hit and (now - hit[0]) < _STATE_STALE:
             return hit[1], hit[2]         # someone else is building — hand out the stale value and step aside
         _state_building.add(key)
+    t0, c0 = time.monotonic(), _cpu()
     try:
-        body = json.dumps(state(since, nc, acks_v) if acks_v else state(since, nc), ensure_ascii=False)
+        st = state(since, nc, acks_v) if acks_v else state(since, nc)
+        body = json.dumps(st, ensure_ascii=False)
     finally:
         with _state_cache_lock:
             _state_building.discard(key)
+    proc_load.note_slow(time.monotonic() - t0, _cpu() - c0, st.get("srvLoad") if isinstance(st, dict) else None)
     gzbox = [None]                        # ⚠must be a list so `_send` fills that very object inside the cache
     with _state_cache_lock:
         _state_cache[key] = (time.monotonic(), body, gzbox)
