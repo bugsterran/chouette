@@ -538,7 +538,7 @@ function hnCfgHtml(proj, emb){
     + (HN.plat === 'cc' && typeof tvwListed === 'function' && tvwListed() ? '' : hnToolBox(d.mcps, 'MCP servers', 'full') + (Array.isArray(d.skills) ? '<div class=hnbx><div class=brh2><b>' + esc(T('Skills')) + '</b></div>' + hnSkills(d.skills) + '</div>' : '')) + '</div>';
   // Project name as plain text: a button inside <summary> would toggle the fold.
   return '<div class="' + (emb ? '' : 'hnw ') + 'hncfgw"><details class=hncfg' + (HN.cfgShown ? ' open' : '') + '><summary class=hncfgs><div class=brh2><b>' + esc(T('Config map')) + '</b>'
-    + (proj ? ' <i class=hncfgp>' + esc(String(proj).split('/').pop()) + '</i>' : '') + (d && d.ok !== false ? hnVdSum(d.verdict) : '') + '</div></summary>' + body + '</details></div>';
+    + (proj ? ' <i class=hncfgp>' + esc((typeof projAlias === 'function' && projAlias(proj)) || String(proj).split('/').pop()) + '</i>' : '') + (d && d.ok !== false ? hnVdSum(d.verdict) : '') + '</div></summary>' + body + '</details></div>';
 }
 // File viewer = the structure tab's code window (81 strPopOpenText: one window per file, theme, highlight, blocked-popup overlay).
 async function hnOpen(ref, nm){

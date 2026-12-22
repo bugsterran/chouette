@@ -568,7 +568,7 @@ function tlWtNest(order, rank){
   kidsOf.forEach((ks, m) => {
     const cs = order.filter(p => !grpOf.has(p) && isPar(p, m));
     const par = cs.find(p => (p.plat || '') === (ks[0].plat || '')) || cs[0]
-      || {head: {key: 'W|' + m, sess: true, wtHead: true, items: [], cwd: m, proj: m.split('/').pop() || m, plat: ''},
+      || {head: {key: 'W|' + m, sess: true, wtHead: true, items: [], cwd: m, proj: (typeof projAlias === 'function' && projAlias(m)) || m.split('/').pop() || m, plat: ''},
           kids: [], cwd: m, plat: ''};
     Object.assign(par.head, {wtPar: m, wtN: ks.length, wtAtt: ks.filter(k => rank && rank(k) === 1).length});
     ks.forEach((k, i) => { k.wtLast = i === ks.length - 1 ? 1 : 0; k.head.wtKid = 1; k.head.wtLast = k.wtLast; });

@@ -64,7 +64,7 @@ function plNewNameErr(name){
 function plNewForm(){
   if(!PLNEW) return plStdList() + plDraftForm() + (PLS.draft && Date.now() - PLS.draft.at < PL_DRAFT_TTL ? plDraftStrip(PLS.draft, ACK, PLS.data, PLS.proj) : '');
   const nerr = PLNEW.name ? plNewNameErr(PLNEW.name) : '';
-  return plStdList() + '<div class=plnew><div class=brh2><b>' + esc(T('New pipeline')) + '</b> <i>' + esc(strShort(PLS.proj)) + '/.claude/pipelines/</i></div>'
+  return plStdList() + '<div class=plnew><div class=brh2><b>' + esc(T('New pipeline')) + '</b> <i>' + esc(String(PLS.proj).split('/').pop()) + '/.claude/pipelines/</i></div>'
     + '<label class=plfr><span>' + esc(T('Name')) + '</span><input data-plnf=name maxlength=40 value="' + esc(PLNEW.name) + '" placeholder="bugfix"></label>'
     + '<div class="plfd plnerr">' + esc(nerr) + '</div>'
     + '<label class=plfr><span>' + esc(T('Title')) + '</span><input data-plnf=title maxlength=80 value="' + esc(PLNEW.title) + '"></label>'

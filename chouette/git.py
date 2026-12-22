@@ -12,6 +12,7 @@ from chouette.config import DATA_DIR
 from chouette.gitinfo import _git_run, _worktrees, git_slot_free
 from chouette.git_wt import WT_STALE_DAYS, _WT_LAST, _WT_LOCK, wt_order, wt_signals
 from chouette.warn import warn_once
+from chouette.ident import folder_name
 # Re-exported: chat_server / commit_link / file_owner import these from chouette.git; the rest are used below.
 from chouette.git_view import (BR_FETCH_STALE_H, _branch_ok, flow_base, flow_info, flow_parse, git_commit,  # noqa: F401
                             git_diff, git_file_diff, remote_info)
@@ -279,7 +280,7 @@ def branch_graph(cwd, n=BRANCH_N_DEF, _warm=False):
                 head = c["sha"]
                 break
     wts, flow, sig, rem = _br_extras(cwd, run, branches, commits, wait, miss)
-    out = {"ok": True, "remote": rem, "fetchStaleH": BR_FETCH_STALE_H, "cwd": cwd, "repo": os.path.basename(cwd.rstrip("/")) or cwd,
+    out = {"ok": True, "remote": rem, "fetchStaleH": BR_FETCH_STALE_H, "cwd": cwd, "repo": folder_name(cwd) or cwd,
            "head": head, "detached": detached, "unborn": bool(unborn), "branches": branches, "commits": commits, "flow": flow,
            "worktrees": wts, "wtSig": sig["wtSig"], "wtTok": sig["wtTok"], "wtStaleDays": WT_STALE_DAYS,
            "truncated": truncated, "ms": int((time.time() - t0) * 1000)}

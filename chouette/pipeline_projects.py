@@ -15,6 +15,7 @@ from chouette.history import history
 from chouette.toolinv import known_projects
 from chouette.work import _allowed_cwds
 from chouette.warn import warn_once
+from chouette.ident import folder_name
 
 PROJ_STORE = None            # None = DATA_DIR/pipeline-projects.json (projects the person added); ⚠tests set a tmp file
 USER_HOME = None             # None = ~ ; ⚠tests set a tmp dir
@@ -267,7 +268,7 @@ def recent_dirs(days=RECENT_DIRS_DAYS, cap=RECENT_DIRS_MAX):
             at = r.get("to") or 0
             at = min(at, now) if now else at   # `to` is the end of the last hour bucket
             if p not in best or at > best[p]["at"]:
-                best[p] = {"name": os.path.basename(p), "path": p, "at": at, "plat": str(r.get("plat") or "cc")}
+                best[p] = {"name": folder_name(p), "path": p, "at": at, "plat": str(r.get("plat") or "cc")}
         return sorted(best.values(), key=lambda x: (-x["at"], x["path"]))[:cap]
     except Exception:
         return []

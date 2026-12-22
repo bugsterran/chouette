@@ -10,7 +10,7 @@ function cpMatchBy(q, list, hay){
   const ws = s.split(/\s+/);
   return (list || []).filter(x => { const h = String(hay(x) || '').toLowerCase(); return ws.every(w => h.indexOf(w) >= 0); });
 }
-function cpBase(p){ const s = String(p || ''), i = s.replace(/\/+$/, '').lastIndexOf('/'); return i >= 0 ? s.replace(/\/+$/, '').slice(i + 1) || s : s; }
+function cpBase(p){ const al = typeof projAlias === 'function' ? projAlias(p) : ''; if(al) return al; const s = String(p || ''), i = s.replace(/\/+$/, '').lastIndexOf('/'); return i >= 0 ? s.replace(/\/+$/, '').slice(i + 1) || s : s; }
 // Tab keys whose feature was off at the last poll (92 buildMv writes them).
 function cpTabsOff(){ try{ const v = JSON.parse(lsGet('mbTabsOff', '[]')); return Array.isArray(v) ? v : []; }catch(e){ return []; } }
 function cpPipeOn(){ return !cpTabsOff().includes('pipe') && !(typeof FEATS !== 'undefined' && FEATS.pipeline === false) && !PLS.off; }

@@ -133,6 +133,19 @@ class OverviewRepos(unittest.TestCase):
         c = card(cards([x], "var REPO_MAIN = " + js({"/w/k/api-wt": "/w/k/api"}) + ";"), "s01")
         self.assertEqual(labels(c), ["k/api (worktree 1)", "proj2/admin"])   # a generic leaf keeps its parent, as ident._proj_name
 
+    def test_alias_names_every_label_helper(self):
+        core = _src("web", "js", "00-core.js")
+        i = core.index("let PROJ_ALIAS = {};")
+        fn = [core[i:core.index("\n}\n", i) + 3]]
+        for f, name in (("80-structure.js", "strShort"), ("40d-palette.js", "cpBase"), ("49b-overview-cards.js", "ovProjName"),
+                        ("84jc-structure-arch-request.js", "archBase"), ("77-timeline-git.js", "tlgRepoName"), ("88c-review.js", "rvBase")):
+            fn.append(re.search(r"(?m)^function " + name + r"\(.*$", _src("web", "js", f)).group(0))
+        out = run(H2 + "\n".join(fn) + "\nPROJ_ALIAS = {'/w/.tool': 'Nice'};"
+                  " const F = [ovRepoName, strShort, cpBase, ovProjName, archBase, tlgRepoName, rvBase];"
+                  " console.log(JSON.stringify([F.map(f => f('/w/.tool')), F.map(f => f('/w/other')), projAlias('/w/.tool/'), projAlias('/w/.tool/.claude/worktrees/x'),"
+                  " projAlias('/w/.tool/sub'), projAlias('constructor'), projAlias(null)]));")
+        self.assertEqual(out, [["Nice"] * 7, ["other"] * 7, "Nice", "Nice", "", "", ""])
+
     def test_repo_name_matches_server_proj_name(self):
         ident = chouette("ident")
         ins = ["/w/proj2/admin", "/w/a/src", "/w/plain", "/r/M/.claude/worktrees/agent-x", "/r/p/admin/.claude/worktrees/a",

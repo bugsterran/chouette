@@ -139,7 +139,7 @@ function brOps(){
   brOpsStateSync(wt);
   const hd = !BR.detached && BR.head;
   const row = '<div class="brops brops-w" role=toolbar aria-label="' + esc(T('Work folder actions')) + '"><span class=bropn title="' + esc(wt) + '">'
-    + esc(T('Work folder')) + ' <b>' + esc(strShort(wt)) + '</b></span>' + brOpsLiveHtml(wt)
+    + esc(T('Work folder')) + ' <b>' + esc(String(wt).split('/').pop()) + '</b></span>' + brOpsLiveHtml(wt)
     + (hd ? brOpsBtn('brop-pull', 'pull', { mode: BROPS.pullMerge ? 'merge' : 'ff' }, T('Pull {b}').replace('{b}', hd), wt)
       + '<label class=bropx title="' + esc(T('Off = fast-forward only')) + '"><input type=checkbox id=brop-pm' + (BROPS.pullMerge ? ' checked' : '') + '>'
       + esc(T('Merge if needed')) + '</label>' : '')

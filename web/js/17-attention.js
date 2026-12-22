@@ -322,8 +322,8 @@ function attnSess(r){ return (SESS || []).find(x => r.sid && x.sid === r.sid) ||
 // Same name as the board card (brBdName): wt.main == '' (main checkout) -> wt.name; linked worktree -> the session project.
 function attnName(r, s){
   s = s || {};
-  return (s.wt && !s.wt.main && s.wt.name) ? s.wt.name
-    : (s.project || r.project || String(r.root || r.cwd || '').replace(/\/+$/, '').split('/').pop() || '?');
+  return (s.wt && !s.wt.main && s.wt.name) ? (typeof projAlias === 'function' && projAlias(s.wt.root)) || s.wt.name
+    : (s.project || (typeof projAlias === 'function' && projAlias(r.root || r.cwd)) || r.project || String(r.root || r.cwd || '').replace(/\/+$/, '').split('/').pop() || '?');
 }
 // Score tier colour — shared with the activity-strip pills (42-activity.js) so both read the same.
 function attnTone(score){ return score >= 90 ? 'err' : (score >= 50 ? 'warn' : 'info'); }

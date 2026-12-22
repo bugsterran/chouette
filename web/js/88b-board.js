@@ -81,7 +81,7 @@ function relayChipHtml(sid, cls){
   return '<div class="' + cls + ' s' + r.st + '" title="' + esc(T('Last relay') + (r.ping ? ' · ' + T('watcher notified only') : '')) + '">→ ' + esc(r.st === 3 ? T('acked') : T(r.lab, 'short'))   // ⚠KE: the shared entry for this word is the button «Confirm»
     + (r.t ? ' · ' + esc(agoAt(Math.floor(r.t / 1e9))) : '') + '</div>';
 }
-function brBdName(x, r, cwd){ return (x.wt && !x.wt.main && x.wt.name) ? x.wt.name : (x.project || strShort(r.root || cwd) || '?'); }
+function brBdName(x, r, cwd){ return (x.wt && !x.wt.main && x.wt.name) ? (typeof projAlias === 'function' && projAlias(x.wt.root)) || x.wt.name : (x.project || strShort(r.root || cwd) || '?'); }
 function brBdCard(c){
   const x = c.x || {}, r = c.r || {}, key = brBdKey(c);
   const cwd = x.cwd || r.cwd || '', sid = x.sid || r.sid || '';

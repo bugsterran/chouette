@@ -12,7 +12,7 @@ from chouette.claude_roots import projects_dirs
 from chouette.memo import MISS, BoundedMemo
 from chouette.gitinfo import SHA_HEX_RE
 from chouette.git_view import RAIL_READ_MAX, _commits, _git_common_dir, _read_small, _repo_root
-from chouette.ident import _cwd_from_slug, _sid8, _slug
+from chouette.ident import _cwd_from_slug, _sid8, _slug, folder_name
 from chouette.sessions import sessions_snapshot
 from chouette.work import _sid_path
 
@@ -357,7 +357,7 @@ def _rail_owners(root, files, rows=None, now=None, dirty=None):
             if not main and (sid, aid) not in tids:
                 tids[(sid, aid)] = _rail_tid(fo, sid, aid, home) if home else ""
             own.append({"sid8": _sid8(sid), "sid": sid, "cwd": pcwd or cwd, "main": main,
-                        "proj": (rw.get(sid) or {}).get("project") or os.path.basename(pcwd or cwd),
+                        "proj": (rw.get(sid) or {}).get("project") or folder_name(pcwd or cwd),
                         "tid": "" if main else tids[(sid, aid)],
                         "lab": lab if len(lab) <= RAIL_OWN_LAB else lab[:RAIL_OWN_LAB - 1] + "…",
                         "agent": o.get("agent") or "", "n": int(o.get("n") or 1), "ago": int(now - o["ts"])})

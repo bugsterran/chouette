@@ -9,7 +9,7 @@ const TOOL_FLAG = { unused: 'unused', dup: 'duplicate', near: 'similar', shadow:
 // «overridden» = a user agent that a same-name project agent replaces in those projects; the tooltip names them.
 function tvwFlagTip(r, f){
   return f === 'shadow' && Array.isArray(r.shadowBy) && r.shadowBy.length
-    ? ' title="' + esc(T('The project agent of the same name is used in') + ': ' + r.shadowBy.map(p => String(p).split(/[\\/]/).pop()).join(', ')) + '"' : '';
+    ? ' title="' + esc(T('The project agent of the same name is used in') + ': ' + r.shadowBy.map(p => (typeof projAlias === 'function' && projAlias(p)) || String(p).split(/[\\/]/).pop()).join(', ')) + '"' : '';
 }
 async function loadTools(force){
   const now = Date.now();
@@ -110,7 +110,7 @@ function tvwMultiPlat(items){ return new Set((items || []).map(x => x.plat || 'c
 function tvwRow(r, h, mp){
   const sc = TOOL_SCOPE[r.scope] ? T(TOOL_SCOPE[r.scope]) : r.scope;
   const lg = mp && typeof aiLogo === 'function' ? aiLogo(r.plat || 'cc') : '';
-  const pj = r.proj ? String(r.proj).split(/[\\/]/).pop() : '';
+  const pj = r.proj ? (typeof projAlias === 'function' && projAlias(r.proj)) || String(r.proj).split(/[\\/]/).pop() : '';
   const fl = (r.flags || []).map(f => TOOL_FLAG[f] ? '<em class="tvwf tvwf-' + esc(f) + '"' + tvwFlagTip(r, f) + '>' + esc(T(TOOL_FLAG[f])) + '</em>' : '').join('');
   const ps = tvwPipes(h), nc = ps ? '"brn tvwnp"' : 'brn';
   return '<tr class="tvwr' + (TOOLF && TOOLF.id === r.id ? ' on' : '') + (r.on ? '' : ' off') + (h ? hnVdCls(h) : '') + '" data-tid="' + esc(r.id) + '" tabindex=0' + (h ? hnVdAttr(h) : '') + '>'

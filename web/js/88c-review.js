@@ -20,7 +20,7 @@ function rvTarget(sid){
 }
 // /api/dm body cap from state().cfg.dmMax (CFG, when the poll exposes it); 20000 = chouette/bus.py DM_MAX.
 function rvDmMax(){ const c = typeof CFG !== 'undefined' ? CFG : null; return (c && +c.dmMax) || 20000; }
-function rvBase(p){ const s = String(p || '').replace(/\/+$/, ''); return s.slice(s.lastIndexOf('/') + 1) || s; }
+function rvBase(p){ const al = typeof projAlias === 'function' ? projAlias(p) : ''; if(al) return al; const s = String(p || '').replace(/\/+$/, ''); return s.slice(s.lastIndexOf('/') + 1) || s; }
 function rvHead(cwd, sid){
   const r = rvRowOf(sid) || {};
   return esc(rvBase(r.root || cwd)) + (r.branch ? '/' + esc(r.branch) : '') + ' · <code>' + esc(String(sid).slice(0, 8)) + '</code>';

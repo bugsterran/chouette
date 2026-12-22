@@ -76,6 +76,7 @@ async function poll(first){
     PLREQ = s.plReq || {};   // who received each arch-map request and its run state (84l2)
     PROJ_GONE = new Set(s.projGone || []);   // session folders deleted from disk — project chips skip them (80, 48)
     REPO_MAIN = s.repoMain && typeof s.repoMain === 'object' && !Array.isArray(s.repoMain) ? s.repoMain : {};   // worktree -> main checkout (49 Overview «Repos» chips); missing = no grouping
+    PROJ_ALIAS = s.projAlias && typeof s.projAlias === 'object' && !Array.isArray(s.projAlias) ? s.projAlias : {};   // path -> project name (00 projAlias)
     REPO_HEAD = s.repoHead && typeof s.repoHead === 'object' && !Array.isArray(s.repoHead) ? s.repoHead : {};   // repo -> branch (same chips); missing = no branch shown
     if(typeof stodoSet === 'function') stodoSet(s.todo);   // session to-do counts (40c); missing key = feature off
     // First state: the branch view painted "loading" while SESS was empty — pick its repo now.

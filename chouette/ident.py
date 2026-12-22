@@ -4,7 +4,7 @@ import os
 import re
 import shutil
 import time
-from chouette.config import IS_MAC, IS_WIN, claude_json
+from chouette.config import DATA_DIR, IS_MAC, IS_WIN, claude_json
 from chouette.bus import _load, codex_env_ok
 from chouette.memo import BoundedMemo
 
@@ -285,12 +285,51 @@ def _proj_root(cwd):
     return cwd
 
 
+_ALIASES = BoundedMemo(2)
+
+
+def proj_aliases():
+    """{project path with "/" separators: mailbox id saved for it by `mailbox_login`} — the name a person gave the project.
+    ⚠Paths only: `codex:`/`pi:` keys and `default` name a CLI's mailbox, not the project. Read per name, so memoized on the file stamp."""
+    path = os.path.join(DATA_DIR, "identity.json")
+    try:
+        st = os.stat(path)
+    except OSError:
+        return {}        # nobody logged in yet: folder names
+    stamp = (st.st_mtime_ns, st.st_size)
+    hit = _ALIASES.get(path, stamp=stamp)
+    if hit is not None:
+        return hit
+    d = _load("identity.json", {})
+    out = {k.replace(os.sep, "/").rstrip("/"): v.strip() for k, v in (d.items() if isinstance(d, dict) else ())
+           if os.path.isabs(k) and isinstance(v, str) and v.strip()}
+    home = _real_home().replace(os.sep, "/").rstrip("/")
+    out.update({"~" + k[len(home):]: v for k, v in list(out.items()) if home and k.startswith(home + "/")})   # Tools rows carry `~/x`
+    return _ALIASES.put(path, out, stamp=stamp)
+
+
+def proj_alias(path):
+    """Alias of a project path ("" = none). A `.claude/worktrees/<x>` copy answers for its repo."""
+    p = (path or "").replace(os.sep, "/").rstrip("/")
+    i = p.find("/.claude/worktrees/")
+    return proj_aliases().get(p[:i] if i > 0 else p, "")
+
+
+def folder_name(path):
+    """Label of a project folder: its alias, else the last path segment."""
+    return proj_alias(path) or os.path.basename((path or "").rstrip("/" + os.sep))
+
+
 def _proj_name(cwd):
-    """Working directory -> display name of its project (git root, `_proj_root`).
+    """Working directory -> display name of its project (git root, `_proj_root`): its alias (`proj_alias`), else from the folder.
     If the basename is a common word, prefix one parent level (admin → proj-C/admin)."""
     if not cwd:
         return ""
-    cwd = _proj_root(cwd).replace(os.sep, "/")   # Windows `C:\a\b` splits like POSIX; no-op elsewhere
+    cwd = _proj_root(cwd)
+    alias = proj_alias(cwd)
+    if alias:
+        return alias
+    cwd = cwd.replace(os.sep, "/")   # Windows `C:\a\b` splits like POSIX; no-op elsewhere
     parts = [x for x in cwd.rstrip("/").split("/") if x]
     if not parts:
         return ""

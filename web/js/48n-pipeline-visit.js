@@ -128,7 +128,7 @@ function visitHtml(d){
 function visitStripHtml(){ return VISIT.html; }   // 48 plMainBody, right under the .pltop row
 // One popover row: folder name · sid8 · pipeline · stage, verdict, hh:mm; label + full path in the tooltip. All values esc(), never T().
 function visitItemHtml(it, i){
-  const p = String(it.proj || ''), base = p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
+  const p = String(it.proj || ''), base = (typeof projAlias === 'function' && projAlias(p)) || p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
   const stg = it.stage ? (typeof plgShow === 'function' ? plgShow(it.stage) : it.stage) : '';   // saved titles are Korean: show the UI-language name
   const lab = [base, it.sid ? it.sid.slice(0, 8) : '', it.name || '', stg].filter(Boolean).join(' · ');
   return '<button type=button class=plapki role=menuitem data-plvi="' + i + '" title="' + esc(lab + ' · ' + p) + '"><span>' + esc(lab) + '</span>'

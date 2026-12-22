@@ -63,8 +63,10 @@ class ProjRoot(unittest.TestCase):
         import ntpath
         import types
         with mock.patch.object(ident, "os", types.SimpleNamespace(path=ntpath, sep="\\")), \
+                mock.patch.object(ident, "proj_aliases", lambda: {"C:/w/repo-b": "Nice"}), \
                 mock.patch.object(ident, "_proj_root", lambda c: c):
             self.assertEqual(ident._proj_name("C:\\w\\repo-a"), "repo-a")
+            self.assertEqual(ident._proj_name("C:\\w\\repo-b"), "Nice")
             self.assertEqual(ident._proj_name("C:\\w\\proj-C\\admin\\.claude\\worktrees\\agent-x"), "proj-C/admin")
 
     def test_git_init_after_miss_is_seen_after_ttl(self):
@@ -99,6 +101,62 @@ class HistorySubdir(unittest.TestCase):
         with mock.patch.object(H, "_cwd_from_slug", lambda s: sub):
             out = H.history_units(HU.SID)
         self.assertEqual((out["cwd"], out["project"]), (sub, "repo-h"))
+
+
+class ProjAlias(unittest.TestCase):
+    """The mailbox id saved for a project path names it on screen; no entry = the folder name."""
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        for m in (ident, chouette("bus")):
+            p = mock.patch.object(m, "DATA_DIR", self.tmp)
+            p.start()
+            self.addCleanup(p.stop)
+        ident._ALIASES.clear()
+        self.addCleanup(ident._ALIASES.clear)
+        p = mock.patch.object(ident, "_proj_root", lambda c: c)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def save(self, d):
+        import json
+        with open(os.path.join(self.tmp, "identity.json"), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+
+    def test_alias_else_folder(self):
+        r = os.path.join(self.tmp, "w")
+        a, b = os.path.join(r, ".tool-dir"), os.path.join(r, "plain")
+        self.assertEqual(ident._proj_name(a), ".tool-dir")                  # no identity.json
+        self.save({a: "Nice", os.path.join(r, "admin"): "back-office", "default": "x", "pi:" + b: "plain-pi", "codex:" + b: "plain-codex", b + "2": 7, b + "3": " "})
+        self.assertEqual(ident._proj_name(a), "Nice")
+        self.assertEqual(ident._proj_name(os.path.join(r, "admin")), "back-office")   # before the generic-folder rule
+        self.assertEqual(ident._proj_name(b), "plain")                      # a CLI's own mailbox does not name the project
+        self.assertEqual(ident._proj_name(b + "2"), "plain2")
+        self.assertEqual(ident._proj_name(b + "3"), "plain3")
+        self.assertEqual(ident._proj_name(os.path.join(a, ".claude", "worktrees", "agent-1")), "Nice")
+        self.assertEqual([ident.folder_name(a + os.sep), ident.folder_name(b), ident.folder_name(None)], ["Nice", "plain", ""])
+
+    def test_home_path_also_keyed_by_tilde(self):
+        a, b = os.path.join(self.tmp, "h", ".tool-dir"), os.path.join(self.tmp, "h2", "x")
+        self.save({a: "Nice", b: "other"})
+        with mock.patch.object(ident, "_real_home", lambda: os.path.join(self.tmp, "h")):
+            self.assertEqual(ident.proj_aliases(), {a.replace(os.sep, "/"): "Nice", "~/.tool-dir": "Nice", b.replace(os.sep, "/"): "other"})
+
+    def test_token_rows_named_without_a_live_session(self):
+        bs = chouette("burn_scan")
+        with mock.patch.object(bs, "sessions_rows", lambda **k: []), mock.patch.object(bs, "proj_aliases", lambda: {"/w/tool-dir": "Nice"}):
+            self.assertEqual(bs._slug_name("-w-tool-dir"), "Nice")
+            self.assertEqual(bs._slug_name("-w-other"), "-w-other")
+
+    def test_new_login_is_picked_up_and_broken_file_is_folder(self):
+        a = os.path.join(self.tmp, "w", "dir")
+        self.save({a: "one"})
+        self.assertEqual(ident._proj_name(a), "one")
+        self.save({a: "another"})                                           # size changes, so does the stamp
+        self.assertEqual(ident._proj_name(a), "another")
+        with open(os.path.join(self.tmp, "identity.json"), "w", encoding="utf-8") as f:
+            f.write("[]")
+        self.assertEqual(ident._proj_name(a), "dir")
 
 
 if __name__ == "__main__":

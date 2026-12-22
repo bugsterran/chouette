@@ -23,6 +23,7 @@ from chouette.gitinfo import _wt_of
 from chouette.live import live_cwds
 from chouette.sessions import sessions_rows
 from chouette import structure_tree as ST
+from chouette.ident import folder_name
 
 TRASH_DIR = None                  # None = DATA_DIR/tool-trash; ⚠tests set a tmp dir
 LOG_PATH = os.path.join(config.DATA_DIR, "srcedit.jsonl")
@@ -97,7 +98,7 @@ def _live_in(root):
         for k in cw:
             w = _wt_of(k) if isinstance(k, str) else None
             if _overlap(_real(k), root) or (w and _overlap(w.get("root") or "", root)):
-                out.append({"sid": "", "mbox": "", "project": os.path.basename(root)})
+                out.append({"sid": "", "mbox": "", "project": folder_name(root)})
                 break
     return out
 

@@ -21,6 +21,7 @@ from chouette.gitinfo import GIT_VERSION_TEXT, _git_run, _worktrees, _wt_of, git
 from chouette.sessions import sessions_rows
 from chouette.git import _branch_ok, branch_cache_drop
 from chouette import git_ops as G
+from chouette.ident import folder_name
 
 LOG_PATH = os.path.join(DATA_DIR, "gitops.jsonl")
 LOG_KEEP = 2000
@@ -278,7 +279,7 @@ def _live_in(root):
         for k in cw:
             w = _wt_of(k)
             if w and w.get("root") == root:
-                out.append({"sid": "", "mbox": "", "project": os.path.basename(root)})
+                out.append({"sid": "", "mbox": "", "project": folder_name(root)})
                 break
     return out
 

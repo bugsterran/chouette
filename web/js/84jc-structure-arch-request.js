@@ -21,8 +21,8 @@ function archHome(d){
   const D = (typeof PLS !== 'undefined' && PLS && PLS.data) || {};
   return Object.keys(D).find(k => D[k] && D[k].ok && (D[k].pipelines || []).some(q => q && q.name === ARCH_PL)) || '';
 }
-// Pure: last path segment (option labels tell sessions apart by folder).
-function archBase(p){ const s = String(p || '').replace(/[\\/]+$/, ''); return s.slice(Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\')) + 1) || s; }
+// Project name: its alias, else the last path segment (option labels tell sessions apart by folder).
+function archBase(p){ const al = typeof projAlias === 'function' ? projAlias(p) : ''; if(al) return al; const s = String(p || '').replace(/[\\/]+$/, ''); return s.slice(Math.max(s.lastIndexOf('/'), s.lastIndexOf('\\')) + 1) || s; }
 // Live sessions of every platform (metadata only; ⚠no platform allow-list — a new CLI must not need a picker change): target project p, then the Chouette repo, then the rest; mailbox login first in each group.
 // The first entry is the default recipient — the project's own session already holds that repo.
 function archCands(home, sess, p){

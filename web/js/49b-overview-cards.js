@@ -107,7 +107,7 @@ function ovVerdict(e){
   const v = visitVerdict(r.stages, +r.end || 0, r.stop, visitDefs(e.proj, r.name), r.cur);
   return v === 'unknown' && r.stop ? 'stop' : v;
 }
-function ovProjName(p){ return String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p || ''; }
+function ovProjName(p){ return (typeof projAlias === 'function' && projAlias(p)) || String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p || ''; }
 // Gate line for an ended run: 48f plEvLine over the run window; commit stamps (cm) of its stages match the commit.
 function ovEvLine(e){
   const S = e.r.stages || {}, cm = [].concat(...Object.keys(S).map(t => (S[t] && Array.isArray(S[t].cm)) ? S[t].cm : []));

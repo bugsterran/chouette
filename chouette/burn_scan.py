@@ -16,7 +16,7 @@ from chouette import boot_queue
 from chouette.bus import _atomic_write
 from chouette.transcript import CLAUDE_PROJECTS, _line_ts
 from chouette.agents import sub_globs, sub_sess_dir
-from chouette.ident import _proj_name, _sid8, _slug
+from chouette.ident import _proj_name, _sid8, _slug, proj_aliases
 from chouette.usage import _usage_save
 from chouette.sessions import sessions_rows
 from chouette.timeline import _resp_key
@@ -41,6 +41,9 @@ def _slug_name(slug):
     """Project slug -> display name. ★A path cannot be recovered from a slug (`/` and `-` collapse into the same character).
     So **first try to match against the cwd of sessions on screen**; if none matches, strip only the home prefix and show it as-is —
     never invent a path that does not exist."""
+    for p, name in proj_aliases().items():   # a saved project path gives the slug even with no session on screen
+        if _slug(p) == slug:
+            return name
     try:
         for r in sessions_rows(wait=0, max_age=float("inf")):   # ⚠called per row, maybe on a request: never wait
             c = r.get("cwd") or ""

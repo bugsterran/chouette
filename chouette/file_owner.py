@@ -10,7 +10,7 @@ from chouette.redact import redact
 from chouette.transcript import CLAUDE_PROJECTS, _line_ts, _tail_incr
 from chouette.agents import sub_globs, sub_sess_dir
 from chouette.claude_roots import projects_dirs
-from chouette.ident import _sid8
+from chouette.ident import _sid8, folder_name
 from chouette.gitinfo import _git_root, pi_abs_path, pi_child_edits, pi_edit_path
 from chouette.steps import _edit_target
 from chouette.sessions import sessions_snapshot
@@ -373,7 +373,7 @@ def wt_owners(cwd, rows=None, now=None):
         units = idx.get(_fkey(os.path.join(root, f["path"])))
         if not units:
             continue
-        own_out[f["path"]] = [{"sid8": _sid8(s), "proj": proj.get(s) or os.path.basename(o["cwd"] or ""),
+        own_out[f["path"]] = [{"sid8": _sid8(s), "proj": proj.get(s) or folder_name(o["cwd"]),
                                "agent": ",".join(sorted(o["agents"])), "ago": int(now - o["ts"]), "live": s in live}
                               for s, o in sorted(_by_sid(units).items(), key=lambda kv: -kv[1]["ts"])]
         if len(_hot(units, lu, now)) >= 2:

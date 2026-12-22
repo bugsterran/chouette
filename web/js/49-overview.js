@@ -144,6 +144,8 @@ function ovRepoNorm(p){ return typeof brNorm === 'function' ? brNorm(p) : String
 // ⚠Port of a server rule: OV_GENERIC_DIRS and the trim must match ident.py (tests/test_overview_repos_js.py parity test).
 const OV_GENERIC_DIRS = new Set(['admin', 'api', 'web', 'app', 'server', 'src', 'backend', 'frontend', 'packages']);
 function ovRepoName(p){
+  const al = typeof projAlias === 'function' ? projAlias(p) : '';
+  if(al) return al;
   let ps = String(p || '').replace(/\\/g, '/').split('/').filter(Boolean);
   for(let i = 1; i < ps.length - 1; i++) if(ps[i] === '.claude' && ps[i + 1] === 'worktrees'){ ps = ps.slice(0, i); break; }
   const b = ps.length ? ps[ps.length - 1] : '';
@@ -248,7 +250,7 @@ function ovDetailsHtml(x){
   if(eta) out.push(ovD('eta', T('Context'), eta));
   if(typeof x.pmode === 'string' && x.pmode) out.push(ovD('pmode', T('Permission: ') + x.pmode, esc(x.pmode)));
   if(typeof x.mbox === 'string' && x.mbox) out.push(ovD('mbox', T('Mailbox id'), esc('✉ ' + x.mbox)));
-  if(x.wt && typeof x.wt === 'object' && x.wt.name) out.push(ovD('wt', T('Worktree') + ': ' + (x.wt.root || x.wt.name), esc('⎇ ' + x.wt.name)));
+  if(x.wt && typeof x.wt === 'object' && x.wt.name) out.push(ovD('wt', T('Worktree') + ': ' + (x.wt.root || x.wt.name), esc('⎇ ' + ((!x.wt.main && typeof projAlias === 'function' && projAlias(x.wt.root)) || x.wt.name))));
   if(num(x.humanAt) && typeof agoAt === 'function') out.push(ovD('human', T('Last input from a person'), esc(agoAt(x.humanAt))));
   if(Array.isArray(x.mon) && x.mon.length) out.push(ovD('mon', T('Monitors'), esc(T('Monitors') + ' ' + x.mon.length)));
   const ta = x.term && typeof x.term === 'object' && typeof x.term.app === 'string' ? x.term.app : '';

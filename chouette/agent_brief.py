@@ -7,7 +7,7 @@ A session can ASK Chouette instead of the user watching the screen.
 """
 import os
 import time
-from chouette.ident import _sid8
+from chouette.ident import _sid8, folder_name
 from chouette.gitinfo import _wt_of
 from chouette.sessions import sessions_rows
 from chouette.cards import cards
@@ -166,7 +166,7 @@ def brief_file(path, cwd="", rows=None, now=None):
             continue
         eds.append({"sid8": _sid8(u[0]), "unit": "main" if u[1] == _fo.FO_MAIN else u[1][:8],
                     "agent": o.get("agent") or ("main" if u[1] == _fo.FO_MAIN else "agent"),
-                    "project": proj.get(u[0]) or os.path.basename(o.get("cwd") or ""),
+                    "project": proj.get(u[0]) or folder_name(o.get("cwd")),
                     "agoSec": int(now - o["ts"]), "live": u in live})
     t = _edit_target(path)
     dirty = None

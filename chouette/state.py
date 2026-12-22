@@ -31,7 +31,7 @@ from chouette.warn import warn_once
 from chouette.redact import redact_rooms
 from chouette.burn import used5_peek
 from chouette.plat_pi import who_5h as pi_who_5h
-from chouette.ident import _sid8
+from chouette.ident import _sid8, proj_aliases
 from chouette.burn_calc import _qb_forecast
 from chouette.transcript import iso_epoch
 from chouette.memo import BoundedMemo, request_path
@@ -331,6 +331,7 @@ def _state_poll(since=0, ncards=50, acks_v=""):
         "sessions": _sessions,
         "projGone": _piece("projGone", proj_gone, [], _sessions),   # session folders gone from disk — dropped from project chips
         "repoMain": _piece("repoMain", repo_mains, {}, _sessions),   # {row repo: main realpath} for worktrees only — Overview groups them
+        "projAlias": _piece("projAlias", proj_aliases, {}),   # {project path: its mailbox id} — the screen names projects by it
         "repoHead": _piece("repoHead", repo_heads, {}, _sessions),   # {written repo: branch or sha7}, read per build — Overview «Repos» chips
         "cards": _cards,
         "attention": _attn,       # who needs me now (metadata only)

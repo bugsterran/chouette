@@ -114,7 +114,7 @@ function tlgFollow(cwd, plat, tid){
 const TLG_AUTO = 'auto';   // ⚠never a cpKey ('s:'/'c:' prefix), so 97b cannot restore it as a pick
 function tlgProj(x){ return x.project || x.cwd.split('/').pop() || x.cwd; }
 function tlgNote(x){ return [x.sid ? sid8(x.sid) : '', x.state ? (stateLbl(x.state) || T(x.state)) : ''].filter(Boolean).join(' · '); }
-function tlgRepoName(p){ return String(p).split('/').filter(Boolean).pop() || String(p); }
+function tlgRepoName(p){ return (typeof projAlias === 'function' && projAlias(p)) || String(p).split('/').filter(Boolean).pop() || String(p); }
 function tlgSelHtml(tg){
   if(!tg || tg.all.length < 2) return '';
   const AL = T('Auto (latest active)', 'chip');

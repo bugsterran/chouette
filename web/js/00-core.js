@@ -387,6 +387,14 @@ const nmSty=w=>' style="color:hsl('+hueOf(w)+thc(' 72% 74%',' 72% 25%')+')"';   
 //   only the diff shows full screen (why not two copies: the diff renderer and CSS are reused as-is).
 const DPOP_CWD = new URLSearchParams(location.search).get('cwd') || '';
 const ISPOP = location.pathname === '/diff' && !!DPOP_CWD;
+// Name a person gave a project (state `projAlias`: path -> mailbox id), '' = none. ⚠Port of server ident.proj_alias; every «folder name» label asks this first.
+let PROJ_ALIAS = {};
+function projAlias(p){
+  let s = String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  const i = s.indexOf('/.claude/worktrees/');
+  if(i > 0) s = s.slice(0, i);
+  return Object.prototype.hasOwnProperty.call(PROJ_ALIAS, s) ? String(PROJ_ALIAS[s]) : '';
+}
 // Same document again for the work-log popup (/work?cwd&tid) and the branch file-diff popup (/brdiff?repo&sha&path).
 const WPQ = new URLSearchParams(location.search);
 const ISWP = location.pathname === '/work' && !!(WPQ.get('cwd') && WPQ.get('tid'));

@@ -22,7 +22,7 @@ function sessWtGroups(rows){
     if(done.has(m)) return;
     done.add(m);
     const ks = kids.get(m), main = String(ks[0].wt.main);
-    out.push({head: par.get(m) || null, main: main, name: main.replace(/\/+$/, '').split('/').pop() || main, key: m, kids: ks});
+    out.push({head: par.get(m) || null, main: main, name: (typeof projAlias === 'function' && projAlias(main)) || main.replace(/\/+$/, '').split('/').pop() || main, key: m, kids: ks});
   });
   return out;
 }

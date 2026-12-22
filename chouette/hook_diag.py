@@ -16,6 +16,7 @@ import time
 from chouette import claude_roots, ctxsrc, hook_fields, toolinv
 from chouette.config import ASSET_DIR, DATA_DIR
 from chouette.harness import cmd_name
+from chouette.ident import folder_name
 
 DX_TTL_S = 30
 DX_ROWS_MAX = 200
@@ -187,7 +188,7 @@ def _projects(home, rows, shadow):
             continue
         for fn in ("settings.json", "settings.local.json"):
             for ev, m, c in _hooks(_json(os.path.join(base, fn)).get("hooks")):
-                rows.append({"event": ev, "matcher": m, "src": "project", "name": _clean(os.path.basename(proj)), "acct": "",
+                rows.append({"event": ev, "matcher": m, "src": "project", "name": _clean(folder_name(proj)), "acct": "",
                              "c": c, "path": hook_fields.resolve(c, "", (proj,) + tuple(DX_HOOK_DIRS), home)})
 
 

@@ -10,7 +10,7 @@ import re
 import time
 
 from chouette import live_probe
-from chouette.ident import _proj_root, is_claude_argv
+from chouette.ident import _proj_root, is_claude_argv, folder_name
 from chouette.memo import on_request_path, serve_last
 from chouette.warn import warn_once
 
@@ -98,7 +98,7 @@ def _calc(now):
         return at, None
     cwd, s = best
     exe = sorted(s[3].items(), key=lambda kv: (-kv[1], kv[0]))[:PL_EXE_MAX]
-    return at, {"repo": os.path.basename(_proj_root(cwd).rstrip("/"))[:PL_REPO_LEN],
+    return at, {"repo": folder_name(_proj_root(cwd))[:PL_REPO_LEN],
                 "cpu": round(s[0], 1), "rssMb": int(round(s[1] / 1024.0)), "n": s[2],
                 "exe": [[k, n] for k, n in exe],
                 "unowned": {"cpu": round(rest[0], 1), "rssMb": int(round(rest[1] / 1024.0))} if rest[2] else None}

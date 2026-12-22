@@ -527,3 +527,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: `sessions()` keeps every transcript of the last 12 h; after /clear the old sid loses its path slot to the new one and goes done, and `ovEnded` drew it next to the live card of the same terminal.
 - ⇒ `_sessions` calls `mark_cleared(out)`, which sets `clrBy` = the new sid on rows whose sid is an `old` in `clears.jsonl`; `ovEnded` skips them. Tests `tests/test_sess_clear.py` `test_mark_cleared_*`, `tests/test_overview_js.py` `test_r3_cleared_sid_not_ended`.
 - ⚠Pair by the /clear record only, never by cwd: two real sessions in one folder must both stay visible.
+
+## Project shown by its folder name although it has a mailbox id (`ident.proj_alias` · state `projAlias`)
+- Cause: `_proj_name` and a dozen screen helpers each cut the last path segment; `identity.json` was read for the mailbox chip only.
+- ⇒ `_proj_name`/`folder_name` ask `proj_alias(path)` first; the screen helpers ask `projAlias(p)` (00-core, map from state `projAlias`). Tests `tests/test_proj_root.py` `ProjAlias`, `tests/test_overview_repos_js.py` `test_alias_names_every_label_helper`.
+- ⚠A new label made from a project path goes through one of these, never a bare basename.
+- ⚠`codex:`/`pi:` keys and `default` are not aliases: they name one CLI's mailbox. `wt.name` stays the folder: a linked worktree is told apart by it.
+- ⚠Never use the name as a key: it changes when the session logs in under another id. Compare paths.

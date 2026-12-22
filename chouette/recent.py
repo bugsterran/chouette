@@ -8,7 +8,7 @@ from chouette.agents import slash
 from chouette.memo import BoundedMemo
 from chouette.redact import redact
 from chouette.transcript import _model_label
-from chouette.ident import _cwd_from_slug, _proj_name
+from chouette.ident import _cwd_from_slug, _proj_name, proj_alias
 from chouette.usage_index import _uidx, _uidx_lock, _uidx_refresh
 from chouette.live import _ctx_window, sid_alive
 from chouette.gitinfo import _wt_of
@@ -115,7 +115,7 @@ def _done_rows(snap, have, now):
         ctx, win = int(r.get("ctx") or 0), int(r.get("win") or 0)
         out.append({
             "sid": sid, "cwd": cwd,
-            "name": wt["name"] if (isinstance(wt, dict) and not wt.get("main") and wt.get("name")) else (r.get("project") or "?"),
+            "name": proj_alias(wt.get("root")) or wt["name"] if (isinstance(wt, dict) and not wt.get("main") and wt.get("name")) else (r.get("project") or "?"),
             "branch": r.get("branch") or "", "model": r.get("model") or "",
             "endedAt": int(base - int(r.get("ageSec") or 0)), "pct": round(ctx * 100 / win) if (win and ctx) else None,
             "agentDesc": "", "gone": bool(cwd) and not os.path.isdir(cwd), "plat": r.get("plat") or "cc",
@@ -164,7 +164,7 @@ def recent_sessions(days=7):
         rows.append({
             "sid": sid, "cwd": cwd,
             # same name as the board card (88b brBdName): wt.main == "" (main checkout) -> wt.name; linked worktree -> project
-            "name": wt["name"] if (wt and not wt.get("main") and wt.get("name")) else proj,
+            "name": proj_alias(wt.get("root")) or wt["name"] if (wt and not wt.get("main") and wt.get("name")) else proj,
             "branch": p["branch"] or br, "model": _model_label(p["model"]) if p["model"] else "",
             "endedAt": int(mt), "pct": round(p["ctx"] * 100 / win) if win else None,
             "agentDesc": p.get("agentDesc") or "",   # last Agent description (rule 1 one-line label) — tells same-repo rows apart

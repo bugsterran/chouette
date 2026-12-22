@@ -238,7 +238,7 @@ function strLastScan(){
     }));
   return m;
 }
-function strShort(p){ const i = p.lastIndexOf('/'); return i >= 0 ? p.slice(i + 1) || p : p; }
+function strShort(p){ const al = typeof projAlias === 'function' ? projAlias(p) : ''; if(al) return al; const i = p.lastIndexOf('/'); return i >= 0 ? p.slice(i + 1) || p : p; }
 // Project chips — union of `cwd` + `repos` over live sessions; `ss` = sessions touching it (folder · model only, rule 1).
 function strProjList(){
   const m = new Map(), seen = new Set();
@@ -255,7 +255,7 @@ function strProjList(){
   const out = [...m.values()], cnt = {};
   out.forEach(e => { e.name = strShort(e.p); cnt[e.name] = (cnt[e.name] || 0) + 1; });
   // Same last folder name in two projects — prefix the parent folder (parent/child).
-  out.forEach(e => { if(cnt[e.name] > 1) e.name = strShort(e.p.slice(0, e.p.lastIndexOf('/'))) + '/' + e.name; });
+  out.forEach(e => { if(cnt[e.name] > 1) e.name = e.p.split('/').slice(-2, -1)[0] + '/' + e.name; });
   return out.sort((a, b) => b.ss.length - a.ss.length || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 function strProjs(){ return strProjList().map(e => e.p); }

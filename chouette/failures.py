@@ -6,7 +6,7 @@ from chouette import boot_queue
 from chouette.bus import _load, _save_json
 from chouette.memo import BoundedMemo
 from chouette.transcript import _iso_ts
-from chouette.ident import _sid8
+from chouette.ident import _sid8, folder_name
 from chouette.gitinfo import DIFF_TIMEOUT, _git_run
 from chouette.steps import _open_or_tail, _work_scan
 from chouette.cards import _WRECK_BY_CWD, _WRECK_BY_SID, _card_add
@@ -360,7 +360,7 @@ def _wreck_snapshot():
             st = _dirty_map(f["cwd"], ttl=5).get(f["path"], "")
             if st:
                 snap.append({"cwd": f["cwd"], "path": f["path"], "st": st,
-                             "repo": os.path.basename(f["cwd"])})
+                             "repo": folder_name(f["cwd"])})
         _WSNAP[tid] = {"at": ev["at"], "known": True, "taken": int(now),
                        "frozen": (now - ev["at"]) > WRECK_FREEZE_S,
                        "dirty": len(snap), "nfile": len(files), "files": snap[:40]}
@@ -419,7 +419,7 @@ def wreckage(hours=FAIL_HOURS):
             if stt:
                 nd += 1
             out.append({"cwd": f["cwd"], "path": f["path"], "st": stt,
-                        "repo": os.path.basename(f["cwd"])})
+                        "repo": folder_name(f["cwd"])})
         if not out:
             continue
         out.sort(key=lambda x: (not x["st"], x["path"]))
