@@ -86,7 +86,8 @@ class Replay(object):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def _patches(self):
-        vals = {"MARK_DIR": self.marks, "CONFIG_PATH": os.path.join(self.tmp, "config.local.json"), "_now": lambda: self.t,
+        # DATA_DIR too: the strict check and the ledger derive plreq.json and eval/ from it at call time
+        vals = {"DATA_DIR": self.tmp, "MARK_DIR": self.marks, "CONFIG_PATH": os.path.join(self.tmp, "config.local.json"), "_now": lambda: self.t,
                 "CLAUDE_DIR": os.path.join(self.tmp, "user-claude"), "HOME_DIR": self.tmp,
                 "DIRS_DIR": os.path.join(self.tmp, "plbrief")}
         # ⚠create=True only for an older hook version loaded for a pre-fix check: on the current hook a renamed global

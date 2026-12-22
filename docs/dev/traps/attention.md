@@ -255,3 +255,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `<span class="atw stat-w is-X">attnWhy</span>` only, no leading glyph (the word carries the state; a shape glyph beside it only repeated it, so second lines need no gutter indent) (tokens from `02-status.css`; ⚠no separate `attnLbl` span — attnWhy already starts with the label, so it read twice): `x.resp` -> `need`, else `attnTone` err/warn/info -> `fail`/`warn`/`info`. Account = `acctChip(ss,'atac')` after the name (cc only, `acctLabel` is '' for other CLIs). Rows are hairline-separated, no box. Tests `test_attention_gutter_js.py`, `test_detemplate_msg_css.py`.
 - ⚠Markup only: never touch `attnRows`/`attnSplitN` for a restyle — the zero-missed tests (`test_attention.py`, `test_attention_response_r1_r3.py`, `test_demo_attention_kinds.py`) guard them.
 - ⚠The state mapping is inline in `attnRowHTML` and `acctChip` is called behind `typeof`: row harnesses load functions by name, so a new helper breaks every harness that does not list it.
+
+## A card raised in a subfolder never reached its session on Windows (`chouette/attention.py` `_under`)
+- Cause: the prefix test joined with a fixed `/`, while a session cwd there is `C:\a\b`; only the exact cwd matched.
+- ⇒ `os.sep`, like the other `_under` helpers. Test `test_attention.test_card_from_a_subfolder_with_the_native_separator`.
+- ⚠Not run on a Windows machine: the test swaps `os.sep`.

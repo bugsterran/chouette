@@ -1,4 +1,5 @@
 """«Attention» — rank sessions by how much they need the user right now."""
+import os
 import re
 import threading
 import time
@@ -57,7 +58,7 @@ def _card_ts(c):
 
 
 def _under(cwd, root):
-    return bool(cwd and root) and (cwd == root or cwd.startswith(root.rstrip("/") + "/"))
+    return bool(cwd and root) and (cwd == root or cwd.startswith(root.rstrip(os.sep) + os.sep))
 
 
 def _tf_tool(sig):

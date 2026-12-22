@@ -306,6 +306,13 @@ class TestCards(Base):
         out = self.run_att([sess("old", cwd="/w/p", age=500), sess("new", cwd="/w/p", age=20)], [c])
         self.assertEqual([r["sid"] for r in out], ["new"])
 
+    def test_card_from_a_subfolder_with_the_native_separator(self):
+        for sep, root in (("/", "/w/p"), ("\\", "C:\\w\\p")):
+            with mock.patch.object(att.os, "sep", sep):
+                at = lambda cwd: self.run_att([sess("a", cwd=root)], [{"kind": "fcut", "cwd": cwd, "at": iso(NOW - 60)}])
+                self.assertEqual([r["sid"] for r in at(root + sep + "sub")], ["a"], sep)
+                self.assertEqual(at(root + "2" + sep + "sub"), [], sep)
+
     def test_fwreck_card_goes_to_owner_session(self):
         rows = lambda: [sess("old", cwd="/w/p", age=500), sess("new", cwd="/w/p", age=20)]
         c = {"kind": "fwreck", "cwd": "/w/p", "sid": "old", "at": iso(NOW - 60)}

@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: a red check now works on a gate made of commands joined by `&&`; it used to be skipped every time, so «red check needed» never went away.
 - Attention: the «N low-priority» list starts folded on every load. Opening it once, or jumping to one of its sessions from the rail, used to keep it open for good.
 - Status bar: the 7d «Used» tokens no longer include what was spent before the current weekly window, which happened after the seat had been on usage billing.
+- Attention (Windows): a failure card raised in a subfolder of a session's folder now shows on that session.
 
 ## [0.28.0] - 2026-12-21
 
