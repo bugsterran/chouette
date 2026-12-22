@@ -12,6 +12,7 @@ import time
 from chouette import config, gitinfo
 
 EV_FILE = os.path.join(config.DATA_DIR, "evidence.jsonl")
+EV_KEEP = 200   # = scripts/evidence_rec.py EV_KEEP: a shorter file was never rotated
 EV_READ_MAX = 512 * 1024
 EV_LIMIT_MAX = 200
 EV_SCAN_MAX = 4000    # rows per scan(); the flow windows each run over all of them
@@ -114,7 +115,8 @@ def _line_ts(ln):
 
 def scan(proj):
     """(rows, floor): newest-first rows of realpath(proj) or its git root (≤ EV_SCAN_MAX), and the ts below which this read
-    saw nothing (0 = whole file read). ⚠A run older than `floor` is outside the read, not «no evidence»."""
+    saw nothing (0 = every row ever written was read). ⚠A run older than `floor` is outside the read, not «no evidence».
+    ⚠The writers drop old rows (over EV_CAP lines keep the last EV_KEEP), so a file that long may start late even when read whole."""
     if not isinstance(proj, str) or not proj:
         return [], 0.0
     repo = os.path.realpath(proj)
@@ -132,7 +134,7 @@ def scan(proj):
             continue   # junk / half-written line
         if r:
             out.append(r)
-    floor = next((t for t in (_line_ts(ln) for ln in lines) if t), 0.0) if cut else 0.0
+    floor = next((t for t in (_line_ts(ln) for ln in lines) if t), 0.0) if cut or sum(1 for ln in lines if ln) >= EV_KEEP else 0.0
     return out, floor
 
 

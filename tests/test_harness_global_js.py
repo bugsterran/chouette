@@ -1,6 +1,7 @@
 """Harness viewer-wide section (47b hnGlobal): runtime (47d) and guard self-check (47f) render outside the per-project .hnrep box."""
 import json
 import os
+import re
 import subprocess
 import unittest
 
@@ -14,7 +15,8 @@ _RT = {"state": "unknown", "at": 1789990000, "report": "sec.md", "cmd": "scripts
        "items": [{"rt": "nodejs", "path": "/opt/homebrew/bin/node", "cur": "20.1.0", "cycle": "20", "level": "fail", "fix": "brew-node",
                   "patch": {"level": "fail", "target": "20.18.1"}, "newest": {"level": "info", "target": "24.2.0", "behind_n": 2}}]}
 _SC = {"state": "ok", "ts": 1790000000, "head": "abcdef0123456789", "stale": False, "cmd": "python3 scripts/harness_selfcheck.py",
-       "cases": [{"name": "keep-held", "guard": "keep", "situation": "s", "expect": "held", "actual": "held", "pass": True, "pair": "keep-held", "codes": []}]}
+       "cases": [{"name": "keep-held", "guard": "keep", "situation": "s", "expect": "held", "actual": "held", "pass": True, "pair": "keep-held", "codes": []},
+                 {"name": "guard-jump", "guard": "guard", "situation": "s", "expect": "blocked", "actual": "blocked", "pass": True, "pair": "guard-jump", "codes": ["jump"]}]}
 
 
 def _html(lang, cost=False):
@@ -51,10 +53,17 @@ class HarnessGlobal(unittest.TestCase):
         gl = h.split("<section class=hngl ", 1)[1].split("</section>", 1)[0]
         self.assertIn("<div class=hnskreal>", rep)
         self.assertIn("Seen in real runs of this project", rep)
-        self.assertIn("held 3 · reverted 1", rep)
+        self.assertIn("Stage jump: Blocked 2", rep)
+        self.assertNotIn("held 3", rep)   # the «Held» tile already says it
         for k in ("hnske", "hnskreal", "Seen in real runs"):
             self.assertNotIn(k, gl)   # the viewer-wide section keeps only the self-check result
-        self.assertIn("PASS 1/1", gl)
+        self.assertIn("PASS 2/2", gl)
+
+    def test_caught_number_has_one_label(self):
+        rep = _html("en", cost=True).split("<div class=hnrep>", 1)[1].split("class=hnvdl>", 1)[0]
+        txt = re.sub(r"<[^>]*>", "\n", rep)
+        self.assertEqual(txt.count("Caught"), 1)
+        self.assertEqual(re.findall(r"(?m)^ *5$", txt), ["5"])   # report.counts.caught, printed once (the tile)
 
     def test_hook_overhead_marked_all_projects(self):
         en = _html("en", cost=True)

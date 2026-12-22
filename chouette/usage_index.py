@@ -52,20 +52,25 @@ UIDX_WIN = 2048
 #   is the standard rate; cache read is input×0.1 except fable-5-1/mythos-5-1 (0.025x), opus-5-5 and sonnet-5-5 (0.05x).
 #   ★haiku-5-5 · sonnet-5-5: official pricing page, fetched 2026-10-12. Haiku 5.5 is tiered per request:
 #     prompt (input + cache write + cache read) <=100k = $0.10/$0.50 · >100k = $0.50/$2.50 on the whole request.
+#   ★opus-5-6 · sonnet-5-6 · fable-5-2: official pricing page, read 2026-12-22 — $4/$20 read $0.20 · $2/$10 read $0.10 ·
+#     $8/$40 read $0.20; cache writes 5-min x1.25, 1-hour x2; no long-context tier.
 #   ⇒ The tier is decided per request at scan time and stored as a separate key `<model>|long` (USAGE_TIER).
 #   ★Cache writes: 5-min TTL = input x1.25, 1-hour TTL = input x2 (same page). The 1h share
 #     (`usage.cache_creation.ephemeral_1h_input_tokens`) is stored under `<key>|1h` as [0, 0, cc1h, 0].
 #   ⚠Suffixed keys hold disjoint tokens — never add one into its base key; show names via `_model_disp`.
 #   claude-haiku-5 has no row on that page — left unknown on purpose.
 USAGE_PRICE = {
+    "claude-opus-5-6": (4.0, 20.0, 0.20),
     "claude-opus-5-5": (4.0, 20.0, 0.20),
     "claude-opus-5": (5.0, 25.0),
     "claude-opus-4-8": (5.0, 25.0),
     "claude-opus-4-7": (5.0, 25.0),
+    "claude-fable-5-2": (8.0, 40.0, 0.20),
     "claude-fable-5-1": (10.0, 50.0, 0.25),
     "claude-mythos-5-1": (10.0, 50.0, 0.25),
     "claude-fable-5": (10.0, 50.0),
     "claude-mythos-5": (10.0, 50.0),
+    "claude-sonnet-5-6": (2.0, 10.0, 0.10),
     "claude-sonnet-5-5": (2.0, 10.0, 0.10),
     "claude-sonnet-5": (2.0, 10.0),
     "claude-sonnet-4-6": (3.0, 15.0),

@@ -148,7 +148,7 @@ function plAgDesc(name){
   return (a && a.desc) || '';
 }
 // Model family of an id or alias ('' = unknown: no family, no comparison).
-function plMFam(x){ const m = /opus|sonnet|haiku/.exec(String(x || '').toLowerCase()); return m ? m[0] : ''; }
+function plMFam(x){ const m = /opus|sonnet|haiku|fable|mythos/.exec(String(x || '').toLowerCase()); return m ? m[0] : ''; }
 // ≠ mark when a stage agent ran on another family than expected (L.xm from 48b plPrLt, ag[].m from pl_runs); display only.
 // ⚠Unknown is not a mismatch: no xm (past row), inherit/'' or no family, and agents without m show nothing.
 // ⚠A retry may change the model with [pl-model:]: the default view compares only the current pass's agents (started from

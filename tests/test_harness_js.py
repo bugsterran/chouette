@@ -242,7 +242,8 @@ class Harness(unittest.TestCase):
         base = {"cmd": "a.py", "nsrc": "otel", "nfrom": "2026-12-01", "n": 7}
         rows = [base, dict(base, over=True), dict(base, over=False, tdef=0, bg=False, qwhy=""), dict(base, tdef=600, bg=True), dict(base, tdef=600, timeout=5)]
         h = _js("LANG = 'en'; console.log(JSON.stringify(%s.map(x => hnChip(x))))" % json.dumps(rows))
-        self.assertIn('title="Firings this matcher fits, all projects, since 2026-12-01 (Claude Code telemetry)">7×', h[0])
+        self.assertIn('title="Firings this matcher fits, all projects, since 2026-12-01 (Claude Code telemetry)'
+                      ' · A hook added later also counts firings from before it was added.">7×', h[0])
         self.assertIn("some may be counted twice\">≤ 7×", h[1])
         self.assertEqual(h[2], h[0])
         self.assertIn("* · 600s (default) · runs in background</span>", h[3])
@@ -252,8 +253,52 @@ class Harness(unittest.TestCase):
             self.assertIn(t, x)
             self.assertIn(">?</i>", x)
         s = _js("LANG = 'en'; console.log(JSON.stringify(hnSum([{ev: 'Stop', hooks: %s}])))" % json.dumps([dict(base, over=True), dict(base, n=2)]))
-        self.assertIn(">≤ 9 runs<", s)
+        self.assertNotIn("9", s)   # one firing runs many hooks: a sum of runs counts nothing
+        self.assertNotIn(" runs<", s)
         self.assertIn("most runs: a.py Stop ≤ 7×", s)
+
+    def test_count_outside_telemetry_is_a_floor(self):
+        rows = [{"cmd": "a.py", "nsrc": "", "n": 5}, {"cmd": "a.py", "nsrc": "otel", "nfrom": "2026-12-01", "n": 5}, {"cmd": "a.py", "nsrc": "", "n": None, "quiet": 1}]
+        rec, otel, none = _js("LANG = 'en'; console.log(JSON.stringify(%s.map(x => hnChip(x))))" % json.dumps(rows))
+        self.assertIn('title="Only runs that left a record">≥ 5×</i>', rec)
+        self.assertIn('>5×</i>', otel)
+        self.assertNotIn("left a record", otel)
+        self.assertIn(">?</i>", none)
+        self.assertNotIn("≥", none)
+
+    def test_shared_time_is_said_on_the_row(self):
+        base = {"cmd": "a.py", "nsrc": "otel", "n": 60}
+        c = {"runs": 60, "avg": 4200, "blk": 0, "out": 1, "k": 1}
+        x, plain = _js("LANG = 'en'; console.log(JSON.stringify(%s.map(x => hnChip(x))))" % json.dumps([dict(base, cost=dict(c, x=1)), dict(base, cost=c)]))
+        self.assertIn('title="avg 4200 ms per firing over 60 firings, all projects">time shared with other projects&#39; hooks<', x)
+        self.assertNotIn("time shared", plain)
+
+    def test_count_headers_name_all_projects(self):
+        some = {"ok": True, "events": [{"ev": "Stop", "hooks": [{"cmd": "c.sh", "n": 3}]}], "rules": [], "agents": [{"name": "a", "n": 0}],
+                "mcps": [{"name": "m", "n": 1}], "skills": [{"name": "s", "n": 2}]}
+        none = {"ok": True, "events": [{"ev": "Stop", "hooks": [{"cmd": "c.sh", "n": None}]}], "rules": [], "agents": [{"name": "a", "n": None}],
+                "mcps": [{"name": "m", "n": None}], "skills": []}
+        a, b = _js("LANG = 'en'; HN.at[hnKey('/w/a')] = NOW; const f = d => { HN.data[hnKey('/w/a')] = d; return hnCfgHtml(PLS.proj); };"
+                   " console.log(JSON.stringify([f(%s), f(%s)]))" % (json.dumps(some), json.dumps(none)))
+        for t in ("Hook flow", "Agents ↔ pipelines", "MCP servers", "Skills"):
+            self.assertRegex(a, r"flex-wrap:wrap\"><b>%s</b> <i>[^<]*counts = all projects, last 30 days</i>" % t)
+        self.assertIn("<i>effects are estimates</i>", b)   # platform without run records: no window claimed
+        self.assertNotIn("counts =", b)
+
+    def test_unchecked_incident_label(self):
+        h = _js("LANG = 'en'; console.log(JSON.stringify(hnInc({state: 'unchecked', fail: {}, pass: {}})))")
+        self.assertIn('stat-w is-idle" title="No commit was found for this PASS, or git did not answer.">Not verified (no commit found)</b>', h)
+        self.assertNotIn("hntrs-ok", h)
+        self.assertNotIn("is-ok", h)
+        self.assertNotIn("uncommitted", h)
+
+    def test_person_tile_needs_a_pipeline(self):
+        f = lambda p: _js("console.log(JSON.stringify(hnReport(%s)))" % json.dumps({"report": dict(self._REPORT, **p)}))
+        for p in ({}, {"person": {"pipes": [], "runs": 0}}):
+            self.assertNotIn("hnrepn-person", f(p))   # no bug-fix pipeline declared: not measured, not 0
+        self.assertRegex(f({"person": {"pipes": ["bugfix"], "runs": 0}}), r'hnrepn-person"[^>]*><span>[^<]*</span> <b>0</b>')
+        stale = _js("HN.tile = 'person'; console.log(JSON.stringify(hnReport(%s)))" % json.dumps({"report": self._REPORT}))
+        self.assertIn("data-hncpc=fast", stale)   # a filter whose tile is gone hides nothing
 
     def test_verdict_text_keys(self):
         """def · chars · agent kind: each present, missing and false."""
@@ -296,12 +341,12 @@ class Harness(unittest.TestCase):
         self.assertEqual(cols[("Notification",)], [])
         self.assertIn("BeforeTool · ", r["html"])   # native name shown on a lane chip
         self.assertIn('<i class="hncr"></i>', r["html"])   # n null = blank
-        self.assertIn('<i class="hncr" title="출력을 남긴 실행만 집계">—</i>', r["html"])   # n 0 = dash
+        self.assertIn('<i class="hncr" title="기록을 남긴 실행만 집계">—</i>', r["html"])   # n 0 = dash
 
     def test_group_count_marked(self):
         r = _js("console.log(JSON.stringify([hnChip({cmd: 'a.py', n: null, quiet: 1}), hnChip({cmd: 'b.py', n: 4, last: 3}), hnChip({cmd: 'c.py', n: null})]))")
         self.assertIn('<i class="hncr hncrg" title="출력 없는 실행은 기록되지 않아 횟수를 알 수 없음">?</i>', r[0])
-        self.assertIn('title="출력을 남긴 실행만 집계 · T3">4회', r[1])
+        self.assertIn('title="기록을 남긴 실행만 집계 · T3">≥ 4회', r[1])
         self.assertIn('<i class="hncr"></i>', r[2])   # other platforms: no records, no tooltip
 
     def test_fold_long_lists(self):
@@ -345,8 +390,9 @@ class Harness(unittest.TestCase):
         ev = [{"ev": "PreToolUse", "hooks": [{"cmd": "python3 /h/guard.py", "n": 5, "eff": "block"}, {"cmd": "b.sh", "n": None, "eff": "inject"}]},
               {"ev": "Stop", "hooks": [{"cmd": "c.sh", "n": 3, "eff": "inject"}, {"cmd": "<q>.sh", "quiet": True, "eff": "log"}]}]
         h = _js("console.log(JSON.stringify(hnSum(%s)))" % json.dumps(ev))
-        for t in ("훅 4개", "8회", "기록 없음 2", "차단 가능 1", "가장 많이 실행된 훅: guard.py PreToolUse 5회", "출력을 남긴 실행만 집계", "b class=warn"):
+        for t in ("훅 4개", "기록 없음 2", "차단 가능 1", "가장 많이 실행된 훅: guard.py PreToolUse ≥ 5회", "b class=warn"):
             self.assertIn(t, h)
+        self.assertNotIn("8", h)   # no sum of runs
         ev[0]["hooks"][0]["eff"] = "log"
         self.assertNotIn("warn", _js("console.log(JSON.stringify(hnSum(%s)))" % json.dumps(ev)))
 
@@ -459,8 +505,8 @@ class Harness(unittest.TestCase):
     def test_r1_tiles_equal_counts(self):
         h = self._rep()
         tiles = h.split("class=hnrept>", 1)[1].split("class=hnrepg", 1)[0]
-        # R2: four tiles; «Broke again» = again + reverted, no Reverted tile. R4 (de-template): one sentence «label n», red only on a non-zero «Broke again»
-        self.assertEqual(re.findall(_TILE, tiles), [("caught", "", "5"), ("held", "", "3"), ("again", ' class="stat-w is-fail"', "3"), ("person", "", "0")])
+        # R2: «Broke again» = again + reverted, no Reverted tile. R4 (de-template): one sentence «label n», red only on a non-zero «Broke again»
+        self.assertEqual(re.findall(_TILE, tiles), [("caught", "", "5"), ("held", "", "3"), ("again", ' class="stat-w is-fail"', "3")])   # no bug-fix pipeline: no person tile
         self.assertIn("5건 중 4건 확인 · 1건은 브랜치 이력에서 빠짐", tiles)   # checked != caught said out loud; gone folds into the note
         self.assertRegex(tiles, 'data-hntile=again aria-pressed=false title="이후 다시 실패했거나 고친 커밋이 되돌려짐\n게이트 실행 [0-9: -]+ 이후\n누르면 이 카드만 보입니다"')
         self.assertIn("<span class=hntip aria-hidden=true>?</span>", tiles)   # tip moved to the button title
@@ -534,7 +580,7 @@ class Harness(unittest.TestCase):
         return h.split("class=hnrepc>", 1)[1]
 
     def test_tiles_are_toggle_buttons(self):
-        rep = dict(self._INC, person={"runs": 1, "cards": [{"name": "p"}]})
+        rep = dict(self._INC, person={"pipes": ["p"], "runs": 1, "cards": [{"name": "p"}]})
         stub = "function hnPerson(R, cp){ return (R.p.cards || []).map(() => '<div class=\"hnrun hnperson\" data-hncpc=person></div>').join(''); }"
         r = _js_doc(stub + " const D = %s; const h0 = hnReport(D);" % json.dumps({"report": rep, "guards": {"runs": 0}})
                     + self._click("hntile", "again") + " const a = [HN.tile, PAINTS, URLS.slice(), hnReport(D)];"
@@ -580,7 +626,7 @@ class Harness(unittest.TestCase):
     def test_tile_and_strip_exclusive(self):
         t, c = (lambda k: self._click("hntile", k)), (lambda k: self._click("hncp", k))
         r = _js_doc("const D = %s; const S = []; const snap = () => S.push({t: HN.tile, cp: HN.cp, h: hnReport(D)}); snap();"
-                    % json.dumps({"report": self._INC, "guards": {"runs": 0}})
+                    % json.dumps({"report": dict(self._INC, person={"pipes": ["p"]}), "guards": {"runs": 0}})
                     + t("again") + t("again") + " snap();" + t("again") + c("full") + " snap();" + t("held") + " snap();"
                     + t("person") + " snap(); console.log(JSON.stringify(S))")
         self.assertEqual([(s["t"], s["cp"]) for s in r], [("", ""), ("", ""), ("", "full"), ("held", ""), ("person", "")])
@@ -610,7 +656,7 @@ class Harness(unittest.TestCase):
     def test_empty_state(self):
         for d in ("{}", "{report: null, guards: 'x'}", "{report: {counts: {}, incidents: [], checkpoints: {}}, guards: {runs: 0}}"):
             h = _js("console.log(JSON.stringify(hnReport(%s)))" % d)
-            self.assertEqual(re.findall(r"<b>(\d+)</b>", h.split("class=hnrepg", 1)[0]), ["0", "0", "0", "0"])
+            self.assertEqual(re.findall(r"<b>(\d+)</b>", h.split("class=hnrepg", 1)[0]), ["0", "0", "0"])   # caught · held · broke again
             self.assertIn("아직 게이트 기록이 없습니다 — scripts/check.sh 를 실행하면 쌓입니다", h)
             self.assertEqual(h.count("실행 0"), 3)
             self.assertNotIn("data-hncp=other", h)
@@ -723,8 +769,8 @@ class Harness(unittest.TestCase):
         self.assertIn('<details class="hnmore hnread" data-hnmore=read><summary><div class=brh2><b>읽는 법</b>', ko)   # closed by default
         self.assertIn("data-hnmore=read open>", ko2)   # HN.fold keeps the choice across repaints
         rd = ko.split("data-hnmore=read>", 1)[1].split("</details>", 1)[0]
-        self.assertEqual(rd.count("<li>"), 6)
-        for t in ("잡아냄 (빨강→초록)", "유지됨", "다시 깨짐", "버그 수정 실행", "지키는 곳", "사건 카드", "출고 전에 결함을 찾아 고친 것"):
+        self.assertEqual(rd.count("<li>"), 7)
+        for t in ("잡아냄 (빨강→초록)", "유지됨", "다시 깨짐", "버그 수정 실행", "확인 안 됨 (커밋을 찾지 못함)", "지키는 곳", "사건 카드", "출고 전에 결함을 찾아 고친 것"):
             self.assertIn(t, rd)
         self.assertFalse(re.search(r"[A-Za-z]{4,}", re.sub(r"<[^>]*>|check --(fast|full)", "", rd)), rd)   # every line translated
         e = en.split("data-hnmore=read>", 1)[1].split("</details>", 1)[0]

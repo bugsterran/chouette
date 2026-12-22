@@ -26,3 +26,9 @@ Object.assign(I18N.ko, {
 Object.assign(I18N.ko, {
   'Day': '일간', 'Week': '주간', 'Month': '월간', 'No data': '데이터 없음',
 });
+// Korean for the quota modal's unknown-account line (60 buildQwho), the commit price repair warning (commit_link), the Tokens tab unpriced-model note (46 tkRange) and the subagent cost table's span (46 tkAgentCost).
+Object.assign(I18N.ko, {
+  'Could not add the missing cost to some commits ({err})': '일부 커밋에 빠진 비용을 더하지 못함 ({err})',
+  'Account unknown (sessions without an account record): {n}': '계정을 알 수 없음(계정 기록이 없는 세션): {n}',
+  '+{n} tokens without a price': '단가 없는 토큰 +{n}', 'Total since {d}': '{d}부터 합계', 'biggest cost first': '비용 큰 순',
+});

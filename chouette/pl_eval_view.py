@@ -198,9 +198,11 @@ def redcheck_cmd(proj, name, title, code_dir=None, nt=None):
 
 
 def review_titles(stages):
-    """Titles of review/test stages (same rule as suggestion (d)); pl_outcome counts loop-backs leaving them."""
+    """Titles of review/test stages that can send a run back (`onFail`); pl_outcome counts loop-backs leaving them.
+    ⚠Without `onFail` a loop-back is impossible: such a pipeline read «0% of runs» and healthy, it is unknown."""
     cat = _catalog()
-    return [s["title"] for s in stages if isinstance(s, dict) and isinstance(s.get("title"), str) and _is_review(s, cat)]
+    return [s["title"] for s in stages if isinstance(s, dict) and isinstance(s.get("title"), str) and s.get("onFail")
+            and _is_review(s, cat)]
 
 
 def fix_pipes(proj):

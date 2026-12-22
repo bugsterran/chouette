@@ -13,12 +13,22 @@ function plNowLive(ss){
 // Stored '1' folded / '0' open wins; unset = folded under 1000px (★the list squeezed to 163px at 900).
 function plNowFolded(){ const v = lsGet('chouette.plnowc', ''); return v ? v === '1' : typeof innerWidth === 'number' && innerWidth < 1000; }
 // Run summary where the timeline cell shows its stepper (74b tlPlStrip): open run «● Working · stage» (pulse) / «● Needs you · stage» (amber, same label as the rail dot) /
-// «● Idle · stage»; ended «✓ name done»; no run = sessPlChip's «No pipeline» / «Undeclared» (unboxed by CSS).
+// «● Idle · stage»; ended = plNowEnd (only a proven finish reads «✓ name done»); no run = sessPlChip's «No pipeline» / «Undeclared» (unboxed by CSS).
+// Newest ended run r of row x -> [css key, shown text, plain text]. ⚠A server `end` alone is no pass: an idle or closed run at stage 3 of 5
+//   carries one too, so «done» needs 48n visitVerdict; a definition not loaded yet reads the neutral «Ended».
+function plNowEnd(x, r){
+  if(r.rest === true) return ['idle', r.name + ' · ' + T('Resting'), T('Resting')];
+  const proj = r.proj || x.cwd || '';
+  if(typeof visitDefsLoad === 'function') visitDefsLoad(proj);
+  const v = typeof visitVerdict === 'function' ? visitVerdict(r.stages, +r.end || 0, +r.stop || 0, visitDefs(proj, r.name), r.cur) : '';
+  if(v === 'pass') return ['done', '✓ ' + r.name + ' ' + T('done'), T('done')];
+  return v === 'fail' ? ['fail', '✕ ' + r.name + ' · ' + T('Failed', 'stage'), T('Failed', 'stage')] : ['end', r.name + ' · ' + T('Ended'), T('Ended')];
+}
 function plNowRun(x, k){
   const runs = (x.plrun || []).filter(r => r && r.name), r = runs.find(q => !q.end);
   if(r) return '<span class="plnlrun plnlrun-' + k + '" title="' + esc(T('Pipeline run') + ': ' + r.name + (r.cur ? ' · ' + plgShow(r.cur) : '')) + '"><i class="plnld plnld-' + k + (k === 'work' ? ' plnlpulse' : '') + '"></i>'
     + esc(T(PLNOW_ST[k]) + ' · ' + (r.cur ? plgShow(r.cur) : r.name)) + '</span>';   // display name, as the canvas
-  if(runs.length) return '<span class="plnlrun plnlrun-done" title="' + esc(T('Pipeline run') + ': ' + runs[0].name + ' · ' + T('done')) + '">' + esc('✓ ' + runs[0].name + ' ' + T('done')) + '</span>';
+  if(runs.length){ const e = plNowEnd(x, runs[0]); return '<span class="plnlrun plnlrun-' + e[0] + '" title="' + esc(T('Pipeline run') + ': ' + runs[0].name + ' · ' + e[2] + (e[0] === 'idle' ? '\n' + T('No activity for over 6 h — its next stage continues this run') : '')) + '">' + esc(e[1]) + '</span>'; }
   return sessPlChip(x);
 }
 // Subagent tree under a card = the Timeline's agent name cell (74b tlAgNmB): connector · logo · description · type · running dot.
@@ -85,7 +95,7 @@ const PLNOW_ST = { work: 'Working', need: 'Needs you', idle: 'Idle' };
 function plNowRunTxt(x){
   const runs = (x.plrun || []).filter(r => r && r.name), r = runs.find(q => !q.end), n = x.plNone;
   if(r) return r.cur ? plgShow(r.cur) : r.name;
-  if(runs.length) return runs[0].name + ' ' + T('done');
+  if(runs.length) return runs[0].name + ' ' + plNowEnd(x, runs[0])[2];
   if(n && n.cat) return T('No pipeline') + ' · ' + n.cat;
   return n && n.u ? T('Undeclared') : '';
 }

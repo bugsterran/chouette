@@ -545,3 +545,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠A new label made from a project path goes through one of these, never a bare basename.
 - ⚠`codex:`/`pi:` keys and `default` are not aliases: they name one CLI's mailbox. `wt.name` stays the folder: a linked worktree is told apart by it.
 - ⚠Never use the name as a key: it changes when the session logs in under another id. Compare paths.
+
+## A session with a live background job showed Idle (`bgtasks_parse._FG_MOVED_RE`)
+- Cause: a foreground Bash is also moved with «Command was moved to the background (ID: …)» (long run, or a message arrived); only the timeout form opened a row. ★Counted 2026-12-22 over 7 days: 297 of it against 30 of the timeout form.
+- ⇒ Both forms match; the completion notice closes the row. Test `tests/test_bg_completion.py` `MovedToBackground`.
+- ⚠Keep the start anchor: a grep of a transcript prints the same words and must not open a row.
+- ⚠Lines already read are not read again: a job moved before the viewer restarted with this fix gets no row.
+
+## A finished run stayed under Overview «Open runs» (`ovRunOpen` · `ovRunOver`, 49)
+- Cause: the hook stamps `end` late or never, and open meant «no end».
+- ⇒ Also finished: last stage of the definition done or skip, nothing `run` or `hold`, no `back`/`fail` later than it. Order and age use `end`, else `t1`; `past` runs are listed too. Test `tests/test_overview_js.py` `test_finished_run_without_end_leaves_open_list`.
+- ⚠No definition loaded = open. A last stage with `guess` and no `end` reads «—», never PASS: the server inferred it.

@@ -10,6 +10,8 @@ function tkProjIdx(rows, ref){
   let nx = ref.length;
   return rows.map(r => at.has(r.name) ? at.get(r.name) : nx++);
 }
+// Cost cell: «—» when every token in it belongs to models without a price (`unp`, burn_usage); a priced 0 stays $0.
+function tkCost(x){ return !x.cost && x.tok > 0 && x.unp > 0 ? '—' : fmtMoney(x.cost || 0); }
 function paintToken(){
   if(mainView !== 'token') return;
   const box = document.getElementById('feed');
@@ -39,7 +41,7 @@ function paintToken(){
       + '<td class=brv>'+r.req+'</td>'
       + '<td class=brv>'+fmtTok(r.med)+'</td>'
       + '<td class=brv>'+fmtTok(r.per)+T('/min')+'</td>'
-      + '<td class=brv>'+(lim ? fmtPct(pct(r.ctx)) : '—')+'</td></tr>';
+      + '<td class=brv>'+(lim && r.pctx > 0 ? fmtPct(pct(r.pctx)) : '—')+'</td></tr>';   // ⚠pctx = the primary's share; `lim` is its limit only
   }).join('');
   const subs = (b.subs || []).map(x =>
     '<tr><td class=brn>'+(x.run?'<b class=brdot></b>':'<b class="brdot off"></b>')
@@ -66,7 +68,7 @@ function paintToken(){
     + rng
     + '<div class=brh><b>'+esc(T('Token burn report'))+'</b><i>'+TV({msg: 'Last {n} min · counted {m}s ago · every 30s', vars: {n: b.min, m: ago}})+'</i></div>'
     + '<div class=brsum>'+esc(T('Total'))+' <b>'+fmtTok(b.tot)+'</b>'
-      + (lim ? TV({msg: ' · <b>{n}</b> of the 5h limit', vars: {n: fmtPct(pct(b.tot))}}) : '')
+      + (lim && b.pctx > 0 ? TV({msg: ' · <b>{n}</b> of the 5h limit', vars: {n: fmtPct(pct(b.pctx))}}) : '')
       + TV({msg: ' · {n}/min · {m} requests', vars: {n: fmtTok(Math.round(b.tot/Math.max(1,b.min))), m: (b.rows||[]).reduce((a,r)=>a+r.req,0)}})+'</div>'
     + (rows ? '<table class=brt><thead><tr><th>'+esc(T('Project'))+'</th><th>'+esc(T('Context'))+'</th><th></th><th>'+esc(T('Requests'))+'</th>'
       + '<th>'+esc(T('Per request'))+'</th><th>'+esc(T('Per minute'))+'</th><th>'+esc(T('Of limit'))+'</th></tr></thead><tbody>'+rows+'</tbody></table>' : tkNone())
@@ -85,7 +87,7 @@ function paintToken(){
 }
 // ★**Agent cost table** (2026-09-21) — there was no other place answering "which agent spent how much".
 // The "running subagents" above only says how many requests right now.
-// ⚠Lifetime totals — independent of the period buttons. Hence a "last" column (it exposes idle agents
+// ⚠Totals of every transcript still on disk (`since`) — independent of the period buttons. Hence a "last" column (it exposes idle agents
 // still sitting at the top). Type is `agentType` from `agent-*.meta.json`;
 // rows without that sidecar group under `?` — not filled by guessing.
 function tkAgentCost(d){
@@ -95,7 +97,8 @@ function tkAgentCost(d){
   if(ac && ac.at && (ac.rows||[]).length){
     const amx = Math.max(1, ...ac.rows.map(r => r.cost));
     const shr = ac.all ? (ac.sub / ac.all * 100) : 0;
-    agch = '<div class=brh2>'+esc(T('Subagent cost table'))+' <i>'+esc(T('All-time total · biggest cost first'))+' · '
+    agch = '<div class=brh2>'+esc(T('Subagent cost table'))+' <i>'+esc(ac.since ? TV({msg: 'Total since {d}', vars: {d: new Date(ac.since*1000).toLocaleDateString(LOC())}}) : T('Total'))
+        +' · '+esc(T('biggest cost first'))+' · '
         + Math.round(ac.ms)+'ms '+esc(T('to aggregate · every 2 min'))+'</i></div>'
       + '<div class=brsum>'+esc(T('Subagents'))+' <b>'+fmtMoney(ac.sub)+'</b> · '+fmtTok(ac.subtok)
         + TV({msg: ' · {n} calls · {m} types — <b>{x}</b> of {k} total', vars: {n: ac.n.toLocaleString(), m: ac.types, k: fmtMoney(ac.all), x: fmtPct(shr)}})+'</div>'
@@ -135,7 +138,8 @@ function tkRange(){
     const lnh = tkTrend(dl, td, add), dth = tkDailyTable(dl, tkTot(dl, td, add), td), mixh = tkMix(WKR.mix || {}), moh = tkModels();
     rng = '<div class=brsum title="'+esc(T(SCOPE_PC_TIP))+'">'+esc(T(WKR_DESC[WKRANGE]))+' '+esc(T('Total'))
         // Scope in words: Claude only, and no live share since the last count (the platform table adds it).
-        + ' <small>('+esc(T('this PC · all projects'))+(pk ? ' · '+esc(pk) : '')+' · Claude · '+esc(T('excl. live share'))+')</small> <b>'+fmtTok(tt)+'</b> · '+fmtMoney(cc)
+        + ' <small>('+esc(T('this PC · all projects'))+(pk ? ' · '+esc(pk) : '')+' · Claude · '+esc(T('excl. live share'))+')</small> <b>'+fmtTok(tt)+'</b> · '+tkCost({cost: cc, tok: tt, unp: WKR.unp})
+        + (WKR.unp > 0 ? ' · '+esc(TV({msg: '+{n} tokens without a price', vars: {n: fmtTok(WKR.unp)}})) : '')
         + TV({msg: ' · {n} projects · ', vars: {n: rr.length}})+esc(T('Daily average'))+' '+fmtTok(Math.round(tt/Math.max(1,WKR.days||1)))+'</div>'
       + lnh + dth
       // Mix + models | projects side by side when #feed is wide (`.split2`, container query in 50-layout-feed.css).
@@ -143,7 +147,7 @@ function tkRange(){
       + (!rr.length ? tkNone() : '<table class=brt><thead><tr><th>'+esc(T('Project'))+'</th><th>'+esc(T('Tokens'))+'</th><th></th><th>'+esc(T('Cost'))+'</th><th>'+esc(T('Share'))+'</th></tr></thead><tbody>'
       + rr.map((x,i) => '<tr><td class=brn><span style="color:'+wkc(i)+'">■</span> '+esc(TN(x.name))+'</td>'
           + '<td class=brv>'+fmtTok(x.tok)+'</td><td class=brg>'+bar(x.tok, rmx, wkc(i))+'</td>'
-          + '<td class=brv>'+fmtMoney(x.cost||0)+'</td>'
+          + '<td class=brv>'+tkCost(x)+'</td>'
           + '<td class=brv>'+(tt ? fmtPct(x.tok/tt*100) : '—')+'</td></tr>').join('')
       + '</tbody></table>') + '</div></div>';
   }
@@ -162,7 +166,7 @@ function tkDailyTable(dl, tot, td){
     const wd = T(WKDN_EN[new Date(x.d + 'T12:00:00').getDay()]);
     return '<tr' + (isT ? ' class=today' : '') + '><td class=brn>' + esc(x.d.slice(5).replace('-', '/')) + ' <s>' + esc(wd) + '</s></td>'
       + '<td class=brv>' + fmtTok(tot[i], {zero: 1}) + '</td>'
-      + '<td class=brv' + (isT ? ' title="' + esc(T('Cost excludes the live share since the last count')) + '"' : '') + '>' + fmtMoney(x.cost || 0) + '</td>'
+      + '<td class=brv' + (isT ? ' title="' + esc(T('Cost excludes the live share since the last count')) + '"' : '') + '>' + tkCost(x) + '</td>'
       + '<td class=tkdtp>' + (top.length ? top.map(p => esc(TN(p.name)) + ' <s>' + fmtTok(p.tok) + '</s>').join(' · ') : '–') + '</td></tr>';
   };
   return '<div class=brh2>' + esc(T('Daily')) + '</div><div class=tkdtw><table class="brt tkdt"><thead><tr><th>' + esc(T('Date')) + '</th><th class=brv>' + esc(T('Tokens'))
@@ -311,7 +315,7 @@ function tkPlat(d){
   // `cell` = cost cell inner HTML incl. its tag attrs; Claude is exact, others are «≈» estimates.
   const row = (p, tok, cell, sub, n) => '<tr><td class=brn>' + aiLogo(p) + ' ' + esc(platName(p)) + '</td>'
     + '<td class=brv>' + fmtTok(tok) + '</td>' + cell + '<td class=brd>' + sub + '</td><td class=brv>' + n + '</td></tr>';
-  const rows = (t ? row('cc', t.tok + (d.liveAdd || 0), '<td class=brv>' + fmtMoney(t.cost || 0) + '</td>',
+  const rows = (t ? row('cc', t.tok + (d.liveAdd || 0), '<td class=brv>' + tkCost(t) + '</td>',
                         esc(T('this PC · incl. subagents')) + ' · ' + esc(T('Counts toward the 5h/7d limits')), nc) : '')
     + ks.map(k => { const e = ex[k], q = k === 'cp' ? extQuotaStr(e.quota) : '';
         const rd = k === 'cp' ? (q ? esc(T('Quota') + ' ' + q) : '') : extRateDetail(e.rate, k);
@@ -332,7 +336,7 @@ function tkModels(){
       moh = '<table class=brt><thead><tr><th>'+esc(T('Model'))+'</th><th>'+esc(T('Tokens'))+'</th><th>'+esc(T('Cost'))+'</th><th>'+esc(T('Share'))+'</th></tr></thead><tbody>'
         + mo.map((x,i) => '<tr><td class=brn><span style="color:'+wkc(i)+'">■</span> '
             + esc(TN(x.name))+'</td><td class=brv>'+fmtTok(x.tok)+'</td>'
-            + '<td class=brv>'+fmtMoney(x.cost)+'</td>'
+            + '<td class=brv>'+tkCost(x)+'</td>'
             + '<td class=brv>'+(mot ? fmtPct(x.tok/mot*100) : '—')+'</td></tr>').join('')
         + '</tbody></table>';
     }

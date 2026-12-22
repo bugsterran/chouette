@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._load import chouette
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -277,6 +279,7 @@ class EvHook(unittest.TestCase):
         self.assertEqual(inspect.getsource(ev._win_append), inspect.getsource(rec._win_append))
         self.assertEqual((ev.WIN_LOCK_TRIES, ev.WIN_LOCK_STEP), (rec.WIN_LOCK_TRIES, rec.WIN_LOCK_STEP))
         self.assertEqual((ev.EV_CAP, ev.EV_KEEP), (rec.EV_CAP, rec.EV_KEEP))
+        self.assertEqual(chouette("harness_evidence").EV_KEEP, rec.EV_KEEP)   # the reader tells a rotated file by it
 
 
 if __name__ == "__main__":

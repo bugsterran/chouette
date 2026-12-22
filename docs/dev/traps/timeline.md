@@ -377,3 +377,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Fix: match by sid only; groups already carry every sid they draw (Gantt items, live SESS rows).
 - ⚠Never link a group by cwd: the Overview box is built over live rows only, and a folder match brings ended sessions back.
 - ★`tests/test_tlg_rail_js.py` `test_ended_row_in_same_cwd_is_not_linked_by_cwd` (fails on the old match).
+
+### Runs that merely ended read «✓», earlier runs of the same name were missing
+- Cause: `tlSumWork` (76-timeline-drawer.js) ticked every run with an `end`, which the server also stamps on idle and stopped runs; `tlPlRun` (74c-timeline-plrun.js) read only the head run of each name, not `r.past`.
+- Fix: ✓ needs 48n `visitVerdict` = pass, other ended runs count as «Ended n»; `tlPlRun` adds `r.past` runs inside the window, one per sid + name + rid.
+- ⚠A past run with `stop` null was archived before the hook recorded it: «Ended», never «Done». A past entry has no `name`/`proj`: take them from the head row.
+- ⚠A past run never counts as open and never colours the row red: a later run of that name replaced it.
+- ★`tests/test_tl_cost_label_js.py` `TlRunVerdicts`.

@@ -13,6 +13,7 @@ from chouette.config import DATA_DIR, claude_home
 from chouette.ctxsrc import read_text
 from chouette.warn import _LOOP_ERR, warn_once
 from chouette import boot_queue
+from chouette import claude_roots
 from chouette.bus import _atomic_write
 from chouette.transcript import CLAUDE_PROJECTS, _line_ts
 from chouette.agents import sub_globs, sub_sess_dir
@@ -313,7 +314,8 @@ def _burn_fetch_locked(now):
     cut = now - BURN_MIN * 60
     cw = _compact_win(now)
     stg = cw.get("since") or 0
-    agg = {}       # slug -> [ctx sum, request count, [ctx…]]
+    agg = {}       # slug -> [ctx sum, request count, [ctx…], ctx of the primary account]
+    own = {}       # sid -> primary? (one record lookup per session per pass)
     subs = []
     sess = []
     # ★Deduplicate responses (★ above `_resp_key_line`). Here even **the request count** was wrong — one response is 2 lines,
@@ -356,14 +358,19 @@ def _burn_fetch_locked(now):
             ent = _burn_files[fp]
             slug, is_sub = ent["slug"], ent["is_sub"]
             key = slug + ("\u0000sub" if is_sub else "")
-            a = agg.setdefault(key, [0, 0, []])
+            a = agg.setdefault(key, [0, 0, [], 0])
             n0 = a[1]
+            sid = os.path.basename(sub_sess_dir(fp)) if is_sub else os.path.basename(fp)[:-len(".jsonl")]
+            if sid not in own:
+                own[sid] = claude_roots.primary_owned(sid, fp)
             for _t, k, c in ent["ev"]:
                 if k is not None:
                     if k in seen_resp:
                         continue
                     seen_resp.add(k)
                 a[0] += c; a[1] += 1; a[2].append(c)
+                if own[sid]:
+                    a[3] += c
             if is_sub and a[1] > n0:
                 mp = fp[:-len(".jsonl")] + ".meta.json"
                 try:
@@ -384,12 +391,12 @@ def _burn_fetch_locked(now):
                   vars={"err": type(e).__name__}, soft=True)
         return
     rows = []
-    for key, (c, n, lst) in agg.items():
+    for key, (c, n, lst, pc) in agg.items():
         if not n:
             continue
         slug, _, sub = key.partition("\u0000")
         lst.sort()
-        rows.append({"name": _slug_name(slug) + (" (서브에이전트)" if sub else ""), "ctx": c, "req": n,
+        rows.append({"name": _slug_name(slug) + (" (서브에이전트)" if sub else ""), "ctx": c, "pctx": pc, "req": n,
                      "med": lst[len(lst) // 2], "per": int(c / max(1, BURN_MIN))})
     rows.sort(key=lambda x: -x["ctx"])
     subs.sort(key=lambda x: -x["req"])
@@ -397,6 +404,8 @@ def _burn_fetch_locked(now):
     with _burn_lock:
         _burn.update({"at": now, "min": BURN_MIN, "rows": rows[:10], "subs": subs[:10],
                       "sess": sess[:12], "tot": sum(r["ctx"] for r in rows),
+                      # ⚠The page divides by the primary's 5h limit: only `pctx` (primary-owned files) may go over it.
+                      "pctx": sum(r["pctx"] for r in rows),
                       # ★2026-09-27 cross-tab audit: no "limit" here — it was the abandoned 519M anchor (~8x real).
                       #   ⚠The page divides by BURN.head.lim (burnLim()), the only 5h-limit source.
                       "settingsAt": int(stg), "win": cw.get("value"), "winPrev": cw.get("prev"),

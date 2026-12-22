@@ -18,7 +18,7 @@ function plEvCommits(proj){ return (proj && PLEV[proj] && PLEV[proj].cms) || [];
 // commits ({h, ct}, optional) adds the commit whose time sits within [cm-2, cm+300] of a plrun commit stamp (L.cm).
 // link (48d only) makes a FAIL line open its Harness incident via data-plevf «mode|ts»; ⚠74c/48k pass none, so their output stays byte-identical.
 function plEvLine(rows, L, commits, link){
-  if(!L || !L.w0 || !Array.isArray(rows)) return '';
+  if(!L || L.st === 'skip' || !L.w0 || !Array.isArray(rows)) return '';   // a skipped stage ran no gate: a row in its window is another stage's
   const w0 = L.k >= 2 && L.p0 ? L.p0 : L.w0;   // ⚠latest pass only: a looped-back stage's first-pass FAIL showed under a later ✓
   const r = rows.find(x => x && x.ts >= w0 - 5 && x.ts <= L.w1 + 60 && !(L.cap && x.ts >= L.cap - 5));   // ⚠earlier pass: the 60s slack must not reach the next pass's gate
   const cms = Array.isArray(L.cm) && Array.isArray(commits) ? L.cm.slice().reverse() : [];

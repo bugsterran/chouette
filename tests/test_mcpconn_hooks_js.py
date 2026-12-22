@@ -124,11 +124,12 @@ class McpConnHooksJs(unittest.TestCase):
             self.assertNotIn("draggable", x)
             self.assertNotIn("style=", x)
         self.assertIn('class="mcpchev st-used', b["PreToolUse"])
-        self.assertIn("<span class=mcpchc>실행 7회</span>", b["PreToolUse"])
+        self.assertIn("<span class=mcpchc>출력 <wbr>남긴 <wbr>실행 <wbr>7회</span>", b["PreToolUse"])   # K8: only runs with output are recorded
+        self.assertIn("출력 없는 실행은 기록이 남지 않습니다\"", b["PreToolUse"])
         self.assertIn("<span class=mcpcha>", b["PreToolUse"])
         self.assertIn("<span class=mcpchn>Pre<wbr>Tool<wbr>Use</span>", b["PreToolUse"])  # narrow stations wrap at camelCase joins
         self.assertIn('class="mcpchev st-unused"', b["Stop"])
-        self.assertIn("<span class=mcpchc>안 씀</span>", b["Stop"])
+        self.assertIn("<span class=mcpchc>안 <wbr>씀</span>", b["Stop"])
         self.assertIn('class="mcpchev br st-used"', b["PreCompact"])        # branch chip: bare count in mono
         self.assertIn("<span class=mcpchc>2</span>", b["PreCompact"])
         self.assertIn('<li class="mcpchs used', h)                          # station knot fills when its event ran
@@ -148,8 +149,8 @@ class McpConnHooksJs(unittest.TestCase):
         h = _flow(items, setup="LANG = 'en'; MCPC.filt = 'used';")
         b = {re.search(r'data-mcpcn="([^"]*)"', x).group(1): x for x in _buttons(h)}
         self.assertIn('class="mcpchev st-unknown"', b["Stop"])                # never dimmed by a used/unused filter
-        self.assertIn("<span class=mcpchc>not recorded</span>", b["Stop"])
-        self.assertIn('not recorded"', b["SubagentStop"])                     # branch chip: the title carries it
+        self.assertIn("<span class=mcpchc>no <wbr>output <wbr>recorded</span>", b["Stop"])
+        self.assertIn('no output recorded — a run without output leaves no record"', b["SubagentStop"])                     # branch chip: the title carries it
         self.assertNotIn("Not used", h)
 
     def test_R1_counts_false_no_digits_nothing_dimmed(self):
@@ -163,6 +164,17 @@ class McpConnHooksJs(unittest.TestCase):
             self.assertIn("st-unknown", x)
             self.assertNotIn(" dim", x)
             self.assertNotIn("mcpchc", x)
+            self.assertIn('기록 없음"', re.sub("출력 기록 없음", "", x))                                 # K8: this CLI records nothing, output or not
+
+    def test_K8_hook_texts_only(self):
+        r = _js("LANG = 'en'; console.log(JSON.stringify([mcpcHookUse({n: 1, last: 9950}, 10000), mcpcHookUse({n: 3, last: 9950}, 10000),"
+                " mcpcHookUse({n: null}, 0), mcpcHookUse({n: null}, 0, true), mcpcKindUse('agent', {n: null}, 0),"
+                " mcpcKindUse('agent', {n: 3, last: 9950}, 10000), mcpcKindHookRows({n: null}, 0, false).runs]));")
+        self.assertTrue(r[0].startswith("1 run with output · "), r[0])
+        self.assertTrue(r[1].startswith("3 runs with output · "), r[1])
+        self.assertEqual(r[2:5], ["no output recorded", "not recorded", "not recorded"])
+        self.assertTrue(r[5].startswith("3 calls · "), r[5])                 # agent node unchanged
+        self.assertIn(">no output recorded<", r[6])
 
     def test_R1_gemini_ghost_uses_native_names(self):
         h = _flow([_it("BeforeTool", None)], plat="gm", nc=True)
@@ -224,7 +236,7 @@ class HookActiveMark(unittest.TestCase):
         self.assertNotIn("live", self.h)
         for x in self.b.values():
             self.assertNotIn("live", re.search(r'class="([^"]*)"', x).group(1).split())
-        self.assertIn("<span class=mcpchc>실행 7회</span><span class=mcpcha>", self.b["PreToolUse"])   # runs text unchanged
+        self.assertIn("실행 <wbr>7회</span><span class=mcpcha>", self.b["PreToolUse"])
 
     def test_R3_station_has_no_live_ring(self):
         st = _stations(self.h)

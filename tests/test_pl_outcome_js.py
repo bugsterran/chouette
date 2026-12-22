@@ -25,9 +25,9 @@ SENT = [
     "Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk} of the newest {pn} runs, 30 days before)",
     "Result: no pass checked yet",
     "Result: no pass checked, not checked {u} (no commit {nc} \u00b7 not in history {oh} \u00b7 git did not answer {ng})",
-    "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
-    "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
-    "Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
+    "Review or verify loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
+    "Review or verify loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
+    "Review or verify loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
     "Latest report {date}",
     "No report yet",
 ]
@@ -68,7 +68,7 @@ class ResultLayer(unittest.TestCase):
         h = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % EV)
         for s in ("Gate: 2 of 3 gates confirmed able to fail", "Procedure: 9 runs, 1 order violations blocked",
                   "Result: 1 of the newest 6 checked passes broke later</li>",
-                  "Review loop-backs: 25% of runs (2/8, last 30 days) vs 50% (2/4, 30 days before)",
+                  "Review or verify loop-backs: 25% of runs (2/8, last 30 days) vs 50% (2/4, 30 days before)",
                   "Latest report 2026-10-11", "<span class=pleocp>/d/eval/k/reports/2026-10-11.md</span>"):
             self.assertIn(s, h)
 
@@ -101,7 +101,7 @@ class ResultLayer(unittest.TestCase):
                         " fx: { cur: %s, prev: %s }, lb: { cur: { n: 9, k: 1 } } } })));" % (json.dumps(cur), json.dumps(prev)))
         both = fx({"n": 8, "k": 2}, {"n": 4, "k": 1})
         self.assertIn("<li>Result: 0 of the newest 3 checked passes broke later</li><li>Fixed again within 7 days: 25% of runs"
-                      " (2 of the newest 8 runs, last 30 days) vs 25% (1 of the newest 4 runs, 30 days before)</li><li>Review loop-backs", both)
+                      " (2 of the newest 8 runs, last 30 days) vs 25% (1 of the newest 4 runs, 30 days before)</li><li>Review or verify loop-backs", both)
         self.assertIn("<li>Fixed again within 7 days: 13% of runs (1 of the newest 8 runs, last 30 days), no earlier data</li>",
                       fx({"n": 8, "k": 1}, {"n": 0, "k": 0}))
         none = fx({"n": 0, "k": 0}, {"n": 4, "k": 1})
@@ -142,14 +142,14 @@ class ResultLayer(unittest.TestCase):
             want = oc.sentences(None, o)[-1]
             h = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: %s })));" % json.dumps(o))
             self.assertIn("<li>" + want + "</li>", h)
-        self.assertEqual(want, "Review loop-backs: 13% of runs (1/8, last 30 days), no earlier data")
+        self.assertEqual(want, "Review or verify loop-backs: 13% of runs (1/8, last 30 days), no earlier data")
 
     def test_no_recent_runs_is_not_zero(self):
         # C2: cur n=0 with earlier runs -> «no runs in the last 30 days», never «0% (0/0)»
         # result n == 0 too: the result line says «no pass checked yet», never «0/0»
         o = "{ outcome: { proc: { runs: 4 }, lb: { cur: { n: 0, k: 0 }, prev: { n: 4, k: 1 } } } }"
         en = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o)
-        self.assertIn("<li>Review loop-backs: no runs in the last 30 days vs 25% (1/4, 30 days before)</li>", en)
+        self.assertIn("<li>Review or verify loop-backs: no runs in the last 30 days vs 25% (1/4, 30 days before)</li>", en)
         self.assertIn("<li>Result: no pass checked yet</li>", en)
         self.assertNotIn("0/0", en)
         ko = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o, "ko")
@@ -187,6 +187,14 @@ class ResultLayer(unittest.TestCase):
         last = lambda s: _run("console.log(JSON.stringify(plEvalEff({ a: { n: 1, sec: 1, tok: 9 } }, { last: { tok: 9, sec: %s } })));" % s)
         self.assertIn("Last run: 9 · \u2014", last("null"))
         self.assertNotIn("\u2014</div>", last("0"))   # a real 0 stays a time
+
+    def test_p8_median_time_names_known_runs(self):
+        cell = lambda e: _run("console.log(JSON.stringify(plEvalEff({ a: %s })));" % json.dumps(e)).split("<td", 3)[2]
+        self.assertEqual(cell({"n": 9, "sec": 5, "sn": 1, "tok": 1, "tn": 9}),
+                         ' title="1 of 9 runs known">5s <span class=pleci>1 of 9 runs known</span></td>')
+        self.assertEqual(cell({"n": 9, "sec": 5, "sn": 9, "tok": 1, "tn": 9}), ' title="9 of 9 runs known">5s</td>')
+        self.assertEqual(cell({"n": 9, "sec": None, "sn": 0, "tok": 1, "tn": 9}), ' title="0 of 9 runs known">\u2014</td>')
+        self.assertEqual(cell({"n": 9, "sec": 5, "tok": 1, "tn": 9}), ">5s</td>")                 # older body without sn
 
     def test_stage_cost_block(self):
         # R3: table under «Result layer», hidden without eff, titles escaped, unknown tokens a dash

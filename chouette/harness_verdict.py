@@ -7,7 +7,7 @@
           idle (tool-event matcher that matched no tool used in the window, harness `nomatch`) · dup (same command twice on one event+matcher)
           · slow_block (long timeout, set or default (`def`), on an event the session waits for; never a background hook)
           · rule_big (Claude Code rule file over VD_RULE_CHARS characters)
-          · slow (OTel avg per firing >= VD_SLOW_MS) · no_effect (>= VD_QUIET_RUNS firings, none blocked or printed)
+          · slow (OTel avg per firing >= VD_SLOW_MS; never a background hook or a firing shared with other projects' hooks) · no_effect (>= VD_QUIET_RUNS firings, none blocked or printed)
 ⚠Metadata only: `vp` (verdict params) carries names, matcher, numbers, scope labels — never script text, env or paths.
 """
 VD_BLOCK_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "SubagentStop", "PreCompact")
@@ -38,7 +38,8 @@ def _hook_vd(ev, h, seen, days, partial, lane=""):
     c = h.get("cost") if isinstance(h.get("cost"), dict) else None
     if c and not partial:
         # R1/R2: time is per firing, shared by the k hooks that ran in it.
-        if isinstance(c.get("avg"), int) and c["avg"] >= VD_SLOW_MS:
+        # ⚠Never «slow» on `x` (another project's hook may be the slow one) or on a background hook (nothing waits for it).
+        if not c.get("x") and not h.get("bg") and isinstance(c.get("avg"), int) and c["avg"] >= VD_SLOW_MS:
             return "check", "slow", {"avg": c["avg"], "runs": c.get("runs"), "k": c.get("k"), "min": VD_SLOW_MS}
         # R3: None blk/out (some firings unmeasured) never reads as clean.
         if (c.get("runs") or 0) >= VD_QUIET_RUNS and c.get("blk") == 0 and c.get("out") == 0:

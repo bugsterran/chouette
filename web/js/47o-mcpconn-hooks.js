@@ -40,12 +40,13 @@ function mcpcHookLegend(ctx){
     + (ctx.plat === 'pi' ? '' : '<span><i class="mcpchst none"></i>' + esc(T('No hook on this event', 'hook')) + '</span>');
 }
 // One event. br = compact branch chip. ⚠Unknown (n missing / counts:false) shows no count and is never dimmed (mcpcKindDim);
-// in a counted session a main station says «not recorded» instead.
+// in a counted session a main station says «no output recorded» instead (the CLI writes no record for a silent hook; the title says so).
+// ⚠.mcpchc is nowrap: <wbr> after each space lets a narrow station wrap the text.
 function mcpcHookEv(k, it, ctx, br){
-  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, ctx.nc), use = mcpcKindUse(k, it, ctx.now);
+  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, ctx.nc), use = mcpcHookUse(it, ctx.now, ctx.nc) + (ctx.nc ? '' : ' — ' + T('a run without output leaves no record')), wb = s => esc(s).replace(/ /g, ' <wbr>');
   const n = st === 'st-unknown' ? '' : String(+it.n > 0 ? +it.n : 0);
-  const meta = !n ? (br || ctx.nc ? '' : '<span class=mcpchmt><span class=mcpchc>' + esc(T('not recorded')) + '</span></span>') : br ? '<span class=mcpchc>' + esc(n) + '</span>'
-    : '<span class=mcpchmt><span class=mcpchc>' + esc(st === 'st-used' ? mcpcCount(+n, T('{n} runs'), 'run') : T('Not used')) + '</span>'
+  const meta = !n ? (br || ctx.nc ? '' : '<span class=mcpchmt><span class=mcpchc>' + wb(T('no output recorded')) + '</span></span>') : br ? '<span class=mcpchc>' + esc(n) + '</span>'
+    : '<span class=mcpchmt><span class=mcpchc>' + wb(st === 'st-used' ? mcpcHookRuns(+n) : T('Not used')) + '</span>'
       + (st === 'st-used' ? '<span class=mcpcha>' + esc(mcpcAgo(it.last, ctx.now)) + '</span>' : '') + '</span>';
   return '<button type=button class="mcpchev ' + (br ? 'br ' : '') + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
     + ' title="' + esc(it.name + ' — ' + mcpcScopeLbl(it.scope) + (it.plug ? ' · ' + String(it.plug) : '') + ' · ' + use) + '">'

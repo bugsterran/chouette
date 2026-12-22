@@ -66,6 +66,12 @@ function archStyleParts(d, on){   // {sty, est (sty is the warn-coloured «estim
       + '">' + esc(T('{n} outside {s} flow').replace('{n}', dv).replace('{s}', archStyleName(st))) + '</button>' : '' };
 }
 function archStyleNote(d){ const s = archStyleParts(d); return s ? s.sty + s.fw + s.ev + s.dev : ''; }
+// Pure: modules → {n: modules, m: externals and stores}. `entry` counts as a module (84j2 draws it as one); rows without a kind (old map) all count.
+function archModN(ms){
+  const a = Array.isArray(ms) ? ms : [], m = a.filter(x => x && (x.kind === 'external' || x.kind === 'store')).length;
+  return { n: a.length - m, m };
+}
+function archModTip(c){ return c.m ? TV({msg: '{n} modules · {m} external or store', vars: {n: c.n, m: c.m}}) : ''; }
 // Pure: header badges — pass rate, modules, and a document-style version stamp «Generated MM-DD HH:MM · commit» (server `at`).
 // A stale map keeps the stamp in the «cut» style with a ⚠ marker; how far HEAD moved goes to its tooltip.
 function archHeadNote(d, on){
@@ -74,12 +80,13 @@ function archHeadNote(d, on){
   const tip = T('Diagram commit {n} · HEAD now {m}').replace('{n}', c).replace('{m}', h);
   const ahead = d && d.stale ? (typeof d.behind === 'number' ? TV({msg: d.behind === 1 ? 'HEAD is {n} commit ahead' : 'HEAD is {n} commits ahead', vars: {n: d.behind}}) : T('stale')) + ' · ' : '';
   const why = d && d.stale ? '\n' + T('The diagram is older than the code — a new one is built from the latest commit.') : '';
+  const mc = archModN(d && d.modules);
   const s = archStyleParts(d, on) || { est: false, sty: '', fw: '', ev: '', dev: '' };
   const gen = c ? strHdBadge(d.stale ? 'cut' : '', (d.stale ? '⚠ ' : '') + (at ? T('Generated {t} · {c}').replace('{c}', c).replace('{t}', hhmm(at, { date: true, dsep: '-' })) : c), ahead + tip + why) : '';
   // Badges are ordered by colour group (purple · blue · grey · warning) so the row reads as groups; state-coloured ones follow their current colour.
   return (s.est ? '' : s.sty) + s.fw
     + strHdBadge('n', T('Edges verified {n}/{m} ({k}%)').replace('{n}', r.n).replace('{m}', r.m).replace('{k}', r.pct), T('Module connections whose evidence was checked in the code / all connections drawn'))
-    + s.ev + strHdBadge('', T('{n} modules').replace('{n}', ((d && d.modules) || []).length)) + (d && d.stale ? '' : gen) + archProvNote(d && d.prov)
+    + s.ev + strHdBadge('', T('{n} modules').replace('{n}', mc.n), archModTip(mc)) + (d && d.stale ? '' : gen) + archProvNote(d && d.prov)
     + (s.est ? s.sty : '') + s.dev + (d && d.stale ? gen : '')
     + (typeof archChkHdBtn === 'function' ? archChkHdBtn(d) : '');   // 84l: issues badge (red/amber), or «Security check» when the project has no results yet (the overview link lives in 84m «Export HTML»)
 }

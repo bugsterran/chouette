@@ -233,6 +233,54 @@ class Store(unittest.TestCase):
         it = [x for x in FD.findings(self.proj)[1]["items"] if x["k"] == self.gk][0]
         self.assertEqual((it["state"], it["ig"], it["req"]), ("unresolved", 0, {"at": NOW, "to": "mbox-a"}))
 
+    def _rename(self, *rows):
+        key = OC.repo_key(self.proj)
+        with open(OC._ledger_path(key), "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(r) + "\n" for r in rows))
+        with open(OC._alias_path(key), "w", encoding="utf-8") as f:
+            json.dump({"flow": "flow-new"}, f)
+        return key, FD.item_key("gate", "flow-new", "verify", "")
+
+    def test_renamed_pipeline_is_one_item(self):
+        self._rename(row(NOW - 300, gc={"verify": 1}, ss={"verify": "back"}),
+                     row(NOW - 100, gc={}, gr={"verify": 0}, ss={"verify": "done"}, name="flow-new"))
+        items = FD.findings(self.proj)[1]["items"]
+        self.assertEqual([(it["pipe"], it["state"], it["n"]) for it in items], [("flow-new", "resolved", 1)])
+
+    def test_mark_under_the_old_name_still_counts(self):
+        fail = row(NOW - 300, gc={"verify": 1}, ss={"verify": "back"})
+        key, nk = self._rename(fail)
+        FD._save(key, {self.gk: {"ig": NOW - 200, "req": {"at": NOW - 250, "to": "mbox-a"}}})
+        it = FD.findings(self.proj)[1]["items"][0]
+        self.assertEqual((it["k"], it["state"], it["ig"], it["req"]["at"]), (nk, "ignored", NOW - 200, NOW - 250))
+        self.assertEqual(FD.set_item({"proj": self.proj, "k": nk, "act": "unignore"})[0], 200)
+        self.assertEqual(FD._load(key), {nk: {"ig": 0, "req": {"at": NOW - 250, "to": "mbox-a"}}})   # moved, request kept
+        self.assertEqual(FD.findings(self.proj)[1]["items"][0]["state"], "unresolved")
+        self.assertEqual(FD.set_item({"proj": self.proj, "k": self.gk, "act": "ignore"})[0], 400)    # the old key is no item
+
+    def test_marks_under_both_names_later_wins(self):
+        key, nk = self._rename(row(NOW - 300, gc={"verify": 1}, ss={"verify": "back"}))
+        req = lambda t: {"at": t, "to": "mbox-a"}   # noqa: E731
+        FD._save(key, {self.gk: {"ig": NOW - 100, "req": req(NOW - 90)}, nk: {"ig": NOW - 200, "req": req(NOW - 80)}})
+        it = FD.findings(self.proj)[1]["items"][0]
+        self.assertEqual((it["ig"], it["req"]["at"]), (NOW - 100, NOW - 80))
+
+    def test_store_cap_with_renamed_marks(self):
+        key, nk = self._rename(row(NOW - 300, gc={"verify": 1}, ss={"verify": "back"}))
+        FD._save(key, dict([("%016x" % i, {"ig": NOW - 1000 - i, "req": None}) for i in range(FD.FD_STORE_MAX - 1)]
+                           + [(self.gk, {"ig": NOW - 200, "req": None})]))
+        self.assertEqual(FD.set_item({"proj": self.proj, "k": nk, "act": "ignore"})[0], 200)
+        st = FD._load(key)
+        self.assertEqual((len(st), st[nk]["ig"], self.gk in st), (FD.FD_STORE_MAX, NOW, False))
+
+    def test_bad_alias_file_changes_nothing(self):
+        key, _nk = self._rename(row(NOW - 300, gc={"verify": 1}, ss={"verify": "back"}))
+        with open(OC._alias_path(key), "w", encoding="utf-8") as f:
+            f.write("{not json")
+        FD._save(key, {self.gk: {"ig": NOW - 200, "req": None}})
+        it = FD.findings(self.proj)[1]["items"][0]
+        self.assertEqual((it["k"], it["pipe"], it["state"]), (self.gk, "flow", "ignored"))
+
     def test_r2_bad_input_400(self):
         self.assertEqual(FD.findings(os.path.join(self.tmp, "other"))[0], 400)
         bad = [{"proj": "/nope", "k": self.gk, "act": "ignore"}, {"proj": self.proj, "k": "XYZ", "act": "ignore"},

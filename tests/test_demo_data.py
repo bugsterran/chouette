@@ -307,6 +307,8 @@ class SyntheticAndDeterministic(_Patch):
         self.assertEqual({r["name"] for r in k["rows"]}, {"docs-site", "billing-api"})
         self.assertEqual((p["liveAdd"], k["liveAdd"]), (0, 0))
         self.assertTrue(a["liveAdd"] > 0)
+        b = a["burn"]                               # «Of limit» needs pctx, else the demo shows a dash
+        self.assertEqual((sum(r["pctx"] for r in b["rows"]), b["pctx"]), (b["tot"], b["tot"]))
 
     def test_history_cc_rows_carry_acct(self):
         rows = [r for d in self.world().history(7)["list"] for r in d["rows"]]

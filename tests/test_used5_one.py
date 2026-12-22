@@ -4,6 +4,7 @@
 """
 import unittest
 from datetime import datetime, timezone
+from unittest import mock
 
 from tests import _load
 
@@ -35,6 +36,12 @@ class Used5Case(unittest.TestCase):
         self.assertIsNone(b.used5_peek(NOW + b.USED5_MAX_AGE + 10))
         b._qburn["out"] = {"cur": {"start": START, "used_local": None}}
         self.assertIsNone(b.used5_peek(NOW))
+
+    def test_unknown_account_tokens_are_not_counted_twice(self):
+        who = {"start": int(START), "total": 100, "rows": [{"name": "a", "tok": 100}], "unkTok": 100}
+        for shared, total in ((False, 100), (True, 220_300_000)):   # a shared projects dir leaves them out of the figure
+            with mock.patch.object(st, "primary_shared", lambda: shared):
+                self.assertEqual(st._used5_one(None, who, NOW)[1]["total"], total)
 
     def test_same_window_takes_status_bar_figure(self):
         usg = {"block": {"tokens": 223_400_000, "cost": 9.0, "start": _iso(START)}}

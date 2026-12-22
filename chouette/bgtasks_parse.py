@@ -24,13 +24,14 @@ _MON_EXPIRED = "[Monitor expired after"
 _TASK_STOP_RE = re.compile(r"^\s*Successfully stopped task: ([A-Za-z0-9_-]+)")
 _STOPPED_IDS_RE = re.compile(r"didn't finish before the previous session ended\. Task ids: ([A-Za-z0-9_, -]+)")
 _mon_lab = BoundedMemo(200)    # Monitor tool_use id → (row label, line time), joined with its «Monitor started» result
-# ⚠A foreground Bash that hits its timeout becomes a background task with no
+# ⚠A foreground Bash that hits its timeout or is moved mid-run becomes a background task with no
 #   `run_in_background` on its tool_use — only its result says so. Keep each foreground Bash's label until its result.
 _fg_lab = BoundedMemo(400)     # foreground Bash tool_use id → (row label, line time)
 # ⚠Anchored at the start of the result: a command whose OUTPUT merely contains these words (a grep of a transcript)
 #   must not open a row.
-#   Only the measured form (Bash timeout) is matched; a hand-backgrounded message was not seen in any transcript.
-_FG_MOVED_RE = re.compile(r"^\s*Command did not complete within its \S+ timeout and was moved to the background")
+#   Two measured forms: the Bash timeout, and «Command was moved to the background (ID: …)» (long run, or a message arrived).
+#   ★Counted 2026-12-22 over 7 days: 297 of the second form against 30 of the first.
+_FG_MOVED_RE = re.compile(r"^\s*Command (?:did not complete within its \S+ timeout and )?was moved to the background")
 # Output file named in a bg receipt (4th slot of a "bg" row, read by `bgtasks.bg_idle` via stat only).
 #   ⚠Taken from the receipt text, never from tool input; the path never reaches a row or the API (kept only in bgtasks_open.BG_OPEN_FILE).
 #   Unix or Windows (drive letter + backslashes) form.

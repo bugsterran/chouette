@@ -16,7 +16,7 @@ _PIPE = {"pl_broke": {"meaning": "m-pb", "why": "w-pb", "who": "ai", "next": "n-
          "pl_too_few": {"meaning": "m-pt", "why": "w-pt", "who": "owner", "next": "n-pt", "ignore": "i-pt"}}
 _EN = {"pl_broke": "A pass from this pipeline broke later.",
        "pl_too_few": "Fewer than 5 runs in the last 30 days, too few to judge.",
-       "pl_loopback": "Review loop-backs rose sharply against the 30 days before.",
+       "pl_loopback": "Review or verify loop-backs rose sharply against the 30 days before.",
        "pl_refix": "Fixes after passes rose sharply against the 30 days before.",
        "healthy": "No pass broke, enough runs, loop-backs steady.",
        "pl_unknown": "Not enough data to judge."}

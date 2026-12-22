@@ -602,3 +602,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: a seat on usage billing logs d7 0, so ★99 -> 0 (12-18) read as the reset of a window that opened 12-21: 1.18B at 13% beside «left ≈ 2.5B»; real 0.34B, `head.wk.lim` 8.7B instead of 2.6B.
 - ⇒ The cycle starts at the later of the observed drop and `resets_at` - 7 d. Tests `test_quota.QwkRateCase` (`BILLED`).
 - ⚠Do not use `resets_at` - 7 d alone: an early reset inside the window starts later than that.
+
+### Token figures that mixed accounts, lost sessions or read unknown as $0
+- Cause: `quota_who` summed every account's sessions under one account's window; `_tl_pick` cut at 12 sessions per project for sums too; «Of limit» divided other accounts' tokens by the primary's limit; a model without a price showed «$0».
+- ⇒ With 2+ accounts `quota_who` keeps only the shown account's sids and sends sids without a record as `unkTok`; `_used5_one` rescales the primary's list only (`acct` ""), and not when `unkTok` > 0 with separate projects dirs: there the 5h figure already holds those sids (`primary_owned`), so they would count twice. `_tl_pick` returns every pick, only `_tl_rows` cuts at `TL_SESS_MAX`.
+- ⇒ `burn_scan` sends `pctx` (primary-owned ctx) beside `ctx`; `burn_usage` sends `unp` (tokens of models without a price) per row, day, model and total; 46 shows «—» when either is missing or all of a cost is unknown.
+- ★2026-12-22: a 7-day window picks 861 files (99 sessions + 762 agents, two projects with 13 and 30 sessions); `SEG_CACHE_MAX` is 1500. ⚠Past that the cache clears on each pass and every call re-reads.
+- ⚠`_acct_rec` reads files: never under `_usage_lock`. ⚠Usage-index costs are computed on read, so a new `USAGE_PRICE` row needs no rescan; `commit-links.json` stores `usd`, so it does:
+  add the model to `CL_PV_MODELS` and raise `CL_PV` in the same release (`_cl_reprice` adds the cost in the background; ⚠list only models new since the last `CL_PV`, or their cost doubles; ⚠never rescan from 0 — deleted worktrees lose their links).
+
+### Past cycles dropped out of the «vs same time» median
+- Cause: the quota log records changes only, and `_qb_interp` gives None past a cycle's last row, so a cycle idle after 3 h was missing from 3 h on and the median came from the busy ones.
+- ⇒ `_qb_baseline` holds the last value to the cycle end. ⚠Never extend the current cycle, and never fill before a cycle's first row.

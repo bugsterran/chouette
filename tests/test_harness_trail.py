@@ -265,6 +265,46 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(TR.report(rows, "/r"), first)
         self.assertEqual(len(self.git.calls), n)
 
+    def _dirty_pair(self):
+        return _newest_first(_row(1, "fast", 1), _row(2, "fast", 0, dirty=True))
+
+    def _state(self, **kw):
+        return TR.report(self._dirty_pair(), "/r", **kw)["incidents"][0]["state"]
+
+    def test_dirty_pass_takes_its_landing_commit(self):
+        """A PASS with uncommitted changes is judged by the commit it landed in; broke / refixed from evidence still win."""
+        land = lambda: {2.0: "c" * 40}
+        self.assertEqual(self._state(land=land, land_key=1), "held")
+        self.git.reverted = {"c" * 40}
+        self.assertEqual(self._state(land=land, land_key=2), "reverted")
+        self.assertEqual(self._state(land=lambda: {}, land_key=3), "unchecked")   # nothing landed in its run
+        self.assertEqual(self._state(land_key=4), "unchecked")
+        rows = _newest_first(_row(1, "fast", 1), _row(2, "fast", 0, dirty=None))
+        self.assertEqual(TR.report(rows, "/r", land=land, land_key=5)["incidents"][0]["state"], "unchecked")   # git status unknown
+        rows = _newest_first(*(self._dirty_pair() + [_row(3, "fast", 1)]))
+        self.assertEqual(TR.report(rows, "/r", land=land, land_key=6)["incidents"][0]["state"], "broke")
+
+    def test_landing_git_miss_not_cached(self):
+        self.assertEqual(self._state(land=lambda: None), "unchecked")        # the log did not answer
+        self.assertEqual([k for k in TR._TR_CACHE if k[0] == "report"], [])
+        ok, TR._git = TR._git, lambda repo, args: None if args[0] == "merge-base" else self.git(repo, args)
+        self.assertEqual(self._state(land=lambda: {2.0: "c" * 40}), "unchecked")
+        self.assertEqual([k for k in TR._TR_CACHE if k[0] == "report"], [])
+        TR._git = ok
+        self.assertEqual(self._state(land=lambda: {2.0: "c" * 40}), "held")
+
+    def test_landing_map_only_on_a_miss(self):
+        calls = []
+        land = lambda: calls.append(1) or ({2.0: "c" * 40} if len(calls) > 1 else {})
+        self.assertEqual(self._state(land=land, land_key=(1,)), "unchecked")
+        self.assertEqual(self._state(land=land, land_key=(1,)), "unchecked")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self._state(land=land, land_key=(1, 2)), "held")    # the run's ledger row arrived later
+        self._state(land=land, land_key=9, git=False)
+        self.assertEqual(len(calls), 2)                                      # demo never asks
+        TR.report(_newest_first(_row(1, "fast", 1), _row(2, "fast", 0)), "/r2", land=land)
+        self.assertEqual(len(calls), 2)                                      # no dirty PASS, no log
+
     def test_r4_checkpoint_split(self):
         rep = TR.report(self._fixture(), "/r", git=False)
         self.assertEqual(rep["checkpoints"], {"fast": {"runs": 3, "caught": 1, "listed": 1}, "full": {"runs": 2, "caught": 1, "listed": 1},

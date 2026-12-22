@@ -57,6 +57,13 @@ class Render(unittest.TestCase):
         for leak in (SECRET, DESC, MSG):
             self.assertNotIn(leak, md)
 
+    def test_triage_totals_are_not_the_list_cap(self):   # S3
+        rows = [{"sev": "low", "file": "b.py", "line": 1, "key": "old", "ai": False}] * 200
+        v = dict(VIEW, resolved=rows)
+        md = lambda x: SR.render(_j(T_ALL, []), x, [], [], None)
+        self.assertIn("resolved 275 ·", md(dict(v, n={"open": 2, "resolved": 275, "fp": 0, "ai": 1})))
+        self.assertIn("- open 2 (scan 1 · AI review 1) · resolved ≥200 · false-positive 0", md(v))   # no `n`: at least the cap
+
     def test_dirty_three_ways(self):
         head = lambda d: SR.render(dict(_j([], []), dirty=d), VIEW, [], [], None).split("- Run:")[0]
         self.assertIn("(uncommitted changes)", head(True))

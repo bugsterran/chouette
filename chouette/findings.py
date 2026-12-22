@@ -60,7 +60,8 @@ def _gr(v):
 
 
 def _rows(key, since):
-    """Whitelisted ledger rows of repo `key` ended at/after `since`, oldest end first, deduped on (name, t0), later wins.
+    """Whitelisted ledger rows of repo `key` ended at/after `since`, oldest end first, names mapped through aliases(),
+    deduped on (name, t0), later wins.
     ⚠Own read, not pl_outcome.ledger(): its whitelist drops sid/gc/jd. Same read cap and partial-line rule."""
     try:
         with open(pl_outcome._ledger_path(key), "rb") as f:
@@ -72,7 +73,7 @@ def _rows(key, since):
         return []
     if size > pl_outcome.OC_LEDGER_READ_MAX:
         lines = lines[1:]   # ⚠first line of a mid-file seek is partial
-    out, seen = [], {}
+    out, seen, ren = [], {}, pl_outcome.aliases(key)
     for ln in lines:
         try:
             d = json.loads(ln.decode("utf-8"))
@@ -84,7 +85,7 @@ def _rows(key, since):
         if not end or end < since or end > 1e12:
             continue
         sid = d.get("sid") if isinstance(d.get("sid"), str) and FD_SID.fullmatch(d["sid"]) else ""
-        r = {"name": d["name"], "t0": pl_outcome._num(d.get("t0")) or end, "end": end, "sid": sid,
+        r = {"name": ren.get(d["name"], d["name"]), "t0": pl_outcome._num(d.get("t0")) or end, "end": end, "sid": sid,
              "ss": {t: e["s"] for t, e in pl_outcome._ss(d.get("ss")).items()}, "gc": _gc(d.get("gc")), "gr": _gr(d.get("gr")),
              "jd": d.get("jd") if isinstance(d.get("jd"), dict) else {}}
         k = (r["name"], r["t0"])
@@ -229,6 +230,27 @@ def _save(key, store):
     _atomic_write(_path(key), json.dumps({"v": 1, "items": keep}, ensure_ascii=False).encode("utf-8"), mode=0o600)
 
 
+def _old_keys(rows, ren):
+    """{item key: [its keys under the earlier names of its pipeline]} for the events of `rows`; `ren` = aliases()."""
+    back, out = {}, {}
+    for o, n in ren.items():
+        back.setdefault(n, []).append(o)
+    for r in rows if back else ():
+        for kind, stage, rid, _ok in (events(r) if r["name"] in back else ()):
+            out.setdefault(item_key(kind, r["name"], stage, rid), [item_key(kind, o, stage, rid) for o in back[r["name"]]])
+    return out
+
+
+def _renamed(store, olds):
+    """Copy of `store` where an item also has the marks stored under its old keys: the later `ig` and the later request win."""
+    out = dict(store)
+    for k, ks in olds.items():
+        ms = [store[x] for x in [k] + ks if x in store]
+        if ms:
+            out[k] = {"ig": max(m["ig"] for m in ms), "req": max((m["req"] for m in ms if m["req"]), key=lambda q: q["at"], default=None)}
+    return out
+
+
 def _to_ok(t):
     return isinstance(t, str) and 0 < len(t) <= FD_TO_MAX and t.strip() == t and not FD_CTRL.search(t)
 
@@ -245,7 +267,8 @@ def findings(proj, now=None):
         return 400, {"ok": False, "err": "bad proj"}
     now = _now() if now is None else now
     key = pl_outcome.repo_key(proj)
-    items, cut = _sorted(fold(_rows(key, now - FD_WIN_S), _load(key), now))
+    rows = _rows(key, now - FD_WIN_S)
+    items, cut = _sorted(fold(rows, _renamed(_load(key), _old_keys(rows, pl_outcome.aliases(key))), now))
     return 200, {"ok": True, "now": now, "items": items, "cut": cut}
 
 
@@ -261,9 +284,12 @@ def set_item(req):
     now = _now()
     key = pl_outcome.repo_key(proj)
     with _LOCK:
-        store = _load(key)
-        if not any(it["k"] == k for it in fold(_rows(key, now - FD_WIN_S), store, now)):
+        rows = _rows(key, now - FD_WIN_S)
+        store, olds = _load(key), _old_keys(rows, pl_outcome.aliases(key))
+        if not any(it["k"] == k for it in fold(rows, store, now)):
             return 400, {"ok": False, "err": "unknown item"}
+        # ⚠the old keys go with this write, or an un-ignore would come back from them on the next read
+        store = dict((x, m) for x, m in _renamed(store, {k: olds.get(k, [])}).items() if x not in olds.get(k, ()))
         m = store.get(k) or {"ig": 0, "req": None}
         if act == "req":
             m["req"] = {"at": now, "to": to}

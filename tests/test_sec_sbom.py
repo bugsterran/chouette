@@ -300,7 +300,7 @@ class Summary(unittest.TestCase):
                ("tools[0]", lambda j: j["tools"][0].update(notes=["mvn-unresolved"], unresolved=0)),
                ("tools[1]", lambda j: j["tools"][1].update(notes=["mvn-unresolved"], unresolved=2)),
                ("items", lambda j: j["items"][0].update(fixv="bad version!")),
-               ("items", lambda j: j["items"].append(dict(_it("osv-scanner", "GHSA-x", "high", "a"), ver="1")))]
+               ("items", lambda j: j["items"].append(dict(_it("bandit", "GHSA-x", "high", "a"), ver="1")))]
         for err, mut in bad:
             j = json.loads(json.dumps(good))
             mut(j)

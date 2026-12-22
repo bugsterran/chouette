@@ -207,7 +207,7 @@ class HookRowFieldsTest(unittest.TestCase):
         b = V.verdict({"events": rows, "scanning": False}, 30)
         self.assertEqual([(h.get("vd") or {}).get("why") for h in b["events"][0]["hooks"]], [None, None, "dup"])
 
-    def _cost_rows(self, groups, cost, runs):
+    def _cost_rows(self, groups, cost, runs, other=None):
         from unittest import mock
         items = [{"key": ["hooks", "PreToolUse"], "scope": sc, "file": "/nonexistent/settings.json",
                   "entry": {"matcher": m, "hooks": [{"type": "command", "command": "python3 /nonexistent/%s.py" % i}]}}
@@ -215,7 +215,7 @@ class HookRowFieldsTest(unittest.TestCase):
         with mock.patch.object(H, "hook_fires", return_value=(runs, "2026-10-20", False)), \
                 mock.patch.object(H, "hook_cost", return_value=cost), \
                 mock.patch.object(H, "_days_since", return_value=7):
-            hs = next(r["hooks"] for r in H._hook_rows(items, "/nonexistent", {}, since="2026-10-12") if r["ev"] == "PreToolUse")
+            hs = next(r["hooks"] for r in H._hook_rows(items, "/nonexistent", {}, since="2026-10-12", other=other) if r["ev"] == "PreToolUse")
         for h in hs:
             h["miss"] = 0   # the fake script paths do not exist; only cost verdicts are under test
         return hs
@@ -230,6 +230,42 @@ class HookRowFieldsTest(unittest.TestCase):
         b = V.verdict({"events": [{"ev": "PreToolUse", "hooks": hs}], "scanning": False}, 30)
         self.assertEqual(b["events"][0]["hooks"][0]["vd"]["vp"], {"avg": 1000, "runs": 4, "k": 1, "min": V.VD_SLOW_MS})
 
+    def test_other_project_hook_may_own_the_time(self):
+        c = {"mruns": 60, "ms": 240000, "blk": 1, "out": 1, "subs": ["Bash"], "amb": False, "full": True}
+
+        def why(other, **kw):
+            h = self._cost_rows([("user", "")], dict(c, **kw), 60, other)[0]
+            h["tdef"] = None   # only the cost verdicts are under test
+            v = V.verdict({"events": [{"ev": "PreToolUse", "hooks": [h]}], "scanning": False}, 30)["events"][0]["hooks"][0]
+            return h["cost"].get("x"), (v.get("vd") or {}).get("why")
+        self.assertEqual(why(None), (None, "slow"))
+        self.assertEqual(why({"PreToolUse": ["Bash"]}), (1, None))
+        self.assertEqual(why({"PreToolUse": ["("]}), (1, None))                    # a pattern that does not compile could fit
+        self.assertEqual(why({"PreToolUse": ["Edit"]}, subs=[""]), (1, None))      # no subject on record: any could
+        self.assertEqual(why({"PreToolUse": ["Edit"]}), (None, "slow"))
+        self.assertEqual(why({"Stop": [""]}), (None, "slow"))                      # another event
+        self.assertEqual(why({"PreToolUse": [""]}, blk=0, out=0), (1, "no_effect"))   # nothing printed or blocked by anyone
+
+    def test_other_mats_skips_same_project_disabled_and_user(self):
+        tmp = os.path.realpath(tempfile.mkdtemp())
+        try:
+            me, link, oth = (os.path.join(tmp, n) for n in ("me", "link", "other"))
+            os.mkdir(me)
+            os.mkdir(oth)
+            os.symlink(me, link)
+            it = lambda proj, scope="project", **k: dict({"kind": "hook", "key": ["hooks", "Stop"], "scope": scope, "proj": proj, "on": True, "file": "/s/x.json",
+                                                          "entry": {"matcher": "m", "hooks": [{"type": "command", "command": "secret.py"}]}}, **k)
+            self.assertEqual(H._other_mats([it(me), it(link), it("", "user"), it(oth, on=False), it(oth, kind="mcp"), it(oth, key=[])], me), {})
+            self.assertEqual(H._other_mats([it(oth)], me), {"Stop": ["m"]})
+        finally:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_background_hook_is_never_slow(self):
+        c = {"runs": 60, "avg": 4000, "blk": None, "out": None, "k": 1}
+        w = lambda bg: (V.verdict({"events": [{"ev": "Stop", "hooks": [_hook(bg=bg, cost=c)]}]}, 30)["events"][0]["hooks"][0].get("vd") or {}).get("why")
+        self.assertEqual((w(True), w(False)), (None, "slow"))
+
     def test_r4_cost_none_or_partial(self):
         self.assertIsNone(self._cost_rows([("user", "Bash")], None, 3)[0]["cost"])
         amb = {"mruns": 4, "ms": 40, "blk": 0, "out": 0, "subs": ["Bash"], "amb": True}
@@ -241,14 +277,26 @@ class HookRowFieldsTest(unittest.TestCase):
         hs[0]["tdef"] = None   # only the cost verdicts are under test
         self.assertNotIn("vd", V.verdict({"events": [{"ev": "PreToolUse", "hooks": hs}], "scanning": False}, 30)["events"][0]["hooks"][0])
 
-    def _row(self, fires, entry=None, scope="user", ev="PreToolUse", days=7, uses=None, over=False, **hook):
+    def _row(self, fires, entry=None, scope="user", ev="PreToolUse", days=7, uses=None, over=False, scan=False, **hook):
         from unittest import mock
         h = dict({"type": "command", "command": "python3 /nonexistent/g.py"}, **hook)
         it = {"key": ["hooks", ev], "scope": scope, "file": "/nonexistent/settings.json", "entry": dict(entry or {}, hooks=[h])}
         cost = {"mruns": 60, "ms": 600, "blk": 0, "out": 0, "subs": [""], "amb": False, "full": True}
         with mock.patch.object(H, "hook_fires", return_value=fires), mock.patch.object(H, "hook_cost", return_value=cost), \
                 mock.patch.object(H, "hook_over", return_value=over), mock.patch.object(H, "_days_since", return_value=days):
-            return next(r["hooks"] for r in H._hook_rows([it], "/nonexistent", uses or {}, since="2026-10-12") if r["ev"] == ev)[0]
+            return next(r["hooks"] for r in H._hook_rows([it], "/nonexistent", uses or {}, since="2026-10-12", scan=scan) if r["ev"] == ev)[0]
+
+    def test_over_count_capped_at_real_calls(self):
+        f, m = (900, "2026-10-20", False), {"matcher": "Bash|mcp__a__b"}
+        uses = {"tool:Bash": {"n": 400}, "tool:mcp__a__b": {"n": 50}, "tool:Read": {"n": 9000}, "skill:Bash": {"n": 9}}
+        n = lambda **k: (lambda r: (r["n"], r["over"]))(self._row(f, m, **k))
+        self.assertEqual(n(uses=uses, over=True), (450, True))
+        self.assertEqual(n(uses={"tool:Read": {"n": 9}}, over=True), (900, True))   # no fitting call on record: unknown, no cap
+        self.assertEqual(n(uses=uses, over=True, scan=True), (900, True))           # partial index
+        self.assertEqual(n(uses=uses), (900, False))
+        self.assertEqual(n(uses=dict(uses, **{"tool:Bash": {"n": 5000}}), over=True), (900, True))   # a cap never raises
+        floor = dict(uses, **{"hookc:PreToolUse:Bash#" + H.hook_hash("python3 /nonexistent/g.py"): {"n": 500, "last": 9}})
+        self.assertEqual(n(uses=floor, over=True), (500, True))                      # never under the transcript floor
 
     def test_project_hook_takes_no_all_project_counts(self):
         f = (900, "2026-10-20", False)

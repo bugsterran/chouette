@@ -70,7 +70,8 @@ class EvalApi(unittest.TestCase):
                                         "verdict": "pl_broke"})   # R3: counts only, no list/files
         self.assertEqual(b["rep"], {"date": "2026-10-14", "path": "/d/eval/k/reports/2026-10-14.md"})
         self.assertEqual(self.oc_calls, [("flow", [])])   # _is_review: agent "a" and a non-catalog title are not review
-        self.assertEqual(self.v.review_titles([{"title": "x", "agent": "my-reviewer"}, {"title": "y", "agent": "a"}]), ["x"])
+        back = {"goto": "y", "max": 1}
+        self.assertEqual(self.v.review_titles([{"title": "x", "agent": "my-reviewer", "onFail": back}, {"title": "y", "agent": "a", "onFail": back}]), ["x"])
         self.assertEqual(b["graded"], {"n": 1, "m": 3, "unred": 0, "unstable": ["check"]})   # check is red-checked but flaky
         self.assertEqual(b["stages"], [
             {"title": "build", "catch": {"caught": 7, "n": 8}, "red": "pass", "unstable": False, "ci": {"lo": 53, "hi": 98},
@@ -78,6 +79,20 @@ class EvalApi(unittest.TestCase):
             {"title": "check", "catch": None, "red": "none", "unstable": True, "ci": None, "agree": {"k": 2, "n": 3}},   # unknown verdict -> none
             {"title": "review", "catch": None, "red": "none", "unstable": False, "ci": None, "agree": None}])
         self.assertEqual(self.calls, [("flow", self.proj)])
+
+    def test_p7_loop_backs_need_a_stage_that_can_send_back(self):
+        """A review stage without `onFail` cannot loop back: no rate and no «healthy», never 0%."""
+        oc, back = chouette("pl_outcome"), {"goto": "build", "max": 1}
+        rel = [{"title": "check", "agent": "my-verifier"}, {"title": "tag", "agent": "general-purpose"}]
+        self.assertEqual(self.v.review_titles(rel), [])
+        w = oc._lb([{"lb": []}] * 9, self.v.review_titles(rel))
+        o = {"proc": {"runs": 9}, "result": {"n": 3}, "lb": {"cur": w, "prev": w}}
+        self.assertEqual((w, oc.verdict(o)), ({"n": 0, "k": 0}, "pl_unknown"))
+        self.assertFalse([s for s in oc.sentences(None, o) if "loop-backs" in s])
+        two = [{"title": "build", "agent": "impl"}, {"title": "review", "agent": "my-reviewer", "onFail": back},
+               {"title": "verify", "agent": "my-verifier", "onFail": back}]
+        self.assertEqual(self.v.review_titles(two), ["review", "verify"])
+        self.assertEqual(oc._lb([{"lb": [{"f": "review"}]}, {"lb": [{"f": "verify"}]}, {"lb": []}], self.v.review_titles(two)), {"n": 3, "k": 2})
 
     def test_counts_only(self):
         _c, b = self.v.pl_eval(self.proj, "flow")

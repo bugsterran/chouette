@@ -105,14 +105,14 @@ const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'P
   // No pass in the window is unknown, never «0/0».
   result0: 'Result: no pass checked yet', result0u: 'Result: no pass checked, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})',
   // Each % carries its k/n: a bare % hides how few runs it rests on (1/8 reads very differently from 100/800).
-  lb: 'Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)', lb0: 'Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data',
+  lb: 'Review or verify loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)', lb0: 'Review or verify loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data',
   // No runs in the last 30 days is unknown, never «0% (0/0)» against the earlier window.
-  lbp: 'Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)',
+  lbp: 'Review or verify loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)',
   rep: 'Latest report {date}', norep: 'No report yet' };
 const plOcPct = c => c && c.n ? Math.round((c.k | 0) * 100 / c.n) : 0;
 // R4 verdict sentence per pl_outcome_counts.OC_VERDICT id (fixed English keys); unknown/absent id = no line.
 const PLE_VD = { pl_broke: 'A pass from this pipeline broke later.', pl_too_few: 'Fewer than 5 runs in the last 30 days, too few to judge.',
-  pl_loopback: 'Review loop-backs rose sharply against the 30 days before.', pl_refix: 'Fixes after passes rose sharply against the 30 days before.',
+  pl_loopback: 'Review or verify loop-backs rose sharply against the 30 days before.', pl_refix: 'Fixes after passes rose sharply against the 30 days before.',
   healthy: 'No pass broke, enough runs, loop-backs steady.', pl_unknown: 'Not enough data to judge.' };
 // Pure: first «Result layer» line; a verdict that needs action carries 47g's «Next step» fold (same relay as the Harness report). ⚠pl_unknown has no guide and no colour.
 function plEvalVerdict(o, name){
@@ -130,7 +130,7 @@ function plEvalOutcome(ev, name){
   const L = (g.m > 0 ? [TV({msg: PLE_OC.gate, vars: {g: g.n | 0, m: g.m | 0}})] : []).concat([TV({msg: PLE_OC.proc, vars: {runs: p.runs | 0, jump: p.jump | 0}}),
     uc && typeof uc === 'object' ? TV({msg: n0 ? PLE_OC.result0u : PLE_OC.resultu, vars: Object.assign(rv, {u: r.unchecked | 0, nc: uc.nocommit | 0, oh: uc.offlog | 0, ng: uc.git | 0})})
       : n0 ? T(PLE_OC.result0) : TV({msg: PLE_OC.result, vars: rv})]);
-  // Two-window trend line (fixed-again rate, review loop-backs): one choice rule for both; no runs in either window = no line.
+  // Two-window trend line (fixed-again rate, review or verify loop-backs): one choice rule for both; no runs in either window = no line.
   const trend = (t, both, one, none) => {
     if(!t || typeof t !== 'object') return;   // absent on older bodies: no line, never 0%
     const cur = t.cur || {}, prev = t.prev || {}, ck = Math.min(cur.k | 0, cur.n | 0), pk = Math.min(prev.k | 0, prev.n | 0);   // = pl_outcome.counts() clamp k <= n
@@ -153,8 +153,9 @@ function plEvalEff(eff, cost){
   const tk = v => v != null ? (typeof fmtTok === 'function' ? fmtTok(+v) : String(+v)) : '—';
   const C = cost && typeof cost === 'object' ? cost : {}, sh = C.share && typeof C.share === 'object' ? C.share : {};
   const shr = t => Object.prototype.hasOwnProperty.call(sh, t) && sh[t] != null ? String(+sh[t]) + '%' : '—';
-  // tn = runs whose tokens are known; a median over fewer runs than ran says so (no tn on older bodies = no note)
-  const kn = e => e && e.tok != null && e.tn > 0 && e.tn < e.n ? ' <span class=pleci>' + esc(TV({msg: '{tn} of {n} runs known', vars: {tn: e.tn | 0, n: e.n | 0}})) + '</span>' : '';
+  // k = runs whose value v is known (sn time, tn tokens); a median over fewer runs than ran says so (no count on older bodies = no note)
+  const knTxt = (k, e) => esc(TV({msg: '{tn} of {n} runs known', vars: {tn: k | 0, n: e.n | 0}}));
+  const kn = (v, k, e) => e && v != null && k > 0 && k < e.n ? ' <span class=pleci>' + knTxt(k, e) + '</span>' : '';
   const L = [], B = C.bud && typeof C.bud === 'object' && +C.bud.tok > 0 ? C.bud : null;   // L holds escaped HTML pieces
   if(C.mn > 0 && C.med != null) L.push(esc(TV({msg: 'Median per run: {tok} tokens ({n} runs)', vars: {tok: tk(C.med), n: C.mn | 0}})));
   if(C.last && typeof C.last === 'object'){
@@ -171,8 +172,8 @@ function plEvalEff(eff, cost){
   }
   if(B && B.m > 0) L.push(esc(TV({msg: 'Over budget in {k} of {m} runs', vars: {k: B.over | 0, m: B.m | 0}})));
   return '<table class=pleeff><caption>' + esc(T('Stage cost (last 30 days)')) + '</caption><tr><th>' + esc(T('Stage')) + '</th><th>' + esc(T('Median time')) + '</th><th>' + esc(T('Median tokens')) + '</th><th>' + esc(T('Share')) + '</th><th>' + esc(T('Runs')) + '</th></tr>'
-    + E.map(([t, e]) => '<tr><td>' + esc(typeof plgShow === 'function' ? plgShow(t) : t) + '</td><td>' + esc(e && e.sec === null ? '—' : dur((e && e.sec) | 0)) + '</td><td>'
-      + esc(tk(e && e.tok != null ? e.tok : null)) + kn(e) + '</td><td>' + esc(shr(t)) + '</td><td>' + esc(String((e && e.n) | 0)) + '</td></tr>').join('') + '</table>'
+    + E.map(([t, e]) => '<tr><td>' + esc(typeof plgShow === 'function' ? plgShow(t) : t) + '</td><td' + (e && e.sn != null ? ' title="' + knTxt(e.sn, e) + '"' : '') + '>' + esc(e && e.sec === null ? '—' : dur((e && e.sec) | 0)) + kn(e && e.sec, e && e.sn, e) + '</td><td>'
+      + esc(tk(e && e.tok != null ? e.tok : null)) + kn(e && e.tok, e && e.tn, e) + '</td><td>' + esc(shr(t)) + '</td><td>' + esc(String((e && e.n) | 0)) + '</td></tr>').join('') + '</table>'
     + (L.length ? '<div class=pleeffs>' + L.map(x => '<div>' + x + '</div>').join('') + '</div>' : '');
 }
 function plEvalPanel(ev){

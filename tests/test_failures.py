@@ -5,6 +5,8 @@ No live files are written: `_card_add` is replaced by a recorder in failures, an
 """
 import json
 import os
+import shutil
+import subprocess
 import tempfile
 import time
 import unittest
@@ -12,7 +14,8 @@ from datetime import datetime, timezone
 from unittest import mock
 
 from tests import _clock
-from tests._load import chouette
+from tests._load import ROOT, chouette
+from tests._node import node_e
 
 F = chouette("failures")
 S = chouette("failures_scan")   # grading/signature/line parsing moved there 2026-09-24
@@ -41,10 +44,10 @@ def _notif(summary, status="failed", tid="toolu_X1"):
                        "message": {"role": "user", "content": body}})
 
 
-def _tool_err(text):
+def _tool_err(text, uid=None):
     return json.dumps({"type": "user", "timestamp": _ts(), "cwd": "/w/repo",
                        "message": {"role": "user", "content": [
-                           {"type": "tool_result", "is_error": True, "content": text}]}})
+                           dict({"type": "tool_result", "is_error": True, "content": text}, **({"tool_use_id": uid} if uid else {}))]}})
 
 
 class GradeTests(unittest.TestCase):
@@ -164,6 +167,56 @@ class LineTests(unittest.TestCase):
         self.assertEqual((d["kind"], d["grade"]), ("deny", "mine"))
         self.assertEqual((u["kind"], u["grade"], u["why"]), ("api", "cut", "is temporarily unavailable"))
         self.assertEqual((t["kind"], t["grade"], t["sig"]), ("tool", "noise", "Exit code N"))
+
+
+    def test_pretooluse_block_is_hook_only_at_the_start(self):
+        t = "PreToolUse:Bash hook error: [python3 /h/gate.py]: not allowed"
+        (h,) = S._fail_line(_tool_err(t, "toolu_h"), {"toolu_h": "Bash"})
+        self.assertEqual((h["kind"], h["grade"], h["tool"]), ("hook", "mine", "Bash"))
+        self.assertEqual(F._pub_sig(h), "훅이 막음 — Bash")                 # the hook's command and message stay server-side
+        (m,) = S._fail_line(_tool_err("Exit code 1\nlog: " + t))
+        self.assertEqual((m["kind"], m["grade"]), ("tool", "noise"))
+
+    def test_auto_mode_without_verdict_is_api_not_a_tool_failure(self):
+        t = "The server-side auto mode classifier gave no verdict for %s: SECRET-REASON"
+        sigs = set()
+        for tool in ("Agent", "Bash"):
+            for lead in ("", "Error: "):
+                (e,) = S._fail_line(_tool_err(lead + t % tool, "toolu_n"), {"toolu_n": tool})
+                self.assertEqual((e["kind"], e["grade"], e["why"]), ("api", "cut", "auto mode classifier gave no verdict"))
+                sigs.add(F._pub_sig(e))
+        self.assertEqual(sigs, {"자동 모드 판정 없음"})                      # one signature, nothing of the text in it
+        (d,) = S._fail_line(_tool_err("Permission for this action was denied by the server-side auto mode classifier. Reason: x"))
+        self.assertEqual(d["kind"], "deny")
+        (f,) = S._fail_line(_tool_err("x" * 300 + t % "Bash"))
+        self.assertEqual(f["kind"], "tool")
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_no_verdict_signature_has_english(self):
+        js = "const I18N = {ko: {}}; let LANG = 'en';\n"
+        for n in ("06-i18n-g.js", "06-i18n-zzzm-overview.js"):
+            with open(os.path.join(ROOT, "web", "js", n), encoding="utf-8") as f:
+                js += f.read() + "\n"
+        r = subprocess.run(node_e(js + "console.log(srvEn('자동 모드 판정 없음'));"), capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.stdout.strip(), "Auto mode gave no verdict", r.stderr)
+
+
+class DedupeTests(unittest.TestCase):
+    def _events(self, *files):
+        with mock.patch.object(S, "_fail_transcripts", return_value=[(0, "/p/s%d.jsonl" % i) for i in range(len(files))]), \
+                mock.patch.object(S, "_fail_prune"), \
+                mock.patch.object(S, "_fail_read", side_effect=lambda fp: files[int(fp[4:-6])]):
+            return S._fail_events(24)[0]
+
+    def test_equal_texts_in_one_minute_are_separate_and_copies_are_one(self):
+        ev = lambda uid: S._fail_line(_tool_err("Exit code 1", uid))[0]
+        two = self._events([ev("toolu_a"), ev("toolu_b")])
+        self.assertEqual(len(two), 2)
+        self.assertFalse(any("uid" in e or "toolu_a" in json.dumps(e) for e in two))   # the id never leaves the scan
+        self.assertEqual(len(self._events([ev("toolu_a")], [ev("toolu_a")])), 1)       # a resumed or forked copy
+        old = ev(None)
+        old.pop("uid")
+        self.assertEqual(len(self._events([dict(old), dict(old)])), 1)                 # no id: the text + minute key
 
 
 class AlertTests(unittest.TestCase):

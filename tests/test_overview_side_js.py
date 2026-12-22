@@ -183,6 +183,49 @@ class OverviewSide(unittest.TestCase):
         self.assertIn("<span class=ovmc>0 flows</span>", row({"modules": "x", "flows": []}))   # an empty array is a known 0
         self.assertNotIn("ovmc", row({"modules": None, "flows": {"n": 3}}))
 
+    def test_modules_exclude_externals_and_stores(self):
+        ms = [{"kind": "module"}, {"kind": "module"}, {"kind": "entry"}, {"kind": "external"}, {"kind": "store"}]
+        d = {"ok": True, "at": T0 - DAY, "modules": ms, "flows": [{}]}
+        card = body(html(js([sess(1, repos=["/r"])]), CLOCK + "OV.tab = 'map';" + cache({"/r": d})), "ovmapc")
+        self.assertIn("<span class=ovmc>3 modules · 1 flows</span>", card)
+        self.assertIn("3 modules · 2 external or store", card)                                # the rest is named in the tip
+
+    def test_security_open_from_an_earlier_scan(self):
+        prev = "function archChkPrev(d){ return d.prev || null; }"
+
+        def show(d, pre=prev):
+            h = html(js([sess(1, repos=["/r"])]), pre + CLOCK + "OV.tab = 'sec';" + cache({"/r": d}))
+            return body(h, "ovsecc"), tab(h, "sec")
+        d = dict(sec_d(), prev={"n": 3, "lv": "high", "tools": []})
+        card, (b, bg) = show(d)
+        self.assertIn("<b>3 open from an earlier scan</b>", card)
+        self.assertIn('<i class="ovsb-high"', card)
+        self.assertNotIn("ovsb-ok", card)                                                     # not the clean bar
+        self.assertNotIn("<b>0</b>", card)
+        self.assertEqual(bg, '<span class="ovbg ovbg-high" aria-hidden=true><b>3</b></span>')
+        self.assertIn("3 open from an earlier scan", b)
+        card, (_, bg) = show(dict(sec_d(c=1), prev={"n": 3, "lv": "high"}))                   # findings now: both, the worse level on the tab
+        self.assertIn("3 open from an earlier scan", card)
+        self.assertIn('ovsev-critical"', card)
+        self.assertIn("ovbg-critical", bg)
+        self.assertIn("ovbg-high", show(dict(sec_d(l=2), prev={"n": 3, "lv": "high"}))[1][1])
+        self.assertIn("≥3 open from an earlier scan", show(dict(sec_d(), prev={"n": 3, "lv": "high", "ge": True}))[0])   # cut list: a minimum
+        off = {"ok": True, "prev": {"n": 2, "lv": "x<"}, "checks": {"security": {"at": T0 - 60, "tools": [{"id": "semgrep", "status": "missing"}]}}}
+        card, _ = show(off)
+        self.assertIn("Security not checked", card)
+        self.assertIn('ovsev-medium"><b>2 open', card)                                        # an unknown level never reaches the class
+        for pre, x in ((prev, sec_d()), ("", d)):                                             # nothing open, or 84l without the function
+            card, (_, bg) = show(x, pre)
+            self.assertIn("ovsb-ok", card)
+            self.assertEqual(bg, "")
+
+    def test_security_row_stale_mark(self):
+        d = sec_d(h=1)
+        row = lambda: body(html(js([sess(1, repos=["/r"])]), CLOCK + "OV.tab = 'sec';" + cache({"/r": d})), "ovsecc")
+        self.assertNotIn("stale", row())
+        d["checks"]["security"]["stale"] = True
+        self.assertRegex(row(), r"<span class=ovago>[^<]+ ⚠ stale</span>")
+
     def test_r2_metadata_only_sentinel_every_tab(self):
         S = SECRET
         r = {"name": "chg", "cur": "Design", "t0": 1, "rid": 1, "end": 0, "targ": S, "prompt": S, "stages": {"Design": {"o": "run", "targ": S, "prompt": S}}}

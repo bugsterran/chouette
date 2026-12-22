@@ -9,7 +9,7 @@ import os
 import re
 import time
 
-from chouette import arch_verify, ctxsrc, harness, harness_evidence, harness_flow, harness_person, harness_selfcheck, harness_trail, harness_verdict, sec_runtime, toolinv
+from chouette import arch_verify, ctxsrc, harness, harness_evidence, harness_flow, harness_person, harness_selfcheck, harness_trail, harness_verdict, pl_outcome, sec_runtime, toolinv
 from chouette.config import CODE_DIR, DATA_DIR
 from chouette.ext_store import PLAT_MODS
 from chouette.gitinfo import _wt_main
@@ -107,11 +107,30 @@ def harness_evidence_only(proj):
     return 200, {"ok": True, "evidence": harness_evidence.recent(proj, 60), "commits": harness_evidence.commits(proj)}
 
 
+def _landing(proj, ev, runs):
+    """report()'s `land`: {ts: full sha} of the PASSes with uncommitted changes that a commit of their own run followed, None on a git miss.
+    Window and commit rule = pl_outcome's (_passes, _resolve)."""
+    ps = []
+    for r in ev:
+        if r.get("kind") == "check" and r.get("rc") == 0 and r.get("dirty") is True:
+            w = next((x for x in runs if x["t0"] - pl_outcome.OC_PRE_S <= r["ts"] <= x["end"] + pl_outcome.OC_POST_S), None)
+            if w:
+                ps.append((r, w["end"]))
+    log = pl_outcome._log(proj, min(r["ts"] for r, _e in ps), [1]) if ps else []
+    if log is None:
+        return None
+    at = ((r["ts"], pl_outcome._resolve(r, end, log)) for r, end in ps)
+    return dict((ts, log[i][0]) for ts, i in at if i >= 0)
+
+
 def _results(proj):
     """«Results» keys: one evidence read feeds the list (newest 30) and the report (every row read); runtime = the
     stored patch card (sec_runtime, file read only — the viewer never looks versions up)."""
     ev, _floor = harness_evidence.scan(proj)
-    rep, p = harness_trail.report(ev, proj), harness_person.person(proj)
+    runs = pl_outcome.ledger(pl_outcome.repo_key(proj), ev[-1]["ts"]) if ev else []
+    # ⚠keyed by the runs, not the ledger's mtime: a run its hook never closed joins ledger() with no file change
+    rep = harness_trail.report(ev, proj, land=lambda: _landing(proj, ev, runs), land_key=tuple((r["t0"], r["end"]) for r in runs))
+    p = harness_person.person(proj, since=rep.get("since") or 0)   # same window as «caught»
     rep = dict(rep, counts=dict(rep["counts"], person=p["runs"]), person=p)   # ⚠copy: report() returns its cached dict
     return {"evidence": ev[:30], "report": rep, "guards": harness_flow.guards(proj),
             "runtime": sec_runtime.view(arch_verify.ARCH_DIR, time.time()),

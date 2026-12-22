@@ -263,11 +263,12 @@ function rtHeat(r){
 }
 // Card ⑤ models — server `models` (otel._otel_src_models): rows sorted by tokens, kinds main/agent/side = [requests, tokens].
 // [dark, light] per family, the same hue in both themes; unknown ids fall back to grey.
-const RT_MFAM = {opus: ['#b07acc', '#8f55ad'], sonnet: ['#5b8def', '#3a6fd4'], haiku: ['#4fa8b8', '#2f8394']};
+const RT_MFAM = {opus: ['#b07acc', '#8f55ad'], sonnet: ['#5b8def', '#3a6fd4'], haiku: ['#4fa8b8', '#2f8394'],
+  fable: ['#e8913a', '#b8650f'], mythos: ['#5fa96a', '#3a8a3e']};
 const RT_MKIND = [['main', 'Main'], ['agent', 'Subagent'], ['side', 'Side calls']];
 // claude-opus-5-5 / claude-sonnet-4-5-20250929 / claude-3-5-haiku-20241022 -> [family, «Opus 5.5»]; anything else -> [null, id].
 function rtMdl(id){
-  const s = String(id || ''), m = /^claude-(?:(\d{1,2})-(?:(\d{1,2})-)?)?(opus|sonnet|haiku)(?:-(\d{1,2})(?:-(\d{1,2}))?)?(?:-\d{8})?(?:\[1m\])?$/.exec(s);
+  const s = String(id || ''), m = /^claude-(?:(\d{1,2})-(?:(\d{1,2})-)?)?(opus|sonnet|haiku|fable|mythos)(?:-(\d{1,2})(?:-(\d{1,2}))?)?(?:-\d{8})?(?:\[1m\])?$/.exec(s);
   if(!m) return [null, s];
   const v = m[4] ? m[4] + (m[5] ? '.' + m[5] : '') : m[1] ? m[1] + (m[2] ? '.' + m[2] : '') : '';
   return [m[3], m[3].charAt(0).toUpperCase() + m[3].slice(1) + (v ? ' ' + v : '')];

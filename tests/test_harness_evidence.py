@@ -103,9 +103,11 @@ class EvidenceTest(unittest.TestCase):
     def test_scan_all_rows_and_floor(self):
         self._write([_rec(self.repo, 1000 + i) for i in range(300)] + [_rec(self.other, 2000)])
         rows, floor = EV.scan(self.repo)
-        self.assertEqual((len(rows), rows[0]["ts"], rows[-1]["ts"], floor), (300, 1299, 1000, 0.0))   # past 120, whole file read
+        self.assertEqual((len(rows), rows[0]["ts"], rows[-1]["ts"], floor), (300, 1299, 1000, 1000))   # past 120; long enough to have been rotated
         self.assertEqual([r["ts"] for r in EV.recent(self.repo, 5)], [1299, 1298, 1297, 1296, 1295])
         self.assertEqual(EV.scan(""), ([], 0.0))
+        self._write([_rec(self.repo, 1000 + i) for i in range(EV.EV_KEEP - 1)])
+        self.assertEqual(EV.scan(self.repo)[1], 0.0)   # never rotated: whole history read
         EV.EV_READ_MAX = 4096
         self._write(["{junk"] + [_rec(self.other if i % 2 else self.repo, 1000 + i) for i in range(300)])
         rows, floor = EV.scan(self.repo)

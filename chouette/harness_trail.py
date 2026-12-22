@@ -212,13 +212,16 @@ def _ci_streak(rows):
     return n
 
 
-def report(rows, repo, git=True):
+def report(rows, repo, git=True, land=None, land_key=None):
     """{counts: {caught, held, again, reverted, gone, unchecked, checked}, incidents, checkpoints: {fast|full|other|ci: {runs, caught, listed}}, since} from
     newest-first evidence rows of `repo`. caught = every FAIL→PASS pair; incidents = the newest TR_INC_MAX pairs, each with
     its PASS state (states() rules) — the state counts tally those incidents only and sum to len(incidents)
     (again = broke | refixed: a later clean same-mode FAIL of an overlapping step, step-level only). since = oldest row ts read.
     ⚠A git miss or exhausted budget turns a clean «held» into «unchecked» (never «held») and the result is not cached;
-    git=False (demo) keeps the evidence-only state."""
+    git=False (demo) keeps the evidence-only state.
+    `land()` = {PASS ts: full sha of the commit it landed in} or None on a git miss, called on a cache miss only: a PASS with
+    uncommitted changes takes that commit's git state. ⚠`land_key` = what the map was built from: the run ledger row is
+    written after the PASS, so HEAD + newest ts alone would freeze «unchecked»."""
     rows = sorted((r for r in (_norm(x, ci=True) for x in (rows if isinstance(rows, list) else [])) if r), key=lambda r: r["ts"])
     cps = dict((k, {"runs": 0, "caught": 0, "listed": 0}) for k in ("fast", "full", "other", "ci"))
     cps["ci"]["streak"] = _ci_streak(rows)
@@ -227,19 +230,25 @@ def report(rows, repo, git=True):
     pairs = _pairs(rows)
     inc = list(reversed(pairs[-TR_INC_MAX:]))
     on = bool(git and isinstance(repo, str) and repo)
-    # own budget: per incident one rev-list (_fix) + the states() share, plus the HEAD lookup
+    # own budget: per incident one rev-list (_fix) + the states() share (its head or its landing commit, never both), plus the HEAD lookup
     ctx = _Ctx(repo, on, 1 + (TR_STATES_GIT + 1) * max(1, len(inc)))
     head = _head(ctx) if ctx.on else ""
     ctx.on = bool(head)
-    key = ("report", repo, head, rows[-1]["ts"])
+    key = ("report", repo, head, rows[-1]["ts"], land_key)
     if head and key in _TR_CACHE:
         return _TR_CACHE[key]
+    shas = land() if head and land and any(p["dirty"] is True for _f, p in inc) else {}
+    if shas is None:
+        shas, ctx.ok = {}, False   # git miss: not a final answer, so not cached
     incidents = []
     for f, p in inc:
         fx, h = _fix(f, p, ctx), _held(p, rows, ctx, head)
         st = h["state"]
         if on and st == "held" and h["head"] and not h["dirty"] and not h["git"]:
             st = "unchecked"   # head known but git never answered: not evidence that it held
+        elif st == "unchecked" and p["dirty"] is True and shas.get(p["ts"]):
+            got, ok = _git_state({"head": shas[p["ts"]]}, ctx, head)
+            st = got if ok else st
         fx["fail"].update(rc=f["rc"], failed=f["failed"] or None)   # 0 = no failure count recorded (ev_hook rows), not «0 failed»
         incidents.append(dict(fx, cp=_cp(p["mode"]), state=st, at=h["at"]))
     for r in rows:

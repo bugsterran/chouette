@@ -11,21 +11,24 @@ function tlPlRun(g, L){
   if(typeof FEATS === 'object' && FEATS && FEATS.pipeline === false) return null;
   const sids = new Set(((g && g.items) || []).map(x => x && x.sid).filter(Boolean));
   if(!sids.size) return null;
-  const all = [];
+  const all = [], seen = new Set();
+  // Earlier runs of the same name sit in r.past (no name/proj of their own); one entry per sid + name + rid.
+  const add = (sid, r, w, past) => { const id = r.rid != null ? r.rid : r.t0, k = sid + '\n' + r.name + '\n' + id; if(id != null){ if(seen.has(k)) return; seen.add(k); } all.push({ sid, r, w, past }); };
   // w = what the session's finished turn still waits on (its own background command, subagent or workflow; 20 waitOnLabel).
   // ⚠Between stages no stage is «run» while main waits on its own build: without w an unended run read «Aborted».
   const now = (L && L.now) || Date.now() / 1000;
-  (SESS || []).forEach(x => { if(x && sids.has(x.sid)){ const w = typeof waitOnLabel === 'function' ? waitOnLabel(x, x.state) : ''; (x.plrun || []).forEach(r => { if(r && r.name) all.push({ sid: x.sid, r, w: w && tlPlWaitTied(x, r, now) ? w : '' }); }); } });
+  (SESS || []).forEach(x => { if(x && sids.has(x.sid)){ const w = typeof waitOnLabel === 'function' ? waitOnLabel(x, x.state) : ''; (x.plrun || []).forEach(r => { if(!r || !r.name) return; add(x.sid, r, w && tlPlWaitTied(x, r, now) ? w : '', false);
+    (Array.isArray(r.past) ? r.past : []).forEach(q => { if(q && typeof q === 'object') add(x.sid, Object.assign({}, q, { name: r.name, proj: r.proj }), '', true); }); }); } });
   const newest = (a, b) => (b.r.t1 || 0) - (a.r.t1 || 0);
-  const open = all.filter(o => !o.r.end && (plPrLive(o.r) || o.w)).sort(newest);
+  const open = all.filter(o => !o.past && !o.r.end && (plPrLive(o.r) || o.w)).sort(newest);
   const w0 = (L && L.t0) || 0;
   const done = all.filter(o => !open.includes(o) && (o.r.t1 || 0) >= w0).sort(newest);
   const top = open.length ? open.slice(0, TLPL_MAX) : done.slice(0, 1);
   if(!top.length) return null;
   const mk = (o, fin) => tlPlOne(o, fin, g, L);
   const runs = top.map(o => mk(o, !open.includes(o))), ended = done.filter(o => !top.includes(o)).map(o => mk(o, true));
-  // Row status: a failed stage in any shown or folded run wins, then live, else ended.
-  const st = runs.concat(ended).some(p => tlPlSt(p) === 'fail') ? 'fail' : open.length ? 'run' : 'fin';
+  // Row status: a failed stage in any shown or folded run wins, then live, else ended. ⚠Not a past one: a later run of that name replaced it.
+  const st = runs.concat(ended).some(p => !p.past && tlPlSt(p) === 'fail') ? 'fail' : open.length ? 'run' : 'fin';
   return { runs, more: Math.max(0, open.length - TLPL_MAX), ended, st, key: top[0].sid };
 }
 // Is the work session x waits on part of run r? ⚠An unended run is kept 6 h (pl_runs PLR_KEEP_S): an unrelated command started
@@ -54,7 +57,7 @@ function tlPlOne(o, fin, g, L){
   const lt = plPrLt(pr, stages, ((L && L.now) || Date.now() / 1000) * 1000);
   // ⚠An ended run must not look live: a stage left at «run» shows its closed outcome.
   if(fin) Object.keys(lt).forEach(t => { if(lt[t].st === 'run'){ lt[t].st = 'done'; lt[t].cut = 1; lt[t].w1 = (S[plTk(t)] && (S[plTk(t)].t1 || S[plTk(t)].t0)) || lt[t].w0; } });
-  return { sid: o.sid, pr, proj, name: pr.name, titles: stages.map(s => s.title), lt, fin, w: fin ? '' : o.w || '', now: (L && L.now) || Date.now() / 1000 };
+  return { sid: o.sid, pr, proj, name: pr.name, titles: stages.map(s => s.title), lt, fin, past: !!o.past, w: fin ? '' : o.w || '', now: (L && L.now) || Date.now() / 1000 };
 }
 // plOc (48d) picks the stage context.
 function tlPlOc(st){ return st === 'wait' ? T('Waiting') : (PL_OUTCOME[st] ? plOc(st) : T('Waiting')); }
@@ -249,16 +252,18 @@ function tlPlLine(r, id, more, ev, shown){
     + (shown ? '<i class=tlpnm>' + esc(r.name) + '</i>' : '') + steps + now + m + (ev || '') + '</div>';
 }
 // ⚠An ended run's line reads as ended (outcome + how long ago), not as its last stage: the session often keeps working afterwards.
-// kOnly: return the outcome key ('ok' | 'fail' | 'stop') instead of html (head chips, tlPlHead).
+// kOnly: return the outcome key ('ok' | 'fail' | 'stop' | 'end') instead of html (head chips, tlPlHead).
 function tlPlEnd(r, cur, kOnly){
   // Done = the last non-skipped stage reached done (a «run» closed by the end counts); earlier «back» loops don't block it.
   const last = r.titles.slice().reverse().find(t => !(r.lt[t] && r.lt[t].st === 'skip'));
-  const k = tlPlSt(r) === 'fail' ? 'fail' : last && r.lt[last] && r.lt[last].st === 'done' ? 'ok' : 'stop';
+  // ⚠A past run's current stage is stamped done when it is archived: only 48n visitVerdict can say it passed (`stop` null = not recorded).
+  const k = tlPlSt(r) === 'fail' ? 'fail' : r.past ? (visitVerdict(r.pr.stages, +r.pr.end || 0, r.pr.stop, visitDefs(r.proj, r.name), r.pr.cur, true) === 'pass' ? 'ok' : r.pr.stop ? 'stop' : 'end')
+    : last && r.lt[last] && r.lt[last].st === 'done' ? 'ok' : 'stop';
   if(kOnly) return k;
   // ⚠'Failed|stage' context: plain 'Failed' maps to a different Korean sentence.
-  const lab = { ok: ['✓', T('Done')], fail: ['✕', T('Failed', 'stage')], stop: ['⏸', T('Aborted')] }[k];
+  const lab = { ok: ['✓', T('Done')], fail: ['✕', T('Failed', 'stage')], stop: ['⏸', T('Aborted')], end: ['', T('Ended')] }[k];
   const t1 = r.pr.end || r.pr.t1 || 0, sec = t1 ? Math.max(0, Math.round((r.now || Date.now() / 1000) - t1)) : -1;
-  return '<i class="tlpc tlpe tlpe-' + k + '"><strong><i aria-hidden=true>' + lab[0] + '</i> ' + esc(lab[1]) + '</strong>'
+  return '<i class="tlpc tlpe tlpe-' + k + '"><strong>' + (lab[0] ? '<i aria-hidden=true>' + lab[0] + '</i> ' : '') + esc(lab[1]) + '</strong>'
     + (cur ? ' · ' + esc(plgShow(cur)) : '') + (sec >= 0 ? ' · ' + esc(AGO(ago(sec))) : '') + '</i>';
 }
 // «+N done» chip: toggle this row's ended runs. ⚠Repaint only — paintTl keeps scroll; focus comes back by id (tlPlWire), never scrolled.

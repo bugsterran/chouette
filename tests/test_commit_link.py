@@ -129,6 +129,65 @@ class Scan(Base):
         self.assertEqual(cl._cl["files"][fp]["off"], os.path.getsize(fp))
         self.assertEqual([(x["sha"], x["tok"]) for x in self.recs(fp)], [("aaaaaaa", 22)])
 
+    def _legacy(self):
+        """Index the files as the old code did: the new model unpriced, no `pv` in the saved file."""
+        real = cl._req_cost
+        cl._req_cost = lambda m, u: (real(m, u)[0], 0.0 if m == "claude-opus-5-6" else real(m, u)[1])
+        try:
+            cl._cl_refresh()
+        finally:
+            cl._req_cost = real
+        with open(cl.CL_INDEX, encoding="utf-8") as f:
+            d = json.load(f)
+        for e in d["files"].values():
+            e.pop("pv")
+        with open(cl.CL_INDEX, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        cl._cl.update({"files": {}, "at": 0.0, "loaded": False, "more": False, "dirty": False})
+
+    def test_price_repair_adds_missing_cost_and_keeps_links(self):
+        def a(ts, mid, model, tool=None):
+            r = _asst(ts, mid, 1_000_000, tool)
+            r["message"]["model"] = model
+            return r
+        T = "2026-12-2%dT0%d:00:00Z"
+        new, old = "claude-opus-5-6", "claude-opus-5"
+        rows = [a(T % (0, 1), "m1", new), a(T % (0, 1), "m1", new), a(T % (0, 2), "m2", old, ("t1", "git commit -m one")),
+                _res(T % (0, 3), "t1", "[main aaaaaaa] one"),
+                a(T % (0, 4), "m3", new, ("t2", "git commit -m two")), _res(T % (0, 5), "t2", "[main bbbbbbb] two"),
+                a(T % (0, 6), "m4", new)]                 # after the last commit: belongs to the next one
+        fp = self.write("p/s1.jsonl", rows)
+        self._legacy()
+        self.write("p/s1.jsonl", [a(T % (0, 7), "m5", new, ("t3", "git commit -m three")),
+                                  _res(T % (0, 8), "t3", "[main ccccccc] three")], "a")
+        cl._cl_refresh()                                 # the tail is scanned with the price before the repair runs
+        before = [{k: v for k, v in r.items() if k != "usd"} for r in self.recs(fp)]
+        self.assertEqual([r["usd"] for r in self.recs(fp)], [5.0, 0.0, 4.0])
+        self.assertEqual(cl._cl_reprice(), 1)
+        self.assertEqual([r["usd"] for r in self.recs(fp)], [9.0, 4.0, 8.0])
+        self.assertEqual([{k: v for k, v in r.items() if k != "usd"} for r in self.recs(fp)], before)
+        ent = cl._cl["files"][fp]
+        self.assertAlmostEqual(ent["usd"], 21.0)
+        self.assertAlmostEqual(ent["last"][self.recs(fp)[-1]["rk"]][1], 21.0)
+        self.assertEqual(cl._cl_reprice(), 0)            # once only, also after a reload
+        cl._cl.update({"files": {}, "at": 0.0, "loaded": False})
+        cl._cl_refresh()
+        self.assertEqual((cl._cl_reprice(), [r["usd"] for r in self.recs(fp)]), (0, [9.0, 4.0, 8.0]))
+
+    def test_price_repair_runs_off_the_request_path(self):
+        fp = self.write("p/s1.jsonl", [_asst("2026-12-20T01:00:00Z", "m1", 10)])
+        self._legacy()
+        started = []
+        saved, cl.threading = cl.threading, types.SimpleNamespace(
+            Thread=lambda **k: types.SimpleNamespace(start=lambda: started.append(k["target"])))
+        try:
+            self.assertFalse(cl._cl_ensure())
+        finally:
+            cl.threading = saved
+        self.assertEqual((started, "po" in cl._cl["files"][fp]), ([cl._cl_bg], True))
+        cl._cl_bg()
+        self.assertNotIn("po", cl._cl["files"][fp])
+
     def test_subagent_attributed_to_parent(self):
         d = "-w/psid/subagents"
         fp = self.write(d + "/agent-x.jsonl", [_asst("2026-09-20T00:00:00Z", "m1", 5, ("t1", "git commit -m s")),

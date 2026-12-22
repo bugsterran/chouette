@@ -392,14 +392,16 @@ function buildQwho(){
     + (w ? ' <small' + (qwhoApprox(w) ? ' title="' + esc(T('estimated')) + '">≈' : '>') + esc(CLK(new Date(w.start * 1000))) + '~ · ' + esc(fmtTok(w.total || 0)) + '</small>' : '')
     + (w && w.partial && w.since ? ' <small class=sbwarn>· ' + esc(T('counting since')) + ' ' + esc(CLK(new Date(w.since * 1000))) + '</small>' : '')
     + '</div>';
-  if(!rows.length){ setHtml(el, h + '<div class=qwe>' + esc(T('No requests recorded this cycle')) + '</div>'); return; }
+  // Tokens of sessions with no account record (usage.quota_who, 2+ accounts): in no account's share.
+  const unk = w && w.unkTok > 0 ? '<div class=qwe>' + esc(TV({msg: 'Account unknown (sessions without an account record): {n}', vars: {n: fmtTok(w.unkTok)}})) + '</div>' : '';
+  if(!rows.length){ setHtml(el, h + '<div class=qwe>' + esc(T('No requests recorded this cycle')) + '</div>' + unk); return; }
   // pi rows (allow-listed plat) get the logo and a note that its login is folded into the main account.
   const piTip = T('pi requests with provider anthropic — the pi login is assumed to be this account');
   h += rows.map((r, i) => '<div class=qwr title="' + esc((r.plat === 'pi' ? piTip + '\n' : '') + (r.sids || []).map(x => x.sid + ' ' + fmtTok(x.tok)).join('\n')) + '">'
     + '<span class=qwn>' + (r.plat === 'pi' ? aiLogo('pi') + ' ' : '') + esc(r.name) + (r.n > 1 ? ' <small>×' + r.n + '</small>' : '') + '</span>'
     + '<span class=qwb><i style="width:' + Math.max(1, Math.min(100, r.share)) + '%;background:' + wkc(i) + '"></i></span>'
     + '<b>' + esc(fmtPct(r.share)) + '</b><small>' + esc(fmtTok(r.tok)) + '</small></div>').join('')
-    + (w.others ? '<div class=qwe>' + esc(T('Other', 'rest') + ' ' + w.others + (w.othersTok ? ' · ' + fmtTok(w.othersTok) : '')) + '</div>' : '');
+    + (w.others ? '<div class=qwe>' + esc(T('Other', 'rest') + ' ' + w.others + (w.othersTok ? ' · ' + fmtTok(w.othersTok) : '')) + '</div>' : '') + unk;
   setHtml(el, h);
 }
 {

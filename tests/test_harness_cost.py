@@ -1,4 +1,4 @@
-"""Harness «Gate cost» (chouette/harness_cost.py): tmp plmark dir, tmp pipeline file, fixed clock — no live files."""
+"""Harness «Gate cost» (chouette/harness_cost.py): tmp plmark dir, no evidence file, fixed clock — no live files."""
 import json
 import os
 import shutil
@@ -31,6 +31,8 @@ class CostTest(unittest.TestCase):
         os.makedirs(os.path.join(self.proj, ".claude", "pipelines"))
         for obj, k, v in ((HF, "HF_DIR", os.path.join(self.tmp, "plmark")), (HF, "_now", lambda: NOW),
                           (OC, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")),
+                          (HC.harness_evidence, "EV_FILE", os.path.join(self.tmp, "evidence.jsonl")),
+                          (HC.toolinv, "_raw_items", lambda: []),
                           (HC, "_now", lambda: NOW), (HC, "_policy", lambda proj: None)):
             p = mock.patch.object(obj, k, v)
             p.start()
@@ -86,53 +88,84 @@ class CostTest(unittest.TestCase):
         self.assertEqual(c["ev"]["blocked"][0]["by"], "")
 
     def test_r2_no_resume_or_pending_is_unknown(self):
-        dl = [{"c": "gate", "t": NOW - 9000, "title": "a"},                      # no resume recorded
+        dl = [{"c": "gate", "t": NOW - 9000, "title": "a"},                      # no resume recorded, none later for this stage
               {"c": "jump", "t": NOW - 600, "title": "b", "r": NOW - 500},     # within 30 min
               {"c": "tag", "t": NOW - 8000, "title": "c", "r": "soon"}]        # garbage resume = none
         c = self.cost([_run(dl)])
         self.assertEqual((c["blocked"], c["overridden"], c["unknown"]), (3, 0, 3))
         self.assertEqual(sorted(r["by"] for r in c["ev"]["unknown"]), ["none", "none", "pending"])
 
-    def test_r3_gate_sums_passes_with_loopback(self):
-        st = {"check": {"s": "done", "t0": NOW - 5000, "t1": NOW - 1000, "n": 2, "p0": NOW - 2000, "k": 2,
-                        "ps": [{"a": NOW - 5000, "b": NOW - 4000, "s": "back"}]},
-              "build": {"s": "done", "t0": NOW - 6000, "t1": NOW - 5000, "n": 1}}
-        c = self.cost([_run([], st=st)], gates={"change": ["check"]})
-        self.assertEqual(c["gate_ms"], 2000 * 1000)
-        self.assertFalse(c["gate_lb"])
-        self.assertEqual([(r["stage"], r["dur_ms"]) for r in c["ev"]["gate"]], [("check", 2000000)])
+    def ev(self, ts, *secs, **kw):
+        return dict({"kind": "check", "ts": ts, "mode": "fast", "steps": [{"name": "s%d" % i, "rc": 0, "secs": x} for i, x in enumerate(secs)]}, **kw)
 
-    def test_r3_gate_lower_bound_when_passes_dropped(self):
-        st = {"check": {"s": "done", "t0": NOW - 5000, "t1": NOW - 1000, "n": 4, "p0": NOW - 2000, "k": 4,
-                        "ps": [{"a": NOW - 5000, "b": NOW - 4000, "s": "back"}]}}
-        with open(os.path.join(self.proj, ".claude", "pipelines", "change.json"), "w", encoding="utf-8") as f:
-            json.dump({"stages": [{"title": "build"}, {"title": "check", "gate": "scripts/check.sh --fast"}]}, f)
-        c = self.cost([_run([], st=st)])
-        self.assertEqual(c["gate_ms"], 2000 * 1000)
-        self.assertTrue(c["gate_lb"])
+    def test_gate_time_sums_step_seconds(self):
+        """Measured check time only: a long stage that has a gate adds nothing."""
+        st = {"check": {"s": "done", "t0": NOW - 50000, "t1": NOW - 1000, "n": 1}}
+        rows = [self.ev(NOW - 100, 3, 0.0, 40.5), self.ev(NOW - 900, 100, mode="full"), self.ev(NOW - 950, 7, kind="ci"),
+                self.ev(NOW - HF.HF_KEEP_S - 1, 500)]
+        c = self.cost([_run([], st=st, t0=NOW - 50000)], evidence=rows)
+        self.assertEqual((c["gate_ms"], c["gate_lb"]), (143500, False))
+        self.assertEqual([(r["code"], r["stage"], r["ts"], r["dur_ms"], r["by"]) for r in c["ev"]["gate"]],
+                         [("fast", "", NOW - 100, 43500, ""), ("full", "", NOW - 900, 100000, "")])
 
-    def test_r3_no_gate_stage_is_none(self):
-        st = {"build": {"s": "done", "t0": NOW - 500, "t1": NOW - 100, "n": 1}}
-        c = self.cost([_run([], st=st)], gates={"change": []})
-        self.assertIsNone(c["gate_ms"])   # readable file without a gate stage: not measured, not 0
-        c = self.cost([_run([], st=st)], gates={"change": ["old-title"]})
-        self.assertIsNone(c["gate_ms"])   # renamed gate stage
+    def test_gate_time_unknown_seconds_is_a_lower_bound(self):
+        for bad in (self.ev(NOW - 50, None), self.ev(NOW - 50, "9"), self.ev(NOW - 50), self.ev(NOW - 50, 0.0)):   # one step at 0 = no start time kept
+            c = self.cost([], evidence=[bad, self.ev(NOW - 100, 5, 5)])
+            self.assertEqual((c["gate_ms"], c["gate_lb"], c["ev"]["gate"][0]["dur_ms"]), (10000, True, None), bad)
+            self.assertIsNone(self.cost([], evidence=[bad])["gate_ms"], bad)   # never 0
+        c = self.cost([], evidence=[self.ev(NOW - 50, 5, None)])
+        self.assertEqual((c["gate_ms"], c["gate_lb"]), (5000, True))
+
+    def test_gate_time_cut_read_is_a_lower_bound(self):
+        rows = [self.ev(NOW - 100, 5, 5)]
+        for floor, lb in ((0.0, False), (NOW - HF.HF_KEEP_S - 5, False), (NOW - 200, True)):
+            with mock.patch.object(HC.harness_evidence, "scan", lambda proj: (rows, floor)):
+                self.assertEqual(self.cost([])["gate_lb"], lb, floor)
+
+    def test_burst_of_denies_shares_the_resume(self):
+        t = NOW - 9000
+        dl = [{"c": "gate", "t": t, "title": "a"}, {"c": "gate", "t": t + 10, "title": "a"}, {"c": "gate", "t": t + 20, "title": "a", "r": t + 60}]
+        c = self.cost([_run(dl)])
+        self.assertEqual((c["blocked"], c["unknown"], c["pause_ms"]), (3, 0, 60000))   # one span, not three
+        c = self.cost([_run([dict(dl[0], title="b")] + dl[1:])])
+        self.assertEqual((c["unknown"], c["ev"]["unknown"][0]["stage"]), (1, "b"))     # another stage: stays unknown
+        far = [dl[0], {"c": "jump", "t": t + 5, "title": "b", "r": t + 8}, dict(dl[2], t=t + 5000, r=t + 5060)]
+        self.assertEqual(self.cost([_run(far)])["unknown"], 1)                         # resumed in between: not the same burst
+
+    def test_hook_upper_bound(self):
+        rows = {"n": 3, "rows": [{"ev": "PreToolUse", "ms": 40}]}
+        seen = []
+        items = [{"kind": "hook", "scope": s, "on": on, "key": ("hook", e, i), "entry": {"matcher": s + e}}
+                 for i, (s, e, on) in enumerate((("user", "PostToolUse", True), ("project", "PostToolUse", True), ("plugin", "PostToolUse", False),
+                                                 ("user", "Stop", True)))]
+        over = lambda *a: seen.append(a) or True
+        with mock.patch.object(OH, "_oh_view", lambda since, top=0: rows), mock.patch.object(HC.toolinv, "_raw_items", lambda: items), \
+                mock.patch.object(OH, "hook_over", over):
+            c = self.cost([], hook=None)
+            self.assertEqual((c["hook_ms"], c["hook_ub"]), (40, True))
+            self.assertEqual([(a[0], a[1], a[3]) for a in seen], [("PreToolUse", "", ["userPostToolUse"])])
+            with mock.patch.object(HC.toolinv, "_raw_items", side_effect=OSError):
+                self.assertIs(self.cost([], hook=None)["hook_ub"], False)   # cannot be told
+            rows["n"] = 0
+            c = self.cost([], hook=None)
+            self.assertEqual((c["hook_ms"], c["hook_ub"]), (None, False))
+        self.assertIs(self.cost([], hook={"n": 1, "rows": []})["hook_ub"], False)
 
     def test_r3_pause_union_intervals(self):
         dl = [{"c": "gate", "t": NOW - 9000, "title": "a", "r": NOW - 8000},
               {"c": "jump", "t": NOW - 8500, "title": "a", "r": NOW - 7500},
               {"c": "tag", "t": NOW - 6000, "title": "a", "r": NOW - 5900},
-              {"c": "tag", "t": NOW - 5000, "title": "a"}]   # no resume: left out of the time
+              {"c": "tag", "t": NOW - 5000, "title": "a"}]   # no resume and no later block: left out of the time
         c = self.cost([_run(dl)])
         self.assertEqual(c["pause_ms"], (1500 + 100) * 1000)
         self.assertEqual(len(c["ev"]["pause"]), 3)
 
     def test_r3_missing_data_is_none_not_zero(self):
-        c = self.cost([])   # no runs, no pipeline file, no hook data
+        c = self.cost([])   # no runs, no evidence, no hook data
         for k in ("blocked", "overridden", "unknown", "gate_ms", "hook_ms", "pause_ms"):
             self.assertIsNone(c[k], k)
         c = self.cost([_run([], st={"check": {"s": "done", "t0": NOW - 50, "t1": NOW - 10, "n": 1}})])
-        self.assertIsNone(c["gate_ms"])   # pipeline file missing: not measured
+        self.assertIsNone(c["gate_ms"])   # a run without a recorded check: not measured
         self.assertEqual(c["blocked"], 0)
 
     def test_r3_hook_overhead_from_oh(self):

@@ -63,6 +63,7 @@ NET_RE = re.compile(r"ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENET
 WHY_NET = "offline (network unreachable or --offline)"
 WHY_NET_FAIL = "needs network"
 _RULE = re.compile(r"[A-Za-z0-9_./@:-]{1,60}")      # same shape as arch_checks.RULE_RE
+_VER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+:~-]{0,63}")   # same shape as sec_sbom.VER_RE (it imports this module)
 _GHSA = re.compile(r"GHSA(?:-[a-z0-9]{4}){3}")
 CVE_RE = re.compile(r"CVE-\d{4}-\d{4,7}")
 CVE_MAX = 3   # extra CVE aliases shown next to the rule; ⚠never part of the finding key (rule stays GHSA-first)
@@ -306,7 +307,7 @@ def parse_osv(text):
         for p in (r.get("packages") or ()) if isinstance(r, dict) else ():
             if not isinstance(p, dict):
                 continue
-            name = (p.get("package") or {}).get("name")
+            name, ver = (p.get("package") or {}).get("name"), (p.get("package") or {}).get("version")
             groups = [g for g in p.get("groups") or () if isinstance(g, dict)]
             for v in p.get("vulnerabilities") or ():
                 if not isinstance(v, dict) or not isinstance(v.get("id"), str):
@@ -317,6 +318,8 @@ def parse_osv(text):
                 g = next((g for g in groups if v["id"] in (g.get("ids") or ())), {})
                 out.append(_it(path, 1, rule, _lv("osv-scanner", (g.get("max_severity"), sv)), name,
                                "https://osv.dev/vulnerability/" + v["id"] if _RULE.fullmatch(v["id"]) else None, None, ids))
+                if isinstance(ver, str) and _VER.fullmatch(ver):   # ⚠two locked versions of one package are two findings
+                    out[-1]["ver"] = ver
     return out
 
 
@@ -498,7 +501,8 @@ def log_read(kdir):
 
 
 def log_view(kdir):
-    """{at_scan, at_review, open, resolved, fp} — each finding {sev, file, line, key, desc, src, ai, status, at, commit}.
+    """{at_scan, at_review, open, resolved, fp, n} — each finding {sev, file, line, key, desc, src, ai, status, at, commit}.
+    Lists are capped at LOG_ITEMS_MAX; n = {open, resolved, fp, ai (open review rows)} counted before the cap.
     Scan: resolved when absent from a later scan in which its tool ran ok; reappearing reopens it.
     Review: open until a mark (last mark wins); absence from a later review never resolves it.
     ⚠Model review is not deterministic: a finding missing from the next review is not evidence it was fixed.
@@ -532,6 +536,6 @@ def log_view(kdir):
                         and not (nt and TP.is_test(ident[2])):
                     x.update(status="resolved", at=r["at"], commit=r["commit"])
     rows = sorted(st.values(), key=lambda x: (SEV_RANK.get(x["sev"], 9), x["file"], x["line"], x["key"]))
-    pick = lambda s: [x for x in rows if x["status"] == s][:LOG_ITEMS_MAX]
-    return {"at_scan": at_scan, "at_review": at_review, "open": pick("open"), "resolved": pick("resolved"),
-            "fp": pick("false-positive")}
+    by = {k: [x for x in rows if x["status"] == s] for k, s in (("open", "open"), ("resolved", "resolved"), ("fp", "false-positive"))}
+    return dict({k: v[:LOG_ITEMS_MAX] for k, v in by.items()}, at_scan=at_scan, at_review=at_review,
+                n=dict({k: len(v) for k, v in by.items()}, ai=sum(1 for x in by["open"] if x["ai"])))

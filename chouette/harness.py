@@ -260,22 +260,45 @@ def _hook_k(ev, mats, sub):
     return sum(1 for m in mats if hook_fits(m, sub, ev))
 
 
-def _hook_cost(ev, m, since, mats, bg=False):
+def _tool_cap(ev, matcher, uses):
+    """Tool calls on record that the matcher could fit (`tool:<Name>` keys, MCP names included); 0 = no cap."""
+    return sum(int(v.get("n") or 0) for k, v in uses.items() if k.startswith("tool:") and hook_fits(matcher, k[5:], ev) is not False)
+
+
+def _other_mats(raw, proj):
+    """{event: [matcher]} of enabled hooks in other projects' settings. ⚠Matchers only: no name, path or command leaves here."""
+    me, out = os.path.realpath(proj), {}
+    for it in raw:
+        g = it.get("entry")
+        if it["kind"] != "hook" or it["scope"] != "project" or it.get("on") is False or not isinstance(g, dict) or len(it["key"]) < 2 \
+                or not it.get("proj") or os.path.realpath(it["proj"]) == me:
+            continue
+        m = g.get("matcher") if isinstance(g.get("matcher"), str) else ""
+        out.setdefault(str(it["key"][1]), []).extend(m for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else []) if isinstance(h, dict))
+    return out
+
+
+def _hook_cost(ev, m, since, mats, bg=False, other=()):
     """Row `cost` {runs, avg, blk, out, k} from OTel cost counts; None when unmeasured or ambiguous.
+    `x` = 1 when a hook of another project (`other` matchers) could have run in these firings: the time is then not this row's to answer for.
     blk / out turn None when some counted firings were not measured, so «never printed» is never claimed from part;
     ⚠also for a background hook, whose output comes after the firing is reported."""
     c = hook_cost(ev, m, since) if since else None
     if not c or c["amb"]:
         return None
     full = c.get("full") and not bg
-    return {"runs": c["mruns"], "avg": int(round(float(c["ms"]) / c["mruns"])),
-            "blk": c["blk"] if full else None, "out": c["out"] if full else None,
-            "k": max(_hook_k(ev, mats, s) for s in c["subs"])}
+    r = {"runs": c["mruns"], "avg": int(round(float(c["ms"]) / c["mruns"])),
+         "blk": c["blk"] if full else None, "out": c["out"] if full else None,
+         "k": max(_hook_k(ev, mats, s) for s in c["subs"])}
+    if any(_hook_k(ev, [o], s) or hook_fits(o, s, ev) is None for o in other for s in c["subs"]):   # bad pattern = could
+        r["x"] = 1
+    return r
 
 
-def _hook_rows(items, proj, uses, paths=None, since=""):
+def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
     """Rows per event; `paths` (when given) collects ref -> resolved script for /api/harness/file.
-    `since` (ymd) enables OTel firing counts (`nsrc` "otel", `nfrom` = first day covered)."""
+    `since` (ymd) enables OTel firing counts (`nsrc` "otel", `nfrom` = first day covered).
+    `other` = _other_mats; `scan` = the tool index is still partial, so its call counts cap nothing."""
     by = {}
     tools = [k[5:] for k in uses if k.startswith("tool:")]   # toolidx `tool:<Name>` keys
     mats = {}   # event -> matcher of every configured hook (all scopes), for the R2 «k hooks combined» count
@@ -314,9 +337,13 @@ def _hook_rows(items, proj, uses, paths=None, since=""):
             # ⚠OTel counts name no project: a project hook would take every other project's runs.
             own = it["scope"] == "project"
             if f and not f[2] and not own and (f[0] or _days_since(f[1]) >= HN_FIRE_MIN_D):
-                n, nsrc, nfrom = max(n, f[0]), "otel", f[1]
+                floor, n, nsrc, nfrom = n, max(n, f[0]), "otel", f[1]
+            over = nsrc == "otel" and hook_over(ev, m, since, post)
+            cap = _tool_cap(ev, m, uses) if over and not scan else 0
+            if cap:   # ⚠a bound from real calls, never a division by the observed ratio
+                n = max(floor, min(n, cap))
             bg = hook_bg(ev, h)
-            cost = _hook_cost(ev, m, since, mats.get(ev, []), bg) if f and not f[2] and not own else None
+            cost = _hook_cost(ev, m, since, mats.get(ev, []), bg, (other or {}).get(ev, ())) if f and not f[2] and not own else None
             quiet = int(not n and not nsrc)
             n = n if nsrc else (n or None)
             qwhy = "" if n is not None or not f else "proj" if own else "amb" if f[2] else "few"
@@ -339,7 +366,7 @@ def _hook_rows(items, proj, uses, paths=None, since=""):
                                           "eff": eff, "desc": desc, "n": n, "last": last, "quiet": quiet, "nsrc": nsrc, "nfrom": nfrom, "ndays": _days_since(nfrom), "plug": pn[:HN_CMD_MAX], "cost": cost,
                                           "miss": int(bool(sp) and os.path.isabs(sp) and not os.path.exists(sp)),
                                           "ch": _dup_key(h, c), "rm": rm, "bg": bg, "tdef": hook_tdef(ev, h), "qwhy": qwhy,
-                                          "over": nsrc == "otel" and hook_over(ev, m, since, post),
+                                          "over": over,
                                           "nomatch": _nomatch(ev, m, tools)})
     order = list(EVENTS) + sorted(e for e in by if e not in EVENTS)
     return [{"ev": e, "hooks": by.get(e, [])} for e in order if e in EVENTS or by.get(e)]
@@ -500,12 +527,14 @@ def harness(proj, days=30):
     counts = {k: sum(1 for it in items if it["kind"] == k and it["on"]) for k in ("skill", "cmd", "mcp")}
     # unchecked helper: pipelines() would rerun _proj_ok, and a cold allow-list waits 0.5 s on every check
     body = project_pipelines(proj)
+    scan = scanning(days)
     return 200, {"ok": True, "proj": proj, "days": days,
-                 "events": _hook_rows([it for it in items if it["kind"] == "hook"], proj, uses, since=_ymd(time.time() - days * 86400)),
+                 "events": _hook_rows([it for it in items if it["kind"] == "hook"], proj, uses, since=_ymd(time.time() - days * 86400),
+                                      other=_other_mats(raw, proj), scan=scan),
                  "rules": _rule_rows(proj), "agents": _agent_rows(proj, uses, _stage_refs(body, "agent", "general-purpose")), "counts": counts,
                  "mcps": _mcp_rows([it for it in items if it["kind"] == "mcp"], uses, mcp_status(days)),
                  "skills": _skill_rows([it for it in items if it["kind"] == "skill"], proj, uses, _stage_refs(body, "skill"),
-                                       [it for it in items if it["kind"] == "cmd"], own), "scanning": scanning(days)}
+                                       [it for it in items if it["kind"] == "cmd"], own), "scanning": scan}
 
 
 def _ref_path(proj, ref):

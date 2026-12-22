@@ -4,6 +4,19 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **Harness report numbers came from the wrong source** (`harness_trail.report` · `harness_cost` · `harness_flow._disk_runs` · `harness_person`).
+  - Cause: a gate runs before the commit, so nearly every PASS is «uncommitted» and read «unchecked»; «Gate time» summed whole stages with a `gate` (★2026-12-22: 14 h, the recorded steps add up to 3.9 h); 40 runs files were read across all projects; «Bug-fix runs» counted the whole ledger next to 5 days of «caught».
+  - ⇒ `harness_plat._landing` hands `report()` the commit each such PASS landed in (`pl_outcome._resolve`); gate time = `steps[].secs` of the check rows; runs files are cut by age, then 200; `person(since=report since)`. ★Same day, live: held 11 of 18, was 0.
+  - ⚠The ledger row is written after the PASS: the report cache key holds the runs (`land_key`), or «unchecked» freezes until the next commit. `harness_trail` must not import `pl_outcome` (cycle).
+  - ⚠`harness_evidence` reads a missing `secs` as 0: a one-step row at 0 is unknown, never 0 s. The hook stamps `r` on the last deny of a burst only (`harness_cost._resumed`).
+  - ⚠`evidence.jsonl` keeps the last 200 rows (★5.4 days), less than the 7-day window: from `EV_KEEP` rows on, `scan()` returns the oldest row's time as `floor` and the figure shows «≥». Keep `EV_KEEP` equal in reader and writers.
+- **A loop-back from a gated stage was always counted as a caught gate failure** (`hooks/plf_order.py` `pre`, `_gate_catch`).
+  - Cause: `gc` was raised by the declared loop-back alone (★12-22: a full gate passed, a review finding sent the run back, and the hook said «gate failed»).
+  - ⇒ The stage's newest gate row decides (`plf_ledger._gate_results`): rc 0 = no catch. ⚠No row = unknown = still a catch, so runs without evidence count as before.
+- **A run's `end` proves no pass** (`web/js/48j-pipeline-now.js`, `chouette/pl_outcome.py` `_unlink` · `_resolve`).
+  - Cause: the server stamps `end` on idle, resting and stopped runs too, and older hooks closed a replaced run at the next run's `t0`, so its last stage held idle time (★one stage read 41327 s).
+  - ⇒ A finished state comes from 48n `visitVerdict` (unknown definition = «Ended»); `_unlink` sets those last-stage seconds to None and keeps `end`.
+  - ⚠A PASS commit 60-900 s after the end counts only when `_owner` returns that very run. A loop-back rate needs a review or verify stage with `onFail`, else it is unknown, never 0%.
 - **A rollback right after a PASS was missed once 50 more commits landed** (`chouette/harness_trail.py` `_git_state`).
   - Cause: `git log -n 50 <pass>..HEAD` lists the newest 50, so the commits next to the PASS fell off first, and no match read as «held». ★2026-12-22 this repo: 27 of 78 PASS heads had more than 50 later commits.
   - ⇒ `TR_LOG_MAX` 2000 (★8 ms for 51 rows, 9 ms for all 1140 commits); one extra row is asked for, and a cut list without a match returns «no git answer», which `states()` · `landed()` · `report()` show as unchecked.
@@ -13,7 +26,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ Such a PASS counts only after `harness_trail.landed()` answered for its landing commit, else `uc.git`; `healthy` needs a checked pass and loop-back runs in both windows, else `pl_unknown`; `m` = stages with a gate; the visit label is «finished».
   - ⚠A commit that left history (`gone`: amend, rebase) is «not in history», never «broke». Evidence `dirty: null` = git gave no answer: unchecked, and its red breaks no earlier PASS; only a missing key reads clean (`harness_evidence.dirty_of`, one rule for every reader).
   - ⚠A session closed after the last stage writes no ledger row (★release 4 rows, 12 runs in 30 days): `ledger()` adds those from `plmark/`; `findings._rows` and `pl_judge._rows` do not, they need fields only a real row has.
-  - ⚠Ledger file order is not `end` order (a replaced run is written late): `ledger()` sorts. A renamed pipeline is mapped on read by `eval/<key>/alias.json`; `pl_judge._rows` reads the file itself and calls `aliases()` too. ⚠`findings._rows` stays unmapped on purpose: finding ids hash the pipeline name, so mapping would orphan the stored «ignored» marks (★7); old-name rows stay separate items. `tests/test_pl_outcome.py` `test_a4_*` · `test_a8_*` · `test_b17_*` · `test_b18_*`.
+  - ⚠Ledger file order is not `end` order (a replaced run is written late): `ledger()` sorts. A renamed pipeline is mapped on read by `eval/<key>/alias.json`; `pl_judge._rows` reads the file itself and calls `aliases()` too. `findings._rows` maps too; finding ids hash the pipeline name, so ⚠marks stored under an old name are read through `findings._old_keys` / `_renamed` and moved to the new key on the next write — without that the «ignored» marks (★7) are orphaned. `tests/test_pl_outcome.py` `test_a4_*` · `test_a8_*` · `test_b17_*` · `test_b18_*`.
 - **A half-landed multi-file hook edit turns the guards off in every running session** (`hooks/pl_flow.py` · `hooks/plf_*.py` · `hooks/pl_mark.py`).
   - Cause: sessions run `hooks/` straight from this folder, and the entry is fail-open: with a sibling missing or broken it prints nothing and exits 0. ★2026-12-22, mixed versions run by hand: old `pl_mark.py` + split `pl_flow.py` let an untagged Agent through (`known_pipelines` had moved, so its nudge raised); new `pl_mark.py` + old `pl_flow.py` still denied it.
   - ⇒ Build the edit in a clone and run the full gate there, then land it file by file (`cp` to a temp name, `mv -f`): new `plf_*.py`, then `pl_mark.py`, then `pl_flow.py`. Roll back in reverse: `pl_flow.py`, then `pl_mark.py`; unused siblings can stay.

@@ -133,6 +133,14 @@ const HN_QWHY = { amb: 'Telemetry does not name the MCP tool or agent, so the co
   proj: 'Telemetry does not name the project, so the count of a project hook is unknown', few: 'Telemetry covers too few days, so the count is unknown' };
 function hnQWhy(h){ return T(Object.prototype.hasOwnProperty.call(HN_QWHY, h.qwhy) ? HN_QWHY[h.qwhy] : 'Runs without output are not recorded, so the count is unknown'); }
 const HN_OVER = 'The CLI reported more firings than finished calls, so some may be counted twice';
+// A run count's bound: over = at most; outside telemetry only runs that left a record are known = at least.
+function hnLim(h){ return !(Number(h.n) > 0) ? '' : h.over ? '≤ ' : h.nsrc !== 'otel' ? '≥ ' : ''; }
+// Time measured per firing that other projects' hooks may share: said instead of a «Slow» verdict (harness.py cost.x).
+function hnShared(h){
+  const c = h.cost && typeof h.cost === 'object' ? h.cost : {};
+  return c.x ? '<span class="hncost hnvdr" style="opacity:.6" title="' + esc(TV({msg: 'avg {n} ms per firing over {m} firings, all projects', vars: {n: c.avg == null ? '?' : c.avg, m: c.runs == null ? '?' : c.runs}})) + '">'
+    + esc(T("time shared with other projects' hooks")) + '</span>' : '';
+}
 function hnChip(h, showEv){
   const ef = HN_EFF[h.eff] ? h.eff : 'unknown', sc = hnSc(h.scope);
   // Plugin hooks: the plugin name says what it is; the bare command (e.g. a CLI binary name) moves to the badge.
@@ -148,9 +156,9 @@ function hnChip(h, showEv){
     // ⚠Transcripts record only runs that printed something: quiet = no record, so the count is unknown («?»), not 0.
     // nsrc otel = every firing from Claude Code telemetry since nfrom, so 0 is a real 0.
     + '<i class="hncr' + (h.quiet ? ' hncrg' : '') + '"' + (h.n == null && !h.quiet ? '' : ' title="' + esc(h.quiet ? hnQWhy(h)
-      : (h.nsrc === 'otel' ? TV({msg: 'Firings this matcher fits, all projects, since {d} (Claude Code telemetry)', vars: {d: String(h.nfrom || '')}}) : T('Counts only runs that printed output'))
+      : (h.nsrc === 'otel' ? TV({msg: 'Firings this matcher fits, all projects, since {d} (Claude Code telemetry)', vars: {d: String(h.nfrom || '')}}) + ' · ' + T('A hook added later also counts firings from before it was added.') : T('Only runs that left a record'))
         + (h.over ? ' · ' + T(HN_OVER) : '') + (h.last ? ' · ' + stamp(h.last) : '')) + '"') + '>'
-      + (h.quiet ? '?' : h.nsrc === 'otel' && !h.n ? '0' + T('×') : (h.over && h.n ? '≤ ' : '') + hnCnt(h.n)) + '</i>' + (typeof hnRmBtn === 'function' ? hnRmBtn(h) : '') + '</span>' + hnVdRow(h) + (typeof hnHookHint === 'function' ? hnHookHint(h) : '') + '</div>';
+      + (h.quiet ? '?' : h.nsrc === 'otel' && !h.n ? '0' + T('×') : hnLim(h) + hnCnt(h.n)) + '</i>' + (typeof hnRmBtn === 'function' ? hnRmBtn(h) : '') + '</span>' + hnVdRow(h) + (typeof hnHookHint === 'function' ? hnHookHint(h) : '') + hnShared(h) + '</div>';
 }
 function hnLaneHtml(events){
   return '<div class=hnl>' + hnLanes(events).map((c, i) => (i ? '<span class=hna aria-hidden=true>→</span>' : '')
@@ -160,21 +168,18 @@ function hnLaneHtml(events){
     + (c.extra ? '' : '<div class=hnev title="' + esc(c.tool ? T('Tool runs') : c.evs.join(' / ')) + '">' + (c.tool ? esc(T('Tool runs')) : c.evs.map(esc).join(' / ')) + '</div>'
     + (c.tool ? '' : c.hooks.length ? c.hooks.map(h => hnChip(h)).join('') : '<div class=hnnone>' + esc(T('no hooks')) + '</div>') + '</div>')).join('') + '</div>';
 }
-// Summary over the lane hooks; ⚠Σn = telemetry runs where covered, else only runs that printed output (quiet/null hooks are left out).
+// Summary over the lane hooks. ⚠No total of runs: one firing runs many hooks, so a sum of `n` counts nothing.
 function hnSum(events){
   const hs = [].concat(...hnLanes(events).map(c => c.hooks));
-  let sum = 0, quiet = 0, block = 0, top = null;
+  let quiet = 0, block = 0, top = null;
   hs.forEach(h => {
     if(h.quiet || h.n == null) quiet++;   // no record: total = counted + quiet
     if(h.eff === 'block') block++;
-    if(h.n != null && !h.quiet){ const n = Number(h.n) || 0; sum += n; if(n && (!top || n > top.n)) top = { h: h, n: n }; }
+    if(h.n != null && !h.quiet){ const n = Number(h.n) || 0; if(n && (!top || n > top.n)) top = { h: h, n: n }; }
   });
-  const ot = hs.some(h => h.nsrc === 'otel');   // telemetry rows count every run, so the total is no longer «with output» only
-  const ov = hs.some(h => h.over && h.n && !h.quiet);
-  return '<div class=hnsum><span>' + esc(TV({msg: '{n} hooks', vars: {n: hs.length}})) + '</span> · <span title="' + esc((ot ? T('All runs where Claude Code telemetry covers the hook; otherwise only runs that printed output') : T('Counts only runs that printed output')) + (ov ? ' · ' + T(HN_OVER) : '')) + '">'
-    + esc(TV({msg: ot ? '{n} runs' : '{n} runs with output', vars: {n: (ov ? '≤ ' : '') + sum}})) + '</span> · <span>' + esc(TV({msg: 'no record {n}', vars: {n: quiet}})) + '</span> · '
+  return '<div class=hnsum><span>' + esc(TV({msg: '{n} hooks', vars: {n: hs.length}})) + '</span> · <span>' + esc(TV({msg: 'no record {n}', vars: {n: quiet}})) + '</span> · '
     + '<b' + (block ? ' class=warn' : '') + '>' + esc(TV({msg: 'can block {n}', vars: {n: block}})) + '</b>'
-    + (top ? ' · <span>' + esc(T('most runs: ') + (top.h.plug || hnBase(top.h.cmd || top.h.src)) + ' ' + (top.h.ev || '') + ' ' + (top.h.over ? '≤ ' : '') + top.n + T('×')) + '</span>' : '')
+    + (top ? ' · <span>' + esc(T('most runs: ') + (top.h.plug || hnBase(top.h.cmd || top.h.src)) + ' ' + (top.h.ev || '') + ' ' + hnLim(top.h) + top.n + T('×')) + '</span>' : '')
     + '</div>';
 }
 // Plain-word key for the effect badges + lane order, shown under «Hook flow».
@@ -263,8 +268,11 @@ function hnTools(list){
   });
   return '<div class=hnag>' + rows.join('') + '</div>';   // MCP lists stay whole
 }
+// Run counts cover every project, not the picked one: said in each header whose rows carry a count ('' = platform without counts).
+function hnCntWin(rows){ return (rows || []).some(r => r && (r.n != null || r.quiet)) ? TV({msg: 'counts = all projects, last {n} days', vars: {n: HN.days}}) : ''; }
+function hnCntHd(title, rows){ const w = hnCntWin(rows); return '<div class=brh2 style="flex-wrap:wrap"><b>' + esc(title) + '</b>' + (w ? ' <i>' + esc(w) + '</i>' : '') + '</div>'; }
 function hnToolBox(list, en, ctx){
-  return Array.isArray(list) ? '<div class=hnbx><div class=brh2><b>' + esc(T(en, ctx)) + '</b></div>' + hnTools(list) + '</div>' : '';
+  return Array.isArray(list) ? '<div class=hnbx>' + hnCntHd(T(en, ctx), list) + hnTools(list) + '</div>' : '';
 }
 async function hnLoad(proj, force){
   const k = hnKey(proj), plat = HN.plat;
@@ -336,9 +344,10 @@ function hnRes(list, bare){
   });
   return '<div class=hnres>' + head + hnFold(rows, 5, 'ev') + '</div>';
 }
-// Incident states (report incidents, harness_trail): [label, legacy class, verdict word tone (02-status.css .stat-w.is-*)]. ⚠state reaches a class only via this map.
+// Incident states (report incidents, harness_trail): [label, legacy class, verdict word tone (02-status.css .stat-w.is-*), tooltip]. ⚠state reaches a class only via this map.
+const HN_NOCOM = ['Not verified (no commit found)', 'No commit was found for this PASS, or git did not answer.'];
 const HN_TRS = { held: ['Stable', 'ok', 'ok'], broke: ['Regressed', 'ng', 'fail'], refixed: ['Re-fixed', 're', 'info'], reverted: ['Reverted', 'rv', 'fail'], gone: ['Dropped', 'gn', 'warn'],
-  unchecked: ['Unverified (uncommitted)', 'uc', 'idle'] };
+  unchecked: [HN_NOCOM[0], 'uc', 'idle', HN_NOCOM[1]] };
 function hnTrHead(x){
   x = x || {};
   const h = String(x.head == null ? '' : x.head);
@@ -374,7 +383,8 @@ function hnRep(d){
       return k === 'hooks' ? { runs: hnN(g.runs), caught: hnN(g.deny), listed: hnN(g.deny) } : { runs: hnN(c.runs), caught: n, listed: c.listed == null ? n : hnN(c.listed), streak: hnN(c.streak) }; } };
 }
 // Strip keys for this report; «Other gates» only when it ran, «Bug-fix runs» only when a bug-fix pipeline exists, CI only with recorded runs.
-function hnCpKeys(R){ return HN_CPK.filter(k => k === 'person' ? Array.isArray(R.p.pipes) && R.p.pipes.length > 0 : k === 'ci' ? R.cp(k).runs > 0 : k !== 'other' || R.cp(k).runs || R.cp(k).caught); }
+function hnHasPerson(R){ return Array.isArray(R.p.pipes) && R.p.pipes.length > 0; }
+function hnCpKeys(R){ return HN_CPK.filter(k => k === 'person' ? hnHasPerson(R) : k === 'ci' ? R.cp(k).runs > 0 : k !== 'other' || R.cp(k).runs || R.cp(k).caught); }
 function hnIncCp(x){ return x.cp !== 'hooks' && x.cp !== 'person' && HN_CP[x.cp] ? x.cp : 'other'; }
 // R1: four tile numbers straight from report.counts.
 // One-vs-many message key (English source); ko entries may share one text.
@@ -396,7 +406,7 @@ function hnTiles(R){
   const t = [['caught', 'Caught (red→green)', 'A gate failed, then a later run of the same gate passed'],
     ['held', 'Held', 'No later failure of the same step on record, and the commit was not rolled back'],
     ['again', 'Broke again', 'Failed again later or the fix was reverted', 1],   // again + reverted; Reverted stays an incident card state
-    ['person', HN_CP.person[0], HN_CP.person[2]]];
+    ['person', HN_CP.person[0], HN_CP.person[2]]].filter(x => x[0] !== 'person' || hnHasPerson(R));   // no pipeline declares it = not measured, not 0
   const unk = hnUnchecked(R), val = key => unk && (key === 'held' || key === 'again') ? '–' : key === 'again' ? k('again') + k('reverted') : k(key);
   const note = [];
   if(R.c.checked != null && k('checked') !== k('caught')) note.push(TV({msg: 'checked {n} of {m}', vars: {n: k('checked'), m: k('caught')}}));
@@ -429,7 +439,7 @@ function hnInc(x, go){
     + (x.mode ? '<em class=hnsc' + ((x.mode === 'fast' || x.mode === 'full' || x.mode === 'ci') ? ' title="' + esc(T(HN_CP[x.mode][2])) + '"' : '') + '>' + esc(x.mode) + '</em> ' : '') + hnTrHead(f) + ' ' + hnPF(false) + ' <i class=hnrepe>' + esc(ev) + '</i>' + ar
     + (typeof x.commits === 'number' ? '<i class=hntm>' + esc(TV({msg: hnPl(x.commits, '{n} commit', '{n} commits'), vars: {n: x.commits}})) + '</i>' + ar : '')
     + hnTrHead(p) + ' ' + hnPF(true) + ar
-    + (s ? '<b class="hntrs hntrs-' + s[1] + ' stat-w is-' + s[2] + '">' + esc(T(s[0])) + '</b>' : '<b class="hntrs stat-w is-idle">' + esc(x.state == null ? '?' : x.state) + '</b>')   // unknown state: muted text, never a verdict colour
+    + (s ? '<b class="hntrs hntrs-' + s[1] + ' stat-w is-' + s[2] + '"' + (s[3] ? ' title="' + esc(T(s[3])) + '"' : '') + '>' + esc(T(s[0])) + '</b>' : '<b class="hntrs stat-w is-idle">' + esc(x.state == null ? '?' : x.state) + '</b>')   // unknown state: muted text, never a verdict colour
     + (x.at && (x.state === 'broke' || x.state === 'reverted') ? ' <i class=hntm>' + esc(hnWhen(x.at)) + '</i>' : '') + '</span>'
     + (fl.length || st.length ? '<span class=hnsteps>' + fl.map(v => hnTrStep(v, false, 'FAIL→PASS')).join('') + st.map(v => hnTrStep(v, true, T('unchanged'))).join('') + '</span>' : '')
     + (typeof hnNxFold === 'function' && HN_NX_INC.indexOf(x.state) >= 0 ? hnNxFold(x.state, x) : '') + '</div>';
@@ -479,7 +489,7 @@ function hnGoScroll(){
 }
 function hnReport(d){
   if(HN.go && HN.go.proj !== PLS.proj) HN.go = null;   // target belongs to the project it was opened from
-  const R = hnRep(d), tl = Object.prototype.hasOwnProperty.call(HN_TILE, HN.tile) ? HN.tile : '';
+  const R = hnRep(d), tl = Object.prototype.hasOwnProperty.call(HN_TILE, HN.tile) && (HN.tile !== 'person' || hnHasPerson(R)) ? HN.tile : '';
   if(tl) HN.cp = '';   // one filter at a time: a pressed tile wins, so the strip never shows a second pressed button
   const cp = hnCpKeys(R).indexOf(HN.cp) >= 0 ? HN.cp : '';   // ⚠a filter whose button is not shown (project/platform switch) is ignored
   const inc = R.inc.map((x, i) => [x, i, hnMs((x.pass && x.pass.ts) || (x.fail && x.fail.ts))]).sort((a, b) => b[2] - a[2] || a[1] - b[1]).map(a => a[0]);   // newest first
@@ -535,6 +545,7 @@ const HN_READ = [['Caught (red→green)', 'a gate failed and a later run of the 
   ['Held', 'of those fixes, the ones with no later failure of the same step on record and no rollback of the commit; «–» = none could be checked'],
   ['Broke again', 'the same check step failed again in a later run, or the fix commit was reverted; the card says which'],
   ['Bug-fix runs', 'ended runs of a bug-fix pipeline; who found the defect is not recorded'],
+  HN_NOCOM,
   ['What is guarding', 'where each catch happened: hooks before an edit, check --fast right after (and in the pre-commit hook), check --full before a commit; bug-fix runs are listed beside them; click one to show only its cards'],
   ['Incident cards', 'one card per catch, newest first: red run → fix commits → green run → held or reverted']];
 function hnReadHtml(){
@@ -554,13 +565,13 @@ function hnCfgHtml(proj, emb){
   else if(d.ok === false) body = '<div class=hidnote>' + esc(T('Could not read the harness')) + (d.msg ? ' — ' + esc(hnMsg(d.msg)) : '') + '</div>';
   else body = (emb ? '' : hnPlatSwitch(HN.plats) + hnVdLine(d.verdict)) + (d.scanning ? '<div class=hidnote>' + esc(T('Counting runs…')) + '</div>' : '')
     + '<details class=hnflow data-hnflow' + (HN.flowOpen ? ' open' : '') + '><summary>'
-    + '<div class=brh2><b>' + esc(T('Hook flow')) + '</b> <i>' + esc(TV({msg: 'effects are estimates · counts = last {n} days', vars: {n: HN.days}})) + '</i></div>'
+    + '<div class=brh2 style="flex-wrap:wrap"><b>' + esc(T('Hook flow')) + '</b> <i>' + esc([T('effects are estimates'), hnCntWin([].concat(...(d.events || []).map(e => (e && e.hooks) || [])))].filter(Boolean).join(' · ')) + '</i></div>'
     + hnSum(d.events) + '</summary>' + hnLegend() + hnLaneHtml(d.events) + '</details>'
     + '<div class=hnbot><div class=hnbx><div class=brh2><b>' + esc(T('Rule files')) + '</b> <i>' + esc(T('load order')) + '</i></div>' + hnRules(d.rules) + '</div>'
-    + '<div class=hnbx><div class=brh2><b>' + esc(T('Agents ↔ pipelines')) + '</b></div>' + hnAgents(d.agents) + '</div>'
+    + '<div class=hnbx>' + hnCntHd(T('Agents ↔ pipelines'), d.agents) + hnAgents(d.agents) + '</div>'
     // Claude Code: skill/MCP rows (stage chips, check results) live in the Tools tab list (47 tvwRow); other CLIs keep them here.
     // ⚠Until /api/tools is loaded and ok (it loads only when the Tools tab opens) the list has no such rows: draw them here so «Check results» still has targets.
-    + (HN.plat === 'cc' && typeof tvwListed === 'function' && tvwListed() ? '' : hnToolBox(d.mcps, 'MCP servers', 'full') + (Array.isArray(d.skills) ? '<div class=hnbx><div class=brh2><b>' + esc(T('Skills')) + '</b></div>' + hnSkills(d.skills) + '</div>' : '')) + '</div>';
+    + (HN.plat === 'cc' && typeof tvwListed === 'function' && tvwListed() ? '' : hnToolBox(d.mcps, 'MCP servers', 'full') + (Array.isArray(d.skills) ? '<div class=hnbx>' + hnCntHd(T('Skills'), d.skills) + hnSkills(d.skills) + '</div>' : '')) + '</div>';
   // Project name as plain text: a button inside <summary> would toggle the fold.
   return '<div class="' + (emb ? '' : 'hnw ') + 'hncfgw"><details class=hncfg' + (HN.cfgShown ? ' open' : '') + '><summary class=hncfgs><div class=brh2><b>' + esc(T('Config map')) + '</b>'
     + (proj ? ' <i class=hncfgp>' + esc((typeof projAlias === 'function' && projAlias(proj)) || String(proj).split('/').pop()) + '</i>' : '') + (d && d.ok !== false ? hnVdSum(d.verdict) : '') + '</div></summary>' + body + '</details></div>';

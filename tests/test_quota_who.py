@@ -201,6 +201,39 @@ class InUseAccountCase(unittest.TestCase):
         self.assertEqual((w["start"], w["acct"]), (int(NOW - 3 * H), ""))
 
 
+    def equal_windows(self, prim, mine):
+        u._usage_add(NOW - 600, prim, 0, "aaaa1111-x")
+        u._usage_add(NOW - 600, mine, 0, "bbbb2222-y")
+        u._usage_add(NOW - 600, 70, 0, "eeee5555-z")   # no account record
+        q = {"five_hour": {"pct": 3, "resets_at": _iso(NOW + 2 * H)},
+             "accounts": [{"label": "mine", "five_hour": {"pct": 40, "resets_at": _iso(NOW + 2 * H)}}]}
+        return u.quota_who(q, now=NOW)
+
+    def test_only_the_shown_accounts_sessions(self):
+        w = self.equal_windows(300, 900)
+        self.assertEqual((w["acct"], w["total"], w["unkTok"]), ("mine", 900, 70))
+        self.assertEqual([(r["name"], r["tok"], r["share"]) for r in w["rows"]], [("beta", 900, 100.0)])
+
+    def test_primary_shown_leaves_the_other_out(self):
+        w = self.equal_windows(900, 300)
+        self.assertEqual((w["acct"], w["total"], w["unkTok"], w["othersTok"]), ("", 900, 70, 0))
+        self.assertEqual([r["name"] for r in w["rows"]], ["alpha"])
+
+    def test_single_account_counts_all_and_has_no_new_key(self):
+        u.claude_roots.accounts = lambda: [{"dir": "/cfg/prim", "label": "main", "primary": True}]
+        w = self.equal_windows(300, 900)
+        self.assertEqual(w["total"], 1270)
+        self.assertNotIn("unkTok", w)
+
+    def test_used5_rescales_the_primary_list_only(self):
+        st = _load.chouette("state")
+        saved, st.used5_peek = st.used5_peek, lambda now=None: (NOW - 3 * H, NOW + 2 * H, 5_000)
+        self.addCleanup(setattr, st, "used5_peek", saved)
+        w = {"start": int(NOW - 3 * H), "acct": "mine", "total": 900, "rows": [{"name": "beta", "tok": 900}]}
+        self.assertEqual(st._used5_one(None, w, NOW)[1], w)
+        self.assertEqual(st._used5_one(None, dict(w, acct=""), NOW)[1]["total"], 5_000)
+
+
 class ScaleSidsCase(unittest.TestCase):
     def test_sids_sum_to_row_after_rescale(self):
         st = _load.chouette("state")

@@ -248,9 +248,14 @@ def primary_owned(sid, fp):
         return bool(a and a["primary"])   # a recorded but unlisted config dir is never the primary
     if root_of(fp)[0]:
         return False
+    return not primary_shared()
+
+
+def primary_shared():
+    """True when another account uses the primary's projects dir (symlinked history)."""
     rows, acc, _br = _cached()
     pr = _real_projects(rows[0]["dir"])
-    return not any(_real_projects(a["dir"]) == pr for a in acc if not a["primary"])
+    return any(_real_projects(a["dir"]) == pr for a in acc if not a["primary"])
 
 
 def registry_sig(cfg_dir):

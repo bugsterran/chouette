@@ -250,6 +250,30 @@ def _deps(repo, dev, offline, rich=None):
         return [("WARN", "deps audit", "failed: %s" % type(e).__name__)]
 
 
+_RT_RANK = ("OK", "WARN", "FAIL")
+_RT_LINES = (("python (launchd", "python"), ("node (dev tooling)", "nodejs"))
+
+
+def _rt_raise(deps, rich):
+    """deps lines with the launchd python / dev node level raised to the runtime card's verdict of the same version, so
+    the report and the card agree. ⚠Never lowers; an unknown patch level (offline, no release list) changes nothing."""
+    r = rich[0] if rich and isinstance(rich[0], dict) else {}
+    items, out = [x for x in r.get("items") or () if isinstance(x, dict)], []
+    for lv, item, det in deps or ():
+        rt = next((k for pre, k in _RT_LINES if item.startswith(pre)), None)
+        it = next((x for x in items if rt and x.get("rt") == rt and x.get("cur") == det.split(" · ", 1)[0]), None)
+        p = it["patch"] if it and isinstance(it.get("patch"), dict) else {}
+        want = {"ok": "OK", "warn": "WARN", "fail": "FAIL"}.get(p.get("level"))
+        if want and p.get("eol_past"):
+            want = "FAIL"
+        if want and _RT_RANK.index(want) > (_RT_RANK.index(lv) if lv in _RT_RANK else len(_RT_RANK)):
+            lv = want
+            if p["level"] != "ok" and p.get("target"):
+                det += " · patch %s -> %s%s" % (it["cur"], p["target"], " (security)" if p.get("security") else "")
+        out.append((lv, item, det))
+    return None if deps is None else out
+
+
 def _rt_write(at, name, dev, rich):
     """Store the runtime card input (arch/deps-last.json); False when there is nothing to store or the write failed.
     ⚠--dev runs only: a run without --dev lists no Node, and storing it would drop the Node rows silently."""
@@ -409,7 +433,7 @@ def run(repo, only=None, offline=False, dev=False, images=False, no_tests=False)
     if ok:   # ⚠a run where no tool ran ok must not resolve anything; log failure keeps rc
         SC.log_append(os.path.dirname(d), SC.scan_record(head, j["at"], ok, j["items"], notests=bool(tx)))
     rich = [] if dev else None   # runtime lookups only for the --dev card
-    deps = _deps(repo, dev, offline, rich)
+    deps = _rt_raise(_deps(repo, dev, offline, rich), rich)
     name = _report(os.path.dirname(d), j, ok, deps)   # ⚠after log_append: the delta reads this run's scan record
     if deps is not None:
         _rt_write(j["at"], name, dev, rich)

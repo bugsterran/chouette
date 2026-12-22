@@ -12,7 +12,7 @@ from tests.test_pl_now_js import NOW, _const, run
 
 SECRET = "SENTINEL-private-body-7f3a"  # gitleaks:allow (sentinel for the rule-1 leak check, not a key)
 FNS = ("setHtml", "morphHtml", "morphKids", "morphKind", "visitVerdict", "visitDefs", "sid8", "sessAgoHtml", "sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls", "sstSesLen", "plEvLine",
-       "archChkN", "archChkTools", "archChkSum", "archChkSec", "archChkScanAt", "archChkRanOk", "archChkNever", "archChkLvLbl", "hhmm")
+       "archChkN", "archChkTools", "archChkSum", "archChkSec", "archChkScanAt", "archChkRanOk", "archChkNever", "archChkLvLbl", "archModN", "archModTip", "hhmm")
 # The shipped 88d «Terminal» button (no stub): R3 checks the real markup on the card.
 TERM = "\nlet TERM_APP = 'auto';\n" + "\n".join(js_fn(n) for n in ("termLive", "termCanFocus", "termBtnHtml")) + "\n"
 STUB = """
@@ -611,6 +611,51 @@ class Overview(unittest.TestCase):
             self.assertEqual(len(re.findall(r'class="ovrun fin"', card)), 1)   # the resting head is not finished
             self.assertRegex(card, r'class="ovrun" data-ovk=run data-ovr="s01\nrst\n600"')   # it is open
             self.assertRegex(h, r'data-ovtab=pipe [^>]*>Pipelines<span class="ovbg ovbg-pipe" aria-hidden=true><b>1</b><i class="ovbgd ovbgd-unknown"></i></span>')
+
+    def _runs(self, runs, defs, **kw):
+        """-> (open run names, [[name, rid, verdict]] of «Recently finished») of one session."""
+        return run(H + defs + "SESS = " + js([sess(1, plrun=runs, **kw)]) + "; const d = ovRuns(SESS, ovLive(SESS));"
+                   " console.log(JSON.stringify([d.open.map(e => e.r.name), d.fin.map(e => [e.r.name, e.r.rid, ovVerdict(e)])]));")
+
+    def test_finished_run_without_end_leaves_open_list(self):
+        defs = "VISIT_DEFS['/w/p01'] = {at: 1, map: {q: ['Fix', 'Check']}};"
+        d = lambda t1, o="done", **kw: dict({"o": o, "t0": t1 - 10, "t1": t1}, **kw)
+
+        def r(fix, chk, cur="Check", **kw):
+            return dict({"name": "q", "cur": cur, "t0": 500, "rid": 500, "t1": 900, "end": 0, "stages": {"Fix": fix, "Check": chk}}, **kw)
+        for run1, want in ((r(d(600), d(900)), "pass"), (r(d(600), d(900, "skip")), "pass"),
+                           (r(d(600), d(900, guess=True)), "unknown"),            # inferred done without an end: finished, never PASS
+                           (r(d(600, "back"), d(900)), "pass"),                   # sent back before the last stage ended
+                           (r(d(600, "fail"), d(900)), "fail")):
+            self.assertEqual(self._runs([run1], defs), [[], [["q", 500, want]]], run1)
+        for run1 in (r(d(950, "run"), d(900), cur="Fix"),                         # loop-back: an earlier stage runs again
+                     r(d(950, "back"), d(900)), r(d(950, "fail"), d(900)), r({"o": "back"}, d(900)),
+                     r(d(600), d(900, "hold")), r(d(600), d(900, "run")),
+                     r(d(600), d(900), end=900, rest=True), r(d(600), d(900), rest=True)):
+            self.assertEqual(self._runs([run1], defs), [["q"], []], run1)
+        self.assertEqual(self._runs([r(d(600), d(900))], ""), [["q"], []])          # no definition: unknown, stays open
+        out = run(H + defs + "SESS = " + js([sess(1, plrun=[r(d(600), d(900))])]) + "; const h = ovHtml();"
+                  " ovCardClick({dataset: {ovk: 'run', ovr: 's01\\nq\\n500'}}); console.log(JSON.stringify([h, PLS.runSel, ovOpenRun(SESS[0])]));")
+        self.assertNotIn("Open runs", body(out[0], "ovpipe"))
+        self.assertEqual(body(out[0], "ovpipe").count("<b>q</b>"), 1)                # one row, under «Recently finished»
+        self.assertNotIn("class=ovs3", out[0])                                      # and no run line on its card
+        self.assertEqual(out[1]["rid"], 500)                                        # the click shows this run
+        self.assertIsNone(out[2])
+
+    def test_earlier_runs_listed_once_and_never_pass_without_stop(self):
+        defs = "VISIT_DEFS['/w/p01'] = {at: 1, map: {q: ['Fix', 'Check']}};"
+        st = {"Fix": {"o": "done", "t0": 1, "t1": 2}, "Check": {"o": "done", "t0": 2, "t1": 3}}
+        p = lambda rid, **kw: dict({"rid": rid, "t0": rid, "t1": rid + 50, "end": rid + 50, "cur": "Check", "stop": 0, "stages": st}, **kw)
+        head = {"name": "q", "cur": "Fix", "t0": 500, "rid": 500, "t1": 510, "end": 0, "stages": {"Fix": {"o": "run", "t0": 500, "t1": 510}}}
+        past = [p(100, stop=None), p(200), p(200), p(300, end=0), p(500)]             # unknown stop, doubled, replaced while idle, the head itself
+        opn, fin = self._runs([dict(head, past=past)], defs)
+        self.assertEqual(opn, ["q"])
+        self.assertEqual(fin, [["q", 300, "unknown"], ["q", 200, "pass"], ["q", 100, "unknown"]])
+        twice = run(H + defs + "SESS = " + js([sess(1, plrun=[dict(head, past=past)]), sess(1, plrun=[dict(head, past=past)])])
+                    + "; const d = ovRuns(SESS, ovLive(SESS)); console.log(JSON.stringify([d.open.length, d.fin.length]));")
+        self.assertEqual(twice, [1, 3])
+        many = self._runs([dict(head, past=[p(i * 10) for i in range(1, 9)])], defs)[1]
+        self.assertEqual([x[1] for x in many], [80, 70, 60, 50, 40])                  # cap keeps the newest
 
     def test_r4_click_pipe_plOvPick(self):
         fin = [{"name": "rel", "cur": "Review", "t0": 500, "rid": 500, "end": 900, "proj": "/repo", "stages": {}}]

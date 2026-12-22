@@ -56,6 +56,8 @@ R.modelsNone = X.rtModels({days: 7});
 R.modelsNull = X.rtModels({days: 7, models: null});
 R.modelsZero = X.rtModels({days: 7, models: {from, since: null, n: 0, rows: []}});
 R.mdl = ['claude-opus-5-5', 'claude-sonnet-4-5-20250929', 'claude-3-5-haiku-20241022', 'claude-opus-4', 'gpt-5'].map(m => X.rtMdl(m));
+R.mdl2 = ['claude-fable-5-2', 'claude-mythos-5-1[1m]', 'claude-saga-1'].map(m => X.rtMdl(m));
+R.fam2 = X.rtModels({days: 7, models: {from, since: from, n: 2, rows: [mk('claude-fable-5-2', [1, 5], [0, 0], [0, 0]), mk('claude-saga-1', [1, 4], [0, 0], [0, 0])]}});
 // R2/R3 hook cost: one markup event name, one row past an hour
 R.hooks = X.rtHooks({days: 7, hooks: {from: '2026-09-29', n: 7, rows: [
   {ev: 'PreToolUse', count: 1200, ms: 3720000, avg: 3100, fail: 3}, {ev: '<b>Stop', count: 40, ms: 8000, avg: 200, fail: 0}]}});
@@ -183,6 +185,12 @@ class RetroOtelCards(unittest.TestCase):
         self.assertIn(">기타<", m)
         self.assertIn("background:#b07acc", m)                                # fixed opus colour
         self.assertIn("background:#4fa8b8", m)
+
+    def test_fable_mythos_named_unknown_neutral(self):
+        self.assertEqual(self.R["mdl2"], [["fable", "Fable 5.2"], ["mythos", "Mythos 5.1"], [None, "claude-saga-1"]])
+        m = self.R["fam2"]
+        self.assertIn('background:#e8913a"></b>Fable 5.2', m)
+        self.assertIn('background:#8b95a7"></b>claude-saga-1', m)
 
     def test_r3_models_empty_one_note(self):
         for k in ("modelsNone", "modelsNull", "modelsZero"):

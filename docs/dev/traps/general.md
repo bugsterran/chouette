@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## General lessons
 
+- **Hook blocks and missing auto mode verdicts were counted as tool errors** (`chouette/failures_scan.py` `_fail_line`).
+  - Cause: the hook marker list lacked the `PreToolUse:<Tool> hook error` prefix, and the «gave no verdict» wording matched no rule (★7 days: 278 and 265 distinct calls).
+  - ⇒ The prefix is `hook`, only at the start of the result (tool output may quote it); no verdict is `api`; «denied by the ... classifier» stays `deny`. Tool results dedupe by (kind, tool_use id).
+  - ⚠`uid` never leaves `_fail_events`. Tests: `tests/test_failures.py`.
 - ★**Gate evidence: a run that did not finish is unknown, never rc 0 or rc 1.**
   `check.sh` killed by TERM wrote a passing row (`$?` in the EXIT trap was 0); `ev_hook` wrote a timeout as rc 1 and a
   failed `git status` as clean (both writers). ⇒ `finish` writes a row only when `VERDICT` is set (`fail()` or the PASS line);

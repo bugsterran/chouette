@@ -8,6 +8,7 @@ import shutil
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 from tests import _load
 
@@ -29,6 +30,10 @@ class BurnIncremental(unittest.TestCase):
         bs.CLAUDE_PROJECTS, bs._slug_name = self.d, (lambda s: s)
         bs._compact_win = lambda now=None: {"value": 1_000_000, "since": 0, "prev": None, "approx": True}
         bs._burn_files.clear()
+        self.other = set()   # sids run by another account
+        p = mock.patch.object(bs.claude_roots, "primary_owned", lambda sid, fp: sid not in self.other)
+        p.start()
+        self.addCleanup(p.stop)
 
     def tearDown(self):
         for k, v in self.saved.items():
@@ -155,6 +160,17 @@ class BurnIncremental(unittest.TestCase):
         rows = self._result()[0]
         self.assertEqual(sum(r["req"] for r in rows), 2)
         self.assertEqual(self._result(), self._fresh())
+
+    def test_pctx_counts_primary_sessions_only(self):
+        self._append(self._fp("pa", "s1.jsonl"), _line(NOW - 60, "m1", "r1", 100))
+        self._append(self._fp("pa", "s2.jsonl"), _line(NOW - 60, "m2", "r2", 30))
+        self._append(self._fp("pb", "s3.jsonl"), _line(NOW - 60, "m3", "r3", 7))
+        self._append(self._fp(os.path.join("pa", "s2", "subagents"), "agent-x.jsonl"), _line(NOW - 60, "m4", "r4", 5))
+        self.assertTrue(all(r["pctx"] == r["ctx"] for r in self._result()[0]))   # one account: same figures
+        self.other = {"s2", "s3"}
+        rows = self._result()[0]
+        self.assertEqual([(r["ctx"], r["pctx"]) for r in rows], [(130, 100), (7, 0), (5, 0)])   # subagent -> its session's account
+        self.assertEqual((bs._burn["tot"], bs._burn["pctx"]), (142, 100))
 
 
 if __name__ == "__main__":

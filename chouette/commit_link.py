@@ -14,7 +14,7 @@ from chouette.agents import sub_paths, sub_sess_dir
 from chouette.claude_roots import projects_dirs
 from chouette.ident import _proj_name
 from chouette.gitinfo import _git_root, _git_run, _wt_main
-from chouette.usage_index import _req_cost
+from chouette.usage_index import _model_key, _req_cost
 from chouette.git import _branch_ok
 
 
@@ -37,6 +37,10 @@ CL_MATCH_S = 900        # subject fallback: tool_result may come up to this long
 CL_LOG_N = 200          # git log depth for the subject fallback
 CL_CHUNK = 32 << 20     # ⚠ bytes scanned per lock hold; a 1 GB rescan continues in the background, not in the request
 CL_SAVE_S = 300         # offset-only progress is flushed at most this often (new records/files flush at once)
+# One-time price repair: `usd` is stored, so requests scanned while these models had no price kept $0. A file without the
+# current `pv` gets `po` = the offset scanned until then; `_cl_reprice` re-reads [0, po) in the background and adds the cost.
+CL_PV = 1
+CL_PV_MODELS = ("claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2")
 _cl = {"files": {}, "at": 0.0, "loaded": False, "busy": False, "more": False, "saved": 0.0}
 _cl_lock = threading.Lock()
 _cl_git = {}            # repo -> (at, [(sha, ct, subject)])
@@ -128,7 +132,7 @@ def _cl_records(cmd, cwd, out, err, ts):
 
 def _cl_new(fp):
     ent = {"off": 0, "sz": -1, "mt": 0.0, "tok": 0, "usd": 0.0, "cwd": "", "scwd": "",
-           "keys": [], "pend": {}, "last": {}, "cm": []}
+           "keys": [], "pend": {}, "last": {}, "cm": [], "pv": CL_PV}
     sub = os.sep + "subagents" + os.sep in fp
     if sub:
         ent["sid"] = os.path.basename(sub_sess_dir(fp))   # plain or Workflow-tool agent (one level deeper)
@@ -157,6 +161,7 @@ def _cl_scan(fp, ent, limit=0):
     off = int(ent.get("off") or 0)
     if st.st_size < off:
         ent.update({k: v for k, v in _cl_new(fp).items() if k not in ("sid", "agent", "tuid")})
+        ent.pop("po", None)
         off = 0
     keys, pend, last, cm = ent["keys"], ent["pend"], ent["last"], ent["cm"]
     tok, usd, cwd = int(ent.get("tok") or 0), float(ent.get("usd") or 0.0), ent.get("cwd") or ""
@@ -262,6 +267,8 @@ def _cl_refresh(now=None, budget=None):
                         if any(len(k) != 8 for k in ks):
                             ent["keys"] = [k if len(k) == 8 else _cl_key(*(k.split("|", 1) + [""])[:2]) for k in ks]
                             grew = True
+                        if ent.get("pv") != CL_PV:       # ⚠before any scan below: bytes past `po` are priced already
+                            ent["po"], ent["pv"], grew = int(ent.get("off") or 0), CL_PV, True
             except Exception:
                 pass                                     # missing or corrupt -> full rescan
         files, seen = _cl["files"], set()
@@ -305,12 +312,82 @@ def _cl_refresh(now=None, budget=None):
     return nch, rd
 
 
+def _cl_unpriced(fp, end):
+    """[(ts, $)] of the CL_PV_MODELS requests in the first `end` bytes of one transcript."""
+    needles = [m[len("claude-"):].encode() for m in CL_PV_MODELS]
+    out, keys, pos = [], [], 0
+    with open(fp, "rb") as f:
+        for raw in f:
+            pos += len(raw)
+            if pos > end:
+                break
+            if b'"usage"' not in raw or not any(n in raw for n in needles):
+                continue
+            try:
+                e = json.loads(raw)
+            except ValueError:
+                continue
+            m = e.get("message") if isinstance(e, dict) else None
+            if not isinstance(m, dict) or not isinstance(m.get("usage"), dict) or _model_key(m.get("model")) not in CL_PV_MODELS:
+                continue
+            k = (m.get("id") or "", e.get("requestId") or "")
+            if all(k):
+                if k in keys:
+                    continue
+                keys.append(k)
+                del keys[:-CL_KEYS]
+            out.append((_line_ts(e, 0), _req_cost(m.get("model"), m["usage"])[1]))
+    return out
+
+
+def _cl_add_cost(ent, reqs):
+    """Add late-priced requests to the records whose window (previous commit in the repo, this commit] holds them.
+    ⚠Only `usd` moves: a rescan would re-resolve the repo of deleted worktrees and lose links."""
+    prev = {}
+    for i, r in enumerate(ent["cm"]):
+        rk, ts = r["rk"], r["ts"]
+        p = prev.get(rk)
+        prev[rk] = ts
+        if p is None and len(ent["cm"]) >= CL_CM_MAX:
+            continue                                     # older records were cut: this window's start is unknown
+        r["usd"] = round((r.get("usd") or 0.0) + sum(c for t, c in reqs if (p is None or t > p) and t <= ts), 4)
+    for rk, ts in prev.items():
+        if rk in ent["last"]:
+            ent["last"][rk][1] += sum(c for t, c in reqs if t <= ts)
+    ent["usd"] = float(ent.get("usd") or 0.0) + sum(c for _t, c in reqs)
+
+
+def _cl_reprice():
+    """Run the pending price repair, one file at a time; reads outside the lock. Returns files repaired."""
+    with _cl_lock:
+        todo = [(fp, ent, ent["po"]) for fp, ent in _cl["files"].items() if "po" in ent]
+    for fp, ent, po in todo:
+        try:
+            reqs = _cl_unpriced(fp, po)
+        except OSError:
+            reqs = []                                    # deleted transcript: the next refresh drops the entry
+        with _cl_lock:
+            if ent.get("po") != po:
+                continue                                 # shrunk meanwhile: rescanned from 0 with the prices
+            del ent["po"]
+            if reqs:
+                try:
+                    _cl_add_cost(ent, reqs)
+                except (KeyError, TypeError, ValueError, IndexError) as e:   # broken entry: its links stay
+                    warn_once("cl-reprice", "Could not add the missing cost to some commits ({err})",
+                              vars={"err": type(e).__name__}, soft=True)
+    if todo:
+        _cl_save()
+    return len(todo)
+
+
 def _cl_bg():
     try:
         while True:
             _cl_refresh()                                # one CL_CHUNK per lock hold
             if not _cl.get("more"):
                 break
+        _cl_reprice()
     except Exception as e:
         warn_once("commitlink", "Could not link commits to sessions ({err})", vars={"err": type(e).__name__})
     finally:
@@ -333,7 +410,9 @@ def _cl_ensure():
         threading.Thread(target=_cl_bg, name="commit_link", daemon=True).start()
         return True
     _cl_refresh()
-    if _cl.get("more"):                                  # big/shrunk file: finish it off the request path
+    with _cl_lock:
+        fix = any("po" in e for e in _cl["files"].values())
+    if _cl.get("more") or fix:                           # big/shrunk file or price repair: off the request path
         with _cl_lock:
             go = not _cl.get("bg")
             _cl["bg"] = True

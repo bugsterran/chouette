@@ -380,7 +380,6 @@ Object.assign(I18N.ko, {
     'Auto-refresh interval': '자동 갱신 주기',
     'Measuring…': '재는 중…',
     'outside the repo, so git does not track it': '저장소 밖의 파일이라 git 이 추적하지 않습니다',
-    'All-time total · biggest cost first': '전 기간 누계 · 비용 큰 순',
     'Grand total': '전체 합계',
     'Stop': '정지',
     'Excluded': '제외',

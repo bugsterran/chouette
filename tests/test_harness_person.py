@@ -139,6 +139,16 @@ class HarnessPersonTest(unittest.TestCase):
         _w(os.path.join(OC.OC_EVAL_DIR, OC.repo_key(self.proj), "alias.json"), {"old-fix": "fix-a"})
         self.assertEqual(HPS.person(self.proj)["runs"], 2)
 
+    def test_since_limits_the_count_and_the_cache(self):
+        self._ledger([{"name": "fix-a", "t0": 1000, "end": 2000}, {"name": "fix-b", "t0": 3000, "end": 4000}])
+        new = HPS.person(self.proj, since=2500)
+        self.assertEqual((new["runs"], [c["name"] for c in new["cards"]], new["since"]), (1, ["fix-b"], 3000))
+        every = HPS.person(self.proj)
+        self.assertEqual((every["runs"], every["since"]), (2, 1000))   # another `since` is another cache entry
+        self.assertEqual(HPS.person(self.proj, since=2000)["runs"], 2)   # ended at the edge
+        none = HPS.person(self.proj, since=9000)
+        self.assertEqual((none["runs"], none["pipes"], "since" in none), (0, ["fix-a", "fix-b"], False))
+
     def test_budget_cache_and_git_miss(self):
         self._ledger([{"name": "fix-a", "t0": 1000, "end": 2000}])
         self.log = [("a" * 40, 1500, ["tests/test_ok.py"])]

@@ -19,10 +19,10 @@ OC_SENT = {
     "result0": "Result: no pass checked yet",
     "result0u": "Result: no pass checked, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})",
     # ⚠Keyed twice: web PLE_OC.lb/lb0/lbp carry the same text (k/n beside each %: a bare % hides how few runs it rests on).
-    "lb": "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
-    "lb1": "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
+    "lb": "Review or verify loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
+    "lb1": "Review or verify loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
     # ⚠No runs in the last 30 days is unknown, never «0% (0/0)» against the earlier window.
-    "lbp": "Review loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
+    "lbp": "Review or verify loop-backs: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
     # ⚠Keyed twice: web PLE_OC.fx/fx1/fxp; the «7» (OC_FIX_S) is also spelled in the ko dictionary -- change all three.
     "fx": "Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days) "
           "vs {prev}% ({pk} of the newest {pn} runs, 30 days before)",
@@ -42,7 +42,7 @@ OC_VERDICT = {
     "pl_broke": "A pass from this pipeline broke later.",
     "pl_refix": "Fixes after passes rose sharply against the 30 days before.",
     "pl_too_few": "Fewer than 5 runs in the last 30 days, too few to judge.",
-    "pl_loopback": "Review loop-backs rose sharply against the 30 days before.",
+    "pl_loopback": "Review or verify loop-backs rose sharply against the 30 days before.",
     "healthy": "No pass broke, enough runs, loop-backs steady.",
     "pl_unknown": "Not enough data to judge.",
 }
@@ -77,6 +77,9 @@ def counts(oc):
     ef = oc.get("eff") if isinstance(oc.get("eff"), dict) else {}
     eff = {_title(t): {"n": _int(e.get("n")), "sec": _sec(e.get("sec")), "tok": _tok(e.get("tok")), "tn": _int(e.get("tn"))}
            for t, e in list(ef.items())[:OC_SS_MAX] if _title(t) and isinstance(e, dict) and _int(e.get("n"))}
+    for t, e in ef.items():   # sn = runs with known seconds; absent on an older body stays absent (unknown), never 0
+        if _title(t) in eff and _tok(e.get("sn")) is not None:
+            eff[_title(t)]["sn"] = min(_int(e["sn"]), eff[_title(t)]["n"])
     nk = lambda d: {"n": _int((d or {}).get("n")), "k": min(_int((d or {}).get("k")), _int((d or {}).get("n")))}
     n = _int(r.get("n"))
     res = {"n": n, "broke": _int(r.get("broke")), "fixed": min(_int(r.get("fixed")), n),

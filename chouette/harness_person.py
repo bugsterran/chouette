@@ -21,7 +21,7 @@ PS_CACHE_MAX = 32
 PS_GIT_TIMEOUT = 3
 PS_GIT_WAIT = 0.5
 PS_HEX = re.compile(r"[0-9a-f]{4,40}")
-_PS_CACHE = {}            # (key, HEAD, rows, newest end, pipes) -> person() · ("head", repo) -> (at, HEAD)
+_PS_CACHE = {}            # (key, HEAD, rows, newest end, pipes, since) -> person() · ("head", repo) -> (at, HEAD)
 _now = time.time
 
 
@@ -38,14 +38,14 @@ def _tests(files):
     return sorted(set(f for f in files if isinstance(f, str) and f.startswith("tests/") and len(f) <= PS_PATH_MAX))
 
 
-def shape(runs, log, pipes):
+def shape(runs, log, pipes, since=0):
     """Pure: {pipes, runs, cards, git, since} from ledger rows (any order), git log [(sha, ct, [files])] (None = git miss) and
-    catch=person pipeline names; since = t0 of the oldest counted run (absent without runs).
+    catch=person pipeline names; only runs ended at/after `since` count; out since = t0 of the oldest counted run (absent without runs).
     Window per run = [t0, min(end + PS_GRACE_S, t0 of the first later row starting at/after end)].
     ⚠card `late` = 1: no commit in the window but one within PS_GRACE_S after it — «not attributed», never «no commit»."""
     pipes = sorted(set(p for p in pipes or () if isinstance(p, str)))
     rows = sorted((r for r in runs or () if isinstance(r, dict)), key=lambda r: r.get("t0") or 0)
-    mine = [(i, r) for i, r in enumerate(rows) if r.get("name") in pipes]
+    mine = [(i, r) for i, r in enumerate(rows) if r.get("name") in pipes and r["end"] >= since]
     # ⚠a full log (PS_LOG_MAX) is truncated: windows older than its oldest commit are unknown, not «no commit»
     floor = min(c[1] for c in log) if log and len(log) >= PS_LOG_MAX else None
     cards = []
@@ -96,8 +96,8 @@ def _log(repo, since):
     return rows
 
 
-def person(proj, git=True):
-    """shape() for project `proj` from its run ledger; ≤2 git spawns (HEAD memoised PS_HEAD_TTL), cached per HEAD."""
+def person(proj, git=True, since=0):
+    """shape() for project `proj` from its run ledger, runs ended at/after `since`; ≤2 git spawns (HEAD memoised PS_HEAD_TTL), cached per HEAD."""
     empty = {"pipes": [], "runs": 0, "cards": [], "git": False}
     if not isinstance(proj, str) or not proj:
         return empty
@@ -107,17 +107,17 @@ def person(proj, git=True):
     rk = pl_outcome.repo_key(proj)
     al = pl_outcome._mtime(pl_outcome._alias_path(rk))   # before the read: a file written in between must miss the cache
     runs = pl_outcome.ledger(rk, 0)
-    mine = sorted((r for r in runs if r["name"] in pipes), key=lambda r: r["t0"])
+    mine = sorted((r for r in runs if r["name"] in pipes and r["end"] >= since), key=lambda r: r["t0"])
     if not mine or not git:
-        return shape(runs, None, pipes)
+        return shape(runs, None, pipes, since)
     head = _head(proj)
     if not head:
-        return shape(runs, None, pipes)   # git miss: commits null, not cached
-    key = (rk, head, al, len(runs), max(r["end"] for r in runs), tuple(pipes))   # ⚠len: a late row can have an older end
+        return shape(runs, None, pipes, since)   # git miss: commits null, not cached
+    key = (rk, head, al, len(runs), max(r["end"] for r in runs), tuple(pipes), since)   # ⚠len: a late row can have an older end
     if key in _PS_CACHE:
         return _PS_CACHE[key]
     log = _log(proj, min(r["t0"] for r in mine[-PS_CARD_MAX:]))
-    out = shape(runs, log, pipes)
+    out = shape(runs, log, pipes, since)
     if log is not None:
         if len(_PS_CACHE) >= PS_CACHE_MAX:
             _PS_CACHE.clear()

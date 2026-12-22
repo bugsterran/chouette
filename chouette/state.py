@@ -17,7 +17,7 @@ from chouette.sessions_health import health, selfcheck
 from chouette.git_wt import repo_heads, repo_mains, wt_orders
 from chouette.quota import quota
 from chouette.quota_roots import quota_accounts, same_labels as quota_same_labels
-from chouette.claude_roots import accounts as claude_accounts
+from chouette.claude_roots import accounts as claude_accounts, primary_shared
 from chouette.saver import _saver_state, _saver_switch, _saver_view, _saver_views
 from chouette.mail_idle import annotate as mail_idle_annotate
 from chouette.attention import attention
@@ -164,7 +164,11 @@ def _used5_one(usg, who, now=None):
     b = (usg or {}).get("block")
     if b and abs(iso_epoch(b.get("start"), 0) - start) <= USED5_TOL:
         usg = dict(usg, block=dict(b, tokens=used))
-    if who and abs((who.get("start") or 0) - start) <= USED5_TOL:
+    # ⚠used5_peek is the primary's figure: another account's list keeps its own total
+    # ⚠with separate projects dirs that figure counts sessions without an account record (`primary_owned`), which the list
+    #   already shows as `unkTok`: rescaling would count them twice
+    dup = who and who.get("unkTok") and not primary_shared()
+    if who and not dup and not who.get("acct") and abs((who.get("start") or 0) - start) <= USED5_TOL:
         rows = _scale_rows(who.get("rows") or [], who.get("total") or 0, used)
         # cut projects' tokens = the remainder, so rows + othersTok == used exactly
         who = dict(who, total=used, rows=rows, othersTok=max(0, used - sum(r.get("tok") or 0 for r in rows)))

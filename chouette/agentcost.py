@@ -20,13 +20,13 @@ from chouette.history import _born_end, _cwd_from_slug, _cwd_probe, _hist_cwd
 #     (2) the adjacent `agent-*.meta.json` sidecar — `agentType` lives here (measured: present in all 2,326)
 #   ⚠The type «name» is not in the logs. meta's `description` is that call's task, not an agent name,
 #     so it is not a column. Model is present in only 43/2326, so it is not an axis (guessing missing values is false).
-# ⚠The aggregate is **all-time**. Unrelated to the day·week·month buttons of the period aggregate above — hence the
+# ⚠The aggregate covers **every transcript still indexed** (`since` = its oldest hour). Unrelated to the day·week·month buttons of the period aggregate above — hence the
 #   "last" column alongside (it exposes old agents lingering near the top).
 AGC_TTL = 120          # the screen polls every 2.5s — recompute only at this interval
 AGC_TOP = 10
 AGT_TOP = 5            # «Costly work today» rows per window
 _agc = {"at": 0.0, "rows": [], "sub": 0.0, "subtok": 0, "all": 0.0, "alltok": 0,
-        "n": 0, "types": 0, "ms": 0, "top": {}}
+        "n": 0, "types": 0, "ms": 0, "top": {}, "since": None}
 _agc_lock = threading.Lock()
 _agc_meta = {}         # transcript path -> agentType. ⚠meta.json is written once and never changes
                        #   ⇒ permanent cache (cold 0.46s → warm 0.006s, measured 2026-09-21 · 2,326 files).
@@ -161,6 +161,8 @@ def _agc_fetch():
             for k, v in agg.items()]
     rows.sort(key=lambda x: -x["cost"])
     hs = [(fp, h) for fp, h, _mt in items]
+    # Deleted transcripts leave the index, so the total starts at the oldest hour still in it, not at first use.
+    since = min((int(k) for _fp, h in hs for k in h if str(k).isdigit()), default=None)
     top = {}
     for nd in (1, 7):
         try:
@@ -173,7 +175,7 @@ def _agc_fetch():
         _agc.update({"at": time.time(), "rows": rows[:AGC_TOP],
                      "sub": round(sub_c, 2), "subtok": sub_t,
                      "all": round(all_c, 2), "alltok": all_t,
-                     "n": sum(v[0] for v in agg.values()), "types": len(agg), "top": top,
+                     "n": sum(v[0] for v in agg.values()), "types": len(agg), "top": top, "since": since,
                      "ms": int((time.time() - t0) * 1000)})
 
 

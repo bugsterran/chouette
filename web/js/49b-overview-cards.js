@@ -45,17 +45,27 @@ function ovMapBadge(ps){
   ps.forEach(p => { const d = ARCH.cache[p]; if(!d) ld = true; else if(ovMapAt(d) && d.stale) st++; });
   return st ? { lvl: 'warn', txt: String(st), say: TV({msg: '{n} stale maps', vars: {n: st}}) } : ld ? { lvl: 'unk', txt: '…', say: T('Loading…') } : null;
 }
+// Issues still open from an earlier scan (84l archChkPrev: its tool did not run this time) -> {n, lv, ge} | null; ge = the log list was cut, so n is a minimum.
+function ovSecPrev(d){
+  const q = typeof archChkPrev === 'function' ? archChkPrev(d) : null, n = q ? archChkN(q.n) : 0;
+  return n ? { n, lv: OV_SEV.indexOf(q.lv) >= 0 ? q.lv : 'medium', ge: q.ge === true } : null;
+}
+function ovSecPrevTxt(n, ge){ return TV({msg: '{n} open from an earlier scan', vars: {n: (ge ? '≥' : '') + n}}); }
 function ovSecBadge(ps){
-  const s = { critical: 0, high: 0, medium: 0, low: 0 };
-  let ld = false;
+  const s = { critical: 0, high: 0, medium: 0, low: 0 }, pv = { critical: 0, high: 0, medium: 0, low: 0 };
+  let ld = false, ge = false;
   ps.forEach(p => {
     const d = ARCH.cache[p];
     if(!d){ ld = true; return; }
+    const q0 = d.ok ? ovSecPrev(d) : null;
+    if(q0){ pv[q0.lv] += q0.n; ge = ge || q0.ge; }
     if(!d.ok || archChkNever(d) || !archChkRanOk(d)) return;   // never checked / failed: unknown, adds nothing
     const q = archChkSum(archChkSec(d));
     s.critical += q.c; s.high += q.h; s.medium += q.m; s.low += q.l;
   });
-  const top = ['critical', 'high', 'medium', 'low'].find(l => s[l] > 0);
+  const top = OV_SEV.find(l => s[l] > 0), pt = OV_SEV.find(l => pv[l] > 0);
+  // ⚠Unchecked is not clean: the earlier issues show when nothing was found now, or when they are worse
+  if(pt && (!top || OV_SEV.indexOf(pt) < OV_SEV.indexOf(top))) return { lvl: pt, txt: (ge ? '≥' : '') + pv[pt], say: archChkLvLbl(pt) + ' · ' + ovSecPrevTxt(pv[pt], ge) };
   return top ? { lvl: top, txt: String(s[top]), say: archChkLvLbl(top) + ' ' + s[top] } : ld ? { lvl: 'unk', txt: '…', say: T('Loading…') } : null;
 }
 // A say-only badge (49f findings on a tab with no run badge) draws nothing visible: no empty capsule.
@@ -81,37 +91,46 @@ function ovSideHtml(live){
   return '<section class="ovcd ovtabs"><div class=ovtbl role=tablist>' + ts.map(k => ovTabBtn(k, k === cur, bg[k])).join('') + '</div>'
     + '<div class="ovtp ' + OV_TAB_BODY[cur] + '" id=ovtp role=tabpanel aria-labelledby=ovtb-' + cur + '>' + body + '</div></section>';
 }
-// R4 data: open runs of live sessions (never capped) and the newest OV_RUN_MAX ended run heads across SESS.
+// R4 data: open runs of live sessions (never capped) and the newest OV_RUN_MAX finished runs (heads and `past`) across SESS.
 // Dedup key sid + name + rid (a run reaching us from two rows counts once). ⚠An open run of an ended session is not open (ended stays ended).
 // ⚠A resting head (rest: true) carries pl_runs' idle-stamped end but the hook continues it: open, never finished (as 48n visitCollect).
+// A finished entry has `end` (stamped, else the last activity t1) for order and age; `past` = an earlier run of that name.
 function ovRuns(ss, live){
   const lv = {}, seen = {}, open = [], fin = [];
   (live || []).forEach(x => { lv[x.sid || ''] = 1; });
+  const rid = r => r.rid != null ? r.rid : r.t0;
+  const put = (x, r, past) => {
+    const k = (x.sid || '') + '\n' + r.name + '\n' + rid(r), proj = r.proj || x.cwd || '';
+    if(seen[k]) return;
+    if(past || !ovRunOpen(r, proj)){ seen[k] = 1; fin.push({ k, x, r, proj, past, end: +r.end || +r.t1 || 0 }); }   // 49 ovRunOpen: same rule as the card's run line
+    else if(lv[x.sid || ''] && !['done', 'abort', 'gone'].includes(x.state)){ seen[k] = 1; open.push({ k, x, r, proj }); }
+  };
   (ss || []).forEach(x => ((x && x.plrun) || []).forEach(r => {
     if(!r || !r.name) return;
-    const k = (x.sid || '') + '\n' + r.name + '\n' + (r.rid != null ? r.rid : r.t0);
-    if(seen[k]) return;
-    if(!ovRunOpen(r)){ seen[k] = 1; fin.push({ k, x, r, proj: r.proj || x.cwd || '' }); }   // 49 ovRunOpen: same rule as the card's run line
-    else if(lv[x.sid || ''] && !['done', 'abort', 'gone'].includes(x.state)){ seen[k] = 1; open.push({ k, x, r, proj: r.proj || x.cwd || '' }); }
+    put(x, r, false);
+    // ⚠A past row carries no name or proj of its own
+    (Array.isArray(r.past) ? r.past : []).forEach(q => { if(q && typeof q === 'object' && rid(q) !== rid(r)) put(x, Object.assign({}, q, { name: r.name, proj: r.proj }), true); });
   }));
   open.sort((a, b) => (b.r.t0 || 0) - (a.r.t0 || 0));
-  fin.sort((a, b) => (b.r.end || 0) - (a.r.end || 0));
+  fin.sort((a, b) => b.end - a.end);
   return { open, fin: fin.slice(0, OV_RUN_MAX) };
 }
 // Verdict = 48n visitVerdict (= state_v1): pass only when `cur` is the definition's last stage done|skip; unknown otherwise (shown «—», never PASS).
 // ⚠pl_runs stamps an idle run's end and _close_stale marks its cur done: a run abandoned at stage 2/6 read PASS with a stage-only rule.
 // Definitions come from 48n visitDefs (PLS.data or its own VISIT_DEFS); Overview never fills PLS.data, so visitDefsLoad fetches them.
 function ovVerdict(e){
-  const r = e.r;
+  const r = e.r, c = (r.stages || {})[r.cur];
   if(typeof visitDefsLoad === 'function') visitDefsLoad(e.proj);
-  const v = visitVerdict(r.stages, +r.end || 0, r.stop, visitDefs(e.proj, r.name), r.cur);
+  // ⚠No stamped end: a past run, or a last stage the server only inferred done (`guess`), is unknown, never pass (as 48n visitCollect)
+  const end = +r.end || (e.past || (c && c.guess) ? 0 : e.end);
+  const v = visitVerdict(r.stages, end, r.stop, visitDefs(e.proj, r.name), r.cur, e.past);
   return v === 'unknown' && r.stop ? 'stop' : v;
 }
 function ovProjName(p){ return (typeof projAlias === 'function' && projAlias(p)) || String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p || ''; }
 // Gate line for an ended run: 48f plEvLine over the run window; commit stamps (cm) of its stages match the commit.
 function ovEvLine(e){
   const S = e.r.stages || {}, cm = [].concat(...Object.keys(S).map(t => (S[t] && Array.isArray(S[t].cm)) ? S[t].cm : []));
-  return plEvLine(plEvRows(e.proj), { w0: e.r.t0 || 0, w1: e.r.end, cm: cm.length ? cm : undefined }, plEvCommits(e.proj));
+  return plEvLine(plEvRows(e.proj), { w0: e.r.t0 || 0, w1: e.end, cm: cm.length ? cm : undefined }, plEvCommits(e.proj));
 }
 function ovRunRow(e, fin, ev){
   const r = e.r, pn = ovProjName(e.proj);
@@ -122,7 +141,7 @@ function ovRunRow(e, fin, ev){
   const tk = st.length ? '<span class=ovrtk title="' + esc(ovTkTxt(r, st)) + '">' + st.map(s => '<i class="ovtd ovtd-' + s.s + '"></i>').join('') + (st.unk ? '<i class="ovtd ovtd-unk">…</i>' : '') + '</span>' : '';
   const lead = fin ? '<span class="ovv ovv-' + v + '"' + (v === 'unknown' ? ' title="' + esc(T('verdict unknown') + ' — ' + T('unknown = stopped, not at its last stage, an earlier archived run (never graded pass) or no definition loaded')) + '"' : '') + '>' + esc(vl) + '</span>'
     : '<i class="plnld plnld-' + (plPrLive(r) ? 'work plnlpulse' : 'idle') + '"></i>';
-  const tip = [r.name, stg, e.proj, fin ? AGO(ago(Math.max(0, Math.round(Date.now() / 1000 - r.end)))) : ''].filter(Boolean).join(' · ');
+  const tip = [r.name, stg, e.proj, fin && e.end ? AGO(ago(Math.max(0, Math.round(Date.now() / 1000 - e.end)))) : ''].filter(Boolean).join(' · ');
   return '<button type=button class="ovrun' + (fin ? ' fin' : '') + '" data-ovk=run data-ovr="' + esc(e.k) + '" title="' + esc(tip) + '">' + lead
     + '<b>' + esc(r.name) + '</b>' + tk + (stg ? '<span class=ovstg>' + esc(stg) + '</span>' : '') + '<span class=ovpj title="' + esc(e.proj) + '">' + esc(pn) + '</span>'
     + (ev || '') + '</button>';
@@ -161,14 +180,17 @@ function ovSevBar(s){
 // One repo row: severity bar + counts + age of the last check. ⚠No check / not loaded / failed reads as unknown, never «0» and no bar.
 function ovSecRow(p, now){
   const d = ARCH.cache[p], pn = ovProjName(p);
+  const pv = d && d.ok ? ovSecPrev(d) : null, pvh = pv ? '<span class="ovsev ovsev-' + pv.lv + '"><b>' + esc(ovSecPrevTxt(pv.n, pv.ge)) + '</b></span>' : '';
   let body;
   if(!d) body = '<span class=ovunk>' + esc(T('Loading…')) + '</span>';
   else if(!d.ok || archChkNever(d)) body = '<span class=ovunk' + (d.ok ? '' : ' title="' + esc(String(d.msg || '')) + '"') + '>' + esc(T('No security check yet')) + '</span>';
-  else if(!archChkRanOk(d)) body = '<span class=ovunk>' + esc(T('Security not checked')) + '</span>';
+  else if(!archChkRanOk(d)) body = '<span class=ovunk>' + esc(T('Security not checked')) + '</span>' + (pvh ? '<span class=ovsvs>' + pvh + '</span>' : '');
   else {
-    const s = archChkSum(archChkSec(d)), at = archChkScanAt(d);
-    body = ovSevBar(s) + (at ? '<span class=ovago>' + esc(AGO(ago(Math.max(0, Math.round(now - at))))) + '</span>' : '')
-      + '<span class=ovsvs>' + OV_SEV.map((l, i) => { const n = [s.c, s.h, s.m, s.l][i]; return '<span class="ovsev ovsev-' + l + (n ? '' : ' z') + '">' + esc(archChkLvLbl(l)) + ' <b>' + n + '</b></span>'; }).join('') + '</span>';
+    const s = archChkSum(archChkSec(d)), at = archChkScanAt(d), clean = !(s.c + s.h + s.m + s.l);
+    const old = [at ? AGO(ago(Math.max(0, Math.round(now - at)))) : '', archChkSec(d).stale ? '⚠ ' + T('stale') : ''].filter(Boolean).join(' ');
+    // Nothing found now but issues open from an earlier scan: their level on the bar and their count, no row of zeros
+    body = (clean && pv ? '<span class=ovsb aria-hidden=true><i class="ovsb-' + pv.lv + '" style="flex-grow:1"></i></span>' : ovSevBar(s)) + (old ? '<span class=ovago>' + esc(old) + '</span>' : '')
+      + '<span class=ovsvs>' + (clean && pv ? '' : OV_SEV.map((l, i) => { const n = [s.c, s.h, s.m, s.l][i]; return '<span class="ovsev ovsev-' + l + (n ? '' : ' z') + '">' + esc(archChkLvLbl(l)) + ' <b>' + n + '</b></span>'; }).join('')) + pvh + '</span>';
   }
   return '<button type=button class=ovsec data-ovk=sec data-ovp="' + esc(p) + '" title="' + esc(p) + '"><b>' + esc(pn) + '</b>' + body + '</button>';
 }
@@ -183,8 +205,9 @@ function ovMapRow(p, now){
   if(!d) body = '<span class=ovunk>' + esc(T('Loading…')) + '</span>';
   else if(at){
     const t = hhmm(at, { date: true, dsep: '-' }), c = String(d.commit || '').slice(0, 7);
-    const mc = [Array.isArray(d.modules) ? TV({msg: '{n} modules', vars: {n: d.modules.length}}) : '', Array.isArray(d.flows) ? TV({msg: '{n} flows', vars: {n: d.flows.length}}) : ''].filter(Boolean).join(' · ');
-    tip = p + '\n' + (c ? T('Generated {t} · {c}').replace('{c}', c).replace('{t}', t) : t);
+    const mn = Array.isArray(d.modules) ? archModN(d.modules) : null, mt = mn ? archModTip(mn) : '';   // 84j: externals and stores are not modules
+    const mc = [mn ? TV({msg: '{n} modules', vars: {n: mn.n}}) : '', Array.isArray(d.flows) ? TV({msg: '{n} flows', vars: {n: d.flows.length}}) : ''].filter(Boolean).join(' · ');
+    tip = p + '\n' + (c ? T('Generated {t} · {c}').replace('{c}', c).replace('{t}', t) : t) + (mt ? '\n' + mt : '');
     body = '<span class="ovfr' + (d.stale ? ' st' : '') + '" aria-hidden=true><i style="width:' + ovFresh(at, typeof now === 'number' ? now : Date.now() / 1000) + '%"></i></span>'
       + '<span class=ovago>' + esc(t + (d.stale ? ' ⚠ ' + T('stale') : '')) + '</span>' + (mc ? '<span class=ovmc>' + esc(mc) + '</span>' : '');
   }
@@ -203,7 +226,7 @@ function ovCardClick(t, e){
     if(!e) return;
     setMainView('pipe');
     plOvPick(e.proj, e.r.name, e.x.sid);
-    if(e.r.end){   // ⚠plOvPick clears runSel: pin the ended head after it, else the live run of the same name shows
+    if(e.end != null){   // ⚠plOvPick clears runSel: pin the finished run (head or past) after it, else the live run of the same name shows
       PLS.runSel = { sid: e.x.sid, name: e.r.name, rid: e.r.rid != null ? e.r.rid : e.r.t0, cur: e.r.cur, pin: true };
       PLS.nowSid = plNowLive(SESS).some(x => x.sid === e.x.sid) ? e.x.sid : '';
       plPaint();

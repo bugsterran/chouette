@@ -41,6 +41,13 @@ class EvLineLink(unittest.TestCase):
             self.assertEqual(out[i], out[i + 1])
             self.assertNotIn("data-plevf", out[i + 1])
 
+    def test_p9_skipped_stage_shows_no_gate_line(self):
+        L = {"w0": 950, "w1": 990}
+        skip, done, plain = _ev([_call([PASS], dict(L, st="skip")), _call([PASS], dict(L, st="done")), _call([PASS], L)])
+        self.assertEqual(skip, "")
+        self.assertIn("gate PASS", done)
+        self.assertEqual(done, plain)
+
     def test_r3_fail_same_text_and_class(self):
         plain, linked = _ev([_call([FAIL], {"w0": 850, "w1": 920}), _call([FAIL], {"w0": 850, "w1": 920}, True)])
         body = lambda h: re.search(r">(.*)</div>$", h).group(1)

@@ -119,6 +119,25 @@ class Plans(Tmp):
         for bad in (["CVE-x"], [], "CVE-2020-8203", ["CVE-2020-8203", "CVE-2020-8203"]):
             self.assertIsNone(AC._clean_item(dict(it, cve=bad), SC.SEC_IDS))
 
+    def test_osv_version_kept(self):   # S6: two locked versions of one package were two identical rows
+        from chouette import sec_sbom as SB
+        self.assertEqual(SC._VER.pattern, SB.VER_RE.pattern)
+        self.w("package-lock.json", "{}")
+        pk = lambda v: {"package": {"name": "lodash", "version": v}, "vulnerabilities": [{"id": "GHSA-aaaa-bbbb-cccc"}]}
+        out = json.dumps({"results": [{"source": {"path": "package-lock.json"}, "packages": [pk("4.17.0"), pk("3.0.1"), pk("<b> 1"), pk(None)]}]})
+        its = AC.judge({"id": "osv-scanner", "cwd": self.repo, "src": "stdout", "ok_rc": (0, 1)}, {"rc": 1, "out": out, "err": ""}, self.repo)[2]
+        self.assertEqual([x.get("ver") for x in its], ["4.17.0", "3.0.1", None, None])   # a bad version drops the version only
+        j = AC.build(self.repo, "a" * 40, False, False, 1.0, [{"id": "osv-scanner", "rules": "default", "status": "ok", "files": 1}], its)
+        self.assertEqual(AC.checks_errors(j, self.repo, "a" * 40, SC.SEC_IDS), [])
+        self.assertEqual(sorted(x.get("ver", "") for x in j["items"]), ["", "", "3.0.1", "4.17.0"])
+        it = next(x for x in j["items"] if x.get("ver"))
+        self.assertIsNone(AC._clean_item(dict(it, ver="<b> 1"), SC.SEC_IDS))
+        self.assertIsNone(AC._clean_item(dict(it, fixv="5.0.0"), SC.SEC_IDS))   # osv gives no fix version here
+        k = os.path.join(self.repo, "k")
+        SC.log_append(k, SC.scan_record("a" * 40, 1, ["osv-scanner"], its[:1]))
+        SC.log_append(k, SC.scan_record("a" * 40, 2, ["osv-scanner"], its[1:2]))   # version bump: same finding, not reopened
+        self.assertEqual([x["at"] for x in SC.log_view(k)["open"]], [1])
+
     def test_offline_is_skipped(self):
         self.w("package-lock.json", "{}")
         p = {"id": "npm-audit", "rules": "default", "argv": ["npm"], "cwd": self.repo, "src": "stdout", "ok_rc": (0, 1), "net": True}
@@ -414,6 +433,7 @@ FNS = ["strHdBadge", "hhmm", "archBase", "archNoHome", "archChkLv", "archChkLvLb
        "archChkRk", "archChkHidSet", "archChkHidPref", "archChkHidden", "archChkView"]   # hidden-rule view helpers (archChkTopBtn / archChkWinHtml call them)
 FNS += ["ago", "archRunOf", "archRunEl", "archRunHtml", "archChkProgHtml"]   # run progress line (archChkRunHtml calls it)
 FNS += ["archChkScanAt", "archChkLast", "archChkLastHtml", "archChkFixRecHtml"]   # last-check line (badge tooltip, window header)
+FNS += ["archChkPrev", "archChkPrevTxt", "archChkAiTxt", "archChkSelKey"]   # open findings of a scanner that did not run, open AI rows, selection key
 FNS += ["archChkRanOk", "archChkNever", "archChkHead"]   # not-checked badge and window headline
 
 

@@ -89,6 +89,26 @@ class WkuseAcct(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
 
+    def test_unpriced_tokens_per_row_day_model_and_total(self):
+        def mb(name, tok, cost):
+            return {"modelName": name, "inputTokens": tok, "outputTokens": 0, "cacheCreationTokens": 0,
+                    "cacheReadTokens": 0, "cost": cost}
+
+        def day(d, *ms):
+            return {"date": d, "totalTokens": sum(m["inputTokens"] for m in ms),
+                    "totalCost": sum(m["cost"] for m in ms), "modelBreakdowns": list(ms)}
+        d1, d0 = _rt.strftime("%Y-%m-%d", _rt.gmtime(NOW - 86400)), _rt.strftime("%Y-%m-%d", _rt.gmtime(NOW))
+        P = {"-a": [day(d1, mb("new-x", 40, 0.0)), day(d0, mb("claude-opus-5", 100, 1.0), mb("new-x", 7, 0.0))],
+             "-b": [day(d0, mb("free-y", 9, 0.0))]}
+        with mock.patch.object(bu, "_uidx_projects", lambda nd, acct="": P), \
+                mock.patch.object(bu, "_price", lambda m: {"claude-opus-5": (5.0, 25.0), "free-y": (0.0, 0.0)}.get(m)):
+            bu._wkuse_fetch(7)
+        s = bu._wk_slot(7)
+        self.assertEqual({r["slug"]: r["unp"] for r in s["rows"]}, {"-a": 47, "-b": 0})
+        self.assertEqual([x["unp"] for x in s["daily"][-2:]], [40, 7])
+        self.assertEqual({m["name"]: m["unp"] for m in s["models"]}, {"claude-opus-5": 0, "new-x": 47, "free-y": 0})
+        self.assertEqual(s["unp"], 47)
+
     def test_live_add_zero_under_pick(self):
         bu._wk_slot(7)["at"] = NOW - 100
         bu._wk_slot(7, "work")["at"] = NOW - 100

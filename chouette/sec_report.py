@@ -77,7 +77,7 @@ def _rule(x):
 
 
 def _pkg(x):
-    """Package cell; grype items carry the version separately as `ver`."""
+    """Package cell; grype and osv-scanner items carry the version separately as `ver`."""
     p, v = x.get("pkg") or "", x.get("ver")
     return "%s %s" % (p, v) if p and isinstance(v, str) and v else p
 
@@ -104,6 +104,17 @@ def _summary(s):
     if _nat(s.get("fixes_more")) and s["fixes_more"] > 0:   # the runner capped the fix list
         out.append("- +%d more" % s["fixes_more"])
     return out
+
+
+def _triage(v):
+    """Triage count line from log_view's `n` (counted before its list cap); without `n`, a list at the cap reads «≥»."""
+    n, op = v.get("n") if isinstance(v.get("n"), dict) else {}, v.get("open") or []
+    ge = lambda k: "≥" if not _nat(n.get(k)) and len(v.get(k) or []) >= LOG_ITEMS_MAX else ""
+    num = lambda k: n[k] if _nat(n.get(k)) else len(v.get(k) or [])
+    ai = n["ai"] if _nat(n.get("ai")) else sum(1 for x in op if x.get("ai"))
+    g = ge("open")
+    return "- open %s%d (scan %s%d · AI review %s%d) · resolved %s%d · false-positive %s%d" % (
+        g, num("open"), g, max(0, num("open") - ai), g, ai, ge("resolved"), num("resolved"), ge("fp"), num("fp"))
 
 
 def _images(tools):
@@ -167,10 +178,8 @@ def render(j, view, prev_items, cur_items, deps):
                                                      _loc(x), _cell(_pkg(x), 100)))
     out += _images(tools)
     v = view or {}
-    op, rs, fp = v.get("open") or [], v.get("resolved") or [], v.get("fp") or []
-    ai = sum(1 for x in op if x.get("ai"))
-    out += ["", "## Triage (security-log.jsonl)", "",
-            "- open %d (scan %d · AI review %d) · resolved %d · false-positive %d" % (len(op), len(op) - ai, ai, len(rs), len(fp))]
+    op = v.get("open") or []
+    out += ["", "## Triage (security-log.jsonl)", "", _triage(v)]
     if op:
         out += ["", "| Severity | Source | Key | Location |", "|---|---|---|---|"]
         for x in op[:ROWS_MAX]:   # ⚠no desc: for AI rows it is model-written prose

@@ -398,22 +398,32 @@ def _who_seed_kick(start):
 _who_acct_win = {}   # {"w": (five_hour, label) | None} — the window the last call carrying `accounts` picked
 
 
+def _who_lab(accts):
+    """sid -> account label ('' = primary, None = no SessionStart record or an unlisted config dir), memoized per call.
+    ⚠Reads record files: never call it under `_usage_lock`."""
+    by_dir, memo = {}, {}
+    for a in accts:
+        by_dir.setdefault(os.path.realpath(a["dir"]), "" if a.get("primary") else str(a.get("label") or ""))
+
+    def lab(sid):
+        if sid not in memo:
+            rd = claude_roots._acct_rec(sid)
+            memo[sid] = by_dir.get(rd) if rd else None
+        return memo[sid]
+    return lab
+
+
 def _who_burn(cands, now):
     """{label: tokens} each candidate account's own sessions burned in its own live 5h window (OTel `byc`).
     ⚠Sessions without a SessionStart account record are not counted — acct_of() would file them under the primary."""
-    by_dir = {}
-    for a in claude_roots.accounts():
-        by_dir.setdefault(os.path.realpath(a["dir"]), "" if a.get("primary") else str(a.get("label") or ""))
+    lab = _who_lab(claude_roots.accounts())
     lo = min(s for s in cands.values())
     with _usage_lock:
         bk = [(k, dict(v)) for k, v in (_usage.get("byc") or {}).items() if k + WHO_STEP > lo and k <= now]
-    out, lab = {}, {}
+    out = {}
     for k, row in bk:
         for sid, tk in row.items():
-            if sid not in lab:
-                rd = claude_roots._acct_rec(sid)
-                lab[sid] = by_dir.get(rd) if rd else None
-            a = lab[sid]
+            a = lab(sid)
             if a is not None and a in cands and k + WHO_STEP > cands[a]:
                 out[a] = out.get(a, 0) + int(tk or 0)
     return out
@@ -469,7 +479,8 @@ def _who_window(q, now):
 def quota_who(q, now=None, top=6):
     """Who used the current 5h cycle — per project (metadata only: project name · session ids · tokens).
     Cycle start = official `five_hour.resets_at` - 5h. OTel-only, in-memory since server start:
-    `partial` marks a cycle that began before the first recorded request."""
+    `partial` marks a cycle that began before the first recorded request.
+    With two or more accounts only the shown account's sessions count; sids with no account record go to `unkTok`."""
     now = time.time() if now is None else now
     fh, acct = _who_window(q, now)
     r_at = (_iso_ts(fh.get("resets_at")) or 0) if fh.get("resets_at") else 0
@@ -483,9 +494,17 @@ def quota_who(q, now=None, top=6):
     # coverage starts at the seed's reach when the backfill for *this* cycle finished, else at the first live OTel add
     if seed.get("done") and seed.get("cov") and abs((seed.get("start") or 0) - start) < WHO_STEP:
         since = seed["cov"]
+    accts = claude_roots.accounts()
+    lab, unk = (_who_lab(accts) if len(accts) > 1 else None), 0
     by = {}
     for row in bk.values():
         for sid, tk in row.items():
+            if lab:
+                a = lab(sid)
+                if a is None:
+                    unk += tk
+                if a != acct:
+                    continue
             nm = _sid_proj.get(sid) or (_sid8(sid) if sid else "?")
             e = by.setdefault(nm, {"tok": 0, "sids": {}})
             e["tok"] += tk
@@ -496,10 +515,13 @@ def quota_who(q, now=None, top=6):
         ss = sorted(e["sids"].items(), key=lambda x: -x[1])
         rows.append({"name": nm, "tok": e["tok"], "share": round(e["tok"] * 100.0 / total, 1) if total else 0,
                      "n": len(ss), "sids": [{"sid": _sid8(s), "tok": t} for s, t in ss[:5]]})
-    return {"start": int(start), "exact": bool(r_at), "acct": acct, "total": total, "rows": rows,
-            "others": max(0, len(by) - top), "othersTok": total - sum(r["tok"] for r in rows),
-            "partial": bool(not since or since > start),
-            "since": int(since) if since else None}
+    out = {"start": int(start), "exact": bool(r_at), "acct": acct, "total": total, "rows": rows,
+           "others": max(0, len(by) - top), "othersTok": total - sum(r["tok"] for r in rows),
+           "partial": bool(not since or since > start),
+           "since": int(since) if since else None}
+    if lab:
+        out["unkTok"] = unk
+    return out
 
 
 # ★Live sparkline: the **last 10 minutes in 10-second buckets** (2026-09-03, choosing minute vs second granularity).

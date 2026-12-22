@@ -313,43 +313,50 @@
       "cost": 0.0,
       "d": "2026-09-15",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-16",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-17",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-18",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-19",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-20",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-21",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      }
     ],
     "days": 7,
@@ -365,7 +372,8 @@
     "models": [],
     "rows": [],
     "total": 0,
-    "trend": []
+    "trend": [],
+    "unp": 0
    }
   },
   "trace": [
@@ -540,43 +548,50 @@
        "cost": 0.0,
        "d": "2026-09-15",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-16",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-17",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-18",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-19",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-20",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-21",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       }
      ],
      "days": 7,
@@ -592,7 +607,8 @@
      "models": [],
      "rows": [],
      "total": 0,
-     "trend": []
+     "trend": [],
+     "unp": 0
     }
    ],
    [
@@ -621,25 +637,29 @@
         "slug": "-Users-b",
         "tok": 50
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-16",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-17",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-18",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.73,
@@ -656,7 +676,8 @@
         "slug": "-Users-e",
         "tok": 25
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 0.8,
@@ -673,7 +694,8 @@
         "slug": "-Users-c",
         "tok": 300
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 1.33,
@@ -690,7 +712,8 @@
         "slug": "__scratchpad__",
         "tok": 100
        }
-      ]
+      ],
+      "unp": 4
      }
     ],
     "days": 7,
@@ -707,17 +730,20 @@
      {
       "cost": 1.23,
       "name": "opus",
-      "tok": 1000
+      "tok": 1000,
+      "unp": 0
      },
      {
       "cost": 0.5,
       "name": "sonnet",
-      "tok": 500
+      "tok": 500,
+      "unp": 0
      },
      {
       "cost": 0.0,
       "name": "?",
-      "tok": 4
+      "tok": 4,
+      "unp": 4
      }
     ],
     "rows": [
@@ -726,35 +752,40 @@
       "days": 2,
       "name": "N:-Users-a",
       "slug": "-Users-a",
-      "tok": 1500
+      "tok": 1500,
+      "unp": 0
      },
      {
       "cost": 0.7,
       "days": 2,
       "name": "N:-Users-b",
       "slug": "-Users-b",
-      "tok": 750
+      "tok": 750,
+      "unp": 0
      },
      {
       "cost": 0.3,
       "days": 1,
       "name": "N:-Users-c",
       "slug": "-Users-c",
-      "tok": 300
+      "tok": 300,
+      "unp": 0
      },
      {
       "cost": 0.1,
       "days": 1,
       "name": "N:__scratchpad__",
       "slug": "__scratchpad__",
-      "tok": 100
+      "tok": 100,
+      "unp": 4
      },
      {
       "cost": 0.03,
       "days": 1,
       "name": "N:-Users-e",
       "slug": "-Users-e",
-      "tok": 25
+      "tok": 25,
+      "unp": 0
      }
     ],
     "total": 2675,
@@ -815,7 +846,8 @@
       "slug": "",
       "tok": 125
      }
-    ]
+    ],
+    "unp": 4
    }
   },
   "trace": [
@@ -1056,25 +1088,29 @@
          "slug": "-Users-b",
          "tok": 50
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-16",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-17",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-18",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.73,
@@ -1091,7 +1127,8 @@
          "slug": "-Users-e",
          "tok": 25
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 0.8,
@@ -1108,7 +1145,8 @@
          "slug": "-Users-c",
          "tok": 300
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 1.33,
@@ -1125,7 +1163,8 @@
          "slug": "__scratchpad__",
          "tok": 100
         }
-       ]
+       ],
+       "unp": 4
       }
      ],
      "days": 7,
@@ -1142,17 +1181,20 @@
       {
        "cost": 1.23,
        "name": "opus",
-       "tok": 1000
+       "tok": 1000,
+       "unp": 0
       },
       {
        "cost": 0.5,
        "name": "sonnet",
-       "tok": 500
+       "tok": 500,
+       "unp": 0
       },
       {
        "cost": 0.0,
        "name": "?",
-       "tok": 4
+       "tok": 4,
+       "unp": 4
       }
      ],
      "rows": [
@@ -1161,35 +1203,40 @@
        "days": 2,
        "name": "N:-Users-a",
        "slug": "-Users-a",
-       "tok": 1500
+       "tok": 1500,
+       "unp": 0
       },
       {
        "cost": 0.7,
        "days": 2,
        "name": "N:-Users-b",
        "slug": "-Users-b",
-       "tok": 750
+       "tok": 750,
+       "unp": 0
       },
       {
        "cost": 0.3,
        "days": 1,
        "name": "N:-Users-c",
        "slug": "-Users-c",
-       "tok": 300
+       "tok": 300,
+       "unp": 0
       },
       {
        "cost": 0.1,
        "days": 1,
        "name": "N:__scratchpad__",
        "slug": "__scratchpad__",
-       "tok": 100
+       "tok": 100,
+       "unp": 4
       },
       {
        "cost": 0.03,
        "days": 1,
        "name": "N:-Users-e",
        "slug": "-Users-e",
-       "tok": 25
+       "tok": 25,
+       "unp": 0
       }
      ],
      "total": 2675,
@@ -1250,7 +1297,8 @@
        "slug": "",
        "tok": 125
       }
-     ]
+     ],
+     "unp": 4
     }
    ],
    [
@@ -1628,43 +1676,50 @@
       "cost": 0.0,
       "d": "2026-09-15",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-16",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-17",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-18",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-19",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-20",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-21",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      }
     ],
     "days": 7,
@@ -1680,7 +1735,8 @@
     "models": [],
     "rows": [],
     "total": 0,
-    "trend": []
+    "trend": [],
+    "unp": 0
    }
   },
   "trace": [
@@ -1805,43 +1861,50 @@
        "cost": 0.0,
        "d": "2026-09-15",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-16",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-17",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-18",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-19",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-20",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-21",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       }
      ],
      "days": 7,
@@ -1857,7 +1920,8 @@
      "models": [],
      "rows": [],
      "total": 0,
-     "trend": []
+     "trend": [],
+     "unp": 0
     }
    ],
    [
@@ -1941,7 +2005,8 @@
         "slug": "__scratchpad__",
         "tok": 100
        }
-      ]
+      ],
+      "unp": 4
      }
     ],
     "days": 1,
@@ -1958,17 +2023,20 @@
      {
       "cost": 1.23,
       "name": "opus",
-      "tok": 1000
+      "tok": 1000,
+      "unp": 0
      },
      {
       "cost": 0.5,
       "name": "sonnet",
-      "tok": 500
+      "tok": 500,
+      "unp": 0
      },
      {
       "cost": 0.0,
       "name": "?",
-      "tok": 4
+      "tok": 4,
+      "unp": 4
      }
     ],
     "rows": [
@@ -1977,35 +2045,40 @@
       "days": 2,
       "name": "N:-Users-a",
       "slug": "-Users-a",
-      "tok": 1500
+      "tok": 1500,
+      "unp": 0
      },
      {
       "cost": 0.7,
       "days": 2,
       "name": "N:-Users-b",
       "slug": "-Users-b",
-      "tok": 750
+      "tok": 750,
+      "unp": 0
      },
      {
       "cost": 0.3,
       "days": 1,
       "name": "N:-Users-c",
       "slug": "-Users-c",
-      "tok": 300
+      "tok": 300,
+      "unp": 0
      },
      {
       "cost": 0.1,
       "days": 1,
       "name": "N:__scratchpad__",
       "slug": "__scratchpad__",
-      "tok": 100
+      "tok": 100,
+      "unp": 4
      },
      {
       "cost": 0.03,
       "days": 1,
       "name": "N:-Users-e",
       "slug": "-Users-e",
-      "tok": 25
+      "tok": 25,
+      "unp": 0
      }
     ],
     "total": 2675,
@@ -2042,7 +2115,8 @@
       "slug": "",
       "tok": 100
      }
-    ]
+    ],
+    "unp": 4
    }
   },
   "trace": [
@@ -2166,7 +2240,8 @@
          "slug": "__scratchpad__",
          "tok": 100
         }
-       ]
+       ],
+       "unp": 4
       }
      ],
      "days": 1,
@@ -2183,17 +2258,20 @@
       {
        "cost": 1.23,
        "name": "opus",
-       "tok": 1000
+       "tok": 1000,
+       "unp": 0
       },
       {
        "cost": 0.5,
        "name": "sonnet",
-       "tok": 500
+       "tok": 500,
+       "unp": 0
       },
       {
        "cost": 0.0,
        "name": "?",
-       "tok": 4
+       "tok": 4,
+       "unp": 4
       }
      ],
      "rows": [
@@ -2202,35 +2280,40 @@
        "days": 2,
        "name": "N:-Users-a",
        "slug": "-Users-a",
-       "tok": 1500
+       "tok": 1500,
+       "unp": 0
       },
       {
        "cost": 0.7,
        "days": 2,
        "name": "N:-Users-b",
        "slug": "-Users-b",
-       "tok": 750
+       "tok": 750,
+       "unp": 0
       },
       {
        "cost": 0.3,
        "days": 1,
        "name": "N:-Users-c",
        "slug": "-Users-c",
-       "tok": 300
+       "tok": 300,
+       "unp": 0
       },
       {
        "cost": 0.1,
        "days": 1,
        "name": "N:__scratchpad__",
        "slug": "__scratchpad__",
-       "tok": 100
+       "tok": 100,
+       "unp": 4
       },
       {
        "cost": 0.03,
        "days": 1,
        "name": "N:-Users-e",
        "slug": "-Users-e",
-       "tok": 25
+       "tok": 25,
+       "unp": 0
       }
      ],
      "total": 2675,
@@ -2267,7 +2350,8 @@
        "slug": "",
        "tok": 100
       }
-     ]
+     ],
+     "unp": 4
     }
    ],
    [
@@ -2290,139 +2374,162 @@
       "cost": 0.0,
       "d": "2026-08-23",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-08-24",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-08-25",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-08-26",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-08-27",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-08-28",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-08-29",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-08-30",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-08-31",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-01",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-02",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-03",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-04",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-05",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-06",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-07",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-08",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-09",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-10",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-11",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-12",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-13",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-14",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
@@ -2434,25 +2541,29 @@
         "slug": "-Users-b",
         "tok": 50
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-16",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-17",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-18",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.73,
@@ -2469,7 +2580,8 @@
         "slug": "-Users-e",
         "tok": 25
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 0.8,
@@ -2486,7 +2598,8 @@
         "slug": "-Users-c",
         "tok": 300
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 1.33,
@@ -2503,7 +2616,8 @@
         "slug": "__scratchpad__",
         "tok": 100
        }
-      ]
+      ],
+      "unp": 4
      }
     ],
     "days": 30,
@@ -2520,17 +2634,20 @@
      {
       "cost": 1.23,
       "name": "opus",
-      "tok": 1000
+      "tok": 1000,
+      "unp": 0
      },
      {
       "cost": 0.5,
       "name": "sonnet",
-      "tok": 500
+      "tok": 500,
+      "unp": 0
      },
      {
       "cost": 0.0,
       "name": "?",
-      "tok": 4
+      "tok": 4,
+      "unp": 4
      }
     ],
     "rows": [
@@ -2539,35 +2656,40 @@
       "days": 2,
       "name": "N:-Users-a",
       "slug": "-Users-a",
-      "tok": 1500
+      "tok": 1500,
+      "unp": 0
      },
      {
       "cost": 0.7,
       "days": 2,
       "name": "N:-Users-b",
       "slug": "-Users-b",
-      "tok": 750
+      "tok": 750,
+      "unp": 0
      },
      {
       "cost": 0.3,
       "days": 1,
       "name": "N:-Users-c",
       "slug": "-Users-c",
-      "tok": 300
+      "tok": 300,
+      "unp": 0
      },
      {
       "cost": 0.1,
       "days": 1,
       "name": "N:__scratchpad__",
       "slug": "__scratchpad__",
-      "tok": 100
+      "tok": 100,
+      "unp": 4
      },
      {
       "cost": 0.03,
       "days": 1,
       "name": "N:-Users-e",
       "slug": "-Users-e",
-      "tok": 25
+      "tok": 25,
+      "unp": 0
      }
     ],
     "total": 2675,
@@ -2720,7 +2842,8 @@
       "slug": "",
       "tok": 125
      }
-    ]
+    ],
+    "unp": 4
    }
   },
   "trace": [
@@ -3181,139 +3304,162 @@
        "cost": 0.0,
        "d": "2026-08-23",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-08-24",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-08-25",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-08-26",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-08-27",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-08-28",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-08-29",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-08-30",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-08-31",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-01",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-02",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-03",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-04",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-05",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-06",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-07",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-08",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-09",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-10",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-11",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-12",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-13",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-14",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
@@ -3325,25 +3471,29 @@
          "slug": "-Users-b",
          "tok": 50
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-16",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-17",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-18",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.73,
@@ -3360,7 +3510,8 @@
          "slug": "-Users-e",
          "tok": 25
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 0.8,
@@ -3377,7 +3528,8 @@
          "slug": "-Users-c",
          "tok": 300
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 1.33,
@@ -3394,7 +3546,8 @@
          "slug": "__scratchpad__",
          "tok": 100
         }
-       ]
+       ],
+       "unp": 4
       }
      ],
      "days": 30,
@@ -3411,17 +3564,20 @@
       {
        "cost": 1.23,
        "name": "opus",
-       "tok": 1000
+       "tok": 1000,
+       "unp": 0
       },
       {
        "cost": 0.5,
        "name": "sonnet",
-       "tok": 500
+       "tok": 500,
+       "unp": 0
       },
       {
        "cost": 0.0,
        "name": "?",
-       "tok": 4
+       "tok": 4,
+       "unp": 4
       }
      ],
      "rows": [
@@ -3430,35 +3586,40 @@
        "days": 2,
        "name": "N:-Users-a",
        "slug": "-Users-a",
-       "tok": 1500
+       "tok": 1500,
+       "unp": 0
       },
       {
        "cost": 0.7,
        "days": 2,
        "name": "N:-Users-b",
        "slug": "-Users-b",
-       "tok": 750
+       "tok": 750,
+       "unp": 0
       },
       {
        "cost": 0.3,
        "days": 1,
        "name": "N:-Users-c",
        "slug": "-Users-c",
-       "tok": 300
+       "tok": 300,
+       "unp": 0
       },
       {
        "cost": 0.1,
        "days": 1,
        "name": "N:__scratchpad__",
        "slug": "__scratchpad__",
-       "tok": 100
+       "tok": 100,
+       "unp": 4
       },
       {
        "cost": 0.03,
        "days": 1,
        "name": "N:-Users-e",
        "slug": "-Users-e",
-       "tok": 25
+       "tok": 25,
+       "unp": 0
       }
      ],
      "total": 2675,
@@ -3611,7 +3772,8 @@
        "slug": "",
        "tok": 125
       }
-     ]
+     ],
+     "unp": 4
     }
    ],
    [
@@ -3640,25 +3802,29 @@
         "slug": "-Users-b",
         "tok": 50
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-16",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-17",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-18",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.73,
@@ -3675,7 +3841,8 @@
         "slug": "-Users-e",
         "tok": 25
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 0.8,
@@ -3692,7 +3859,8 @@
         "slug": "-Users-c",
         "tok": 300
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 1.33,
@@ -3709,7 +3877,8 @@
         "slug": "__scratchpad__",
         "tok": 100
        }
-      ]
+      ],
+      "unp": 4
      }
     ],
     "days": 7,
@@ -3726,17 +3895,20 @@
      {
       "cost": 1.23,
       "name": "opus",
-      "tok": 1000
+      "tok": 1000,
+      "unp": 0
      },
      {
       "cost": 0.5,
       "name": "sonnet",
-      "tok": 500
+      "tok": 500,
+      "unp": 0
      },
      {
       "cost": 0.0,
       "name": "?",
-      "tok": 4
+      "tok": 4,
+      "unp": 4
      }
     ],
     "rows": [
@@ -3745,35 +3917,40 @@
       "days": 2,
       "name": "N:-Users-a",
       "slug": "-Users-a",
-      "tok": 1500
+      "tok": 1500,
+      "unp": 0
      },
      {
       "cost": 0.7,
       "days": 2,
       "name": "N:-Users-b",
       "slug": "-Users-b",
-      "tok": 750
+      "tok": 750,
+      "unp": 0
      },
      {
       "cost": 0.3,
       "days": 1,
       "name": "N:-Users-c",
       "slug": "-Users-c",
-      "tok": 300
+      "tok": 300,
+      "unp": 0
      },
      {
       "cost": 0.1,
       "days": 1,
       "name": "N:__scratchpad__",
       "slug": "__scratchpad__",
-      "tok": 100
+      "tok": 100,
+      "unp": 4
      },
      {
       "cost": 0.03,
       "days": 1,
       "name": "N:-Users-e",
       "slug": "-Users-e",
-      "tok": 25
+      "tok": 25,
+      "unp": 0
      }
     ],
     "total": 2675,
@@ -3834,7 +4011,8 @@
       "slug": "",
       "tok": 125
      }
-    ]
+    ],
+    "unp": 4
    }
   },
   "trace": [
@@ -4025,25 +4203,29 @@
          "slug": "-Users-b",
          "tok": 50
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-16",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-17",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-18",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.73,
@@ -4060,7 +4242,8 @@
          "slug": "-Users-e",
          "tok": 25
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 0.8,
@@ -4077,7 +4260,8 @@
          "slug": "-Users-c",
          "tok": 300
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 1.33,
@@ -4094,7 +4278,8 @@
          "slug": "__scratchpad__",
          "tok": 100
         }
-       ]
+       ],
+       "unp": 4
       }
      ],
      "days": 7,
@@ -4111,17 +4296,20 @@
       {
        "cost": 1.23,
        "name": "opus",
-       "tok": 1000
+       "tok": 1000,
+       "unp": 0
       },
       {
        "cost": 0.5,
        "name": "sonnet",
-       "tok": 500
+       "tok": 500,
+       "unp": 0
       },
       {
        "cost": 0.0,
        "name": "?",
-       "tok": 4
+       "tok": 4,
+       "unp": 4
       }
      ],
      "rows": [
@@ -4130,35 +4318,40 @@
        "days": 2,
        "name": "N:-Users-a",
        "slug": "-Users-a",
-       "tok": 1500
+       "tok": 1500,
+       "unp": 0
       },
       {
        "cost": 0.7,
        "days": 2,
        "name": "N:-Users-b",
        "slug": "-Users-b",
-       "tok": 750
+       "tok": 750,
+       "unp": 0
       },
       {
        "cost": 0.3,
        "days": 1,
        "name": "N:-Users-c",
        "slug": "-Users-c",
-       "tok": 300
+       "tok": 300,
+       "unp": 0
       },
       {
        "cost": 0.1,
        "days": 1,
        "name": "N:__scratchpad__",
        "slug": "__scratchpad__",
-       "tok": 100
+       "tok": 100,
+       "unp": 4
       },
       {
        "cost": 0.03,
        "days": 1,
        "name": "N:-Users-e",
        "slug": "-Users-e",
-       "tok": 25
+       "tok": 25,
+       "unp": 0
       }
      ],
      "total": 2675,
@@ -4219,7 +4412,8 @@
        "slug": "",
        "tok": 125
       }
-     ]
+     ],
+     "unp": 4
     }
    ],
    [
@@ -4248,25 +4442,29 @@
         "slug": "-Users-b",
         "tok": 50
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-16",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-17",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-18",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.73,
@@ -4283,7 +4481,8 @@
         "slug": "-Users-e",
         "tok": 25
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 0.8,
@@ -4300,7 +4499,8 @@
         "slug": "-Users-c",
         "tok": 300
        }
-      ]
+      ],
+      "unp": 0
      },
      {
       "cost": 1.33,
@@ -4317,7 +4517,8 @@
         "slug": "__scratchpad__",
         "tok": 100
        }
-      ]
+      ],
+      "unp": 4
      }
     ],
     "days": 7,
@@ -4334,17 +4535,20 @@
      {
       "cost": 1.23,
       "name": "opus",
-      "tok": 1000
+      "tok": 1000,
+      "unp": 0
      },
      {
       "cost": 0.5,
       "name": "sonnet",
-      "tok": 500
+      "tok": 500,
+      "unp": 0
      },
      {
       "cost": 0.0,
       "name": "?",
-      "tok": 4
+      "tok": 4,
+      "unp": 4
      }
     ],
     "rows": [
@@ -4353,35 +4557,40 @@
       "days": 2,
       "name": "N:-Users-a",
       "slug": "-Users-a",
-      "tok": 1500
+      "tok": 1500,
+      "unp": 0
      },
      {
       "cost": 0.7,
       "days": 2,
       "name": "N:-Users-b",
       "slug": "-Users-b",
-      "tok": 750
+      "tok": 750,
+      "unp": 0
      },
      {
       "cost": 0.3,
       "days": 1,
       "name": "N:-Users-c",
       "slug": "-Users-c",
-      "tok": 300
+      "tok": 300,
+      "unp": 0
      },
      {
       "cost": 0.1,
       "days": 1,
       "name": "N:__scratchpad__",
       "slug": "__scratchpad__",
-      "tok": 100
+      "tok": 100,
+      "unp": 4
      },
      {
       "cost": 0.03,
       "days": 1,
       "name": "N:-Users-e",
       "slug": "-Users-e",
-      "tok": 25
+      "tok": 25,
+      "unp": 0
      }
     ],
     "total": 2675,
@@ -4442,7 +4651,8 @@
       "slug": "",
       "tok": 125
      }
-    ]
+    ],
+    "unp": 4
    }
   },
   "trace": [
@@ -4633,25 +4843,29 @@
          "slug": "-Users-b",
          "tok": 50
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-16",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-17",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-18",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.73,
@@ -4668,7 +4882,8 @@
          "slug": "-Users-e",
          "tok": 25
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 0.8,
@@ -4685,7 +4900,8 @@
          "slug": "-Users-c",
          "tok": 300
         }
-       ]
+       ],
+       "unp": 0
       },
       {
        "cost": 1.33,
@@ -4702,7 +4918,8 @@
          "slug": "__scratchpad__",
          "tok": 100
         }
-       ]
+       ],
+       "unp": 4
       }
      ],
      "days": 7,
@@ -4719,17 +4936,20 @@
       {
        "cost": 1.23,
        "name": "opus",
-       "tok": 1000
+       "tok": 1000,
+       "unp": 0
       },
       {
        "cost": 0.5,
        "name": "sonnet",
-       "tok": 500
+       "tok": 500,
+       "unp": 0
       },
       {
        "cost": 0.0,
        "name": "?",
-       "tok": 4
+       "tok": 4,
+       "unp": 4
       }
      ],
      "rows": [
@@ -4738,35 +4958,40 @@
        "days": 2,
        "name": "N:-Users-a",
        "slug": "-Users-a",
-       "tok": 1500
+       "tok": 1500,
+       "unp": 0
       },
       {
        "cost": 0.7,
        "days": 2,
        "name": "N:-Users-b",
        "slug": "-Users-b",
-       "tok": 750
+       "tok": 750,
+       "unp": 0
       },
       {
        "cost": 0.3,
        "days": 1,
        "name": "N:-Users-c",
        "slug": "-Users-c",
-       "tok": 300
+       "tok": 300,
+       "unp": 0
       },
       {
        "cost": 0.1,
        "days": 1,
        "name": "N:__scratchpad__",
        "slug": "__scratchpad__",
-       "tok": 100
+       "tok": 100,
+       "unp": 4
       },
       {
        "cost": 0.03,
        "days": 1,
        "name": "N:-Users-e",
        "slug": "-Users-e",
-       "tok": 25
+       "tok": 25,
+       "unp": 0
       }
      ],
      "total": 2675,
@@ -4827,7 +5052,8 @@
        "slug": "",
        "tok": 125
       }
-     ]
+     ],
+     "unp": 4
     }
    ],
    [
@@ -4850,13 +5076,15 @@
       "cost": 0.0,
       "d": "2026-09-19",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.0,
       "d": "2026-09-20",
       "tok": 0,
-      "top": []
+      "top": [],
+      "unp": 0
      },
      {
       "cost": 0.3,
@@ -4873,7 +5101,8 @@
         "slug": "-Users-b",
         "tok": 9
        }
-      ]
+      ],
+      "unp": 0
      }
     ],
     "days": 3,
@@ -4893,21 +5122,24 @@
       "days": 1,
       "name": "N:-Users-a",
       "slug": "-Users-a",
-      "tok": 10
+      "tok": 10,
+      "unp": 0
      },
      {
       "cost": 0.1,
       "days": 1,
       "name": "N:-Users-b",
       "slug": "-Users-b",
-      "tok": 9
+      "tok": 9,
+      "unp": 0
      },
      {
       "cost": 0.1,
       "days": 1,
       "name": "N:-Users-c",
       "slug": "-Users-c",
-      "tok": 8
+      "tok": 8,
+      "unp": 0
      }
     ],
     "total": 27,
@@ -4942,7 +5174,8 @@
       "slug": "-Users-c",
       "tok": 8
      }
-    ]
+    ],
+    "unp": 0
    }
   },
   "trace": [
@@ -5051,13 +5284,15 @@
        "cost": 0.0,
        "d": "2026-09-19",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.0,
        "d": "2026-09-20",
        "tok": 0,
-       "top": []
+       "top": [],
+       "unp": 0
       },
       {
        "cost": 0.3,
@@ -5074,7 +5309,8 @@
          "slug": "-Users-b",
          "tok": 9
         }
-       ]
+       ],
+       "unp": 0
       }
      ],
      "days": 3,
@@ -5094,21 +5330,24 @@
        "days": 1,
        "name": "N:-Users-a",
        "slug": "-Users-a",
-       "tok": 10
+       "tok": 10,
+       "unp": 0
       },
       {
        "cost": 0.1,
        "days": 1,
        "name": "N:-Users-b",
        "slug": "-Users-b",
-       "tok": 9
+       "tok": 9,
+       "unp": 0
       },
       {
        "cost": 0.1,
        "days": 1,
        "name": "N:-Users-c",
        "slug": "-Users-c",
-       "tok": 8
+       "tok": 8,
+       "unp": 0
       }
      ],
      "total": 27,
@@ -5143,7 +5382,8 @@
        "slug": "-Users-c",
        "tok": 8
       }
-     ]
+     ],
+     "unp": 0
     }
    ],
    [

@@ -115,6 +115,9 @@ def _qb_baseline(cyc):
         s0 = r0 - QBURN_WIN
         ser = sorted(set((max(0.0, min(float(QBURN_WIN), t - s0)), h) for t, h in rw))
         if len(ser) >= 2:
+            # The log records changes only: past the last row the % stayed there until the cycle ended.
+            if ser[-1][0] < QBURN_WIN:
+                ser.append((float(QBURN_WIN), ser[-1][1]))
             bases.append(ser)
         if len(bases) >= QBURN_BASE_N:
             break

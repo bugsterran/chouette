@@ -526,6 +526,18 @@ class HelperCase(unittest.TestCase):
         self.assertEqual(b._qb_interp(s, 50), 5.0)
         self.assertIsNone(b._qb_interp([], 0))
 
+    def test_baseline_past_cycle_holds_its_last_value(self):
+        W = b.QBURN_WIN
+
+        def cyc(end, *pts):
+            return [end, [(end - W + e, float(h)) for e, h in pts]]
+        full, short = cyc(NOW - 2 * W, (0, 0), (W, 50)), cyc(NOW - W, (1800, 0), (3 * 3600, 10))
+        cur = cyc(NOW + 3600, (0, 0), (600, 1))
+        bases, pts, _band, _w, _why = b._qb_baseline([full, short, cur])
+        at = dict((e, v) for e, v in pts)
+        self.assertEqual((len(bases), at[4 * 3600], at[W]), (2, 25.0, 30.0))   # 40 and 10 · 50 and 10
+        self.assertNotIn(600, at)                                              # before the late first row: still no value
+
     def test_quantile_interpolates_small_samples(self):
         self.assertEqual(b._qb_q([7.0], 0.5), 7.0)
         self.assertEqual(b._qb_q([0.0, 10.0], 0.25), 2.5)

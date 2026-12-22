@@ -66,7 +66,9 @@ def pre(tool, cwd, name, title, st, r, now, shell=False, sh_decl=False):
         if f and f["goto"] == title:
             r["loops"][r["cur"]] = int(r["loops"].get(r["cur"]) or 0) + 1
             plf_stage._lb(r, r["cur"], title, now)
-            plf_stage._gate_catch(r, name, st[c], r["cur"])   # a gated stage sent back = its gate failed
+            # a gated stage sent back = its gate failed, unless its recorded gate passed (e.g. sent back for a review finding)
+            if plf_ledger._gate_results(r, name, r.get("repo") or r.get("proj"), now).get(r["cur"]) != 0:
+                plf_stage._gate_catch(r, name, st[c], r["cur"])
             then = f.get("then")
             r["ret"] = then if isinstance(then, str) and plf_store._idx(st, then) >= 0 else r["cur"]
             plf_stage._mark(r, r["cur"], "back", now)   # sent back (e.g. review fixes), not failed; a later pass marks it done

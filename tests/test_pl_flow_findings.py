@@ -42,6 +42,14 @@ class Findings(_Base):
         r = self.run_()
         self.assertEqual((r["gc"], r["fn"]), ({"검증": 2}, ["g|검증"]))
 
+    def test_sent_back_after_a_recorded_pass_is_not_a_catch(self):
+        """The newest gate row of the stage decides: rc 0 = sent back for another reason; rc 1 or no row = a catch."""
+        for rc, gc in ((0, {}), (1, {"검증": 1})):
+            with mock.patch.object(own(H, "_gate_results"), "_gate_results", lambda r, *a: {r["cur"]: rc}):
+                o = self.to_verify_fail()
+            self.assertEqual((o is not None, self.run_()["gc"] if gc else self.run_().get("gc") or {}), (bool(gc), gc), rc)
+            self.close()
+
     def test_r3_ledger_row_has_gc_and_sid(self):
         self.to_verify_fail()
         rows = self.close()

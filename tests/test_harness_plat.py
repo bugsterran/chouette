@@ -180,7 +180,7 @@ class HarnessPlatTest(unittest.TestCase):
         H.harness = lambda proj, days: (200, {"ok": True, "events": []})
         HP.harness_evidence.scan = lambda proj: calls.append(proj) or ([{"ts": i} for i in range(500)], 77.0)
         HP.harness_trail.trail = lambda *a, **k: self.fail("trail() has no page reader; it spawns git")
-        HP.harness_trail.report = lambda rows, repo, git=True: reports.append((len(rows), repo)) or {"counts": {}}
+        HP.harness_trail.report = lambda rows, repo, git=True, **kw: reports.append((len(rows), repo)) or {"counts": {}}
         HP.harness_flow.guards = lambda proj, runs=None: guards.append(proj) or {"runs": 0}
         try:
             for plat in ("cc", "cx"):
@@ -199,18 +199,39 @@ class HarnessPlatTest(unittest.TestCase):
     def test_person_joins_report_copy(self):
         """R1: counts.person + person ride the report; the cached report dict is never mutated."""
         saved = (H.harness, HP.harness_trail.report, HP.harness_person.person)
-        cached = {"counts": {"caught": 2}, "incidents": []}
+        cached, since = {"counts": {"caught": 2}, "incidents": [], "since": 50.0}, []
+        seen = since.append
         H.harness = lambda proj, days: (200, {"ok": True, "events": []})
-        HP.harness_trail.report = lambda rows, repo, git=True: cached
-        HP.harness_person.person = lambda proj, git=True: {"pipes": ["quick-fix"], "runs": 3, "cards": [], "git": True}
+        HP.harness_trail.report = lambda rows, repo, git=True, **kw: cached
+        HP.harness_person.person = lambda proj, git=True, since=0: seen(since) or {"pipes": ["quick-fix"], "runs": 3, "cards": [], "git": True}
         try:
             for plat in ("cc", "cx"):
                 rep = self._body(plat)["report"]
                 self.assertEqual(rep["counts"], {"caught": 2, "person": 3})
                 self.assertEqual(rep["person"]["runs"], 3)
-            self.assertEqual(cached, {"counts": {"caught": 2}, "incidents": []})
+            self.assertEqual(cached, {"counts": {"caught": 2}, "incidents": [], "since": 50.0})
+            self.assertEqual(since, [50.0, 50.0])   # same window as «caught»
         finally:
             H.harness, HP.harness_trail.report, HP.harness_person.person = saved
+
+    def test_landing_map(self):
+        """{PASS ts: sha} of dirty PASSes a commit of their own run followed; None when the log did not answer."""
+        row = lambda ts, dirty=True, rc=0, kind="check": {"kind": kind, "ts": ts, "rc": rc, "dirty": dirty, "head": "abcd"}
+        ev = [row(900.0), row(500.0), row(300.0, rc=1), row(250.0, dirty=None), row(210.0, dirty=False), row(200.0)]
+        runs = [{"t0": 100.0, "end": 400.0}, {"t0": 480.0, "end": 520.0}]
+        log = [("b" * 40, 600, []), ("a" * 40, 350, []), ("9" * 40, 150, [])]
+        calls = []
+        saved = HP.pl_outcome._log
+        HP.pl_outcome._log = lambda proj, since, budget: calls.append(since) or log
+        try:
+            self.assertEqual(HP._landing(self.proj, ev, runs), {200.0: "a" * 40})   # 500: only a commit past end+60 · 900: no run
+            self.assertEqual(calls, [200.0])
+            self.assertEqual(HP._landing(self.proj, ev[2:5], runs), {})             # no dirty PASS: no git
+            self.assertEqual(len(calls), 1)
+            HP.pl_outcome._log = lambda proj, since, budget: None
+            self.assertIsNone(HP._landing(self.proj, ev, runs))
+        finally:
+            HP.pl_outcome._log = saved
 
     def test_demo_carries_person_cards(self):
         """R1/R4: the demo report has counts.person and cards with and without tests."""

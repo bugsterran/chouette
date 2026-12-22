@@ -36,6 +36,22 @@ class UsagePrice(unittest.TestCase):
         self.assertAlmostEqual(U._cost4("claude-fable-5", t), 1.0)
         self.assertAlmostEqual(U._cost4("claude-opus-5", [1_000_000, 1_000_000, 1_000_000, 0]), 5 + 25 + 6.25)
 
+    def test_opus_5_6_sonnet_5_6_fable_5_2(self):
+        M = 1_000_000
+        for m, want in (("claude-opus-5-6", (4, 20, 5, 0.20, 8)), ("claude-sonnet-5-6", (2, 10, 2.5, 0.10, 4)),
+                        ("claude-fable-5-2", (8, 40, 10, 0.20, 16))):
+            for mid in (m, m + "[1m]", m + "-20261201"):
+                got = [U._cost4(mid, [M if i == j else 0 for j in range(4)]) for i in range(4)]
+                got.append(U._cost4(mid + "|1h", [0, 0, M, 0]))
+                for g, w in zip(got, want):
+                    self.assertAlmostEqual(g, w, msg=mid)
+            self.assertEqual(U._tier_key(m, [900_000, 0, 0, 0]), m)      # no long-context tier
+        orig, U.warn_once = U.warn_once, lambda *a, **kw: None
+        try:
+            self.assertIsNone(U._price("claude-opus-5-60"))              # exact ids: no prefix match either way
+        finally:
+            U.warn_once = orig
+
     def test_haiku_5_5_and_sonnet_5_5(self):
         # a bare key is the <=100k tier; `|long` keys carry the >100k rate (USAGE_TIER)
         self.assertAlmostEqual(U._cost4("claude-haiku-5-5", [1_000_000, 1_000_000, 1_000_000, 1_000_000]),

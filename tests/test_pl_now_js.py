@@ -13,7 +13,7 @@ from tests._node import node_e
 PRE = """
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const T = s => s;
-const TV = o => o.msg.replace(/\{(\w+)\}/g, (m, k) => o.vars[k]);
+const TV = o => o.msg.replace(/\\{(\\w+)\\}/g, (m, k) => o.vars[k]);
 let tlAgDesc = true;
 const CSS = { escape: s => String(s).replace(/(["\\\\/ ])/g, '\\\\$1') };
 let SESS = [], PLNEW = null, PLDRAFT = null, PLSTD = false, PLTPLO = false, GO = [], MV = [], PAINT = 0, FIT = 0, LS = {};
@@ -46,7 +46,7 @@ NOW = ("\n".join([_const("PL_DESC_RE", "48b-pipeline-run.js"), _const("STR_SPLIT
                 + [js_fn(n) for n in ("sessPlChip", "plStrip", "plTk", "plDescStage", "plSubsOf", "plLabType", "plLabParts", "plLabDesc", "plLabTip",
                                       "strSplitGet", "strSplitCols", "strSplitDecl", "strSplitStyle", "strSplitGrip",
                                       "tlSessNmB", "tlAgNmB", "tlAgNm", "tlAgLab", "subWorkId", "plNowAgents", "plNowAgentRows", "plNowBgs", "plNowPickApply",
-                                      "plPrLive", "plNowSt", "plNowRun", "plNowRunTxt", "plNowRailTxt", "plNowLive", "plNowFolded", "plNowList", "plNowWrap", "plNowPick", "plNowGoProj", "plProjGo", "plPickProj")])
+                                      "plPrLive", "plNowSt", "plNowEnd", "plNowRun", "plNowRunTxt", "plNowRailTxt", "plNowLive", "plNowFolded", "plNowList", "plNowWrap", "plNowPick", "plNowGoProj", "plProjGo", "plPickProj")])
        + "\n" + _const("PLNOW_ST", "48j-pipeline-now.js") + "\n" + _const("PLNOW_AGMAX", "48j-pipeline-now.js") + "\n")
 LIVE = """[{state: 'tool', sid: 's1', cwd: '/a', plat: 'cx', project: 'alpha', plrun: [{name: 'chg', cur: 'Implement'}]},
 {state: 'wait', sid: 's2', cwd: '/b', plat: 'cc', project: 'beta', plNone: {cat: 'docs'}},
@@ -94,8 +94,25 @@ class PlNow(unittest.TestCase):
         self.assertIn('plnlrun-need', r[0]); self.assertIn('plnld-need"></i>Needs you · Verify', r[0])   # same label as the rail dot
         self.assertNotIn("plnlpulse", r[0])
         self.assertIn('plnld-idle"></i>Idle · chg', r[1])
-        self.assertIn('plnlrun-done', r[2]); self.assertIn("✓ chg done", r[2])
+        self.assertIn('plnlrun-end', r[2]); self.assertIn(">chg · Ended<", r[2])   # an `end` alone proves no pass
         self.assertEqual(r[3], "")
+
+    def test_p2_ended_run_reads_done_only_when_proven(self):
+        out = run(NOW + js_fn("visitVerdict") + """
+const DEFS = { chg: ['A', 'B', 'C'] }, visitDefs = (p, n) => DEFS[n] || null, d = { o: 'done' };
+const R = [
+  { name: 'chg', end: 9, stop: 0, cur: 'C', stages: { A: d, B: d, C: d } },
+  { name: 'chg', end: 9, stop: 0, cur: 'B', stages: { A: d, B: d } },
+  { name: 'new', end: 9, stop: 0, cur: 'C', stages: { A: d, B: d, C: d } },
+  { name: 'chg', end: 9, stop: 0, cur: 'B', stages: { A: d, B: { o: 'fail' } } },
+  { name: 'chg', end: 9, stop: 0, cur: 'C', rest: true, stages: { A: d, B: d, C: d } }];
+console.log(JSON.stringify(R.map(r => [plNowRun({ cwd: '/w', plrun: [r] }, 'idle'), plNowRunTxt({ cwd: '/w', plrun: [r] })])
+  .concat([[plNowRun({ cwd: '/w', plrun: [Object.assign({}, R[4], { end: 0 })] }, 'idle'), '']])));""")
+        cls = [re.search(r'plnlrun plnlrun-(\w+)', h).group(1) for h, _t in out]
+        self.assertEqual(cls, ["done", "end", "end", "fail", "idle", "idle"])
+        self.assertEqual([t for _h, t in out], ["chg done", "chg Ended", "new Ended", "chg Failed", "chg Resting", ""])
+        self.assertEqual([("✓" in h) for h, _t in out], [True] + [False] * 5)
+        self.assertIn("Idle · C", out[5][0])   # Overview passes end 0 (49 ovRunLine): that text stays
 
     def test_r1_run_summary_uses_stage_display_name(self):
         out = run(NOW + """console.log(JSON.stringify(plNowRun({ plrun: [{ name: 'p', cur: 'Design' }] }, 'work')));""")
@@ -391,7 +408,7 @@ class PlNow(unittest.TestCase):
               " {state: 'wait', sid: 's3', cwd: '/c', project: 'gamma', plNone: {u: 1}}, {state: 'wait', sid: 's4', cwd: '/d', project: 'delta'}]")
         h = run(NOW + "console.log(JSON.stringify(plNowList(" + ss + ")));")
         rows = re.findall(r'class="plnli tlnm[^"]*" data-pncwd="[^"]*" data-pnplat="[^"]*" title="([^"]*)" aria-label="([^"]*)"', h)
-        self.assertEqual(rows, [("alpha\nWorking", "alpha · Working · Implement"), ("beta\nNeeds you", "beta · Needs you · old done"),
+        self.assertEqual(rows, [("alpha\nWorking", "alpha · Working · Implement"), ("beta\nNeeds you", "beta · Needs you · old Ended"),
                                 ("gamma\nIdle", "gamma · Idle · Undeclared"), ("delta\nIdle", "delta · Idle")])
         r = run(NOW + "LS['chouette.plnowc'] = '1'; console.log(JSON.stringify(plNowList(" + ss + ")));")
         self.assertEqual(re.findall(r'class="plnlrd[^"]*"[^>]*aria-label="([^"]*)"', r), ["alpha · Working", "beta · Needs you", "gamma · Idle", "delta · Idle"])

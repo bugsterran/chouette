@@ -32,16 +32,16 @@ function hnCost(d){
   if(!d || typeof d !== 'object' || d.cost === undefined) return '';   // key absent (other platform / older server): no line
   const c = d.cost && typeof d.cost === 'object' && !Array.isArray(d.cost) ? d.cost : {};   // ⚠null = server failed: every value reads «not measured»
   const cn = x => x == null || x === '' || !isFinite(Number(x)) ? T('not measured') : hnN(x);   // null count = no run was read, never 0
-  const r = d.report && typeof d.report === 'object' ? d.report : {}, cnt = r.counts && typeof r.counts === 'object' ? r.counts : {};
-  const since = hnWhen(r.since), dot = '<span class=hncdot>·</span>';
+  const dot = '<span class=hncdot>·</span>';
   if(HN.fold.cost && !hnCostRows(c, HN.fold.cost).length) HN.fold.cost = '';   // the list it pointed at is gone
   const gate = c.gate_ms == null ? T('not measured') : (c.gate_lb ? '≥' : '') + hnCostDur(c.gate_ms);
-  const counts = '<span class=hncg>' + '<span class=hncit' + (since ? ' title="' + esc(TV({msg: 'since {d}', vars: {d: since}})) + '"' : '') + '>' + esc(TV({msg: 'Caught {n}', vars: {n: hnN(cnt.caught)}})) + '</span>'
-    + dot + hnCostItem(c, 'blocked', TV({msg: 'Blocked {n}', vars: {n: cn(c.blocked)}}))
+  // ⚠No «Caught» here: report() has no 7-day cut, so its number lives in the tiles only (47b hnTiles).
+  const counts = '<span class=hncg>' + hnCostItem(c, 'blocked', TV({msg: 'Blocked {n}', vars: {n: cn(c.blocked)}}))
     + dot + hnCostItem(c, 'overridden', TV({msg: 'Overridden {n}', vars: {n: cn(c.overridden)}}))
     + dot + hnCostItem(c, 'unknown', TV({msg: 'unknown {n}', vars: {n: cn(c.unknown)}})) + ' <i class=hntm>' + esc(T('last 7 days')) + '</i></span>';
+  const ub = c.hook_ms != null && c.hook_ub === true;
   const times = '<span class=hncg>' + hnCostItem(c, 'gate', TV({msg: 'Gate time {d}', vars: {d: gate}}), c.gate_ms != null && c.gate_lb ? T('lower bound') : '')
-    + dot + '<span class=hncg>' + hnCostItem(c, 'hook', TV({msg: 'Hook overhead {d}', vars: {d: hnCostDur(c.hook_ms)}})) + ' <i class=hntm>' + esc(T('(all projects)')) + '</i></span>'   // ⚠hook_ms is the only viewer-wide figure here (harness_cost._hook takes no proj)
+    + dot + '<span class=hncg>' + hnCostItem(c, 'hook', TV({msg: 'Hook overhead {d}', vars: {d: (ub ? '≤' : '') + hnCostDur(c.hook_ms)}}), ub ? T('upper bound: PreToolUse firings are over-reported') : '') + ' <i class=hntm>' + esc(T('(all projects)')) + '</i></span>'   // ⚠hook_ms is the only viewer-wide figure here (harness_cost._hook takes no proj)
     + dot + hnCostItem(c, 'pause', TV({msg: 'Paused by a block {d}', vars: {d: hnCostDur(c.pause_ms)}})) + '</span>';
   return '<div class="hncost hncl">' + counts + dot + times + '<i class="hntm hncnote">' + esc(T('Counts only — no combined score')) + '</i></div>'
     + (HN.fold.cost ? hnCostEv(c, HN.fold.cost) : '');

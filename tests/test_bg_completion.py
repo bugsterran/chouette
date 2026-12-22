@@ -28,7 +28,7 @@ def _notice(aid, tuid):
             "<status>completed</status>\n<summary>Agent \"x\" finished</summary>\n</task-notification>" % (aid, tuid))
 
 
-class BgCompletion(unittest.TestCase):
+class BgBase(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.fp = os.path.join(self.dir, "sess.jsonl")
@@ -76,6 +76,8 @@ class BgCompletion(unittest.TestCase):
         subs, _, _ = bt._running_bg(self.fp)
         return sorted(r[4] for r in subs if len(r) > 4)
 
+
+class BgCompletion(BgBase):
     RUNNING_TOOL = {"type": "assistant", "message": {"stop_reason": "tool_use",
                                                     "content": [{"type": "tool_use", "name": "Bash"}]}}
     ENDED = {"type": "assistant", "message": {"stop_reason": "end_turn", "content": [{"type": "text", "text": "."}]}}
@@ -368,6 +370,39 @@ class BgCompletion(unittest.TestCase):
                      {"type": "tool_result", "tool_use_id": "R1", "content": '{"success":true,"message":"Resuming agent r1"}'}]}})
         self.grow("r1", self.RUNNING_TOOL, quiet_s=bt.SUB_DONE_QUIET_S + 100)   # long tool, 400s quiet
         self.assertEqual(self.open_ids(), ["R1"])
+
+
+class MovedToBackground(BgBase):
+    """A foreground Bash moved mid-run («Command was moved to the background») opens a row and its notice closes it."""
+    LONG = ("Command was moved to the background (ID: %s) after running for 180s. Output is being written to: %s. "
+            "You will be notified when it finishes.")
+    MSG = ("Command was moved to the background (ID: %s) so that a message that arrived while it was running can reach you; "
+           "it was not interrupted. Output is being written to: %s. You will be notified when it finishes.")
+
+    def bash(self, tuid, result):
+        self.add({"type": "assistant", "timestamp": _ts(), "message": {"content": [
+                     {"type": "tool_use", "id": tuid, "name": "Bash", "input": {"command": "x", "description": "Run the tests"}}]}},
+                 {"type": "user", "timestamp": _ts(), "message": {"content": [
+                     {"type": "tool_result", "tool_use_id": tuid, "content": result}]}})
+
+    def test_moved_forms_open_then_close(self):
+        out = "/tmp/claude-0/p/s/tasks/%s.output"
+        for i, form in enumerate((self.LONG, self.MSG)):
+            tid, job = "MV%d" % i, "bjob%d" % i
+            self.bash(tid, form % (job, out % job))
+            self.assertEqual([r[0] for r in bt._running_bg(self.fp)[1]], ["Run the tests"], form)
+            self.assertEqual(bt._bg_open[self.fp][tid][3], out % job)      # output file from the receipt (idle check)
+            self.add({"type": "user", "timestamp": _ts(), "message": {"content": _notice(job, tid)}})
+            self.assertEqual(bt._running_bg(self.fp)[1], [], form)
+
+    def test_moved_without_path_opens_without_output_slot(self):
+        self.bash("MV8", "Command was moved to the background (ID: b8)")
+        self.assertEqual(len(bt._running_bg(self.fp)[1]), 1)
+        self.assertEqual(len(bt._bg_open[self.fp]["MV8"]), 3)
+
+    def test_quoted_phrase_opens_nothing(self):
+        self.bash("MV9", "a.jsonl: " + self.LONG % ("b9", "/x"))
+        self.assertEqual(bt._running_bg(self.fp)[1], [])
 
 
 class LiveSiblingsConflict(unittest.TestCase):

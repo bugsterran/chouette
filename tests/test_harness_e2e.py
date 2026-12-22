@@ -5,8 +5,10 @@ Guard: hooks/pl_flow.py main() (which loads hooks/pl_guard.py) writes plmark/<si
 writes evidence.jsonl rows as check.sh does. Tmp dirs only, fixed clock; git only in a temp repo with fixed dates.
 """
 import importlib.util
+import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 
@@ -14,7 +16,7 @@ from tests._clock import NOW
 from tests._load import ROOT, load, chouette
 
 load()
-HP, HT = chouette("harness_plat"), chouette("harness_trail")
+HP, HT, OC = chouette("harness_plat"), chouette("harness_trail"), chouette("pl_outcome")
 
 
 def _mod(name, rel):
@@ -160,6 +162,35 @@ class Kept(_Base):
         HT._TR_CACHE.clear()   # HEAD is reused for TR_HEAD_TTL; a new commit needs a fresh lookup
         rep = HP._results(self.proj)["report"]
         self.assertEqual(rep["counts"], {"caught": 1, "held": 0, "again": 0, "reverted": 1, "gone": 0, "unchecked": 0, "checked": 1, "person": 0})
+
+    def test_report_pass_before_its_commit(self):
+        """A gate PASS with uncommitted changes, committed later in the same run, is «held»; reverting that commit makes it «reverted»."""
+        ct = int(NOW) - 5000
+
+        def commit(body, at):   # ⚠Replay.git gives every commit one date; which commit followed the PASS needs real times
+            with open(os.path.join(self.proj, "a.txt"), "w", encoding="utf-8") as f:
+                f.write(body)
+            self.git("add", "-A")
+            env = dict(os.environ, HOME=self.tmp, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+            for who in ("AUTHOR", "COMMITTER"):
+                env.update({"GIT_%s_NAME" % who: "t", "GIT_%s_EMAIL" % who: "t@example.invalid", "GIT_%s_DATE" % who: "@%d +0000" % at})
+            subprocess.run(["git", "-C", self.proj, "commit", "-q", "-m", "c"], env=env, check=True, capture_output=True)
+            HT._TR_CACHE.clear()
+        self.git("init", "-q")
+        commit("1\n", ct - 400)
+        head = self.git("rev-parse", "--short", "HEAD")
+        commit("2\n", ct)
+        self.r.record("fast", 1, [["tests", 1, 10, 2, 1]], head=head, dirty=True, ts=ct - 200)
+        self.r.record("fast", 0, [["tests", 0, 10, 0, 1]], head=head, dirty=True, ts=ct - 100)
+        state = lambda: HP._results(self.proj)["report"]["incidents"][0]["state"]
+        self.assertEqual(state(), "unchecked")   # its run is not in the ledger yet
+        fp = OC._ledger_path(OC.repo_key(self.proj))
+        os.makedirs(os.path.dirname(fp), exist_ok=True)
+        with open(fp, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"name": "change", "t0": ct - 300, "end": ct + 10}) + "\n")
+        self.assertEqual(state(), "held")        # ⚠no cache clear: the ledger row alone must refresh the answer
+        commit("1\n", ct + 500)
+        self.assertEqual(state(), "reverted")
 
 
 if __name__ == "__main__":

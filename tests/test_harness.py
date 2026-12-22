@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from tests._load import load, chouette
 from tests.test_pipeline import SAMPLE
@@ -101,6 +102,21 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual([(h["n"], h["quiet"]) for h in st], [(5, 0), (None, 1)])   # no record = unknown, not 0
         pc = next(e for e in b["events"] if e["ev"] == "PreCompact")["hooks"]
         self.assertEqual([(h["n"], h["quiet"]) for h in pc], [(None, 1), (None, 1)])   # event total never borrowed
+
+    def test_other_project_stop_hook_marks_shared_time(self):
+        oth = os.path.join(self.tmp, "other")
+        _w(os.path.join(oth, ".claude", "settings.json"), {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 /o/secret-slow.py"}]}]}})
+        cost = {"mruns": 60, "ms": 240000, "blk": 1, "out": 1, "subs": [""], "amb": False, "full": True}
+        with mock.patch.object(H, "hook_fires", lambda ev, m, s: (60, "2026-10-01", False)), mock.patch.object(H, "hook_cost", lambda ev, m, s: dict(cost)), \
+                mock.patch.object(H, "hook_over", lambda *a: False):
+            alone = self._hook(self._body(), "Stop")["cost"]
+            TV.known_projects = lambda: [self.proj, oth]
+            b = self._body()
+        self.assertNotIn("x", alone)
+        self.assertEqual(self._hook(b, "Stop")["cost"]["x"], 1)
+        self.assertNotIn("x", self._hook(b, "PreToolUse")["cost"])
+        self.assertNotIn("secret-slow", json.dumps(b))   # only the flag goes out
+        self.assertNotIn(oth, json.dumps(b))
 
     def test_effects(self):
         b = self._body()

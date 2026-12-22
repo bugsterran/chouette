@@ -150,7 +150,7 @@ def _demo_harness(a, path):
     body["guards"] = harness_flow.guards("", runs=_demo_flow_runs(a))
     body["runtime"] = sec_runtime.shape(_demo_runtime(a), a, root="/Users/demo/src/chouette")   # fake checkout: the real install path stays off demo screens
     body["selfcheck"] = _demo_selfcheck(a)
-    body["cost"] = harness_cost.cost("", runs=_demo_cost_runs(a), stops=[], policy=0, gates={"change-flow": ["검증"]},
+    body["cost"] = harness_cost.cost("", runs=_demo_cost_runs(a), stops=[], policy=0, evidence=body["evidence"],
                                      hook={"n": 1320, "rows": [{"ev": "PreToolUse", "ms": 41000}, {"ev": "SessionStart", "ms": 9600}]})
     return 200, harness_verdict.verdict(body, 30)
 
@@ -244,13 +244,11 @@ def _demo_flow_runs(a):
 
 
 def _demo_cost_runs(a):
-    """«Gate cost»: the flow run with resume times and a looped gate stage (complied + unknown), plus an older run
+    """«Gate cost»: the flow run with resume times (complied + unknown), plus an older run
     whose gate block was followed by a skip (Overridden). Kept apart so the «What is guarding» counts stay as they are."""
     r = dict(_demo_flow_runs(a)[0])
     r["dl"] = [dict(r["dl"][0], r=a - 1.8 * H + 240), dict(r["dl"][1])]
     r["deny"] = len(r["dl"])   # «Blocked» counts `deny`, so it must match the shortened list
-    r["st"] = dict(r["st"])
-    r["st"]["검증"] = dict(r["st"]["검증"], p0=a - 0.8 * H, k=2, ps=[{"a": a - 1.3 * H, "b": a - 1.0 * H, "s": "back"}])
     old = {"sid": "d3m0c0s70000", "name": "change-flow", "t0": a - 5.0 * H, "t1": a - 4.4 * H, "end": a - 4.4 * H, "deny": 1,
            "dl": [{"c": "gate", "t": a - 4.6 * H, "title": "리뷰", "r": a - 4.6 * H + 420}],
            "st": {"구현": {"s": "done", "t0": a - 5.0 * H, "t1": a - 4.7 * H, "n": 1},

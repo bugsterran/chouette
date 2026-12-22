@@ -18,6 +18,7 @@ FNS = ["mboxIn", "strHdBadge", "archRate", "archHeadNote", "archProvNote", "arch
        "archHasLayers", "archEntPair", "archBandHubs", "archBandSrc", "archBandFix", "archBandHint", "archFront", "archKindMap", "archKindLegHtml",   # 84j2 (archPaint calls them)
        "archFlowSt", "archFlowRate", "archFlowTick"]   # 84k step verdicts (84j3 archLitSet / archDetHtml call them)
 FNS.append("plCxHint")   # 48b: Codex recipient hint (archReqHtml calls it)
+FNS += ["archModN", "archModTip"]   # header module count
 FNS.append("archDevListHtml")   # deviation filter list (archPaint calls it)
 FNS += ["archLyHtml", "archLyZoomPut", "archLyZoom", "archLyClose"]   # focus layer (archPaint / click / Esc call them)
 FNS += ["archDoneHere", "archDoneSeen", "archDoneHtml", "archDoneDot"]   # 84jc: «ready» mark (tab dot + line above the map)
@@ -77,6 +78,14 @@ class StructArch(unittest.TestCase):
         self.assertIn("검증 통과 2/3 (67%)", r[1])
         self.assertNotIn("오래됨", r[1])
         self.assertEqual(r[2], 50)
+
+    def test_module_count_leaves_out_externals_and_stores(self):
+        js = ("const k = a => archHeadNote({edges: [], modules: a.map(x => x ? {kind: x} : {})});"
+              "console.log(JSON.stringify([k(['module', 'module', 'entry', 'external', 'store']), k(['', '', ''])]));")
+        en = run(js, "en")
+        self.assertIn('title="3 modules · 2 external or store">3 modules</em>', en[0])
+        self.assertIn('<em class="strbg">3 modules</em>', en[1])                       # old map without kinds: the total, no tip
+        self.assertIn("모듈 3개 · 외부 시스템·저장소 2개", run(js)[0])
 
     def test_stale_badge(self):
         r = run("console.log(JSON.stringify(archHeadNote({edges: [], modules: [], stale: true, commit: 'abcdef123', head: '999888777'})));")

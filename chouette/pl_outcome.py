@@ -5,6 +5,7 @@ Sources: the run ledger `eval/<key>/runs.jsonl` (appended by hooks/pl_flow.py at
 evidence rows (harness_evidence) and read-only git. ⚠Metadata only: counts, stage titles, short shas and file names —
 git argv is `rev-parse`, `log --name-only` and `rev-list --ancestry-path`; never -p/--patch/--stat, `show <sha>:` or cat-file.
 """
+import bisect
 import hashlib
 import json
 import os
@@ -144,8 +145,8 @@ def _med(xs):
 
 
 def stage_eff(rows):
-    """{title: {n, sec, tok, tn}} over ledger rows: n runs that reached the stage, median of the known seconds and of the
-    known token counts (None when none known), tn = runs with known tokens. Skipped stages are not counted."""
+    """{title: {n, sec, sn, tok, tn}} over ledger rows: n runs that reached the stage, median of the known seconds and of the
+    known token counts (None when none known), sn / tn = runs with known seconds / tokens. Skipped stages are not counted."""
     acc = {}
     for r in rows or ():
         for t, e in ((r or {}).get("ss") or {}).items():
@@ -157,7 +158,7 @@ def stage_eff(rows):
                 a[0].append(e["sec"])
             if e.get("tok") is not None:
                 a[1].append(e["tok"])
-    return {t: {"n": len(c), "sec": _med(s), "tok": _med(k), "tn": len(k)} for t, (s, k, c) in acc.items()}
+    return {t: {"n": len(c), "sec": _med(s), "sn": len(s), "tok": _med(k), "tn": len(k)} for t, (s, k, c) in acc.items()}
 
 
 def run_cost(rows, tok_budget=None):
@@ -297,6 +298,23 @@ def _ledger_lines(key):
     return lines
 
 
+def _unlink(rows):
+    """Rows (new objects) where a run whose `end` is the `t0` (within 1 s) of a later run of the same name has unknown last-stage
+    seconds. ⚠Older hooks closed a replaced run when the next one opened: the idle time before that counted as its last stage."""
+    t0s, out = {}, []
+    for r in rows:
+        t0s.setdefault(r["name"], []).append(r["t0"])
+    for ts in t0s.values():
+        ts.sort()
+    for r in rows:
+        ts, last = t0s[r["name"]], [t for t, e in r["ss"].items() if e["s"] != "skip"][-1:]
+        j = max(bisect.bisect_left(ts, r["end"] - 1), bisect.bisect_right(ts, r["t0"]))
+        if last and j < len(ts) and ts[j] <= r["end"] + 1:   # ⚠copies: _unclosed rows share `ss` with the _OC_RUNS cache
+            r = dict(r, ss=dict(r["ss"], **{last[0]: dict(r["ss"][last[0]], sec=None)}))
+        out.append(r)
+    return out
+
+
 def ledger(key, since, now=None):
     """Runs of repo `key` that ended at/after `since`, oldest end first, names mapped through aliases(): the ledger rows,
     plus finished runs the hook never closed (_unclosed). A run with a ledger row counts by that row only."""
@@ -323,7 +341,7 @@ def ledger(key, since, now=None):
         if k not in seen and (k not in more or r["end"] > more[k]["end"]):   # one run can sit in two sessions' files
             more[k] = r
     # ⚠file order is not end order: a replaced run is written late with its last activity as `end`
-    return sorted((r for r in out + list(more.values()) if r["end"] >= since), key=lambda r: r["end"])
+    return _unlink(sorted((r for r in out + list(more.values()) if r["end"] >= since), key=lambda r: r["end"]))
 
 
 def _log(repo, since, budget):
@@ -344,14 +362,16 @@ def _log(repo, since, budget):
     return rows
 
 
-def _resolve(p, end, log):
-    """Index in `log` of the commit the PASS checked: its head when clean, else the first commit after the PASS that
-    landed before its run ended (+60 s); -1 = unchecked."""
+def _resolve(p, end, log, every=None, run=None):
+    """Index in `log` of the commit the PASS checked: its head when clean, else the first commit after the PASS that landed before
+    its run ended (+60 s), else (`every` + `run` given) up to +OC_FIX_GRACE_S when _owner says it is `run`'s; -1 = unchecked."""
     if p["dirty"] is None:   # unknown whether the head or a later commit holds what ran
         return -1
     if p["head"] and not p["dirty"]:
         return next((i for i, c in enumerate(log) if c[0].startswith(p["head"])), -1)
     hit = [i for i, c in enumerate(log) if p["ts"] <= c[1] <= end + OC_POST_S]
+    if not hit and every and run is not None:   # ⚠_owner compares by identity: `run` must be one of the `every` objects
+        hit = [i for i, c in enumerate(log) if p["ts"] <= c[1] <= end + OC_FIX_GRACE_S and _owner(c[1], every) is run]
     return hit[-1] if hit else -1   # log is newest first: the last hit is the first commit
 
 
@@ -394,13 +414,13 @@ def _after(proj, sha, budget, memo):
     return out
 
 
-def _groups(ps, log, uc):
+def _groups(ps, log, uc, every=None):
     """{resolved log index: [(pass, run row)]}: several PASSes on one commit are one entry. An unresolved PASS adds to
     uc["nocommit"] (dirty: nothing landed in its run), uc["offlog"] (clean: its head is not in the log read) or uc["git"]
     (dirty None: git did not answer when the PASS was recorded)."""
     groups = {}
     for p, w in ps:
-        i = _resolve(p, w["end"], log)
+        i = _resolve(p, w["end"], log, every, w)
         if i >= 0:
             groups.setdefault(i, []).append((p, w))
         else:
@@ -448,7 +468,7 @@ def _result(proj, rows, runs, now, git, every, fix, lg):
     if log is None:   # ⚠[] is git answering «nothing landed» (a fact per PASS), not a git miss
         res["unchecked"], res["partial"], uc["git"] = len(ps), bool(git), len(ps)
         return res
-    groups = _groups(ps, log, uc)
+    groups = _groups(ps, log, uc, every)
     order = sorted(groups, key=lambda j: -max(p["ts"] for p, _e in groups[j]))
     gs = dict((i, _group_states(groups[i], st)) for i in order)
     land = harness_trail.landed(proj, [log[i][0] for i in order if gs[i][1]], git=git)

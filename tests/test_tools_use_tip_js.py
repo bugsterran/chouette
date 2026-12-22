@@ -14,7 +14,7 @@ class ToolsUseTipJs(unittest.TestCase):
         self.assertEqual(_uses_cell(hs[0]), '<td class=brv title="5 · %s">3</td>' % tip)
         self.assertEqual(_uses_cell(hs[1]), '<td class=brv title="%s">—</td>' % tip)
         self.assertEqual(_uses_cell(hs[2]), '<td class=brv title="5">3</td>')
-        self.assertEqual(_uses_cell(hs[3]), "<td class=brv>—</td>")      # hooks have no use count at all
+        self.assertEqual(_uses_cell(hs[3]), '<td class=brv title="Run counts of hooks are in Harness"></td>')   # K9: unknown, never «—»
         self.assertNotIn(tip, _uses_cell(hs[4]))                          # another CLI: not counted, says so
 
     def test_B13_uses_header_says_calls_made(self):

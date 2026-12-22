@@ -40,6 +40,33 @@ function archChkTop(d){
   const top = (src && Array.isArray(src.top) ? src.top : []).filter(x => x && x.file).slice(0, 50);
   return [].concat(...['critical', 'high', 'medium', 'low'].map(l => top.filter(x => archChkLv(x.sev) === l)));
 }
+// Pure: {n, lv, tools: [{id, st}]} of open scan findings the last scan did not re-check, or null; lv = worst level, ge = more than n (capped list).
+//   ⚠Only an ok run resolves a finding (sec_checks.log_view): a failed or skipped scanner with old findings must never read as 0. No log = unknown = null.
+//   A scanner with an ok and a failed row (npm-audit per folder) counts its open rows missing from an uncapped `top`. Reads no other function unguarded (49b).
+function archChkPrev(d, p){
+  const s = d && d.checks && d.checks.security, L = s && s.log, op = L && Array.isArray(L.open) ? L.open : [], top = s && Array.isArray(s.top) ? s.top : [];
+  if(p === undefined) p = typeof ARCH !== 'undefined' && ARCH.cache ? Object.keys(ARCH.cache).find(k => ARCH.cache[k] === d) || '' : '';
+  const hid = typeof archChkHidden === 'function' ? archChkHidden(p) : [], st = {}, old = op.filter(x => {
+    const id = String((x && x.key) || '').split(':')[0], rs = (Array.isArray(s.tools) ? s.tools : []).filter(t => t && String(t.id) === id), has = a => rs.some(t => t.status === a);
+    if(!id || x.ai || !x.file || hid.indexOf(x.key) >= 0 || (typeof archChkLogUnused === 'function' && archChkLogUnused(x, top))) return false;
+    if(has('ok') && !((has('fail') || has('timeout')) && top.length < 50 && !top.some(y => y && y.file === x.file && y.tool + ':' + y.rule === x.key))) return false;
+    return !!(st[id] = has('fail') ? 'failed' : has('timeout') ? 'timeout' : has('skipped') ? 'skipped' : 'missing');
+  });
+  if(!old.length) return null;
+  const all = L.n && Number.isInteger(L.n.open) ? L.n.open : 0;
+  return Object.assign({ n: old.length, lv: ['critical', 'high', 'medium'].find(l => old.some(x => x.sev === l)) || 'low', tools: Object.keys(st).map(k => ({ id: k, st: st[k] })) },
+    all > op.length || (!all && op.length >= 200) ? { ge: true } : {});
+}
+// Pure: «{n} open from an earlier scan» (full: « · gitleaks failed»); raw text (tool ids are file data), callers esc().
+function archChkPrevTxt(q, full){
+  const st = { failed: T('failed'), timeout: T('timed out'), skipped: T('skipped'), missing: T('no result') };
+  return T('{n} open from an earlier scan').replace('{n}', () => (q.ge ? '≥' : '') + q.n) + (full ? ' · ' + q.tools.map(t => t.id + ' ' + st[t.st]).join(', ') : '');
+}
+// Pure: « · AI review {n} open (unverified)» beside a scanner count, '' for none; ⚠never added to that count.
+function archChkAiTxt(d){
+  const L = (archChkSec(d) || {}).log || {}, a = (Array.isArray(L.open) ? L.open : []).filter(x => x && x.ai).length, n = Math.max(a, archChkN(L.n && L.n.ai));
+  return n ? ' · ' + T('AI review {n} open (unverified)').replace('{n}', () => (!L.n && L.open.length >= 200 ? '≥' : '') + n) : '';
+}
 // Pure: header badge that opens the issues window; '' without security results.
 function archChkTopBtn(d, p){   // p = repo of the hidden-rule pref, default the shown project
   const sec = archChkSec(d);
@@ -56,12 +83,13 @@ function archChkTopBtn(d, p){   // p = repo of the hidden-rule pref, default the
   const old = !!sec.stale, cm = String(sec.commit || '').slice(0, 7), hd = String((d && d.head) || '').slice(0, 7);
   const gap = typeof archChkImgGap === 'function' ? archChkImgGap(sec) : '';
   // ⚠unknown is not clean: never scanned, or scanned with no scanner ok, gets the grey «not checked» badge, never «issues 0»
-  const nr = !archChkRanOk(d);
+  const nr = !archChkRanOk(d), q = typeof archChkPrev === 'function' ? archChkPrev(d, p) : null, ai = typeof archChkAiTxt === 'function' ? archChkAiTxt(d) : '';
+  const red = e || (q && (q.lv === 'critical' || q.lv === 'high'));   // open findings of a scanner that did not run colour the badge too
   const tip = archChkLast(d).txt + '\n' + (gap ? '⚠ ' + gap + '\n' : '') + (old ? T('Scanned commit {n} · HEAD now {m}').replace('{n}', cm).replace('{m}', hd) + '\n' + T('The security results are older than the code — run the security check again.') + '\n' : '')
     + archChkTools(sec).map(t => (typeof archChkTid === 'function' ? archChkTid(t) : String(t.id)) + ' · ' + archChkStat(t)).join('\n') + (hid.length ? '\n' + T('{n} rules hidden').replace('{n}', hid.length) : '')
     + '\n' + T('Click to open the security checks');   // the pill is a button among label pills (79 ↗ mark); the tooltip says so too
-  return '<button type=button class="strbg strbg-archcki' + (nr ? ' strbg-archckin" style="--bgc:var(--nx-t2,#aab4c3)' : e ? '' : ' strbg-archckiw') + (old ? ' strbg-cut' : '') + '" data-arck aria-haspopup=dialog title="' + esc(tip) + '">'
-    + esc((old ? '⚠ ' : '') + (nr ? T('Security not checked') : T('Security issues {n}').replace('{n}', vis.length))) + '</button>';
+  return '<button type=button class="strbg strbg-archcki' + (nr && !q ? ' strbg-archckin" style="--bgc:var(--nx-t2,#aab4c3)' : red ? '' : ' strbg-archckiw') + (old ? ' strbg-cut' : '') + '" data-arck aria-haspopup=dialog title="' + esc(tip) + '">'
+    + esc((old ? '⚠ ' : '') + (nr ? T('Security not checked') : q && !vis.length ? T('Security') : T('Security issues {n}').replace('{n}', vis.length)) + (q ? ' · ' + archChkPrevTxt(q) : '') + ai) + '</button>';
 }
 // Pure: one-line rule help — checks.security.rules[item.rk | "tool:rule"]; url kept only when https.
 function archChkHelp(c, x){
@@ -76,7 +104,10 @@ function archChkRule(x, wire){   // wire = mailbox text: English, never T()
   const ni = archChkN(x.imgs), im = (wire ? '{n} images' : T('{n} images')).replace('{n}', ni);   // trivy-image: one CVE merged across base images
   return [x.rule || ''].concat(Array.isArray(x.cve) ? x.cve.filter(c => typeof c === 'string' && /^CVE-\d{4}-\d{4,7}$/.test(c)) : [], x.pkg ? [x.pkg + (typeof x.ver === 'string' && x.ver ? ' ' + x.ver : '')] : [], ni > 1 ? [im] : []).join(' · ');
 }
+// ⚠Four fields, stored in fix requests and split from the end by archChkFixProg: never add one here (archChkSelKey carries the version).
 function archChkKey(x){ return [x.tool || '', x.file, parseInt(x.line, 10) || 1, x.rule || ''].join('\t'); }
+// Pure: selection key (S.sel, row checkbox): two versions of one package are two rows, so ver joins the key.
+function archChkSelKey(x){ return archChkKey(x) + (typeof x.ver === 'string' && x.ver ? '\t' + x.ver : ''); }
 // Pure: rule key of an item for the hidden-rule pref ("tool:rule").
 function archChkRk(x){ return String((x && x.tool) || '') + ':' + String((x && x.rule) || ''); }
 // ⚠null prototype: a «__proto__» rule key stays data.
@@ -111,7 +142,7 @@ function archChkLiveN(d, S, hid){ const v = archChkView(d, S, hid); return (type
 // Pure: selected items in list order, visible ones only (keys of items no longer listed drop out).
 function archChkSel(d, sel, S, hid){
   const v = archChkView(d, S, hid);   // ⚠collapsed verified-unused rows (84l5) are never sent, even with a stale key in sel
-  return (typeof archChkUnusedSplit === 'function' ? archChkUnusedSplit(v).live : v).filter(x => sel && sel[archChkKey(x)]);
+  return (typeof archChkUnusedSplit === 'function' ? archChkUnusedSplit(v).live : v).filter(x => sel && sel[archChkSelKey(x)]);
 }
 // Pure: fix-request and run targets = every live session of any platform (sh: shell-marker body), tiered g: 0 cwd is p / under p/ / worktree of p (wt.main),
 //   1 lists p in `repos` (touched it, works elsewhere), 2 the rest. Tier, then logged-in first, then most recently active.
@@ -200,7 +231,8 @@ function archChkRanOk(d){ return archChkTools(archChkSec(d)).some(t => t.status 
 // Pure: never scanned = no scan time and no scanner result (older results may lack `at` but still carry tools).
 function archChkNever(d){ return !archChkScanAt(d) && !archChkRanOk(d); }
 // Pure: window headline and title. ⚠Never scanned reads «Never checked», scanned with no scanner ok «Security not checked», never «Top issues 0» — unknown is not clean.
-function archChkHead(d, n){ return archChkNever(d) ? T('Never checked') : !archChkRanOk(d) ? T('Security not checked') : T('Top issues {n}').replace('{n}', n); }
+// Nor «0» while an earlier scan's findings are open (archChkPrev).
+function archChkHead(d, n){ return archChkNever(d) ? T('Never checked') : !archChkRanOk(d) ? T('Security not checked') : !n && typeof archChkPrev === 'function' && archChkPrev(d) ? T('Security') : T('Top issues {n}').replace('{n}', n); }
 // Pure: «Last check MM-DD HH:MM · 3d ago» | «Never checked»; old = past 30 days (security-checks runs monthly). now = unix s, default the clock.
 function archChkLast(d, now){
   const at = archChkScanAt(d);
@@ -254,10 +286,12 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
   const tids = archChkTools(sec).map(t => String(t.id)).concat(archChkTop(d).map(x => String(x.tool || ''))).filter((t, i, a) => t && a.indexOf(t) === i);
   const why = !cands.length ? T('No live session') : !n ? T('Select at least one issue') : '';
   const nv = archChkNever(d);   // never scanned: no zero counts and no second «Never checked» next to the headline
-  let h = '<div class=ckwh><b>' + esc(archChkHead(d, top.length)) + '</b>' + (nr ? '' : '<span>' + esc(cnt)   // no scanner ok: zero counts would read clean
+  const pv = typeof archChkPrev === 'function' ? archChkPrev(d, p) : null, ai = typeof archChkAiTxt === 'function' ? archChkAiTxt(d).slice(3) : '';
+  let h = '<div class=ckwh><b>' + esc(archChkHead(d, top.length)) + '</b>'
+    + (pv ? '<span class=ckwprev role=status style="font-weight:600;color:var(' + (pv.lv === 'critical' || pv.lv === 'high' ? '--nx-err,#f45460' : '--nx-warn,#e3b341') + ')">' + esc(archChkPrevTxt(pv, true)) + '</span>' : '') + (nr ? '' : '<span>' + esc(cnt)   // no scanner ok: zero counts would read clean
     + (flt ? ' · ' + esc(T('shown {n} of {m}').replace('{n}', top.length).replace('{m}', all.length)) : '')
-    + '</span>') + (typeof archChkOsvHint === 'function' ? archChkOsvHint(sec) : '') + (nv ? '' : archChkLastHtml(d)) + '<span class=ckwp title="' + esc(p) + '">' + esc(archBase(p) + (cm ? ' · ' + cm : '')) + '</span>'
-    + '<label class=ckwa><input type=checkbox data-ckall' + (top.length && top.every(x => S.sel && S.sel[archChkKey(x)]) ? ' checked' : '') + '>' + esc(T('Select all')) + '</label>'
+    + '</span>') + (ai ? '<span class=ckwai>' + esc(ai) + '</span>' : '') + (typeof archChkOsvHint === 'function' ? archChkOsvHint(sec) : '') + (nv ? '' : archChkLastHtml(d)) + '<span class=ckwp title="' + esc(p) + '">' + esc(archBase(p) + (cm ? ' · ' + cm : '')) + '</span>'
+    + '<label class=ckwa><input type=checkbox data-ckall' + (top.length && top.every(x => S.sel && S.sel[archChkSelKey(x)]) ? ' checked' : '') + '>' + esc(T('Select all')) + '</label>'
     // ⚠ no inline reason span here: it pushed «Run security check» alone onto a second line; the reason is the button title
     + '<span class=ckwbtn><button type=button class="archgo' + (S.req ? ' on' : '') + '" data-ckfix' + (why ? ' disabled title="' + esc(why) + '"' : '') + '>' + esc(T('Request fix') + (n ? ' (' + n + ')' : '')) + '</button>'
     + '<button type=button class="archgo' + (S.run ? ' on' : '') + '" data-ckrun aria-expanded=' + (S.run ? 'true' : 'false') + (S.run && S.run.busy ? ' disabled' : '') + '>' + esc(T('Run security check')) + '</button></span></div>';
@@ -293,7 +327,7 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
   const lg = sec ? archChkLogHtml(sec.log, sec.report, archChkTop(d)) : '<div class=archckst>' + esc(T('No security check yet')) + '</div>';
   // one issue row; ck = selectable (live rows only) ⚠a closure, not a top-level function: other tests extract archChkWinHtml alone
   const row = (x, ck) => {
-    const k = archChkKey(x), ln = parseInt(x.line, 10) || 1, sv = archChkLv(x.sev), hp = archChkHelp(c, x), uc = typeof archChkUseChip === 'function' ? archChkUseChip(x) : '';
+    const k = archChkSelKey(x), ln = parseInt(x.line, 10) || 1, sv = archChkLv(x.sev), hp = archChkHelp(c, x), uc = typeof archChkUseChip === 'function' ? archChkUseChip(x) : '';
     return '<li class="' + sv + '">' + (ck ? '<input type=checkbox data-ckk="' + esc(k) + '"' + (S.sel && S.sel[k] ? ' checked' : '') + ' aria-label="' + esc(x.file + ':' + ln) + '">' : '') + '<div class="ckwr' + (uc ? ' ckwu' : '') + '">'
         + '<button type=button data-ckv data-af="' + esc(x.file) + '" data-al="' + esc(ln) + '" title="' + esc(T('View code')) + '">'
         + '<b class=archcks>' + esc(archChkLvLbl(sv)) + '</b><small title="' + esc(x.tool || '') + '">' + esc(x.tool || '') + '</small><code title="' + esc(archChkRule(x)) + '">' + esc(archChkRule(x)) + '</code>'
@@ -308,7 +342,7 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
     + '<ol class="archckl ckwun">' + sp.un.map(x => row(x, false)).join('') + '</ol></details>' : '';
   // ⚠empty top: a status line, not an empty <ol> + grip, else the saved split height paints a tall empty box
   // only verified-unused rows left: the group alone, no «No scanner findings» line above it
-  if(!top.length) return h + (sec && !(sp.un.length && !flt) ? '<div class="archckst ckwnone" role=status>' + esc(T(flt && all.length ? 'No issues match the filters' : nr ? 'No scanner ran' : 'No scanner findings')) + '</div>' : '') + unz + lg;
+  if(!top.length) return h + (sec && !(sp.un.length && !flt) ? '<div class="archckst ckwnone" role=status>' + esc(T(flt && all.length ? 'No issues match the filters' : nr ? 'No scanner ran' : pv ? 'No findings from the scanners that ran' : 'No scanner findings')) + '</div>' : '') + unz + lg;
   return h + '<ol class=archckl>' + top.map(x => row(x, true)).join('') + '</ol>' + unz
     + (lg.indexOf('<ol class="archckl ckwlog">') >= 0 ? archChkSplitGrip() : '') + lg;   // grip only when there is a history list to share with
 }
@@ -382,9 +416,11 @@ function archChkLogHtml(L, rep, top){
   const isUn = x => typeof archChkLogUnused === 'function' && archChkLogUnused(x, top);
   const op0 = arr('open'), open = op0.filter(x => !isUn(x)), unu = op0.length - open.length, res = arr('resolved'), fp = arr('fp');
   const ST = { open: T('open', 'finding'), resolved: T('resolved', 'finding'), fp: T('false positive', 'finding') };
-  let h = '<div class=archckst>' + esc(num(L.at_scan) ? T('Last security check {t}').replace('{t}', () => agoAt(L.at_scan)) : T('Never checked'))
+  // ⚠The lists are capped at 200 per status: totals come from L.n; without it a full list reads «≥»
+  const nn = L.n && typeof L.n === 'object' ? L.n : {}, cnt = (k, a, sub) => Number.isInteger(nn[k]) && nn[k] >= a.length ? Math.max(0, nn[k] - sub) : (a.length >= 200 ? '≥' : '') + (a.length - sub);
+  let h = '<div class=archckst' + (op0.length + res.length + fp.length ? ' title="' + esc(T('Totals count the findings in the log; the list shows at most {n} of each status').replace('{n}', 200)) + '"' : '') + '>' + esc(num(L.at_scan) ? T('Last security check {t}').replace('{t}', () => agoAt(L.at_scan)) : T('Never checked'))
     + (num(L.at_review) ? ' · ' + esc(T('Last AI review {t}').replace('{t}', () => agoAt(L.at_review))) : '')
-    + ' · ' + esc(T('Open {o} · resolved {r} · false positives {f}').replace('{o}', open.length).replace('{r}', res.length).replace('{f}', fp.length))
+    + ' · ' + esc(T('Open {o} · resolved {r} · false positives {f}').replace('{o}', cnt('open', op0, unu)).replace('{r}', cnt('resolved', res, 0)).replace('{f}', cnt('fp', fp, 0)))
     + (unu ? ' · ' + esc(T('unused (verified) {u}').replace('{u}', unu)) : '') + '</div>';
   if(rep && typeof rep === 'object' && typeof rep.name === 'string' && rep.name)   // security.report {name, at}: name is file data, esc
     h += '<div class=archckst><button type=button class=wkrgb data-ckrep="' + esc(rep.name) + '" title="' + esc(rep.name) + '">'
@@ -524,7 +560,7 @@ function archChkWinEv(e, w){
   if(e.type === 'change'){
     if(t.matches('[data-ckall]')){
       const v = archChkView(ARCH.cache[S.p], S, archChkHidden(S.p));
-      (typeof archChkUnusedSplit === 'function' ? archChkUnusedSplit(v).live : v).forEach(x => { const k = archChkKey(x); if(t.checked) S.sel[k] = 1; else delete S.sel[k]; }); }   // visible live items only
+      (typeof archChkUnusedSplit === 'function' ? archChkUnusedSplit(v).live : v).forEach(x => { const k = archChkSelKey(x); if(t.checked) S.sel[k] = 1; else delete S.sel[k]; }); }   // visible live items only
     else if(t.matches('[data-cksev]')) S.sev = archChkSevF(t.value);
     else if(t.matches('[data-cktool]')) S.tool = String(t.value || '');
     else if(t.matches('[data-ckk]')){ if(t.checked) S.sel[t.dataset.ckk] = 1; else delete S.sel[t.dataset.ckk]; }

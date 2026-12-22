@@ -45,9 +45,20 @@ function ovFilesN(x){
 function ovFilesTxt(n){ return n === 1 ? T('1 file') : TV({msg: '{n} files', vars: {n}}); }
 // R4: the row's git branch; '' (detached HEAD, not a repo, unknown) and a literal 'HEAD' show no branch part.
 function ovBranch(x){ const b = x && x.branch; return typeof b === 'string' && b && b !== 'HEAD' ? b : ''; }
-// Open run = the ovRuns rule (49b): no end, or a resting head the hook continues. One predicate for the card and the Pipelines card.
-function ovRunOpen(r){ return !!r && !!r.name && (!r.end || r.rest === true); }
-function ovOpenRun(x){ return ((x && x.plrun) || []).find(ovRunOpen) || null; }
+// Open run = the ovRuns rule (49b): a resting head the hook continues, or no end and its last stage not over. One predicate for the card and the Pipelines card.
+// ⚠The hook stamps `end` late or never, so a run past its last stage stayed open. Unknown definition = open, never guessed finished.
+function ovRunOpen(r, proj){
+  if(!r || !r.name) return false;
+  if(r.rest === true) return true;
+  return !r.end && !ovRunOver(r, visitDefs(proj || r.proj || '', r.name));
+}
+// Last stage done|skip and nothing running, held or sent back after it (a loop-back reopens the run; an unknown time counts as after).
+function ovRunOver(r, titles){
+  const S = r.stages || {}, last = Array.isArray(titles) && titles.length ? S[titles[titles.length - 1]] : null;
+  if(!last || (last.o !== 'done' && last.o !== 'skip')) return false;
+  return !Object.values(S).some(s => s && (s.o === 'run' || s.o === 'hold' || ((s.o === 'back' || s.o === 'fail') && !(s.t1 > 0 && s.t1 <= last.t1))));
+}
+function ovOpenRun(x){ return ((x && x.plrun) || []).find(r => ovRunOpen(r, (r && r.proj) || x.cwd)) || null; }
 // R7 stage track: one entry per definition stage (48n visitDefs, the titles ovVerdict grades with), state from the run's own stages map.
 // ⚠No definition yet: the recorded stages only, marked unk (shown «…»), never read as a complete run.
 const OV_TK_ST = { done: 'done', skip: 'skipped', cur: 'current', fail: 'failed', back: 'looped back', pend: 'pending' }, OV_TK_DELAY = 300;

@@ -18,7 +18,7 @@ from chouette.config import DATA_DIR
 
 HF_DIR = os.path.join(DATA_DIR, "plmark")
 HF_KEEP_S = 7 * 86400      # run history kept here; ⚠not pl_runs.PLR_KEEP_S (6 h, live stage lighting only)
-HF_FILES_MAX = 40          # newest runs files read per call
+HF_FILES_MAX = 200         # newest runs files of the last HF_KEEP_S read per call; ⚠all projects share the folder, 40 hid older runs of this one
 HF_RUNS_MAX = 6            # flows returned
 HF_WIN_S = 7200            # evidence-only flow: rows this close to the newest one
 HF_PRE_S, HF_POST_S = 5, 60   # run window [t0-5, (end|t1)+60], same as the page's plEvLine
@@ -111,13 +111,15 @@ def _disk_runs(repos, now):
     files = []
     for fp in glob.glob(os.path.join(HF_DIR, "*.runs.json")):
         try:
-            files.append((os.path.getmtime(fp), fp))
+            mt = os.path.getmtime(fp)
         except OSError:
             continue
+        if now - mt <= HF_KEEP_S:
+            files.append((mt, fp))
     out = []
-    for mt, fp in sorted(files, reverse=True)[:HF_FILES_MAX]:
+    for _mt, fp in sorted(files, reverse=True)[:HF_FILES_MAX]:
         sid = os.path.basename(fp)[:-len(".runs.json")]
-        if now - mt > HF_KEEP_S or not pl_runs._PLR_SID.fullmatch(sid):
+        if not pl_runs._PLR_SID.fullmatch(sid):
             continue
         try:
             with open(fp, "rb") as f:

@@ -185,6 +185,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠AI review findings are never resolved by absence: model review is not deterministic, so a missing finding is not evidence of a fix. Only a `--mark` record resolves them (last mark wins).
   - ⚠Scan and review never resolve each other; a run where no tool ran ok is not logged (it would resolve everything).
   - ⚠Records hold sev · file:line · key · one-line desc only — never Match / Secret / message text or source lines.
+- **«Security issues 0» while a failed scanner's old findings were open** (`84l` `archChkPrev` · `archChkTopBtn` · `archChkHead`): the badge counted the last scan only, and a scanner that failed or was skipped adds 0 there.
+  - ⇒ open scan rows of the log whose tool has no ok row in the last scan (or a failed row beside an ok one and the finding is not listed) are shown apart, «{n} open from an earlier scan», in their own severity colour; open AI review rows are named beside the count.
+  - ⚠Never add either to the scanner count, and never show a bare «0» or an ok bar while `archChkPrev` is not null.
+  - ⚠`log_view` lists are cut at 200 per status: totals come from its `n`; without `n` a full list reads «≥200».
+- **Selection key vs request key** (`84l` `archChkSelKey` · `archChkKey`): two locked versions of one package give two osv rows with the same four fields, so one tick ticked both.
+  - ⇒ the checkbox key carries `ver`. ⚠`archChkKey` stays at four fields: fix requests store it and `archChkFixProg` splits it from the end; a fifth field makes old requests read «fixed». The log identity has no version either, or a bump would reopen the finding.
 - **gitleaks `dir` scans gitignored files when run on the working tree** (`scripts/arch_checks.py` `run`, `_export`): ★1017 generic-api-key errors from local `.omc/` state filled the item cap (300) and the log cap (200), hiding real findings.
   - ⇒ every tool scans a temp export of HEAD's tracked files (`git archive`), so untracked and ignored files are never read and no filter runs after the scan; a failed export ends the run with exit 1.
   - ⚠Gitignored files (often `.env`) are left out on purpose — they are not committed; never hard-code dot-dirs (would hide committed `.github` / `.env`).

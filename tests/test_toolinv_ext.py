@@ -122,6 +122,17 @@ class ToolInvExtTest(unittest.TestCase):
             self.assertNotIn("unused", r["flags"])
             self.assertNotIn("shadow", r["flags"])
 
+    def test_K9_claude_code_hooks_have_no_use_count(self):
+        with open(os.path.join(self.home, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "x"}]}]}}, f)
+        rows = tv.scan_items()
+        hk = [r for r in rows if r["kind"] == "hook"]
+        self.assertTrue(hk)
+        for r in hk:
+            self.assertIsNone(r["uses"])                       # unknown, never 0
+            self.assertNotIn("unused", r["flags"])
+        self.assertEqual({r["uses"] is None for r in rows if r["kind"] == "skill"}, {False})
+
     def test_r1_pi_rows(self):
         rows = self._rows("pi")
         got = sorted((r["kind"], r["name"], r["scope"], r["on"]) for r in rows)

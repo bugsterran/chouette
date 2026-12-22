@@ -196,6 +196,12 @@ console.log(JSON.stringify([item, esc_, out]));""")
         self.assertRegex(css, r"\.plsep\{width:1px;height:16px;[^}]*var\(--nx-rule")
         self.assertNotRegex(css, r"\.wkrgb\.pldl\{margin-left")   # divider replaces the old extra gap
 
+    def test_t7_model_family_knows_fable_and_mythos(self):
+        r = run(js_fn("plMFam") + "\n" + js_fn("plModelMis") + "\nconst m = (xm, a) => plModelMis({xm, ag: [{m: a, t0: 1}]});"
+                "console.log(JSON.stringify([['claude-fable-5', 'mythos', 'claude-opus-5-6', 'gpt-9', null].map(plMFam),"
+                " m('opus', 'claude-fable-5').includes('≠'), m('fable', 'claude-fable-5'), m('mythos', 'gpt-9')]));")
+        self.assertEqual(r, [["fable", "mythos", "opus", "", ""], True, "", ""])   # an unknown family is no mismatch
+
     def test_caption_only_in_edit(self):
         # «Agent and model per stage» describes the Edit canvas; the run view (plNowShown) and Harness drop it.
         r = run("let PLDRAG = false, PLS = {off: false, projs: null, proj: ''}, HV = false, NOW = false;"

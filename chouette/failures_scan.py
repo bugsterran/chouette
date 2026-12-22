@@ -75,6 +75,10 @@ _DENY_MARK = ("The user doesn't want to proceed", "user doesn't want to take thi
 # ★A hook block is **not an error** — a gate the user set up worked (devil's advocate etc.).
 #   Mixed in, the tool-error list gets buried under hook output (measured 30 days: 249 of 724).
 _HOOK_MARK = ("악마의 변호인", "blocked by hook", "Hook denied", "hook feedback")
+# ★A PreToolUse block in the harness's own form: 374 in 7 days (2026-12-22) counted as tool errors. ⚠Start only: tool output may quote it.
+_HOOK_ERR_RE = re.compile(r"^PreToolUse:\S+ hook error")
+# ★Auto mode could not grade the call: about 295 in 7 days (2026-12-22) counted as Agent failures. ⚠Not the denial text («denied by the … classifier»).
+_NO_VERDICT = "The server-side auto mode classifier gave no verdict for "
 # A model fallback is an **infrastructure signal**, not a tool error — auto mode could not get a model.
 _UNAVAIL = re.compile(r"([\w.\[\]-]{3,30}) is temporarily unavailable")
 
@@ -113,6 +117,7 @@ _GRADE_RULES = (
     ("cut",  "hit your weekly limit"),
     ("cut",  "hit your 5-hour limit"),
     ("cut",  "is temporarily unavailable"),
+    ("cut",  "auto mode classifier gave no verdict"),
     ("cut",  "terminated early due to an API error"),   # every API cause not matched above
 )
 
@@ -225,7 +230,11 @@ def _fail_line(ln, names=None):
                 # ★A permission denial is **not a failure** — the user blocked it. Counted separately (to locate blocks).
                 head = t2[:240]
                 um = _UNAVAIL.search(head)
-                if any(k in head for k in _HOOK_MARK):
+                if _HOOK_ERR_RE.match(head):
+                    k2, sg = "hook", "훅이 막음 — " + _tool_sig(t2, 80)
+                elif _NO_VERDICT in head:
+                    k2, sg = "api", "자동 모드 판정 없음"      # English: SRV_EN in 06-i18n-zzzm-overview.js
+                elif any(k in head for k in _HOOK_MARK):
                     k2, sg = "hook", "훅이 막음 — " + _tool_sig(t2, 80)
                 elif any(k in head for k in _DENY_MARK):
                     k2, sg = "deny", "권한 거부 — 사용자가 거절"
@@ -236,7 +245,8 @@ def _fail_line(ln, names=None):
                 _g, _w = _fail_grade(k2, t2)
                 # ⚠`sig`/`text` here come from raw tool output — server-internal only (attention's benign filter);
                 #   the API sends `tool` + a fixed label instead (`failures()` `_pub_sig`, AGENTS.md rule 1).
-                out.append({"at": at, "kind": k2, "tid": "", "cwd": cwd,
+                # ⚠`uid` = tool_use id, for the dedupe only; not `tid` (that joins agent metadata). `_fail_events` drops it.
+                out.append({"at": at, "kind": k2, "tid": "", "cwd": cwd, "uid": b.get("tool_use_id") or "",
                             "tool": (names or {}).get(b.get("tool_use_id") or "") or "",
                             "sig": sg, "text": t2[:200], "grade": _g, "why": _w})
         txt = " ".join(b.get("text", "") for b in c
@@ -498,12 +508,16 @@ def _fail_events(hours, capped=True):
                 continue
             # ★Completion notifications arrive **more than once per event** (measured: 40 events → 67 messages). A tool-use-id
             #   identifies one agent run, so when present it alone defines the same event.
+            # ⚠A tool result is keyed by its own id, without the file: equal texts in one minute are separate errors,
+            #   while a resumed or forked transcript copies the same id.
             key = ((ev["tid"], ev["sig"]) if ev["tid"]
+                   else (ev["kind"], ev["uid"]) if ev.get("uid")
                    else (ev["kind"], ev["sig"], ev["text"][:80], ev["at"] // 60))
             if key in seen:
                 continue
             seen.add(key)
             ev = dict(ev)
+            ev.pop("uid", None)
             if ev["kind"] == "agent" and ev["tid"]:
                 if meta is None:
                     meta = _agent_meta(sd, ttl=60)

@@ -139,19 +139,23 @@ function tlSumWork(ss, t0, t1){
     for(const e of (plEvRows(p) || [])) if(e && e.ts >= t0 && e.ts <= t1) ev.push(e);
     for(const c of (plEvCommits(p) || [])) if(c && typeof c.h === 'string' && c.ct >= t0 && c.ct <= t1) hs.add(c.h);
   }
-  let ok = 0, bad = 0, lb = 0, n = 0;
+  // ⚠✓ only for a proven finish (48n visitVerdict): `end` is stamped on idle and stopped runs too; fin = ended without that proof.
+  let ok = 0, bad = 0, fin = 0, lb = 0, n = 0;
   (SESS || []).forEach(x => ((x && x.plrun) || []).forEach(r => [r].concat((r && r.past) || []).forEach(u => {
     if(!u || !(u.t0 >= t0 && u.t0 <= t1)) return;
     const st = Object.values(u.stages || {}).filter(Boolean);
     n++;
-    if(st.some(g => g.o === 'fail')) bad++; else if(u.end) ok++;
+    const past = u !== r, proj = r.proj || x.cwd || '', end = u.rest === true ? 0 : +u.end || 0;   // a resting run is still open
+    if(typeof visitDefsLoad === 'function') visitDefsLoad(proj);
+    const vd = visitVerdict(u.stages, end, past ? u.stop : +u.stop || 0, visitDefs(proj, r.name), u.cur, past);
+    if(vd === 'fail') bad++; else if(vd === 'pass') ok++; else if(end || past) fin++;
     st.forEach(g => Object.values(g.from || {}).forEach(k => { lb += (+k || 0); }));
   })));
   ev.sort((a, b) => b.ts - a.ts);
   const pass = ev.filter(e => e.rc === 0).length, nf = ev.find(e => e.rc !== 0);
   const st = nf && Array.isArray(nf.steps) ? nf.steps.find(g => g && g.rc !== 0) : null;
   const step = st && typeof st.name === 'string' && /^[a-z0-9_-]{1,20}$/.test(st.name) ? st.name : '';   // = harness_evidence.EV_STEP
-  return {c: hs.size, n, ok, bad, lb, ev: ev.length, pass, fail: ev.length - pass, step};
+  return {c: hs.size, n, ok, bad, fin, lb, ev: ev.length, pass, fail: ev.length - pass, step};
 }
 function tlSumDraw(host){
   const d = TLD, rows = (d && d.ok) ? (d.rows || []) : [];
@@ -163,7 +167,7 @@ function tlSumDraw(host){
   const w = tlSumWork(ss, t0, t1);
   // (1) Results — commits and pipeline runs that landed in this window
   let h = row('Results', TV({msg: w.c === 1 ? '{n} commit' : '{n} commits', vars: {n: w.c}})
-    + (w.n ? ' · ' + TV({msg: '{n} pipeline runs', vars: {n: w.n}}) + ' <s>✓' + w.ok + ' ✕' + w.bad + (w.lb ? ' ↺' + w.lb : '') + '</s>' : ''));
+    + (w.n ? ' · ' + TV({msg: '{n} pipeline runs', vars: {n: w.n}}) + ' <s>✓' + w.ok + ' ✕' + w.bad + (w.lb ? ' ↺' + w.lb : '') + (w.fin ? ' · ' + T('Ended') + ' ' + w.fin : '') + '</s>' : ''));
   // (2) Evidence — gate runs recorded in the window; on FAIL the newest failing run's first failed step
   h += row('Evidence', !w.ev ? T('no gate runs')
     : TV({msg: '{n} gate runs', vars: {n: w.ev}}) + ' · PASS ' + w.pass + ' · FAIL ' + w.fail

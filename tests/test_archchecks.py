@@ -49,6 +49,43 @@ class Tmp(unittest.TestCase):
         return fp
 
 
+class RuntimeLines(unittest.TestCase):   # S4: the report said node OK while the runtime card said fail
+    DEPS = [("OK", "python (launchd: /usr/bin/python3)", "3.9.6 · EOL 2025-10-31"), ("OK", "node (dev tooling)", "24.1.0 · EOL 2028-04-30"),
+            ("OK", "node imports", "24.1.0 · x"), ("WARN", "eol nodejs", "x")]
+
+    def _go(self, *items, **kw):
+        its = [{"rt": rt, "cur": cur, "patch": dict({"level": lv, "target": to, "security": sec, "eol_past": past})} for rt, cur, lv, to, sec, past in items]
+        return cli()._rt_raise(self.DEPS, [dict({"offline": False, "items": its}, **kw)])
+
+    def test_raised_to_the_card(self):
+        r = self._go(("nodejs", "24.1.0", "fail", "24.2.0", True, False), ("python", "3.9.6", "warn", "3.9.25", False, False))
+        self.assertEqual(r[:2], [("WARN", self.DEPS[0][1], self.DEPS[0][2] + " · patch 3.9.6 -> 3.9.25"),
+                                 ("FAIL", self.DEPS[1][1], self.DEPS[1][2] + " · patch 24.1.0 -> 24.2.0 (security)")])
+        self.assertEqual(r[2:], self.DEPS[2:])
+        past = self._go(("python", "3.9.6", "ok", "3.9.6", False, True))
+        self.assertEqual(past[0], ("FAIL",) + self.DEPS[0][1:])   # end of life alone: no patch to name
+
+    def test_unchanged(self):
+        ok, unk = ("nodejs", "24.1.0", "ok", "24.1.0", False, False), ("nodejs", "24.1.0", "unknown", "", False, True)
+        other = ("nodejs", "22.0.0", "fail", "22.9.0", True, False)   # another installed node is not this line
+        for its in ((ok,), (unk,), (other,), ()):
+            self.assertEqual(self._go(*its), self.DEPS, its)
+        c = cli()
+        self.assertEqual((c._rt_raise(self.DEPS, []), c._rt_raise(self.DEPS, None), c._rt_raise(None, [])), (self.DEPS, self.DEPS, None))
+        worse = [("FAIL", "node (dev tooling)", "24.1.0 · x")]
+        self.assertEqual(c._rt_raise(worse, [{"items": [{"rt": "nodejs", "cur": "24.1.0", "patch": {"level": "warn", "target": "24.2.0"}}]}]), worse)
+
+
+class ReportTime(Tmp):
+    def test_name_wins_over_mtime(self):   # S9
+        import time
+        fp = self.w("security-report-20261201-0930.md", "x")
+        os.utime(fp, (5, 5))
+        self.assertEqual(AC._report(self.repo), {"name": os.path.basename(fp), "at": time.mktime((2026, 12, 1, 9, 30, 0, 0, 0, -1))})
+        os.rename(fp, os.path.join(self.repo, "security-report-20269999-9999.md"))
+        self.assertEqual(AC._report(self.repo)["at"], 5)      # digits that are no date: the file time
+
+
 class ExecTest(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "the killpg branch; Windows uses taskkill")
     def test_timeout_drain_is_bounded(self):

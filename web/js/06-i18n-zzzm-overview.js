@@ -18,6 +18,7 @@ Object.assign(I18N.ko, {
   'Drag to resize the height · arrows 24px · double-click/Home = default': '끌어서 높이 조절 · 방향키 24px · 더블클릭/Home = 기본값',
   // Side panel tabs and rows (49b)
   '{n} open runs': '진행 중인 실행 {n}개', 'Worst recent verdict {v}': '최근 가장 나쁜 판정 {v}', '{n} stale maps': '오래된 지도 {n}개', '{n} flows': '흐름 {n}개',
+  '{n} open from an earlier scan': '이전 검사에서 남은 문제 {n}개', '{n} modules · {m} external or store': '모듈 {n}개 · 외부 시스템·저장소 {m}개',
   // «Changes» layer (49d)
   'All sessions': '모든 세션', '1 session': '세션 1개',
   'Open in window': '창으로 열기', 'Open this file in the diff window': '이 파일을 diff 창에서 열기',
@@ -31,3 +32,5 @@ Object.assign(I18N.ko, {
   'Review and send a change request to this session (preview + confirm)': '검토 후 이 세션에 수정 요청 보내기 (미리보기 + 확인)',
   'Resize the Changes layer — drag · arrows 24px · double-click/Home = default width': '변경 레이어 너비 조절 — 드래그 · 방향키 24px · 더블클릭/Home = 기본 너비',
 });
+// English of a failure signature the server sends in Korean (chouette/failures_scan.py), read by 06-i18n-g srvEn().
+if(typeof SRV_EN === 'object') Object.assign(SRV_EN, {'자동 모드 판정 없음': 'Auto mode gave no verdict'});

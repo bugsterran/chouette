@@ -122,8 +122,8 @@ function tvwRow(r, h, mp){
     + esc(r.scope === 'plugin' && String(r.name).includes(':') ? String(r.name).slice(String(r.name).indexOf(':') + 1) : r.name) + (r.ro ? ' <s>' + esc(T('read-only')) + '</s>' : '') + ps + '</td>'
     + '<td class="brd tvwp" title="' + esc(r.path) + '">' + esc(r.path) + '</td>'
     + tvwLoadCell(r)
-    // ⚠uses null = not counted (other CLIs keep no per-tool use log): blank with a reason, never «—» or 0
-    + (r.uses == null ? '<td class=brv title="' + esc(T('Uses are counted for Claude Code only')) + '"></td>'
+    // ⚠uses null = not counted (hooks; other CLIs keep no per-tool use log): blank with a reason, never «—» or 0
+    + (r.uses == null || r.kind === 'hook' ? '<td class=brv title="' + esc(T(r.kind === 'hook' && !r.plat ? 'Run counts of hooks are in Harness' : 'Uses are counted for Claude Code only')) + '"></td>'
       : '<td class=brv' + (ut ? ' title="' + esc(ut) + '"' : '') + '>' + (r.uses ? r.uses : '—') + '</td>')
     + '<td class=tvwfs>' + fl + '</td>'
     + '<td class="brd tvwo">' + esc(r.on ? T('on') : T('off', 'state')) + '</td></tr>' + tvwVdRow(h);

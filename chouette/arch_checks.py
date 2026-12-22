@@ -8,6 +8,7 @@ text. Stdlib only, Python 3.9.
 """
 import os
 import re
+import time
 
 from chouette.arch_verify import COMMIT_RE, owns, plan_globs, read_json, safe_rel
 from chouette.arch_checks_parse import SEV_RANK, SEVS, clean_help, level, zero
@@ -182,10 +183,9 @@ def build(repo, commit, dirty, src_changed, at, tools, items, tests_excluded=Non
 
 
 def _ver_keys(x):
-    """Item `ver` / `fixv` (grype items only, VER_RE shape) or {}."""
-    if x.get("tool") != "grype":
-        return {}
-    return {k: x[k] for k in ("ver", "fixv") if isinstance(x.get(k), str) and SB.VER_RE.fullmatch(x[k])}
+    """Item `ver` (grype, osv-scanner) / `fixv` (grype only) in VER_RE shape, or {}."""
+    ks = {"grype": ("ver", "fixv"), "osv-scanner": ("ver",)}.get(x.get("tool"), ())
+    return {k: x[k] for k in ks if isinstance(x.get(k), str) and SB.VER_RE.fullmatch(x[k])}
 
 
 # ── schema (gate) and page loader ──
@@ -360,7 +360,7 @@ def _clean_item(x, ids=()):
     us = OU.clean_use(x.get("use")) if x["tool"] == OU.TOOL else None   # usage judgement: osv-scanner items only
     if "use" in x and not us:
         return None
-    vk = _ver_keys(x)   # installed / fix version: grype items only
+    vk = _ver_keys(x)   # installed / fix version
     if any(k in x and k not in vk for k in ("ver", "fixv")):
         return None
     return dict({"tool": x["tool"], "file": f, "line": ln, "rule": r, "sev": sv}, **({"pkg": pk} if "pkg" in x else {}),
@@ -416,12 +416,17 @@ def load_checks(root, map_dir, m, head=""):
 
 
 def _report(kdir):
-    """{name, at} of the newest security report beside the log (name only — the text is served by /api/arch/secreport)."""
+    """{name, at} of the newest security report beside the log (name only — the text is served by /api/arch/secreport).
+    at = the run minute in the name (sec_report.name_for); ⚠the mtime moves on a copy or restore, so it is the fallback."""
     name = SR.newest(kdir)
     if not isinstance(name, str) or not SR.REPORT_RE.fullmatch(name):
         return None
     try:
-        return {"name": name, "at": os.lstat(os.path.join(kdir, name)).st_mtime}
+        at = time.mktime(time.strptime(name[len("security-report-"):-len(".md")], "%Y%m%d-%H%M")[:8] + (-1,))
+    except (ValueError, OverflowError):   # digits that are no date
+        at = None
+    try:
+        return {"name": name, "at": os.lstat(os.path.join(kdir, name)).st_mtime if at is None else at}
     except OSError:
         return None
 

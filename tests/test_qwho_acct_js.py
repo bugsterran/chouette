@@ -66,6 +66,28 @@ process.stdout.write(JSON.stringify(R));
         # An extra account in use keeps its own 5h window even when the primary is a credit seat.
         self.assertIn("<div class=qwr", R["extra"])
 
+    def test_unknown_account_line(self):
+        body = """
+const R = {}, W = {start: 1900000000, exact: true, acct: 'work', total: 10, rows: [{name: 'p', n: 1, share: 100, tok: 10, sids: []}]};
+LANG = 'en';
+const put = (k, o) => { QWHO = Object.assign({}, W, o); buildQwho(); R[k] = OUT; };
+put('some', {unkTok: 70}); put('empty', {unkTok: 70, rows: [], total: 0}); put('zero', {unkTok: 0}); put('one', {});
+LANG = 'ko'; put('ko', {unkTok: 70});
+process.stdout.write(JSON.stringify(R));
+"""
+        src = (STUBS + i18n() + "\n" + jconst("esc") + "\n" + js_fn("fmtPct") + "\nlet QWHO = null;\n" + js_fn("buildQwho") + "\n" + body)
+        r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, env=dict(os.environ, TZ="UTC"), encoding="utf-8")
+        if r.returncode != 0:
+            raise AssertionError(r.stderr)
+        R = json.loads(r.stdout)
+        line = "<div class=qwe>Account unknown (sessions without an account record): 70</div>"
+        for k in ("some", "empty"):
+            self.assertEqual((R[k].count(line), R[k].endswith(line)), (1, True))
+        self.assertIn("No requests recorded this cycle", R["empty"])
+        for k in ("zero", "one"):
+            self.assertNotIn("Account unknown", R[k])
+        self.assertIn("계정을 알 수 없음", R["ko"])
+
     def test_pi_row_logo_and_tip(self):
         # A pi row carries the pi logo, an account-in-use tooltip and the escaped folder name; other plat values get no logo.
         body = """

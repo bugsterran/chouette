@@ -404,7 +404,8 @@ def _flags(rows):
 
 
 def scan_items(days=30):
-    """Public rows for GET /api/tools: names, paths (~-abbreviated), sizes, usage — no config text."""
+    """Public rows for GET /api/tools: names, paths (~-abbreviated), sizes, usage — no config text.
+    ⚠Hook rows: uses None (no hook run is counted here), never 0."""
     uses = tool_uses(days)
     try:
         hl = hook_load(days)
@@ -426,7 +427,7 @@ def scan_items(days=30):
         rows.append({"id": it["id"], "kind": it["kind"], "name": it["name"], "scope": it["scope"],
                      "proj": _abbrev(it["proj"]) if it["proj"] else "", "path": _abbrev(it["path"]),
                      "bytes": n, "tok": ctxsrc._tok(n), "on": it["on"], "ro": it["ro"],
-                     "uses": int(u.get("n") or 0), "last": int(u.get("last") or 0), "sha": shas[it["file"]],
+                     "uses": None if it["kind"] == "hook" else int(u.get("n") or 0), "last": int(u.get("last") or 0), "sha": shas[it["file"]],
                      "load": None, "loadB": None, "loadPart": None, "plug": it.get("plug") or "", "plugId": it.get("plugId") or ""})
         if it["kind"] in ("skill", "agent", "cmd"):
             b = md_load_bytes(it)

@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 from tests._load import chouette, load
 
@@ -57,6 +58,24 @@ class TopRuns(unittest.TestCase):
             ac._agc_meta.pop(fp, None)
         self.assertEqual((r["type"], r["desc"], r["tid"], r["proj"], r["share"]),
                          ("Explore", "Find thing", "toolu_1|sid9", "-x-proj", 12.5))
+
+    def test_since_is_the_oldest_hour_read(self):
+        saved = dict(ac._agc)
+        d0 = self.d0
+
+        def fetch(files):
+            with mock.patch.object(ac, "_uidx", {"files": files}), mock.patch.object(ac, "_uidx_refresh", lambda: None), \
+                    mock.patch.object(ac, "_cost4", lambda m, v: 1.0), mock.patch.object(ac, "_agc_rows", lambda *a: []), \
+                    mock.patch.object(ac, "_agc_type", lambda fp: "t"), mock.patch.object(ac, "_agc_meta", {}):
+                ac._agc_fetch()
+            return ac._agc["since"]
+        try:
+            self.assertEqual(fetch({"/p/a.jsonl": {"h": _h([(d0, (1, 0, 0, 0))])},
+                                    "/p/b.jsonl": {"h": _h([(d0 - 7200, (1, 0, 0, 0)), (d0 + 3600, (1, 0, 0, 0))])}}), d0 - 7200)
+            self.assertIsNone(fetch({}))
+        finally:
+            ac._agc.clear()
+            ac._agc.update(saved)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,13 @@
 Object.assign(I18N.ko, {
   'Security issues {n}': '보안 문제 {n}',
   'ran · {n} found': '실행됨 · 발견 {n}',
+  'no result': '결과 없음',
+  'AI review {n} open (unverified)': 'AI 리뷰 {n}건 열림 (검증 안 됨)',
+  'No findings from the scanners that ran': '실행된 검사기에서는 발견 없음',
+  'Totals count the findings in the log; the list shows at most {n} of each status': '합계는 기록에 있는 항목 수입니다. 목록에는 상태마다 최대 {n}개만 보입니다',
+  'no output recorded': '출력 기록 없음',
+  'a run without output leaves no record': '출력 없는 실행은 기록이 남지 않습니다',
+  'Run counts of hooks are in Harness': '훅 실행 횟수는 하네스에 있습니다',
   'Scanned commit {n} · HEAD now {m}': '점검 커밋 {n} · 현재 HEAD {m}',
   'The security results are older than the code — run the security check again.': '보안 결과가 코드보다 오래됨 — 보안 점검을 다시 실행하세요.',
   'Last security check {t}': '마지막 보안 점검 {t}',

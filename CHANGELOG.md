@@ -23,6 +23,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Cost: Opus 5.6, Sonnet 5.6 and Fable 5.2 are priced; their tokens used to be left out, so totals were too low. Commits already listed get their cost too. On the Tokens tab a model without a known price shows «—» and a note instead of $0.
+- Security checks: when a scanner failed or was skipped, issues still open from an earlier scan are shown instead of «0» and a green bar, in Structure and on Overview.
+- Security checks: open AI review findings are named next to the count, history totals are no longer capped at 200, and two versions of one vulnerable package are separate rows.
+- Security report: Python and Node patch levels match the runtime card; the report could say «OK» for a runtime with a missed security release. «Last report» shows when the report was made.
+- Tools: hook counts in «Session tools» say «runs with output», because silent runs leave no record.
+- Quota: «Who is using the 5h» lists only the sessions of the account shown, with tokens of unknown account on a separate line, and 5h and 7d usage no longer leaves out a project's sessions past the 12th.
+- Quota: «Of limit» compares only the default account's tokens with its limit, and the «vs same time» median keeps past windows that went idle early.
+- Harness report: «Held» also judges a gate that passed before its commit, by the commit it landed in; every such pass used to read «Unverified».
+- Harness report: «Gate time» adds up the time the checks ran, not the whole stages around them. «Bug-fix runs» covers the same period as «Caught» and is hidden when the project has no bug-fix pipeline.
+- Harness report: a hook is no longer called slow for time another project's hook may have used, or when it runs in the background. Run counts are capped at the tool calls on record, «≥» marks counts from partial records, and numbers over all projects say so.
+- Findings: sending a run back after its gate passed (for example for a review finding) is no longer listed as a failed gate.
+- Findings: a renamed pipeline keeps one list with its ignored items and fix requests; items used to show twice.
+- Pipelines: a run that went idle midway no longer reads «done», a finished run leaves «Open runs» at once, and earlier runs of the same pipeline appear on Overview and the Timeline.
+- Pipelines › Evaluation: idle time after a run no longer counts as stage time, commits made up to 15 minutes after a run count as that run's, and the loop-back rate says it covers review and verify stages.
+- Sessions: a command moved to the background mid-run shows as a running job; the session used to read «Idle».
+- Insights: hook blocks and missing auto mode verdicts are no longer counted as tool or agent errors, and separate errors with the same text are counted separately.
+- Structure: module counts no longer include external systems and stores.
 - Harness report: verdicts were re-checked against the raw records. What no record can prove now shows as unknown («?» or «—») instead of 0 or a warning: hooks on events the CLI never reports, a last stage whose end nobody saw, pipelines without enough results.
 - Security checks: when `git status` fails or times out, the result and the report say the uncommitted changes were not checked; it used to be recorded as a clean work folder.
 - Harness report and Pipelines › Evaluation: a change rolled back soon after its gate pass is found even when more than 50 commits followed; a history too long to read to the end shows as not checked, not as held.

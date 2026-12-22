@@ -31,7 +31,7 @@ class Report(unittest.TestCase):
         self.pf = os.path.join(self.proj, ".claude", "pipelines", "flow.json")
         os.makedirs(os.path.dirname(self.pf))
         with open(self.pf, "w", encoding="utf-8") as f:
-            json.dump({"name": "flow", "stages": [{"title": "build", "agent": "a"}, {"title": "review", "agent": "reviewer"}]}, f)
+            json.dump({"name": "flow", "stages": [{"title": "build", "agent": "a"}, {"title": "review", "agent": "reviewer", "onFail": {"goto": "build", "max": 1}}]}, f)
         with open(os.path.join(os.path.dirname(self.pf), "hotfix.json"), "w", encoding="utf-8") as f:   # bug-fix pipeline
             json.dump({"name": "hotfix", "catch": "person", "stages": [{"title": "fix", "agent": "a"}]}, f)
         with open(os.path.join(self.tmp, "evidence.jsonl"), "w", encoding="utf-8") as f:

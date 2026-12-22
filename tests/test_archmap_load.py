@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -110,7 +111,7 @@ class LoadTest(unittest.TestCase):
             f.write("# body never in /api/arch\n")
         os.utime(os.path.join(kdir, name), (1234, 1234))
         c = AM.load(self.repo)["checks"]                                 # a report alone still opens the security shell
-        self.assertEqual(c["security"]["report"], {"name": name, "at": 1234})
+        self.assertEqual(c["security"]["report"], {"name": name, "at": time.mktime((2026, 10, 17, 9, 30, 0, 0, 0, -1))})   # the run minute in the name, not the mtime
         self.assertNotIn("body never", json.dumps(c))
 
     def test_generated_at(self):

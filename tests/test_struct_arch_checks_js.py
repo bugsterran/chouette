@@ -14,6 +14,7 @@ from tests._node import node_e
 FNS = ["mboxIn", "strHdBadge", "hhmm", "archBase", "archHome", "archNoHome", "archChkN", "archChkTools", "archChkLv", "archChkLvLbl", "archChkSevF", "archChkSum", "archChkStat", "archChkSec",
        "archChkTop", "archChkTopBtn", "archChkHelp", "archChkRule", "archChkKey", "archChkSel", "archChkFixCands", "archChkCandLabel", "archChkPick", "archChkFixBody", "archDmBody", "archChkReqKey", "archChkGoLabel", "archChkSentHtml", "archChkLogHtml", "archChkEntry", "archChkHdBtn", "archChkRunCands", "archChkRunBody", "archChkRunCmds", "archChkScanAt", "archChkRanOk", "archChkNever", "archChkHead", "archChkRunHtml", "archChkWinHtml"]
 FNS += ["archChkLast", "archChkLastHtml"]   # last-check line (window header, badge tooltip)
+FNS += ["archChkPrev", "archChkPrevTxt", "archChkAiTxt", "archChkSelKey"]   # open findings of a scanner that did not run, open AI rows, selection key
 FNS.append("plCxHint")   # 48b: Codex recipient hint (archChkRunHtml calls it)
 FNS += ["archChkTid", "archChkImgGap", "archChkImgBox", "archChkImgHtml"]   # 84l3: trivy scanner label, image-scan gap line, «Include images» box, base-image groups
 FNS += ["archChkTestBox", "archChkTestBadge"]   # 84l4: «Include test code» box, excluded-tests line
@@ -834,7 +835,7 @@ class StructArchCheckFilters(unittest.TestCase):
         h, f = r[0], r[1]
         self.assertNotIn("<ol class=archckl>", h)
         self.assertNotIn("data-ckgr", h)
-        self.assertIn('<div class="archckst ckwnone" role=status>No scanner findings</div>', h)
+        self.assertIn('<div class="archckst ckwnone" role=status>No findings from the scanners that ran</div>', h)   # semgrep failed with an open finding
         self.assertTrue(r[3])                                                 # the history list stays
         self.assertFalse(r[2])                                                # split off: no saved height on an empty box
         self.assertIn(">No issues match the filters</div>", f)                # filters hid every finding

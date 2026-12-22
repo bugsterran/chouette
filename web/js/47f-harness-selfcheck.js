@@ -13,12 +13,9 @@ function hnSkGroups(cs){
   cs.forEach(c => { const r = f(c.name); if(!(r in at)){ at[r] = gs.length; gs.push([]); } gs[at[r]].push(c); });
   return gs.map(g => g.map((c, i) => [c, i]).sort((a, b) => (HN_SKCTL[a[0].expect] ? 1 : 0) - (HN_SKCTL[b[0].expect] ? 1 : 0) || a[1] - b[1]).map(a => a[0]));
 }
-// Real-run counts beside a group: guard deny codes (HN_GD whitelist), gate catches at fast+full, keep held/reverted.
+// Real-run counts beside a guard group: deny codes (HN_GD whitelist). Caught and held are the tiles' numbers (47b hnTiles), never repeated here.
 function hnSkSide(g, R){
-  const kind = g[0].guard;
-  if(kind === 'gate') return TV({msg: 'caught {n}', vars: {n: R.cp('fast').caught + R.cp('full').caught}});
-  if(kind === 'keep') return TV({msg: 'held {n} · reverted {m}', vars: hnUnchecked(R) ? {n: '–', m: '–'} : {n: hnN(R.c.held), m: hnN(R.c.reverted)}});
-  if(kind !== 'guard') return '';
+  if(g[0].guard !== 'guard') return '';
   const cs = R.g.codes && typeof R.g.codes === 'object' ? R.g.codes : {}, codes = [];
   g.forEach(c => (Array.isArray(c.codes) ? c.codes : []).concat(HN_SKCODE[c.name] || []).forEach(k => { if(typeof k === 'string' && HN_GD[k] && codes.indexOf(k) < 0) codes.push(k); }));
   // ⚠gate/skipgate fire only when a pipeline sets requireGates: a 0 there would read as «the rule ran and blocked nothing».
@@ -55,8 +52,7 @@ function hnSkReal(d){
   const R = hnRep(d);
   const cells = hnSkGroups(cs).map(g => {
     const side = hnSkSide(g, R);
-    if(!side) return '';
-    return '<span class=hnske>' + (g[0].guard === 'guard' ? '' : '<b>' + esc(hnSkTitle(g)) + '</b> ') + esc(side) + '</span>';   // guard cells already name their code
+    return side ? '<span class=hnske>' + esc(side) + '</span>' : '';   // each cell names its code
   }).filter(Boolean);
   return cells.length ? '<div class=hnskreal><b class=hnskrh>' + esc(T('Seen in real runs of this project')) + '</b>' + cells.join('') + '</div>' : '';
 }

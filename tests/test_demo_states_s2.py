@@ -80,10 +80,10 @@ class DemoStatesS2(unittest.TestCase):
         self.assertEqual(g["runs"], 1)
 
     def test_r4_gate_cost_unchanged(self):
-        """[R4] «Gate cost» is the pre-change value for the same anchor: the verdict deny never reaches the cost runs."""
+        """[R4] «Gate cost» for the same anchor: the verdict deny never reaches the cost runs; gate time = the demo check rows' step seconds."""
         c = self.harness()["cost"]
         self.assertEqual({k: c[k] for k in ("blocked", "gate_ms", "hook_ms", "overridden", "pause_ms", "unknown", "gate_lb")},
-                         {"blocked": 3, "gate_ms": 2160000, "hook_ms": 50600, "overridden": 1, "pause_ms": 660000,
+                         {"blocked": 3, "gate_ms": 353000, "hook_ms": 50600, "overridden": 1, "pause_ms": 660000,
                           "unknown": 1, "gate_lb": False})
         self.assertEqual(sorted(x["code"] for x in c["ev"]["blocked"]), ["gate", "jump", "skipgate"])
         self.assertEqual([[e["c"] for e in r["dl"]] for r in self.dt._demo_cost_runs(A)], [["jump", "skipgate"], ["gate"]])

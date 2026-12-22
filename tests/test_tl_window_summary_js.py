@@ -8,7 +8,7 @@ import unittest
 from tests._load import js_fn
 from tests._node import node_e
 
-FNS = ("TV", "tlSumDur", "tlExtTok", "tlSumMoreOn", "tlSumMoreSet", "tlSumWork", "tlSumDraw")
+FNS = ("TV", "tlSumDur", "tlExtTok", "tlSumMoreOn", "tlSumMoreSet", "tlSumWork", "tlSumDraw", "visitVerdict")
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -16,6 +16,7 @@ class TlWindowSummary(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         src = "\n".join(js_fn(n) for n in FNS) + r"""
+const visitDefs = () => ['s1', 's2'];
 const rangeLbl = h => h + 'h', softErr = () => {};
 const T = s => s, U = (n, u) => n + u, fmtTok = n => 'K' + n, aiLogo = p => '[' + p + ']';
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -27,7 +28,7 @@ const lsSet = (k, v) => { if(THROW) throw new Error('blocked'); STORE[k] = v; };
 const curWinTok = () => 5000, BURN = { cur: { start: 0 } };
 let tlSumHtml = '';
 const SESS = [{ cwd: '/w/a', repos: ['/r/a'], plrun: [
-  { t0: 1100, end: 1500, stages: { s1: { o: 'done', from: { s2: 2 } }, s2: { o: 'done', from: {} } },
+  { name: 'p', cur: 's2', t0: 1100, end: 1500, stages: { s1: { o: 'done', from: { s2: 2 } }, s2: { o: 'done', from: {} } },
     past: [{ t0: 1050, end: 1080, stages: { s1: { o: 'fail', from: {} } } }, { t0: 10, end: 20, stages: {} }] },
   { t0: 1700, end: 0, stages: { s1: { o: 'run', from: {} } } }] }];
 const tlLiveOf = (cwd) => SESS.find(x => x.cwd === cwd);

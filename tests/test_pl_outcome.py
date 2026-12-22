@@ -284,6 +284,18 @@ class Outcome(unittest.TestCase):
         r = self.result([("e" * 40, int(P + 300), ["x.py"]), ("a" * 40, int(P + 30), ["x.py"])] + FILL)
         self.assertEqual((r["n"], r["fixed"], r["list"][0]["sha"]), (1, 1, "a" * 12))
 
+    def test_p5_commit_minutes_after_the_end_is_the_runs(self):
+        """A commit up to OC_FIX_GRACE_S after the end resolves a dirty PASS only when _owner gives it to that run."""
+        self.evidence((P, 0, "aaaaaaa", True))
+        end = P + 10
+        near = {"name": "other", "t0": end + 100, "end": end + 400}
+        for dt, rows, want in ((409, [BASE], (1, 0)), (409, [BASE, near], (0, 1)), (901, [BASE], (0, 1)), (60, [BASE, near], (1, 0))):
+            self.ledger(rows)
+            r = self.result([("e" * 40, int(end + dt), ["x.py"])] + FILL)
+            self.assertEqual((r["n"], r["uc"]["nocommit"]), want, (dt, len(rows)))
+        p = {"ts": P, "head": "aaaaaaa", "dirty": True}
+        self.assertEqual(OC._resolve(p, end, [("e" * 40, int(end + 409), [])]), -1)   # three arguments: the 60 s rule only
+
     def test_passes_on_one_commit_are_one_entry(self):
         self.ledger([BASE, {"name": N, "t0": P + 100, "end": P + 200}, fixrun(P + 3 * D)])
         self.evidence((P, 0, "aaaaaaa", False), (P + 5, 0, "aaaaaaa", False), (P + 150, 0, "aaaaaaa", False))
@@ -458,7 +470,7 @@ class Outcome(unittest.TestCase):
         ss = {"build": {"s": "done", "sec": 30, "n": 1, "tok": 5000, "body": "x"}, "review": {"s": "skip", "sec": 0, "n": 0},
               "verify": {"s": "back", "sec": "9", "n": 2, "tok": -1}, "bad": {"s": "zz", "sec": 1}, "x" * 90: {"s": "fail", "sec": 4},
               "odd": "done"}
-        self.ledger([{"name": N, "t0": 1, "end": 2, "ss": ss}, {"name": N, "t0": 3, "end": 4, "ss": ["junk"]}])
+        self.ledger([{"name": N, "t0": 1, "end": 2, "ss": ss}, {"name": N, "t0": 30, "end": 40, "ss": ["junk"]}])
         rows = OC.ledger(OC.repo_key(self.proj), 0)
         self.assertEqual(rows[0]["ss"], {"build": {"s": "done", "sec": 30, "n": 1, "tok": 5000},
                                          "review": {"s": "skip", "sec": 0, "n": 0, "tok": None},
@@ -472,8 +484,8 @@ class Outcome(unittest.TestCase):
         rows = [{"ss": {"build": st("done", 10, 100), "review": st("skip", 0, None)}},
                 {"ss": {"build": st("back", 30, None), "review": st("done", 50, None)}},
                 {"ss": {"build": st("done", 20, 300)}}, {"ss": {}}, {}]
-        self.assertEqual(OC.stage_eff(rows), {"build": {"n": 3, "sec": 20, "tok": 200, "tn": 2},
-                                              "review": {"n": 1, "sec": 50, "tok": None, "tn": 0}})
+        self.assertEqual(OC.stage_eff(rows), {"build": {"n": 3, "sec": 20, "sn": 3, "tok": 200, "tn": 2},
+                                              "review": {"n": 1, "sec": 50, "sn": 1, "tok": None, "tn": 0}})
         self.assertEqual(OC.stage_eff([]), {})
 
     def test_r1_r2_r3_run_cost(self):
@@ -527,7 +539,24 @@ class Outcome(unittest.TestCase):
         self.ledger([{"name": N, "t0": self.now - 2 * D, "end": self.now - 2 * D, "ss": ss(40)},
                      {"name": N, "t0": self.now - 40 * D, "end": self.now - 40 * D, "ss": ss(999)},
                      {"name": "other", "t0": self.now - D, "end": self.now - D, "ss": ss(7)}])
-        self.assertEqual(OC.outcome(self.proj, N, [])["eff"], {"impl": {"n": 1, "sec": 40, "tok": 400, "tn": 1}})
+        self.assertEqual(OC.outcome(self.proj, N, [])["eff"], {"impl": {"n": 1, "sec": 40, "sn": 1, "tok": 400, "tn": 1}})
+
+    def test_p3_linked_row_has_no_last_stage_time(self):
+        """A run closed by the next run's start (old hooks): its last stage held the idle time, so that time is unknown."""
+        ss = lambda sec: {"impl": {"s": "done", "sec": 30, "n": 1, "tok": 5}, "check": {"s": "done", "sec": sec, "n": 1, "tok": 5},
+                          "extra": {"s": "skip", "sec": 0, "n": 0}}
+        t, row = self.now - D, lambda t0, end, sec, name=N: {"name": name, "t0": t0, "end": end, "ss": ss(sec)}
+        rows = [row(t, t + 5000, 4900), row(t + 5000.6, t + 5100, 40)]
+        self.ledger(rows)
+        got = OC.ledger(OC.repo_key(self.proj), 0)
+        self.assertEqual([[r["ss"][k]["sec"] for k in ("impl", "check", "extra")] for r in got], [[30, None, 0], [30, 40, 0]])
+        self.assertEqual([r["end"] for r in got], [t + 5000, t + 5100])   # the window rules still use `end`
+        o = OC.counts(OC.outcome(self.proj, N, []))
+        self.assertEqual(o["eff"]["check"], {"n": 2, "sec": 40, "sn": 1, "tok": 5, "tn": 2})   # median of the rest
+        self.assertEqual(o["cost"]["last"]["sec"], 99)
+        for other in (row(t + 5005, t + 5100, 40), row(t + 5000, t + 5100, 40, "other")):   # 5 s gap; another pipeline
+            self.ledger([rows[0], other])
+            self.assertEqual(OC.ledger(OC.repo_key(self.proj), 0)[0]["ss"]["check"]["sec"], 4900)
 
     def test_ledger_same_run_twice_counts_once(self):
         a = {"name": N, "t0": 5, "end": 6, "lb": [{"f": "a", "g": "b", "n": 1}]}
@@ -633,10 +662,10 @@ class Outcome(unittest.TestCase):
         self.assertFalse({"gc", "gr"} & set(row))   # no gate result, so no gate pass
         self.assertEqual(row["ss"], {"impl": {"s": "done", "sec": 500, "n": 2, "tok": None}, "check": {"s": "done", "sec": None, "n": 0, "tok": None}})
         c = OC.counts(OC.outcome(self.proj, N, []))
-        self.assertEqual(c["eff"]["check"], {"n": 1, "sec": None, "tok": None, "tn": 0})
+        self.assertEqual(c["eff"]["check"], {"n": 1, "sec": None, "sn": 0, "tok": None, "tn": 0})
         self.assertEqual(c["cost"]["last"], {"tok": None, "sec": None})
         self.ledger([{"name": N, "t0": t - 9000, "end": t - 8000, "ss": {"check": {"s": "done", "sec": 40, "n": 1, "tok": 7}}}])
-        self.assertEqual(OC.outcome(self.proj, N, [])["eff"]["check"], {"n": 2, "sec": 40, "tok": 7, "tn": 1})   # median of the known
+        self.assertEqual(OC.outcome(self.proj, N, [])["eff"]["check"], {"n": 2, "sec": 40, "sn": 1, "tok": 7, "tn": 1})   # median of the known
 
     def test_unknown_stage_time_stays_unknown(self):
         """Hook row `sec: null` (last stage closed by nobody): null at every step, a real 0 stays 0."""
@@ -706,11 +735,13 @@ class Outcome(unittest.TestCase):
         self.assertNotIn("files", json.dumps(c))
         self.assertNotIn("eff", c)   # R3: no eff -> key absent (earlier body shape)
         o["eff"] = {"impl": {"n": 3, "sec": 20, "tok": None, "tn": 0, "x": "body"}, "gone": {"n": 0, "sec": 1}, "": {"n": 1}}
-        self.assertEqual(OC.counts(o)["eff"], {"impl": {"n": 3, "sec": 20, "tok": None, "tn": 0}})
+        self.assertEqual(OC.counts(o)["eff"], {"impl": {"n": 3, "sec": 20, "tok": None, "tn": 0}})   # no sn: an older body, unknown
+        o["eff"]["impl"]["sn"] = 1
+        self.assertEqual(OC.counts(o)["eff"], {"impl": {"n": 3, "sec": 20, "sn": 1, "tok": None, "tn": 0}})
         self.assertEqual(OC.sentences({"n": 2, "m": 3}, o), [
             "Gate: 2 of 3 gates confirmed able to fail", "Procedure: 8 runs, 1 order violations blocked",
             "Result: 1 of the newest 5 checked passes broke later",
-            "Review loop-backs: 13% of runs (1/8, last 30 days) vs 25% (3/12, 30 days before)"])   # R1: k/n per %; 12.5 rounds half up
+            "Review or verify loop-backs: 13% of runs (1/8, last 30 days) vs 25% (3/12, 30 days before)"])   # R1: k/n per %; 12.5 rounds half up
         o["fx"] = {"cur": {"n": 4, "k": 1}, "prev": {"n": 10, "k": 1}}   # R1: fixed-again line right after «Result»
         self.assertEqual(OC.sentences(None, o)[2], "Fixed again within 7 days: 25% of runs (1 of the newest 4 runs, last 30 days) "
                                                    "vs 10% (1 of the newest 10 runs, 30 days before)")
@@ -720,7 +751,7 @@ class Outcome(unittest.TestCase):
         self.assertEqual(OC.sentences(None, o)[2], "Fixed again within 7 days: no runs in the last 30 days vs 10% (1 of the newest 10 runs, 30 days before)")
         del o["fx"]
         o["lb"]["prev"] = {"n": 0, "k": 0}
-        self.assertEqual(OC.sentences(None, o)[-1], "Review loop-backs: 13% of runs (1/8, last 30 days), no earlier data")   # R2
+        self.assertEqual(OC.sentences(None, o)[-1], "Review or verify loop-backs: 13% of runs (1/8, last 30 days), no earlier data")   # R2
         o["lb"]["cur"] = {"n": 0, "k": 0}
         self.assertEqual(len(OC.sentences(None, o)), 2)
         # B19: no gated stage or an unknown count = no gate line, never «0 of 0»
@@ -732,7 +763,7 @@ class Outcome(unittest.TestCase):
         o = {"proc": {"runs": 4, "jump": 0}, "lb": {"cur": {"n": 0, "k": 0}, "prev": {"n": 4, "k": 1}},
              "result": {"n": 1, "broke": 0, "fixed": 0}}
         last = OC.sentences(None, o)[-1]
-        self.assertEqual(last, "Review loop-backs: no runs in the last 30 days vs 25% (1/4, 30 days before)")
+        self.assertEqual(last, "Review or verify loop-backs: no runs in the last 30 days vs 25% (1/4, 30 days before)")
         self.assertNotIn("0%", last)
         self.assertNotIn("0/0", last)
 

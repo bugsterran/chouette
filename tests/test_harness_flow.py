@@ -58,6 +58,12 @@ class FlowTest(unittest.TestCase):
     def _nodes(self, fl):
         return dict((n["k"], n) for n in fl["nodes"])
 
+    def test_newer_files_of_other_projects_hide_nothing(self):
+        for i in range(60):
+            self._write("%08x9999" % i, {"other": _run("/elsewhere", NOW - 900, NOW - 50)}, NOW - i)
+        self._write("aaaaaaaa1111", {"mine": _run(self.repo, NOW - 90000, NOW - 80000)}, NOW - 80000)
+        self.assertEqual([r["name"] for r in HF.runs(self.repo)], ["mine"])
+
     def test_filter_by_proj_and_git_root(self):
         self._write("aaaaaaaa1111", {"mine": _run(self.repo, NOW - 900, NOW - 100), "other": _run("/elsewhere", NOW - 900, NOW - 50)})
         self._write("bbbbbbbb2222", {"sub-run": _run(os.path.join(self.repo, "sub"), NOW - 800, NOW - 90)})

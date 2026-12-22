@@ -21,8 +21,9 @@ from chouette.timeline_scan import (TL_HOURS, SEG_CAP_BYTES, _SEG_WIN, _fast_ts,
                                  _sess_segments, _sess_waits, _compacts, naps, _naps_awake, _idle_gaps)
 
 
-# Cap on transcripts read per project — count all, but prevent runaway (measured 2026-09-09: max 4 per
-# project in a 12 h window). If this cuts, the project's **oldest** session is dropped.
+# Cap on session transcripts **drawn** per project (`_tl_rows` only; the project's **oldest** session is dropped).
+# ⚠Token sums (`_tok_events`, `usage._who_scan`) take every pick: a 7-day window had 13 and 30 sessions in one
+#   project (2026-12-22), so the cut lost tokens. 861 files in 7 days still fit SEG_CACHE_MAX (1500).
 TL_SESS_MAX = 12
 TL_ROW_MAX = 200           # cap on Gantt rows — on overflow **only agents** are cut, oldest first
 
@@ -47,7 +48,7 @@ def _tl_pick(cut, rows=None):
 
     Yields `(cwd, project, [transcript paths], newest path)`. Split out of `agents_timeline`
     (2026-09-23) so `_tok_events` picks the exact same files without a second
-    copy of the rules drifting away. ⚠The picking rules below are unchanged."""
+    copy of the rules drifting away. Every pick is returned; only the drawn timeline cuts at TL_SESS_MAX."""
     if rows is None:
         rows = _tl_snap_rows()[0]
     dirs, seen_dirs, dinfo, dlive = [], set(), {}, {}
@@ -105,7 +106,7 @@ def _tl_pick(cut, rows=None):
             _c = _tx_cwd(pick[0])
             dinfo[d] = (_c, _proj_name(_c) if _c else os.path.basename(d))
         dcwd, dproj = dinfo[d]
-        got.append((dcwd, dproj, pick[:TL_SESS_MAX], fs[0]))
+        got.append((dcwd, dproj, pick, fs[0]))
     return got
 
 
@@ -226,7 +227,7 @@ def _tl_rows(cut, rows, pcwd=None):
     # ⚠The picking rules moved to `_tl_pick` — quota calculation (`_tok_events`) must see **the same file set**.
     #   The rules are unchanged (see ★ there).
     for dcwd, dproj, pick, _ in _tl_pick(cut, rows):
-        for fp in pick:
+        for fp in pick[:TL_SESS_MAX]:
             sid = os.path.basename(fp)[:-len(".jsonl")]
             srow = by_sid.get(sid)
             cwd = (srow.get("cwd") if srow else "") or dcwd

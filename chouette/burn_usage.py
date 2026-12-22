@@ -13,6 +13,7 @@ from chouette import boot_queue
 from chouette.ident import _sid8, _slug, bin_path, rich_env
 from chouette.usage import (LIVE_SEC, LIVE_STEP, USAGE_LOCAL, _ccusage_lock, _sid_proj,
     _uidx_projects, _usage, _usage_lock)
+from chouette.usage_index import _price
 from chouette.agentcost import agentcost
 from chouette.burn_scan import _burn, _burn_lock, _slug_group, _slug_name, _today, _today_lock
 from chouette.burn_scan import _today_loop  # noqa: F401  (re-exported for chouette.burn)
@@ -167,6 +168,18 @@ def _wk_rename(out):
     return out
 
 
+def _wk_unp(m):
+    """Tokens of one model breakdown with no known price. ⚠A cost, or a listed price of 0, is priced."""
+    if m.get("cost") or _price(m.get("modelName")):
+        return 0
+    return ((m.get("inputTokens") or 0) + (m.get("outputTokens") or 0)
+            + (m.get("cacheCreationTokens") or 0) + (m.get("cacheReadTokens") or 0))
+
+
+def _wk_unp_day(d):
+    return sum(_wk_unp(m) for m in d.get("modelBreakdowns") or [])
+
+
 def _wk_rows(P, nm=None):
     nm = nm or _wk_namer()
     rows = []
@@ -177,7 +190,8 @@ def _wk_rows(P, nm=None):
         if tok <= 0:
             continue
         rows.append({"slug": slug, "name": nm(slug),
-                     "tok": tok, "cost": round(cost, 2), "days": len(days)})
+                     "tok": tok, "cost": round(cost, 2), "days": len(days),
+                     "unp": sum(_wk_unp_day(d) for d in days)})
     rows.sort(key=lambda x: -x["tok"])
     return rows
 
@@ -194,9 +208,10 @@ def _wk_daily(P, nd, nm=None):
             k = d.get("date")
             if not k:
                 continue
-            a = agg.setdefault(k, [0, 0.0])
+            a = agg.setdefault(k, [0, 0.0, 0])
             a[0] += d.get("totalTokens") or 0
             a[1] += d.get("totalCost") or 0
+            a[2] += _wk_unp_day(d)
             pm = byday.setdefault(k, {})
             pm[slug] = pm.get(slug, 0) + (d.get("totalTokens") or 0)
     nm = nm or _wk_namer()
@@ -205,11 +220,11 @@ def _wk_daily(P, nd, nm=None):
     for i in range(nd - 1, -1, -1):
         k = time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400))
         keys.append(k)
-        t, c = agg.get(k, (0, 0.0))
+        t, c, u = agg.get(k, (0, 0.0, 0))
         # Top 2 projects of the day for the «Daily» table; zero-token projects are noise, empty day -> [].
         top = sorted(((sl, tk) for sl, tk in (byday.get(k) or {}).items() if tk > 0),
                      key=lambda x: (-x[1], x[0]))[:2]
-        daily.append({"d": k, "tok": int(t), "cost": round(c, 2),
+        daily.append({"d": k, "tok": int(t), "cost": round(c, 2), "unp": int(u),
                       "top": [{"name": nm(sl), "slug": sl, "tok": int(tk)} for sl, tk in top]})
     return daily, keys
 
@@ -260,13 +275,14 @@ def _wk_mix(P):
             # ★Per-model is emitted **only when two or more are mixed** (only opus is in use now; may need the split
             #   after updates). With a single kind it is one 100% row that just takes space.
             for m in d.get("modelBreakdowns") or []:
-                a = mdl.setdefault(m.get("modelName") or "?", [0, 0.0])
+                a = mdl.setdefault(m.get("modelName") or "?", [0, 0.0, 0])
                 a[0] += ((m.get("inputTokens") or 0) + (m.get("outputTokens") or 0)
                          + (m.get("cacheCreationTokens") or 0) + (m.get("cacheReadTokens") or 0))
                 a[1] += m.get("cost") or 0
+                a[2] += _wk_unp(m)
     mix["tot"] = sum(mix[k] for k in ("in", "out", "cc", "cr"))
     mix["ratio"] = round(mix["cr"] / mix["cc"], 1) if mix["cc"] else 0
-    models = sorted(({"name": k, "tok": v[0], "cost": round(v[1], 2)}
+    models = sorted(({"name": k, "tok": v[0], "cost": round(v[1], 2), "unp": v[2]}
                      for k, v in mdl.items()), key=lambda x: -x["tok"])
     return mix, models
 
@@ -294,7 +310,7 @@ def _wkuse_fetch(days=None, acct=""):
     with _wkuse_lock:
         slot.update({"at": time.time(), "rows": rows, "daily": daily, "trend": trend,
                      "mix": mix, "models": models,
-                     "cost": round(sum(x["cost"] for x in rows), 2),
+                     "cost": round(sum(x["cost"] for x in rows), 2), "unp": sum(x["unp"] for x in rows),
                      "total": sum(x["tok"] for x in rows), "days": nd, "err": ""})
 
 

@@ -42,7 +42,8 @@ class Log(Tmp):
         return [(x["src"], x["key"], x["file"]) for x in v[s]]
 
     def test_round_trip_and_empty(self):
-        self.assertEqual(SC.log_view(self.k), {"at_scan": None, "at_review": None, "open": [], "resolved": [], "fp": []})
+        self.assertEqual(SC.log_view(self.k), {"at_scan": None, "at_review": None, "open": [], "resolved": [], "fp": [],
+                                                "n": {"open": 0, "resolved": 0, "fp": 0, "ai": 0}})
         self.add(scan(10, C1, ["gitleaks"], [{"tool": "gitleaks", "file": "a.py", "rule": "aws-token"}]))
         v = SC.log_view(self.k)
         self.assertEqual(v["at_scan"], 10)
@@ -110,6 +111,13 @@ class Log(Tmp):
         self.add(rev(20, C2, [{"file": "b.py", "key": "k5"}]))
         v = SC.log_view(self.k)
         self.assertEqual([x["key"] for x in v["open"]], ["k1", "k5"])
+
+    def test_counts_are_not_the_list_cap(self):   # S3: 275 resolved read as «resolved 200»
+        its = [{"tool": "bandit", "file": "f%03d.py" % i, "rule": "B101"} for i in range(275)]
+        self.add(scan(1, C1, ["bandit"], its[:150]), scan(2, C1, ["semgrep"], []), scan(3, C1, ["bandit"], its[150:]),
+                 scan(4, C2, ["bandit"], []), rev(5, C2, [{"file": "r.py", "key": "k"}]))
+        v = SC.log_view(self.k)
+        self.assertEqual((v["n"], len(v["resolved"])), ({"open": 1, "resolved": 275, "fp": 0, "ai": 1}, SC.LOG_ITEMS_MAX))
 
     def test_reads_only_newest_lines(self):
         self.add(rev(1, C1, [{"file": "old.py", "key": "k"}]))
@@ -253,6 +261,16 @@ class Ui(unittest.TestCase):
         self.assertIn("model-generated, unverified", en)
         self.assertTrue(never.startswith("<div class=archckst>점검한 적 없음"))
         self.assertNotIn("<ol", never)
+
+    def test_totals_use_n_or_say_at_least(self):   # S3: list length only without `n`, and «≥» when it is the cap
+        row = {"sev": "low", "file": "b.py", "line": 1, "key": "bandit:B1", "ai": False, "at": 1, "commit": C2}
+        L = {"at_scan": 1, "open": [row], "resolved": [row] * 200, "fp": []}
+        a, b, c = run_js("const L = %s; console.log(JSON.stringify([archChkLogHtml(Object.assign({n: {open: 1, resolved: 275, fp: 0, ai: 0}}, L)),"
+                         " archChkLogHtml(L), archChkLogHtml(Object.assign({n: {resolved: 'x'}}, L))]));" % json.dumps(L), lang="en")
+        self.assertIn("Open 1 · resolved 275 · false positives 0", a)
+        self.assertIn("Totals count the findings in the log", a)
+        for h in (b, c):
+            self.assertIn("Open 1 · resolved ≥200 · false positives 0", h)
 
 
 if __name__ == "__main__":
