@@ -181,11 +181,17 @@ class CrossTab(unittest.TestCase):
           const r = [];
           attnPrefSync(['mbTone']); r.push(BUILT.length);
           M.mbAttnLow = '1'; attnPrefSync(['mbTone', 'mbAttnAck']); r.push(BUILT.length, attnLow);
-          document.activeElement = {matches: s => s === '.atrpi'}; M.mbAttnLow = '';
-          attnPrefSync(['mbAttnLow']); r.push(BUILT.length, attnLow);
+          document.activeElement = {matches: s => s === '.atrpi'};
+          attnPrefSync(['mbAttnSnooze']); r.push(BUILT.length);
           console.log(JSON.stringify(r));
         """)
-        self.assertEqual(out, [0, 1, True, 1, False])   # reply box focused: state updated, no repaint
+        self.assertEqual(out, [0, 1, False, 1])   # an old saved fold is ignored · reply box focused: no repaint
+
+    def test_low_fold_is_never_saved(self):
+        with open(os.path.join(ROOT, "web", "js", "17-attention.js"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("let attnLow = false;", src)
+        self.assertNotIn("mbAttnLow", src)
 
 
 class EmptySid(unittest.TestCase):

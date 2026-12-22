@@ -239,6 +239,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Only done: bgdone/gone and other below-threshold rows still ack nothing on click.
 - ⚠`88d-term.js` stops terminal-button clicks in a document capture listener, so `#attn` onclick never sees them; `17-attention.js` registers its own capture listener first (load order) to ack done there.
 
+## «N low-priority» stayed unfolded for good (`17-attention.js` `attnLow`)
+
+- Cause: the fold was a saved pref, and a rail-pill jump to a folded row saved it too, so «Nothing in Attention» sat above a full list on every load.
+- ⇒ The fold lives in memory only: every load starts folded; the toggle and a jump open it for this page. `tests/test_attention_ack_js.py` `test_low_fold_is_never_saved`.
+- ⚠Never save it again: rows under the threshold need nothing from the person.
+
 ## Rail dot red outside the red count (`42-activity.js` actPillTone)
 - Cause: the pill dot took the score tier (`attnTone`) while the red number counts needs-reply only (`resp`); a conflict row ★scoring ≥90 counted as FYI drew a second red dot next to a red «1».
 - ⇒ `actPillTone(score, resp)`: needs-reply = `err`, anything else capped at `warn`; a blocked/ask/abort flag with no row is red like its count (`tests/test_rail_attn_acked_js.py` `test_red_dots_equal_red_count`).

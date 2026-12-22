@@ -61,7 +61,7 @@ class RailAttentionGo(unittest.TestCase):
 
     def test_low_priority_expands_low(self):
         o = run({"shown": ["a"], "low": ["s1"]})
-        self.assertEqual((o["low"], o["more"], o["pref"], o["scroll"]), (True, False, ["mbAttnLow=1"], [["s1", "nearest"]]))
+        self.assertEqual((o["low"], o["more"], o["pref"], o["scroll"]), (True, False, [], [["s1", "nearest"]]))
 
     def test_absent_falls_back_to_cpgo(self):
         o = run({"shown": ["a"], "low": []})

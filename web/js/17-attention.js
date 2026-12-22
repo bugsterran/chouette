@@ -113,7 +113,7 @@ async function attnAskSend(redraw){
   }catch(e){ a.busy = false; note(T('Could not send') + ': ' + e.message); }
   redraw();
 }
-let attnLow = (() => { try{ return UIS.getItem('mbAttnLow') === '1'; }catch(e){ return false; } })();   // «N low-priority» expanded
+let attnLow = false;   // «N low-priority» expanded. ⚠Never saved: these rows need nothing from the person, so every load starts folded
 const ATTN_MAX = 5, ATTN_SNZ_MS = 30 * 60 * 1000;
 // sig k -> alert-policy kind (15-alarms.js APOL). Kinds not listed have no policy and always count.
 // ⚠'fail' merges the four failure cards server-side, so it follows the loudest of them.
@@ -442,18 +442,17 @@ function buildAttn(){
   if(rp){ rp.value = attnRp.draft; rp.disabled = attnRp.busy;
     if(rpFoc || !rpOld){ rp.focus({preventScroll: true}); const p = rpPos >= 0 ? rpPos : rp.value.length; rp.setSelectionRange(p, p); } }
 }
-// Unfold «+N more» / «N low-priority» for a jump to a folded row (rail pill); same pref write as the «low» toggle. -> true if redrawn.
+// Unfold «+N more» / «N low-priority» for a jump to a folded row (rail pill). -> true if redrawn.
 function attnUnfold(more, low){
   let ch = false;
   if(more && !attnMore){ attnMore = true; ch = true; }
-  if(low && !attnLow){ attnLow = true; try{ UIS.setItem('mbAttnLow', '1'); }catch(e){ softErr('attnUnfold', e); } ch = true; }
+  if(low && !attnLow){ attnLow = true; ch = true; }
   if(ch) buildAttn();
   return ch;
 }
 // Another tab changed attention prefs (UIS pull): repaint from the store. ⚠Not while the reply box has focus (next poll repaints); never scrolls.
 function attnPrefSync(ks){
   if(!(ks || []).some(k => String(k).indexOf('mbAttn') === 0)) return;
-  attnLow = UIS.getItem('mbAttnLow') === '1';
   const a = document.activeElement;
   if(a && a.matches && a.matches('.atrpi')) return;
   buildAlarm();
@@ -473,7 +472,7 @@ function attnTitle(){ if(!ISPOP && !ISWP && !ISBP) document.title = titleOf(attn
     const redraw = () => { attnHtml = ''; buildAttn(); buildTodo(); attnTitle(); };
     if(act === 'more'){ attnMore = !attnMore; return redraw(); }
     if(act === 'wake'){ for(const k of Object.keys(attnSnzLoad())) attnSnzSave(k, null); return redraw(); }
-    if(act === 'low'){ attnLow = !attnLow; try{ UIS.setItem('mbAttnLow', attnLow ? '1' : ''); }catch(err){} return redraw(); }
+    if(act === 'low'){ attnLow = !attnLow; return redraw(); }
     if(!row) return;
     e.stopPropagation();
     if(!act && e.target.closest('.atcp, .atrp')) return;   // clicks in the manual-copy box or reply box never jump/dismiss
