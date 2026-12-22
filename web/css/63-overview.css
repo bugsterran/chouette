@@ -155,6 +155,10 @@ html[data-ui=next][data-ui] .ovw .ovc-need .tmgo:hover{background:var(--nx-err,#
 .ovtkl{display:flex;flex-direction:column;gap:2px;margin:2px 0 0;padding:0;list-style:none}
 .ovtkl li{display:flex;align-items:center;gap:6px;min-width:0}
 .ovtkl li>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.ovrpp{display:flex;flex-direction:column;gap:5px;margin:3px 0 0;padding:0;list-style:none}
+.ovrpp b{font-weight:600}
+.ovrpp small{display:block;overflow-wrap:anywhere;color:var(--nx-t2,#a8b3c4)}
+.ovrpm:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:0}
 .ovtkl small{flex:none;color:var(--nx-t3,#8b95a5)}
 .ovw .ovs3 .spl{max-width:none;padding:0;border:0;background:none;font-size:11px;color:var(--nx-t3,#8b95a5)}   /* sessPlChip unboxed, as in the 48j list */
 /* Now line + subagent rows: copies of the 43c/43 rules, which are scoped to the Pipelines list (.plw .plnl) */

@@ -30,11 +30,15 @@ def rs(n, repos=(), wrepos=None, **kw):
 
 
 def chips(c):
-    return re.findall(r'<button type=button class="ovrp ovrp-(\w)" data-ovdiff="([^"]*)" title="([^"]*)" aria-label="([^"]*)">(.*?)</button>', c, re.S)
+    return re.findall(r'<button type=button class="ovrp ovrp-(\w)" data-ovdiff="([^"]*)" title="([^"]*)" aria-label="([^"]*)"(?: data-ovtk="[^"]*")?>(.*?)</button>', c, re.S)
 
 
 def labels(c):
     return [text(b[4]).replace("✎", "") for b in chips(c)]
+
+
+def badge(c):
+    return re.search(r"<span class=ovrn [^>]*>[^<]*</span>", c).group(0)
 
 
 def head(c):
@@ -47,8 +51,8 @@ class OverviewRepos(unittest.TestCase):
         x = rs(1, cwd="/w/app", repos=["/w/app", "/w/m-wt1", "/w/m-wt2", "/w/lib", "/w/docs"], wrepos=["/w/app", "/w/lib"])
         h = cards([x, rs(2, repos=["/w/p02"], wrepos=["/w/p02"])], MAP)
         hd = head(card(h, "s01"))
-        self.assertIn("<span class=ovrn>+3</span>", hd)                     # two worktrees of /w/m count once
-        self.assertRegex(hd, r'</b><span class=ovrn>\+3</span><span class="ovst stat-w is-')   # after the name, before the state word
+        self.assertIn(">+3</span>", badge(hd))                     # two worktrees of /w/m count once
+        self.assertRegex(hd, r'</b><span class=ovrn title="" data-ovtk="R\+sid:s01">\+3</span><span class="ovst stat-w is-')   # after the name, before the state word
         self.assertRegex(hd, r'aria-label="p01 · 3 other repos · ')
         self.assertNotIn("ovrn", card(h, "s02"))
         self.assertNotIn("ovrps", card(h, "s02"))
@@ -62,7 +66,7 @@ class OverviewRepos(unittest.TestCase):
         self.assertEqual([(b[0], b[1]) for b in cs], [("w", "/w/zeta")])      # read-only repos are review, not work
         self.assertIn("✎", cs[0][4])
         self.assertEqual(cs[0][3], "zeta · Wrote files here")
-        self.assertIn("<span class=ovrn>+1</span>", head(c))
+        self.assertIn(">+1</span>", badge(head(c)))
         self.assertRegex(c, r"</span><span class=ovrps role=group aria-label=\"Repos\"><span class=ovrpl>Repos</span><button")
 
     def test_r2_read_only_or_unknown_kind_no_line(self):
@@ -81,7 +85,7 @@ class OverviewRepos(unittest.TestCase):
         x = sess(1, cwd="/w/app", repos=["/w/app", "/w/a", "/w/b"], wrepos=["/w/a", "/w/b"], crepos=[["/w/a", "w"]])
         c = card(cards([x]), "s01")
         self.assertEqual([(b[0], b[1]) for b in chips(c)], [("w", "/w/a")])   # /w/b is only in repos/wrepos
-        self.assertIn("<span class=ovrn>+1</span>", c)
+        self.assertIn(">+1</span>", badge(c))
 
     def test_r2_worktrees_collapse_only_with_repoMain(self):
         x = rs(1, cwd="/w/app", repos=["/w/app", "/w/m-wt2", "/w/m-wt1"])
@@ -89,7 +93,8 @@ class OverviewRepos(unittest.TestCase):
         cs = chips(c)
         self.assertEqual(labels(c), ["m (worktree 2)"])
         self.assertEqual(cs[0][1], "/w/m-wt2")                              # the first member opens
-        self.assertEqual(cs[0][2], "/w/m-wt2\n/w/m-wt1")                    # every member in the tooltip
+        pop = run(H2 + MAP + "SESS = [" + js(x) + "]; console.log(JSON.stringify(ovRepoPopOf('R=sid:s01|/w/m')));")
+        self.assertEqual(re.findall(r"<small>(.*?)</small>", pop), ["/w/m-wt2", "/w/m-wt1"])   # every member in the popover
         c2 = card(cards([x]), "s01")
         self.assertEqual(labels(c2), ["m-wt1", "m-wt2"])   # by label: stable across polls
         self.assertIn("+2</span>", c2)
@@ -99,7 +104,7 @@ class OverviewRepos(unittest.TestCase):
                repos=["/w/m-wt1", "/w/m", "/w/m-wt2", "/w/lib"], wrepos=["/w/m-wt1", "/w/lib"])
         c = card(cards([x], MAP), "s01")
         self.assertEqual(labels(c), ["lib"])
-        self.assertIn("<span class=ovrn>+1</span>", c)
+        self.assertIn(">+1</span>", badge(c))
         y = rs(2, cwd="/w/app", repos=["/w/app/", "/w/app"], wrepos=["/w/app"])     # trailing slash is the same repo
         self.assertNotIn("ovrps", card(cards([y]), "s02"))
         z = rs(3, cwd="/w/m-wt1", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"}, repos=["/w/m-wt1", "/w/m"], wrepos=[])
@@ -110,10 +115,10 @@ class OverviewRepos(unittest.TestCase):
         x = rs(1, cwd="/Users/a/scratch", wt={"name": "x", "root": W, "main": "/r/M"}, repos=[W, "/r/O"], wrepos=[W])
         c = card(cards([x], "var REPO_MAIN = " + js({W: "/r/M"}) + ";"), "s01")
         self.assertEqual(labels(c), ["M (worktree 1)", "O"])                # wt came from repos[0], not from cwd: still listed
-        self.assertIn("<span class=ovrn>+2</span>", c)
+        self.assertIn(">+2</span>", badge(c))
         c2 = card(cards([x]), "s01")
         self.assertEqual(labels(c2), ["M", "O"])                            # named like a card for that root: worktree path trimmed
-        self.assertIn("<span class=ovrn>+2</span>", c2)                     # same count with and without repoMain
+        self.assertIn(">+2</span>", badge(c2))                     # same count with and without repoMain
 
     def test_r2_chip_named_like_card_title(self):
         x = rs(1, cwd="/w/app", repos=["/w/app", "/w/proj2/admin", "/w/k/api-wt"], wrepos=["/w/proj2/admin"])
@@ -137,10 +142,30 @@ class OverviewRepos(unittest.TestCase):
         rr = ["/w/r%d" % i for i in range(1, 7)]
         c = card(cards([rs(1, cwd="/w/app", repos=["/w/app"] + rr, wrepos=[])]), "s01")
         self.assertEqual(labels(c), ["r1", "r2", "r3", "r4"])
-        self.assertIn("<span class=ovrn>+6</span>", c)                      # counted before the cap
-        m = re.search(r'<span class=ovrpm title="([^"]*)">([^<]*)</span>', c)
-        self.assertEqual(m.group(2), "+2 more")
-        self.assertEqual(m.group(1).split("\n"), ["/w/r5", "/w/r6"])
+        self.assertIn(">+6</span>", badge(c))                      # counted before the cap
+        m = re.search(r'<span class=ovrpm tabindex=0 role=img data-ovtk="R-sid:s01" aria-label="([^"]*)">([^<]*)</span>', c)
+        self.assertEqual(m.groups(), ("+2 more: r5, r6", "+2 more"))
+
+    def test_hover_lists_repos(self):
+        """+N badge = every repo, «+N more» = only those without a chip; also on an ended card; gone card = nothing."""
+        rr = ["/w/r%d" % i for i in range(1, 7)]
+        rows = [rs(1, cwd="/w/app", repos=["/w/app"] + rr), rs(2, cwd="/w/z", state="done", repos=["/w/<b>"]), rs(3, cwd="/w/q", repos=["/w/q"])]
+        got = run(H2 + heads({"/w/r6": "dev"}) + "SESS = " + js(rows) + "; console.log(JSON.stringify(['R+sid:s01', 'R-sid:s01', 'R+sid:s02', 'R+sid:s03', 'R+sid:s9'].map(ovRepoPopOf)));")
+        self.assertEqual(re.findall(r"<li><b>(.*?)</b>", got[0]), ["r1", "r2", "r3", "r4", "r5", "r6"])
+        self.assertEqual(re.findall(r"<li><b>(.*?)</b>", got[1]), ["r5", "r6"])
+        self.assertIn("<small>/w/r6 ⎇ dev</small>", got[1])
+        self.assertIn("<li><b>&lt;b>", got[2])
+        self.assertNotIn("<b><b>", got[2])
+        self.assertEqual(got[3:], ["", ""])
+
+    def test_hover_list_capped(self):
+        wt = {"/w/k-%d" % i: "/w/k" for i in range(5)}
+        x = rs(1, cwd="/w/app", repos=["/w/r%02d" % i for i in range(20)] + sorted(wt))
+        h = run(H2 + "var REPO_MAIN = " + js(wt) + "; SESS = [" + js(x) + "]; console.log(JSON.stringify(ovRepoPopOf('R+sid:s01')));")
+        self.assertIn("Repos 21<", h)
+        self.assertEqual(h.count("<li>"), 12)
+        self.assertTrue(h.endswith("<small>+9 more</small>"))
+        self.assertIn("<small>+2 more</small></li>", h)
 
     def test_r3_r5_chip_click_opens_changes_layer_not_worklog(self):
         x = js([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/lib"])])
@@ -177,13 +202,19 @@ class OverviewRepos(unittest.TestCase):
         c = card(cards([x], MAP + heads({"/w/m-wt2": "feat/b", "/w/m-wt1": "feat/a"})), "s01")
         self.assertEqual(labels(c), ["m (worktree 2)⎇ feat/b+1"])
         cls, _, title, aria, _ = chips(c)[0]
-        self.assertEqual(title.split("\n"), ["/w/m-wt2 ⎇ feat/b", "/w/m-wt1 ⎇ feat/a", "/w/m"])   # unknown = path alone
+        self.assertEqual(title, "")                                         # the popover lists the worktrees instead
+        pop = run(H2 + MAP + heads({"/w/m-wt2": "feat/b", "/w/m-wt1": "feat/a"}) + "SESS = [" + js(x) + "];"
+                  " console.log(JSON.stringify([ovRepoPopOf('R=sid:s01|/w/m'), ovRepoPopOf('R=sid:s01|/w/none'), ovRepoPopOf('R=sid:s9|/w/m')]));")
+        self.assertIn('data-ovtk="R=sid:s01|/w/m"', c)
+        self.assertEqual(re.findall(r"<li><b>(.*?)</b><small>(.*?)</small></li>", pop[0]),
+                         [("⎇ feat/b", "/w/m-wt2"), ("⎇ feat/a", "/w/m-wt1"), ("m", "/w/m")])   # unknown branch = folder name
+        self.assertEqual(pop[1:], ["", ""])
         self.assertEqual(aria, "m (worktree 2) · feat/b, feat/a · Wrote files here")
         c2 = card(cards([x], MAP + heads({"/w/m-wt2": "dev", "/w/m-wt1": "dev"})), "s01")
         self.assertEqual(labels(c2), ["m (worktree 2)⎇ dev"])
         rr = ["/w/r%d" % i for i in range(1, 7)]
         c3 = card(cards([rs(1, cwd="/w/app", repos=rr)], heads({"/w/r5": "dev"})), "s01")
-        self.assertIn('<span class=ovrpm title="/w/r5 ⎇ dev\n/w/r6">', c3)
+        self.assertIn('data-ovtk="R-sid:s01" aria-label="+2 more: r5, r6"', c3)   # branches: test_hover_lists_repos
 
     def test_poll_branch_switch_keeps_order(self):
         x = js([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs"])])

@@ -120,7 +120,7 @@ function ovSessCard(x){
   const kc = end ? ' ovc-end ovc-dim' : unk ? ' ovc-unk ovc-dim' : ' ovc-' + k + (act ? ' ovc-act' : '');
   return '<div class="ovc' + (ac ? ' ' + ac : '') + kc + (on ? ' ovsel' : '') + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
     + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
-    + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac') + (typeof sessOnceChip === 'function' ? sessOnceChip(x, 'ovonce') : '')
+    + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn title="" data-ovtk="' + esc('R+' + ovKey(x)) + '">+' + rg.length + '</span>' : '') + acctChip(x, 'ovac') + (typeof sessOnceChip === 'function' ? sessOnceChip(x, 'ovonce') : '')
     + '<span class="ovst stat-w is-' + k + '">' + esc(st) + '</span>'
     + (ftx ? '<span class=ovfn title="' + esc(T('Files this session edited in the last 7 days')) + '">' + esc(ftx) + '</span>' : '')
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
@@ -128,7 +128,7 @@ function ovSessCard(x){
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
     + (br && cwd ? '<button type=button class=ovdf data-ovchg' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // the only card control that opens the «Changes» layer
     + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid or once ended); red on needs-you cards (63)
-    + ovRepoLine(rg)
+    + ovRepoLine(rg, ovKey(x))
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
     + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
 }
@@ -190,20 +190,46 @@ function ovRepoHead(p){
   return Object.prototype.hasOwnProperty.call(H, p) && typeof H[p] === 'string' ? H[p] : '';
 }
 // R2/R3 «Repos» line: one button per group (data-ovdiff -> ovClick -> 49d «Changes» layer on the card's session, that repo first), cap + «+N more».
-function ovRepoLine(gs){
+function ovRepoPathTxt(p){ const h = ovRepoHead(p); return h ? p + ' ⎇ ' + h : p; }
+function ovRepoLine(gs, k){
   if(!gs.length) return '';
   const top = gs.slice(0, OV_REPO_MAX), rest = gs.slice(OV_REPO_MAX), why = {w: T('Wrote files here'), t: T('Touched, no writes')};
-  const lines = g => g.paths.map(p => { const h = ovRepoHead(p); return h ? p + ' ⎇ ' + h : p; }).join('\n');
+  const more = TV({msg: '+{n} more', vars: {n: rest.length}});
   // ⚠The branch stays out of g.lab: chips sort by it, and a branch switch would move a focused chip.
   const chip = g => {
     const br = Array.from(new Set(g.paths.map(ovRepoHead).filter(Boolean)));
-    return '<button type=button class="ovrp ovrp-' + g.cls + '" data-ovdiff="' + esc(g.paths[0]) + '" title="' + esc(lines(g))
-      + '" aria-label="' + esc(g.lab + (br.length ? ' · ' + br.join(', ') : '') + (why[g.cls] ? ' · ' + why[g.cls] : '')) + '">'
+    return '<button type=button class="ovrp ovrp-' + g.cls + '" data-ovdiff="' + esc(g.paths[0]) + '" title="' + esc(g.paths.length > 1 ? '' : ovRepoPathTxt(g.paths[0]))
+      + '" aria-label="' + esc(g.lab + (br.length ? ' · ' + br.join(', ') : '') + (why[g.cls] ? ' · ' + why[g.cls] : '')) + '"'
+      + (g.paths.length > 1 ? ' data-ovtk="' + esc(ovRepoTk(k, g)) + '"' : '') + '>'   // several worktrees: the popover lists each branch
       + (g.cls === 'w' ? '<span class=ovrpw aria-hidden=true>✎</span>' : '') + '<span class=ovrpn>' + esc(g.lab) + '</span>'
       + (br.length ? '<span class=ovrpb>' + esc('⎇ ' + br[0]) + '</span>' : '') + (br.length > 1 ? '<span class=ovrpx>+' + (br.length - 1) + '</span>' : '') + '</button>';
   };
   return '<span class=ovrps role=group aria-label="' + esc(T('Repos')) + '"><span class=ovrpl>' + esc(T('Repos')) + '</span>' + top.map(chip).join('')
-    + (rest.length ? '<span class=ovrpm title="' + esc(rest.map(lines).join('\n')) + '">' + esc(TV({msg: '+{n} more', vars: {n: rest.length}})) + '</span>' : '') + '</span>';
+    + (rest.length ? '<span class=ovrpm tabindex=0 role=img data-ovtk="' + esc('R-' + k) + '" aria-label="' + esc(more + ': ' + rest.map(g => g.lab).join(', ')) + '">' + esc(more) + '</span>' : '') + '</span>';
+}
+// Popover of the +N badge (key «R+», every listed repo), of a chip with several worktrees (key «R=») and of «+N more» (key «R-», only the ones without a chip): name, then each path with its branch.
+// ⚠.ovrn keeps title="": it sits in .ovsh, whose own tooltip would open over the popover.
+const OV_RPP_MAX = 12, OV_RPP_PATHS = 3;   // the popover cannot scroll (pointer-events:none)
+function ovRepoPopHtml(gs){
+  const more = n => n > 0 ? '<small>' + esc(TV({msg: '+{n} more', vars: {n}})) + '</small>' : '';
+  return '<div class=tlhch>' + esc(T('Repos')) + ' ' + gs.length + '</div><ul class=ovrpp>' + gs.slice(0, OV_RPP_MAX).map(g => '<li><b>' + esc(g.lab) + '</b>'
+    + g.paths.slice(0, OV_RPP_PATHS).map(p => '<small>' + esc(ovRepoPathTxt(p)) + '</small>').join('') + more(g.paths.length - OV_RPP_PATHS) + '</li>').join('')
+    + '</ul>' + more(gs.length - OV_RPP_MAX);
+}
+function ovRepoTk(k, g){ return 'R=' + k + '|' + g.key; }
+// Chip of several worktrees: one row per folder, its branch first (no branch known = the folder name).
+function ovRepoWtPop(g){
+  const l = g.paths.slice(0, OV_RPP_MAX), n = g.paths.length - l.length;
+  return '<div class=tlhch>' + esc(g.lab) + '</div><ul class=ovrpp>' + l.map(p => { const h = ovRepoHead(p); return '<li><b>' + esc(h ? '⎇ ' + h : p.split('/').pop()) + '</b><small>' + esc(p) + '</small></li>'; }).join('')
+    + '</ul>' + (n > 0 ? '<small>' + esc(TV({msg: '+{n} more', vars: {n}})) + '</small>' : '');
+}
+function ovRepoPopOf(k){
+  if(k[1] === '='){
+    for(const x of SESS){ const p = ovKey(x); if(k.startsWith('R=' + p + '|')){ const g = ovRepoGroups(x).find(q => ovRepoTk(p, q) === k); if(g) return ovRepoWtPop(g); } }
+    return '';
+  }
+  const x = SESS.find(q => ovKey(q) === k.slice(2)), gs = x ? ovRepoGroups(x) : [], l = k[1] === '-' ? gs.slice(OV_REPO_MAX) : gs;   // ended cards too
+  return l.length ? ovRepoPopHtml(l) : '';
 }
 // R9 details: wrapping chips for row fields the Sessions list already formats, one stable class each (ovd-<field>) so a field drops in one line.
 // ⚠Unknown/empty is omitted, never «0» or «—». Rule 1: counts, labels and ids only; To-do items are the stored one-line request labels.
@@ -366,6 +392,7 @@ function ovClick(e){
     return;
   }
   if(t.hasAttribute('data-ovdiff')){   // the chip's card gives the session
+    ovTkDismiss();   // ⚠a press focuses the chip, which would open its popover over the «Changes» layer
     const c = t.closest('.ovc'), h = c && c.querySelector('.ovsh'), sid = h && h.dataset.ovsid;
     if(ovUsesLayer(sid)) ovcpSelect(sid, true, t, t.dataset.ovdiff); else if(t.dataset.ovdiff) loadDiff(t.dataset.ovdiff);
     return;
@@ -379,21 +406,22 @@ function ovClick(e){
   }
   sessOpenRow(t.dataset.ovcwd, t.dataset.ovsid);   // card head or body: the work-log popup
 }
-// R7 popover: one fixed element on <body> (08 hcShow, .tlhc look), so the scrolling card cannot clip it and morphHtml never rebuilds it.
+// R7 popover (stage track and repo counts, data-ovtk = its key): one fixed element on <body> (08 hcShow, .tlhc look), so the scrolling card cannot clip it and morphHtml never rebuilds it.
 // Opens OV_TK_DELAY ms after hover or keyboard focus on a track; closes on leave, blur, Escape, or a scroll that moves the track.
 // ⚠OV.tk keeps the key after Escape: mouseover from each dot <i> must not reopen it until the pointer leaves the track.
 function ovTkFind(k){
   if(!k || typeof document !== 'object' || !document || typeof document.querySelectorAll !== 'function') return null;
-  return Array.from(document.querySelectorAll('.ovw .ovtk')).find(q => q.getAttribute('data-ovtk') === k) || null;
+  return Array.from(document.querySelectorAll('.ovw [data-ovtk]')).find(q => q.getAttribute('data-ovtk') === k) || null;
 }
 function ovTkPopHtml(r, st){
   return '<div class=tlhch>' + esc(r.name) + '</div><ol class=ovtkl>' + st.map(s => '<li><i class="ovtd ovtd-' + s.s + '"></i><span>' + esc(plgShow(s.t)) + '</span><small>'
     + esc(T(OV_TK_ST[s.s])) + '</small></li>').join('') + '</ol>' + (st.unk ? '<div class=tlhcf>' + esc(T('Stage list not loaded')) + '</div>' : '');
 }
 function ovTkShow(k){
-  const t = ovTkFind(k), x = t ? ovLive(SESS).find(q => ovKey(q) === k) : null, r = x ? ovOpenRun(x) : null;
-  if(!r){ ovTkHide(true); return; }   // run or card gone since hover: ended stays ended
-  const c = hcShow('ovtkp', ovTkPopHtml(r, ovRunStages(x, r)), 'tlhc ovtkp');
+  const t = ovTkFind(k), rp = /^R[+=-]/.test(k), x = t && !rp ? ovLive(SESS).find(q => ovKey(q) === k) : null, r = x ? ovOpenRun(x) : null;
+  const h = rp ? (t ? ovRepoPopOf(k) : '') : r ? ovTkPopHtml(r, ovRunStages(x, r)) : '';
+  if(!h){ ovTkHide(true); return; }   // run, repo list or card gone since hover: ended stays ended
+  const c = hcShow('ovtkp', h, 'tlhc ovtkp');
   if(OV.tk) OV.tk.open = true;
   ovTkPlace(c, t);
 }
@@ -412,7 +440,7 @@ function ovTkHide(clear){
   if(clear) OV.tk = null;
   else if(OV.tk){ OV.tk.tm = 0; OV.tk.open = false; }
 }
-function ovTkOn(e){ return e && e.target && e.target.closest ? e.target.closest('.ovw .ovtk') : null; }
+function ovTkOn(e){ return e && e.target && e.target.closest ? e.target.closest('.ovw [data-ovtk]') : null; }
 // mouseover + focusin. Hover elsewhere closes a hover-opened popover only; focus elsewhere closes any.
 function ovTkOver(e){
   const t = ovTkOn(e), by = e && e.type === 'focusin' ? 'focus' : 'hover';
@@ -425,7 +453,10 @@ function ovTkOver(e){
 }
 function ovTkOut(e){ if(OV.tk && ovTkOn(e)) ovTkHide(true); }
 function ovTkKey(e){
-  if(!e || e.key !== 'Escape' || !OV.tk) return;
+  if(e && e.key === 'Escape') ovTkDismiss();
+}
+function ovTkDismiss(){
+  if(!OV.tk) return;
   const k = OV.tk.k, by = OV.tk.by;
   ovTkHide(true);
   OV.tk = { k, by, open: false, tm: 0 };
