@@ -1,6 +1,6 @@
 """Feature `approve`: answer a pending Claude Code permission prompt from the work-log popup (docs/dev/FEATURES.md).
 
-The plugin hook `hooks/perm_approve.py` (the session's own PermissionRequest hook) writes `REQ_DIR/<nonce>.json`
+The hook `hooks/perm_approve.py` (the session's own PermissionRequest hook, from the plugin or `setup-claude`) writes `REQ_DIR/<nonce>.json`
 while it waits; this module lists those requests for the popup (GET /api/approve/pending), records a passkey-signed
 decision as `DEC_DIR/<nonce>.json` (POST /api/approve/decide) and registers the one passkey (armed from, and removed by, the `chouette approve` terminal command).
 The hook, not this server, checks the signature and prints allow/deny — the server only refuses what can never pass.
@@ -9,6 +9,7 @@ The hook, not this server, checks the signature and prints allow/deny — the se
 ⚠The hook keeps its own copies of the paths and limits below (hooks/ is not importable); tests/test_approve_pin.py pins them.
 """
 import base64
+import functools
 import hashlib
 import hmac
 import json
@@ -18,7 +19,8 @@ import stat
 import sys
 import time
 
-from chouette import config
+from chouette import claude_roots, config
+from chouette.sessions_health import plugin_on
 from chouette.work import _SID_SAFE
 
 APPROVE_DIR = os.path.join(config.DATA_DIR, "approve")
@@ -39,6 +41,8 @@ BODY_MAX = 8192                   # POST body cap; also the dec file cap the hoo
 ITEMS_MAX = 8                     # per sid, oldest live first
 REQ_READ_MAX = 6 * INPUT_MAX + 4096   # ⚠JSON escaping of the input string can grow it up to 6x (\u00XX)
 PK_READ_MAX = 4096
+SETTINGS_READ_MAX = 1 << 20       # an account's settings.json; larger reads as unknown
+HOOK_CMD_RE = re.compile(r"""(?:^|[\s"'/\\])perm_approve\.py(?=$|[\s"';&|)])""")   # the script as a whole token, not perm_approve.py.bak
 CRED_MAX = 1024                   # b64url chars of the credential id
 CDJ_MAX, AD_MAX, SIG_MAX = 4096, 1024, 200   # decoded byte caps
 SPKI_PREFIX = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
@@ -217,8 +221,86 @@ def _disarm():
     return True
 
 
+def _settings(d):
+    """Parsed `<d>/settings.json`; None when absent. Raises OSError/ValueError/RecursionError when it cannot be read or parsed.
+    A symlinked file is followed (dotfile managers link it). ⚠The caller drops the error text: it can quote the file."""
+    try:
+        fd = os.open(os.path.join(d, "settings.json"), os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+    except FileNotFoundError:
+        return None
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):   # ⚠before fdopen: it refuses a folder and would leave fd open
+            raise OSError("not a regular file")
+        with os.fdopen(fd, "rb", closefd=False) as f:
+            b = f.read(SETTINGS_READ_MAX + 1)
+    finally:
+        os.close(fd)
+    if len(b) > SETTINGS_READ_MAX:
+        raise ValueError("too large")
+    cfg = json.loads(b.decode("utf-8-sig"))
+    if not isinstance(cfg, dict):   # ⚠a file holding `null` must not read as absent
+        raise ValueError("not an object")
+    return cfg
+
+
+def _hook_state(cfg):
+    """on | missing | unknown for one parsed settings.json: does a PermissionRequest hook run perm_approve.py?"""
+    plug = plugin_on(cfg)
+    hooks = cfg.get("hooks", {})
+    groups = hooks.get("PermissionRequest", []) if isinstance(hooks, dict) else None
+    if not isinstance(groups, list) and not plug:
+        return "unknown"
+    if cfg.get("disableAllHooks") is True:   # neither the plugin's hook nor a pasted one runs
+        return "missing"
+    if plug:
+        return "on"
+    cmds = [h.get("command") for g in groups if isinstance(g, dict) and isinstance(g.get("hooks"), list)
+            for h in g["hooks"] if isinstance(h, dict) and h.get("type") == "command"]
+    return "on" if any(isinstance(c, str) and HOOK_CMD_RE.search(c) for c in cmds) else "missing"
+
+
+@functools.lru_cache(maxsize=1)
+def _hook_python():
+    """The interpreter `setup-claude` writes into hook commands; cached, since on macOS it starts a short probe process."""
+    import chouette_cli   # lazy: the launcher owns the hook-command rules and must not import this package
+    return chouette_cli.setup_python()
+
+
+def _hook_line():
+    """The PermissionRequest group `setup-claude` writes for perm_approve.py on this install, as one line of JSON; "" when it cannot be built.
+    ⚠Byte-identical command: `setup-claude --write` skips only an exact match, any other shape registers the hook twice."""
+    try:
+        import chouette_cli
+        groups = chouette_cli.setup_hooks(_hook_python(), config.ASSET_DIR)["hooks"]["PermissionRequest"]
+        g = next(g for g in groups if any(HOOK_CMD_RE.search(h["command"]) for h in g["hooks"]))
+        return json.dumps(g, ensure_ascii=False)
+    except Exception:
+        return ""
+
+
+def hook_status():
+    """{accounts: [{name, state}], line}: is the approval hook in each account's settings.json; `line` only when one is missing.
+    Read on every call, no memo: «Check again» must see an edit at once. Never raises.
+    ⚠Only the state and the account label leave here, never a value or an error text of that file (it may hold keys)."""
+    try:
+        accts = claude_roots.accounts()
+    except Exception:
+        return {"accounts": [], "line": ""}
+    out = []
+    for a in accts:
+        try:
+            cfg = _settings(a["dir"])
+            if cfg is None and not a["primary"] and not os.path.isdir(os.path.join(a["dir"], "projects")):
+                continue   # an extra account that was never used
+            st = "missing" if cfg is None else _hook_state(cfg)
+        except (OSError, ValueError, RecursionError):
+            st = "unknown"
+        out.append({"name": a["label"], "state": st})
+    return {"accounts": out, "line": _hook_line() if any(x["state"] == "missing" for x in out) else ""}
+
+
 def pending(sid):
-    """GET /api/approve/pending -> (code, body). Empty sid = passkey status only (Settings row)."""
+    """GET /api/approve/pending -> (code, body). Empty sid = passkey and hook status only (Settings rows)."""
     sid = sid or ""
     if sid and not _SID_SAFE.fullmatch(sid):
         return 400, {"ok": False, "err": "bad sid"}
@@ -231,6 +313,8 @@ def pending(sid):
     # cred = credential id for allowCredentials; ⚠never the key coordinates
     out = {"ok": True, "supported": True, "passkey": pk is not None,
            "origin": pk["origin"] if pk else None, "cred": pk["cred"] if pk else None, "items": []}
+    if not sid:
+        out["hook"] = hook_status()
     if pk and not sid:
         out["created"] = pk["created"] if isinstance(pk["created"], int) and not isinstance(pk["created"], bool) else None
     if not pk or not sid:

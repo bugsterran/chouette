@@ -4,6 +4,16 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **A broken `settings.json` would read as «hook not connected»** (`chouette/approve.py` `hook_status`, `_settings`).
+  - Cause: treating every read or parse failure (and a file holding `null`) as «no hook» tells the person to paste an entry that may already be there.
+  - ⇒ only an absent file or a parsed one without the hook is `missing`; every other failure is `unknown` (`tests/test_approve_hook.py` `test_R4_broken_is_unknown`).
+  - ⚠Never put a value or a parse error text from that file in a reply or a log: it can hold keys, and the error can quote them (`test_R4_reply_has_no_file_values`).
+
+- **A pasted approval hook ran twice after `setup-claude --write`** (`chouette/approve.py` `_hook_line`, `chouette_cli.py` `merge_hooks`).
+  - Cause: `merge_hooks` skips only an exact command match, so an entry of another shape (`sh pyrun.sh …`) gets a second one beside it.
+  - ⇒ the pasted line is `setup_hooks(setup_python())`'s own PermissionRequest group (`tests/test_approve_hook.py` `test_R2_line_matches_setup_claude`).
+  - ⚠Never build the command in `approve.py`; `chouette_cli.py` owns the interpreter and quoting. The plugin beside either still doubles it, and so does `setup-claude` run with another Python than the viewer's.
+
 - **A subagent passed the security-fix gate on an abandoned older run** (`hooks/plf_strict.py` `_fix_gate`).
   - Cause: the subagent branch skipped `IDLE_S` so a long stage is never cut off, but it also skipped any link to the request: an un-ended security-fix run from before the request licensed every subagent of that session.
   - ⇒ a subagent passes only when the run's `t1` (set on every tagged stage entry/dispatch) is at or after the request's `at` − `FIX_RUN_SLACK_S`; main keeps `IDLE_S` (`test_r3_subagent_long_stage_after_request_passes`).

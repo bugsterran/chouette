@@ -149,6 +149,10 @@ def demo_approve_pending(w, sid):
     """Demo `GET /api/approve/pending` (chouette/approve.py shape): one Bash item on the blocked «search» session, else none."""
     out = {"ok": True, "passkey": True, "supported": True, "created": w.a - 3 * 24 * 3600,
            "cred": "ZGVtby1wYXNza2V5", "demo": True, "items": []}
+    if not sid:
+        cmd = "/usr/bin/python3 /home/demo/.chouette/hooks/perm_approve.py"   # approve.hook_status() shape: one account connected, one not
+        group = {"hooks": [{"type": "command", "command": cmd, "timeout": 600}]}
+        out["hook"] = {"accounts": [{"name": "personal", "state": "on"}, {"name": "work", "state": "missing"}], "line": json.dumps(group)}
     s = w.by["search"]
     if sid != s["sid"]:
         return out

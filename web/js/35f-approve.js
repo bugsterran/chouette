@@ -250,11 +250,18 @@ if(ISWP){
   if(APV_PK) document.body.classList.add('pkwin');
   setInterval(() => { apvPoll().catch(e => softErr('apvPoll', e)); }, APV_POLL_MS);
 }
-// Settings › Features «Approvals» passkey row (90c mpfPane). State: null = not loaded · {ok, passkey, supported, created, demo} · {err, off}.
+// Settings › Features «Approvals» passkey and hook rows (90c mpfPane). State: null = not loaded · {ok, passkey, supported, created, demo, hook} · {err, off}.
 // ⚠No HTTP remove; register needs the one-time code `chouette approve arm` prints (server rule). The code lives only in the input
 //   and APVK_CODE until the register reply, and is sent only in that POST.
 const APV_CMD_ARM = 'chouette approve arm', APV_CMD_RESET = 'chouette approve reset';
 let APVK = null, APVK_LD = false, APVK_AT = 0, APVK_NOTE = null, APVK_CODE = '';
+let APVH_NOTE = null;   // {ok} after «Copy» in the hook row
+// Pending `hook` {accounts: [{name, state}], line} -> the same shape, or null = unknown (never read as «not connected»).
+function apvHookOf(h){
+  const ok = !!h && Array.isArray(h.accounts) && typeof h.line === 'string'
+    && h.accounts.every(a => !!a && typeof a.name === 'string' && ['on', 'missing', 'unknown'].includes(a.state));
+  return ok ? {accounts: h.accounts.map(a => ({name: a.name, state: a.state})), line: h.line} : null;
+}
 async function apvKeyLoad(force){
   if(APVK_LD || (APVK && !force) || (force && Date.now() - APVK_AT < 5000)) return;
   APVK_LD = true; APVK_AT = Date.now();
@@ -263,7 +270,7 @@ async function apvKeyLoad(force){
     // ⚠supported missing = unknown, never «unsupported»
     APVK = j && j.ok === true && typeof j.supported === 'boolean'
       ? {ok: true, passkey: j.passkey === true || (typeof j.passkey === 'string' && !!j.passkey), supported: j.supported,
-         created: typeof j.created === 'number' ? j.created : 0, demo: j.demo === true} : {err: true};
+         created: typeof j.created === 'number' ? j.created : 0, demo: j.demo === true, hook: apvHookOf(j.hook)} : {err: true};
   }catch(e){ APVK = {err: true, off: !!(e && e.status === 404)}; }
   finally{ APVK_LD = false; }
   try{ paintCfg(); }catch(e){ softErr('apvKeyPaint', e); }
@@ -293,7 +300,35 @@ function apvCfgRow(){
   if(APVK_NOTE) ctl += '<span class="mpnote' + (APVK_NOTE.err ? ' err' : '') + '">' + esc(APVK_NOTE.msg) + '</span>';
   return cfgSet(lab, desc, ctl, true);   // stacked: notes + commands under the description; inline they squeezed the label to one word per line
 }
-function apvKeyCheck(){ APVK_NOTE = null; APVK_AT = 0; return apvKeyLoad(true); }
+// Live Claude Code sessions whose latest permission mode rarely prompts, one per sid.
+function apvNoPromptN(sess){
+  return new Set((sess || []).filter(x => x && x.sid && (!x.plat || x.plat === 'cc') && SESS_NOPROMPT.includes(x.pmode)
+    && x.state && !['done', 'gone', 'unknown'].includes(x.state)).map(x => x.sid)).size;
+}
+// «Approval hook» row under the passkey row: per-account hook state, the entry to paste, the mode note. '' until the pending reply is known.
+function apvHookRow(){
+  if(!apvOn() || !APVK || !APVK.supported) return '';
+  const hk = APVK.hook, acc = hk ? hk.accounts : [], miss = acc.some(a => a.state === 'missing');
+  const note = s => '<span class=mpnote>' + esc(s) + '</span>';
+  const st = (k, lab) => { const ns = acc.filter(a => a.state === k).map(a => a.name); return ns.length ? note(lab + ': ' + ns.join(', ')) : ''; };
+  let ctl = acc.length ? st('on', T('Connected')) + st('missing', T('Hook not connected')) + st('unknown', T('Could not check')) : note(T('Could not check'));
+  if(miss && hk.line){
+    ctl += note(T('Add this as one more group in the hooks › PermissionRequest list of that account\'s settings.json, with a comma between groups. If there is no such list, add "PermissionRequest": [ ] and put it inside. It has no effect while "disableAllHooks" is true.'))
+      + apvCmdHtml(hk.line) + cfgOpt('mpf', 'apvcopy', T('Copy'), false);
+    if(APVH_NOTE) ctl += '<span class="mpnote' + (APVH_NOTE.ok ? '' : ' err') + '" role=status>' + esc(APVH_NOTE.ok ? T('Copied') : T('Copy failed')) + '</span>';
+  }
+  ctl += cfgOpt('mpf', 'apvchk', T('Check again'), false);
+  const n = apvNoPromptN(typeof SESS !== 'undefined' ? SESS : []);
+  if(n) ctl += note(TV({msg: 'Live sessions in auto, bypassPermissions or dontAsk mode: {n}. They rarely ask for permission, so few requests will appear here.', vars: {n}}));
+  return cfgSet(T('Approval hook'), T("The session's own hook passes permission requests to Chouette."), ctl, true);
+}
+// «Copy»: clipboard only — Chouette never writes the hook into settings.json.
+function apvHookCopy(){
+  const line = APVK && APVK.hook ? APVK.hook.line : '';
+  if(!line) return;
+  return copyText(line).then(ok => { APVH_NOTE = {ok: !!ok}; paintCfg(); });
+}
+function apvKeyCheck(){ APVK_NOTE = null; APVH_NOTE = null; APVK_AT = 0; return apvKeyLoad(true); }
 // Typing in the code field enables «Register passkey» in place (no repaint, so focus and caret stay); Enter presses it.
 function apvCodeInput(el){ APVK_CODE = String(el.value || '').slice(0, 9); const b = document.getElementById('apvregb'); if(b) b.disabled = !apvCodeNorm(APVK_CODE); }
 if(typeof document === 'object' && document && typeof document.addEventListener === 'function'){

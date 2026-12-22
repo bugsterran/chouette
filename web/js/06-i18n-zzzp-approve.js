@@ -1,4 +1,4 @@
-// Korean for «Approvals» (feature «approve»): the work-log popup panel and the Settings › Features passkey row (35f).
+// Korean for «Approvals» (feature «approve»): the work-log popup panel and the Settings › Features passkey and hook rows (35f).
 Object.assign(I18N.ko, {
   'Allow this request?': '이 요청을 허용할까요?',
   'Allow': '허용',
@@ -47,4 +47,12 @@ Object.assign(I18N.ko, {
   'The code was wrong or has expired — run this again for a new one:': '코드가 틀렸거나 만료되었습니다 — 새 코드를 받으려면 다시 실행하세요:',
   'To remove it, run in a terminal:': '제거하려면 터미널에서 실행하세요:',
   'Turn on Approvals and save to register a passkey.': '패스키를 등록하려면 승인 기능을 켜고 저장하세요.',
+  'Approval hook': '승인 훅',
+  'Hook not connected': '훅 미연결',
+  'Could not check': '확인 못 함',
+  "The session's own hook passes permission requests to Chouette.": '세션의 훅이 권한 요청을 Chouette 로 전달합니다.',
+  'Add this as one more group in the hooks › PermissionRequest list of that account\'s settings.json, with a comma between groups. If there is no such list, add "PermissionRequest": [ ] and put it inside. It has no effect while "disableAllHooks" is true.':
+    '그 계정 settings.json 의 hooks › PermissionRequest 목록에 그룹 하나로 추가하세요(그룹 사이는 쉼표). 목록이 없으면 "PermissionRequest": [ ] 를 만들고 그 안에 넣으세요. "disableAllHooks" 가 true 면 동작하지 않습니다.',
+  'Live sessions in auto, bypassPermissions or dontAsk mode: {n}. They rarely ask for permission, so few requests will appear here.':
+    'auto·bypassPermissions·dontAsk 모드로 떠 있는 세션 {n}개 — 권한을 거의 묻지 않아 여기 뜰 요청이 거의 없음',
 });

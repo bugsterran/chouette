@@ -278,6 +278,21 @@ macOS 전용. «승인»(Approvals) 기능이 켜져 있고(`config.local.json` 
 끝날 때마다 req·dec 파일을 지우고 `approve.jsonl` 에 `{t, sid, aid, tool, outcome}` 을 붙인다(도구 이름만, 입력은
 남기지 않는다. 1 MiB 를 넘으면 마지막 1000줄만 남긴다).
 
+이 훅은 플러그인과 `setup-claude --write` 가 모두 등록한다. 설정 › 기능에 훅이 없는 계정과 복사할 한 줄이 나온다.
+`setup-claude` 가 쓰는 것과 같은 항목이다(경로는 내 설치 경로로 채워진다):
+
+```json
+{"hooks": [{"type": "command", "command": "/usr/bin/python3 /path/to/hooks/perm_approve.py", "timeout": 600}]}
+```
+
+그 계정 `settings.json` 의 `hooks` › `PermissionRequest` 목록에 그룹 하나로 추가한다. 슈에뜨가 대신 써 주지는 않는다.
+목록이 없으면 `hooks` 안에 `"PermissionRequest": [ ]` 를 만들고 그 안에 넣는다. 넣은 뒤 다시 확인을 누르고, 이미 열려 있던
+세션은 다시 시작한다. 플러그인을 쓰거나, `setup-claude`·이 줄을 쓴다. 플러그인을 둘 중 어느 것과도
+함께 쓰지 않는다(훅이 두 번 돈다). 줄을 붙여 넣은 뒤 나중에 `setup-claude --write` 를 실행하는 것은
+뷰어와 같은 Python 으로 실행할 때 괜찮다(Python 이 다르면 명령이 달라지므로 붙여 넣은 항목을 먼저 지운다).
+`settings.json` 을 읽거나 해석하지 못하면 "확인 못 함"으로 나온다. `"disableAllHooks": true` 면 어느 쪽이든 훅이 돌지
+않아 미연결로 나온다. 계정의 `settings.json` 만 확인하고 프로젝트 설정은 보지 않는다.
+
 - ⚠도구 입력은 훅이 도는 동안 req 파일에만 있고, 작업 기록 팝업만 읽는다.
 - ⚠터미널에서 답해도 Claude Code 는 이 훅을 멈추지 않는다. 위 종료 신호가 멈춘다. 터미널에서 승인한 오래 걸리는
   Bash 아닌 도구(MCP, WebFetch, Agent)나 `ps` 에 그대로 보이지 않는 Bash 명령(따옴표, 여러 줄)은 결과가 올 때까지

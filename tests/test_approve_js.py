@@ -1,15 +1,16 @@
-"""«Approvals» popup panel and Settings passkey row (web/js/35f-approve.js, feature «approve»).
+"""«Approvals» popup panel, Settings passkey and hook rows (web/js/35f-approve.js, feature «approve»).
 R1 panel shows tool + escaped input with «Allow»/«Deny» · R2 ceremony signs the exact msg vector, hash mismatch -> no get() ·
 R3 an item a good poll drops stays gone · R4 no controls unless FEATS.approve and passkey. One node run over stubs — no server, no fetch."""
 import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import unittest
 
-from tests._load import ROOT
+from tests._load import ROOT, js_fn
 from tests._node import node_e
 
 JS = os.path.join(ROOT, "web", "js", "35f-approve.js")
@@ -396,6 +397,135 @@ class ApproveJs(unittest.TestCase):
         self.assertNotIn("'remove'", src)
         self.assertNotIn("apvRemove", src)
         self.assertNotIn("apvrm", src)
+
+
+HOOK_RUN = r"""
+const TV = j => T(j.msg).replace('{n}', j.vars.n), copies = [];
+let copyOk = true;
+function copyText(t){ copies.push(t); return Promise.resolve(copyOk); }
+__NOPROMPT__
+__MPFACT__
+(async () => {
+  const R = {}, LINE = __LINE__;
+  const K = (hook, o) => Object.assign({ok: true, supported: true, passkey: false, hook}, o);
+  const load = async (hook, o) => { getJ = async url => { R.url = url; return K(hook, o); }; await mpfAct('apvchk'); return apvHookRow(); };
+  SESS = [];
+  // R1
+  R.both = await load({accounts: [{name: 'personal', state: 'on'}, {name: 'a<b>', state: 'missing'}, {name: 'c"d', state: 'missing'}], line: LINE});
+  R.on = await load({accounts: [{name: 'personal', state: 'on'}], line: ''});
+  R.unsup = await load(undefined, {supported: false});
+  getJ = async () => { throw new TypeError('x'); }; await mpfAct('apvchk'); R.err = apvHookRow();
+  APVK = null; R.loading = apvHookRow();
+  await load({accounts: [{name: 'personal', state: 'on'}], line: ''}); FEATS = {approve: false}; R.off = apvHookRow(); FEATS = {approve: true};
+  { const cs0 = cfgSet; let stk = null; cfgSet = (l, d, c, k) => { stk = k; return cs0(l, d, c); }; apvHookRow(); cfgSet = cs0; R.stk = stk === true; }
+  // R2: copy; the typed code stays in the passkey field
+  const miss = {accounts: [{name: 'work', state: 'missing'}], line: LINE};
+  R.miss = await load(miss);
+  APVK_CODE = 'ab12-cd'; const p0 = paints.length;
+  await mpfAct('apvcopy'); R.copied = apvHookRow(); R.painted = paints.length - p0;
+  copyOk = false; await mpfAct('apvcopy'); R.copyFail = apvHookRow(); R.copies = copies.slice();
+  R.recheck = await load(miss);
+  // R2: the account gets the hook, «Check again» rereads it at once
+  R.flip = await load({accounts: [{name: 'work', state: 'on'}], line: ''});
+  R.code = apvCfgRow().includes('value="ab12-cd"');
+  await mpfAct('apvcopy'); R.copiesOn = copies.length;
+  // R3
+  const S = (sid, pmode, state, plat) => ({sid, pmode, state, plat});
+  SESS = [S('1', 'auto', 'think', 'cc'), S('1', 'auto', 'tool', 'cc'), S('2', 'bypassPermissions', 'idle'), S('3', 'dontAsk', 'tool', ''),
+    S('4', 'auto', 'done', 'cc'), S('5', 'auto', 'gone', 'cc'), S('6', 'auto', 'unknown', 'cc'), S('7', 'auto', '', 'cc'), S('8', 'auto', 'think', 'cx'),
+    S('9', 'default', 'think', 'cc'), S('10', '', 'think', 'cc'), S('11', 'other', 'think', 'cc'), S('12', undefined, 'think', 'cc')];
+  R.modeOn = apvHookRow(); R.modeMiss = await load(miss); R.modeUnk = await load(null);
+  SESS = SESS.slice(4); R.modeNone = apvHookRow();
+  // R4
+  SESS = [];
+  R.unk = await load({accounts: [{name: 'x<i>', state: 'unknown'}], line: ''});
+  R.bad = [];
+  for(const h of [undefined, null, {accounts: [], line: ''}, {accounts: 'x', line: ''}, {accounts: [{name: 'n', state: 'missing'}]},
+    {accounts: [{name: 'n', state: 'other'}], line: LINE}, {accounts: [null], line: LINE}]) R.bad.push(await load(h));
+  process.stdout.write(JSON.stringify(R));
+})().catch(e => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });
+"""
+LINE = '{"hooks": [{"type": "command", "command": "sh \'/a <b>/pyrun.sh\' /h/perm_approve.py", "timeout": 600}]}'
+LINE_ESC = LINE.replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
+COPY_BTN, CHECK_BTN = 'data-mpf="apvcopy"', 'data-mpf="apvchk"'
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class ApproveHookRowJs(unittest.TestCase):
+    """Settings › Features «Approval hook» row: R1 states · R2 line, copy, check again · R3 mode note · R4 unknown is not missing."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(JS, encoding="utf-8") as f:
+            body = f.read()
+        with open(os.path.join(ROOT, "web", "js", "40ba-sessions-row.js"), encoding="utf-8") as f:
+            noprompt = re.search(r"^const SESS_NOPROMPT = .*;$", f.read(), re.M).group(0)   # the shipped list, not a copy
+        run = HOOK_RUN.replace("__NOPROMPT__", noprompt).replace("__MPFACT__", "const mpfRows = () => [];\n" + js_fn("mpfAct"))
+        src = _sub(PRE) + body + "\n" + run.replace("__LINE__", json.dumps(LINE))
+        r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=60, encoding="utf-8")
+        if r.returncode != 0:
+            raise AssertionError(r.stderr)
+        cls.R = json.loads(r.stdout)
+
+    def test_r1_hook_row_states(self):
+        R = self.R
+        self.assertEqual(R["url"], "/api/approve/pending")
+        self.assertIn(">Connected: personal<", R["both"])
+        self.assertIn(">Hook not connected: a&lt;b&gt;, c&quot;d<", R["both"])
+        self.assertNotIn("Could not check", R["both"])
+        self.assertIn(">Connected: personal<", R["on"])
+        self.assertNotIn("Hook not connected", R["on"])
+        self.assertTrue(R["stk"])
+        self.assertEqual([R["off"], R["loading"], R["err"], R["unsup"]], ["", "", "", ""])
+
+    def test_r1_row_follows_the_passkey_row(self):
+        with open(os.path.join(ROOT, "web", "js", "90c-features.js"), encoding="utf-8") as f:
+            self.assertIn("apvCfgRow() + apvHookRow()", f.read())
+
+    def test_r2_hook_line_copy(self):
+        R = self.R
+        self.assertIn("<code class=apvcmd>" + LINE_ESC + "</code>", R["miss"])
+        self.assertIn(COPY_BTN, R["miss"])
+        self.assertIn("hooks › PermissionRequest", R["miss"])
+        self.assertNotIn(COPY_BTN, R["on"])
+        self.assertNotIn("apvcmd", R["on"])
+        self.assertNotIn("PermissionRequest", R["on"])
+        self.assertEqual(R["copies"], [LINE, LINE])
+        self.assertEqual(R["painted"], 1)
+        self.assertIn(">Copied<", R["copied"])
+        self.assertIn('class="mpnote err" role=status>Copy failed<', R["copyFail"])
+        self.assertNotIn("Cop", R["recheck"].replace(">Copy<", ""))   # the note goes with the next check
+
+    def test_r2_check_again_flips(self):
+        R = self.R
+        self.assertIn(">Hook not connected: work<", R["miss"])
+        self.assertIn(">Connected: work<", R["flip"])
+        self.assertNotIn("Hook not connected", R["flip"])
+        self.assertNotIn(COPY_BTN, R["flip"])
+        for k in ("miss", "flip", "unk"):
+            self.assertEqual(R[k].count(CHECK_BTN), 1, k)
+        self.assertEqual(R["copiesOn"], 2)   # nothing to copy once connected
+        self.assertTrue(R["code"])           # Copy and Check again keep the typed one-time code
+
+    def test_r3_mode_note(self):
+        R = self.R
+        for k in ("modeOn", "modeMiss", "modeUnk"):
+            self.assertIn("Live sessions in auto, bypassPermissions or dontAsk mode: 3.", R[k], k)
+        for k in ("modeNone", "on", "miss"):
+            self.assertNotIn("Live sessions in", R[k], k)
+
+    def test_r4_unknown_not_missing(self):
+        R = self.R
+        self.assertIn(">Could not check: x&lt;i&gt;<", R["unk"])
+        for h in [R["unk"]] + R["bad"]:
+            self.assertIn("Could not check", h)
+            self.assertNotIn("Hook not connected", h)
+            self.assertNotIn("apvcmd", h)
+            self.assertNotIn(COPY_BTN, h)
+            self.assertIn(CHECK_BTN, h)
+        for h in R["bad"]:
+            self.assertIn(">Could not check<", h)
+
 
 if __name__ == "__main__":
     unittest.main()

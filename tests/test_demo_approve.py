@@ -3,6 +3,7 @@ features {approve: true} in the demo state, and decide / passkey POSTs stay the 
 import hashlib
 import json
 import re
+import shlex
 import unittest
 
 from tests._load import chouette
@@ -59,6 +60,19 @@ class DemoApproveTest(unittest.TestCase):
         self.assertNotIn("armed", out)
         self.assertIsInstance(out["created"], int)
         self.assertLess(out["created"], self.w.a)
+
+    def test_r1_demo_hook_row(self):
+        # R1, R2, R3: the Settings read shows one connected and one missing account with a pasteable line; one live session never asks
+        hook = self.pending("")["hook"]
+        self.assertEqual(hook["accounts"], [{"name": "personal", "state": "on"}, {"name": "work", "state": "missing"}])
+        (h,) = json.loads(hook["line"])["hooks"]
+        self.assertEqual((h["type"], h["timeout"]), ("command", 600))
+        self.assertEqual(shlex.split(h["command"]), ["/usr/bin/python3", "/home/demo/.chouette/hooks/perm_approve.py"])   # setup-claude's shape
+        self.assertNotIn("hook", self.pending(self.search["sid"]))
+        st = self.demo.respond(self.w, "/api/state", _U("since=0"))[1]
+        quiet = {s["sid"] for s in st["sessions"] if s.get("plat") in (None, "", "cc") and s["state"] not in ("done", "gone", "unknown")
+                 and s.get("pmode") in ("auto", "bypassPermissions", "dontAsk")}
+        self.assertEqual(quiet, {self.w.by["web"]["sid"]})
 
     def test_r1_demo_state_and_prefs_turn_approve_on(self):
         # R1: the popup's gate (FEATS.approve === true) holds in the demo; Settings shows the same

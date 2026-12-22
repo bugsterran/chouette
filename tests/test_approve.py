@@ -54,7 +54,9 @@ class _Base(unittest.TestCase):
         ad = os.path.join(self.tmp, "approve")
         for k, v in (("APPROVE_DIR", ad), ("REQ_DIR", os.path.join(ad, "req")), ("DEC_DIR", os.path.join(ad, "dec")),
                      ("PASSKEY_PATH", os.path.join(ad, "passkey.json")), ("LOG_PATH", os.path.join(self.tmp, "approve.jsonl")),
-                     ("ARM_PATH", os.path.join(ad, "arm")), ("_now", lambda: NOW)):
+                     ("ARM_PATH", os.path.join(ad, "arm")), ("_now", lambda: NOW),
+                     ("_hook_python", lambda: "/usr/bin/python3"),   # the real one starts a probe process
+                     ("claude_roots", mock.Mock(accounts=lambda: [{"dir": self.tmp, "label": "main", "primary": True}]))):
             p = mock.patch.object(A, k, v)
             p.start()
             self.addCleanup(p.stop)
@@ -175,7 +177,8 @@ class Pending(_Base):
         self.passkey()
         self.req()
         self.assertEqual(A.pending("")[1], {"ok": True, "supported": True, "passkey": True,
-                                              "origin": ORIGIN, "cred": "Y3JlZA", "created": NOW, "items": []})
+                                              "origin": ORIGIN, "cred": "Y3JlZA", "created": NOW, "items": [],
+                                              "hook": {"accounts": [{"name": "main", "state": "missing"}], "line": A._hook_line()}})
         for bad in ("../x", "zz", SID + "/.."):
             self.assertEqual(A.pending(bad)[0], 400)
 

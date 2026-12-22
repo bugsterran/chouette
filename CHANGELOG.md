@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Findings: after «Request fix», the row (Overview and Harness report) shows how many runs started since the request passed and failed the item and when the last one ended, or that there has been no scored run since.
 
 - Approvals (opt-in, off by default): answer a pending Claude Code permission prompt from a session's work-log popup with «Allow» or «Deny» after a passkey check (Touch ID or another WebAuthn authenticator); the terminal dialog stays answerable and the first answer wins. macOS only. Run `chouette approve arm` in a terminal, then type the one-time code it prints and register the passkey within 10 minutes in Settings › «Features» on `http://localhost:<port>`; `chouette approve reset` removes it.
+- Approvals: Settings › «Features» shows for each account whether the approval hook is connected. When it is not, the row gives the line to paste into that account's `settings.json` with a «Copy» button; a file that cannot be read shows as «Could not check». A note counts live sessions in `auto`, `bypassPermissions` or `dontAsk` mode, which rarely ask for permission.
 
 ### Fixed
 

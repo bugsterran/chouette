@@ -54,12 +54,17 @@ PERM_HOOK_CHECK_S = 300
 _perm_chk = {"at": 0.0, "mt": {}}   # throttle + per-settings-file (mtime, ok) memo
 
 
+def plugin_on(cfg):
+    """True when a parsed settings.json (dict) enables the Chouette plugin, which ships every hook."""
+    plugs = cfg.get("enabledPlugins") if isinstance(cfg.get("enabledPlugins"), dict) else {}
+    return any(isinstance(k, str) and k.split("@")[0] == "chouette" and bool(v) for k, v in plugs.items())
+
+
 def _has_perm_hook(cfg):
     """Settings carry a Notification command naming perm_mark.py, or enable the Chouette plugin (which ships it)."""
     if not isinstance(cfg, dict):
         return False
-    plugs = cfg.get("enabledPlugins") if isinstance(cfg.get("enabledPlugins"), dict) else {}
-    if any(isinstance(k, str) and k.split("@")[0] == "chouette" and v for k, v in plugs.items()):
+    if plugin_on(cfg):
         return True
     hooks = cfg.get("hooks") if isinstance(cfg.get("hooks"), dict) else {}
     groups = hooks.get("Notification") if isinstance(hooks.get("Notification"), list) else []

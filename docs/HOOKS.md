@@ -298,6 +298,21 @@ When on, for each permission prompt (not `AskUserQuestion` or `ExitPlanMode`):
 Every exit deletes the req and dec files and appends `{t, sid, aid, tool, outcome}` to `approve.jsonl` (tool name only,
 never the input; trimmed to the last 1000 lines past 1 MiB).
 
+The plugin and `setup-claude --write` both register this hook. Settings › Features shows which accounts lack it and a
+line to copy, the same entry `setup-claude` writes (the paths are those of your install):
+
+```json
+{"hooks": [{"type": "command", "command": "/usr/bin/python3 /path/to/hooks/perm_approve.py", "timeout": 600}]}
+```
+
+Add it as one more group in the `hooks` › `PermissionRequest` list of that account's `settings.json`; Chouette does not
+write it for you. If the list does not exist yet, add `"PermissionRequest": [ ]` inside `hooks` and put the line in it.
+Then press Check again, and restart sessions that were already open. Use either the plugin, or `setup-claude` / this line. Do not combine the plugin with
+either of them, or the hook runs twice; pasting the line and running `setup-claude --write` later is fine
+when both use the same Python as the viewer (a different one gives a different command, so remove the pasted entry first).
+A `settings.json` that cannot be read or parsed shows as "Could not check". `"disableAllHooks": true` turns the hook off
+either way, so that account shows as not connected. Only the account's own `settings.json` is checked, not project settings.
+
 - ⚠The tool input is in the req file only while the hook runs, and is read only by the work-log popup.
 - ⚠Claude Code does not stop this hook when you answer in the terminal; the exit signals above do. A long non-Bash tool
   approved in the terminal (MCP, WebFetch, Agent), or a Bash command that `ps` does not show verbatim (quotes,

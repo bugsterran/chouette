@@ -38,7 +38,7 @@ function mpfPane(){
       : deps[r.id].length ? T('Needed') + ': ' + deps[r.id].map(nm).join(', ') : '');
     return cfgSet(nm(r.id), hint, '<label class="mpfl' + (blk.length ? ' off' : '') + '"><input type=checkbox class=cfgck data-k=mpf value="' + esc(r.id) + '"'
       + (sh[r.id] ? ' checked' : '') + (blk.length ? ' disabled' : '') + '> ' + esc(oo(sh[r.id])) + '</label>')
-      + (r.id === 'approve' && typeof apvCfgRow === 'function' ? apvCfgRow() : '');   // passkey row under «Approvals» (35f-approve.js)
+      + (r.id === 'approve' && typeof apvCfgRow === 'function' ? apvCfgRow() + apvHookRow() : '');   // passkey and hook rows under «Approvals» (35f-approve.js)
   }).join('');
   return h;
 }
@@ -55,6 +55,7 @@ function mpfAct(v){
   if(v === 'undo'){ MPF_PEND = null; return; }
   if(v === 'apvreg') return apvRegister();   // «Approvals» passkey buttons (35f-approve.js); the promise lets cfgBind refocus after the repaint
   if(v === 'apvchk') return apvKeyCheck();
+  if(v === 'apvcopy') return apvHookCopy();
   if(v === 'save') return mpfSave(rows);
   const i = v.lastIndexOf(':'), id = v.slice(0, i);
   if(!rows.some(r => r.id === id)) return;
