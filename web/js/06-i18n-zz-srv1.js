@@ -13,6 +13,7 @@ Object.assign(I18N.ko, {
   "keep-awake failed ({err})": "잠자기 방지 실패({err})",
   "session state lookup failed ({err}) — keep-awake released": "세션 상태 조회 실패({err}) — 잠자기 방지를 풉니다",
   "Sleep prevention stopped — {err}": "잠자기 방지가 멈췄습니다 — {err}",
+  "Could not search older background notices ({err})": "앞쪽 백그라운드 종료 알림을 찾지 못했습니다 ({err})",
   "Background check skips {mb}MB — scanning notices only": "백그라운드 판정에서 {mb}MB 를 건너뜁니다 — 통지만 따로 훑습니다",
   "Agent revive scan failed ({err}) — some agent rows may be missing": "서브에이전트 복원 검사가 실패했습니다({err}) — 일부 에이전트 행이 빠질 수 있습니다",
   "Could not save the dismissed list ({err}) — items come back after a restart": "치운 목록을 저장하지 못했습니다({err}) — 재시작하면 다시 나타납니다",

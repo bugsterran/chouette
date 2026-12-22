@@ -65,6 +65,26 @@ BG_MAX_READ = 24_000_000       # cap per read (runaway guard) — must exceed th
 _bg_offset = {}                # fp → byte offset to start the next read
 
 
+def _bg_front_ended(fp, end, tids):
+    """Subset of `tids` whose completion notice lies in the first `end` bytes of transcript `fp` (byte search, no parsing)."""
+    left, found, tail = {b"<tool-use-id>" + t.encode("utf-8") + b"</tool-use-id>": t for t in tids}, set(), b""
+    keep = max(map(len, left), default=1) - 1        # a notice split across two chunks
+    try:
+        with open(fp, "rb") as f:
+            while end > 0 and left:
+                chunk = f.read(min(8_000_000, end))
+                if not chunk:
+                    break
+                end -= len(chunk)
+                buf = tail + chunk
+                for n in [n for n in left if n in buf]:
+                    found.add(left.pop(n))
+                tail = buf[-keep:]
+    except OSError as e:
+        warn_once("bgfront", "Could not search older background notices ({err})", vars={"err": str(e)}, soft=True)   # rows stay as they are
+    return found
+
+
 def _bg_lines(fp):
     """**From after the last read to end of file** — looking through a window (tail) misses things.
 
@@ -219,6 +239,16 @@ def _running_bg_locked(fp, rows=None):
         else:
             _bg_on_line(line, open_now, fp, seeding, now)
     _bg_gap_flush(open_now, fp, seeding)
+    if seeding:
+        # ⚠A shell launched by a subagent reopens from that agent's own log, while its notice may sit before the
+        #   parent's seed window: look there too, or a finished command shows as running after every restart.
+        bgs = [k for k, v in open_now.items() if v[0] == "bg"]
+        try:
+            front = os.path.getsize(fp) - BG_SEED_BYTES   # sized after the read: may overlap the window, never leaves a hole
+        except OSError:
+            front = 0
+        for k in _bg_front_ended(fp, front, bgs) if front > 0 and bgs else ():
+            _bg_pop(open_now, k, fp, seeding)
     # ⚠Stamp after the scan so the saved alive time covers every line read; force it when a card is due,
     #   else a restart within 30 s re-announces that completion.
     _bg_open_at[fp] = time.time()

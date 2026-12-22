@@ -89,6 +89,32 @@ class BgOpenPersist(unittest.TestCase):
         self.assertEqual(bt._running_bg(self.fp)[1], [])
         self.assertNotIn(self.fp, self.saved())
 
+    def test_notice_before_seed_window_closes_after_restart(self):
+        self.assertEqual([b[0] for b in bt._running_bg(self.fp)[1]], ["Dev server"])
+        self.add({"type": "queue-operation", "operation": "enqueue", "timestamp": _ts(),
+                  "content": "<task-notification>\n<task-id>b1dev</task-id>\n<tool-use-id>TB1</tool-use-id>\n"
+                             "<status>failed</status>\n</task-notification>"})
+        self.assertEqual(bt._running_bg(self.fp)[1], [])
+        self.add({"type": "user", "timestamp": _ts(), "message": {"content": "x" * 4000}})
+        bp._bg_popped.pop("TB1", None)                       # memory only: a restart forgets it
+        self.reset()
+        with mock.patch.object(bt, "BG_SEED_BYTES", 1000):   # the agent log is fresh, so its launch is read again
+            self.assertEqual(bt._running_bg(self.fp)[1], [])
+        self.assertNotIn(self.fp, self.saved())
+
+    def test_no_notice_before_window_stays_open(self):
+        self.add({"type": "user", "timestamp": _ts(), "message": {"content": "TB1 " + "x" * 4000}})   # a mention is not a notice
+        with mock.patch.object(bt, "BG_SEED_BYTES", 1000):
+            self.assertEqual([b[0] for b in bt._running_bg(self.fp)[1]], ["Dev server"])
+
+    def test_front_search_across_chunks(self):
+        p, n = os.path.join(self.dir, "big.jsonl"), b"<tool-use-id>TB1</tool-use-id>"
+        with open(p, "wb") as f:
+            f.write(b"x" * (8_000_000 - 10) + n + b"y" * 50)
+        self.assertEqual(bt._bg_front_ended(p, 8_000_070, ["TB1", "TB2"]), {"TB1"})
+        self.assertEqual(bt._bg_front_ended(p, 8_000_000, ["TB1"]), set())   # past `end`: the window's part
+        self.assertEqual(bt._bg_front_ended(p + "gone", 10, ["TB1"]), set())
+
     def test_missing_output_dropped(self):
         self.restart()
         os.remove(self.out)
