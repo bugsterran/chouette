@@ -1,5 +1,6 @@
 """Harness «Red→Green»/«Pass stability» trail (chouette/harness_trail.py). `_git` and `_now` are patched; no real git runs."""
 import unittest
+from unittest import mock
 
 from tests._load import load, chouette
 
@@ -128,6 +129,26 @@ class TrailTest(unittest.TestCase):
         self.assertEqual(len(self.git.calls), n)
         TR._git = FakeGit(fail=True)
         self.assertEqual(TR.landed("/r", ["cccc333"]), {"cccc333": "unchecked"})
+
+    def test_long_history_after_pass(self):
+        # a rollback right after the PASS is the last log line; a cut list without a hit is unknown, never «held»
+        n, at = 60, [None]
+
+        def git(repo, args):
+            if args[0] != "log":
+                return self.git(repo, args)
+            trees = ["2" * 40] * n
+            if at[0] is not None:
+                trees[at[0]] = "1" * 40
+            return 0, "".join("%s\t%s\n" % ("9" * 40, t) for t in trees[:int(args[args.index("-n") + 1])])
+        TR._git = git
+        for hit, cap, want in ((n - 1, TR.TR_LOG_MAX, "reverted"), (None, TR.TR_LOG_MAX, "held"), (None, n, "held"),
+                               (n - 1, n - 1, "reverted"), (n - 1, 50, "unchecked"), (None, 50, "unchecked")):
+            at[0] = hit
+            TR._TR_CACHE.clear()
+            with mock.patch.object(TR, "TR_LOG_MAX", cap):
+                self.assertEqual(TR.landed("/r", ["cccc333"]), {"cccc333": want}, (hit, cap))
+                self.assertEqual(TR.states([_row(1, "fast", 0, head="cccc333")], "/r", 0)[0]["state"], want, (hit, cap))
 
     def test_non_overlapping_fail_holds(self):
         rows = [_row(1, "fast", 0, steps=[("tests", 0)]), _row(2, "fast", 1, steps=[("lint", 1)])]

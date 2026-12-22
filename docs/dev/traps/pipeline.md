@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A rollback right after a PASS was missed once 50 more commits landed** (`chouette/harness_trail.py` `_git_state`).
+  - Cause: `git log -n 50 <pass>..HEAD` lists the newest 50, so the commits next to the PASS fell off first, and no match read as «held». ★2026-12-22 this repo: 27 of 78 PASS heads had more than 50 later commits.
+  - ⇒ `TR_LOG_MAX` 2000 (★8 ms for 51 rows, 9 ms for all 1140 commits); one extra row is asked for, and a cut list without a match returns «no git answer», which `states()` · `landed()` · `report()` show as unchecked.
+  - ⚠Never read «not found» in a capped list as «did not happen». Test: `tests/test_harness_trail.py` `test_long_history_after_pass`.
 - **Result layer facts nobody checked read as good news** (`pl_outcome._result` · `pl_outcome_counts._verdict` · `pl_eval.graded_summary` · 48n `visitVdLab`).
   - Cause: `harness_trail.states()` skips git for a PASS recorded with uncommitted changes, and `_result` still counted it (★2026-12-22 audit: all 22 counted commits); «healthy» was the fallback with 0 checked passes; `m` counted stages without a gate; an ended run was labelled «gate passed» with no gate on it.
   - ⇒ Such a PASS counts only after `harness_trail.landed()` answered for its landing commit, else `uc.git`; `healthy` needs a checked pass and loop-back runs in both windows, else `pl_unknown`; `m` = stages with a gate; the visit label is «finished».

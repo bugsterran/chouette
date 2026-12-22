@@ -13,7 +13,7 @@ TR_MAX = 5                 # newest pairs / newest PASS rows returned
 TR_GIT_TIMEOUT = 2
 TR_GIT_WAIT = 0.5          # slot wait; a miss reads as a git failure (not cached)
 TR_SPAWN_MAX = 12          # git processes per call (HEAD lookup included)
-TR_LOG_MAX = 50            # commits after a PASS head scanned for a tree rollback
+TR_LOG_MAX = 2000          # commits after a PASS head scanned for a tree rollback; past it the answer is unknown
 TR_HEAD_TTL = 20           # seconds the resolved HEAD is reused, so a repaint spawns nothing
 TR_CACHE_MAX = 64
 TR_STATES_MAX = 30         # PASS rows states() returns
@@ -155,12 +155,14 @@ def _git_state(p, ctx, head):
     tree = par[1].strip() if par[0] == 0 else ""
     if not TR_HEX.fullmatch(tree):
         return "held", True   # root commit: nothing to roll back to
-    log = ctx.run(["log", "-n", str(TR_LOG_MAX), "--format=%H%x09%T", "%s..HEAD" % p["head"]])
+    log = ctx.run(["log", "-n", str(TR_LOG_MAX + 1), "--format=%H%x09%T", "%s..HEAD" % p["head"]])
     if not log or log[0] != 0:
         return "held", False
     # ⚠Exact one-commit tree rollback only; a partial revert reads as held.
-    hit = any(ln.split("\t")[-1].strip() == tree for ln in log[1].splitlines() if "\t" in ln)
-    return ("reverted" if hit else "held"), True
+    lns = [ln for ln in log[1].splitlines() if "\t" in ln]
+    if any(ln.split("\t")[-1].strip() == tree for ln in lns):
+        return "reverted", True
+    return "held", len(lns) <= TR_LOG_MAX   # ⚠log lists newest first: a cut list misses the commits right after the PASS
 
 
 def _held(p, rows, ctx, head):
