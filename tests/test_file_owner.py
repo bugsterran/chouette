@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timezone
 
@@ -14,6 +15,7 @@ from tests._load import chouette
 
 fo = chouette("file_owner")
 att = chouette("attention")
+memo = chouette("memo")
 
 
 def _freeze(case):
@@ -100,6 +102,44 @@ class TestIndex(Base):
         self.main("s1", [edit_line(self.now - 10, "Edit", self.p("b.js"))])
         fo._FO["at"] = 0.0
         self.assertEqual(set(fo.index(self.now)), {self.p("a.py"), self.p("b.js")})
+
+
+class FirstScan(Base):
+    """The first scan reads every active transcript: a state() poll must not wait for it, the edit gate must."""
+
+    def setUp(self):
+        super().setUp()
+        self.runs = []
+        bg = (fo._FO_BG.spawn, fo._FO_BG._on)
+        fo._FO_BG.spawn, fo._FO_BG._on = self.runs.append, set()
+
+        def back():
+            fo._FO_BG.spawn, fo._FO_BG._on = bg
+        self.addCleanup(back)
+        self.main("s1", [edit_line(self.now - 60, "Edit", self.p("a.py"))])
+
+    def test_poll_defers_then_serves(self):
+        with memo.request_path():
+            self.assertEqual(fo.index(self.now), {})
+            fo.index(self.now)
+            self.assertEqual(len(self.runs), 1)      # one background run, not one per call
+            self.runs[0]()
+            self.assertEqual(set(fo.index(self.now)), {self.p("a.py")})
+
+    def test_other_callers_scan_inline(self):
+        self.assertEqual(set(fo.index(self.now)), {self.p("a.py")})
+        self.assertEqual(self.runs, [])
+
+    def test_other_callers_wait_for_a_running_first_scan(self):
+        got = []
+        fo._FO_SCAN.acquire()
+        t = threading.Thread(target=lambda: got.append(set(fo.index(self.now))), daemon=True)
+        t.start()
+        t.join(0.05)
+        early = list(got)
+        fo._FO_SCAN.release()
+        t.join(10)
+        self.assertEqual((early, got), ([], [{self.p("a.py")}]))   # never an empty «nobody edits it»
 
 
 def live(*sids, state="run", subs=()):

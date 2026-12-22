@@ -199,6 +199,16 @@ class SessionWrepos(unittest.TestCase):
         started[0]()                                      # the scan finishes: the next poll knows
         self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [self.ra])
 
+    def test_hold_queues_until_release(self):
+        self._write(self.fp, [self._line("Bash", {"command": "touch a"}, self.ra)])
+        self.patch(wr, "WR_INLINE_MAX", 10)
+        self.addCleanup(wr._WR_HOLD.clear)
+        wr.hold()
+        self.assertIsNone(wr.session_wrepos(self.fp, NOW, self.ra))   # queued, not started (spawn is inline here)
+        self.assertIn(self.fp, wr._WR_PENDING)
+        wr.release()
+        self.assertEqual(wr.session_wrepos(self.fp, NOW, self.ra), [self.ra])
+
     def test_old_subagent_skipped(self):
         self._write(self.fp, [])
         sub = os.path.join(self.fp[:-6], "subagents", "agent-old.jsonl")

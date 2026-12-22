@@ -6,6 +6,7 @@ import os
 import threading
 import time
 from chouette import plat_pi   # module access: tests patch `plat_pi.root`
+from chouette.memo import Refresher, on_request_path
 from chouette.redact import redact
 from chouette.transcript import CLAUDE_PROJECTS, _line_ts, _tail_incr
 from chouette.agents import sub_globs, sub_sess_dir
@@ -37,6 +38,7 @@ FO_SEP = "\0"               # store key of a pi child unit = session file + FO_S
 _FO = {"at": 0.0, "off": {}, "per": {}, "who": {}}   # off: fp->(start,end) · per: fp->{abs path: ts} · who: fp->_who()
 _FO_LOCK = threading.Lock()      # guards _FO contents
 _FO_SCAN = threading.Lock()      # one scanner at a time; others read the previous index
+_FO_BG = Refresher()             # the first scan of a state() poll runs here; tests set `_FO_BG.spawn = memo.run_inline`
 _FO_N = {}                       # fp -> {abs path: [edit ts, ...]} pruned to FO_KEEP_S (read with per; reset together)
 FO_N_MAX = 500                   # timestamps kept per (transcript, path): a runaway loop must not grow memory unbounded
 _FO_GIT = {}                     # repo root -> (at, set of abs paths uncommitted)
@@ -145,9 +147,23 @@ def _who(fp, sub, lines):
 def _scan(now=None):
     """Incremental pass over transcripts written in the last 24 h (per-file byte offsets)."""
     now = time.time() if now is None else now
-    if now - _FO["at"] < FO_TTL or not _FO_SCAN.acquire(blocking=False):
+    if now - _FO["at"] < FO_TTL:
+        return
+    first = not _FO["at"]
+    if first and on_request_path():
+        # ★2026-12-22: 220 active transcripts = 1.4-1.7 s inside the first /api/state; no conflict signal until the next poll instead.
+        _FO_BG.kick("first", lambda: _scan_run(now, True))
+        return
+    # ⚠Before the first scan there is no previous index: callers off the poll (edit gate, owners) wait, or «unknown» reads as «nobody».
+    _scan_run(now, first)
+
+
+def _scan_run(now, wait):
+    if not _FO_SCAN.acquire(blocking=wait):
         return
     try:
+        if now - _FO["at"] < FO_TTL:
+            return                           # another caller scanned while this one waited
         cut = now - FO_KEEP_S
         seen, upd, drop, resets = set(), {}, [], set()
         pats = []

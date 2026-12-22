@@ -156,5 +156,26 @@ class SessionsOverlap(unittest.TestCase):
         self.assertEqual(self.warned, ["sessions", "sessions"])
 
 
+class FirstBuildHoldsScans(unittest.TestCase):
+    """Only the first default build holds the background repo scans, and it releases them even when it raises."""
+
+    def test_hold_and_release(self):
+        wr, log, saved = ss.write_repos, [], (ss._sessions, ss._SNAP["at"])
+
+        def back():
+            ss._sessions, ss._SNAP["at"] = saved
+        self.addCleanup(back)
+
+        def build(h, cap):
+            log.append(wr._WR_HOLD.is_set())
+            raise RuntimeError("x")
+        ss._sessions = build
+        for at, args in ((0, ()), (1.0, ()), (0, (3, 5))):
+            ss._SNAP["at"] = at
+            self.assertRaises(RuntimeError, ss.sessions, *args)
+            self.assertFalse(wr._WR_HOLD.is_set())
+        self.assertEqual(log, [True, False, False])
+
+
 if __name__ == "__main__":
     unittest.main()

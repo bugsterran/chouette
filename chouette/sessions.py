@@ -5,6 +5,7 @@ import time
 from chouette.config import IS_MAC
 from chouette.live_agents import agent_view_unknown
 from chouette import claude_roots
+from chouette import write_repos
 from chouette.warn import warn_once
 from chouette.transcript import EXITED, _continued, _model_label  # noqa: F401 (EXITED re-exported)
 from chouette.ident import _proj_name, _proj_root, _sid8, mbox_of
@@ -272,12 +273,17 @@ def _live_slot(cwd, acct, contd, alive, live, slots, blind, retired=False):
 def sessions(max_age_h=12, cap=40):
     """Work state of recently active Claude sessions. Failure does not kill the page (empty list)."""
     dflt = max_age_h == 12 and cap == 40
+    cold = dflt and not _SNAP["at"]
+    if cold:
+        write_repos.hold()
     if dflt:                              # in-flight count lets sessions_snapshot_wait() join instead of recomputing
         with _SNAP_CV:
             _SNAP["busy"] += 1
     try:
         return _sessions(max_age_h, cap)
     finally:
+        if cold:
+            write_repos.release()
         if dflt:
             with _SNAP_CV:
                 _SNAP["busy"] -= 1

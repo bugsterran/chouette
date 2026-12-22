@@ -29,6 +29,7 @@ WR_GIT_TIMEOUT = 3                    # check-ignore timeout and git slot wait (
 WR_IGN_MAX = 256                      # paths per check-ignore call (argv length)
 _WR_PENDING = {}                      # transcript -> (files, cwd) waiting for the background cold scan
 _WR_LOCK = threading.Lock()
+_WR_HOLD = threading.Event()          # set while the first sessions() build runs: queue scans, start none
 _WR_BG = Refresher()                  # one "scan" run at a time; tests set `_WR_BG.spawn = memo.run_inline`
 
 _LINE_RE = re.compile(rb'"(?:tool_use|toolCall)"[\s\S]*?"name":\s*"(?:Bash|Edit|Write|MultiEdit|NotebookEdit|bash|edit|write)"'
@@ -210,6 +211,20 @@ def _drain():
             warn_once("wrepos-bg", "Could not list the session's repos ({err})", vars={"err": type(e).__name__}, soft=True)
 
 
+def hold():
+    """Queue cold scans without starting them. ★2026-12-22: the scan shared the GIL with the first sessions() build (first state 4.2 -> 2.8 s without it)."""
+    _WR_HOLD.set()
+
+
+def release():
+    """End of `hold`: start what was queued. ⚠Clear before reading the queue, or a scan queued in between never starts."""
+    _WR_HOLD.clear()
+    with _WR_LOCK:
+        pend = bool(_WR_PENDING)
+    if pend:
+        _WR_BG.kick("scan", _drain)
+
+
 def session_wrepos(fp, mt, cwd):
     """Git roots this session (main transcript + its subagents) wrote in, most recent first, ≤ WR_MAX.
     None = unknown: files never scanned above WR_INLINE_MAX in total are read off-thread first (no `wrepos` until then)."""
@@ -249,7 +264,8 @@ def _written(fp, mt, cwd):
         if sum(os.path.getsize(p) for p, _m in files if _WR_FILE.get(p) is None and os.path.isfile(p)) > WR_INLINE_MAX:
             with _WR_LOCK:
                 _WR_PENDING[fp] = (files, cwd)
-            _WR_BG.kick("scan", _drain)
+            if not _WR_HOLD.is_set():
+                _WR_BG.kick("scan", _drain)
             if any(_WR_FILE.get(p) is None for p, _m in files):   # ⚠re-read: an inline spawn (tests) has filled it
                 return None
         allr, alle = [], []

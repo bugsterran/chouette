@@ -495,6 +495,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠The pre-parse list must stay age-only: `_recent_transcripts` calls `agent_view()`, whose per-account lock would wait on the same spawn (no overlap).
 - ⚠On the request path stay sequential: the `memo.request_path` flag is thread-local, so a helper thread would spawn `claude agents` inline.
 
+## First state() after a restart waited on two whole-history scans (`file_owner._scan` · `write_repos._drain`)
+- Cause: the attention conflict check read every active transcript inline, and the background repo scan shared the GIL with the first `sessions()` build.
+  ★2026-12-22 220 active transcripts: cold build 4.1-4.5 s; without either scan 2.3-2.4 s (3 interleaved rounds).
+- ⇒ On the request path the first ownership scan runs in `_FO_BG` (no conflict signal until the next poll); `sessions()` holds the repo scans (`write_repos.hold`/`release`) while its first build runs.
+- ⚠Off the request path (edit gate `chouette_file_peers`, `/api/git/owners`) the first scan stays inline and waits for a running one: an empty index there reads as «nobody edits this file».
+- ⚠`release` clears the hold before it reads the queue, else a scan queued in between never starts.
+
 ## Sessions list frozen by the tooltip hover hold (`web/js/40-sessions.js` `sessHover`)
 - Cause: `buildSessions` skips the redraw while `sessHover` is set, and only a `mouseover` outside `#sess` cleared it; leaving the window straight from the list, blur or a resting pointer kept the list stale (a new subagent row never appeared).
 - ⇒ Document `mouseout` with no `relatedTarget`, window `blur` and `visibilitychange` end the hold and flush; the hold lasts only `SESS_HOVER_HOLD_MS` (4s) after the last pointer move over `#sess`, then the poll redraws. Test `tests/test_sess_hover_js.py`.
