@@ -23,7 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # ⚠Intel macOS: the arm64 pool (`macos-latest`) gave no runner on 3 attempts in a row (★2026-12-23, job cancelled
+        # with 0 steps). arm64 is covered by the local full gate only.
+        os: [ubuntu-latest, macos-26-intel]
         python: ["3.12"]
         # ⚠3.9 (the supported floor) runs on a pinned ubuntu-24.04: setup-python has no 3.9 build
         # for ubuntu-latest once it moved to 26.04, nor for arm64 macOS runners.
