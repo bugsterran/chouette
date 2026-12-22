@@ -188,6 +188,63 @@ class BootQueueTest(unittest.TestCase):
         bq.done("today_loop")
         self.assertFalse(bq.others_done("struct_warm"))
 
+    def _warm(self, ran, name="today_loop"):
+        def go():
+            with bq.gate(name):
+                ran.append(name)
+        t = threading.Thread(target=go, daemon=True)
+        t.start()
+        end = time.time() + 5
+        while not ran and not bq._BQ["wait"] and time.time() < end:
+            time.sleep(0.005)
+        return t
+
+    def test_warms_wait_for_the_first_page(self):
+        bq.hold_for_page()
+        ran = []
+        with bq.first_page():
+            t = self._warm(ran)
+            self.clock.t += bq.BQ_PAGE_IDLE_S + 1       # a build under way outlasts the idle cap
+            time.sleep(0.06)
+            self.assertEqual(ran, [])
+        t.join(10)
+        self.assertEqual(ran, ["today_loop"])
+        with bq.first_page():                           # later builds do not hold again
+            with bq.gate("usage_loop"):
+                pass
+
+    def test_a_failed_first_page_releases(self):
+        bq.hold_for_page()
+        with self.assertRaises(ValueError):
+            with bq.first_page():
+                raise ValueError("boom")
+        with bq.gate("today_loop"):
+            pass
+
+    def test_no_page_or_a_stuck_page_does_not_hold_forever(self):
+        for cap, busy in ((bq.BQ_PAGE_IDLE_S, False), (bq.BQ_PAGE_MAX_S, True)):
+            bq._BQ = bq._fresh()
+            bq.hold_for_page()
+            cm = bq.first_page()
+            if busy:
+                cm.__enter__()
+            ran = []
+            t = self._warm(ran)
+            time.sleep(0.06)
+            self.assertEqual(ran, [], cap)
+            self.clock.t += cap
+            t.join(10)
+            self.assertEqual(ran, ["today_loop"], cap)
+            if busy:
+                cm.__exit__(None, None, None)
+
+    def test_main_holds_before_the_threads_start(self):
+        import os
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "chat_server.py"), encoding="utf-8") as f:
+            src = f.read()
+        self.assertLess(0, src.index("boot_queue.hold_for_page()"))
+        self.assertLess(src.index("boot_queue.hold_for_page()"), src.index("    start_threads()\n"))
+
 
 if __name__ == "__main__":
     unittest.main()

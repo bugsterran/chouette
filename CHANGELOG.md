@@ -29,7 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines › Evaluation: runs that finished without a ledger row (session closed or cleared after the last stage) and runs recorded under a pipeline's earlier name are counted.
 - Tools: a slash command typed by the person counts as a use of that skill or command.
 - Sessions: a background command that had already ended no longer comes back as running after the viewer restarts, when its end notice was far back in a long session.
-- Startup: with many active sessions, the first page after a restart no longer waits for the scans that find edit conflicts and the repos each session wrote; both appear a few seconds later.
+- Startup: with many active sessions, the first page after a restart no longer waits for the scans that find edit conflicts and the repos each session wrote; both appear a few seconds later. The startup warm-ups (today's totals, failure history and others) also wait until that first page is out.
 - Sessions: a session that has no turn yet (just started, or right after `/clear`) reads «New session» instead of «Unknown», and Overview counts it as a live idle session.
 - Overview: the «Pipelines» tab lists open and recently finished runs first and «Findings» under them; findings on top used to push the runs out of the panel.
 - Security checks: the issues window no longer reads as if the edit/commit gate had lifted when only the newest «Request fix» was done. An earlier security-fix request that still gates the repo (acked without a reviewed run, not stopped, under 24 h old) now shows its own warning line under the newest one.

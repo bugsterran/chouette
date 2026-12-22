@@ -5,6 +5,7 @@ lowest ORDER index goes next (unknown name = last). Re-entrant for the same thre
 when every ORDER name finished once (or was never started: its thread is switched off), or
 BQ_DRAIN_MAX seconds after the first gate — after that gate() is a no-op.
 A warm with nothing to do calls done(name) instead, so the drain does not wait for the time cap.
+After hold_for_page() (chat_server.main only) no warm starts until the first state() answer is out, see _page_first().
 ⚠Never hold the gate across a wait for an outside event (e.g. the first quota sample): the rest of boot stalls.
 """
 import contextlib
@@ -16,6 +17,9 @@ from chouette.features import thread_on as _thread_on
 ORDER = ("today_loop", "usage_loop", "fail_loop", "qburn_warm", "win_loop", "tl_warm",
          "toolidx_warm", "br_boot_warm", "wkuse_loop", "struct_warm")
 BQ_DRAIN_MAX = 600
+# ★2026-12-22: warms beside the first state() share the GIL: 2.0 s alone, 3.9 s with them (today_loop +1.0, fail_loop +0.8).
+BQ_PAGE_IDLE_S = 3    # no page asked for state() this long after the first gate (one 2.5 s poll period): start the warms
+BQ_PAGE_MAX_S = 15    # a first state() slower than this no longer holds them
 _THREAD = {"qburn_warm": "qburn_warm_start", "br_boot_warm": "br_boot_warm_start"}   # main() thread names
 _WAIT_S = 0.5   # real wait slice, so a drain by time is noticed while blocked
 _cv = threading.Condition()
@@ -24,7 +28,7 @@ _cv = threading.Condition()
 def _fresh():
     """Empty queue state (tests replace _BQ with one)."""
     return {"t0": None, "drained": False, "holder": None, "depth": 0, "name": None,
-            "seq": 0, "wait": {}, "done": set(), "status": {}}
+            "seq": 0, "wait": {}, "done": set(), "status": {}, "page": None}   # page: None (no hold) | "wait" | "run"
 
 
 _BQ = _fresh()
@@ -66,6 +70,40 @@ def _first(q):
             _log("boot: %s off" % n)
 
 
+def hold_for_page():
+    """Make the warms wait for the first state() answer. ⚠Call before start_threads(), or the first warm is already running."""
+    with _cv:
+        _BQ["page"] = "wait"
+
+
+@contextlib.contextmanager
+def first_page():
+    """Around state(): ends the hold when the first build is done, also when it raises. Later builds pass straight through."""
+    q = _BQ
+    if q["page"] is None:
+        yield
+        return
+    with _cv:
+        if q["page"] == "wait":
+            q["page"] = "run"
+    try:
+        yield
+    finally:
+        with _cv:
+            q["page"] = None
+            _cv.notify_all()
+
+
+def _page_first(q):
+    """Under _cv: True while the warms must still wait for the first page."""
+    if q["page"] is None:
+        return False
+    if _now() - q["t0"] >= (BQ_PAGE_IDLE_S if q["page"] == "wait" else BQ_PAGE_MAX_S):
+        q["page"] = None
+        return False
+    return True
+
+
 def _is_next(q, me):
     return min(q["wait"].items(), key=lambda kv: (_rank(kv[1][0]), kv[1][1]))[0] == me
 
@@ -85,7 +123,7 @@ def gate(name):
         else:
             q["seq"] += 1
             q["wait"][me] = (name, q["seq"])
-            while not _check_drain(q) and (q["holder"] is not None or not _is_next(q, me)):
+            while not _check_drain(q) and (_page_first(q) or q["holder"] is not None or not _is_next(q, me)):
                 _cv.wait(_WAIT_S)
             q["wait"].pop(me, None)
             held = not q["drained"]

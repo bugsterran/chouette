@@ -35,6 +35,7 @@ from chouette.ident import _sid8, proj_aliases
 from chouette.burn_calc import _qb_forecast
 from chouette.transcript import iso_epoch
 from chouette.memo import BoundedMemo, request_path
+from chouette import boot_queue
 from chouette import proc_load
 from chouette.ui_prefs import rev as ui_prefs_rev
 
@@ -263,7 +264,7 @@ def _lr_scale(raw, num, den):
 
 def state(since=0, ncards=50, acks_v=""):
     """`_state_poll` with process probes answering from cache only — a poll never spawns or waits on probe locks."""
-    with request_path():
+    with request_path(), boot_queue.first_page():
         return _state_poll(since, ncards, acks_v)
 
 

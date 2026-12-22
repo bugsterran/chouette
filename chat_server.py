@@ -301,6 +301,7 @@ def main():
         ("qburn_warm_start", qburn_warm_start, "once"),       # /api/quota/burn: full body after the first live quota sample; light until then
         ("br_boot_warm_start", br_boot_warm_start, "once"),   # Branch tab: rebuild keys requested before the restart (chouette/git.py BR_WARM_FILE)
     ))
+    chouette.boot_queue.hold_for_page()   # the first screen before the warm-ups
     start_threads()
     wm = ", ".join(f"{k.replace('claude-','')}={_model_win(k)[0]//1000}k({_model_win(k)[1]} sessions)" for k in sorted(_win_ev))
     print(f"Chouette (viewer) started — {url}  ({n} messages · 2.5s incremental refresh · no reload)", flush=True)

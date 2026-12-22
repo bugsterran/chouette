@@ -49,6 +49,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Boot warm-up threads ran in parallel and spiked memory** (2026-10-22, #20, `chouette/boot_queue.py`): ★peak ~478 MB parallel vs ~301 MB serial.
   - ⇒ Each one-shot warm wraps its heavy pass in `boot_queue.gate(name)`: one holder at a time, `ORDER` decides who goes next, drained after all finish or `BQ_DRAIN_MAX` 600 s. Switched-off warms are pre-marked done.
   - ⚠Register a warm's «busy» state inside its gate, not before: `toolidx.warm()` set `_TI_STATE["bg"]` while still queued, so `_kick()` from Harness saw a live scan and started none until the earlier warms released.
+  - Warms beside the first `state()` slowed it 2.0 → 3.9 s (★2026-12-22, 2 rounds: `today_loop` +1.0 s, `fail_loop` +0.8 s, one GIL). ⇒ `hold_for_page()` in `chat_server.main`; the queue starts when `first_page()` around `state()` ends, after `BQ_PAGE_IDLE_S` 3 s without a request, or `BQ_PAGE_MAX_S` 15 s.
+  - ⚠Keep both caps: without them a viewer nobody opens, or a stuck first build, never warms anything. ⚠Nothing `state()` waits for may sit behind the gate.
   - ⚠Never hold the gate across a wait for an outside event (e.g. the first quota sample) — every later warm stalls until the 600 s cap.
 - ★**A stalled server left the bar «● Connected»** (2026-10-13 sandbox, SIGSTOP 20 s: CONN.fails stayed 0; 7 pending `/api/live` used up Chrome's 6 connections per host). Cause: `getJSON` had no timeout, so one `/api/state` hung and `pollBusy` skipped every later tick.
   - ⇒ `getJSON(url, {timeout})` aborts (default 120 s, `e.timeout`); the poll passes 15 s warm / 75 s cold or after an outage (STATE_COLD_S 60 s) → `pollDown`; `loadLive` has a `liveBusy` guard + 10 s.
