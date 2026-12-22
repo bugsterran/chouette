@@ -200,7 +200,9 @@ def _scan_lines(lines, oldest, ts_all, tok_all, cpt_all, hp_all, last):
         #     `user` (incl. tool results) · `attachment`·`system`·`file-history-*` are all records written during
         #     real work (measured 24 h · 12 tail files: assistant 2,567 ·
         #     attachment 1,603 · user 1,323 · system 343 · queue-operation 316 · others 127).
-        if '"type":"queue-operation"' not in ln:
+        # ⚠A `queued_command` attachment is not activity either: a subagent log starts with the parent's queue, old times
+        #   included (★2026-12-23: 600 of 757 subagent logs in 7 days drew a bar before their own start).
+        if '"type":"queue-operation"' not in ln and '"attachment":{"type":"queued_command"' not in ln:
             ts_all.append(v)
             n = _line_tokens(ln)
             if n:

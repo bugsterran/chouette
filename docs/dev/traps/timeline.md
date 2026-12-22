@@ -384,3 +384,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠A past run with `stop` null was archived before the hook recorded it: «Ended», never «Done». A past entry has no `name`/`proj`: take them from the head row.
 - ⚠A past run never counts as open and never colours the row red: a later run of that name replaced it.
 - ★`tests/test_tl_cost_label_js.py` `TlRunVerdicts`.
+
+### Subagent rows drew small bars before the agent started
+- Cause: a subagent log opens with `queued_command` attachments inherited from the parent's queue, keeping their old timestamps (up to 4 days earlier); `timeline_scan._scan_lines` skipped `queue-operation` lines only.
+- Fix: `queued_command` attachments are left out of the segments too, as `parse.py` already does for the last activity time.
+- ⚠Only that attachment type: the others are written during real work. The lines still count for `oldest` (read range), not for activity.
+- ★7 days, 757 subagent logs: 600 had a bar before their own start, 1 after the fix (16 s, another record type); token sums unchanged on every file. `tests/test_timeline_queued.py`.

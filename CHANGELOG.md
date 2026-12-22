@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Timeline: a subagent's row no longer shows small bars from before the subagent started; they came from queued messages copied from its parent session.
+
 ## [0.29.0] - 2026-12-23
 
 **Highlights**
