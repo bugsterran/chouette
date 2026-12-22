@@ -164,9 +164,9 @@ function sessXToggle(k){
 const SESX_END = ['done', 'abort', 'gone'];
 function sessXSt(x){
   if(SESX_END.indexOf(x.state) >= 0) return {k: 'end', g: 'idle', w: T(x.state === 'abort' ? 'Aborted' : 'Ended')};
-  if(!x.blocked && (!x.state || x.state === 'unknown')) return {k: 'unk', g: 'idle', w: T('Unknown', 'short')};
+  if(!x.blocked && !x.fresh && (!x.state || x.state === 'unknown')) return {k: 'unk', g: 'idle', w: T('Unknown', 'short')};
   const k = plNowSt(x);
-  return {k: k, g: k, w: T(PLNOW_ST[k])};
+  return {k: k, g: k, w: x.fresh && k === 'idle' ? T('New session') : T(PLNOW_ST[k])};
 }
 // Subagents listed on the row, each counted once (tid, else aid; a row with neither counts by position).
 function sessXSubN(x){

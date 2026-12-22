@@ -96,7 +96,7 @@ function sessLabel(x){
   if((st === 'tool' || st === 'think') && x.ageSec >= 300)
     return stateLbl(st) + ' ' + U(Math.floor(x.ageSec / 60),'m', 'ongoing');
   // model turn done but background running is not «Awaiting input» — it is not the human's turn
-  return waitOnLabel(x, st) || stateLbl(st) || stateLbl('unknown');
+  return waitOnLabel(x, st) || (x.fresh && st === 'unknown' ? T('New session') : stateLbl(st)) || stateLbl('unknown');
 }
 // ⚠A Workflow call returns at launch, so the parent ends its turn while the run goes on (server `wf[].run`).
 function wfRunning(x){ return (x.wf||[]).some(w => w && w.run); }

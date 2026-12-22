@@ -128,6 +128,12 @@ def _row_state(mt, now, live, p, stale):
     return st0, o, got, dead
 
 
+def _fresh(st0, p, live):
+    """No turn yet and the process is proven alive: a new session, not an unknown one.
+    ⚠State stays «unknown»: «wait» would raise the done-and-waiting signals for a session nobody has used."""
+    return st0 == "unknown" and bool(p.get("fresh")) and _sess_state(p.get("cwd"), "text", live, sid=p.get("sid")) == "wait"
+
+
 def _row_ctx(p, win, win_src):
     """ctx·model·win·winSrc·winN — context size and window."""
     return {
@@ -216,6 +222,7 @@ def _session_row(fp, mt, now, live, p, stale=False):
         #   ⚠cwd total here; `_wreck_stamp` narrows it to the owner session once every row is listed.
         "wreck": _WRECK_BY_CWD.get(p.get("cwd") or "", 0),
         **_row_status(st0, o, p, now, mt),
+        **({"fresh": True} if _fresh(st0, p, live) else {}),   # just started or cleared, no turn yet; absent otherwise
         "err": bool(p.get("err")),
         "rep": p.get("rep") or {"n": 0, "tool": ""},   # consecutive identical tool calls at the tail (loop signal)
         "plat": "cc",                     # ★platform marker — the only key separating external CLI rows (`ext_rows`)

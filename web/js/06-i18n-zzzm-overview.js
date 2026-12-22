@@ -12,7 +12,7 @@ Object.assign(I18N.ko, {
   'Wrote files here': '여기에 파일을 씀', 'Touched, no writes': '접근만 함, 쓰기 없음',
   'current': '진행 중', 'pending': '대기', 'Stage list not loaded': '단계 목록을 아직 불러오지 못함',
   'Not built': '아직 없음',
-  'Ended sessions': '끝난 세션', 'Resize side cards': '옆 카드 높이 조절',
+  'Ended sessions': '끝난 세션', 'New session': '새 세션', 'Resize side cards': '옆 카드 높이 조절',
   'Drag to resize the height · arrows 24px · double-click/Home = default': '끌어서 높이 조절 · 방향키 24px · 더블클릭/Home = 기본값',
   // Side panel tabs and rows (49b)
   '{n} open runs': '진행 중인 실행 {n}개', 'Worst recent verdict {v}': '최근 가장 나쁜 판정 {v}', '{n} stale maps': '오래된 지도 {n}개', '{n} flows': '흐름 {n}개',

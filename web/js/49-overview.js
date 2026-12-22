@@ -82,7 +82,7 @@ function ovRunLine(x, r, k){
 // R2 «active turn» = plNowSt work, or a blocked/needs-you row whose turn is still running (tool, think…): that card carries the blue ring.
 const OV_END_ST = ['done', 'abort', 'gone'], OV_ACT_ST = ['tool', 'think', 'run', 'sent', 'stopping'], OV_END_MAX = 6;
 function ovEndOf(x){ return !!x && OV_END_ST.indexOf(x.state) >= 0; }
-function ovUnk(x){ return !!x && !x.blocked && (!x.state || x.state === 'unknown'); }
+function ovUnk(x){ return !!x && !x.blocked && !x.fresh && (!x.state || x.state === 'unknown'); }   // fresh = no turn yet, process alive: counted idle
 // Ended rows shown under the live cards: deduped by key, never a live key, most recent first (unknown age last), at most OV_END_MAX.
 function ovEnded(ss, live){
   const seen = new Set((live || []).map(ovKey)), out = [];
@@ -108,7 +108,7 @@ function ovEndBtn(n){
 // ⚠project, cwd, branch and model are user data: esc() only, never T().
 function ovSessCard(x){
   const end = ovEndOf(x), unk = !end && ovUnk(x), dim = end || unk, k = dim ? 'idle' : plNowSt(x);
-  const st = end ? T(x.state === 'abort' ? 'Aborted' : 'Ended') : unk ? T('Unknown', 'short') : T(PLNOW_ST[k]);   // abort keeps its own word (20 LBL): the process may still hold its tab
+  const st = end ? T(x.state === 'abort' ? 'Aborted' : 'Ended') : unk ? T('Unknown', 'short') : x.fresh && k === 'idle' ? T('New session') : T(PLNOW_ST[k]);   // abort keeps its own word (20 LBL): the process may still hold its tab
   const act = !dim && (k === 'work' || OV_ACT_ST.indexOf(x.state) >= 0);
   const cwd = x.cwd || '', fn = ovFilesN(x), ftx = fn ? ovFilesTxt(fn) : '', br = ovBranch(x), r = dim ? null : ovOpenRun(x);
   const it = { cwd, plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (as 48j)

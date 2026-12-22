@@ -510,6 +510,17 @@ def _tail_rows(fp):
         n *= 4
 
 
+def _no_turn_yet(fp, rows, shape):
+    """True only when the whole file was read and holds no turn (a session just started or cleared).
+    ⚠A file larger than the read window proves nothing: its turns may sit before the tail."""
+    if shape is not None or len(rows) >= 600 or any(_ASSIST_RE.search(l) for l in rows):
+        return False
+    try:
+        return 0 < os.path.getsize(fp) <= _TAIL_N0
+    except OSError:
+        return False
+
+
 def _parse_transcript(fp):
     """Extract **metadata only** from the transcript tail (conversation is not copied). This result is the unit stored in the cache.
 
@@ -541,5 +552,6 @@ def _parse_transcript(fp):
             "model": t["model"], "task": t["task"], "reply": shp["reply"],
             # ⚠an open ask is a pending tool: _sess_state reads askTool only with shape "tool"
             "shape": "tool" if ask_tool else shp["shape"], "ask": shp["ask"], "askTool": ask_tool, "abort": shp["abort"], "err": shp["err"],
+            "fresh": _no_turn_yet(fp, rows, shp["shape"]),
             # ⚠the span the rows actually cover, not the 400 KB read window: 600 short rows can end well inside it
             "rep": _tail_rep(rows), "pmode": _pmode_of(fp, rows, sum(len(l.encode("utf-8")) + 1 for l in rows))}

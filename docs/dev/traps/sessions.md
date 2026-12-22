@@ -68,6 +68,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ SessionStart writes `sesspid/<claude pid>` = sid; on `source` "clear" it appends `{at, pid, old, new}` to `clears.jsonl`; `clear_links()`/`clear_of(sid)` read it; timeline row `clr`.
   - ⚠Pid = hook parent, or its parent when that is a shell. Never pair by cwd (several sessions share one); rows without a record get no `clr` key.
   - ⚠The selfcheck cwd-staleness fallback (`sessions_health._cleared_in_cwd`, for clears before the hook existed) silences every unconfirmed row in that cwd — broad on purpose; narrow it if a real dead session ever hides behind it.
+- **A session right after /clear read «Unknown» and was left out of «Live sessions»** (2026-12-22; `parse._no_turn_yet` · `sessions._fresh`).
+  - Cause: no turn record means `last_shape is None`, and `_sess_state` answers «unknown» for that whether the file is new or its tail is unreadable.
+  - ⇒ Row flag `fresh` = the whole file was read, it holds no turn, and the process is proven alive; the page shows «New session» and counts it idle. Test `tests/test_fresh_session.py`.
+  - ⚠Do not return «wait» for it: that raises the done-and-waiting signals. ⚠A file past the read window or unreadable liveness stays «Unknown».
 - **A shared-history profile is an account but not a scan root** (2026-10-12; `chouette/claude_roots.py`).
   - Cause: a profile whose `projects/` symlinks to another root's writes transcripts there, so the file path cannot say which account ran a session; scanning it again would double every row.
   - ⇒ `roots()` drops it (projects realpath already seen); `accounts()` keeps it; `acct_of(sid, fp)` reads the SessionStart record `ACCT_DIR/<sid>` (one line = config dir) and falls back to `root_of(fp)`.

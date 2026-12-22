@@ -417,6 +417,16 @@ class Overview(unittest.TestCase):
         self.assertIn("<b>1</b> Working", k)
         self.assertEqual(run(H + "SESS = " + js([sess(1), sess(2, state="done")]) + "; console.log(JSON.stringify(ovLive(SESS).map(x => x.sid)));"), ["s01"])   # ovLive unchanged (49d uses it)
 
+    def test_fresh_session_is_new_and_counted_idle(self):
+        h = html(js([sess(1), sess(2, state="unknown", fresh=True)]))
+        c = self._card(h, "s02")
+        self.assertIn('<span class="ovst stat-w is-idle">New session</span>', c)
+        self.assertNotIn("Unknown", c)
+        self.assertNotRegex(h, r'class="ovc ovc-(unk|end)[^"]*" data-ovs="sid:s02"')
+        k = re.search(r"<div class=ovk role=status>(.*?)</div>", h).group(1)
+        self.assertIn("<b>2</b> Live sessions", k)
+        self.assertIn("<b>1</b> Idle", k)
+
     def test_r3_cleared_sid_not_ended(self):
         # #290: the pre-/clear sid (clrBy) of a live terminal is no «Ended» ghost; an unrelated ended row still is
         rows = [sess(2), sess(1, state="done", cwd="/w/p02", clrBy="s02"), sess(3, state="done")]

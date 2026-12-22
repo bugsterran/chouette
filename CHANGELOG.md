@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Sessions: a session that has no turn yet (just started, or right after `/clear`) reads «New session» instead of «Unknown», and Overview counts it as a live idle session.
 - Overview: the «Pipelines» tab lists open and recently finished runs first and «Findings» under them; findings on top used to push the runs out of the panel.
 - Security checks: the issues window no longer reads as if the edit/commit gate had lifted when only the newest «Request fix» was done. An earlier security-fix request that still gates the repo (acked without a reviewed run, not stopped, under 24 h old) now shows its own warning line under the newest one.
 - Security fix requests: a run whose review stage was only closed because the session went idle (no review agent came back) no longer counts as a reviewed fix, so it no longer lifts the edit/commit gate.
