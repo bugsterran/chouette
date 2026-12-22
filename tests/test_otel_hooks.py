@@ -172,6 +172,8 @@ class HookFiresCase(_Base):
         self.assertEqual(h.hook_fires("PreToolUse", "Read", "2026-09-30")[0], 0)
         self.assertEqual(h.hook_fires("Stop", "", "2026-09-30")[0], 1)
         self.assertIsNone(h.hook_fires("Stop", "", "2026-10-03"))   # no firing recorded since then
+        for ev in ("PreCompact", "PostCompact", "Notification"):    # event type never reported: unknown, not 0
+            self.assertIsNone(h.hook_fires(ev, "", "2026-09-30"))
 
     def test_sanitised_or_missing_subject_is_ambiguous_for_specific_matchers(self):
         self._fire("2026-10-01", "PreToolUse", "PreToolUse:mcp_tool")

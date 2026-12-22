@@ -352,6 +352,9 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Fix: OTel `hook_execution_complete` fires once per firing with `hook_name` = `Event:<tool or source>`; every hook whose matcher fits that subject ran, so per-hook counts come from matching stored `Event:subject` keys.
 - ⚠MCP tools arrive as `mcp_tool` (unless OTEL_LOG_TOOL_DETAILS=1) and SubagentStart/Stop carry no subject: a specific matcher there is ambiguous → keep the transcript count, never claim 0.
 - ⚠Counts are global across projects (session id is never stored); a project-scope hook's 0 is still a real 0.
+- ★**PreCompact, PostCompact and Notification hooks showed «did not run in 31 days» while running** (2026-12-22: 181 compactions in the transcripts, 0 firings of the three in 32 days of OTel, 0 transcript hook records). Cause: the CLI sends no `hook_execution_complete` for them (SessionEnd neither).
+  - ⇒ `hook_fires` returns None for an event type the store never saw → «?», no `never_ran`. Data-driven: if a CLI version starts sending them, counts appear by themselves. `tests/test_otel_hooks.py`.
+  - ⚠A 0 is claimed only for an event type that has reported at least once; do not hard-code the event list.
 - ⚠A 0 (and `never_ran`) needs ≥ 3 covered days (`HN_FIRE_MIN_D` · `VD_FIRE_MIN_D`) — coverage starts the day the store first saw a firing; before that a silent hook stays «?».
 
 ## A guard deny that is not saved shows «Blocked 0» (`hooks/pl_guard.py` `_commit`/`_skip` · `plf_store._deny_save`)

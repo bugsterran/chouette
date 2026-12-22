@@ -226,7 +226,8 @@ def hook_cost(ev, matcher, since_ymd):
 
 
 def hook_fires(ev, matcher, since_ymd):
-    """(runs, from_ymd, ambiguous) of one hook entry from `_ohn` over days >= since_ymd; None when no firing was recorded since then.
+    """(runs, from_ymd, ambiguous) of one hook entry from `_ohn` over days >= since_ymd; None when no firing was recorded since then
+    or the store never saw this event type.
     Every hook whose matcher fits the firing's subject runs in that firing, so a silent hook is counted too.
     ambiguous = some firings could not be attributed (sanitised MCP subject, or a subagent event with a specific matcher)."""
     if not _oh_meta["loaded"]:
@@ -235,6 +236,9 @@ def hook_fires(ev, matcher, since_ymd):
     allm = not m or m == "*"
     n, first, amb = 0, "", False
     with _oh_lock:
+        # ⚠The CLI sends no firing for some events (PreCompact, PostCompact, Notification, SessionEnd): absence there is unknown, not 0.
+        if not any(k.partition(":")[0] == ev for day in _ohn.values() for k in day):
+            return None
         for dk in sorted(_ohn):
             if dk < since_ymd or not _ohn[dk]:
                 continue
