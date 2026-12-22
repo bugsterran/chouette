@@ -183,6 +183,31 @@ class HookFiresCase(_Base):
         self.assertTrue(h.hook_fires("SubagentStop", "Explore", "2026-10-01")[2])
         self.assertEqual(h.hook_fires("SubagentStop", "", "2026-10-01"), (1, "2026-10-01", False))
 
+    def test_mcp_names_telemetry_hides(self):
+        self._fire("2026-10-01", "PreToolUse", "PreToolUse:mcp_tool")
+        for m, want in (("mcp__x", (0, False)), ("mcp__x__y", (0, True)), ("Edit.*", (0, True)), ("^Edit", (0, False)), (".*", (1, False))):
+            f = h.hook_fires("PreToolUse", m, "2026-10-01")
+            self.assertEqual((f[0], f[2]), want, m)
+        self.assertIsNone(h.hook_fires("PreToolUse", "(", "2026-10-01"))        # does not compile: unknown, not 0
+
+    def test_over_marks_more_firings_than_finished_calls(self):
+        def fire(n, name):
+            for _ in range(n):
+                self._fire("2026-10-01", name.partition(":")[0], name)
+        over = lambda m, post=("",), ev="PreToolUse": h.hook_over(ev, m, "2026-09-30", post)
+        fire(10, "PreToolUse:Bash")
+        self.assertFalse(over("Bash"))                       # no finished call on record
+        fire(1, "PostToolUseFailure:Bash")
+        self.assertFalse(over("Bash"))                       # only the failure event is hooked: nothing to compare
+        fire(5, "PostToolUse:Bash")
+        self.assertTrue(over("Bash"))
+        self.assertFalse(over("Bash", ()))                   # only a project hook reports PostToolUse
+        self.assertFalse(over("Bash", ("Edit",)))
+        self.assertFalse(over("Read"))
+        self.assertFalse(over("Bash", ev="PostToolUse"))
+        fire(2, "PermissionDenied:Bash")
+        self.assertFalse(over("Bash"))                       # 10 = 1.25 x 8
+
     def test_round_trip_and_prune(self):
         self._fire("2026-08-01", "PreToolUse", "PreToolUse:Bash")
         self._fire("2026-10-01", "PreToolUse", "PreToolUse:Bash")
@@ -234,7 +259,66 @@ class HookCostIngestCase(_Base):
         self.assertIsNone(h.hook_cost("PreToolUse", "Bash", "2026-09-30"))
 
 
+    def test_output_from_the_fields_the_cli_sends(self):
+        def rec(**kw):   # the CLI never sent stderr_chars
+            at = {"event.name": "hook_execution_complete", "session.id": "s", "hook_event": "PreToolUse", "hook_name": "PreToolUse:Bash",
+                  "total_duration_ms": 5, "num_blocking": 0, "num_non_blocking_error": 0, "num_cancelled": 0}
+            at.update(kw)
+            self._reset()
+            o._otel_ingest(_payload(_attrs(at)))
+            x = h._ohx.get("2026-10-01", {}).get("PreToolUse:Bash")
+            return x and x[3]
+        self.assertEqual(rec(stdout_chars=0), 0)
+        for k in h.OH_OUT_KEYS:
+            self.assertEqual(rec(**dict({"stdout_chars": 0}, **{k: 3})), 1, k)
+        self.assertIsNone(rec())                                          # CLI before 2.1.280
+        self.assertIsNone(rec(stdout_chars=0, num_non_blocking_error=1))   # sizes cover succeeded hooks only
+        self.assertIsNone(rec(stdout_chars=0, num_cancelled=1))
+
+
+class HookRulesCase(unittest.TestCase):
+    """The documented matcher, background and default-timeout rules of a hook entry."""
+
+    def test_matcher_table(self):
+        T, F = True, False
+        for m, sub, want in (
+                ("", "Bash", T), ("*", "Bash", T), (None, "Bash", T), ("Bash", "Bash", T), ("Bash", "BashOutput", F),
+                ("Edit|Write", "Write", T), ("Edit, Write", "Write", T), ("Edit|Write", "NotebookEdit", F),
+                ("^Notebook", "NotebookEdit", T), ("Edit.*", "NotebookEdit", T), ("^Edit$", "NotebookEdit", F),
+                ("mcp__x__.*", "mcp__x__y", T), ("mcp__x", "mcp__x__y", F), ("code-reviewer", "code-reviewer", T), ("(", "(", None)):
+            self.assertIs(h.hook_fits(m, sub, "PreToolUse"), want, (m, sub))
+        # these two events split on «|» only and read a comma or hyphen as a regex
+        self.assertFalse(h.hook_fits("rate_limit, unknown", "unknown", "StopFailure"))
+        self.assertTrue(h.hook_fits("rate_limit|unknown", "unknown", "StopFailure"))
+        self.assertTrue(h.hook_fits("a-b", "xa-bx", "FileChanged"))
+
+    def test_default_timeouts(self):
+        for ev, hk, want in (
+                ("PreToolUse", {}, 600), ("Stop", {"type": "http"}, 600), ("Stop", {"type": "mcp_tool"}, 600), ("Stop", {"type": "prompt"}, 30),
+                ("Stop", {"type": "agent"}, 60), ("UserPromptSubmit", {}, 30), ("Interrupt", {}, 30), ("PreModelSwitch", {}, 30),
+                ("PostModelSwitch", {}, 30), ("MessageDisplay", {}, 10), ("SessionEnd", {}, None), ("Stop", {"timeout": 5}, None),
+                ("Stop", {"type": "new"}, None)):
+            self.assertEqual(h.hook_tdef(ev, hk), want, (ev, hk))
+
+    def test_background(self):
+        self.assertTrue(h.hook_bg("Stop", {"type": "command", "async": True}))
+        self.assertTrue(h.hook_bg("Stop", {"asyncRewake": True}))
+        self.assertFalse(h.hook_bg("Interrupt", {"async": True}))      # ignored there
+        self.assertFalse(h.hook_bg("Stop", {"type": "http", "async": True}))
+        self.assertFalse(h.hook_bg("Stop", {"async": "true"}))
+
+
 class HookCostCase(_Base):
+    def test_full_compares_the_days_output_was_measured(self):
+        h._oh_add(_ts("2026-09-28"), "PreToolUse", 5, 0, "PreToolUse:Bash")      # before the CLI sent sizes
+        self._fire("PreToolUse:Bash", 5, d="2026-09-29")
+        h._oh_add(_ts("2026-09-29"), "PreToolUse", 5, 0, "PreToolUse:Bash")      # first day: only part of it measured
+        self.assertFalse(h.hook_cost("PreToolUse", "Bash", "2026-09-01")["full"])   # no full day yet
+        self._fire("PreToolUse:Bash", 5, d="2026-09-30")
+        self.assertTrue(h.hook_cost("PreToolUse", "Bash", "2026-09-01")["full"])
+        h._oh_add(_ts("2026-10-01"), "PreToolUse", 5, 0, "PreToolUse:Bash")      # an unmeasured firing on a full day
+        self.assertFalse(h.hook_cost("PreToolUse", "Bash", "2026-09-01")["full"])
+
     def _fire(self, name, dur, blk=False, out=False, d="2026-10-01"):
         h._oh_add(_ts(d), name.partition(":")[0], dur, 0, name, blk=blk, out=out)
 
@@ -244,7 +328,7 @@ class HookCostCase(_Base):
         self._fire("PreToolUse:Edit", 100, blk=True)
         self._fire("PreToolUse:Bash", 9999, d="2026-09-01")    # before since
         c = h.hook_cost("PreToolUse", "Bash", "2026-09-30")
-        self.assertEqual(c, {"mruns": 2, "ms": 2000, "blk": 0, "out": 1, "subs": ["Bash"], "amb": False})
+        self.assertEqual(c, {"mruns": 2, "ms": 2000, "blk": 0, "out": 1, "subs": ["Bash"], "amb": False, "full": True})
         c = h.hook_cost("PreToolUse", "*", "2026-09-30")
         self.assertEqual((c["mruns"], c["blk"], sorted(c["subs"])), (3, 1, ["Bash", "Edit"]))
         self.assertIsNone(h.hook_cost("PreToolUse", "Read", "2026-09-30"))

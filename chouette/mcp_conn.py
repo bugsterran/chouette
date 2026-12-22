@@ -135,12 +135,6 @@ def _sum(use, keys):
     return sum(int(u.get("n") or 0) for u in us), max([int(u.get("last") or 0) for u in us] or [0])
 
 
-def _mirror(ks):
-    """skill:<n> <-> cmd:<n>: Claude Code calls a skill and a slash command of one name through the same Skill tool."""
-    return list(dict.fromkeys(ks + [("cmd:" if k.startswith("skill:") else "skill:") + k.partition(":")[2]
-                                    for k in ks if k.startswith(("skill:", "cmd:"))]))
-
-
 def _md_rows(items, use, pre):
     """Skill/cmd (pre "skill:") or agent (pre "agent:") rows, one per name: project > user > plugin, skill before cmd.
     Keys = toolinv ukey + ukeys (+ the skill/cmd mirror). Keys of no loadable item: `skill:`/`agent:` -> scope seen;
@@ -149,7 +143,7 @@ def _md_rows(items, use, pre):
     for it in sorted(items, key=lambda x: (MC_SCOPES.index(x["scope"]), x["kind"] != "skill")):
         nm = str(it["name"])[:MC_NAME_MAX]
         ks = [k for k in [it["ukey"]] + list(it.get("ukeys") or []) if k]
-        ks = _mirror(ks) if sk else ks
+        ks = toolinv._mirror(ks) if sk else ks
         used.update(ks)
         if nm in names:
             continue
@@ -163,7 +157,7 @@ def _md_rows(items, use, pre):
         if nm in names or not _NAME_OK.fullmatch(nm or "\0"):
             continue
         names.add(nm)
-        n, last = _sum(use, _mirror([k]) if sk else [k])
+        n, last = _sum(use, toolinv._mirror([k]) if sk else [k])
         r = {"name": nm, "scope": "seen", "plug": "", "path": "", "n": n, "last": last}
         rows.append(dict(r, kind="skill") if sk else _with_run(r, use, [k]))
     return rows
@@ -214,13 +208,14 @@ def _with_run(r, use, keys):
 
 def _hook_rows(items, use):
     """One node per hook event: configured entries (scope · path · matcher) + this session's runs per hookName.
-    ⚠Counts `hook:` keys only — `hookc:`/`hookctx:` are the same run recorded again. Never the command or its output."""
+    ⚠Counts `hook:` keys only — `hookc:`/`hookctx:` are the same run recorded again. Never the command or its output.
+    ⚠No `hook:` record = n/last None: the CLI writes none for a silent hook, so 0 would claim it never ran."""
     evs = {}
     for it in sorted(items, key=lambda x: MC_SCOPES.index(x["scope"])):
         e, g = str(it["key"][1])[:MC_NAME_MAX], it.get("entry") or {}
         plug = _plug_name(os.path.dirname(os.path.dirname(it["file"]))) if it["scope"] == "plugin" else ""
         d = evs.setdefault(e, {"name": e, "scope": it["scope"], "plug": plug, "path": toolinv._abbrev(it["path"]),
-                               "files": [], "subs": {}, "n": 0, "last": 0})
+                               "files": [], "subs": {}, "n": None, "last": None})
         m = g.get("matcher") if isinstance(g, dict) else None
         if len(d["files"]) < MC_FILE_MAX:
             d["files"].append({"scope": it["scope"], "path": toolinv._abbrev(it["path"]),
@@ -231,9 +226,9 @@ def _hook_rows(items, use):
             continue
         e = hn.partition(":")[0]
         d = evs.get(e) or evs.setdefault(e, {"name": e, "scope": "seen", "plug": "", "path": "", "files": [], "subs": {},
-                                             "n": 0, "last": 0})
+                                             "n": None, "last": None})
         n, last = int(u.get("n") or 0), int(u.get("last") or 0)
-        d["n"], d["last"], d["subs"][hn] = d["n"] + n, max(d["last"], last), {"name": hn, "n": n, "last": last}
+        d["n"], d["last"], d["subs"][hn] = (d["n"] or 0) + n, max(d["last"] or 0, last), {"name": hn, "n": n, "last": last}
     for d in evs.values():
         d["subs"] = sorted(d["subs"].values(), key=lambda s: (-s["n"], s["name"]))[:MC_SUB_MAX]
     return list(evs.values())

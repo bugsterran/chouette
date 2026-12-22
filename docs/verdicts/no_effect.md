@@ -1,7 +1,7 @@
 # no_effect
 
 ## Meaning
-The hook ran 50 or more times and never blocked and never printed anything, measured by OTel.
+The hook ran 50 or more times and never blocked and never printed anything, measured by OTel. If any of those runs failed, was cancelled or was not measured, this is not reported.
 
 ## Why it matters
 A hook with no visible effect may be leftover load. Side effects such as file writes are not visible here, so it may still be doing its job.

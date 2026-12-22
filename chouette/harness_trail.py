@@ -7,7 +7,7 @@ import re
 import subprocess
 import time
 
-from chouette import gitinfo
+from chouette import gitinfo, harness_evidence
 
 TR_MAX = 5                 # newest pairs / newest PASS rows returned
 TR_GIT_TIMEOUT = 2
@@ -58,7 +58,7 @@ def _norm(r, ci=False):
             f = s.get("failed")
             failed += f if isinstance(f, int) and not isinstance(f, bool) and f > 0 else 0
     head = r.get("head") if isinstance(r.get("head"), str) and TR_HEX.fullmatch(r["head"]) else ""
-    return {"ts": float(ts), "mode": mode, "rc": rc, "head": head, "dirty": r.get("dirty") is True, "steps": steps,
+    return {"ts": float(ts), "mode": mode, "rc": rc, "head": head, "dirty": harness_evidence.dirty_of(r), "steps": steps,
             "failed": failed}
 
 
@@ -114,7 +114,7 @@ def _fix(f, p, ctx):
     flipped = [n for n in fs if fs[n] != 0 and ps.get(n) == 0]
     still = [n for n in fs if n in ps and fs[n] != 0 and ps[n] != 0]   # failed in both runs; a step only one run had is not «still»
     commits = None
-    if f["head"] and p["head"] and not p["dirty"]:
+    if f["head"] and p["head"] and p["dirty"] is False:
         if f["head"] == p["head"]:
             commits = 0
         else:
@@ -129,8 +129,8 @@ def _evidence_state(p, later):
     ok = set(n for n, rc in p["steps"] if rc == 0)
     st, steps, at = "held", [], 0
     for r in later:
-        if r["rc"] != 0 and r["dirty"]:
-            continue   # ⚠a dirty tree holds the next change's uncommitted work, code the PASS never saw: its red is not this PASS breaking
+        if r["rc"] != 0 and r["dirty"] is not False:
+            continue   # ⚠a dirty (or unknown, None) tree holds the next change's uncommitted work, code the PASS never saw: its red is not this PASS breaking
         if r["rc"] != 0:
             hit = [n for n, rc in r["steps"] if rc != 0 and n in ok]
             if hit and st != "broke":
@@ -167,7 +167,7 @@ def _held(p, rows, ctx, head):
     later = [r for r in rows if r["mode"] == p["mode"] and r["ts"] > p["ts"]]
     st, steps, at = _evidence_state(p, later)
     git = False
-    if st == "held" and p["dirty"]:
+    if st == "held" and p["dirty"] is not False:
         st = "unchecked"
     elif st == "held" and p["head"] and head:
         st, git = _git_state(p, ctx, head)
@@ -258,6 +258,19 @@ def report(rows, repo, git=True):
         if len(_TR_CACHE) >= TR_CACHE_MAX:
             _TR_CACHE.clear()
         _TR_CACHE[key] = out
+    return out
+
+
+def landed(repo, shas, git=True):
+    """{sha: held | reverted | gone | unchecked} of the commits PASSes with uncommitted changes landed in: the git half of
+    states(), which cannot judge such a PASS. ⚠A git miss or exhausted budget is «unchecked», never «held»."""
+    out = dict((s, "unchecked") for s in shas)
+    ctx = _Ctx(repo, bool(out and git and isinstance(repo, str) and repo), 1 + TR_STATES_GIT * len(out))
+    head = _head(ctx) if ctx.on else ""
+    for s in out if head else ():
+        st, ok = _git_state({"head": s}, ctx, head)
+        if ok:
+            out[s] = st
     return out
 
 

@@ -1,4 +1,4 @@
-"""Harness hook-cost reasons (47h hnVdTxtHook via 47b hnVdTxt): #28 R1 slow text · R2 «k hooks combined» only for k >= 2 · R3 limit sentence · R4 «time and effect not measured yet» hint."""
+"""Harness hook-cost reasons (47h hnVdTxtHook via 47b hnVdTxt): #28 R1 slow text · R2 «k hooks combined» only for k >= 2 · R3 limit sentence · R4 «time and effect not measured» hint."""
 import json
 import os
 import subprocess
@@ -54,10 +54,10 @@ class HarnessHookCost(unittest.TestCase):
         rows = [dict(base, n=12, nsrc="otel", cost=None), dict(base, n=12, nsrc="otel", cost={"runs": 12, "avg": 5, "blk": 0, "out": 1, "k": 1}),
                 dict(base, n=12, nsrc="", cost=None), dict(base, n=0, nsrc="otel", cost=None)]
         h = _js("LANG = 'en'; console.log(JSON.stringify(%s.map(h => hnChip(h, false))))" % json.dumps(rows))
-        self.assertIn("time and effect not measured yet", h[0])   # R4: OTel saw it fire, cost unknown
+        self.assertIn(">time and effect not measured<", h[0])   # R4: OTel saw it fire, cost unknown
         self.assertNotIn('class="hnvdr', h[0])   # a hint, not a verdict row
         for x in h[1:]:
-            self.assertNotIn("not measured yet", x)   # measured · no OTel data · never fired
+            self.assertNotIn("not measured", x)   # measured · no OTel data · never fired
 
     def test_other_ids_fall_back(self):
         self.assertEqual(_js("console.log(JSON.stringify([hnVdTxtHook({why: 'zz'}), hnVdTxtHook({why: 'dup'})]))"), [None, None])

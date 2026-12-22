@@ -126,8 +126,26 @@ def _key(proj):
     return hashlib.sha1(os.path.realpath(proj).encode("utf-8", "surrogateescape"), usedforsecurity=False).hexdigest()[:16]
 
 
+def _flush_replaced():
+    """Ledger rows of the finished runs this call replaced (plf_stage._REPLACED).
+    ⚠Only when the replacement reached the runs file: a refused dispatch or bash_denied's dry run drops it, and the run
+    may still be continued — its early row would then block the real one (_same_run). Never raises: runs live."""
+    try:
+        todo, plf_stage._REPLACED[:] = list(plf_stage._REPLACED), []
+        if not todo or not plf_base._SID:
+            return
+        past = plf_store._load(os.path.join(plf_base.MARK_DIR, plf_base._SID[0] + ".runs.json")).get("past")
+        for name, r, end in todo:
+            if any(isinstance(x, dict) and x.get("t0") == r.get("t0") for x in past.get(name) or []):
+                _ledger_add(r, name, end)
+    except Exception:
+        pass
+
+
 def _autoscore():
-    """Score each run ended in this call where seeds.json exists, and ask for the weekly report (pl_report --auto)."""
+    """Write the rows of replaced runs, score each run ended in this call where seeds.json exists, and ask for the weekly
+    report (pl_report --auto)."""
+    _flush_replaced()
     todo, _CLOSED[:] = list(dict.fromkeys(_CLOSED)), []
     for proj, name, since, repo in todo:
         try:
@@ -245,12 +263,12 @@ def _stage_tokens(r, name, now):
 
 def _stage_summary(r, name, now):
     """Row `ss` = {title: {s, sec, n, tok}} (≤ SS_MAX); tok None = unknown (main-run stage, no transcript, over budget),
-    never 0; skip stages carry no tok."""
+    sec None = end not seen (r["nosec"], set by plf_stage._close_replaced), never 0; skip stages carry no tok."""
     st = r.get("st") if isinstance(r.get("st"), dict) else {}
     ss = {}
     for title, e in list(st.items())[:plf_stage.SS_MAX]:
         if isinstance(title, str) and isinstance(e, dict) and e.get("s") in SS_STATES:
-            ss[title] = {"s": SS_STATES[e["s"]], "sec": _stage_secs(e), "n": int(e.get("n") or 0)}
+            ss[title] = {"s": SS_STATES[e["s"]], "sec": None if title == r.get("nosec") else _stage_secs(e), "n": int(e.get("n") or 0)}
     try:
         tk = _stage_tokens(r, name, now)
     except Exception:
@@ -261,8 +279,31 @@ def _stage_summary(r, name, now):
     return ss
 
 
+def _gate_results(r, name, proj, now):
+    """Row `gr` = {gated stage title: rc of the newest evidence row of its gate's mode, from the stage's last pass start to
+    `now`}. No row, an ungraded gate, a skipped stage or any error leaves the title out (unknown, never a pass).
+    ⚠Stored at run end: evidence.jsonl keeps days, findings read 30. ⚠Its rows name the repo, not the session, so a
+    parallel session's gate run in the same window counts here."""
+    out = {}
+    try:
+        import pl_guard   # lazy: a missing or broken guard file must not turn the flow off
+        rows = pl_guard._ev_rows(plf_base, pl_guard._repos(plf_base, proj))   # newest first
+        for s in plf_store._stages(r.get("proj"), name)[0]:
+            e, mode = r["st"].get(s["title"]), pl_guard.gate_mode(s.get("gate"))
+            if not mode or not isinstance(e, dict) or e.get("s") not in SS_STATES or e["s"] == "skip":
+                continue
+            start = int(e.get("p0", e.get("t0")))   # evidence ts is whole seconds
+            rc = [x[2] for x in rows if x[1] == mode and start <= x[0] <= now][:1]
+            if rc and len(out) < plf_stage.SS_MAX:
+                out[s["title"]] = rc[0]
+    except Exception:
+        pass
+    return out
+
+
 def _ledger_add(r, name, now):
-    """Append ended run `r` as {name, t0, end, lb, deny, dc, h0, h1, ss}. ⚠Titles, counts and hashes only, never tool
+    """Append ended run `r` as {name, t0, end, lb, deny, dc, h0, h1, ss, gc, gr}. ⚠Rows are not in `end` order: a replaced
+    run is written late, with its last activity as `end`. ⚠Titles, counts and hashes only, never tool
     input; only for a git repo (the result layer needs one); fail-silent — this hook runs live."""
     try:
         if isinstance(r, dict):   # a refused last dispatch has no later Pre of this run to take it back
@@ -296,6 +337,7 @@ def _ledger_add(r, name, now):
         # ⚠Always written ({} = no gate failed): a row without gc is an older row, unknown — not «passed»
         row["gc"] = {t: int(n) for t, n in (r.get("gc") or {}).items()
                      if isinstance(t, str) and isinstance(n, int) and n > 0} if isinstance(r.get("gc"), dict) else {}
+        row["gr"] = _gate_results(r, name, proj, now)
         d = os.path.join(plf_base.DATA_DIR, "eval", _key(proj))
         os.makedirs(d, mode=0o700, exist_ok=True)
         p = os.path.join(d, "runs.jsonl")

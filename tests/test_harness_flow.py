@@ -9,6 +9,7 @@ from tests._load import load, chouette
 
 load()
 HF = chouette("harness_flow")
+OC = chouette("pl_outcome")
 NOW = 1_800_000_000.0
 KEYS = ["req", "guard", "edit", "gate", "review", "commit", "keep"]
 
@@ -33,12 +34,14 @@ class FlowTest(unittest.TestCase):
         os.makedirs(self.plm)
         self.calls = []
         self.old = (HF.HF_DIR, HF._diff, HF._now)
+        self.old_eval, OC.OC_EVAL_DIR = OC.OC_EVAL_DIR, os.path.join(self.tmp, "eval")
         HF.HF_DIR, HF._now = self.plm, (lambda: NOW)
         HF._diff = self._fake_diff
         HF._HF_CACHE.clear()
 
     def tearDown(self):
         HF.HF_DIR, HF._diff, HF._now = self.old
+        OC.OC_EVAL_DIR = self.old_eval
         HF._HF_CACHE.clear()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -93,6 +96,22 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(n["commit"]["v"], {"head": "cccc333", "dirty": False})
         self.assertEqual((n["keep"]["st"], n["keep"]["v"]["state"]), ("ng", "broke"))
         self.assertEqual(n["req"]["st"], "ok")
+
+    def test_unknown_dirty_is_not_clean(self):
+        t0 = NOW - 1000
+        self._write("aaaaaaaa1111", {"chg": _run(self.repo, t0, NOW - 100, NOW - 100)})
+        old = _row(t0 + 10, "full", 0, "bbbb222")
+        del old["dirty"]
+        for row, want in ((_row(t0 + 10, "full", 0, "bbbb222", dirty=None), (None, "none", "pending")), (old, (False, "ok", ""))):
+            n = self._nodes(HF.flow(self.repo, [row], {})[0])
+            self.assertEqual((n["commit"]["v"]["dirty"], n["commit"]["st"], n["keep"]["why"]), want)
+
+    def test_commit_out_of_history_is_neutral(self):
+        self._write("aaaaaaaa1111", {"chg": _run(self.repo, NOW - 1000, NOW - 100, NOW - 100)})
+        for state, st in (("gone", "none"), ("reverted", "ng"), ("held", "ok")):
+            trail = {"held": [{"mode": "full", "head": "bbbb222", "state": state}]}
+            k = self._nodes(HF.flow(self.repo, [_row(NOW - 500, "full", 0, "bbbb222")], trail)[0])["keep"]
+            self.assertEqual((k["st"], k["v"]["state"], k["why"]), (st, state, ""))
 
     def test_no_review_no_keep_open_run(self):
         self._write("aaaaaaaa1111", {"chg": _run(self.repo, NOW - 500, NOW - 10)})
@@ -283,6 +302,26 @@ class GuardsTest(unittest.TestCase):
         self.assertEqual(g, {"runs": 4, "deny": 5, "unknown": 1, "codes": {"jump": 2, "agent": 1}})
         self.assertNotIn("secret", json.dumps(g))
         self.assertEqual(self.calls, [])   # no git
+
+    def _ledger(self, rows):
+        d = os.path.join(OC.OC_EVAL_DIR, OC.repo_key(self.repo))
+        os.makedirs(d)
+        with open(os.path.join(d, "runs.jsonl"), "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(r) + "\n" for r in rows))
+
+    def test_ledger_runs_counted_once(self):
+        """plmark keeps a few runs per pipeline; the ledger holds the rest of the 7 days."""
+        end = lambda name, t0, deny, dc: {"name": name, "t0": t0, "end": t0 + 50, "deny": deny, "dc": dc}
+        self._ledger([end("fix", NOW - 9000, 2, {"jump": 2}), end("fix", NOW - 5000, 1, {"verdict": 1, "evil": 4}),
+                      end("fix", NOW - 500, 1, {"jump": 1}), end("fix", NOW - HF.HF_KEEP_S - 900, 7, {"gate": 7})])
+        both = _run(self.repo, NOW - 500, NOW - 450, NOW - 450)   # ended, in the ledger too
+        both["deny"], both["dl"] = 1, [{"t": NOW - 460, "c": "jump"}]
+        opn = _run(self.repo, NOW - 300, NOW - 10)
+        opn["deny"], opn["dl"] = 1, [{"t": NOW - 200, "c": "agent"}]
+        self._write("aaaaaaaa1111", {"old-name": both, "chg": opn})   # renamed since: the ledger row carries the new name
+        self._write("bbbbbbbb2222", {"chg": opn})                     # the same open run in a second session's file
+        self.assertEqual(HF.guards(self.repo), {"runs": 4, "deny": 5, "unknown": 0, "codes": {"jump": 3, "verdict": 1, "agent": 1}})
+        self.assertEqual(HF.guards("", runs=[])["runs"], 0)   # demo never reads the ledger
 
     def test_empty_and_demo_runs(self):
         self.assertEqual(HF.guards(self.repo), {"runs": 0, "deny": 0, "unknown": 0, "codes": {}})

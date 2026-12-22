@@ -291,6 +291,25 @@ class McpConnKindsJs(unittest.TestCase):
         self.assertIn("None yet", c)
         self.assertFalse(nc)
 
+    def test_C7_unknown_beside_used_is_never_zero(self):
+        un = {"name": "Stop", "scope": "user", "plug": "", "path": "", "n": None, "last": None, "files": [], "subs": []}
+        both = dict(_DATA, kinds=dict(_DATA["kinds"], hook={"supported": True, "items": [_HK[0], un], "more": 0}))
+        only = dict(_DATA, kinds=dict(_DATA["kinds"], hook={"supported": True, "items": [un], "more": 0}))
+        one = (" LANG = 'en'; MCPC.sel = 'Stop'; const f = d => [mcpcKindSum(d, 'hook'), mcpcKindTiles(d, 'hook'), mcpcKindLegend('hook', d),"
+               " mcpcKindCalls(d, 'hook'), mcpcKindDetail(d, SESS[0], 'hook')];")
+        b, o, z = _js(_set("hook", data=both) + one + " console.log(JSON.stringify([f(D), f(%s), mcpcKindSum(%s, 'hook')]))"
+                      % (json.dumps(only), json.dumps(_DATA)))
+        self.assertEqual((b[0], o[0], z), ("1 used · 1 unknown", "1 unknown", "1 used · 1 unused"))
+        self.assertEqual(re.findall(r"<b>([^<]*)</b>", b[1])[-2:], ["1", "—"])
+        self.assertEqual(re.findall(r"<b>([^<]*)</b>", o[1])[-2:], ["—", "—"])
+        self.assertEqual((b[1].count(" disabled"), o[1].count(" disabled")), (1, 2))
+        self.assertIn("not recorded", b[2])
+        self.assertNotIn("Not used", b[2])
+        self.assertIn("not recorded", o[3])
+        for h in (o[3], b[4], o[4]):
+            self.assertNotIn("None yet", h)
+        self.assertNotIn("Not used", b[4])
+
     def test_R3_legend_counts_false_says_not_recorded(self):
         nc = dict(_DATA, plat="pi", kinds={"skill": {"supported": True, "items": [{"name": "a", "n": None, "last": None}], "more": 0, "counts": False}})
         out = _js(_set("skill") + " LANG = 'en'; const cc = mcpcLegend(D); MCPC.data = %s;"

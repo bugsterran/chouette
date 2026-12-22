@@ -130,7 +130,7 @@ def _demo_harness(a, path):
             h["last"] = t if h["n"] else 0
     body = {"ok": True, "plat": "cc", "plats": ["cc"], "proj": "", "days": 30, "events": ev, "scanning": False,
             "rules": [{"path": "~/.claude/CLAUDE.md", "size": 5200, "order": 1, "open": ""},
-                      {"path": "~/src/acme-web/AGENTS.md", "size": 52000, "order": 2, "open": ""}],
+                      {"path": "~/src/acme-web/AGENTS.md", "size": 52000, "chars": 51400, "order": 2, "open": ""}],
             "agents": [{"name": "code-reviewer", "scope": "user", "open": "", "pipes": [{"pipe": "change", "stage": "리뷰"}], "n": 22},
                        {"name": "release-bot", "scope": "", "open": "", "pipes": [{"pipe": "release", "stage": "배포"}], "n": 0}],
             "mcps": [{"name": "docs-search", "scope": "user", "plug": "", "transport": "stdio", "on": True, "n": 41, "last": t,
@@ -248,6 +248,7 @@ def _demo_cost_runs(a):
     whose gate block was followed by a skip (Overridden). Kept apart so the «What is guarding» counts stay as they are."""
     r = dict(_demo_flow_runs(a)[0])
     r["dl"] = [dict(r["dl"][0], r=a - 1.8 * H + 240), dict(r["dl"][1])]
+    r["deny"] = len(r["dl"])   # «Blocked» counts `deny`, so it must match the shortened list
     r["st"] = dict(r["st"])
     r["st"]["검증"] = dict(r["st"]["검증"], p0=a - 0.8 * H, k=2, ps=[{"a": a - 1.3 * H, "b": a - 1.0 * H, "s": "back"}])
     old = {"sid": "d3m0c0s70000", "name": "change-flow", "t0": a - 5.0 * H, "t1": a - 4.4 * H, "end": a - 4.4 * H, "deny": 1,
@@ -358,7 +359,7 @@ def _demo_pipelines(proj, demo_proj, empty_proj=None, unlisted=()):
 # GET /api/pipelines/eval for the demo: a fixed pl_eval_view.body() result (core may not import the pipeline
 # feature; tests/test_pl_eval_view.py asserts it still equals body() of the inputs). Invented counts.
 # ⚠No stage red "pass": DEMO_PIPE `red` counts the same verdicts (pipeline._red_counts) and must stay 0 for «Get started».
-DEMO_EVAL = {"ok": True, "graded": {"n": 0, "m": 4, "unred": 2, "unstable": ["검증"]},
+DEMO_EVAL = {"ok": True, "graded": {"n": 0, "m": 2, "unred": 2, "unstable": ["검증"]},
              "stages": [{"title": "설계", "catch": None, "red": "none", "unstable": False, "ci": None, "agree": None},
                         {"title": "구현", "catch": {"caught": 7, "n": 8}, "red": "fail", "unstable": False,
                          "ci": {"lo": 53, "hi": 98}, "agree": {"k": 3, "n": 3}},
@@ -450,8 +451,8 @@ def _demo_kinds(now, k):
     hk = []
     for ev, sc, ms, subs, ago in DEMO_KIND_HK:
         p = base(sc, "guard") + ("/hooks/hooks.json" if sc == "plugin" else "/settings.json")
-        n = sum(r for _h, r in subs)
-        hk.append({"name": ev, "scope": sc, "plug": "guard" if sc == "plugin" else "", "path": p, "n": n, "last": last(n, ago),
+        n = sum(r for _h, r in subs) or None   # = mcp_conn._hook_rows: an event with no record is unknown, not 0
+        hk.append({"name": ev, "scope": sc, "plug": "guard" if sc == "plugin" else "", "path": p, "n": n, "last": last(n, ago) if n else None,
                    "files": [{"scope": sc, "path": p, "matcher": m} for m in ms],
                    "subs": [{"name": h, "n": r, "last": last(r, ago)} for h, r in subs]})
     order = ("project", "user", "plugin", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order

@@ -67,6 +67,12 @@ def _shot(s):
     return {"w": _int(s.get("w"), 0, 10000), "lang": lang, "ok": s.get("ok") is True, "diff": _num(s.get("diff"))}
 
 
+def dirty_of(d):
+    """Worktree state of a raw or whitelisted row: True | False | None = recorded as unknown (git gave no answer).
+    ⚠A missing key is an older row and reads False; only an explicit null is unknown."""
+    return None if d.get("dirty", False) is None else d.get("dirty") is True
+
+
 def _row(d, repos):
     """Whitelisted row for one parsed line, or None when it is not a v1 record of one of `repos`."""
     if not isinstance(d, dict) or d.get("v") != 1 or d.get("kind") not in EV_KINDS or d.get("repo") not in repos:
@@ -74,7 +80,7 @@ def _row(d, repos):
     mode, head = d.get("mode"), d.get("head")
     steps = [x for x in (_step(s) for s in (d.get("steps") if isinstance(d.get("steps"), list) else [])[:40]) if x]
     row = {"kind": d["kind"], "ts": _ts(d.get("ts")), "mode": mode if isinstance(mode, str) and EV_MODE.fullmatch(mode) else "",
-           "head": head if isinstance(head, str) and EV_HEAD.fullmatch(head) else "", "dirty": d.get("dirty") is True,
+           "head": head if isinstance(head, str) and EV_HEAD.fullmatch(head) else "", "dirty": dirty_of(d),
            "rc": _rc(d.get("rc")), "steps": steps}
     if d["kind"] == "ci":
         row.update(mode="ci", steps=[], dirty=False)   # a CI row has no local steps or worktree state

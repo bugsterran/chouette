@@ -17,11 +17,12 @@ function hnSkGroups(cs){
 function hnSkSide(g, R){
   const kind = g[0].guard;
   if(kind === 'gate') return TV({msg: 'caught {n}', vars: {n: R.cp('fast').caught + R.cp('full').caught}});
-  if(kind === 'keep') return TV({msg: 'held {n} · reverted {m}', vars: {n: hnN(R.c.held), m: hnN(R.c.reverted)}});
+  if(kind === 'keep') return TV({msg: 'held {n} · reverted {m}', vars: hnUnchecked(R) ? {n: '–', m: '–'} : {n: hnN(R.c.held), m: hnN(R.c.reverted)}});
   if(kind !== 'guard') return '';
   const cs = R.g.codes && typeof R.g.codes === 'object' ? R.g.codes : {}, codes = [];
   g.forEach(c => (Array.isArray(c.codes) ? c.codes : []).concat(HN_SKCODE[c.name] || []).forEach(k => { if(typeof k === 'string' && HN_GD[k] && codes.indexOf(k) < 0) codes.push(k); }));
-  return codes.map(k => T(HN_GD[k], 'flow') + ': ' + TV({msg: 'Blocked {n}', vars: {n: hnN(cs[k])}})).join(' · ');
+  // ⚠gate/skipgate fire only when a pipeline sets requireGates: a 0 there would read as «the rule ran and blocked nothing».
+  return codes.filter(k => (k !== 'gate' && k !== 'skipgate') || hnN(cs[k])).map(k => T(HN_GD[k], 'flow') + ': ' + TV({msg: 'Blocked {n}', vars: {n: hnN(cs[k])}})).join(' · ');
 }
 function hnSkTitle(g){
   const k = g[0].guard, code = (g.map(c => HN_SKCODE[c.name]).filter(Boolean)[0]) || '';

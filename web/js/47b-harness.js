@@ -54,17 +54,20 @@ function hnSrcs(l){
   return (Array.isArray(l) ? l : []).map(x => { const m = String(x == null ? '' : x).match(/^(.*?)(-local)?$/);
     return HN_SCOPE[m[1]] ? T(HN_SCOPE[m[1]]) + (m[2] ? T(' local') : '') : m[0]; }).join(', ');
 }
-function hnVdTxt(v){
+// kind 'agent' = an agent row (only its missing-reference text differs).
+function hnVdTxt(v, kind){
   const a = v.vp || {}, n = x => String(x == null ? '' : x);
   switch(v.why){
     case 'hook_missing': return T('script file not found');
     case 'mcp_fail': return T('last record is a connection failure');
-    case 'ref_missing': return TV({msg: 'pipeline {n} · {m} uses it, but it is not defined', vars: {n: n(a.pipe), m: n(a.stage)}});
+    case 'ref_missing': return TV(kind === 'agent' ? {msg: 'pipeline {n} · {m}: no agent file with this name found (built-in ones are not listed)', vars: {n: n(a.pipe), m: n(a.stage)}}
+      : {msg: 'pipeline {n} · {m} uses it, but it is not defined', vars: {n: n(a.pipe), m: n(a.stage)}});
     case 'idle': return TV({msg: 'no tool call matched «{m}» in {n} days', vars: {n: n(a.days), m: n(a.matcher)}});
-    case 'never_ran': return TV({msg: 'did not run in {n} days', vars: {n: n(a.days)}});
+    case 'never_ran': return TV({msg: 'no firing this matcher fits in {n} days (all projects)', vars: {n: n(a.days)}});
     case 'dup': return TV({msg: 'same command registered again ({s})', vars: {s: hnSrcs(a.srcs)}});
-    case 'slow_block': return TV({msg: 'can hold {n} for up to {m} s', vars: {n: n(a.ev), m: n(a.timeout)}});
-    case 'rule_big': return TV({msg: 'large rule file ({n}B) — loaded into every session', vars: {n: fmtTok(Number(a.bytes) || 0)}});
+    case 'slow_block': return TV({msg: 'can hold {n} for up to {m} s', vars: {n: n(a.ev), m: n(a.timeout)}}) + (a.def ? ' ' + T('(default)') : '');
+    case 'rule_big': return a.chars == null ? TV({msg: 'large rule file ({n}B) — loaded into every session', vars: {n: fmtTok(Number(a.bytes) || 0)}})
+      : TV({msg: 'large rule file ({n} characters) — over 40,000 characters, the limit at a 200K context window', vars: {n: fmtTok(Number(a.chars) || 0)}});
     default: { const h = typeof hnVdTxtHook === 'function' ? hnVdTxtHook(v) : null; if(h) return h; }   // 47h hook-cost reasons (slow · no_effect)
   }
   return T(HN_VDL[v.lvl], 'verdict');
@@ -72,7 +75,7 @@ function hnVdTxt(v){
 function hnVd(x){ const v = x && x.vd; return v && HN_VDL[v.lvl] ? v : null; }   // ⚠lvl is whitelisted: it lands in class/attr names
 function hnVdCls(x){ const v = hnVd(x); return v ? ' hnvd hnvd-' + v.lvl : ''; }
 function hnVdAttr(x){ const v = hnVd(x); return v ? ' data-hnvd="' + esc(v.id || '') + '" data-hnvdl=' + v.lvl : ''; }
-function hnVdRow(x){ const v = hnVd(x); return v ? '<span class="hnvdr hnvd-' + v.lvl + '">' + esc(hnVdTxt(v)) + '</span>' + (typeof hnNxFold === 'function' ? hnNxFold(v.why, x) : '') : ''; }   // 47g «Next step»
+function hnVdRow(x, kind){ const v = hnVd(x); return v ? '<span class="hnvdr hnvd-' + v.lvl + '">' + esc(hnVdTxt(v, kind)) + '</span>' + (typeof hnNxFold === 'function' ? hnNxFold(v.why, x) : '') : ''; }   // 47g «Next step»
 // Check-results line; a count chip jumps to the next flagged row of that level.
 function hnVdLine(c){
   if(!c || typeof c !== 'object') return '';
@@ -125,6 +128,11 @@ function hnVdHeadH(w){
   const b = w && w.closest ? w.closest('.brep') : null, h = b && b.querySelector ? b.querySelector(':scope > .wvh') : null;
   return h ? Math.ceil(h.offsetHeight || 0) : 0;
 }
+// Why a run count is «?» (server key qwhy); missing or '' = the transcript reason.
+const HN_QWHY = { amb: 'Telemetry does not name the MCP tool or agent, so the count is unknown',
+  proj: 'Telemetry does not name the project, so the count of a project hook is unknown', few: 'Telemetry covers too few days, so the count is unknown' };
+function hnQWhy(h){ return T(Object.prototype.hasOwnProperty.call(HN_QWHY, h.qwhy) ? HN_QWHY[h.qwhy] : 'Runs without output are not recorded, so the count is unknown'); }
+const HN_OVER = 'The CLI reported more firings than finished calls, so some may be counted twice';
 function hnChip(h, showEv){
   const ef = HN_EFF[h.eff] ? h.eff : 'unknown', sc = hnSc(h.scope);
   // Plugin hooks: the plugin name says what it is; the bare command (e.g. a CLI binary name) moves to the badge.
@@ -133,14 +141,16 @@ function hnChip(h, showEv){
   const op = h.open ? ' hnco" data-hnref="' + esc(h.open) + '" tabindex=0' : '"';   // only inject/block/log scripts carry a ref
   return '<div class="hnc hne-' + ef + hnVdCls(h) + op + hnVdAttr(h) + ' title="' + esc((h.desc ? h.desc + '\n' : '') + String(h.cmd || h.src || '') + (h.src && h.cmd ? ' — ' + h.src : '')) + '">'
     + '<b class=hncn>' + esc(nm) + '</b>'
-    + '<span class=hncm>' + ((showEv || h.nat) && h.ev ? esc(h.ev) + ' · ' : '') + (h.matcher ? esc(h.matcher) : '*') + (h.timeout ? ' · ' + esc(h.timeout) + 's' : '') + '</span>'
+    + '<span class=hncm>' + ((showEv || h.nat) && h.ev ? esc(h.ev) + ' · ' : '') + (h.matcher ? esc(h.matcher) : '*') + (h.timeout ? ' · ' + esc(h.timeout) + 's' : h.tdef ? ' · ' + esc(h.tdef) + 's ' + esc(T('(default)')) : '')
+      + (h.bg ? ' · ' + esc(T('runs in background')) : '') + '</span>'
     + '<span class=hncb><em class="hnef hne-' + ef + '" title="' + esc(tip) + '">' + esc(T(HN_EFF[ef], 'hook')) + '</em>'
     + '<em class=hnsc' + (h.plug ? ' title="' + esc(sc) + '"' : '') + '>' + esc(h.plug ? cmdNm : sc) + '</em>'
     // ⚠Transcripts record only runs that printed something: quiet = no record, so the count is unknown («?»), not 0.
     // nsrc otel = every firing from Claude Code telemetry since nfrom, so 0 is a real 0.
-    + '<i class="hncr' + (h.quiet ? ' hncrg' : '') + '"' + (h.n == null && !h.quiet ? '' : ' title="' + esc(h.quiet ? T('Runs without output are not recorded, so the count is unknown')
-      : (h.nsrc === 'otel' ? TV({msg: 'All runs since {d} (Claude Code telemetry)', vars: {d: String(h.nfrom || '')}}) : T('Counts only runs that printed output')) + (h.last ? ' · ' + stamp(h.last) : '')) + '"') + '>'
-      + (h.quiet ? '?' : h.nsrc === 'otel' && !h.n ? '0' + T('×') : hnCnt(h.n)) + '</i>' + (typeof hnRmBtn === 'function' ? hnRmBtn(h) : '') + '</span>' + hnVdRow(h) + (typeof hnHookHint === 'function' ? hnHookHint(h) : '') + '</div>';
+    + '<i class="hncr' + (h.quiet ? ' hncrg' : '') + '"' + (h.n == null && !h.quiet ? '' : ' title="' + esc(h.quiet ? hnQWhy(h)
+      : (h.nsrc === 'otel' ? TV({msg: 'Firings this matcher fits, all projects, since {d} (Claude Code telemetry)', vars: {d: String(h.nfrom || '')}}) : T('Counts only runs that printed output'))
+        + (h.over ? ' · ' + T(HN_OVER) : '') + (h.last ? ' · ' + stamp(h.last) : '')) + '"') + '>'
+      + (h.quiet ? '?' : h.nsrc === 'otel' && !h.n ? '0' + T('×') : (h.over && h.n ? '≤ ' : '') + hnCnt(h.n)) + '</i>' + (typeof hnRmBtn === 'function' ? hnRmBtn(h) : '') + '</span>' + hnVdRow(h) + (typeof hnHookHint === 'function' ? hnHookHint(h) : '') + '</div>';
 }
 function hnLaneHtml(events){
   return '<div class=hnl>' + hnLanes(events).map((c, i) => (i ? '<span class=hna aria-hidden=true>→</span>' : '')
@@ -160,10 +170,11 @@ function hnSum(events){
     if(h.n != null && !h.quiet){ const n = Number(h.n) || 0; sum += n; if(n && (!top || n > top.n)) top = { h: h, n: n }; }
   });
   const ot = hs.some(h => h.nsrc === 'otel');   // telemetry rows count every run, so the total is no longer «with output» only
-  return '<div class=hnsum><span>' + esc(TV({msg: '{n} hooks', vars: {n: hs.length}})) + '</span> · <span title="' + esc(ot ? T('All runs where Claude Code telemetry covers the hook; otherwise only runs that printed output') : T('Counts only runs that printed output')) + '">'
-    + esc(TV({msg: ot ? '{n} runs' : '{n} runs with output', vars: {n: sum}})) + '</span> · <span>' + esc(TV({msg: 'no record {n}', vars: {n: quiet}})) + '</span> · '
+  const ov = hs.some(h => h.over && h.n && !h.quiet);
+  return '<div class=hnsum><span>' + esc(TV({msg: '{n} hooks', vars: {n: hs.length}})) + '</span> · <span title="' + esc((ot ? T('All runs where Claude Code telemetry covers the hook; otherwise only runs that printed output') : T('Counts only runs that printed output')) + (ov ? ' · ' + T(HN_OVER) : '')) + '">'
+    + esc(TV({msg: ot ? '{n} runs' : '{n} runs with output', vars: {n: (ov ? '≤ ' : '') + sum}})) + '</span> · <span>' + esc(TV({msg: 'no record {n}', vars: {n: quiet}})) + '</span> · '
     + '<b' + (block ? ' class=warn' : '') + '>' + esc(TV({msg: 'can block {n}', vars: {n: block}})) + '</b>'
-    + (top ? ' · <span>' + esc(T('most output runs: ') + (top.h.plug || hnBase(top.h.cmd || top.h.src)) + ' ' + (top.h.ev || '') + ' ' + top.n + T('×')) + '</span>' : '')
+    + (top ? ' · <span>' + esc(T('most runs: ') + (top.h.plug || hnBase(top.h.cmd || top.h.src)) + ' ' + (top.h.ev || '') + ' ' + (top.h.over ? '≤ ' : '') + top.n + T('×')) + '</span>' : '')
     + '</div>';
 }
 // Plain-word key for the effect badges + lane order, shown under «Hook flow».
@@ -201,7 +212,7 @@ function hnAgents(agents){
     return '<div class="hnar' + hnVdCls(a) + (a.open ? ' hnro" data-hnref="' + esc(a.open) + '" tabindex=0' : '"') + hnVdAttr(a) + '><b class=hnan title="' + esc(a.name) + '">' + esc(a.name) + '</b><em class=hnsc>' + esc(sc) + '</em>'
       + '<span class=hnps>' + ((a.pipes || []).length ? a.pipes.map(hnPipeChip).join('')
         : '<i class=hnnone>' + esc(T('not in a pipeline')) + '</i>') + '</span>'
-      + '<i class=hncr>' + hnCnt(a.n) + '</i>' + hnVdRow(a) + '</div>';
+      + '<i class=hncr>' + hnCnt(a.n) + '</i>' + hnVdRow(a, 'agent') + '</div>';
   }), agents.filter(isUsed).length, 'ag') + '</div>';
 }
 // Skills ↔ pipeline stages, same row layout as hnAgents (⚠no .hntl: it overrides the badge column). Rows with a ref open via hnOpen.
@@ -231,10 +242,12 @@ function hnStat(x){
     // ⚠ok with fail_at and no call = reconnected after a failure (ok_at from the deferred-tools delta), not «no failure».
     : s === 'ok' ? (x.last ? T('last call: ') + stamp(x.last) + T(' (result not checked)')
         : x.fail_at ? T('reconnected') + (x.ok_at ? ': ' + stamp(x.ok_at) : '')
-        : T('no failure on record · never called'))
-      + (x.fail_at ? T(' · earlier failure: ') + stamp(x.fail_at) : '') : T('no connection record');
+        : TV({msg: 'not called in {n} days', vars: {n: HN.days}}))
+      + (x.fail_at ? T(' · earlier failure: ') + stamp(x.fail_at) : '')
+    : x.status === 'auth' ? T('Login needed') + (x.fail_at ? T(' · earlier failure: ') + stamp(x.fail_at) : '') : T('no connection record');   // auth keeps the neutral dot: not a failure
   return ['<i class="hnst hnst-' + s + '" title="' + esc(tip) + '"></i>',
-    s === 'fail' ? '<em class="hnsc hnfailb" title="' + esc(tip) + '">' + esc(T('failed', 'connect')) + '</em>' : ''];
+    s === 'fail' ? '<em class="hnsc hnfailb" title="' + esc(tip) + '">' + esc(T('failed', 'connect')) + '</em>'
+      : x.status === 'auth' ? '<em class=hnsc title="' + esc(tip) + '">' + esc(T('Login needed')) + '</em>' : ''];
 }
 function hnTools(list){
   if(!Array.isArray(list)) return '';
@@ -318,7 +331,7 @@ function hnRes(list, bare){
     const h = String(r.head == null ? '' : r.head);
     return '<div class="hnrun' + (r.rc === 0 ? '' : ' hnng') + '"><span class=hnrh><i class=hntm>' + esc(hnWhen(r.ts)) + '</i> <em class=hnsc>' + esc(r.mode || '') + '</em> '
       + '<code class=hnrc title="' + esc((r.repo ? r.repo + ' @ ' : '') + h) + '">' + esc(h.slice(0, 8) || '—') + '</code>'
-      + (r.dirty ? ' <em class="hnsc hndirty">' + esc(T('uncommitted changes')) + '</em>' : '') + ' ' + hnPF(r.rc === 0) + '</span>'
+      + hnDirty(r.dirty) + ' ' + hnPF(r.rc === 0) + '</span>'
       + '<span class=hnsteps>' + (Array.isArray(r.steps) ? r.steps.map(hnStep).join('') : '') + (Array.isArray(r.screen) ? r.screen.map(hnShot).join('') : '') + '</span></div>';
   });
   return '<div class=hnres>' + head + hnFold(rows, 5, 'ev') + '</div>';
@@ -330,18 +343,22 @@ function hnTrHead(x){
   x = x || {};
   const h = String(x.head == null ? '' : x.head);
   return '<i class=hntm>' + esc(hnWhen(x.ts)) + '</i> <code class=hnrc title="' + esc(h) + '">' + esc(h.slice(0, 8) || '—') + '</code>'
-    + (x.dirty ? ' <em class="hnsc hndirty">' + esc(T('uncommitted changes')) + '</em>' : '');
+    + hnDirty(x.dirty);
+}
+// null = git status gave no answer when the row was written: said, never left to read as clean; missing key = older row.
+function hnDirty(v){
+  return v ? ' <em class="hnsc hndirty">' + esc(T('uncommitted changes')) + '</em>' : v === null ? ' <em class=hnsc>' + esc(T('changes not checked')) + '</em>' : '';
 }
 function hnTrStep(s, ng, tail){ return '<span class="hnstp' + (ng ? ' hnng' : '') + '">' + esc(s == null ? '?' : s) + (tail ? ' ' + esc(tail) : '') + '</span>'; }
 // Gate report (#27 R1-R4): /api/harness `report` + `guards`. ⚠Metadata only: hashes, ts, mode, rc, counts, step names, deny codes.
 // ⚠Checkpoint keys reach a class/attr only via HN_CP; the filter lives in HN.cp (memory only, no fetch, no scroll).
 // [label, command chip, tooltip] — the chip alone named a script, not what it guards.
 const HN_CP = { hooks: ['Before edit', 'hooks', 'Pipeline hook (hooks/pl_flow.py): refuses a step or edit that breaks the run order'],
-  fast: ['Right after', 'check --fast', 'scripts/check.sh --fast: the quick gate an implementer runs right after editing'],
+  fast: ['Right after', 'check --fast', 'scripts/check.sh --fast: the quick gate run right after editing; the pre-commit hook runs it too, so those runs are counted here'],
   full: ['Before commit', 'check --full', 'scripts/check.sh --full: the full gate (tests, screen check) the verifier runs before a commit'],
   ci: ['After push (CI)', 'gh run watch', 'The evidence hook records the result of gh run watch --exit-status; Chouette never calls GitHub'],
   other: ['Other gates', '', 'Any other gate command recorded by a run'],
-  person: ['A person', '', 'A bug-fix pipeline run (marked "catch": "person"): a person found the defect before any gate did'] };
+  person: ['Bug-fix runs', '', 'Ended runs of a bug-fix pipeline (marked "catch": "person"). Who found the defect is not recorded'] };
 const HN_CPK = ['hooks', 'fast', 'full', 'ci', 'other', 'person'];
 // hooks/pl_flow.py deny codes, shown as T(x, 'flow'); unknown codes are never shown raw.
 const HN_GD = { jump: 'Stage jump', agent: 'Wrong agent', model: 'Wrong model', tag: 'Missing tag', stage: 'Unknown stage', stop: 'Stopped',
@@ -353,10 +370,10 @@ function hnRep(d){
   const r = o(d && d.report), g = o(d && d.guards), cps = o(r.checkpoints);
   return { c: o(r.counts), g: g, p: o(r.person), since: r.since, inc: (Array.isArray(r.incidents) ? r.incidents : []).filter(x => x && typeof x === 'object'),
     cp: k => { const c = o(cps[k]), n = hnN(c.caught);   // listed = this cp's incidents among the shown newest ones; missing (older server) = caught
-      if(k === 'person'){ const p = o(r.person); return { runs: hnN(p.runs), caught: hnN(p.runs), listed: Array.isArray(p.cards) ? p.cards.length : 0 }; }   // every ended bug-fix run = one find
+      if(k === 'person'){ const p = o(r.person); return { runs: hnN(p.runs), caught: hnN(p.runs), listed: Array.isArray(p.cards) ? p.cards.length : 0 }; }   // every ended bug-fix run = one card
       return k === 'hooks' ? { runs: hnN(g.runs), caught: hnN(g.deny), listed: hnN(g.deny) } : { runs: hnN(c.runs), caught: n, listed: c.listed == null ? n : hnN(c.listed), streak: hnN(c.streak) }; } };
 }
-// Strip keys for this report; «Other gates» only when it ran, «A person» only when a bug-fix pipeline exists, CI only with recorded runs.
+// Strip keys for this report; «Other gates» only when it ran, «Bug-fix runs» only when a bug-fix pipeline exists, CI only with recorded runs.
 function hnCpKeys(R){ return HN_CPK.filter(k => k === 'person' ? Array.isArray(R.p.pipes) && R.p.pipes.length > 0 : k === 'ci' ? R.cp(k).runs > 0 : k !== 'other' || R.cp(k).runs || R.cp(k).caught); }
 function hnIncCp(x){ return x.cp !== 'hooks' && x.cp !== 'person' && HN_CP[x.cp] ? x.cp : 'other'; }
 // R1: four tile numbers straight from report.counts.
@@ -366,21 +383,29 @@ function hnPl(n, one, many){ return Number(n) === 1 ? one : many; }
 const HN_AGAIN = ['broke', 'refixed', 'reverted'];
 // Tile filters (HN.tile); person = 47e cards only. An unknown key is dropped by the own-key check.
 const HN_TILE = { caught: x => true, held: x => x.state === 'held', again: x => HN_AGAIN.indexOf(x.state) >= 0, person: null };
+// ⚠Catches exist but none could be checked: held/again are unknown («–»), not 0. A missing `checked` (older server) keeps the plain numbers.
+function hnUnchecked(R){ return R.c.checked != null && !hnN(R.c.checked) && hnN(R.c.caught) > 0; }
+// Time window of a number: hooks = fixed 7 days (harness_flow HF_KEEP_S), bug-fix runs = oldest ledger run, the rest = oldest gate row. '' = not known.
+function hnWin(R, k){
+  if(k === 'hooks') return T('hooks: last 7 days');
+  const d = hnWhen(k === 'person' ? R.p.since : R.since);
+  return !d ? '' : TV({msg: k === 'person' ? 'bug-fix runs since {d}' : 'gate runs since {d}', vars: {d: d}});
+}
 function hnTiles(R){
   const k = x => hnN(R.c[x]);   // missing key (older server) = 0
   const t = [['caught', 'Caught (red→green)', 'A gate failed, then a later run of the same gate passed'],
-    ['held', 'Held', 'The fixed gate still passes'],
+    ['held', 'Held', 'No later failure of the same step on record, and the commit was not rolled back'],
     ['again', 'Broke again', 'Failed again later or the fix was reverted', 1],   // again + reverted; Reverted stays an incident card state
-    ['person', 'Found by a person first', 'Ended bug-fix pipeline runs: a person found the defect before any gate did']];
-  const val = key => key === 'again' ? k('again') + k('reverted') : k(key);
+    ['person', HN_CP.person[0], HN_CP.person[2]]];
+  const unk = hnUnchecked(R), val = key => unk && (key === 'held' || key === 'again') ? '–' : key === 'again' ? k('again') + k('reverted') : k(key);
   const note = [];
   if(R.c.checked != null && k('checked') !== k('caught')) note.push(TV({msg: 'checked {n} of {m}', vars: {n: k('checked'), m: k('caught')}}));
   if(k('gone')) note.push(TV({msg: '{n} no longer in branch history', vars: {n: k('gone')}}));
   // One sentence of toggle buttons «label n» (41b-harness.css); key is from the literal list above. Only a non-zero «Broke again» number is red.
   // ⚠No focusable element inside a button: the «?» tip lives in the button title.
   return '<div class=hnrept>' + t.map(([key, en, tip, q]) => { const on = HN.tile === key, v = val(key);
-    return '<button type=button class="hnrepn hnrepn-' + key + (on ? ' on' : '') + '" data-hntile=' + key + ' aria-pressed=' + on + ' title="' + esc(T(tip) + '\n' + T('Press to show only these cards')) + '"><span>' + esc(T(en))
-      + (q ? ' <span class=hntip aria-hidden=true>?</span>' : '') + '</span> <b' + (key === 'again' && v ? ' class="stat-w is-fail"' : '') + '>' + v + '</b></button>'; }).join('')
+    return '<button type=button class="hnrepn hnrepn-' + key + (on ? ' on' : '') + '" data-hntile=' + key + ' aria-pressed=' + on + ' title="' + esc(T(tip) + '\n' + (hnWin(R, key) ? hnWin(R, key) + '\n' : '') + T('Press to show only these cards')) + '"><span>' + esc(T(en))
+      + (q ? ' <span class=hntip aria-hidden=true>?</span>' : '') + '</span> <b' + (key === 'again' && v > 0 ? ' class="stat-w is-fail"' : '') + '>' + v + '</b></button>'; }).join('')
     + (note.length ? '<i class="hntm hnrepk">' + esc(note.join(' · ')) + '</i>' : '') + '</div>';
 }
 // R4: «What is guarding» — one button per checkpoint; «Other gates» only when it ran.
@@ -388,8 +413,8 @@ function hnStrip(R){
   const ks = hnCpKeys(R);
   return '<div class=hnrepg role=group aria-label="' + esc(T('What is guarding')) + '"><b class=hnrepgh>' + esc(T('What is guarding')) + '</b>' + ks.map(k => {
     const v = R.cp(k), on = HN.cp === k;
-    const n = !v.runs && !v.caught ? TV({msg: 'ran {n}', vars: {n: 0}}) : TV({msg: k === 'hooks' ? 'blocked {n}' : k === 'person' ? 'found {n}' : 'caught {n}', vars: {n: v.caught}});
-    return '<button class="hncpb' + (on ? ' on' : '') + '" data-hncp=' + k + ' aria-pressed=' + on + ' title="' + esc(T(HN_CP[k][2]) + '\n' + TV({msg: hnPl(v.runs, 'ran {n} time', 'ran {n} times'), vars: {n: v.runs}})) + '"><b>' + esc(T(HN_CP[k][0])) + '</b>'
+    const n = !v.runs && !v.caught ? TV({msg: 'ran {n}', vars: {n: 0}}) : TV({msg: k === 'hooks' ? 'blocked {n}' : k === 'person' ? 'ran {n}' : 'caught {n}', vars: {n: v.caught}}), w = hnWin(R, k);
+    return '<button class="hncpb' + (on ? ' on' : '') + '" data-hncp=' + k + ' aria-pressed=' + on + ' title="' + esc(T(HN_CP[k][2]) + '\n' + TV({msg: hnPl(v.runs, 'ran {n} time', 'ran {n} times'), vars: {n: v.runs}}) + (w ? '\n' + w : '')) + '"><b>' + esc(T(HN_CP[k][0])) + '</b>'
       + (HN_CP[k][1] ? ' <code class=hnrc>' + esc(HN_CP[k][1]) + '</code>' : '') + ' <i>' + esc(n) + '</i></button>';
   }).join('') + (ks.indexOf('ci') >= 0 ? '<i class=hntm>' + esc(TV({msg: 'Holding: CI streak {n}/5', vars: {n: Math.min(R.cp('ci').streak, 5)}})) + '</i>' : '') + '</div>';
 }
@@ -472,8 +497,8 @@ function hnReport(d){
   else if(!cards) cards = '<div class=hidnote>' + esc(T(tl ? 'No card in this state' : 'Nothing recorded at this checkpoint')) + '</div>';
   if(go && go.note) cards = '<div class="hidnote hngonote">' + esc(T(go.note)) + '</div>' + cards;
   if(go && !HN.go.done) (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(hnGoScroll);   // after plPaint has put the HTML in place
-  const since = hnWhen(R.since);
-  return '<div class=hnrep><div class=brh2><b>' + esc(T('What the gates caught')) + '</b>' + (since ? ' <i>' + esc(TV({msg: 'since {d}', vars: {d: since}})) + '</i>' : '') + '</div>'
+  const wins = [hnWin(R, 'fast'), R.cp('person').runs ? hnWin(R, 'person') : '', R.cp('hooks').runs ? hnWin(R, 'hooks') : ''].filter(Boolean);   // three sources, three windows
+  return '<div class=hnrep><div class=brh2><b>' + esc(T('What the gates caught')) + '</b>' + (wins.length ? ' <i>' + esc(wins.join(' · ')) + '</i>' : '') + '</div>'
     + (typeof hnCost === 'function' ? hnCost(d) : '') + hnTiles(R) + hnStrip(R) + (typeof hnFdHtml === 'function' ? hnFdHtml(PLS.proj) : '') + (typeof hnSkReal === 'function' ? hnSkReal(d) : '') + '<div class=hnrepc>' + cards + '</div></div>';
 }
 // ⚠Viewer-wide blocks (47d runtime, 47f guard self-check) are the same for every project: never inside the per-project .hnrep, always under this labelled section.
@@ -507,10 +532,10 @@ function hnHtml(){
   return '<div class=hnw>' + (proj ? hnPlatSwitch(HN.plats) : '') + body + '</div>';
 }
 const HN_READ = [['Caught (red→green)', 'a gate failed and a later run of the same gate passed: a defect found and fixed before it shipped'],
-  ['Held', 'of those fixes, the ones whose gate still passes in later runs'],
+  ['Held', 'of those fixes, the ones with no later failure of the same step on record and no rollback of the commit; «–» = none could be checked'],
   ['Broke again', 'the same check step failed again in a later run, or the fix commit was reverted; the card says which'],
-  ['Found by a person first', 'ended runs of a bug-fix pipeline: a person reported the defect before any gate caught it'],
-  ['What is guarding', 'where each catch happened: hooks before an edit, check --fast right after, check --full before a commit, or a person; click one to show only its cards'],
+  ['Bug-fix runs', 'ended runs of a bug-fix pipeline; who found the defect is not recorded'],
+  ['What is guarding', 'where each catch happened: hooks before an edit, check --fast right after (and in the pre-commit hook), check --full before a commit; bug-fix runs are listed beside them; click one to show only its cards'],
   ['Incident cards', 'one card per catch, newest first: red run → fix commits → green run → held or reverted']];
 function hnReadHtml(){
   return '<details class="hnmore hnread" data-hnmore=read' + (HN.fold.read ? ' open' : '') + '><summary><div class=brh2><b>' + esc(T('How to read this')) + '</b></div></summary><ul class=hnrdl>'

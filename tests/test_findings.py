@@ -16,10 +16,12 @@ SID = "0123abcd-0000-4000-8000-00000000beef"
 IDS = ["cites-lines", "tests-named"]
 
 
-def row(end, gc=None, ss=None, jd=None, name="flow", sid=SID):
+def row(end, gc=None, ss=None, jd=None, name="flow", sid=SID, gr=None):
     r = {"name": name, "t0": end - 100, "end": end, "ss": {t: {"s": s} for t, s in (ss or {}).items()}}
     if gc is not None:
         r["gc"] = gc
+    if gr is not None:
+        r["gr"] = gr
     if jd is not None:
         r["jd"] = jd
     if sid:
@@ -39,13 +41,13 @@ class Fold(unittest.TestCase):
         # whitelisted shape, as _rows returns it
         d = row(end, **kw)
         return {"name": d["name"], "t0": d["t0"], "end": end, "sid": d.get("sid", ""),
-                "ss": {t: e["s"] for t, e in d["ss"].items()}, "gc": d.get("gc"), "jd": d.get("jd") or {}}
+                "ss": {t: e["s"] for t, e in d["ss"].items()}, "gc": d.get("gc"), "gr": d.get("gr"), "jd": d.get("jd") or {}}
 
     def test_r3_gate_transitions(self):
         fail = self.r(NOW - 400, gc={"verify": 1}, ss={"verify": "back"})
-        ok = self.r(NOW - 300, gc={}, ss={"verify": "done"})
+        ok = self.r(NOW - 300, gc={}, gr={"verify": 0}, ss={"verify": "done"})
         fail2 = self.r(NOW - 200, gc={"verify": 2}, ss={"verify": "fail"})
-        ok2 = self.r(NOW - 100, gc={}, ss={"verify": "done"})
+        ok2 = self.r(NOW - 100, gc={}, gr={"verify": 0}, ss={"verify": "done"})
         key = ("gate", "verify", "")
         self.assertEqual(states(self.gate(fail))[key], "unresolved")              # none -> fail
         self.assertEqual(states(self.gate(fail, ok))[key], "resolved")            # + pass
@@ -60,6 +62,19 @@ class Fold(unittest.TestCase):
     def test_r3_fixed_in_run_is_resolved(self):
         self.assertEqual(states(self.gate(self.r(NOW - 10, gc={"verify": 1}, ss={"verify": "done"}))),
                          {("gate", "verify", ""): "resolved"})
+
+    def test_gate_result_decides_without_a_declared_loop_back(self):
+        ev = lambda **kw: [x[3] for x in FD.events(self.r(NOW, **kw))]   # noqa: E731
+        done, back = {"verify": "done"}, {"verify": "back"}
+        self.assertEqual(ev(gc={}, gr={"verify": 1}, ss=done), [False])                    # red, nobody looped back
+        self.assertEqual(ev(gc={}, gr={"verify": 0}, ss=done), [True])
+        self.assertEqual(ev(gc={"verify": 1}, gr={"verify": 0}, ss=done), [False, True])   # fixed in the run
+        self.assertEqual(ev(gc={"verify": 1}, gr={"verify": 1}, ss=done), [False])
+        self.assertEqual(ev(gc={"verify": 1}, gr={}, ss=done), [False])                    # caught, later result unknown
+        self.assertEqual(ev(gc={}, gr={"verify": 0}, ss=back), [])
+        self.assertEqual(ev(gc={}, gr={}, ss=done), [])                                    # no recorded result
+        self.assertEqual(ev(gc={}, ss=done), [])                                           # older row: no proof of a pass
+        self.assertEqual(ev(gc={"verify": 1}, ss=done), [False, True])                     # older row: as before
 
     def test_r3_row_without_gc_is_unknown(self):
         # older ledger rows: no gate events, so a done stage does not resolve an open catch
@@ -90,7 +105,7 @@ class Fold(unittest.TestCase):
         fail2 = self.r(NOW - 100, gc={"verify": 1}, ss={"verify": "fail"})
         self.assertEqual(self.gate(fail, fail2, store=store)[0]["state"], "recurred")
         # ignored then fixed = resolved
-        ok = self.r(NOW - 100, gc={}, ss={"verify": "done"})
+        ok = self.r(NOW - 100, gc={}, gr={"verify": 0}, ss={"verify": "done"})
         self.assertEqual(self.gate(fail, ok, store=store)[0]["state"], "resolved")
 
     def req(self, at, stage="verify", kind="gate", rid=""):
@@ -98,19 +113,19 @@ class Fold(unittest.TestCase):
 
     def test_r1_after_request_counts(self):
         fail = self.r(NOW - 900, gc={"verify": 1}, ss={"verify": "back"})
-        ok = self.r(NOW - 500, gc={}, ss={"verify": "done"})
+        ok = self.r(NOW - 500, gc={}, gr={"verify": 0}, ss={"verify": "done"})
         fail2 = self.r(NOW - 200, gc={"verify": 1}, ss={"verify": "fail"})
         it = self.gate(fail, ok, fail2, store=self.req(NOW - 800))[0]
         self.assertEqual((it["state"], it["af"]), ("recurred", {"p": 1, "f": 1, "last": NOW - 200, "part": False}))
         # another pipeline's run of a same-named stage is another item
-        other = self.r(NOW - 100, gc={}, ss={"verify": "done"}, name="flow2")
+        other = self.r(NOW - 100, gc={}, gr={"verify": 0}, ss={"verify": "done"}, name="flow2")
         self.assertEqual(self.gate(fail, ok, fail2, other, store=self.req(NOW - 800))[0]["af"], it["af"])
 
     def test_r1_run_under_way_not_counted(self):
         fail = self.r(NOW - 900, gc={"verify": 1}, ss={"verify": "back"})
-        open_at_req = self.r(NOW - 750, gc={}, ss={"verify": "done"})   # t0 = NOW - 850, request NOW - 800
-        same = dict(self.r(NOW - 700, gc={}, ss={"verify": "done"}), t0=NOW - 800)
-        no_start = dict(self.r(NOW - 300, gc={}, ss={"verify": "done"}), t0=NOW - 300)
+        open_at_req = self.r(NOW - 750, gc={}, gr={"verify": 0}, ss={"verify": "done"})   # t0 = NOW - 850, request NOW - 800
+        same = dict(self.r(NOW - 700, gc={}, gr={"verify": 0}, ss={"verify": "done"}), t0=NOW - 800)
+        no_start = dict(self.r(NOW - 300, gc={}, gr={"verify": 0}, ss={"verify": "done"}), t0=NOW - 300)
         it = self.gate(fail, open_at_req, same, no_start, store=self.req(NOW - 800))[0]
         self.assertEqual((it["state"], it["af"]), ("resolved", {"p": 0, "f": 0, "last": 0, "part": False}))
 
@@ -121,7 +136,7 @@ class Fold(unittest.TestCase):
         self.assertEqual((it["state"], it["n"], it["af"]), ("resolved", 2, {"p": 1, "f": 0, "last": NOW - 300, "part": False}))
 
     def test_r1_pass_before_first_window_fail_counts(self):
-        ok = self.r(NOW - 500, gc={}, ss={"verify": "done"})
+        ok = self.r(NOW - 500, gc={}, gr={"verify": 0}, ss={"verify": "done"})
         fail = self.r(NOW - 200, gc={"verify": 1}, ss={"verify": "back"})
         it = self.gate(ok, fail, store=self.req(NOW - FD.FD_WIN_S - 10))[0]
         self.assertEqual((it["state"], it["af"]), ("unresolved", {"p": 1, "f": 1, "last": NOW - 200, "part": True}))
@@ -183,12 +198,22 @@ class Store(unittest.TestCase):
             self.assertEqual(set(it), {"k", "kind", "pipe", "stage", "id", "state", "n", "first", "last", "run", "ig", "req", "af"})
             self.assertIsNone(it["af"])                              # no request, no counts
 
+    def test_rows_sorted_by_end_and_gr_whitelisted(self):
+        """A replaced run is appended long after its end: file order must not make its old fail the newest event."""
+        key = OC.repo_key(self.proj)
+        with open(OC._ledger_path(key), "w", encoding="utf-8") as f:
+            f.write(json.dumps(row(NOW - 50, gc={}, gr={"verify": 0, "x": None, "y": True, "z": "0"}, ss={"verify": "done"})) + "\n")
+            f.write(json.dumps(row(NOW - 900, gc={}, gr={"verify": 1}, ss={"verify": "done"})) + "\n")
+        rows = FD._rows(key, 0)
+        self.assertEqual([(r["end"], r["gr"]) for r in rows], [(NOW - 900, {"verify": 1}), (NOW - 50, {"verify": 0})])
+        self.assertEqual(states(FD.findings(self.proj)[1]["items"]), {("gate", "verify", ""): "resolved"})
+
     def test_r2_new_request_restarts_counts(self):
         af = lambda: [x for x in FD.findings(self.proj)[1]["items"] if x["k"] == self.gk][0]["af"]   # noqa: E731
         FD._now = lambda: NOW - 280
         FD.set_item({"proj": self.proj, "k": self.gk, "act": "req", "to": "mbox-a"})
         with open(OC._ledger_path(OC.repo_key(self.proj)), "a", encoding="utf-8") as f:
-            f.write(json.dumps(row(NOW - 50, gc={}, ss={"verify": "done"}, name="flow")) + "\n")
+            f.write(json.dumps(row(NOW - 50, gc={}, gr={"verify": 0}, ss={"verify": "done"}, name="flow")) + "\n")
         FD._now = lambda: NOW
         self.assertEqual(af(), {"p": 1, "f": 0, "last": NOW - 50, "part": False})
         FD.set_item({"proj": self.proj, "k": self.gk, "act": "req", "to": "mbox-a"})

@@ -1,5 +1,5 @@
-"""Harness report «Found by a person first»: ended runs of bug-fix pipelines (file key `"catch": "person"`) — a defect a
-person found before any gate did — each with the commits that landed in its window and the tests/ files they touched.
+"""Harness report «Bug-fix runs»: ended runs of bug-fix pipelines (file key `"catch": "person"`; who found the defect is
+not recorded), each with the commits that landed in its window and the tests/ files they touched.
 
 ⚠Metadata only: pipeline names, run times, commit hashes and tests/ file names. Git argv is `rev-parse` and one
 `log --name-only` (hash + commit time); never subjects, -p/--stat or a diff. Non-test file names are dropped here.
@@ -21,7 +21,7 @@ PS_CACHE_MAX = 32
 PS_GIT_TIMEOUT = 3
 PS_GIT_WAIT = 0.5
 PS_HEX = re.compile(r"[0-9a-f]{4,40}")
-_PS_CACHE = {}            # (key, HEAD, newest end, pipes) -> person() · ("head", repo) -> (at, HEAD)
+_PS_CACHE = {}            # (key, HEAD, rows, newest end, pipes) -> person() · ("head", repo) -> (at, HEAD)
 _now = time.time
 
 
@@ -39,8 +39,10 @@ def _tests(files):
 
 
 def shape(runs, log, pipes):
-    """Pure: {pipes, runs, cards, git} from ledger rows (any order), git log [(sha, ct, [files])] (None = git miss) and
-    catch=person pipeline names. Window per run = [t0, min(end + PS_GRACE_S, t0 of the first later row starting at/after end)]."""
+    """Pure: {pipes, runs, cards, git, since} from ledger rows (any order), git log [(sha, ct, [files])] (None = git miss) and
+    catch=person pipeline names; since = t0 of the oldest counted run (absent without runs).
+    Window per run = [t0, min(end + PS_GRACE_S, t0 of the first later row starting at/after end)].
+    ⚠card `late` = 1: no commit in the window but one within PS_GRACE_S after it — «not attributed», never «no commit»."""
     pipes = sorted(set(p for p in pipes or () if isinstance(p, str)))
     rows = sorted((r for r in runs or () if isinstance(r, dict)), key=lambda r: r.get("t0") or 0)
     mine = [(i, r) for i, r in enumerate(rows) if r.get("name") in pipes]
@@ -55,12 +57,16 @@ def shape(runs, log, pipes):
         if nxt is not None:
             hi = min(hi, nxt)
         commits = tests = None
+        late = False
         if log is not None and (floor is None or t0 >= floor):
             hit = [c for c in log if t0 <= c[1] <= hi][:PS_COMMITS_MAX]
             commits = [c[0][:12] for c in hit]
             tests = _tests(f for c in hit for f in c[2])[:PS_TESTS_MAX]
-        cards.append({"name": r["name"], "t0": t0, "end": end, "commits": commits, "tests": tests or []})
-    return {"pipes": pipes, "runs": len(mine), "cards": cards, "git": log is not None}
+            late = not hit and any(hi < c[1] <= hi + PS_GRACE_S for c in log)   # may be this run's or the next one's
+        card = {"name": r["name"], "t0": t0, "end": end, "commits": commits, "tests": tests or []}
+        cards.append(dict(card, late=1) if late else card)
+    out = {"pipes": pipes, "runs": len(mine), "cards": cards, "git": log is not None}
+    return dict(out, since=mine[0][1]["t0"]) if mine else out
 
 
 def _head(repo):
@@ -98,14 +104,16 @@ def person(proj, git=True):
     pipes = pipeline.fix_pipes(proj)   # one definition of «bug-fix pipeline», shared with «fix followed»
     if not pipes:
         return empty
-    runs = pl_outcome.ledger(pl_outcome.repo_key(proj), 0)
+    rk = pl_outcome.repo_key(proj)
+    al = pl_outcome._mtime(pl_outcome._alias_path(rk))   # before the read: a file written in between must miss the cache
+    runs = pl_outcome.ledger(rk, 0)
     mine = sorted((r for r in runs if r["name"] in pipes), key=lambda r: r["t0"])
     if not mine or not git:
         return shape(runs, None, pipes)
     head = _head(proj)
     if not head:
         return shape(runs, None, pipes)   # git miss: commits null, not cached
-    key = (pl_outcome.repo_key(proj), head, max(r["end"] for r in runs), tuple(pipes))
+    key = (rk, head, al, len(runs), max(r["end"] for r in runs), tuple(pipes))   # ⚠len: a late row can have an older end
     if key in _PS_CACHE:
         return _PS_CACHE[key]
     log = _log(proj, min(r["t0"] for r in mine[-PS_CARD_MAX:]))

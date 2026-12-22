@@ -71,7 +71,7 @@ class Report(unittest.TestCase):
         oc = OC.outcome(self.proj, "flow", ["review"], NOW, fix=["hotfix"])
         want = OC.sentences({"n": 1, "m": 2}, oc)
         self.assertEqual([ln[2:] for ln in text.splitlines() if ln.startswith("- ")], want)
-        self.assertIn("Result: 0 of 1 passes broke later", want)
+        self.assertIn("Result: 0 of the newest 1 checked passes broke later", want)
         self.assertFalse([x for x in want if x.startswith("Fixed again")])   # R1: run younger than 7 days, ledger too short
         self.assertIn("## Passes that broke or were fixed again within 7 days", text)
         self.assertIn("| commit | broke | fixed again within 7 days | files |", text)
@@ -90,8 +90,12 @@ class Report(unittest.TestCase):
         text = R.render("flow", "2026-10-18", [], oc)
         self.assertIn("## Stage cost (last 30 days)", text)
         self.assertIn("| stage | median time | median tokens | n |", text)
-        self.assertIn("| build/x | 20s | 12,345 | 3 |", text)
+        self.assertIn("| build/x | 20s | 12,345 (2 of 3 runs known) | 3 |", text)   # C6
+        full = R.render("flow", "2026-10-18", [], {"eff": {"b": {"n": 3, "sec": 2, "tok": 5, "tn": 3}, "old": {"n": 3, "sec": 2, "tok": 6}}})
+        self.assertIn("| b | 2s | 5 | 3 |", full)
+        self.assertIn("| old | 2s | 6 | 3 |", full)   # no tn: nothing to say
         self.assertIn("| review | 50s | \u2014 | 1 |", text)
+        self.assertIn("| c | — | — | 1 | — |", R.render("flow", "2026-10-18", [], {"eff": {"c": {"n": 1, "sec": None, "tok": None, "tn": 0}}}))
         empty = R.render("flow", "2026-10-18", [], {"eff": {}})
         self.assertEqual(empty.split("## Stage cost (last 30 days)")[1].strip(), "None.")
 
@@ -101,7 +105,7 @@ class Report(unittest.TestCase):
               "cost": {"share": {"build": 100}, "med": 24690, "mn": 2, "last": {"tok": None, "sec": 75}}}
         text = R.render("flow", "2026-10-18", [], oc)
         self.assertIn("| stage | median time | median tokens | n | share |", text)
-        self.assertIn("| build | 20s | 12,345 | 3 | 100% |", text)
+        self.assertIn("| build | 20s | 12,345 (2 of 3 runs known) | 3 | 100% |", text)
         self.assertIn("| review | 50s | — | 1 | — |", text)
         self.assertIn("Median per run: 24,690 tokens (2 runs)", text)
         self.assertIn("Last run: — tokens · 75s", text)
@@ -109,6 +113,9 @@ class Report(unittest.TestCase):
         self.assertIn("Median per run: — tokens (2 runs)", R.render("flow", "2026-10-18", [], oc))
         oc["cost"]["mn"] = 0   # same as the panel: no median line without a run of known tokens
         self.assertNotIn("Median per run", R.render("flow", "2026-10-18", [], oc))
+        for sec, want in ((None, "· —"), (0, "· 0s")):
+            oc["cost"]["last"]["sec"] = sec
+            self.assertIn("Last run: — tokens %s\n" % want, R.render("flow", "2026-10-18", [], oc))
         empty = R.render("flow", "2026-10-18", [], {"eff": {}, "cost": {"share": {}, "med": None, "mn": 0, "last": {}}})
         self.assertEqual(empty.split("## Stage cost (last 30 days)")[1].strip(), "None.")
 

@@ -19,8 +19,8 @@ _now = time.time
 
 
 def _rows(key, since):
-    """Raw ledger dicts of repo `key` that ended at/after `since`, oldest first, deduped on (name, t0) — the later row wins.
-    ⚠Read here, not through pl_outcome.ledger(): its row whitelist drops `jd`. Same read cap and partial-line rule."""
+    """Raw ledger dicts of repo `key` that ended at/after `since`, in file order, deduped on (name, t0) — the later close wins.
+    ⚠Read here, not through pl_outcome.ledger(): its row whitelist drops `jd`. Same read cap, partial-line rule and aliases()."""
     try:
         with open(pl_outcome._ledger_path(key), "rb") as f:
             f.seek(0, os.SEEK_END)
@@ -31,7 +31,7 @@ def _rows(key, since):
         return []
     if size > pl_outcome.OC_LEDGER_READ_MAX:
         lines = lines[1:]   # ⚠first line of a mid-file seek is partial
-    out, seen = [], {}
+    out, seen, ren = [], {}, pl_outcome.aliases(key)
     for ln in lines:
         try:
             d = json.loads(ln.decode("utf-8"))
@@ -42,10 +42,12 @@ def _rows(key, since):
         end = pl_outcome._num(d.get("end"))
         if not end or end < since:
             continue
-        k = (d["name"], pl_outcome._num(d.get("t0")) or end)
-        r = {"name": d["name"], "end": end, "jd": d.get("jd") if isinstance(d.get("jd"), dict) else {}}
+        name = ren.get(d["name"], d["name"])
+        k = (name, pl_outcome._num(d.get("t0")) or end)
+        r = {"name": name, "end": end, "jd": d.get("jd") if isinstance(d.get("jd"), dict) else {}}
         if k in seen:   # the same run closed twice: one run, the later close wins
-            out[seen[k]] = r
+            if end >= out[seen[k]]["end"]:
+                out[seen[k]] = r
             continue
         seen[k] = len(out)
         out.append(r)
@@ -101,7 +103,7 @@ def judge(proj, name, stages, now=None):
     out = {}
     for t in titles:
         best = None
-        for r in rows:   # oldest first: a tie on end keeps the later row
+        for r in rows:   # a tie on end keeps the later row
             if t in r["jd"] and (best is None or r["end"] >= best["end"]):
                 best = r
         out[t] = score(best["jd"][t]) if best else {"why": "none"}

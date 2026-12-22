@@ -28,7 +28,7 @@ def _body():
             _hook(cmd="fine.py", n=3, timeout=10)]},
         {"ev": "PostToolUse", "hooks": [_hook(matcher="Read", cmd="quiet.py"), _hook(cmd="slow2.py", timeout=120)]}],
         "scanning": False,
-        "rules": [{"path": "~/a/AGENTS.md", "size": 50000}, {"path": "~/b/AGENTS.md", "size": 100}],
+        "rules": [{"path": "~/a/AGENTS.md", "size": 50000, "chars": 45000}, {"path": "~/b/AGENTS.md", "size": 100, "chars": None}],
         "agents": [{"name": "ghost", "scope": "", "open": "", "pipes": [{"pipe": "p1", "stage": "구현"}]},
                    {"name": "general-purpose", "scope": "", "open": "", "pipes": [{"pipe": "p1", "stage": "x"}]},
                    {"name": "real", "scope": "project", "open": "a:real", "pipes": [{"pipe": "p1", "stage": "y"}]}],
@@ -52,7 +52,7 @@ class VerdictTest(unittest.TestCase):
         self.assertIsNone(self._why(self.pre[1]))
         self.assertEqual(self._why(self.pre[2]), ("check", "dup"))
         self.assertEqual(self.pre[2]["vd"]["vp"]["srcs"], ["user", "project"])
-        self.assertEqual(self.pre[3]["vd"]["vp"], {"ev": "PreToolUse", "timeout": 60})
+        self.assertEqual(self.pre[3]["vd"]["vp"], {"ev": "PreToolUse", "timeout": 60, "def": False})
         self.assertEqual(self.pre[4]["vd"], {"lvl": "check", "why": "idle", "vp": {"days": 30, "matcher": "Write"}, "id": self.pre[4]["vd"]["id"]})
         self.assertIsNone(self._why(self.pre[5]))
 
@@ -78,7 +78,7 @@ class VerdictTest(unittest.TestCase):
     def test_rows_and_counts(self):
         b = self.b
         self.assertEqual(self._why(b["rules"][0]), ("check", "rule_big"))
-        self.assertEqual(b["rules"][0]["vd"]["vp"], {"bytes": 50000})
+        self.assertEqual(b["rules"][0]["vd"]["vp"], {"bytes": 50000, "chars": 45000})
         self.assertIsNone(self._why(b["rules"][1]))
         self.assertEqual(b["agents"][0]["vd"]["vp"], {"pipe": "p1", "stage": "구현"})
         self.assertEqual([self._why(r) for r in b["agents"][1:]], [None, None])
@@ -95,6 +95,31 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(b["verdict"], {"bad": 4, "check": 4, "ok": 9})
         self.assertEqual(V.verdict({}, 7)["verdict"], {"bad": 0, "check": 0, "ok": 0})
 
+    def test_rule_big_counts_characters(self):
+        rows = [{"size": 60000, "chars": 40000}, {"size": 60000, "chars": 40001}, {"size": 60000, "chars": None}, {"size": 60000}]
+        b = V.verdict({"rules": rows}, 30)
+        self.assertEqual([self._why(r) for r in b["rules"]], [None, ("check", "rule_big"), None, None])   # unread / other CLI: no claim
+        self.assertEqual(V.VD_RULE_CHARS, H.HN_RULE_CHARS)
+
+    def test_slow_block_background_and_default_timeout(self):
+        def one(ev="PreToolUse", **kw):
+            return V.verdict({"events": [{"ev": ev, "hooks": [_hook(**kw)]}]}, 30)["events"][0]["hooks"][0].get("vd")
+        self.assertIsNone(one("Stop", timeout=21720, bg=True))
+        self.assertIsNone(one("Stop", tdef=600, bg=True))
+        self.assertEqual(one(tdef=600)["vp"], {"ev": "PreToolUse", "timeout": 600, "def": True})
+        self.assertEqual(one(timeout=60, tdef=None)["vp"]["def"], False)
+        self.assertIsNone(one(timeout=5, tdef=600))                 # a set timeout wins
+        self.assertIsNone(one("UserPromptSubmit", tdef=30))
+        self.assertIsNone(one("PostToolUse", tdef=600))
+        self.assertIsNone(one())                                    # no key (other CLIs): as before
+        # a default timeout never hides what telemetry found on the row
+        self.assertEqual(one(tdef=600, n=0, nsrc="otel", ndays=9)["why"], "never_ran")
+        self.assertEqual(one(tdef=600, cost={"runs": 50, "avg": 1, "blk": 0, "out": 0, "k": 1})["why"], "no_effect")
+
+    def test_mcp_auth_is_not_a_failure(self):
+        b = V.verdict({"mcps": [{"name": "m", "status": "auth", "err": ""}]}, 30)
+        self.assertNotIn("vd", b["mcps"][0])
+
     def test_no_dup_without_hash(self):   # cmd is a basename / type name: never a dup key
         b = V.verdict({"events": [{"ev": "Stop", "hooks": [_hook(cmd="s.sh", src="a"), _hook(cmd="s.sh", src="b")]}]}, 30)
         self.assertNotIn("vd", b["events"][0]["hooks"][1])
@@ -109,7 +134,11 @@ class HookRowFieldsTest(unittest.TestCase):
         self.assertEqual(H._nomatch("PreToolUse", "*", tools), 0)
         self.assertEqual(H._nomatch("PreToolUse", "Write", []), 0)          # nothing indexed: unknown
         self.assertEqual(H._nomatch("Stop", "Write", tools), 0)             # not a tool event
-        self.assertEqual(H._nomatch("PreToolUse", "(", tools), 1)           # bad regex: plain compare
+        self.assertEqual(H._nomatch("PreToolUse", "(", tools), 0)           # does not compile: unknown, not idle
+        self.assertEqual(H._nomatch("PreToolUse", "Bash, Edit", tools), 0)
+        self.assertEqual(H._nomatch("PreToolUse", "mcp__docs", tools), 1)   # exact name of no tool
+        self.assertEqual(H._nomatch("PreToolUse", "ea", tools), 1)
+        self.assertEqual(H._nomatch("PreToolUse", "ea.$", tools), 0)        # unanchored: «Read»
 
     def test_miss_and_ch(self):
         tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-vd-"))
@@ -192,10 +221,10 @@ class HookRowFieldsTest(unittest.TestCase):
         return hs
 
     def test_r1_r2_cost_rollup_and_k(self):
-        c = {"mruns": 4, "ms": 4002, "blk": 0, "out": 1, "subs": ["Bash"], "amb": False}
+        c = {"mruns": 4, "ms": 4002, "blk": 0, "out": 1, "subs": ["Bash"], "amb": False, "full": True}
         hs = self._cost_rows([("user", "Bash"), ("project", "Bash|Edit")], c, 4)
-        # R1 avg = ms / mruns; R2 two hooks fit Bash, both rows carry the same combined time
-        self.assertEqual([h["cost"] for h in hs], [{"runs": 4, "avg": 1000, "blk": 0, "out": 1, "k": 2}] * 2)
+        # R1 avg = ms / mruns; R2 two hooks fit Bash; the project row takes no all-project telemetry
+        self.assertEqual([h["cost"] for h in hs], [{"runs": 4, "avg": 1000, "blk": 0, "out": 1, "k": 2}, None])
         hs = self._cost_rows([("user", "Bash"), ("user", "Read")], c, 4)
         self.assertEqual([h["cost"]["k"] for h in hs], [1, 1])   # R2: a non-fitting matcher is not combined
         b = V.verdict({"events": [{"ev": "PreToolUse", "hooks": hs}], "scanning": False}, 30)
@@ -206,10 +235,44 @@ class HookRowFieldsTest(unittest.TestCase):
         amb = {"mruns": 4, "ms": 40, "blk": 0, "out": 0, "subs": ["Bash"], "amb": True}
         self.assertIsNone(self._cost_rows([("user", "Bash")], amb, 4)[0]["cost"])
         # some firings unmeasured: blk/out unknown, never read as clean (R3 cannot fire)
-        part = {"mruns": 60, "ms": 600, "blk": 0, "out": 0, "subs": ["Bash"], "amb": False}
+        part = {"mruns": 60, "ms": 600, "blk": 0, "out": 0, "subs": ["Bash"], "amb": False, "full": False}
         hs = self._cost_rows([("user", "Bash")], part, 80)
         self.assertEqual(hs[0]["cost"], {"runs": 60, "avg": 10, "blk": None, "out": None, "k": 1})
+        hs[0]["tdef"] = None   # only the cost verdicts are under test
         self.assertNotIn("vd", V.verdict({"events": [{"ev": "PreToolUse", "hooks": hs}], "scanning": False}, 30)["events"][0]["hooks"][0])
+
+    def _row(self, fires, entry=None, scope="user", ev="PreToolUse", days=7, uses=None, over=False, **hook):
+        from unittest import mock
+        h = dict({"type": "command", "command": "python3 /nonexistent/g.py"}, **hook)
+        it = {"key": ["hooks", ev], "scope": scope, "file": "/nonexistent/settings.json", "entry": dict(entry or {}, hooks=[h])}
+        cost = {"mruns": 60, "ms": 600, "blk": 0, "out": 0, "subs": [""], "amb": False, "full": True}
+        with mock.patch.object(H, "hook_fires", return_value=fires), mock.patch.object(H, "hook_cost", return_value=cost), \
+                mock.patch.object(H, "hook_over", return_value=over), mock.patch.object(H, "_days_since", return_value=days):
+            return next(r["hooks"] for r in H._hook_rows([it], "/nonexistent", uses or {}, since="2026-10-12") if r["ev"] == ev)[0]
+
+    def test_project_hook_takes_no_all_project_counts(self):
+        f = (900, "2026-10-20", False)
+        r = self._row(f, scope="project", over=True)
+        self.assertEqual((r["n"], r["nsrc"], r["qwhy"], r["cost"], r["over"]), (None, "", "proj", None, False))
+        uses = {"hookc:PreToolUse:Bash#" + H.hook_hash("python3 /nonexistent/g.py"): {"n": 4, "last": 9}}
+        r = self._row(f, scope="project", uses=uses)
+        self.assertEqual((r["n"], r["qwhy"]), (4, ""))
+        r = self._row(f, over=True)
+        self.assertEqual((r["n"], r["nsrc"], r["qwhy"], r["over"]), (900, "otel", "", True))
+
+    def test_qwhy_names_the_cause_of_an_unknown_count(self):
+        self.assertEqual(self._row((0, "2026-10-20", True))["qwhy"], "amb")
+        self.assertEqual(self._row((0, "2026-10-20", False), days=1)["qwhy"], "few")
+        self.assertEqual(self._row((0, "2026-10-20", False))["qwhy"], "")          # a real 0
+        r = self._row(None, scope="project")                                       # event type never reported
+        self.assertEqual((r["n"], r["qwhy"]), (None, ""))
+
+    def test_background_and_default_timeout_fields(self):
+        r = self._row((60, "2026-10-20", False), timeout=21720, asyncRewake=True)
+        self.assertEqual((r["bg"], r["tdef"], r["timeout"]), (True, None, 21720))
+        self.assertEqual((r["cost"]["blk"], r["cost"]["out"]), (None, None))       # its output comes after the firing
+        r = self._row((60, "2026-10-20", False))
+        self.assertEqual((r["bg"], r["tdef"], r["cost"]["out"]), (False, 600, 0))
 
     def test_r1_r3_slow_and_no_effect_verdicts(self):
         def one(cost, scanning=False):
@@ -241,6 +304,8 @@ class HookRowFieldsTest(unittest.TestCase):
         st = {"mcp:m": {"status": "ok", "err": "", "fail_at": 100, "ok_at": 200}}
         self.assertEqual(H._health(st, ["mcp:m"]), ("ok", "", 100, 200))
         self.assertEqual(H._health({}, ["mcp:m"]), ("none", "", 0, 0))
+        three = {k: {"status": k} for k in ("ok", "auth", "fail")}
+        self.assertEqual([H._health(three, ks)[0] for ks in (("ok", "auth", "fail"), ("ok", "auth"), ("ok",))], ["fail", "auth", "ok"])
 
 
 class OrchestratorStageTest(unittest.TestCase):

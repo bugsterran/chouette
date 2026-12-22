@@ -18,11 +18,11 @@ const I18N = { ko: {} };
 SENT = [
     "Gate: {g} of {m} gates confirmed able to fail",
     "Procedure: {runs} runs, {jump} order violations blocked",
-    "Result: {broke} of {n} passes broke later",
-    "Result: {broke} of {n} passes broke later, not checked {u} (no commit {nc} \u00b7 not in history {oh} \u00b7 git did not answer {ng})",
-    "Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
-    "Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data",
-    "Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)",
+    "Result: {broke} of the newest {n} checked passes broke later",
+    "Result: {broke} of the newest {n} checked passes broke later, not checked {u} (no commit {nc} \u00b7 not in history {oh} \u00b7 git did not answer {ng})",
+    "Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days) vs {prev}% ({pk} of the newest {pn} runs, 30 days before)",
+    "Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days), no earlier data",
+    "Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk} of the newest {pn} runs, 30 days before)",
     "Result: no pass checked yet",
     "Result: no pass checked, not checked {u} (no commit {nc} \u00b7 not in history {oh} \u00b7 git did not answer {ng})",
     "Review loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
@@ -67,7 +67,7 @@ class ResultLayer(unittest.TestCase):
     def test_sentences_en(self):
         h = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % EV)
         for s in ("Gate: 2 of 3 gates confirmed able to fail", "Procedure: 9 runs, 1 order violations blocked",
-                  "Result: 1 of 6 passes broke later</li>",
+                  "Result: 1 of the newest 6 checked passes broke later</li>",
                   "Review loop-backs: 25% of runs (2/8, last 30 days) vs 50% (2/4, 30 days before)",
                   "Latest report 2026-10-11", "<span class=pleocp>/d/eval/k/reports/2026-10-11.md</span>"):
             self.assertIn(s, h)
@@ -76,13 +76,13 @@ class ResultLayer(unittest.TestCase):
         # R3: with uc the unchecked count by reason sits on the result line, without uc the plain line
         o = "{ outcome: { proc: { runs: 5 }, result: { n: 6, broke: 0, unchecked: 3, uc: { nocommit: 1, offlog: 0, git: 2 } } } }"
         en = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o)
-        self.assertIn("<li>Result: 0 of 6 passes broke later, not checked 3"
+        self.assertIn("<li>Result: 0 of the newest 6 checked passes broke later, not checked 3"
                       " (no commit 1 \u00b7 not in history 0 \u00b7 git did not answer 2)</li>", en)
         ko = _run("console.log(JSON.stringify(plEvalOutcome(%s)));" % o, "ko")
         self.assertIn("\ucee4\ubc0b \uc5c6\uc74c 1", ko)
         self.assertIn("git \uc751\ub2f5 \uc5c6\uc74c 2", ko)
         plain = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: { result: { n: 4, broke: 1, unchecked: 0 } } })));")
-        self.assertIn("<li>Result: 1 of 4 passes broke later</li>", plain)
+        self.assertIn("<li>Result: 1 of the newest 4 checked passes broke later</li>", plain)
         self.assertNotIn("not checked", plain)
         self.assertNotIn("Fixed again", plain)   # no fx on the body (older server): no line
         # n == 0 with unchecked passes: reasons shown, never «0/0»
@@ -100,17 +100,18 @@ class ResultLayer(unittest.TestCase):
             return _run("console.log(JSON.stringify(plEvalOutcome({ outcome: { proc: { runs: 9 }, result: { n: 3, broke: 0 },"
                         " fx: { cur: %s, prev: %s }, lb: { cur: { n: 9, k: 1 } } } })));" % (json.dumps(cur), json.dumps(prev)))
         both = fx({"n": 8, "k": 2}, {"n": 4, "k": 1})
-        self.assertIn("<li>Result: 0 of 3 passes broke later</li><li>Fixed again within 7 days: 25% of runs (2/8, last 30 days)"
-                      " vs 25% (1/4, 30 days before)</li><li>Review loop-backs", both)
-        self.assertIn("<li>Fixed again within 7 days: 13% of runs (1/8, last 30 days), no earlier data</li>",
+        self.assertIn("<li>Result: 0 of the newest 3 checked passes broke later</li><li>Fixed again within 7 days: 25% of runs"
+                      " (2 of the newest 8 runs, last 30 days) vs 25% (1 of the newest 4 runs, 30 days before)</li><li>Review loop-backs", both)
+        self.assertIn("<li>Fixed again within 7 days: 13% of runs (1 of the newest 8 runs, last 30 days), no earlier data</li>",
                       fx({"n": 8, "k": 1}, {"n": 0, "k": 0}))
         none = fx({"n": 0, "k": 0}, {"n": 4, "k": 1})
-        self.assertIn("<li>Fixed again within 7 days: no runs in the last 30 days vs 25% (1/4, 30 days before)</li>", none)
+        self.assertIn("<li>Fixed again within 7 days: no runs in the last 30 days vs 25% (1 of the newest 4 runs, 30 days before)</li>", none)
         self.assertNotIn("0/0", none)
         self.assertNotIn(" 0%", none)
         self.assertNotIn("Fixed again", fx({"n": 0, "k": 0}, {"n": 0, "k": 0}))   # no runs in either window: no line
         ko = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: { proc: { runs: 9 }, fx: { cur: { n: 8, k: 2 }, prev: { n: 4, k: 1 } } } })));", "ko")
-        self.assertIn("7\uc77c \uc548 \ub2e4\uc2dc \uace0\uce68: \uc2e4\ud589 25% (2/8", ko)
+        self.assertIn("7\uc77c \uc548 \ub2e4\uc2dc \uace0\uce68: \uc2e4\ud589 25% (", ko)
+        self.assertNotIn("{", ko)
 
     def test_r1_result_matches_server(self):
         # R1: panel result/fx templates are byte-equal to pl_outcome.OC_SENT, and fx output equals sentences()
@@ -166,6 +167,26 @@ class ResultLayer(unittest.TestCase):
         self.assertIn("No report yet", r[0])
         self.assertNotIn("loop-backs", r[1])   # no runs in either window
         self.assertEqual(r[2:], ["", "", ""])   # no runs and no passes: block hidden
+
+    def test_b19_no_gate_line_without_gates(self):
+        # m 0 (no gated stage) or no graded body: no gate line, never «0 of 0»
+        r = _run("console.log(JSON.stringify([{n: 0, m: 0}, null, {n: 0, m: 2}].map(g =>"
+                 " plEvalOutcome({ graded: g, outcome: { proc: { runs: 2 } } }))));")
+        self.assertNotIn("Gate:", r[0] + r[1])
+        self.assertIn("<li>Procedure: 2 runs", r[0])
+        self.assertIn("<li>Gate: 0 of 2 gates confirmed able to fail</li>", r[2])
+
+    def test_c6_median_tokens_names_known_runs(self):
+        cell = lambda e: _run("console.log(JSON.stringify(plEvalEff({ a: %s })));" % json.dumps(e)).split("<td>")[3]
+        self.assertEqual(cell({"n": 126, "sec": 1, "tok": 900, "tn": 5}), "900 <span class=pleci>5 of 126 runs known</span></td>")
+        self.assertEqual(cell({"n": 3, "sec": 1, "tok": 900, "tn": 3}), "900</td>")
+        self.assertEqual(cell({"n": 3, "sec": 1, "tok": 900}), "900</td>")                    # older body without tn
+        self.assertEqual(cell({"n": 3, "sec": 1, "tok": None, "tn": 0}), "\u2014</td>")   # all unknown: a dash only
+        h = _run("console.log(JSON.stringify(plEvalEff({ impl: { n: 1, sec: null, tok: null, tn: 0 } }, {})));")
+        self.assertIn("<td>impl</td><td>\u2014</td><td>\u2014</td>", h)   # b17: unknown stage time, not 0s
+        last = lambda s: _run("console.log(JSON.stringify(plEvalEff({ a: { n: 1, sec: 1, tok: 9 } }, { last: { tok: 9, sec: %s } })));" % s)
+        self.assertIn("Last run: 9 · \u2014", last("null"))
+        self.assertNotIn("\u2014</div>", last("0"))   # a real 0 stays a time
 
     def test_stage_cost_block(self):
         # R3: table under «Result layer», hidden without eff, titles escaped, unknown tokens a dash

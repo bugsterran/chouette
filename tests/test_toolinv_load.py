@@ -83,8 +83,15 @@ class ToolLoadTest(unittest.TestCase):
         self.assertEqual((a["loadPart"], b["loadPart"]), (50.0, 50.0))
         self.assertNotIn("share", a)
         self.assertEqual(by[("hook", "user", "PreToolUse Edit|Write")]["loadB"], 35)
-        self.assertEqual(by[("hook", "user", "PreToolUse (")]["loadB"], 0)   # bad regex = literal, no record -> 0
+        self.assertEqual(by[("hook", "user", "PreToolUse (")]["loadB"], 0)   # does not compile: fits no known record
         self.assertIsNone(by[("mcp", "user", "docs")]["load"])
+
+    def test_hook_keys_use_the_shared_matcher_rule(self):
+        hl = {"hookctx:PreToolUse:Edit": {}, "hookctx:PreToolUse:NotebookEdit": {}, "hookctx:PreToolUse:Write": {}}
+        names = lambda m: sorted(k.rpartition(":")[2] for k in tv.hook_keys("PreToolUse", m, hl))
+        self.assertEqual(names("Edit, Write"), ["Edit", "Write"])
+        self.assertEqual(names("Edit.*"), ["Edit", "NotebookEdit"])
+        self.assertEqual(names("("), [])
 
     def test_R2_two_on_rows_one_event_share(self):
         settings = os.path.join(self.home, "settings.json")

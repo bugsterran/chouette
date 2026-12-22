@@ -418,6 +418,50 @@ def _boundary(st, r, title, now, cont=False):
     return True
 
 
+def _last_seen(r):
+    """Last activity of run `r`: its t1 or a later stage t1."""
+    last = float(r.get("t1") or 0)
+    for e in (r.get("st") or {}).values():
+        if isinstance(e, dict) and isinstance(e.get("t1"), (int, float)):
+            last = max(last, float(e["t1"]))
+    return last
+
+
+_REPLACED = []   # (name, run, end) of this hook call; plf_ledger._flush_replaced writes the rows once the runs file is saved
+
+
+def _last_unskipped(r, name):
+    """True when every plain stage after cur is skipped, per the run's own pipeline file (the new tag may come from another)."""
+    st = plf_store._stages(r.get("proj"), name)[0]
+    c = plf_store._idx(st, r.get("cur") or "")
+    j = plf_store._plain_next(st, c)
+    while j >= 0 and st[j]["title"] in (r.get("skipok") or []):
+        j = plf_store._plain_next(st, j)
+    return c >= 0 > j
+
+
+def _close_replaced(name, old):
+    """End un-ended run `old`, about to be replaced, at its last activity when its last stage was reached (`fin`/`tail`, as in
+    pl_outcome._unclosed_row) or its last stage not skipped is done/skipped, with nothing in flight, and queue its ledger
+    row; else neither. ⚠A stage only dispatched is not finished: a refused call or a killed session gets no Post.
+    ⚠`fin`/`tail` are not re-checked against the pipeline file: it may have changed since the run.
+    ⚠Queued, not written: bash_denied and a refused dispatch come through here without saving. Never raises: runs live."""
+    try:
+        cur = old.get("cur") or ""
+        if old.get("end") or old.get("stop") or old.get("ret") or int((old.get("inflight") or {}).get(cur) or 0) > 0:
+            return
+        s, end = (old["st"].get(cur) or {}).get("s"), _last_seen(old)
+        if s == "run" and cur in (old.get("fin"), old.get("tail")):
+            _mark(old, cur, "done", end)   # same close as _commit_close
+            old["nosec"] = cur   # its t1 is the dispatch or the last mark, not its end: _stage_summary writes sec null
+        elif s not in ("done", "skip") or not _last_unskipped(old, name):
+            return
+        old["end"] = end
+        _REPLACED.append((name, old, end))
+    except Exception:
+        pass
+
+
 GP_MAX = 16   # idle gaps kept per run in r["gp"] (newest); each is > IDLE_S, so an overflow needs > 4 idle days and drops the oldest (that run then overcounts its time). ⚠= chouette/pl_runs.py PLR_GP_MAX = chouette/pl_outcome.py OC_GP_MAX
 
 
@@ -429,10 +473,7 @@ def _gap_note(r, now):
             return   # work in flight: the run was not idle
         if isinstance(r.get("bgo"), list) and r.get("cur") in r["bgo"]:
             return   # cur's background agent may still be working; its end is never seen by this hook
-        last = float(r.get("t1") or 0)
-        for e in (r.get("st") or {}).values():
-            if isinstance(e, dict) and isinstance(e.get("t1"), (int, float)):
-                last = max(last, float(e["t1"]))
+        last = _last_seen(r)
         if now - last <= plf_base.IDLE_S:
             return
         gp = [g for g in (r.get("gp") if isinstance(r.get("gp"), list) else []) if isinstance(g, list) and len(g) == 2]
@@ -447,11 +488,13 @@ def _gap_note(r, now):
 
 def _run_of(d, name, cwd, now, fresh=True, st=None, title=None):
     """Run `name` in loaded runs file `d`, normalised; with `fresh` an ended or idle one (not continued by `title`,
-    see _is_open) is replaced by a new run (the replaced one goes to d["past"])."""
+    see _is_open) is replaced by a new run (the replaced one goes to d["past"], see
+    _close_replaced)."""
     old = d["runs"].get(name)
     r = dict(plf_store._new_run(cwd, now), **old) if isinstance(old, dict) else None
     if not r or (fresh and not plf_store._is_open(r, now, st, title)):
         if isinstance(old, dict):
+            _close_replaced(name, old)
             _archive(d, name, old)
         r = plf_store._new_run(cwd, now)
     elif fresh and st is not None and now - float(r.get("t1") or 0) > plf_base.IDLE_S:

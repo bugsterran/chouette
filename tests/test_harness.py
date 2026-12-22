@@ -319,6 +319,40 @@ class HarnessTest(unittest.TestCase):
         self.assertIn({"pipe": "sk", "stage": "만들기"}, ag["impl"]["pipes"])
         self.assertEqual(H._stage_refs({"pipelines": [{"name": "p", "stages": [{"title": "a"}, {"title": "b", "skill": ""}]}]}, "skill"), {})
 
+    def test_stage_skill_that_is_a_command_is_not_missing(self):
+        _w(os.path.join(self.tmp, "claude", "commands", "ship.md"), "ship it\n")
+        _w(os.path.join(self.proj, ".claude", "pipelines", "sk.json"), {"v": 1, "name": "sk", "title": "t", "defaults": {"model": "inherit", "retry": 0}, "stages": [
+            {"title": "a", "agent": "impl", "task": "x", "skill": "ship"}, {"title": "b", "agent": "impl", "task": "x", "skill": "ghost"}]})
+        H.tool_uses = lambda d: {"cmd:ship": {"n": 3, "last": 5}}
+        b = chouette("harness_verdict").verdict(self._body(), 30)
+        sk = {s["name"]: s for s in b["skills"]}
+        self.assertEqual((sk["ship"]["scope"], sk["ship"]["n"], sk["ship"].get("vd")), ("user", 3, None))
+        self.assertEqual((sk["ghost"]["scope"], sk["ghost"]["vd"]["why"]), ("", "ref_missing"))
+
+    def test_skill_uses_match_the_tools_list(self):
+        self._mcp_fixture()
+        TV.tool_uses = H.tool_uses = lambda d: {"skill:us": {"n": 6, "last": 11}, "cmd:us": {"n": 4, "last": 20}, "cmd:ps": {"n": 1, "last": 2}}
+        both = lambda: ({s["name"]: (s["n"], s["last"]) for s in self._body()["skills"]},
+                        {r["name"]: (r["uses"], r["last"]) for r in TV.scan_items(30) if r["kind"] == "skill"})
+        hn, tl = both()
+        self.assertEqual((hn["us"], hn["ps"]), ((10, 20), (1, 2)))
+        self.assertEqual(hn, tl)
+        _w(os.path.join(self.tmp, "claude", "commands", "us.md"), "same name\n")   # a command row owns those calls now
+        hn, tl = both()
+        self.assertEqual(hn["us"], (6, 11))
+        self.assertEqual(hn, tl)
+
+    def test_rule_chars_read_only_past_the_limit(self):
+        p = os.path.join(self.proj, "AGENTS.md")
+        _w(p, "\uac00" * 20000)                                    # 60,000 bytes, 20,000 characters
+        self.assertEqual([r["chars"] for r in self._body()["rules"]], [None, 20000])
+        real = CX.read_text
+        try:
+            CX.read_text = lambda *a, **k: (_ for _ in ()).throw(OSError())
+            self.assertIsNone(H._rule_chars(p, 60000))
+        finally:
+            CX.read_text = real
+
     def test_R3_mcp_tid_matches_tools_list_id(self):
         self._mcp_fixture()
         b = self._body()

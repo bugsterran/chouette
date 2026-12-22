@@ -1,4 +1,4 @@
-"""Harness «A person» checkpoint (47b tiles/strip + 47e hnPerson): R1 tile count · R2 four tiles · R3 strip filter · R4 person cards."""
+"""Harness «Bug-fix runs» checkpoint (47b tiles/strip + 47e hnPerson): R1 tile count · R2 four tiles · R3 strip filter · R4 person cards."""
 import json
 import os
 import re
@@ -47,7 +47,8 @@ class Person(unittest.TestCase):
         tiles = h.split("class=hnrept>", 1)[1].split("class=hnrepg", 1)[0]
         # R4 (de-template): tile = «label n» in one sentence
         self.assertEqual(re.findall(r'hnrepn-(\w+)"[^>]*><span>.*?</span> <b[^>]*>(\d+)</b>', tiles), [("caught", "5"), ("held", "3"), ("again", "3"), ("person", "3")])
-        self.assertIn("사람이 먼저 찾음", tiles)
+        self.assertIn("버그 수정 실행", tiles)
+        self.assertIn("누가 결함을 찾았는지는 기록되지 않음", tiles)
         self.assertIn("다시 깨짐", tiles)
         self.assertNotIn("hnrepn-reverted", tiles)   # R2: no Reverted tile
         inc = _js("console.log(JSON.stringify(hnInc({cp: 'fast', mode: 'fast', fail: {ts: 1, rc: 1}, pass: {ts: 2}, state: 'reverted', at: 3})))")
@@ -58,7 +59,7 @@ class Person(unittest.TestCase):
         h = _js("console.log(JSON.stringify(hnReport(%s)))" % d)
         strip = h.split("class=hnrepg", 1)[1].split("class=hnrepc>", 1)[0]
         self.assertEqual(re.findall(r"data-hncp=(\w+)", strip), ["hooks", "fast", "full", "person"])
-        self.assertIn("발견 3", strip)
+        self.assertIn("<i>실행 3</i>", strip)
         none = _js("console.log(JSON.stringify(hnReport(%s)))" % _data(person=None, counts={}))   # older server: no person block
         self.assertNotIn("data-hncp=person", none)
         self.assertNotIn("hnperson", none)
@@ -83,10 +84,25 @@ class Person(unittest.TestCase):
         self.assertIn("지키는 테스트 없음", b)       # R4: none → «no guarding test»
         self.assertIn("커밋을 읽지 못함", c)          # git miss is not «no commit»
         self.assertNotIn("지키는 테스트 없음", c)
-        self.assertIn("이전에 찾은 2건은 목록에 없음", h)
+        self.assertIn("이전 실행 2건은 목록에 없음", h)
         en = _js("LANG = 'en'; HN.cp = 'person'; console.log(JSON.stringify(hnReport(%s)))" % _data())
         self.assertIn("no guarding test", en)
         self.assertFalse(any("가" <= ch <= "힣" for ch in en.replace("bug&lt;fix&gt;", "")))
+
+    def test_late_commit_not_attributed(self):
+        late, none = _js("LANG = 'en'; console.log(JSON.stringify([{commits: [], tests: [], late: 1}, {commits: [], tests: []}].map(hnPersonCard)))")
+        self.assertIn(">commit not attributed<", late)
+        for t in ("no commit<", "no guarding test"):
+            self.assertNotIn(t, late)
+            self.assertIn(t, none)
+
+    def test_windows_named(self):
+        h = _js("LANG = 'en'; console.log(JSON.stringify(hnReport(%s)))" % _data(dict(_PERSON, since=1785000000)))
+        self.assertRegex(h, r"</b> <i>gate runs since [\d: -]+ · bug-fix runs since [\d: -]+ · hooks: last 7 days</i>")
+        self.assertRegex(h, r'data-hntile=person [^>]*\nbug-fix runs since ')
+        self.assertRegex(h, r'data-hntile=caught [^>]*\ngate runs since ')
+        self.assertRegex(h, r'data-hncp=hooks [^>]*\nhooks: last 7 days"')
+        self.assertNotIn("bug-fix runs since", _js("LANG = 'en'; console.log(JSON.stringify(hnReport(%s)))" % _data()))   # server without `since`
 
     def test_css_wraps(self):
         with open(os.path.join(ROOT, "web", "css", "41b-harness.css"), encoding="utf-8") as f:

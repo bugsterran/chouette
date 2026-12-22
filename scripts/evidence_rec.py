@@ -3,6 +3,7 @@
 
 usage: evidence_rec.py <file> <mode: fast|full|checks-security> <rc> <repo> <head> <dirty> <steps.tsv> [<screen.json>]
 
+dirty: 1 | 0, anything else = unknown (null, not «clean»).
 steps.tsv lines: name<TAB>rc<TAB>n<TAB>failed<TAB>secs. Metadata only: counts and step names,
 never log lines, file names or test names. Never fails the gate: any problem -> exit 0, nothing written.
 """
@@ -92,7 +93,7 @@ def build(argv, ts):
     rec = {'v': 1, 'kind': 'check', 'ts': int(ts), 'mode': mode,
            'repo': os.path.realpath(repo) if repo else '',
            'head': head if _HEAD.fullmatch(head or '') else '',
-           'dirty': dirty == '1', 'rc': rc, 'steps': read_steps(steps)}
+           'dirty': {'1': True, '0': False}.get(dirty), 'rc': rc, 'steps': read_steps(steps)}
     if len(argv) == 8:
         sc = read_screen(argv[7])
         if sc is not None:

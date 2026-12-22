@@ -5,13 +5,14 @@
   bad   = hook_missing (script path gone) · mcp_fail · ref_missing (pipeline stage names an agent/skill that is not there)
   check = never_ran (OTel firing counts cover >= VD_FIRE_MIN_D days and the hook ran 0 times) ·
           idle (tool-event matcher that matched no tool used in the window, harness `nomatch`) · dup (same command twice on one event+matcher)
-          · slow_block (long timeout on an event the session waits for) · rule_big (rule file over VD_RULE_BYTES)
+          · slow_block (long timeout, set or default (`def`), on an event the session waits for; never a background hook)
+          · rule_big (Claude Code rule file over VD_RULE_CHARS characters)
           · slow (OTel avg per firing >= VD_SLOW_MS) · no_effect (>= VD_QUIET_RUNS firings, none blocked or printed)
 ⚠Metadata only: `vp` (verdict params) carries names, matcher, numbers, scope labels — never script text, env or paths.
 """
 VD_BLOCK_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "SubagentStop", "PreCompact")
 VD_BLOCK_TIMEOUT = 30        # seconds
-VD_RULE_BYTES = 40000        # ★Claude Code warns on instruction files over 40k chars
+VD_RULE_CHARS = 40000        # ⚠characters, and the limit at a 200K context window only: a 1M window allows more
 VD_BUILTIN_AGENTS = ("general-purpose", "Explore", "Plan")
 # Stage agent names the orchestrator runs itself (no subagent). ⚠Mirrors hooks/plf_base.py NO_AGENT minus "";
 # hooks/ is not importable here, so tests/test_harness_verdict.py pins the two equal.
@@ -30,9 +31,10 @@ def _hook_vd(ev, h, seen, days, partial, lane=""):
     k = (m, h.get("ch") or "")   # ⚠never fall back to cmd: it is a type name or basename, not the command
     if k[1] and k in seen:
         return "check", "dup", {"ev": ev, "srcs": seen[k]}
+    holds = (lane or ev) in VD_BLOCK_EVENTS and not h.get("bg")
     to = h.get("timeout")
-    if (lane or ev) in VD_BLOCK_EVENTS and isinstance(to, (int, float)) and to > VD_BLOCK_TIMEOUT:
-        return "check", "slow_block", {"ev": ev, "timeout": to}
+    if holds and isinstance(to, (int, float)) and to > VD_BLOCK_TIMEOUT:
+        return "check", "slow_block", {"ev": ev, "timeout": to, "def": False}
     c = h.get("cost") if isinstance(h.get("cost"), dict) else None
     if c and not partial:
         # R1/R2: time is per firing, shared by the k hooks that ran in it.
@@ -47,6 +49,10 @@ def _hook_vd(ev, h, seen, days, partial, lane=""):
     # ⚠A silent hook leaves no run record, so run counts never prove idle — only a matcher no used tool name fits.
     if h.get("nomatch") and not partial:
         return "check", "idle", {"days": days, "matcher": m}
+    # ⚠Last: most hooks set no timeout, so earlier it would hide what telemetry found on the same row.
+    td = h.get("tdef")
+    if holds and to is None and isinstance(td, (int, float)) and td > VD_BLOCK_TIMEOUT:
+        return "check", "slow_block", {"ev": ev, "timeout": td, "def": True}
     return None
 
 
@@ -75,8 +81,8 @@ def verdict(body, days):
             seen.setdefault(k, []).append(h.get("src") or h.get("scope") or "")
     for r in body.get("rules") or []:
         total += 1
-        big = isinstance(r.get("size"), int) and r["size"] > VD_RULE_BYTES
-        flagged.append((r, ("check", "rule_big", {"bytes": r["size"]}) if big else None))
+        big = isinstance(r.get("chars"), int) and r["chars"] > VD_RULE_CHARS
+        flagged.append((r, ("check", "rule_big", {"bytes": r.get("size"), "chars": r["chars"]}) if big else None))
     for key in ("agents", "skills"):
         for r in body.get(key) or []:
             total += 1

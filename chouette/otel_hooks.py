@@ -1,6 +1,7 @@
 """Per-day hook cost from OTel hook_execution_complete (count, time, failures per hook event type) for the retro «Hook cost» card,
 plus per-day firings by `<Event>:<subject>` (`_ohn`) so the Harness view can count runs of hooks that print nothing,
-and per-firing cost counts (`_ohx`) for the «slow» / «no_effect» Harness verdicts."""
+per-firing cost counts (`_ohx`) for the «slow» / «no_effect» Harness verdicts, and the documented rules of a hook entry
+(matcher `hook_fits`, background `hook_bg`, default timeout `hook_tdef`) every reader of hook settings shares."""
 import json
 import os
 import re
@@ -25,12 +26,17 @@ OH_SAVE_S = 60
 OH_OTHER = "Other"
 OHN_CAP = 300               # event:subject keys per day; beyond it the firing is dropped (counts become a lower bound)
 OHN_SUB_RE = re.compile(r"[A-Za-z0-9_.\-]{1,80}")
+OH_OUT_KEYS = ("stdout_chars", "additional_context_chars", "system_message_chars", "initial_user_message_chars")   # CLI 2.1.280+
+OHN_EXACT = re.compile(r"[A-Za-z0-9_|, -]+")
+OHN_EXACT_NARROW = re.compile(r"[A-Za-z0-9_|]+")
+OHN_NARROW = ("FileChanged", "StopFailure")
+OHN_OVER = 1.25             # PreToolUse firings per finished call above which a count reads «at most»
 OHN_AMBIG = ("mcp_tool", "mcp_server")   # sanitised subjects: a specific matcher cannot be tested against them
 OHN_NOSUB = ("SubagentStart", "SubagentStop")   # matchers apply, but hook_name carries no subject
 _oh = {}
 _ohn = {}
 # `_ohx` shape {ymd: {same key as `_ohn`: [mruns, msSum, blocked, withOutput]}}; mruns = firings that carried duration,
-# num_blocking and both *_chars (others raise only `_ohn`). Only counts and booleans-turned-counts are stored.
+# num_blocking and stdout_chars with no failed hook (others raise only `_ohn`). Only counts and booleans-turned-counts are stored.
 # ⚠Shares OHN_CAP with `_ohn`: past the cap a firing is dropped, so every count is a lower bound.
 _ohx = {}
 _oh_meta = {"loaded": False, "savedAt": 0.0, "dirty": False}
@@ -42,6 +48,13 @@ def _oh_int(v):
         return max(0, int(v or 0))
     except (TypeError, ValueError):
         return 0
+
+
+def _oh_out(at, fails):
+    """Did a firing print anything; None = unknown (older CLI, or a failed / cancelled hook: *_chars cover succeeded hooks only)."""
+    if at.get("stdout_chars") is None or fails:
+        return None
+    return any(_oh_int(at.get(k)) > 0 for k in OH_OUT_KEYS)
 
 
 def _oh_key(day, ev):
@@ -181,33 +194,80 @@ def _oh_view(since_ymd, top=6, src=None):
     return {"rows": rows[:top], "n": sum(v[0] for v in acc.values()), "from": first}
 
 
-def _ohn_fits(matcher, sub):
+def _exact(m, ev):
+    return bool((OHN_EXACT_NARROW if ev in OHN_NARROW else OHN_EXACT).fullmatch(m))
+
+
+def hook_fits(matcher, sub, ev=""):
+    """Claude Code's matcher rule: empty / `*` = all, name characters only = exact names, else an unanchored regex search.
+    None = a pattern that does not compile, so what it fits is unknown."""
+    m = matcher if isinstance(matcher, str) else ""
+    if m in ("", "*"):
+        return True
+    if _exact(m, ev):
+        return sub in [x.strip() for x in re.split(r"\|" if ev in OHN_NARROW else r"[|,]", m)]
     try:
-        return bool(re.fullmatch(matcher, sub))
+        return re.search(m, sub) is not None
     except re.error:
-        return matcher == sub
+        return None
+
+
+def hook_bg(ev, h):
+    """True when a hook entry runs in the background, so the session never waits for it (the CLI ignores both keys on Interrupt)."""
+    return ev != "Interrupt" and h.get("type", "command") == "command" and (h.get("async") is True or h.get("asyncRewake") is True)
+
+
+def hook_tdef(ev, h):
+    """Default timeout (s) of a hook entry that sets none; None = one is set, or no per-hook default is known (SessionEnd shares 1.5 s)."""
+    if h.get("timeout") is not None or ev == "SessionEnd":
+        return None
+    if ev in ("UserPromptSubmit", "Interrupt", "PreModelSwitch", "PostModelSwitch"):
+        return 30
+    if ev == "MessageDisplay":
+        return 10
+    return {"command": 600, "http": 600, "mcp_tool": 600, "prompt": 30, "agent": 60}.get(str(h.get("type", "command")))
+
+
+def _mcp_match(ev, m, sub):
+    """(counted, ambiguous) on a firing whose MCP name telemetry replaced with `mcp_tool` / `mcp_server`."""
+    probe = bool(hook_fits(m, "mcp__a__b", ev))
+    if probe and hook_fits(m, "", ev):     # `.*`: fits any name
+        return True, False
+    if sub == "mcp_server":
+        return False, True
+    if _exact(m, ev):                      # `mcp__x` alone names no tool; `mcp__x__y` does
+        return False, any(x.strip().startswith("mcp__") and "__" in x.strip()[5:] for x in re.split(r"[|,]", m))
+    return False, probe or "mcp" in m.lower() or not m.startswith("^")
 
 
 def _oh_match(ev, m, k):
-    """(subject, counted, ambiguous) of one `_ohn` / `_ohx` key for hook event `ev` and matcher `m` — hook_fires' rules."""
+    """(subject, counted, ambiguous) of one `_ohn` / `_ohx` key for hook event `ev` and matcher `m`."""
     e, _, sub = k.partition(":")
     if e != ev:
         return sub, False, False
     if not m or m == "*" or (not sub and ev not in OHN_NOSUB):
         return sub, True, False
-    if not sub or sub in OHN_AMBIG:
-        return sub, False, not sub or "mcp" in m.lower()
-    return sub, _ohn_fits(m, sub), False
+    if not sub:
+        return sub, False, True
+    if sub in OHN_AMBIG:
+        return (sub,) + _mcp_match(ev, m, sub)
+    return sub, bool(hook_fits(m, sub, ev)), False
 
 
 def hook_cost(ev, matcher, since_ymd):
-    """{mruns, ms, blk, out, subs, amb} of one hook entry from `_ohx` over days >= since_ymd (same matching as hook_fires);
-    None when no measured firing was recorded. subs = subjects that contributed ("" = event-level key)."""
+    """{mruns, ms, blk, out, subs, amb, full} of one hook entry from `_ohx` over days >= since_ymd (same matching as hook_fires);
+    None when no measured firing was recorded. subs = subjects that contributed ("" = event-level key).
+    full = every firing was measured, compared from the day after `_ohx` begins: earlier days have firings only."""
     if not _oh_meta["loaded"]:
         _oh_load()
     m = matcher if isinstance(matcher, str) else ""
     r = {"mruns": 0, "ms": 0, "blk": 0, "out": 0, "subs": [], "amb": False}
+    fires = meas = 0
     with _oh_lock:
+        x0 = min([dk for dk in _ohx if _ohx[dk]] or [""])
+        for dk, day in _ohn.items():
+            if dk >= since_ymd and dk > x0:
+                fires += sum(c for k, c in day.items() if _oh_match(ev, m, k)[1])
         for dk in sorted(_ohx):
             if dk < since_ymd:
                 continue
@@ -217,23 +277,45 @@ def hook_cost(ev, matcher, since_ymd):
                 if not ok:
                     continue
                 r["mruns"] += v[0]
+                meas += v[0] if dk > x0 else 0
                 r["ms"] += v[1]
                 r["blk"] += v[2]
                 r["out"] += v[3]
                 if sub not in r["subs"]:
                     r["subs"].append(sub)
+    r["full"] = 0 < fires <= meas
     return r if r["mruns"] else None
 
 
+def hook_over(ev, matcher, since_ymd, post):
+    """True when PreToolUse fired over OHN_OVER times per finished call of the same tools and days, so its count is an upper bound.
+    ⚠A finished call is on record only while a PostToolUse hook fits the tool in every project: `post` = matchers of the user / plugin ones."""
+    if ev != "PreToolUse":
+        return False
+    if not _oh_meta["loaded"]:
+        _oh_load()
+    m = matcher if isinstance(matcher, str) else ""
+    pre = done = 0
+    with _oh_lock:
+        for dk, day in _ohn.items():
+            for k, c in (day.items() if dk >= since_ymd else ()):
+                sub, ok, _amb = _oh_match(ev, m, k)
+                if ok and day.get("PostToolUse:" + sub) and any(hook_fits(p, sub) for p in post):
+                    pre += c
+                    done += sum(day.get(e + ":" + sub, 0) for e in ("PostToolUse", "PostToolUseFailure", "PermissionDenied"))
+    return done > 0 and pre > OHN_OVER * done
+
+
 def hook_fires(ev, matcher, since_ymd):
-    """(runs, from_ymd, ambiguous) of one hook entry from `_ohn` over days >= since_ymd; None when no firing was recorded since then
-    or the store never saw this event type.
+    """(runs, from_ymd, ambiguous) of one hook entry from `_ohn` over days >= since_ymd; None when no firing was recorded since then,
+    the store never saw this event type, or the matcher does not compile.
     Every hook whose matcher fits the firing's subject runs in that firing, so a silent hook is counted too.
     ambiguous = some firings could not be attributed (sanitised MCP subject, or a subagent event with a specific matcher)."""
     if not _oh_meta["loaded"]:
         _oh_load()
     m = matcher if isinstance(matcher, str) else ""
-    allm = not m or m == "*"
+    if hook_fits(m, "", ev) is None:
+        return None
     n, first, amb = 0, "", False
     with _oh_lock:
         # ⚠The CLI sends no firing for some events (PreCompact, PostCompact, Notification, SessionEnd): absence there is unknown, not 0.
@@ -244,13 +326,7 @@ def hook_fires(ev, matcher, since_ymd):
                 continue
             first = first or dk
             for k, c in _ohn[dk].items():
-                e, _, sub = k.partition(":")
-                if e != ev:
-                    continue
-                if allm or (not sub and ev not in OHN_NOSUB):
-                    n += c
-                elif not sub or sub in OHN_AMBIG:
-                    amb = amb or not sub or "mcp" in m.lower()
-                elif _ohn_fits(m, sub):
-                    n += c
+                _sub, ok, a = _oh_match(ev, m, k)
+                n += c if ok else 0
+                amb = amb or a
     return (n, first, amb) if first else None

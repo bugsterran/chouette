@@ -1,10 +1,10 @@
 # ref_missing
 
 ## Meaning
-A pipeline stage names an agent or skill that does not exist.
+A pipeline stage names an agent or skill, and no file with that name was found. Agents built into Claude Code are not listed, so a stage that uses one can be flagged too.
 
 ## Why it matters
-The stage fails, or runs with a different agent, when the pipeline runs.
+If the name is wrong, the stage fails, or runs with a different agent, when the pipeline runs.
 
 ## Who acts
 ai

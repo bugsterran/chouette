@@ -12,7 +12,7 @@ Object.assign(I18N.ko, {
   'Check results': '점검 결과', 'Go to the next one': '다음 항목으로 이동',
   'How to read this': '읽는 법', 'Incident cards': '사건 카드', 'Pick a project in Pipelines': '파이프라인 탭에서 프로젝트를 고르세요',
   'a gate failed and a later run of the same gate passed: a defect found and fixed before it shipped': '게이트가 실패한 뒤 같은 게이트의 다음 실행이 통과함 — 출고 전에 결함을 찾아 고친 것',
-  'of those fixes, the ones whose gate still passes in later runs': '고친 것 중 이후 실행에서도 그 게이트가 계속 통과하는 것',
+  'of those fixes, the ones with no later failure of the same step on record and no rollback of the commit; «–» = none could be checked': '고친 것 중 이후 같은 단계의 실패 기록이 없고 커밋도 되돌려지지 않은 것. «–» 는 확인할 수 있는 건이 없다는 뜻',
   'the same check step failed again in a later run; a different cause on the same step also counts': '같은 점검 단계가 이후 실행에서 다시 실패함 — 같은 단계의 다른 원인도 함께 셈',
   'the fix commit was reverted later, so the catch did not stick': '고친 커밋이 나중에 되돌려져 잡은 것이 남지 않음',
   'where each catch happened: hooks before an edit, check --fast right after, check --full before a commit; click one to show only its cards': '어디서 잡았는지 — 수정 전 훅, 수정 직후 check --fast, 커밋 전 check --full. 누르면 그 지점 카드만 남는다',

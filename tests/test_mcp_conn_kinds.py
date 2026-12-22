@@ -204,7 +204,8 @@ class McpConnKindsTest(unittest.TestCase):
         self.assertEqual((pre["n"], pre["last"], pre["scope"]), (3, int(d + 12), "user"))   # additional_context of h1 not added
         self.assertEqual([(s["name"], s["n"]) for s in pre["subs"]], [("PreToolUse:Bash", 2), ("PreToolUse:Edit", 1)])
         self.assertEqual([f["matcher"] for f in pre["files"]], ["Bash", "Edit|Write"])
-        self.assertEqual((hk["PostToolUse"]["scope"], hk["PostToolUse"]["files"][0]["matcher"], hk["PostToolUse"]["n"]), ("project", "Write", 0))
+        self.assertEqual((hk["PostToolUse"]["scope"], hk["PostToolUse"]["files"][0]["matcher"]), ("project", "Write"))
+        self.assertEqual([(hk[e]["n"], hk[e]["last"]) for e in ("PostToolUse", "SessionStart")], [(None, None)] * 2)   # C7: no record = unknown, not 0
         self.assertEqual((hk["SessionStart"]["scope"], hk["SessionStart"]["plug"]), ("plugin", "browser"))
         self.assertEqual((hk["SubagentStop"]["scope"], hk["SubagentStop"]["files"], hk["SubagentStop"]["n"]), ("seen", [], 1))
         self.assertEqual(set(pre), {"name", "scope", "plug", "path", "files", "subs", "n", "last"})
@@ -305,7 +306,8 @@ class McpConnKindsTest(unittest.TestCase):
         self._pi_home()
         kd = MC.conn(S1)["kinds"]
         self.assertTrue(all("counts" not in kd[k] for k in MC.MC_KINDS))
-        self.assertTrue(all(type(r["n"]) is int for k in MC.MC_KINDS for r in kd[k]["items"]))
+        self.assertTrue(all(type(r["n"]) is int for k in ("skill", "agent") for r in kd[k]["items"]))
+        self.assertTrue(all(type(r["n"]) is int and r["n"] > 0 or r["n"] is None for r in kd["hook"]["items"]))   # C7: a hook is never a known 0
         self.assertNotIn("scout", self._by(MC.conn(S1), "agent"))             # pi items never reach a Claude Code session
 
     def test_rule1_no_command_text(self):

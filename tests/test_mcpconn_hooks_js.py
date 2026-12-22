@@ -143,6 +143,15 @@ class McpConnHooksJs(unittest.TestCase):
         self.assertIn(" dim", b["Stop"])
         self.assertNotIn(" dim", b["PreToolUse"])
 
+    def test_C7_event_without_a_record_says_not_recorded(self):
+        items = [_it("PreToolUse", 7, 9950), _it("Stop"), _it("SubagentStop")]
+        h = _flow(items, setup="LANG = 'en'; MCPC.filt = 'used';")
+        b = {re.search(r'data-mcpcn="([^"]*)"', x).group(1): x for x in _buttons(h)}
+        self.assertIn('class="mcpchev st-unknown"', b["Stop"])                # never dimmed by a used/unused filter
+        self.assertIn("<span class=mcpchc>not recorded</span>", b["Stop"])
+        self.assertIn('not recorded"', b["SubagentStop"])                     # branch chip: the title carries it
+        self.assertNotIn("Not used", h)
+
     def test_R1_counts_false_no_digits_nothing_dimmed(self):
         items = [_it(n) for n in ("SessionStart", "PreToolUse", "Notification", "Custom")]
         h = _flow(items, plat="cx", nc=True, setup="MCPC.filt = 'used';")

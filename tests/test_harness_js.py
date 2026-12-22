@@ -225,10 +225,62 @@ class Harness(unittest.TestCase):
         # 'ok' never claims success: the call result is not read
         self.assertIn("마지막 호출: T9 (결과는 확인하지 않음) · 이전 실패: T4", r[0])
         self.assertNotIn("성공", r[0])
-        self.assertIn("연결 실패 기록 없음 · 호출 기록 없음", r[0])   # last = 0 must not render as a date
+        self.assertIn('title="30일 동안 호출 없음"', r[0])   # last = 0 must not render as a date; the window is named, never «never»
         self.assertEqual(r[0].count("hnfailb"), 1)   # one «연결 실패» badge; tooltips may say it too
         self.assertNotIn("<E>", r[0])
         self.assertNotIn("hnst", r[1])   # skills carry no status
+
+    def test_mcp_auth_status(self):
+        a, f = _js("LANG = 'en'; console.log(JSON.stringify([hnTools([{name: 'a', scope: 'user', status: 'auth', fail_at: 4}]), hnTools([{name: 'a', scope: 'user', status: 'zz'}])]))")
+        self.assertIn('<em class=hnsc title="Login needed · earlier failure: T4">Login needed</em>', a)
+        self.assertNotIn("hnfailb", a)
+        self.assertIn("hnst-none", a)
+        self.assertNotIn("Login needed", f)
+
+    def test_hook_count_keys(self):
+        """over · qwhy · tdef · bg: drawn when set, today's chip when missing, false or 0."""
+        base = {"cmd": "a.py", "nsrc": "otel", "nfrom": "2026-12-01", "n": 7}
+        rows = [base, dict(base, over=True), dict(base, over=False, tdef=0, bg=False, qwhy=""), dict(base, tdef=600, bg=True), dict(base, tdef=600, timeout=5)]
+        h = _js("LANG = 'en'; console.log(JSON.stringify(%s.map(x => hnChip(x))))" % json.dumps(rows))
+        self.assertIn('title="Firings this matcher fits, all projects, since 2026-12-01 (Claude Code telemetry)">7×', h[0])
+        self.assertIn("some may be counted twice\">≤ 7×", h[1])
+        self.assertEqual(h[2], h[0])
+        self.assertIn("* · 600s (default) · runs in background</span>", h[3])
+        self.assertIn("* · 5s</span>", h[4])
+        q = _js("LANG = 'en'; console.log(JSON.stringify(['amb', 'proj', 'few', '', undefined, 'toString'].map(w => hnChip({cmd: 'a', n: null, quiet: 1, qwhy: w}))))")
+        for x, t in zip(q, ("MCP tool or agent", "project hook", "too few days") + ("Runs without output are not recorded",) * 3):
+            self.assertIn(t, x)
+            self.assertIn(">?</i>", x)
+        s = _js("LANG = 'en'; console.log(JSON.stringify(hnSum([{ev: 'Stop', hooks: %s}])))" % json.dumps([dict(base, over=True), dict(base, n=2)]))
+        self.assertIn(">≤ 9 runs<", s)
+        self.assertIn("most runs: a.py Stop ≤ 7×", s)
+
+    def test_verdict_text_keys(self):
+        """def · chars · agent kind: each present, missing and false."""
+        sb = lambda **k: {"lvl": "check", "why": "slow_block", "vp": dict({"ev": "Stop", "timeout": 600}, **k)}
+        rb = lambda **k: {"lvl": "check", "why": "rule_big", "vp": dict({"bytes": 52000}, **k)}
+        v = _js("LANG = 'en'; console.log(JSON.stringify(%s.map(x => hnVdTxt(x))))" % json.dumps([sb(), sb(**{"def": False}), sb(**{"def": True}), rb(), rb(chars=41000)]))
+        self.assertEqual(v[:3], ["can hold Stop for up to 600 s"] * 2 + ["can hold Stop for up to 600 s (default)"])
+        self.assertEqual(v[3], "large rule file (52000B) — loaded into every session")
+        self.assertEqual(v[4], "large rule file (41000 characters) — over 40,000 characters, the limit at a 200K context window")
+        ref = {"vd": {"lvl": "bad", "why": "ref_missing", "vp": {"pipe": "p", "stage": "s"}}, "name": "x", "scope": ""}
+        a, k = _js("LANG = 'en'; console.log(JSON.stringify([hnAgents([%s]), hnSkills([%s])]))" % ((json.dumps(ref),) * 2))
+        self.assertIn("no agent file with this name found (built-in ones are not listed)", a)
+        self.assertIn("uses it, but it is not defined", k)
+        n = _js("LANG = 'en'; console.log(JSON.stringify(hnVdTxt({why: 'never_ran', lvl: 'check', vp: {days: 9}})))")
+        self.assertEqual(n, "no firing this matcher fits in 9 days (all projects)")
+
+    def test_unchecked_catches_are_not_zero(self):
+        tiles = lambda c: re.findall(r"hnrepn-(held|again)\"[^>]*><span>.*?</span> <b([^>]*)>([^<]*)</b>",
+                                     _js("console.log(JSON.stringify(hnReport({report: {counts: %s}})))" % json.dumps(c)))
+        self.assertEqual(tiles({"caught": 5, "held": 0, "again": 0, "checked": 0}), [("held", "", "–"), ("again", "", "–")])
+        self.assertEqual(tiles({"caught": 0, "held": 0, "again": 0, "checked": 0}), [("held", "", "0"), ("again", "", "0")])
+        self.assertEqual(tiles({"caught": 5, "held": 0, "again": 0}), [("held", "", "0"), ("again", "", "0")])   # older server
+
+    def test_unknown_dirty_is_said(self):
+        r = _js("LANG = 'en'; console.log(JSON.stringify([null, undefined, false, true].map(d => hnRes([{ts: 1, rc: 0, head: 'a', dirty: d}]))))")
+        self.assertEqual(["changes not checked" in x for x in r], [True, False, False, False])
+        self.assertEqual(["uncommitted changes" in x for x in r], [False, False, False, True])
 
     def test_plat_lane_grouping(self):
         ev = [{"ev": "BeforeTool", "lane": "PreToolUse", "hooks": [{"cmd": "a.py", "n": None}]},
@@ -293,7 +345,7 @@ class Harness(unittest.TestCase):
         ev = [{"ev": "PreToolUse", "hooks": [{"cmd": "python3 /h/guard.py", "n": 5, "eff": "block"}, {"cmd": "b.sh", "n": None, "eff": "inject"}]},
               {"ev": "Stop", "hooks": [{"cmd": "c.sh", "n": 3, "eff": "inject"}, {"cmd": "<q>.sh", "quiet": True, "eff": "log"}]}]
         h = _js("console.log(JSON.stringify(hnSum(%s)))" % json.dumps(ev))
-        for t in ("훅 4개", "8회", "기록 없음 2", "차단 가능 1", "출력이 가장 많은 훅: guard.py PreToolUse 5회", "출력을 남긴 실행만 집계", "b class=warn"):
+        for t in ("훅 4개", "8회", "기록 없음 2", "차단 가능 1", "가장 많이 실행된 훅: guard.py PreToolUse 5회", "출력을 남긴 실행만 집계", "b class=warn"):
             self.assertIn(t, h)
         ev[0]["hooks"][0]["eff"] = "log"
         self.assertNotIn("warn", _js("console.log(JSON.stringify(hnSum(%s)))" % json.dumps(ev)))
@@ -340,7 +392,7 @@ class Harness(unittest.TestCase):
         self.assertEqual(h.count('data-hnvdl=check'), vc["check"])
         self.assertEqual(h.count("class=\"hnvdr"), vc["bad"] + vc["check"])
         for t in ("스크립트 파일이 없음", "matcher «Edit|Write»", "settings.json, .claude/settings.json", "Stop 에서 최대 90초",
-                  "큰 규칙 파일 (52000B)", "파이프라인 &lt;x&gt; · 배포", "연결 실패 기록이 마지막"):
+                  "큰 규칙 파일 (51400자)","파이프라인 &lt;x&gt; · 배포", "연결 실패 기록이 마지막"):
             self.assertIn(t, h)
         self.assertNotIn("<x>", h)
         self.assertNotIn("<bad>", h)
@@ -410,7 +462,7 @@ class Harness(unittest.TestCase):
         # R2: four tiles; «Broke again» = again + reverted, no Reverted tile. R4 (de-template): one sentence «label n», red only on a non-zero «Broke again»
         self.assertEqual(re.findall(_TILE, tiles), [("caught", "", "5"), ("held", "", "3"), ("again", ' class="stat-w is-fail"', "3"), ("person", "", "0")])
         self.assertIn("5건 중 4건 확인 · 1건은 브랜치 이력에서 빠짐", tiles)   # checked != caught said out loud; gone folds into the note
-        self.assertIn('data-hntile=again aria-pressed=false title="이후 다시 실패했거나 고친 커밋이 되돌려짐\n누르면 이 카드만 보입니다"', tiles)
+        self.assertRegex(tiles, 'data-hntile=again aria-pressed=false title="이후 다시 실패했거나 고친 커밋이 되돌려짐\n게이트 실행 [0-9: -]+ 이후\n누르면 이 카드만 보입니다"')
         self.assertIn("<span class=hntip aria-hidden=true>?</span>", tiles)   # tip moved to the button title
         old = _js("console.log(JSON.stringify(hnReport({report: {counts: {caught: 1, held: 1, reverted: 0}}})))")
         self.assertRegex(old, r'hnrepn-again"[^>]*><span>.*?</span> <b>0</b>')   # older server without counts.again; zero is not red
@@ -672,7 +724,7 @@ class Harness(unittest.TestCase):
         self.assertIn("data-hnmore=read open>", ko2)   # HN.fold keeps the choice across repaints
         rd = ko.split("data-hnmore=read>", 1)[1].split("</details>", 1)[0]
         self.assertEqual(rd.count("<li>"), 6)
-        for t in ("잡아냄 (빨강→초록)", "유지됨", "다시 깨짐", "사람이 먼저 찾음", "지키는 곳", "사건 카드", "출고 전에 결함을 찾아 고친 것"):
+        for t in ("잡아냄 (빨강→초록)", "유지됨", "다시 깨짐", "버그 수정 실행", "지키는 곳", "사건 카드", "출고 전에 결함을 찾아 고친 것"):
             self.assertIn(t, rd)
         self.assertFalse(re.search(r"[A-Za-z]{4,}", re.sub(r"<[^>]*>|check --(fast|full)", "", rd)), rd)   # every line translated
         e = en.split("data-hnmore=read>", 1)[1].split("</details>", 1)[0]

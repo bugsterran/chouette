@@ -5,7 +5,7 @@
 Events: PreToolUse (start time) · PostToolUse (rc 0) · PostToolUseFailure (rc from «Exit code N»), matcher "Bash".
 Matched commands only (anchored allow-list, or a pipeline `gate` string of the repo); everything else exits at once.
 ⚠Metadata only: the row never holds the command text, stdout/stderr or the error text — rc comes from a regex match.
-⚠check.sh is skipped: it writes its own row. Interrupted or background runs write nothing.
+⚠check.sh is skipped: it writes its own row. Interrupted or background runs and failures without an exit code (timeout) write nothing.
 Fail-open: prints nothing, always exits 0. Stdlib only, Python 3.9.
 """
 import json
@@ -361,9 +361,9 @@ def handle(ev):
             return None
         err = ev.get("error")
         m = _EXIT.match(err) if isinstance(err, str) else None   # ⚠match only; the text is never stored
-        if not m and hit[0] == "ci":
-            return None   # timeout etc.: an unknown CI result is not a red
-        rc = min(int(m.group(1)), 255) if m else 1
+        if not m:
+            return None   # ⚠timeout etc.: an unknown result is not a red
+        rc = min(int(m.group(1)), 255)
     mode, step, repo = hit
     if not repo or (fcntl is None and msvcrt is None):
         return None
@@ -373,7 +373,7 @@ def handle(ev):
         return row
     out = git_status(repo)
     row = {"v": 1, "kind": "check", "ts": int(now), "mode": mode, "repo": repo, "head": head_of(repo),
-           "dirty": bool(out and out.strip()), "rc": rc,
+           "dirty": None if out is None else bool(out.strip()), "rc": rc,   # None = git gave no answer, not «clean»
            "steps": [{"name": step, "rc": rc, "n": 0, "failed": 0, "secs": secs}]}
     append(EV_FILE, json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
     return row

@@ -47,6 +47,10 @@ class EvidenceRec(unittest.TestCase):
         self.assertEqual(r['steps'][1], {'name': 'tests', 'rc': 1, 'n': 900, 'failed': 3, 'secs': 40})
         self.assertNotIn('screen', r)
 
+    def test_dirty_unknown_is_null(self):
+        for arg, want in (('1', True), ('0', False), ('', None), ('?', None)):
+            self.assertIs(ev.build([self.out, 'fast', '0', self.d, 'abc1234', arg, self.tsv], 1)['dirty'], want, arg)
+
     def test_malformed_and_missing_tsv(self):
         self._w(self.tsv, 'garbage line\nbad name!\t0\t1\t0\t1\nok\tx\t1\t0\t1\nnode\t0\t50\t0\t1\n')
         self.assertEqual(self._run(), 0)

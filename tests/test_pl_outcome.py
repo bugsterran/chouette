@@ -166,10 +166,11 @@ class Git(object):
 
 
 class TrGit(object):
-    """harness_trail git: HEAD known, every PASS head an ancestor unless in `gone`; `fail` = git never answers."""
+    """harness_trail git: HEAD known, every PASS head an ancestor unless in `gone`, rolled back when in `reverted`;
+    `fail` = git never answers."""
 
     def __init__(self):
-        self.gone, self.fail = set(), False
+        self.gone, self.reverted, self.fail = set(), set(), False
 
     def __call__(self, repo, args):
         if self.fail and args[0] != "rev-parse":
@@ -178,6 +179,8 @@ class TrGit(object):
             return 0, ("f" * 40 if args[-1] == "HEAD" else "1" * 40) + "\n"
         if args[0] == "merge-base":
             return (1, "") if args[2] in self.gone else (0, "")
+        if args[0] == "log" and args[-1].split("..")[0] in self.reverted:
+            return 0, "%s\t%s\n" % ("9" * 40, "1" * 40)   # a later commit back on the parent's tree
         return 0, ""
 
 
@@ -352,9 +355,59 @@ class Outcome(unittest.TestCase):
         self.ledger([{"name": N, "t0": P - 100, "end": P + 10}, {"name": "other", "t0": P + 1000, "end": P + 2000}])
         rows = [(P, 0, "c" * 7, False)] + [(P + 1000 + i * 10, 0, "d" * 7, False) for i in range(49)]
         self.evidence(*rows)
-        self.tr.gone = {"c" * 7}
-        r = self.result([("d" * 40, int(P + 900), ["z.py"]), ("c" * 40, int(P - 30), ["a.py"])])
+        self.tr.reverted = {"c" * 7}
+        log = [("d" * 40, int(P + 900), ["z.py"]), ("c" * 40, int(P - 30), ["a.py"])]
+        r = self.result(log)
         self.assertEqual((r["n"], r["broke"], r["unchecked"], r["partial"]), (1, 1, 0, False))
+        self.tr.reverted, self.tr.gone = set(), {"c" * 7}   # A5: left history (amend, rebase) is not a break
+        r = self.result(log)
+        self.assertEqual((r["n"], r["broke"], r["partial"], r["uc"]), (0, 0, False, {"nocommit": 0, "offlog": 1, "git": 0}))
+
+    def test_a4_dirty_pass_counts_only_after_revert_check(self):
+        log = [("d" * 40, int(P + 900), ["z.py"]), ("a" * 40, int(P + 5), ["a.py"])] + FILL
+        self.evidence((P, 0, "bbbbbbb", True))
+        r = self.result(log)
+        self.assertEqual((r["n"], r["broke"], r["unchecked"]), (1, 0, 0))
+        self.tr.reverted = {"a" * 40}   # its landing commit was rolled back
+        r = self.result(log)
+        self.assertEqual((r["n"], r["broke"], r["list"][0]["broke"]), (1, 1, True))
+        self.tr.reverted, self.tr.gone = set(), {"a" * 40}
+        self.assertEqual(self.result(log)["uc"], {"nocommit": 0, "offlog": 1, "git": 0})
+        self.tr.gone = set()
+        want = (0, 0, 1, True, {"nocommit": 0, "offlog": 0, "git": 1})
+        got = lambda r: (r["n"], r["broke"], r["unchecked"], r["partial"], r["uc"])
+        self.tr.fail = True   # no answer is unknown, never «0 of 1 broke»
+        self.assertEqual(got(self.result(log)), want)
+        self.tr.fail = False
+        with mock.patch.object(TR, "TR_STATES_GIT", 0):   # budget spent
+            self.assertEqual(got(self.result(log)), want)
+
+    def test_a4_dirty_refixed_pass_still_needs_the_revert_check(self):
+        self.ledger([dict(BASE, end=P + 100)])
+        self.evidence((P, 0, "bbbbbbb", True), (P + 200, 1, "aaaaaaa", False), (P + 300, 0, "aaaaaaa", False))
+        log = [("a" * 40, int(P + 5), ["a.py"])] + FILL
+        self.assertEqual((self.result(log)["n"], self.result(log)["broke"]), (1, 0))
+        self.tr.fail = True
+        self.assertEqual(self.result(log)["n"], 0)
+        self.evidence((P, 0, "bbbbbbb", True), (P + 200, 1, "aaaaaaa", False))   # a later clean FAIL proves it broke, git or not
+        self.assertEqual((self.result(log)["n"], self.result(log)["broke"]), (1, 1))
+
+    def test_a8_dirty_null_is_unchecked(self):
+        log = [("a" * 40, int(P + 5), ["a.py"]), ("b" * 40, int(P - 30), ["b.py"])] + FILL
+        self.evidence((P, 0, "bbbbbbb", None))
+        r = self.result(log)
+        self.assertEqual((r["n"], r["uc"]), (0, {"nocommit": 0, "offlog": 0, "git": 1}))
+        self.evidence((P, 0, "bbbbbbb", False), (P + 5, 1, "bbbbbbb", None))   # a red of unknown worktree breaks nothing
+        r = self.result(log)
+        self.assertEqual((r["n"], r["broke"]), (1, 0))
+        with open(self.evf, encoding="utf-8") as f:
+            old = [json.loads(ln) for ln in f]
+        for d in old:
+            del d["dirty"]   # older rows without the key read as clean, as before
+        with open(self.evf, "w", encoding="utf-8") as f:
+            f.write("".join(json.dumps(d) + "\n" for d in old))
+        r = self.result(log)
+        self.assertEqual((r["n"], r["broke"]), (1, 1))
 
     def test_git_miss_is_unchecked_not_held(self):
         self.evidence((P, 0, "aaaaaaa", False))
@@ -409,7 +462,7 @@ class Outcome(unittest.TestCase):
         rows = OC.ledger(OC.repo_key(self.proj), 0)
         self.assertEqual(rows[0]["ss"], {"build": {"s": "done", "sec": 30, "n": 1, "tok": 5000},
                                          "review": {"s": "skip", "sec": 0, "n": 0, "tok": None},
-                                         "verify": {"s": "back", "sec": 0, "n": 2, "tok": None},
+                                         "verify": {"s": "back", "sec": None, "n": 2, "tok": None},
                                          "x" * 80: {"s": "fail", "sec": 4, "n": 0, "tok": None}})
         self.assertEqual(rows[1]["ss"], {})
 
@@ -464,9 +517,9 @@ class Outcome(unittest.TestCase):
         o = {"eff": {"impl": {"n": 3, "sec": 20, "tok": 5, "tn": 1}}, "cost": None}
         self.assertNotIn("cost", OC.counts(o))
         o["cost"] = {"share": {"impl": 140, "gone": 30, 5: 1}, "med": -3, "mn": "x", "last": {"tok": "9", "sec": True}, "x": "body"}
-        self.assertEqual(OC.counts(o)["cost"], {"share": {"impl": 100}, "med": None, "mn": 0, "last": {"tok": None, "sec": 0}})
+        self.assertEqual(OC.counts(o)["cost"], {"share": {"impl": 100}, "med": None, "mn": 0, "last": {"tok": None, "sec": None}})
         o["cost"]["last"] = "junk"
-        self.assertEqual(OC.counts(o)["cost"]["last"], {"tok": None, "sec": 0})
+        self.assertEqual(OC.counts(o)["cost"]["last"], {"tok": None, "sec": None})
 
     def test_outcome_eff_window(self):
         # R3: eff covers the last 30 days only
@@ -480,7 +533,170 @@ class Outcome(unittest.TestCase):
         a = {"name": N, "t0": 5, "end": 6, "lb": [{"f": "a", "g": "b", "n": 1}]}
         self.ledger([a, {"name": "other", "t0": 5, "end": 7}, dict(a, end=9)])   # same run closed from two sessions
         rows = OC.ledger(OC.repo_key(self.proj), 0)
-        self.assertEqual([(r["name"], r["end"]) for r in rows], [(N, 9.0), ("other", 7.0)])
+        self.assertEqual([(r["name"], r["end"]) for r in rows], [("other", 7.0), (N, 9.0)])
+        self.ledger([dict(a, end=9), a])   # the later close wins in either file order
+        self.assertEqual([r["end"] for r in OC.ledger(OC.repo_key(self.proj), 0)], [9.0])
+
+    def test_b17_rows_sorted_by_end(self):
+        ss = lambda tok: {"impl": {"s": "done", "sec": 5, "n": 1, "tok": tok}}
+        new, late = self.now - D, self.now - 3 * D   # a replaced run is appended after a newer one, with its last activity as end
+        self.ledger([{"name": N, "t0": new - 60, "end": new, "ss": ss(7)}, {"name": N, "t0": late - 60, "end": late, "ss": ss(900)}])
+        self.assertEqual([r["end"] for r in OC.ledger(OC.repo_key(self.proj), 0)], [late, new])
+        self.assertEqual(OC.outcome(self.proj, N, [])["cost"]["last"]["tok"], 7)
+
+    def runsfile(self, sid, runs, raw=None):
+        """plmark/<sid>.runs.json next to the patched eval folder; mtime = `now`, as if written in the window."""
+        d = os.path.join(self.tmp, "plmark")
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, sid + ".runs.json")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(raw if raw is not None else json.dumps({"v": 1, "runs": runs}))
+        os.utime(p, (self.now, self.now))
+        return p
+
+    def unclosed(self, t1, **kw):
+        """A run whose last stage `check` was reached (`tail`) and that no hook call closed."""
+        r = {"proj": self.proj, "t0": t1 - 600, "t1": t1, "cur": "check", "tail": "check", "end": 0, "ret": "", "deny": 1,
+             "dl": [{"t": t1, "c": "jump", "title": "secret"}], "lb": [{"f": "review", "g": "impl", "n": 1}],
+             "st": {"impl": {"s": "done", "t0": t1 - 600, "t1": t1 - 100, "n": 2}, "check": {"s": "run", "t0": t1, "t1": t1, "n": 0}}}
+        r.update(kw)
+        return r
+
+    def names(self, since=0):
+        return [(r["name"], r["end"]) for r in OC.ledger(OC.repo_key(self.proj), since)]
+
+    def test_b17_finished_run_without_a_row_counts(self):
+        idle = self.now - OC.OC_IDLE_S
+        self.ledger([])
+        os.remove(OC._ledger_path(OC.repo_key(self.proj)))   # no run ever closed here: no ledger file at all
+        r = self.unclosed(self.now - D)
+        r["st"]["impl"]["t1"] = self.now - D + 50   # last activity = the newest stage time, past t1
+        self.runsfile("s1", {N: r, "bg": self.unclosed(self.now - D, tail=None, fin="check"),
+                             "fresh": self.unclosed(idle + 5), "rested": self.unclosed(idle - 5)})
+        self.assertEqual(self.names(), [("bg", self.now - D), (N, self.now - D + 50), ("rested", idle - 5)])
+        self.assertEqual(self.names(self.now - D + 1), [(N, self.now - D + 50), ("rested", idle - 5)])
+        row = [x for x in OC.ledger(OC.repo_key(self.proj), 0) if x["name"] == N][0]
+        self.assertEqual((row["deny"], row["dc"], row["lb"]), (1, {"jump": 1}, [{"f": "review", "g": "impl", "n": 1}]))
+        self.assertNotIn("secret", json.dumps(row))
+        out = OC.outcome(self.proj, N, ["review"])
+        self.assertEqual((out["proc"]["runs"], out["lb"]["cur"]), (1, {"n": 1, "k": 1}))
+
+    def test_b17_unproven_runs_stay_out(self):
+        t = self.now - D
+        self.ledger([])
+        bad = {"in-flight": {"inflight": {"check": 1}}, "early": dict(tail=None), "moved": dict(cur="impl"), "stopped": dict(stop=t), "ended": dict(end=t), "looping": dict(ret="impl"),
+               "nowhere": dict(proj=""), "relative": dict(proj="proj"), "other": dict(proj=self.tmp), "not0": dict(t0=None), "nost": dict(st=[]),
+               "old": dict(t0=1, t1=self.now - 2 * OC.OC_WIN_S - 5, st={})}
+        self.runsfile("s1", dict({k: dict(self.unclosed(t), **v) for k, v in bad.items()}, junk=3, **{"../x": self.unclosed(t)}))
+        self.runsfile("s2", None, raw="{half")
+        self.runsfile("s3", None, raw='{"runs": []}')
+        self.assertEqual(self.names(), [])
+        p = self.runsfile("s4", {N: self.unclosed(t)})
+        self.assertEqual(self.names(), [(N, t)])
+        os.utime(p, (self.now - 2 * OC.OC_WIN_S - 5,) * 2)   # a file older than both windows is not opened
+        self.assertEqual(self.names(), [])
+
+    def test_b17_row_appears_later_counts_once(self):
+        t = self.now - D
+        self.ledger([])
+        p = self.runsfile("s1", {"old-change": self.unclosed(t)})
+        self.runsfile("s2", {"old-change": dict(self.unclosed(t), t1=t + 9)})   # the same run in a second session's file
+        self.alias({"old-change": N})
+        with open(p, "rb") as f:
+            before = f.read()
+        self.assertEqual(self.names(), [(N, t + 9)])
+        self.assertEqual(OC.outcome(self.proj, N, [])["proc"]["runs"], 1)
+        self.ledger([{"name": "old-change", "t0": t - 600, "end": t + 40}])   # the hook writes the real row under the old name
+        self.assertEqual(self.names(), [(N, t + 40)])
+        self.assertEqual(self.names(t + 41), [])
+        self.ledger([{"name": N, "t0": t - 600, "end": t - 300}])   # its row ended before `since`: the open copy must not return
+        self.assertEqual(self.names(t), [])
+        self.assertEqual(OC.outcome(self.proj, N, [])["proc"]["runs"], 1)
+        with open(p, "rb") as f:
+            self.assertEqual(f.read(), before)   # read-only
+
+    def test_b17_memo_sees_a_run_turn_idle(self):
+        self.now = P + 20 * D - (P + 20 * D) % 600 + 100   # both calls in one 10-min bucket
+        self.runsfile("s1", {"release": self.unclosed(self.now - OC.OC_IDLE_S + 60)})
+        self.assertEqual(OC.outcome(self.proj, "release", [])["proc"]["runs"], 0)
+        self.now += 120
+        self.assertEqual(OC.outcome(self.proj, "release", [])["proc"]["runs"], 1)
+
+    def test_b17_missing_fields_are_unknown(self):
+        t = self.now - D
+        r = self.unclosed(t)
+        del r["deny"]
+        self.ledger([])
+        self.runsfile("s1", {N: r})
+        row = OC.ledger(OC.repo_key(self.proj), 0)[0]
+        self.assertIsNone(row["deny"])
+        self.assertFalse({"gc", "gr"} & set(row))   # no gate result, so no gate pass
+        self.assertEqual(row["ss"], {"impl": {"s": "done", "sec": 500, "n": 2, "tok": None}, "check": {"s": "done", "sec": None, "n": 0, "tok": None}})
+        c = OC.counts(OC.outcome(self.proj, N, []))
+        self.assertEqual(c["eff"]["check"], {"n": 1, "sec": None, "tok": None, "tn": 0})
+        self.assertEqual(c["cost"]["last"], {"tok": None, "sec": None})
+        self.ledger([{"name": N, "t0": t - 9000, "end": t - 8000, "ss": {"check": {"s": "done", "sec": 40, "n": 1, "tok": 7}}}])
+        self.assertEqual(OC.outcome(self.proj, N, [])["eff"]["check"], {"n": 2, "sec": 40, "tok": 7, "tn": 1})   # median of the known
+
+    def test_unknown_stage_time_stays_unknown(self):
+        """Hook row `sec: null` (last stage closed by nobody): null at every step, a real 0 stays 0."""
+        t = self.now - D
+        row = lambda t0, sec: {"name": N, "t0": t0, "end": t0 + 60, "ss": {"impl": {"s": "done", "sec": 30, "n": 1, "tok": 5},
+                                                                          "check": {"s": "done", "sec": sec, "n": 1, "tok": 5}}}
+        self.ledger([row(t, None)])
+        r = OC.ledger(OC.repo_key(self.proj), 0)[0]
+        self.assertEqual([r["ss"][k]["sec"] for k in ("impl", "check")], [30, None])
+        self.assertIsNone(OC.run_cost([r])["last"]["sec"])
+        c = OC.counts(OC.outcome(self.proj, N, []))
+        self.assertEqual((c["cost"]["last"]["sec"], c["eff"]["impl"]["sec"], c["eff"]["check"]["sec"]), (None, 30, None))
+        self.ledger([row(t - 300, 0), row(t - 200, None), row(t - 100, 0)])   # median and last over real zeros
+        c = OC.counts(OC.outcome(self.proj, N, []))
+        self.assertEqual((c["cost"]["last"]["sec"], c["eff"]["check"]["sec"], c["eff"]["check"]["n"]), (60, 0, 3))
+        self.ledger([row(t - 300, 40), row(t - 200, None), row(t - 100, 20)])
+        self.assertEqual(OC.outcome(self.proj, N, [])["eff"]["check"]["sec"], 30)   # not the 20 a null read as 0 gives
+        self.assertEqual(OC.counts({"eff": {"a": {"n": 1}}, "cost": {"last": {"sec": 0}}})["cost"]["last"]["sec"], 0)
+
+    def test_b17_open_rows_never_deepen_the_baseline(self):
+        self.ledger([dict(BASE)])
+        self.runsfile("s1", {N: self.unclosed(self.now - 2 * OC.OC_WIN_S + 5)})
+        self.assertEqual(OC.outcome(self.proj, N, [])["fx"]["prev"]["n"], 0)
+
+    def test_b17_unchanged_file_is_parsed_once(self):
+        self.runsfile("s1", {N: self.unclosed(self.now - D)})
+        self.names()
+        old, n = OC._unclosed_row, []
+        OC._unclosed_row = lambda *a: n.append(1) or old(*a)
+        self.addCleanup(setattr, OC, "_unclosed_row", old)
+        self.names()
+        self.assertEqual(n, [])
+
+    def test_b17_idle_limit_equals_the_hooks(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "plf_base.py"), encoding="utf-8") as f:
+            self.assertIn("\nIDLE_S = %d * 3600 " % (OC.OC_IDLE_S // 3600), f.read())
+
+    def alias(self, text):
+        with open(os.path.join(self.tmp, "eval", OC.repo_key(self.proj), "alias.json"), "w", encoding="utf-8") as f:
+            f.write(text if isinstance(text, str) else json.dumps(text))
+
+    def test_b18_alias_keeps_renamed_history(self):
+        key = OC.repo_key(self.proj)
+        self.ledger([dict(BASE, name="old-change"), {"name": N, "t0": P + 100, "end": P + 200}, {"name": "x", "t0": P, "end": P + 5}])
+        runs = lambda: OC.outcome(self.proj, N, [])["proc"]["runs"]
+        self.assertEqual(runs(), 1)   # no file: as before
+        self.alias({"old-change": N, "gone": "other"})
+        self.assertEqual(runs(), 2)   # memo sees the new file
+        self.assertEqual([r["name"] for r in OC.ledger(key, 0)], ["x", N, N])
+        with open(OC._ledger_path(key), encoding="utf-8") as f:
+            self.assertIn("old-change", f.read())   # never rewritten
+        for bad in ("{half", "[]", "null", {"old-change": 3}, {"old-change": "../x"}, {"Old": N}, {"old-change": "b", "b": N},
+                    {"old-change": "old-change"}, {"old-change": N, "pad": "a" * 41}, " " * OC.OC_ALIAS_MAX + "{}"):
+            self.alias(bad)
+            self.assertEqual(OC.aliases(key), {}, bad)
+            self.assertEqual([r["name"] for r in OC.ledger(key, 0)], ["x", "old-change", N], bad)
+
+    def test_a6_no_review_stage_loopbacks_unknown(self):
+        self.assertEqual(OC.outcome(self.proj, N, [])["lb"], {"cur": {"n": 0, "k": 0}, "prev": {"n": 0, "k": 0}})
+        self.assertEqual(OC.outcome(self.proj, N, ["review"])["lb"]["cur"], {"n": 1, "k": 0})
 
     def test_counts_and_sentences(self):
         o = {"proc": {"runs": 8, "jump": 1}, "lb": {"cur": {"n": 8, "k": 1}, "prev": {"n": 12, "k": 3}},
@@ -493,19 +709,23 @@ class Outcome(unittest.TestCase):
         self.assertEqual(OC.counts(o)["eff"], {"impl": {"n": 3, "sec": 20, "tok": None, "tn": 0}})
         self.assertEqual(OC.sentences({"n": 2, "m": 3}, o), [
             "Gate: 2 of 3 gates confirmed able to fail", "Procedure: 8 runs, 1 order violations blocked",
-            "Result: 1 of 5 passes broke later",
+            "Result: 1 of the newest 5 checked passes broke later",
             "Review loop-backs: 13% of runs (1/8, last 30 days) vs 25% (3/12, 30 days before)"])   # R1: k/n per %; 12.5 rounds half up
         o["fx"] = {"cur": {"n": 4, "k": 1}, "prev": {"n": 10, "k": 1}}   # R1: fixed-again line right after «Result»
-        self.assertEqual(OC.sentences(None, o)[3], "Fixed again within 7 days: 25% of runs (1/4, last 30 days) vs 10% (1/10, 30 days before)")
+        self.assertEqual(OC.sentences(None, o)[2], "Fixed again within 7 days: 25% of runs (1 of the newest 4 runs, last 30 days) "
+                                                   "vs 10% (1 of the newest 10 runs, 30 days before)")
         o["fx"]["prev"] = {"n": 0, "k": 0}
-        self.assertEqual(OC.sentences(None, o)[3], "Fixed again within 7 days: 25% of runs (1/4, last 30 days), no earlier data")
+        self.assertEqual(OC.sentences(None, o)[2], "Fixed again within 7 days: 25% of runs (1 of the newest 4 runs, last 30 days), no earlier data")
         o["fx"] = {"cur": {"n": 0, "k": 0}, "prev": {"n": 10, "k": 1}}
-        self.assertEqual(OC.sentences(None, o)[3], "Fixed again within 7 days: no runs in the last 30 days vs 10% (1/10, 30 days before)")
+        self.assertEqual(OC.sentences(None, o)[2], "Fixed again within 7 days: no runs in the last 30 days vs 10% (1 of the newest 10 runs, 30 days before)")
         del o["fx"]
         o["lb"]["prev"] = {"n": 0, "k": 0}
         self.assertEqual(OC.sentences(None, o)[-1], "Review loop-backs: 13% of runs (1/8, last 30 days), no earlier data")   # R2
         o["lb"]["cur"] = {"n": 0, "k": 0}
-        self.assertEqual(len(OC.sentences(None, o)), 3)
+        self.assertEqual(len(OC.sentences(None, o)), 2)
+        # B19: no gated stage or an unknown count = no gate line, never «0 of 0»
+        self.assertEqual(len(OC.sentences({"n": 0, "m": 0}, o)), 2)
+        self.assertEqual(OC.sentences({"n": 0, "m": 2}, o)[0], "Gate: 0 of 2 gates confirmed able to fail")
 
     def test_sentences_no_recent_runs_is_not_zero(self):
         # C2: cur n=0 with earlier runs -> «no runs», never «0% (0/0)»
@@ -575,7 +795,7 @@ class Outcome(unittest.TestCase):
         with mock.patch.object(OC, "_git", lambda repo, args: git(repo, args) if args[0] == "rev-parse" else None):
             r = self.result(log)   # log itself missed
         self.assertEqual((r["unchecked"], r["partial"], r["uc"]), (3, True, {"nocommit": 0, "offlog": 0, "git": 3}))
-        self.assertEqual(OC.sentences(None, {"result": r})[2],
+        self.assertEqual(OC.sentences(None, {"result": r})[1],
                          "Result: no pass checked, not checked 3 (no commit 0 · not in history 0 · git did not answer 3)")
 
     def test_r1_no_checked_pass_is_not_zero(self):
@@ -584,7 +804,7 @@ class Outcome(unittest.TestCase):
                         ({"n": 0, "unchecked": 2, "uc": {"nocommit": 1, "offlog": 1, "git": 0}},
                          "Result: no pass checked, not checked 2 (no commit 1 · not in history 1 · git did not answer 0)")):
             s = OC.sentences(None, {"result": r})
-            self.assertEqual(s[2], want)
+            self.assertEqual(s[1], want)
             self.assertNotIn("0/0", " ".join(s))
 
     def test_r3_counts_drop_empty_uc(self):

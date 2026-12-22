@@ -95,7 +95,7 @@ function tvwPlugins(ps, total){
   return '<div class="tvwg tvwpg"><div class=brh2><b>' + esc(T('Plugins')) + '</b> <i>' + U(ps.length, '#')
     + (total != null ? ' · ≈' + fmtTok(total) + ' ' + esc(T('tokens')) : '') + '</i></div>'
     + '<table class="brt tvwt tvwpt"><thead><tr><th>' + esc(T('Plugin')) + '</th><th>' + esc(T('Items')) + '</th><th>' + esc(T('Load'))
-    + '</th><th>' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Status')) + '</th><th aria-label="' + esc(T('Action')) + '"></th></tr></thead><tbody>'
+    + '</th><th title="' + esc(T('Calls made, including denied or failed ones')) + '">' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Status')) + '</th><th aria-label="' + esc(T('Action')) + '"></th></tr></thead><tbody>'
     + ps.map(p => '<tr class="tvwpl' + (p.on ? '' : ' off') + '"><td class=brn title="' + esc(p.name) + '">' + esc(p.name) + '</td>'
       + '<td class=brv>' + (p.n == null ? '' : esc(p.n)) + '</td>'
       + '<td class=brv>' + (p.load == null ? '' : '≈' + fmtTok(p.load)) + '</td>'
@@ -113,6 +113,8 @@ function tvwRow(r, h, mp){
   const pj = r.proj ? (typeof projAlias === 'function' && projAlias(r.proj)) || String(r.proj).split(/[\\/]/).pop() : '';
   const fl = (r.flags || []).map(f => TOOL_FLAG[f] ? '<em class="tvwf tvwf-' + esc(f) + '"' + tvwFlagTip(r, f) + '>' + esc(T(TOOL_FLAG[f])) + '</em>' : '').join('');
   const ps = tvwPipes(h), nc = ps ? '"brn tvwnp"' : 'brn';
+  // ⚠Uses are keyed by name only, so a project row counts every project's calls of that name.
+  const ut = [r.last ? stamp(r.last) : '', r.scope === 'project' && r.kind !== 'hook' ? T('Uses of this name in all projects') : ''].filter(Boolean).join(' · ');
   return '<tr class="tvwr' + (TOOLF && TOOLF.id === r.id ? ' on' : '') + (r.on ? '' : ' off') + (h ? hnVdCls(h) : '') + '" data-tid="' + esc(r.id) + '" tabindex=0' + (h ? hnVdAttr(h) : '') + '>'
     + '<td class=brd' + (r.proj ? ' title="' + esc(r.proj) + '"' : '') + '>' + lg + esc(sc) + (pj ? ' <span class=tvwj>' + esc(pj) + '</span>' : '') + '</td>'
     // Plugin rows drop the «plugin:» prefix (the scope column says plugin); ⚠the cell is nowrap+ellipsis, so every row's title carries the full name + read-only mark
@@ -122,7 +124,7 @@ function tvwRow(r, h, mp){
     + tvwLoadCell(r)
     // ⚠uses null = not counted (other CLIs keep no per-tool use log): blank with a reason, never «—» or 0
     + (r.uses == null ? '<td class=brv title="' + esc(T('Uses are counted for Claude Code only')) + '"></td>'
-      : '<td class=brv' + (r.last ? ' title="' + esc(stamp(r.last)) + '"' : '') + '>' + (r.uses ? r.uses : '—') + '</td>')
+      : '<td class=brv' + (ut ? ' title="' + esc(ut) + '"' : '') + '>' + (r.uses ? r.uses : '—') + '</td>')
     + '<td class=tvwfs>' + fl + '</td>'
     + '<td class="brd tvwo">' + esc(r.on ? T('on') : T('off', 'state')) + '</td></tr>' + tvwVdRow(h);
 }
@@ -165,7 +167,8 @@ function paintTools(box){
         return '<div class=tvwg><div class=brh2><b>' + esc(T(en)) + '</b> <i>' + U(rs.length, '#')
           + (gl ? ' · ≈' + fmtTok(gl.tot) + ' ' + esc(T('tokens')) + (gl.part ? ' (' + esc(T('partial')) + ')' : '') : '') + '</i></div>'
           + '<table class="brt tvwt"><thead><tr><th>' + esc(T('Scope')) + '</th><th>' + esc(T('Name')) + '</th><th>' + esc(T('Path'))
-          + '</th><th>' + esc(T('Load')) + '</th><th>' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Flags')) + '</th><th>' + esc(T('Status'))
+          // Hook rows carry no use count, so their column gets no «calls made» title.
+          + '</th><th>' + esc(T('Load')) + '</th><th' + (k === 'hook' ? '' : ' title="' + esc(T('Calls made, including denied or failed ones')) + '"') + '>' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Flags')) + '</th><th>' + esc(T('Status'))
           // ⚠The file view sits right under its row: after the table it landed ~1350px below the click, off screen.
           + '</th></tr></thead><tbody>' + rs.map(r => tvwRow(r, hn ? hn.by[r.id] : null, mp)
               + (TOOLF && TOOLF.id === r.id ? '<tr class=tvwvr><td class=tvwvc colspan=7>' + tvwFile() + '</td></tr>' : '')).join('')

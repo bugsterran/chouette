@@ -66,6 +66,17 @@ class JudgeLedger(unittest.TestCase):
                     self.row(NOW - 100, "yyyy", "nnnn", t0=NOW - 900)])   # same (name, t0): one run, the later row wins
         self.assertEqual(J.judge(self.proj, "flow", STAGES)["review"], {"a": 0, "b": 0, "n": 4})
 
+    def test_b18_renamed_pipeline_keeps_its_judge(self):
+        self.write([self.row(NOW - 100, "yyyy", "yyny", name="old-flow")])
+        self.assertEqual(J.judge(self.proj, "flow", STAGES)["review"], {"why": "none"})
+        with open(OC._alias_path(OC.repo_key(self.proj)), "w", encoding="utf-8") as f:
+            json.dump({"old-flow": "flow"}, f)
+        self.assertEqual(J.judge(self.proj, "flow", STAGES)["review"], {"a": 3, "b": 3, "n": 4})
+
+    def test_b17_later_close_wins_in_either_file_order(self):
+        self.write([self.row(NOW - 100, "yyyy", "yyyy", t0=NOW - 900), self.row(NOW - 300, "nnnn", "nnnn", t0=NOW - 900)])
+        self.assertEqual(J.judge(self.proj, "flow", STAGES)["review"], {"a": 4, "b": 4, "n": 4})
+
     def test_r3_only_judged_stages(self):
         self.write([self.row(NOW - 50, "yyyy", "yyyy")])
         self.assertEqual(list(J.judge(self.proj, "flow", STAGES)), ["review"])

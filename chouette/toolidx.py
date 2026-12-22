@@ -435,7 +435,7 @@ def tool_uses(days=30, now=None):
 
 
 def mcp_status(days=30, now=None):
-    """{mcp key: {"status": 'ok'|'fail', "err", "fail_at", "ok_at"}} over the last `days`, from the files `tool_uses` indexed.
+    """{mcp key: {"status": 'ok'|'fail'|'auth' (a login is needed), "err", "fail_at", "ok_at"}} over the last `days`, from the files `tool_uses` indexed.
     fail = a failure newer than the last call/connect, or the newest session mentioning the server ended on a failure.
     ⚠A call (tool_use) or a connect (tools added in a delta) is the success evidence: an unused but connected server
       would otherwise keep its old failure forever. Keys with neither are absent ('none' to the caller)."""

@@ -4,6 +4,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Server, /api/state payload, caching, performance
 
+- **Tools and «Session tools» showed «unused», «fail» and «Not used» without evidence** (`chouette/toolidx_fmt.py` `mcp_agg`, `chouette/toolinv.py` `_use_keys`, `chouette/mcp_conn.py` `_hook_rows`).
+  - Cause: `mcp_agg` dropped `mcpauth:` offers, so a server waiting for sign-in kept its old failure; a command called through the Skill tool is recorded as `skill:<n>` and its row read 0 (★`/push` 10, `/token` 11); a hook event started at 0, but the CLI writes no record for a silent hook.
+  - ⇒ Status `auth` when the newest offer is newer than the last failure and not older than the last call or connect; a row adds the mirrored key (`toolinv._mirror`); no `hook:` record = n/last None.
+  - ⚠Add a mirrored key only when no listed row owns it, or one call counts on two rows. The owner may sit in another project, so a command of that name still reads 0.
+  - ⚠Uses are keyed by name only and count calls made: a project row covers every project, denied and failed calls included (said in the titles).
+  - ⚠A zero beside unknown items is drawn «—» (47m `mcpcKindTiles`), never «0 unused».
+  - Tests `test_toolidx` `test_B9_*` · `test_toolinv` `test_B11_*` · `test_tools_use_tip_js` · `test_mcpconn_{hooks,kinds}_js` `test_C7_*`.
+
 - **A hook row's «Load» cannot be tied to one command** (2026-12-13, `chouette/toolinv_load.py` `hook_keys`/`_parts`, `chouette/toolidx.py` `hook_load`).
   - Cause: a `hook_additional_context` record names the event (+ sub-name, e.g. `SessionStart:startup`), never the command, so every group on that event whose matcher fits gets the same bytes.
   - ⇒ Attribute per event + matcher (empty/`*` = all, else full regex, bad regex = literal); `loadPart` = each key's average bytes per run split evenly among the on rows that claim it, and every sum adds `loadPart` (each key counted once).

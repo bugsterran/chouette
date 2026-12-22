@@ -4,6 +4,24 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## General lessons
 
+- ★**Gate evidence: a run that did not finish is unknown, never rc 0 or rc 1.**
+  `check.sh` killed by TERM wrote a passing row (`$?` in the EXIT trap was 0); `ev_hook` wrote a timeout as rc 1 and a
+  failed `git status` as clean (both writers). ⇒ `finish` writes a row only when `VERDICT` is set (`fail()` or the PASS line);
+  INT/TERM/HUP exit 130/143/129; `ev_hook` skips a failure without «Exit code N»; `dirty: null` = unknown.
+  ⚠Never record 128+n: a red row pairs with the next PASS as a false «Caught».
+  ⚠bash runs a trap only after the current step ends, so a `kill` of the gate alone waits for that step.
+- ★**Ledger `gr` (`plf_ledger._gate_results`): a pass needs a recorded rc 0.** `gc` counts declared loop-backs only
+  (★12-22: 3 catches in 793 rows), so a red gate nobody looped back on read as passed. ⇒ `gr` = rc of each gated
+  stage's last gate run, stored at run end; `findings.events` passes on `gr` 0 only, a title left out is unknown.
+  ⚠Do not join `evidence.jsonl` at read time: it keeps 200 rows (about 5 days), findings read 30 days.
+  ⚠Evidence rows name the repo, not the session: a parallel session's gate can be read as this run's.
+- ★**A finished run nobody closed had no ledger row** (★12-22: 86 archived un-ended runs). ⇒ `plf_stage._close_replaced`
+  ends it at its last activity when a new run replaces it; the row is late, so sort the ledger by `end`.
+  ⚠Finished = last stage done/skipped or reached (`fin`/`tail`), nothing in flight, as in `pl_outcome._unclosed_row`:
+  a stage only dispatched was written as done, 0 s. A stage known by `fin`/`tail` only has `sec: null`.
+  ⚠`_run_of` only queues it (`_REPLACED`): `bash_denied` and refused dispatches call it without saving, and an early row
+  blocks the real one. `_flush_replaced` writes after the archive is on disk.
+
 - ★**Reasoning strip `rsn` (`chouette/sess_strip.py`): a thinking block from an older turn is not «thinking on».**
   Claude Code writes no thinking flag per turn, only blocks; a newest-first scan that never stops keeps «thinking» on after
   the person turned it off. ⇒ `parse._turn_rsn` stops the thinking check at the newest human prompt (`_human_line`).

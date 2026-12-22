@@ -1,7 +1,7 @@
 # unchecked
 
 ## Meaning
-The PASS was recorded with uncommitted changes, or git did not answer.
+The PASS was recorded with uncommitted changes, or git did not answer, either when it was recorded or now.
 
 ## Why it matters
 Without a commit there is no way to tell whether the fix is still in the code.

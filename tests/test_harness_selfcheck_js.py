@@ -80,9 +80,17 @@ class Selfcheck(unittest.TestCase):
         side = re.findall(r'<span class=hnske>(?:<b>[^<]*</b> )?([^<]*)</span>', h)
         self.assertEqual(side[1], "게이트 전 커밋: 차단 4")
         self.assertEqual(side[2], "단계 건너뛰기: 차단 2")
-        self.assertEqual(side[3], "필수 게이트 건너뛰기: 차단 0")
+        self.assertNotIn("필수 게이트 건너뛰기", h)      # requireGates codes at 0 are left out: no pipeline may set the rule
         self.assertEqual(side[0], "잡음 1")             # fast 1 + full 0
-        self.assertEqual(side[4], "유지 3 · 되돌림 1")
+        self.assertEqual(side[3], "유지 3 · 되돌림 1")
+        d = json.loads(_data(_OK))
+        d["guards"]["codes"] = {"skipgate": 1}
+        d["report"]["counts"]["checked"] = 0
+        h0 = _js("console.log(JSON.stringify(hnSkReal(%s)))" % json.dumps(d))
+        self.assertIn("필수 게이트 건너뛰기: 차단 1", h0)
+        self.assertNotIn("게이트 전 커밋", h0)
+        self.assertIn("단계 건너뛰기: 차단 0", h0)      # always enforced: 0 is a real 0
+        self.assertIn("유지 – · 되돌림 –", h0)          # catches, none checked: unknown, not 0
         self.assertNotIn("&lt;x&gt;", h)               # unknown deny codes never shown
 
     def test_stale_badge_and_escape(self):

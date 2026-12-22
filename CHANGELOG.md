@@ -22,6 +22,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Harness report: verdicts were re-checked against the raw records. What no record can prove now shows as unknown («?» or «—») instead of 0 or a warning: hooks on events the CLI never reports, a last stage whose end nobody saw, pipelines without enough results.
+- Harness report: a gate stopped in the middle is no longer recorded as a pass, and a finding counts as resolved only after a recorded gate pass.
+- Harness report: hooks without a `timeout` are checked against the CLI default, background hooks no longer read as blocking, and a hook count that may include double reports shows as «≤ n×».
+- Harness report and Connections: an MCP server that only needs a login shows as «login needed», not as failed.
+- Pipelines › Evaluation: runs that finished without a ledger row (session closed or cleared after the last stage) and runs recorded under a pipeline's earlier name are counted.
+- Tools: a slash command typed by the person counts as a use of that skill or command.
 - Sessions: a background command that had already ended no longer comes back as running after the viewer restarts, when its end notice was far back in a long session.
 - Sessions: a session that has no turn yet (just started, or right after `/clear`) reads «New session» instead of «Unknown», and Overview counts it as a live idle session.
 - Overview: the «Pipelines» tab lists open and recently finished runs first and «Findings» under them; findings on top used to push the runs out of the panel.

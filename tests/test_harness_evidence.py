@@ -49,6 +49,12 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual([r["ts"] for r in EV.recent(self.repo, limit=2)], [4, 3])
         self.assertEqual([r["ts"] for r in EV.recent(os.path.join(self.repo, "."))], [4, 3, 1])   # realpath
 
+    def test_a8_dirty_null_stays_unknown(self):
+        old = json.loads(_rec(self.repo, 1))
+        del old["dirty"]
+        self._write([json.dumps(old), _rec(self.repo, 2, dirty=None), _rec(self.repo, 3, dirty=True), _rec(self.repo, 4, dirty="x")])
+        self.assertEqual([r["dirty"] for r in EV.recent(self.repo)], [False, True, None, False])   # newest first; missing key = clean
+
     def test_junk_and_whitelist(self):
         bad_steps = [{"name": "Tests!", "rc": 0}, {"name": "x" * 21}, "nope", {"name": "leak", "rc": "1", "n": True, "secret": "s"}]
         self._write(["{not json", "", "\xff", json.dumps([1]), _rec(self.repo, 1, v=2), _rec(self.repo, 2, kind="other"),

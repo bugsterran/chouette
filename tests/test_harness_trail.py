@@ -106,6 +106,29 @@ class TrailTest(unittest.TestCase):
         h = TR.trail(_newest_first(*rows), "/r", git=False)["held"]
         self.assertEqual([x["state"] for x in h], ["held", "refixed"])
 
+    def test_a8_unknown_worktree_is_unchecked(self):
+        # dirty null = git gave no answer at record time: not clean, and its red breaks nothing; a missing key reads clean
+        self.git.reverted = {"aaaa111"}
+        h = TR.trail([_row(1, "fast", 0, dirty=None)], "/r")["held"][0]
+        self.assertEqual((h["state"], h["dirty"]), ("unchecked", None))
+        h = TR.trail(_newest_first(_row(1, "full", 0), _row(2, "full", 1, dirty=None)), "/r", git=False)["held"][0]
+        self.assertEqual(h["state"], "held")
+        old = _row(2, "full", 1)
+        del old["dirty"]
+        self.assertEqual(TR.trail(_newest_first(_row(1, "full", 0), old), "/r", git=False)["held"][0]["state"], "broke")
+        fx = TR.trail(_newest_first(_row(1, "x", 1, head="bbbb222"), _row(2, "x", 0, head="cccc333", dirty=None)), "/r")["fixes"][0]
+        self.assertIsNone(fx["commits"])
+
+    def test_a4_landed(self):
+        self.git.gone, self.git.reverted = {"aaaa111"}, {"bbbb222"}
+        self.assertEqual(TR.landed("/r", ["aaaa111", "bbbb222", "cccc333", HEAD]),
+                         {"aaaa111": "gone", "bbbb222": "reverted", "cccc333": "held", HEAD: "held"})
+        n = len(self.git.calls)
+        self.assertEqual((TR.landed("/r", []), TR.landed("/r", ["cccc333"], git=False)), ({}, {"cccc333": "unchecked"}))
+        self.assertEqual(len(self.git.calls), n)
+        TR._git = FakeGit(fail=True)
+        self.assertEqual(TR.landed("/r", ["cccc333"]), {"cccc333": "unchecked"})
+
     def test_non_overlapping_fail_holds(self):
         rows = [_row(1, "fast", 0, steps=[("tests", 0)]), _row(2, "fast", 1, steps=[("lint", 1)])]
         self.assertEqual(TR.trail(_newest_first(*rows), "/r", git=False)["held"][0]["state"], "held")

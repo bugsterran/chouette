@@ -14,5 +14,5 @@ function hnVdTxtHook(v){
 // R4: OTel counted firings but no cost record came back = time/effect unknown; a muted hint, not a verdict.
 function hnHookHint(h){
   return h && h.cost == null && h.nsrc === 'otel' && Number(h.n) > 0
-    ? '<span class="hncost hnvdr" style="opacity:.6">' + esc(T('time and effect not measured yet')) + '</span>' : '';
+    ? '<span class="hncost hnvdr" style="opacity:.6">' + esc(T('time and effect not measured')) + '</span>' : '';
 }

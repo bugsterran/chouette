@@ -172,7 +172,9 @@ class Flaky(Tmp):
     def test_red_store_and_graded(self):
         g1 = STAGES[1]["gate"]
         P = {"name": "p", "stages": STAGES + [{"title": "검증", "agent": "x", "gate": "bash scripts/check.sh --fast"}]}
-        self.assertEqual(PE.graded_summary(P, self.repo, NOW), {"n": 0, "m": 4, "unred": ["검사 실행", "검증"], "unstable": []})
+        # B19: m = stages that have a gate (4 stages, 2 gated)
+        self.assertEqual(PE.graded_summary({"name": "p", "stages": [{"title": "a"}]}, self.repo, NOW), {"n": 0, "m": 0, "unred": [], "unstable": []})
+        self.assertEqual(PE.graded_summary(P, self.repo, NOW), {"n": 0, "m": 2, "unred": ["검사 실행", "검증"], "unstable": []})
         PE.save_red(g1, {"pipeline": "p", "stage": "검사 실행", "mode": "checks-security", "key": PE.AV.repo_key(self.repo), "verdict": "pass",
                          "why": "", "at": NOW, "ms": 5})
         PE.save_red("bash scripts/check.sh --fast", {"pipeline": "q", "stage": "x", "mode": "fast", "key": PE.AV.repo_key(self.repo),
@@ -182,11 +184,11 @@ class Flaky(Tmp):
         self.assertEqual(len(PE.gate_key(g1)), 16)
         st = PE.redcheck_status("p", P["stages"], PE.AV.repo_key(self.repo))
         self.assertEqual((st["검사 실행"]["verdict"], st["검사 실행"]["same"], st["검증"]["same"]), ("pass", True, False))
-        self.assertEqual(PE.graded_summary(P, self.repo, NOW), {"n": 2, "m": 4, "unred": [], "unstable": []})
+        self.assertEqual(PE.graded_summary(P, self.repo, NOW), {"n": 2, "m": 2, "unred": [], "unstable": []})
         with open(PE.EVAL_EV_FILE, "w", encoding="utf-8") as f:
             for x in self.rows()[:2]:
                 f.write(json.dumps(x) + "\n")
-        self.assertEqual(PE.graded_summary(P, self.repo, NOW), {"n": 1, "m": 4, "unred": [], "unstable": ["검증"]})
+        self.assertEqual(PE.graded_summary(P, self.repo, NOW), {"n": 1, "m": 2, "unred": [], "unstable": ["검증"]})
         with self.assertRaises(ValueError):
             PE.save_red(g1, {"verdict": "maybe"})
         with self.assertRaises(ValueError):

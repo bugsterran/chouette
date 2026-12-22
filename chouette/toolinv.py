@@ -226,6 +226,18 @@ def mcp_keys(nm, plug=""):
     return list(dict.fromkeys(ks))
 
 
+def _mirror(ks):
+    """skill:<n> <-> cmd:<n>: Claude Code calls a skill and a slash command of one name through the same Skill tool."""
+    return list(dict.fromkeys(ks + [("cmd:" if k.startswith("skill:") else "skill:") + k.partition(":")[2]
+                                    for k in ks if k.startswith(("skill:", "cmd:"))]))
+
+
+def _use_keys(it, own):
+    """Usage keys of one row. ⚠A mirrored key joins only when no listed row owns it (`own`), or its calls count on two rows."""
+    ks = [k for k in [it["ukey"]] + it.get("ukeys", []) if k]
+    return ks + [k for k in _mirror(ks) if k not in ks and k not in own]
+
+
 def _mcp_items(file, key, servers, scope, proj, disabled=(), ro=False, on=True, plug=""):
     out = []
     for n in sorted(servers if isinstance(servers, dict) else {}):
@@ -403,9 +415,10 @@ def scan_items(days=30):
     else:
         hl = {k: v for k, v in hl.items() if isinstance(k, str) and isinstance(v, dict)}
     shas = {}
-    rows, hks = [], []
-    for it in _raw_items():
-        us = [uses.get(k) or {} for k in [it["ukey"]] + it.get("ukeys", []) if k]
+    rows, hks, raw = [], [], _raw_items()
+    own = set(k for it in raw for k in [it["ukey"]] + it.get("ukeys", []))
+    for it in raw:
+        us = [uses.get(k) or {} for k in _use_keys(it, own)]
         u = {"n": sum(int(x.get("n") or 0) for x in us), "last": max([int(x.get("last") or 0) for x in us] or [0])}
         n = _item_bytes(it)
         if it["file"] not in shas:

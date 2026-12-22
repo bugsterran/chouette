@@ -12,6 +12,7 @@ load()
 HC = chouette("harness_cost")
 HF = chouette("harness_flow")
 OH = chouette("otel_hooks")
+OC = chouette("pl_outcome")
 NOW = 1_800_000_000.0
 SID = "aaaaaaaa1111"
 _real_policy = HC._policy   # captured before setUp stubs it
@@ -29,6 +30,7 @@ class CostTest(unittest.TestCase):
         self.proj = os.path.realpath(os.path.join(self.tmp, "proj"))
         os.makedirs(os.path.join(self.proj, ".claude", "pipelines"))
         for obj, k, v in ((HF, "HF_DIR", os.path.join(self.tmp, "plmark")), (HF, "_now", lambda: NOW),
+                          (OC, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")),
                           (HC, "_now", lambda: NOW), (HC, "_policy", lambda proj: None)):
             p = mock.patch.object(obj, k, v)
             p.start()
@@ -153,13 +155,40 @@ class CostTest(unittest.TestCase):
         self.assertEqual(c["hook_ms"], 4500)
         self.assertEqual(sorted(r["code"] for r in c["ev"]["hook"]), ["PreToolUse", "Stop"])
 
+    def test_blocked_equals_guards_tile(self):
+        """«Blocked» and the «Before edit» tile share one screen: same runs (ledger + plmark), same 7 days."""
+        t, led = NOW - 5000, os.path.join(OC.OC_EVAL_DIR, OC.repo_key(self.proj))
+        both = _run([{"c": "jump", "t": t, "title": "review", "r": t + 60}])      # complied, in the ledger too
+        opn = dict(_run([{"c": "gate", "t": NOW - 300, "title": "check"}], name="fix", t0=NOW - 900), end=0)
+        os.makedirs(HF.HF_DIR)
+        fp = os.path.join(HF.HF_DIR, SID + ".runs.json")
+        with open(fp, "w", encoding="utf-8") as f:
+            json.dump({"runs": {r["name"]: dict(r, proj=self.proj) for r in (both, opn)}}, f)
+        os.utime(fp, (NOW - 60, NOW - 60))
+        os.makedirs(led)
+        row = lambda t0, end, n, dc: json.dumps({"name": "change", "t0": t0, "end": end, "deny": n, "dc": dc}) + "\n"
+        with open(os.path.join(led, "runs.jsonl"), "w", encoding="utf-8") as f:
+            f.write(row(NOW - 90000, NOW - 80000, 3, {"jump": 2, "verdict": 1}) + row(NOW - 7200, NOW - 60, 1, {"jump": 1})
+                    + row(NOW - HF.HF_KEEP_S - 900, NOW - HF.HF_KEEP_S - 1, 9, {"jump": 9}))
+        c, g = HC.cost(self.proj, stops=[], hook={"n": 0, "rows": []}), HF.guards(self.proj)
+        self.assertEqual((c["blocked"], c["period_s"]), (g["deny"], HF.HF_KEEP_S))
+        self.assertEqual((c["blocked"], c["overridden"], c["unknown"]), (5, 0, 4))   # ledger-only blocks have no time: unknown, never complied
+        self.assertEqual(sorted((r["code"], r["ts"]) for r in c["ev"]["unknown"] if r["ts"] is None), [("jump", None), ("jump", None), ("verdict", None)])
+        self.assertEqual((len(c["ev"]["blocked"]), len(c["ev"]["unknown"])), (5, 4))
+
+    def test_no_deny_count_is_not_zero(self):
+        r = _run([])
+        del r["deny"]
+        self.assertIsNone(self.cost([r])["blocked"])
+
     def test_r4_evidence_rows_whitelisted(self):
         t = NOW - 5000
         r = _run([{"c": "gate", "t": t, "title": "review", "r": t + 60, "input": "SECRET", "cmd": "rm -rf"}])
         r["cwd"] = "/secret"
         c = self.cost([r, _run([{"c": "evil", "t": t, "title": "x"}], sid="bbbbbbbb2222")],
                       stops=[{"sid8": SID[:8], "pipeline": "change", "at": t + 5, "body": "SECRET"}])
-        self.assertEqual(c["blocked"], 1)   # unknown code dropped
+        self.assertEqual((c["blocked"], c["unknown"]), (2, 1))   # counted as on the guards tile …
+        self.assertEqual([r["code"] for r in c["ev"]["blocked"]], ["gate"])   # … but an unknown code is never shown
         for rows in c["ev"].values():
             for row in rows:
                 self.assertEqual(sorted(row), ["by", "code", "dur_ms", "stage", "ts"])

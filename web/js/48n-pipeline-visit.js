@@ -106,7 +106,8 @@ function visitCollect(sess, attn, since, at, defs, now){
   return { since, at, cap, runs, pass: nv('pass'), fail: nv('fail'), unk: nv('unknown'), cms, wait, ended,
     changed: runs.length > 0 || cms.length > 0 || (!!ended && ended.length > 0) || fresh };
 }
-function visitVdLab(v){ return v === 'pass' ? T('gate passed') : v === 'fail' ? T('gate failed') : T('verdict unknown'); }
+// ⚠«pass» = ended with its last stage done or skipped: no gate evidence is read here, so the label never says a gate passed.
+function visitVdLab(v){ return v === 'pass' ? T('finished') : v === 'fail' ? T('a stage failed') : T('verdict unknown'); }
 // Strip HTML; '' when nothing changed. ⚠Absolute hh:mm only: a relative «ago» changes every poll and defeats paintPipe's unchanged-HTML skip.
 function visitHtml(d){
   if(!d || !d.changed) return '';
@@ -114,13 +115,13 @@ function visitHtml(d){
   const capTip = d.cap ? ' — ' + T('Older runs may be missing: the server keeps 6 hours and 5 earlier runs per pipeline') : '';
   const btn = (key, lab, n, cap, extra, tip) => '<button type=button class="plvsc' + (n ? '' : ' nil') + '" data-plvs="' + key + '"' + (n ? '' : ' disabled')
     + ' title="' + esc(tip) + '">' + esc(lab) + ' <b>' + esc(cnt(n, cap)) + '</b>' + extra + '</button>';
-  const rTip = T('Gate passed {p} · failed {f} · unknown {u}').replace('{p}', d.pass).replace('{f}', d.fail).replace('{u}', d.unk)
+  const rTip = T('Finished {p} · a stage failed {f} · unknown {u}').replace('{p}', d.pass).replace('{f}', d.fail).replace('{u}', d.unk)
     + (d.unk ? ' — ' + T('unknown = stopped, not at its last stage, an earlier archived run (never graded pass) or no definition loaded') : '') + capTip;
   const rx = (d.pass ? ' <span class=ok>✓' + d.pass + '</span>' : '') + (d.fail ? ' <span class=bad>✕' + d.fail + '</span>' : '');
   const unk = T('Unknown — attention data did not arrive');
   return '<div class=plvs role=status><b>' + esc(T('Since your last visit')) + '</b><span class=plvst>' + esc(w(d.since) + ' – ' + w(d.at)) + '</span>'
     + btn('runs', T('Runs finished'), d.runs.length, d.cap, rx, rTip)
-    + btn('cms', T('Commits after a pass'), d.cms.length, d.cap, '', T('Commits made after a stage passed, in runs with no failed stage') + capTip)
+    + btn('cms', T('Commits after a pass'), d.cms.length, d.cap, '', T('Commits made after a stage finished, in runs with no failed stage') + capTip)
     + btn('wait', T('Waiting on a person'), d.wait ? d.wait.length : null, false, '', d.wait ? T('Sessions that need your response now') : unk)
     + btn('end', T('Sessions ended'), d.ended ? d.ended.length : null, false, '', d.ended ? T('Sessions that ended while you were away') : unk)
     + '<button type=button class=plvsx data-plvsx>' + esc(T('Dismiss')) + '</button></div>';

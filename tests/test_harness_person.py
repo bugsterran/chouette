@@ -1,4 +1,4 @@
-"""Harness «Found by a person first» (chouette/harness_person.py): catch=person pipelines, run windows, tests/ filter,
+"""Harness «Bug-fix runs» (chouette/harness_person.py): catch=person pipelines, run windows, tests/ filter,
 git budget and cache. Temp project + ledger dir; `_git`, `_now` and `pl_outcome.OC_EVAL_DIR` are patched."""
 import json
 import os
@@ -103,6 +103,19 @@ class HarnessPersonTest(unittest.TestCase):
         miss = HPS.shape(runs, None, ["fix-a"])
         self.assertEqual((miss["cards"][0]["commits"], miss["git"]), (None, False))
 
+    def test_late_commit_is_not_no_commit(self):
+        """A commit just past the window (cut at the next run's start) marks the card `late`; none at all stays plain."""
+        runs = [{"name": "fix-a", "t0": 1000, "end": 2000}, {"name": "change", "t0": 2060, "end": 4000}]
+        card = lambda ct: HPS.shape(runs, [("a" * 40, ct, ["tests/test_a.py"])], ["fix-a"])["cards"][0]
+        c = card(2100)
+        self.assertEqual((c["commits"], c["tests"], c.get("late")), ([], [], 1))
+        self.assertEqual(card(2060 + HPS.PS_GRACE_S).get("late"), 1)
+        for ct in (2060 + HPS.PS_GRACE_S + 1, 999, 1500):   # too late · before the run · attributed
+            self.assertNotIn("late", card(ct))
+        self.assertNotIn("late", HPS.shape(runs, None, ["fix-a"])["cards"][0])   # git miss stays unknown
+        self.assertEqual(HPS.shape(runs, [], ["fix-a"])["since"], 1000)
+        self.assertNotIn("since", HPS.shape(runs, [], ["fix-b"]))
+
     def test_r4_tests_filter_and_caps(self):
         runs = [{"name": "fix-a", "t0": i * 10, "end": i * 10 + 5} for i in range(30)]
         log = [("%040x" % (k + 1), 295, ["src/secret_name.py", "tests/t%d.py" % k, "docs/tests/x.md"]) for k in range(12)]
@@ -120,6 +133,12 @@ class HarnessPersonTest(unittest.TestCase):
         self.assertNotIn("private_mod", s)
         self.assertNotIn("README", s)
 
+    def test_new_alias_file_misses_the_cache(self):
+        self._ledger([{"name": "old-fix", "t0": 1000, "end": 2000}, {"name": "fix-a", "t0": 3000, "end": 4000}])
+        self.assertEqual(HPS.person(self.proj)["runs"], 1)
+        _w(os.path.join(OC.OC_EVAL_DIR, OC.repo_key(self.proj), "alias.json"), {"old-fix": "fix-a"})
+        self.assertEqual(HPS.person(self.proj)["runs"], 2)
+
     def test_budget_cache_and_git_miss(self):
         self._ledger([{"name": "fix-a", "t0": 1000, "end": 2000}])
         self.log = [("a" * 40, 1500, ["tests/test_ok.py"])]
@@ -136,6 +155,12 @@ class HarnessPersonTest(unittest.TestCase):
         del self.calls[:]
         HPS.person(self.proj, git=False)
         self.assertEqual(self.calls, [])
+
+    def test_a_run_added_with_an_older_end_is_not_hidden_by_the_cache(self):
+        self._ledger([{"name": "fix-a", "t0": 1000, "end": 2000}])
+        self.assertEqual(HPS.person(self.proj)["runs"], 1)
+        self._ledger([{"name": "fix-a", "t0": 1000, "end": 2000}, {"name": "fix-b", "t0": 100, "end": 900}])
+        self.assertEqual(HPS.person(self.proj)["runs"], 2)
 
     def test_join_does_not_mutate_trail_cache(self):
         """harness_plat._results copies the report: the harness_trail cache entry keeps its counts."""

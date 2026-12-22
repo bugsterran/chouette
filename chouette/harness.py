@@ -18,7 +18,7 @@ import time
 
 from chouette import ctxsrc, toolinv
 from chouette.config import DATA_DIR
-from chouette.otel_hooks import OHN_AMBIG, _ohn_fits, hook_cost, hook_fires
+from chouette.otel_hooks import OHN_AMBIG, hook_bg, hook_cost, hook_fires, hook_fits, hook_over, hook_tdef
 from chouette.timefmt import ymd as _ymd
 from chouette.pipeline import _agent_files, _agents, project_pipelines
 from chouette.pipeline_projects import _proj_ok
@@ -218,7 +218,6 @@ def _runs(uses, ev, matcher, cmd=None):
     """Hook runs from toolidx `hook:<Event>[:<name>]` keys whose name the matcher accepts (empty / * = every run).
     With `cmd`: only `hookc:` keys of that command (per hook; the plain keys count the whole matcher group)."""
     n = last = 0
-    m = matcher if isinstance(matcher, str) else ""
     pre, tail = ("hookc:", "#" + hook_hash(cmd)) if cmd is not None else ("hook:", "")
     for k, v in uses.items():
         if not k.startswith(pre) or (tail and not k.endswith(tail)):
@@ -226,19 +225,14 @@ def _runs(uses, ev, matcher, cmd=None):
         e, _, sub = k[len(pre):len(k) - len(tail)].partition(":")
         if e != ev:
             continue
-        ok = not m or m == "*"
-        if not ok:
-            try:
-                ok = bool(re.fullmatch(m, sub))
-            except re.error:
-                ok = m == sub
-        if ok:
+        if hook_fits(matcher, sub, ev):
             n += int(v.get("n") or 0)
             last = max(last, int(v.get("last") or 0))
     return n, last
 
 
 HN_FIRE_MIN_D = 3   # same floor as harness_verdict.VD_FIRE_MIN_D
+HN_RULE_CHARS = 40000   # same limit as harness_verdict.VD_RULE_CHARS
 
 
 def _days_since(ymd_s):
@@ -256,33 +250,27 @@ def _nomatch(ev, matcher, tools):
     """1 when a tool-event matcher accepts none of the tool names used in the window (provable idle); 0 otherwise."""
     if ev not in HN_TOOL_EVENTS or not matcher or matcher == "*" or not tools:
         return 0
-    for t in tools:
-        try:
-            if re.fullmatch(matcher, t):
-                return 0
-        except re.error:
-            if matcher == t:
-                return 0
-    return 1
+    return int(not any(hook_fits(matcher, t, ev) is not False for t in tools))   # None (bad pattern) proves nothing
 
 
-def _hook_k(mats, sub):
+def _hook_k(ev, mats, sub):
     """R2: configured hooks on one event that run in a firing on `sub` ("" / sanitised MCP = any could, so all count)."""
     if not sub or sub in OHN_AMBIG:
         return len(mats)
-    return sum(1 for m in mats if not m or m == "*" or _ohn_fits(m, sub))
+    return sum(1 for m in mats if hook_fits(m, sub, ev))
 
 
-def _hook_cost(ev, m, since, mats, runs):
+def _hook_cost(ev, m, since, mats, bg=False):
     """Row `cost` {runs, avg, blk, out, k} from OTel cost counts; None when unmeasured or ambiguous.
-    blk / out turn None when some counted firings were not measured, so «never printed» is never claimed from part."""
+    blk / out turn None when some counted firings were not measured, so «never printed» is never claimed from part;
+    ⚠also for a background hook, whose output comes after the firing is reported."""
     c = hook_cost(ev, m, since) if since else None
     if not c or c["amb"]:
         return None
-    full = c["mruns"] >= (runs or 0)
+    full = c.get("full") and not bg
     return {"runs": c["mruns"], "avg": int(round(float(c["ms"]) / c["mruns"])),
             "blk": c["blk"] if full else None, "out": c["out"] if full else None,
-            "k": max(_hook_k(mats, s) for s in c["subs"])}
+            "k": max(_hook_k(ev, mats, s) for s in c["subs"])}
 
 
 def _hook_rows(items, proj, uses, paths=None, since=""):
@@ -296,6 +284,8 @@ def _hook_rows(items, proj, uses, paths=None, since=""):
         ev = str(it["key"][1]) if len(it["key"]) > 1 else ""
         m = g.get("matcher") if isinstance(g.get("matcher"), str) else ""
         mats.setdefault(ev, []).extend(m for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else []) if isinstance(h, dict))
+    post = [(it.get("entry") or {}).get("matcher") for it in items if it["scope"] != "project" and it.get("on") is not False
+            and list(it["key"][1:2]) == ["PostToolUse"] and isinstance(it.get("entry"), dict)]
     dup = {}   # (file, ev, matcher, canonical hook) -> entries seen, the k of rm_key
     for it in items:
         g = it.get("entry") if isinstance(it.get("entry"), dict) else {}
@@ -321,11 +311,15 @@ def _hook_rows(items, proj, uses, paths=None, since=""):
             f = hook_fires(ev, m, since) if since else None
             nsrc, nfrom = "", ""
             # ⚠A 0 only counts once coverage is long enough: right after the store starts, «not fired yet» is not «unused».
-            if f and not f[2] and (f[0] or _days_since(f[1]) >= HN_FIRE_MIN_D):
+            # ⚠OTel counts name no project: a project hook would take every other project's runs.
+            own = it["scope"] == "project"
+            if f and not f[2] and not own and (f[0] or _days_since(f[1]) >= HN_FIRE_MIN_D):
                 n, nsrc, nfrom = max(n, f[0]), "otel", f[1]
-            cost = _hook_cost(ev, m, since, mats.get(ev, []), f[0] if f else 0) if f and not f[2] else None
+            bg = hook_bg(ev, h)
+            cost = _hook_cost(ev, m, since, mats.get(ev, []), bg) if f and not f[2] and not own else None
             quiet = int(not n and not nsrc)
             n = n if nsrc else (n or None)
+            qwhy = "" if n is not None or not f else "proj" if own else "amb" if f[2] else "few"
             sp = ""
             if isinstance(c, str):
                 tok = _script_tok(c)
@@ -344,7 +338,8 @@ def _hook_rows(items, proj, uses, paths=None, since=""):
                                           "timeout": to if isinstance(to, (int, float)) and not isinstance(to, bool) else None,
                                           "eff": eff, "desc": desc, "n": n, "last": last, "quiet": quiet, "nsrc": nsrc, "nfrom": nfrom, "ndays": _days_since(nfrom), "plug": pn[:HN_CMD_MAX], "cost": cost,
                                           "miss": int(bool(sp) and os.path.isabs(sp) and not os.path.exists(sp)),
-                                          "ch": _dup_key(h, c), "rm": rm,
+                                          "ch": _dup_key(h, c), "rm": rm, "bg": bg, "tdef": hook_tdef(ev, h), "qwhy": qwhy,
+                                          "over": nsrc == "otel" and hook_over(ev, m, since, post),
                                           "nomatch": _nomatch(ev, m, tools)})
     order = list(EVENTS) + sorted(e for e in by if e not in EVENTS)
     return [{"ev": e, "hooks": by.get(e, [])} for e in order if e in EVENTS or by.get(e)]
@@ -359,8 +354,19 @@ def _rule_list(proj):
     return rows
 
 
+def _rule_chars(p, size):
+    """Characters of a rule file big enough in bytes to pass the limit; None = small (not read) or unreadable."""
+    if size <= HN_RULE_CHARS:
+        return None
+    try:
+        return len(ctxsrc.read_text(p, errors="replace"))
+    except (OSError, ValueError):
+        return None
+
+
 def _rule_rows(proj):
-    return [{"path": toolinv._abbrev(p), "size": n, "order": i + 1, "open": "r:%d" % i} for i, (p, n) in enumerate(_rule_list(proj))]
+    return [{"path": toolinv._abbrev(p), "size": n, "chars": _rule_chars(p, n), "order": i + 1, "open": "r:%d" % i}
+            for i, (p, n) in enumerate(_rule_list(proj))]
 
 
 def _agent_path(proj, name):
@@ -422,13 +428,14 @@ def _sorted_rows(rows):
 
 
 def _health(st, keys):
-    """('ok'|'fail'|'none', errorCode, last failure epoch, last ok epoch) merged over a server's key forms."""
+    """('ok'|'auth'|'fail'|'none', errorCode, last failure epoch, last ok epoch) merged over a server's key forms."""
     hs = [st[k] for k in keys if k in st]
     if not hs:
         return "none", "", 0, 0
     f = max(hs, key=lambda h: h.get("fail_at") or 0)
     ok_at = max(int(h.get("ok_at") or 0) for h in hs)
-    return ("fail" if any(h.get("status") == "fail" for h in hs) else "ok"), f.get("err") or "", int(f.get("fail_at") or 0), ok_at
+    sts = [h.get("status") for h in hs]
+    return ("fail" if "fail" in sts else "auth" if "auth" in sts else "ok"), f.get("err") or "", int(f.get("fail_at") or 0), ok_at
 
 
 def _mcp_rows(items, uses, st=None):
@@ -459,19 +466,22 @@ def _openable(p, proj):
     return bool(p) and os.path.isfile(p) and _under(p, _file_roots(proj)) and not os.path.realpath(p).endswith(".jsonl")
 
 
-def _skill_rows(items, proj, uses, refs):
+def _skill_rows(items, proj, uses, refs, cmds=(), own=()):
+    """Skill rows + one per stage skill with no skill file; `cmds` = command items, which a stage may name the same way;
+    `own` = usage keys of every listed item, so the uses match the Tools list."""
     rows = []
     for i, it in enumerate(items):
-        n, last = _use(uses, [it["ukey"]])
+        n, last = _use(uses, toolinv._use_keys(it, own))
         nm = str(it["name"])[:TI_NAME]
         rows.append({"name": nm, "scope": it["scope"],
                      "plug": _plug_name(it.get("base", "")) if it["scope"] == "plugin" else "",
                      "on": bool(it["on"]), "n": n, "last": last, "pipes": refs.get(nm, []), "tid": it.get("id", ""),   # Tools list joins by this id
                      "open": "s:%d" % i if _openable(it["path"], proj) else ""})   # ⚠opaque index, path re-derived on click
     seen = set(r["name"] for r in rows)
-    for nm in sorted(x for x in refs if x not in seen):   # named by a stage but not installed
-        n, last = _use(uses, ["skill:" + nm])
-        rows.append({"name": nm, "scope": "", "plug": "", "on": True, "n": n, "last": last, "pipes": refs[nm], "tid": "", "open": ""})
+    cmd = {it["name"]: it for it in cmds}
+    for nm in sorted(x for x in refs if x not in seen):   # scope "" = neither a skill nor a command
+        n, last = _use(uses, toolinv._use_keys(cmd[nm], own) if nm in cmd else ["skill:" + nm])
+        rows.append({"name": nm, "scope": cmd[nm]["scope"] if nm in cmd else "", "plug": "", "on": True, "n": n, "last": last, "pipes": refs[nm], "tid": "", "open": ""})
     return _sorted_rows(rows)
 
 
@@ -484,7 +494,9 @@ def harness(proj, days=30):
     except (TypeError, ValueError):
         return 400, {"ok": False, "msg": "bad days"}
     uses = tool_uses(days)
-    items = [it for it in toolinv._raw_items() if it["scope"] != "project" or it["proj"] == proj]
+    raw = toolinv._raw_items()
+    items = [it for it in raw if it["scope"] != "project" or it["proj"] == proj]
+    own = set(k for it in raw for k in [it["ukey"]] + it.get("ukeys", []))   # items of every project, as in toolinv.scan_items
     counts = {k: sum(1 for it in items if it["kind"] == k and it["on"]) for k in ("skill", "cmd", "mcp")}
     # unchecked helper: pipelines() would rerun _proj_ok, and a cold allow-list waits 0.5 s on every check
     body = project_pipelines(proj)
@@ -492,7 +504,8 @@ def harness(proj, days=30):
                  "events": _hook_rows([it for it in items if it["kind"] == "hook"], proj, uses, since=_ymd(time.time() - days * 86400)),
                  "rules": _rule_rows(proj), "agents": _agent_rows(proj, uses, _stage_refs(body, "agent", "general-purpose")), "counts": counts,
                  "mcps": _mcp_rows([it for it in items if it["kind"] == "mcp"], uses, mcp_status(days)),
-                 "skills": _skill_rows([it for it in items if it["kind"] == "skill"], proj, uses, _stage_refs(body, "skill")), "scanning": scanning(days)}
+                 "skills": _skill_rows([it for it in items if it["kind"] == "skill"], proj, uses, _stage_refs(body, "skill"),
+                                       [it for it in items if it["kind"] == "cmd"], own), "scanning": scanning(days)}
 
 
 def _ref_path(proj, ref):

@@ -56,7 +56,17 @@ class Verdict(unittest.TestCase):
         self.assertEqual(OC.verdict(oc(cur=(50, 1000), prev=(0, 1000))), "pl_loopback")  # 5pp
 
     def test_r1_missing_prev_is_not_zero(self):
-        self.assertEqual(OC.verdict(oc(cur=(10, 10), prev=(0, 0))), "healthy")
+        self.assertEqual(OC.verdict(oc(cur=(10, 10), prev=(0, 0))), "pl_unknown")
+
+    def test_a6_healthy_needs_every_fact(self):
+        self.assertEqual(OC.verdict(oc()), "healthy")
+        o = oc()
+        o["result"]["n"] = 0   # no pass was checked: «no pass broke» is not known
+        self.assertEqual(OC.verdict(o), "pl_unknown")
+        self.assertEqual(OC.verdict(oc(cur=(0, 0), prev=(0, 10))), "pl_unknown")
+        self.assertEqual(OC.verdict(oc(cur=(0, 0), prev=(0, 0))), "pl_unknown")   # no review stage
+        self.assertEqual(OC.verdict(oc(runs=4, cur=(0, 0), prev=(0, 0))), "pl_too_few")   # known facts still win
+        self.assertEqual(OC.OC_VERDICT["pl_unknown"], "Not enough data to judge.")
 
     def test_r2_refix_rise_boundary(self):
         # same rise rule as loop-backs on the share of runs fixed again (fx): 0% pool -> the 5pp floor is the edge
@@ -119,4 +129,5 @@ class Guides(unittest.TestCase):
             self.assertEqual(en[vid]["who"], who)
             self.assertEqual(ko[vid]["who"], who)
             self.assertNotEqual(en[vid]["meaning"], ko[vid]["meaning"])
-        self.assertNotIn("healthy", en)
+        for vid in ("healthy", "pl_unknown"):   # nothing to do: no guide
+            self.assertNotIn(vid, en)

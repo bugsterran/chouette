@@ -14,10 +14,10 @@ function plEvalOf(proj, name){
   return c.d;
 }
 // Overrides the editor-graph count (48d plGateCov) with the server's red-checked count; ⚠unsaved gate edits keep the editor count.
-//   src 'red' = the label may say «Red-checked» (48 plCovEval); ⚠unset when graded is missing or dirty, so unknown never reads «Red-checked 0/m».
+//   src 'red' = the label may say «Red-checked» (48 plCovEval); ⚠unset when graded is missing, dirty or no stage has a gate (m 0), so unknown never reads «Red-checked 0/m».
 function plEvalCov(cov, ev, dirty){
   const g = ev && ev.graded;
-  if(g && !dirty){ cov.n = g.n | 0; cov.m = g.m | 0; cov.src = 'red'; }
+  if(g && g.m > 0 && !dirty){ cov.n = g.n | 0; cov.m = g.m | 0; cov.src = 'red'; }
   return cov;
 }
 // Plain-language help for the panel terms (title= only: no visible text, screen baseline unchanged).
@@ -95,13 +95,13 @@ function plEvalJudge(j){
 }
 // Server sentence templates (chouette/pl_outcome_counts.OC_SENT): msg = fixed English key, numbers are vars (never through T).
 const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'Procedure: {runs} runs, {jump} order violations blocked',
-  result: 'Result: {broke} of {n} passes broke later',
+  result: 'Result: {broke} of the newest {n} checked passes broke later',
   // Unchecked passes are unknown, not «not fixed»: their count by reason sits on the same line (uc only when unchecked > 0).
-  resultu: 'Result: {broke} of {n} passes broke later, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})',
+  resultu: 'Result: {broke} of the newest {n} checked passes broke later, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})',
   // ⚠The «7» (days) is also spelled in pl_outcome_counts.OC_SENT and the ko entries; change all three together. fx1 = Python key fx1.
-  fx: 'Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)',
-  fx1: 'Fixed again within 7 days: {cur}% of runs ({ck}/{cn}, last 30 days), no earlier data',
-  fxp: 'Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk}/{pn}, 30 days before)',
+  fx: 'Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days) vs {prev}% ({pk} of the newest {pn} runs, 30 days before)',
+  fx1: 'Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days), no earlier data',
+  fxp: 'Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk} of the newest {pn} runs, 30 days before)',
   // No pass in the window is unknown, never «0/0».
   result0: 'Result: no pass checked yet', result0u: 'Result: no pass checked, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})',
   // Each % carries its k/n: a bare % hides how few runs it rests on (1/8 reads very differently from 100/800).
@@ -113,13 +113,13 @@ const plOcPct = c => c && c.n ? Math.round((c.k | 0) * 100 / c.n) : 0;
 // R4 verdict sentence per pl_outcome_counts.OC_VERDICT id (fixed English keys); unknown/absent id = no line.
 const PLE_VD = { pl_broke: 'A pass from this pipeline broke later.', pl_too_few: 'Fewer than 5 runs in the last 30 days, too few to judge.',
   pl_loopback: 'Review loop-backs rose sharply against the 30 days before.', pl_refix: 'Fixes after passes rose sharply against the 30 days before.',
-  healthy: 'No pass broke, enough runs, loop-backs steady.' };
-// Pure: first «Result layer» line; a non-healthy verdict carries 47g's «Next step» fold (same relay as the Harness report).
+  healthy: 'No pass broke, enough runs, loop-backs steady.', pl_unknown: 'Not enough data to judge.' };
+// Pure: first «Result layer» line; a verdict that needs action carries 47g's «Next step» fold (same relay as the Harness report). ⚠pl_unknown has no guide and no colour.
 function plEvalVerdict(o, name){
   const id = o && typeof o.verdict === 'string' && Object.prototype.hasOwnProperty.call(PLE_VD, o.verdict) ? o.verdict : '';
   if(!id) return '';
-  const fd = id !== 'healthy' && typeof hnNxFold === 'function' ? hnNxFold(id, { name: name || '', n: ((o.proc || {}).runs) | 0, vd: { vp: { pipe: name || '' } } }) : '';
-  return '<li class="plevd plevd-' + (id === 'healthy' ? 'ok' : 'bad') + '">' + esc(T(PLE_VD[id])) + fd + '</li>';
+  const fd = id !== 'healthy' && id !== 'pl_unknown' && typeof hnNxFold === 'function' ? hnNxFold(id, { name: name || '', n: ((o.proc || {}).runs) | 0, vd: { vp: { pipe: name || '' } } }) : '';
+  return '<li class="plevd' + (id === 'healthy' ? ' plevd-ok' : id === 'pl_unknown' ? '' : ' plevd-bad') + '">' + esc(T(PLE_VD[id])) + fd + '</li>';
 }
 // Pure: «Result layer» block — gate / procedure / result facts, loop-back trend, latest report. Counts only, no score.
 function plEvalOutcome(ev, name){
@@ -127,9 +127,9 @@ function plEvalOutcome(ev, name){
   if(!o || !((o.result && o.result.n) || (o.proc && o.proc.runs))) return '';   // pl_outcome always sends outcome: hide it until there is data
   const g = ev.graded || {}, p = o.proc || {}, r = o.result || {}, uc = r.uc;
   const rv = {broke: r.broke | 0, n: r.n | 0}, n0 = !rv.n;
-  const L = [TV({msg: PLE_OC.gate, vars: {g: g.n | 0, m: g.m | 0}}), TV({msg: PLE_OC.proc, vars: {runs: p.runs | 0, jump: p.jump | 0}}),
+  const L = (g.m > 0 ? [TV({msg: PLE_OC.gate, vars: {g: g.n | 0, m: g.m | 0}})] : []).concat([TV({msg: PLE_OC.proc, vars: {runs: p.runs | 0, jump: p.jump | 0}}),
     uc && typeof uc === 'object' ? TV({msg: n0 ? PLE_OC.result0u : PLE_OC.resultu, vars: Object.assign(rv, {u: r.unchecked | 0, nc: uc.nocommit | 0, oh: uc.offlog | 0, ng: uc.git | 0})})
-      : n0 ? T(PLE_OC.result0) : TV({msg: PLE_OC.result, vars: rv})];
+      : n0 ? T(PLE_OC.result0) : TV({msg: PLE_OC.result, vars: rv})]);
   // Two-window trend line (fixed-again rate, review loop-backs): one choice rule for both; no runs in either window = no line.
   const trend = (t, both, one, none) => {
     if(!t || typeof t !== 'object') return;   // absent on older bodies: no line, never 0%
@@ -153,6 +153,8 @@ function plEvalEff(eff, cost){
   const tk = v => v != null ? (typeof fmtTok === 'function' ? fmtTok(+v) : String(+v)) : '—';
   const C = cost && typeof cost === 'object' ? cost : {}, sh = C.share && typeof C.share === 'object' ? C.share : {};
   const shr = t => Object.prototype.hasOwnProperty.call(sh, t) && sh[t] != null ? String(+sh[t]) + '%' : '—';
+  // tn = runs whose tokens are known; a median over fewer runs than ran says so (no tn on older bodies = no note)
+  const kn = e => e && e.tok != null && e.tn > 0 && e.tn < e.n ? ' <span class=pleci>' + esc(TV({msg: '{tn} of {n} runs known', vars: {tn: e.tn | 0, n: e.n | 0}})) + '</span>' : '';
   const L = [], B = C.bud && typeof C.bud === 'object' && +C.bud.tok > 0 ? C.bud : null;   // L holds escaped HTML pieces
   if(C.mn > 0 && C.med != null) L.push(esc(TV({msg: 'Median per run: {tok} tokens ({n} runs)', vars: {tok: tk(C.med), n: C.mn | 0}})));
   if(C.last && typeof C.last === 'object'){
@@ -163,14 +165,14 @@ function plEvalEff(eff, cost){
     const f1 = (x, u) => x.toFixed(1).replace(/\.0$/, '') + u;
     const bk = v => v == null ? '—' : +v >= 999.95e6 ? f1(+v / 1e9, 'B') : +v >= 999.95e3 ? f1(+v / 1e6, 'M') : +v >= 999.95 ? f1(+v / 1e3, 'K') : String(+v);
     const lk = B ? bk : tk;   // no budget: the line stays as before
-    L.push(esc(TV({msg: 'Last run: {tok} · {dur}', vars: {tok: lk(lt), dur: dur((C.last.sec) | 0)}}))
+    L.push(esc(TV({msg: 'Last run: {tok} · {dur}', vars: {tok: lk(lt), dur: C.last.sec == null ? '—' : dur(C.last.sec | 0)}}))
       + (!B ? '' : lt == null ? esc(' · ' + TV({msg: 'of budget {b}', vars: {b: bk(B.tok)}}))
         : esc(' · ' + TV({msg: 'of budget {b} ({p}%)', vars: {b: bk(B.tok), p: pc}})) + (+lt > +B.tok ? ' <span class=pleover>' + esc(T('Over budget')) + '</span>' : '')));
   }
   if(B && B.m > 0) L.push(esc(TV({msg: 'Over budget in {k} of {m} runs', vars: {k: B.over | 0, m: B.m | 0}})));
   return '<table class=pleeff><caption>' + esc(T('Stage cost (last 30 days)')) + '</caption><tr><th>' + esc(T('Stage')) + '</th><th>' + esc(T('Median time')) + '</th><th>' + esc(T('Median tokens')) + '</th><th>' + esc(T('Share')) + '</th><th>' + esc(T('Runs')) + '</th></tr>'
-    + E.map(([t, e]) => '<tr><td>' + esc(typeof plgShow === 'function' ? plgShow(t) : t) + '</td><td>' + esc(dur((e && e.sec) | 0)) + '</td><td>'
-      + esc(tk(e && e.tok != null ? e.tok : null)) + '</td><td>' + esc(shr(t)) + '</td><td>' + esc(String((e && e.n) | 0)) + '</td></tr>').join('') + '</table>'
+    + E.map(([t, e]) => '<tr><td>' + esc(typeof plgShow === 'function' ? plgShow(t) : t) + '</td><td>' + esc(e && e.sec === null ? '—' : dur((e && e.sec) | 0)) + '</td><td>'
+      + esc(tk(e && e.tok != null ? e.tok : null)) + kn(e) + '</td><td>' + esc(shr(t)) + '</td><td>' + esc(String((e && e.n) | 0)) + '</td></tr>').join('') + '</table>'
     + (L.length ? '<div class=pleeffs>' + L.map(x => '<div>' + x + '</div>').join('') + '</div>' : '');
 }
 function plEvalPanel(ev){

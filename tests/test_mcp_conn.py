@@ -302,7 +302,8 @@ class McpConnTest(unittest.TestCase):
         self.assertEqual(set(kd["hook"]["items"][0]), {"name", "scope", "plug", "path", "files", "subs", "n", "last"})
         self.assertEqual((set(kd["hook"]["items"][0]["files"][0]), set(kd["hook"]["items"][0]["subs"][0])),
                          ({"scope", "path", "matcher"}, {"name", "n", "last"}))
-        self.assertTrue(all(type(r["n"]) is int for k in MC.MC_KINDS for r in kd[k]["items"]))
+        self.assertTrue(all(type(r["n"]) is int for k in ("skill", "agent") for r in kd[k]["items"]))
+        self.assertTrue(all(r["n"] is None or r["n"] > 0 for r in kd["hook"]["items"]))   # = _hook_rows: no record is unknown, not 0
         self.assertTrue(any(len(dt._demo_mcp_conn(NOW, s, [{"sid": s, "plat": "cc"}])[1]["kinds"]["skill"]["items"]) >= 60
                             for s in ("a", "b", "c")))   # one cc session per k carries the 60-skill layout case
         pk = dt._demo_mcp_conn(NOW, "d-pi", rows)[1]["kinds"]   # pi: listed, counts unknown (None), never 0

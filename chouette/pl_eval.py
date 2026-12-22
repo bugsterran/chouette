@@ -405,16 +405,17 @@ def gate_agreement(pipeline_obj, repo_root, now, head):
 
 
 def graded_summary(pipeline_obj, repo_root, now):
-    """{n graded, m stages, unred: [titles with a gate but no red-check pass], unstable: [titles whose gate mode is
+    """{n graded, m stages with a gate, unred: [titles with a gate but no red-check pass], unstable: [titles whose gate mode is
     flaky]}. Graded = has a gate AND red check passed AND its mode is not unstable."""
     stages = [s for s in (pipeline_obj or {}).get("stages") or [] if isinstance(s, dict)]
     red = redcheck_status((pipeline_obj or {}).get("name"), stages, AV.repo_key(repo_root) if repo_root else "")
     bad = set(flaky_modes(repo_root, now)) if repo_root else set()
-    n, unred, unstable = 0, [], []
+    n, m, unred, unstable = 0, 0, [], []
     for s in stages:
         g = s.get("gate") if isinstance(s.get("gate"), str) else ""
         if not g.strip():
             continue
+        m += 1
         ok_red = (red.get(s.get("title")) or {}).get("verdict") == "pass"
         shaky = gate_mode(g) in bad
         if not ok_red:
@@ -422,4 +423,4 @@ def graded_summary(pipeline_obj, repo_root, now):
         if shaky:
             unstable.append(s.get("title"))
         n += int(ok_red and not shaky)
-    return {"n": n, "m": len(stages), "unred": unred, "unstable": unstable}
+    return {"n": n, "m": m, "unred": unred, "unstable": unstable}

@@ -4,8 +4,8 @@ plus the frontmatter reader and the Load sums. Split out of `toolinv` unchanged 
 ⚠Hook Load is a byte length from toolidx `hookctx:` records, never the injected text.
 """
 import os
-import re
 from chouette import ctxsrc
+from chouette.otel_hooks import hook_fits
 
 HOOKCTX = "hookctx:"             # toolidx key prefix of hook_additional_context records (byte length only)
 _SHA_MAX = 4096                  # entry cap of _LOAD_MEMO (and toolinv._SHA_MEMO); cleared past it
@@ -45,24 +45,13 @@ def md_load_bytes(it):
     return (fb[0] if fb[0] is not None else _blen(it["name"])) + fb[1]
 
 
-def _hook_match(matcher, sub):
-    """Claude Code matcher rule on a hook sub-name: empty/`*` matches all, else a full regex match (bad regex = literal)."""
-    m = matcher if isinstance(matcher, str) else ""
-    if m in ("", "*") or not sub:
-        return True
-    try:
-        return re.fullmatch(m[:200], sub) is not None
-    except re.error:
-        return m == sub
-
-
 def hook_keys(ev, matcher, hl):
     """`hookctx:` keys of `hl` one hook group (event `ev`, `matcher`) can have produced.
     ⚠The record names the event (+ sub-name), never the command: every group on that event and matcher shares the key."""
     out = []
     for k in hl:
         e, _s, sub = k[len(HOOKCTX):].partition(":")
-        if k.startswith(HOOKCTX) and e == str(ev) and _hook_match(matcher, sub):
+        if k.startswith(HOOKCTX) and e == str(ev) and (not sub or hook_fits(matcher, sub, e)):
             out.append(k)
     return frozenset(out)
 

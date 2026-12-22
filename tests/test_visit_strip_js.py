@@ -169,7 +169,7 @@ class VisitHtml(unittest.TestCase):
                 " const strip = visitHtml(VISIT.data); visitOpen('runs', {left: 10, bottom: 20});"
                 + out("{strip, pop: BODY.length ? BODY[0].innerHTML : ''}"))
         pop = d["pop"]
-        for want in ("shop", "abcdef12", "change", "review", "gate passed", "gate failed", "verdict unknown"):
+        for want in ("shop", "abcdef12", "change", "review", ">finished<", ">a stage failed<", "verdict unknown"):
             self.assertIn(want, pop)
         self.assertNotIn("abcdef1234567890", pop)
         for bad in ("SECRET-LAB", "SECRET-AGENT"):

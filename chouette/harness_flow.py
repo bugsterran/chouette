@@ -13,7 +13,7 @@ import re
 import subprocess
 import time
 
-from chouette import gitinfo, pipeline_rules, pl_runs
+from chouette import gitinfo, pipeline_rules, pl_outcome, pl_runs
 from chouette.config import DATA_DIR
 
 HF_DIR = os.path.join(DATA_DIR, "plmark")
@@ -153,16 +153,29 @@ def runs(proj, runs=None):
 
 def guards(proj, runs=None):
     """«Before edit» checkpoint: {runs, deny, unknown, codes: {code: n}} over the pipeline runs of `proj` in the last HF_KEEP_S
-    (plmark runs files; `runs` (demo) as in flow()). No git. ⚠A run without a `deny` count adds to `unknown`, never 0 —
-    an unrecorded guard is not a guard that blocked nothing. Codes outside HF_DENY_CODES are dropped (_deny_log)."""
+    (ended runs from the run ledger plus the plmark runs it does not hold; `runs` (demo) as in flow()). No git spawn.
+    ⚠plmark keeps the last few runs per pipeline and session, so alone it undercounts. ⚠A run without a `deny` count adds
+    to `unknown`, never 0. Codes outside HF_DENY_CODES are dropped (_deny_log)."""
     now = _now()
-    got = _given_runs(runs, now) if runs is not None else _disk_runs(_repos(proj), now)
-    codes = {}
-    for r in got:
+    codes, denies, seen = {}, [], set()
+    repos = _repos(proj) if runs is None else ()
+    for key in sorted(set(pl_outcome.repo_key(p) for p in repos)):
+        for r in pl_outcome.ledger(key, now - HF_KEEP_S):
+            if r["t0"] in seen:
+                continue
+            seen.add(r["t0"])   # ⚠t0 alone: ledger() may list a renamed pipeline under its new name, plmark keeps the old one
+            denies.append(r["deny"])
+            for c, n in r["dc"].items():
+                codes[c] = codes.get(c, 0) + n
+    for r in _given_runs(runs, now) if runs is not None else _disk_runs(repos, now):
+        if runs is None and r["t0"] in seen:
+            continue
+        seen.add(r["t0"])   # one run can sit in two sessions' runs files
+        denies.append(r["deny"])
         for e in r["dl"]:
             codes[e["code"]] = codes.get(e["code"], 0) + 1
-    return {"runs": len(got), "deny": sum(r["deny"] for r in got if r["deny"] is not None),
-            "unknown": sum(1 for r in got if r["deny"] is None), "codes": codes}
+    return {"runs": len(denies), "deny": sum(n for n in denies if n is not None),
+            "unknown": sum(1 for n in denies if n is None), "codes": codes}
 
 
 def _row(r):
@@ -176,7 +189,8 @@ def _row(r):
              for s in (r.get("steps") if isinstance(r.get("steps"), list) else []) if isinstance(s, dict) and isinstance(s.get("name"), str)]
     head = r.get("head") if isinstance(r.get("head"), str) and HF_HEX.fullmatch(r["head"]) else ""
     mode = r.get("mode")[:20] if isinstance(r.get("mode"), str) else ""
-    out = {"kind": "check", "ts": float(ts), "mode": mode, "head": head, "dirty": r.get("dirty") is True, "rc": rc, "steps": steps}
+    dirty = None if "dirty" in r and r["dirty"] is None else r.get("dirty") is True   # null = git status gave no answer, not clean
+    out = {"kind": "check", "ts": float(ts), "mode": mode, "head": head, "dirty": dirty, "rc": rc, "steps": steps}
     if isinstance(r.get("screen"), list):
         out["screen"] = [dict((k, s.get(k)) for k in ("w", "lang", "ok", "diff")) for s in r["screen"][:20] if isinstance(s, dict)]
     return out
@@ -313,7 +327,8 @@ def _keep(last, trail):
               and last["head"] and x.get("head") == last["head"] and x.get("mode") == last["mode"]), None)
     if h is None:
         return _node("keep", "none", None)
-    st = {"held": "ok", "refixed": "ok", "broke": "ng", "reverted": "ng", "gone": "ng"}.get(h.get("state"), "none")
+    # ⚠"gone" stays neutral: an amend or rebase also takes a commit out of history, so it is no proof of a break
+    st = {"held": "ok", "refixed": "ok", "broke": "ng", "reverted": "ng"}.get(h.get("state"), "none")
     return _node("keep", st, {"state": h.get("state"), "mode": h.get("mode"), "ts": h.get("ts")})
 
 
@@ -337,7 +352,7 @@ def _why(n, run, rows, floor, last, trail):
     if k in ("gate", "commit") and run and not run["end"]:
         return "pending"
     if k == "keep":
-        clean = bool(last and last["rc"] == 0 and last["head"] and not last["dirty"])
+        clean = bool(last and last["rc"] == 0 and last["head"] and last["dirty"] is False)
         held = (trail or {}).get("held") if isinstance(trail, dict) else None
         unchecked = any(isinstance(x, dict) and x.get("state") == "unchecked" and last and x.get("head") == last["head"]
                         for x in (held if isinstance(held, list) else ()))
@@ -359,7 +374,8 @@ def _flow(run, rows, lo, hi, repo, trail, bud, floor=0, commits=None):
     # no evidence: a head from git/runs.json counts only when it moved (h1 == h0 = nothing committed)
     dirty = last["dirty"] if last else None
     has = bool(b) and (last is not None or b != a)
-    commit = _node("commit", ("run" if dirty else "ok") if has else "none", {"head": b, "dirty": dirty} if has or last else None)
+    st = "none" if not has or (last and dirty is None) else "run" if dirty else "ok"   # unknown dirty: not claimed as committed
+    commit = _node("commit", st, {"head": b, "dirty": dirty} if has or last else None)
     meta["nodes"] = [req, _guard(run), _edit(a, b, win, repo, bud, run, commits), _gate(win), _review(run), commit, _keep(last, trail)]
     for n in meta["nodes"]:
         n["why"] = _why(n, run, rows, floor, last, trail)

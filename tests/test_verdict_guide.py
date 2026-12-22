@@ -81,6 +81,10 @@ class TestShippedGuides(unittest.TestCase):
             for suf in (".md", ".ko.md"):
                 self.assertTrue(os.path.isfile(os.path.join(DOCS, vid + suf)), "missing guide docs/verdicts/%s%s" % (vid, suf))
 
+    def test_pipeline_ids_have_guides_except_states(self):
+        ids = set(chouette("pl_outcome").OC_VERDICT)
+        self.assertEqual(ids - set(VG.load("en")), {"healthy", "pl_unknown"})   # nothing to act on
+
     def test_r1_every_file_parses_with_four_fields(self):
         names = [f for f in os.listdir(DOCS) if f.endswith(".md")]
         self.assertTrue(names)

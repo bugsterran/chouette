@@ -1,9 +1,10 @@
 """Harness «Gate cost»: `cost(proj)` = what the pipeline gates cost over the last 7 days.
 
-Blocks = runs.json `dl` (hooks/pl_flow.py, parsed by harness_flow.runs). A block is «Overridden» when a «Stop» of that
+Blocked = harness_flow.guards(proj)["deny"], the «Before edit» number of the same screen. Only blocks in runs.json `dl`
+(hooks/pl_flow.py, parsed by harness_flow.runs) have a time; the rest (run ledger) are «unknown». A timed block is «Overridden» when a «Stop» of that
 run's pipeline (pl_reqs.stops), a [pl-skip] (stage `s` == "skip", t0 = skip time) in the same session, or strict mode
 turned off (`_policy.json` mtime while its content is not {"enforce":"writes"}) falls in (t, t + HC_WIN_S].
-«Complied» = resumed (`rt`) and the window has passed; anything else is «unknown» (pending, or no `rt` recorded).
+«Complied» = resumed (`rt`) and the window has passed; anything else is «unknown» (pending, no `rt` or no time recorded).
 Gate time = passes of stages whose `gate` key is set in the pipeline file; hook overhead = otel_hooks day totals.
 ⚠Metadata only (rule 1): codes, stage titles, times and durations — never tool input or conversation content.
 ⚠None, never 0, when nothing was measured; there is no combined score.
@@ -125,10 +126,10 @@ def _hook(hook, now):
 
 def cost(proj, runs=None, stops=None, hook=None, policy=None, gates=None):
     """{period_s, blocked, overridden, unknown, gate_ms, gate_lb, hook_ms, pause_ms, ev: {blocked, overridden, unknown, gate,
-    pause, hook: [{code, stage, ts, dur_ms, by}] ≤ HC_EV_MAX newest first}}. Counts are None when no run was read.
+    pause, hook: [{code, stage, ts, dur_ms, by}] ≤ HC_EV_MAX newest first}}. Counts are None when no run has a deny count.
     `runs`/`stops`/`hook`/`policy`/`gates` ({name: [gate titles]}) replace the disk reads (demo, tests)."""
     now = _now()
-    got = harness_flow.runs(proj, runs)
+    got, g = harness_flow.runs(proj, runs), harness_flow.guards(proj, runs)
     stops = pl_reqs.stops(now) if stops is None else stops
     pol = _policy(proj) if policy is None else pl_runs._num(policy)
     memo = {}
@@ -166,11 +167,16 @@ def cost(proj, runs=None, stops=None, hook=None, policy=None, gates=None):
         if iv:
             timed = True
             pause += _union_s(iv)
+    left = max(0, g["deny"] - nb)   # denied, but no time on record: neither overridden nor complied can be told
+    nb, nu, timed_codes = nb + left, nu + left, [e["code"] for r in got for e in r["dl"]]
+    rest = [c for c, n in sorted(g["codes"].items()) for _ in range(n - timed_codes.count(c))][:left]
+    for k in ("blocked", "unknown"):
+        ev[k] += [_row(c, "", None, None, "none") for c in rest]
     gate_s, gate_lb, ev["gate"] = _gate_time(got, gates_of)
     hook_ms, ev["hook"] = _hook(hook, now)
     for k in ("blocked", "overridden", "unknown", "pause", "gate"):
         ev[k] = sorted(ev[k], key=lambda x: -(x["ts"] or 0))[:HC_EV_MAX]
-    has = bool(got)
+    has = g["runs"] > g["unknown"]
     return {"period_s": harness_flow.HF_KEEP_S,
             "blocked": nb if has else None, "overridden": no if has else None, "unknown": nu if has else None,
             "gate_ms": None if gate_s is None else int(round(gate_s * 1000)), "gate_lb": gate_lb,

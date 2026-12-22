@@ -197,8 +197,16 @@ class EvHook(unittest.TestCase):
         self.git.return_value = " M a.py\n"
         row = self.evt("PostToolUseFailure", "./gradlew test", error="Exit code 2\nFAILED: 3 tests")
         self.assertEqual((row["rc"], row["steps"][0]["rc"], row["steps"][0]["secs"], row["dirty"]), (2, 2, 0, True))
-        row = self.evt("PostToolUseFailure", "./gradlew test", error="Command timed out")
-        self.assertEqual(row["rc"], 1)
+
+    def test_failure_without_exit_code_writes_nothing(self):
+        for err in ("Command timed out", "", None):
+            self.assertIsNone(self.evt("PostToolUseFailure", "./gradlew test", error=err))
+        self.assertEqual(self.rows(), [])   # unknown, not a red
+
+    def test_dirty_unknown_is_null(self):
+        self.git.return_value = None   # git timed out or failed
+        self.assertIsNone(self.evt("PostToolUse", "npm test", tool_response={})["dirty"])
+        self.assertIsNone(self.rows()[0]["dirty"])
 
     def test_interrupted_and_background_write_nothing(self):
         self.evt("PostToolUseFailure", "npm test", error="Exit code 130", is_interrupt=True)

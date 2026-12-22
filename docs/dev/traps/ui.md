@@ -547,3 +547,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `ovBadgeHtml` draws nothing unless the badge has `txt` or `dot`; the `say` part still reaches the tab's aria-label.
 - ⚠Findings render after `ovPipeBody`, never before: ★2026-12-22, 5 open findings (two lines each) left one run row visible at 1920x1080 because the panel is capped at 50% height.
 - ⚠Findings keys are per repo: `FD.open` is `proj + '\n' + k` (the server key hashes pipeline/stage/id, not the repo).
+
+## Harness report: an unknown count must not draw as 0 or as a claim (47b `hnUnchecked` · `hnWin` · `hnDirty`, 47e `late`, harness_flow `guards`)
+- Cause: «Held 0» with nothing checked, «no commit» for a commit just past the run window, one «since» over three sources, and guard counts from plmark alone (★2026-12-22, 7 days: 39 runs / 6 denies against 97 / 14 in the run ledger) each stated more than the source held.
+- ⇒ `checked` 0 with catches → «–»; card `late` → «commit not attributed» and no «no guarding test»; `hnWin` names the window per source; `guards` = ledger rows + plmark runs the ledger lacks; `dirty` null → «changes not checked».
+- ⚠Match ledger and plmark runs on `t0` alone: `pl_outcome.ledger()` may list a renamed pipeline under its new name, so (name, t0) would count it twice.
+- ⚠A missing server key (`over` · `qwhy` · `tdef` · `bg` · `def` · `chars` · `checked` · `since`) keeps the earlier text; only a present null or 0 is «unknown».
+- ⚠`gate`/`skipgate` deny codes are hidden at 0: they fire only when a pipeline sets `requireGates`.

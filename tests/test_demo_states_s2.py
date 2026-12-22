@@ -52,12 +52,20 @@ class DemoStatesS2(unittest.TestCase):
         b = self.get("/api/pipelines", "proj=" + web)
         self.assertEqual(b["pipelines"][0]["red"], 0)
 
+    def test_c7_hook_without_record_is_unknown(self):
+        """A demo hook event with no recorded run has n/last None, like mcp_conn._hook_rows; never 0."""
+        for k in (0, 2):
+            rows = {r["name"]: r for r in self.dt._demo_kinds(1000000, k)["hook"]["items"]}
+            self.assertEqual((rows["UserPromptSubmit"]["n"], rows["UserPromptSubmit"]["last"]), (None, None))
+            self.assertTrue(all(r["n"] is None or r["n"] > 0 for r in rows.values()))
+
     def test_r3_pipe_red_matches_eval(self):
         """[R3] DEMO_PIPE `red` = DEMO_EVAL stages with red "pass" (one redcheck store in the real server); graded and
         suggestions agree with the stage verdicts."""
         ev, pipe = self.dt.DEMO_EVAL, self.dt.DEMO_PIPE
         self.assertEqual(pipe["red"], sum(1 for s in ev["stages"] if s["red"] == "pass"))
         self.assertEqual(ev["graded"]["n"], pipe["red"])
+        self.assertEqual(ev["graded"]["m"], sum(1 for s in pipe["stages"] if s.get("gate")))   # B19: stages with a gate
         v = chouette("pl_eval_view")
         red = {s["title"]: s["red"] for s in ev["stages"]}
         got = v.suggest(pipe["stages"], None, red, set(ev["graded"]["unstable"]), {}, [], lambda t: "")

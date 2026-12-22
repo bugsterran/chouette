@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **Harness hook rows claimed more than telemetry and settings prove** (`chouette/otel_hooks.py` `hook_fits` · `_oh_out` · `hook_over`, `chouette/harness.py` `_hook_rows`, `chouette/harness_verdict.py`).
+  - Cause: output waited for `stderr_chars`, which no CLI sends (★12-22: `x` in `otel-hooks.json` empty) · matchers were full-match regexes · background hooks read as blocking · telemetry counts, which name no project, were put on project hooks · rule size in bytes against a character limit.
+  - ⇒ `stdout_chars` + the three other `*_chars` (CLI 2.1.280+) · one matcher rule `hook_fits` · `bg` never `slow_block` · project hook: transcript count or «?» (`qwhy`) · `rule_big` on `chars`. `tests/test_otel_hooks.py` · `tests/test_harness_verdict.py`.
+  - ⚠PreToolUse:Bash fires about 2x per finished call (★12-22: 117,032 against 60,838), cause unknown: mark `over`, never divide. Finished calls are on record only where a PostToolUse hook runs, so `hook_over` needs a user or plugin one that fits.
+  - ⚠A default timeout (`def`) is judged last, else it hides `slow` / `no_effect` / `never_ran`: most hooks set none (★12-22, this repo's page: `slow_block` 3 → 7, six of them default).
 - **Sandbox liveness: every sandbox Claude Code row reads done** (`chouette/notes.py` `_sess_state`, `scripts/sweep_world.py` case h).
   - Cause: a row is live only with a `claude` process in its cwd (or its sid alive); the sandbox has none and Chouette never starts one, so abort, loop, ctx95 and done (needs «wait») never reach `/api/state` attention.
   - ⇒ `tests/test_sweep_world.py` runs the real parsers with liveness stubbed; a live check of case h needs a `claude` process started in that cwd and `--now` near the current time.

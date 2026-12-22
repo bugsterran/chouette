@@ -4,5 +4,5 @@ Object.assign(I18N.ko, {
   ' · {k} hooks combined': ' · 훅 {k}개 합산',
   'No visible effect — {min}+ runs, never blocked, never printed': '보이는 효과 없음 — {min}회 이상 실행, 차단 0 · 출력 0',
   'side effects such as file writes are not visible here': '파일 쓰기 같은 부수 효과는 여기서 보이지 않음',
-  'time and effect not measured yet': '시간·효과는 아직 측정 안 됨',
+  'time and effect not measured': '시간·효과 측정 안 됨',
 });

@@ -39,11 +39,12 @@ function mcpcHookLegend(ctx){
   return '<span><i class="mcpchst on"></i>' + esc(T('Active — this hook is set up', 'hook')) + '</span>'
     + (ctx.plat === 'pi' ? '' : '<span><i class="mcpchst none"></i>' + esc(T('No hook on this event', 'hook')) + '</span>');
 }
-// One event. br = compact branch chip. ⚠Unknown (n missing / counts:false) shows no count and is never dimmed (mcpcKindDim).
+// One event. br = compact branch chip. ⚠Unknown (n missing / counts:false) shows no count and is never dimmed (mcpcKindDim);
+// in a counted session a main station says «not recorded» instead.
 function mcpcHookEv(k, it, ctx, br){
   const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, ctx.nc), use = mcpcKindUse(k, it, ctx.now);
   const n = st === 'st-unknown' ? '' : String(+it.n > 0 ? +it.n : 0);
-  const meta = !n ? '' : br ? '<span class=mcpchc>' + esc(n) + '</span>'
+  const meta = !n ? (br || ctx.nc ? '' : '<span class=mcpchmt><span class=mcpchc>' + esc(T('not recorded')) + '</span></span>') : br ? '<span class=mcpchc>' + esc(n) + '</span>'
     : '<span class=mcpchmt><span class=mcpchc>' + esc(st === 'st-used' ? mcpcCount(+n, T('{n} runs'), 'run') : T('Not used')) + '</span>'
       + (st === 'st-used' ? '<span class=mcpcha>' + esc(mcpcAgo(it.last, ctx.now)) + '</span>' : '') + '</span>';
   return '<button type=button class="mcpchev ' + (br ? 'br ' : '') + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'

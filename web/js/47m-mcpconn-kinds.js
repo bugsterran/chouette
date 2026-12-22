@@ -18,6 +18,7 @@ function mcpcKindNoCount(b){ return !!b && b.counts === false; }
 function mcpcKindFind(d, k, name){ return name ? mcpcKindItems(d, k).find(x => x.name === name) || null : null; }
 // n: number = counted (0 = not used); missing = not recorded (⚠unknown is not «Not used»).
 function mcpcKindSt(it){ return it.n == null ? 'st-unknown' : +it.n > 0 ? 'st-used' : 'st-unused'; }
+function mcpcKindUnk(items){ return items.filter(x => x.n == null).length; }
 function mcpcKindName(k, it){ return k === 'skill' && it.kind === 'cmd' ? '/' + it.name : it.name; }
 function mcpcKindUse(k, it, now){
   if(it.n == null) return T('not recorded');
@@ -32,8 +33,8 @@ function mcpcKindText(k, it){
   if(pre && s.replace(/^\//, '').indexOf(pre) === 0) s = (s[0] === '/' ? '/' : '') + s.replace(/^\//, '').slice(pre.length);
   return s;
 }
-// ⚠nc: a used/unused filter left over from a counted session would dim every unknown item, so it is ignored.
-function mcpcKindDim(it, nc){ return !nc && !!MCPC.filt && 'st-' + MCPC.filt !== mcpcKindSt(it); }
+// ⚠nc: a used/unused filter left over from a counted session would dim every unknown item, so it is ignored; an unknown item is never dimmed.
+function mcpcKindDim(it, nc){ return !nc && it.n != null && !!MCPC.filt && 'st-' + MCPC.filt !== mcpcKindSt(it); }
 // Live (47q agents only) = the server says an agent of this type is running now (`run` >= 1, sent only when > 0).
 // ⚠Not a recency window: a «last call within N min» rule marked finished agents Live; counts:false or n missing is never Live.
 function mcpcKindLive(it, ctx){ const c = ctx || {}; return !c.nc && !!it && it.n != null && +it.run > 0; }
@@ -79,7 +80,10 @@ function mcpcKindSum(d, k){
   if(!b) return '';
   const it = mcpcKindItems(d, k), u = it.filter(x => +x.n > 0).length;
   if(mcpcKindNoCount(b)) return it.length ? T('{n} unknown').replace('{n}', String(it.length + (+b.more > 0 ? +b.more : 0))) : '';
-  return it.length ? T('{a} used · {b} unused').replace('{a}', String(u)).replace('{b}', String(it.filter(x => x.n != null && !(+x.n > 0)).length)) : '';
+  if(!it.length) return '';
+  const uk = mcpcKindUnk(it), un = it.length - u - uk, ukt = T('{n} unknown').replace('{n}', String(uk));
+  if(uk && !un) return u ? T('{a} used · {n} unknown').replace('{a}', String(u)).replace('{n}', String(uk)) : ukt;   // ⚠no «0 unused» beside unknown items
+  return T('{a} used · {b} unused').replace('{a}', String(u)).replace('{b}', String(un)) + (uk ? ' · ' + ukt : '');
 }
 // counts:false = no used/unused meaning to explain; only the unknown marker is shown. Swatch = the kind icon in the item's colour.
 // No edge or flowing-dot entries: kind views draw neither.
@@ -88,7 +92,9 @@ function mcpcKindLegend(k, d){
   const nc = mcpcKindNoCount(mcpcKindBlock(d, k));
   const x = k === 'hook' && typeof mcpcHookLegend === 'function' ? mcpcHookLegend({plat: d && d.plat, nc}) : '';   // 47o: Active / no hook
   if(nc) return o + c('st-unknown', T('not recorded')) + x + '</div>';
-  return o + c('st-used', T('Used by this session')) + c('st-unused', T('Not used by this session (dimmed)')) + x + '</div>';
+  const its = mcpcKindItems(d, k), uk = mcpcKindUnk(its), un = its.some(y => y.n != null && !(+y.n > 0));
+  return o + c('st-used', T('Used by this session')) + (uk && !un ? '' : c('st-unused', T('Not used by this session (dimmed)')))
+    + (uk ? c('st-unknown', T('not recorded')) : '') + x + '</div>';
 }
 // English wire text: fixed template + item name + the person's note. ⚠No counts, scope or path. Pure — preview and send both call it.
 function mcpcKindBody(k, it, note){
@@ -101,8 +107,9 @@ function mcpcKindBody(k, it, note){
 function mcpcKindTiles(d, k){
   const b = mcpcKindBlock(d, k), it = mcpcKindItems(d, k), nc = mcpcKindNoCount(b), on = b && !nc;
   const cnt = {used: it.filter(x => +x.n > 0).length, unused: it.filter(x => x.n != null && !(+x.n > 0)).length};
-  const tiles = '<div class="mcpctiles two">' + ['used', 'unused'].map(f => '<button type=button class="mcpctile st-' + f + (on && MCPC.filt === f ? ' on' : '')
-    + '" data-mcpcf="' + f + '" aria-pressed="' + (!!on && MCPC.filt === f) + '"' + (on ? '' : ' disabled') + '><b>' + (on ? String(cnt[f]) : '—') + '</b><span>'
+  const uk = mcpcKindUnk(it), kn = f => on && (cnt[f] > 0 || !uk);   // ⚠zero beside unknown items is not a known zero
+  const tiles = '<div class="mcpctiles two">' + ['used', 'unused'].map(f => '<button type=button class="mcpctile st-' + f + (kn(f) && MCPC.filt === f ? ' on' : '')
+    + '" data-mcpcf="' + f + '" aria-pressed="' + (!!kn(f) && MCPC.filt === f) + '"' + (kn(f) ? '' : ' disabled') + '><b>' + (kn(f) ? String(cnt[f]) : '—') + '</b><span>'
     + esc(f === 'used' ? T('Used by this session') : T('Not used by this session')) + '</span></button>').join('') + '</div>';
   return mcpcCard(mcpcKindLbl(k), b && +b.more > 0 ? T('+{n} not drawn').replace('{n}', String(+b.more)) : '', tiles);
 }
@@ -116,7 +123,8 @@ function mcpcKindCalls(d, k){
   const em = s => '<div class=mcpcempty>' + esc(s) + '</div>', b = mcpcKindBlock(d, k), now = +d.now || 0;
   const us = mcpcKindItems(d, k).filter(x => +x.n > 0).sort((a, z) => z.n - a.n)
     .map(x => ({key: x.name, label: mcpcKindName(k, x), n: +x.n, last: x.last}));
-  const body = !b ? em(T('Not read for this CLI yet')) : mcpcKindNoCount(b) ? em(T('not recorded')) : us.length ? mcpcKindBars(us, now, MCPC.sel) : em(T('None yet'));
+  const body = !b ? em(T('Not read for this CLI yet')) : mcpcKindNoCount(b) ? em(T('not recorded')) : us.length ? mcpcKindBars(us, now, MCPC.sel)
+    : em(mcpcKindUnk(mcpcKindItems(d, k)) ? T('not recorded') : T('None yet'));
   return mcpcCard(T(k === 'hook' ? 'Run by this session' : 'Called by this session'), T(k === 'hook' ? 'runs · last' : 'calls · last'), body);
 }
 function mcpcKindDraft(row, k, it){
@@ -145,7 +153,7 @@ function mcpcKindDetail(d, row, k){
   const now = +d.now || 0, r = (l, v) => '<div class=mcpcr><span>' + esc(l) + '</span><span>' + v + '</span></div>';
   const scope = esc(mcpcScopeLbl(it.scope)) + (it.plug ? ' · ' + esc(String(it.plug)) : '');
   let body = r(T('Scope'), scope);
-  if(k === 'hook'){ const h = mcpcKindHookRows(it, now, mcpcKindNoCount(mcpcKindBlock(d, k))); body += r(T('Files'), h.files) + r(T('This session'), esc(mcpcKindUse(k, it, now))) + r(T('Run by this session'), h.runs); }
+  if(k === 'hook'){ const h = mcpcKindHookRows(it, now, it.n == null || mcpcKindNoCount(mcpcKindBlock(d, k))); body += r(T('Files'), h.files) + r(T('This session'), esc(mcpcKindUse(k, it, now))) + r(T('Run by this session'), h.runs); }
   else body += r(T('File'), it.path ? '<code>' + esc(String(it.path)) + '</code>' : '—') + r(T('This session'), esc(mcpcKindUse(k, it, now)))
     + (k === 'skill' && it.kind === 'cmd' ? r(T('Slash command'), '<code>/' + esc(it.name) + '</code>') : '');
   body += '<div class=mcpcacts role=group aria-label="' + esc(T('Actions')) + '"><button type=button class="mcpcbtn on" data-mcpcka="task" aria-pressed="true">' + esc(T('Task')) + '</button></div>'

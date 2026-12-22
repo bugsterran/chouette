@@ -207,6 +207,21 @@ class ToolInvTest(unittest.TestCase):
         self.assertEqual(by[("skill", "user", "ship")]["uses"], 1)
         self.assertEqual(by[("cmd", "user", "ship")]["uses"], 7)
 
+    def test_B11_skill_and_command_calls_mirror_once(self):
+        self._w(os.path.join(self.home, "commands", "push.md"), "x")     # command only: called through the Skill tool
+        self._w(os.path.join(self.home, "commands", "ship.md"), "x")     # both kinds listed: each keeps its own calls
+        tv.tool_uses = lambda days: {"skill:push": {"n": 10, "last": 90}, "cmd:push": {"n": 2, "last": 70},
+                                     "skill:ship": {"n": 4, "last": 100}}
+        by = self._by()
+        self.assertEqual((by[("cmd", "user", "push")]["uses"], by[("cmd", "user", "push")]["last"]), (12, 90))
+        self.assertNotIn("unused", by[("cmd", "user", "push")]["flags"])
+        self.assertEqual((by[("skill", "user", "ship")]["uses"], by[("cmd", "user", "ship")]["uses"]), (4, 0))
+        self.assertEqual(tv._mirror(["skill:a", "mcp:b"]), ["skill:a", "mcp:b", "cmd:a"])
+
+    def test_B11_slash_call_counts_on_a_skill_only_row(self):
+        tv.tool_uses = lambda days: {"cmd:ship": {"n": 3, "last": 8}}
+        self.assertEqual(self._by()[("skill", "user", "ship")]["uses"], 3)
+
     def test_masked_everywhere(self):
         blob = json.dumps(tv.scan_items(30), ensure_ascii=False)
         self.assertNotIn(SECRET, blob)

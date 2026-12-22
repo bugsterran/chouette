@@ -16,10 +16,19 @@ S0=$T0; nf=0
 # Evidence: one JSON line per run (scripts/evidence_rec.py). ⚠ bash $HOME is the user's home, not Chouette's HOME.
 EV="${CHOUETTE_EVIDENCE:-${MAILBOX_DIR:-$HOME/.mailbox-mcp}/evidence.jsonl}"
 export CHOUETTE_EV_SCREEN="$TMP/screen.json"
+VERDICT=""   # set only in fail() and right before the PASS echo
 finish() {
-  local rc=$? head dirty=0
+  local rc=$? head st dirty=0
+  # ⚠A run stopped midway is unknown: no row (an rc 0 row read as a passed gate; a red one would pair with the next PASS as a catch).
+  if [ -z "$VERDICT" ]; then
+    [ "$rc" -ne 0 ] || rc=1
+    echo "STOPPED ($MODE) before a verdict — not recorded; logs: $TMP"
+    exit "$rc"
+  fi
+  trap '' INT TERM HUP   # the verdict is out: finish its row
   head=$(git rev-parse --short HEAD 2>/dev/null)
-  [ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] && dirty=1
+  # ⚠'' = git gave no answer (recorded as null), never «clean»
+  if st=$(git status --porcelain --untracked-files=no 2>/dev/null); then [ -z "$st" ] || dirty=1; else dirty=""; fi
   local a=("$EV" "$MODE" "$rc" "$PWD" "$head" "$dirty" "$TMP/steps.tsv")
   [ -f "$TMP/screen.json" ] && a+=("$TMP/screen.json")
   "$PY" scripts/evidence_rec.py "${a[@]}" >/dev/null 2>&1 || true
@@ -27,10 +36,11 @@ finish() {
   exit "$rc"
 }
 trap finish EXIT
+trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
 # rec <name> <rc>: step row from $n / $nf, timed since the previous step
 rec()  { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "${n:-0}" "${nf:-0}" "$(( $(date +%s) - S0 ))" >>"$TMP/steps.tsv"; S0=$(date +%s); n=0; nf=0; }
 ok()   { rec "$1" 0; printf '  ok    %-10s %s\n' "$1" "$2"; }
-fail() { [ "${nf:-0}" -gt 0 ] || nf=1; rec "$1" 1; printf '  FAIL  %-10s %s\n' "$1" "$2"; echo "FAIL ($MODE) at $1 — $(( $(date +%s) - T0 ))s; logs: $TMP"; exit 1; }
+fail() { [ "${nf:-0}" -gt 0 ] || nf=1; VERDICT=fail; rec "$1" 1; printf '  FAIL  %-10s %s\n' "$1" "$2"; echo "FAIL ($MODE) at $1 — $(( $(date +%s) - T0 ))s; logs: $TMP"; exit 1; }
 # need <step> <what> <count>: a 0 (or non-numeric) count means nothing was checked — never read it as 0 problems
 need() { case "$3" in ''|*[!0-9]*) fail "$1" "EMPTY: $2 — nothing was checked" ;; esac; [ "$3" -gt 0 ] || fail "$1" "EMPTY: $2 — nothing was checked"; }
 
@@ -186,4 +196,5 @@ if [ $MODE = full ]; then
   fi
 fi
 
+VERDICT=pass
 echo "PASS ($MODE) — $(( $(date +%s) - T0 ))s"

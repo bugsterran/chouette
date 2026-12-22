@@ -1,7 +1,7 @@
 # pl_broke
 
 ## Meaning
-A commit that passed this pipeline's gates in the last 30 days broke later: a later check of the same step failed, or the commit was reverted or is gone.
+A commit that passed this pipeline's gates in the last 30 days broke later: a later check of the same step failed, or the commit was reverted.
 
 ## Why it matters
 The pipeline's gates let a defect through, so its PASS does not prove the change held.

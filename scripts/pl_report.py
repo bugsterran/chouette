@@ -88,18 +88,19 @@ def render(name, date, sents, oc, vd=None):
     co = (oc or {}).get("cost") or {}
     sh = co.get("share") or {}
     fmt = lambda v: "—" if v is None else "{:,}".format(v)   # unknown tokens never read as 0
+    part = lambda e: " (%d of %d runs known)" % (e["tn"], e["n"]) if e.get("tok") is not None and 0 < e.get("tn", 0) < (e.get("n") or 0) else ""
     if eff:
         lines += ["| stage | median time | median tokens | n | share |", "|---|---|---|---|---|"]
         for t, e in eff.items():
             pct = "%s%%" % sh[t] if t in sh else "—"
-            lines.append("| %s | %ss | %s | %s | %s |" % (str(t).replace("|", "/").replace("\n", " "), e.get("sec") or 0,
-                                                       fmt(e.get("tok")), e.get("n") or 0, pct))
+            lines.append("| %s | %s | %s | %s | %s |" % (str(t).replace("|", "/").replace("\n", " "), "—" if e.get("sec") is None else "%ss" % e["sec"],
+                                                       fmt(e.get("tok")) + part(e), e.get("n") or 0, pct))
         if co:   # stage titles and numbers only
             la = co.get("last") or {}
             lines.append("")
             if co.get("mn"):   # same rule as the panel: no median line without a run of known tokens
                 lines.append("Median per run: %s tokens (%s runs)" % (fmt(co.get("med")), co.get("mn")))
-            lines.append("Last run: %s tokens · %ss" % (fmt(la.get("tok")), la.get("sec") or 0))
+            lines.append("Last run: %s tokens · %s" % (fmt(la.get("tok")), "—" if la.get("sec") is None else "%ss" % la["sec"]))
     else:
         lines.append("None.")
     return "\n".join(lines) + "\n"

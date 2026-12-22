@@ -1,8 +1,9 @@
 """Gate catches and LLM judge «n» items per repo, folded from the pl_outcome run ledger into a state per item
 (unresolved · resolved · recurred · ignored), plus the person's «Ignore» / «Request fix» marks.
 
-Ledger rows come from hooks/pl_flow.py: `gc = {stage title: gate catches}` and `jd` (pl_judge shape) per run, `sid` = the
-session that ran it. ⚠Rows written before `gc`/`sid` existed carry no gate events (unknown, never a pass).
+Ledger rows come from hooks/pl_flow.py: `gc = {stage title: gate catches}`, `gr = {stage title: rc of its last gate run}` and
+`jd` (pl_judge shape) per run, `sid` = the session that ran it. ⚠A gate pass needs a recorded rc 0: rows written before
+`gr` existed prove catches only, rows before `gc` nothing (unknown, never a pass).
 ⚠Metadata only: stage titles, rubric ids, times, sid and a mailbox id — never report text or tool input.
 ⚠Ignore and «Request fix» only write `findings.json` here; the DM itself goes through /api/dm (preview + confirm on the page)."""
 import hashlib
@@ -46,8 +47,20 @@ def _gc(v):
     return out
 
 
+def _gr(v):
+    """{title: rc} or None when the row predates `gr`; a value that is not an integer is left out (unknown)."""
+    if not isinstance(v, dict):
+        return None
+    out = {}
+    for t, rc in v.items():
+        t = pl_outcome._title(t)
+        if t and len(out) < pl_outcome.OC_SS_MAX and isinstance(rc, int) and not isinstance(rc, bool):
+            out[t] = rc
+    return out
+
+
 def _rows(key, since):
-    """Whitelisted ledger rows of repo `key` ended at/after `since`, oldest first, deduped on (name, t0), later wins.
+    """Whitelisted ledger rows of repo `key` ended at/after `since`, oldest end first, deduped on (name, t0), later wins.
     ⚠Own read, not pl_outcome.ledger(): its whitelist drops sid/gc/jd. Same read cap and partial-line rule."""
     try:
         with open(pl_outcome._ledger_path(key), "rb") as f:
@@ -72,7 +85,7 @@ def _rows(key, since):
             continue
         sid = d.get("sid") if isinstance(d.get("sid"), str) and FD_SID.fullmatch(d["sid"]) else ""
         r = {"name": d["name"], "t0": pl_outcome._num(d.get("t0")) or end, "end": end, "sid": sid,
-             "ss": {t: e["s"] for t, e in pl_outcome._ss(d.get("ss")).items()}, "gc": _gc(d.get("gc")),
+             "ss": {t: e["s"] for t, e in pl_outcome._ss(d.get("ss")).items()}, "gc": _gc(d.get("gc")), "gr": _gr(d.get("gr")),
              "jd": d.get("jd") if isinstance(d.get("jd"), dict) else {}}
         k = (r["name"], r["t0"])
         if k in seen:   # the same run closed twice: one run, the later close wins
@@ -80,7 +93,7 @@ def _rows(key, since):
             continue
         seen[k] = len(out)
         out.append(r)
-    return out
+    return sorted(out, key=lambda r: r["end"])   # ⚠file order is write order: a replaced run is written long after its end
 
 
 def _passes(e):
@@ -96,19 +109,18 @@ def _passes(e):
 
 
 def events(row):
-    """[(kind, stage, id, ok)] of one ledger row, ok False = fail, True = pass. Gate: catches > 0 = fail, and a stage
-    that then ended done also passes (fixed in-run); no catch and done = pass; a row without `gc` gives none.
+    """[(kind, stage, id, ok)] of one ledger row, ok False = fail, True = pass. Gate: catches > 0 or a last gate rc != 0
+    = fail; done with a last gate rc 0 = pass (after a catch: fixed in-run); no recorded rc = no event. A row without `gr`
+    (older) gives its catches only, with the pass of a stage that then ended done; a row without `gc` gives none.
     Judge: any valid pass «n» = fail; both passes valid and «y» = pass; a why code or one pass only = no event."""
     out = []
-    gc, ss = row.get("gc"), row.get("ss") or {}
+    gc, gr, ss = row.get("gc"), row.get("gr"), row.get("ss") or {}
     if gc is not None:
-        for t in sorted(set(gc) | set(ss)):
-            done = ss.get(t) == "done"
-            if gc.get(t, 0) > 0:
+        for t in sorted(set(gc) | set(gr or ())):
+            caught, rc = gc.get(t, 0) > 0, (gr or {}).get(t)
+            if caught or rc:
                 out.append(("gate", t, "", False))
-                if done:
-                    out.append(("gate", t, "", True))
-            elif done:
+            if ss.get(t) == "done" and (rc == 0 if gr is not None else caught):
                 out.append(("gate", t, "", True))
     for t, e in sorted((row.get("jd") or {}).items())[:pl_outcome.OC_SS_MAX]:
         t = pl_outcome._title(t)

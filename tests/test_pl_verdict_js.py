@@ -18,7 +18,8 @@ _EN = {"pl_broke": "A pass from this pipeline broke later.",
        "pl_too_few": "Fewer than 5 runs in the last 30 days, too few to judge.",
        "pl_loopback": "Review loop-backs rose sharply against the 30 days before.",
        "pl_refix": "Fixes after passes rose sharply against the 30 days before.",
-       "healthy": "No pass broke, enough runs, loop-backs steady."}
+       "healthy": "No pass broke, enough runs, loop-backs steady.",
+       "pl_unknown": "Not enough data to judge."}
 
 
 def _src48i():
@@ -54,6 +55,11 @@ class PlVerdict(unittest.TestCase):
         self.assertNotIn("hnnx", healthy)
         self.assertIn("Safe to ignore when", few)          # owner: no draft button
         self.assertNotIn("data-hnnxd=", few)
+
+    def test_a6_unknown_is_neutral_without_fold(self):
+        h = _js("console.log(JSON.stringify(plEvalOutcome(%s, 'demo-pipe')))" % json.dumps(_ev("pl_unknown")))
+        self.assertIn('<li class="plevd">' + _EN["pl_unknown"] + "</li>", h)
+        self.assertNotIn("hnnx", h)
 
     def test_r2_refix_is_bad_with_fold(self):
         # R2: pl_refix renders like pl_loopback -- a bad verdict line carrying the «Next step» fold

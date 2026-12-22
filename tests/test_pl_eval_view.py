@@ -132,7 +132,7 @@ class EvalApi(unittest.TestCase):
             pe.load_eval = lambda key, commit: None
             self.v._pe = lambda: pe
             _c, b = self.v.pl_eval(self.proj, "flow")
-            self.assertEqual(b["graded"], {"n": 1, "m": 3, "unred": 1, "unstable": []})   # check has a gate but no red pass
+            self.assertEqual(b["graded"], {"n": 1, "m": 2, "unred": 1, "unstable": []})   # check has a gate but no red pass
             self.assertEqual([s["red"] for s in b["stages"]], ["pass", "none", "none"])
             self.assertIsNone(b["holdout"])
         finally:
@@ -195,6 +195,8 @@ class EvalUi(unittest.TestCase):
         self.assertEqual(r, [{"n": 1, "m": 4, "src": "red"}, {"n": 3, "m": 4}, {"n": 3, "m": 4}])   # src only when graded and saved
         nog = _node("console.log(JSON.stringify(plEvalCov({n: 3, m: 4}, {ok: true, graded: null}, false)));")
         self.assertEqual(nog, {"n": 3, "m": 4})   # unknown graded: editor count, no «Red-checked» label
+        no_gate = _node("console.log(JSON.stringify(plEvalCov({n: 0, m: 4}, {ok: true, graded: {n: 0, m: 0}}, false)));")
+        self.assertEqual(no_gate, {"n": 0, "m": 4})   # B19: no gated stage, nothing to red-check
 
     def test_unred_warning_opens_panel(self):
         h = _node("console.log(JSON.stringify(plEvalHead(%s, false)));" % json.dumps(EV))

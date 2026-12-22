@@ -82,13 +82,13 @@ class GateCoverage(unittest.TestCase):
         self.assertIn(">Gates 2/4</span>", _bar({"ok": True, "graded": None}))   # unknown graded keeps «Gates»
 
     def test_bar_names_red_checked(self):   # the server count is red-checked gates, so the chip says so
-        ev = {"ok": True, "graded": {"n": 0, "m": 4, "unred": 2}}
+        ev = {"ok": True, "graded": {"n": 0, "m": 2, "unred": 2}}   # m = stages with a gate, 2 of the 4
         en = _bar(ev)
-        self.assertIn('title="Gates that failed on a deliberately broken copy (red check): 0 of 4 stages">Red-checked 0/4</span>', en)
-        self.assertNotIn("Gates 0/4", en)
+        self.assertIn('title="Gates that failed on a deliberately broken copy (red check): 0 of 2 gates">Red-checked 0/2</span>', en)
+        self.assertNotIn("Gates 0/2", en)
         ko = _bar(ev, lang="ko")
-        self.assertIn(">게이트 red 확인 0/4</span>", ko)
-        self.assertIn("red 확인): 4단계 중 0개", ko)
+        self.assertIn(">게이트 red 확인 0/2</span>", ko)
+        self.assertIn("red 확인): 게이트 2개 중 0개", ko)
 
 
     def test_model_line_inherit_reads_session_model(self):

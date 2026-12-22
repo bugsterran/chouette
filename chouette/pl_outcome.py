@@ -16,7 +16,7 @@ from chouette import config, gitinfo, harness_evidence, harness_trail, pipeline_
 # Counts body, verdict and sentences are owned by pl_outcome_counts (line cap); callers keep the old names.
 from chouette.pl_outcome_counts import (  # noqa: F401 (re-exported)
     OC_LB_RISE_MIN_PP, OC_LB_RISE_SD, OC_SENT, OC_SS_MAX, OC_TITLE_MAX, OC_VERDICT, OC_VERDICT_MIN_RUNS,
-    _bud_tok, _int, _pct, _result_sent, _title, _tok, _verdict, counts, lb_rise_pp, sentences, verdict)
+    _bud_tok, _int, _pct, _result_sent, _sec, _title, _tok, _verdict, counts, lb_rise_pp, sentences, verdict)
 
 OC_DAY = 86400
 OC_WIN_S = 30 * OC_DAY         # «last 30 days» (PASSes, procedure, current loop-back window)
@@ -28,13 +28,16 @@ OC_NONCODE_DIRS = ("docs", "refactor", "tests", "test")
 OC_PRE_S, OC_POST_S = 5, 60    # PASS ↔ run window [t0-5, end+60], same as harness_flow
 OC_PASS_MAX = 30               # newest attributed PASSes examined
 # git per outcome(): rev-parse + log + one rev-list per resolved PASS commit + one per run of each fixed-again window
-OC_SPAWN_MAX = 2 + 3 * OC_PASS_MAX   # (states() has its own; _after memo shares PASS and run commits)
+OC_SPAWN_MAX = 2 + 3 * OC_PASS_MAX   # (states() and landed() have their own; _after memo shares PASS and run commits)
 # commits read by the one `log --name-only` over 61 days. ★2026-12-13 this repo: 989 commits in 60 days, 251 in 30 --
 # 500 cut the earlier window, so its PASSes read as «not in history»
 OC_LOG_MAX = 1500
 OC_FILES_MAX = 20              # file names kept per PASS in the report list
 OC_LEDGER_MAX = 2000           # = hooks/plf_ledger.py OC_LEDGER_MAX (rows kept)
 OC_LEDGER_READ_MAX = 1024 * 1024
+OC_IDLE_S = 6 * 3600           # = hooks/plf_base.py IDLE_S: past it the hook no longer closes a finished run by itself
+OC_RUNS_READ_MAX = 262144      # bytes read of one plmark/<sid>.runs.json; = pl_runs PLR_READ_MAX
+OC_ALIAS_MAX = 16 * 1024       # eval/<key>/alias.json bytes read; a larger file is refused
 OC_GIT_TIMEOUT = 3
 OC_GIT_WAIT = 0.5
 OC_CACHE_MAX = 32
@@ -44,7 +47,8 @@ OC_NAME = pipeline_rules.NAME
 OC_HEX = re.compile(r"[0-9a-f]{4,40}")
 OC_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})\.md")
 OC_SS = ("done", "skip", "back", "fail")   # = hooks/plf_ledger.py SS_STATES, the per-stage outcome in the ledger row's "ss"
-_OC_MEMO = {}   # (repo, name, review, HEAD, newest evidence ts, ledger mtime, 10-min bucket, fix pipes, tok budget) -> outcome
+_OC_MEMO = {}   # (repo, name, review, HEAD, newest evidence ts, ledger + alias mtime + run ends, 10-min bucket, fix pipes, tok budget) -> outcome
+_OC_RUNS = {}   # plmark runs file -> ((mtime, size), [(repo key, row)]) of its finished, un-ended runs
 _now = time.time
 
 
@@ -124,12 +128,12 @@ def _row(d):
 
 
 def _ss(v):
-    """Per-stage {title: {s, sec, n, tok}} of a ledger row; old rows and junk entries -> dropped. tok None = unknown."""
+    """Per-stage {title: {s, sec, n, tok}} of a ledger row; old rows and junk entries -> dropped. sec/tok None = unknown."""
     out = {}
     for t, e in (v.items() if isinstance(v, dict) else ()):
         t = _title(t)
         if t and isinstance(e, dict) and e.get("s") in OC_SS and len(out) < OC_SS_MAX:
-            out[t] = {"s": e["s"], "sec": _int(e.get("sec")), "n": _int(e.get("n")), "tok": _tok(e.get("tok"))}
+            out[t] = {"s": e["s"], "sec": _sec(e.get("sec")), "n": _int(e.get("n")), "tok": _tok(e.get("tok"))}
     return out
 
 
@@ -140,18 +144,20 @@ def _med(xs):
 
 
 def stage_eff(rows):
-    """{title: {n, sec, tok, tn}} over ledger rows: n runs that reached the stage, median seconds, median of the known
-    token counts (None when none known), tn = how many were known. Skipped stages are not counted."""
+    """{title: {n, sec, tok, tn}} over ledger rows: n runs that reached the stage, median of the known seconds and of the
+    known token counts (None when none known), tn = runs with known tokens. Skipped stages are not counted."""
     acc = {}
     for r in rows or ():
         for t, e in ((r or {}).get("ss") or {}).items():
             if e.get("s") == "skip" or (t not in acc and len(acc) >= OC_SS_MAX):
                 continue
-            a = acc.setdefault(t, ([], []))
-            a[0].append(e.get("sec") or 0)
+            a = acc.setdefault(t, ([], [], []))
+            a[2].append(1)
+            if e.get("sec") is not None:
+                a[0].append(e["sec"])
             if e.get("tok") is not None:
                 a[1].append(e["tok"])
-    return {t: {"n": len(s), "sec": _med(s), "tok": _med(k), "tn": len(k)} for t, (s, k) in acc.items()}
+    return {t: {"n": len(c), "sec": _med(s), "tok": _med(k), "tn": len(k)} for t, (s, k, c) in acc.items()}
 
 
 def run_cost(rows, tok_budget=None):
@@ -183,6 +189,8 @@ def run_cost(rows, tok_budget=None):
     # ⚠A run continued after resting keeps t0 (its id): the idle gaps inside [t0, end] are not run time.
     idle = sum(max(0, min(b, end) - max(a, t0)) for a, b in r.get("gp") or ())
     sec = int(max(0, end - t0 - idle))
+    if any(e.get("sec") is None for e in (r.get("ss") or {}).values()):   # `end` is only the last activity: a lower bound, not the run's time
+        sec = None
     out = {"share": share, "med": _med(per), "mn": len(per), "last": {"tok": last, "sec": sec}}
     bt = _bud_tok(tok_budget)
     if bt is not None:   # ⚠per holds known runs only: an all-unknown run is never «over», a partial one counts its lower bound
@@ -194,8 +202,88 @@ def _ledger_path(key):
     return os.path.join(OC_EVAL_DIR, key, "runs.jsonl")
 
 
-def ledger(key, since):
-    """Ledger rows of repo `key` that ended at/after `since`, oldest first; [] when missing or unreadable."""
+def _alias_path(key):
+    return os.path.join(OC_EVAL_DIR, key, "alias.json")
+
+
+def aliases(key):
+    """{old pipeline name: new name} of repo `key` from eval/<key>/alias.json (a renamed pipeline keeps its history), {}
+    when missing or bad. ⚠A chain (a new name that is itself renamed) makes the file bad: one pass must be enough."""
+    try:
+        with open(_alias_path(key), "rb") as f:
+            raw = f.read(OC_ALIAS_MAX + 1)
+        d = json.loads(raw.decode("utf-8")) if len(raw) <= OC_ALIAS_MAX else None
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(d, dict) or not all(isinstance(v, str) and OC_NAME.fullmatch(k) and OC_NAME.fullmatch(v) for k, v in d.items()):
+        return {}
+    return {} if set(d) & set(d.values()) else d
+
+
+def _unclosed_row(name, r):
+    """(repo key, row) of run `r` that finished its last stage without the hook closing it, else None. `end` = last
+    activity. ⚠What only the hook's close writes stays unknown: tokens and the last stage's seconds are None, never 0."""
+    if not isinstance(r, dict) or r.get("end") or r.get("stop") or r.get("ret"):
+        return None
+    cur, st, proj = r.get("cur"), r.get("st"), r.get("repo") or r.get("proj")
+    # hook `fin`/`tail` = the last stage was reached; a run at any other stage may have been cut short: unknown, not finished
+    if not (isinstance(cur, str) and cur and cur in (r.get("fin"), r.get("tail")) and isinstance(st, dict)
+            and isinstance(proj, str) and os.path.isabs(proj) and "\0" not in proj and _num(r.get("t0"))):
+        return None
+    if isinstance(r.get("inflight"), dict) and _num(r["inflight"].get(cur)) > 0:
+        return None   # ⚠its last call never came back: same rule as hooks/plf_stage.py _close_replaced
+    st = {t: e for t, e in st.items() if isinstance(e, dict)}
+    ss = {}
+    for t, e in st.items():
+        sec = _num(e.get("t1")) - (_num(e.get("p0")) or _num(e.get("t0")) or _num(e.get("t1")))
+        for p in e.get("ps") if isinstance(e.get("ps"), list) else ():
+            sec += _num(p.get("b")) - _num(p.get("a")) if isinstance(p, dict) else 0
+        ss[t] = {"s": "done" if e.get("s") == "run" else e.get("s"), "sec": int(max(0, min(sec, 10 ** 6))), "n": e.get("n")}
+    codes = [e["c"] for e in (r.get("dl") if isinstance(r.get("dl"), list) else ()) if isinstance(e, dict) and isinstance(e.get("c"), str)]
+    row = _row(dict(r, name=name, end=max([_num(r.get("t1"))] + [_num(e.get("t1")) for e in st.values()]), ss=ss,
+                    dc={c: codes.count(c) for c in codes}))
+    if not row:
+        return None
+    if isinstance(r.get("deny"), bool) or not isinstance(r.get("deny"), int):
+        row["deny"] = None   # a run older than the counter
+    if st.get(cur, {}).get("s") == "run" and _title(cur) in row["ss"]:
+        row["ss"][_title(cur)]["sec"] = None
+    return repo_key(proj), row
+
+
+def _unclosed(key, now):
+    """Rows of repo `key` from plmark/*.runs.json (read-only) that _unclosed_row accepts, idle past OC_IDLE_S. The session
+    was closed or cleared after the last stage, so no hook call ever wrote their ledger row.
+    ⚠Only the last 2 * OC_WIN_S: an older row would make outcome() take a partial ledger for a full earlier window.
+    ⚠Folder = sibling of OC_EVAL_DIR, so a test that patches that one never reads the live runs files."""
+    lo, out, new = now - 2 * OC_WIN_S, [], {}
+    try:
+        with os.scandir(os.path.join(os.path.dirname(OC_EVAL_DIR), "plmark")) as it:
+            ents = [e for e in it if e.name.endswith(".runs.json")]
+    except OSError:
+        ents = []
+    for e in ents:
+        try:
+            s = e.stat()
+            if s.st_mtime < lo:
+                continue
+            hit = _OC_RUNS.get(e.path)
+            if not hit or hit[0] != (s.st_mtime, s.st_size):
+                with open(e.path, "rb") as f:
+                    d = json.loads(f.read(OC_RUNS_READ_MAX).decode("utf-8"))
+                runs = d.get("runs") if isinstance(d, dict) else None
+                hit = ((s.st_mtime, s.st_size), [x for x in (_unclosed_row(n, r) for n, r in runs.items()) if x]
+                       if isinstance(runs, dict) else [])
+        except (OSError, ValueError):
+            continue
+        new[e.path] = hit
+        out += [dict(r) for k, r in hit[1] if k == key and lo < r["end"] < now - OC_IDLE_S]
+    _OC_RUNS.clear()   # files gone or aged out leave the cache
+    _OC_RUNS.update(new)
+    return out
+
+
+def _ledger_lines(key):
     try:
         with open(_ledger_path(key), "rb") as f:
             f.seek(0, os.SEEK_END)
@@ -206,21 +294,36 @@ def ledger(key, since):
         return []
     if size > OC_LEDGER_READ_MAX:
         lines = lines[1:]   # ⚠first line of a mid-file seek is partial
-    out, seen = [], {}
-    for ln in lines:
+    return lines
+
+
+def ledger(key, since, now=None):
+    """Runs of repo `key` that ended at/after `since`, oldest end first, names mapped through aliases(): the ledger rows,
+    plus finished runs the hook never closed (_unclosed). A run with a ledger row counts by that row only."""
+    out, seen, ren = [], {}, aliases(key)
+    for ln in _ledger_lines(key):
         try:
             r = _row(json.loads(ln.decode("utf-8")))
         except ValueError:
             continue
-        if not (r and r["end"] >= since):
+        if not r:
             continue
+        r["name"] = ren.get(r["name"], r["name"])
         k = (r["name"], r["t0"])
         if k in seen:   # ⚠same run closed from two sessions' runs files (older ledgers): one run, the later close wins
-            out[seen[k]] = r
+            if r["end"] >= out[seen[k]]["end"]:
+                out[seen[k]] = r
             continue
         seen[k] = len(out)
         out.append(r)
-    return out
+    more = {}
+    for r in _unclosed(key, _now() if now is None else now):
+        r["name"] = ren.get(r["name"], r["name"])
+        k = (r["name"], r["t0"])
+        if k not in seen and (k not in more or r["end"] > more[k]["end"]):   # one run can sit in two sessions' files
+            more[k] = r
+    # ⚠file order is not end order: a replaced run is written late with its last activity as `end`
+    return sorted((r for r in out + list(more.values()) if r["end"] >= since), key=lambda r: r["end"])
 
 
 def _log(repo, since, budget):
@@ -244,6 +347,8 @@ def _log(repo, since, budget):
 def _resolve(p, end, log):
     """Index in `log` of the commit the PASS checked: its head when clean, else the first commit after the PASS that
     landed before its run ended (+60 s); -1 = unchecked."""
+    if p["dirty"] is None:   # unknown whether the head or a later commit holds what ran
+        return -1
     if p["head"] and not p["dirty"]:
         return next((i for i, c in enumerate(log) if c[0].startswith(p["head"])), -1)
     hit = [i for i, c in enumerate(log) if p["ts"] <= c[1] <= end + OC_POST_S]
@@ -262,12 +367,14 @@ def _passes(rows, runs, since):
         w = next((x for x in runs if x["t0"] - OC_PRE_S <= ts <= x["end"] + OC_POST_S), None)
         if w:
             head = r.get("head") if isinstance(r.get("head"), str) and OC_HEX.fullmatch(r["head"]) else ""
-            out.append(({"ts": ts, "head": head, "dirty": r.get("dirty") is True}, w))
+            out.append(({"ts": ts, "head": head, "dirty": harness_evidence.dirty_of(r)}, w))
     out.sort(key=lambda x: -x[0]["ts"])
     return out[:OC_PASS_MAX]
 
 
 def _lb(runs, review):
+    if not review:   # ⚠no review stage: loop-backs are unknown (n 0), never «0% of n runs»
+        return {"n": 0, "k": 0}
     k = sum(1 for r in runs if any(e["f"] in review for e in r["lb"]))
     return {"n": len(runs), "k": k}
 
@@ -289,15 +396,27 @@ def _after(proj, sha, budget, memo):
 
 def _groups(ps, log, uc):
     """{resolved log index: [(pass, run row)]}: several PASSes on one commit are one entry. An unresolved PASS adds to
-    uc["nocommit"] (dirty: nothing landed in its run) or uc["offlog"] (clean: its head is not in the log read)."""
+    uc["nocommit"] (dirty: nothing landed in its run), uc["offlog"] (clean: its head is not in the log read) or uc["git"]
+    (dirty None: git did not answer when the PASS was recorded)."""
     groups = {}
     for p, w in ps:
         i = _resolve(p, w["end"], log)
         if i >= 0:
             groups.setdefault(i, []).append((p, w))
         else:
-            uc["nocommit" if p["dirty"] or not p["head"] else "offlog"] += 1
+            uc["git" if p["dirty"] is None else "nocommit" if p["dirty"] or not p["head"] else "offlog"] += 1
     return groups
+
+
+def _group_states(g, st):
+    """(facts, land) of one commit's PASS group: known states, and whether its landing commit still needs the revert check.
+    ⚠A dirty or headless PASS proves only «broke»: states() skips git for it, so held/refixed says nothing about a revert."""
+    facts, clean = set(), lambda p: p["head"] and not p["dirty"]
+    for p, _w in g:
+        s = (st.get(p["ts"]) or {}).get("state") or "unchecked"
+        if s == "broke" or (clean(p) and s != "unchecked"):
+            facts.add(s)
+    return facts, not facts and not all(clean(p) for p, _w in g)
 
 
 def _fixed(log, i, g, aft, every, fix):
@@ -330,21 +449,25 @@ def _result(proj, rows, runs, now, git, every, fix, lg):
         res["unchecked"], res["partial"], uc["git"] = len(ps), bool(git), len(ps)
         return res
     groups = _groups(ps, log, uc)
-    res["unchecked"] = uc["nocommit"] + uc["offlog"]
-    for i in sorted(groups, key=lambda j: -max(p["ts"] for p, _e in groups[j])):
-        g = groups[i]
+    order = sorted(groups, key=lambda j: -max(p["ts"] for p, _e in groups[j]))
+    gs = dict((i, _group_states(groups[i], st)) for i in order)
+    land = harness_trail.landed(proj, [log[i][0] for i in order if gs[i][1]], git=git)
+    for i in order:
+        g, facts = groups[i], gs[i][0] | ({land.get(log[i][0], "unchecked")} - {"unchecked"})
         aft = _after(proj, log[i][0], budget, memo)
-        known = [st.get(p["ts"]) or {} for p, _w in g
-                 if not ((st.get(p["ts"]) or {}).get("state") == "unchecked" and not p["dirty"])]
-        if aft is None or not known:
-            res["unchecked"], uc["git"], res["partial"] = res["unchecked"] + 1, uc["git"] + 1, True
+        if aft is None or not facts:
+            uc["git"], res["partial"] = uc["git"] + 1, True
+            continue
+        if facts == {"gone"}:   # ⚠left history (amend, rebase) is not a break
+            uc["offlog"] += 1
             continue
         fixed = _fixed(log, i, g, aft, every, fix)
-        broke = any(h.get("state") in ("broke", "reverted", "gone") for h in known)
+        broke = bool(facts & {"broke", "reverted"})
         res["n"] += 1
         res["broke"] += broke
         res["fixed"] += fixed
         res["list"].append({"sha": log[i][0][:12], "files": sorted(set(log[i][2]))[:OC_FILES_MAX], "broke": broke, "fixed": fixed})
+    res["unchecked"] = sum(uc.values())
     return res
 
 
@@ -374,6 +497,13 @@ def _fx(proj, win, every, fix, lg):
     return out
 
 
+def _mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0
+
+
 def _isfix(ct, every, fix, own):
     o = _owner(ct, every)
     return o is not None and o["name"] in fix and id(o) not in own
@@ -387,7 +517,7 @@ def outcome(proj, name, review_titles, now=None, git=True, fix=(), tok_budget=No
     ⚠`list` carries file names: the report writes it, the API body drops it (pl_eval_view)."""
     now = _now() if now is None else now
     key = repo_key(proj)
-    allr = ledger(key, 0)
+    allr = ledger(key, 0, now)
     # ⚠a ledger that starts inside the earlier window gives a partial baseline: prev fixed-again is unknown then
     deep = bool(allr) and min(r["end"] for r in allr) <= now - 2 * OC_WIN_S
     every = [r for r in allr if r["end"] >= now - 2 * OC_WIN_S]
@@ -401,10 +531,7 @@ def outcome(proj, name, review_titles, now=None, git=True, fix=(), tok_budget=No
     if git:
         h = _git(proj, ["rev-parse", "--verify", "-q", "HEAD"])
         head = h[1].strip() if h and h[0] == 0 else ""
-    try:
-        mt = os.path.getmtime(_ledger_path(key))
-    except OSError:
-        mt = 0
+    mt = (_mtime(_ledger_path(key)), _mtime(_alias_path(key)), tuple(r["end"] for r in allr))   # ends: _unclosed rows come and go
     tb = _bud_tok(tok_budget)
     # ⚠tb in the key: a budget edit changes no ledger/evidence/HEAD, so the old «of budget» line would stay up to 10 min
     ck = (os.path.realpath(proj), name, tuple(sorted(review)), head, rows[0]["ts"] if rows else 0, mt, int(now // 600), tuple(fix), tb)

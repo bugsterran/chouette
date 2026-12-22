@@ -8,7 +8,7 @@ from chouette.bus import _atomic_write
 from chouette.memo import BoundedMemo
 from chouette.otel_acct import _oa_cache, _oa_hook, _oa_label, _oa_save, _oa_src, _oa_tool
 from chouette.otel_cache import _oc_add, _oc_save
-from chouette.otel_hooks import _oh_add, _oh_int, _oh_save
+from chouette.otel_hooks import _oh_add, _oh_int, _oh_out, _oh_save
 from chouette.timefmt import ymd as _ymd
 from chouette.usage import _usage_add, _uidx_hours, _uidx_refresh
 
@@ -440,9 +440,9 @@ def _otel_ingest(payload):
                         # fails exclude num_blocking: a block is the hook's decision, not a failure.
                         _hf = _oh_int(at.get("num_non_blocking_error")) + _oh_int(at.get("num_cancelled"))
                         # R4: only two booleans leave here — the *_chars sizes and hook_definitions are never kept; None = not sent.
-                        _nb, _so, _se = at.get("num_blocking"), at.get("stdout_chars"), at.get("stderr_chars")
+                        _nb = at.get("num_blocking")
                         _blk = None if _nb is None else _oh_int(_nb) > 0
-                        _out = None if _so is None or _se is None else (_oh_int(_so) + _oh_int(_se)) > 0
+                        _out = _oh_out(at, _hf)
                         _oh_add(time.time(), at.get("hook_event"), at.get("total_duration_ms"), _hf, at.get("hook_name"), blk=_blk, out=_out)
                         _otel_acct_add(lab, _oa_hook, at.get("hook_event"), at.get("total_duration_ms"), _hf)
                         continue

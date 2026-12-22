@@ -393,7 +393,7 @@ function plCovEval(p, dirty){
   const ev = p.sha && !p.std ? plEvalOf(PLS.proj, p.name) : null; plEvalCov(cov, ev, dirty);
   // the chip names what it counts: server red-checked gates (cov.src, 48i) or editor gate commands; ⚠unknown stays «Gates», never «Red-checked 0/m»
   const red = cov.src === 'red', vs = {n: cov.n, m: cov.m};
-  const tip = red ? TV({msg: 'Gates that failed on a deliberately broken copy (red check): {n} of {m} stages', vars: vs}) : TV({msg: 'Stages machine-checked by a gate command: {n} of {m}', vars: vs});
+  const tip = red ? TV({msg: 'Gates that failed on a deliberately broken copy (red check): {n} of {m} gates', vars: vs}) : TV({msg: 'Stages machine-checked by a gate command: {n} of {m}', vars: vs});
   const lab = red ? TV({msg: 'Red-checked {n}/{m}', vars: vs}) : TV({msg: 'Gates {n}/{m}', vars: vs});
   return { ev: ev, html: '<span class="plcov' + (cov.n < cov.m ? ' plcovlo' : '') + '" title="' + esc(tip) + '">' + esc(lab) + '</span>' + plEvalHead(ev, PLEVAL_OPEN === p.name) };
 }

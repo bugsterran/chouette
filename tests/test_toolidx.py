@@ -228,8 +228,29 @@ class ToolIdxTest(unittest.TestCase):
                 "type": "deferred_tools_delta", "addedNames": ["mcp__claude_ai_Drive__authenticate"]}}])
         ti.tool_uses(30, now=NOW)
         st = ti.mcp_status(30, now=NOW)
-        self.assertEqual(st["mcp:claude_ai_Drive"]["status"], "fail")   # a sign-in prompt is not a connect
+        self.assertEqual((st["mcp:claude_ai_Drive"]["status"], st["mcp:claude_ai_Drive"]["ok_at"]), ("auth", 0))   # a sign-in prompt is not a connect
         self.assertFalse([k for k in st if not k.startswith("mcp:")])
+
+    def test_B9_mcp_status_auth_needs_the_newest_offer(self):
+        d = NOW - 86400
+
+        def ent(offer=None, conn=None, fail=None, call=None):
+            e = {"mc": {"mcp:x": call} if call else {}, "conn": {}, "fail": {"mcp:x": (fail, "E")} if fail else {}}
+            e["conn"].update({"mcpauth:x": offer} if offer else {})
+            e["conn"].update({"mcp:x": conn} if conn else {})
+            return e
+
+        def st(*ents):
+            return chouette("toolidx_fmt").mcp_agg(ents, NOW - 30 * 86400).get("mcp:x", {}).get("status")
+        self.assertEqual(st(ent(offer=d)), "auth")                                   # offer only
+        self.assertEqual(st(ent(offer=d), ent(fail=d - 9)), "auth")                  # offer in another file, after the failure
+        self.assertEqual(st(ent(offer=d), ent(fail=d + 9)), "fail")                  # failed again after the offer
+        self.assertEqual(st(ent(offer=d, call=d - 9)), "auth")
+        self.assertEqual(st(ent(offer=d, conn=d)), "auth")                           # not older than the connect
+        self.assertEqual(st(ent(offer=d), ent(conn=d + 9)), "ok")                    # signed in later
+        self.assertEqual(st(ent(offer=d), ent(call=d + 9)), "ok")
+        self.assertEqual(st(ent(call=d)), "ok")
+        self.assertIsNone(st(ent(offer=NOW - 31 * 86400)))                           # outside the window: no evidence
 
     def test_mcp_connect_clears_failure(self):
         d = NOW - 86400
