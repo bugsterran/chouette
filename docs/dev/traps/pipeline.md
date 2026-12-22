@@ -708,3 +708,8 @@ Moved from «Platform, config, launcher, tests and tooling».
   - Cause: the hook keeps only the latest model override per stage, and the card compared every pass's agents with it.
   - ⇒ The default view compares only agents started in the current pass (from `p0` when earlier passes exist); a picked earlier pass under an override compares nothing.
   - ⚠Do not compare a past pass against `mo`: its expectation at that time is not recorded. Test `test_retry_with_model_override_marks_only_matching_pass`.
+
+- **A pipeline result stayed old after the ledger was rewritten** (`pl_outcome._fstamp`, memo `_OC_MEMO`, also the alias stamp in `harness_person`).
+  - Cause: the memo key had the ledger and alias mtime only; two writes in one clock tick (Windows, about 16 ms) with the same run ends gave the same key. Seen as a CI failure on Windows 3.12 (`0 != 30`), green on a re-run.
+  - ⇒ The key holds `(mtime, size)` of both files.
+  - ⚠Never key a cache on mtime alone. Test `test_same_mtime_rewrite_is_not_served_from_the_memo`.

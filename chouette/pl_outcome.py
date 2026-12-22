@@ -48,7 +48,7 @@ OC_NAME = pipeline_rules.NAME
 OC_HEX = re.compile(r"[0-9a-f]{4,40}")
 OC_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})\.md")
 OC_SS = ("done", "skip", "back", "fail")   # = hooks/plf_ledger.py SS_STATES, the per-stage outcome in the ledger row's "ss"
-_OC_MEMO = {}   # (repo, name, review, HEAD, newest evidence ts, ledger + alias mtime + run ends, 10-min bucket, fix pipes, tok budget) -> outcome
+_OC_MEMO = {}   # (repo, name, review, HEAD, newest evidence ts, ledger + alias (mtime, size) + run ends, 10-min bucket, fix pipes, tok budget) -> outcome
 _OC_RUNS = {}   # plmark runs file -> ((mtime, size), [(repo key, row)]) of its finished, un-ended runs
 _now = time.time
 
@@ -517,11 +517,13 @@ def _fx(proj, win, every, fix, lg):
     return out
 
 
-def _mtime(path):
+def _fstamp(path):
+    """(mtime, size). ⚠mtime alone is not a version: two writes in one clock tick (Windows, about 16 ms) share it."""
     try:
-        return os.path.getmtime(path)
+        s = os.stat(path)
+        return (s.st_mtime, s.st_size)
     except OSError:
-        return 0
+        return (0, 0)
 
 
 def _isfix(ct, every, fix, own):
@@ -551,7 +553,7 @@ def outcome(proj, name, review_titles, now=None, git=True, fix=(), tok_budget=No
     if git:
         h = _git(proj, ["rev-parse", "--verify", "-q", "HEAD"])
         head = h[1].strip() if h and h[0] == 0 else ""
-    mt = (_mtime(_ledger_path(key)), _mtime(_alias_path(key)), tuple(r["end"] for r in allr))   # ends: _unclosed rows come and go
+    mt = (_fstamp(_ledger_path(key)), _fstamp(_alias_path(key)), tuple(r["end"] for r in allr))   # ends: _unclosed rows come and go
     tb = _bud_tok(tok_budget)
     # ⚠tb in the key: a budget edit changes no ledger/evidence/HEAD, so the old «of budget» line would stay up to 10 min
     ck = (os.path.realpath(proj), name, tuple(sorted(review)), head, rows[0]["ts"] if rows else 0, mt, int(now // 600), tuple(fix), tb)

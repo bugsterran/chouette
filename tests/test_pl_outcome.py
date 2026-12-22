@@ -685,6 +685,14 @@ class Outcome(unittest.TestCase):
         self.assertEqual(OC.outcome(self.proj, N, [])["eff"]["check"]["sec"], 30)   # not the 20 a null read as 0 gives
         self.assertEqual(OC.counts({"eff": {"a": {"n": 1}}, "cost": {"last": {"sec": 0}}})["cost"]["last"]["sec"], 0)
 
+    def test_same_mtime_rewrite_is_not_served_from_the_memo(self):
+        """Two ledger writes inside one clock tick share the mtime (Windows, about 16 ms); the size tells them apart."""
+        t = self.now - D
+        for sec, want in ((0, 0), (40, 40)):
+            self.ledger([{"name": N, "t0": t, "end": t + 60, "ss": {"impl": {"s": "done", "sec": sec, "n": 1, "tok": 5}}}])
+            os.utime(OC._ledger_path(OC.repo_key(self.proj)), (P, P))
+            self.assertEqual(OC.outcome(self.proj, N, [])["eff"]["impl"]["sec"], want)
+
     def test_b17_open_rows_never_deepen_the_baseline(self):
         self.ledger([dict(BASE)])
         self.runsfile("s1", {N: self.unclosed(self.now - 2 * OC.OC_WIN_S + 5)})

@@ -105,7 +105,7 @@ def person(proj, git=True, since=0):
     if not pipes:
         return empty
     rk = pl_outcome.repo_key(proj)
-    al = pl_outcome._mtime(pl_outcome._alias_path(rk))   # before the read: a file written in between must miss the cache
+    al = pl_outcome._fstamp(pl_outcome._alias_path(rk))   # before the read: a file written in between must miss the cache
     runs = pl_outcome.ledger(rk, 0)
     mine = sorted((r for r in runs if r["name"] in pipes and r["end"] >= since), key=lambda r: r["t0"])
     if not mine or not git:
