@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-23
+
+**Highlights**
+
+- Cost and Harness report figures were checked against the raw records and corrected, so expect different numbers: Opus 5.6, Sonnet 5.6 and Fable 5.2 now count toward cost, «Held» and «Gate time» are right, and what cannot be proven shows as unknown instead of 0.
+- Security checks no longer show «0» and a green bar when a scanner failed or was skipped while issues from an earlier scan are still open.
+- Approvals (opt-in, macOS only): answer a pending Claude Code permission prompt from the work-log popup with a passkey; the terminal dialog keeps working.
+
 ### Added
 
 - Overview: each «Repos» chip on a session card shows that repo's current branch (a short commit id when no branch is checked out), refreshed on every update. A long name is cut with an ellipsis; the tooltip has it in full.
@@ -12,18 +20,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Overview: an «Ended sessions» button at the right end of the summary strip hides or shows the dimmed cards of ended sessions. It always shows how many there are, and the choice is kept after a reload.
 - Security checks: a security-fix request that still gates the repo's edits and commits has a «Stop» button in the issues window (preview + confirm, sent through the mailbox like other pipeline stops), so a person can lift the gate before 24 h, e.g. when the session acked an already-fixed issue. An older request has no «Stop» while a newer open request goes to the same session, since a stop would also end that session's run for the newer one.
 - Findings: after «Request fix», the row (Overview and Harness report) shows how many runs started since the request passed and failed the item and when the last one ended, or that there has been no scored run since.
-
 - Diagnostics: when the viewer needs 5 seconds or more to answer the page, `viewer.err` gets one line with the time taken, the viewer's own CPU time, the machine load and the session using the most CPU (at most one line a minute), so a «Data delayed» or «Disconnected» moment can be traced later.
 - Approvals (opt-in, off by default): answer a pending Claude Code permission prompt from a session's work-log popup with «Allow» or «Deny» after a passkey check (Touch ID or another WebAuthn authenticator); the terminal dialog stays answerable and the first answer wins. macOS only. Run `chouette approve arm` in a terminal, then type the one-time code it prints and register the passkey within 10 minutes in Settings › «Features» on `http://localhost:<port>`; `chouette approve reset` removes it.
 - Approvals: Settings › «Features» shows for each account whether the approval hook is connected. When it is not, the row gives the line to paste into that account's `settings.json` with a «Copy» button; a file that cannot be read shows as «Could not check». A note counts live sessions in `auto`, `bypassPermissions` or `dontAsk` mode, which rarely ask for permission.
-
-- Overview: the «Repos» line lists every repo the session wrote files in, its own repo first; it used to leave out the repo the session runs in, so a session working in two repos showed one. The `+N` after the project name still counts the other repos.
 - Overview: hovering a «Repos» chip that folds several worktrees (`name (worktree n) ⎇ branch +N`) lists every worktree with its branch and path. Hovering the `+N` after a card's project name, or «+N more» on its «Repos» line (hover or keyboard focus), lists those repos with their branch and path.
 - Overview and session list: a session started with `claude -p` says «One-off run» with its agent name, so it no longer looks like a second terminal session of the same project.
 
+### Changed
+
+- Project names: a project whose session logged in to the mailbox is shown by that id (saved in `identity.json`) on every screen, instead of its folder name. A project with no saved id keeps the folder name, and paths and work-folder labels still show the real folder.
+- Overview: the «Pipelines» tab lists open and recently finished runs first and «Findings» under them; findings on top used to push the runs out of the panel.
+- Harness report: «Found by a person first» is now called «Bug-fix runs», because the records do not say who found the defect.
+- Pipelines: «Since your last visit» says «finished» and «a stage failed» instead of «gate passed» and «gate failed», since a finished run may have had no gate.
+
 ### Fixed
 
+- Overview: the «Repos» line lists every repo the session wrote files in, its own repo first; it used to leave out the repo the session runs in, so a session working in two repos showed one. The `+N` after the project name still counts the other repos.
 - Cost: Opus 5.6, Sonnet 5.6 and Fable 5.2 are priced; their tokens used to be left out, so totals were too low. Commits already listed get their cost too. On the Tokens tab a model without a known price shows «—» and a note instead of $0.
+- Tokens: the subagent cost table says since when it counts; it used to say «All-time total» although deleted transcripts are not in it.
 - Security checks: when a scanner failed or was skipped, issues still open from an earlier scan are shown instead of «0» and a green bar, in Structure and on Overview.
 - Security checks: open AI review findings are named next to the count, history totals are no longer capped at 200, and two versions of one vulnerable package are separate rows.
 - Security report: Python and Node patch levels match the runtime card; the report could say «OK» for a runtime with a missed security release. «Last report» shows when the report was made.
@@ -32,7 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Quota: «Of limit» compares only the default account's tokens with its limit, and the «vs same time» median keeps past windows that went idle early.
 - Harness report: «Held» also judges a gate that passed before its commit, by the commit it landed in; every such pass used to read «Unverified».
 - Harness report: «Gate time» adds up the time the checks ran, not the whole stages around them. «Bug-fix runs» covers the same period as «Caught» and is hidden when the project has no bug-fix pipeline.
-- Harness report: a hook is no longer called slow for time another project's hook may have used, or when it runs in the background. Run counts are capped at the tool calls on record, «≥» marks counts from partial records, and numbers over all projects say so.
+- Harness report: the slow and «No visible effect» flags on hooks now get their data; with current Claude Code versions they never appeared. A hook is not called slow for time another project's hook may have used, or when it runs in the background. Run counts are capped at the tool calls on record, «≥» marks counts from partial records, and numbers over all projects say so.
 - Findings: sending a run back after its gate passed (for example for a review finding) is no longer listed as a failed gate.
 - Findings: a renamed pipeline keeps one list with its ignored items and fix requests; items used to show twice.
 - Pipelines: a run that went idle midway no longer reads «done», a finished run leaves «Open runs» at once, and earlier runs of the same pipeline appear on Overview and the Timeline.
@@ -45,13 +59,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Harness report and Pipelines › Evaluation: a change rolled back soon after its gate pass is found even when more than 50 commits followed; a history too long to read to the end shows as not checked, not as held.
 - Harness report: a gate stopped in the middle is no longer recorded as a pass, and a finding counts as resolved only after a recorded gate pass.
 - Harness report: hooks without a `timeout` are checked against the CLI default, background hooks no longer read as blocking, and a hook count that may include double reports shows as «≤ n×».
+- Harness report: the large rule file warning counts characters, like the CLI's own limit, not bytes.
 - Harness report and Connections: an MCP server that only needs a login shows as «login needed», not as failed.
 - Pipelines › Evaluation: runs that finished without a ledger row (session closed or cleared after the last stage) and runs recorded under a pipeline's earlier name are counted.
 - Tools: a slash command typed by the person counts as a use of that skill or command.
 - Sessions: a background command that had already ended no longer comes back as running after the viewer restarts, when its end notice was far back in a long session.
 - Startup: with many active sessions, the first page after a restart no longer waits for the scans that find edit conflicts and the repos each session wrote; both appear a few seconds later. The startup warm-ups (today's totals, failure history and others) also wait until that first page is out.
 - Sessions: a session that has no turn yet (just started, or right after `/clear`) reads «New session» instead of «Unknown», and Overview counts it as a live idle session.
-- Overview: the «Pipelines» tab lists open and recently finished runs first and «Findings» under them; findings on top used to push the runs out of the panel.
 - Security checks: the issues window no longer reads as if the edit/commit gate had lifted when only the newest «Request fix» was done. An earlier security-fix request that still gates the repo (acked without a reviewed run, not stopped, under 24 h old) now shows its own warning line under the newest one.
 - Security fix requests: a run whose review stage was only closed because the session went idle (no review agent came back) no longer counts as a reviewed fix, so it no longer lifts the edit/commit gate.
 - Security fix requests: a subagent no longer passes the edit/commit gate on an older security-fix run of its session that has not moved since the request was sent; a long stage started after the request still passes.
@@ -65,7 +79,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- Project names: a project whose session logged in to the mailbox is shown by that id (saved in `identity.json`) on every screen, instead of its folder name. A project with no saved id keeps the folder name, and paths and work-folder labels still show the real folder.
 - The viewer is now called Chouette (French for owl), formerly Sidereus, and so is every identifier: package `chouette`, the `chouette` CLI, MCP server `chouette` (tools `chouette_*`), plugin and marketplace `chouette`, launchd labels `io.chouette.*`, `CHOUETTE_*` environment variables, `X-Chouette-*` headers and the pipelines, agents and skills (`chouette-change`, `chouette-ship`, ...). The data folder is unchanged.
 - The repository moved to github.com/bugsterran/chouette; the old address redirects.
 - Breaking, to move an existing install: re-add the MCP server under the name `chouette` (`chouette setup-claude` prints the lines) and remove the old `sidereus` entry; the Claude Code plugin moves by itself: after a marketplace update the marketplace's `renames` entry turns `sidereus` into `chouette` and the next session installs it (the marketplace keeps the name it was added under, so no re-add); reinstall the login service (`chouette start --install-service`) and unload the old `io.sidereus.*` launchd jobs; rename `SIDEREUS_*` environment variables to `CHOUETTE_*`; press «Connect» again in Settings › «Diagnostics» for Copilot and pi, then delete the old `~/.copilot/hooks/sidereus.json` and `~/.pi/agent/extensions/sidereus.ts`.
@@ -1491,7 +1504,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - launchd labels default to neutral `io.chouette.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
-[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/bugsterran/chouette/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/bugsterran/chouette/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/bugsterran/chouette/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/bugsterran/chouette/compare/v0.25.0...v0.26.0
