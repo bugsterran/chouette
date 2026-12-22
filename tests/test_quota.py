@@ -3,6 +3,7 @@
 Every IO path (quota log tail, transcripts, quota API cache, qb-lim-cache file, clock) is
 monkeypatched, so no live data file is read or written and no thread starts.
 """
+import time
 import types
 import unittest
 
@@ -58,7 +59,7 @@ class _BurnFixture(unittest.TestCase):
             usage=lambda: {},
             quota=lambda: {},
             _tok_events=lambda since: [],
-            _qwk_rate=lambda now, wp: (0, 0.0, None, None),
+            _qwk_rate=lambda now, wp, ws=None: (0, 0.0, None, None),
             _qwk_pts=lambda: [],          # never read the live quota log (5h switch lookup)
             quota_calibrating=lambda on: None,   # never touch quota's poll interval
             burn_est=lambda out, acct: None,     # never the live history pass (chouette/burn_hist.py)
@@ -79,7 +80,7 @@ class _BurnFixture(unittest.TestCase):
         if wk is not None:
             self.p.set(quota=lambda: {"seven_day": wk})
         if qwk is not None:
-            self.p.set(_qwk_rate=lambda now, wp: qwk)
+            self.p.set(_qwk_rate=lambda now, wp, ws=None: qwk)
         b._qburn["out"] = None
         return b.quota_burn()
 
@@ -280,6 +281,28 @@ class QwkRateCase(unittest.TestCase):
         pts = [(NOW - 5 * D, 80.0), (NOW - 3 * D, 87.0), (st, 0.0), (NOW - D / 2, 3.0)]
         ev = [(NOW - 2 * D, 999_000_000), (st + 10, 30_000_000)]      # pre-reset tokens must not count
         self.assertEqual(self.rate(pts, ev, 3.0), (30_000_000, 10_000_000.0, "cyc", st))
+
+    # ★2026-12-22 usage-billed seat: d7 99 -> 0 three days before the weekly window opened.
+    BILLED = [(NOW - 4 * D, 99.0), (NOW - 3.5 * D, 0.0), (NOW - 2 * D, 0.0), (NOW - 0.4 * D, 0.0), (NOW - H, 13.0)]
+    BILLED_EV = [(NOW - 3 * D, 830_000_000), (NOW - 0.3 * D, 338_000_000)]
+
+    def test_drop_before_the_official_window_start_is_not_its_reset(self):
+        ws = NOW - 0.5 * D
+        self.p.set(_qwk_pts=lambda: list(self.BILLED), _tok_events=lambda since: list(self.BILLED_EV))
+        self.assertEqual(bw._qwk_rate(NOW, 13.0, ws), (338_000_000, 26_000_000.0, "cyc", ws))
+
+    def test_week_passes_the_official_window_start(self):
+        reset = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(NOW + 6.5 * D))
+        self.p.set(_qwk_pts=lambda: list(self.BILLED), _tok_events=lambda since: list(self.BILLED_EV),
+                   usage=lambda: {}, quota=lambda: {"seven_day": {"pct": 13.0, "leftSec": 6.5 * D, "resets_at": reset}})
+        w = bw._qb_week(NOW)
+        self.assertEqual((w["src"], w["used"], w["lim"]), ("cyc", 338_000_000, 2_600_000_000))
+
+    def test_early_reset_inside_the_window_wins_over_its_start(self):
+        st = NOW - D
+        pts = [(NOW - 3 * D, 87.0), (st, 0.0), (NOW - D / 2, 3.0)]
+        self.p.set(_qwk_pts=lambda: pts, _tok_events=lambda since: [(NOW - 2 * D, 999_000_000), (st + 10, 30_000_000)])
+        self.assertEqual(bw._qwk_rate(NOW, 3.0, NOW - 5 * D), (30_000_000, 10_000_000.0, "cyc", st))
 
     def test_reset_below_1pct_returns_start_without_rate(self):
         st = NOW - H

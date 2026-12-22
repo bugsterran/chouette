@@ -2,7 +2,7 @@
 import json
 import threading
 from chouette.warn import warn_once
-from chouette.transcript import _tail_incr
+from chouette.transcript import _tail_incr, iso_epoch
 from chouette.usage import usage
 from chouette.timeline import _tok_events
 from chouette.quota_local import _cc_account
@@ -88,12 +88,13 @@ def _qwk_pts():
         return list(_qwk["pts"])
 
 
-def _qwk_rate(now, wp):
+def _qwk_rate(now, wp, ws=None):
     """7d `(used tokens, tokens per %, source, reset time or None)` for the current weekly cycle at `wp` %.
 
     `cyc`: a reset was observed — plain back-computation like 5h: tokens since the reset / wp (wp >= 1).
     `step`: no reset seen — tokens between the latest observed 7d steps spanning >= QB_WK_DPCT, / that span.
     `used` includes the tokens spent since the current % was first logged (see `since` below).
+    `ws` = official window start (`resets_at` - 7 d): an observed drop older than it is not this cycle's reset.
     `(0, 0, None, start)` when neither applies (caller falls back to the calendar week only if start is None)."""
     # ⚠After an account switch only the current account's rows count; `sw` is returned as the start so the caller never
     #   falls back to the calendar week (it holds the other account's tokens too) — unknown beats a mixed number.
@@ -110,6 +111,10 @@ def _qwk_rate(now, wp):
             i0 = i                                # a drop is a reset, whatever `resets_at` says (1%p = jitter)
     st = own[i0][0] if i0 > 0 else None
     seen = i0 > 0 and i0 not in heads             # the reset happened between two of this account's own rows
+    # ★2026-12-22 a seat on usage billing logs d7 0: 99 -> 0 on 12-18 read as the reset of a window that opened 12-21,
+    #   so `used` was 1.18B at 13% (0.34B real). ⚠Later of the two: an early reset mid-window still wins over `ws`.
+    if st is not None and ws is not None and st < ws <= own[-1][0]:
+        st = ws
     if st is not None:
         runs = [r for r in ([p for p in r if p[0] >= st] for r in runs) if r]
     # ★2026-10-01 left was (100 - pct) x per only, so it froze at 40M while
@@ -160,11 +165,12 @@ def _qb_week(now):
         _wtok = _uw.get("tokens")
         _wq = (quota() or {}).get("seven_day") or {}
         _wp, _wl = _wq.get("pct"), _wq.get("leftSec")
+        _ws = iso_epoch(_wq.get("resets_at"), None)
         _wok = (isinstance(_wp, (int, float)) and not isinstance(_wp, bool)
                 and isinstance(_wl, (int, float)) and not isinstance(_wl, bool) and _wl > 0)
         # This cycle's own data first (★ at QB_WK_DPCT). After a detected reset it is a plain back-computation
         # (`cyc`, used = tokens since reset, pct >= 1 only); the 8% guard applies to the calendar-week fallback.
-        _wu, _wr, _wsrc, _wst = _qwk_rate(now, float(_wp)) if _wok else (0, 0.0, None, None)
+        _wu, _wr, _wsrc, _wst = _qwk_rate(now, float(_wp), _ws and _ws - 7 * 86400) if _wok else (0, 0.0, None, None)
         if _wok and _wr > 0:
             hwk = {"used": min(int(_wu), int(100 * _wr)), "lim": int(100 * _wr),   # since can overshoot: left >= 0
                    "pct": round(float(_wp), 1), "left": int(_wl), "src": _wsrc}

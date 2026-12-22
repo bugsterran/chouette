@@ -597,3 +597,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the modal rows and the credit row flagged a value as late at 120 s, so on a 300 s cadence an on-schedule value read as stale.
 - ⇒ `quotaLateAt(q)` (55a-quota-credit.js): late from `ivl + 60` s, floor 120 s; `quota()` publishes `ivl`. Both `buildQuota` and `creditRow` use it. Tests `tests/test_quota_burn_asof.py` · `tests/test_quota_extra_off.py`.
 - ⚠No `ivl` (old payload, demo) keeps 120 s. ⚠The keptAt cell age and the 600 s «hot» color are separate rules — don't fold them in.
+
+### 7d «Used» summed tokens from before the weekly window (`burn_week.py` `_qwk_rate`)
+- Cause: a seat on usage billing logs d7 0, so ★99 -> 0 (12-18) read as the reset of a window that opened 12-21: 1.18B at 13% beside «left ≈ 2.5B»; real 0.34B, `head.wk.lim` 8.7B instead of 2.6B.
+- ⇒ The cycle starts at the later of the observed drop and `resets_at` - 7 d. Tests `test_quota.QwkRateCase` (`BILLED`).
+- ⚠Do not use `resets_at` - 7 d alone: an early reset inside the window starts later than that.
