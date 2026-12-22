@@ -1347,8 +1347,8 @@ def _final_text(fp):
         hb = [b.get("input") for b in bs if b.get("type") == "tool_use" and b.get("name") == "SubagentHandback"]
         if hb:
             txt = hb[-1].get("message") if isinstance(hb[-1], dict) else None
-        elif any(b.get("type") == "tool_use" for b in bs):
-            return None   # last call is another tool: still running
+        elif any(b.get("type") == "tool_use" for b in bs) or m.get("stop_reason") == "tool_use":
+            return None   # ⚠still running: a thinking/preface record is written before its tool_use, only stop_reason tells
         else:
             txt = c if isinstance(c, str) else "\n".join(
                 b["text"] for b in bs if b.get("type") == "text" and isinstance(b.get("text"), str))
@@ -1978,11 +1978,35 @@ def _run_of(d, name, cwd, now, fresh=True, st=None, title=None):
     return r
 
 
+def _agents_ended(r, title):
+    """True only when every agent dispatched in the current pass of `title`, and both of its judge passes if any was
+    recorded, are known and have a final report. ⚠Any doubt = False. Pure read; never raises — this hook runs live."""
+    try:
+        e, p, tp = r["st"][title], r["vp"][title], _TP[0]
+        ids = p["a"]
+        if e.get("m") is True or p["n"] < 1 or len(ids) != p["n"] or len(set(ids)) != p["n"]:
+            return False
+        jg = r.get("jg").get(title) if isinstance(r.get("jg"), dict) else None
+        if jg is not None:
+            ids = ids + [jg["a"], jg["b"]]   # ⚠one side only = the other is unknown, and the ledger row is written once
+        d = os.path.join(tp[:-len(".jsonl")], "subagents")   # same layout as _stage_tokens
+        return all(_AG_ID.fullmatch(x) and (_final_text(os.path.join(d, "agent-%s.jsonl" % x)) or "").strip() for x in ids)
+    except Exception:
+        return False
+
+
 def _skip_ends(st, r):
-    """True when cur is finished (done/skipped, nothing in flight, no pending return) and every plain stage after it is skipped."""
+    """True when cur is finished (done/skipped, or its background agents ended; nothing in flight, no pending return)
+    and every plain stage after it is skipped."""
     c, cur = _idx(st, r.get("cur") or ""), r.get("cur") or ""
     e = r["st"].get(cur) if isinstance(r.get("st"), dict) else None
-    if c < 0 or r.get("ret") or int(r["inflight"].get(cur) or 0) or not (cur in r["skipok"] or (isinstance(e, dict) and e.get("s") in ("done", "skip"))):
+    e = e if isinstance(e, dict) else {}
+    if c < 0 or r.get("ret") or int(r["inflight"].get(cur) or 0):
+        return False
+    if e.get("s") == "run" and e.get("n"):   # ⚠a background dispatch stays «run»: no event tells this hook it ended
+        if not _agents_ended(r, cur):
+            return False
+    elif not (cur in r["skipok"] or e.get("s") in ("done", "skip")):
         return False
     j = _plain_next(st, c)
     while j >= 0:
@@ -2041,6 +2065,8 @@ def _declare(ev, cwd, path, desc, now):
                     r["skipok"].append(title)
                 _mark(r, title, "skip", now)
                 if _skip_ends(pl[0], r):   # ⚠no Post follows a skip: without this the run stayed open until idle
+                    if (r["st"].get(r["cur"]) or {}).get("s") == "run":
+                        _mark(r, r["cur"], "done", now)   # ⚠before _ledger_add: findings need the row's stage outcome
                     r["end"] = now
                     _ledger_add(r, name, now)
                     _closed(proj, name, repo=r.get("repo"))

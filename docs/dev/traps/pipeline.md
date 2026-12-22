@@ -305,8 +305,9 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 ## An open run with no closer stayed «running» 6 h (`pl_runs.pl_model` · `hooks/pl_flow.py` `_skip_ends`)
 
-- Cause: `end` is written only by a foreground last-stage Post, `[pl-end:]`, a commit or `_boundary`; main's push-only tail, a background last stage and skipped tails never close, and `PLR_KEEP_S` kept them listed for 6 h.
-- ⇒ The viewer shows an `end`-0 run ended at its last evidence after `PLR_OPEN_S` (30 min) with no live agent / bg task / main marker of that run; the hook ends a run when a skip leaves only skipped stages after a finished cur.
+- Cause: `end` is written only by a foreground last-stage Post, `[pl-end:]`, a commit or `_boundary`; main's push-only tail, a background last stage and skipped tails never close, and `PLR_KEEP_S` kept them listed for 6 h. A background stage also stays `run` (its Post is only the launch receipt), so skipping the rest wrote no ledger row and Findings kept a fixed item as recurring.
+- ⇒ The viewer shows an `end`-0 run ended at its last evidence after `PLR_OPEN_S` (30 min) with no live agent / bg task / main marker of that run; the hook ends a run when a skip leaves only skipped stages after a finished cur, or after a background cur whose agents and judge passes all have a final report (`_agents_ended`; cur is marked done before the ledger row).
+- ⚠Never close on an unknown agent id, transcript or judge side: the ledger row is written once. A trailing thinking/text record with `stop_reason: "tool_use"` is mid-turn, not a report.
 - ⚠Never close by age alone: a background arch-map stage agent runs > 30 min. Never write `runs.json` from the viewer.
 - ⚠Agent rows are collected only for the newest `PLR_MODEL_AG_RUNS` (3) open runs; older open runs still get a cheap `_PLR_TAG` match against live sub/bgs rows (`row["_live"]`, popped before output) — without it a 4th run with a live tagged bg stage auto-ended at 30 min.
 

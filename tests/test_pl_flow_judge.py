@@ -10,6 +10,7 @@ from unittest import mock
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 from tests import test_pl_flow_verdict as V
 from tests._load import chouette  # noqa: F401  (package bootstrap)
+from chouette import findings
 
 H = F.H
 N, SID = F.N, F.SID
@@ -276,6 +277,106 @@ class Judge(_Base):
         os.rename(cl, real_cl)
         os.symlink(real_cl, cl)
         self.assertIsNone(H._rubric_ids(self.proj, st))
+
+    def _bg_design(self, aid="d1", recs=None, judges=("j1", "j2")):
+        """설계 dispatched in the background (its Post is the launch receipt), with judge passes a/b."""
+        if recs is not False:
+            self.agent("d1", recs if recs is not None else V._handback("spec"))
+        self.assertIsNone(self.ev("PreToolUse", "설계", bg=True))
+        self.ev("PostToolUse", "설계", bg=True, resp={"agentId": aid} if aid else None)
+        for side, j in zip("ab", judges):
+            self.agent(j, _report("JUDGE: scope=y slices=y tests=y risks=y"))
+            self.judge("설계", side, j)
+
+    def _skip(self, *titles):
+        for x in titles:
+            self.t += 1
+            self._call({"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": SID, "cwd": self.proj,
+                        "tool_input": {"command": "true", "description": "[pl-skip:%s/%s] r" % (N, x)},
+                        "transcript_path": self.tp})
+
+    def _rows(self):
+        if not os.path.exists(self.lf):
+            return []
+        with open(self.lf, encoding="utf-8") as f:
+            return [json.loads(x) for x in f if x.strip()]
+
+    REST = ("구현", "검증", "리뷰", "라이브 검증")
+
+    def test_bg_stage_ended_then_rest_skipped_closes_run(self):
+        """The run ends with the stage done and one ledger row carrying `jd`, so an earlier «n» folds to resolved."""
+        self._bg_design()
+        self.assertEqual(self.run_()["st"]["설계"]["s"], "run")
+        self._skip(*self.REST[:-1])
+        self.assertEqual((self.run_()["end"], self._rows()), (0, []))
+        self._skip(self.REST[-1])
+        r = self.run_()
+        self.assertEqual((r["end"], r["st"]["설계"]["s"]), (self.t, "done"))
+        rows = self._rows()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual((rows[0]["ss"]["설계"]["s"], rows[0]["jd"]), ("done", {"설계": {"ids": IDS, "a": "yyyy", "b": "yyyy"}}))
+        self._skip(self.REST[-1])
+        self.assertEqual(len(self._rows()), 1)
+        bad = {"v": 1, "name": N, "t0": 500.0, "end": 600.0, "sid": SID, "ss": {}, "gc": {},
+               "jd": {"설계": {"ids": IDS, "a": "ynyy", "b": "ynyy"}}}
+        with open(self.lf, "w", encoding="utf-8") as f:
+            f.writelines(json.dumps(x) + "\n" for x in [bad] + rows)
+        with mock.patch.object(findings.pl_outcome, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")):
+            got = findings.fold(findings._rows(os.path.basename(os.path.dirname(self.lf)), 0), {}, self.t)
+        self.assertEqual([(x["id"], x["state"]) for x in got], [("slices", "resolved")])
+
+    def test_bg_stage_without_judge_passes_closes(self):
+        self._bg_design(judges=())
+        self._skip(*self.REST)
+        self.assertEqual((self.run_()["end"], self.run_()["st"]["설계"]["s"]), (self.t, "done"))
+
+    def test_bg_stage_in_doubt_keeps_run_open(self):
+        rec = lambda kind, stop: V._handback("old") + [{"type": "assistant", "message": {"role": "assistant",   # noqa: E731
+                                 "stop_reason": stop, "content": [{"type": kind, kind: "Let me read the file."}]}}]
+        cases = {
+            "agent running": lambda: self._bg_design(recs=V._handback("x") + V._running()),
+            "agent mid-turn preface": lambda: self._bg_design(recs=rec("text", "tool_use")),
+            "agent mid-turn thinking": lambda: self._bg_design(recs=rec("thinking", None)),
+            "continuation unanswered": lambda: self._bg_design(recs=V._handback("x") + V._prompt()),
+            "agent id unknown": lambda: self._bg_design(aid=None),
+            "one of two ids unknown": lambda: (self._bg_design(), self.ev("PreToolUse", "설계", bg=True),
+                                               self.ev("PostToolUse", "설계", bg=True)),
+            "transcript missing": lambda: self._bg_design(recs=False),
+            "second dispatch not returned": lambda: (self._bg_design(), self.ev("PreToolUse", "설계", bg=True)),
+            "judge running": lambda: (self._bg_design(), self.agent("j2", V._running())),
+            "judge transcript missing": lambda: (self._bg_design(), os.remove(os.path.join(self.subs, "agent-j2.jsonl"))),
+            "judge side unknown": lambda: self._bg_design(judges=("j1",)),
+        }
+        for name, setup in cases.items():
+            with self.subTest(name):
+                self._reset()
+                setup()
+                self._skip(*self.REST)
+                r = self.run_()
+                self.assertEqual((r["skipok"], r["end"], r["st"]["설계"]["s"], self._rows()), (list(self.REST), 0, "run", []))
+
+    def test_bg_stage_later_stage_not_skipped_keeps_run_open(self):
+        self._bg_design()
+        self._skip("구현", "검증", "라이브 검증")   # 리뷰 neither run nor skipped
+        self.assertEqual((self.run_()["end"], self._rows()), (0, []))
+
+    def test_bg_stage_pending_return_keeps_run_open(self):
+        self.to_review()
+        self.agent("a1", V._handback("VERDICT: BLOCKING"))
+        self.review(["a1"])
+        self.agent("impl1", V._handback("fixed"))
+        self.t += 1
+        self.assertIsNone(self.ev("PreToolUse", "구현", bg=True))
+        self.ev("PostToolUse", "구현", bg=True, resp={"agentId": "impl1"})
+        self.assertEqual(self.run_()["ret"], "재검증")
+        self._skip("검증", "리뷰", "라이브 검증")
+        self.assertEqual((self.run_()["end"], self._rows()), (0, []))
+
+    def test_main_run_stage_keeps_run_open(self):
+        self.ev("PreToolUse", "설계", tool="Bash")
+        self._skip(*self.REST)
+        r = self.run_()
+        self.assertEqual((r["st"]["설계"]["m"], r["st"]["설계"]["s"], r["end"], self._rows()), (True, "run", 0, []))
 
     def _reset(self):
         for fn in os.listdir(self.subs):
