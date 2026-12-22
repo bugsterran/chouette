@@ -460,6 +460,11 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Fix: every rc-judged mode (`rc`, `fast`, `full`) runs the gate on the clean clone first; rc ≠ 0 there = skip «gate fails on a clean clone». Row `red` counts only verdict «pass».
 - ⚠Never judge a red check from the broken run alone — `tests/test_pl_eval_rc_clean_first.py`.
 
+## Red check of an `A && B` gate always skipped (`scripts/pl_eval.py` `_split_and` · `_run_all`)
+- Cause: any shell token meant skip «gate is not one plain command», so the fix gate of `quick-fix` and `chouette-bugfix` could never be red-checked and «red check needed» never cleared.
+- Fix: parts joined by `&&` run one by one without a shell, stop at the first non-zero rc and share one deadline; every part's tool must exist.
+- ⚠Other operators, `cd`-like builtins and a multi-part checks-* gate stay skip. A pass proves the gate as a whole catches a break, not each command.
+
 ## «Start with recommended setup» reply shape and blank gate (`chouette/pipeline_starter.py` · `web/js/48l-pipeline-start.js`)
 - Cause: the client printed `files` rows ({rel, state}) with `String()` and read a `written` list the server never sends; a blank gate got 400 though the input says «Empty — the gate is left out»; a dry error replaced the whole form.
 - Fix: show `rel`, build the saved message from rows with `state === 'written'`; a sent blank `gate` = no gate (missing key = detected); an error renders under the form with Confirm disabled.

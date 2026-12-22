@@ -50,6 +50,7 @@ AUTO_SETTLE_S, AUTO_LOCK_MAX_S = 2.0, 300   # --auto: the hook fires on a `git c
 AUTO_STALE_S = 600
 _SKIP = {".git", "node_modules", "build", "target", "dist", "out", ".venv", "venv", "__pycache__", ".gradle"}
 _SHELL = ("&&", "||", ";", "|", ">", "<", "&")
+_BUILTIN = ("cd", "pushd", "export", "source", ".", "set", "eval")   # ⚠these change the next command's shell: no-op as a process
 RED_TOOLS = {"checks-security": ("gitleaks",)}
 # mode `rc` (a gate outside GATE_MODES): the break appended to the first file of the repo's most common language.
 RC_LANGS = ((".py", "def chouette_red_check(:\n"), (".js", "function chouette_red_check( {\n"),
@@ -360,6 +361,28 @@ def _split_gate(gate):
     return argv
 
 
+def _split_and(argv):
+    """[argv, ...] of an `A && B` gate, or [] when any other shell syntax is present. ⚠No shell: parts run one by one."""
+    parts = [[]]
+    for x in argv:
+        if x == "&&":
+            parts.append([])
+        else:
+            parts[-1].append(x)
+    if not all(parts) or any(x in _SHELL for p in parts for x in p):
+        return []
+    return [] if len(parts) > 1 and any(p[0] in _BUILTIN for p in parts) else parts
+
+
+def _run_all(parts, cwd, env, t_end):
+    """(rc, timed_out) of `A && B`: stops at the first non-zero rc; all parts share one deadline."""
+    for p in parts:
+        rc, late = _run(p, cwd, env, t_end - _now())
+        if late or rc != 0:
+            return rc, late
+    return 0, False
+
+
 def _rmtree(path):
     """Remove the temp tree; never raises. ⚠Windows read-only files (git objects) need chmod before unlink.
     Junctions are not followed (rmtree treats them as links since 3.8), so the real node_modules is safe."""
@@ -378,13 +401,14 @@ def _rmtree(path):
 def red(pfile, gate, mode, repo, timeout):
     """(verdict, why, head). ⚠checks-* modes: red = the injected item is in the temp checks file (their verify exits 0
     with findings); fast/full/rc: red = gate rc != 0."""
-    argv = _split_gate(gate)
+    parts = _split_and(_split_gate(gate))
     if mode is None:
         return "skip", "gate mode not graded", ""
-    if not argv or any(x in _SHELL for x in argv):
-        return "skip", "gate is not one plain command", ""
-    if not ((os.path.isabs(argv[0]) and os.access(argv[0], os.X_OK)) or _which(argv[0])):
-        return "skip", "tool missing: " + os.path.basename(argv[0]), ""
+    if not parts or (len(parts) > 1 and mode in PE.CHECKS_FILES):   # checks-*: judged by one producer/verify pair
+        return "skip", "gate is not plain commands joined by &&", ""
+    for a in parts:
+        if not ((os.path.isabs(a[0]) and os.access(a[0], os.X_OK)) or _which(a[0])):
+            return "skip", "tool missing: " + os.path.basename(a[0]), ""
     before = _snap(repo)
     if before is None:
         return "skip", "target is not a git repo with a commit", ""
@@ -396,7 +420,7 @@ def red(pfile, gate, mode, repo, timeout):
         if _git(tmp, ["clone", "--shared", "-q", os.path.realpath(repo), clone], timeout=300) is None:
             verdict, why = "skip", "clone failed"
         else:
-            verdict, why = _red_in(pfile, argv, mode, repo, clone, store, tmp, before[0], t_end)
+            verdict, why = _red_in(pfile, parts, mode, repo, clone, store, tmp, before[0], t_end)
     finally:
         _rmtree(tmp)
     if _snap(repo) != before:
@@ -404,21 +428,21 @@ def red(pfile, gate, mode, repo, timeout):
     return verdict, why, before[0]
 
 
-def _red_in(pfile, argv, mode, repo, clone, store, tmp, head, t_end):
+def _red_in(pfile, parts, mode, repo, clone, store, tmp, head, t_end):
     missed = _link_modules(repo, clone)
-    v, why = _red_gate(pfile, argv, mode, repo, clone, store, tmp, head, t_end)
+    v, why = _red_gate(pfile, parts, mode, repo, clone, store, tmp, head, t_end)
     if missed and v != "skip":   # a gate failing only because JS tools did not resolve proves nothing
         return "skip", "node_modules not linked: " + ", ".join(missed)
     return v, why
 
 
-def _red_gate(pfile, argv, mode, repo, clone, store, tmp, head, t_end):
+def _red_gate(pfile, parts, mode, repo, clone, store, tmp, head, t_end):
     cwd = _gate_cwd(pfile, repo, clone)
     env = dict(os.environ, MAILBOX_DIR=store, CHOUETTE_EVIDENCE=os.path.join(tmp, "ev.jsonl"))
     # ⚠Every rc-judged mode (rc, fast, full): a gate that already fails on the clean clone (wrong command, broken test,
     # unrelated red test) proves nothing. checks-* modes are judged by the expected finding, not by rc.
     if mode not in PE.CHECKS_FILES:
-        rc, late = _run(argv, cwd, env, t_end - _now())
+        rc, late = _run_all(parts, cwd, env, t_end)
         if late:
             return "skip", "gate timeout"
         if rc != 0:
@@ -427,13 +451,13 @@ def _red_gate(pfile, argv, mode, repo, clone, store, tmp, head, t_end):
     if expect is None:
         return "skip", why
     if mode in PE.CHECKS_FILES:
-        prod = _producer(argv, cwd, clone, mode)
+        prod = _producer(parts[0], cwd, clone, mode)
         if prod is None:
             return "skip", "no arch_checks.py in the gate"
         _rc, late = _run(prod, cwd, env, t_end - _now())
         if late:
             return "skip", "producer timeout"
-    rc, late = _run(argv, cwd, env, t_end - _now())
+    rc, late = _run_all(parts, cwd, env, t_end)
     if late:
         return "skip", "gate timeout"
     if mode in PE.CHECKS_FILES:   # the producer keys its file by the clone's HEAD, which inject() moved

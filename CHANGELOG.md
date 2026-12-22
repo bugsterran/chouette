@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Security fix requests: a run whose review stage was only closed because the session went idle (no review agent came back) no longer counts as a reviewed fix, so it no longer lifts the edit/commit gate.
 - Security fix requests: a subagent no longer passes the edit/commit gate on an older security-fix run of its session that has not moved since the request was sent; a long stage started after the request still passes.
 - Pipelines: re-running one stage in the background and skipping the rest now ends the run once its agents and judge passes have reported, so the result is recorded and a fixed finding no longer stays marked as recurring.
+- Pipelines: a red check now works on a gate made of commands joined by `&&`; it used to be skipped every time, so «red check needed» never went away.
 
 ## [0.28.0] - 2026-12-21
 

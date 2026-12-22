@@ -48,6 +48,24 @@ class CleanFirst(Base):
     def test_clean_pass_broken_pass_is_fail(self):
         self.assertEqual(self.red("/usr/bin/true"), (1, "redcheck: fail — gate passed on a broken repo"))
 
+    def test_and_gate_second_command_catches(self):
+        self.assertEqual(self.red("/usr/bin/true && /usr/bin/python3 check.py", SYNTAX), (0, "redcheck: pass — gate rc 1 on a broken repo"))
+
+    def test_and_gate_first_command_catches(self):   # the repo's own `check.sh --fast && trap_check.py` shape
+        self.assertEqual(self.red("/usr/bin/python3 check.py && /usr/bin/true", SYNTAX), (0, "redcheck: pass — gate rc 1 on a broken repo"))
+
+    def test_and_gate_that_catches_nothing_is_fail(self):
+        self.assertEqual(self.red("/usr/bin/true && /usr/bin/true"), (1, "redcheck: fail — gate passed on a broken repo"))
+
+    def test_and_gate_failing_on_clean_is_skip(self):
+        self.assertEqual(self.red("/usr/bin/true && /usr/bin/false"), (2, "redcheck: skip — gate fails on a clean clone"))
+
+    def test_other_shell_syntax_is_still_refused(self):
+        for g in ("/usr/bin/true || /usr/bin/true", "/usr/bin/true && /usr/bin/true | /bin/cat", "/usr/bin/true &&",
+                  "cd src && /usr/bin/true", "/usr/bin/true ; /usr/bin/true"):
+            with self.subTest(gate=g):
+                self.assertEqual(self.red(g), (2, "redcheck: skip — gate is not plain commands joined by &&"))
+
 
 class ChecklistCount(unittest.TestCase):
     def count(self, verdicts):
