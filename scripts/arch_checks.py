@@ -393,7 +393,7 @@ def run(repo, only=None, offline=False, dev=False, images=False, no_tests=False)
         _rmtree(src)
         if code:
             _rmtree(code)
-    j = AC.build(repo, head, bool((before or "").strip()), changed, round(time.time(), 3), tools, items, tx)
+    j = AC.build(repo, head, None if before is None else bool(before.strip()), changed, round(time.time(), 3), tools, items, tx)
     d = AV.store_dir(repo, head)
     os.makedirs(d, exist_ok=True)
     _atomic_write(os.path.join(d, SC.SEC_FILE), (json.dumps(j, ensure_ascii=False) + "\n").encode("utf-8"),
@@ -498,7 +498,7 @@ def _record(rc, repo, commit):
                                                           int(t.get("ms") or 0) // 1000))
             # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- list argv, no shell; env only names the evidence file
             subprocess.run([_EV_PY, _EV_REC, ev, "checks-security", str(rc), root, commit or "",
-                            "1" if j.get("dirty") is True else "0", tsv], stdin=subprocess.DEVNULL,
+                            {True: "1", False: "0"}.get(j.get("dirty"), ""), tsv], stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
         finally:
             os.remove(tsv)

@@ -129,7 +129,8 @@ def render(j, view, prev_items, cur_items, deps):
     at = j.get("at") or 0
     out = ["# Security report", "",
            "- Repo: `%s`" % _cell(j.get("repo") or "?", 400),
-           "- Commit: `%s`%s" % (_cell(str(j.get("commit") or "?")[:12]), " (uncommitted changes)" if j.get("dirty") else ""),
+           "- Commit: `%s`%s" % (_cell(str(j.get("commit") or "?")[:12]), " (uncommitted changes)" if j.get("dirty") else
+                              " (uncommitted changes not checked)" if j.get("dirty", False) is None else ""),
            "- Run: %s (local time)" % time.strftime("%Y-%m-%d %H:%M", time.localtime(at))]
     tx = j.get("tests_excluded")
     if isinstance(tx, dict) and isinstance(tx.get("n"), int) and not isinstance(tx.get("n"), bool):

@@ -158,6 +158,13 @@ class RunnerTest(Tmp):
         j = AV.read_json(self.fp())
         self.assertEqual((j["dirty"], j["src_changed"]), (True, False))
 
+    def test_status_failure_is_unknown_not_clean(self):
+        self.por = [None]   # git status failed or timed out
+        self.cli.run(self.repo)
+        j = AV.read_json(self.fp())
+        self.assertIsNone(j["dirty"])
+        self.assertEqual(AC.checks_errors(j, self.repo, C1, SC.SEC_IDS), [])
+
     def test_usage(self):
         self.assertEqual(self.main()[0], 2)
         self.assertEqual(self.main("--verify", "--last", "--category", "security")[0], 1)   # nothing written yet
@@ -296,6 +303,11 @@ class LoadTest(Tmp):
         self.assertIsNone(AC.load_checks(self.repo, self.mdir, self.m, C1))
         self.put(C1, {}, [], name="checks.json")        # a leftover lint result is never read
         self.assertIsNone(AC.load_checks(self.repo, self.mdir, self.m, C1))
+
+    def test_view_keeps_unknown_dirty(self):
+        for want in (True, False, None):
+            self.put(C1, {}, [], dirty=want)
+            self.assertIs(AC.load_checks(self.repo, self.mdir, self.m, C1)["security"]["dirty"], want)
 
     def test_aggregate_and_sanitise(self):   # a v1 file: error/warning are read as high/medium
         with open(os.path.join(self.mdir, "plan.json"), "w", encoding="utf-8") as f:

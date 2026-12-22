@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **A failed `git status` was recorded as a clean work folder** (`scripts/arch_checks.py` `run` · `_record`, `chouette/arch_checks.py` `build` · `_load_one`).
+  - Cause: `_git` returns None on an error or a 30 s timeout, and `bool((before or "").strip())` made that `dirty: false` in the checks file and the evidence row.
+  - ⇒ `dirty` is true / false / null on every step: checks file, page payload, evidence argument (empty = null) and the report («uncommitted changes not checked»).
+  - ⚠Never fold None into False, and never test `dirty` by truthiness where false means «checked, clean». Tests: `test_status_failure_is_unknown_not_clean`, `test_verify_records_evidence`, `test_view_keeps_unknown_dirty`, `test_dirty_three_ways`.
+
 - **A broken `settings.json` would read as «hook not connected»** (`chouette/approve.py` `hook_status`, `_settings`).
   - Cause: treating every read or parse failure (and a file holding `null`) as «no hook» tells the person to paste an entry that may already be there.
   - ⇒ only an absent file or a parsed one without the hook is `missing`; every other failure is `unknown` (`tests/test_approve_hook.py` `test_R4_broken_is_unknown`).

@@ -136,7 +136,8 @@ def _summary_of(tools, items):
 
 def build(repo, commit, dirty, src_changed, at, tools, items, tests_excluded=None):
     """checks.json v2 dict. tools = [{id, rules, status, why?, ms, files, target?, fixable?, waiting?}] (n added here);
-    items most severe first, capped. tests_excluded = {n, patterns} of a `--no-tests` run, else the key is absent."""
+    items most severe first, capped. tests_excluded = {n, patterns} of a `--no-tests` run, else the key is absent.
+    ⚠dirty None = git status gave no answer, never «clean»."""
     files, n = {}, {}
     for x in items:
         files.setdefault(x["file"], zero())[x["sev"]] += 1
@@ -168,7 +169,7 @@ def build(repo, commit, dirty, src_changed, at, tools, items, tests_excluded=Non
         h = clean_help((x.get("help") or {}).get("desc"), (x.get("help") or {}).get("url"))
         if h:
             rules.setdefault(x["tool"] + ":" + x["rule"], h)
-    return {"v": 2, "repo": repo, "commit": commit, "dirty": bool(dirty), "src_changed": bool(src_changed), "at": at,
+    return {"v": 2, "repo": repo, "commit": commit, "dirty": None if dirty is None else bool(dirty), "src_changed": bool(src_changed), "at": at,
             "tools": out_t, "files": dict(sorted(files.items())[:FILES_MAX]),
             "items": [dict({"tool": x["tool"], "file": x["file"], "line": x["line"], "rule": x["rule"], "sev": x["sev"]},
                            **({"pkg": x["pkg"]} if x.get("pkg") else {}), **({"cve": x["cve"]} if x.get("cve") else {}),
@@ -478,7 +479,7 @@ def _load_one(root, map_dir, m, head, name, ids):
             break
     at = j.get("at")
     out = {"commit": c, "at": at if isinstance(at, (int, float)) and not isinstance(at, bool) else None,
-           "stale": bool(head) and head != c, "dirty": j.get("dirty") is True, "src_changed": j.get("src_changed") is True,
+           "stale": bool(head) and head != c, "dirty": None if j.get("dirty", False) is None else j.get("dirty") is True, "src_changed": j.get("src_changed") is True,
            "tools": tools, "mods": mods, "other": other, "top": top, "rules": rules}
     tx = _tests_excluded(j.get("tests_excluded"))
     if tx:   # ⚠absent = tests were scanned (or an older file): no badge, never «0 files»

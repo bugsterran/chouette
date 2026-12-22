@@ -57,6 +57,12 @@ class Render(unittest.TestCase):
         for leak in (SECRET, DESC, MSG):
             self.assertNotIn(leak, md)
 
+    def test_dirty_three_ways(self):
+        head = lambda d: SR.render(dict(_j([], []), dirty=d), VIEW, [], [], None).split("- Run:")[0]
+        self.assertIn("(uncommitted changes)", head(True))
+        self.assertNotIn("uncommitted", head(False))
+        self.assertIn("(uncommitted changes not checked)", head(None))
+
     def test_no_tool_and_na(self):
         md = SR.render(_j(T_ALL[1:], []), {}, None, None, None)
         self.assertIn("No tool ran — this is not a clean result.", md)

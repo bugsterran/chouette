@@ -342,6 +342,15 @@ class Runner(Tmp):
         self.assertEqual(json.dumps(rows[0]).count("gitleaks"), 1)
         self.assertNotIn(SECRET, json.dumps(rows))
         self.assertEqual([os.path.exists(m[1]) for m in made], [False, False])   # steps.tsv removed both times
+        fp = os.path.join(AV.store_dir(self.repo, C1), SC.SEC_FILE)
+        for want in (True, False, None):   # None = git status gave no answer: recorded as null, not clean
+            j = dict(AV.read_json(fp), dirty=want)
+            with open(fp, "w", encoding="utf-8") as f:
+                json.dump(j, f)
+            with mock.patch.dict(os.environ, {"CHOUETTE_EVIDENCE": ev}):
+                self.main("--verify", "--last", "--category", "security")
+            with open(ev, encoding="utf-8") as f:
+                self.assertIs(json.loads(f.readlines()[-1])["dirty"], want)
 
     def test_verify_empty(self):
         self.err = "INF scanned ~0 bytes"

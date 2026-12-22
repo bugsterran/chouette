@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Harness report: verdicts were re-checked against the raw records. What no record can prove now shows as unknown («?» or «—») instead of 0 or a warning: hooks on events the CLI never reports, a last stage whose end nobody saw, pipelines without enough results.
+- Security checks: when `git status` fails or times out, the result and the report say the uncommitted changes were not checked; it used to be recorded as a clean work folder.
 - Harness report: a gate stopped in the middle is no longer recorded as a pass, and a finding counts as resolved only after a recorded gate pass.
 - Harness report: hooks without a `timeout` are checked against the CLI default, background hooks no longer read as blocking, and a hook count that may include double reports shows as «≤ n×».
 - Harness report and Connections: an MCP server that only needs a login shows as «login needed», not as failed.
