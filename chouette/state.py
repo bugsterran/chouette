@@ -14,7 +14,7 @@ from chouette.ext import ext_usage_today
 from chouette.sessions import sessions_cached, snapshot_age
 from chouette.perm_marks import perm_rows
 from chouette.sessions_health import health, selfcheck
-from chouette.git_wt import repo_mains, wt_orders
+from chouette.git_wt import repo_heads, repo_mains, wt_orders
 from chouette.quota import quota
 from chouette.quota_roots import quota_accounts, same_labels as quota_same_labels
 from chouette.claude_roots import accounts as claude_accounts
@@ -331,6 +331,7 @@ def _state_poll(since=0, ncards=50, acks_v=""):
         "sessions": _sessions,
         "projGone": _piece("projGone", proj_gone, [], _sessions),   # session folders gone from disk — dropped from project chips
         "repoMain": _piece("repoMain", repo_mains, {}, _sessions),   # {row repo: main realpath} for worktrees only — Overview groups them
+        "repoHead": _piece("repoHead", repo_heads, {}, _sessions),   # {written repo: branch or sha7}, read per build — Overview «Repos» chips
         "cards": _cards,
         "attention": _attn,       # who needs me now (metadata only)
         "review": _piece("review", review, None, _sessions),   # finished sessions' unreviewed uncommitted files (metadata only)

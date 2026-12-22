@@ -1,6 +1,8 @@
 """Work-unit layer over worktrees (Branches tab): quota/token share, health, card order. Metadata only.
 Split out of chouette/git.py; git imports the names it uses from here."""
 import os
+import re
+import stat
 import subprocess
 import threading
 import time
@@ -64,6 +66,55 @@ def main_of(p, tick=None):
             return None
         _RM.put(p, m, stamp=tick)
     return m
+
+
+HEAD_MAX = 1024             # a HEAD file is one short line; anything longer is not one
+_SHA_RE = re.compile(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?")
+
+
+def _head_ref(root):
+    """Current branch (or a 7-char commit id when detached) from the checkout's HEAD file; "" = unknown.
+    ⚠HEAD is untrusted text: a regular file only (a FIFO would hang the poll), size-capped, and only a branch name or sha leaves."""
+    try:
+        g = os.path.join(root, ".git")
+        if os.path.isfile(g):             # linked worktree or submodule: `gitdir: <path>`, relative to the checkout
+            with open(g, "rb") as f:
+                s = f.read(4096).decode("utf-8").strip()
+            if not s.startswith("gitdir:"):
+                return ""
+            g = os.path.join(root, s[7:].strip())
+        p = os.path.join(g, "HEAD")
+        if not stat.S_ISREG(os.lstat(p).st_mode):
+            return ""
+        with open(p, "rb") as f:
+            b = f.read(HEAD_MAX + 1)
+        s = b.decode("utf-8").strip() if len(b) <= HEAD_MAX else ""
+    except (OSError, ValueError):
+        return ""
+    if s.startswith("ref: refs/heads/"):
+        s = s[16:]
+        # ⚠A reftable repo keeps the placeholder `refs/heads/.invalid` here; isprintable() drops control and bidi characters
+        return s if s.isprintable() and not s.startswith(".") else ""
+    return s[:7] if _SHA_RE.fullmatch(s) else ""
+
+
+def repo_heads(rows):
+    """Poll side (state() `repoHead`): {written `crepos` root string: branch or sha7}; an unknown repo has no key.
+    ⚠Read on every build, no memo and no row field: either would keep an old branch after a switch."""
+    out, seen = {}, set()
+    for r in rows if isinstance(rows, list) else ():
+        cr = r.get("crepos") if isinstance(r, dict) else None
+        for e in cr if isinstance(cr, list) else ():
+            if not isinstance(e, (list, tuple)) or len(e) != 2 or e[1] != "w":
+                continue
+            p = e[0]
+            if not isinstance(p, str) or not os.path.isabs(p) or p in seen:
+                continue
+            seen.add(p)
+            h = _head_ref(p)
+            if h:
+                out[p] = h
+    return out
 
 
 def _wt_key(p):

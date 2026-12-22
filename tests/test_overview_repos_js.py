@@ -16,6 +16,11 @@ from tests.test_pl_now_js import PRE, run
 MAP = "var REPO_MAIN = " + js({"/w/m-wt1": "/w/m", "/w/m-wt2": "/w/m"}) + ";"
 
 
+
+def heads(m):
+    return "var REPO_HEAD = " + js(m) + ";"
+
+
 def rs(n, repos=(), wrepos=None, **kw):
     """A row whose `crepos` marks every repo written ("w"): the card lists written repos only, so these
     tests exercise grouping, naming and caps; read-only ("t") rows are covered by their own test."""
@@ -156,6 +161,73 @@ class OverviewRepos(unittest.TestCase):
                       " hasAttribute: k => k in n._a, closest: q => { const c = n.closest(q); return c && {querySelector: s => { const h = find(c, 'ovsh'); return h && {dataset: {ovsid: h._a['data-ovsid']}}; }}; }});"
                       " ovClick({target: {closest: q => wrap(el)}}); console.log(JSON.stringify(CALLS));")
             self.assertEqual(out, [["loadDiff", "/w/lib"]], plat)                 # as before the layer: that repo's diff window
+
+    def test_chip_branch(self):
+        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs", "/w/odd"])
+        c = card(cards([x], heads({"/w/lib": "feature/#653", "/w/docs": "0a1b2c3", "/w/odd": 7})), "s01")
+        self.assertEqual(labels(c), ["docs⎇ 0a1b2c3", "lib⎇ feature/#653", "odd"])   # a non-string value is unknown: nothing
+        self.assertEqual(chips(c)[1][3], "lib · feature/#653 · Wrote files here")
+        self.assertNotIn("⎇", card(cards([x]), "s01"))                      # REPO_HEAD undefined
+        self.assertNotIn("⎇", card(cards([x], heads({})), "s01"))
+        y = rs(2, cwd="/w/app", repos=["/w/app", "/w/constructor", "constructor"])
+        self.assertNotIn("⎇", card(cards([y], heads({})), "s02"))           # own keys only
+
+    def test_group_branches(self):
+        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/m-wt2", "/w/m-wt1", "/w/m"])
+        c = card(cards([x], MAP + heads({"/w/m-wt2": "feat/b", "/w/m-wt1": "feat/a"})), "s01")
+        self.assertEqual(labels(c), ["m (worktree 2)⎇ feat/b+1"])
+        cls, _, title, aria, _ = chips(c)[0]
+        self.assertEqual(title.split("\n"), ["/w/m-wt2 ⎇ feat/b", "/w/m-wt1 ⎇ feat/a", "/w/m"])   # unknown = path alone
+        self.assertEqual(aria, "m (worktree 2) · feat/b, feat/a · Wrote files here")
+        c2 = card(cards([x], MAP + heads({"/w/m-wt2": "dev", "/w/m-wt1": "dev"})), "s01")
+        self.assertEqual(labels(c2), ["m (worktree 2)⎇ dev"])
+        rr = ["/w/r%d" % i for i in range(1, 7)]
+        c3 = card(cards([rs(1, cwd="/w/app", repos=rr)], heads({"/w/r5": "dev"})), "s01")
+        self.assertIn('<span class=ovrpm title="/w/r5 ⎇ dev\n/w/r6">', c3)
+
+    def test_poll_branch_switch_keeps_order(self):
+        x = js([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs"])])
+        out = run(H2 + FAKE_DOM + DOT + "var mainView = 'ov'; FEED = El('main'); SESS = " + x + ";" + heads({"/w/lib": "aaa", "/w/docs": "zzz"})
+                  + " const all = n => (n._a && String(n._a['class'] || '').split(' ').includes('ovrp') ? [n] : []).concat(...(n.childNodes || []).map(all));"
+                  " ovPaint(); const a = all(FEED); const t = a.map(n => n.textContent); " + heads({"/w/lib": "zzz", "/w/docs": "aaa"}).replace("var ", "")
+                  + " ovPaint(); const b = all(FEED); console.log(JSON.stringify([t, b.map(n => n.textContent), a.every((n, i) => n === b[i])]));")
+        self.assertEqual(out, [["✎docs⎇ zzz", "✎lib⎇ aaa"], ["✎docs⎇ aaa", "✎lib⎇ zzz"], True])   # same nodes: focus stays
+
+    def test_poll_sets_repo_head(self):
+        line = re.search(r"(?m)^\s*(REPO_HEAD = .*)$", _src("web", "js", "95-poll.js")).group(1)
+        out = run("let REPO_HEAD = {a: 'old'}; const go = s => { " + line + "\n return REPO_HEAD; };"
+                  "console.log(JSON.stringify([{repoHead: {a: 'dev'}}, {}, {repoHead: ['x']}, {repoHead: 'x'}].map(go)));")
+        self.assertEqual(out, [{"a": "dev"}, {}, {}, {}])
+        self.assertRegex(_src("web", "js", "00-core.js"), r"(?m)^let REPO_HEAD = \{\};")
+
+    def test_long_branch_title_aria_esc(self):
+        long = "feature/" + "x" * 150 + '<"&'
+        x = rs(1, cwd="/w/app", repos=["/w/app", "/w/lib", "/w/docs"])
+        pre = PRE.replace("const T = s => s;", "const T = s => s === 'Security' ? 'XLATED' : s;")
+        r = subprocess.run(node_e(pre + H2 + heads({"/w/lib": long, "/w/docs": "Security"}) + "SESS = " + js([x]) + "; console.log(JSON.stringify(ovHtml()));"),
+                           capture_output=True, text=True, timeout=20, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        c = card(json.loads(r.stdout), "s01")
+        want = "feature/" + "x" * 150 + "&lt;&quot;&amp;"
+        docs, lib = chips(c)
+        self.assertEqual(lib[2], "/w/lib ⎇ " + want)
+        self.assertEqual(lib[3], "lib · " + want + " · Wrote files here")
+        self.assertIn("<span class=ovrpb>⎇ " + want + "</span>", lib[4])
+        self.assertNotIn(long, c)
+        self.assertNotIn("XLATED", c)                                       # branch names never go through T()
+        self.assertIn("⎇ Security", docs[4])
+
+    def test_css_branch_shrinks_first(self):
+        def rule(sel):
+            return re.search(r"(?m)^" + re.escape(sel) + r"\{([^}]*)\}", CSS).group(1)
+        shrink = {s: int(re.search(r"flex:0 (\d+) auto", rule(s)).group(1)) for s in (".ovrpn", ".ovrpb")}
+        self.assertGreaterEqual(shrink[".ovrpb"], 10000 * shrink[".ovrpn"])   # at 100 a sub-pixel loss drew the name's ellipsis
+        for s in (".ovrpn", ".ovrpb"):
+            self.assertIn("overflow:hidden;text-overflow:ellipsis", rule(s))
+        self.assertIn("min-width:3ch", rule(".ovrpb"))
+        for p in ("display:inline-flex", "min-width:4ch", "max-width:40%"):
+            self.assertIn(p, rule(".ovrp"))
+        self.assertIn("max-width:100%", rule(".ovrp:only-of-type"))
 
     def test_r4_no_ovd_repos(self):
         c = card(cards([rs(1, cwd="/w/app", repos=["/w/app", "/w/lib"], wrepos=["/w/docs"])]), "s01")

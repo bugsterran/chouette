@@ -184,14 +184,26 @@ function ovRepoGroups(x){
   const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   return gs.sort((a, b) => (a.cls === 'w' ? 0 : 1) - (b.cls === 'w' ? 0 : 1) || cmp(a.lab, b.lab) || cmp(a.key, b.key));
 }
+// Current branch (or short commit id) of a repo string via state `repoHead` (00-core REPO_HEAD); '' = unknown.
+function ovRepoHead(p){
+  const H = typeof REPO_HEAD === 'object' && REPO_HEAD ? REPO_HEAD : {};
+  return Object.prototype.hasOwnProperty.call(H, p) && typeof H[p] === 'string' ? H[p] : '';
+}
 // R2/R3 «Repos» line: one button per group (data-ovdiff -> ovClick -> 49d «Changes» layer on the card's session, that repo first), cap + «+N more».
 function ovRepoLine(gs){
   if(!gs.length) return '';
   const top = gs.slice(0, OV_REPO_MAX), rest = gs.slice(OV_REPO_MAX), why = {w: T('Wrote files here'), t: T('Touched, no writes')};
-  const chip = g => '<button type=button class="ovrp ovrp-' + g.cls + '" data-ovdiff="' + esc(g.paths[0]) + '" title="' + esc(g.paths.join('\n'))
-    + '" aria-label="' + esc(g.lab + (why[g.cls] ? ' · ' + why[g.cls] : '')) + '">' + (g.cls === 'w' ? '<span class=ovrpw aria-hidden=true>✎</span>' : '') + esc(g.lab) + '</button>';
+  const lines = g => g.paths.map(p => { const h = ovRepoHead(p); return h ? p + ' ⎇ ' + h : p; }).join('\n');
+  // ⚠The branch stays out of g.lab: chips sort by it, and a branch switch would move a focused chip.
+  const chip = g => {
+    const br = Array.from(new Set(g.paths.map(ovRepoHead).filter(Boolean)));
+    return '<button type=button class="ovrp ovrp-' + g.cls + '" data-ovdiff="' + esc(g.paths[0]) + '" title="' + esc(lines(g))
+      + '" aria-label="' + esc(g.lab + (br.length ? ' · ' + br.join(', ') : '') + (why[g.cls] ? ' · ' + why[g.cls] : '')) + '">'
+      + (g.cls === 'w' ? '<span class=ovrpw aria-hidden=true>✎</span>' : '') + '<span class=ovrpn>' + esc(g.lab) + '</span>'
+      + (br.length ? '<span class=ovrpb>' + esc('⎇ ' + br[0]) + '</span>' : '') + (br.length > 1 ? '<span class=ovrpx>+' + (br.length - 1) + '</span>' : '') + '</button>';
+  };
   return '<span class=ovrps role=group aria-label="' + esc(T('Repos')) + '"><span class=ovrpl>' + esc(T('Repos')) + '</span>' + top.map(chip).join('')
-    + (rest.length ? '<span class=ovrpm title="' + esc(rest.map(g => g.paths.join('\n')).join('\n')) + '">' + esc(TV({msg: '+{n} more', vars: {n: rest.length}})) + '</span>' : '') + '</span>';
+    + (rest.length ? '<span class=ovrpm title="' + esc(rest.map(lines).join('\n')) + '">' + esc(TV({msg: '+{n} more', vars: {n: rest.length}})) + '</span>' : '') + '</span>';
 }
 // R9 details: wrapping chips for row fields the Sessions list already formats, one stable class each (ovd-<field>) so a field drops in one line.
 // ⚠Unknown/empty is omitted, never «0» or «—». Rule 1: counts, labels and ids only; To-do items are the stored one-line request labels.

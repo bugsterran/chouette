@@ -17,7 +17,7 @@ Each card control does one thing:
 | «Changes» (next to the branch) | The «Changes» layer on that session |
 | «Terminal» | Brings the session's terminal tab forward |
 | A subagent row | That subagent's work log |
-| A «Repos» chip | The «Changes» layer on that session, that repo's files first |
+| A «Repos» chip (repo name ⎇ its current branch, or a short commit id when no branch is checked out; `+N` = more branches among its worktrees, listed in the tooltip) | The «Changes» layer on that session, that repo's files first |
 The open tab is in the address (`/#overview`, `/#pipelines`, `/#structure`, `/#timeline`, `/#chat`, …): a link opens that tab, and each window keeps its own tab; a new window without one opens the last chosen tab. Chrome «Install app» (address bar) runs the viewer in its own window.
 
 Layout: a sidebar on the left (logo, «Attention» list, views, «Alerts» and settings). It is an icon strip by default; the toggle or Cmd/Ctrl+B widens it (remembered). From 1200px it pushes the page, below that it slides over it.

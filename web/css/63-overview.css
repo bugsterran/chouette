@@ -123,13 +123,17 @@ html[data-ui=next][data-ui] .ovw .ovc-need .tmgo:hover{background:var(--nx-err,#
 /* «Repos» line (49 ovRepoLine): one 17px line like .ovpath; chips shrink with an ellipsis, never wrap. Outline only, no fill or #fff (light twins) */
 .ovrps{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:5px;min-width:0;max-width:100%;font-size:11px;line-height:17px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap}
 .ovrpl,.ovrpm{flex:none}
-.ovrp{flex:0 1 auto;min-width:4ch;max-width:40%;padding:0 5px;font:inherit;font-size:10.5px;line-height:15px;color:var(--nx-t2,#a8b3c4);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovrp{display:inline-flex;align-items:baseline;gap:3px;flex:0 1 auto;min-width:4ch;max-width:40%;padding:0 5px;font:inherit;font-size:10.5px;line-height:15px;color:var(--nx-t2,#a8b3c4);background:none;border:1px solid var(--nx-rule,#2b3545);border-radius:3px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovrp-w{color:var(--nx-t1,#cdcedc);font-weight:600;border-color:var(--nx-info,#5899f3)}
 .ovrp-t{color:var(--nx-t3,#8b95a5);border-style:dashed}
 .ovrp-u{color:var(--nx-t2,#a8b3c4)}
 .ovrp:hover{background:var(--nx-hover,#1b1e23)}
 .ovrp:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
-.ovrpw{margin-right:3px}
+.ovrp:only-of-type{max-width:100%}
+/* The branch gives way first, then the name; ✎ and +N never. ⚠At shrink 100 the name still lost a sub-pixel, enough to draw its ellipsis */
+.ovrpw,.ovrpx{flex:none}
+.ovrpn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ovrpb{flex:0 99999 auto;min-width:3ch;overflow:hidden;text-overflow:ellipsis;font-weight:400;color:var(--nx-t2,#a8b3c4)}
 .ovrn{flex:none;font-size:11px;font-weight:600;color:var(--nx-info,#5899f3)}
 .ovs2{display:block;flex:none;min-width:0;max-width:100%;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovs2 .sst .sst-md{font-size:11px;color:var(--nx-t2,#a8b3c4)}

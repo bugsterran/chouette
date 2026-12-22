@@ -429,6 +429,15 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (ov && ov.h.some(v => v < 152 || v > 320)) issues.push('overview card height outside 152-320: ' + ov.h[0]);
       if (ov && ov.path > 18) issues.push('overview path line wraps: ' + ov.path + 'px');
       if (ov && ov.s1 > 24) issues.push('overview header line wraps: ' + ov.s1 + 'px');
+      // «Repos» line (49 ovRepoLine): one line, nothing past its box, every branch visible, no name cut while its branch has room; again with a 120-character branch, then put back.
+      const RP = `[...document.querySelectorAll('.ovw .ovrps')].map(l => ({ h: l.offsetHeight, over: l.scrollWidth > l.clientWidth + 1, br: [...l.querySelectorAll('.ovrpb')].map(b => b.getBoundingClientRect().width),
+        cut: [...l.querySelectorAll('.ovrpn')].filter(n => { const r = document.createRange(), b = n.nextElementSibling; r.selectNodeContents(n); return b && b.getBoundingClientRect().width > 40 && r.getBoundingClientRect().width > n.getBoundingClientRect().width + 0.02; }).length }))`;
+      const rp = await ev(`(() => { const a = ${RP}, was = REPO_HEAD; let b; REPO_HEAD = Object.fromEntries(Object.keys(was).map(k => [k, 'feature/' + 'x'.repeat(112)]));
+        try { ovPaint(); b = ${RP}; } finally { REPO_HEAD = was; ovPaint(); } return { a, b }; })()`);
+      for (const [n, ls] of [['demo', rp.a], ['long branch', rp.b]]) {
+        if (!ls.length || !ls.some(l => l.br.length)) issues.push('overview «Repos» line (' + n + '): no branch shown on the demo');
+        for (const l of ls) if (l.h > 18 || l.over || l.cut || l.br.some(w => !(w > 0))) issues.push('overview «Repos» line (' + n + ') at ' + width + ': ' + JSON.stringify(l));
+      }
       // R2: the working ring is the same width on all four sides (a ring, never a side stripe).
       for (const w of (ov && ov.act) || []) if (new Set(w).size > 1) { issues.push('overview working card border sides differ: ' + w.join('/')); break; }
       // «Changes» layer (49d): closed until clicked; the card grid is the one without it (sessions run up to the side column `.ovside`

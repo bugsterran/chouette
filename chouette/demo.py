@@ -371,7 +371,8 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                 "mon": [], "wf": self.wf_runs(s["k"]),
                 "runmin": {"sub": len(sub), "bg": 0} if sub else {}, "kind": "system", "ageSec": age, "cmp": None, "humanAt": 0, "tailAt": 0,
                 "bytes": s["ctx"] * 40, "repos": [s["cwd"]], "wrepos": [s["cwd"]],   # like git toplevel: a worktree session's repo is its worktree
-                "crepos": [[s["cwd"], "w"]],   # own repo only: the Overview card lists no «Repos» line
+                # only `web` wrote other repos: its Overview card is the one with a «Repos» line
+                "crepos": [[p, "w"] for p in [s["cwd"]] + ([self.by[k]["cwd"] for k in ("bill", "search")] if s["k"] == "web" else [])],
                 "wt": {"root": s["cwd"], "main": "" if s["cwd"] == REPOS[s["repo"]][0] else REPOS[s["repo"]][0],
                        "name": s["cwd"].rsplit("/", 1)[-1]},
                 "mbox": s["mbox"], "mboxSrc": "identity", "cost": s["cost"], "ctx": s["ctx"],
@@ -426,6 +427,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                          "invoice": {"role": "Invoice export", "updated": (a - 3 * H) * 10 ** 9},
                          "docs": {"role": "Docs writer", "updated": (a - 3 * H) * 10 ** 9},
                          "search": {"role": "Docs search", "updated": (a - H) * 10 ** 9}},
+            "repoHead": {s["cwd"]: s["branch"] for s in self.sess},
             "sessions": sessions, "cards": self.cards()[:ncards], "attention": self.attention(sessions),
             "review": self.review(sessions),
             "build": self.build,

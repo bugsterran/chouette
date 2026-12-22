@@ -18,7 +18,7 @@ DENY = ("mailbox-mcp", "/Users/") + tuple(
     if w.strip() and not w.startswith("#"))
 
 STATE_KEYS = {"presence", "acks", "acksSince", "messages", "cursors", "rooms", "profiles", "sessions", "cards",
-              "attention", "build", "usage", "quota", "quotaWho", "saver", "saverView", "saverSwitch",
+              "attention", "repoHead", "build", "usage", "quota", "quotaWho", "saver", "saverView", "saverSwitch",
               "health", "cardsRead", "cardsReadIds", "extUsage", "mine", "cfg", "review", "accts", "todo",
               "visitDemo",   # demo-only last-visit anchor for the «Since your last visit» strip (R5)
               "features"}    # running feature map, as live state; the demo turns «Approvals» on (demo_data.DEMO_FEATS)

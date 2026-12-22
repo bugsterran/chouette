@@ -396,6 +396,7 @@ let ARCHRUN = {}, SECRUN = {}, CHOUETTE_DIR = '';   // state `archRun` (84j, 48h
 let PLREQ = {};   // state `plReq`: pipeline request records per repo (84l2 archReqRows)
 let PROJ_GONE = new Set();   // state `projGone`: session folders deleted from disk (80 strProjList skips them)
 let REPO_MAIN = {};   // state `repoMain`: linked-worktree repo string (as in a row's `repos`) -> its main checkout realpath (49 ovRepoGroups)
+let REPO_HEAD = {};   // state `repoHead`: written repo string (row `crepos`) -> branch or short commit id (49 ovRepoLine)
 // ⚠Empty `SESS` before the first /api/state is "not loaded", not "none" — views must show loading until this flips.
 let STATE_IN = false;
 let ACKSINCE=0;                      // acks for posts older than this are not sent by the server (receipt wording differs)

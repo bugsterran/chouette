@@ -502,6 +502,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ Look up by the raw row string, compare by `ovRepoNorm` (40bb rule); the own repo's whole group (cwd-prefix repos + `wt.main || wt.root` only when cwd is inside `wt.root`) is excluded, so a worktree session never lists its main checkout. ⚠A non-git cwd gets `wt` from `repos[0]` (gitinfo `repos_wt`): excluding by `wt` alone hid the repo it worked in.
 - ⚠Never treat an unknown kind as «touched only» (chips stay `ovrp-u`), and never resort the chips by anything that changes per poll (a focused chip would retarget).
 
+## Overview «Repos» chip branch = the HEAD file, read on every state build (git_wt `repo_heads` · 49 `ovRepoLine`)
+- Cause: a branch kept on the session row, in the 60 s `_RM` memo or in `git_branch` (20 s, one fork per repo, "" when detached) stays old after a switch.
+- ⇒ State `repoHead` {written `crepos` root: branch or sha7}: `.git` dir or `gitdir:` file → `HEAD`, no fork, no memo (★23 µs per repo, 2026-12-22); an unknown repo has no key and its chip shows no branch.
+- ⚠Never a row field: rows come from the sessions snapshot. ⚠Keep the branch out of `g.lab`: chips sort by it.
+- ⚠HEAD is untrusted: regular file only, ≤1024 bytes, printable branch name or hex id, nothing else leaves the server.
+- ⚠A reftable repo holds only the placeholder `refs/heads/.invalid` there, so it shows no branch.
+
 ## A tree row's file was lost before the «Changes» list arrived (49d `ovcpCur` · `OVCP.pick`)
 - Cause: `ovcpCur` reset `OVCP.pick` whenever the picked file was not in `OVCP.d`, and `OVCP.d` is still null right after a tree «View diff» click, so the layer fell back to the auto-pick.
 - ⇒ `ovcpCur` leaves `OVCP.pick` alone while `OVCP.d` is null; it only drops a pick that the arrived list does not hold (`scripts/screen_check.mjs` checks `.ovcpi.on[data-ovcpp]` = the clicked row).

@@ -60,5 +60,17 @@ class DemoNowLine(unittest.TestCase):
         self.assertEqual(dump(), dump())
 
 
+class DemoRepoHead(unittest.TestCase):
+    def test_repo_head_demo(self):
+        s = demo.World(anchor=A, page_build="b", now=A).state()
+        roots = {p for r in s["sessions"] for p, k in r.get("crepos") or [] if k == "w"}
+        self.assertTrue(roots)
+        for p in roots:
+            self.assertTrue(s["repoHead"].get(p), p)
+        own = {r["cwd"]: r["branch"] for r in s["sessions"] if r.get("crepos")}
+        self.assertEqual({p: s["repoHead"][p] for p in own}, own)      # a chip never contradicts that repo's own card
+        self.assertGreater(max(len(r.get("crepos") or []) for r in s["sessions"]), 2)   # the web card has a «Repos» line
+
+
 if __name__ == "__main__":
     unittest.main()
