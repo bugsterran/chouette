@@ -187,7 +187,7 @@ def _builtin(P):
 
 def _bi_owner():
     """{name: owning dir} of Chouette `"builtin": true` pipelines (run on a target repo), CODE_DIR first.
-    ⚠DATA_DIR too, like hooks/pl_flow.py _code_dirs: CODE_DIR has no .claude/pipelines on a pipx install."""
+    ⚠DATA_DIR too, like hooks/plf_ledger.py _code_dirs: CODE_DIR has no .claude/pipelines on a pipx install."""
     out = {}
     for d in (CODE_DIR, DATA_DIR):
         for n in _names(d):

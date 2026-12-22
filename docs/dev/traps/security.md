@@ -4,13 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
-- **A subagent passed the security-fix gate on an abandoned older run** (`hooks/pl_flow.py` `_fix_gate`).
+- **A subagent passed the security-fix gate on an abandoned older run** (`hooks/plf_strict.py` `_fix_gate`).
   - Cause: the subagent branch skipped `IDLE_S` so a long stage is never cut off, but it also skipped any link to the request: an un-ended security-fix run from before the request licensed every subagent of that session.
   - ⇒ a subagent passes only when the run's `t1` (set on every tagged stage entry/dispatch) is at or after the request's `at` − `FIX_RUN_SLACK_S`; main keeps `IDLE_S` (`test_r3_subagent_long_stage_after_request_passes`).
   - ⚠Keep `FIX_RUN_SLACK_S` equal to `chouette/pl_reqs.py` `RUN_SLACK_S`; never restore the bare `sub or` exemption.
 
 - **An idle close read as a passed review lifted the security-fix gate** (`chouette/pl_reqs.py` `_review_done`, `chouette/pl_runs.py` `_close_stale`).
-  - Cause: `_close_stale` marks the current stage «done» whenever the session is not busy (and every archived run as idle); `_review_done` trusted that «done», so a review opened by a tagged Bash only or a killed review agent stamped `closed` and `hooks/pl_flow.py` `_fix_req` let edits and commits through.
+  - Cause: `_close_stale` marks the current stage «done» whenever the session is not busy (and every archived run as idle); `_review_done` trusted that «done», so a review opened by a tagged Bash only or a killed review agent stamped `closed` and `hooks/plf_strict.py` `_fix_req` let edits and commits through.
   - ⇒ `_close_stale` sets `guess` on every «done» it infers; `_review_done` accepts a `guess` stage only with a finished non-main agent in its `ag` (`tests/test_pl_reqs.py` `test_idle_close_*`, `tests/test_pl_runs.py` `test_hook_done_not_marked_guess`).
   - ⚠Never read a view-side «done» as gate evidence without `guess` checked; the display keeps «done» (Harness and run views share it).
 

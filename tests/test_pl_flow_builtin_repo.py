@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._plflow import own
 from tests import test_pl_flow as F
 from tests import test_pl_runs as TPR
 
@@ -46,7 +47,7 @@ class BuiltinRepo(unittest.TestCase):
                      ("PROJ_STORE", os.path.join(self.tmp, "none.json")), ("_spawn", self.spawned.append),
                      ("SCORE_SCRIPT", "/x/scripts/pl_eval.py"), ("REPORT_SCRIPT", "/x/scripts/pl_report.py"),
                      ("_head", lambda p: self.heads.append(p) or "")):
-            p = mock.patch.object(H, k, v)
+            p = mock.patch.object(own(H, k), k, v)
             p.start()
             self.addCleanup(p.stop)
 
@@ -110,7 +111,7 @@ class BuiltinRepo(unittest.TestCase):
 
     def test_stale_or_stopped_plreq_ignored(self):
         os.makedirs(os.path.join(self.tmp, "elsewhere"))
-        for kw in ({"at": -H.FIX_REQ_S}, {"stop": {"mid": "m2", "at": 1.0}}, {"sid": "sess-other"}, {"pipeline": "x"}):
+        for kw in ({"at": -own(H, "FIX_REQ_S").FIX_REQ_S}, {"stop": {"mid": "m2", "at": 1.0}}, {"sid": "sess-other"}, {"pipeline": "x"}):
             self.t += 100000   # every round opens a fresh run
             at = self.t - 10 + kw.pop("at", 0)
             self._req(os.path.join(self.tmp, "elsewhere"), at=at, **kw)

@@ -20,7 +20,7 @@ MARK_DIR = os.path.join(DATA_DIR, "plmark")
 CONFIG_PATH = None   # None = same rule as pipelines_brief.py; patched in tests
 NAME = re.compile(r"[a-z0-9-]{1,40}")
 TAG = re.compile(r"\[pl:([a-z0-9-]{1,40})/([^\]\n]{1,40})\]")
-# ⚠Same pattern as pl_flow.JUDGE_TAG (tests pin it): pl_flow treats a misshapen judge tag as untagged and leaves
+# ⚠Same pattern as plf_base.JUDGE_TAG (tests pin it): pl_flow treats a misshapen judge tag as untagged and leaves
 #   the Agent/Task deny to this hook, so a prefix check here let it through both.
 JUDGE_TAG = re.compile(r"\[pl-judge:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(a|b)\]")
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
@@ -34,7 +34,7 @@ CAMEL = {"preToolUse": "PreToolUse", "postToolUse": "PostToolUse", "postToolUseF
 SHELL = ("run_shell_command", "shell", "exec_command", "local_shell", "Bash", "Shell", "bash")   # Bash only off cc; Shell = Cursor; bash = Copilot
 # ⚠Anchored at the command start: `grep "[pl:"` or a marker inside a script must never count.
 MARK = re.compile(r"""^\s*(?:echo\s+|#\s*|:\s+)?["']?\[pl(-end)?:(?:(-)|([a-z0-9-]{1,40})/([^\]\n|]{1,40})(\|fail)?)\]""")
-# --- later-line marker: identical block in pl_mark.py · pl_flow.py (tests compare) ---
+# --- later-line marker: identical block in pl_mark.py · plf_base.py (tests compare) ---
 # A later segment (after a top-level `;` `&&` `||` or newline) counts only as `echo`/`printf` of a marker: a bare, `#`
 # or piped marker may be doc text or a grep argument; heredoc bodies are skipped.
 LATER = re.compile(r"""^[ \t]*(?:echo|printf)[ \t]+(?=["']?\[pl)""")
@@ -103,7 +103,7 @@ def _segs(ln, q=""):
 # --- end later-line marker ---
 
 
-# --- session pipeline dirs: identical block in pl_mark.py · pl_flow.py · pipelines_brief.py (tests compare) ---
+# --- session pipeline dirs: identical block in pl_mark.py · plf_base.py · pipelines_brief.py (tests compare) ---
 # ⚠A session often works in another project than its cwd (`cd ~/other`); reading only <cwd>/.claude/pipelines left it
 #   with no brief, nudge or hand-off. Only places the session moved to count (Bash `cd` targets, transcript `cwd`):
 #   paths merely read or written gave false matches (a session reading another repo's files got its pipelines).
@@ -237,7 +237,7 @@ def _flow():
             m = importlib.util.module_from_spec(sp)
             sp.loader.exec_module(m)
             _FLOW = m
-        _FLOW.HOME_DIR, _FLOW.DATA_DIR = HOME_DIR, DATA_DIR
+        _FLOW.plf_base.HOME_DIR, _FLOW.plf_base.DATA_DIR = HOME_DIR, DATA_DIR   # ⚠the owner module, not the entry
         return _FLOW
     except Exception:
         return None
@@ -272,7 +272,7 @@ def nudge(ev, sid, desc):
     where = "This project has" if all(d == cwd for _, d in found) else "This session's projects have"
     # ⚠pipelines pl_flow resolves outside the session's dirs: a session in another repo tagged a relayed run [pl:-]
     fl = _flow()
-    ext = [x for x in (fl.known_pipelines(ev, {d for _, d in found}) if fl else []) if not _apply_off(x[1])]
+    ext = [x for x in (fl.plf_store.known_pipelines(ev, {d for _, d in found}) if fl else []) if not _apply_off(x[1])]
     more = ""
     if ext:
         en = ["%s (%s)" % (n, os.path.basename(d)) for n, d in ext]

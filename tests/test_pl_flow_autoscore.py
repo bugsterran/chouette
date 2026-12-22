@@ -5,6 +5,7 @@ import os
 import unittest
 from unittest import mock
 
+from tests._plflow import own
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 
 H = F.H
@@ -16,7 +17,7 @@ class AutoScore(_Base):
         super().setUp()
         self.spawned = []
         for k, v in (("_spawn", self.spawned.append), ("SCORE_SCRIPT", "/x/scripts/pl_eval.py")):
-            p = mock.patch.object(H, k, v)
+            p = mock.patch.object(own(H, k), k, v)
             p.start()
             self.addCleanup(p.stop)
 
@@ -59,7 +60,7 @@ class AutoScore(_Base):
 
     def test_close_spawns_report_in_git_repo(self):
         os.makedirs(os.path.join(self.proj, ".git"))
-        with mock.patch.object(H, "REPORT_SCRIPT", "/x/scripts/pl_report.py"):
+        with mock.patch.object(own(H, "REPORT_SCRIPT"), "REPORT_SCRIPT", "/x/scripts/pl_report.py"):
             self.close_by_commit()
         pf = os.path.join(self.proj, ".claude", "pipelines", "chouette-change.json")
         self.assertEqual([a[1:] for a in self.spawned],   # no seeds: only the report, every closed run
@@ -67,7 +68,7 @@ class AutoScore(_Base):
 
     def test_spawn_error_fails_open(self):
         self.seeds()
-        with mock.patch.object(H, "_spawn", side_effect=OSError("boom")):
+        with mock.patch.object(own(H, "_spawn"), "_spawn", side_effect=OSError("boom")):
             self.close_by_commit()
         self.assertEqual(self.run_()["end"], 1005.0)
 

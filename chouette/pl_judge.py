@@ -10,9 +10,9 @@ import time
 
 from chouette import pl_outcome
 
-JD_WHY = ("missing", "malformed", "running", "rubric")   # = hooks/pl_flow.py JD_WHY: a pass value that is not y/n
+JD_WHY = ("missing", "malformed", "running", "rubric")   # = hooks/plf_base.py JD_WHY: a pass value that is not y/n
 JD_OUT_WHY = ("none", "single") + JD_WHY                   # none = no judged run in the window, single = one pass only
-JD_ID = re.compile(r"[a-z0-9-]{1,32}")                     # = hooks/pl_flow.py rubric id rule
+JD_ID = re.compile(r"[a-z0-9-]{1,32}")                     # = hooks/plf_base.py JUDGE_ID
 JD_INT_MAX = 10 ** 4
 
 _now = time.time

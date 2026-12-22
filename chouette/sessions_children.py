@@ -22,7 +22,7 @@ _PL_APPLY = {"at": 0.0, "v": None}
 
 
 def _pl_off(cwd, sess_dir, sub, targ, now):
-    """True when «Apply» is off for cwd (hooks/pl_flow.py _apply_off: own override, else global; git root also checked)
+    """True when «Apply» is off for cwd (hooks/plf_store.py _apply_off: own override, else global; git root also checked)
     and the session tags agents `[pl:…]` (live sub label · Agent call in flight · subagent meta newer than PL_OFF_S).
     ⚠Boolean only — no label or description leaves here (rule 1)."""
     if not cwd:

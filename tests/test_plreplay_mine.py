@@ -6,6 +6,8 @@ import shutil
 import tempfile
 import unittest
 
+from tests._plflow import own
+
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -157,9 +159,9 @@ class Mine(unittest.TestCase):
         self.assertNotIn("SECRET", json.dumps(ev))
 
     def test_regex_copies_match_hook(self):
-        self.assertEqual(M.COMMIT_RE.pattern, H._COMMIT_RE.pattern)
-        self.assertEqual(M.BG_RE.pattern, H.BG_RE.pattern)
-        self.assertEqual(M.MARK.pattern.replace("(\\[pl", "\\[pl", 1).replace(")\\])", ")\\]", 1), H.MARK.pattern)
+        self.assertEqual(M.COMMIT_RE.pattern, own(H, "_COMMIT_RE")._COMMIT_RE.pattern)
+        self.assertEqual(M.BG_RE.pattern, own(H, "BG_RE").BG_RE.pattern)
+        self.assertEqual(M.MARK.pattern.replace("(\\[pl", "\\[pl", 1).replace(")\\])", ")\\]", 1), own(H, "MARK").MARK.pattern)
 
 
 if __name__ == "__main__":

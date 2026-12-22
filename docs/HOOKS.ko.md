@@ -136,9 +136,12 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 태그 붙은 파이프라인 실행을 `plmark/<session_id>.runs.json` 에 기록한다(현재 단계, 끝난 단계, 진행 중 조각 수, 반복 횟수,
 시각. 설명·출력은 저장하지 않는다). ⚠`<session_id>.json` 은 `pl_mark.py` 것이라 쓰지 않는다.
 
+코드는 `hooks/plf_*.py` 로 나뉘어 있고 등록하는 것은 `pl_flow.py` 하나다. ⚠같은 폴더에 함께 둔다. 하나라도 없으면 훅은 아무것도
+출력하지 않고 0 으로 끝나, 단계를 검사하지 않는다.
+
 - Pre: 태그가 실행을 연다(열린 실행이 없거나, 끝난 경우). 6시간 넘게 멈춘 실행은 태그가 그 실행을 잇지 않으면 새로
   연다. 잇는 경우는 다음 단계, 현재 단계의 `onFail.goto` 나 대기 중인 복귀 단계, 진행 중인 작업이 있는 현재 단계다.
-  이어진 실행은 시작 시각을 그대로 두고, 멈춘 구간(마지막 활동부터 재개까지)을 `gp`(최신 4개)에 기록해 전체 시간에서 뺀다.
+  이어진 실행은 시작 시각을 그대로 두고, 멈춘 구간(마지막 활동부터 재개까지)을 `gp`(최신 16개)에 기록해 전체 시간에서 뺀다.
   아직 안 돈 단계를 건너뛰는 앞쪽 점프는
   건너뛴 단계마다 한 번 거절된다(`onlyOnJump` 단계는 제외). 다시 보내면 통과한다. 앞 단계는 늘 통과하고, 현재 단계의
   `onFail.goto` 로 돌아가면 반복 한 번으로 세고 끝나면 그 단계(또는 `onFail.then`)로 돌아온다.
@@ -210,7 +213,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 
 - ⚠대가: `pl_flow.py` 는 Task·Agent·SendMessage·Bash·Edit 계열 호출마다 앞에서 돈다(Task·Agent·SendMessage 는 뒤에서도).
   인터프리터가 깨지거나 훅이 시간 초과되면 커밋만이 아니라 그런 호출이 모두 막힌다.
-- `pl_flow.py` 안의 오류는 지금처럼 잡아서 0 종료한다. `onFailure` 는 뜨지 못함·시간 초과·예상 밖 종료 코드만 다룬다.
+- `pl_flow.py` 안의 오류와 `plf_*.py` 누락·손상은 0 으로 종료한다(누락·손상은 stderr 한 줄). `onFailure` 는 뜨지 못함·시간 초과·예상 밖 종료 코드만 다룬다.
 - ★2026-10-29 실측(`claude -p`, `PreToolUse` Bash 시험 훅, 시간 제한 1초), 2.1.312: 시간 초과 → 막힘,
   `PreToolUse:Bash hook error: [<command>]: timed out; blocking because onFailure is "block"`. exit 1 → 막힘,
   `... failed; blocking because onFailure is "block"`. exit 2(정상 거부) → 전처럼 훅의 stderr 이유로 막힘. 키 없이 같은

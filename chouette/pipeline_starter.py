@@ -14,7 +14,7 @@ import re
 from chouette.pipeline import _LOCK, _ROLES, _agents, _pipe_dir, _proj_ok, _sha
 from chouette.pipeline_schema import dump, validate
 
-POLICY = {"enforce": "writes"}   # = hooks/pl_flow.py strict-mode test (exact content)
+POLICY = {"enforce": "writes"}   # = hooks/plf_strict.py _strict (exact content)
 READ_MAX = 256 * 1024
 _MAKE_TEST = re.compile(r"^test\s*:", re.M)
 _NPM_STUB = "no test specified"   # npm init's placeholder script exits 1: not a test command

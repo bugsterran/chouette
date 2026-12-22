@@ -8,7 +8,7 @@ import re
 MODELS = ("inherit", "opus", "sonnet", "haiku")
 # Claude Code reasoning effort per stage/default; optional. ⚠Same literal as the runner's EFFORTS (validate block).
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-# Renamed recommended titles (old -> new): legacy files and runs keep matching. ⚠Same map in hooks/pl_flow.py, the runner and 48c PL_RENAMED.
+# Renamed recommended titles (old -> new): legacy files and runs keep matching. ⚠Same map in hooks/plf_base.py, the runner and 48c PL_RENAMED.
 RENAMED = {"\ucd5c\uc885 \uac80\uc99d": "\uc7ac\uac80\uc99d"}
 NAME = re.compile(r"[a-z0-9-]{1,40}")      # ⚠fullmatch only: Python `$` also matches before a trailing "\n"
 AGENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,59}")   # built-in agent types are capitalised (Explore, Plan)

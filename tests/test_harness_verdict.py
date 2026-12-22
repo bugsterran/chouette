@@ -260,7 +260,7 @@ class OrchestratorStageTest(unittest.TestCase):
         import ast
         import re
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(root, "hooks", "pl_flow.py"), encoding="utf-8") as f:
+        with open(os.path.join(root, "hooks", "plf_base.py"), encoding="utf-8") as f:
             m = re.search(r"^NO_AGENT\s*=\s*(\([^)\n]*\))", f.read(), re.M)
         self.assertIsNotNone(m)
         self.assertEqual(tuple(x for x in ast.literal_eval(m.group(1)) if x), V.VD_NO_AGENT)

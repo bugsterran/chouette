@@ -34,7 +34,7 @@ DESC_MAX = 80
 REC_MAX = 1000            # bytes; a long non-ASCII path is cut further so one record stays under 1 KB
 PRUNE_S = 7 * 86400       # one file per subagent ever run: drop ones nobody has touched for a week
 O_MAX = 16                # open parallel ids kept; past it the oldest id is dropped (its Post becomes a no-op)
-TR_TAIL = 1024 * 1024     # transcript bytes scanned for tool_result ids (same tail as hooks/pl_flow.py PEND_TAIL)
+TR_TAIL = 1024 * 1024     # transcript bytes scanned for tool_result ids (same tail as hooks/plf_stage.py PEND_TAIL)
 TR_ID = re.compile(rb'"tool_use_id":\s*"([0-9A-Za-z_.:-]{1,128})"')
 
 
@@ -110,7 +110,7 @@ def _results(tp, aid):
     if not isinstance(tp, str) or not os.path.isabs(tp) or not tp.endswith(".jsonl") or ".." in tp.split(os.sep):
         return None
     if aid and not os.path.basename(tp).startswith("agent-"):
-        tp = os.path.join(tp[:-len(".jsonl")], "subagents", "agent-" + aid + ".jsonl")   # same layout as pl_flow.py
+        tp = os.path.join(tp[:-len(".jsonl")], "subagents", "agent-" + aid + ".jsonl")   # same layout as plf_stage.py
     try:
         with open(tp, "rb") as f:
             f.seek(0, 2)
@@ -194,7 +194,7 @@ def main():
         o.remove(u)
         if o:
             # ⚠A call denied by another hook never gets a Post and would hold this batch open. Its tool_result is already
-            # in the transcript, while a running sibling's is written only after its own Post (pl_flow.py _pend_prune
+            # in the transcript, while a running sibling's is written only after its own Post (plf_stage.py _pend_prune
             # measured this), so an open id with a result is dead. Order or time cannot tell them apart: parallel
             # Agent Pres fire as each call streams, seconds apart. Unreadable transcript = keep (next Pre resets).
             done = _results(ev.get("transcript_path"), aid)

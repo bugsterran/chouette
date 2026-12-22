@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._plflow import own
+
 _HOOKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")
 
 
@@ -38,14 +40,14 @@ class SessionDirs(unittest.TestCase):
         for mod in (MARK, FLOW, BRIEF):
             for k, v in (("HOME_DIR", self.home), ("DIRS_DIR", os.path.join(self.tmp, "plbrief")),
                          ("DATA_DIR", self.mbox), ("CONFIG_PATH", os.path.join(self.tmp, "cfg.json"))):
-                p = mock.patch.object(mod, k, v)
+                p = mock.patch.object(own(mod, k), k, v)
                 p.start()
                 self.addCleanup(p.stop)
         for mod, k, v in ((MARK, "MARK_DIR", os.path.join(self.tmp, "plmark")),
                           (FLOW, "MARK_DIR", os.path.join(self.tmp, "plmark")),
                           (BRIEF, "BRIEF_DIR", os.path.join(self.tmp, "plb")),
                           (BRIEF, "CLAUDE_DIR", os.path.join(self.tmp, "cl"))):
-            p = mock.patch.object(mod, k, v)
+            p = mock.patch.object(own(mod, k), k, v)
             p.start()
             self.addCleanup(p.stop)
 
@@ -84,7 +86,7 @@ class SessionDirs(unittest.TestCase):
     def test_blocks_identical(self):
         pat = re.compile(r"# --- session pipeline dirs.*?# --- end session pipeline dirs ---", re.S)
         blocks = []
-        for n in ("pl_mark", "pl_flow", "pipelines_brief"):
+        for n in ("pl_mark", "plf_base", "pipelines_brief"):
             with open(os.path.join(_HOOKS, n + ".py"), encoding="utf-8") as f:
                 blocks.append(pat.search(f.read()).group(0))
         self.assertEqual(blocks[0], blocks[1])
@@ -128,7 +130,7 @@ class SessionDirs(unittest.TestCase):
         ev = self._ev("Agent", "[pl:fix/설계] x")
         del ev["cwd"]
         self.assertIsNone(self._call(FLOW, ev))   # _flow drops it; _project is also reached via pl_guard
-        self.assertEqual(FLOW._project(ev, "Agent", "fix", "설계", None), self.proj)
+        self.assertEqual(own(FLOW, "_project")._project(ev, "Agent", "fix", "설계", None), self.proj)
 
     def test_transcript_cwd_counts(self):
         self._transcript("ls", cwd=os.path.join(self.proj, "sub"))
@@ -236,7 +238,7 @@ class WindowsCd(unittest.TestCase):
     def test_cd_targets(self):
         for mod in (MARK, FLOW, BRIEF):
             for cmd, want in self.CASES:
-                got = [next(g for g in m.groups() if g) for m in mod._CD_RE.finditer(cmd)]
+                got = [next(g for g in m.groups() if g) for m in own(mod, "_CD_RE")._CD_RE.finditer(cmd)]
                 self.assertEqual(got, want, cmd)
 
     def test_scan_dirs_with_ntpath(self):
@@ -250,11 +252,11 @@ class WindowsCd(unittest.TestCase):
                       r"cd sub\x"):
                 f.write(json.dumps({"type": "assistant", "cwd": cwd, "message": {"content": [
                     {"type": "tool_use", "name": "PowerShell", "input": {"command": c}}]}}) + "\n")
-        with mock.patch.object(FLOW.os, "path", ntpath), mock.patch.object(FLOW.os, "sep", "\\"), \
+        with mock.patch.object(own(FLOW, "_scan_dirs").os, "path", ntpath), mock.patch.object(own(FLOW, "_scan_dirs").os, "sep", "\\"), \
                 mock.patch.object(ntpath, "isdir", lambda p: True), \
-                mock.patch.object(FLOW, "HOME_DIR", home), mock.patch.object(FLOW, "DATA_DIR", r"C:\mbox"), \
-                mock.patch.object(FLOW, "_git_root", lambda p: p), mock.patch.object(FLOW, "_has_pl", lambda d: True):
-            got = FLOW._scan_dirs(tp, cwd)
+                mock.patch.object(own(FLOW, "HOME_DIR"), "HOME_DIR", home), mock.patch.object(own(FLOW, "DATA_DIR"), "DATA_DIR", r"C:\mbox"), \
+                mock.patch.object(own(FLOW, "_git_root"), "_git_root", lambda p: p), mock.patch.object(own(FLOW, "_has_pl"), "_has_pl", lambda d: True):
+            got = own(FLOW, "_scan_dirs")._scan_dirs(tp, cwd)
         self.assertEqual(got, [r"C:\Users\me\bot\sub\x", r"c:\users\ME\Other dir", r"C:\Users\me\proj"])
 
 

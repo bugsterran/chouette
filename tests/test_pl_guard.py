@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 from tests._load import chouette   # noqa: F401  (sets MAILBOX_DIR to a tmp dir before any import)
+from tests._plflow import merged, own
 from chouette import pipeline_schema
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -49,7 +50,7 @@ class Guard(unittest.TestCase):
         for k, v in (("MARK_DIR", self.marks), ("CONFIG_PATH", os.path.join(self.tmp, "cfg.json")), ("_now", lambda: self.t),
                      ("CLAUDE_DIR", os.path.join(self.tmp, "u")), ("HOME_DIR", self.tmp),
                      ("DIRS_DIR", os.path.join(self.tmp, "plbrief")), ("DATA_DIR", self.tmp)):
-            p = mock.patch.object(H, k, v)
+            p = mock.patch.object(own(H, k), k, v)
             p.start()
             self.addCleanup(p.stop)
         p = mock.patch.object(G, "EV_FILE", self.evf)
@@ -61,7 +62,7 @@ class Guard(unittest.TestCase):
             f.write(body if isinstance(body, str) else json.dumps(body, ensure_ascii=False))
 
     def runs(self, st, cur="리뷰", loops=None, **kw):
-        r = dict(H._new_run(self.proj, 900.0), proj=self.proj, cur=cur, st=st, t1=990.0, loops=loops or {}, **kw)
+        r = dict(own(H, "_new_run")._new_run(self.proj, 900.0), proj=self.proj, cur=cur, st=st, t1=990.0, loops=loops or {}, **kw)
         with open(os.path.join(self.marks, SID + ".runs.json"), "w", encoding="utf-8") as f:
             json.dump({"v": 1, "runs": {N: r}}, f, ensure_ascii=False)
 
@@ -75,7 +76,7 @@ class Guard(unittest.TestCase):
                 "tool_input": {"command": cmd, "description": desc}}
 
     def check(self, e):
-        return G.check("cc", e, H)
+        return G.check("cc", e, merged(H))
 
     DONE = {"검증": {"s": "done", "t0": 900.0, "p0": 940.0, "t1": 960.0, "n": 1}}
 
@@ -146,7 +147,7 @@ class Guard(unittest.TestCase):
                   inflight={"검증": 1})
         out = io.StringIO()
         with mock.patch("sys.stdout", out):
-            G.run("cc", self.dispatch("검증", "PostToolUse"), H, H._flow)
+            G.run("cc", self.dispatch("검증", "PostToolUse"), merged(H), H._flow)
         ctx = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"]
         self.assertIn("FAIL → loop budget 1 reached: stop and report.", ctx)
         self.assertIn("PASS → next", ctx)
@@ -162,9 +163,9 @@ class Guard(unittest.TestCase):
         self.assertIn("검증", self.check(self.bash()))   # junk rows are no evidence, and never raise
         called = []
         with mock.patch.object(G, "check", side_effect=RuntimeError("boom")), mock.patch("sys.stdout", io.StringIO()) as out:
-            G.run("cc", self.bash(), H, lambda p, e: called.append(1))
+            G.run("cc", self.bash(), merged(H), lambda p, e: called.append(1))
         self.assertEqual((called, out.getvalue()), ([1], ""))
-        self.assertIsNone(G.check("codex", self.bash(), H))
+        self.assertIsNone(G.check("codex", self.bash(), merged(H)))
 
     def stop(self, body):
         os.makedirs(os.path.join(self.tmp, "plstop"), exist_ok=True)
@@ -205,7 +206,7 @@ class Guard(unittest.TestCase):
     def test_R3_stop_ends_resting_run(self):
         # R3: a run idle past IDLE_S is still un-ended; a stop ends it instead of leaving it «Resting».
         self.runs({"검증": {"s": "run", "t0": 950.0, "t1": 950.0, "n": 1}}, cur="검증")   # t0 900, t1 990
-        self.t = 990.0 + H.IDLE_S + 60
+        self.t = 990.0 + own(H, "IDLE_S").IDLE_S + 60
         self.stop({N: {"at": self.t - 30, "of": "req-7"}})
         self.assertIn("stopped", self.check(self.agent("리뷰")))
         r = self.saved()
@@ -217,7 +218,7 @@ class Guard(unittest.TestCase):
         self.stop({N: {"at": 995.0, "of": "req-7"}})
         out = io.StringIO()
         with mock.patch("sys.stdout", out):
-            G.run("cc", self.dispatch("검증", "PostToolUse"), H, H._flow)
+            G.run("cc", self.dispatch("검증", "PostToolUse"), merged(H), H._flow)
         ctx = json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"]
         self.assertEqual(ctx, G._stop_line(N, "req-7"))
 
@@ -273,10 +274,10 @@ class Guard(unittest.TestCase):
 class Modes(unittest.TestCase):
     def test_deny_codes_equal(self):
         from chouette import harness_flow, pl_outcome
-        self.assertEqual(H.DENY_CODES, harness_flow.HF_DENY_CODES)
-        self.assertEqual(H.DENY_CODES, pl_outcome.OC_DENY_CODES)   # ⚠a code missing here is dropped from ledger dc
-        self.assertIn("stop", H.DENY_CODES)
-        self.assertIn("verdict", H.DENY_CODES)
+        self.assertEqual(own(H, "DENY_CODES").DENY_CODES, harness_flow.HF_DENY_CODES)
+        self.assertEqual(own(H, "DENY_CODES").DENY_CODES, pl_outcome.OC_DENY_CODES)   # ⚠a code missing here is dropped from ledger dc
+        self.assertIn("stop", own(H, "DENY_CODES").DENY_CODES)
+        self.assertIn("verdict", own(H, "DENY_CODES").DENY_CODES)
 
     def test_mirror_equal(self):
         self.assertEqual(G.GATE_MODES, pipeline_schema.GATE_MODES)

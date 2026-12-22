@@ -36,7 +36,7 @@ KEY_MAX = 300
 KEYS_CHARS_MAX = 6000     # per record: 50 records x 6000 stay under READ_MAX (_write also drops the oldest past it)
 FIX_PL = "security-fix"
 REVIEW_STAGE = "리뷰"      # fallback only: the review is the last stage of .claude/pipelines/security-fix.json (_review_title)
-FIX_REQ_S = 86400         # = hooks/pl_flow.py FIX_REQ_S: an open security-fix request gates its repo this long (`gates`)
+FIX_REQ_S = 86400         # = hooks/plf_base.py FIX_REQ_S: an open security-fix request gates its repo this long (`gates`)
 VIEW_PER_REPO = 5
 RUN_SLACK_S = 60          # a run whose t0 is this far before the request still answers it (clock / tag order)
 _ID = re.compile(r"^[0-9A-Za-z]{1,32}$")
@@ -277,7 +277,7 @@ def _review_title():
         # ⚠Must read DATA_DIR like hooks/pl_flow.py (CODE_DIR has no .claude/pipelines on a pipx install), or gate and request disagree.
         with open(os.path.join(DATA_DIR, ".claude", "pipelines", FIX_PL + ".json"), encoding="utf-8") as f:
             t = json.load(f)["stages"][-1]["title"]
-        # ⚠Map legacy titles like hooks/pl_flow.py _ren_stage and pl_runs._title, or the run key never matches.
+        # ⚠Map legacy titles like hooks/plf_store.py _ren_stage and pl_runs._title, or the run key never matches.
         return RENAMED.get(t, t) if isinstance(t, str) and t else REVIEW_STAGE
     except Exception:
         return REVIEW_STAGE
@@ -313,7 +313,7 @@ def _fix_state(r, run, alive):
 
 
 def _fix_gates(r, row, now):
-    """True while security-fix record r still gates edits in its repo by the hooks/pl_flow.py _fix_req rule: not stopped,
+    """True while security-fix record r still gates edits in its repo by the hooks/plf_strict.py _fix_req rule: not stopped,
     not closed, younger than FIX_REQ_S, no reviewed run of the recipient (current or past) started at/after `at`.
     ⚠Not the shown state: an ack or a newer closed request does not lift it, and a newer request's run does (hook has no `until`)."""
     if r["pipeline"] != FIX_PL or r.get("stop") or r.get("closed") or now - r["at"] >= FIX_REQ_S:

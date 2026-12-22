@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 from tests._load import ROOT, chouette   # noqa: F401  (sets MAILBOX_DIR to a tmp dir before any import)
+from tests._plflow import own
 
 
 def _mod(name, rel):
@@ -108,12 +109,12 @@ class EvalWin(unittest.TestCase):
 
 class HookWin(unittest.TestCase):
     def test_powershell_is_a_shell_tool(self):
-        self.assertIn("PowerShell", H.SHELL)
+        self.assertIn("PowerShell", own(H, "SHELL").SHELL)
 
     def test_commit_re_sees_windows_dash_c(self):
-        m = H._COMMIT_RE.search(r'git -C "C:\work\repo" commit -m x')
+        m = own(H, "_COMMIT_RE")._COMMIT_RE.search(r'git -C "C:\work\repo" commit -m x')
         self.assertEqual(m.group(1), r'"C:\work\repo"')
-        self.assertIsNotNone(H._COMMIT_RE.search(r"Set-Location C:\r; git commit -m x"))
+        self.assertIsNotNone(own(H, "_COMMIT_RE")._COMMIT_RE.search(r"Set-Location C:\r; git commit -m x"))
 
 
 if __name__ == "__main__":

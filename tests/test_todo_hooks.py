@@ -10,6 +10,7 @@ import unittest
 from unittest import mock
 
 from tests import test_pipelines_brief as B
+from tests._plflow import siblings
 from tests import test_pl_flow_strict as S   # ⚠not `from … import Strict`: its tests would run again here
 
 H = B.H
@@ -87,7 +88,7 @@ class StrictTodo(unittest.TestCase):
         fp = os.path.join(self.proj, ".claude", "todo.md")
         for name in ("Edit", "Write"):
             self.assertTrue(self.denied(self._ev(name, {"file_path": fp, "content": "- [ ] a\n"})), name)
-        self.assertFalse(hasattr(S.H, "_todo_edit"))
+        self.assertFalse(any(hasattr(m, "_todo_edit") for m in [S.H] + siblings(S.H)))
 
 
 if __name__ == "__main__":

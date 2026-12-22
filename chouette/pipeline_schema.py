@@ -93,7 +93,7 @@ def validate(P, name):
         errs.append("rules: string <= 2000")
     if "after" in P and not (isinstance(P["after"], list) and all(_one_line(x, 200) for x in P["after"])):
         errs.append("after: array of one-line strings")
-    if "readonly" in P and not isinstance(P["readonly"], bool):   # strict mode: a readonly run allows no edits (hooks/pl_flow.py)
+    if "readonly" in P and not isinstance(P["readonly"], bool):   # strict mode: a readonly run allows no edits (hooks/plf_strict.py _readonly)
         errs.append("readonly: true|false")
     if "catch" in P and P["catch"] != "person":   # bug-fix pipeline: its runs count as «Found by a person first» (harness_person)
         errs.append('catch: "person"')

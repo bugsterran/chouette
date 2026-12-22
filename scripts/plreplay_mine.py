@@ -19,9 +19,9 @@ import sys
 
 # Any pipeline marker; the name part is re-numbered below.
 TAG = re.compile(r"\[pl(-skip|-model|-end)?:(?:(-)|([a-z0-9-]{1,40})/([^\]\n]{1,80}))\]")
-# Shell marks at the command start (copy of pl_flow MARK, the only place «|fail» is read).
+# Shell marks at the command start (copy of hooks/plf_base.py MARK, the only place «|fail» is read).
 MARK = re.compile(r"""^\s*(?:echo\s+|#\s*|:\s+)?["']?(\[pl(-end)?:(?:(-)|([a-z0-9-]{1,40})/([^\]\n|]{1,40})(\|fail)?)\])""")
-# ⚠Copies of hooks/pl_flow.py _COMMIT_RE, _DRY_RE and BG_RE; keep them identical or replays drift from the hook.
+# ⚠Copies of hooks/plf_base.py _COMMIT_RE, _DRY_RE and BG_RE; keep them identical or replays drift from the hook.
 COMMIT_RE = re.compile(r"(?:^|[\s;&|(])(?:\S*/)?git(?:\s+(?:-C\s+(\"[^\"]*\"|'[^']*'|\S+)|-c\s+\S+|--[\w-]+(?:=\S+)?))*\s+commit(?![\w-])")
 DRY_RE = re.compile(r"\scommit(?![\w-])[^;&|\n]*?\s--dry-run(?![\w-])")
 BG_RE = re.compile(r"async_launched|Async agent launched|Resuming agent|resumed from transcript|resumedAgentId|"

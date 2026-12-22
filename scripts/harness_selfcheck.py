@@ -27,6 +27,7 @@ if ROOT not in sys.path:
 from chouette import gitinfo, harness_evidence as HE, harness_flow as HF, harness_trail as HT  # noqa: E402
 from chouette.bus import _atomic_write  # noqa: E402
 from chouette.config import DATA_DIR  # noqa: E402
+from tests._plflow import own  # noqa: E402
 
 FX = os.path.join(ROOT, "tests", "fixtures", "harness_e2e")
 OUT = os.path.join(DATA_DIR, "harness-selfcheck.json")
@@ -71,7 +72,7 @@ class Replay(object):
         os.makedirs(self.proj, exist_ok=True)
         env = dict((k, v) for k, v in os.environ.items() if k != "CHOUETTE_EVIDENCE")
         # ⚠_spawn stays patched: pl_flow otherwise starts the run-end report hook as a child process.
-        pats = [mock.patch.object(o, k, v) for o, k, v in (
+        pats = [mock.patch.object(own(o, k), k, v) for o, k, v in (
             (H, "MARK_DIR", self.marks), (H, "CONFIG_PATH", os.path.join(self.tmp, "cfg.json")),
             (H, "_now", lambda: self.t), (H, "CLAUDE_DIR", os.path.join(self.tmp, "u")), (H, "HOME_DIR", self.tmp),
             (H, "DIRS_DIR", os.path.join(self.tmp, "plbrief")), (H, "DATA_DIR", self.tmp),

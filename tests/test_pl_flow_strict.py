@@ -5,6 +5,7 @@ import json
 import os
 import unittest
 
+from tests._plflow import own, siblings
 from tests import test_pl_flow_none as N   # ⚠not `from … import PlNone`: its tests would run again here
 
 H = N.H
@@ -40,7 +41,7 @@ class Strict(unittest.TestCase):
             json.dump({"v": 1, "runs": {"alpha": {"cur": "s1", "end": 0, "t1": t1}}}, f)
 
     def test_r1_edits_denied_every_time(self):
-        for name in H.EDITS:
+        for name in own(H, "EDITS").EDITS:
             for _ in range(2):
                 o = self.tool(name)
                 self.assertTrue(self.denied(o), name)
@@ -65,7 +66,7 @@ class Strict(unittest.TestCase):
         with open(os.path.join(self.marks, SID + ".runs.json"), "w", encoding="utf-8") as f:
             json.dump({"v": 1, "runs": {"alpha": {"cur": "s1", "end": 900.0, "t1": 900.0}}}, f)
         self.assertFalse(self.denied(self.bash("git commit -m x", "commit")))   # 100 s after end
-        self.t = 900.0 + H.STRICT_GRACE_S + 1
+        self.t = 900.0 + own(H, "STRICT_GRACE_S").STRICT_GRACE_S + 1
         self.assertTrue(self.denied(self.bash("git commit -m x", "commit")))
         self.assertTrue(self.denied(self.edit()))
 
@@ -88,7 +89,7 @@ class Strict(unittest.TestCase):
 
     def test_r2_explore_accepted_but_edits_stay_denied(self):
         self.assertFalse(self.denied(self.bash("ls", "[pl-none:explore]")))
-        self.assertEqual(H._none_load(self.nf).get("cat"), "explore")
+        self.assertEqual(own(H, "_none_load")._none_load(self.nf).get("cat"), "explore")
         self.assertTrue(self.denied(self.edit()))
         self.assertTrue(self.denied(self.bash("git commit -m x", "[pl-none:explore] commit")))
 
@@ -102,7 +103,7 @@ class Strict(unittest.TestCase):
     def test_r1_subagent_denied_without_run_passes_with_stale_open_run(self):
         self.assertTrue(self.denied(self.edit(agent="agent-1")))
         self.assertTrue(self.denied(self.bash("git commit -m x", "commit", agent="agent-1")))
-        self.open_run(t1=1000.0 - H.IDLE_S - 10)   # un-ended but idle: a long stage still counts
+        self.open_run(t1=1000.0 - own(H, "IDLE_S").IDLE_S - 10)   # un-ended but idle: a long stage still counts
         self.assertFalse(self.denied(self.edit(agent="agent-1")))
         self.assertFalse(self.denied(self.bash("git commit -m x", "commit", agent="agent-1")))
 
@@ -123,15 +124,15 @@ class Strict(unittest.TestCase):
         self.assertFalse(self.denied(self.bash("ls", "[pl-none:small-fix]")))
 
     def test_apply_off_bypasses(self):
-        with open(H.CONFIG_PATH, "w", encoding="utf-8") as f:
+        with open(own(H, "CONFIG_PATH").CONFIG_PATH, "w", encoding="utf-8") as f:
             json.dump({"pipeline_apply": {"mode": "off"}}, f)
         self.assertFalse(self.denied(self.edit()))
         self.assertFalse(self.denied(self.bash("git commit -m x", "commit")))
         self.assertFalse(self.denied(self.bash("ls", "[pl-none:small-fix]")))
 
     def test_strict_helper(self):
-        self.assertTrue(H._strict(self.proj))
-        self.assertFalse(H._strict(self.bare))
+        self.assertTrue(own(H, "_strict")._strict(self.proj))
+        self.assertFalse(own(H, "_strict")._strict(self.bare))
 
     def _review(self, readonly=True, end=0, t1=990.0):
         with open(os.path.join(self.proj, ".claude", "pipelines", "review.json"), "w", encoding="utf-8") as f:
@@ -221,9 +222,10 @@ class Strict(unittest.TestCase):
 
     def test_plugin_copy_identical(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(root, "hooks", "pl_flow.py"), "rb") as a, \
-                open(os.path.join(root, "plugin", "hooks", "pl_flow.py"), "rb") as b:
-            self.assertEqual(a.read(), b.read())
+        for m in [H] + siblings(H):
+            n = os.path.basename(m.__file__)
+            with open(os.path.join(root, "hooks", n), "rb") as a, open(os.path.join(root, "plugin", "hooks", n), "rb") as b:
+                self.assertEqual(a.read(), b.read(), n)
 
     def test_schema_readonly_must_be_bool(self):
         from chouette import pipeline_schema as PS
@@ -277,7 +279,7 @@ class FixReq(unittest.TestCase):
         self.assertFalse(self.denied(self.x_edit()))
         self.assertFalse(self.denied(self.bash("git commit -m x", "c", cwd=self.bare)))
         self.run_(t1=1.0)   # an older run untouched since before the request: neither main nor a subagent passes
-        self.t = 1.0 + H.IDLE_S + 1
+        self.t = 1.0 + own(H, "IDLE_S").IDLE_S + 1
         self.req(at=self.t - 10)
         self.assertTrue(self.denied(self.x_edit()))
         self.assertTrue(self.denied(self.x_edit(agent="agent-1")))
@@ -285,16 +287,16 @@ class FixReq(unittest.TestCase):
     def test_r3_subagent_long_stage_after_request_passes(self):
         self.req(at=900.0)
         self.run_(t1=950.0)   # touched after the request; main idle past IDLE_S, a subagent of the long stage passes
-        self.t = 950.0 + H.IDLE_S + 1
+        self.t = 950.0 + own(H, "IDLE_S").IDLE_S + 1
         self.assertTrue(self.denied(self.x_edit()))
         self.assertFalse(self.denied(self.x_edit(agent="agent-1")))
-        self.run_(t1=900.0 - H.FIX_RUN_SLACK_S - 1)   # last touched before the request (beyond slack): denied
+        self.run_(t1=900.0 - own(H, "FIX_RUN_SLACK_S").FIX_RUN_SLACK_S - 1)   # last touched before the request (beyond slack): denied
         self.assertTrue(self.denied(self.x_edit(agent="agent-1")))
 
     def test_r3_grace_after_run_ended_and_other_name_does_not_count(self):
         self.run_(end=950.0)
         self.assertFalse(self.denied(self.x_edit()))
-        self.t = 950.0 + H.STRICT_GRACE_S + 1
+        self.t = 950.0 + own(H, "STRICT_GRACE_S").STRICT_GRACE_S + 1
         self.req(at=self.t - 10)
         self.assertTrue(self.denied(self.x_edit()))
         with open(os.path.join(self.marks, SID + ".runs.json"), "w", encoding="utf-8") as f:

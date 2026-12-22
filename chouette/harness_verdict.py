@@ -13,7 +13,7 @@ VD_BLOCK_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "Su
 VD_BLOCK_TIMEOUT = 30        # seconds
 VD_RULE_BYTES = 40000        # ★Claude Code warns on instruction files over 40k chars
 VD_BUILTIN_AGENTS = ("general-purpose", "Explore", "Plan")
-# Stage agent names the orchestrator runs itself (no subagent). ⚠Mirrors hooks/pl_flow.py NO_AGENT minus "";
+# Stage agent names the orchestrator runs itself (no subagent). ⚠Mirrors hooks/plf_base.py NO_AGENT minus "";
 # hooks/ is not importable here, so tests/test_harness_verdict.py pins the two equal.
 VD_NO_AGENT = ("main", "claude")
 VD_FIRE_MIN_D = 3           # fewer covered days than this cannot tell an unused hook from a quiet stretch

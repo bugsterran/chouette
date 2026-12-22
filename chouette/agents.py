@@ -334,7 +334,7 @@ def sub_sess_dir(fp):
 PLM_DIR = os.path.join(DATA_DIR, "plmark")
 # 300 s kept a finished stage lit; tagged Bash/Agent/SendMessage refresh it.
 PLM_LIVE_S = 120       # same as bgtasks.SUB_LIVE_S; [pl:-] deletes
-# ⚠Shell-marker marks ("hold": 1, non-Claude CLIs) get no per-tool refresh, so they live until [pl-end:] or this cap (= hooks/pl_flow.py LOST_S).
+# ⚠Shell-marker marks ("hold": 1, non-Claude CLIs) get no per-tool refresh, so they live until [pl-end:] or this cap (= hooks/plf_base.py LOST_S).
 PLM_HOLD_S = 45 * 60
 _PLM_SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 

@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._plflow import own
+
 _HOOKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")
 
 
@@ -40,8 +42,8 @@ class Cursor(unittest.TestCase):
                 ("CLAUDE_JSON", os.path.join(self.tmp, ".claude.json")), ("PROJ_STORE", os.path.join(self.tmp, "pp.json")))
         for mod, pairs in ((M, common), (F, common + flow)):
             for k, v in pairs:
-                if hasattr(mod, k):
-                    p = mock.patch.object(mod, k, v)
+                if mod is F or hasattr(mod, k):
+                    p = mock.patch.object(own(mod, k), k, v)
                     p.start()
                     self.addCleanup(p.stop)
 

@@ -42,7 +42,9 @@ FA_ENTRY = {"name": "orbit", "source": "./plugins/orbit",
 COPY = ("LICENSE", "mailbox_config.py", "mcp/chouette_mcp.py",
         "hooks/invite_notice.py", "hooks/mailbox_stop.py", "hooks/mailbox_wake.py", "hooks/mail_wait.py",
         "hooks/pipelines_brief.py",
-        "hooks/file_peers_notice.py", "hooks/pl_mark.py", "hooks/pl_flow.py", "hooks/pl_guard.py",
+        "hooks/file_peers_notice.py", "hooks/pl_mark.py", "hooks/pl_flow.py",
+        "hooks/plf_base.py", "hooks/plf_store.py", "hooks/plf_stage.py", "hooks/plf_judge.py", "hooks/plf_ledger.py",
+        "hooks/plf_order.py", "hooks/plf_strict.py", "hooks/plf_none.py", "hooks/pl_guard.py",
         "hooks/perm_mark.py", "hooks/compact_mark.py", "hooks/ev_hook.py", "hooks/now_mark.py",
         "hooks/perm_approve.py", "hooks/p256.py", "hooks/pyrun.sh")
 

@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A half-landed multi-file hook edit turns the guards off in every running session** (`hooks/pl_flow.py` · `hooks/plf_*.py` · `hooks/pl_mark.py`).
+  - Cause: sessions run `hooks/` straight from this folder, and the entry is fail-open: with a sibling missing or broken it prints nothing and exits 0. ★2026-12-22, mixed versions run by hand: old `pl_mark.py` + split `pl_flow.py` let an untagged Agent through (`known_pipelines` had moved, so its nudge raised); new `pl_mark.py` + old `pl_flow.py` still denied it.
+  - ⇒ Build the edit in a clone and run the full gate there, then land it file by file (`cp` to a temp name, `mv -f`): new `plf_*.py`, then `pl_mark.py`, then `pl_flow.py`. Roll back in reverse: `pl_flow.py`, then `pl_mark.py`; unused siblings can stay.
+  - ⚠The order is for a name moving out of the entry: before any other multi-file edit, run the mixed pairs once and pick the order that keeps the deny. In the new `pl_mark.py` + old `pl_flow.py` moment a denied Bash tag still lights «main».
+  - ⚠A `git checkout`, `pull` or `stash` here across the split writes files in name order (`pl_flow.py` before `plf_*`), so guards are off meanwhile. `tests/test_pl_flow.py` `test_missing_sibling_fails_open` pins fail-open, `tests/test_arch.py` `test_plf_modules` the module names.
 - **A stage agent's actual model can only be read from its transcript tail** (`pl_runs._ag_model` · `_meta_ags` · row `mo`).
   - Cause: the Agent call records only the requested model; the model that ran is `message.model` on the subagent's assistant lines. ★2026-12-15, 300 subagent files: the last such line sat ≤ 28,238 B from the end (median 11,166), every file had one, no agent used two models.
   - ⇒ Read the newest `PLR_MODEL_TAIL` 64 KB, take the last assistant `message.model` (skip `<synthetic>`), keep it for good once found; a miss re-reads only when (mtime, size) changes. Expected = row `mo` (`[pl-model:` override) else the stage `model`.
@@ -13,7 +18,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: `hooks/ev_hook.py` and `scripts/evidence_rec.py` trim `evidence.jsonl` (all repos) to 200 rows past 400; ★2026-12-13 oldest row 9.95 days, 281 rows, while the ledger held 97 earlier `chouette-change` runs. A 500-commit log cap also cut the earlier window (989 commits in 60 days).
   - ⇒ `fx` counts ledger runs owning a code commit (runs whose 7 days elapsed); prev is unknown when the ledger's oldest row ends after now − 60 d; `OC_LOG_MAX` 1500; `counts()` clamps k ≤ n — k > n made the pooled share > 1 and `math.sqrt` raised ValueError.
   - ⚠Never build a 60-day rate on `evidence.jsonl`. `log == []` is git answering «nothing landed», not a git miss; only `None` is. The «7» is also spelled in web `PLE_OC` and the ko dictionary. `tests/test_pl_outcome.py` `test_r1_r2_fx_windows_from_ledger` · `test_spawn_count_both_windows`.
-- **A run's 5th rest dropped its oldest gap** (hooks/pl_flow.py `GP_MAX` · `pl_runs.PLR_GP_MAX` · `pl_outcome.OC_GP_MAX`).
+- **A run's 5th rest dropped its oldest gap** (hooks/plf_stage.py `GP_MAX` · `pl_runs.PLR_GP_MAX` · `pl_outcome.OC_GP_MAX`).
   - Cause: `gp` kept the newest 4, so the 5th rest of one run lost the oldest gap and run time counted those 6 h+ as work again.
   - ⇒ All three caps are 16; each gap is > `IDLE_S`, so an overflow needs > 4 idle days in one run.
   - ⚠Keep the three caps equal: a smaller reader cap drops gaps the hook kept. Never merge two gaps on overflow — the work between them would hide its commits from `harness_flow`. `tests/test_pl_flow.py` `test_R1_five_rests_keep_every_gap`.
@@ -23,11 +28,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `pl_model` reads files up to `PLR_REST_S` (7 d, = `HF_KEEP_S`; bounds how long an abandoned file is read) and lists an un-ended, unstopped run idle past `PLR_KEEP_S` with `rest: true` (never when cur = hook `fin`/`tail`: a finished last stage has no next stage); past entries and every other `_load_doc` caller keep 6 h. Files past 6 h parse once per (mtime, size).
   - ⚠t0 is never rewritten (rid = t0): the screen finds the same run when it resumes. Subtract `gp` instead of moving t0.
   - ⚠The view-side `PLR_OPEN_S` close still sets a resting row's `end` (= its last activity); `rest` comes only from the raw run having no `end`/`stop`. `tests/test_pl_runs.py` `test_R3_resting_listed_and_marked` · `test_R4_resumed_same_rid`, `test_harness_flow.py` `test_R2_gap_rows_not_attributed`, `test_pl_outcome.py` `test_R1_last_sec_excludes_gap`.
-- **An idle run was dropped mid-flow and its next stage denied as a jump** (hooks/pl_flow.py `_is_open` · `_run_of`).
+- **An idle run was dropped mid-flow and its next stage denied as a jump** (hooks/plf_store.py `_is_open` · hooks/plf_stage.py `_run_of`).
   - Cause: `t1` moves only on an allowed Pre, so an overnight gap or one stage agent running past `IDLE_S` (6 h) archived the run, opened an empty one and denied the next stage with «You skipped <every earlier stage>».
   - ⇒ An un-ended idle run stays open when the incoming title legally continues it (the exact rule is the next entry) and is not the first stage; `_run_of`, `_boundary`, `_declare` and the `_keep_proj` project lookup share that rule.
   - ⚠Never let the first stage or a jump continue an idle run: the first stage is a new request, a jump still gets a fresh run and the deny. `tests/test_pl_flow.py` `test_idle_run_continues_on_next_stage`.
-- **A stale run absorbed a new request starting at a middle stage** (hooks/pl_flow.py `_is_open`).
+- **A stale run absorbed a new request starting at a middle stage** (hooks/plf_store.py `_is_open`).
   - Cause: `_jumped` returns [] for any title at or before `cur`, so an idle run continued on a backward non-first title and the skipped earlier stages were no longer denied.
   - ⇒ An idle run stays open only for a forward step with `_jumped` empty, cur's onFail `goto` or the pending `ret`, or `cur` itself while `inflight[cur]` > 0.
   - ⚠Never use «`_jumped` is empty» alone as «continues the run» for titles at or before `cur`. `test_idle_run_backward_middle_stage_opens_new_run`, `test_idle_run_loop_back_continues`.
@@ -48,13 +53,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠`pl_too_few` writes `OC_VERDICT_MIN_RUNS` as the literal «5» in `OC_VERDICT`, `PLE_VD` and `I18N.ko`; change the constant and all three sentences together.
   - ⚠Missing earlier runs (`prev.n` 0) is unknown, never a 0% baseline for the loop-back rise. `tests/test_pl_outcome_verdict.py`.
 
-- **A pi run never closed: `[pl-end:...]` sat on a later line of a multi-line bash command** (hooks/pl_flow.py · pl_mark.py `mark_match`).
+- **A pi run never closed: `[pl-end:...]` sat on a later line of a multi-line bash command** (hooks/plf_base.py · pl_mark.py `mark_match`).
   - Cause: `MARK` matches only at the command start, so `cd …\n…\necho "[pl-end:security-checks/<last>]"` left `end` 0, no ledger row, no report.
   - ⇒ `mark_match` also takes a later line that is `echo`/`printf` of a marker (heredoc bodies skipped; first marker wins); the pi request text (84j · 84l) asks for each marker as its own single-line command.
   - ⇒ One-line commands too (`cd X; echo "[pl:..]"`): each line is split on top-level `;` `&&` `||` (`_segs`, quotes respected) and every segment after line 1's first gets the same `echo`/`printf` rule; piped args (`a | grep "[pl:"`) never count.
   - ⇒ The quote state carries across lines: a segment that starts inside a quote opened on an earlier line (a multi-line `git commit -m "…"` body) is text. A heredoc starts only at an unquoted `<<` outside `$((..))` — `echo "a <<EOF"` used to hide every later marker.
   - ⚠Never accept a bare, `#` or mid-text marker on later lines (`grep "[pl:"`, doc text); keep the block identical in both hooks. `tests/test_pl_multiline_mark.py`.
-- **A run whose last stage was skipped never closed on its tagged commit** (hooks/pl_flow.py `_commit_close`): a commit tagged at a stage with a next stage is treated as mid-run (release: tag, then deploy), and a `[pl-skip:]`-declared stage still counted as that next stage.
+- **A run whose last stage was skipped never closed on its tagged commit** (hooks/plf_order.py `_commit_close`): a commit tagged at a stage with a next stage is treated as mid-run (release: tag, then deploy), and a `[pl-skip:]`-declared stage still counted as that next stage.
   - ⇒ Stages in `skipok` are passed over when looking for the next stage; an untagged main commit already closed. `test_tagged_commit_closes_when_rest_is_skipped`.
   - ⚠A `[pl:-]` commit never closes a run by design — commit run work with the run's tag or untagged.
 
@@ -65,7 +70,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 - ⚠**`codex exec` hangs on an open non-TTY stdin** (★2026-10-21, codex-cli 0.163.0). From a Claude Bash call it waited 10+ min with no output and no rollout file; with `< /dev/null` it finished in about a minute. ⇒ The «Cross-review (Codex)» template task (`chouette/pipeline_new.py` `_CROSS_TASK`) runs it with `< /dev/null` and ends with `[pl-end:<name>/<stage>]` (a last `main` stage otherwise leaves the run open). ⚠Never drop `< /dev/null` from the command. Test: `test_create_cross_review_keeps_main_r1`.
 
-- **`_touched` lowercases the whole tool-input blob on Windows** (hooks/pl_flow.py `_pkey`).
+- **`_touched` lowercases the whole tool-input blob on Windows** (hooks/plf_store.py `_pkey`).
   - Cause: inputs mix `\` and `/` (`~/x` expands onto a `C:\` home) and Windows paths ignore case, so `C:\u\agent` never matched `c:/u/agent/docs`.
   - ⇒ Both the blob and each owner path go through `_pkey` (`\`→`/`, lower) on Windows only; POSIX is unchanged.
   - ⚠The result is a membership test only. Never return or show the `_pkey` form; the owner path is returned in its original spelling.
@@ -76,14 +81,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠**Red check on Windows: node_modules is a junction, never recurse into it** (2026-10-13). Without admin/Developer Mode `os.symlink` fails, so `pl_eval._link_dir` falls back to `mklink /J`; cleanup must not delete through it into the real repo's node_modules. `shutil.rmtree` stops at junctions since Python 3.8 — keep `_rmtree` on rmtree, never a hand-rolled walk. Neither link works ⇒ the red check reports skip («node_modules not linked»), not a crash.
 - ⚠**Evidence `head` is a short sha, `_head()` is full** (2026-10-13). `check.sh` records `git rev-parse --short`, the eval code reads the full sha. ⇒ `pl_eval.agreement` matches commits by prefix. ⚠`flaky()` still compares exactly and only works because every evidence row is short — switch it to the same prefix match before any producer records a full sha.
 - ⚠**Pipeline «Arrange» left the chain near the top** (2026-10-13). It called `plWrapBest(E, cv, true)` without `ctr`, so `plFit` kept its top anchor (`ch/6`) and never ran `plCentre`. ⇒ «Arrange» passes `ctr` like «Fit to view» (48d-pipeline-cv-input.js); the zoom is still kept (`keepZ`). ⚠`plCentre` centres an axis only when the graph fits on it — a taller chain still starts at the top.
-- ⚠**Run attached to the wrong project when both repos have the same pipeline name** (2026-10-14). `hooks/pl_flow.py` `_project()` ranked by stage/agent fit and used cwd only as a tie-break, so a cd'd repo beat the cwd repo for a shared pipeline name. ⇒ Order is now cwd or its git root (file existence, not cached `.dirs`) → open run's keep → newest cd target; the shared «session pipeline dirs» block reads multiple cds in one command newest-first. ⚠Never put fit scoring ahead of cwd. Test: `tests/test_pl_session_dirs.py`.
+- ⚠**Run attached to the wrong project when both repos have the same pipeline name** (2026-10-14). `hooks/plf_store.py` `_project()` ranked by stage/agent fit and used cwd only as a tie-break, so a cd'd repo beat the cwd repo for a shared pipeline name. ⇒ Order is now cwd or its git root (file existence, not cached `.dirs`) → open run's keep → newest cd target; the shared «session pipeline dirs» block reads multiple cds in one command newest-first. ⚠Never put fit scoring ahead of cwd. Test: `tests/test_pl_session_dirs.py`.
 
 ## Stage lighting and run tracking
 
 Moved from «Sessions: state, subagents, external CLIs».
 
 - ⚠**«Working now» put an untagged subagent under the open run** (48j `plNowAgents` listed every live sub). ⇒ `plNowAgentRows`: only a sub whose `[pl:]` tag names the open run goes in the run group (`plnagrn`); never use liveness or a time window as evidence. Test: `test_untagged_sub_not_under_open_run`.
-- **A running pipeline row drew another session's abandoned run** (`48b` `plLiveRun`, `hooks/pl_flow.py` `_known_owner`/`_touched`).
+- **A running pipeline row drew another session's abandoned run** (`48b` `plLiveRun`, `hooks/plf_store.py` `_known_owner`/`_touched`).
   - Cause: `plLiveRun` took any project session's `plrun`; a tagged session with no run record (cwd without pipelines, so `pl_flow` recorded nothing) showed a 2 h old run (done, end=0).
   - ⇒ While a session carries a live `[pl:name/]` tag only its own `plrun` counts; with none, the tag alone lights its stage. `pl_flow` finds the home among known projects owning the file, narrowed by paths in the transcript tail.
   - ⚠A pipeline name alone is ambiguous (bugfix.json had 3 owners) — never pick a home by name without the session's touched paths.
@@ -102,7 +107,7 @@ Moved from «Sessions: state, subagents, external CLIs».
   - Cause: lighting read only subagent labels (`SESS[].sub`); the main agent has none.
   - ⇒ hook `~/.claude/hooks/pl-mark.py` writes `DATA_DIR/plmark/<sid>.json` on a `[pl:<name>/<stage>]` Bash description; `agents.plm_of` → row `plm` (≤ `PLM_LIVE_S` 120 s old) → 48b `plSubsOf` adds it as sub `main: [pl:…]`, id `main:<sid>`. `tests/test_plmark.py`.
   - ⚠Only `name`/`title`/`age` reach the page — never the file's `cwd` or anything else. `main` never uses the agent-type fallback.
-  - ⚠Shell-marker marks (`"hold": 1`, non-Claude CLIs) get no per-tool refresh — 120 s would drop a running stage; they live `PLM_HOLD_S` (45 min = `pl_flow.LOST_S`) and `ext_rows` attaches the same `plm`.
+  - ⚠Shell-marker marks (`"hold": 1`, non-Claude CLIs) get no per-tool refresh — 120 s would drop a running stage; they live `PLM_HOLD_S` (45 min = `plf_base.LOST_S`) and `ext_rows` attaches the same `plm`.
 - ★**A pipeline created mid-session was never tagged** (2026-10-06, `db-migration.json` added after session start; Chouette lit nothing). Cause: the tag guidance came only from the SessionStart brief.
   - ⇒ `hooks/pipelines_brief.py` also runs on UserPromptSubmit and re-briefs when names/stage titles change (hashes in `plbrief/<sid>`); `hooks/pl_mark.py` denies the first untagged Agent/Task per session in a pipeline project (`plbrief/<sid>.nudged`). Tests `test_pipelines_brief.py`, `test_pl_mark_hook.py`.
   - ⚠No marker written = no deny, or every dispatch would be blocked. `[pl:-]` counts as tagged; the «Apply» (enforce) toggle off silences both.
@@ -111,16 +116,16 @@ Moved from «Sessions: state, subagents, external CLIs».
   - ⚠Never write `plmark/<sid>.json` from it — `agents.plm_of` reads that name as the main agent's live mark.
   - ⚠A background dispatch's Post fires at launch and is the only Post it gets: it decrements `inflight[title]` (skipping it leaked the count) but never marks the stage done; stale counts are dropped when the run moves to another stage.
 - ★**Pipeline hooks looked only at the session's cwd** (2026-10-06): a session launched in one repo worked in another repo (2 pipelines) and got no brief, nudge or hand-off; its dispatches went untagged or `[pl:-]`.
-  - ⇒ `session_dirs` (same block in `pl_mark.py`·`pl_flow.py`·`pipelines_brief.py`, test compares): cwd (alone if it has pipelines), else git roots with pipelines the session moved into in the transcript tail (256 KB: Bash `cd` targets · entry `cwd`), cached `plbrief/<sid>.dirs` 60 s. `tests/test_pl_session_dirs.py`.
+  - ⇒ `session_dirs` (same block in `pl_mark.py`·`plf_base.py`·`pipelines_brief.py`, test compares): cwd (alone if it has pipelines), else git roots with pipelines the session moved into in the transcript tail (256 KB: Bash `cd` targets · entry `cwd`), cached `plbrief/<sid>.dirs` 60 s. `tests/test_pl_session_dirs.py`.
   - ⚠Paths only read/written or seen in output never count — a session reading another repo's files got its pipelines. The mailbox data dir is never a resolved project (every session touches it). ⚠`pl_flow` is not cwd-first: when several projects own `<name>.json` (live: two repos with a `bugfix` pipeline of different stages — one file skip-denied a stage) it picks by fit (stage title +1, stage agent == `subagent_type` +2, cwd breaks ties) and keeps it in `runs[name].proj`. No `transcript_path` = cwd only.
 - ★**A deny-once skip guard let skips through unrecorded** (2026-10-06): the retry passed, so a stage was skipped with no record, and wrong agents/models and untagged SendMessage ran unchecked.
-  - ⇒ `pl_flow.pre` denies every undeclared jump; Bash `[pl-skip:<name>/<stage>] <reason>` declares one (stage title only stored), `[pl-model:<name>/<stage>=<model>]` overrides the model, `[pl-agent:<name>/<stage>=<agent>]` the subagent_type. Agent/Task must use the stage agent (general-purpose if not installed) and model (omitted = mismatch); unknown stage title denied; untagged SendMessage denied while a run was touched < `LOST_S`. Outcome `runs[name].st` = `{title: {s: run|done|skip|fail, t0, t1, n}}`. `tests/test_pl_flow.py`.
+  - ⇒ `plf_order.pre` denies every undeclared jump; Bash `[pl-skip:<name>/<stage>] <reason>` declares one (stage title only stored), `[pl-model:<name>/<stage>=<model>]` overrides the model, `[pl-agent:<name>/<stage>=<agent>]` the subagent_type. Agent/Task must use the stage agent (general-purpose if not installed) and model (omitted = mismatch); unknown stage title denied; untagged SendMessage denied while a run was touched < `LOST_S`. Outcome `runs[name].st` = `{title: {s: run|done|skip|fail, t0, t1, n}}`. `tests/test_pl_flow.py`.
   - ⚠«Apply» (enforce) off silences every deny; other CLIs never deny (jump recorded as skip). Untagged Agent/Task stays with `pl_mark` nudge — no double deny.
-- **Skipping a loop-back's return stage re-listed stages that already ran** (`pl_flow._jumped`): after a review FAIL (onFail `then` = final verify), skipping the final verify and dispatching the live check was denied «You skipped verify, review».
+- **Skipping a loop-back's return stage re-listed stages that already ran** (`plf_store._jumped`): after a review FAIL (onFail `then` = final verify), skipping the final verify and dispatching the live check was denied «You skipped verify, review».
   - Cause: a skip declaration only adds to `skipok`; `cur` stays at implement, and the check measured from `cur`.
   - ⇒ When `ret` is in `skipok` and after `cur`, the check starts at `ret`. `tests/test_pl_flow.py` `test_skipped_return_stage_*`.
   - ⚠A loop-back to stage `g` (`pre` backward move, `end` FAIL) drops `skipok` entries at index ≥ `g` (`_reopen`): a round-1 skip must be declared again. `st[t]["s"]` skip marks stay. A return-stage skip declared after the loop-back still counts.
-- **`pl_flow._mark` rebuilds `st[t]` from scratch**: a stage key with no carry line there vanishes on the next outcome change (`ag`·`m`·`p0`/`k`·`ps`·`cm` each have one).
+- **`plf_stage._mark` rebuilds `st[t]` from scratch**: a stage key with no carry line there vanishes on the next outcome change (`ag`·`m`·`p0`/`k`·`ps`·`cm` each have one).
   - ⇒ a new per-stage key gets a carry line in `_mark` plus a test that `_mark` done/back/fail/skip-after-run keeps it. `ps` = closed earlier passes `[{a, b, s}]` (≤ `PS_MAX` 6, appended in `pre`'s new-pass branch); `pl_runs._passes` drops the whole list on one bad entry so pass numbers never shift.
 - **Commit times `cm` must survive `_mark`**: `_commit_close` stamps `st[cur].cm` (≤ `CM_MAX` 4, newest last) on every non-dry-run `git commit` Pre, then the stage's own Post marks it done — without the carry the stamp vanished at once.
   - ⇒ carry line in `_mark`; subagent commits (`agent_id`) only stamp, main stamps and closes. `pl_runs` keeps numbers only; `plPass` shows a commit only inside `[p.a-5, cap)`. ⚠No git spawn in the hook. Test: `edge-subagent-commit` cp 4 (`cm` kept after done).
@@ -134,7 +139,7 @@ Moved from «Sessions: state, subagents, external CLIs».
 - **The retry dot keyed on the target's retry flashed every loop into that target** (two onFail edges into one stage both lit, whichever fired). ⇒ 48b `plPlrOverlay` copies `plr[].lb` to `lt[target].from = {source: n}`; 48d `plEdgesSvg` marks `.plel.fired` (solid) and fires the dot only on the edge whose own `n` grew (`E.seenRt`). Badge «↺ 1 from Verify · …» per source. `tests/test_pipeline_run.py` `LoopBack`.
   - ⚠Do not key the dot or the solid style on `lt[target].retry` again.
 - **Renamed stage title Final verify → Re-verify (Korean stage titles)** (2026-10-09). Old tags, other projects' files and stored runs still carry the old title.
-  - ⇒ One old→new map, copied where titles are compared: `hooks/pl_flow.py` `RENAMED` (tags + file stages/onFail), `chouette/pipeline_rules.py` `RENAMED` (one object; `pipeline_schema`, `pl_runs`, `pl_reqs`, `state_v1` import it: validation · run keys, lb, cur, plm, sub tags), runner `.claude/workflows/pipeline.js` `RENAMED` (in-memory, before validate), 48c `plTk` (page lookups). `tests/test_stage_rename.py` keeps the remaining copies (hook, runner, 48c) equal; `tests/test_pipeline_rules.py` pins the chouette side to one object.
+  - ⇒ One old→new map, copied where titles are compared: `hooks/plf_base.py` `RENAMED` (tags + file stages/onFail), `chouette/pipeline_rules.py` `RENAMED` (one object; `pipeline_schema`, `pl_runs`, `pl_reqs`, `state_v1` import it: validation · run keys, lb, cur, plm, sub tags), runner `.claude/workflows/pipeline.js` `RENAMED` (in-memory, before validate), 48c `plTk` (page lookups). `tests/test_stage_rename.py` keeps the remaining copies (hook, runner, 48c) equal; `tests/test_pipeline_rules.py` pins the chouette side to one object.
   - ⚠A run open across the rename keeps its old keys inside the hook's runs.json (cur, skipok, loops); only display maps them. Files are never rewritten automatically.
   - ⇒ superseded by plrun (see «Client-side run stitching drifted from the hook record» below; server `chouette/pl_runs.pl_model`).
 - **Client-side run stitching drifted from the hook record** (inferred «Estimated» stages, faded previous run, per-row hide, PLSEEN/PLPREV rebuilt per tab). ⇒ the server builds one model, row `plrun` (`chouette/pl_runs.pl_model`); 48b `plPrLt` only renders it, the loop-back pulse keys on `from[source]` while the target is `run`.
@@ -175,17 +180,17 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Orchestrator stage `agent: "main"` (`hooks/pipelines_brief.py`, chouette-change Requirements stage)
 
 - Cause: `pipelines_brief.BUILTIN` lacked `"main"`, so the session brief listed «missing agents: main» for a stage the orchestrator runs itself.
-- ⇒ `main` is a built-in agent name there, as in `pl_flow.NO_AGENT`.
+- ⇒ `main` is a built-in agent name there, as in `plf_base.NO_AGENT`.
 - ⚠Every chouette-change run does the Requirements stage (Bash `[pl:chouette-change/<Requirements stage title>]`) or declares `[pl-skip:chouette-change/<Requirements stage title>] <reason>` first — `pl_flow` denies an undeclared jump to the Design stage.
 
 ## Template copy turned `main` into general-purpose (`chouette/pipeline_new.py` `_from_template`)
 
 - Cause: `_from_template` replaced every agent missing from the project with general-purpose, so the «Cross-review (Codex)» orchestrator stage became a subagent stage.
-- ⇒ `main` is kept like `general-purpose` (same as `pl_flow.NO_AGENT`). Test: `test_create_cross_review_keeps_main_r1`.
+- ⇒ `main` is kept like `general-purpose` (same as `plf_base.NO_AGENT`). Test: `test_create_cross_review_keeps_main_r1`.
 - ⚠Do not drop `main` from the keep list: a subagent would get a `codex exec` task meant for the orchestrator (its guard makes it FAIL `unrelated`).
 - ⚠`_from_other` (copy from another project) needs the same keep list — it had its own loop and turned `main` into general-purpose. Test: `test_import_from_other_keeps_main`.
 
-## Runs folded into one slot (`hooks/pl_flow.py` `_boundary`, `_run_of`)
+## Runs folded into one slot (`hooks/plf_stage.py` `_boundary`, `_run_of`)
 
 - Cause: a run was replaced only when ended or idle 6 h, so a new change tagged at the first stage folded into the previous run and carried its stage marks and passes.
 - ⇒ A tagged Pre (or `[pl-skip:]`) of the first stage while the open run is past it closes that run (cur «run» → done, `end`), and `_run_of` opens a fresh one. The replaced run goes to runs.json `past[name]` (oldest first, `PAST_MAX` 5, only `st lb cur end t0 t1`).
@@ -274,7 +279,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ `plTagNames` also adds open `plrun` runs (`!r.end && plPrLive(r)`); the project is still picked by `plHomes` (`r.proj` first), so one run lands in one project.
 - ⚠Do not add ended runs or bypass `plHomes`: the dot would stay after the run or show in every repo of the session.
 
-## `[pl-none]` state lives in its own file (`hooks/pl_flow.py` `_none_decl`/`_none_gate`)
+## `[pl-none]` state lives in its own file (`hooks/plf_none.py` `_none_decl`/`_none_gate`)
 
 - Cause: the declaration and the once-per-session edit/commit deny need a per-session flag; `<sid>.json` is read by `agents.plm_of` as the main marker and `.runs.json` by `pl_runs`.
 - ⇒ `plmark/<sid>.none.json` = `{v, cat, t}` or `{v, nudge}` only; `nudge` is saved before the deny prints (same order as `_nudge`).
@@ -303,7 +308,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠A bare mark (`↺n`, «Unverified», short hash) carries `title` + `aria-label` in words (`Sent back here {n} times`, `Pass {k} of this stage — …`, `Commit made in this stage: <hash>`); the visible text stays as is. The pass picker reads «pass k ▾» in words: `↺` on the same node already means «sent back», one glyph for two meanings read as a loop count.
 - ⚠Clickable marks are at least 24x24px (WCAG 2.5.8), and a state is named by its word, never by colour or mark alone.
 
-## An open run with no closer stayed «running» 6 h (`pl_runs.pl_model` · `hooks/pl_flow.py` `_skip_ends`)
+## An open run with no closer stayed «running» 6 h (`pl_runs.pl_model` · `hooks/plf_stage.py` `_skip_ends`)
 
 - Cause: `end` is written only by a foreground last-stage Post, `[pl-end:]`, a commit or `_boundary`; main's push-only tail, a background last stage and skipped tails never close, and `PLR_KEEP_S` kept them listed for 6 h. A background stage also stays `run` (its Post is only the launch receipt), so skipping the rest wrote no ledger row and Findings kept a fixed item as recurring.
 - ⇒ The viewer shows an `end`-0 run ended at its last evidence after `PLR_OPEN_S` (30 min) with no live agent / bg task / main marker of that run; the hook ends a run when a skip leaves only skipped stages after a finished cur, or after a background cur whose agents and judge passes all have a final report (`_agents_ended`; cur is marked done before the ledger row).
@@ -349,19 +354,19 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Counts are global across projects (session id is never stored); a project-scope hook's 0 is still a real 0.
 - ⚠A 0 (and `never_ran`) needs ≥ 3 covered days (`HN_FIRE_MIN_D` · `VD_FIRE_MIN_D`) — coverage starts the day the store first saw a firing; before that a silent hook stays «?».
 
-## A guard deny that is not saved shows «Blocked 0» (`hooks/pl_guard.py` `_commit`/`_skip` · `pl_flow._deny_save`)
+## A guard deny that is not saved shows «Blocked 0» (`hooks/pl_guard.py` `_commit`/`_skip` · `plf_store._deny_save`)
 - Cause: pl_guard denied a commit before a required gate (and a `[pl-skip:]` of a required gate) but never wrote it to runs.json, so the Harness guard node read 0.
 - Fix: both go through `flow._deny_save` with codes `gate` / `skipgate`; a failed save never lifts the deny.
-- ⚠A new deny code goes in three allow-lists: `pl_flow.DENY_CODES`, `harness_flow.HF_DENY_CODES`, `pl_outcome.OC_DENY_CODES` (else dropped from result-layer counts), plus an `HN_FD` label.
+- ⚠A new deny code goes in three allow-lists: `plf_store.DENY_CODES`, `harness_flow.HF_DENY_CODES`, `pl_outcome.OC_DENY_CODES` (else dropped from result-layer counts), plus an `HN_FD` label.
 - ★Caught by the end-to-end replay set `tests/test_harness_e2e.py` (2026-10-26).
 
-## A run that no hook event ends stays «Running» (`pl_flow.post` `fin` · `pl_runs.pl_model` · `pl_guard._skip_stops`)
+## A run that no hook event ends stays «Running» (`plf_order.post` `fin` · `pl_runs.pl_model` · `pl_guard._skip_stops`)
 - Cause: a bg last stage returns before its agent finishes, and main's own Bash-marked stage is never denied by a Stop. In both cases `end` stayed 0 until PLR_OPEN_S (30 min), and plReq read «Running»/«Stopping».
 - Fix: the bg Post on the last stage stamps `fin`. pl_model ends that run at its agents' latest finish once none of them still runs. A `[pl-skip:]` of a run with an active Stop marker ends it (cur done, `stop`/`end`). Later skips of the remaining stages are a no-op.
 - ⚠Without a Stop, skips never end a run whose cur is still `run`: main may declare skips up front and then do the stage.
 - ⚠A skip after a stopped end must not open a fresh run. That run has no cur, so it stayed open for 6 h.
 
-## Strict mode can lock its own switch (`pl_flow._strict` · `_none_gate`)
+## Strict mode can lock its own switch (`plf_strict._strict` · `plf_none._none_gate`)
 - Cause: with `_policy.json` `{"enforce": "writes"}` every edit and main commit with no open run is denied, including edits to `_policy.json` and the pipeline files themselves.
 - Fix: open a run first (`[pl:quick-fix/<stage>]` or any pipeline), or escape: turn «Apply» off for the project, or edit `_policy.json` by hand outside Claude.
 - ⚠Deny every time on purpose: the deny-once nudge let a plain retry edit with no run. Never stamp `.none.json` in strict mode.
@@ -370,7 +375,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠A `"readonly": true` run (review) is skipped in both loops: without it an open review licensed main's edits. A missing/unreadable file counts as not readonly.
 - ⚠Shell writes (`>` `>>` `tee` `sed -i` into the repo) are denied with no run; the check is a heuristic, `python -c`/`cp`/`mv` pass.
 
-## A security-fix request locks a repo with no pipelines (`pl_flow._fix_gate` · `_fix_req`)
+## A security-fix request locks a repo with no pipelines (`plf_strict._fix_gate` · `_fix_req`)
 - Cause: the request's repo usually has no `.claude/pipelines`, so `_none_gate` returned before any check and edits ran with no run.
 - Fix: `_fix_gate` runs first in `_none_gate`; an open `security-fix` request in `plreq.json` (< 24 h, no `stop`/`closed`) denies edits, commits and shell writes in that git root until a `security-fix` run of the session is open (or ended < `STRICT_GRACE_S`).
 - ⚠The run matches by name only: the pipeline file lives in the Chouette home and runs with `--repo`, so its `proj` is the home.
@@ -415,7 +420,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Harness «Gate cost» reads blocks it cannot fully explain (`harness_cost`)
 - Cause: the inputs were never logged for this view — no strict-off record, no resume time on older runs, and other CLIs skip stages for themselves.
 - Fix: count what is known and keep the rest as «unknown» (pending / no resume), never as complied.
-- ⚠An automatic skip on another CLI (`pl_flow._jumped`) is a `skip` stage, so a block followed by it reads «Overridden».
+- ⚠An automatic skip on another CLI (`plf_store._jumped`) is a `skip` stage, so a block followed by it reads «Overridden».
 - ⚠Strict off = `_policy.json` mtime while its content is not `{"enforce":"writes"}`; a deleted file leaves no time and overrides nothing.
 - ⚠`dl[].r` (resume) is written only by hooks that ship with this view: blocks from before read «unknown» for up to 7 days.
 
@@ -425,7 +430,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ★2026-11-01, this repo, 30 days: 12 flagged → 1; all 12 were unrelated features, the 1 is 1c0160ea → e0639a02.
 - ⚠Do not bring back the «common file» rule or count doc/test files: the signal fires on every PASS again.
 
-## Run ledger per-stage `ss` and subagent tokens (`pl_flow._stage_summary` · `_stage_tokens`)
+## Run ledger per-stage `ss` and subagent tokens (`plf_ledger._stage_summary` · `_stage_tokens`)
 - Cause: a runs.jsonl row had only run totals, so stage cost and time were not comparable across runs; a token count of 0 for a stage the main agent ran read as «free».
 - Fix: row `ss` = `{title: {s: done|skip|back|fail, sec, n, tok}}` (≤ 32 stages, `run` → done, `sec` = `ps` passes + current pass); `tok` = `"usage"` lines of `[pl:<name>/<title>]`-tagged subagents with meta mtime in [t0, end], deduped by (message.id, requestId), same sum as `usage_index._uidx_scan`.
 - ⚠`tok: null` = unknown (main-run stage `m`, no transcript, a file over `TOK_FILE_MAX`, scan over `TOK_BUDGET_S` 0.3 s) — never write 0 for it; skip stages carry no `tok`; rows without `ss` are older rows.
@@ -517,7 +522,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Fix: this read-only route also accepts `proj` when `gitinfo._wt_main(proj)` passes `_proj_ok` (same as `git_view._repo_ok`); evidence is still read for the given path (its own git root).
 - ⚠Do not widen `_proj_ok` itself — it also guards `pipeline_del` and other write routes. `tests/test_harness_plat.py` `test_evidence_only_accepts_worktree_of_allowed_repo`.
 
-## Builtin runs: proj = definition dir, repo = filing dir (`hooks/pl_flow.py` `_run_repo` · `chouette/pl_runs.py`)
+## Builtin runs: proj = definition dir, repo = filing dir (`hooks/plf_ledger.py` `_run_repo` · `chouette/pl_runs.py`)
 - Cause: security-fix/security-checks live in the code dir, so `proj` (where `<name>.json` was found) filed a run on another repo's admin session under the Chouette project: ledger, report and `plrun` row.
 - Fix: at run start a builtin run gets `repo` once (newest open, fresh plreq.json entry for this sid and pipeline sent after the sid's previous run of it ended, else the cwd git root unless it is a code dir); ledger, `_head`, commit match, `_autoscore` row `proj` and `harness_flow._disk_runs` use `repo or proj`; `scripts/pl_report.py` accepts the code dir's builtin pf.
 - ⚠Never resolve stages, readonly or «Apply» from `repo`, and never spawn `pl_eval` for a builtin (its gates would run in the code dir); nothing is written in the target repo. `tests/test_pl_flow_builtin_repo.py`.
@@ -538,30 +543,30 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ Flag when the rise >= max(`OC_LB_RISE_MIN_PP` 5, `OC_LB_RISE_SD` 2 x sd), sd from the pooled share and both run counts. Still pure and deterministic; tests pin the bug-fix and verify sized cases.
 - ⚠No earlier runs stays unknown (healthy), never a 0% baseline. The guide `docs/verdicts/pl_loopback(.ko).md` states the rule — change it with the constants.
 
-## A stage effort locked out clients that send no `effort` (`hooks/pl_flow.py` `_fit` · `EFFORT_TAG`)
+## A stage effort locked out clients that send no `effort` (`hooks/plf_store.py` `_fit` · `hooks/plf_base.py` `EFFORT_TAG`)
 - Cause: a missing `effort` in the Agent input reads as "(none)" = mismatch, and `[pl-effort:]` took only the 5 levels; ★33 shipped stages set effort, so an Agent tool without the parameter was denied on every one of them.
 - Fix: `[pl-effort:<name>/<stage>=inherit]` stores `inherit`, which `_fit` drops (not in `EFFORTS`) = that stage is not checked for this run; the deny reason names it.
 - ⚠Never treat a missing `effort` key as unchecked by default (a model could skip the stage effort silently). `tests/test_pl_flow.py` `test_effort_inherit_unchecks_stage`.
 
-## Loop-back after a passing review (`hooks/pl_flow.py` `_verdict_pass`)
+## Loop-back after a passing review (`hooks/plf_stage.py` `_verdict_pass`)
 - Cause: nothing tied the `onFail.goto` loop-back to the review result, so the orchestrator went back to implement for minors. ★11-09..11-13: 5 of 17 review loop-backs in 22 chouette-change runs went back on a CLEAN/PASS review to fix minors.
 - Fix: `pre()` denies the goto (deny code `verdict`) when every agent of the current pass (`r["vp"][stage]` = ids `a` + returned dispatches `n`, both counted at Post) ends with `VERDICT: CLEAN|PASS` (last line of the SubagentHandback message or final text, tail of `subagents/agent-<id>.jsonl`); a new round (entered from another stage, or after back/fail/skip) drops the old ids.
 - ⚠Unknown is never a pass: id count != dispatches, no transcript, still running, an unanswered SendMessage prompt or no verdict line allows the loop-back. Never store the report text, only the ids and count. Never count `n` at Pre: a refused or re-sent dispatch gets Pre but no Post (★live: every Agent call refused once by the auto-mode classifier left n=4 for 2 ids, so a CLEAN+CLEAN review still looped back). `vp` stays out of `r["st"]` (`_mark` rebuilds it). `tests/test_pl_flow_verdict.py`.
 - ⚠The caller records every `pre()` deny reason; only the exact `VERDICT_DENY % r["cur"]` text is `verdict`, the rest is `jump`. Recording it as `jump` showed a correct refusal as «Stage jump» and inflated the jump count. A new deny code goes into `DENY_CODES`, `HF_DENY_CODES`, `OC_DENY_CODES` and web `HN_GD` (+ ko) together (`tests/test_pl_guard.py` `test_deny_codes_equal`).
 
-## Refused dispatch left in the stage count (`hooks/pl_flow.py` `_pend_prune`)
+## Refused dispatch left in the stage count (`hooks/plf_stage.py` `_pend_prune`)
 - Cause: `pre()` raises `st[stage].n` and `inflight` for every dispatch Pre; a call refused before it ran (auto-mode classifier, permission, another hook) gets no Post, so the ledger counted the refused try and its re-send (★11-14 live: n=4 for 2 reviewers), and the real Post kept `inflight` at 1 and withheld «PASS → next» for up to LOST_S.
 - Fix: a dispatch Pre records `[tool_use_id, stage]` in `r["pend"]`; its Post removes it, then prunes: reads the session transcript tail (1 MB) and takes back every pending id that already has a `tool_result` line (n and inflight minus 1) before `post()` counts what is left. The next Pre and `_ledger_add` prune again as the fallback.
 - Why Post is safe: a call's result line is written after its own Post hooks in ★7456/7456 Agent/Task/SendMessage calls (transcripts, 40 days); 0/4846 normal sibling pairs had a result on disk before that sibling's own Post. At the last successful sibling's Post the refused result was already on disk in 59/61 batches (foreground 48/49, median gap 2.6 s; background 11/12); the refused call was last in 59/86 refused pairs, so a Pre-only prune withheld «PASS → next» until LOST_S.
 - ⚠Drop the caller's own id (`_pend_done`) before the prune. No transcript, no id or id not in the tail = keep the count. Store ids and titles only, never the result text. `tests/test_pl_flow_pend.py`.
 
-## Refused last-stage Pres closed the run on the re-send (`hooks/pl_flow.py` `_boundary` · `_reissue`)
+## Refused last-stage Pres closed the run on the re-send (`hooks/plf_stage.py` `_boundary` · `_reissue`)
 - Cause: the auto-mode classifier refuses an Agent call after its Pre hook ran, so `pre()` moved cur with no Post. In a baseline → plan → refactor → verify → review run, refused Pres for verify then review left cur on the last stage; the re-sent verify tag read as a new request, `_boundary` closed the run and the fresh run denied it as skipping baseline, plan and refactor.
 - ⇒ `_reissue`: a backward tag whose stage was Pre'd within LOST_S, with no returned dispatch (`vp[x].n`) and no main marker (`m`) from it through cur, keeps the run. Tests `tests/test_pl_flow.py` `test_refused_last_stages_reissue_keeps_run` · `test_*_backward_tag_*`.
 - ⚠`inflight` cannot tell a re-send apart (`pre()` clears it on every stage change). Never count a Pre as «came back».
 - ⚠The refused stages keep their marks: the passed-over cur is marked «back», and the re-sent stage starts pass k+1.
 
-## A Post lost to the run-file lock flipped the review verdict (`hooks/pl_flow.py` `_flow` · `_Lock`)
+## A Post lost to the run-file lock flipped the review verdict (`hooks/pl_flow.py` `_flow` · `hooks/plf_store.py` `_Lock`)
 - Cause: a PostToolUse that could not take `<sid>.runs.json.lock` within `LOCK_WAIT_S` (2 s) logged `lock` and recorded nothing. The verdict pass (`vp` ids `a`, count `n`) is counted only at Post, so a lost BLOCKING reviewer Post left a=[CLEAN id], n=1: `_verdict_pass` read a pass and denied a valid loop-back, and `_pend_prune` then took the lost call back as refused. ★0 `lock` lines in 32 plmark/<sid>.why files since 2026-10-16, so latent.
 - Fix: Post opens `_Lock(path, POST_LOCK_WAIT_S)` (3 s); Pre and every other caller keep `LOCK_WAIT_S`. A holder that keeps the lock past 3 s still loses the Post (bounded, not eliminated). A lock older than `LOCK_STALE_S` is still taken over inside the wait.
 - ⚠Budget = wait + interpreter start (`START_MAX_S` 1.5 s, Windows, `plugin/hooks/pyrun.sh`) + work after the lock, inside the 5 s hook timeout. A first cut at 4.5 s could be killed while holding the lock: `_Lock.__exit__` never runs, the lockfile stays until `LOCK_STALE_S` and every Pre fails open meanwhile. Never raise the wait without that sum; `test_post_lock_wait_fits_hook_timeout` pins it. `tests/test_pl_flow_pend.py` `test_post_outwaits_a_live_lock_holder`.
@@ -576,7 +581,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ The hide/pagehide write runs only after this tab's first visible tick, and pagehide skips a tab that was already hidden: either one moved `seen` past an absence nobody had seen yet.
 - ⚠Strip text uses hh:mm only. A relative «N min ago» changes every poll, so `paintPipe`'s unchanged-HTML skip never fires and the Watch view rebuilds (closing selects, dropping hover tooltips) every 2.5 s. `tests/test_visit_strip_js.py`.
 - ⚠«gate passed» needs a run with a stamped `end`, no `stop`, and `cur` = the definition's last stage done|skip (`visitVerdict`); «every stage done» passed a run stopped at stage 2 of 6, because `_close_stale` closes a stopped cur stage as done. No loaded definition = unknown.
-- ⇒ Archived (past) runs are judged the same way since `hooks/pl_flow.py` `_archive` always writes `stop` (0 = not stopped); `pl_runs` sends `stop: null` for entries archived before that (no key), and those stay unknown. ⚠Never judge a past run by its t1 fallback: an idle-replaced run has no `end`, so it is dated but not proven finished. `tests/test_visit_strip_js.py` `test_r1_past_run_with_stop_key_counts_pass_and_its_commits`.
+- ⇒ Archived (past) runs are judged the same way since `hooks/plf_stage.py` `_archive` always writes `stop` (0 = not stopped); `pl_runs` sends `stop: null` for entries archived before that (no key), and those stay unknown. ⚠Never judge a past run by its t1 fallback: an idle-replaced run has no `end`, so it is dated but not proven finished. `tests/test_visit_strip_js.py` `test_r1_past_run_with_stop_key_counts_pass_and_its_commits`.
 - Cause: a run click opened another session's live run of the same name: `plOvSid`/`plLiveRun` (48b) prefer any live run, and `plViewRun` drops a `runSel` whose sid differs from that live run, so an ended session's run (head or past) never showed.
 - ⇒ `visitGo` sets `PLS.runSel = {sid, name, rid, cur, pin: true}` for head and past items; `plViewRun` serves a pin from `plPinRun` (that session's own plrun row, head or past by rid) before `plLiveRun`. The run picker keeps the pin on that session; «Back to current», another pick/project, or the row/rid leaving SESS ends it.
 - ⚠The «drop on a new live rid» rule stays for head-menu picks only; never apply it to a pin, or the live session wins again. `tests/test_pl_visit_pin_js.py`.
@@ -595,7 +600,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## A schema constant a core module needs (`chouette/pipeline_rules.py`)
 - Cause: core modules (`pl_runs`, `pl_reqs`, `state_v1`, `pl_outcome`, `harness_cost`, `harness_flow`) may not import the feature-owned `pipeline_schema` (test_arch feature_couplings), so each kept its own copy of `RENAMED`/`NAME`/`MODELS`/... and only value-equality tests kept them in step.
 - ⇒ `pipeline_rules` (no chouette imports, in no feature manifest) owns them; `pipeline_schema` and the core modules import the same objects. `tests/test_pipeline_rules.py` pins identity.
-- ⚠A schema constant a core module needs is moved into `pipeline_rules`, never copied; the only copies left are `hooks/pl_flow.py`, the runner and 48c (outside the chouette package). `tests/test_pipeline_rules.py` `test_no_name_copy` fails on another `[a-z0-9-]{1,40}` pattern under `chouette/`.
+- ⚠A schema constant a core module needs is moved into `pipeline_rules`, never copied; the only copies left are `hooks/plf_base.py`, the runner and 48c (outside the chouette package). `tests/test_pipeline_rules.py` `test_no_name_copy` fails on another `[a-z0-9-]{1,40}` pattern under `chouette/`.
 - ⚠Check a run name with `NAME.fullmatch`, never `re.match(r"^...$")`: `$` also matches before a trailing "\n", so `pl_runs.pl_runs_of` and `harness_flow._parse` accepted a run keyed `"ok\n"`. `test_trailing_newline_name_refused`.
 
 ## Stage «Delete» and file «Delete» share no attribute (`48d-pipeline-canvas.js`)
@@ -605,7 +610,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 ## Orchestrator stage agents are not missing agents (`chouette/harness_verdict.py`)
 - Cause: `_ref_vd` flagged agent `main` (a stage the main agent runs itself) as `ref_missing`; it was half of the live «bad» count.
-- ⇒ `VD_NO_AGENT = ("main", "claude")` skipped for agents only (a skill named `main` is still checked); a test pins it to `hooks/pl_flow.py` `NO_AGENT`.
+- ⇒ `VD_NO_AGENT = ("main", "claude")` skipped for agents only (a skill named `main` is still checked); a test pins it to `hooks/plf_base.py` `NO_AGENT`.
 
 ## Template gallery left open in Watch (`48e` `PLSTD` · `48k` `plModeSet`)
 - Cause: «Start from a template» draws from the global `PLSTD` through `plNewForm`, which `plWatchBody` also renders; closing Edit cleared only `PLS.diff`/`PLS.del`, so the gallery stayed above the Watch canvas.
@@ -640,7 +645,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠`plLoad(…, keep)` repaints with `plPaint(true)` (poll guards). A plain `plPaint()` rebuilt an open Run panel when the list changed: the request box lost focus mid-typing and an open model select closed (`plEditHold` does not cover `PLRUN`).
 - ⚠The «Ask AI for a draft» re-list in `plPoll` (every 20 s for 10 min) also loads with `keep`. A plain `plLoad(p, true)` repainted each time even with no change, dropping Run-panel focus and replacing an Edit in progress.
 
-## Judge passes are not stage dispatches (`hooks/pl_flow.py` `_judge` · `_judge_row` · `JUDGE_TAG`)
+## Judge passes are not stage dispatches (`hooks/plf_judge.py` `_judge` · `_judge_row` · `hooks/plf_base.py` `JUDGE_TAG`)
 - Cause: a judge scores a stage report but must not move, count or block the run, so it cannot carry the stage tag `[pl:]`.
 - Fix: `[pl-judge:<name>/<stage>=a|b]` is its own tag; Pre denies a misfit (writes nothing), Post stores only the agent id in `jg`; the ledger row `jd` holds rubric ids + y/n per pass or a `JD_WHY` code.
 - ⚠A description with both tags is denied. Never add a judge deny to `DENY_CODES` (pl_outcome and harness_flow mirror it) or let a judge pass touch cur/st/inflight/vp/pend.
@@ -649,7 +654,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Judge tokens fall outside «Stage cost»: `_stage_tokens` counts `[pl:]`-tagged agents only.
 - ⚠`hooks/pl_mark.py` `nudge` lets an Agent/Task pass only on a whole `TAG`/`JUDGE_TAG` match or `[pl:-]`, never a prefix: pl_flow treats a misshapen tag (`[pl-judge:x/y]`, `[pl:x]`) as untagged and leaves the deny to pl_mark, so a prefix check let it through both. The patterns are pinned equal to pl_flow's (`tests/test_pl_mark_hook.py`).
 
-## Finding lines never read as a deny (`hooks/pl_flow.py` `_gate_catch` · `_judge_fd` · `_fd_emit` · `r["gc"]`/`r["fn"]`)
+## Finding lines never read as a deny (`hooks/plf_stage.py` `_gate_catch` · `hooks/plf_judge.py` `_judge_fd` · `hooks/plf_stage.py` `_fd_emit` · `r["gc"]`/`r["fn"]`)
 - Cause: `_flow` returned `bool(out)` on Pre, and every Pre output used to be a deny; a gate-catch note on the loop-back Pre would make `_main` skip `_none_clear`/`_commit_close` as if the call were refused.
 - ⇒ `denied` is taken before `_fd_emit` merges the line; a note is sent once per item per run (`r["fn"]` keys `g|<title>` · `j|<title>|<id>`); the ledger row always carries `gc` (`{}` = no gate failed) and `sid`.
 - ⚠Only a stage with a `gate` counts; an ungated review loop-back is not a gate catch. A background judge pass is still running at its Post, so it gets no line (the ledger `jd` at run end still files it). pi is not in `EMIT`: counted, nothing printed.

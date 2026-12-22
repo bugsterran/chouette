@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._plflow import own
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 
 H = F.H
@@ -32,7 +33,7 @@ class PlNone(unittest.TestCase):
                      ("_now", lambda: self.t), ("CLAUDE_DIR", os.path.join(self.tmp, "user-claude")),
                      ("HOME_DIR", self.tmp), ("DIRS_DIR", os.path.join(self.tmp, "plbrief")),
                      ("DATA_DIR", self.tmp), ("_spawn", lambda argv: None)):
-            p = mock.patch.object(H, k, v)
+            p = mock.patch.object(own(H, k), k, v)
             p.start()
             self.addCleanup(p.stop)
         self.nf = os.path.join(self.marks, SID + ".none.json")
@@ -46,7 +47,7 @@ class PlNone(unittest.TestCase):
             ev["agent_id"] = agent
         out = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO(json.dumps(ev))), mock.patch("sys.stdout", out), \
-                mock.patch.object(H, "_nudge", lambda *a: None):
+                mock.patch.object(own(H, "_nudge"), "_nudge", lambda *a: None):
             H.main(["--platform", plat] if plat else [])
         v = out.getvalue()
         return json.loads(v)["hookSpecificOutput"] if v else None
@@ -72,7 +73,7 @@ class PlNone(unittest.TestCase):
     def test_r1_unknown_category_denied_with_allowed_list(self):
         o = self.bash("ls", "[pl-none:bogus] why")
         self.assertTrue(self.denied(o))
-        for c in H.NONE_CATS:
+        for c in own(H, "NONE_CATS").NONE_CATS:
             self.assertIn(c, o["permissionDecisionReason"])
         self.assertFalse(os.path.exists(self.nf))
 
@@ -111,15 +112,15 @@ class PlNone(unittest.TestCase):
 
     def test_r4_run_open_drops_nudge(self):
         self.assertTrue(self.denied(self.edit()))   # nudged
-        self.assertIn("nudge", H._none_load(self.nf))
+        self.assertIn("nudge", own(H, "_none_load")._none_load(self.nf))
         self.assertIsNone(self._ev("Agent", {"description": "[pl:alpha/s1] work", "subagent_type": "general-purpose"}))
         self.assertFalse(os.path.exists(self.nf))   # nothing else left: file removed
 
     def test_r4_run_open_keeps_category(self):
         self.edit()
-        H._none_save(self.nf, {"v": 1, "cat": "explore", "t": 1.0, "nudge": 1000.0})
+        own(H, "_none_save")._none_save(self.nf, {"v": 1, "cat": "explore", "t": 1.0, "nudge": 1000.0})
         self._ev("Agent", {"description": "[pl:alpha/s1] work", "subagent_type": "general-purpose"})
-        self.assertEqual(H._none_load(self.nf), {"v": 1, "cat": "explore", "t": 1.0})
+        self.assertEqual(own(H, "_none_load")._none_load(self.nf), {"v": 1, "cat": "explore", "t": 1.0})
 
     def test_r3_transcript_repo_with_pipelines_does_not_lend_them(self):
         # cwd repo A (no pipelines); the transcript cd'd into repo B (pipelines): an edit in A is never denied
@@ -128,7 +129,7 @@ class PlNone(unittest.TestCase):
             f.write(json.dumps({"type": "assistant", "message": {"content": [
                 {"type": "tool_use", "input": {"command": "cd %s && ls" % self.proj}}]}}) + "\n")
         ev = {"session_id": SID, "cwd": self.bare, "transcript_path": tp}
-        self.assertIn(self.proj, H.session_dirs(ev))   # precondition: session dirs do see repo B
+        self.assertIn(self.proj, own(H, "session_dirs").session_dirs(ev))   # precondition: session dirs do see repo B
         self.assertFalse(self.denied(self.edit(root=self.bare, cwd=self.bare, tp=tp)))
         self.assertFalse(self.denied(self.bash("git commit -m x", "commit", cwd=self.bare, tp=tp)))
         self.assertFalse(os.path.exists(self.nf))

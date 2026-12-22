@@ -19,20 +19,20 @@ from chouette.agents import _agent_meta, _subs_mt
 from chouette.transcript import _tail_lines
 
 PLR_DIR = os.path.join(DATA_DIR, "plmark")
-PLR_KEEP_S = 6 * 3600     # = hooks/pl_flow.py IDLE_S: an older run is over and the next tag opens a new one
+PLR_KEEP_S = 6 * 3600     # = hooks/plf_base.py IDLE_S: an older run is over and the next tag opens a new one
 # An un-ended run idle past PLR_KEEP_S is listed «resting» (the hook continues it on its next stage) up to this age;
 # = harness_flow.HF_KEEP_S, and it bounds how long an abandoned runs file is still read.
 PLR_REST_S = 7 * 86400
-PLR_GP_MAX = 16           # idle gaps per run; = hooks/pl_flow.py GP_MAX (a smaller cap here drops gaps the hook kept)
+PLR_GP_MAX = 16           # idle gaps per run; = hooks/plf_stage.py GP_MAX (a smaller cap here drops gaps the hook kept)
 _PLR_DOC_MEMO = BoundedMemo(64)   # path -> parsed runs file older than PLR_KEEP_S, stamped (mtime, size)
 PLR_MAX = 8               # runs per session row
 PLR_READ_MAX = 262144     # bytes read from one runs file; ⚠a cut file fails to parse and loses every run, and `past` multiplies its size
 PLR_STAGES_MAX = 32       # stages per run
 _PLR_SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 PLR_NONE_MAX = 4096       # bytes of <sid>.none.json; larger -> None
-PLR_NONE_CATS = ("small-fix", "no-fit", "explore", "other")   # = hooks/pl_flow.py [pl-none:<cat>] allow-list
-PLR_NONE_LOG = "none-log.jsonl"   # = hooks/pl_flow.py NONE_LOG
-PLR_NONE_LOG_MAX = 262144         # bytes read from its tail; = hooks/pl_flow.py NONE_LOG_MAX
+PLR_NONE_CATS = ("small-fix", "no-fit", "explore", "other")   # = hooks/plf_base.py NONE_CATS
+PLR_NONE_LOG = "none-log.jsonl"   # = hooks/plf_none.py NONE_LOG
+PLR_NONE_LOG_MAX = 262144         # bytes read from its tail; = hooks/plf_none.py NONE_LOG_MAX
 _PLR_ST = ("run", "done", "skip", "back", "fail")
 PLR_AG_MAX = 24           # stage agents kept per run (oldest first)
 PLR_AG_SLACK_S = 5        # meta mtime may sit this far outside [t0, end|now]
@@ -43,9 +43,9 @@ PLR_MODEL_MAX = 6         # runs in row `plrun`
 PLR_MODEL_AG_RUNS = 3     # open runs (newest first) carrying per-stage `ag`, plus the newest ended run
 PLR_PROJ_MAX = 300        # chars of `proj`; longer / relative / control chars -> ""
 PLR_LAB_MAX = 120
-PLR_PAST_MAX = 5          # earlier runs per name in row `past` (= hooks/pl_flow.py past cap)
-PLR_IDS_MAX = 8           # = hooks/pl_flow.py AG_IDS_MAX
-PLR_PS_MAX = 6            # = hooks/pl_flow.py PS_MAX
+PLR_PAST_MAX = 5          # earlier runs per name in row `past` (= hooks/plf_stage.py PAST_MAX)
+PLR_IDS_MAX = 8           # = hooks/plf_stage.py AG_IDS_MAX
+PLR_PS_MAX = 6            # = hooks/plf_stage.py PS_MAX
 PLR_OPEN_S = 1800         # open run with no evidence this long and nothing live -> shown ended at its last evidence
 PLR_STALE_S = 600         # cur «run» with no tagged evidence this long -> «hold» idle (busy signal alone cannot keep it lit)
 PLR_TITLE_MAX = 80       # stage title cap = `_PLR_TAG` group 2; ⚠every cut must use it or one stage splits in two
@@ -175,7 +175,7 @@ def pl_none(sid):
 
 def pl_none_counts(days=7, now=None):
     """R3: {proj: {cat: n}} of [pl-none:<cat>] declarations in the last `days` from plmark/none-log.jsonl
-    (hooks/pl_flow.py _none_log). Reads at most the newest PLR_NONE_LOG_MAX bytes; bad lines and unknown cats are skipped."""
+    (hooks/plf_none.py _none_log). Reads at most the newest PLR_NONE_LOG_MAX bytes; bad lines and unknown cats are skipped."""
     now = time.time() if now is None else now
     try:
         with open(os.path.join(PLR_DIR, PLR_NONE_LOG), "rb") as f:
@@ -220,7 +220,7 @@ def _load_past(past, now):
             for r in xs[-PLR_PAST_MAX:]:
                 got = pl_runs_of("", now, _raw={name: r})
                 for g in got:
-                    g["sk"] = "stop" in r   # stop known: the hook writes the key on every new archive (hooks/pl_flow.py _archive)
+                    g["sk"] = "stop" in r   # stop known: the hook writes the key on every new archive (hooks/plf_stage.py _archive)
                 rows += got
             if rows:
                 out[name] = sorted(rows, key=lambda r: -r["t0"])[:PLR_PAST_MAX]

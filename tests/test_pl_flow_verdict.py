@@ -9,6 +9,7 @@ from unittest import mock
 
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 from tests._load import chouette  # noqa: F401  (package bootstrap)
+from tests._plflow import own
 
 H = F.H
 N, SID = F.N, F.SID
@@ -262,20 +263,20 @@ class Verdict(_Base):
 
     def test_agent_verdict_unit(self):
         fp = os.path.join(self.subs, "agent-u.jsonl")
-        self.assertRaises(OSError, H._agent_verdict, fp)
+        self.assertRaises(OSError, own(H, "_agent_verdict")._agent_verdict, fp)
         self.agent("u", _handback("VERDICT: FAIL"))
-        self.assertEqual(H._agent_verdict(fp), "FAIL")
+        self.assertEqual(own(H, "_agent_verdict")._agent_verdict(fp), "FAIL")
         self.agent("u", [{"type": "api-request-blob", "message": {"role": "assistant", "content": [
             {"type": "text", "text": "VERDICT: PASS"}]}}])
-        self.assertIsNone(H._agent_verdict(fp))   # not an assistant record
-        with mock.patch.object(H, "VERDICT_TAIL", 64):
+        self.assertIsNone(own(H, "_agent_verdict")._agent_verdict(fp))   # not an assistant record
+        with mock.patch.object(own(H, "VERDICT_TAIL"), "VERDICT_TAIL", 64):
             self.agent("u", _handback("VERDICT: PASS"))
-            self.assertIsNone(H._agent_verdict(fp))   # the handback record is cut by the tail window → unknown
+            self.assertIsNone(own(H, "_agent_verdict")._agent_verdict(fp))   # the handback record is cut by the tail window → unknown
 
     def test_verdict_pass_never_raises(self):
-        self.assertFalse(H._verdict_pass({"vp": {"리뷰": {"a": ["../x"], "n": 1}}}, "리뷰"))
-        self.assertFalse(H._verdict_pass({"vp": "bad"}, "리뷰"))
-        self.assertFalse(H._verdict_pass(None, "리뷰"))
+        self.assertFalse(own(H, "_verdict_pass")._verdict_pass({"vp": {"리뷰": {"a": ["../x"], "n": 1}}}, "리뷰"))
+        self.assertFalse(own(H, "_verdict_pass")._verdict_pass({"vp": "bad"}, "리뷰"))
+        self.assertFalse(own(H, "_verdict_pass")._verdict_pass(None, "리뷰"))
 
 
 if __name__ == "__main__":

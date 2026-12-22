@@ -11,6 +11,7 @@ from datetime import datetime
 from unittest import mock
 
 from tests._load import ROOT, chouette
+from tests._plflow import own
 
 gv = chouette("git_view")
 ss = chouette("structure_scan")
@@ -111,8 +112,8 @@ class WindowsPaths(unittest.TestCase):
             def __getattr__(self, name):
                 return getattr(os, name)
         home = "C:\\Users\\RUNNER~1"   # ⚠`\U` was read as a regex template escape and raised
-        with mock.patch.object(H, "os", _SepOs()), mock.patch.object(H, "HOME_DIR", home):
-            self.assertEqual(H._touched([home + "\\agent", home + "\\origin"], tp), [home + "\\agent"])
+        with mock.patch.object(own(H, "_touched"), "os", _SepOs()), mock.patch.object(own(H, "HOME_DIR"), "HOME_DIR", home):
+            self.assertEqual(own(H, "_touched")._touched([home + "\\agent", home + "\\origin"], tp), [home + "\\agent"])
 
     def test_subagent_paths_any_separator(self):
         ag = chouette("agents")

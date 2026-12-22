@@ -27,7 +27,7 @@ GIT_ARGV_OWNERS = {("chouette/gitinfo.py", "git_argv"), ("chouette/gitinfo.py", 
                    ("chouette/gitinfo.py", "_git_run_capped"), ("chouette/gitinfo.py", "_git_version"),
                    ("chouette/gitinfo.py", "git_write_argv"),
                    # plugin ships hooks/ only, so the hook cannot import gitinfo; its opts are pinned equal to GIT_SAFE_OPTS in test_ev_hook
-                   ("hooks/ev_hook.py", "git_status"), ("hooks/pl_flow.py", "_head")}
+                   ("hooks/ev_hook.py", "git_status"), ("hooks/plf_base.py", "_head")}
 # Work-popup files: the one place message bodies may be rendered (AGENTS.md rule 1 exception).
 WORK_POPUP_RE = re.compile(r"^35[a-z]?-worklog")
 BODY_KEYS = ("reply", "task", "prompt", "says", "arg")
@@ -45,6 +45,10 @@ def _read(p):
 def _chouette_files():
     return sorted(p for p in glob.glob(os.path.join(ROOT, "chouette", "*.py"))
                   if os.path.basename(p) not in ("__init__.py", "__main__.py"))
+
+
+def _hook_files():
+    return sorted(glob.glob(os.path.join(ROOT, "hooks", "*.py")))
 
 
 def _server_py():
@@ -541,7 +545,7 @@ def collect():
         "layering": viol,
         "lazy_upward_imports": lazy,
         "ownership": ownership(),
-        "py_file_lines": {_rel(p): _nlines(p) for p in _chouette_files() if _nlines(p) > PY_FILE_CAP},
+        "py_file_lines": {_rel(p): _nlines(p) for p in _chouette_files() + _hook_files() if _nlines(p) > PY_FILE_CAP},
         "js_file_lines": {_rel(p): _nlines(p) for p in _js_files() if _nlines(p) > JS_FILE_CAP},
         "py_func_lines": long_functions(),
         "safety": [re.sub(r":\d+ ", " ", v) for v in safety()],
@@ -610,12 +614,52 @@ class Arch(unittest.TestCase):
         self._list_rule("ownership", ownership(), "assignment to another module's global — fix it in the owner module")
 
     def test_size_caps(self):
-        self._count_rule("py_file_lines", {_rel(p): _nlines(p) for p in _chouette_files()}, PY_FILE_CAP,
-                         "chouette/*.py over %d lines — split it" % PY_FILE_CAP)
+        self._count_rule("py_file_lines", {_rel(p): _nlines(p) for p in _chouette_files() + _hook_files()}, PY_FILE_CAP,
+                         "chouette/*.py or hooks/*.py over %d lines — split it" % PY_FILE_CAP)
         self._count_rule("js_file_lines", {_rel(p): _nlines(p) for p in _js_files()}, JS_FILE_CAP,
                          "web/js/*.js over %d lines — split it at a top-level statement" % JS_FILE_CAP)
         self._count_rule("py_func_lines", long_functions(), PY_FUNC_CAP,
                          "python function over %d lines" % PY_FUNC_CAP)
+
+    def test_plf_modules(self):
+        # hooks/pl_flow.py + plf_*.py: a duplicate name or a from-import copy makes a test patch miss (live files), and a
+        # wrong plf_x.NAME only raises inside a fail-open try, so the hook goes quiet instead of failing.
+        def imports(p):
+            return [a.name for n in ast.walk(_tree(p)) if isinstance(n, ast.Import) for a in n.names if a.name.startswith("plf_")]
+
+        def names(p):
+            out = []
+            for n in _tree(p).body:
+                if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+                    out.append(n.name)
+                elif isinstance(n, ast.Assign):
+                    out += [y.id for t in n.targets for y in ast.walk(t) if isinstance(y, ast.Name)]
+            return out
+        hooks = os.path.join(ROOT, "hooks")
+        entry = os.path.join(hooks, "pl_flow.py")
+        order = imports(entry)
+        self.assertEqual(sorted(order), [os.path.basename(p)[:-3] for p in _hook_files() if os.path.basename(p).startswith("plf_")])
+        path = {m: os.path.join(hooks, m + ".py") for m in order}
+        own = {m: names(p) for m, p in path.items()}
+        flat = [n for m in order for n in own[m]] + names(entry)
+        self.assertEqual(sorted({n for n in flat if flat.count(n) > 1}), [], "defined twice")
+        for i, m in enumerate(order):
+            self.assertEqual([d for d in imports(path[m]) if d not in order[:i]], [], m + " imports a later module")
+        for p in list(path.values()) + [entry]:
+            bad = ["%d %s.%s" % (n.lineno, n.value.id, n.attr) for n in ast.walk(_tree(p))
+                   if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in own
+                   and n.attr not in own[n.value.id]]
+            self.assertEqual(bad, [], _rel(p) + " reads a name its module does not define")
+        for p in _hook_files() + glob.glob(os.path.join(ROOT, "tests", "*.py")) + glob.glob(os.path.join(ROOT, "scripts", "*.py")):
+            bad = [n.lineno for n in ast.walk(_tree(p)) if isinstance(n, ast.ImportFrom) and (n.module or "").startswith("plf_")]
+            self.assertEqual(bad, [], _rel(p) + ": import the module, not its names")
+        # pl_guard gets every module's names as `flow`; pl_mark reaches the owner module through the entry.
+        used = {n.attr for n in ast.walk(_tree(os.path.join(hooks, "pl_guard.py")))
+                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "flow"}
+        self.assertEqual(sorted(used - set(flat)), [], "pl_guard reads a name no module defines")
+        copy = next(n.value for n in _tree(os.path.join(ROOT, "scripts", "build_plugin.py")).body
+                    if isinstance(n, ast.Assign) and n.targets[0].id == "COPY")
+        self.assertEqual([m for m in order if "hooks/%s.py" % m not in ast.literal_eval(copy)], [], "missing in COPY")
 
     def test_safety(self):
         found = [re.sub(r":\d+ ", " ", v) for v in safety()]

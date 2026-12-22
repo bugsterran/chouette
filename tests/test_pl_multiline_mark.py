@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._plflow import own
+
 _HOOKS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks")
 
 
@@ -29,14 +31,14 @@ END = 'cd /tmp\npython3 scan.py --last\necho "[pl-end:%s/review]"\necho "[pl:-]"
 class MarkMatch(unittest.TestCase):
     def test_block_identical(self):
         def blk(mod):
-            with open(mod.__file__, encoding="utf-8") as f:
+            with open(own(mod, "mark_match").__file__, encoding="utf-8") as f:
                 s = f.read()
             return s[s.index("# --- later-line marker"):s.index("# --- end later-line marker ---")]
         self.assertEqual(blk(M), blk(F))
 
     def test_cases(self):
         for mod in (M, F):
-            mm = mod.mark_match
+            mm = own(mod, "mark_match").mark_match
             m = mm(END)
             self.assertEqual((m.group(1), m.group(3), m.group(4)), ("-end", PL, "review"))   # first marker wins
             self.assertEqual(mm("ls\n  printf '[pl:x/a]'").group(3), "x")
@@ -50,7 +52,7 @@ class MarkMatch(unittest.TestCase):
 
     def test_segments(self):
         for mod in (M, F):
-            mm = mod.mark_match
+            mm = own(mod, "mark_match").mark_match
             self.assertEqual(mm('cd /d; echo "[pl:p/s]"').group(3), "p")
             self.assertEqual(mm('cd /d && echo "[pl-end:p/s]"').group(1), "-end")
             self.assertEqual(mm('cd /d\na | b; echo "[pl-end:p/s]"').group(4), "s")
@@ -61,7 +63,7 @@ class MarkMatch(unittest.TestCase):
 
     def test_quote_spans_lines(self):   # a marker line inside a multi-line quoted string is text, not a marker
         for mod in (M, F):
-            mm = mod.mark_match
+            mm = own(mod, "mark_match").mark_match
             for c in ('git commit -m "subject\necho "[pl:p/s]"', "git commit -m 'a\necho [pl-end:p/s]\nb'",
                       'x="a\nb; echo [pl:p/s]"'):
                 self.assertIsNone(mm(c), c)
@@ -70,7 +72,7 @@ class MarkMatch(unittest.TestCase):
 
     def test_heredoc_only_unquoted(self):   # `<<` inside quotes or $((..)) does not start a heredoc
         for mod in (M, F):
-            mm = mod.mark_match
+            mm = own(mod, "mark_match").mark_match
             self.assertEqual(mm('echo "a <<EOF"\necho "[pl-end:p/s]"').group(4), "s")
             self.assertEqual(mm('x=$((a<<b))\necho "[pl-end:p/s]"').group(4), "s")
             self.assertIsNone(mm("cat <<EOF\necho \"[pl-end:p/s]\"\nEOF x"))
@@ -95,8 +97,8 @@ class Hooks(unittest.TestCase):
                 ("_head", lambda proj: "abc1234"))
         for mod, pairs in ((M, common), (F, common + flow)):
             for k, v in pairs:
-                if hasattr(mod, k):
-                    p = mock.patch.object(mod, k, v)
+                if mod is F or hasattr(mod, k):
+                    p = mock.patch.object(own(mod, k), k, v)
                     p.start()
                     self.addCleanup(p.stop)
 

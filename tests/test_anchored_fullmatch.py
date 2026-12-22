@@ -49,7 +49,7 @@ def _anchored_compile(node):
 def scan(trees, aliases=None):
     """file:line hits — an anchored pattern applied with .match/.search (named, imported, module.attr or loop var).
 
-    aliases: {name: module} for module objects passed around as parameters (pl_guard gets pl_flow as `flow`).
+    aliases: {name: module} for module objects passed around as parameters (pl_guard gets pl_flow's names as `flow`; its regexes live in plf_base).
     """
     compiled, boxes = {}, {}
     for mod, tree in trees.items():
@@ -138,7 +138,7 @@ class Guard(unittest.TestCase):
                 if fn.endswith(".py"):
                     with open(os.path.join(d, fn), encoding="utf-8") as f:
                         files[fn[:-3]] = f.read()
-            hits += [os.path.join(sub, h) for h in scan(_trees(files), {"flow": "pl_flow"})]
+            hits += [os.path.join(sub, h) for h in scan(_trees(files), dict({"flow": "plf_base"}, **{m: m for m in files if m.startswith("plf_")}))]
         self.assertEqual(hits, [], "anchored ^...$ applied with match/search; use fullmatch:\n" + "\n".join(hits))
 
     def test_guard_catches_each_shape(self):

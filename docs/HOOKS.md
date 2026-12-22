@@ -142,9 +142,12 @@ Agent/Task/SendMessage clears it. Stores pipeline, stage, time and cwd only. The
 Tracks each tagged pipeline run in `plmark/<session_id>.runs.json` (current stage, finished stages, slices in flight,
 loop rounds, times; never descriptions or output). ⚠Never `<session_id>.json`, which `pl_mark.py` owns.
 
+The code is split over `hooks/plf_*.py`; only `pl_flow.py` is registered. ⚠Keep them in the same folder: with one missing the
+hook prints nothing and exits 0, so no stage is checked.
+
 - Pre: a tag opens a run (none open, or last one ended). A run idle over 6 h opens a new one unless the tag continues it:
   the next stage, the current stage's `onFail.goto` or pending return, or the current stage while it has work in flight.
-  A continued run keeps its start and records the idle stretch (last activity to resume) in `gp` (newest 4), which is
+  A continued run keeps its start and records the idle stretch (last activity to resume) in `gp` (newest 16), which is
   left out of its total time. A jump forward past unrun stages
   (`onlyOnJump` stages excepted) is denied once per skipped stage; dispatching again passes. Earlier stages always pass;
   tagging the current stage's `onFail.goto` counts a loop round and returns to it (or `onFail.then`).
@@ -226,7 +229,7 @@ calls (`PreToolUse`) and again after `Task|Agent|SendMessage` (`PostToolUse`). T
 
 - ⚠Trade-off: `pl_flow.py` runs before every Task, Agent, SendMessage, Bash and Edit-family call (and after
   Task/Agent/SendMessage), so a broken interpreter or a hook timeout blocks every such call, not only commits.
-- Errors inside `pl_flow.py` are still caught and exit 0; `onFailure` covers only start failure, timeout and an
+- Errors inside `pl_flow.py`, and a missing or broken `plf_*.py`, still exit 0 (the latter with one stderr line); `onFailure` covers only start failure, timeout and an
   unexpected exit code.
 - ★Measured 2026-10-29 (`claude -p`, `PreToolUse` Bash test hook, timeout 1 s), 2.1.312: timeout → blocked,
   `PreToolUse:Bash hook error: [<command>]: timed out; blocking because onFailure is "block"`; exit 1 → blocked,

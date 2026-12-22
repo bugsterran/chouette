@@ -9,6 +9,7 @@ from unittest import mock
 
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 from tests._load import chouette  # noqa: F401  (package bootstrap)
+from tests._plflow import own
 
 H = F.H
 N, SID = F.N, F.SID
@@ -150,8 +151,8 @@ class Pend(_Base):
     def test_post_outwaits_a_live_lock_holder(self):
         """A dispatch Post blocked past LOCK_WAIT_S by a live holder still records vp n and clears pend."""
         self.assertIsNone(self.ev("PreToolUse", "설계", "toolu_L1"))
-        with mock.patch.object(H, "LOCK_WAIT_S", 0.2), mock.patch.object(H, "POST_LOCK_WAIT_S", 0.9), \
-                mock.patch.object(H, "LOCK_STALE_S", 5.0):
+        with mock.patch.object(own(H, "LOCK_WAIT_S"), "LOCK_WAIT_S", 0.2), mock.patch.object(own(H, "POST_LOCK_WAIT_S"), "POST_LOCK_WAIT_S", 0.9), \
+                mock.patch.object(own(H, "LOCK_STALE_S"), "LOCK_STALE_S", 5.0):
             self._hold_lock(0.5)
             o = self.ev("PostToolUse", "설계", "toolu_L1")
         self.assertIn("PASS → next", (o or {}).get("additionalContext", ""))
@@ -161,32 +162,32 @@ class Pend(_Base):
     def test_post_lock_wait_fits_hook_timeout(self):
         """Post wait + worst interpreter start leaves at least 0.5 s for the work after the lock inside the hook
         timeout (a hook killed while holding the lock blocks every Pre until LOCK_STALE_S)."""
-        self.assertLessEqual(H.POST_LOCK_WAIT_S + H.START_MAX_S + 0.5, H.HOOK_TIMEOUT_S)
-        self.assertGreater(H.POST_LOCK_WAIT_S, H.LOCK_WAIT_S)
+        self.assertLessEqual(own(H, "POST_LOCK_WAIT_S").POST_LOCK_WAIT_S + own(H, "START_MAX_S").START_MAX_S + 0.5, own(H, "HOOK_TIMEOUT_S").HOOK_TIMEOUT_S)
+        self.assertGreater(own(H, "POST_LOCK_WAIT_S").POST_LOCK_WAIT_S, own(H, "LOCK_WAIT_S").LOCK_WAIT_S)
         with open(os.path.join(os.path.dirname(H.__file__), "..", "plugin", "hooks", "hooks.json"), encoding="utf-8") as f:
             outs = [h.get("timeout") for g in json.load(f)["hooks"].get("PostToolUse", []) for h in g.get("hooks", [])
                     if "pl_flow.py" in (h.get("command") or "")]
         self.assertTrue(outs)
-        self.assertTrue(all(t == H.HOOK_TIMEOUT_S for t in outs), outs)
+        self.assertTrue(all(t == own(H, "HOOK_TIMEOUT_S").HOOK_TIMEOUT_S for t in outs), outs)
 
     def test_pre_still_gives_up_after_lock_wait(self):
         """Pre keeps LOCK_WAIT_S: with the lock held it records nothing and returns before the holder lets go."""
         import time
-        with mock.patch.object(H, "LOCK_WAIT_S", 0.2), mock.patch.object(H, "POST_LOCK_WAIT_S", 0.9), \
-                mock.patch.object(H, "LOCK_STALE_S", 5.0):
+        with mock.patch.object(own(H, "LOCK_WAIT_S"), "LOCK_WAIT_S", 0.2), mock.patch.object(own(H, "POST_LOCK_WAIT_S"), "POST_LOCK_WAIT_S", 0.9), \
+                mock.patch.object(own(H, "LOCK_STALE_S"), "LOCK_STALE_S", 5.0):
             self._hold_lock(0.5)
             t0 = time.monotonic()
             self.assertIsNone(self.ev("PreToolUse", "설계", "toolu_L2"))
             took = time.monotonic() - t0
         self.assertLess(took, 0.45)
-        self.assertNotIn(N, H._load(os.path.join(self.marks, SID + ".runs.json"))["runs"])   # nothing recorded
+        self.assertNotIn(N, own(H, "_load")._load(os.path.join(self.marks, SID + ".runs.json"))["runs"])   # nothing recorded
 
     def test_results_reads_ids_only_from_tool_result_lines(self):
         with open(self.tp, "w", encoding="utf-8") as f:
             f.write(json.dumps({"type": "progress", "tool_use_id": "toolu_P"}) + "\n")
         self.result("toolu_Q")
-        self.assertEqual(H._results(self.tp), {"toolu_Q"})
-        self.assertIsNone(H._results(os.path.join(self.tmp, "missing.jsonl")))
+        self.assertEqual(own(H, "_results")._results(self.tp), {"toolu_Q"})
+        self.assertIsNone(own(H, "_results")._results(os.path.join(self.tmp, "missing.jsonl")))
 
 
 if __name__ == "__main__":

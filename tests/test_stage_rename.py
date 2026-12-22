@@ -10,6 +10,7 @@ import tempfile
 import unittest
 
 from tests._load import chouette, js_fn
+from tests._plflow import own
 from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -32,7 +33,7 @@ class Copies(unittest.TestCase):
         self.assertEqual(chouette("pipeline_schema").RENAMED, want)
         self.assertEqual(chouette("pl_runs").RENAMED, want)
         self.assertEqual(chouette("pipeline_rules").RENAMED, want)
-        self.assertEqual(H.RENAMED, want)
+        self.assertEqual(own(H, "RENAMED").RENAMED, want)
         with open(os.path.join(ROOT, ".claude", "workflows", "pipeline.js"), encoding="utf-8") as f:
             src = f.read()
         m = re.search(r"^const RENAMED = (\{[^}]*\})", src, re.M)
@@ -62,10 +63,10 @@ class Legacy(unittest.TestCase):
         os.makedirs(d)
         with open(os.path.join(d, "demo.json"), "w", encoding="utf-8") as f:
             json.dump(_legacy_pipe(), f, ensure_ascii=False)
-        st, _ = H._stages(self.tmp, "demo")
+        st, _ = own(H, "_stages")._stages(self.tmp, "demo")
         self.assertEqual([s["title"] for s in st], ["구현", "리뷰", NEW])
         self.assertEqual(st[1]["onFail"], {"goto": "구현", "max": 1, "then": NEW})
-        self.assertEqual(H._ren(OLD), NEW)
+        self.assertEqual(own(H, "_ren")._ren(OLD), NEW)
 
     def test_pl_runs_maps_stored_old_keys(self):
         PR = chouette("pl_runs")

@@ -5,6 +5,7 @@ import os
 import unittest
 from unittest import mock
 
+from tests._plflow import own
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 
 H = F.H
@@ -18,7 +19,7 @@ class Ledger(_Base):
         os.makedirs(os.path.join(self.proj, ".git"))   # the ledger is written for git repos only
         key = hashlib.sha1(os.path.realpath(self.proj).encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
         self.lf = os.path.join(self.tmp, "eval", key, "runs.jsonl")
-        p = mock.patch.object(H, "_head", lambda proj: "abc1234")
+        p = mock.patch.object(own(H, "_head"), "_head", lambda proj: "abc1234")
         p.start()
         self.addCleanup(p.stop)
 
@@ -58,7 +59,7 @@ class Ledger(_Base):
 
     def test_denied_commit_writes_no_row(self):
         self.pre("설계"), self.post("설계")
-        with mock.patch.object(H, "_flow", lambda plat, ev: True):   # a guard denied the commit
+        with mock.patch.object(own(H, "_flow"), "_flow", lambda plat, ev: True):   # a guard denied the commit
             self._cmd("git commit -m x")
         self.assertEqual(self.rows(), [])
         self.assertEqual(self.run_()["end"], 0)
@@ -71,15 +72,15 @@ class Ledger(_Base):
 
     def test_same_run_closed_twice_one_row(self):
         r = {"proj": self.proj, "t0": 7.0, "lb": []}
-        H._ledger_add(r, F.N, 100.0)
-        H._ledger_add(dict(r), F.N, 119.0)   # the same run closed again from another session's runs file
-        H._ledger_add(dict(r, t0=8.0), F.N, 120.0)
+        own(H, "_ledger_add")._ledger_add(r, F.N, 100.0)
+        own(H, "_ledger_add")._ledger_add(dict(r), F.N, 119.0)   # the same run closed again from another session's runs file
+        own(H, "_ledger_add")._ledger_add(dict(r, t0=8.0), F.N, 120.0)
         self.assertEqual([(x["t0"], x["end"]) for x in self.rows()], [(7.0, 100.0), (8.0, 120.0)])
 
     def test_cap_keeps_newest(self):
-        with mock.patch.object(H, "OC_LEDGER_MAX", 3):
+        with mock.patch.object(own(H, "OC_LEDGER_MAX"), "OC_LEDGER_MAX", 3):
             for i in range(5):
-                H._ledger_add({"proj": self.proj, "t0": i, "lb": [{"f": "a", "g": "b", "n": 1, "x": 1}]}, F.N, 100.0 + i)
+                own(H, "_ledger_add")._ledger_add({"proj": self.proj, "t0": i, "lb": [{"f": "a", "g": "b", "n": 1, "x": 1}]}, F.N, 100.0 + i)
         rows = self.rows()
         self.assertEqual([r["end"] for r in rows], [102.0, 103.0, 104.0])
         self.assertEqual(rows[0]["lb"], [{"f": "a", "g": "b", "n": 1}])

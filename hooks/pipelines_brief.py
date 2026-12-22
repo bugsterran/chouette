@@ -20,7 +20,7 @@ import time
 
 MAX_BYTES = 4096   # ⚠at 2560 a 10-pipeline project lost its last lines to «+N more», hiding the «when» the pick depends on
 CLAUDE_DIR = os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR") or "~/.claude")   # user agents root (chouette.config.claude_home rule); patched in tests
-BUILTIN = {"general-purpose", "Explore", "Plan", "main", "claude"}   # main/claude = orchestrator stage (pl_flow.NO_AGENT, JS PL_BUILTIN_AG)
+BUILTIN = {"general-purpose", "Explore", "Plan", "main", "claude"}   # main/claude = orchestrator stage (plf_base.NO_AGENT, JS PL_BUILTIN_AG)
 _NAME = re.compile(r"[a-z0-9-]{1,40}")   # same file-stem rule as chouette/pipeline_schema.py; `_defaults.json` etc. are skipped
 _NAME_AG = re.compile(r"[A-Za-z0-9_.-]{1,64}")   # agent names echoed only when they look like a file stem
 _RUN = ("follow .claude/pipelines/<name>.json yourself with the Agent tool "
@@ -61,7 +61,7 @@ CONFIG_PATH = None   # None = $MAILBOX_CONFIG or ($MAILBOX_DIR or ~/.mailbox-mcp
 DATA_DIR = os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp")
 
 
-# --- session pipeline dirs: identical block in pl_mark.py · pl_flow.py · pipelines_brief.py (tests compare) ---
+# --- session pipeline dirs: identical block in pl_mark.py · plf_base.py · pipelines_brief.py (tests compare) ---
 # ⚠A session often works in another project than its cwd (`cd ~/other`); reading only <cwd>/.claude/pipelines left it
 #   with no brief, nudge or hand-off. Only places the session moved to count (Bash `cd` targets, transcript `cwd`):
 #   paths merely read or written gave false matches (a session reading another repo's files got its pipelines).
@@ -209,7 +209,7 @@ def _clip(s, n):
     return s if len(s) <= n else s[:n - 1] + "…"
 
 
-CODE_DIR = None   # None = Chouette code dir found like pl_flow._score_script; patched in tests
+CODE_DIR = None   # None = Chouette code dir found like plf_ledger._score_script; patched in tests
 
 
 def _is_code(d):

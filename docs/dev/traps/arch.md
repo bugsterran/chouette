@@ -370,7 +370,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `ARCH.sent.base` keeps the commit on screen at send ('' when empty); done = modules + commit ≠ base. Completion sets `ARCH.done` (tab dot + line above the map), no notice.
   - ⚠Not `toast(c)`: card toasts are server bell history and their click posts a read key to `/api/cards/read`.
 - **arch-map runs from a project with its own pipelines leave no `plrun`** (`chouette/arch_track.py` `runs`, `48h-pipeline-chouette.js`).
-  - Cause: `hooks/pl_flow.py:137` never borrows another project's pipelines when the cwd has its own, so arch-map (defined in the Chouette repo) gets no runs.json entry.
+  - Cause: `hooks/plf_store.py` `_project` never borrows another project's pipelines when the cwd has its own, so arch-map (defined in the Chouette repo) gets no runs.json entry.
   - ⇒ Chouette derives the run from live `[pl:arch-map/…]` stage tags (sub · plm · Agent targ) + the pending store dir → state `archRun`.
   - ⚠Do not «fix» it by writing pipeline files into the user's project.
 - **A finished arch-map run kept showing «Analysing · 4/4 · Verify»** (`chouette/arch_track.py` `_finished`).

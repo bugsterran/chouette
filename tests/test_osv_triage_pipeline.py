@@ -6,6 +6,7 @@ import re
 import unittest
 
 from tests._load import ROOT, chouette
+from tests._plflow import own
 from tests import test_pl_flow as F
 
 PATH = os.path.join(ROOT, ".claude", "pipelines", "osv-triage.json")
@@ -50,7 +51,7 @@ class OsvTriagePipeline(unittest.TestCase):
     def test_titles_taggable(self):
         for s in self.P["stages"]:
             tag = "[pl:osv-triage/%s]" % s["title"]
-            m = F.H.TAG.search(tag)
+            m = own(F.H, "TAG").TAG.search(tag)
             self.assertIsNotNone(m, tag)
             self.assertEqual(m.group(2), s["title"])
 

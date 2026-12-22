@@ -33,17 +33,17 @@ OC_SPAWN_MAX = 2 + 3 * OC_PASS_MAX   # (states() has its own; _after memo shares
 # 500 cut the earlier window, so its PASSes read as «not in history»
 OC_LOG_MAX = 1500
 OC_FILES_MAX = 20              # file names kept per PASS in the report list
-OC_LEDGER_MAX = 2000           # = hooks/pl_flow.py OC_LEDGER_MAX (rows kept)
+OC_LEDGER_MAX = 2000           # = hooks/plf_ledger.py OC_LEDGER_MAX (rows kept)
 OC_LEDGER_READ_MAX = 1024 * 1024
 OC_GIT_TIMEOUT = 3
 OC_GIT_WAIT = 0.5
 OC_CACHE_MAX = 32
 OC_EVAL_DIR = os.path.join(config.DATA_DIR, "eval")   # same folder as pl_eval.EVAL_DIR; tests patch it here
-OC_DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict")   # = hooks/pl_flow.py DENY_CODES
+OC_DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict")   # = hooks/plf_store.py DENY_CODES
 OC_NAME = pipeline_rules.NAME
 OC_HEX = re.compile(r"[0-9a-f]{4,40}")
 OC_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})\.md")
-OC_SS = ("done", "skip", "back", "fail")   # = hooks/pl_flow.py per-stage outcome in the ledger row's "ss"
+OC_SS = ("done", "skip", "back", "fail")   # = hooks/plf_ledger.py SS_STATES, the per-stage outcome in the ledger row's "ss"
 _OC_MEMO = {}   # (repo, name, review, HEAD, newest evidence ts, ledger mtime, 10-min bucket, fix pipes, tok budget) -> outcome
 _now = time.time
 
@@ -58,7 +58,7 @@ def _git(repo, args):
 
 
 def repo_key(proj):
-    """= arch_verify.repo_key / hooks/pl_flow.py ledger key (sha1 of realpath, 16 hex)."""
+    """= arch_verify.repo_key / hooks/plf_ledger.py _key (sha1 of realpath, 16 hex)."""
     # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- persisted path key, not security
     return hashlib.sha1(os.path.realpath(proj).encode("utf-8", "surrogateescape"), usedforsecurity=False).hexdigest()[:16]
 
@@ -88,7 +88,7 @@ def _num(v):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else 0.0
 
 
-OC_GP_MAX = 16   # = hooks/pl_flow.py GP_MAX
+OC_GP_MAX = 16   # = hooks/plf_stage.py GP_MAX
 
 
 def _gp(v):

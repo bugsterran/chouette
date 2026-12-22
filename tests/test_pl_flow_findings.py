@@ -9,6 +9,7 @@ from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests
 from tests import test_pl_flow_judge as J
 from tests import test_pl_flow_verdict as V
 from tests._load import chouette  # noqa: F401  (package bootstrap)
+from tests._plflow import own
 
 H = F.H
 N, SID = F.N, F.SID
@@ -70,7 +71,7 @@ class Findings(_Base):
         ev = {"hook_event_name": "PreToolUse", "tool_name": "SendMessage", "session_id": SID, "cwd": self.proj,
               "tool_input": {"summary": "[pl:%s/구현] fix" % N, "to": "impl1"}, "transcript_path": self.tp}
         out = io.StringIO()
-        del H._FD_NOTE[:]
+        del own(H, "_FD_NOTE")._FD_NOTE[:]
         with mock.patch("sys.stdout", out):
             got = H._flow("cc", ev)
         self.assertIs(got, False)
@@ -78,8 +79,8 @@ class Findings(_Base):
 
     def test_r4_pre_line_merges_with_none_nudge(self):
         o = json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": GATE}})
-        with mock.patch.object(H, "_NONE_NOTE", ["nudge", self.proj, self.t]), mock.patch.object(H, "_none_stamp", lambda *a: None):
-            h = json.loads(H._none_emit(o))["hookSpecificOutput"]
+        with mock.patch.object(own(H, "_NONE_NOTE"), "_NONE_NOTE", ["nudge", self.proj, self.t]), mock.patch.object(own(H, "_none_stamp"), "_none_stamp", lambda *a: None):
+            h = json.loads(own(H, "_none_emit")._none_emit(o))["hookSpecificOutput"]
         self.assertEqual(h["additionalContext"], GATE + "\n\nnudge")
 
     def test_r4_judge_n_one_line_pass_b_silent(self):
@@ -89,7 +90,7 @@ class Findings(_Base):
         self.assertIsNone(self.jev("PreToolUse", "설계", "a"))
         o = self.jev("PostToolUse", "설계", "a", resp={"agentId": "ja"})
         self.assertEqual(o["hookEventName"], "PostToolUse")
-        self.assertEqual(o["additionalContext"], H.FD_JUDGE % ("slices,risks", "설계", N))
+        self.assertEqual(o["additionalContext"], own(H, "FD_JUDGE").FD_JUDGE % ("slices,risks", "설계", N))
         self.assertNotIn(J.BODY, o["additionalContext"])
         self.assertIsNone(self.jev("PreToolUse", "설계", "b"))
         self.assertIsNone(self.jev("PostToolUse", "설계", "b", resp={"agentId": "jb"}))   # same items: silent
@@ -113,7 +114,7 @@ class Findings(_Base):
         self.stage("설계", "codex"), self.stage("구현", "codex")
         t = self.stage("검증", "codex", fail=True)
         self.assertTrue(t.startswith("FAIL (round 1/2)"))
-        self.assertEqual(t.split("\n")[-1], H.FD_GATE % ("검증", N))
+        self.assertEqual(t.split("\n")[-1], own(H, "FD_GATE").FD_GATE % ("검증", N))
         self.assertEqual(self.run_()["gc"], {"검증": 1})
 
     def test_r4_codex_pre_loop_back_no_context(self):

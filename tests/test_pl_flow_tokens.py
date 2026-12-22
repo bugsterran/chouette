@@ -8,6 +8,7 @@ from unittest import mock
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 from tests import test_pl_flow_ledger as L
 from tests._load import chouette  # noqa: F401  (package bootstrap)
+from tests._plflow import own
 
 H = F.H
 _Base = type("_Base", (L.Ledger,), {k: None for k in dir(L.Ledger) if k.startswith("test")})   # helpers only
@@ -27,7 +28,7 @@ class Tokens(_Base):
         self.subs = os.path.join(self.sess, "subagents")
         os.makedirs(self.subs)
         self.tp = self.sess + ".jsonl"
-        p = mock.patch.object(H, "_TP", [self.tp])
+        p = mock.patch.object(own(H, "_TP"), "_TP", [self.tp])
         p.start()
         self.addCleanup(p.stop)
 
@@ -44,7 +45,7 @@ class Tokens(_Base):
                 "st": st or {"설계": {"s": "done", "t0": 1000.0, "t1": 1060.0, "n": 1}}}
 
     def ss(self, st=None, now=1100.0):
-        H._ledger_add(self.run_(st), F.N, now)
+        own(H, "_ledger_add")._ledger_add(self.run_(st), F.N, now)
         rows = self.rows()
         if os.path.exists(self.lf):
             os.remove(self.lf)   # the ledger dedupes (name, t0): each call starts empty
@@ -68,7 +69,7 @@ class Tokens(_Base):
         self.assertIsNone(self.ss({"설계": {"s": "done", "t0": 1000.0, "t1": 1060.0, "n": 0, "m": True}})["설계"]["tok"])
 
     def test_r2_missing_transcript_is_null_never_zero(self):
-        with mock.patch.object(H, "_TP", []):
+        with mock.patch.object(own(H, "_TP"), "_TP", []):
             self.assertIsNone(self.ss()["설계"]["tok"])
         os.rmdir(self.subs)
         self.assertIsNone(self.ss(now=1101.0)["설계"]["tok"])
@@ -78,8 +79,8 @@ class Tokens(_Base):
     def test_r2_budget_overrun_null_row_still_written(self):
         self.agent("a1", "[pl:%s/설계] x" % F.N, [_line("m1", "r1")])
         ticks = iter([0.0, 0.0, 10.0, 10.0, 10.0])
-        with mock.patch.object(H, "_mono", lambda: next(ticks, 10.0)):
-            H._ledger_add(self.run_(), F.N, 1100.0)
+        with mock.patch.object(own(H, "_mono"), "_mono", lambda: next(ticks, 10.0)):
+            own(H, "_ledger_add")._ledger_add(self.run_(), F.N, 1100.0)
         rows_written = self.rows()
         ss = rows_written[-1]["ss"]
         self.assertIsNone(ss["설계"]["tok"])
@@ -91,7 +92,7 @@ class Tokens(_Base):
             f.write("{not json")
         os.utime(os.path.join(self.subs, "agent-a2.meta.json"), (1050.0, 1050.0))
         self.assertEqual(self.ss()["설계"]["tok"], 118)
-        with mock.patch.object(H, "_stage_tokens", mock.Mock(side_effect=RuntimeError)):
+        with mock.patch.object(own(H, "_stage_tokens"), "_stage_tokens", mock.Mock(side_effect=RuntimeError)):
             self.assertIsNone(self.ss(now=1101.0)["설계"]["tok"])   # row still written (ss() reads it)
 
     def test_r2_equals_usage_index_scan(self):
@@ -133,11 +134,11 @@ class Tokens(_Base):
 
     def test_r1_cap_32_stages(self):
         st = {"s%02d" % i: {"s": "done", "t0": 1000.0, "t1": 1001.0, "n": 1} for i in range(40)}
-        self.assertEqual(len(self.ss(st)), H.SS_MAX)
+        self.assertEqual(len(self.ss(st)), own(H, "SS_MAX").SS_MAX)
 
     def test_r4_no_content_stored(self):
         self.agent("a1", "[pl:%s/설계] secret task" % F.N, [_line("m1", "r1")])
-        H._ledger_add(self.run_(), F.N, 1100.0)
+        own(H, "_ledger_add")._ledger_add(self.run_(), F.N, 1100.0)
         with open(self.lf, encoding="utf-8") as f:
             raw = f.read()
         for w in ("secret", "body", "m1", "r1"):
@@ -153,7 +154,7 @@ class Tokens(_Base):
                 n += len(ls[-1])
             self.agent("g%d" % a, "[pl:%s/설계] x" % F.N, ls)
         t = time.perf_counter()
-        with mock.patch.object(H, "TOK_BUDGET_S", 60.0):   # ⚠measures only; a loaded CI box must not flake on the budget
+        with mock.patch.object(own(H, "TOK_BUDGET_S"), "TOK_BUDGET_S", 60.0):   # ⚠measures only; a loaded CI box must not flake on the budget
             tok = self.ss()["설계"]["tok"]
         ms = (time.perf_counter() - t) * 1000
         self.assertIsNotNone(tok)

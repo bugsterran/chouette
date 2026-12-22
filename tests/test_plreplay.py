@@ -15,6 +15,7 @@ from unittest import mock
 
 from tests._i18n_js import i18n_prelude
 from tests._load import chouette, js_fn
+from tests._plflow import own
 from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -91,7 +92,7 @@ class Replay(object):
         # ⚠create=True only for an older hook version loaded for a pre-fix check: on the current hook a renamed global
         #   must fail here, or the replay would write to the real path.
         old = self.hook is not H
-        ps = [mock.patch.object(self.hook, k, v, create=old) for k, v in vals.items()]
+        ps = [mock.patch.object(own(self.hook, k), k, v, create=old) for k, v in vals.items()]
         ps.append(mock.patch.object(self.plr, "PLR_DIR", self.marks))
         return ps
 

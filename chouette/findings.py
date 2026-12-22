@@ -24,7 +24,7 @@ FD_ACTS = ("ignore", "unignore", "req")
 FD_STATES = ("unresolved", "resolved", "recurred", "ignored")
 FD_OPEN = ("unresolved", "recurred")
 FD_K = re.compile(r"[0-9a-f]{16}")
-FD_SID = re.compile(r"[0-9a-zA-Z-]{8,64}")   # = hooks/pl_flow.py SID
+FD_SID = re.compile(r"[0-9a-zA-Z-]{8,64}")   # = hooks/plf_base.py SID
 FD_CTRL = re.compile(r"[\x00-\x1f\x7f]")
 _LOCK = threading.Lock()
 _now = time.time

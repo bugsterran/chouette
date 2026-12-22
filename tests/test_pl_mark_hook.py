@@ -8,16 +8,27 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._plflow import own, siblings
+
 _P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "pl_mark.py")
 _spec = importlib.util.spec_from_file_location("pl_mark_hook", _P)
 H = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(H)
 
 
+def _keep_flow_dirs(case):
+    """Restore plf_base HOME_DIR/DATA_DIR after `case`.
+    ⚠pl_mark._flow() writes them and never restores; plf_base is shared through sys.modules with every other test."""
+    base = own(H._flow(), "HOME_DIR")
+    for k in ("HOME_DIR", "DATA_DIR"):
+        case.addCleanup(setattr, base, k, getattr(base, k))
+
+
 class Nudge(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
+        _keep_flow_dirs(self)
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(os.path.join(self.proj, ".claude", "pipelines"))
         with open(os.path.join(self.proj, ".claude", "pipelines", "db-migration.json"), "w", encoding="utf-8") as f:
@@ -77,7 +88,7 @@ class Nudge(unittest.TestCase):
         sp = importlib.util.spec_from_file_location("pl_flow_pin", os.path.join(os.path.dirname(_P), "pl_flow.py"))
         fl = importlib.util.module_from_spec(sp)
         sp.loader.exec_module(fl)
-        self.assertEqual((H.TAG.pattern, H.JUDGE_TAG.pattern), (fl.TAG.pattern, fl.JUDGE_TAG.pattern))
+        self.assertEqual((H.TAG.pattern, H.JUDGE_TAG.pattern), (own(fl, "TAG").TAG.pattern, own(fl, "JUDGE_TAG").JUDGE_TAG.pattern))
 
     def test_other_tools_and_projects_pass(self):
         self.assertIsNone(self._run("x", tool="SendMessage"))
@@ -96,7 +107,7 @@ class Nudge(unittest.TestCase):
         cj = os.path.join(self.tmp, "known.json")
         with open(cj, "w", encoding="utf-8") as f:
             json.dump({"projects": {self.proj: {}, sid: {}}}, f)
-        with mock.patch.object(H._flow(), "CLAUDE_JSON", cj):
+        with mock.patch.object(own(H._flow(), "CLAUDE_JSON"), "CLAUDE_JSON", cj):
             r = self._run("x")["permissionDecisionReason"]
         self.assertIn("db-migration", r)
         self.assertIn("arch-map (chouette)", r)                              # cross-repo run name reads as valid
@@ -121,6 +132,7 @@ class ShellMarker(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp)
+        _keep_flow_dirs(self)
         self.marks = os.path.join(self.tmp, "plmark")
         p = mock.patch.object(H, "MARK_DIR", self.marks)
         p.start()
@@ -227,13 +239,14 @@ class DeniedBash(unittest.TestCase):
             json.dump({"stages": [{"title": "fix", "agent": "a"}, {"title": "verify", "agent": "b"},
                                   {"title": "live", "agent": "main"}]}, f)
         self.marks = os.path.join(self.tmp, "plmark")
+        _keep_flow_dirs(self)
         fl = H._flow()
         for obj, k, v in ((H, "MARK_DIR", self.marks), (H, "CONFIG_PATH", os.path.join(self.tmp, "c.json")),
                           (H, "HOME_DIR", self.tmp), (H, "DATA_DIR", self.tmp), (fl, "MARK_DIR", self.marks),
                           (fl, "CONFIG_PATH", os.path.join(self.tmp, "c.json")), (fl, "_now", lambda: 1000.0),
                           (fl, "CLAUDE_JSON", os.path.join(self.tmp, "none.json")),
                           (fl, "PROJ_STORE", os.path.join(self.tmp, "none2.json"))):
-            p = mock.patch.object(obj, k, v)
+            p = mock.patch.object(own(obj, k), k, v)
             p.start()
             self.addCleanup(p.stop)
         os.makedirs(self.marks)
@@ -260,7 +273,7 @@ class DeniedBash(unittest.TestCase):
 
     def test_plugin_copies_byte_identical(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        for n in ("pl_mark.py", "pl_flow.py"):
+        for n in ["pl_mark.py", "pl_flow.py"] + [os.path.basename(m.__file__) for m in siblings(H._flow())]:
             with open(os.path.join(root, "hooks", n), "rb") as a, open(os.path.join(root, "plugin", "hooks", n), "rb") as b:
                 self.assertEqual(a.read(), b.read(), n)
 

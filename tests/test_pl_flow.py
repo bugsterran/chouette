@@ -4,11 +4,14 @@ import io
 import json
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
 from tests._load import chouette
+from tests._plflow import own
 
 _P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "pl_flow.py")
 _spec = importlib.util.spec_from_file_location("pl_flow_hook", _P)
@@ -44,7 +47,7 @@ class Flow(unittest.TestCase):
         for k, v in (("MARK_DIR", self.marks), ("CONFIG_PATH", self.cfg), ("_now", lambda: self.t),
                      ("CLAUDE_DIR", self.user), ("HOME_DIR", self.tmp), ("DIRS_DIR", os.path.join(self.tmp, "plbrief")),
                      ("DATA_DIR", self.tmp), ("_spawn", lambda argv: None)):   # run-end auto scoring: no live eval store, no child
-            p = mock.patch.object(H, k, v)
+            p = mock.patch.object(own(H, k), k, v)
             p.start()
             self.addCleanup(p.stop)
 
@@ -91,7 +94,7 @@ class Flow(unittest.TestCase):
     def gate_note(self, o, title="검증"):
         """A gated loop-back Pre: no deny, only the one finding line (#281 R4)."""
         self.assertNotIn("permissionDecision", o or {})
-        self.assertEqual(o, {"hookEventName": "PreToolUse", "additionalContext": H.FD_GATE % (title, N)})
+        self.assertEqual(o, {"hookEventName": "PreToolUse", "additionalContext": own(H, "FD_GATE").FD_GATE % (title, N)})
 
     def to_review(self):
         self.pre("설계"), self.post("설계")
@@ -108,12 +111,12 @@ class Flow(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.marks, SID + ".json")))
 
     def test_long_stage_title_flagged_not_taught(self):
-        long_t = "x" * (H.TITLE_MAX + 1)
+        long_t = "x" * (own(H, "TITLE_MAX").TITLE_MAX + 1)
         self._pipe(dict(PIPE, stages=[PIPE["stages"][0], {"title": long_t, "agent": "main"}, PIPE["stages"][1]]))
         self.assertIsNone(self.pre("설계"))
         t = self.post("설계")
-        self.assertIn("«%s» (%d chars)" % (long_t, H.TITLE_MAX + 1), t)
-        self.assertIn("%d-char limit" % H.TITLE_MAX, t)
+        self.assertIn("«%s» (%d chars)" % (long_t, own(H, "TITLE_MAX").TITLE_MAX + 1), t)
+        self.assertIn("%d-char limit" % own(H, "TITLE_MAX").TITLE_MAX, t)
         self.assertNotIn("[pl:%s/%s]" % (N, long_t), t)   # never teaches a tag TAG cannot match
 
     def _heads(self, seq):
@@ -126,7 +129,7 @@ class Flow(unittest.TestCase):
             if isinstance(v, Exception):
                 raise v
             return v
-        p = mock.patch.object(H, "_head", f)
+        p = mock.patch.object(own(H, "_head"), "_head", f)
         p.start()
         self.addCleanup(p.stop)
         return calls
@@ -145,8 +148,8 @@ class Flow(unittest.TestCase):
     def test_head_failure_never_blocks(self):
         def boom(proj):
             raise RuntimeError("git")
-        with mock.patch.object(H.subprocess, "run", boom):
-            self.assertEqual(H._head(self.proj), "")
+        with mock.patch.object(own(H, "_head").subprocess, "run", boom):
+            self.assertEqual(own(H, "_head")._head(self.proj), "")
         calls = self._heads(["", "", ""])
         self.assertIsNone(self.pre("설계"))
         t = self.post("설계")
@@ -159,7 +162,7 @@ class Flow(unittest.TestCase):
     def test_git_safe_opts_match_gitinfo(self):
         with open(os.path.join(os.path.dirname(os.path.dirname(_P)), "chouette", "gitinfo.py"), encoding="utf-8") as f:
             src = f.read().replace('"', "'")
-        self.assertIn("GIT_SAFE_OPTS = %r" % H.GIT_SAFE_OPTS, src)
+        self.assertIn("GIT_SAFE_OPTS = %r" % own(H, "GIT_SAFE_OPTS").GIT_SAFE_OPTS, src)
 
     def test_commit_close_does_not_stamp_head(self):
         self.pre("설계"), self.post("설계"), self.pre("구현")
@@ -263,20 +266,20 @@ class Flow(unittest.TestCase):
         ps = [{"a": 1.0, "b": 2.0, "s": "back"}]
         for s in ("done", "back", "fail", "run"):
             r = {"st": {"x": {"s": "run", "t0": 1.0, "t1": 3.0, "n": 1, "p0": 3.0, "k": 2, "ps": list(ps)}}}
-            H._mark(r, "x", s, 9.0)
+            own(H, "_mark")._mark(r, "x", s, 9.0)
             self.assertEqual(r["st"]["x"]["ps"], ps)
         r = {"st": {"x": {"s": "done", "t0": 1.0, "t1": 3.0, "n": 1, "ps": list(ps)}}}
-        H._mark(r, "x", "skip", 9.0)   # skip after a run keeps everything
+        own(H, "_mark")._mark(r, "x", "skip", 9.0)   # skip after a run keeps everything
         self.assertEqual(r["st"]["x"]["ps"], ps)
 
     def test_passes_capped(self):
         e = {}
         for i in range(8):
-            H._ps(e, {"s": "back", "t0": 0.0, "p0": float(i), "t1": i + 0.5})
+            own(H, "_ps")._ps(e, {"s": "back", "t0": 0.0, "p0": float(i), "t1": i + 0.5})
         self.assertEqual([x["a"] for x in e["ps"]], [2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
-        self.assertEqual(len(e["ps"]), H.PS_MAX)
-        H._ps(e, {"s": "back", "t0": "bad"})   # malformed old pass: ignored, never raises
-        H._ps(e, None)
+        self.assertEqual(len(e["ps"]), own(H, "PS_MAX").PS_MAX)
+        own(H, "_ps")._ps(e, {"s": "back", "t0": "bad"})   # malformed old pass: ignored, never raises
+        own(H, "_ps")._ps(e, None)
         self.assertEqual(len(e["ps"]), 6)
 
     def _cmd(self, cmd, cwd=None, agent=None, desc="commit"):
@@ -287,7 +290,7 @@ class Flow(unittest.TestCase):
         out = io.StringIO()
         # untagged-Bash nudge muted: it is context only and covered by its own tests
         with mock.patch("sys.stdin", io.StringIO(json.dumps(ev))), mock.patch("sys.stdout", out), \
-                mock.patch.object(H, "_nudge", lambda *a: None):
+                mock.patch.object(own(H, "_nudge"), "_nudge", lambda *a: None):
             H.main()
         return out.getvalue()
 
@@ -420,7 +423,7 @@ class Flow(unittest.TestCase):
             self.assertNotIn("secret", f.read())
 
     def test_bg_aid_structured_first_and_boundary(self):
-        f = lambda resp: H._bg_aid({"tool_response": resp})
+        f = lambda resp: own(H, "_bg_aid")._bg_aid({"tool_response": resp})
         self.assertEqual(f({"agentId": "a6666666", "content": "agentId: a7777777"}), "a6666666")
         self.assertEqual(f({"agentId": "bad id!", "content": "agentId: a7777777"}), "a7777777")   # invalid key: fallback
         self.assertIsNone(f({"content": [{"type": "text", "text": "subagentId: a8888888"}]}))
@@ -543,8 +546,8 @@ class Flow(unittest.TestCase):
 
     def test_archive_keeps_stop_and_drops_other_keys(self):
         d = {"runs": {}}
-        H._archive(d, N, {"cur": "x", "end": 9.0, "stop": 7.0, "inflight": {"x": 1}})
-        H._archive(d, N, {"cur": "y", "end": 10.0})
+        own(H, "_archive")._archive(d, N, {"cur": "x", "end": 9.0, "stop": 7.0, "inflight": {"x": 1}})
+        own(H, "_archive")._archive(d, N, {"cur": "y", "end": 10.0})
         self.assertEqual(d["past"][N], [{"cur": "x", "end": 9.0, "stop": 7.0}, {"cur": "y", "end": 10.0, "stop": 0}])
 
     def test_first_stage_skip_past_it_opens_new_run(self):
@@ -561,7 +564,7 @@ class Flow(unittest.TestCase):
             self.t = 1000.0 + i
             self.pre("요구사항", tool="Bash"), self.pre("설계")
         self.assertEqual([x["t0"] for x in self._past()], [1001.0, 1002.0, 1003.0, 1004.0, 1005.0])
-        self.assertEqual(H.PAST_MAX, 5)
+        self.assertEqual(own(H, "PAST_MAX").PAST_MAX, 5)
 
     def test_later_stage_after_last_stage_opens_new_run(self):
         self._with_req()
@@ -732,7 +735,7 @@ class Flow(unittest.TestCase):
         self.pre("구현", tool="SendMessage")   # 리뷰 onFail goto 구현, then 재검증
         r = self.run_()
         self.assertEqual((r["cur"], r["ret"]), ("구현", "재검증"))
-        self.assertEqual([x for x in r["skipok"] if H._idx(PIPE["stages"], x) >= 1], [])
+        self.assertEqual([x for x in r["skipok"] if own(H, "_idx")._idx(PIPE["stages"], x) >= 1], [])
 
     def test_skipped_verify_without_then_still_denies(self):
         # 검증 FAIL loop-back has no `then`: skipping 검증 must not excuse 리뷰.
@@ -746,7 +749,7 @@ class Flow(unittest.TestCase):
 
     def test_skip_after_idle_opens_fresh_run(self):
         self.pre("설계"), self.post("설계")
-        self.t += H.IDLE_S + 1
+        self.t += own(H, "IDLE_S").IDLE_S + 1
         self.assertIsNone(self.bash("[pl-skip:%s/설계] r" % N))
         r = self.run_()
         self.assertEqual((r["t0"], r["cur"], r["skipok"]), (self.t, "", ["설계"]))
@@ -800,7 +803,7 @@ class Flow(unittest.TestCase):
         self.assertNotIn("secret", o["permissionDecisionReason"])
         self.assertIsNone(msg("[pl:-] side note"))
         self.assertIsNone(self.pre("설계", tool="SendMessage"))   # tagged passes
-        self.t += H.LOST_S + 1
+        self.t += own(H, "LOST_S").LOST_S + 1
         self.assertIsNone(msg("plain"))                      # run untouched for 45 min
         self.assertIsNone(self._ev("PreToolUse", "", tool="Agent", raw="plain"))   # Agent left to pl_mark nudge
 
@@ -876,7 +879,7 @@ class Flow(unittest.TestCase):
         self.assertIsNone(self.pre("구현", effort=default)), self.post("구현")
 
     def test_effort_tuple(self):
-        self.assertEqual(H.EFFORTS, ("low", "medium", "high", "xhigh", "max"))   # R2: same set as the schema (R1)
+        self.assertEqual(own(H, "EFFORTS").EFFORTS, ("low", "medium", "high", "xhigh", "max"))   # R2: same set as the schema (R1)
 
     def test_effort_mismatch_denied_as_model(self):   # R2
         self._effort_pipe("medium")
@@ -925,20 +928,20 @@ class Flow(unittest.TestCase):
         self._effort_pipe(default="low")
         self.assertIsNotNone(self.pre("검증"))
         self.assertIsNone(self.pre("검증", effort="low"))
-        st, _ = H._stages(self.proj, N)
+        st, _ = own(H, "_stages")._stages(self.proj, N)
         self.assertEqual(st[2].get("model"), "sonnet")   # model untouched
         self._pipe(dict(PIPE, defaults={"effort": "low"},
                         stages=[dict(PIPE["stages"][0], effort="high")] + PIPE["stages"][1:]))
-        self.assertEqual([x.get("effort") for x in H._stages(self.proj, N)[0]][:2], ["high", "low"])
+        self.assertEqual([x.get("effort") for x in own(H, "_stages")._stages(self.proj, N)[0]][:2], ["high", "low"])
         self._pipe(dict(PIPE, defaults={"effort": "huge"}))
-        self.assertIsNone(H._stages(self.proj, N)[0][0].get("effort"))   # invalid default ignored
+        self.assertIsNone(own(H, "_stages")._stages(self.proj, N)[0][0].get("effort"))   # invalid default ignored
 
     def test_step_shows_effort(self):   # R2: the next: hint names the effort
-        self.assertEqual(H._step(N, {"title": "검증", "agent": "a", "model": "sonnet", "effort": "low", "gate": "g"}),
+        self.assertEqual(own(H, "_step")._step(N, {"title": "검증", "agent": "a", "model": "sonnet", "effort": "low", "gate": "g"}),
                          "[pl:%s/검증] · agent a · model sonnet · effort low · gate g" % N)
 
     def test_pi_effort_declaration(self):   # R2: pi echo form accepts pl-effort
-        self.assertTrue(H.DECL_MARK.match('echo "[pl-effort:%s/검증=high]"' % N))
+        self.assertTrue(own(H, "DECL_MARK").DECL_MARK.match('echo "[pl-effort:%s/검증=high]"' % N))
 
     def test_agent_override(self):
         ag = os.path.join(self.proj, ".claude", "agents")
@@ -983,11 +986,11 @@ class Flow(unittest.TestCase):
 
     def test_deny_log_capped(self):
         self.pre("설계"), self.post("설계")
-        for i in range(H.DL_MAX + 5):
+        for i in range(own(H, "DL_MAX").DL_MAX + 5):
             self.t += 1
             self.pre("검증")
         r = self.run_()
-        self.assertEqual((r["deny"], len(r["dl"]), r["dl"][-1]["t"]), (H.DL_MAX + 5, H.DL_MAX, self.t))
+        self.assertEqual((r["deny"], len(r["dl"]), r["dl"][-1]["t"]), (own(H, "DL_MAX").DL_MAX + 5, own(H, "DL_MAX").DL_MAX, self.t))
 
     def test_unknown_title_denied(self):
         o = self.pre("없는 단계")
@@ -1025,12 +1028,12 @@ class Flow(unittest.TestCase):
         self.assertNotIn("검증", self.run_()["inflight"])  # denied call did not count
         self.pre("구현"), self.pre("구현"), self.pre("구현")   # one slice is refused and never gets a Post
         self.assertIsNone(self.post("구현"))
-        self.t += H.LOST_S + 60
+        self.t += own(H, "LOST_S").LOST_S + 60
         self.assertIn("PASS → next: [pl:chouette-change/검증]", self.post("구현"))
 
     def test_idle_run_restarts(self):
         self.pre("설계"), self.post("설계")
-        self.t += H.IDLE_S + 1
+        self.t += own(H, "IDLE_S").IDLE_S + 1
         self.assertEqual(self.pre("라이브 검증")["permissionDecision"], "deny")   # new run mid-way: earlier stages unrun
         self.assertIsNone(self.pre("설계"))
         self.assertEqual(self.run_()["t0"], self.t)
@@ -1038,7 +1041,7 @@ class Flow(unittest.TestCase):
     def test_idle_run_continues_on_next_stage(self):
         self.pre("설계"), self.post("설계")
         t0 = self.run_()["t0"]
-        self.t += H.IDLE_S + 1   # overnight gap: the next stage still belongs to the same run
+        self.t += own(H, "IDLE_S").IDLE_S + 1   # overnight gap: the next stage still belongs to the same run
         self.assertIsNone(self.pre("구현"))
         r = self.run_()
         self.assertEqual((r["t0"], r["cur"], r["st"]["설계"]["s"]), (t0, "구현", "done"))
@@ -1056,26 +1059,26 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.run_()["gp"], [[last, self.t]])
         # repeated call for the same idle stretch moves the end only
         g = {"t1": 100.0, "st": {"a": {"t1": 200.0}}, "inflight": {}}
-        H._gap_note(g, 200.0 + H.IDLE_S + 5)
-        H._gap_note(g, 200.0 + H.IDLE_S + 9)
-        self.assertEqual(g["gp"], [[200.0, 200.0 + H.IDLE_S + 9]])
+        own(H, "_gap_note")._gap_note(g, 200.0 + own(H, "IDLE_S").IDLE_S + 5)
+        own(H, "_gap_note")._gap_note(g, 200.0 + own(H, "IDLE_S").IDLE_S + 9)
+        self.assertEqual(g["gp"], [[200.0, 200.0 + own(H, "IDLE_S").IDLE_S + 9]])
         # work in flight means not idle
         f = {"t1": 100.0, "st": {}, "inflight": {"a": 1}}
-        H._gap_note(f, 100.0 + H.IDLE_S + 5)
+        own(H, "_gap_note")._gap_note(f, 100.0 + own(H, "IDLE_S").IDLE_S + 5)
         self.assertNotIn("gp", f)
         # cap keeps the newest GP_MAX
         c = {"t1": 0.0, "st": {}, "inflight": {}}
-        for i in range(H.GP_MAX + 2):
-            c["t1"] = float(i * 2 * H.IDLE_S)
-            H._gap_note(c, c["t1"] + H.IDLE_S + 1)
-        self.assertEqual([x[0] for x in c["gp"]], [float(i * 2 * H.IDLE_S) for i in range(2, H.GP_MAX + 2)])
+        for i in range(own(H, "GP_MAX").GP_MAX + 2):
+            c["t1"] = float(i * 2 * own(H, "IDLE_S").IDLE_S)
+            own(H, "_gap_note")._gap_note(c, c["t1"] + own(H, "IDLE_S").IDLE_S + 1)
+        self.assertEqual([x[0] for x in c["gp"]], [float(i * 2 * own(H, "IDLE_S").IDLE_S) for i in range(2, own(H, "GP_MAX").GP_MAX + 2)])
         # gp reaches the past entry and the ledger row
         d = {"runs": {}}
-        H._archive(d, N, r)
+        own(H, "_archive")._archive(d, N, r)
         self.assertEqual(d["past"][N][0]["gp"], r["gp"])
-        with mock.patch.object(H, "_git_root", lambda p: self.proj):
-            H._ledger_add(r, N, self.t)
-        with open(os.path.join(self.tmp, "eval", H._key(r.get("repo") or r.get("proj")), "runs.jsonl"), encoding="utf-8") as fh:
+        with mock.patch.object(own(H, "_git_root"), "_git_root", lambda p: self.proj):
+            own(H, "_ledger_add")._ledger_add(r, N, self.t)
+        with open(os.path.join(self.tmp, "eval", own(H, "_key")._key(r.get("repo") or r.get("proj")), "runs.jsonl"), encoding="utf-8") as fh:
             rows = [json.loads(x) for x in fh if x.strip()]
         self.assertEqual(rows[-1]["gp"], r["gp"])
 
@@ -1083,13 +1086,13 @@ class Flow(unittest.TestCase):
         # A cap of 4 dropped the oldest gap on the 5th rest: run time then counted 6 h+ of idle as work.
         c = {"t1": 0.0, "st": {}, "inflight": {}}
         for i in range(5):
-            c["t1"] = 1000.0 + i * 2 * H.IDLE_S   # readers drop a gap starting at 0
-            H._gap_note(c, c["t1"] + H.IDLE_S + 1)
+            c["t1"] = 1000.0 + i * 2 * own(H, "IDLE_S").IDLE_S   # readers drop a gap starting at 0
+            own(H, "_gap_note")._gap_note(c, c["t1"] + own(H, "IDLE_S").IDLE_S + 1)
         self.assertEqual(len(c["gp"]), 5)
         # readers keep every gap the hook keeps (a smaller reader cap drops them again)
         pr, po = chouette("pl_runs"), chouette("pl_outcome")
-        self.assertEqual((pr.PLR_GP_MAX, po.OC_GP_MAX), (H.GP_MAX, H.GP_MAX))
-        now = c["t1"] + 2 * H.IDLE_S
+        self.assertEqual((pr.PLR_GP_MAX, po.OC_GP_MAX), (own(H, "GP_MAX").GP_MAX, own(H, "GP_MAX").GP_MAX))
+        now = c["t1"] + 2 * own(H, "IDLE_S").IDLE_S
         self.assertEqual(pr._gaps(c["gp"], now), c["gp"])
         self.assertEqual(po._gp(c["gp"]), c["gp"])
 
@@ -1103,27 +1106,27 @@ class Flow(unittest.TestCase):
         self.assertIsNone(self.pre("구현"))
         r = self.run_()
         self.assertEqual((r.get("gp"), r["bgo"], r["cur"]), (None, [], "구현"))   # moving on clears the flag
-        e = dict(H._new_run("", 0.0), cur="a", t1=0.0, bgo=["a"])
-        H._mark(e, "a", "done", 5.0)
+        e = dict(own(H, "_new_run")._new_run("", 0.0), cur="a", t1=0.0, bgo=["a"])
+        own(H, "_mark")._mark(e, "a", "done", 5.0)
         self.assertEqual(e["bgo"], [])   # its work marked done clears the flag
 
     def test_idle_run_jump_still_denied(self):
         self.pre("설계"), self.post("설계")
-        self.t += H.IDLE_S + 1   # a jump does not continue an idle run: fresh run, every earlier stage unrun
+        self.t += own(H, "IDLE_S").IDLE_S + 1   # a jump does not continue an idle run: fresh run, every earlier stage unrun
         self.assertIn("You skipped 설계, 구현;", self.pre("검증")["permissionDecisionReason"])
 
     def test_idle_run_backward_middle_stage_opens_new_run(self):
         self.to_review()
         self.pre("리뷰"), self.post("리뷰")
         t0 = self.run_()["t0"]
-        self.t += H.IDLE_S + 1   # ⚠a backward non-first title is not a legal step of an idle run: new request
+        self.t += own(H, "IDLE_S").IDLE_S + 1   # ⚠a backward non-first title is not a legal step of an idle run: new request
         self.assertIn("You skipped 설계, 구현;", self.pre("검증")["permissionDecisionReason"])
         self.assertNotEqual(self.run_()["t0"], t0)
 
     def test_idle_run_loop_back_continues(self):
         self.to_review()
         t0 = self.run_()["t0"]
-        self.t += H.IDLE_S + 1   # cur's onFail goto after a long gap stays in the same run
+        self.t += own(H, "IDLE_S").IDLE_S + 1   # cur's onFail goto after a long gap stays in the same run
         self.gate_note(self.pre("구현"))   # gated loop-back: finding line, not a deny
         r = self.run_()
         self.assertEqual((r["t0"], r["cur"], r["st"]["설계"]["s"]), (t0, "구현", "done"))
@@ -1132,14 +1135,14 @@ class Flow(unittest.TestCase):
         self.pre("설계"), self.post("설계")
         self.pre("구현")   # still in flight: no Post yet
         t0 = self.run_()["t0"]
-        self.t += H.IDLE_S + 1   # one stage agent ran past IDLE_S: its own stage continues the run
+        self.t += own(H, "IDLE_S").IDLE_S + 1   # one stage agent ran past IDLE_S: its own stage continues the run
         self.assertIsNone(self.pre("구현"))
         self.assertEqual(self.run_()["t0"], t0)
 
     def test_idle_run_first_stage_opens_new_run(self):
         self.pre("설계"), self.post("설계")
         t0 = self.run_()["t0"]
-        self.t += H.IDLE_S + 1
+        self.t += own(H, "IDLE_S").IDLE_S + 1
         self.assertIsNone(self.pre("설계"))
         self.assertEqual(self.run_()["t0"], self.t)
         with open(os.path.join(self.marks, SID + ".runs.json"), encoding="utf-8") as f:
@@ -1228,7 +1231,7 @@ class Flow(unittest.TestCase):
         t = self.stage("검증", fail=True)["additionalContext"]
         # the hand-off stays first; 검증's gate failure adds the finding line after it
         self.assertEqual(t.split("\n"), ["FAIL (round 1/2) → next: [pl:chouette-change/구현] · agent chouette-implementer · gate scripts/check.sh --fast",
-                                         H.FD_GATE % ("검증", N)])
+                                         own(H, "FD_GATE").FD_GATE % ("검증", N)])
         r = self.run_()
         self.assertEqual((r["loops"], r["ret"], r["cur"]), ({"검증": 1}, "검증", "구현"))
         self.assertEqual([(e["f"], e["g"], e["n"]) for e in r["lb"]], [("검증", "구현", 1)])   # end() fail path
@@ -1396,7 +1399,7 @@ class Flow(unittest.TestCase):
 
     def test_nudge_inside_window_takes_no_lock(self):
         self.pre("설계"), self.bash("ls")
-        with mock.patch.object(H, "_Lock", wraps=H._Lock) as lk:
+        with mock.patch.object(own(H, "_Lock"), "_Lock", wraps=own(H, "_Lock")._Lock) as lk:
             self.assertIsNone(self.bash("ls"))
         self.assertFalse(lk.called)
 
@@ -1405,13 +1408,13 @@ class Flow(unittest.TestCase):
 
         def boom(path, d):
             raise OSError("disk")
-        with mock.patch.object(H, "_save", boom):
+        with mock.patch.object(own(H, "_save"), "_save", boom):
             self.assertIsNone(self.bash("ls"))
         self.assertIn("additionalContext", self.bash("ls"))   # nothing saved: the next Bash still nudges
 
     def test_nudge_silent_when_lock_held(self):
         self.pre("설계")
-        with mock.patch.object(H, "LOCK_WAIT_S", 0.0):
+        with mock.patch.object(own(H, "LOCK_WAIT_S"), "LOCK_WAIT_S", 0.0):
             open(os.path.join(self.marks, SID + ".runs.json.lock"), "w", encoding="utf-8").close()
             self.assertIsNone(self.bash("ls"))
 
@@ -1422,7 +1425,7 @@ class Flow(unittest.TestCase):
 
     def test_why_logs_no_project_metadata_only(self):
         self._whylog()
-        with mock.patch.object(H, "_project", lambda *a: None):
+        with mock.patch.object(own(H, "_project"), "_project", lambda *a: None):
             self.assertIsNone(self.pre("설계"))
         w = self._whylog()
         self.assertRegex(w, r"^\S+ PreToolUse Agent no-project\n$")
@@ -1430,7 +1433,7 @@ class Flow(unittest.TestCase):
 
     def test_why_silent_for_untagged_calls(self):
         self._whylog()
-        with mock.patch.object(H, "_project", lambda *a: None):
+        with mock.patch.object(own(H, "_project"), "_project", lambda *a: None):
             self._ev("PreToolUse", "", raw="plain task")
             self._ev("PreToolUse", "", tool="Bash", raw="ls")
             self._ev("PostToolUse", "", raw="plain task")
@@ -1440,7 +1443,7 @@ class Flow(unittest.TestCase):
         self._whylog()
         def boom(*a):
             raise KeyError("x secret")
-        with mock.patch.object(H, "_stages", boom):
+        with mock.patch.object(own(H, "_stages"), "_stages", boom):
             with self.assertRaises(KeyError):   # __main__ swallows it; main() re-raises after logging
                 self.pre("설계")
         w = self._whylog()
@@ -1449,16 +1452,16 @@ class Flow(unittest.TestCase):
 
     def test_why_log_capped(self):
         self._whylog()
-        with mock.patch.object(H, "WHY_MAX", 2000), mock.patch.object(H, "_project", lambda *a: None):
+        with mock.patch.object(own(H, "WHY_MAX"), "WHY_MAX", 2000), mock.patch.object(own(H, "_project"), "_project", lambda *a: None):
             for _ in range(300):
                 self.pre("설계")
         self.assertLessEqual(len(self._whylog().encode()), 2000 + 100)
         self.assertTrue(self._whylog().endswith("no-project\n"))
 
     def test_why_never_raises(self):
-        with mock.patch.object(H, "MARK_DIR", os.path.join(self.tmp, "f")):
+        with mock.patch.object(own(H, "MARK_DIR"), "MARK_DIR", os.path.join(self.tmp, "f")):
             open(os.path.join(self.tmp, "f"), "w", encoding="utf-8").close()   # MARK_DIR is a file: makedirs fails
-            H._why({"session_id": SID}, "x")
+            own(H, "_why")._why({"session_id": SID}, "x")
 
 
 class AwayHome(unittest.TestCase):
@@ -1480,7 +1483,7 @@ class AwayHome(unittest.TestCase):
                      ("CLAUDE_DIR", os.path.join(self.tmp, "uc")), ("HOME_DIR", self.tmp), ("DATA_DIR", self.tmp),
                      ("DIRS_DIR", os.path.join(self.tmp, "plbrief")), ("CLAUDE_JSON", self.cj),
                      ("PROJ_STORE", os.path.join(self.tmp, "pp.json"))):
-            p = mock.patch.object(H, k, v)
+            p = mock.patch.object(own(H, k), k, v)
             p.start()
             self.addCleanup(p.stop)
 
@@ -1523,14 +1526,51 @@ class AwayHome(unittest.TestCase):
         self._known([self.cwd, self.b])
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
         rel = os.path.join(".claude", "pipelines", N + ".json")
-        with mock.patch.object(H, "CLAUDE_JSON", None), mock.patch.dict(os.environ, env, clear=True):
-            self.assertEqual(H._known_owner(rel), [self.b])
+        with mock.patch.object(own(H, "CLAUDE_JSON"), "CLAUDE_JSON", None), mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(own(H, "_known_owner")._known_owner(rel), [self.b])
             ev = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": SID, "cwd": self.cwd,
                   "tool_input": {"command": ": [pl:%s/설계]" % N}}
             with mock.patch("sys.stdin", io.StringIO(json.dumps(ev))), mock.patch("sys.stdout", io.StringIO()):
                 H.main(["--platform", "codex"])
         with open(os.path.join(self.marks, SID + ".runs.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["runs"][N]["proj"], self.b)
+
+
+class Siblings(unittest.TestCase):
+    """hooks/plf_*.py missing or broken: the entry stays fail-open (rc 0, no output)."""
+
+    def test_missing_sibling_fails_open(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        src, hooks = os.path.dirname(_P), os.path.join(tmp, "code", "hooks")
+        proj = os.path.join(tmp, "proj")
+        os.makedirs(hooks)
+        os.makedirs(os.path.join(proj, ".claude", "pipelines"))
+        with open(os.path.join(proj, ".claude", "pipelines", N + ".json"), "w", encoding="utf-8") as f:
+            json.dump(PIPE, f)
+        sib = sorted(n for n in os.listdir(src) if n.startswith("plf_") and n.endswith(".py"))
+        for n in sib + ["pl_flow.py", "pl_guard.py"]:
+            shutil.copy(os.path.join(src, n), hooks)
+        ev = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Agent", "session_id": SID, "cwd": proj,
+                         "tool_input": {"description": "[pl:%s/none such] x" % N}})
+        env = dict(os.environ, MAILBOX_DIR=os.path.join(tmp, "data"), HOME=tmp, USERPROFILE=tmp)
+
+        def run():
+            p = subprocess.run([sys.executable, "-B", os.path.join(hooks, "pl_flow.py")], input=ev, env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", timeout=30)
+            return p.returncode, p.stdout
+        rc, out = run()
+        self.assertEqual(rc, 0)
+        self.assertIn('"deny"', out)   # control: this event does print with every sibling in place
+        self.assertGreater(len(sib), 1)
+        for n in sib:
+            fp = os.path.join(hooks, n)
+            os.remove(fp)
+            self.assertEqual(run(), (0, ""), n)
+            shutil.copy(os.path.join(src, n), hooks)
+        with open(os.path.join(hooks, sib[0]), "w", encoding="utf-8") as f:
+            f.write("def broken(:\n")
+        self.assertEqual(run(), (0, ""))
 
 
 if __name__ == "__main__":

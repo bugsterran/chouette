@@ -10,6 +10,7 @@ from unittest import mock
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
 from tests import test_pl_flow_verdict as V
 from tests._load import chouette  # noqa: F401  (package bootstrap)
+from tests._plflow import own
 from chouette import findings
 
 H = F.H
@@ -37,7 +38,7 @@ class Judge(_Base):
         os.makedirs(os.path.join(self.proj, ".git"))   # the ledger is written for git repos only
         key = hashlib.sha1(os.path.realpath(self.proj).encode("utf-8")).hexdigest()[:16]
         self.lf = os.path.join(self.tmp, "eval", key, "runs.jsonl")
-        p = mock.patch.object(H, "_head", lambda proj: "abc1234")
+        p = mock.patch.object(own(H, "_head"), "_head", lambda proj: "abc1234")
         p.start()
         self.addCleanup(p.stop)
 
@@ -91,14 +92,14 @@ class Judge(_Base):
     def _cmd(self, cmd, **kw):   # the closing commit carries the transcript path, so the ledger reads judge passes
         ev = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": SID, "cwd": self.proj,
               "tool_input": {"command": cmd, "description": "commit"}, "transcript_path": self.tp}
-        with mock.patch.object(H, "_nudge", lambda *a: None):
+        with mock.patch.object(own(H, "_nudge"), "_nudge", lambda *a: None):
             return self._call(ev)
 
     def test_contract_literals(self):
         """Shared with chouette/pl_judge.py (slice s3)."""
-        self.assertEqual(H.JUDGE_ID.pattern, "[a-z0-9-]{1,32}")
-        self.assertEqual(H.JD_WHY, ("missing", "malformed", "running", "rubric"))
-        self.assertEqual(H.JUDGE_TAG.pattern, r"\[pl-judge:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(a|b)\]")
+        self.assertEqual(own(H, "JUDGE_ID").JUDGE_ID.pattern, "[a-z0-9-]{1,32}")
+        self.assertEqual(own(H, "JD_WHY").JD_WHY, ("missing", "malformed", "running", "rubric"))
+        self.assertEqual(own(H, "JUDGE_TAG").JUDGE_TAG.pattern, r"\[pl-judge:([a-z0-9-]{1,40})/([^\]\n=]{1,40})=(a|b)\]")
 
     def test_r1_handoff_names_both_tags(self):
         t = self.design()
@@ -227,10 +228,10 @@ class Judge(_Base):
                 jd = self.close()[-1]["jd"]["설계"]
                 self.assertEqual({k: v for k, v in jd.items() if k != "ids"}, want, name)
                 for v in want.values():
-                    self.assertTrue(v in H.JD_WHY or set(v) <= {"y", "n"})
+                    self.assertTrue(v in own(H, "JD_WHY").JD_WHY or set(v) <= {"y", "n"})
 
     def test_r4_unreadable_rubric(self):
-        cases = {"bad json": "{", "too big": json.dumps(dict(RUBRIC, pad="x" * (H.RUBRIC_MAX + 1))),
+        cases = {"bad json": "{", "too big": json.dumps(dict(RUBRIC, pad="x" * (own(H, "RUBRIC_MAX").RUBRIC_MAX + 1))),
                  "bad id": json.dumps({"v": 1, "items": [{"id": "Bad Id", "text": "t"}]}),
                  "dup id": json.dumps({"v": 1, "items": [{"id": "a", "text": "t"}, {"id": "a", "text": "u"}]}),
                  "wrong v": json.dumps(dict(RUBRIC, v=2)), "missing": None, "symlink escape": "link"}
@@ -266,17 +267,17 @@ class Judge(_Base):
     def test_r4_rubric_ids_base_must_be_real(self):
         """_rubric_ids: a normal folder gives the ids; a symlinked `.claude/rubrics` or `.claude` gives None."""
         st = {"judge": JUDGE}
-        self.assertEqual(H._rubric_ids(self.proj, st), IDS)
+        self.assertEqual(own(H, "_rubric_ids")._rubric_ids(self.proj, st), IDS)
         real = os.path.join(self.tmp, "elsewhere-rubrics")
         os.rename(self.rub, real)
         os.symlink(real, self.rub)
-        self.assertIsNone(H._rubric_ids(self.proj, st))
+        self.assertIsNone(own(H, "_rubric_ids")._rubric_ids(self.proj, st))
         os.remove(self.rub)
         os.rename(real, self.rub)
         cl, real_cl = os.path.join(self.proj, ".claude"), os.path.join(self.tmp, "elsewhere-claude")
         os.rename(cl, real_cl)
         os.symlink(real_cl, cl)
-        self.assertIsNone(H._rubric_ids(self.proj, st))
+        self.assertIsNone(own(H, "_rubric_ids")._rubric_ids(self.proj, st))
 
     def _bg_design(self, aid="d1", recs=None, judges=("j1", "j2")):
         """설계 dispatched in the background (its Post is the launch receipt), with judge passes a/b."""

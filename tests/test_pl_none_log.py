@@ -10,6 +10,7 @@ from unittest import mock
 
 from tests import test_pl_flow_none as N   # ⚠not `from … import PlNone`: its tests would run again here
 from tests._load import chouette
+from tests._plflow import own
 
 H = N.H
 R = chouette("pl_runs")
@@ -23,7 +24,7 @@ class NoneLog(unittest.TestCase):
     denied = N.PlNone.denied
 
     def lines(self):
-        p = os.path.join(self.marks, H.NONE_LOG)
+        p = os.path.join(self.marks, own(H, "NONE_LOG").NONE_LOG)
         if not os.path.exists(p):
             return []
         with open(p, encoding="utf-8") as f:
@@ -45,47 +46,47 @@ class NoneLog(unittest.TestCase):
 
     def test_r2_log_holds_no_description(self):
         self.bash("ls -la /secret/dir", "[pl-none:other] secret reason text")
-        with open(os.path.join(self.marks, H.NONE_LOG), encoding="utf-8") as f:
+        with open(os.path.join(self.marks, own(H, "NONE_LOG").NONE_LOG), encoding="utf-8") as f:
             raw = f.read()
         self.assertNotIn("secret", raw)
         self.assertEqual(set(json.loads(raw)), {"v", "proj", "cat", "t"})
 
     def test_r1_log_failure_never_blocks(self):
-        with mock.patch.object(H.os, "open", side_effect=OSError("disk")):
-            H._none_log(self.proj, "other", 1000.0)   # no raise
-        with mock.patch.object(H, "_none_log", side_effect=RuntimeError("x")):
+        with mock.patch.object(os, "open", side_effect=OSError("disk")):
+            own(H, "_none_log")._none_log(self.proj, "other", 1000.0)   # no raise
+        with mock.patch.object(own(H, "_none_log"), "_none_log", side_effect=RuntimeError("x")):
             self.assertFalse(self.denied(self.bash("ls", "[pl-none:other] x")))   # fail-open even if logging raised
 
     def test_r1_trim_drops_old_lines_and_caps_size(self):
         os.makedirs(self.marks, exist_ok=True)
-        p = os.path.join(self.marks, H.NONE_LOG)
+        p = os.path.join(self.marks, own(H, "NONE_LOG").NONE_LOG)
         with open(p, "w", encoding="utf-8") as f:
             f.write(json.dumps({"v": 1, "proj": self.proj, "cat": "other", "t": 0}) + "\n")
         now = 100 * DAY
-        H._none_log(self.proj, "explore", now)
+        own(H, "_none_log")._none_log(self.proj, "explore", now)
         self.assertEqual([x["t"] for x in self.lines()], [now])   # older than 90 d gone
-        with mock.patch.object(H, "NONE_LOG_MAX", 400):
+        with mock.patch.object(own(H, "NONE_LOG_MAX"), "NONE_LOG_MAX", 400):
             for i in range(20):
-                H._none_log(self.proj, "explore", now + i)
+                own(H, "_none_log")._none_log(self.proj, "explore", now + i)
             self.assertLessEqual(os.path.getsize(p), 400)
         self.assertEqual(self.lines()[-1]["t"], now + 19)   # newest kept
 
     def test_r1_append_during_trim_is_not_lost(self):
         import threading
         os.makedirs(self.marks, exist_ok=True)
-        p = os.path.join(self.marks, H.NONE_LOG)
+        p = os.path.join(self.marks, own(H, "NONE_LOG").NONE_LOG)
         with open(p, "w", encoding="utf-8") as f:
             f.write(json.dumps({"v": 1, "proj": self.proj, "cat": "other", "t": 1000.0}) + "\n")
         real, th = os.replace, []
 
         def replace(a, b):   # trim has read the log; another hook appends before the swap
             if not th:
-                th.append(threading.Thread(target=H._none_log, args=(self.proj, "explore", 1001.0)))
+                th.append(threading.Thread(target=own(H, "_none_log")._none_log, args=(self.proj, "explore", 1001.0)))
                 th[0].start()
                 th[0].join(0.3)
             real(a, b)
-        with mock.patch.object(H.os, "replace", replace):
-            H._none_trim(p, 1001.0)
+        with mock.patch.object(os, "replace", replace):
+            own(H, "_none_trim")._none_trim(p, 1001.0)
         th[0].join(5)
         self.assertEqual([x["t"] for x in self.lines()], [1000.0, 1001.0])
 
@@ -114,7 +115,7 @@ class NoneNudge(unittest.TestCase):
     def test_r2_once_per_project_per_7_days(self):
         self.assertIsNotNone(self.nofit(3))
         self.assertIsNone(self.nofit(1))   # same window: quiet
-        with open(os.path.join(self.marks, H.NONE_NUDGE), encoding="utf-8") as f:
+        with open(os.path.join(self.marks, own(H, "NONE_NUDGE").NONE_NUDGE), encoding="utf-8") as f:
             self.assertEqual(json.load(f), {self.proj: 1000.0 + 2 * DAY})
         self.t = 1000.0 + 2 * DAY + 7 * DAY
         self.assertIn("had 3 ", self.nofit(1)["additionalContext"])   # quiet period over; rows at day 2, 3 + this one
@@ -126,25 +127,25 @@ class NoneNudge(unittest.TestCase):
         self.assertIsNone(self.nofit(2, step=8 * DAY))   # earlier ones fall out of the window
         self.assertIsNone(self.nofit(1))
         self.assertIsNone(self.bash("ls", "[pl-none:no-fit] x", agent="a1"))
-        self.assertFalse(os.path.exists(os.path.join(self.marks, H.NONE_NUDGE)))
+        self.assertFalse(os.path.exists(os.path.join(self.marks, own(H, "NONE_NUDGE").NONE_NUDGE)))
 
     def test_r3_text_has_no_description_and_failure_is_silent(self):
         o = self.nofit(3)
         self.assertNotIn("secret", json.dumps(o))
-        with mock.patch.object(H, "_none_save", side_effect=OSError("disk")), \
-                mock.patch.object(H, "_NONE_NOTE", ["nudge", "/p2", self.t]):
-            self.assertEqual(H._none_emit(""), "")   # stamp failed: nothing printed
+        with mock.patch.object(own(H, "_none_save"), "_none_save", side_effect=OSError("disk")), \
+                mock.patch.object(own(H, "_NONE_NOTE"), "_NONE_NOTE", ["nudge", "/p2", self.t]):
+            self.assertEqual(own(H, "_none_emit")._none_emit(""), "")   # stamp failed: nothing printed
         self.t += 8 * DAY
         self.nofit(2, step=1)
-        with mock.patch.object(H, "_none_nudge", side_effect=RuntimeError("x")):
+        with mock.patch.object(own(H, "_none_nudge"), "_none_nudge", side_effect=RuntimeError("x")):
             self.assertFalse(self.denied(self.bash("ls", "[pl-none:no-fit] x")))   # tool still runs
 
     def stamp(self):
-        return os.path.exists(os.path.join(self.marks, H.NONE_NUDGE))
+        return os.path.exists(os.path.join(self.marks, own(H, "NONE_NUDGE").NONE_NUDGE))
 
     def test_r3_deny_from_flow_unchanged_and_not_stamped(self):
         self.nofit(2)
-        with mock.patch.object(H, "_flow", lambda plat, ev: H._deny("other") or True):
+        with mock.patch.object(own(H, "_flow"), "_flow", lambda plat, ev: own(H, "_deny")._deny("other") or True):
             o = self.nofit(1)   # json.loads in _ev fails on two objects
         self.assertEqual(o, {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                              "permissionDecisionReason": "other"})
@@ -157,7 +158,7 @@ class NoneNudge(unittest.TestCase):
         def flow(plat, ev):
             sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                                                 "additionalContext": "Pipeline run x is open"}}))
-        with mock.patch.object(H, "_flow", flow):
+        with mock.patch.object(own(H, "_flow"), "_flow", flow):
             o = self.nofit(1)
         self.assertEqual(set(o), {"hookEventName", "additionalContext"})
         self.assertTrue(o["additionalContext"].startswith("Pipeline run x is open\n\n"))
@@ -165,10 +166,10 @@ class NoneNudge(unittest.TestCase):
         self.assertTrue(self.stamp())
 
     def test_r3_unparseable_flow_output_unchanged_and_not_stamped(self):
-        with mock.patch.object(H, "_NONE_NOTE", ["nudge", self.proj, self.t]):
+        with mock.patch.object(own(H, "_NONE_NOTE"), "_NONE_NOTE", ["nudge", self.proj, self.t]):
             for raw in ("not json", "{}", '{"hookSpecificOutput": {"hookEventName": "PreToolUse", '
                         '"additionalContext": "a", "permissionDecision": "deny"}}'):
-                self.assertEqual(H._none_emit(raw), raw)
+                self.assertEqual(own(H, "_none_emit")._none_emit(raw), raw)
         self.assertFalse(self.stamp())
 
 
