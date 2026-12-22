@@ -114,13 +114,13 @@ function ovSessCard(x){
   const it = { cwd, plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (as 48j)
   const nm = tlSessNmB({ sess: true, cwd, plat: x.plat || '', proj: x.project || '', items: [it], wtKid: 0 }, it, 0, 0, true);
   const rg = ovRepoGroups(x), rn = rg.length ? TV({msg: '{n} other repos', vars: {n: rg.length}}) : '';
-  const nl = dim ? '' : nowlHtml(x), al = [x.project || '', rn, st, ftx, dim ? '' : plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
+  const nl = dim ? '' : nowlHtml(x), al = [x.project || '', typeof sessOnceTxt === 'function' ? sessOnceTxt(x) : '', rn, st, ftx, dim ? '' : plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
   const strip = sessStrip(x), ac = typeof acctRowCls === 'function' ? acctRowCls(x) : '', at = ' data-ovcwd="' + esc(cwd) + '" data-ovsid="' + esc(x.sid || '') + '"';
   const on = !!x.sid && typeof OVCP === 'object' && OVCP.sid === x.sid;   // the session the «Changes» opener and layer show
   const kc = end ? ' ovc-end ovc-dim' : unk ? ' ovc-unk ovc-dim' : ' ovc-' + k + (act ? ' ovc-act' : '');
   return '<div class="ovc' + (ac ? ' ' + ac : '') + kc + (on ? ' ovsel' : '') + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
     + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
-    + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac')
+    + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn>+' + rg.length + '</span>' : '') + acctChip(x, 'ovac') + (typeof sessOnceChip === 'function' ? sessOnceChip(x, 'ovonce') : '')
     + '<span class="ovst stat-w is-' + k + '">' + esc(st) + '</span>'
     + (ftx ? '<span class=ovfn title="' + esc(T('Files this session edited in the last 7 days')) + '">' + esc(ftx) + '</span>' : '')
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'

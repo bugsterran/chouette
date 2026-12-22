@@ -521,6 +521,34 @@ def _no_turn_yet(fp, rows, shape):
         return False
 
 
+_AGENT_NAME = re.compile(r"[\w:.-]{1,60}")
+
+
+def _oneoff_of(rows):
+    """{"agent": name or ""} when the newest record was written by `claude -p` (`entrypoint` «sdk-cli»), else None.
+    ⚠Newest wins: a `-p` session resumed in a terminal is an ordinary session again."""
+    entry = agent = ""
+    for l in reversed(rows):
+        if (entry or '"entrypoint"' not in l) and '"agent-setting"' not in l:
+            continue
+        try:
+            d = json.loads(l)
+        except ValueError:
+            continue
+        if not isinstance(d, dict):
+            continue
+        if not entry and isinstance(d.get("entrypoint"), str):
+            entry = d["entrypoint"]
+            if entry != "sdk-cli":
+                return None
+        a = d.get("agentSetting") if d.get("type") == "agent-setting" else None
+        if not agent and isinstance(a, str) and _AGENT_NAME.fullmatch(a):
+            agent = a
+        if entry and agent:
+            break
+    return {"agent": agent} if entry else None
+
+
 def _parse_transcript(fp):
     """Extract **metadata only** from the transcript tail (conversation is not copied). This result is the unit stored in the cache.
 
@@ -552,6 +580,6 @@ def _parse_transcript(fp):
             "model": t["model"], "task": t["task"], "reply": shp["reply"],
             # ⚠an open ask is a pending tool: _sess_state reads askTool only with shape "tool"
             "shape": "tool" if ask_tool else shp["shape"], "ask": shp["ask"], "askTool": ask_tool, "abort": shp["abort"], "err": shp["err"],
-            "fresh": _no_turn_yet(fp, rows, shp["shape"]),
+            "fresh": _no_turn_yet(fp, rows, shp["shape"]), "oneoff": _oneoff_of(rows),
             # ⚠the span the rows actually cover, not the 400 KB read window: 600 short rows can end well inside it
             "rep": _tail_rep(rows), "pmode": _pmode_of(fp, rows, sum(len(l.encode("utf-8")) + 1 for l in rows))}

@@ -195,6 +195,13 @@ function sessPmChip(x){
   if(!x || !SESS_NOPROMPT.includes(x.pmode) || (x.plat && x.plat !== 'cc')) return '';
   return '<span class=spm title="'+esc(TV({msg: 'Permission mode {m} — tools run without approval prompts', vars: {m: x.pmode}}))+'">'+esc(T('No prompts'))+'</span>';
 }
+// «One-off run» (+ agent name): a `claude -p` run, so it is not read as a second terminal session of the same project.
+// ⚠The agent name is user data: esc() only, never T().
+function sessOnceTxt(x){ const o = x && x.oneoff; return o ? T('One-off run') + (o.agent ? ' · ' + o.agent : '') : ''; }
+function sessOnceChip(x, cls){
+  const t = sessOnceTxt(x);
+  return t ? '<span class=' + cls + ' title="' + esc(t + '\n' + T('Started with claude -p: runs one request without a terminal, then ends')) + '">' + esc(t) + '</span>' : '';
+}
 // Action group: resume copy · terminal jump.
 function sessActs(x){
   // ★Copy `claude --resume` — the server had the full session id but sent it cut to 8 chars, so
@@ -265,7 +272,7 @@ function sessIdRow(x){
   const g = c => h => '<span class="sxg '+c+'">'+h+'</span>';
   const td = typeof stodoChip === 'function' ? stodoChip(x) : '';   // 40c; guarded: tests load this file alone
   const fc = typeof sessFolderChip === 'function' ? sessFolderChip(x, sessFolderN.get(sessFolderKey(x))) : '';   // guarded: tests load sessIdRow alone
-  let id = '<span class=sp title="'+esc(x.project)+'">'+esc(x.project)+'</span>'+fc+sessBranchHtml(x)+acctChip(x, 'sacb')+nohk+exto+sessGitChip(x);
+  let id = '<span class=sp title="'+esc(x.project)+'">'+esc(x.project)+'</span>'+fc+sessBranchHtml(x)+acctChip(x, 'sacb')+(typeof sessOnceChip === 'function' ? sessOnceChip(x, 'sonce') : '')+nohk+exto+sessGitChip(x);
   let us = sessUsage(x), wk = sessWorkBadges(x);
   const ac = sessActs(x), acg = ac ? g('sxac')(ac) : '';
   // ⚠R3: «To-do n» and the action group never wrap alone — they are glued to the end of the last non-empty group

@@ -102,6 +102,7 @@ html[data-ui=next] .ovw .ovs1 .tlsi{display:none}
 .ovag{margin-left:auto;flex:none;font-size:11px;color:var(--nx-t3,#8b95a5)}
 .ovc .ovac{flex:none;max-width:10ch;padding:0 3px;font-size:10px;color:var(--acc,var(--nx-t2,#a8b3c4));border:1px solid color-mix(in srgb,var(--acc,#8b95a5) 60%,transparent);background:color-mix(in srgb,var(--acc,#8b95a5) 16%,transparent);border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ovfn{flex:none;padding:0 4px;font-size:10.5px;line-height:15px;white-space:nowrap;color:var(--nx-t2,#a8b3c4);border:1px solid var(--nx-rule,#2b3545);border-radius:3px}
+.ovonce{flex:0 1 auto;min-width:6ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--nx-t2,#a8b3c4)}
 /* Path line: nowrap row; the path gives way first, then the branch (max 45%); «Changes» never shrinks (R4, R6) */
 .ovpath{display:flex;flex:none;flex-wrap:nowrap;align-items:center;gap:5px;min-width:0;max-width:100%;font-size:11px;line-height:17px;color:var(--nx-t3,#8b95a5);overflow:hidden;white-space:nowrap}
 .ovpp{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}

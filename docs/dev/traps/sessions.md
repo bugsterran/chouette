@@ -72,6 +72,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: no turn record means `last_shape is None`, and `_sess_state` answers «unknown» for that whether the file is new or its tail is unreadable.
   - ⇒ Row flag `fresh` = the whole file was read, it holds no turn, and the process is proven alive; the page shows «New session» and counts it idle. Test `tests/test_fresh_session.py`.
   - ⚠Do not return «wait» for it: that raises the done-and-waiting signals. ⚠A file past the read window or unreadable liveness stays «Unknown».
+- **A `claude -p` run looked like a second session of the same project** (2026-12-22; `parse._oneoff_of`, row `oneoff`).
+  - Cause: another session ran `claude -p --agent …` in that folder; its transcript, cwd and mailbox id match the terminal session's, and the card said nothing about how it was started.
+  - ⇒ The newest record's `entrypoint` «sdk-cli» sets row `oneoff` {agent}; the card and list row say «One-off run · <agent>». Test `tests/test_oneoff_session.py`.
+  - ⚠Do not hide these rows: a running one spends quota and edits files like any other. ⚠Read the newest record, not the first: a resumed one is an ordinary session.
 - **A shared-history profile is an account but not a scan root** (2026-10-12; `chouette/claude_roots.py`).
   - Cause: a profile whose `projects/` symlinks to another root's writes transcripts there, so the file path cannot say which account ran a session; scanning it again would double every row.
   - ⇒ `roots()` drops it (projects realpath already seen); `accounts()` keeps it; `acct_of(sid, fp)` reads the SessionStart record `ACCT_DIR/<sid>` (one line = config dir) and falls back to `root_of(fp)`.

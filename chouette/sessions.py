@@ -223,6 +223,7 @@ def _session_row(fp, mt, now, live, p, stale=False):
         "wreck": _WRECK_BY_CWD.get(p.get("cwd") or "", 0),
         **_row_status(st0, o, p, now, mt),
         **({"fresh": True} if _fresh(st0, p, live) else {}),   # just started or cleared, no turn yet; absent otherwise
+        **({"oneoff": p["oneoff"]} if p.get("oneoff") else {}),   # {agent}: a `claude -p` run; absent = ordinary session
         "err": bool(p.get("err")),
         "rep": p.get("rep") or {"n": 0, "tool": ""},   # consecutive identical tool calls at the tail (loop signal)
         "plat": "cc",                     # ★platform marker — the only key separating external CLI rows (`ext_rows`)
