@@ -23,9 +23,10 @@ def heads(m):
 
 def rs(n, repos=(), wrepos=None, **kw):
     """A row whose `crepos` marks every repo written ("w"): the card lists written repos only, so these
-    tests exercise grouping, naming and caps; read-only ("t") rows are covered by their own test."""
-    w = list(wrepos or [])
-    cr = [[p, "w"] for p in list(repos) + [q for q in w if q not in repos]]
+    tests exercise grouping, naming and caps; read-only ("t") rows are covered by their own test.
+    The cwd itself is left out (not written) unless ownw=True: its chip has its own tests."""
+    w, cwd = list(wrepos or []), None if kw.pop("ownw", False) else kw.get("cwd", "/w/p%02d" % n)
+    cr = [[p, "w"] for p in list(repos) + [q for q in w if q not in repos] if p.rstrip("/") != cwd]
     return sess(n, repos=list(repos), wrepos=w, crepos=cr, **kw)
 
 
@@ -99,16 +100,23 @@ class OverviewRepos(unittest.TestCase):
         self.assertEqual(labels(c2), ["m-wt1", "m-wt2"])   # by label: stable across polls
         self.assertIn("+2</span>", c2)
 
-    def test_r2_own_repo_and_own_group_never_listed(self):
-        x = rs(1, cwd="/w/m-wt1/sub", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"},
-               repos=["/w/m-wt1", "/w/m", "/w/m-wt2", "/w/lib"], wrepos=["/w/m-wt1", "/w/lib"])
+    def test_r2_own_repo_listed_first_not_counted(self):
+        x = rs(1, cwd="/w/zed", repos=["/w/lib", "/w/zed"], ownw=True)
+        c = card(cards([x], heads({"/w/zed": "dev"})), "s01")
+        self.assertEqual(labels(c), ["zed⎇ dev", "lib"])                    # where it wrote, whatever the session path is
+        self.assertIn(">+1</span>", badge(c))                               # the head counts the other repos only
+        only = card(cards([rs(2, cwd="/w/zed", repos=["/w/zed"], ownw=True)]), "s02")
+        self.assertEqual(labels(only), ["zed"])
+        self.assertNotIn("ovrn", only)
+        self.assertEqual(labels(card(cards([rs(3, cwd="/w/zed/sub", repos=["/w/a", "/w/zed"])]), "s03")), ["zed", "a"])   # cwd in a subfolder
+        pop = run(H2 + "SESS = [" + js(x) + "]; console.log(JSON.stringify(ovRepoPopOf('R+sid:s01')));")
+        self.assertEqual(re.findall(r"<li><b>(.*?)</b>", pop), ["lib"])     # +N lists what it counts
+
+    def test_r2_own_worktree_group_is_one_own_chip(self):
+        x = rs(1, cwd="/w/m-wt1", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"}, repos=["/w/m-wt1", "/w/m-wt2", "/w/lib"], ownw=True)
         c = card(cards([x], MAP), "s01")
-        self.assertEqual(labels(c), ["lib"])
+        self.assertEqual(labels(c), ["m (worktree 2)", "lib"])
         self.assertIn(">+1</span>", badge(c))
-        y = rs(2, cwd="/w/app", repos=["/w/app/", "/w/app"], wrepos=["/w/app"])     # trailing slash is the same repo
-        self.assertNotIn("ovrps", card(cards([y]), "s02"))
-        z = rs(3, cwd="/w/m-wt1", wt={"name": "wt1", "root": "/w/m-wt1", "main": "/w/m"}, repos=["/w/m-wt1", "/w/m"], wrepos=[])
-        self.assertNotIn("ovrps", card(cards([z]), "s03"))                  # no map: wt.main still hides the main checkout
 
     def test_r2_nongit_cwd_keeps_worktree_repo(self):
         W = "/r/M/.claude/worktrees/x"

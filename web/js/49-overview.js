@@ -113,7 +113,7 @@ function ovSessCard(x){
   const cwd = x.cwd || '', fn = ovFilesN(x), ftx = fn ? ovFilesTxt(fn) : '', br = ovBranch(x), r = dim ? null : ovOpenRun(x);
   const it = { cwd, plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (as 48j)
   const nm = tlSessNmB({ sess: true, cwd, plat: x.plat || '', proj: x.project || '', items: [it], wtKid: 0 }, it, 0, 0, true);
-  const rg = ovRepoGroups(x), rn = rg.length ? TV({msg: '{n} other repos', vars: {n: rg.length}}) : '';
+  const ra = ovRepoGroups(x), rg = ra.filter(g => !g.own), rn = rg.length ? TV({msg: '{n} other repos', vars: {n: rg.length}}) : '';
   const nl = dim ? '' : nowlHtml(x), al = [x.project || '', typeof sessOnceTxt === 'function' ? sessOnceTxt(x) : '', rn, st, ftx, dim ? '' : plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');
   const strip = sessStrip(x), ac = typeof acctRowCls === 'function' ? acctRowCls(x) : '', at = ' data-ovcwd="' + esc(cwd) + '" data-ovsid="' + esc(x.sid || '') + '"';
   const on = !!x.sid && typeof OVCP === 'object' && OVCP.sid === x.sid;   // the session the «Changes» opener and layer show
@@ -128,15 +128,16 @@ function ovSessCard(x){
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
     + (br && cwd ? '<button type=button class=ovdf data-ovchg' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // the only card control that opens the «Changes» layer
     + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid or once ended); red on needs-you cards (63)
-    + ovRepoLine(rg, ovKey(x))
+    + ovRepoLine(ra, ovKey(x))
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
     + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
 }
-// Other repos of a session from row `crepos` ([[root, "w"|"t"]]: file-tool paths and explicit writes only, each root a `repos` string),
+// Every repo a session wrote files in, from row `crepos` ([[root, "w"|"t"]]: file-tool paths and explicit writes only, each root a `repos` string),
 // grouped by main checkout via state `repoMain` (00-core REPO_MAIN: linked-worktree row string -> main realpath).
 // ⚠Never `repos`/`wrepos`: they hold every path a Bash command mentions and a script's cwd fallback. No `crepos` = unknown: no line, no badge.
-// ⚠Own repo (cwd-prefix rule) and the whole group of x.wt (when cwd is inside wt.root) are never listed; no map entry = each worktree its own group.
-// ⚠A kind other than w/t: neutral chip (u), never «touched, no writes». Order written, touched, then label: stable across polls (focus).
+// Own repo (cwd-prefix rule) and the whole group of x.wt (when cwd is inside wt.root) = g.own: listed first in the «Repos» line, not counted in the head's +N.
+// ⚠Do not hide it from the line: the session path says where the session runs, not where it wrote. No map entry = each worktree its own group.
+// ⚠A kind other than w/t: neutral chip (u), never «touched, no writes». Order own, written, touched, then label: stable across polls (focus).
 const OV_REPO_MAX = 4;
 function ovRepoNorm(p){ return typeof brNorm === 'function' ? brNorm(p) : String(p || '').replace(/\/+$/, ''); }   // same rule as 40bb sessWtNorm
 // Chip name = the card title's project name for that root (server ident._proj_name: `.claude/worktrees/x` trimmed, a generic leaf gets its parent).
@@ -158,7 +159,7 @@ function ovRepoGroups(x){
   cr.forEach(e => { if(Array.isArray(e) && typeof e[0] === 'string' && e[0]){ const q = N(e[0]), k = e[1] === 'w' || e[1] === 't' ? e[1] : 'u'; if(kd.get(q) !== 'w') kd.set(q, k); } });
   const all = cr.map(e => Array.isArray(e) ? e[0] : '').filter(p => typeof p === 'string' && p);
   const wr = new Set(Array.from(kd).filter(e => e[1] === 'w').map(e => e[0]));
-  // own also from `repos`: the cwd's repo is often missing from crepos, but its worktree group still hides
+  // own also from `repos`: the cwd's repo is often missing from crepos, but its worktree group is still its own
   (Array.isArray(x.repos) ? x.repos : []).concat(all).forEach(p => { if(typeof p !== 'string') return; const q = N(p); if(cwd && (cwd === q || cwd.indexOf(q + '/') === 0)) own.add(key(p)); });
   // ⚠Only when cwd is inside wt.root: a non-git cwd gets `wt` from repos[0] (gitinfo.repos_wt), and that repo must stay listed.
   const wt = x.wt && typeof x.wt === 'object' ? x.wt : null, wr0 = wt && typeof wt.root === 'string' && wt.root ? N(wt.root) : '';
@@ -166,9 +167,9 @@ function ovRepoGroups(x){
   if(typeof wm === 'string' && wm) own.add(key(wm));
   all.forEach(p => {
     const q = N(p), k = key(p);
-    if(seen.has(q) || own.has(k)) return;
+    if(seen.has(q)) return;
     seen.add(q);
-    if(!by.has(k)) by.set(k, {key: k, paths: [], w: false, u: false, nwt: 0});
+    if(!by.has(k)) by.set(k, {key: k, paths: [], w: false, u: false, nwt: 0, own: own.has(k)});
     const g = by.get(k);
     g.paths.push(p);
     if(wr.has(q)) g.w = true;
@@ -182,7 +183,7 @@ function ovRepoGroups(x){
     g.lab = g.nwt ? TV({msg: '{name} (worktree {n})', vars: {name: ovRepoName(g.key), n: g.nwt}}) : ovRepoName(g.paths[0]);
   });
   const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-  return gs.sort((a, b) => (a.cls === 'w' ? 0 : 1) - (b.cls === 'w' ? 0 : 1) || cmp(a.lab, b.lab) || cmp(a.key, b.key));
+  return gs.sort((a, b) => (a.own ? 0 : 1) - (b.own ? 0 : 1) || (a.cls === 'w' ? 0 : 1) - (b.cls === 'w' ? 0 : 1) || cmp(a.lab, b.lab) || cmp(a.key, b.key));
 }
 // Current branch (or short commit id) of a repo string via state `repoHead` (00-core REPO_HEAD); '' = unknown.
 function ovRepoHead(p){
@@ -207,7 +208,7 @@ function ovRepoLine(gs, k){
   return '<span class=ovrps role=group aria-label="' + esc(T('Repos')) + '"><span class=ovrpl>' + esc(T('Repos')) + '</span>' + top.map(chip).join('')
     + (rest.length ? '<span class=ovrpm tabindex=0 role=img data-ovtk="' + esc('R-' + k) + '" aria-label="' + esc(more + ': ' + rest.map(g => g.lab).join(', ')) + '">' + esc(more) + '</span>' : '') + '</span>';
 }
-// Popover of the +N badge (key «R+», every listed repo), of a chip with several worktrees (key «R=») and of «+N more» (key «R-», only the ones without a chip): name, then each path with its branch.
+// Popover of the +N badge (key «R+», the repos besides its own), of a chip with several worktrees (key «R=») and of «+N more» (key «R-», only the ones without a chip): name, then each path with its branch.
 // ⚠.ovrn keeps title="": it sits in .ovsh, whose own tooltip would open over the popover.
 const OV_RPP_MAX = 12, OV_RPP_PATHS = 3;   // the popover cannot scroll (pointer-events:none)
 function ovRepoPopHtml(gs){
@@ -228,7 +229,7 @@ function ovRepoPopOf(k){
     for(const x of SESS){ const p = ovKey(x); if(k.startsWith('R=' + p + '|')){ const g = ovRepoGroups(x).find(q => ovRepoTk(p, q) === k); if(g) return ovRepoWtPop(g); } }
     return '';
   }
-  const x = SESS.find(q => ovKey(q) === k.slice(2)), gs = x ? ovRepoGroups(x) : [], l = k[1] === '-' ? gs.slice(OV_REPO_MAX) : gs;   // ended cards too
+  const x = SESS.find(q => ovKey(q) === k.slice(2)), gs = x ? ovRepoGroups(x) : [], l = k[1] === '-' ? gs.slice(OV_REPO_MAX) : gs.filter(g => !g.own);   // ended cards too
   return l.length ? ovRepoPopHtml(l) : '';
 }
 // R9 details: wrapping chips for row fields the Sessions list already formats, one stable class each (ovd-<field>) so a field drops in one line.
