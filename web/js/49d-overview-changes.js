@@ -82,7 +82,6 @@ function ovcpSel(sid, root, ctx, pin){
   OVCP.seq++; OVCP.bseq++;   // replies still in flight for the old selection are dropped
   return true;
 }
-function ovcpSet(sid, pin){ return ovcpSel(sid, '', '', pin); }
 // Card «Changes» (from = that element) / «Repos» chip (repo = its path): open the layer on that session, under that repo's project.
 function ovcpSelect(sid, pin, from, repo){
   if(!sid) return;
@@ -287,7 +286,6 @@ function ovcpSelRoot(pjs){
   const p = pjs.find(q => q.sessions.some(s => s.sid === OVCP.sid));
   return p ? p.root : '';
 }
-function ovcpExpanded(root, sel){ return (root === sel) !== OVCP.fold.has(root); }
 function ovcpTreeHtml(files){
   const ix = OVCP.ix, pjs = ovcpPjs(), live = new Set(ovLive(SESS).map(x => x && x.sid).filter(Boolean)), sel = ovcpSelRoot(pjs);
   const few = (String(files).match(/class="?ovcp(?:i|rh|note|e)[\s">]/g) || []).length <= 5;   // ≤5 rows: natural height (63b .few)

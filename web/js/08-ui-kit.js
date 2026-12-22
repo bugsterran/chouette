@@ -1,21 +1,6 @@
-// ★Shared UI kit (2026-09-24 refactor): «+N» overflow fold, anchored popovers and hover cards that
+// ★Shared UI kit (2026-09-24 refactor): anchored popovers and hover cards that
 //   80-structure (#tbstruct) and 74-timeline used to copy.
-//   ⚠Each caller keeps its own quirks (fold order, what counts toward «+N», card placement) — these only run the shared part.
-// Hide cands in order until box fits one line. opts.n = starting count, opts.count(e) = does e add to «+N»,
-// opts.set(n) replaces the default «+N» text update on mb.
-function ovfFold(box, cands, mb, opts){
-  opts = opts || {};
-  let n = opts.n || 0;
-  const fits = () => box.scrollWidth <= box.clientWidth + 1;
-  for(const e of cands){
-    if(fits()) break;
-    if(e.hidden) continue;
-    e.hidden = true;
-    if(!opts.count || opts.count(e)) n++;
-    if(opts.set) opts.set(n); else mb.textContent = '+' + n;
-  }
-  return n;
-}
+//   ⚠Each caller keeps its own quirks (card placement) — these only run the shared part.
 // «+N» list popover: one .thpop element per id, created on first use (extra classes tweak the look per caller).
 function popGet(id, cls){
   let p = document.getElementById(id);

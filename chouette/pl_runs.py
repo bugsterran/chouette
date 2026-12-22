@@ -408,6 +408,65 @@ def _run_lab(ags, lo, hi):
     return min(xs, key=lambda a: a["t0"])["d"] if xs else ""
 
 
+def _link_live(ags, stages, r, byname, sub, bgs, lo, hi, now):
+    """Match live tagged `sub`/`bgs` rows of open run `r` to `ags` (append when new), add a missing stage, light «run»; in place."""
+    # ⚠Open tagged bg tasks count too: after the turn ends only they prove the stage still works (the marker expires).
+    for x in list(sub if isinstance(sub, list) else ()) + list(bgs if isinstance(bgs, list) else ()):
+        lab = x.get("lab") if isinstance(x, dict) else None
+        m = _PLR_TAG.search(lab) if isinstance(lab, str) else None
+        # ⚠A live agent belongs to the open run only: an ended run of the same name had its stage re-lit by it.
+        if not m or m.group(1) != r["name"] or r["end"]:
+            continue
+        title, aid, tid = _title(m.group(2)), str(x.get("aid") or "")[:64], str(x.get("tid") or "")[:64]
+        hit = next((a for a in ags if (aid and a["aid"] == aid) or (tid and a["tid"] == tid)), None)
+        mine = [a for a in byname.get(r["name"], ()) if (aid and a["aid"] == aid) or (tid and a["tid"] == tid)]
+        # ⚠Skip only when no meta falls in the window: in-window meta for a stage not yet in runs.json is this run's agent.
+        if hit is None and mine and not any(lo <= a["t0"] <= hi for a in mine):
+            continue   # still-live agent of an earlier run of this name (meta outside the window): not this run's work
+        if hit is None:
+            mn = x.get("min")
+            t0 = now - 60 * mn if isinstance(mn, int) and not isinstance(mn, bool) and mn >= 0 else now
+            if not aid and t0 < lo:
+                continue   # ⚠id-less row started before this run = an earlier run's (e.g. a dev-server Bash that never reports completion); agents keep the meta guard above (a continued agent keeps its first start)
+            if title not in stages:
+                if len(stages) >= PLR_STAGES_MAX:
+                    continue
+                # ⚠t0 = agent start, not now: `now` showed «Running · 0s» for an agent minutes in.
+                stages[title] = {"o": "run", "n": 0, "t0": t0, "t1": now, "from": {}}
+            hit = {"aid": aid, "tid": tid, "lab": redact(lab)[:PLR_LAB_MAX], "run": False, "t0": t0, "t1": now, "_t": title}
+            ags.append(hit)
+        for a in [a for a in ags if a is hit or (hit["aid"] and a["aid"] == hit["aid"])]:
+            a["run"] = True   # ⚠every copy: a continued agent's live row still carries its original stage tag
+            stages[a["_t"]]["o"] = "run"
+
+
+def _has_live(row):
+    """Any stage of the row holds a running agent or the main marker."""
+    return any(a.get("run") for s in row["stages"].values() for a in s.get("ag") or ())
+
+
+def _close_idle(out, runs, plm, now):
+    """Set `end` on open rows with nothing live (idle > PLR_OPEN_S, or `fin` = cur with its agents finished), drop `_live`;
+    returns each row's last evidence time. runs[j] = the run of out[j]."""
+    lasts = [max([row["t1"]] + [st["t1"] for st in row["stages"].values()]
+                 + [g["t1"] for st in row["stages"].values() for g in st.get("ag") or () if not g.get("run")]) for row in out]
+    pmn = plm.get("name") if isinstance(plm, dict) else None
+    for j, row in enumerate(out):
+        tagged = row.pop("_live", False)
+        # ⚠View-side close only (runs.json untouched): some last stages (main's push, bg dispatch) never write `end`.
+        #   A live agent / main marker keeps it open at any age (a bg arch-map stage runs > 30 min).
+        if not row["end"] and now - lasts[j] > PLR_OPEN_S and pmn != row["name"] and not tagged and not _has_live(row):
+            row["end"] = lasts[j]
+        fin = runs[j]["fin"] if j < len(runs) else ""
+        cag = [a for a in (row["stages"].get(row["cur"]) or {}).get("ag") or () if a.get("aid") != "main"]
+        # ⚠A bg last stage never gets `end` from the hook (its finish fires no event): close once its own agents finished,
+        #   at their latest finish; without `fin`/agents it waits for PLR_OPEN_S like before.
+        if (not row["end"] and fin and fin == row["cur"] and cag and pmn != row["name"] and not tagged
+                and not _has_live(row)):
+            row["end"] = min(now, max(a["t1"] for a in cag)) or now
+    return lasts
+
+
 def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
     """Row `plrun`: [{name, proj, sid, rid, lab, cur, end, t0, t1, stop, gp?, rest?, stages: {title: {o, n, t0, t1, from: {src: n}, ag?: [...]}},
     past: [{rid, t0, t1, end, cur, lab, stages}]}] — rid = t0, lab = first tagged agent's bare description, past = earlier
@@ -467,34 +526,7 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
                 for x in list(sub if isinstance(sub, list) else ()) + list(bgs if isinstance(bgs, list) else ()))
             continue
         ags = _meta_ags(byname, r, stages, lo, hi)
-        # ⚠Open tagged bg tasks count too: after the turn ends only they prove the stage still works (the marker expires).
-        for x in list(sub if isinstance(sub, list) else ()) + list(bgs if isinstance(bgs, list) else ()):
-            lab = x.get("lab") if isinstance(x, dict) else None
-            m = _PLR_TAG.search(lab) if isinstance(lab, str) else None
-            # ⚠A live agent belongs to the open run only: an ended run of the same name had its stage re-lit by it.
-            if not m or m.group(1) != r["name"] or r["end"]:
-                continue
-            title, aid, tid = _title(m.group(2)), str(x.get("aid") or "")[:64], str(x.get("tid") or "")[:64]
-            hit = next((a for a in ags if (aid and a["aid"] == aid) or (tid and a["tid"] == tid)), None)
-            mine = [a for a in byname.get(r["name"], ()) if (aid and a["aid"] == aid) or (tid and a["tid"] == tid)]
-            # ⚠Skip only when no meta falls in the window: in-window meta for a stage not yet in runs.json is this run's agent.
-            if hit is None and mine and not any(lo <= a["t0"] <= hi for a in mine):
-                continue   # still-live agent of an earlier run of this name (meta outside the window): not this run's work
-            if hit is None:
-                mn = x.get("min")
-                t0 = now - 60 * mn if isinstance(mn, int) and not isinstance(mn, bool) and mn >= 0 else now
-                if not aid and t0 < lo:
-                    continue   # ⚠id-less row started before this run = an earlier run's (e.g. a dev-server Bash that never reports completion); agents keep the meta guard above (a continued agent keeps its first start)
-                if title not in stages:
-                    if len(stages) >= PLR_STAGES_MAX:
-                        continue
-                    # ⚠t0 = agent start, not now: `now` showed «Running · 0s» for an agent minutes in.
-                    stages[title] = {"o": "run", "n": 0, "t0": t0, "t1": now, "from": {}}
-                hit = {"aid": aid, "tid": tid, "lab": redact(lab)[:PLR_LAB_MAX], "run": False, "t0": t0, "t1": now, "_t": title}
-                ags.append(hit)
-            for a in [a for a in ags if a is hit or (hit["aid"] and a["aid"] == hit["aid"])]:
-                a["run"] = True   # ⚠every copy: a continued agent's live row still carries its original stage tag
-                stages[a["_t"]]["o"] = "run"
+        _link_live(ags, stages, r, byname, sub, bgs, lo, hi, now)
         _put_ag(stages, ags)
         # ⚠A closed run (end set, e.g. by `git commit`) never takes the main marker: the marker outlives the close by
         #   its 2-min window, and attaching it re-lit a stage of a run that is already over.
@@ -504,28 +536,11 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
             age = plm.get("age")
             t0 = now - age if isinstance(age, int) and not isinstance(age, bool) and age >= 0 else now
             stages[plm["title"]]["ag"].append({"aid": "main", "tid": "", "lab": "main", "run": True, "t0": t0, "t1": now})
-    lasts = [max([row["t1"]] + [st["t1"] for st in row["stages"].values()]
-                 + [g["t1"] for st in row["stages"].values() for g in st.get("ag") or () if not g.get("run")]) for row in out]
-    pmn = plm.get("name") if isinstance(plm, dict) else None
-    for j, row in enumerate(out):
-        tagged = row.pop("_live", False)
-        # ⚠View-side close only (runs.json untouched): some last stages (main's push, bg dispatch) never write `end`.
-        #   A live agent / main marker keeps it open at any age (a bg arch-map stage runs > 30 min).
-        if (not row["end"] and now - lasts[j] > PLR_OPEN_S and pmn != row["name"] and not tagged
-                and not any(a.get("run") for s in row["stages"].values() for a in s.get("ag") or ())):
-            row["end"] = lasts[j]
-        fin = runs[j]["fin"] if j < len(runs) else ""
-        cag = [a for a in (row["stages"].get(row["cur"]) or {}).get("ag") or () if a.get("aid") != "main"]
-        # ⚠A bg last stage never gets `end` from the hook (its finish fires no event): close once its own agents finished,
-        #   at their latest finish; without `fin`/agents it waits for PLR_OPEN_S like before.
-        if (not row["end"] and fin and fin == row["cur"] and cag and pmn != row["name"] and not tagged
-                and not any(a.get("run") for s in row["stages"].values() for a in s.get("ag") or ())):
-            row["end"] = min(now, max(a["t1"] for a in cag)) or now
+    lasts = _close_idle(out, runs, plm, now)   # ⚠before `live`/`first`: both skip the runs it ends
     # ⚠The busy signal is session-wide: with several open runs, credit it only to runs that hold a live agent / main
     # marker (the work is visibly theirs); with none live, the newest open run takes it. Otherwise another run's live
     # agent kept a finished stage of the newest run at «run».
-    live = [j for j, row in enumerate(out) if not row["end"]
-            and any(a.get("run") for s in row["stages"].values() for a in s.get("ag") or ())]
+    live = [j for j, row in enumerate(out) if not row["end"] and _has_live(row)]
     # ⚠Newest *open* run, not out[0]: an ended newer run at index 0 left no run busy and an open stage read «done».
     first = next((j for j, row in enumerate(out) if not row["end"]), -1)
     for j, row in enumerate(out):

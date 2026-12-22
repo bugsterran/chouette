@@ -3,7 +3,6 @@ import glob
 import json
 import os
 import re
-import shutil
 import sys
 import tempfile
 import threading
@@ -72,13 +71,6 @@ def _atomic_write(path, data, tmp=None, prefix=".tmp-", mkdir=False, mode=None, 
 def _save_json(name, data):
     """Atomically write JSON in STORE — the MCP server reads the same file, so no half-written state."""
     path = os.path.join(DATA_DIR, name)
-    _atomic_write(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-
-
-def _save_json_bak(path, data):
-    """Like `_save_json` for an absolute path, keeping the previous file as `<path>.bak` (one-step undo)."""
-    if os.path.exists(path):
-        shutil.copyfile(path, path + ".bak")
     _atomic_write(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
 
 

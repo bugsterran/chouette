@@ -170,9 +170,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠AI review findings are never resolved by absence: model review is not deterministic, so a missing finding is not evidence of a fix. Only a `--mark` record resolves them (last mark wins).
   - ⚠Scan and review never resolve each other; a run where no tool ran ok is not logged (it would resolve everything).
   - ⚠Records hold sev · file:line · key · one-line desc only — never Match / Secret / message text or source lines.
-- **gitleaks `dir` scans gitignored files** (`scripts/arch_checks.py` `run`, `chouette/sec_checks.py` `drop_ignored`): ★1017 generic-api-key errors from local `.omc/` state filled the item cap (300) and the log cap (200), hiding real findings.
-  - ⇒ after the scan, drop items under `git ls-files -z -o -i --exclude-standard --directory`; a git failure keeps every item.
-  - ⚠Gitignored files (often `.env`) are skipped on purpose — they are not committed; never hard-code dot-dirs (would hide committed `.github` / `.env`).
+- **gitleaks `dir` scans gitignored files when run on the working tree** (`scripts/arch_checks.py` `run`, `_export`): ★1017 generic-api-key errors from local `.omc/` state filled the item cap (300) and the log cap (200), hiding real findings.
+  - ⇒ every tool scans a temp export of HEAD's tracked files (`git archive`), so untracked and ignored files are never read and no filter runs after the scan; a failed export ends the run with exit 1.
+  - ⚠Gitignored files (often `.env`) are left out on purpose — they are not committed; never hard-code dot-dirs (would hide committed `.github` / `.env`).
 - **Work log cut before redact** (`chouette/steps.py` `_cut`, all caps in `_scan_blocks` / `_work_scan`): ★a fake DSN straddling the 4000 say cap showed `postgresql://u:FakePw123` — `_USERINFO` needs `@`, `_JSONKV` the closing quote.
   - ⇒ `_cut` redacts `s[:n + 2048]` then cuts; `redact_work` stays as the second pass; `cut` flags compare raw lengths.
   - ⚠Never cut raw text before redacting it.

@@ -372,27 +372,6 @@ def advance_cursor(who, t):
     return t
 
 
-def read_upto(msg):
-    """Advance **the author's** read cursor based on the post just written (`msg`).
-
-    ★`mine()` decides "is this for me (SELF)", so it can't be used from someone else's view — here we look directly
-      at where msg sits (same room / DM to the author). Conservatively counts **only posts earlier than the author's own**.
-    """
-    who, t = msg.get("from"), int(msg.get("t") or 0)
-    room = msg.get("room")
-    vis = []
-    for r in rows():
-        rt = int(r.get("t", 0))
-        if rt >= t or r.get("from") == who:
-            continue
-        if room:
-            if r.get("room") == room:
-                vis.append(rt)
-        elif r.get("to") == who:
-            vis.append(rt)
-    return advance_cursor(who, max(vis)) if vis else cursors().get(who, 0)
-
-
 def where(r):
     return f"방 {r['room']}" if r.get("room") else f"to={r.get('to')}"
 
