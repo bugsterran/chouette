@@ -93,6 +93,52 @@ class Fold(unittest.TestCase):
         ok = self.r(NOW - 100, gc={}, ss={"verify": "done"})
         self.assertEqual(self.gate(fail, ok, store=store)[0]["state"], "resolved")
 
+    def req(self, at, stage="verify", kind="gate", rid=""):
+        return {FD.item_key(kind, "flow", stage, rid): {"ig": 0, "req": {"at": at, "to": "mbox-a"}}}
+
+    def test_r1_after_request_counts(self):
+        fail = self.r(NOW - 900, gc={"verify": 1}, ss={"verify": "back"})
+        ok = self.r(NOW - 500, gc={}, ss={"verify": "done"})
+        fail2 = self.r(NOW - 200, gc={"verify": 1}, ss={"verify": "fail"})
+        it = self.gate(fail, ok, fail2, store=self.req(NOW - 800))[0]
+        self.assertEqual((it["state"], it["af"]), ("recurred", {"p": 1, "f": 1, "last": NOW - 200, "part": False}))
+        # another pipeline's run of a same-named stage is another item
+        other = self.r(NOW - 100, gc={}, ss={"verify": "done"}, name="flow2")
+        self.assertEqual(self.gate(fail, ok, fail2, other, store=self.req(NOW - 800))[0]["af"], it["af"])
+
+    def test_r1_run_under_way_not_counted(self):
+        fail = self.r(NOW - 900, gc={"verify": 1}, ss={"verify": "back"})
+        open_at_req = self.r(NOW - 750, gc={}, ss={"verify": "done"})   # t0 = NOW - 850, request NOW - 800
+        same = dict(self.r(NOW - 700, gc={}, ss={"verify": "done"}), t0=NOW - 800)
+        no_start = dict(self.r(NOW - 300, gc={}, ss={"verify": "done"}), t0=NOW - 300)
+        it = self.gate(fail, open_at_req, same, no_start, store=self.req(NOW - 800))[0]
+        self.assertEqual((it["state"], it["af"]), ("resolved", {"p": 0, "f": 0, "last": 0, "part": False}))
+
+    def test_r1_fail_then_pass_in_one_run_counts_once(self):
+        fail = self.r(NOW - 900, gc={"verify": 1}, ss={"verify": "back"})
+        both = self.r(NOW - 300, gc={"verify": 1}, ss={"verify": "done"})
+        it = self.gate(fail, both, store=self.req(NOW - 800))[0]
+        self.assertEqual((it["state"], it["n"], it["af"]), ("resolved", 2, {"p": 1, "f": 0, "last": NOW - 300, "part": False}))
+
+    def test_r1_pass_before_first_window_fail_counts(self):
+        ok = self.r(NOW - 500, gc={}, ss={"verify": "done"})
+        fail = self.r(NOW - 200, gc={"verify": 1}, ss={"verify": "back"})
+        it = self.gate(ok, fail, store=self.req(NOW - FD.FD_WIN_S - 10))[0]
+        self.assertEqual((it["state"], it["af"]), ("unresolved", {"p": 1, "f": 1, "last": NOW - 200, "part": True}))
+
+    def test_r2_unknown_result_is_neither(self):
+        zero = {"p": 0, "f": 0, "last": 0, "part": False}
+        fail = self.r(NOW - 900, gc={"verify": 1}, ss={"verify": "back"})
+        old = self.r(NOW - 300, ss={"verify": "done"})   # no `gc`
+        self.assertEqual(self.gate(fail, old, store=self.req(NOW - 800))[0]["af"], zero)
+        jd = lambda a, b: {"review": {"ids": IDS, "a": a, "b": b}}   # noqa: E731
+        n = self.r(NOW - 900, jd=jd("yn", "yn"))
+        store = self.req(NOW - 800, "review", "judge", "tests-named")
+        why = self.r(NOW - 300, jd=jd("missing", "malformed"))
+        single = self.r(NOW - 200, jd=jd("yy", "running"))
+        it = self.gate(n, why, single, store=store)[0]
+        self.assertEqual((it["id"], it["state"], it["af"]), ("tests-named", "unresolved", zero))
+
     def test_window_and_other_kinds(self):
         old = self.r(NOW - FD.FD_WIN_S - 10, gc={"verify": 1}, ss={"verify": "back"})
         self.assertEqual(self.gate(old), [])
@@ -134,7 +180,19 @@ class Store(unittest.TestCase):
         self.assertEqual((code, out["ok"], out["cut"], out["now"]), (200, True, False, NOW))
         self.assertEqual(states(out["items"]), {("gate", "verify", ""): "unresolved", ("judge", "review", "cites-lines"): "unresolved"})
         for it in out["items"]:
-            self.assertEqual(set(it), {"k", "kind", "pipe", "stage", "id", "state", "n", "first", "last", "run", "ig", "req"})
+            self.assertEqual(set(it), {"k", "kind", "pipe", "stage", "id", "state", "n", "first", "last", "run", "ig", "req", "af"})
+            self.assertIsNone(it["af"])                              # no request, no counts
+
+    def test_r2_new_request_restarts_counts(self):
+        af = lambda: [x for x in FD.findings(self.proj)[1]["items"] if x["k"] == self.gk][0]["af"]   # noqa: E731
+        FD._now = lambda: NOW - 280
+        FD.set_item({"proj": self.proj, "k": self.gk, "act": "req", "to": "mbox-a"})
+        with open(OC._ledger_path(OC.repo_key(self.proj)), "a", encoding="utf-8") as f:
+            f.write(json.dumps(row(NOW - 50, gc={}, ss={"verify": "done"}, name="flow")) + "\n")
+        FD._now = lambda: NOW
+        self.assertEqual(af(), {"p": 1, "f": 0, "last": NOW - 50, "part": False})
+        FD.set_item({"proj": self.proj, "k": self.gk, "act": "req", "to": "mbox-a"})
+        self.assertEqual(af(), {"p": 0, "f": 0, "last": 0, "part": False})
 
     def test_r2_store_round_trip(self):
         self.assertEqual(FD.set_item({"proj": self.proj, "k": self.gk, "act": "ignore"})[0], 200)

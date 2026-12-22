@@ -41,6 +41,6 @@ TESTS: one line per test, each «R<n> — <test file::name>: <what it asserts>»
 SCREEN: «none: no screen effect», or one line per width, all four, never merged or omitted (the same layout still gets its own line):
   1920: <what shows> · 1440: <what shows> · 1100: <what wraps or collapses> · 900: <what wraps or collapses>
   Then: what scripts/screen_check.mjs should show; whether baseline needs --update and why
-RISK: one line per risk (at least one), each «<what can break> — guard: <test file::name, or check/trap that catches it>»; a risk with no guard yet names the test its slice must add.
+RISK: one line per risk (at least one), each «<what can break> — guard: <test file::name, or check/trap that catches it>»; a risk with no guard yet names the test its slice must add; a risk knowingly left without a guard is written «<what can break> — accepted: <reason>»; a bare «no guard» is not enough.
   Then: decisions made without asking; which «Self-check» classes in chouette-implementer.md each slice touches
 ```

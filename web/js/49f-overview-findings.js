@@ -74,12 +74,22 @@ function fdPrevHtml(proj, it, cands){
     + '<pre class=archdm>' + esc(fdBody(it, proj)) + '</pre><div class=archrqb><button type=button class="wkrgb archok" data-fdgo' + (off || S.busy ? ' disabled' : '') + (off ? ' title="' + esc(off) + '"' : '') + '>'
     + esc(T(S.busy ? 'Sending…' : 'Confirm — send')) + '</button><button type=button class=wkrgb data-fdx>' + esc(T('Cancel')) + '</button>' + (off ? '<span class=archwhy>' + esc(off) + '</span>' : '') + '</div></div>';
 }
-// One row: state · stage · «Gate» or rubric id · run time · age · actions. all = Harness (ignored rows get «Undo»).
+// Pure: results of the runs started after the fix request (`af`). ⚠Unknown (no `af`, or none scored in a cut window) draws nothing, never «0».
+function fdSince(it){
+  const af = it && it.af;
+  if(!af || typeof af !== 'object') return '';
+  const p = +af.p || 0, f = +af.f || 0, vars = {p, f, t: fdWhen(+af.last || 0)};
+  if(!(p + f) && af.part) return '';
+  const s = !(p + f) ? T('no scored run since')
+    : af.part ? TV({msg: 'last 30 days: {p} passed, {f} failed · last run {t}', vars}) : TV({msg: 'since then: {p} passed, {f} failed · last run {t}', vars});
+  return '<span class=fdaf>' + esc(s) + '</span>';
+}
+// One row: state · stage · «Gate» or rubric id · run time · age · request + results since · actions. all = Harness (ignored rows get «Undo»).
 function fdRow(proj, it, all, now){
   const key = proj + '\n' + it.k, st = it.state, run = it.run || {}, rt = fdWhen(run.end || run.t0);
   const t = typeof now === 'number' ? now : Date.now() / 1000, last = +it.last || 0, n = +it.n || 0;
   const what = it.kind === 'judge' ? '<span class=fdid title="' + esc(T('Judge rubric item')) + '">' + esc(String(it.id || '')) + '</span>' : '<span class=fdid>' + esc(T('Gate')) + '</span>';
-  const rq = it.req && it.req.at ? '<span class=fdrq>' + esc(TV({msg: 'Fix requested {t}', vars: {t: fdWhen(it.req.at)}})) + '</span>' : '';
+  const rq = it.req && it.req.at ? '<span class=fdrq>' + esc(TV({msg: 'Fix requested {t}', vars: {t: fdWhen(it.req.at)}})) + '</span>' + fdSince(it) : '';
   const act = FD_OPEN[st] ? '<button type=button class=wkrgb data-fdreq aria-expanded=' + (FD.open === key ? 'true' : 'false') + '>' + esc(T('Request fix')) + '</button>'
       + '<button type=button class=wkrgb data-fdig>' + esc(T('Ignore')) + '</button>'
     : all && st === 'ignored' ? '<button type=button class=wkrgb data-fdun>' + esc(T('Undo')) + '</button>' : '';

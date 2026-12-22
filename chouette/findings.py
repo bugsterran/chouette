@@ -136,15 +136,30 @@ def _fail(it, r, ig):
     it["run"] = {"t0": r["t0"], "end": r["end"], "sid": r["sid"]}
 
 
+def _req_at(store, k):
+    return ((store.get(k) or {}).get("req") or {}).get("at") or 0
+
+
+def _after(aft, k, at, r, ok):
+    """Count one run's result for item `k` when the run started after the request at `at`."""
+    if at and at < r["t0"] < r["end"]:   # ⚠t0 == end is _rows' fallback for a missing start: unknown, not counted
+        a = aft.setdefault(k, {"p": 0, "f": 0, "last": 0})
+        a["p" if ok else "f"] += 1
+        a["last"] = max(a["last"], r["end"])
+
+
 def fold(rows, store, now):
     """Items of `rows` (oldest first) with marks `store` ({k: {ig, req}}): none→fail = unresolved, +pass = resolved,
-    resolved+fail = recurred, recurred+pass = resolved; an open item with ig >= its last fail = ignored. Pure."""
-    acc = {}
+    resolved+fail = recurred, recurred+pass = resolved; an open item with ig >= its last fail = ignored. Pure.
+    `af` = runs started after the item's fix request: {p, f, last, part}, None without a request."""
+    acc, aft = {}, {}
     for r in rows:
         if r["end"] < now - FD_WIN_S:
             continue
+        res = {}
         for kind, stage, rid, ok in events(r):
             k = item_key(kind, r["name"], stage, rid)
+            res[k] = ok   # one result per run, the last event wins; ⚠set before the `continue` below
             it = acc.get(k)
             if it is None:
                 if ok:   # a pass with no fail before it is not an item
@@ -155,9 +170,12 @@ def fold(rows, store, now):
                 it["state"] = "resolved"
             else:
                 _fail(it, r, (store.get(k) or {}).get("ig") or 0)
+        for k, ok in res.items():
+            _after(aft, k, _req_at(store, k), r, ok)
     for k, it in acc.items():
         m = store.get(k) or {}
-        it["ig"], it["req"] = m.get("ig") or 0, m.get("req")
+        it["ig"], it["req"], at = m.get("ig") or 0, m.get("req"), _req_at(store, k)
+        it["af"] = dict(aft.get(k) or {"p": 0, "f": 0, "last": 0}, part=at < now - FD_WIN_S) if at else None
         if it["state"] in FD_OPEN and it["ig"] >= it["last"]:
             it["state"] = "ignored"
     return list(acc.values())

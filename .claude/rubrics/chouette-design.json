@@ -6,6 +6,6 @@
     { "id": "tests-cite-r", "text": "Every test the spec asks for names the R id it checks." },
     { "id": "screen-widths", "text": "The spec states the expected screen at 1920, 1440, 1100 and 900 px widths, or states that the change has no screen effect." },
     { "id": "rules-named", "text": "The spec names the AGENTS.md rules the change touches (metadata only, esc, path/arg checks, git_argv, Python 3.9) or states that none apply." },
-    { "id": "risk-traps", "text": "The spec lists at least one concrete risk, and each risk names the trap or the guard (test or check) that prevents it." }
+    { "id": "risk-traps", "text": "The spec lists at least one concrete risk, and each risk either names the trap or the guard (test or check) that prevents it, or is written as accepted with the reason; a bare \"no guard\" is n." }
   ]
 }

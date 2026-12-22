@@ -654,6 +654,13 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠Judge tokens fall outside «Stage cost»: `_stage_tokens` counts `[pl:]`-tagged agents only.
 - ⚠`hooks/pl_mark.py` `nudge` lets an Agent/Task pass only on a whole `TAG`/`JUDGE_TAG` match or `[pl:-]`, never a prefix: pl_flow treats a misshapen tag (`[pl-judge:x/y]`, `[pl:x]`) as untagged and leaves the deny to pl_mark, so a prefix check let it through both. The patterns are pinned equal to pl_flow's (`tests/test_pl_mark_hook.py`).
 
+## Findings «since the request» counts only runs started after it (`chouette/findings.py` `fold` · `_after` · 49f `fdSince`)
+- Cause: a run open at the request can end after it, and one gate run emits both a fail and a pass, so counting by `end` or by event credits the fix with old work or counts a run twice.
+- ⇒ `af = {p, f, last, part}`: only runs with `req.at < t0 < end`, one result per run (last event wins, as the state word). A new request restarts the counts.
+- ⚠`t0 == end` is the `_rows` fallback for a missing start: unknown, not counted. No `gc`, a judge why-code or a single «y» pass is neither pass nor fail.
+- ⚠`part` = the request is older than the 30-day read: say «last 30 days», and draw nothing when none is scored — never «no scored run since».
+- ⚠★2026-12-22 the rubric text of `risk-traps` began to accept «accepted: <reason>»; the ledger keeps ids and y/n only, so scores before and after are not strictly comparable. Never rename the id. Tests `tests/test_findings.py` · `tests/test_findings_js.py`.
+
 ## Finding lines never read as a deny (`hooks/plf_stage.py` `_gate_catch` · `hooks/plf_judge.py` `_judge_fd` · `hooks/plf_stage.py` `_fd_emit` · `r["gc"]`/`r["fn"]`)
 - Cause: `_flow` returned `bool(out)` on Pre, and every Pre output used to be a deny; a gate-catch note on the loop-back Pre would make `_main` skip `_none_clear`/`_commit_close` as if the call were refused.
 - ⇒ `denied` is taken before `_fd_emit` merges the line; a note is sent once per item per run (`r["fn"]` keys `g|<title>` · `j|<title>|<id>`); the ledger row always carries `gc` (`{}` = no gate failed) and `sid`.

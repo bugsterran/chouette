@@ -47,6 +47,15 @@ class Rubrics(unittest.TestCase):
             self.assertEqual(got[title], {"rubric": rel, "agent": "chouette-judge", "model": "opus"}, title)
         self.assertEqual(PS.validate(P, "chouette-change"), [])
 
+    def test_r3_accepted_risk_needs_reason(self):
+        items = json.loads(_read(RUBRICS["설계"]))["items"]
+        text = next(it["text"] for it in items if it["id"] == "risk-traps")
+        self.assertIn("written as accepted with the reason", text)
+        self.assertIn('a bare "no guard" is n', text)
+        risk = re.search(r"(?m)^RISK: .*$", _read(".claude/agents/chouette-designer.md")).group(0)
+        self.assertIn("— accepted: <reason>»", risk)
+        self.assertIn("a bare «no guard» is not enough", risk)
+
     def test_r5_rubrics_not_gitignored(self):
         # ⚠`.claude/*` is ignored; without this exception a clean clone has no rubric files
         lines = [ln.strip() for ln in _read(".gitignore").splitlines()]

@@ -10,7 +10,7 @@ from tests._load import js_all, js_fn
 from tests._node import node_e
 
 FNS = ("fdHas", "fdItemOk", "fdWanted", "fdTrack", "fdPoll", "fdRepaint", "fdFind", "fdCands", "fdStat", "fdWhen", "fdAge", "fdBody",
-       "fdPrevHtml", "fdRow", "fdNoteHtml", "fdCutHtml", "ovFdSection", "ovFdSay", "fdSend", "fdSet", "fdClick", "fdChange", "hnFdHtml")
+       "fdPrevHtml", "fdSince", "fdRow", "fdNoteHtml", "fdCutHtml", "ovFdSection", "ovFdSay", "fdSend", "fdSet", "fdClick", "fdChange", "hnFdHtml")
 
 STUBS = r"""
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -140,6 +140,30 @@ class Findings(unittest.TestCase):
         self.assertEqual(h.count("<li class=fdr"), 4)
         self.assertIn("data-fdun", h)                               # ignored row can be undone
         self.assertEqual(h.count("<b>1</b>"), 4)                     # one item per state
+
+    def _rows(self, af, state="recurred"):
+        """[Overview html, Harness html] of one requested item with result counts `af`."""
+        return _run("const it = IT('a', '%s', { req: { at: 7, to: 'm' }, af: %s }); FD.cache['/r/p'] = { items: [it], cut: false };"
+                    "const o = ovFdSection(['/r/p']); FD.hproj = '/r/p'; FD.at['/r/p'] = Date.now(); mainView = 'pipe';"
+                    "console.log(JSON.stringify([o, hnFdHtml('/r/p')]));" % (state, json.dumps(af)))
+
+    def test_r1_since_text_both_views(self):
+        want = ('<span class=fdrq>Fix requested W7</span><span class=fdaf>since then: 1 passed, 1 failed · last run W9</span>')
+        for h in self._rows({"p": 1, "f": 1, "last": 9, "part": False}):
+            self.assertIn(want, h)
+        ov, hn = self._rows({"p": 2, "f": 0, "last": 9, "part": False}, "resolved")
+        self.assertEqual(ov, "")                                    # Overview lists open items only
+        self.assertIn("since then: 2 passed, 0 failed · last run W9", hn)
+        for h in self._rows({"p": 1, "f": 0, "last": 9, "part": True}):
+            self.assertIn("<span class=fdaf>last 30 days: 1 passed, 0 failed · last run W9</span>", h)
+
+    def test_r2_no_scored_run_since(self):
+        for h in self._rows({"p": 0, "f": 0, "last": 0, "part": False}):
+            self.assertIn("<span class=fdaf>no scored run since</span>", h)
+        for af in ({"p": 0, "f": 0, "last": 0, "part": True}, None):   # unknown: nothing drawn
+            for h in self._rows(af):
+                self.assertIn("Fix requested W7", h)
+                self.assertNotIn("fdaf", h)
 
     def test_r3_harness_switch_drops_old_project_cache(self):
         r = _run("FD.cache['/r/a'] = { items: ALL4, cut: false }; FD.cache['/r/o'] = { items: ALL4, cut: false }; FD.hproj = '/r/a'; FD.want = { '/r/o': 1 };"
