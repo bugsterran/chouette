@@ -4,7 +4,7 @@ import unittest
 
 from tests._load import chouette
 
-gi = chouette("gitinfo")
+gi = chouette("git_wtlist")
 
 PORCELAIN = """worktree /repo/main
 HEAD ecf954a4aaaaaaaa

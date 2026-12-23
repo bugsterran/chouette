@@ -17,7 +17,8 @@ from chouette.config import DATA_DIR, read_bytes
 from chouette.bus import _atomic_write
 from chouette.redact import redact
 from chouette.live import live_cwds
-from chouette.gitinfo import GIT_VERSION_TEXT, _git_run, _worktrees, _wt_of, git_write_argv, git_write_env
+from chouette.gitinfo import GIT_VERSION_TEXT, _git_run, _wt_of, git_write_argv, git_write_env
+from chouette.git_wtlist import _worktrees
 from chouette.sessions import sessions_rows
 from chouette.git import _branch_ok, branch_cache_drop
 from chouette import git_ops as G

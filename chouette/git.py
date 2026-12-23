@@ -9,7 +9,8 @@ import time
 from chouette import boot_queue
 from chouette.bus import _atomic_write
 from chouette.config import DATA_DIR
-from chouette.gitinfo import _git_run, _worktrees, git_slot_free
+from chouette.gitinfo import _git_run, git_slot_free
+from chouette.git_wtlist import _worktrees
 from chouette.git_wt import WT_STALE_DAYS, _WT_LAST, _WT_LOCK, wt_order, wt_signals
 from chouette.warn import warn_once
 from chouette.ident import folder_name
