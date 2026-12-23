@@ -41,13 +41,28 @@ def _struct_mem_get(key):
 
 
 # ── time-series sources ───────────────────────────────────────────────────────
+STRUCT_GIT_LOG_N = 400     # commits looked back
+_SNAP_STEPS = sorted({m << k for m in (2, 3) for k in range(9)} | {1})   # 1, 2, 3, 4, 6, 8, 12, ... : few distinct grids
+
+
+def _struct_pick(rows, total):
+    """At most STRUCT_SNAPS of `rows` [(ts, sha)] newest first: the newest + every step-th commit counted from the root.
+    ⚠Never spread over the log window: it slides with each commit, so nearly every pick changed and was parsed again
+    (★2026-12-23, 60 commits in each of 4 repos: 440-450 snapshots parsed, now 60; first open after a commit 6.2 s)."""
+    n = len(rows)
+    if n <= STRUCT_SNAPS:
+        return list(rows)
+    step = next(s for s in _SNAP_STEPS if n <= s * (STRUCT_SNAPS - 1))
+    return [r for i, r in enumerate(rows) if i == 0 or (total - 1 - i) % step == 0]
+
+
 def _struct_git(root):
-    """Pick STRUCT_SNAPS points evenly from `git log --first-parent`. [(ts, sha)] oldest first."""
+    """Pick up to STRUCT_SNAPS points from `git log --first-parent` (`_struct_pick`). [(ts, sha)] oldest first."""
     if not os.path.isdir(os.path.join(root, ".git")):
         return []
     try:
         with _git_slot():
-            r = subprocess.run(git_argv(root, ["log", "--format=%H %ct", "--first-parent", "-n", "400"]),
+            r = subprocess.run(git_argv(root, ["log", "--format=%H %ct", "--first-parent", "-n", str(STRUCT_GIT_LOG_N)]),
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                timeout=STRUCT_GIT_TIMEOUT, env=git_env())
     except (OSError, SubprocessError):
@@ -57,12 +72,22 @@ def _struct_git(root):
         p = ln.split()
         if len(p) == 2 and p[1].isdigit():
             rows.append((int(p[1]), p[0]))
-    rows.sort()
-    if len(rows) <= STRUCT_SNAPS:
-        return rows
-    n = len(rows)
-    idx = sorted(set(int(round(i * (n - 1) / (STRUCT_SNAPS - 1))) for i in range(STRUCT_SNAPS)))
-    return [rows[i] for i in idx]
+    total = len(rows)
+    if total >= STRUCT_GIT_LOG_N:            # the window is cut: positions must count from the root, not from its edge
+        total = _struct_git_count(root, rows[0][1]) or total
+    return sorted(_struct_pick(rows, total))
+
+
+def _struct_git_count(root, sha):
+    """First-parent commits up to `sha`, 0 when git fails (the picks are then only as stable as the log window)."""
+    try:
+        with _git_slot():
+            r = subprocess.run(git_argv(root, ["rev-list", "--count", "--first-parent", sha]),
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               timeout=STRUCT_GIT_TIMEOUT, env=git_env())
+        return int(r.stdout.strip() or 0)
+    except (OSError, SubprocessError, ValueError):
+        return 0
 
 
 def _struct_git_tree(root, sha, tests=False):
