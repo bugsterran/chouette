@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - macOS service: the viewer is registered as an interactive launchd job, so macOS no longer throttles it while other programs keep the machine busy. An existing installation needs the `ProcessType` line from `docs/CONFIG.md` in its plist, then `launchctl bootout` and `bootstrap`.
 - Overview: after `/new`, `/resume` or `/fork` in pi, the previous session no longer stays as a separate «Ended» card while its terminal goes on under a new session.
 - Pipelines: a run whose stage agent was continued with a second message now closes when the remaining stages are skipped; it stayed open and was missing from the results.
+- Overview: a session card lists a repo in «Repos» also when its files were written through a shell variable (`R=/repo; cd $R; …`).
 
 ## [0.29.0] - 2026-12-23
 

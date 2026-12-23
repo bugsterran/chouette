@@ -497,6 +497,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `_git` returns `_GitW`: explicit (in `crepos` as "w") and linked without `check-ignore`, since a commit writes the repo even from an ignored cwd; `write_targets` dedupe lets a later write replace an equal `_Implicit` (`tests/test_card_repos.py` `test_git_c_commit_in_other_repo_is_written`).
 - ⚠Keep `_Implicit` for the literal-less script and `xargs` cwd fallbacks: they may write git-ignored data and must not make a "w" chip.
 
+## A repo written through a shell variable had no chip (write_shell `_assign` · `_expand`)
+- Cause: `_abs` drops a word with `$`, so `R=/repo; cd $R; mv $T hooks/x.py` had no target and an unknown cwd; a session whose subagents edited only that way showed no «Repos» line (★2026-12-23 live: 5 files changed, `crepos` []).
+- ⇒ `write_targets` keeps the variables of one command line and replaces `$X`/`${X}` when X has one plain value; a subshell restores them (`tests/test_write_repos.py` TRUE/FALSE tables).
+- ⚠Unknown stays unresolved: command substitution, whitespace or glob, `||`, a conditional second value, `for`/`read`/`unset`, over `WR_VAR_MAX`. Never guess a value: a false chip is worse than a missing one.
+
 ## Overview «Repos» chips: `REPO_MAIN` keys are row strings, values are realpaths (49 `ovRepoGroups`)
 - Cause: state `repoMain` maps the repo string exactly as it appears in a row's `repos` to its main checkout's realpath; a main checkout reached through a symlink never equals that realpath.
 - ⇒ Look up by the raw row string, compare by `ovRepoNorm` (40bb rule); the own repo's whole group (cwd-prefix repos + `wt.main || wt.root` only when cwd is inside `wt.root`) is excluded, so a worktree session never lists its main checkout. ⚠A non-git cwd gets `wt` from `repos[0]` (gitinfo `repos_wt`): excluding by `wt` alone hid the repo it worked in.

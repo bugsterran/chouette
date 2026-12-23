@@ -352,6 +352,38 @@ def _maybe_writes(flat):
     return any(h in flat for h in _SCRIPT_HINT) and bool(_SCRIPT_W.search(flat))
 
 
+_ASG_RE = re.compile(r"([A-Za-z_]\w*)=(.*)", re.S)
+_VAR_RE = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
+_DECL = ("export", "local", "declare", "typeset", "readonly")
+WR_VAR_MAX = 1024                        # longer values are unknown: `A=$A$A` repeated would double without end
+
+
+def _expand(w, env):
+    """`$X` / `${X}` replaced where this command line gave X one plain value; anything else keeps its `$` (= unresolved)."""
+    return _VAR_RE.sub(lambda m: env.get(m.group(1) or m.group(2)) or m.group(0), w) if "$" in w else w
+
+
+def _assign(raw, env, op):
+    """Track the variables of one simple command. ⚠None = unknown: a wrong value would link a repo nobody wrote in."""
+    words = list(raw)
+    cond = op == "&&"
+    while words and words[0] in _KEYWORDS:
+        words, cond = words[1:], True
+    if words and words[0] in ("for", "select", "read", "unset"):
+        env.update((n, None) for n in (words[1:2] if words[0] in ("for", "select") else words[1:]))
+        return
+    if words and words[0] in _DECL:
+        words = [w for w in words[1:] if not w.startswith("-") and "=" in w]
+    ms = [_ASG_RE.fullmatch(w) for w in words]
+    if not all(ms):
+        return                           # `X=1 cmd` sets X for cmd only
+    for m in ms:
+        n, v = m.group(1), _expand(m.group(2), env)
+        plain = v and len(v) <= WR_VAR_MAX and not re.search(r"[\s$`*?\[]", v)
+        known = plain and op not in ("||", "|") and not (cond and env.get(n, v) != v)
+        env[n] = v if known else None
+
+
 def write_targets(cmd, cwd, _depth=0):
     """Absolute paths a shell command line writes (pure: no filesystem, no clock). [] when it cannot tell."""
     if not isinstance(cmd, str) or not _maybe_writes(cmd.replace("\\\n", " ")):
@@ -362,10 +394,13 @@ def write_targets(cmd, cwd, _depth=0):
         toks = _lex_line(_flatten(header)) + [(";", True, False)]
     except ValueError:
         return []                        # unclosed quote: a false link is worse than a missed one
-    out, stack, words, redirs = [], [], [], []
+    out, stack, words, redirs, env, op = [], [], [], [], {}, ";"
 
     def flush():
         nonlocal cwd
+        raw = list(words)
+        words[:], redirs[:] = [_expand(x, env) for x in words], [_expand(x, env) for x in redirs]
+        _assign(raw, env, op)
         marks = [int(m.group(1)) for m in map(_HD_MARK.fullmatch, words) if m]
         w = [x for x in words if not _HD_MARK.fullmatch(x)]
         b = [bodies[n] for n in marks if n < len(bodies)]
@@ -399,10 +434,11 @@ def write_targets(cmd, cwd, _depth=0):
                 redirs.append(nxt[0])
             continue
         flush()
+        op = tok
         if tok == "(":
-            stack.append(cwd)
+            stack.append((cwd, dict(env)))
         elif tok == ")" and stack:
-            cwd = stack.pop()
+            cwd, env = stack.pop()       # a subshell's cd and variables end with it
     flush()
     seen = {}
     for p in out:                        # ⚠an equal str key keeps its first object: never let `_Implicit` mask a later write

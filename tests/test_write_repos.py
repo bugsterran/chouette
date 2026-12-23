@@ -57,11 +57,20 @@ TRUE = [
     ("python3 -c \"import sys; sys.path.insert(0,'/U/x'); open('/tmp/o','w').write('x')\"", ["/tmp/o"]),
     ("python3 -c \"import json; d=json.load(open('/U/R/d.json')); f=open(name,'w')\"", [A]),   # no literal: cwd
     ("python3 -c \"import shutil; shutil.copy('/U/R/a', '/U/B/b')\"", ["/U/B/b"]),   # copy destination only
+    # variables given one plain value on the same command line
+    ("R=/U/B; T=$R/.new.$$; cd $R; mv -f $T hooks/x.py", ["/U/B/hooks/x.py"]),
+    ("export R=/U/B && cp a ${R}/b", ["/U/B/b"]), ("D=/U; R=\"$D/B\"; echo x > \"$R/f\"", ["/U/B/f"]),
+    ("R=/U/B; (R=/U/C; rm $R/x); rm $R/y", ["/U/C/x", "/U/B/y"]),
 ]
 FALSE = ["cat /U/A/x", "ls /U/B", "grep -rn foo ~/.mailbox-mcp", "head -50 x", "sed -n 1,20p f", 'grep "a>b" f',
          'grep ">" f', "cmd 2>&1 | head", "cmd >/dev/null 2>&1", "echo hi >&2", "git status", "git diff", "git log",
          "git show", "git -C /U/B diff", "git stash list", "git apply --check p", "python3 -m pytest",
-         "bash tests/run.sh", "node --check a.js", "cd /U/B && ls", "echo 'unclosed && rm x", ""]
+         "bash tests/run.sh", "node --check a.js", "cd /U/B && ls", "echo 'unclosed && rm x", "",
+         # a variable without one certain plain value resolves nothing
+         "rm $R/x", "R=$(pwd)/b; rm $R/x", "R='/U/B c'; rm $R/x", "R=/U/B cmd; rm $R/x", "R=/U/B; unset R; rm $R/x",
+         "R=/U/B; test -d x && R=/U/C; rm $R/x", "test -d x || R=/U/B; rm $R/x", "R=/U/B; for R in a b; do rm $R/x; done",
+         "R=/U/B; if x; then R=/U/C; fi; rm $R/x", "R=/U/B; read R; rm $R/x",
+         "A=/U/aaaaaaaa; " + "A=$A$A; " * 60 + "rm $A/x"]
 
 
 class WriteTargets(unittest.TestCase):
