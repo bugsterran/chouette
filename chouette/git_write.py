@@ -2,7 +2,7 @@
 
 Flow: allow-listed repo (`_branch_ok`) -> work folder must be one of the repo's worktrees -> repo-local config gate ->
 `git_ops.build()` -> op checks -> token (op, argv, folder, HEAD). Run: same token, no live session in the folder for
-work-folder ops (unknown = busy), one Chouette write per repo, no `index.lock`, `deny()` on the final argv, then spawn.
+work-folder ops (unknown = busy), one Chouette write per common git dir, no `index.lock`, `deny()` on the final argv, then spawn.
 Every run (refusals too) appends one metadata line to DATA_DIR/gitops.jsonl. Never a shell; never stdin.
 """
 import hashlib
@@ -30,7 +30,7 @@ T_LOCAL, T_NET = 30, 90           # seconds; past it the process group is killed
 T_READ = 10
 TAIL_MAX = 2000
 PATH_MAX = 1024
-_LOCKS = {}                       # main checkout realpath -> Lock (one Chouette write per repo at a time)
+_LOCKS = {}                       # common git dir (st_dev, st_ino) -> Lock (one Chouette write per repo, from any work folder)
 _LOCKS_GUARD = threading.Lock()
 _LOG_LOCK = threading.Lock()
 _POP_CONFLICT = {}                # work folder -> HEAD sha when our own `stash pop` conflicted on a clean tree
@@ -63,7 +63,8 @@ def _out(d, args):
 # ── work folder, config gate, op checks ─────────────────────────────────────
 
 def _folder(req, op):
-    """(work folder realpath, main checkout realpath, worktrees). Folder = `wt` for work-folder ops, else the repo."""
+    """(work folder realpath, main checkout realpath or "", worktrees, branch of an unlisted main or None).
+    Folder = `wt` for work-folder ops, else the repo."""
     repo = req.get("repo")
     if not isinstance(repo, str) or not os.path.isabs(repo) or "\0" in repo or len(repo) > PATH_MAX:
         _refuse("repo required")
@@ -71,8 +72,8 @@ def _folder(req, op):
         _refuse("not allowed", 403)
     if not G.version_ok(GIT_VERSION_TEXT):
         _refuse("git 2.24 or newer required")
-    wts = _worktrees(lambda a: _read(repo, a))
-    if not wts:
+    wts, held = _worktrees(lambda a: _read(repo, a), repo)
+    if not wts and held is None:
         _refuse("not a git repo")
     paths = [w["path"] for w in wts]
     wt = req.get("wt") if (op == "state" or G.OPS[op]["r3"]) and req.get("wt") else repo
@@ -87,7 +88,7 @@ def _folder(req, op):
         d = os.path.realpath(top.strip()) if top and top.strip() else ""
         if d not in paths:
             _refuse("work folder is not a worktree of this repo")
-    return d, wts[0]["path"], wts
+    return d, next((w["path"] for w in wts if w["main"]), ""), wts, held
 
 
 def _gate(d):
@@ -142,7 +143,7 @@ def _lfs(d, gitdirs):
     return "filter=lfs" in txt or any(os.path.isdir(os.path.join(g, "lfs")) for g in gitdirs)
 
 
-def _check(op, p, d, wts, gitdirs):
+def _check(op, p, d, wts, held, gitdirs):
     """Per-op checks that need the repo; raises _Stop."""
     if op == "create":
         _new_branch(d, p["name"])
@@ -151,7 +152,7 @@ def _check(op, p, d, wts, gitdirs):
     elif op == "delete":
         if not _exists(d, "refs/heads/" + p["name"]):
             _refuse("no such branch")
-        if p["name"] in [w.get("branch") for w in wts]:
+        if p["name"] in [w.get("branch") for w in wts] + [held]:
             _refuse("branch is checked out in a worktree")
         got = _out(d, ["for-each-ref", "--merged=HEAD", "--format=%(refname)", "refs/heads/" + p["name"]]) or ""
         if "refs/heads/" + p["name"] not in got.split("\n"):
@@ -235,6 +236,19 @@ def _gitdirs(d):
     return [ls[0], os.path.normpath(os.path.join(d, ls[1]))]
 
 
+def _one_repo(repo, d, common):
+    """Refuse when git in `d` writes the refs of another repo than `repo` (a `commondir` file inside its git dir)."""
+    repo = os.path.realpath(repo)
+    if repo == d:
+        return
+    try:
+        same = os.path.samefile(_gitdirs(repo)[1], common)
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        same = False              # not comparable
+    if not same:
+        _refuse("work folder is not a worktree of this repo")
+
+
 def op_state(d):
     """In-progress merge/rebase/stash-pop conflict of a work folder; unmerged None = unknown. None outside git."""
     gds = _gitdirs(d)
@@ -258,36 +272,44 @@ def _real(p):
         return ""
 
 
+def _same(p, root):
+    """`p` is the folder `root`; a gone folder is not. ⚠By identity: one folder has several spellings (letter case).
+    ⚠Any other OSError/ValueError is raised: the caller cannot tell, so it must count as busy."""
+    if not isinstance(p, str) or not p:
+        return False
+    try:
+        return p == root or os.path.samefile(p, root)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
 def _row_in(r, root):
     wt = r.get("wt")
-    if isinstance(wt, dict) and wt.get("root") == root:
+    if isinstance(wt, dict) and _same(wt.get("root"), root):
         return True
     c = r.get("cwd")
     w = _wt_of(c) if isinstance(c, str) and c else None
-    if w and w.get("root") == root:
+    if w and _same(w.get("root"), root):
         return True
-    return any(isinstance(x, str) and _real(x) == root for x in r.get("repos") or ())
+    return any(_same(x, root) for x in r.get("repos") or ())
 
 
 def _live_in(root):
     """[{sid, mbox, project}] of live sessions in work folder `root` (every CLI row; state other than "done" = live,
-    "unknown" included) plus running Claude processes there. None = unknown (no rows or no process list)."""
+    "unknown" included) plus running Claude processes there. None = unknown (no rows, no process list, a folder that
+    cannot be compared)."""
     root = _real(root)
     try:
         rows = sessions_rows()
         cw = live_cwds()
+        if rows is None or cw is None or not root:
+            return None
+        out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
+               for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, root)]
+        if not out and any(_same((_wt_of(k) or {}).get("root"), root) for k in cw):
+            out.append({"sid": "", "mbox": "", "project": folder_name(root)})
     except Exception:
         return None
-    if rows is None or cw is None or not root:
-        return None
-    out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
-           for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, root)]
-    if not out:
-        for k in cw:
-            w = _wt_of(k)
-            if w and w.get("root") == root:
-                out.append({"sid": "", "mbox": "", "project": folder_name(root)})
-                break
     return out
 
 
@@ -304,7 +326,7 @@ def _prepare(req):
     op = req.get("op")
     if not isinstance(op, str) or (op not in G.OPS and op != "state"):
         _refuse("unknown op")
-    d, main, wts = _folder(req, op)
+    d, main, wts, held = _folder(req, op)
     if op == "state":
         return {"op": op, "dir": d}
     rems = _gate(d)
@@ -317,11 +339,12 @@ def _prepare(req):
     gds = _gitdirs(d)
     if not gds:
         _refuse("not a git repo")
-    _check(op, _params(req), d, wts, gds)
+    _one_repo(req["repo"], d, gds[1])
+    _check(op, _params(req), d, wts, held, gds)
     head = _head(d)
     tok = hashlib.sha256(json.dumps([op, tail, d, head]).encode("utf-8")).hexdigest()
     return {"op": op, "dir": d, "main": main, "tail": tail, "head": head, "token": tok, "gitdir": gds[0],
-            "repo": req["repo"], "r3": G.OPS[op]["r3"], "net": G.OPS[op]["net"]}
+            "common": gds[1], "repo": req["repo"], "r3": G.OPS[op]["r3"], "net": G.OPS[op]["net"]}
 
 
 def plan(req):
@@ -333,7 +356,13 @@ def plan(req):
                  "live": _live_in(c["dir"]), "token": c["token"], "r3": c["r3"]}
 
 
-def _lock(key):
+def _lock(common):
+    """The lock of a common git dir. ⚠By inode: a path can differ in case, links or short names."""
+    try:
+        st = os.stat(common)
+    except OSError:
+        _refuse("not a git repo")
+    key = (st.st_dev, st.st_ino)
     with _LOCKS_GUARD:
         return _LOCKS.setdefault(key, threading.Lock())
 
@@ -391,7 +420,7 @@ def _log(e):
 
 def _exec(c):
     """Run a prepared op under the repo lock -> (code, out, outcome)."""
-    lk = _lock(c["main"])
+    lk = _lock(c["common"])
     if not lk.acquire(False):
         _refuse("another Chouette git operation is running on this repo", 409)
     try:

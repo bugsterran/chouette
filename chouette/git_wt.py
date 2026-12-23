@@ -234,8 +234,9 @@ def wt_base(branch, flow, fallback, local):
     return ("" if branch == b else b), pr
 
 
-def wt_signals(wts, branches, commits, rows=None, now=None, flow=None, wait=None, miss=None):
-    """-> {wtSig: {path: {cyc, day, share, dirty, chg, last, ahead, behind, base, pr}}, wtTok: {...}}."""
+def wt_signals(wts, branches, commits, rows=None, now=None, flow=None, wait=None, miss=None, base=None):
+    """-> {wtSig: {path: {cyc, day, share, dirty, chg, last, ahead, behind, base, pr}}, wtTok: {...}}.
+    `base` = the main checkout's branch when `wts` has no main entry."""
     now = time.time() if now is None else now
     from chouette.quota import quota       # lazy: quota loads after git_wt (STAGE3 order)
     from chouette.git import BRANCH_TIMEOUT   # lazy: git loads after git_wt and imports it
@@ -260,7 +261,8 @@ def wt_signals(wts, branches, commits, rows=None, now=None, flow=None, wait=None
     tok, total = wt_tokens(paths, sid_root, cyc_bk, day_bk, start, mid)
     bts = {b["name"]: b.get("ts") or 0 for b in branches if b.get("kind") == "local"}
     cts = {c["sha"]: c.get("ts") or 0 for c in commits}
-    base = next((w.get("branch") or "" for w in wts if w.get("main")), "")
+    if base is None:
+        base = next((w.get("branch") or "" for w in wts if w.get("main")), "")
 
     def run_in(p, args):
         try:

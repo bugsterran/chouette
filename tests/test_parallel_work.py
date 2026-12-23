@@ -72,6 +72,13 @@ class ParallelWork(unittest.TestCase):
         out = subprocess.run(["sh", "-c", "printf %s " + cmd.split(" && ")[0][3:]], capture_output=True, text=True, encoding="utf-8").stdout
         self.assertEqual(out, MAIN)
 
+    def test_R2_no_main_uses_cwd(self):
+        # Main work folder unknown (linked tree of a --separate-git-dir repo): commands start from the open folder.
+        cwd = "/w/sep-wt"
+        br = dict(BR, cwd=cwd, wtHeld="main", worktrees=[{"path": cwd, "main": False, "branch": "side"}])
+        self.assertEqual(_run(br, "brPwCmd('feat-x')"), "cd '/w/sep-wt' && claude -w feat-x --tmux")
+        self.assertIn("git -C '/w/sep-wt' worktree remove", _run(br, "brWrmHtml({path: '/w/o', branch: 'o'})"))
+
     def plan(self, typ, name, flow):
         return _run(dict(BR, flow=flow), "brPwPlan(%s, %s, brPwFlow(), brPwMain())" % (json.dumps(typ), json.dumps(name)))
 

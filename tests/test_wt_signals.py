@@ -2,6 +2,7 @@
 import threading
 import time
 import unittest
+from unittest import mock
 
 from tests._load import chouette
 
@@ -140,6 +141,15 @@ class WtRowsSource(unittest.TestCase):
         self.assertEqual(self.calls, [])
         self.assertEqual(out, self.sig(rows=self.ROWS))            # same dict as the explicit-rows path
         self.assertEqual(out["wtSig"][WT]["cyc"], 10)
+
+    def test_R2_base_override(self):
+        # Unknown main checkout: no main entry, its branch comes in as `base`.
+        got = []
+        for wts, kw in ((self.WTS[1:], {"base": "master"}), (self.WTS, {}), (self.WTS[1:], {})):
+            with mock.patch.object(g, "_wt_git", lambda p, base, *a: got.append((p, base)) or {}), \
+                    mock.patch.object(g.os.path, "isdir", lambda p: p == WT):
+                g.wt_signals(wts, [], [], rows=self.ROWS, now=START + 100, **kw)
+        self.assertEqual(got, [(WT, "master"), (WT, "master"), (WT, "")])
 
     def test_no_or_stale_snapshot_refreshes_in_background(self):
         s = chouette("sessions")

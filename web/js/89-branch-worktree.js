@@ -140,7 +140,7 @@ function brTreeSave(){ lsSetJson('chouette.brtree.' + brRepo, brTreeSt); }
 function brTreeModel(){
   const bl = ((BR && BR.branches) || []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
   const hd = BR && !BR.detached ? (BR.head || '') : '';
-  const wts = new Set(((BR && BR.worktrees) || []).map(w => w.branch).filter(Boolean));
+  const wts = new Set(((BR && BR.worktrees) || []).map(w => w.branch).concat((BR && BR.wtHeld) || []).filter(Boolean));
   const recent = Date.now() / 1000 - 7 * 86400;
   const rem = new Map(); bl.forEach(b => { if(b.kind === 'remote') rem.set(b.name, b); });
   const used = new Set(), pairOf = new Map();

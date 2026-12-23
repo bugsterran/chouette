@@ -84,7 +84,7 @@ function brOpsSelRow(wt){
   const b = brOpsSelB();
   if(!b) return '';
   const hd = BR && !BR.detached ? (BR.head || '') : '', loc = b.kind === 'local';
-  const wts = new Set(((BR && BR.worktrees) || []).map(w => w.branch).filter(Boolean));
+  const wts = new Set(((BR && BR.worktrees) || []).map(w => w.branch).concat((BR && BR.wtHeld) || []).filter(Boolean));
   const ref = (loc ? 'refs/heads/' : 'refs/remotes/') + b.name, cur = loc && b.name === hd;
   const short = loc ? b.name : b.name.slice(b.name.indexOf('/') + 1);
   const hasLocal = ((BR && BR.branches) || []).some(v => v.kind === 'local' && v.name === short);

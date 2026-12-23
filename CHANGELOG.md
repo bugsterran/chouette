@@ -49,12 +49,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tools: two plugins with the same name show their marketplace.
 - Timeline: tokens, peak and the subagent count now cover every session in the chosen range, and the header says how many rows are not drawn.
 - Timeline: picking an account now also changes the tokens, the peak, the numbers at the time cursor and the «Window summary».
+- Branches: branch operations work in a submodule and in a repository made with `--separate-git-dir`, and the work units list shows the real work folder instead of the internal git folder.
 
 ### Security
 
 - The evidence hook no longer runs programs set by a repository's own git config; when it cannot tell whether the folder is clean, it records that as unknown.
 - Reading a repository no longer runs programs set by its own git config: filters assigned in `.git/info/attributes`, a partial clone's fetch helpers and SSH command, a submodule's filters or diff program, config hooks, and the signature checker. Edits inside a submodule no longer mark the parent repository as changed; a moved submodule commit still does. In a partial clone, file contents that were never downloaded are no longer fetched for a diff; the diff says they are missing.
 - Branch operations refuse a repository whose config (`core.worktree`) would make git write files into a folder other than the one shown in the preview.
+- Branch operations no longer run in a folder where a session is live when its name is spelled in another letter case (macOS, Windows), and they refuse a work folder whose git data points at another repository, where a merge would have moved that repository's branch.
 - Tools, Context sources and the pipeline hooks no longer hang or use up memory when a project's agent, command, skill, settings or pipeline file is a link to a device, a named pipe or a huge file.
 - Template preview: a hostile or broken page can no longer use gigabytes of memory or minutes of time; images, included text (2 MB), expression work and generated mock data are capped, and a note says when a render was cut short.
 - Approvals: invisible and direction-changing characters in a permission request are shown as `U+XXXX`, so the popup cannot show a different command from the one you sign.

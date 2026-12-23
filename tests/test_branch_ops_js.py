@@ -82,6 +82,14 @@ const live = (state, mbox) => ({sid: 's1', cwd: '/r', state: state, mbox: mbox |
   brDet = {sha: 'zzz'};
   out.detOther = brOpsInDet('<div class=brdh><b>x</b></div><p>body</p>');
   brDet = null;
+  // a branch held by a main work folder the server could not name: no Switch/Delete, no worktree entry
+  reset(); BROPS.sel = {repo: '/r', name: 'feat', kind: 'local', sha: 'bbb'}; BR.worktrees = [{path: '/r-wt', branch: 'main'}];
+  out.notHeld = brOps(); BR.wtHeld = 'feat'; out.held = brOps();
+  // the main entry is the submodule's folder, so its session is linked to it
+  reset(); BR.worktrees = [{path: '/super/sub', branch: 'main', main: true}];
+  SESS = [{sid: 'in', cwd: '/super/sub/pkg', wt: {root: '/super/sub'}, state: 'tool'}, {sid: 'up', cwd: '/super', wt: {root: '/super'}, state: 'tool'}];
+  out.subSess = (brWtSess('/super/sub') || []).map(s => s.sid);
+  reset();
   // label switch: run / live / unknown / done / 409 busy
   out.mode = {};
   out.mode.none = brOpsMode('merge', '/r');
@@ -162,6 +170,15 @@ class BranchOps(unittest.TestCase):
         tree = self.R["tree"]
         self.assertEqual(tree.count("class=brmd"), 1)
         self.assertIn('data-bn="feat"', tree)
+
+    def test_R2_held_branch_no_switch_delete(self):
+        for op in ("switch", "delete"):
+            self.assertIn('data-gop="%s"' % op, self.R["notHeld"])
+            self.assertNotIn('data-gop="%s"' % op, self.R["held"])
+        self.assertIn('data-gop="merge"', self.R["held"])
+
+    def test_R2_session_links_to_real_folder(self):
+        self.assertEqual(self.R["subSess"], ["in"])
 
     def test_r1_toolbar_only_for_selected_branch(self):
         self.assertNotIn("brops-b", self.R["noSel"])

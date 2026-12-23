@@ -228,6 +228,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Never take the main path from the request or add it to the `/api/git/diff` allow-list: the request only picks a key the records produced.
 
 ## Branch operations (`git_write`, feature `gitops`)
+- **`git worktree list` names the git dir as the main work folder** in a submodule or a `--separate-git-dir` checkout (`git_wtlist`, ★git 2.43.2).
+  - Cause: git only strips a trailing `/.git` from the common dir, so every operation was refused there and the card showed the internal folder.
+  - ⇒ `_main_dir` replaces that entry with the checkout whose own `.git` file names this git dir; if none is provable the entry is left out and `held` keeps its branch. The write lock is per common git dir (inode), so all work folders share it.
+  - ⚠Never trust `core.worktree` alone: a repo's config could name any folder, and a confirmed switch would write there.
+  - ⚠Never return an entry with path `""`: every folder starts with it. ⚠A timed-out config read is unknown, never «unset».
+  - ⚠Read the key with `--git-dir=<git dir>`: `--local` from a linked tree misses it after `git sparse-checkout` (moved to `config.worktree`), and `-C <git dir>` under `safe.bareRepository=explicit` skips the repo config, so a set key reads as unset (exit 1).
+- ⚠Compare folders with `_same` (`samefile`), never as strings: on a case-insensitive disk git keeps the old spelling after a rename (`sub` → `SUB`, ★2026-12-24), so a live session there was missed and `switch` ran. A gone folder is no match; any other error is busy.
+- ⚠A `commondir` file inside a repo's own `.git` makes git write another repo's refs: a `merge` moved its branch (★2026-12-24). ⇒ `_one_repo` refuses unless the requested repo and the work folder have the same common git dir.
 - Cause: writes run with `GIT_WRITE_OPTS`, not `GIT_SAFE_OPTS` — `--attr-source=<empty tree>` would make checkout/merge ignore the repo's `.gitattributes` (eol). Filter/merge drivers stay off because the repo-local config gate refuses any key that runs a program.
 - ⇒ Every write goes `git_ops.build()` → op checks → token → `_final_argv` (prefix equal to `git_write_argv(dir, [])`, tail through `deny()`) → `_spawn`. Liveness `None` (no rows, no process list) is busy.
 - ⚠`abort` kind `stashpop` (`reset --merge`) is allowed only after Chouette's own conflicting `stash pop` on a clean tree (`_POP_CONFLICT`, in memory): after a restart the person resolves it in the session.

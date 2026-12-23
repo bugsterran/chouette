@@ -280,11 +280,13 @@ def branch_graph(cwd, n=BRANCH_N_DEF, _warm=False):
             if "HEAD" in c["refs"]:
                 head = c["sha"]
                 break
-    wts, flow, sig, rem = _br_extras(cwd, run, branches, commits, wait, miss)
+    wts, held, flow, sig, rem = _br_extras(cwd, run, branches, commits, wait, miss)
     out = {"ok": True, "remote": rem, "fetchStaleH": BR_FETCH_STALE_H, "cwd": cwd, "repo": folder_name(cwd) or cwd,
            "head": head, "detached": detached, "unborn": bool(unborn), "branches": branches, "commits": commits, "flow": flow,
            "worktrees": wts, "wtSig": sig["wtSig"], "wtTok": sig["wtTok"], "wtStaleDays": WT_STALE_DAYS,
            "truncated": truncated, "ms": int((time.time() - t0) * 1000)}
+    if held:
+        out["wtHeld"] = held              # checked out in a main work folder nobody could name: no Switch/Delete
     # ⚠A timed-out sub-call means fallbacks (0 worktrees, default flow): never cache that over a good entry.
     #   Warm: previous entry kept, next tick retries. User: served once, uncached.
     if not miss:
@@ -339,6 +341,8 @@ def _br_merged(run, branches, head, skip):
 
 def branch_cache_drop(cwd):
     """Forget cached graphs of `cwd` (any n, raw or realpath match) after a git write changed its refs."""
+    if not cwd:
+        return                            # ⚠realpath("") is the server's own folder
     try:
         rc = os.path.realpath(cwd)
     except (OSError, ValueError, TypeError):
@@ -374,14 +378,14 @@ def _br_commits(log_out, n):
 
 
 def _br_extras(cwd, run, branches, commits, wait, miss):
-    """(worktrees, flow, signals, remotes); each falls back instead of failing the graph."""
-    wts = _worktrees(run)
+    """(worktrees, branch held by an unlisted main checkout, flow, signals, remotes); each falls back instead of failing the graph."""
+    wts, held = _worktrees(run, cwd)
     try:
         flow = flow_info(run, [b["name"] for b in branches if b["kind"] == "local"])
     except Exception:                     # extras — a default flow keeps the form usable
         flow = flow_parse("", [b["name"] for b in branches if b["kind"] == "local"])
     try:
-        sig = wt_signals(wts, branches, commits, flow=flow, wait=wait, miss=miss)
+        sig = wt_signals(wts, branches, commits, flow=flow, wait=wait, miss=miss, base=held or None)
     except Exception as e:                # ⚠signals are extras — never lose the graph over them
         if isinstance(e, subprocess.TimeoutExpired):
             miss.append("signals")
@@ -393,4 +397,4 @@ def _br_extras(cwd, run, branches, commits, wait, miss):
         rem = []
     except Exception:                     # extras too — the graph stands without them
         rem = []
-    return wts, flow, sig, rem
+    return wts, held, flow, sig, rem

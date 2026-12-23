@@ -1,6 +1,9 @@
 """R1: branch_graph marks `merged` per branch (chouette/git.py `_br_merged`) and `branch_cache_drop` forgets a repo.
 No live git: `_git_run` and the extras are faked on chouette.git."""
+import os
+import shutil
 import subprocess
+import tempfile
 import unittest
 
 from tests._load import chouette
@@ -24,7 +27,7 @@ class BranchMerged(unittest.TestCase):
         g.wt_order = lambda *a, **kw: []
         g._br_seen_note = lambda *a, **kw: True
         g._br_warm_start = lambda: None
-        g._worktrees = lambda run: []
+        g._worktrees = lambda run, cwd: ([], None)
         self.calls = []
         self.refs = [_ref("refs/heads/main", "aaaaaaa", "*"), _ref("refs/heads/done", "bbbbbbb"),
                      _ref("refs/heads/wip", "ccccccc"), _ref("refs/remotes/origin/main", "aaaaaaa")]
@@ -92,12 +95,47 @@ class BranchMerged(unittest.TestCase):
         out = g.branch_graph("/repo/e", 10)
         self.assertTrue(all(b["merged"] is None for b in out["branches"]))
 
+    def test_R2_config_timeout_not_cached(self):
+        # Real `_worktrees`: the config read that would name the main work folder times out.
+        g._worktrees = self._saved["_worktrees"]
+        gd = os.path.realpath(tempfile.mkdtemp(prefix="chouette-gd-"))
+        self.addCleanup(shutil.rmtree, gd, True)
+        for n in ("objects", "refs"):
+            os.mkdir(os.path.join(gd, n))
+        open(os.path.join(gd, "HEAD"), "wb").close()
+        bases = []
+        g.wt_signals = lambda *a, **kw: bases.append(kw.get("base")) or {"wtSig": {}, "wtTok": {}}
+        slow = [True]
+
+        def run(cwd, args, timeout, wait=None):
+            if args[:2] == ["worktree", "list"]:
+                return subprocess.CompletedProcess(args, 0, "worktree %s\nHEAD aaaaaaa\nbranch refs/heads/main\n\n" % gd, "")
+            if "core.worktree" in args:
+                if slow[0]:
+                    raise subprocess.TimeoutExpired("git", 6)
+                return subprocess.CompletedProcess(args, 1, "", "")
+            return self.fake(cwd, args, timeout)
+        g._git_run = run
+        out = g.branch_graph("/repo/h", 10)
+        self.assertEqual((out["worktrees"], out["wtHeld"]), ([], "main"))
+        self.assertNotIn(("/repo/h", 10), g._branch_cache)
+        slow[0] = False
+        out = g.branch_graph("/repo/h", 10)              # unset: main is still unknown from here, but that is an answer
+        self.assertEqual(out["wtHeld"], "main")
+        self.assertIn(("/repo/h", 10), g._branch_cache)
+        self.assertEqual(bases, ["main", "main"])
+        g._worktrees = lambda run, cwd: ([], None)
+        self.assertNotIn("wtHeld", g.branch_graph("/repo/i", 10))
+
     def test_R1_cache_drop(self):
         g._branch_cache[("/repo/a", 80)] = (0, {})
         g._branch_cache[("/repo/a", 120)] = (0, {})
         g._branch_cache[("/repo/b", 80)] = (0, {})
         g.branch_cache_drop("/repo/a")
         self.assertEqual(list(g._branch_cache), [("/repo/b", 80)])
+        g._branch_cache[(os.getcwd(), 80)] = (0, {})
+        g.branch_cache_drop("")                          # unknown main: not the server's own folder
+        self.assertIn((os.getcwd(), 80), g._branch_cache)
 
 
 if __name__ == "__main__":

@@ -2,12 +2,12 @@
 Patched on git_write: `_branch_ok`, `sessions_rows`, `live_cwds`, `LOG_PATH`; the live repo is never touched."""
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
 from unittest import mock
 
+from tests._fs import rmtree_force
 from tests._load import chouette
 
 W = chouette("git_write")
@@ -27,13 +27,58 @@ def put(path, text):
         f.write(text)
 
 
+def submodule(parent, src):
+    """Submodule `sub` (with a subfolder `pkg`) of `parent`: (folder, git dir)."""
+    sh(parent, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", src, "sub")
+    return _layout(os.path.join(parent, "sub"))
+
+
+def separate(tmp):
+    """`git init --separate-git-dir` checkout: (folder, git dir)."""
+    f = os.path.join(tmp, "sep")
+    sh(tmp, "init", "-q", "-b", "main", "--separate-git-dir", os.path.join(tmp, "store"), f)
+    put(os.path.join(f, "a.txt"), "one\n")
+    sh(f, "add", "a.txt")
+    sh(f, "commit", "-q", "-m", "s1")
+    return _layout(f)
+
+
+def _layout(f):
+    os.makedirs(os.path.join(f, "pkg"))
+    sh(f, "branch", "done")
+    return f, os.path.realpath(sh(f, "rev-parse", "--absolute-git-dir"))
+
+
+def rename_case(tc, path):
+    """Rename `path` so only the case of its name changes -> new path; skips the test on a case-sensitive disk."""
+    d, name = os.path.split(path)
+    new = os.path.join(d, name.swapcase())
+    if not os.path.exists(new):
+        tc.skipTest("case-sensitive disk")
+    os.rename(path, path + "-tmp")
+    os.rename(path + "-tmp", new)
+    return new
+
+
+def files(root, skip=()):
+    """{path: bytes} of every file under `root`, git dirs included."""
+    out = {}
+    for d, _dirs, names in os.walk(root):
+        for n in names:
+            p = os.path.join(d, n)
+            if p not in skip:
+                with open(p, "rb") as f:
+                    out[p] = f.read()
+    return out
+
+
 class _Repo(unittest.TestCase):
     def setUp(self):
         p = mock.patch.dict(os.environ, ENV)
         p.start()
         self.addCleanup(p.stop)
         t = self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-gw-"))
-        self.addCleanup(shutil.rmtree, t, True)
+        self.addCleanup(rmtree_force, t)
         r = self.repo = os.path.join(t, "r")
         os.makedirs(r)
         sh(r, "init", "-q", "-b", "main")
@@ -222,7 +267,8 @@ class R2(_Repo):
 
     def test_R2_repo_lock_and_index_lock_409(self):
         code, pv = self.call("create", True, name="x", start="refs/heads/main")
-        lk = W._lock(self.repo)
+        lk = W._lock(os.path.join(self.repo, ".git"))
+        self.assertRaises(W._Stop, W._lock, os.path.join(self.repo, "gone"))
         lk.acquire()
         try:
             self.assertEqual(self.call("create", False, token=pv["token"], name="x", start="refs/heads/main")[0], 409)
@@ -437,6 +483,251 @@ class R3(_Repo):
         code, out = self.do("switch", name="feat", track="origin/feat")
         self.assertEqual(out["outcome"], "ok", out)
         self.assertEqual(self.head(), "feat")
+
+
+class GitDirElsewhere(_Repo):
+    """Submodule and `--separate-git-dir` checkouts: `git worktree list` prints their git dir as the main work folder."""
+
+    def layouts(self):
+        return (("submodule",) + submodule(self.repo, self.repo), ("separate",) + separate(self.tmp))
+
+    def refused(self, repo, wt=None, names=("done", "main")):
+        """Every op is 400 at preview and at run, and no file under the temp folder changes."""
+        self.repo = repo
+        before = files(self.tmp, (self.log,))
+        for op, p in (("switch", {"name": names[0]}), ("merge", {"ref": "refs/heads/" + names[0]}), ("pull", {}),
+                      ("rebase", {"upstream": "refs/heads/" + names[0]}), ("stash", {"action": "push"}),
+                      ("create", {"name": "evil", "start": "refs/heads/" + names[1]}), ("delete", {"name": names[0]}),
+                      ("tag", {"name": "evil", "target": "refs/heads/" + names[1]}), ("fetch", {"remote": "origin"}),
+                      ("push", {"remote": "origin", "branch": names[1]})):
+            if wt and not W.G.OPS[op]["r3"]:
+                continue                                          # takes no work folder
+            for dry in (True, False):
+                code, out = self.call(op, dry, wt, token="x", **p)
+                # The folder check itself refuses, not a later check of the op
+                self.assertEqual((code, out.get("err")), (400, "work folder is not a worktree of this repo"), (op, dry, out))
+        self.assertEqual(files(self.tmp, (self.log,)), before)
+
+    def bare_explicit(self):
+        """The user's own git config sets safe.bareRepository=explicit (git then skips a git dir it finds by folder)."""
+        cfg = os.path.join(self.tmp, "gitconfig")
+        put(cfg, "[safe]\n\tbareRepository = explicit\n")
+        os.environ["GIT_CONFIG_GLOBAL"] = cfg                           # restored with setUp's environ patch
+
+    def ops_run(self, f):
+        for i, repo in enumerate((f, os.path.join(f, "pkg"))):
+            self.repo = repo
+            name = "new%d" % i
+            code, pv = self.call("create", True, name=name, start="refs/heads/main")
+            self.assertEqual((code, pv.get("target")), (200, f), pv)
+            code, out = self.do("create", name=name, start="refs/heads/main")
+            self.assertEqual((code, out["ok"]), (200, True), out)
+            code, out = self.do("switch", name=name)
+            self.assertEqual((code, out["ok"], self.head(f)), (200, True, name), out)
+
+    def test_R1_submodule_ops_run(self):
+        self.ops_run(submodule(self.repo, self.repo)[0])
+
+    def test_R1_separate_git_dir_ops_run(self):
+        self.ops_run(separate(self.tmp)[0])
+
+    def test_R1_submodule_main_from_linked_tree(self):
+        s, gd = submodule(self.repo, self.repo)
+        swt = os.path.join(self.tmp, "sub-wt")
+        sh(s, "worktree", "add", "-q", "-b", "sub-side", swt)
+        self.repo = swt
+        code, out = self.do("switch", wt=s, name="done")
+        self.assertEqual((code, out["ok"], self.head(s), self.head(swt)), (200, True, "done", "sub-side"), out)
+        # What `git sparse-checkout` does: the key moves to a file the linked tree does not read.
+        shared, own = os.path.join(gd, "config"), os.path.join(gd, "config.worktree")
+        sh(s, "config", "--file", own, "core.worktree", sh(s, "config", "core.worktree"))
+        sh(gd, "config", "--file", shared, "--unset", "core.worktree")
+        sh(gd, "config", "--file", shared, "extensions.worktreeConfig", "true")
+        self.assertRaises(subprocess.CalledProcessError, sh, swt, "config", "core.worktree")
+        code, out = self.do("switch", wt=s, name="main")
+        self.assertEqual((code, out["ok"], self.head(s)), (200, True, "main"), out)
+
+    def test_R1_submodule_main_from_linked_tree_bare_explicit(self):
+        self.bare_explicit()
+        self.test_R1_submodule_main_from_linked_tree()
+
+    def test_R1_linked_tree_of_unknown_main_runs(self):
+        f, _gd = separate(self.tmp)
+        fwt = os.path.join(self.tmp, "sep-wt")
+        sh(f, "worktree", "add", "-q", "-b", "sep-side", fwt)
+        self.repo = fwt
+        self.assertEqual(self.do("create", name="x", start="refs/heads/main")[0], 200)
+        code, out = self.do("switch", name="done")
+        self.assertEqual((code, out["ok"], self.head(fwt), self.head(f)), (200, True, "done", "main"), out)
+
+    def test_R3_submodule_core_worktree_elsewhere_refused(self):
+        victim, other = self.repo, os.path.join(self.tmp, "other")
+        put(os.path.join(other, "a.txt"), "one\n")
+        for kind, f, gd in self.layouts():
+            for val in (other, victim, os.path.join(f, "pkg")):    # `victim` is the submodule's parent repo
+                with self.subTest(kind=kind, val=val):
+                    sh(self.tmp, "config", "--file", os.path.join(gd, "config"), "core.worktree", val)
+                    self.refused(f)
+                    self.refused(f, wt=val)
+                    self.assertEqual(self.head(victim), "main")
+
+    def test_R3_gitfile_to_other_repo_refused(self):
+        _k, s, sgd = self.layouts()[0]
+        f = os.path.join(self.tmp, "sep")
+        sh(f, "worktree", "add", "-q", "-b", "sep-side", os.path.join(self.tmp, "sep-wt"))
+        evil = os.path.join(self.tmp, "evil")
+        put(os.path.join(evil, "a.txt"), "evil\n")
+        for gd in (os.path.join(self.tmp, "r", ".git"), os.path.join(self.tmp, "r", ".git", "worktrees", "r-wt"), sgd,
+                   os.path.join(self.tmp, "store", "worktrees", "sep-wt")):
+            with self.subTest(gd=gd):
+                put(os.path.join(evil, ".git"), "gitdir: %s\n" % gd.replace("\\", "/"))
+                self.assertTrue(sh(evil, "rev-parse", "HEAD"))         # git itself accepts the folder
+                self.refused(evil)
+
+    def test_R3_submodule_core_worktree_elsewhere_refused_bare_explicit(self):
+        self.bare_explicit()
+        self.test_R3_submodule_core_worktree_elsewhere_refused()
+
+    def test_R3_gitfile_to_other_repo_refused_bare_explicit(self):
+        self.bare_explicit()
+        self.test_R3_gitfile_to_other_repo_refused()
+
+    def test_R3_unknown_main_refused(self):
+        f, gd = separate(self.tmp)
+        fwt = os.path.join(self.tmp, "sep-wt")
+        sh(f, "worktree", "add", "-q", "-b", "sep-side", fwt)
+        for wt in (gd, f, os.path.join(f, "pkg"), self.repo, self.tmp):
+            with self.subTest(wt=wt):
+                self.refused(fwt, wt=wt)
+        self.repo = fwt
+        code, out = self.call("delete", True, name="main")             # checked out in the main folder nobody can name
+        self.assertEqual(code, 400, out)
+        self.assertIn("checked out", out["err"])
+
+    def test_R3_live_session_in_submodule_busy(self):
+        for kind, f, _gd in self.layouts():
+            sub = os.path.join(f, "pkg")
+            for rows, cw in (([{"sid": "s1", "mbox": "m1", "project": "sub", "cwd": sub, "state": "tool"}], {}), ([], {sub: 1}),
+                             ([], None)):
+                with self.subTest(kind=kind, rows=rows, cw=cw):
+                    self.repo, self.rows, self.cw = f, rows, cw
+                    code, out = self.do("switch", name="done")
+                    self.assertEqual((code, out["err"], self.head(f)), (409, "busy", "main"), out)
+
+    def busy_at(self, repo, wt, disk):
+        """Switch in `wt` is 409 while a row, then a running process, is in the same folder spelled `disk`."""
+        self.repo = repo
+        for rows, cw in (([{"sid": "s1", "cwd": disk, "wt": {"root": disk}, "state": "tool"}], {}), ([], {disk: 1})):
+            with self.subTest(wt=wt, rows=rows):
+                self.rows, self.cw = rows, cw
+                before = self.head(disk)
+                code, out = self.do("switch", wt=wt, name="done")
+                self.assertEqual((code, out["err"], self.head(disk)), (409, "busy", before), out)
+
+    def card(self, cwd):
+        return W._worktrees(lambda a: W._read(cwd, a), cwd)[0][0]["path"]
+
+    def test_R3_live_session_other_letter_case_busy(self):
+        s, gd = submodule(self.repo, self.repo)
+        disk = rename_case(self, s)                                    # core.worktree still says the old name
+        self.busy_at(self.card(disk), self.card(disk), disk)
+        sh(self.tmp, "config", "--file", os.path.join(gd, "config"), "core.worktree", "../../../sUb")
+        self.busy_at(self.card(disk), self.card(disk), disk)
+
+    def test_R3_live_session_in_case_renamed_worktree_busy(self):
+        self.busy_at(self.repo, self.wt, rename_case(self, self.wt))   # git keeps printing the old name
+
+    def test_R3_live_session_compared_by_folder_identity(self):
+        link = os.path.join(self.tmp, "link")
+        try:
+            os.symlink(self.repo, link, target_is_directory=True)
+        except OSError:
+            self.skipTest("no symlinks")
+        with mock.patch.object(W, "_wt_of", lambda c: {"root": link} if c == "/there" else None):
+            for rows, cw in (([{"cwd": "/x", "wt": {"root": link}, "state": "tool"}], {}), ([{"cwd": "/there", "state": "tool"}], {}),
+                             ([{"cwd": "/x", "repos": [link], "state": "tool"}], {}), ([], {"/there": 1})):
+                with self.subTest(rows=rows, cw=cw):
+                    self.rows, self.cw = rows, cw
+                    self.assertEqual(self.do("switch", name="done")[0], 409)
+        self.assertEqual(self.head(), "main")
+
+    def test_R3_gone_folder_free_uncomparable_folder_busy(self):
+        gone = os.path.join(self.tmp, "gone")
+        self.rows = [{"cwd": gone, "wt": {"root": gone}, "repos": [os.path.join(self.repo, "a.txt", "x")], "state": "tool"}]
+        for err in (PermissionError(13, "x"), OSError(5, "x"), ValueError("x")):
+            with self.subTest(err=err), mock.patch.object(W.os.path, "samefile", mock.Mock(side_effect=err)):
+                code, out = self.do("switch", name="done")
+                self.assertEqual((code, out["busy"], self.head()), (409, None, "main"), out)
+        self.assertEqual(self.do("switch", name="done")[0], 200)
+
+    def test_R3_commondir_to_other_repo_refused(self):
+        _k, f, _gd = self.layouts()[1]
+        s, sgd = os.path.join(self.repo, "sub"), os.path.join(self.repo, ".git", "modules", "sub")
+        swt = os.path.join(self.tmp, "sub-wt")
+        sh(s, "worktree", "add", "-q", "-b", "sub-side", swt)
+        victim = os.path.join(self.tmp, "victim")
+        sh(self.tmp, "clone", "-q", self.repo, victim)
+        for n in ("done", "wip"):
+            sh(victim, "branch", n, "origin/" + n)
+        evil = os.path.join(victim, ".git")
+        # (request repo, work folder, git dir that gets the file)
+        for repo, wt, gd in ((self.wt, self.repo, os.path.join(self.repo, ".git")), (swt, s, sgd),
+                             (self.repo, self.wt, os.path.join(self.repo, ".git", "worktrees", "r-wt"))):
+            with self.subTest(wt=wt):
+                p = os.path.join(gd, "commondir")
+                old = open(p, "rb").read() if os.path.exists(p) else None
+                put(p, evil.replace("\\", "/") + "\n")
+                self.assertTrue(os.path.samefile(W._gitdirs(wt)[1], evil))         # git follows the file
+                before = files(self.tmp, (self.log,))
+                self.repo = repo
+                for name in ("wip", "done"):
+                    self.assertEqual(self.do_any("merge", wt, ref="refs/heads/" + name)[0], 400)
+                self.assertEqual(files(self.tmp, (self.log,)), before)
+                self.refused(wt)                                                  # the tampered folder as the repo itself
+                if old is None:
+                    os.remove(p)
+                else:
+                    with open(p, "wb") as fh:
+                        fh.write(old)
+        self.repo = os.path.join(self.tmp, "r")
+        self.assertEqual(self.do("switch", wt=self.wt, name="done")[0], 200)
+
+    def do_any(self, op, wt, **p):
+        """Preview, then a run with its token even when the preview was refused; the run's (code, out)."""
+        return self.call(op, False, wt, token=self.call(op, True, wt, **p)[1].get("token", "x"), **p)
+
+    def test_R4_one_write_per_common_dir(self):
+        pairs = [("ordinary", self.repo, self.wt)]
+        for kind, f, _gd in self.layouts():
+            wt = os.path.join(self.tmp, kind + "-wt")
+            sh(f, "worktree", "add", "-q", "-b", kind + "-side", wt)
+            pairs.append((kind, f, wt))
+        inner = {}
+
+        def run(repo, tok):
+            return W.handle({"op": "create", "repo": repo, "dry": False, "token": tok, "name": "x", "start": "refs/heads/main"})
+
+        def token(repo):
+            return W.handle({"op": "create", "repo": repo, "dry": True, "name": "x", "start": "refs/heads/main"})[1]["token"]
+
+        for kind, f, wt in pairs:
+            free = pairs[1][1] if kind == "ordinary" else pairs[0][1]      # another repo (a submodule's parent too)
+            for a, b in ((f, wt), (wt, f)):
+                with self.subTest(kind=kind, first=a):
+                    toks = {d: token(d) for d in (a, b, free)}
+                    inner.clear()
+
+                    def spawn(argv, timeout):
+                        if not inner:                                  # the outer run holds the lock here
+                            inner[b] = None
+                            inner[b] = run(b, toks[b])
+                            inner[free] = run(free, toks[free])
+                        return 0, ""
+                    with mock.patch.object(W, "_spawn", spawn):
+                        self.assertEqual(run(a, toks[a])[0], 200)
+                    self.assertEqual(inner[b][0], 409, inner)
+                    self.assertIn("another Chouette git operation", inner[b][1]["err"])
+                    self.assertEqual(inner[free][0], 200, inner)
 
 
 if __name__ == "__main__":
