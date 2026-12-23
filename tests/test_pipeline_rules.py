@@ -4,6 +4,7 @@ import ast
 import glob
 import json
 import os
+import re
 import unittest
 
 from tests._load import chouette
@@ -14,13 +15,23 @@ R = chouette("pipeline_rules")
 
 class Values(unittest.TestCase):
     def test_literals(self):
-        self.assertEqual(R.MODELS, ("inherit", "opus", "sonnet", "haiku"))
+        self.assertEqual(R.MODELS, ("inherit", "fable", "opus", "sonnet", "haiku"))
         self.assertEqual(R.EFFORTS, ("low", "medium", "high", "xhigh", "max"))
         self.assertEqual(R.RENAMED, {"\ucd5c\uc885 \uac80\uc99d": "\uc7ac\uac80\uc99d"})
         self.assertEqual(R.JS_WS, "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009"
                                   "\u200a\u2028\u2029\u202f\u205f\u3000\ufeff")
         self.assertEqual(R.AGENT.pattern, r"[A-Za-z0-9][A-Za-z0-9_-]{0,59}")
         self.assertEqual(R.NAME.pattern, r"[a-z0-9-]{1,40}")
+
+    def test_every_model_list_is_the_same(self):
+        # Four copies: server, runner, canvas fallback, demo. A model missing from one is refused there or cannot be picked.
+        for fp, pat in ((".claude/workflows/pipeline.js", r"^const MODELS = \[([^\]]*)\]"),
+                        ("web/js/48c-pipeline-graph.js", r"^const PLG_MODELS = \[([^\]]*)\]"),
+                        ("chouette/demo_tools.py", r'"models": \[([^\]]*)\]')):
+            with open(os.path.join(ROOT, *fp.split("/")), encoding="utf-8") as f:
+                m = re.search(pat, f.read(), re.M)
+            self.assertIsNotNone(m, fp)
+            self.assertEqual(tuple(re.findall(r"[a-z]+", m.group(1))), R.MODELS, fp)
 
     def test_source_escapes_unicode(self):
         # Raw U+2028/U+2029 in a literal make str.splitlines() count extra lines, shifting line numbers of scanners.

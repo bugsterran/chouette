@@ -1,7 +1,7 @@
 export const meta = {
   name: 'pipeline',
   description: 'Generic stage runner: runs .claude/pipelines/<pipeline>.json (agent + model per stage, retry, loop-back, fan-out). No commit, no restart.',
-  whenToUse: 'Run a declared per-project pipeline. Args: {pipeline: "<name>", request: "<request text>", models?: {"<stage title>": "inherit|opus|sonnet|haiku"}} (models = this run only). Pipelines live in .claude/pipelines/*.json of the project this runs in.',
+  whenToUse: 'Run a declared per-project pipeline. Args: {pipeline: "<name>", request: "<request text>", models?: {"<stage title>": "inherit|fable|opus|sonnet|haiku"}} (models = this run only). Pipelines live in .claude/pipelines/*.json of the project this runs in.',
   phases: [
     { title: '불러오기', detail: 'read and validate .claude/pipelines/<pipeline>.json', model: 'haiku' },
     { title: '설계', detail: 'design / spec stage' },
@@ -59,7 +59,7 @@ export const meta = {
 const STAGE_TITLES = ['설계', '구현', '검증', '리뷰', '재검증', '재현', '원인', '수정', '회귀', '트리아지', '라이브 검증', 'AI 설정 점검', '프롬프트 검증', '사용자 단계 1', '사용자 단계 2', '사용자 단계 3', '사용자 단계 4', '사용자 단계 5', '사용자 단계 6', '사용자 단계 7', '사용자 단계 8', '사용자 단계 9', '사용자 단계 10', '사용자 단계 11', '사용자 단계 12']
 // title -> phase: recommended titles map to themselves, others take «사용자 단계 1..12» in stage order (mirrored: web/js/48c plgSlots).
 const phaseSlots = (S, titles) => { const rec = titles.filter(t => !t.startsWith('사용자 단계')), m = {}; let n = 0; for (const s of S) m[s.title] = rec.includes(s.title) ? s.title : '사용자 단계 ' + (++n); return m }
-const MODELS = ['inherit', 'opus', 'sonnet', 'haiku']
+const MODELS = ['inherit', 'fable', 'opus', 'sonnet', 'haiku']
 // Default instruction per stage title; stage.task is appended as extra instructions (docs/dev/PIPELINE.md «Default tasks»).
 // ⚠Pure JSON between the markers: chouette/pipeline.py (UI) and scripts/pipeline_check.mjs parse it — one source of truth.
 // DEFAULT_TASKS-BEGIN
@@ -127,7 +127,7 @@ if (P.use !== undefined && !(oneLine(P.use, 120) && P.use.trim())) errs.push('us
 if (P.rules !== undefined && (typeof P.rules !== 'string' || P.rules.length > 2000)) errs.push('rules: string <= 2000')
 if (P.after !== undefined && !(Array.isArray(P.after) && P.after.every(x => oneLine(x, 200)))) errs.push('after: array of one-line strings')
 const D = P.defaults || {}
-if (!MODELS.includes(D.model)) errs.push('defaults.model: inherit|opus|sonnet|haiku')
+if (!MODELS.includes(D.model)) errs.push('defaults.model: inherit|fable|opus|sonnet|haiku')
 if (D.effort !== undefined && !EFFORTS.includes(D.effort)) errs.push('defaults.effort: low|medium|high|xhigh|max')
 if (!isInt(D.retry, 0, 3)) errs.push('defaults.retry: 0..3')
 const S = Array.isArray(P.stages) ? P.stages : []
@@ -202,7 +202,7 @@ const mErrs = []
 if (!models || typeof models !== 'object' || Array.isArray(models)) mErrs.push('args.models must be {"<stage title>": model}')
 else for (const [t, m] of Object.entries(models)) {
   if (!S.some(s => s && s.title === t)) mErrs.push(`args.models: no stage "${t}"`)
-  if (!MODELS.includes(m)) mErrs.push(`args.models["${t}"]: inherit|opus|sonnet|haiku`)
+  if (!MODELS.includes(m)) mErrs.push(`args.models["${t}"]: inherit|fable|opus|sonnet|haiku`)
 }
 if (mErrs.length) throw new Error(`pipeline: ${mErrs.join('; ')}`)
 const OVR = models

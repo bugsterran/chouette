@@ -172,6 +172,11 @@ Moved from «Sessions: state, subagents, external CLIs».
 
 Moved from «Platform, config, launcher, tests and tooling».
 
+- **A model the Agent tool accepts could not be set on a stage** (`pipeline_rules.MODELS` · runner `MODELS` · 48c `PLG_MODELS` · `demo_tools`).
+  - Cause: the stage model list is four literal copies and `fable` was in none, so a file naming it was refused as `stages[i].model`.
+  - ⇒ Add a model to all four, plus the error text in `pipeline_schema` and the runner and the prompt in 48e. Test `test_every_model_list_is_the_same`.
+  - ⚠The list holds CLI aliases, not model ids: only a value the Agent tool's `model` accepts.
+
 - **Stage agent `Explore` refused the whole pipeline file** (2026-10-07, `pipeline_schema._AGENT`).
   - Cause: the agent rule was `^[a-z0-9-]{1,60}$`; built-in agent types are capitalised (`Explore`, `Plan`).
   - ⇒ Agent: `^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$` in schema · 48c canvas check · preset fallback · `.claude/workflows/pipeline.js`. Skill names stay lowercase (`_SKILL`).

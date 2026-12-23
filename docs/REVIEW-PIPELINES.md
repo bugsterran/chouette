@@ -81,7 +81,7 @@ The catalog's Security review stage also checks Spring API exposure when the dif
 | Chouette support | Stage lighting, order, agent and model checks (`pl_mark.py`, `pl_flow.py`), and `guards` before commit. An amber «≠» marks a stage agent that ran on another model family (display only) | Markers and next-stage hand-off (`pl_mark.py` / `pl_flow.py --platform codex`). No guards. ⚠Hook payload shape has not been checked against the real CLI | Markers and hand-off (`--platform gemini`). No guards. ⚠Payload shape not checked against the real CLI |
 | Template | same stages as this repo's own review (`chouette-change`, which also judges «Design» and «Review-find») | untested on the CLI | untested on the CLI |
 
-- `model` accepts only `inherit|opus|sonnet|haiku`. The Codex and Gemini templates use `inherit`, so the CLI's own model is used.
+- `model` accepts only `inherit|fable|opus|sonnet|haiku`. The Codex and Gemini templates use `inherit`, so the CLI's own model is used.
 - `agent` is only a label on Codex and Gemini: nothing there checks it.
 - Whether Gemini CLI can fan out to subagents was not checked, so its template uses one pass.
 - Hook setup for Codex and Gemini: [HOOKS › External CLI hooks](HOOKS.md#external-cli-hooks).

@@ -5,7 +5,7 @@ so core modules (pl_runs, pl_reqs, state_v1) import it without coupling to pipel
 import re
 
 # ⚠Must equal the runner's MODELS (validate block, `.claude/workflows/pipeline.js`).
-MODELS = ("inherit", "opus", "sonnet", "haiku")
+MODELS = ("inherit", "fable", "opus", "sonnet", "haiku")
 # Claude Code reasoning effort per stage/default; optional. ⚠Same literal as the runner's EFFORTS (validate block).
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 # Renamed recommended titles (old -> new): legacy files and runs keep matching. ⚠Same map in hooks/plf_base.py, the runner and 48c PL_RENAMED.

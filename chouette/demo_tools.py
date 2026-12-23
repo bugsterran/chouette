@@ -349,7 +349,7 @@ def _demo_pipelines(proj, demo_proj, empty_proj=None, unlisted=()):
         ("verifier", "Runs the full gate and reports pass or fail; fixes nothing."))]
     pls = [json.loads(json.dumps(p)) for p in (DEMO_PIPE, DEMO_PIPE_REL)] if proj == demo_proj else []
     return 200, {"ok": True, "proj": proj, "pipelines": pls, "agents": agents, "catalog": _demo_catalog(demo_proj),
-                 "models": ["inherit", "opus", "sonnet", "haiku"], "roles": {}, "default_tasks": {}, "skills": [],
+                 "models": ["inherit", "fable", "opus", "sonnet", "haiku"], "roles": {}, "default_tasks": {}, "skills": [],
                  "rule_files": [], "workflows": [], "suggest": [], "std": [],
                  "apply": {"mode": "auto", "global": "auto", "own": None}}
 

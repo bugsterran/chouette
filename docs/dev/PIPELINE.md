@@ -35,7 +35,7 @@ Review in chouette-change is two stages (find/verify split, https://claude.dev/b
 ```
 { v:1, name (== file stem), title, use?: one line <= 120, rules?, after?[],
   guards?:{ requireGates?: [<stage title with a graded gate>], maxLoopBacks?: 1..10 },   // enforced by hooks/pl_guard.py
-  defaults:{ model: inherit|opus|sonnet|haiku, retry: 0..3 },
+  defaults:{ model: inherit|fable|opus|sonnet|haiku, retry: 0..3 },
   stages:[{ title, agent, task?, model?, effort?: low|medium|high|xhigh|max, skill?, retry?, gate?, parallel?: 1..16,
             produces?: "slices", fanout?: "slices",
             onFail?: { goto: <earlier title>, max: 1..5, then?: <later title>, stopOn?: [] | ["unrelated"] },
@@ -80,7 +80,7 @@ Default tasks (instructions an AI can follow, plus rules): runner `DEFAULT_TASKS
 - Server `chouette/pipeline.py` (after `toolinv` in STAGE3 order): `GET /api/pipelines?proj=` · `POST /api/pipelines/save` (first call `dry` → unified diff, second writes).
 - Stage rename: `save` dict edit `{stages: {old: {title: new}}}` (or a changed title in the canvas list) renames the stage and every onFail `goto`/`then` in one write; `title_err`: trimmed, not empty, ≤ `TITLE_MAX` 24, no `/` `]` `|` or line break, unique. Canvas: title input in the node panel (48d `plRetitle`), «Save» diff warns when a run of that pipeline is open (`plRenameWarn`: its running tags keep the old name). ⚠A recommended title renamed to a custom one needs a `task` (schema).
 - JSON: schema in step 1 · `v:1` so step 4 can migrate.
-  - `model`: `inherit | opus | sonnet | haiku`.
+  - `model`: `inherit | fable | opus | sonnet | haiku`.
   - `agent`: candidates = project `.claude/agents` + `~/.claude/agents`; «Import» copies an agent file from another project / `~/.claude/agents` into this project; «New agent» writes a new `.md` — both through the same guards.
 - Live lighting: a Workflow run's phase title == stage title (`plLight`); otherwise the row's `plrun` (`chouette/pl_runs.pl_model`: runs.json outcomes + loop-backs + tagged agents + live subs + main mark) → `plPrLt` (48b). The client renders only — a stage absent from `plrun` is wait. The newest 2 runs carry `ag`; `{aid:"main"}` = the orchestrator itself.
 - Follow live runs (48j `plNowFollow`, from `paintPipe`, memory only): no working run viewed + a new working plrun appears (on reload: any working plrun) → it is selected (newest `t0`); working = a stage running or one that ran within 120 s (`plNowWorking`); a viewed working run stays; the viewed one ending or going idle → newest working left, none → unchanged. Edit / past run (`PLS.runSel`) / diff open: tracked, never switched. Selection only, no paint/fit.
@@ -182,10 +182,10 @@ Borrowed into the schema:
 
 ★2026-10-01 added.
 - Stored: `stage.model` (else `defaults.model`, `inherit` = session model). chouette-change: Verify · Re-verify = sonnet (gate output is machine-judged).
-- ⇒ Step 2 UI: model `<select>` per stage box (inherit · opus · sonnet · haiku), saved with diff + confirm.
+- ⇒ Step 2 UI: model `<select>` per stage box (inherit · fable · opus · sonnet · haiku), saved with diff + confirm.
 - ⇒ Run-time override: «Run» may pass `args.models = {"<stage title>": "<model>"}` for one run only; the JSON is not changed.
 - ⚠Lower a model only on machine-judged stages (gates, lookups); design · diagnosis · review stay on the strong model (global rule 2026-09-10).
-- Stage card amber «≠» (48d `plModelMis`): a stage agent ran on another family (opus · sonnet · haiku) than expected — run override `[pl-model:]` else `stage.model`; tooltip names both. Display only, never blocks. ⚠Unknown is not a mismatch (inherit, no family, past row without the expectation); after a `[pl-model:]` retry only the current pass is compared.
+- Stage card amber «≠» (48d `plModelMis`): a stage agent ran on another family (fable · opus · sonnet · haiku) than expected — run override `[pl-model:]` else `stage.model`; tooltip names both. Display only, never blocks. ⚠Unknown is not a mismatch (inherit, no family, past row without the expectation); after a `[pl-model:]` retry only the current pass is compared.
 - `stage.effort` (optional, else `defaults.effort`; empty = session effort): Chouette' own pipelines set `low` on gate-only stages and `high` on judgment stages ([EXTENDING](../EXTENDING.md), [model config](https://code.claude.com/docs/en/model-config.md)). Precedence: env `CLAUDE_CODE_EFFORT_LEVEL` > Agent `effort` > agent frontmatter `effort` > session; an unsupported level falls back to the highest supported one below it.
 
 ## arch-map: architecture style

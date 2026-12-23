@@ -99,7 +99,7 @@ Internals: [dev/PIPELINE.md](dev/PIPELINE.md). Review pipelines per CLI, with te
 ```
 
 - Top keys: `v`, `name`, `title`, `use` (one line, up to 120 characters; read by `pipelines_brief.py` and shown on the Pipelines screen), `rules`, `after`, `defaults`, `guards` (`requireGates`, `maxLoopBacks`), `budget` (`tok`: token budget per run, integer 1..10^12; display only: «Stage cost» shows the last run against it and how many runs went over; it never stops a run), `stages`.
-- Stage keys: `title`, `agent`, `model` (`inherit|opus|sonnet|haiku`), `effort` (`low|medium|high|xhigh|max`), `skill`, `task`, `gate`, `produces`/`fanout`,
+- Stage keys: `title`, `agent`, `model` (`inherit|fable|opus|sonnet|haiku`), `effort` (`low|medium|high|xhigh|max`), `skill`, `task`, `gate`, `produces`/`fanout`,
   `parallel`, `retry`, `onError` (`stop|continue`), `onFail {goto, max 1..5, then?, stopOn?}`, `onlyOnJump`, `ui`,
   `judge {rubric, agent, model?, effort?}` (`rubric` = `.claude/rubrics/<name>.json`).
 - `effort` is optional and validated like `model`; the session passes it as the Agent tool's `effort`, and

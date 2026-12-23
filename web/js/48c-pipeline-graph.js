@@ -17,7 +17,7 @@ function plgFreeTitle(G, t){
   return '';
 }
 function plgTplShow(title){ const d = PLG_TPL_NAMES[LANG] || {}; return Object.prototype.hasOwnProperty.call(d, title) ? d[title] : title; }
-const PLG_MODELS = ['inherit', 'opus', 'sonnet', 'haiku'];
+const PLG_MODELS = ['inherit', 'fable', 'opus', 'sonnet', 'haiku'];
 // Stage reasoning effort; no key = the session's effort. Same list as chouette/pipeline.py.
 const PLG_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const PLG_KEYS = ['title', 'agent', 'instr', 'model', 'effort', 'skill', 'retry', 'gate', 'parallel', 'produces', 'fanout', 'onError', 'onlyOnJump', 'judge', 'ui'];   // judge: kept through a save, not editable here

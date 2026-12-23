@@ -31,7 +31,7 @@ const ma = src.indexOf('// ⚠scripts/pipeline_check.mjs executes the text from 
 if (ma < 0 || mb < 0) { console.log('pipeline_check: models block markers not found in runner'); process.exit(1) }
 const checkModels = new Function('models', 'S', 'MODELS', src.slice(ma, mb) + '\nreturn mErrs')
 const S0 = [{ title: '설계' }, { title: '검증' }]
-for (const [models, n] of [[{}, 0], [{ 설계: 'opus', 검증: 'haiku' }, 0], [{ 리뷰: 'opus' }, 1], [{ 설계: 'gpt' }, 1], [[], 1], [null, 1], ['opus', 1]]) {
+for (const [models, n] of [[{}, 0], [{ 설계: 'opus', 검증: 'haiku' }, 0], [{ 설계: 'fable' }, 0], [{ 리뷰: 'opus' }, 1], [{ 설계: 'gpt' }, 1], [[], 1], [null, 1], ['opus', 1]]) {
   const got = checkModels(models, S0, MODELS).length
   if (got !== n) errs.push(`runner: args.models ${JSON.stringify(models)} gave ${got} error(s), want ${n}`)
 }

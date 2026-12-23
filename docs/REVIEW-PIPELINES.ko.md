@@ -81,7 +81,7 @@
 | Chouette 지원 | 단계 표시, 순서·agent·model 확인(`pl_mark.py`, `pl_flow.py`), 커밋 전 `guards`. 다른 모델 계열로 돈 단계 에이전트에는 주황 «≠» 표시(표시만) | 마커와 다음 단계 안내(`pl_mark.py` / `pl_flow.py --platform codex`). guards 없음. ⚠훅 입력 형식은 실제 CLI 로 확인하지 않았다 | 마커와 안내(`--platform gemini`). guards 없음. ⚠입력 형식은 실제 CLI 로 확인하지 않았다 |
 | 템플릿 | 이 저장소의 리뷰(`chouette-change`, 여기는 «설계» 와 «리뷰-찾기» 도 판정)와 같은 단계 | CLI 에서 미검증 | CLI 에서 미검증 |
 
-- `model` 은 `inherit|opus|sonnet|haiku` 만 받는다. Codex·Gemini 템플릿은 `inherit` 이라 CLI 자체 모델을 쓴다.
+- `model` 은 `inherit|fable|opus|sonnet|haiku` 만 받는다. Codex·Gemini 템플릿은 `inherit` 이라 CLI 자체 모델을 쓴다.
 - Codex·Gemini 에서 `agent` 는 이름표일 뿐이다. 확인하는 곳이 없다.
 - Gemini CLI 가 서브에이전트로 나눠 돌릴 수 있는지는 확인하지 않았다. 그래서 템플릿은 한 번에 돈다.
 - Codex·Gemini 훅 설정: [HOOKS › 외부 CLI 훅](HOOKS.ko.md#외부-cli-훅).

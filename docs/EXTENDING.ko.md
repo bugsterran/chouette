@@ -96,7 +96,7 @@ lang_register("rust", {"exts": (".rs",), "scan": rs_scan,
 ```
 
 - 최상위 키: `v`, `name`, `title`, `use`(한 줄 120자까지, `pipelines_brief.py` 가 읽고 파이프라인 화면에도 뜬다), `rules`, `after`, `defaults`, `guards`(`requireGates`, `maxLoopBacks`), `budget`(`tok`: 실행당 토큰 예산, 정수 1..10^12. 표시용이라 «단계별 비용» 에 마지막 실행 대비 비율과 넘은 실행 수만 보이고 실행을 멈추지 않는다), `stages`.
-- 단계 키: `title`, `agent`, `model`(`inherit|opus|sonnet|haiku`), `effort`(`low|medium|high|xhigh|max`), `skill`, `task`, `gate`, `produces`/`fanout`, `parallel`,
+- 단계 키: `title`, `agent`, `model`(`inherit|fable|opus|sonnet|haiku`), `effort`(`low|medium|high|xhigh|max`), `skill`, `task`, `gate`, `produces`/`fanout`, `parallel`,
   `retry`, `onError`(`stop|continue`), `onFail {goto, max 1..5, then?, stopOn?}`, `onlyOnJump`, `ui`,
   `judge {rubric, agent, model?, effort?}`(`rubric` = `.claude/rubrics/<name>.json`).
 - `effort` 는 선택이고 `model` 처럼 검사한다. 세션이 Agent 도구의 `effort` 로 넘기고, 다르면 `pl_flow.py` 가

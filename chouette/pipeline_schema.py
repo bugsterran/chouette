@@ -101,7 +101,7 @@ def validate(P, name):
         errs.append("budget: {tok: integer 1..10^12}")
     D =P.get("defaults") if isinstance(P.get("defaults"), dict) else {}
     if D.get("model") not in MODELS:
-        errs.append("defaults.model: inherit|opus|sonnet|haiku")
+        errs.append("defaults.model: inherit|fable|opus|sonnet|haiku")
     if "effort" in D and D["effort"] not in EFFORTS:
         errs.append("defaults.effort: low|medium|high|xhigh|max")
     if not _is_int(D.get("retry"), 0, 3):
