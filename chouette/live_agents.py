@@ -1,5 +1,6 @@
 """Official session list: `claude agents --json` per account (pid -> sessionId), cached with a negative cache and
 a background refresh. Split out of `chouette/live_probe.py`; owns every `_av_*`/`AGENTS_*` name — patch them here."""
+import errno
 import json
 import os
 import subprocess
@@ -64,6 +65,12 @@ def _av_fallback(now, cache=None, holds=False):
     if prev is not None and (holds or now - prev_at < AGENTS_STALE_S):
         return prev
     return None
+
+
+def _av_no_binary(e):
+    """The executable could not be launched: missing, not executable, or not a program (a CLI update in progress).
+    ⚠Not every OSError: EAGAIN/EMFILE/ENOMEM say the machine is short of resources, not that the binary is gone."""
+    return isinstance(e, (FileNotFoundError, PermissionError)) or getattr(e, "errno", None) == errno.ENOEXEC
 
 
 def _av_signed_in(d):
@@ -210,12 +217,15 @@ def _av_fetch(env, cache, fail, skey, sig, sig_key, fresh):
             return out
         except Exception as e:
             fail[0] = time.time()        # ★**both** failure branches pass here (negative-cache comment above)
-            if isinstance(e, FileNotFoundError):
-                # ⚠A missing binary is not slowness (it was logged as «slow (FileNotFoundError)»).
+            holds = _av_sig_holds(sig, sig_key)
+            if _av_no_binary(e):
+                # ⚠A binary that cannot be launched is not slowness (it was logged as «slow (PermissionError)»).
                 #   Drop the cached path so the next call re-resolves it (a CLI update swaps the binary).
                 bin_forget("claude")
-                warn_once("agents-nobin", "claude executable not found — re-resolving its path")
-                if prev is not None and time.time() - prev_at < AGENTS_STALE_S:
+                covered = prev is not None and (holds or time.time() - prev_at < AGENTS_STALE_S)
+                # ⚠Soft while covered: a CLI update takes minutes and the screen is right — «install Claude Code» would be false.
+                warn_once("agents-nobin", "claude executable not found or not runnable — re-resolving its path", soft=covered)
+                if covered:
                     if skey:
                         _stale_mark(skey, prev_at)
                     return prev
@@ -223,7 +233,6 @@ def _av_fetch(env, cache, fail, skey, sig, sig_key, fresh):
                     _stale_clear(skey)
                 cache[0], cache[1] = 0.0, None
                 return None
-            holds = _av_sig_holds(sig, sig_key)
             if prev is not None and holds and time.time() - prev_at >= AGENTS_STALE_S:
                 # ★Past the stale window but no session file changed: the last answer is still the answer.
                 if skey:

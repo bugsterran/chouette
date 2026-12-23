@@ -1,9 +1,11 @@
 """agent_view on a missing `claude` binary drops the cached path and says so (not «느립니다»);
 tests never write to the live viewer.err."""
 import contextlib
+import errno
 import io
 import os
 import unittest
+from unittest import mock
 
 from tests._load import ROOT, chouette
 
@@ -54,6 +56,40 @@ class NoBinary(unittest.TestCase):
         self.assertIs(la.agent_view(ttl=0), prev)
         self.assertNotIn("claude", ident._BIN_CACHE)
 
+    def _run_raises(self, exc):
+        def run(*a, **kw):
+            raise exc
+        la.agent_view.__globals__["subprocess"].run = staticmethod(run)
+
+    def test_not_runnable_is_not_slow(self):
+        # a CLI update leaves the file in place without the execute bit for minutes
+        for exc in (PermissionError(13, "Permission denied"), OSError(errno.ENOEXEC, "Exec format error")):
+            self.warns.clear()
+            self._run_raises(exc)
+            ident._BIN_CACHE["claude"] = "/half/claude"
+            la._av_cache[:], la._av_fail[0] = [0.0, None], 0.0
+            self.assertIsNone(la.agent_view(ttl=0))
+            self.assertNotIn("claude", ident._BIN_CACHE)
+            self.assertEqual([k for k, _ in self.warns], ["agents-nobin"])
+
+    def test_out_of_resources_is_not_a_missing_binary(self):
+        self._run_raises(BlockingIOError(errno.EAGAIN, "Resource temporarily unavailable"))
+        la._av_cache[:] = [0.0, None]
+        self.assertIsNone(la.agent_view(ttl=0))
+        self.assertEqual([k for k, _ in self.warns], ["agents"])
+
+    def test_unchanged_registry_keeps_identity_past_the_stale_window(self):
+        prev = {"1": {"pid": 1}}
+        soft = []
+        la.agent_view.__globals__["warn_once"] = lambda key, msg, **kw: soft.append((key, kw.get("soft")))
+        self._run_raises(PermissionError(13, "Permission denied"))
+        cache, fail = [la.time.time() - la.AGENTS_STALE_S - 100, prev], [0.0]
+        with mock.patch.dict(la._av_sigs, {"k": ("s",)}):
+            self.assertIs(la._av_fetch({}, cache, fail, None, ("s",), "k", lambda t: False), prev)
+            self.assertIs(cache[1], prev)
+            fail[0] = 0.0
+            self.assertIsNone(la._av_fetch({}, cache, fail, None, ("changed",), "k", lambda t: False))
+        self.assertEqual(soft, [("agents-nobin", True), ("agents-nobin", False)])
 
 
 class Recovers(unittest.TestCase):

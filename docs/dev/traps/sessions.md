@@ -408,6 +408,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `_av_sig_holds(sig, sig_key)`: while the signature equals the one stored at the last success, the last answer is kept past the stale window (stale mark + soft warning `agents-slow-held`). A changed signature still expires as before. Tests `tests/test_agent_view_accounts.py` (`AgentViewSigHolds`).
 - ⚠Only valid while the signature covers every field the answer is read for (pid, sessionId, cwd, pid alive) — adding a field to the answer use means adding it to `claude_roots.registry_sig`. No registry dir ⇒ `sig` is None ⇒ old behaviour.
 
+## A CLI update was reported as «slow» and dropped identity (`live_agents._av_fetch`)
+
+- Cause: during an update the `claude` file exists but cannot run, so the launch raised `PermissionError`, not `FileNotFoundError`: logged as slow, cached path kept. The missing-binary branch also ignored an unchanged registry signature after `AGENTS_STALE_S`. ★2026-12-23 09:00:07-09:03:49: 3 «slow (PermissionError)» lines at load 4-5, then «Could not query».
+- ⇒ `_av_no_binary(e)` (missing · not executable · ENOEXEC) takes the `agents-nobin` branch, which keeps the last answer while the signature holds and warns soft while covered. Tests `tests/test_bin_nobin_log.py` (`NoBinary`).
+- ⚠Do not widen it to every `OSError`: EAGAIN/EMFILE mean the machine is out of resources, not that the binary is gone.
+
 ## `claude agents --json` exit code ignored made every open session read ended (`live_agents._av_fetch`)
 
 - Cause: a non-zero exit with empty stdout parsed as `[]` = «no sessions», so off macOS (no ps fallback) every open row ended.

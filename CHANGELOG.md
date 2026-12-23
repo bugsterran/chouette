@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Timeline: a subagent's row no longer shows small bars from before the subagent started; they came from queued messages copied from its parent session.
+- Diagnostics: while Claude Code updates itself, the viewer no longer reports the session lookup as slow, and sessions keep their identity as long as no session file changed.
 
 ## [0.29.0] - 2026-12-23
 

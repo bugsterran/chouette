@@ -27,7 +27,7 @@ Object.assign(I18N.ko, {
   "Could not query official sessions (claude agents --json, {err}) — identity falls back to the old argv-label guess": "공식 세션 조회(claude agents --json)를 못 했습니다({err}) — 신원 판정이 옛 추론(argv 라벨)으로 떨어집니다",
   "Tool process lookup is slow ({err}) — using the last value for up to {n}s": "툴 실행 프로세스 조회가 느립니다({err}) — 직전 값을 {n}초까지 씁니다",
   "Could not read tool processes ({err}) — 'running a tool' falls back to 'unknown'": "툴 실행 프로세스를 읽지 못했습니다({err}) — '도구 실행 중' 판정이 '모름' 으로 떨어집니다",
-  "claude executable not found — re-resolving its path": "claude 실행 파일을 찾지 못했습니다 — 경로를 다시 찾습니다",
+  "claude executable not found or not runnable — re-resolving its path": "claude 실행 파일이 없거나 실행할 수 없습니다 — 경로를 다시 찾습니다",
   "argv session label parse failed ({err})": "argv 세션 라벨 해석이 실패했습니다({err})",
   "Process lookup is slow ({err}) — using the last value for up to {n}s": "프로세스 조회가 느립니다({err}) — 직전 값을 {n}초까지 씁니다",
   "Work-log peer check is slow ({err}) — answering 503, the page retries": "작업 기록 접속자 확인이 느립니다({err}) — 503 으로 답하고 화면이 다시 시도합니다",
