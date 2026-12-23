@@ -331,6 +331,23 @@ class Judge(_Base):
         self._skip(*self.REST)
         self.assertEqual((self.run_()["end"], self.run_()["st"]["설계"]["s"]), (self.t, "done"))
 
+    def _continue(self, aid="d1", recs=None):
+        """The 설계 agent continued by SendMessage in the same pass; `recs` is appended to its transcript."""
+        self.t += 1
+        self.assertIsNone(self.ev("PreToolUse", "설계", tool="SendMessage", to=aid))
+        self.ev("PostToolUse", "설계", tool="SendMessage", to=aid, resp={"success": True, "resumedAgentId": aid})
+        self.agent(aid, recs or [], append=True)
+
+    def test_bg_stage_continued_agent_answered_closes_run(self):
+        self._bg_design(judges=())
+        for k in (1, 2):   # every continuation of the one agent, not only the first
+            self._continue(recs=V._prompt() + V._handback("spec %d" % k))
+        self._skip(*self.REST)
+        r = self.run_()
+        self.assertEqual((r["end"], r["st"]["설계"]["s"], r["st"]["설계"]["n"]), (self.t, "done", 3))
+        self.assertEqual(len(self._rows()), 1)
+        self.assertEqual(r["vp"]["설계"], {"a": ["d1"], "n": 3, "rep": 2})
+
     def test_bg_stage_in_doubt_keeps_run_open(self):
         rec = lambda kind, stop: V._handback("old") + [{"type": "assistant", "message": {"role": "assistant",   # noqa: E731
                                  "stop_reason": stop, "content": [{"type": kind, kind: "Let me read the file."}]}}]
@@ -339,6 +356,14 @@ class Judge(_Base):
             "agent mid-turn preface": lambda: self._bg_design(recs=rec("text", "tool_use")),
             "agent mid-turn thinking": lambda: self._bg_design(recs=rec("thinking", None)),
             "continuation unanswered": lambda: self._bg_design(recs=V._handback("x") + V._prompt()),
+            "same-pass continuation unanswered": lambda: (self._bg_design(judges=()), self._continue(recs=V._prompt())),
+            "continued agent ended, second agent running": lambda: (
+                self._bg_design(judges=()), self._continue(recs=V._prompt() + V._handback("y")),
+                self.agent("d2", V._running()), self.ev("PreToolUse", "설계", bg=True),
+                self.ev("PostToolUse", "설계", bg=True, resp={"agentId": "d2"})),
+            "continued agent ended, second id unknown": lambda: (
+                self._bg_design(judges=()), self._continue(recs=V._prompt() + V._handback("y")),
+                self.ev("PreToolUse", "설계", bg=True), self.ev("PostToolUse", "설계", bg=True)),
             "agent id unknown": lambda: self._bg_design(aid=None),
             "one of two ids unknown": lambda: (self._bg_design(), self.ev("PreToolUse", "설계", bg=True),
                                                self.ev("PostToolUse", "설계", bg=True)),

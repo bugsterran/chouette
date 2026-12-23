@@ -155,7 +155,10 @@ def _vp_note(r, title, aid):
         p = _vp(r, title)
         p["n"] = int(p.get("n") or 0) + 1
         if isinstance(aid, str) and _AG_ID.fullmatch(aid):
-            pa = [x for x in (p.get("a") if isinstance(p.get("a"), list) else []) if x != aid] + [aid]
+            old = p.get("a") if isinstance(p.get("a"), list) else []
+            if aid in old:
+                p["rep"] = int(p.get("rep") or 0) + 1   # ⚠for _agents_ended only: _verdict_pass keeps reading a continued agent as unknown
+            pa = [x for x in old if x != aid] + [aid]
             p["a"] = pa[-AG_IDS_MAX:]   # ⚠capped: more dispatches than ids reads as unknown, never as a pass
     except Exception:
         pass
@@ -514,8 +517,8 @@ def _agents_ended(r, title):
     recorded, are known and have a final report. ⚠Any doubt = False. Pure read; never raises — this hook runs live."""
     try:
         e, p, tp = r["st"][title], r["vp"][title], plf_base._TP[0]
-        ids = p["a"]
-        if e.get("m") is True or p["n"] < 1 or len(ids) != p["n"] or len(set(ids)) != p["n"]:
+        ids, n = p["a"], p["n"] - int(p.get("rep") or 0)   # one agent continued by SendMessage is one agent
+        if e.get("m") is True or n < 1 or len(ids) != n or len(set(ids)) != n:
             return False
         jg = r.get("jg").get(title) if isinstance(r.get("jg"), dict) else None
         if jg is not None:

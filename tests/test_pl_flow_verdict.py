@@ -252,6 +252,18 @@ class Verdict(_Base):
         self.assertEqual(self.run_()["vp"]["리뷰"], {"a": ["a1", "a2"], "n": 2})
         self.assertIsNone(self.goto())
 
+    def test_same_round_continuation_stays_unknown(self):
+        """BLOCKING, then the same agent continued in the same round to CLEAN: 2 dispatches for 1 id = loop-back allowed."""
+        self.to_review()
+        self.agent("a1", _handback("VERDICT: BLOCKING"))
+        self.review(["a1"])
+        self.t += 1
+        self.assertIsNone(self.ev("PreToolUse", "리뷰", tool="SendMessage", to="a1"))
+        self.ev("PostToolUse", "리뷰", tool="SendMessage", to="a1")
+        self.agent("a1", _prompt() + _handback("VERDICT: CLEAN"), append=True)
+        self.assertEqual((self.run_()["vp"]["리뷰"]["a"], self.run_()["vp"]["리뷰"]["n"]), (["a1"], 2))
+        self.assertIsNone(self.goto())
+
     def test_sendmessage_continuation_id_counts(self):
         """An agent of another stage continued into the review stage by SendMessage counts as that pass's agent."""
         self.to_review()
