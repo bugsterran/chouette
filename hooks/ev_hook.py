@@ -11,6 +11,7 @@ Fail-open: prints nothing, always exits 0. Stdlib only, Python 3.9.
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -32,7 +33,9 @@ START_DIR = os.path.join(DATA_DIR, "evstart")
 EV_CAP = 400    # same as scripts/evidence_rec.py
 EV_KEEP = 200
 START_TTL = 3600
-GIT_TIMEOUT = 0.4
+GIT_TIMEOUT = 0.4   # one git call
+GIT_BUDGET = 1.2    # all git calls of one row (the hook itself is cut at 3 s)
+READ_MAX = 1 << 20
 NOW = time.time   # patched in tests
 
 _CD = re.compile(r"""^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s"'&|;]+))\s*&&\s*""")
@@ -58,6 +61,20 @@ _CI_EXIT = re.compile(r"(?:^|\s)--exit-status(?=\s|$)")
 # ⚠No run id = gh prompts for one, and without a TTY exits 1: a false red. The -i/--interval value is not an id.
 _CI_ID = re.compile(r"(?:^|\s)\d+(?=\s|$)")
 _CI_IVL = re.compile(r"(?:^|\s)(?:-i|--interval)(?:\s+|=)\S+")
+
+
+def _read(p, cap=READ_MAX):
+    """Bytes of a regular file of at most `cap`, else OSError (as chouette/config.py read_bytes; the plugin ships hooks/ only).
+    ⚠Repo files: a FIFO blocks a plain open() and a link to /dev/zero never ends."""
+    if not stat.S_ISREG(os.stat(p).st_mode):
+        raise OSError("not a regular file")
+    with open(os.open(p, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):   # swapped since the stat
+            raise OSError("not a regular file")
+        b = f.read(cap + 1)
+    if len(b) > cap:
+        raise OSError("file too large")
+    return b
 
 
 def _norm(s):
@@ -126,8 +143,7 @@ def gates(repo):
         return out
     for n in names:
         try:
-            with open(os.path.join(d, n), encoding="utf-8") as f:
-                pl = json.load(f)
+            pl = json.loads(_read(os.path.join(d, n)).decode("utf-8"))
         except (OSError, ValueError):
             continue
         for st in pl.get("stages") or [] if isinstance(pl, dict) else []:
@@ -163,13 +179,11 @@ def head_of(repo):
     try:
         g = os.path.join(repo, ".git")
         if os.path.isfile(g):
-            with open(g, encoding="utf-8") as f:
-                line = f.read().strip()
+            line = _read(g).decode("utf-8").strip()
             if not line.startswith("gitdir:"):
                 return ""
             g = os.path.join(repo, line[7:].strip())
-        with open(os.path.join(g, "HEAD"), encoding="utf-8") as f:
-            h = f.read().strip()
+        h = _read(os.path.join(g, "HEAD")).decode("utf-8").strip()
         if h.startswith("ref:"):
             ref = h[4:].strip()
             if ".." in ref.split("/"):
@@ -202,17 +216,102 @@ def head_of(repo):
 # ⚠fsmonitor/hooksPath would run repo-configured programs; without GIT_OPTIONAL_LOCKS=0 status takes index.lock
 #   and can break the agent's own `git commit` right after the test run.
 GIT_SAFE_OPTS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false"]
+# No lazy fetch: a partial clone would get missing objects through programs of its own config (see gitinfo.git_env).
+# ⚠Not --attr-source: it needs git >= 2.40 and .git/info/attributes still assigns a filter past it.
+NO_FETCH = ["-c", "fetch.parallel=-1"]
+_HEAD = re.compile(rb'\[filter((?:\.[-.0-9a-z]*)?)(?:[ \t\r]+"((?:\\[^\n]|[^"\\\n])*)")?', re.I)   # as in git_filters.py
+_INCLUDE = re.compile(rb"\[include", re.I)   # include/includeIf can pull a filter section from another file
+
+
+def _path_in(p):
+    """Path text of a `.git` or `commondir` file; only line ends are trimmed, as git does."""
+    return os.fsdecode(_read(p).rstrip(b"\r\n"))
+
+
+def _git_dir(repo):
+    g = os.path.join(repo, ".git")
+    if not os.path.isfile(g):
+        return g
+    line = _path_in(g)
+    if not line.startswith("gitdir: "):
+        raise OSError("bad .git file")
+    return os.path.join(repo, line[8:])
+
+
+def filter_names(dirs):
+    """Filters named in the config of the git dirs. ⚠Raises OSError when they cannot all be listed. Files only, no process."""
+    names = set()
+    for d in dirs:
+        cd = os.path.join(d, "commondir")
+        for base in (d, os.path.join(d, _path_in(cd))) if os.path.isfile(cd) else (d,):
+            for n in ("config", "config.worktree"):
+                p = os.path.join(base, n)
+                if os.path.isdir(p) or not os.path.exists(p):
+                    continue
+                b = _read(p)
+                if _INCLUDE.search(b):
+                    raise OSError("config with an include")
+                for m in _HEAD.finditer(b):
+                    base_, sub = m.group(1).lower(), m.group(2)
+                    if base_ or sub is not None:
+                        names.add(os.fsdecode((base_ + (b"" if sub is None else b"." + re.sub(rb"\\(.)", rb"\1", sub)))[1:]))
+    if any("=" in n or "\0" in n for n in names):   # `-c` splits at the first "="
+        raise OSError("filter name not usable with -c")
+    return names
+
+
+def _git(repo, opts, args, end):
+    """Output bytes of one git read. ⚠Raises OSError/SubprocessError on a failure or past the deadline `end`."""
+    return subprocess.run(["git"] + GIT_SAFE_OPTS + NO_FETCH + opts + ["-C", repo] + args, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
+                          timeout=min(GIT_TIMEOUT, max(0.01, end - time.monotonic())),
+                          env=dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="none")).stdout
+
+
+def _status(repo, end):
+    # The work tree root counts too: with an unusable .git, git takes a root that looks like a bare repo.
+    dirs = (_git_dir(repo), repo)
+    names = filter_names(dirs)
+    # ⚠Git may pick a parent repo whose config was not read. Not GIT_CEILING_DIRECTORIES: it is a list split at ":" and
+    #   compares letter case.
+    top, _, used = os.fsdecode(_git(repo, [], ["rev-parse", "--is-inside-work-tree", "--show-prefix", "--absolute-git-dir"],
+                                    end)).rstrip("\r\n").partition("\n\n")
+    if top != "true" or not any(os.path.exists(d) and os.path.samefile(used, d) for d in dirs):
+        raise OSError("git uses another git dir or work tree")
+    off = [o for n in sorted(names) for k in ("clean", "process", "required") for o in ("-c", "filter.%s.%s=" % (n, k))]
+    # ignore-submodules: status inside a submodule would run that repo's own filters; each one is asked below instead.
+    out = _git(repo, off, ["status", "--porcelain", "-uno", "--ignore-submodules=dirty"], end).decode("utf-8", "replace")
+    if out.strip():
+        # ⚠With a filter emptied, « M» can be a file whose filtered content did not change.
+        if names and all(ln[:2] == " M" for ln in out.splitlines()):
+            raise OSError("edit or filter: unknown")
+        return out
+    # ⚠Emptied filters can also hide an edit (new content = the stored blob), so clean needs every stat to match too.
+    if names and _git(repo, off, ["diff-files", "--name-only", "--ignore-submodules=all"], end).strip():
+        raise OSError("touched file under a filter: unknown")
+    recs = _git(repo, [], ["ls-files", "-s", "-z"], end).split(b"\0")
+    if names and len(recs) > 1:
+        # ⚠For a file as new as the index git ignores the stat and compares contents, unfiltered here. Whole seconds, as git does.
+        t = int(os.stat(os.path.join(used, "index")).st_mtime)
+        for rec in recs:
+            p = os.path.join(repo, os.fsdecode(rec.split(b"\t", 1)[1])) if rec and not rec.startswith(b"160000 ") else ""
+            if p and os.path.lexists(p) and int(os.lstat(p).st_mtime) >= t:
+                raise OSError("file as new as the index under a filter: unknown")
+    for rec in recs:
+        if rec.startswith(b"160000 "):
+            rel = os.fsdecode(rec.split(b"\t", 1)[1])
+            sub = os.path.join(repo, rel)
+            if os.path.lexists(os.path.join(sub, ".git")) and _status(sub, end).strip():   # no .git: not checked out
+                return " m %s\n" % rel
+    return out
 
 
 def git_status(repo):
-    """`git status --porcelain -uno` stdout, or None on timeout/error. Patched in tests."""
+    """`git status --porcelain -uno` output, submodules included; None = unknown (error, timeout, config not checkable)."""
     try:
-        r = subprocess.run(["git"] + GIT_SAFE_OPTS + ["-C", repo, "status", "--porcelain", "-uno"],
-                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=GIT_TIMEOUT,
-                           env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
-    except (OSError, subprocess.SubprocessError):
+        return _status(repo, time.monotonic() + GIT_BUDGET)
+    except (OSError, ValueError, IndexError, RecursionError, subprocess.SubprocessError):
         return None
-    return r.stdout if r.returncode == 0 else None
 
 
 def _start_path(tuid):

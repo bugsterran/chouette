@@ -32,12 +32,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Tools: a plugin with no skill, agent, command, MCP server or hook of its own (for example one that only adds a language server) is now listed under «Plugins», so it can be turned on and off there.
 - Structure: when the latest security fix request still blocks edits and commits but its session is gone, the line now says «The latest request» instead of «An earlier request».
 - Structure: in the JSP and HTML preview, a stylesheet link written as text (in a text area, a title or an attribute) or an `@import` inside a CSS comment is no longer loaded, and a link after an empty `<style/>` in an SVG is.
+- Timeline and Branches: showing a diff no longer rewrites the repository's `.git/index`, which could make a commit in a session fail with «index.lock: File exists».
+- Branches: when the remote branch of the current branch was deleted, the diff shows the changes in the work folder instead of nothing.
 
 ### Security
 
+- The evidence hook no longer runs programs set by a repository's own git config; when it cannot tell whether the folder is clean, it records that as unknown.
+- Reading a repository no longer runs programs set by its own git config: filters assigned in `.git/info/attributes`, a partial clone's fetch helpers and SSH command, a submodule's filters or diff program, config hooks, and the signature checker. Edits inside a submodule no longer mark the parent repository as changed; a moved submodule commit still does. In a partial clone, file contents that were never downloaded are no longer fetched for a diff; the diff says they are missing.
+- Branch operations refuse a repository whose config (`core.worktree`) would make git write files into a folder other than the one shown in the preview.
+- Tools, Context sources and the pipeline hooks no longer hang or use up memory when a project's agent, command, skill, settings or pipeline file is a link to a device, a named pipe or a huge file.
 - Template preview: a hostile or broken page can no longer use gigabytes of memory or minutes of time; images, included text (2 MB), expression work and generated mock data are capped, and a note says when a render was cut short.
 - Approvals: invisible and direction-changing characters in a permission request are shown as `U+XXXX`, so the popup cannot show a different command from the one you sign.
-- Tools, Context sources and the pipeline hooks no longer hang or use up memory when a project's agent, command, skill, settings or pipeline file is a link to a device, a named pipe or a huge file.
 
 ## [0.29.0] - 2026-12-23
 

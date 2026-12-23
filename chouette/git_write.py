@@ -13,11 +13,11 @@ import subprocess
 import threading
 import time
 
-from chouette.config import DATA_DIR
+from chouette.config import DATA_DIR, read_bytes
 from chouette.bus import _atomic_write
 from chouette.redact import redact
 from chouette.live import live_cwds
-from chouette.gitinfo import GIT_VERSION_TEXT, _git_run, _worktrees, _wt_of, git_env, git_write_argv
+from chouette.gitinfo import GIT_VERSION_TEXT, _git_run, _worktrees, _wt_of, git_write_argv, git_write_env
 from chouette.sessions import sessions_rows
 from chouette.git import _branch_ok, branch_cache_drop
 from chouette import git_ops as G
@@ -111,6 +111,13 @@ def _gate(d):
     return rems
 
 
+def _own_tree(d):
+    """Refuse when git would write files in a folder other than `d` (core.worktree in any config file of the repo)."""
+    # ⚠Not --show-toplevel: a path compare breaks on letter case and trailing blanks. Empty prefix = `d` is the top.
+    if _out(d, ["rev-parse", "--is-inside-work-tree", "--show-prefix"]) != "true\n\n":
+        _refuse("git would write outside this work folder (check core.worktree in the repo config); run this in a terminal")
+
+
 def _exists(d, ref):
     return _ok(d, ["rev-parse", "-q", "--verify", ref])
 
@@ -128,8 +135,7 @@ def _new_branch(d, name):
 
 def _lfs(d, gitdirs):
     try:
-        with open(os.path.join(d, ".gitattributes"), encoding="utf-8", errors="replace") as f:
-            txt = f.read(200_000)
+        txt = read_bytes(os.path.join(d, ".gitattributes"), head=200_000).decode("utf-8", "replace")
     except OSError:
         txt = ""                  # no .gitattributes: not LFS by attributes
     return "filter=lfs" in txt or any(os.path.isdir(os.path.join(g, "lfs")) for g in gitdirs)
@@ -301,6 +307,8 @@ def _prepare(req):
     if op == "state":
         return {"op": op, "dir": d}
     rems = _gate(d)
+    if G.OPS[op]["r3"]:
+        _own_tree(d)
     try:
         tail = G.build(op, _params(req), rems)
     except G.Refused as e:
@@ -343,7 +351,7 @@ def _final_argv(d, tail):
 
 def _spawn(argv, timeout):
     """(rc or None on timeout, stderr+stdout text). No shell, stdin closed, own process group (killed on timeout)."""
-    env = git_env()
+    env = git_write_env()
     env.update(GIT_TERMINAL_PROMPT="0", GIT_EDITOR=":", GIT_SEQUENCE_EDITOR=":", GIT_MERGE_AUTOEDIT="no")
     p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
                          start_new_session=True)

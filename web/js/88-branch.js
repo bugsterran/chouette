@@ -461,8 +461,9 @@ function brDetHtml(){
     + '<i>' + esc(T('Author')) + '</i><span title="' + esc(j.email || '') + '">' + esc(j.author || '') + '</span>'
     + '<i>' + esc(T('Time')) + '</i><span>' + esc(when) + '</span>'
     + '<i>' + esc(T('Parents')) + '</i><span>' + par + '</span>' + brLkDet(j.sha) + '</div>'
-    + '<div class=hidnote>' + esc(T('Changed files')) + ' ' + (j.nfiles > fs.length ? fs.length + '/' + j.nfiles : fs.length)
-    + ' · ' + esc(T('Click a file to see its diff in this commit · Esc to close')) + '</div>' + files;
+    + (j.filesErr ? '<div class="tlhd cwerr">' + esc(TV(j.filesErr)) + '</div>'     // unreadable, not «0 files»
+    : '<div class=hidnote>' + esc(T('Changed files')) + ' ' + (j.nfiles > fs.length ? fs.length + '/' + j.nfiles : fs.length)
+    + ' · ' + esc(T('Click a file to see its diff in this commit · Esc to close')) + '</div>' + files);
 }
 // ── Commit -> Claude session link (server: chouette/commit_link.py). Metadata only: sid · agent type · tokens · $ (estimate).
 // Fetched after the graph paints (never blocks it); a cold server index answers busy -> retry a few times.

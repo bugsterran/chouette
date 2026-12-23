@@ -265,6 +265,71 @@ class R3(_Repo):
         self.assertEqual((code, out["outcome"]), (200, "ok"), out)
         self.assertEqual(self.head(), "done")
 
+    def _other(self):
+        o = os.path.join(self.tmp, "other")
+        put(os.path.join(o, "a.txt"), "one\n")
+        return o
+
+    def _escape(self, wt=None):
+        """Every work-folder write is refused at preview and at run; no file in `other` changes."""
+        for op, p in (("switch", {"name": "wip"}), ("merge", {"ref": "refs/heads/wip"}), ("pull", {}),
+                      ("rebase", {"upstream": "refs/heads/wip"}), ("stash", {"action": "push"})):
+            for dry in (True, False):
+                code, out = self.call(op, dry, wt, token="x", **p)
+                self.assertEqual(code, 400, (op, out))
+                self.assertIn("core.worktree", out["err"], op)
+        with open(os.path.join(self.tmp, "other", "a.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "one\n")
+
+    def test_R3_core_worktree_elsewhere_refused(self):
+        o = self._other()
+        for val in (o, "../../other", self.tmp, self.repo + " "):
+            with self.subTest(val=val):
+                sh(self.repo, "config", "--file", os.path.join(self.repo, ".git", "config"), "core.worktree", val)
+                self._escape()
+        self.assertEqual(self.do("switch", wt=self.wt, name="done")[0], 200)      # a linked tree ignores the shared key
+
+    def test_R3_worktree_level_core_worktree_refused(self):
+        o = self._other()
+        sh(self.repo, "config", "extensions.worktreeConfig", "true")
+        for d in (self.repo, self.wt):
+            with self.subTest(d=d):
+                gd = sh(d, "rev-parse", "--absolute-git-dir")
+                put(os.path.join(gd, "config.worktree"), '[core]\n\tworktree = "%s"\n' % o.replace("\\", "/"))
+                self._escape(d)
+
+    def test_R3_worktree_changed_after_preview_refused(self):
+        o = self._other()
+        code, pv = self.call("switch", True, name="wip")
+        self.assertEqual(code, 200, pv)
+        sh(self.repo, "config", "core.worktree", o)
+        code, out = self.call("switch", False, token=pv["token"], name="wip")
+        self.assertEqual(code, 400, out)
+        self.assertEqual(self.head(), "main")
+
+    def test_R3_core_worktree_naming_the_folder_itself_runs(self):
+        for val, name in ((self.repo, "wip"), ("..", "main")):
+            sh(self.repo, "config", "core.worktree", val)
+            code, out = self.do("switch", name=name)
+            self.assertEqual((code, out["ok"], self.head()), (200, True, name), out)
+
+    def test_R3_bare_main_with_linked_tree(self):
+        sh(self.repo, "config", "core.bare", "true")
+        self.assertEqual(self.call("switch", True, name="wip")[0], 400)           # a bare main has no work folder
+        code, out = self.do("switch", wt=self.wt, name="done")
+        self.assertEqual((code, out["ok"], self.head(self.wt)), (200, True, "done"), out)
+
+    def test_R3_submodule_linked_tree_runs(self):
+        # A submodule's shared config holds core.worktree=../../../sub; its linked trees must still work
+        sh(self.repo, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", self.repo, "sub")
+        s, swt = os.path.join(self.repo, "sub"), os.path.join(self.tmp, "sub-wt")
+        self.assertTrue(sh(s, "config", "core.worktree"))
+        sh(s, "branch", "other")
+        sh(s, "worktree", "add", "-q", "-b", "sub-side", swt)
+        self.repo = s
+        code, out = self.do("switch", wt=swt, name="other")
+        self.assertEqual((code, out["ok"], self.head(swt)), (200, True, "other"), out)
+
     def test_R3_live_row_in_folder_busy(self):
         os.makedirs(os.path.join(self.repo, "sub"))
         for st in ("tool", "unknown", "wait", None):

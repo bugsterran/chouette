@@ -277,11 +277,12 @@ def log_tail(tail):
 # ⚠Repo-local config is repo content (a cloned or downloaded repo): any key that makes git run a program is refused.
 _EXEC_KEYS = re.compile(
     # core.hooksPath/fsmonitor are not listed: GIT_WRITE_OPTS overrides both with -c (husky repos set hooksPath)
+    # hook.<x>.command/event are: git runs those whatever core.hooksPath says
     r"(?:core\.(?:sshcommand|askpass|editor|gitproxy|alternaterefscommand)"
     r"|credential(?:\..+)?\.helper|filter\..+\.(?:clean|smudge|process)|merge\..+\.driver"
     r"|diff\.external|diff\..+\.(?:command|textconv)|sequence\.editor|gpg\..*(?:program|command)"
     r"|uploadpack\.packobjectshook|remote\..+\.(?:uploadpack|receivepack)|protocol\..+"
-    r"|include\.path|includeif\..+)\Z", re.I)
+    r"|hook\..+\.(?:command|event)|include\.path|includeif\..+)\Z", re.I)
 
 
 _NET_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S+\Z")

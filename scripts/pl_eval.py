@@ -61,9 +61,12 @@ RED_RC = {"pass": 0, "fail": 1, "skip": 2}  # nosec B105 -- verdict-to-exit-code
 
 def _git(repo, args, timeout=60):
     """stdout of one git command, None on failure."""
+    env = git_env()
+    if args[:1] == ["clone"]:
+        env["GIT_ALLOW_PROTOCOL"] = "file"   # the red check clones a local repo; every other call stays without transport
     try:
         r = subprocess.run(git_argv(repo, args), capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=timeout, env=git_env(), stdin=subprocess.DEVNULL)
+                           timeout=timeout, env=env, stdin=subprocess.DEVNULL)
     except (subprocess.SubprocessError, OSError):
         return None
     return r.stdout if r.returncode == 0 else None

@@ -9,6 +9,7 @@ import time
 from chouette.warn import warn_once
 from chouette.ident import _git_walk
 from chouette.memo import BoundedMemo
+from chouette import git_filters
 
 
 _git_cache = {}                 # cwd -> (lookup time, marker, TTL for this entry)
@@ -57,8 +58,8 @@ def git_slot_free(wait=0.0):
     return True
 
 
-def git_env():
-    """Environment for every git process the viewer spawns.
+def git_write_env():
+    """Environment for git writes (chouette/git_write.py) and the base of git_env.
     ★GIT_OPTIONAL_LOCKS=0: `git status` otherwise refreshes `.git/index` and takes `index.lock` in the watched repo —
     measured 2026-09-25: after a stat-dirty touch, plain status changed the index mtime; with the flag it did not.
     ⚠A poll landing during an agent's `git add`/`commit` made it fail with "index.lock: File exists". Viewer is read-only."""
@@ -67,19 +68,31 @@ def git_env():
     return env
 
 
+def git_env():
+    """Environment for every git read. ⚠No lazy fetch: in a partial clone a read fetches missing objects through programs
+    of the repo's config (core.sshCommand, uploadpack, credential.helper of a bundle URI). Never for writes: fetch fails.
+    GIT_NO_LAZY_FETCH: git 2.45+ (and 2.39.4/2.43.4 fixes) · fetch.parallel in GIT_SAFE_OPTS: 2.29+ · no protocol: older."""
+    return dict(git_write_env(), **{"GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none", git_filters.EMPTY_VAR: ""})
+
+
 # ★Security audit 2026-09-25: the viewer runs git in repos sessions merely touched (e.g. a downloaded repo), so
 #   repo-local config must not run code.
 # core.quotePath=false: non-ASCII paths come out raw (not "\355..." octal) so diff headers match numstat -z paths.
 GIT_SAFE_OPTS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "core.quotePath=false"]
-# Worktree .gitattributes is read from the empty tree, so `filter=<x>` (clean/process) never runs; trade-off: LFS/eol
-# attributes are ignored for display. ⚠Needs git >= 2.40; .git/info/attributes is still honoured (not covered).
+# Worktree .gitattributes is read from the empty tree (git >= 2.40), so the user's own LFS filter never runs either;
+# trade-off: LFS/eol attributes are ignored for display. ⚠Not the guard against repo-defined filters: .git/info/attributes
+# is still read. git_argv empties those filters by name (git_filters).
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 def _attr_opts(version_text):
     """["--attr-source=<empty tree>"] when `git --version` output is >= 2.40, else [] (older git rejects the flag)."""
-    m = re.search(r"(\d+)\.(\d+)", version_text or "")
-    return ["--attr-source=" + EMPTY_TREE] if m and (int(m.group(1)), int(m.group(2))) >= (2, 40) else []
+    return ["--attr-source=" + EMPTY_TREE] if _ver(version_text) >= (2, 40) else []
+
+
+def _ver(text):
+    m = re.search(r"(\d+)\.(\d+)", text or "")
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
 
 
 def _git_version():
@@ -97,16 +110,26 @@ GIT_SAFE_OPTS += _attr_opts(GIT_VERSION_TEXT)
 # Never signs: a gpg/ssh signing program from any config level would run, and the confirm does not mention signing.
 GIT_WRITE_OPTS = [o for o in GIT_SAFE_OPTS if not o.startswith("--attr-source=")] + [
     "-c", "submodule.recurse=false", "-c", "tag.gpgSign=false", "-c", "commit.gpgSign=false"]
-_DIFF_CMDS = ("diff", "show", "log")
-_DIFF_SAFE = ["--no-ext-diff", "--no-textconv"]     # diff.external / diff.<drv>.command / textconv
+# log.showSignature runs gpg.program; diff.submodule=diff runs a second git diff under the submodule's own config.
+# ⚠fetch.parallel=-1 is invalid on purpose: the `git fetch` child of a lazy fetch dies while it reads its config, before
+#   it looks at a remote or bundle URI (the protocol block comes later). No read uses the key.
+GIT_SAFE_OPTS += ["-c", "log.showSignature=false", "-c", "diff.submodule=short", "-c", "fetch.parallel=-1"]
+
+
+def _ask_filters(cwd):
+    """Raw filter and hook key names of cwd's whole config, includes applied. ⚠Raises OSError/TimeoutExpired: never guess."""
+    r = subprocess.run(["git"] + GIT_SAFE_OPTS + ["-C", cwd, "config", "--null", "--name-only", "--get-regexp",
+                                                  git_filters.ASK_RE], capture_output=True, timeout=2, env=git_env())
+    if r.returncode not in (0, 1):                  # 1 = no such key
+        raise OSError("git config failed")
+    return r.stdout
 
 
 def git_argv(cwd, args):
-    """Full argv for `git -C cwd <args>` with the safe options (every viewer git spawn goes through this)."""
-    args = list(args)
-    if args and args[0] in _DIFF_CMDS:
-        args[1:1] = _DIFF_SAFE
-    return ["git"] + GIT_SAFE_OPTS + ["-C", cwd] + args
+    """Full argv for a read `git -C cwd <args>` with the safe options (every viewer git read goes through this).
+    ⚠Raises OSError/TimeoutExpired when the repo's filters cannot be listed."""
+    off = git_filters.off_opts(cwd, lambda: _ask_filters(cwd), _ver(GIT_VERSION_TEXT) >= (2, 31))
+    return ["git"] + GIT_SAFE_OPTS + off + ["-C", cwd] + git_filters.safe_args(args)
 
 
 def git_write_argv(cwd, args, extra=()):
@@ -116,11 +139,12 @@ def git_write_argv(cwd, args, extra=()):
 
 def _git_run(cwd, args, timeout, wait=None):
     """`git -C cwd <args>` as UTF-8 text (errors replaced). Returns the CompletedProcess; ⚠raises TimeoutExpired/OSError."""
-    with _git_slot(wait):
+    with _git_slot(wait), git_filters.own_index(args, lambda: git_argv(cwd, _GIT_DIR), git_env()) as env:
         return subprocess.run(git_argv(cwd, args), capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=timeout, env=git_env())
+                              encoding="utf-8", errors="replace", timeout=timeout, env=env)
 
 
+_GIT_DIR = ["rev-parse", "--absolute-git-dir"]
 GIT_COUNT_MAX = 16_000_000      # past the cap, output is only counted (for cutBytes) up to this, then git is killed
 
 
@@ -128,9 +152,9 @@ def _git_run_capped(cwd, args, timeout, cap, wait=None):
     """stdout of `git <args>` keeping at most cap+1 chars in memory; returns (text, total_chars).
     Same text as _git_run(...).stdout when total <= cap. ⚠Past GIT_COUNT_MAX, total is a lower bound.
     Raises TimeoutExpired like _git_run."""
-    with _git_slot(wait):
+    with _git_slot(wait), git_filters.own_index(args, lambda: git_argv(cwd, _GIT_DIR), git_env()) as env:
         p = subprocess.Popen(git_argv(cwd, args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
-                             encoding="utf-8", errors="replace", env=git_env())
+                             encoding="utf-8", errors="replace", env=env)
         fired = []
         t = threading.Timer(timeout, lambda: (fired.append(1), p.kill()))
         t.start()

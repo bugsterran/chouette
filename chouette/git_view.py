@@ -21,6 +21,29 @@ DIFF_UNTR_MAX = 40          # untracked files appended with `untr=1`; each is re
 PATH_ARG_MAX = 4096         # `path` query value of git_diff (one repo-relative file)
 
 
+class _Unread(Exception):
+    """git diff/show failed; carries the reply for the screen (_unread)."""
+
+
+def _unread(cwd, rc):
+    """Error reply for a failed diff/show: a partial clone lacks file contents (reads never fetch), or a plain git error."""
+    p = _git_run(cwd, ["config", "--get-regexp", r"^(extensions\.partialclone|remote\..*\.promisor)$"], DIFF_TIMEOUT)
+    if p.returncode == 0:
+        return {"ok": False, "msg": "Some file contents of this change are not in this partial clone, so it cannot be shown. "
+                                    "Run git show or git diff on it in a terminal to download them."}
+    return {"ok": False, "msg": "git failed ({err})", "vars": {"err": "exit %d" % rc}}
+
+
+def _out(cwd, args):
+    """stdout of one git read. ⚠A failed diff/show raises _Unread: its empty output would read as «no changes».
+    A repo without a commit has nothing to diff against, so there it stays empty."""
+    p = _git_run(cwd, args, DIFF_TIMEOUT)
+    if p.returncode and args[0] in ("diff", "show") \
+            and _git_run(cwd, ["rev-parse", "--verify", "-q", "HEAD"], DIFF_TIMEOUT).returncode == 0:
+        raise _Unread(_unread(cwd, p.returncode))
+    return p.stdout
+
+
 def _numstat(text):
     """`--numstat -z -M` → [{path, from, add, del, bin}]. ⚠A rename is `a\\td\\t\\0old\\0new\\0` (empty third field)."""
     out, recs, i = [], text.split("\0"), 0
@@ -98,7 +121,7 @@ def git_file_diff(cwd, path, scope="all"):
         # ★Use **the same base as the scope being viewed** (2026-09-01; full expand showed nothing).
         #   It was always `@{u}` — when viewing an already-pushed commit the difference against that base is 0,
         #   so full expand was blank. Expanding something other than what the screen showed is wrong.
-        has_up = bool(run(["rev-parse", "--abbrev-ref", "@{u}"]).stdout.strip())
+        has_up = run(["rev-parse", "--verify", "-q", "@{u}"]).returncode == 0   # ⚠--abbrev-ref prints «@{u}» for a deleted upstream
         U = f"-U{10**6}"
         if base:
             a = ["diff", base, U, "--", lit]
@@ -107,7 +130,7 @@ def git_file_diff(cwd, path, scope="all"):
             if not _SHA_RE.fullmatch(sha):
                 return {"ok": False, "msg": "Not a commit hash."}
             # ⚠A renamed file needs -M and both paths in the pathspec, else it expands as a brand-new file.
-            frm = next((s["from"] for s in _numstat(run(["show", "-M", sha, "--numstat", "-z", "--format="]).stdout)
+            frm = next((s["from"] for s in _numstat(_out(cwd, ["show", "-M", sha, "--numstat", "-z", "--format="]))
                         if s["path"] == path and s["from"]), "")
             a = ["show", "-M", sha, "--patch", "--format=", U, "--", lit] + ([":(literal)" + frm] if frm else [])
         elif scope == "work" or not has_up:
@@ -117,6 +140,10 @@ def git_file_diff(cwd, path, scope="all"):
         else:
             a = ["diff", "@{u}", U, "--", lit]
         body, total = _git_run_capped(cwd, a, DIFF_TIMEOUT, FULL_MAX)
+        if not body:
+            _out(cwd, a)          # empty: no change, or a failure (the capped read has no exit code)
+    except _Unread as e:
+        return e.args[0]
     except subprocess.TimeoutExpired:
         return {"ok": False, "msg": "git did not answer within {n} s.", "vars": {"n": DIFF_TIMEOUT}}
     except Exception as e:
@@ -345,7 +372,7 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
         return {"ok": False, "msg": "The file path is not valid."}
 
     def run(args):
-        return _git_run(cwd, args, DIFF_TIMEOUT).stdout
+        return _out(cwd, args)
 
     # ★Tracked files only (2026-08-25; no miscellaneous files). The untracked list filled with dozens of build/·target/·
     #   logs and hid the changes worth seeing. It shows even what .gitignore failed to filter.
@@ -364,7 +391,7 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
                 return {"ok": False, "msg": "Not a git repository."}
             since = _session_start(cwd, sid) if mode in ("start", "remote", "upstream") else 0
             return _git_rail(cwd, run, p.stdout, since, mode)
-        has_up = bool(run(["rev-parse", "--abbrev-ref", "@{u}"]).strip())
+        has_up = bool(run(["rev-parse", "--verify", "-q", "@{u}"]).strip())
         # ★Single-commit view (2026-08-26) — the unpushed commit list was already provided, so clicking one
         #   shows only that commit's changes. `c:<sha>` rides on the scope value and **reuses the existing pipeline**
         #   (tree, filter and side-by-side all follow — no reason for a new view).
@@ -422,6 +449,8 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
                 total += len(extra)
         unpushed = _commits(run, "@{u}..HEAD") if has_up else []
         pushed, pushed_all, pushed_win = _pushed_log(run, has_up, pwin)
+    except _Unread as e:
+        return e.args[0]
     except subprocess.TimeoutExpired:
         return {"ok": False, "msg": "git did not answer within {n} s.", "vars": {"n": DIFF_TIMEOUT}}
     except Exception as e:
@@ -496,7 +525,13 @@ def git_commit(cwd, sha, path=""):
         # Merges: diff against the first parent (plain `show --numstat` prints nothing for a merge).
         base = (["diff", parents[0], full] if len(parents) > 1 else ["show", "--format=", full])
         # -M like the diff window, so a rename is one row there and here.
-        files = _numstat(run(base + ["--numstat", "-z", "-M"]).stdout)
+        files, bad = [], None
+        try:
+            files = _numstat(_out(cwd, base + ["--numstat", "-z", "-M"]))
+        except _Unread as e:
+            bad = e.args[0]       # the message and author still show; the file list says why it is missing
+        if path and bad:
+            return 500, bad
         if path:
             hit = next((x for x in files if x["path"] == path), None)
             if hit is None:
@@ -515,4 +550,4 @@ def git_commit(cwd, sha, path=""):
     msg = f[5].rstrip("\n")
     return 200, {"ok": True, "sha": full, "parents": parents, "author": f[2], "email": f[3],
                  "at": int(f[4]) if f[4].isdigit() else 0, "msg": msg[:COMMIT_BODY_MAX],
-                 "files": files[:COMMIT_FILES_MAX], "nfiles": len(files)}
+                 "files": files[:COMMIT_FILES_MAX], "nfiles": len(files), "filesErr": bad}

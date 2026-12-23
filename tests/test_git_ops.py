@@ -162,7 +162,7 @@ class ConfigGate(unittest.TestCase):
                "sequence.editor", "gpg.program", "gpg.ssh.program", "gpg.ssh.defaultKeyCommand", "gpg.x509.program",
                "uploadpack.packObjectsHook",
                "remote.origin.uploadpack", "remote.origin.receivepack", "protocol.allow", "protocol.ext.allow",
-               "include.path", "includeIf.gitdir:/x/.path"]
+               "hook.a.command", "hook.b.c.event", "include.path", "includeIf.gitdir:/x/.path"]
         txt = "\0".join(k + "\nv" for k in bad + ["core.bare", "remote.origin.url", "core.hooksPath", "user.name"]) + "\0"
         self.assertEqual(G.local_exec_keys(txt), sorted(k.lower() for k in bad))
         self.assertEqual(G.local_exec_keys("core.bare\nfalse\0core.hookspath\n.husky\0"), [])

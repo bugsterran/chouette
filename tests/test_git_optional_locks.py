@@ -6,11 +6,13 @@ import subprocess
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 from tests._load import chouette
 
 gi = chouette("gitinfo")
 ss = chouette("structure_snap")
+rail = chouette("git_rail")
 
 
 class GitEnv(unittest.TestCase):
@@ -59,6 +61,75 @@ class StatusLeavesIndexAlone(unittest.TestCase):
         gi._git_state(self.td.name, ttl=0)
         self.assertEqual(os.stat(self.idx).st_mtime_ns, before)
         self.assertFalse(os.path.exists(self.idx + ".lock"))
+
+    def test_diff_does_not_touch_index(self):
+        # ⚠GIT_OPTIONAL_LOCKS does not cover `git diff`: it gets a copy of the index (git_filters.own_index).
+        with open(os.path.join(self.td.name, "b.txt"), "w", encoding="utf-8") as f:
+            f.write("b\n")
+        subprocess.run(["git", "-C", self.td.name, "add", "-N", "b.txt"], check=True, capture_output=True)
+        os.utime(os.path.join(self.td.name, "a.txt"), (1, 1))
+        before = os.stat(self.idx)
+        r = gi._git_run(self.td.name, ["diff", "HEAD", "--raw", "--numstat", "-z", "-M", "--"], 10)
+        after = os.stat(self.idx)
+        self.assertEqual((r.returncode, after.st_mtime_ns, after.st_ino), (0, before.st_mtime_ns, before.st_ino))
+        self.assertEqual([(x["path"], x["st"], x["add"]) for x in rail._raw_numstat(r.stdout)], [("b.txt", "A", 1)])
+        text, n = gi._git_run_capped(self.td.name, ["diff", "HEAD"], 10, 9999)
+        self.assertEqual((os.stat(self.idx).st_ino, "a.txt" in text, n > 0), (before.st_ino, False, True))
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFOs are POSIX only")
+    def test_index_that_is_not_a_plain_file(self):
+        real = self.idx + ".real"
+        os.rename(self.idx, real)
+        with tempfile.TemporaryDirectory() as td:
+            dst = os.path.join(td, "index")
+            os.symlink("/dev/zero", self.idx)
+            self.assertFalse(gi.git_filters._copy_index(self.idx, dst))
+            os.remove(self.idx)
+            os.mkfifo(self.idx)
+            self.assertFalse(gi.git_filters._copy_index(self.idx, dst))
+            t0 = time.monotonic()
+            with self.assertRaises(subprocess.TimeoutExpired):      # git itself waits: its timeout ends it
+                gi._git_run(self.td.name, ["diff", "HEAD"], 1)
+            self.assertLess(time.monotonic() - t0, 10)
+            with unittest.mock.patch.object(gi.git_filters, "INDEX_MAX", 8):
+                self.assertFalse(gi.git_filters._copy_index(real, dst))
+            self.assertTrue(gi.git_filters._copy_index(real, dst))
+            self.assertEqual(os.stat(dst).st_mtime_ns, os.stat(real).st_mtime_ns)
+        os.replace(real, self.idx)
+
+    def test_index_of_the_repo_git_uses(self):
+        inner = os.path.join(self.td.name, "in")
+        g = os.path.join(inner, ".git")
+        os.makedirs(g)                       # HEAD and an index but no objects: git goes up to the outer repo
+        shutil.copy(os.path.join(self.td.name, ".git", "HEAD"), g)
+        with open(os.path.join(g, "index"), "wb") as f:
+            f.write(b"x")
+        r = gi._git_run(inner, ["diff", "HEAD", "--name-status"], 10)
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+
+    def test_touched_binary_is_not_listed(self):
+        p = os.path.join(self.td.name, "b.png")
+        with open(p, "wb") as f:
+            f.write(b"\0\1\2")
+        for c in (["add", "b.png"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y"]):
+            subprocess.run(["git", "-C", self.td.name] + c, check=True, capture_output=True)
+        os.utime(p, (1, 1))
+        ino = os.stat(self.idx).st_ino
+        r = gi._git_run(self.td.name, ["diff", "HEAD", "--raw", "--numstat", "-z", "-M", "--"], 10)
+        self.assertEqual((r.returncode, r.stdout, os.stat(self.idx).st_ino), (0, "", ino))
+
+    def test_same_size_edit_as_new_as_the_index_is_seen(self):
+        # Git compares contents only for files as new as the index: the copy must keep the index time.
+        p = os.path.join(self.td.name, "a.txt")
+        t = os.stat(self.idx).st_mtime_ns
+        os.utime(p, ns=(t, t))
+        subprocess.run(["git", "-C", self.td.name, "update-index", "--refresh"], check=True, capture_output=True)
+        os.utime(self.idx, ns=(t, t))
+        with open(p, "r+", encoding="utf-8") as f:   # same inode, size and time; only the content differs
+            f.write("b")
+        os.utime(p, ns=(t, t))
+        r = gi._git_run(self.td.name, ["-c", "core.trustctime=false", "diff", "--name-only"], 10)
+        self.assertEqual((r.returncode, r.stdout), (0, "a.txt\n"))
 
 
 class StructErrorsNotCached(unittest.TestCase):

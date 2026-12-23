@@ -25,9 +25,9 @@ LAZY_ONLY = {"demo", "demo_data", "demo_git", "demo_rel", "demo_retro", "demo_to
 # The only places allowed to build a ["git", ...] argv.
 GIT_ARGV_OWNERS = {("chouette/gitinfo.py", "git_argv"), ("chouette/gitinfo.py", "_git_run"),
                    ("chouette/gitinfo.py", "_git_run_capped"), ("chouette/gitinfo.py", "_git_version"),
-                   ("chouette/gitinfo.py", "git_write_argv"),
+                   ("chouette/gitinfo.py", "git_write_argv"), ("chouette/gitinfo.py", "_ask_filters"),
                    # plugin ships hooks/ only, so the hook cannot import gitinfo; its opts are pinned equal to GIT_SAFE_OPTS in test_ev_hook
-                   ("hooks/ev_hook.py", "git_status"), ("hooks/plf_base.py", "_head")}
+                   ("hooks/ev_hook.py", "_git"),("hooks/plf_base.py", "_head")}
 # Work-popup files: the one place message bodies may be rendered (AGENTS.md rule 1 exception).
 WORK_POPUP_RE = re.compile(r"^35[a-z]?-worklog")
 BODY_KEYS = ("reply", "task", "prompt", "says", "arg")
