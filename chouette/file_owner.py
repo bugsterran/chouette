@@ -16,6 +16,7 @@ from chouette.gitinfo import _git_root, pi_abs_path, pi_child_edits, pi_edit_pat
 from chouette.steps import _edit_target
 from chouette.sessions import sessions_snapshot
 from chouette.git import wt_files
+from chouette.warn import warn_once
 
 # ⛔Metadata only: path, session id, agent type, time. Edit contents (old/new strings) are never kept.
 # ⚠Bash-made edits (sed -i, >, heredoc, python open(...,'w')) are invisible here: guessing targets from command
@@ -23,6 +24,7 @@ from chouette.git import wt_files
 FO_KEEP_S = 86400           # ownership kept 24 h
 FO_CONFLICT_S = 1800        # two live sessions editing the same uncommitted file within 30 min = conflict risk
 FO_TTL = 10                 # rescan transcripts at most every 10 s (state() polls every few seconds)
+FO_GIT_STALE_S = 60         # poll serves a dirty set this old at most: covers a slow git (10 s slot wait + 6 s) over several polls
 FO_FIRST_BYTES = 1_000_000  # first read of a transcript takes its last 1 MB only (then incremental); older edits are missed
 # ⚠pi embeds each `subagent` child transcript in one parent line (~0.5 MB each), so a 1 MB first read held at most two lines
 #   and lost every child edit before it after a restart (★live 4.9 MB transcript: 2 of 17 files owned at 1 MB, 17 of 17
@@ -38,11 +40,12 @@ FO_SEP = "\0"               # store key of a pi child unit = session file + FO_S
 _FO = {"at": 0.0, "off": {}, "per": {}, "who": {}}   # off: fp->(start,end) · per: fp->{abs path: ts} · who: fp->_who()
 _FO_LOCK = threading.Lock()      # guards _FO contents
 _FO_SCAN = threading.Lock()      # one scanner at a time; others read the previous index
-_FO_BG = Refresher()             # the first scan of a state() poll runs here; tests set `_FO_BG.spawn = memo.run_inline`
+_FO_BG = Refresher()             # a state() poll's scans ("scan") and git status ("git", root) run here; tests set `.spawn = memo.run_inline`
 _FO_N = {}                       # fp -> {abs path: [edit ts, ...]} pruned to FO_KEEP_S (read with per; reset together)
 FO_N_MAX = 500                   # timestamps kept per (transcript, path): a runaway loop must not grow memory unbounded
 _FO_GIT = {}                     # repo root -> (at, set of abs paths uncommitted)
 FO_GIT_MAX = 512
+_FO_GIT_LOCK = threading.Lock()  # guards _FO_GIT: background refreshes of several roots write and evict at once
 _FO_PIH = {}                     # pi session fp -> (sid, cwd, since) from its line-1 header (pruned with _FO)
 # index() memo: one /api/state poll calls index() 4x (conflicts + review._owned per item); rebuild only when a scan
 # committed (gen), the stores were swapped, or the advancing cut would drop an entry (nxt) — same output as a rebuild.
@@ -144,16 +147,28 @@ def _who(fp, sub, lines):
     return os.path.basename(sub_sess_dir(fp)), aid, agent, desc, cwd
 
 
+def _bg(key, what, fn):
+    """Run fn() off the request thread, one run per key; an error is warned about, never raised (Refresher contract)."""
+    def run():
+        try:
+            fn()
+        except Exception as e:
+            warn_once("fo-bg:" + what, "Background refresh {key} failed ({err}) — that value shows as unknown",
+                      vars={"key": what, "err": type(e).__name__}, soft=True)
+    _FO_BG.kick(key, run)
+
+
 def _scan(now=None):
     """Incremental pass over transcripts written in the last 24 h (per-file byte offsets)."""
     now = time.time() if now is None else now
     if now - _FO["at"] < FO_TTL:
         return
-    first = not _FO["at"]
-    if first and on_request_path():
+    if on_request_path():
         # ★2026-12-22: 220 active transcripts = 1.4-1.7 s inside the first /api/state; no conflict signal until the next poll instead.
-        _FO_BG.kick("first", lambda: _scan_run(now, True))
+        # ★2026-12-23: later scans = 48-61 ms of an 81-93 ms build, 28.9 s with +2.5 ms per file call ⇒ never on this thread.
+        _bg("scan", "file_owner scan", lambda: _scan_run(now, False))
         return
+    first = not _FO["at"]
     # ⚠Before the first scan there is no previous index: callers off the poll (edit gate, owners) wait, or «unknown» reads as «nobody».
     _scan_run(now, first)
 
@@ -324,18 +339,31 @@ def _fkey(p):
 
 
 def _dirty(root, now):
-    """Abs paths of tracked uncommitted files in a repo (wt_files, cached FO_TTL); None if git refused."""
-    hit = _FO_GIT.get(root)
+    """Abs paths of tracked uncommitted files in a repo (wt_files, cached FO_TTL); None if git refused.
+    On the request path git runs in the background: the last set up to FO_GIT_STALE_S old, else None (unknown)."""
+    with _FO_GIT_LOCK:
+        hit = _FO_GIT.get(root)
     if hit and now - hit[0] < FO_TTL:
         return hit[1]
+    if not on_request_path():
+        return _dirty_run(root, now)
+    _bg(("git", root), "file_owner git status", lambda: _dirty_run(root, now))
+    with _FO_GIT_LOCK:
+        hit = _FO_GIT.get(root)              # read after the kick: an inline spawn (tests) has just filled it
+    return hit[1] if hit and now - hit[0] <= FO_GIT_STALE_S else None
+
+
+def _dirty_run(root, now):
+    """Run git status for `root` and cache the set (None if git refused)."""
     code, out = wt_files(root)
     # ⚠wt_files lists untracked ("??") too; conflicts stay tracked-only to match git_rail._status_tracked
     val = {os.path.normpath(os.path.join(root, f["path"])) for f in out.get("files") or []
            if f.get("st") != "??"} if code == 200 else None
-    if len(_FO_GIT) >= FO_GIT_MAX:          # API routes add arbitrary roots — drop the oldest half
-        for k in list(_FO_GIT)[:FO_GIT_MAX // 2]:
-            _FO_GIT.pop(k, None)
-    _FO_GIT[root] = (now, val)
+    with _FO_GIT_LOCK:
+        if len(_FO_GIT) >= FO_GIT_MAX:      # API routes add arbitrary roots — drop the oldest half
+            for k in list(_FO_GIT)[:FO_GIT_MAX // 2]:
+                _FO_GIT.pop(k, None)
+        _FO_GIT[root] = (now, val)
     return val
 
 
@@ -347,12 +375,15 @@ def conflicts(rows, now=None):
     if len(live) < 2:
         return []
     grp, dk = {}, {}   # dk: repo root -> normcased dirty set (Windows only), built once per repo
+    ds = {}            # repo root -> dirty set, one per call: a background refresh landing mid-loop would report half a repo's files
     for p, own in index(now).items():
         hs = _hot(own, live, now)
         if len(hs) < 2:
             continue
         t = _edit_target(p)
-        d = _dirty(t["cwd"], now) if t else None
+        if t and t["cwd"] not in ds:
+            ds[t["cwd"]] = _dirty(t["cwd"], now)
+        d = ds[t["cwd"]] if t else None
         if d and p not in d and os.name == "nt":
             if t["cwd"] not in dk:
                 dk[t["cwd"]] = {_fkey(x) for x in d}

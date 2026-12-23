@@ -148,6 +148,167 @@ def live(*sids, state="run", subs=()):
              "sub": [{"aid": a, "lab": "x", "tid": "t"} for a in subs]} for s in sids]
 
 
+class PollNeverBlocks(Base):
+    """Inside a state() build (`memo.request_path`) neither the transcript scan nor git runs on the caller's thread."""
+
+    def setUp(self):
+        super().setUp()
+        self.jobs, self.threads, self.warned = [], [], []
+        bg = (fo._FO_BG.spawn, fo._FO_BG._on, fo.warn_once)
+        fo._FO_BG.spawn, fo._FO_BG._on = self.spawn_thread, set()
+        fo.warn_once = lambda *a, **k: self.warned.append((a, k))
+
+        def back():
+            self.join()
+            fo._FO_BG.spawn, fo._FO_BG._on, fo.warn_once = bg
+        self.addCleanup(back)
+        self.main("s1", [edit_line(self.now - 60, "Edit", self.p("a.py"))])
+        self.main("s2", [edit_line(self.now - 50, "Edit", self.p("a.py"))])
+
+    def spawn_thread(self, fn):
+        t = threading.Thread(target=fn, daemon=True)
+        self.jobs.append(t)
+        t.start()
+
+    def join(self):
+        for t in self.jobs:
+            t.join(10)
+
+    def record(self, name):
+        """Wrap a module function so every call notes its thread id."""
+        real = getattr(fo, name)
+
+        def wrapped(*a, **k):
+            self.threads.append(threading.get_ident())
+            return real(*a, **k)
+        setattr(fo, name, wrapped)
+        self.addCleanup(setattr, fo, name, real)
+
+    def test_poll_never_scans_inline_after_first(self):
+        """R1: with a previous index older than FO_TTL a poll serves it and scans on another thread."""
+        fo.index(self.now)
+        self.main("s1", [edit_line(self.now - 5, "Edit", self.p("b.js"))])
+        fo._FO["at"] = self.now - 11
+        self.record("_tail_incr")
+        start = []
+        fo._FO_BG.spawn = start.append           # held until the poll has returned
+        with memo.request_path():
+            before = set(fo.index(self.now))
+            self.assertNotIn(threading.get_ident(), self.threads)
+            self.assertEqual(before, {self.p("a.py")})   # the previous index
+            self.spawn_thread(start[0])
+            self.join()
+            self.assertEqual(set(fo.index(self.now)), {self.p("a.py"), self.p("b.js")})
+        self.assertTrue(self.threads)
+        self.assertNotIn(threading.get_ident(), self.threads)
+
+    def test_poll_scans_never_overlap(self):
+        """R1: first and later scans share one key, so one background run at a time."""
+        runs = []
+        fo._FO_BG.spawn = runs.append
+        with memo.request_path():
+            fo.index(self.now)                   # first scan pending
+            fo._FO["at"] = self.now - 11         # a later scan is due while it still runs
+            fo.index(self.now)
+            self.assertEqual(len(runs), 1)
+            runs[0]()
+            fo._FO["at"] = self.now - 11
+            fo.index(self.now)
+        self.assertEqual(len(runs), 2)
+
+    def test_poll_dirty_runs_no_git_on_request_thread(self):
+        """R2: a poll with no cached set reads unknown, git runs on another thread, the next poll sees the set."""
+        fo.index(self.now)
+        self.record("wt_files")
+        with memo.request_path():
+            fo.conflicts(live("s1", "s2"), self.now)
+            self.join()
+            got = fo.conflicts(live("s1", "s2"), self.now)
+        self.assertEqual([g["files"] for g in got], [[self.p("a.py")]])
+        self.assertEqual(len(self.threads), 1)
+        self.assertNotIn(threading.get_ident(), self.threads)
+
+    def test_poll_dirty_one_kick_per_root(self):
+        """R2: while a root's refresh runs it is not started again; another root gets its own."""
+        runs = []
+        fo._FO_BG.spawn = runs.append
+        with memo.request_path():
+            for root in ("/r1", "/r1", "/r2", "/r1"):
+                self.assertIsNone(fo._dirty(root, self.now))
+            self.assertEqual(len(runs), 2)
+            for run in runs[:]:
+                run()
+            fo._dirty("/r1", self.now + fo.FO_TTL)
+        self.assertEqual(len(runs), 3)
+
+    def test_poll_dirty_reads_cache_after_inline_kick(self):
+        """R2: the cache is read again after the kick, so an inline spawn is served at once."""
+        fo._FO_BG.spawn = memo.run_inline
+        with memo.request_path():
+            self.assertEqual(fo._dirty(self.repo, self.now), {self.p("a.py"), self.p("b.js")})
+
+    def test_poll_dirty_age_cap_is_unknown(self):
+        """R3: a set up to FO_GIT_STALE_S old is served; an older or absent one is None, never an empty set."""
+        fo._FO_BG.spawn = lambda fn: None        # the refresh never finishes
+        val = {self.p("a.py")}
+        fo._FO_GIT[self.repo] = (self.now, val)
+        with memo.request_path():
+            self.assertEqual(fo._dirty(self.repo, self.now + fo.FO_TTL), val)
+            self.assertEqual(fo._dirty(self.repo, self.now + fo.FO_GIT_STALE_S), val)
+            self.assertIsNone(fo._dirty(self.repo, self.now + fo.FO_GIT_STALE_S + 1))
+            self.assertIsNone(fo._dirty("/other", self.now))
+
+    def test_poll_dirty_failed_git_stores_none(self):
+        """R3: a refused git replaces the old set with None."""
+        fo._FO_BG.spawn = memo.run_inline
+        fo.wt_files = lambda cwd: (504, {"ok": False, "err": "timeout"})
+        fo._FO_GIT[self.repo] = (self.now - 20, {self.p("a.py")})
+        with memo.request_path():
+            self.assertIsNone(fo._dirty(self.repo, self.now))
+        self.assertEqual(fo._FO_GIT[self.repo], (self.now, None))
+
+    def test_one_dirty_set_per_repo_and_call(self):
+        """R2: a refresh landing between two files of one repo does not report only the later file."""
+        t = self.now - 40
+        for sid in ("s1", "s2"):
+            self.main(sid, [edit_line(t, "Edit", self.p("b.js"))])
+        fo.index(self.now)
+        seq = [None, {self.p("a.py"), self.p("b.js")}]
+        real, fo._dirty = fo._dirty, lambda root, now: seq.pop(0)
+        self.addCleanup(setattr, fo, "_dirty", real)
+        self.assertEqual(fo.conflicts(live("s1", "s2"), self.now), [])
+        self.assertEqual([sorted(g["files"]) for g in fo.conflicts(live("s1", "s2"), self.now)],
+                         [[self.p("a.py"), self.p("b.js")]])
+
+    def test_background_error_is_caught_and_retried(self):
+        """R1/R2: a raising refresh warns, frees its key and leaves the value unknown."""
+        fo._FO_BG.spawn = memo.run_inline
+
+        def boom(*a, **k):
+            raise ValueError("x")
+        fo.wt_files = boom
+        real, fo._tail_incr = fo._tail_incr, boom
+        self.addCleanup(setattr, fo, "_tail_incr", real)
+        with memo.request_path():
+            self.assertIsNone(fo._dirty(self.repo, self.now))
+            self.assertEqual(fo.index(self.now), {})
+        self.assertEqual(len(self.warned), 2)
+        self.assertEqual(fo._FO_BG._on, set())
+
+    def test_off_path_scan_and_git_stay_synchronous(self):
+        """R4: off the request path a due scan and git run on the caller's thread and nothing is kicked."""
+        fo.index(self.now)
+        self.main("s1", [edit_line(self.now - 5, "Edit", self.p("b.js"))])
+        fo._FO["at"] = self.now - 11
+        fo._FO_GIT[self.repo] = (self.now - 11, set())
+        self.record("_tail_incr")
+        self.record("wt_files")
+        self.assertEqual(set(fo.index(self.now)), {self.p("a.py"), self.p("b.js")})
+        self.assertEqual(fo._dirty(self.repo, self.now), {self.p("a.py"), self.p("b.js")})
+        self.assertEqual(set(self.threads), {threading.get_ident()})
+        self.assertEqual(self.jobs, [])
+
+
 class WindowsEdits(unittest.TestCase):
     """Windows `file_path`s are absolute too: they used to be dropped by a `startswith("/")` test (ntpath simulated)."""
 
@@ -419,6 +580,32 @@ class CacheBounds(unittest.TestCase):
                 fo._dirty("/nope/r%d" % i, 1000.0)
                 self.assertLessEqual(len(fo._FO_GIT), fo.FO_GIT_MAX)
             self.assertIn("/nope/r%d" % (fo.FO_GIT_MAX * 3 - 1), fo._FO_GIT)
+        finally:
+            fo.wt_files = saved_wt
+            fo._FO_GIT.clear()
+            fo._FO_GIT.update(saved_git)
+
+    def test_fo_git_bounded_with_concurrent_writers(self):
+        """R4: background refreshes of many roots store and evict at once without an error or passing the cap."""
+        saved_git, saved_wt = dict(fo._FO_GIT), fo.wt_files
+        fo._FO_GIT.clear()
+        fo.wt_files = lambda root: (200, {"files": []})
+        errs = []
+
+        def work(n):
+            try:
+                for i in range(fo.FO_GIT_MAX):
+                    fo._dirty_run("/nope/%d-%d" % (n, i), 1000.0)
+            except Exception as e:
+                errs.append(e)
+        try:
+            ts = [threading.Thread(target=work, args=(n,)) for n in range(6)]
+            for t in ts:
+                t.start()
+            for t in ts:
+                t.join(30)
+            self.assertEqual(errs, [])
+            self.assertLessEqual(len(fo._FO_GIT), fo.FO_GIT_MAX)
         finally:
             fo.wt_files = saved_wt
             fo._FO_GIT.clear()
