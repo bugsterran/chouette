@@ -576,6 +576,7 @@ class ServiceBuilders(CliBase):
         self.assertEqual(d["Label"], "io.chouette.viewer")
         self.assertEqual(d["ProgramArguments"], ["/usr/bin/python3", os.path.join("/c", "chat_server.py"), "--no-open"])
         self.assertTrue(d["RunAtLoad"] and d["KeepAlive"])
+        self.assertEqual(d["ProcessType"], "Interactive")   # unset = launchd throttles the viewer when the machine is busy
         self.assertEqual(d["StandardErrorPath"], os.path.join("/d", "viewer.err"))
         self.assertEqual(d["WorkingDirectory"], "/c")
         self.assertIn("--port", plistlib.loads(self.cli.build_plist("x", 9000, "/d").encode())["ProgramArguments"])

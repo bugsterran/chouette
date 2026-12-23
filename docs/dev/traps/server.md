@@ -145,7 +145,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**File-conflict check still read files and ran git inside /api/state** (2026-12-23, `chouette/file_owner.py` `_scan`/`_dirty`): only the first scan was deferred; every later one (each `FO_TTL` 10 s) did ~3,590 stats + 320 directory reads on the request thread, 48-61 ms of an 81-93 ms build. With +2.5 ms per file call a build took 28.9 s and scanned twice (the TTL expired mid-build). `_dirty` ran `git.wt_files` inline (up to 10 s slot wait + 6 s); a 3 s git stub made the attention piece 3.01 s.
   ⇒ On the request path both go to `_FO_BG` (key `scan` · one key per repo root) and the poll serves the previous index / dirty set; a set older than `FO_GIT_STALE_S` 60 s or absent is None (unknown). Off the path (edit gate, owners) both stay synchronous. Tests `tests/test_file_owner.py` `PollNeverBlocks`.
   ⚠`tests/test_state_no_spawn.py` stubs `attention`, so it cannot see a wait added below it.
-  ⚠These two waits cover at most 76 of the 271 s logged; the main /api/state stall is still unexplained — do not close it on this fix.
+  ⚠These two waits cover at most 76 of the 271 s logged; the likely rest is the launchd class (next entry).
+- ★**launchd throttled the viewer on a busy machine** (2026-12-23, `chouette_cli.py` `build_plist`): no `ProcessType` = «light resource limits, throttling its CPU usage and I/O bandwidth» (`man launchd.plist`), priority 20 against 31 for sessions. Identical samplers side by side, 100 s, load 8-23, unset vs `Interactive`: worst fork+exec 293 vs 9 ms · worst 200 stats 87 vs 5 ms · 50 ms sleep wakes 59 vs 3.5 ms late (median). Fits a slow `/api/state` whose slow piece differs every time at under 1 s of viewer CPU.
+  ⇒ `ProcessType` = `Interactive` in the plist. An already installed plist is not rewritten: add the key by hand, then `launchctl bootout` + `bootstrap` (`kickstart` keeps the old class).
+  After: live `/api/state` p90 95 ms, worst 153 ms over 40 requests at load up to 36 (stalls of 7-18 s were logged at load 21-60).
+  ⚠Not measured above load 36 (the worst stalls were at 73-79): watch `grep '/api/state took' viewer.err`.
 
 ## Harness waited behind the tool-use scan twice per request (`chouette/toolidx.py` `_req_lock` · `_TI_TLS`)
 - Cause: `harness` calls `tool_uses` then `mcp_status`; with no cached MCP result each took `_req_lock`, which waits `TI_SESS_WAIT` (0.5 s) behind a running scan, so one request could block 1.0 s.

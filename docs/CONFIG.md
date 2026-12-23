@@ -164,6 +164,7 @@ Viewer:
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
+  <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string><DATA_DIR>/viewer.log</string>
   <key>StandardErrorPath</key><string><DATA_DIR>/viewer.err</string>
   <key>WorkingDirectory</key><string><DATA_DIR></string>

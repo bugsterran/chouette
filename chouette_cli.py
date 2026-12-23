@@ -474,6 +474,8 @@ def build_plist(label, port, data, code=CODE_DIR, python="/usr/bin/python3"):
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 10,
+        # ⚠Without it launchd throttles CPU and I/O: ★2026-12-23 load 8-23, worst fork+exec 293 ms vs 9, 200 stats 87 ms vs 5.
+        "ProcessType": "Interactive",
         "StandardOutPath": os.path.join(data, "viewer.log"),
         "StandardErrorPath": os.path.join(data, "viewer.err"),
         "WorkingDirectory": code,
