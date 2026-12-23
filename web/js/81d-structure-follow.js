@@ -54,7 +54,7 @@ function strSrcBtns(q){
   if(q.fold && q.fold.file === q.file && q.fold.ranges.length && !(md1 && strTreeMdv === 'prev') && !(tp1 && strTplv === 'prev'))
     h += bt('fold:1', T('Collapse all')) + bt('fold:0', T('Expand all'));
   if(md1) h += strMdBtns();
-  else if(tp1) h += strTplBtns();
+  else if(tp1) h += strTplBtns() + strTplCssBtn(q);
   return h + srcEdBtn(q);
 }
 function strSrcBtnClick(ev){
@@ -64,6 +64,7 @@ function strSrcBtnClick(ev){
   if(a === 'nav:-1' || a === 'nav:1'){ strSrcMove(a === 'nav:1' ? 1 : -1); return; }
   if(a.indexOf('edit:') === 0){ srcEdAct(q, a.slice(5)); return; }
   if(a === 'fold:1' || a === 'fold:0'){ strFoldAll(el, a === 'fold:1'); return; }
+  if(a === 'tpl:css'){ strTplCssToggle(q); return; }   // ⚠before the generic tpl: branch, which would switch to Source
   if(a.indexOf('md:') === 0){ strTreeMdv = a.slice(3); strPopPaint(); }
   if(a.indexOf('tpl:') === 0){        // «Preview» always renders afresh: the file or its includes may have changed
     strTplv = a.slice(4) === 'prev' ? 'prev' : 'src';

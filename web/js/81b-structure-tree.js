@@ -199,6 +199,7 @@ function strTreePaint(t, s, b, body){
   }
   strTreePaintList(body);
   strTreePaintCode(body);
+  strTplCssSync(body, q);          // 81j1: before the toolbar, which shows whether the panel is open
   b.innerHTML = strSrcBtns(q);     // again: folds are known only after the code paint
 }
 // Branch badge in the popup header (#spbr, after the title) — same data and markup as the toolbar #strbr.

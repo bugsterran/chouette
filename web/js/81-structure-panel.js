@@ -299,6 +299,7 @@ function strPopShow(name){
     w.addEventListener('keydown', ev => {   // Esc closes this window only; unsaved source edits (81k) ask first
       act();
       if(ev.key !== 'Escape') return;
+      if(strTplCssEsc(w._sp)){ ev.preventDefault(); ev.stopPropagation(); return; }   // 81j1: the stylesheet panel closes first
       if(srcEdEsc(w._sp)){ ev.preventDefault(); ev.stopPropagation(); return; }
       w.close();
     }, true);

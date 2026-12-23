@@ -1,4 +1,4 @@
-// Korean for the template preview in the «Source» popup (81j-structure-tplprev.js, chouette/structure_preview.py replies).
+// Korean for the template preview in the «Source» popup (81j-structure-tplprev.js, 81j1-structure-tplcss.js, chouette/structure_preview.py replies).
 Object.assign(I18N.ko, {
   'Rendering the preview…': '미리보기를 그리는 중…', 'Preview is not available here': '여기서는 미리보기를 쓸 수 없습니다',
   'Template preview': '템플릿 미리보기', 'Mock data (JSON)': '목 데이터 (JSON)', 'Reset to generated': '자동 생성값으로 되돌리기',
@@ -7,4 +7,16 @@ Object.assign(I18N.ko, {
   'Mock data must be a JSON object': '목 데이터는 JSON 객체여야 합니다', 'Could not save — {err}': '저장하지 못했습니다 — {err}',
   'This file has no preview.': '이 파일은 미리보기가 없습니다.', 'This file cannot be previewed.': '이 파일은 미리볼 수 없습니다.',
   'Could not save the mock data.': '목 데이터를 저장하지 못했습니다.',
+  'Stylesheets': '스타일시트', 'CSS files added to every preview of this project': '이 프로젝트의 모든 미리보기에 넣는 CSS 파일',
+  'Added before the page’s own CSS, in this order, in every preview of this project': '이 프로젝트의 모든 미리보기에, 페이지 자체 CSS 보다 먼저 이 순서대로 넣습니다',
+  'Chosen': '고른 파일', 'Nothing chosen yet': '아직 고른 파일이 없습니다', 'Find a CSS file': 'CSS 파일 찾기',
+  'No CSS files in this project': '이 프로젝트에 CSS 파일이 없습니다',
+  'At most {n} stylesheets — remove one to add another': '스타일시트는 {n}개까지입니다 — 하나를 빼면 더 고를 수 있습니다',
+  'First {n} of {m} — type to narrow the list': '{m}개 중 앞 {n}개 — 검색어로 좁히세요',
+  'Applied': '적용됨', 'The page links it itself': '페이지가 직접 불러옴', 'Not found': '못 찾음', 'Over the limit, not fully applied': '한도 초과, 일부만 적용되거나 빠짐',
+  'Applied, some images left out': '적용됨, 일부 이미지 빠짐',
+  'Cannot be used': '쓸 수 없음', 'Not saved yet': '아직 저장 안 됨', 'Saving…': '저장 중…',
+  '{n} stylesheets not found': '스타일시트 {n}개를 못 찾음', '{n} stylesheets not fully applied': '스타일시트 {n}개가 다 적용되지 않음',
+  'This stylesheet cannot be used: {file}': '이 스타일시트는 쓸 수 없습니다: {file}',
+  'Could not save the stylesheets.': '스타일시트를 저장하지 못했습니다.',
 });

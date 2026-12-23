@@ -1,12 +1,13 @@
 """Template preview for the Structure «Source» popup: `GET /api/structure/preview?path=&file=` and
-`POST /api/structure/preview {path, file, mock}` (viewer Origin).
+`POST /api/structure/preview {path, file, mock}` or `{path, file, css: [rel, ...]}` (viewer Origin).
 
 The file's plug-in (`structure_plug` `preview` key) renders the template with mock data; `tpl_html.page` wraps it
 for a sandboxed srcdoc frame. Reads go through the same guards as `structure_tree.structure_file` (listing,
-realpath under the root, ~/.claude, *.jsonl, secret names, binary, size). The only write is the mock JSON a person
-typed, under DATA_DIR/tplmock. Repo stylesheets and images are inlined (`inline_assets`: <style> + data: URIs) through
+realpath under the root, ~/.claude, *.jsonl, secret names, binary, size). The only writes are the mock JSON a person
+typed and the project's stylesheet picks (one ordered list per root), under DATA_DIR/tplmock. Repo stylesheets and images are inlined (`inline_assets`: <style> + data: URIs) through
 the same guards; nothing outside the repo is fetched and JS is never inlined.
-Owns `STORE_DIR`, `MOCK_MAX`, `MOCK_DEPTH`, `READS_MAX`, `ASSET_MAX`, `INLINE_BUDGET`, `INLINE_FILES_MAX`, `IMG_TYPES`.
+Owns `STORE_DIR`, `MOCK_MAX`, `MOCK_DEPTH`, `READS_MAX`, `ASSET_MAX`, `INLINE_BUDGET`, `INLINE_FILES_MAX`, `IMG_TYPES`,
+`PICKS_MAX`, `PICK_IMGS_MAX`.
 """
 import base64
 import hashlib
@@ -32,12 +33,20 @@ _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 ASSET_MAX = 256 * 1024         # bytes per inlined image
 INLINE_BUDGET = 4 * 1024 * 1024    # chars of inlined CSS + data: URIs per page
 INLINE_FILES_MAX = 32          # stylesheets + images inlined per page
+PICKS_MAX = 12                 # stylesheets a person can pick per project
+PICK_LEN = 1024                # chars per picked path
+PICK_IMGS_MAX = 256            # images read for the picks (page images share INLINE_FILES_MAX with its stylesheets)
+_MANY, _OVER = "too many includes", "over the inline cap"
 IMG_TYPES = {".png": "image/png", ".gif": "image/gif", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
              ".webp": "image/webp", ".avif": "image/avif", ".bmp": "image/bmp", ".ico": "image/x-icon",
              ".svg": "image/svg+xml"}
 _ASSET_TAG = re.compile(r"<(link|img|style)(?=[\s/>])", re.I)
 _STYLE_END = re.compile(r"</style\s*>", re.I)
 _STYLE_CLOSE = re.compile(r"</style", re.I)
+# Text tpl_html.inert() drops: comments, "<!…>"/"<?…>" and script text, each up to the end when never closed.
+_DEAD = re.compile(r"<(?:!(?=--).*?(?:-->|\Z)|[!?][^>]*(?:>|\Z)|script(?=[\s/>]).*?(?:</script(?=[\s/>])|\Z))", re.I | re.S)
+_CDO = re.compile(r"\A\s*<!--")
+_LT_TAG = re.compile(r"<(?=[A-Za-z/!?])")
 _IMPORT = re.compile(r"""@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?[^;]*;""", re.I)
 _URL = re.compile(r"""url\(\s*(["']?)([^"')]+?)\1\s*\)""", re.I)
 _CTX_LEAD = re.compile(r"^\$\{\s*pageContext\.request\.contextPath\s*\}")
@@ -98,7 +107,7 @@ class _Ctx:
 
     def __init__(self, root, keep, rel):
         self.root, self.keep, self.rel = root, keep, rel
-        self._cache, self._webroots = {}, None
+        self._cache, self._webroots, self.trunc = {}, None, set()     # trunc: rels read only up to FILE_MAX_BYTES
 
     def _webroot(self, from_rel):
         """Nearest ancestor of from_rel holding a listed WEB-INF/ (JSP context root), else the repo root ("")."""
@@ -137,13 +146,17 @@ class _Ctx:
     def read(self, target, from_rel=None):
         """(rel, text) or (None, reason) through `resolve` and `_read`; ≤ READS_MAX distinct files."""
         rel, why = self.resolve(target, from_rel)
-        if rel is None:
-            return None, why
+        return (None, why) if rel is None else self.read_rel(rel)
+
+    def read_rel(self, rel):
+        """`read` of a repo rel as is (no "/", "?" or "#" meaning)."""
         if rel in self._cache:
             return self._cache[rel]
         if len(self._cache) >= READS_MAX:
-            return None, "too many includes"
-        text, _tr, why = _read(self.root, self.keep, rel)
+            return None, _MANY
+        text, tr, why = _read(self.root, self.keep, rel)
+        if tr:
+            self.trunc.add(rel)
         out = (None, why) if text is None else (rel, text)
         self._cache[rel] = out
         return out
@@ -220,6 +233,43 @@ def store_save(root, rel, mock):
     return True
 
 
+def _pick_rel(p):
+    """Normalised rel of a pickable stylesheet path, or "" (type, length, UTF-8, `_rel_ok`, .css)."""
+    if not isinstance(p, str) or len(p) > PICK_LEN:
+        return ""
+    try:
+        p.encode("utf-8")
+    except UnicodeEncodeError:
+        return ""
+    rel = ST._rel_ok(p)
+    return rel if rel.lower().endswith(".css") else ""
+
+
+def picks_load(root):
+    """Saved stylesheet rels of the project in order (record rel "", which no real file can have)."""
+    v = (store_load(root, "") or {}).get("css")
+    rels = [_pick_rel(p) for p in v] if isinstance(v, list) else []
+    return list(dict.fromkeys(p for p in rels if p))[:PICKS_MAX]
+
+
+def picks_save(root, keep, css):
+    """Validate and store the picks ([] removes the record); None, or the error body with nothing written."""
+    old, rels = picks_load(root), []
+    for p in css:
+        rel = _pick_rel(p)
+        why = _read(root, keep, rel)[2] if rel else "no"
+        if why and not (why == "not found" and rel in old):     # ⚠a list with a deleted file must stay editable
+            return {"ok": False, "msg": "This stylesheet cannot be used: {file}",
+                    "vars": {"file": p.encode("utf-8", "replace").decode("utf-8")}}
+        if rel not in rels:
+            rels.append(rel)
+    try:
+        ok = store_save(root, "", {"css": rels} if rels else None)
+    except OSError:
+        ok = False
+    return None if ok else {"ok": False, "msg": "Could not save the stylesheets."}
+
+
 def _fill(saved, auto):
     """Saved mock with keys the template now needs added from the generated one (saved values win)."""
     if not (isinstance(saved, dict) and isinstance(auto, dict)):
@@ -255,10 +305,15 @@ def _notes(r):
 
 class _Inline:
     """Stylesheets and images of one preview inlined from the repo only (≤ INLINE_FILES_MAX files, INLINE_BUDGET
-    chars). ⚠Never JS, never a URL with a scheme or `//`: those keep tpl_html's data-tpl- rename and the CSP."""
+    chars). ⚠Never JS, never a URL with a scheme or `//`: those keep tpl_html's data-tpl- rename and the CSP.
+    `seen` collects every inlined stylesheet rel. `once` = the picks: a rel already in `seen` is skipped, and images
+    get their own allowance (PICK_IMGS_MAX files, INLINE_BUDGET chars) so they never push out a stylesheet."""
 
-    def __init__(self, ctx, cpath=""):
-        self.ctx, self.used, self.files, self.uri, self.n = ctx, 0, 0, {}, {"css": {}, "img": {}}
+    def __init__(self, ctx, cpath="", seen=None, once=False):
+        self.seen, self.once = set() if seen is None else seen, once
+        self.ctx, self.uri, self.n = ctx, {}, {"css": {}, "img": {}}
+        self.used, self.files, self.lost = {"css": 0, "img": 0}, {"css": 0, "img": 0}, {"css": 0, "img": 0}
+        self.left = set()                               # picks: images read but left out by a cap
         self.cpath = cpath.rstrip("/") if isinstance(cpath, str) and cpath.startswith("/") else ""
 
     def count(self, kind, what):
@@ -274,11 +329,13 @@ class _Inline:
 
     def _room(self, kind, size, new=True):
         """Charge `size` chars (and one file when `new`); False + note once over a cap."""
-        if (new and self.files >= INLINE_FILES_MAX) or self.used + size > INLINE_BUDGET:
-            self.count(kind, "over the inline cap")
+        k = kind if self.once else "css"                # the page has one shared allowance
+        if (new and self.files[k] >= INLINE_FILES_MAX) or self.used[k] + size > INLINE_BUDGET:
+            self.count(kind, _OVER)
+            self.lost[kind] += 1
             return False
-        self.files += new
-        self.used += size
+        self.files[k] += new
+        self.used[k] += size
         return True
 
     def _local(self, kind, target):
@@ -297,18 +354,24 @@ class _Inline:
         t = self._local("css", target)
         if t is None:
             return None
-        rel, text = self.ctx.read(t, from_rel)
+        rel, text = self.ctx.resolve(t, from_rel)
+        if rel is not None:
+            if self.once and rel in self.seen:
+                return None
+            rel, text = self.ctx.read_rel(rel)
         if rel is None:
             self.count("css", text)
+            self.lost["css"] += text == _MANY
             return None
         if not self._room("css", len(text)):
             return None
+        self.seen.add(rel)
         self.count("css", "inlined")
         return self.sheet(text, rel, depth)
 
     def sheet(self, text, rel, depth):
         """CSS with `</style` removed, @import followed one level deep, url() images as data: URIs."""
-        text = _STYLE_CLOSE.sub("", text)
+        text = _STYLE_CLOSE.sub("", _CDO.sub("", text) if self.once else text)
 
         def imp(m):
             return (self.css(m.group(2), rel, depth + 1) or "") if depth < 1 else ""
@@ -324,19 +387,29 @@ class _Inline:
         rel, why = self.ctx.resolve(t, from_rel)
         if rel is not None and rel in self.uri:          # ⚠every emitted copy is charged, not only the first read
             u = self.uri[rel]
+            self.lost["img"] += rel in self.left
             return u if u and self._room("img", len(u), new=False) else None
         mime = IMG_TYPES.get(posixpath.splitext(rel or "")[1].lower())
+        if self.once and mime and rel in self.ctx.keep and self.files["img"] >= PICK_IMGS_MAX:
+            self.lost["img"] += 1                       # ⚠before the read: a sheet can name thousands of images
+            return None
         data, why = (_bytes(self.ctx.root, self.ctx.keep, rel, ASSET_MAX + 1) if mime else (None, "not an image")) \
             if rel is not None else (None, why)
+        self.files["img"] += self.once and data is not None
         if data is not None and len(data) > ASSET_MAX:
             data, why = None, "too large"
+            self.lost["img"] += 1
+            self.left.add(rel)
         if data is None:
             self.uri[rel or t] = None
             self.count("img", why)
             return None
         uri = "data:%s;base64,%s" % (mime, base64.b64encode(data).decode("ascii"))
         self.uri[rel] = uri                             # read once per rel; each emitted copy is charged below
-        if not self._room("img", len(uri)):
+        if not self._room("img", len(uri), new=not self.once):
+            if self.once:
+                self.uri[rel] = None                    # ⚠not kept: up to PICK_IMGS_MAX * ASSET_MAX of unused text
+                self.left.add(rel)
             return None
         self.count("img", "inlined")
         return uri
@@ -358,9 +431,11 @@ def _cpath(data):
     return v if isinstance(v, str) else ""
 
 
-def inline_assets(body, ctx, cpath=""):
-    """(body with repo stylesheets as <style> and repo images as data: URIs, notes label). Runs before tpl_html.page."""
+def inline_assets(body, ctx, cpath="", seen=None):
+    """(body with repo stylesheets as <style> and repo images as data: URIs, notes label). Runs before tpl_html.page.
+    `seen` (set) gets the rel of every stylesheet inlined where the page still shows it."""
     a, out, i = _Inline(ctx, cpath), [], 0
+    dead, k = [m.span() for m in _DEAD.finditer(body)] if seen is not None else [], 0
     while True:
         m = _ASSET_TAG.search(body, i)
         if not m:
@@ -370,10 +445,16 @@ def inline_assets(body, ctx, cpath=""):
             break
         out.append(body[i:m.start()])
         name, d = m.group(1).lower(), dict(attrs)
-        i = end
+        i, last = end, m.start() + 1
         if name == "style":
             e = _STYLE_END.search(body, end)
-            i = e.start() if e else len(body)
+            i = last = e.start() if e else len(body)
+        if seen is not None:
+            while k < len(dead) and dead[k][1] <= m.start():
+                k += 1
+            # ⚠a sheet inlined into text inert() drops is not on the page: its pick must still go in
+            a.seen = set() if k < len(dead) and dead[k][0] < last else seen
+        if name == "style":
             out.append(body[m.start():end] + a.sheet(body[end:i], ctx.rel, 0))
             continue
         if name == "link" and "stylesheet" in (d.get("rel") or "").lower().split() and d.get("href"):
@@ -391,8 +472,34 @@ def inline_assets(body, ctx, cpath=""):
     return "".join(out), a.label()
 
 
-def preview(path, file, mock=_KEEP):
-    """(code, body) of the preview; `mock` dict = save then render, None = delete the saved one, _KEEP = GET."""
+def picked_css(root, keep, rel, picks, seen, cpath=""):
+    """(<style> blocks of the picks in order, [{p, st}]): `in` · `page` · `gone` · `no` ·
+    `cap` (CSS text left out) · `cut` (first 512 KB only) · `img` (all CSS in, images left out). A pick the page inlined itself (`seen`) is left to the page.
+    ⚠Own _Ctx and _Inline: picks and page never use up each other's read, file or size caps."""
+    ctx, out, sts = _Ctx(root, keep, rel), [], []
+    a = _Inline(ctx, cpath, seen | set(picks), once=True)
+    for p in picks:
+        if p in seen:
+            sts.append({"p": p, "st": "page"})
+            continue
+        css0, img0, cuts = a.lost["css"], a.lost["img"], len(ctx.trunc)
+        r, text = ctx.read_rel(p)
+        if r is None:
+            st = {"not found": "gone", _MANY: "cap"}.get(text, "no")
+        elif not a._room("css", len(text)):
+            st = "cap"
+        else:
+            # ⚠inert() reads "<x" and "<!--" inside CSS as markup and could drop the page after it: CSS-escape the "<"
+            out.append("<style>" + _LT_TAG.sub(r"\\3c ", a.sheet(text, p, 0)) + "</style>")
+            st = "cap" if a.lost["css"] > css0 else "cut" if len(ctx.trunc) > cuts \
+                else "img" if a.lost["img"] > img0 else "in"
+        sts.append({"p": p, "st": st})
+    return "".join(out), sts
+
+
+def preview(path, file, mock=_KEEP, css=_KEEP):
+    """(code, body) of the preview; `mock` dict = save then render, None = delete the saved one, _KEEP = GET.
+    `css` list = save the project's stylesheet picks first."""
     root, keep, err = _root_keep(path)
     if err:
         return 200, err
@@ -407,6 +514,10 @@ def preview(path, file, mock=_KEEP):
         return 200, {"ok": False, "locked": why == "locked", "msg": "This file cannot be previewed."}
     if mock is not _KEEP and not store_save(root, rel, mock):
         return 200, {"ok": False, "msg": "Could not save the mock data."}
+    if css is not _KEEP:
+        err = picks_save(root, keep, css)
+        if err:
+            return 200, err
     ctx = _Ctx(root, keep, rel)
     auto = spec["mock"](src, ctx)
     auto = auto if isinstance(auto, dict) else {}
@@ -418,22 +529,28 @@ def preview(path, file, mock=_KEEP):
     if trunc:
         notes.insert(0, {"k": "cut", "label": "First 512 KB only", "line": 0})
     inc = [x for x in (r.get("inc") or []) if isinstance(x, str)][:READS_MAX]
-    body, assets = inline_assets(str(r.get("body") or ""), ctx, _cpath(data))
+    seen, cpath = set(), _cpath(data)
+    body, assets = inline_assets(str(r.get("body") or ""), ctx, cpath, seen)
+    picked, sts = picked_css(root, keep, rel, picks_load(root), seen, cpath)
     dropped = {}
-    page = tpl_html.page(body, dropped)            # ⚠inert() still runs on the inlined body
+    page = tpl_html.page(picked + body, dropped)            # ⚠inert() still runs on the inlined body
     if assets:
         notes.append({"k": "assets", "label": assets, "line": 0})
     if dropped:
         notes.append({"k": "dropped", "label": tpl_html.dropped_label(dropped), "line": 0})
     return 200, {"ok": True, "path": root, "file": rel, "label": str(spec.get("label") or ""),
                  "html": page, "mock": data, "saved": saved is not None,
-                 "notes": notes, "inc": inc, "cut": bool(r.get("cut")) or trunc}
+                 "notes": notes, "inc": inc, "cut": bool(r.get("cut")) or trunc,
+                 "css": sts, "cssMax": PICKS_MAX}
 
 
 def preview_post(req):
-    """Body of POST /api/structure/preview -> (code, body): 400 for a non-object mock, 413 over size or depth."""
+    """Body of POST /api/structure/preview -> (code, body): 400 for a non-object mock or a bad `css` list,
+    413 over size or depth."""
     if not isinstance(req, dict):
         return 400, {"ok": False, "err": "JSON object expected"}
+    if "css" in req:                               # ⚠before `mock`: a missing mock means «delete the saved mock»
+        return _css_post(req)
     mock = req.get("mock")
     if mock is not None:
         if not isinstance(mock, dict):
@@ -444,3 +561,15 @@ def preview_post(req):
     if not isinstance(path, str) or not isinstance(file, str):
         return 400, {"ok": False, "err": "path and file required"}
     return preview(path, file, mock)
+
+
+def _css_post(req):
+    path, file, css = req.get("path"), req.get("file"), req.get("css")
+    if "mock" in req:
+        return 400, {"ok": False, "err": "css and mock cannot be sent together"}
+    if not isinstance(css, list) or len(css) > PICKS_MAX \
+            or not all(isinstance(p, str) and len(p) <= PICK_LEN for p in css):
+        return 400, {"ok": False, "err": "css must be a list of at most %d paths" % PICKS_MAX}
+    if not isinstance(path, str) or not isinstance(file, str):
+        return 400, {"ok": False, "err": "path and file required"}
+    return preview(path, file, css=css)

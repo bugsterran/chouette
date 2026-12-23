@@ -18,7 +18,7 @@ SRC = os.path.join(ROOT, "web", "js", "81j-structure-tplprev.js")
 
 def run(body):
     src = ("const esc = s => String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'})[c]);\n"
-           + i18n_prelude("'ko'", ("T", "TV")) + "let strTplv = 'src'; const strTplC = {};\n"
+           + i18n_prelude("'ko'", ("T", "TV")) + "let strTplv = 'src'; const strTplC = {}, strTplGen = {};\n"
            + "\n".join(js_fn(f) for f in FNS) + "\nconst R = {};\n" + body + "\nprocess.stdout.write(JSON.stringify(R));")
     r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode != 0:

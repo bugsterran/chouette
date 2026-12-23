@@ -15,6 +15,55 @@
 .srtplr{align-self:flex-start;padding:3px 9px;font-size:11px;background:transparent;color:var(--nx-t2,#aab4c3);
   border:1px solid var(--nx-rule,#2a3442);border-radius:5px;cursor:pointer}
 .srtplr:hover{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-info,#3a6fb8)}
+/* «Stylesheets» panel (81j1): over the top right of the preview, so opening it does not resize the page. One surface, plain lists inside. */
+.strpnb button[data-srb="tpl:css"][aria-expanded=true]{border-color:var(--nx-info,#3a6fb8)}
+.srtplg{color:var(--nx-warn,#e3b341)}
+.stc{position:absolute;top:6px;right:6px;z-index:5;box-sizing:border-box;width:min(640px,calc(100% - 12px));max-height:calc(100% - 12px);
+  display:flex;flex-direction:column;gap:8px;padding:10px 12px;font-size:11.5px;color:var(--nx-t2,#aab4c3);
+  background:var(--nx-panel,#121923);border:1px solid var(--nx-rule,#2a3442);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.stc:focus{outline:none}
+.stch{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.stch b{color:var(--nx-t1,#dfe5ee);font-weight:600}
+.stch span{color:var(--nx-t3,#8b95a7);font-size:11px}
+.stcg{flex:0 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;overflow:auto}
+.stcl{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0}
+.stct{display:flex;align-items:center;min-height:26px;color:var(--nx-t2,#aab4c3)}
+.stcv{max-height:min(44vh,360px);overflow:auto}
+/* ⚠input[type=search] (45-saver-quota.css) sets flex:1 at (0,1,1) — two classes to win in this column flex. */
+.stc .stcq{flex:0 0 auto;min-width:0;box-sizing:border-box;width:100%;height:26px;margin:0;padding:4px 7px;font-size:11px;
+  background:var(--nx-bg,#0f141b);color:var(--nx-t1,#c8d0dc);border:1px solid var(--nx-rule,#2a3442);border-radius:5px}
+/* ⚠The lists clip an outside focus ring. */
+.stcv :focus-visible,.stc .stcq:focus-visible{outline-offset:-2px!important}
+.stcv ol{list-style:none;margin:0;padding:0}
+.stcv li,.stcv label{display:flex;align-items:center;gap:6px;padding:3px 4px;border-radius:4px}
+.stcv label{cursor:pointer}
+.stcv li:hover,.stcv label:hover{background:var(--nx-hover,#1b2330)}
+.stcv input{flex:none;margin:0}
+.stcn{flex:none;min-width:2ch;text-align:right;color:var(--nx-t3,#8b95a7);font-variant-numeric:tabular-nums}
+.stcb1{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.stcp{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stcp b{color:var(--nx-t1,#dfe5ee);font-weight:500}
+.stcp i{color:var(--nx-t3,#8b95a7);font-style:normal}
+.stcb1 small{color:var(--nx-t3,#8b95a7);font-size:10.5px}
+.stcb1 small.stcw,.stcm .stcw{color:var(--nx-warn,#e3b341)}
+.stcv button{flex:none;width:22px;height:22px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;color:var(--nx-t2,#aab4c3);border:1px solid var(--nx-rule,#2a3442);border-radius:5px;cursor:pointer}
+.stcv button svg{width:12px;height:12px}
+.stca button{padding:3px 10px;font-size:11px;background:transparent;color:var(--nx-t2,#aab4c3);
+  border:1px solid var(--nx-rule,#2a3442);border-radius:5px;cursor:pointer}
+.stcv button:hover,.stca button:hover{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-info,#3a6fb8)}
+.stca button.on{color:var(--nx-t1,#dfe5ee);background:var(--nx-info-bg,#1d2b42);border-color:var(--nx-info,#3f6ea8)}
+.stcv button:disabled,.stca button:disabled{opacity:.5;cursor:default}
+.stca{display:flex;flex-wrap:wrap;gap:6px}
+.stce{padding:4px;color:var(--nx-t3,#8b95a7)}
+.stcm{overflow-wrap:anywhere}
+.stcm:empty{display:none}
+@media (max-width:1100px){
+  .stc{width:min(420px,calc(100% - 12px))}
+  .stcg{grid-template-columns:minmax(0,1fr);gap:8px}
+  .stcv{max-height:min(28vh,240px)}
+}
+@media (max-width:900px){.stc{width:calc(100% - 12px)}}
 /* Narrow windows stack the mock pane under the frame instead of squeezing both. */
 @media (max-width:900px){
   .srtpl{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(260px,1fr) auto;height:auto;min-height:100%}

@@ -257,7 +257,7 @@ function dfListKey(e){
 document.addEventListener('keydown', dfListKey);
 document.addEventListener('keydown', e => {
   // in the popup, Esc closes that window. The main view has no diff anymore.
-  if(e.key === 'Escape' && strPop){ strPopClose(); return; }   // the structure code popup follows the same rule
+  if(e.key === 'Escape' && strPop){ if(!strTplCssEsc(strPop)) strPopClose(); return; }   // the structure code popup follows the same rule; its stylesheet panel (81j1) closes first
   if(e.key === 'Escape' && ISPOP) diffClose();
 });
 // ★On window resize the drawer height is re-measured (fixed vh was dropped, so it is fitted here).
