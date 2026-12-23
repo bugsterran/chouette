@@ -40,15 +40,15 @@ _MANY, _OVER = "too many includes", "over the inline cap"
 IMG_TYPES = {".png": "image/png", ".gif": "image/gif", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
              ".webp": "image/webp", ".avif": "image/avif", ".bmp": "image/bmp", ".ico": "image/x-icon",
              ".svg": "image/svg+xml"}
-_ASSET_TAG = re.compile(r"<(link|img|style)(?=[\s/>])", re.I)
+# A comment, a declaration or a tag, split the way tpl_html.inert() splits them (its name rule, ASCII letters only).
+_MARK = re.compile(r"<(?:(?P<com>!--)|[!?]|(?P<end>/?)(?P<name>[a-z][^ \t\n\r\f/>]*))", re.I | re.A)
 _STYLE_CLOSE = re.compile(r"</style", re.I)
-# Text tpl_html.inert() drops: comments, "<!…>"/"<?…>" and script text, each up to the end when never closed
-# (group 1 = a <style> start, whose text inert() keeps).
-_DEAD = re.compile(r"<(?:(style)(?=[\s/>])|!(?=--).*?(?:-->|\Z)|[!?][^>]*(?:>|\Z)"
-                   r"|script(?=[\s/>]).*?(?:</script(?=[\s/>])|\Z))", re.I | re.S)
-_IMPORT = re.compile(r"""@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?([^;]*);""", re.I)
+_QSTR = r"""(?:"([^"\\\r\n\f]*)"|'([^'\\\r\n\f]*)'|"""
+# ⚠Comments and strings are tokens of their own, so an @import or url() written inside one is text.
+_CSS_REF = re.compile(r"""/\*.*?(?:\*/|\Z)|(?P<imp>@import(?![\w-]))|url\(\s*""" + _QSTR + r"""([^"'()\s\\]+))\s*\)"""
+                      r"""|"(?:[^"\\\r\n\f]|\\(?:\r\n|.|\Z))*"?|'(?:[^'\\\r\n\f]|\\(?:\r\n|.|\Z))*'?""", re.I | re.S)
+_IMPORT = re.compile(r"""\s*(?:url\(\s*)?""" + _QSTR + r"""([^"'();{}\s]+))\s*\)?(?P<cond>[^;{}]*)""", re.I)
 _MEDIA = re.compile(r"(?!.*(?:\blayer\b|\bsupports\b))[^{}\"'<]+\Z", re.I | re.S)    # an @import condition that is a plain media query
-_URL = re.compile(r"""url\(\s*(["']?)([^"')]+?)\1\s*\)""", re.I)
 _CTX_LEAD = re.compile(r"^\$\{\s*pageContext\.request\.contextPath\s*\}")
 
 
@@ -369,23 +369,42 @@ class _Inline:
         self.count("css", "inlined")
         return self.sheet(text, rel, depth)
 
+    def _imported(self, m, rel, depth):
+        """Text for one `_IMPORT` match: the sheet, inside `@media` when the import has a plain media condition."""
+        if depth >= 1:
+            return ""
+        q, target = m.group("cond").strip(), m.group(1) or m.group(2) or m.group(3)
+        if not _MEDIA.match(q) or q.lower() == "all":
+            return self.css(target, rel, depth + 1) or ""
+        keep, self.seen = self.seen, set(self.seen)     # ⚠not `seen`: a print-only copy must not hide the pick
+        css = self.css(target, rel, depth + 1)
+        self.seen = keep
+        return "@media %s{%s}" % (q, css) if css else ""
+
     def sheet(self, text, rel, depth):
         """CSS with `</style` escaped, @import followed one level deep, url() images as data: URIs."""
-        def imp(m):
-            if depth >= 1:
-                return ""
-            q = m.group(3).strip()
-            if not _MEDIA.match(q) or q.lower() == "all":
-                return self.css(m.group(2), rel, depth + 1) or ""
-            keep, self.seen = self.seen, set(self.seen)     # ⚠not `seen`: a print-only copy must not hide the pick
-            css = self.css(m.group(2), rel, depth + 1)
-            self.seen = keep
-            return "@media %s{%s}" % (q, css) if css else ""
-        def url(m):
-            u = self.img(m.group(2), rel)
-            return 'url("%s")' % u if u else m.group(0)
+        out, done, i = [], 0, 0
+        while True:
+            m = _CSS_REF.search(text, i)
+            if not m:
+                break
+            i, new = m.end(), None
+            if m.group("imp"):
+                r = _IMPORT.match(text, i)
+                if r:
+                    i = r.end()                         # ⚠also when it is no import (a block follows): never rescanned
+                    if text[i:i + 1] in (";", ""):
+                        i += text[i:i + 1] == ";"
+                        new = self._imported(r, rel, depth)
+            else:
+                u = m.group(2) or m.group(3) or m.group(4)
+                u = self.img(u, rel) if u else None
+                new = 'url("%s")' % u if u else None
+            if new is not None:
+                out += (text[done:m.start()], new)
+                done = i
         # ⚠last, and never by removal: `</st</styleyle>` or `</st@import "x";yle>` would join into a new end tag
-        return _STYLE_CLOSE.sub(r"\\3c /style", _URL.sub(url, _IMPORT.sub(imp, text)))
+        return _STYLE_CLOSE.sub(r"\\3c /style", "".join(out) + text[done:])
 
     def img(self, target, from_rel):
         t = self._local("img", target)
@@ -438,65 +457,49 @@ def _cpath(data):
     return v if isinstance(v, str) else ""
 
 
-def _dead(body):
-    """Spans of `body` that inert() drops, with its own rule for where a <style> block starts and ends."""
-    out, i = [], 0
-    while True:
-        m = _DEAD.search(body, i)
-        if not m:
-            return out
-        i = m.end()
-        if not m.group(1):
-            out.append(m.span())
-            continue
-        attrs, i, selfc = tpl_html._attrs(body, i)
-        if attrs is not None and not selfc:
-            e = tpl_html._STYLE_END.search(body, i)
-            i = e.start() if e else len(body)
-
-
 def inline_assets(body, ctx, cpath="", seen=None):
     """(body with repo stylesheets as <style> and repo images as data: URIs, notes label). Runs before tpl_html.page.
-    `seen` (set) gets the rel of every stylesheet inlined where the page still shows it."""
-    a, out, i = _Inline(ctx, cpath), [], 0
-    dead, k = _dead(body) if seen is not None else [], 0
-    while True:
-        m = _ASSET_TAG.search(body, i)
+    `seen` (set) gets the rel of every stylesheet inlined. ⚠Tags are walked by inert()'s own rules: a tag written in a
+    comment, a script, an attribute value, <title> or <textarea> is text there, so its sheet would not be on the page."""
+    seen = set() if seen is None else seen
+    a, out, done, i, n = _Inline(ctx, cpath), [], 0, 0, len(body)
+    while i < n:
+        m = _MARK.search(body, i)
         if not m:
             break
-        attrs, end, selfc = tpl_html._attrs(body, m.end())
+        s, name = m.start(), (m.group("name") or "").lower()
+        if not name:
+            k = body.find("-->", s + 2) if m.group("com") else body.find(">", s)
+            i = n if k < 0 else k + (3 if m.group("com") else 1)
+            continue
+        attrs, i, selfc = tpl_html._attrs(body, m.end())
         if attrs is None:
             break
-        out.append(body[i:m.start()])
-        name, d = m.group(1).lower(), dict(attrs)
-        i, last = end, m.start() + 1
-        if name == "style":
-            e = tpl_html._STYLE_END.search(body, end)
-            i = last = e.start() if e else len(body)
-        if seen is not None:
-            while k < len(dead) and dead[k][1] <= m.start():
-                k += 1
-            # ⚠a sheet inlined into text inert() drops is not on the page: its pick must still go in
-            a.seen = set() if k < len(dead) and dead[k][0] < last else seen
-        if name == "style":
-            out.append(body[m.start():end] + a.sheet(body[end:i], ctx.rel, 0))
+        if m.group("end"):
             continue
-        if name == "link" and "stylesheet" in (d.get("rel") or "").lower().split() and d.get("href"):
+        d, new, a.seen = dict(attrs), None, seen
+        if name == "script":
+            e = tpl_html._SCRIPT_END.search(body, i)
+            k = body.find(">", e.end() - 1) if e else -1
+            i = n if k < 0 else k + 1
+        elif name in tpl_html._TEXT_END and not selfc:
+            e = tpl_html._TEXT_END[name].search(body, i)
+            s, i = i, e.start() if e else n
+            new = a.sheet(body[s:i], ctx.rel, 0) if name == "style" else None
+        elif name == "link" and "stylesheet" in (d.get("rel") or "").lower().split() and d.get("href"):
             media = (d.get("media") or "").strip()
             if media.lower() not in ("", "all"):
                 a.seen = set()                          # ⚠a print-only copy must not hide the pick
             css = a.css(d["href"], ctx.rel, 0)
             if css is not None:
-                out.append(_retag("style", [("media", media)] if media else [], "", "", False) + css + "</style>")
-                continue
-        if name == "img" and d.get("src"):
+                new = _retag("style", [("media", media)] if media else [], "", "", False) + css + "</style>"
+        elif name == "img" and d.get("src"):
             u = a.img(d["src"], ctx.rel)
-            if u:
-                out.append(_retag("img", attrs, "src", u, selfc))
-                continue
-        out.append(body[m.start():end])
-    out.append(body[i:])
-    return "".join(out), a.label()
+            new = _retag("img", attrs, "src", u, selfc) if u else None
+        if new is not None:
+            out += (body[done:s], new)
+            done = i
+    return "".join(out) + body[done:], a.label()
 
 
 def picked_css(root, keep, rel, picks, seen, cpath=""):

@@ -219,6 +219,49 @@ class Picks(Base):
         r = self.post(["top.css", "x.css"])[1]
         self.assertIn("<style>.x1{}</style>", r["html"])
 
+    def test_tag_written_as_text_is_not_an_asset(self):
+        # inline_assets reads tags by inert()'s rules: text of a form field, a title or an attribute is no stylesheet.
+        self.put("x.css", ".x1{}")
+        self.post(["x.css"])
+        link = '<link rel=stylesheet href=x.css>'
+        for name, src in (("textarea", "<p>A</p><textarea>%s</textarea>" % link),
+                          ("title", "<title>%s</title><p>A</p>" % link),
+                          ("attribute", "<p>A</p><b title='%s'>B</b>" % link),
+                          ("script end tag", "<p>A</p><script>1</script a='%s'>" % link.replace(">", "")),
+                          ("unclosed textarea", "<p>A</p><textarea>" + link)):
+            with self.subTest(name):
+                self.put("a.jsp", src)
+                r = self.get()
+                self.assertEqual(r["css"], [{"p": "x.css", "st": "in"}])
+                self.assertEqual(r["html"].count(".x1{}"), 1)
+                self.order(self.body(r), ".x1{}", "<p>A</p>")
+        for name, src in (("comment open in a textarea", "<textarea><!-- </textarea><p>A</p>" + link),
+                          ("script open in an attribute", "<p title='<script>'>A</p>" + link),
+                          ("after an empty svg style", "<svg><style/></svg><p>A</p>" + link)):
+            with self.subTest(name):
+                self.put("a.jsp", src)
+                r = self.get()
+                self.assertEqual(r["css"], [{"p": "x.css", "st": "page"}])
+                self.assertIn("<style>.x1{}</style>", self.body(r))
+                self.assertEqual(r["html"].count(".x1{}"), 1)
+
+    def test_import_and_url_as_css_text(self):
+        self.put("x.css", ".x1{}")
+        self.put("i.png", "PNG")
+        uri = 'url("data:image/png;base64,UE5H")'
+        for name, css, want in (
+                ("comment", '/* @import "x.css"; */.k{}', '/* @import "x.css"; */.k{}'),
+                ("comment then live", '/* @import "x.css"; */@import "x.css";.k{}', '/* @import "x.css"; */.x1{}.k{}'),
+                ("unclosed comment", '.k{}/* @import "x.css";', '.k{}/* @import "x.css";'),
+                ("string", ".k{content:'@import \\'x.css;'}", ".k{content:'@import \\'x.css;'}"),
+                ("image in a comment", "/* url(i.png) */.k{background:url(i.png)}", "/* url(i.png) */.k{background:%s}" % uri),
+                ("last import without a semicolon", '@import "x.css"', ".x1{}"),
+                ("a block is no import", '@import "x.css" {}.k{background:url(i.png)}', '@import "x.css" {}.k{background:%s}' % uri),
+                ("quoted name", "@import url('x.css');.k{background:url( 'i.png' )}", ".x1{}.k{background:%s}" % uri)):
+            with self.subTest(name):
+                self.put("a.jsp", "<style>%s</style>" % css)
+                self.assertIn("<style>%s</style>" % want, self.body(self.get()))
+
     def test_r3_seen_never_changes_the_page(self):
         self.put("x.css", ".x1{}")
         src = '<!-- <link rel="stylesheet" href="x.css"> --><style>@import "x.css";</style><link rel=stylesheet href=x.css><p>'
