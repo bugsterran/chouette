@@ -190,6 +190,22 @@ class ToolInvTest(unittest.TestCase):
         sums = tv.plugin_sums(rows)
         self.assertEqual([(s["name"], s["id"], s["on"]) for s in sums], [("pl", "pl@mk", True)])
 
+    def test_plugin_without_items_is_listed(self):
+        # an LSP-only plugin has no skill/agent/command/MCP/hook file; without a row it could never be turned on again
+        lsp = os.path.join(self.home, "plugins", "cache", "mk", "lsp", "1.0")
+        self._w(os.path.join(lsp, "README.md"), "x")
+        rp = os.path.join(self.home, "plugins", "installed_plugins.json")
+        with open(rp, encoding="utf-8") as f:
+            reg = json.load(f)
+        reg["plugins"]["lsp@mk"] = [{"scope": "user", "installPath": lsp}]
+        self._w(rp, json.dumps(reg))
+        self._w(os.path.join(self.home, "settings.json"), json.dumps({"enabledPlugins": {"lsp@mk": False}}))
+        rows = tv.scan_items(30)
+        sums = tv.plugin_sums(rows, tv.plugin_states())
+        self.assertEqual([(s["id"], s["on"], s["n"] > 0) for s in sums], [("lsp@mk", False, False), ("pl@mk", True, True)])
+        self.assertEqual(sums[0], {"name": "lsp", "id": "lsp@mk", "on": False, "n": 0, "load": None, "uses": 0})
+        self.assertEqual(len(tv.plugin_sums(rows)), 1)   # without the installed list: only plugins with items
+
     def test_plugin_agent_templates_and_cmd_skill_fold(self):
         plug = os.path.join(self.home, "plugins", "cache", "mk", "pl", "1.0")
         self._w(os.path.join(plug, "agents", "real.md"), "---\nname: real\n---\n")

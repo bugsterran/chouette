@@ -361,6 +361,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `paintTools` calls `hnLoad(PLS.proj, false)` on every paint (cached per project, skipped when feature `harness` is off); no harness data still means plain rows.
 - ⚠Do not rely on the Harness report having run first, and never show «not installed» or a zero count while the load is pending.
 
+## A plugin without a listed item still needs a «Plugins» row (`chouette/toolinv_load.py` plugin_sums)
+- Cause: the rows were summed from the item list only; an LSP-only plugin has no skill, agent, command, MCP or hook file, so it had no row and no «Enable» (★live 2026-12-23: `swift-lsp`, installed and off, was missing).
+- ⇒ `/api/tools` passes `toolinv.plugin_states()` (installed_plugins.json + `enabledPlugins`); a plugin with no item gets `n` 0, `load` null (`test_plugin_without_items_is_listed`).
+- ⚠Never build that list from items alone: what can be turned off must stay visible so it can be turned on.
+
 ## Claude Code skill/MCP check results live in the Tools list (`47-tools.js` tvwHn · `47b-harness.js` hnVdStep)
 - Cause: «Check results» counts every harness row, but under Claude Code «Config map» no longer draws skill/MCP rows; the list rows carry them, joined by `tid` = Tools `id`.
 - ⇒ `hnVdStep` searches the current view only (`.hncfgw` in the Harness report, `.tvw` in the Tools tab); past the last row `hnVdGo` hands off to the other view via `HN.vdPend`/`HN.vdTo` + `hnVdPendRun`; a flagged row with no list item (stage names an uninstalled skill, server missing from the list) is drawn as a `.tvwmiss` row so the count still has a target (`test_verdict_line_and_rows`).

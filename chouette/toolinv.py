@@ -296,6 +296,11 @@ def _plugins(user_settings):
     return [(lb, d, on) for _k, lb, d, on in _plugin_list(user_settings)]
 
 
+def plugin_states():
+    """[(label, id, enabled)] of every installed plugin, for the plugin_sums rows of plugins without a listed item."""
+    return [(lb, k, on) for k, lb, _d, on in _plugin_list(_read_json(os.path.join(ctxsrc.CLAUDE_DIR, "settings.json")))]
+
+
 def _raw_items():
     """Every item with its private fields (file, key, entry, base, rel). Deduped by id."""
     cd = ctxsrc.CLAUDE_DIR
