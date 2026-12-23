@@ -61,8 +61,31 @@ def _real(p):
         return ""
 
 
+def _folder_id(p):
+    """(device, inode) of a folder, None when it is gone. ⚠Any other OSError/ValueError is raised: it must count as busy."""
+    try:
+        st = os.stat(p)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    return st.st_dev, st.st_ino
+
+
+def _inside(p, base):
+    """`p` is the folder `base` or lies below it, compared by identity on every parent of `p`."""
+    want = _folder_id(base)
+    while want:
+        if _folder_id(p) == want:
+            return True
+        up = os.path.dirname(p)
+        if up == p:
+            break
+        p = up
+    return False
+
+
 def _overlap(a, b):
-    return bool(a and b) and (ST._under(a, b) or ST._under(b, a))
+    # ⚠Names first, then identity: one folder has several spellings (letter case), and a missed session means a save over its work
+    return bool(a and b) and (ST._under(a, b) or ST._under(b, a) or _inside(a, b) or _inside(b, a))
 
 
 def _row_in(r, root):
@@ -83,23 +106,24 @@ def _row_in(r, root):
 
 def _live_in(root):
     """[{sid, mbox, project}] of live sessions over `root` (every CLI row; state other than "done" = live, "unknown"
-    included) plus running Claude processes there. None = unknown (no rows or no process list) — callers treat it as live."""
+    included) plus running Claude processes there. None = unknown (no rows, no process list, a folder that cannot be
+    compared) — callers treat it as live."""
     root = _real(root)
     try:
         rows = sessions_rows()
         cw = live_cwds()
+        if rows is None or cw is None or not root:
+            return None
+        out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
+               for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, root)]
+        if not out:
+            for k in cw:
+                w = _wt_of(k) if isinstance(k, str) else None
+                if _overlap(_real(k), root) or (w and _overlap(w.get("root") or "", root)):
+                    out.append({"sid": "", "mbox": "", "project": folder_name(root)})
+                    break
     except Exception:
         return None
-    if rows is None or cw is None or not root:
-        return None
-    out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
-           for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, root)]
-    if not out:
-        for k in cw:
-            w = _wt_of(k) if isinstance(k, str) else None
-            if _overlap(_real(k), root) or (w and _overlap(w.get("root") or "", root)):
-                out.append({"sid": "", "mbox": "", "project": folder_name(root)})
-                break
     return out
 
 

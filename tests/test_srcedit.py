@@ -157,6 +157,38 @@ class SaveTest(Base):
         self.rows = [{"sid": "s3", "state": "done", "cwd": self.root}]       # ended rows do not block
         self.assertEqual(self.save("a.py", "y\n")[0], 200)
 
+    def test_R3_session_under_another_spelling_busy(self):
+        self.put("a.py", b"x\n")
+        os.makedirs(os.path.join(self.root, "sub"))
+        d, name = os.path.split(self.root)
+        case = os.path.join(d, name.swapcase())              # one folder, two names: a disk that ignores letter case
+        link = os.path.join(self.tmp, "alias")               # the same on any disk
+        try:
+            os.symlink(self.root, link, target_is_directory=True)
+        except OSError:
+            link = ""                                        # Windows without the privilege
+        names = [x for x in (case, link) if x and os.path.exists(x)]
+        if not names:
+            self.skipTest("one spelling only")
+        for n in names:
+            for sub in ("", "sub", "gone"):
+                f = os.path.join(n, sub) if sub else n
+                with self.subTest(folder=f):
+                    self.rows = [{"sid": "s1", "state": "idle", "wt": {"root": f}}]
+                    self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
+                    self.rows = []
+                    with mock.patch.object(S, "live_cwds", lambda: {f: 1}), mock.patch.object(S, "_wt_of", lambda c: {"root": f}):
+                        self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
+        self.assertEqual(self.raw("a.py"), b"x\n")
+
+    def test_R3_folder_identity_unknown_busy_and_gone_or_other_folder_free(self):
+        self.put("a.py", b"x\n")
+        self.rows = [{"sid": "s1", "state": "idle", "cwd": self.out}]
+        with mock.patch.object(S, "_folder_id", mock.Mock(side_effect=PermissionError("no"))):
+            self.assertEqual(self.save("a.py", "y\n")[1]["busy"], None)
+        self.rows += [{"sid": "s2", "state": "idle", "cwd": os.path.join(self.tmp, "gone", "deep")}]
+        self.assertEqual(self.save("a.py", "y\n")[0], 200)   # a sibling folder and a deleted one do not block
+
     def test_R3_unknown_liveness_busy_null(self):
         self.put("a.py", b"x\n")
 

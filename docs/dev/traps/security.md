@@ -77,6 +77,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ documented limit (AGENTS.md rule 7, docs/HOOKS.md). The passkey guards against the page and other OS users only because the feature is macOS-only (the same-UID peer gate exists only there; the hook is silent elsewhere, `test_r4_off_macos_silent`); register needs `chouette approve arm` and removal is `chouette approve reset`, both in a terminal.
   - ⚠Do not describe the feature as protection against local malware or the own account; never enable it off macOS without a peer check.
 
+- **«Save» missed a live session when its folder was spelled in another letter case** (`chouette/srcedit.py` `_overlap`).
+  - Cause: folders were compared as strings, and `realpath` keeps the letter case it is given on macOS.
+  - ⇒ `_inside` compares device and inode on every parent folder, after the string check; the same rule as `git_write._same`.
+  - ⚠A folder that is gone does not match; any other error is unknown and blocks the save (409, busy null).
+  - ★`tests/test_srcedit.py` `test_R3_session_under_another_spelling_busy` (the save went through on the old code).
+
 - **A browser textarea turns CRLF into LF and keeps an invisible BOM** (`chouette/srcedit.py` `_new_bytes`, `structure_tree._edit_why`).
   - Cause: saving `textarea.value` as-is rewrote every line of a CRLF file and could double a BOM.
   - ⇒ the server strips a leading U+FEFF, re-adds the old BOM, and turns `\n` back into `\r\n` when every old line ended in CRLF; a mixed or bare-CR file is not editable (`edit.ok` false, 400 on save).
