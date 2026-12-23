@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: in the JSP and HTML preview, a `<` inside a page's CSS no longer hides the rest of the page or breaks media queries such as `width < 600px`.
 - Structure: the JSP and HTML preview keeps the media condition of a stylesheet (`<link media="print">`, `@import "x.css" print`); print styles were applied to the preview.
 - Tools: a plugin with no skill, agent, command, MCP server or hook of its own (for example one that only adds a language server) is now listed under «Plugins», so it can be turned on and off there.
+- Structure: when the latest security fix request still blocks edits and commits but its session is gone, the line now says «The latest request» instead of «An earlier request».
 
 ## [0.29.0] - 2026-12-23
 

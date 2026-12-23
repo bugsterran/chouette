@@ -487,12 +487,12 @@ function archChkFixRecHtml(p, rec){
 }
 // Pure: security-fix requests of repo p the hook still enforces (server `gates`, pl_reqs._fix_gates), except `skip` = the id the record line rendered.
 //   ⚠The newest line alone read as lifted while an earlier acked-only request kept denying edits: an ack or a newer closed request never lifts it.
-//   ⚠Skip by rendered id, never «the newest row»: archReqLast drops a finished (gone) row after 1 h while `gates` holds 24 h, so that row had no line and no «Stop».
+//   ⚠Skip by rendered id, never «the newest row»: archReqLast drops a finished (gone) row after 1 h while `gates` holds 24 h, so that row had no line and no «Stop» (drawn here, it is «The latest request»).
 function archChkFixGateHtml(p, skip){
   const rows = typeof archReqRows === 'function' ? archReqRows(p).filter(x => x.pipeline === 'security-fix') : [];   // ⚠typeof: some tests load without 84l2
   if(skip === undefined){ const l = typeof archChkFixLast === 'function' ? archChkFixLast(p) : null; skip = l ? l.id : ''; }   // default: what archChkFixRecHtml(p) renders
   return rows.filter(x => x.gates === true && x.id !== skip).map(r => '<div class="archckst archckgap" role=status data-ckgate="' + esc(r.id) + '" title="' + esc(T('It lifts when its review stage passes, on «Stop», or 24 h after it was sent')) + '">⚠ '
-    + esc(T('An earlier request (sent {t}, to {s}) still gates edits and commits in this repo').replace('{t}', () => hhmm(new Date(archReqMs(r)), {date: 'other'})).replace('{s}', () => archReqWho(r)))
+    + esc(T(!skip && r === rows[0] ? 'The latest request (sent {t}, to {s}) still gates edits and commits in this repo' : 'An earlier request (sent {t}, to {s}) still gates edits and commits in this repo').replace('{t}', () => hhmm(new Date(archReqMs(r)), {date: 'other'})).replace('{s}', () => archReqWho(r)))
     + ' · ' + esc(T(ARCH_REQ_LBL[r.state] || '?', 'pl request')) + (typeof archChkStopBtn === 'function' ? archChkStopBtn(r, p) : '') + '</div>').join('');
 }
 // Issues window: one named window (about:blank written like 81 strPopWrite, no route); ARCH_CW = {p, w, sel, req, sent, msg}.

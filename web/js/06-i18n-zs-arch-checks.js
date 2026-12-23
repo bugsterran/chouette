@@ -51,5 +51,6 @@ Object.assign(I18N.ko, {
   'requested {k}: fixed {j} · left {l}': '요청 {k}건: 수정 {j} · 남음 {l}',
   'Too many findings — select at most {n}': '문제가 너무 많음 — 최대 {n}건까지 고르세요',
   'An earlier request (sent {t}, to {s}) still gates edits and commits in this repo': '이전 요청({t}, {s})이 아직 이 저장소의 편집·커밋을 막고 있음',
+  'The latest request (sent {t}, to {s}) still gates edits and commits in this repo': '최근 요청({t}, {s})이 아직 이 저장소의 편집·커밋을 막고 있음',
   'It lifts when its review stage passes, on «Stop», or 24 h after it was sent': '리뷰 단계를 통과하거나, «중단»을 누르거나, 보낸 지 24시간이 지나면 풀림',
 });

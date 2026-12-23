@@ -666,6 +666,19 @@ class StructArchCheckFilters(unittest.TestCase):
         self.assertIn('data-ckfx="n1"', r[3])
         self.assertIn('data-ckstop="n1"', r[3])                               # #296 R1: the newest gating line has «Stop» too
 
+    def test_newest_gating_request_is_not_called_earlier(self):   # a gone newest row loses its record line after 1 h while `gates` holds 24 h
+        F = {"pipeline": "security-fix", "sid": "s1abcdef99", "to": "me", "project": "r", "state": "gone", "gates": True}
+        rs = [dict(F, id="n1", at=1000), dict(F, id="o1", sid="s2abcdef99", at=500)]   # long finished: no record line
+        r = run("const d = {checks: " + json.dumps(CK) + "}; ARCH.cache['/r'] = d; const ACK = globalThis.ACK = {}; PLREQ = {'/r': " + json.dumps(rs) + "};"
+                "console.log(JSON.stringify([archChkFixLast('/r'), archChkFixGateHtml('/r'), archChkFixGateHtml('/r', 'n1')]));", lang="en")
+        self.assertIsNone(r[0])
+        n, o = r[1].split('data-ckgate="o1"')
+        self.assertIn('data-ckgate="n1"', n)
+        self.assertIn("The latest request (sent ", n)
+        self.assertNotIn("An earlier request", n)
+        self.assertIn("An earlier request (sent ", o)
+        self.assertNotIn("The latest request", o + r[2])                       # n1 has its own record line: the rest are earlier
+
     def test_r1_stop_on_every_gating_line(self):   # #296 R1: rec + gate lines, gates true in sent/run/gone; never without gates or on other pipelines
         F = {"pipeline": "security-fix", "sid": "s1abcdef99", "to": "me", "project": "r", "gates": True}
         rs = [dict(F, id="n1", state="run", stage="fix", at=1700000000), dict(F, id="o1", sid="s2abcdef99", state="gone", at=1699999000), dict(F, id="o2", sid="s3abcdef99", state="sent", at=1699998000),
