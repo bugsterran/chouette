@@ -176,6 +176,7 @@ The Structure tab opens on «Architecture», a diagram of the project's modules.
 
 - «Flows» lists one flow per entry point; ✓ = every step proven, a red dashed arrow = unproven step. Click an arrow for the code at that call.
 - Clicking a flow in the «Edges» tree lights it exactly like picking it in «Flows»; click it again or «Clear flow» to clear both.
+- «Find an edge» above the tree searches module names and ids, kinds, labels, evidence files and symbols; all words must match, and `A → B` (or `A -> B`) lists only that direction. Clear the box to get the tree back.
 
 ### Top issues (security)
 - «Top issues N» opens the findings (gitleaks, npm audit, osv-scanner, grype, semgrep, bandit, trivy — `security-checks` pipeline). Secrets are never shown. syft lists the repo's packages as an SBOM («ran · N components»; Maven versions from parent POMs are looked up on Maven Central, no build tool runs) and grype checks it for CVEs. The top of the window sums the run: counts per category (CVE · SAST · Secret · Config), severity totals, when the vulnerability DB was built, and «upgrade X to Y resolves N» per package.

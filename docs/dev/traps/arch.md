@@ -4,6 +4,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Structure tab (Architecture · Size)
 
+- **Search box loses the Korean syllable on repaint** (84je `archEdHold` · `compositionend`, 84j `archPaint`).
+  - Cause: a repaint replaces the input, or a write to its value, while an IME composition is open: the syllable is committed half-typed or dropped.
+  - ⇒ Typing rewrites only the count line and the list. `archPaint` returns before it writes `_arj` / `_arsig` while a composition is open in the focused box; 250 ms after the end one `paintStruct()` runs.
+  - ⚠Never repaint inside `compositionend`: the next syllable starts its composition in the same keystroke.
+  - ⚠The hold needs the box focused, and `focusin` / a plain `input` drop a stale flag: a lost `compositionend` must not freeze the view.
+  - ⚠`ARCH.q` is not in archPaint's sig; a pin whose row left the list is cleared (`archEdPin`), else the map stays lit with no row to unpin. Clearing it also resets `box._arsig`: with the old sig kept, pinning the same row again skipped the repaint.
+  - ⚠A map reload that waited leaves old edge indexes on screen: a click on a row or the map then paints first and opens nothing. Test: `tests/test_struct_arch_edfind_js.py`.
+
 - **Narrow header chips fold to one line with «+N»** (84j `archChipsHtml` · `archChipFit`, 79 `@media (max-width:1439px)`).
   - Cause: below 1440px the header badges wrapped onto several lines and the legend took another row above the map.
   - ⇒ `.archchc` clips to one chip row; `archChipFit` counts chips whose `offsetTop` is >4px below the first row and writes «+N» / «Less» (2 passes: the shown button can push one more chip down). Warning chips (`.strbg-dvf`, `.strbg-archcki`) get `order:-1`. The legend hides behind «Legend» (`data-arlg`). At 1440+ `.archchips`/`.archchc` are `display:contents`, so the wide header is unchanged.

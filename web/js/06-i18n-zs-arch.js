@@ -36,4 +36,8 @@ Object.assign(I18N.ko, {
   'Calls ({n})': '호출 ({n})',
   '+{n} same pair': '같은 쌍 +{n}',
   '({n} modules · {m} steps)': '(모듈 {n}개 · {m}단계)',
+  'Find an edge': '연결 찾기',
+  '{n} of {m} edges': '연결 {m}건 중 {n}건',
+  'No matching edges': '맞는 연결이 없습니다',
+  'Module name or id, kind, label, evidence file or symbol. All words must match. A → B lists one direction.': '모듈 이름이나 id·종류·라벨·근거 파일·심볼에서 찾습니다. 낱말은 모두 맞아야 합니다. A → B 는 그 방향만 나옵니다.',
 });

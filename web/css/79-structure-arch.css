@@ -408,6 +408,13 @@ color:var(--stat-warn,var(--nx-warn))}
 .archetl{list-style:none;margin:0;padding:0 0 2px 14px}
 .archen small{font-size:11.5px;color:var(--nx-t3,#8b95a7);white-space:nowrap}   /* «+N same pair» on a step */
 .archsk{font-style:normal;font-size:11.5px;color:var(--nx-t3,#8b95a7);min-width:14px;text-align:right}
+/* «Edges» search (84je). ⚠input[type=search] (45-saver-quota.css) sets flex:1 at (0,1,1): two classes to win in this column flex; .archside clips an outside focus ring */
+.archside .archq{flex:0 0 auto;min-width:0;box-sizing:border-box;width:calc(100% - 16px);height:26px;margin:8px 8px 4px;padding:4px 7px;font-size:12px;
+  background:var(--nx-bg,#0f141b);color:var(--nx-t1,#c8d0dc);border:1px solid var(--nx-rule,#2a3442);border-radius:5px}
+.archside .archq:focus-visible{outline-offset:-2px!important}
+.archqn{flex:none;padding:2px 10px 4px;font-size:12px;color:var(--nx-t3,#8b95a7)}
+.archqn:empty{padding:0}
+.archqw{display:contents}
 /* Narrow header (84j archChipsHtml / archChipFit, «Legend» toggle): 1440+ keeps the old inline badges and always-on legend */
 /* ⚠.wvh span{overflow:hidden;white-space:nowrap;…} (40-tokens) hits these wrapper spans: a display:contents box with overflow:hidden
    has a 0x0 rect, so the focus check read every chip as clipped; reset them so 1440+ lays out as before the wrappers */

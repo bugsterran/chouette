@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Structure: a search box above the «Edges» list finds edges by module name or id, kind, label, evidence file or symbol; `A → B` lists one direction only.
 - Structure: «Stylesheets» in the JSP and HTML preview picks CSS files of the repo, in order, for every preview of that project; useful when a page's stylesheets are not linked in the file itself. A file that is gone shows as «Not found».
 - Pipelines: a stage can use the `fable` model, in the stage panel's model list and in the pipeline file.
 - History and Insights: when some tokens come from a model without a known price, the cost of that session, day or week says how many («+5k tokens without a price»), as the Tokens tab already did.

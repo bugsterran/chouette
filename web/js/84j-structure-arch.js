@@ -3,7 +3,7 @@
 // ⚠Evidence is file:line:symbol only (metadata); code opens on click through the existing popup (81 strPopOpenRel).
 // ⚠The request button never sends by itself: preview → a person presses confirm → /api/dm relay (AGENTS.md rule 7).
 const ARCH_PL = 'arch-map';
-const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, full: false, svg: {}, sent: null, done: null, flow: null, pstop: null, breq: null, xm: '', scope: null, lit: null, nx: {}, ifx: null, et: {}, dvf: '', ly0: null, lyz: 1, chx: false, leg: false };   // chx = narrow header chips expanded · leg = narrow legend shown (both outside archPaint's sig: flipped in place)   // ly0 = {p, scope, lit} overview state when the focus layer opened · lyz = focus layer zoom   // dvf = project path while the deviation filter is on, '' off · et = «Connections» tree folds, key p\tn | p\tother, true = open (84j6) · ifx = {p, id} focus view with infrastructure unfolded (84j4) · scope = {p, layer, group} lit path level · lit = {p, flow, fs?} lit flow(s) · nx = folded neighbour branches (84j3)   // svg = archKey → rendered diagram; flow = {p, id} picked flow (84k)   // done = {p, at, seen} the open request's map arrived (84jc archSentFin): tab dot while !seen, line until × · lost on reload   // op = «path\tedge index» of the open evidence list; sel = {p, id} focused module
+const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, full: false, svg: {}, sent: null, done: null, flow: null, pstop: null, breq: null, xm: '', scope: null, lit: null, nx: {}, ifx: null, et: {}, dvf: '', q: {}, ly0: null, lyz: 1, chx: false, leg: false };   // q = project path → «Edges» search text (84je), flipped in place like chx / leg   // chx = narrow header chips expanded · leg = narrow legend shown (both outside archPaint's sig: flipped in place)   // ly0 = {p, scope, lit} overview state when the focus layer opened · lyz = focus layer zoom   // dvf = project path while the deviation filter is on, '' off · et = «Connections» tree folds, key p\tn | p\tother, true = open (84j6) · ifx = {p, id} focus view with infrastructure unfolded (84j4) · scope = {p, layer, group} lit path level · lit = {p, flow, fs?} lit flow(s) · nx = folded neighbour branches (84j3)   // svg = archKey → rendered diagram; flow = {p, id} picked flow (84k)   // done = {p, at, seen} the open request's map arrived (84jc archSentFin): tab dot while !seen, line until × · lost on reload   // op = «path\tedge index» of the open evidence list; sel = {p, id} focused module
 const ARCH_DIR = 'TB';   // ★live map, 17 modules · 46 pairs: TB 917x1146px, 85 crossings · LR 2870x328px, 88 crossings
 
 // Fetch through fetch(), not getJSON: an allow-list refusal is a non-2xx whose JSON message must reach the screen.
@@ -169,10 +169,10 @@ function archEdgeRow(e, names, i, open, io, dv, sn){
     + (open ? archEvHtml(e.evidence, i) : '') + '</li>';
 }
 // Pure: deviation filter list — one row per flagged edge index, ascending. ⚠Bypasses the flow tree: flow steps never show the reason badge.
-function archDevListHtml(edges, names, p, devAt, sn, op){
+function archDevListHtml(edges, names, p, devAt, sn, op, rows){   // rows = search result list instead of all flagged rows (84je)
   const ix = Object.keys(devAt || {}).map(Number).filter(i => i >= 0 && edges && edges[i]).sort((a, b) => a - b);
-  return '<div class=archdvn role=status>' + esc(T('Not an error · {n} edges to review').replace('{n}', ix.length)) + '</div><ul class="archel-list archdvl">'
-    + ix.map(i => archEdgeRow(edges[i], names, i, op === p + '\t' + i, '', devAt[i], sn)).join('') + '</ul>';
+  return '<div class=archdvn role=status>' + esc(T('Not an error · {n} edges to review').replace('{n}', ix.length)) + '</div>' + (rows != null ? rows : '<ul class="archel-list archdvl">'
+    + ix.map(i => archEdgeRow(edges[i], names, i, op === p + '\t' + i, '', devAt[i], sn)).join('') + '</ul>');
 }
 // Diagram through the 81e renderer in tag mode: nodes carry data-p (click target), edges data-c = in|out (focus colours).
 // Falls back to plain mmdBlock when anything throws. sel = module index of the focused node ('' in the overview).
@@ -296,6 +296,7 @@ function archPaint(box, head){
   // Poll repaints on every session change: same response + same view state keeps the drawing (no flicker, select keeps focus).
   const sig = [p, LANG, ARCH.op, JSON.stringify(ARCH.req), typeof archXSig === 'function' ? archXSig(p) : '', ARCH.msg, JSON.stringify(ARCH.done), archSentPh(p), run ? [run.stage, run.n, run.sid].join('/') : '', JSON.stringify(ARCH.sel), JSON.stringify(ARCH.flow || null), JSON.stringify([ARCH.scope, ARCH.lit, ARCH.nx, ARCH.ifx, ARCH.et, ARCH.dvf]), ARCH.tests, ARCH.full, typeof archReqSig === 'function' ? archReqSig(p) : '', cands.map(c => c.sid + (c.login ? '+' : '')).join(',')].join('\t');
   if(d && box._arj === d && box._arsig === sig && box.querySelector('.archtab')) return;
+  if(typeof archEdHold === 'function' && archEdHold(box, p)) return;   // ⚠before _arj / _arsig are written, so the held paint still runs later (84je)
   box._arj = d; box._arsig = sig;
   const msg = archDoneHtml(p) + (ARCH.msg ? '<div class=archmsg role=status>' + esc(ARCH.msg) + '</div>' : '');   // «ready» line sits above .archbody in every branch
   if(!d){ box.innerHTML = '<div class="strtab archtab">' + head(esc(T('Loading…'))) + '' + archWaitHtml() + '</div>'; return; }
@@ -363,6 +364,11 @@ function archPaint(box, head){
     archScrollPut(box, sm, sl); archFlowMark(box.querySelector && box.querySelector('.archfdg svg'), fl); fit(); return; }
   const pick = fa ? archFlowPick(fa.fls, ARCH.lit && ARCH.lit.p === p ? ARCH.lit.flow : '') : '';
   const ly = sel && typeof archLyHtml === 'function' ? archLyHtml(d, mods, edges, sel, si, tests, pick, any) : '';   // 84j3
+  // «Edges» list without a search: the flagged edges, the flow tree (84j6) or the flat list. ⚠Reads ARCH live: the search (84je) calls it again without a repaint.
+  const base = () => dvOn ? archDevListHtml(edges, names, p, devAt, devSn, ARCH.op)
+    : typeof archEdTreeHtml === 'function' ? archEdTreeHtml(d, names, p, { op: ARCH.op, et: ARCH.et, dv: devAt, sn: devSn, lit: ARCH.lit && ARCH.lit.p === p ? ARCH.lit.flow : null })
+    : '<ul class=archel-list>' + ord.map(o => archEdgeRow(o.e, names, o.i, ARCH.op === p + '\t' + o.i, o.io, devAt[o.i], devSn)).join('') + '</ul>';
+  const ls = box._arls = { p, d, names, devAt, devSn, dvOn, base }, car = typeof archEdCaret === 'function' ? archEdCaret(box) : null;
   box.innerHTML = '<div class="strtab archtab">' + head(hn, '', hst + pre) + (rq ? '<div class=archck>' + rq + '</div>' : '') + msg
     + '<div class=archbody' + strSplitStyle('archbody') + '><div class=archmap' + (ly ? ' inert' : '') + '><div class=archtop>' + (typeof archPathHtml === 'function' ? archPathHtml(mods, d.groups, '', ARCH.scope && ARCH.scope.p === p ? ARCH.scope : null) : '') + archBarHtml(mods, edges, '', tests0, ARCH.full, pick, false, any)
     + (lay0 ? '' : '<div class="archmsg archnol" role=status>' + esc(T('No layers — redraw the diagram')) + '</div>')
@@ -372,14 +378,13 @@ function archPaint(box, head){
     + (sel && typeof archDetHtml === 'function' ? archDetHtml(d, sel, names, ARCH.nx, { op: i => ARCH.op === p + '\t' + i, dv: i => devAt[i], sn: devSn, drawn: archDrawn(mods, edges, tests, sel, ARCH.full), lit: ARCH.lit && ARCH.lit.p === p ? ARCH.lit.flow : null })   // module detail (84j3)
       : '<aside class=archside><div class=archsh><b>' + esc(T('Edges')) + '</b><span>' + esc(T('Click for evidence · click evidence for code')) + '</span>'
     + '<button type=button class=archrf data-arf title="' + esc(T('Reload now')) + '">↻</button></div>'
-    + (dvOn ? archDevListHtml(edges, names, p, devAt, devSn, ARCH.op)
-      : typeof archEdTreeHtml === 'function' ? archEdTreeHtml(d, names, p, { op: ARCH.op, et: ARCH.et, dv: devAt, sn: devSn, lit: ARCH.lit && ARCH.lit.p === p ? ARCH.lit.flow : null })   // flow tree (84j6)
-      : '<ul class=archel-list>' + ord.map(o => archEdgeRow(o.e, names, o.i, ARCH.op === p + '\t' + o.i, o.io, devAt[o.i], devSn)).join('') + '</ul>') + '</aside>') + strSplitGrip('archbody') + '</div></div>';
+    + (typeof archEdBoxHtml === 'function' ? archEdBoxHtml(ls) : base()) + '</aside>') + strSplitGrip('archbody') + '</div></div>';
   if(typeof archZmApply === 'function') archZmApply(box.querySelector && box.querySelector('.archdg'));   // ⚠zoom first: a 1x svg clamps the restored scroll (84j8)
   const fs = ly && box.querySelector ? box.querySelector('.archly .archdg') : null;
   if(fs && typeof archLyZoomPut === 'function') archLyZoomPut(fs);   // layer zoom + route (s2 archFhRoute) before its scroll goes back
   archScrollPut(box, sm, sl, sd, slm);
   if(ly && typeof archLyFocus === 'function') archLyFocus(box);   // 84j3: modal layer takes focus only when the repaint dropped it
+  if(car) archEdCaretPut(box, car);
   if(typeof archLitNow === 'function') archLitNow(box.querySelector && box.querySelector('.archdg'));   // cached svg: lit classes go back on (the layer too)
   fit();
 }
@@ -435,7 +440,8 @@ document.addEventListener('click', ev => {
     paintStruct();
     if(hadF) kbHold('.archtab [data-ardv]');
     return; }
-  if((b = t.closest('[data-ae]'))){ const k = p + '\t' + b.dataset.ae; ARCH.op = ARCH.op === k ? '' : k; paintStruct(); return; }
+  // ⚠Keep this on one line without a trailing comment: tests/test_struct_arch_evlit_js.py extracts it.
+  if((b = t.closest('[data-ae]'))){ const k = p + '\t' + b.dataset.ae, hadF = document.activeElement === b; ARCH.op = ARCH.op === k ? '' : k; paintStruct(); if(hadF) kbHold('.archtab [data-ae="' + b.dataset.ae + '"]'); return; }
   if(t.closest('[data-arq]')){ const c = archCands(archHome(ARCH.cache[p]), SESS, p); ARCH.msg = '';
     if(archRunOf(p) || archSentPh(p) || (typeof archReqBusy === 'function' && archReqBusy(p, ARCH_PL))) return;
     if(ARCH.req && ARCH.req.p === p){ if(!ARCH.req.busy) ARCH.req = null; }   // second press closes the preview
