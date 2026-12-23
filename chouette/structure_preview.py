@@ -41,12 +41,11 @@ IMG_TYPES = {".png": "image/png", ".gif": "image/gif", ".jpg": "image/jpeg", ".j
              ".webp": "image/webp", ".avif": "image/avif", ".bmp": "image/bmp", ".ico": "image/x-icon",
              ".svg": "image/svg+xml"}
 _ASSET_TAG = re.compile(r"<(link|img|style)(?=[\s/>])", re.I)
-_STYLE_END = re.compile(r"</style\s*>", re.I)
 _STYLE_CLOSE = re.compile(r"</style", re.I)
-# Text tpl_html.inert() drops: comments, "<!…>"/"<?…>" and script text, each up to the end when never closed.
-_DEAD = re.compile(r"<(?:!(?=--).*?(?:-->|\Z)|[!?][^>]*(?:>|\Z)|script(?=[\s/>]).*?(?:</script(?=[\s/>])|\Z))", re.I | re.S)
-_CDO = re.compile(r"\A\s*<!--")
-_LT_TAG = re.compile(r"<(?=[A-Za-z/!?])")
+# Text tpl_html.inert() drops: comments, "<!…>"/"<?…>" and script text, each up to the end when never closed
+# (group 1 = a <style> start, whose text inert() keeps).
+_DEAD = re.compile(r"<(?:(style)(?=[\s/>])|!(?=--).*?(?:-->|\Z)|[!?][^>]*(?:>|\Z)"
+                   r"|script(?=[\s/>]).*?(?:</script(?=[\s/>])|\Z))", re.I | re.S)
 _IMPORT = re.compile(r"""@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?[^;]*;""", re.I)
 _URL = re.compile(r"""url\(\s*(["']?)([^"')]+?)\1\s*\)""", re.I)
 _CTX_LEAD = re.compile(r"^\$\{\s*pageContext\.request\.contextPath\s*\}")
@@ -370,15 +369,14 @@ class _Inline:
         return self.sheet(text, rel, depth)
 
     def sheet(self, text, rel, depth):
-        """CSS with `</style` removed, @import followed one level deep, url() images as data: URIs."""
-        text = _STYLE_CLOSE.sub("", _CDO.sub("", text) if self.once else text)
-
+        """CSS with `</style` escaped, @import followed one level deep, url() images as data: URIs."""
         def imp(m):
             return (self.css(m.group(2), rel, depth + 1) or "") if depth < 1 else ""
         def url(m):
             u = self.img(m.group(2), rel)
             return 'url("%s")' % u if u else m.group(0)
-        return _URL.sub(url, _IMPORT.sub(imp, text))
+        # ⚠last, and never by removal: `</st</styleyle>` or `</st@import "x";yle>` would join into a new end tag
+        return _STYLE_CLOSE.sub(r"\\3c /style", _URL.sub(url, _IMPORT.sub(imp, text)))
 
     def img(self, target, from_rel):
         t = self._local("img", target)
@@ -431,11 +429,28 @@ def _cpath(data):
     return v if isinstance(v, str) else ""
 
 
+def _dead(body):
+    """Spans of `body` that inert() drops, with its own rule for where a <style> block starts and ends."""
+    out, i = [], 0
+    while True:
+        m = _DEAD.search(body, i)
+        if not m:
+            return out
+        i = m.end()
+        if not m.group(1):
+            out.append(m.span())
+            continue
+        attrs, i, selfc = tpl_html._attrs(body, i)
+        if attrs is not None and not selfc:
+            e = tpl_html._STYLE_END.search(body, i)
+            i = e.start() if e else len(body)
+
+
 def inline_assets(body, ctx, cpath="", seen=None):
     """(body with repo stylesheets as <style> and repo images as data: URIs, notes label). Runs before tpl_html.page.
     `seen` (set) gets the rel of every stylesheet inlined where the page still shows it."""
     a, out, i = _Inline(ctx, cpath), [], 0
-    dead, k = [m.span() for m in _DEAD.finditer(body)] if seen is not None else [], 0
+    dead, k = _dead(body) if seen is not None else [], 0
     while True:
         m = _ASSET_TAG.search(body, i)
         if not m:
@@ -447,7 +462,7 @@ def inline_assets(body, ctx, cpath="", seen=None):
         name, d = m.group(1).lower(), dict(attrs)
         i, last = end, m.start() + 1
         if name == "style":
-            e = _STYLE_END.search(body, end)
+            e = tpl_html._STYLE_END.search(body, end)
             i = last = e.start() if e else len(body)
         if seen is not None:
             while k < len(dead) and dead[k][1] <= m.start():
@@ -489,8 +504,7 @@ def picked_css(root, keep, rel, picks, seen, cpath=""):
         elif not a._room("css", len(text)):
             st = "cap"
         else:
-            # ⚠inert() reads "<x" and "<!--" inside CSS as markup and could drop the page after it: CSS-escape the "<"
-            out.append("<style>" + _LT_TAG.sub(r"\\3c ", a.sheet(text, p, 0)) + "</style>")
+            out.append("<style>" + a.sheet(text, p, 0) + "</style>")
             st = "cap" if a.lost["css"] > css0 else "cut" if len(ctx.trunc) > cuts \
                 else "img" if a.lost["img"] > img0 else "in"
         sts.append({"p": p, "st": st})

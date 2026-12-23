@@ -29,7 +29,20 @@ URL_ATTRS = frozenset(("href", "src", "srcset", "action", "formaction", "poster"
                        "ping", "cite", "longdesc", "usemap", "manifest", "codebase"))
 _WS = " \t\n\r\f"
 _SCRIPT_END = re.compile(r"</script[\s/>]", re.I)
-_BAD_NAME = re.compile(r"[\"'<`\x00]")
+_BAD_NAME = re.compile(r"[\"'<=`\x00]")     # "=": ` a =b="x onerror=1"` would be re-read as a='b="x' + a live onerror
+_STYLE_END = re.compile(r"</style[ \t\n\r\f/>]", re.I | re.A)     # structure_preview finds style blocks with it too
+# Tags whose content is text up to their own end tag.
+_TEXT_END = {"style": _STYLE_END, "title": re.compile(r"</title[ \t\n\r\f/>]", re.I | re.A),
+             "textarea": re.compile(r"</textarea[ \t\n\r\f/>]", re.I | re.A)}
+_ESC = r"\\(?:[0-9a-f]{1,6}(?:\r\n|[ \t\n\r\f])?|\r\n|.|\Z)"      # one CSS escape; a hex one takes one space with it
+# ⚠Every alternative can end at \Z: one that fails at the end of a 4 MB sheet is retried from each opener (quadratic).
+_CSS_TOK = re.compile(
+    r"(?P<lit>/\*.*?(?:\*/|\Z)"
+    r'|"[^"\\\n\r\f]*(?:' + _ESC + r'[^"\\\n\r\f]*)*"?'
+    r"|'[^'\\\n\r\f]*(?:" + _ESC + r"[^'\\\n\r\f]*)*'?"
+    r"|(?<![\w\u0080-\U0010ffff-])url\((?![ \t\n\r\f]*[\"'])[^)\\]*(?:" + _ESC + r"[^)\\]*)*\)?)"
+    r"|(?P<esc>" + _ESC + r")|(?P<cdo><!--|<!\[CDATA\[)|<(?=[a-z/!?])", re.I | re.A | re.S)
+_CSS_LT = re.compile(_ESC + r"|<(?=[a-z/!?])", re.I | re.A | re.S)
 
 
 def _ph(tag):
@@ -80,16 +93,36 @@ def _tag(name, attrs, closing):
             continue                              # event handlers never survive
         if a in URL_ATTRS and not (name == "img" and a == "src" and v and _DATA_IMG.match(v)):
             a = "data-tpl-" + a.replace(":", "-")         # ⚠only an inline data: image keeps a live src
-        parts.append(" " + a if v is None else ' %s="%s"' % (a, v.replace('"', "&quot;")))
+        parts.append(" " + a if v is None else ' %s="%s"' % (a, v.replace('"', "&quot;").replace("<", "&lt;")))
     parts.append(" />" if closing else ">")
     return "".join(parts)
+
+
+def _lt(m):
+    return r"\3c " if m.group() in ("<", r"\<") else m.group()
+
+
+def _css_tok(m):
+    t = m.group()
+    if m.group("lit"):
+        return _CSS_LT.sub(_lt, t) if "<" in t else t
+    if m.group("esc"):
+        return _lt(m)
+    return " " if m.group("cdo") else "< "        # ⚠not "\3c " here: it would start an identifier (`400px<width`)
+
+
+def _css(text):
+    """Style text with the same CSS meaning and no '<' before a letter, '/', '!' or '?' (a browser could read a tag)."""
+    return _CSS_TOK.sub(_css_tok, text) if "<" in text else text
 
 
 def inert(s, dropped=None):
     """HTML with active/loading tags removed (BOX_TAGS -> placeholders), URL attributes renamed and on* removed.
     `dropped` (dict) gets {tag: count} of every removed start tag.
-    ⚠Every '<' in the output is a tag this function wrote; any other '<' becomes '&lt;' so the browser re-reads the
-    same structure. Comments, doctype and processing instructions are dropped (a browser can end a comment earlier)."""
+    ⚠Every '<' in the output that a browser could read as a tag is one this function wrote: any other becomes '&lt;'
+    (attribute values, <title> and <textarea> text included), and in <style> text `_css` rewrites it (a character
+    reference is not decoded there). ⚠Never copy style text raw: inside <svg> or <math> a browser reads it as markup.
+    Comments, doctype and processing instructions are dropped (a browser can end a comment earlier)."""
     s = s if isinstance(s, str) else ""
     out, i, n = [], 0, len(s)
     while i < n:
@@ -141,6 +174,14 @@ def inert(s, dropped=None):
                 i = n if g < 0 else g + 1
             continue
         out.append(_tag(name, attrs, selfc))
+        if name in _TEXT_END and not selfc:       # self-closing: really empty inside <svg>
+            m = _TEXT_END[name].search(s, i)
+            t = s[i:m.start() if m else n]
+            out.append(_css(t) if name == "style" else t.replace("<", "&lt;"))
+            if not m:
+                out.append("</%s>" % name)
+                break
+            i = m.start()
     return "".join(out)
 
 

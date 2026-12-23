@@ -124,7 +124,14 @@ class Picks(Base):
             self.assertTrue(self.body(r).startswith("<style>"))
             self.assertEqual(self.body(r).count("</style>"), 4)     # one per sheet: "</style" in a pick closes nothing
             self.assertNotIn("<b>", r["html"])
-            self.assertIn("<style> .cdo{}", r["html"])              # legacy "<!--" wrapper dropped, rule kept
+            self.assertIn("<style>  .cdo{}", r["html"])             # legacy "<!--" wrapper dropped, rule kept
+
+    def test_r3_end_tag_never_joined_in_a_pick(self):
+        self.put("p.css", '.p1{}</st</styleyle><b>one</b></st@import "gone.css";yle><b>two</b>')
+        r = self.post(["p.css"])[1]
+        self.order(self.body(r), ".p1{}", "one", "two", "</style>", "<p>A</p>")
+        self.assertEqual(self.body(r).count("</style>"), 1)
+        self.assertNotIn("<b>", r["html"])
 
     def test_r3_same_file_once(self):
         self.put("x.css", ".x1{}")
@@ -157,7 +164,8 @@ class Picks(Base):
         for name, src in (("comment", "<p>A</p><!-- %s -->" % link),
                           ("conditional comment", "<p>A</p><!--[if lt IE 9]>%s<![endif]-->" % link),
                           ("script string", "<p>A</p><script>document.write('%s')</script>" % link),
-                          ("commented @import", '<p>A</p><style><!-- @import "x.css"; --></style>'),
+                          ("style in a comment", '<p>A</p><!-- <style>@import "x.css";</style> -->'),
+                          ("style in a script", """<p>A</p><script>w('<style>@import "x.css";</style>')</script>"""),
                           ("unclosed comment", "<p>A</p><!-- " + link),
                           ("unclosed script", "<p>A</p><script>" + link)):
             with self.subTest(name):
@@ -172,7 +180,10 @@ class Picks(Base):
                           ("dead and live", "<!-- %s --><p>A</p>%s" % (link, link)),
                           ("after a script", "<script>x()</script><p>A</p>" + link),
                           ("before a comment", "<p>A</p>%s<!-- b -->" % link),
-                          ("live @import", '<!-- a --><p>A</p><style>@import "x.css";</style><!-- b -->')):
+                          ("legacy wrapped @import", '<p>A</p><style><!-- @import "x.css"; --></style>'),
+                          ("comment open in CSS", "<style>/* <!-- */</style><p>A</p>" + link),
+                          ("script open in CSS", "<style title='a>b'>/* <script> */</style ><p>A</p>" + link),
+                          ("live @import",'<!-- a --><p>A</p><style>@import "x.css";</style><!-- b -->')):
             with self.subTest(name):
                 self.put("a.jsp", src)
                 r = self.get()

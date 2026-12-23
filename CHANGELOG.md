@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: a run whose stage agent was continued with a second message now closes when the remaining stages are skipped; it stayed open and was missing from the results. The same holds when the stages were skipped while the agent was still working: the run closes with the session's next tool call.
 - Overview: a session card lists a repo in «Repos» also when its files were written through a shell variable (`R=/repo; cd $R; …`).
 - Structure: in a repo with more than 1,500 files, a file name typed into the source window's filter before the list appeared now shows its matches; they were hidden inside closed folders.
+- Structure: in the JSP and HTML preview, a `<` inside a page's CSS no longer hides the rest of the page or breaks media queries such as `width < 600px`.
 
 ## [0.29.0] - 2026-12-23
 
