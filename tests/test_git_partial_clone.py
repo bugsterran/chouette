@@ -43,7 +43,7 @@ class PartialClone(unittest.TestCase):
         return subprocess.run(["git", "-C", self.repo] + list(a), check=True, capture_output=True).stdout.decode("utf-8").strip()
 
     def write(self, rel, text):
-        with open(os.path.join(self.repo, rel), "w", encoding="utf-8") as f:
+        with open(os.path.join(self.repo, rel), "w", encoding="utf-8", newline="") as f:   # ⚠Windows would write \r\n; bytes are compared
             f.write(text)
 
     def drop(self, partial=True):
