@@ -36,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 
 - Template preview: a hostile or broken page can no longer use gigabytes of memory or minutes of time; images, included text (2 MB), expression work and generated mock data are capped, and a note says when a render was cut short.
+- Approvals: invisible and direction-changing characters in a permission request are shown as `U+XXXX`, so the popup cannot show a different command from the one you sign.
 
 ## [0.29.0] - 2026-12-23
 

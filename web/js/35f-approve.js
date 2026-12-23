@@ -99,15 +99,28 @@ function apvAgentLab(sid, aid){
   const lab = s && (s.lab || s.desc);
   return lab ? String(plStrip(lab)) : T('Subagent') + ' ' + aid.slice(0, 8);
 }
+// Escaped text with every character that draws nothing or reorders the line shown as its code point. ⚠The signed input stays the raw text.
+//   Kept as is: printable text, a plain space, tab, newline. ⚠Not only bidi marks: a tag character or a no-break space hides or fakes text too.
+//   Last two parts: printable by category but drawn blank (blank braille, null notehead), and marks drawn over the letter before them.
+const APV_HID = /[^\P{C}\n\t]|[^\P{Z} ]|\p{DI}|[\u2800\u{13441}\u{16FE4}\u{1D159}]|[\u0334-\u0338\u20D2-\u20F0\u{1D167}-\u{1D169}\p{Me}]/gu;
+function apvShow(s){
+  s = String(s);
+  let h = '', i = 0;
+  for(const m of s.matchAll(APV_HID)){
+    h += esc(s.slice(i, m.index)) + '<span class=apvhid>U+' + m[0].codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + '</span>';
+    i = m.index + m[0].length;
+  }
+  return h + esc(s.slice(i));
+}
 // Tool input as key/value lines (Bash `command` first); every key and value in full. Not JSON = the raw text.
 function apvInputHtml(input){
   let o = null;
   try{ o = JSON.parse(input); }catch(e){ o = null; }
-  if(!o || typeof o !== 'object' || Array.isArray(o) || !Object.keys(o).length) return esc(input);
+  if(!o || typeof o !== 'object' || Array.isArray(o) || !Object.keys(o).length) return apvShow(input);
   const ks = Object.keys(o).sort((a, b) => (b === 'command') - (a === 'command'));
   return ks.map(k => {
     const s = typeof o[k] === 'string' ? o[k] : JSON.stringify(o[k], null, 2);
-    return '<span class=apvk>' + esc(k) + '</span>' + (s.indexOf('\n') >= 0 ? '\n' : ' ') + esc(s);
+    return '<span class=apvk>' + apvShow(k) + '</span>' + (s.indexOf('\n') >= 0 ? '\n' : ' ') + apvShow(s);
   }).join('\n');
 }
 // Hook rejection codes (perm_approve.py `rej`) -> fixed texts; the code itself is never shown or passed through T().
@@ -128,7 +141,7 @@ function apvItemHtml(it){
   const nt = APV_NOTE && APV_NOTE.nonce === it.nonce ? APV_NOTE : null;
   const dis = off ? ' disabled' : '', n = esc(it.nonce);
   let h = '<div class=apvi data-n="' + n + '"><div class=apvh><span class=apvdot aria-hidden=true></span><b>' + esc(T('Permission request')) + '</b>'
-    + '<span class=apvt>' + esc(it.tool) + '</span><span class=apvw>' + esc(it.aid ? apvAgentLab(APV.sid, it.aid) : T('Main session')) + '</span></div>'
+    + '<span class=apvt>' + apvShow(it.tool) + '</span><span class=apvw>' + apvShow(it.aid ? apvAgentLab(APV.sid, it.aid) : T('Main session')) + '</span></div>'
     + '<pre class=apvin data-n="' + n + '" tabindex=0>' + apvInputHtml(it.input) + '</pre>';
   if(it.rej && !sent) h += '<div class=apvrej role=alert>' + esc(apvRejText(it.rej)) + '</div>';
   if(APV_PK) h += '<div class=apvq>' + esc(APV_PD === 'deny' ? T('Deny this request?') : T('Allow this request?')) + '</div>';

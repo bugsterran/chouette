@@ -107,6 +107,12 @@ const reset = () => { APV = {sid: '', items: [], passkey: false, cred: '', demo:
   reset(); getJ = async () => reply([item({input: '{"command":"echo <script>x</script>","description":"say \\"hi\\""}', aid: 'a1234567890abcdef', tool: 'Bash<i>'})]);
   await apvPoll(); R.escHtml = apvHtmlOf();
   R.plain = apvInputHtml('not json <b>');
+  const cp = n => String.fromCodePoint(n);
+  R.hid = [0x202E, 0x2066, 0x200B, 0xAD, 0xA0, 0x3000, 0x2028, 0x3164, 0xFE0F, 0xE0041, 0xFEFF, 0x0D, 0x1B, 0x7F, 0xD800, 0x2800, 0x1D159, 0x13441, 0x16FE4, 0x0335, 0x0338, 0x20E5, 0x0488, 0x1D167].map(n => [n.toString(16).toUpperCase().padStart(4, '0'), apvShow('a' + cp(n) + '<b')]);
+  R.seen = apvShow('ls\t-la\n\uD55C\uAE00 \u05D0 e\u0301 \u{1F600} & <x>');
+  R.hidKey = apvInputHtml(JSON.stringify({['com' + cp(0x200B) + 'mand']: 'rm' + cp(0x202E) + ' x', n: {k: cp(0x2067)}}));
+  R.hidRaw = apvInputHtml('raw' + cp(0x202E));
+  R.hidTool = apvItemHtml({nonce: 'A'.repeat(24), tool: 'Ba' + cp(0x202E) + 'sh', input: '{}', hash: '', aid: ''});
   // R4: no controls unless the feature runs and a passkey is registered
   reset(); getJ = async () => reply([item()], {passkey: false}); await apvPoll(); R.noKey = apvHtmlOf();
   reset(); FEATS = {}; getJ = async () => { R.offFetched = true; return reply([item()]); }; await apvPoll(); R.offHtml = apvHtmlOf();
@@ -279,6 +285,15 @@ class ApproveJs(unittest.TestCase):
         self.assertLess(h.index(">command<"), h.index(">description<"))   # Bash command first
         self.assertIn("The terminal dialog also still works", h)
         self.assertEqual(self.R["plain"], "not json &lt;b&gt;")
+
+    def test_r1_hidden_characters_shown_as_code_points(self):
+        for code, html in self.R["hid"]:
+            self.assertEqual(html, "a<span class=apvhid>U+%s</span>&lt;b" % code)
+        self.assertEqual(self.R["seen"], "ls\t-la\n\ud55c\uae00 \u05d0 e\u0301 \U0001f600 &amp; &lt;x&gt;")
+        for part in ("com<span class=apvhid>U+200B</span>mand", "rm<span class=apvhid>U+202E</span> x", "U+2067"):
+            self.assertIn(part, self.R["hidKey"])
+        self.assertIn("U+202E", self.R["hidRaw"])
+        self.assertIn("Ba<span class=apvhid>U+202E</span>sh", self.R["hidTool"])
 
     def test_r4_no_controls_without_feature_or_passkey(self):
         self.assertEqual(self.R["noKey"], "")

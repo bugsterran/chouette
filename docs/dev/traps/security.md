@@ -57,6 +57,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 - **A process running as the same user can rewrite `approve/passkey.json` and approve** (feature `approve`).
   - Cause: the hook trusts the key file in `DATA_DIR` (0600, `O_NOFOLLOW`); anything with the user's file access can replace it with its own key.
+- **Hidden characters could make the approval popup show another command than the one signed** (`web/js/35f-approve.js` `apvShow`, `APV_HID`).
+  - Cause: `esc()` leaves U+202E, zero-width and tag characters, CR and no-break spaces as they are; right-to-left letters alone reorder the signs around them. Blank braille U+2800 and overlay marks (U+0335) are printable by category and still hide text.
+  - ⇒ each such character is drawn as `U+XXXX`, and `.apvin`/`.apvt` use `unicode-bidi:bidi-override` (stored order). Test: `tests/test_approve_js.py` `test_r1_hidden_characters_shown_as_code_points`.
+  - ⚠Display only: the hash and the signature stay over the raw input. Never strip the characters instead of showing them.
+
   - ⇒ documented limit (AGENTS.md rule 7, docs/HOOKS.md). The passkey guards against the page and other OS users only because the feature is macOS-only (the same-UID peer gate exists only there; the hook is silent elsewhere, `test_r4_off_macos_silent`); register needs `chouette approve arm` and removal is `chouette approve reset`, both in a terminal.
   - ⚠Do not describe the feature as protection against local malware or the own account; never enable it off macOS without a peer check.
 

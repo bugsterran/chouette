@@ -13,6 +13,10 @@
   background:var(--nx-panel,#121417);border:1px solid var(--nx-rule,#252629);border-radius:3px;font-family:var(--mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:12px;line-height:1.45}
 .apvin:focus{outline:none;border-color:var(--nx-info,#5899f3)}
 .apvk{color:var(--nx-t3,#84868c)}
+/* Left to right in stored order: right-to-left letters alone (no hidden mark) also reorder the signs around them. */
+.apvin,.apvt{direction:ltr;unicode-bidi:bidi-override}
+.apvw{unicode-bidi:isolate}
+.apvhid{color:var(--nx-warn,#e2b341);border:1px solid currentColor;border-radius:3px;padding:0 3px;margin:0 1px;font-size:.85em}
 .apvrej,.apverr{color:var(--nx-err,#f45460);margin:0 0 6px}
 .apvq{font-weight:600;margin:0 0 6px}
 .apva{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
