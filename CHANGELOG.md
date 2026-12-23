@@ -22,7 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: the first open after a commit no longer takes about 6 seconds in a repo with many commits. The points on the time slider now stay on the same commits, so only the new commit is analysed; a long history shows 9 or 10 points.
 - macOS service: the viewer is registered as an interactive launchd job, so macOS no longer throttles it while other programs keep the machine busy. An existing installation needs the `ProcessType` line from `docs/CONFIG.md` in its plist, then `launchctl bootout` and `bootstrap`.
 - Overview: after `/new`, `/resume` or `/fork` in pi, the previous session no longer stays as a separate «Ended» card while its terminal goes on under a new session.
-- Pipelines: a run whose stage agent was continued with a second message now closes when the remaining stages are skipped; it stayed open and was missing from the results.
+- Pipelines: a run whose stage agent was continued with a second message now closes when the remaining stages are skipped; it stayed open and was missing from the results. The same holds when the stages were skipped while the agent was still working: the run closes with the session's next tool call.
 - Overview: a session card lists a repo in «Repos» also when its files were written through a shell variable (`R=/repo; cd $R; …`).
 
 ## [0.29.0] - 2026-12-23

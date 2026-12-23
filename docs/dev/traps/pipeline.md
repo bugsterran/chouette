@@ -590,6 +590,11 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Fix: a repeat of an id already in `a` is also counted in `vp[stage].rep`, and `_agents_ended` compares the ids with n - rep (no key = 0); a second id, a Post without an id or an unanswered continuation still keeps the run open.
 - ⚠Never lower `n` and never read `rep` in `_verdict_pass`: a BLOCKING reviewer continued to CLEAN in the same round must stay unknown = loop-back allowed. `tests/test_pl_flow_judge.py` `test_bg_stage_continued_agent_answered_closes_run` · `tests/test_pl_flow_verdict.py` `test_same_round_continuation_stays_unknown`.
 
+## Skips declared before the background agent ended left the run open (`hooks/plf_order.py` `_settle`)
+- Cause: `_skip_ends` was asked only when a `[pl-skip:]` arrived, and no event tells this hook that a background agent ended, so skips that came first never closed the run nor wrote its row.
+- Fix: main's next cc Pre asks again and closes the run at the agent's last transcript write (`_agents_end_t`), not at the time of that call; a session with no further call keeps the run open for the viewer's idle close.
+- ⚠Never settle a run whose cur is the last stage (main's commit closes it and is stamped on it; ★2026-12-23 replay of recorded open runs: 27 of 45 closed only without this check), on a call tagged for that run (it continues the stage), on a subagent's call or on a `git commit` (`_commit_close` owns it and stamps `cm`). `tests/test_pl_flow_judge.py` `test_rest_skipped_before_agent_ended_closes_on_next_call`.
+
 ## Refused dispatch left in the stage count (`hooks/plf_stage.py` `_pend_prune`)
 - Cause: `pre()` raises `st[stage].n` and `inflight` for every dispatch Pre; a call refused before it ran (auto-mode classifier, permission, another hook) gets no Post, so the ledger counted the refused try and its re-send (★11-14 live: n=4 for 2 reviewers), and the real Post kept `inflight` at 1 and withheld «PASS → next» for up to LOST_S.
 - Fix: a dispatch Pre records `[tool_use_id, stage]` in `r["pend"]`; its Post removes it, then prunes: reads the session transcript tail (1 MB) and takes back every pending id that already has a `tool_result` line (n and inflight minus 1) before `post()` counts what is left. The next Pre and `_ledger_add` prune again as the fallback.

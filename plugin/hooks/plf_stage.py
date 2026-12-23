@@ -529,6 +529,14 @@ def _agents_ended(r, title):
         return False
 
 
+def _agents_end_t(r, title, now):
+    """When the last agent (or judge) of `title`'s current pass stopped writing: newest transcript mtime, within [last activity, now]."""
+    jg = (r.get("jg") or {}).get(title) or {}
+    d = os.path.join(plf_base._TP[0][:-len(".jsonl")], "subagents")
+    ts = [os.path.getmtime(os.path.join(d, "agent-%s.jsonl" % x)) for x in r["vp"][title]["a"] + [jg[k] for k in "ab" if k in jg]]
+    return min(now, max(ts + [_last_seen(r)]))
+
+
 def _skip_ends(st, r):
     """True when cur is finished (done/skipped, or its background agents ended; nothing in flight, no pending return)
     and every plain stage after it is skipped."""

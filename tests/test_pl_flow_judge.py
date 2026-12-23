@@ -381,6 +381,55 @@ class Judge(_Base):
                 r = self.run_()
                 self.assertEqual((r["skipok"], r["end"], r["st"]["설계"]["s"], self._rows()), (list(self.REST), 0, "run", []))
 
+    def _bash(self, desc="look", cmd="true", **kw):
+        self._call(dict({"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": SID, "cwd": self.proj,
+                         "tool_input": {"command": cmd, "description": desc}, "transcript_path": self.tp}, **kw))
+
+    def test_rest_skipped_before_agent_ended_closes_on_next_call(self):
+        """The skips came first: main's next call after the report closes the run at the agent's last write, once."""
+        self._bg_design(recs=V._running(), judges=())
+        self._skip(*self.REST)
+        self._bash()
+        self.assertEqual((self.run_()["end"], self._rows()), (0, []))   # still running
+        self.agent("d1", V._handback("spec"), append=True)
+        ended = self.t + 5
+        os.utime(os.path.join(self.subs, "agent-d1.jsonl"), (ended, ended))
+        self.t += 600
+        self._bash(agent_id="d9")                       # a subagent's call never settles
+        self._bash("[pl:%s/설계] more" % N)              # nor does work tagged for this run
+        self.assertEqual((self.run_()["end"], self._rows()), (0, []))
+        os.utime(os.path.join(self.subs, "agent-d1.jsonl"), (self.t + 5, self.t + 5))
+        want, self.t = self.t + 5, self.t + 600
+        for _ in range(2):
+            self._bash()
+            r = self.run_()
+            self.assertEqual((r["end"], r["st"]["설계"]["s"]), (want, "done"))
+            self.assertEqual([(x["end"], x["ss"]["설계"]["s"]) for x in self._rows()], [(want, "done")])
+
+    def test_last_stage_agent_ended_waits_for_the_commit(self):
+        """cur = the last stage: an ended agent settles nothing, main's commit closes the run and is stamped."""
+        self._skip(*("설계",) + self.REST[:-1])
+        self.agent("d1", V._handback("live ok"))
+        self.assertIsNone(self.ev("PreToolUse", self.REST[-1], bg=True))
+        self.ev("PostToolUse", self.REST[-1], bg=True, resp={"agentId": "d1"})
+        self.t += 60
+        self._bash()
+        self.assertEqual((self.run_()["cur"], self.run_()["end"], self._rows()), (self.REST[-1], 0, []))
+        self._bash(cmd="git commit -m x")
+        self.assertEqual((self.run_()["end"], self.run_()["st"][self.REST[-1]]["cm"]), (self.t, [self.t]))
+
+    def test_unsettled_run_stays_open_on_next_call(self):
+        cases = {"continuation unanswered": (V._handback("x") + V._prompt(), self.REST),
+                 "a stage left": (V._handback("x"), self.REST[:-1]), "nothing skipped": (V._handback("x"), ())}
+        for name, (recs, skips) in cases.items():
+            with self.subTest(name):
+                self._reset()
+                self._bg_design(recs=recs, judges=())
+                self._skip(*skips)
+                self.t += 60
+                self._bash()
+                self.assertEqual((self.run_()["end"], self.run_()["st"]["설계"]["s"], self._rows()), (0, "run", []))
+
     def test_bg_stage_later_stage_not_skipped_keeps_run_open(self):
         self._bg_design()
         self._skip("구현", "검증", "라이브 검증")   # 리뷰 neither run nor skipped

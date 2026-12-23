@@ -147,6 +147,8 @@ def _main(plat, ev):
             _me = _ty.SimpleNamespace(**_ns)   # every module's current (test-patched) names
         except Exception:
             _g = None
+        if plat == "cc":
+            plf_order._settle(ev, plf_base._now())   # ⚠before the checks below: a settled run no longer counts as open
         denied = plf_none._none_pre(plat, ev)
         if not denied:
             # ⚠one JSON object per Pre: with a nudge pending the flow's output is buffered and wins if non-empty

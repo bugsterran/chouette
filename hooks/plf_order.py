@@ -356,6 +356,50 @@ def _commit_close(ev, now):
         pass
 
 
+def _settle(ev, now):
+    """Main's next cc Pre closes a run whose later stages were all skipped while cur's background agent still ran:
+    nothing tells this hook the agent ended. ⚠A call tagged for that run continues it, and a `git commit` is
+    _commit_close's: neither settles. Ends at the agent's last write, not now. Fail-silent, never denies."""
+    try:
+        sid, ti = ev.get("session_id"), ev.get("tool_input")
+        if ev.get("hook_event_name") != "PreToolUse" or ev.get("agent_id") or not plf_base._TP \
+                or not (isinstance(sid, str) and plf_base.SID.fullmatch(sid)):
+            return
+        ti = ti if isinstance(ti, dict) else {}
+        desc = " ".join(str(ti.get(k) or "") for k in ("description", "summary"))
+        if ev.get("tool_name") in plf_base.SHELL and plf_base._commit_m(plf_base._shell_cmd(ti)):
+            return
+        path = os.path.join(plf_base.MARK_DIR, sid + ".runs.json")
+
+        def ready(d):
+            for rn, r in d["runs"].items():
+                e = (r.get("st") or {}).get(r.get("cur")) if isinstance(r, dict) else None
+                if not isinstance(e, dict) or e.get("s") != "run" or not e.get("n") or not r.get("skipok") or r.get("end") \
+                        or r.get("stop") or ("[pl" in desc and ":%s/" % rn in desc) or plf_store._apply_off(r.get("proj")):
+                    continue
+                st = plf_store._stages(r.get("proj"), rn)
+                # ⚠cur on the last stage stays open: main's commit closes it and is stamped on it
+                if st and plf_store._plain_next(st[0], plf_store._idx(st[0], r["cur"])) >= 0 and plf_stage._skip_ends(st[0], r):
+                    yield rn, r
+        if not os.path.exists(path) or not any(ready(plf_store._load(path))):   # lockless peek: almost every call ends here
+            return
+        with plf_store._Lock(path) as lk:
+            if not lk.ok:
+                return
+            d = plf_store._load(path)
+            hit = list(ready(d))
+            for rn, r in hit:
+                end = plf_stage._agents_end_t(r, r["cur"], now)
+                plf_stage._mark(r, r["cur"], "done", end)   # ⚠before _ledger_add: the row needs the stage outcome
+                r["end"] = end
+                plf_ledger._ledger_add(r, rn, end)
+                plf_ledger._closed(r["proj"], rn, repo=r.get("repo"))
+            if hit:
+                plf_store._save(path, d)
+    except Exception:
+        pass
+
+
 def _closed_tail(r, st, title, now):
     """True when a Bash of `title` hits a run closed on its last stage `title`: only that stage's t1 moves.
     ⚠more Bash of a closed last stage must not open a new run (its outcome map would reset); t1 moves so the stage's
