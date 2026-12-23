@@ -358,6 +358,27 @@ class Picks(Base):
         with mock.patch.object(ST, "FILE_MAX_BYTES", 40), mock.patch.object(SPV, "PICK_IMGS_MAX", 0):
             self.assertEqual(self.sts(self.get()), ["cut", "in"])   # cut wins over img
 
+    def test_images_over_a_cap_are_counted_but_not_read(self):
+        body = "".join('<img src="i/one%d.png">' % i for i in range(9)) + '<img src="i/none.png">'
+        self.imgs("one", 9)
+        self.put("i/one8.png", b"P" * 50)
+        uri = len(SPV.base64.b64encode(b"P" * 20)) + len("data:image/png;base64,")
+        reads, orig = [], SPV._bytes
+
+        def spy(root, keep, rel, cap):
+            reads.append(rel)
+            return orig(root, keep, rel, cap)
+        for caps in ({"INLINE_FILES_MAX": 2}, {"INLINE_BUDGET": 2 * uri}):
+            del reads[:]
+            a = SPV._Inline(SPV._Ctx(self.root, self.keep[self.root], "a.jsp"))
+            with mock.patch.multiple(SPV, _bytes=spy, ASSET_MAX=40, **caps), \
+                    mock.patch.object(SPV, "_Inline", lambda *_a: a):
+                out, label = SPV.inline_assets(body, a.ctx)
+            self.assertEqual(out.count("data:image/png"), 2)
+            self.assertEqual(label, "img 2 inlined · 1 not found · 6 over the inline cap · 1 too large")
+            self.assertEqual(reads, ["i/one0.png", "i/one1.png"])
+            self.assertEqual(sum(isinstance(u, str) for u in a.uri.values()), 2)    # nothing kept for the rest
+
     def test_r3_page_caps_stay_shared(self):
         self.imgs("own", 2)
         self.put("own2.css", ".own2{}")

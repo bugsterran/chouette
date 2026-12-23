@@ -8,14 +8,15 @@ renderer emits plain text there and never a placeholder box that would break the
 through `read(target, from_rel) -> (rel, text) | (None, reason)`; scriptlets, expressions and declarations become
 notes only (an expression keeps a small «expr» placeholder). Action tags are `p:name` with p in `BASE_PREFIXES` or a declared taglib prefix;
 inside an HTML start tag any prefix is a tag (an include fragment has no taglib lines; noted once per prefix).
-⚠Nothing is evaluated here. Owns `INC_DEPTH_MAX`, `INC_FILES_MAX`, `NEST_MAX`, `NOTES_MAX`, `TAG_HEAD_MAX`, `BASE_PREFIXES`.
+⚠Nothing is evaluated here. Owns `INC_DEPTH_MAX`, `INC_FILES_MAX`, `PARSE_MAX`, `NEST_MAX`, `NOTES_MAX`, `TAG_HEAD_MAX`, `BASE_PREFIXES`.
 """
 import bisect
 import re
-from chouette.tpl_el import ElError, el_end, el_parse
+from chouette.tpl_el import ElEnds, ElError, el_parse
 
 INC_DEPTH_MAX = 8              # include chain below the previewed file
 INC_FILES_MAX = 64             # read() calls per document (parse + render-time includes)
+PARSE_MAX = 2 << 20            # chars parsed per document; ⚠a file is parsed again for each include of it
 NEST_MAX = 100                 # open action tags, include levels counted in — bounds render recursion
 NOTES_MAX = 200
 TAG_HEAD_MAX = 8000            # chars scanned for one action tag's attributes (bounds a broken tag's rescans)
@@ -23,7 +24,8 @@ BASE_PREFIXES = frozenset(("c", "fmt", "jsp"))
 _CAND = re.compile(r"<%|</?[A-Za-z][\w-]*:[A-Za-z]|[$#]\{")
 _QNAME = re.compile(r"<(/?)([A-Za-z][\w-]*):([A-Za-z][\w.-]*)")
 _ANAME = re.compile(r"\s*([A-Za-z_][\w:.-]*)\s*=\s*")
-_DATTR = re.compile(r"""([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+# ⚠The value is optional so that a name without one is consumed: failing there retried every suffix of a long name.
+_DATTR = re.compile(r"""([A-Za-z_][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?""")
 _DNAME = re.compile(r"\s*([A-Za-z][\w.]*)")
 _PH = {"<%=": ("expression", "expr"), "<%!": ("declaration", "declaration")}
 _HTML_CH = re.compile(r"[<>\"']")
@@ -52,7 +54,7 @@ class JspDoc(object):
     def __init__(self, read):
         self.read, self.notes, self.inc, self.reads = read, [], [], 0
         self.prefixes, self.undecl = set(BASE_PREFIXES), set()
-        self.kids, self.hs = [], None
+        self.kids, self.hs, self.ends, self.no_gt, self.chars = [], None, None, False, 0
 
     def note(self, k, label, line):
         if len(self.notes) < NOTES_MAX:
@@ -78,6 +80,8 @@ class JspDoc(object):
             return self._inc_ph(target, str(text or "not found"), line)
         if rel in stk:
             return self._inc_ph(target, "cycle", line)
+        if self.chars + len(text) > PARSE_MAX:
+            return self._inc_ph(target, "too much text", line)
         if rel not in self.inc:
             self.inc.append(rel)
         return {"t": "inc", "rel": rel, "line": line, "kids": self.parse(text, rel, stk + (rel,), base)}
@@ -86,7 +90,7 @@ class JspDoc(object):
         """Node for `<%@ name attrs %>` (or `<jsp:directive.name>`): include -> inc/ph, others -> None (stripped)."""
         m = _DNAME.match(body)
         name = m.group(1) if m else ""
-        attrs = dict((x.group(1), x.group(2) if x.group(2) is not None else x.group(3)) for x in _DATTR.finditer(body))
+        attrs = dict((x.group(1), x.group(x.lastindex)) for x in _DATTR.finditer(body) if x.lastindex > 1)
         return self._dir_node(name, attrs, rel, stk, line, base)
 
     def _dir_node(self, name, attrs, rel, stk, line, base):
@@ -99,13 +103,15 @@ class JspDoc(object):
 
     def parse(self, src, rel, stk, base=0):
         """Nodes of one file; `base` = nesting already used by the includer."""
+        self.chars += len(src)
         nl = [m.start() for m in re.finditer("\n", src)]
 
         def ln(i):
             return bisect.bisect_left(nl, i) + 1
         root = {"t": "root", "kids": []}
         stack, buf, at = [root], [], [0]
-        outer_hs, self.hs = self.hs, None              # HTML start-tag state; an include starts outside any tag
+        outer = self.hs, self.ends, self.no_gt         # per-file state; an include starts outside any HTML tag
+        self.hs, self.ends, self.no_gt = None, ElEnds(src), False
 
         def flush():
             if buf:
@@ -136,7 +142,7 @@ class JspDoc(object):
         flush()
         for nd in stack[1:]:
             self.note("unclosed", "<%s:%s> not closed; closed at end of file" % (nd["p"], nd["n"]), nd["line"])
-        self.hs = outer_hs
+        self.hs, self.ends, self.no_gt = outer
         return root["kids"]
 
     def _el(self, src, j, buf, text, flush, stack, ln):
@@ -145,7 +151,7 @@ class JspDoc(object):
                 buf[-1] = buf[-1][:-1]
             text(src[j:j + 2], j)
             return j + 2
-        e = el_end(src, j)
+        e = self.ends.end(j)
         if e < 0:
             text(src[j:j + 2], j)
             return j + 2
@@ -204,7 +210,7 @@ class JspDoc(object):
             v = v0
             while v < lim and src[v] != q:
                 if src[v] in "$#" and src.startswith("{", v + 1) and src[v - 1] != "\\":
-                    e = el_end(src, v)
+                    e = self.ends.end(v)
                     if e > 0:
                         v = e
                         continue
@@ -228,7 +234,8 @@ class JspDoc(object):
                 self.note("tag", "<%s:...> undeclared taglib prefix (fragment?) treated as a tag" % p, ln(j))
         qn = p + ":" + nm
         if close:
-            gt = src.find(">", m.end())
+            gt = -1 if self.no_gt else src.find(">", m.end())
+            self.no_gt = gt < 0                         # tags come left to right: no later one finds a ">" either
             at = next((x for x in range(len(stack) - 1, 0, -1)
                        if stack[x]["p"] + ":" + stack[x]["n"] == qn), 0) if gt >= 0 else 0
             if not at:                                  # stray close tag stays text

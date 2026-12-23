@@ -3,12 +3,15 @@
 Approximate EL 3: literals, `.`/`[]` access, not/!/-/empty, arithmetic, lt/gt/le/ge/eq/ne, and/or, `? :`, parens and
 a few `fn:` functions. ⚠Nothing is executed: method calls, lambdas, assignment and unknown functions raise ElError
 (the renderer shows an «EL error» placeholder). A missing property is None and prints as "".
-AST nodes are tuples: lit · id · get · not · neg · empty · bin · tern · fn. Owns `EL_LEN_MAX`, `EL_DEPTH_MAX`, `EL_FUNCS`, `SCOPES`.
+AST nodes are tuples: lit · id · get · not · neg · empty · bin · tern · fn. Owns `EL_LEN_MAX`, `EL_DEPTH_MAX`, `EL_FUNCS`, `SCOPES`,
+`SCAN_FAILS`.
 """
+import bisect
 import html
 import json
 import math
 import re
+from array import array
 
 EL_LEN_MAX = 2000              # chars inside one ${...}; a longer run stays template text
 EL_DEPTH_MAX = 64              # parser nesting (parens, unary chains, precedence levels) — bounds eval recursion too
@@ -25,6 +28,8 @@ _TOK = re.compile(r"""\s*(?:
 |(?P<op>&&|\|\||==|!=|<=|>=|[-+*/%!<>?:.\[\](),])
 )""", re.X | re.S)
 _OPEN = re.compile(r"[$#]\{")
+_SPECIAL = re.compile(r"[{}'\"\\]")
+SCAN_FAILS = 8                 # failed el_end scans of one text before ElEnds builds its table
 EL_FUNCS = {"fn:length": 1, "fn:escapeXml": 1, "fn:contains": 2, "fn:containsIgnoreCase": 2, "fn:startsWith": 2,
             "fn:endsWith": 2, "fn:toUpperCase": 1, "fn:toLowerCase": 1, "fn:trim": 1}    # name -> argument count
 _ESC = re.compile(r"\\(.)", re.S)
@@ -64,9 +69,52 @@ def el_end(text, i):
     return -1
 
 
+class ElEnds(object):
+    """`el_end` for many openers of one text. ⚠A failed scan costs up to EL_LEN_MAX steps, so a text of unclosed openers
+    took a minute: after SCAN_FAILS of them one right-to-left pass answers for every position, with the same results."""
+
+    def __init__(self, text):
+        self.text, self.fails, self.sp = text, 0, None
+
+    def end(self, i):
+        if self.sp is None:
+            j = el_end(self.text, i)
+            self.fails += j < 0
+            if self.fails >= SCAN_FAILS:
+                self._build()
+            return j
+        k = self.close[bisect.bisect_left(self.sp, i + 2)]
+        p = self.sp[k]
+        return p + 1 if k < self.none and p <= i + 2 + EL_LEN_MAX else -1
+
+    def _build(self):
+        """sp = offsets of the special chars; close[k] = index in sp of the `}` that ends depth 1 when read from k."""
+        text = self.text
+        sp = array("i", (m.start() for m in _SPECIAL.finditer(text)))
+        n = self.none = len(sp)                         # index n = «none»
+        sp.append(len(text) + 2)                        # sentinel: past the end and next to no char
+        close, sq, dq = (array("i", [n]) * (n + 2) for _ in range(3))    # sq/dq[k]: the quote ending a string read from k
+        for k in range(n - 1, -1, -1):
+            ch = text[sp[k]]
+            nx = k + 1
+            close[k], sq[k], dq[k] = close[nx], sq[nx], dq[nx]
+            if ch == "\\":                              # skips one char inside a string only
+                if sp[nx] == sp[k] + 1:
+                    sq[k], dq[k] = sq[k + 2], dq[k + 2]
+            elif ch == "}":
+                close[k] = k
+            elif ch == "{":
+                close[k] = close[close[nx] + 1]
+            elif ch == "'":
+                sq[k], close[k] = k, close[sq[nx] + 1]
+            else:
+                dq[k], close[k] = k, close[dq[nx] + 1]
+        self.sp, self.close = sp, close
+
+
 def el_find(text):
     """[(start, end, expr)] of every closed `${...}` / `#{...}`; `\\${` is a literal and is skipped."""
-    out, pos = [], 0
+    out, pos, ends = [], 0, ElEnds(text)
     while True:
         m = _OPEN.search(text, pos)
         if not m:
@@ -75,7 +123,7 @@ def el_find(text):
         if i and text[i - 1] == "\\":
             pos = i + 2
             continue
-        j = el_end(text, i)
+        j = ends.end(i)
         if j < 0:
             pos = i + 2
             continue
@@ -403,6 +451,15 @@ def _fn(name, args):
     return s.startswith(t) if name == "fn:startsWith" else s.endswith(t)
 
 
+def _flat(v, sc):
+    """A collection as the text it is about to be used as, charged to a scope that counts work; other values as is."""
+    if isinstance(v, (list, tuple, dict)):
+        v = el_str(v)
+        if hasattr(sc, "charge"):
+            sc.charge(len(v))
+    return v
+
+
 def _ev(n, sc):
     k = n[0]
     if k == "lit":
@@ -412,7 +469,7 @@ def _ev(n, sc):
             return sc[n[1]]
         return sc if n[1] in SCOPES else None
     if k == "get":
-        return _get(_ev(n[1], sc), _ev(n[2], sc))
+        return _get(_ev(n[1], sc), _flat(_ev(n[2], sc), sc))
     if k == "not":
         return not el_bool(_ev(n[1], sc))
     if k == "neg":
@@ -422,13 +479,16 @@ def _ev(n, sc):
     if k == "tern":
         return _ev(n[2], sc) if el_bool(_ev(n[1], sc)) else _ev(n[3], sc)
     if k == "fn":
-        return _fn(n[1], [_ev(a, sc) for a in n[2]])
+        args = [_ev(a, sc) for a in n[2]]
+        return _fn(n[1], args if n[1] == "fn:length" else [_flat(a, sc) for a in args])
     op = n[1]
     if op == "&&":
         return el_bool(_ev(n[2], sc)) and el_bool(_ev(n[3], sc))
     if op == "||":
         return el_bool(_ev(n[2], sc)) or el_bool(_ev(n[3], sc))
     a, b = _ev(n[2], sc), _ev(n[3], sc)
+    if _BIN[op] in (3, 4) and isinstance(a, str) != isinstance(b, str):      # a comparison with a string
+        a, b = _flat(a, sc), _flat(b, sc)
     if op == "==":
         return _eq(a, b)
     if op == "!=":
@@ -450,12 +510,16 @@ def el_eval(node, scope):
 
 # ── paths (mock data) ───────────────────────────────────────────────────────
 
+def _static(key):
+    return key[0] == "lit" and isinstance(key[1], (str, int)) and not isinstance(key[1], bool)
+
+
 def el_path(node):
     """Static path tuple of an id/get chain (`a.b[0].c` -> ("a", "b", 0, "c"), scope prefix dropped), else None."""
     segs = []
     while node[0] == "get":
         key = node[2]
-        if key[0] != "lit" or not isinstance(key[1], (str, int)) or isinstance(key[1], bool):
+        if not _static(key):
             return None
         segs.append(key[1])
         node = node[1]
@@ -477,8 +541,13 @@ def _walk(n, role, out):
         if p is not None:
             out.append((p, role))
         elif k == "get":                  # dynamic key: the object is a list, the key a value
-            _walk(n[1], "list", out)
-            _walk(n[2], "val", out)
+            while n[0] == "get" and _static(n[2]):      # ⚠in one go: el_path per level is quadratic
+                n = n[1]
+            if n[0] == "get":
+                _walk(n[1], "list", out)
+                _walk(n[2], "val", out)
+            else:
+                _walk(n, "list", out)
     elif k == "not":
         _walk(n[1], "bool", out)
     elif k == "empty":

@@ -33,6 +33,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: when the latest security fix request still blocks edits and commits but its session is gone, the line now says «The latest request» instead of «An earlier request».
 - Structure: in the JSP and HTML preview, a stylesheet link written as text (in a text area, a title or an attribute) or an `@import` inside a CSS comment is no longer loaded, and a link after an empty `<style/>` in an SVG is.
 
+### Security
+
+- Template preview: a hostile or broken page can no longer use gigabytes of memory or minutes of time; images, included text (2 MB), expression work and generated mock data are capped, and a note says when a render was cut short.
+
 ## [0.29.0] - 2026-12-23
 
 **Highlights**

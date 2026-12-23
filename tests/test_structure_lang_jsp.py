@@ -2,7 +2,9 @@
 import os
 import posixpath
 import re
+import time
 import unittest
+from unittest.mock import patch
 
 from tests._load import chouette
 
@@ -11,6 +13,8 @@ LG = chouette("structure_lang")
 JP = chouette("tpl_jsp_parse")
 J = chouette("structure_lang_jsp")
 TH = chouette("tpl_html")
+EL = chouette("tpl_el")
+SPV = chouette("structure_preview")
 
 FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "jsp")
 
@@ -97,10 +101,121 @@ class Render(unittest.TestCase):
         self.assertEqual(len(r["inc"]), JP.INC_DEPTH_MAX)
         self.assertIn("(too deep)", r["body"])
 
+    def test_parsed_text_is_capped_per_document(self):
+        inc = '<%@ include file="b.jsp" %>'
+        files = {"a.jsp": inc * 5, "b.jsp": "B" * 100}
+        with patch.object(JP, "PARSE_MAX", len(inc) * 5 + 200):
+            r = render("a.jsp", {}, files)
+        self.assertEqual(r["body"].count("B" * 100), 2)                 # each include parses the file again
+        self.assertEqual([n["label"] for n in r["notes"]], ["include: b.jsp (too much text)"] * 3)
+        self.assertEqual(render("a.jsp", {}, files)["notes"], [])
+
+    def test_unclosed_openers_are_not_scanned_each(self):
+        real, calls = EL.el_end, []
+        for src in ("${" * 3000, '<c:out value="%s">' % ("${" * 3000)):
+            del calls[:]
+            with patch.object(EL, "el_end", lambda t, i: calls.append(i) or real(t, i)):
+                doc = JP.jsp_tree(src, "a.jsp", None)
+            self.assertEqual(len(calls), EL.SCAN_FAILS)
+            self.assertEqual([n["t"] for n in doc.kids], ["text" if src[0] == "$" else "act"])
+
     def test_r2_unclosed_and_stray(self):
         r = render("u.jsp", {"a": True}, {"u.jsp": '</c:if><c:if test="${a}">open'})
         self.assertEqual(r["body"], "</c:if>open")
         self.assertEqual([n["k"] for n in r["notes"]], ["unclosed"])
+
+
+class NoFiles(object):
+    rel, keep, root = "a.jsp", frozenset(), "/nonexistent"
+
+    def read(self, target, from_rel=None):
+        return None, "not found"
+
+    def resolve(self, target, from_rel=None):
+        return target, None
+
+    def read_rel(self, rel):
+        return None, "not found"
+
+
+def _run_jsp(s):
+    J.jsp_render(s, J.jsp_mock(s, NoFiles()), NoFiles())
+
+
+def _run_html(s):
+    TH.page(SPV.inline_assets(s, NoFiles())[0])
+
+
+def _run_css(s):
+    TH._css(SPV._Inline(NoFiles()).sheet(s, "a.css", 0))
+
+
+# (prefix, repeated unit) per scanner: long name, whitespace run, unclosed quote, comment, tag, attribute, nested opener
+HOSTILE = (
+    (_run_jsp, (("<%@ ", "a"), ("<", "a"), ("<c:", "a"), ("<c:if ", "a"), ("<%@ a", " "), ("<c:if", " "), ("<c:if a", " "),
+                ("", '<c:if a="'), ("", "<c:if a=\"<c:if a='"), ("<%@ ", "a=\"'"), ("", "<%--"), ("", "<%"),
+                ("", "<%@ a='b'%>"), ("", "<c:if>"), ("", "</c:a"), ("", "${"), ("", "${{"), ("", "${'"), ("", "\\${"),
+                ("", '<c:if a="${${${${">'), ("", "${a b}"), ("<a ", 'b="${c}" '), ("<c:choose>", "<c:when/>"),
+                ("", "${a[b]" + ".c" * 200 + "}"), ("", '<c:set var="x" value="${x}y"/>'))),
+    (_run_html, (("<", "a"), ("<a ", "a"), ("<a ", "a=b "), ("<a", " "), ("", '<a b="'), ("", "<a b=\"<a b='"), ("", "<!--"),
+                 ("", "<!"), ("", "<"), ("", "<style>"), ("<style>", "</style"), ("<title>", "</title"),
+                 ("<script>", "</script"), ("", '<img src="a.png">'), ("", "<link rel=stylesheet href=a.css>"))),
+    (_run_css, (("url(", " "), ("", "url("), ("", 'url("'), ("", "url(\"url('"), ("url(", "a"), ("", "@import "),
+                ("", '@import "'), ('@import "a" ', "layer "), ("@import", " "), ("", "/*"), ("", '"a\n'), ("", "\\"),
+                ("", "<a"), ("", "</style"))))
+
+
+class Hostile(unittest.TestCase):
+    def test_no_input_kind_grows_quadratically(self):
+        def cpu(run, pre, unit, n):
+            s, t = pre + unit * (n // len(unit)), time.process_time()
+            run(s)
+            return time.process_time() - t
+        for run, kinds in HOSTILE:
+            for pre, unit in kinds:
+                for _ in range(3):                          # 8 x the input: linear is 8 x the CPU time, quadratic 64 x
+                    big = cpu(run, pre, unit, 16384)
+                    if big < 0.3 or big < 30 * cpu(run, pre, unit, 2048):
+                        break
+                else:
+                    self.fail("%s: %r + %r repeated" % (run.__name__, pre, unit[:40]))
+
+    def test_unclosed_close_tags_search_once(self):
+        class S(str):
+            n = 0
+
+            def find(self, *a):
+                S.n += a[0] == ">"
+                return str.find(self, *a)
+        src = S("</c:a" * 500)
+        self.assertEqual(JP.jsp_tree(src, "a.jsp", None).kids, [{"t": "text", "s": str(src), "line": 1}])
+        self.assertEqual(S.n, 1)
+
+    def test_values_that_double_are_cut(self):
+        for grow in ('<c:set var="x" value="${x}${x}"/>', '<c:set var="x" value="${pageScope}${pageScope}"/>',
+                     '<c:forEach items="${x}" var="i" varStatus="s"><c:set var="x" value="${s.current}${s.current}"/></c:forEach>'):
+            with patch.object(J, "WORK_MAX", 20000):
+                r = render("a.jsp", {"x": "ab"}, {"a.jsp": "T" + grow * 25})       # 2^25 chars without the cap
+            self.assertTrue(r["cut"])
+            self.assertEqual(r["body"], "T")
+            self.assertEqual(r["notes"][-1]["label"], "render stopped: too much expression work")
+
+    def test_work_inside_one_step_is_charged(self):
+        loop = '<c:forEach begin="1" end="150">%s</c:forEach>'
+        big = {"d": {"e": dict(("k%d" % i, "v") for i in range(300))}}
+        for body in ("<c:choose>" + "${a}" * 300 + "</c:choose>", "<c:if test=\"${fn:contains(d, 'q')}\"/>",
+                     '<c:if test="${a' + "+a" * 150 + '}"/>', '<c:forEach begin="1" end="150"/>', '<c:if test="x" var="${d}"/>',
+                     '<c:set var="y" value="${d}${d}"/>'):
+            with patch.object(J, "WORK_MAX", 30000):
+                self.assertTrue(render("a.jsp", big, {"a.jsp": loop % body})["cut"], body[:40])
+            self.assertFalse(render("a.jsp", big, {"a.jsp": loop % body})["cut"], body[:40])
+
+    def test_mock_of_deep_indexes_is_capped(self):
+        def nodes(v):
+            return 1 + sum(map(nodes, v.values() if isinstance(v, dict) else v if isinstance(v, list) else ()))
+        with patch.object(J, "MOCK_NODES_MAX", 500):
+            self.assertLess(nodes(mock("a.jsp", {"a.jsp": "${a" + "[9]" * 5 + "}"})), 700)      # 10^5 without the cap
+        self.assertEqual(nodes(mock("a.jsp", {"a.jsp": "${a[9][9]}"})), 1 + 1 + 10 + 100)
 
 
 class Escape(unittest.TestCase):

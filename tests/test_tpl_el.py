@@ -1,5 +1,7 @@
 """tpl_el: EL find/parse/eval for template previews (R2, R4)."""
+import random
 import unittest
+from unittest import mock
 
 from tests._load import chouette
 
@@ -21,6 +23,23 @@ class Find(unittest.TestCase):
 
     def test_r2_too_long_stays_text(self):
         self.assertEqual(EL.el_find("${" + "a" * (EL.EL_LEN_MAX + 5) + "}"), [])
+
+    def test_unclosed_openers_are_not_scanned_each(self):
+        real, calls = EL.el_end, []
+        with mock.patch.object(EL, "el_end", lambda t, i: calls.append(i) or real(t, i)):
+            self.assertEqual(EL.el_find("${" * 5000), [])
+        self.assertEqual(len(calls), EL.SCAN_FAILS)
+
+    def test_table_answers_like_the_scan(self):
+        rnd = random.Random(7)
+        for lim in (3, 40, 2000):
+            with mock.patch.object(EL, "EL_LEN_MAX", lim), mock.patch.object(EL, "SCAN_FAILS", 1):
+                for _ in range(300):
+                    t = "".join(rnd.choice(["${", "#{", "{", "}", "'", '"', "\\", "a"]) for _ in range(40))
+                    ends = EL.ElEnds(t)
+                    ends._build()
+                    at = [i for i in range(len(t)) if t[i:i + 2] in ("${", "#{")]
+                    self.assertEqual([ends.end(i) for i in at], [EL.el_end(t, i) for i in at], t)
 
 
 class Eval(unittest.TestCase):

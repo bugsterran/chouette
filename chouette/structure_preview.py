@@ -66,8 +66,8 @@ def _spec_for(rel):
     return SP.plug_preview(rel)
 
 
-def _bytes(root, keep, rel, cap):
-    """(first `cap` bytes, None) or (None, reason): listing, realpath under root, ~/.claude, *.jsonl, secret names."""
+def _with(root, keep, rel, fn):
+    """(fn(open file), None) or (None, reason): listing, realpath under root, ~/.claude, *.jsonl, secret names."""
     rel = ST._rel_ok(rel)
     if not rel or rel not in keep:
         return None, "not found"
@@ -80,9 +80,14 @@ def _bytes(root, keep, rel, cap):
         if not os.path.isfile(fp):
             return None, "not found"
         with open(fp, "rb") as f:
-            return f.read(cap), None
+            return fn(f), None
     except OSError:
         return None, "unreadable"
+
+
+def _bytes(root, keep, rel, cap):
+    """(first `cap` bytes, None) or (None, reason) under the guards of `_with`."""
+    return _with(root, keep, rel, lambda f: f.read(cap))
 
 
 def _read(root, keep, rel):
@@ -414,31 +419,42 @@ class _Inline:
         if rel is not None and rel in self.uri:          # ⚠every emitted copy is charged, not only the first read
             u = self.uri[rel]
             self.lost["img"] += rel in self.left
-            return u if u and self._room("img", len(u), new=False) else None
+            return self._emit(rel, u, False) if u else None
         mime = IMG_TYPES.get(posixpath.splitext(rel or "")[1].lower())
         if self.once and mime and rel in self.ctx.keep and self.files["img"] >= PICK_IMGS_MAX:
             self.lost["img"] += 1                       # ⚠before the read: a sheet can name thousands of images
             return None
-        data, why = (_bytes(self.ctx.root, self.ctx.keep, rel, ASSET_MAX + 1) if mime else (None, "not an image")) \
-            if rel is not None else (None, why)
-        self.files["img"] += self.once and data is not None
-        if data is not None and len(data) > ASSET_MAX:
-            data, why = None, "too large"
+        size, why = (_with(self.ctx.root, self.ctx.keep, rel, lambda f: os.fstat(f.fileno()).st_size) if mime
+                     else (None, "not an image")) if rel is not None else (None, why)
+        self.files["img"] += self.once and size is not None
+        if size is not None and size > ASSET_MAX:
+            size, why = None, "too large"
             self.lost["img"] += 1
             self.left.add(rel)
-        if data is None:
+        if size is None:
             self.uri[rel or t] = None
             self.count("img", why)
             return None
-        uri = "data:%s;base64,%s" % (mime, base64.b64encode(data).decode("ascii"))
-        self.uri[rel] = uri                             # read once per rel; each emitted copy is charged below
-        if not self._room("img", len(uri), new=not self.once):
-            if self.once:
-                self.uri[rel] = None                    # ⚠not kept: up to PICK_IMGS_MAX * ASSET_MAX of unused text
-                self.left.add(rel)
+        u = self._emit(rel, (mime, size), not self.once)
+        if u:
+            self.count("img", "inlined")
+        elif self.once:
+            self.uri[rel] = None
+            self.left.add(rel)
+        return u
+
+    def _emit(self, rel, u, new):
+        """Data URI of one more copy, or None over a cap. `u` = the URI, or (mime, size) while the file is unread:
+        ⚠charged by size before the read, a page can name every listed file and unused URIs added up to 7 GB."""
+        if isinstance(u, str):
+            return u if self._room("img", len(u), new) else None
+        self.uri[rel], (mime, size) = u, u
+        head = "data:%s;base64," % mime
+        if not self._room("img", len(head) + (size + 2) // 3 * 4, new):
             return None
-        self.count("img", "inlined")
-        return uri
+        data = _bytes(self.ctx.root, self.ctx.keep, rel, size + 1)[0] or b""    # other length = changed since the stat
+        self.uri[rel] = head + base64.b64encode(data).decode("ascii") if len(data) == size else None
+        return self.uri[rel]
 
 
 def _retag(name, attrs, key, val, selfc):

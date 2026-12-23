@@ -8,7 +8,7 @@ the envelope is `tpl_html`, not here). Inside an HTML start tag nothing emits a 
 expressions and unknown tags print "" (noted), value tags (c:out, c:url, fmt:message, spring:message, ...) print text.
 The treemap keeps one cell per JSP file (`structure_lang` handles `.jsp` before plug-ins); `.tag` files are left out.
 ⚠Loaded while `structure_scan` is importing: imports only `structure_plug` and `tpl_*`.
-Owns `LOOP_MAX`, `STEPS_MAX`, `OUT_MAX`, `MOCK_PATHS_MAX`, `MOCK_DEPTH_MAX`, `MOCK_LIST_N`, `MOCK_INDEX_MAX`, `NUM_MAX`.
+Owns `LOOP_MAX`, `STEPS_MAX`, `OUT_MAX`, `WORK_MAX`, `MOCK_NODES_MAX`, `MOCK_PATHS_MAX`, `MOCK_DEPTH_MAX`, `MOCK_LIST_N`, `MOCK_INDEX_MAX`, `NUM_MAX`.
 """
 import html
 import json
@@ -21,7 +21,9 @@ from chouette.tpl_jsp_parse import jsp_tree
 LOOP_MAX = 200                 # iterations per loop
 STEPS_MAX = 20000              # node visits per render
 OUT_MAX = 1 << 20              # rendered chars
+WORK_MAX = 4 << 20            # `_R.charge` units per render: bounds what STEPS_MAX and OUT_MAX do not see
 MOCK_PATHS_MAX = 2000
+MOCK_NODES_MAX = 20000         # generated values
 MOCK_DEPTH_MAX = 16
 MOCK_LIST_N = 2                # items generated for a list
 MOCK_INDEX_MAX = 10            # `a[n]` grows a list to n+1 only up to this
@@ -34,6 +36,26 @@ _PH_KINDS = frozenset(("scriptlet", "expression", "declaration", "tag", "include
 
 class _Cut(Exception):
     pass
+
+
+class _Scope(dict):
+    """EL scope that charges every string or collection it hands out: `<c:set>` doubling one is 2^n chars otherwise."""
+
+    def __init__(self, data, charge):
+        dict.__init__(self, data)
+        self.charge = charge
+
+    def __getitem__(self, k):
+        v = dict.__getitem__(self, k)
+        if isinstance(v, (str, list, tuple, dict)):
+            self.charge(len(v))
+        return v
+
+    def get(self, k, dflt=None):
+        return self[k] if k in self else dflt
+
+    def items(self):
+        return [(k, self[k]) for k in self]    # `${pageScope}` prints every value
 
 
 def _esc(v):
@@ -60,9 +82,15 @@ class _R(object):
     """One render: scope, output buffer and the caps."""
 
     def __init__(self, doc, mock):
-        self.doc, self.sc = doc, dict(mock) if isinstance(mock, dict) else {}
-        self.out, self.size, self.steps, self.cut = [], 0, 0, False
+        self.doc, self.sc = doc, _Scope(mock if isinstance(mock, dict) else {}, self.charge)
+        self.out, self.size, self.steps, self.work, self.cut = [], 0, 0, 0, False
         self.elc, self.incc = {}, {}
+
+    def charge(self, n):
+        """Count `n` units of work a step does beyond itself (chars of EL and values, children, iterations)."""
+        self.work += n
+        if self.work > WORK_MAX:
+            raise _Cut("render stopped: too much expression work")
 
     def emit(self, s):
         self.size += len(s)
@@ -91,6 +119,7 @@ class _R(object):
         if t == "text":
             self.emit(n["s"])
         elif t == "el":
+            self.charge(len(n["e"]))
             v = self.ev(n.get("ast"), n.get("err"), n["line"])
             if v is not _MISS:
                 self.emit(_esc(v))
@@ -145,16 +174,24 @@ class _R(object):
         if "<%" in raw:
             self.doc.note("expression", "request-time expression in %s not run" % k, n["line"])
             return dflt
+        self.charge(len(raw))
         parts = self._parts(raw)
         vals = [p if isinstance(p, str) else self.ev(p[0], p[1], n["line"]) for p in parts]
         vals = [None if v is _MISS else v for v in vals]
         if len(vals) == 1 and not isinstance(parts[0], str):
             return vals[0]
-        return "".join(el_str(v) for v in vals)
+        vals = [el_str(v) for v in vals]
+        self.charge(sum(map(len, vals)))        # ⚠before the join
+        return "".join(vals)
+
+    def text(self, n, k):
+        """Attribute value as a string, charged: printing a collection costs its whole size."""
+        v = el_str(self.val(n, k))
+        self.charge(len(v))
+        return v
 
     def name(self, n, k):
-        v = el_str(self.val(n, k)).strip()
-        return v or None
+        return self.text(n, k).strip() or None
 
     def num(self, n, k, dflt):
         v = self.val(n, k)
@@ -169,6 +206,7 @@ class _R(object):
 
     def loop(self, n, idx, get, var, vs):
         total = len(idx)
+        self.charge(4 * min(total, LOOP_MAX))
         if total > LOOP_MAX:
             self.cut = True
             self.doc.note("loop", "loop cut at %d of %d" % (LOOP_MAX, total), n["line"])
@@ -181,8 +219,9 @@ class _R(object):
                 if var:
                     self.sc[var] = cur
                 if vs:
-                    self.sc[vs] = {"index": i, "count": c + 1, "first": c == 0, "last": c == total - 1,
-                                   "begin": idx.start, "end": idx.stop - 1, "step": idx.step, "current": cur}
+                    st = {"index": i, "count": c + 1, "first": c == 0, "last": c == total - 1,
+                          "begin": idx.start, "end": idx.stop - 1, "step": idx.step, "current": cur}
+                    self.sc[vs] = _Scope(st, self.charge)
                 self.nodes(n["kids"])
         finally:
             for k, v in saved.items():
@@ -212,6 +251,7 @@ def _c_if(r, n):
 
 
 def _c_choose(r, n):
+    r.charge(len(n["kids"]))
     for k in n["kids"]:
         if k["t"] != "act" or k["p"] != "c":
             continue
@@ -247,7 +287,7 @@ def _c_foreach(r, n):
 
 
 def _c_fortokens(r, n):
-    s, d = el_str(r.val(n, "items")), el_str(r.val(n, "delims"))
+    s, d = r.text(n, "items"), r.text(n, "delims")
     seq = [t for t in (re.split("[" + re.escape(d) + "]", s) if d else [s]) if t]
     idx = _range(r, n, seq)
     if idx is not None:
@@ -262,7 +302,7 @@ def _c_out(r, n):
         else:
             r.emit(r.capture(n["kids"]))
             return
-    raw = "escapeXml" in n["a"] and el_str(r.val(n, "escapeXml")).strip().lower() == "false"
+    raw = "escapeXml" in n["a"] and r.text(n, "escapeXml").strip().lower() == "false"
     r.emit(el_str(v) if raw else _esc(v))      # ⚠the only unescaped value path (escapeXml="false")
 
 
@@ -281,8 +321,9 @@ def _c_remove(r, n):
 
 
 def _c_url(r, n):
-    u = el_str(r.val(n, "value"))
-    ps = ["%s=%s" % (quote_plus(el_str(r.val(k, "name"))), quote_plus(el_str(r.val(k, "value"))))
+    u = r.text(n, "value")
+    r.charge(len(n["kids"]))
+    ps = ["%s=%s" % (quote_plus(r.text(k, "name")), quote_plus(r.text(k, "value")))
           for k in n["kids"] if k["t"] == "act" and k["p"] == n["p"] and k["n"] == "param"]
     if ps:
         u += ("&" if "?" in u else "?") + "&".join(ps)
@@ -304,7 +345,7 @@ def _fmt_message(r, n):
 
 def _spring_message(r, n):
     t = r.val(n, "text")
-    _set_or_emit(r, n, el_str(t) if t is not None else el_str(r.val(n, "code")))
+    _set_or_emit(r, n, el_str(t) if t is not None else r.text(n, "code"))
 
 
 def _fmt_value(r, n):
@@ -312,7 +353,7 @@ def _fmt_value(r, n):
 
 
 def _jsp_include(r, n):
-    page = el_str(r.val(n, "page")).strip()
+    page = r.text(n, "page").strip()
     key = (page, n["rel"])
     if key not in r.incc:                       # a loop re-renders the cached tree instead of re-reading
         r.incc[key] = r.doc.include(page, n["rel"], n["stk"], n["line"], n["base"]) if page else \
@@ -377,7 +418,7 @@ def _add(pairs, alias, local, acc):
         if head in alias:
             if alias[head] is None:
                 continue
-            path = alias[head] + path[1:]
+            path = (alias[head] + path[1:])[:MOCK_DEPTH_MAX + 1]    # ⚠nested loops grow it; mock_from cuts there
         elif head in local:
             continue
         acc.append((path, role))
@@ -405,7 +446,7 @@ def _loop_base(raw, alias):
         return None
     if p is None or p[0] not in alias:
         return p
-    return None if alias[p[0]] is None else alias[p[0]] + p[1:]
+    return None if alias[p[0]] is None else (alias[p[0]] + p[1:])[:MOCK_DEPTH_MAX + 1]
 
 
 def _mwalk(doc, kids, alias, local, acc):
@@ -456,13 +497,17 @@ class _Shape(object):
             c = self.kids[seg] = _Shape()
         return c
 
-    def value(self, name, sfx):
+    def value(self, name, sfx, left):
+        """Sample value; `left` = [nodes still allowed]. ⚠`a[9][9]...` is 10^depth nodes: past the cap every value is ""."""
+        left[0] -= 1
+        if left[0] < 0:
+            return ""
         if self.elem is not None or "list" in self.roles or self.n:
             el = self.elem
-            return [el.value(name, " %d" % (i + 1)) if el else "%s %d" % (name, i + 1)
+            return [el.value(name, " %d" % (i + 1), left) if el else "%s %d" % (name, i + 1)
                     for i in range(max(MOCK_LIST_N, self.n))]
         if self.kids:                               # object wins over a leaf at the same path
-            return dict((k, c.value(k, sfx)) for k, c in self.kids.items())
+            return dict((k, c.value(k, sfx, left)) for k, c in self.kids.items())
         cmp = sorted(r for r in self.roles if r.startswith("cmp:"))
         if cmp:
             return json.loads(cmp[0][4:])
@@ -483,7 +528,8 @@ def mock_from(pairs):
         for seg in path:
             node = node.child(seg)
         node.roles.add(role)
-    return dict((k, c.value(k, "")) for k, c in root.kids.items())
+    left = [MOCK_NODES_MAX]
+    return dict((k, c.value(k, "", left)) for k, c in root.kids.items())
 
 
 def jsp_mock(src, ctx):
