@@ -312,6 +312,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Focus the picked row with preventScroll only; do not scrollIntoView (no auto-centre).
 - ⚠Structure source tree: a mouse click on a file row hands focus back to `.srtt` too (81b click path), not only the arrow path — otherwise arrows scroll the code pane after a click.
 
+## Source tree: the large-repo first fold must wait for an early filter (81b `strTreePaintList`)
+- Cause: over 1500 files the first paint folds every folder; a filter typed while the list was loading had already cleared `dfShut`, so its matches ended up inside folded folders.
+- ⇒ The fold runs only with an empty filter; `q.fresh` stays set until then, so clearing the filter starts folded.
+- ⚠Do not drop the fold instead: a 20000-row paint stalls the child window.
+
 ## Timeline tab dot must count main sessions working without subagents
 - Cause: the dot counted only `SESS[].sub`; a session working in its own turn (state `tool`/`think`, no subagent, no open run) lit no tab, so the screen looked idle.
 - ⇒ `buildMv` (92) also counts `tool`/`think` sessions under 600 s idle; the tooltip names both counts.

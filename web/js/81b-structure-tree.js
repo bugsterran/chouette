@@ -139,7 +139,8 @@ function strTreePaintList(body){
   if(lg) lg.innerHTML = (sn.A + sn.M + sn.D) ? '<b class=srtA>' + esc(T('{n} added').replace('{n}', sn.A)) + '</b> · <b class=srtM>'
     + esc(T('{n} modified').replace('{n}', sn.M)) + '</b> · <b class=srtD>' + esc(T('{n} deleted').replace('{n}', sn.D)) + '</b>' : '';
   // ★Large repos start folded — 20000 rows of HTML at once stalls the child window.
-  if(q.fresh){ q.fresh = 0; if(ls.files.length > 1500 && !q.file){ strTreeHtml(ls.files, '', '', '').dirs.forEach(d => dfShut.add(d)); if(q.dir) strTreeRevealFile(q.dir + '/x'); } }
+  // ⚠Not under a filter typed before the list came: the matches would sit inside folded folders. The fold waits until it is cleared.
+  if(q.fresh && !String(q.filt || '').trim()){ q.fresh = 0; if(ls.files.length > 1500 && !q.file){ strTreeHtml(ls.files, '', '', '').dirs.forEach(d => dfShut.add(d)); if(q.dir) strTreeRevealFile(q.dir + '/x'); } }
   const r = strTreeHtml(ls.files, q.filt, q.cur, q.file), top = el.scrollTop;
   strTreeVis = { paths: r.paths, dirs: r.dirs };
   el.innerHTML = r.html ? r.html : '<div class=strpnl>' + esc(T(q.filt ? 'No matching file' : 'No files')) + '</div>';

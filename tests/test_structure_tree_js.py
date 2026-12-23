@@ -123,6 +123,28 @@ R.ico = strTreeHtml(F, '', '', '').html; dfShut.add('src'); R.icoShut = strTreeH
         self.assertNotIn("src", self.R["exFlt"])
         self.assertEqual(self.R["col"], [])                          # collapse-all shuts all
 
+    def test_large_repo_fold_waits_for_the_filter(self):
+        # A filter typed before the list arrives must not leave its matches inside folded folders.
+        r = run(js_fn("strTreePaintList") + r"""
+const el = {scrollTop: 0, innerHTML: '', querySelector: () => null}, body = {querySelector: s => s === '.srtt' ? el : null};
+const big = Array.from({length: 1600}, (_, i) => ({p: 'src/d' + (i % 40) + '/f' + i + '.py'})).concat([{p: 'src/deep/target.py'}]);
+let ls = null, strPop = null, strTreeVis = null;
+const strTreeGet = () => ls, strTreeRevealFile = () => {};
+const open = (filt, files) => { dfShut.clear(); ls = null; strPop = {tree: {p: '/r', file: '', filt, cur: '', fresh: 1, dir: ''}};
+  strTreePaintList(body); ls = {ok: true, files}; strTreePaintList(body); };
+const rows = () => (el.innerHTML.match(/data-fi=/g) || []).length;
+open('target', big); R.early = rows(); R.html = el.innerHTML;
+strPop.tree.filt = ''; strTreePaintList(body); R.cleared = rows();
+open('', big); R.plain = rows();
+strPop.tree.filt = 'target'; dfShut.clear(); strTreePaintList(body); R.late = rows();
+open(' ', big); R.blank = rows();
+open('', big.slice(0, 10)); R.small = rows();
+""")
+        self.assertEqual(r["early"], 1)
+        self.assertIn("target.py", r["html"])
+        self.assertEqual((r["cleared"], r["plain"], r["blank"]), (0, 0, 0))    # no filter: a large repo starts folded
+        self.assertEqual((r["late"], r["small"]), (1, 10))
+
     def test_adapter(self):
         self.assertEqual(self.R["ad"]["files"], [{"p": "a.py", "sec": 0, "bytes": 0, "st": ""}, {"p": "b.py", "sec": 1, "bytes": 7, "st": ""}])
         self.assertTrue(self.R["ad"]["truncated"])
