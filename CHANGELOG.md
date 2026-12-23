@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Timeline: «Window summary» reads the most recently active repos first. In a long window with many repos it left out the one being worked in and could show «≥0 gate runs».
 - Timeline: a subagent's row no longer shows small bars from before the subagent started; they came from queued messages copied from its parent session.
 - Diagnostics: while Claude Code updates itself, the viewer no longer reports the session lookup as slow, and sessions keep their identity as long as no session file changed.
 - The page updates more evenly on a busy machine: checking which sessions edited the same file no longer reads transcripts or runs git while the page waits. After a restart that warning can appear one update later.

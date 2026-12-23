@@ -62,6 +62,8 @@ E.cms = cmN(990); E.rows = evN(990); out.reach = draw();     // full lists that 
 E.cms = cms0; E.rows = rows0; TLD.ns = 9; out.part = draw(); delete TLD.ns;
 const rs = TLD.rows, repos = n => Array.from({ length: n }, (_, i) => ({ kind: 'sess', cwd: i ? '/w/x' + i : '/w/a' }));
 TLD.rows = repos(6); out.six = draw(); TLD.rows = repos(7); out.seven = draw();
+TLD.rows = repos(7).map((r, i) => Object.assign(r, { start: 100 + i, end: i ? 1200 + i : 1990 })).sort((a, b) => (a.cwd === '/w/a') - (b.cwd === '/w/a'));
+const ord0 = TLD.rows.map(r => r.cwd).join(); out.recent = draw(); out.kept = ord0 === TLD.rows.map(r => r.cwd).join(); TLD.rows = repos(7);
 E.rows = []; out.none7 = draw(); TLD.rows = repos(6); out.none6 = draw(); E.rows = rows0; TLD.rows = rs;
 THROW = true; out.thr = draw();
 let setOk = true; try { tlSumMoreSet(true); } catch(e) { setOk = false; }
@@ -112,6 +114,12 @@ process.stdout.write(JSON.stringify(out));
         self.assertIn("≥2 commits", self.R["seven"])      # only six repos are read
         self.assertIn("≥0 gate runs", self.R["none7"])
         self.assertIn("no gate runs", self.R["none6"])
+
+    def test_most_recently_active_repos_are_read_first(self):
+        h = self.R["recent"]                              # the busiest repo is the 7th row, but the last one active
+        self.assertIn("≥2 commits", h)
+        self.assertIn("≥3 gate runs", h)
+        self.assertTrue(self.R["kept"])                   # the payload's own row order is left alone
 
     def test_caps_match_the_server(self):
         n = re.search(r"^EV_CM_N = (\d+)", _src("chouette", "harness_evidence.py"), re.M).group(1)

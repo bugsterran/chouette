@@ -134,7 +134,8 @@ function tlSumWork(ss, t0, t1, mine, part){
   const TLSUM_CM = 30, TLSUM_EV = 60;   // = harness_evidence.EV_CM_N and `recent(proj, 60)` in harness_plat.harness_evidence_only
   const ps = [], full = (a, n, k) => a.length >= n && a.every(x => !x || !(x[k] < t0));
   let cx = !!part, ex = !!part;
-  for(const r of ss){
+  // ⚠Most recently active first: the payload is oldest start first, so the cap below left out the repo being worked in.
+  for(const r of ss.slice().sort((a, b) => (b.end || 0) - (a.end || 0))){
     const s = tlLiveOf(r.cwd, r.plat), p = (s && Array.isArray(s.repos) && s.repos[0]) || r.cwd;
     if(!p || ps.indexOf(p) >= 0) continue;
     if(ps.length >= 6){ cx = ex = true; break; }   // a 7th repo is not read

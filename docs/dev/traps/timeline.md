@@ -403,3 +403,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠A payload with rows of other accounts but no `accts` keeps the full totals: per-account numbers are unknown there, not 0.
 - ⚠A new reader of window totals takes `tlCurD` or `tlFold`, not `TLD.tok`: the cursor and the summary were missed that way.
 - ★`tests/test_tl_acct_totals_js.py` · `tests/test_tl_totals_readers_js.py` · demo parity `tests/test_demo_tl_folds.py`.
+
+### «Window summary» left out the repo being worked in
+- Cause: `tlSumWork` (76) reads six repos in row order, and the server sends session rows oldest start first; the busiest repo came 14th of 14 in a 48 h window.
+- Fix: rows are taken by `end`, newest first, on a copy (`TLD.rows` keeps its order for the Gantt).
+- ⚠The cap stays at six, so a window with more repos is still «≥».
+- ★Live 48 h, 2026-12-24: the left-out repo held 60 gate rows (its cap) and 30 commits; the six read held 0 gate rows. `tests/test_tl_window_summary_js.py` `test_most_recently_active_repos_are_read_first`.
