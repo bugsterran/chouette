@@ -62,9 +62,10 @@ function creditRow(q){
 //   label names that range, such as «Window summary». ⚠Quota readouts take `BURN.head` instead.
 //   ⚠Buckets straddling the window start are dropped whole - undercount beats overcount.
 //   ⚠Returns null until `BURN.cur` and the timeline exist; callers must handle it.
-function curWinTok(){
+//   d = a timeline payload to sum instead (76: tlFold's, one account); default = every account.
+function curWinTok(d){
   const bs = (typeof BURN !== 'undefined' && BURN && BURN.ok && BURN.cur) ? BURN.cur.start : null;
-  const tk = (typeof TLD !== 'undefined' && TLD && TLD.ok) ? (TLD.tok || {}) : null;
+  const D = d || (typeof TLD !== 'undefined' ? TLD : null), tk = (D && D.ok) ? (D.tok || {}) : null;
   if(!bs || !tk || !tk.step || !Array.isArray(tk.v)) return null;
   let w = 0;
   for(let i = 0; i < tk.v.length; i++) if(tk.t0 + i * tk.step >= bs) w += (tk.v[i] || 0);

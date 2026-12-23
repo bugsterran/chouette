@@ -349,7 +349,7 @@ def _log(repo, since, budget):
     if budget[0] <= 0:
         return None
     budget[0] -= 1
-    out = _git(repo, ["log", "-n", str(OC_LOG_MAX), "--since=@%d" % int(since), "--format=%x1e%H%x1f%ct", "--name-only", "HEAD"])
+    out = _git(repo, ["log", "-n", str(OC_LOG_MAX), "--since=@%d" % int(since), "--format=%x1e%H%x1f%ct", "--name-only", "HEAD", "--"])
     if not out or out[0] != 0:
         return None
     rows = []

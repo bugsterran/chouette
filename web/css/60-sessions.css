@@ -197,8 +197,11 @@ html[data-lang=en] .hst{min-width:16ch}
 /* ⚠Button + tokens wrap as one: the button's margin reserves the token cell and the cell pulls back over it (outer size < 0), so the tokens never start a line alone */
 .hsr > .hsrz:has(+ em){margin-right:108px}   /* = 8px gap + the usual 100px token cell */
 .hsr > .hsrz + em{margin-left:-108px}
+/* ⚠A cell with «+N tokens without a price» is wider than those 108px: pulled back it left the row at 1100/900, so its button and cell share one box */
+.hsrp{flex:none;margin-left:auto;display:inline-flex;align-items:center;gap:8px}
+.hsrp > .hsrz{display:inline-flex;align-items:center;gap:4px}
 .hsrz .ic{margin-right:0;width:12px;height:12px}
-@media (max-width:1099px){ .hsrz .hsrzl{display:none} .hsr > .hsrz{padding:1px 5px} }
+@media (max-width:1099px){ .hsrz .hsrzl{display:none} .hsr > .hsrz,.hsrp > .hsrz{padding:1px 5px} }
 /* «Running» after a live session's span (end clamped to now) */
 /* ⚠Project name keeps its width (capped) — with «Running» + «Copy resume» at 900 it shrank to «acme-w…» first; the title shrinks instead */
 .hsr > b{flex:0 0 auto;max-width:180px}

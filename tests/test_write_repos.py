@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 from tests._load import chouette
 
@@ -62,6 +63,22 @@ TRUE = [
     ("export R=/U/B && cp a ${R}/b", ["/U/B/b"]), ("D=/U; R=\"$D/B\"; echo x > \"$R/f\"", ["/U/B/f"]),
     ("R=/U/B; (R=/U/C; rm $R/x); rm $R/y", ["/U/C/x", "/U/B/y"]),
 ]
+# The value is certain where the variable is used: the chip stays.
+KEPT = [
+    ("cd /U/B && R=/U/C; touch $R/x", ["/U/C/x"]),   # `cd` is taken to succeed, as for the cwd
+    ("test -d x && R=/U/B && rm $R/x", ["/U/B/x"]),   # certain up to the end of its own list
+    ("R=/U/B; if x; then rm $R/a; fi; rm $R/b", ["/U/B/a", "/U/B/b"]),
+    ("if x; then R=/U/B; rm $R/a; else R=/U/C; rm $R/b; fi", ["/U/B/a", "/U/C/b"]),
+    ("R=/U/B; if x; then R=/U/B; fi; rm $R/a", ["/U/B/a"]),
+    ("R=/U/B; for f in a b; do cp $f $R/; done; R=/U/C; rm $R/x", ["/U/B", "/U/C/x"]),
+    ("for i in 1 2; do R=/U/B; touch $R/x; done", ["/U/B/x"]),
+    ("R=/U/B; f(){ touch $R/x; }; f", ["/U/B/x"]),
+    ("R=/U/B; printf '%s R' x; read -r S; touch $R/x", ["/U/B/x"]),
+    ("R=/U/B; \"\" R; touch $R/x", ["/U/B/x"]),   # an empty command word
+    ("R=/U/B; bash -c 'R=/U/C; cd $R; touch f'", ["/U/C/f"]), ("R=/U/B; bash -c \"R=/U/C; touch $R/f\"", ["/U/B/f"]),
+    ("R=/U/B; bash -c \"R=/U/C; touch \\$R/f\"", ["/U/C/f"]), ("bash <<'EOF'\nR=/U/B\ntouch $R/x\nEOF", ["/U/B/x"]),
+    ("(cd /U/B; case x in y) touch f;; esac); touch g", ["/U/B/f", "/U/A/g"]),   # a pattern's `)` closes no subshell
+]
 FALSE = ["cat /U/A/x", "ls /U/B", "grep -rn foo ~/.mailbox-mcp", "head -50 x", "sed -n 1,20p f", 'grep "a>b" f',
          'grep ">" f', "cmd 2>&1 | head", "cmd >/dev/null 2>&1", "echo hi >&2", "git status", "git diff", "git log",
          "git show", "git -C /U/B diff", "git stash list", "git apply --check p", "python3 -m pytest",
@@ -71,6 +88,18 @@ FALSE = ["cat /U/A/x", "ls /U/B", "grep -rn foo ~/.mailbox-mcp", "head -50 x", "
          "R=/U/B; test -d x && R=/U/C; rm $R/x", "test -d x || R=/U/B; rm $R/x", "R=/U/B; for R in a b; do rm $R/x; done",
          "R=/U/B; if x; then R=/U/C; fi; rm $R/x", "R=/U/B; read R; rm $R/x",
          "A=/U/aaaaaaaa; " + "A=$A$A; " * 60 + "rm $A/x"]
+# R is /U/B first; what follows may change it, so the last write names no repo (`%s` = that write).
+UNSURE = ["if [ -d /n ]; then echo x; R=/U/C; fi; %s", "case x in y) R=/U/C;; esac; %s", "case x in y) R=/U/C;; z) %s;; esac",
+          "case x in y) echo; R=/U/C;; esac; %s", "if x; then R=/U/C; else %s; fi", "(case x in y) R=/U/C; esac; %s)",
+          "R+=2; %s", "R[0]=/U/C; %s", "while IFS= read -r R; do echo; done; %s", "echo x | while read -r R; do %s; done",
+          ". ./env.sh; %s", "source env.sh; %s", "eval R=/U/C; %s", "printf -v R %%s /U/C; %s", "read -r R <<< /U/C; %s",
+          "let R=2; %s", "mapfile R; %s", "declare -u R; %s", "declare -n R=X; %s", "export R+=x; %s", "time R=$(pwd); %s",
+          "false && { echo; R=/U/C; }; %s", "false && R=/U/C; %s", "false || R=/U/C; %s", "true && x && R=/U/B && x && R=/U/C; %s",
+          "{ R=/U/C; echo; } | cat; %s", "for i in 1; do R=/U/C; done; %s", "until x; do R=/U/C; done; %s",
+          "for i in 1 2; do x && %s; R=/U/C; done", "f(){ R=/U/C; }; f; %s", "f(){ R=/U/C; }; R=/U/B; f; %s",
+          "function f { R=/U/C; }; R=/U/B; f; %s", "f(){ . ./env; }; R=/U/B; f; %s", "f(){ %s; }; R=/U/C; f",
+          "f(){ local R; %s; }; f", "R=/U/C sh -c x & R=/U/C & %s", "R=/U/C && sleep 1 & %s", "R=/U/C | cat; %s",
+          "R='$X'; %s", "bash -c '%s'", "bash -c 'R=$X; %s'"]
 
 
 class WriteTargets(unittest.TestCase):
@@ -86,6 +115,51 @@ class WriteTargets(unittest.TestCase):
     def test_false_table(self):
         for cmd in FALSE:
             self.assertEqual(wr.write_targets(cmd, CWD), [], cmd)
+
+    def test_certain_variable_keeps_its_repo(self):
+        for cmd, want in KEPT:
+            self.assertEqual(_n(wr.write_targets(cmd, CWD)), _n(want), cmd)
+
+    def test_uncertain_variable_names_no_repo(self):
+        for t in UNSURE:
+            cmd = "R=/U/B; " + t % "touch $R/x"
+            self.assertEqual(wr.write_targets(cmd, CWD), [], cmd)
+
+    def test_outer_shell_expands_once(self):
+        # the outer shell already replaced `$R` (unknown there), so the inner `R=` must not fill it in
+        for cmd in ('bash -c "R=/U/C; touch $R/x"', "bash <<EOF\nR=/U/C\ntouch $R/x\nEOF", "R=/U/B; touch \\$R/x", "R=/U/B; touch '$R/x'"):
+            self.assertEqual(wr.write_targets(cmd, CWD), [], cmd)
+
+    def test_long_command_stays_linear(self):
+        for part in ("f(){ touch $R/x; }; ", "for i in a; do touch $R/x; done; ", "while x; do "):
+            with mock.patch.object(ws._Vars, "named", side_effect=ws._Vars.named) as named:
+                wr.write_targets("R=/U/B; " + part * 300 + "touch $R/x", CWD)
+            self.assertLess(named.call_count, 300 * 20, part)
+        for cmd in ("A0=/U/B; " + "".join("{ A%d=/U/B; " % k for k in range(1600)) + "touch $A0/x; " + "}; " * 1600,
+                    "A=/U/B; " + "(for i in 1; do touch $A/x; ) ; " * 1600,        # loops without `done`
+                    "".join("A%d=/U/B; " % k for k in range(1600)) + "touch $A0/x"):
+            size = []                     # work = variables copied per block + tokens looked at, never clock time
+
+            class Counted(dict):
+                def __init__(self, *a):
+                    super().__init__(*a)
+                    size.append(len(self))
+            with mock.patch.object(ws._Vars, "named", side_effect=ws._Vars.named) as named, \
+                    mock.patch.object(ws, "dict", Counted, create=True):
+                got = wr.write_targets(cmd + "; touch $A0/x; touch /U/C/y", CWD)
+            self.assertLess(named.call_count + sum(size), 100000, cmd[:40])
+            self.assertEqual(_n(got)[-1:], _n(["/U/C/y"]))   # a literal path still counts after the limit
+            self.assertNotIn("$", "".join(got))
+
+    def test_over_the_limit_every_variable_is_unknown(self):
+        deep = ws.WR_NEST_MAX + 1
+        for cmd in ("R=/U/B; " + "{ " * deep + "touch $R/x; " + "}; " * deep + "R=/U/B; touch $R/y",
+                    "R=/U/B; " + "(" * deep + "touch $R/x" + ")" * deep + "; touch $R/y",
+                    "".join("A%d=/U/B; " % k for k in range(ws.WR_VARS_MAX + 1)) + "touch $A0/x"):
+            self.assertEqual(wr.write_targets(cmd, CWD), [], cmd[:40])
+        ok = "{ " * (deep - 1) + "touch $R/x; " + "}; " * (deep - 1)
+        self.assertEqual(_n(wr.write_targets("R=/U/B; " + ok, CWD)), _n(["/U/B/x"]))
+        self.assertEqual(_n(wr.write_targets("(" * deep + "cd /U/B; touch a" + ")" * deep + "; touch b", CWD)), _n(["/U/B/a", "/U/A/b"]))
 
     def test_tool_write_targets(self):
         def t(name, inp):

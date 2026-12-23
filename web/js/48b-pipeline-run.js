@@ -207,12 +207,13 @@ function plAgLabs(ag){ return ag.slice().sort((a, b) => (b.run - a.run) || ((b.t
 function plPsOk(ps){
   return Array.isArray(ps) ? ps.filter(p => p && typeof p.a === 'number' && typeof p.b === 'number' && PL_OS.includes(p.s)).slice(-6) : [];
 }
-// Earlier pass i of a lit stage as an lt overlay: its outcome, window and the agents started inside it (±5s).
+// Earlier pass i of a lit stage as an lt overlay: its outcome, window and the agents started inside it (±5s) or continued into it (last write inside).
+// ⚠An agent continued through this pass into a later one is left out: only its start and last write are known.
 // ⚠pass number = k - ps.length + i: ps keeps only the last 6, so ps[0] is not always pass 1.
 function plPass(L, i){
   const ps = (L && L.ps) || [], p = ps[i];
   if(!p) return null;
-  const ag = (L.ag || []).filter(a => a && (a.t0 || 0) >= p.a - 5 && (a.t0 || 0) <= p.b + 5), cap = (ps[i + 1] || {}).a || L.p0 || 0;
+  const ag = (L.ag || []).filter(a => a && (a.t0 || 0) <= p.b + 5 && ((a.t0 || 0) >= p.a - 5 || ((a.t1 || 0) > p.a && a.t1 <= p.b + 5))), cap = (ps[i + 1] || {}).a || L.p0 || 0;
   const cm = (L.cm || []).filter(c => c >= p.a - 5 && (!cap || c < cap));
   return { st: p.s, w0: p.a, w1: p.b, p0: p.a, past: true, k: Math.max(1, (L.k || 1) - ps.length + i), ag, n: ag.length, labs: plAgLabs(ag), cm,
     sec: Math.max(0, Math.round(p.b - p.a)), tot: Math.max(0, Math.round(p.b - (L.w0 || p.a))), why: '', via: '', cap };   // cap = next pass start (plEvLine)

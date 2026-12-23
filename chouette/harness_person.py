@@ -83,7 +83,7 @@ def _head(repo):
 
 def _log(repo, since):
     """[(sha, ct, [tests/ files])] newest first, or None on a git miss. Non-test names never leave this function."""
-    out = _git(repo, ["log", "-n", str(PS_LOG_MAX), "--since=@%d" % int(since), "--format=%x1e%H%x1f%ct", "--name-only", "HEAD"])
+    out = _git(repo, ["log", "-n", str(PS_LOG_MAX), "--since=@%d" % int(since), "--format=%x1e%H%x1f%ct", "--name-only", "HEAD", "--"])
     if not out or out[0] != 0:
         return None
     rows = []

@@ -357,9 +357,11 @@ def _commit_close(ev, now):
 
 
 def _settle(ev, now):
-    """Main's next cc Pre closes a run whose later stages were all skipped while cur's background agent still ran:
-    nothing tells this hook the agent ended. ⚠A call tagged for that run continues it, and a `git commit` is
-    _commit_close's: neither settles. Ends at the agent's last write, not now. Fail-silent, never denies."""
+    """Main's cc Pre closes a run whose later stages were all skipped while cur's background agent still ran, once
+    that agent has been quiet for IDLE_S: nothing tells this hook it ended. Ends at the agent's last write, not now.
+    ⚠Never sooner: a closed run lifts requireGates, denies the commit of an agent that resumes, and refuses its
+    continuation or judge pass. A call tagged for that run continues it, and a `git commit` is _commit_close's:
+    neither settles. Fail-silent, never denies."""
     try:
         sid, ti = ev.get("session_id"), ev.get("tool_input")
         if ev.get("hook_event_name") != "PreToolUse" or ev.get("agent_id") or not plf_base._TP \
@@ -375,12 +377,14 @@ def _settle(ev, now):
             for rn, r in d["runs"].items():
                 e = (r.get("st") or {}).get(r.get("cur")) if isinstance(r, dict) else None
                 if not isinstance(e, dict) or e.get("s") != "run" or not e.get("n") or not r.get("skipok") or r.get("end") \
-                        or r.get("stop") or ("[pl" in desc and ":%s/" % rn in desc) or plf_store._apply_off(r.get("proj")):
+                        or r.get("stop") or now - plf_stage._last_seen(r) <= plf_base.IDLE_S \
+                        or ("[pl" in desc and ":%s/" % rn in desc) or plf_store._apply_off(r.get("proj")):
                     continue
                 st = plf_store._stages(r.get("proj"), rn)
-                # ⚠cur on the last stage stays open: main's commit closes it and is stamped on it
-                if st and plf_store._plain_next(st[0], plf_store._idx(st[0], r["cur"])) >= 0 and plf_stage._skip_ends(st[0], r):
-                    yield rn, r
+                # ⚠cur on the last stage stays open (_rest_end None): main's commit closes it and is stamped on it
+                end = plf_stage._rest_end(st[0], r, now) if st else None
+                if end and now - end > plf_base.IDLE_S:
+                    yield rn, r, end
         if not os.path.exists(path) or not any(ready(plf_store._load(path))):   # lockless peek: almost every call ends here
             return
         with plf_store._Lock(path) as lk:
@@ -388,11 +392,10 @@ def _settle(ev, now):
                 return
             d = plf_store._load(path)
             hit = list(ready(d))
-            for rn, r in hit:
-                end = plf_stage._agents_end_t(r, r["cur"], now)
+            for rn, r, end in hit:
                 plf_stage._mark(r, r["cur"], "done", end)   # ⚠before _ledger_add: the row needs the stage outcome
                 r["end"] = end
-                plf_ledger._ledger_add(r, rn, end)
+                plf_ledger._ledger_add(r, rn, now)
                 plf_ledger._closed(r["proj"], rn, repo=r.get("repo"))
             if hit:
                 plf_store._save(path, d)

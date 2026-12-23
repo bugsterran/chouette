@@ -234,7 +234,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Live tagged agent skipped as «earlier run» (`pl_runs.pl_model`)
 
 - Cause: a stage absent from runs.json (hook wrote nothing after a skip) is lit from the live `sub` row, but an aid present in `byname` was always taken as an earlier run's agent.
-- ⇒ skip only when none of its meta t0 values falls in the run window [t0-5, now+5]. `tests/test_pl_runs.py`.
+- ⇒ skip only when none of its agents' start values (`b`) falls in the run window [t0-5, now+5]. `tests/test_pl_runs.py`.
 - ⚠Unexplained: `hooks/pl_flow.py` did not save runs.json after the skip although `_flow` in memory produces the stage; suspect the silent return on `_Lock` failure.
 - Diagnostic: each silent exit of `_flow` and each exception `main()` re-raises appends `<iso> <event> <tool> <code>` to `plmark/<sid>.why` (codes `no-project` · `no-stages` · `apply-off` · `lock` · `post-no-run` · `post-ended` · `exc:<Type>`; capped at 32 KB, written only if `plmark/` exists).
 - ⚠Metadata only — never tool input; `LOCK_WAIT_S` 2.0 < `LOCK_STALE_S` 5.0, so a waiter gives up before a stale lock can be taken over.
@@ -463,10 +463,15 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 ## Run ledger per-stage `ss` and subagent tokens (`plf_ledger._stage_summary` · `_stage_tokens`)
 - Cause: a runs.jsonl row had only run totals, so stage cost and time were not comparable across runs; a token count of 0 for a stage the main agent ran read as «free».
-- Fix: row `ss` = `{title: {s: done|skip|back|fail, sec, n, tok}}` (≤ 32 stages, `run` → done, `sec` = `ps` passes + current pass); `tok` = `"usage"` lines of `[pl:<name>/<title>]`-tagged subagents with meta mtime in [t0, end], deduped by (message.id, requestId), same sum as `usage_index._uidx_scan`.
+- Fix: row `ss` = `{title: {s: done|skip|back|fail, sec, n, tok}}` (≤ 32 stages, `run` → done, `sec` = `ps` passes + current pass); `tok` = `"usage"` lines stamped in [t0, end] of `[pl:<name>/<title>]`-tagged subagents, deduped by (message.id, requestId), same sum as `usage_index._uidx_scan`.
 - ⚠`tok: null` = unknown (main-run stage `m`, no transcript, a file over `TOK_FILE_MAX`, scan over `TOK_BUDGET_S` 0.3 s) — never write 0 for it; skip stages carry no `tok`; rows without `ss` are older rows.
 - ⚠The scan runs inside the live hook at run end: keep it fail-silent and counts-only (no text from the transcript or the meta description).
 - ★2026-11-02, synthetic 8 agents × 2 MB (every line a `"usage"` line, worst case): 82–254 ms added per ledger row (4 runs), inside the 0.3 s budget.
+
+## A continued agent's whole log was counted in every later run (`plf_ledger._jsonl_tokens`)
+- Cause: one agent keeps one log over all runs and nothing filtered its lines by time (★2026-12-23: 12 of 63 recent rows too high, worst 5.8x; a security-fix run read 3,610,631 for 995,465).
+- Fix: only lines stamped in [t0, end] count, a reply repeated across t0 stays with the earlier run, and files are picked by the log's mtime, since the CLI rewrites `meta.json` after the last line.
+- ⚠Never filter by the meta mtime and never write 0 for an agent with no line in the run (null = unknown), nor a number for a `nosec` stage (its agent wrote on after `end`, so the span holds a part of it); rows written before the fix stay as they are. `tests/test_pl_flow_tokens.py` `test_r2_one_agent_over_two_runs_counted_per_run`.
 
 ## Run cost share / median / last run (`pl_outcome.run_cost`)
 - Cause: summing stage tok with null read as 0 makes an all-unknown run a «0-token run» and pulls the median down.
@@ -592,8 +597,23 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 ## Skips declared before the background agent ended left the run open (`hooks/plf_order.py` `_settle`)
 - Cause: `_skip_ends` was asked only when a `[pl-skip:]` arrived, and no event tells this hook that a background agent ended, so skips that came first never closed the run nor wrote its row.
-- Fix: main's next cc Pre asks again and closes the run at the agent's last transcript write (`_agents_end_t`), not at the time of that call; a session with no further call keeps the run open for the viewer's idle close.
-- ⚠Never settle a run whose cur is the last stage (main's commit closes it and is stamped on it; ★2026-12-23 replay of recorded open runs: 27 of 45 closed only without this check), on a call tagged for that run (it continues the stage), on a subagent's call or on a `git commit` (`_commit_close` owns it and stamps `cm`). `tests/test_pl_flow_judge.py` `test_rest_skipped_before_agent_ended_closes_on_next_call`.
+- Fix: main's cc Pre asks again and closes the run at the agent's last transcript write (`_agents_end_t`), not at the time of that call, once that write is over `IDLE_S` (6 h) old; the pipeline's next request writes the row the same way (`_boundary` · `_close_replaced`, `_rest_end`); a session with no further call keeps the run open for the viewer's idle close.
+- ⚠Never settle a run whose cur is the last stage (main's commit closes it and is stamped on it; ★2026-12-23 replay of recorded open runs: 27 of 45 closed only without this check), on a call tagged for that run (it continues the stage), on a subagent's call or on a `git commit` (`_commit_close` owns it and stamps `cm`). `tests/test_pl_flow_judge.py` `test_rest_skipped_before_agent_ended_closes_when_idle`.
+
+## A quiet agent was taken for a finished run (`hooks/plf_order.py` `_settle` · `plf_stage._rest_end` · `plf_ledger._gate_until`)
+- Cause: `_settle` closed the run at main's first untagged call after the agent's last text, but that agent may resume on its own background task (★109 of 1,723 stage agents) or be continued or judged, so a `git status` lifted `requireGates`, denied the resumed agent's edit and commit, and refused the next SendMessage as a jump.
+- Fix: it closes only after `IDLE_S` without a write, when `_is_open` is false for main anyway; the row's `end` stays the agent's last write, and a stage with no gate row by then takes the one main ran later (next entry).
+- ⚠Never end a run on an agent's final text alone before `IDLE_S`, unless the same pipeline's next request replaces it. `tests/test_pl_flow_judge.py` `test_failed_required_gate_denies_commit_after_an_untagged_call` · `test_continued_or_judged_after_an_untagged_call` · `test_resumed_background_agent_edits_and_commits` · `test_idle_close_counts_the_gate_main_ran_after_the_agent`.
+
+## Another run's gate decided a closed run's `gr` (`hooks/plf_ledger.py` `_gate_until`)
+- Cause: a run closed hours after its `end` read every row of that mode in the repo up to 6 h past `end`, and evidence rows name no session, so another run's red replaced this run's pass and became a finding.
+- Fix: the newest row at or before `end` decides; only without one a later row counts, within `LOST_S` (45 min) and before any other run in that repo (all sessions) starts or moves.
+- ⚠Leave the stage out (unknown) when another run was open at `end`, a runs file is unreadable, or the later rows disagree; a session without any run leaves no trace, so never widen that span. `tests/test_pl_flow_judge.py` `test_gate_before_the_end_beats_any_later_row` · `test_gate_of_a_run_open_at_the_end_is_not_this_runs` · `test_gate_of_another_sessions_later_run_is_not_this_runs`.
+
+## A refused continuation kept the run open for ever (`hooks/plf_stage.py` `_skip_ends`)
+- Cause: a refused SendMessage gets a Pre and no Post, and `_skip_ends` read `inflight` 1 without taking it back (`_pend_prune`).
+- Fix: it prunes first, and after `LOST_S` without activity takes back every pending id, because the refusal may lie outside the 1 MB transcript tail by then.
+- ⚠Never prune before the check that all later stages are skipped: an idle run with a stage left is continued only while its cur has work in flight (`_is_open`). `test_refused_continuation_does_not_keep_the_run_open`.
 
 ## Refused dispatch left in the stage count (`hooks/plf_stage.py` `_pend_prune`)
 - Cause: `pre()` raises `st[stage].n` and `inflight` for every dispatch Pre; a call refused before it ran (auto-mode classifier, permission, another hook) gets no Post, so the ledger counted the refused try and its re-send (★11-14 live: n=4 for 2 reviewers), and the real Post kept `inflight` at 1 and withheld «PASS → next» for up to LOST_S.
@@ -728,3 +748,10 @@ Moved from «Platform, config, launcher, tests and tooling».
   - Cause: the memo key had the ledger and alias mtime only; two writes in one clock tick (Windows, about 16 ms) with the same run ends gave the same key. Seen as a CI failure on Windows 3.12 (`0 != 30`), green on a re-run.
   - ⇒ The key holds `(mtime, size)` of both files.
   - ⚠Never key a cache on mtime alone. Test `test_same_mtime_rewrite_is_not_served_from_the_memo`.
+
+- **A finished stage agent read «done · 0s»** (`pl_runs._ag_by_name`).
+  - Cause: the CLI rewrites `agent-*.meta.json` each time the agent ends, so its mtime is the last end, not the start (★12-23: 75 of 84 agents).
+  - ⇒ `b` = min(meta mtime, log birth time); run windows use `b`, and agents continued from an earlier run come from the stage's `ids`.
+  - ⚠Keep `t0` = meta mtime: `arch_prov` reads it. ⚠Never use the first log record as the start (inherited, older).
+  - ⚠A continued agent with no write since the stage start is not listed: it would count as a finished review (`_review_done`). Linux has no birth time and still shows the old value.
+  - ⚠In the page data an agent's `t0` is the real start: to ask «did it work in this pass» also check `run` / `t1` (`plModelMis`, `plPass`), with no 5 s margin on `t1`, because an agent often ends just before the next pass opens. Test `test_latest_pass_compares_continued_agents`.

@@ -562,5 +562,43 @@ class Demo(unittest.TestCase):
         self.assertIn("src/checkout/Form.tsx", out["diff"])
 
 
+
+class NoCommitYet(unittest.TestCase):
+    """Real git in a temp repo without a commit: there is no HEAD to compare with, so every file is new."""
+
+    def setUp(self):
+        self.repo = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.repo, True)
+        env = {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
+        p = mock.patch.dict(os.environ, env)
+        p.start()
+        self.addCleanup(p.stop)
+        sc._OVC_CACHE.clear()
+        self.addCleanup(sc._OVC_CACHE.clear)
+        for rel in ("a.py", "b.py"):
+            with open(os.path.join(self.repo, rel), "w", encoding="utf-8") as f:
+                f.write("x = 1\n")
+        self.git("init", "-q")
+        self.git("add", "a.py")
+
+    def git(self, *a):
+        return subprocess.run(["git", "-C", self.repo] + list(a), check=True, capture_output=True).stdout.decode("utf-8").strip()
+
+    def entry(self):
+        return sc._repo_entry(self.repo, {"a.py": NOW, "b.py": NOW}, 0, NOW)
+
+    def test_files_are_listed_as_new(self):
+        ent = self.entry()
+        self.assertNotIn("err", ent)
+        self.assertEqual([(f["rel"], f["st"], f["add"], f["untr"], f["same"]) for f in ent["files"]],
+                         [("a.py", "A", 1, False, False), ("b.py", "A", 1, True, False)])
+
+    def test_broken_head_stays_an_error(self):
+        with open(os.path.join(self.repo, ".git", *self.git("symbolic-ref", "HEAD").split("/")), "w", encoding="utf-8") as f:
+            f.write("garbage\n")
+        ent = self.entry()
+        self.assertEqual((ent["files"], ent["err"]), (None, "git failed"))
+
+
 if __name__ == "__main__":
     unittest.main()

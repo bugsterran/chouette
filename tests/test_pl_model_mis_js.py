@@ -98,10 +98,10 @@ class StageCard(unittest.TestCase):
         self.assertNotIn("plmm", self._card(self._pr(["claude-sonnet-5-5"], mo={}), model="inherit"))
 
     def test_picked_pass_keeps_expectation(self):
-        # Pass overlay (Object.assign over L0) keeps xm; its ag are only the agents started inside that pass.
+        # Pass overlay (Object.assign over L0) keeps xm; its ag are only the agents of that pass.
         pr = self._pr(["claude-sonnet-5-5"], mo={}, ps=[{"a": 5, "b": 25, "s": "fail"}])
         self.assertIn("plmm", self._card(pr, pick="E.pass = {a: {k: 2, i: 0}};"))
-        pr["stages"]["구현"]["ag"][0]["t0"] = 35                       # agent outside the picked pass window
+        pr["stages"]["구현"]["ag"][0].update(t0=35, t1=38)             # agent outside the picked pass window
         self.assertNotIn("plmm", self._card(pr, pick="E.pass = {a: {k: 2, i: 0}};"))
 
     def test_retry_with_model_override_marks_only_matching_pass(self):
@@ -112,6 +112,19 @@ class StageCard(unittest.TestCase):
         self.assertNotIn("plmm", self._card(pr, model="sonnet", pick="E.pass = {a: {k: 2, i: 0}};"))   # pass 1: expectation unknown
         pr["stages"]["구현"]["ag"][1]["m"] = "claude-haiku-5-5"                                     # pass 2 really differs
         self.assertIn("plmm", self._card(pr, model="sonnet"))
+
+    def test_latest_pass_compares_continued_agents(self):
+        # t0 = real start: an agent of pass 1 continued into pass 2 (p0=30) still starts at 10.
+        for a, shown in (({"t1": 20}, False),                      # only in pass 1
+                         ({"t1": 38}, True),                       # continued into pass 2, finished
+                         ({"t1": 27}, False),                      # ended within the 5 s before p0: pass 1 only
+                         ({"t1": 30}, False),
+                         ({"run": True, "t1": None}, True),        # running now, no last write yet
+                         ({"run": True, "t1": 20}, True),          # running, quiet since pass 1
+                         ({"t0": 27, "t1": 27}, True)):            # started in the 5 s before p0: dispatch of pass 2
+            pr = self._pr(["claude-sonnet-5-5"], mo={}, ps=[{"a": 5, "b": 25, "s": "fail"}])
+            pr["stages"]["구현"]["ag"][0].update(a)
+            self.assertEqual("plmm" in self._card(pr), shown, a)
 
 
 if __name__ == "__main__":

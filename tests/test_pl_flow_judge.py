@@ -385,26 +385,264 @@ class Judge(_Base):
         self._call(dict({"hook_event_name": "PreToolUse", "tool_name": "Bash", "session_id": SID, "cwd": self.proj,
                          "tool_input": {"command": cmd, "description": desc}, "transcript_path": self.tp}, **kw))
 
-    def test_rest_skipped_before_agent_ended_closes_on_next_call(self):
-        """The skips came first: main's next call after the report closes the run at the agent's last write, once."""
+    IDLE = own(H, "IDLE_S").IDLE_S
+
+    def _ended(self, aid="d1", dt=5):
+        """The agent's last write is `dt` s from now; returns that time."""
+        at = self.t + dt
+        os.utime(os.path.join(self.subs, "agent-%s.jsonl" % aid), (at, at))
+        return at
+
+    def _skipped_early(self, recs=None):
+        """설계 out in the background, the rest skipped while it ran, then its report; returns its last write."""
         self._bg_design(recs=V._running(), judges=())
         self._skip(*self.REST)
+        self.agent("d1", recs or V._handback("spec"), append=True)
+        at, self.t = self._ended(), self.t + 600
+        return at
+
+    def test_rest_skipped_before_agent_ended_closes_when_idle(self):
+        """The skips came first: main's call closes the run only after IDLE_S without the agent, at its last write, once."""
+        self._bg_design(recs=V._running(), judges=())
+        self._skip(*self.REST)
+        self.t += self.IDLE + 60
         self._bash()
         self.assertEqual((self.run_()["end"], self._rows()), (0, []))   # still running
         self.agent("d1", V._handback("spec"), append=True)
-        ended = self.t + 5
-        os.utime(os.path.join(self.subs, "agent-d1.jsonl"), (ended, ended))
-        self.t += 600
+        want = self._ended()
+        self.t = want + self.IDLE
+        self._bash()
+        self.assertEqual((self.run_()["end"], self._rows()), (0, []))   # quiet, not idle yet
+        self.t += 1
         self._bash(agent_id="d9")                       # a subagent's call never settles
-        self._bash("[pl:%s/설계] more" % N)              # nor does work tagged for this run
         self.assertEqual((self.run_()["end"], self._rows()), (0, []))
-        os.utime(os.path.join(self.subs, "agent-d1.jsonl"), (self.t + 5, self.t + 5))
-        want, self.t = self.t + 5, self.t + 600
         for _ in range(2):
             self._bash()
             r = self.run_()
             self.assertEqual((r["end"], r["st"]["설계"]["s"]), (want, "done"))
             self.assertEqual([(x["end"], x["ss"]["설계"]["s"]) for x in self._rows()], [(want, "done")])
+
+    def test_continued_agent_closes_when_idle(self):
+        self._bg_design(judges=())
+        self._continue(recs=V._running())
+        self._skip(*self.REST)
+        self.agent("d1", V._handback("again"), append=True)
+        want = self._ended()
+        self.t = want + self.IDLE + 1
+        self._bash(), self._bash()
+        self.assertEqual([(x["end"], x["ss"]["설계"]["n"]) for x in self._rows()], [(want, 2)])
+
+    def _gate(self, rc, mode="fast", ts=None):
+        with open(os.path.join(self.tmp, "evidence.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps({"v": 1, "kind": "check", "ts": int(ts or self.t), "mode": mode, "rc": rc,
+                                "repo": os.path.realpath(self.proj)}) + "\n")
+
+    def _gated(self, req=("설계",)):
+        """설계 gets a gate, needed before a commit for `req`; evidence comes from the test's own data dir."""
+        p = mock.patch.dict(os.environ)
+        p.start()
+        self.addCleanup(p.stop)
+        os.environ.pop("CHOUETTE_EVIDENCE", None)
+        self._pipe(dict(JPIPE, guards={"requireGates": list(req)}, stages=[
+            dict(s, gate="scripts/check.sh --fast") if s["title"] == "설계" else s for s in JPIPE["stages"]]))
+
+    def test_failed_required_gate_denies_commit_after_an_untagged_call(self):
+        self._gated()
+        self._skipped_early()
+        self._gate(1)
+        self._bash(cmd="git status")
+        self.assertEqual((self._cmd("git commit -m x") or {}).get("permissionDecision"), "deny")
+        self.assertEqual((self.run_()["end"], self._rows()), (0, []))
+
+    def test_commit_after_an_untagged_call_is_stamped_with_mains_gate(self):
+        self._gated(())
+        self._skipped_early()
+        self._bash(cmd="scripts/check.sh --fast")
+        self._gate(0)
+        self.t += 5
+        self._cmd("git commit -m x")
+        r = self.run_()
+        self.assertEqual((r["end"], r["st"]["설계"]["cm"]), (self.t, [self.t]))
+        self.assertEqual([(x["end"], x["gr"]) for x in self._rows()], [(self.t, {"설계": 0})])
+
+    def test_continued_or_judged_after_an_untagged_call(self):
+        """Main looks at the result first: the same agent, a second one and a judge are still accepted, no early row."""
+        for name, tool in (("same agent", "SendMessage"), ("second agent", "Agent")):
+            with self.subTest(name):
+                self._reset()
+                self._skipped_early()
+                self._bash(cmd="git diff")
+                self.assertIsNone(self.ev("PreToolUse", "설계", tool=tool, bg=tool == "Agent", to="d1"))
+                self.assertEqual((self.run_()["cur"], self.run_()["end"], self._rows()), ("설계", 0, []))
+        self._reset()
+        self._skipped_early()
+        self._bash(cmd="git diff")
+        for side, j in (("a", "j1"), ("b", "j2")):
+            self.agent(j, _report("JUDGE: scope=y slices=y tests=y risks=y"))
+            self.judge("설계", side, j)
+            self._ended(j)
+        self.t += self.IDLE + 60
+        self._bash()
+        self.assertEqual([x["jd"] for x in self._rows()], [{"설계": {"ids": IDS, "a": "yyyy", "b": "yyyy"}}])
+
+    def test_resumed_background_agent_edits_and_commits(self):
+        """A turn ended as text while its own background task ran: main's untagged call leaves the run open for it."""
+        with open(os.path.join(self.proj, ".claude", "pipelines", "_policy.json"), "w", encoding="utf-8") as f:
+            f.write('{"enforce": "writes"}')
+        self._skipped_early([{"type": "assistant", "message": {"role": "assistant", "stop_reason": "end_turn",
+                                                              "content": [{"type": "text", "text": "waiting"}]}}])
+        self._bash()
+        self.t += 16 * 60
+        call = {"hook_event_name": "PreToolUse", "session_id": SID, "cwd": self.proj, "transcript_path": self.tp, "agent_id": "d1"}
+        self.assertIsNone(self._call(dict(call, tool_name="Edit", tool_input={
+            "file_path": os.path.join(self.proj, "a.py"), "old_string": "a", "new_string": "b"})))
+        self._bash(cmd="git commit -m x", agent_id="d1")
+        self.assertEqual((self.run_()["end"], self.run_()["st"]["설계"]["cm"], self._rows()), (0, [self.t], []))
+
+    def test_idle_close_counts_the_gate_main_ran_after_the_agent(self):
+        """The row's `gr` covers main's gate run after `end`, not one of the session's next run or later than LOST_S.
+        A pass and a fail there: evidence names no session, so either may be someone else's = unknown."""
+        for name, later, want in (("only main's", None, 0), ("next run's too", 700, 0), ("past idle", self.IDLE + 9, 0),
+                                  ("a pass and a fail", 300, None)):
+            with self.subTest(name):
+                self._reset()
+                self._gated()
+                for p in ("evidence.jsonl", os.path.relpath(self.lf, self.tmp)):
+                    if os.path.exists(os.path.join(self.tmp, p)):
+                        os.remove(os.path.join(self.tmp, p))
+                end = self._skipped_early()
+                self._gate(0, ts=end + 60)
+                if later:
+                    self._gate(1, ts=end + later)
+                p = os.path.join(self.marks, SID + ".runs.json")
+                with open(p, encoding="utf-8") as f:
+                    d = json.load(f)
+                d["runs"]["other"] = {"t0": end + 650, "t1": end + 660, "end": end + 660, "cur": "x", "st": {}}
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump(d, f)
+                self.t = end + self.IDLE + 60
+                self._bash()
+                self.assertEqual([(x["end"], x["gr"]) for x in self._rows()], [(end, {} if want is None else {"설계": want})])
+
+    OTHER = "sess-0002"
+
+    def _gr(self, gates, other=None, sid=OTHER):
+        """`gr` of an idle-closed run given evidence [(rc, s after its end)] and another run `other` (times relative to
+        that end) in session `sid`'s runs file."""
+        self._reset()
+        for p in (os.path.join(self.marks, self.OTHER + ".runs.json"), os.path.join(self.tmp, "evidence.jsonl"), self.lf):
+            if os.path.exists(p):
+                os.remove(p)
+        self._gated(())
+        end = self._skipped_early()
+        for rc, dt in gates:
+            self._gate(rc, ts=end + dt)
+        if other:
+            p, d = os.path.join(self.marks, sid + ".runs.json"), {"runs": {}}
+            if os.path.exists(p):
+                with open(p, encoding="utf-8") as f:
+                    d = json.load(f)
+            x = {k: end + v if k in ("t0", "t1", "end") and v is not None else v for k, v in other.items()}
+            d["runs"]["quick-fix"] = dict({"cur": "x", "st": {}, "end": 0, "proj": self.proj}, **x)
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            os.utime(p, (end + 1, end + 1))
+        self.t = end + self.IDLE + 60
+        self._bash()
+        rows = self._rows()
+        self.assertEqual([x["end"] for x in rows], [end])
+        return rows[0]["gr"]
+
+    def test_gate_before_the_end_beats_any_later_row(self):
+        self.assertEqual(self._gr([(0, -1), (1, 3 * 3600)]), {"설계": 0})
+        self.assertEqual(self._gr([(1, -1), (0, 60)]), {"설계": 1})
+
+    def test_gate_of_a_run_open_at_the_end_is_not_this_runs(self):
+        """A second pipeline of this session opened 3 s before `end` and failed 10 min later."""
+        other = {"t0": -3, "t1": 900, "end": 900}
+        self.assertEqual(self._gr([(0, -1), (1, 600)], other, SID), {"설계": 0})
+        for sid in (SID, self.OTHER):
+            self.assertEqual(self._gr([(1, 600)], other, sid), {})
+        self.assertEqual(self._gr([(1, 600)], {"t0": -900, "t1": -60}), {})       # un-ended, active before `end`
+
+    def test_gate_of_another_sessions_later_run_is_not_this_runs(self):
+        later = {"t0": 2 * 3600, "t1": 3 * 3600}
+        self.assertEqual(self._gr([(0, 60), (1, 3 * 3600)], later), {"설계": 0})
+        self.assertEqual(self._gr([(0, 60), (1, 3 * 3600)]), {"설계": 0})          # that session has no run at all
+        self.assertEqual(self._gr([(1, 3 * 3600)]), {})
+        self.assertEqual(self._gr([(1, 600)], {"t0": 300, "t1": 700}), {})
+
+    def test_gate_after_the_end_ignores_runs_that_cannot_own_it(self):
+        elsewhere = os.path.join(self.tmp, "elsewhere")
+        os.makedirs(os.path.join(elsewhere, ".git"))
+        for name, other in (("another repo", {"t0": -3, "t1": 900, "proj": elsewhere}),
+                            ("ended before", {"t0": -900, "t1": -60, "end": -60}),
+                            ("left open long ago", {"t0": -9 * 3600, "t1": -8 * 3600})):
+            with self.subTest(name):
+                self.assertEqual(self._gr([(1, 600)], other), {"설계": 1})
+
+    def test_unreadable_runs_file_leaves_the_later_gate_out(self):
+        os.makedirs(self.marks, exist_ok=True)
+        bad = os.path.join(self.marks, "sess-0003.runs.json")
+        with open(bad, "w", encoding="utf-8") as f:
+            f.write("{")
+        self.assertEqual(self._gr([(1, 600)]), {})
+        self.assertEqual(self._gr([(0, -1)]), {"설계": 0})
+
+    def test_next_request_ends_the_old_run_at_its_agents_end(self):
+        """No untagged call in between: the same pipeline's next request writes the old run's row, soon or after IDLE_S."""
+        for name, wait in (("soon", 3600), ("idle", self.IDLE + 3600)):
+            for how in ("dispatch", "skip"):
+                with self.subTest("%s %s" % (name, how)):
+                    self._reset()
+                    if os.path.exists(self.lf):
+                        os.remove(self.lf)
+                    self._skip("설계")
+                    self.agent("d1", V._handback("done"))
+                    self.assertIsNone(self.ev("PreToolUse", "구현", bg=True))
+                    self.ev("PostToolUse", "구현", bg=True, resp={"agentId": "d1"})
+                    self.agent("d1", V._running(), append=True)
+                    self._skip(*self.REST[1:])
+                    self.agent("d1", V._handback("fixed"), append=True)
+                    end = self._ended()
+                    self.t += wait
+                    if how == "skip":
+                        self._skip("설계")
+                    else:
+                        self.assertIsNone(self.ev("PreToolUse", "설계"))
+                    self.assertEqual([(x["end"], x["ss"]["구현"]["s"]) for x in self._rows()], [(end, "done")])
+                    self.assertLess(self._rows()[0]["ss"]["구현"]["sec"], 60)
+                    self.assertEqual((self.run_()["cur"] or "설계", self.run_()["end"]), ("설계", 0))
+
+    def _refused(self, result=True):
+        """A SendMessage to 설계's agent refused before it ran: Pre, no Post, and its result in the transcript."""
+        self.t += 1
+        self.assertIsNone(self._call({
+            "hook_event_name": "PreToolUse", "tool_name": "SendMessage", "session_id": SID, "cwd": self.proj, "tool_use_id": "toolu_R1",
+            "tool_input": {"summary": "[pl:%s/설계] more" % N, "to": "d1", "message": "m"}, "transcript_path": self.tp}))
+        self.assertEqual((self.run_()["inflight"]["설계"], self.run_()["st"]["설계"]["n"]), (1, 2))
+        with open(self.tp, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "user", "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "toolu_R1" if result else "toolu_X", "is_error": True, "content": "no"}]}}) + "\n")
+
+    def test_refused_continuation_does_not_keep_the_run_open(self):
+        with self.subTest("skips after it"):
+            self._bg_design(judges=())
+            self._refused()
+            self._skip(*self.REST)
+            self.assertEqual((self.run_()["end"], [x["ss"]["설계"]["n"] for x in self._rows()]), (self.t, [1]))
+        for name, seen in (("skips first", True), ("skips first, result past the read tail", False)):
+            with self.subTest(name):
+                self._reset()
+                os.remove(self.lf)
+                self._skipped_early()
+                self._refused(seen)
+                self._bash()
+                self.assertEqual(self.run_()["end"], 0)
+                self.t += self.IDLE + 60
+                self._bash()
+                self.assertEqual([x["ss"]["설계"]["n"] for x in self._rows()], [1])
+                self.assertTrue(self.run_()["end"])
 
     def test_last_stage_agent_ended_waits_for_the_commit(self):
         """cur = the last stage: an ended agent settles nothing, main's commit closes the run and is stamped."""
@@ -412,7 +650,8 @@ class Judge(_Base):
         self.agent("d1", V._handback("live ok"))
         self.assertIsNone(self.ev("PreToolUse", self.REST[-1], bg=True))
         self.ev("PostToolUse", self.REST[-1], bg=True, resp={"agentId": "d1"})
-        self.t += 60
+        self._ended()
+        self.t += self.IDLE - 60
         self._bash()
         self.assertEqual((self.run_()["cur"], self.run_()["end"], self._rows()), (self.REST[-1], 0, []))
         self._bash(cmd="git commit -m x")
@@ -426,7 +665,8 @@ class Judge(_Base):
                 self._reset()
                 self._bg_design(recs=recs, judges=())
                 self._skip(*skips)
-                self.t += 60
+                self._ended()
+                self.t += self.IDLE + 60
                 self._bash()
                 self.assertEqual((self.run_()["end"], self.run_()["st"]["설계"]["s"], self._rows()), (0, "run", []))
 

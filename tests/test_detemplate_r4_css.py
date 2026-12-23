@@ -1,5 +1,5 @@
-"""R4/R5 de-template (slice s3): pipeline progress is one solid colour with no flowing gradient, breathing halo, flash or neon
-glow (43-pipeline.css); Harness KPI tiles and gate/incident/person rows (41b-harness.css) and the header run (#todo .td, #sesb)
+"""R4/R5 de-template (slice s3): pipeline progress is one solid colour with no flowing gradient or flash; the running stage alone
+pulses, by opacity only (43-pipeline.css); Harness KPI tiles and gate/incident/person rows (41b-harness.css) and the header run (#todo .td, #sesb)
 carry no left/top stripe >=2px, no inset side shadow and no pill box. Reads the shipped CSS only."""
 import os
 import re
@@ -22,10 +22,10 @@ STRIPE = re.compile(r"border-(left|top)(-width)?:\s*([2-9]|\d{2,})(\.\d+)?px|ins
 
 
 class Pipeline(unittest.TestCase):
-    def test_r4_no_rainbow_or_glow_animation(self):
+    def test_r4_no_rainbow_or_flash_animation(self):
         for f in os.listdir(os.path.join(ROOT, "web", "css")):
             if f.endswith(".css"):
-                for k in ("plgrad", "plbreath", "plflash"):
+                for k in ("plgrad", "plflash"):
                     self.assertNotIn(k, css(f), f)
 
     def test_r4_progress_solid(self):
@@ -43,11 +43,22 @@ class Pipeline(unittest.TestCase):
             js = f.read()
         self.assertIn("'{n}/{m} done'", js)   # the number stays in the run line next to the bar
 
-    def test_r4_no_running_glow(self):
-        for s, b in rules(css("43-pipeline.css")):
-            if "pl-run" in s:
-                self.assertNotIn("box-shadow", b, s)
-                self.assertNotRegex(s, r"pl-run::before", s)
+    def test_running_stage_pulses_by_opacity_only(self):
+        src = css("43-pipeline.css")
+        self.assertIn("@keyframes plbreath{0%,100%{opacity:0}50%{opacity:1}}", src)
+        hal = [(s, b) for s, b in rules(src) if "pl-run::before" in s]
+        self.assertEqual(len(hal), 2)   # the pulse and its reduced-motion twin
+        for s, _ in hal:
+            self.assertIn(".plw .plnd.pl-run::before", s)
+            self.assertIn(".wfnd.pl-run::before", s)
+        self.assertIn("animation:plbreath", hal[0][1])
+        self.assertIn("animation-delay:var(--plt,0s)", hal[0][1])   # same phase after a rebuild
+        self.assertIn("animation:none;opacity:.5", hal[1][1])   # still visible without motion
+
+    def test_no_spinner_on_the_running_stage(self):
+        for f in ("css/43-pipeline.css", "js/48d-pipeline-canvas.js", "js/48g-pipeline-wf.js"):
+            with open(os.path.join(ROOT, "web", *f.split("/")), encoding="utf-8") as fh:
+                self.assertNotIn("plspin", fh.read(), f)
 
 
 class Harness(unittest.TestCase):

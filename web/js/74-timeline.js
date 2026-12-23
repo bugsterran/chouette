@@ -124,7 +124,9 @@ document.addEventListener('keydown', e => {
 function tlEmptyMsg(d, rows){
   const all = (d && d.rows) || [], p = typeof acctPick === 'function' ? acctPick('time') : '';
   if(rows.length || !all.length || !p) return esc(TV({msg: 'No subagents ran in the last {n}h', vars: {n: d.hours}}));
-  return esc(TV({msg: 'Nothing for {a} in the last {n}h · {m} in other accounts', vars: {a: p, n: d.hours, m: all.length}}));
+  const cut = +tlFold(d, p).cut || 0;   // rows past the drawing limit are not «nothing»
+  if(cut) return esc(TV({msg: '{a}: {m} rows in the last {n}h, all past the drawing limit', vars: {a: p, n: d.hours, m: cut}}));
+  return esc(TV({msg: 'Nothing for {a} in the last {n}h · {m} in other accounts', vars: {a: p, n: d.hours, m: all.length + (+d.cut || 0)}}));
 }
 function paintTl(){
   if(mainView !== 'time') return;        // Draw only on the timeline tab
@@ -156,11 +158,12 @@ function paintTl(){
   const ordered = tlOrdered(sessOrder, tlRunOnly);
   // Snapshot is built only from **drawn rows** — counting hidden sessions would say something different from the screen
   tlCurRows = ordered;
-  const tkRow = tlTokRow(d, pct, ticks);
+  const fd = tlCurD = tlFold(d, tpk);  // totals of the picked account (74b)
+  const tkRow = tlTokRow(fd, pct, ticks);
   tlHovG = [];
   const L = {pct, t0, idleb, ticks, napb};
   const bars = ordered.map((g, gi) => tlRow(g, gi, L)).join('');
-  const tlHead = tlHeadHtml(d, rows, tlHidden, tlPlLegendFor(ordered, L));
+  const tlHead = tlHeadHtml(fd, rows, tlHidden, tlPlLegendFor(ordered, L));
   tbSet('time', tlCtlHtml());
   const gk = tlgKeep(box);   // ⚠the head (with the «Changes» group) is rebuilt below; tlgRestore keeps the open picker's opener and focus
   const sc0 = box.querySelector('.tlscr'), scTop = sc0 ? sc0.scrollTop : 0;   // ⚠the rows scroller is rebuilt every repaint — keep its position

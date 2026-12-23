@@ -3,6 +3,7 @@ import json
 import os
 import time
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 from tests import test_pl_flow as F   # ⚠not `from … import Flow`: its tests would run again here
@@ -14,7 +15,11 @@ H = F.H
 _Base = type("_Base", (L.Ledger,), {k: None for k in dir(L.Ledger) if k.startswith("test")})   # helpers only
 
 
-def _line(mid, rid, i=10, o=5, cc=3, cr=100, ts="2026-11-01T00:00:00.000Z"):
+def _iso(t):
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def _line(mid, rid, i=10, o=5, cc=3, cr=100, ts=_iso(1050)):
     return json.dumps({"type": "assistant", "requestId": rid, "timestamp": ts,
                        "message": {"id": mid, "model": "claude-opus-4", "content": [{"type": "text", "text": "body"}],
                                    "usage": {"input_tokens": i, "output_tokens": o, "cache_creation_input_tokens": cc,
@@ -32,16 +37,18 @@ class Tokens(_Base):
         p.start()
         self.addCleanup(p.stop)
 
-    def agent(self, aid, desc, lines, mt=1050.0):
-        with open(os.path.join(self.subs, "agent-%s.jsonl" % aid), "w", encoding="utf-8") as f:
+    def agent(self, aid, desc, lines, mt=1050.0, meta_mt=None):
+        jp = os.path.join(self.subs, "agent-%s.jsonl" % aid)
+        with open(jp, "w", encoding="utf-8") as f:
             f.writelines(lines)
+        os.utime(jp, (mt, mt))
         mp = os.path.join(self.subs, "agent-%s.meta.json" % aid)
         with open(mp, "w", encoding="utf-8") as f:
             json.dump({"agentType": "x", "description": desc, "toolUseId": "tu-" + aid}, f)
-        os.utime(mp, (mt, mt))
+        os.utime(mp, (meta_mt or mt, meta_mt or mt))
 
-    def run_(self, st=None):
-        return {"proj": self.proj, "t0": 1000.0, "lb": [],
+    def run_(self, st=None, t0=1000.0):
+        return {"proj": self.proj, "t0": t0, "lb": [],
                 "st": st or {"설계": {"s": "done", "t0": 1000.0, "t1": 1060.0, "n": 1}}}
 
     def ss(self, st=None, now=1100.0):
@@ -52,12 +59,53 @@ class Tokens(_Base):
         return rows[-1]["ss"]
 
     def test_r2_tagged_stage_summed_other_run_and_window_excluded(self):
-        """R2: only this run's name and meta mtime in [t0, now] count."""
+        """R2: only this run's name, a log written after t0 and lines stamped in [t0, now] count."""
         self.agent("a1", "[pl:%s/설계] x" % F.N, [_line("m1", "r1")])
         self.agent("a2", "[pl:other-pipe/설계] x", [_line("m2", "r2")])
-        self.agent("a3", "[pl:%s/설계] x" % F.N, [_line("m3", "r3")], mt=900.0)    # before t0
-        self.agent("a4", "[pl:%s/설계] x" % F.N, [_line("m4", "r4")], mt=1200.0)   # after now
+        self.agent("a3", "[pl:%s/설계] x" % F.N, [_line("m3", "r3")], mt=900.0)    # untouched since before t0
+        self.agent("a4", "[pl:%s/설계] x" % F.N, [_line("m4", "r4", ts=_iso(1200))], mt=1200.0)   # after now
         self.assertEqual(self.ss()["설계"]["tok"], 118)
+
+    def test_r2_one_agent_over_two_runs_counted_per_run(self):
+        """A continued agent has one log: each run's row holds only what was used inside that run, never the sum so far."""
+        lines = [_line("m1", "r1", i=1000, ts=_iso(1010)), _line("m2", "r2", i=2000, ts=_iso(1090)),
+                 _line("m3", "r3", i=5000, ts=_iso(1150)),   # between the runs
+                 _line("m2", "r2", i=2000, ts=_iso(1201)),   # a repeat of run 1's reply
+                 _line("m4", "r4", i=30, ts=_iso(1210)), _line("m5", "r5", i=9000, ts=_iso(1400))]   # m5: after run 2
+        self.agent("a1", "[pl:%s/설계] x" % F.N, lines, mt=1400.0, meta_mt=1400.5)
+        for t0, end, i in ((1000.0, 1100.0, 3000), (1200.0, 1300.0, 30)):
+            own(H, "_ledger_add")._ledger_add(self.run_(t0=t0), F.N, end)
+            self.assertEqual(self.rows()[-1]["ss"]["설계"]["tok"], i + 108 * (2 if i == 3000 else 1))
+
+    def test_r2_meta_rewritten_after_the_run_still_counted(self):
+        """The CLI rewrites meta.json after the agent's last line, often after the run ended."""
+        self.agent("a1", "[pl:%s/설계] x" % F.N, [_line("m1", "r1")], mt=1099.0, meta_mt=1100.5)
+        self.assertEqual(self.ss()["설계"]["tok"], 118)
+
+    def test_r2_nothing_used_in_the_run_is_null_never_zero(self):
+        self.agent("a1", "[pl:%s/설계] x" % F.N, [_line("m1", "r1", ts=_iso(900))], mt=1050.0)
+        self.assertIsNone(self.ss()["설계"]["tok"])
+        self.agent("a2", "[pl:%s/설계] x" % F.N, [_line("m2", "r2"), _line("m3", "r3", ts="soon")])
+        self.assertIsNone(self.ss(now=1101.0)["설계"]["tok"])   # an unreadable time: unknown, not a part of it
+
+    def test_r2_last_stage_whose_end_was_not_seen_is_null_not_a_part(self):
+        """A background last stage (`fin`) replaced later: `end` is its last hook event, its agent wrote on after it."""
+        self.agent("a1", "[pl:%s/라이브 검증] x" % F.N, [_line("m1", "r1", i=1000), _line("m2", "r2", i=9000, ts=_iso(1400))], mt=1400.0)
+        r = dict(self.run_({"라이브 검증": {"s": "run", "t0": 1010.0, "t1": 1200.0, "n": 2}}), cur="라이브 검증",
+                 fin="라이브 검증", t1=1200.0, inflight={}, skipok=[])
+        rep = own(H, "_REPLACED")._REPLACED
+        self.addCleanup(rep.clear)
+        own(H, "_close_replaced")._close_replaced(F.N, r, 30000.0)
+        (name, old, now), = rep
+        own(H, "_ledger_add")._ledger_add(old, name, now)
+        row = self.rows()[-1]
+        self.assertEqual((row["end"], row["ss"]["라이브 검증"]), (1200.0, {"s": "done", "sec": None, "n": 2, "tok": None}))
+
+    def test_r2_missing_log_of_an_agent_in_the_run_is_null(self):
+        self.agent("a1", "[pl:%s/설계] x" % F.N, [_line("m1", "r1")])
+        self.agent("a2", "[pl:%s/설계] x" % F.N, [])
+        os.remove(os.path.join(self.subs, "agent-a2.jsonl"))
+        self.assertIsNone(self.ss()["설계"]["tok"])
 
     def test_r2_duplicate_ids_counted_once(self):
         self.agent("a1", "[pl:%s/설계] x" % F.N, [_line("m1", "r1"), _line("m1", "r1"), _line("m2", "r1")])
@@ -100,7 +148,7 @@ class Tokens(_Base):
         import importlib
         ui = importlib.import_module("chouette.usage_index")
         lines = [_line("m%d" % i, "r%d" % i, i, 2 * i, 3 * i, 4 * i) for i in range(1, 6)] + [_line("m1", "r1")]
-        lines.append(json.dumps({"requestId": "r9", "timestamp": "2026-11-01T01:00:00.000Z", "message": {
+        lines.append(json.dumps({"requestId": "r9", "timestamp": _iso(1060), "message": {
             "id": "m9", "model": "claude-opus-4", "usage": {"input_tokens": 1, "output_tokens": 1, "cache_creation_input_tokens": 2,
                                                             "cache_creation": {"ephemeral_5m_input_tokens": 3, "ephemeral_1h_input_tokens": 4}}}}) + "\n")
         self.agent("a1", "[pl:%s/설계] x" % F.N, lines)

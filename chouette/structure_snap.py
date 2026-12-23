@@ -113,6 +113,8 @@ def _struct_git_tree(root, sha, tests=False):
             r = subprocess.run(git_argv(root, ["ls-tree", "-r", "-z", sha]),
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                timeout=STRUCT_GIT_TIMEOUT, env=git_env())
+        if r.returncode:                   # ⚠partial clone: its empty or half output would be cached as «0 lines» for good
+            raise OSError("git ls-tree failed")
         want = []                          # [(relative path, blob sha)]
         for rec in r.stdout.decode("utf-8", "replace").split("\0"):
             if not rec:
@@ -147,11 +149,13 @@ def _struct_git_tree(root, sha, tests=False):
                 try:
                     for path, _b in want:
                         hdr = pr.stdout.readline().decode("utf-8", "replace").split()
-                        if hdr[1:] == ["missing"]:
-                            raise OSError("object not in this clone")   # ⚠partial clone: half a tree would be cached for good
+                        # ⚠Never `break` here: «<sha> missing», or the end of the output (git 2.43 dies on a missing object
+                        #   without that line), leaves half a tree, and it would be cached for good.
                         if len(hdr) < 3 or not hdr[2].isdigit():
-                            break          # stop here (sync is broken)
+                            raise OSError("object not in this clone")
                         data = pr.stdout.read(int(hdr[2]))
+                        if len(data) != int(hdr[2]):
+                            raise OSError("git cat-file stopped early")
                         pr.stdout.read(1)  # newline after the body
                         if len(data) <= STRUCT_MAX_BYTES:
                             items.append((path, data))

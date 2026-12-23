@@ -20,7 +20,7 @@ FNS = ("strIsTpl", "strTplBtns", "strTplAdapt", "strTplKey", "strTplPut", "strTp
 
 PRE = r"""
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-let strTplv = 'prev', strTplSeq = 0, strTplChain = Promise.resolve();
+let strTplv = 'prev', strTplChain = Promise.resolve();
 const strTplC = {}, strTplGen = {}, strTplLoad = {}, STR_TPL_KEEP = 8, STR_TPL_MS = %d, STR_TPLCSS_ROWS = 200;
 const strWins = {}, strTreeLs = {}, calls = [], gets = [], focused = [];
 let strPop = null, paints = 0, onPaint = () => {}, reply = null;
@@ -111,7 +111,6 @@ els.ta.value = '{"v": 2}';                                       // typed, not s
 reply = b => b.css ? page('a+css', {v: 1}, b.css.map(p => ({p: p, st: 'in'}))) : page('a+css+mock', b.mock, [{p: 'x.css', st: 'in'}]);
 q.css = {file: 'a.jsp', sel: ['x.css'], filt: '', busy: 0, err: '', max: 12};
 const pan = {ownerDocument: DOC, contains: () => false, _h: {}, querySelector: () => ({contains: () => false, scrollTop: 0, focus: () => {}})};
-strTplSeq = 50;                                                  // a css reply is never dropped by the mock sequence
 await strTplCssSave(q, pan);
 R.call = calls[0]; R.k2b = k2; R.closed = q.css; R.focus = focused.slice(-1)[0];
 R.keys = Object.keys(strTplC).sort();
@@ -182,7 +181,7 @@ type(w1, '{"a": 9, "b": 0}'); await wait(80);
 await css(); await wait(80);
 R.saved = saved; R.posts = posts().length; R.shown = wins.map(w => JSON.parse(w.els.ta.value));
 // Reply dropped by the sequence: its text was still saved.
-type(w1, '{"a": 3}'); await wait(45); strTplSeq++; await wait(40);
+type(w1, '{"a": 3}'); await wait(45); w1.q.tplUi.seq++; await wait(40);
 await css(); await wait(80); R.dropped = posts().length;
 // Invalid text and text typed while the save is on its way are kept; a reset is not undone.
 type(w1, '{"a": '); await wait(60); await css(); await wait(60); R.bad = [w1.els.ta.value, !!w1.els.er.textContent, saved];
@@ -195,6 +194,40 @@ const c = css(); type(w1, '{"a": 8}'); w1.els.rs.onclick(); await c; await wait(
         self.assertEqual(r["bad"], ['{"a": ', True, {"a": 3}])
         self.assertEqual(r["late"], ['{"a": 7}', {"a": 7}])
         self.assertEqual(r["reset"], [{"b": 0, "a": 1}, {"a": 1}])
+
+    def test_two_windows_each_show_their_own_edit(self):
+        r = self._wins(r"""
+const w1 = add('a.jsp'), w2 = add('b.jsp'); onPaint(); await load();
+type(w1, '{"a": 5}'); type(w2, '{"a": 6}'); await wait(120);
+const seen = () => wins.map(w => [w.els.ta.value, w.els.ifr.srcdoc, w.els.er.textContent]);
+R.edit = seen();
+// A stylesheet save while both windows hold text that is not posted yet.
+type(w1, '{"a": 7}'); type(w2, '{"a": 8}'); await css(); await load(); await wait(160); R.save = seen();
+// Within one window the reply to an older edit does not paint over newer text.
+const held = []; reply = b => new Promise(res => held.push(() => res(page(b.file + JSON.stringify(b.mock), b.mock))));
+type(w1, '{"a": 1}'); await wait(50); type(w1, '{"a": 2}'); await wait(50);
+held[0](); await wait(5); R.old = w1.els.ifr.srcdoc; held[1](); await wait(5); R.late = w1.els.ifr.srcdoc;
+""")
+        self.assertEqual(r["edit"], [['{"a": 5}', '<p>a.jsp{"a":5}', ""], ['{"a": 6}', '<p>b.jsp{"a":6}', ""]])
+        self.assertEqual(r["save"], [['{"a": 7}', '<p>a.jsp{"a":7}', ""], ['{"a": 8}', '<p>b.jsp{"a":8}', ""]])
+        self.assertEqual(r["old"], '<p>a.jsp{"a":7}')
+        self.assertEqual(r["late"], '<p>a.jsp{"a":2}')
+
+    def test_all_inlined_is_not_a_missing_part(self):
+        # Labels in the form of structure_preview._Inline.label (checked there by test_all_inlined_label).
+        r = run(r"""
+const n = (...ls) => strTplNotes(strTplAdapt(Object.assign(page('h'), {notes: ls.map(l => typeof l === 'string' ? {k: 'assets', label: l, line: 0} : l)})));
+R.none = ['css 3 inlined', 'img 1 inlined', 'css 3 inlined · img 12 inlined'].map(l => n(l));
+R.some = ['css 1 not found', 'css 3 inlined · 1 not found', 'css 1 inlined · img 2 inlined · 1 too large', 'css 1 external'].map(l => n(l));
+R.two = n('css 3 inlined', {k: 'dropped', label: 'script 2', line: 0});
+R.other = n({k: 'tag', label: 'css 3 inlined', line: 4});
+R.bare = strTplBody(strTplAdapt(Object.assign(page('h'), {notes: [{k: 'assets', label: 'css 3 inlined', line: 0}]})));
+""")
+        self.assertEqual(r["none"], ["", "", ""])
+        for h in r["some"] + [r["other"]]:
+            self.assertIn("그리지 않은 부분 1개", h)
+        self.assertIn('title="script 2">그리지 않은 부분 1개', r["two"])
+        self.assertNotIn("srtpln", r["bare"])
 
     def test_r2_edit_within_debounce_survives_preview_click(self):
         r = self._wins(r"""

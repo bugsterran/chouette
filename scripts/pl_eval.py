@@ -203,7 +203,7 @@ def cmd_score(repo, pfile, findings_f, auto=False, since=None):
     if snap is None:
         return 2, "score: not a git repo with a commit"
     if since is not None:
-        ct = (_git(repo, ["log", "-1", "--format=%ct", "HEAD"]) or "").strip()
+        ct = (_git(repo, ["log", "-1", "--format=%ct", "HEAD", "--"]) or "").strip()
         if not ct.isdigit() or int(ct) < since:
             return 0, "score: the commit did not land"
     claim = _claim(repo, snap[0], name) if auto else None

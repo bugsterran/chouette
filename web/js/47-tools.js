@@ -92,11 +92,12 @@ function tvwGroupLoad(rs){
 // One line per plugin (name · items · ≈Load · 30-day uses · on/off · 47r toggle); an off plugin is dimmed and left out of loadTotal (server side).
 function tvwPlugins(ps, total){
   if(!Array.isArray(ps) || !ps.length) return '';
+  const twin = p => p.id && ps.filter(x => x.name === p.name).length > 1;   // one name from two marketplaces: show name@marketplace
   return '<div class="tvwg tvwpg"><div class=brh2><b>' + esc(T('Plugins')) + '</b> <i>' + U(ps.length, '#')
     + (total != null ? ' · ≈' + fmtTok(total) + ' ' + esc(T('tokens')) : '') + '</i></div>'
     + '<table class="brt tvwt tvwpt"><thead><tr><th>' + esc(T('Plugin')) + '</th><th>' + esc(T('Items')) + '</th><th>' + esc(T('Load'))
     + '</th><th title="' + esc(T('Calls made, including denied or failed ones')) + '">' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Status')) + '</th><th aria-label="' + esc(T('Action')) + '"></th></tr></thead><tbody>'
-    + ps.map(p => '<tr class="tvwpl' + (p.on ? '' : ' off') + '"><td class=brn title="' + esc(p.name) + '">' + esc(p.name) + '</td>'
+    + ps.map(p => '<tr class="tvwpl' + (p.on ? '' : ' off') + '"><td class=brn title="' + esc(p.id || p.name) + '">' + esc(twin(p) ? p.id : p.name) + '</td>'
       + '<td class=brv>' + (p.n == null ? '' : esc(p.n)) + '</td>'
       + '<td class=brv>' + (p.load == null ? '' : '≈' + fmtTok(p.load)) + '</td>'
       + '<td class=brv>' + (p.uses == null ? '' : p.uses ? esc(p.uses) : '—') + '</td>'

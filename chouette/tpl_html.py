@@ -36,12 +36,15 @@ _TEXT_END = {"style": _STYLE_END, "title": re.compile(r"</title[ \t\n\r\f/>]", r
              "textarea": re.compile(r"</textarea[ \t\n\r\f/>]", re.I | re.A)}
 _ESC = r"\\(?:[0-9a-f]{1,6}(?:\r\n|[ \t\n\r\f])?|\r\n|.|\Z)"      # one CSS escape; a hex one takes one space with it
 # ⚠Every alternative can end at \Z: one that fails at the end of a 4 MB sheet is retried from each opener (quadratic).
-_CSS_TOK = re.compile(
+_CSS_LIT = (
     r"(?P<lit>/\*.*?(?:\*/|\Z)"
     r'|"[^"\\\n\r\f]*(?:' + _ESC + r'[^"\\\n\r\f]*)*"?'
     r"|'[^'\\\n\r\f]*(?:" + _ESC + r"[^'\\\n\r\f]*)*'?"
     r"|(?<![\w\u0080-\U0010ffff-])url\((?![ \t\n\r\f]*[\"'])[^)\\]*(?:" + _ESC + r"[^)\\]*)*\)?)"
-    r"|(?P<esc>" + _ESC + r")|(?P<cdo><!--|<!\[CDATA\[)|<(?=[a-z/!?])", re.I | re.A | re.S)
+    r"|(?P<esc>" + _ESC + r")|(?P<cdo><!--|<!\[CDATA\[)|")
+_CSS_TOK = re.compile(_CSS_LIT + r"<(?=[a-z/!?])", re.I | re.A | re.S)
+_CSS_NEST = re.compile(_CSS_LIT + r"[{}()\[\]]", re.I | re.A | re.S)
+_CSS_PAIR = {"{": "}", "(": ")", "[": "]"}
 _CSS_LT = re.compile(_ESC + r"|<(?=[a-z/!?])", re.I | re.A | re.S)
 
 
@@ -114,6 +117,58 @@ def _css_tok(m):
 def _css(text):
     """Style text with the same CSS meaning and no '<' before a letter, '/', '!' or '?' (a browser could read a tag)."""
     return _CSS_TOK.sub(_css_tok, text) if "<" in text else text
+
+
+def _css_open(s):
+    """What the last token `s` of a sheet still needs: the end of its comment, string or url(, or ""."""
+    q = "*/" if s[:2] == "/*" else s[0] if s[0] in "\"'" else ")"
+    head = s[:-len(q)]
+    if q == "*/":
+        return "" if len(s) > 3 and s.endswith(q) else q
+    return "" if head and s.endswith(q) and (len(head) - len(head.rstrip("\\"))) % 2 == 0 else q
+
+
+def css_closed(text):
+    """An imported sheet that parses the same with more CSS after it, or inside `@media ...{}`, as it does on its own:
+    what is open at its end is closed there, the way a browser does at the end of a file.
+    ⚠A closer counts only against the innermost open bracket (CSS Syntax «consume a simple block»): `}` in `(` is text.
+    ⚠A stray `}` becomes `)`, never nothing: it spoils the rule after it in a browser, in every part of a selector list."""
+    n = len(text) - (len(text) - len(text.rstrip("\\"))) % 2     # a lone last backslash would escape what follows
+    t, st, out, done, last, rule, end = text[:n], [], [], 0, 0, False, ""     # rule = a top-level rule has begun
+    for m in _CSS_NEST.finditer(t):
+        g, c = m.lastgroup, m.group()
+        rule = rule or bool(t[last:m.start()].strip(_WS))
+        last = m.end()
+        if g == "cdo":                            # ⚠_css blanks it later: its brackets must not count here
+            out += (t[done:m.start()], " ")
+            done = last
+            continue
+        if g == "lit":
+            end = _css_open(c) if last == n else ""
+            if c[:2] == "/*":
+                continue
+        elif g is None:
+            if c in _CSS_PAIR:
+                st.append(_CSS_PAIR[c])
+            elif st and st[-1] == c:
+                st.pop()
+                if c == "}" and not st:
+                    rule = False
+                    continue
+            elif c == "}" and not st:
+                out += (t[done:m.start()], ")")
+                done = last
+        rule = True
+    if n < len(text) and end not in ("*/", '"', "'"):
+        rule, end = True, "\\fffd " + end         # a browser reads it as U+FFFD, and drops it in a string
+    rule = st[0] != "}" if st else rule or bool(t[last:].strip(_WS))
+    return "".join(out) + t[done:] + end + "".join(reversed(st)) + (";{}" if rule else "")
+
+
+def link_applies(d):
+    """True when a browser applies the stylesheet of a <link> with attributes `d` (not an alternate or disabled one)."""
+    rel = (d.get("rel") or "").lower().split()
+    return "stylesheet" in rel and "alternate" not in rel and "disabled" not in d and bool(d.get("href"))
 
 
 def inert(s, dropped=None):

@@ -303,7 +303,7 @@ def _overrides(v):
 
 
 def _ag_by_name(sess_dir, now):
-    """{run name: [agent {aid, tid, t, lab, d, t0, t1, m?}]} from `[pl:<name>/<stage>]`-tagged subagent meta, memoized on
+    """{run name: [agent {aid, tid, t, lab, d, t0, t1, b?, m?}]} from `[pl:<name>/<stage>]`-tagged subagent meta, memoized on
     (subagents/ mtime, PLR_AG_TTL_S bucket). ⚠Metadata only: `lab` = agentType + Agent description — never transcript text.
     ⚠Dir mtime alone misses jsonl growth (t1), hence the TTL bucket; the run window is applied per call, not cached."""
     sig = (_subs_mt(sess_dir), int(now // PLR_AG_TTL_S))
@@ -324,12 +324,14 @@ def _ag_by_name(sess_dir, now):
         except OSError:
             continue
         try:
-            jt = os.path.getmtime(jf)
+            js = os.stat(jf)
+            jt, born = js.st_mtime, getattr(js, "st_birthtime", 0)
         except OSError:
-            jt = mt
+            jt, born = mt, 0
         lab = (str(m.get("agentType") or "") + ": " + desc)[:120]
         d = redact(" ".join(_PLR_TAG.sub(" ", desc).split()))[:PLR_LAB_MAX]   # bare description -> run label `lab`
-        a = {"aid": str(m.get("_id") or ""), "tid": str(tid), "t": _title(hit.group(2)), "lab": redact(lab), "d": d, "t0": mt, "t1": jt}
+        a = {"aid": str(m.get("_id") or ""), "tid": str(tid), "t": _title(hit.group(2)), "lab": redact(lab), "d": d, "t0": mt, "t1": jt,
+             **({"b": min(mt, born)} if born else {})}   # ⚠`b` = real start: the CLI rewrites the meta file at every end, so t0 is the last end; Linux has no b
         mo = _ag_model(jf)
         if mo:   # absent = unknown (not yet written, older CLI): never a mismatch
             a["m"] = mo
@@ -345,13 +347,6 @@ def _proj(v):
     if any(ord(c) < 32 or c == "\x7f" for c in v) or ".." in v.replace("\\", "/").split("/"):
         return ""
     return v
-
-
-def _cap_ag(ags):
-    """≤ PLR_AG_MAX per run, sorted by t0; ⚠trimming drops the oldest finished agents first so live ones stay visible."""
-    ags.sort(key=lambda a: a["t0"])
-    drop = set(id(a) for a in [a for a in ags if not a["run"]][:max(0, len(ags) - PLR_AG_MAX)])
-    return [a for a in ags if id(a) not in drop][:PLR_AG_MAX]
 
 
 def _stage_map(r):
@@ -379,33 +374,50 @@ def _stage_map(r):
     return stages
 
 
-def _meta_ags(byname, r, stages, lo, hi):
-    """Finished agents of run `r` from tagged meta with t0 in [lo, hi] (+ SendMessage `ids` continuations), each with `_t`."""
-    ags = [dict({"aid": a["aid"], "tid": a["tid"], "lab": a["lab"][:PLR_LAB_MAX], "run": False, "t0": a["t0"], "t1": a["t1"],
-                 "_t": a["t"]}, **({"m": a["m"]} if a.get("m") else {}))
-           for a in byname.get(r["name"], ()) if a["t"] in stages and lo <= a["t0"] <= hi]
-    # An agent continued (SendMessage) into another stage is listed there too, besides its own tagged stage.
-    base = list(ags)
+def _cont(byname, runs):
+    """{aid: (agent, name in its tag, {t0 of each run holding it in a stage's `ids`})}; only agents with a real start `b`."""
+    at = {}
+    for t0, s in [(r["t0"], s) for r in runs for s in r["st"].values()]:
+        for x in s.get("ids", ()):
+            at.setdefault(x, set()).add(t0)
+    return {a["aid"]: (a, n, at[a["aid"]]) for n, xs in byname.items() for a in xs if "b" in a and a["aid"] in at}
+
+
+def _meta_ags(byname, r, stages, lo, hi, cont):
+    """Agents of run `r` from tagged meta, each with `_t`: started in [lo, hi], plus one row per other stage or run it was
+    continued into (SendMessage `ids`), from that stage's start. t1 stops with `r` once a later run continued the agent."""
+    own = {a["aid"]: a for a in byname.get(r["name"], ()) if a["t"] in stages and lo <= a.get("b", a["t0"]) <= hi}
+    rows, out = [(a, a["t"], a.get("b", a["t0"]), a.get("m")) for a in own.values()], []
     for title, s in r["st"].items():
-        for a in [a for a in base if a["aid"] in s.get("ids", ()) and a["_t"] != title]:
-            c = dict(a, _t=title)
-            c.pop("m", None)   # ⚠the model was checked against its own tagged stage only, not the stage it continued into
-            ags.append(c)
-    return ags
+        for x in s.get("ids", ()):
+            a, name, _at = cont.get(x) or (own.get(x), r["name"], ())
+            # ⚠t1 before the stage = it wrote nothing here (refused message): listing it would back pl_reqs._review_done.
+            if a and (title != a["t"] if x in own else a["b"] <= hi and a["t1"] >= s["t0"]):
+                # ⚠the model was checked against its own tagged stage only, not the stage it continued into
+                rows.append((a, title, max(a["b"], s["t0"]) if "b" in a else a["t0"], (name, title) == (r["name"], a["t"]) and a.get("m")))
+    for a, title, t0, m in rows:
+        nx = min([t for t in cont.get(a["aid"], (a, "", ()))[2] if r["t0"] < t <= a["t1"]], default=0)
+        t1 = max(t0, min(a["t1"], r["end"] if r["end"] > t0 else nx)) if nx else a["t1"]
+        a = {"aid": a["aid"], "tid": a["tid"], "lab": a["lab"][:PLR_LAB_MAX], "run": False, "t0": t0, "t1": t1, "_t": title}
+        out.append(dict(a, m=m) if m else a)
+    return out
 
 
 def _put_ag(stages, ags):
-    """Capped `ags` into stages[title]["ag"] (every stage gets a list)."""
+    """`ags` by t0 into stages[title]["ag"] (every stage gets a list), ≤ PLR_AG_MAX per run; ⚠trimming drops the oldest finished agents first."""
     for st in stages.values():
         st["ag"] = []
-    for a in _cap_ag(ags):
+    ags.sort(key=lambda a: a["t0"])
+    drop = set(id(a) for a in [a for a in ags if not a["run"]][:max(0, len(ags) - PLR_AG_MAX)])
+    for a in [a for a in ags if id(a) not in drop][:PLR_AG_MAX]:
         stages[a.pop("_t")]["ag"].append(a)
 
 
-def _run_lab(ags, lo, hi):
-    """Run label = bare description of the earliest tagged agent with meta time in [lo, hi], or "" (Agent description only)."""
-    xs = [a for a in ags or () if lo <= a["t0"] <= hi and a.get("d")]
-    return min(xs, key=lambda a: a["t0"])["d"] if xs else ""
+def _run_lab(byname, r, lo, hi, cont):
+    """Run label = bare description of the first tagged agent started in [lo, hi], else of one continued into `r`, or ""."""
+    xs = ([a for a in byname.get(r["name"], ()) if lo <= a.get("b", a["t0"]) <= hi and a.get("d")]
+          or [a for a, _n, at in cont.values() if r["t0"] in at and a.get("d")])
+    return min(xs, key=lambda a: a.get("b", a["t0"]))["d"] if xs else ""
 
 
 def _link_live(ags, stages, r, byname, sub, bgs, lo, hi, now):
@@ -415,14 +427,14 @@ def _link_live(ags, stages, r, byname, sub, bgs, lo, hi, now):
         lab = x.get("lab") if isinstance(x, dict) else None
         m = _PLR_TAG.search(lab) if isinstance(lab, str) else None
         # ⚠A live agent belongs to the open run only: an ended run of the same name had its stage re-lit by it.
-        if not m or m.group(1) != r["name"] or r["end"]:
+        if not m or r["end"]:
             continue
         title, aid, tid = _title(m.group(2)), str(x.get("aid") or "")[:64], str(x.get("tid") or "")[:64]
         hit = next((a for a in ags if (aid and a["aid"] == aid) or (tid and a["tid"] == tid)), None)
         mine = [a for a in byname.get(r["name"], ()) if (aid and a["aid"] == aid) or (tid and a["tid"] == tid)]
         # ⚠Skip only when no meta falls in the window: in-window meta for a stage not yet in runs.json is this run's agent.
-        if hit is None and mine and not any(lo <= a["t0"] <= hi for a in mine):
-            continue   # still-live agent of an earlier run of this name (meta outside the window): not this run's work
+        if hit is None and (m.group(1) != r["name"] or mine and not any(lo <= a.get("b", a["t0"]) <= hi for a in mine)):
+            continue   # another pipeline's agent, or a still-live agent of an earlier run of this name (started outside the window): not this run's work
         if hit is None:
             mn = x.get("min")
             t0 = now - 60 * mn if isinstance(mn, int) and not isinstance(mn, bool) and mn >= 0 else now
@@ -492,12 +504,13 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
     byname = _ag_by_name(sess_dir, now) if sess_dir and runs else {}   # every row needs it for `lab`
     out = []
     past = _load_past(doc.get("past"), now)
+    cont = _cont(byname, runs + [p for ps in past.values() for p in ps])
     for i, r in enumerate(runs):
         stages = _stage_map(r)
         lo, hi = r["t0"] - PLR_AG_SLACK_S, (r["end"] or now) + PLR_AG_SLACK_S
         rr = raw.get(r["name"]) or {}   # repo = a builtin run's target (hooks/pl_flow.py), filed there over its definition dir
         row = {"name": r["name"], "proj": _proj(rr.get("repo")) or _proj(rr.get("proj")), "sid": sid,
-               "rid": r["t0"], "lab": _run_lab(byname.get(r["name"]), lo, hi),
+               "rid": r["t0"], "lab": _run_lab(byname, r, lo, hi, cont),
                "cur": r["cur"], "end": r["end"], "t0": r["t0"], "t1": r["t1"], "stop": r["stop"], "stages": stages, "past": []}
         row["mo"] = _overrides(rr.get("models"))   # [pl-model:] overrides by title; ⚠current runs only, past never archives them
         for k in ("gp", "rest"):   # ⚠rid stays t0 across a rest: the hook never rewrites t0, it records the gap instead
@@ -509,15 +522,15 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
             plo, phi = p["t0"] - PLR_AG_SLACK_S, (p["end"] or p["t1"]) + PLR_AG_SLACK_S
             # `stop` None = archived before the hook kept it: a stopped run is indistinguishable from a finished one
             ps = {"rid": p["t0"], "t0": p["t0"], "t1": p["t1"], "end": p["end"], "cur": p["cur"], "stop": p["stop"] if p.get("sk") else None,
-                  "lab": _run_lab(byname.get(r["name"]), plo, phi), "stages": _stage_map(p)}
+                  "lab": _run_lab(byname, p, plo, phi, cont), "stages": _stage_map(p)}
             if p.get("gp"):
                 ps["gp"] = p["gp"]
-            _put_ag(ps["stages"], _meta_ags(byname, p, ps["stages"], plo, phi))   # ⚠without it a stage showed «Agents n» and no buttons
+            _put_ag(ps["stages"], _meta_ags(byname, p, ps["stages"], plo, phi, cont))   # ⚠without it a stage showed «Agents n» and no buttons
             _close_stale(ps, "idle", ())   # an archived run is over: nothing in it is live
             row["past"].append(ps)
         out.append(row)
         if i not in agi and r["end"]:
-            _put_ag(stages, _meta_ags(byname, r, stages, lo, hi))   # an older ended run: finished agents from meta only
+            _put_ag(stages, _meta_ags(byname, r, stages, lo, hi, cont))   # an older ended run: finished agents from meta only
             continue
         if i not in agi:
             # ⚠Outside the agent-row window a live tagged sub/bg row still proves the run alive (idle-end check below).
@@ -525,7 +538,7 @@ def pl_model(sid, sess_dir, sub, plm, now, act="run", pend_sub=(), bgs=()):
                 isinstance(x, dict) and isinstance(x.get("lab"), str) and (_PLR_TAG.search(x["lab"]) or [0, ""])[1] == r["name"]
                 for x in list(sub if isinstance(sub, list) else ()) + list(bgs if isinstance(bgs, list) else ()))
             continue
-        ags = _meta_ags(byname, r, stages, lo, hi)
+        ags = _meta_ags(byname, r, stages, lo, hi, cont)
         _link_live(ags, stages, r, byname, sub, bgs, lo, hi, now)
         _put_ag(stages, ags)
         # ⚠A closed run (end set, e.g. by `git commit`) never takes the main marker: the marker outlives the close by

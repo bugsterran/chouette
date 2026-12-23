@@ -168,7 +168,7 @@ class Model(unittest.TestCase):
         self.assertEqual(pick([_pag("a1", False, N - 300, N - 200), _pag("a2", False, N - 100, N - 50)]), [("a2", False), ("a1", False)])   # all done: newest first
 
     def test_pass_window_filter(self):
-        # 구현 pass 3 now; ps = passes 1 and 2 (oldest first). Agents match a pass by t0 inside [a-5, b+5].
+        # 구현 pass 3 now; ps = passes 1 and 2 (oldest first). Agents match a pass by t0 inside [a-5, b+5] or t1 inside (a, b+5].
         ag = [_pag("a1", False, N - 500, N - 400), _pag("a2", False, N - 297, N - 250), _pag("a3", True, N - 100, N)]
         st = dict(PR["stages"]["구현"], k=3, p0=N - 100, ag=ag, ps=[{"a": N - 500, "b": N - 400, "s": "back"}, {"a": N - 300, "b": N - 200, "s": "fail"},
                                                                     {"a": "x", "b": 1, "s": "done"}, {"a": 1, "b": 2, "s": "<x>"}])
@@ -178,6 +178,12 @@ class Model(unittest.TestCase):
         self.assertEqual([(p["k"], p["st"], p["w0"], p["w1"], p["sec"], [a["aid"] for a in p["ag"]]) for p in L[1:3]],
                          [(1, "back", N - 500, N - 400, 100, ["a1"]), (2, "fail", N - 300, N - 200, 100, ["a2"])])
         self.assertIsNone(L[3])
+        # c1 started in pass 1 and last wrote in pass 2 -> both; c2 went on into pass 3 -> pass 2 unknown, left out;
+        # c3 ended just before pass 2 opened -> pass 1 only; c4 is running (no t1).
+        ag = [_pag("c1", False, N - 500, N - 250), _pag("c2", False, N - 500, N - 50), _pag("c3", False, N - 500, N - 302), _pag("c4", True, N - 500, None)]
+        L = _js("(() => { const L = plPrLt(%s, %s, %d)['구현']; return [0, 1].map(i => plPass(L, i).ag.map(a => a.aid)); })()"
+                % (json.dumps(dict(PR, stages={"구현": dict(st, ag=ag)})), json.dumps(ST4), N * 1000), *MODEL)
+        self.assertEqual(L, [["c1", "c2", "c3", "c4"], ["c1"]])
         cap = _js("plPsOk(%s).length" % json.dumps([{"a": i, "b": i + 1, "s": "back"} for i in range(9)]), *MODEL)
         self.assertEqual(cap, 6)
 

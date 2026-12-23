@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime, timezone
 
 import plf_base
 import plf_store
@@ -197,10 +198,18 @@ def _stage_secs(e):
     return max(0, int(round(sec)))
 
 
-def _jsonl_tokens(fp, seen):
-    """input+output+cache_creation+cache_read of complete `"usage"` lines in fp, deduped by (message.id, requestId)
-    across `seen` (= chouette/usage_index._uidx_scan + _req_rows). ⚠Reads counts only, never message content."""
-    tok = 0
+def _iso_t(s):
+    """Epoch seconds of a transcript timestamp (`…Z` = UTC); ValueError when unreadable."""
+    t = datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def _jsonl_tokens(fp, seen, t0, end):
+    """input+output+cache_creation+cache_read of complete `"usage"` lines in fp stamped in [t0, end], deduped by
+    (message.id, requestId) across `seen` (= chouette/usage_index._uidx_scan + _req_rows); None when no line is in that
+    span. ⚠A continued agent keeps one log: without the span each later run counted its whole history again (★5.8x).
+    ⚠Reads counts only, never message content."""
+    tok = None
     with open(fp, "rb") as f:
         for raw in f:
             if b'"usage"' not in raw or not raw.endswith(b"\n"):
@@ -217,18 +226,21 @@ def _jsonl_tokens(fp, seen):
             if mid and rid:
                 if (mid, rid) in seen:
                     continue
-                seen.add((mid, rid))
+                seen.add((mid, rid))   # ⚠before the span check: a reply split over t0 belongs to the earlier run only
+            if not t0 <= _iso_t(e["timestamp"]) <= end:
+                continue
             cc = int(u.get("cache_creation_input_tokens") or 0)
             cco = u.get("cache_creation")
             if isinstance(cco, dict):
                 cc = max(cc, max(0, int(cco.get("ephemeral_5m_input_tokens") or 0)) + max(0, int(cco.get("ephemeral_1h_input_tokens") or 0)))
-            tok += int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0) + cc + int(u.get("cache_read_input_tokens") or 0)
+            tok = (tok or 0) + int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0) + cc + int(u.get("cache_read_input_tokens") or 0)
     return tok
 
 
 def _stage_tokens(r, name, now):
-    """{title: tokens} of `[pl:<name>/<title>]`-tagged subagents whose meta mtime is in [r.t0, now] (= chouette/pl_runs
-    _meta_ags window); a title absent = unknown. None = no transcript or over TOK_BUDGET_S. ⚠Never stores text."""
+    """{title: tokens} used in [r.t0, now] by `[pl:<name>/<title>]`-tagged subagents; a title absent = unknown.
+    None = no transcript or over TOK_BUDGET_S. ⚠Files are picked by the log's mtime: the CLI rewrites meta.json after
+    the agent's last line. ⚠Never stores text."""
     tp = plf_base._TP[0] if plf_base._TP else None
     if not tp:
         return None
@@ -240,19 +252,22 @@ def _stage_tokens(r, name, now):
         if _mono() - start > TOK_BUDGET_S:
             return None
         mp, title = os.path.join(d, fn), None
+        jf = mp[:-len(".meta.json")] + ".jsonl"
         try:
-            if not (t0 <= os.path.getmtime(mp) <= now):
+            if os.path.getmtime(jf if os.path.exists(jf) else mp) < t0:
                 continue
             with open(mp, encoding="utf-8") as f:
                 m = json.load(f)
             hit = plf_base.TAG.search(m.get("description") or "") if isinstance(m, dict) and isinstance(m.get("description"), str) else None
             if not hit or hit.group(1) != name:
                 continue
-            title, jf = plf_store._ren(hit.group(2).strip()), mp[:-len(".meta.json")] + ".jsonl"
+            title = plf_store._ren(hit.group(2).strip())
             if os.path.getsize(jf) > TOK_FILE_MAX:
                 bad.add(title)
                 continue
-            out[title] = out.get(title, 0) + _jsonl_tokens(jf, seen)
+            tok = _jsonl_tokens(jf, seen, t0, now)
+            if tok is not None:
+                out[title] = out.get(title, 0) + tok
         except (OSError, ValueError):
             bad.add(title)   # an unreadable agent of a known stage leaves that stage unknown
     if _mono() - start > TOK_BUDGET_S:
@@ -262,7 +277,8 @@ def _stage_tokens(r, name, now):
 
 def _stage_summary(r, name, now):
     """Row `ss` = {title: {s, sec, n, tok}} (≤ SS_MAX); tok None = unknown (main-run stage, no transcript, over budget),
-    sec None = end not seen (r["nosec"], set by plf_stage._close_replaced), never 0; skip stages carry no tok."""
+    sec None = end not seen (r["nosec"], set by plf_stage._close_replaced), never 0; skip stages carry no tok.
+    ⚠A `nosec` stage has no known tok either: its agent wrote on after the row's `end`, so the span holds only a part."""
     st = r.get("st") if isinstance(r.get("st"), dict) else {}
     ss = {}
     for title, e in list(st.items())[:plf_stage.SS_MAX]:
@@ -274,25 +290,32 @@ def _stage_summary(r, name, now):
         tk = None
     for title, x in ss.items():
         if x["s"] != "skip":
-            x["tok"] = None if tk is None or st[title].get("m") is True else tk.get(title)
+            x["tok"] = None if tk is None or st[title].get("m") is True or title == r.get("nosec") else tk.get(title)
     return ss
 
 
-def _gate_results(r, name, proj, now):
+def _gate_results(r, name, proj, now, close=0):
     """Row `gr` = {gated stage title: rc of the newest evidence row of its gate's mode, from the stage's last pass start to
     `now`}. No row, an ungraded gate, a skipped stage or any error leaves the title out (unknown, never a pass).
+    `close` > `now` = the run ended at `now` and was closed later: a stage with no row by then takes a later one that
+    _gate_until ties to this run (main ran the gate after the agent), unless such rows disagree.
     ⚠Stored at run end: evidence.jsonl keeps days, findings read 30. ⚠Its rows name the repo, not the session, so a
     parallel session's gate run in the same window counts here."""
-    out = {}
+    out, until = {}, None
     try:
         import pl_guard   # lazy: a missing or broken guard file must not turn the flow off
-        rows = pl_guard._ev_rows(plf_base, pl_guard._repos(plf_base, proj))   # newest first
+        repos = pl_guard._repos(plf_base, proj)
+        rows = pl_guard._ev_rows(plf_base, repos)   # newest first
         for s in plf_store._stages(r.get("proj"), name)[0]:
             e, mode = r["st"].get(s["title"]), pl_guard.gate_mode(s.get("gate"))
             if not mode or not isinstance(e, dict) or e.get("s") not in SS_STATES or e["s"] == "skip":
                 continue
             start = int(e.get("p0", e.get("t0")))   # evidence ts is whole seconds
             rc = [x[2] for x in rows if x[1] == mode and start <= x[0] <= now][:1]
+            if not rc and close > now:
+                until = _gate_until(r, name, now, close, repos) if until is None else until
+                rc = [x[2] for x in rows if x[1] == mode and now < x[0] and x[0] + 1 <= until]   # whole seconds: the row may be up to 1 s later
+                rc = rc[:1] if len({c == 0 for c in rc}) == 1 else []
             if rc and len(out) < plf_stage.SS_MAX:
                 out[s["title"]] = rc[0]
     except Exception:
@@ -300,9 +323,42 @@ def _gate_results(r, name, proj, now):
     return out
 
 
+def _gate_until(r, name, end, now, repos):
+    """Last moment whose gate results can be tied to run `r` (ended at `end`, closed at `now`): LOST_S past `end`, cut at
+    the first start or activity after `end` of any other run in `repos`, of any session; `end` itself when another run
+    was open at `end` or a runs file cannot be read. ⚠Evidence rows name no session: another run's gate in that span
+    would read as this run's."""
+    until = min(now, end + plf_base.LOST_S)
+    try:
+        for fn in os.listdir(plf_base.MARK_DIR) if until > end else ():
+            fp = os.path.join(plf_base.MARK_DIR, fn)
+            if not fn.endswith(".runs.json") or os.path.getmtime(fp) < end - plf_base.IDLE_S:
+                continue
+            with open(fp, encoding="utf-8") as f:
+                d = json.load(f)
+            cur = {n: x for n, x in d["runs"].items() if isinstance(x, dict)}
+            past = d.get("past") if isinstance(d.get("past"), dict) else {}
+            for n, x in list(cur.items()) + [(n, x) for n, v in past.items() for x in v if isinstance(x, dict)]:
+                if n == name and x.get("t0") == r.get("t0"):
+                    continue   # this run, in its own or a background agent's session file
+                where = [p for y in (x, cur.get(n) or {}) for p in (y.get("repo"), y.get("proj"), y.get("cwd")) if isinstance(p, str) and p]
+                if where and not any(os.path.realpath(q) in repos for p in where for q in (p, plf_base._git_root(p) or p)):
+                    continue   # ⚠no folder known = maybe this repo
+                ts = [float(v) for e in [x] + [e for e in (x.get("st") or {}).values() if isinstance(e, dict)]
+                      for v in [e.get(k) for k in ("t0", "p0", "t1", "end")] + list(e.get("cm") or []) if isinstance(v, (int, float)) and v]
+                before = [t for t in ts if t <= end]
+                if before and (max(ts) > end or not x.get("end") and max(ts) >= end - plf_base.IDLE_S):
+                    return end   # open at `end`
+                until = min([until] + [t for t in ts if t > end])
+        return until
+    except Exception:
+        return end
+
+
 def _ledger_add(r, name, now):
-    """Append ended run `r` as {name, t0, end, lb, deny, dc, h0, h1, ss, gc, gr}. ⚠Rows are not in `end` order: a replaced
-    run is written late, with its last activity as `end`. ⚠Titles, counts and hashes only, never tool
+    """Append ended run `r` as {name, t0, end, lb, deny, dc, h0, h1, ss, gc, gr}; `end` = r["end"] when that is earlier
+    than the closing call at `now`. ⚠Rows are not in `end` order: a replaced run is written late, with its last activity
+    as `end`. ⚠Titles, counts and hashes only, never tool
     input; only for a git repo (the result layer needs one); fail-silent — this hook runs live."""
     try:
         if isinstance(r, dict):   # a refused last dispatch has no later Pre of this run to take it back
@@ -312,17 +368,17 @@ def _ledger_add(r, name, now):
             return
         if not plf_base._git_root(os.path.realpath(proj)):
             return
-        dc = {}
+        end, dc = min(float(now), float(r.get("end") or now)), {}
         for e in r.get("dl") if isinstance(r.get("dl"), list) else []:
             if isinstance(e, dict) and e.get("c") in plf_store.DENY_CODES:
                 dc[e["c"]] = dc.get(e["c"], 0) + 1
         lb = [{"f": e.get("f"), "g": e.get("g"), "n": int(e.get("n") or 0)} for e in r.get("lb") or []
               if isinstance(e, dict) and isinstance(e.get("f"), str) and isinstance(e.get("g"), str)]
-        row = {"name": name, "t0": float(r.get("t0") or now), "end": float(now), "lb": lb, "deny": int(r.get("deny") or 0), "dc": dc}
+        row = {"name": name, "t0": float(r.get("t0") or now), "end": end, "lb": lb, "deny": int(r.get("deny") or 0), "dc": dc}
         for k in ("h0", "h1"):
             if isinstance(r.get(k), str) and _HEXH.fullmatch(r[k]):
                 row[k] = r[k]
-        row["ss"] = _stage_summary(r, name, now)
+        row["ss"] = _stage_summary(r, name, end)
         try:
             jd = plf_judge._judge_row(r, name)   # rubric ids and y/n (or a JD_WHY code) only
         except Exception:
@@ -336,7 +392,7 @@ def _ledger_add(r, name, now):
         # ⚠Always written ({} = no gate failed): a row without gc is an older row, unknown — not «passed»
         row["gc"] = {t: int(n) for t, n in (r.get("gc") or {}).items()
                      if isinstance(t, str) and isinstance(n, int) and n > 0} if isinstance(r.get("gc"), dict) else {}
-        row["gr"] = _gate_results(r, name, proj, now)
+        row["gr"] = _gate_results(r, name, proj, end, now)
         d = os.path.join(plf_base.DATA_DIR, "eval", _key(proj))
         os.makedirs(d, mode=0o700, exist_ok=True)
         p = os.path.join(d, "runs.jsonl")

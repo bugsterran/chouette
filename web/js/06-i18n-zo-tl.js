@@ -22,6 +22,12 @@ Object.assign(I18N.ko, {
   'Open the changes in the diff window (git · view only)': '변경 창에서 열기 (git · 보기 전용)',
   'Repositories with uncommitted changes: {n}': '커밋하지 않은 변경이 있는 저장소: {n}곳', 'Find a repository': '저장소 찾기', 'No matching repositories': '맞는 저장소가 없습니다',
 });
+// Timeline rows past the drawing limit (74 tlEmptyMsg, 74b tlHeadHtml).
+Object.assign(I18N.ko, {
+  '{n} rows not drawn': '행 {n}개는 그리지 않음',
+  'Only the newest rows are drawn — the tokens, the peak and the subagent count cover all of them': '최근 행만 그립니다 — 토큰·동시 최대·서브에이전트 수는 전체 기준입니다',
+  '{a}: {m} rows in the last {n}h, all past the drawing limit': '{a}: 최근 {n}시간 행 {m}개가 모두 그리기 한도 밖입니다',
+});
 // Timeline light «Changes» rail (77b-timeline-rail.js).
 Object.assign(I18N.ko, {
   'Not fetched yet': '아직 가져오지 않음', 'Could not fetch the changes': '변경을 가져오지 못했습니다',

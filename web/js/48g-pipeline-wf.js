@@ -62,7 +62,7 @@ const WF_ST = { run: ['Running', 'plrt-run'], done: ['Done', 'plrt-done'], fail:
 function wfBody(sid, id){
   const f = wfFind(sid, id);
   if(!f) return '';
-  const r = f.r, lt = wfLight(r), now = Date.now() / 1000, mk = { run: '<i class=plspin></i>', done: '<b class=plok>✓</b>', fail: '<b class=plx>✕</b>', wait: '' };
+  const r = f.r, lt = wfLight(r), now = Date.now() / 1000, mk = { run: '', done: '<b class=plok>✓</b>', fail: '<b class=plx>✕</b>', wait: '' };
   const head = '<div class=plbar><b>' + esc(r.name || r.id) + '</b>' + wfSumHtml(r, now) + '<span class="hidnote wfnote">' + esc(T('Workflow') + ' · ' + T('read-only') + ' · ' + sid8(sid) + ' · '
     + (r.run ? T('Running') : T('Last run'))) + '</span></div>';
   const ph = wfStages(r).map(t => { const L = lt[t]; return '<div class="wfnd pl-' + L.st + '"><div class=plt>' + mk[L.st] + esc(t) + '</div><div class=plls>'

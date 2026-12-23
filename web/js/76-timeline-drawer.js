@@ -127,21 +127,29 @@ function tlSumMoreOn(){ try{ return lsGet(TLSUM_MORE_KEY, '0') === '1'; }catch(e
 function tlSumMoreSet(on){ try{ lsSet(TLSUM_MORE_KEY, on ? '1' : '0'); }catch(e){ softErr('ls', e); } }
 // Results + Evidence from the gate-evidence cache of 48f (PLEV, read only): commits, runs and gate rows inside [t0, t1].
 // ⚠Metadata only — counts, short step names and times; commit subjects never reach the page.
-function tlSumWork(ss, t0, t1){
-  const ps = [];
+// mine = account-pick test for a SESS row (none = every account). part = session rows were left out of `ss`.
+// ⚠The server sends only the newest TLSUM_CM commits and TLSUM_EV gate rows of a repo: a full list whose oldest entry is still
+//   inside the window may miss older ones ⇒ cx / ex, shown as «≥» (never as an exact count).
+function tlSumWork(ss, t0, t1, mine, part){
+  const TLSUM_CM = 30, TLSUM_EV = 60;   // = harness_evidence.EV_CM_N and `recent(proj, 60)` in harness_plat.harness_evidence_only
+  const ps = [], full = (a, n, k) => a.length >= n && a.every(x => !x || !(x[k] < t0));
+  let cx = !!part, ex = !!part;
   for(const r of ss){
     const s = tlLiveOf(r.cwd, r.plat), p = (s && Array.isArray(s.repos) && s.repos[0]) || r.cwd;
-    if(p && ps.indexOf(p) < 0) ps.push(p);
-    if(ps.length >= 6) break;
+    if(!p || ps.indexOf(p) >= 0) continue;
+    if(ps.length >= 6){ cx = ex = true; break; }   // a 7th repo is not read
+    ps.push(p);
   }
   const hs = new Set(), ev = [];
   for(const p of ps){
-    for(const e of (plEvRows(p) || [])) if(e && e.ts >= t0 && e.ts <= t1) ev.push(e);
-    for(const c of (plEvCommits(p) || [])) if(c && typeof c.h === 'string' && c.ct >= t0 && c.ct <= t1) hs.add(c.h);
+    const er = plEvRows(p) || [], cr = plEvCommits(p) || [];
+    ex = ex || full(er, TLSUM_EV, 'ts'); cx = cx || full(cr, TLSUM_CM, 'ct');
+    for(const e of er) if(e && e.ts >= t0 && e.ts <= t1) ev.push(e);
+    for(const c of cr) if(c && typeof c.h === 'string' && c.ct >= t0 && c.ct <= t1) hs.add(c.h);
   }
   // ⚠✓ only for a proven finish (48n visitVerdict): `end` is stamped on idle and stopped runs too; fin = ended without that proof.
   let ok = 0, bad = 0, fin = 0, lb = 0, n = 0;
-  (SESS || []).forEach(x => ((x && x.plrun) || []).forEach(r => [r].concat((r && r.past) || []).forEach(u => {
+  (SESS || []).filter(x => !mine || mine(x)).forEach(x => ((x && x.plrun) || []).forEach(r => [r].concat((r && r.past) || []).forEach(u => {
     if(!u || !(u.t0 >= t0 && u.t0 <= t1)) return;
     const st = Object.values(u.stages || {}).filter(Boolean);
     n++;
@@ -155,29 +163,33 @@ function tlSumWork(ss, t0, t1){
   const pass = ev.filter(e => e.rc === 0).length, nf = ev.find(e => e.rc !== 0);
   const st = nf && Array.isArray(nf.steps) ? nf.steps.find(g => g && g.rc !== 0) : null;
   const step = st && typeof st.name === 'string' && /^[a-z0-9_-]{1,20}$/.test(st.name) ? st.name : '';   // = harness_evidence.EV_STEP
-  return {c: hs.size, n, ok, bad, fin, lb, ev: ev.length, pass, fail: ev.length - pass, step};
+  return {c: hs.size, cx, ex, n, ok, bad, fin, lb, ev: ev.length, pass, fail: ev.length - pass, step};
 }
 function tlSumDraw(host){
-  const d = TLD, rows = (d && d.ok) ? (d.rows || []) : [];
+  // ⚠Counts and tokens come from tlFold (every row, picked account), like the header; `rows` are only the drawn ones.
+  const pk = typeof acctPick === 'function' ? acctPick('time') : '', mine = pk ? r => acctInPick(r, 'time', pk) : null;
+  const d = pk ? tlFold(TLD, pk) : TLD, rows = (d && d.ok) ? (d.rows || []).filter(r => !mine || mine(r)) : [];
   // For an empty window the header above already says "no agents ran" — do not list 0 on four lines
   if(!rows.length){ host.innerHTML = ''; tlSumHtml = ''; return; }
   const t1 = d.at, t0 = (d.tok && d.tok.t0) || (t1 - (d.hours || 12) * 3600);
   const ss = rows.filter(r => r.kind === 'sess'), ag = rows.filter(r => r.kind !== 'sess');
   const row = (k, v) => '<u><i>' + T(k) + '</i><b>' + v + '</b></u>';
-  const w = tlSumWork(ss, t0, t1);
+  const w = tlSumWork(ss, t0, t1, mine, d.ns > ss.length);
   // (1) Results — commits and pipeline runs that landed in this window
-  let h = row('Results', TV({msg: w.c === 1 ? '{n} commit' : '{n} commits', vars: {n: w.c}})
+  let h = row('Results', TV({msg: w.c === 1 ? '{n} commit' : '{n} commits', vars: {n: (w.cx ? '≥' : '') + w.c}})
     + (w.n ? ' · ' + TV({msg: '{n} pipeline runs', vars: {n: w.n}}) + ' <s>✓' + w.ok + ' ✕' + w.bad + (w.lb ? ' ↺' + w.lb : '') + (w.fin ? ' · ' + T('Ended') + ' ' + w.fin : '') + '</s>' : ''));
   // (2) Evidence — gate runs recorded in the window; on FAIL the newest failing run's first failed step
-  h += row('Evidence', !w.ev ? T('no gate runs')
-    : TV({msg: '{n} gate runs', vars: {n: w.ev}}) + ' · PASS ' + w.pass + ' · FAIL ' + w.fail
+  // ⚠With repos left unread, none found is «≥0», not «no gate runs».
+  h += row('Evidence', !w.ev ? (w.ex ? TV({msg: '{n} gate runs', vars: {n: '≥0'}}) : T('no gate runs'))
+    : TV({msg: '{n} gate runs', vars: {n: (w.ex ? '≥' : '') + w.ev}}) + ' · PASS ' + w.pass + ' · FAIL ' + w.fail
       + (w.step ? ' <s>· ' + T('last failure') + ' ' + esc(w.step) + '</s>' : ''));
   const more = tlSumMoreOn();
   let m = '';
   if(more){
     // (3) Waited on you — server `wt` = [human prompts that came ≥30 s after the previous line, seconds]
     let wn = 0, ws = 0;
-    for(const r of ss) if(Array.isArray(r.wt)){ wn += (+r.wt[0] || 0); ws += (+r.wt[1] || 0); }
+    if(Array.isArray(d.wt)) [wn, ws] = d.wt;
+    else for(const r of ss) if(Array.isArray(r.wt)){ wn += (+r.wt[0] || 0); ws += (+r.wt[1] || 0); }
     m += row('Waited on you', wn ? TV({msg: wn === 1 ? '{n} prompt' : '{n} prompts', vars: {n: wn}}) + ' · ' + tlSumDur(ws) : '—');
     // (4) Outliers — ⚠measured only with fields **actually present** in the response (start/end · fin).
     // ★End state is not a «status field» in the source — all there is is **the shape of the last record**, so
@@ -197,13 +209,14 @@ function tlSumDraw(host){
     }
     const dead = ag.filter(r => !r.run && r.fin === 0 && t1 - r.end > 300).length;
     if(dead) ox.push(TV({msg: '{n} cut off without a report', vars: {n: dead}}));
-    if(ox.length) m += row('Outliers', ox.join(' · '));
+    // Outliers need the rows themselves, so with rows left out the line says it covers the drawn ones.
+    if(ox.length) m += row('Outliers', ox.join(' · ') + (d.cut ? ' <s>· ' + TV({msg: '{n} rows not drawn', vars: {n: d.cut}}) + '</s>' : ''));
     // (5) Cost — window tokens, activity counts and tokens per commit
     let tcN = 0;
     for(const r of ag) tcN += (r.tc || 0);
     // ★Tokens use the «current 5h limit window» (curWinTok, 55a) — `tok.sum` is the timeline's 12h total and showed the
     //   previous window's share right after a reset. ⚠Do not revert to `tok.sum` and do not inline the math here.
-    const _w = curWinTok();
+    const _w = curWinTok(d);
     // ⚠`tok.sum`/curWinTok are Claude-only; external rows are added per platform behind their logo (logo-only rule),
     //   same window and same «drop the straddling piece» rule (`tks` per bar), so the count and the tokens cover the same sessions.
     const bs = (_w == null) ? null : BURN.cur.start, xt = tlExtTok(rows, bs);
@@ -211,10 +224,11 @@ function tlSumDraw(host){
     const cl = xs ? aiLogo('cc') + ' ' : '';
     const cc = (_w == null) ? ((d.tok || {}).sum || 0) : _w;
     // ⚠curWinTok sums every account; the status bar «5h used» counts the primary account only, so the label says which.
-    const tkTxt = ((_w == null) ? T('tokens') : '<span title="' + esc(T('The status bar «5h used» counts the primary account only')) + '">' + esc(T('this-window tokens · all accounts')) + '</span>') + ' ' + cl + fmtTok(cc) + xs;
-    const all = cc + Object.keys(xt).reduce((s, p) => s + (xt[p] || 0), 0);
-    m += row('Cost', tkTxt + ' · ' + T('per commit') + ' ' + (w.c ? fmtTok(Math.round(all / w.c)) : '—')
-      + ' <s>· ' + TV({msg: '{s} sessions · {a} subagents · {t} tool calls', vars: {s: ss.length, a: ag.length, t: tcN}}) + '</s>');
+    const tkTxt = ((_w == null) ? T('tokens') : pk ? esc(T('this-window tokens') + ' · ' + pk) : '<span title="' + esc(T('The status bar «5h used» counts the primary account only')) + '">' + esc(T('this-window tokens · all accounts')) + '</span>') + ' ' + cl + fmtTok(cc) + xs;
+    // ⚠Per commit = tokens of the whole chosen range, the range the commits are counted over; the 5h window above would divide two different spans.
+    const xa = tlExtTok(rows, null), all = ((d.tok || {}).sum || 0) + Object.keys(xa).reduce((s, p) => s + (xa[p] || 0), 0);
+    m += row('Cost', tkTxt + ' · ' + T('per commit') + ' ' + (w.c ? (w.cx ? '≤' : '') + fmtTok(Math.round(all / w.c)) : '—')
+      + ' <s>· ' + TV({msg: '{s} sessions · {a} subagents · {t} tool calls', vars: {s: d.ns == null ? ss.length : d.ns, a: d.n == null ? ag.length : d.n, t: (d.cut ? '≥' : '') + tcN}}) + '</s>');
   }
   h += m + '<u><i></i><b><span class=tlsmore id=tlsmore role=button tabindex=0 style="cursor:pointer">'
     + (more ? T('Less') + ' ▴' : T('More') + ' ▾') + '</span></b></u>';

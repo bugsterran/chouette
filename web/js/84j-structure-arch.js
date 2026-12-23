@@ -282,6 +282,34 @@ function archDiagram(box, k, src, mods, si, kinds, fit, bp){
   box._arpend = box._arsm;   // scroll to restore in fill; a paint before then reads this instead of the clamped DOM
   return archWaitHtml();
 }
+// Pure: index in `bs` of the edge (or flow step) `as[i]`: same from, to and kind, and the same label where that is not unique; -1 = gone.
+function archSameEdge(as, i, bs){
+  const e = as[i];
+  if(!e) return -1;
+  const ix = (xs, l) => xs.map((x, j) => x && x.from === e.from && x.to === e.to && x.kind === e.kind && (!l || x.label === e.label) ? j : -1).filter(j => j >= 0);
+  const many = ix(as).length > 1 || ix(bs).length > 1, j = ix(bs, many)[ix(as, many).indexOf(i)];
+  return j == null ? -1 : j;
+}
+// Pure: the pin `op` («path\tedge index» or «path\tf<flow>.<step>») of map `a` as map `b` numbers it, '' when its edge is gone.
+function archOpMove(op, p, a, b){
+  if(!op || op.indexOf(p + '\t') !== 0) return op;
+  const k = op.slice(p.length + 1), m = /^f(\d+)\.(\d+)$/.exec(k);
+  if(!m){ const i = archSameEdge(a.edges || [], +k, b.edges || []); return i < 0 ? '' : p + '\t' + i; }
+  const fa = archEdTree(a).flows[+m[1]], fb = fa && archEdTree(b).flows.find(f => f.id === fa.id), raw = f => f.steps.map(s => s.s);
+  const i = fb ? archSameEdge(raw(fa), +m[2], raw(fb)) : -1;
+  return i < 0 ? '' : p + '\tf' + fb.n + '.' + i;
+}
+// ⚠ARCH.op holds an index: a rebuilt map must renumber it before anything reads it, else the pin lands on another edge.
+// Not while a composition holds the paint (84je): the rows on screen still have the old numbers.
+function archOpSync(box, p, d){
+  const at = ARCH.opd = ARCH.opd || {}, was = at[p];   // project path → the map ARCH.op was numbered by
+  if(!d || !d.ok || d.bad || !(d.modules || []).length || was === d || (typeof archEdHold === 'function' && archEdHold(box, p))) return;
+  at[p] = d;
+  if(!was) return;
+  ARCH.op = archOpMove(ARCH.op, p, was, d);
+  const f = ARCH.op.indexOf(p + '\tf') === 0 ? ARCH.op.slice(p.length + 2).split('.')[0] : '';
+  if(f) ARCH.et = Object.assign({}, ARCH.et, { [p + '\t' + f]: true });   // folds are per flow index too: a pinned step keeps its row
+}
 function archPaint(box, head){
   const p = strOn[0] || '';
   if(!p){ box.innerHTML = '<div class="strtab archtab">' + head('') + '<div class=strload>' + esc(T('Pick a project.')) + '</div></div>'; return; }
@@ -293,6 +321,7 @@ function archPaint(box, head){
   if(run && !ARCH.rsig) ARCH.rsig = [p, run.stage, run.n, run.sid].join('\t');   // first paint: a run ending before archTick's first look still refetches
   if(run) ARCH.req = null;   // ⚠one run per project: a live run closes the preview so no second request goes out
   if(ARCH.req && !cands.some(c => c.sid === ARCH.req.sid) && cands.length) ARCH.req.sid = cands[0].sid;
+  if(typeof archOpSync === 'function') archOpSync(box, p, d);   // before sig: it holds ARCH.op
   // Poll repaints on every session change: same response + same view state keeps the drawing (no flicker, select keeps focus).
   const sig = [p, LANG, ARCH.op, JSON.stringify(ARCH.req), typeof archXSig === 'function' ? archXSig(p) : '', ARCH.msg, JSON.stringify(ARCH.done), archSentPh(p), run ? [run.stage, run.n, run.sid].join('/') : '', JSON.stringify(ARCH.sel), JSON.stringify(ARCH.flow || null), JSON.stringify([ARCH.scope, ARCH.lit, ARCH.nx, ARCH.ifx, ARCH.et, ARCH.dvf]), ARCH.tests, ARCH.full, typeof archReqSig === 'function' ? archReqSig(p) : '', cands.map(c => c.sid + (c.login ? '+' : '')).join(',')].join('\t');
   if(d && box._arj === d && box._arsig === sig && box.querySelector('.archtab')) return;

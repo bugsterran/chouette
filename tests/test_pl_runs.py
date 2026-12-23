@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from tests._load import chouette
@@ -11,6 +12,21 @@ from tests._load import chouette
 PR = chouette("pl_runs")
 SID = "sess-0001"
 NOW = 1_000_000.0
+
+
+def stub_birth(case, root):
+    """os.stat of agent logs under `root` gives a birth time only for paths put in the returned dict (none = Linux)."""
+    real, born = os.stat, {}
+
+    def stat(p, *a, **k):
+        st = real(p, *a, **k)
+        if not (isinstance(p, str) and p.startswith(root) and p.endswith(".jsonl")):
+            return st
+        return SimpleNamespace(st_mtime=st.st_mtime, st_size=st.st_size, **({"st_birthtime": born[p]} if p in born else {}))
+    m = mock.patch.object(os, "stat", stat)
+    m.start()
+    case.addCleanup(m.stop)
+    return born
 
 
 class PlRuns(unittest.TestCase):
@@ -112,8 +128,10 @@ class AgByName(unittest.TestCase):
             p = mock.patch.object(PR, k, v)
             p.start()
             self.addCleanup(p.stop)
+        self.born = stub_birth(self, self.tmp)
 
-    def _ag(self, aid, desc, mt, typ="chouette-implementer", jsonl=True, **extra):
+    def _ag(self, aid, desc, mt, typ="chouette-implementer", jsonl=True, born=None, **extra):
+        """mt = meta mtime (the agent's last end once it finished); born = its log's birth time, None = platform without one."""
         base = os.path.join(self.sd, "subagents", "agent-" + aid)
         with open(base + ".meta.json", "w", encoding="utf-8") as f:
             f.write("{}")
@@ -122,6 +140,8 @@ class AgByName(unittest.TestCase):
             with open(base + ".jsonl", "w", encoding="utf-8") as f:
                 f.write('{"message": "secret body"}\n')
             os.utime(base + ".jsonl", (mt + 3, mt + 3))
+        if born is not None:
+            self.born[base + ".jsonl"] = born
         m = {"toolUseId": "tu_" + aid, "agentType": typ, "description": desc, "_id": aid, "_file": base + ".jsonl"}
         m.update(extra)
         self.meta["tu_" + aid] = m
@@ -556,6 +576,77 @@ class PlModel(unittest.TestCase):
         self._ag("B", "[pl:bugfix/분석] old", t0 - 500)   # control: meta outside the window stays skipped
         sub = [{"lab": "fixer: [pl:bugfix/분석] old", "min": 9, "aid": "B", "tid": "tu_B"}]
         self.assertNotIn("분석", PR.pl_model(SID, self.sd, sub, None, NOW, "run")[0]["stages"])
+
+    @staticmethod
+    def _spans(stages, t="구현"):
+        return [(a["aid"], a["run"], a["t0"] - NOW, a["t1"] - NOW) for a in stages[t]["ag"]]
+
+    def _two_runs(self, end=NOW - 900, ids=("c1",), name="sc", t0=NOW - 100):
+        """An ended (or, with end=0, never closed) run at NOW-1000 and a current one whose «구현» continued `ids`."""
+        st = {"구현": {"s": "done", "t0": NOW - 995, "t1": NOW - 900, "n": 1, "ag": ["c1"]}}   # bg dispatch: own id in `ag` too
+        old = self._r(t0=NOW - 1000, t1=NOW - 900, end=end, stop=0, st=st, lb=[])
+        cur = self._r(t0=t0, st={"구현": {"s": "run", "t0": NOW - 90, "t1": NOW, "n": 1, "ag": list(ids)}}, lb=[])
+        self._file_past({name: cur}, {"sc": [old]} if name == "sc" else {})
+        if name != "sc":
+            self._file({name: cur, "sc": dict(old, t1=NOW - 900)})
+
+    def test_finished_agent_keeps_its_duration(self):
+        # The CLI rewrites meta.json at the end: its mtime as start read «done · 0s».
+        self._file({"sc": self._r(lb=[])})
+        self._ag("a1", "[pl:sc/구현] impl", NOW - 20, born=NOW - 95)
+        self._ag("a2", "[pl:sc/구현] no birth time", NOW - 20)
+        self._ag("a3", "[pl:sc/구현] restored file", NOW - 30, born=NOW + 500)   # birth after the meta file: not a start
+        r = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]
+        self.assertEqual(self._spans(r["stages"]), [("a1", False, -95, -17), ("a3", False, -30, -27), ("a2", False, -20, -17)])
+        self.assertEqual(r["lab"], "impl")   # first started, not first ended
+
+    def test_continued_agent_listed_in_both_runs(self):
+        self._two_runs()
+        self._ag("c1", "[pl:sc/구현] impl", NOW - 20, born=NOW - 990)
+        r = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]
+        self.assertEqual(self._spans(r["stages"]), [("c1", False, -90, -17)])               # from this run's stage start
+        self.assertEqual(self._spans(r["past"][0]["stages"]), [("c1", False, -990, -900)])   # ends with the earlier run
+        self.assertEqual((r["lab"], r["past"][0]["lab"]), ("impl", "impl"))
+        self._two_runs(end=0)   # the earlier run has no recorded end: its t1 is a dispatch time, the later run bounds it
+        r = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]
+        self.assertEqual(self._spans(r["past"][0]["stages"]), [("c1", False, -990, -100)])
+
+    def test_continued_agent_without_birth_time_as_before(self):
+        self._two_runs()
+        self._ag("c1", "[pl:sc/구현] impl", NOW - 20)
+        r = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]
+        self.assertEqual((self._spans(r["stages"]), self._spans(r["past"][0]["stages"])), ([("c1", False, -20, -17)], []))
+
+    def test_straggler_and_refused_message_stay_in_their_run(self):
+        # c1 outlived its run and nobody continued it; then a message to it was recorded but never reached it.
+        for ids in ((), ("c1",)):
+            self._two_runs(ids=ids)
+            self._ag("c1", "[pl:sc/구현] impl", NOW - 700, born=NOW - 990)
+            r = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]
+            self.assertEqual(self._spans(r["stages"]), [])   # ⚠a row here would count as review evidence (pl_reqs._review_done)
+            self.assertEqual(self._spans(r["past"][0]["stages"]), [("c1", False, -990, -697)])
+
+    def test_live_continued_agent_lights_the_later_run_only(self):
+        self._two_runs()
+        self._ag("c1", "[pl:sc/구현] impl", NOW - 900, born=NOW - 990)
+        jf = self.meta["tu_c1"]["_file"]
+        os.utime(jf, (NOW - 1, NOW - 1))   # writing now; meta still holds its first end
+        sub = [{"lab": "chouette-implementer: [pl:sc/구현] impl", "min": 16, "aid": "c1", "tid": "tu_c1"}]
+        r = PR.pl_model(SID, self.sd, sub, None, NOW, "run")[0]
+        self.assertEqual((r["stages"]["구현"]["o"], self._spans(r["stages"])), ("run", [("c1", True, -90, -1)]))
+        self.assertEqual(self._spans(r["past"][0]["stages"]), [("c1", False, -990, -900)])
+
+    def test_agent_continued_in_another_pipeline(self):
+        self._two_runs(name="fix")
+        self._ag("c1", "[pl:sc/구현] impl", NOW - 20, born=NOW - 990)
+        sub = [{"lab": "chouette-implementer: [pl:sc/구현] impl", "min": 16, "aid": "c1", "tid": "tu_c1"}]
+        for live in ([], sub):   # ⚠a live one must not read as finished in the run that continued it
+            out = {r["name"]: r["stages"] for r in PR.pl_model(SID, self.sd, live, None, NOW, "run")}
+            self.assertEqual(self._spans(out["fix"]), [("c1", bool(live), -90, -17)])
+            self.assertEqual(self._spans(out["sc"]), [("c1", False, -990, -900)])
+        self._two_runs(name="fix", ids=())   # control: a live agent no stage continued stays out
+        out = {r["name"]: r["stages"] for r in PR.pl_model(SID, self.sd, sub, None, NOW, "run")}
+        self.assertEqual(self._spans(out["fix"]), [])
 
     def test_bad_proj(self):
         for bad in ("rel/path", "/a/../b", "/x\ny", "/" + "a" * 300, 5, None):

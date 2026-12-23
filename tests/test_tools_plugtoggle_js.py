@@ -44,6 +44,13 @@ class PlugToggleJs(unittest.TestCase):
         self.assertEqual(h.count("data-tvwpt="), 2)
         self.assertEqual(len(re.findall(r"<th[ >]", h)), 6)
 
+    def test_same_name_plugins_show_their_marketplace(self):
+        ps = [{"id": "dup@mk1", "name": "dup", "on": True}, {"id": "dup@<b>", "name": "dup", "on": False},
+              {"id": "solo@mk1", "name": "solo", "on": True}, {"name": "old<", "on": True}]
+        h = _run(["tvwPlugBtn", "tvwPlugins"], "console.log(JSON.stringify(tvwPlugins(%s, 0)));" % json.dumps(ps))
+        self.assertEqual(re.findall(r"<td class=brn title=\"(.*?)\">(.*?)</td>", h),
+                         [("dup@mk1", "dup@mk1"), ("dup@&lt;b&gt;", "dup@&lt;b&gt;"), ("solo@mk1", "solo"), ("old&lt;", "old&lt;")])
+
     def test_R1_apply_posts_base(self):
         pre = ("var PLTG = null, CALLS = [], PAINT = 0, RELOAD = 0, toolsBusy = false; function pltgPaint(){ PAINT++; }"
                " function pltgReload(){ RELOAD++; } var REPLY = {};"

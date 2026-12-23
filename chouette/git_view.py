@@ -7,7 +7,7 @@ import stat as _st                     # git_diff has a local named `stat`
 import subprocess
 from chouette import config
 from chouette.config import CODE_DIR
-from chouette.gitinfo import DIFF_MAX, DIFF_TIMEOUT, SHA_HEX_RE, _git_run, _git_run_capped, _wt_main
+from chouette.gitinfo import DIFF_MAX, DIFF_TIMEOUT, EMPTY_TREE, SHA_HEX_RE, _git_run, _git_run_capped, _wt_main
 from chouette.sessions import sessions_rows
 from chouette.warn import warn_once
 # ⚠Remote freshness + git-flow live in chouette/git_flow.py; re-exported for git/git_rail.
@@ -42,6 +42,16 @@ def _out(cwd, args):
             and _git_run(cwd, ["rev-parse", "--verify", "-q", "HEAD"], DIFF_TIMEOUT).returncode == 0:
         raise _Unread(_unread(cwd, p.returncode))
     return p.stdout
+
+
+def work_base(cwd):
+    """What «uncommitted» compares with: HEAD, or the empty tree while the repo has no commit (same as the rail).
+    ⚠A broken HEAD fails rev-parse too; it stays "HEAD", so no committed file is listed as new."""
+    if _git_run(cwd, ["rev-parse", "--verify", "-q", "HEAD"], DIFF_TIMEOUT).returncode == 0:
+        return "HEAD"
+    st = _git_run(cwd, ["status", "--porcelain=v2", "--branch", "-uno"], DIFF_TIMEOUT)
+    head = [x for x in (st.stdout or "").splitlines() if x.startswith("# branch.")]
+    return EMPTY_TREE if "# branch.oid (initial)" in head and "# branch.head (unknown)" not in head else "HEAD"
 
 
 def _numstat(text):
@@ -134,7 +144,7 @@ def git_file_diff(cwd, path, scope="all"):
                         if s["path"] == path and s["from"]), "")
             a = ["show", "-M", sha, "--patch", "--format=", U, "--", lit] + ([":(literal)" + frm] if frm else [])
         elif scope == "work" or not has_up:
-            a = ["diff", "HEAD", U, "--", lit]
+            a = ["diff", "HEAD" if has_up else work_base(cwd), U, "--", lit]
         elif scope == "commit":
             a = ["diff", "@{u}", "HEAD", U, "--", lit]
         else:
@@ -182,7 +192,7 @@ def _commits(run, rng, limit=None):
     args = ["log", _LOG_FMT]
     if limit:
         args.append(f"-{limit}")
-    args.append(rng)
+    args += [rng, "--"]      # ⚠without `--` git refuses «HEAD» when the work tree holds a file named HEAD
     out = []
     for line in run(args).splitlines():
         if not line.strip():
@@ -370,6 +380,7 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
     spec = _path_spec(path)
     if spec is None:
         return {"ok": False, "msg": "The file path is not valid."}
+    spec = spec or ["--"]        # ⚠without `--` git refuses «HEAD» when the work tree holds a file named HEAD
 
     def run(args):
         return _out(cwd, args)
@@ -428,6 +439,8 @@ def git_diff(cwd, scope="all", pwin="today", view="", new="", sid="", base_mode=
             if not has_up and scope in ("all", "commit"):
                 scope = "work"            # without an upstream, "unpushed" is meaningless
             args = {"all": ["@{u}"], "commit": ["@{u}", "HEAD"], "work": ["HEAD"]}[scope]
+            if scope == "work" and not has_up:
+                args = [work_base(cwd)]
             label = DIFF_SCOPES[scope] if has_up or scope == "work" else DIFF_SCOPES["work"]
         stat = run(["diff", "-M"] + args + ["--stat"] + spec).strip()
         nst = _numstat(run(["diff", "-M"] + args + ["--numstat", "-z"] + spec))
@@ -517,7 +530,8 @@ def git_commit(cwd, sha, path=""):
         full = r.stdout.strip()
         if r.returncode != 0 or not re.fullmatch(r"^[0-9a-f]{40,64}$", full):
             return 404, {"ok": False, "err": "no such commit"}
-        m = run(["show", "--no-patch", "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%B", full])
+        # ⚠Not `show --no-patch`: it reads the commit's tree, which a `--filter=tree:0` clone lacks for older commits.
+        m = run(["log", "-1", "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%B", full, "--"])
         f = m.stdout.split("\x1f", 5)
         if m.returncode != 0 or len(f) < 6:
             return 500, {"ok": False, "err": "git show failed"}

@@ -1,4 +1,5 @@
 """`_struct_git_tree` cat-file deadlock guard + failed stages are neither cached nor persisted. No live git."""
+import io
 import os
 import shutil
 import subprocess
@@ -61,9 +62,9 @@ class _FakePopen(object):
         return -9
 
 
-def _fake_sub(ls_out):
-    run = lambda *a, **k: types.SimpleNamespace(stdout=ls_out, returncode=0)
-    return types.SimpleNamespace(run=run, Popen=_FakePopen, PIPE=subprocess.PIPE,
+def _fake_sub(ls_out, rc=0, popen=_FakePopen):
+    run = lambda *a, **k: types.SimpleNamespace(stdout=ls_out, returncode=rc)
+    return types.SimpleNamespace(run=run, Popen=popen, PIPE=subprocess.PIPE,
                                  DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired)
 
 
@@ -87,6 +88,49 @@ class GitTreeDeadline(unittest.TestCase):
         self.assertTrue(GI.git_slot_free(0))
         self.assertEqual(SN._struct_blob_cache, {})     # failure not cached in memory
         self.assertEqual(writes, [])                     # nor on disk
+
+
+class GitTreeCutShort(unittest.TestCase):
+    """git answered only in part: never an empty or half tree (it showed as 0 lines and was cached for good)."""
+    LS = b"".join(b"100644 blob %040x\t%c.py\0" % (i, 97 + i) for i in range(2))
+    ONE = b"%040x blob 6\nx = 0\n\n" % 0
+
+    def tree(self, out, rc=0):
+        SN._struct_blob_cache.clear()
+        self.addCleanup(SN._struct_blob_cache.clear)
+        writes = []
+        popen = lambda *a, **k: types.SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(out), kill=lambda: None,
+                                                      wait=lambda timeout=None: 128)
+        with mock.patch.object(SN, "subprocess", _fake_sub(self.LS, rc, popen)), \
+                mock.patch.object(SN, "git_argv", lambda root, args: ["git"] + args), \
+                mock.patch.object(SN, "_struct_disk_read", lambda *a: None), \
+                mock.patch.object(SN, "_struct_disk_write", lambda *a: writes.append(a)):
+            got = SN._struct_git_tree("/nonexistent-root", "a" * 40)
+        return got, len(writes) + len(SN._struct_blob_cache)
+
+    def test_failed_ls_tree(self):
+        self.assertEqual(self.tree(self.ONE + self.ONE, rc=128), (None, 0))
+
+    def test_cat_file_ends_early(self):
+        for out in (b"", self.ONE, self.ONE + b"%040x missing\n" % 1, self.ONE + self.ONE[:-4]):
+            self.assertEqual(self.tree(out), (None, 0), out)
+
+    def test_complete_answer_is_kept(self):
+        got, kept = self.tree(self.ONE + self.ONE)
+        self.assertEqual((got[3], kept), (2, 2))
+
+
+class BackupFolderNotSource(unittest.TestCase):
+    def test_tool_trash_left_out(self):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        for rel in ("a.py", os.path.join("tool-trash", "20261223-120000", "b.py")):
+            p = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("def f():\n    return 1\n")
+        self.assertEqual(SN._struct_now(root)[3], 1)                            # the current point
+        self.assertFalse(SN._struct_wanted("tool-trash/20261223-120000/b.py"))  # the past points
 
 
 class FailedStageNotPersisted(unittest.TestCase):

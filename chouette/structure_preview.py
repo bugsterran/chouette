@@ -380,11 +380,11 @@ class _Inline:
             return ""
         q, target = m.group("cond").strip(), m.group(1) or m.group(2) or m.group(3)
         if not _MEDIA.match(q) or q.lower() == "all":
-            return self.css(target, rel, depth + 1) or ""
+            return tpl_html.css_closed(self.css(target, rel, depth + 1) or "")
         keep, self.seen = self.seen, set(self.seen)     # ⚠not `seen`: a print-only copy must not hide the pick
         css = self.css(target, rel, depth + 1)
         self.seen = keep
-        return "@media %s{%s}" % (q, css) if css else ""
+        return "@media %s{%s}" % (q, tpl_html.css_closed(css)) if css else ""
 
     def sheet(self, text, rel, depth):
         """CSS with `</style` escaped, @import followed one level deep, url() images as data: URIs."""
@@ -502,7 +502,7 @@ def inline_assets(body, ctx, cpath="", seen=None):
             e = tpl_html._TEXT_END[name].search(body, i)
             s, i = i, e.start() if e else n
             new = a.sheet(body[s:i], ctx.rel, 0) if name == "style" else None
-        elif name == "link" and "stylesheet" in (d.get("rel") or "").lower().split() and d.get("href"):
+        elif name == "link" and tpl_html.link_applies(d):
             media = (d.get("media") or "").strip()
             if media.lower() not in ("", "all"):
                 a.seen = set()                          # ⚠a print-only copy must not hide the pick

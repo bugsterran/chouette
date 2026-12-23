@@ -153,8 +153,10 @@ function paintHist(){
         + (x.model ? '<span class=hsm title="'+esc(x.model)+'">'+esc(x.model)+(x.models>1?'+':'')+'</span>' : '')
         + '<s title="'+esc(histActive(x.hours)+' · '+T('Number of active hour slots — the source is hourly, so minutes are unknown'))+'">'
         + esc(histActive(x.hours))+'</s>' + sub
-        + (x.title ? '' : '<s title="'+esc(T('session id'))+' '+esc(x.sid)+'">'+esc(x.id)+'</s>') + rz
-        + '<em>'+fmtTok(x.tok)+cost+'</em></div>'
+        + (x.title ? '' : '<s title="'+esc(T('session id'))+' '+esc(x.sid)+'">'+esc(x.id)+'</s>')
+        // ⚠A named unpriced amount outgrows the fixed token cell, so button + cell wrap as one box (60-sessions.css .hsrp)
+        + (rz && x.unp && x.cost ? '<span class=hsrp>' : '') + rz
+        + '<em>'+fmtTok(x.tok)+cost+'</em>'+(rz && x.unp && x.cost ? '</span>' : '')+'</div>'
         + '<div class=hub data-hk="'+esc(k)+'"'+(op ? '' : ' hidden')+'>'+(op ? histUnitsHtml(x.sid, x.cwd) : '')+'</div>';
     }).join('');
     const wd = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(d.date+'T12:00:00').getDay()];

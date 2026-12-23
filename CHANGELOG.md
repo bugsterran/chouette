@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - Pipelines: stage boxes on the canvas no longer have a coloured bar on the left; the border and background tint show the kind of stage.
+- Pipelines: the running stage's border pulses again, on the canvas and in the «Workflow» view; it replaces the small spinner in the box.
 
 ### Fixed
 
@@ -24,8 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: the first open after a commit no longer takes about 6 seconds in a repo with many commits. The points on the time slider now stay on the same commits, so only the new commit is analysed; a long history shows 9 or 10 points.
 - macOS service: the viewer is registered as an interactive launchd job, so macOS no longer throttles it while other programs keep the machine busy. An existing installation needs the `ProcessType` line from `docs/CONFIG.md` in its plist, then `launchctl bootout` and `bootstrap`.
 - Overview: after `/new`, `/resume` or `/fork` in pi, the previous session no longer stays as a separate «Ended» card while its terminal goes on under a new session.
-- Pipelines: a run whose stage agent was continued with a second message now closes when the remaining stages are skipped; it stayed open and was missing from the results. The same holds when the stages were skipped while the agent was still working: the run closes with the session's next tool call.
-- Overview: a session card lists a repo in «Repos» also when its files were written through a shell variable (`R=/repo; cd $R; …`).
+- Pipelines: a run whose stage agent was continued with a second message now closes when the remaining stages are skipped; it stayed open and was missing from the results. A run whose stages were skipped while the agent was still working stays open for the agent's report, a judge or a follow-up, and closes by itself after 6 quiet hours; a refused message to a stage agent no longer keeps it open.
+- Overview: a session card lists a repo in «Repos» also when its files were written through a shell variable (`R=/repo; cd $R; …`); a variable that may have changed before the write names no repo.
 - Structure: in a repo with more than 1,500 files, a file name typed into the source window's filter before the list appeared now shows its matches; they were hidden inside closed folders.
 - Structure: in the JSP and HTML preview, a `<` inside a page's CSS no longer hides the rest of the page or breaks media queries such as `width < 600px`.
 - Structure: the JSP and HTML preview keeps the media condition of a stylesheet (`<link media="print">`, `@import "x.css" print`); print styles were applied to the preview.
@@ -34,6 +35,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: in the JSP and HTML preview, a stylesheet link written as text (in a text area, a title or an attribute) or an `@import` inside a CSS comment is no longer loaded, and a link after an empty `<style/>` in an SVG is.
 - Timeline and Branches: showing a diff no longer rewrites the repository's `.git/index`, which could make a commit in a session fail with «index.lock: File exists».
 - Branches: when the remote branch of the current branch was deleted, the diff shows the changes in the work folder instead of nothing.
+- Pipelines: a finished stage agent shows how long it ran instead of «0s», and an agent continued in a later run is listed in both runs with the time that belongs to each (macOS; Linux has no file birth time).
+- Pipelines: a run's token cost counts only what its agents used during that run; an agent continued over several runs was counted in full each time. Runs recorded earlier keep their old figure.
+- Structure: a pinned edge on the architecture map stays on the same edge when the map is rebuilt, or is cleared when that edge is gone; it moved to another edge.
+- Structure: Size no longer counts Chouette's own backup folder (`tool-trash`) as source.
+- Structure: in the JSP and HTML preview, an imported stylesheet that is cut off or has a stray brace no longer breaks the page's own styles.
+- Structure: the JSP and HTML preview no longer applies alternate or disabled stylesheet links, and no longer says that parts were not rendered when every stylesheet and image was inlined.
+- Structure: with two source windows open, each preview shows its own latest mock data.
+- Changes: a repository without commits lists its files and opens their diffs instead of «git failed».
+- Diffs, commit lists, run reports and fix requests work in a repository that holds a file named `HEAD`.
+- Timeline: «per commit» in «Window summary» divides the tokens of the chosen range by its commits; it used the current 5-hour window for any range. Commit and gate counts that may be incomplete are shown as «≥N».
+- Tools: two plugins with the same name show their marketplace.
+- Timeline: tokens, peak and the subagent count now cover every session in the chosen range, and the header says how many rows are not drawn.
+- Timeline: picking an account now also changes the tokens, the peak, the numbers at the time cursor and the «Window summary».
 
 ### Security
 

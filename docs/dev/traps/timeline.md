@@ -390,3 +390,16 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Fix: `queued_command` attachments are left out of the segments too, as `parse.py` already does for the last activity time.
 - ⚠Only that attachment type: the others are written during real work. The lines still count for `oldest` (read range), not for activity.
 - ★7 days, 757 subagent logs: 600 had a bar before their own start, 1 after the fix (16 s, another record type); token sums unchanged on every file. `tests/test_timeline_queued.py`.
+
+### Timeline totals covered only the drawn rows
+- Cause: `_tl_rows` dropped sessions past `TL_SESS_MAX` and `_tl_finish` folded tokens and peak after the `TL_ROW_MAX` cut, so both caps cut the totals too.
+- Fix: every row is folded first and then cut for drawing; the response carries `n` (subagent rows), `ns` (session rows), `wt` (waits on you) and `cut` (rows not drawn); the header and the «Window summary» read those, never the length of `rows`.
+- ⚠Read display-only fields (`last`, `tc`, `fin`) after the cut (`_tl_agent_info`): read for every row, the first 168 h call grew by 1.3-4 s.
+- ★48 h: 1.10B → 1.82B tokens, 153 → 348 subagents, peak 10 → 16; 168 h: 1.69B → 3.67B, 126 → 653. `tests/test_tl_totals.py`.
+
+### Account pick on Timeline left tokens and peak at «All»
+- Cause: the pick filtered rows in the browser, while tokens and peak came folded over every account.
+- Fix: the server folds the same totals per account (`accts`, and `ext` for external CLI rows alone) and `tlFold` (74b) swaps in the picked one for the header, the Tokens row, the cursor (`tlCurD`, kept from the last paint) and the «Window summary».
+- ⚠A payload with rows of other accounts but no `accts` keeps the full totals: per-account numbers are unknown there, not 0.
+- ⚠A new reader of window totals takes `tlCurD` or `tlFold`, not `TLD.tok`: the cursor and the summary were missed that way.
+- ★`tests/test_tl_acct_totals_js.py` · `tests/test_tl_totals_readers_js.py` · demo parity `tests/test_demo_tl_folds.py`.

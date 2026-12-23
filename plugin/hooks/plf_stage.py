@@ -228,7 +228,7 @@ def _results(tp):
     return ids
 
 
-def _pend_prune(r, tp):
+def _pend_prune(r, tp, lost=False):
     """Pre and dispatch Post: take back each pending dispatch that has a result in the transcript but never got a Post —
     refused before it ran (auto-mode classifier, permission, another hook). Its Pre raised st[stage].n and inflight;
     left counted, a re-sent dispatch doubled the ledger's n and held back the hand-off of the real Post for LOST_S.
@@ -236,12 +236,13 @@ def _pend_prune(r, tp):
     id with a result is a refused one and a sibling still running has none yet and is kept (★0/4846 sibling pairs had
     a result before that sibling's Post). At Post the caller drops its own id first (_pend_done). Pre and run end
     (_ledger_add) stay the fallback: 2/61 refusals landed after the last sibling's Post. Unreadable = keep.
+    `lost`: the run was quiet past LOST_S, so every id still pending is taken back; its result may be out of PEND_TAIL.
     Never raises: this hook runs live."""
     try:
         pd = r.get("pend")
-        if not isinstance(pd, list) or not pd or not tp:
+        if not isinstance(pd, list) or not pd or not (tp or lost):
             return
-        done = _results(tp)
+        done = {x[0] for x in pd if isinstance(x, list) and len(x) == 2} if lost else _results(tp)
         if done is None:
             return
         keep = []
@@ -400,7 +401,7 @@ def _boundary(st, r, title, now, cont=False):
     """Close open run `r` when `title` is the first stage and the run is already past it, or (unless `cont`, a
     SendMessage continuing one of its agents) any earlier stage while the run sits on its last stage (a new change).
     A declared loop-back to it (cur's onFail goto, or pending ret) and a re-mark at cur stay in the same run.
-    Returns True when closed; the caller's `_run_of` then archives it and opens a fresh run."""
+    Returns True when closed (r["end"], see _rest_end); the caller's `_run_of` then archives it and opens a fresh run."""
     if not plf_store._is_open(r, now, st, title):
         return False
     t, c = plf_store._idx(st, title), plf_store._idx(st, r.get("cur") or "")
@@ -415,9 +416,10 @@ def _boundary(st, r, title, now, cont=False):
         return False
     stt = r.get("st") if isinstance(r.get("st"), dict) else {}
     r["st"] = stt
+    end = _rest_end(st, r, now) or now
     if isinstance(stt.get(r["cur"]), dict) and stt[r["cur"]].get("s") == "run":
-        _mark(r, r["cur"], "done", now)   # same close as _commit_close
-    r["end"], r["t1"] = now, now
+        _mark(r, r["cur"], "done", end)   # same close as _commit_close
+    r["end"], r["t1"] = end, end
     return True
 
 
@@ -443,15 +445,24 @@ def _last_unskipped(r, name):
     return c >= 0 > j
 
 
-def _close_replaced(name, old):
+def _close_replaced(name, old, now):
     """End un-ended run `old`, about to be replaced, at its last activity when its last stage was reached (`fin`/`tail`, as in
-    pl_outcome._unclosed_row) or its last stage not skipped is done/skipped, with nothing in flight, and queue its ledger
-    row; else neither. ⚠A stage only dispatched is not finished: a refused call or a killed session gets no Post.
+    pl_outcome._unclosed_row) or its last stage not skipped is done/skipped, with nothing in flight, or at its agents' end
+    when the rest was skipped (_rest_end), and queue its ledger row; else neither.
+    ⚠A stage only dispatched is not finished: a refused call or a killed session gets no Post.
     ⚠`fin`/`tail` are not re-checked against the pipeline file: it may have changed since the run.
     ⚠Queued, not written: bash_denied and a refused dispatch come through here without saving. Never raises: runs live."""
     try:
         cur = old.get("cur") or ""
-        if old.get("end") or old.get("stop") or old.get("ret") or int((old.get("inflight") or {}).get(cur) or 0) > 0:
+        if old.get("end") or old.get("stop") or old.get("ret"):
+            return
+        end = _rest_end((plf_store._stages(old.get("proj"), name) or [()])[0], old, now)
+        if end:
+            _mark(old, cur, "done", end)
+            old["end"] = end
+            _REPLACED.append((name, old, now))
+            return
+        if int((old.get("inflight") or {}).get(cur) or 0) > 0:
             return
         s, end = (old["st"].get(cur) or {}).get("s"), _last_seen(old)
         if s == "run" and cur in (old.get("fin"), old.get("tail")):
@@ -497,7 +508,7 @@ def _run_of(d, name, cwd, now, fresh=True, st=None, title=None):
     r = dict(plf_store._new_run(cwd, now), **old) if isinstance(old, dict) else None
     if not r or (fresh and not plf_store._is_open(r, now, st, title)):
         if isinstance(old, dict):
-            _close_replaced(name, old)
+            _close_replaced(name, old, now)
             _archive(d, name, old)
         r = plf_store._new_run(cwd, now)
     elif fresh and st is not None and now - float(r.get("t1") or 0) > plf_base.IDLE_S:
@@ -537,10 +548,18 @@ def _agents_end_t(r, title, now):
     return min(now, max(ts + [_last_seen(r)]))
 
 
-def _skip_ends(st, r):
+def _skip_ends(st, r, lost=False):
     """True when cur is finished (done/skipped, or its background agents ended; nothing in flight, no pending return)
     and every plain stage after it is skipped."""
     c, cur = plf_store._idx(st, r.get("cur") or ""), r.get("cur") or ""
+    j = plf_store._plain_next(st, c)
+    while j >= 0:
+        if st[j]["title"] not in r["skipok"]:
+            return False
+        j = plf_store._plain_next(st, j)
+    # ⚠A refused SendMessage gets no Post: its count in `inflight` held the run open for good. Not before the check
+    #   above: an idle run with a stage left is continued only while its cur has work in flight (_is_open).
+    _pend_prune(r, plf_base._TP[0] if plf_base._TP else None, lost)
     e = r["st"].get(cur) if isinstance(r.get("st"), dict) else None
     e = e if isinstance(e, dict) else {}
     if c < 0 or r.get("ret") or int(r["inflight"].get(cur) or 0):
@@ -550,9 +569,18 @@ def _skip_ends(st, r):
             return False
     elif not (cur in r["skipok"] or e.get("s") in ("done", "skip")):
         return False
-    j = plf_store._plain_next(st, c)
-    while j >= 0:
-        if st[j]["title"] not in r["skipok"]:
-            return False
-        j = plf_store._plain_next(st, j)
     return True
+
+
+def _rest_end(st, r, now):
+    """When the agents of cur ended, for a run whose every later plain stage is skipped; None when an agent still runs, a
+    stage is left, cur is the last stage or anything is in doubt. ⚠No event reports that end, and a quiet agent may
+    resume (its own background task) or be continued: callers close on it only when the run is replaced or idle."""
+    try:
+        cur = r["cur"]
+        if r["st"][cur]["s"] != "run" or plf_store._plain_next(st, plf_store._idx(st, cur)) < 0 \
+                or not _skip_ends(st, r, now - _last_seen(r) > plf_base.LOST_S) or not r["st"][cur].get("n"):
+            return None
+        return _agents_end_t(r, cur, now)
+    except Exception:
+        return None

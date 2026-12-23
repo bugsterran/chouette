@@ -54,7 +54,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **«Reset display settings» wipes only the tab that pressed it.** Other open Chouette tabs keep their in-memory `UIS` and re-post any key they write afterwards (per-key last writer wins). ⚠Reload the other tabs after a reset; a 4xx batch is dropped (not retried), network/5xx failures are requeued.
 - ⚠**Automation pages must not write the owner's prefs.** A playwright live check loads the real `ui-prefs.json`, and one stray click (status-bar popup primary row) removed `mbMainAcct`. ⇒ `UIS` (app-head.js) never posts when `navigator.webdriver === true` or the page was opened with `?nosave=1` (kept in sessionStorage `chouette.nosave` for the tab); changes stay in that page's memory. ⚠Use `?nosave=1` for every automated visit: MCP playwright browsers report `webdriver=false`. ⚠Do not move this check into callers — the single gate is the POST switch `on`.
 - ★**Pipeline running animations hitched every poll** (2026-10-04). A live run changes the HTML each poll, so `paintPipe` rebuilds `.plw` and every CSS animation restarts at 0%.
-  - ⇒ `paintPipe` sets `--plt = -performance.now() ms` on `.plw`; looping rules (`plrot`·`tldot`·`plpulse` in 43-pipeline.css) use `animation-delay:var(--plt,0s)` — same phase after any rebuild.
+  - ⇒ `paintPipe` sets `--plt = -performance.now() ms` on `.plw`; looping rules (`plbreath`·`tldot`·`plpulse` in 43-pipeline.css) use `animation-delay:var(--plt,0s)` — same phase after any rebuild.
   - ⚠A new looping animation inside `.plw` needs the same delay; one-shot ones (`plpop`) must not get it.
 - **Pipeline stage colours are display-only**. Nodes, chevrons and catalog items read `plgHue(n)` = the stage's own `ui.color`, else its catalog group colour (`plgFam`).
   - ⚠Never write a preset colour into `ui.color` — it would be saved and outlive a rename. A user `ui.color` always wins.
@@ -507,10 +507,27 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `_git` returns `_GitW`: explicit (in `crepos` as "w") and linked without `check-ignore`, since a commit writes the repo even from an ignored cwd; `write_targets` dedupe lets a later write replace an equal `_Implicit` (`tests/test_card_repos.py` `test_git_c_commit_in_other_repo_is_written`).
 - ⚠Keep `_Implicit` for the literal-less script and `xargs` cwd fallbacks: they may write git-ignored data and must not make a "w" chip.
 
-## A repo written through a shell variable had no chip (write_shell `_assign` · `_expand`)
+## A repo written through a shell variable had no chip (write_shell `_Vars` · `_expand`)
 - Cause: `_abs` drops a word with `$`, so `R=/repo; cd $R; mv $T hooks/x.py` had no target and an unknown cwd; a session whose subagents edited only that way showed no «Repos» line (★2026-12-23 live: 5 files changed, `crepos` []).
 - ⇒ `write_targets` keeps the variables of one command line and replaces `$X`/`${X}` when X has one plain value; a subshell restores them (`tests/test_write_repos.py` TRUE/FALSE tables).
 - ⚠Unknown stays unresolved: command substitution, whitespace or glob, `||`, a conditional second value, `for`/`read`/`unset`, over `WR_VAR_MAX`. Never guess a value: a false chip is worse than a missing one.
+
+## A shell variable named a repo the command never wrote (write_shell `_Vars` · `_flatten`)
+- Cause: only the first command after `then`/`do` counted as conditional, `X+=`/`read`/`source`/`eval` kept the old value, and quotes were gone before `$X` was replaced (★2026-12-23: `if x; then echo; R=C; fi; touch $R/f` showed C, bash wrote B).
+- ⇒ Each block is a frame: what it assigns is known inside and unknown after it; a `$` in single quotes or `\$` becomes `_LIT` and only the nested shell expands it (★4,230 random scripts compared with real bash: 1 false repo, in a script where `((` is ambiguous; 111,544 recorded commands: 54 lose a target, `tests/test_write_repos.py` KEPT/UNSURE).
+- ⚠`a && X=1` is certain only to the end of that list unless every command before it is in `_SURE`; dropping `_SURE` loses the `cd /repo && X=…` form (★655 recorded commands instead of 54).
+- ⚠Over `WR_NEST_MAX` open blocks, `WR_VARS_MAX` names or the loop look-ahead budget every variable is unknown (`give_up`); without it nested blocks were cubic (★800 levels, 10 KB: 7.8 s).
+- ⚠Limits: no chip for an exported variable inside `bash -c '…'`, for a name a function also sets, or for a value set before `source`/`eval`; still a wrong value after `((X=2))`, a `;&` case branch, and a function defined before a `source` that changes its variable.
+
+## «Config file … is too large» named no project and came once per base name (ctxsrc `_json_file`)
+- Cause: the `warn_once` key was the base name, so the second `settings.local.json` over the cap was silent.
+- ⇒ The key is a hash of the real path and the text shows the last four parts (`…/repo/.claude/settings.local.json`, `~` for home).
+- ⚠Never put the full path in the key or in `vars`: both go out in `/api/state`.
+
+## Two plugins of one name looked identical in Tools › Plugins (47 `tvwPlugins`)
+- Cause: the cell showed only `name`, while a plugin is `name@marketplace`.
+- ⇒ A name listed twice shows its `id`; every cell's title is the `id`.
+- ⚠Do not show the `id` on every row: the cell is nowrap + ellipsis and the marketplace pushes the name out.
 
 ## Overview «Repos» chips: `REPO_MAIN` keys are row strings, values are realpaths (49 `ovRepoGroups`)
 - Cause: state `repoMain` maps the repo string exactly as it appears in a row's `repos` to its main checkout's realpath; a main checkout reached through a symlink never equals that realpath.
@@ -569,3 +586,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Match ledger and plmark runs on `t0` alone: `pl_outcome.ledger()` may list a renamed pipeline under its new name, so (name, t0) would count it twice.
 - ⚠A missing server key (`over` · `qwhy` · `tdef` · `bg` · `def` · `chars` · `checked` · `since`) keeps the earlier text; only a present null or 0 is «unknown».
 - ⚠`gate`/`skipgate` deny codes are hidden at 0: they fire only when a pipeline sets `requireGates`.
+
+## History: tokens and cost left the row when the cell named an unpriced amount (60-sessions.css `.hsrp`)
+- Cause: button and token cell wrap together by a fixed 108px margin and pull-back, and «+N tokens without a price» is wider than that, so a wrapped cell started left of the row.
+- ⇒ Only such a cell shares one `inline-flex` box (`.hsrp`) with its button (85 `paintHist`); every other row keeps the fixed margin.
+- ⚠Text added to the `<em>` token cell needs the box too: the pull-back only holds up to about 100px (★24 unpriced rows: 13 cut at 1100 en and 900 ko before, 0 after).

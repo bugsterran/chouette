@@ -73,11 +73,11 @@ function tlCurApply(){
   if(tlHovKey && hc && !hc.hidden) tlHovPlace(hc, tlHovXY[0], tlHovXY[1]);
 }
 // Tokens at that time — **cumulative** (window start~T) and **rate at that time** (previous 60s, tokens/min).
-// ★The input is the timeline's whole-window buckets (`TLD.tok`). Before, it used the sidebar's live buckets (10 min),
+// ★The input is the timeline's whole-window buckets, of the picked account (`tlCurD`, set by paintTl). Before, it used the sidebar's live buckets (10 min),
 // so nothing could be written when the cursor was beyond 10 min — on a 3-12h window that is almost always «none».
 // ★Straddling cells are added **proportionally** — as replay passes, numbers rise smoothly instead of jumping per cell.
 function tlTokAt(ts){
-  const tk = TLD && TLD.tok;
+  const tk = tlCurD && tlCurD.tok;
   if(!tk || !tk.v || !tk.v.length) return null;
   const step = tk.step || 60, t0 = tk.t0 || 0, v = tk.v;
   let cum = 0, rate = 0;
@@ -158,7 +158,7 @@ function tlCurSnap(ts){
         + (tlRpOn ? ' · ' + T('replay') + ' ' + T((TL_RSP.find(x=>x[0]===tlRpSpeed)||[0,''])[1])
                   : (tlCurPin ? ' · ' + T('pinned (click again to release)') : '')) + '</s></b>';
   if(tkn) h += '<div class="tlodo'+(tlRpOn?' rp':'')+'" title="'
-    + esc(TV({msg: 'Tokens used by the bars drawn on this screen, from the window start to this moment.\nThe whole window is {n}; the right-hand value is the rate over the 60s before this moment.', vars: {n: fmtTok(tkn.sum)}}))
+    + esc(TV({msg: 'Tokens used in this window, from its start to this moment.\nThe whole window is {n}; the right-hand value is the rate over the 60s before this moment.', vars: {n: fmtTok(tkn.sum)}}))
     + '"><b>'+tkn.cum.toLocaleString()+'</b><s>'+T('tokens so far')+'</s>'
     + '<i>'+fmtTok(tkn.rate)+T('/min')+'</i></div>';
   if(!ss.length && !ag.length && !cps.length && !clrs.length)

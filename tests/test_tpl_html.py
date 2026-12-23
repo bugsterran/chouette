@@ -1,9 +1,11 @@
 """tpl_html: preview page envelope (R1 CSP meta first) and inert() (R4 nothing active, nothing fetched)."""
 import random
 import re
+import subprocess
+import sys
 import unittest
 
-from tests._load import chouette
+from tests._load import ROOT, chouette
 
 H = chouette("tpl_html")
 
@@ -109,6 +111,49 @@ class PlainText(unittest.TestCase):
     def test_text_end(self):
         self.assertEqual(H.inert("<textarea>a</textareas><b>"), "<textarea>a&lt;/textareas>&lt;b></textarea>")
         self.assertEqual(H.inert("<svg><title/><p>x</p>"), "<svg><title /><p>x</p>")
+
+
+class CssClosed(unittest.TestCase):
+    """css_closed: an imported sheet never reaches into the CSS after it (each form compared with Chrome, 2026-12-23)."""
+
+    def test_clean_sheet_is_untouched(self):
+        for s in ("", "a{b:c}", "@media print{a{b:c}}\n/* }{ */ ", "a{content:'}\\''}", 'a[b="{"]{}', "a{b:url(x{'y.png)}", "a\\{b{}", "a{b:(})}"):
+            self.assertEqual(H.css_closed(s), s)
+
+    def test_open_at_the_end(self):
+        for s, want in (("a{b:c", "a{b:c}"), ("@media print{a{b:c", "@media print{a{b:c}}"), ("a{}/* x", "a{}/* x*/"), ("a{}/*/", "a{}/*/*/"),
+                        ('a{b:"x', 'a{b:"x"}'), ("a{b:'x\\", "a{b:'x'}"), ('a{b:"x\\"', 'a{b:"x\\""}'), ("a{b:url(x", "a{b:url(x)}"),
+                        ("a{b:url(x\\)", "a{b:url(x\\))}"), ("a{b:f(1", "a{b:f(1)}"), ("a{b:c\\", "a{b:c\\fffd }")):
+            self.assertEqual(H.css_closed(s), want)
+
+    def test_unfinished_rule_does_not_take_the_next_one(self):
+        for s in ("a{}b, c", "@media print", "a{}\\7d", "a{}\xa0"):
+            self.assertEqual(H.css_closed(s), s + ";{}")
+        self.assertEqual(H.css_closed(":not(.b{c:d}"), ":not(.b{c:d});{}")      # `}` closed the inner block only
+
+    def test_stray_brace(self):
+        self.assertEqual(H.css_closed("a{}} u,b{c:d}"), "a{}) u,b{c:d}")          # ⚠not "\\7d ": `b` would still match
+        self.assertEqual(H.css_closed("a{b:(}"), "a{b:(})}")                      # inside `(` it closes nothing
+        self.assertEqual(H.css_closed("<![CDATA[ } u{}"), "  ) u{}")              # _css blanks the opener, so it opens nothing here
+
+    def test_largest_sheet_is_linear(self):
+        # 512 KB (structure_tree.FILE_MAX_BYTES) of each: well under a second when linear, many minutes when quadratic.
+        run = ("import sys; from chouette.tpl_html import css_closed as c; n = 512 * 1024\n"
+               "for x in sys.argv[1:]: s = (x * n)[:n]; assert len(c(s)) <= 2 * n + 8, x\n"
+               "k = n // 2; s = '{' * k + ')' * k; assert c(s) == s + '}' * k\n"
+               "s = '(' * k + '}' * k; assert c(s) == s + ')' * k + ';{}'")
+        r = subprocess.run([sys.executable, "-B", "-c", run, "{", "}", "{}", "([{", "\\", '"', "'\n", "/*/", "url(\\", "x/**/", "<!--"],
+                           cwd=ROOT, stderr=subprocess.PIPE, timeout=60)
+        self.assertEqual((r.returncode, r.stderr), (0, b""))
+
+
+class LinkApplies(unittest.TestCase):
+    def test_alternate_and_disabled(self):
+        for d, want in (({"rel": "stylesheet"}, True), ({"rel": " Preload STYLESHEET", "title": "x"}, True), ({"rel": "alternate stylesheet", "title": "x"}, False),
+                        ({"rel": "Stylesheet Alternate"}, False), ({"rel": "stylesheet", "disabled": None}, False), ({"rel": "stylesheet", "disabled": "false"}, False),
+                        ({"rel": "icon"}, False), ({"rel": None}, False), ({}, False)):
+            self.assertIs(H.link_applies(dict(d, href="a.css")), want, d)
+        self.assertFalse(H.link_applies({"rel": "stylesheet"}) or H.link_applies({"rel": "stylesheet", "href": ""}))
 
 
 class StyleText(unittest.TestCase):

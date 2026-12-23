@@ -4,6 +4,23 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Structure tab (Architecture · Size)
 
+- **A pinned edge jumped to another edge on a rebuilt map** (84j `archOpSync` · `archOpMove`).
+  - Cause: `ARCH.op` stores an edge index (or `f<flow>.<step>`), and a rebuilt map numbers its edges anew.
+  - ⇒ `archPaint` renumbers the pin by from / to / kind (label only when that is not unique) against the map it was last painted from, or clears it.
+  - ⚠Before `sig`, and not while `archEdHold` waits: the rows on screen still have the old numbers. Test: `tests/test_struct_arch_edfind_js.py`.
+- **An `@import`ed sheet that does not end cleanly broke the sheet importing it** (`tpl_html.css_closed`, `structure_preview._imported`).
+  - Cause: the sheet is pasted in as text, so an open rule, comment or string ran into the next rule and a stray `}` ended the `@media print{` around it.
+  - ⇒ `css_closed` closes what is open the way a browser does at the end of a file, and ends an unfinished rule with `;{}`. ★2026-12-23 against headless Chrome: 79 hand-made pages, 0 differences; 1,350 pages with random sheets, 7 (6 = an unclosed `<![CDATA[`, which `_css` blanks; 1 = a leading `-->` inside `@media`).
+  - ⚠A stray `}` becomes `)`, not `\7d ` or nothing: in `} a, b{…}` a browser drops the whole rule, and with `\7d ` `b` still matched. A closer counts only against the innermost open bracket, which also keeps it linear (512 KB: at most 0.5 s).
+- **One preview window dropped the other's reply** (81j `strTplSend`).
+  - Cause: one POST counter for all windows, so an edit in window B made window A's newest reply look old.
+  - ⇒ The counter lives on the window's own `ui` (`ui.seq`).
+  - ⚠Keep the check itself: within one window an older reply must not paint over a newer edit.
+- **The preview applied `alternate` and `disabled` stylesheet links** (`tpl_html.link_applies`).
+  - Cause: any `rel` with the word `stylesheet` was inlined.
+  - ⇒ Such a link is skipped, and it does not count as «The page links it itself».
+  - ⚠`disabled` works by presence: `disabled="false"` is disabled too.
+
 - **Search box loses the Korean syllable on repaint** (84je `archEdHold` · `compositionend`, 84j `archPaint`).
   - Cause: a repaint replaces the input, or a write to its value, while an IME composition is open: the syllable is committed half-typed or dropped.
   - ⇒ Typing rewrites only the count line and the list. `archPaint` returns before it writes `_arj` / `_arsig` while a composition is open in the focused box; 250 ms after the end one `paintStruct()` runs.

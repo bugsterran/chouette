@@ -237,3 +237,17 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Repo-local `core.worktree` (`.git/config` or `config.worktree`) moves the checkout target while `worktree list` still prints the repo folder: a confirmed switch wrote into another folder. ⇒ `_own_tree` refuses work-folder ops unless `rev-parse --is-inside-work-tree --show-prefix` says the folder is the top. Not in `_EXEC_KEYS`: every submodule sets the key.
 - Cause: the confirm preview was shlex-quoted (`git -C 'C:\…'`); cmd.exe keeps single quotes, so a preview pasted into cmd failed.
 - ⇒ `git_ops.display` uses `subprocess.list2cmdline` on Windows (double quotes only where needed); POSIX keeps shlex quoting. Display only — nothing runs through a shell.
+
+## Half-read git answers (`structure_snap._struct_git_tree`, `git_view`, `session_changes._stat`)
+- Cause: reads never fetch, so in a partial clone `ls-tree` exits 128 with no output and git 2.43 `cat-file --batch` dies without a «missing» line; the empty tree was drawn as 0 lines / 0 files and cached for good (★2026-12-23, 7 of 9 Size points).
+- ⇒ Any non-zero exit, early end or short body raises `OSError`: the point is left out (`incomplete`), nothing is cached, and the next request asks git again without parsing. `STRUCT_RULES_VER` 12 drops the entries already on disk.
+- ⚠Never `break` out of the `cat-file` loop or read an `ls-tree` answer before its exit code.
+- Cause: `git show --no-patch` reads the commit's tree, which a `--filter=tree:0` clone lacks, so commit details showed only «git show failed».
+- ⇒ The message and author come from `log -1`; the file list alone says it is missing.
+- Cause: with a work-tree file named `HEAD`, git refuses `HEAD` as ambiguous (exit 128, both 2.43 and 2.54): «git failed» in the diff window, no commits in the rail, the run reports and the request state.
+- ⇒ `git_diff`, `_commits` and the `log` calls of `harness_person`, `pl_outcome` and `pl_reqs` always end the revisions with `--`. ⚠Every new `diff`/`log`/`show` call with a revision needs it too.
+- Cause: a repo without a commit has no `HEAD`, so the Changes list said «git failed» while the rail listed the files.
+- ⇒ `git_view.work_base` gives the empty tree there, for the list, the diff window and the full expand.
+- ⚠A broken `HEAD` fails `rev-parse` the same way; only `status` (`branch.head (unknown)`) tells them apart, and it must stay an error, not «every file is new».
+- Cause: the Size view counted `tool-trash/` (Chouette's own backups) as source when the viewer runs from a clone.
+- ⇒ `tool-trash` is in `STRUCT_SKIP`. Tests: `test_git_partial_clone.py` · `test_structure_git_batch.py` · `test_session_changes.py` `NoCommitYet`.

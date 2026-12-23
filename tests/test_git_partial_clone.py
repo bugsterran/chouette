@@ -47,12 +47,17 @@ class PartialClone(unittest.TestCase):
 
     def drop(self, partial=True):
         """Removes the file content of the second commit; `partial` marks the repo as a partial clone."""
-        blob = self.git("rev-parse", self.shas[1] + ":a.py")
-        os.remove(os.path.join(self.repo, ".git", "objects", blob[:2], blob[2:]))
+        self.rm(self.shas[1] + ":a.py")
         if partial:
             for k, v in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "origin"),
                          ("remote.origin.promisor", "true"), ("remote.origin.url", os.path.join(self.d, "none"))):
                 self.git("config", k, v)
+
+    def rm(self, spec):
+        sha = self.git("rev-parse", spec)
+        p = os.path.join(self.repo, ".git", "objects", sha[:2], sha[2:])
+        os.chmod(p, 0o600)                   # git writes objects read-only; Windows refuses to delete those
+        os.remove(p)
 
     def said(self, d):
         self.assertIs(d["ok"], False, d)
@@ -113,12 +118,82 @@ class PartialClone(unittest.TestCase):
         self.git("add", "z.py")
         self.git("commit", "-qm", "z")
         os.rename(os.path.join(self.repo, "a.py"), os.path.join(self.repo, "b.py"))
-        blob = self.git("rev-parse", "HEAD:z.py")
-        os.remove(os.path.join(self.repo, ".git", "objects", blob[:2], blob[2:]))
+        self.rm("HEAD:z.py")
         self.git("config", "remote.origin.promisor", "true")
         with mock.patch.object(snap, "_struct_disk_read", lambda *a: None), \
                 mock.patch.object(snap, "_struct_disk_write", lambda *a: self.fail("half a tree was cached")):
             self.assertIsNone(snap._struct_git_tree(self.repo, self.git("rev-parse", "HEAD")))
+
+    def test_commit_detail_without_its_tree(self):
+        self.drop()
+        self.rm(self.shas[1] + "^{tree}")    # a --filter=tree:0 clone: older commits have no tree
+        code, d = gv.git_commit(self.repo, self.shas[1])
+        self.assertEqual((code, d.get("msg"), d.get("author"), d.get("files")), (200, "c1", "t", []), d)
+        self.said(d["filesErr"])
+
+    def test_structure_skips_unreadable_points_and_parses_once(self):
+        snap, st = chouette("structure_snap"), chouette("structure")
+        self.drop()                                        # c1: file content missing
+        self.rm(self.shas[2] + "^{tree}")                  # c2: file list missing
+        disk, parsed, real = {}, [], snap._struct_build
+
+        def build(items, *a):
+            parsed.append([d for _p, d in items])
+            return real(items, *a)
+        snap._struct_blob_cache.clear()
+        self.addCleanup(snap._struct_blob_cache.clear)
+        ps = [mock.patch.object(m, "_struct_disk_read", lambda k, key: disk.get(key)) for m in (snap, st)]
+        ps += [mock.patch.object(m, "_struct_disk_write", lambda k, key, d: disk.__setitem__(key, d)) for m in (snap, st)]
+        for p in ps + [mock.patch.object(snap, "_struct_build", build)]:
+            p.start()
+            self.addCleanup(p.stop)
+        for _again in range(2):
+            out = st._structure_at(self.repo, 0)
+            # sorted: commits of the same second have no fixed order
+            self.assertEqual(sorted((s["src"], s.get("rev"), s["files"]) for s in out["snaps"]),
+                             sorted([("cur", None, 1), ("git", self.shas[0][:8], 1), ("git", self.shas[3][:8], 1)]))
+            self.assertIs(out["incomplete"], True)
+        now = [b"x = 3\n"]                                 # the work tree is read on every call
+        self.assertEqual((sorted(parsed[:3]), parsed[3:]), ([[b"x = 0\n"], now, now], [now]))
+        self.assertEqual(sorted(k.split("|")[2] for k in disk), sorted([self.shas[0], self.shas[3]]))
+
+    def test_structure_drops_cache_of_older_rules(self):
+        snap, sc = chouette("structure_snap"), chouette("structure_cache")
+        key = "git|%s|%s|0" % (self.repo, self.shas[1])
+        empty = snap._struct_enc_build(snap._struct_build([]))
+        snap._struct_blob_cache.clear()
+        self.addCleanup(snap._struct_blob_cache.clear)
+        with mock.patch.object(sc, "STRUCT_RULES_VER", 11):          # 11 cached unreadable trees as 0 files
+            sc._struct_disk_write("blob", key, empty)
+            self.assertIsNotNone(sc._struct_disk_read("blob", key))
+        self.assertEqual(snap._struct_git_tree(self.repo, self.shas[1])[3], 1)
+
+    def test_work_tree_file_named_head(self):
+        self.write("HEAD", "x\n")
+        self.write("a.py", "x = 9\n")
+        for scope in ("work", "all", self.old):
+            d = gv.git_diff(self.repo, scope=scope)
+            self.assertEqual((d["ok"], d.get("numstatN")), (True, 1), d)
+        d = gv.git_diff(self.repo, view="rail")
+        self.assertEqual((d["ok"], [c["msg"] for c in d["commits"]]), (True, ["c3", "c2", "c1", "c0"]))
+
+    def test_run_logs_with_a_file_named_head(self):
+        self.write("HEAD", "x\n")
+        hp, oc, rq = chouette("harness_person"), chouette("pl_outcome"), chouette("pl_reqs")
+        t = 200000000   # ⚠git reads a small epoch such as --since=@0 as «now»: commits of an earlier second drop out
+        self.assertEqual([r[0] for r in hp._log(self.repo, t) or []], self.shas[::-1])
+        self.assertEqual([r[0] for r in oc._log(self.repo, t, [1]) or []], self.shas[::-1])
+        self.assertEqual(len((rq._git_log(self.repo, t) or "").splitlines()), 4)
+
+    def test_repo_without_commit_compares_with_nothing(self):
+        self.repo = os.path.join(self.d, "new")
+        os.mkdir(self.repo)
+        self.git("init", "-q")
+        self.write("n.py", "n = 1\n")
+        self.git("add", "n.py")
+        for d in (gv.git_diff(self.repo, scope="work", path="n.py"), gv.git_file_diff(self.repo, "n.py", scope="work")):
+            self.assertIs(d["ok"], True, d)
+            self.assertIn("+n = 1", d["diff"])
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_commit_detail_shows_the_reason(self):

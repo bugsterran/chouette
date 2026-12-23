@@ -219,6 +219,42 @@ class Picks(Base):
         r = self.post(["top.css", "x.css"])[1]
         self.assertIn("<style>.x1{}</style>", r["html"])
 
+    def test_import_that_does_not_end_cleanly(self):
+        # The importing sheet keeps its rules, and a stray `}` never ends the `@media print{` around the import.
+        for css, got in (("#u{color:red", "#u{color:red}"), ("#u{}/* x", "#u{}/* x*/"), ('#u{content:"x', '#u{content:"x"}'),
+                         ("#v{}} #u{color:red}", "#v{}) #u{color:red}"), ("#u{}#v, .x", "#u{}#v, .x;{}")):
+            self.put("x.css", css)
+            for cond, want in (("", got), (" print", "@media print{%s}" % got), (" layer(a)", got)):
+                self.put("a.jsp", '<style>@import "x.css"%s;#t{color:green}</style>' % cond)
+                self.assertIn("<style>%s#t{color:green}</style>" % want, self.body(self.get()), css + cond)
+        self.put("top.css", '@import "x.css" print;.top{}')          # the same inside a pick
+        self.put("a.jsp", "<p>A</p>")
+        self.assertIn("@media print{#u{}#v, .x;{}}.top{}</style>", self.post(["top.css"])[1]["html"])
+
+    def test_import_cut_at_the_limit(self):
+        with mock.patch.object(ST, "FILE_MAX_BYTES", 40):
+            self.put("x.css", "#u{color:red}\n@media screen{\n#v{color:red}\n#w{color:red}\n}")
+            self.put("a.jsp", '<style>@import "x.css";#t{}</style>')
+            self.assertIn("<style>#u{color:red}\n@media screen{}#t{}</style>", self.body(self.get()))
+
+    def test_alternate_and_disabled_links(self):
+        # A browser applies neither; a pick of the same file is not hidden by them.
+        self.put("x.css", ".x1{}")
+        self.post(["x.css"])
+        for at in ('rel="alternate stylesheet" title=x', "rel=stylesheet disabled", 'rel="stylesheet" DISABLED=""'):
+            self.put("a.jsp", "<link %s href=x.css><p>A</p>" % at)
+            r = self.get()
+            self.assertEqual((r["css"], r["html"].count(".x1{}")), ([{"p": "x.css", "st": "in"}], 1), at)
+            self.assertLess(r["html"].find(".x1{}"), r["html"].find("<p>A</p>"))
+
+    def test_all_inlined_label(self):
+        # The page reads this label (81j strTplNotes): only «inlined» = nothing missing. Same strings as its JS test.
+        self.put("x.css", ".x1{}")
+        self.put("y.png", b"\x89PNG")
+        note = lambda src: (self.put("a.jsp", src), [n["label"] for n in self.get()["notes"] if n["k"] == "assets"])[1]
+        self.assertEqual(note("<link rel=stylesheet href=x.css><img src=y.png>"), ["css 1 inlined · img 1 inlined"])
+        self.assertEqual(note("<link rel=stylesheet href=x.css><link rel=stylesheet href=no.css>"), ["css 1 inlined · 1 not found"])
+
     def test_tag_written_as_text_is_not_an_asset(self):
         # inline_assets reads tags by inert()'s rules: text of a form field, a title or an attribute is no stylesheet.
         self.put("x.css", ".x1{}")

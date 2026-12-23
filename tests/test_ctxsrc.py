@@ -1,5 +1,6 @@
 """«컨텍스트 출처» (chouette/ctxsrc.py): discovery, estimates, counts, validation, no content leakage.
 Fixtures live in a temp dir; ctxsrc's path/lookup attributes are patched (never the live ~/.claude)."""
+import io
 import json
 import os
 import shutil
@@ -179,10 +180,35 @@ class CtxSrcTest(unittest.TestCase):
         with mock.patch.object(cx, "warn_once") as w:              # an empty result must be explained in the log
             self.assertEqual(cx._json_file(p), {})
             self.assertEqual(cx._json_file(os.path.join(self.tmp, "none.json")), {})
-        self.assertEqual([(c[0][0], c[1]["vars"]) for c in w.call_args_list], [("cfg-big:big.json", {"name": "big.json", "mb": "16.0"})])
+        (call,) = w.call_args_list
+        self.assertEqual((call[0][0][:8], call[1]["vars"]["mb"]), ("cfg-big:", "16.0"))
+        self.assertTrue(call[1]["vars"]["name"].endswith(os.sep + "big.json"))
         ln = os.path.join(self.tmp, "ln.json")
         os.symlink(os.path.join(self.repo, ".mcp.json"), ln)       # a link to a regular file keeps working
         self.assertEqual(sorted(cx._json_file(ln)["mcpServers"]), ["gh", "shared"])
+
+    def test_too_large_warning_names_each_file_once(self):
+        home = os.path.join(self.tmp, "home")
+        files = [os.path.join(home, "work", "deep", nm, ".claude", "settings.local.json") for nm in ("projA", "projB")]
+        files.append(os.path.join(home, ".claude", "settings.local.json"))
+        for f in files:
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            with open(f, "wb") as fh:                              # sparse
+                fh.truncate(cx.CFG_READ_MAX + 1)
+        link = os.path.join(self.tmp, "ln.json")
+        os.symlink(files[0], link)
+        warn = chouette("warn")
+        with mock.patch.object(warn, "_warned", set()), mock.patch.object(warn, "_wmute", {}), \
+                mock.patch.object(warn, "_WARN_LOG", []), mock.patch.object(warn.sys, "stderr", io.StringIO()) as err, \
+                mock.patch.object(cx.os.path, "expanduser", lambda p: home):
+            for f in files + files + [link]:
+                self.assertEqual(cx._json_file(f), {})
+            self.assertNotIn(home, json.dumps(warn._WARN_LOG))     # /api/state carries keys and vars
+            names = [w["tv"][0]["vars"]["name"].replace(os.sep, "/") for w in warn._WARN_LOG]
+        self.assertEqual(names, ["…/deep/projA/.claude/settings.local.json", "…/deep/projB/.claude/settings.local.json",
+                                 "~/.claude/settings.local.json"])
+        self.assertEqual(err.getvalue().count("too large"), 3)     # one line per file, also through a link
+        self.assertNotIn(home, err.getvalue())
 
     def test_route_registered(self):
         cs = load()

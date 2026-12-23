@@ -376,7 +376,7 @@ def _state(r, row, arch, until=0.0):
 def _git_log(repo, at):
     """Raw `git log` (hash TAB commit time) of commits since `at`, or None on any git miss. ⚠Slot wait 0.5 s: never stall the poll."""
     try:
-        r = gitinfo._git_run(repo, ["log", "-n", str(FIX_LOG_N), "--since=@%d" % (int(at) - 1), "--format=%h%x09%ct", "HEAD"], 3, wait=0.5)
+        r = gitinfo._git_run(repo, ["log", "-n", str(FIX_LOG_N), "--since=@%d" % (int(at) - 1), "--format=%h%x09%ct", "HEAD", "--"], 3, wait=0.5)
     except (subprocess.TimeoutExpired, OSError):
         return None
     return r.stdout if r.returncode == 0 else None

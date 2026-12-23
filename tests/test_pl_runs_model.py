@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 from tests._load import chouette
+from tests.test_pl_runs import stub_birth
 
 PR = chouette("pl_runs")
 SID = "sess-0001"
@@ -28,6 +29,7 @@ class PlRunsModel(unittest.TestCase):
             p = mock.patch.object(PR, k, v)
             p.start()
             self.addCleanup(p.stop)
+        self.born = stub_birth(self, self.tmp)
 
     def _ag(self, aid, title, mt, lines):
         base = os.path.join(self.sd, "subagents", "agent-" + aid)
@@ -104,6 +106,17 @@ class PlRunsModel(unittest.TestCase):
         self.assertEqual(st["리뷰"]["ag"][0]["m"], "claude-haiku-5-5")
         self.assertEqual([a["aid"] for a in st["구현"]["ag"]], ["a1"])
         self.assertNotIn("m", st["구현"]["ag"][0])
+
+    def test_model_kept_when_a_later_run_continues_the_same_stage(self):
+        def st(t0, t1):
+            return {t: {"s": "done", "t0": t0, "t1": t1, "n": 1, "ag": ["a1"]} for t in ("리뷰", "구현")}
+        self._file({"st": st(NOW - 90, NOW - 10)}, past=[{"t0": NOW - 900, "t1": NOW - 800, "end": NOW - 800, "cur": "리뷰",
+                                                          "st": {"리뷰": st(NOW - 890, NOW - 800)["리뷰"]}}])
+        self._ag("a1", "리뷰", NOW - 20, self._lines("claude-haiku-5-5"))
+        self.born[self.meta["tu_a1"]["_file"]] = NOW - 880
+        r = PR.pl_model(SID, self.sd, [], None, NOW)[0]
+        got = [[(a["aid"], a.get("m")) for a in s["ag"]] for s in (r["stages"]["리뷰"], r["past"][0]["stages"]["리뷰"], r["stages"]["구현"])]
+        self.assertEqual(got, [[("a1", "claude-haiku-5-5")], [("a1", "claude-haiku-5-5")], [("a1", None)]])   # other stage: unknown
 
     def test_R2_overrides_validated_current_rows_only(self):
         models = {"리뷰": "Opus", "구현": "bad model", "검증": "x" * 41, "": "opus", "설계": 3, "t\x01": "opus", "계획": "claude-sonnet-5-5"}

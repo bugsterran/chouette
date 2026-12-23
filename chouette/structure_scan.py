@@ -69,10 +69,11 @@ def _struct_tmode(v):
 
 
 # ⚠**Bump this** when changing the classification rules — it is part of the cache key (without a bump old results come back as-is).
-STRUCT_RULES_VER = 11   # 11: route tagging removed with the Relations stack · 10: route-tagged fns -> «http» area · 4: Java annotated methods, Kotlin return types, Go pairs same-dir only · 5: JS ignores fns in comments/strings (2026-09-25) · 6: areas carry `rest` (2026-09-25) · 7: .mjs/.cjs/.mts/.cts (2026-09-28) · 8: skip scratchpad/ (2026-09-30) · 9: language plug-ins (2026-10-05)
+STRUCT_RULES_VER = 12   # 12: skip tool-trash/ + drop half-read git trees cached as 0 lines · 11: route tagging removed with the Relations stack · 10: route-tagged fns -> «http» area · 4: Java annotated methods, Kotlin return types, Go pairs same-dir only · 5: JS ignores fns in comments/strings (2026-09-25) · 6: areas carry `rest` (2026-09-25) · 7: .mjs/.cjs/.mts/.cts (2026-09-28) · 8: skip scratchpad/ (2026-09-30) · 9: language plug-ins (2026-10-05)
 # `scratchpad` = agent throwaway scripts (<agent repo>/scratchpad: e2e/probe .mjs), not the project's structure
+# `tool-trash` = Chouette's own backups (DATA_DIR, which is also a repo when the viewer runs from a clone)
 STRUCT_SKIP = {"node_modules", ".git", "__pycache__", "dist", "build", "target",
-               "venv", ".venv", ".next", ".idea", "coverage", "vendor", "bower_components", "scratchpad"}
+               "venv", ".venv", ".next", ".idea", "coverage", "vendor", "bower_components", "scratchpad", "tool-trash"}
 STRUCT_MAX_FILES = 3000                  # ⚠cap — above it, drop «smallest files first» and set truncated
 # ★2026-09-22 raised 2000 -> 3000 when adding java. At the cap **large files are kept** (it used to be the reverse) —
 #   large files are the structure. repo-B has 2,200 files so it does not hit the cap (cold measurement in the comment below).

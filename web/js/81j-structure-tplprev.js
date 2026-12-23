@@ -6,7 +6,6 @@ const strTplC = {};                 // project\nfile → adapted reply
 const strTplLoad = {};
 const STR_TPL_KEEP = 8;
 const STR_TPL_MS = 400;             // mock edit debounce
-let strTplSeq = 0;                  // ⚠only the newest POST may paint; an older reply is dropped
 const strTplGen = {};               // project → stylesheet saves so far (81j1); a GET sent before the last one is stale
 let strTplChain = Promise.resolve();
 function strIsTpl(file){ return /\.(jsp|jspf|html?)$/i.test(String(file || '')); }
@@ -78,7 +77,8 @@ function strTplK2(q){
   return 'tpl:' + strTplv + (strTplv === 'prev' ? (strTplC[strTplKey(q.p, q.file)] ? 1 : 0) + (gen ? ':' + gen : '') : 0);
 }
 function strTplNotes(g){
-  const n = g.notes.length, tip = g.notes.slice(0, 20).map(x => String((x && x.label) || '') + (x && x.line ? ' :' + x.line : '')).join('\n');
+  // The assets note reads «css 3 inlined · 1 not found · img 2 inlined» (_Inline.label): only «inlined» in it = nothing is missing.
+  const ns = g.notes.filter(x => !(x && x.k === 'assets' && /^(css|img) \d+ inlined( · (css|img) \d+ inlined)*$/.test(String(x.label || '')))), n = ns.length, tip = ns.slice(0, 20).map(x => String((x && x.label) || '') + (x && x.line ? ' :' + x.line : '')).join('\n');
   const css = (st, lab) => {
     const ps = g.css.filter(x => x.st === st).map(x => x.p);
     return ps.length ? '<span class=srtplg title="' + esc(ps.join('\n')) + '">' + esc(lab.replace('{n}', ps.length)) + '</span>' : '';
@@ -132,11 +132,12 @@ function strTplEdit(p, file, text, ui){
 }
 // mock null = «Reset to generated» (the saved record is removed and the generated data refills the textarea).
 function strTplSend(p, file, mock, ui, reset, text){
-  const seq = ++strTplSeq, k = strTplKey(p, file), ta = ui.ta;
+  // ⚠Per window (ui): only its newest POST may paint. One counter for all windows let an edit in one drop the other's reply.
+  const seq = ui.seq = (ui.seq || 0) + 1, k = strTplKey(p, file), ta = ui.ta;
   strTplPost({ path: p, file: file, mock: mock }).then(j => {
     const g = strTplAdapt(j);
     if(g.ok && !reset && ui.ta === ta) ui.sent = text;      // ⚠before the seq check: a dropped reply was still saved; a rebuilt textarea has its own
-    if(seq !== strTplSeq) return;
+    if(seq !== ui.seq) return;
     if(!g.ok){ if(ui.er) ui.er.textContent = g.na ? T('Preview is not available here') : TV(g); return; }
     strTplPut(k, g);
     ui.ifr.srcdoc = g.html;
@@ -144,6 +145,6 @@ function strTplSend(p, file, mock, ui, reset, text){
     if(ui.er) ui.er.textContent = '';
     if(ui.nt) ui.nt.innerHTML = strTplNotes(g);
   }).catch(e => {
-    if(seq === strTplSeq && ui.er) ui.er.textContent = T('Could not save — {err}').replace('{err}', (e && e.status && e.message) || fetchErrMsg(e));
+    if(seq === ui.seq && ui.er) ui.er.textContent = T('Could not save — {err}').replace('{err}', (e && e.status && e.message) || fetchErrMsg(e));
   });
 }

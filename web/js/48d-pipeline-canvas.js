@@ -152,12 +152,12 @@ function plMFam(x){ const m = /opus|sonnet|haiku|fable|mythos/.exec(String(x || 
 // ≠ mark when a stage agent ran on another family than expected (L.xm from 48b plPrLt, ag[].m from pl_runs); display only.
 // ⚠Unknown is not a mismatch: no xm (past row), inherit/'' or no family, and agents without m show nothing.
 // ⚠A retry may change the model with [pl-model:]: the default view compares only the current pass's agents (started from
-//   p0 when earlier passes exist), and a picked earlier pass under an override compares nothing (its expectation is unknown).
+//   p0 when earlier passes exist, or continued into it: running or last write after p0; no 5 s slack there, an agent often ends just before p0), and a picked earlier pass under an override compares nothing (its expectation is unknown).
 function plModelMis(L){
   const xf = L && typeof L.xm === 'string' ? plMFam(L.xm) : '';
   if(!xf || (L.past && L.xo)) return '';
-  const lo = !L.past && Array.isArray(L.ps) && L.ps.length && L.p0 ? L.p0 - 5 : -Infinity;
-  const am = (Array.isArray(L.ag) ? L.ag : []).filter(a => a && (a.t0 || 0) >= lo).map(a => typeof a.m === 'string' ? a.m : '').filter(m => plMFam(m));
+  const lo = !L.past && Array.isArray(L.ps) && L.ps.length && L.p0 ? L.p0 : 0;
+  const am = (Array.isArray(L.ag) ? L.ag : []).filter(a => a && (!lo || a.run || (a.t0 || 0) >= lo - 5 || (a.t1 || 0) > lo)).map(a => typeof a.m === 'string' ? a.m : '').filter(m => plMFam(m));
   if(!am.some(m => plMFam(m) !== xf)) return '';
   const tip = TV({ msg: 'Expected model {e} · ran on {a}', vars: { e: L.xm, a: Array.from(new Set(am)).join(', ') } });
   return ' <span class=plmm title="' + esc(tip) + '" aria-label="' + esc(T('Model mismatch') + ' — ' + tip) + '">≠</span>';
@@ -181,7 +181,7 @@ function plNodeHtml(E, n, bad, lt, cdy){   // cdy = 48c plgChipDy offset (status
   const sel = E.sel && E.sel.k === 'n' && E.sel.id === n.id ? ' on' : '';
   const seen = E.seenSt || (E.seenSt = {}), fresh = L0 && seen[n.id] !== undefined && seen[n.id] !== L0.st ? ' pl-new' : '';   // pop/shake once; ⚠real state, not the picked pass
   if(L0) seen[n.id] = L0.st;
-  const icon = !L ? '' : L.st === 'run' ? '<i class=plspin></i>' : L.st === 'done' ? '<b class=plok>✓</b>' : L.st === 'fail' ? '<b class=plx>✕</b>' : L.st === 'skip' ? '<b class=plsk>↷</b>' : L.st === 'back' ? '<b class="plsk plbk">↺</b>' : L.st === 'hold' ? '<b class=plsk>⏸</b>' : '';
+  const icon = !L ? '' : L.st === 'done' ? '<b class=plok>✓</b>' : L.st === 'fail' ? '<b class=plx>✕</b>' : L.st === 'skip' ? '<b class=plsk>↷</b>' : L.st === 'back' ? '<b class="plsk plbk">↺</b>' : L.st === 'hold' ? '<b class=plsk>⏸</b>' : '';
   const fr = L && L.from ? Object.keys(L.from).filter(f => L.from[f] > 0) : [];   // loop-backs into this stage, per source
   const rbt = fr.length ? '↺ ' + fr.map(f => TV({msg: '{m} from {n}', vars: {n: plgShow(f), m: L.from[f]}})).join(' · ') : L && L.retry ? T('Retry', 'stage') + ' ' + L.retry : '';
   const rbn = fr.reduce((a, f) => a + (+L.from[f] || 0), 0), rbTip = fr.length ? TV({msg: 'Sent back here {n} times', vars: {n: rbn}}) + ' — ' + rbt.slice(2) : rbt;   // the bare ↺ needs words

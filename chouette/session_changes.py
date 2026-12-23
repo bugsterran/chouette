@@ -23,7 +23,7 @@ from chouette.ident import _proj_name
 from chouette.redact import redact
 from chouette.gitinfo import DIFF_TIMEOUT, SHA_HEX_RE, _git_run
 from chouette.work import _SID_SAFE
-from chouette.git_view import DIFF_UNTR_MAX, _base_scope, _numstat, _secret_name, _untracked_patch
+from chouette.git_view import DIFF_UNTR_MAX, _base_scope, _numstat, _secret_name, _untracked_patch, work_base
 from chouette.git_rail import _session_start
 from chouette.file_hist import _where, recorded_roots, sid_files, sids_files
 from chouette.review import _roots, _row_of
@@ -108,7 +108,12 @@ def _stat(root, base, rels, now):
         return hit["files"]
     # ⚠`:(literal)` keeps glob/magic characters in a file name from widening the pathspec.
     spec = ["--"] + [":(literal)" + x for x in rels]
-    r = _git_run(root, ["diff", "-M", base or "HEAD", "--raw", "--numstat", "-z"] + spec, DIFF_TIMEOUT)
+    def diff(ref):
+        return _git_run(root, ["diff", "-M", ref, "--raw", "--numstat", "-z"] + spec, DIFF_TIMEOUT)
+    r = diff(base or "HEAD")
+    if r.returncode != 0 and not base:
+        ref = work_base(root)            # no commit yet: every tracked file is new
+        r = diff(ref) if ref != "HEAD" else r
     if r.returncode != 0:
         return None
     files = _parse(r.stdout or "")

@@ -7,6 +7,7 @@ import errno
 import json
 import os
 import time
+import zlib
 from chouette.memo import BoundedMemo
 from chouette.config import CFG_READ_MAX, claude_home, claude_json, read_bytes, read_text  # noqa: F401 (re-exported)
 from chouette.warn import warn_once
@@ -109,8 +110,11 @@ def _json_file(p):
         return v if isinstance(v, dict) else {}
     except OSError as e:
         if e.errno == errno.EFBIG:   # ⚠{} reads as «nothing configured» on the page, so the log must say why
-            name = os.path.basename(p)
-            warn_once("cfg-big:" + name, "Config file {name} is too large to read ({mb} MB)",
+            rp = os.path.realpath(p)     # ⚠key by the whole path (every project has a `settings.local.json`), hashed: keys go out in /api/state
+            home = os.path.expanduser("~") + os.sep
+            parts = ("~" + os.sep + rp[len(home):] if rp.startswith(home) else rp).split(os.sep)
+            name = os.sep.join((["…"] if len(parts) > 4 else []) + parts[-4:])
+            warn_once("cfg-big:%08x" % zlib.crc32(os.fsencode(rp)), "Config file {name} is too large to read ({mb} MB)",
                       vars={"name": name, "mb": "%.1f" % (_size(p) / 1048576)})
         return {}
     except ValueError:

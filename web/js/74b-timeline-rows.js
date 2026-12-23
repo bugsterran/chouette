@@ -230,19 +230,32 @@ function tlHelpText(){
       'Press <b>▶</b> and the cursor walks by itself (replay).'].map(s => T(s).replace(/<[^>]+>/g, '')).join(NL);
   return tlHelp;
 }
-// Header row: window summary, token total, hidden-session count, age / error.
+// Window totals of the picked account: `d` with its n / ns / wt / peak / cut / tok (server `accts`, timeline.py _tl_finish).
+// ⚠External CLI rows stay under every pick (acctInPick): an account with no Claude row has those alone (`ext`) and 0 tokens.
+let tlCurD = null;                      // tlFold's result of the last paint — the cursor (75) reads it on every mouse move
+function tlFold(d, pk){
+  if(!pk || !d || !d.accts && (d.rows || []).some(r => r.acct)) return d;   // rows of other accounts but no `accts`: per-account totals unknown
+  const A = d.accts || {'': d}, k = Object.keys(A).find(a => acctLabel({acct: a}) === pk), f = k === undefined ? (d.ext || {}) : A[k];
+  if(f === d) return d;                 // primary rows only
+  return Object.assign({}, d, {n: f.n || 0, ns: f.ns || 0, wt: f.wt || [0, 0], peak: f.peak || 0, cut: f.cut || 0,
+    tok: d.tok && Object.assign({}, d.tok, {v: f.v || [], sum: f.sum || 0})});
+}
+// Header row: window summary, token total, not-drawn rows, hidden-session count, age / error. d = tlFold's (totals of every row, drawn or not).
 // lg = pipeline stepper key (tlPlLegendFor, 74c) or ''; sits at the header's right end, wraps under it when the line is full.
 function tlHeadHtml(d, rows, tlHidden, lg){
-  const sum = TV({msg: 'Last {t} · {n} subagents · peak {p} at once', vars: {t: d.hours < 1 ? U(Math.round(d.hours*60),'m') : U(d.hours,'h'), n: rows.filter(r=>r.kind!=='sess').length, p: d.peak}});
+  const sum = TV({msg: 'Last {t} · {n} subagents · peak {p} at once', vars: {t: d.hours < 1 ? U(Math.round(d.hours*60),'m') : U(d.hours,'h'), n: d.n == null ? rows.filter(r=>r.kind!=='sess').length : d.n, p: d.peak}});
+  const cutT = d.cut ? TV({msg: '{n} rows not drawn', vars: {n: d.cut}}) : '';
   const hidT = tlHidden ? TV({msg: '{n} off-window sessions hidden', vars: {n: tlHidden}}) : '';
   // ⚠.tlsum wraps by a 200px basis then ellipsizes (20 css), so the head's line count never follows the text length; title = the same counts in full.
-  const tip = [tlErr ? T(tlErr) : '', sum, d.tok ? T('tokens') + ' ' + fmtTok(d.tok.sum||0) : '', hidT].filter(Boolean).join(' · ');
+  const tip = [tlErr ? T(tlErr) : '', sum, cutT, d.tok ? T('tokens') + ' ' + fmtTok(d.tok.sum||0) : '', hidT].filter(Boolean).join(' · ');
   const tlHead = '<div class="wvh wvht"><b>'+T('Subagent timeline')+'</b>'
     + '<span class=tlsum title="' + esc(tip) + '">'
       // ★State failures in text instead of erasing bars (loadTl). ⚠First: the span ellipsizes at its end, so a failure is never cut off.
       + (tlErr ? '<em class=tlage style="color:'+thc('#f0b357','var(--nx-warn)')+'">'+esc(T(tlErr))+' · </em>' : '')
       + sum
-      // ★Tokens are **the sum of bars this screen drew** — may differ from the sidebar's "today by project".
+      // Before the tokens: the span ellipsizes at its end, and the Tokens row repeats that number.
+      + (cutT ? '<em class=tlhid title="'+esc(T('Only the newest rows are drawn — the tokens, the peak and the subagent count cover all of them'))+'">· '+cutT+'</em>' : '')
+      // ★Tokens are **the sum of every row in the window**, drawn or not — may differ from the sidebar's "today by project".
       // ★There are **only two** sources of difference (re-summarized 2026-09-09 after totals were reported as inconsistent).
       // (1) Window: here the last N hours, today card from midnight, daily per day.
       // (2) Scope: now counts **every transcript in the window** (2026-09-09) — before, session rows

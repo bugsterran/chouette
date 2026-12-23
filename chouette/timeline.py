@@ -21,11 +21,12 @@ from chouette.timeline_scan import (TL_HOURS, SEG_CAP_BYTES, _SEG_WIN, _fast_ts,
                                  _sess_segments, _sess_waits, _compacts, naps, _naps_awake, _idle_gaps)
 
 
-# Cap on session transcripts **drawn** per project (`_tl_rows` only; the project's **oldest** session is dropped).
+# Cap on session transcripts **drawn** per project (`_tl_rows`; the project's **oldest** sessions go to `extra`).
 # ⚠Token sums (`_tok_events`, `usage._who_scan`) take every pick: a 7-day window had 13 and 30 sessions in one
 #   project (2026-12-22), so the cut lost tokens. 861 files in 7 days still fit SEG_CACHE_MAX (1500).
 TL_SESS_MAX = 12
 TL_ROW_MAX = 200           # cap on Gantt rows — on overflow **only agents** are cut, oldest first
+# ⚠Both caps limit what is **drawn**. `tok`, `peak`, `n` and the sleep/idle strips cover every row (`_tl_finish`).
 
 
 TOKEV_TTL = 30             # shared-scan cache (s) — same level as QBURN_TTL
@@ -178,10 +179,12 @@ def agents_timeline(hours=TL_HOURS):
     cut = now - hours * 3600
     rows = sessions_rows()                       # ⚠request path: snapshot, never a cold sessions()
     pcwd = {}                                    # Claude sid → (cwd, project), for ext CLI runs it launched
-    out = _tl_rows(cut, rows, pcwd)
+    extra = []                                   # rows past TL_SESS_MAX: counted, not drawn
+    out = _tl_rows(cut, rows, pcwd, extra)
     out = _tl_dedup(out + _plat_tl_rows(cut, now, pcwd))
+    extra = _tl_dedup(out + extra)[len(out):]    # ⚠drawn rows first, so a duplicate tid never drops a drawn row
     out.sort(key=lambda x: (x.get("kind") != "sess", x["start"]))
-    return _tl_finish(out, hours, cut, now)
+    return _tl_finish(out, hours, cut, now, extra)
 
 
 def _tl_live(rows):
@@ -203,9 +206,10 @@ def _tl_live(rows):
     return live, live_aid
 
 
-def _tl_rows(cut, rows, pcwd=None):
-    """Agent and session rows (with private `_tk` token lists) for every picked transcript, in pick order.
-    `pcwd`, when given, is filled with sid → (cwd, project) for every transcript seen."""
+def _tl_rows(cut, rows, pcwd=None, extra=None):
+    """Agent and session rows (with private `_tk` token lists) for every drawn transcript, in pick order.
+    `pcwd`, when given, is filled with sid → (cwd, project) for every drawn transcript; `extra`, when given, takes
+    the rows of the transcripts past TL_SESS_MAX."""
     live, live_aid = _tl_live(rows)
     out = []
     # ★Iterate per **project directory**, not per session (2026-09-04; one subagent was counted as two).
@@ -227,28 +231,29 @@ def _tl_rows(cut, rows, pcwd=None):
     # ⚠The picking rules moved to `_tl_pick` — quota calculation (`_tok_events`) must see **the same file set**.
     #   The rules are unchanged (see ★ there).
     for dcwd, dproj, pick, _ in _tl_pick(cut, rows):
-        for fp in pick[:TL_SESS_MAX]:
+        for i, fp in enumerate(pick if extra is not None else pick[:TL_SESS_MAX]):
+            dst = out if i < TL_SESS_MAX else extra
             sid = os.path.basename(fp)[:-len(".jsonl")]
             srow = by_sid.get(sid)
             cwd = (srow.get("cwd") if srow else "") or dcwd
             proj = (srow.get("project") if srow else "") or dproj
             if not cwd:
                 continue
-            if pcwd is not None:
+            if pcwd is not None and dst is out:
                 pcwd[sid] = (cwd, proj)
             sd = fp[:-len(".jsonl")]
-            n0 = len(out)
+            n0 = len(dst)
             for tid, mm in _agent_meta(sd, ttl=10).items():
                 a = _tl_agent_row(tid, mm, cut, live, live_aid, proj, cwd)
                 if a is not None:
-                    out.append(a)
-            out.extend(_tl_wf_rows(sd, sid, cut, proj, cwd))
+                    dst.append(a)
+            dst.extend(_tl_wf_rows(sd, sid, cut, proj, cwd))
             s = _tl_sess_row(fp, sid, srow, cut, cwd, proj)
             if s is not None:
-                out.append(s)
+                dst.append(s)
             # Account picker filter key; primary rows get no key so the goldens stay byte-equal.
-            acct = claude_roots.acct_of(sid, fp)[0] if len(out) > n0 else ""
-            for x in out[n0:] if acct else ():
+            acct = claude_roots.acct_of(sid, fp)[0] if len(dst) > n0 else ""
+            for x in dst[n0:] if acct else ():
                 x["acct"] = acct
     return out
 
@@ -273,24 +278,32 @@ def _tl_agent_row(tid, mm, cut, live, live_aid, proj, cwd):
             "aid": mm.get("_id") or "", "par": mm.get("parentAgentId") or "",
             # ★Agent tool one-line `description` — the row label since 2026-09-25 (metadata, never a message body).
             "desc": (mm.get("description") or "")[:80],
-            # last tool line — reads only the tail, cached by (path, mtime) (near-zero extra cost)
-            "last": _agent_last(f2)[:90],
+            "_lf": f2,                # `last`/`tc`/`fin` are read from it for drawn rows only (`_tl_agent_info`)
             # ★agents are split into **real activity segments** too (2026-09-02: time the MacBook
             #   was closed looked like continuous work). A solid bar is a lie.
             "segs": [[int(a), int(b)] for a, b in
                      _sess_segments(f2, cut, nb=2_000_000, lim=4000,
                                     tok_out=_tk)[0]],
             "tk": sum(n for _t, n in _tk), "_tk": _tk,
-            # ★for the summary card to say "N tools" the row needs that count — it was missing and
-            #   `segs` (activity pieces) stood in (2026-09-22). ⚠Never fill it with an estimate;
-            #   if the source lacks it, dropping the line is better.
-            #   `tc` = number of tools the agent called · `fin` = ended with a final report (0/1).
-            #   ⚠Two integers only — no new string content (response size).
-            "tc": _agent_tools(f2), "fin": 1 if _agent_fin(f2) else 0,
             "start": int(born), "end": int(stt.st_mtime),
             "run": bool(live.get(tid) or live_aid.get(mm.get("_id") or "")),
             "proj": proj,
             "cwd": cwd, "depth": int(mm.get("spawnDepth") or 1)}
+
+
+def _tl_agent_info(a):
+    """Fill `last`/`tc`/`fin` of one drawn subagent row from its log.
+    ⚠Drawn rows only: `_agent_tools` reads the whole log, and a first 168 h call spent 3.1 s here on 402 agents of
+      which 126 were drawn (2026-12-23)."""
+    f2 = a.pop("_lf")
+    # last tool line — reads only the tail, cached by (path, mtime) (near-zero extra cost)
+    a["last"] = _agent_last(f2)[:90]
+    # ★for the summary card to say "N tools" the row needs that count — it was missing and
+    #   `segs` (activity pieces) stood in (2026-09-22). ⚠Never fill it with an estimate;
+    #   if the source lacks it, dropping the line is better.
+    #   `tc` = number of tools the agent called · `fin` = ended with a final report (0/1).
+    #   ⚠Two integers only — no new string content (response size).
+    a["tc"], a["fin"] = _agent_tools(f2), 1 if _agent_fin(f2) else 0
 
 
 def _tl_wf_rows(sd, sid, cut, proj, cwd):
@@ -383,26 +396,13 @@ def _tl_dedup(out):
     return _uniq
 
 
-def _tl_finish(out, hours, cut, now):
-    """Row cap, sleep/idle strips, peak concurrency and the token strip → the response body."""
-    # ★The row cap is applied **here** — it used to be `out[-200:]` at the end. Two things went wrong:
-    #   ① session rows sort first, so overflow cut **session rows first** (sessions carry the most tokens).
-    #   ② the token strip (`vec`) below summed everything **before** the cut, so on overflowing windows "strip sum ≠ row sum".
-    #   ⇒ Keep all session rows and cut only agents to the most recent. Then fold the strip.
-    _ss = [a for a in out if a.get("kind") == "sess"]
-    _ag = [a for a in out if a.get("kind") != "sess"]
-    _nag = max(0, TL_ROW_MAX - len(_ss))
-    # ★The sleep strip is "slept + no records" (★ in `_naps_awake`). Activity counts everything **before the cut** —
-    #   agents dropped from the screen by the row cap were still awake at the time.
-    _nl = naps(hours)
-    _naps = _naps_awake(_nl, _ss + _ag)
-    # ★The idle strip also uses everything **before the cut** (same reason as ★ above — agents dropped by the cap
-    #   were still working then). Raw sleep (`_nl`) is subtracted for zero overlap.
-    _idle = _idle_gaps(_nl, _ss + _ag, cut, now)
-    out = _ss + (_ag[-_nag:] if _nag else [])
+def _tl_counts(rows, gone):
+    """`{n, ns, wt, peak, cut}` of `rows`: subagent rows, session rows, waits on the person `[prompts, seconds]`,
+    peak concurrency, rows not drawn (`gone` = ids of those). ⚠Mirrored by demo_data._tl_demo_folds.
+    ⚠`n` counts every non-session row, a workflow run row included — the same rule the header used on its rows."""
     # peak concurrency — "did they really run in parallel" is this screen's question
     ev = []
-    for a in out:
+    for a in rows:
         if a.get("kind") in ("sess", "wf"):
             continue                # peak counts **agents only** (sessions are always up; a workflow run is its agents)
         ev.append((a["start"], 1)); ev.append((a["end"], -1))
@@ -411,6 +411,35 @@ def _tl_finish(out, hours, cut, now):
     for _, dd in ev:
         cur += dd
         mx = max(mx, cur)
+    n, wt = sum(1 for a in rows if a.get("kind") != "sess"), [a["wt"] for a in rows if a.get("wt")]
+    return {"n": n, "ns": len(rows) - n, "wt": [sum(w[0] for w in wt), sum(w[1] for w in wt)], "peak": mx,
+            "cut": sum(1 for a in rows if id(a) in gone)}
+
+
+def _tl_finish(out, hours, cut, now, extra=()):
+    """Row cap, sleep/idle strips, peak concurrency and the token strip → the response body.
+    `extra` = rows already left out of the drawing (`_tl_rows`), still part of every total."""
+    # ★The row cap is applied **here** — it used to be `out[-200:]` at the end, and session rows sort first, so
+    #   overflow cut **session rows first** (sessions carry the most tokens) ⇒ keep them all, cut only the oldest agents.
+    # ⚠Every total below folds `rows` (all of them), never the drawn `out`: summed after the cut, a 48 h window read
+    #   1.08B of 1.79B and 153 of 339 subagents (2026-12-23). `cut` tells the header how many rows are not drawn.
+    rows = out + list(extra)
+    _ss = [a for a in out if a.get("kind") == "sess"]
+    _ag = [a for a in out if a.get("kind") != "sess"]
+    _nag = max(0, TL_ROW_MAX - len(_ss))
+    # ★The sleep strip is "slept + no records" (★ in `_naps_awake`). Activity counts **every row** —
+    #   agents dropped from the screen by the row cap were still awake at the time.
+    _nl = naps(hours)
+    _naps = _naps_awake(_nl, rows)
+    # ★The idle strip also uses **every row** (same reason as ★ above — agents dropped by the cap
+    #   were still working then). Raw sleep (`_nl`) is subtracted for zero overlap.
+    _idle = _idle_gaps(_nl, rows, cut, now)
+    out = _ss + (_ag[-_nag:] if _nag else [])
+    for a in out:
+        if a.get("_lf"):
+            _tl_agent_info(a)
+    _keep = {id(a) for a in out}
+    gone = {id(a) for a in rows if id(a) not in _keep}
     # ★**Token strip** (added 2026-09-08 to show token usage alongside).
     #   Each row's (time, tokens) is folded into window-wide buckets — as the replay passes, the strip fills,
     #   and the cursor panel reads "cumulative so far" and "rate at that moment" directly.
@@ -427,7 +456,7 @@ def _tl_finish(out, hours, cut, now):
     span = max(60.0, now - cut)
     step = max(30, int(span / 240))              # within 240 buckets — widening the window doesn't grow the response
     nb2 = int(span // step) + 1
-    vec = [0] * nb2
+    vecs = {"": [0] * nb2}                       # account -> strip; "" = primary (no `acct` key on the row)
     # ★Each **bar** also gets its own share (`tks` — 2026-09-09; the strip showed only totals, not per-bar usage).
     #   Previously only the row total (`tk`), so the row tooltip showed a single "tokens 15M" — which piece
     #   of the row used them was invisible.
@@ -436,20 +465,31 @@ def _tl_finish(out, hours, cut, now):
     #   Assignment: to **the piece covering** that time, else **the preceding piece** (usage is recorded right after
     #   the work ends, so landing in gaps between pieces is normal). Anything before the first piece goes to
     #   the first ⇒ `sum(tks) == tk` always holds (the UI shows both numbers together).
-    for a in out:
+    for a in rows:
         _sg = a.get("segs") or []
         _st = [g[0] for g in _sg]
         _ts = [0] * len(_sg)
-        _cc = not a.get("plat")          # ⚠the strip and `sum` stay Claude-only; Gemini rows keep `tk`/`tks`
+        # ⚠the strip and `sum` stay Claude-only; Gemini rows keep `tk`/`tks`
+        vec = None if a.get("plat") else vecs.setdefault(a.get("acct") or "", [0] * nb2)
         for t, n in (a.pop("_tk", None) or []):
             i = int((t - cut) // step)
-            if _cc and 0 <= i < nb2:
+            if vec is not None and 0 <= i < nb2:
                 vec[i] += n
             if _ts:
                 _ts[max(0, bisect.bisect_right(_st, t) - 1)] += n
         if _ts:
             a["tks"] = _ts
-    return {"ok": True, "at": int(now), "hours": round(hours, 1), "peak": mx,
+    vec = [sum(c) for c in zip(*vecs.values())]
+    # Account picker (JS `tlFold`): the same totals per account, only when a non-primary account has rows.
+    # ⚠External CLI rows stay on screen under every pick (`acctInPick`), so each fold counts them; `ext` = them alone.
+    acc = {}
+    if len(vecs) > 1:
+        acc["accts"] = {k: dict(_tl_counts([a for a in rows if a.get("plat") or (a.get("acct") or "") == k], gone),
+                                v=v, sum=sum(v)) for k, v in vecs.items()}
+    ext = [a for a in rows if a.get("plat")]
+    if ext:
+        acc["ext"] = _tl_counts(ext, gone)
+    return {"ok": True, "at": int(now), "hours": round(hours, 1), **_tl_counts(rows, gone), **acc,
             "tok": {"t0": int(cut), "step": int(step), "v": vec, "sum": sum(vec)},
             # sleep intervals — let the UI say whether a gap is "unused" or "stopped" (★ above `naps`)
             "naps": _naps,

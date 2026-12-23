@@ -22,8 +22,8 @@ def run(lang):
           + "const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');"
           + "const fmtTok = n => String(n), cl = '', cc = 1200, xs = '';"
           + "const out = [];"
-          + "{ const _w = 1200;\n" + LINE + "\nout.push(tkTxt); }"
-          + "{ const _w = null;\n" + LINE + "\nout.push(tkTxt); }"
+          + "{ const _w = 1200, pk = '';\n" + LINE + "\nout.push(tkTxt); }"
+          + "{ const _w = null, pk = '';\n" + LINE + "\nout.push(tkTxt); }"
           + "process.stdout.write(JSON.stringify(out));")
     r = subprocess.run(node_e(js), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode != 0:

@@ -158,6 +158,28 @@ GEM_CHILD = {"sid": "b41d7e09-2c6a-4f3e-8d15-9a0e6c3b7f24", "model": "gemini-2.5
 _EXT_NAMES = {"gm": ("gemini", "Gemini"), "cx": ("codex", "Codex"), "cu": ("cursor", "Cursor"), "cp": ("copilot", "Copilot")}
 
 
+def _tl_demo_folds(rows, vecs):
+    """Window totals in timeline._tl_finish's shape: `n`/`ns`/`wt`/`peak`/`cut`, plus `accts` and `ext`.
+    ⚠Mirrors timeline._tl_counts (the demo never imports live-data modules); tests/test_demo_tl_folds.py compares them."""
+    def counts(rs):
+        ag = [r for r in rs if r.get("kind") != "sess"]
+        ev = sorted(e for r in ag if r.get("kind") != "wf" for e in ((r["start"], 1), (r["end"], -1)))
+        cur = peak = 0
+        for _t, d in ev:
+            cur += d
+            peak = max(peak, cur)
+        wt = [r["wt"] for r in rs if r.get("wt")]
+        return {"n": len(ag), "ns": len(rs) - len(ag), "wt": [sum(w[0] for w in wt), sum(w[1] for w in wt)], "peak": peak, "cut": 0}
+    out = counts(rows)
+    if len(vecs) > 1:
+        out["accts"] = {k: dict(counts([r for r in rows if r.get("plat") or (r.get("acct") or "") == k]), v=v, sum=sum(v))
+                        for k, v in vecs.items()}
+    ext = [r for r in rows if r.get("plat")]
+    if ext:
+        out["ext"] = counts(ext)
+    return out
+
+
 def _tl_acct(k):
     """Timeline `acct` key for one demo session — same extra-root sessions as demo.World's session rows."""
     return {"acct": "work"} if k in ("docs", "search") else {}
@@ -338,8 +360,9 @@ class _WorldPanels:
         n = int(hours * H) // step + 1
         r = _Seq(SEED + 11)
         rows = []
-        v = [0] * n
+        vecs = {"": [0] * n}
         for s in self.sess:
+            v = vecs.setdefault(_tl_acct(s["k"]).get("acct", ""), [0] * n)
             segs = [[a - s0 * 60, a - s1 * 60 if s1 else now] for s0, s1 in self.segs[s["k"]]]
             segs = [[max(x, t0), y] for x, y in segs if y > t0]
             tks = [r.randint(2, 18) * 10 ** 6 for _ in segs]
@@ -400,7 +423,8 @@ class _WorldPanels:
                          "run": x["run"], "proj": s["proj"], "cwd": s["cwd"], "depth": x["depth"], "tks": [x["tk"]],
                          **_tl_acct(x["k"])})
         rows.extend(dict(w, **_tl_acct("search")) for w in self.wf_tl_rows(t0))    # workflow rows hang under «search»
-        return {"ok": True, "at": now, "hours": float(hours), "peak": 5,
+        v = [sum(c) for c in zip(*vecs.values())]
+        return {"ok": True, "at": now, "hours": float(hours), **_tl_demo_folds(rows, vecs),
                 "tok": {"t0": t0, "step": step, "v": v, "sum": sum(v)}, "naps": [], "idle": [], "rows": rows}
 
     # Branch tab + rail payloads (branches, git_*) live in chouette/demo_git.py (_WorldGit).

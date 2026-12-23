@@ -61,7 +61,7 @@ const F = (s, only) => archEdFind(D.edges, NAMES, s, only).hits;
 
 def run(body, lang="ko"):
     pre = PRE if lang == "ko" else PRE.replace("const LANG = 'ko';", "const LANG = 'en';", 1)
-    fns = list(dict.fromkeys(FNS + DET_FNS + EVL_FNS + ET_FNS + ["archFlowSet", "archFlowAt", "archFlowPick"]))
+    fns = list(dict.fromkeys(FNS + DET_FNS + EVL_FNS + ET_FNS + ["archFlowSet", "archFlowAt", "archFlowPick", "archSameEdge", "archOpMove", "archOpSync"]))
     js = "\n".join([pre, CONSTS, DOM, "var ARCH_EVL = null;", "\n".join(js_fn(n) for n in fns), SEND, FAKE, EF,
                     "const D = " + json.dumps(MAP) + "; ARCH.cache['/r'] = D; ARCH.lit = null; ARCH.scope = null; ARCH.et = {}; ARCH.q = {};",
                     "const NAMES = {}; D.modules.forEach(m => { NAMES[m.id] = m.name; }); archMmd = () => '<M/>';", SVG, LIT, SETUP,
@@ -188,6 +188,47 @@ class ArchEdFind(unittest.TestCase):
         self.assertTrue(r[2])                                  # reloaded map waits, old rows still on screen
         self.assertEqual(r[3:8], ["", True, 1, True, "order"])   # no other edge opens; the new map is painted
         self.assertEqual(r[8], "/r\t4")
+
+    def test_pin_follows_its_edge_on_a_rebuilt_map(self):
+        # st = [pin, lit edge as from>to/kind, its row is on]; map(f) = a rebuilt copy, painted.
+        r = run("eval(" + json.dumps(CLICK) + "); const o = {}, cp = () => JSON.parse(JSON.stringify(ARCH.cache['/r'])), map = f => { const d = cp(); f(d); ARCH.cache['/r'] = d; P(); };"
+                "const nx = {from: 'pay', to: 'web', kind: 'import', ok: true, evidence: []}, st = () => { const q = archLitQ('/r'), e = q && ARCH.cache['/r'].edges[q.edge];"
+                " return [ARCH.op, e ? [e.from, e.to, e.kind].join() : '', / class=\"arche on/.test(' ' + BOX.w.innerHTML.replace(/<li class=/g, '<li  class='))]; };"
+                "P(); type('order'); click(2); o.a = st(); map(d => { d.edges.unshift(nx); }); o.shift = st(); map(d => { d.edges.reverse(); }); o.rev = st();"
+                "map(d => { d.edges = d.edges.filter(e => [e.from, e.to, e.kind].join() !== o.a[1]); }); o.gone = st();"
+                "type(''); map(d => { d.edges.unshift(nx); }); o.none = st();"                                     # no pin: none appears
+                "console.log(JSON.stringify(o));")
+        e = r["a"][1]
+        self.assertTrue(e)
+        self.assertEqual(r["a"], ["/r\t2", e, True])
+        self.assertEqual(r["shift"], ["/r\t3", e, True])
+        self.assertEqual(r["rev"], ["/r\t2", e, True])
+        self.assertEqual(r["gone"], ["", "", False])
+        self.assertEqual(r["none"], ["", "", False])
+
+    def test_pin_survives_a_map_it_was_not_painted_on(self):
+        r = run("eval(" + json.dumps(CLICK) + "); const o = [], D2 = JSON.parse(JSON.stringify(D)), Q = JSON.parse(JSON.stringify(D)); D2.edges.unshift(D2.edges.pop()); ARCH.cache['/q'] = Q;"
+                "P(); type('order'); click(0); strOn = ['/q']; P(); o.push(ARCH.op); ARCH.cache['/r'] = D2; P(); strOn = ['/r']; P(); o.push(ARCH.op);"      # rebuilt while another project is open
+                "ARCH.cache['/r'] = {ok: false, msg: 'x'}; P(); o.push(ARCH.op); ARCH.cache['/r'] = JSON.parse(JSON.stringify(D)); P(); o.push(ARCH.op);"      # a failed fetch between two maps
+                "BOX.inp.focus(); fire('compositionstart', {target: BOX.inp}); ARCH.cache['/r'] = D2; P(); o.push(ARCH.op); fire('compositionend', {target: BOX.inp}); P(); o.push(ARCH.op);"   # held: old rows, old number
+                "console.log(JSON.stringify(o));")
+        self.assertEqual(r, ["/r\t0", "/r\t1", "/r\t1", "/r\t0", "/r\t0", "/r\t1"])
+
+    def test_pinned_step_follows_its_flow(self):
+        r = run("const o = [], mk = f => { const d = JSON.parse(JSON.stringify(ARCH.cache['/r'])); f(d); ARCH.cache['/r'] = d; P(); }, row = () => /data-ats=\"([\\d.]+)\" aria-expanded=true/.exec(BOX.w.innerHTML);"
+                "const st = () => [ARCH.op, (row() || [])[1] || '']; P(); ARCH.et = {'/r\\t0': true}; ARCH.op = '/r\\tf0.1'; P(); o.push(st());"
+                "mk(d => { d.flows.reverse(); d.flows[1].steps.unshift({from: 'web', to: 'db', evidence: []}); }); o.push(st());"
+                "mk(d => { d.flows = d.flows.filter(f => f.id !== 'get-order'); }); o.push(st()); console.log(JSON.stringify(o));")
+        self.assertEqual(r, [["/r\tf0.1", "0.1"], ["/r\tf1.2", "1.2"], ["", ""]])
+
+    def test_same_edge_rules(self):
+        r = run("const E = (from, to, kind, label) => ({from, to, kind, label}), f = archSameEdge, a = [E('a', 'b', 'call', 'x'), E('a', 'b', 'call', 'y'), E('a', 'b', 'read', '')];"
+                "console.log(JSON.stringify([f(a, 1, [a[2], a[1], a[0]]), f(a, 1, [a[0]]), f(a, 2, [a[0], E('a', 'b', 'read', 'new words')]), f(a, 2, [E('b', 'a', 'read', '')]), f(a, 9, a), f([null, a[2]], 1, [null, null, a[2]]),"
+                " f([a[0], a[0]], 1, [a[0], a[2], a[0]]), f([a[2]], 0, [E('a', 'b', 'read', 'p'), E('a', 'b', 'read', 'q')]), archOpMove('/q\\t1', '/r', {}, {}), archOpMove('/r\\tf0.0', '/r', {}, {})]));")
+        self.assertEqual(r[:3], [1, -1, 1])                    # same label among several · its twin only: gone · a reworded label
+        self.assertEqual(r[3:6], [-1, -1, 2])                  # reversed edge · stale index · holes
+        self.assertEqual(r[6:8], [2, -1])                      # full twins keep their order · two candidates: not guessed
+        self.assertEqual(r[8:], ["/q\t1", ""])                 # another project's pin is left alone
 
     def test_R4_same_text_keeps_the_list(self):
         r = run("P(); type('order'); const w = BOX.w.innerHTML; BOX.w.innerHTML = 'KEPT'; type('order'); const o = [BOX.w.innerHTML];"
