@@ -84,6 +84,18 @@ class HistAcct(unittest.TestCase):
         for r in rows.values():
             self.assertEqual(set(r), KEYS)
 
+    def test_unpriced_tokens_named_only_when_present(self):
+        t = str(_at(2026, 9, 21, 9))
+        hi._uidx["files"]["/p/-x/mix.jsonl"] = {"sl": "-x", "h": {t: {
+            "claude-opus-5": [1000, 0, 0, 0], "zz-no-price": [30, 10, 0, 0], "<synthetic>": [0, 0, 0, 0]}}}
+        rows, d = self._rows()
+        self.assertEqual((rows["mix"]["tok"], rows["mix"]["unp"], d["unp"]), (1040, 40, 40))
+        self.assertGreater(rows["mix"]["cost"], 0)
+        self.assertNotIn("unp", rows["prim"])
+
+    def test_day_without_unpriced_has_no_key(self):
+        self.assertNotIn("unp", self._rows()[1])
+
 
 if __name__ == "__main__":
     unittest.main()

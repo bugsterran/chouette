@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Pipelines: a stage can use the `fable` model, in the stage panel's model list and in the pipeline file.
+- History and Insights: when some tokens come from a model without a known price, the cost of that session, day or week says how many («+5k tokens without a price»), as the Tokens tab already did.
 
 ### Changed
 

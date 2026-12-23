@@ -91,6 +91,14 @@ class BuildTests(unittest.TestCase):
         self.assertEqual((prev["days"], prev["tok"], prev["commits"]), (4, 3000, 0))
         self.assertEqual(self.o["weeks"][0]["week"], "2026-09-21")   # newest first
 
+    def test_weeks_sum_unpriced_tokens_only_when_present(self):
+        a, b = _row("2026-09-23", "s1", "alpha", 100, 1.0), _row("2026-09-22", "s2", "alpha", 50)
+        a["unp"], b["unp"] = 40, 50
+        o = R._retro_build(7, NOW, _hist([a, b, _row("2026-09-20", "s3", "beta", 10, 1.0)]), [], {}, {})
+        w = {x["week"]: x for x in o["weeks"]}
+        self.assertEqual(w["2026-09-21"]["unp"], 90)
+        self.assertNotIn("unp", w["2026-09-14"])
+
     def test_tokens_per_commit_per_project(self):
         p = {x["project"]: x for x in self.o["projects"]}
         self.assertNotIn("old", p)

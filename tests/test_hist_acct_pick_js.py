@@ -12,7 +12,7 @@ from tests._node import node_e
 
 FNS = ("acctList", "mainAcct", "mainAcctOk", "lsGet", "lsSet", "lsDel", "acctLabel", "acctPick", "acctInPick",
        "acctPickHtml", "acctPickFocusId", "acctPickWire", "acctOthHtml", "acctOthClick",
-       "histMatch", "histExtKeys", "histDayTot", "histProjs", "histProjHtml", "paintHist")
+       "costUnp", "histMatch", "histExtKeys", "histDayTot", "histProjs", "histProjHtml", "paintHist")
 
 STUBS = r"""
 let ACCTS = [], STORE = {}, TB = '', HIST = null, histDays = 7, histBusy = 0, histWant = 0, histProj = [], histQ = '';

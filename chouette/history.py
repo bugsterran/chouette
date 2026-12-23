@@ -9,7 +9,7 @@ from chouette.redact import redact
 from chouette.transcript import CLAUDE_PROJECTS, _model_label
 from chouette.ident import _cwd_from_slug, _proj_name, _sid8
 from chouette.usage import _cost4, _uidx, _uidx_lock, _uidx_refresh
-from chouette.usage_index import _model_disp, _uidx_snap
+from chouette.usage_index import _model_disp, _price, _uidx_snap
 from chouette.live import _sid_transcript, sid_alive
 from chouette.agents import _agent_fin, _agent_meta, _agent_tools, slash, sub_sess_dir
 from chouette.work import _SID_SAFE, _under_projects
@@ -187,7 +187,7 @@ def history(days=7):
             a = agg.get((d, sid))
             if a is None:
                 a = agg[(d, sid)] = {"date": d, "sid": sid, "slug": slug, "from": ki, "to": ki,
-                                     "hrs": set(), "tok": 0, "cost": 0.0, "m": {}, "subf": set(),
+                                     "hrs": set(), "tok": 0, "cost": 0.0, "unp": 0, "m": {}, "subf": set(),
                                      "tb": ("", ""), "fp": fp}
             if not sub:
                 a["tb"] = meta.get(fp) or ("", "")
@@ -200,7 +200,10 @@ def history(days=7):
             for mdl, v in mm.items():
                 t = v[0] + v[1] + v[2] + v[3]
                 a["tok"] += t
-                a["cost"] += _cost4(mdl, v)
+                c = _cost4(mdl, v)
+                a["cost"] += c
+                if t and not c and not _price(mdl):
+                    a["unp"] += t                 # counted in tok, missing from cost
                 md = _model_disp(mdl)             # tier/TTL keys merge into one model
                 a["m"][md] = a["m"].get(md, 0) + t
     cw = {}                                   # slug -> cwd (isdir once per slug)
@@ -226,6 +229,8 @@ def history(days=7):
             "from": a["from"], "to": a["to"] + 3600, "hours": len(a["hrs"]),
             "tok": a["tok"], "cost": round(a["cost"], 4), "sub": len(a["subf"]),
             "title": a["tb"][0], "branch": a["tb"][1], "runFrom": rf, "runTo": rt})
+        if a["unp"]:                          # key only when there is something to say (goldens stay byte-equal)
+            byd[a["date"]][-1]["unp"] = a["unp"]
         # Account picker filter key; primary rows get no key so the goldens stay byte-equal (as timeline.py).
         if a["sid"] not in ac:
             ac[a["sid"]] = claude_roots.acct_of(a["sid"], a["fp"])[0]
@@ -236,6 +241,10 @@ def history(days=7):
          "cost": round(sum(r["cost"] for r in rs), 4),
          "rows": _day_order(rs)}
         for d, rs in sorted(byd.items(), reverse=True)]}
+    for x in out["list"]:
+        u = sum(r.get("unp") or 0 for r in x["rows"])
+        if u:
+            x["unp"] = u
     blocks = []
     for plat, m in PLAT_MODS.items():
         try:

@@ -21,7 +21,7 @@ const c = {LANG: 'ko', T, KE, srvEn, TV, thc: a => a, Math, Date: FD, JSON, SESS
 Date = FD;
 vm.createContext(c);
 vm.runInContext(HELP + '\n' + fs.readFileSync(path.join(ROOT, 'web', 'js', '86-retro.js'), 'utf8')
-  + ';this.X = {rtRank, rtSigs};', c);
+  + ';this.X = {rtRank, rtSigs, rtWeeks};', c);
 const X = c.X, R = {};
 const now = Math.floor(Date.now() / 1000);
 // histDayTot
@@ -48,6 +48,13 @@ R.inside = X.rtRank({days: 30, rank: Object.assign({from: today}, rank)});
 R.before = X.rtRank({days: 7, rank: Object.assign({from: '2020-01-01'}, rank)});
 R.sigs = X.rtSigs({sigs: [{sig: 'A', kind: 'tool', grade: 'noise', n: 3, last: now},
                           {sig: 'B', kind: 'agent', grade: 'check', n: 1, last: now, chk: 1}]});
+// Tokens without a price: named beside a partial cost, «—» when nothing was priced, nothing added at 0
+R.unpTot = [c.histDayTot(Object.assign({unp: 7}, d), shown, false).unp,
+            c.histDayTot(d, [{tok: 5, unp: 3}, {tok: 5, unp: 4}, {tok: 1, cost: 1}], true).unp];
+R.unpPart = c.costUnp({cost: 2, unp: 5000}); R.unpAll = c.costUnp({cost: 0, unp: 5000});
+R.unpNone = [c.costUnp({cost: 2}), c.costUnp({cost: 2, unp: 0}), c.costUnp({cost: 0})];
+const wk = o => X.rtWeeks({weeks: [Object.assign({from: '2026-10-05', to: '2026-10-11', days: 7, tok: 9, sessions: 1, commits: 0, fails: 0, top: []}, o)]});
+R.wkPart = wk({cost: 2, unp: 5000}); R.wkNone = wk({cost: 0}); R.wkPlain = wk({cost: 2});
 process.stdout.write(JSON.stringify(R));
 """
 
@@ -59,7 +66,8 @@ class HistRetroUx(unittest.TestCase):
         core = open(os.path.join(ROOT, "web", "js", "00-core.js"), encoding="utf-8").read()
         esc = re.search(r"^const esc = .*?;$", core, re.S | re.M).group(0)
         help_ = "\n".join([esc, js_fn("fmtPct"), js_fn("histExtKeys"), js_fn("histDayTot"), js_fn("histSpan"),
-                           js_fn("histLive"), "function stamp(t){ return String(t); }", "function agoAt(t){ return 'ago'; }"])
+                           js_fn("histLive"), js_fn("fmtTok"), js_fn("fmtMoney"), js_fn("money"), js_fn("costUnp"),
+                           "function stamp(t){ return String(t); }", "function agoAt(t){ return 'ago'; }"])
         r = subprocess.run(node_e("const ROOT = %s;\nconst HELP = %s;\n" % (json.dumps(ROOT), json.dumps(help_)) + SRC),
                            capture_output=True, text=True, timeout=20, encoding="utf-8")
         if r.returncode != 0:
@@ -72,6 +80,18 @@ class HistRetroUx(unittest.TestCase):
         self.assertEqual(t["ext"]["gm"]["tok"], 30)
         self.assertEqual((self.R["raw"]["n"], self.R["raw"]["tok"], self.R["raw"]["ext"]["gm"]["tok"]), (5, 1000, 70))
         self.assertEqual(self.R["totNoGm"]["ext"], {})      # a platform with no shown rows drops out of the header
+
+    def test_unpriced_tokens(self):
+        R = self.R
+        self.assertEqual(R["unpTot"], [7, 7])
+        self.assertRegex(R["unpPart"], r"^\$2.* · 단가 없는 토큰 \+5")
+        self.assertRegex(R["unpAll"], r'^<span title="단가 없는 토큰 \+5[^"]*">—</span>$')
+        self.assertEqual(R["unpNone"][0], R["unpNone"][1])
+        self.assertNotIn("단가", R["unpNone"][0])
+        self.assertEqual(R["unpNone"][2], "")
+        self.assertIn("단가 없는 토큰", R["wkPart"])
+        self.assertIn("<td class=brv>—</td>", R["wkNone"])
+        self.assertNotIn("단가", R["wkNone"] + R["wkPlain"])
 
     def test_live_span_never_in_future(self):
         hhmm = self.R["hhmm"]

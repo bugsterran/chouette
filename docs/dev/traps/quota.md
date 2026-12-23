@@ -611,6 +611,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠`_acct_rec` reads files: never under `_usage_lock`. ⚠Usage-index costs are computed on read, so a new `USAGE_PRICE` row needs no rescan; `commit-links.json` stores `usd`, so it does:
   add the model to `CL_PV_MODELS` and raise `CL_PV` in the same release (`_cl_reprice` adds the cost in the background; ⚠list only models new since the last `CL_PV`, or their cost doubles; ⚠never rescan from 0 — deleted worktrees lose their links).
 
+### History and Insights totals hid tokens without a price
+- Cause: `history()` added `_cost4` = 0 for an unknown model, so a day, session or week total read as complete.
+- ⇒ `history()` rows and days and `_retro_build` weeks carry `unp` (key only when > 0); `costUnp` (20-session-state.js) writes the amount beside the cost, or «—» when nothing was priced.
+- ⚠Do not send `unp: 0`: goldens and the account rows compare the exact key set.
+
 ### Past cycles dropped out of the «vs same time» median
 - Cause: the quota log records changes only, and `_qb_interp` gives None past a cycle's last row, so a cycle idle after 3 h was missing from 3 h on and the median came from the busy ones.
 - ⇒ `_qb_baseline` holds the last value to the cycle end. ⚠Never extend the current cycle, and never fill before a cycle's first row.

@@ -98,7 +98,7 @@ def _retro_build(days, now, hist, evs, commits, tools, rank=None, cache=None, he
     """Pure fold. hist = history() body · evs = _fail_events() list · commits = {project: [(sha, ts)]} or None per project."""
     dates = [_rt_day(now - (days - 1 - i) * 86400) for i in range(days)]
     first = dates[0]
-    dmap = {d: {"d": d, "tok": 0, "cost": 0.0, "sess": set(), "commits": 0, "fails": 0, "kinds": {}}
+    dmap = {d: {"d": d, "tok": 0, "cost": 0.0, "unp": 0, "sess": set(), "commits": 0, "fails": 0, "kinds": {}}
             for d in dates}
     projs = {}
     for dd in (hist.get("list") or []):
@@ -108,6 +108,7 @@ def _retro_build(days, now, hist, evs, commits, tools, rank=None, cache=None, he
                 continue
             d["tok"] += r.get("tok") or 0
             d["cost"] += r.get("cost") or 0.0
+            d["unp"] += r.get("unp") or 0
             d["sess"].add(r.get("sid"))
             name = r.get("project") or "?"
             p = projs.setdefault(name, {"project": name, "tok": 0, "cost": 0.0, "sess": set(),
@@ -155,11 +156,12 @@ def _retro_build(days, now, hist, evs, commits, tools, rank=None, cache=None, he
     for d in dates:
         x = dmap[d]
         w = weeks.setdefault(_rt_week(d), {"week": _rt_week(d), "from": d, "to": d, "days": 0, "tok": 0,
-                                           "cost": 0.0, "sess": set(), "commits": 0, "fails": 0})
+                                           "cost": 0.0, "unp": 0, "sess": set(), "commits": 0, "fails": 0})
         w["to"] = d
         w["days"] += 1
         w["tok"] += x["tok"]
         w["cost"] += x["cost"]
+        w["unp"] += x["unp"]
         w["sess"] |= x["sess"]
         w["commits"] += x["commits"]
         w["fails"] += x["fails"]
@@ -169,6 +171,8 @@ def _retro_build(days, now, hist, evs, commits, tools, rank=None, cache=None, he
         wk.append({"week": w["week"], "from": w["from"], "to": w["to"], "days": w["days"], "tok": w["tok"],
                    "cost": round(w["cost"], 4), "sessions": len(w["sess"]), "commits": w["commits"],
                    "fails": w["fails"], "top": [{"project": n, "tok": t} for t, n in top[:3] if t > 0]})
+        if w["unp"]:
+            wk[-1]["unp"] = w["unp"]
     pr = []
     for p in sorted(projs.values(), key=lambda v: -v["tok"])[:30]:
         c = p["commits"]

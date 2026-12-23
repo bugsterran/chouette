@@ -139,7 +139,7 @@ function paintHist(){
           // Below 1100 only the icon shows (60-sessions.css); the label stays in aria-label/title
           + '<svg class=ic viewBox="0 0 16 16" aria-hidden=true><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5"/></svg>'
           + '<span class=hsrzl>'+esc(T('Copy resume command'))+'</span></button>' : '';
-      const cost = x.cost ? ' · '+money(x.cost) : '';
+      const cost = x.cost || x.unp ? ' · '+costUnp(x) : '';
       const sub = x.sub ? ' <s>'+esc(T('Subagents'))+' '+x.sub+'</s>' : '';
       const k = d.date + '|' + x.sid, op = histOpen.has(k);
       return '<div class="hsr hsx'+(op ? ' on' : '')+'" role=button tabindex=0 aria-expanded='+op
@@ -162,7 +162,7 @@ function paintHist(){
     const xs = xk.map(k => '<span title="'+esc(histCostTip(k))+'">'
       + esc(platName(k)+' '+fmtTok(tt.ext[k].tok)+' · '+extCostStr(tt.ext[k].estCost))+'</span>').join(' · ');
     return '<div class=hsd>'+esc(d.date)+esc(T('('+wd+')'))+'<i>'
-      + (tt.n || !xk.length ? esc(T('Sessions'))+' '+tt.n+' · '+fmtTok(tt.tok)+(tt.cost ? ' · '+money(tt.cost) : '') : '')
+      + (tt.n || !xk.length ? esc(T('Sessions'))+' '+tt.n+' · '+fmtTok(tt.tok)+(tt.cost || tt.unp ? ' · '+costUnp(tt) : '') : '')
       + (xk.length ? (tt.n ? ' · ' : '')+xs : '')
       + '</i></div>' + rows;
   }).join('');
@@ -196,13 +196,14 @@ function histDayTot(d, shown, filt){
   const ks = histExtKeys(d);
   if(!filt){
     const ext = {}; ks.forEach(k => { ext[k] = {tok: d[k].tok, estCost: d[k].estCost}; });
-    return {n: d.n, tok: d.tok, cost: d.cost, ext};
+    return {n: d.n, tok: d.tok, cost: d.cost, unp: d.unp, ext};
   }
   const cc = shown.filter(x => !x.plat || x.plat === 'cc'), ext = {};
   ks.forEach(k => { const rs = shown.filter(x => x.plat === k);
     if(rs.length) ext[k] = {tok: rs.reduce((a, x) => a + (x.tok || 0), 0),
                             estCost: rs.some(x => x.estCost != null) ? rs.reduce((a, x) => a + (x.estCost || 0), 0) : null}; });
-  return {n: cc.length, tok: cc.reduce((a, x) => a + (x.tok || 0), 0), cost: cc.reduce((a, x) => a + (x.cost || 0), 0), ext};
+  return {n: cc.length, tok: cc.reduce((a, x) => a + (x.tok || 0), 0), cost: cc.reduce((a, x) => a + (x.cost || 0), 0),
+          unp: cc.reduce((a, x) => a + (x.unp || 0), 0), ext};
 }
 function histCostTip(k){ const n = platName(k); return T('Estimated cost — {n} list prices').replace('{n}', n); }
 function histGmRow(x){

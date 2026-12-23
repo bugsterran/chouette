@@ -17,6 +17,13 @@ function sz(b){
   return (b/1073741824).toFixed(1)+'G';
 }
 function money(c){ return !c ? '' : fmtMoney(c); }   // rules live in fmtMoney (00-core.js)
+// Cost html of a total that may hold tokens without a price (`unp`, server): the missing amount is named; all unpriced = «—», never $0 or blank.
+function costUnp(x){
+  const c = money(x.cost), n = +x.unp || 0;
+  if(!n) return c;
+  const s = esc(TV({msg: '+{n} tokens without a price', vars: {n: fmtTok(n)}}));
+  return c ? c+' · '+s : '<span title="'+s+'">—</span>';
+}
 // ★State labels — telling "is it done" at a glance is this panel's purpose (2026-08-18).
 //   run  = model/tool running (ball with the model)   wait = **response done · awaiting input** (ball with the human)
 //   done = no process (finished session)            unknown = process unreadable (no assertion)

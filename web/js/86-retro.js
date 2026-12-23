@@ -316,7 +316,7 @@ function rtWeeks(r){
     + esc(T('Sessions'))+'</th><th class=brv>'+esc(T('Commits'))+'</th><th class=brv>'+esc(T('Failures'))+'</th><th>'+esc(T('Top projects'))+'</th></tr></thead><tbody>'
     + w.map(x => '<tr><td class=brn>'+esc(x.from.slice(5).replace('-','/'))+'~'+esc(x.to.slice(5).replace('-','/'))
         + (x.days < 7 ? ' <s>'+U(x.days,'d')+'</s>' : '')+'</td>'
-      + '<td class=brv>'+fmtTok(x.tok)+'</td><td class=brv>'+(x.cost ? money(x.cost) : '—')+'</td>'
+      + '<td class=brv>'+fmtTok(x.tok)+'</td><td class=brv>'+(costUnp(x) || '—')+'</td>'
       + '<td class=brv>'+x.sessions+'</td><td class=brv>'+x.commits+'</td><td class=brv>'+rtN(x.fails)+'</td>'
       + '<td class=brd title="'+esc((x.top||[]).map(p => p.project+' '+fmtTok(p.tok)).join(' · '))+'">'+(x.top||[]).map(p => esc(p.project)+' <s>'+fmtTok(p.tok)+'</s>').join(' · ')+'</td></tr>').join('')
     + '</tbody></table>';
