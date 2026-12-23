@@ -283,7 +283,8 @@ class R3(_Repo):
 
     def test_R3_core_worktree_elsewhere_refused(self):
         o = self._other()
-        for val in (o, "../../other", self.tmp, self.repo + " "):
+        # ⚠Windows drops a trailing space of a folder name, so there «r » is the repo itself and is allowed.
+        for val in (o, "../../other", self.tmp) + ((self.repo + " ",) if os.name == "posix" else ()):
             with self.subTest(val=val):
                 sh(self.repo, "config", "--file", os.path.join(self.repo, ".git", "config"), "core.worktree", val)
                 self._escape()

@@ -19,6 +19,12 @@ def rmtree_force(path):
         shutil.rmtree(path, onerror=_retry_writable)
 
 
+def remove_force(path):
+    """os.remove for a git object: git writes it read-only, which Windows refuses to delete."""
+    os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+    os.remove(path)
+
+
 # ⚠Windows has no POSIX permission bits (stat reports 0o666/0o777) and readlink adds a \\?\ prefix.
 POSIX = os.name == "posix"
 

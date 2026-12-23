@@ -9,6 +9,7 @@ import threading
 import unittest
 import unittest.mock
 
+from tests._fs import remove_force
 from tests._load import chouette
 
 gi = chouette("gitinfo")
@@ -269,7 +270,8 @@ class RepoPrograms(unittest.TestCase):
         """Each viewer read answers (rc 0) without starting the program; plain git starts it for at least one."""
         for c in cmds:
             self.age()
-            self.assertEqual(gi._git_run(repo, list(c), 20).returncode, 0, c)
+            r = gi._git_run(repo, list(c), 20)
+            self.assertEqual(r.returncode, 0, (c, r.stderr))
             self.assertFalse(self.ran(), c)
             self.age()
             gi._git_run_capped(repo, list(c), 20, 10000)
@@ -295,7 +297,8 @@ class RepoPrograms(unittest.TestCase):
         for i, (head, name) in enumerate((("[filter.Old]", "old"), ('[FILTER "a=b.c"]', "a=b.c"), ('[filter "q\\"x"]', 'q"x'),
                                           ('[filter.X "y"]', "x.y"), ('[core] [filter "z"]', "z"), ('[filter "\u00e9"]', "\u00e9"))):
             r = self.mk(os.path.join(self.d, "odd%d" % i))
-            self.write(r, ".git/config", '\n%s\n\tclean = "%s; cat"\n' % (head, self.touch), "a")
+            # ⚠A raw Windows path in a config value (`C:\Users`) is a «bad config line» for git: escape the backslashes.
+            self.write(r, ".git/config", '\n%s\n\tclean = "%s; cat"\n' % (head, self.touch.replace("\\", "\\\\")), "a")
             self.assign(r, name)
             self.safe(r, *self.READS[:2])
 
@@ -388,7 +391,7 @@ class RepoPrograms(unittest.TestCase):
                                      "remote.origin.promisor": "true"}).items():
                 self.git(r, "config", k, v)
             self.write(r, "f.txt", "b\n")
-            os.remove(os.path.join(r, ".git", "objects", blob[:2], blob[2:]))
+            remove_force(os.path.join(r, ".git", "objects", blob[:2], blob[2:]))
             self.assertIn(" M f.txt", gi._git_run(r, ["status", "--porcelain"], 20).stdout)
             self.assertNotEqual(gi._git_run(r, ["diff"], 20).returncode, 0)
             self.assertFalse(self.ran(), cfg)

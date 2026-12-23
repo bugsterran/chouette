@@ -12,6 +12,7 @@ import threading
 import unittest
 from unittest import mock
 
+from tests._fs import remove_force, rmtree_force
 from tests._load import chouette
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -422,7 +423,7 @@ class RepoPrograms(unittest.TestCase):
         self.git(sub, "checkout", "-q", "f.txt")
         self.git(sub, "config", "include.path", "x.cfg")
         self.assertIsNone(ev.git_status(self.repo))
-        shutil.rmtree(sub)
+        rmtree_force(sub)
         os.mkdir(sub)                                     # not checked out
         self.assertEqual(ev.git_status(self.repo), "")
 
@@ -484,7 +485,7 @@ class RepoPrograms(unittest.TestCase):
         self.git(self.repo, "mv", "f.txt", "g.txt")
         self.write(self.repo, "g.txt", "a\nb\n")
         self.git(self.repo, "add", "g.txt")
-        os.remove(os.path.join(self.repo, ".git", "objects", blob[:2], blob[2:]))
+        remove_force(os.path.join(self.repo, ".git", "objects", blob[:2], blob[2:]))
 
     def test_partial_clone_ssh_command_not_run(self):
         self._partial(**{"remote.origin.url": "ssh://host.invalid/r", "core.sshCommand": "touch '%s'; false" % self.marker})

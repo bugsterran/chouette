@@ -10,6 +10,7 @@ import threading
 import unittest
 from unittest import mock
 
+from tests._fs import remove_force
 from tests._load import chouette, js_all
 from tests._node import node_e
 
@@ -56,8 +57,7 @@ class PartialClone(unittest.TestCase):
     def rm(self, spec):
         sha = self.git("rev-parse", spec)
         p = os.path.join(self.repo, ".git", "objects", sha[:2], sha[2:])
-        os.chmod(p, 0o600)                   # git writes objects read-only; Windows refuses to delete those
-        os.remove(p)
+        remove_force(p)
 
     def said(self, d):
         self.assertIs(d["ok"], False, d)
