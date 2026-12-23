@@ -69,6 +69,8 @@ def _rubric_ids(proj, s):
         if not p.startswith(base + os.sep):
             return None
         # Bounded byte read instead of getsize-then-open: the file can grow between the two calls.
+        if not os.path.isfile(p):                 # a FIFO would block the open
+            return None
         with open(p, "rb") as f:
             raw = f.read(RUBRIC_MAX + 1)
         if len(raw) > RUBRIC_MAX:

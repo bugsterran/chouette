@@ -12,6 +12,7 @@ import os
 import re
 import threading
 
+from chouette.config import read_text
 from chouette.ident import _proj_name, _real_home
 from chouette.plat_gemini import _item, _load_json, hook_items, rule_dirs
 from chouette.transcript import iso_epoch
@@ -344,8 +345,7 @@ def toml_mcp(p):
     ⚠Inline-table form (`mcp_servers = { … }`) is not seen."""
     out, cur = {}, None
     try:
-        with open(p, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.read(1 << 20).splitlines()
+        lines = read_text(p, 1 << 20, errors="replace", encoding="utf-8").splitlines()
     except OSError:
         return []
     for ln in lines:

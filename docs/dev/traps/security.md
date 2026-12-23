@@ -4,6 +4,18 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Security and privacy
 
+- **A repo config file linked to a device or FIFO hung «Tools» and «Context sources»** (`chouette/config.py` `read_bytes` · `read_text`; used by `ctxsrc`, `toolinv`, `toolinv_ext`, `plat_gemini`, `plat_codex`, `mcp_conn`).
+  - Cause: `.claude/agents/x.md` or `.mcp.json` was opened and read to the end; a link to `/dev/zero` never ends (its stat size is 0) and a FIFO blocks `open()`.
+  - ⇒ stat before the open, `O_NONBLOCK` + fstat after it, whole reads up to `CFG_READ_MAX` 16 MB (★2026-12-23: largest here 408 KB). Refused = `OSError`, so the row stays with an empty `sha`. Links to regular files still work.
+  - Pipeline files, structure sources and `.gitattributes` go through it too; `hooks/ev_hook.py` has its own copy (`_read`), since the plugin ships `hooks/` only. Tests: `tests/test_git_partial_clone.py` `Fifo`, `test_fifo_files_do_not_block`.
+  - ⚠Never `open()` a config path directly, and never trust `getsize` alone. Tests: `test_special_file_refused_before_open`, `test_special_config_files_are_never_opened`, `test_special_or_big_config_is_not_read`, `test_fifo_config_does_not_block`, `test_special_and_over_cap_files_keep_their_row`.
+  - The pipeline hooks run on every tool call and read `.claude/pipelines/*.json` through `plf_base.read_pl` (own copy in `pipelines_brief.py`), same rule, 1 MB. Test `tests/test_hook_pipeline_read.py`.
+
+- **The evidence hook ran programs set by the repo's own git config** (`hooks/ev_hook.py` `git_status` · `filter_names`).
+  - Cause: `git status` hashes a file whose stat changed, through the repo's `filter.<x>.clean`. ★2026-12-23, git 2.43 also ran one from a submodule, a root laid out like a bare repo, and `core.sshCommand` in a partial clone.
+  - ⇒ Filters named in the repo-local config are emptied with `-c`: no output = clean. Only ` M` rows, or a file that is touched (`diff-files`) or as new as the index (git then compares contents), = null (unknown): without its filter an unchanged file can look edited, and an edit can look clean. An include or an unreadable config = null. Each checked-out submodule is asked the same way.
+  - ⚠`--attr-source` is not enough: `.git/info/attributes` still assigns a filter past it. ⚠Not `GIT_CEILING_DIRECTORIES` either (a list split at `:`): git's own `--absolute-git-dir` must be the one that was scanned. Lazy fetch: see `git_env` below. Tests: `tests/test_ev_hook.py` `RepoPrograms`.
+
 - **A failed `git status` was recorded as a clean work folder** (`scripts/arch_checks.py` `run` · `_record`, `chouette/arch_checks.py` `build` · `_load_one`).
   - Cause: `_git` returns None on an error or a 30 s timeout, and `bool((before or "").strip())` made that `dirty: false` in the checks file and the evidence row.
   - ⇒ `dirty` is true / false / null on every step: checks file, page payload, evidence argument (empty = null) and the report («uncommitted changes not checked»).

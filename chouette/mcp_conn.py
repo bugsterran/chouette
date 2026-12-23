@@ -54,10 +54,7 @@ def _cap_put(d, k, v):
 
 def _read_json(p):
     try:
-        if os.path.getsize(p) > MC_JSON_MAX:
-            return {}
-        with open(p, "r", encoding="utf-8", errors="replace") as f:
-            d = json.load(f)
+        d = json.loads(ctxsrc.read_text(p, errors="replace", encoding="utf-8", cap=MC_JSON_MAX))
     except (OSError, ValueError):
         return {}
     return d if isinstance(d, dict) else {}
@@ -335,8 +332,7 @@ def _gm_json(p):
     if not os.path.exists(p):
         return {}
     try:
-        with open(p, "rb") as f:
-            d = json.loads(f.read(MC_JSON_MAX).decode("utf-8-sig", "replace"))   # same cap and BOM rule as plat_gemini._load_json
+        d = json.loads(ctxsrc.read_text(p, errors="replace", cap=MC_JSON_MAX))   # same cap and BOM rule as plat_gemini._load_json
     except (OSError, ValueError):
         return None
     return d if isinstance(d, dict) else None

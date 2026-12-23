@@ -17,8 +17,7 @@ def _strict(proj):
     """True only for <proj>/.claude/pipelines/_policy.json == {"enforce": "writes"}; anything else (missing,
     unreadable, unknown value) = False, i.e. the deny-once behaviour."""
     try:
-        with open(os.path.join(proj, ".claude", "pipelines", "_policy.json"), encoding="utf-8") as f:
-            d = json.load(f)
+        d = plf_base.read_pl(proj, "_policy")
         return isinstance(d, dict) and d.get("enforce") == "writes"
     except Exception:
         return False
@@ -29,8 +28,7 @@ def _strict_why(proj, names):
     rows = []
     for n in names:
         try:
-            with open(os.path.join(proj, ".claude", "pipelines", n + ".json"), encoding="utf-8") as f:
-                u = json.load(f).get("use")
+            u = plf_base.read_pl(proj, n).get("use")
         except Exception:
             u = None
         u = " ".join(u.split())[:80] if isinstance(u, str) else ""
@@ -46,8 +44,7 @@ def _readonly(proj, name):
     try:
         if not (isinstance(name, str) and plf_base._PLNAME.fullmatch(name) and isinstance(proj, str)):
             return False
-        with open(os.path.join(proj, ".claude", "pipelines", name + ".json"), encoding="utf-8") as f:
-            d = json.load(f)
+        d = plf_base.read_pl(proj, name)
         return isinstance(d, dict) and d.get("readonly") is True
     except Exception:
         return False

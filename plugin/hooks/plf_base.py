@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import time
@@ -29,6 +30,7 @@ JUDGE_ID = re.compile(r"[a-z0-9-]{1,32}")   # rubric item id; ⚠same pattern as
 JD_WHY = ("missing", "malformed", "running", "rubric")   # ledger `jd` codes in place of a y/n string; = chouette/pl_judge.py
 # Renamed recommended stage titles (old -> new): old tags and legacy files map to the new title. ⚠Same map in chouette/pipeline_schema.py RENAMED.
 RENAMED = {"최종 검증": "재검증"}
+PL_READ_MAX = 1 << 20   # bytes of one pipeline file; same cap in pipelines_brief.py
 CLAUDE_DIR = None    # None = $CLAUDE_CONFIG_DIR or HOME_DIR/.claude (user agents); patched in tests
 BUILTIN = ("general-purpose", "Explore", "Plan")
 NO_AGENT = ("", "main", "claude")   # a stage the main agent runs itself: no subagent_type check
@@ -45,6 +47,23 @@ SHELL = ("run_shell_command", "shell", "exec_command", "local_shell", "Bash",
          "PowerShell", "Shell", "bash")   # Bash/PowerShell only off cc; PowerShell = Claude Code's Windows shell tool; Shell = Cursor
 # ⚠Same as pl_mark.py MARK; anchored at the command start so `grep "[pl:"` never counts.
 MARK = re.compile(r"""^\s*(?:echo\s+|#\s*|:\s+)?["']?\[pl(-end)?:(?:(-)|([a-z0-9-]{1,40})/([^\]\n|]{1,40})(\|fail)?)\]""")
+
+
+def read_pl(proj, name):
+    """Parsed <proj>/.claude/pipelines/<name>.json; OSError or ValueError when it cannot be read.
+    ⚠A repo file: a FIFO blocks a plain open() and a link to /dev/zero never ends, and this runs on every tool call."""
+    p = os.path.join(proj, ".claude", "pipelines", name + ".json")
+    if not stat.S_ISREG(os.stat(p).st_mode):
+        raise OSError("not a regular file")
+    with open(os.open(p, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):   # swapped since the stat
+            raise OSError("not a regular file")
+        b = f.read(PL_READ_MAX + 1)
+    if len(b) > PL_READ_MAX:
+        raise OSError("file too large")
+    return json.loads(b.decode("utf-8"))
+
+
 # --- later-line marker: identical block in pl_mark.py · plf_base.py (tests compare) ---
 # A later segment (after a top-level `;` `&&` `||` or newline) counts only as `echo`/`printf` of a marker: a bare, `#`
 # or piped marker may be doc text or a grep argument; heredoc bodies are skipped.

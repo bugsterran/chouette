@@ -1,6 +1,9 @@
 """Paths, install config, port and platform flags. DATA_DIR is runtime state; CODE_DIR is the repo root (parent of chouette/)."""
 import contextlib
+import errno
+import io
 import os
+import stat
 import sys
 import threading
 
@@ -19,6 +22,50 @@ def claude_json():
     """User-level config: $CLAUDE_CONFIG_DIR/.claude.json when that is set, else ~/.claude.json (Claude Code's rule)."""
     d = os.environ.get("CLAUDE_CONFIG_DIR")
     return os.path.join(os.path.expanduser(d), ".claude.json") if d else os.path.expanduser("~/.claude.json")
+
+
+# ── Bounded reads of config files (repo- or CLI-owned) ──
+CFG_READ_MAX = 16 * 1024 * 1024  # whole-file cap of one config file (★2026-12-23: largest here is ~/.claude.json, 408 KB)
+_RD_FLAGS = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+
+
+def _need_regular(st, p):
+    if not stat.S_ISREG(st.st_mode):
+        raise OSError(errno.EINVAL, "not a regular file", p)
+
+
+def read_bytes(p, cap=CFG_READ_MAX, head=0):
+    """Bytes of a regular file (symlinks followed): all of it, or the first `head`. OSError for a FIFO, device or folder, or over `cap`.
+    ⚠Config paths can be repo-controlled: a link to /dev/zero never ends and a FIFO blocks open(). The stat refuses them
+    before any open; O_NONBLOCK + fstat cover a swap in between."""
+    _need_regular(os.stat(p), p)
+    fd = os.open(p, _RD_FLAGS)
+    try:
+        st = os.fstat(fd)
+        _need_regular(st, p)
+        if not head and st.st_size > cap:
+            raise OSError(errno.EFBIG, "file too large", p)
+        lim = head or cap + 1
+        b = os.read(fd, min(lim, st.st_size + 1))   # ⚠read(k) reserves k bytes up front: ask for the size, not the cap
+        while len(b) != st.st_size and len(b) < lim:   # short read, grew since the stat, or a pseudo file of size 0
+            c = os.read(fd, min(lim - len(b), 65536))
+            if not c:
+                break
+            b += c
+    finally:
+        os.close(fd)
+    if not head and len(b) > cap:
+        raise OSError(errno.EFBIG, "file too large", p)
+    return b
+
+
+def read_text(p, n=-1, errors="strict", encoding="utf-8-sig", cap=CFG_READ_MAX):
+    """Text of a config file (first `n` chars, or all of it up to `cap` bytes); a leading UTF-8 BOM is dropped (editors on Windows write one).
+    OSError as in read_bytes. UTF-8 needs at most 4 bytes a char, so 4n + BOM always holds `n` chars."""
+    b = read_bytes(p, cap, 4 * n + 3 if n >= 0 else 0)
+    return io.TextIOWrapper(io.BytesIO(b), encoding=encoding, errors=errors).read(n)
+
+
 # First run on a new PC: nothing else creates DATA_DIR (bus writes use mkdir=False). ⚠Never fatal.
 try:
     os.makedirs(DATA_DIR, exist_ok=True)

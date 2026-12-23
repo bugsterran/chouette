@@ -11,6 +11,7 @@ import json
 import os
 import threading
 
+from chouette.config import read_text
 from chouette.ident import _proj_name, _real_home
 from chouette.transcript import iso_epoch
 
@@ -365,8 +366,7 @@ RULE_FILE = "GEMINI.md"
 
 def _load_json(p):
     try:
-        with open(p, "rb") as f:
-            d = json.loads(f.read(1 << 20).decode("utf-8-sig", "replace"))   # ⚠strip a BOM (Windows editors)
+        d = json.loads(read_text(p, errors="replace", cap=1 << 20))   # ⚠strips a BOM (Windows editors)
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}

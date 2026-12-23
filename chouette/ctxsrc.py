@@ -3,11 +3,13 @@
 ⚠Metadata only (AGENTS.md rule 1): paths, byte sizes, token estimates, counts and config key names.
   File text, memory text, MCP commands/env and hook commands are never read into the payload.
 """
+import errno
 import json
 import os
 import time
 from chouette.memo import BoundedMemo
-from chouette.config import claude_home, claude_json
+from chouette.config import CFG_READ_MAX, claude_home, claude_json, read_bytes, read_text  # noqa: F401 (re-exported)
+from chouette.warn import warn_once
 from chouette.transcript import CLAUDE_PROJECTS
 from chouette.ident import _slug
 from chouette.gitinfo import _git_root
@@ -100,18 +102,18 @@ def _memory(cwd, root):
     return {"dir": "", "index": "", "bytes": 0, "tokens": 0, "files": 0}
 
 
-def read_text(p, n=-1, errors="strict"):
-    """Text of a config file (first `n` chars); a leading UTF-8 BOM is dropped (editors on Windows write one)."""
-    with open(p, encoding="utf-8-sig", errors=errors) as f:
-        return f.read(n)
-
-
 def _json_file(p):
-    """Top-level object of a JSON config file; anything else (missing, broken, non-object) = {}."""
+    """Top-level object of a JSON config file; anything else (missing, broken, non-object, special or over-cap file) = {}."""
     try:
         v = json.loads(read_text(p))
         return v if isinstance(v, dict) else {}
-    except (OSError, ValueError):
+    except OSError as e:
+        if e.errno == errno.EFBIG:   # ⚠{} reads as «nothing configured» on the page, so the log must say why
+            name = os.path.basename(p)
+            warn_once("cfg-big:" + name, "Config file {name} is too large to read ({mb} MB)",
+                      vars={"name": name, "mb": "%.1f" % (_size(p) / 1048576)})
+        return {}
+    except ValueError:
         return {}
 
 

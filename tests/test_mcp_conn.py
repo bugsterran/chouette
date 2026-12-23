@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from tests._load import load, chouette
 
@@ -231,6 +232,20 @@ class McpConnTest(unittest.TestCase):
         self.assertEqual((b["counts"], b["servers"][0]["n"], b["servers"][0]["state"]), (False, None, "unknown"))
         self.rows.append({"sid": "../etc", "plat": "cx", "cwd": self.cwd})
         self.assertEqual(MC.conn("../etc")["servers"], [])                    # sid checked before any glob
+
+    @unittest.skipIf(os.name == "nt", "device links need a POSIX OS")
+    def test_special_or_big_config_is_not_read(self):
+        # getsize is 0 for a device, so a linked endless one passed the size check and was read without end.
+        dev, big = os.path.join(self.tmp, "dev.json"), os.path.join(self.tmp, "big.json")
+        os.symlink(os.devnull, dev)
+        _w(big, {"mcpServers": {"x": {}}, "pad": "p" * MC.MC_JSON_MAX})
+
+        def no_open(*a, **k):
+            raise AssertionError("opened")
+        with mock.patch("builtins.open", no_open), mock.patch.object(chouette("config").os, "open", no_open):
+            self.assertEqual((MC._read_json(dev), MC._gm_json(dev)), ({}, None))
+        self.assertEqual((MC._read_json(big), MC._gm_json(big)), ({}, None))
+        self.assertEqual((MC._read_json(dev + "x"), MC._gm_json(dev + "x")), ({}, {}))
 
     def test_R3_pi_names_trusted_project_only_unknown_null(self):
         _w(os.path.join(self.tmp, "pi", "mcp.json"), {"mcpServers": {"docs": {"command": "x", "env": {"K": SECRET}}, "off": {"url": "u", "disabled": True}}})

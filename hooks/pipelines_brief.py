@@ -15,6 +15,7 @@ import json
 import os
 import hashlib
 import re
+import stat
 import sys
 import time
 
@@ -257,11 +258,28 @@ def _short(d):
     return "~/" + d[len(h):] if d.startswith(h) else d
 
 
+PL_READ_MAX = 1 << 20   # bytes of one pipeline file
+
+
+def _read_pl(proj, name):
+    """Same as plf_base.read_pl (this hook imports no sibling). Parsed <proj>/.claude/pipelines/<name>.json; OSError or ValueError when it cannot be read.
+    ⚠A repo file: a FIFO blocks a plain open() and a link to /dev/zero never ends, and this runs on every tool call."""
+    p = os.path.join(proj, ".claude", "pipelines", name + ".json")
+    if not stat.S_ISREG(os.stat(p).st_mode):
+        raise OSError("not a regular file")
+    with open(os.open(p, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)), "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):   # swapped since the stat
+            raise OSError("not a regular file")
+        b = f.read(PL_READ_MAX + 1)
+    if len(b) > PL_READ_MAX:
+        raise OSError("file too large")
+    return json.loads(b.decode("utf-8"))
+
+
 def _strict(d):
     """True when project `d` opts into strict mode (`_policy.json` enforce=writes); ⚠any problem = off."""
     try:
-        with open(os.path.join(d, ".claude", "pipelines", "_policy.json"), encoding="utf-8") as f:
-            P = json.load(f)
+        P = _read_pl(d, "_policy")
         return isinstance(P, dict) and P.get("enforce") == "writes"
     except Exception:
         return False
@@ -283,8 +301,7 @@ def brief(cwd, extra=(), plat="cc"):
             if not _NAME.fullmatch(name):
                 continue
             try:
-                with open(p, encoding="utf-8") as f:
-                    P = json.load(f)
+                P = _read_pl(d, name)
                 shown = name if d == cwd else "%s (%s)" % (name, _short(d))
                 # builtin = Chouette plumbing started by its own button; ⚠honoured only in the Chouette repo
                 ln = _line(P, shown, have) if isinstance(P, dict) and not (P.get("builtin") is True and _is_code(d)) else None
@@ -348,8 +365,7 @@ def _content_key(dirs):
             if not _NAME.fullmatch(name):
                 continue
             try:
-                with open(p, encoding="utf-8") as f:
-                    P = json.load(f)
+                P = _read_pl(root, name)
                 S = [s["title"] for s in P.get("stages") or [] if isinstance(s, dict) and isinstance(s.get("title"), str)]
             except Exception:
                 S = []

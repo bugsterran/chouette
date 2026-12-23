@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from tests._load import load, chouette
 
@@ -121,6 +122,29 @@ class ToolInvExtTest(unittest.TestCase):
             self.assertEqual((r["ro"], r["uses"], r["last"]), (True, None, 0), r)
             self.assertNotIn("unused", r["flags"])
             self.assertNotIn("shadow", r["flags"])
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFO on this OS")
+    def test_special_config_files_are_never_opened(self):
+        # A FIFO blocked open() in the JSON and TOML readers, so GET /api/tools never answered.
+        cfg, fifos = chouette("config"), []
+        for d, n in ((self.pi, "mcp.json"), (self.cx, "hooks.json"), (self.cx, "config.toml"), (self.gm, "settings.json")):
+            p = os.path.join(d, n)
+            if os.path.exists(p):
+                os.remove(p)
+            os.makedirs(d, exist_ok=True)
+            os.mkfifo(p)
+            fifos.append(p)
+
+        def guard(real):          # fails instead of hanging the run
+            def f(p, *a, **k):
+                self.assertNotIn(p, fifos)
+                return real(p, *a, **k)
+            return f
+        with mock.patch("builtins.open", guard(open)), mock.patch.object(cfg.os, "open", guard(os.open)):
+            self.assertEqual([pgm._load_json(p) for p in fifos], [{}] * 4)
+            self.assertEqual((pcx.toml_mcp(fifos[2]), te._toml_mcp_entries(fifos[2])), ([], {}))
+            rows = te.ext_rows()
+        self.assertTrue(rows)     # the skills and commands of the same homes are still listed
 
     def test_K9_claude_code_hooks_have_no_use_count(self):
         with open(os.path.join(self.home, "settings.json"), "w", encoding="utf-8") as f:

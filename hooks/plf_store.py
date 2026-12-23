@@ -211,8 +211,7 @@ def _ren_stage(s):
 def _stages(cwd, name):
     """Stage dicts of <cwd>/.claude/pipelines/<name>.json, or None (missing/bad)."""
     try:
-        with open(os.path.join(cwd, ".claude", "pipelines", name + ".json"), encoding="utf-8") as f:
-            d = json.load(f)
+        d = plf_base.read_pl(cwd, name)
         st = [_ren_stage(s) for s in d["stages"] if isinstance(s, dict) and isinstance(s.get("title"), str)]
         after = [a for a in (d.get("after") or []) if isinstance(a, str)]
         de = (d.get("defaults") or {}).get("effort") if isinstance(d.get("defaults"), dict) else None

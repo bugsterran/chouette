@@ -7,6 +7,7 @@ DATA_DIR/pipeline-bak. GET sends stage `task` as `instr` (user-written config, e
 pipeline `rules`; neither is conversation (rule 1). Chouette never runs a pipeline (rule 7).
 """
 import difflib
+import errno
 import glob
 import hashlib
 import json
@@ -17,7 +18,7 @@ import threading
 import time
 
 from chouette import ctxsrc
-from chouette.config import ASSET_DIR, CODE_DIR, DATA_DIR
+from chouette.config import ASSET_DIR, CODE_DIR, DATA_DIR, read_bytes
 from chouette.bus import _atomic_write
 from chouette.pipeline_projects import _proj_ok, _remembered, allowed_projects, apply_get, project_list
 from chouette.pipeline_schema import _AGENT, _COLOR, _NAME, GATE_MODES, MODELS, dump, validate
@@ -66,12 +67,10 @@ def _read_pipe(proj, name):
     if os.path.realpath(d) != os.path.join(os.path.realpath(proj), ".claude", "pipelines"):
         return None, None, "path leaves the project"
     try:
-        if os.path.getsize(p) > PIPE_FILE_MAX:
-            return None, None, "file too large"
-        with open(p, "rb") as f:
-            raw = f.read().decode("utf-8")
+        raw = read_bytes(p, PIPE_FILE_MAX).decode("utf-8")
     except (OSError, UnicodeDecodeError) as e:
-        return None, None, "unreadable (%s)" % type(e).__name__
+        big = getattr(e, "errno", 0) == errno.EFBIG
+        return None, None, "file too large" if big else "unreadable (%s)" % type(e).__name__
     try:
         return raw, json.loads(raw, parse_constant=_no_const), None
     except ValueError as e:

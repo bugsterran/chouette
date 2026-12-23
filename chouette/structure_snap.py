@@ -9,7 +9,7 @@ from subprocess import SubprocessError     # bound at import: tests swap the `su
 import tarfile
 import threading
 from datetime import datetime
-from chouette.config import CODE_DIR, DATA_DIR
+from chouette.config import CODE_DIR, DATA_DIR, read_bytes
 from chouette.warn import warn_once
 from chouette.gitinfo import _git_slot, git_argv, git_env
 from chouette.structure_scan import (STRUCT_EXTS, STRUCT_RULES_VER, STRUCT_SKIP, STRUCT_MAX_FILES,
@@ -147,8 +147,10 @@ def _struct_git_tree(root, sha, tests=False):
                 try:
                     for path, _b in want:
                         hdr = pr.stdout.readline().decode("utf-8", "replace").split()
+                        if hdr[1:] == ["missing"]:
+                            raise OSError("object not in this clone")   # ⚠partial clone: half a tree would be cached for good
                         if len(hdr) < 3 or not hdr[2].isdigit():
-                            break          # `<sha> missing` — stop here (sync is broken)
+                            break          # stop here (sync is broken)
                         data = pr.stdout.read(int(hdr[2]))
                         pr.stdout.read(1)  # newline after the body
                         if len(data) <= STRUCT_MAX_BYTES:
@@ -341,10 +343,9 @@ def _struct_now(root, tests=False):
             if not _struct_wanted(os.path.relpath(p, root)):   # ⚠vendor exclusion must be the same for past and present
                 continue
             try:
-                if os.path.islink(p) or os.path.getsize(p) > STRUCT_MAX_BYTES:
+                if os.path.islink(p):
                     continue
-                with open(p, "rb") as f:
-                    items.append((os.path.relpath(p, root), f.read()))
+                items.append((os.path.relpath(p, root), read_bytes(p, STRUCT_MAX_BYTES)))
             except OSError:
                 continue
             if len(items) > STRUCT_MAX_FILES * 2:

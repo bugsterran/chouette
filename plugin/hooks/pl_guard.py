@@ -19,6 +19,8 @@ import os
 import re
 import sys
 
+import plf_base
+
 # Gate command -> evidence mode; first match wins. ⚠Same table as chouette/pipeline_schema.py GATE_MODES and the runner's
 # validate block (.claude/workflows/pipeline.js); tests/test_pl_guard.py pins all three equal.
 GATE_MODES = (
@@ -44,8 +46,7 @@ def gate_mode(gate):
 def guards_of(proj, name):
     """({"req": [titles], "max": int|None}, stages) from <proj>/.claude/pipelines/<name>.json, or None (none/malformed)."""
     try:
-        with open(os.path.join(proj, ".claude", "pipelines", name + ".json"), encoding="utf-8") as f:
-            d = json.load(f)
+        d = plf_base.read_pl(proj, name)
     except (OSError, ValueError):
         return None
     g = d.get("guards") if isinstance(d, dict) else None

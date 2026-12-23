@@ -5,11 +5,13 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from tests._load import load, chouette
 
 load()
 cx = chouette("ctxsrc")
+cfg = chouette("config")      # owns read_bytes/read_text
 SECRET = "SECRET-BODY-TEXT-do-not-leak"
 
 
@@ -126,6 +128,61 @@ class CtxSrcTest(unittest.TestCase):
         self.assertIs(cx.session_context(self.cwd, "")[1], a)
         cx._ctx_cache.clear()
         self.assertEqual(cx.session_context(self.cwd, "")[1]["counts"]["instr"], 6)
+
+    @unittest.skipIf(os.name == "nt", "device links need a POSIX OS")
+    def test_special_file_refused_before_open(self):
+        # A repo can link its config to an endless device: refused by the stat, so nothing here may be opened.
+        def no_open(*a, **k):
+            raise AssertionError("opened")
+        for name, link in (("null", os.devnull), ("dir", self.repo)):
+            p = os.path.join(self.tmp, "ln-" + name)
+            os.symlink(link, p)
+            with mock.patch.object(cfg, "open", no_open, create=True), mock.patch.object(cfg.os, "open", no_open):
+                self.assertRaises(OSError, cx.read_text, p)
+                self.assertRaises(OSError, cx.read_text, p, 4096)
+                self.assertEqual(cx._json_file(p), {})
+        real = os.stat(self.cwd)
+        p = os.path.join(self.repo, ".mcp.json")
+        with mock.patch.object(cfg.os, "fstat", lambda fd: real):   # swapped for a special file after the stat
+            self.assertRaises(OSError, cx.read_text, p)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFO on this OS")
+    def test_fifo_config_does_not_block(self):
+        fifo = os.path.join(self.repo, ".mcp.json")
+        os.remove(fifo)
+        os.mkfifo(fifo)
+
+        def guard(real):                  # fails instead of hanging the run when the stat check is gone
+            def f(p, *a, **k):
+                self.assertNotEqual(p, fifo)
+                return real(p, *a, **k)
+            return f
+        with mock.patch.object(cfg, "open", guard(open), create=True), mock.patch.object(cfg.os, "open", guard(os.open)):
+            code, d = cx.session_context(self.cwd, "")
+        self.assertEqual((code, sorted(m["name"] for m in d["mcp"])), (200, ["ctx7", "pw", "shared"]))
+
+    def test_read_cap(self):
+        p = os.path.join(self.tmp, "big.json")
+        self._w(p, json.dumps({"k": "v" * 90}))
+        n = os.path.getsize(p)
+        self.assertEqual(len(cx.read_bytes(p, n)), n)
+        self.assertRaises(OSError, cx.read_bytes, p, n - 1)
+        with mock.patch.object(cfg.os, "fstat", lambda fd, real=os.fstat: os.stat_result(real(fd)[:6] + (0,) + real(fd)[7:])):
+            self.assertEqual(len(cx.read_bytes(p, n)), n)          # size reported as 0: still read whole, still capped
+            self.assertRaises(OSError, cx.read_bytes, p, n - 1)
+        self.assertEqual(cx.read_text(p, 4), '{"k"')               # a head read is bounded by itself
+        with open(p, "wb") as f:                                   # BOM + 4-byte chars: the head read must hold n whole chars
+            f.write(b"\xef\xbb\xbf" + "\U0001F600".encode() * 9 + b"\r\n")
+        self.assertEqual((cx.read_text(p, 8), cx.read_text(p)), ("\U0001F600" * 8, "\U0001F600" * 9 + "\n"))
+        with open(p, "wb") as f:                                   # sparse: over the default cap without using disk
+            f.truncate(cx.CFG_READ_MAX + 1)
+        with mock.patch.object(cx, "warn_once") as w:              # an empty result must be explained in the log
+            self.assertEqual(cx._json_file(p), {})
+            self.assertEqual(cx._json_file(os.path.join(self.tmp, "none.json")), {})
+        self.assertEqual([(c[0][0], c[1]["vars"]) for c in w.call_args_list], [("cfg-big:big.json", {"name": "big.json", "mb": "16.0"})])
+        ln = os.path.join(self.tmp, "ln.json")
+        os.symlink(os.path.join(self.repo, ".mcp.json"), ln)       # a link to a regular file keeps working
+        self.assertEqual(sorted(cx._json_file(ln)["mcpServers"]), ["gh", "shared"])
 
     def test_route_registered(self):
         cs = load()

@@ -7,7 +7,7 @@ import sys
 import tarfile
 import time
 from chouette import boot_queue, config
-from chouette.config import CODE_DIR
+from chouette.config import CODE_DIR, read_bytes
 from chouette.warn import warn_once
 from chouette.gitinfo import SHA_HEX_RE, _git_slot, git_argv, git_env
 from chouette.work import _allowed_cwds
@@ -465,10 +465,7 @@ def structure_pair(path=None, file=""):
         if not fp.startswith(root + os.sep):
             return ""
         try:
-            if os.path.getsize(fp) > STRUCT_MAX_BYTES:
-                return ""
-            with open(fp, "rb") as fo:
-                return fo.read().decode("utf-8", "replace")
+            return read_bytes(fp, STRUCT_MAX_BYTES).decode("utf-8", "replace")
         except OSError:
             return ""
     is_test, pairs = _struct_pair_match(rel, files, read)

@@ -181,8 +181,7 @@ def _toml_mcp_entries(p):
     ⚠Entries are for `mask_mcp` only (server-side); names follow `plat_codex.toml_mcp` (same 120-char cut).
     ⚠Inline form (`mcp_servers = { … }`) and dotted root keys are not read, like `toml_mcp`."""
     try:
-        with open(p, "r", encoding="utf-8", errors="replace") as f:
-            lines = f.read(TOML_READ_MAX).splitlines()
+        lines = ctxsrc.read_text(p, TOML_READ_MAX, errors="replace", encoding="utf-8").splitlines()
     except OSError:
         return {}
     out, cur, i = {}, None, 0

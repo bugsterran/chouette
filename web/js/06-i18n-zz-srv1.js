@@ -73,6 +73,7 @@ Object.assign(I18N.ko, {
   "git did not answer within {n} s.": "git 이 {n}초 안에 답하지 않았습니다.",
   "git failed ({err})": "git 실패({err})",
   "Commit not in this repository ({sha}).": "이 저장소에 없는 커밋입니다({sha}).",
+  "Some file contents of this change are not in this partial clone, so it cannot be shown. Run git show or git diff on it in a terminal to download them.": "이 변경의 파일 내용 일부가 이 부분 클론에 없어 보여 줄 수 없습니다. 터미널에서 git show 나 git diff 로 열면 내려받습니다.",
   "3 days": "3일",
   // history transcript error (chouette/history.py)
   "Could not find the transcript for session {sid}.": "세션 {sid} 의 트랜스크립트를 찾지 못했습니다.",
@@ -82,4 +83,5 @@ Object.assign(I18N.ko, {
   "Invalid session id": "잘못된 세션 id 입니다",
   "Invalid thread name": "잘못된 스레드 이름입니다",
   "No such thread": "그런 스레드가 없습니다",
+  "Config file {name} is too large to read ({mb} MB)": "설정 파일이 너무 커서 읽지 않았습니다: {name}({mb} MB)",
 });

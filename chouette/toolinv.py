@@ -35,9 +35,9 @@ def _read_json(p):
 
 
 def _sha(p):
+    """sha256 of a config file, "" when unreadable, not a regular file or over ctxsrc.CFG_READ_MAX."""
     try:
-        with open(p, "rb") as f:
-            return hashlib.sha256(f.read()).hexdigest()
+        return hashlib.sha256(ctxsrc.read_bytes(p)).hexdigest()
     except OSError:
         return ""
 
@@ -460,7 +460,7 @@ def hook_text(ev, g):
 
 def file_text(path, roots, max_bytes=TOOL_FILE_MAX):
     """(200, text) or (code, error body). ⚠A symlinked file may point anywhere: served only when its real path is
-    inside one of `roots`, never a transcript (.jsonl), never over `max_bytes`."""
+    inside one of `roots`, never a transcript (.jsonl), never over `max_bytes`, never a FIFO or device."""
     rp = os.path.realpath(path)
     rr = [os.path.realpath(x) for x in roots if x]
     if rp.endswith(".jsonl") or not any(rp == r or rp.startswith(r.rstrip(os.sep) + os.sep) for r in rr):
@@ -468,8 +468,7 @@ def file_text(path, roots, max_bytes=TOOL_FILE_MAX):
     if _size(path) > max_bytes:
         return 413, {"ok": False, "msg": "The file is too large."}
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return 200, f.read()
+        return 200, ctxsrc.read_text(path, errors="replace", encoding="utf-8", cap=max_bytes)
     except OSError:
         return 404, {"ok": False, "msg": "File not found."}
 

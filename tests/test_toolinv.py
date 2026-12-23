@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from tests._load import load, chouette
 
@@ -325,6 +326,27 @@ class ToolInvTest(unittest.TestCase):
         finally:
             tv._sha = real
             tv._SHA_MEMO.clear()
+
+    @unittest.skipIf(os.name == "nt", "device links need a POSIX OS")
+    def test_special_and_over_cap_files_keep_their_row(self):
+        # A repo agent linked to a device or a huge file: listed like an unreadable file, never read.
+        d = os.path.join(self.proj, ".claude", "agents")
+        self._w(os.path.join(self.tmp, "mine.md"), "---\nname: linked\n---\n")
+        os.makedirs(d)
+        os.symlink(os.devnull, os.path.join(d, "dev.md"))
+        os.symlink(os.path.join(self.tmp, "mine.md"), os.path.join(d, "ln.md"))
+        with open(os.path.join(d, "huge.md"), "wb") as f:          # sparse
+            f.truncate(cx.CFG_READ_MAX + 1)
+        opened, real = [], os.open
+        with mock.patch.object(cx.os, "open", lambda p, *a, **k: (opened.append(p), real(p, *a, **k))[1]):
+            by = self._by()
+            code = tv.tool_file(by[("agent", "project", "dev")]["id"])[0]
+            huge = tv.tool_file(by[("agent", "project", "huge")]["id"])[0]
+        self.assertEqual([by[("agent", "project", n)]["sha"] for n in ("dev", "huge")], ["", ""])
+        self.assertEqual(len(by[("agent", "project", "linked")]["sha"]), 64)
+        self.assertNotIn(os.path.join(d, "dev.md"), opened)
+        self.assertIn(os.path.join(d, "ln.md"), opened)
+        self.assertEqual((code, huge), (404, 413))
 
     def test_stable_ids_and_lookup(self):
         a = [r["id"] for r in tv.scan_items(30)]

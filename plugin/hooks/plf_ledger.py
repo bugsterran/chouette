@@ -34,8 +34,7 @@ def _builtin(proj, name):
     try:
         if not (isinstance(proj, str) and proj and os.path.realpath(proj) in _code_dirs()):
             return False
-        with open(os.path.join(proj, ".claude", "pipelines", name + ".json"), encoding="utf-8") as f:
-            return json.load(f).get("builtin") is True
+        return plf_base.read_pl(proj, name).get("builtin") is True
     except Exception:
         return False
 
