@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Overview: a session card lists a repo in «Repos» also when its files were written through a shell variable (`R=/repo; cd $R; …`).
 - Structure: in a repo with more than 1,500 files, a file name typed into the source window's filter before the list appeared now shows its matches; they were hidden inside closed folders.
 - Structure: in the JSP and HTML preview, a `<` inside a page's CSS no longer hides the rest of the page or breaks media queries such as `width < 600px`.
+- Structure: the JSP and HTML preview keeps the media condition of a stylesheet (`<link media="print">`, `@import "x.css" print`); print styles were applied to the preview.
 
 ## [0.29.0] - 2026-12-23
 

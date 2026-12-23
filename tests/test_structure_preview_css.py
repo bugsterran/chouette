@@ -191,6 +191,34 @@ class Picks(Base):
                 self.assertEqual(r["html"].count(".x1{}"), 1)
                 self.order(self.body(r), "<p>A</p>", ".x1{}")
 
+    def test_media_condition_kept(self):
+        # A print-only sheet must not style the preview, nor hide the pick of the same file.
+        self.put("x.css", ".x1{}")
+        self.post(["x.css"])
+        L = '<link rel=stylesheet href=x.css%s><p>A</p>'
+        for name, src, want, st in (
+                ("link print", L % ' media="print"', '<style media="print">.x1{}</style>', "in"),
+                ("link query", L % ' media="(width < 9px)"', '<style media="(width &lt; 9px)">.x1{}</style>', "in"),
+                ("link all", L % ' media="all"', '<style media="all">.x1{}</style>', "page"),
+                ("link empty", L % ' media=""', "<style>.x1{}</style>", "page"),
+                ("import print", '<style>@import "x.css" print;.k{}</style>', "<style>@media print{.x1{}}.k{}</style>", "in"),
+                ("import url", "<style>@import url(x.css) screen and (color);</style>",
+                 "<style>@media screen and (color){.x1{}}</style>", "in"),
+                ("import plain", '<style>@import "x.css";</style>', "<style>.x1{}</style>", "page"),
+                ("import layer", '<style>@import "x.css" layer(base);</style>', "<style>.x1{}</style>", "page"),
+                ("import gone", '<style>@import "no.css" print;.k{}</style>', "<style>.k{}</style>", "in")):
+            with self.subTest(name):
+                self.put("a.jsp", src)
+                r = self.get()
+                self.assertIn(want, self.body(r))
+                self.assertEqual(r["css"], [{"p": "x.css", "st": st}])
+        self.put("top.css", '@import "x.css" print;.top{}')          # the same rule inside a pick
+        self.put("a.jsp", "<p>A</p>")
+        r = self.post(["top.css"])[1]
+        self.assertIn("<style>@media print{.x1{}}.top{}</style>", r["html"])
+        r = self.post(["top.css", "x.css"])[1]
+        self.assertIn("<style>.x1{}</style>", r["html"])
+
     def test_r3_seen_never_changes_the_page(self):
         self.put("x.css", ".x1{}")
         src = '<!-- <link rel="stylesheet" href="x.css"> --><style>@import "x.css";</style><link rel=stylesheet href=x.css><p>'

@@ -46,7 +46,8 @@ _STYLE_CLOSE = re.compile(r"</style", re.I)
 # (group 1 = a <style> start, whose text inert() keeps).
 _DEAD = re.compile(r"<(?:(style)(?=[\s/>])|!(?=--).*?(?:-->|\Z)|[!?][^>]*(?:>|\Z)"
                    r"|script(?=[\s/>]).*?(?:</script(?=[\s/>])|\Z))", re.I | re.S)
-_IMPORT = re.compile(r"""@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?[^;]*;""", re.I)
+_IMPORT = re.compile(r"""@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?([^;]*);""", re.I)
+_MEDIA = re.compile(r"(?!.*(?:\blayer\b|\bsupports\b))[^{}\"'<]+\Z", re.I | re.S)    # an @import condition that is a plain media query
 _URL = re.compile(r"""url\(\s*(["']?)([^"')]+?)\1\s*\)""", re.I)
 _CTX_LEAD = re.compile(r"^\$\{\s*pageContext\.request\.contextPath\s*\}")
 
@@ -371,7 +372,15 @@ class _Inline:
     def sheet(self, text, rel, depth):
         """CSS with `</style` escaped, @import followed one level deep, url() images as data: URIs."""
         def imp(m):
-            return (self.css(m.group(2), rel, depth + 1) or "") if depth < 1 else ""
+            if depth >= 1:
+                return ""
+            q = m.group(3).strip()
+            if not _MEDIA.match(q) or q.lower() == "all":
+                return self.css(m.group(2), rel, depth + 1) or ""
+            keep, self.seen = self.seen, set(self.seen)     # ⚠not `seen`: a print-only copy must not hide the pick
+            css = self.css(m.group(2), rel, depth + 1)
+            self.seen = keep
+            return "@media %s{%s}" % (q, css) if css else ""
         def url(m):
             u = self.img(m.group(2), rel)
             return 'url("%s")' % u if u else m.group(0)
@@ -473,9 +482,12 @@ def inline_assets(body, ctx, cpath="", seen=None):
             out.append(body[m.start():end] + a.sheet(body[end:i], ctx.rel, 0))
             continue
         if name == "link" and "stylesheet" in (d.get("rel") or "").lower().split() and d.get("href"):
+            media = (d.get("media") or "").strip()
+            if media.lower() not in ("", "all"):
+                a.seen = set()                          # ⚠a print-only copy must not hide the pick
             css = a.css(d["href"], ctx.rel, 0)
             if css is not None:
-                out.append("<style>" + css + "</style>")
+                out.append(_retag("style", [("media", media)] if media else [], "", "", False) + css + "</style>")
                 continue
         if name == "img" and d.get("src"):
             u = a.img(d["src"], ctx.rel)
