@@ -61,9 +61,10 @@ class LauncherTest(unittest.TestCase):
         env = {"HOME": self.home, "PATH": self.bin + ":/usr/bin:/bin", "FA_PY": fa_py or self.stub}
         env.update(extra or {})
         argv = [sh, "-f", "-c"] if sh == "zsh" else [sh, "--norc", "--noprofile", "-c"]
+        # ⚠90 s: a hang guard, not a speed check (★2026-12-23 a loaded macOS CI runner took over 20 s for one bash)
         p = subprocess.run(argv + ['. "$0"; ' + cmd, LAUNCHER], env=env, cwd=self.home,
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           universal_newlines=True, timeout=20, encoding="utf-8")
+                           universal_newlines=True, timeout=90, encoding="utf-8")
         return p.returncode, p.stdout.splitlines(), p.stderr
 
     def stub_log(self):

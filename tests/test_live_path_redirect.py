@@ -46,7 +46,11 @@ class LivePathCopies(unittest.TestCase):
             for k, v in vars(m).items():
                 if k.isupper() and isinstance(v, str) and os.path.isabs(v):
                     try:
-                        rel = os.path.relpath(os.path.realpath(v), live)
+                        p = os.path.realpath(v)
+                    except OSError:      # Windows 3.9: a regex constant starting with two backslashes reads as a network path
+                        p = v
+                    try:
+                        rel = os.path.relpath(p, live)
                     except ValueError:   # Windows: another drive is never under the live dir
                         continue
                     if not rel.startswith("..") and rel != "." and rel.split(os.sep)[0] not in code:

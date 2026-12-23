@@ -138,6 +138,15 @@ n=$(sed -n 's/^Ran \([0-9][0-9]*\) tests\{0,1\}.*/\1/p' "$TMP/rows.log" | tail -
 need rows "row key-set tests (Ran N)" "$n"
 ok rows "$n tests"
 
+# 5d. repo-rule tests (~4s) in every mode — open() without encoding=, a server line without its ko entry or a non-English
+#   warning passed --fast and sent a finished run back from the verify stage (★2026-12: 3 of its 8 loop-backs).
+PYTHONPYCACHEPREFIX="$TMP/pyc" TZ=UTC LC_ALL=C.UTF-8 "$PY" -m unittest tests.test_open_encoding tests.test_i18n_srv1 tests.test_warn_en >"$TMP/rules.log" 2>&1
+rc=$?
+n=$(sed -n 's/^Ran \([0-9][0-9]*\) tests\{0,1\}.*/\1/p' "$TMP/rules.log" | tail -1)
+[ $rc -eq 0 ] || fail rules "$(grep -m1 -E '^(FAIL|ERROR): ' "$TMP/rules.log" || tail -1 "$TMP/rules.log") (log $TMP/rules.log)"
+need rules "repo-rule tests (Ran N)" "$n"
+ok rules "$n tests"
+
 # 6a. screen check before the unit tests — the most frequent --full failure, so it surfaces in seconds, not after ~200s
 if [ $MODE = full ] && [ -f scripts/screen_check.mjs ]; then
   node scripts/screen_check.mjs >"$TMP/screen.log" 2>&1

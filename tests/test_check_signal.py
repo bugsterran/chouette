@@ -17,7 +17,8 @@ STUBS = {
     "tests/__init__.py": "", "tests/_load.py": "class C:\n    PAGE = 'x' * 20000\n\n\ndef load():\n    return C\n",
     "scripts/leakscan.py": "print('leakscan: 0 hits in 3 shipped files')\n",
     "tests/test_arch.py": "import unittest\n\n\n" + CASE, "tests/test_ext_rollout.py": "import unittest\n\n\n" + CASE,
-    "tests/test_demo_data.py": "import unittest\n\n\n" + CASE}
+    "tests/test_demo_data.py": "import unittest\n\n\n" + CASE, "tests/test_open_encoding.py": "import unittest\n\n\n" + CASE,
+    "tests/test_i18n_srv1.py": "import unittest\n\n\n" + CASE, "tests/test_warn_en.py": "import unittest\n\n\n" + CASE}
 # $T_SIG at the first call: to the gate only (T_WHO=gate) or to the whole process group, as a terminal or a timeout does
 NODE = """#!/bin/sh
 if [ -n "$T_SIG" ]; then
