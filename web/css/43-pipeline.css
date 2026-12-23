@@ -387,16 +387,14 @@ html[data-ui=next] .plw .plcv{background:var(--nx-bg) radial-gradient(circle,col
 html[data-ui=next] .plw .plcvt{background:color-mix(in srgb,var(--nx-info) 9%,var(--nx-panel));border:1px solid var(--nx-rule);border-radius:6px;padding:3px 6px}
 .pf-plan{--pf:var(--plf-plan)}.pf-build{--pf:var(--plf-build)}.pf-check{--pf:var(--plf-check)}.pf-review{--pf:var(--plf-review)}.pf-cust{--pf:var(--plf-cust)}
 .pf-rsch{--pf:var(--plf-rsch)}.pf-und{--pf:var(--plf-und)}.pf-test{--pf:var(--plf-test)}.pf-sec{--pf:var(--plf-sec)}.pf-cons{--pf:var(--plf-cons)}.pf-rel{--pf:var(--plf-rel)}.pf-ops{--pf:var(--plf-ops)}.pf-qual{--pf:var(--plf-qual)}
-/* Borders were indistinct: full family border + visible tint + shadow over a darker canvas.
+/* The stage family shows as border + tint only (⚠no left bar: tests/test_detemplate291_pipeline_css.py).
+   Borders were indistinct: full family border + visible tint + shadow over a darker canvas.
    ⚠:where keeps this at the weight of the lighting/selection twins (html[data-ui=next] .plnd.pl-*), which come later and win. */
-html[data-ui=next] .plw .plnd:where([class*=pf-]){background:color-mix(in srgb,var(--pf) 17%,var(--nx-panel));border:1.5px solid color-mix(in srgb,var(--pf) 65%,transparent);padding-left:13px;box-shadow:0 3px 10px rgba(0,0,0,.55)}
-.plnd:where([class*=pf-])::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--pf);border-radius:5px 0 0 5px}
+html[data-ui=next] .plw .plnd:where([class*=pf-]){background:color-mix(in srgb,var(--pf) 17%,var(--nx-panel));border:1.5px solid color-mix(in srgb,var(--pf) 65%,transparent);box-shadow:0 3px 10px rgba(0,0,0,.55)}
 html[data-ui=next] .plw .plnd:where([class*=pf-]) .plt{color:var(--nx-t1);font-weight:700}
 html[data-ui=next] .plw .plnd:where([class*=pf-]) .plna,html[data-ui=next] .plw .plnd:where([class*=pf-]) .plnm{color:color-mix(in srgb,var(--nx-t1) 80%,var(--pf))}
 html[data-ui=next] .plw .plnd.pl-skip{border-style:dashed;border-color:var(--nx-t2)}html[data-ui=next] .plw .plnd.pl-skip .plsk{color:var(--nx-t2)}   /* beats the pf- border shorthand above */
 html[data-ui=next] .plw .plnd.pl-done,html[data-ui=next] .plw .plnd.pl-fail,html[data-ui=next] .plw .plnd.pl-run,html[data-ui=next] .plw .plnd.pl-back{border-width:2px}
-/* ⚠Lit nodes drop the 5px family bar: bar + 2px state border read as a bright side fading into a thin edge. */
-html[data-ui=next] .plw .plnd:is(.pl-done,.pl-fail,.pl-run,.pl-back)::before{content:none}
 html[data-ui=next] .plw .plnd.on{border-width:2px;outline:2px solid var(--nx-t1);outline-offset:2px}
 html[data-ui=next] .plw .plnd.bad{background:#2a1618}
 /* Ports: canvas-coloured fill, thin muted family ring (loop port muted orange); full ring on hover */

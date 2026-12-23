@@ -31,6 +31,19 @@ SHADOW = re.compile(r"box-shadow\s*:([^;]+)")
 INSET = re.compile(r"inset\s+(-?[\d.]+)(?:px)?\s+0(?:px)?\s")
 
 
+PSEUDO = re.compile(r"::?(?:before|after)")
+
+
+def bar(sel, body):
+    """A left stripe drawn as a pseudo-element: pinned to left/top/bottom 0, 2-8px wide."""
+    if not PSEUDO.search(sel):
+        return []
+    d = {k.strip(): v.strip() for k, _, v in (x.partition(":") for x in body.split(";"))}
+    w = re.fullmatch(r"([\d.]+)px", d.get("width", ""))
+    flush = all(d.get(k) in ("0", "0px") for k in ("left", "top", "bottom"))
+    return [sel] if flush and w and 2 <= float(w.group(1)) <= 8 else []
+
+
 def stripes(body):
     out = []
     for m in LEFT.finditer(body):
@@ -62,6 +75,9 @@ class R1NoLeftStripe(unittest.TestCase):
         self.assertFalse(stripes("border:2px solid red;border-left:2px solid red"))
         self.assertFalse(stripes("border-left:1px solid var(--nx-rule)"))
         self.assertFalse(stripes("box-shadow:inset 0 -2px 0 var(--nx-info)"))
+        self.assertTrue(bar(".x::before", "content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:red"))
+        self.assertFalse(bar(".x::before", "content:'';position:absolute;left:0;right:0;top:50%;height:18px"))
+        self.assertFalse(bar(".x", "left:0;top:0;bottom:0;width:5px"))
 
     def test_slice_rules_have_no_stripe(self):
         for f, sel in SLICE:
@@ -70,7 +86,12 @@ class R1NoLeftStripe(unittest.TestCase):
     def test_no_stripe_anywhere_in_pipeline_files(self):
         for f in (PL, VISIT):
             for s, b in rules(css(f)):
-                self.assertEqual(stripes(b), [], "R1: stripe in %s %s" % (f, s))
+                self.assertEqual(stripes(b) + bar(s, b), [], "R1: stripe in %s %s" % (f, s))
+
+    def test_stage_node_shows_its_family_by_border_and_tint(self):
+        b = rule(PL, "html[data-ui=next] .plw .plnd:where([class*=pf-])")
+        self.assertIn("var(--pf) 17%", b)
+        self.assertIn("var(--pf) 65%", b)
 
     def test_bands_have_no_inset_shadow(self):
         for sel in (".plmband", ".plsugb.pldraftb"):

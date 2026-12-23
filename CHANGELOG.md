@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Pipelines: stage boxes on the canvas no longer have a coloured bar on the left; the border and background tint show the kind of stage.
+
 ### Fixed
 
 - Timeline: a subagent's row no longer shows small bars from before the subagent started; they came from queued messages copied from its parent session.
