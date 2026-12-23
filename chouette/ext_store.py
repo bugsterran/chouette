@@ -49,6 +49,9 @@ EXT_STATE = {"SessionStart": "wait", "UserPromptSubmit": "think", "PreToolUse": 
 # ⚠Platforms whose hooks run in one shared helper (Codex: every TUI's hooks run under the first TUI's `codex app-server`),
 #   so the hook pid is the same for different sessions: never merge rows by it (it dropped a live second Codex session).
 EXT_SHARED_PID = {"codex"}
+# Platforms where the same pid+pstart proves succession: pi documents session_shutdown -> session_start in one process.
+# ⚠An allow-list: an editor process (Cursor, Windsurf, Zed ...) can host several conversations at once.
+EXT_SUCCESSOR = {"pi"}
 EXT_EV_N = 20       # ring size of recent hook events kept per session (for the work panel)
 _ext_lock = threading.Lock()
 _ext = {}            # (platform, session_id) → cwd·model·transcript_path·state·tool·turnId·first/lastSeen
@@ -73,11 +76,32 @@ def _end_locked(key, v, ts, why):
     """End stored row `v` (R1): a child row is dropped, a top-level row folds as 'done' for EXT_DONE_KEEP_S.
     ⚠Folded rows stay in `_ext` - every liveness reader must skip `ended` rows."""
     _ended_note_locked(key, ts)
+    if why == "end" and key[0] in EXT_SUCCESSOR and v.get("pid") and v.get("pstart"):   # for _succ_note_locked; ⚠never under `pid`: the row would read as live
+        v["endPid"], v["endStart"] = v["pid"], v["pstart"]
     for k in ("pid", "pstart", "pidAt", "gone", "goneWhy", "goneFrom"):
         v.pop(k, None)
     v.update(state="done", ended=ts, endWhy=why, tool="", blocked=False)
     if v.get("parent"):
         _ext.pop(key, None)
+
+
+def ext_next(v):
+    """Successor sid of a folded row, or "". ⚠The store file is untrusted: anything but a valid sid string is no successor."""
+    n = v.get("next") if v.get("ended") else None
+    return n if isinstance(n, str) and _sid_ok(n) else ""
+
+
+def _succ_note_locked(key, v):
+    """pi `/new`·`/resume`·`/fork` end one sid and start the next in the same process: stamp `next` on the rows it ended.
+    ⚠Stamped, not computed on read: the link must hold after the process quits. ⚠EXT_SUCCESSOR platforms only."""
+    if key[0] not in EXT_SUCCESSOR or v.get("parent") or not v.get("pid") or not v.get("pstart"):
+        return
+    for k, o in _ext.items():
+        if k[0] == key[0] and k[1] != key[1] and o.get("ended") and not ext_next(o) \
+                and o.get("endPid") == v["pid"] and o.get("endStart") == v["pstart"]:
+            o["next"] = key[1]
+
+
 _ext_stat = {"posts": 0, "kept": 0, "drop": 0, "lastPost": 0.0, "lastKept": 0.0}
 _HOST = socket.gethostname()
 
@@ -409,7 +433,7 @@ def ext_ingest(req):
                 v.pop(k, None)
         if v.get("state") in ("gone", "done"):    # any event proves it is alive again (done = pid-less idle cutoff)
             v["state"] = v.get("goneFrom") or "wait"
-        for k in ("gone", "goneWhy", "goneFrom", "ended", "endWhy"):   # any event revives a folded row (R3)
+        for k in ("gone", "goneWhy", "goneFrom", "ended", "endWhy", "endPid", "endStart", "next"):   # any event revives a folded row (R3)
             v.pop(k, None)
         if st := EXT_STATE.get(ev):
             v["state"] = st
@@ -426,6 +450,7 @@ def ext_ingest(req):
         v["lastSeen"] = ts
         v["firstSeen"] = v.get("firstSeen") or ts
         _ext[key] = v
+        _succ_note_locked(key, v)
         if _run_note_locked(plat, sid, v, ev, ts):
             _runs_save_locked()
         # Adapter platforms read tokens from their record files; hook usage would double them.

@@ -68,6 +68,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ SessionStart writes `sesspid/<claude pid>` = sid; on `source` "clear" it appends `{at, pid, old, new}` to `clears.jsonl`; `clear_links()`/`clear_of(sid)` read it; timeline row `clr`.
   - ⚠Pid = hook parent, or its parent when that is a shell. Never pair by cwd (several sessions share one); rows without a record get no `clr` key.
   - ⚠The selfcheck cwd-staleness fallback (`sessions_health._cleared_in_cwd`, for clears before the hook existed) silences every unconfirmed row in that cwd — broad on purpose; narrow it if a real dead session ever hides behind it.
+- **pi `/new` left the old sid as a separate «Ended» card** (2026-12-23; `ext_store._succ_note_locked`, `ext_next`).
+  - Cause: pi sends SessionEnd for the old sid and SessionStart for the new one from the same process (`/resume` and `/fork` too), and only Claude rows got `clrBy`.
+  - ⇒ The folded row keeps `endPid`/`endStart`; the next top-level event from that pid+pstart stamps `next` = its sid, `ext_rows` sends it as `clrBy`, and any event on the old sid drops all three. Test `tests/test_ext_ended_fold.py` `ProcessSuccessor`.
+  - ⚠Never keep `pid` on a folded row (liveness readers would take it as live), and never compute the link on read (it is lost when the process quits).
+  - ⚠Allow-list `EXT_SUCCESSOR` = pi only: one Codex app-server or editor process can host several sessions, so the same pid proves nothing there. Add a platform only with documented or measured proof that one process = one session at a time.
 - **A session right after /clear read «Unknown» and was left out of «Live sessions»** (2026-12-22; `parse._no_turn_yet` · `sessions._fresh`).
   - Cause: no turn record means `last_shape is None`, and `_sess_state` answers «unknown» for that whether the file is new or its tail is unreadable.
   - ⇒ Row flag `fresh` = the whole file was read, it holds no turn, and the process is proven alive; the page shows «New session» and counts it idle. Test `tests/test_fresh_session.py`.

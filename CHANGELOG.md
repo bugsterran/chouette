@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The page updates more evenly on a busy machine: checking which sessions edited the same file no longer reads transcripts or runs git while the page waits. After a restart that warning can appear one update later.
 - Structure: the first open after a commit no longer takes about 6 seconds in a repo with many commits. The points on the time slider now stay on the same commits, so only the new commit is analysed; a long history shows 9 or 10 points.
 - macOS service: the viewer is registered as an interactive launchd job, so macOS no longer throttles it while other programs keep the machine busy. An existing installation needs the `ProcessType` line from `docs/CONFIG.md` in its plist, then `launchctl bootout` and `bootstrap`.
+- Overview: after `/new`, `/resume` or `/fork` in pi, the previous session no longer stays as a separate «Ended» card while its terminal goes on under a new session.
 
 ## [0.29.0] - 2026-12-23
 

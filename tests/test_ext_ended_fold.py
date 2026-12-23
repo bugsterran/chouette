@@ -177,6 +177,83 @@ class EndedFold(Base):
                          [("ext:cu|gone", "done", 1)])
 
 
+class ProcessSuccessor(Base):
+    """pi `/new` ends one sid and starts the next in the same process: the old folded row names its successor (`clrBy`)."""
+
+    P1 = dict(pid=4242, pstart="Mon Dec 21 10:00:00 2026")
+
+    def run_one(self, sid, t, plat="pi", end=True, **kw):
+        self.clock.t = t
+        kw = dict(kw or self.P1, host=st._HOST)
+        self.feed(plat, "SessionStart", t, sid=sid, **kw)
+        self.feed(plat, "Stop", t + 1, sid=sid, **kw)
+        if end:
+            self.clock.t = t + 2
+            self.feed(plat, "SessionEnd", t + 2, sid=sid)
+
+    def succ(self, t, plat="pi"):
+        return {sid: (r["state"], r.get("clrBy")) for (p, sid), r in self.at(t).items() if p == plat}
+
+    def test_new_in_same_process_marks_the_old_row(self):
+        self.run_one("A", NOW)
+        self.run_one("B", NOW + 10, end=False)
+        self.assertEqual(self.succ(NOW + 12), {"A": ("done", "B"), "B": ("wait", None)})
+        self.assertNotIn("pid", st._ext[("pi", "A")])      # a folded row must not look live
+        self.assertNotIn("clrBy", self.at(NOW + 12)[("pi", "B")])
+
+    def test_link_outlives_the_successor(self):
+        self.run_one("A", NOW)
+        self.run_one("B", NOW + 10)
+        self.assertEqual(self.succ(NOW + 20), {"A": ("done", "B"), "B": ("done", None)})
+        self.run_one("C", NOW + 30)                        # a chain keeps each row's own first successor
+        self.assertEqual(self.succ(NOW + 40), {"A": ("done", "B"), "B": ("done", "C"), "C": ("done", None)})
+
+    def test_other_process_is_no_successor(self):
+        start = self.P1["pstart"]
+        for name, kw in (("quit", None), ("other pid", dict(pid=4243, pstart=start)),
+                         ("reused pid", dict(pid=4242, pstart="Mon Dec 21 11:00:00 2026")),
+                         ("no pstart", dict(pid=4242, pstart=""))):
+            with self.subTest(name):
+                st._ext.clear()
+                self.run_one("A", NOW)
+                if kw:
+                    self.run_one("B", NOW + 10, end=False, **kw)
+                self.assertEqual(self.succ(NOW + 12)["A"], ("done", None))
+
+    def test_resume_back_flips_the_link(self):
+        self.run_one("A", NOW)
+        self.run_one("B", NOW + 10)
+        self.run_one("A", NOW + 20, end=False)
+        self.assertEqual(self.succ(NOW + 22), {"A": ("wait", None), "B": ("done", "A")})
+        self.assertEqual([k for k in ("endPid", "endStart", "next") if k in st._ext[("pi", "A")]], [])
+
+    def test_same_pid_is_no_proof_outside_pi(self):
+        for plat in ("codex", "cursor", "gemini", "copilot"):
+            with self.subTest(plat=plat):
+                st._ext.clear()
+                self.run_one("A", NOW, plat=plat)
+                self.run_one("B", NOW + 10, plat=plat, end=False)
+                self.assertEqual(self.succ(NOW + 12, plat), {"A": ("done", None), "B": ("wait", None)})
+                self.assertEqual([k for k in ("endPid", "endStart", "next") if k in st._ext[(plat, "A")]], [])
+
+    def test_child_row_is_never_a_successor(self):
+        self.run_one("A", NOW)
+        self.run_one("kid", NOW + 10, end=False, parent="P", **self.P1)
+        self.assertEqual(self.succ(NOW + 12), {"A": ("done", None)})
+
+    def test_reload_keeps_the_link_and_a_corrupt_one_is_ignored(self):
+        st._ext_save_locked = next(v for m, n, v in self.saved if m is st and n == "_ext_save_locked")   # real save, temp file
+        self.run_one("A", NOW)
+        self.run_one("B", NOW + 10, end=False)
+        st._ext.clear()
+        st._ext_load()
+        self.assertEqual(self.succ(NOW + 12)["A"], ("done", "B"))
+        for bad in (7, True, ["B"], "", "a/../b", "<b>", "x" * 65):
+            with self.subTest(bad=bad):
+                st._ext[("pi", "A")]["next"] = bad
+                self.assertNotIn("clrBy", self.at(NOW + 12)[("pi", "A")])
+
+
 class HookEndedTimeline(Base):
     """An ended hook-only session stays on Timeline as finished while Sessions lists it as done."""
 

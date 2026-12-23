@@ -23,7 +23,7 @@ from chouette import plat_pi   # module access: tests patch `plat_pi.ext_rev` / 
 from chouette.ext_store import (PLAT_MODS, EXT_PLAT, EXT_EV_N, EXT_RATE_WIN, _ext_lock, _ext,
                              _ext_stat, _runs, _tok_lock, _tok, _ext_prune_locked, ext_ingest,
                              ext_tok_refresh, _tok_sum, ext_tok,
-                             EXT_ENDED_KEEP_S, EXT_DONE_KEEP_S, PIDLESS_IDLE_SEC, ext_ended)
+                             EXT_ENDED_KEEP_S, EXT_DONE_KEEP_S, PIDLESS_IDLE_SEC, ext_ended, ext_next)
 from chouette.ext_side import ext_hook_msgs, ext_hook_cwds, ext_side_msgs, ext_side_sess, ext_side_tok
 from chouette.ext_life import ext_gone_check, ext_dismiss
 
@@ -365,6 +365,8 @@ def ext_rows():
                 "hooksOff": False,        # hooks fired, so they are on; same key set as rollout rows
                 "extOld": _ext_old(plat, v, dead),   # pi only: "reload" | "connect" | ""
             })
+            if nxt := ext_next(v):   # its process went on under this sid: Overview draws no separate «Ended» card
+                row["clrBy"] = nxt
             # branch · git · repos · wt, same as Claude rows (Branches picker); pi edits outside cwd add repos
             row.update(cwd_git(cwd, "", tpath if plat == "pi" and plat_pi.path_ok(tpath) else ""))
             if plat == "pi" and plat_pi.path_ok(tpath):   # roots the pi session wrote in; no key = unknown
