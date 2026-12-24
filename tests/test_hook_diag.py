@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from tests._load import load, chouette, ROOT
+from tests.test_harness import ARG_CMDS
 from tests.test_prefs import get
 
 cs = load()
@@ -161,6 +162,14 @@ class HookDiag(unittest.TestCase):
         self.assertNotIn(SENT, json.dumps(out))
         cmds = sorted(o["cmd"] for o in out["overlaps"] if o["src"] == "project")
         self.assertEqual(cmds, ["inline node", "inline python", "inline shell", "inline shell"])
+
+    @unittest.skipIf(os.name == "nt", "POSIX quoting")
+    def test_no_argument_in_names(self):
+        _w(os.path.join(self.proj, ".claude", "settings.json"),
+           {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": c % SENT} for c, _n in ARG_CMDS]}]}})
+        out = self._diag()
+        self.assertEqual(len([o for o in out["overlaps"] if o["src"] == "project"]), len(ARG_CMDS))
+        self.assertNotIn(SENT, json.dumps(out))
 
     def test_oversize_json_skipped_and_matcher_capped(self):
         _w(os.path.join(self.proj, ".claude", "settings.json"),

@@ -16,7 +16,7 @@ import shlex
 import shutil
 import time
 
-from chouette import ctxsrc, toolinv
+from chouette import ctxsrc, hook_managed, toolinv
 from chouette.config import DATA_DIR
 from chouette.hook_managed import HM_INTERP as _INTERP
 from chouette.otel_hooks import OHN_AMBIG, hook_bg, hook_cost, hook_fires, hook_fits, hook_over, hook_tdef
@@ -41,7 +41,6 @@ EFF_INJECT, EFF_BLOCK, EFF_LOG, EFF_BIN, EFF_EXT, EFF_UNKNOWN = "inject", "block
 _BIN_MAGIC = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xfe\xed\xfa\xce",
               b"\xca\xfe\xba\xbe")   # ELF · PE · Mach-O 64/32 (both byte orders) · universal
 _ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-_NAME_LIKE = re.compile(r"^[A-Za-z0-9._@+-]+$")
 _RX_INJECT = re.compile(r"additionalContext")
 _RX_BLOCK = re.compile(r"""exit\(?\s*2\b|["']decision["'].*["']block["']|permissionDecision""")
 _EFF_CACHE = {}              # (realpath, mtime) -> (effect, desc)
@@ -106,13 +105,11 @@ def _script_tok(cmd):
 
 
 def cmd_name(cmd):
-    """Basename of the script a hook command runs; MASK when that token looks like a secret."""
-    t = _script_tok(cmd)
-    b = os.path.basename(t.rstrip("/"))[:HN_CMD_MAX]
-    # ⚠Inline code (node -e "…", bash -c "…") is a token too: anything not name-like is masked, never shown.
-    if not b or "=" in b or b.startswith("-") or toolinv._SECRET_FLAG.match(b) or not _NAME_LIKE.fullmatch(b):
-        return toolinv.MASK if b else ""
-    return b
+    """Script basename or interpreter of a hook command, "command" when neither is certain, "" when there is no command.
+    ⚠Never from `_script_tok`: it skips flags but not their values, so it can land on an argument."""
+    if not isinstance(cmd, str) or not cmd.strip():
+        return ""
+    return hook_managed._label(cmd) or "command"   # ⚠one word: the page cuts a name at the first space
 
 
 def _resolve(tok, proj, plug_root):

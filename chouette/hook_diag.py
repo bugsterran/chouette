@@ -91,8 +91,6 @@ def _disp(c, path):
             b = os.path.basename(toks[i - 1]) if i else ""
             return _inline(next((k for k, rx in _DX_KIND if rx.fullmatch(b)), "script"))
     n = cmd_name(c)
-    if n == toolinv.MASK:
-        return n
     t = next((x for x in toks if os.path.basename(x.rstrip("/")) == n), "")
     return n if n and t and _DX_PATHLIKE.fullmatch(t) else _inline("shell")
 

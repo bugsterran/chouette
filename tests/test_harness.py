@@ -16,6 +16,10 @@ CX = chouette("ctxsrc")
 TV = chouette("toolinv")
 PL = chouette("pipeline")
 SENTINEL = "SENTINEL-transcript-body-do-not-leak"
+# (hook command with an argument value in place of %s, its name); the other cmd_name callers' tests use it too.
+ARG_CMDS = (('sh -c "cat /a/%s"', "sh"), ("node --require /%s.js a.js", "node"), ("python3 -W %s /p/x.py", "python3"), ("env -u %s x", "env"),
+            ("uv run --with %s x.py", "uv"), ("npx %s", "npx"), ("bash %s", "bash"), ("perl -I /o/%s x.pl", "perl"), ("/o/g.sh --key %s", "g.sh"),
+            ("if [ -f /%s ]; then x; fi", "command"), ("K=${K:-a %s b} /o/g.sh", "command"))
 
 
 def _w(p, body):
@@ -137,15 +141,25 @@ class HarnessTest(unittest.TestCase):
         b = self._body()
         self.assertEqual(self._hook(b, "UserPromptSubmit")["cmd"], "inject.py")
         self.assertEqual(self._hook(b, "SessionStart")["cmd"], "missing.sh")
-        self.assertEqual(self._hook(b, "Zeta")["cmd"], TV.MASK)
+        self.assertEqual(self._hook(b, "Zeta")["cmd"], "command")
         blob = json.dumps(b["events"])   # rule paths and proj carry the tmp dir by design; hook rows never do
         for bad in ("xyzzy", "secret", "FOO", "/usr/bin", self.tmp):   # ⚠fixture secret must not be hex: rows carry hex "ch" hashes
             self.assertNotIn(bad, blob)
 
     def test_cmd_name_masks_inline_code(self):
-        for c in ('node -e "if(/x/.test(cmd)){console.error(\'SENTINEL_X\')}"', 'bash -c "jq -r .x | grep SENTINEL_X"'):
-            self.assertEqual(H.cmd_name(c), TV.MASK)
+        for c, want in (('node -e "if(/x/.test(cmd)){console.error(\'SENTINEL_X\')}"', "node"), ('bash -c "jq -r .x | grep SENTINEL_X"', "bash")):
+            self.assertEqual(H.cmd_name(c), want)
+            self.assertNotIn("SENTINEL_X", H.cmd_name(c))
         self.assertEqual(H.cmd_name("python3 /a/b/hook.py --x"), "hook.py")
+
+    @unittest.skipIf(os.name == "nt", "POSIX quoting")
+    def test_cmd_name_table(self):
+        for c, want in ARG_CMDS + (
+                ('sh -c "cat /a/b"', "sh"), ("node --require /x.js a.js", "node"), ("python3 -W ignore /p/x.py", "python3"), ("env -u TOKEN x", "env"),
+                ("uv run --with s x.py", "uv"), ("/p/x.sh --token abc/def", "x.sh"), ("uv run x.py", "x.py"), ("$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh", "x.sh"),
+                ('python3 "$HOME/a b/x.py" arg', "x.py"), ("env A=1 /p/x.sh arg", "x.sh"), ("if [ -f /a/b ]; then /p/x.sh; fi", "command"),
+                (None, ""), (5, ""), ("", ""), (" \n", "")):
+            self.assertEqual(H.cmd_name(c), want, c)
 
     def test_agents_rules_counts(self):
         b = self._body()

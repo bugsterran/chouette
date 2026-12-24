@@ -10,12 +10,14 @@ import unittest
 from unittest import mock
 
 from tests._load import load, chouette
+from tests.test_harness import ARG_CMDS
 from tests.test_routes_post import post
 from tests.test_prefs import ORIGIN
 
 load()
 H = chouette("harness")
 HR = chouette("hook_remove")
+HV = chouette("harness_verdict")
 HC = chouette("hook_connect")
 CX = chouette("ctxsrc")
 CR = chouette("claude_roots")
@@ -139,6 +141,34 @@ class HookRemove(unittest.TestCase):
         d = json.loads(after)
         self.assertEqual([k for k in d], ["model", "env", "hooks", "statusLine"])
         self.assertEqual(d["hooks"]["PreToolUse"][0]["hooks"], [{"type": "command", "command": "python3 /x/guard.py"}])
+
+    @unittest.skipIf(os.name == "nt", "POSIX quoting")
+    def test_no_argument_in_names(self):
+        """User, project and plugin rows and the remove preview name the script or interpreter, never an argument value."""
+        hs = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": c % "SENTINEL_ARG"} for c, _n in ARG_CMDS]}]}}
+        for p in (self.us, self.ps, self.ph):
+            _w(p, hs)
+        rows = [h for h in self._rows() if h["src"] != "user-local"]
+        self.assertNotIn("SENTINEL_ARG", json.dumps(rows))
+        for src in ("user", "project", "plugin"):
+            self.assertEqual([h["cmd"] for h in rows if h["src"] == src], [n for _c, n in ARG_CMDS], src)
+        for h in rows:
+            if h["rm"]:
+                code, pv = self._call({"proj": self.proj, "rm": h["rm"], "dry": True})
+                self.assertEqual((code, pv["what"]["cmd"]), (200, h["cmd"]))
+                self.assertNotIn("SENTINEL_ARG", json.dumps(pv["what"]))
+
+    def test_unnameable_hooks_stay_apart(self):
+        """Two hooks that both read «command» are two rows, each removable on its own and not a duplicate."""
+        _w(self.us, {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "if [ -f /%s ]; then x; fi" % k} for k in "ab"]}]}})
+        code, b = H.harness(self.proj, 30)
+        rows = [h for e in HV.verdict(b, 30)["events"] for h in e["hooks"] if h["src"] == "user"]
+        self.assertEqual((code, [h["cmd"] for h in rows]), (200, ["command"] * 2))
+        for k in ("rm", "ch"):
+            self.assertEqual(len({h[k] for h in rows} - {""}), 2, k)
+        self.assertNotIn('"dup"', json.dumps(rows))
+        self._remove(rows[1]["rm"])
+        self.assertEqual([h["command"] for h in json.loads(_b(self.us))["hooks"]["Stop"][0]["hooks"]], ["if [ -f /a ]; then x; fi"])
 
     def test_r1_crlf_file_keeps_crlf(self):
         for bom in (b"", b"\xef\xbb\xbf"):

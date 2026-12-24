@@ -96,8 +96,8 @@ def _interp(t, b):
 
 
 def _label(cmd):
-    """Basename of the script a managed hook runs, only when a token is certainly that script; else the interpreter's name, or "".
-    ⚠When in doubt say less: any other token may be an argument, and arguments never leave this module (harness.cmd_name does guess)."""
+    """Basename of the script a hook runs, only when a token is certainly that script; else the interpreter's name, or "".
+    ⚠When in doubt say less: any other token may be an argument, and arguments never go out (harness.cmd_name shows this label too)."""
     nt = os.name == "nt"
     if "$'" in cmd or (nt and re.search(r"\\[\s\"']", cmd)):   # quoting the split below does not know: it would cut a value in two
         return ""

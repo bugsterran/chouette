@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from tests._load import load, chouette
+from tests.test_harness import ARG_CMDS
 
 load()
 HP = chouette("harness_plat")
@@ -138,6 +139,16 @@ class HarnessPlatTest(unittest.TestCase):
             blob = json.dumps(self._body(p), ensure_ascii=False)
             for bad in (SECRET, "API_KEY", "Authorization", "https://", "--token", "--key"):
                 self.assertNotIn(bad, blob, p)
+
+    @unittest.skipIf(os.name == "nt", "POSIX quoting")
+    def test_no_argument_in_hook_names(self):
+        hs = {"hooks": [{"type": "command", "command": c % SECRET} for c, _n in ARG_CMDS]}
+        _w(os.path.join(self.cx, "hooks.json"), {"hooks": {"PreToolUse": [hs]}})
+        _w(os.path.join(self.gm, "settings.json"), {"hooks": {"BeforeTool": [dict(hs, matcher=".*")]}})
+        for plat in ("cx", "gm"):
+            ev = self._body(plat)["events"]
+            self.assertEqual([h["cmd"] for e in ev for h in e["hooks"]], [n for _c, n in ARG_CMDS], plat)
+            self.assertNotIn(SECRET, json.dumps(ev))
 
     def test_plats_and_bad_plat(self):
         self.assertEqual(sorted(HP.plats()), ["cc", "cx", "gm"])
