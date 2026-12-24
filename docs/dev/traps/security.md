@@ -5,9 +5,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## Security and privacy
 
 - **A hook row showed part of an argument as the hook's name** (`chouette/harness.py` `cmd_name`; used by `harness`, `harness_plat`, `hook_diag`, `hook_remove`).
-  - Cause: the name came from `_script_tok`, which skips flags but not their values: `env -u TOKEN x` read `TOKEN`, `sh -c "cat /a/b"` read `b`. Masking by character set does not help, since an argument can look like a name.
+  - Cause: the name came from the first token after the interpreter and its flags, which can be a flag's value: `env -u TOKEN x` read `TOKEN`, `sh -c "cat /a/b"` read `b`. Masking by character set does not help, since an argument can look like a name.
   - ⇒ `cmd_name` is `hook_managed._label` (script only when certain, else the interpreter), else the word «command». Tests: `tests/test_harness.py` `test_cmd_name_table`, `test_no_argument_in_names`, `test_no_argument_in_hook_names`.
-  - ⚠Never name a hook from `_script_tok`. ⚠The fallback stays one non-empty word: the page cuts a name at the first space and shows the source for an empty one.
+  - ⚠The fallback stays one non-empty word: the page cuts a name at the first space and shows the source for an empty one.
   - ⚠Rows can share a name: tell them apart by `rm` / `ch`, never by `cmd` (`test_unnameable_hooks_stay_apart`).
 
 - **A repo config file linked to a device or FIFO hung «Tools» and «Context sources»** (`chouette/config.py` `read_bytes` · `read_text`; used by `ctxsrc`, `toolinv`, `toolinv_ext`, `plat_gemini`, `plat_codex`, `mcp_conn`).

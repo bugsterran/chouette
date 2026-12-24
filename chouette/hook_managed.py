@@ -23,7 +23,7 @@ HM_DOC_MAX = 1 << 20        # one managed settings file; larger = unreadable
 HM_GROUPS_MAX = 50          # listed groups per event
 HM_NAME_MAX = 80
 HM_TYPES = ("command", "http", "mcp_tool", "prompt", "agent")
-HM_INTERP = re.compile(r"^(python[0-9.]*|node|bash|sh|zsh|deno|bun|ruby|perl|env|uv|uvx|npx|run)$")   # harness reads the same list
+HM_INTERP = re.compile(r"^(python[0-9.]*|node|bash|sh|zsh|deno|bun|ruby|perl|env|uv|uvx|npx|run)$")
 _PY_FLAGS = ("-u", "-B", "-E", "-I", "-s", "-S")   # ⚠python only: on perl or env the same letters take an argument
 _ASSIGN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _NAME = re.compile(r"(?!-|\.+$)[A-Za-z0-9._@+-]{1,%d}" % HM_NAME_MAX)
@@ -95,12 +95,12 @@ def _interp(t, b):
     return n if sure and n != "run" and HM_INTERP.fullmatch(n) else ""
 
 
-def _label(cmd):
-    """Basename of the script a hook runs, only when a token is certainly that script; else the interpreter's name, or "".
-    ⚠When in doubt say less: any other token may be an argument, and arguments never go out (harness.cmd_name shows this label too)."""
+def script_at(cmd):
+    """(tokens, index, interpreter) of a hook command: the index of the token that is certainly the script it runs, or -1.
+    ⚠When in doubt -1: any other token may be an argument, and a flag's value (`node --require x.js main.js`) can look like a script."""
     nt = os.name == "nt"
     if "$'" in cmd or (nt and re.search(r"\\[\s\"']", cmd)):   # quoting the split below does not know: it would cut a value in two
-        return ""
+        return [], -1, ""
     try:
         lx = shlex.shlex(cmd, posix=True)
         lx.whitespace_split, lx.commenters, lx.whitespace = True, "", " \t\n"   # ⚠the shell does not split at \r
@@ -108,23 +108,23 @@ def _label(cmd):
             lx.escape = ""
         toks = list(lx)
     except ValueError:
-        return ""
+        return [], -1, ""
     name, sub = "", False
-    for t in toks:
+    for i, t in enumerate(toks):
         first = name in ("", "env")   # a command goes here; after any other interpreter, its script
         if _unsure(t):
-            return name
+            break
         if _ASSIGN.match(t):
             if first:
                 continue
-            return name
+            break
         if t.startswith("-"):
             if name.startswith("python") and t in _PY_FLAGS:
                 continue
-            return name
+            break
         b = os.path.basename(t)
         if first and t in _KEYWORDS:   # `case "$X" in …`: showing «case» would read as a script of that name
-            return name
+            break
         if first and _interp(t, b):
             name = _interp(t, b)
             continue
@@ -132,9 +132,16 @@ def _label(cmd):
             sub = True
             continue
         if not first and not ("/" in t or (nt and "\\" in t) or b.endswith(_EXTS)):   # `npx pkg`, `bash word`: may be anything
-            return name
-        return b if _NAME.fullmatch(b) and "://" not in t else name
-    return name
+            break
+        return toks, i, name
+    return toks, -1, name
+
+
+def _label(cmd):
+    """Basename of the script a hook runs, else the interpreter's name, or "". ⚠Arguments never go out (harness.cmd_name shows this too)."""
+    toks, i, name = script_at(cmd)
+    b = os.path.basename(toks[i]) if i >= 0 else ""
+    return b if _NAME.fullmatch(b) and "://" not in toks[i] else name
 
 
 def managed_groups(cfg):

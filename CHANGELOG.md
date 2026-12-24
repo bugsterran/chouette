@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Harness and Diagnostics: a hook's name no longer shows a piece of its command's arguments, such as the value of a flag. A hook is named after its script when that is certain, otherwise after the interpreter (`node`, `bash`) or «command».
+- Harness and Diagnostics: a hook with inline code or a flag before its script no longer opens, describes or reports as missing a file that is only an argument.
 - Harness: when an organization's managed settings add a hook on Bash, your own Bash hooks no longer show about twice their runs and half their average time. Days recorded before this update still read `≤`. The hook overhead total is exact and no longer carries `≤`.
 - Timeline: «Window summary» reads the most recently active repos first. In a long window with many repos it left out the one being worked in and could show «≥0 gate runs».
 - Timeline: a subagent's row no longer shows small bars from before the subagent started; they came from queued messages copied from its parent session.

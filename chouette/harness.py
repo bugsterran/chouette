@@ -12,13 +12,11 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import shutil
 import time
 
 from chouette import ctxsrc, hook_managed, toolinv
 from chouette.config import DATA_DIR
-from chouette.hook_managed import HM_INTERP as _INTERP
 from chouette.otel_hooks import OHN_AMBIG, hook_bg, hook_cost, hook_fires, hook_fits, hook_over, hook_tdef
 from chouette.timefmt import ymd as _ymd
 from chouette.pipeline import _agent_files, _agents, project_pipelines
@@ -40,7 +38,6 @@ _LANG = {".py": "python", ".js": "js", ".mjs": "js", ".cjs": "js", ".ts": "ts", 
 EFF_INJECT, EFF_BLOCK, EFF_LOG, EFF_BIN, EFF_EXT, EFF_UNKNOWN = "inject", "block", "log", "bin", "ext", "unknown"
 _BIN_MAGIC = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xfe\xed\xfa\xce",
               b"\xca\xfe\xba\xbe")   # ELF · PE · Mach-O 64/32 (both byte orders) · universal
-_ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _RX_INJECT = re.compile(r"additionalContext")
 _RX_BLOCK = re.compile(r"""exit\(?\s*2\b|["']decision["'].*["']block["']|permissionDecision""")
 _EFF_CACHE = {}              # (realpath, mtime) -> (effect, desc)
@@ -78,35 +75,14 @@ def _rm_ok(it, src):
     return src in ("project", "project-local")
 
 
-def _argv(cmd):
-    try:
-        if os.name != "nt":
-            return shlex.split(cmd)
-        # ⚠Windows: escapes off so `C:\h\x.py` keeps its `\` (POSIX shlex gave `C:hx.py`); quotes still removed,
-        # also inside a token (`"${ROOT}"/x.mjs`, kept by posix=False). Same as hook_fields.split_cmd.
-        lx = shlex.shlex(cmd, posix=True)
-        lx.whitespace_split, lx.escape, lx.commenters = True, "", ""
-        return list(lx)
-    except ValueError:       # unbalanced quotes: a plain split still finds the script token
-        return cmd.split()
-
-
 def _script_tok(cmd):
-    """The token that names what runs: interpreters, their flags and leading VAR=x are skipped."""
-    toks = _argv(cmd if isinstance(cmd, str) else "")
-    i = 0
-    while i < len(toks) and _ENV_ASSIGN.match(toks[i]):
-        i += 1
-    while i < len(toks) and (_INTERP.fullmatch(os.path.basename(toks[i])) or toks[i].startswith("-")):
-        i += 1
-    if i < len(toks):
-        return toks[i]
-    return toks[0] if toks and not _ENV_ASSIGN.match(toks[0]) else ""
+    """The token that is certainly the script a hook command runs, or "" (inline code, a flag that may take a value)."""
+    toks, i, _name = hook_managed.script_at(cmd if isinstance(cmd, str) else "")
+    return toks[i] if i >= 0 else ""
 
 
 def cmd_name(cmd):
-    """Script basename or interpreter of a hook command, "command" when neither is certain, "" when there is no command.
-    ⚠Never from `_script_tok`: it skips flags but not their values, so it can land on an argument."""
+    """Script basename or interpreter of a hook command, "command" when neither is certain, "" when there is no command."""
     if not isinstance(cmd, str) or not cmd.strip():
         return ""
     return hook_managed._label(cmd) or "command"   # ⚠one word: the page cuts a name at the first space

@@ -82,8 +82,9 @@ class WindowsPaths(unittest.TestCase):
         hf, hn = chouette("hook_fields"), chouette("harness")
         cmd = 'node "${R}"/scripts/run.cjs C:\\h\\x.mjs'
         with mock.patch.object(hf.os, "name", "nt"):
-            for f in (hf.split_cmd, hn._argv):
-                self.assertEqual(f(cmd), ["node", "${R}/scripts/run.cjs", "C:\\h\\x.mjs"])
+            self.assertEqual(hf.split_cmd(cmd), ["node", "${R}/scripts/run.cjs", "C:\\h\\x.mjs"])
+            self.assertEqual(hn._script_tok(cmd), "${R}/scripts/run.cjs")
+            self.assertEqual(hn._script_tok('python "C:\\a b\\x.py" --k v'), "C:\\a b\\x.py")
 
     def test_work_guard_refuses_drive_root(self):
         w = chouette("work")

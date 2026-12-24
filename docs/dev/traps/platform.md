@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **A hook's «open», effect and «missing script» came from a flag's value** (`chouette/harness.py` `_script_tok`, `chouette/hook_fields.py` `resolve`; also `harness_plat`, `hook_diag`).
+  - Cause: both skipped flags but not their values: `node --require /x.js a.js` opened and judged `/x.js`, `bash -c '/p/x.sh --k v'` read as a missing script.
+  - ⇒ One finder, `hook_managed.script_at`, for the name, the open link and Diagnostics: a token that is certainly the script, or nothing. Tests: `tests/test_harness.py` `test_flag_value_is_not_the_script`, `tests/test_hook_diag.py` `test_R3_contract_fixtures`.
+  - ⚠After an unknown flag there is no script (`bash -e x.sh`, `node --no-warnings x.js`): no open link and an unknown effect. Do not guess to win these back.
+
 - **Organization-managed hooks are listed stripped, with no run count** (`chouette/hook_managed.py` `managed_groups`, `chouette/toolinv.py` `_raw_items`).
   - ⚠Strip at the source: only event, matcher, type, timeout and script basename leave `hook_managed`, so no consumer (Harness, Tools, Session tools, their file views) holds a command, path, argument, url or prompt. `_label` names a script only when the token is certainly it (first command, or a path / script extension after a known interpreter); otherwise the interpreter, or nothing. ⚠Never widen it by guessing: `/opt/x/run <key>` and `A=${A:-a b} x.sh` once gave a word of an argument. `tests/test_hook_managed_list.py` `test_label_table`, `test_no_leak`.
   - ⚠No per-row count: the managed phase raises only the event total `_oh`, which has no matcher and holds the user's firings too. `n` stays None (`qwhy` `managed`), never 0.

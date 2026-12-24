@@ -9,6 +9,7 @@ Verdicts: ok · partial (some keys are read, some are not) · silent (JSON goes 
 import os
 import re
 import shlex
+from chouette.hook_managed import script_at
 
 HF_SCRIPT_MAX = 64 * 1024
 HF_KEY_MAX = 64
@@ -30,8 +31,6 @@ HF_READ = {
 }
 HF_NOOP = ("continue", "suppressOutput")   # read, but change nothing for the model (continue only when true)
 _WRAPPERS = ("run.cjs", "run.js", "run.mjs")   # plugin runners that take the real script as the next argument
-_INTERP = re.compile(r"^(python[0-9.]*|node|bash|sh|zsh|deno|bun|ruby|perl|env|uv|uvx|npx)$")
-_ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _KEY_OK = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*$")
 _RX_IDENT = re.compile(r"[A-Za-z_$][\w$]*")
 # ⚠Only calls whose result goes to stdout count: JSON.stringify for a state file would read as an unread key.
@@ -50,13 +49,6 @@ def split_cmd(cmd):
     lx = shlex.shlex(cmd, posix=True)
     lx.whitespace_split, lx.escape, lx.commenters = True, "", ""
     return list(lx)
-
-
-def _argv(cmd):
-    try:
-        return split_cmd(cmd)
-    except ValueError:
-        return cmd.split()
 
 
 def _expand(tok, plugin_root, home):
@@ -81,13 +73,8 @@ def _under(p, roots):
 
 def resolve(cmd, plugin_root, roots, home):
     """Realpath of the script `cmd` runs (through a run.cjs wrapper), or "" when unresolvable or outside `roots`."""
-    toks = _argv(cmd if isinstance(cmd, str) else "")
-    i = 0
-    while i < len(toks) and _ENV_ASSIGN.match(toks[i]):
-        i += 1
-    while i < len(toks) and (_INTERP.fullmatch(os.path.basename(toks[i])) or toks[i].startswith("-")):
-        i += 1
-    if i >= len(toks):
+    toks, i, _name = script_at(cmd if isinstance(cmd, str) else "")   # ⚠never the first non-flag token: it can be a flag's value
+    if i < 0:
         return ""
     t = _expand(toks[i], plugin_root, home)
     if t and os.path.basename(t) in _WRAPPERS and i + 1 < len(toks):

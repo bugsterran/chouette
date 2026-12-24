@@ -128,6 +128,8 @@ class HookDiag(unittest.TestCase):
         p = HF.resolve(cmd, self.plug, (self.plug,), self.home)
         self.assertEqual(os.path.basename(p), "msg_only.mjs")
         self.assertEqual(HF.resolve(cmd, self.plug, (self.home,), self.home), "")   # outside the roots
+        # a flag's value is an existing script under the roots, but it is not what runs
+        self.assertEqual(HF.resolve('node --require "${CLAUDE_PLUGIN_ROOT}"/scripts/msg_only.mjs main.js', self.plug, (self.plug,), self.home), "")
         out = self._diag()
         self.assertEqual(sorted((s["event"], s["verdict"], s["unread"][0]) for s in out["silent"]),
                          [("Stop", "silent", "message"), ("UserPromptSubmit", "partial", "message")])

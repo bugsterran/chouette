@@ -161,6 +161,23 @@ class HarnessTest(unittest.TestCase):
                 (None, ""), (5, ""), ("", ""), (" \n", "")):
             self.assertEqual(H.cmd_name(c), want, c)
 
+    @unittest.skipIf(os.name == "nt", "POSIX quoting")
+    def test_flag_value_is_not_the_script(self):
+        for c, _n in ARG_CMDS:
+            self.assertNotIn(SENTINEL, H._script_tok(c % SENTINEL), c)
+        for c, want in (("node --require /x.js a.js", ""), ("bash -c '/p/x.sh --k v'", ""), ("cd /p && python3 x.py", ""), (None, ""),
+                        ("python3 -u /p/x.py a", "/p/x.py"), ("A=1 bash '/a b/my hook.sh'", "/a b/my hook.sh"), ("~/h/x.sh || true", "~/h/x.sh"),
+                        ("node $CLAUDE_PLUGIN_ROOT/run.cjs $CLAUDE_PLUGIN_ROOT/a.mjs", "$CLAUDE_PLUGIN_ROOT/run.cjs")):
+            self.assertEqual(H._script_tok(c), want, c)
+        pre = os.path.join(self.proj, "pre.py")
+        _w(pre, '"""Not the hook."""\nprint("additionalContext")\n')
+        _w(os.path.join(self.proj, ".claude", "settings.json"), {"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": "node --require %s main.js" % pre}, {"type": "command", "command": "bash -c '/no/x.sh --k v'"},
+            {"type": "command", "command": "bash /no/x.sh"}]}]}})
+        rows = [h for e in self._body()["events"] for h in e["hooks"] if h["src"] == "project"]
+        self.assertEqual([(h["cmd"], h["open"] != "", h["desc"], h["miss"]) for h in rows],
+                         [("node", False, "", 0), ("bash", False, "", 0), ("x.sh", False, "", 1)])
+
     def test_agents_rules_counts(self):
         b = self._body()
         ag = {a["name"]: a for a in b["agents"]}
@@ -449,9 +466,9 @@ class WindowsArgv(unittest.TestCase):
         hf = chouette("hook_fields")
         cmd = 'python "C:\\a b\\hooks\\inject.py" --x C:\\h\\y.py'
         with mock.patch.object(H.os, "name", "nt"):
-            for f in (H._argv, hf._argv):
-                self.assertEqual(f(cmd), ["python", "C:\\a b\\hooks\\inject.py", "--x", "C:\\h\\y.py"])
-        self.assertEqual(H._argv("python '/a b/x.py'"), ["python", "/a b/x.py"])
+            self.assertEqual(hf.split_cmd(cmd), ["python", "C:\\a b\\hooks\\inject.py", "--x", "C:\\h\\y.py"])
+            self.assertEqual(H._script_tok(cmd), "C:\\a b\\hooks\\inject.py")
+        self.assertEqual(H._script_tok("python '/a b/x.py'"), "/a b/x.py")
 
 
 if __name__ == "__main__":
