@@ -11,6 +11,7 @@ from unittest import mock
 from tests._load import chouette
 
 SPV = chouette("structure_preview")
+STO = chouette("structure_tplstore")
 ST = chouette("structure_tree")
 RS = chouette("routes_struct")
 RG = chouette("routes_get")
@@ -52,7 +53,7 @@ class Base(unittest.TestCase):
         self.keep = set()
         self.p = [mock.patch.object(SPV, "_root_keep", self._root_keep),
                   mock.patch.object(SPV, "_spec_for", lambda rel: FAKE if rel.endswith((".jsp", ".jspf")) else None),
-                  mock.patch.object(SPV, "STORE_DIR", self.store),
+                  mock.patch.object(STO, "STORE_DIR", self.store),
                   mock.patch.object(ST, "_claude_dirs", lambda: {os.path.join(self.tmp, "home", ".claude")})]
         for p in self.p:
             p.start()
@@ -203,7 +204,7 @@ class Store(Base):
     def test_r3_symlinked_record_refused(self):
         os.makedirs(self.store)
         tgt = os.path.join(self.outside, "t.json")
-        os.symlink(tgt, os.path.join(self.store, SPV._key(self.root, "a.jsp") + ".json"))
+        os.symlink(tgt, os.path.join(self.store, STO._key(self.root, "a.jsp") + ".json"))
         self.assertFalse(self.post({"path": self.root, "file": "a.jsp", "mock": {"a": 1}})[1]["ok"])
         self.assertFalse(os.path.exists(tgt))
 

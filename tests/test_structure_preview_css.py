@@ -10,6 +10,7 @@ from unittest import mock
 from tests._load import chouette
 
 SPV = chouette("structure_preview")
+STO = chouette("structure_tplstore")
 ST = chouette("structure_tree")
 TH = chouette("tpl_html")
 
@@ -39,8 +40,8 @@ class Base(unittest.TestCase):
             os.makedirs(r)
         self.p = [mock.patch.object(SPV, "_root_keep", lambda p: (p, set(self.keep[p]), None)),
                   mock.patch.object(SPV, "_spec_for", lambda rel: FAKE if rel.endswith((".jsp", ".html")) else None),
-                  mock.patch.object(SPV, "STORE_DIR", self.store),
-                  mock.patch.object(SPV.time, "time", lambda: 1767225600),
+                  mock.patch.object(STO, "STORE_DIR", self.store),
+                  mock.patch.object(STO.time, "time", lambda: 1767225600),
                   mock.patch.object(ST, "_claude_dirs", lambda: {os.path.join(self.tmp, "home", ".claude")})]
         for p in self.p:
             p.start()
@@ -453,7 +454,7 @@ class Picks(Base):
         self.assertEqual(self.post(["ok.css"], mock=None)[0], 400)
         self.assertEqual(self.post(["ok.css"], file=3)[0], 400)
         self.assertEqual(self.files(), before)
-        with mock.patch.object(SPV.tempfile, "mkstemp", side_effect=OSError):
+        with mock.patch.object(STO.tempfile, "mkstemp", side_effect=OSError):
             self.assertEqual(self.post(["ok.css"])[1], {"ok": False, "msg": "Could not save the stylesheets."})
 
     def test_r4_render_checks_again(self):
