@@ -49,6 +49,7 @@ Object.assign(I18N.ko, {
   'Turn on Approvals and save to register a passkey.': '패스키를 등록하려면 승인 기능을 켜고 저장하세요.',
   'Approval hook': '승인 훅',
   'Hook not connected': '훅 미연결',
+  'Hook turned off': '훅 꺼짐',
   'Could not check': '확인 못 함',
   "The session's own hook passes permission requests to Chouette.": '세션의 훅이 권한 요청을 Chouette 로 전달합니다.',
   'Add this as one more group in the hooks › PermissionRequest list of that account\'s settings.json, with a comma between groups. If there is no such list, add "PermissionRequest": [ ] and put it inside. It has no effect while "disableAllHooks" is true.':

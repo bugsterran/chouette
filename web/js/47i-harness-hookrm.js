@@ -4,6 +4,7 @@ let HNRM = null;   // {st: 'busy'|'prev'|'done'|'err'|'plug', proj, rm, diff, ba
 function hnRmBtn(h){
   if(!h) return '';
   if(h.rm) return '<button type=button class=hnrmb data-hnrm="' + esc(h.rm) + '" title="' + esc(T('Remove this hook entry from its settings file')) + '">' + esc(T('Remove')) + '</button>';
+  if(h.plug && h.org && !h.off) return '<span class=tvworg title="' + esc(T('Set by your organization')) + '">' + esc(T('managed')) + '</span>';   // turning it off has no effect
   if(h.plug && !h.off) return '<button type=button class=hnrmb data-hnrmp="' + esc(h.plug) + '" title="' + esc(T('How to turn off') + ': /plugin disable ' + h.plug) + '">' + esc(T('How to turn off')) + '</button>';
   return '';
 }

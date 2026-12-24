@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **Approval row, «Awaiting approval» warning, Harness and context counts ignored managed or off hooks** (`chouette/approve.py` `hook_status`, `chouette/sessions_health.py` `perm_hook_check`, `chouette/harness.py` `_off_items`, `chouette/ctxsrc.py` `_hooks`).
+  - Cause: each read the account's `settings.json` alone, so a hook that never runs read «Connected» or was advised to be installed, and a plugin forced on got «How to turn off».
+  - ⇒ `hook_managed.own_off(dir, plugin ids)` answers for the person's own hooks; state `off` + reason, own warning key `hooks:off:`. Tests: `test_off_by_settings`, `test_hooked_but_off_warns`, `test_org_plugin_rows`, `test_managed_hooks_counted`.
+  - ⚠Never memoise the answer on the mtime of `settings.json`: managed settings live in other files.
+
 - **«Disable» on a plugin the organization sets wrote a line that changed nothing** (`chouette/plugin_toggle.py` `toggle`, `web/js/47r-tools-plugin.js` `tvwPlugBtn`).
   - Cause: the list took the managed `enabledPlugins` value for on/off, but neither the button nor the write knew the value was the organization's.
   - ⇒ `toolinv.org_ids()` marks the row `org` (label «managed», no button) and the route answers 400. Tests: `tests/test_plugin_toggle.py` `test_managed_plugin_refused`.

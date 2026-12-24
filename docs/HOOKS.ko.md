@@ -290,8 +290,9 @@ macOS 전용. «승인»(Approvals) 기능이 켜져 있고(`config.local.json` 
 세션은 다시 시작한다. 플러그인을 쓰거나, `setup-claude`·이 줄을 쓴다. 플러그인을 둘 중 어느 것과도
 함께 쓰지 않는다(훅이 두 번 돈다). 줄을 붙여 넣은 뒤 나중에 `setup-claude --write` 를 실행하는 것은
 뷰어와 같은 Python 으로 실행할 때 괜찮다(Python 이 다르면 명령이 달라지므로 붙여 넣은 항목을 먼저 지운다).
-`settings.json` 을 읽거나 해석하지 못하면 "확인 못 함"으로 나온다. `"disableAllHooks": true` 면 어느 쪽이든 훅이 돌지
-않아 미연결로 나온다. 계정의 `settings.json` 만 확인하고 프로젝트 설정은 보지 않는다.
+`settings.json` 을 읽거나 해석하지 못하면 "확인 못 함"으로 나온다. `"disableAllHooks": true` 이거나 조직의
+`allowManagedHooksOnly` 가 켜져 있으면 어느 쪽이든 훅이 돌지 않는다. 그 계정은 이유와 함께 "훅 꺼짐"으로 나오고 복사할 줄은 나오지 않는다.
+계정의 `settings.json` 과 조직의 관리 설정만 확인하고 프로젝트 설정은 보지 않는다.
 
 - ⚠도구 입력은 훅이 도는 동안 req 파일에만 있고, 작업 기록 팝업만 읽는다.
 - ⚠터미널에서 답해도 Claude Code 는 이 훅을 멈추지 않는다. 위 종료 신호가 멈춘다. 터미널에서 승인한 오래 걸리는

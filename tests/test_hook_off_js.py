@@ -121,6 +121,9 @@ class HookOffJs(unittest.TestCase):
         plug = dict(_USER, rm="", plug="acme", scope="plugin")
         self.assertIn("data-hnrmp=", _js("hnRmBtn(%s)" % json.dumps(plug)))
         self.assertEqual(_js("hnRmBtn(%s)" % json.dumps(dict(plug, off="all-off"))), "")
+        org = _js("hnRmBtn(%s)" % json.dumps(dict(plug, org=1)))   # «/plugin disable» would do nothing
+        self.assertIn(">managed</span>", org)
+        self.assertNotIn("<button", org)
         self.assertIn("data-hnrm=", _js("hnRmBtn(%s)" % json.dumps(dict(_USER, off="all-off"))))   # the entry can still be removed
         for n in (None, 0):
             for h in _node(_it("all-off", n)):

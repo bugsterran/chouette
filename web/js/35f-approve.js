@@ -269,11 +269,11 @@ if(ISWP){
 const APV_CMD_ARM = 'chouette approve arm', APV_CMD_RESET = 'chouette approve reset';
 let APVK = null, APVK_LD = false, APVK_AT = 0, APVK_NOTE = null, APVK_CODE = '';
 let APVH_NOTE = null;   // {ok} after «Copy» in the hook row
-// Pending `hook` {accounts: [{name, state}], line} -> the same shape, or null = unknown (never read as «not connected»).
+// Pending `hook` {accounts: [{name, state, off?}], line} -> the same shape, or null = unknown (never read as «not connected»).
 function apvHookOf(h){
   const ok = !!h && Array.isArray(h.accounts) && typeof h.line === 'string'
-    && h.accounts.every(a => !!a && typeof a.name === 'string' && ['on', 'missing', 'unknown'].includes(a.state));
-  return ok ? {accounts: h.accounts.map(a => ({name: a.name, state: a.state})), line: h.line} : null;
+    && h.accounts.every(a => !!a && typeof a.name === 'string' && ['on', 'missing', 'unknown', 'off'].includes(a.state));
+  return ok ? {accounts: h.accounts.map(a => a.state === 'off' ? {name: a.name, state: a.state, off: a.off} : {name: a.name, state: a.state}), line: h.line} : null;
 }
 async function apvKeyLoad(force){
   if(APVK_LD || (APVK && !force) || (force && Date.now() - APVK_AT < 5000)) return;
@@ -324,7 +324,8 @@ function apvHookRow(){
   const hk = APVK.hook, acc = hk ? hk.accounts : [], miss = acc.some(a => a.state === 'missing');
   const note = s => '<span class=mpnote>' + esc(s) + '</span>';
   const st = (k, lab) => { const ns = acc.filter(a => a.state === k).map(a => a.name); return ns.length ? note(lab + ': ' + ns.join(', ')) : ''; };
-  let ctl = acc.length ? st('on', T('Connected')) + st('missing', T('Hook not connected')) + st('unknown', T('Could not check')) : note(T('Could not check'));
+  const offs = acc.filter(a => a.state === 'off').map(a => { const w = typeof hookOffWhy === 'function' ? hookOffWhy(a.off) : ''; return note(T('Hook turned off') + ': ' + a.name + (w ? ' — ' + w : '')); }).join('');
+  let ctl = acc.length ? st('on', T('Connected')) + offs + st('missing', T('Hook not connected')) + st('unknown', T('Could not check')) : note(T('Could not check'));
   if(miss && hk.line){
     ctl += note(T('Add this as one more group in the hooks › PermissionRequest list of that account\'s settings.json, with a comma between groups. If there is no such list, add "PermissionRequest": [ ] and put it inside. It has no effect while "disableAllHooks" is true.'))
       + apvCmdHtml(hk.line) + cfgOpt('mpf', 'apvcopy', T('Copy'), false);

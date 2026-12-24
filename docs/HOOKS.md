@@ -310,8 +310,9 @@ write it for you. If the list does not exist yet, add `"PermissionRequest": [ ]`
 Then press Check again, and restart sessions that were already open. Use either the plugin, or `setup-claude` / this line. Do not combine the plugin with
 either of them, or the hook runs twice; pasting the line and running `setup-claude --write` later is fine
 when both use the same Python as the viewer (a different one gives a different command, so remove the pasted entry first).
-A `settings.json` that cannot be read or parsed shows as "Could not check". `"disableAllHooks": true` turns the hook off
-either way, so that account shows as not connected. Only the account's own `settings.json` is checked, not project settings.
+A `settings.json` that cannot be read or parsed shows as "Could not check". `"disableAllHooks": true`, or your
+organization's `allowManagedHooksOnly`, turns the hook off either way: that account shows as "Hook turned off" with the reason, and
+no line to copy. Only the account's own `settings.json` and the managed settings are checked, not project settings.
 
 - ⚠The tool input is in the req file only while the hook runs, and is read only by the work-log popup.
 - ⚠Claude Code does not stop this hook when you answer in the terminal; the exit signals above do. A long non-Bash tool

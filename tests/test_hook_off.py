@@ -183,6 +183,12 @@ class HookOffTest(unittest.TestCase):
         row = next(h for e in body["events"] if e["ev"] == "PreToolUse" for h in e["hooks"] if h["scope"] == "user")
         self.assertEqual((code, row["off"], row["n"], row["last"]), (200, AO, 4, 7))
 
+    def test_org_plugin_rows(self):
+        """A hook of a plugin the organization turns on carries `org` in Harness (no «How to turn off»); others have no such key."""
+        self._org(enabledPlugins={FORCED: True})
+        rows = {h["plug"]: h.get("org") for e in H.harness(self.proj, 30)[1]["events"] for h in e["hooks"] if h["plug"]}
+        self.assertEqual(rows, {"guard": 1, "extra": None})
+
     def test_plugin_sums_and_remove(self):
         """[R1] a hooks-only plugin still reads enabled, so no «Enable» is offered; «Remove» still previews and writes."""
         self._org(allowManagedHooksOnly=True)

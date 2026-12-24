@@ -100,6 +100,13 @@ class CtxSrcTest(unittest.TestCase):
         total = sum(r["bytes"] for r in d["instr"]) + 70
         self.assertEqual((d["bytes"], d["tokens"]), (total, int(round(total / 3.5))))
 
+    def test_managed_hooks_counted(self):
+        with open(os.path.join(self.home, "remote-settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": SECRET}]}], "Setup": [{"hooks": [{"type": "command", "command": "x"}]}]}}, f)
+        d = cx.context_sources(self.cwd)
+        self.assertEqual(d["hooks"], [{"event": "PreCompact", "n": 1}, {"event": "Setup", "n": 1}, {"event": "Stop", "n": 4}])
+        self.assertNotIn(SECRET, json.dumps(d))
+
     def test_mcp_hooks_skills_agents(self):
         d = cx.context_sources(self.cwd)
         self.assertEqual(d["mcp"], [{"name": "pw", "scope": "local"}, {"name": "gh", "scope": "project"},

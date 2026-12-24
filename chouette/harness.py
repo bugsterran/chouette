@@ -279,9 +279,12 @@ def _managed_row(h, ev, m, off=""):
 
 def _off_items(items, proj):
     """Hook items with `off` set. ⚠«plugin-off» is set here only: elsewhere `off` means the plugin itself is enabled (toolinv_load.plugin_sums)."""
+    org = toolinv.org_ids()
     for it in toolinv.mark_off(items, proj):
         if it["scope"] == "plugin" and it.get("on") is False:
             it["off"] = "plugin-off"
+        if it.get("plugId") in org:   # `/plugin disable` has no effect on it
+            it["org"] = 1
     return items
 
 
@@ -363,7 +366,7 @@ def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
                                           "miss": int(bool(sp) and os.path.isabs(sp) and not os.path.exists(sp)),
                                           "ch": _dup_key(h, c), "rm": rm, "bg": bg, "tdef": hook_tdef(ev, h), "qwhy": qwhy,
                                           "over": over,
-                                          "nomatch": _nomatch(ev, m, tools), **({"off": it["off"]} if it.get("off") else {})})
+                                          "nomatch": _nomatch(ev, m, tools), **{k: it[k] for k in ("off", "org") if it.get(k)}})
     order = list(EVENTS) + sorted(e for e in by if e not in EVENTS)
     return [{"ev": e, "hooks": by.get(e, [])} for e in order if e in EVENTS or by.get(e)]
 

@@ -415,7 +415,7 @@ class ApproveJs(unittest.TestCase):
 
 
 HOOK_RUN = r"""
-const TV = j => T(j.msg).replace('{n}', j.vars.n), copies = [];
+const TV = j => T(j.msg).replace('{n}', j.vars.n), copies = [], hookOffWhy = c => c === 'managed-only' ? 'why:' + c : '';
 let copyOk = true;
 function copyText(t){ copies.push(t); return Promise.resolve(copyOk); }
 __NOPROMPT__
@@ -454,6 +454,7 @@ __MPFACT__
   // R4
   SESS = [];
   R.unk = await load({accounts: [{name: 'x<i>', state: 'unknown'}], line: ''});
+  R.hoff = await load({accounts: [{name: 'w<', state: 'off', off: 'managed-only'}, {name: 'v', state: 'off', off: 'zz'}], line: ''});
   R.bad = [];
   for(const h of [undefined, null, {accounts: [], line: ''}, {accounts: 'x', line: ''}, {accounts: [{name: 'n', state: 'missing'}]},
     {accounts: [{name: 'n', state: 'other'}], line: LINE}, {accounts: [null], line: LINE}]) R.bad.push(await load(h));
@@ -492,6 +493,13 @@ class ApproveHookRowJs(unittest.TestCase):
         self.assertNotIn("Hook not connected", R["on"])
         self.assertTrue(R["stk"])
         self.assertEqual([R["off"], R["loading"], R["err"], R["unsup"]], ["", "", "", ""])
+
+    def test_off_by_settings_row(self):
+        h = self.R["hoff"]
+        self.assertIn(">Hook turned off: w&lt; — why:managed-only<", h)
+        self.assertIn(">Hook turned off: v<", h)   # an unknown reason code is not shown
+        self.assertNotIn("Hook not connected", h)
+        self.assertNotIn(COPY_BTN, h)
 
     def test_r1_row_follows_the_passkey_row(self):
         with open(os.path.join(ROOT, "web", "js", "90c-features.js"), encoding="utf-8") as f:

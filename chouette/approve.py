@@ -19,8 +19,8 @@ import stat
 import sys
 import time
 
-from chouette import claude_roots, config
-from chouette.sessions_health import plugin_on
+from chouette import claude_roots, config, hook_managed
+from chouette.sessions_health import own_plugins
 from chouette.work import _SID_SAFE
 
 APPROVE_DIR = os.path.join(config.DATA_DIR, "approve")
@@ -243,15 +243,12 @@ def _settings(d):
     return cfg
 
 
-def _hook_state(cfg):
-    """on | missing | unknown for one parsed settings.json: does a PermissionRequest hook run perm_approve.py?"""
-    plug = plugin_on(cfg)
+def _hook_state(cfg, plug=()):
+    """on | missing | unknown for one parsed settings.json: is perm_approve.py a PermissionRequest hook? `plug` = own_plugins of the account."""
     hooks = cfg.get("hooks", {})
     groups = hooks.get("PermissionRequest", []) if isinstance(hooks, dict) else None
     if not isinstance(groups, list) and not plug:
         return "unknown"
-    if cfg.get("disableAllHooks") is True:   # neither the plugin's hook nor a pasted one runs
-        return "missing"
     if plug:
         return "on"
     cmds = [h.get("command") for g in groups if isinstance(g, dict) and isinstance(g.get("hooks"), list)
@@ -279,7 +276,8 @@ def _hook_line():
 
 
 def hook_status():
-    """{accounts: [{name, state}], line}: is the approval hook in each account's settings.json; `line` only when one is missing.
+    """{accounts: [{name, state, off?}], line}: is the approval hook in each account's settings.json; `line` only when one is missing.
+    State «off» + `off` (hook_managed.off_rule code): settings keep it from running, so the line to paste would not help.
     Read on every call, no memo: «Check again» must see an edit at once. Never raises.
     ⚠Only the state and the account label leave here, never a value or an error text of that file (it may hold keys)."""
     try:
@@ -288,14 +286,17 @@ def hook_status():
         return {"accounts": [], "line": ""}
     out = []
     for a in accts:
+        why = ""
         try:
             cfg = _settings(a["dir"])
             if cfg is None and not a["primary"] and not os.path.isdir(os.path.join(a["dir"], "projects")):
                 continue   # an extra account that was never used
-            st = "missing" if cfg is None else _hook_state(cfg)
+            pids = own_plugins(cfg, a["dir"])
+            st = _hook_state(cfg or {}, pids)
+            why = hook_managed.own_off(a["dir"], pids) if st != "unknown" else ""
         except (OSError, ValueError, RecursionError):
             st = "unknown"
-        out.append({"name": a["label"], "state": st})
+        out.append({"name": a["label"], "state": "off", "off": why} if why else {"name": a["label"], "state": st})
     return {"accounts": out, "line": _hook_line() if any(x["state"] == "missing" for x in out) else ""}
 
 

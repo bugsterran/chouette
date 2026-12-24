@@ -120,6 +120,13 @@ def off_rule(cfg):
     return reason
 
 
+def own_off(cfg, pids=()):
+    """Why no hook of the person's own (user settings, or one of plugins `pids`) runs in config dir `cfg`, or "" when one can."""
+    rule = off_rule(cfg)
+    whys = [rule("user")] + [rule("plugin", p) for p in pids]
+    return "" if "" in whys else whys[0]
+
+
 def _entries(docs):
     """(event, matcher as written, [hook objects]) per hook group of parsed settings; wrong-shaped parts are skipped."""
     for doc in docs:

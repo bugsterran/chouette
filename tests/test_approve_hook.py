@@ -80,11 +80,28 @@ class States(_Base):
                 ("prompt", perm({"hooks": [{"type": "prompt", "command": own}]}), "missing"),
                 ("notification", {"hooks": {"Notification": [group(own)]}}, "missing"),
                 ("plugin-off", {"enabledPlugins": {"chouette@chouette": False}}, "missing"),
-                ("all-off", dict(perm(group(own)), disableAllHooks=True), "missing"),
-                ("all-off-plugin", {"enabledPlugins": {"chouette@chouette": True}, "disableAllHooks": True}, "missing")):
+                ("all-off", dict(perm(group(own)), disableAllHooks=True), "off"),
+                ("all-off-plugin", {"enabledPlugins": {"chouette@chouette": True}, "disableAllHooks": True}, "off")):
             self.account(label, cfg)
             want[label] = st
         self.assertEqual(self.states(), want)
+
+    def test_off_by_settings(self):
+        """Settings that keep the hook from running: «off» with the reason and no line to paste; a plugin the organization forces on still runs."""
+        def org(cfg):
+            with open(os.path.join(self.tmp, "main", "remote-settings.json"), "w", encoding="utf-8") as f:
+                f.write(cfg if isinstance(cfg, str) else json.dumps(cfg))
+            return A.hook_status()
+        self.account("main", perm(group("sh /x/perm_approve.py")))
+        off = {"accounts": [{"name": "main", "state": "off", "off": "managed-only"}], "line": ""}
+        on = {"accounts": [{"name": "main", "state": "on"}], "line": ""}
+        self.assertEqual(org({"allowManagedHooksOnly": True}), off)
+        self.assertEqual(org({"allowManagedHooksOnly": True, "enabledPlugins": {"chouette@chouette": True}}), on)
+        self.assertEqual(org("{broken"), on)   # unknown is never off
+        self.account("bare", projects=True)
+        self.assertEqual(self.states()["bare"], "missing")
+        self.account("bad", raw=b"{")
+        self.assertEqual(self.states()["bad"], "unknown")
 
     def test_R1_line_only_when_missing(self):
         # R1/R2: nothing to paste while every account is on or could not be read

@@ -3,7 +3,7 @@ import json
 import os
 import re
 import time
-from chouette import claude_roots
+from chouette import claude_roots, hook_managed
 from chouette.config import CFG
 from chouette.warn import SOFT_WIN_S, WARN_TTL_S, _SOFT, _THREAD_DEAD, _WARN_LOG, _warn_lock, warn_once
 from chouette.ident import _sid8
@@ -54,18 +54,18 @@ PERM_HOOK_CHECK_S = 300
 _perm_chk = {"at": 0.0, "mt": {}}   # throttle + per-settings-file (mtime, ok) memo
 
 
-def plugin_on(cfg):
-    """True when a parsed settings.json (dict) enables the Chouette plugin, which ships every hook."""
-    plugs = cfg.get("enabledPlugins") if isinstance(cfg.get("enabledPlugins"), dict) else {}
-    return any(isinstance(k, str) and k.split("@")[0] == "chouette" and bool(v) for k, v in plugs.items())
+def own_plugins(cfg, d):
+    """Enabled ids of the Chouette plugin (it ships every hook) for a parsed settings.json of account dir `d`.
+    ⚠The organization's managed value beats the person's."""
+    plugs = cfg.get("enabledPlugins") if isinstance(cfg, dict) else None
+    plugs = dict(plugs if isinstance(plugs, dict) else {}, **hook_managed.managed_plugins(d))
+    return [k for k, v in plugs.items() if isinstance(k, str) and k.split("@")[0] == "chouette" and v]
 
 
 def _has_perm_hook(cfg):
-    """Settings carry a Notification command naming perm_mark.py, or enable the Chouette plugin (which ships it)."""
+    """Settings carry a Notification command naming perm_mark.py."""
     if not isinstance(cfg, dict):
         return False
-    if plugin_on(cfg):
-        return True
     hooks = cfg.get("hooks") if isinstance(cfg.get("hooks"), dict) else {}
     groups = hooks.get("Notification") if isinstance(hooks.get("Notification"), list) else []
     return any("perm_mark.py" in str(h.get("command") or "")
@@ -74,7 +74,7 @@ def _has_perm_hook(cfg):
 
 
 def perm_hook_check(now=None):
-    """Warn per signed-in account whose settings.json lacks the perm_mark hook. Returns missing labels (tests).
+    """Warn per signed-in account whose settings.json lacks the perm_mark hook or whose settings turn hooks off. Returns their labels (tests).
 
     ⚠Reads hook names only, never the file's values (it may hold API keys)."""
     now = now or time.time()
@@ -98,9 +98,15 @@ def perm_hook_check(now=None):
                     cfg = json.load(f)
             except (OSError, ValueError):
                 cfg = None
-            memo = (mt, _has_perm_hook(cfg))
+            memo = (mt, _has_perm_hook(cfg), {"enabledPlugins": cfg.get("enabledPlugins")} if isinstance(cfg, dict) else {})
             _perm_chk["mt"][path] = memo
-        if not memo[1]:
+        pids = own_plugins(memo[2], a["dir"])   # ⚠not memoised: managed settings change without this file changing
+        if hook_managed.own_off(a["dir"], pids):   # first: installing the hook would not help
+            miss.append(a["label"])
+            warn_once("hooks:off:" + a["label"],
+                      "Account {name}: settings turn hooks off (disableAllHooks or allowManagedHooksOnly) — «Awaiting approval» will not show",
+                      vars={"name": a["label"]})
+        elif not memo[1] and not pids:
             miss.append(a["label"])
             warn_once("hooks:perm_mark:" + a["label"],
                       "Account {name} settings lack the perm_mark Notification hook — «Awaiting approval» will not show"

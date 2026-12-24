@@ -8,6 +8,7 @@ import json
 import os
 import time
 import zlib
+from chouette import hook_managed
 from chouette.memo import BoundedMemo
 from chouette.config import CFG_READ_MAX, claude_home, claude_json, read_bytes, read_text  # noqa: F401 (re-exported)
 from chouette.warn import warn_once
@@ -164,10 +165,9 @@ def _settings_files(cwd, root):
 
 
 def _hooks(cwd, root):
-    """[{event, n}] — n = hook entries configured for that event across settings files. ⚠No commands."""
+    """[{event, n}] — n = hook entries configured for that event across settings files, the organization's included. ⚠No commands."""
     cnt = {}
-    for p in _settings_files(cwd, root):
-        h = _json_file(p).get("hooks")
+    for h in [_json_file(p).get("hooks") for p in _settings_files(cwd, root)] + [hook_managed.managed_groups(CLAUDE_DIR)]:
         if not isinstance(h, dict):
             continue
         for ev, groups in h.items():

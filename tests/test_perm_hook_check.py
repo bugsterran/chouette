@@ -49,6 +49,20 @@ class PermHookCheck(unittest.TestCase):
         self.assertEqual(SH.perm_hook_check(NOW), [])
         self.assertEqual(self.warns, [])
 
+    def test_hooked_but_off_warns(self):
+        """A hook that settings keep from running gets its own warning, without the «run setup-claude» advice; a managed change is seen at once."""
+        self._write("main", dict(HOOKED, disableAllHooks=True))
+        self._write("work", HOOKED)
+        self.assertEqual(SH.perm_hook_check(NOW), ["main"])
+        with open(os.path.join(self.tmp, "work", "remote-settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"allowManagedHooksOnly": True}, f)
+        self.assertEqual(SH.perm_hook_check(NOW + SH.PERM_HOOK_CHECK_S), ["main", "work"])
+        self.assertEqual({w[0] for w in self.warns}, {"hooks:off:main", "hooks:off:work"})
+        self.assertNotIn("setup-claude", repr(self.warns))
+        with open(os.path.join(self.tmp, "work", "remote-settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"allowManagedHooksOnly": True, "enabledPlugins": {"chouette@chouette": True}}, f)
+        self.assertEqual(SH.perm_hook_check(NOW + 2 * SH.PERM_HOOK_CHECK_S), ["main"])
+
     def test_unused_account_skipped(self):
         self.assertEqual(SH.perm_hook_check(NOW), [])     # no settings.json, no projects/ = fresh install
         self.assertEqual(self.warns, [])
