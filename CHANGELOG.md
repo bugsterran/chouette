@@ -56,6 +56,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: an unfolded flow in the «Connections» tree stays the same flow after the map is rebuilt with flows added or removed.
 - Pipelines: with `requireGates`, a commit is no longer refused when the required stage ran in the background, has finished and its gate passed.
 - Security checks: a `pyproject.toml` that is not a regular file no longer blocks the run.
+- Timeline: the close button and «Collapse all» of the «Changes» rail are no longer cut off when the baseline is «Since session start».
 - Linux: finished sessions and agents show how long they ran instead of «0s» in the Timeline, History and pipelines.
 - Git: repositories created with the SHA-256 object format show their branch, uncommitted changes, diffs and blame; most git reads failed there.
 - Branches: a worktree folder renamed only in letter case shows its session on its card again (macOS).

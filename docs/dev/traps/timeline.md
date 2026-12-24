@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Timeline
 
+- **The rail header clipped its own × button** (`web/css/22b-timeline-rail.css` `#tlgr .tlgrh`).
+  - Cause: one nowrap row in a panel with `overflow:hidden`; ★2026-12-24 with «Since session start» the row needs 303 px in a 238 px rail, so «Collapse all» was cut and × was out of view. The Overview copy already wrapped.
+  - ⇒ the header wraps and × is pinned top right. Test `tests/test_tlg_rail_shared_js.py`.
+  - ⚠Measure the header with the longest baseline label; «Uncommitted» alone fits.
+
 - **The «Changes» rail renderer is shared with the Overview box** (77b `tlgRailPanelHtml`, `tlgRailSessOf`; 77 `tlgNextRepos`).
   - Cause: two renderers over the same git data drifted apart (other markup, other counts, other fold state).
   - ⇒ every rail function takes an optional session list `ss` (default = the Gantt rows); both views read the same `tlgC` replies at the same `tlgBase` and fold by the same `chouette.tlgRailFold` keys; `tlgPaint` on the Overview tab calls `ovPaint` instead of touching `#tlgb`/`#tlgr`.

@@ -1,5 +1,6 @@
 """Overview «Changes» box = the Timeline rail renderer (77b tlgRailPanelHtml over tlgRailSessOf(SESS)): same markup classes,
 same groups and +/- counts as the Gantt rows, same fold keys; 77 tlgNextRepos (the Overview fetch queue) and tlgPaint routing."""
+import os
 import re
 import shutil
 import unittest
@@ -117,6 +118,13 @@ class TlgNextRepos(unittest.TestCase):
                       "document.getElementById = id => { R.ids.push(id); return null; };"
                       "mainView = 'ov'; tlgPaint(); " + js_fn("tlgTick") + " tlgTick(); R.n = R.urls.length;")
         self.assertEqual((r["ov"], r["rail"], r["chip"], r["ids"], r["n"]), (1, 0, 0, [], 0))   # tlgTick stays Timeline-only
+
+    def test_timeline_header_wraps_and_keeps_the_close_button(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "css",
+                               "22b-timeline-rail.css"), encoding="utf-8") as f:
+            css = f.read()
+        self.assertIn("#tlgr .tlgrh{position:relative;flex-wrap:wrap;row-gap:4px;padding-right:26px}", css)
+        self.assertIn("#tlgr .tlgrx{position:absolute;top:9px;right:6px}", css)
 
 
 if __name__ == "__main__":
