@@ -148,7 +148,7 @@ function mcpcKindDraft(row, k, it){
 // Hook detail: configured files (scope · path · matcher) and this session's runs per hook name. ⚠Only those fields are read.
 function mcpcKindHookRows(it, now, nc){
   const fs = (Array.isArray(it.files) ? it.files : []).filter(f => f && typeof f === 'object');
-  const fl = fs.length ? '<div class=mcpcflist>' + fs.map(f => '<div><code>' + esc(String(f.path || '—')) + '</code> · ' + esc(mcpcScopeLbl(f.scope))
+  const fl = fs.length ? '<div class=mcpcflist>' + fs.map(f => '<div>' + (!f.path && f.scope === 'managed' ? esc(T('Set by your organization')) : '<code>' + esc(String(f.path || '—')) + '</code>') + ' · ' + esc(mcpcScopeLbl(f.scope))
     + (f.matcher ? ' · ' + esc(T('Matcher')) + ' <code>' + esc(String(f.matcher)) + '</code>' : '') + '</div>').join('') + '</div>' : esc(String(it.path || '—'));
   const subs = (Array.isArray(it.subs) ? it.subs : []).filter(s => s && typeof s.name === 'string' && +s.n > 0)
     .map(s => ({key: '', label: s.name, n: +s.n, last: s.last})).sort((a, z) => z.n - a.n);

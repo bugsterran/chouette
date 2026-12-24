@@ -75,6 +75,9 @@ def verdict(body, days):
         hooks = e.get("hooks") or []
         seen = {}
         for h in hooks:
+            if h.get("scope") == "managed":   # nothing the person can fix, and never the twin of a user hook
+                h.pop("vd", None)
+                continue
             total += 1
             # cx/gm events carry their Claude Code lane (Gemini BeforeTool = PreToolUse).
             flagged.append((h, _hook_vd(ev, h, seen, days, bool(body.get("scanning")), e.get("lane") or "")))

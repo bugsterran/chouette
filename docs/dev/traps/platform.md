@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **Organization-managed hooks are listed stripped, with no run count** (`chouette/hook_managed.py` `managed_groups`, `chouette/toolinv.py` `_raw_items`).
+  - ⚠Strip at the source: only event, matcher, type, timeout and script basename leave `hook_managed`, so no consumer (Harness, Tools, Session tools, their file views) holds a command, path, argument, url or prompt. Never pass a managed command to `harness.cmd_name`: on `sh -c "cat /a/b"` it returns part of an argument. `_label` names a script only when the token is certainly it (first command, or a path / script extension after a known interpreter); otherwise the interpreter, or nothing. ⚠Never widen it by guessing: `/opt/x/run <key>` and `A=${A:-a b} x.sh` once gave a word of an argument. `tests/test_hook_managed_list.py` `test_label_table`, `test_no_leak`.
+  - ⚠No per-row count: the managed phase raises only the event total `_oh`, which has no matcher and holds the user's firings too. `n` stays None (`qwhy` `managed`), never 0.
+  - ⚠On PreToolUse a managed hook is not one of the «k hooks combined» (own phase, own firing); on other events it runs in the same firing and counts. It never enters `post` (`hook_over`), `hks` (`loadPart`), `_flags` or the verdict. `test_user_rows_unchanged`.
+  - ⚠A broken `remote-settings.json` lists nothing and does not fall through to the system file. Not read: MDM / registry policy and `managedSourcesBehavior`, so hooks can be missing, or file hooks shown that do not apply.
 - **Every hook on Bash read twice its runs and half its time** (`chouette/hook_managed.py`, `chouette/otel.py` `_otel_ingest`).
   - Cause: with a matching hook in the organization's `remote-settings.json`, Claude Code runs PreToolUse in two phases and sends one `hook_execution_complete` each, same `hook_name`, no tool id (★CLI 2.1.358, 2026-12-24: `num_hooks` 1 at 17 ms, then 10 at 73 ms; without user settings only the 1).
   - ⇒ A firing with exactly the managed hook count, below what the user settings alone would run, raises only the event total (`_oh`), not `_ohn`/`_ohx`. `tests/test_otel_hooks.py` `ManagedPhaseCase`.

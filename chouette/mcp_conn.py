@@ -34,7 +34,7 @@ MC_CACHE_N = 64              # cached session results / Codex rollout files kept
 MC_NAME_MAX = 120
 MC_JSON_MAX = 1 << 20        # mcp.json / trust.json bytes read at most (larger -> treated as unreadable)
 MC_PLATS = ("cc", "cx", "pi", "gm")
-MC_SCOPES = ("project", "user", "plugin", "cloud", "seen")
+MC_SCOPES = ("project", "user", "plugin", "managed", "cloud", "seen")
 MC_STATES = ("ok", "fail", "auth", "unknown")
 MC_KINDS = ("skill", "agent", "hook")   # `kinds` block; the Skills chip also holds slash commands (kind cmd)
 MC_KIND_MAX = 150            # nodes per kind; used items are kept first, `more` = dropped count
@@ -97,8 +97,8 @@ def _cc_state(keys, st, auth):
 
 
 def _loadable(it, cw):
-    """Item a session in realpath `cw` loads: user · enabled plugin · project whose proj is exactly cwd (every kind)."""
-    return bool(it["scope"] == "user" or (it["scope"] == "plugin" and it["on"])
+    """Item a session in realpath `cw` loads: user · managed · enabled plugin · project whose proj is exactly cwd (every kind)."""
+    return bool(it["scope"] in ("user", "managed") or (it["scope"] == "plugin" and it["on"])
                 or (it["scope"] == "project" and cw and it["proj"] and os.path.realpath(it["proj"]) == cw))
 
 
@@ -214,7 +214,7 @@ def _hook_rows(items, use):
         d = evs.setdefault(e, {"name": e, "scope": it["scope"], "plug": plug, "path": toolinv._abbrev(it["path"]),
                                "files": [], "subs": {}, "n": None, "last": None})
         m = g.get("matcher") if isinstance(g, dict) else None
-        if len(d["files"]) < MC_FILE_MAX:
+        if len(d["files"]) < MC_FILE_MAX or it["scope"] == "managed":   # sorted last, so the cap would hide it first
             d["files"].append({"scope": it["scope"], "path": toolinv._abbrev(it["path"]),
                                "matcher": m[:MC_NAME_MAX] if isinstance(m, str) else ""})
     for k, u in use.items():

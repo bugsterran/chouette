@@ -26,6 +26,7 @@ DEMO_TOOLS = [
     ("agent", "scout", "user", "", "~/.pi/agent/agents/scout.md", 1500, True, True, None, 0, [], "pi"),
     ("mcp", "mailbox", "user", "", "~/.codex/config.toml", 180, True, True, None, 0, [], "cx"),
     ("hook", "BeforeTool", "user", "", "~/.gemini/settings.json", 150, False, True, None, 0, [], "gm"),
+    ("hook", "PreToolUse Bash", "managed", "", "", None, True, True, None, 0, []),   # last, so the ids above stay
 ]
 
 
@@ -76,8 +77,8 @@ def _demo_row(a, i, t):
     k, n, sc, pj, p, b, on, ro, us, lh, fl = t[:11]
     lb = None if len(t) > 11 else DEMO_LOAD.get((k, n))
     r = {"id": _DEMO_ID % (k, i + 1), "kind": k, "name": n, "scope": sc, "proj": pj, "path": p, "bytes": b,
-         "tok": int(round(b / 3.5)), "on": on, "ro": ro, "uses": us, "last": int(a - lh * H) if us else 0,
-         "sha": "%064x" % (i + 1), "flags": fl, "loadB": lb, "load": None if lb is None else int(round(lb / 3.5)),
+         "tok": None if b is None else int(round(b / 3.5)), "on": on, "ro": ro, "uses": us, "last": int(a - lh * H) if us else 0,
+         "sha": "" if sc == "managed" else "%064x" % (i + 1), "flags": fl, "loadB": lb, "load": None if lb is None else int(round(lb / 3.5)),
          "plug": "browser" if sc == "plugin" and len(t) <= 11 else ""}   # the one demo plugin
     r["plugId"] = "browser@demo" if r["plug"] else ""   # same key as toolinv rows; the demo toggle POST writes nothing
     r["loadPart"] = r["load"]   # no demo hook shares its records
@@ -97,6 +98,8 @@ def _demo_tools(a, path, tid):
     if r["kind"] == "mcp":
         text = json.dumps({"command": "npx", "args": ["-y", "demo-" + r["name"]], "env": {"API_KEY": "••••"}},
                           ensure_ascii=False, indent=2)
+    elif r["scope"] == "managed":   # = toolinv.tool_file: the stripped entry, no file behind it
+        return 200, {"ok": True, "id": r["id"], "kind": "hook", "text": "event: PreToolUse\nmatcher: Bash\ncommand: org-guard.sh", "sha": "", "mtime": 0}
     elif r["kind"] == "hook":
         text = "event: %s\nmatcher: \ncommand: ~/bin/notify-done" % r["name"]
     else:
@@ -105,10 +108,12 @@ def _demo_tools(a, path, tid):
 
 
 def _hk(scope, cmd, eff, n, matcher="", timeout=None, miss=0, ch="", src="settings.json", open_="", nomatch=0, cost=None, plug=""):
-    rm = "" if plug else "r" + hashlib.sha256(("%s\0%s\0%s" % (scope, cmd, matcher)).encode("utf-8")).hexdigest()[:16]
-    return {"open": open_, "scope": scope, "src": src, "matcher": matcher, "cmd": cmd, "timeout": timeout, "eff": eff,
-            "desc": "", "n": n, "last": 0, "quiet": int(not n), "plug": plug, "miss": miss, "ch": ch or cmd[:8], "nomatch": nomatch,
+    mg = scope == "managed"
+    rm = "" if plug or mg else "r" + hashlib.sha256(("%s\0%s\0%s" % (scope, cmd, matcher)).encode("utf-8")).hexdigest()[:16]
+    r = {"open": open_, "scope": scope, "src": src, "matcher": matcher, "cmd": cmd, "timeout": timeout, "eff": eff,
+            "desc": "", "n": n, "last": 0, "quiet": int(not n), "plug": plug, "miss": miss, "ch": "" if mg else ch or cmd[:8], "nomatch": nomatch,
             "cost": cost, "rm": rm}   # hook-run counts {runs, avg, blk, out, k} or None (= not measured yet)
+    return dict(r, qwhy="managed") if mg else r
 
 
 def _demo_harness(a, path):
@@ -122,7 +127,8 @@ def _demo_harness(a, path):
           {"ev": "UserPromptSubmit", "hooks": [_hk("user", "prompt-tag.py", "inject", 88)]},
           {"ev": "PreToolUse", "hooks": [_hk("user", "guard.py", "block", 120, "Bash"), _hk("project", "lint-gate.sh", "block", None, "Edit|Write", nomatch=1),
                                          _hk("project", "guard.py", "block", None, "Bash", src=".claude/settings.json"),
-                                         _hk("plugin", "browser-guard.mjs", "log", 7, "mcp__browser__.*", src="hooks.json", plug="browser")]},
+                                         _hk("plugin", "browser-guard.mjs", "log", 7, "mcp__browser__.*", src="hooks.json", plug="browser"),
+                                         _hk("managed", "org-guard.sh", "ext", None, "Bash", timeout=10, src="managed")]},
           {"ev": "PostToolUse", "hooks": [_hk("user", "audit-log.py", "log", 300, cost={"runs": 60, "avg": 30, "blk": 0, "out": 0, "k": 1})]},
           {"ev": "Stop", "hooks": [_hk("user", "summarize.py", "inject", 12, timeout=90)]}]
     for e in ev:
@@ -451,9 +457,10 @@ def _demo_kinds(now, k):
         p = base(sc, "guard") + ("/hooks/hooks.json" if sc == "plugin" else "/settings.json")
         n = sum(r for _h, r in subs) or None   # = mcp_conn._hook_rows: an event with no record is unknown, not 0
         hk.append({"name": ev, "scope": sc, "plug": "guard" if sc == "plugin" else "", "path": p, "n": n, "last": last(n, ago) if n else None,
-                   "files": [{"scope": sc, "path": p, "matcher": m} for m in ms],
+                   "files": [{"scope": sc, "path": p, "matcher": m} for m in ms]
+                   + ([{"scope": "managed", "path": "", "matcher": "Bash"}] if ev == "PreToolUse" else []),
                    "subs": [{"name": h, "n": r, "last": last(r, ago)} for h, r in subs]})
-    order = ("project", "user", "plugin", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order
+    order = ("project", "user", "plugin", "managed", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order
     return dict((kd, {"supported": True, "more": 0, "items": sorted(rows, key=lambda r: (order.index(r["scope"]), r["plug"], r["name"].lower()))})
                 for kd, rows in (("skill", sk), ("agent", ag), ("hook", hk)))
 
@@ -472,7 +479,7 @@ def _demo_pi_kinds():
            "path": (proj if sc == "project" else home) + "/agents/%s.md" % nm} for nm, sc in DEMO_PI_AG]
     hk = [{"name": nm, "scope": "user", "plug": "", "path": home + "/extensions/%s.ts" % nm, "n": None, "last": None,
            "files": [{"scope": "user", "path": home + "/extensions/%s.ts" % nm, "matcher": ""}], "subs": []} for nm in DEMO_PI_EXT]
-    order = ("project", "user", "plugin", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order
+    order = ("project", "user", "plugin", "managed", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order
     return dict((kd, {"supported": True, "more": 0, "counts": False,
                       "items": sorted(rows, key=lambda r: (order.index(r["scope"]), r["plug"], r["name"].lower()))})
                 for kd, rows in (("skill", sk), ("agent", ag), ("hook", hk)))
@@ -504,7 +511,7 @@ def _demo_gm_kinds():
         p = (proj if sc == "project" else home) + "/settings.json"
         hk.append({"name": ev, "scope": sc, "plug": "", "path": p, "n": None, "last": None,
                    "files": [{"scope": sc, "path": p, "matcher": m} for m in ms], "subs": []})
-    order = ("project", "user", "plugin", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order
+    order = ("project", "user", "plugin", "managed", "cloud", "seen")   # = mcp_conn.MC_SCOPES display order
     return dict((kd, {"supported": True, "more": 0, "counts": False,
                       "items": sorted(rows, key=lambda r: (order.index(r["scope"]), r["plug"], r["name"].lower()))})
                 for kd, rows in (("skill", sk), ("agent", ag), ("hook", hk)))

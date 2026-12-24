@@ -4,7 +4,7 @@ let TOOLS = null, toolsAt = 0, toolsBusy = false, TOOLF = null;   // TOOLF = {id
 // List order inside each kind group: 'default' (server order) or 'load' (Load ÷ (30-day uses + 1), see tvwSort).
 let TOOLSORT = typeof lsGet === 'function' && lsGet('chouette.toolsSort', 'default') === 'load' ? 'load' : 'default';
 const TOOL_KINDS = [['skill', 'Skills'], ['agent', 'Agents'], ['cmd', 'Commands'], ['mcp', 'MCP servers'], ['hook', 'Hooks']];
-const TOOL_SCOPE = { user: 'user', project: 'project', plugin: 'plugin' };   // shown through T(); an unknown scope is shown raw
+const TOOL_SCOPE = { user: 'user', project: 'project', plugin: 'plugin', managed: 'managed' };   // shown through T(); an unknown scope is shown raw
 const TOOL_FLAG = { unused: 'unused', dup: 'duplicate', near: 'similar', shadow: 'overridden' };
 // «overridden» = a user agent that a same-name project agent replaces in those projects; the tooltip names them.
 function tvwFlagTip(r, f){
@@ -57,7 +57,7 @@ function tvwVdRow(h){ return h && hnVd(h) ? '<tr class=tvwvdr><td colspan=7>' + 
 // ⚠load null = not measured (other CLI, MCP needs a connection, hook still scanning): blank with a reason, never 0.
 function tvwLoadCell(r){
   if(r.load == null){
-    const why = r.plat ? 'Measured for Claude Code only' : r.kind === 'mcp' ? 'Not measurable without connecting' : '';
+    const why = r.plat ? 'Measured for Claude Code only' : r.kind === 'mcp' ? 'Not measurable without connecting' : r.scope === 'managed' ? 'Load of managed hooks is not measured' : '';
     return '<td class=brv' + (why ? ' title="' + esc(T(why)) + '"' : '') + '></td>';
   }
   const tt = [r.loadB != null ? T('Load bytes') + ' ' + r.loadB : '', r.bytes != null ? T('File bytes') + ' ' + r.bytes : ''].filter(Boolean).join(' · ');
@@ -114,6 +114,7 @@ function tvwRow(r, h, mp){
   const pj = r.proj ? (typeof projAlias === 'function' && projAlias(r.proj)) || String(r.proj).split(/[\\/]/).pop() : '';
   const fl = (r.flags || []).map(f => TOOL_FLAG[f] ? '<em class="tvwf tvwf-' + esc(f) + '"' + tvwFlagTip(r, f) + '>' + esc(T(TOOL_FLAG[f])) + '</em>' : '').join('');
   const ps = tvwPipes(h), nc = ps ? '"brn tvwnp"' : 'brn';
+  const pth = !r.path && r.scope === 'managed' ? T('Set by your organization') : r.path;   // the server sends no path for a managed hook
   // ⚠Uses are keyed by name only, so a project row counts every project's calls of that name.
   const ut = [r.last ? stamp(r.last) : '', r.scope === 'project' && r.kind !== 'hook' ? T('Uses of this name in all projects') : ''].filter(Boolean).join(' · ');
   return '<tr class="tvwr' + (TOOLF && TOOLF.id === r.id ? ' on' : '') + (r.on ? '' : ' off') + (h ? hnVdCls(h) : '') + '" data-tid="' + esc(r.id) + '" tabindex=0' + (h ? hnVdAttr(h) : '') + '>'
@@ -121,10 +122,10 @@ function tvwRow(r, h, mp){
     // Plugin rows drop the «plugin:» prefix (the scope column says plugin); ⚠the cell is nowrap+ellipsis, so every row's title carries the full name + read-only mark
     + '<td class=' + nc + ' title="' + esc(String(r.name) + (r.ro ? ' · ' + T('read-only') : '')) + '">'
     + esc(r.scope === 'plugin' && String(r.name).includes(':') ? String(r.name).slice(String(r.name).indexOf(':') + 1) : r.name) + (r.ro ? ' <s>' + esc(T('read-only')) + '</s>' : '') + ps + '</td>'
-    + '<td class="brd tvwp" title="' + esc(r.path) + '">' + esc(r.path) + '</td>'
+    + '<td class="brd tvwp" title="' + esc(pth) + '">' + esc(pth) + '</td>'
     + tvwLoadCell(r)
     // ⚠uses null = not counted (hooks; other CLIs keep no per-tool use log): blank with a reason, never «—» or 0
-    + (r.uses == null || r.kind === 'hook' ? '<td class=brv title="' + esc(T(r.kind === 'hook' && !r.plat ? 'Run counts of hooks are in Harness' : 'Uses are counted for Claude Code only')) + '"></td>'
+    + (r.uses == null || r.kind === 'hook' ? '<td class=brv title="' + esc(T(r.scope === 'managed' ? 'Runs of managed hooks are not counted' : r.kind === 'hook' && !r.plat ? 'Run counts of hooks are in Harness' : 'Uses are counted for Claude Code only')) + '"></td>'
       : '<td class=brv' + (ut ? ' title="' + esc(ut) + '"' : '') + '>' + (r.uses ? r.uses : '—') + '</td>')
     + '<td class=tvwfs>' + fl + '</td>'
     + '<td class="brd tvwo">' + esc(r.on ? T('on') : T('off', 'state')) + '</td></tr>' + tvwVdRow(h);
@@ -194,7 +195,7 @@ async function tvwOpen(id){
   if(TOOLF && TOOLF.id === id){ TOOLF = null; tvwRepaint(id); return; }
   const r = ((TOOLS && TOOLS.items) || []).find(x => x.id === id);
   if(!r) return;
-  TOOLF = { id, name: r.name, path: r.path, text: null };
+  TOOLF = { id, name: r.name, path: !r.path && r.scope === 'managed' ? T('Set by your organization') : r.path, text: null };
   tvwRepaint(id);
   let v;
   try{ v = await getJSON('/api/tools/file?id=' + encodeURIComponent(id)); }

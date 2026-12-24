@@ -79,7 +79,7 @@ function mcpcDraftHtml(row, srv, act){
     + (MCPC.msg ? '<div class="mcpcwhy err">' + esc(MCPC.msg) + '</div>' : '');
 }
 function mcpcScopeLbl(sc){
-  return sc === 'user' ? T('user') : sc === 'project' ? T('project') : sc === 'plugin' ? T('plugin') : sc === 'cloud' ? 'claude.ai'
+  return sc === 'user' ? T('user') : sc === 'project' ? T('project') : sc === 'plugin' ? T('plugin') : sc === 'managed' ? T('managed') : sc === 'cloud' ? 'claude.ai'
     : sc === 'seen' ? T('seen in records only') : String(sc || '—');
 }
 // Totals from the server; a missing key is counted from the rows (never shown as 0 when there is no answer).

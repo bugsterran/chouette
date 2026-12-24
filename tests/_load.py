@@ -34,6 +34,8 @@ def load():
         ext.EXT_HOOKTOK_FILE = os.path.join(tmp, "ext-hooktok.json")
         # ⚠The rail joins file owners (git_rail._rail_owners -> file_owner.index): without this it scans live transcripts.
         importlib.import_module("chouette.file_owner").CLAUDE_PROJECTS = os.path.join(tmp, "no-projects")
+        # ⚠Managed settings live outside every patched root: without this the machine's own system file is read.
+        importlib.import_module("chouette.hook_managed").SYS_DIR = os.path.join(tmp, "no-managed")
         # ⚠Quota/burn writers: an unstubbed path once wrote a fake plan cut into the live burn-hist-cache.json.
         importlib.import_module("chouette.burn_hist").HIST_CACHE = os.path.join(tmp, "burn-hist-cache.json")
         importlib.import_module("chouette.burn").QB_LIM_CACHE = os.path.join(tmp, "qb-lim-cache.json")

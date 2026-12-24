@@ -946,10 +946,11 @@
    "Next step",
    "user mailbox read-only ~/.codex/config.toml on",
    "Hooks",
-   "# · ≈# tokens",
+   "# · ≈# tokens (partial)",
    "Scope Name Path Load Uses (#t) Flags Status",
-   "user Stop ~/.claude/settings.json # — on",
-   "user BeforeTool read-only ~/.gemini/settings.json off"
+   "user Stop ~/.claude/settings.json # on",
+   "user BeforeTool read-only ~/.gemini/settings.json off",
+   "managed PreToolUse Bash read-only Set by your organization on"
   ],
   "tab:br": [
    "Work units",

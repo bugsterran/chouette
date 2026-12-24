@@ -18,6 +18,7 @@ import time
 
 from chouette import ctxsrc, toolinv
 from chouette.config import DATA_DIR
+from chouette.hook_managed import HM_INTERP as _INTERP
 from chouette.otel_hooks import OHN_AMBIG, hook_bg, hook_cost, hook_fires, hook_fits, hook_over, hook_tdef
 from chouette.timefmt import ymd as _ymd
 from chouette.pipeline import _agent_files, _agents, project_pipelines
@@ -39,7 +40,6 @@ _LANG = {".py": "python", ".js": "js", ".mjs": "js", ".cjs": "js", ".ts": "ts", 
 EFF_INJECT, EFF_BLOCK, EFF_LOG, EFF_BIN, EFF_EXT, EFF_UNKNOWN = "inject", "block", "log", "bin", "ext", "unknown"
 _BIN_MAGIC = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xfe\xed\xfa\xce",
               b"\xca\xfe\xba\xbe")   # ELF · PE · Mach-O 64/32 (both byte orders) · universal
-_INTERP = re.compile(r"^(python[0-9.]*|node|bash|sh|zsh|deno|bun|ruby|perl|env|uv|uvx|npx|run)$")
 _ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _NAME_LIKE = re.compile(r"^[A-Za-z0-9._@+-]+$")
 _RX_INJECT = re.compile(r"additionalContext")
@@ -60,7 +60,7 @@ def _dup_key(h, c):
 
 
 def _src(it):
-    """user · user-local · project · project-local · plugin, from the item scope and its settings file name."""
+    """user · user-local · project · project-local · plugin · managed, from the item scope and its settings file name."""
     if it["scope"] == "plugin":
         return "plugin"
     return it["scope"] + ("-local" if os.path.basename(it["file"]) == "settings.local.json" else "")
@@ -295,6 +295,15 @@ def _hook_cost(ev, m, since, mats, bg=False, other=()):
     return r
 
 
+def _managed_row(h, ev, m):
+    """Row of an organization-managed hook (already stripped by hook_managed): nothing to open or remove.
+    ⚠Runs stay unknown: telemetry gives its phase no matcher of its own."""
+    return {"open": "", "scope": "managed", "src": "managed", "matcher": m[:HN_CMD_MAX], "cmd": h.get("command") or h.get("type") or "hook",
+            "timeout": h.get("timeout"), "eff": EFF_EXT, "desc": "", "n": None, "last": 0, "quiet": 1, "nsrc": "", "nfrom": "", "ndays": 0,
+            "plug": "", "cost": None, "miss": 0, "ch": "", "rm": "", "bg": False, "tdef": hook_tdef(ev, h), "qwhy": "managed",
+            "over": False, "nomatch": 0}
+
+
 def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
     """Rows per event; `paths` (when given) collects ref -> resolved script for /api/harness/file.
     `since` (ymd) enables OTel firing counts (`nsrc` "otel", `nfrom` = first day covered).
@@ -306,8 +315,10 @@ def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
         g = it.get("entry") if isinstance(it.get("entry"), dict) else {}
         ev = str(it["key"][1]) if len(it["key"]) > 1 else ""
         m = g.get("matcher") if isinstance(g.get("matcher"), str) else ""
+        if it["scope"] == "managed" and ev == "PreToolUse":   # own phase, own firing: never one of the «k hooks combined»
+            continue
         mats.setdefault(ev, []).extend(m for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else []) if isinstance(h, dict))
-    post = [(it.get("entry") or {}).get("matcher") for it in items if it["scope"] != "project" and it.get("on") is not False
+    post = [(it.get("entry") or {}).get("matcher") for it in items if it["scope"] not in ("project", "managed") and it.get("on") is not False
             and list(it["key"][1:2]) == ["PostToolUse"] and isinstance(it.get("entry"), dict)]
     dup = {}   # (file, ev, matcher, canonical hook) -> entries seen, the k of rm_key
     for it in items:
@@ -322,6 +333,9 @@ def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
         hs = [h for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else []) if isinstance(h, dict)]
         cs = [h.get("command") if h.get("type", "command") == "command" else None for h in hs]
         for h, c in zip(hs, cs):
+            if it["scope"] == "managed":   # ⚠before _resolve: a bare basename would be looked up on PATH
+                by.setdefault(ev, []).append(_managed_row(h, ev, m))
+                continue
             dk = (os.path.realpath(it["file"]), ev, m, json.dumps(h, sort_keys=True))
             k, dup[dk] = dup.get(dk, 0), dup.get(dk, 0) + 1
             rm = rm_key(it["file"], ev, m, h, k) if can_rm else ""

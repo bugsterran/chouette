@@ -321,6 +321,15 @@ class ManagedPhaseCase(_IngestBase):
         HM._hm.clear()
         self.assertFalse(HM.managed_firing("", "PreToolUse", "PreToolUse:Bash", 1))
 
+    def test_file_source(self):
+        """[R5] managed hooks from the system file make the same double firing as the account's remote settings."""
+        os.remove(os.path.join(self.tmp, "remote-settings.json"))
+        HM._hm.clear()
+        self.assertFalse(HM.managed_firing("", "PreToolUse", "PreToolUse:Bash", 1))
+        self._write("managed-settings.json", [("Bash", ["org"])])
+        with mock.patch.object(HM, "SYS_DIR", self.tmp):
+            self.assertTrue(HM.managed_firing("", "PreToolUse", "PreToolUse:Bash", 1))
+
 
 class HookRulesCase(unittest.TestCase):
     """The documented matcher, background and default-timeout rules of a hook entry."""

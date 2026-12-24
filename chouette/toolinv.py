@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 import re
-from chouette import ctxsrc
+from chouette import ctxsrc, hook_managed
 from chouette.redact import redact
 from chouette.work import _allowed_cwds
 from chouette.toolidx import tool_uses, hook_load, scanning
@@ -339,6 +339,7 @@ def _raw_items():
         hj = os.path.join(d, "hooks", "hooks.json")
         pi += _hook_items(hj, _read_json(hj).get("hooks"), "plugin", "", ro=True, on=on, plug=label)
         items += [dict(x, plug=label, plugId=pid) for x in pi]   # plugId = the enabledPlugins key «Disable»/«Enable» writes
+    items += _hook_items("", hook_managed.managed_groups(cd), "managed", "", ro=True)   # ⚠no file: its path must not go out
     out, seen = [], set()
     for it in items:
         if not encodes(it):
@@ -437,6 +438,8 @@ def scan_items(days=30):
         if it["kind"] in ("skill", "agent", "cmd"):
             b = md_load_bytes(it)
             rows[-1].update(loadB=b, load=None if b is None else ctxsrc._tok(b), loadPart=None if b is None else ctxsrc._tok(b))
+        elif it["scope"] == "managed":   # ⚠never in `hks`: it would take a share of a user hook's loadPart
+            rows[-1].update(bytes=None, tok=None, flags=[])
         elif it["kind"] == "hook" and hl is not None:
             ks = hook_keys(it["key"][1], it["entry"].get("matcher"), hl)
             hks.append((rows[-1], ks))
@@ -444,7 +447,7 @@ def scan_items(days=30):
             b = int(round(sum(int(hl[k].get("bytes") or 0) for k in ks) / n)) if n > 0 else 0
             rows[-1].update(loadB=b, load=ctxsrc._tok(b))
     _parts(hks, hl)
-    _flags(rows)
+    _flags([r for r in rows if r["scope"] != "managed"])   # a user hook of that name is not a duplicate the person can remove
     rows.sort(key=lambda r: (KINDS.index(r["kind"]), r["scope"], r["name"].lower(), r["path"]))
     return rows
 
@@ -474,12 +477,12 @@ def file_text(path, roots, max_bytes=TOOL_FILE_MAX):
 
 
 def tool_file(item_id):
-    """(code, body) for GET /api/tools/file — one item's text: .md as is, MCP masked, hook redacted."""
+    """(code, body) for GET /api/tools/file — one item's text: .md as is, MCP masked, hook redacted (managed: the stripped entry, no file)."""
     it = item_by_id(item_id)
     if not it:
         return 404, {"ok": False, "msg": "No such item."}
     try:
-        mt = os.stat(it["file"]).st_mtime
+        mt = 0 if it["scope"] == "managed" else os.stat(it["file"]).st_mtime
     except OSError:
         return 404, {"ok": False, "msg": "File not found."}
     if it["kind"] == "mcp":

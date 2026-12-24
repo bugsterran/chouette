@@ -722,10 +722,11 @@
    "다음 할 일",
    "사용자 mailbox 읽기 전용 ~/.codex/config.toml 켜짐",
    "훅",
-   "#개 · ≈# 토큰",
+   "#개 · ≈# 토큰 (일부)",
    "범위 이름 경로 로드 #t 사용 표시 상태",
-   "사용자 Stop ~/.claude/settings.json # — 켜짐",
-   "사용자 BeforeTool 읽기 전용 ~/.gemini/settings.json 꺼짐"
+   "사용자 Stop ~/.claude/settings.json # 켜짐",
+   "사용자 BeforeTool 읽기 전용 ~/.gemini/settings.json 꺼짐",
+   "조직 관리 PreToolUse Bash 읽기 전용 조직에서 설정함 켜짐"
   ],
   "tab:br": [
    "작업 단위",

@@ -22,7 +22,7 @@ const HN_EFF = { inject: 'injects', block: 'can block', log: 'log only', bin: 'b
 // Why an effect could not be read (server keys bin/ext/unknown).
 const HN_EFF_TIP = { bin: 'compiled binary — effect cannot be read from its text',
   ext: 'outside ~/.claude, the data dir and the project — not read', unknown: 'script path not found' };
-const HN_SCOPE = { user: 'user', project: 'project', plugin: 'plugin' };
+const HN_SCOPE = { user: 'user', project: 'project', plugin: 'plugin', managed: 'managed' };
 const hnSc = s => HN_SCOPE[s] ? T(HN_SCOPE[s]) : (s || '?');   // unknown scope keys are shown raw
 // Columns in lifecycle order by `lane || ev` (other CLIs send a native ev + its lane; lane "" = «Other»).
 function hnLanes(events){
@@ -130,7 +130,8 @@ function hnVdHeadH(w){
 }
 // Why a run count is «?» (server key qwhy); missing or '' = the transcript reason.
 const HN_QWHY = { amb: 'Telemetry does not name the MCP tool or agent, so the count is unknown',
-  proj: 'Telemetry does not name the project, so the count of a project hook is unknown', few: 'Telemetry covers too few days, so the count is unknown' };
+  proj: 'Telemetry does not name the project, so the count of a project hook is unknown', few: 'Telemetry covers too few days, so the count is unknown',
+  managed: 'Runs of managed hooks are not counted' };
 function hnQWhy(h){ return T(Object.prototype.hasOwnProperty.call(HN_QWHY, h.qwhy) ? HN_QWHY[h.qwhy] : 'Runs without output are not recorded, so the count is unknown'); }
 const HN_OVER = 'The CLI reported more firings than finished calls, so some may be counted twice';
 // A run count's bound: over = at most; outside telemetry only runs that left a record are known = at least.
@@ -144,7 +145,7 @@ function hnShared(h){
 function hnChip(h, showEv){
   const ef = HN_EFF[h.eff] ? h.eff : 'unknown', sc = hnSc(h.scope);
   // Plugin hooks: the plugin name says what it is; the bare command (e.g. a CLI binary name) moves to the badge.
-  const cmdNm = hnBase(h.cmd || h.src), nm = h.plug || cmdNm, tip = HN_EFF_TIP[ef] ? T(HN_EFF_TIP[ef], 'hook') : T('Estimate — guessed from the hook event and its config');
+  const cmdNm = hnBase(h.cmd || h.src), nm = h.plug || cmdNm, tip = h.scope === 'managed' ? T('Set by your organization — the script is not read') : HN_EFF_TIP[ef] ? T(HN_EFF_TIP[ef], 'hook') : T('Estimate — guessed from the hook event and its config');
   // desc lives in the tooltip only: inline text made every column twice as tall.
   const op = h.open ? ' hnco" data-hnref="' + esc(h.open) + '" tabindex=0' : '"';   // only inject/block/log scripts carry a ref
   return '<div class="hnc hne-' + ef + hnVdCls(h) + op + hnVdAttr(h) + ' title="' + esc((h.desc ? h.desc + '\n' : '') + String(h.cmd || h.src || '') + (h.src && h.cmd ? ' — ' + h.src : '')) + '">'
