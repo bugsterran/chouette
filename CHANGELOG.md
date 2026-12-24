@@ -54,6 +54,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: the Size view says «points missing» when git could not read some points in time, instead of leaving them out silently.
 - Structure: an unfolded flow in the «Connections» tree stays the same flow after the map is rebuilt with flows added or removed.
 - Pipelines: with `requireGates`, a commit is no longer refused when the required stage ran in the background, has finished and its gate passed.
+- Security checks: a `pyproject.toml` that is not a regular file no longer blocks the run.
 - Branches: a worktree folder renamed only in letter case shows its session on its card again (macOS).
 - Branches: with a commit's details open, the result of an operation shows there too, and «Ask the session» turns back into the direct button when the session ends.
 - Branches: branch operations work in a submodule and in a repository made with `--separate-git-dir`, and the work units list shows the real work folder instead of the internal git folder.

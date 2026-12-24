@@ -35,6 +35,16 @@ class Plans(Tmp):
         with open(fp, "w", encoding="utf-8") as f:
             f.write(text)
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no FIFO on this OS")
+    def test_pyproject_that_is_no_file_does_not_block(self):
+        self.w("a.py", "x = 1\n")
+        fp = os.path.join(self.repo, "pyproject.toml")
+        os.mkfifo(fp)
+        self.assertEqual(SC._read(fp), "")
+        self.assertTrue(any(p["id"] == "bandit" for p in SC.detect(self.repo, lambda n: "/bin/" + n)))
+        self.w("cut.txt", "ab\u00e9")
+        self.assertEqual(SC._read(os.path.join(self.repo, "cut.txt"), 3), "ab\ufffd")
+
     def test_missing_and_network_gating(self):
         self.w("a.py", "x = 1\n")
         self.w("web/package-lock.json", "{}")

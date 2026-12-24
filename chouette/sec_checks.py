@@ -15,6 +15,7 @@ import sys
 
 from chouette import arch_verify as AV
 from chouette import sec_testpaths as TP
+from chouette.config import read_bytes
 from chouette.arch_checks_parse import SEV_RANK, SEVS, clean_help, level
 from chouette.arch_verify import COMMIT_RE, safe_rel
 
@@ -110,8 +111,7 @@ def _tool(tid, rules, **kw):
 
 def _read(fp, n=262144):
     try:
-        with open(fp, encoding="utf-8", errors="replace") as f:
-            return f.read(n)
+        return read_bytes(fp, head=n).decode("utf-8", "replace")
     except OSError:
         return ""
 
