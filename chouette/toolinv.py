@@ -351,6 +351,18 @@ def _raw_items():
     return out
 
 
+def mark_off(items, proj=None):
+    """Set `off` (hook_managed.off_rule code) on the hook items of _raw_items that settings keep from running, judged in project `proj`
+    (None = each item's own project). ⚠A disabled plugin's hooks are off already and get no code; the key is absent on a hook that runs."""
+    rule = hook_managed.off_rule(ctxsrc.CLAUDE_DIR)
+    for it in items:
+        if it["kind"] == "hook" and it["on"]:
+            why = rule(it["scope"], it.get("plugId") or "", it["proj"] if proj is None else proj)
+            if why:
+                it["off"] = why
+    return items
+
+
 def item_by_id(item_id):
     """Private item dict (kind, scope, name, path, file, key, proj, on, ro, base, rel, entry) or None."""
     if not isinstance(item_id, str) or ":" not in item_id or item_id.split(":", 1)[0] not in KINDS:
@@ -422,7 +434,7 @@ def scan_items(days=30):
     else:
         hl = {k: v for k, v in hl.items() if isinstance(k, str) and isinstance(v, dict)}
     shas = {}
-    rows, hks, raw = [], [], _raw_items()
+    rows, hks, raw = [], [], mark_off(_raw_items())
     own = set(k for it in raw for k in [it["ukey"]] + it.get("ukeys", []))
     for it in raw:
         us = [uses.get(k) or {} for k in _use_keys(it, own)]
@@ -432,7 +444,7 @@ def scan_items(days=30):
             shas[it["file"]] = _list_sha(it["file"])
         rows.append({"id": it["id"], "kind": it["kind"], "name": it["name"], "scope": it["scope"],
                      "proj": _abbrev(it["proj"]) if it["proj"] else "", "path": _abbrev(it["path"]),
-                     "bytes": n, "tok": ctxsrc._tok(n), "on": it["on"], "ro": it["ro"],
+                     "bytes": n, "tok": ctxsrc._tok(n), "on": it["on"] and not it.get("off"), "ro": it["ro"],
                      "uses": None if it["kind"] == "hook" else int(u.get("n") or 0), "last": int(u.get("last") or 0), "sha": shas[it["file"]],
                      "load": None, "loadB": None, "loadPart": None, "plug": it.get("plug") or "", "plugId": it.get("plugId") or ""})
         if it["kind"] in ("skill", "agent", "cmd"):
@@ -446,8 +458,10 @@ def scan_items(days=30):
             n = sum(int(hl[k].get("n") or 0) for k in ks)
             b = int(round(sum(int(hl[k].get("bytes") or 0) for k in ks) / n)) if n > 0 else 0
             rows[-1].update(loadB=b, load=ctxsrc._tok(b))
+        if it.get("off"):
+            rows[-1].update(off=it["off"], flags=[])
     _parts(hks, hl)
-    _flags([r for r in rows if r["scope"] != "managed"])   # a user hook of that name is not a duplicate the person can remove
+    _flags([r for r in rows if r["scope"] != "managed" and not r.get("off")])   # neither is a duplicate the person can act on
     rows.sort(key=lambda r: (KINDS.index(r["kind"]), r["scope"], r["name"].lower(), r["path"]))
     return rows
 

@@ -68,6 +68,8 @@ html[data-theme=light] .hnpb.on{border-color:#7f9cc6;background:#0000000a}
 .hnoff > :not(.hnoffb){color:var(--nx-t3,#84868c)}   /* muted colour, not opacity (contrast, see .hnempty) */
 .hnoff > .hnsc:not(.hnoffb){border-color:var(--nx-rule,#252629)}
 .hnoffb{color:#d88a7a;border-color:#4d3430}
+/* Hook chip (47b hnChip): its badges sit one level deeper; ⚠.hncb is in the selector to outrank the light per-effect colours below */
+.hnc.hnoff .hncb .hnef,.hnc.hnoff .hncb .hnsc:not(.hnoffb),.hnc.hnoff .hncb .hncr{color:var(--nx-t3,#84868c);border-color:var(--nx-rule,#252629)}
 .hnst{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#5a6270}
 .hnst-ok{background:#4fb08a}
 .hnst-fail{background:#e06a5a}

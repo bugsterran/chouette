@@ -206,8 +206,9 @@ def _with_run(r, use, keys):
 def _hook_rows(items, use):
     """One node per hook event: configured entries (scope · path · matcher) + this session's runs per hookName.
     ⚠Counts `hook:` keys only — `hookc:`/`hookctx:` are the same run recorded again. Never the command or its output.
-    ⚠No `hook:` record = n/last None: the CLI writes none for a silent hook, so 0 would claim it never ran."""
-    evs = {}
+    ⚠No `hook:` record = n/last None: the CLI writes none for a silent hook, so 0 would claim it never ran.
+    `off` (toolinv.mark_off code) per entry; on the node only when every configured entry is off, those past MC_FILE_MAX included."""
+    evs, offs = {}, {}
     for it in sorted(items, key=lambda x: MC_SCOPES.index(x["scope"])):
         e, g = str(it["key"][1])[:MC_NAME_MAX], it.get("entry") or {}
         plug = _plug_name(os.path.dirname(os.path.dirname(it["file"]))) if it["scope"] == "plugin" else ""
@@ -216,7 +217,11 @@ def _hook_rows(items, use):
         m = g.get("matcher") if isinstance(g, dict) else None
         if len(d["files"]) < MC_FILE_MAX or it["scope"] == "managed":   # sorted last, so the cap would hide it first
             d["files"].append({"scope": it["scope"], "path": toolinv._abbrev(it["path"]),
-                               "matcher": m[:MC_NAME_MAX] if isinstance(m, str) else ""})
+                               "matcher": m[:MC_NAME_MAX] if isinstance(m, str) else "", **({"off": it["off"]} if it.get("off") else {})})
+        offs.setdefault(e, []).append(it.get("off") or "")
+    for e, why in offs.items():
+        if all(why):
+            evs[e]["off"] = why[0]
     for k, u in use.items():
         hn = k[5:][:MC_NAME_MAX]
         if not (k.startswith("hook:") and _NAME_OK.fullmatch(hn or "\0")):
@@ -259,7 +264,7 @@ def _cc_kinds(ev, raw, cwd):
                  or os.path.realpath(os.path.dirname(os.path.dirname(it["file"]))) in on]
     return {"skill": _kind_cap(_md_rows([it for it in items if it["kind"] in ("skill", "cmd")], use, "skill:")),
             "agent": _kind_cap(_md_rows([it for it in items if it["kind"] == "agent"], use, "agent:")),
-            "hook": _kind_cap(_hook_rows([it for it in items if it["kind"] == "hook"], use))}
+            "hook": _kind_cap(_hook_rows(toolinv.mark_off([it for it in items if it["kind"] == "hook"], cwd or ""), use))}
 
 
 def _kinds_none():

@@ -113,7 +113,7 @@ function tvwRow(r, h, mp){
   const lg = mp && typeof aiLogo === 'function' ? aiLogo(r.plat || 'cc') : '';
   const pj = r.proj ? (typeof projAlias === 'function' && projAlias(r.proj)) || String(r.proj).split(/[\\/]/).pop() : '';
   const fl = (r.flags || []).map(f => TOOL_FLAG[f] ? '<em class="tvwf tvwf-' + esc(f) + '"' + tvwFlagTip(r, f) + '>' + esc(T(TOOL_FLAG[f])) + '</em>' : '').join('');
-  const ps = tvwPipes(h), nc = ps ? '"brn tvwnp"' : 'brn';
+  const ps = tvwPipes(h), nc = ps ? '"brn tvwnp"' : 'brn', why = r.off && typeof hookOffWhy === 'function' ? hookOffWhy(r.off) : '';
   const pth = !r.path && r.scope === 'managed' ? T('Set by your organization') : r.path;   // the server sends no path for a managed hook
   // ⚠Uses are keyed by name only, so a project row counts every project's calls of that name.
   const ut = [r.last ? stamp(r.last) : '', r.scope === 'project' && r.kind !== 'hook' ? T('Uses of this name in all projects') : ''].filter(Boolean).join(' · ');
@@ -128,7 +128,7 @@ function tvwRow(r, h, mp){
     + (r.uses == null || r.kind === 'hook' ? '<td class=brv title="' + esc(T(r.scope === 'managed' ? 'Runs of managed hooks are not counted' : r.kind === 'hook' && !r.plat ? 'Run counts of hooks are in Harness' : 'Uses are counted for Claude Code only')) + '"></td>'
       : '<td class=brv' + (ut ? ' title="' + esc(ut) + '"' : '') + '>' + (r.uses ? r.uses : '—') + '</td>')
     + '<td class=tvwfs>' + fl + '</td>'
-    + '<td class="brd tvwo">' + esc(r.on ? T('on') : T('off', 'state')) + '</td></tr>' + tvwVdRow(h);
+    + '<td class="brd tvwo"' + (why ? ' title="' + esc(why) + '"' : '') + '>' + esc(r.on ? T('on') : T('off', 'state')) + '</td></tr>' + tvwVdRow(h);
 }
 // Harness row with no list item (a stage names a skill that is not installed, or a flagged server the list lacks): shown, never clickable.
 function tvwMiss(x){
@@ -142,8 +142,11 @@ function tvwMiss(x){
 }
 function tvwFile(){
   if(!TOOLF) return '';
+  const it = ((TOOLS && TOOLS.items) || []).find(x => x.id === TOOLF.id);   // looked up per paint: the reason follows a list reload
+  const why = it && it.off && typeof hookOffWhy === 'function' ? hookOffWhy(it.off) : '';
   return '<div class=tvwv><div class=brh2><b>' + esc(TOOLF.name) + '</b> <i>' + esc(TOOLF.path) + ' · ' + esc(T('read-only')) + '</i>'
     + '<button class="wkrgb tvwx" data-tvwx>' + esc(T('Close')) + '</button></div>'
+    + (why ? '<div class=hidnote>' + esc(T('off', 'state') + ' — ' + why) + '</div>' : '')
     + (TOOLF.err ? '<div class=hidnote>' + esc(TOOLF.err) + '</div>'
       : TOOLF.text == null ? '<div class=hidnote>' + esc(T('Loading…')) + '</div>'
       : '<pre class=tvwpre>' + esc(TOOLF.text) + '</pre>') + '</div>';
@@ -168,6 +171,7 @@ function paintTools(box){
         const gl = tvwGroupLoad(rs);
         return '<div class=tvwg><div class=brh2><b>' + esc(T(en)) + '</b> <i>' + U(rs.length, '#')
           + (gl ? ' · ≈' + fmtTok(gl.tot) + ' ' + esc(T('tokens')) + (gl.part ? ' (' + esc(T('partial')) + ')' : '') : '') + '</i></div>'
+          + (k === 'hook' && typeof hookOffNote === 'function' ? hookOffNote(rs) : '')
           + '<table class="brt tvwt"><thead><tr><th>' + esc(T('Scope')) + '</th><th>' + esc(T('Name')) + '</th><th>' + esc(T('Path'))
           // Hook rows carry no use count, so their column gets no «calls made» title.
           + '</th><th>' + esc(T('Load')) + '</th><th' + (k === 'hook' ? '' : ' title="' + esc(T('Calls made, including denied or failed ones')) + '"') + '>' + esc(T('Uses (30d)')) + '</th><th>' + esc(T('Flags')) + '</th><th>' + esc(T('Status'))

@@ -268,19 +268,20 @@ def _hook_cost(ev, m, since, mats, bg=False, other=()):
     return r
 
 
-def _managed_row(h, ev, m):
+def _managed_row(h, ev, m, off=""):
     """Row of an organization-managed hook (already stripped by hook_managed): nothing to open or remove.
     ⚠Runs stay unknown: telemetry gives its phase no matcher of its own."""
     return {"open": "", "scope": "managed", "src": "managed", "matcher": m[:HN_CMD_MAX], "cmd": h.get("command") or h.get("type") or "hook",
             "timeout": h.get("timeout"), "eff": EFF_EXT, "desc": "", "n": None, "last": 0, "quiet": 1, "nsrc": "", "nfrom": "", "ndays": 0,
             "plug": "", "cost": None, "miss": 0, "ch": "", "rm": "", "bg": False, "tdef": hook_tdef(ev, h), "qwhy": "managed",
-            "over": False, "nomatch": 0}
+            "over": False, "nomatch": 0, **({"off": off} if off else {})}
 
 
 def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
     """Rows per event; `paths` (when given) collects ref -> resolved script for /api/harness/file.
     `since` (ymd) enables OTel firing counts (`nsrc` "otel", `nfrom` = first day covered).
-    `other` = _other_mats; `scan` = the tool index is still partial, so its call counts cap nothing."""
+    `other` = _other_mats; `scan` = the tool index is still partial, so its call counts cap nothing.
+    ⚠A hook with `off` (toolinv.mark_off) stays in `mats`: it was in the past firings. Telemetry names no hook, so it gets none of it."""
     by = {}
     tools = [k[5:] for k in uses if k.startswith("tool:")]   # toolidx `tool:<Name>` keys
     mats = {}   # event -> matcher of every configured hook (all scopes), for the R2 «k hooks combined» count
@@ -291,7 +292,7 @@ def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
         if it["scope"] == "managed" and ev == "PreToolUse":   # own phase, own firing: never one of the «k hooks combined»
             continue
         mats.setdefault(ev, []).extend(m for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else []) if isinstance(h, dict))
-    post = [(it.get("entry") or {}).get("matcher") for it in items if it["scope"] not in ("project", "managed") and it.get("on") is not False
+    post = [(it.get("entry") or {}).get("matcher") for it in items if it["scope"] not in ("project", "managed") and it.get("on") is not False and not it.get("off")
             and list(it["key"][1:2]) == ["PostToolUse"] and isinstance(it.get("entry"), dict)]
     dup = {}   # (file, ev, matcher, canonical hook) -> entries seen, the k of rm_key
     for it in items:
@@ -307,7 +308,7 @@ def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
         cs = [h.get("command") if h.get("type", "command") == "command" else None for h in hs]
         for h, c in zip(hs, cs):
             if it["scope"] == "managed":   # ⚠before _resolve: a bare basename would be looked up on PATH
-                by.setdefault(ev, []).append(_managed_row(h, ev, m))
+                by.setdefault(ev, []).append(_managed_row(h, ev, m, it.get("off")))
                 continue
             dk = (os.path.realpath(it["file"]), ev, m, json.dumps(h, sort_keys=True))
             k, dup[dk] = dup.get(dk, 0), dup.get(dk, 0) + 1
@@ -318,7 +319,7 @@ def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
             n, last = _runs(uses, ev, m, c) if isinstance(c, str) else (0, 0)
             # OTel hook_execution_complete is sent per firing whether or not a hook printed, so when it covers the
             # window it gives every run (0 included); transcript records stay as the floor and the fallback.
-            f = hook_fires(ev, m, since) if since else None
+            f = hook_fires(ev, m, since) if since and not it.get("off") else None
             nsrc, nfrom = "", ""
             # ⚠A 0 only counts once coverage is long enough: right after the store starts, «not fired yet» is not «unused».
             # ⚠OTel counts name no project: a project hook would take every other project's runs.
@@ -354,7 +355,7 @@ def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
                                           "miss": int(bool(sp) and os.path.isabs(sp) and not os.path.exists(sp)),
                                           "ch": _dup_key(h, c), "rm": rm, "bg": bg, "tdef": hook_tdef(ev, h), "qwhy": qwhy,
                                           "over": over,
-                                          "nomatch": _nomatch(ev, m, tools)})
+                                          "nomatch": _nomatch(ev, m, tools), **({"off": it["off"]} if it.get("off") else {})})
     order = list(EVENTS) + sorted(e for e in by if e not in EVENTS)
     return [{"ev": e, "hooks": by.get(e, [])} for e in order if e in EVENTS or by.get(e)]
 
@@ -516,7 +517,7 @@ def harness(proj, days=30):
     body = project_pipelines(proj)
     scan = scanning(days)
     return 200, {"ok": True, "proj": proj, "days": days,
-                 "events": _hook_rows([it for it in items if it["kind"] == "hook"], proj, uses, since=_ymd(time.time() - days * 86400),
+                 "events": _hook_rows(toolinv.mark_off([it for it in items if it["kind"] == "hook"], proj), proj, uses, since=_ymd(time.time() - days * 86400),
                                       other=_other_mats(raw, proj), scan=scan),
                  "rules": _rule_rows(proj), "agents": _agent_rows(proj, uses, _stage_refs(body, "agent", "general-purpose")), "counts": counts,
                  "mcps": _mcp_rows([it for it in items if it["kind"] == "mcp"], uses, mcp_status(days)),

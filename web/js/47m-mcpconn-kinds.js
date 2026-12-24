@@ -28,7 +28,14 @@ function mcpcKindUse(k, it, now){
 // Hook text of the views. ⚠A run is recorded only when the hook printed something: a count is «runs with output», no record is not «never ran».
 // nc = the CLI records no per-item calls at all (mcpcKindNoCount).
 function mcpcHookRuns(n){ return LANG === 'en' ? PL(n, 'run') + ' with output' : T('{n} runs with output').replace('{n}', String(n)); }
+// Off node or file (server `off`): «off — reason», '' when it runs.
+function mcpcHookOff(x){
+  if(!x || !x.off) return '';
+  const w = typeof hookOffWhy === 'function' ? hookOffWhy(x.off) : '';
+  return T('off', 'state') + (w ? ' — ' + w : '');
+}
 function mcpcHookUse(it, now, nc){
+  if(it.off && !(+it.n > 0)) return T('off', 'state');   // ⚠an off hook is not «Not used»
   if(it.n == null) return nc ? T('not recorded') : T('no output recorded');
   return +it.n > 0 ? mcpcHookRuns(+it.n) + ' · ' + mcpcAgo(it.last, now) : T('Not used');
 }
@@ -149,10 +156,10 @@ function mcpcKindDraft(row, k, it){
 function mcpcKindHookRows(it, now, nc){
   const fs = (Array.isArray(it.files) ? it.files : []).filter(f => f && typeof f === 'object');
   const fl = fs.length ? '<div class=mcpcflist>' + fs.map(f => '<div>' + (!f.path && f.scope === 'managed' ? esc(T('Set by your organization')) : '<code>' + esc(String(f.path || '—')) + '</code>') + ' · ' + esc(mcpcScopeLbl(f.scope))
-    + (f.matcher ? ' · ' + esc(T('Matcher')) + ' <code>' + esc(String(f.matcher)) + '</code>' : '') + '</div>').join('') + '</div>' : esc(String(it.path || '—'));
+    + (f.matcher ? ' · ' + esc(T('Matcher')) + ' <code>' + esc(String(f.matcher)) + '</code>' : '') + (f.off ? ' · ' + esc(mcpcHookOff(f)) : '') + '</div>').join('') + '</div>' : esc(String(it.path || '—'));
   const subs = (Array.isArray(it.subs) ? it.subs : []).filter(s => s && typeof s.name === 'string' && +s.n > 0)
     .map(s => ({key: '', label: s.name, n: +s.n, last: s.last})).sort((a, z) => z.n - a.n);
-  return {files: fl, runs: subs.length ? mcpcKindBars(subs, now, '') : '<div class=mcpcempty>' + esc(nc ? T('not recorded') : it.n == null ? T('no output recorded') : T('None yet')) + '</div>'};
+  return {files: fl, runs: subs.length ? mcpcKindBars(subs, now, '') : '<div class=mcpcempty>' + esc(it.off ? '—' : nc ? T('not recorded') : it.n == null ? T('no output recorded') : T('None yet')) + '</div>'};
 }
 function mcpcKindDetail(d, row, k){
   const it = MCPC.sel ? mcpcKindFind(d, k, MCPC.sel) : null;
@@ -160,7 +167,7 @@ function mcpcKindDetail(d, row, k){
   const now = +d.now || 0, r = (l, v) => '<div class=mcpcr><span>' + esc(l) + '</span><span>' + v + '</span></div>';
   const scope = esc(mcpcScopeLbl(it.scope)) + (it.plug ? ' · ' + esc(String(it.plug)) : '');
   let body = r(T('Scope'), scope);
-  if(k === 'hook'){ const nc = mcpcKindNoCount(mcpcKindBlock(d, k)), h = mcpcKindHookRows(it, now, nc); body += r(T('Files'), h.files) + r(T('This session'), esc(mcpcHookUse(it, now, nc))) + r(T('Run by this session'), h.runs); }
+  if(k === 'hook'){ const nc = mcpcKindNoCount(mcpcKindBlock(d, k)), h = mcpcKindHookRows(it, now, nc); body += (it.off ? r(T('Status'), esc(mcpcHookOff(it))) : '') + r(T('Files'), h.files) + r(T('This session'), esc(it.off && !(+it.n > 0) ? '—' : mcpcHookUse(it, now, nc))) + r(T('Run by this session'), h.runs); }
   else body += r(T('File'), it.path ? '<code>' + esc(String(it.path)) + '</code>' : '—') + r(T('This session'), esc(mcpcKindUse(k, it, now)))
     + (k === 'skill' && it.kind === 'cmd' ? r(T('Slash command'), '<code>/' + esc(it.name) + '</code>') : '');
   body += '<div class=mcpcacts role=group aria-label="' + esc(T('Actions')) + '"><button type=button class="mcpcbtn on" data-mcpcka="task" aria-pressed="true">' + esc(T('Task')) + '</button></div>'

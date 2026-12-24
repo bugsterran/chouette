@@ -261,8 +261,9 @@ class ManagedListTest(unittest.TestCase):
         self.assertEqual({k: demo[k] for k in demo}, {k: real[k] for k in demo})
         tools = DT._demo_tools(1e9, "/api/tools", "")[1]["items"]
         rt = next(r for r in TV.scan_items(30) if r["scope"] == "managed")
-        self.assertEqual({k: v for k, v in tools[-1].items() if k != "id"}, {k: v for k, v in rt.items() if k != "id"})
-        for a, b in ((DT._demo_tools(1e9, "/api/tools/file", tools[-1]["id"]), TV.tool_file(rt["id"])),):
+        dm = next(r for r in tools if r["scope"] == "managed")
+        self.assertEqual({k: v for k, v in dm.items() if k != "id"}, {k: v for k, v in rt.items() if k != "id"})
+        for a, b in ((DT._demo_tools(1e9, "/api/tools/file", dm["id"]), TV.tool_file(rt["id"])),):
             self.assertEqual((a[0], a[1]["text"], a[1]["sha"], a[1]["mtime"]), (b[0], b[1]["text"], b[1]["sha"], b[1]["mtime"]))
         node = next(x for x in DT._demo_kinds(1000000, 0)["hook"]["items"] if x["name"] == "PreToolUse")
         self.assertEqual((node["scope"], node["files"][-1]), ("user", self._kinds()["hook"]["items"][-1]["files"][-1]))

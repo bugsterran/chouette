@@ -126,13 +126,14 @@ def load_total(rows):
 
 def plugin_sums(rows, installed=()):
     """[{name, id, on, n, load, uses}] per plugin, sorted: item count, Load sum (off rows included), 30-day uses sum.
+    ⚠A hook row with `off` (hook_managed.off_rule) belongs to an enabled plugin: read as off, it would offer «Enable» for nothing.
     ⚠Keyed by (label, id): one label from two marketplaces is two plugins, each toggled by its own id.
     `installed` = [(label, id, on)]: a plugin with no listed item (LSP only) gets a row with n 0, else it could never be toggled."""
     by = {}
     for r in rows:
         if r.get("plug"):
             by.setdefault((r["plug"], r.get("plugId") or ""), []).append(r)
-    out = [{"name": p, "id": pid, "on": any(r.get("on") for r in rs), "n": len(rs), "load": _load_sum(rs),
+    out = [{"name": p, "id": pid, "on": any(r.get("on") or r.get("off") for r in rs), "n": len(rs), "load": _load_sum(rs),
             "uses": sum(int(r.get("uses") or 0) for r in rs)} for (p, pid), rs in by.items()]
     out += [{"name": p, "id": pid, "on": bool(on), "n": 0, "load": None, "uses": 0} for p, pid, on in installed if (p, pid) not in by]
     return sorted(out, key=lambda x: (x["name"], x["id"]))

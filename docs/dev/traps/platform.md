@@ -4,6 +4,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **Hooks that settings turn off looked like they ran** (`chouette/hook_managed.py` `off_rule`, `chouette/toolinv.py` `mark_off`, `chouette/hook_diag.py`).
+  - Cause: no screen read `allowManagedHooksOnly` or `disableAllHooks`, so hooks that never run kept a verdict, a flag and a place in Diagnostics.
+  - ⇒ One rule returns a reason code; the row gets `off` (Tools also `on: false`) and is left out of verdict, flags, overlaps and silent. Tests: `tests/test_hook_off.py`.
+  - ⚠Unknown is never off: any unreadable managed file, an unreadable own file met on the way, or a value that is not a boolean gives no `off`. The key is absent on a hook that runs, never "".
+  - ⚠Judge in the page's project: a project `disableAllHooks: false` beats the user's `true`. Tools has no project for a user row, so it reads the user file alone and can differ from Harness.
+  - ⚠`plugin_sums` counts an `off` row as on: otherwise a hooks-only plugin reads disabled and offers «Enable», which changes nothing.
+  - ⚠Not read: MDM / registry policy. A force-enabled plugin (managed `enabledPlugins`) stays on under the person's own `disableAllHooks`; the docs do not say.
+
 - **A hook's «open», effect and «missing script» came from a flag's value** (`chouette/harness.py` `_script_tok`, `chouette/hook_fields.py` `resolve`; also `harness_plat`, `hook_diag`).
   - Cause: both skipped flags but not their values: `node --require /x.js a.js` opened and judged `/x.js`, `bash -c '/p/x.sh --k v'` read as a missing script.
   - ⇒ One finder, `hook_managed.script_at`, for the name, the open link and Diagnostics: a token that is certainly the script, or nothing. Tests: `tests/test_harness.py` `test_flag_value_is_not_the_script`, `tests/test_hook_diag.py` `test_R3_contract_fixtures`.

@@ -26,6 +26,7 @@ DEMO_TOOLS = [
     ("agent", "scout", "user", "", "~/.pi/agent/agents/scout.md", 1500, True, True, None, 0, [], "pi"),
     ("mcp", "mailbox", "user", "", "~/.codex/config.toml", 180, True, True, None, 0, [], "cx"),
     ("hook", "BeforeTool", "user", "", "~/.gemini/settings.json", 150, False, True, None, 0, [], "gm"),
+    ("hook", "PostToolUse Edit|Write", "project", "~/src/billing-api", "~/src/billing-api/.claude/settings.json", 130, False, True, None, 0, []),
     ("hook", "PreToolUse Bash", "managed", "", "", None, True, True, None, 0, []),   # last, so the ids above stay
 ]
 
@@ -73,6 +74,9 @@ DEMO_LOAD = {("skill", "release-notes"): 320, ("skill", "release-note"): 290, ("
              ("agent", "test-writer"): 360, ("cmd", "ship"): 140, ("hook", "Stop"): 1470, ("skill", "browser:screenshot"): 260}
 
 
+DEMO_OFF = {("hook", "PostToolUse Edit|Write"): "all-off"}   # hook_managed.off_rule code of a demo row
+
+
 def _demo_row(a, i, t):
     k, n, sc, pj, p, b, on, ro, us, lh, fl = t[:11]
     lb = None if len(t) > 11 else DEMO_LOAD.get((k, n))
@@ -84,6 +88,8 @@ def _demo_row(a, i, t):
     r["loadPart"] = r["load"]   # no demo hook shares its records
     if len(t) > 11:
         r["plat"] = t[11]   # Claude Code rows carry no plat key, like the real toolinv rows
+    if (k, n) in DEMO_OFF:
+        r["off"] = DEMO_OFF[(k, n)]
     return r
 
 
@@ -101,7 +107,7 @@ def _demo_tools(a, path, tid):
     elif r["scope"] == "managed":   # = toolinv.tool_file: the stripped entry, no file behind it
         return 200, {"ok": True, "id": r["id"], "kind": "hook", "text": "event: PreToolUse\nmatcher: Bash\ncommand: org-guard.sh", "sha": "", "mtime": 0}
     elif r["kind"] == "hook":
-        text = "event: %s\nmatcher: \ncommand: ~/bin/notify-done" % r["name"]
+        text = "event: %s\nmatcher: %s\ncommand: ~/bin/notify-done" % r["name"].partition(" ")[::2]
     else:
         text = "---\nname: %s\ndescription: Demo %s\n---\n\nInvented example body.\n" % (r["name"], r["kind"])
     return 200, {"ok": True, "id": r["id"], "kind": r["kind"], "text": text, "sha": r["sha"], "mtime": a - 86400}

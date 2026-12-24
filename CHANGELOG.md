@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: a stage can use the `fable` model, in the stage panel's model list and in the pipeline file.
 - History and Insights: when some tokens come from a model without a known price, the cost of that session, day or week says how many («+5k tokens without a price»), as the Tokens tab already did.
 - Harness and Tools: hooks set by your organization's managed settings are listed as «managed» in the «Config map», the Tools list and «Session tools». They show the script name, matcher and timeout only, and cannot be removed or turned off from the viewer.
+- Harness, Tools and «Session tools»: a hook that Claude Code's settings turn off (`disableAllHooks`, or `allowManagedHooksOnly` set by your organization) shows as «off» with the reason, and no longer gets check results or a «Next step».
 
 ### Changed
 

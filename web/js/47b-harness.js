@@ -148,12 +148,14 @@ function hnChip(h, showEv){
   const cmdNm = hnBase(h.cmd || h.src), nm = h.plug || cmdNm, tip = h.scope === 'managed' ? T('Set by your organization — the script is not read') : HN_EFF_TIP[ef] ? T(HN_EFF_TIP[ef], 'hook') : T('Estimate — guessed from the hook event and its config');
   // desc lives in the tooltip only: inline text made every column twice as tall.
   const op = h.open ? ' hnco" data-hnref="' + esc(h.open) + '" tabindex=0' : '"';   // only inject/block/log scripts carry a ref
-  return '<div class="hnc hne-' + ef + hnVdCls(h) + op + hnVdAttr(h) + ' title="' + esc((h.desc ? h.desc + '\n' : '') + String(h.cmd || h.src || '') + (h.src && h.cmd ? ' — ' + h.src : '')) + '">'
+  const why = h.off && typeof hookOffWhy === 'function' ? hookOffWhy(h.off) : '';
+  return '<div class="hnc hne-' + ef + (h.off ? ' hnoff' : '') + hnVdCls(h) + op + hnVdAttr(h) + ' title="' + esc((h.desc ? h.desc + '\n' : '') + String(h.cmd || h.src || '') + (h.src && h.cmd ? ' — ' + h.src : '')) + '">'
     + '<b class=hncn>' + esc(nm) + '</b>'
     + '<span class=hncm>' + ((showEv || h.nat) && h.ev ? esc(h.ev) + ' · ' : '') + (h.matcher ? esc(h.matcher) : '*') + (h.timeout ? ' · ' + esc(h.timeout) + 's' : h.tdef ? ' · ' + esc(h.tdef) + 's ' + esc(T('(default)')) : '')
       + (h.bg ? ' · ' + esc(T('runs in background')) : '') + '</span>'
     + '<span class=hncb><em class="hnef hne-' + ef + '" title="' + esc(tip) + '">' + esc(T(HN_EFF[ef], 'hook')) + '</em>'
     + '<em class=hnsc' + (h.plug ? ' title="' + esc(sc) + '"' : '') + '>' + esc(h.plug ? cmdNm : sc) + '</em>'
+    + (h.off ? '<em class="hnsc hnoffb"' + (why ? ' title="' + esc(why) + '"' : '') + '>' + esc(T('off', 'state')) + '</em>' : '')
     // ⚠Transcripts record only runs that printed something: quiet = no record, so the count is unknown («?»), not 0.
     // nsrc otel = every firing from Claude Code telemetry since nfrom, so 0 is a real 0.
     + '<i class="hncr' + (h.quiet ? ' hncrg' : '') + '"' + (h.n == null && !h.quiet ? '' : ' title="' + esc(h.quiet ? hnQWhy(h)
@@ -172,13 +174,18 @@ function hnLaneHtml(events){
 // Summary over the lane hooks. ⚠No total of runs: one firing runs many hooks, so a sum of `n` counts nothing.
 function hnSum(events){
   const hs = [].concat(...hnLanes(events).map(c => c.hooks));
-  let quiet = 0, block = 0, top = null;
+  let quiet = 0, block = 0, off = 0, top = null;
   hs.forEach(h => {
-    if(h.quiet || h.n == null) quiet++;   // no record: total = counted + quiet
-    if(h.eff === 'block') block++;
+    // no record: total = counted + quiet; ⚠an off hook cannot block or record, so it is in neither count.
+    if(h.off) off++;
+    else {
+      if(h.quiet || h.n == null) quiet++;
+      if(h.eff === 'block') block++;
+    }
     if(h.n != null && !h.quiet){ const n = Number(h.n) || 0; if(n && (!top || n > top.n)) top = { h: h, n: n }; }
   });
-  return '<div class=hnsum><span>' + esc(TV({msg: '{n} hooks', vars: {n: hs.length}})) + '</span> · <span>' + esc(TV({msg: 'no record {n}', vars: {n: quiet}})) + '</span> · '
+  return '<div class=hnsum><span>' + esc(TV({msg: '{n} hooks', vars: {n: hs.length}})) + '</span> · '
+    + (off ? '<span>' + esc([TV({msg: '{n} off', vars: {n: off}})].concat(typeof hookOffSet === 'function' ? hookOffSet(hs).map(x => x[0]) : []).join(' — ')) + '</span> · ' : '') + '<span>' + esc(TV({msg: 'no record {n}', vars: {n: quiet}})) + '</span> · '
     + '<b' + (block ? ' class=warn' : '') + '>' + esc(TV({msg: 'can block {n}', vars: {n: block}})) + '</b>'
     + (top ? ' · <span>' + esc(T('most runs: ') + (top.h.plug || hnBase(top.h.cmd || top.h.src)) + ' ' + (top.h.ev || '') + ' ' + hnLim(top.h) + top.n + T('×')) + '</span>' : '')
     + '</div>';

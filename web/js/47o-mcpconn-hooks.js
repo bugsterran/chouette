@@ -29,7 +29,9 @@ function mcpcHookNm(s){ return esc(String(s)).replace(/([a-z])([A-Z])/g, '$1<wbr
 // Status mark: every listed hook is set up and loaded («Active»); a ghost station has none.
 // ⚠No «Live»: a hook run is instant, so a recency window only marked finished runs; «N runs · ago» carries recency.
 // br = dot only (branch chips are narrow); the title carries the word.
-function mcpcHookMark(br){
+// off = «off — reason» of a node no configured entry of which runs; ⚠the word stays on a branch chip too (the ring alone means «no hook»).
+function mcpcHookMark(br, off){
+  if(off) return '<span class="mcpchst none" title="' + esc(off) + '">' + esc(T('off', 'state')) + '</span>';
   return '<span class="mcpchst on" title="' + esc(T('Active — this hook is set up', 'hook')) + '">' + (br ? '' : esc(T('Active', 'hook'))) + '</span>';
 }
 // Legend entries appended by 47m mcpcKindLegend for the Hooks chip; ctx = {plat, nc}.
@@ -43,14 +45,15 @@ function mcpcHookLegend(ctx){
 // in a counted session a main station says «no output recorded» instead (the CLI writes no record for a silent hook; the title says so).
 // ⚠.mcpchc is nowrap: <wbr> after each space lets a narrow station wrap the text.
 function mcpcHookEv(k, it, ctx, br){
-  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, ctx.nc), use = mcpcHookUse(it, ctx.now, ctx.nc) + (ctx.nc ? '' : ' — ' + T('a run without output leaves no record')), wb = s => esc(s).replace(/ /g, ' <wbr>');
-  const n = st === 'st-unknown' ? '' : String(+it.n > 0 ? +it.n : 0);
-  const meta = !n ? (br || ctx.nc ? '' : '<span class=mcpchmt><span class=mcpchc>' + wb(T('no output recorded')) + '</span></span>') : br ? '<span class=mcpchc>' + esc(n) + '</span>'
+  const st = mcpcKindSt(it), sel = MCPC.sel === it.name, dim = mcpcKindDim(it, ctx.nc), off = it.off ? mcpcHookOff(it) : '';
+  const use = off ? (+it.n > 0 ? mcpcHookUse(it, ctx.now, ctx.nc) + ' · ' : '') + off : mcpcHookUse(it, ctx.now, ctx.nc) + (ctx.nc ? '' : ' — ' + T('a run without output leaves no record')), wb = s => esc(s).replace(/ /g, ' <wbr>');
+  const n = st === 'st-unknown' || (off && st !== 'st-used') ? '' : String(+it.n > 0 ? +it.n : 0);
+  const meta = !n ? (br || ctx.nc || off ? '' : '<span class=mcpchmt><span class=mcpchc>' + wb(T('no output recorded')) + '</span></span>') : br ? '<span class=mcpchc>' + esc(n) + '</span>'
     : '<span class=mcpchmt><span class=mcpchc>' + wb(st === 'st-used' ? mcpcHookRuns(+n) : T('Not used')) + '</span>'
       + (st === 'st-used' ? '<span class=mcpcha>' + esc(mcpcAgo(it.last, ctx.now)) + '</span>' : '') + '</span>';
   return '<button type=button class="mcpchev ' + (br ? 'br ' : '') + st + (sel ? ' sel' : '') + (dim ? ' dim' : '') + '" data-mcpcn="' + esc(it.name) + '" aria-pressed="' + sel + '"'
     + ' title="' + esc(it.name + ' — ' + mcpcScopeLbl(it.scope) + (it.plug ? ' · ' + String(it.plug) : '') + ' · ' + use) + '">'
-    + '<span class=mcpchl>' + mcpcHookIco('bolt', 'mcpchi') + '<span class=mcpchn>' + mcpcHookNm(it.name) + '</span>' + mcpcHookMark(br) + '</span>' + meta + '</button>';
+    + '<span class=mcpchl>' + mcpcHookIco('bolt', 'mcpchi') + '<span class=mcpchn>' + mcpcHookNm(it.name) + '</span>' + mcpcHookMark(br, off) + '</span>' + meta + '</button>';
 }
 // Station with no hook: a dashed ghost, not a button (nothing to open). Gemini shows its own event name.
 function mcpcHookGhost(names, plat){

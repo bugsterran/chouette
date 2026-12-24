@@ -4,7 +4,7 @@ let HNRM = null;   // {st: 'busy'|'prev'|'done'|'err'|'plug', proj, rm, diff, ba
 function hnRmBtn(h){
   if(!h) return '';
   if(h.rm) return '<button type=button class=hnrmb data-hnrm="' + esc(h.rm) + '" title="' + esc(T('Remove this hook entry from its settings file')) + '">' + esc(T('Remove')) + '</button>';
-  if(h.plug) return '<button type=button class=hnrmb data-hnrmp="' + esc(h.plug) + '" title="' + esc(T('How to turn off') + ': /plugin disable ' + h.plug) + '">' + esc(T('How to turn off')) + '</button>';
+  if(h.plug && !h.off) return '<button type=button class=hnrmb data-hnrmp="' + esc(h.plug) + '" title="' + esc(T('How to turn off') + ': /plugin disable ' + h.plug) + '">' + esc(T('How to turn off')) + '</button>';
   return '';
 }
 // Server errors are English lines; known refusals map to our own text, the rest goes through TE() (known keys only).

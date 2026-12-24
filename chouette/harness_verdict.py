@@ -75,7 +75,7 @@ def verdict(body, days):
         hooks = e.get("hooks") or []
         seen = {}
         for h in hooks:
-            if h.get("scope") == "managed":   # nothing the person can fix, and never the twin of a user hook
+            if h.get("scope") == "managed" or h.get("off"):   # nothing the person can fix here, and never the twin of a hook that runs
                 h.pop("vd", None)
                 continue
             total += 1

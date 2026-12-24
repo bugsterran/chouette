@@ -4,6 +4,7 @@ overlaps = other hooks on an event a Chouette hook also handles (src plugin|user
 · chouette = {event: [Chouette hook basenames]} · silent = plugin hooks whose stdout JSON Claude Code does not read
 (chouette/hook_fields.py, static estimate) · plugins = installed plugins with version · shadow = projects whose
 CLAUDE.md hides AGENTS.md.
+A hook that settings turn off (hook_managed.off_rule) is in none of the lists.
 ⚠Read-only, fixes nothing. ⚠Metadata only: commands go out as script basenames or a fixed «inline <kind>» label (`_disp`); script text,
 CLAUDE.md text and env values never leave this module. Only a plugin's registered installPath counts — stale cache
 dirs of older versions are never read.
@@ -13,7 +14,7 @@ import re
 import threading
 import time
 
-from chouette import claude_roots, ctxsrc, hook_fields, toolinv
+from chouette import claude_roots, ctxsrc, hook_fields, hook_managed, toolinv
 from chouette.config import ASSET_DIR, DATA_DIR
 from chouette.harness import cmd_name
 from chouette.ident import folder_name
@@ -118,11 +119,15 @@ def _is_sid(path, names, plugin=""):
 
 
 def _accounts(home, rows, plugins):
-    """User hooks of every account into rows; installed plugins (deduped by realpath(installPath)) into plugins."""
+    """User hooks of every account into rows; installed plugins (deduped by realpath(installPath)) into plugins.
+    Returns ([off_rule per account], {realpath of a plugin whose hooks run in at least one account})."""
+    rules, live = [], set()
     for a in claude_roots.accounts():
         d, lab = a["dir"], _clean(a.get("label") or "")
+        rule = hook_managed.off_rule(d)
+        rules.append(rule)
         s, sl = _json(os.path.join(d, "settings.json")), _json(os.path.join(d, "settings.local.json"))
-        for f in (s, sl):
+        for f in () if rule("user") else (s, sl):
             for ev, m, c in _hooks(f.get("hooks")):
                 rows.append({"event": ev, "matcher": m, "src": "user", "name": "", "acct": lab, "c": c,
                              "path": hook_fields.resolve(c, "", (d,) + tuple(DX_HOOK_DIRS), home)})
@@ -143,18 +148,22 @@ def _accounts(home, rows, plugins):
                     p["version"] = _clean(inst["version"])
                 if lab not in p["accts"]:
                     p["accts"].append(lab)
-                p["on"] = p["on"] or toolinv.plugin_on(en, k)   # same rule as the Tools list and the toggle
+                on = toolinv.plugin_on(en, k)   # same rule as the Tools list and the toggle
+                p["on"] = p["on"] or on
+                if on and not rule("plugin", str(k)):
+                    live.add(os.path.realpath(ip))
                 break
+    return rules, live
 
 
-def _plugin_rows(home, rows, plugins):
-    """Hooks of every enabled plugin into rows; sets known/checked on each plugin."""
+def _plugin_rows(home, rows, plugins, live):
+    """Hooks of every enabled plugin that run in some account (`live`) into rows; sets known/checked on each plugin."""
     for rp in sorted(plugins):
         p = plugins[rp]
         hj = _json(os.path.join(rp, "hooks", "hooks.json"))
         hs = _hooks(hj.get("hooks") if isinstance(hj.get("hooks"), dict) else hj)
-        p["known"], p["checked"] = bool(p["version"]), bool(hs) and p["on"]
-        if not p["on"]:
+        p["known"], p["checked"] = bool(p["version"]), bool(hs) and rp in live
+        if rp not in live:
             continue
         for ev, m, c in hs:
             rows.append({"event": ev, "matcher": m, "src": "plugin", "name": p["name"], "acct": ", ".join(p["accts"]),
@@ -176,13 +185,15 @@ def _shadowed(proj):
     return b"@AGENTS.md" not in head
 
 
-def _projects(home, rows, shadow):
+def _projects(home, rows, shadow, rules):
     acct_dirs = {os.path.realpath(a["dir"]) for a in claude_roots.accounts()}
     for proj in toolinv.known_projects():
         base = os.path.join(proj, ".claude")
         if _shadowed(proj) and len(shadow) < DX_ROWS_MAX:
             shadow.append({"proj": proj, "claude": "CLAUDE.md", "agents": "AGENTS.md"})
         if os.path.realpath(base) in acct_dirs:
+            continue
+        if rules and all(rule("project", "", proj) for rule in rules):   # off under every account that could open it
             continue
         for fn in ("settings.json", "settings.local.json"):
             for ev, m, c in _hooks(_json(os.path.join(base, fn)).get("hooks")):
@@ -193,9 +204,9 @@ def _projects(home, rows, shadow):
 def _build():
     home = claude_roots.SCAN_HOME
     rows, plugins, shadow = [], {}, []
-    _accounts(home, rows, plugins)
-    _plugin_rows(home, rows, plugins)
-    _projects(home, rows, shadow)
+    rules, live = _accounts(home, rows, plugins)
+    _plugin_rows(home, rows, plugins, live)
+    _projects(home, rows, shadow, rules)
     names = _sid_names()
     sid = {}
     for r in rows:

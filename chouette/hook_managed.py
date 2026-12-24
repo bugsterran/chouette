@@ -4,7 +4,8 @@ Claude Code runs PreToolUse in two phases when managed settings carry a matching
 sends one hook_execution_complete for each (★CLI 2.1.358, 2026-12-24: Bash num_hooks 1 then 10, only the 1 without user settings).
 Counting both made every user hook on Bash read about twice its runs and half its time.
 ⚠Read-only: script basename, matcher and timeout only — no command, argument, path, url or env of a managed hook leaves this module.
-⚠Files only: MDM / registry policy and `managedSourcesBehavior` are not read."""
+⚠Files only: MDM / registry policy and `managedSourcesBehavior` are not read.
+`off_rule` is the one rule for hooks that settings turn off (`allowManagedHooksOnly`, `disableAllHooks`): a reason code, never the values behind it."""
 import json
 import os
 import re
@@ -47,19 +48,63 @@ def _doc(path, cap=HM_DOC_MAX):
     return d if isinstance(d, dict) else None
 
 
-def _managed_docs(cfg):
-    """Managed settings in force, first source wins: the account's remote-settings.json, else the system file + its `.d` folder in name order.
+def _managed_read(cfg):
+    """(managed settings in force, sure), first source wins: the account's remote-settings.json, else the system file + its `.d` folder in
+    name order. `sure` is False when a file or the folder could not be read (missing is fine).
     ⚠A broken remote file is unknown, so nothing is listed: the file source is not what applies then."""
     remote = _doc(os.path.join(cfg, "remote-settings.json"))
     if remote is None or remote:
-        return [remote] if remote else []
-    d = os.path.join(SYS_DIR, "managed-settings.d")
+        return ([remote] if remote else []), remote is not None
+    d, sure = os.path.join(SYS_DIR, "managed-settings.d"), True
     try:
         names = sorted(n for n in os.listdir(d) if n.endswith(".json") and not n.startswith("."))
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         names = []
+    except OSError:
+        names, sure = [], False
     docs = [_doc(p) for p in [os.path.join(SYS_DIR, "managed-settings.json")] + [os.path.join(d, n) for n in names]]
-    return [x for x in docs if x]
+    return [x for x in docs if x], sure and None not in docs
+
+
+def _managed_docs(cfg):
+    return _managed_read(cfg)[0]
+
+
+def off_rule(cfg):
+    """reason(scope, pid="", proj="") -> why settings keep a Claude Code hook of config dir `cfg` from running: "managed-only" ·
+    "all-off" · "all-off-managed", or "" when it runs. Reads each settings file once per rule object, so build one per request.
+    ⚠Unknown is never off: any unreadable file, or a value that is not a boolean, gives ""."""
+    docs, sure = _managed_read(cfg)
+    vals, forced, files = {}, {}, {}
+    for doc in docs:   # the last file holding a key wins
+        vals.update((k, doc[k]) for k in ("allowManagedHooksOnly", "disableAllHooks") if k in doc)
+        if isinstance(doc.get("enabledPlugins"), dict):
+            forced.update(doc["enabledPlugins"])
+
+    def own(proj):
+        """The person's own `disableAllHooks`: the first of project-local, project and user settings that holds the key decides."""
+        base = os.path.join(proj, ".claude") if proj else ""
+        for p in ([os.path.join(base, "settings.local.json"), os.path.join(base, "settings.json")] if base else []) + [os.path.join(cfg, "settings.json")]:
+            if p not in files:
+                d = _doc(p, CFG_READ_MAX)
+                files[p] = None if d is None else {k: d[k] for k in ("disableAllHooks",) if k in d}
+            if files[p] is None:
+                return ""
+            if files[p]:
+                return "all-off" if files[p]["disableAllHooks"] is True else ""
+        return ""
+
+    def reason(scope, pid="", proj=""):
+        if not sure:
+            return ""
+        if vals.get("disableAllHooks") is True:
+            return "all-off-managed"
+        if scope == "managed" or (pid and forced.get(pid) is True):
+            return ""
+        if vals.get("allowManagedHooksOnly") is True:
+            return "managed-only"
+        return "" if "disableAllHooks" in vals else own(proj)
+    return reason
 
 
 def _entries(docs):
