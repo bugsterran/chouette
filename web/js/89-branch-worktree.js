@@ -356,10 +356,10 @@ function brWuHtml(){
 // Poll hook: keep session rows in the branch pane live. ⚠Skipped while hovered (a repaint mid-press eats the click).
 function brWtTick(ord){
   brWtOrd = ord || {};
-  if(mainView !== 'br' || brDet || !BR || !BR.ok) return;
+  if(mainView !== 'br' || !BR || !BR.ok) return;
   const p = document.getElementById('brpan');
   if(!p || p.matches(':hover')) return;
-  if(brPanBody() !== brPanLast) brPanPaint();
+  if(brDet ? typeof brOpsDetStale === 'function' && brOpsDetStale() : brPanBody() !== brPanLast) brPanPaint();
 }
 document.addEventListener('keydown', e => {
   if(e.key !== 'Escape' || e.defaultPrevented || mainView !== 'br' || !(brDet || brWu)) return;

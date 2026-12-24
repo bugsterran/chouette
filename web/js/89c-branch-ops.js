@@ -2,7 +2,7 @@
 // ⚠The server builds every argv from its fixed allow-list (chouette/git_ops.py); this file only names an op and its params.
 // ⚠A work-folder op (BROPS_WT) never offers «Run» while a session is live there or liveness is unknown: the session is asked
 //   through the mailbox instead (preview + confirm). The server re-checks and answers 409 {busy}, which switches the button.
-var BROPS = { sel: null, busy: {}, act: {}, run: '', last: null, st: null, stFor: null, stSeq: 0, noff: true, pullMerge: false };
+var BROPS = { sel: null, busy: {}, act: {}, run: '', last: null, det: '', st: null, stFor: null, stSeq: 0, noff: true, pullMerge: false };
 const BROPS_WT = new Set(['switch', 'merge', 'rebase', 'pull', 'stash', 'abort']);
 const BROPS_BUSY_MS = 120000;   // a 409 {busy} answer holds the «Ask the session» label this long (or until the next good run)
 const BROPS_KINDS = ['merge', 'rebase', 'stashpop'];
@@ -147,13 +147,20 @@ function brOps(){
     + brOpsBtn('brop-pop', 'stash', { action: 'pop' }, T('Pop stash'), wt, T('Top entry only; the folder must be clean')) + '</div>';
   return row + brOpsConfHtml(wt) + brOpsSelRow(wt) + brOpsLastHtml();
 }
-// Commit-details pane (89 brPanBody): the selected branch's row right under «← Branch list» when its tip is the open commit.
-function brOpsInDet(h){
-  const b = brOpsSelB();
-  if(!b || !brDet || !brOpsSha(brDet.sha, b.sha)) return h;
-  const k = h.indexOf('</div>');   // ⚠brDetHtml always starts with the .brdh header div (no nested div inside it)
-  return k < 0 ? h : h.slice(0, k + 6) + brOpsSelRow(brOpsWt()) + h.slice(k + 6);
+// Commit-details pane: the selected branch's row when its tip is the open commit, and the result of an operation that ended on this commit.
+function brOpsDetHtml(){
+  const b = brOpsSelB(), r = BROPS.last;
+  if(!brDet) return '';
+  return (b && brOpsSha(brDet.sha, b.sha) ? brOpsSelRow(brOpsWt()) : '') + (r && r.det === brDet.sha ? brOpsLastHtml() : '');
 }
+// 89 brPanBody: those rows go right under «← Branch list».
+function brOpsInDet(h){
+  const x = BROPS.det = brOpsDetHtml();
+  const k = h.indexOf('</div>');   // ⚠brDetHtml always starts with the .brdh header div (no nested div inside it)
+  return k < 0 || !x ? h : h.slice(0, k + 6) + x + h.slice(k + 6);
+}
+// Poll (89 brWtTick) with details open: only a change in these rows repaints, so a text selection in the message survives.
+function brOpsDetStale(){ return brOpsOn() && brOpsDetHtml() !== BROPS.det; }
 function brOpsLastHtml(){
   const r = BROPS.last;
   if(!r || r.repo !== brRepo) return '';
@@ -211,6 +218,7 @@ function brOpsIsBusy(e){ return !!(e && e.status === 409 && e.body && (e.body.bu
 function brOpsErr(e){
   const b = (e && e.body) || {};
   if(e && e.status === 409 && (b.err || b.error) === 'moved') return T('The branch moved since the preview — check it again');
+  if(e && e.status === 400) return brMsg(0, b);   // ⚠a refused operation: brMsg(400) blames the path («Unreadable path»)
   return e && e.status ? brMsg(e.status, b) : String((e && e.message) || e);
 }
 async function brOpsGo(id){
@@ -240,7 +248,8 @@ async function brOpsGo(id){
     try{ r = await postJSON('/api/git/op', Object.assign({}, base, { dry: false, token: d.token })); }
     catch(e){ if(brOpsIsBusy(e)){ brOpsBusy(wt, e.body.busy); return; } throw e; }
     r = r || {};
-    BROPS.last = { repo: brRepo, label: a.label, ok: !!r.ok && !r.conflict, conflict: !!r.conflict, tail: String(r.tail || '') };
+    BROPS.last = { repo: brRepo, label: a.label, ok: !!r.ok && !r.conflict, conflict: !!r.conflict, tail: String(r.tail || ''),
+      det: brDet ? brDet.sha : '' };
     if(r.ok && wt) delete BROPS.busy[brNorm(wt)];
     if(r.conflict && r.state) BROPS.st = { k: BROPS_KINDS.find(x => r.state[x]) || 'stashpop', n: r.state.unmerged == null ? null : +r.state.unmerged, wt: wt };
     if(op === 'delete' && r.ok) BROPS.sel = null;

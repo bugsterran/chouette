@@ -236,6 +236,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Read the key with `--git-dir=<git dir>`: `--local` from a linked tree misses it after `git sparse-checkout` (moved to `config.worktree`), and `-C <git dir>` under `safe.bareRepository=explicit` skips the repo config, so a set key reads as unset (exit 1).
 - ⚠Compare folders with `_same` (`samefile`), never as strings: on a case-insensitive disk git keeps the old spelling after a rename (`sub` → `SUB`, ★2026-12-24), so a live session there was missed and `switch` ran. A gone folder is no match; any other error is busy.
 - ⚠A `commondir` file inside a repo's own `.git` makes git write another repo's refs: a `merge` moved its branch (★2026-12-24). ⇒ `_one_repo` refuses unless the requested repo and the work folder have the same common git dir.
+- Cause: the poll skipped the pane while commit details were open, so an ended session still left «Ask the session».
+  - ⇒ `brOpsDetStale` compares only the operation rows and repaints on a change. ⚠Never compare the whole details html there: the relative times change and a repaint drops the text selection.
+- ⚠`brMsg(400)` is written for reading a repo («Unreadable path»); a refused operation goes through `brOpsErr`.
 - Cause: writes run with `GIT_WRITE_OPTS`, not `GIT_SAFE_OPTS` — `--attr-source=<empty tree>` would make checkout/merge ignore the repo's `.gitattributes` (eol). Filter/merge drivers stay off because the repo-local config gate refuses any key that runs a program.
 - ⇒ Every write goes `git_ops.build()` → op checks → token → `_final_argv` (prefix equal to `git_write_argv(dir, [])`, tail through `deny()`) → `_spawn`. Liveness `None` (no rows, no process list) is busy.
 - ⚠`abort` kind `stashpop` (`reset --merge`) is allowed only after Chouette's own conflicting `stash pop` on a clean tree (`_POP_CONFLICT`, in memory): after a restart the person resolves it in the session.

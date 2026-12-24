@@ -14,7 +14,7 @@ from tests._node import node_e
 OPS_JS = os.path.join(ROOT, "web", "js", "89c-branch-ops.js")
 FNS = ("brNorm", "brWtFind", "brOpsOn", "brFetchNote", "brPanBody", "brWtOfSess", "brWtSess", "brSgHtml", "brFetchStale", "brTreeModel", "brTreeOpen", "brTreeHtml",
        "mboxIn", "brOpsWt", "brOpsLive", "brOpsMode", "brOpsTo", "brOpsAskWhy", "brOpsBtn", "brOpsLiveHtml", "brOpsSelB",
-       "brOpsSha", "brOpsMark", "brOpsFetchBtn", "brOpsPushTo", "brOpsSelRow", "brOpsStateSync", "brOpsConfHtml", "brOps", "brOpsInDet",
+       "brOpsSha", "brOpsMark", "brOpsFetchBtn", "brOpsPushTo", "brOpsSelRow", "brOpsStateSync", "brOpsConfHtml", "brOps", "brOpsDetHtml", "brOpsInDet", "brOpsDetStale", "brWtTick", "brMsg",
        "brOpsLastHtml", "brOpsAskParams", "brOpsAsk", "brOpsAskText", "brOpsBusy", "brOpsIsBusy", "brOpsErr", "brOpsGo", "brOpsPaint", "brOpsFocus")
 
 HARNESS = r"""
@@ -22,20 +22,23 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const T = s => s, agoAt = () => '1h', strShort = p => p.slice(p.lastIndexOf('/') + 1), lsSetJson = () => {};
 const BROPS_WT = new Set(['switch', 'merge', 'rebase', 'pull', 'stash', 'abort']), BROPS_BUSY_MS = 120000, BROPS_KINDS = ['merge', 'rebase', 'stashpop'];
 let FEATS = {gitops: true}, brWu = '', BROPS, BR, SESS, STATE_IN, brRepo = '/r', brSel = '', brMerge = true, brTreeSt = {}, brDet = null, mainView = 'x';
-const brTreeLoad = () => {}, brWtHtml = () => '', brDetHtml = () => '<div class=brdh></div>', brMsg = (st, j) => 'HTTP ' + st, loadBr = () => {};
+const brTreeLoad = () => {}, brWtHtml = () => '', brDetHtml = () => '<div class=brdh></div>', loadBr = () => {};
+const BR_ERRS = {}, TV = j => j.msg;
+let brWtOrd, brPanLast = '', hover = false, pane = null, paints = 0;
+const brPanPaint = () => { paints++; brPanLast = brPanBody(); };
 const notes = [], calls = [], confirms = [];
 let confirmAns = true, opReply = null;
 const note = m => notes.push(m);
 const uiConfirm = (t, o) => { confirms.push({t, body: o.body}); return Promise.resolve(confirmAns); };
 const uiPrompt = () => Promise.resolve('x');
-const document = { getElementById: () => null };
+const document = { getElementById: id => id === 'brpan' ? pane : null };
 async function postJSON(url, body){
   calls.push({url, body});
   if(url === '/api/dm') return {ok: true};
   return opReply(body);
 }
 function reset(){
-  BROPS = { sel: null, busy: {}, act: {}, run: '', last: null, st: null, stFor: null, stSeq: 0, noff: true, pullMerge: false };
+  BROPS = { sel: null, busy: {}, act: {}, run: '', last: null, det: '', st: null, stFor: null, stSeq: 0, noff: true, pullMerge: false };
   BR = { ok: true, cwd: '/r', head: 'main', detached: false, remote: [{name: 'origin'}],
          worktrees: [{path: '/r', branch: 'main', main: true}],
          branches: [{name: 'main', kind: 'local', sha: 'aaa', upstream: 'origin/main'},
@@ -147,6 +150,21 @@ const live = (state, mbox) => ({sid: 's1', cwd: '/r', state: state, mbox: mbox |
   opReply = b => b.op === 'state' ? new Promise(() => {}) : b.dry ? {ok: true, cmd: 'c', target: 'origin/main', live: [], token: 't'} : {ok: true};
   await brOpsGo('brop-b-push');
   out.push = [BROPS.act['brop-b-push'], confirms.slice()];
+  // a refused operation shows the server's reason only
+  reset(); brOps(); notes.length = 0;
+  opReply = b => { const e = new Error('HTTP 400'); e.status = 400; e.body = {ok: false, err: 'nothing to do here'}; throw e; };
+  await brOpsGo('brop-pull');
+  out.refused = notes.slice();
+  // details open: the result row shows there, and only on the commit the operation ended on
+  reset(); BROPS.sel = {repo: '/r', name: 'feat', kind: 'local', sha: 'bbb'}; brDet = {sha: 'bbb'}; brOps();
+  await brOpsGo('brop-b-merge');
+  out.detDone = brPanBody(); brDet = {sha: 'ccc'}; out.detDoneOther = brPanBody(); brDet = null; out.listDone = brPanBody();
+  // poll with details open: repaint only when the rows change, never while hovered
+  reset(); mainView = 'br'; pane = {matches: () => hover}; SESS = [live('tool', 'bob')];
+  BROPS.sel = {repo: '/r', name: 'feat', kind: 'local', sha: 'bbb'}; brDet = {sha: 'bbb'}; brPanPaint();
+  const step = () => { const n = paints; brWtTick({}); return paints - n; }, asks = () => brPanLast.includes('Ask the session');
+  out.tick = [asks(), step()]; SESS = []; hover = true; out.tick.push(step()); hover = false; out.tick.push(step(), asks(), step());
+  FEATS = {gitops: false}; out.tick.push(step());
   process.stdout.write(JSON.stringify(out));
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });
 """
@@ -259,6 +277,18 @@ class BranchOps(unittest.TestCase):
 
     def test_r3_server_live_unknown_never_runs(self):
         self.assertEqual(self.R["liveNull"], [True])
+
+    def test_refusal_shows_only_the_reason(self):
+        self.assertEqual(self.R["refused"], ["Could not run: nothing to do here"])
+
+    def test_result_row_in_commit_details(self):
+        self.assertIn("class=\"brops bropr\"", self.R["detDone"])
+        self.assertNotIn("bropr", self.R["detDoneOther"])
+        self.assertIn("bropr", self.R["listDone"])
+
+    def test_poll_updates_ops_rows_in_commit_details(self):
+        # [asks, unchanged, hovered, session ended, asks, unchanged, feature off]
+        self.assertEqual(self.R["tick"], [True, 0, 0, 1, False, 0, 0])
 
     # R4
     def test_r4_push_confirm_names_target(self):
