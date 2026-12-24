@@ -71,6 +71,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Branches: a worktree folder renamed only in letter case shows its session on its card again (macOS).
 - Branches: with a commit's details open, the result of an operation shows there too, and «Ask the session» turns back into the direct button when the session ends.
 - Branches: branch operations work in a submodule and in a repository made with `--separate-git-dir`, and the work units list shows the real work folder instead of the internal git folder.
+- Quota: after oh-my-claudecode is uninstalled, Chouette no longer writes to the cache folder it leaves behind, and two accounts that share a plugins folder no longer get a log warning about its cache when it is not installed.
 
 ### Security
 

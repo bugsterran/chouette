@@ -228,7 +228,7 @@ inside `Stop` instead — unattended sessions only.
 Chouette runs next to oh-my-claudecode (OMC) 3.x and 5.x without changing OMC or `~/.claude`.
 
 - **HUD quota.** One poller serves both: Chouette writes the usage cache under both the 3.x and 5.x file names
-  in the OMC plugin dir, and reads OMC's cache when it is fresher.
+  in the OMC plugin dir, and reads OMC's cache when it is fresher. Nothing is read or written once OMC is uninstalled.
 - **Mail delivery.** If an OMC hook ends a turn with `continue: false`, the mailbox Stop hook's block is dropped;
   the same mail is delivered again on the next stop.
 - **Do not run `/omc-setup` in this repo.** It writes a `CLAUDE.md`, and Claude Code then ignores `AGENTS.md`.

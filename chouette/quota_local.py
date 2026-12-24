@@ -97,6 +97,29 @@ def _scope_moved(stored, cur):
 #   So trusting OMC and not keeping our own value blanks the screen. Keep the last success **in a file** so it survives restarts.
 
 
+def omc_installed(d):
+    """False when config dir `d` has no OMC: no cache folder, or a leftover one with neither the plugin nor its HUD.
+
+    ⚠Uninstalling the plugin leaves `plugins/oh-my-claudecode/` behind, so the folder alone proves nothing.
+    An unreadable registry or settings file counts as installed: a wrong «no» brings back two pollers and 429s."""
+    if not os.path.isdir(os.path.join(d, "plugins", "oh-my-claudecode")):
+        return False
+    try:
+        with open(os.path.join(d, "plugins", "installed_plugins.json"), encoding="utf-8") as f:
+            ids = list(json.load(f)["plugins"].keys())
+        if any(i.split("@")[0] == "oh-my-claudecode" for i in ids):
+            return True
+        # An npm install is not in the registry; its HUD (the cache's only reader) is the statusLine command.
+        with open(os.path.join(d, "settings.json"), encoding="utf-8") as f:
+            return "omc" in str((json.load(f).get("statusLine") or {}).get("command") or "").lower()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return True
+
+
+def _omc_root():
+    return os.path.dirname(os.path.dirname(os.path.dirname(OMC_CACHE5)))
+
+
 def _quota_from_omc(fresh_s=None):
     """If `fresh_s` is given, use it as the age cap instead of `OMC_FRESH_S`.
 
@@ -105,7 +128,7 @@ def _quota_from_omc(fresh_s=None):
       so widening never **goes back** to an older value (2026-09-09, paired with the `_wait_hint` backoff raise).
     """
     cap = fresh_s if fresh_s is not None else OMC_FRESH_S
-    if _omc_shared_foreign():
+    if not omc_installed(_omc_root()) or _omc_shared_foreign():
         return None
     found = []
     for path in (OMC_CACHE5, OMC_CACHE):
@@ -220,7 +243,7 @@ def _omc_cache_write(out, hold=False):
       (OMC uses timestamp only for the TTL check and does not print age — verified in usage-api.js.)
     """
     # ⚠A shared plugins dir is also the other account's HUD cache — our numbers there would be shown as theirs.
-    if _omc_shared_foreign():
+    if not omc_installed(_omc_root()) or _omc_shared_foreign():
         return
     try:
         # ⚠Write only into an OMC install that exists — never create the plugin's dir on a machine without it.

@@ -36,6 +36,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: OMC picks its cache from `CLAUDE_CONFIG_DIR/plugins` and keys keychain logins by nothing, so a profile whose `plugins` symlinks to the primary's writes its own account's 5h/7d into the primary's file.
   - Fix: if a non-primary root's `plugins` realpath equals ours and its `accountUuid` differs from the primary's, `_quota_from_omc` returns None (our own fetch only) and `_omc_cache_write` skips (else their HUD shows our quota); checked every 30 s, `warn_once` `omc-shared-foreign`.
   - ⚠Same account or unknown uuid on either side = cache still trusted (unknown is not a mismatch).
+- **OMC warning and cache writes without OMC** (`chouette/quota_local.py` `omc_installed`).
+  - Cause: the shared-folder warning never asked whether OMC exists, and the writer checked only the folder; uninstalling the plugin leaves `plugins/oh-my-claudecode/` behind (★2026-12-24: one warning per restart, 12 days after the uninstall).
+  - Fix: `omc_installed(dir)` = the folder exists and the plugin is in `installed_plugins.json` or `statusLine` runs an `omc` command; checked before reading, writing and warning, for the primary and extra accounts.
+  - ⚠An unreadable registry or settings file counts as installed — a wrong «no» lets OMC poll again and brings the 429s back.
 - **Status-bar click opens the layer, not the modal** (`60b-sbar-layer.js`, `60-statusbar.js`).
   - Cause: the KPI strip is gone, so its per-account and failure summary moved into a layer on `#sbar`.
   - Fix: bar click/Enter/Space -> `sblToggle`; the centred `#sdrw` modal is one click deeper, via the layer's «Quota details» button (`sblClose` then `sdrwSet(true)`).

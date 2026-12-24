@@ -20,7 +20,9 @@ OUT = {"five_hour": {"pct": 42, "resets_at": "r5"}, "seven_day": {"pct": 7, "res
 class OmcCacheTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.dir = os.path.join(self.tmp.name, "oh-my-claudecode")
+        plugins = os.path.join(self.tmp.name, "plugins")      # the real layout: `omc_installed` looks under it
+        os.mkdir(plugins)
+        self.dir = os.path.join(plugins, "oh-my-claudecode")
         self.saved = (ql.OMC_CACHE, ql.OMC_CACHE5, ql.time, ql._cc_account)
         ql.time = types.SimpleNamespace(time=lambda: NOW)
         ql._cc_account = lambda: None     # never read the live ~/.claude.json (`_omc_shared_foreign`)

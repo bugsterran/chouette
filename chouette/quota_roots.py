@@ -19,7 +19,7 @@ from chouette.bus import _atomic_write
 from chouette import claude_roots
 from chouette.transcript import _iso_ts
 from chouette.warn import exc_name, warn_once
-from chouette.quota_local import OMC_FRESH_S, _cc_account
+from chouette.quota_local import OMC_FRESH_S, _cc_account, omc_installed
 from chouette.quota import QUOTA_MAX_BACKOFF, QUOTA_URL, _min_iso, _quota_interval, _quota_lookup_on
 
 USER_HOME = os.path.expanduser("~")    # ⚠tests patch this to a tmp dir
@@ -207,7 +207,7 @@ def _omc_path(d):
         p = os.path.join(d, OMC_REL)
         od = os.path.dirname(p)
         # ⚠A symlinked oh-my-claudecode subdir can still land in the primary's cache dir.
-        if not os.path.isdir(od) or os.path.realpath(od) == os.path.realpath(os.path.join(claude_home(), os.path.dirname(OMC_REL))):
+        if not omc_installed(d) or os.path.realpath(od) == os.path.realpath(os.path.join(claude_home(), os.path.dirname(OMC_REL))):
             return None
     except (OSError, ValueError):
         return None

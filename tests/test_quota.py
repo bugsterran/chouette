@@ -620,10 +620,12 @@ class ProbeSwitchCase(unittest.TestCase):
     def test_omc_dir_never_created(self):
         import tempfile
         with tempfile.TemporaryDirectory() as t:
-            missing = self.os.path.join(t, "oh-my-claudecode")
+            self.os.mkdir(self.os.path.join(t, "plugins"))
+            missing = self.os.path.join(t, "plugins", "oh-my-claudecode")
             pl = _Patch(ql)                  # the OMC paths and writer live in quota_local
             self.addCleanup(pl.undo)
-            pl.set(OMC_CACHE=self.os.path.join(missing, ".usage-cache.json"), _cc_account=lambda: None)
+            pl.set(OMC_CACHE=self.os.path.join(missing, ".usage-cache.json"),
+                   OMC_CACHE5=self.os.path.join(missing, ".usage-cache-anthropic.json"), _cc_account=lambda: None)
             ql._omc_cache_write({"five_hour": {"pct": 10}, "at": 1})
             self.assertFalse(self.os.path.exists(missing))
             self.os.mkdir(missing)

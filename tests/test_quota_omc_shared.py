@@ -96,6 +96,60 @@ class OmcSharedTests(unittest.TestCase):
         self._other("uuid-other", shared=False)
         self.assertTrue(self._written())
 
+    def _registry(self, ids, status_line=None):
+        with open(os.path.join(self.prim, "plugins", "installed_plugins.json"), "w", encoding="utf-8") as f:
+            json.dump({"version": 2, "plugins": {i: [] for i in ids}}, f)
+        with open(os.path.join(self.prim, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump({"statusLine": {"type": "command", "command": status_line}} if status_line else {}, f)
+
+    def test_uninstalled_leftover_folder_not_used(self):
+        self._registry(["other@market"], "python3 /x/statusline.py")
+        self.assertIsNone(ql._quota_from_omc())
+        self.assertFalse(self._written())
+
+    def test_uninstalled_shared_foreign_does_not_warn(self):
+        calls = []
+        self._patch(ql, warn_once=lambda *a, **k: calls.append(a[0]))
+        self._other("uuid-other", shared=True)
+        self._registry(["other@market"])
+        self.assertIsNone(ql._quota_from_omc())
+        ql._omc_cache_write({"five_hour": {"pct": 12, "resets_at": "r"}, "at": 1})
+        self.assertEqual(calls, [])
+
+    def test_never_installed_shared_foreign_does_not_warn(self):
+        calls = []
+        self._patch(ql, warn_once=lambda *a, **k: calls.append(a[0]))
+        self._other("uuid-other", shared=True)
+        shutil.rmtree(self.omc)
+        self.assertIsNone(ql._quota_from_omc())
+        self.assertEqual(calls, [])
+
+    def test_installed_plugin_used(self):
+        self._registry(["oh-my-claudecode@omc"])
+        self.assertEqual(ql._quota_from_omc()["data"]["five_hour"]["pct"], 55)
+        self.assertTrue(self._written())
+
+    def test_npm_hud_statusline_used(self):
+        self._registry([], "node /h/.claude/hud/omc-hud.mjs")
+        self.assertTrue(self._written())
+
+    def test_unreadable_registry_counts_as_installed(self):
+        for body in ("{", "[]", '{"plugins": []}'):
+            with open(os.path.join(self.prim, "plugins", "installed_plugins.json"), "w", encoding="utf-8") as f:
+                f.write(body)
+            self.assertTrue(ql.omc_installed(self.prim), body)
+
+    def test_extra_root_uninstalled_has_no_cache_path(self):
+        self._patch(qr, claude_home=lambda: self.prim)
+        self._other("uuid-other", shared=False)
+        d = self.roots[-1]["dir"]
+        self.assertIsNotNone(qr._omc_path(d))
+        with open(os.path.join(d, "plugins", "installed_plugins.json"), "w", encoding="utf-8") as f:
+            json.dump({"plugins": {}}, f)
+        with open(os.path.join(d, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump({}, f)
+        self.assertIsNone(qr._omc_path(d))
+
     def test_single_root_used(self):
         self.assertEqual(ql._quota_from_omc()["data"]["five_hour"]["pct"], 55)
 
