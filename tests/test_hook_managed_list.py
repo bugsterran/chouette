@@ -3,9 +3,11 @@
 Every root is a temp dir (SYS_DIR included), telemetry days are fixed and the clock-based helper is patched: no live file, clock or network.
 """
 import json
+import ntpath
 import os
 import shutil
 import tempfile
+import types
 import time
 import unittest
 from unittest import mock
@@ -113,6 +115,20 @@ class ManagedListTest(unittest.TestCase):
         self.assertEqual(names(), ["remote.sh"])
         self._w("claude/remote-settings.json", {"model": "x"})               # in force without hooks: the file does not apply
         self.assertEqual(names(), [])
+
+    def test_script_at_on_windows(self):
+        """Claude Code runs hooks through Git Bash there: `/usr/bin/python3` is the interpreter, not a script of that name."""
+        nt = types.SimpleNamespace(name="nt", path=ntpath)
+        with mock.patch.object(HM, "os", nt):
+            for cmd, tok, label in (
+                    (r"/usr/bin/python3 -u C:\u\block.py --token=x", r"C:\u\block.py", "block.py"),
+                    (r"/usr/bin/env python3 C:\u\block.py", r"C:\u\block.py", "block.py"),
+                    (r"python3 C:\u\block.py", r"C:\u\block.py", "block.py"),
+                    (r"C:\Py\python.exe C:\u\block.py", r"C:\u\block.py", "block.py"),
+                    ("/usr/bin/node --require x.js main.js", "", "node"),
+                    ("/opt/org/bin/env a.py", "/opt/org/bin/env", "env")):
+                toks, i, _n = HM.script_at(cmd)
+                self.assertEqual((toks[i] if i >= 0 else "", HM._label(cmd)), (tok, label), cmd)
 
     @unittest.skipIf(os.name == "nt", "POSIX quoting")
     def test_label_table(self):

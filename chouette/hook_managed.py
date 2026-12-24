@@ -156,7 +156,7 @@ def _interp(t, b):
     """Interpreter name when command token `t` (basename `b`) is one for certain, else "". ⚠`/opt/org/bin/env` is a script of that name."""
     nt = os.name == "nt"
     n = b[:-4] if nt and b.lower().endswith(".exe") else b
-    sure = t == b or (n != b if nt else os.path.dirname(t) in _BIN_DIRS)
+    sure = t == b or n != b or os.path.dirname(t) in _BIN_DIRS   # ⚠on Windows too: hooks run through Git Bash, so `/usr/bin/python3` is valid there
     return n if sure and n != "run" and HM_INTERP.fullmatch(n) else ""
 
 

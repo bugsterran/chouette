@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **On Windows a hook run by `/usr/bin/python3` was named «python3» and could not be opened** (`chouette/hook_managed.py` `_interp`).
+  - Cause: there an interpreter with a path counted only with `.exe`, so `/usr/bin/python3` was taken for a script of that name. Claude Code runs hooks through Git Bash, where that path is normal.
+  - ⇒ The POSIX bin folders count on every OS. Test: `tests/test_hook_managed_list.py` `test_script_at_on_windows` (patches `os` with `ntpath`, so it runs on every OS).
+
 - **Approval row, «Awaiting approval» warning, Harness and context counts ignored managed or off hooks** (`chouette/approve.py` `hook_status`, `chouette/sessions_health.py` `perm_hook_check`, `chouette/harness.py` `_off_items`, `chouette/ctxsrc.py` `_hooks`).
   - Cause: each read the account's `settings.json` alone, so a hook that never runs read «Connected» or was advised to be installed, and a plugin forced on got «How to turn off».
   - ⇒ `hook_managed.own_off(dir, plugin ids)` answers for the person's own hooks; state `off` + reason, own warning key `hooks:off:`. Tests: `test_off_by_settings`, `test_hooked_but_off_warns`, `test_org_plugin_rows`, `test_managed_hooks_counted`.
