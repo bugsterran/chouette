@@ -186,7 +186,7 @@ function ovcpRender(){
   if(box && (typeof mainView === 'undefined' || mainView === 'ov')) ovcpPaint(box);
 }
 // Body scope: «Since session start» against the recorded base sha, else uncommitted (HEAD) — the label follows the same test.
-function ovcpScope(r){ return r && r.kind === 'start' && /^[0-9a-f]{4,40}$/i.test(r.base || '') ? 'b:' + r.base : 'work'; }
+function ovcpScope(r){ return r && r.kind === 'start' && /^[0-9a-f]{4,64}$/i.test(r.base || '') ? 'b:' + r.base : 'work'; }
 function ovcpScopeTxt(r){ return ovcpScope(r) === 'work' ? T('Uncommitted') : T('Since session start'); }
 function ovcpRepos(d){ return d && d.ok && Array.isArray(d.repos) ? d.repos.filter(r => r && typeof r.root === 'string' && r.root) : []; }
 function ovcpFilesOf(r){ return Array.isArray(r.files) ? r.files.filter(f => f && typeof f.rel === 'string' && f.rel) : []; }

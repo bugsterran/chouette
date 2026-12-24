@@ -144,7 +144,7 @@ function dfBaseGo(k){
     .then(j => {
       if(diffRepo !== repo) return;
       if(!j || !j.ok){ diffData = {ok: false, msg: (j && j.msg) || 'Could not fetch — check the server', vars: j && j.vars}; diffShow(); return; }
-      dfBaseK = k; diffScope = /^[0-9a-f]{4,40}$/i.test(j.base || '') ? 'b:' + j.base : 'work';
+      dfBaseK = k; diffScope = /^[0-9a-f]{4,64}$/i.test(j.base || '') ? 'b:' + j.base : 'work';
       diffPick = -1; dfShut.clear();
       loadRepo(repo);
     }, () => { if(diffRepo === repo){ diffData = {ok: false, msg: T('Could not fetch — check the server')}; diffShow(); } });

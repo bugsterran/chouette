@@ -25,7 +25,7 @@ _BRANCH_RE = re.compile(r"^## (?:No commits yet on |Initial commit on )?(.+?)(?:
 # ★A cwd that is not a git repo is **not re-asked every time** (⚠`.mailbox-mcp` itself is one).
 #   It was forking every 20 s only to get 128 and discard it. Not permanent, since `git init` may come later.
 GIT_NOREPO_TTL = 300
-SHA_HEX_RE = re.compile(r"^[0-9a-fA-F]{4,40}$")   # user-supplied commit id (4-40 hex, either case)
+SHA_HEX_RE = re.compile(r"^[0-9a-fA-F]{4,64}$")   # user-supplied commit id (4-64 hex, either case; a full SHA-256 id is 64)
 
 
 # ★One cap on concurrent git processes for every viewer path (tabs, rapid clicks, warm-ups).
@@ -83,6 +83,8 @@ GIT_SAFE_OPTS = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
 # trade-off: LFS/eol attributes are ignored for display. ⚠Not the guard against repo-defined filters: .git/info/attributes
 # is still read. git_argv empties those filters by name (git_filters).
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+# ⚠A SHA-256 repo dies on the SHA-1 id («bad --attr-source»). Swap the id, never drop the flag: .gitattributes would apply.
+EMPTY_TREE_256 = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321"
 
 
 def _attr_opts(version_text):
@@ -116,10 +118,20 @@ GIT_WRITE_OPTS = [o for o in GIT_SAFE_OPTS if not o.startswith("--attr-source=")
 GIT_SAFE_OPTS += ["-c", "log.showSignature=false", "-c", "diff.submodule=short", "-c", "fetch.parallel=-1"]
 
 
-def _ask_filters(cwd):
+def empty_tree(cwd):
+    """Id of the empty tree in the object format of cwd's repo. ⚠Raises OSError when its config cannot be read."""
+    return EMPTY_TREE_256 if git_filters.local(cwd)[2] else EMPTY_TREE
+
+
+def _safe_opts(sha256):
+    """GIT_SAFE_OPTS, with the empty tree of a SHA-256 repo when asked."""
+    return [o.replace(EMPTY_TREE, EMPTY_TREE_256) for o in GIT_SAFE_OPTS] if sha256 else GIT_SAFE_OPTS
+
+
+def _ask_filters(cwd, opts):
     """Raw filter and hook key names of cwd's whole config, includes applied. ⚠Raises OSError/TimeoutExpired: never guess."""
-    r = subprocess.run(["git"] + GIT_SAFE_OPTS + ["-C", cwd, "config", "--null", "--name-only", "--get-regexp",
-                                                  git_filters.ASK_RE], capture_output=True, timeout=2, env=git_env())
+    r = subprocess.run(["git"] + opts + ["-C", cwd, "config", "--null", "--name-only", "--get-regexp",
+                                         git_filters.ASK_RE], capture_output=True, timeout=2, env=git_env())
     if r.returncode not in (0, 1):                  # 1 = no such key
         raise OSError("git config failed")
     return r.stdout
@@ -128,8 +140,10 @@ def _ask_filters(cwd):
 def git_argv(cwd, args):
     """Full argv for a read `git -C cwd <args>` with the safe options (every viewer git read goes through this).
     ⚠Raises OSError/TimeoutExpired when the repo's filters cannot be listed."""
-    off = git_filters.off_opts(cwd, lambda: _ask_filters(cwd), _ver(GIT_VERSION_TEXT) >= (2, 31))
-    return ["git"] + GIT_SAFE_OPTS + off + ["-C", cwd] + git_filters.safe_args(args)
+    got = git_filters.local(cwd)
+    opts = _safe_opts(got[2])
+    off = git_filters.off_opts(cwd, lambda: _ask_filters(cwd, opts), _ver(GIT_VERSION_TEXT) >= (2, 31), got)
+    return ["git"] + opts + off + ["-C", cwd] + git_filters.safe_args(args)
 
 
 def git_write_argv(cwd, args, extra=()):

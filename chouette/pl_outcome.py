@@ -45,7 +45,7 @@ OC_CACHE_MAX = 32
 OC_EVAL_DIR = os.path.join(config.DATA_DIR, "eval")   # same folder as pl_eval.EVAL_DIR; tests patch it here
 OC_DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict")   # = hooks/plf_store.py DENY_CODES
 OC_NAME = pipeline_rules.NAME
-OC_HEX = re.compile(r"[0-9a-f]{4,40}")
+OC_HEX = re.compile(r"[0-9a-f]{4,64}")
 OC_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})\.md")
 OC_SS = ("done", "skip", "back", "fail")   # = hooks/plf_ledger.py SS_STATES, the per-stage outcome in the ledger row's "ss"
 _OC_MEMO = {}   # (repo, name, review, HEAD, newest evidence ts, ledger + alias (mtime, size) + run ends, 10-min bucket, fix pipes, tok budget) -> outcome

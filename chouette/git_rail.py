@@ -10,7 +10,7 @@ import glob
 from chouette.agents import _agent_meta
 from chouette.claude_roots import projects_dirs
 from chouette.memo import MISS, BoundedMemo
-from chouette.gitinfo import SHA_HEX_RE
+from chouette.gitinfo import SHA_HEX_RE, empty_tree
 from chouette.git_view import RAIL_READ_MAX, _commits, _git_common_dir, _read_small, _repo_root
 from chouette.ident import _cwd_from_slug, _sid8, _slug, folder_name
 from chouette.sessions import sessions_snapshot
@@ -123,7 +123,6 @@ def _untracked_rec(root, path):
 
 
 RAIL_STATUS = ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all"]
-EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
 RAIL_BASE_COMMITS_MAX = 200     # commits listed/counted between the base and HEAD; beyond this the count says "+"
@@ -381,7 +380,7 @@ def _git_rail(cwd, run, st=None, since=0, mode="auto"):
     unborn = "# branch.oid (initial)" in (st or "")
     if mode == "auto":
         mode = "remote" if not unborn and _has_remote(cwd, head["upstream"]) else "head"
-    base, kind, ref, no_remote = ((EMPTY_TREE, "head", "", False) if unborn
+    base, kind, ref, no_remote = ((empty_tree(cwd), "head", "", False) if unborn
                                   else _rail_base(cwd, run, head["branch"], since, mode, head["upstream"]))
     # ⚠head = strictly working tree + index vs HEAD (what an IDE shows); unpushed commits are the "upstream" mode, never a fallback.
     files = _raw_numstat(run(["diff", base, "--raw", "--numstat", "-z", "-M", "--"]))

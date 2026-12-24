@@ -9,7 +9,7 @@ if(ISPOP){
     if(dq.get('file')) dfWant = dq.get('file');
     // b:<sha> = a baseline (Timeline chip) · c:<sha> = one commit; the server re-validates both.
     const sc = dq.get('scope') || '';
-    if(sc === 'work' || /^[bc]:[0-9a-f]{4,40}$/i.test(sc)) diffScope = sc;
+    if(sc === 'work' || /^[bc]:[0-9a-f]{4,64}$/i.test(sc)) diffScope = sc;
     const sd = dq.get('sid') || '';   // Timeline chip session: id shape only, the server resolves it
     if(/^[0-9a-f][0-9a-f-]{7,63}$/i.test(sd)) dfSid = sd; }
   Promise.resolve(poll(true)).then(() => loadDiff(DPOP_CWD), () => loadDiff(DPOP_CWD));

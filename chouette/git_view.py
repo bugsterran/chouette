@@ -7,7 +7,7 @@ import stat as _st                     # git_diff has a local named `stat`
 import subprocess
 from chouette import config
 from chouette.config import CODE_DIR
-from chouette.gitinfo import DIFF_MAX, DIFF_TIMEOUT, EMPTY_TREE, SHA_HEX_RE, _git_run, _git_run_capped, _wt_main
+from chouette.gitinfo import DIFF_MAX, DIFF_TIMEOUT, SHA_HEX_RE, _git_run, _git_run_capped, _wt_main, empty_tree
 from chouette.sessions import sessions_rows
 from chouette.warn import warn_once
 # ⚠Remote freshness + git-flow live in chouette/git_flow.py; re-exported for git/git_rail.
@@ -51,7 +51,7 @@ def work_base(cwd):
         return "HEAD"
     st = _git_run(cwd, ["status", "--porcelain=v2", "--branch", "-uno"], DIFF_TIMEOUT)
     head = [x for x in (st.stdout or "").splitlines() if x.startswith("# branch.")]
-    return EMPTY_TREE if "# branch.oid (initial)" in head and "# branch.head (unknown)" not in head else "HEAD"
+    return empty_tree(cwd) if "# branch.oid (initial)" in head and "# branch.head (unknown)" not in head else "HEAD"
 
 
 def _numstat(text):
@@ -169,7 +169,7 @@ def git_file_diff(cwd, path, scope="all"):
 #   commit = @{u}..HEAD  committed but not yet pushed — **for review right before push**
 #   work   = HEAD        not yet committed only
 DIFF_SCOPES = {"all": "Unpushed + working tree", "commit": "Committed (unpushed)", "work": "Working tree (uncommitted)"}
-_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")     # validates the single-commit scope `c:<sha>`
+_SHA_RE = re.compile(r"^[0-9a-f]{7,64}$")     # validates the single-commit scope `c:<sha>`
 # ★Pushed commits are cut **by period, not count** (2026-08-26; dozens of pushes per day, only 5 shown).
 #   Measurement backed it — repo-B 34 today · 176 in 7 days, agent-A 16 today · 119.
 #   A count of 5 holds not even 1/7 of "today's work".
@@ -520,7 +520,7 @@ def git_commit(cwd, sha, path=""):
         return 403, {"ok": False, "err": "not allowed"}
     sha = str(sha or "")
     if not SHA_HEX_RE.fullmatch(sha):
-        return 400, {"ok": False, "err": "sha must be 4-40 hex chars"}
+        return 400, {"ok": False, "err": "sha must be 4-64 hex chars"}
 
     def run(args):
         return _git_run(cwd, args, DIFF_TIMEOUT)

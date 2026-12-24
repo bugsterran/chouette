@@ -207,7 +207,7 @@ class TrailingNewline(unittest.TestCase):
         gv = chouette("git_view")
         self.patch(gv, "_branch_ok", lambda cwd: True)
         self.patch(gv, "_git_run", lambda *a, **k: self.fail("git must not run"))
-        self.assertEqual(gv.git_commit(self.tmp, "abc1234\n"), (400, {"ok": False, "err": "sha must be 4-40 hex chars"}))
+        self.assertEqual(gv.git_commit(self.tmp, "abc1234\n"), (400, {"ok": False, "err": "sha must be 4-64 hex chars"}))
 
     def test_hook_start_path_refuses_tool_use_id(self):
         spec = importlib.util.spec_from_file_location("ev_hook_nl", os.path.join(ROOT, "hooks", "ev_hook.py"))

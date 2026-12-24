@@ -47,7 +47,7 @@ Object.assign(I18N.ko, {
   'repo required': '저장소가 필요합니다',
   'session not live on screen': '화면에 살아 있는 세션이 아닙니다',
   'settings.json changed while writing — try again': '쓰는 중에 settings.json 이 바뀌었습니다 — 다시 시도하세요',
-  'sha must be 4-40 hex chars': 'sha 는 16진수 4-40자여야 합니다',
+  'sha must be 4-64 hex chars': 'sha 는 16진수 4-64자여야 합니다',
   'sid required': '세션 ID 가 필요합니다',
   'stage must be 1-4': 'stage 는 1-4 여야 합니다',
   'template invalid': '템플릿이 올바르지 않습니다',

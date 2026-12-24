@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Branch tab, board, git and worktrees
 
+- **A SHA-256 repo needs its own empty tree in `--attr-source`** (`git_filters.local`, `gitinfo.git_argv`, `gitinfo.empty_tree`).
+  - Cause: the empty tree id was the SHA-1 one everywhere. ★2026-12-24, git 2.43.2, `git init --object-format=sha256`: `status`, `show`, `diff` and `blame` exit 128 «bad --attr-source or GIT_ATTR_SOURCE», so the row had no branch and no dirty count; patterns capped at 40 hex refused full 64-hex ids.
+  - ⇒ `local(cwd)` reads `extensions.objectFormat` from the config files it already scans (no git process); `git_argv` swaps only the id, and the argv of a SHA-1 repo is unchanged. The unborn diff base (`work_base`, rail) comes from `empty_tree(cwd)`. Fields that take a full `%H` accept 4–64 hex.
+  - ⚠Do not drop `--attr-source` as a fallback: the work tree's `.gitattributes` would then run the user's own filters.
+  - ⚠The format is that of the nearest usable git dir (`_usable`, common dir `config`), not a union over the parent folders as for filter names: a SHA-1 repo inside a SHA-256 one (or the reverse) would die. A `.git` without a valid HEAD, `objects` and `refs` is skipped, as git does.
+  - ⚠A new empty-tree use calls `empty_tree(cwd)`, never the constant. Tests `tests/test_git_sha256.py`.
+
 - **Hover blame must not read a failed blame as «uncommitted»** (`chouette/structure_blame.py`, `/api/structure/blame`).
   - Cause: `_git_run_capped` returns no exit code, and a failed `git blame` prints nothing; an untracked or staged-new file fails with «no such path in HEAD»; `:(literal)` is not accepted as the blame path.
   - ⇒ Ranges must cover lines 1..n exactly, else `why: "git"`; status `A` skips blame (all lines work tree); blame takes the bare rel after `--`, `log -1` takes `:(literal)rel`.
@@ -105,7 +112,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: row click only set `.on` (15% background · faint border); a branch tip beyond 80 commits only showed a toast.
   - ⇒ `/api/git/commit?repo&sha[&path]` → `git_commit()`. Rows, branches and parent links all go `brJump→brOpen`, also beyond 80. Esc · `←` closes.
   - ⚠No inline expansion — a row height off `BR_RH` misaligns the SVG lanes. Only the panel repaints via `brPanPaint()`.
-  - ⚠`path` goes to git only when it is in that commit's numstat list. sha is hex 4-40, repo via `_branch_ok`.
+  - ⚠`path` goes to git only when it is in that commit's numstat list. sha is hex 4-64, repo via `_branch_ok`.
   - ⚠The selection's left bar is a `box-shadow` — the `?ui=next` twin CSS changes only bg/border/outline colours, so it stays visible regardless of tone.
 - ★**Never define a function with the same name twice — `_git_root`** (2026-09-21). Two versions existed at `:1472` and `:1621`,
   and in Python **the later one wins** — editing the earlier one does nothing.
