@@ -10,6 +10,7 @@ from tests.test_routes_post import post
 
 FD = chouette("findings")
 OC = chouette("pl_outcome")
+ST = chouette("pl_outcome_store")
 PP = chouette("pipeline_projects")
 NOW = 2_000_000_000.0
 SID = "0123abcd-0000-4000-8000-00000000beef"
@@ -175,10 +176,10 @@ class Store(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
-        saved = [(OC, "OC_EVAL_DIR"), (FD, "_now"), (PP, "allowed_projects")]
+        saved = [(ST, "OC_EVAL_DIR"), (FD, "_now"), (PP, "allowed_projects")]
         for m, k in saved:
             self.addCleanup(setattr, m, k, getattr(m, k))
-        OC.OC_EVAL_DIR = os.path.join(self.tmp, "eval")
+        ST.OC_EVAL_DIR = os.path.join(self.tmp, "eval")
         FD._now = lambda: NOW
         PP.allowed_projects = lambda: [self.proj]
         p = OC._ledger_path(OC.repo_key(self.proj))

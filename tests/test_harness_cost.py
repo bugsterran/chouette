@@ -13,6 +13,7 @@ HC = chouette("harness_cost")
 HF = chouette("harness_flow")
 OH = chouette("otel_hooks")
 OC = chouette("pl_outcome")
+ST = chouette("pl_outcome_store")
 NOW = 1_800_000_000.0
 SID = "aaaaaaaa1111"
 _real_policy = HC._policy   # captured before setUp stubs it
@@ -30,7 +31,7 @@ class CostTest(unittest.TestCase):
         self.proj = os.path.realpath(os.path.join(self.tmp, "proj"))
         os.makedirs(os.path.join(self.proj, ".claude", "pipelines"))
         for obj, k, v in ((HF, "HF_DIR", os.path.join(self.tmp, "plmark")), (HF, "_now", lambda: NOW),
-                          (OC, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")),
+                          (ST, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")),
                           (HC.harness_evidence, "EV_FILE", os.path.join(self.tmp, "evidence.jsonl")),
                           (HC, "_now", lambda: NOW), (HC, "_policy", lambda proj: None)):
             p = mock.patch.object(obj, k, v)
@@ -179,7 +180,7 @@ class CostTest(unittest.TestCase):
 
     def test_blocked_equals_guards_tile(self):
         """«Blocked» and the «Before edit» tile share one screen: same runs (ledger + plmark), same 7 days."""
-        t, led = NOW - 5000, os.path.join(OC.OC_EVAL_DIR, OC.repo_key(self.proj))
+        t, led = NOW - 5000, os.path.join(ST.OC_EVAL_DIR, OC.repo_key(self.proj))
         both = _run([{"c": "jump", "t": t, "title": "review", "r": t + 60}])      # complied, in the ledger too
         opn = dict(_run([{"c": "gate", "t": NOW - 300, "title": "check"}], name="fix", t0=NOW - 900), end=0)
         os.makedirs(HF.HF_DIR)

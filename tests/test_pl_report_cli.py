@@ -1,5 +1,5 @@
 """scripts/pl_report.py: dated report under eval/<key>/reports, --auto weekly cadence, same sentences as pl_outcome.
-In-process; pl_outcome `_git`/`OC_EVAL_DIR`, `harness_evidence.EV_FILE` and the script's `_now`/`_gate` are patched."""
+In-process; pl_outcome `_git`, pl_outcome_store `OC_EVAL_DIR`, `harness_evidence.EV_FILE` and the script's `_now`/`_gate` are patched."""
 import importlib.util
 import io
 import json
@@ -15,6 +15,7 @@ from tests._load import ROOT, load, chouette
 
 load()
 OC = chouette("pl_outcome")
+ST = chouette("pl_outcome_store")
 EV = chouette("harness_evidence")
 TR = chouette("harness_trail")
 _spec = importlib.util.spec_from_file_location("pl_report_t", os.path.join(ROOT, "scripts", "pl_report.py"))
@@ -49,7 +50,7 @@ class Report(unittest.TestCase):
         out = {"rev-parse": "f" * 40 + "\n", "log": log, "rev-list": "b" * 40 + "\n"}   # rev-list: b descends from a
         git = lambda repo, args: (0, out[args[0]]) if args[0] in out else None
         trgit = lambda repo, args: (0, "f" * 40 + "\n") if args[0] == "rev-parse" else (0, "")   # head an ancestor, no rollback
-        for mod, k, v in ((OC, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")), (OC, "_git", git),
+        for mod, k, v in ((ST, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")), (OC, "_git", git),
                           (EV, "EV_FILE", os.path.join(self.tmp, "evidence.jsonl")), (TR, "_git", trgit),
                           (R, "_now", lambda: self.now), (R, "_gate", lambda P, name, repo, now: {"n": 1, "m": 2})):
             p = mock.patch.object(mod, k, v)

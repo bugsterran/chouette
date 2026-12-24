@@ -12,6 +12,7 @@ from tests._load import load, chouette
 load()
 SC = chouette("pipeline_schema")
 OC = chouette("pl_outcome")
+ST = chouette("pl_outcome_store")
 EV = chouette("harness_evidence")
 PL = chouette("pipeline")
 D = 86400
@@ -142,7 +143,7 @@ class Outcome(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
-        patch(self, OC, "OC_EVAL_DIR", os.path.join(self.tmp, "eval"))
+        patch(self, ST, "OC_EVAL_DIR", os.path.join(self.tmp, "eval"))
         patch(self, OC, "_git", lambda repo, args: (0, "f" * 40 + "\n") if args[0] == "rev-parse" else (0, ""))
         patch(self, OC, "_now", lambda: NOW)
         patch(self, EV, "EV_FILE", os.path.join(self.tmp, "evidence.jsonl"))

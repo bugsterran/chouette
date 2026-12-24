@@ -11,6 +11,7 @@ from tests._load import load, chouette
 
 load()
 OC = chouette("pl_outcome")
+ST = chouette("pl_outcome_store")
 EV = chouette("harness_evidence")
 TR = chouette("harness_trail")
 D = 86400
@@ -194,7 +195,8 @@ class Outcome(unittest.TestCase):
         self.now = P + 20 * D
         self.git, self.tr = Git([]), TrGit()
         self.fix = [FIX]
-        saved = [(OC, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")), (OC, "_git", self.git), (OC, "_now", lambda: self.now),
+        saved = [(ST, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")), (OC, "_git", self.git), (OC, "_now", lambda: self.now),
+                 (ST, "_now", lambda: self.now),   # direct ledger() calls read the store's clock
                  (EV, "EV_FILE", self.evf), (TR, "_git", self.tr)]
         for mod, k, v in saved:
             old = getattr(mod, k)
@@ -701,9 +703,9 @@ class Outcome(unittest.TestCase):
     def test_b17_unchanged_file_is_parsed_once(self):
         self.runsfile("s1", {N: self.unclosed(self.now - D)})
         self.names()
-        old, n = OC._unclosed_row, []
-        OC._unclosed_row = lambda *a: n.append(1) or old(*a)
-        self.addCleanup(setattr, OC, "_unclosed_row", old)
+        old, n = ST._unclosed_row, []
+        ST._unclosed_row = lambda *a: n.append(1) or old(*a)
+        self.addCleanup(setattr, ST, "_unclosed_row", old)
         self.names()
         self.assertEqual(n, [])
 

@@ -9,6 +9,7 @@ from tests._load import chouette
 
 J = chouette("pl_judge")
 OC = chouette("pl_outcome")
+ST = chouette("pl_outcome_store")
 V = chouette("pl_eval_view")
 NOW = 2_000_000_000.0
 STAGES = [{"title": "build", "agent": "a"}, {"title": "review", "agent": "r", "judge": {"rubric": ".claude/rubrics/r.json", "agent": "j"}}]
@@ -24,8 +25,8 @@ class JudgeLedger(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="pl-judge-")
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
-        self._saved = [(OC, "OC_EVAL_DIR", OC.OC_EVAL_DIR), (J, "_now", J._now)]
-        OC.OC_EVAL_DIR = os.path.join(self.tmp, "eval")
+        self._saved = [(ST, "OC_EVAL_DIR", ST.OC_EVAL_DIR), (J, "_now", J._now)]
+        ST.OC_EVAL_DIR = os.path.join(self.tmp, "eval")
         J._now = lambda: NOW
 
     def tearDown(self):

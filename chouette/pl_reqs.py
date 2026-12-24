@@ -277,7 +277,7 @@ def _review_title():
         # ⚠Must read DATA_DIR like hooks/pl_flow.py (CODE_DIR has no .claude/pipelines on a pipx install), or gate and request disagree.
         with open(os.path.join(DATA_DIR, ".claude", "pipelines", FIX_PL + ".json"), encoding="utf-8") as f:
             t = json.load(f)["stages"][-1]["title"]
-        # ⚠Map legacy titles like hooks/plf_store.py _ren_stage and pl_runs._title, or the run key never matches.
+        # ⚠Map legacy titles like hooks/plf_store.py _ren_stage and pl_runs_agents._title, or the run key never matches.
         return RENAMED.get(t, t) if isinstance(t, str) and t else REVIEW_STAGE
     except Exception:
         return REVIEW_STAGE

@@ -322,7 +322,7 @@ class Judge(_Base):
                "jd": {"설계": {"ids": IDS, "a": "ynyy", "b": "ynyy"}}}
         with open(self.lf, "w", encoding="utf-8") as f:
             f.writelines(json.dumps(x) + "\n" for x in [bad] + rows)
-        with mock.patch.object(findings.pl_outcome, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")):
+        with mock.patch.object(findings.pl_outcome_store, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")):
             got = findings.fold(findings._rows(os.path.basename(os.path.dirname(self.lf)), 0), {}, self.t)
         self.assertEqual([(x["id"], x["state"]) for x in got], [("slices", "resolved")])
 

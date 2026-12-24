@@ -21,7 +21,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   ⚠Evidence rows name the repo, not the session: a parallel session's gate can be read as this run's.
 - ★**A finished run nobody closed had no ledger row** (★12-22: 86 archived un-ended runs). ⇒ `plf_stage._close_replaced`
   ends it at its last activity when a new run replaces it; the row is late, so sort the ledger by `end`.
-  ⚠Finished = last stage done/skipped or reached (`fin`/`tail`), nothing in flight, as in `pl_outcome._unclosed_row`:
+  ⚠Finished = last stage done/skipped or reached (`fin`/`tail`), nothing in flight, as in `pl_outcome_store._unclosed_row`:
   a stage only dispatched was written as done, 0 s. A stage known by `fin`/`tail` only has `sec: null`.
   ⚠`_run_of` only queues it (`_REPLACED`): `bash_denied` and refused dispatches call it without saving, and an early row
   blocks the real one. `_flush_replaced` writes after the archive is on disk.

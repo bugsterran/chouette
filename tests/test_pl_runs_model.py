@@ -1,5 +1,5 @@
 """chouette/pl_runs.py: the model a stage agent actually ran on (`ag[].m`) and the run's model overrides (`mo`).
-Tmp dir, fixed clock; meta reader and memos patched on pl_runs."""
+Tmp dir, fixed clock; meta reader and memos patched on pl_runs_agents."""
 import json
 import os
 import shutil
@@ -11,6 +11,7 @@ from tests._load import chouette
 from tests.test_pl_runs import stub_birth
 
 PR = chouette("pl_runs")
+PA = chouette("pl_runs_agents")   # owner of the meta readers and the agent/model memos
 SID = "sess-0001"
 NOW = 1_000_000.0
 NAME = "chouette-change"
@@ -24,9 +25,9 @@ class PlRunsModel(unittest.TestCase):
         os.makedirs(os.path.join(self.sd, "subagents"))
         self.meta = {}
         self.sig = [0]
-        for k, v in (("PLR_DIR", self.tmp), ("_agent_meta", lambda sd: self.meta), ("_subs_mt", lambda sd: self.sig[0]),
-                     ("_PLR_AG_MEMO", PR.BoundedMemo(8)), ("_PLR_MODEL_MEMO", PR.BoundedMemo(8))):
-            p = mock.patch.object(PR, k, v)
+        for o, k, v in ((PR, "PLR_DIR", self.tmp), (PA, "_agent_meta", lambda sd: self.meta), (PA, "_subs_mt", lambda sd: self.sig[0]),
+                        (PA, "_PLR_AG_MEMO", PR.BoundedMemo(8)), (PA, "_PLR_MODEL_MEMO", PR.BoundedMemo(8))):
+            p = mock.patch.object(o, k, v)
             p.start()
             self.addCleanup(p.stop)
         self.born = stub_birth(self, self.tmp)
@@ -137,7 +138,7 @@ class PlRunsModel(unittest.TestCase):
             return r["end"], {t: s["o"] for t, s in r["stages"].items()}, [a.get("m") for a in r["stages"]["리뷰"]["ag"]]
         self._file({"end": 0, "t1": NOW - 5, "cur": "리뷰", "st": {"리뷰": {"s": "run", "t0": NOW - 90, "t1": NOW - 5, "n": 1}}})
         plain = view([{"type": "user", "message": {"content": "x"}}])
-        PR._PLR_MODEL_MEMO.clear()
+        PA._PLR_MODEL_MEMO.clear()
         got = view(self._lines("claude-haiku-5-5"))
         self.assertEqual((plain[2], got[2]), ([None], ["claude-haiku-5-5"]))
         self.assertEqual(got[:2], plain[:2])   # stage state and run end do not depend on the model

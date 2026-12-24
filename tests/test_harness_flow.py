@@ -10,6 +10,7 @@ from tests._load import load, chouette
 load()
 HF = chouette("harness_flow")
 OC = chouette("pl_outcome")
+ST = chouette("pl_outcome_store")
 NOW = 1_800_000_000.0
 KEYS = ["req", "guard", "edit", "gate", "review", "commit", "keep"]
 
@@ -34,14 +35,14 @@ class FlowTest(unittest.TestCase):
         os.makedirs(self.plm)
         self.calls = []
         self.old = (HF.HF_DIR, HF._diff, HF._now)
-        self.old_eval, OC.OC_EVAL_DIR = OC.OC_EVAL_DIR, os.path.join(self.tmp, "eval")
+        self.old_eval, ST.OC_EVAL_DIR = ST.OC_EVAL_DIR, os.path.join(self.tmp, "eval")
         HF.HF_DIR, HF._now = self.plm, (lambda: NOW)
         HF._diff = self._fake_diff
         HF._HF_CACHE.clear()
 
     def tearDown(self):
         HF.HF_DIR, HF._diff, HF._now = self.old
-        OC.OC_EVAL_DIR = self.old_eval
+        ST.OC_EVAL_DIR = self.old_eval
         HF._HF_CACHE.clear()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
@@ -310,7 +311,7 @@ class GuardsTest(unittest.TestCase):
         self.assertEqual(self.calls, [])   # no git
 
     def _ledger(self, rows):
-        d = os.path.join(OC.OC_EVAL_DIR, OC.repo_key(self.repo))
+        d = os.path.join(ST.OC_EVAL_DIR, OC.repo_key(self.repo))
         os.makedirs(d)
         with open(os.path.join(d, "runs.jsonl"), "w", encoding="utf-8") as f:
             f.write("".join(json.dumps(r) + "\n" for r in rows))

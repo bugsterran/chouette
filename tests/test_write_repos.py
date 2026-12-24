@@ -13,6 +13,7 @@ from tests._load import chouette
 
 wr = chouette("write_repos")
 ws = chouette("write_shell")
+wsv = chouette("write_shell_vars")
 memo = chouette("memo")
 gi = chouette("gitinfo")
 
@@ -145,8 +146,9 @@ class WriteTargets(unittest.TestCase):
                     super().__init__(*a)
                     size.append(len(self))
             with mock.patch.object(ws._Vars, "named", side_effect=ws._Vars.named) as named, \
-                    mock.patch.object(ws, "dict", Counted, create=True):
+                    mock.patch.object(wsv, "dict", Counted, create=True):
                 got = wr.write_targets(cmd + "; touch $A0/x; touch /U/C/y", CWD)
+            self.assertEqual(bool(size), "{" in cmd or "(" in cmd, cmd[:40])   # ⚠a patch on the wrong module counts nothing
             self.assertLess(named.call_count + sum(size), 100000, cmd[:40])
             self.assertEqual(_n(got)[-1:], _n(["/U/C/y"]))   # a literal path still counts after the limit
             self.assertNotIn("$", "".join(got))

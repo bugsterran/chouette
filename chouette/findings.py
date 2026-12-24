@@ -13,7 +13,7 @@ import re
 import threading
 import time
 
-from chouette import pipeline_projects, pl_judge, pl_outcome
+from chouette import pipeline_projects, pl_judge, pl_outcome, pl_outcome_store
 from chouette.bus import _atomic_write
 
 FD_WIN_S = 30 * pl_outcome.OC_DAY   # ledger rows read per fold
@@ -32,7 +32,7 @@ _now = time.time
 
 
 def _path(key):
-    return os.path.join(pl_outcome.OC_EVAL_DIR, key, "findings.json")
+    return os.path.join(pl_outcome_store.OC_EVAL_DIR, key, "findings.json")
 
 
 def _gc(v):

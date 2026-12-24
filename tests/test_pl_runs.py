@@ -11,6 +11,7 @@ from unittest import mock
 from tests._load import chouette
 
 PR = chouette("pl_runs")
+PA = chouette("pl_runs_agents")   # owner of the meta readers, redact and the agent memo
 SID = "sess-0001"
 NOW = 1_000_000.0
 
@@ -124,9 +125,9 @@ class AgByName(unittest.TestCase):
         os.makedirs(os.path.join(self.sd, "subagents"))
         self.meta = {}
         self.sig = [0]   # stands in for subagents/ mtime; bumped whenever an agent is added
-        for k, v in (("PLR_DIR", self.tmp), ("_agent_meta", lambda sd: self.meta), ("_subs_mt", lambda sd: self.sig[0]),
-                     ("_PLR_AG_MEMO", PR.BoundedMemo(8))):
-            p = mock.patch.object(PR, k, v)
+        for o, k, v in ((PR, "PLR_DIR", self.tmp), (PA, "_agent_meta", lambda sd: self.meta), (PA, "_subs_mt", lambda sd: self.sig[0]),
+                        (PA, "_PLR_AG_MEMO", PR.BoundedMemo(8))):
+            p = mock.patch.object(o, k, v)
             p.start()
             self.addCleanup(p.stop)
         self.born = stub_birth(self, self.tmp)
@@ -178,7 +179,7 @@ class AgByName(unittest.TestCase):
         self._ag("a1", "[pl:chouette-change/설계] x", NOW - 50)
         first = PR._ag_by_name(self.sd, NOW)
         with mock.patch.object(PR.os.path, "getmtime", side_effect=AssertionError("getmtime")) as gm, \
-                mock.patch.object(PR, "redact", side_effect=AssertionError("redact")) as rd:
+                mock.patch.object(PA, "redact", side_effect=AssertionError("redact")) as rd:
             again = PR._ag_by_name(self.sd, NOW + 1)   # same signature: no rescan
             self.assertEqual((gm.call_count, rd.call_count), (0, 0))
         self.assertEqual(again, first)

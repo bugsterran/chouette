@@ -1,5 +1,5 @@
 """Harness «Bug-fix runs» (chouette/harness_person.py): catch=person pipelines, run windows, tests/ filter,
-git budget and cache. Temp project + ledger dir; `_git`, `_now` and `pl_outcome.OC_EVAL_DIR` are patched."""
+git budget and cache. Temp project + ledger dir; `_git`, `_now` and `pl_outcome_store.OC_EVAL_DIR` are patched."""
 import json
 import os
 import shutil
@@ -11,6 +11,7 @@ from tests._load import load, chouette
 load()
 HPS = chouette("harness_person")
 OC = chouette("pl_outcome")
+ST = chouette("pl_outcome_store")
 
 
 def _w(p, body):
@@ -33,8 +34,8 @@ class HarnessPersonTest(unittest.TestCase):
         _w(os.path.join(pd, "change.json"), {"v": 1, "name": "change"})
         _w(os.path.join(pd, "odd.json"), {"v": 1, "name": "odd", "catch": "gate"})
         _w(os.path.join(pd, "broken.json"), "{not json")
-        self.saved = [(HPS, "_git", HPS._git), (HPS, "_now", HPS._now), (OC, "OC_EVAL_DIR", OC.OC_EVAL_DIR)]
-        OC.OC_EVAL_DIR = os.path.join(t, "eval")
+        self.saved = [(HPS, "_git", HPS._git), (HPS, "_now", HPS._now), (ST, "OC_EVAL_DIR", ST.OC_EVAL_DIR)]
+        ST.OC_EVAL_DIR = os.path.join(t, "eval")
         HPS._now = lambda: 10000.0
         self.calls, self.log = [], []
         HPS._git = self._git
@@ -53,7 +54,7 @@ class HarnessPersonTest(unittest.TestCase):
         return 0, _log_text(self.log)
 
     def _ledger(self, rows):
-        _w(os.path.join(OC.OC_EVAL_DIR, OC.repo_key(self.proj), "runs.jsonl"), "\n".join(json.dumps(r) for r in rows) + "\n")
+        _w(os.path.join(ST.OC_EVAL_DIR, OC.repo_key(self.proj), "runs.jsonl"), "\n".join(json.dumps(r) for r in rows) + "\n")
 
     def test_r1_counts_only_catch_person(self):
         self._ledger([{"name": "fix-a", "t0": 100, "end": 200}, {"name": "change", "t0": 300, "end": 400},
@@ -136,7 +137,7 @@ class HarnessPersonTest(unittest.TestCase):
     def test_new_alias_file_misses_the_cache(self):
         self._ledger([{"name": "old-fix", "t0": 1000, "end": 2000}, {"name": "fix-a", "t0": 3000, "end": 4000}])
         self.assertEqual(HPS.person(self.proj)["runs"], 1)
-        _w(os.path.join(OC.OC_EVAL_DIR, OC.repo_key(self.proj), "alias.json"), {"old-fix": "fix-a"})
+        _w(os.path.join(ST.OC_EVAL_DIR, OC.repo_key(self.proj), "alias.json"), {"old-fix": "fix-a"})
         self.assertEqual(HPS.person(self.proj)["runs"], 2)
 
     def test_since_limits_the_count_and_the_cache(self):
