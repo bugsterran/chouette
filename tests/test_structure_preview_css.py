@@ -237,6 +237,7 @@ class Picks(Base):
             self.put("x.css", "#u{color:red}\n@media screen{\n#v{color:red}\n#w{color:red}\n}")
             self.put("a.jsp", '<style>@import "x.css";#t{}</style>')
             self.assertIn("<style>#u{color:red}\n@media screen{}#t{}</style>", self.body(self.get()))
+            self.assertIn({"k": "assets", "label": "css 1 first 0 KB only", "line": 0}, self.get()["notes"])
 
     def test_alternate_and_disabled_links(self):
         # A browser applies neither; a pick of the same file is not hidden by them.
@@ -293,6 +294,11 @@ class Picks(Base):
                 ("string", ".k{content:'@import \\'x.css;'}", ".k{content:'@import \\'x.css;'}"),
                 ("image in a comment", "/* url(i.png) */.k{background:url(i.png)}", "/* url(i.png) */.k{background:%s}" % uri),
                 ("last import without a semicolon", '@import "x.css"', ".x1{}"),
+                ("after a rule", '.k{}@import "x.css";', '.k{}@import "x.css";'),
+                ("inside a rule", '.k{@import "x.css";}', '.k{@import "x.css";}'),
+                ("after another at-rule", '@namespace url(n);@import "x.css";', '@namespace url(n);@import "x.css";'),
+                ("after charset, layer and an import", '@charset "utf-8";@layer a, b;@import "no.css"; /* c */ @import "x.css";.k{}',
+                 '@charset "utf-8";@layer a, b; /* c */ .x1{}.k{}'),
                 ("a block is no import", '@import "x.css" {}.k{background:url(i.png)}', '@import "x.css" {}.k{background:%s}' % uri),
                 ("quoted name", "@import url('x.css');.k{background:url( 'i.png' )}", ".x1{}.k{background:%s}" % uri)):
             with self.subTest(name):

@@ -299,6 +299,17 @@ function archOpMove(op, p, a, b){
   const i = fb ? archSameEdge(raw(fa), +m[2], raw(fb)) : -1;
   return i < 0 ? '' : p + '\tf' + fb.n + '.' + i;
 }
+// Pure: fold state `et` («path\tflow index») of map `a` as map `b` numbers the flows; the fold of a flow that is gone is dropped.
+function archEtMove(et, p, a, b){
+  const fa = archEdTree(a).flows, fb = archEdTree(b).flows, o = {};
+  Object.keys(et || {}).forEach(k => {
+    const n = k.indexOf(p + '\t') === 0 ? k.slice(p.length + 1) : '';
+    if(!/^\d+$/.test(n)){ o[k] = et[k]; return; }   // another project, or «other»
+    const f = fa[+n] && fb.find(x => x.id === fa[+n].id);
+    if(f) o[p + '\t' + f.n] = et[k];
+  });
+  return o;
+}
 // ⚠ARCH.op holds an index: a rebuilt map must renumber it before anything reads it, else the pin lands on another edge.
 // Not while a composition holds the paint (84je): the rows on screen still have the old numbers.
 function archOpSync(box, p, d){
@@ -307,8 +318,9 @@ function archOpSync(box, p, d){
   at[p] = d;
   if(!was) return;
   ARCH.op = archOpMove(ARCH.op, p, was, d);
+  ARCH.et = archEtMove(ARCH.et, p, was, d);
   const f = ARCH.op.indexOf(p + '\tf') === 0 ? ARCH.op.slice(p.length + 2).split('.')[0] : '';
-  if(f) ARCH.et = Object.assign({}, ARCH.et, { [p + '\t' + f]: true });   // folds are per flow index too: a pinned step keeps its row
+  if(f) ARCH.et = Object.assign({}, ARCH.et, { [p + '\t' + f]: true });   // a pinned step keeps its row
 }
 function archPaint(box, head){
   const p = strOn[0] || '';

@@ -43,6 +43,8 @@ _CSS_REF = re.compile(r"""/\*.*?(?:\*/|\Z)|(?P<imp>@import(?![\w-]))|url\(\s*"""
                       r"""|"(?:[^"\\\r\n\f]|\\(?:\r\n|.|\Z))*"?|'(?:[^'\\\r\n\f]|\\(?:\r\n|.|\Z))*'?""", re.I | re.S)
 _IMPORT = re.compile(r"""\s*(?:url\(\s*)?""" + _QSTR + r"""([^"'();{}\s]+))\s*\)?(?P<cond>[^;{}]*)""", re.I)
 _MEDIA = re.compile(r"(?!.*(?:\blayer\b|\bsupports\b))[^{}\"'<]+\Z", re.I | re.S)    # an @import condition that is a plain media query
+# What may stand before an @import (comments and earlier imports taken out, strings as `""`); after anything else a browser ignores it.
+_CSS_HEAD = re.compile(r"""(?:\s|<!--|-->|@charset\s*""\s*;|@layer\b[^;{}"']*;)*""", re.I)
 _CTX_LEAD = re.compile(r"^\$\{\s*pageContext\.request\.contextPath\s*\}")
 
 
@@ -294,7 +296,7 @@ class _Inline:
         if not self._room("css", len(text)):
             return None
         self.seen.add(rel)
-        self.count("css", "inlined")
+        self.count("css", "first %d KB only" % (ST.FILE_MAX_BYTES // 1024) if rel in self.ctx.trunc else "inlined")
         return self.sheet(text, rel, depth)
 
     def _imported(self, m, rel, depth):
@@ -311,19 +313,27 @@ class _Inline:
 
     def sheet(self, text, rel, depth):
         """CSS with `</style` escaped, @import followed one level deep, url() images as data: URIs."""
-        out, done, i = [], 0, 0
+        out, done, i, lead = [], 0, 0, []               # lead: text since the last import, None once a rule began
         while True:
             m = _CSS_REF.search(text, i)
             if not m:
                 break
+            gap = text[i:m.start()]
             i, new = m.end(), None
+            if lead is not None and "{" in gap:
+                lead = None
+            elif lead is not None:
+                lead += (gap, '""' if m.group()[0] in "\"'" else "u" if m.group()[0] in "uU" else "")
             if m.group("imp"):
                 r = _IMPORT.match(text, i)
                 if r:
                     i = r.end()                         # ⚠also when it is no import (a block follows): never rescanned
+                    if lead is not None and not _CSS_HEAD.fullmatch("".join(lead)):
+                        lead = None
                     if text[i:i + 1] in (";", ""):
                         i += text[i:i + 1] == ";"
-                        new = self._imported(r, rel, depth)
+                        if lead is not None:            # ⚠a late import has no effect in a browser: left as it is
+                            new, lead = self._imported(r, rel, depth), []
             else:
                 u = m.group(2) or m.group(3) or m.group(4)
                 u = self.img(u, rel) if u else None

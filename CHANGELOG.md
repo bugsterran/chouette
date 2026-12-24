@@ -50,6 +50,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Timeline: tokens, peak and the subagent count now cover every session in the chosen range, and the header says how many rows are not drawn.
 - Timeline: picking an account now also changes the tokens, the peak, the numbers at the time cursor and the «Window summary».
 - Branches: a refused operation shows only its reason, without «Unreadable path» in front.
+- Structure: in the JSP and HTML preview, an `@import` that comes after a style rule is no longer applied, as in a browser; a linked stylesheet of which only the first 512 KB was read now says so.
+- Structure: the Size view says «points missing» when git could not read some points in time, instead of leaving them out silently.
+- Structure: an unfolded flow in the «Connections» tree stays the same flow after the map is rebuilt with flows added or removed.
 - Branches: a worktree folder renamed only in letter case shows its session on its card again (macOS).
 - Branches: with a commit's details open, the result of an operation shows there too, and «Ask the session» turns back into the direct button when the session ends.
 - Branches: branch operations work in a submodule and in a repository made with `--separate-git-dir`, and the work units list shows the real work folder instead of the internal git folder.

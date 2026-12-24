@@ -239,6 +239,8 @@ Object.assign(I18N.ko, {
     'unchanged since then': '그 뒤로는 바뀌지 않았습니다',
     'It was created at that point — there is no earlier version': '그 시점에 새로 생겼습니다 — 이전 판이 없습니다',
     'Only some files existed at that point — do not read this step as «growth»': '그 시점엔 일부 파일만 있었습니다 — 이 계단을 «성장» 으로 읽지 마세요',
+    'points missing': '빠진 시점 있음',
+    'Git could not read some points in time, so they are left out. Refresh to try again.': 'git 이 일부 시점을 읽지 못해 뺐습니다. 새로고침하면 다시 읽습니다.',
     'No commits to draw.': '그릴 커밋이 없습니다.',
     // Branches tab work unit (worktree <-> sessions)
     'remote': '원격', 'Merge local·remote': '로컬·원격 합치기', 'Show local X and origin/X as one row when both exist': '로컬 X 와 origin/X 가 둘 다 있으면 한 줄로 보입니다',

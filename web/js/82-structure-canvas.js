@@ -24,7 +24,10 @@ function strSyncBar(){
         + esc(STR_SRC_LAB[snap.src] ? T(STR_SRC_LAB[snap.src][0]) : strSrcTxt(snap.src)) + '</u>' : '')
     // ⚠Without writing `partial` it looks like «lines suddenly jumped» — only some files existed at that point
     + (snap.partial ? ' <b class=strpt title="'
-        + esc(T('Only some files existed at that point — do not read this step as «growth»')) + '">' + esc(T('partial')) + '</b>' : '');
+        + esc(T('Only some files existed at that point — do not read this step as «growth»')) + '">' + esc(T('partial')) + '</b>' : '')
+    // `incomplete`: the server could not read some points and left them out (never drawn as 0 lines); the next request reads them again
+    + (STR.incomplete ? ' <b class=strpt title="' + esc(T('Git could not read some points in time, so they are left out. Refresh to try again.')) + '">'
+        + esc(T('points missing')) + '</b>' : '');
   const tt = document.getElementById('strtt');
   if(tt) tt.textContent = (snap.total || 0).toLocaleString();
 }

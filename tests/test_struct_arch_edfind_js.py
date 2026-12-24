@@ -61,7 +61,7 @@ const F = (s, only) => archEdFind(D.edges, NAMES, s, only).hits;
 
 def run(body, lang="ko"):
     pre = PRE if lang == "ko" else PRE.replace("const LANG = 'ko';", "const LANG = 'en';", 1)
-    fns = list(dict.fromkeys(FNS + DET_FNS + EVL_FNS + ET_FNS + ["archFlowSet", "archFlowAt", "archFlowPick", "archSameEdge", "archOpMove", "archOpSync"]))
+    fns = list(dict.fromkeys(FNS + DET_FNS + EVL_FNS + ET_FNS + ["archFlowSet", "archFlowAt", "archFlowPick", "archSameEdge", "archOpMove", "archEtMove", "archOpSync"]))
     js = "\n".join([pre, CONSTS, DOM, "var ARCH_EVL = null;", "\n".join(js_fn(n) for n in fns), SEND, FAKE, EF,
                     "const D = " + json.dumps(MAP) + "; ARCH.cache['/r'] = D; ARCH.lit = null; ARCH.scope = null; ARCH.et = {}; ARCH.q = {};",
                     "const NAMES = {}; D.modules.forEach(m => { NAMES[m.id] = m.name; }); archMmd = () => '<M/>';", SVG, LIT, SETUP,
@@ -220,6 +220,13 @@ class ArchEdFind(unittest.TestCase):
                 "mk(d => { d.flows.reverse(); d.flows[1].steps.unshift({from: 'web', to: 'db', evidence: []}); }); o.push(st());"
                 "mk(d => { d.flows = d.flows.filter(f => f.id !== 'get-order'); }); o.push(st()); console.log(JSON.stringify(o));")
         self.assertEqual(r, [["/r\tf0.1", "0.1"], ["/r\tf1.2", "1.2"], ["", ""]])
+
+    def test_open_flow_stays_open_when_the_flows_are_renumbered(self):
+        r = run("const o = [], mk = f => { const d = JSON.parse(JSON.stringify(ARCH.cache['/r'])); f(d); ARCH.cache['/r'] = d; P(); }, one = d => Object.assign({}, d.flows[0]);"
+                "mk(d => { d.flows = ['a', 'b', 'c'].map(id => Object.assign(one(d), {id})); }); ARCH.et = {'/r\\t0': true, '/r\\t2': false, '/r\\tother': true, '/q\\t0': true}; o.push(ARCH.et);"
+                "mk(d => { d.flows.unshift(Object.assign(one(d), {id: 'new'})); }); o.push(ARCH.et); mk(d => { d.flows = d.flows.filter(f => f.id !== 'a'); }); o.push(ARCH.et); console.log(JSON.stringify(o));")
+        keep = {"/r\tother": True, "/q\t0": True}
+        self.assertEqual(r[1:], [dict(keep, **{"/r\t1": True, "/r\t3": False}), dict(keep, **{"/r\t2": False})])   # «a» gone: its fold too
 
     def test_same_edge_rules(self):
         r = run("const E = (from, to, kind, label) => ({from, to, kind, label}), f = archSameEdge, a = [E('a', 'b', 'call', 'x'), E('a', 'b', 'call', 'y'), E('a', 'b', 'read', '')];"
