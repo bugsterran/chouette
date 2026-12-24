@@ -44,6 +44,13 @@ class PlugToggleJs(unittest.TestCase):
         self.assertEqual(h.count("data-tvwpt="), 2)
         self.assertEqual(len(re.findall(r"<th[ >]", h)), 6)
 
+    def test_managed_plugin_has_label_not_button(self):
+        out = _run(["tvwPlugBtn"], "console.log(JSON.stringify([true, false].map(on => tvwPlugBtn({id: 'a@m', name: 'a', on, org: true}))));")
+        for h in out:
+            self.assertNotIn("<button", h)
+            self.assertNotIn("data-tvwpt", h)
+            self.assertIn(">managed</span>", h)
+
     def test_same_name_plugins_show_their_marketplace(self):
         ps = [{"id": "dup@mk1", "name": "dup", "on": True}, {"id": "dup@<b>", "name": "dup", "on": False},
               {"id": "solo@mk1", "name": "solo", "on": True}, {"name": "old<", "on": True}]

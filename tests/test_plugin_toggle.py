@@ -181,6 +181,21 @@ class PluginToggle(unittest.TestCase):
         self._toggle(True)
         self.assertTrue(all(r["on"] for r in rows()))
 
+    def test_managed_plugin_refused(self):
+        """A plugin the organization turns on or off: marked in the list, both write steps refused, the other plugin still toggles."""
+        self.assertEqual(TV.org_ids(), set())
+        for val in (True, False):
+            with open(os.path.join(self.cd, "remote-settings.json"), "w", encoding="utf-8") as f:
+                json.dump({"enabledPlugins": {PID: val}}, f)
+            sums = {s["id"]: s for s in TV.plugin_sums(TV.scan_items(30), TV.plugin_states(), TV.org_ids())}
+            self.assertEqual((sums[PID].get("org"), sums[PID]["on"], "org" in sums["other@mk"]), (True, val, False))
+            for on in (True, False):
+                self._refused({"id": PID, "on": on, "dry": True}, 400)
+                self._refused({"id": PID, "on": on, "dry": False, "base": HC._sha(_b(self.us))}, 400)
+            self.assertIn("organization", self._call({"id": PID, "on": not val, "dry": True})[1]["err"])
+        self._toggle(False, "other@mk")
+        self.assertIn(b'"other@mk": false', _b(self.us))
+
     def test_R3_no_origin_403(self):
         self._refused({"id": PID, "on": False, "dry": True}, 403, origin=None)
         self._refused({"id": PID, "on": False, "dry": False, "base": "x"}, 403, origin=None)

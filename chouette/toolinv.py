@@ -277,6 +277,11 @@ def installed_ids():
     return set(k for k in _registry() if isinstance(k, str))
 
 
+def org_ids():
+    """Plugin ids the organization's managed settings turn on or off: the person's own `enabledPlugins` value has no effect there."""
+    return set(hook_managed.managed_plugins(ctxsrc.CLAUDE_DIR))
+
+
 def _plugin_list(user_settings):
     """Installed plugins: [(id, label, install dir, enabled)]. ⚠The organization's managed value beats the person's."""
     reg, org = _registry(), hook_managed.managed_plugins(ctxsrc.CLAUDE_DIR)

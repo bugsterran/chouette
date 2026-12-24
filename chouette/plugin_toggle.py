@@ -3,6 +3,7 @@
 {id, on, dry:true} -> diff preview + base sha; {id, on, dry:false, base} -> sha-checked write after a backup.
 Only the one `enabledPlugins.<id>` member changes: its value bytes are replaced, or one member is inserted when missing.
 A missing key means enabled (toolinv.plugin_on), so disabling writes false and enabling writes true; a key is never removed.
+A plugin the organization's managed settings turn on or off is refused: that value wins, so the write would change nothing.
 Never writes project or extra-account settings, never installs or removes a plugin, never creates settings.json.
 """
 import copy
@@ -16,6 +17,7 @@ PT_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}@[A-Za-z0-9][A-Za-z0-9.
 PT_KEY = "enabledPlugins"
 PT_LABEL = "claude-user"   # backup file prefix in tool-trash, same as the other user settings.json writers
 PT_E_GONE = "plugin not installed (reload the list)"
+PT_E_ORG = "set by your organization (managed settings)"
 PT_E_BAD = "bad request"
 PT_E_SAME = "already in that state (reload the list)"
 PT_E_NOFILE = "settings.json not found"
@@ -134,6 +136,8 @@ def toggle(req):
     with cc_settings._LOCK:   # same lock as «Preferences» and hook «Remove» writes to this file
         if pid not in toolinv.installed_ids():
             return 404, {"ok": False, "err": PT_E_GONE}
+        if pid in toolinv.org_ids():
+            return 400, {"ok": False, "err": PT_E_ORG}
         p = _paths()[0]
         if os.path.islink(p):
             return 400, {"ok": False, "err": hook_connect.SYMLINK}   # ⚠os.replace would turn a dotfiles link into a regular file

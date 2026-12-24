@@ -19,7 +19,7 @@ from chouette.ctxsrc import session_context
 from chouette.toolidx import scanning as tools_scanning
 # Claude Code rows first, then pi/Codex/Gemini (read-only); the old names stay as the patch point tests use
 from chouette.toolinv_ext import scan_all as scan_items, tool_file_all as tool_file
-from chouette.toolinv import load_total as tools_load_total, plugin_states, plugin_sums as tools_plugin_sums
+from chouette.toolinv import load_total as tools_load_total, org_ids, plugin_states, plugin_sums as tools_plugin_sums
 from chouette.mcp_conn import conn as mcp_conn
 from chouette.pipeline import pipelines, runs_here as pipeline_runs_here
 from chouette.sessions import sessions_snapshot
@@ -209,7 +209,7 @@ class _GetRoutes(_StructRoutes, _GitRoutes, _UsageRoutes):
                 for k, v in (("load", None), ("loadB", None), ("loadPart", None), ("plug", "")):
                     r.setdefault(k, v)
             code, out = 200, {"ok": True, "items": items, "scanning": tools_scanning(days),
-                              "plugins": tools_plugin_sums(items, plugin_states()), "loadTotal": tools_load_total(items)}
+                              "plugins": tools_plugin_sums(items, plugin_states(), org_ids()), "loadTotal": tools_load_total(items)}
         except Exception as e:
             code, out = 500, {"ok": False, **_exc_msg(e)}
         self._raw_json(code, out)

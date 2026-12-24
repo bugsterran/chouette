@@ -3,8 +3,10 @@
 let PLTG = null;   // {st: 'busy'|'prev'|'done'|'err', id, on (target state), diff, base, msg, again, nonote}
 let PLTG_FROM = '';   // opener selector: the list is rebuilt by repaints, so focus returns by attribute, not by node
 // R1: label by the current state; no id from the server = no button (never a broken one).
+// A plugin set by managed settings gets a label: the person's own value has no effect there.
 function tvwPlugBtn(p){
   if(!p || typeof p.id !== 'string' || !p.id) return '';
+  if(p.org) return '<span class=tvworg title="' + esc(T('Set by your organization')) + '">' + esc(T('managed')) + '</span>';
   return '<button type=button class=tvwptb data-tvwpt="' + esc(p.id) + '" data-on="' + (p.on ? '1' : '0') + '" title="'
     + esc(T(p.on ? 'Turn this plugin off in ~/.claude/settings.json (preview first)' : 'Turn this plugin on in ~/.claude/settings.json (preview first)'))
     + '">' + esc(T(p.on ? 'Disable' : 'Enable')) + '</button>';
@@ -18,6 +20,7 @@ function pltgErr(e){
   if(e && e.status === 409) return T('The file changed since the preview. Preview again.');
   if(e && e.status === 403 || /origin/i.test(m)) return T('Refused: the request did not come from the viewer page.');
   if(/symlink/i.test(m)) return T('Refused: the settings file is a symlink. Edit it by hand.');
+  if(/set by your organization/i.test(m)) return T('Refused: your organization turns this plugin on or off.');
   if(/settings\.json not found/i.test(m)) return T('~/.claude/settings.json was not found. Chouette does not create it.');
   if(e && e.status === 404) return T('This plugin is not installed. Reload the list.');
   return T('Not changed') + ': ' + (TE(b.err || b.error ? b : m) || m);

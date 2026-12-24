@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **«Disable» on a plugin the organization sets wrote a line that changed nothing** (`chouette/plugin_toggle.py` `toggle`, `web/js/47r-tools-plugin.js` `tvwPlugBtn`).
+  - Cause: the list took the managed `enabledPlugins` value for on/off, but neither the button nor the write knew the value was the organization's.
+  - ⇒ `toolinv.org_ids()` marks the row `org` (label «managed», no button) and the route answers 400. Tests: `tests/test_plugin_toggle.py` `test_managed_plugin_refused`.
+  - ⚠Unreadable managed settings give no mark: the button stays, as for any unknown.
+
 - **A disabled plugin's hooks looked on in Harness, and Diagnostics dropped hooks a project turns on again** (`chouette/harness.py` `_off_items`, `chouette/hook_diag.py` `_runs`).
   - Cause: Harness rows never carried the plugin's own switch; Diagnostics judged user and plugin hooks without a project, though a project's `disableAllHooks: false` beats the person's `true`.
   - ⇒ Code `plugin-off` on the Harness row only; Diagnostics drops a hook only when it runs in no known project. Tests: `tests/test_hook_off.py` `test_disabled_plugin_in_harness`, `test_diag_on_again_in_a_project`.

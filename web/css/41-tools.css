@@ -23,6 +23,7 @@ html[data-mv=tools] .wrap{max-width:none}   /* same full width as the Pipelines 
 .tvwpt th:nth-child(6){width:84px}
 .tvwt td.tvwpa{text-align:right}
 .tvwptb{font-size:10px;line-height:1.4;padding:0 6px;border-radius:3px;border:1px solid #3a4556;background:transparent;color:#9aa6b8;cursor:pointer;white-space:nowrap}
+.tvworg{font-size:10px;color:var(--nx-t3,#8b95a7)}
 .tvwptb:hover,.tvwptb:focus-visible{color:#c9d2df;border-color:#5b6b82}
 .tvwptb:focus-visible{outline:1px solid #5b8def;outline-offset:-1px}
 html[data-theme=light] .tvwptb{color:var(--nx-t2,#4b5565);border-color:var(--nx-rule,#c9d1dc)}

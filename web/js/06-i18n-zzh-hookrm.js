@@ -11,6 +11,7 @@ Object.assign(I18N.ko, {
   'Preview again': '다시 미리보기',
   'Not removed': '제거하지 못함',
   'Refused: the request did not come from the viewer page.': '거부됨: 뷰어 화면에서 보낸 요청이 아닙니다.',
+  'Refused: your organization turns this plugin on or off.': '거부됨: 이 플러그인은 조직에서 켜고 끕니다.',
   'Refused: the settings file is a symlink. Edit it by hand.': '거부됨: 설정 파일이 심볼릭 링크입니다. 직접 편집하세요.',
   'Refused: the file is outside the allowed settings files.': '거부됨: 허용된 설정 파일이 아닙니다.',
   'Demo — nothing is written': '데모 — 아무것도 쓰지 않음',
