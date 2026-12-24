@@ -25,7 +25,7 @@ R.nullc = hnCost({report: rep, cost: {blocked: null, overridden: null, unknown: 
 R.nullcost = hnCost({report: rep, cost: null});
 R.nulls = hnCost({report: rep, cost: {blocked: 0, overridden: 0, unknown: 0, gate_ms: null, hook_ms: null, pause_ms: null, ev: {}}});
 R.full = hnCost({report: rep, cost: full});
-R.ub = [{hook_ub: true}, {hook_ub: false}, {hook_ub: true, hook_ms: null}].map(o => hnCost({report: rep, cost: Object.assign({}, full, o)}));
+R.ub = hnCost({report: rep, cost: Object.assign({}, full, {hook_ub: true})});
 HN.fold.cost = 'overridden';
 R.open = hnCost({report: rep, cost: full});
 HN.fold.cost = 'gate';   // no rows: the stale key is dropped
@@ -71,14 +71,9 @@ class HarnessCostJs(unittest.TestCase):
         for k in ("nullc", "nullcost", "nulls", "full", "open"):
             self.assertNotIn("Caught", self.R[k])   # report() has no 7-day cut: the tiles own that number
 
-    def test_hook_overhead_upper_bound(self):
-        on, off, null = self.R["ub"]
-        self.assertIn("Hook overhead ≤800 ms", on)
-        self.assertIn('title="upper bound: PreToolUse firings are over-reported"', on)
-        self.assertIn("Hook overhead not measured", null)
-        for h in (off, null, self.R["full"]):
-            self.assertNotIn("≤", h)
-            self.assertNotIn("upper bound", h)
+    def test_hook_overhead_is_never_a_bound(self):
+        self.assertIn("Hook overhead 800 ms", self.R["ub"])
+        self.assertNotIn("≤", self.R["ub"])
 
     def test_null_times_read_not_measured(self):
         h = self.R["nulls"]

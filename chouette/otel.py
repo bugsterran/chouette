@@ -5,6 +5,7 @@ import threading
 import time
 from chouette.config import DATA_DIR
 from chouette.bus import _atomic_write
+from chouette.hook_managed import managed_firing
 from chouette.memo import BoundedMemo
 from chouette.otel_acct import _oa_cache, _oa_hook, _oa_label, _oa_save, _oa_src, _oa_tool
 from chouette.otel_cache import _oc_add, _oc_save
@@ -428,6 +429,7 @@ def _otel_ingest(payload):
                 sid = at.get("session.id")
                 # per-account copy: resolved outside `_otel_lock` (stat of the SessionStart record); None = unknown
                 lab = _oa_label(sid) if ev in ("api_request", "tool_result", "hook_execution_complete") else None
+                mgd = ev == "hook_execution_complete" and managed_firing(lab, at.get("hook_event"), at.get("hook_name"), at.get("num_hooks"))
                 # ★diagnostic counts — count the name first (what arrived is kept even if dropped), then filter.
                 with _otel_lock:
                     _otel_stat["recs"] += 1
@@ -443,7 +445,7 @@ def _otel_ingest(payload):
                         _nb = at.get("num_blocking")
                         _blk = None if _nb is None else _oh_int(_nb) > 0
                         _out = _oh_out(at, _hf)
-                        _oh_add(time.time(), at.get("hook_event"), at.get("total_duration_ms"), _hf, at.get("hook_name"), blk=_blk, out=_out)
+                        _oh_add(time.time(), at.get("hook_event"), at.get("total_duration_ms"), _hf, at.get("hook_name"), blk=_blk, out=_out, managed=mgd)
                         _otel_acct_add(lab, _oa_hook, at.get("hook_event"), at.get("total_duration_ms"), _hf)
                         continue
                     if not ev or ev not in OTEL_KEEP:

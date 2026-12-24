@@ -74,9 +74,10 @@ def _ohn_key(ev, name):
     return ev + ":" + sub if sep and e == ev and OHN_SUB_RE.fullmatch(sub) else None
 
 
-def _oh_add(ts, ev, dur, fail, name=None, blk=None, out=None):
+def _oh_add(ts, ev, dur, fail, name=None, blk=None, out=None, managed=False):
     """Add one hook firing (total_duration_ms covers all matching hooks of that firing) to its day and event type.
-    blk / out = the firing blocked / printed anything (booleans); None = attribute missing, so `_ohx` is not raised."""
+    blk / out = the firing blocked / printed anything (booleans); None = attribute missing, so `_ohx` is not raised.
+    managed = the organization's hooks ran alone (hook_managed): real time for the event total, but no run of any listed hook."""
     with _oh_lock:
         dk = _ymd(ts)
         day = _oh.setdefault(dk, {})
@@ -86,7 +87,7 @@ def _oh_add(ts, ev, dur, fail, name=None, blk=None, out=None):
         v[2] += _oh_int(fail)
         k = _ohn_key(ev, name)
         nd = _ohn.setdefault(dk, {})
-        if k and (k in nd or len(nd) < OHN_CAP):
+        if k and not managed and (k in nd or len(nd) < OHN_CAP):
             nd[k] = nd.get(k, 0) + 1
             if dur is not None and blk is not None and out is not None:
                 xd = _ohx.setdefault(dk, {})

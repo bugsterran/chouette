@@ -6,7 +6,6 @@ Object.assign(I18N.ko, {
   'Reason': '사유', 'Duration': '걸린 시간', 'Overridden by': '우회 방법',
   'Strict mode off': '엄격 모드 끔', 'Still within 30 min': '아직 30분 안', 'No resume recorded': '재개 기록 없음',
   'Counts only — no combined score': '개수만 — 합산 점수 없음',
-  'upper bound: PreToolUse firings are over-reported': '상한값: PreToolUse 실행이 실제보다 많이 보고됨',
   'Not verified (no commit found)': '확인 안 됨 (커밋을 찾지 못함)',
   'No commit was found for this PASS, or git did not answer.': '이 통과에 해당하는 커밋을 찾지 못했거나 git 이 답하지 않았습니다.',
   'Only runs that left a record': '기록을 남긴 실행만 집계',

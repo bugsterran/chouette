@@ -14,6 +14,7 @@ from tests import _load
 
 h = _load.chouette("otel_hooks")
 o = _load.chouette("otel")
+HM = _load.chouette("hook_managed")
 
 NOW = time.mktime(time.strptime("2026-10-01 12", "%Y-%m-%d %H"))
 
@@ -216,11 +217,9 @@ class HookFiresCase(_Base):
         self.assertEqual(h.hook_fires("PreToolUse", "Bash", "2026-01-01"), (1, "2026-10-01", False))
 
 
-class HookCostIngestCase(_Base):
-    """#28 R4: `_ohx` cost counts from hook_execution_complete — counts only, old files load, missing = not measured."""
-
+class _IngestBase(_Base):
     def setUp(self):
-        super(HookCostIngestCase, self).setUp()
+        super(_IngestBase, self).setUp()
         self.osaved = (o._otel, o._otel_stat, o._otel_tools)
         o._otel, o._otel_stat, o._otel_tools = {}, _fresh_stat(), {}
         self.tp = mock.patch.object(o.time, "time", return_value=NOW)
@@ -229,12 +228,16 @@ class HookCostIngestCase(_Base):
     def tearDown(self):
         self.tp.stop()
         (o._otel, o._otel_stat, o._otel_tools) = self.osaved
-        super(HookCostIngestCase, self).tearDown()
+        super(_IngestBase, self).tearDown()
 
     def _rec(self, **kw):
         at = {"hook_name": "PreToolUse:Bash", "num_blocking": 0, "stdout_chars": 0, "stderr_chars": 0}
         at.update(kw)
         return _hook("PreToolUse", at.pop("dur", 40), **at)
+
+
+class HookCostIngestCase(_IngestBase):
+    """#28 R4: `_ohx` cost counts from hook_execution_complete — counts only, old files load, missing = not measured."""
 
     def test_r4_only_counts_saved(self):
         o._otel_ingest(_payload(self._rec(stdout_chars=12, hook_definitions="python3 /x/def.py",
@@ -274,6 +277,49 @@ class HookCostIngestCase(_Base):
         self.assertIsNone(rec())                                          # CLI before 2.1.280
         self.assertIsNone(rec(stdout_chars=0, num_non_blocking_error=1))   # sizes cover succeeded hooks only
         self.assertIsNone(rec(stdout_chars=0, num_cancelled=1))
+
+
+class ManagedPhaseCase(_IngestBase):
+    """PreToolUse sends one firing for the managed hooks, then one for the rest: only the second is a run of the user's hooks."""
+
+    def setUp(self):
+        super(ManagedPhaseCase, self).setUp()
+        HM._hm.clear()
+        self.addCleanup(HM._hm.clear)
+        self._write("remote-settings.json", [("Bash", ["org"])])
+        self._write("settings.json", [("Bash", ["a", "b"]), ("", ["c"])])
+        for p in (mock.patch.object(o, "_oa_label", lambda sid: {"s1": ""}.get(sid)),
+                  mock.patch.object(HM.claude_roots, "accounts", lambda: [{"dir": self.tmp, "label": "", "primary": True}])):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _write(self, fn, groups):
+        with open(os.path.join(self.tmp, fn), "w", encoding="utf-8") as f:
+            json.dump({"hooks": {"PreToolUse": [{"matcher": m, "hooks": [{"type": "command", "command": c} for c in cs]} for m, cs in groups]}}, f)
+        HM._hm.clear()
+
+    def test_managed_phase_is_no_run_and_no_average(self):
+        o._otel_ingest(_payload(self._rec(num_hooks=1, dur=17), self._rec(num_hooks=3, dur=73)))
+        self.assertEqual(h.hook_fires("PreToolUse", "Bash", "2026-09-30")[0], 1)
+        c = h.hook_cost("PreToolUse", "Bash", "2026-09-30")
+        self.assertEqual((c["mruns"], c["ms"]), (1, 73))
+        self.assertEqual(h._oh["2026-10-01"]["PreToolUse"][:2], [2, 90])      # the event total keeps both: that time passed
+
+    def test_only_a_certain_managed_phase_is_left_out(self):
+        for num, sid, name in ((3, "s1", "PreToolUse:Bash"), (4, "s1", "PreToolUse:Bash"), (1, "unknown", "PreToolUse:Bash"),
+                               (1, "s1", "PreToolUse:Read"), (1, "s1", "PreToolUse:mcp_tool"), ("x", "s1", "PreToolUse:Bash")):
+            self._reset()
+            o._otel_ingest(_payload(self._rec(num_hooks=num, hook_name=name, **{"session.id": sid})))
+            self.assertEqual(h._ohn["2026-10-01"], {name: 1}, (num, sid, name))
+
+    def test_as_many_user_hooks_as_managed_stays_counted(self):
+        self._write("settings.json", [("Bash", ["a"])])
+        self.assertFalse(HM.managed_firing("", "PreToolUse", "PreToolUse:Bash", 1))
+        self._write("settings.json", [("Bash", ["a", "a", "b"])])             # the CLI runs identical commands once
+        self.assertTrue(HM.managed_firing("", "PreToolUse", "PreToolUse:Bash", 1))
+        os.remove(os.path.join(self.tmp, "remote-settings.json"))
+        HM._hm.clear()
+        self.assertFalse(HM.managed_firing("", "PreToolUse", "PreToolUse:Bash", 1))
 
 
 class HookRulesCase(unittest.TestCase):

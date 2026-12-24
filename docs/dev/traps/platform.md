@@ -4,10 +4,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **Every hook on Bash read twice its runs and half its time** (`chouette/hook_managed.py`, `chouette/otel.py` `_otel_ingest`).
+  - Cause: with a matching hook in the organization's `remote-settings.json`, Claude Code runs PreToolUse in two phases and sends one `hook_execution_complete` each, same `hook_name`, no tool id (★CLI 2.1.358, 2026-12-24: `num_hooks` 1 at 17 ms, then 10 at 73 ms; without user settings only the 1).
+  - ⇒ A firing with exactly the managed hook count, below what the user settings alone would run, raises only the event total (`_oh`), not `_ohn`/`_ohx`. `tests/test_otel_hooks.py` `ManagedPhaseCase`.
+  - ⚠Both phases take real time: the hook overhead total is exact, never «≤».
+  - ⚠Days recorded before the fix keep both firings, so rows read «≤» until they leave the window.
 - **Harness hook rows claimed more than telemetry and settings prove** (`chouette/otel_hooks.py` `hook_fits` · `_oh_out` · `hook_over`, `chouette/harness.py` `_hook_rows`, `chouette/harness_verdict.py`).
   - Cause: output waited for `stderr_chars`, which no CLI sends (★12-22: `x` in `otel-hooks.json` empty) · matchers were full-match regexes · background hooks read as blocking · telemetry counts, which name no project, were put on project hooks · rule size in bytes against a character limit.
   - ⇒ `stdout_chars` + the three other `*_chars` (CLI 2.1.280+) · one matcher rule `hook_fits` · `bg` never `slow_block` · project hook: transcript count or «?» (`qwhy`) · `rule_big` on `chars`. `tests/test_otel_hooks.py` · `tests/test_harness_verdict.py`.
-  - ⚠PreToolUse:Bash fires about 2x per finished call (★12-22: 117,032 against 60,838), cause unknown: mark `over`, never divide. Finished calls are on record only where a PostToolUse hook runs, so `hook_over` needs a user or plugin one that fits.
+  - ⚠PreToolUse:Bash read about 2x per finished call (★12-22: 117,032 against 60,838): the managed-hook phase, see the entry above. What `hook_managed` cannot tell stays marked `over`; never divide. Finished calls are on record only where a PostToolUse hook runs, so `hook_over` needs a user or plugin one that fits.
   - ⚠Hook time is per firing over every project: with another project's hook on the same event (`cost.x`, `_other_mats`) or a background hook, never `slow` (★12-22: 4 Stop hooks blamed for one project's hook).
   - ⚠An `over` count is capped at the tool calls on record (`_tool_cap`), not while the index scans. Runs are never summed over hooks: one firing runs many.
   - ⚠A default timeout (`def`) is judged last, else it hides `slow` / `no_effect` / `never_ran`: most hooks set none (★12-22, this repo's page: `slow_block` 3 → 7, six of them default).

@@ -32,7 +32,6 @@ class CostTest(unittest.TestCase):
         for obj, k, v in ((HF, "HF_DIR", os.path.join(self.tmp, "plmark")), (HF, "_now", lambda: NOW),
                           (OC, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")),
                           (HC.harness_evidence, "EV_FILE", os.path.join(self.tmp, "evidence.jsonl")),
-                          (HC.toolinv, "_raw_items", lambda: []),
                           (HC, "_now", lambda: NOW), (HC, "_policy", lambda proj: None)):
             p = mock.patch.object(obj, k, v)
             p.start()
@@ -132,24 +131,14 @@ class CostTest(unittest.TestCase):
         far = [dl[0], {"c": "jump", "t": t + 5, "title": "b", "r": t + 8}, dict(dl[2], t=t + 5000, r=t + 5060)]
         self.assertEqual(self.cost([_run(far)])["unknown"], 1)                         # resumed in between: not the same burst
 
-    def test_hook_upper_bound(self):
+    def test_hook_total_is_exact(self):
         rows = {"n": 3, "rows": [{"ev": "PreToolUse", "ms": 40}]}
-        seen = []
-        items = [{"kind": "hook", "scope": s, "on": on, "key": ("hook", e, i), "entry": {"matcher": s + e}}
-                 for i, (s, e, on) in enumerate((("user", "PostToolUse", True), ("project", "PostToolUse", True), ("plugin", "PostToolUse", False),
-                                                 ("user", "Stop", True)))]
-        over = lambda *a: seen.append(a) or True
-        with mock.patch.object(OH, "_oh_view", lambda since, top=0: rows), mock.patch.object(HC.toolinv, "_raw_items", lambda: items), \
-                mock.patch.object(OH, "hook_over", over):
+        with mock.patch.object(OH, "_oh_view", lambda since, top=0: rows), mock.patch.object(OH, "hook_over", lambda *a: True):
             c = self.cost([], hook=None)
-            self.assertEqual((c["hook_ms"], c["hook_ub"]), (40, True))
-            self.assertEqual([(a[0], a[1], a[3]) for a in seen], [("PreToolUse", "", ["userPostToolUse"])])
-            with mock.patch.object(HC.toolinv, "_raw_items", side_effect=OSError):
-                self.assertIs(self.cost([], hook=None)["hook_ub"], False)   # cannot be told
+            self.assertEqual(c["hook_ms"], 40)
+            self.assertNotIn("hook_ub", c)      # over-reported runs never make the time a bound
             rows["n"] = 0
-            c = self.cost([], hook=None)
-            self.assertEqual((c["hook_ms"], c["hook_ub"]), (None, False))
-        self.assertIs(self.cost([], hook={"n": 1, "rows": []})["hook_ub"], False)
+            self.assertIsNone(self.cost([], hook=None)["hook_ms"])
 
     def test_r3_pause_union_intervals(self):
         dl = [{"c": "gate", "t": NOW - 9000, "title": "a", "r": NOW - 8000},

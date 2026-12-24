@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Harness: when an organization's managed settings add a hook on Bash, your own Bash hooks no longer show about twice their runs and half their average time. Days recorded before this update still read `≤`. The hook overhead total is exact and no longer carries `≤`.
 - Timeline: «Window summary» reads the most recently active repos first. In a long window with many repos it left out the one being worked in and could show «≥0 gate runs».
 - Timeline: a subagent's row no longer shows small bars from before the subagent started; they came from queued messages copied from its parent session.
 - Diagnostics: while Claude Code updates itself, the viewer no longer reports the session lookup as slow, and sessions keep their identity as long as no session file changed.

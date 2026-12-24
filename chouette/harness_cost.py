@@ -13,7 +13,7 @@ import json
 import os
 import time
 
-from chouette import harness_evidence, harness_flow, otel_hooks, pipeline_rules, pl_reqs, pl_runs, toolinv
+from chouette import harness_evidence, harness_flow, otel_hooks, pipeline_rules, pl_reqs, pl_runs
 from chouette.timefmt import ymd
 
 HC_WIN_S = 1800            # a signal this soon after a block overrides it
@@ -101,30 +101,20 @@ def _signals(got, stops, pol):
     return sig
 
 
-def _hook_ub(since):
-    """True when PreToolUse is over-reported (otel_hooks.hook_over), so the hook total is an upper bound; False when it cannot be told."""
-    try:
-        post = [(it.get("entry") or {}).get("matcher") for it in toolinv._raw_items() if it["kind"] == "hook" and it["scope"] != "project"
-                and it.get("on") is not False and list(it["key"][1:2]) == ["PostToolUse"]]   # = harness._hook_rows `post`
-        return bool(otel_hooks.hook_over("PreToolUse", "", since, post))
-    except Exception:
-        return False
-
-
 def _hook(hook, now):
-    """(total ms or None, upper bound, rows). A given `hook` (demo, tests) carries its own `ub`."""
+    """(total ms or None, rows). ⚠Exact, never «at most»: the managed phase and the rest are two firings that both took their time."""
     since = ymd(now - harness_flow.HF_KEEP_S)
     v = hook if isinstance(hook, dict) else otel_hooks._oh_view(since, top=otel_hooks.OH_CAP)
     rows = [x for x in (v.get("rows") or []) if isinstance(x, dict)]
     if not v.get("n"):
-        return None, False, []
+        return None, []
     ms = sum(int(x.get("ms") or 0) for x in rows)
-    return ms, v.get("ub") is True if v is hook else _hook_ub(since), [
+    return ms, [
         {"code": str(x.get("ev") or "")[:40], "stage": "", "ts": None, "dur_ms": int(x.get("ms") or 0), "by": ""} for x in rows[:HC_EV_MAX]]
 
 
 def cost(proj, runs=None, stops=None, hook=None, policy=None, evidence=None):
-    """{period_s, blocked, overridden, unknown, gate_ms, gate_lb, hook_ms, hook_ub, pause_ms, ev: {blocked, overridden, unknown, gate,
+    """{period_s, blocked, overridden, unknown, gate_ms, gate_lb, hook_ms, pause_ms, ev: {blocked, overridden, unknown, gate,
     pause, hook: [{code, stage, ts, dur_ms, by}] ≤ HC_EV_MAX newest first}}. Counts are None when no run has a deny count.
     `runs`/`stops`/`hook`/`policy`/`evidence` (harness_evidence rows) replace the disk reads (demo, tests)."""
     now = _now()
@@ -164,11 +154,11 @@ def cost(proj, runs=None, stops=None, hook=None, policy=None, evidence=None):
         ev[k] += [_row(c, "", None, None, "none") for c in rest]
     rows, floor = harness_evidence.scan(proj) if evidence is None else (evidence, 0)
     gate_s, gate_lb, ev["gate"] = _gate_time(rows, floor, now)
-    hook_ms, hook_ub, ev["hook"] = _hook(hook, now)
+    hook_ms, ev["hook"] = _hook(hook, now)
     for k in ("blocked", "overridden", "unknown", "pause", "gate"):
         ev[k] = sorted(ev[k], key=lambda x: -(x["ts"] or 0))[:HC_EV_MAX]
     has = g["runs"] > g["unknown"]
     return {"period_s": harness_flow.HF_KEEP_S,
             "blocked": nb if has else None, "overridden": no if has else None, "unknown": nu if has else None,
             "gate_ms": None if gate_s is None else int(round(gate_s * 1000)), "gate_lb": gate_lb,
-            "hook_ms": hook_ms, "hook_ub": hook_ub, "pause_ms": int(round(pause * 1000)) if timed else None, "ev": ev}
+            "hook_ms": hook_ms, "pause_ms": int(round(pause * 1000)) if timed else None, "ev": ev}
