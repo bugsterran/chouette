@@ -6,7 +6,7 @@ import time
 from chouette import claude_roots
 from chouette.memo import BoundedMemo
 from chouette.redact import redact
-from chouette.transcript import CLAUDE_PROJECTS, _model_label
+from chouette.transcript import CLAUDE_PROJECTS, _model_label, born_at
 from chouette.ident import _cwd_from_slug, _proj_name, _sid8
 from chouette.usage import _cost4, _uidx, _uidx_lock, _uidx_refresh
 from chouette.usage_index import _model_disp, _price, _uidx_snap
@@ -283,7 +283,7 @@ def _idx_tok(h):
 
 def _born_end(fp):
     st = os.stat(fp)
-    return int(getattr(st, "st_birthtime", st.st_ctime)), int(st.st_mtime)
+    return int(born_at(st, fp)), int(st.st_mtime)
 
 
 def history_units(sid):

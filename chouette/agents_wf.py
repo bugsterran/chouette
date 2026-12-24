@@ -9,7 +9,7 @@ from chouette import claude_roots
 from chouette.memo import BoundedMemo
 from chouette.redact import redact
 from chouette.wf_meta import phase_titles, script_name
-from chouette.transcript import CLAUDE_PROJECTS
+from chouette.transcript import CLAUDE_PROJECTS, born_at
 from chouette.agents import _agent_fin, _agent_meta, _stat_sig
 
 
@@ -148,7 +148,7 @@ def wf_runs(sess_dir, now=None, tokf=None, since=0.0):
         for p in [jp] + list(files.values()):
             try:
                 st = os.stat(p)
-                stamps.append((getattr(st, "st_birthtime", st.st_ctime), st.st_mtime))
+                stamps.append((born_at(st, p), st.st_mtime))
             except OSError:
                 continue
         if not stamps:
@@ -167,7 +167,7 @@ def wf_runs(sess_dir, now=None, tokf=None, since=0.0):
             if fp:
                 try:
                     st = os.stat(fp)
-                    a["start"], a["end"] = int(getattr(st, "st_birthtime", st.st_ctime)), int(st.st_mtime)
+                    a["start"], a["end"] = int(born_at(st, fp)), int(st.st_mtime)
                 except OSError:
                     a["end"] = int(end)
                 if not a["lab"] or not a["phase"]:

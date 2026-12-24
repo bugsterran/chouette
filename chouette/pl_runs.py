@@ -16,7 +16,7 @@ from chouette.memo import BoundedMemo
 from chouette.redact import redact
 from chouette.pipeline_rules import NAME, RENAMED   # owner pipeline_rules (pipeline_schema is feature-owned: test_arch feature_couplings)
 from chouette.agents import _agent_meta, _subs_mt
-from chouette.transcript import _tail_lines
+from chouette.transcript import _tail_lines, born_at
 
 PLR_DIR = os.path.join(DATA_DIR, "plmark")
 PLR_KEEP_S = 6 * 3600     # = hooks/plf_base.py IDLE_S: an older run is over and the next tag opens a new one
@@ -325,13 +325,13 @@ def _ag_by_name(sess_dir, now):
             continue
         try:
             js = os.stat(jf)
-            jt, born = js.st_mtime, getattr(js, "st_birthtime", 0)
+            jt, born = js.st_mtime, born_at(js, jf, 0)
         except OSError:
             jt, born = mt, 0
         lab = (str(m.get("agentType") or "") + ": " + desc)[:120]
         d = redact(" ".join(_PLR_TAG.sub(" ", desc).split()))[:PLR_LAB_MAX]   # bare description -> run label `lab`
         a = {"aid": str(m.get("_id") or ""), "tid": str(tid), "t": _title(hit.group(2)), "lab": redact(lab), "d": d, "t0": mt, "t1": jt,
-             **({"b": min(mt, born)} if born else {})}   # ⚠`b` = real start: the CLI rewrites the meta file at every end, so t0 is the last end; Linux has no b
+             **({"b": min(mt, born)} if born else {})}   # ⚠`b` = real start: the CLI rewrites the meta file at every end, so t0 is the last end
         mo = _ag_model(jf)
         if mo:   # absent = unknown (not yet written, older CLI): never a mismatch
             a["m"] = mo

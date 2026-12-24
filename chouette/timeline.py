@@ -8,7 +8,7 @@ from chouette.warn import warn_once
 from chouette.memo import BoundedMemo
 from chouette import boot_queue
 from chouette import claude_roots
-from chouette.transcript import CLAUDE_PROJECTS, _tail_bytes
+from chouette.transcript import CLAUDE_PROJECTS, _tail_bytes, born_at
 from chouette.ident import _proj_name, _sid8, _slug
 from chouette.agents import _agent_fin, _agent_last, _agent_meta, _agent_tools
 from chouette.agents_wf import wf_agent_files, wf_runs
@@ -268,9 +268,9 @@ def _tl_agent_row(tid, mm, cut, live, live_aid, proj, cwd):
         stt = os.stat(f2)
     except OSError:
         return None
-    born = getattr(stt, "st_birthtime", stt.st_ctime)
     if stt.st_mtime < cut:
         return None
+    born = born_at(stt, f2)
     _tk = []                  # (time, tokens) this row used in the window — for totals and the strip below
     return {"tid": tid, "type": mm.get("agentType") or "agent",
             # ★a nested agent's **parent agent id** — meta gives it directly (measured 2026-09-01).
@@ -351,7 +351,7 @@ def _tl_sess_row(fp, sid, srow, cut, cwd, proj):
         return None
     if stt.st_mtime < cut and not srow:       # a connected session stays even when quiet past the window
         return None
-    born = getattr(stt, "st_birthtime", stt.st_ctime)
+    born = born_at(stt, fp)
     _tk = []
     segs, seen0 = _sess_segments(fp, cut, tok_out=_tk)   # segments that actually moved
     _wt = _sess_waits(fp, cut)                # waits on the person, from the scan just cached

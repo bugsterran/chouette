@@ -4,6 +4,7 @@ import os
 import re
 from datetime import datetime, timezone
 from chouette.config import claude_home
+from chouette.memo import BoundedMemo
 
 
 # ── Claude session work state ─────────────────────────────────────────────────
@@ -349,6 +350,39 @@ def iso_epoch(s, default=0.0):
 
 def _iso_ts(iso):
     return iso_epoch(iso, None) if iso else None
+
+
+LOG_HEAD_MAX = 1 << 20          # bytes read from the head of a log to find its first timed record
+_LOG_START = BoundedMemo(4096)  # path -> epoch of that record; a log only grows, so a found start never changes
+
+
+def log_start(fp):
+    """Epoch of the first record of a jsonl log, 0.0 when none is readable.
+    ⚠`attachment` records are skipped: queued messages replayed into a new agent keep their old time (median 20 min early)."""
+    t = _LOG_START.get(fp)
+    if t:
+        return t
+    try:
+        with open(fp, "rb") as f:
+            for ln in f.read(LOG_HEAD_MAX).splitlines():
+                try:
+                    d = json.loads(ln)
+                except ValueError:
+                    continue                      # torn or cut line
+                if isinstance(d, dict) and d.get("type") != "attachment" and isinstance(d.get("timestamp"), str):
+                    t = iso_epoch(d["timestamp"])
+                    if t > 0:
+                        return _LOG_START.put(fp, t)
+    except OSError:
+        return 0.0                                # gone or unreadable
+    return 0.0
+
+
+def born_at(st, fp, default=None):
+    """When the log `fp` (its os.stat `st`) was created. ⚠Never plain st_ctime: on Linux it moves with every write, so a
+    finished log would start when it ended («0s»). `default` when unknown, else st_ctime."""
+    t = getattr(st, "st_birthtime", 0) or (os.name == "nt" and getattr(st, "st_ctime", 0)) or log_start(fp)
+    return t or (st.st_ctime if default is None else default)
 
 
 _TUID_RE = re.compile(r"<tool-use-id>([^<]+)</tool-use-id>")

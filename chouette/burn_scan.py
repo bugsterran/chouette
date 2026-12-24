@@ -15,7 +15,7 @@ from chouette.warn import _LOOP_ERR, warn_once
 from chouette import boot_queue
 from chouette import claude_roots
 from chouette.bus import _atomic_write
-from chouette.transcript import CLAUDE_PROJECTS, _line_ts
+from chouette.transcript import CLAUDE_PROJECTS, _line_ts, born_at
 from chouette.agents import sub_globs, sub_sess_dir
 from chouette.ident import _proj_name, _sid8, _slug, proj_aliases
 from chouette.usage import _usage_save
@@ -382,7 +382,7 @@ def _burn_fetch_locked(now):
                              "depth": int(mm.get("spawnDepth") or 1),
                              "req": a[1] - n0, "run": (now - st.st_mtime) < 120})
             if not is_sub:
-                born = getattr(st, "st_birthtime", st.st_ctime)
+                born = born_at(st, fp)
                 sess.append({"proj": _slug_name(slug), "id": _sid8(os.path.basename(fp)),
                              "born": int(born), "new": bool(stg and born > stg),
                              "win": _sess_win(born, cw)})

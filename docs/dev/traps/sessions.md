@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Sessions: state, subagents, external CLIs
 
+- **A finished log «started» when it ended on Linux** (`transcript.born_at` · `log_start`).
+  - Cause: Linux gives Python no `st_birthtime`, and the fallback `st_ctime` moves with every write, so start = end: finished agents showed «0s», and window and saver samples began at the end.
+  - ⇒ `born_at(st, fp)`: birth time, else (Windows) `st_ctime`, else the time of the first record in the log. ★2026-12-24, 704 real logs with a birth time: all within 5 s of it. Test `tests/test_log_start.py`.
+  - ⚠Skip `attachment` records: queued messages replayed into a new agent keep their old time (★333 of 400 agent logs, median 20 min early).
+  - ⚠No new `getattr(st, "st_birthtime", st.st_ctime)`; call `born_at`.
+
 - ⚠**A Ghostty session had no «Terminal» jump, only «Copy command»** (`term.app_of_env` · `_SCRIPT_GHOSTTY`).
   - Cause: `TERM_PROGRAM=ghostty` mapped to `other`, so `_focus` answered `unsupported`.
   - ⇒ `ghostty` app: Ghostty 1.4+ AppleScript, application `terminals` matched by `tty` (`/dev/ttysNNN`), then `focus` + `activate`. Test `tests/test_term.py`.

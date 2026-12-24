@@ -37,7 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: in the JSP and HTML preview, a stylesheet link written as text (in a text area, a title or an attribute) or an `@import` inside a CSS comment is no longer loaded, and a link after an empty `<style/>` in an SVG is.
 - Timeline and Branches: showing a diff no longer rewrites the repository's `.git/index`, which could make a commit in a session fail with «index.lock: File exists».
 - Branches: when the remote branch of the current branch was deleted, the diff shows the changes in the work folder instead of nothing.
-- Pipelines: a finished stage agent shows how long it ran instead of «0s», and an agent continued in a later run is listed in both runs with the time that belongs to each (macOS; Linux has no file birth time).
+- Pipelines: a finished stage agent shows how long it ran instead of «0s», and an agent continued in a later run is listed in both runs with the time that belongs to each.
 - Pipelines: a run's token cost counts only what its agents used during that run; an agent continued over several runs was counted in full each time. Runs recorded earlier keep their old figure.
 - Structure: a pinned edge on the architecture map stays on the same edge when the map is rebuilt, or is cleared when that edge is gone; it moved to another edge.
 - Structure: Size no longer counts Chouette's own backup folder (`tool-trash`) as source.
@@ -56,6 +56,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: an unfolded flow in the «Connections» tree stays the same flow after the map is rebuilt with flows added or removed.
 - Pipelines: with `requireGates`, a commit is no longer refused when the required stage ran in the background, has finished and its gate passed.
 - Security checks: a `pyproject.toml` that is not a regular file no longer blocks the run.
+- Linux: finished sessions and agents show how long they ran instead of «0s» in the Timeline, History and pipelines.
 - Git: repositories created with the SHA-256 object format show their branch, uncommitted changes, diffs and blame; most git reads failed there.
 - Branches: a worktree folder renamed only in letter case shows its session on its card again (macOS).
 - Branches: with a commit's details open, the result of an operation shows there too, and «Ask the session» turns back into the direct button when the session ends.

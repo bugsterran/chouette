@@ -10,6 +10,7 @@ import threading
 from collections import OrderedDict
 from chouette.config import DATA_DIR, claude_home
 from chouette import claude_roots
+from chouette.transcript import born_at
 
 COMPACT_DEFAULT = 1_000_000
 ETA_MIN = 3        # growth samples (diffs) needed before any estimate — fewer is a guess
@@ -178,7 +179,7 @@ def _acct_window(fp, sid):
         st = os.stat(fp)
     except OSError:
         return None, on
-    born = getattr(st, "st_birthtime", 0) or st.st_ctime
+    born = born_at(st, fp)
     cw = _json_at(CW_FILE)
     return sess_win(born, cw if isinstance(cw, dict) else {}), on
 

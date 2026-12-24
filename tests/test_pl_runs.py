@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest import mock
 
@@ -616,6 +617,17 @@ class PlModel(unittest.TestCase):
         self._ag("c1", "[pl:sc/구현] impl", NOW - 20)
         r = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]
         self.assertEqual((self._spans(r["stages"]), self._spans(r["past"][0]["stages"])), ([("c1", False, -20, -17)], []))
+
+    def test_continued_agent_without_birth_time_starts_at_its_log(self):
+        self._two_runs()
+        self._ag("c1", "[pl:sc/구현] impl", NOW - 20)
+        jf = self.meta["tu_c1"]["_file"]
+        with open(jf, "w", encoding="utf-8") as f:
+            f.write('{"type": "user", "timestamp": "%s"}\n' % datetime.fromtimestamp(NOW - 990, timezone.utc).isoformat())
+        os.utime(jf, (NOW - 17, NOW - 17))
+        r = PR.pl_model(SID, self.sd, [], None, NOW, "idle")[0]
+        self.assertEqual((self._spans(r["stages"]), self._spans(r["past"][0]["stages"])),
+                         ([("c1", False, -90, -17)], [("c1", False, -990, -900)]))
 
     def test_straggler_and_refused_message_stay_in_their_run(self):
         # c1 outlived its run and nobody continued it; then a message to it was recorded but never reached it.

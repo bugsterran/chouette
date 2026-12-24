@@ -11,6 +11,7 @@ import os
 import time
 from chouette.bgtasks import SUB_LIVE_S
 from chouette.sessions import sessions_snapshot
+from chouette.transcript import born_at
 from chouette.usage_index import _uidx, _uidx_lock
 
 SAFETY = 0.8              # share of the per-minute headroom handed out
@@ -47,7 +48,7 @@ def _ended_runs(now):
                     continue
         try:
             st = os.stat(fp)
-            start = float(getattr(st, "st_birthtime", st.st_ctime))
+            start = float(born_at(st, fp))
         except OSError:
             continue
         out.append((start, end, tok))
