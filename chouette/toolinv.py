@@ -278,15 +278,15 @@ def installed_ids():
 
 
 def _plugin_list(user_settings):
-    """Installed plugins: [(id, label, install dir, enabled)]."""
-    reg = _registry()
+    """Installed plugins: [(id, label, install dir, enabled)]. ⚠The organization's managed value beats the person's."""
+    reg, org = _registry(), hook_managed.managed_plugins(ctxsrc.CLAUDE_DIR)
     en = user_settings.get("enabledPlugins") if isinstance(user_settings.get("enabledPlugins"), dict) else {}
     out = []
     for k in sorted(reg):
         for inst in (reg[k] if isinstance(reg[k], list) else []):
             d = inst.get("installPath") if isinstance(inst, dict) else None
             if isinstance(d, str) and os.path.isdir(d):
-                out.append((str(k), str(k).split("@", 1)[0], d, plugin_on(en, k)))
+                out.append((str(k), str(k).split("@", 1)[0], d, org.get(k, plugin_on(en, k))))
                 break
     return out
 

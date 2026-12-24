@@ -86,9 +86,21 @@ class HookOffJs(unittest.TestCase):
 
     def test_codes_match_server(self):
         """R1, R2: the page knows every code the server rule returns, and no other."""
-        with open(os.path.join(ROOT, "chouette", "hook_managed.py"), encoding="utf-8") as fh:
-            src = fh.read()
-        self.assertEqual(set(re.findall(r'"(managed-only|all-off[a-z-]*)"', src)), set(_js("Object.keys(HOOK_OFF)")))
+        src = ""
+        for f in ("hook_managed.py", "harness.py"):
+            with open(os.path.join(ROOT, "chouette", f), encoding="utf-8") as fh:
+                src += fh.read()
+        self.assertEqual(set(re.findall(r'"(managed-only|plugin-off|all-off[a-z-]*)"', src)), set(_js("Object.keys(HOOK_OFF)")))
+
+    def test_plugin_off_and_on_false(self):
+        """A disabled plugin's hook says why; a Gemini hook with `on: false` reads off without a reason; `on: true` is unchanged."""
+        for lang, why, off in (("en", "The plugin is disabled", "off"), ("ko", "플러그인이 꺼져 있습니다", "꺼짐")):
+            self.assertIn('<em class="hnsc hnoffb" title="%s">%s</em>' % (why, off), _js("hnChip(%s)" % json.dumps(dict(_USER, off="plugin-off")), lang))
+        chip = _js("hnChip(%s)" % json.dumps(dict(_USER, on=False)))
+        self.assertIn(" hnoff", chip)
+        self.assertIn('<em class="hnsc hnoffb">off</em>', chip)
+        self.assertIn("<span>1 off</span>", _js("hnSum([{ev: 'PreToolUse', hooks: %s}])" % json.dumps([dict(_USER, on=False), dict(_USER, on=True)])))
+        self.assertEqual(_js("hnChip(%s)" % json.dumps(dict(_USER, on=True))), _js("hnChip(%s)" % json.dumps(_USER)))
 
     def test_note_counts_per_reason(self):
         """R1: one line per distinct reason with its rows; an unknown or inherited code gives no reason but still reads off."""

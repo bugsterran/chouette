@@ -89,6 +89,20 @@ class HookOffTest(unittest.TestCase):
         self.assertEqual(self._offs()[1][("extra", "PlugOnly")], (False, None))
         self.assertFalse({s["id"]: s["on"] for s in TV.plugin_sums(TV.scan_items(30))}[PLAIN])
 
+    def test_disabled_plugin_in_harness(self):
+        """A disabled plugin's hooks read off in Harness and get no verdict; the organization's value for a plugin beats the person's."""
+        self._w("claude/settings.json", {"hooks": self.user, "enabledPlugins": {PLAIN: False, FORCED: False}})
+        self._org(enabledPlugins={FORCED: True})
+        har, tools, _n = self._offs()
+        self.assertEqual((har[("extra", "PlugOnly")], har[("guard", "PreToolUse")], har[("user", "Stop")]), ("plugin-off", None, None))
+        self.assertEqual((tools[("extra", "PlugOnly")], tools[("guard", "PreToolUse Bash")]), ((False, None), (True, None)))
+        self.assertFalse([h for e in self._all()[0]["events"] for h in e["hooks"] if h.get("off") and "vd" in h])
+        self._org(enabledPlugins={PLAIN: False})
+        self._w("claude/settings.json", {"hooks": self.user})
+        self.assertEqual((self._offs()[0][("extra", "PlugOnly")], HM.managed_plugins(self.cd)), ("plugin-off", {PLAIN: False}))
+        self._w("claude/remote-settings.json", "{broken")
+        self.assertEqual((self._offs()[0][("extra", "PlugOnly")], HM.managed_plugins(self.cd)), (None, {}))
+
     def test_managed_merge(self):
         """[R1] a later `.d` file overrides the base both ways; the account's remote settings win over the system file."""
         base, d1, d2 = "sys/managed-settings.json", "sys/managed-settings.d/10-a.json", "sys/managed-settings.d/20-b.json"
@@ -302,6 +316,13 @@ class HookOffDiagTest(unittest.TestCase):
         self.assertEqual(out["plugins"], [dict(base["plugins"][0], checked=False)])
         self.assertTrue(out["plugins"][0]["on"])
         self._set(self.prim, disableAllHooks="true")                         # [R4] unknown is not off
+        self.assertEqual(self._seen()[2], base)
+
+    def test_diag_on_again_in_a_project(self):
+        """[R3] a project that sets `disableAllHooks: false` runs the person's and the plugin's hooks, so the lists stay as they were."""
+        base = self._seen()[2]
+        self._set(self.prim, disableAllHooks=True)
+        self._set(os.path.join(self.proj, ".claude"), disableAllHooks=False)
         self.assertEqual(self._seen()[2], base)
 
     def test_diag_one_of_two_accounts(self):

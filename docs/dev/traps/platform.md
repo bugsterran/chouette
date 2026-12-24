@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **A disabled plugin's hooks looked on in Harness, and Diagnostics dropped hooks a project turns on again** (`chouette/harness.py` `_off_items`, `chouette/hook_diag.py` `_runs`).
+  - Cause: Harness rows never carried the plugin's own switch; Diagnostics judged user and plugin hooks without a project, though a project's `disableAllHooks: false` beats the person's `true`.
+  - ⇒ Code `plugin-off` on the Harness row only; Diagnostics drops a hook only when it runs in no known project. Tests: `tests/test_hook_off.py` `test_disabled_plugin_in_harness`, `test_diag_on_again_in_a_project`.
+  - ⚠Never set `plugin-off` in `toolinv.mark_off`: `plugin_sums` reads `off` as «the plugin is enabled». ⚠The managed `enabledPlugins` value beats the person's (`hook_managed.managed_plugins`), else a plugin the organization forces on reads off.
+
 - **Hooks that settings turn off looked like they ran** (`chouette/hook_managed.py` `off_rule`, `chouette/toolinv.py` `mark_off`, `chouette/hook_diag.py`).
   - Cause: no screen read `allowManagedHooksOnly` or `disableAllHooks`, so hooks that never run kept a verdict, a flag and a place in Diagnostics.
   - ⇒ One rule returns a reason code; the row gets `off` (Tools also `on: false`) and is left out of verdict, flags, overlaps and silent. Tests: `tests/test_hook_off.py`.

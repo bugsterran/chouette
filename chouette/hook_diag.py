@@ -118,7 +118,12 @@ def _is_sid(path, names, plugin=""):
     return any(d == os.path.realpath(h) for h in DX_HOOK_DIRS) or (plugin == DX_PLUGIN and os.path.basename(d) == "hooks")
 
 
-def _accounts(home, rows, plugins):
+def _runs(rule, projs, scope, pid=""):
+    """True when a hook outside any project runs somewhere. ⚠A project's `disableAllHooks: false` turns the person's hooks on again there."""
+    return any(not rule(scope, pid, p) for p in [""] + projs)
+
+
+def _accounts(home, rows, plugins, projs):
     """User hooks of every account into rows; installed plugins (deduped by realpath(installPath)) into plugins.
     Returns ([off_rule per account], {realpath of a plugin whose hooks run in at least one account})."""
     rules, live = [], set()
@@ -127,11 +132,11 @@ def _accounts(home, rows, plugins):
         rule = hook_managed.off_rule(d)
         rules.append(rule)
         s, sl = _json(os.path.join(d, "settings.json")), _json(os.path.join(d, "settings.local.json"))
-        for f in () if rule("user") else (s, sl):
+        for f in (s, sl) if _runs(rule, projs, "user") else ():
             for ev, m, c in _hooks(f.get("hooks")):
                 rows.append({"event": ev, "matcher": m, "src": "user", "name": "", "acct": lab, "c": c,
                              "path": hook_fields.resolve(c, "", (d,) + tuple(DX_HOOK_DIRS), home)})
-        en = {}
+        en, org = {}, hook_managed.managed_plugins(d)
         for f in (s, sl):
             if isinstance(f.get("enabledPlugins"), dict):
                 en.update(f["enabledPlugins"])
@@ -148,9 +153,9 @@ def _accounts(home, rows, plugins):
                     p["version"] = _clean(inst["version"])
                 if lab not in p["accts"]:
                     p["accts"].append(lab)
-                on = toolinv.plugin_on(en, k)   # same rule as the Tools list and the toggle
+                on = org.get(k, toolinv.plugin_on(en, k))   # same rule as the Tools list and the toggle
                 p["on"] = p["on"] or on
-                if on and not rule("plugin", str(k)):
+                if on and _runs(rule, projs, "plugin", str(k)):
                     live.add(os.path.realpath(ip))
                 break
     return rules, live
@@ -185,9 +190,9 @@ def _shadowed(proj):
     return b"@AGENTS.md" not in head
 
 
-def _projects(home, rows, shadow, rules):
+def _projects(home, rows, shadow, rules, projs):
     acct_dirs = {os.path.realpath(a["dir"]) for a in claude_roots.accounts()}
-    for proj in toolinv.known_projects():
+    for proj in projs:
         base = os.path.join(proj, ".claude")
         if _shadowed(proj) and len(shadow) < DX_ROWS_MAX:
             shadow.append({"proj": proj, "claude": "CLAUDE.md", "agents": "AGENTS.md"})
@@ -204,9 +209,10 @@ def _projects(home, rows, shadow, rules):
 def _build():
     home = claude_roots.SCAN_HOME
     rows, plugins, shadow = [], {}, []
-    rules, live = _accounts(home, rows, plugins)
+    projs = toolinv.known_projects()
+    rules, live = _accounts(home, rows, plugins, projs)
     _plugin_rows(home, rows, plugins, live)
-    _projects(home, rows, shadow, rules)
+    _projects(home, rows, shadow, rules, projs)
     names = _sid_names()
     sid = {}
     for r in rows:

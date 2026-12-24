@@ -277,6 +277,14 @@ def _managed_row(h, ev, m, off=""):
             "over": False, "nomatch": 0, **({"off": off} if off else {})}
 
 
+def _off_items(items, proj):
+    """Hook items with `off` set. ⚠«plugin-off» is set here only: elsewhere `off` means the plugin itself is enabled (toolinv_load.plugin_sums)."""
+    for it in toolinv.mark_off(items, proj):
+        if it["scope"] == "plugin" and it.get("on") is False:
+            it["off"] = "plugin-off"
+    return items
+
+
 def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
     """Rows per event; `paths` (when given) collects ref -> resolved script for /api/harness/file.
     `since` (ymd) enables OTel firing counts (`nsrc` "otel", `nfrom` = first day covered).
@@ -517,7 +525,7 @@ def harness(proj, days=30):
     body = project_pipelines(proj)
     scan = scanning(days)
     return 200, {"ok": True, "proj": proj, "days": days,
-                 "events": _hook_rows(toolinv.mark_off([it for it in items if it["kind"] == "hook"], proj), proj, uses, since=_ymd(time.time() - days * 86400),
+                 "events": _hook_rows(_off_items([it for it in items if it["kind"] == "hook"], proj), proj, uses, since=_ymd(time.time() - days * 86400),
                                       other=_other_mats(raw, proj), scan=scan),
                  "rules": _rule_rows(proj), "agents": _agent_rows(proj, uses, _stage_refs(body, "agent", "general-purpose")), "counts": counts,
                  "mcps": _mcp_rows([it for it in items if it["kind"] == "mcp"], uses, mcp_status(days)),

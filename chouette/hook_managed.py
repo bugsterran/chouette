@@ -70,16 +70,29 @@ def _managed_docs(cfg):
     return _managed_read(cfg)[0]
 
 
+def _plugins(docs):
+    """{plugin id: bool} of the managed `enabledPlugins`, merged per id; a value that is not a boolean says nothing."""
+    out = {}
+    for doc in docs:
+        if isinstance(doc.get("enabledPlugins"), dict):
+            out.update(doc["enabledPlugins"])
+    return {k: v for k, v in out.items() if isinstance(v, bool)}
+
+
+def managed_plugins(cfg):
+    """Plugins the organization turns on or off for config dir `cfg`: it beats the person's own `enabledPlugins`. {} when unreadable."""
+    docs, sure = _managed_read(cfg)
+    return _plugins(docs) if sure else {}
+
+
 def off_rule(cfg):
     """reason(scope, pid="", proj="") -> why settings keep a Claude Code hook of config dir `cfg` from running: "managed-only" ·
     "all-off" · "all-off-managed", or "" when it runs. Reads each settings file once per rule object, so build one per request.
     ⚠Unknown is never off: any unreadable file, or a value that is not a boolean, gives ""."""
     docs, sure = _managed_read(cfg)
-    vals, forced, files = {}, {}, {}
+    vals, forced, files = {}, _plugins(docs), {}
     for doc in docs:   # the last file holding a key wins
         vals.update((k, doc[k]) for k in ("allowManagedHooksOnly", "disableAllHooks") if k in doc)
-        if isinstance(doc.get("enabledPlugins"), dict):
-            forced.update(doc["enabledPlugins"])
 
     def own(proj):
         """The person's own `disableAllHooks`: the first of project-local, project and user settings that holds the key decides."""

@@ -2,7 +2,8 @@
 // ⚠A row without `off` runs or is unknown: draw it as before, never as off. Callers look these up with typeof.
 const HOOK_OFF = { 'managed-only': 'Your organization allows managed hooks only (allowManagedHooksOnly)',
   'all-off': 'All hooks are turned off in settings (disableAllHooks)',
-  'all-off-managed': 'Your organization turned all hooks off (disableAllHooks)' };
+  'all-off-managed': 'Your organization turned all hooks off (disableAllHooks)',
+  'plugin-off': 'The plugin is disabled' };   // Harness only (harness._off_items)
 // Reason text (not escaped); unknown code = ''.
 function hookOffWhy(code){ return typeof code === 'string' && Object.prototype.hasOwnProperty.call(HOOK_OFF, code) ? T(HOOK_OFF[code]) : ''; }
 // Distinct reasons of the off rows, in row order: [[reason, rows]].
