@@ -8,6 +8,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: Linux gives Python no `st_birthtime`, and the fallback `st_ctime` moves with every write, so start = end: finished agents showed «0s», and window and saver samples began at the end.
   - ⇒ `born_at(st, fp)`: birth time, else (Windows) `st_ctime`, else the time of the first record in the log. ★2026-12-24, 704 real logs with a birth time: all within 5 s of it. Test `tests/test_log_start.py`.
   - ⚠Skip `attachment` records: queued messages replayed into a new agent keep their old time (★333 of 400 agent logs, median 20 min early).
+  - ⚠Skip `forkedFrom` records too: a forked session starts with copies of its parent's (★one real fork: 804 s early, its own first record at byte 1,500,983, so the read cap is 32 MiB).
   - ⚠No new `getattr(st, "st_birthtime", st.st_ctime)`; call `born_at`.
 
 - ⚠**A Ghostty session had no «Terminal» jump, only «Copy command»** (`term.app_of_env` · `_SCRIPT_GHOSTTY`).

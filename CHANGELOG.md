@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Settings: when `disableAllHooks` or your organization's `allowManagedHooksOnly` keeps Chouette's hooks from running, the «Approval hook» row says «Hook turned off» with the reason, and a warning says that «Awaiting approval» will not show. Both used to look connected.
+- Settings: the warning that «Awaiting approval» will not show goes away within five minutes of fixing the setting; it stayed for up to half an hour.
 - Harness: a hook of a plugin that your organization turns on no longer offers «How to turn off».
 - Session context: the hook count includes hooks set by your organization.
 - Harness and Diagnostics: a hook's name no longer shows a piece of its command's arguments, such as the value of a flag. A hook is named after its script when that is certain, otherwise after the interpreter (`node`, `bash`) or «command».

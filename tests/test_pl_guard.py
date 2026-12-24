@@ -136,6 +136,29 @@ class Guard(unittest.TestCase):
             self.ev({"ts": 950, "mode": "full", "rc": 1})
             self.assertIn("rc=1", self.check(self.bash()))                 # ended, but its gate failed
 
+    def test_parallel_stage_waits_for_the_agent_still_running(self):
+        """Two agents of one stage, the first back: the commit waits for the second; a refused dispatch is not waited for."""
+        tp = os.path.join(self.tmp, "t", SID + ".jsonl")
+        sub = os.path.join(tp[:-len(".jsonl")], "subagents")
+        os.makedirs(sub)
+        self.ev({"ts": 950, "mode": "full", "rc": 0})
+        with open(os.path.join(sub, "agent-a0123456789abcdef.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"type": "assistant", "message": {"role": "assistant", "stop_reason": "end_turn",
+                                "content": [{"type": "text", "text": "PASS"}]}}) + "\n")
+
+        def main(*done):
+            with open(tp, "w", encoding="utf-8") as f:
+                for x in done:
+                    f.write(json.dumps({"type": "user", "message": {"role": "user", "content": [
+                        {"type": "tool_result", "tool_use_id": x, "content": "x"}]}}) + "\n")
+        self.runs({"검증": {"s": "run", "t0": 900.0, "p0": 940.0, "n": 2}}, cur="검증", inflight={"검증": 1}, pend=[["toolu_b", "검증"]],
+                  vp={"검증": {"n": 1, "a": ["a0123456789abcdef"]}})
+        with mock.patch.object(own(H, "_TP"), "_TP", [tp]):
+            main("toolu_a")
+            self.assertIn("not passed (run)", self.check(self.bash()))
+            main("toolu_a", "toolu_b")                                     # a result but no Post = refused before it ran
+            self.assertIsNone(self.check(self.bash()))
+
     def test_commit_outside_project_or_no_run_allowed(self):
         self.runs(self.DONE)
         e = self.bash()

@@ -24,9 +24,10 @@ class PermHookCheck(unittest.TestCase):
             d = os.path.join(self.tmp, lab)
             os.makedirs(d)
             self.accts.append({"dir": d, "label": lab, "primary": lab == "main"})
-        self.warns = []
+        self.warns, self.gone = [], []
         for obj, k, v in ((SH.claude_roots, "accounts", lambda: [dict(a) for a in self.accts]),
                           (SH, "warn_once", lambda key, msg, **kw: self.warns.append((key, msg, kw))),
+                          (SH, "warn_resolved", self.gone.append),
                           (SH, "_perm_chk", {"at": 0.0, "mt": {}})):
             p = mock.patch.object(obj, k, v)
             p.start()
@@ -62,6 +63,24 @@ class PermHookCheck(unittest.TestCase):
         with open(os.path.join(self.tmp, "work", "remote-settings.json"), "w", encoding="utf-8") as f:
             json.dump({"allowManagedHooksOnly": True, "enabledPlugins": {"chouette@chouette": True}}, f)
         self.assertEqual(SH.perm_hook_check(NOW + 2 * SH.PERM_HOOK_CHECK_S), ["main"])
+
+    def test_fixed_warning_is_dropped(self):
+        """Each warning goes away at the first check that finds it untrue, and only then."""
+        def keys():
+            del self.gone[:]
+            _perm = SH._perm_chk
+            _perm["at"] = 0.0
+            SH.perm_hook_check(NOW)
+            return sorted(k for k in self.gone if k.endswith(":main"))
+        self._write("work", HOOKED)
+        self._write("main", {"disableAllHooks": True})
+        self.assertEqual(keys(), ["hooks:perm_mark:main"])
+        self._write("main", {"hooks": {}})
+        os.utime(os.path.join(self.tmp, "main", "settings.json"), (NOW, NOW))
+        self.assertEqual(keys(), ["hooks:off:main"])
+        self._write("main", HOOKED)
+        os.utime(os.path.join(self.tmp, "main", "settings.json"), (NOW + 5, NOW + 5))
+        self.assertEqual(keys(), ["hooks:off:main", "hooks:perm_mark:main"])
 
     def test_unused_account_skipped(self):
         self.assertEqual(SH.perm_hook_check(NOW), [])     # no settings.json, no projects/ = fresh install

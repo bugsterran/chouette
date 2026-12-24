@@ -31,6 +31,10 @@ _NAME = re.compile(r"(?!-|\.+$)[A-Za-z0-9._@+-]{1,%d}" % HM_NAME_MAX)
 _SHELL = re.compile(r"[<>|&;()`]")
 _VAR = re.compile(r"\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})")   # the only expansion that cannot hold a word of its own
 _BIN_DIRS = ("/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin")
+_QUOTED = re.compile(r"\\.|'[^']*'|\"(?:[^\"\\]|\\.)*\"", re.S)   # `\x` first: an escaped quote opens nothing
+_QUOTED_NT = re.compile(r"'[^']*'|\"[^\"]*\"")
+_MASK = {ord(c): 0xE000 + k for k, c in enumerate("<>|&;()")}   # literal inside quotes; `$` and the backtick are not
+_UNMASK = {v: k for k, v in _MASK.items()}
 _KEYWORDS = frozenset("""if case for while until select function time coproc { ! [ [[ : . test true false echo printf cd export unset set shopt
     eval exec source trap read local declare typeset command builtin exit return umask ulimit wait""".split())   # inline shell code, no script
 _EXTS = (".py", ".js", ".mjs", ".cjs", ".ts", ".sh", ".bash", ".zsh", ".rb", ".pl")
@@ -160,22 +164,33 @@ def _interp(t, b):
     return n if sure and n != "run" and HM_INTERP.fullmatch(n) else ""
 
 
-def script_at(cmd):
+def _path_interp(b, rest):
+    """Interpreter name when a command token of basename `b` sits in any folder (venv, nvm, pyenv) and a script file follows it, else ""."""
+    if b in ("env", "run", "npx", "uvx") or not HM_INTERP.fullmatch(b):
+        return ""
+    skip = _PY_FLAGS if b.startswith("python") else ("run",) if b in ("uv", "deno", "bun") else ()
+    t = next((x for x in rest if x not in skip), "")
+    return b if t.endswith(_EXTS) and "://" not in t and not (t.startswith("-") or _ASSIGN.match(t) or _unsure(t)) else ""
+
+
+def script_at(cmd, own=False):
     """(tokens, index, interpreter) of a hook command: the index of the token that is certainly the script it runs, or -1.
+    `own` (never for a managed hook): an interpreter outside _BIN_DIRS counts when a script file follows it (`/p/.venv/bin/python x.py`).
     ⚠When in doubt -1: any other token may be an argument, and a flag's value (`node --require x.js main.js`) can look like a script."""
     nt = os.name == "nt"
     if "$'" in cmd or (nt and re.search(r"\\[\s\"']", cmd)):   # quoting the split below does not know: it would cut a value in two
         return [], -1, ""
     try:
-        lx = shlex.shlex(cmd, posix=True)
+        lx = shlex.shlex((_QUOTED_NT if nt else _QUOTED).sub(lambda m: m.group().translate(_MASK) if m.group()[0] in "\"'" else m.group(), cmd), posix=True)
         lx.whitespace_split, lx.commenters, lx.whitespace = True, "", " \t\n"   # ⚠the shell does not split at \r
         if nt:   # ⚠`\` is a separator there, not an escape
             lx.escape = ""
-        toks = list(lx)
+        raw = list(lx)
     except ValueError:
         return [], -1, ""
+    toks = [t.translate(_UNMASK) for t in raw]
     name, sub = "", False
-    for i, t in enumerate(toks):
+    for i, t in enumerate(raw):
         first = name in ("", "env")   # a command goes here; after any other interpreter, its script
         if _unsure(t):
             break
@@ -190,8 +205,9 @@ def script_at(cmd):
         b = os.path.basename(t)
         if first and t in _KEYWORDS:   # `case "$X" in …`: showing «case» would read as a script of that name
             break
-        if first and _interp(t, b):
-            name = _interp(t, b)
+        it = (_interp(t, b) or (own and _path_interp(b, raw[i + 1:]))) if first else ""
+        if it:
+            name = it
             continue
         if t == "run" and name in ("uv", "deno", "bun") and not sub:
             sub = True
@@ -202,9 +218,9 @@ def script_at(cmd):
     return toks, -1, name
 
 
-def _label(cmd):
+def _label(cmd, own=False):
     """Basename of the script a hook runs, else the interpreter's name, or "". ⚠Arguments never go out (harness.cmd_name shows this too)."""
-    toks, i, name = script_at(cmd)
+    toks, i, name = script_at(cmd, own)
     b = os.path.basename(toks[i]) if i >= 0 else ""
     return b if _NAME.fullmatch(b) and "://" not in toks[i] else name
 

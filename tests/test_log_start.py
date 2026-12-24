@@ -44,6 +44,17 @@ class LogStart(unittest.TestCase):
         self._write("{torn", "[1]", rec(), rec("not a time"), rec("2026-12-24T01:00:00.500Z"))
         self.assertEqual(T.log_start(self.fp), START)
 
+    def test_a_fork_starts_at_its_own_first_record(self):
+        copied = json.dumps(dict(json.loads(rec(OLD)), forkedFrom={"sessionId": "p"}), separators=(",", ":"))
+        self._write(copied, copied)
+        self.assertEqual(T.log_start(self.fp), 0.0)                 # nothing of its own yet
+        self._write(rec("2026-12-24T01:00:00.500Z"), mode="a")
+        self.assertEqual(T.log_start(self.fp), START)
+
+    def test_quoted_fork_key_in_text_is_not_a_fork(self):
+        self._write(json.dumps(dict(json.loads(rec("2026-12-24T01:00:00.500Z")), text='{"forkedFrom":1}')))
+        self.assertEqual(T.log_start(self.fp), START)
+
     def test_unknown_is_asked_again_and_found_is_kept(self):
         self.assertEqual(T.log_start(self.fp), 0.0)                 # no file yet
         self._write(rec(OLD, "attachment"))

@@ -130,6 +130,27 @@ class ManagedListTest(unittest.TestCase):
                 toks, i, _n = HM.script_at(cmd)
                 self.assertEqual((toks[i] if i >= 0 else "", HM._label(cmd)), (tok, label), cmd)
 
+    @unittest.skipIf(os.name == "nt", "POSIX paths")
+    def test_own_hook_interpreter_in_any_folder(self):
+        """A person's hook run by a venv / nvm / pyenv interpreter is named after its script; a managed one keeps the strict name."""
+        for cmd, own, strict in (
+                ("/p/.venv/bin/python /a/x.py k", "x.py", "python"), ("/p/v/bin/python3.12 -u -B $CLAUDE_PROJECT_DIR/x.py", "x.py", "python3.12"),
+                ("/h/.nvm/versions/node/v22/bin/node '/a b/c.js'", "c.js", "node"), ("/h/.local/bin/uv run /a/x.py", "x.py", "uv"),
+                ("A=1 env /p/v/bin/python x.py", "x.py", "python"),
+                # not certain: the first token stays the script, and no argument is shown
+                ("/p/v/bin/python -W /s/t.py", "python", "python"), ("/p/v/bin/python /s/token", "python", "python"), ("/p/v/bin/python -m t.py", "python", "python"),
+                ("/p/v/bin/node https://h/x.js", "node", "node"), ("/p/v/bin/python K=/s/t.py", "python", "python"), ("/p/v/bin/python", "python", "python"),
+                ("/opt/org/bin/env a.py", "env", "env"), ("/opt/org/run a.py", "run", "run"), ("/p/v/bin/node --require a.js b.js", "node", "node")):
+            self.assertEqual((HM._label(cmd, own=True), HM._label(cmd)), (own, strict), cmd)
+
+    def test_quoted_path_with_shell_characters(self):
+        for cmd, want in (('"/a (b)/c.sh" k', "c.sh"), ("node '/a (b); c/c.js'", "c.js"), ('"/a & b/python3" x', "python3"),
+                          ('"$(cat /s)/x.sh"', ""), ('"`cat /s`/x.sh"', ""), ('python3 \\"/a(s)\\"/x.sh', "python3"), ("node /a(b)/c.js", "node")):
+            self.assertEqual(HM._label(cmd), want, cmd)
+        with mock.patch.object(HM, "os", types.SimpleNamespace(name="nt", path=ntpath)):
+            toks, i, _n = HM.script_at(r'"C:\Program Files (x86)\nodejs\node.exe" "C:\h (1)\a.js"')
+            self.assertEqual((toks[i], i), (r"C:\h (1)\a.js", 1))
+
     @unittest.skipIf(os.name == "nt", "POSIX quoting")
     def test_label_table(self):
         """[R2] the label is the script's basename or an interpreter, never part of an argument."""

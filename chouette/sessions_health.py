@@ -5,7 +5,7 @@ import re
 import time
 from chouette import claude_roots, hook_managed
 from chouette.config import CFG
-from chouette.warn import SOFT_WIN_S, WARN_TTL_S, _SOFT, _THREAD_DEAD, _WARN_LOG, _warn_lock, warn_once
+from chouette.warn import SOFT_WIN_S, WARN_TTL_S, _SOFT, _THREAD_DEAD, _WARN_LOG, _warn_lock, warn_once, warn_resolved
 from chouette.ident import _sid8
 from chouette.live import (_STALE_LABEL, _STALE_SHOW_S, _sid_claim_stale, _stale, _stale_lock, agent_view,
                         mailbox_watches, sid_alive)
@@ -101,7 +101,12 @@ def perm_hook_check(now=None):
             memo = (mt, _has_perm_hook(cfg), {"enabledPlugins": cfg.get("enabledPlugins")} if isinstance(cfg, dict) else {})
             _perm_chk["mt"][path] = memo
         pids = own_plugins(memo[2], a["dir"])   # ⚠not memoised: managed settings change without this file changing
-        if hook_managed.own_off(a["dir"], pids):   # first: installing the hook would not help
+        off = hook_managed.own_off(a["dir"], pids)
+        if not off:   # ⚠both keys are dropped once untrue: a fixed setting must not keep its warning for WARN_TTL_S
+            warn_resolved("hooks:off:" + a["label"])
+        if off or memo[1] or pids:
+            warn_resolved("hooks:perm_mark:" + a["label"])
+        if off:   # first: installing the hook would not help
             miss.append(a["label"])
             warn_once("hooks:off:" + a["label"],
                       "Account {name}: settings turn hooks off (disableAllHooks or allowManagedHooksOnly) — «Awaiting approval» will not show",

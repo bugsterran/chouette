@@ -352,19 +352,26 @@ def _iso_ts(iso):
     return iso_epoch(iso, None) if iso else None
 
 
-LOG_HEAD_MAX = 1 << 20          # bytes read from the head of a log to find its first timed record
+LOG_HEAD_MAX = 32 << 20         # bytes read from the head of a log to find its first own timed record (★one fork: 1.5 MB of copied records)
 _LOG_START = BoundedMemo(4096)  # path -> epoch of that record; a log only grows, so a found start never changes
 
 
 def log_start(fp):
     """Epoch of the first record of a jsonl log, 0.0 when none is readable.
-    ⚠`attachment` records are skipped: queued messages replayed into a new agent keep their old time (median 20 min early)."""
+    ⚠`attachment` records are skipped: queued messages replayed into a new agent keep their old time (median 20 min early).
+    ⚠So are `forkedFrom` records: a forked session starts with copies of its parent's (★804 s early)."""
     t = _LOG_START.get(fp)
     if t:
         return t
     try:
         with open(fp, "rb") as f:
-            for ln in f.read(LOG_HEAD_MAX).splitlines():
+            left = LOG_HEAD_MAX
+            for ln in f:
+                left -= len(ln)
+                if left < 0:
+                    break
+                if b'"forkedFrom":' in ln:        # before the parse, for speed; inside text the quote is escaped and does not match
+                    continue
                 try:
                     d = json.loads(ln)
                 except ValueError:

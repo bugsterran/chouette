@@ -93,6 +93,13 @@ def _repos(flow, proj):
     return {p, os.path.realpath(g)} if g else {p}
 
 
+def _ran_out(flow, r, t):
+    """True when stage `t`, still «run», has no agent at work: none dispatched without a return, and each left its final report.
+    ⚠_agents_ended knows returned dispatches only: with two parallel agents it was True once the first came back."""
+    flow._pend_prune(r, flow._TP[0] if flow._TP else None)   # a refused dispatch never returns; `r` is this call's own copy
+    return not int((r.get("inflight") or {}).get(t) or 0) and flow._agents_ended(r, t)
+
+
 def _missing(flow, r, proj, req, stages):
     """[(title, why)] of required stages run `r` has not passed with evidence."""
     rows = _ev_rows(flow, _repos(flow, proj))
@@ -106,7 +113,7 @@ def _missing(flow, r, proj, req, stages):
             out.append((t, "skipped"))
             continue
         # ⚠a background stage stays «run» (no event reports its end): it counts once its agents left their final report
-        if e.get("s") != "done" and not (e.get("s") == "run" and flow._agents_ended(r, t)):
+        if e.get("s") != "done" and not (e.get("s") == "run" and _ran_out(flow, r, t)):
             out.append((t, "not passed (%s)" % (e.get("s") or "not run")))
             continue
         start = e.get("p0", e.get("t0"))

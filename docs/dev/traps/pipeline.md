@@ -595,6 +595,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Fix: a repeat of an id already in `a` is also counted in `vp[stage].rep`, and `_agents_ended` compares the ids with n - rep (no key = 0); a second id, a Post without an id or an unanswered continuation still keeps the run open.
 - Cause: `pl_guard._missing` wanted `s == "done"`, but a background stage stays `run`, so a commit was refused after its gate had passed.
 - ⇒ A `run` stage counts once `_agents_ended`; its rc=0 evidence is still required. ⚠Unknown (no log, no id) stays «not passed».
+- ⚠`_agents_ended` knows returned dispatches only: with two parallel agents a commit passed once the first was back. ⇒ `pl_guard._ran_out` also needs `inflight` 0, after `_pend_prune` (a refused dispatch never returns). `tests/test_pl_guard.py` `test_parallel_stage_waits_for_the_agent_still_running`.
 - ⚠Never lower `n` and never read `rep` in `_verdict_pass`: a BLOCKING reviewer continued to CLEAN in the same round must stay unknown = loop-back allowed. `tests/test_pl_flow_judge.py` `test_bg_stage_continued_agent_answered_closes_run` · `tests/test_pl_flow_verdict.py` `test_same_round_continuation_stays_unknown`.
 
 ## Skips declared before the background agent ended left the run open (`hooks/plf_order.py` `_settle`)

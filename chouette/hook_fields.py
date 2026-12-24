@@ -73,7 +73,7 @@ def _under(p, roots):
 
 def resolve(cmd, plugin_root, roots, home):
     """Realpath of the script `cmd` runs (through a run.cjs wrapper), or "" when unresolvable or outside `roots`."""
-    toks, i, _name = script_at(cmd if isinstance(cmd, str) else "")   # ⚠never the first non-flag token: it can be a flag's value
+    toks, i, _name = script_at(cmd if isinstance(cmd, str) else "", own=True)   # ⚠never the first non-flag token: it can be a flag's value
     if i < 0:
         return ""
     t = _expand(toks[i], plugin_root, home)

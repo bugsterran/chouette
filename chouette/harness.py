@@ -77,7 +77,7 @@ def _rm_ok(it, src):
 
 def _script_tok(cmd):
     """The token that is certainly the script a hook command runs, or "" (inline code, a flag that may take a value)."""
-    toks, i, _name = hook_managed.script_at(cmd if isinstance(cmd, str) else "")
+    toks, i, _name = hook_managed.script_at(cmd if isinstance(cmd, str) else "", own=True)
     return toks[i] if i >= 0 else ""
 
 
@@ -85,7 +85,7 @@ def cmd_name(cmd):
     """Script basename or interpreter of a hook command, "command" when neither is certain, "" when there is no command."""
     if not isinstance(cmd, str) or not cmd.strip():
         return ""
-    return hook_managed._label(cmd) or "command"   # ⚠one word: the page cuts a name at the first space
+    return hook_managed._label(cmd, own=True) or "command"   # ⚠one word: the page cuts a name at the first space
 
 
 def _resolve(tok, proj, plug_root):

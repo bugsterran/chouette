@@ -4,6 +4,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **A hook run by a venv, nvm or pyenv interpreter was named «python» and Diagnostics lost Chouette's own hooks** (`chouette/hook_managed.py` `script_at` · `_path_interp`).
+  - Cause: an interpreter counted only as a bare word or in `_BIN_DIRS`; `chouette setup-claude` writes `sys.executable` when python is not the stock one.
+  - ⇒ `own=True` (Harness, Diagnostics): any folder counts when a script file is the next token. Quoted `<>|&;()` are masked before the split, so `"C:\Program Files (x86)\…"` is read too. Tests: `test_own_hook_interpreter_in_any_folder`, `test_quoted_path_with_shell_characters`.
+  - ⚠Never pass `own` for a managed hook: there the next token may be an argument and must not go out.
+
+- **«Hooks are off» stayed on the banner for up to 30 min after the setting was fixed** (`chouette/sessions_health.py` `perm_hook_check`).
+  - Cause: a hard warning lives for `WARN_TTL_S` and nothing dropped it. ⇒ `warn_resolved(key)` as soon as the check finds it untrue. Test `test_fixed_warning_is_dropped`.
+
 - **On Windows a hook run by `/usr/bin/python3` was named «python3» and could not be opened** (`chouette/hook_managed.py` `_interp`).
   - Cause: there an interpreter with a path counted only with `.exe`, so `/usr/bin/python3` was taken for a script of that name. Claude Code runs hooks through Git Bash, where that path is normal.
   - ⇒ The POSIX bin folders count on every OS. Test: `tests/test_hook_managed_list.py` `test_script_at_on_windows` (patches `os` with `ntpath`, so it runs on every OS).
