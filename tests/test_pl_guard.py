@@ -115,6 +115,27 @@ class Guard(unittest.TestCase):
         self.runs({})
         self.assertIn("not run", self.check(self.bash()))
 
+    def test_background_stage_counts_once_its_agent_reported(self):
+        tp = os.path.join(self.tmp, "t", SID + ".jsonl")
+        sub = os.path.join(tp[:-len(".jsonl")], "subagents")
+        os.makedirs(sub)
+        self.runs({"검증": {"s": "run", "t0": 900.0, "p0": 940.0, "n": 1}}, cur="검증", vp={"검증": {"n": 1, "a": ["a0123456789abcdef"]}})
+        self.ev({"ts": 950, "mode": "full", "rc": 0})
+        log = os.path.join(sub, "agent-a0123456789abcdef.jsonl")
+
+        def says(stop):
+            with open(log, "w", encoding="utf-8") as f:
+                f.write(json.dumps({"type": "assistant", "message": {"role": "assistant", "stop_reason": stop,
+                                    "content": [{"type": "text", "text": "PASS"}]}}) + "\n")
+        with mock.patch.object(own(H, "_TP"), "_TP", [tp]):
+            self.assertIn("not passed (run)", self.check(self.bash()))     # no log yet
+            says("tool_use")
+            self.assertIn("not passed (run)", self.check(self.bash()))     # still working
+            says("end_turn")
+            self.assertIsNone(self.check(self.bash()))
+            self.ev({"ts": 950, "mode": "full", "rc": 1})
+            self.assertIn("rc=1", self.check(self.bash()))                 # ended, but its gate failed
+
     def test_commit_outside_project_or_no_run_allowed(self):
         self.runs(self.DONE)
         e = self.bash()

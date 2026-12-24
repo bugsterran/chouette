@@ -593,6 +593,8 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## A continued background agent kept its run open for good (`hooks/plf_stage.py` `_vp_note` · `_agents_ended`)
 - Cause: Agent a1 then SendMessage a1 in one stage pass gives `vp` n=2 for one id, and `_agents_ended` needed id count == n, so `[pl-skip:]` of the remaining stages never set `end` nor wrote the ledger row.
 - Fix: a repeat of an id already in `a` is also counted in `vp[stage].rep`, and `_agents_ended` compares the ids with n - rep (no key = 0); a second id, a Post without an id or an unanswered continuation still keeps the run open.
+- Cause: `pl_guard._missing` wanted `s == "done"`, but a background stage stays `run`, so a commit was refused after its gate had passed.
+- ⇒ A `run` stage counts once `_agents_ended`; its rc=0 evidence is still required. ⚠Unknown (no log, no id) stays «not passed».
 - ⚠Never lower `n` and never read `rep` in `_verdict_pass`: a BLOCKING reviewer continued to CLEAN in the same round must stay unknown = loop-back allowed. `tests/test_pl_flow_judge.py` `test_bg_stage_continued_agent_answered_closes_run` · `tests/test_pl_flow_verdict.py` `test_same_round_continuation_stays_unknown`.
 
 ## Skips declared before the background agent ended left the run open (`hooks/plf_order.py` `_settle`)

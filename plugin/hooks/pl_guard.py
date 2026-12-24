@@ -105,7 +105,8 @@ def _missing(flow, r, proj, req, stages):
         if e.get("s") == "skip":
             out.append((t, "skipped"))
             continue
-        if e.get("s") != "done":
+        # ⚠a background stage stays «run» (no event reports its end): it counts once its agents left their final report
+        if e.get("s") != "done" and not (e.get("s") == "run" and flow._agents_ended(r, t)):
             out.append((t, "not passed (%s)" % (e.get("s") or "not run")))
             continue
         start = e.get("p0", e.get("t0"))

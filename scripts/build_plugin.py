@@ -20,7 +20,7 @@ MARKET = os.path.join(ROOT, ".claude-plugin", "marketplace.json")
 
 NAME = "chouette"   # plugin + marketplace name (public)
 MCP_NAME = "chouette"   # tools are mcp__chouette__* in configs and hooks
-VERSION = "0.9.17"
+VERSION = "0.9.18"
 AUTHOR = "bugsterran"
 DESC = ("Chouette for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, "
         "pipeline stage marks and hand-offs, and the Chouette MCP server (one write tool: To-do labels). "
