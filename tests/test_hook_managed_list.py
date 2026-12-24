@@ -5,6 +5,7 @@ Every root is a temp dir (SYS_DIR included), telemetry days are fixed and the cl
 import json
 import ntpath
 import os
+import posixpath
 import shutil
 import tempfile
 import types
@@ -145,8 +146,12 @@ class ManagedListTest(unittest.TestCase):
 
     def test_quoted_path_with_shell_characters(self):
         for cmd, want in (('"/a (b)/c.sh" k', "c.sh"), ("node '/a (b); c/c.js'", "c.js"), ('"/a & b/python3" x', "python3"),
-                          ('"$(cat /s)/x.sh"', ""), ('"`cat /s`/x.sh"', ""), ('python3 \\"/a(s)\\"/x.sh', "python3"), ("node /a(b)/c.js", "node")):
+                          ('"$(cat /s)/x.sh"', ""), ('"`cat /s`/x.sh"', ""), ("node /a(b)/c.js", "node")):
             self.assertEqual(HM._label(cmd), want, cmd)
+        # An escaped quote opens nothing in a POSIX shell; on Windows the command is not split at all, so no name goes out.
+        for fake, want in ((types.SimpleNamespace(name="posix", path=posixpath), "python3"), (types.SimpleNamespace(name="nt", path=ntpath), "")):
+            with mock.patch.object(HM, "os", fake):
+                self.assertEqual(HM._label('python3 \\"/a(s)\\"/x.sh'), want, fake.name)
         with mock.patch.object(HM, "os", types.SimpleNamespace(name="nt", path=ntpath)):
             toks, i, _n = HM.script_at(r'"C:\Program Files (x86)\nodejs\node.exe" "C:\h (1)\a.js"')
             self.assertEqual((toks[i], i), (r"C:\h (1)\a.js", 1))
