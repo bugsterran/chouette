@@ -97,6 +97,26 @@ class RealFolder(unittest.TestCase):
                     ws, held = self.wts(cwd)
                     self.assertEqual(([w["path"] for w in ws], held), ([disk], None))
 
+    def test_linked_folder_renamed_in_case_only(self):
+        wt = self.linked(self.repo, "wt")
+        disk = rename_case(self, wt)                             # git's own record keeps the old spelling
+        for cwd in (self.repo, disk):
+            with self.subTest(cwd=cwd):
+                self.assertEqual([w["path"] for w in self.wts(cwd)[0]], [self.repo, disk])
+
+    def test_disk_name_of_a_missing_folder_is_unchanged(self):
+        ident, gone = chouette("ident"), os.path.join(self.tmp, "gone")
+        self.assertEqual(ident._disk_name(gone), gone)
+        with mock.patch.object(ident, "F_GETPATH", None):
+            self.assertEqual(ident._disk_name(self.repo), self.repo)
+
+    def test_session_root_has_the_same_spelling(self):
+        wt, wt_of = self.linked(self.repo, "wt"), chouette("gitinfo")._wt_of
+        disk = rename_case(self, wt)
+        for cwd in (disk, wt):
+            with self.subTest(cwd=cwd):
+                self.assertEqual(wt_of(cwd), {"root": disk, "main": self.repo, "name": os.path.basename(disk)})
+
     def test_R2_toplevel_not_confirmed_is_unknown(self):
         f, _gd = separate(self.tmp)
         ans = types.SimpleNamespace

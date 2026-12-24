@@ -7,7 +7,7 @@ import subprocess
 import threading
 import time
 from chouette.warn import warn_once
-from chouette.ident import _git_walk
+from chouette.ident import _disk_name, _git_walk
 from chouette.memo import BoundedMemo
 from chouette import git_filters
 
@@ -541,8 +541,8 @@ def _wt_of(cwd):
         root = _git_root(cwd)
         if root:
             m = _wt_main(root)
-            rr = os.path.realpath(root)
-            val = {"root": rr, "main": os.path.realpath(m) if m else "", "name": os.path.basename(rr)}
+            rr = _disk_name(os.path.realpath(root))      # ⚠as `_worktrees` spells it: the cards match by string
+            val = {"root": rr, "main": _disk_name(os.path.realpath(m)) if m else "", "name": os.path.basename(rr)}
     except Exception:
         val = None
     if len(_WTOF) > 256:

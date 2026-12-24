@@ -50,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Timeline: tokens, peak and the subagent count now cover every session in the chosen range, and the header says how many rows are not drawn.
 - Timeline: picking an account now also changes the tokens, the peak, the numbers at the time cursor and the «Window summary».
 - Branches: a refused operation shows only its reason, without «Unreadable path» in front.
+- Branches: a worktree folder renamed only in letter case shows its session on its card again (macOS).
 - Branches: with a commit's details open, the result of an operation shows there too, and «Ask the session» turns back into the direct button when the session ends.
 - Branches: branch operations work in a submodule and in a repository made with `--separate-git-dir`, and the work units list shows the real work folder instead of the internal git folder.
 

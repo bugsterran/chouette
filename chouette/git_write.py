@@ -22,7 +22,7 @@ from chouette.git_wtlist import _worktrees
 from chouette.sessions import sessions_rows
 from chouette.git import _branch_ok, branch_cache_drop
 from chouette import git_ops as G
-from chouette.ident import folder_name
+from chouette.ident import _disk_name, folder_name
 
 LOG_PATH = os.path.join(DATA_DIR, "gitops.jsonl")
 LOG_KEEP = 2000
@@ -79,7 +79,7 @@ def _folder(req, op):
     wt = req.get("wt") if (op == "state" or G.OPS[op]["r3"]) and req.get("wt") else repo
     if not isinstance(wt, str) or not os.path.isabs(wt) or "\0" in wt or len(wt) > PATH_MAX:
         _refuse("bad work folder")
-    d = os.path.realpath(wt)
+    d = _disk_name(os.path.realpath(wt))      # ⚠as `_worktrees` spells its paths, else an old spelling is refused
     if d not in paths:
         # ⚠A session cwd is often a subfolder: resolve its top level, but run git only inside a known worktree
         if not any(d.startswith(p.rstrip(os.sep) + os.sep) for p in paths):

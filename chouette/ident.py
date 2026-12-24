@@ -4,6 +4,10 @@ import os
 import re
 import shutil
 import time
+try:
+    from fcntl import F_GETPATH, fcntl
+except ImportError:            # not macOS
+    F_GETPATH = None
 from chouette.config import DATA_DIR, IS_MAC, IS_WIN, claude_json
 from chouette.bus import _load, codex_env_ok
 from chouette.memo import BoundedMemo
@@ -249,6 +253,20 @@ _PROJ_ROOT = BoundedMemo(PROJ_ROOT_MAX)   # cwd -> project root, hits only (no T
 PROJ_MISS_TTL = 30
 _PROJ_MISS = BoundedMemo(PROJ_ROOT_MAX)   # cwd -> cwd, stamped with the PROJ_MISS_TTL time bucket
 _mono = time.monotonic                    # patched by tests (never the real clock there)
+
+
+def _disk_name(p):
+    """`p` as the disk spells it (macOS; elsewhere realpath already does, or letter case matters). `p` when unreadable."""
+    if F_GETPATH is None:
+        return p
+    try:
+        fd = os.open(p, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
+        try:
+            return os.fsdecode(fcntl(fd, F_GETPATH, bytes(1024)).split(b"\0", 1)[0]) or p
+        finally:
+            os.close(fd)
+    except (OSError, ValueError):
+        return p
 
 
 def _git_walk(d):

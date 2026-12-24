@@ -236,6 +236,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Read the key with `--git-dir=<git dir>`: `--local` from a linked tree misses it after `git sparse-checkout` (moved to `config.worktree`), and `-C <git dir>` under `safe.bareRepository=explicit` skips the repo config, so a set key reads as unset (exit 1).
 - ⚠Compare folders with `_same` (`samefile`), never as strings: on a case-insensitive disk git keeps the old spelling after a rename (`sub` → `SUB`, ★2026-12-24), so a live session there was missed and `switch` ran. A gone folder is no match; any other error is busy.
 - ⚠A `commondir` file inside a repo's own `.git` makes git write another repo's refs: a `merge` moved its branch (★2026-12-24). ⇒ `_one_repo` refuses unless the requested repo and the work folder have the same common git dir.
+- Cause: `git worktree list` prints a linked folder as it was spelled at `worktree add`; after a rename in letter case only, its card and token share found no session.
+  - ⇒ `ident._disk_name` takes the on-disk name (macOS `F_GETPATH`; Windows `realpath` already returns it) in `_worktrees`, `_wt_of` and `git_write._folder` alike: with only one of them, a request under the old name was refused. ⚠The folder's own spelling wins, never a lowercase compare: two folders may differ only in case on a case-sensitive disk.
 - Cause: the poll skipped the pane while commit details were open, so an ended session still left «Ask the session».
   - ⇒ `brOpsDetStale` compares only the operation rows and repaints on a change. ⚠Never compare the whole details html there: the relative times change and a repaint drops the text selection.
 - ⚠`brMsg(400)` is written for reading a repo («Unreadable path»); a refused operation goes through `brOpsErr`.

@@ -4,7 +4,7 @@ import stat
 import subprocess
 
 from chouette.git_filters import _line_of
-from chouette.ident import _git_walk
+from chouette.ident import _disk_name, _git_walk
 
 
 WT_MAX = 40
@@ -54,7 +54,8 @@ def _main_dir(run, cwd, first):
 def _worktrees(run, cwd):
     """`git worktree list --porcelain` -> ([{path, head, branch, main, detached}], held). The first entry is the main
     checkout; when its folder is unknown it is left out and `held` is its branch ("" = detached), else `held` is None.
-    ⚠Paths are realpath'd — session roots (`_wt_of`) are realpath'd too, so /tmp vs /private/tmp still match."""
+    ⚠Paths are realpath'd — session roots (`_wt_of`) are realpath'd too, so /tmp vs /private/tmp still match. git keeps
+    the spelling a linked folder was added with, so a folder renamed in letter case only takes its on-disk name."""
     try:
         r = run(["worktree", "list", "--porcelain"])
         if r.returncode != 0:
@@ -64,7 +65,7 @@ def _worktrees(run, cwd):
     out, cur, first = [], None, None
     for line in r.stdout.splitlines() + [""]:
         if line.startswith("worktree "):
-            cur = {"path": os.path.realpath(line[9:].strip()), "head": "", "branch": "",
+            cur = {"path": _disk_name(os.path.realpath(line[9:].strip())), "head": "", "branch": "",
                    "main": not out, "detached": False}
             first = first or cur
         elif cur is None:
