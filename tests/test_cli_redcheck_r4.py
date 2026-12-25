@@ -29,7 +29,8 @@ class RedcheckCli(CliBase):
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         files = m.bundle_files()
-        for rel in ("scripts/pl_eval.py", "scripts/evidence_rec.py"):   # pl_eval.py imports evidence_rec from its own folder
+        # pl_eval.py imports evidence_rec from its own folder, which loads ../hooks/evf_store.py
+        for rel in ("scripts/pl_eval.py", "scripts/evidence_rec.py", "hooks/evf_store.py"):
             self.assertIn(rel, files)
 
 

@@ -15,13 +15,12 @@ import re
 
 from chouette import config
 from chouette import arch_verify as AV
-from chouette import stage_catalog
+from chouette import harness_evidence, stage_catalog
 from chouette.bus import _atomic_write
 from chouette.pipeline_schema import gate_mode
 
 EVAL_DIR = os.path.join(config.DATA_DIR, "eval")
 EVAL_EV_FILE = os.path.join(config.DATA_DIR, "evidence.jsonl")   # same file scripts/check.sh appends to
-EVAL_EV_READ_MAX = 512 * 1024
 EVAL_FLAKY_DAYS = 14
 EVAL_LINE_K = 2              # a finding within line ±K of the seed counts (tools and agents report nearby lines)
 EVAL_SEEDS_MAX = 500
@@ -343,30 +342,14 @@ def flaky(rows, now, days=EVAL_FLAKY_DAYS):
     return sorted(out)
 
 
-def _ev_rows():
-    try:
-        with open(EVAL_EV_FILE, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            size = f.tell()
-            f.seek(max(0, size - EVAL_EV_READ_MAX))
-            lines = f.read(EVAL_EV_READ_MAX).split(b"\n")
-    except OSError:
-        return []
-    if size > EVAL_EV_READ_MAX:
-        lines = lines[1:]   # ⚠first line of a mid-file seek is partial
-    out = []
-    for ln in lines:
-        try:
-            out.append(json.loads(ln.decode("utf-8")))
-        except ValueError:
-            continue
-    return out
+def _ev_rows(repo_root):
+    """Raw evidence rows of one repo (realpath match), oldest first; read and kept by harness_evidence."""
+    return [d for _i, d in harness_evidence.parsed(EVAL_EV_FILE)["repos"].get(os.path.realpath(repo_root), ())]
 
 
 def flaky_modes(repo_root, now):
     """flaky() over the evidence tail of one repo (realpath match)."""
-    root = os.path.realpath(repo_root)
-    return flaky([d for d in _ev_rows() if isinstance(d, dict) and d.get("repo") == root], now)
+    return flaky(_ev_rows(repo_root), now)
 
 
 def agreement(rows, now, head, days=EVAL_FLAKY_DAYS):
@@ -393,8 +376,7 @@ def agreement(rows, now, head, days=EVAL_FLAKY_DAYS):
 
 def gate_agreement(pipeline_obj, repo_root, now, head):
     """{stage title: {k, n}} for gated stages whose gate mode has evidence rows in this repo (counts only)."""
-    root = os.path.realpath(repo_root)
-    ag = agreement([d for d in _ev_rows() if isinstance(d, dict) and d.get("repo") == root], now, head)
+    ag = agreement(_ev_rows(repo_root), now, head)
     out = {}
     for s in (pipeline_obj or {}).get("stages") or []:
         g = s.get("gate") if isinstance(s, dict) and isinstance(s.get("gate"), str) else ""

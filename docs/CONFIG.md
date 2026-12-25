@@ -133,7 +133,7 @@ Two keys write Claude Code's `settings.json` (`src:"claude"`) — the default ac
 | `MAILBOX_BODY_CAP` | `monitor_stream.py` | `3000` | Characters of a body printed. |
 | `MAILBOX_SKIP_QUIET_S` | `monitor_stream.py` | `1800` | Warn if nothing was delivered for this long. |
 | `MAILBOX_MCP_SRC` | `backup.sh` | `~/projects/mailbox-mcp` | Mailbox MCP server checkout included in code backups. |
-| `CHOUETTE_EVIDENCE` | `scripts/check.sh` | `$MAILBOX_DIR/evidence.jsonl` | Gate-run record file (one JSON line per run, counts only; last 200 kept past 400). |
+| `CHOUETTE_EVIDENCE` | `scripts/check.sh`, `hooks/ev_hook.py` | `$MAILBOX_DIR/evidence.jsonl` | Gate and test run record file (one JSON line per run, counts only; per repo, the last 200 are kept past 400 lines or 320 KB). |
 
 - ⚠ The launchd watch daemon starts without `MAILBOX_ME`; its identity comes from `self.*`. An empty or wrong `self.ids` drops or misattributes mail.
 - ⚠ `self.ids[0]` (or `MAILBOX_ME`) names the cursor file `stream-<id>.cursor`. Changing it starts a new cursor.

@@ -4,12 +4,23 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **Almost no test run left evidence, and one busy repo erased the others' rows** (`hooks/ev_hook.py`, `hooks/evf_shell.py` · `evf_cmd.py` · `evf_sum.py` · `evf_store.py`).
+  - Cause: agents run `npm test | tail -5` or `a; npm test; b`, so the call's exit code is not the run's (★2026-12-25, 14 days, other repos: 2 of 1,969 recognised runs owned it). The writer kept the newest 200 rows of all repos together.
+  - ⇒ Such a run is a kind `run` row: `res` from the printed summary, ⚠never an `rc` key (an old reader takes a missing rc under `check` for a FAIL). `evf_store.trim` cuts only the repo just written.
+  - ⚠A pass read from a summary is never gate evidence. When in doubt the row says `unknown`, and `own_ok`/`own_fail` of `evf_shell.find` stay False.
+  - ⚠False greens found in review: two runs and one summary (`pytest a | tail -5; pytest b | tail -5`, the first died in conftest), `timeout 60 go test ./... | tail` cut off after a green package, a node:test coverage threshold (`Error:` after the counters). ⇒ `find()` returns `runs` (one summary owed each; a loop = None) and `limited`; new markers go into `evf_sum._BAD`.
+  - ⚠A plain command equal to a pipeline `gate` keeps its `rc` whatever evf_shell says: without it a red `timeout 600 npm test` was a `run` row while its green stayed a `check`, so the evidence leaned green.
+  - ⚠`repo` can hold command text (`npm --prefix '<words>' test`): the row is written only if that folder exists, asked after the call because the command may create it.
+  - ⚠Claude Code turns exit 1 of a last `grep`/`diff` into a success with `returnCodeInterpretation`: in `npm test && grep x y` that 1 can be the test's, so such a call has no rc of its own.
+  - ⚠Large output: `stdout` is the first 30,000 bytes only (★805 of 805 cut outputs: 29,952 or more), so the summary at the end is missing. The end is read from `persistedOutputPath`, only under the transcript's folder; without it a pass is `unknown`.
+  - ⚠A checkout or plugin older than this change still cuts the shared file to 200 rows for all repos, until it is updated.
+  - ⚠Caps and `group()` live in `evf_store.py`; `chouette/harness_evidence.py` holds a copy for `floor`. Change both (`tests/test_ev_run_rows.py`, `tests/test_evf_store.py`).
 - **Harness report numbers came from the wrong source** (`harness_trail.report` · `harness_cost` · `harness_flow._disk_runs` · `harness_person`).
   - Cause: a gate runs before the commit, so nearly every PASS is «uncommitted» and read «unchecked»; «Gate time» summed whole stages with a `gate` (★2026-12-22: 14 h, the recorded steps add up to 3.9 h); 40 runs files were read across all projects; «Bug-fix runs» counted the whole ledger next to 5 days of «caught».
   - ⇒ `harness_plat._landing` hands `report()` the commit each such PASS landed in (`pl_outcome._resolve`); gate time = `steps[].secs` of the check rows; runs files are cut by age, then 200; `person(since=report since)`. ★Same day, live: held 11 of 18, was 0.
   - ⚠The ledger row is written after the PASS: the report cache key holds the runs (`land_key`), or «unchecked» freezes until the next commit. `harness_trail` must not import `pl_outcome` (cycle).
   - ⚠`harness_evidence` reads a missing `secs` as 0: a one-step row at 0 is unknown, never 0 s. The hook stamps `r` on the last deny of a burst only (`harness_cost._resumed`).
-  - ⚠`evidence.jsonl` keeps the last 200 rows (★5.4 days), less than the 7-day window: from `EV_KEEP` rows on, `scan()` returns the oldest row's time as `floor` and the figure shows «≥». Keep `EV_KEEP` equal in reader and writers.
+  - ⚠`evidence.jsonl` keeps the last 200 rows of a busy repo (★5.4 days), less than the 7-day window: from `EV_KEEP` rows of that repo on, `scan()` returns its oldest row's time as `floor` and the figure shows «≥».
 - **A loop-back from a gated stage was always counted as a caught gate failure** (`hooks/plf_order.py` `pre`, `_gate_catch`).
   - Cause: `gc` was raised by the declared loop-back alone (★12-22: a full gate passed, a review finding sent the run back, and the hook said «gate failed»).
   - ⇒ The stage's newest gate row decides (`plf_ledger._gate_results`): rc 0 = no catch. ⚠No row = unknown = still a catch, so runs without evidence count as before.
@@ -38,7 +49,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Missing = unknown, never a mismatch. A SendMessage continuation copy drops `m` (it ran under its own stage's expectation). `past` has no `mo` (the hook does not archive `models`), so past runs show no mark. Display only — never deny or loop back on it. `tests/test_pl_runs_model.py`.
 
 - **A 60-day «fixed again» baseline read from evidence rows was always empty** (`pl_outcome._fx` · `_log` · `counts`).
-  - Cause: `hooks/ev_hook.py` and `scripts/evidence_rec.py` trim `evidence.jsonl` (all repos) to 200 rows past 400; ★2026-12-13 oldest row 9.95 days, 281 rows, while the ledger held 97 earlier `chouette-change` runs. A 500-commit log cap also cut the earlier window (989 commits in 60 days).
+  - Cause: the writer trims `evidence.jsonl` to 200 rows past 400 (per repo since `hooks/evf_store.py`, all repos together before); ★2026-12-13 oldest row 9.95 days, 281 rows, while the ledger held 97 earlier `chouette-change` runs. A 500-commit log cap also cut the earlier window (989 commits in 60 days).
   - ⇒ `fx` counts ledger runs owning a code commit (runs whose 7 days elapsed); prev is unknown when the ledger's oldest row ends after now − 60 d; `OC_LOG_MAX` 1500; `counts()` clamps k ≤ n — k > n made the pooled share > 1 and `math.sqrt` raised ValueError.
   - ⚠Never build a 60-day rate on `evidence.jsonl`. `log == []` is git answering «nothing landed», not a git miss; only `None` is. The «7» is also spelled in web `PLE_OC` and the ko dictionary. `tests/test_pl_outcome.py` `test_r1_r2_fx_windows_from_ledger` · `test_spawn_count_both_windows`.
 - **A run's 5th rest dropped its oldest gap** (hooks/plf_stage.py `GP_MAX` · `pl_runs.PLR_GP_MAX` · `pl_outcome.OC_GP_MAX`).
@@ -228,8 +239,8 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Harness flow: window by run time, not by row count (`harness_flow.py`, `harness_evidence.scan`)
 
 - Cause: the flow got the newest 120 evidence rows, so a run older than those rows showed empty gate/edit nodes as if nothing ran.
-- ⇒ `scan()` passes every row of the 512 KB tail (≤ `EV_SCAN_MAX`); each run takes [t0-5, (end|t1)+60]. Edit/commit fall back to runs.json `h0`/`h1` and `commits()`.
-- ⚠`floor` > 0 = the tail was cut there: a run starting below it is `why: "window"` (outside the read), never «no record».
+- ⇒ `scan()` passes every row of the repo (≤ `EV_SCAN_MAX`); each run takes [t0-5, (end|t1)+60]. Edit/commit fall back to runs.json `h0`/`h1` and `commits()`.
+- ⚠`floor` > 0 = the repo's older rows may have been cut: a run starting below it is `why: "window"` (outside the read), never «no record».
 
 ## Live tagged agent skipped as «earlier run» (`pl_runs.pl_model`)
 

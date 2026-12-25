@@ -152,7 +152,7 @@ def _demo_harness(a, path):
             "skills": [{"name": "release-notes", "scope": "user", "plug": "", "on": True, "n": 14, "last": t, "open": "",
                         "pipes": [{"pipe": "release", "stage": "릴리스 노트"}]}],
             "counts": {"skill": 2, "cmd": 1, "mcp": 2},
-            "evidence": sorted(_demo_evidence(a) + _demo_ci(a) + _demo_incident_rows(a), key=lambda r: -r["ts"])}
+            "evidence": sorted(_demo_evidence(a) + _demo_ci(a) + _demo_incident_rows(a) + _demo_runs(a), key=lambda r: -r["ts"])}
     for k, key in (("mcp", "mcps"), ("skill", "skills")):
         for r in body[key]:
             r["tid"] = _demo_tid(k, r["name"])
@@ -296,6 +296,16 @@ def _demo_ci(a):
     ⚠Kept out of _demo_evidence: the pipeline view reads check rows only, like harness_evidence.recent."""
     ci = lambda t, h, rc: {"kind": "ci", "ts": a - t * H, "mode": "ci", "head": h, "dirty": False, "rc": rc, "steps": []}
     return [ci(0.3, "3f9c2ab", 0), ci(2.2, "c58a3e1", 0), ci(4.2, "b71e04d", 0), ci(4.8, "9d1e7a0", 1)]
+
+
+def _demo_runs(a):
+    """Invented ev_hook `run` rows (exit code lost, e.g. a piped test run): one of each result.
+    ⚠Kept out of _demo_evidence: only the «Gate runs» list shows them."""
+    def row(t, h, res, src, *c):
+        return {"kind": "run", "ts": a - t * H, "mode": "hook-test", "head": h, "dirty": None, "res": res, "src": src,
+                "steps": [dict(zip(("name", "n", "failed", "skip", "secs"), ("test",) + c + (None,)))]}
+    return [row(0.2, "3f9c2ab", "pass", "sum", 214, 0, 3), row(0.6, "3f9c2ab", "fail", "sum", 214, 2, 3),
+            row(0.9, "b71e04d", "unknown", "none", None, None, None)]
 
 
 def _demo_pl_evidence(a):

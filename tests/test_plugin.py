@@ -119,6 +119,13 @@ class PluginTest(unittest.TestCase):
             cmds = [c for g in h[e] if g.get("matcher") == "Bash" for c in g["hooks"] if "ev_hook.py" in c["command"]]
             self.assertEqual([c["timeout"] for c in cmds], [3], e)
 
+    def test_evf_modules_shipped(self):
+        # ev_hook.py loads these on a hit; without them the plugin writes no row at all.
+        for n in ("evf_shell.py", "evf_cmd.py", "evf_sum.py", "evf_store.py"):
+            self.assertIn("hooks/" + n, _load_build().COPY)
+            with open(os.path.join(ROOT, "hooks", n), "rb") as a, open(os.path.join(PLUGIN, "hooks", n), "rb") as b:
+                self.assertEqual(a.read(), b.read(), n)
+
     def test_now_mark_shipped(self):
         # R1: «now» line hook is allow-listed, byte-equal, and registered with no matcher on all three tool events.
         self.assertIn("hooks/now_mark.py", _load_build().COPY)

@@ -45,7 +45,8 @@ COPY = ("LICENSE", "mailbox_config.py", "mcp/chouette_mcp.py",
         "hooks/file_peers_notice.py", "hooks/pl_mark.py", "hooks/pl_flow.py",
         "hooks/plf_base.py", "hooks/plf_store.py", "hooks/plf_stage.py", "hooks/plf_judge.py", "hooks/plf_ledger.py",
         "hooks/plf_order.py", "hooks/plf_strict.py", "hooks/plf_none.py", "hooks/pl_guard.py",
-        "hooks/perm_mark.py", "hooks/compact_mark.py", "hooks/ev_hook.py", "hooks/now_mark.py",
+        "hooks/perm_mark.py", "hooks/compact_mark.py", "hooks/ev_hook.py", "hooks/evf_shell.py",
+        "hooks/evf_cmd.py", "hooks/evf_sum.py", "hooks/evf_store.py", "hooks/now_mark.py",
         "hooks/perm_approve.py", "hooks/p256.py", "hooks/pyrun.sh")
 
 # Source of the hook set: `chouette_cli.py setup-claude` prints plugin/hooks/hooks.json with the clone's real paths.

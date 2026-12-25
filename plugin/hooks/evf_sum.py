@@ -1,0 +1,273 @@
+"""Test summary reader for ev_hook: `read(text, cut, runs)` -> (res, passed, failed, skipped).
+
+res is "pass", "fail" or "unknown"; each number is an int, or None when the output does not tell it. Unknown has three Nones.
+A fail may have passed None (`tail -1` of unittest shows only the failures).
+Formats: vitest, jest, node:test (spec, TAP), pytest, unittest, Gradle, Maven, go, cargo.
+⚠Metadata only (AGENTS.md rule 1): only fixed words, ints and None leave this module, never a piece of the text.
+⚠A false pass is the worst error: a pass needs passed >= 1, no failure, no fail marker and output that was not cut.
+Pure: no I/O, never raises. Stdlib only, Python 3.9.
+"""
+import re
+
+MAX_CHARS = 64 * 1024
+MAX_LINES = 600
+MAX_LINE = 400
+UNKNOWN = ("unknown", None, None, None)
+
+
+def _rx(p):
+    return re.compile(p, re.ASCII)   # ⚠without ASCII, \d takes digits of other scripts
+
+
+_ANSI = _rx(r"\x1b(?:\[[0-?]{0,64}[ -/]{0,8}[@-~]|\][^\x07\x1b]{0,400}(?:\x07|\x1b\\)|[()][0-9A-B]|[=>78M])")
+_N = r"\d{1,9}"
+_LOG = r"(?:\[(?:INFO|WARNING|ERROR)\] )?"   # Maven prefix
+
+# vitest: `Tests  1 failed | 2 passed (3)`; jest: `Tests:       1 failed, 2 passed, 3 total`
+_VT_LIST = r"(%s [a-z ]{1,20}(?: \| %s [a-z ]{1,20}){0,8}) \((%s)\)" % (_N, _N, _N)
+_JEST_LIST = r"(%s [a-z]{1,20}(?:, %s [a-z]{1,20}){0,8}), (?:%s of )?(%s) total" % (_N, _N, _N, _N)   # `2 of 5`: not all suites ran
+_VITEST = _rx(r"Tests +" + _VT_LIST)
+_JEST = _rx(r"Tests: +" + _JEST_LIST)
+_SUITE_LINE = _rx(r"Test Files +\d|Test Suites: +\d")
+_VT_SUITES = _rx(r"Test Files +" + _VT_LIST)
+_JEST_SUITES = _rx(r"Test Suites: +" + _JEST_LIST)
+_VT_END = _rx(r"(?:Start at|Duration) +\d")
+_PYTEST = _rx(r"(?:=+ )?(%s [a-z]{1,20}(?: [a-z]{1,20})?(?:, %s [a-z]{1,20}(?: [a-z]{1,20})?){0,12})"
+              r" in [\d.]{1,20} ?s(?:econds)?(?: \([^()]{1,40}\))?(?: =+)?" % (_N, _N))
+_ITEM = _rx(r"(%s) ([a-z]+(?: [a-z]+)?)" % _N)
+_NODE = _rx(r"(?:#|\u2139) (tests|suites|pass|fail|cancelled|skipped|todo) (%s)" % _N)
+_NODE_ORDER = ("tests", "suites", "pass", "fail", "cancelled", "skipped", "todo")   # as printed
+_UT_RAN = _rx(r"Ran (%s) tests? in [\d.]{1,20}s" % _N)
+_UT_END = _rx(r"(OK|FAILED)(?: \(([a-z]+(?: [a-z]+)?=%s(?:, [a-z]+(?: [a-z]+)?=%s){0,8})\))?" % (_N, _N))
+_UT_ITEM = _rx(r"([a-z]+(?: [a-z]+)?)=(%s)" % _N)
+_GRADLE = _rx(r"(%s) tests? completed, (%s) failed(?:, (%s) skipped)?" % (_N, _N, _N))
+_MAVEN = _rx(_LOG + r"Tests run: (%s), Failures: (%s), Errors: (%s), Skipped: (%s)(?:, Flakes: %s)?" % ((_N,) * 5))
+_MVN_OK = _rx(_LOG + r"BUILD SUCCESS")
+_CARGO = _rx(r"test result: (?:ok|FAILED)\. (%s) passed; (%s) failed; (%s) ignored;.{0,120}" % ((_N,) * 3))
+_GO_RUN = _rx(r"=== RUN +(\S+)")
+_GO_TEST = _rx(r"--- (PASS|FAIL|SKIP): (\S+) \([\d.]+s\)")
+_GO_PKG = _rx(r"(?:(ok  )\t\S+\t(?:[\d.]+s|\(cached\))(?!.*\[no tests to run\]).*|FAIL\t\S+(?:\t[\d.]+s| \[(?:build|setup) failed\]))")
+
+# Each of these turns a pass into unknown, never anything into a fail. Tested with match() on the stripped line.
+_BAD = _rx(
+    r"FAIL(?:ED|URE)?\b"
+    r"|not ok \d"
+    r"|(?:Test Files +|Test Suites: +|Snapshots:? +).{0,80}?\b[1-9]\d* failed"
+    r"|(?:Type )?Errors +[1-9]\d* errors?\b|\S+ (?:Unhandled (?:Error|Rejection)|Startup Error|Failed (?:Suites|Tests) \d)|No test(?: file)?s found"
+    r"|" + _LOG + r"(?:BUILD FAIL|There are test failures|Failed to execute goal|Tests run: .{0,40}(?:Failures|Errors): [1-9])"
+    r"|> Task \S+ FAILED"
+    r"|test result: FAILED|Coverage failure: "
+    r"|npm (?:ERR!|error)|\S{0,4} ?(?:ELIFECYCLE|ERR_PNPM)|error Command failed"
+    r"|error(?:\[E\d+\])?: |panic: |make(?:\[\d+\])?: \*\*\*"
+    r"|(?:#|\u2139) Error: "   # node:test coverage threshold
+    r"|ImportError while loading conftest|ERROR: file or directory not found|(?:=+ )?no tests ran|Error: Cannot find module"
+    r"|Node\.js v\d+\.\d+\.\d+$"   # last line of a node script that threw
+    r"|(?:\S{0,60}sh|\(eval\)): ?.{0,120}(?:command not found|: not found$)"
+    r"|(?:ERROR: )?(?:Jest: |Coverage for ).{0,200}threshold"
+    r"|!{4,} \S"   # pytest stopped early (Interrupted, KeyboardInterrupt, -x)
+)
+# A red exit code echoed anywhere in a line: `test exit: 1`, `rc=1 done`, `=== exit 1 ===`. Same effect as _BAD, but search().
+_EXIT = _rx(r"(?i)(?<![a-z])(?:exit(?:ed)?|rc)(?: with)?(?:[ _-]?(?:code|status))?(?: ?[:=] ?[1-9]\d{0,2}(?![\w.])| ?[1-9]\d{0,2}\W{0,40}$)")
+
+
+def _lines(text):
+    """Last lines of the text, bounded, without ANSI codes; a line redrawn with CR counts as its last state."""
+    if len(text) > MAX_CHARS:
+        text = text[-MAX_CHARS:].partition("\n")[2]   # ⚠the first line is a fragment: `12 passed` could read as `2 passed`
+    out = []
+    for ln in _ANSI.sub("", text).split("\n")[-MAX_LINES:]:
+        ln = ln.rstrip().rpartition("\r")[2]
+        if len(ln) <= MAX_LINE:
+            out.append(ln)
+    return out
+
+
+def _add(a, b):
+    return None if a is None or b is None else a + b
+
+
+class _Sum(object):
+    def __init__(self):
+        self.n = (0, 0, 0)
+        self.seen = set()
+        self.found = 0      # summaries, a repeated one once
+        self.weak = False   # a summary was found, but the part that could show a failure was not
+
+    def add(self, passed, failed, skipped, key=None, found=1):
+        """⚠key: an identical summary line printed again (tee + grep) is the same run."""
+        if key is not None:
+            if key in self.seen:
+                return
+            self.seen.add(key)
+        self.found += found
+        if passed is not None and passed < 0:
+            passed = None   # unittest: subtests can fail or skip more often than there are tests
+        self.n = tuple(_add(a, b) for a, b in zip(self.n, (passed, failed, skipped)))
+
+
+def _items(s):
+    """`1 failed, 2 passed, 1 skipped` -> (passed, failed, skipped). A pytest «error» is a red test or module: failed."""
+    d = {}
+    for n, word in _ITEM.findall(s):
+        d[word] = d.get(word, 0) + int(n)
+    return d.get("passed", 0), d.get("failed", 0) + d.get("error", 0) + d.get("errors", 0), d.get("skipped", 0)
+
+
+def _whole(m):
+    """⚠A run stopped early (`--bail`, jest `2 passed, 2 of 5 total`, vitest `2 passed (5)`) names fewer parts than its total."""
+    return m is not None and sum(int(n) for n, _ in _ITEM.findall(m.group(1))) == int(m.group(2))
+
+
+def _node(block, total):
+    """One node:test counter block, maybe with lines filtered out by a grep or tail.
+    ⚠A timed-out test counts as `cancelled` with `fail 0` and exit 1: a pass needs that line, or a `tests` total that leaves no room."""
+    if "fail" not in block:
+        total.weak = True
+        return
+    rest = None
+    if "tests" in block and "pass" in block:
+        rest = block["tests"] - sum(block.get(k, 0) for k in ("pass", "fail", "cancelled", "skipped", "todo"))
+    if block.get("cancelled", rest) != 0:
+        total.weak = True
+    total.add(block.get("pass"), block["fail"], block.get("skipped", 0 if rest == 0 else None),
+              ("node",) + tuple(sorted(block.items())))
+
+
+def _unittest(ran, m, total):
+    d = {k: int(n) for k, n in _UT_ITEM.findall(m.group(2) or "")}
+    red = d.get("failures", 0) + d.get("errors", 0) + d.get("unexpected successes", 0)
+    skipped = d.get("skipped", 0)
+    if ran is None:
+        if red:   # a bare `OK` proves nothing, `FAILED (failures=2)` does
+            total.add(None, red, skipped, ("unittest", m.group(0)))
+        return
+    total.add(int(ran.group(1)) - red - skipped - d.get("expected failures", 0), red, skipped,
+              ("unittest", ran.group(0), m.group(0)))
+
+
+def _go(lines, total):
+    """Top-level `--- PASS/FAIL/SKIP` lines when all of them are visible, else package lines (skips are not printed then)."""
+    runs, tests, pkgs = set(), [], {}
+    for ln in lines:
+        m = _GO_RUN.fullmatch(ln)
+        if m:
+            runs.add(m.group(1))
+            continue
+        m = _GO_TEST.fullmatch(ln)
+        if m:
+            tests.append(m.groups())
+            continue
+        m = _GO_PKG.fullmatch(ln)
+        if m:
+            pkgs[ln] = bool(m.group(1))
+    if not tests and not pkgs:
+        return
+    good, red = (sum(1 for w, _ in tests if w == x) for x in ("PASS", "FAIL"))
+    if tests and runs and all(name in runs for _, name in tests):   # -v, not cut by a tail
+        total.weak = total.weak or not pkgs
+        total.add(good, red, len(tests) - good - red, found=len(pkgs))
+        if not all(pkgs.values()):
+            total.weak = True   # a package that did not build has no test line
+    elif red:
+        total.add(None, red, None)   # without -v go prints only the failed tests
+    elif pkgs:
+        good = sum(1 for ok in pkgs.values() if ok)
+        total.add(good, len(pkgs) - good, None, found=len(pkgs))
+    else:
+        total.weak = True
+        total.add(0, 0, None)
+
+
+def _read(text, cut, runs):
+    lines = _lines(text)
+    total, block, ran = _Sum(), {}, None
+    web = suites = open_ = mvn = built = bad = False
+    for raw in lines:
+        ln = raw.strip()
+        if not ln:
+            continue
+        m = _NODE.fullmatch(ln)
+        if m:
+            at = _NODE_ORDER.index(m.group(1))
+            if block and at <= max(_NODE_ORDER.index(k) for k in block):   # the next run's block
+                _node(block, total)
+                block = {}
+            block[m.group(1)] = int(m.group(2))
+            continue
+        if block:
+            _node(block, total)
+            block = {}
+        m = _UT_END.fullmatch(ln)
+        if m:
+            bad = bad or m.group(1) == "FAILED"
+            _unittest(ran, m, total)
+            ran = None
+            continue
+        ran = _UT_RAN.fullmatch(ln)   # only blank lines may stand between it and OK/FAILED
+        if ran:
+            continue
+        if _BAD.match(ln) or _EXIT.search(ln):
+            bad = True
+        if _SUITE_LINE.match(ln):
+            suites = True
+            if not _whole(_VT_SUITES.fullmatch(ln) or _JEST_SUITES.fullmatch(ln)):
+                total.weak = True
+            continue
+        if _VT_END.match(ln):
+            open_ = False
+            continue
+        if _MVN_OK.fullmatch(ln):
+            built = True
+            total.found += 1   # ⚠one per run: the totals are one per module
+            continue
+        m = _VITEST.fullmatch(ln)
+        if m and ("web", ln) not in total.seen:
+            open_ = True
+        m = m or _JEST.fullmatch(ln)
+        if m:
+            web = True
+            total.weak = total.weak or not _whole(m)
+            total.add(*_items(m.group(1)), key=("web", ln))
+            continue
+        m = _PYTEST.fullmatch(ln)
+        if m:
+            total.add(*_items(m.group(1)), key=("pytest", ln))
+            continue
+        # ⚠Two modules can have equal totals: these three are summed without a key.
+        m = _GRADLE.fullmatch(ln)
+        if m:
+            n, red, skipped = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
+            total.add(n - red - skipped, red, skipped)
+            continue
+        m = _MAVEN.fullmatch(ln)
+        if m:
+            mvn = True
+            n, f, e, skipped = (int(x) for x in m.groups())
+            total.add(n - f - e - skipped, f + e, skipped, found=0)
+            continue
+        m = _CARGO.fullmatch(ln)
+        if m:
+            total.add(*(int(x) for x in m.groups()))
+    if block:
+        _node(block, total)
+    _go(lines, total)
+    passed, failed, skipped = total.n
+    if failed:
+        return "fail", passed, failed, skipped
+    # ⚠A grep or tail can hide the line that shows the failure: a test file that did not load is only in the line above `Tests`,
+    # vitest's unhandled errors only between `Tests` and `Start at`, a Maven module that did not compile only in BUILD FAILURE.
+    if (web and not suites) or open_ or (mvn and not built):
+        total.weak = True
+    # ⚠Two runs in one call and one summary: the other run died without one (`pytest a | tail -5; pytest b | tail -5`).
+    if cut or bad or total.weak or not passed or runs is None or total.found < runs:
+        return UNKNOWN
+    return "pass", passed, failed, skipped
+
+
+def read(text, cut=False, runs=1):
+    """Counts of the test summaries in `text`. cut=True: the end of the output is missing, so only a failure counts.
+    runs: how many test runs printed into it, each owes a summary for a pass; None = not known, so never a pass."""
+    try:
+        return _read(text, cut, runs) if isinstance(text, str) else UNKNOWN
+    except Exception:  # noqa: BLE001 — a hook must never trap a session
+        return UNKNOWN

@@ -223,22 +223,37 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 ### ev_hook.py
 
 걸린 Bash 실행마다 `evidence.jsonl` 에 한 줄을 붙인다. `scripts/check.sh` 가 없는 프로젝트에서도 하네스 «결과» 가 찬다.
-한 줄: `mode`(`hook-<종류>` 또는 `gate-<종류>`), 저장소, 짧은 커밋, dirty, `rc`, 단계 하나(종류, rc, 초).
+`evf_shell.py` 가 명령줄에서 실행을 찾고(도구 구분은 `evf_cmd.py`), `evf_sum.py` 가 테스트 요약을 읽고, `evf_store.py` 가 줄을 쓴다. `ev_hook.py` 는 가벼운
+정규식에 걸릴 때만 이 셋을 불러온다.
 
-| 걸리는 명령(앞의 `cd X &&` 는 허용) | 종류 |
+| 걸리는 명령 | 종류 |
 |---|---|
-| `./gradlew`/`gradle` `test`·`build`·`check`, `mvn test`·`verify` | test · build · check |
-| `npm`/`pnpm`/`yarn` (`run`) `test`·`build`·`lint` | test · build · lint |
-| `pytest`, `python -m pytest`, `go test`, `cargo test`·`build` | test · build |
+| `gradle`/`./gradlew` 테스트 태스크·`check`·`build`, `mvn`/`./mvnw` `test`·`verify` | test · check · build |
+| `npm`/`pnpm`/`yarn`/`bun` (`run`) `test`·`build`·`check`·`lint`, `test:unit`·`build-lib` 도 | test · build · check · lint |
+| `vitest`, `jest`, `mocha`, `playwright test`(`npx` 로 불러도), `node --test` | test |
+| `pytest`, `python -m pytest`/`unittest`, `manage.py test`, `go test`, `cargo test`·`build` | test · build |
 | `<repo>/.claude/pipelines/*.json` 의 `gate` 문자열(공백 정규화) | `gate-*`, 종류 단어가 없으면 단계 `gate` |
 | `gh run watch`/`view` `<id> --exit-status`(`-R`/`--repo` 없이) | 종류 `ci` 줄: `rc`, 저장소, 짧은 커밋만 |
 
-- 건너뜀: `|`, `;`, 명령 뒤의 `&&`, 끝의 `&`, `--watch*`, `--continuous`, `-t`, 모든 `check.sh`(자기 줄을 직접 쓴다),
-  `run_in_background`, 중단된 실행.
-- `rc`: `PostToolUse` 면 0, `PostToolUseFailure` 면 맨 앞 «Exit code N» 의 숫자, 없으면 1.
-- ⚠메타데이터만: 명령·stdout/stderr·오류 문구는 저장하지 않는다. 초는 `PreToolUse` 가 쓴 `evstart/<tool_use_id>` 로
-  잰다(없으면 0, 1시간 지난 것은 지운다).
-- `CHOUETTE_EVIDENCE` 로 파일을 바꿀 수 있다(`check.sh` 와 같다). ★걸리지 않는 명령은 약 40ms.
+- 호출의 종료 코드가 그 실행의 것일 때(`npm test`, `cd x && npm test`, `a && npm test 2>&1`): 종류 `check` = `mode`(`hook-<종류>`
+  또는 `gate-<종류>`), 저장소, 짧은 커밋, dirty, `rc`, 단계 하나(종류, `rc`, 초, 읽었으면 개수).
+- 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약에서
+  읽음)·`none`, 단계 하나에 `n`·`failed`·`skip`·`secs`(`null` = 모름). ⚠게이트 증거가 아니다. `requireGates` 와 모든 결과 집계가
+  무시한다.
+- 읽는 요약: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo. 통과는 통과한 테스트가 1개 이상이고 실패가 0이며
+  실패 표시(출력에 찍힌 `exit 1` 포함)가 없고 출력이 잘리지 않았을 때만이다. 한 호출에 실행이 여럿이면 요약도 그 수만큼 있어야 하고,
+  반복문은 통과로 읽지 않으며, `timeout` 으로 돌린 실행도 종료 코드가 자기 것일 때만 통과다. 실패가 1개라도 있으면 실패, 나머지는 `unknown` 이다. Gradle 은 성공하면 개수를
+  찍지 않으므로 잘라 돌린 Gradle 실행은 `unknown` 으로 남는다.
+- 호출마다 한 줄(test, check, build, lint 순). 명령줄을 셸처럼 읽는다. echo·커밋 메시지·heredoc·`$(…)`·`bash -c`·`ssh`·`docker` 안의
+  글자는 실행으로 보지 않는다. 표의 마지막 두 줄(파이프라인 `gate`, `gh run`)은 `|`, `;`, 명령 뒤의 `&&`, 끝의 `&` 가 있으면
+  건너뛴다. `gate` 와 똑같은 테스트 명령은 항상 `rc` 를 남긴다.
+- 줄을 쓰지 않음: 호출이 끝난 뒤 없는 폴더, `run_in_background`, `&`, 백그라운드로 옮겨진 실행, 중단·시간 초과, `--watch`(`--watch=false` 는 보통 실행), `--help`, `--list`, `--dry-run`,
+  Gradle `-x test`, Maven `-DskipTests`, `tsc`·`eslint` 단독, 모든 `check.sh`(자기 줄을 직접 쓴다).
+- ⚠메타데이터만: 숫자와 정해진 단어만 남기고 명령·출력·오류 문구·테스트 이름은 저장하지 않는다. 알아본 테스트 실행의 출력만 읽는다. 초는 그
+  실행이 유일한 명령일 때 `PreToolUse` 가 쓴 `evstart/<tool_use_id>` 로 잰다(1시간 지난 것은 지운다).
+- 파일은 저장소별로 자른다. 한 저장소가 400줄 또는 320KB 를 넘으면 그 저장소만 최근 200줄, 160KB 이내로 줄이고 다른 저장소의 줄은
+  건드리지 않는다. 저장소는 최대 40개이고 임시 폴더는 모두 한 묶음이다. 워크트리는 원래 저장소에 넣어 센다.
+- `CHOUETTE_EVIDENCE` 로 파일을 바꿀 수 있다(`check.sh` 와 같다). ★걸리지 않는 명령은 약 31ms, 기록하는 명령은 40~57ms.
 
 ### perm_mark.py
 

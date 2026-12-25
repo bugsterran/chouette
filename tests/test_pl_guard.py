@@ -102,6 +102,23 @@ class Guard(unittest.TestCase):
         self.ev({"ts": 950, "mode": "full", "rc": 0}, {"ts": 955, "mode": "full", "rc": 1})
         self.assertIn("rc=1", self.check(self.bash()))
 
+    def test_run_rows_never_allow_commit(self):
+        """A pass read from a summary (kind `run`, no rc) is no gate evidence, whatever else the row says."""
+        self.runs(self.DONE)
+        for extra in ({}, {"rc": 0}):
+            self.ev(dict({"kind": "run", "ts": 950, "mode": "full", "res": "pass", "src": "sum", "steps": [{"name": "test", "n": 9, "failed": 0}]}, **extra))
+            self.assertIn("no full evidence", self.check(self.bash()))
+        self.ev({"ts": 950, "mode": "full", "rc": 0}, {"kind": "run", "ts": 955, "mode": "full", "res": "fail", "src": "sum"})
+        self.assertIsNone(self.check(self.bash()))
+
+    def test_evidence_is_read_whole(self):
+        """Other repos may fill the file up to its cap: this repo's row at its start still counts."""
+        st = _mod("evf_store_guard_t", "hooks/evf_store.py")
+        self.assertGreaterEqual(G.EV_READ_MAX, (st.EV_REPOS_MAX + 1) * st.EV_CAP_BYTES)
+        self.runs(self.DONE)
+        self.ev({"ts": 950, "mode": "full", "rc": 0}, *[{"ts": 951, "repo": "/other", "pad": "x" * 3000}] * 300)
+        self.assertIsNone(self.check(self.bash()))
+
     def test_commit_denied_evidence_before_pass_or_other_mode_or_repo(self):
         self.runs(self.DONE)
         self.ev({"ts": 930, "mode": "full", "rc": 0}, {"ts": 950, "mode": "fast", "rc": 0},

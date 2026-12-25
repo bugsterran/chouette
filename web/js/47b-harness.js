@@ -334,6 +334,7 @@ function hnStep(s){
   return '<span class="hnstp' + (s.rc === 0 ? '' : ' hnng') + '">' + esc(s.name == null ? '?' : s.name) + ' rc=' + esc(n(s.rc) == null ? '?' : s.rc)
     // Steps whose output carries no count are recorded as n=0; «failed 0/0» would read as a count, so show it only when something was counted or failed.
     + (Number(tot) > 0 || Number(f) > 0 ? ' · ' + esc(T('failed ')) + esc(f == null ? 0 : f) + '/' + esc(tot == null ? '?' : tot) : '')
+    + (Number(s.skip) > 0 ? ' · ' + esc(TV({msg: '{n} skipped', vars: {n: s.skip}})) : '')
     + (s.secs != null && isFinite(sec) ? ' · ' + esc(sec >= 10 ? Math.round(sec) : Math.round(sec * 10) / 10) + 's' : '') + '</span>';
 }
 function hnShot(x){
@@ -341,14 +342,33 @@ function hnShot(x){
   return '<span class="hnstp' + (x.ok ? '' : ' hnng') + '">' + esc(x.w == null ? '?' : x.w) + ' ' + esc(x.lang || '') + ' ' + hnPF(!!x.ok)
     + (x.diff != null ? ' (diff ' + esc(x.diff) + ')' : '') + '</span>';
 }
+// Time · mode · commit, shared by both row kinds of «Gate runs».
+function hnRunHead(r){
+  const h = String(r.head == null ? '' : r.head);
+  return '<i class=hntm>' + esc(hnWhen(r.ts)) + '</i> <em class=hnsc>' + esc(r.mode || '') + '</em> '
+    + '<code class=hnrc title="' + esc((r.repo ? r.repo + ' @ ' : '') + h) + '">' + esc(h.slice(0, 8) || '—') + '</code>';
+}
+// `run` row (hooks/ev_hook.py): the exit code was lost, so `res` comes from the test summary. ⚠Anything but pass/fail is unknown: no PASS, FAIL or red.
+const HN_RUN_OK = { pass: true, fail: false };
+function hnRunRow(r){
+  const known = Object.prototype.hasOwnProperty.call(HN_RUN_OK, r.res), ok = known && HN_RUN_OK[r.res];
+  if(!known) return '<div class=hnrun><span class=hnrh>' + hnRunHead(r) + ' <i class=hntm>' + esc(T('ran, result unknown')) + '</i></span></div>';
+  const s = (Array.isArray(r.steps) && r.steps[0]) || {}, c = v => typeof v === 'number' && isFinite(v) ? v : null;
+  const n = c(s.n), f = c(s.failed), k = c(s.skip), p = [];
+  if(n != null && f != null) p.push(TV({msg: '{n} passed', vars: {n: Math.max(0, n - f)}}));   // n = passed + failed
+  if(f != null) p.push(TV({msg: '{n} failed', vars: {n: f}}));
+  if(k != null) p.push(TV({msg: '{n} skipped', vars: {n: k}}));
+  return '<div class="hnrun' + (ok ? '' : ' hnng') + '"><span class=hnrh>' + hnRunHead(r) + ' ' + hnPF(ok) + ' <em class=hnsc title="'
+    + esc(T('The exit code of this run was lost (piped or combined command), so the result was read from the test summary. It never counts as a gate pass.')) + '">' + esc(T('read from summary')) + '</em></span>'
+    + '<span class=hnsteps>' + (p.length ? '<span class="hnstp' + (f > 0 ? ' hnng' : '') + '">' + esc(p.join(' · ')) + '</span>' : '') + '</span></div>';
+}
 function hnRes(list, bare){
   const head = bare ? '' : '<div class=brh2><b>' + esc(T('Results')) + '</b></div>';   // bare: the «Gate runs» fold already titles it
-  if(!Array.isArray(list) || !list.length) return '<div class=hnres>' + head + '<div class=hidnote>' + esc(T('No records yet — running scripts/check.sh adds them')) + '</div></div>';
+  if(!Array.isArray(list) || !list.length) return '<div class=hnres>' + head + '<div class=hidnote>' + esc(T('No records yet — running scripts/check.sh adds them, and so do this project\'s test and build runs')) + '</div></div>';
   const rows = list.map(r => {
     r = r || {};
-    const h = String(r.head == null ? '' : r.head);
-    return '<div class="hnrun' + (r.rc === 0 ? '' : ' hnng') + '"><span class=hnrh><i class=hntm>' + esc(hnWhen(r.ts)) + '</i> <em class=hnsc>' + esc(r.mode || '') + '</em> '
-      + '<code class=hnrc title="' + esc((r.repo ? r.repo + ' @ ' : '') + h) + '">' + esc(h.slice(0, 8) || '—') + '</code>'
+    if(r.kind === 'run') return hnRunRow(r);
+    return '<div class="hnrun' + (r.rc === 0 ? '' : ' hnng') + '"><span class=hnrh>' + hnRunHead(r)
       + hnDirty(r.dirty) + ' ' + hnPF(r.rc === 0) + '</span>'
       + '<span class=hnsteps>' + (Array.isArray(r.steps) ? r.steps.map(hnStep).join('') : '') + (Array.isArray(r.screen) ? r.screen.map(hnShot).join('') : '') + '</span></div>';
   });
@@ -513,7 +533,8 @@ function hnReport(d){
     old = cp && cp !== 'person' ? R.cp(cp).caught - R.cp(cp).listed : 0;   // person writes its own note
   }
   if(old > 0) cards += '<div class=hidnote>' + esc(TV({msg: hnPl(old, '{n} older catch, not listed', '{n} older catches, not listed'), vars: {n: old}})) + '</div>';
-  if(!any && !tl) cards = '<div class=hidnote>' + esc(T('No gate records yet — running scripts/check.sh adds them')) + '</div>';
+  if(!any && !tl) cards = '<div class=hidnote>' + esc(Array.isArray(d.evidence) && d.evidence.some(r => r && r.kind === 'run')
+    ? T('No gate result with an exit code yet — the recorded runs are under «Gate runs» below') : T('No gate records yet — running scripts/check.sh adds them, and so do this project\'s test and build runs')) + '</div>';
   else if(!cards) cards = '<div class=hidnote>' + esc(T(tl ? 'No card in this state' : 'Nothing recorded at this checkpoint')) + '</div>';
   if(go && go.note) cards = '<div class="hidnote hngonote">' + esc(T(go.note)) + '</div>' + cards;
   if(go && !HN.go.done) (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : setTimeout)(hnGoScroll);   // after plPaint has put the HTML in place

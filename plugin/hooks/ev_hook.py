@@ -1,13 +1,17 @@
 #!/usr/bin/python3
 """Claude Code Bash hook: records test/build/check/lint runs as harness evidence (one `evidence.jsonl` row each).
-`gh run watch|view <id> --exit-status` writes a kind "ci" row (rc · repo · head only).
 
+Kinds: "check" = the call's exit code is the run's own (`rc`, plus counts when its summary is readable) · "run" = it is not
+(`npm test | tail -5`): ⚠no `rc` key, `res` pass|fail|unknown and counts from the summary · "ci" = `gh run watch|view <id>
+--exit-status` (rc · repo · head only).
 Events: PreToolUse (start time) · PostToolUse (rc 0) · PostToolUseFailure (rc from «Exit code N»), matcher "Bash".
-Matched commands only (anchored allow-list, or a pipeline `gate` string of the repo); everything else exits at once.
-⚠Metadata only: the row never holds the command text, stdout/stderr or the error text — rc comes from a regex match.
+evf_shell finds the run in the command line, evf_sum reads the counts, evf_store writes; they load only when HINT hits
+or a row is written. A pipeline `gate` string of the repo counts too; everything else exits at once.
+⚠Metadata only: the row holds numbers and fixed words, never the command, output, error text or test names.
 ⚠check.sh is skipped: it writes its own row. Interrupted or background runs and failures without an exit code (timeout) write nothing.
 Fail-open: prints nothing, always exits 0. Stdlib only, Python 3.9.
 """
+import importlib
 import json
 import os
 import re
@@ -16,41 +20,26 @@ import subprocess
 import sys
 import time
 
-try:
-    import fcntl
-except ImportError:   # Windows: msvcrt sidecar lock instead (_win_append); same code as scripts/evidence_rec.py
-    fcntl = None
-try:
-    import msvcrt
-except ImportError:
-    msvcrt = None
-WIN_LOCK_TRIES, WIN_LOCK_STEP = 10, 0.1   # msvcrt lock wait: 1 s at most, then no row (ev_hook timeout is 3 s)
-
 # Same derivation as chouette/config.py DATA_DIR; EV_FILE honours CHOUETTE_EVIDENCE like scripts/check.sh.
 DATA_DIR = os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp")
 EV_FILE = os.environ.get("CHOUETTE_EVIDENCE") or os.path.join(DATA_DIR, "evidence.jsonl")
 START_DIR = os.path.join(DATA_DIR, "evstart")
-EV_CAP = 400    # same as scripts/evidence_rec.py
-EV_KEEP = 200
 START_TTL = 3600
 GIT_TIMEOUT = 0.4   # one git call
 GIT_BUDGET = 1.2    # all git calls of one row (the hook itself is cut at 3 s)
 READ_MAX = 1 << 20
+OUT_TAIL = 64 * 1024   # end of a saved large output
+OUT_FULL = 29900       # stdout bytes: Claude Code keeps the first 30,000 (★805 cut outputs: 29,952 or more)
+ERR_FULL = 9900        # chars of a failure's `error`: about 10,000 at most, a longer text loses its middle
 NOW = time.time   # patched in tests
 
 _CD = re.compile(r"""^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s"'&|;]+))\s*&&\s*""")
 _ARGS = r"(?:\s+[^|;]*)?$"
-# (regex on the command after an optional `cd X &&`, kind or {sub-command: kind}); anchored at the start.
-ALLOW = (
-    (re.compile(r"^(?:\./gradlew|gradlew|gradle)\s+(test|build|check)\b" + _ARGS), None),
-    (re.compile(r"^mvnw?\s+(test|verify)\b" + _ARGS), {"verify": "check"}),
-    (re.compile(r"^(?:npm|pnpm|yarn)\s+(?:run\s+)?(test|build|lint)\b" + _ARGS), None),
-    (re.compile(r"^(?:pytest|python3?\s+-m\s+pytest|/usr/bin/python3\s+-m\s+pytest)()\b" + _ARGS), "test"),
-    (re.compile(r"^go\s+(test)\b" + _ARGS), None),
-    (re.compile(r"^cargo\s+(test|build)\b" + _ARGS), None),
-)
+# ⚠Copy of evf_shell.HINT (pinned by test_ev_hook.py): loading that module for every Bash call would cost more than the check.
+HINT = re.compile(r"(?s)\A(?=.*?(?:gradle|mvn|npm|npx|yarn|bun|node|go\b|cargo|test|jest|mocha))"
+                  r"(?=.*?(?:[Tt]est|build|check|lint|verify|jest|mocha))")
 _KIND_WORD = re.compile(r"\b(test|build|check|lint)\b")
-_SKIP_ARG = re.compile(r"(?:^|\s)(?:--watch\S*|--continuous|-t)(?=\s|$)")
+_SKIP_ARG = re.compile(r"(?:^|\s)(?:--watch(?!(?:All)?=false(?:\s|$))\S*|--continuous|-t)(?=\s|$)")
 _EXIT = re.compile(r"^Exit code (\d+)")
 _TUID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 _PLNAME = re.compile(r"^[a-z0-9-]{1,40}\.json$")
@@ -96,22 +85,6 @@ def skipped(rest):
     return bool(_SKIP_ARG.search(rest)) or "check.sh" in rest
 
 
-_ENV = re.compile(r"^(?:[A-Za-z_][A-Za-z0-9_]*=(?:\"[^\"]*\"|'[^']*'|[^\s\"'|;&]*)\s+)+")
-
-
-def allow_kind(rest):
-    """Kind for an allow-listed command, else None. Leading `VAR=value` assignments (`CI=1 npm test`) are stripped."""
-    rest = _ENV.sub("", rest, count=1)
-    for rx, kind in ALLOW:
-        m = rx.match(rest)
-        if m:
-            if isinstance(kind, str):
-                return kind
-            sub = m.group(1)
-            return (kind or {}).get(sub, sub)
-    return None
-
-
 def _git_root(d):
     cur = os.path.abspath(d)
     while True:
@@ -153,25 +126,42 @@ def gates(repo):
     return out
 
 
+def _mod(name):
+    """A sibling module of hooks/, loaded on first use."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.append(here)
+    return importlib.import_module(name)
+
+
 def classify(cmd, cwd):
-    """(mode, step name, repo) for a command worth a row, else None."""
+    """(mode, step name, repo, run) for a command worth a row, else None. run = evf_shell.find() result; None = the rc is its own."""
     target, rest = split_cd(cmd)
-    if not rest or skipped(rest):
+    if not rest or "check.sh" in rest:
         return None
-    if _CI.match(rest):
+    plain = not skipped(rest)
+    if plain and _CI.match(rest):
         if not _CI_EXIT.search(rest) or _CI_REPO.search(rest) or not _CI_ID.search(_CI_IVL.sub(" ", rest)):
             return None
-        return "ci", None, repo_of(cwd, target)
-    kind = allow_kind(rest)
-    if kind:
-        return "hook-" + kind, kind, repo_of(cwd, target)
+        return "ci", None, repo_of(cwd, target), None
+    if HINT.search(cmd):
+        run = _mod("evf_shell").find(cmd, cwd)
+        if run:
+            repo = repo_of(cwd, target)
+            if plain and repo and _norm(rest) in gates(repo):
+                run = dict(run, own_ok=True, own_fail=True)   # a pipeline gate is one command: its exit code is its result (`timeout 600 npm test`)
+            else:
+                repo = repo_of(run["dir"], None)
+            return "hook-" + run["kind"], run["kind"], repo, run
+    if not plain:
+        return None
     repo = repo_of(cwd, target)
     if not repo or _norm(rest) not in gates(repo):
         return None
     m = _KIND_WORD.search(rest)
     if m:
-        return "gate-" + m.group(1), m.group(1), repo
-    return "gate-check", "gate", repo
+        return "gate-" + m.group(1), m.group(1), repo, None
+    return "gate-check", "gate", repo, None
 
 
 def head_of(repo):
@@ -344,78 +334,71 @@ def _take_secs(tuid, now):
     return round(max(0.0, min(now - t0, 1e6)), 2)
 
 
-def append(path, line):
-    """Append under flock; past EV_CAP lines, rewrite the last EV_KEEP via tmp + rename."""
-    if fcntl is None:
-        return _win_append(path, line) if msvcrt is not None else False
-    d = os.path.dirname(path)
-    if d:
-        os.makedirs(d, exist_ok=True)
-    for _ in range(5):
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            # ⚠ a rotation by another writer replaced the inode while we waited: retry on the new file
-            try:
-                same = os.fstat(fd).st_ino == os.stat(path).st_ino
-            except OSError:
-                same = False
-            if not same:
-                continue
-            os.write(fd, line.encode('utf-8'))
-            with open(path, encoding='utf-8', errors='replace') as f:
-                lines = f.read().splitlines(True)
-            if len(lines) > EV_CAP:
-                tmp = path + '.tmp'
-                with open(tmp, 'w', encoding='utf-8') as f:
-                    f.writelines(lines[-EV_KEEP:])
-                os.replace(tmp, path)
-            return True
-        finally:
-            os.close(fd)
-    return False
-
-
-def _win_append(path, line):
-    """Windows append: msvcrt byte-0 lock on a `<path>.lock` sidecar (bounded wait), binary write, same rotation.
-    ⚠Not a lock on the evidence file itself: msvcrt locks are mandatory, so readers of byte 0 would fail, and
-    os.replace cannot rename onto a file a handle of ours still holds. A lock miss writes nothing (never unlocked)."""
-    d = os.path.dirname(path)
-    if d:
-        os.makedirs(d, exist_ok=True)
-    lk = os.open(path + '.lock', os.O_RDWR | os.O_CREAT, 0o600)
+def _saved(resp, tp):
+    """Last OUT_TAIL bytes of the full output Claude Code saved for a large run, or None (no file, or none we may read).
+    ⚠The path comes from the event: only a regular file whose real path is under the transcript's folder is opened."""
+    p = resp.get("persistedOutputPath")
+    if not (isinstance(p, str) and isinstance(tp, str) and os.path.isabs(p) and os.path.isabs(tp)):
+        return None
     try:
-        for i in range(WIN_LOCK_TRIES):
-            try:
-                msvcrt.locking(lk, msvcrt.LK_NBLCK, 1)
-                break
-            except OSError:
-                if i == WIN_LOCK_TRIES - 1:
-                    return False
-                time.sleep(WIN_LOCK_STEP)
-        try:
-            # ⚠O_BINARY: CRT text mode would turn \n into \r\n
-            fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, 'O_BINARY', 0), 0o600)
-            try:
-                os.write(fd, line.encode('utf-8'))
-            finally:
-                os.close(fd)
-            with open(path, 'rb') as f:
-                lines = f.read().splitlines(True)
-            if len(lines) > EV_CAP:
-                tmp = path + '.tmp'
-                with open(tmp, 'wb') as f:
-                    f.writelines(lines[-EV_KEEP:])
-                try:
-                    os.replace(tmp, path)
-                except OSError:
-                    pass   # a reader holds the file open: the row is in, rotation waits for the next write
-            return True
-        finally:
-            os.lseek(lk, 0, os.SEEK_SET)
-            msvcrt.locking(lk, msvcrt.LK_UNLCK, 1)
-    finally:
-        os.close(lk)
+        base, p = os.path.realpath(os.path.dirname(tp)), os.path.realpath(p)
+        if not p.startswith(base.rstrip(os.sep) + os.sep) or not stat.S_ISREG(os.stat(p).st_mode):
+            return None
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        with open(os.open(p, flags), "rb") as f:
+            st, size = os.fstat(f.fileno()), resp.get("persistedOutputSize")
+            if not stat.S_ISREG(st.st_mode) or isinstance(size, int) and st.st_size < size:
+                return None
+            f.seek(max(0, st.st_size - OUT_TAIL))
+            b = f.read(OUT_TAIL)
+    except (OSError, ValueError):
+        return None
+    if st.st_size > OUT_TAIL:
+        b = b.partition(b"\n")[2]   # ⚠a fragment: `12 passed` could read as `2 passed`
+    return b.decode("utf-8", "replace")
+
+
+def output_of(ev):
+    """(text of the finished call, True when its end or middle is missing). ⚠For evf_sum.read only; never stored."""
+    if ev.get("hook_event_name") != "PostToolUse":
+        err = ev.get("error")
+        err = _EXIT.sub("", err) if isinstance(err, str) else ""
+        a, hole, b = err.partition(" characters truncated]")
+        if hole:   # `<text>\n\n... [N characters truncated] ...\n\n<text>`: the lines on both sides are fragments
+            a, b = a.rpartition("\n")[0].rstrip("\n").rpartition("\n")[0], b.partition("\n")[2].lstrip("\n").partition("\n")[2]
+        return a + "\n" + b, bool(hole) or len(err) >= ERR_FULL
+    resp = ev.get("tool_response")
+    if not isinstance(resp, dict):
+        return "", True
+    out, err = (x if isinstance(x, str) else "" for x in (resp.get("stdout"), resp.get("stderr")))
+    cut = bool(resp.get("persistedOutputPath") or resp.get("persistedOutputSize")) or len(out.encode("utf-8", "replace")) >= OUT_FULL
+    if cut:
+        full = _saved(resp, ev.get("transcript_path"))
+        out, cut = (out.rpartition("\n")[0], True) if full is None else (full, False)
+    return out + "\n" + err, cut
+
+
+def _step(ev, name, secs, run, rc=None):
+    """(res, step) of a run: a `check` step when rc is its own, else a `run` step with null for what is not known.
+    ⚠Only the output of a test run that evf_shell found is read (AGENTS.md rule 1), not of a gate that is named «test»."""
+    res, passed, failed, skipped_ = "unknown", None, None, None
+    if run and name == "test":
+        text, cut = output_of(ev)
+        res, passed, failed, skipped_ = _mod("evf_sum").read(text, cut, run["runs"])
+    n = None if passed is None or failed is None else passed + failed
+    if rc is None:
+        return res, {"name": name, "n": n, "failed": failed, "skip": skipped_, "secs": secs or None}
+    if rc == 0 and failed:
+        n = failed = skipped_ = None   # another command's summary, or a runner told to ignore failures: the exit code decides
+    step = {"name": name, "rc": rc, "n": n or 0, "failed": failed or 0, "secs": secs}
+    if skipped_ is not None:
+        step["skip"] = skipped_
+    return res, step
+
+
+def _write(row):
+    store = _mod("evf_store")
+    return row if store.append(EV_FILE, store.dump(row)) else None
 
 
 def handle(ev):
@@ -432,11 +415,13 @@ def handle(ev):
     hit = classify(cmd, ev.get("cwd"))
     if not hit:
         return None
+    mode, step, repo, run = hit
+    timed = run["alone"] if run else mode != "ci"   # the CI watch time is queue + run time on GitHub, not local work
     now = NOW()
     tuid = ev.get("tool_use_id")
     if name == "PreToolUse":
-        if hit[0] == "ci":
-            return None   # no duration for CI: the watch time is queue + run time on GitHub, not local work
+        if not timed:
+            return None
         p = _start_path(tuid)
         if p:
             os.makedirs(START_DIR, exist_ok=True)
@@ -444,9 +429,9 @@ def handle(ev):
                 f.write("%.3f" % now)
         _sweep(now)
         return None
-    secs = 0 if hit[0] == "ci" else _take_secs(tuid, now)
-    if name == "PostToolUse":
-        resp = ev.get("tool_response")
+    secs = _take_secs(tuid, now) if timed else 0
+    ok, resp = name == "PostToolUse", ev.get("tool_response")
+    if ok:
         if isinstance(resp, dict) and resp.get("interrupted") is True:
             return None
         # Claude Code moves a long foreground command to the background (subagents: after 3 min) without
@@ -463,19 +448,28 @@ def handle(ev):
         if not m:
             return None   # ⚠timeout etc.: an unknown result is not a red
         rc = min(int(m.group(1)), 255)
-    mode, step, repo = hit
-    if not repo or (fcntl is None and msvcrt is None):
+    # ⚠A folder that is not there is a piece of the command text (`npm --prefix '<words>' test`). Asked after the call: it may have made it.
+    if not repo or not os.path.isdir(repo):
         return None
+    row = {"v": 1, "kind": "check", "ts": int(now), "mode": mode, "repo": repo, "head": head_of(repo)}
     if mode == "ci":
-        row = {"v": 1, "kind": "ci", "ts": int(now), "repo": repo, "head": head_of(repo), "rc": rc}
-        append(EV_FILE, json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
-        return row
+        del row["mode"]
+        return _write(dict(row, kind="ci", rc=rc))
+    # ⚠`npm test && grep x y` with a red npm test ends as a success «No matches found»: that exit code was not 0.
+    odd = ok and isinstance(resp, dict) and bool(resp.get("returnCodeInterpretation"))
+    if odd and not run:
+        return None
+    if run and (odd or not run["own_ok" if ok else "own_fail"]):
+        res, st = _step(ev, step, secs, run)
+        if res == "pass" and (run["limited"] or not ok and run["alone"]):
+            res, st = "unknown", dict(st, n=None, failed=None, skip=None)   # `timeout 60 go test ./... | tail` cut off after a green package
+        # ⚠A run that may not have started (`a && npm test | tail` with a red `a`) leaves a row only when its summary is there.
+        if res == "unknown" and not (run["started"] or run["started"] is None and ok):
+            return None
+        return _write(dict(row, kind="run", dirty=None, res=res, src="none" if res == "unknown" else "sum", steps=[st]))
     out = git_status(repo)
-    row = {"v": 1, "kind": "check", "ts": int(now), "mode": mode, "repo": repo, "head": head_of(repo),
-           "dirty": None if out is None else bool(out.strip()), "rc": rc,   # None = git gave no answer, not «clean»
-           "steps": [{"name": step, "rc": rc, "n": 0, "failed": 0, "secs": secs}]}
-    append(EV_FILE, json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
-    return row
+    dirty = None if out is None else bool(out.strip())   # None = git gave no answer, not «clean»
+    return _write(dict(row, dirty=dirty, rc=rc, steps=[_step(ev, step, secs, run, rc)[1]]))
 
 
 def main():

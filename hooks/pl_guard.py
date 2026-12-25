@@ -30,7 +30,7 @@ GATE_MODES = (
 )
 LOOP_MAX = 10
 EV_FILE = None             # None = $CHOUETTE_EVIDENCE or <flow DATA_DIR>/evidence.jsonl (same rule as scripts/check.sh)
-EV_READ_MAX = 512 * 1024   # tail only, like chouette/harness_evidence.py
+EV_READ_MAX = 13 * 1024 * 1024   # as chouette/harness_evidence.py: above the largest file hooks/evf_store.py leaves
 
 
 def gate_mode(gate):

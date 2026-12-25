@@ -1,0 +1,244 @@
+"""hooks/evf_sum.py: test summary text -> (res, passed, failed, skipped). Texts are the runners' own output, shortened."""
+import importlib.util
+import os
+import re
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_spec = importlib.util.spec_from_file_location("evf_sum_t", os.path.join(ROOT, "hooks", "evf_sum.py"))
+evf_sum = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(evf_sum)
+read = evf_sum.read
+UNKNOWN = ("unknown", None, None, None)
+
+VITEST = " Test Files  1 passed (1)\n      Tests  2 passed | 1 skipped | 1 todo (4)\n   Start at  08:52:58\n   Duration  148ms (tests 11%)\n\n"
+VITEST_RED = (" Test Files  1 failed | 1 passed (2)\n      Tests  1 failed | 2 passed | 1 skipped | 1 todo (5)\n"
+              "   Start at  08:52:59\n   Duration  149ms\n\n")
+VITEST_ANSI = ("\x1b[2m Test Files \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m\x1b[2m | \x1b[22m\x1b[1m\x1b[32m1 passed\x1b[39m\x1b[22m\x1b[90m (2)\x1b[39m\n"
+               "\x1b[2m      Tests \x1b[22m \x1b[1m\x1b[31m1 failed\x1b[39m\x1b[22m\x1b[2m | \x1b[22m\x1b[1m\x1b[32m2 passed\x1b[39m\x1b[22m\x1b[2m | "
+               "\x1b[22m\x1b[33m1 skipped\x1b[39m\x1b[90m (4)\x1b[39m\n\x1b[2m   Start at \x1b[22m 08:53:00\n")
+JEST = "Test Suites: 3 passed, 3 total\nTests:       1 skipped, 1 todo, 12 passed, 14 total\nSnapshots:   0 total\nTime:        0.9 s\nRan all test suites.\n"
+JEST_RED = "Test Suites: 1 failed, 1 passed, 2 total\nTests:       2 failed, 5 passed, 7 total\nSnapshots:   0 total\nTime:        1.2 s\n"
+NODE = "\u2139 tests 4\n\u2139 suites 1\n\u2139 pass 2\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 1\n\u2139 todo 1\n\u2139 duration_ms 71.3\n"
+NODE_RED = NODE.replace("tests 4", "tests 5").replace("fail 0", "fail 1") + "\n\u2716 failing tests:\n"
+TAP = "ok 1 - ok\nnot ok 2 - bad\n1..2\n" + NODE_RED.replace("\u2139", "#")
+PYTEST = "test_a.py ..sx    [100%]\n\n=================== 2 passed, 1 skipped, 1 xfailed in 0.02s ====================\n"
+PYTEST_ANSI = ("\x1b[31m========== \x1b[31m\x1b[1m1 failed\x1b[0m, \x1b[32m2 passed\x1b[0m, \x1b[33m1 skipped\x1b[0m, \x1b[31m\x1b[1m1 error\x1b[0m"
+               "\x1b[31m in 0.03s\x1b[0m\x1b[31m ==========\x1b[0m\n")
+UNITTEST = "...\n----------------------------------------------------------------------\nRan 5 tests in 0.010s\n\nOK (skipped=1, expected failures=1)\n"
+UNITTEST_RED = "Ran 7 tests in 0.001s\n\nFAILED (failures=1, errors=1, skipped=1)\n"
+GRADLE_RED = "> Task :g1:test FAILED\n\nETest > f() FAILED\n\n6 tests completed, 1 failed, 2 skipped\n\nBUILD FAILED in 3s\n"
+MAVEN = ("[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.068 s -- in x.BTest\n"
+         "[WARNING] Tests run: 3, Failures: 0, Errors: 0, Skipped: 1\n"
+         "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.057 s - in x.CTest\n"
+         "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n")
+MAVEN_ANSI = ("[\x1b[1;31mERROR\x1b[m] \x1b[1;31mTests \x1b[0;1mrun: \x1b[0;1m2\x1b[m, \x1b[1;31mFailures: \x1b[0;1;31m1\x1b[m, \x1b[1;31mErrors: "
+              "\x1b[0;1;31m1\x1b[m, Skipped: 0, Time elapsed: 0.062 s\x1b[1;31m <<< FAILURE!\x1b[m -- in x.\x1b[1mDTest\x1b[m\n"
+              "[\x1b[1;31mERROR\x1b[m] \x1b[1;31mTests run: 2, Failures: 1, Errors: 1, Skipped: 0\x1b[m\n[\x1b[1;34mINFO\x1b[m] \x1b[1;31mBUILD FAILURE\x1b[m\n")
+GO_V = ("=== RUN   TestA\n=== RUN   TestA/sub\n--- PASS: TestA (0.00s)\n    --- PASS: TestA/sub (0.00s)\n=== RUN   TestB\n    b_test.go:5: later\n"
+        "--- SKIP: TestB (0.00s)\n=== RUN   TestC\n--- FAIL: TestC (0.01s)\nFAIL\nFAIL\texample.com/m/a\t0.012s\nFAIL\n")
+CARGO = ("test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests m\n\n"
+         "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n")
+CARGO_RED = "test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\nerror: test failed, to rerun pass `--lib`\n"
+
+
+class TestSummary(unittest.TestCase):
+    def check(self, cases):
+        for name, text, want in cases:
+            with self.subTest(name):
+                self.assertEqual(read(text), want)
+
+    def test_formats(self):
+        self.check([
+            ("vitest", VITEST, ("pass", 2, 0, 1)), ("vitest red", VITEST_RED, ("fail", 2, 1, 1)), ("vitest ansi", VITEST_ANSI, ("fail", 2, 1, 1)),
+            ("jest", JEST, ("pass", 12, 0, 1)), ("jest red", JEST_RED, ("fail", 5, 2, 0)),
+            ("node", NODE, ("pass", 2, 0, 1)), ("node red", NODE_RED, ("fail", 2, 1, 1)), ("tap", TAP, ("fail", 2, 1, 1)),
+            ("tap green", NODE.replace("\u2139", "#"), ("pass", 2, 0, 1)),
+            ("pytest", PYTEST, ("pass", 2, 0, 1)), ("pytest -q", "2 passed, 2 deselected in 0.00s\n", ("pass", 2, 0, 0)),
+            ("pytest long", "=== 1 passed, 3 warnings in 75.32s (0:01:15) ===", ("pass", 1, 0, 0)),
+            ("pytest ansi", PYTEST_ANSI, ("fail", 2, 2, 1)),
+            ("unittest", UNITTEST, ("pass", 3, 0, 1)), ("unittest red", UNITTEST_RED, ("fail", 4, 2, 1)),
+            ("gradle", GRADLE_RED, ("fail", 3, 1, 2)), ("gradle none skipped", "2 tests completed, 2 failed\n", ("fail", 0, 2, 0)),
+            ("maven", MAVEN, ("pass", 4, 0, 1)), ("maven ansi", MAVEN_ANSI, ("fail", 0, 2, 0)),
+            ("go -v", GO_V, ("fail", 1, 1, 1)),
+            ("go packages", "ok  \tm/a\t0.1s\nok  \tm/b\t(cached)\tcoverage: 50.0% of statements\n?   \tm/c\t[no test files]\n", ("pass", 2, 0, None)),
+            ("go build failed", "ok  \tm/a\t0.1s\nFAIL\tm/b [build failed]\nFAIL\n", ("fail", 1, 1, None)),
+            ("cargo", CARGO, ("pass", 4, 0, 1)), ("cargo red", CARGO_RED, ("fail", 3, 2, 0)),
+        ])
+
+    def test_line_ends(self):
+        self.assertEqual(read(PYTEST.replace("\n", "\r\n")), ("pass", 2, 0, 1))
+        self.assertEqual(read("collecting...\r2 passed in 0.01s\n"), ("pass", 2, 0, 0))
+
+    def test_tail_of_five(self):
+        for text, want in ((VITEST, ("pass", 2, 0, 1)), (VITEST_RED, ("fail", 2, 1, 1)), (JEST, ("pass", 12, 0, 1)), (UNITTEST, ("pass", 3, 0, 1))):
+            self.assertEqual(read("".join(text.splitlines(True)[-5:])), want)
+
+    def test_runner_errors_are_never_a_pass(self):
+        self.check([
+            ("pytest collection", "=== 6 deselected, 1 error in 0.06s ===", ("fail", 0, 1, 0)),
+            ("pytest setup errors", "3 passed, 2 errors in 0.06s", ("fail", 3, 2, 0)),
+            ("unittest", "Ran 1 test in 0.000s\n\nFAILED (errors=1)\n", ("fail", 0, 1, 0)),
+            ("unittest xpass", "Ran 2 tests in 0.000s\n\nFAILED (unexpected successes=1)\n", ("fail", 1, 1, 0)),
+            ("maven", "[ERROR] Tests run: 3, Failures: 0, Errors: 1, Skipped: 0\n", ("fail", 2, 1, 0)),
+            ("vitest suite", VITEST.replace("1 passed (1)", "1 failed | 1 passed (2)"), UNKNOWN),
+            ("vitest suite, no tests", " Test Files  1 failed (1)\n      Tests  no tests\n   Start at  08:53:00\n", UNKNOWN),
+            ("vitest unhandled", VITEST.replace("   Start at", "     Errors  1 error\n   Start at"), UNKNOWN),
+            ("jest suite", JEST.replace("3 passed, 3 total", "1 failed, 2 passed, 3 total"), UNKNOWN),
+            ("node timeout", NODE.replace("tests 4", "tests 5").replace("cancelled 0", "cancelled 1"), UNKNOWN),
+        ])
+
+    def test_stopped_early_is_never_a_pass(self):
+        jest = "Test Suites: %s total\nTests:       %s total\nSnapshots:   0 total\nTime:        1 s\n"
+        vt = " Test Files  %s\n      Tests  %s\n   Start at  09:06:15\n   Duration  1.10s\n"
+        self.check([
+            ("jest 2 of 5", jest % ("2 passed, 2 of 5", "9 passed, 9"), UNKNOWN),
+            ("jest skipped suite, 2 of 5", jest % ("1 skipped, 2 passed, 2 of 5", "9 passed, 9"), UNKNOWN),
+            ("jest none ran", jest % ("0 of 1", "9 passed, 9"), UNKNOWN),
+            ("jest tests short", jest % ("2 passed, 2", "9 passed, 12"), UNKNOWN),
+            ("jest red, 2 of 5", jest % ("1 failed, 1 passed, 2 of 5", "1 failed, 8 passed, 9"), ("fail", 8, 1, 0)),
+            ("jest skipped suite", jest % ("1 skipped, 2 passed, 2 of 3", "4 skipped, 9 passed, 13"), ("pass", 9, 0, 4)),
+            ("vitest files short", vt % ("2 passed (5)", "9 passed (9)"), UNKNOWN),
+            ("vitest tests short", vt % ("2 passed (2)", "9 passed (12)"), UNKNOWN),
+            ("vitest --bail", vt % ("1 failed (3)", "1 failed (3)"), ("fail", 0, 1, 0)),
+            ("vitest all parts", vt % ("2 passed | 1 skipped (3)", "3 passed | 1 expected fail | 2 skipped | 1 todo (7)"), ("pass", 3, 0, 2)),
+            ("one of two runs short", vt % ("2 passed (5)", "9 passed (9)") + VITEST, UNKNOWN),
+        ])
+
+    def test_fail_with_part_of_the_numbers(self):
+        self.check([
+            ("unittest tail -1", "FAILED (failures=2, skipped=1)\n", ("fail", None, 2, 1)),
+            ("unittest subtests", "Ran 2 tests in 0.000s\n\nFAILED (failures=4)\n", ("fail", None, 4, 0)),
+            ("node grep fail", "\u2139 fail 1\n", ("fail", None, 1, None)),
+            ("go without -v", "--- FAIL: TestC (0.01s)\nFAIL\nFAIL\tm/a\t0.1s\nok  \tm/b\t0.1s\nFAIL\n", ("fail", None, 1, None)),
+        ])
+
+    def test_modules_not_double_counted(self):
+        self.check([
+            ("maven modules, equal totals", MAVEN.replace("[INFO] BUILD", "[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD"),
+             ("pass", 6, 0, 1)),
+            ("maven one red module", MAVEN + MAVEN_ANSI, ("fail", 4, 2, 1)),
+            ("gradle modules", GRADLE_RED + GRADLE_RED, ("fail", 6, 2, 4)),
+            ("cargo crates", CARGO + CARGO, ("pass", 8, 0, 2)),
+            ("vitest repeated", VITEST + "      Tests  2 passed | 1 skipped | 1 todo (4)\n", ("pass", 2, 0, 1)),
+            ("vitest workspaces", VITEST + VITEST.replace("2 passed", "5 passed").replace("(4)", "(7)"), ("pass", 7, 0, 2)),
+            ("pytest repeated", PYTEST + PYTEST, ("pass", 2, 0, 1)),
+            ("unittest repeated", UNITTEST_RED + UNITTEST_RED, ("fail", 4, 2, 1)),
+            ("node repeated", NODE + NODE, ("pass", 2, 0, 1)),
+            ("node next run", NODE + NODE.replace("tests 4", "tests 5").replace("pass 2", "pass 3"), ("pass", 5, 0, 2)),
+        ])
+
+    def test_unsure_is_unknown(self):
+        self.check([(repr(t[:40]), t, UNKNOWN) for t in (
+            "", "\n\n", "done\n", "BUILD SUCCESSFUL in 1s\n", "[INFO] BUILD SUCCESS\n", "OK\n", "PASS\n", "..sx   [100%]\n",
+            "Ran 0 tests in 0.000s\n\nOK\n", "Ran 2 tests in 0.000s\n\nOK (skipped=2)\n", "Ran 2 tests in 0.000s\n\nOK (skipped=3)\n",
+            "Ran 2 tests in 0.000s\n\nNO TESTS RAN\n", "Ran 2 tests in 0.000s\nother\nOK\n",
+            "=== no tests ran in 0.01s ===", "=== 4 deselected in 0.01s ===", "3 skipped in 0.01s",
+            "ok  \tm/a\t0.1s [no tests to run]\n", "?   \tm/c\t[no test files]\n", "=== RUN   TestA\n--- PASS: TestA (0.00s)\n", "--- PASS: TestA (0.00s)\n",
+            # the line that would show the failure is not in view
+            "      Tests  2 passed (2)\n   Start at  08:52:58\n", " Test Files  1 passed (1)\n      Tests  2 passed (2)\n", "Tests:       2 passed, 2 total\n",
+            "# pass 2\n# fail 0\n", "# fail 0\n# cancelled 0\n# skipped 0\n", "# tests 3\n# pass 2\n# fail 0\n", MAVEN.replace("BUILD SUCCESS", ""),
+            # mentions of a summary inside a sentence
+            "the log said 5 passed in 0.10s yesterday\n", "Tests  2 passed (2) as expected\n", "x 6 tests completed, 1 failed\n",
+        )])
+
+    def test_tests_total_proves_nothing_was_cancelled(self):
+        self.assertEqual(read("# tests 3\n# pass 3\n# fail 0\n"), ("pass", 3, 0, 0))
+
+    def test_fail_marker_blocks_a_pass(self):
+        green = "5 passed in 0.10s\n"
+        self.assertEqual(read(green), ("pass", 5, 0, 0))
+        for bad in ("BUILD FAILED in 3s", "[INFO] BUILD FAILURE", "FAIL", "FAILED tests/x.py::t", "FAILURE: Build failed with an exception.",
+                    "npm ERR! code ELIFECYCLE", "npm error code 1", "\u2009ELIFECYCLE\u2009 Test failed.", "error Command failed with exit code 1.",
+                    "error: test failed, to rerun pass `--lib`", "error[E0308]: mismatched types", "panic: boom", "make: *** [test] Error 1",
+                    "!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!", "FAIL Required test coverage of 80% not reached. Total coverage: 50.00%",
+                    'Jest: "global" coverage threshold for lines (80%) not met: 50%', "ERROR: Coverage for lines (50%) does not meet global threshold (80%)",
+                    "exit 1", "EXIT=2", "rc=1", "exit code: 1", "not ok 3 - t", "> Task :a:test FAILED", "test result: FAILED. x"):
+            with self.subTest(bad):
+                self.assertEqual(read(green + bad + "\n"), UNKNOWN)
+                self.assertEqual(read(bad + "\n" + green), UNKNOWN)
+                self.assertEqual(read(bad + "\n"), UNKNOWN)   # a marker alone is never a fail
+        self.assertEqual(read(green + "exit 0\n"), ("pass", 5, 0, 0))
+
+    def test_every_run_owes_a_summary(self):
+        """B1 (R2): a run that died without a summary must not hide behind the next one's."""
+        two = PYTEST + PYTEST.replace("2 passed", "3 passed")
+        go = "ok  \tm/a\t0.1s\nok  \tm/b\t0.1s\n"
+        for text, runs, want in ((PYTEST, 1, "pass"), (PYTEST, 0, "pass"), (PYTEST, 2, "unknown"), (two, 2, "pass"), (two, 3, "unknown"),
+                                 (PYTEST + PYTEST, 2, "unknown"),      # may be one run printed twice
+                                 (go, 2, "pass"), (go, 3, "unknown"), (MAVEN, 1, "pass"), (MAVEN, 2, "unknown"),   # Maven totals are per module
+                                 (MAVEN + MAVEN, 2, "pass"), (two, None, "unknown"), (UNITTEST_RED, 2, "fail"), (UNITTEST_RED, None, "fail")):
+            self.assertEqual(read(text, runs=runs)[0], want, (text[:30], runs))
+
+    def test_marker_of_a_run_that_never_started(self):
+        """B1, B3 (R2): lines without a summary that say a run died, and the node:test coverage threshold."""
+        green = "5 passed in 0.10s\n"
+        for bad in ("ImportError while loading conftest '/x/conftest.py'.", "ERROR: file or directory not found: nodir", "no tests ran in 0.00s",
+                    "=== no tests ran in 0.01s ===", "Error: Cannot find module '/x/b.js'", "Node.js v22.11.0", "\u23af\u23af\u23af Startup Error \u23af\u23af\u23af",
+                    "bash: line 1: pytest: command not found", "zsh:1: command not found: pytest", "(eval):1: command not found: pytest",
+                    "/bin/sh: vitest: command not found", "sh: 1: vitest: not found",
+                    "\u2139 Error: 50.00% line coverage does not meet threshold of 99%.", "# Error: 50.00% line coverage does not meet threshold of 99%."):
+            with self.subTest(bad):
+                self.assertEqual(read(green + bad + "\n"), UNKNOWN)
+                self.assertEqual(read(bad + "\n" + green), UNKNOWN)
+                self.assertEqual(read(bad + "\n"), UNKNOWN)
+
+    def test_exit_marker_anywhere_in_the_line(self):
+        """B8 (R2): a printed non-zero exit code, wherever it stands."""
+        green = ("pass", 5, 0, 0)
+        for line in ("=== exit 1 ===", "test exit: 1", "unit rc=1", "rc=1 (unit)", "EXIT_CODE=2", "TEST_EXIT=127 done", "exited with code 1", "--- exit code 1"):
+            self.assertEqual(read("5 passed in 0.10s\n" + line + "\n"), UNKNOWN, line)
+        for line in ("=== exit 0 ===", "test exit: 0", "rc=0", "rc=0 1 file", "arc=1", "exit 1 is not used here", "rc=1.2.3", "src 5", "next: exit"):
+            self.assertEqual(read("5 passed in 0.10s\n" + line + "\n"), green, line)
+
+    def test_cut_output(self):
+        for text in (VITEST, JEST, NODE, PYTEST, UNITTEST, MAVEN, CARGO):
+            self.assertEqual(read(text, cut=True), UNKNOWN)
+        self.assertEqual(read(VITEST_RED, cut=True), ("fail", 2, 1, 1))
+
+    def test_bounds(self):
+        pad = "x" * 80 + "\n"
+        self.assertEqual(read(pad * 5000 + PYTEST), ("pass", 2, 0, 1))
+        self.assertEqual(read(PYTEST + pad * 5000), UNKNOWN)
+        self.assertEqual(read(PYTEST + "\n" * evf_sum.MAX_LINES), UNKNOWN)
+        self.assertEqual(read("5 passed in 0.1s" + " x" * evf_sum.MAX_LINE), UNKNOWN)
+        tail = "2 passed in 0.10s\n"   # the 64 KiB cut falls inside `12 passed`
+        text = "1" + tail + "y\n" * ((evf_sum.MAX_CHARS - len(tail)) // 2)
+        self.assertEqual(len(text), evf_sum.MAX_CHARS + 1)
+        self.assertEqual(read(text), UNKNOWN)
+
+    def test_returns_numbers_only(self):
+        mb = 1 << 20
+        secret = "SENTINEL_name"
+        hostile = [
+            "x" * mb, "\x1b[" * (mb // 2), "\x1b]" * (mb // 2), "\x1b[" + "0" * mb, "1 passed, " * (mb // 10), "9" * mb, "\r" * mb, "\n" * mb, "\t" * mb,
+            ("1 failed, " * 39 + "\n") * (mb // 391), ("Tests  " + " " * 390 + "\n") * (mb // 398), ("=" * 399 + "\n") * (mb // 400),
+            ("--- FAIL: %s (0.00s)\n" % secret) * (mb // 34), ("FAILED (%s=1)\n" % secret) * (mb // 26), ("ok  \t%s\t1s\n" % secret) * (mb // 21),
+            "\u0661 passed in 0.10s\n" * 3, "99999999999 passed in 0.10s\n", "\ud800 5 passed in 1s\n" * 9, "Ran 1 test in 1s\n" * (mb // 17), "\x00" * mb,
+        ]
+        for text in hostile + [None, 5, b"5 passed in 0.10s", ["5 passed in 0.10s"], {}]:
+            for cut in (False, True):
+                r = read(text, cut)
+                self.assertIs(type(r), tuple)
+                self.assertEqual(len(r), 4)
+                self.assertIn(r[0], ("pass", "fail", "unknown"))
+                for n in r[1:]:
+                    self.assertTrue(n is None or (type(n) is int and n >= 0), type(n))
+                if r[0] == "unknown":
+                    self.assertEqual(r, UNKNOWN)
+        self.assertEqual(read("\u0661 passed in 0.10s\n"), UNKNOWN)
+        self.assertEqual(read("99999999999 passed in 0.10s\n"), UNKNOWN)
+
+    def test_no_backtracking(self):
+        """Work grows with the line count only: no regex may take more than its share on the longest line it is given."""
+        n = evf_sum.MAX_LINE
+        rx = [v for v in vars(evf_sum).values() if isinstance(v, re.Pattern)]
+        self.assertGreater(len(rx), 15)
+        for r in rx:   # no unbounded repeat inside a repeat
+            self.assertIsNone(re.search(r"[+*]\)[+*]|\}\)[+*]", r.pattern), r.pattern)
+        for line in ("1 a" * (n // 3), "1 passed, " * (n // 10), "Coverage for " + "a" * (n - 13), "sh:" * (n // 3), "exit code" * (n // 9), "Tests run: " + "1" * (n - 11), "a=1, " * (n // 5)):
+            self.assertEqual(read((line + "\n") * evf_sum.MAX_LINES), UNKNOWN)
+
+
+if __name__ == "__main__":
+    unittest.main()

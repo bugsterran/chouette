@@ -8,6 +8,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 _P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'scripts', 'evidence_rec.py')
 _spec = importlib.util.spec_from_file_location('evidence_rec', _P)
@@ -84,6 +85,20 @@ class EvidenceRec(unittest.TestCase):
         self.assertEqual(len(recs), ev.EV_KEEP)
         self.assertEqual(recs[-1]['ts'], ev.EV_CAP)
         self.assertFalse(os.path.exists(self.out + '.tmp'))
+
+    def test_same_store(self):
+        """One writer: check.sh's recorder and the Bash hook call the same `append` (hooks/evf_store.py)."""
+        spec = importlib.util.spec_from_file_location('ev_hook_rec', os.path.join(os.path.dirname(_P), '..', 'hooks', 'ev_hook.py'))
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        store = hook._mod('evf_store')
+        self.assertIs(ev.append, store.append)
+        self.assertEqual(os.path.realpath(store.__file__), os.path.realpath(os.path.join(os.path.dirname(_P), '..', 'hooks', 'evf_store.py')))
+        with mock.patch.object(hook, 'EV_FILE', self.out):
+            hook._write({'v': 1, 'kind': 'run'})
+        self._w(self.tsv, '')
+        self._run()
+        self.assertEqual([r['kind'] for r in self._lines()], ['run', 'check'])
 
     def test_screen_attached_and_sanitised(self):
         self._w(self.tsv, 'screen\t0\t6\t0\t30\n')

@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Harness: test and build runs are recorded in every project also when their output is cut or combined with other commands, such as `npm test | tail -5`. "Gate runs" shows passed, failed and skipped counts read from the test tool's own summary, marked "read from summary", or "ran, result unknown" when there is no summary Chouette knows. Only the counts are stored, never the command, the output or test names, and such a pass never allows a commit that needs a gate.
+- Harness: more test commands are recognised: `npm run test:unit`, `npx vitest`, `jest`, `node --test`, `python -m unittest`, `./mvnw test`, `./gradlew -q test`, and a test that follows other commands on the same line.
 - Structure: a search box above the «Edges» list finds edges by module name or id, kind, label, evidence file or symbol; `A → B` lists one direction only.
 - Structure: «Stylesheets» in the JSP and HTML preview picks CSS files of the repo, in order, for every preview of that project; useful when a page's stylesheets are not linked in the file itself. A file that is gone shows as «Not found».
 - Pipelines: a stage can use the `fable` model, in the stage panel's model list and in the pipeline file.
@@ -22,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Harness: a project that records many gate and test runs no longer pushes out the records of other projects. Each project keeps its own latest runs.
 - Settings: when `disableAllHooks` or your organization's `allowManagedHooksOnly` keeps Chouette's hooks from running, the «Approval hook» row says «Hook turned off» with the reason, and a warning says that «Awaiting approval» will not show. Both used to look connected.
 - Settings: the warning that «Awaiting approval» will not show goes away within five minutes of fixing the setting; it stayed for up to half an hour.
 - Harness: a hook of a plugin that your organization turns on no longer offers «How to turn off».

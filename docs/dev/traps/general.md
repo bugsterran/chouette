@@ -17,7 +17,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Ledger `gr` (`plf_ledger._gate_results`): a pass needs a recorded rc 0.** `gc` counts declared loop-backs only
   (★12-22: 3 catches in 793 rows), so a red gate nobody looped back on read as passed. ⇒ `gr` = rc of each gated
   stage's last gate run, stored at run end; `findings.events` passes on `gr` 0 only, a title left out is unknown.
-  ⚠Do not join `evidence.jsonl` at read time: it keeps 200 rows (about 5 days), findings read 30 days.
+  ⚠Do not join `evidence.jsonl` at read time: it keeps 200 rows of a busy repo (about 5 days), findings read 30 days.
   ⚠Evidence rows name the repo, not the session: a parallel session's gate can be read as this run's.
 - ★**A finished run nobody closed had no ledger row** (★12-22: 86 archived un-ended runs). ⇒ `plf_stage._close_replaced`
   ends it at its last activity when a new run replaces it; the row is late, so sort the ledger by `end`.

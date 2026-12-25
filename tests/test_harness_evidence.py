@@ -100,14 +100,23 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual([r["ts"] for r in EV.recent(self.repo)], [5, 1])
         self.assertNotIn("SENTINEL", json.dumps(rows))
 
+    def test_run_rows_only_through_run_rows(self):
+        run = json.dumps({"v": 1, "kind": "run", "ts": 3, "mode": "hook-test", "repo": self.repo, "head": "abc1234", "dirty": None,
+                          "res": "fail", "src": "sum", "steps": [{"name": "test", "n": 5, "failed": 1, "skip": None, "secs": None}]})
+        self._write([_rec(self.repo, 1), run, _rec(self.repo, 5)])
+        self.assertEqual([r["ts"] for r in EV.scan(self.repo)[0]], [5, 1])
+        self.assertEqual([r["ts"] for r in EV.recent(self.repo)], [5, 1])
+        self.assertEqual(EV.run_rows(self.repo), [{"kind": "run", "ts": 3, "mode": "hook-test", "head": "abc1234", "dirty": None, "res": "fail",
+                                                   "src": "sum", "steps": [{"name": "test", "n": 5, "failed": 1, "skip": None, "secs": None}]}])
+
     def test_scan_all_rows_and_floor(self):
         self._write([_rec(self.repo, 1000 + i) for i in range(300)] + [_rec(self.other, 2000)])
         rows, floor = EV.scan(self.repo)
-        self.assertEqual((len(rows), rows[0]["ts"], rows[-1]["ts"], floor), (300, 1299, 1000, 1000))   # past 120; long enough to have been rotated
+        self.assertEqual((len(rows), rows[0]["ts"], rows[-1]["ts"], floor), (300, 1299, 1000, 1000))   # past 120; long enough to have been cut
         self.assertEqual([r["ts"] for r in EV.recent(self.repo, 5)], [1299, 1298, 1297, 1296, 1295])
         self.assertEqual(EV.scan(""), ([], 0.0))
         self._write([_rec(self.repo, 1000 + i) for i in range(EV.EV_KEEP - 1)])
-        self.assertEqual(EV.scan(self.repo)[1], 0.0)   # never rotated: whole history read
+        self.assertEqual(EV.scan(self.repo)[1], 0.0)   # never cut: whole history read
         EV.EV_READ_MAX = 4096
         self._write(["{junk"] + [_rec(self.other if i % 2 else self.repo, 1000 + i) for i in range(300)])
         rows, floor = EV.scan(self.repo)

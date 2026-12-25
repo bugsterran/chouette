@@ -13,18 +13,9 @@ import re
 import sys
 import time
 
-try:
-    import fcntl
-except ImportError:   # Windows: msvcrt sidecar lock instead (_win_append); same code as hooks/ev_hook.py
-    fcntl = None
-try:
-    import msvcrt
-except ImportError:
-    msvcrt = None
-WIN_LOCK_TRIES, WIN_LOCK_STEP = 10, 0.1   # msvcrt lock wait: 1 s at most, then no row (ev_hook timeout is 3 s)
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'hooks'))
+from evf_store import EV_CAP, EV_KEEP, append, dump  # noqa: E402,F401  (pl_eval.py and tests use them from here)
 
-EV_CAP = 400    # rotate once the file grows past this many lines
-EV_KEEP = 200   # lines kept after rotation
 MAX_STEPS = 32
 # Gate modes a row may carry; ⚠hooks/pl_guard.py GATE_MODES maps gates to these (add new modes here first).
 MODES = ('fast', 'full', 'checks-security')
@@ -101,86 +92,12 @@ def build(argv, ts):
     return rec
 
 
-def append(path, line):
-    """Append under flock; past EV_CAP lines, rewrite the last EV_KEEP via tmp + rename."""
-    if fcntl is None:
-        return _win_append(path, line) if msvcrt is not None else False
-    d = os.path.dirname(path)
-    if d:
-        os.makedirs(d, exist_ok=True)
-    for _ in range(5):
-        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
-            # ⚠ a rotation by another writer replaced the inode while we waited: retry on the new file
-            try:
-                same = os.fstat(fd).st_ino == os.stat(path).st_ino
-            except OSError:
-                same = False
-            if not same:
-                continue
-            os.write(fd, line.encode('utf-8'))
-            with open(path, encoding='utf-8', errors='replace') as f:
-                lines = f.read().splitlines(True)
-            if len(lines) > EV_CAP:
-                tmp = path + '.tmp'
-                with open(tmp, 'w', encoding='utf-8') as f:
-                    f.writelines(lines[-EV_KEEP:])
-                os.replace(tmp, path)
-            return True
-        finally:
-            os.close(fd)
-    return False
-
-
-def _win_append(path, line):
-    """Windows append: msvcrt byte-0 lock on a `<path>.lock` sidecar (bounded wait), binary write, same rotation.
-    ⚠Not a lock on the evidence file itself: msvcrt locks are mandatory, so readers of byte 0 would fail, and
-    os.replace cannot rename onto a file a handle of ours still holds. A lock miss writes nothing (never unlocked)."""
-    d = os.path.dirname(path)
-    if d:
-        os.makedirs(d, exist_ok=True)
-    lk = os.open(path + '.lock', os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        for i in range(WIN_LOCK_TRIES):
-            try:
-                msvcrt.locking(lk, msvcrt.LK_NBLCK, 1)
-                break
-            except OSError:
-                if i == WIN_LOCK_TRIES - 1:
-                    return False
-                time.sleep(WIN_LOCK_STEP)
-        try:
-            # ⚠O_BINARY: CRT text mode would turn \n into \r\n
-            fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, 'O_BINARY', 0), 0o600)
-            try:
-                os.write(fd, line.encode('utf-8'))
-            finally:
-                os.close(fd)
-            with open(path, 'rb') as f:
-                lines = f.read().splitlines(True)
-            if len(lines) > EV_CAP:
-                tmp = path + '.tmp'
-                with open(tmp, 'wb') as f:
-                    f.writelines(lines[-EV_KEEP:])
-                try:
-                    os.replace(tmp, path)
-                except OSError:
-                    pass   # a reader holds the file open: the row is in, rotation waits for the next write
-            return True
-        finally:
-            os.lseek(lk, 0, os.SEEK_SET)
-            msvcrt.locking(lk, msvcrt.LK_UNLCK, 1)
-    finally:
-        os.close(lk)
-
-
 def main(argv, ts=None):
     try:
         rec = build(argv, time.time() if ts is None else ts)
         if rec is None:
             return 0
-        append(argv[0], json.dumps(rec, ensure_ascii=False, separators=(',', ':')) + '\n')
+        append(argv[0], dump(rec))
     except Exception:  # noqa: BLE001 — the recorder must never fail the gate
         pass
     return 0

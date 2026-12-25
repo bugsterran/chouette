@@ -240,23 +240,39 @@ calls (`PreToolUse`) and again after `Task|Agent|SendMessage` (`PostToolUse`). T
 ### ev_hook.py
 
 Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results» list fills in any project, not only where
-`scripts/check.sh` runs. Row: `mode` (`hook-<kind>` or `gate-<kind>`), repo, short commit, dirty, `rc`, one step
-(kind, rc, seconds).
+`scripts/check.sh` runs. `evf_shell.py` finds the run in the command line (`evf_cmd.py` knows the tools), `evf_sum.py` reads the test summary,
+`evf_store.py` writes the row; `ev_hook.py` loads them only when a cheap regex hits.
 
-| Matched (after an optional `cd X &&`) | Kind |
+| Matched | Kind |
 |---|---|
-| `./gradlew`/`gradle` `test`·`build`·`check`, `mvn test`·`verify` | test · build · check |
-| `npm`/`pnpm`/`yarn` (`run`) `test`·`build`·`lint` | test · build · lint |
-| `pytest`, `python -m pytest`, `go test`, `cargo test`·`build` | test · build |
+| `gradle`/`./gradlew` test tasks, `check`, `build`; `mvn`/`./mvnw` `test`, `verify` | test · check · build |
+| `npm`/`pnpm`/`yarn`/`bun` (`run`) `test`·`build`·`check`·`lint`, also `test:unit`, `build-lib` | test · build · check · lint |
+| `vitest`, `jest`, `mocha`, `playwright test` (also through `npx`), `node --test` | test |
+| `pytest`, `python -m pytest`/`unittest`, `manage.py test`, `go test`, `cargo test`·`build` | test · build |
 | a `gate` string of `<repo>/.claude/pipelines/*.json` (whitespace-normalised) | `gate-*`, step `gate` if no kind word |
 | `gh run watch`/`view` `<id> --exit-status` (no `-R`/`--repo`) | kind `ci` row: `rc`, repo, short commit only |
 
-- Skipped: `|`, `;`, `&&` after the command, a trailing `&`, `--watch*`, `--continuous`, `-t`, any `check.sh`
-  (it writes its own row), `run_in_background`, interrupted runs.
-- `rc`: 0 on `PostToolUse`; on `PostToolUseFailure` the number in a leading «Exit code N», else 1.
-- ⚠Metadata only: never the command, stdout/stderr or error text. Seconds come from `evstart/<tool_use_id>` written
-  at `PreToolUse` (missing = 0, older than 1 h swept).
-- `CHOUETTE_EVIDENCE` overrides the file, like `check.sh`. ★An unmatched command costs about 40 ms.
+- Row when the call's exit code is the run's own (`npm test`, `cd x && npm test`, `a && npm test 2>&1`): kind `check` =
+  `mode` (`hook-<kind>` or `gate-<kind>`), repo, short commit, dirty, `rc`, one step (kind, `rc`, seconds, counts if read).
+- Row when it is not (`npm test | tail -5`, `npm test; echo`): kind `run` = no `rc`, `res` `pass`·`fail`·`unknown`,
+  `src` `sum` (read from the summary)·`none`, one step with `n`, `failed`, `skip`, `secs` (`null` = not known). ⚠It is
+  never gate evidence: `requireGates` and every result count ignore it.
+- Summaries read: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo. A pass needs at least one passed
+  test, none failed, no failure marker (also a printed `exit 1`) and output that was not cut; one failed test is a fail;
+  the rest is `unknown`. Several runs in one call need one summary each, a loop never reads as a pass, and neither does a
+  run under `timeout` unless the exit code is its own.
+  Gradle prints no counts on success, so a cut Gradle run stays `unknown`.
+- One row per call (test, then check, build, lint). The line is read as shell: an echo, a commit message, a heredoc,
+  `$(…)`, `bash -c`, `ssh` or `docker` is never a run. The last two rows of the table
+  (pipeline `gate`, `gh run`) need the plain command (a test command that equals a `gate` always keeps its `rc`): they skip `|`, `;`, `&&` after the command and a trailing `&`.
+- No row: a folder that does not exist after the call, `run_in_background`, `&`, a run moved to the background, interrupted or timed-out runs, `--watch` (`--watch=false` is a normal run), `--help`,
+  `--list`, `--dry-run`, Gradle `-x test`, Maven `-DskipTests`, bare `tsc`/`eslint`, any `check.sh` (it writes its own row).
+- ⚠Metadata only: the row holds numbers and fixed words, never the command, output, error text or test names. Only the
+  output of a test run it recognised is read. Seconds come from `evstart/<tool_use_id>` written at `PreToolUse` when the run is the only
+  command (older than 1 h swept).
+- The file is cut per repo: over 400 rows or 320 KB a repo keeps its newest 200 rows within 160 KB, and other repos' rows
+  are not touched. At most 40 repos, plus one shared group for temp folders; a worktree counts with its repo.
+- `CHOUETTE_EVIDENCE` overrides the file, like `check.sh`. ★An unmatched command costs about 31 ms, a recorded one 40-57 ms.
 
 ### perm_mark.py
 

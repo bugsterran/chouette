@@ -1,12 +1,12 @@
 """hooks/ev_hook.py: Bash test/build runs -> evidence rows (tmp DATA_DIR and git fixtures, clock and git patched)."""
 import contextlib
 import importlib.util
-import inspect
 import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -26,71 +26,12 @@ def _load(name, rel):
 
 
 ev = _load("ev_hook_t", "hooks/ev_hook.py")
-rec = _load("evidence_rec_t", "scripts/evidence_rec.py")
 SHA = "0123456789abcdef0123456789abcdef01234567"
 
 
-class _FakeMsvcrt(object):
-    LK_UNLCK, LK_NBLCK = 0, 2
-
-    def __init__(self, fail=False):
-        self.calls, self.fail = [], fail
-
-    def locking(self, fd, mode, n):
-        self.calls.append((mode, n, os.lseek(fd, 0, os.SEEK_CUR)))
-        if self.fail and mode == self.LK_NBLCK:
-            raise OSError(36, "lock violation")
-
-
-class WinLock(unittest.TestCase):
-    """Windows (simulated: fcntl None + fake msvcrt): rows are appended under a `.lock` sidecar byte-0 lock."""
-
-    def setUp(self):
-        d = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, d, True)
-        self.p = os.path.join(d, "sub", "evidence.jsonl")
-
-    def _with(self, m, ms):
-        st = contextlib.ExitStack()
-        st.enter_context(mock.patch.object(m, "fcntl", None))
-        st.enter_context(mock.patch.object(m, "msvcrt", ms))
-        st.enter_context(mock.patch.object(m.time, "sleep", lambda s: None))
-        return st
-
-    def test_row_written_and_lock_released(self):
-        for m in (ev, rec):
-            ms = _FakeMsvcrt()
-            with self._with(m, ms):
-                self.assertTrue(m.append(self.p, '{"a":1}\n'))
-            self.assertEqual(ms.calls, [(ms.LK_NBLCK, 1, 0), (ms.LK_UNLCK, 1, 0)], m.__name__)
-        with open(self.p, "rb") as f:
-            self.assertEqual(f.read(), b'{"a":1}\n{"a":1}\n')
-        self.assertTrue(os.path.exists(self.p + ".lock"))
-
-    def test_lock_miss_writes_nothing(self):
-        for m in (ev, rec):
-            ms = _FakeMsvcrt(fail=True)
-            with self._with(m, ms):
-                self.assertFalse(m.append(self.p, "{}\n"))
-            self.assertEqual(len(ms.calls), m.WIN_LOCK_TRIES)
-            self.assertNotIn(ms.LK_UNLCK, [c[0] for c in ms.calls])
-        self.assertFalse(os.path.exists(self.p))
-
-    def test_rotation_keeps_lf(self):
-        ms = _FakeMsvcrt()
-        with self._with(rec, ms):
-            for i in range(rec.EV_CAP + 1):
-                rec.append(self.p, '{"i":%d}\n' % i)
-        with open(self.p, "rb") as f:
-            lines = f.read().splitlines(True)
-        self.assertEqual(len(lines), rec.EV_KEEP)
-        self.assertEqual((lines[-1], b"\r" in b"".join(lines)), (b'{"i":%d}\n' % rec.EV_CAP, False))
-
-    def test_no_lock_at_all_writes_nothing(self):
-        for m in (ev, rec):
-            with mock.patch.object(m, "fcntl", None), mock.patch.object(m, "msvcrt", None):
-                self.assertFalse(m.append(self.p, "{}\n"))
-        self.assertFalse(os.path.exists(self.p))
+def jest(failed, passed):
+    return "Test Suites: 3 passed, 3 total\nTests:       %s1 skipped, %d passed, %d total\n" % (
+        "%d failed, " % failed if failed else "", passed, failed + passed + 1)
 
 
 class EvHook(unittest.TestCase):
@@ -136,12 +77,14 @@ class EvHook(unittest.TestCase):
                 "python -m pytest": "test", "python3 -m pytest -x": "test", "go test ./...": "test",
                 "cargo test": "test", "cargo build --release": "build", "cd sub && npm test": "test",
                 "npm test 2>&1": "test"}
-        self.assertIsNone(ev.classify("npm test\nls", self.repo))   # multi-line: rc would be the last line's
         for cmd, kind in hits.items():
             got = ev.classify(cmd, self.repo)
             self.assertEqual(got and got[:2], ("hook-" + kind, kind), cmd)
-        skips = ("npm test | tail", "npm test; echo", "npm test || true", "npm test &", "npm test && npm run build",
-                 "npm test --watch", "npm test --watchAll", "gradle test --continuous", "gradle test -t",
+        lost = ("npm test | tail", "npm test; echo", "npm test || true", "npm test\nls")   # the call's rc is not the run's
+        for cmd in lost:
+            got = ev.classify(cmd, self.repo)
+            self.assertEqual((got[:2], got[3]["own_ok"]), (("hook-test", "test"), False), cmd)
+        skips = ("npm test &", "npm test --watch", "npm test --watchAll", "gradle test --continuous", "gradle test -t",
                  "scripts/check.sh --fast", "cd x && bash scripts/check.sh", "echo npm test", "ls",
                  "git status", "npm install", "cargo run", "go build", "mvn package")
         for cmd in skips:
@@ -150,18 +93,18 @@ class EvHook(unittest.TestCase):
     def test_ci_classify(self):
         for cmd in ("gh run watch 123 --exit-status", "gh run view 123 --exit-status", "gh run view --exit-status 123",
                     "gh run watch --exit-status 9 -i 5"):
-            self.assertEqual(ev.classify(cmd, self.repo), ("ci", None, os.path.realpath(self.repo)), cmd)
+            self.assertEqual(ev.classify(cmd, self.repo), ("ci", None, os.path.realpath(self.repo), None), cmd)
         for cmd in ("gh run watch 123", "gh run view 123", "gh run watch 1 --exit-status=1", "gh run watch 1 --exit-status -R o/r",
                     "gh run watch 1 --exit-status --repo o/r", "gh run watch 1 --exit-status --repo=o/r",
                     "gh run watch 1 --exit-status | tail", "gh run watch 1 --exit-status && git push",
                     "gh run watch 1 --exit-status &", "gh run list --exit-status", "echo gh run watch 1 --exit-status",
                     "gh run watch --exit-status", "gh run watch --exit-status -i 5", "gh run watch --exit-status --interval=5",
-                    "gh run watch 1 --exit-status\nnpm test"):
+                    "gh run watch 1 --exit-status\nls"):
             self.assertIsNone(ev.classify(cmd, self.repo), cmd)
         other = os.path.join(self.d, "other")
         os.makedirs(os.path.join(other, ".git", "x"))
         got = ev.classify("cd %s && gh run watch 7 --exit-status" % os.path.join(other, ".git", "x"), self.repo)
-        self.assertEqual(got, ("ci", None, os.path.realpath(other)))
+        self.assertEqual(got, ("ci", None, os.path.realpath(other), None))
 
     def test_ci_row(self):
         self.assertIsNone(self.evt("PreToolUse", "gh run watch 1 --exit-status"))
@@ -254,6 +197,227 @@ class EvHook(unittest.TestCase):
         for s in ("SECRET_TOKEN", "sk-live", "hunter2", "pytest", "API_KEY"):
             self.assertNotIn(s, raw)
 
+    def run_row(self, cmd, out="", **resp):
+        return self.evt("PostToolUse", cmd, tool_response=dict({"stdout": out, "stderr": "", "interrupted": False}, **resp))
+
+    def test_hint_matches_module(self):
+        self.assertEqual((ev.HINT.pattern, ev.HINT.flags), (ev._mod("evf_shell").HINT.pattern, ev._mod("evf_shell").HINT.flags))
+
+    def test_piped_run_row(self):
+        self.evt("PreToolUse", "npm test | tail -5")
+        self.clock[0] = 1012.5
+        row = self.run_row("npm test | tail -5", jest(0, 9))
+        self.assertEqual(row, {"v": 1, "kind": "run", "ts": 1012, "mode": "hook-test", "repo": os.path.realpath(self.repo), "head": SHA[:7],
+                               "dirty": None, "res": "pass", "src": "sum",
+                               "steps": [{"name": "test", "n": 9, "failed": 0, "skip": 1, "secs": None}]})
+        self.assertEqual(self.rows(), [row])
+        self.git.assert_not_called()
+        self.assertFalse(os.path.exists(ev.START_DIR))   # another command shares the time: no duration
+        row = self.run_row("npm test 2>&1 | tail -5; echo done", jest(1, 9))
+        self.assertEqual((row["res"], row["src"], "rc" in row, row["steps"][0]["n"], row["steps"][0]["failed"]), ("fail", "sum", False, 10, 1))
+        # unittest prints its summary to stderr; `failed` may be known while the total is not
+        row = self.run_row("python3 -m unittest | tail -1", "", stderr="Ran 3 tests in 0.1s\n\nOK\n")
+        self.assertEqual((row["res"], row["steps"][0]["n"]), ("pass", 3))
+        row = self.run_row("python3 -m unittest 2>&1 | tail -1", "FAILED (failures=2)\n")
+        self.assertEqual((row["res"], row["steps"][0]["n"], row["steps"][0]["failed"]), ("fail", None, 2))
+
+    def test_failed_call_with_a_lost_exit_code(self):
+        def fail(cmd, out):
+            return self.evt("PostToolUseFailure", cmd, error="Exit code 1\n" + out)
+        row = fail("npm test; npm run lint", jest(0, 9))
+        self.assertEqual((row["kind"], row["res"], "rc" in row), ("run", "pass", False))
+        self.assertIsNone(fail("make x && npm test | tail -3; false", "make: *** [x] Error 1"))   # may not have started
+        self.assertEqual(fail("make x && npm test | tail -3; false", jest(1, 1))["res"], "fail")
+        self.assertEqual(fail("timeout 60 npm test", jest(0, 9))["res"], "unknown")   # cut off after a green part
+        self.assertEqual(len(self.rows()), 3)
+
+    def _started(self, cmd, value):
+        """res per call end for a run whose `started` is `value`: (success, failure) without a summary, then with one."""
+        self.assertIs(ev.classify(cmd, self.repo)[3]["started"], value, cmd)
+        got = []
+        for out in ("no summary here", jest(1, 9)):
+            for row in (self.run_row(cmd, out), self.evt("PostToolUseFailure", cmd, error="Exit code 1\n" + out)):
+                self.assertNotIn("rc", row or {})
+                got.append(row and row["res"])
+        return got
+
+    def test_started_true_always_leaves_a_row(self):
+        self.assertEqual(self._started("npm test | tail -3; echo x", True), ["unknown", "unknown", "fail", "fail"])
+
+    def test_started_none_needs_a_summary_after_a_failed_call(self):
+        self.assertEqual(self._started("make x && npm test | tail -3; echo x", None), ["unknown", None, "fail", "fail"])
+
+    def test_started_false_always_needs_a_summary(self):
+        self.assertEqual(self._started("make x || npm test | tail -3", False), [None, None, "fail", "fail"])
+
+    def test_two_runs_one_summary(self):
+        """B1 (R2)"""
+        dead = "ImportError while loading conftest '/x/conftest.py'.\nE   ModuleNotFoundError: No module named 'zz'\n"
+        cmd = "pytest -q tests/unit 2>&1 | tail -5; pytest -q tests/int 2>&1 | tail -5"
+        for out in (dead + "1 passed in 0.01s\n", "1 passed in 0.01s\n"):
+            self.assertEqual(self.run_row(cmd, out)["res"], "unknown")
+        self.assertEqual(self.run_row(cmd, "2 passed in 0.02s\n1 passed in 0.01s\n")["res"], "pass")
+        self.assertEqual(self.run_row("for d in a b; do pytest $d | tail -3; done", "1 passed in 0.01s\n")["res"], "unknown")
+
+    def test_limited_run_is_never_a_summary_pass(self):
+        """B2 (R2): `timeout` may have ended the run after a green part."""
+        go = "ok  \tex/a\t0.1s\nok  \tex/b\t0.1s\n"
+        self.assertEqual(self.run_row("timeout 60 go test ./... 2>&1 | tail -30", go)["res"], "unknown")
+        self.assertEqual(self.evt("PostToolUseFailure", "timeout 60 go test ./... && echo done", error="Exit code 124\n" + go)["res"], "unknown")
+        self.assertEqual(self.run_row("timeout 60 go test ./... | tail", go + "FAIL\tex/c\t0.1s\n")["res"], "fail")
+        self.assertEqual(self.run_row("timeout 60 go test ./...", go)["rc"], 0)   # its own exit code
+
+    def test_gate_string_keeps_its_exit_code(self):
+        """B4 (R1): a red pipeline gate is a red `check` row, 124 included, under the mode of the green one."""
+        pd = os.path.join(self.repo, ".claude", "pipelines")
+        os.makedirs(pd)
+        gate = "timeout 600  npm --prefix sub test"
+        with open(os.path.join(pd, "p.json"), "w", encoding="utf-8") as f:
+            json.dump({"stages": [{"title": "a", "gate": gate}]}, f)
+        cmd = "cd %s && timeout 600 npm --prefix sub test" % self.repo.replace(os.sep, "/")
+        got = [self.run_row(cmd, jest(0, 9))]
+        for rc in (1, 124):
+            got.append(self.evt("PostToolUseFailure", cmd, error="Exit code %d\n%s" % (rc, jest(2, 9))))
+        self.assertEqual([(r["kind"], r["mode"], r["rc"], r["repo"]) for r in got],
+                         [("check", "hook-test", rc, os.path.realpath(self.repo)) for rc in (0, 1, 124)])
+        self.assertEqual((got[0]["steps"][0]["n"], got[1]["steps"][0]["failed"]), (9, 2))
+        self.assertNotIn("rc", self.evt("PostToolUseFailure", "timeout 60 npm test", error="Exit code 1\nx"))      # no gate string
+        self.assertNotIn("rc", self.evt("PostToolUseFailure", cmd + " | tail", error="Exit code 1\nx"))
+
+    def test_folder_that_is_not_there_writes_nothing(self):
+        """A1 (R5): the folder of such a run is a piece of the command text."""
+        out = tempfile.mkdtemp()   # not in a git repo
+        self.addCleanup(shutil.rmtree, out, True)
+        for cmd in ("npm --prefix 'my secret words' test", "T=SENT; mvn -f nosuch/$T/pom.xml test", "npm --prefix nosuch/SENT test | tail -5",
+                    "cd nosuch/SENT && npm test"):
+            self.assertIsNone(self.evt("PostToolUse", cmd, cwd=out, tool_response={"stdout": jest(0, 9)}), cmd)
+        with open(os.path.join(out, "file"), "w", encoding="utf-8"):
+            self.assertIsNone(self.evt("PostToolUse", "npm --prefix file test", cwd=out, tool_response={}))
+        self.assertEqual(self.rows(), [])
+        cmd = "mkdir -p made && cd made && npm test | tail"
+        self.evt("PreToolUse", cmd, cwd=out)
+        os.mkdir(os.path.join(out, "made"))   # by the command itself
+        self.assertEqual(self.evt("PostToolUse", cmd, cwd=out, tool_response={"stdout": jest(0, 9)})["repo"], os.path.realpath(os.path.join(out, "made")))
+        self.assertEqual(self.run_row("npm --prefix nosuch test")["repo"], os.path.realpath(self.repo))   # its git root is there
+
+    def test_gate_named_test_is_not_read(self):
+        """A4 (R5): only the output of a run evf_shell found is read."""
+        pd = os.path.join(self.repo, ".claude", "pipelines")
+        os.makedirs(pd)
+        with open(os.path.join(pd, "p.json"), "w", encoding="utf-8") as f:
+            json.dump({"stages": [{"title": "a", "gate": "bash scripts/deploy.sh test"}]}, f)
+        with mock.patch.object(ev, "output_of", side_effect=AssertionError("read")):
+            row = self.run_row("bash scripts/deploy.sh test", "3 passed in 0.01s\n")
+        self.assertEqual((row["mode"], row["rc"], row["steps"][0]["n"]), ("gate-test", 0, 0))
+
+    def test_one_shot_watch_flag(self):
+        """B6 (R3)"""
+        self.assertEqual(self.run_row("CI=true npm test -- --watchAll=false | tail", jest(0, 9))["res"], "pass")
+        self.assertFalse(ev.skipped("npm test -- --watchAll=false"))
+        self.assertTrue(ev.skipped("npm test -- --watchAll") and ev.skipped("npm test --watch=true"))
+
+    def test_owned_rc_keeps_counts(self):
+        row = self.run_row("npm test", jest(0, 9))
+        self.assertEqual((row["kind"], row["rc"], row["steps"][0]), ("check", 0, {"name": "test", "rc": 0, "n": 9, "failed": 0, "secs": 0, "skip": 1}))
+        row = self.run_row("npm test", jest(2, 9))   # contradicts rc 0: the exit code decides
+        self.assertEqual((row["rc"], row["steps"][0]), (0, {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0}))
+        row = self.evt("PostToolUseFailure", "npm test", error="Exit code 1\n" + jest(2, 9))
+        self.assertEqual((row["rc"], row["steps"][0]["n"], row["steps"][0]["failed"]), (1, 11, 2))
+
+    def test_reinterpreted_exit_code_is_not_zero(self):
+        """Claude Code reports exit 1 of a last `grep` as a success «No matches found»; with `&&` that 1 can be the test's."""
+        row = self.run_row("npm test && grep x y", returnCodeInterpretation="No matches found")
+        self.assertEqual((row["kind"], row["res"], "rc" in row), ("run", "unknown", False))
+        self.assertEqual(self.run_row("npm test && grep x y")["rc"], 0)
+
+    def test_unknown_row(self):
+        nul = {"name": "test", "n": None, "failed": None, "skip": None, "secs": None}
+        for out in ("", "all good", "BUILD SUCCESSFUL in 3s"):
+            row = self.run_row("./gradlew test | tail -3", out)
+            self.assertEqual((row["res"], row["src"], row["steps"]), ("unknown", "none", [nul]), out)
+            self.assertNotIn("rc", row)
+        row = self.run_row("npm run build | tail -3", jest(0, 9))   # only a test run's output is read
+        self.assertEqual((row["mode"], row["res"], row["src"]), ("hook-build", "unknown", "none"))
+        n = len(self.rows())
+        self.assertIsNone(self.run_row("npm test | tail -3", jest(1, 9), backgroundTaskId="b1"))
+        self.assertIsNone(self.run_row("npm test | tail -3", jest(1, 9), interrupted=True))
+        self.assertIsNone(self.evt("PostToolUseFailure", "npm test | tail -3", error="Command timed out"))
+        self.assertIsNone(self.run_row("bash scripts/check.sh --fast | tail -3", jest(1, 9)))
+        self.assertEqual(len(self.rows()), n)
+
+    def test_large_output(self):
+        tdir = os.path.join(self.d, "proj")
+        os.makedirs(os.path.join(tdir, "s1", "tool-results"))
+        saved, out = os.path.join(tdir, "s1", "tool-results", "b1.txt"), os.path.join(self.d, "out.txt")
+        text = "x" * 40000 + "\n" + jest(0, 9)
+        for p in (saved, out):
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(text)
+        link = os.path.join(tdir, "s1", "tool-results", "l.txt")
+
+        def res(path, cmd="npm test 2>&1 | cat", stdout=text[:30000], tp=os.path.join(tdir, "s1.jsonl"), **kw):
+            r = dict({"stdout": stdout, "stderr": "", "persistedOutputPath": path, "persistedOutputSize": len(text)}, **kw)
+            return self.evt("PostToolUse", cmd, tool_response=r, transcript_path=tp)["res"]
+        self.assertEqual(res(saved), "pass")
+        self.assertEqual(res(saved, persistedOutputSize=len(text) + 1), "unknown")   # the file is cut too
+        for bad in (out, os.path.join(tdir, "s1", "..", "..", "out.txt"), os.path.join(tdir, "s1", "tool-results"), tdir + "-x", "b1.txt", 7,
+                    os.path.join(tdir, "no")):
+            self.assertEqual(res(bad), "unknown", bad)
+        for tp in (None, "", "s1.jsonl", 7):
+            self.assertEqual(res(saved, tp=tp), "unknown", tp)
+        if os.name == "posix":
+            os.symlink(out, link)
+            self.assertEqual(res(link), "unknown")   # leaves the transcript folder
+            os.remove(link)
+            os.mkfifo(link)
+            self.assertEqual(res(link), "unknown")
+        # Without the path a full-size stdout is taken as cut: a pass in it is not the end, a failure still counts.
+        full = jest(0, 9) + "x" * 30000
+        for size in (ev.OUT_FULL, 30000):
+            self.assertEqual(res(None, stdout=full[:size], persistedOutputSize=None), "unknown")
+        self.assertEqual(res(None, stdout=(jest(0, 9)), persistedOutputSize=None), "pass")
+        self.assertEqual(res(None, stdout=(jest(3, 9) + "x" * 30000)[:30000], persistedOutputSize=None), "fail")
+        # A tail that starts inside a line drops that piece: `12 failed` must not read as `2 failed`.
+        big = "x" * 100 + "1" + "2 failed, 3 passed in 4.00s\n" + "y" * (ev.OUT_TAIL - 28)
+        with open(saved, "w", encoding="utf-8") as f:
+            f.write(big)
+        self.assertEqual(res(saved, cmd="pytest | cat"), "unknown")
+
+    def test_failure_text_with_a_hole(self):
+        def res(err):
+            return self.evt("PostToolUseFailure", "pytest; false", error="Exit code 1\n" + err)["res"]
+        hole = "\n\n... [123 characters truncated] ...\n\n"
+        self.assertEqual(res("a\nb" + hole + "c\n3 passed in 4.00s\n"), "unknown")
+        self.assertEqual(res("a\nb" + hole + "c\n2 failed, 3 passed in 4.00s\n"), "fail")
+        self.assertEqual(res("a\nb" + hole + "2 failed, 3 passed in 4.00s\n"), "unknown")   # may be the rest of `12 failed`
+        self.assertEqual(res("3 passed in 4.00s\n"), "pass")
+        self.assertEqual(res("3 passed in 4.00s\n" + "x" * ev.ERR_FULL), "unknown")
+
+    def test_no_text_in_row(self):
+        x = "SENTINEL"
+        out = "FAIL src/%s.test.js\n  \u25cf %s \u203a name\n" % (x, x) + jest(1, 9)
+        for cmd in ("npm test -- %s | tail -40", "K=%s npm test", "npm test; echo %s", "npm test --prefix ./%s | cat"):
+            self.run_row(cmd % x, out, stderr=x, hiddenRunFailure=x)
+            self.evt("PostToolUseFailure", cmd % x, error="Exit code 1\n%s\n" % x + out, transcript_path="/" + x)
+        rows = self.rows()
+        self.assertEqual(len(rows), 8)
+        self.assertNotIn(x, json.dumps([dict(r, repo=r["repo"] if x not in r["repo"].rsplit(os.sep, 1)[-1] else "") for r in rows]))
+        words = {v for r in rows for v in [r["kind"], r["mode"], r.get("res"), r.get("src")] + [s["name"] for s in r["steps"]]}
+        self.assertLessEqual(words, {"check", "run", "hook-test", "pass", "fail", "unknown", "sum", "none", "test", None})
+
+    def test_missing_module_is_silent(self):
+        """A half-updated hooks/ folder: no row, no output, exit 0. Only a command that hits needs the other modules."""
+        d = os.path.join(self.d, "hooks")
+        os.makedirs(d)
+        shutil.copy(os.path.join(ROOT, "hooks", "ev_hook.py"), d)
+        env = dict(os.environ, MAILBOX_DIR=self.data, PYTHONDONTWRITEBYTECODE="1")
+        env.pop("CHOUETTE_EVIDENCE", None)
+        for cmd in ("npm test", "ls"):
+            e = {"hook_event_name": "PostToolUse", "tool_name": "Bash", "cwd": self.repo, "tool_input": {"command": cmd}, "tool_response": {}}
+            r = subprocess.run([sys.executable, os.path.join(d, "ev_hook.py")], input=json.dumps(e).encode(), env=env, capture_output=True)
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""), cmd)
+        self.assertFalse(os.path.exists(self.data))
+
     def test_malformed_stdin(self):
         for raw in ("", "{", "[1,2]", '{"tool_name":"Bash","hook_event_name":"PostToolUse","tool_input":7}'):
             out = io.StringIO()
@@ -285,14 +449,6 @@ class EvHook(unittest.TestCase):
         with open(os.path.join(d, "config"), "wb") as f:
             f.write(raw)
         self.assertEqual({"filter." + n for n in ev.filter_names([d])}, set(gf.scan(raw)[0]) - {"hook.h"})
-
-    def test_append_matches_evidence_rec(self):
-        # The plugin ships hooks/ only, so the flock/rotate append is duplicated: keep it identical.
-        self.assertEqual(inspect.getsource(ev.append), inspect.getsource(rec.append))
-        self.assertEqual(inspect.getsource(ev._win_append), inspect.getsource(rec._win_append))
-        self.assertEqual((ev.WIN_LOCK_TRIES, ev.WIN_LOCK_STEP), (rec.WIN_LOCK_TRIES, rec.WIN_LOCK_STEP))
-        self.assertEqual((ev.EV_CAP, ev.EV_KEEP), (rec.EV_CAP, rec.EV_KEEP))
-        self.assertEqual(chouette("harness_evidence").EV_KEEP, rec.EV_KEEP)   # the reader tells a rotated file by it
 
 
 class RepoPrograms(unittest.TestCase):

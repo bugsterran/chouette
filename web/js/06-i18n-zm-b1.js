@@ -136,7 +136,6 @@ Object.assign(I18N.ko, {
   '{n} older catch, not listed': '이전에 잡은 {n}건은 목록에 없음', 'Failed again later': '나중에 다시 실패',
   'The same check step failed again in a later run. Coarse: a different cause on the same step also counts.': '같은 점검 단계가 이후 실행에서 다시 실패함. 대략적인 수: 같은 단계의 다른 원인도 셉니다.',
   '{n} no longer in branch history': '{n}건은 브랜치 이력에서 빠짐',
-  'No gate records yet — running scripts/check.sh adds them': '아직 게이트 기록이 없습니다 — scripts/check.sh 를 실행하면 쌓입니다',
   'Nothing recorded at this checkpoint': '이 지점의 기록이 없습니다', '{n} older catches, not listed': '이전에 잡은 {n}건은 목록에 없음',
   'Stable': '유지', 'Regressed': '회귀', 'Re-fixed': '다시 고침', 'Reverted': '되돌려짐', 'Dropped': '이력에서 빠짐', 'Unverified (uncommitted)': '미검증 (미커밋)',
   'Not fixed yet — an incident card appears with the next PASS': '아직 고쳐지지 않음 — 다음 PASS 가 나오면 사건 카드가 생깁니다',

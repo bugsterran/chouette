@@ -133,7 +133,7 @@ Claude Code 의 `settings.json` 에 쓰는 키가 둘 있다(`src:"claude"`). �
 | `MAILBOX_BODY_CAP` | `monitor_stream.py` | `3000` | 본문을 몇 글자까지 찍을지. |
 | `MAILBOX_SKIP_QUIET_S` | `monitor_stream.py` | `1800` | 이만큼 전달이 없으면 경고. |
 | `MAILBOX_MCP_SRC` | `backup.sh` | `~/projects/mailbox-mcp` | 코드 백업에 넣을 메일박스 MCP 서버 체크아웃. |
-| `CHOUETTE_EVIDENCE` | `scripts/check.sh` | `$MAILBOX_DIR/evidence.jsonl` | 게이트 실행 기록 파일(실행당 JSON 한 줄, 개수만; 400줄을 넘으면 마지막 200줄만 남긴다). |
+| `CHOUETTE_EVIDENCE` | `scripts/check.sh`, `hooks/ev_hook.py` | `$MAILBOX_DIR/evidence.jsonl` | 게이트·테스트 실행 기록 파일(실행당 JSON 한 줄, 개수만; 저장소별로 400줄이나 320KB 를 넘으면 마지막 200줄만 남긴다). |
 
 - ⚠ launchd 감시 데몬은 `MAILBOX_ME` 없이 뜬다. 신원은 `self.*` 에서 온다. `self.ids` 가 비었거나 틀리면 메일을 놓치거나 엉뚱한 사람 것으로 친다.
 - ⚠ `self.ids[0]`(또는 `MAILBOX_ME`)이 커서 파일 이름 `stream-<id>.cursor` 가 된다. 바꾸면 커서를 처음부터 새로 만든다.

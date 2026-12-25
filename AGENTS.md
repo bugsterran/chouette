@@ -47,6 +47,7 @@ stderr    viewer.err                # ★append-only — old lines are fossils
    - Structure › source view «Edit» (feature `srcedit`, rule 7 «Source edits») shows the file text and a diff preview of the edit — repo content, like the Changes layer; never session text.
    - `hook_additional_context` records (hook output injected into a session): byte length only (`toolidx` `hsz` → a hook row's «Load» in Tools), never the text — not in the index, the cache or any response. Owner-approved.
    - The Stop hook (`hooks/mailbox_stop.py` `record_win`) stores `context_window_size` only (integer, per main session, `DATA_DIR/ctxwin/<sid>.json` = sid · size · time), never `last_assistant_message`, tool input or model. Owner-approved.
+   - The evidence hook (`hooks/ev_hook.py`) may read the output of a recognised test run to extract passed/failed/skipped counts; it stores only those integers, never the command, output or test names. Owner-approved.
 2. **`HOME` is `~/.mailbox-mcp`** (`DATA_DIR`, `chouette/config.py:9`), not the user's home. Check it every time you build a path.
 3. **Two gates — both must pass before a restart.**
    - `for f in chat_server.py chouette/*.py; do /usr/bin/python3 -m py_compile "$f"; done` — always `/usr/bin/python3` (3.9.6).

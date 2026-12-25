@@ -124,15 +124,17 @@ def _landing(proj, ev, runs):
 
 
 def _results(proj):
-    """«Results» keys: one evidence read feeds the list (newest 30) and the report (every row read); runtime = the
-    stored patch card (sec_runtime, file read only — the viewer never looks versions up)."""
+    """«Results» keys: one evidence read feeds the list (newest 30, with `run` rows) and the report (every check/ci row read);
+    runtime = the stored patch card (sec_runtime, file read only — the viewer never looks versions up)."""
     ev, _floor = harness_evidence.scan(proj)
     runs = pl_outcome.ledger(pl_outcome.repo_key(proj), ev[-1]["ts"]) if ev else []
     # ⚠keyed by the runs, not the ledger's mtime: a run its hook never closed joins ledger() with no file change
     rep = harness_trail.report(ev, proj, land=lambda: _landing(proj, ev, runs), land_key=tuple((r["t0"], r["end"]) for r in runs))
     p = harness_person.person(proj, since=rep.get("since") or 0)   # same window as «caught»
     rep = dict(rep, counts=dict(rep["counts"], person=p["runs"]), person=p)   # ⚠copy: report() returns its cached dict
-    return {"evidence": ev[:30], "report": rep, "guards": harness_flow.guards(proj),
+    # ⚠`run` rows (exit code lost) join the list only: the report and the ledger window above never see them.
+    shown = sorted(ev[:30] + harness_evidence.run_rows(proj)[:30], key=lambda r: -r["ts"])[:30]
+    return {"evidence": shown, "report": rep, "guards": harness_flow.guards(proj),
             "runtime": sec_runtime.view(arch_verify.ARCH_DIR, time.time()),
             "selfcheck": harness_selfcheck.load(CODE_DIR, time.time())}   # file read only; the replay runs from the CLI
 
