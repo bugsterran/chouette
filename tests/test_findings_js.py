@@ -1,4 +1,5 @@
-"""Gate/judge «Findings» rows (49f Overview, 47s Harness): R1 open-only Overview list, R2 send only from confirm, R3 four states.
+"""Gate/judge/test-run «Findings» rows (49f Overview, 47s Harness): open-only Overview list, send only from confirm, four states;
+to-do 383: test-run rows (R1), «Request stronger gate» (R3), drafts from item fields only (R5).
 Pure functions under node with stubs; no live files, no network, no clock dependence (now is passed in or irrelevant)."""
 import json
 import re
@@ -9,8 +10,8 @@ import unittest
 from tests._load import js_all, js_fn
 from tests._node import node_e
 
-FNS = ("fdHas", "fdItemOk", "fdWanted", "fdTrack", "fdPoll", "fdRepaint", "fdFind", "fdCands", "fdStat", "fdWhen", "fdAge", "fdBody",
-       "fdPrevHtml", "fdSince", "fdRow", "fdNoteHtml", "fdCutHtml", "ovFdSection", "ovFdSay", "fdSend", "fdSet", "fdClick", "fdChange", "hnFdHtml")
+FNS = ("fdHas", "fdItemOk", "fdWanted", "fdTrack", "fdPoll", "fdRepaint", "fdFind", "fdCands", "fdStat", "fdNum", "fdWhen", "fdAge", "fdBody",
+       "fdHardBody", "fdCan", "fdClose", "fdSettle", "fdPrevHtml", "fdSince", "fdRunBits", "fdRow", "fdNoteHtml", "fdCutHtml", "ovFdSection", "ovFdSay", "fdSend", "fdSet", "fdClick", "fdChange", "hnFdHtml")
 
 STUBS = r"""
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -30,6 +31,8 @@ const IT = (k, state, extra) => Object.assign({ k: k.repeat(16).slice(0, 16), ki
 function el(attrs, parent){ return { attrs, parent, hasAttribute: a => a in attrs, getAttribute: a => a in attrs ? attrs[a] : null,
   closest(sel){ const ks = sel.split(',').map(s => s.trim().replace(/^\[|\]$/g, '')); let n = this; while(n){ if(ks.some(k => k in n.attrs)) return n; n = n.parent; } return null; } }; }
 const ALL4 = [IT('a', 'unresolved'), IT('b', 'recurred', { kind: 'judge', id: 'R2' }), IT('c', 'resolved'), IT('d', 'ignored')];
+// A test-run item in the shape of GET /api/findings (kind run: no pipeline, stage or id)
+const RUN = (k, state, extra) => IT(k, state, Object.assign({ kind: 'run', pipe: '', stage: '', run: { t0: 100, end: 150, sid: '' }, why: 'quiet', nc: 0, need: 214, nf: 2, rep: false, hq: null }, extra || {}));
 const tick = async () => { for(let i = 0; i < 6; i++) await 0; };
 """
 
@@ -119,7 +122,7 @@ class Findings(unittest.TestCase):
 
     def test_r2_dm_sent_but_not_recorded(self):
         r = _run("CANDS = [{ sid: 's1', id: 'agent-1', login: true, ran: true }]; FAIL_SET = true; FD.cache['/r/p'] = { items: ALL4, cut: false };"
-                 "FD.open = '/r/p\\naaaaaaaaaaaaaaaa'; FD.sid = 's1'; await fdSend(); console.log(JSON.stringify([POSTS.map(p => p[0]), FD.note, FD.open]));")
+                 "FD.open = '/r/p\\naaaaaaaaaaaaaaaa'; FD.body = 'x'; FD.sid = 's1'; await fdSend(); console.log(JSON.stringify([POSTS.map(p => p[0]), FD.note, FD.open]));")
         urls, nt, op = r
         self.assertEqual(urls[:2], ["/api/dm", "/api/findings/set"])
         self.assertEqual(nt["txt"], "Sent, not recorded")
@@ -176,6 +179,167 @@ class Findings(unittest.TestCase):
                  "console.log(JSON.stringify(hnFdHtml('/r/p')));")
         self.assertEqual(h.count("hidnote"), 1)
         self.assertNotIn("<li", h)
+
+    # --- to-do 383 ---
+    def _both(self, item):
+        """[Overview html, Harness html] with the one item (a JS expression)."""
+        return _run("FD.cache['/r/p'] = { items: [%s], cut: false }; const o = ovFdSection(['/r/p']); FD.hproj = '/r/p'; FD.at['/r/p'] = Date.now();"
+                    "mainView = 'pipe'; console.log(JSON.stringify([o, hnFdHtml('/r/p')]));" % item)
+
+    def test_test_run_row(self):   # R1
+        for h in self._both("RUN('a', 'recurred', { why: 'commit', n: 4, nc: 3 })"):
+            self.assertIn("<b class=fdsg>Test run</b><span class=fdwy>committed while failing</span><span class=fdnf>2 failed</span>"
+                          "<span class=fdnd>resolves at 214+ passing</span>", h)
+            self.assertIn("<span class=fdn>×4</span>", h)
+            self.assertNotIn(">Gate<", h)
+            self.assertIn("data-fdreq", h)
+        for h in self._both("RUN('a', 'unresolved')"):
+            self.assertIn("left failing for 30+ min", h)
+        ov, hn = self._both("RUN('a', 'resolved')")
+        self.assertEqual(ov, "")
+        self.assertNotIn("resolves at", hn)                         # already resolved: no target number
+
+    def test_test_run_unknown_numbers_draw_nothing(self):   # R1
+        for extra in ("{ need: null, nf: null }", "{ need: 0, nf: 0 }", "{ need: undefined, nf: undefined, why: undefined }"):
+            for h in self._both("RUN('a', 'unresolved', %s)" % extra):
+                self.assertIn("Test run", h)
+                self.assertNotIn("0 failed", h)
+                self.assertNotIn("resolves at", h)
+                self.assertNotRegex(h, r"null|undefined|NaN")
+
+    def test_test_run_fix_body(self):   # R1
+        a, b, c = _run("console.log(JSON.stringify([fdBody(RUN('a', 'unresolved'), '/r/p'), fdBody(RUN('a', 'unresolved', { need: null, nf: null }), '/r/p'),"
+                       "fdBody(RUN('a', 'unresolved', { need: null }), '/r/p')]));")
+        self.assertIn("ended failed (2 of 214 failed), run W150.", a)
+        self.assertIn("214 or more passing tests", a)
+        self.assertIn("/r/p", a)
+        self.assertIn("ended failed, run W150.", b)
+        self.assertIn("(2 failed)", c)
+        for t in (a, b, c):
+            self.assertNotRegex(t, r"pipeline|null|undefined| of 0|\b0 ")
+
+    def test_gate_button_only_with_rep(self):   # R3
+        for h in self._both("RUN('a', 'recurred', { n: 3, rep: true })"):
+            self.assertIn("data-fdhard", h)
+            self.assertIn("Request stronger gate", h)
+        ov, hn = self._both("IT('a', 'resolved', { n: 3, rep: true, hq: null })")
+        self.assertEqual(ov, "")
+        self.assertIn("data-fdhard", hn)                            # resolved: Harness only, and no «Request fix»
+        self.assertNotIn("data-fdreq", hn)
+        for item in ("RUN('a', 'recurred', { n: 2, rep: false })", "IT('a', 'recurred', { n: 9 })", "IT('a', 'ignored', { n: 9, rep: false })"):
+            for h in self._both(item):                              # an older reply has neither rep nor hq
+                self.assertNotIn("data-fdhard", h)
+                self.assertNotIn("Gate request", h)
+        for h in self._both("IT('a', 'recurred', { n: 3, rep: true, hq: { at: 7, to: 'MBOXX' } })"):
+            self.assertIn("<span class=fdrq>Gate request sent W7</span>", h)
+            self.assertNotIn("MBOXX", h)
+
+    def test_gate_request_previews_then_sends(self):   # R3
+        r = _run("CANDS = [{ sid: 's1', id: 'agent-1', login: true, proj: 'p' }]; const it = RUN('a', 'recurred', { n: 4, nc: 3, rep: true });"
+                 "FD.cache['/r/p'] = { items: [it], cut: false }; const row = el({ 'data-fdp': '/r/p', 'data-fdk': it.k });"
+                 "const hit = a => fdClick({ target: el({ [a]: '' }, row) }), S = () => ovFdSection(['/r/p']);"
+                 "hit('data-fdreq'); hit('data-fdhard'); const pv = S(), body = fdHardBody(it, '/r/p');"
+                 "hit('data-fdhard'); const shut = S(); hit('data-fdhard'); const n0 = POSTS.length;"
+                 "hit('data-fdgo'); hit('data-fdgo'); await tick(); console.log(JSON.stringify([pv, shut, n0, POSTS, body, NOTES, FD.open]));")
+        pv, shut, n0, posts, body, notes, op = r
+        self.assertEqual(n0, 0)                                     # opening, switching and closing send nothing
+        self.assertEqual(pv.count("class=\"archreq fdpv\""), 1)     # one preview at a time
+        self.assertIn('aria-label="Request stronger gate"', pv)
+        self.assertIn("data-fdreq aria-expanded=false", pv)
+        self.assertIn("data-fdhard aria-expanded=true", pv)
+        self.assertIn(body, pv)                                     # the exact text is shown before sending
+        self.assertIn("4 times in the last 30 days, 3 of them committed while failing", body)
+        self.assertIn("agent-1", pv)
+        self.assertNotIn("archreq", shut)
+        self.assertEqual(posts, [["/api/dm", {"to": "agent-1", "body": body, "relay": True, "sid": "s1", "thread": "finding-gate"}],
+                                 ["/api/findings/set", {"proj": "/r/p", "k": "a" * 16, "act": "hard", "to": "agent-1"}]])
+        self.assertTrue(notes[0].startswith("Gate request sent"))
+        self.assertEqual(op, "")
+
+    def test_gate_send_refused_without_rep(self):   # R3
+        r = _run("CANDS = [{ sid: 's1', id: 'agent-1', login: true }]; FD.cache['/r/p'] = { items: [IT('a', 'recurred', { n: 9 })], cut: false };"
+                 "FD.open = '/r/p\\naaaaaaaaaaaaaaaa'; FD.mode = 'gate'; FD.body = 'x'; FD.sid = 's1'; const ok = await fdSend();"
+                 "console.log(JSON.stringify([ok, POSTS.length, ovFdSection(['/r/p']).includes('archreq')]));")
+        self.assertEqual(r, [False, 0, False])
+
+    # Opens one draft on a run item, lets a poll replace the item with `after` (a JS expression, '' = gone), then presses confirm.
+    MOVE = ("CANDS = [{ sid: 's1', id: 'agent-1', login: true, proj: 'p' }]; const it = x => RUN('a', 'recurred', Object.assign({ n: 3, nc: 1, rep: true }, x));"
+            "FD.cache['/r/p'] = { items: [it({})], cut: false }; FD.want = { '/r/p': 1 }; const row = el({ 'data-fdp': '/r/p', 'data-fdk': it({}).k });"
+            "const hit = a => fdClick({ target: el({ [a]: '' }, row) }), dm = () => (ovFdSection(['/r/p']).match(/<pre class=archdm>([^]*?)<\\/pre>/) || [])[1] || '';"
+            "const poll = async its => { fdPoll('/r/p', 0, true); PEND.pop()({ ok: true, items: its }); await tick(); };")
+
+    def test_sent_text_is_the_previewed_text(self):   # R3
+        for act, word in (("data-fdreq", "(2 of 214 failed)"), ("data-fdhard", "left failing 3 times")):
+            seen, shown, sent, again = _run(self.MOVE + "hit('%s'); const seen = dm(); await poll([it({ n: 4, nc: 2, nf: 9, need: 300, run: { t0: 1, end: 999 } })]);"
+                                            "const shown = dm(); hit('data-fdgo'); await tick(); const sent = POSTS[0][1].body; hit('%s');"
+                                            "console.log(JSON.stringify([seen, shown, sent, dm()]));" % (act, act))
+            self.assertIn(word, seen)
+            self.assertEqual((shown, sent), (seen, seen))
+            self.assertNotEqual(again, seen)                        # reopened: a new text with the new numbers
+            self.assertNotIn(word, again)
+
+    def test_switching_drafts_makes_a_new_text(self):   # R3
+        a, b, c = _run(self.MOVE + "hit('data-fdreq'); const a = dm(); hit('data-fdhard'); const b = dm(); hit('data-fdx');"
+                       "console.log(JSON.stringify([a, b, FD.body]));")
+        self.assertIn("ended failed", a)
+        self.assertIn("left failing 3 times", b)
+        self.assertEqual(c, "")
+
+    def test_draft_goes_away_with_its_item(self):   # R3
+        for act, after in (("data-fdreq", "[]"), ("data-fdhard", "[]"), ("data-fdreq", "[it({ state: 'resolved' })]"), ("data-fdhard", "[it({ rep: false })]")):
+            r = _run(self.MOVE + "hit('%s'); await poll(%s); const gone = [FD.open, FD.body]; const n0 = PAINTS; hit('data-fdgo'); await tick(); const rep = PAINTS - n0;"
+                     "await poll([it({})]); console.log(JSON.stringify([gone, rep, dm(), POSTS.length]));" % (act, after))
+            self.assertEqual(r, [["", ""], 1, "", 0])               # a stale confirm sends nothing, and the draft does not come back
+
+    def test_since_wording_of_a_test_run(self):   # R3
+        zero = "req: { at: 7, to: 'm' }, af: { p: 0, f: 0, last: 0, part: false }"
+        for h in self._both("RUN('a', 'recurred', { %s })" % zero):
+            self.assertIn("<span class=fdaf>no test run left failing or resolved since</span>", h)
+            self.assertNotIn("no scored run", h)
+        for item in ("IT('a', 'recurred', { %s })", "IT('a', 'recurred', { kind: 'judge', id: 'R2', %s })"):
+            for h in self._both(item % zero):
+                self.assertIn("<span class=fdaf>no scored run since</span>", h)
+
+    def test_gate_request_without_session(self):   # R3
+        r = _run("const it = RUN('a', 'recurred', { n: 3, rep: true }); FD.cache['/r/p'] = { items: [it], cut: false };"
+                 "const row = el({ 'data-fdp': '/r/p', 'data-fdk': it.k }); fdClick({ target: el({ 'data-fdhard': '' }, row) });"
+                 "const h = ovFdSection(['/r/p']); fdClick({ target: el({ 'data-fdgo': '' }, row) }); await tick();"
+                 "console.log(JSON.stringify([h, POSTS.length, FD_OFF]));")
+        h, posts, off = r
+        self.assertRegex(h, r"data-fdgo disabled title=\"%s\"" % re.escape(off))
+        self.assertIn("<span class=archwhy>%s</span>" % off, h)
+        self.assertEqual(posts, 0)
+
+    def test_test_run_recipients_are_live_sessions_of_the_repo(self):   # R3
+        fns = "\n".join(js_fn(n) for n in ("plEvalRecips", "plEvalPick", "archChkFixCands"))
+        r = _run("const real = new Function('mboxIn', 'archBase', %s + '; return { r: plEvalRecips, p: plEvalPick };')(x => !!x.mbox, p => String(p || '').split('/').pop());"
+                 "plEvalRecips = real.r; const s = (sid, cwd, mbox, state) => ({ sid, cwd, mbox, state: state || 'idle' });"
+                 "SESS.push(s('other', '/r/q', 'm1'), s('nolog', '/r/p', ''), s('dead', '/r/p', 'm2', 'gone'));"
+                 "const it = RUN('a', 'recurred', { n: 3, rep: true }), ids = () => { const c = fdCands('/r/p', it); return [c.map(x => x.sid), (real.p(c) || {}).sid]; };"
+                 "const a = ids(); SESS.push(s('mine', '/r/p/sub', 'm3')); console.log(JSON.stringify([a, ids()]));" % json.dumps(fns))
+        self.assertEqual(r, [[["nolog"], "nolog"], [["mine", "nolog"], "mine"]])   # never another project's session
+
+    def test_gate_body_has_only_item_fields(self):   # R5
+        extra = "{ n: 5, nc: 0, rep: true, cmd: 'SECRETX', out: 'SECRETX', test: 'SECRETX', run: { t0: 1, end: 2, sid: 'SIDX' }, req: { at: 3, to: 'MBOXX' }, hq: { at: 4, to: 'MBOXX' } }"
+        run, gate, judge, fix = _run("const x = %s; console.log(JSON.stringify([fdHardBody(RUN('a', 'recurred', x), '/r/p'), fdHardBody(IT('a', 'recurred', x), '/r/p'),"
+                                     "fdHardBody(IT('a', 'recurred', Object.assign({ kind: 'judge', id: 'R7' }, x)), '/r/p'), fdBody(RUN('a', 'recurred', x), '/r/p')]));" % extra)
+        tail = ("\nTarget repository: /r/p — work there (cd), not in your own cwd."
+                "\nPropose one stronger check that would have stopped this earlier: a gate on a pipeline stage, a new pipeline stage, or a check that runs before a commit."
+                "\nShow the exact change (file and diff) and wait for approval before you save anything. Do not weaken or skip an existing check.")
+        self.assertEqual(run, "Chouette finding: tests in this repository were left failing 5 times in the last 30 days." + tail)
+        self.assertEqual(gate, "Chouette finding: the gate of stage Verify (pipeline ci) failed in 5 runs in the last 30 days." + tail)
+        self.assertEqual(judge, "Chouette finding: the judge scored n on rubric item R7 at stage Verify (pipeline ci) in 5 runs in the last 30 days." + tail)
+        for leak in ("SECRETX", "SIDX", "MBOXX"):
+            self.assertNotIn(leak, fix)
+
+    def test_values_are_escaped(self):   # R5
+        r = _run("CANDS = [{ sid: 's1', id: 'agent-1', login: true, proj: 'p' }]; const it = IT('a', 'recurred', { stage: '<img src=x>', pipe: '\"<i>', n: 3, rep: true });"
+                 "FD.cache['/r/<b>'] = { items: [it], cut: false }; fdClick({ target: el({ 'data-fdhard': '' }, el({ 'data-fdp': '/r/<b>', 'data-fdk': it.k })) });"
+                 "console.log(JSON.stringify(ovFdSection(['/r/<b>'])));")
+        self.assertIn("archreq", r)
+        self.assertNotIn("<img", r)
+        self.assertNotIn("<i>", r)
+        self.assertNotIn("/r/<b>", r)
 
 
 if __name__ == "__main__":

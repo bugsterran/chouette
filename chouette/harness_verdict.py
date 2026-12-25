@@ -1,7 +1,8 @@
 """Harness check (GET /api/harness `verdict`): flags rows of a harness body that need a look.
 
 `verdict(body, days)` is pure — it reads only the rows already built by harness / harness_plat and attaches
-`vd: {lvl, why, vp, id}` to flagged rows, plus `body["verdict"] = {bad, check, ok}`.
+`vd: {lvl, why, vp, id}` to flagged rows, plus `body["verdict"] = {bad, check, ok}` of the project's own rows and
+`body["common"]` = the same counts of the rows every project shares (scope in VD_SHARED), whose `vd` also has `c: 1`.
   bad   = hook_missing (script path gone) · mcp_fail · ref_missing (pipeline stage names an agent/skill that is not there)
   check = never_ran (OTel firing counts cover >= VD_FIRE_MIN_D days and the hook ran 0 times) ·
           idle (tool-event matcher that matched no tool used in the window, harness `nomatch`) · dup (same command twice on one event+matcher)
@@ -13,6 +14,7 @@
 VD_BLOCK_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "SubagentStop", "PreCompact")
 VD_BLOCK_TIMEOUT = 30        # seconds
 VD_RULE_CHARS = 40000        # ⚠characters, and the limit at a 200K context window only: a 1M window allows more
+VD_SHARED = ("user", "plugin")   # scopes that are the same in every project; the only place that decides it (the page reads `vd.c`)
 VD_BUILTIN_AGENTS = ("general-purpose", "Explore", "Plan")
 # Stage agent names the orchestrator runs itself (no subagent). ⚠Mirrors hooks/plf_base.py NO_AGENT minus "";
 # hooks/ is not importable here, so tests/test_harness_verdict.py pins the two equal.
@@ -30,7 +32,7 @@ def _hook_vd(ev, h, seen, days, partial, lane=""):
         return "bad", "hook_missing", {"ev": ev, "cmd": h.get("cmd") or ""}
     k = (m, h.get("ch") or "")   # ⚠never fall back to cmd: it is a type name or basename, not the command
     if k[1] and k in seen:
-        return "check", "dup", {"ev": ev, "srcs": seen[k]}
+        return "check", "dup", {"ev": ev, "srcs": seen[k] + [h.get("src") or h.get("scope") or ""]}   # ⚠a copy: a later project twin must not join a shared row's list
     holds = (lane or ev) in VD_BLOCK_EVENTS and not h.get("bg")
     to = h.get("timeout")
     if holds and isinstance(to, (int, float)) and to > VD_BLOCK_TIMEOUT:
@@ -66,44 +68,45 @@ def _ref_vd(r, key="agents"):
     return "bad", "ref_missing", {"pipe": p.get("pipe", ""), "stage": p.get("stage", "")}
 
 
+def _shared(r):
+    return r.get("scope") in VD_SHARED
+
+
 def verdict(body, days):
-    """Attach `vd` to flagged rows of a 200 harness body and set body["verdict"]; returns body."""
+    """Attach `vd` to flagged rows of a 200 harness body and set body["verdict"] / body["common"]; returns body."""
     flagged = []
-    total = 0
     for e in body.get("events") or []:
         ev = e.get("ev") or ""
         hooks = e.get("hooks") or []
         seen = {}
-        for h in hooks:
+        # ⚠Shared rows first: a project hook must never make a user/plugin row its duplicate, or the common group differs per project.
+        for h in sorted(hooks, key=lambda x: not _shared(x)):
             if h.get("scope") == "managed" or h.get("off") or h.get("on") is False:   # nothing the person can fix here, and never the twin of a hook that runs
                 h.pop("vd", None)
                 continue
-            total += 1
             # cx/gm events carry their Claude Code lane (Gemini BeforeTool = PreToolUse).
             flagged.append((h, _hook_vd(ev, h, seen, days, bool(body.get("scanning")), e.get("lane") or "")))
             k = (h.get("matcher") or "", h.get("ch") or "")
             seen.setdefault(k, []).append(h.get("src") or h.get("scope") or "")
     for r in body.get("rules") or []:
-        total += 1
         big = isinstance(r.get("chars"), int) and r["chars"] > VD_RULE_CHARS
         flagged.append((r, ("check", "rule_big", {"bytes": r.get("size"), "chars": r["chars"]}) if big else None))
     for key in ("agents", "skills"):
         for r in body.get(key) or []:
-            total += 1
             flagged.append((r, _ref_vd(r, key)))
     for r in body.get("mcps") or []:
-        total += 1
         fail = r.get("status") == "fail"
         flagged.append((r, ("bad", "mcp_fail", {"name": r.get("name", "")}) if fail else None))
-    out = {"bad": 0, "check": 0, "ok": 0}
+    own, com = {"bad": 0, "check": 0, "ok": 0}, {"bad": 0, "check": 0, "ok": 0}
     i = 0
     for row, v in flagged:
         row.pop("vd", None)
+        out = com if _shared(row) else own
         if v is None:
+            out["ok"] += 1
             continue
-        row["vd"] = {"lvl": v[0], "why": v[1], "vp": v[2], "id": "v%d" % i}
+        row["vd"] = {"lvl": v[0], "why": v[1], "vp": v[2], "id": "v%d" % i, **({"c": 1} if out is com else {})}
         out[v[0]] += 1
         i += 1
-    out["ok"] = total - out["bad"] - out["check"]
-    body["verdict"] = out
+    body["verdict"], body["common"] = own, com
     return body

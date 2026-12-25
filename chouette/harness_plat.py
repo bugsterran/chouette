@@ -84,7 +84,7 @@ def _kind(items, k):
 
 def _rows(mod, proj, items):
     roots = _roots(mod, proj)
-    rules = [{"path": toolinv._abbrev(it["path"]), "size": toolinv._size(it["path"]),
+    rules = [{"path": toolinv._abbrev(it["path"]), "scope": it["scope"], "size": toolinv._size(it["path"]),
               "order": i + 1, "open": "r:%d" % i if _openable(it["path"], proj, roots) else ""} for i, it in enumerate(_kind(items, "rule"))]
     agents = [{"name": str(it["name"])[:harness.TI_NAME], "scope": it["scope"], "pipes": [], "n": None,
                "open": "a:" + it["name"] if re.fullmatch(r"[A-Za-z0-9._-]{1,80}", str(it["name"])) and _openable(it["path"], proj, roots) else ""}

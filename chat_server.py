@@ -74,6 +74,7 @@ import chouette.history  # noqa: F401  (nothing used here; kept for import order
 import chouette.toolidx  # warm() is started below; kept in this import order
 import chouette.toolinv  # noqa: F401  (nothing used here; kept for import order)
 import chouette.pipeline  # noqa: F401  (nothing used here; kept for import order)
+from chouette.findings_runs import loop as findings_runs_loop
 import chouette.hook_diag  # noqa: F401  (nothing used here; kept for import order)
 import chouette.quota  # noqa: F401  (nothing used here; kept for import order)
 from chouette.quota_loop import _quota_loop, _usage_loop
@@ -294,6 +295,7 @@ def main():
         ("today_loop", _today_loop, "loop"),         # Today by hour (measured 0.75s — every minute)
         ("fail_loop", _fail_loop, "loop"),           # Failure event accumulation (first full scan 1.3GB=2.4s — done ahead)
         ("filehist_loop", filehist_loop, "loop"),    # 7-day file edit history on disk (256 MB per pass, chouette/file_hist.py)
+        ("findings_runs", findings_runs_loop, "loop"),   # 30-day copy of test results, before the evidence cap drops them; claimed by no feature, so its sweep runs with Pipelines off too
         ("awake_loop", _awake_loop, "loop"),         # Keep-awake while sessions are running
         ("struct_warm", _struct_warm_loop, "loop"),  # Structure treemap idle pre-warm (one at a time)
         ("tl_warm", _tl_warm, "loop"),               # Timeline cache pre-warm (one shot, see TL_WARM_DELAY_S)

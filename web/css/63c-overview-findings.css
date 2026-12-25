@@ -6,9 +6,9 @@
 .fdr{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0;padding:4px 0;font-size:12px;color:var(--nx-t2,#a8b3c4)}
 .fdsg{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;font-weight:600;color:var(--nx-t1,#cdcedc);white-space:nowrap;text-overflow:ellipsis}
 .fdid{flex:none;color:var(--nx-t2,#a8b3c4)}
-.fdt,.fdage,.fdn,.fdrq{flex:none;color:var(--nx-t3,#8b95a5);font-variant-numeric:tabular-nums}
-.fdaf{flex:0 1 auto;min-width:0;color:var(--nx-t2,#a8b3c4);font-variant-numeric:tabular-nums}
-.fdact{display:flex;flex:none;gap:6px;margin-left:auto}
+.fdt,.fdage,.fdn,.fdrq,.fdnf,.fdnd{flex:none;color:var(--nx-t3,#8b95a5);font-variant-numeric:tabular-nums}
+.fdaf,.fdwy{flex:0 1 auto;min-width:0;color:var(--nx-t2,#a8b3c4);font-variant-numeric:tabular-nums}
+.fdact{display:flex;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;gap:4px 6px;margin-left:auto}
 .fdpv{flex:1 0 100%;box-sizing:border-box;margin:4px 0 2px}
 .fdpv .archdm{max-height:160px;margin:0;overflow:auto;white-space:pre-wrap}
 .fdnote{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:4px 0;font-size:12px;color:var(--nx-t2,#a8b3c4)}

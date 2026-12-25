@@ -1,11 +1,12 @@
 """Gate catches and LLM judge «n» items per repo, folded from the pl_outcome run ledger into a state per item
-(unresolved · resolved · recurred · ignored), plus the person's «Ignore» / «Request fix» marks.
+(unresolved · resolved · recurred · ignored), plus the person's «Ignore» / «Request fix» / «Request stronger gate» marks.
+Failed test runs of the repo are one more item (kind `run`), built by chouette/findings_runs.py from recorded test results.
 
 Ledger rows come from hooks/pl_flow.py: `gc = {stage title: gate catches}`, `gr = {stage title: rc of its last gate run}` and
 `jd` (pl_judge shape) per run, `sid` = the session that ran it. ⚠A gate pass needs a recorded rc 0: rows written before
 `gr` existed prove catches only, rows before `gc` nothing (unknown, never a pass).
 ⚠Metadata only: stage titles, rubric ids, times, sid and a mailbox id — never report text or tool input.
-⚠Ignore and «Request fix» only write `findings.json` here; the DM itself goes through /api/dm (preview + confirm on the page)."""
+⚠Ignore and both requests only write `findings.json` here; the DM itself goes through /api/dm (preview + confirm on the page)."""
 import hashlib
 import json
 import os
@@ -13,7 +14,7 @@ import re
 import threading
 import time
 
-from chouette import pipeline_projects, pl_judge, pl_outcome, pl_outcome_store
+from chouette import findings_runs, pipeline_projects, pl_judge, pl_outcome, pl_outcome_store
 from chouette.bus import _atomic_write
 
 FD_WIN_S = 30 * pl_outcome.OC_DAY   # ledger rows read per fold
@@ -21,7 +22,9 @@ FD_MAX = 200                         # items per response; open ones are kept fi
 FD_STORE_MAX = 300                   # marks kept per repo; the oldest mark is dropped
 FD_IDS_MAX = 64                      # rubric ids per judged stage
 FD_TO_MAX = 64                       # = pl_reqs.TO_MAX (mailbox id)
-FD_ACTS = ("ignore", "unignore", "req")
+FD_ACTS = ("ignore", "unignore", "req", "hard")
+FD_SEND = ("req", "hard")            # acts that record a sent request: need `to`
+FD_REP = 3                           # fails in 30 days that offer «Request stronger gate»
 FD_STATES = ("unresolved", "resolved", "recurred", "ignored")
 FD_OPEN = ("unresolved", "recurred")
 FD_K = re.compile(r"[0-9a-f]{16}")
@@ -194,20 +197,27 @@ def fold(rows, store, now):
     return list(acc.values())
 
 
+def _sent(q):
+    """One stored request {at, to} or None for junk."""
+    ok = isinstance(q, dict) and pl_outcome._num(q.get("at")) and _to_ok(q.get("to"))
+    return {"at": pl_outcome._num(q["at"]), "to": q["to"]} if ok else None
+
+
+def _mk(ig, req, hq):
+    """Mark {ig, req} plus `hq` only when a stronger gate was requested, or None when empty."""
+    m = {"ig": ig, "req": req}
+    if hq:
+        m["hq"] = hq
+    return m if ig or req or hq else None
+
+
 def _mark(v):
-    """One stored mark {ig, req} or None for junk."""
-    if not isinstance(v, dict):
-        return None
-    ig = pl_outcome._num(v.get("ig"))
-    q = v.get("req")
-    req = None
-    if isinstance(q, dict) and pl_outcome._num(q.get("at")) and _to_ok(q.get("to")):
-        req = {"at": pl_outcome._num(q["at"]), "to": q["to"]}
-    return {"ig": ig, "req": req} if ig or req else None
+    """One stored mark or None for junk."""
+    return _mk(pl_outcome._num(v.get("ig")), _sent(v.get("req")), _sent(v.get("hq"))) if isinstance(v, dict) else None
 
 
 def _load(key):
-    """{k: {ig, req}} of repo `key`; {} when missing or unreadable."""
+    """{k: {ig, req[, hq]}} of repo `key`; {} when missing or unreadable."""
     try:
         with open(_path(key), encoding="utf-8") as f:
             d = json.load(f)
@@ -224,7 +234,7 @@ def _load(key):
 
 def _save(key, store):
     """Write marks, the newest FD_STORE_MAX kept (tmp + os.replace, 0600). Caller holds _LOCK."""
-    age = lambda kv: max(kv[1]["ig"], (kv[1]["req"] or {}).get("at") or 0)   # noqa: E731
+    age = lambda kv: max([kv[1]["ig"]] + [(kv[1].get(q) or {}).get("at") or 0 for q in ("req", "hq")])   # noqa: E731
     keep = dict(sorted(store.items(), key=age)[-FD_STORE_MAX:])
     os.makedirs(os.path.dirname(_path(key)), mode=0o700, exist_ok=True)
     _atomic_write(_path(key), json.dumps({"v": 1, "items": keep}, ensure_ascii=False).encode("utf-8"), mode=0o600)
@@ -242,12 +252,13 @@ def _old_keys(rows, ren):
 
 
 def _renamed(store, olds):
-    """Copy of `store` where an item also has the marks stored under its old keys: the later `ig` and the later request win."""
+    """Copy of `store` where an item also has the marks stored under its old keys: the later `ig` and the later requests win."""
+    late = lambda ms, q: max((m[q] for m in ms if m.get(q)), key=lambda x: x["at"], default=None)   # noqa: E731
     out = dict(store)
     for k, ks in olds.items():
         ms = [store[x] for x in [k] + ks if x in store]
         if ms:
-            out[k] = {"ig": max(m["ig"] for m in ms), "req": max((m["req"] for m in ms if m["req"]), key=lambda q: q["at"], default=None)}
+            out[k] = _mk(max(m["ig"] for m in ms), late(ms, "req"), late(ms, "hq"))
     return out
 
 
@@ -261,23 +272,38 @@ def _sorted(items):
     return items[:FD_MAX], len(items) > FD_MAX
 
 
+def _items(proj, rows, store, now):
+    """Every item of `proj`: the ledger fold plus the test run item, each with `rep` and `hq`."""
+    items, k = fold(rows, store, now), item_key("run", "", "", "")
+    m, at = store.get(k) or {}, _req_at(store, k)
+    run = findings_runs.item(proj, now, m.get("ig") or 0)
+    if run:
+        items.append(dict(run, k=k, ig=m.get("ig") or 0, req=m.get("req"), af=findings_runs.after(proj, now, at) if at else None))
+    for it in items:
+        it["rep"] = it["n"] >= FD_REP and it["state"] != "ignored"
+        it["hq"] = (store.get(it["k"]) or {}).get("hq")
+    return items
+
+
 def findings(proj, now=None):
     """(code, {ok, now, items, cut}) for GET /api/findings?proj= — 400 for a project outside the pipeline allow-list."""
     if not pipeline_projects._proj_ok(proj):
         return 400, {"ok": False, "err": "bad proj"}
     now = _now() if now is None else now
+    findings_runs.harvest()
     key = pl_outcome.repo_key(proj)
     rows = _rows(key, now - FD_WIN_S)
-    items, cut = _sorted(fold(rows, _renamed(_load(key), _old_keys(rows, pl_outcome.aliases(key))), now))
+    items, cut = _sorted(_items(proj, rows, _renamed(_load(key), _old_keys(rows, pl_outcome.aliases(key))), now))
     return 200, {"ok": True, "now": now, "items": items, "cut": cut}
 
 
 def set_item(req):
-    """(code, {ok, k, ig, req}) for POST /api/findings/set {proj, k, act: ignore|unignore|req, to (req only)}.
-    Sends nothing: «req» only records that the page sent the DM. An unknown item, project or field = 400."""
+    """(code, {ok, k, ig, req, hq}) for POST /api/findings/set {proj, k, act: ignore|unignore|req|hard, to (req, hard)}.
+    Sends nothing: «req» and «hard» only record that the page sent the DM. An unknown item, project or field = 400, and so is
+    «hard» on an item without `rep`."""
     req = req if isinstance(req, dict) else {}
     proj, k, act, to = req.get("proj"), req.get("k"), req.get("act"), req.get("to")
-    if not (isinstance(k, str) and FD_K.fullmatch(k)) or act not in FD_ACTS or (act == "req" and not _to_ok(to)):
+    if not (isinstance(k, str) and FD_K.fullmatch(k)) or act not in FD_ACTS or (act in FD_SEND and not _to_ok(to)):
         return 400, {"ok": False, "err": "bad request"}
     if not pipeline_projects._proj_ok(proj):
         return 400, {"ok": False, "err": "bad proj"}
@@ -286,18 +312,21 @@ def set_item(req):
     with _LOCK:
         rows = _rows(key, now - FD_WIN_S)
         store, olds = _load(key), _old_keys(rows, pl_outcome.aliases(key))
-        if not any(it["k"] == k for it in fold(rows, store, now)):
+        it = next((x for x in _items(proj, rows, _renamed(store, olds), now) if x["k"] == k), None)
+        if it is None:
             return 400, {"ok": False, "err": "unknown item"}
+        if act == "hard" and not it["rep"]:
+            return 400, {"ok": False, "err": "not repeated"}
         # ⚠the old keys go with this write, or an un-ignore would come back from them on the next read
         store = dict((x, m) for x, m in _renamed(store, {k: olds.get(k, [])}).items() if x not in olds.get(k, ()))
         m = store.get(k) or {"ig": 0, "req": None}
-        if act == "req":
-            m["req"] = {"at": now, "to": to}
+        if act in FD_SEND:
+            m["req" if act == "req" else "hq"] = {"at": now, "to": to}
         else:
             m["ig"] = now if act == "ignore" else 0
-        if m["ig"] or m["req"]:
+        if _mk(m["ig"], m["req"], m.get("hq")):
             store[k] = m
         else:
             store.pop(k, None)
         _save(key, store)
-    return 200, {"ok": True, "k": k, "ig": m["ig"], "req": m["req"]}
+    return 200, {"ok": True, "k": k, "ig": m["ig"], "req": m["req"], "hq": m.get("hq")}

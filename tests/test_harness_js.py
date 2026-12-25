@@ -37,7 +37,7 @@ def _js(body):
 def _js_tools(body):
     """Like _js, with web/js/47-tools.js loaded first (the «Tools» view that hosts «Config map» and the joined skill/MCP rows)."""
     src = _STUB + i18n_switch() + "const document = {addEventListener(){}};\n"
-    for p in (os.path.join(ROOT, "web", "js", "47-tools.js"), _F):
+    for p in (os.path.join(ROOT, "web", "js", "47-tools.js"), _F, os.path.join(ROOT, "web", "js", "47u-harness-common.js")):
         with open(p, encoding="utf-8") as f:
             src += f.read() + "\n"
     return json.loads(subprocess.run(node_e(src + body), capture_output=True, text=True, check=True, encoding="utf-8").stdout)
@@ -429,14 +429,20 @@ class Harness(unittest.TestCase):
         self.assertIn('data-hnvdgo=bad', h)   # the list repeats the check line so stepping continues there
         self.assertNotIn("hncfgw", h)
         h = hh.split("class=\"hncfgw\">", 1)[1] + h   # rows only: the fold, then the list
-        self.assertRegex(h, r'<tr class="tvwr hnvd hnvd-bad" data-tid="mcp:000000000007" tabindex=0 data-hnvd="v\d+" data-hnvdl=bad>')
+        cm = d["common"]   # R4: user/plugin rows are counted and drawn apart; the plugin server keeps its reason in the list, unstepped
+        self.assertEqual((cm["bad"], cm["check"], vc["bad"], vc["check"]), (2, 3, 1, 3))
+        shared = h.split('<tr class="tvwr" data-tid="mcp:000000000007" tabindex=0>', 1)[1].split("</tr>", 2)[1]
+        self.assertIn('<span class="hnvdr hnvd-bad">', shared)
+        self.assertIn("모든 프로젝트", shared)
+        self.assertNotIn("data-hnvd", shared)
+        self.assertEqual(hh.count("<div class=hncomr>"), cm["bad"] + cm["check"])
         self.assertLess(hh.index("class=hnvdl>"), hh.index("훅 흐름"))
         self.assertIn('data-hnvdgo=bad title="다음 항목으로 이동">문제 <b>%d</b>' % vc["bad"], h)
         self.assertIn('data-hnvdgo=check', h)
         self.assertIn("정상 %d" % vc["ok"], h)
         self.assertEqual(h.count('data-hnvdl=bad'), vc["bad"])
         self.assertEqual(h.count('data-hnvdl=check'), vc["check"])
-        self.assertEqual(h.count("class=\"hnvdr"), vc["bad"] + vc["check"])
+        self.assertEqual(h.count("class=\"hnvdr"), vc["bad"] + vc["check"] + 1)   # + the shared server's reason in the list
         for t in ("스크립트 파일이 없음", "matcher «Edit|Write»", "settings.json, .claude/settings.json", "Stop 에서 최대 90초",
                   "큰 규칙 파일 (51400자)","파이프라인 &lt;x&gt; · 배포", "연결 실패 기록이 마지막"):
             self.assertIn(t, h)

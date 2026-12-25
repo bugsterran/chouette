@@ -72,18 +72,18 @@ function hnVdTxt(v, kind){
   }
   return T(HN_VDL[v.lvl], 'verdict');
 }
-function hnVd(x){ const v = x && x.vd; return v && HN_VDL[v.lvl] ? v : null; }   // ⚠lvl is whitelisted: it lands in class/attr names
+function hnVd(x){ const v = x && x.vd; return v && !v.c && HN_VDL[v.lvl] ? v : null; }   // ⚠lvl is whitelisted: it lands in class/attr names; `c` = shared by every project, drawn in 47u only
 function hnVdCls(x){ const v = hnVd(x); return v ? ' hnvd hnvd-' + v.lvl : ''; }
 function hnVdAttr(x){ const v = hnVd(x); return v ? ' data-hnvd="' + esc(v.id || '') + '" data-hnvdl=' + v.lvl : ''; }
 function hnVdRow(x, kind){ const v = hnVd(x); return v ? '<span class="hnvdr hnvd-' + v.lvl + '">' + esc(hnVdTxt(v, kind)) + '</span>' + (typeof hnNxFold === 'function' ? hnNxFold(v.why, x) : '') : ''; }   // 47g «Next step»
-// Check-results line; a count chip jumps to the next flagged row of that level.
-function hnVdLine(c){
+// Check-results line; a count chip jumps to the next flagged row of that level. com = counts of the shared rows (47u), txt = plain text instead of its button.
+function hnVdLine(c, com, txt){
   if(!c || typeof c !== 'object') return '';
   const k = x => Number(c[x]) || 0;
   return '<div class=hnvdl><b>' + esc(T('Check results')) + '</b>' + ['bad', 'check'].map(l => k(l)
       ? '<button class="hnvdc hnvd-' + l + '" data-hnvdgo=' + l + ' title="' + esc(T('Go to the next one')) + '">' + esc(T(HN_VDL[l], 'verdict')) + ' <b>' + k(l) + '</b></button>'
       : '<span class="hnvdc hnvdz">' + esc(T(HN_VDL[l], 'verdict')) + ' 0</span>').join('')
-    + '<span class="hnvdc hnvdz">' + esc(T('ok')) + ' ' + k('ok') + '</span></div>';
+    + '<span class="hnvdc hnvdz">' + esc(T('ok')) + ' ' + k('ok') + '</span>' + (typeof hnComSum === 'function' ? hnComSum(com, txt) : '') + '</div>';
 }
 // Flagged rows live in two views: the report's «Config map» fold (.hncfgw) and, under Claude Code, the Tools tab list (.tvw skill/MCP rows).
 function hnTlOn(){ return typeof TLVIEW !== 'undefined' && mainView === 'tools' && TLVIEW === 'tools'; }
@@ -567,9 +567,9 @@ function hnHtml(){
   else if(!d) body = '<div class=hidnote>' + esc(T('Loading…')) + '</div>';
   else if(d.ok === false) body = '<div class=hidnote>' + esc(T('Could not read the harness')) + (d.msg ? ' — ' + esc(hnMsg(d.msg)) : '') + '</div>';
   // Report + check-results line (its counts step the «Config map» fold, then the Tools tab list), then «How to read this» and raw «Gate runs», closed by default; viewer-wide blocks last.
-  else body = hnReport(d) + hnVdLine(d.verdict) + hnCfgHtml(proj, true) + hnReadHtml()
+  else body = hnReport(d) + hnVdLine(d.verdict, d.common) + hnCfgHtml(proj, true) + hnReadHtml()
     + '<details class="hnmore hnruns" data-hnmore=runs' + (HN.fold.runs ? ' open' : '') + '><summary><div class=brh2><b>' + esc(T('Gate runs')) + '</b></div></summary>'
-    + hnRes(d.evidence, true) + '</details>' + hnGlobal(d);
+    + hnRes(d.evidence, true) + '</details>' + (typeof hnCommon === 'function' ? hnCommon(d) : '') + hnGlobal(d);
   return '<div class=hnw>' + (proj ? hnPlatSwitch(HN.plats) : '') + body + '</div>';
 }
 const HN_READ = [['Caught (red→green)', 'a gate failed and a later run of the same gate passed: a defect found and fixed before it shipped'],

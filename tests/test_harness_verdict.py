@@ -53,7 +53,7 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(self._why(self.pre[2]), ("check", "dup"))
         self.assertEqual(self.pre[2]["vd"]["vp"]["srcs"], ["user", "project"])
         self.assertEqual(self.pre[3]["vd"]["vp"], {"ev": "PreToolUse", "timeout": 60, "def": False})
-        self.assertEqual(self.pre[4]["vd"], {"lvl": "check", "why": "idle", "vp": {"days": 30, "matcher": "Write"}, "id": self.pre[4]["vd"]["id"]})
+        self.assertEqual(self.pre[4]["vd"], {"lvl": "check", "why": "idle", "vp": {"days": 30, "matcher": "Write"}, "id": self.pre[4]["vd"]["id"], "c": 1})
         self.assertIsNone(self._why(self.pre[5]))
 
     def test_idle_only_from_nomatch(self):
@@ -85,15 +85,43 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(self._why(b["skills"][0]), ("bad", "ref_missing"))
         self.assertEqual(self._why(b["mcps"][0]), ("bad", "mcp_fail"))
         self.assertIsNone(self._why(b["mcps"][1]))
-        self.assertEqual(b["verdict"], {"bad": 4, "check": 4, "ok": 9})
-        ids = [r["vd"]["id"] for e in b["events"] for r in e["hooks"] if "vd" in r]
+        self.assertEqual((b["verdict"], b["common"]), ({"bad": 3, "check": 1, "ok": 4}, {"bad": 1, "check": 3, "ok": 5}))   # user hooks + the user skill = common
+        ids =[r["vd"]["id"] for e in b["events"] for r in e["hooks"] if "vd" in r]
         ids += [r["vd"]["id"] for k in ("rules", "agents", "skills", "mcps") for r in b[k] if "vd" in r]
         self.assertEqual(ids, ["v%d" % i for i in range(8)])
 
     def test_rerun_is_idempotent_and_empty_body(self):
         b = V.verdict(self.b, 30)
-        self.assertEqual(b["verdict"], {"bad": 4, "check": 4, "ok": 9})
-        self.assertEqual(V.verdict({}, 7)["verdict"], {"bad": 0, "check": 0, "ok": 0})
+        self.assertEqual((b["verdict"], b["common"]), ({"bad": 3, "check": 1, "ok": 4}, {"bad": 1, "check": 3, "ok": 5}))
+        e = V.verdict({}, 7)
+        self.assertEqual((e["verdict"], e["common"]), ({"bad": 0, "check": 0, "ok": 0},) * 2)
+
+    def test_shared_rows_counted_apart(self):
+        """[R4] 20 user/plugin flags = nothing of the project's own; 4 project flags count for the project only."""
+        shared = [_hook(cmd="gone.py", miss=1)] + [_hook(cmd="u%d.py" % i, timeout=60) for i in range(11)] \
+            + [_hook(cmd="p%d.mjs" % i, timeout=60, scope="plugin", src="plugin", plug="pg") for i in range(8)]
+        own = [_hook(cmd="o%d.py" % i, timeout=60, scope="project", src="project") for i in range(4)]
+        zero = {"bad": 0, "check": 0, "ok": 0}
+        b = V.verdict({"events": [{"ev": "Stop", "hooks": list(shared)}]}, 30)
+        self.assertEqual((b["verdict"], b["common"]), (zero, {"bad": 1, "check": 19, "ok": 0}))
+        self.assertTrue(all(h["vd"]["c"] == 1 for h in b["events"][0]["hooks"]))
+        b = V.verdict({"events": [{"ev": "Stop", "hooks": shared + own}]}, 30)
+        self.assertEqual((b["verdict"], b["common"]), (dict(zero, check=4), {"bad": 1, "check": 19, "ok": 0}))
+        self.assertEqual(["c" in h["vd"] for h in b["events"][0]["hooks"]], [True] * 20 + [False] * 4)
+        # a stage that names a missing agent (scope "") and rows with no scope stay the project's
+        b = V.verdict({"agents": [{"name": "ghost", "scope": "", "pipes": [{"pipe": "p", "stage": "s"}]}], "mcps": [{"name": "m", "status": "fail"}],
+                       "rules": [{"scope": "user", "size": 50000, "chars": 45000}, {"scope": "project", "size": 50000, "chars": 45000}]}, 30)
+        self.assertEqual((b["verdict"], b["common"]), ({"bad": 2, "check": 1, "ok": 0}, dict(zero, check=1)))
+
+    def test_project_twin_never_flags_a_shared_row(self):
+        """[R4] the same command in a project and a plugin: the project's row is the duplicate, so the common group is equal in every project."""
+        pj, pg = _hook(scope="project", src="project", ch="aa11", n=1), _hook(scope="plugin", src="plugin", ch="aa11", n=1)
+        b = V.verdict({"events": [{"ev": "Stop", "hooks": [pj, pg]}]}, 30)
+        self.assertEqual((pj["vd"]["why"], pj["vd"]["vp"]["srcs"], "vd" in pg), ("dup", ["plugin", "project"], False))
+        self.assertEqual((b["verdict"]["check"], b["common"]["check"]), (1, 0))
+        us, pg, pj = _hook(ch="aa11", n=1), _hook(scope="plugin", src="plugin", ch="aa11", n=1), _hook(scope="project", src="project", ch="aa11", n=1)
+        V.verdict({"events": [{"ev": "Stop", "hooks": [us, pj, pg]}]}, 30)
+        self.assertEqual((pg["vd"]["vp"]["srcs"], pj["vd"]["vp"]["srcs"]), (["user", "plugin"], ["user", "plugin", "project"]))
 
     def test_rule_big_counts_characters(self):
         rows = [{"size": 60000, "chars": 40000}, {"size": 60000, "chars": 40001}, {"size": 60000, "chars": None}, {"size": 60000}]

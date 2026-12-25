@@ -13,6 +13,7 @@ from tests.test_harness_js import _STUB
 _HN = os.path.join(ROOT, "web", "js", "47b-harness.js")
 _TL = os.path.join(ROOT, "web", "js", "47-tools.js")
 _NX = os.path.join(ROOT, "web", "js", "47g-harness-next.js")
+_CM = os.path.join(ROOT, "web", "js", "47u-harness-common.js")
 # Recorders replace the plain stubs: localStorage writes, view switches, repaints and the next-frame callback.
 _REC = ("var LS = [], MV = [], SV = [], TLV = [], TLP = [], RAF = [], SCR = [], QSEL = null, TLVIEW = 'tools';"
         " function lsSet(k, v){ LS.push([k, v]); } function setMainView(v){ MV.push(v); mainView = v; }"
@@ -33,7 +34,7 @@ _DATA = {"ok": True, "events": [{"ev": "Stop", "hooks": [{"cmd": "c.sh", "n": 3,
 def _js(body, stub=_STUB, tools=False, nx=False):
     src = stub.replace("function lsSet(){} function plPaint(){ PAINTS++; } function setMainView(){}", "function plPaint(){ PAINTS++; }")
     src += _REC + i18n_switch() + _DOC
-    for p in ([_TL] if tools else []) + [_HN] + ([_NX] if nx else []):
+    for p in ([_TL] if tools else []) + [_HN, _CM] + ([_NX] if nx else []):
         with open(p, encoding="utf-8") as f:
             src += f.read() + "\n"
     pre = "HN.data[hnKey('/w/a')] = %s; HN.at[hnKey('/w/a')] = NOW; HN.plats = ['cc', 'cx'];" % json.dumps(_DATA)
@@ -190,6 +191,26 @@ class ToolsConfigMap(unittest.TestCase):
         self.assertIn('<tr class="tvwr tvwmiss hnvd hnvd-check" data-hnvd="v4" data-hnvdl=check>', h)   # flagged, not listed: still reachable
         self.assertNotIn(">fine<", h)   # an unflagged server with no list item is not added
         self.assertEqual(h.split("class=tvwg", 1)[1].count("data-hnvdl="), 2)   # list rows only (the Config map keeps its hook row)
+
+    def test_shared_row_not_stepped(self):
+        """[R4] a user MCP failure shows its reason in Tools, marked «all projects», outside the counts and stepping."""
+        h = self._paint(" D.verdict = {bad: 0, check: 0, ok: 4}; D.common = {bad: 2, check: 0, ok: 1}; D.skills = [];"
+                        " D.mcps = [{name: 'm1', scope: 'user', tid: 'm1', status: 'fail', vd: {lvl: 'bad', why: 'mcp_fail', vp: {name: 'm1'}, id: 'v3', c: 1}},"
+                        " {name: 'lo<st>', scope: 'user', tid: 'mx', vd: {lvl: 'bad', why: 'mcp_fail', vp: {}, id: 'v4', c: 1}},"
+                        " {name: 'odd', scope: 'user', tid: 'mz', vd: {lvl: '<bad>', why: 'mcp_fail', vp: {}, id: 'v5', c: 1}}];")
+        self.assertIn('<tr class="tvwr" data-tid="m1" tabindex=0>', h)
+        self.assertEqual(h.count('<tr class=tvwvdr><td colspan=7><span class="hnvdr hnvd-bad">연결 실패 기록이 마지막'), 2)
+        self.assertEqual(h.count("<em class=hnsc>모든 프로젝트</em>"), 2)
+        self.assertIn('<tr class="tvwr tvwmiss"><td class=brd>', h)   # not in the list: still shown with its reason
+        self.assertIn("lo&lt;st&gt;", h)
+        self.assertNotIn(">odd<", h)   # an unknown level is no notice
+        self.assertNotIn("data-hnvd", h)   # no row and no count to step to
+        self.assertIn("<span class=hncoms>모든 프로젝트 공통", h)   # plain text here: the group lives in the report
+        self.assertNotIn("data-hncomgo", h)
+        r = _js(_ROWS + " TOOLS = {ok: true, items: []}; const D = HN.data[hnKey('/w/a')]; D.verdict.bad = 2; D.common = {bad: 5, check: 0, ok: 0};"
+                " VIEWS = {'.hncfgw': BOX(['h1', 'h2']), '.tvw': BOX([])}; const at = [];"
+                " for(let i = 0; i < 3; i++){ hnVdGo('bad'); at.push(HN.vdAt.bad); } console.log(JSON.stringify([at, TLV]))", tools=True)
+        self.assertEqual(r, [["h1", "h2", "h1"], []])   # the shared 5 never send the step to the other view
 
     def test_r3_cc_boxes_until_tools_list_is_ok(self):
         r = _js(" const a = hnCfgHtml(PLS.proj); TOOLS = {ok: false, msg: 'x'}; const b = hnCfgHtml(PLS.proj);"

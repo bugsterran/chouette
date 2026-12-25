@@ -33,6 +33,7 @@ EV_RES = ("pass", "fail")    # anything else is "unknown"
 EV_STEP = re.compile(r"[a-z0-9_-]{1,20}")
 EV_MODE = re.compile(r"[a-z0-9_-]{1,20}")
 EV_HEAD = re.compile(r"[0-9a-f]{4,40}")
+EV_COMMIT = re.compile(r"[0-9a-f]{40,64}")   # full id in a ref file
 EV_LANG = re.compile(r"[a-z]{2,5}")
 EV_CM_N = 30          # newest commits matched against plrun commit stamps
 EV_CM_TTL = 20.0      # s; the pipeline view polls evidence every 20 s
@@ -240,6 +241,40 @@ def _git_log(repo):
 
 def _now():
     return time.time()
+
+
+def _line_in(p):
+    """Path text of a `.git`, `commondir` or ref file; only line ends are trimmed, as git does."""
+    return os.fsdecode(config.read_bytes(p, 65536).rstrip(b"\r\n"))
+
+
+def _packed(p, ref):
+    """Commit id of `ref` in the packed-refs file `p`, '' when it is not there."""
+    want = b" " + os.fsencode(ref)
+    return next((ln[:-len(want)].decode("ascii", "replace") for ln in config.read_bytes(p).splitlines() if ln.endswith(want)), "")
+
+
+def head7(repo):
+    """First 7 characters of the commit checked out in `repo` (its .git folder or file), '' when unknown. Files only, no
+    process: HEAD, then the ref in the git dir or the common dir, then packed-refs."""
+    try:
+        g = os.path.join(repo, ".git")
+        if os.path.isfile(g):
+            line = _line_in(g)
+            if not line.startswith("gitdir: "):
+                return ""
+            g = os.path.join(repo, line[8:])
+        h = _line_in(os.path.join(g, "HEAD"))
+        if h.startswith("ref: "):
+            ref, cd = h[5:].strip(), os.path.join(g, "commondir")
+            if not ref.startswith("refs/") or ".." in ref.split("/"):   # ⚠HEAD is a repo file: never read outside the git dir
+                return ""
+            common = os.path.join(g, _line_in(cd)) if os.path.isfile(cd) else g
+            loose = [p for p in (os.path.join(g, ref), os.path.join(common, ref)) if os.path.isfile(p)]
+            h = _line_in(loose[0]) if loose else _packed(os.path.join(common, "packed-refs"), ref)
+    except (OSError, ValueError):
+        return ""
+    return h[:7] if EV_COMMIT.fullmatch(h) else ""
 
 
 def _parse_log(text):

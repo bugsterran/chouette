@@ -102,6 +102,11 @@ class HarnessPlatTest(unittest.TestCase):
         self.assertEqual((m["web.api"]["transport"], m["web.api"]["on"], m["web.api"]["status"]), ("http", False, ""))
         self.assertEqual([r["path"].split(os.sep)[-2:] for r in b["rules"]],
                          [["codex", "AGENTS.md"], ["repo", "AGENTS.md"], ["proj", "AGENTS.md"]])
+        self.assertEqual([r["scope"] for r in b["rules"]], ["user", "project", "project"])
+        rows = [h for e in b["events"] for h in e["hooks"] if h["on"]] + b["rules"] + b["agents"] + b["skills"] + b["mcps"]
+        n = [sum(b[k].values()) for k in ("verdict", "common")]   # R4: other CLIs split the same way
+        self.assertEqual(n, [sum(1 for r in rows if (r["scope"] in ("user", "plugin")) is c) for c in (False, True)])
+        self.assertGreater(min(n), 0)
         self.assertEqual(b["counts"], {"skill": 0, "cmd": 1, "mcp": 1})
         self.assertEqual((b["plat"], b["scanning"]), ("cx", False))
 

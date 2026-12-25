@@ -7,13 +7,13 @@ function hnFdHtml(proj){
   fdPoll(proj, Date.now());
   const c = FD.cache[proj];
   if(!c) return '';
-  if(!c.items.length) return '<div class="hidnote hnfde">' + esc(T('No gate or judge findings in the last 30 days')) + '</div>';
+  if(!c.items.length) return '<div class="hidnote hnfde">' + esc(T('No gate, judge or test run findings in the last 30 days')) + '</div>';
   const n = {}, rank = {};
   FD_ORDER.forEach((s, i) => { n[s] = 0; rank[s] = i; });
   c.items.forEach(x => { n[x.state]++; });
   const its = c.items.map((x, i) => [x, i]).sort((a, b) => rank[a[0].state] - rank[b[0].state] || a[1] - b[1]).map(a => a[0]);   // stable: server order within a state
   const now = Date.now() / 1000;
-  return '<div class=hnfd><div class=brh2><b>' + esc(T('Findings')) + '</b> <i>' + esc(T('gate catches and judge n items, last 30 days')) + '</i></div>'
+  return '<div class=hnfd><div class=brh2><b>' + esc(T('Findings')) + '</b> <i>' + esc(T('gate catches, judge n items and failed test runs, last 30 days')) + '</i></div>'
     + '<div class=hnfdc>' + FD_ORDER.map(s => '<span class=hnfdn>' + fdStat(s) + ' <b>' + n[s] + '</b></span>').join('') + '</div>'
     + '<ul class="stat-rows fdl">' + its.map(x => fdRow(proj, x, true, now)).join('') + '</ul>' + fdCutHtml(c) + fdNoteHtml(proj) + '</div>';
 }

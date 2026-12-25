@@ -196,7 +196,8 @@ class Store(unittest.TestCase):
         self.assertEqual((code, out["ok"], out["cut"], out["now"]), (200, True, False, NOW))
         self.assertEqual(states(out["items"]), {("gate", "verify", ""): "unresolved", ("judge", "review", "cites-lines"): "unresolved"})
         for it in out["items"]:
-            self.assertEqual(set(it), {"k", "kind", "pipe", "stage", "id", "state", "n", "first", "last", "run", "ig", "req", "af"})
+            self.assertEqual(set(it), {"k", "kind", "pipe", "stage", "id", "state", "n", "first", "last", "run", "ig", "req", "af", "rep", "hq"})
+            self.assertEqual((it["rep"], it["hq"]), (False, None))
             self.assertIsNone(it["af"])                              # no request, no counts
 
     def test_rows_sorted_by_end_and_gr_whitelisted(self):
@@ -233,6 +234,37 @@ class Store(unittest.TestCase):
         FD.set_item({"proj": self.proj, "k": self.gk, "act": "unignore"})
         it = [x for x in FD.findings(self.proj)[1]["items"] if x["k"] == self.gk][0]
         self.assertEqual((it["state"], it["ig"], it["req"]), ("unresolved", 0, {"at": NOW, "to": "mbox-a"}))
+
+    def test_hard_mark(self):
+        """R3: act `hard` records the sent gate request, only for an item that failed 3 times and is not ignored."""
+        key, ask = OC.repo_key(self.proj), {"proj": self.proj, "k": self.gk, "act": "hard", "to": "mbox-a"}
+        self.assertEqual(FD.set_item(ask), (400, {"ok": False, "err": "not repeated"}))
+        self.assertFalse(os.path.exists(FD._path(key)))
+        with open(OC._ledger_path(key), "a", encoding="utf-8") as f:
+            for ago in (90, 80):
+                f.write(json.dumps(row(NOW - ago, gc={"verify": 1}, ss={"verify": "back"})) + "\n")
+        req = {"at": NOW - 5, "to": "mbox-b"}
+        FD._save(key, {self.gk: {"ig": NOW - 500, "req": req}})
+        self.assertEqual(FD.set_item(dict(ask, to=""))[0], 400)
+        self.assertEqual(FD.set_item(ask), (200, {"ok": True, "k": self.gk, "ig": NOW - 500, "req": req, "hq": {"at": NOW, "to": "mbox-a"}}))
+        self.assertEqual(FD._load(key), {self.gk: {"ig": NOW - 500, "req": req, "hq": {"at": NOW, "to": "mbox-a"}}})
+        it = [x for x in FD.findings(self.proj)[1]["items"] if x["k"] == self.gk][0]
+        self.assertEqual((it["n"], it["rep"], it["req"], it["hq"]), (3, True, req, {"at": NOW, "to": "mbox-a"}))
+        FD.set_item(dict(ask, act="unignore"))
+        self.assertEqual(FD._load(key)[self.gk]["hq"], {"at": NOW, "to": "mbox-a"})
+        FD.set_item(dict(ask, act="ignore"))
+        self.assertEqual(FD.set_item(ask)[0], 400)   # ignored: no gate request
+        self.assertEqual(post("/api/findings/set", ask)[0], 403)
+        self.assertEqual(post("/api/findings/set", ask, origin="http://evil.example")[0], 403)
+
+    def test_hard_mark_follows_a_rename(self):
+        """R3: a gate request under the old pipeline name still shows, and the newest one wins."""
+        key, nk = self._rename(row(NOW - 300, gc={"verify": 1}, ss={"verify": "back"}))
+        hq = lambda t: {"at": t, "to": "mbox-a"}   # noqa: E731
+        FD._save(key, {self.gk: {"ig": 0, "req": None, "hq": hq(NOW - 90)}})
+        self.assertEqual(FD.findings(self.proj)[1]["items"][0]["hq"], hq(NOW - 90))
+        FD._save(key, {self.gk: {"ig": 0, "req": None, "hq": hq(NOW - 90)}, nk: {"ig": 0, "req": None, "hq": hq(NOW - 200)}})
+        self.assertEqual(FD.findings(self.proj)[1]["items"][0]["hq"], hq(NOW - 90))
 
     def _rename(self, *rows):
         key = OC.repo_key(self.proj)

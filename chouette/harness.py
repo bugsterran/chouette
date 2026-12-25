@@ -373,10 +373,10 @@ def _hook_rows(items, proj, uses, paths=None, since="", other=None, scan=False):
 
 def _rule_list(proj):
     root = ctxsrc._git_root(proj) or ""
-    rows = [(r["path"], r["bytes"]) for r in ctxsrc._instr_files(proj, root)]
+    rows = [(r["path"], r["bytes"], "user" if r["scope"] in ("user", "user-rule") else "project") for r in ctxsrc._instr_files(proj, root)]
     mem = ctxsrc._memory(proj, root)
     if mem["index"]:
-        rows.append((mem["index"], mem["bytes"]))
+        rows.append((mem["index"], mem["bytes"], "project"))   # ⚠under ~/.claude, but one per project
     return rows
 
 
@@ -391,8 +391,8 @@ def _rule_chars(p, size):
 
 
 def _rule_rows(proj):
-    return [{"path": toolinv._abbrev(p), "size": n, "chars": _rule_chars(p, n), "order": i + 1, "open": "r:%d" % i}
-            for i, (p, n) in enumerate(_rule_list(proj))]
+    return [{"path": toolinv._abbrev(p), "scope": sc, "size": n, "chars": _rule_chars(p, n), "order": i + 1, "open": "r:%d" % i}
+            for i, (p, n, sc) in enumerate(_rule_list(proj))]
 
 
 def _agent_path(proj, name):

@@ -51,11 +51,17 @@ function hnRmPaint(){
     if(f) f.focus({ preventScroll: true });
   }
 }
-let HNRM_FROM = '';   // opener selector: chips are rebuilt by repaints, so focus returns by attribute, not by node
+let HNRM_FROM = '', HNRM_AT = 0;   // opener selector: chips are rebuilt by repaints, so focus returns by attribute, not by node; AT = which of its matches
 function hnRmClose(){
   HNRM = null; hnRmPaint();
-  const b = HNRM_FROM && document.querySelector(HNRM_FROM);
+  const l = HNRM_FROM ? document.querySelectorAll(HNRM_FROM) : [], b = l[HNRM_AT] || l[0];
   if(b) b.focus({ preventScroll: true });
+}
+// ⚠A shared notice has the same button on the Config map, which comes first and may be folded; one plugin can own several rows of the group.
+function hnRmFrom(b){
+  const g = b.closest('.hncom'), at = b.dataset.hnrmp ? '[data-hnrmp="' + CSS.escape(b.dataset.hnrmp) + '"]' : '[data-hnrm="' + CSS.escape(b.dataset.hnrm) + '"]';
+  HNRM_FROM = (g ? '.hnw .hncom ' : '.hnw ') + at;
+  HNRM_AT = g ? Math.max(0, Array.from(g.querySelectorAll(at)).indexOf(b)) : 0;
 }
 // ⚠hnLoad drops a forced load while a poll fetch is in flight; that fetch predates the write, so wait for it (bounded).
 function hnRmReload(proj, n){
@@ -90,7 +96,7 @@ document.addEventListener('click', e => {
   const b = t.closest('.hnw [data-hnrm], .hnw [data-hnrmp]');
   if(b){
     e.stopPropagation(); e.preventDefault();
-    HNRM_FROM = b.dataset.hnrmp ? '.hnw [data-hnrmp="' + CSS.escape(b.dataset.hnrmp) + '"]' : '.hnw [data-hnrm="' + CSS.escape(b.dataset.hnrm) + '"]';
+    hnRmFrom(b);
     if(b.dataset.hnrmp){ HNRM = { st: 'plug', plug: b.dataset.hnrmp }; hnRmPaint(); }
     else hnRmPreview(PLS.proj, b.dataset.hnrm);
     return;

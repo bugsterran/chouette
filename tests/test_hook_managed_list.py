@@ -261,7 +261,7 @@ class ManagedListTest(unittest.TestCase):
         ev = self._rows()
         body = HV.verdict({"events": [{"ev": e, "hooks": hs} for e, hs in ev.items()]}, 30)
         return ({e: [h for h in hs if h["scope"] != "managed"] for e, hs in ev.items()},
-                [r for r in TV.scan_items(30) if r["scope"] != "managed"], body["verdict"])
+                [r for r in TV.scan_items(30) if r["scope"] != "managed"], (body["verdict"], body["common"]))
 
     def test_user_rows_unchanged(self):
         """[R5] runs, average, k, `over`, flags, Load share and verdict of the user's hooks do not move."""
@@ -282,10 +282,10 @@ class ManagedListTest(unittest.TestCase):
     def test_no_verdict(self):
         """[R5] a managed twin of a user hook, with no timeout, flags neither and counts in no total."""
         twin = _cmd("python3 /u/guard.py", timeout=5)
-        before = self._all()[0]["verdict"]
+        a = self._all()[0]
         self._remote({"PreToolUse": [_grp("Bash", twin, _cmd("/o/slow.sh"))]})
         b = self._all()[0]
-        self.assertEqual(b["verdict"], before)
+        self.assertEqual((b["verdict"], b["common"]), (a["verdict"], a["common"]))
         hs = next(e for e in b["events"] if e["ev"] == "PreToolUse")["hooks"]
         self.assertEqual([(h["scope"], "vd" in h and h["vd"]["why"] == "dup") for h in hs], [("user", False)] * 2 + [("managed", False)] * 2)
         self.assertFalse(any("vd" in h for h in hs if h["scope"] == "managed"))

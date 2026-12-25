@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Harness: test and build runs are recorded in every project also when their output is cut or combined with other commands, such as `npm test | tail -5`. "Gate runs" shows passed, failed and skipped counts read from the test tool's own summary, marked "read from summary", or "ran, result unknown" when there is no summary Chouette knows. Only the counts are stored, never the command, the output or test names, and such a pass never allows a commit that needs a gate.
 - Harness: more test commands are recognised: `npm run test:unit`, `npx vitest`, `jest`, `node --test`, `python -m unittest`, `./mvnw test`, `./gradlew -q test`, and a test that follows other commands on the same line.
+- Findings: failed test runs are listed in every project, with or without a pipeline. A line opens when the tests stay failed for 30 minutes or a commit is made while they fail, and resolves when the same number of tests or more pass. A run of less than half the usual number of tests does not open a line. Test counts are kept for 30 days; commands, output and test names are not.
+- Findings: "Request stronger gate" on a gate, judge or test line that failed three or more times in 30 days. It shows a draft asking a session to propose a stronger check, and sends it only after you confirm.
+- Harness: "Common to all projects" lists the check results of your user settings and plugins once, with the reason and the next step.
 - Structure: a search box above the «Edges» list finds edges by module name or id, kind, label, evidence file or symbol; `A → B` lists one direction only.
 - Structure: «Stylesheets» in the JSP and HTML preview picks CSS files of the repo, in order, for every preview of that project; useful when a page's stylesheets are not linked in the file itself. A file that is gone shows as «Not found».
 - Pipelines: a stage can use the `fable` model, in the stage panel's model list and in the pipeline file.
@@ -19,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Harness and Tools: "Check results" counts only the project's own settings. User settings and plugins used to add the same notices to every project.
 - Pipelines: stage boxes on the canvas no longer have a coloured bar on the left; the border and background tint show the kind of stage.
 - Pipelines: the running stage's border pulses again, on the canvas and in the «Workflow» view; it replaces the small spinner in the box.
 

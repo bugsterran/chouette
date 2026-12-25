@@ -36,9 +36,9 @@ function tvwHn(items){
   [['skill', d.skills], ['mcp', d.mcps]].forEach(([k, rows]) => (Array.isArray(rows) ? rows : []).forEach(x => {
     if(!x) return;
     if(x.tid && ids.has(x.tid)) by[x.tid] = x;
-    else if(k === 'skill' || hnVd(x)) miss[k].push(x);   // ⚠a flagged row with no list item must stay reachable from «Check results»
+    else if(k === 'skill' || hnVd(x) || tvwCom(x)) miss[k].push(x);   // ⚠a flagged row with no list item must stay reachable from «Check results»
   }));
-  return { by, miss, vd: d.verdict };
+  return { by, miss, vd: d.verdict, com: d.common };
 }
 // Reasons tvwHn is null that the person can act on: the project comes from the Pipelines tab (this tab has no picker),
 // and the platform is the Harness report's global switch. ⚠Every non-cc reason must show, or the list loses chips silently.
@@ -53,7 +53,9 @@ function tvwHnNote(){
 }
 // Stage chips in the Name cell, check result in a full-width row below (the Flags cell is too narrow for «Next step»).
 function tvwPipes(h){ return h && Array.isArray(h.pipes) && h.pipes.length ? ' ' + h.pipes.map(hnPipeChip).join('') : ''; }
-function tvwVdRow(h){ return h && hnVd(h) ? '<tr class=tvwvdr><td colspan=7>' + hnVdRow(h) + '</td></tr>' : ''; }
+// Flagged row every project shares (47u): its reason shows, but it is never counted or stepped here.
+function tvwCom(h){ return typeof hnComVd === 'function' ? hnComVd(h) : null; }
+function tvwVdRow(h){ return h && (hnVd(h) || tvwCom(h)) ? '<tr class=tvwvdr><td colspan=7>' + (hnVd(h) ? hnVdRow(h) : hnComVdRow(h)) + '</td></tr>' : ''; }
 // ⚠load null = not measured (other CLI, MCP needs a connection, hook still scanning): blank with a reason, never 0.
 function tvwLoadCell(r){
   if(r.load == null){
@@ -161,7 +163,7 @@ function paintTools(box){
   else if(!TOOLS.ok) body = '<div class=hidnote>' + esc(T('Could not read the tool list')) + (TOOLS.msg ? ' — ' + esc(TOOLS.msg) : '') + '</div>';
   else {
     const items = TOOLS.items || [], hn = tvwHn(items), mp = tvwMultiPlat(items);
-    body = (hn ? hnVdLine(hn.vd) : tvwHnNote())   // check line here too, so stepping continues in this list
+    body = (hn ? hnVdLine(hn.vd, hn.com, true) : tvwHnNote())   // check line here too, so stepping continues in this list
       + (TOOLS.scanning ? '<div class=hidnote>' + esc(T('Counting uses…')) + '</div>' : '')
       + '<div class=hidnote>' + esc(T('Load = tokens of name + description (skills, agents, commands) or average injected bytes per run (hooks) · click a row to view its content')) + '</div>'
       + tvwPlugins(TOOLS.plugins, TOOLS.loadTotal)

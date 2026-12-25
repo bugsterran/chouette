@@ -186,6 +186,7 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual(ag["verifier"]["scope"], "")
         self.assertEqual(sorted(s["stage"] for s in ag["verifier"]["pipes"]), ["검증", "재검증"])
         self.assertEqual([r["order"] for r in b["rules"]], [1, 2])
+        self.assertEqual([r["scope"] for r in b["rules"]], ["user", "project"])   # R4: only the files of the Claude folder are shared
         self.assertEqual(sorted(b["counts"]), ["cmd", "mcp", "skill"])
         self.assertFalse(b["scanning"])
 

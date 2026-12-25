@@ -17,8 +17,22 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Ledger `gr` (`plf_ledger._gate_results`): a pass needs a recorded rc 0.** `gc` counts declared loop-backs only
   (★12-22: 3 catches in 793 rows), so a red gate nobody looped back on read as passed. ⇒ `gr` = rc of each gated
   stage's last gate run, stored at run end; `findings.events` passes on `gr` 0 only, a title left out is unknown.
-  ⚠Do not join `evidence.jsonl` at read time: it keeps 200 rows of a busy repo (about 5 days), findings read 30 days.
+  ⚠Do not read 30 days from `evidence.jsonl` alone: it keeps 200 to 400 rows of a repo (★this repo: 1.8 to 3.6 days).
+  ⇒ `findings_runs.harvest` copies test results into `eval/<key>/tests.json` on each GET and every 10 min; `_merge` joins the
+  two row by row. ⚠Never join by time: two rows can share a second, and a cut drops one of them.
   ⚠Evidence rows name the repo, not the session: a parallel session's gate can be read as this run's.
+- **«Findings» test run line (`chouette/findings_runs.py` `fold`): only a red state left behind is listed.**
+  A red run opens it when left 30 min or committed (the next row or `.git` HEAD has another commit); a pass of at least as
+  many tests closes it. A red-green loop while fixing is never counted, and one episode counts once.
+  ⚠A red run under half the usual size (upper quartile of the last 20 counted passes) never opens a line, even when committed
+  (★3.3 days: 1 line instead of 6 here; the next busiest repo 3.5 a week instead of 5.2).
+  ⚠`need` = size of the last full red run, not the largest: the largest kept one episode open over 340 red runs.
+  ⚠Full = at least half of the usual size and of the episode's largest red run: against past passes or `need` alone,
+  214 red, 3 red, 3 green (or 214, 110, 56 by halves) read as resolved.
+  ⚠A first red run without a count is taken as large as the largest of the last 20 passes. With no counted pass on record the
+  size is unknown: any pass closes it, and a later red run with a count sets the size.
+  ⚠«Unknown», a smaller pass and a pass without a count never close a line whose size is known.
+  Tests: `tests/test_findings_runs.py`.
 - ★**A finished run nobody closed had no ledger row** (★12-22: 86 archived un-ended runs). ⇒ `plf_stage._close_replaced`
   ends it at its last activity when a new run replaces it; the row is late, so sort the ledger by `end`.
   ⚠Finished = last stage done/skipped or reached (`fin`/`tail`), nothing in flight, as in `pl_outcome_store._unclosed_row`:

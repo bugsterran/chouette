@@ -103,6 +103,8 @@ def respond(world, path, u):
         return _demo_pipelines(_q(u, "proj"), w.by["web"]["cwd"], w.by["bill"]["cwd"], (w.by["search"]["cwd"],))
     if path == "/api/pipelines/eval":
         return _demo_eval(_q(u, "proj"), w.by["web"]["cwd"], _q(u, "name"))
+    if path == "/api/findings":   # writes (/api/findings/set) stay the POST no-op
+        return 200, demo_findings(w, _q(u, "proj"))
     if path == "/api/verdict-guide":   # static repo docs (docs/verdicts), no user data
         return 200, verdict_guide(_q(u, "lang", "en"))
     if path == "/api/harness/evidence":   # same body as harness_plat.harness_evidence_only (pipeline stage result lines)
@@ -143,6 +145,25 @@ def demo_feature_off(handler, path):
         return False
     handler._send(404, json.dumps({"error": "feature off"}), "application/json; charset=utf-8")
     return True
+
+
+def demo_findings(w, proj):
+    """Demo `GET /api/findings?proj=` (chouette/findings.py shape): a recurring test failure, a resolved gate and an open judge
+    item on the web project, one test failure on the billing project, none elsewhere."""
+    def item(k, kind, state, n, first, ago, **kw):   # first, ago = hours before the anchor
+        last = w.a - int(ago * 3600)
+        run = {"t0": last - 900, "end": last, "sid": "" if kind == "run" else w.by["web"]["sid"]}
+        return dict({"k": "%016x" % k, "kind": kind, "pipe": "", "stage": "", "id": "", "state": state, "n": n,
+                     "first": w.a - int(first * 3600), "last": last, "run": run, "ig": 0, "req": None, "af": None,
+                     "rep": n >= 3, "hq": None}, **kw)
+    items = []
+    if proj == w.by["web"]["cwd"]:
+        items = [item(1, "run", "recurred", 4, 410, 1.4, why="commit", nc=3, need=214, nf=2),
+                 item(2, "judge", "unresolved", 1, 5, 5, pipe="change-flow", stage="리뷰", id="cites-lines"),
+                 item(3, "gate", "resolved", 3, 300, 29, pipe="change-flow", stage="검증")]
+    elif proj == w.by["bill"]["cwd"]:
+        items = [item(4, "run", "unresolved", 1, 3, 2.6, why="quiet", nc=0, need=88, nf=1)]
+    return {"ok": True, "now": w.a, "items": items, "cut": False}
 
 
 def demo_approve_pending(w, sid):

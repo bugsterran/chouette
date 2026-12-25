@@ -159,7 +159,8 @@ class HookOffTest(unittest.TestCase):
         body, tools, _k = self._all()
         self.assertIn("hook_missing", whys(body))
         self.assertTrue(any("dup" in r["flags"] for r in tools if r["kind"] == "hook"))
-        n0 = sum(body["verdict"].values())
+        total = lambda x: sum(x["verdict"].values()) + sum(x["common"].values())   # noqa: E731 -- user/plugin rows count in `common`
+        n0 = total(body)
         with mock.patch.object(H, "_resolve", lambda *a: ""):
             self.assertLessEqual({"dup", "slow", "slow_block"}, whys(self._all()[0]))
         self._w("claude/remote-settings.json", {"allowManagedHooksOnly": True, "enabledPlugins": {FORCED: True}})
@@ -171,7 +172,7 @@ class HookOffTest(unittest.TestCase):
         self.assertFalse(any("vd" in h for h in off))
         self.assertEqual({(h["cost"], h["nsrc"], h["n"], h["over"]) for h in off}, {(None, "", None, False)})
         self.assertNotEqual((on[0].get("vd") or {}).get("why"), "dup")
-        self.assertEqual(sum(body["verdict"].values()), n0 - 7)
+        self.assertEqual(total(body), n0 - 7)
         self.assertEqual({tuple(r["flags"]) for r in tools if r["kind"] == "hook"}, {()})
 
     def test_transcript_runs_stay(self):

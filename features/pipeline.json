@@ -3,7 +3,7 @@
   "title": "Pipelines",
   "default_on_public": true,
   "deps": [],
-  "modules": ["pipeline", "pipeline_projects", "pipeline_std", "pipeline_schema", "stage_catalog", "pl_eval", "pl_eval_view", "pl_scorecard", "pipeline_del", "pipeline_new", "pipeline_starter", "findings"],
+  "modules": ["pipeline", "pipeline_projects", "pipeline_std", "pipeline_schema", "stage_catalog", "pl_eval", "pl_eval_view", "pl_scorecard", "pipeline_del", "pipeline_new", "pipeline_starter", "findings_runs", "findings"],
   "routes": ["/api/pipelines", "/api/pipelines/save", "/api/pipelines/create", "/api/pipelines/delete", "/api/pipelines/projects/add", "/api/pipelines/projects/remove", "/api/pipelines/apply", "/api/pipelines/projects/dirs", "/api/pick-folder", "/api/pipelines/eval", "/api/pipelines/starter", "/api/findings", "/api/findings/set"],
   "threads": [],
   "state_keys": [],

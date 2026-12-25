@@ -194,6 +194,27 @@ html[data-ui=next] .hntrs{font-size:11px}   /* verdict word: colour and weight c
 .hnvdq.hnvd-check{color:#d8b07a}
 html[data-theme=light] .hnvdq.hnvd-bad{color:#b0473a}
 html[data-theme=light] .hnvdq.hnvd-check{color:#8a5a12}
+/* «Common to all projects» (47u): one hairline row per notice; the state word carries the colour */
+.hncoms{font:inherit;font-size:11px;padding:1px 4px;border:0;background:none;color:var(--nx-t2,#909298);text-align:left}
+button.hncoms{cursor:pointer;text-decoration:underline;text-decoration-color:var(--nx-t3,#84868c);text-underline-offset:3px}
+button.hncoms:hover{color:var(--nx-t1,#c9d2df)}
+button.hncoms:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:1px}
+.hncom{margin:4px 0 10px;min-width:0}
+.hncomd>summary{display:block;list-style:none}
+.hncomd>summary::-webkit-details-marker{display:none}
+.hncomd>summary .brh2{flex-wrap:wrap}
+.hncomd>summary .brh2::before{content:'▸';color:var(--nx-t3,#84868c)}
+.hncomd[open]>summary .brh2::before{content:'▾'}
+.hncomr{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:5px 2px;border-bottom:1px solid var(--nx-rule,#232c38);font-size:11px;min-width:0}
+.hncomw{flex:0 0 56px}
+.hncomn{flex:0 1 200px;min-width:0;overflow-wrap:anywhere;font-weight:600;color:var(--nx-t1,#c9d2df)}
+.hncome{flex:0 1 220px;min-width:0;overflow-wrap:anywhere;font-family:var(--mono,monospace);color:var(--nx-t2,#909298)}
+.hncomr>.hnsc{flex:0 0 auto;min-width:52px;box-sizing:border-box;text-align:center}
+.hncomt{flex:1 1 200px;min-width:0;overflow-wrap:anywhere;color:var(--nx-t2,#909298)}   /* ⚠a wider basis dropped the row's button alone onto a second line at 1100 */
+.hncomr>.hnrmb{margin-left:auto}
+.hncomr>.hnnx:not([open]){flex:0 0 auto;width:auto;margin:0}   /* closed = one word at the row's end; open = its own full line below the button */
+.hncomr>.hnnx[open]{order:1}
+@media (max-width:1000px){.hncomn{flex-basis:calc(100% - 66px)}}   /* 56px state word + 10px gap: the name keeps the first line */
 /* «Chouette viewer (all projects)» section (47b hnGlobal): heading + divider, no accent stripe; its folds read as sub-rows */
 .hngl{margin:4px 0 10px;min-width:0}
 .hnglcap{display:block;font-size:11px;margin:0 0 6px}

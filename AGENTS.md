@@ -2,7 +2,7 @@
 
 Session control screen. `http://127.0.0.1:8799` · started by launchd `io.chouette.viewer` (label = `<launchd_label_prefix>.viewer`; `python3 mailbox_config.py --label viewer` prints it).
 **`chat_server.py` = entry point** (~320 lines: `Handler` core (send · guards · dispatch) · `main()` — route bodies are `chouette/routes_get.py`·`routes_post.py`, `state()` is `chouette/state.py`, PAGE assembly is `chouette/page.py`) · **Python body is `chouette/<domain>.py`**
-(221 modules · order and ownership rules in `refactor/STAGE3.md`) · ⚠each global is owned by **one module only** — don't reassign another module's name, fix it in the owning module · **the screen is `web/`** — `index.html` (skeleton, `@@INCLUDE file@@` placeholders) +
+(222 modules · order and ownership rules in `refactor/STAGE3.md`) · ⚠each global is owned by **one module only** — don't reassign another module's name, fix it in the owning module · **the screen is `web/`** — `index.html` (skeleton, `@@INCLUDE file@@` placeholders) +
 `app-head.js` · `css/NN-*.css` · `js/NN-*.js` (per feature, `@@INCLUDE js/*.js@@` = concatenated in name order · NN is the order).
 The server reads them at import and assembles an **inline PAGE with the same bytes** as before (`_load_page`). Feature ↔ file map: `docs/dev/FILEMAP.md` (was the web/ file map section of `VIEWER-HANDOVER.md`).
 ⚠Split JS files **only at top-level statement boundaries** (each file passes `node --check` on its own) · removing/adding a trailing newline changes the PAGE bytes.
@@ -48,6 +48,7 @@ stderr    viewer.err                # ★append-only — old lines are fossils
    - `hook_additional_context` records (hook output injected into a session): byte length only (`toolidx` `hsz` → a hook row's «Load» in Tools), never the text — not in the index, the cache or any response. Owner-approved.
    - The Stop hook (`hooks/mailbox_stop.py` `record_win`) stores `context_window_size` only (integer, per main session, `DATA_DIR/ctxwin/<sid>.json` = sid · size · time), never `last_assistant_message`, tool input or model. Owner-approved.
    - The evidence hook (`hooks/ev_hook.py`) may read the output of a recognised test run to extract passed/failed/skipped counts; it stores only those integers, never the command, output or test names. Owner-approved.
+   - The viewer keeps those counts for 30 days in `DATA_DIR/eval/<repo key>/tests.json` (`chouette/findings_runs.py`): time, one result letter, test count, failed count and the 7-character commit; never the command, output or test names. Owner-approved.
 2. **`HOME` is `~/.mailbox-mcp`** (`DATA_DIR`, `chouette/config.py:9`), not the user's home. Check it every time you build a path.
 3. **Two gates — both must pass before a restart.**
    - `for f in chat_server.py chouette/*.py; do /usr/bin/python3 -m py_compile "$f"; done` — always `/usr/bin/python3` (3.9.6).
