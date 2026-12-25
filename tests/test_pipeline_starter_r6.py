@@ -52,6 +52,36 @@ class Starter(unittest.TestCase):
         self.w("package.json", json.dumps({"scripts": {"test": "jest"}}))
         self.assertEqual(ST.detect_test(self.proj), "npm test")
 
+    def test_detect_wrappers(self):   # R2
+        self.assertIsNone(ST.detect_build(self.proj))
+        for rel, cmd in (("pom.xml", "mvn test"), ("mvnw", "./mvnw test"), ("gradlew", "./gradlew test")):   # wrapper before a global tool
+            self.w(rel, "x")
+            self.assertEqual(ST.detect_test(self.proj), cmd)
+        self.assertEqual(ST.detect_build(self.proj), "./gradlew build")
+        self.w("package.json", json.dumps({"scripts": {"build": "  "}}))
+        self.assertEqual(ST.detect_build(self.proj), "./gradlew build")
+        self.w("package.json", json.dumps({"scripts": {"build": "tsc"}}))
+        self.assertEqual((ST.detect_build(self.proj), ST.detect_test(self.proj)), ("npm run build", "./gradlew test"))
+        for junk in ("{", "[]", '{"scripts": 3}'):
+            self.w("package.json", junk)
+            self.assertEqual(ST.detect_build(self.proj), "./gradlew build", junk)
+        self.w("Makefile", "test:\n\ttrue\n")
+        self.assertEqual(ST.detect_test(self.proj), "make test")
+
+    def test_write_matches_the_preview(self):   # R3
+        self.w("go.mod", "module x\n")
+        sha = ST.starter({"proj": self.proj})[1]["sha"]
+        self.w("package.json", json.dumps({"scripts": {"test": "jest"}}))
+        c, b = ST.starter({"proj": self.proj, "dry": False, "sha": sha})
+        self.assertEqual((c, b["code"]), (409, "preview"))
+        for bad in ("x", "A" * 64, 5, [sha]):
+            self.assertEqual(ST.starter({"proj": self.proj, "dry": False, "sha": bad})[0], 400, bad)
+        self.assertFalse(os.path.exists(os.path.join(self.proj, ".claude")))
+        sha = ST.starter({"proj": self.proj})[1]["sha"]
+        self.w(".claude/pipelines/change.json", "mine\n")   # a file that appeared is reported as existing, as before
+        c, b = ST.starter({"proj": self.proj, "dry": False, "sha": sha})
+        self.assertEqual((c, [f["state"] for f in b["files"]]), (200, ["written", "exists", "written"]))
+
     def test_pytest_only_on_explicit_evidence(self):
         os.makedirs(os.path.join(self.proj, "tests"))
         self.w("pyproject.toml", '[project]\nname = "x"\n# [tool.pytest.ini_options] in a comment\n')

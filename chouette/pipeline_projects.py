@@ -1,6 +1,6 @@
 """Pipeline tab project allow-list + the person-added project store (split from `pipeline.py`, no behaviour change).
 
-`allowed_projects()` = known_projects() ∪ live sessions' repos ∪ Chouette ∪ projects added with «+ Add project»
+`allowed_projects()` = known_projects() ∪ live sessions' repos ∪ Chouette ∪ worked_in() ∪ projects added with «+ Add project»
 (POST /api/pipelines/projects/add|remove, list entries only — nothing on disk is touched).
 """
 import json
@@ -21,10 +21,17 @@ PROJ_STORE = None            # None = DATA_DIR/pipeline-projects.json (projects 
 USER_HOME = None             # None = ~ ; ⚠tests set a tmp dir
 PROJ_STORE_MAX = 50
 _STORE_LOCK = threading.Lock()
+FEEDS = []                   # [fn() -> {repo: has a suggestion}], added by work_recs (it loads later); ⚠tests swap the content
 
 
 def _proj_ok(proj):
     return isinstance(proj, str) and proj in allowed_projects()
+
+
+def worked_in():
+    """{repo: has a suggestion} of repos inside home that sessions committed in often (work_recs.worked). ⚠A session started in a
+    parent folder leaves no trace of its repos in ~/.claude.json: without this they had no project once it ended."""
+    return {p: v for fn in FEEDS for p, v in fn().items() if _addable(p)}
 
 
 def allowed_projects():
@@ -37,7 +44,7 @@ def project_list():
     """(allowed_projects() list, self_only) — self_only = CODE_DIR when it is listed only because this is a clone.
     ⚠A fresh clone with no history listed only the Chouette repo, so the tab opened its developer pipelines instead of the
     first-run template picker; the page skips a self-only chip for the default pick. Known via history/session = normal project."""
-    out = set(known_projects()) | set(_remembered())
+    out = set(known_projects()) | set(_remembered()) | set(worked_in())
     seen = set()
     for k, r in _allowed_cwds().items():   # never raises: falls back to its last good value
         # ⚠a NUL path makes realpath raise on newer builds and would 500 every project route

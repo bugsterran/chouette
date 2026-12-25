@@ -37,6 +37,7 @@ from chouette import room_check
 from chouette import pl_reqs
 from chouette.structure_preview import MOCK_MAX as TPL_MOCK_MAX, preview_post as tpl_preview_post
 from chouette.findings import set_item as findings_set
+from chouette.work_recs import create as rec_create, is_rec, set_rec
 from chouette.git_write import handle as git_op
 from chouette.srcedit import SE_BODY_MAX, save as srcedit_save
 from chouette.approve import BODY_MAX as APPROVE_BODY_MAX, decide as approve_decide, passkey_op as approve_passkey
@@ -337,6 +338,15 @@ class _PostRoutes:
             code, out = 500, {"ok": False, "err": type(e).__name__}
         return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
 
+    def _p_recs_set(self, u):
+        # «Usual steps» mark {proj, key, act: ignore|unignore}: writes DATA_DIR only
+        req = self._body_json(1024, None)
+        try:
+            code, out = set_rec(req)
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": type(e).__name__}
+        return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
+
     def _p_term_set(self, u):
         req = self._body_json(512, None)
         code, out = term_set(req)
@@ -369,6 +379,8 @@ class _PostRoutes:
         try:
             fn = {"/api/pipelines/create": pipeline_create, "/api/pipelines/delete": pipeline_delete, "/api/pipelines/projects/add": pipeline_add,
                   "/api/pipelines/projects/remove": pipeline_remove, "/api/pipelines/apply": pipeline_apply, "/api/pipelines/starter": pipeline_starter}.get(u.path, pipeline_save)
+            if fn is pipeline_create and is_rec(req):   # template "rec:<key>" = the «Usual steps» draft (chouette/work_recs.py)
+                fn = rec_create
             code, out = fn(req)
         except Exception as e:
             code, out = 500, {"ok": False, "err": type(e).__name__}
@@ -534,7 +546,7 @@ class _PostRoutes:
         "/api/bg/dismiss": _vo(_p_bg_dismiss), "/api/health/dismiss": _vo(_p_health_dismiss), "/api/ext/dismiss": _p_ext_dismiss,
         "/api/saver/set": _vo(_p_saver_set), "/api/cards/read": _vo(_p_cards_read), "/api/say": _vo(_p_say), "/api/dm": _vo(_p_dm),
         "/api/thread/close": _vo(_p_thread_close), "/api/review/mark": _vo(_p_review_mark),
-        "/api/findings/set": _vo(_p_findings_set),
+        "/api/findings/set": _vo(_p_findings_set), "/api/pipelines/recs/set": _vo(_p_recs_set),
         "/api/term/focus": _vo(_p_term_focus), "/api/term/set": _vo(_p_term_set),
         "/api/prefs/set": _p_prefs_set, "/api/pipelines/save": _p_pipelines_save, "/api/pipelines/create": _p_pipelines_save,
         "/api/pipelines/delete": _p_pipelines_save,

@@ -56,6 +56,10 @@ After the viewer was hidden or closed for 10 minutes or more, a «Since your las
 ### Get started
 - A four-step checklist sits at the top: «Claude Code connected», «Project added», «First pipeline», «Gate red-checked». «Hide» dismisses it.
 - «Start with recommended setup» writes three starter pipelines (quick-fix, change, review) to `.claude/pipelines/` after a diff preview and confirm. The gate is taken from the project's test command when one is found. Strict mode is an opt-in checkbox, off by default.
+- "Usual steps without a pipeline" appears when the selected project has five or more tasks in the last 30 days that ran outside a pipeline, and a test, build, lint run, live check, review or exploration came back in at least 40% of them. A task is work that ended in a commit. Named agents and skills that repeat are listed too. Only Claude Code sessions are counted, and only the kind of step, names and counts are shown, never a command. A repository without pipelines is in the project list when it has such steps.
+  - If a pipeline here already has those steps, "Open" shows it. If the closest one has more than twice the stages you need, or none fits, you get a short draft.
+  - "Preview" shows the whole file, including its gate command; it is written only after "Confirm — create". "Refine with a session" shows a request and its recipient, and sends it after "Confirm — send"; the session is asked to show you the file before it saves.
+  - "Ignore" hides the suggestion until your steps change clearly. "Undo" right after brings it back. Saving the draft hides it too.
 
 ### Pick a project and pipeline
 - «Project»: search working, recent and all projects; «+ Add project» at the bottom; its folder picker suggests up to 8 «Recent session folders» (sessions in the last 14 days) — click one, then «Add this folder». «Pipeline»: this project's pipelines (⚠ = file breaks the schema, • = unsaved edits, a dot = running). The file's `use` line («When to use») shows under the head row in Watch and Edit and in the picker tooltip.

@@ -50,7 +50,8 @@ class Base(unittest.TestCase):
 
 class Detect(unittest.TestCase):
     def one(self, cmd, out, err=False):
-        return cl._cl_records(cmd, "/w", out, err, 100.0)
+        tgt = cl._cl_target(cmd, "/w")
+        return cl._cl_records(*tgt, out, err, 100.0) if tgt else []
 
     def test_plain(self):
         r = self.one('git add -A && git commit -m "Add x"', "[master abc1234] Add x\n 1 file changed")

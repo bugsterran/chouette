@@ -3,8 +3,10 @@
 Split from chouette/pipeline.py at the 620-line cap. Imports from pipeline (never the reverse: cycle).
 """
 import difflib
+import hashlib
 import json
 import os
+import re
 
 from chouette.pipeline import _LOCK, _agents, _pipe_dir, _read_pipe, _sha, suggest
 from chouette.pipeline_projects import _proj_ok
@@ -79,21 +81,30 @@ def _from_other(proj, name, title, src):
     return P, sorted(set(gone))
 
 
+def check_new(req):
+    """(error reply or None, proj, name, trimmed title) of a create request."""
+    if not isinstance(req, dict):
+        return (400, {"ok": False, "err": "bad body"}), None, None, None
+    proj, name, title, err = req.get("proj"), req.get("name"), req.get("title") or "", None
+    if not _proj_ok(proj):
+        err = 403, {"ok": False, "err": "unknown project"}
+    elif not (isinstance(name, str) and _NAME.fullmatch(name)):
+        err = 400, {"ok": False, "err": "name must match ^[a-z0-9-]{1,40}$"}
+    elif not isinstance(title, str) or (title and not _one_line(title, 80)):
+        err = 400, {"ok": False, "err": "title: one line, <= 80 chars"}
+    return err, proj, name, "" if err else title.strip()
+
+
 def create(req):
     """(code, body) for POST /api/pipelines/create {proj, name, title, template | from:{proj, name}, dry}. dry = full new file as a diff;
-    dry:false writes it. ⚠Never overwrites (O_EXCL); creates .claude/pipelines/ if missing. Caller checks Origin."""
-    if not isinstance(req, dict):
-        return 400, {"ok": False, "err": "bad body"}
-    proj, name, title, tpl = req.get("proj"), req.get("name"), req.get("title") or "", req.get("template")
-    if not _proj_ok(proj):
-        return 403, {"ok": False, "err": "unknown project"}
-    if not (isinstance(name, str) and _NAME.fullmatch(name)):
-        return 400, {"ok": False, "err": "name must match ^[a-z0-9-]{1,40}$"}
-    if not isinstance(title, str) or (title and not _one_line(title, 80)):
-        return 400, {"ok": False, "err": "title: one line, <= 80 chars"}
-    gone = []
+    dry:false writes it. ⚠Never overwrites (O_EXCL); creates .claude/pipelines/ if missing. Caller checks Origin.
+    A "rec:" template goes to work_recs.create() (routes_post)."""
+    err, proj, name, title = check_new(req)
+    if err:
+        return err
+    tpl, gone = req.get("template"), []
     if isinstance(req.get("from"), dict):
-        P, gone = _from_other(proj, name, title.strip(), req["from"])
+        P, gone = _from_other(proj, name, title, req["from"])
         if P is None:
             return 400, {"ok": False, "err": gone}
     elif isinstance(tpl, str) and tpl.startswith(("suggest:", "std:")):
@@ -103,12 +114,39 @@ def create(req):
         if P is None:
             return 400, {"ok": False, "err": "unknown suggestion"}
         P["name"] = name
-        if title.strip():
-            P["title"] = title.strip()
+        if title:
+            P["title"] = title
     elif tpl not in TEMPLATES:
         return 400, {"ok": False, "err": "unknown template"}
     else:
-        P = _from_template(proj, name, title.strip(), tpl)
+        P = _from_template(proj, name, title, tpl)
+    return put_new(proj, name, P, gone, req)
+
+
+_PREVIEW_SHA = re.compile(r"[0-9a-f]{64}")
+
+
+def preview_sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def preview_err(req, text, need=False):
+    """Error reply when a write does not match the preview the person confirmed (`sha` of its dry reply), else None; `need` = a
+    write without `sha` is refused too. ⚠Drafts are rebuilt at the write: a build file changed since the dry run gives another gate."""
+    sha = req.get("sha")
+    if sha is None and not need:
+        return None
+    if sha is not None and not (isinstance(sha, str) and _PREVIEW_SHA.fullmatch(sha)):
+        return 400, {"ok": False, "err": "bad sha"}
+    if sha != preview_sha(text):
+        return 409, {"ok": False, "code": "preview", "err": "The draft changed — preview it again"}
+    return None
+
+
+def put_new(proj, name, P, gone, req, need=False):
+    """(code, body) of a new pipeline file: the whole file as a diff + its `sha`, or the O_EXCL write (`dry`: false in `req`), which
+    preview_err() may refuse. ⚠Caller has checked proj and name."""
+    dry = req.get("dry") is not False
     errs = validate(P, name)
     if errs:
         return 400, {"ok": False, "err": "template invalid", "errs": errs[:20]}
@@ -119,8 +157,11 @@ def create(req):
     with _LOCK:
         if os.path.lexists(p):
             return 409, {"ok": False, "err": "{rel} already exists", "vars": {"rel": rel}}
-        if req.get("dry") is not False:
-            return 200, {"ok": True, "dry": True, "diff": diff, "replaced": gone}
+        if dry:
+            return 200, {"ok": True, "dry": True, "diff": diff, "replaced": gone, "sha": preview_sha(text)}
+        bad = preview_err(req, text, need)
+        if bad:
+            return bad
         try:
             os.makedirs(d, exist_ok=True)
             if os.path.realpath(d) != os.path.join(os.path.realpath(proj), ".claude", "pipelines"):

@@ -4,7 +4,7 @@
 const PL_TPLS = [['empty', 'Empty pipeline (one stage)'], ['change', 'Change (design→implement→verify→review→re-verify)'],
   ['bugfix', 'Bug fix (reproduce→cause→fix→regression)'], ['triage', 'Triage'], ['live', 'Live check'],
   ['cross-review', 'Cross-review (Codex)']];
-let PLNEW = null;            // open form {name, title, tpl, diff, busy, err}
+let PLNEW = null;            // open form {name, title, tpl, diff, sha (of the shown preview), busy, err}
 // A disabled button says why (one form at a time) — a silent dead click read as a bug.
 function plNewDis(on){ return on ? ' disabled title="' + esc(T('Close the open form first')) + '"' : ''; }
 // Empty project, no suggestions: template buttons in place of a note; a click only opens the preview (create still needs «Confirm — create»).
@@ -102,22 +102,24 @@ function plDraftEsc(e){
   if(t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || '')) return false;
   if(PLESC_MENU || plMenuOpen()) return false;
   if(plEscOwned()) return false;
-  if(PLNEW) PLNEW = null; else if(PLDRAFT) PLDRAFT = null; else if(PLS.std) PLS.std = ''; else return false;
+  if(PLNEW) PLNEW = null; else if(PLDRAFT) PLDRAFT = null; else if(typeof plRecClose === 'function' && plRecClose()); else if(PLS.std) PLS.std = ''; else return false;
   plPaint();
   return true;
 }
 document.addEventListener('keydown', plEscSnap, true);   // pure snapshot: never stops the event
 document.addEventListener('keydown', plDraftEsc);
 // Templates + this project's «Suggested» (agent-name guesses from GET suggest[]; the server rebuilds them on create).
+// ⚠The draft from the usual steps (48o) is first, so it is the one offered when both kinds of suggestion exist.
 function plTplList(){
-  return PL_TPLS.map(([k, lab]) => [k, T(lab)]).concat(((PLS.data[PLS.proj] || {}).suggest || []).map(x =>
+  const rd = typeof plRecDraft === 'function' ? plRecDraft(PLS.proj) : null;
+  return (rd ? [[plRecTpl(PLS.proj), T('From your usual steps') + ' (' + rd.stages.map(s => plgShow(s.title)).join('→') + ')']] : []).concat(PL_TPLS.map(([k, lab]) => [k, T(lab)])).concat(((PLS.data[PLS.proj] || {}).suggest || []).map(x =>
     ['suggest:' + x.name, T('Suggested') + ' · ' + plgTplShow(x.title) + ' (' + x.stages.map(s => plgShow(s.title)).join('→') + ')'])).concat(((PLS.data[PLS.proj] || {}).std || []).map(x =>
     ['std:' + x.name, T('Standard templates') + ' · ' + plgTplShow(x.title) + ' (' + (x.chain || []).map(c => plgShow(c.title)).join('→') + ')']));   // display names only
 }
 // «Standard templates»: GET std[] cards;
 // «Open draft» = PLS.std -> unsaved canvas (plStdBody), saved only through the normal create preview + «Confirm» (tpl 'std:<key>').
 let PLSTD = false;           // card panel open
-// One start panel at a time: closes every one except keep ('new' form · 'draft' AI draft · 'gal' gallery + its draft · 'wf' · 'ag' arch-map chip · 'st' 48l preview).
+// One start panel at a time: closes every one except keep ('new' form · 'draft' AI draft · 'gal' gallery + its draft · 'wf' · 'ag' arch-map chip · 'st' 48l preview · 'rec' 48o send panel).
 // ⚠A 48l preview whose «Confirm» write is in flight stays: dropping it loses the write's reply. [data-plstdsave] keeps the gallery on purpose and does not call this.
 function plStartOnly(keep){
   if(keep !== 'new') PLNEW = null;
@@ -126,6 +128,7 @@ function plStartOnly(keep){
   if(keep !== 'wf') PLS.wf = null;
   if(keep !== 'ag') plAgSet(false);
   if(keep !== 'st' && PLST_PV && !(PLST_PV.busy && PLST_PV.wr)) PLST_PV = null;
+  if(keep !== 'rec' && typeof plRecClose === 'function') plRecClose();   // 48o send panel
 }
 function plStdList(){
   if(!PLSTD) return '';
@@ -167,20 +170,33 @@ function plImpPick(){
     + '<label class=plfr><span>' + esc(T('Pipeline')) + '</span><select data-plnf=fname><option value="">—</option>' + names.map(n =>
       '<option value="' + esc(n) + '"' + (n === PLNEW.fname ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>';
 }
-async function plNewSend(write){
+// Shared with the 48l starter: a write refused because the file would differ from the preview on screen -> form S loses that preview, the reason to show comes back ('' = another refusal).
+function plPreviewOld(S, r){
+  if(!r || r.code !== 'preview') return '';
+  S.diff = S.sha = '';
+  return T('The draft changed — preview it again');
+}
+// ⚠A write carries the sha of the preview on screen: the server refuses a file that differs from it (409 code «preview»), then the new preview loads and waits for another confirm.
+async function plNewSend(write, why){
   if(!PLNEW || PLNEW.busy || plNewNameErr(PLNEW.name)) return;
-  PLNEW.busy = true; PLNEW.err = ''; plPaint();
+  const F = PLNEW;
+  PLNEW.busy = true; PLNEW.err = why || ''; plPaint();
   let r;
   const body = { proj: PLS.proj, name: PLNEW.name, title: PLNEW.title, dry: !write };
   if(PLNEW.src === 'other') body.from = { proj: PLNEW.fproj, name: PLNEW.fname }; else body.template = PLNEW.tpl;
+  if(write && PLNEW.sha) body.sha = PLNEW.sha;
   try{ r = await postJSON('/api/pipelines/create', body); }
   catch(x){ r = x.body || { ok: false, err: String((x && x.message) || x) }; }
-  if(!PLNEW) return;
+  if(typeof plRecPoll === 'function' && /^rec:/.test(body.template || '') && (write || !r || !r.ok)) plRecPoll(body.proj, Date.now(), true);   // saved = the suggestion goes away · refused = it may have changed
+  if(PLNEW !== F) return;   // closed or replaced meanwhile
   PLNEW.busy = false;
-  if(!r || !r.ok){ PLNEW.err = T('Could not create') + ' — ' + (r && (r.err || r.error || r.why) ? TE(r) : '') + (r && r.errs ? ' (' + r.errs.join(' · ') + ')' : ''); PLNEW.diff = ''; }
-  else if(!write){ PLNEW.diff = r.diff || ''; PLNEW.replaced = r.replaced || []; }
+  const old = write && !(r && r.ok) ? plPreviewOld(PLNEW, r) : '';
+  if(old) return plNewSend(false, old);
+  if(!r || !r.ok){ PLNEW.err = T('Could not create') + ' — ' + (r && (r.err || r.error || r.why) ? TE(r) : '') + (r && r.errs ? ' (' + r.errs.join(' · ') + ')' : ''); PLNEW.diff = PLNEW.sha = ''; }
+  else if(!write && (PLNEW.name !== body.name || PLNEW.title !== body.title || (body.template != null && PLNEW.tpl !== body.template))) PLNEW.diff = PLNEW.sha = '';   // edited while loading: this preview is of the old fields
+  else if(!write){ PLNEW.diff = r.diff || ''; PLNEW.sha = r.sha || ''; if(r.demo && !r.diff) PLNEW.err = T('Demo — nothing is written'); PLNEW.replaced = r.replaced || []; }
   else { plModeSet('edit', true); PLS.sel = r.name; PLS.std = ''; PLSTD = false; PLS.msg = T('Created') + ' · .claude/pipelines/' + r.name + '.json'; PLNEW = null; PLS.projs = null; await Promise.all([plLoadProjs(), plLoad(PLS.proj, true)]); }
-  plPaint(); plRefocus('[data-plnok]:not([disabled])', '[data-plnprev]:not([disabled])', '[data-plnf=name]', '[data-ppk="plsel"]');
+  plPaint(); plRefocus(why ? '[data-plnf=name]' : '[data-plnok]:not([disabled])', '[data-plnprev]:not([disabled])', '[data-plnf=name]', '[data-ppk="plsel"]');
 }
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;
@@ -209,12 +225,12 @@ document.addEventListener('input', e => {
   const nerr = PLNEW.name ? plNewNameErr(PLNEW.name) : '';
   if(m) m.textContent = nerr;
   if(b) b.disabled = PLNEW.busy || !PLNEW.name || !!nerr;
-  if(PLNEW.diff){ PLNEW.diff = ''; plPaint(); }
+  if(PLNEW.diff){ PLNEW.diff = PLNEW.sha = ''; plPaint(); }
 });
 document.addEventListener('change', e => {
   const el = e.target;
   if(!PLNEW || !el || !el.dataset || !['tpl', 'fproj', 'fname'].includes(el.dataset.plnf)) return;
-  PLNEW[el.dataset.plnf] = el.value; PLNEW.diff = ''; PLNEW.replaced = [];
+  PLNEW[el.dataset.plnf] = el.value; PLNEW.diff = PLNEW.sha = ''; PLNEW.replaced = [];
   if(el.dataset.plnf === 'fproj'){ PLNEW.fname = ''; plLoad(el.value, false); }
   plPaint();
 });

@@ -101,6 +101,8 @@ def respond(world, path, u):
     if path == "/api/pipelines":
         # ⚠the search session owns the demo Workflow run: a 400 there hid the run body opened from «Working now»
         return _demo_pipelines(_q(u, "proj"), w.by["web"]["cwd"], w.by["bill"]["cwd"], (w.by["search"]["cwd"],))
+    if path == "/api/pipelines/recs":   # writes (/api/pipelines/recs/set, create) stay the POST no-op
+        return demo_recs(w, _q(u, "proj"))
     if path == "/api/pipelines/eval":
         return _demo_eval(_q(u, "proj"), w.by["web"]["cwd"], _q(u, "name"))
     if path == "/api/findings":   # writes (/api/findings/set) stay the POST no-op
@@ -164,6 +166,22 @@ def demo_findings(w, proj):
     elif proj == w.by["bill"]["cwd"]:
         items = [item(4, "run", "unresolved", 1, 3, 2.6, why="quiet", nc=0, need=88, nf=1)]
     return {"ok": True, "now": w.a, "items": items, "cut": False}
+
+
+def demo_recs(w, proj):
+    """Demo `GET /api/pipelines/recs?proj=` (chouette/work_recs.py shape): the web project's change flow already has the steps,
+    a first draft for the billing project (no pipelines), nothing frequent elsewhere."""
+    if proj not in [s["cwd"] for s in w.sess]:
+        return 400, {"ok": False, "msg": "unknown project"}
+    out = {"ok": True, "now": w.a, "ready": True, "days": 30, "n": 2, "steps": [], "key": "", "mode": "", "ig": False, "have": None, "draft": None}
+    if proj == w.by["web"]["cwd"]:
+        out.update(n=14, key="%016x" % 0xd384a1, mode="link", have={"name": "change-flow", "title": "Change \u2014 acme-web", "stages": 4},
+                   steps=[{"k": "test", "name": "", "n": 12}, {"k": "lint", "name": "", "n": 8}, {"k": "skill", "name": "release-notes", "n": 6}])   # 4 stages <= 2 x 2 needed = «link» (work_recs)
+    elif proj == w.by["bill"]["cwd"]:
+        out.update(n=9, key="%016x" % 0xd384a2, mode="new", steps=[{"k": "live", "name": "", "n": 8}, {"k": "test", "name": "", "n": 5}],
+                   draft={"name": "usual-steps", "gate": False, "stages": [{"title": "Change", "agent": "implementer"},
+                          {"title": "Check", "agent": "verifier"}, {"title": "Live check", "agent": "general-purpose"}]})
+    return 200, out
 
 
 def demo_approve_pending(w, sid):

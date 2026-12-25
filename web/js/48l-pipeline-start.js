@@ -4,7 +4,7 @@
 const PLST_KEY = 'chouette.plStartDone';
 let PLST_DX = null;   // null = not asked · 'busy' · {on: true|false|null}; one lazy GET, never polled
 let PLST_OPEN = false;   // Watch: list folded to one line until «Show list» (session only)
-let PLST_PV = null;   // «Start with recommended setup» preview {proj, policy, busy, diff, files, cmd (null until the first reply), det, err, seq}
+let PLST_PV = null;   // «Start with recommended setup» preview {proj, policy, busy, diff, sha (of the shown diff), files, cmd (null until the first reply), det, err, seq}
 // Pure: Chouette hooks or plugin seen in a GET /api/diag reply; null = reply without either key (not a diag body).
 function plStartDxOn(d){
   if(!d || typeof d !== 'object' || d.ok === false) return null;
@@ -71,21 +71,24 @@ function plStartPrev(V, proj){
     + (V.err ? '<div class="hidnote plerr" role=alert>' + esc(V.err) + '</div>' : '')
     + '<div class=plbar><button type=button class=wkrgb data-plstok' + (V.busy || V.diff == null ? ' disabled' : '') + '>' + esc(T('Confirm')) + '</button><button type=button class=wkrgb data-plstno>' + esc(T('Cancel')) + '</button></div></div>';
 }
-async function plStartFetch(write){
+async function plStartFetch(write, why){
   const V = PLST_PV;
   if(!V || V.busy) return;
   const seq = V.seq = (V.seq || 0) + 1, proj = V.proj;
-  V.busy = true; V.wr = !!write; V.err = ''; if(!write) V.diff = null;   // wr: 48e plStartOnly keeps a preview whose write is in flight
+  V.busy = true; V.wr = !!write; V.err = why || ''; if(!write){ V.diff = null; V.sha = ''; }   // wr: 48e plStartOnly keeps a preview whose write is in flight
   plPaint();
   let r;
   const q = { proj: proj, policy: !!V.policy, dry: !write };
   if(V.cmd != null) q.gate = V.cmd.trim();   // ⚠after the first reply the preview's command is always sent, so Confirm writes what was shown
+  if(write && V.sha) q.sha = V.sha;   // ⚠the server refuses files that differ from this preview (as 48e plNewSend)
   try{ r = await postJSON('/api/pipelines/starter', q); }
   catch(x){ r = x.body || { ok: false, err: String((x && x.message) || x) }; }
   if(PLST_PV !== V || V.seq !== seq) return;   // ⚠a late reply for a closed preview or an older strict-mode tick is dropped
   V.busy = false;
+  const old = write && !(r && r.ok) ? plPreviewOld(V, r) : '';
+  if(old) return plStartFetch(false, old);   // the new preview waits for another «Confirm»
   if(!r || !r.ok){ V.err = T('Could not save') + (r && (r.err || r.error || r.why) ? ' — ' + TE(r) : ''); plPaint(); return; }
-  if(!write){ V.diff = String(r.diff || ''); V.files = Array.isArray(r.files) ? r.files : []; if(V.cmd == null){ V.det = typeof r.detected === 'string' ? r.detected : ''; V.cmd = V.det; } plPaint(); return; }
+  if(!write){ V.diff = String(r.diff || ''); V.sha = typeof r.sha === 'string' ? r.sha : ''; V.files = Array.isArray(r.files) ? r.files : []; if(V.cmd == null){ V.det = typeof r.detected === 'string' ? r.detected : ''; V.cmd = V.det; } plPaint(); return; }
   PLST_PV = null;
   const wr = (Array.isArray(r.files) ? r.files : []).filter(f => f && f.state === 'written').map(f => String(f.rel || '')).filter(Boolean);   // server reports per-file state, no `written` list
   PLS.msg = r.demo ? T('Demo — nothing is written') : wr.length ? T('Saved: {s}').replace('{s}', () => wr.join(' · ')) : T('Nothing written — the files already exist');

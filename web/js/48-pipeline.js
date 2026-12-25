@@ -261,7 +261,7 @@ function plChips(){
 // Every person-driven project switch; ⚠a form built for one project (48e PLNEW/PLDRAFT/PLSTD) must not survive into another (typed draft text is dropped, as PLNEW always was).
 function plProjGo(p){
   if(p === PLS.proj) return false;
-  PLS.proj = p; lsSet('chouette.plproj', PLS.proj); PLNEW = null; PLDRAFT = null; PLSTD = false; PLS.std = ''; PLS.wf = null; PLS.diff = null; PLS.del = null; PLS.msg = '';
+  PLS.proj = p; lsSet('chouette.plproj', PLS.proj); PLNEW = null; PLDRAFT = null; PLSTD = false; PLS.std = ''; PLS.wf = null; PLS.diff = null; PLS.del = null; PLS.msg = ''; if(typeof plRecClose === 'function') plRecClose();
   PLRUN = null;   // ⚠48b plRunPanel matches by pipeline name only: a typed request followed into a same-named pipeline elsewhere
   PLS.nowPick = null;   // 48j stage pick; ⚠nowSid/runSel are per project (plProjPref): clearing them here wiped the destination's saved pick
   const ss = typeof SESS === 'object' && SESS || [];   // restored nowSid whose session ended must not come back (runSel self-checks in 48b plViewRun)
@@ -303,7 +303,7 @@ function plCur(){
   if(st) return Object.assign({}, st, { name: 'std:' + st.name, key: st.name });   // ⚠own editor key: never share plEnt with a saved file of the same name
   const bp = plBorrowOf(d, PLS.sel);   // read-only pipeline defined in another project (48h)
   if(bp) return bp;
-  if(!ps.length){ const sg = (d && d.ok && d.suggest) || []; return sg[Math.min(PLS.sugI || 0, sg.length - 1)] || null; }   // unsaved «Suggested» (48e plSugBody)
+  if(!ps.length){ const sg = (d && d.ok && d.suggest) || []; if(typeof plRecOver === 'function' && plRecOver(sg)) return null; return sg[Math.min(PLS.sugI || 0, sg.length - 1)] || null; }   // unsaved «Suggested» (48e plSugBody)
   return ps.find(x => x.name === PLS.sel) || ps[0] || null;
 }
 // Pipeline combobox (08b ppComboHtml, same look and popover as the project picker): this project's own pipelines only.
@@ -351,7 +351,8 @@ function plBody(ov, hd){
   if(PLS.std){ const sp = plCur(); if(sp && sp.std) return plStdBody(d, sp, hd); }
   const bp = plBorrowOf(d, PLS.sel);
   if(bp) return plBorrowBody(d, bp, plHeadRow(hd, names(null) + plNewBtn(!ps.length) + wfb) + plNewForm(), ov);
-  if(!ps.length && (d.suggest || []).length) return plSugBody(d, agc + plBorrowChips(d), hd);
+  // One suggestion at a time: a draft from the usual steps (48o) comes first; the name-based ones stay in the template list.
+  if(!ps.length && (d.suggest || []).length && !(typeof plRecOver === 'function' && plRecOver(d.suggest))) return plSugBody(d, agc + plBorrowChips(d), hd);
   if(!ps.length) return plTplPick() + plHeadRow(hd, names(null) + plNewBtn() + wfb) + plNewForm() + (PLS.msg ? '<div class=hidnote>' + esc(PLS.msg) + '</div>' : '');
   const p = plCur(), wt = typeof plWatchFor === 'function' && plWatchFor(p);   // wt = 48k Watch: Run only, file operations wait for «Edit»
   const mb = typeof plModeBtn === 'function' ? plModeBtn() : '';   // «Edit»/«Close» sits right before «Run»
@@ -460,6 +461,7 @@ function plMainBody(){
   return (typeof plModeBand === 'function' ? plModeBand() : '') + '<div class="pltop' + (wt ? ' plwtop' : '') + '">' + plChips() + hd.row + (!hd.mb && typeof plModeBtn === 'function' ? plModeBtn() : '') + '</div>'
     + (typeof visitStripHtml === 'function' ? visitStripHtml() : '')   // 48n «Since your last visit»
     + (typeof plStartList === 'function' ? plStartList() : '')   // 48l «Get started», also in the no-project body
+    + (typeof plRecHtml === 'function' ? plRecHtml() : '')   // 48o «Usual steps without a pipeline»
     + (wt || !((PLS.data[PLS.proj] || {}).pipelines || []).length ? '' : plApplySeg(PLS.data[PLS.proj])) + pb + (ov && pb.indexOf(ov) < 0 ? ov : '');
 }
 // Stable selector for a focused control: tag + its data-*/aria-label attributes, plus its index among equal matches.
@@ -502,10 +504,12 @@ function paintPipe(box, fromPoll){
   if(fk === 'hold') return;
   box._plw = h;
   const nl = box.querySelector('.plnl'), nst = nl ? nl.scrollTop : 0;   // ⚠innerHTML resets the list's own scroll on every poll
+  const rv = box.querySelector('.plrecv .archdm'), rst = rv ? rv.scrollTop : 0;   // same for the long request text (48o)
   box.innerHTML = h;
   if(typeof nowlRefresh === 'function') nowlRefresh(box);   // the fresh nodes carry the bare line
   if(fk){ const t = box.querySelectorAll(fk.sel)[fk.i]; if(t && t.focus) t.focus({ preventScroll: true }); }
   const nl2 = nst && box.querySelector('.plnl'); if(nl2) nl2.scrollTop = nst;
+  const rv2 = rst && box.querySelector('.plrecv .archdm'); if(rv2) rv2.scrollTop = rst;
   const pw = box.querySelector('.plw'); if(pw) pw.style.setProperty('--plt', (-performance.now()) + 'ms');   // ⚠rebuild restarts animations: negative delay = document time keeps the phase
   if(!hv) plAfterPaint(box);
 }

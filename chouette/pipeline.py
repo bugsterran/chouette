@@ -20,7 +20,7 @@ import time
 from chouette import ctxsrc
 from chouette.config import ASSET_DIR, CODE_DIR, DATA_DIR, read_bytes
 from chouette.bus import _atomic_write
-from chouette.pipeline_projects import _proj_ok, _remembered, allowed_projects, apply_get, project_list
+from chouette.pipeline_projects import _proj_ok, _remembered, allowed_projects, apply_get, project_list, worked_in
 from chouette.pipeline_schema import _AGENT, _COLOR, _NAME, GATE_MODES, MODELS, dump, validate
 from chouette.pipeline_std import std_drafts
 from chouette.stage_catalog import catalog
@@ -277,12 +277,12 @@ def borrowed(proj, runs):
 
 
 def pipelines(proj, runs=None):
-    """(code, body) for GET /api/pipelines. No proj = known projects that have pipelines; else that project's list.
+    """(code, body) for GET /api/pipelines. No proj = known projects that have pipelines, were added, or have a suggestion (worked_in); else that project's list.
     `runs` = runs_here(...) for the read-only `borrowed` rows (none when omitted)."""
     if not proj:
         added = _remembered()
-        allowed, selfp = project_list()
-        projs = [dict({"path": p, "n": len(_listed(p))}, **({"self_only": True} if p == selfp else {})) for p in allowed if _listed(p) or p in added]
+        (allowed, selfp), sug = project_list(), worked_in()
+        projs = [dict({"path": p, "n": len(_listed(p))}, **({"self_only": True} if p == selfp else {})) for p in allowed if _listed(p) or p in added or sug.get(p)]
         return 200, {"ok": True, "projects": projs, "added": added, "builtin": _builtins()}
     if not _proj_ok(proj):
         return 400, {"ok": False, "msg": "unknown project"}     # ⚠not 404: the page reads 404 as «feature off»

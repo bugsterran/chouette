@@ -141,6 +141,19 @@ The name list ends with a «Workflow» group: one button per Workflow-tool run i
 - ⚠No matching agent = `general-purpose` + title in `gp`; a stage is never dropped. Optional stages are in `chain` only, not in the saved file. The 13 recommended titles carry no `task` (runner DEFAULT_TASKS); other titles carry a short English one.
 - ⚠Server rebuilds the draft from `STD`; stages sent by the client are ignored.
 
+## Usual steps without a pipeline
+- Projects: `pipeline_projects.worked_in()` (feed = `work_recs.worked`, 60 s) allows repos inside home with 5+ commits in 30 days; GET `/api/pipelines` lists one without pipelines only when it has frequent steps (an ignored one stays, so «Undo» does not lose its page). ★Live 12-25: 5 of the 10 repos with a suggestion had no chip; one was not even allowed, as its sessions start in the parent folder.
+`chouette/work_recs.py`, strip `web/js/48o-pipeline-rec.js`. Claude Code sessions only (`commit_link` reads nothing else).
+- Task = commits of one session (main + subagents) in one repo. A commit joins the task before it when it is < 90 min later and adds no step kind, or when that task ran in a pipeline. The same commit in two sessions counts once.
+- Outside a pipeline = no run of the repo ledger and none of `plmark/<sid>.runs.json` (`runs` and `past`) overlaps it, 15 min after the run included. Partly inside = inside; an unreadable runs file = inside. ★30 days of this machine: 141 tasks outside.
+- Step kinds: test · build · lint · live · review · explore · named agents · skills, once per task. Shown from 5 tasks, in ≥ 40% of them. `general-purpose` is not a step.
+- Need N = change + check + review + live + explore, as far as the steps ask. Best pipeline = fewest stages, then most runs. ≤ 2N stages `link` · more `light` · none covers it `new`. ⚠Named agents and skills never decide; `readonly`, `builtin` and invalid files never match.
+- Stage kinds come from the title words, else the agent role, plus `check` when the gate names test, build, check, verify or lint. English and Korean titles only; any other title falls back to the agent.
+- `GET /api/pipelines/recs?proj=` → `{ok, now, ready, days, n, steps: [{k, name, n}], key, mode, ig, have, draft}`. ⚠`ready` false → `n` null: unknown, never 0. The draft has titles, agents and `gate` true/false, never the command.
+- Draft: Explore? · Change · Check · Review? · Live check?, rebuilt on the server at create (`template: "rec:<key>"`, dry diff, then O_EXCL). Key not current → 409. Gate (Gradle/Maven wrappers come after a Makefile `test` target) = the best pipeline's own check gate, else `detect_test`, else (only build seen) `detect_build`, else left out.
+- Preview = write: the dry reply of `create` and `starter` has `sha` (sha256 of the file text; `starter`: of all its files). A write whose `sha` no longer matches → 409 `code: "preview"`, nothing written; bad shape → 400. ⚠`rec:` needs it, other templates and `starter` check it when sent.
+- «Ignore» `POST /api/pipelines/recs/set {proj, key, act}` stores the steps. It returns when a new step reaches 50% or a stored one falls under 30%. Saving a draft stores the same mark.
+
 ## Rules
 - ⚠Never read `<sess>/workflows/wf_<id>.json` — it holds promptPreview/resultPreview/args/script (rule 1). Payload is an allow-list: path, sid, model, agentType, label/phase, counts, times.
 - ⚠Never generate or hand-edit workflow JS from the UI — arbitrary code with no preview a person can judge. Declarative JSON + one fixed runner only (step 1).

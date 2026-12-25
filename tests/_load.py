@@ -36,6 +36,9 @@ def load():
         importlib.import_module("chouette.file_owner").CLAUDE_PROJECTS = os.path.join(tmp, "no-projects")
         # ⚠Managed settings live outside every patched root: without this the machine's own system file is read.
         importlib.import_module("chouette.hook_managed").SYS_DIR = os.path.join(tmp, "no-managed")
+        # ⚠The project list asks the commit index, which scans live transcripts: no feed here, and no live root either.
+        importlib.import_module("chouette.pipeline_projects").FEEDS.clear()
+        importlib.import_module("chouette.commit_link").CL_ROOT = os.path.join(tmp, "no-projects")
         # ⚠Quota/burn writers: an unstubbed path once wrote a fake plan cut into the live burn-hist-cache.json.
         importlib.import_module("chouette.burn_hist").HIST_CACHE = os.path.join(tmp, "burn-hist-cache.json")
         importlib.import_module("chouette.burn").QB_LIM_CACHE = os.path.join(tmp, "qb-lim-cache.json")

@@ -8,6 +8,20 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: the hook marker list lacked the `PreToolUse:<Tool> hook error` prefix, and the «gave no verdict» wording matched no rule (★7 days: 278 and 265 distinct calls).
   - ⇒ The prefix is `hook`, only at the start of the result (tool output may quote it); no verdict is `api`; «denied by the ... classifier» stays `deny`. Tool results dedupe by (kind, tool_use id).
   - ⚠`uid` never leaves `_fail_events`. Tests: `tests/test_failures.py`.
+- **«Usual steps» counts (`chouette/work_recs.py` `tasks`): group by the repo of the commit, not by the session folder.**
+  ★One folder with several repos hid two of them (24 and 7 tasks); 232 of 952 commits were made in subagent files.
+  ⇒ Input is `commit_link.work_log()`: main + subagent files merged by session, repo = main checkout.
+  ⚠Read `past` in `plmark/<sid>.runs.json` too: with `runs` only 152 tasks read as outside, not 141.
+  ⚠A bare 40% line flaps (★one repo's test share: 25% to 46% in 4 days), so «Ignore» ends at 50% (new step) or under 30%.
+  ⚠Step order carries no signal (★last check before last live 16 times, after 14): the draft order is fixed.
+  Tests: `tests/test_work_recs.py`.
+- **Step kinds in `commit-links.json` (`chouette/commit_link.py` `wk`): read only lines with `usage`, and keep the gap short.**
+  `api-request-blob` lines repeat old tool calls without `usage` (★67,683 of 168,656 `tool_use` blocks in 30 days).
+  ★The same code skipped for 600 s lost tests rerun after a commit (one repo 35% instead of 50% of its tasks) ⇒ 60 s (`CL_WK_GAP`), equal to no gap in 10 of 10 repos.
+  ⚠To read old files again raise `CL_WV`; never reset `off`: the links of deleted worktrees would be lost.
+  ⚠`hooks/evf_shell.py` not loadable = `work_log()` not ready, never «no steps»; those bytes are read again after a restart (`wv` 0).
+  ⚠A plain search for `check.sh` or `curl` also hits `grep`, `cat` and commit messages: read the command words.
+  Tests: `tests/test_commit_link_steps.py`.
 - ★**Gate evidence: a run that did not finish is unknown, never rc 0 or rc 1.**
   `check.sh` killed by TERM wrote a passing row (`$?` in the EXIT trap was 0); `ev_hook` wrote a timeout as rc 1 and a
   failed `git status` as clean (both writers). ⇒ `finish` writes a row only when `VERDICT` is set (`fail()` or the PASS line);

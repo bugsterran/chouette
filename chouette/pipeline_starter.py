@@ -12,12 +12,14 @@ import os
 import re
 
 from chouette.pipeline import _LOCK, _ROLES, _agents, _pipe_dir, _proj_ok, _sha
+from chouette.pipeline_new import preview_err, preview_sha
 from chouette.pipeline_schema import dump, validate
 
 POLICY = {"enforce": "writes"}   # = hooks/plf_strict.py _strict (exact content)
 READ_MAX = 256 * 1024
 _MAKE_TEST = re.compile(r"^test\s*:", re.M)
 _NPM_STUB = "no test specified"   # npm init's placeholder script exits 1: not a test command
+_JVM_TEST = (("gradlew", "./gradlew test"), ("mvnw", "./mvnw test"), ("pom.xml", "mvn test"))   # wrapper before a global mvn
 GATE_MAX = 200                    # = pipeline_schema stage.gate (one line, 1..200)
 _CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -56,17 +58,28 @@ def _pytest_evidence(proj):
     return False
 
 
+def _npm_script(proj, name):
+    """True when package.json has a real script `name`."""
+    pk = _read(os.path.join(proj, "package.json"))
+    try:
+        sc = json.loads(pk).get("scripts") if pk is not None else None
+    except (ValueError, AttributeError):
+        return False
+    t = sc.get(name) if isinstance(sc, dict) else None
+    return isinstance(t, str) and bool(t.strip()) and _NPM_STUB not in t
+
+
+def detect_build(proj):
+    """Build command from project files (read only, never run), or None."""
+    if _npm_script(proj, "build"):
+        return "npm run build"
+    return "./gradlew build" if _read(os.path.join(proj, "gradlew")) is not None else None
+
+
 def detect_test(proj):
     """Test command from project files (read only, never run), or None."""
-    pk = _read(os.path.join(proj, "package.json"))
-    if pk is not None:
-        try:
-            sc = json.loads(pk).get("scripts")
-        except (ValueError, AttributeError):
-            sc = None
-        t = sc.get("test") if isinstance(sc, dict) else None
-        if isinstance(t, str) and t.strip() and _NPM_STUB not in t:
-            return "npm test"
+    if _npm_script(proj, "test"):
+        return "npm test"
     if _pytest_evidence(proj):
         return "python3 -m pytest -q"
     if _read(os.path.join(proj, "Cargo.toml")) is not None:
@@ -76,7 +89,7 @@ def detect_test(proj):
     mk = _read(os.path.join(proj, "Makefile"))
     if mk is not None and _MAKE_TEST.search(mk):
         return "make test"
-    return None
+    return next((cmd for f, cmd in _JVM_TEST if _read(os.path.join(proj, f)) is not None), None)
 
 
 def _st(title, role, have, task, gate=None, **kw):
@@ -134,7 +147,8 @@ def _inside(proj, d):
 
 
 def starter(req):
-    """(code, body) for POST /api/pipelines/starter {proj, policy, dry, gate?}. Caller checks the viewer Origin.
+    """(code, body) for POST /api/pipelines/starter {proj, policy, dry, gate?, sha?}. Caller checks the viewer Origin.
+    `sha` of the dry reply, sent with the write = refused when a file would now differ (pipeline_new.preview_err).
     Body: {ok, dry, diff, gate (used, str | null), detected (detect_test, str | null), files: [{rel, state: new|exists|written}]}."""
     if not isinstance(req, dict):
         return 400, {"ok": False, "err": "bad body"}
@@ -148,13 +162,18 @@ def starter(req):
     # ⚠A sent "" (blank) is an explicit «no gate», not «use detected»: the UI offers an empty input as «gate left out».
     gate = (mine.strip() or None) if mine is not None else detected
     files = _files(proj, req.get("policy") is True, gate)
+    whole = json.dumps(files)   # ⚠every file, also one that exists: only a changed text makes the preview stale
     d = _pipe_dir(proj)
     with _LOCK:
         rows = [{"rel": rel, "state": "exists" if os.path.lexists(os.path.join(proj, rel)) else "new"} for rel, _t in files]
         diff = "".join("".join(difflib.unified_diff([], t.splitlines(True), "/dev/null", "b/" + rel))
                        for (rel, t), r in zip(files, rows) if r["state"] == "new")
         if req.get("dry") is not False:
-            return 200, {"ok": True, "dry": True, "diff": diff, "gate": gate, "detected": detected, "files": rows}
+            return 200, {"ok": True, "dry": True, "diff": diff, "gate": gate, "detected": detected, "files": rows,
+                         "sha": preview_sha(whole)}
+        bad = preview_err(req, whole)
+        if bad:
+            return bad
         # ⚠Checked before makedirs too: a symlinked .claude would otherwise get a pipelines dir created outside the project.
         if not _inside(proj, d):
             return 400, {"ok": False, "err": "path leaves the project"}
