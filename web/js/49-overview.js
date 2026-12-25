@@ -113,7 +113,7 @@ function ovEndBtn(n){
   const on = ovEndOn();
   return '<button type=button class=ovend data-ovend aria-pressed=' + on + '><span class=ovendc aria-hidden=true></span><span>' + esc(T('Ended sessions')) + '</span> <b>' + esc(String(n)) + '</b></button>';
 }
-// One session card: head (button: logo · project · +N repos · account · state word · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line) then its subagents.
+// One session card: head (button: logo · project · +N repos · account · state word · files · age / path · branch · «Changes» · «Terminal» / «Repos» chips / model strip / run / now line / 49h verdict line) then its subagents.
 // State = 02-status coloured word (.stat-w) only; no glyph, no side stripe (R5). ⚠The path line, «Changes», the repo chips and the track sit outside the .ovsh button (no nested controls); .ovhd carries the same click target.
 // ⚠.ovhd has tabindex=-1: cursor:pointer alone would make 98-a11y mark it role=button around the real button.
 // ⚠project, cwd, branch and model are user data: esc() only, never T().
@@ -141,7 +141,7 @@ function ovSessCard(x){
     + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid or once ended); red on needs-you cards (63)
     + ovRepoLine(ra, ovKey(x))
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')
-    + (r ? ovRunLine(x, r, k) : '') + nl + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
+    + (r ? ovRunLine(x, r, k) : '') + nl + (typeof ovVdLine === 'function' ? ovVdLine(x) : '') + ovDetailsHtml(x) + '</div>' + ovSubsHtml(x) + '</div>';   // R7: no open run = no run line
 }
 // Every repo a session wrote files in, from row `crepos` ([[root, "w"|"t"]]: file-tool paths and explicit writes only, each root a `repos` string),
 // grouped by main checkout via state `repoMain` (00-core REPO_MAIN: linked-worktree row string -> main realpath).
@@ -311,8 +311,8 @@ function ovHtml(){
     + '</div>';
 }
 // R8 shared card height: fill the visible session column when the cards take few rows, clamped to [OV_FIT_MIN, OV_FIT_MAX].
-// ⚠OV_FIT_MIN = the CSS fallback in .ovw{--ovch:var(--ovfit,152px)}. Many rows stay at the minimum and the page scrolls.
-const OV_FIT_MIN = 152, OV_FIT_MAX = 320, OV_FIT_GAP = 8, OV_FIT_PAD = 24;
+// ⚠OV_FIT_MIN = the CSS fallback in .ovw{--ovch:var(--ovfit,170px)}. Many rows stay at the minimum and the page scrolls.
+const OV_FIT_MIN = 170, OV_FIT_MAX = 320, OV_FIT_GAP = 8, OV_FIT_PAD = 24;
 function ovFitH(rows, avail){
   if(!(rows > 0) || !(avail > 0)) return OV_FIT_MIN;   // unknown: the fixed minimum, never a guessed size
   return Math.max(OV_FIT_MIN, Math.min(OV_FIT_MAX, Math.floor((avail - OV_FIT_GAP * (rows - 1)) / rows)));
@@ -352,6 +352,7 @@ function ovPaint(){
   const box = document.getElementById('feed');
   if(!box) return;
   if(typeof ovFhPoll === 'function') ovFhPoll(Date.now());   // 49c: shared /api/filehist cache, at most once per OV_FH_TTL
+  if(typeof ovVdPoll === 'function') ovVdPoll(Date.now());   // 49h: verdict lines, at most once per OVVD_TTL
   if(!(box.firstElementChild && box.firstElementChild.classList.contains('ovw'))) box._sh = undefined;
   if(typeof ovcpSync === 'function') ovcpSync(ovLive(SESS));   // R2: auto-pick before the build, so the selected card is marked in this paint
   // ⚠A morph mid-drag writes the saved size back over the dragged one and can drop the captured grip.

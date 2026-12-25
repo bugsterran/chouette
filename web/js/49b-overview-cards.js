@@ -128,11 +128,13 @@ function ovVerdict(e){
 }
 function ovProjName(p){ return (typeof projAlias === 'function' && projAlias(p)) || String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p || ''; }
 // Gate line for an ended run: 48f plEvLine over the run window; commit stamps (cm) of its stages match the commit.
-function ovEvLine(e){
-  const S = e.r.stages || {}, cm = [].concat(...Object.keys(S).map(t => (S[t] && Array.isArray(S[t].cm)) ? S[t].cm : []));
-  return plEvLine(plEvRows(e.proj), { w0: e.r.t0 || 0, w1: e.end, cm: cm.length ? cm : undefined }, plEvCommits(e.proj));
+// ⚠own = false: the server (49h) found no gate of this session in the run, or one with the other result, so the row in its window is another session's: commit part only.
+function ovEvLine(e, own){
+  const S = e.r.stages || {}, cm = [].concat(...Object.keys(S).map(t => (S[t] && Array.isArray(S[t].cm)) ? S[t].cm : [])), rows = plEvRows(e.proj);
+  return plEvLine(own === false ? [] : rows, { w0: e.r.t0 || 0, w1: e.end, cm: cm.length ? cm : undefined }, plEvCommits(e.proj));
 }
-function ovRunRow(e, fin, ev){
+// ev = its gate line; gs = that line already shows a passed gate, so the 49h word would repeat it.
+function ovRunRow(e, fin, ev, gs){
   const r = e.r, pn = ovProjName(e.proj);
   OV.runs[e.k] = e;
   const stg = r.cur ? plgShow(r.cur) : '', v = fin ? ovVerdict(e) : '', st = ovRunStages(e.x, r);
@@ -142,7 +144,8 @@ function ovRunRow(e, fin, ev){
   const lead = fin ? '<span class="ovv ovv-' + v + '"' + (v === 'unknown' ? ' title="' + esc(T('verdict unknown') + ' — ' + T('unknown = stopped, not at its last stage, an earlier archived run (never graded pass) or no definition loaded')) + '"' : '') + '>' + esc(vl) + '</span>'
     : '<i class="plnld plnld-' + (plPrLive(r) ? 'work plnlpulse' : 'idle') + '"></i>';
   const tip = [r.name, stg, e.proj, fin && e.end ? AGO(ago(Math.max(0, Math.round(Date.now() / 1000 - e.end)))) : ''].filter(Boolean).join(' · ');
-  return '<button type=button class="ovrun' + (fin ? ' fin' : '') + '" data-ovk=run data-ovr="' + esc(e.k) + '" title="' + esc(tip) + '">' + lead
+  const gw = v === 'pass' && typeof ovVdRun === 'function' ? ovVdRun(e, gs) : '';
+  return '<button type=button class="ovrun' + (fin ? ' fin' : '') + '" data-ovk=run data-ovr="' + esc(e.k) + '" title="' + esc(tip) + '">' + lead + gw
     + '<b>' + esc(r.name) + '</b>' + tk + (stg ? '<span class=ovstg>' + esc(stg) + '</span>' : '') + '<span class=ovpj title="' + esc(e.proj) + '">' + esc(pn) + '</span>'
     + (ev || '') + '</button>';
 }
@@ -152,7 +155,12 @@ function ovPipeBody(d){
   const open = d.open.map(e => ovRunRow(e, false)).join('');
   const fin = d.fin.map(e => {
     if(evp.indexOf(e.proj) < 0 && evp.length < OV_EV_MAX) evp.push(e.proj);
-    return ovRunRow(e, true, evp.indexOf(e.proj) >= 0 ? ovEvLine(e) : '');
+    if(evp.indexOf(e.proj) < 0) return ovRunRow(e, true, '');
+    const g = typeof ovVdRunSt === 'function' && ovVerdict(e) === 'pass' ? ovVdRunSt(e) : '';
+    const row = plEvLine(plEvRows(e.proj), { w0: e.r.t0 || 0, w1: e.end }), red = row.indexOf('plevng') >= 0;   // the gate part alone
+    // ⚠A line that contradicts this run's own gate state is another session's row: never «Gate passed» beside «gate FAIL», nor the reverse
+    const own = !(g === 'none' || g === 'unk' || (row && (g === 'ok' ? red : g === 'ng' && !red)));
+    return ovRunRow(e, true, ovEvLine(e, own), !!row && own);
   }).join('');
   const body = (open ? '<div class=ovsub>' + esc(T('Open runs')) + '</div>' + open : '')
     + (fin ? '<div class=ovsub>' + esc(T('Recently finished')) + '</div>' + fin : '');

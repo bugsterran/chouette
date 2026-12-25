@@ -123,7 +123,7 @@ class OverviewCode(unittest.TestCase):
     def test_codechg_r3_r4_css_one_line_fixed_height(self):
         def rule(sel):
             return re.search(r"(?m)^" + re.escape(sel) + r"\{([^}]*)\}", CSS).group(1)
-        self.assertIn("--ovch:var(--ovfit,152px)", CSS)
+        self.assertIn("--ovch:var(--ovfit,170px)", CSS)
         fn = rule(".ovfn")
         for p in ("flex:none", "white-space:nowrap", "line-height:15px", "font-size:10.5px"):
             self.assertIn(p, fn)
@@ -272,7 +272,7 @@ console.log(JSON.stringify(log));""")
     def test_codechg_r8_height_fills_rows_min_cap(self):
         out = run(H2 + "console.log(JSON.stringify([ovFitH(1, 900), ovFitH(2, 700), ovFitH(3, 700), ovFitH(4, 700), ovFitH(10, 700),"
                   " ovFitH(0, 700), ovFitH(2, NaN), ovFitH(2, -50), OV_FIT_MIN, OV_FIT_MAX]));")
-        self.assertEqual(out, [320, 320, 228, 169, 152, 152, 152, 152, 152, 320])   # (700 - 8*2) / 3 = 228 · (700 - 24) / 4 = 169
+        self.assertEqual(out, [320, 320, 228, 170, 170, 170, 170, 170, 170, 320])   # (700 - 8*2) / 3 = 228 · (700 - 24) / 4 = 169 -> the minimum
         self.assertIn("--ovch:var(--ovfit,%dpx)" % out[8], CSS)                     # CSS fallback = OV_FIT_MIN (one rule, both sides)
         # the DOM pass: rows from the grid's column count, available height from the column top; written on #feed (morph never touches it)
         fit = run(H2 + """
@@ -280,7 +280,7 @@ const PROPS = {}, SL = {children: {length: 3}, getBoundingClientRect: () => ({to
 const BOX = {style: {setProperty: (k, v) => { PROPS[k] = v; }}, querySelector: q => q === '.ovsl' ? SL : null};
 var innerHeight = 900, innerWidth = 1920; function getComputedStyle(){ return {gridTemplateColumns: '520px 520px'}; }
 ovFit(BOX); const a = PROPS['--ovfit']; SL.children.length = 12; ovFit(BOX); console.log(JSON.stringify([a, PROPS['--ovfit']]));""")
-        self.assertEqual(fit, ["320px", "152px"])   # 2 rows in 776 px: capped · 6 rows: the minimum, the page scrolls
+        self.assertEqual(fit, ["320px", "170px"])   # 2 rows in 776 px: capped · 6 rows: the minimum, the page scrolls
 
     def test_codechg_r8_fit_measures_unscrolled_top(self):
         # A refit while an ancestor is scrolled must use the top the column has at scroll start, not the clamped viewport top.

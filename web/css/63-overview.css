@@ -62,7 +62,7 @@ html[data-ui=next] .thpop.tlgbpop{min-width:240px;max-width:min(320px,calc(100vw
 .ovsl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(520px,100%),1fr));grid-auto-rows:var(--ovch);gap:8px}
 /* ⚠Fixed card height: header · path · model strip · run · now line · one subagent row. Cards that grew with their content made
    ragged rows; every line below is one line high (nowrap + ellipsis), and more content scrolls inside the card (R5). */
-.ovw{--ovch:var(--ovfit,152px)}   /* R8: 49 ovFit sets --ovfit on #feed (152-320, fills the visible rows); 152 = OV_FIT_MIN. ★measured live: header 23 · path 19 · strip 19 · run 19 · now 15 + gaps + one subagent row 24 = 150 */
+.ovw{--ovch:var(--ovfit,170px)}   /* R8: 49 ovFit sets --ovfit on #feed (170-320, fills the visible rows); 170 = OV_FIT_MIN. ★measured live: header 23 · path 19 · strip 19 · run 19 · now 15 + gaps + one subagent row 24 = 150, + verdict line (63d) 15 + 3 gap = 168 */
 .ovh{display:flex;align-items:baseline;gap:6px;margin:0 0 6px;font-size:12.5px;font-weight:600;color:var(--nx-t1,#cdcedc)}
 .ovh small{font-weight:400;color:var(--nx-t3,#8b95a5)}
 .ove{padding:4px 0;font-size:12px;color:var(--nx-t3,#8b95a5)}

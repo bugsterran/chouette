@@ -510,6 +510,7 @@ class _GetRoutes(_StructRoutes, _GitRoutes, _UsageRoutes):
         "/api/git/commit": _GitRoutes._g_commit, "/api/git/links": _GitRoutes._g_git_links,
         "/api/filehist": _GitRoutes._g_filehist, "/api/filehist/file": _GitRoutes._g_filehist_file,   # ⌘K «Files» (chouette/file_hist.py)
         "/api/session/changes": _GitRoutes._g_session_changes,   # Overview «Changes» pane list (chouette/session_changes.py)
+        "/api/session/verdict": _GitRoutes._g_session_verdict,   # Overview card test line (chouette/sess_verdict.py)
         "/api/otel": _UsageRoutes._g_otel, "/api/agent/work": _g_agent_work, "/api/live": _UsageRoutes._g_live,
         "/api/quota/burn": _UsageRoutes._g_quota_burn, "/api/structure/src": _StructRoutes._g_structure_src,
         "/api/structure/pair": _StructRoutes._g_structure_pair, "/api/structure": _StructRoutes._g_structure,

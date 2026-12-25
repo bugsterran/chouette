@@ -1,9 +1,10 @@
 """Shell and tool write detection for `write_repos` (pure: no filesystem, no clock).
-Paths returned here never leave the server — `write_repos` keeps only git root strings (AGENTS.md rule 1)."""
+Paths returned here never leave the server — `write_repos` keeps git root strings and, in memory, a time per file (AGENTS.md rule 1)."""
 import io
 import os
 import re
 import shlex
+import tempfile
 from chouette import gitinfo   # module access: `_HOME` (for `~`) and `pi_abs_path`; tests patch `gitinfo._HOME`
 from chouette.write_shell_vars import WR_NEST_MAX, WR_VARS_MAX, _KEYWORDS, _Vars, _expand  # noqa: F401 (WR_* re-exported)
 
@@ -20,6 +21,19 @@ class _GitW(str):
     """The work tree of a git write verb (`git -C d commit`): an explicit repo write, never git-ignore checked."""
 
 
+class _NoFile(str):
+    """A target that is named but gets no content: mkdir, touch, rmdir."""
+
+
+class _Gone(_NoFile):
+    """A path the command removes or moves away."""
+
+
+class _Into(str):
+    """A cp/mv destination, a file or a folder; `names` = the source names a folder would take."""
+    names = ()
+
+
 _HD_RE = re.compile(r"(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([A-Za-z_][\w.-]*))")
 _HD_MARK = re.compile(r"__SDHD(\d+)__")
 _PUNCT = "();<>|&"
@@ -32,6 +46,8 @@ _WRAP_ARG = {"sudo": ("-u", "-g", "-h", "-p", "-C", "-D", "-U", "-T"), "env": ("
              "xargs": ("-I", "-n", "-P", "-L", "-l", "-d", "-s", "-E", "-a")}
 _GIT_W = ("commit", "checkout", "switch", "apply", "stash", "restore", "rm", "mv", "reset", "merge", "rebase",
           "cherry-pick", "pull", "revert", "am")
+_GIT_KEEP = ("commit",)      # of _GIT_W: moves no file of the work tree
+_GIT_QUIET = {"reset": ("--soft", "--mixed", "-q", "--quiet", "-N", "--"), "restore": ("--staged", "-S", "-q", "--quiet", "--")}
 _PY_RE = re.compile(r"python[\d.]*")
 _SCRIPT_W = re.compile(
     r"""\bopen\s*\([^\n]{0,200}?,\s*(?:mode\s*=\s*)?['"][wax][bt+]*['"]"""
@@ -46,6 +62,17 @@ _PERL_RE = re.compile(r"\bperl\b[^\n]*?\s-[A-Za-z0-9]*i")
 _GIT_RE = re.compile(r"\bgit\b[^\n]*?\s(?:commit|checkout|switch|apply|stash|restore|rm|mv|reset|merge|rebase|cherry-pick"
                      r"|pull|revert|am)\b")
 _SCRIPT_HINT = ("open", "write", "Write", "shutil", "os.", "unlink", "mkdir", "rename")
+# Commands that change files they do not name. ⚠For the `blind` list only: they link no repo.
+_JS_W = re.compile(r"\b(?:copyFile|cp|rm|unlink|rename)Sync\s*\(")
+_BLIND_RE = re.compile(r"\b(?:patch|rsync|black|isort|rustfmt|gofmt|goimports|eslint|stylelint|prettier|biome|ruff)\b"
+                       r"|\b(?:cargo|go)\s+(?:fmt|fix)\b|\bgit\b[^\n]*?\sclean\b|\bfind\b[^\n]*?\s-(?:delete|exec|execdir|ok)\b"
+                       r"|\b(?:curl|wget|unzip|tar|ln|install|gsed|clang-format)\s|\bgit\b[^\n]*?\s(?:submodule|bisect)\b|" + _JS_W.pattern)
+_FMT = {"black": (), "isort": (), "rustfmt": (), "patch": (), "gofmt": ("-w",), "goimports": ("-w",), "eslint": ("--fix",),
+        "stylelint": ("--fix",), "prettier": ("--write", "-w"), "biome": ("--write", "--fix"), "ruff": ("--fix", "format"),
+        "clang-format": ("-i",), "cargo": ("fmt", "fix"), "go": ("fmt", "fix")}   # name -> the arguments that make it write, () = always
+_FMT_DRY = ("--check", "--check-only", "--diff", "--dry-run")
+_RUNNER = re.compile(r"npx|bunx|npm|pnpm|yarn|uvx?|poetry|pipx|" + _PY_RE.pattern)
+_INPLACE = re.compile(r"-(?:-in-place|[A-Za-z0-9]*i)")
 _HARMLESS_REDIR = re.compile(r"\d*>&(?:\d+|-)|&?>>?\s*/dev/\w+")
 _WCALLS = tuple(re.compile(p) for p in (   # write calls whose written path argument is a string literal (group 2)
     r"""\bopen\s*\(\s*(['"])([^'"\n]+)\1\s*,\s*(?:mode\s*=\s*)?['"][wax][bt+]*['"]""",
@@ -54,6 +81,11 @@ _WCALLS = tuple(re.compile(p) for p in (   # write calls whose written path argu
     r"""\b(?:File\.write|Bun\.write|Deno\.write(?:Text)?File)\s*\(\s*(['"])([^'"\n]+)\1""",
     r"""\bshutil\.(?:copy\w*|move)\s*\([^,\n]+,\s*(['"])([^'"\n]+)\1""",   # destination = second argument
     r"""\b(?:shutil\.rmtree|os\.(?:remove|unlink|rename|replace|makedirs))\s*\(\s*(['"])([^'"\n]+)\1"""))
+_NOFILE_CALL = re.compile(r"\bos\.makedirs|\.mkdir\s*\(")   # in the text of a _WCALLS match
+_GONE_CALL = re.compile(r"\bshutil\.rmtree|\bos\.(?:remove|unlink|rename|replace)|\.(?:unlink|rename)\s*\(")
+_INTO_CALL = re.compile(r"\bshutil\.(?:copy|move)")
+_TWO_CALL = re.compile(r"\brename|\bos\.replace")     # names its source only
+_DIR_CALL = re.compile(r"\bos\.makedirs\s*\(|\.mkdir\s*\(")
 
 
 def _split_heredocs(cmd):
@@ -164,6 +196,14 @@ def _abs(p, cwd):
     return os.path.normpath(os.path.join(cwd, p)) if cwd else ""
 
 
+def _folder(p, cwd):
+    """Folder that holds whatever a word with a glob or an unresolved variable stands for; "" = it can be anywhere."""
+    if re.match(r"\$\{?TMPDIR\b", p):
+        return tempfile.gettempdir()
+    lit = re.split(r"[$`*?\[{%s]" % _LIT, p, maxsplit=1)[0]
+    return _abs(lit[:lit.rfind("/") + 1] or ("" if lit != p and p[:1] in "$`" + _LIT else "."), cwd)
+
+
 def _positionals(args, with_arg=()):
     out, i, end = [], 0, False
     while i < len(args):
@@ -229,7 +269,20 @@ def _perl(args):
     return pos if script else pos[1:]
 
 
-def _script(base, args, bodies, cwd):
+def _call_kind(call):
+    return _NoFile if _NOFILE_CALL.search(call) else _Gone if _GONE_CALL.search(call) else _Into if _INTO_CALL.search(call) else str
+
+
+def _keep(seen, p):
+    """Set seen[p] to what the command line leaves at that path. ⚠An equal str key keeps its first object: `_Implicit` must
+    not mask a later write, and `rm f` before or after `> f` must not read the same."""
+    old = seen.get(p)
+    if old is None or isinstance(old, _Implicit) or not (
+            isinstance(old, _GitW) or isinstance(p, (_Implicit, _GitW)) or type(p) is _NoFile):
+        seen[p] = p
+
+
+def _script(base, args, bodies, cwd, blind):
     """Targets of a python/node/ruby/bun/deno segment whose inline code writes, else []."""
     code, pos, mod, i = [], [], False, 0
     flag = ("-c",) if _PY_RE.fullmatch(base) else ("-e", "--eval", "-p", "--print")
@@ -252,15 +305,45 @@ def _script(base, args, bodies, cwd):
     if not pos or pos[0] == "-":
         code.extend(bodies)              # a heredoc is code only when no script file is named
     src = "\n".join(code).replace(_LIT, "$")
-    if not src or not _SCRIPT_W.search(src):
+    writes = bool(src) and _SCRIPT_W.search(src)
+    if writes or _JS_W.search(src):
+        rest = _DIR_CALL.sub("", src)
+        for rx in _WCALLS:               # a literal path is named below
+            rest = rx.sub(lambda m: m.group(0) if _TWO_CALL.search(m.group(0)) or not _abs(m.group(2), cwd) else "", rest)
+        if _SCRIPT_W.search(rest) or _JS_W.search(rest):
+            blind.append(_Implicit(cwd))
+    if not writes:
         return []
     # ⚠Only a literal in the written argument counts: a read path or `sys.path.insert(0, '/x')` is not a target.
-    lits = [_abs(m.group(2), cwd) for rx in _WCALLS for m in rx.finditer(src) if not m.group(2).startswith("/dev/")]
-    lits = [p for p in lits if p]
+    hits = [(m.start(), _call_kind(m.group(0))(p)) for rx in _WCALLS for m in rx.finditer(src)
+            if not m.group(2).startswith("/dev/") for p in [_abs(m.group(2), cwd)] if p]
+    last = {}
+    for _at, p in sorted(hits, key=lambda x: x[0]):   # the last call of the script on a path decides
+        _keep(last, p)
+    lits = [last[p] for _at, p in hits]
     return lits or ([_Implicit(cwd)] if cwd else [])
 
 
-def _git(args, cwd):
+def _git_still(sub, rest):
+    """True when this git write verb surely changes no file of the work tree (a new branch here, the index, the stash list).
+    ⚠git takes shortened options (`--har`): one that is not listed here counts as a change."""
+    if sub in _GIT_KEEP:
+        return True
+    if sub == "apply":
+        return "--apply" not in rest and any(r in ("--check", "--stat", "--numstat") for r in rest)
+    if sub == "stash":
+        return rest[:1] in (["list"], ["show"], ["drop"])
+    if any("$" in r or "`" in r or _LIT in r for r in rest):
+        return False
+    if sub in ("checkout", "switch"):    # a start point can hold other files
+        new = [r for r in rest if r not in ("-q", "--quiet")]
+        return len(new) == 2 and new[0] in {"checkout": ("-b",), "switch": ("-c", "--create")}[sub] and not new[1].startswith("-")
+    if sub not in _GIT_QUIET or sub == "restore" and not {"--staged", "-S"} & set(rest):
+        return False
+    return all(r in _GIT_QUIET[sub] or not r.startswith("-") or sub == "restore" and r.startswith("--source=") for r in rest)
+
+
+def _git(args, cwd, blind):
     g, i = cwd, 0
     while i < len(args):
         a = args[i]
@@ -273,6 +356,13 @@ def _git(args, cwd):
             i += 1
         else:
             break
+    verb, rest = "".join(args[i:i + 1]), args[i + 1:]
+    if (verb == "clean" and not any(re.match(r"-[a-z]*n|--dry-run", a) for a in rest)
+            or verb == "submodule" and {"update", "add", "deinit", "foreach"} & set(rest)
+            or verb == "bisect" and rest[:1] and rest[0] not in ("log", "view", "visualize", "terms")):
+        blind.append(g)
+    elif i < len(args) and args[i] in _GIT_W and not _git_still(args[i], args[i + 1:]):
+        blind.append(g)
     if i >= len(args) or args[i] not in _GIT_W or not g:
         return []
     sub, rest = args[i], args[i + 1:]
@@ -305,11 +395,72 @@ def _strip_wrappers(words):
 _FILE_CMDS = ("tee", "rm", "rmdir", "mkdir", "touch", "truncate", "cp", "mv", "sed", "perl")
 
 
-def _cmd_targets(words, bodies, cwd, depth):
+def _rewrites(words, cwd, depth):
+    """Folder in which a formatter, patch, rsync or `find -exec` changes files it does not name, or None."""
+    names = [os.path.basename(w) for w in words[:4]]
+    k = next((i for i, n in enumerate(names) if n in _FMT), None)
+    if k is not None and (k == 0 or _RUNNER.fullmatch(names[0])):
+        args = words[k + 1:]
+        if (not _FMT[names[k]] or set(args) & set(_FMT[names[k]])) and not set(args) & set(_FMT_DRY):
+            return _Implicit(cwd)
+    if names[0] == "rsync" and len(words) > 2 and ":" not in words[-1]:
+        return _folder(words[-1].rstrip("/") + "/", cwd)
+    if names[0] == "find":
+        at = next((i for i, w in enumerate(words) if w in ("-exec", "-execdir", "-ok")), None)
+        got = []
+        if "-delete" in words or at is not None and (_cmd_targets(words[at + 1:], [], cwd, depth, got) or got):
+            return _folder(words[1] + "/", cwd) if len(words) > 1 and not words[1].startswith("-") else _Implicit(cwd)
+    return None
+
+
+def _others(base, args, cwd):
+    """`_Into` destinations and folders written by commands that link no repo: downloads, links, install, unpacking, gsed."""
+    out, names, dirs = [], [], []
+    after = lambda *fl: next((args[k + 1] for k, a in enumerate(args[:-1]) if a in fl), "")
+    if base == "gsed":
+        out = _sed(args)
+    elif base in ("curl", "wget"):
+        c, word = ("o", "--output") if base == "curl" else ("O", "--output-document")
+        flags = r"-[^\W%s]*" % ("AbcCdDeEFHKmoPQrtTuUwxXyYz" if base == "curl" else "aABDeiIlOoPQRtTUwX")   # up to one with a value: -XPOST
+        for k, a in enumerate(args):
+            m = re.match(r"(?:%s%s|%s(?:=|\Z))" % (flags, c, word), a)
+            if m:
+                out += [a[m.end():]] if a[m.end():] else args[k + 1:k + 2]
+        if base == "curl" and any(re.match(flags + "O|--remote-name", a) for a in args) or (
+                base == "wget" and not out and "--spider" not in args):   # named by the address
+            dirs = [after("-P", "--output-dir") or "."]
+    elif base in ("ln", "install") and "-d" not in args:
+        pos = _positionals(args, ("-m", "-o", "-g", "-S", "-t"))
+        pos += [after("-t")] if "-t" in args else ["."] if base == "ln" and len(pos) == 1 else []
+        out, names = pos[1:][-1:], pos[:-1]
+    elif base == "tar" and (re.match(r"[a-zA-Z]*x", args[0] if args else "") or any(
+            re.match(r"-[a-zA-Z]*x|--extract|--get", a) for a in args)):
+        dirs = [after("-C", "--directory") or "."]
+    elif base == "unzip" and not any(re.match(r"-[a-zA-Z]*[ltpvzZ]", a) for a in args):
+        dirs = [after("-d") or "."]
+    got = [_folder(d.rstrip("/") + "/", cwd) for d in dirs]
+    for w in out:
+        p = _Into(_abs(w, cwd))
+        p.names = tuple(os.path.basename(x.rstrip("/")) for x in names)
+        if w and w != "-" and not p.startswith("/dev/"):
+            got.append(p or _folder(w, cwd))
+    return got
+
+
+def _cmd_targets(words, bodies, cwd, depth, blind):
+    """Targets of one command; `blind` takes the folder of each write it cannot name."""
     words, xargs = _strip_wrappers(words)
     if not words:
         return []
     base, args = os.path.basename(words[0]), words[1:]
+    d = _rewrites(words, cwd, depth)
+    if d is not None:
+        blind.append(d)
+    blind += _others(base, args, cwd)
+    if xargs and base in _FILE_CMDS + ("gsed", "ln", "install") and base not in ("mkdir", "touch", "rmdir") and (
+            base not in ("sed", "gsed", "perl") or any(_INPLACE.match(a) for a in args)):
+        blind.append(_Implicit(cwd))     # names from stdin
+    kind = {"rm": _Gone, "rmdir": _NoFile, "mkdir": _NoFile, "touch": _NoFile}.get(base, str)
     if base == "sed":
         rel = _sed(args)
     elif base == "perl":
@@ -326,25 +477,31 @@ def _cmd_targets(words, bodies, cwd, depth):
         tdir = next((args[k + 1] for k, a in enumerate(args[:-1]) if a == "-t"), "")
         tdir = tdir or next((a.split("=", 1)[1] for a in args if a.startswith("--target-directory=")), "")
         pos = _positionals(args, ("-t", "-S"))
-        rel = [tdir] if tdir else (pos[-1:] if len(pos) >= 2 else [])
-        if base == "mv" and len(pos) >= 1:
-            rel = rel + (pos if tdir else pos[:-1])
+        rel, src = [tdir] if tdir else (pos[-1:] if len(pos) >= 2 else []), pos if tdir else pos[:-1]
+        if rel:
+            dst = _Into(_abs(rel[0], cwd))
+            dst.names = tuple(os.path.basename(x.rstrip("/")) for x in src)
+            blind += [_folder(r, cwd) for r in rel + (src if base == "mv" else []) if r and not _abs(r, cwd)]
+            return [p for p in [dst] + [_Gone(_abs(r, cwd)) for r in src if base == "mv"] if p and not p.startswith("/dev/")]
     elif base == "git":
-        return _git(args, cwd)
+        return _git(args + ["$"] if xargs else args, cwd, blind)   # "$": more arguments, not known
     elif _PY_RE.fullmatch(base) or base in ("node", "ruby", "bun", "deno"):
-        return _script(base, args, bodies, cwd)
+        return _script(base, args, bodies, cwd, blind)
     elif base in ("bash", "sh", "zsh"):
-        if depth >= WR_DEPTH:
-            return []
         code = next((args[k + 1] for k, a in enumerate(args[:-1]) if re.fullmatch(r"-[a-z]*c[a-z]*", a)), None)
+        if depth >= WR_DEPTH:
+            if any(_maybe_writes(x) for x in ([code] if code else bodies)):
+                blind.append(_Implicit(cwd))
+            return []
         if code is not None:
-            return write_targets(code.replace("$", _SPENT).replace(_LIT, "$"), cwd, depth + 1)
-        return [t for b in bodies for t in write_targets(b, cwd, depth + 1)]
+            return write_targets(code.replace("$", _SPENT).replace(_LIT, "$"), cwd, depth + 1, blind)
+        return [t for b in bodies for t in write_targets(b, cwd, depth + 1, blind)]
     else:
         return []
     if not rel and xargs and base in _FILE_CMDS and cwd:
         return [_Implicit(cwd)]          # file names come from stdin: they are under the effective cwd
-    return [p for p in (_abs(r, cwd) for r in rel) if p and not p.startswith("/dev/")]
+    blind += [_folder(r, cwd) for r in rel if r and kind is not _NoFile and not _abs(r, cwd)]
+    return [kind(p) for p in (_abs(r, cwd) for r in rel) if p and not p.startswith("/dev/")]
 
 
 def _maybe_writes(flat):
@@ -360,15 +517,21 @@ def _maybe_writes(flat):
     return any(h in flat for h in _SCRIPT_HINT) and bool(_SCRIPT_W.search(flat))
 
 
-def write_targets(cmd, cwd, _depth=0):
-    """Absolute paths a shell command line writes (pure: no filesystem, no clock). [] when it cannot tell."""
-    if not isinstance(cmd, str) or not _maybe_writes(cmd.replace("\\\n", " ")):
+def write_targets(cmd, cwd, _depth=0, blind=None):
+    """Absolute paths a shell command line writes (pure: no filesystem, no clock). [] when it cannot tell.
+    `blind` (a list) takes the folder of each write it sees but cannot name, "" = anywhere, and `_others()`; ⚠it never changes
+    the result."""
+    flat = cmd.replace("\\\n", " ") if isinstance(cmd, str) else ""
+    named = _maybe_writes(flat)
+    if not named and (blind is None or not _BLIND_RE.search(flat)):
         return []
+    blind = [] if blind is None else blind
     cwd = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else ""
     header, bodies = _split_heredocs(cmd)
     try:
         toks = _lex_line(_flatten(header)) + [(";", True, False)]
     except ValueError:
+        blind.append(_Implicit(cwd))
         return []                        # unclosed quote: a false link is worse than a missed one
     out, words, redirs, va, op = [], [], [], _Vars(toks), ";"
 
@@ -385,6 +548,8 @@ def write_targets(cmd, cwd, _depth=0):
             p = _abs(r, cwd)
             if p and not p.startswith("/dev/"):
                 out.append(p)
+            elif r and not p:
+                blind.append(_folder(r, cwd))
         ww, _x = _strip_wrappers(w)
         if ww and ww[0] in ("cd", "pushd"):
             dest = next((a for a in ww[1:] if not a.startswith("-")), "~")
@@ -392,7 +557,7 @@ def write_targets(cmd, cwd, _depth=0):
         elif ww and ww[0] == "popd":
             cwd = ""                     # unknown directory: relative targets are dropped
         else:
-            out.extend(_cmd_targets(w, b, cwd, _depth))
+            out.extend(_cmd_targets(w, b, cwd, _depth, blind))
         del words[:], redirs[:]
         va.end(nxt)
     i = 0
@@ -421,16 +586,15 @@ def write_targets(cmd, cwd, _depth=0):
             cwd = va.close_paren(cwd)        # a subshell's cd and variables end with it
     flush(";")
     seen = {}
-    for p in out:                        # ⚠an equal str key keeps its first object: never let `_Implicit` mask a later write
-        if p not in seen or isinstance(seen[p], _Implicit):
-            seen[p] = p
-    return list(seen.values())
+    for p in out:
+        _keep(seen, p)
+    return list(seen.values()) if named else []   # ⚠without `blind` this line was never parsed (`xargs sed -n` marks its cwd)
 
 
 _EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
 
-def tool_write_targets(name, inp, line_cwd):
+def tool_write_targets(name, inp, line_cwd, blind=None):
     """Absolute paths one tool call writes: Claude edit tools · pi edit/write · Bash / pi bash. Other tools -> []."""
     if not isinstance(inp, dict):
         return []
@@ -444,5 +608,5 @@ def tool_write_targets(name, inp, line_cwd):
         p = gitinfo.pi_abs_path(p, cwd) if isinstance(p, str) else ""
         return [p] if p else []
     if name in ("Bash", "bash"):
-        return write_targets(inp.get("command"), cwd)
+        return write_targets(inp.get("command"), cwd, 0, blind)
     return []

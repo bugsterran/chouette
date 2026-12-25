@@ -76,6 +76,8 @@ def respond(world, path, u):
         if _q(u, "index") == "1":
             return demo_changes_index(w)
         return demo_session_changes(w, _q(u, "sid"))
+    if path == "/api/session/verdict":
+        return 200, demo_verdict(w)
     if path == "/api/review":
         return 200, w.review_files(_q(u, "cwd"), _q(u, "sid"))
     if path == "/api/history":
@@ -218,9 +220,9 @@ def demo_arch_files(mid):
 # File history fixture: (session key, rel path, ((minutes ago, subagent description or "" = main), ...), commits)
 # commits = ((hash, minutes ago, subject), ...) or None (shows the «not loaded» state).
 _FH_DEMO = (
-    ("web", "src/checkout/Form.tsx", ((38, "Checkout form validation"), (96, ""), (281, "")),
+    ("web", "src/checkout/Form.tsx", ((2, "Checkout form validation"), (38, "Checkout form validation"), (96, ""), (281, "")),
      (("9c41e07", 120, "Checkout: inline field errors"), ("51ab3d2", 300, "Checkout: split address step"))),
-    ("web", "src/checkout/steps.ts", ((101, ""),), (("9c41e07", 120, "Checkout: inline field errors"),)),
+    ("web", "src/checkout/steps.ts", ((6, "Checkout form validation"), (101, "")), (("9c41e07", 120, "Checkout: inline field errors"),)),
     ("cart", "src/cart/total.ts", ((32, ""), (71, "Reproduce rounding drift")), ()),
     ("inv", "src/invoice/pdf.ts", ((66, "Invoice PDF layout"), (118, "Invoice PDF layout")), None),
     ("bill", "src/webhooks/retry.ts", ((190, "Webhook retry backoff"),), (("e07f6aa", 160, "Webhooks: retry with backoff"),)),
@@ -285,6 +287,25 @@ def _demo_sess_files(w, s):
                   {"rel": "src/checkout/form.ts", "st": "R", "add": None, "del": None, "untr": False, "bin": False, "same": False, "t": t - 60, "sec": False}]
     files.sort(key=lambda f: (-f["t"], f["rel"]))
     return files
+
+
+# Newest test run per session key: (state, passed or run, failed, minutes ago). ⚠Each must fit the other demo data (tests/test_demo_verdict.py):
+# web = the 214-test pass of demo_tools._demo_runs; inv = its background pytest (demo.INV_BGS), no result yet after 15 min.
+_VD_DEMO = {"web": ("pass", 214, 0, 12), "cart": ("fail", 87, 2, 46), "inv": ("unk", None, None, 16), "bill": ("none", None, None, None)}
+
+
+def demo_verdict(w):
+    """Demo `GET /api/session/verdict` (chouette/sess_verdict.py shape). Later edits are counted from _FH_DEMO, as the server does from
+    file_hist; the docs session edited documents only, so it has no row."""
+    ed = lambda k: [w.a - min(e[0] for e in edits) * 60 for x, _rel, edits, _cm in _FH_DEMO if x == k]   # newest edit per file
+    rows = {}
+    for k, (st, n, nf, ago) in _VD_DEMO.items():
+        at = None if ago is None else w.a - ago * 60
+        rows[w.by[k]["sid"]] = {"st": st, "n": n, "nf": nf, "at": at, "after": None if at is None else sum(t > at for t in ed(k))}
+    # ⚠«none» although a gate row lies in the head's window (a-3.1h): an ended session of the cart worktree ran that one (demo_data.recent)
+    runs = {s["sid"]: [[q["rid"], "none", sum(t > q["end"] + 60 for t in ed(s["k"]))]
+                       for r in w.pl_runs(s["k"]) for q in [r] + r.get("past", []) if q["end"]] for s in w.sess}
+    return {"ok": True, "ready": True, "rows": rows, "runs": {sid: v for sid, v in runs.items() if v}}
 
 
 def _demo_projects(w):

@@ -7,6 +7,7 @@ from chouette.git import BRANCH_N_DEF, _branch_ok, branch_graph, git_commit, git
 from chouette.file_owner import wt_owners
 from chouette.file_hist import file_detail as filehist_file, files_list as filehist_files
 from chouette.commit_link import commit_links
+from chouette.sess_verdict import session_verdict
 from chouette.session_changes import changes_index, project_changes, session_changes
 from chouette.routes_struct import _q1, _exc_err
 
@@ -67,6 +68,14 @@ class _GitRoutes:
                 code, out = session_changes(_q1(q, "sid"))
         except Exception as e:
             code, out = 500, {"ok": False, "err": _exc_err(e)}
+        self._raw_json(code, out)
+
+    def _g_session_verdict(self, u):
+        # Overview cards: newest test result per session (chouette/sess_verdict.py). ⚠Type name only: an OSError text holds a path.
+        try:
+            code, out = session_verdict()
+        except Exception as e:
+            code, out = 500, {"ok": False, "err": "Failed (%s)" % type(e).__name__}
         self._raw_json(code, out)
 
     def _g_filehist_file(self, u):

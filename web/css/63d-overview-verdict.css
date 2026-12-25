@@ -1,0 +1,6 @@
+/* Verdict line on an Overview session card (49h ovVdLine) and the gate word in «Recently finished» (ovVdRun): one line, a dot and the text colour.
+   ⚠No colour here: tone = the 02-status .stat-w is-X word (>= 4.5:1 on every surface, both themes); no pill, no side stripe. */
+.ovvd{display:flex;flex:none;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:11px;line-height:15px;overflow:hidden;white-space:nowrap}
+.ovvdt{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
+.ovvdx{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ovvr{flex:none;font-size:11px}

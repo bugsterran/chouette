@@ -1,5 +1,7 @@
 """Git roots a session WROTE in (row `wrepos`): edit tools, shell write forms and script writes, main transcript + subagents.
-Only root strings leave this module — never a command, a path inside a repo or a tool input (AGENTS.md rule 1)."""
+Only root strings leave this module for a row — never a command, a path inside a repo or a tool input (AGENTS.md rule 1).
+⚠`session_writes` hands {file path: write time} of Bash commands, and {git root: newest time} of writes they do not name, to
+sess_verdict only, which replies with counts: in memory, never on disk, in state(), a log or an error text."""
 import glob
 import json
 import os
@@ -9,9 +11,12 @@ import time
 from chouette.warn import warn_once
 from chouette.memo import BoundedMemo, Refresher
 from chouette import gitinfo   # module access: tests patch `gitinfo._git_root` / `_HOME` / `_GITROOT`
-from chouette.write_shell import _GitW, _Implicit, tool_write_targets, write_targets  # noqa: F401 (re-exported)
+from chouette.transcript import _line_ts
+from chouette.write_shell import _GitW, _Implicit, _Into, _NoFile, _folder, tool_write_targets, write_targets  # noqa: F401 (re-exported)
 
 WR_KEEP_S = 86400          # subagent files older than this are not scanned
+WR_FW_KEEP_S = 7 * 86400   # `session_writes` window (= file_hist.FH_KEEP_S)
+WR_FW_MAX = 1000           # file writes kept per transcript file, the newest
 WR_SUB_TTL_S = 10          # the subagent file list is re-globbed at most this often
 WR_MAX = 16                # roots kept per session (most recent first)
 WR_FILE_MAX = 512          # per-file scan cache entries
@@ -19,15 +24,18 @@ WR_INLINE_MAX = 262144     # unscanned bytes read inline; more goes to the backg
 WR_PACE_N, WR_PACE_S = 32, 0.004   # background cold scan sleeps this long every N tool lines
 _now = time.time           # patched by tests (never the real clock there)
 _sleep = time.sleep
-_WR_FILE = BoundedMemo(WR_FILE_MAX)   # file -> (mtime, offset, [roots], [explicit roots]) — incremental like gitinfo.session_repos
-_WR_SUBS = BoundedMemo(WR_FILE_MAX)   # transcript -> (glob time, ((sub path, mtime), ...))
+# file -> (mtime, offset, [roots], [explicit roots], {file: Bash write time}, read without error, {root: newest unnamed write}) — incremental like gitinfo.session_repos
+_WR_FILE = BoundedMemo(WR_FILE_MAX)
+_WR_OLD = BoundedMemo(4096)           # same for subagent files past WR_KEEP_S (`session_writes` only); ⚠in _WR_FILE they would push out live ones
+# transcript -> (glob time, ((sub path, mtime), ...) up to WR_KEEP_S old, the same for older ones up to WR_FW_KEEP_S)
+_WR_SUBS = BoundedMemo(WR_FILE_MAX)
 _WR_OUT = BoundedMemo(WR_FILE_MAX)    # transcript -> ((mtime, glob time, cwd), [roots], [explicit roots])
 _WR_RP = BoundedMemo(WR_FILE_MAX)     # root -> realpath, stamped with a 60 s bucket (merge_written runs per row per poll)
 _WR_IGN = BoundedMemo(4096)           # (root, target) -> git-ignored there (a missed check is not stored)
 _WR_DIR = BoundedMemo(WR_FILE_MAX)    # root -> still a directory, stamped with a 60 s bucket (card_repos runs per row per poll)
 WR_GIT_TIMEOUT = 3                    # check-ignore timeout and git slot wait (s)
 WR_IGN_MAX = 256                      # paths per check-ignore call (argv length)
-_WR_PENDING = {}                      # transcript -> (files, cwd) waiting for the background cold scan
+_WR_PENDING = {}                      # transcript (or (transcript, "old")) -> (files, cwd, old) waiting for the background cold scan
 _WR_LOCK = threading.Lock()
 _WR_HOLD = threading.Event()          # set while the first sessions() build runs: queue scans, start none
 _WR_BG = Refresher()                  # one "scan" run at a time; tests set `_WR_BG.spawn = memo.run_inline`
@@ -76,7 +84,42 @@ def _ignored(root, paths):
     return out | hits
 
 
-def _line_targets(raw, row_cwd):
+_GLOB_RE = re.compile(r"[*?\[{]")
+
+
+def _note(fw, un, got, blind, t):
+    """Record what one Bash call at time `t` changed: fw[path] = t (written, removed or moved away) and, for a write whose files
+    are not known (a glob, a folder copy, `blind`), un[git root] = t. ⚠Only a root and a time: "" = any repo."""
+    got = got + [d for d in blind if isinstance(d, _Into)]
+    blind = [(d, t) for d in blind if not isinstance(d, _Into)]
+    for p in got:
+        if isinstance(p, (_Implicit, _GitW)) or type(p) is _NoFile:
+            continue
+        ps = [str(p)]
+        if isinstance(p, _Into) and os.path.isdir(p):
+            ps = [x for x in (os.path.join(p, n) for n in p.names) if os.path.isfile(x)]
+            if len(ps) < len(p.names):
+                blind.append((str(p), t))
+        elif isinstance(p, _Into) and not os.path.isfile(p) and not os.path.splitext(p)[1]:
+            blind.append((str(p), t))    # gone since: a name without an extension may have been a folder
+            continue
+        for x in ps:
+            if _GLOB_RE.search(x) and not os.path.lexists(x):
+                blind.append((_folder(x, ""), t))
+                continue
+            fw.pop(x, None)
+            fw[x] = t
+            if len(fw) > WR_FW_MAX:
+                old = next(iter(fw))
+                blind.append((os.path.dirname(old), fw.pop(old)))
+    for d, at in blind:
+        r = gitinfo._git_root(d) if d else ""
+        if r or not d or isinstance(d, _Implicit):   # a script or stdin names files anywhere; elsewhere no root = not in a repo
+            un[r] = max(at, un.get(r, 0))
+
+
+def _line_targets(raw, row_cwd, fw=None, un=None):
+    """Targets of one transcript line; the file writes of its Bash calls go into `fw`, those it cannot name into `un`."""
     try:
         obj = json.loads(raw)
     except (ValueError, RecursionError):
@@ -92,7 +135,14 @@ def _line_targets(raw, row_cwd):
         if not isinstance(blk, dict):
             continue
         if blk.get("type") == "tool_use":
-            out += tool_write_targets(blk.get("name"), blk.get("input"), cwd)
+            blind = None if fw is None else []
+            got = tool_write_targets(blk.get("name"), blk.get("input"), cwd, blind)
+            out += got
+            # ⚠A line without `usage` repeats an old call; one with `forkedFrom` is the parent session's.
+            if (got or blind) and fw is not None and blk.get("name") == "Bash" and isinstance(m.get("usage"), dict) and not obj.get("forkedFrom"):
+                t = _line_ts(obj, 0)
+                if t:
+                    _note(fw, un, got, blind, t)
         elif blk.get("type") == "toolCall":
             out += tool_write_targets(blk.get("name"), blk.get("arguments"), cwd)
     return [p for p in out if p]
@@ -111,19 +161,24 @@ def _scan_file(fp, mt, cwd, pace=False):
 
 def _scan_both(fp, mt, cwd, pace=False):
     """(roots written, roots with an explicit non-ignored target) of one transcript file, most recent first."""
+    return _scan(fp, mt, cwd, pace)[2:4]
+
+
+def _scan(fp, mt, cwd, pace=False, old=False):
+    """`_WR_FILE` entry of one transcript file; `old` = into `_WR_OLD`, file writes only (no roots, no git)."""
     # ⚠The second list drops `_Implicit` (cwd fallback of a literal-less script): it feeds the Overview
     #   card's «wrote» chip, where a script writing git-ignored data in the cwd's repo must not count.
     # ⚠A git write verb (`_GitW`) is explicit and skips the ignore check: it writes the repo, whatever the cwd.
-    hit = _WR_FILE.get(fp)
+    memo = _WR_OLD if old else _WR_FILE
+    hit = memo.get(fp)
     if hit is not None and hit[0] == mt:
-        return hit[2], (hit[3] if len(hit) > 3 else [])
-    offset, roots = (hit[1], list(hit[2])) if hit is not None else (0, [])
-    eroots = list(hit[3]) if hit is not None and len(hit) > 3 else []
-    n, pend, epend = 0, {}, {}
+        return hit
+    offset, roots, eroots, fw, un = (hit[1], list(hit[2]), list(hit[3]), dict(hit[4]), dict(hit[6])) if hit is not None else (0, [], [], {}, {})
+    n, pend, epend, ok = 0, {}, {}, True
     try:
         with open(fp, "rb") as f:
             if os.fstat(f.fileno()).st_size < offset:
-                offset, roots, eroots = 0, [], []   # rewritten file: read it again from the start
+                offset, roots, eroots, fw, un = 0, [], [], {}, {}   # rewritten file: read it again from the start
             f.seek(offset)
             for raw in f:
                 if not raw.endswith(b"\n"):
@@ -134,7 +189,9 @@ def _scan_both(fp, mt, cwd, pace=False):
                 n += 1
                 if pace and not n % WR_PACE_N:
                     _sleep(WR_PACE_S)    # background scan: hand the GIL back to the poll build
-                for p in _line_targets(raw, cwd):
+                for p in _line_targets(raw, cwd, fw, un):
+                    if old:
+                        break
                     r = _root_of(p)
                     if r and isinstance(p, _GitW):
                         _link(roots, r)
@@ -151,6 +208,7 @@ def _scan_both(fp, mt, cwd, pace=False):
                     elif r:
                         _link(roots, r)
     except OSError as e:                 # vanished mid-scan: keep the roots found so far
+        ok = False
         warn_once("wrepos-io", "Could not list the session's repos ({err})",
                   vars={"err": type(e).__name__}, soft=True)
     for r, ps in pend.items():           # one check-ignore per root per scan batch
@@ -161,17 +219,16 @@ def _scan_both(fp, mt, cwd, pace=False):
             _link(eroots, r)
     del roots[32:]
     del eroots[32:]
-    _WR_FILE.put(fp, (mt, offset, roots, eroots))
-    return roots, eroots
+    return memo.put(fp, (mt, offset, roots, eroots, fw, ok, un))
 
 
 def _subs(fp, now):
-    """((sub path, mtime), ...) of this transcript's recent subagent and workflow agent files, re-globbed every WR_SUB_TTL_S."""
+    """`_WR_SUBS` entry: this transcript's subagent and workflow agent files, re-globbed every WR_SUB_TTL_S."""
     hit = _WR_SUBS.get(fp)
     if hit is not None and now - hit[0] < WR_SUB_TTL_S:
         return hit
     base = fp[:-6] if fp.endswith(".jsonl") else fp
-    found = []
+    found, older = [], []
     for pat in (os.path.join(base, "subagents", "*.jsonl"),
                 os.path.join(base, "subagents", "workflows", "*", "agent-*.jsonl")):
         for p in glob.glob(pat):
@@ -179,10 +236,10 @@ def _subs(fp, now):
                 m = os.path.getmtime(p)
             except OSError:
                 continue
-            if m >= now - WR_KEEP_S:
-                found.append((p, m))
+            if m >= now - WR_FW_KEEP_S:
+                (found if m >= now - WR_KEEP_S else older).append((p, m))
     found.sort(key=lambda x: -x[1])
-    return _WR_SUBS.put(fp, (now, tuple(found)))
+    return _WR_SUBS.put(fp, (now, tuple(found), tuple(older)))
 
 
 def _realpath(r):
@@ -203,12 +260,19 @@ def _drain():
         with _WR_LOCK:
             if not _WR_PENDING:
                 return
-            fp, (files, cwd) = _WR_PENDING.popitem()
+            _key, (files, cwd, old) = _WR_PENDING.popitem()
         try:
             for p, m in files:
-                _scan_file(p, m, cwd, pace=True)
+                _scan(p, m, cwd, True, old)
         except Exception as e:
             warn_once("wrepos-bg", "Could not list the session's repos ({err})", vars={"err": type(e).__name__}, soft=True)
+
+
+def _queue(key, files, cwd, old=False):
+    with _WR_LOCK:
+        _WR_PENDING[key] = (files, cwd, old)
+    if not _WR_HOLD.is_set():
+        _WR_BG.kick("scan", _drain)
 
 
 def hold():
@@ -254,7 +318,7 @@ def _written(fp, mt, cwd):
     cwd = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else ""
     try:
         now = _now()
-        gt, subs = _subs(fp, now)
+        gt, subs = _subs(fp, now)[:2]
         key = (mt, gt, cwd)
         hit = _WR_OUT.get(fp)
         if hit is not None and hit[0] == key and len(hit) > 2:
@@ -262,10 +326,7 @@ def _written(fp, mt, cwd):
         files = ((fp, mt),) + subs
         # a file gone between isfile and getsize raises into the except below: unknown this poll, retried next
         if sum(os.path.getsize(p) for p, _m in files if _WR_FILE.get(p) is None and os.path.isfile(p)) > WR_INLINE_MAX:
-            with _WR_LOCK:
-                _WR_PENDING[fp] = (files, cwd)
-            if not _WR_HOLD.is_set():
-                _WR_BG.kick("scan", _drain)
+            _queue(fp, files, cwd)
             if any(_WR_FILE.get(p) is None for p, _m in files):   # ⚠re-read: an inline spawn (tests) has filled it
                 return None
         allr, alle = [], []
@@ -279,6 +340,39 @@ def _written(fp, mt, cwd):
     except Exception as e:
         warn_once("wrepos", "Could not list the session's repos ({err})", vars={"err": type(e).__name__}, soft=True)
         return None
+
+
+def session_writes(fp, cwd, old=False):
+    """({abs path: newest time}, {git root: newest time}, floor): files that Bash commands of this session (main + subagents)
+    wrote or removed in the last WR_FW_KEEP_S, and roots ("" = any) where they changed files they do not name. None = not read
+    yet, or not readable: never «wrote nothing». floor > 0 = subagent files last written before
+    it were not read; `old` reads them, off-thread (★not by default: a restart would read 7 days of them for every session)."""
+    cwd = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else ""
+    try:
+        now, mt = _now(), os.path.getmtime(fp)
+        if _written(fp, mt, cwd) is None:    # reads the appended lines, or queues the cold scan
+            return None
+        _at, subs, older = _subs(fp, now)
+    except (OSError, TypeError, ValueError):
+        return None
+
+    def kept(x):
+        e = _WR_OLD.get(x[0]) or _WR_FILE.get(x[0])
+        return e if e and e[0] == x[1] else None
+    left = [x for x in older if kept(x) is None]
+    if left and old:
+        _queue((fp, "old"), left, cwd, True)
+        if any(kept(x) is None for x in left):   # ⚠re-read: an inline spawn (tests) has filled it
+            return None
+        left = []
+    out, un = {}, {}
+    for e in [_WR_FILE.get(p) for p, _m in ((fp, mt),) + subs] + [kept(x) for x in (() if left else older)]:
+        if e is None or not e[5]:
+            return None
+        for by, new in ((out, e[4]), (un, e[6])):
+            for p, t in new.items():
+                by[p] = max(t, by.get(p, 0))
+    return {p: t for p, t in out.items() if t >= now - WR_FW_KEEP_S}, un, (_at - WR_KEEP_S if left else 0)
 
 
 def merge_written(repos, wr):

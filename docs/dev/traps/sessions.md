@@ -574,3 +574,19 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the hook stamps `end` late or never, and open meant «no end».
 - ⇒ Also finished: last stage of the definition done or skip, nothing `run` or `hold`, no `back`/`fail` later than it. Order and age use `end`, else `t1`; `past` runs are listed too. Test `tests/test_overview_js.py` `test_finished_run_without_end_leaves_open_list`.
 - ⚠No definition loaded = open. A last stage with `guess` and no `end` reads «—», never PASS: the server inferred it.
+
+## Test result on an Overview card: evidence rows hold no session id (`sess_verdict.verdicts`)
+- Cause: `evidence.jsonl` names the repo only, so «newest row of the repo» shows one session's result on another's card.
+- ⇒ A row belongs to the one session linked to its repo (edit, commit, run or start folder) with a step of its kind from 300 s before the run's start to 2 s after it. ★2026-12-25, 650 test runs of 7 days: 597 right, 0 wrong, 53 without a session; without the repo link 5 to 8 wrong (counted with the window open to the run's end and no start folder; the stricter form was not counted again). Test `tests/test_sess_verdict.py`.
+- ⚠Two candidates = nobody. ⚠Compare with the run's start, not its end: a step taken while another session's long gate runs did not start that gate.
+- ⚠«No gate» needs proof: any step, an unowned row, a window below the evidence floor or an end under 60 s ago reads «unknown». `CL_WK_GAP` drops a step repeated within 60 s, so the look-back starts that much earlier.
+- ⚠A step that has its row owns no row that starts more than 60 s after it, and a commit of another session within 60 s after a check.sh row makes it nobody's: a pre-commit gate writes a row and leaves no test step.
+- ⚠A piped test (`npm test | tail`) records no duration, so its start is not known: the newest step without a row owns it, and when every step near it has its row the result reads «unknown». Leaving it to nobody kept an older green over a newer red.
+- ⚠A red step stays red until a later run passes that very step. A gate without tests never replaces a test result; a later lint never undoes a red test in a run.
+- ⚠A run's gate reads «ok» only without a test step that has no row after it (check.sh writes none when it is stopped), and not when fewer tests passed than the red run had. A gate begun after the run ended does not count.
+- ⚠Count edits from the step, not from the row's end: a row without a duration has no start.
+- ⚠A zero is a claim. It is null after a write whose files are not known (glob, xargs, a path in a variable, `git merge` and the like, a formatter; kept as git root + time) and when the files were edited in another checkout than the tested one. `git commit`, a new branch without a start point, `git reset` without `--hard`/`--merge`/`--keep`, `git restore --staged` and `git stash drop` change no file and keep the zero.
+- ⚠Edits made through Bash are not in `file_hist`: `write_repos.session_writes` adds the files a command names (redirect, `tee`, `sed -i`, `cp`/`mv`/`rm`, literal script write). A script file (`python3 fix.py`, `npm run format`) and a write placed after the test in the same command are not seen: say «recorded», never «no edits». Edits outside a git repo are left out.
+- ⚠Bash writes not read yet = no card for that session, and it still competes for rows. Subagent files past a day are read only when the answer reaches back that far: reading 7 days of them for every session after each restart is not worth it.
+- ⚠`git check-ignore` for them runs on this route, never in the scan: the scan is part of the `/api/state` build.
+- ⚠Never build it in `state()`: it reads three whole indexes. Own route, one build under a lock, kept 15 s.

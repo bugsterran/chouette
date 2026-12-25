@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Overview: each session card says how its last test run ended and how many code files the session changed after it, with its edit tools or by name in a Bash command, such as "214 tests passed · 2 files edited after". An unknown result and a missing record are named as such, and a finished pipeline run that passed without any gate says "PASS · No gate".
 - Harness: test and build runs are recorded in every project also when their output is cut or combined with other commands, such as `npm test | tail -5`. "Gate runs" shows passed, failed and skipped counts read from the test tool's own summary, marked "read from summary", or "ran, result unknown" when there is no summary Chouette knows. Only the counts are stored, never the command, the output or test names, and such a pass never allows a commit that needs a gate.
 - Harness: more test commands are recognised: `npm run test:unit`, `npx vitest`, `jest`, `node --test`, `python -m unittest`, `./mvnw test`, `./gradlew -q test`, and a test that follows other commands on the same line.
 - Findings: failed test runs are listed in every project, with or without a pipeline. A line opens when the tests stay failed for 30 minutes or a commit is made while they fail, and resolves when the same number of tests or more pass. A run of less than half the usual number of tests does not open a line. Test counts are kept for 30 days; commands, output and test names are not.
