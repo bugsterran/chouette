@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import types
 import unittest
 from unittest import mock
@@ -20,6 +21,10 @@ gi = chouette("gitinfo")
 NOW = 1790000000.0
 A, B = "/U/A", "/U/B"
 CWD = os.path.abspath(A)   # ⚠Windows 3.13+: a drive-less "/U/A" is not absolute, so the cwd gets the current drive
+
+
+def _ts(ago):
+    return time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(NOW - ago))
 
 
 def _n(paths):
@@ -273,6 +278,84 @@ class SessionWrepos(unittest.TestCase):
         self._write(self.fp, [self._line("Write", {"file_path": os.path.join(self.rb, "n.py")})], NOW + 1)
         self.assertEqual(wr.session_wrepos(self.fp, NOW + 1, self.ra), [self.rb, self.ra])
         self.assertEqual(wr._WR_FILE.get(self.fp)[1], os.path.getsize(self.fp))   # offset reached the end
+
+    def _call(self, k, ago, cmd, **top):
+        return json.dumps(dict({"type": "assistant", "timestamp": _ts(ago), "cwd": self.ra, "message": {"usage": {}, "content": [
+            {"type": "tool_use", "id": k, "name": "Bash", "input": {"command": cmd}}]}}, **top)) + "\n"
+
+    def _res(self, k, ago, d, **top):
+        return json.dumps(dict({"type": "user", "timestamp": _ts(ago), "message": {"content": [
+            {"type": "tool_result", "tool_use_id": k, "content": "ok"}]}, "toolUseResult": {"stdout": "", "bashEditDiff": d}}, **top)) + "\n"
+
+    def _d(self, *rels, **kw):
+        ps = [os.path.join(self.ra, r) for r in rels]
+        return dict({"files": [{"filePath": p, "hunks": [{"lines": ["+secret"]}]} for p in ps[:5]], "changedFiles": ps, "moreFiles": max(0, len(ps) - 5)}, **kw)
+
+    def _tests(self, mt=NOW):
+        for m in (wr._WR_SUBS, wr._WR_OUT):
+            m.clear()
+        return [(t0 and t0 - NOW, t1 - NOW, p and os.path.relpath(p, self.ra).replace(os.sep, "/"), s)
+                for t0, t1, p, s in wr.session_tests(self.fp, self.ra)]
+
+    def test_diff_records_incremental(self):
+        self._write(self.fp, [self._call("a", 900, "python3 fix.py")])
+        self.assertEqual(self._tests(), [])
+        # its result comes in a later scan; a file that is no test, and text that only mentions the key, leave nothing
+        self._write(self.fp, [self._res("a", 890, self._d("tests/test_a.py", "src/a.py")),
+                              json.dumps({"type": "user", "timestamp": _ts(880), "message": {"content": 'x "bashEditDiff" y'}}) + "\n",
+                              self._call("f", 870, "echo 1 > tests/test_f.py", forkedFrom={"sessionId": "p"}),
+                              self._res("f", 860, self._d("tests/test_f.py"), forkedFrom={"sessionId": "p"})], NOW + 1)
+        want = [(-900, -890, "tests/test_a.py", True)]
+        self.assertEqual(self._tests(), want)
+        self.assertEqual(wr._WR_FILE.get(self.fp)[1], os.path.getsize(self.fp))
+        self.assertEqual(self._tests(), want)                 # read once
+        with mock.patch.object(wr, "WR_TD_MAX", 3):
+            self._write(self.fp, [x for i in range(4) for x in (self._call("c%d" % i, 800 - i, "x"), self._res("c%d" % i, 700 - i, self._d("tests/t%d.py" % i)))], NOW + 2)
+            self.assertEqual(self._tests(), [(0.0, -699, "", False), (-798, -698, "tests/t2.py", True), (-797, -697, "tests/t3.py", True)])
+        self.assertNotIn("secret", repr(wr._WR_FILE.get(self.fp)))
+        with open(self.fp, "w", encoding="utf-8"):
+            pass
+        self._write(self.fp, [], NOW + 3)
+        self.assertEqual(self._tests(), [])                   # rewritten file: read again from the start
+
+    def test_diff_that_is_not_sure(self):
+        T = "tests/test_a.py"
+        one, blank = (-500, -490, T, False), (-500, -490, "", False)
+        for cmd, d, want in (
+                ("x", self._d(T, shared=True), [one]), ("x", self._d(T, unavailable=True), [one, blank]), ("x", {"unavailable": True}, [blank]),
+                ("x", dict(self._d(T), moreFiles=3), [one[:3] + (True,), blank]), ("x", self._d("src/a.py", shared=True), []),
+                ("x", {"paths": [T]}, [blank]), ("x", "?", [blank]), ("x", {"files": "?", "changedFiles": []}, [blank]), ("x", {"files": [], "changedFiles": [T]}, [blank]),
+                ("x", dict(self._d(T), moreFiles="2"), [one[:3] + (True,), blank]), ("x", {"files": [], "changedFiles": [], "moreFiles": 0}, []),
+                ("git checkout x -- .", self._d(T), [one]), ("cd /x && git -C '/a b' -c k=v stash pop", self._d(T), [one]), ("git --no-pager pull", self._d(T), [one]),
+                ("gh pr checkout 12", self._d(T), [one]), ("gh -R o/r pr co 12", self._d(T), [one]), ("cd x && gh pr merge 12 --squash", self._d(T), [one]),
+                ("git bisect start", self._d(T), [one]), ("gh pr view 12; echo pr checkout", self._d(T), [one[:3] + (True,)]),
+                ("bash <<'EOF'\ngit merge x\nEOF", self._d(T), [one]), ("git add -A && git commit -m 'merge clean'", self._d(T), [one[:3] + (True,)]),
+                ("python3 - <<'EOF'\nx = 'git checkout x'\nEOF", self._d(T), [one[:3] + (True,)])):
+            wr._WR_FILE.clear()
+            if os.path.exists(self.fp):
+                os.unlink(self.fp)
+            self._write(self.fp, [self._call("a", 500, cmd), self._res("a", 490, d)])
+            self.assertEqual(self._tests(), want, (cmd, d))
+        self._write(self.fp, [self._res("gone", 400, self._d(T))], NOW + 1)      # when it began is not known
+        self.assertEqual(self._tests()[-1], (0.0, -400, T, False))
+
+    def test_named_writes_and_calls_without_a_diff(self):
+        self._write(self.fp, [self._call("a", 900, "echo 1 > tests/test_a.py"), self._call("b", 800, "echo 1 > tests/test_a.py; rm -r tests/unit; echo 1 > src/a.py"),
+                              self._call("c", 700, "sed -i s/a/b/ src/*.py"), self._call("d", 600, "ls")])
+        named = [(-900, -900, "tests/test_a.py", True), (-800, -800, "tests/test_a.py", True), (-800, -800, "tests/unit", False)]
+        self.assertEqual(self._tests(), named + [(-700, -700, "", False)])   # still waiting for its result
+        self._write(self.fp, [self._call("e%d" % i, 500, "ls") for i in range(wr.WR_PEND_MAX)], NOW + 1)
+        self.assertEqual(self._tests(), named + [(-700, -700, "", False)])   # no longer waiting
+        self.assertEqual(len(wr._WR_FILE.get(self.fp)[7][1]), wr.WR_PEND_MAX)
+        # a result with a diff says which files the glob stood for
+        self._write(self.fp, [self._call("g", 400, "sed -i s/a/b/ src/*.py"), self._res("g", 390, self._d("src/a.py"))], NOW + 2)
+        self.assertEqual(self._tests(), named + [(-700, -700, "", False)])
+        self.assertIsNone(wr.session_tests(self.fp + "x", self.ra))
+
+    def test_git_option_match_stays_linear(self):
+        self.assertFalse(wr._moves("gh pr " * 5000))
+        for part in ("-C ", "-C -a ", "--git-dir ", "'a' ", "-c 'a' "):
+            self.assertFalse(wr._moves("git " + part * 5000 + ";"), part)   # an ambiguous pattern never comes back from this
 
     def test_cold_scan_pending_is_unknown(self):
         self._write(self.fp, [self._line("Bash", {"command": "touch a"}, self.ra)])

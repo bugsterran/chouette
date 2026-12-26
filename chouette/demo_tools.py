@@ -304,7 +304,7 @@ def _demo_runs(a):
     def row(t, h, res, src, *c):
         return {"kind": "run", "ts": a - t * H, "mode": "hook-test", "head": h, "dirty": None, "res": res, "src": src,
                 "steps": [dict(zip(("name", "n", "failed", "skip", "secs"), ("test",) + c + (None,)))]}
-    return [row(0.2, "3f9c2ab", "pass", "sum", 214, 0, 3), row(0.6, "3f9c2ab", "fail", "sum", 214, 2, 3),
+    return [row(0.2, "3f9c2ab", "pass", "sum", 214, 0, 3), row(0.35, "3f9c2ab", "fail", "sum", 231, 2, 3),
             row(0.9, "b71e04d", "unknown", "none", None, None, None)]
 
 

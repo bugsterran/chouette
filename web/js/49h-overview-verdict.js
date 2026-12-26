@@ -47,7 +47,18 @@ function ovVdTestTxt(o){
   return T({ unk: 'Test result unknown', none: 'No test record', gate: 'Gate passed', gfail: 'Gate failed' }[o.st]);
 }
 function ovVdAfterTxt(n){ return n === null ? T('later edits unknown') : n === 0 ? T('no edits recorded after') : n === 1 ? T('1 file edited after') : TV({msg: '{n} files edited after', vars: {n}}); }
-// One line: [PASS] · [run word] · [test part] · [files edited after]; the tooltip holds the full text, the time and what the count leaves out.
+// What changed about the tests between a failed run and the pass after it: [{a} → {b} tests] · [N test files changed]; opens the session's «Changes» layer (49 ovClick data-ovchg).
+// ⚠Unknown is not zero: tfiles null (or 0) draws nothing for it, never «0». A quiet fact: it never changes the line's words or tone.
+function ovVdChgBtn(x, o){
+  if(o.st !== 'pass') return '';
+  const f = ovVdNum(o.tfiles), more = o.tmore === true, a = ovVdNum(o.tfrom), b = ovVdNum(o.n), less = !!b && a !== null && a > b, vars = { n: f };
+  const files = !f ? '' : more ? TV({msg: '{n} or more test files changed after the failure', vars}) : f === 1 ? T('1 test file changed after the failure') : TV({msg: '{n} test files changed after the failure', vars});
+  const txt = [!less ? '' : b === 1 ? TV({msg: '{a} → 1 test', vars: {a}}) : TV({msg: '{a} → {b} tests', vars: {a, b}}), files].filter(Boolean).join(' · ');
+  if(!txt) return '';
+  const tip = [txt, less ? T('The pass ran fewer tests than the failed run; it may be a narrower run') : '', files && more ? T('Some changes in that time could not be matched to this session') : '', T("Open this session's changed files")].filter(Boolean).join('\n');
+  return '<button type=button class=ovvdc data-ovchg data-ovcwd="' + esc(x.cwd || '') + '" data-ovsid="' + esc(x.sid) + '" title="' + esc(tip) + '">' + esc(txt) + '</button>';
+}
+// One line: [PASS] · [run word] · [test part] · [files edited after], then the ovVdChgBtn button; the tooltip holds the full text, the time and what the count leaves out.
 function ovVdLine(x){
   const d = x && x.sid && (!x.plat || x.plat === 'cc') ? ovVdData() : null, o = d ? ovVdOwn(d.rows, x.sid) : null;
   if(!o || !ovVdOwn(OVVD_ST, o.st)) return '';
@@ -60,5 +71,5 @@ function ovVdLine(x){
   const tone = bad || run === 'ng' ? 'err' : blank || after === null ? 'mut' : after > 0 ? 'warn' : nogate ? 'mut' : 'ok';
   const at = test ? ovVdNum(o.at) : null, t = at ? hhmm(at, { date: true, dsep: '-' }) : '';
   const tip = [txt, t ? TV({msg: o.st === 'unk' ? 'Run started {t}' : 'Run ended {t}', vars: {t}}) : '', after === null ? '' : T('Counts code files this session changed with its edit tools or named in a Bash command; files changed by a script it ran are not seen')].filter(Boolean).join('\n');
-  return '<span class="ovvd stat-w is-' + OVVD_CLS[tone] + '" title="' + esc(tip) + '"><i class=ovvdt aria-hidden=true></i><span class=ovvdx>' + esc(txt) + '</span></span>';
+  return '<span class="ovvd stat-w is-' + OVVD_CLS[tone] + '" title="' + esc(tip) + '"><i class=ovvdt aria-hidden=true></i><span class=ovvdx>' + esc(txt) + '</span>' + ovVdChgBtn(x, o) + '</span>';
 }

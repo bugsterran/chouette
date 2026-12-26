@@ -590,3 +590,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Bash writes not read yet = no card for that session, and it still competes for rows. Subagent files past a day are read only when the answer reaches back that far: reading 7 days of them for every session after each restart is not worth it.
 - ⚠`git check-ignore` for them runs on this route, never in the scan: the scan is part of the `/api/state` build.
 - ⚠Never build it in `state()`: it reads three whole indexes. Own route, one build under a lock, kept 15 s.
+
+## Test files changed between a failed run and its pass: a Bash diff may hold another session's edits (`sess_verdict._changed`)
+- Cause: `toolUseResult.bashEditDiff` compares the work tree before and after a command, so it also lists what others changed meanwhile. ★30 days: `shared` was set on 3,246 of 6,380 subagent diffs and 225 of 1,379 main ones.
+- ⇒ Counted only when sure. Not sure: `shared`, `unavailable`, an unknown command start, a git verb that swaps files (checkout, merge, stash, bisect, `gh pr checkout` and the like), a command that ended after the pass, another session's edit-tool record of that file in the same second. Those only turn a count into «or more»; without a counted file nothing is said. Tests `tests/test_sess_verdict_span.py`, `tests/test_write_repos.py`.
+- ⚠`changedFiles` stops at 200 and `files` shows 5: when `changedFiles` is shorter than `files` + `moreFiles`, some are not named.
+- ⚠Runs reach back 30 days, change records 7: a failed run older than the records reads «or more». A pass of fewer tests than the failed run is replaced only by one that ran more.
+- ⚠A client that writes no `bashEditDiff` looks like «nothing changed»: never show 0.
+- ⚠The «Changes» layer lists the same sure files (`sess_verdict.bash_test_files`, one rule: `_bash_tests`), of live Claude Code sessions only. Not read = `partial` on that session's index entry, `?sid=` and `?root=` only: the index-level one hides the files chip of every card. A not sure file is left out without a note. Test `tests/test_session_changes.py` `BashTests`.
+- ⚠A Bash change adds no recorded root, so `/api/git/diff` may refuse its repo: the layer lists it only where `git_view._diff_repo_ok` agrees. Do not add such roots to `recorded_roots`.
+- ⚠Do not widen `sec_testpaths.is_test` for names like `FooTest.java`: the security scan drops those files too. The wider rule is `sess_verdict.is_test`, and `write_repos.maybe_test` must accept everything it accepts.
+- ⚠The diff lines are read by the scan inside the `/api/state` build: one substring test per line, no git and no file system there.

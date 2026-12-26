@@ -35,11 +35,11 @@ function ovKpiHtml(c, loaded){
 function ovAgeHtml(x){ return typeof x.ageSec === 'number' && x.ageSec >= 0 ? sessAgoHtml(x, x.state) : ''; }   // ⚠unknown age = empty, never «0s»
 // R3: this session's changed files = the 49d «Changes» index n (the session's total over all repos, the rows the layer lists).
 // ⚠The server repeats that total under every project the session touched: take the first entry, never a sum.
-// ⚠Never 40e FHL.by_sid (raw file-history counts differ from the layer). Unknown is not zero: index not loaded, failed, partial or cut -> 0 = no chip.
+// ⚠Never 40e FHL.by_sid (raw file-history counts differ from the layer). Unknown is not zero: index not loaded, failed, partial or cut, or this session's own entry partial -> 0 = no chip.
 function ovFilesN(x){
   const ix = typeof OVCP !== 'undefined' && OVCP ? OVCP.ix : null;
   if(!ix || !ix.ok || ix.partial || ix.cut || !Array.isArray(ix.projects) || !x || !x.sid) return 0;
-  for(const p of ix.projects) for(const s of (p && Array.isArray(p.sessions) ? p.sessions : [])) if(s && s.sid === x.sid) return +s.n > 0 ? +s.n : 0;
+  for(const p of ix.projects) for(const s of (p && Array.isArray(p.sessions) ? p.sessions : [])) if(s && s.sid === x.sid) return +s.n > 0 && s.partial !== true ? +s.n : 0;
   return 0;
 }
 function ovFilesTxt(n){ return n === 1 ? T('1 file') : TV({msg: '{n} files', vars: {n}}); }
@@ -137,7 +137,7 @@ function ovSessCard(x){
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'
     + (br ? '<span class=ovbr>' + esc('· ⎇ ' + br) + '</span>' : '')
-    + (br && cwd ? '<button type=button class=ovdf data-ovchg' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // the only card control that opens the «Changes» layer
+    + (br && cwd ? '<button type=button class=ovdf data-ovchg' + at + ' title="' + esc(T("Open this session's changed files")) + '">' + esc(T('Changes', 'diff')) + '</button>' : '')   // opens the «Changes» layer, as the 49h test-change button does
     + (typeof termBtnHtml === 'function' ? termBtnHtml(x, 'ov') : '') + '</span>'   // «Terminal» on every live card, as in the session list (88d; '' without a sid or once ended); red on needs-you cards (63)
     + ovRepoLine(ra, ovKey(x))
     + (strip ? '<span class=ovs2>' + strip + '</span>' : '')

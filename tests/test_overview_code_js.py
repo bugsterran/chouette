@@ -91,6 +91,13 @@ class OverviewCode(unittest.TestCase):
             self.assertNotIn("ovfn", c, pre)
             self.assertNotIn("0 files", c, pre)
 
+    def test_unread_session_hides_only_its_own_chip(self):
+        pre = ix({"s01": [3, 3], "s02": 2}).replace('"sid": "s01"', '"partial": true, "sid": "s01"')
+        self.assertEqual(pre.count('"partial": true'), 2)
+        h = cards([sess(1), sess(2)], pre)
+        self.assertNotIn("ovfn", card(h, "s01"))
+        self.assertIn(">2 files</span>", card(h, "s02"))
+
     def test_codechg_r3_unrecorded_cli_row_no_chip(self):
         # the history records Claude Code and pi only: a Codex/Gemini/Cursor/Copilot row (or one without sid) shows no chip, never «0»
         rows = [sess(1, plat="cx"), sess(2, plat="gm"), sess(3, plat="pi"), {"state": "tool", "cwd": "/w/nosid", "plat": "cu", "ageSec": 3}]

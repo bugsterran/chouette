@@ -432,15 +432,23 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
       if (ov && ov.path > 18) issues.push('overview path line wraps: ' + ov.path + 'px');
       if (ov && ov.s1 > 24) issues.push('overview header line wraps: ' + ov.s1 + 'px');
       // Verdict line (49h ovVdLine): one line, inside its card, 4.5:1 or more in both themes; again with the longest text, which must fit uncut from 1100 up.
+      // Its test-change button (ovVdChgBtn, .ovvdc) stays in the card, 90px or wider, 4.5:1; the longest pass adds one to every line, so only the button may be cut.
       const vd = await ev(`(() => { const root = document.documentElement, was = root.getAttribute('data-theme'), q = () => [...document.querySelectorAll('.ovw .ovvd')];
         const lum = c => { const v = c.map(x => (x /= 255) <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }, rgb = s => (s.match(/[\\d.]+/g) || []).slice(0, 3).map(Number);
         const pan = () => { const p = document.createElement('i'); p.style.color = 'var(--nx-panel)'; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
         const m = () => q().map(e => { const t = e.querySelector('.ovvdx'), a = lum(rgb(getComputedStyle(e).color)), b = lum(rgb(pan())), c = e.closest('.ovc').getBoundingClientRect(), r = e.getBoundingClientRect();
-          return { t: t.textContent, h: e.offsetHeight, out: r.right > c.right + 0.5, cut: t.scrollWidth > t.clientWidth, cr: Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 100) / 100 }; });
+          const cr = v => Math.round((Math.max(v, b) + 0.05) / (Math.min(v, b) + 0.05) * 100) / 100, k = e.querySelector('.ovvdc'), kr = k && k.getBoundingClientRect();
+          return { t: t.textContent, h: e.offsetHeight, out: r.right > c.right + 0.5, cut: t.scrollWidth > t.clientWidth, cr: cr(a), btn: k && { t: k.textContent, w: Math.round(kr.width), out: kr.right > c.right + 0.5 || kr.right > r.right + 0.5, cr: cr(lum(rgb(getComputedStyle(k).color))) } }; });
         const out = { demo: m() }; root.setAttribute('data-theme', was === 'light' ? 'dark' : 'light'); out.other = m(); if (was == null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', was);
         const xs = q().map(e => e.querySelector('.ovvdx')), t0 = xs.map(e => e.textContent), long = ['PASS', T('Gate result unknown'), TV({ msg: '{f} of {n} tests failed', vars: { f: 11, n: 9969 } }), TV({ msg: '{n} files edited after', vars: { n: 12 } })].join(' · ');
-        xs.forEach(e => { e.textContent = long; }); out.longest = m(); xs.forEach((e, i) => { e.textContent = t0[i]; }); return out; })()`);
+        const ks = q().map(e => { const w = e.querySelector('.ovvdc'), k = w || document.createElement('button'), t = k.textContent; k.className = 'ovvdc'; if (!w) e.append(k);
+          k.textContent = [TV({ msg: '{a} → {b} tests', vars: { a: 9969, b: 1214 } }), TV({ msg: '{n} or more test files changed after the failure', vars: { n: 12 } })].join(' · '); return () => { if (w) k.textContent = t; else k.remove(); }; });
+        xs.forEach(e => { e.textContent = long; }); out.longest = m(); xs.forEach((e, i) => { e.textContent = t0[i]; }); ks.forEach(f => f());
+        out.want = [TV({ msg: '{a} → {b} tests', vars: { a: 231, b: 214 } }), T('1 test file changed after the failure')].join(' · '); return out; })()`);
+      const want = vd.want; delete vd.want;
       if (!vd.demo.length) issues.push('overview verdict line (.ovvd) missing on the demo');
+      if (!vd.demo.some(l => l.btn && l.btn.t === want)) issues.push('overview test-change button (.ovvdc) with both parts missing on the demo');
+      for (const [n, ls] of Object.entries(vd)) for (const l of ls) if (l.btn && (l.btn.out || l.btn.w < 90 || l.btn.cr < 4.5)) issues.push('overview test-change button (' + n + ') at ' + width + ': ' + JSON.stringify(l.btn));
       for (const [n, ls] of Object.entries(vd)) for (const l of ls) if (l.h > 18 || l.out || l.cr < 4.5 || (l.cut && width >= 1100)) issues.push('overview verdict line (' + n + ') at ' + width + ': ' + JSON.stringify(l));
       // «Repos» line (49 ovRepoLine): one line, nothing past its box, every branch visible, no name cut while its branch has room; again with a 120-character branch, then put back.
       const RP = `[...document.querySelectorAll('.ovw .ovrps')].map(l => ({ h: l.offsetHeight, over: l.scrollWidth > l.clientWidth + 1, br: [...l.querySelectorAll('.ovrpb')].map(b => b.getBoundingClientRect().width),

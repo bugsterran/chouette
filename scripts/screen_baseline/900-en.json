@@ -44,6 +44,7 @@
    "Working · Verify",
    "Waiting on # subagents · #t",
    "# tests passed · # files edited after",
+   "# → # tests · # test file changed after the failure",
    "~#",
    "$#",
    "#K/req · #t/min",

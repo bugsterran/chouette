@@ -27,6 +27,7 @@ NOW = 2_000_000_000
 A, B, C = "aaaaaaaa-1", "bbbbbbbb-2", "cccccccc-3"
 R, Q = "/w/app", "/w/other"
 FILES = ("src/a.py", "src/b.py", "tests/test_a.py")
+NO_SPAN = {"tfiles": None, "tmore": False, "tfrom": None}
 
 
 def chk(ago, rc=0, mode="full", secs=10, **steps):
@@ -78,7 +79,7 @@ def card(edits, logs, rows=(), **kw):
 class Card(unittest.TestCase):
     def test_pass_and_files_after(self):   # R1
         c = ask({A: ed(900, 400, 300)}, [log(A, 700)], [full(490, 214, secs=210)])[0]
-        self.assertEqual(c, {"st": "pass", "n": 214, "nf": None, "at": NOW - 490, "after": 2})
+        self.assertEqual(c, {"st": "pass", "n": 214, "nf": None, "at": NOW - 490, "after": 2, **NO_SPAN})
         # an edit while the run was going counts: the run did not surely see it
         self.assertEqual(card(ed(900, 600), [log(A, 700)], [full(490, 214, secs=210)]), ("pass", 214, None, 1))
         self.assertEqual(card(ed(900, 800), [log(A, 700)], [full(490, 214, secs=210)]), ("pass", 214, None, 0))
@@ -163,7 +164,7 @@ class Card(unittest.TestCase):
     def test_none_unknown_and_running(self):   # R2
         e = ed(3000)
         self.assertEqual(ask({A: e}, [log(A, (500, "v"), (400, "b"))])[0],
-                         {"st": "none", "n": None, "nf": None, "at": None, "after": None})
+                         {"st": "none", "n": None, "nf": None, "at": None, "after": None, **NO_SPAN})
         self.assertEqual(card(e, []), ("none", None, None, None))   # not in a ready log = no step
         c = ask({A: ed(3000, 100)}, [log(A, 2000)])[0]
         self.assertEqual((c["st"], c["at"], c["after"]), ("unk", NOW - 2000, 1))
@@ -250,7 +251,7 @@ class Owner(unittest.TestCase):
         """Two steps without a row, one row: which of them it is cannot be told, and the other one has no result."""
         e, five = {A: ed(3000, 950)}, run(850, n=5)
         self.assertEqual(ask(e, [log(A, 1000, 900)], [five], runs=[(1100, 500)]),
-                         ({"st": "unk", "n": None, "nf": None, "at": NOW - 1000, "after": 1}, ["unk"]))
+                         ({"st": "unk", "n": None, "nf": None, "at": NOW - 1000, "after": 1, **NO_SPAN}, ["unk"]))
         # while the other one may still be running the result stands, with the edits since the older step
         self.assertEqual(ask({A: ed(3000, 850)}, [log(A, 890, 800)], [run(750, n=5)])[0]["after"], 1)
         self.assertEqual(ask({A: ed(3000, 850)}, [log(A, 890, 800)], [run(750, n=5)])[0]["st"], "pass")
@@ -428,13 +429,15 @@ class Reply(unittest.TestCase):
         for m in (mock.patch.object(HE, "EV_FILE", self.ev), mock.patch.object(SV, "_now", lambda: self.now),
                   mock.patch.object(SS, "sessions_snapshot", lambda: self.snap),
                   mock.patch.object(FH, "sids_files", lambda now: (self.files, self.partial, {})),
+                  mock.patch.object(FH, "sids_times", lambda keep, now: {p: v for p, v in self.times.items() if keep(p)}),
                   mock.patch.object(LP, "_sid_transcript", lambda sid: sid),
+                  mock.patch.object(WR, "session_tests", lambda fp, cwd, old=False: self.tests),
                   mock.patch.object(WR, "session_writes", lambda fp, cwd, old=False: ({}, {}, 0)),
                   mock.patch.object(CL, "work_log", lambda: self.builds.append(1) or (self.ready, self.log)),
                   mock.patch.dict(SV._SV, {"at": 0.0, "v": None})):
             m.start()
             self.addCleanup(m.stop)
-        self.now, self.partial, self.ready = NOW, False, True
+        self.now, self.partial, self.ready, self.times, self.tests = NOW, False, True, {}, []
 
     def write(self, *rows):
         with open(self.ev, "w", encoding="utf-8") as f:
@@ -451,10 +454,23 @@ class Reply(unittest.TestCase):
         code, out = self.route()
         self.assertEqual((code, sorted(out), out["ok"], out["ready"]), (200, ["ok", "ready", "rows", "runs"], True, True))
         # a file edited in two checkouts counts once; the scratch file outside a repo and the Codex session say nothing
-        self.assertEqual(out["rows"], {A: {"st": "pass", "n": 100, "nf": None, "at": NOW - 2000, "after": 1}})
+        self.assertEqual(out["rows"], {A: {"st": "pass", "n": 100, "nf": None, "at": NOW - 2000, "after": 1, **NO_SPAN}})
         self.assertEqual(out["runs"], {A: [[NOW - 3000.5, "ok", 1], [NOW - 8000, "none", 1]]})
         self.assertEqual({type(v) for k, v in out["rows"][A].items() if k in ("n", "at", "after")}, {int})
         self.assertIsNone(re.search(r"secret|nowhere|\.py|/", json.dumps(out)))
+        # a failed run of 120 tests, a test file changed by Edit and one by Bash, then the pass
+        self.write(*[dict(r, v=1, repo=self.wt) for r in (full(2500, 120, 1), full(2000))])
+        self.log = [log(A, 2510, 2010)]
+        self.times = {os.path.join(self.wt, "tests", "test_secret.py"): [(NOW - 2300, A)], os.path.join(self.wt, "src", "a.py"): [(NOW - 2300, A)]}
+        self.tests = [(NOW - 2200, NOW - 2199, os.path.join(self.wt, "tests", "test_b.py"), True)]
+        for unread, want in ((False, {"tfiles": 2, "tmore": False, "tfrom": 120}), (True, {"tfiles": 1, "tmore": True, "tfrom": 120})):
+            self.tests = None if unread else self.tests
+            SV._SV.update(at=0.0, v=None)
+            row = self.route()[1]["rows"][A]
+            self.assertEqual((sorted(row), {k: row[k] for k in want}), (["after", "at", "n", "nf", "st", "tfiles", "tfrom", "tmore"], want))
+            self.assertEqual([type(row[k]) for k in want], [int, bool, int])
+            self.assertIsNone(re.search(r"secret|\.py|/", json.dumps(row)))
+        self.write(dict(full(2000), v=1, repo=self.wt, head="abcdef1", dirty=False, secret="secretcmd"))
         self.assertEqual(sorted(os.path.join(d, x) for d, ds, fs in os.walk(self.tmp) for x in ds + fs), before)
 
     def test_pass_in_one_checkout_says_nothing_about_another(self):   # R1
@@ -514,7 +530,7 @@ class Reply(unittest.TestCase):
                     with open(os.path.join(d, n), encoding="utf-8") as f:
                         if re.search(r"^\s*(?:from|import)\b.*\bsess_verdict\b", f.read(), re.M):
                             users.append(n)
-        self.assertEqual(users, ["routes_git.py"])
+        self.assertEqual(sorted(users), ["routes_git.py", "session_changes.py"])   # session_changes: its own route, not state() either
         first = self.route()[1]
         self.now = NOW + SV.SV_TTL - 1
         self.assertIs(self.route()[1], first)
@@ -552,11 +568,12 @@ class Bash(unittest.TestCase):
                   mock.patch.object(LP, "_sid_transcript", lambda sid: self.fp),
                   mock.patch.object(SS, "sessions_snapshot", lambda: [{"sid": A, "cwd": self.repo, "plat": "cc"}]),
                   mock.patch.object(FH, "sids_files", lambda now: ({A: self.files}, False, {})),
+                  mock.patch.object(FH, "sids_times", lambda keep, now: {p: v for p, v in self.times.items() if keep(p)}),
                   mock.patch.object(CL, "work_log", lambda: (True, [log(A, 1010)]))] + [
                   mock.patch.object(WR, n, MEMO.BoundedMemo(64)) for n in ("_WR_FILE", "_WR_OLD", "_WR_SUBS", "_WR_OUT", "_WR_RP", "_WR_IGN")]:
             m.start()
             self.addCleanup(m.stop)
-        self.files = {}
+        self.files, self.times = {}, {}
         with open(HE.EV_FILE, "w", encoding="utf-8") as f:
             f.write(json.dumps(dict(full(1000), v=1, repo=self.repo)) + "\n")
 
@@ -715,7 +732,7 @@ class Bash(unittest.TestCase):
 
     def test_bash_edit_after_a_pass(self):   # R1
         self.bash((2000, "echo 1 > src/a.py"))
-        self.assertEqual(self.reply(), {"st": "pass", "n": 100, "nf": None, "at": NOW - 1000, "after": 0})
+        self.assertEqual(self.reply(), {"st": "pass", "n": 100, "nf": None, "at": NOW - 1000, "after": 0, **NO_SPAN})
         self.bash((500, "sed -i s/a/b/ src/a.py"), (400, "echo 1 > notes.md; echo 1 > /tmp/b.py"), mt=NOW + 1)
         self.assertEqual(self.reply()["after"], 1)
         # the same file by Edit and by Bash counts once, the newest time wins

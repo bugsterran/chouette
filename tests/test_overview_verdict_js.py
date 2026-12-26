@@ -1,6 +1,7 @@
 """«Overview» verdict line per session card (49h ovVdLine, 63d) and the gate word after PASS in «Recently finished» (49b ovRunRow):
 exact texts in both languages, tones, the PASS rule, foreign gate rows, the poll. Node harness of tests/test_overview_js.py with the
 real dictionaries; the clock and the network are stubbed."""
+import html
 import json
 import os
 import re
@@ -11,6 +12,7 @@ import unittest
 from tests._i18n_js import i18n_switch
 from tests._load import ROOT
 from tests._node import node_e
+from tests.test_overview_changes_js import h as chg_h
 from tests.test_overview_js import FAKE_DOM, H, SECRET, body, js, sess
 from tests.test_pl_now_js import PRE
 
@@ -59,6 +61,20 @@ def parts(h):
     return TONE[m.group(1)], m.group(3), m.group(2)
 
 
+BTN = re.compile(r'<button type=button class=ovvdc data-ovchg data-ovcwd="([^"]*)" data-ovsid="([^"]*)" title="([^"]*)">([^<]*)</button>(?=</span>$)')
+
+
+def chg(v, x=None):
+    """The test-change button of one verdict row -> {lang: (button text, tooltip lines) or None}, plus the line without it."""
+    x, out = x or sess(1), {}
+    code = load({x["sid"]: v}) + "const x = " + js(x) + "; console.log(JSON.stringify(['en', 'ko'].map(l => { LANG = l; return ovVdLine(x); })));"
+    for lg, h in zip(("en", "ko"), nrun(code)):
+        m = BTN.search(h)
+        out[lg] = (m.group(4), html.unescape(m.group(3)).split("\n")) if m else None
+        out[lg + "_line"] = parts(BTN.sub("", h))
+    return out
+
+
 def ran(end=900, rid=500, **kw):
     r = {"name": "chg", "cur": "Ship", "t0": rid, "rid": rid, "end": end, "stages": {"Design": DONE, "Ship": DONE}}
     r.update(kw)
@@ -100,6 +116,52 @@ class OverviewVerdict(unittest.TestCase):
         self.assertEqual(got[0]["ko"][2].split("\n")[2], "이 세션이 편집 도구로 바꾸거나 Bash 명령에 적은 코드 파일을 셉니다. 실행한 스크립트가 바꾼 파일은 알 수 없습니다")
         self.assertRegex(got[14]["en"][2], r"\nRun started \d\d-\d\d ")                       # unknown: `at` is the start of the step
         self.assertEqual(got[15]["en"][2], "No test record")                                  # none: no time, nothing counted
+
+    # Test changes between a failed run and the pass after it ──────────────────
+    def test_change_texts_en_ko(self):
+        open_ = ("Open this session's changed files", "이 세션의 변경 파일 열기")
+        fewer = ("The pass ran fewer tests than the failed run; it may be a narrower run", "통과한 실행이 실패한 실행보다 테스트를 적게 돌렸습니다. 범위를 좁힌 실행일 수 있습니다")
+        unsure = ("Some changes in that time could not be matched to this session", "그 사이 변경 중 일부는 이 세션의 것인지 확인할 수 없습니다")
+        for n, f, more, a, en, ko, notes in (
+                (214, 1, False, None, "1 test file changed after the failure", "실패 뒤 테스트 파일 1개 변경", ()),
+                (214, 3, False, None, "3 test files changed after the failure", "실패 뒤 테스트 파일 3개 변경", ()),
+                (214, 1, True, None, "1 or more test files changed after the failure", "실패 뒤 테스트 파일 1개 이상 변경", (unsure,)),
+                (16, None, False, 957, "957 → 16 tests", "테스트 957 → 16개", (fewer,)),
+                (1, None, False, 5, "5 → 1 test", "테스트 5 → 1개", (fewer,)),
+                (214, 1, False, 231, "231 → 214 tests · 1 test file changed after the failure", "테스트 231 → 214개 · 실패 뒤 테스트 파일 1개 변경", (fewer,)),
+                (214, 2, True, 231, "231 → 214 tests · 2 or more test files changed after the failure", "테스트 231 → 214개 · 실패 뒤 테스트 파일 2개 이상 변경", (fewer, unsure))):
+            for after in (0, 2, None):                                                        # tone and words of the line stay what they are without it
+                v = vd("pass", n, after=after)
+                got, bare = chg(dict(v, tfiles=f, tmore=more, tfrom=a)), chg(v)
+                self.assertEqual([got["en_line"], got["ko_line"]], [bare["en_line"], bare["ko_line"]])
+                for i, (lg, txt) in enumerate((("en", en), ("ko", ko))):
+                    self.assertEqual(got[lg], (txt, [txt] + [q[i] for q in notes] + [open_[i]]))
+
+    def test_change_unknown_draws_nothing(self):
+        for v in ({}, {"tfiles": None, "tmore": False, "tfrom": None}, {"tfiles": 0}, {"tfiles": None, "tmore": True}, {"tfiles": "2"}, {"tfrom": 214}, {"tfrom": 200}, {"tfrom": 0}):
+            self.assertIsNone(chg(dict(vd("pass", 214), **v))["en"], v)
+        for n in (None, 0):                                                                   # a count is missing: no pair
+            self.assertIsNone(chg(dict(vd("pass", n), tfrom=9))["en"], n)
+        for st in ("fail", "gfail", "gate", "unk", "none"):                                   # only beside a test pass
+            self.assertIsNone(chg(dict(vd(st, 5), tfiles=2, tfrom=9))["en"], st)
+
+    def test_change_button_opens_layer(self):
+        evil = '/w/"><img src=x onerror=1>'
+        h = nrun(load({"s01": dict(vd("pass", 214), tfiles=1, tfrom=231)}) + "console.log(JSON.stringify(ovVdLine(" + js(sess(1, cwd=evil)) + ")));")
+        self.assertNotIn("<img", h)
+        self.assertEqual(BTN.search(h).group(2), "s01")
+        got = chg_h("SESS = " + js([sess(1, cwd="/w/app")]) + ";" + SRC["js/49h-overview-verdict.js"] + load({"s01": dict(vd("pass", 214), tfiles=1, tfrom=231)}),
+                    "const real = ovcpSelect; ovcpSelect = (...a) => { CALLS.push(['ovcpSelect', a[0], a[1]]); real(...a); };"
+                    " const box = El('div'); box.innerHTML = ovVdLine(SESS[0]); const b = find(box, 'ovvdc'); CALLS = []; clickOn(b);"
+                    " OUT.push(CALLS, OVCP.open, OVCP.sid);")
+        self.assertEqual(got, [[["ovcpSelect", "s01", True]], True, "s01"])                   # the layer on that session, never the work log or the diff popup
+
+    def test_change_button_kept_on_repaint(self):
+        v = dict(vd("pass", 214), tfiles=1)
+        out = nrun(FAKE_DOM + "tlStateDot = () => '<i class=dot></i>'; var mainView = 'ov'; FEED = El('main'); var getJSON = () => new Promise(() => {});" + load({"s01": v})
+                   + "SESS = " + js([sess(1)]) + "; ovPaint(); const a = find(FEED, 'ovvdc');" + load({"s01": dict(v, after=3, tfiles=2)})
+                   + "ovPaint(); const b = find(FEED, 'ovvdc'); console.log(JSON.stringify([!!a && a === b, b.textContent]));")
+        self.assertEqual(out, [True, "2 test files changed after the failure"])               # same node: focus and tooltip survive the poll
 
     # R2 ──────────────────────────────────────────────────────────────────────
     def test_unknown_and_none_never_ok_tone(self):
@@ -220,7 +282,12 @@ class OverviewVerdict(unittest.TestCase):
         for p in ("flex:none", "white-space:nowrap", "overflow:hidden", "line-height:15px"):
             self.assertIn(p, re.search(r"\.ovvd\{([^}]*)\}", css).group(1))
         self.assertIn("text-overflow:ellipsis", re.search(r"\.ovvdx\{([^}]*)\}", css).group(1))
-        self.assertNotRegex(css, r"border(-left)?:|#[0-9a-fA-F]{3}|(?<![-\w])color:")          # colours come from .stat-w only
+        btn = re.search(r"\.ovvdc\{([^}]*)\}", css).group(1)                                   # the change button: neutral text, cut before the result text
+        for p in ("min-width:90px", "max-width:max-content", "border:0", "background:none", "color:var(--nx-t2", "text-overflow:ellipsis"):
+            self.assertIn(p, btn)
+        rest = "\n".join(ln for ln in css.splitlines() if not ln.startswith(".ovvdc"))
+        self.assertNotRegex(rest, r"border(-left)?:|#[0-9a-fA-F]{3}|(?<![-\w])color:")         # the line's colours come from .stat-w only
+        self.assertNotRegex(css, r"--stat-|border-left")
 
 
 if __name__ == "__main__":

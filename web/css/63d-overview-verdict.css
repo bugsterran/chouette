@@ -1,6 +1,10 @@
 /* Verdict line on an Overview session card (49h ovVdLine) and the gate word in «Recently finished» (ovVdRun): one line, a dot and the text colour.
-   ⚠No colour here: tone = the 02-status .stat-w is-X word (>= 4.5:1 on every surface, both themes); no pill, no side stripe. */
+   ⚠No tone colour here: tone = the 02-status .stat-w is-X word (>= 4.5:1 on every surface, both themes); no pill, no side stripe. */
 .ovvd{display:flex;flex:none;align-items:center;gap:6px;min-width:0;max-width:100%;font-size:11px;line-height:15px;overflow:hidden;white-space:nowrap}
 .ovvdt{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
 .ovvdx{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+/* Test changes after a failure (49h ovVdChgBtn): neutral text button. ⚠Base 0 + max-content: it gives way first and the result text is cut last. */
+.ovvdc{flex:1 1 0;min-width:90px;max-width:max-content;padding:0;border:0;background:none;font:inherit;line-height:15px;text-align:left;color:var(--nx-t2,#a8b3c4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;cursor:pointer}
+.ovvdc:hover{color:var(--nx-t1,#dfe5ee);text-decoration:underline}
+.ovvdc:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .ovvr{flex:none;font-size:11px}

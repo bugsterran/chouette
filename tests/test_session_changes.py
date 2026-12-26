@@ -20,6 +20,7 @@ sc = chouette("session_changes")
 fh = chouette("file_hist")
 gv = chouette("git_view")
 gi = chouette("gitinfo")
+sv = chouette("sess_verdict")
 
 SID = "11111111-aaaa-bbbb-cccc-000000000001"
 SID2 = "22222222-aaaa-bbbb-cccc-000000000002"
@@ -60,6 +61,9 @@ class Base(unittest.TestCase):
         self.row = {"sid": SID, "cwd": self.repo, "repos": [self.repo]}
         self._p(sc, "_row_of", lambda sid: self.row if self.row and sid == SID else None)
         self._p(sc, "_roots", lambda r: {self.repo})
+        self._p(sc.sessions, "sessions_rows", lambda *a: [self.row] if self.row else [])
+        self._p(gv, "sessions_rows", lambda *a: [self.row] if self.row else [])
+        self._p(sv.live_probe, "_sid_transcript", lambda sid: "")   # no transcript: no Bash changes
         self.start = NOW - 3600
         self._p(sc, "_session_start", lambda cwd, sid: self.start)
         self.calls, self.diff_out, self.untr_out, self.ancestor = [], "", "", True
@@ -444,6 +448,95 @@ class Projects(Base):
             _c, ix = sc.changes_index(NOW)
         self.assertEqual(ix["cut"], 1)
         self.assertEqual({s["sid"] for p in ix["projects"] for s in p["sessions"]}, {SID})   # the live one stays
+
+
+class BashTests(Base):
+    """Test files changed through Bash (sess_verdict.bash_test_files): the live session's records are given, the rule is the real one."""
+    def setUp(self):
+        super().setUp()
+        self.a, self.b = (os.path.join(self.repo, "tests", n) for n in ("test_a.py", "test_b.py"))
+        self.rec(os.path.join(self.repo, "src", "a.py"), NOW - 300)
+        self.recs, self.asked = [], []
+        self._p(sv.live_probe, "_sid_transcript", lambda sid: "/t/%s.jsonl" % sid)
+        self._p(sv.write_repos, "session_tests", lambda fp, cwd, old=False: self.asked.append((fp, cwd, old)) or self.recs)
+        self._p(sv.write_repos, "_WR_IGN", sv.write_repos.BoundedMemo(64))
+        self._p(gi, "_git_run", lambda root, args, *a, **k: cp("\n".join(x for x in args[2:] if x.startswith("build/")), 0))
+        self._p(sc.todo, "sid_labels", lambda repos: {})
+
+    def listed(self):
+        """({file: sids} of the project list), after checking that the index, the session list and the project list agree."""
+        ix, one, pj = sc.changes_index(NOW)[1], sc.session_changes(SID, NOW)[1], sc.project_changes(self.repo, NOW)[1]
+        self.assertEqual({one["partial"], pj["partial"]}, {self.partial})
+        p = next(p for p in ix["projects"] if p["root"] == self.repo)
+        self.assertEqual((ix["partial"], {s["sid"] for s in p["sessions"] if s.get("partial")}), (fh._FH["partial"], {SID} if self.recs is None else set()))
+        n = {s["sid"]: s["n"] for s in p["sessions"]}
+        files = {f["rel"]: f["sids"] for f in pj["repos"][0]["files"]}
+        mine = [f["rel"] for r in one["repos"] for f in r["files"]]
+        self.assertEqual((n[SID], p["n"]), (len(mine), len(files)))
+        self.assertEqual(sorted(mine), sorted(rel for rel, sids in files.items() if SID in sids))
+        return files
+
+    partial = False
+
+    def test_bash_test_file_listed_and_counted(self):
+        self.recs = [(NOW - 200, NOW - 190, self.a, True), (NOW - 100, NOW - 90, self.a, True), (NOW - 150, NOW - 140, os.path.join(self.repo, "src", "a.py"), True)]
+        self.assertEqual(self.listed(), {"src/a.py": [SID], "tests/test_a.py": [SID]})
+        self.assertEqual({old for _f, _c, old in self.asked}, {False})        # older subagent files are not read for this list
+        self.diff_out = ":100644 100644 aaa bbb M\0tests/test_a.py\0" + "3\t1\ttests/test_a.py\0"
+        sc._OVC_CACHE.clear()
+        f = sc.session_changes(SID, NOW)[1]["repos"][0]["files"][0]
+        self.assertEqual((f["rel"], f["add"], f["del"], f["t"]), ("tests/test_a.py", 3, 1, NOW - 100))
+        self.assertLessEqual(set(f), FILE_KEYS)
+        self.rec(self.a, NOW - 50)                                            # also by an edit tool: one row, the newest time
+        self.assertEqual(self.listed(), {"src/a.py": [SID], "tests/test_a.py": [SID]})
+        self.assertEqual(sc.session_changes(SID, NOW)[1]["repos"][0]["files"][0]["t"], NOW - 50)
+
+    def test_session_with_bash_changes_only(self):
+        fh._FH["by_p"].clear()
+        self.recs, self.start = [(NOW - 200, NOW - 190, self.a, True), (NOW - 100, NOW - 90, self.a, True)], 0
+        self.assertEqual(self.listed(), {"tests/test_a.py": [SID]})
+        self.assertIn("--before=@%d" % (NOW - 200), next(c for c in self.calls if c[0] == "rev-list"))   # no transcript start: the oldest change
+        # its diff opens through the same allow-list; a root that is refused there is not listed
+        self.assertEqual(fh.recorded_roots(NOW), set())
+        self.assertTrue(gv._diff_repo_ok(self.repo))
+        self.row = dict(self.row, cwd=os.path.join(self.repo, "src"), repos=[])
+        self.assertFalse(gv._diff_repo_ok(self.repo))
+        self.assertEqual(sc.session_changes(SID, NOW)[1]["repos"], [])
+        self.assertEqual(sc.changes_index(NOW)[1]["projects"], [])
+        self.row = None                                                       # ended: its file-history records only
+        self.assertEqual(sc.session_changes(SID, NOW)[0], 404)
+
+    def test_unsure_or_other_sessions_file_not_listed(self):
+        self.rec(self.b, NOW - 195, sid=SID2)
+        self.recs = [(NOW - 200, NOW - 190, self.a, False), (NOW - 200, NOW - 190, self.b, True), (NOW - 200, NOW - 190, "", False), (0.0, NOW - 90, "", False),
+                     (NOW - 200, NOW - 190, os.path.join(self.repo, "build", "tests", "x.py"), True), (NOW - 200, NOW - 190, os.path.join(self.tmp, "tests", "x.py"), True),
+                     (NOW - 200, NOW - 190, os.path.join(self.repo, "tests", "README.md"), True), (NOW - 200, NOW - 190, os.path.join(self.other, "tests", "x.py"), True)]
+        self.assertEqual(self.listed(), {"src/a.py": [SID], "tests/test_b.py": [SID2]})
+        self.recs.append((NOW - 100, NOW - 90, self.b, True))                 # a later change of its own
+        self.assertEqual(self.listed(), {"src/a.py": [SID], "tests/test_b.py": sorted([SID, SID2])})
+
+    def test_unread_is_partial(self):
+        self.recs, self.partial = None, True
+        self.assertEqual(self.listed(), {"src/a.py": [SID]})
+        self.assertNotIn("cut", sc.changes_index(NOW)[1])
+        # only the session's own entry says so, and a project it cannot have files in is whole
+        self.rec(os.path.join(self.repo, "c.py"), NOW - 40, sid=SID2)
+        self.rec(os.path.join(self.other, "x.py"), NOW - 50, sid=SID2)
+        ix = sc.changes_index(NOW)[1]
+        self.assertEqual({(p["proj"], s["sid"], s.get("partial")) for p in ix["projects"] for s in p["sessions"]},
+                         {("repo", SID, True), ("repo", SID2, None), ("other", SID2, None)})
+        self.assertEqual([sc.project_changes(r, NOW)[1]["partial"] for r in (self.repo, self.other)], [True, False])
+        self.assertEqual([sc.session_changes(s, NOW)[1]["partial"] for s in (SID, SID2)], [True, False])
+        for p in (os.path.join(self.repo, "c.py"), os.path.join(self.other, "x.py")):
+            fh._FH["by_p"].pop(p)
+        # an edit history that is still being read cannot tell whose change it was
+        self.recs, fh._FH["partial"] = [(NOW - 200, NOW - 190, self.a, True)], True
+        self.assertEqual(self.listed(), {"src/a.py": [SID]})
+        self.partial = fh._FH["partial"] = False
+        self.row["plat"] = "codex"                                            # Claude Code records only
+        self.assertEqual(self.listed(), {"src/a.py": [SID]})
+        self.row.pop("plat")
+        self.assertEqual(self.listed(), {"src/a.py": [SID], "tests/test_a.py": [SID]})
 
 
 class Groups(Base):

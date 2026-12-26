@@ -3,7 +3,8 @@
 Linked worktrees of one main checkout form a group (`_groups`): index entries carry `main`/`mproj`, and `?root=<group key>`
 answers every member repo (main first). A main with no records is only a group key — no git call, no entry.
 
-Files = file history records of the session(s) (main + subagents; Claude Code and pi). Which records become rows is one
+Files = file history records of the session(s) (main + subagents; Claude Code and pi), plus the test files a live Claude Code
+session surely changed through Bash (`_add_bash`, the rule of the Overview verdict line). Which records become rows is one
 rule (`_rows`) for all three replies, so every count the layer shows equals the rows it lists; git never drops a row —
 a file edited at least once stays with no net change (`same`). Counts are against the last commit before the start
 (kind "start"; a project: the earliest start of its sessions, `_project_start`), else against HEAD (kind "head").
@@ -17,13 +18,13 @@ import stat as _st
 import subprocess
 import time
 
-from chouette import git_wt, todo   # module access: tests patch `git_wt.main_of`, `todo.sid_labels`
+from chouette import git_wt, sess_verdict, sessions, todo   # module access: tests patch these on their own modules
 from chouette.memo import BoundedMemo
 from chouette.ident import _proj_name
 from chouette.redact import redact
 from chouette.gitinfo import DIFF_TIMEOUT, SHA_HEX_RE, _git_run
 from chouette.work import _SID_SAFE
-from chouette.git_view import DIFF_UNTR_MAX, _base_scope, _numstat, _secret_name, _untracked_patch, work_base
+from chouette.git_view import DIFF_UNTR_MAX, _base_scope, _diff_repo_ok, _numstat, _secret_name, _untracked_patch, work_base
 from chouette.git_rail import _session_start
 from chouette.file_hist import _where, recorded_roots, sid_files, sids_files
 from chouette.review import _roots, _row_of
@@ -206,6 +207,27 @@ def _start_of(sid, row, first):
     return (_session_start(row.get("cwd") or "", sid) if row is not None else 0) or first
 
 
+def _add_bash(by_sid, firsts, live, partial, now):
+    """Add to `by_sid` {sid: {path: newest edit}} and `firsts` {sid: oldest} the test files Bash commands of the `live` {sid: row}
+    sessions surely changed; returns the sids that are not read yet. ⚠A half-read edit history (`partial`) cannot tell whose
+    change it was: nothing is added then."""
+    cwds = {sid: r.get("cwd") or "" for sid, r in live.items() if (r.get("plat") or "cc") == "cc"}
+    if partial or not cwds:
+        return set()
+    got, unread = sess_verdict.bash_test_files(cwds, now)
+    ok, memo = {}, {}
+    for sid, fs in got.items():
+        for p, ts in fs.items():
+            root = _where(p, memo)[1]
+            if root not in ok:
+                ok[root] = _diff_repo_ok(root)   # ⚠no edit record opens this root, so list only what /api/git/diff will show
+            if ok[root]:
+                by = by_sid.setdefault(sid, {})
+                by[p] = max(ts + [by.get(p, 0)])
+                firsts[sid] = min(ts + [firsts.get(sid) or ts[0]])
+    return unread
+
+
 def session_changes(sid, now=None):
     """(code, {ok, partial, repos: [{root, proj, base, kind, files | None, err?}], cut?}) for one session, live or
     ended. 404 only when there is neither a visible row nor a file-history record."""
@@ -216,8 +238,10 @@ def session_changes(sid, now=None):
     paths, partial, first = sid_files(sid, now)
     if row is None and not paths:
         return 404, {"ok": False, "err": "unknown session"}
-    roots, kept, order, cut = _rows(paths, _allowed(row, now, []), {})
-    start = _start_of(sid, row, first)
+    by, firsts = {sid: paths}, {sid: first}
+    partial = bool(_add_bash(by, firsts, {sid: row} if row is not None else {}, partial, now)) or partial
+    roots, kept, order, cut = _rows(by[sid], _allowed(row, now, []), {})
+    start = _start_of(sid, row, firsts[sid])
     out = {"ok": True, "partial": partial, "repos": []}
     for k in order:
         rels = {rel: t for t, kk, rel in kept if kk == k}
@@ -229,15 +253,19 @@ def session_changes(sid, now=None):
 
 
 def _projects(now):
-    """({realpath key: {root, proj, t, rels: {rel: [t, {sid}]}, sess: [(sid, row, first, kept)]}}, partial, cut) over every
-    session with rows in the window — the index and the project list read this one result. Sessions newest first, capped
-    at OVC_IX_SESS_MAX; ⚠a live session is never dropped by the cap."""
+    """({realpath key: {root, proj, t, rels: {rel: [t, {sid}]}, sess: [(sid, row, first, kept)]}}, partial, cut, unread) over
+    every session with rows in the window — the index and the project list read this one result. Sessions newest first, capped
+    at OVC_IX_SESS_MAX; ⚠a live session is never dropped by the cap. partial = the edit history only; unread = {sid: roots its
+    rows may come from} of the sessions whose Bash changes are not read yet."""
     by_sid, partial, firsts = sids_files(now)
     memo, rec, ss = {}, [], []
-    for sid, paths in by_sid.items():
-        if not isinstance(sid, str) or not _SID_SAFE.fullmatch(sid):
-            continue
-        row = _row_of(sid)
+    sids = [s for s in dict.fromkeys(list(by_sid) + [r.get("sid") for r in sessions.sessions_rows()])
+            if isinstance(s, str) and _SID_SAFE.fullmatch(s)]   # a live session may have changed files through Bash only
+    row_of = {s: _row_of(s) for s in sids}
+    unread = {s: _allowed(row_of[s], now, rec)
+              for s in _add_bash(by_sid, firsts, {s: r for s, r in row_of.items() if r is not None}, partial, now)}
+    for sid in sids:
+        row, paths = row_of[sid], by_sid.get(sid, {})
         roots, kept, _order, _cut = _rows(paths, _allowed(row, now, rec), memo)
         if kept:
             ss.append((sid, row, firsts.get(sid, 0), kept, roots))
@@ -255,7 +283,7 @@ def _projects(now):
             e = pj["rels"].setdefault(rel, [0, set()])
             e[0] = max(e[0], t)
             e[1].add(sid)
-    return out, partial, len(ss) - len(keep)
+    return out, partial, len(ss) - len(keep), unread
 
 
 def _project_kept(pj):
@@ -293,14 +321,15 @@ def _groups(pjs):
 
 
 def changes_index(now=None):
-    """(200, {ok, partial, projects: [{root, proj, t, n, main?, mproj?, sessions: [{sid, t, n, top, todo?}]}], cut?}) — the
+    """(200, {ok, partial, projects: [{root, proj, t, n, main?, mproj?, sessions: [{sid, t, n, top, todo?, partial?}]}], cut?}) — the
     layer's left column, newest project first; a session's sessions entry repeats under every project it has rows in.
     main = the group key of a worktree group the project belongs to (`_groups`), mproj = that main's project name;
     `projects` stays flat (same order and counts), the client nests by `main`.
     n = the rows the matching list shows (same `_rows` / `_project_kept`); top = its newest listed file's name;
-    todo = the newest To-do label it recorded (one-line label, masked)."""
+    todo = the newest To-do label it recorded (one-line label, masked). ⚠A session entry's `partial` = its Bash changes are not read
+    yet (key present only when true): the top-level one hides every count, so it says only that the edit history is half read."""
     now = time.time() if now is None else now
-    pjs, partial, cut = _projects(now)
+    pjs, partial, cut, unread = _projects(now)
     labs = todo.sid_labels({pj["root"] for pj in pjs.values()})
     out = {"ok": True, "partial": partial, "projects": []}
     gmain = {k: gk for gk, mem in _groups(pjs).items() for k in mem}
@@ -311,6 +340,8 @@ def changes_index(now=None):
             e = {"sid": sid, "t": kept[0][0], "n": len(kept), "top": kept[0][2].rsplit("/", 1)[-1]}
             if labs.get(sid):
                 e["todo"] = redact(labs[sid])   # ⚠model-written label: masked like the file-history descriptions
+            if sid in unread:
+                e["partial"] = True
             se.append(e)
         e = {"root": pj["root"], "proj": pj["proj"], "t": pj["t"], "n": len(rows), "sessions": se}
         gk = gmain.get(os.path.realpath(pj["root"]))
@@ -339,7 +370,7 @@ def project_changes(root, now=None):
     now = time.time() if now is None else now
     if not isinstance(root, str) or not root or "\0" in root or len(root) > OVC_ROOT_MAX or not os.path.isabs(root):
         return 400, {"ok": False, "err": "bad root"}
-    pjs, partial, scut = _projects(now)
+    pjs, partial, scut, unread = _projects(now)
     rk = os.path.realpath(root)
     # ⚠A group key comes only from recorded worktrees (`_wt_main` of a recorded root), never from the request: the
     # request only picks one, so no repo outside the recorded roots is opened (the /api/git/diff allow-list is unchanged).
@@ -358,6 +389,7 @@ def project_changes(root, now=None):
         ent, c = _project_entry(pjs[k], now)
         repos.append(ent)
         cut += c
+    partial = partial or any({k, pjs[k]["root"]} & roots for roots in unread.values() for k in mem)   # the `_rows` root rule
     out = {"ok": True, "partial": partial, "repos": repos}
     if cut or scut:
         out["cut"] = cut + scut          # dropped files + dropped sessions (their files may be missing too)

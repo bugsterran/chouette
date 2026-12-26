@@ -25,13 +25,13 @@ class DemoVerdict(unittest.TestCase):
     def get(self, path, q=""):
         return self.demo.respond(self.w, path, _U(q))[1]
 
-    def edits(self, k):
-        """Newest edit time per file of session `k`, read from the demo file history."""
+    def edits(self, k, newest=max):
+        """Newest edit time per file of session `k`, read from the demo file history; `newest=list` = all of them."""
         sid, out = self.w.by[k]["sid"], {}
         for f in self.get("/api/filehist")["files"]:
             ts = [e["t"] for e in self.get("/api/filehist/file", "path=" + quote(f["p"]))["edits"] if e["sid"] == sid]
             if ts:
-                out[f["rel"]] = max(ts)
+                out[f["rel"]] = newest(ts)
         return out
 
     def test_demo_shape_matches_server(self):   # R1
@@ -39,9 +39,10 @@ class DemoVerdict(unittest.TestCase):
         cc = {s["sid"] for s in self.w.state()["sessions"] if s["plat"] in ("", "cc")}
         self.assertLessEqual(set(self.d["rows"]) | set(self.d["runs"]), cc)
         for v in self.d["rows"].values():
-            self.assertEqual(set(v), {"st", "n", "nf", "at", "after"})
+            self.assertEqual(set(v), {"st", "n", "nf", "at", "after", "tfiles", "tmore", "tfrom"})
             self.assertIn(v["st"], STATES)
-            for key in ("n", "nf", "at", "after"):
+            self.assertIs(type(v["tmore"]), bool)
+            for key in ("n", "nf", "at", "after", "tfiles", "tfrom"):
                 self.assertIn(type(v[key]), (int, type(None)), key)
             self.assertEqual((v["at"] is None, v["after"] is None), (v["st"] == "none",) * 2)
             if v["st"] in ("unk", "none"):
@@ -49,6 +50,8 @@ class DemoVerdict(unittest.TestCase):
         self.assertEqual({k: v and (v["st"], v["n"], v["nf"], v["after"]) for k, v in self.row.items()},
                          {"web": ("pass", 214, 0, 2), "cart": ("fail", 87, 2, 1), "inv": ("unk", None, None, 0),
                           "bill": ("none", None, None, None), "docs": None, "search": None})
+        self.assertEqual({k: (v["tfiles"], v["tmore"], v["tfrom"]) for k, v in self.row.items() if v},
+                         {"web": (1, False, 231), "cart": (None, False, None), "inv": (None, False, None), "bill": (None, False, None)})
 
     def test_edits_match_the_file_history(self):   # R1: `after` is recounted from the file history of the same demo
         for k, v in self.row.items():
@@ -97,6 +100,8 @@ class DemoVerdict(unittest.TestCase):
                 "commits": [(A - 180 * m, repo["web"])] if x == "ended" else []} for x, rs, more in log]
         sess = {sid[k]: {"repos": {repo[k]}, "runs": [(q["rid"], q["t0"], q["end"], repo[k]) for r in self.w.pl_runs(k)
                                                      for q in [r] + r.get("past", []) if q["end"]]} for k in sid}
+        for k in sid:
+            sess[sid[k]]["tests"] = [(repo[k], p, "", t, t, True) for p, ts in self.edits(k, list).items() for t in ts if chouette("sess_verdict").is_test(p)]
         rows, runs = chouette("sess_verdict").verdicts({sid[k]: {(repo[k], p): t for p, t in self.edits(k).items()} for k in sid}, log,
                                                        {repo["web"]: (acme + [cart], 0), repo["bill"]: ([bill], 0)}, sess, A)
         self.assertEqual((rows, runs), (self.d["rows"], self.d["runs"]))

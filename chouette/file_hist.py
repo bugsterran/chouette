@@ -486,6 +486,16 @@ def sids_files(now=None):
     return out, partial, first
 
 
+def sids_times(keep, now=None):
+    """{abs path: [(edit t, sid)]}: every edit in the 7-day window of the paths `keep` accepts (⚠called under the lock)."""
+    now = time.time() if now is None else now
+    _ensure_loaded(now)
+    cut = now - FH_KEEP_S
+    with _FH_LOCK:
+        got = {p: [(r[0], r[1]) for r in lst if r[0] >= cut] for p, lst in _FH["by_p"].items() if keep(p)}
+    return {p: ts for p, ts in got.items() if ts}
+
+
 def recorded_roots(now=None):
     """Git roots (raw and realpath) of every path with an edit record in the 7-day window — the one rule for which
     repos an ended session's diff may open (session_changes and git_view.git_diff both read it)."""

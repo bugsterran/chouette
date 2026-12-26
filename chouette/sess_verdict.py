@@ -5,8 +5,11 @@ step of the row's kind just before the run started. ⚠Two such sessions, or non
 is never shown as mine).
 ⚠Unknown is never zero: no answer is `unk`, a count that is not known is null, and nothing is said while a source loads.
 ⚠Green needs proof: a red step stays red until that step passes, and a zero is null after a write whose files are not known.
-⚠Metadata only: states, counts, times, session and run ids. No path, repo, pipeline name or command leaves this module.
+⚠Metadata only: states, counts, times, session and run ids. No path, repo, pipeline name or command is in the reply.
 Files a Bash command wrote (write_repos.session_writes) stay in memory and reach the reply as counts only, never their time.
+The paths of test files a Bash command surely changed leave this module for session_changes only (`bash_test_files`).
+⚠Test files changed between a failed run and the pass after it: only a change that is surely this session's is counted, any other
+one says «or more»; none counted = null, never 0.
 ⚠Claude Code only: no other CLI has its steps indexed, so «No test record» would be false there.
 """
 import bisect
@@ -15,7 +18,7 @@ import re
 import threading
 import time
 
-from chouette import commit_link, file_hist, gitinfo, harness_evidence, live_probe, sessions, write_repos
+from chouette import commit_link, file_hist, gitinfo, harness_evidence, live_probe, sec_testpaths, sessions, write_repos
 
 SV_TTL = 15              # s a reply is kept
 SV_LEAD_S = 300          # a step this long before the run's start can have started it (★600 joined 3 rows to two sessions, 300 none)
@@ -28,6 +31,7 @@ SV_DOC = re.compile(r"\.(?:mdx?|txt|rst|adoc|pdf|log|csv|png|jpe?g|gif|svg|webp|
 SV_DOC_NAMES = ("changelog", "license", "readme")
 SV_BUILD_TXT = re.compile(r"(?:requirements|constraints)[\w.-]*\.txt|cmakelists\.txt", re.I)
 SV_WT = re.compile(r"\A\.claude/worktrees/[^/]+/")   # a deleted worktree's file resolves to the main checkout's root
+SV_TEST = re.compile(r"(?:[a-z0-9](?:Tests?|Spec|IT)|_spec)\.\w+\Z")   # ⚠not in sec_testpaths.is_test: the security scan reads that one
 _LOCK = threading.Lock()   # one build at a time, guards _SV
 _SV = {"at": 0.0, "v": None}
 _now = time.time
@@ -40,6 +44,11 @@ def is_code(rel):
     if SV_BUILD_TXT.fullmatch(base):
         return True
     return not (rel.startswith("docs/") or SV_DOC.search(base) or base.lower() in SV_DOC_NAMES)
+
+
+def is_test(rel):
+    """True for a test file (fixtures and mocks too); `rel` = path under its git root. ⚠write_repos.maybe_test must accept each."""
+    return bool(sec_testpaths.is_test(rel) or SV_TEST.search(rel)) and is_code(rel) and not rel.startswith(".git/")
 
 
 def _result(row):
@@ -91,6 +100,40 @@ def _last(xs):
     if red and cur["st"] != "unk":   # an open red step outranks what passed since
         cur = max(red.values(), key=lambda x: (x["st"] == "fail", x["end"]))
     return cur, need is not None and cur["st"] == "pass"
+
+
+def _span(runs, commits):
+    """(red run, green run, tests of the red one or 0, True = the green one ran as many) of the newest failed test run and the
+    pass after it, or None. `runs` = one session's, oldest first; `commits` = its sorted commit times there. ⚠A narrower pass
+    stays open: a later pass that ran more tests takes its place. A commit after the green ends the story once tests run again."""
+    red, green, need, done = None, None, 0, False
+    for x in runs:
+        if green and x["st"] in ("pass", "fail", "unk") and _between(commits, green["end"] - 1, x["start"]) is not None:
+            red, green = None, None
+        if x["st"] == "fail":
+            if red is None or green:
+                red, green, need, done = x, None, 0, False
+            need = max(need, x["n"] or 0)
+        elif x["st"] == "pass" and red and not done and (green is None or (x["n"] or 0) > (green["n"] or 0)):
+            green, done = x, bool(x["n"]) and x["n"] >= need
+    return (red, green, need, done) if red and green else None
+
+
+def _changed(span, tests, repo):
+    """(test files changed after the red run of `span` or None, True = maybe more). `tests` = [(repo, path, checkout, first and
+    last possible time, sure)] of the session, repo '' = it is not known which file."""
+    red, green = span[:2]
+    got, rest = set(), set()
+    for r, rel, co, t0, t1, sure in tests:
+        if r not in (repo, ""):
+            continue
+        # ⚠A command that ended after the green run may have made its change after it.
+        if (r and sure and red["end"] <= t0 <= green["since"] + SV_SLACK_S and t1 <= green["end"] + SV_SLACK_S
+                and co in (red["co"], green["co"])):
+            got.add(rel)
+        elif t0 <= green["end"] and t1 >= red["start"]:
+            rest.add(rel if r else None)
+    return len(got) or None, bool(got and rest - got)
 
 
 def _between(ts, a, b):
@@ -179,9 +222,11 @@ def _after(files, start, blind, seen=()):
     return n or (None if blind > start or len(seen) > 1 else 0)
 
 
-def _card(files, runs, steps, now, blind, co):
+def _card(files, runs, steps, now, blind, co, changed, commits):
     """(reply row, oldest edit time it relies on) of one session: `files` = {rel: newest edit} of its code files in the card's
-    repo, `runs` = its own test runs there, `blind` = its newest write there without a file name, `co` = checkouts of its edits."""
+    repo, `runs` = its own test runs there, `blind` = its newest write there without a file name, `co` = checkouts of its edits,
+    `changed(span)` = _changed() of its test files, `commits` = its commit times there."""
+    none = {"tfiles": None, "tmore": False, "tfrom": None}
     base = _last(runs)[0]
     known = {x["step"] for x in runs}
     lost = [t for t in steps if t not in known and (base is None or t >= base["old"])]
@@ -190,12 +235,19 @@ def _card(files, runs, steps, now, blind, co):
     if late or (lost and base is None):
         st, n, nf, at, start = "unk", None, None, (late or lost)[-1], (late or lost)[-1]
     elif base is None:
-        return {"st": "none", "n": None, "nf": None, "at": None, "after": None}, ed
+        return dict({"st": "none", "n": None, "nf": None, "at": None, "after": None}, **none), ed
     else:
         st, n, nf, start = base["st"], base["n"], base["nf"], base["since"]
         blind = now if base["vague"] else blind
         at, co = base["step"] if st == "unk" else base["end"], co | ({base["co"]} if base["co"] else set())
-    return {"st": st, "n": n, "nf": nf, "at": int(at), "after": _after(files, start, blind, co)}, min(ed, start)
+    row, ed = dict({"st": st, "n": n, "nf": nf, "at": int(at), "after": _after(files, start, blind, co)}, **none), min(ed, start)
+    span = _span(runs, commits) if st == "pass" else None
+    if span:
+        red, _green, need, done = span
+        row["tfiles"], row["tmore"] = changed(span)
+        row["tfrom"] = need if not done and n and need > n else None
+        ed = min(ed, red["start"])
+    return row, ed
 
 
 def _gate(sid, t0, end, runs, floor, steps, now):
@@ -228,7 +280,8 @@ def verdicts(edits, log, rows, sess, now, since=None):
     edits = {sid: {(repo, rel): newest edit time}} · log = commit_link.work_log() rows · rows = {repo: (evidence rows, floor)}, a
     row's "co" = the checkout it ran in · sess = {sid: {"repos": set, "runs": [(rid, t0, end, repo)], "unread": bool}} = the
     sessions to answer for; unread = its Bash writes are not known: no card. Optional there: "co" = {(repo, rel): checkout of the
-    newest edit}, "blind" = {repo: newest write whose files are not known}. repo = main checkout, '' = unknown (blind: any)."""
+    newest edit}, "blind" = {repo: newest write whose files are not known}, "tests" = _changed() records. repo = main checkout,
+    '' = unknown (blind: any)."""
     link, steps, commits, memo = {}, {}, {}, {}
     for s in log:
         by = steps.setdefault(s["sid"], {"t": [], "b": [], "l": []})
@@ -259,7 +312,9 @@ def verdicts(edits, log, rows, sess, now, since=None):
             repo = max(code, key=lambda k: (code[k], k))[0]
             files = {k: t for k, t in code.items() if k[0] == repo}
             cards[sid], since[sid] = _card(files, [x for x in runs_of(repo) if x["sid"] == sid and x["kind"] == "t"], mine["t"], now,
-                                           max(un.get(repo, 0), un.get("", 0)), {c for k, c in s.get("co", {}).items() if k in files})
+                                           max(un.get(repo, 0), un.get("", 0)), {c for k, c in s.get("co", {}).items() if k in files},
+                                           lambda span, s=s, repo=repo: _changed(span, s.get("tests", ()), repo),
+                                           sorted(commits.get(repo, {}).get(sid, ())))
         got = []
         for rid, t0, end, r in s["runs"]:
             of, tail = repo or r, end + SV_RUN_TAIL_S
@@ -286,30 +341,119 @@ def _real(p, memo):
     return memo[k]
 
 
+def _place(p, memo):
+    """(git root, path under it, checkout) of a file, None outside every repo; root "" = its folder is gone, maybe a removed
+    worktree: any repo."""
+    d = os.path.dirname(p)
+    k = ("root", d)
+    if k not in memo:
+        memo[k] = gitinfo._git_root(d) or (None if os.path.isdir(d) or harness_evidence._group(d) == harness_evidence.EV_TMP else "")
+    if not memo[k]:
+        return None if memo[k] is None else ("", os.path.basename(p), "")
+    root = memo[k].rstrip(os.sep) + os.sep
+    if not p.startswith(root):
+        return None
+    rel = p[len(root):].replace(os.sep, "/")
+    wt = SV_WT.match(rel + "/")
+    rel = rel[wt.end():] if wt else rel
+    return (memo[k], rel, root + wt.group(0).rstrip("/") if wt else memo[k]) if rel else None
+
+
+def _ignored(ask):
+    """The files of `ask` {git root: paths} that git ignores there."""
+    drop = set()
+    for root, ps in ask.items():
+        ps, n = list(ps), write_repos.WR_IGN_MAX
+        for i in range(0, len(ps) if os.path.isdir(root) else 0, n):
+            drop |= write_repos._ignored(root, ps[i:i + n])
+    return drop
+
+
+def _full(w):
+    """Absolute path of a _place() file for _ignored(). ⚠A removed folder matches a `dir/` pattern only through a path inside it."""
+    full = os.path.join(w[0], *w[1].split("/"))
+    return full if os.path.lexists(full) else os.path.join(full, "x")
+
+
+def _edit_times(times, memo):
+    """{(repo, path, checkout): [(edit time, sid)]} of the test files in file_hist.sids_times()."""
+    out = {}
+    for p, ts in times.items():
+        w = _place(p, memo)
+        if w and (is_test(w[1]) if w[0] else is_code(w[1])):   # without a root its folders are not known: maybe a test file
+            k = (_main(w[0], memo), w[1], _real(w[2], memo)) if w[0] else ("", "", "")
+            out.setdefault(k, []).extend(ts)
+    return out
+
+
+def _bash_tests(recs, others, memo):
+    """[(sid, path, (repo, path in it, checkout), t0, t1, sure)] of `recs` {sid: write_repos.session_tests()}; three '' = it is not
+    known which file. The one rule for a sure change: the count and the «Changes» layer read it. ⚠Not sure when another session's
+    edit tool wrote that file in the same second (`others` = _edit_times()): the diff may show that edit."""
+    out, bash, ask = [], [], {}
+    for sid, rs in recs.items():
+        for t0, t1, p, sure in rs or ():
+            w = _place(p, memo) if p else ("", "", "")
+            if not w or w[0] and not is_test(w[1]) and (sure or not is_test(w[1] + "/x")) or p and not is_code(w[1]):
+                continue                 # ⚠not sure = maybe a folder: `tests` alone is no test file, what was in it was
+            full = _full(w) if w[0] else ""
+            bash.append((sid, p, w, t0, t1, sure, full))
+            if full:
+                ask.setdefault(w[0], {})[full] = 1
+    drop = _ignored(ask)
+    for sid, p, w, t0, t1, sure, full in bash:
+        if not full:
+            out.append((sid, p, ("", "", ""), t0, t1, False))
+        elif full not in drop:
+            k = (_main(w[0], memo), w[1], _real(w[2], memo))
+            sure = sure and not any(s != sid and t0 - 1 <= t <= t1 + 1 for t, s in others.get(k, ()))
+            out.append((sid, p, k, t0, t1, sure))
+    return out
+
+
+def _tests(times, recs, memo, now):
+    """{sid: `tests`} for verdicts(), of file_hist.sids_times() and of `recs` {sid: write_repos.session_tests()}."""
+    # ⚠Runs reach back further than change records: one unnamed record stands for all before them; None = not read, any time.
+    cut = now - file_hist.FH_KEEP_S
+    out, others = {sid: [("", "", "", 0.0, float("inf") if rs is None else cut, False)] for sid, rs in recs.items()}, _edit_times(times, memo)
+    for k, ts in others.items():
+        for t, sid in ts:
+            out.setdefault(sid, []).append(k + (t, t, True))
+    for sid, _p, k, t0, t1, sure in _bash_tests(recs, others, memo):
+        out.setdefault(sid, []).append(k + (t0, t1, sure))
+    return out
+
+
+def bash_test_files(cwds, now):
+    """({sid: {abs path: [change times]}}, {sids not read yet}): test files that Bash commands of the sessions `cwds`
+    {sid: start folder} surely changed, for session_changes. ⚠Subagent files older than a day count only once the verdict read them."""
+    fps = {sid: live_probe._sid_transcript(sid) for sid in cwds}
+    recs = {sid: write_repos.session_tests(fp, cwds[sid]) for sid, fp in fps.items() if fp}   # no transcript: a session without a prompt
+    out, memo = {}, {}
+    if any(rs for rs in recs.values()):
+        others = _edit_times(file_hist.sids_times(write_repos.maybe_test, now), memo)
+        for sid, p, _k, t0, _t1, sure in _bash_tests(recs, others, memo):
+            if sure:
+                out.setdefault(sid, {}).setdefault(p, []).append(t0)
+    return out, {sid for sid, rs in recs.items() if rs is None}
+
+
 def _edits(files, writes, memo):
     """(`edits`, {sid: `co`}, {sid: `blind`}) for verdicts(), of file_hist.sids_files() and of `writes` {sid: (session_writes() paths,
     roots)}. A file edited in two worktrees, or by both ways, counts once; one outside every git repo is left out (scratch
     scripts), or it would move the card off the repo."""
-    out, cos, blind, roots, found, ask = {}, {}, {}, {}, [], {}
+    out, cos, blind, found, ask = {}, {}, {}, [], {}
 
     def unnamed(sid, repo, t):
         by = blind.setdefault(sid, {})
         by[repo] = max(t, by.get(repo, 0))
 
     def where(sid, p, t):
-        """(git root, path under it, checkout) of a file, or None."""
-        d = os.path.dirname(p)
-        if d not in roots:
-            roots[d] = gitinfo._git_root(d) or ("" if os.path.isdir(d) or harness_evidence._group(d) == harness_evidence.EV_TMP else None)
-        if roots[d] is None and is_code(os.path.basename(p)):   # its folder is gone, maybe a removed worktree: any repo
+        """_place() of a file in a known repo, or None."""
+        w = _place(p, memo)
+        if w and not w[0] and is_code(w[1]):
             unnamed(sid, "", t)
-        root = (roots[d] or "").rstrip(os.sep) + os.sep
-        if not roots[d] or not p.startswith(root):
-            return None
-        rel = p[len(root):].replace(os.sep, "/")
-        wt = SV_WT.match(rel + "/")
-        rel = rel[wt.end():] if wt else rel
-        return (roots[d], rel, root + wt.group(0).rstrip("/") if wt else roots[d]) if rel else None
+        return w if w and w[0] else None
 
     def add(sid, root, rel, co, t):
         by, k = out.setdefault(sid, {}), (_main(root, memo), rel)
@@ -326,16 +470,10 @@ def _edits(files, writes, memo):
         for p, t in fs.items():
             w = where(sid, p, t)
             if w and is_code(w[1]) and w[1] != "docs" and w[1] != ".git" and not w[1].startswith(".git/"):
-                full = os.path.join(w[0], *w[1].split("/"))
-                # ⚠A removed folder matches a `dir/` ignore pattern only through a path inside it.
-                full = full if os.path.lexists(full) else os.path.join(full, "x")
+                full = _full(w)
                 found.append((sid, w, t, full))
                 ask.setdefault(w[0], {})[full] = 1
-    drop = set()
-    for root, ps in ask.items():
-        ps, n = list(ps), write_repos.WR_IGN_MAX
-        for i in range(0, len(ps) if os.path.isdir(root) else 0, n):
-            drop |= write_repos._ignored(root, ps[i:i + n])
+    drop = _ignored(ask)
     for sid, w, t, full in found:
         if full not in drop:
             add(sid, *w, t)
@@ -368,11 +506,13 @@ def _rows(repos, memo):
 
 
 def _writes(sids, sess, old=False):
-    """{sid: (writes, unnamed writes, floor)} of write_repos.session_writes(); marks a session that is not read yet."""
+    """{sid: (writes, unnamed writes, floor, session_tests())} of write_repos; marks a session that is not read yet."""
     out = {}
     for sid in sids:
-        got = write_repos.session_writes(live_probe._sid_transcript(sid), sess[sid]["cwd"], old)
-        sess[sid]["unread"], out[sid] = got is None, got or ({}, {}, 0)
+        fp = live_probe._sid_transcript(sid)
+        got = write_repos.session_writes(fp, sess[sid]["cwd"], old)
+        sess[sid]["unread"] = got is None
+        out[sid] = (got or ({}, {}, 0)) + (write_repos.session_tests(fp, sess[sid]["cwd"], old),)
     return out
 
 
@@ -385,16 +525,18 @@ def _build(now):
         return out
     memo = {}
     sess = _sess(snap, memo)
+    times = file_hist.sids_times(write_repos.maybe_test, now)
     got, rows = _writes(sess, sess), _rows({r[3] for s in sess.values() for r in s["runs"]}, memo)
 
     def answer(since=None):
         edits, cos, blind = _edits(files, {sid: g[:2] for sid, g in got.items()}, memo)
+        tests = _tests(times, {sid: g[3] for sid, g in got.items()}, memo, now)
         for sid, s in sess.items():
-            s.update(co=cos.get(sid, {}), blind=blind.get(sid, {}))
+            s.update(co=cos.get(sid, {}), blind=blind.get(sid, {}), tests=tests.get(sid, []))
         return verdicts(edits, log, rows, sess, now, since)
     since = {}
     cards, gates = answer(since)
-    late = [sid for sid, (_w, _un, floor) in got.items() if floor and since.get(sid, 0) < floor]
+    late = [sid for sid, (_w, _un, floor, _t) in got.items() if floor and since.get(sid, 0) < floor]
     if late:   # the answer reaches further back than the subagent files that were read
         got.update(_writes(late, sess, True))
         cards, gates = answer()

@@ -34,7 +34,7 @@ class DemoFindings(unittest.TestCase):
             self.assertTrue(re.fullmatch("[0-9a-f]{16}", x["k"]) and x["state"] in FD.FD_STATES)   # = web fdItemOk
             self.assertTrue(x["first"] <= x["last"] <= 1_790_000_000)
             self.assertEqual(set(x["run"]), {"t0", "end", "sid"})
-        self.assertEqual([(x["why"], x["nc"], x["need"], x["nf"]) for x in (web[0], bill[0])], [("commit", 3, 214, 2), ("quiet", 0, 88, 1)])
+        self.assertEqual([(x["why"], x["nc"], x["need"], x["nf"]) for x in (web[0], bill[0])], [("commit", 3, 231, 2), ("quiet", 0, 88, 1)])
         self.assertEqual(len({x["k"] for x in web}), 3)
         self.assertEqual(self.get("inv"), [])
 

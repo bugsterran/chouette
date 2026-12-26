@@ -1,7 +1,9 @@
 """Git roots a session WROTE in (row `wrepos`): edit tools, shell write forms and script writes, main transcript + subagents.
 Only root strings leave this module for a row — never a command, a path inside a repo or a tool input (AGENTS.md rule 1).
 ⚠`session_writes` hands {file path: write time} of Bash commands, and {git root: newest time} of writes they do not name, to
-sess_verdict only, which replies with counts: in memory, never on disk, in state(), a log or an error text."""
+sess_verdict only, which replies with counts: in memory, never on disk, in state(), a log or an error text.
+⚠`session_tests` does the same for test files: of a result's `bashEditDiff` only file paths and the line time are kept, the changed
+text is dropped with the parsed line."""
 import glob
 import json
 import os
@@ -12,11 +14,14 @@ from chouette.warn import warn_once
 from chouette.memo import BoundedMemo, Refresher
 from chouette import gitinfo   # module access: tests patch `gitinfo._git_root` / `_HOME` / `_GITROOT`
 from chouette.transcript import _line_ts
-from chouette.write_shell import _GitW, _Implicit, _Into, _NoFile, _folder, tool_write_targets, write_targets  # noqa: F401 (re-exported)
+from chouette.write_shell import _Gone, _GitW, _Implicit, _Into, _NoFile, _folder, _split_heredocs, tool_write_targets, write_targets  # noqa: F401 (re-exported)
 
 WR_KEEP_S = 86400          # subagent files older than this are not scanned
 WR_FW_KEEP_S = 7 * 86400   # `session_writes` window (= file_hist.FH_KEEP_S)
 WR_FW_MAX = 1000           # file writes kept per transcript file, the newest
+WR_TD_MAX = 1000           # `session_tests` records kept per transcript file, the newest
+WR_PEND_MAX = 64           # Bash calls per file that wait for a result with a diff
+WR_PATH_MAX = 4096         # a longer path in a diff is not a path
 WR_SUB_TTL_S = 10          # the subagent file list is re-globbed at most this often
 WR_MAX = 16                # roots kept per session (most recent first)
 WR_FILE_MAX = 512          # per-file scan cache entries
@@ -24,7 +29,8 @@ WR_INLINE_MAX = 262144     # unscanned bytes read inline; more goes to the backg
 WR_PACE_N, WR_PACE_S = 32, 0.004   # background cold scan sleeps this long every N tool lines
 _now = time.time           # patched by tests (never the real clock there)
 _sleep = time.sleep
-# file -> (mtime, offset, [roots], [explicit roots], {file: Bash write time}, read without error, {root: newest unnamed write}) — incremental like gitinfo.session_repos
+# file -> (mtime, offset, [roots], [explicit roots], {file: Bash write time}, read without error, {root: newest unnamed write},
+#          ([`session_tests` record], {tool id: (command time, unnamed write, moves the tree)})) — incremental like gitinfo.session_repos
 _WR_FILE = BoundedMemo(WR_FILE_MAX)
 _WR_OLD = BoundedMemo(4096)           # same for subagent files past WR_KEEP_S (`session_writes` only); ⚠in _WR_FILE they would push out live ones
 # transcript -> (glob time, ((sub path, mtime), ...) up to WR_KEEP_S old, the same for older ones up to WR_FW_KEEP_S)
@@ -42,6 +48,15 @@ _WR_BG = Refresher()                  # one "scan" run at a time; tests set `_WR
 
 _LINE_RE = re.compile(rb'"(?:tool_use|toolCall)"[\s\S]*?"name":\s*"(?:Bash|Edit|Write|MultiEdit|NotebookEdit|bash|edit|write)"'
                       rb'|"toolName":\s*"subagent"')
+_DIFF = b'"bashEditDiff"'   # ⚠text that mentions it does not match: its quotes are escaped inside a JSON string
+_TEST_RE = re.compile(r"(?i:test|spec|fixture|mock)|IT\.[^/\\.]+\Z")
+_VAL = r"""(?:"[^"]*"|'[^']*'|[^\s"']\S*)"""
+# ⚠Each option can match in one way only: an ambiguous one makes `git -C -C -C ...` exponential inside the poll build.
+_MOVE_RE = re.compile(r"\bgit\s+(?:(?:-[Cc]|--(?:git-dir|work-tree|namespace))\s+" + _VAL + r"\s+"
+                      r"|-(?![Cc]\s|-(?:git-dir|work-tree|namespace)\s)\S*\s+)*"
+                      r"(?:checkout|switch|stash|restore|reset|merge|rebase|pull|cherry-pick|revert|am|clean|bisect)(?![\w-])"
+                      r"|\bgh\s[^\n;|&]{0,80}?\bpr\s+(?:checkout|co|merge)(?![\w-])")   # ⚠{0,80}: unbounded took 1.2 s on 30 KB
+_SH_RE = re.compile(r"\b(?:ba|z)?sh\b")
 
 
 def _root_of(p):
@@ -87,9 +102,72 @@ def _ignored(root, paths):
 _GLOB_RE = re.compile(r"[*?\[{]")
 
 
-def _note(fw, un, got, blind, t):
+def maybe_test(p):
+    """Wide filter: True for every path sess_verdict may take as a test file, and for others."""
+    return bool(_TEST_RE.search(p))
+
+
+def _td_add(recs, t0, t1, p, sure):
+    """Add a `session_tests` record. ⚠Past WR_TD_MAX the two oldest become one unnamed marker: a dropped change stays «or more»."""
+    recs.append((t0, t1, p, sure))
+    if len(recs) > WR_TD_MAX:
+        recs[:2] = [(0.0, max(recs[0][1], recs[1][1]), "", False)]
+
+
+def _moves(cmd):
+    """True when a command runs a git or gh verb that swaps files of the work tree: its diff also lists what other commits changed."""
+    if not isinstance(cmd, str) or not _MOVE_RE.search(cmd):
+        return False
+    head, bodies = _split_heredocs(cmd)      # a test file written by a heredoc may only mention such a command
+    return bool(_MOVE_RE.search(head) or bodies and _SH_RE.search(head))
+
+
+def _wait(td, blk, t, blind):
+    """Keep a Bash call until its result line; one without a diff there leaves an unnamed record when it wrote unnamed files."""
+    recs, pend = td
+    inp, k = blk.get("input"), blk.get("id")
+    gone = [pend.pop(k, None)] if isinstance(k, str) else [(t, blind, False)]
+    if isinstance(k, str):
+        pend[k] = (t, blind, _moves(inp.get("command") if isinstance(inp, dict) else None))
+    while len(pend) > WR_PEND_MAX:
+        gone.append(pend.pop(next(iter(pend))))
+    for x in gone:
+        if x and x[1]:
+            _td_add(recs, x[0], x[0], "", False)
+
+
+def _diff(obj, m, td):
+    """Records of the test files a Bash result's `bashEditDiff` lists. ⚠Reads paths and flags only, never the changed text."""
+    res = obj.get("toolUseResult")
+    d = res.get("bashEditDiff") if isinstance(res, dict) else None
+    if d is None or obj.get("forkedFrom"):
+        return
+    recs, pend = td
+    c = m.get("content")
+    ids = [b.get("tool_use_id") for b in c if isinstance(b, dict) and b.get("type") == "tool_result"] if isinstance(c, list) else []
+    calls = [pend.pop(k, None) for k in ids if isinstance(k, str)]
+    t0, _blind, moves = calls[0] if len(calls) == 1 and calls[0] else (0.0, False, False)   # 0 = not known when it began
+    t1 = max(t0, _line_ts(obj, 0))
+    d = d if isinstance(d, dict) and ("files" in d or "changedFiles" in d) else {"unavailable": True}   # another client's shape
+    files, changed, more = (d.get(k) or z for k, z in (("files", []), ("changedFiles", []), ("moreFiles", 0)))
+    more = len(more) if isinstance(more, list) else more
+    whole = isinstance(files, list) and isinstance(changed, list) and type(more) is int and not d.get("unavailable")
+    names = [x.get("filePath") if isinstance(x, dict) else None for x in files] if isinstance(files, list) else []
+    names += changed if isinstance(changed, list) else []
+    paths = {os.path.normpath(p) for p in names if isinstance(p, str) and os.path.isabs(p) and len(p) <= WR_PATH_MAX and "\0" not in p}
+    sure = bool(t0 and not moves and not d.get("shared") and not d.get("unavailable"))
+    for p in sorted(paths):
+        if maybe_test(p):
+            _td_add(recs, t0, t1, p, sure)
+    # ⚠`changedFiles` is capped: shorter than the shown and the remaining files = some are not named
+    if not whole or len(changed) < len(files) + more or not all(isinstance(p, str) and os.path.normpath(p) in paths for p in names):
+        _td_add(recs, t0, t1, "", False)
+
+
+def _note(fw, un, got, blind, t, recs):
     """Record what one Bash call at time `t` changed: fw[path] = t (written, removed or moved away) and, for a write whose files
-    are not known (a glob, a folder copy, `blind`), un[git root] = t. ⚠Only a root and a time: "" = any repo."""
+    are not known (a glob, a folder copy, `blind`), un[git root] = t. ⚠Only a root and a time: "" = any repo. `recs` takes every
+    write of a test file, not only the newest."""
     got = got + [d for d in blind if isinstance(d, _Into)]
     blind = [(d, t) for d in blind if not isinstance(d, _Into)]
     for p in got:
@@ -109,6 +187,8 @@ def _note(fw, un, got, blind, t):
                 continue
             fw.pop(x, None)
             fw[x] = t
+            if maybe_test(x):            # ⚠a removed name without an extension may have been a folder: how many files is not known
+                _td_add(recs, t, t, x, not isinstance(p, _Gone) or bool(os.path.splitext(x)[1]))
             if len(fw) > WR_FW_MAX:
                 old = next(iter(fw))
                 blind.append((os.path.dirname(old), fw.pop(old)))
@@ -118,8 +198,9 @@ def _note(fw, un, got, blind, t):
             un[r] = max(at, un.get(r, 0))
 
 
-def _line_targets(raw, row_cwd, fw=None, un=None):
-    """Targets of one transcript line; the file writes of its Bash calls go into `fw`, those it cannot name into `un`."""
+def _line_targets(raw, row_cwd, fw=None, un=None, td=None):
+    """Targets of one transcript line; the file writes of its Bash calls go into `fw`, those it cannot name into `un`, changes
+    of test files into `td`."""
     try:
         obj = json.loads(raw)
     except (ValueError, RecursionError):
@@ -129,6 +210,8 @@ def _line_targets(raw, row_cwd, fw=None, un=None):
     lc = obj.get("cwd")
     cwd = lc if isinstance(lc, str) and os.path.isabs(lc) else row_cwd
     m = obj.get("message") if isinstance(obj.get("message"), dict) else {}
+    if td is not None and "toolUseResult" in obj:
+        _diff(obj, m, td)
     out = [gitinfo.pi_abs_path(p, cwd) for _a, _g, p in gitinfo.pi_child_edits(m)]
     c = m.get("content")
     for blk in c if isinstance(c, list) else ():
@@ -139,10 +222,13 @@ def _line_targets(raw, row_cwd, fw=None, un=None):
             got = tool_write_targets(blk.get("name"), blk.get("input"), cwd, blind)
             out += got
             # ⚠A line without `usage` repeats an old call; one with `forkedFrom` is the parent session's.
-            if (got or blind) and fw is not None and blk.get("name") == "Bash" and isinstance(m.get("usage"), dict) and not obj.get("forkedFrom"):
-                t = _line_ts(obj, 0)
+            if fw is not None and blk.get("name") == "Bash" and isinstance(m.get("usage"), dict) and not obj.get("forkedFrom"):
+                t, mine = _line_ts(obj, 0), {}
                 if t:
-                    _note(fw, un, got, blind, t)
+                    _note(fw, mine, got, blind, t, td[0])
+                    _wait(td, blk, t, t in mine.values())
+                    for r, at in mine.items():
+                        un[r] = max(at, un.get(r, 0))
         elif blk.get("type") == "toolCall":
             out += tool_write_targets(blk.get("name"), blk.get("arguments"), cwd)
     return [p for p in out if p]
@@ -174,22 +260,23 @@ def _scan(fp, mt, cwd, pace=False, old=False):
     if hit is not None and hit[0] == mt:
         return hit
     offset, roots, eroots, fw, un = (hit[1], list(hit[2]), list(hit[3]), dict(hit[4]), dict(hit[6])) if hit is not None else (0, [], [], {}, {})
+    td = (list(hit[7][0]), dict(hit[7][1])) if hit is not None else ([], {})
     n, pend, epend, ok = 0, {}, {}, True
     try:
         with open(fp, "rb") as f:
             if os.fstat(f.fileno()).st_size < offset:
-                offset, roots, eroots, fw, un = 0, [], [], {}, {}   # rewritten file: read it again from the start
+                offset, roots, eroots, fw, un, td = 0, [], [], {}, {}, ([], {})   # rewritten file: read it again from the start
             f.seek(offset)
             for raw in f:
                 if not raw.endswith(b"\n"):
                     break                # partial last line: re-read it next scan
                 offset += len(raw)
-                if not _LINE_RE.search(raw):
-                    continue             # cheap filter: no write tool on this line (Read, Grep, text, results)
+                if not _LINE_RE.search(raw) and _DIFF not in raw:
+                    continue             # cheap filter: no write tool on this line (Read, Grep, text, results without a diff)
                 n += 1
                 if pace and not n % WR_PACE_N:
                     _sleep(WR_PACE_S)    # background scan: hand the GIL back to the poll build
-                for p in _line_targets(raw, cwd, fw, un):
+                for p in _line_targets(raw, cwd, fw, un, td):
                     if old:
                         break
                     r = _root_of(p)
@@ -219,7 +306,7 @@ def _scan(fp, mt, cwd, pace=False, old=False):
             _link(eroots, r)
     del roots[32:]
     del eroots[32:]
-    return memo.put(fp, (mt, offset, roots, eroots, fw, ok, un))
+    return memo.put(fp, (mt, offset, roots, eroots, fw, ok, un, td))
 
 
 def _subs(fp, now):
@@ -342,11 +429,8 @@ def _written(fp, mt, cwd):
         return None
 
 
-def session_writes(fp, cwd, old=False):
-    """({abs path: newest time}, {git root: newest time}, floor): files that Bash commands of this session (main + subagents)
-    wrote or removed in the last WR_FW_KEEP_S, and roots ("" = any) where they changed files they do not name. None = not read
-    yet, or not readable: never «wrote nothing». floor > 0 = subagent files last written before
-    it were not read; `old` reads them, off-thread (★not by default: a restart would read 7 days of them for every session)."""
+def _entries(fp, cwd, old):
+    """(`_WR_FILE` entries of a session's main and subagent files, time, floor) for `session_writes`, or None."""
     cwd = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else ""
     try:
         now, mt = _now(), os.path.getmtime(fp)
@@ -365,14 +449,36 @@ def session_writes(fp, cwd, old=False):
         if any(kept(x) is None for x in left):   # ⚠re-read: an inline spawn (tests) has filled it
             return None
         left = []
-    out, un = {}, {}
-    for e in [_WR_FILE.get(p) for p, _m in ((fp, mt),) + subs] + [kept(x) for x in (() if left else older)]:
-        if e is None or not e[5]:
-            return None
+    es = [_WR_FILE.get(p) for p, _m in ((fp, mt),) + subs] + [kept(x) for x in (() if left else older)]
+    if any(e is None or not e[5] for e in es):
+        return None
+    return es, now, (_at - WR_KEEP_S if left else 0)
+
+
+def session_writes(fp, cwd, old=False):
+    """({abs path: newest time}, {git root: newest time}, floor): files that Bash commands of this session (main + subagents)
+    wrote or removed in the last WR_FW_KEEP_S, and roots ("" = any) where they changed files they do not name. None = not read
+    yet, or not readable: never «wrote nothing». floor > 0 = subagent files last written before
+    it were not read; `old` reads them, off-thread (★not by default: a restart would read 7 days of them for every session)."""
+    got, out, un = _entries(fp, cwd, old), {}, {}
+    if got is None:
+        return None
+    for e in got[0]:
         for by, new in ((out, e[4]), (un, e[6])):
             for p, t in new.items():
                 by[p] = max(t, by.get(p, 0))
-    return {p: t for p, t in out.items() if t >= now - WR_FW_KEEP_S}, un, (_at - WR_KEEP_S if left else 0)
+    return {p: t for p, t in out.items() if t >= got[1] - WR_FW_KEEP_S}, un, got[2]
+
+
+def session_tests(fp, cwd, old=False):
+    """[(command time or 0, result time, abs path or "", sure)] of the files with a test-like name that Bash commands of this
+    session changed in the last WR_FW_KEEP_S: named by the command, or listed in its result's `bashEditDiff`. "" = files that are
+    not named. ⚠Not sure = maybe not this session's change. None = not read, never «none»; `old` as in `session_writes`."""
+    got = _entries(fp, cwd, old)
+    if got is None:
+        return None
+    recs = [r for e in got[0] for r in e[7][0]] + [(t, t, "", False) for e in got[0] for t, blind, _m in e[7][1].values() if blind]
+    return [r for r in recs if r[1] >= got[1] - WR_FW_KEEP_S]
 
 
 def merge_written(repos, wr):

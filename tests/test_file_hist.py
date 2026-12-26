@@ -126,6 +126,21 @@ class TestList(Base):
         self.assertEqual(out["cut"], 2)
 
 
+class TestTimes(Base):
+    def test_sids_times(self):
+        t, a = os.path.join(REPO, "tests", "test_a.py"), os.path.join(REPO, "a.py")
+        self.write(SID + ".jsonl", [edit_line(NOW - ago, p, tid="t%d" % ago) for ago, p in ((100, t), (50, t), (40, a), (fh.FH_KEEP_S - 5, t))])
+        self.write(SID2 + ".jsonl", [edit_line(NOW - 70, t, tid="u1")])
+        fh.scan_pass(NOW)
+        keep = lambda p: "test" in os.path.basename(p)
+        got = fh.sids_times(keep, NOW)
+        self.assertEqual({p: sorted(v) for p, v in got.items()},
+                         {t: [(NOW - fh.FH_KEEP_S + 5, SID), (NOW - 100, SID), (NOW - 70, SID2), (NOW - 50, SID)]})
+        self.assertEqual(len(fh.sids_times(keep, NOW + 10)[t]), 3)            # past 7 days
+        self.assertEqual(fh.sids_times(keep, NOW + 2 * fh.FH_KEEP_S), {})
+        self.assertEqual(set(fh.sids_times(lambda p: True, NOW)), {t, a})
+
+
 class TestOverviewKeys(Base):
     def sub_edits(self, lines, aid="abc123", desc="Fix the parser"):
         sub = self.write("agent-%s.jsonl" % aid, lines, sub=SID)

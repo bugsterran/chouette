@@ -162,7 +162,7 @@ def demo_findings(w, proj):
                      "rep": n >= 3, "hq": None}, **kw)
     items = []
     if proj == w.by["web"]["cwd"]:
-        items = [item(1, "run", "recurred", 4, 410, 1.4, why="commit", nc=3, need=214, nf=2),
+        items = [item(1, "run", "recurred", 4, 410, 1.4, why="commit", nc=3, need=231, nf=2),
                  item(2, "judge", "unresolved", 1, 5, 5, pipe="change-flow", stage="리뷰", id="cites-lines"),
                  item(3, "gate", "resolved", 3, 300, 29, pipe="change-flow", stage="검증")]
     elif proj == w.by["bill"]["cwd"]:
@@ -223,6 +223,7 @@ _FH_DEMO = (
     ("web", "src/checkout/Form.tsx", ((2, "Checkout form validation"), (38, "Checkout form validation"), (96, ""), (281, "")),
      (("9c41e07", 120, "Checkout: inline field errors"), ("51ab3d2", 300, "Checkout: split address step"))),
     ("web", "src/checkout/steps.ts", ((6, "Checkout form validation"), (101, "")), (("9c41e07", 120, "Checkout: inline field errors"),)),
+    ("web", "tests/checkout/validation.test.ts", ((18, ""),), None),   # between the failed and the passed run of _demo_runs
     ("cart", "src/cart/total.ts", ((32, ""), (71, "Reproduce rounding drift")), ()),
     ("inv", "src/invoice/pdf.ts", ((66, "Invoice PDF layout"), (118, "Invoice PDF layout")), None),
     ("bill", "src/webhooks/retry.ts", ((190, "Webhook retry backoff"),), (("e07f6aa", 160, "Webhooks: retry with backoff"),)),
@@ -292,6 +293,7 @@ def _demo_sess_files(w, s):
 # Newest test run per session key: (state, passed or run, failed, minutes ago). ⚠Each must fit the other demo data (tests/test_demo_verdict.py):
 # web = the 214-test pass of demo_tools._demo_runs; inv = its background pytest (demo.INV_BGS), no result yet after 15 min.
 _VD_DEMO = {"web": ("pass", 214, 0, 12), "cart": ("fail", 87, 2, 46), "inv": ("unk", None, None, 16), "bill": ("none", None, None, None)}
+_VD_TESTS = {"web": (1, False, 231)}   # (test files changed after the failed run, maybe more, tests of that run): _FH_DEMO and _demo_runs
 
 
 def demo_verdict(w):
@@ -301,7 +303,9 @@ def demo_verdict(w):
     rows = {}
     for k, (st, n, nf, ago) in _VD_DEMO.items():
         at = None if ago is None else w.a - ago * 60
-        rows[w.by[k]["sid"]] = {"st": st, "n": n, "nf": nf, "at": at, "after": None if at is None else sum(t > at for t in ed(k))}
+        tf, tm, tn = _VD_TESTS.get(k, (None, False, None))
+        rows[w.by[k]["sid"]] = {"st": st, "n": n, "nf": nf, "at": at, "after": None if at is None else sum(t > at for t in ed(k)),
+                                "tfiles": tf, "tmore": tm, "tfrom": tn}
     # ⚠«none» although a gate row lies in the head's window (a-3.1h): an ended session of the cart worktree ran that one (demo_data.recent)
     runs = {s["sid"]: [[q["rid"], "none", sum(t > q["end"] + 60 for t in ed(s["k"]))]
                        for r in w.pl_runs(s["k"]) for q in [r] + r.get("past", []) if q["end"]] for s in w.sess}
