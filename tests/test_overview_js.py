@@ -207,7 +207,7 @@ class Overview(unittest.TestCase):
         self.assertNotIn("<img src=x>", esc_h)
 
     def test_codechg_r5_card_scrolls_all_subagents_listed(self):
-        # R5 (replaces the one-row .ovsa clip + «+N» chip): every card keeps the fixed height and scrolls inside; every subagent row is listed.
+        # R5 (replaces the one-row .ovsa clip + «+N» chip): the card scrolls inside; every subagent row is listed.
         subs = [{"aid": "a%d" % i, "tid": "t%d" % i, "busy": 1, "lab": "general-purpose: job %d" % i} for i in range(3)]
         h = html(js([sess(1, cwd="/w/app", sub=subs), sess(2, cwd="/w/two")]))
         self.assertEqual(h.count("<div class=ovsa>"), 2)
@@ -216,9 +216,11 @@ class Overview(unittest.TestCase):
         self.assertNotIn(">+2<", h)
         with open(os.path.join(ROOT, "web", "css", "63-overview.css"), encoding="utf-8") as f:
             css = f.read()
-        self.assertIn("grid-auto-rows:var(--ovch)", css)
+        self.assertIn("grid-auto-rows:minmax(var(--ovch),1fr)", css)   # one height for all cards; a fixed row cut the chip line of a full card
         card = re.search(r"(?m)^\.ovc\{([^}]*)\}", css).group(1)
-        self.assertIn("height:var(--ovch)", card)
+        self.assertIn("min-height:var(--ovch)", card)
+        self.assertNotRegex(card, r"(?<![-\w])(max-)?height:")
+        self.assertIn(".ovsa:not(:empty){height:24px}", css)            # only one subagent row counts toward the shared height
         self.assertIn("overflow-y:auto", card)
         self.assertIn("scrollbar-width:thin", card)
         self.assertNotIn("ovsam", css)

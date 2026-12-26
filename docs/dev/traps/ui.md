@@ -479,6 +479,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `ovFit` writes `--ovfit` on `#feed` (never morphed itself); CSS reads `.ovw{--ovch:var(--ovfit,152px)}`. Refit only on resize and card-count change (`test_codechg_r8_not_recomputed_on_tick`).
 - ⚠State a morphed subtree must keep goes on the container, in the HTML, or in a body-level node (the R7 stage popover `#ovtkp`); `scrollTop` survives only because the `.ovc` node is reused.
 
+## Overview card cut its chip line when every head line was present (`63-overview.css` `.ovsl` · `.ovc` · `.ovsa`)
+- Cause: a fixed 170px row, while run + now + verdict + chips + subagents need more (★demo acme-web 235-255px, invoice-pdf 191-211px).
+- ⇒ Rows are `minmax(var(--ovch),1fr)` and `.ovsa` counts as one 24px row: every card takes the height the fullest one needs; more subagent rows still scroll inside the card.
+- ⚠Not `auto` instead of `1fr`: rows then differ in height, which `screen_check.mjs` refuses. Do not raise `OV_FIT_MIN` for a new line either; it would hold the height when no card is full.
+
 ## A control inside the Overview head button (`49-overview.js` ovSessCard · `98-a11y`)
 - Cause: «Changes» and the focusable stage track cannot sit in the `.ovsh` button (no nested controls), but the head must still open the work log on a click anywhere.
 - ⇒ `.ovhd` wraps the button and the lines and carries the same `data-ovcwd`; it has `tabindex=-1`, because `cursor:pointer` alone makes 98-a11y mark it `role=button` around the real button. `ovClick` finds `[data-ovdiff]` first and 49b stops it before the work popup.
