@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._fs import assert_mode
 from tests._load import ROOT, chouette, load
 from tests.test_routes_post import EVIL, OWN, post
 
@@ -437,7 +438,7 @@ class Ignore(Base):
     def test_mark_file(self):   # R4
         self.work(*["v"] * 5)
         self.set("ignore")
-        self.assertEqual(os.stat(self.recs_file()).st_mode & 0o777, 0o600)
+        assert_mode(self, self.recs_file(), 0o600)
         with open(self.recs_file(), encoding="utf-8") as f:
             raw = f.read()
         self.assertEqual(json.loads(raw), {"v": 1, "ig": {"at": NOW, "steps": ["live"]}})

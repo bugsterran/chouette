@@ -130,7 +130,7 @@ def _group(repo):
     """Cap group of a repo path (= hooks/evf_store.py): a Claude worktree counts with its main repo, temp folders share one."""
     repo = repo.split(EV_WT, 1)[0]
     roots = [os.path.realpath(os.environ[k]) for k in ("TMPDIR", "TEMP", "TMP") if os.environ.get(k)]
-    return EV_TMP if EV_TMP_RE.match(repo + "/") or any(repo.startswith(t.rstrip(os.sep) + os.sep) for t in roots) else repo
+    return EV_TMP if EV_TMP_RE.match(repo.replace(os.sep, "/") + "/") or any(repo.startswith(t.rstrip(os.sep) + os.sep) for t in roots) else repo
 
 
 def _parse(raw, cut):

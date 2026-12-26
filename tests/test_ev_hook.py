@@ -128,7 +128,7 @@ class EvHook(unittest.TestCase):
     def test_cd_target_sets_repo(self):
         other = os.path.join(self.d, "other")
         os.makedirs(os.path.join(other, ".git"))
-        self.assertEqual(ev.classify("cd %s && cargo test" % other, self.repo)[2], os.path.realpath(other))
+        self.assertEqual(ev.classify("cd '%s' && cargo test" % other, self.repo)[2], os.path.realpath(other))
         self.assertEqual(ev.classify("npm test", os.path.join(self.repo, "sub"))[2], os.path.realpath(self.repo))
 
     def test_post_success_row(self):
@@ -351,7 +351,7 @@ class EvHook(unittest.TestCase):
         saved, out = os.path.join(tdir, "s1", "tool-results", "b1.txt"), os.path.join(self.d, "out.txt")
         text = "x" * 40000 + "\n" + jest(0, 9)
         for p in (saved, out):
-            with open(p, "w", encoding="utf-8") as f:
+            with open(p, "w", encoding="utf-8", newline="") as f:   # sizes are compared: no CRLF
                 f.write(text)
         link = os.path.join(tdir, "s1", "tool-results", "l.txt")
 
@@ -379,7 +379,7 @@ class EvHook(unittest.TestCase):
         self.assertEqual(res(None, stdout=(jest(3, 9) + "x" * 30000)[:30000], persistedOutputSize=None), "fail")
         # A tail that starts inside a line drops that piece: `12 failed` must not read as `2 failed`.
         big = "x" * 100 + "1" + "2 failed, 3 passed in 4.00s\n" + "y" * (ev.OUT_TAIL - 28)
-        with open(saved, "w", encoding="utf-8") as f:
+        with open(saved, "w", encoding="utf-8", newline="") as f:
             f.write(big)
         self.assertEqual(res(saved, cmd="pytest | cat"), "unknown")
 

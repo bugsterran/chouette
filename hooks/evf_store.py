@@ -36,7 +36,7 @@ def group(repo):
     """Cap group of a repo path: a Claude worktree counts with its main repo, temp folders share one."""
     repo = repo.split(_WT, 1)[0]
     roots = [os.path.realpath(os.environ[k]) for k in ("TMPDIR", "TEMP", "TMP") if os.environ.get(k)]
-    return TMP if _TMP_RE.match(repo + "/") or any(repo.startswith(t.rstrip(os.sep) + os.sep) for t in roots) else repo
+    return TMP if _TMP_RE.match(repo.replace(os.sep, "/") + "/") or any(repo.startswith(t.rstrip(os.sep) + os.sep) for t in roots) else repo
 
 
 def _groups(lines):

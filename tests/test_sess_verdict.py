@@ -1,12 +1,14 @@
 """Newest test result per session and the gate word of a finished pipeline run (chouette/sess_verdict.py). Synthetic rows, a fixed
 clock and temp folders only."""
 import json
+import ntpath
 import os
 import re
 import shutil
 import subprocess
 import tempfile
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -824,7 +826,7 @@ class Bash(unittest.TestCase):
 
     def test_one_file_in_a_removed_worktree_counts_once(self):   # R1
         self.files = {os.path.join(self.repo, "src", "a.py"): NOW - 500}
-        self.bash((400, "echo 1 > %s/.claude/worktrees/w1/src/a.py" % self.repo))
+        self.bash((400, "echo 1 > '%s/.claude/worktrees/w1/src/a.py'" % self.repo))
         self.assertEqual(self.reply()["after"], 1)
 
     def test_nothing_on_disk_and_no_path_in_the_reply(self):   # R5
@@ -845,7 +847,16 @@ class Bash(unittest.TestCase):
 
     def test_markers_are_plain_paths_for_other_readers(self):   # R5
         got = WS.write_targets("mkdir d; mv a.py b.py; rm c.py; touch e.py; cp x.py y.py", "/r")
-        self.assertEqual(got, ["/r/d", "/r/b.py", "/r/a.py", "/r/c.py", "/r/e.py", "/r/y.py"])
+        self.assertEqual(got, [os.path.normpath(p) for p in ("/r/d", "/r/b.py", "/r/a.py", "/r/c.py", "/r/e.py", "/r/y.py")])
+
+    def test_windows_paths(self):   # R1
+        """The folder of a glob in an absolute Windows path, and a Git Bash `/tmp` path: neither is «any repo»."""
+        with mock.patch.object(WS, "os", types.SimpleNamespace(path=ntpath, sep="\\")):
+            self.assertEqual(WS._folder("C:\\r\\src\\*.py", ""), "C:\\r\\src")
+            self.assertEqual(WS._folder("src/*.py", "C:\\r"), "C:\\r\\src")
+            self.assertEqual(WS._folder("$X/a.py", "C:\\r"), "")
+            self.assertEqual(WS._abs("/tmp/x.py", "C:\\r"), "\\tmp\\x.py")
+            self.assertEqual(WS.write_targets("sed -i s/a/b/ src/a.py", "C:\\r"), ["C:\\r\\src\\a.py"])
 
 
 if __name__ == "__main__":

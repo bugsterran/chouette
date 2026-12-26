@@ -2,11 +2,13 @@
 import contextlib
 import importlib.util
 import json
+import ntpath
 import os
 import shutil
 import stat
 import tempfile
 import threading
+import types
 import unittest
 from unittest import mock
 
@@ -147,7 +149,7 @@ class Cut(_Base):
 
     def test_repo_bound(self):
         n = st.EV_REPOS_MAX
-        tmp = [os.path.join(os.sep, "private", "tmp", "clone%d" % i) for i in range(n)] + [os.path.join(self.d, "x")]
+        tmp = [os.path.join(os.sep, "private", "tmp", "clone%d" % i) for i in range(n)] + [os.path.join(os.path.realpath(self.d), "x")]   # rows hold real paths (Windows TEMP can be a short name)
         wt = os.path.join(repo("r0"), ".claude", "worktrees", "w1")
         self.write("".join([row(repo("r%d" % i), i) for i in range(n)] + [row(t, 100) for t in tmp] + [row(wt, 101)]))
         st.append(self.p, row(repo("r1"), 102))
@@ -160,6 +162,10 @@ class Cut(_Base):
             st.append(self.p, row(tmp[i % n], 200 + i))
         self.assertEqual(self.of(tmp[-1]), [])                  # the shared group has one cap
         self.assertEqual(len(self.of(repo("r5"))), 1)
+
+    def test_group_of_windows_paths(self):
+        with mock.patch.object(st, "os", types.SimpleNamespace(path=ntpath, sep="\\", environ={})):
+            self.assertEqual([st.group(r) for r in ("\\tmp\\x", "\\private\\tmp\\x", "C:\\r\\tmp\\x")], [st.TMP, st.TMP, "C:\\r\\tmp\\x"])
 
     def test_group_equals_reader(self):
         from tests._load import chouette

@@ -601,3 +601,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠A Bash change adds no recorded root, so `/api/git/diff` may refuse its repo: the layer lists it only where `git_view._diff_repo_ok` agrees. Do not add such roots to `recorded_roots`.
 - ⚠Do not widen `sec_testpaths.is_test` for names like `FooTest.java`: the security scan drops those files too. The wider rule is `sess_verdict.is_test`, and `write_repos.maybe_test` must accept everything it accepts.
 - ⚠The diff lines are read by the scan inside the `/api/state` build: one substring test per line, no git and no file system there.
+
+## Windows: verdict line went vague after a glob write or a Git Bash `/tmp` write (`write_shell._folder` · `harness_evidence._group`)
+- Cause: `_folder` cut only at `/`, so a `\` path gave "" = any repo; `/tmp/x` becomes `\tmp\x`, which the temp pattern did not match, so it read as a removed worktree.
+- ⇒ `_folder` cuts at `/` or `os.sep`; `_group` compares with `/` (same line in `hooks/evf_store.py`).
+- ⚠Tests that put a Windows path in a shell command must quote it: bash eats an unquoted `\`. A new file whose bytes are hashed is written with `newline=""` (`pipeline_new`).

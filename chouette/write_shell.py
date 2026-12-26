@@ -191,7 +191,7 @@ def _abs(p, cwd):
         return os.path.normpath(home + p[1:]) if home else ""
     if p.startswith("~"):
         return ""
-    if os.path.isabs(p):
+    if os.path.isabs(p) or p.startswith("/"):   # ⚠py3.13+ on Windows: isabs("/tmp/x") is False
         return os.path.normpath(p)
     return os.path.normpath(os.path.join(cwd, p)) if cwd else ""
 
@@ -201,7 +201,8 @@ def _folder(p, cwd):
     if re.match(r"\$\{?TMPDIR\b", p):
         return tempfile.gettempdir()
     lit = re.split(r"[$`*?\[{%s]" % _LIT, p, maxsplit=1)[0]
-    return _abs(lit[:lit.rfind("/") + 1] or ("" if lit != p and p[:1] in "$`" + _LIT else "."), cwd)
+    cut = max(lit.rfind("/"), lit.rfind(os.sep)) + 1   # ⚠an absolute path from `_abs` has "\\" on Windows
+    return _abs(lit[:cut] or ("" if lit != p and p[:1] in "$`" + _LIT else "."), cwd)
 
 
 def _positionals(args, with_arg=()):

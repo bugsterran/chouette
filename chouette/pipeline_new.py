@@ -167,7 +167,7 @@ def put_new(proj, name, P, gone, req, need=False):
             if os.path.realpath(d) != os.path.join(os.path.realpath(proj), ".claude", "pipelines"):
                 return 400, {"ok": False, "err": "path leaves the project"}
             fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:   # ⚠CRLF on Windows would not match the confirmed sha
                 f.write(text)
         except FileExistsError:
             return 409, {"ok": False, "err": "{rel} already exists", "vars": {"rel": rel}}
