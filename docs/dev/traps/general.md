@@ -15,7 +15,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   ⚠A bare 40% line flaps (★one repo's test share: 25% to 46% in 4 days), so «Ignore» ends at 50% (new step) or under 30%.
   ⚠Step order carries no signal (★last check before last live 16 times, after 14): the draft order is fixed.
   Tests: `tests/test_work_recs.py`.
-- **Step kinds in `commit-links.json` (`chouette/commit_link.py` `wk`): read only lines with `usage`, and keep the gap short.**
+- **Step kinds in `commit-links.json` (`chouette/commit_steps.py`; stored as `wk` by `commit_link`): read only lines with `usage`, and keep the gap short.**
   `api-request-blob` lines repeat old tool calls without `usage` (★67,683 of 168,656 `tool_use` blocks in 30 days).
   ★The same code skipped for 600 s lost tests rerun after a commit (one repo 35% instead of 50% of its tasks) ⇒ 60 s (`CL_WK_GAP`), equal to no gap in 10 of 10 repos.
   ⚠To read old files again raise `CL_WV`; never reset `off`: the links of deleted worktrees would be lost.

@@ -15,7 +15,7 @@ from tests._load import ROOT, chouette
 
 SRC = os.path.join(ROOT, "chouette")
 # Not validators: findall with re.M, or used through .sub only.
-ALLOW = {("commit_link", "_OUT_RE"), ("transcript", "_LABEL_WRAP"), ("usage_index", "_MODEL_WRAP"),
+ALLOW = {("commit_rec", "_OUT_RE"), ("transcript", "_LABEL_WRAP"), ("usage_index", "_MODEL_WRAP"),
          # leakscan: a match flags a possible secret; staying lenient flags more, which is the safe side.
          ("leakscan", "_OPAQUE")}
 NL_SID = "abcdef12\n"

@@ -1,26 +1,27 @@
 """Commit -> Claude session link: which session/agent made each commit and its cost (branch tab); step kinds per session (`work_log`)."""
 import glob
-import importlib.util
 import json
 import os
 import re
 import threading
 import time
 import zlib
-from chouette.config import ASSET_DIR, DATA_DIR
+from chouette.config import DATA_DIR
 from chouette.warn import warn_once
 from chouette.bus import _atomic_write
 from chouette.transcript import CLAUDE_PROJECTS, _line_ts
 from chouette.agents import sub_paths, sub_sess_dir
 from chouette.claude_roots import projects_dirs
 from chouette.ident import _proj_name
-from chouette.gitinfo import _git_root, _git_run, _wt_main
+from chouette.gitinfo import _git_run
 from chouette.usage_index import _model_key, _req_cost
 from chouette.git import _branch_ok
+from chouette.commit_rec import _cl_match, _cl_records, _cl_target, _main_checkout_of, _tool_text
+from chouette.commit_steps import CL_WK_GAP, _cl_shell, _wk_add, _wk_steps  # noqa: F401 (CL_WK_GAP re-exported)
 
 
 # Each branch-tab commit row shows the session/agent that made it and what it cost.
-# ⚠Metadata only (sha · sid · agent type · project · tokens · $) — commands and outputs are parsed here, never returned.
+# ⚠Metadata only (sha · sid · agent type · project · tokens · $) — commands and outputs are parsed in commit_rec and commit_steps, never returned.
 # ⚠Cost is an ATTRIBUTION ESTIMATE: all tokens of that transcript file between its previous commit in the same repo
 #   (or file start) and this commit's tool_result. A session that also did unrelated work charges it to the next commit.
 #   Priced with usage_index._req_cost (tier + 1h cache TTL) and deduped by message.id+requestId like the usage index (per-request, not hour buckets).
@@ -32,9 +33,7 @@ CL_DAYS = 30            # transcripts older than this are not scanned; links old
 CL_TTL = 20             # incremental refresh at most this often
 CL_KEYS = 16            # per-file dedup window (usage index measured 99.73% of duplicates on the very next line)
 CL_PEND = 50            # pending commit tool_uses kept per file while waiting for their tool_result
-CL_CMD = 4000           # ⚠command prefix searched for `git commit`: beyond it sit heredoc documents that only quote one
 CL_CM_MAX = 500         # records kept per file
-CL_MATCH_S = 900        # subject fallback: tool_result may come up to this long after the commit time
 CL_LOG_N = 200          # git log depth for the subject fallback
 CL_CHUNK = 32 << 20     # ⚠ bytes scanned per lock hold; a 1 GB rescan continues in the background, not in the request
 CL_SAVE_S = 300         # offset-only progress is flushed at most this often (new records/files flush at once)
@@ -43,158 +42,11 @@ CL_SAVE_S = 300         # offset-only progress is flushed at most this often (ne
 CL_PV, CL_WV = 1, 1     # another number = every indexed file is read again for its prices / step kinds
 CL_PV_MODELS = ("claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2")
 # Step kinds: `wk` = [[ts, code]] per file; `wv`/`wo` = the same repair as `pv`/`po`. ⚠No rescan from 0: links of deleted worktrees would go.
-# ⚠Owner-approved reading of Bash command text: only to tell the kind; the text is dropped in the same call, never stored or logged.
-CL_WK_MAX = 4000        # codes kept per file, the newest
-CL_WK_GAP = 60          # the same code again within this many seconds is not stored; ⚠600 lost reruns after a commit (★35%, not 50%, of a repo's tasks tested)
-_cl_sh = {}             # "fns": (find, segments, unwrap) of hooks/evf_shell.py, None after a failed load
 _cl = {"files": {}, "at": 0.0, "loaded": False, "busy": False, "more": False, "saved": 0.0}
 _cl_lock = threading.Lock()
 _cl_git = {}            # repo -> (at, [(sha, ct, subject)])
 
-_GIT_COMMIT_RE = re.compile(r"""\bgit((?:\s+(?:-C\s+(?:"[^"]*"|'[^']*'|[^\s;&|]+)|-c\s+\S+|--[\w-]+(?:=\S+)?))*)\s+commit\b""")
-_C_RE = re.compile(r"""-C\s+("[^"]*"|'[^']*'|[^\s;&|]+)""")
-_CD_RE = re.compile(r"""(?:^|[;&|(\n])\s*cd\s+("[^"]*"|'[^']*'|[^\s;&|)]+)""")
-_OUT_RE = re.compile(r"^\[([^\]\n]+?) ([0-9a-f]{7,40})\] ?(.*)$", re.M)
-_HEREDOC_RE = re.compile(r"""<<-?\s*(['"]?)(\w+)\1[^\n]*\n(.*?)(?:\n\s*\2\s*(?:\n|$)|$)""", re.S)
-_MSG_RE = re.compile(r"""(?:^|\s)(?:-[a-zA-Z]*m|--message)(?:\s+|=)("(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|]+)""")
 _SHA_RE = re.compile(r"^[0-9a-f]{4,40}$")
-_WK_CODE = re.compile(r"[tblv]|[as]:[A-Za-z0-9_:.-]{1,60}")
-_WK_HINT = re.compile(r"\b(?:curl|wget)\b|--headless|--screenshot|screencapture|check\.sh")
-_WK_LOCAL = re.compile(r"(?:https?://)?(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?:[:/?]|$)")
-_WK_SUB = re.compile(r"\$\(\s*((?:curl|wget)\b[^()]*)\)")   # `$(curl ...)`: evf_shell never reads inside it
-_WK_BROWSER = re.compile(r"chrom|firefox|msedge|microsoft edge|\0\{", re.I)   # "\0{NAME}" = an unread $NAME
-_NOTHING = ("nothing to commit", "no changes added to commit", "nothing added to commit")
-
-
-def _unq(s):
-    if len(s) >= 2 and s[0] == s[-1] == "'":
-        return s[1:-1]
-    if len(s) >= 2 and s[0] == s[-1] == '"':
-        return re.sub(r'\\(["\\$`])', r"\1", s[1:-1])
-    return s
-
-
-def _abs(p, cwd):
-    p = os.path.expanduser(_unq(p))
-    return os.path.normpath(p if os.path.isabs(p) else os.path.join(cwd or "/", p))
-
-
-def _subject(rest):
-    """First line of the commit message in the command after `commit` ('' if none)."""
-    hd = _HEREDOC_RE.search(rest)
-    if hd and re.search(r"(?:-F\s*-|--file[=\s]-|\$\(cat)", rest[:hd.start() + 2]):
-        body = hd.group(3)
-    else:
-        m = _MSG_RE.search(rest)
-        if not m:
-            return ""
-        body = _unq(m.group(1))
-    for ln in body.split("\n"):
-        if ln.strip():
-            return ln.strip()[:200]
-    return ""
-
-
-def _main_checkout_of(d):
-    """Main checkout path for a dir (worktrees fold into their main repo), realpath'd."""
-    if not d:
-        return ""
-    root = _git_root(d) or ""
-    k = (_wt_main(root) or root) if root else d
-    i = k.find("/.claude/worktrees/")
-    if i > 0:
-        k = k[:i]                    # deleted worktree: fall back to the path shape
-    try:
-        return os.path.realpath(k)
-    except (OSError, ValueError):
-        return k                     # NUL byte / unresolvable path: the raw key still groups
-
-
-def _tool_text(c):
-    if isinstance(c, list):
-        c = "\n".join(str(b.get("text") or "") for b in c if isinstance(b, dict))
-    return c if isinstance(c, str) else ""
-
-
-def _cl_target(cmd, cwd):
-    """[dir, subject] of the `git commit` in a Bash call, None without one: all that waits for the result, never the command."""
-    cmd = (cmd or "")[:CL_CMD]
-    m = _GIT_COMMIT_RE.search(cmd)
-    if not m:
-        return None
-    c = _C_RE.search(m.group(1) or "") or ([None] + list(_CD_RE.finditer(cmd[:m.start()])))[-1]   # -C, else the last cd
-    return [_abs(c.group(1), cwd) if c else (cwd or ""), _subject(cmd[m.end():])]
-
-
-def _cl_records(d, sj, out, err, ts):
-    """Commit records from one Bash result: [{sha, subj, ts, dir, rk}] (sha '' = match by subject later)."""
-    rk = _main_checkout_of(d)
-    hits = _OUT_RE.findall(out or "")
-    if hits:
-        return [{"sha": s[:7], "subj": x.strip()[:200], "ts": ts, "dir": d, "rk": rk} for _b, s, x in hits]
-    low = (out or "").lower()
-    if err or any(x in low for x in _NOTHING):
-        return []
-    return [{"sha": "", "subj": sj, "ts": ts, "dir": d, "rk": rk}] if sj else []
-
-
-def _cl_shell():
-    """(find, segments, unwrap) of hooks/evf_shell.py, loaded once by path, or None: then no step kind is known."""
-    if "fns" not in _cl_sh:
-        try:
-            spec = importlib.util.spec_from_file_location("chouette_evf_shell", os.path.join(ASSET_DIR, "hooks", "evf_shell.py"))
-            m = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(m)
-            _cl_sh["fns"] = (m.find, m.segments, m.unwrap)
-        except Exception as e:
-            _cl_sh["fns"] = None
-            warn_once("cl-shell", "Could not read the record ({err})", vars={"err": "evf_shell.py: " + type(e).__name__})
-    return _cl_sh["fns"]
-
-
-def _wk_bash(cmd, cwd):
-    """Step codes of one command line: t (test, check, check.sh) · b (build) · l (lint) · v (live check)."""
-    find, segments, unwrap = _cl_shell()
-    out = {r["kind"][0].replace("c", "t")} if (r := find(cmd, cwd or "/")) else set()
-    cmd = cmd if _WK_HINT.search(cmd) else ""
-    cmds = [unwrap(ev[1])[0] for ev in segments(cmd) if ev[0] == "cmd"]
-    cmds += [[w.strip("\"'") for w in x.split()] for x in _WK_SUB.findall(_HEREDOC_RE.sub("\n", cmd))]
-    for w in filter(None, cmds):
-        a, b = [x.rsplit("/", 1)[-1] for x in (w + [""])[:2]]
-        urls = [_WK_LOCAL.match(x) for x in w if _WK_LOCAL.match(x) or x.startswith(("http://", "https://"))]
-        if "check.sh" in (a, b if a in ("bash", "sh", "zsh") else ""):
-            out.add("t")
-        elif a == "screencapture" or a in ("curl", "wget") and urls and all(urls) or (   # with a remote URL, localhost is a proxy
-                _WK_BROWSER.search(w[0]) and any(x.startswith(("--headless", "--screenshot")) for x in w)):
-            out.add("v")
-    return out
-
-
-def _wk_steps(e, m):
-    """[[ts, code]] of one line. ⚠Only for lines with `usage`: `api-request-blob` lines repeat old tool calls."""
-    ts, out = int(_line_ts(e, 0)), []
-    for b in m["content"] if ts and isinstance(m.get("content"), list) else ():
-        if not isinstance(b, dict) or b.get("type") != "tool_use":
-            continue
-        nm, i = str(b.get("name")), b.get("input") if isinstance(b.get("input"), dict) else {}
-        codes = ["v"] if nm.startswith("mcp__") and re.search("playwright|chrome", nm) else []
-        if nm in ("Agent", "Task", "Skill"):
-            codes = ["s:%s" % (i.get("skill") or i.get("command") or "") if nm == "Skill" else
-                     "a:%s" % (i.get("subagent_type") or "general-purpose")]
-        elif nm == "Bash":
-            try:
-                codes = _wk_bash(str(i.get("command") or ""), e.get("cwd"))
-            except Exception:
-                codes = []                               # a line the reader breaks on is no step
-        out += [[ts, c] for c in sorted(codes) if _WK_CODE.fullmatch(c)]
-    return out
-
-
-def _wk_add(wk, steps):
-    for ts, code in steps:
-        if not any(c == code and abs(t - ts) < CL_WK_GAP for t, c in wk[-64:]):   # far fewer than 64 kinds in one gap
-            wk.append([ts, code])
-    del wk[:-CL_WK_MAX]
 
 
 def _cl_new(fp):
@@ -544,42 +396,6 @@ def _cl_log(repo):
     except Exception:
         pass                    # git missing/timeout: no commit links this TTL (decoration only)
     _cl_git[repo] = (time.time(), out)
-    return out
-
-
-def _cl_match(recs, commits, want, rk):
-    """{sha: rec}. Exact sha7 from `[branch sha]` output first; else same repo + same subject + tool_result within
-    CL_MATCH_S after the commit time (closest wins, each record used once)."""
-    by = {}
-    for r in recs:
-        if r.get("sha"):
-            o = by.get(r["sha"])
-            if o is None or r["ts"] > o["ts"]:
-                by[r["sha"]] = r
-    info = {c[0]: c for c in commits}
-    free = [r for r in recs if not r.get("sha") and r.get("rk") == rk]
-    used, out = set(), {}
-    for s in want:
-        r = by.get(s[:7])
-        if r is not None:
-            out[s] = r
-            continue
-        c = info.get(s[:7])
-        if not c:
-            continue
-        best, bd = None, None
-        for i, x in enumerate(free):
-            if i in used or not x.get("subj") or not (c[2] == x["subj"] or c[2].startswith(x["subj"])):
-                continue
-            dt = (x.get("ts") or 0) - c[1]
-            # dt = record ts - commit time; ⚠ rank records at/after the commit first, then by |dt| —
-            # plain min(dt) let a negative dt (an earlier same-subject commit's record) win.
-            k = (dt < 0, abs(dt))
-            if -60 <= dt <= CL_MATCH_S and (bd is None or k < bd):
-                best, bd = i, k
-        if best is not None:
-            used.add(best)
-            out[s] = free[best]
     return out
 
 

@@ -9,6 +9,8 @@ from tests import test_commit_link as T
 from tests._load import chouette
 
 cl = chouette("commit_link")
+cr = chouette("commit_rec")
+cs = chouette("commit_steps")
 DAY = "2026-12-20T"
 NOW = cl._line_ts({"timestamp": DAY + "12:00:00Z"}, 0)
 WR = chouette("work_recs")
@@ -28,7 +30,7 @@ class Steps(T.Base):
     def setUp(self):
         super().setUp()
         for m in (mock.patch.object(cl, "time", types.SimpleNamespace(time=lambda: NOW)),
-                  mock.patch.dict(cl._cl_sh, clear=True), mock.patch.object(cl, "_main_checkout_of", lambda d: d or "")):
+                  mock.patch.dict(cs._cl_sh, clear=True), mock.patch.object(cr, "_main_checkout_of", lambda d: d or "")):
             m.start()
             self.addCleanup(m.stop)
 
@@ -42,7 +44,7 @@ class Steps(T.Base):
     def reload(self):
         """A restart: only the saved index is left."""
         cl._cl.update({"files": {}, "at": 0.0, "loaded": False, "busy": False, "bg": False, "more": False, "dirty": False})
-        cl._cl_sh.clear()
+        cs._cl_sh.clear()
 
     def old_index(self):
         """Index as the version before `wk` saved it."""
@@ -90,14 +92,14 @@ class Steps(T.Base):
                 ("Skill", {"skill": ["a"]}, []), ("Bash", {"command": 3}, []), ("Bash", None, []), ("Bash", {}, [])):
             self.assertEqual(self.codes(name, inp), want, (name, inp))
         self.assertEqual(self.codes("Bash", {"command": "npm test"}, timestamp=None), [])
-        with mock.patch.dict(cl._cl_sh, {"fns": (mock.Mock(side_effect=RecursionError), None, None)}):
+        with mock.patch.dict(cs._cl_sh, {"fns": (mock.Mock(side_effect=RecursionError), None, None)}):
             self.assertEqual(self.bash("npm test"), [])   # one odd line never stops the scan
 
     def test_same_code_close_together_and_cap(self):
         wk = []
         cl._wk_add(wk, [[1000, "t"], [1000 + cl.CL_WK_GAP - 1, "t"], [1001, "b"], [1000 + cl.CL_WK_GAP, "t"]])
         self.assertEqual(wk, [[1000, "t"], [1001, "b"], [1000 + cl.CL_WK_GAP, "t"]])
-        with mock.patch.object(cl, "CL_WK_MAX", 2):
+        with mock.patch.object(cs, "CL_WK_MAX", 2):
             cl._wk_add(wk, [[9000, "v"]])
         self.assertEqual(wk, [[1000 + cl.CL_WK_GAP, "t"], [9000, "v"]])   # the oldest go
 
@@ -165,7 +167,7 @@ class Steps(T.Base):
 
     def test_reader_missing_is_not_ready(self):
         self.write("p/s1.jsonl", [_sh("01:00:00", "npm test")])
-        with mock.patch.object(cl, "ASSET_DIR", self.tmp), mock.patch.object(cl, "warn_once") as w:
+        with mock.patch.object(cs, "ASSET_DIR", self.tmp), mock.patch.object(cs, "warn_once") as w, mock.patch.object(cl, "warn_once", w):
             started = self.no_thread()
             self.assertEqual(cl.work_log(), (False, []))
             cl._cl_bg()

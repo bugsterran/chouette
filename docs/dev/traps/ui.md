@@ -532,7 +532,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `write_targets` keeps the variables of one command line and replaces `$X`/`${X}` when X has one plain value; a subshell restores them (`tests/test_write_repos.py` TRUE/FALSE tables).
 - ⚠Unknown stays unresolved: command substitution, whitespace or glob, `||`, a conditional second value, `for`/`read`/`unset`, over `WR_VAR_MAX`. Never guess a value: a false chip is worse than a missing one.
 
-## A shell variable named a repo the command never wrote (write_shell `_Vars` · `_flatten`)
+## A shell variable named a repo the command never wrote (write_shell_vars `_Vars` · write_shell_words `_flatten`)
 - Cause: only the first command after `then`/`do` counted as conditional, `X+=`/`read`/`source`/`eval` kept the old value, and quotes were gone before `$X` was replaced (★2026-12-23: `if x; then echo; R=C; fi; touch $R/f` showed C, bash wrote B).
 - ⇒ Each block is a frame: what it assigns is known inside and unknown after it; a `$` in single quotes or `\$` becomes `_LIT` and only the nested shell expands it (★4,230 random scripts compared with real bash: 1 false repo, in a script where `((` is ambiguous; 111,544 recorded commands: 54 lose a target, `tests/test_write_repos.py` KEPT/UNSURE).
 - ⚠`a && X=1` is certain only to the end of that list unless every command before it is in `_SURE`; dropping `_SURE` loses the `cd /repo && X=…` form (★655 recorded commands instead of 54).
