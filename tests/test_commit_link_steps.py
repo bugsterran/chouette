@@ -129,7 +129,7 @@ class Steps(T.Base):
         self.assertEqual(cl.work_log()[0], False)
         with mock.patch.object(cl, "_cl_lines", side_effect=read) as m:
             cl._cl_bg()
-        self.assertEqual([c[0][0] for c in m.call_args_list], [f for f in (a, b) if f != seen[0]])
+        self.assertEqual(sorted(c[0][0] for c in m.call_args_list), [f for f in (a, b) if f != seen[0]])   # glob gives no order
         ready, log = cl.work_log()
         self.assertTrue(ready)
         self.assertEqual([c for _t, c in next(s for s in log if s["sid"] == "s1")["steps"]], ["t", "b", "v"])
