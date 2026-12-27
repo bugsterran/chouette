@@ -82,6 +82,39 @@ class RunRows(unittest.TestCase):
         self.assertNotIn("no tests ran", old)
         self.assertIn('class="hnpf hnng">FAIL', _res([dict(r, rc=1)]))
 
+    def test_build_line_row(self):   # R1, R2: Gradle's build line gives a result without counts
+        for res, mark in (("pass", "PASS"), ("fail", "FAIL")):
+            r = _run(res, n=None, failed=None, skip=None)
+            h, ko = _res([r]), _res([r], "ko")
+            self.assertIn(">%s</b>" % mark, h)
+            self.assertIn(">read from build result</em>", h)
+            self.assertIn(">test count not known</span>", h)
+            self.assertIn("빌드 결과에서 읽음", ko)
+            self.assertIn("테스트 개수 모름", ko)
+            for txt in (h, ko):
+                self.assertNotRegex(txt.split("hnpf", 1)[1], "[0-9]")
+                self.assertNotIn("summary", txt)
+        for r in (_run(), _run("fail", n=None, failed=3)):
+            h = _res([r])
+            self.assertIn(">read from summary</em>", h)
+            self.assertNotIn("not known", h)
+
+    def test_exit_0_with_failed_tests_is_not_a_pass(self):   # R3
+        st = {"name": "test", "rc": 0, "n": 12, "failed": 1, "secs": 2}
+        r = {"kind": "check", "ts": 1790000000, "mode": "hook-test", "head": "abc1234", "dirty": False, "rc": 0, "steps": [st]}
+        h = _res([r])
+        self.assertIn(">exit code 0, but tests failed<", h)
+        self.assertIn("failed 1/12", h)
+        for bad in ("PASS", "FAIL", "hnng", "hnpf"):
+            self.assertNotIn(bad, h)
+        self.assertIn(">종료 코드 0, 실패한 테스트 있음<", _res([r], "ko"))
+        h = _res([dict(r, steps=[dict(st, n=0, failed=0, res="fail")])])   # the count is not known
+        self.assertIn(">exit code 0, but tests failed<", h)
+        self.assertNotIn("PASS", h)
+        for ok in (dict(st, failed=0), dict(st, name="perf"), dict(st, failed=0, res="pass")):
+            self.assertIn("PASS", _res([dict(r, steps=[ok])]))
+        self.assertIn('class="hnpf hnng">FAIL', _res([dict(r, rc=1)]))
+
     def test_report_empty_text_points_to_runs(self):
         js = "LANG = 'en'; console.log(JSON.stringify([hnReport({evidence: %s}), hnReport({evidence: []}), hnReport({})]))" % json.dumps([_run()])
         with_runs, none, missing = thj._js(js)

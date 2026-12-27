@@ -299,13 +299,13 @@ def _demo_ci(a):
 
 
 def _demo_runs(a):
-    """Invented ev_hook `run` rows (exit code lost, e.g. a piped test run): one of each result.
+    """Invented ev_hook `run` rows (exit code lost, e.g. a piped test run): one of each result, and a Gradle pass without counts.
     ⚠Kept out of _demo_evidence: only the «Gate runs» list shows them."""
     def row(t, h, res, src, *c):
         return {"kind": "run", "ts": a - t * H, "mode": "hook-test", "head": h, "dirty": None, "res": res, "src": src,
                 "steps": [dict(zip(("name", "n", "failed", "skip", "secs"), ("test",) + c + (None,)))]}
     return [row(0.2, "3f9c2ab", "pass", "sum", 214, 0, 3), row(0.35, "3f9c2ab", "fail", "sum", 231, 2, 3),
-            row(0.9, "b71e04d", "unknown", "none", None, None, None)]
+            row(0.9, "b71e04d", "unknown", "none", None, None, None), row(3.4, "b71e04d", "pass", "sum", None, None, None)]
 
 
 def _demo_pl_evidence(a):

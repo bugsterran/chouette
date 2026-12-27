@@ -108,6 +108,8 @@ class Guard(unittest.TestCase):
         for extra in ({}, {"rc": 0}):
             self.ev(dict({"kind": "run", "ts": 950, "mode": "full", "res": "pass", "src": "sum", "steps": [{"name": "test", "n": 9, "failed": 0}]}, **extra))
             self.assertIn("no full evidence", self.check(self.bash()))
+        self.ev({"kind": "run", "ts": 950, "mode": "full", "res": "pass", "src": "sum", "steps": [{"name": "test", "n": None, "failed": None, "skip": None}]})
+        self.assertIn("no full evidence", self.check(self.bash()))   # a pass read from Gradle's build line
         self.ev({"ts": 950, "mode": "full", "rc": 0}, {"kind": "run", "ts": 955, "mode": "full", "res": "fail", "src": "sum"})
         self.assertIsNone(self.check(self.bash()))
 

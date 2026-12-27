@@ -42,7 +42,7 @@ function ovVdPassSt(x){
 }
 function ovVdTestTxt(o){
   const n = ovVdNum(o.n), f = ovVdNum(o.nf), vars = { n, f };
-  if(o.st === 'pass') return n === 1 ? T('1 test passed') : n ? TV({msg: '{n} tests passed', vars}) : T('Tests passed');
+  if(o.st === 'pass') return n === 1 ? T('1 test passed') : n ? TV({msg: '{n} tests passed', vars}) : T('Tests passed, count not known');
   if(o.st === 'fail') return !f ? T('Tests failed') : n ? TV({msg: '{f} of {n} tests failed', vars}) : f === 1 ? T('1 test failed') : TV({msg: '{f} tests failed', vars});
   return T({ unk: 'Test result unknown', none: 'No test record', gate: 'Gate passed', gfail: 'Gate failed' }[o.st]);
 }

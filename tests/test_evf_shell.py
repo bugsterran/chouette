@@ -212,6 +212,37 @@ class ExitCode(Base):
             self.assertEqual((r["runs"], r["limited"]), (runs, limited), cmd)
 
 
+    def test_gradle_count(self):   # R3: every Gradle command of the line owes a build line
+        for cmd, want in (
+                ("./gradlew test | tail", (1, True)), ("./gradlew test > o.log; tail o.log", (1, True)), ("gradle connectedAndroidTest | tail", (1, True)),
+                ("./gradlew assemble; ./gradlew test | tail -1", (2, False)), ("./gradlew :a:test; ./gradlew :b:test | tail", (2, True)),
+                ("./gradlew test -m; ./gradlew test | tail", (2, False)), ("./gradlew assemble > /dev/null & ./gradlew test | tail", (2, False)),
+                ("./gradlew --stop; ./gradlew --version; ./gradlew test | tail; gradle -v; gradle --status; gradle -h", (1, True)),
+                ("for i in 1 2; do ./gradlew test | tail; done", (None, True)), ("f() { ./gradlew assemble; }; f; ./gradlew test | tail", (None, False)),
+                ("sudo ./gradlew assemble; ./gradlew test | tail", (None, False)), ("env -C sub ./gradlew assemble; ./gradlew test | tail", (None, False)),
+                ("bash -c './gradlew assemble'; ./gradlew test | tail", (None, False)), ("X=1 bash -c './gradlew assemble'; ./gradlew test | tail", (None, False)),
+                ("time bash -c './gradlew assemble'; ./gradlew test | tail", (None, False)), ("chmod +x gradlew; bash ./gradlew test | tail", (1, True)),
+                ("npm test; ./gradlew test | tail", None), ("npm test | tail", None), ("npm run build; ./gradlew test | tail", (1, True)),
+                ("./gradlew build | tail", None)):
+            self.assertEqual(self.find(cmd)["gradle"], want, cmd)
+        for t in ("assembleAndroidTest", "assembleDebugAndroidTest", "installDebugAndroidTest", "bundleTest", "packageTest", "lintTest", "generateTest",
+                  "testJar", "testFixturesJar", "testFixturesClasses", "testClasses"):
+            self.assertIsNone(self.find("./gradlew %s" % t), t)
+        for t in ("connectedAndroidTest", "testDebugUnitTest", "installationTest", "iosTests", "test"):
+            self.assertEqual(self.find("./gradlew :a:%s" % t)["kind"], "test", t)
+
+
+    def test_gradle_sure(self):   # R3: the build line may speak only for a task known to run tests
+        for cmd, want in (
+                ("./gradlew test", True), ("./gradlew :app:testDebugUnitTest -x lint", True), ("gradle connectedDebugAndroidTest", True), ("gradle jvmTest", True),
+                ("./gradlew test checkstyleTest", True), ("./gradlew :a:integrationTest; ./gradlew :b:test", True), ("./gradlew checkstyleTest", False),
+                ("./gradlew javaPreCompileDebugUnitTest", False), ("./gradlew apiTest", False), ("./gradlew test; ./gradlew pmdTest", False),
+                ("./gradlew checkstyleTest test -x test", False), ("npm test", False), ("./gradlew test; npm test", False)):
+            r = self.find(cmd)
+            self.assertEqual((r["kind"], r["sure"]), ("test", want), cmd)
+        self.assertIsNone(self.find("./gradlew run --args test | tail"))
+
+
 class Shape(Base):
     def test_expansion_is_bounded(self):
         """A2 (R3): `A=$A$A` repeated doubled the text each time. ⚠A long value alone is fine."""

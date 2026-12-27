@@ -256,13 +256,20 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
   `mode` (`hook-<kind>` or `gate-<kind>`), repo, short commit, dirty, `rc`, one step (kind, `rc`, seconds, counts if read).
   `n` `0` = count not known; `zero` `true` = the summary says no test ran, shown as «no tests ran», never as a pass.
 - Row when it is not (`npm test | tail -5`, `npm test; echo`): kind `run` = no `rc`, `res` `pass`·`fail`·`unknown`,
-  `src` `sum` (read from the summary)·`none`, one step with `n`, `failed`, `skip`, `secs` (`null` = not known). ⚠It is
+  `src` `sum` (read from the summary or Gradle's build line)·`none`, one step with `n`, `failed`, `skip`, `secs` (`null` = not known). ⚠It is
   never gate evidence: `requireGates` and every result count ignore it.
 - Summaries read: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo. A pass needs at least one passed
   test, none failed, no failure marker (also a printed `exit 1`) and output that was not cut; one failed test is a fail;
   the rest is `unknown`. Several runs in one call need one summary each, a loop never reads as a pass, and neither does a
   run under `timeout` unless the exit code is its own.
-  Gradle prints no counts on success, so a cut Gradle run stays `unknown`.
+  Gradle prints no counts on success, so a cut Gradle test run is read from its `BUILD SUCCESSFUL|FAILED in <time>` line, with
+  counts `null`. A pass needs one such line per Gradle command in the call; it says that the build with the test task ended
+  without failure, not how many tests ran. If every test task shown is `NO-SOURCE` or `SKIPPED`, it is no pass.
+  The line is read only when each test command names a task known to run tests: `test`, `test…UnitTest`, `connected…AndroidTest`,
+  `jvmTest`, or `unit`·`integration`·`functional`·`acceptance`·`e2e`·`smoke`·`contract` + `Test(s)`. Any other name (`checkstyleTest`,
+  `allTests`, `apiTest`) stays `unknown` unless Gradle prints a failed count.
+- An own `rc` `0` with failed tests (a runner told to ignore failures) keeps `rc` and its counts. If Gradle's output shows the failure
+  but no count, the step carries `res` `fail`. The step is shown as «exit code 0, but tests failed» and its result as unknown; a gate goes by `rc`.
 - One row per call (test, then check, build, lint). The line is read as shell: an echo, a commit message, a heredoc,
   `$(…)`, `bash -c`, `ssh` or `docker` is never a run. The last two rows of the table
   (pipeline `gate`, `gh run`) need the plain command (a test command that equals a `gate` always keeps its `rc`): they skip `|`, `;`, `&&` after the command and a trailing `&`.

@@ -358,8 +358,12 @@ function hnRunRow(r){
   if(n != null && f != null) p.push(TV({msg: '{n} passed', vars: {n: Math.max(0, n - f)}}));   // n = passed + failed
   if(f != null) p.push(TV({msg: '{n} failed', vars: {n: f}}));
   if(k != null) p.push(TV({msg: '{n} skipped', vars: {n: k}}));
+  const bare = n == null && f == null;   // Gradle's build line: a result without any count
+  if(bare) p.unshift(T('test count not known'));
   return '<div class="hnrun' + (ok ? '' : ' hnng') + '"><span class=hnrh>' + hnRunHead(r) + ' ' + hnPF(ok) + ' <em class=hnsc title="'
-    + esc(T('The exit code of this run was lost (piped or combined command), so the result was read from the test summary. It never counts as a gate pass.')) + '">' + esc(T('read from summary')) + '</em></span>'
+    + esc(bare ? T('The exit code of this run was lost (piped or combined command), so the result was read from the build line Gradle prints. It never counts as a gate pass.')
+      : T('The exit code of this run was lost (piped or combined command), so the result was read from the test summary. It never counts as a gate pass.')) + '">'
+    + esc(bare ? T('read from build result') : T('read from summary')) + '</em></span>'
     + '<span class=hnsteps>' + (p.length ? '<span class="hnstp' + (f > 0 ? ' hnng' : '') + '">' + esc(p.join(' · ')) + '</span>' : '') + '</span></div>';
 }
 function hnRes(list, bare){
@@ -369,8 +373,9 @@ function hnRes(list, bare){
     r = r || {};
     if(r.kind === 'run') return hnRunRow(r);
     const zero = r.rc === 0 && Array.isArray(r.steps) && r.steps.some(s => s && s.zero === true);   // exit code 0 of a run without tests is not a PASS
+    const odd = r.rc === 0 && Array.isArray(r.steps) && r.steps.some(s => s && /^tests?$/.test(s.name) && (s.res === 'fail' || s.n > 0 && s.failed > 0));   // nor is one told to ignore failed tests
     return '<div class="hnrun' + (r.rc === 0 ? '' : ' hnng') + '"><span class=hnrh>' + hnRunHead(r)
-      + hnDirty(r.dirty) + ' ' + (zero ? '<i class=hntm>' + esc(T('no tests ran')) + '</i>' : hnPF(r.rc === 0)) + '</span>'
+      + hnDirty(r.dirty) + ' ' + (zero ? '<i class=hntm>' + esc(T('no tests ran')) + '</i>' : odd ? '<i class=hntm>' + esc(T('exit code 0, but tests failed')) + '</i>' : hnPF(r.rc === 0)) + '</span>'
       + '<span class=hnsteps>' + (Array.isArray(r.steps) ? r.steps.map(hnStep).join('') : '') + (Array.isArray(r.screen) ? r.screen.map(hnShot).join('') : '') + '</span></div>';
   });
   return '<div class=hnres>' + head + hnFold(rows, 5, 'ev') + '</div>';

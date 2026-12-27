@@ -3,6 +3,9 @@
 unwrap(words)   (command without assignments and `env`/`time`/`timeout`..., timeout used)
 tool(words)     (kind or None, folder argument or None) of an unwrapped command
 kind_of(words)  "test" | "check" | "build" | "lint" for one simple command, else None
+is_gradle(words)   True for an unwrapped Gradle command that prints a build result line
+sure_gradle(words) True for one that names a task known to run tests (_GRADLE_SURE)
+may_gradle(words)  True for a command that may start Gradle itself (`xargs ./gradlew x`)
 Pure. Stdlib only, Python 3.9.
 """
 import re
@@ -12,8 +15,16 @@ _NOT_RUN = re.compile(r"--watch(?!(?:All)?=false$).*|--help|-h|--version|--list.
                       r"|--fixtures|--markers|--setup-plan|--no-run|--clearCache")
 _SCRIPT = re.compile(r"(test|build|check|lint)(?:[:_.-](.+))?")   # npm script names: test, test:unit, build-lib
 _SCRIPT_NOT = re.compile(r"(?:^|[:_.-])(?:watch|ui|dev|serve|server|setup|clean|install|deps|open|list|help|up|down)(?:$|[:_.-])")
-_GRADLE_TEST = re.compile(r"(?!clean|compile|testClasses$)(?:test(?:[A-Z]\w*)?|\w+Tests?)")
+# ⚠`assembleAndroidTest`, `testJar` only build: read as a test, their green build is a false pass.
+_GRADLE_TEST = re.compile(r"(?!clean|compile|(?:assemble|bundle|package|process|generate|merge|lint|install|uninstall)(?![a-z])|\w*(?:Classes|Jar)$)"
+                          r"(?:test(?:[A-Z]\w*)?|\w+Tests?)")
+# ⚠An allow-list: `checkstyleTest`, `javaPreCompileDebugUnitTest` match the pattern above and run no test. Only these names may
+#   turn a green build line into a pass; a name missing here costs an unknown, never a false pass.
+_GRADLE_SURE = re.compile(r"test(?:[A-Z]\w*UnitTest)?|connected(?:[A-Z]\w*)?AndroidTest|jvmTest"
+                          r"|(?:unit|integration|functional|acceptance|e2e|smoke|contract)Tests?")
 _GRADLE_IDLE = ("-t", "--continuous", "-m", "-v", "-?", "--status", "--stop", "help", "tasks")
+_GRADLE_MUTE = ("--stop", "--status", "--version", "-v", "--help", "-h", "-?")   # no build line
+_STARTS = ("sudo", "doas", "env", "xargs", "parallel", "watch", "ssh", "docker", "bash", "sh", "zsh", "make")
 _MVN_SKIP = re.compile(r"-D(?:skipTests|skipITs|maven\.test\.skip)(?:=true)?")
 # Options that take a value in the next word, per command.
 _WRAP = {
@@ -26,7 +37,7 @@ _NPM_VAL = _NPM_DIR + ("-w", "--workspace", "--filter", "-F", "-p", "--package",
 _NODE_VAL = ("--import", "-r", "--require", "--loader", "--experimental-loader", "--env-file", "--conditions", "-C")
 _GRADLE_VAL = ("-p", "--project-dir", "-I", "--init-script", "-b", "--build-file", "-c", "--settings-file", "-g",
                "--gradle-user-home", "--max-workers", "--console", "--tests", "--dependency", "--configuration",
-               "--warning-mode", "--include-build", "--priority", "-P", "-D", "-x", "--exclude-task")
+               "--warning-mode", "--include-build", "--priority", "--args", "-P", "-D", "-x", "--exclude-task")
 _MVN_VAL = ("-f", "--file", "-pl", "--projects", "-s", "--settings", "-gs", "-P", "--activate-profiles", "-T", "--threads",
             "-rf", "--resume-from", "-l", "--log-file", "-D", "--define", "-t", "-b")
 
@@ -127,15 +138,37 @@ def _python(args):
         or args[1:2] == ["test"] and _base(args[0]) == "manage.py" else None
 
 
+def _tasks(pos, opts):
+    """(task names of a Gradle command without their project and without the excluded ones, excluded names)"""
+    left = [v.rsplit(":", 1)[-1] for k, v in opts if k in ("-x", "--exclude-task")]
+    return [t for t in (p.rsplit(":", 1)[-1] for p in pos) if t not in left], left
+
+
 def _gradle(args):
     pos, opts = _args(args, _GRADLE_VAL)
     if any(a in _GRADLE_IDLE for a in pos + [k for k, _ in opts]):
         return None, None
-    left = [v.rsplit(":", 1)[-1] for k, v in opts if k in ("-x", "--exclude-task")]
-    tasks = [t for t in (p.rsplit(":", 1)[-1] for p in pos) if t not in left]
+    tasks, left = _tasks(pos, opts)
     kind = "test" if any(_GRADLE_TEST.fullmatch(t) for t in tasks) else \
         "check" if "check" in tasks and "test" not in left else "build" if "build" in tasks else None
     return kind, next((v for k, v in opts if k in ("-p", "--project-dir")), None)
+
+
+def _name(words):
+    return re.sub(r"\.(?:cmd|exe|bat)$", "", _base("".join(words[:1])))
+
+
+def is_gradle(words):
+    """True when an unwrapped command is a Gradle call that prints `BUILD SUCCESSFUL|FAILED`, whatever its tasks."""
+    return _name(words) in ("gradle", "gradlew") and not any(k in _GRADLE_MUTE for k, _ in _args(words[1:], _GRADLE_VAL)[1])
+
+
+def sure_gradle(words):
+    return is_gradle(words) and any(_GRADLE_SURE.fullmatch(t) for t in _tasks(*_args(words[1:], _GRADLE_VAL))[0])
+
+
+def may_gradle(words):
+    return _name(words) in _STARTS and any("gradle" in w for w in words[1:])
 
 
 def _mvn(args):
@@ -151,7 +184,7 @@ def tool(words):
     """(kind or None, folder argument or None) of an unwrapped command."""
     if not words or any(_NOT_RUN.fullmatch(a) for a in words[1:]):
         return None, None
-    name, args = re.sub(r"\.(?:cmd|exe|bat)$", "", _base(words[0])), words[1:]
+    name, args = _name(words), words[1:]
     if name in ("gradle", "gradlew"):
         return _gradle(args)
     if name in ("mvn", "mvnw", "mvnd"):

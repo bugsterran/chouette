@@ -70,6 +70,15 @@ class EvLine(unittest.TestCase):
         r["steps"][0].pop("zero")
         self.assertIn(">게이트 PASS<", _ev([r], {"w0": 90, "w1": 110}, []))
 
+    def test_failed_tests_under_exit_0_are_named(self):
+        for name in ("test", "tests"):
+            for st in ({"n": 5, "failed": 1}, {"n": 0, "failed": 0, "res": "fail"}):
+                h = _ev([{"ts": 100, "rc": 0, "steps": [dict({"name": name, "rc": 0, "secs": 1}, **st)]}], {"w0": 90, "w1": 110}, [])
+                self.assertIn(">게이트 PASS · 종료 코드 0, 실패한 테스트 있음", h)
+                self.assertNotIn("plevng", h)
+        for st in ({"name": "tests", "n": 5, "failed": 0}, {"name": "perf", "n": 5, "failed": 1}):
+            self.assertNotIn("종료 코드 0", _ev([{"ts": 100, "rc": 0, "steps": [dict(st, rc=0)]}], {"w0": 90, "w1": 110}, []))
+
     def test_fail_screen_first_bad_plus_more(self):
         r = {"ts": 100, "rc": 1, "head": "abc1234", "steps": [{"name": "tests", "rc": 0, "n": 5}, {"name": "screen", "rc": 1, "n": 6, "failed": 2}],
              "screen": [{"w": 900, "lang": "ko", "ok": True}, {"w": 1100, "lang": "ko", "ok": False}, {"w": 1440, "lang": "en", "ok": False}]}

@@ -2,8 +2,8 @@
 """Claude Code Bash hook: records test/build/check/lint runs as harness evidence (one `evidence.jsonl` row each).
 
 Kinds: "check" = the call's exit code is the run's own (`rc`, plus counts when its summary is readable) · "run" = it is not
-(`npm test | tail -5`): ⚠no `rc` key, `res` pass|fail|unknown and counts from the summary · "ci" = `gh run watch|view <id>
---exit-status` (rc · repo · head only).
+(`npm test | tail -5`): ⚠no `rc` key, `res` pass|fail|unknown and counts from the summary (Gradle: its build line, null counts) ·
+"ci" = `gh run watch|view <id> --exit-status` (rc · repo · head only).
 Events: PreToolUse (start time) · PostToolUse (rc 0) · PostToolUseFailure (rc from «Exit code N»), matcher "Bash".
 evf_shell finds the run in the command line, evf_sum reads the counts, evf_store writes; they load only when HINT hits
 or a row is written. A pipeline `gate` string of the repo counts too; everything else exits at once.
@@ -384,18 +384,27 @@ def _step(ev, name, secs, run, rc=None):
     res, passed, failed, skipped_, zero = "unknown", None, None, None, False
     if run and name == "test":
         text, cut = output_of(ev)
-        res, passed, failed, skipped_ = _mod("evf_sum").read(text, cut, run["runs"])
+        gradle = run.get("gradle")
+        if gradle and rc == 0:
+            gradle = gradle[0], True   # a failure line of any Gradle command here puts this green exit code in doubt
+        elif not run.get("sure"):
+            gradle = None   # ⚠not for zero() below: an unknown there is a PASS
+        res, passed, failed, skipped_ = _mod("evf_sum").read(text, cut, run["runs"], gradle)
         if rc == 0 and res == "unknown":
             resp = ev.get("tool_response")   # ⚠a saved output is read from its end only: a run that passed can stand above it
-            zero = _mod("evf_sum").zero(text, cut or bool(isinstance(resp, dict) and resp.get("persistedOutputPath")), run["runs"])
+            zero = _mod("evf_sum").zero(text, cut or bool(isinstance(resp, dict) and resp.get("persistedOutputPath")), run["runs"], run.get("gradle"))
     n = None if passed is None or failed is None else passed + failed
     if rc is None:
         return res, {"name": name, "n": n, "failed": failed, "skip": skipped_, "secs": secs or None}
-    if rc == 0 and failed:
-        n = failed = skipped_ = None   # another command's summary, or a runner told to ignore failures: the exit code decides
+    # ⚠Exit code 0 with failed tests (a runner told to ignore them, or another command's summary) keeps its counts: without them
+    #   it reads «passed, count not known». The readers call it unknown.
+    if rc == 0 and failed and not n:
+        n = failed = skipped_ = None
     step = {"name": name, "rc": rc, "n": n or 0, "failed": failed or 0, "secs": secs}
     if skipped_ is not None:
         step["skip"] = skipped_
+    if rc == 0 and res == "fail" and not n and run.get("gradle"):
+        step["res"] = "fail"   # ignoreFailures with the count on a dropped stderr: the readers call it unknown
     if zero:
         step["zero"] = True   # ⚠n 0 alone means «passed, count not known»; written only when true
     return res, step

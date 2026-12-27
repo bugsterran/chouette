@@ -17,6 +17,9 @@ find(cmd, cwd)    None, or one dict for the call (test > check > build > lint):
   alone     True: nothing else in the call takes time, so the call's duration is the run's
   limited   True: a run of this kind is under `timeout`, so it may have been cut off
   runs      how many runs of this kind took place for sure (0 = none), each owes a summary; None: a loop, not countable
+  gradle    None unless every run of a `test` call is Gradle's, else (n, pure): n = all Gradle commands of the line, each owes
+            a build line (None: not countable) · pure = all of them are test runs
+  sure      True: every run of this kind is a Gradle command naming a task known to run tests, so its build line may say pass or fail
 
 ⚠A wrong own_ok/own_fail is a false PASS/FAIL. Anything not understood must stay False.
 ⚠The text inside `$(...)`, backticks, heredocs, `bash -c`, `ssh` and quotes is never read as a command.
@@ -28,7 +31,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.append(_HERE)
-from evf_cmd import ASSIGN, kind_of, tool, unwrap  # noqa: E402,F401  (kind_of is part of this module's interface)
+from evf_cmd import ASSIGN, is_gradle, kind_of, may_gradle, sure_gradle, tool, unwrap  # noqa: E402,F401  (kind_of is part of this module's interface)
 
 HINT = re.compile(r"(?s)\A(?=.*?(?:gradle|mvn|npm|npx|yarn|bun|node|go\b|cargo|test|jest|mocha))"
                   r"(?=.*?(?:[Tt]est|build|check|lint|verify|jest|mocha))")
@@ -343,10 +346,10 @@ def _builtin(words, state):
 
 
 def _runs(ev, cwd):
-    """(every run in the line, commands that take time)"""
+    """(every run in the line, commands that take time, Gradle commands as (countable, test run))"""
     state = {"cwd": cwd, "pipefail": False, "errexit": False, "left": False, "room": [MAX_EXPAND],
              "$HOME": os.path.expanduser("~")}
-    runs, conns, others, stack, sep = [], [], 0, [], False
+    runs, conns, others, stack, sep, gradle = [], [], 0, [], False, []
     f = _Frame("top", None, state, runs)
     for i, e in enumerate(ev):
         to_pipe = ev[i + 1:i + 2] == [("op", "|")]
@@ -401,6 +404,9 @@ def _runs(ev, cwd):
             f = _Frame(e[1], f, state, runs, f.neg)
             continue
         if f.dead or f.skip:
+            rest = unwrap(e[1])[0]
+            if is_gradle(rest):   # a function body: it may run later, any number of times
+                gradle.append((False, tool(rest)[0] == "test"))
             continue
         words, opened = [_expand(w, state) for w in e[1]], _redirects_ok(e[2], state)
         inner = dict(state) if f.piped or to_pipe else state   # a pipe's commands run in subshells
@@ -419,10 +425,14 @@ def _runs(ev, cwd):
         others += 1
         rest, limited = unwrap(words)
         kind, folder = tool(rest)
+        if is_gradle(rest):
+            gradle.append((not f.loop, kind == "test"))
+        elif may_gradle(words) or may_gradle(rest):
+            gradle.append((False, False))
         if kind:
             runs.append({
                 "kind": kind, "dir": _join(state["cwd"], folder), "bg": False, "at": len(conns), "limited": limited,
-                "loop": f.loop, "ctl": f.ctl or f.neg or bool(state["left"]),
+                "gradle": is_gradle(rest), "sure": sure_gradle(rest), "loop": f.loop, "ctl": f.ctl or f.neg or bool(state["left"]),
                 "maybe": f.maybe or f.ors or state["left"] is True or opened is False, "ands": f.ands or f.up_ands,
                 # ⚠`timeout` replaces the code (124), and a failed redirect exits 1 before the run starts
                 "fail": opened and not limited and state["errexit"] is False
@@ -433,13 +443,13 @@ def _runs(ev, cwd):
         clean = not (r["ctl"] or r["maybe"] or r["bg"])
         r["ok"] = clean and r["at"] > bad
         r["fail"] = clean and r["fail"] and not r["ands"] and r["at"] == len(conns)
-    return runs, others
+    return runs, others, gradle
 
 
 def find(cmd, cwd):
     if not isinstance(cmd, str) or not HINT.search(cmd):
         return None
-    runs, others = _runs(segments(cmd), os.path.normpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) else None)
+    runs, others, gradle = _runs(segments(cmd), os.path.normpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) else None)
     seen = [r for r in runs if r["dir"] and not r["bg"]]
     if not seen:
         return None
@@ -453,4 +463,7 @@ def find(cmd, cwd):
             "started": True if True in began else None if began else False,
             "alone": others == 1 and not top["loop"],
             "limited": any(r["limited"] for r in same),
-            "runs": None if any(r["loop"] for r in same) else sum(1 for r in same if not (r["maybe"] or r["bg"]))}
+            "runs": None if any(r["loop"] for r in same) else sum(1 for r in same if not (r["maybe"] or r["bg"])),
+            "sure": all(r["sure"] for r in same),
+            "gradle": (len(gradle) if all(c for c, _ in gradle) else None, all(t for _, t in gradle))
+            if top["kind"] == "test" and all(r["gradle"] for r in same) else None}

@@ -238,13 +238,20 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 - 호출의 종료 코드가 그 실행의 것일 때(`npm test`, `cd x && npm test`, `a && npm test 2>&1`): 종류 `check` = `mode`(`hook-<종류>`
   또는 `gate-<종류>`), 저장소, 짧은 커밋, dirty, `rc`, 단계 하나(종류, `rc`, 초, 읽었으면 개수). `n` `0` 은 개수 모름,
   `zero` `true` 는 요약에 돌린 테스트가 없다고 나온 것이다. 통과가 아니라 «실행된 테스트 없음» 으로 보인다.
-- 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약에서
-  읽음)·`none`, 단계 하나에 `n`·`failed`·`skip`·`secs`(`null` = 모름). ⚠게이트 증거가 아니다. `requireGates` 와 모든 결과 집계가
+- 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약이나 Gradle 빌드
+  결과 줄에서 읽음)·`none`, 단계 하나에 `n`·`failed`·`skip`·`secs`(`null` = 모름). ⚠게이트 증거가 아니다. `requireGates` 와 모든 결과 집계가
   무시한다.
 - 읽는 요약: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo. 통과는 통과한 테스트가 1개 이상이고 실패가 0이며
   실패 표시(출력에 찍힌 `exit 1` 포함)가 없고 출력이 잘리지 않았을 때만이다. 한 호출에 실행이 여럿이면 요약도 그 수만큼 있어야 하고,
   반복문은 통과로 읽지 않으며, `timeout` 으로 돌린 실행도 종료 코드가 자기 것일 때만 통과다. 실패가 1개라도 있으면 실패, 나머지는 `unknown` 이다. Gradle 은 성공하면 개수를
-  찍지 않으므로 잘라 돌린 Gradle 실행은 `unknown` 으로 남는다.
+  찍지 않으므로 잘라 돌린 Gradle 테스트 실행은 `BUILD SUCCESSFUL|FAILED in <시간>` 줄에서 결과를 읽고 개수는 `null` 로 둔다. 통과로 읽으려면 호출 안의
+  Gradle 명령 수만큼 그 줄이 있어야 한다. 테스트 태스크가 든 빌드가 실패 없이 끝났다는 뜻이고, 테스트가 몇 개 돌았는지는 알 수 없다. 보이는 테스트
+  태스크가 모두 `NO-SOURCE` 나 `SKIPPED` 면 통과가 아니다.
+  이 줄은 테스트 명령마다 테스트를 돌린다고 알려진 태스크 이름이 있을 때만 읽는다: `test`, `test…UnitTest`, `connected…AndroidTest`, `jvmTest`,
+  `unit`·`integration`·`functional`·`acceptance`·`e2e`·`smoke`·`contract` + `Test(s)`. 다른 이름(`checkstyleTest`, `allTests`, `apiTest`)은 Gradle 이 실패
+  개수를 찍지 않는 한 `unknown` 이다.
+- 자기 `rc` 가 `0` 인데 실패한 테스트가 있으면(실패를 무시하게 설정한 실행) `rc` 와 개수를 그대로 남긴다. Gradle 출력에 실패는 보이는데 개수가 없으면 단계에
+  `res` `fail` 을 남긴다. 화면에는 «종료 코드 0, 실패한 테스트 있음» 으로 나오고 결과는 모름으로 본다. 게이트는 `rc` 로 판정한다.
 - 호출마다 한 줄(test, check, build, lint 순). 명령줄을 셸처럼 읽는다. echo·커밋 메시지·heredoc·`$(…)`·`bash -c`·`ssh`·`docker` 안의
   글자는 실행으로 보지 않는다. 표의 마지막 두 줄(파이프라인 `gate`, `gh run`)은 `|`, `;`, 명령 뒤의 `&&`, 끝의 `&` 가 있으면
   건너뛴다. `gate` 와 똑같은 테스트 명령은 항상 `rc` 를 남긴다.

@@ -76,6 +76,8 @@ def _step(s):
         out["skip"] = _cnt(s["skip"])
     if s.get("zero") is True and out["rc"] == 0 and not out["n"] and not out["failed"]:
         out["zero"] = True   # no test ran (hooks/ev_hook.py); n 0 without it = passed, count not known
+    if s.get("res") == "fail" and out["rc"] == 0:
+        out["res"] = "fail"   # tests failed under exit code 0, count not known (hooks/ev_hook.py); no other word is kept
     return out
 
 

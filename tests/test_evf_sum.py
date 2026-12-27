@@ -8,9 +8,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _spec = importlib.util.spec_from_file_location("evf_sum_t", os.path.join(ROOT, "hooks", "evf_sum.py"))
 evf_sum = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(evf_sum)
+_spec = importlib.util.spec_from_file_location("evf_cmd_t", os.path.join(ROOT, "hooks", "evf_cmd.py"))
+evf_cmd = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(evf_cmd)
 read = evf_sum.read
 zero = evf_sum.zero
 UNKNOWN = ("unknown", None, None, None)
+PASS, FAIL = ("pass", None, None, None), ("fail", None, None, None)   # a build line gives no counts
 
 VITEST = " Test Files  1 passed (1)\n      Tests  2 passed | 1 skipped | 1 todo (4)\n   Start at  08:52:58\n   Duration  148ms (tests 11%)\n\n"
 VITEST_RED = (" Test Files  1 failed | 1 passed (2)\n      Tests  1 failed | 2 passed | 1 skipped | 1 todo (5)\n"
@@ -28,6 +32,7 @@ PYTEST_ANSI = ("\x1b[31m========== \x1b[31m\x1b[1m1 failed\x1b[0m, \x1b[32m2 pas
                "\x1b[31m in 0.03s\x1b[0m\x1b[31m ==========\x1b[0m\n")
 UNITTEST = "...\n----------------------------------------------------------------------\nRan 5 tests in 0.010s\n\nOK (skipped=1, expected failures=1)\n"
 UNITTEST_RED = "Ran 7 tests in 0.001s\n\nFAILED (failures=1, errors=1, skipped=1)\n"
+GREEN = "BUILD SUCCESSFUL in 3s\n"
 GRADLE_RED = "> Task :g1:test FAILED\n\nETest > f() FAILED\n\n6 tests completed, 1 failed, 2 skipped\n\nBUILD FAILED in 3s\n"
 MAVEN = ("[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.068 s -- in x.BTest\n"
          "[WARNING] Tests run: 3, Failures: 0, Errors: 0, Skipped: 1\n"
@@ -234,6 +239,69 @@ class TestSummary(unittest.TestCase):
                                  ("3 skipped in 0.01s\n", 0, True), (two + "5 passed in 0.1s\n", 2, False)):
             self.assertIs(zero(text, runs=runs), want, (text, runs))
 
+    def test_gradle_build_line(self):   # R1
+        for text in (GREEN, "BUILD SUCCESSFUL in 1m 3s", "BUILD SUCCESSFUL in 1h 2m 3s\n", "BUILD SUCCESSFUL in 850ms\n", "\x1b[32;1mBUILD SUCCESSFUL\x1b[0;39m in 3s\n",
+                     GREEN * 2, GREEN + "5 actionable tasks: 5 executed\ndone\n", "x\n" * 900 + GREEN, "> Task :compileJava UP-TO-DATE\n> Task :test\n\n" + GREEN):
+            self.assertEqual(read(text, gradle=(1, True)), PASS, text[-60:])
+            self.assertIs(zero(text, gradle=(1, True)), False)
+            self.assertEqual(read(text), UNKNOWN)
+        for text in ("BUILD SUCCESSFUL\n", "BUILD SUCCESSFUL in \n", "log: " + GREEN, "BUILD SUCCESSFUL in 3s total\n", "BUILD SUCCESS in 3s\n", ""):
+            self.assertEqual(read(text, gradle=(1, True)), UNKNOWN, text)
+        self.assertEqual(read("> Task :assemble\n" + GREEN + "> Task :test\nBUILD SUCCESSFUL in 9s\n", gradle=(2, False)), PASS)
+
+    def test_gradle_failed(self):   # R2
+        red = "BUILD FAILED in 3s\n"
+        for n in (1, 2, None):
+            self.assertEqual(read(red, gradle=(n, True)), FAIL)
+        self.assertEqual(read(red, cut=True, gradle=(1, True)), FAIL)
+        self.assertEqual(read(GREEN + red, gradle=(2, True)), FAIL)
+        self.assertEqual(read(GRADLE_RED, gradle=(1, True)), ("fail", 3, 1, 2))
+        self.assertEqual(read("6 tests completed, 1 failed, 2 skipped\n" + GREEN, gradle=(1, True)), ("fail", 3, 1, 2))
+        self.assertEqual(read("There were failing tests. See the report at: file:///x\n" + GREEN, gradle=(1, True)), FAIL)
+        self.assertEqual(read("> There were failing tests. See the report at: file:///x\n", gradle=(None, True)), FAIL)
+        for text in (red, "There were failing tests. See the report at: x\n" + GREEN):   # it can be the other command's
+            self.assertEqual(read(text, gradle=(2, False)), UNKNOWN)
+        self.assertEqual(read(GREEN + red, gradle=(1, True)), UNKNOWN)   # one of the two lines is not this run's
+
+    def test_gradle_not_certain(self):   # R3
+        self.assertEqual((evf_sum._G_TEST.pattern, evf_sum._G_SURE.pattern), (evf_cmd._GRADLE_TEST.pattern, evf_cmd._GRADLE_SURE.pattern))
+        idle, one = "> Task :a:test NO-SOURCE\n", (1, True)
+        for text, gradle in (
+                (idle + GREEN, one), (idle.replace("NO-SOURCE", "SKIPPED") + GREEN, one), (GREEN + idle, one), (GREEN + idle + GREEN, one),
+                ("> Task :testDebugUnitTest NO-SOURCE\n> Task :test UP-TO-DATE\n" + GREEN, one),   # `:test` only groups the others there
+                (idle + "> Task :test UP-TO-DATE\n" + GREEN, one), ("> Task :jvmTest SKIPPED\n> Task :allTests\n" + GREEN, one),
+                ("> Task :buildSrc:test UP-TO-DATE\n> Task :test NO-SOURCE\n" + GREEN, one),
+                (GREEN, (2, False)), (GREEN, (2, True)), (GREEN * 2, (2, True)), (GREEN + "BUILD SUCCESSFUL in 4s\n", one), (GREEN, (None, True)),
+                (idle + GREEN + "> Task :b:test\nBUILD SUCCESSFUL in 4s\n", (2, True)), (GREEN + "BUILD SUCCESSFUL in 4s\n" + idle, (2, True)),
+                (GREEN + "exit: 1\n", one), ("ATest > b() FAILED\n" + GREEN, one), ("ATest > b() FAILED (1.2s)\n" + GREEN, one),
+                ("Test b() FAILED\n" + GREEN, one), ("> Task :a:test FAILED\n" + GREEN, one), (GREEN + "3 skipped in 0.01s\n", one)):
+            self.assertEqual(read(text, gradle=gradle), UNKNOWN, (text, gradle))
+        self.assertEqual(read(GREEN, cut=True, gradle=one), UNKNOWN)
+        self.assertEqual(read(GREEN, runs=None, gradle=one), UNKNOWN)
+        for text in (idle + "> Task :b:test\n", idle + "> Task :b:test UP-TO-DATE\n", "> Task :test UP-TO-DATE\n", "> Task :test FROM-CACHE\n",
+                     "> Task :processTestResources NO-SOURCE\n> Task :test\n", "> Task :buildSrc:test NO-SOURCE\n> Task :test\n"):
+            self.assertEqual(read(text + GREEN, gradle=one), PASS, text)
+
+    def test_gradle_task_that_may_run_no_test(self):   # R3: only a known name proves that tests ran
+        for odd in ("javaPreCompileDebugUnitTest", "checkstyleTest", "pmdTest", "codenarcTest", "spotbugsTest", "detektTest", "dexBuilderDebugAndroidTest",
+                    "testAggregateTestReport", "testReport", "jsTest", "allTests", "apiTest"):
+            line = "> Task :app:%s\n" % odd
+            for text in (line, line + "> Task :app:testDebugUnitTest NO-SOURCE\n", "> Task :test NO-SOURCE\n" + line):
+                self.assertEqual(read(text + GREEN, gradle=(1, True)), UNKNOWN, text)
+            self.assertEqual(read(line + "> Task :app:testDebugUnitTest\n" + GREEN, gradle=(1, True)), PASS, odd)
+        for name in ("test", "testDebugUnitTest", "connectedAndroidTest", "connectedDebugAndroidTest", "jvmTest", "integrationTest", "functionalTests"):
+            self.assertEqual(read("> Task :a:%s\n" % name + GREEN, gradle=(1, True)), PASS, name)
+
+    def test_gradle_zero(self):   # R3
+        idle = "> Task :a:test NO-SOURCE\n> Task :b:test SKIPPED\n"
+        self.assertIs(zero(idle + GREEN, gradle=(1, True)), True)
+        self.assertIs(zero("> Task :assemble\n" + GREEN + idle + "BUILD SUCCESSFUL in 4s\n", gradle=(2, False)), True)
+        for text, kw in ((idle + "> Task :c:test\n" + GREEN, {}), (GREEN, {}), (idle, {}), (idle + GREEN, {"cut": True}), (idle + GREEN, {"runs": None}),
+                         (idle + GREEN, {"runs": 2}), (idle + GREEN, {"gradle": (2, True)}), (idle + GREEN, {"gradle": None}), (idle + "BUILD FAILED in 3s\n", {}),
+                         (idle + GREEN + "exit 1\n", {}), (idle + "2 tests completed, 0 failed, 2 skipped\n" + GREEN, {}), (idle + "5 passed in 0.1s\n" + GREEN, {}),
+                         ("x\n" * evf_sum.MAX_LINES + idle + GREEN, {})):
+            self.assertIs(zero(text, **dict({"gradle": (1, True)}, **kw)), False, (text[-80:], kw))
+
     def test_cut_output(self):
         for text in (VITEST, JEST, NODE, PYTEST, UNITTEST, MAVEN, CARGO):
             self.assertEqual(read(text, cut=True), UNKNOWN)
@@ -261,6 +329,7 @@ class TestSummary(unittest.TestCase):
         ]
         for text in hostile + [None, 5, b"5 passed in 0.10s", ["5 passed in 0.10s"], {}]:
             for cut in (False, True):
+                self.assertIn(read(text, cut, gradle=(1, True))[0], ("pass", "fail", "unknown"))
                 r = read(text, cut)
                 self.assertIs(type(r), tuple)
                 self.assertEqual(len(r), 4)
@@ -279,8 +348,9 @@ class TestSummary(unittest.TestCase):
         self.assertGreater(len(rx), 15)
         for r in rx:   # no unbounded repeat inside a repeat
             self.assertIsNone(re.search(r"[+*]\)[+*]|\}\)[+*]", r.pattern), r.pattern)
-        for line in ("1 a" * (n // 3), "1 passed, " * (n // 10), "Coverage for " + "a" * (n - 13), "sh:" * (n // 3), "exit code" * (n // 9), "Tests run: " + "1" * (n - 11), "a=1, " * (n // 5)):
-            self.assertEqual(read((line + "\n") * evf_sum.MAX_LINES), UNKNOWN)
+        for line in ("1 a" * (n // 3), "1 passed, " * (n // 10), "Coverage for " + "a" * (n - 13), "sh:" * (n // 3), "exit code" * (n // 9), "Tests run: " + "1" * (n - 11), "a=1, " * (n // 5),
+                     "> Task :" + "a:" * (n // 2 - 5), "> Task :" + "testA" * (n // 5 - 2), "BUILD SUCCESSFUL in " + "1s " * (n // 3 - 7)):
+            self.assertEqual(read((line + "\n") * evf_sum.MAX_LINES, gradle=(1, True)), UNKNOWN)
 
 
 if __name__ == "__main__":

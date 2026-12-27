@@ -4,11 +4,20 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A cut Gradle test run was always unknown, and a red one could read green** (`hooks/evf_sum.py` `_builds` · `evf_shell.find` `gradle` · `ev_hook._step` · `sess_verdict._result` · `findings_runs._cell` · 47b `hnRunRow`, `hnRes`).
+  - Cause: Gradle prints no count of passed tests; and `ignoreFailures` gives exit code 0 with failed tests, whose counts the hook dropped, so the row read «passed, count not known».
+  - ⇒ The result comes from `BUILD SUCCESSFUL|FAILED in <time>` with null counts. A pass needs one distinct line per Gradle command of the call: `assemble; test | tail -1` shows only the first one's line.
+  - ⇒ Exit code 0 with failed tests keeps `rc` and the counts, or `res: "fail"` when Gradle printed none (stderr dropped); session card, Findings and «Gate runs» call it unknown, 48f names it after «gate PASS». The commit gate and `harness_trail` still read `rc`.
+  - ⚠Only `_GRADLE_SURE` names may turn a build line into a result: `checkstyleTest`, `javaPreCompileDebugUnitTest` look like tests and run none. A reject list missed one each time. Lost to unknown: `allTests`, `jsTest`, native Kotlin and managed-device tasks, `testDebug`, `apiTest`.
+  - ⚠On Android `:test` only groups others and is UP-TO-DATE when each has NO-SOURCE: beside such a task UP-TO-DATE proves nothing.
+  - ⚠Still a false pass: `tail` hides NO-SOURCE, a skip property or an ignoreFailures notice · a `checkstyleTest` with its own exit code 0 · the run's own line is hidden and one full line comes from an old log, `$(...)` or a script.
+  - ⚠Limits: such a pass never closes a finding of known size (30 days or «Ignore» do) · a compile error reads «Tests failed» · `-q` and Gradle before 4 stay unknown · old rows are not read again.
+  - ⚠`_GRADLE_TEST` and `_GRADLE_SURE` have copies in `evf_sum`, pinned by `test_evf_sum.py`. Narrowing the kind `test` would drop own-exit-code rows, reds included.
 - **A run that tested nothing read as a green pass** (`hooks/evf_sum.py` `zero` · `hooks/ev_hook.py` `_step` · `findings_runs._cell` · 47b `hnRes` · 48f `plEvLine`).
   - Cause: the writer puts `n 0` for «count not known», so all skipped, «No tests found» and Gradle's `BUILD SUCCESSFUL` left the same step, and it could close a red.
   - ⇒ The step of such a run carries `zero: true` (written only when true): no PASS badge in «Gate runs», «no tests ran» on the stage card, and in the findings archive the letter `u`.
   - ⚠`n 0` without `zero` stays «passed, count not known», as do all rows older than this change. `rc` stays 0: a gate must not block a repo that has no tests.
-  - ⚠When in doubt no mark: `zero` needs one no-tests summary per run, nothing that passed in any wording (`10 passing`), no `BUILD SUCCESSFUL`, and the whole output (a saved large output is read from its end only).
+  - ⚠When in doubt no mark: `zero` needs one no-tests summary per run, nothing that passed in any wording (`10 passing`), for Gradle a NO-SOURCE or SKIPPED label on every test task shown, and the whole output (a saved large output is read from its end only).
   - ⚠mocha's `0 passing` is not read and stays «passed, count not known». Tests `test_evf_sum.py` `test_zero*`, `test_ev_hook.py` `test_zero_*`.
 - **Almost no test run left evidence, and one busy repo erased the others' rows** (`hooks/ev_hook.py`, `hooks/evf_shell.py` · `evf_cmd.py` · `evf_sum.py` · `evf_store.py`).
   - Cause: agents run `npm test | tail -5` or `a; npm test; b`, so the call's exit code is not the run's (★2026-12-25, 14 days, other repos: 2 of 1,969 recognised runs owned it). The writer kept the newest 200 rows of all repos together.

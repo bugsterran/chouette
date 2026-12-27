@@ -195,11 +195,19 @@ class Floor(_Base):
         self.assertLessEqual((EV.EV_REPOS_MAX + 1) * st.EV_CAP_BYTES, EV.EV_READ_MAX)   # the largest file is read whole
 
 
+class StepWord(unittest.TestCase):
+    def test_only_fail_under_exit_0_is_kept(self):
+        base = {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 1}
+        self.assertEqual(EV._step(dict(base, res="fail"))["res"], "fail")
+        for d in (dict(base, res="pass"), dict(base, res="x y"), dict(base, res=["fail"]), dict(base, res="fail", rc=1), dict(base, res="fail", rc=None), base):
+            self.assertNotIn("res", EV._step(d), d)
+
+
 class Demo(unittest.TestCase):
     def test_one_row_of_each_result(self):
         DT = chouette("demo_tools")
         runs = [r for r in DT._demo_harness(NOW, "/api/harness")[1]["evidence"] if r["kind"] == "run"]
-        self.assertEqual(sorted(r["res"] for r in runs), ["fail", "pass", "unknown"])
+        self.assertEqual(sorted(r["res"] for r in runs), ["fail", "pass", "pass", "unknown"])
         self.assertTrue(all("rc" not in r for r in runs))
         self.assertEqual({r["kind"] for r in DT._demo_pl_evidence(NOW)["evidence"]}, {"check"})
 

@@ -90,7 +90,7 @@ class OverviewVerdict(unittest.TestCase):
             (vd("pass", 214, after=1), "warn", "214 tests passed · 1 file edited after", "테스트 214 통과 · 그 뒤 수정 1파일"),
             (vd("pass", 214), "ok", "214 tests passed · no edits recorded after", "테스트 214 통과 · 그 뒤 수정 기록 없음"),
             (vd("pass", 1), "ok", "1 test passed · no edits recorded after", "테스트 1 통과 · 그 뒤 수정 기록 없음"),
-            (vd("pass"), "ok", "Tests passed · no edits recorded after", "테스트 통과 · 그 뒤 수정 기록 없음"),
+            (vd("pass"), "ok", "Tests passed, count not known · no edits recorded after", "테스트 통과, 개수 모름 · 그 뒤 수정 기록 없음"),
             (vd("pass", 5, after=None), "mut", "5 tests passed · later edits unknown", "테스트 5 통과 · 그 뒤 수정은 모름"),   # not known: no zero, never the ok tone
             (vd("gate", after=None), "mut", "Gate passed · later edits unknown", "게이트 통과 · 그 뒤 수정은 모름"),
             (vd("fail", 5, 2, after=None), "err", "2 of 5 tests failed · later edits unknown", "테스트 실패 2 / 5 · 그 뒤 수정은 모름"),

@@ -156,6 +156,26 @@ class Card(unittest.TestCase):
         self.assertEqual(card(e, [log(A, 810)], [zero(chk(800, 1, test=(0, 0, 0)))])[0], "gfail")
         self.assertEqual(card(e, two, [red, zero(chk(600, 1, tests=(0, 0, 0), arch=(1, 1, 1)))])[:3], ("fail", 10, 2))
 
+    def test_exit_0_with_failed_tests_is_not_a_pass(self):   # R3: a runner told to ignore failures
+        e, two, red = ed(9000), [log(A, 810, 610)], chk(800, 1, "hook-test", test=(1, 10, 2))
+        odd = chk(600, 0, "hook-test", test=(0, 12, 1))
+        self.assertEqual(card(e, two, [odd]), ("unk", None, None, 0))
+        self.assertEqual(card(e, two, [red, odd]), ("unk", None, None, 0))
+        self.assertEqual(ask({A: e}, two, [red, odd], runs=[(900, 500)])[1], ["unk"])
+        three, bare = [log(A, 810, 610, 410)], chk(600, 0, "hook-test", test=(0, 0, 0))
+        bare["steps"][0]["res"] = "fail"   # the count is not known
+        self.assertEqual(card(e, two, [red, bare]), ("unk", None, None, 0))
+        for x in (odd, bare):
+            self.assertEqual(card(e, three, [red, x, fast(400)])[0], "unk")   # it did not clear the red step
+        self.assertEqual(card(e, two, [red, chk(600, 1, tests=(0, 12, 1), arch=(1, 1, 1))])[:3], ("fail", 10, 2))
+        self.assertEqual(card(e, two, [chk(600, 0, tests=(0, 12, 0), perf=(0, 9, 3))])[0], "pass")   # another step's count says nothing about tests
+
+    def test_gradle_pass_without_count(self):   # R1: read from the build line
+        e, two = ed(9000), [log(A, 810, 610)]
+        self.assertEqual(card(e, two, [run(600, n=None, failed=None)]), ("pass", None, None, 0))
+        row = ask({A: e}, two, [run(800, "fail", 231, 2), run(600, n=None, failed=None)])[0]
+        self.assertEqual((row["st"], row["n"], row["tfrom"]), ("pass", None, None))
+
     def test_count_starts_at_the_step(self):   # R1
         """Without a duration the row's end is all it gives; with one, the time between the steps of a gate is missing."""
         self.assertEqual(card(ed(900, 600), [log(A, 700)], [run(500)]), ("pass", 30, 0, 1))

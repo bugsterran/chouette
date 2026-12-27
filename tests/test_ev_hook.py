@@ -319,8 +319,13 @@ class EvHook(unittest.TestCase):
     def test_owned_rc_keeps_counts(self):
         row = self.run_row("npm test", jest(0, 9))
         self.assertEqual((row["kind"], row["rc"], row["steps"][0]), ("check", 0, {"name": "test", "rc": 0, "n": 9, "failed": 0, "secs": 0, "skip": 1}))
-        row = self.run_row("npm test", jest(2, 9))   # contradicts rc 0: the exit code decides
-        self.assertEqual((row["rc"], row["steps"][0]), (0, {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0}))
+        row = self.run_row("npm test", jest(2, 9))   # told to ignore failures: rc stays, and the counts stay for the readers
+        self.assertEqual((row["rc"], row["steps"][0]), (0, {"name": "test", "rc": 0, "n": 11, "failed": 2, "secs": 0, "skip": 1}))
+        for cmd, out in (("mvn test", "[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n"),
+                         ("./gradlew test", "5 tests completed, 1 failed\n\nBUILD SUCCESSFUL in 3s\n")):
+            st = self.run_row(cmd, out)["steps"][0]
+            self.assertEqual((st["rc"], st["n"], st["failed"]), (0, 5, 1), cmd)
+        self.assertEqual(self.run_row("python3 -m unittest", "FAILED (failures=2)\n")["steps"][0]["failed"], 0)   # no total: another command's
         row = self.evt("PostToolUseFailure", "npm test", error="Exit code 1\n" + jest(2, 9))
         self.assertEqual((row["rc"], row["steps"][0]["n"], row["steps"][0]["failed"]), (1, 11, 2))
 
@@ -361,7 +366,7 @@ class EvHook(unittest.TestCase):
 
     def test_unknown_row(self):
         nul = {"name": "test", "n": None, "failed": None, "skip": None, "secs": None}
-        for out in ("", "all good", "BUILD SUCCESSFUL in 3s"):
+        for out in ("", "all good", "BUILD SUCCESSFUL"):
             row = self.run_row("./gradlew test | tail -3", out)
             self.assertEqual((row["res"], row["src"], row["steps"]), ("unknown", "none", [nul]), out)
             self.assertNotIn("rc", row)
@@ -373,6 +378,60 @@ class EvHook(unittest.TestCase):
         self.assertIsNone(self.evt("PostToolUseFailure", "npm test | tail -3", error="Command timed out"))
         self.assertIsNone(self.run_row("bash scripts/check.sh --fast | tail -3", jest(1, 9)))
         self.assertEqual(len(self.rows()), n)
+
+    def test_gradle_cut_run(self):   # R1, R2
+        nul = {"name": "test", "n": None, "failed": None, "skip": None, "secs": None}
+        for cmd in ("./gradlew test 2>&1 | tail -5", "./gradlew test > o.log 2>&1; tail o.log"):
+            for out, res in (("BUILD SUCCESSFUL in 3s\n5 actionable tasks: 5 executed\n", "pass"), ("BUILD FAILED in 1m 3s\n", "fail")):
+                row = self.run_row(cmd, out)
+                self.assertEqual((row["kind"], row["res"], row["src"], row["steps"], "rc" in row), ("run", res, "sum", [nul], False), (cmd, out))
+        row = self.run_row("./gradlew test | tail -9", "6 tests completed, 1 failed, 2 skipped\n\nBUILD FAILED in 3s\n")
+        self.assertEqual((row["res"], row["steps"][0]["n"], row["steps"][0]["failed"], row["steps"][0]["skip"]), ("fail", 4, 1, 2))
+        ok = "BUILD SUCCESSFUL in 3s\n"
+        for cmd in ("timeout 60 ./gradlew test | tail -5", "./gradlew assemble; ./gradlew test | tail -1", "./gradlew build | tail -5"):
+            self.assertEqual(self.run_row(cmd, ok)["res"], "unknown", cmd)
+
+    def test_gradle_task_that_may_run_no_test(self):   # R3
+        ok = "BUILD SUCCESSFUL in 3s\n"
+        for cmd, out in (("./gradlew testDebugUnitTest 2>&1 | tail -20", "> Task :app:javaPreCompileDebugUnitTest\n> Task :app:testDebugUnitTest NO-SOURCE\n" + ok),
+                         ("./gradlew checkstyleTest | tail -5", ok), ("./gradlew checkstyleTest | tail -5", "BUILD FAILED in 3s\n"),
+                         ("./gradlew test checkstyleTest | tail", "> Task :test NO-SOURCE\n> Task :checkstyleTest\n" + ok),
+                         ("X=1 bash -c './gradlew assemble'; ./gradlew test | tail -1", ok)):
+            self.assertEqual(self.run_row(cmd, out)["res"], "unknown", cmd)
+        self.assertIsNone(self.run_row("./gradlew run --args test | tail", ok))
+        self.assertEqual(self.run_row("./gradlew apiTest | tail", "5 tests completed, 1 failed\n\nBUILD FAILED in 3s\n")["res"], "fail")   # a count needs no name
+        st = self.run_row("./gradlew checkstyleTest", "> Task :checkstyleTest NO-SOURCE\n" + ok)["steps"][0]
+        self.assertIs(st["zero"], True)
+
+    def test_gradle_failure_without_count_under_exit_0(self):   # R3: ignoreFailures, the count went to a dropped stderr
+        out, st = "There were failing tests. See the report at: file:///x\n\nBUILD SUCCESSFUL in 3s\n", {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0}
+        for cmd in ("./gradlew test 2>/dev/null", "./gradlew apiTest 2>/dev/null", "./gradlew clean 2>/dev/null && ./gradlew test 2>/dev/null"):
+            row = self.run_row(cmd, out)
+            self.assertEqual((row["kind"], row["rc"], row["steps"]), ("check", 0, [dict(st, res="fail")]), cmd)
+        for cmd, text in (("./gradlew test", "5 tests completed, 1 failed\n" + out), ("./gradlew test", "BUILD SUCCESSFUL in 3s\n"), ("npm test", out)):
+            self.assertNotIn("res", self.run_row(cmd, text)["steps"][0], (cmd, text))
+        self.assertNotIn("res", self.evt("PostToolUseFailure", "./gradlew test", error="Exit code 1\nBUILD FAILED in 3s\n")["steps"][0])
+
+    def test_gradle_zero(self):   # R3
+        plain, ok = {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0}, "BUILD SUCCESSFUL in 3s\n"
+        idle = "> Task :a:test NO-SOURCE\n"
+        self.assertEqual(self.run_row("./gradlew test", idle + ok)["steps"], [dict(plain, zero=True)])
+        self.assertEqual(self.run_row("./gradlew test", idle + "> Task :b:test\n" + ok)["steps"], [plain])
+        self.assertEqual(self.run_row("./gradlew test | cat", idle + ok)["res"], "unknown")
+
+    def test_gradle_row_holds_no_text(self):   # R5
+        x = "SENTINEL"
+        for end in ("BUILD SUCCESSFUL in 3s\n", "BUILD FAILED in 3s\n"):
+            out = "> Task :%s:test\n> Task :%s:test NO-SOURCE\n%sTest > %s() PASSED\n" % (x, x, x, x) + end
+            for cmd in ("./gradlew :%s:test | tail" % x, "./gradlew :%s:test" % x):
+                self.run_row(cmd, out)
+        rows = self.rows()
+        self.assertEqual(len(rows), 4)
+        self.assertNotIn(x, json.dumps(rows))
+        for r in rows:
+            run = r["kind"] == "run"
+            self.assertEqual(set(r), {"v", "kind", "ts", "mode", "repo", "head", "dirty", "steps"} | ({"res", "src"} if run else {"rc"}))
+            self.assertLessEqual(set(r["steps"][0]), {"name", "n", "failed", "skip", "secs"} if run else {"name", "rc", "n", "failed", "secs", "skip", "zero", "res"})
 
     def test_large_output(self):
         tdir = os.path.join(self.d, "proj")

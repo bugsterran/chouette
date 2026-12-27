@@ -195,6 +195,23 @@ class Files(unittest.TestCase):
         FR.harvest()
         self.assertEqual(self.stored(), [c(9000, "f"), c(100, "u")])
 
+    def test_pass_without_count_keeps_a_sized_red(self):   # R4: a pass read from Gradle's build line
+        for red, want in ((self.ev(9000, "fail", 80, 1), "unresolved"), (self.ev(9000, "fail"), "resolved")):
+            self.write(red, self.ev(100, "pass"))
+            shutil.rmtree(os.path.dirname(FR._path(self.key)), ignore_errors=True)
+            self.assertEqual(self.run_item()["state"], want)
+
+    def test_exit_0_with_failed_tests_closes_nothing(self):   # R3: a runner told to ignore failures
+        self.write(self.ev(9000, "fail", 10, 2), self.gate(100, 0, [("test", 0, 12, 1)], mode="hook-test"))
+        self.assertEqual(self.run_item()["state"], "unresolved")
+        FR.harvest()
+        self.assertEqual(self.stored(), [c(9000, "f", 10, 2), c(100, "u", 12, 1)])
+        row = self.gate(100, 0, [("test", 0, 0, 0)], mode="hook-test")
+        row["steps"][0]["res"] = "fail"   # the count is not known
+        self.write(self.ev(9000, "fail"), row)
+        shutil.rmtree(os.path.dirname(FR._path(self.key)), ignore_errors=True)
+        self.assertEqual(self.run_item()["state"], "unresolved")
+
     def test_repo_without_pipeline_listed(self):   # R1
         self.write(self.ev(3 * 3600, "fail", 40, 2))
         it = self.run_item()

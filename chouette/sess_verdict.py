@@ -67,9 +67,12 @@ def _result(row):
             return "unk", None, None, set(), set()
         return (st, s.get("n"), s.get("failed")) + ((names or own, set()) if st == "fail" else (set(), names | own))
     red = {s["name"] for s in steps if s["rc"]}
-    green = {s["name"] for s in steps if s["rc"] == 0 and not s.get("zero")}
+    # No test ran, or some failed under exit code 0 (a runner told to ignore failures): neither a pass nor the end of a red step.
+    moot = [bool(s.get("zero") or s["rc"] == 0 and s["name"] in SV_TESTS and (s.get("res") == "fail" or s["n"] and s["failed"]))
+            for s in steps]
+    green = {s["name"] for s, m in zip(steps, moot) if s["rc"] == 0 and not m}
     bad = bool(row["rc"] or red)
-    if not bad and any(s.get("zero") for s in steps):   # no test ran: neither a pass nor the end of a red step
+    if not bad and any(moot):
         return "unk", None, None, set(), set()
     if row["rc"] is None:
         return "unk", None, None, red, green
