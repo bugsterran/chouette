@@ -9,6 +9,7 @@ _spec = importlib.util.spec_from_file_location("evf_sum_t", os.path.join(ROOT, "
 evf_sum = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(evf_sum)
 read = evf_sum.read
+zero = evf_sum.zero
 UNKNOWN = ("unknown", None, None, None)
 
 VITEST = " Test Files  1 passed (1)\n      Tests  2 passed | 1 skipped | 1 todo (4)\n   Start at  08:52:58\n   Duration  148ms (tests 11%)\n\n"
@@ -190,6 +191,48 @@ class TestSummary(unittest.TestCase):
             self.assertEqual(read("5 passed in 0.10s\n" + line + "\n"), UNKNOWN, line)
         for line in ("=== exit 0 ===", "test exit: 0", "rc=0", "rc=0 1 file", "arc=1", "exit 1 is not used here", "rc=1.2.3", "src 5", "next: exit"):
             self.assertEqual(read("5 passed in 0.10s\n" + line + "\n"), green, line)
+
+    def test_zero(self):
+        """Text that says no test ran. `read` calls the same text unknown."""
+        node = "# tests 0\n# suites 0\n# pass 0\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 2.3\n"
+        cargo = "running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 3 filtered out; finished in 0.00s\n"
+        jest = "Test Suites: 1 skipped, 0 of 1 total\nTests:       3 skipped, 3 total\nSnapshots:   0 total\n"
+        go = "?   \tm/c\t[no test files]\n"
+        for text in ("3 skipped in 0.01s\n", "=== 2 skipped, 1 deselected, 1 warning in 0.01s ===\n", "=== no tests ran in 0.01s ===\n",
+                     "No tests found, exiting with code 0\n", "\nNo test files found, exiting with code 0\n",
+                     "No tests found related to files changed since last commit.\n", jest,
+                     " Test Files  1 skipped (1)\n      Tests  2 skipped | 1 todo (3)\n   Start at  08:52:58\n",
+                     node, node.replace("#", "\u2139"), node.replace("tests 0", "tests 2").replace("skipped 0", "skipped 2"),
+                     go, go + go.replace("m/c", "m/d"), "testing: warning: no tests to run\nPASS\nok  \tm/a\t0.1s [no tests to run]\n" + go,
+                     "=== RUN   TestB\n    b_test.go:5: later\n--- SKIP: TestB (0.00s)\nPASS\nok  \tm/a\t0.1s\n",
+                     "Ran 0 tests in 0.000s\n\nOK\n", "Ran 0 tests in 0.000s\n\nNO TESTS RAN\n", "Ran 2 tests in 0.000s\n\nOK (skipped=2)\n",
+                     cargo, cargo + "\n   Doc-tests m\n\n" + cargo,
+                     "[INFO] No tests to run.\n[INFO] BUILD SUCCESS\n", "[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 2\n[INFO] BUILD SUCCESS\n"):
+            self.assertIs(zero(text), True, text)
+            self.assertEqual(read(text), UNKNOWN, text)
+            self.assertIs(zero(text, cut=True), False, text)
+            self.assertIs(zero(text, runs=None), False, text)
+            self.assertIs(zero(text + "\n  10 passing (5ms)\n"), False, text)
+            self.assertIs(zero("1,000 passed\n" + text), False, text)
+            for bad in ("BUILD SUCCESSFUL in 1s", "FAILED tests/x.py::t", "exit 1", "npm error code 1", "Ran 5 tests in 0.1s", "ok  \tm/z\t0.1s", "# tests 5"):
+                self.assertIs(zero(text + bad + "\n"), False, (text, bad))
+
+    def test_zero_needs_proof(self):
+        for text in ("", "done\n", "OK\n", "PASS\n", "BUILD SUCCESSFUL in 1s\n", "> Task :test NO-SOURCE\nBUILD SUCCESSFUL in 1s\n", "[INFO] BUILD SUCCESS\n",
+                     "2 tests completed, 0 failed, 2 skipped\n", "No tests found, exiting with code 1\n", "1 xfailed in 0.02s\n", "2 skipped, 1 xpassed in 0.02s\n",
+                     "2 skipped, 3 subtests passed in 0.02s\n", "1 failed, 2 skipped in 0.02s\n", "Ran 3 tests in 0.0s\n\nOK (skipped=2)\n",
+                     "Ran 1 test in 0.0s\n\nOK (expected failures=1)\n", "Ran 0 tests in 0.0s\n\nFAILED (errors=1)\n", "# tests 0\n", "# tests 3\n# pass 0\n# fail 0\n",
+                     "test result: ok. 0 passed; 0 failed; 0 ignored; 4 measured; 0 filtered out\n", "Tests:       3 skipped, 9 total\n",
+                     "=== RUN   TestB\n--- SKIP: TestB (0.00s)\nok  \tm/a\t0.1s\nok  \tm/b\t0.1s\n", "--- PASS: TestA (0.00s)\nok  \tm/a\t0.1s\n",
+                     "the log said 3 skipped in 0.10s yesterday\n", VITEST, JEST, NODE, PYTEST, UNITTEST, MAVEN, CARGO, GO_V, GRADLE_RED,
+                     "2 passed in 0.1s\n" + "x\n" * evf_sum.MAX_LINES + "3 skipped in 0.01s\n", None, 5, b"3 skipped in 0.01s"):
+            self.assertIs(zero(text), False, repr(text)[:60])
+
+    def test_zero_every_run_owes_one(self):
+        two = "3 skipped in 0.01s\n4 skipped in 0.02s\n"
+        for text, runs, want in ((two, 2, True), (two, 3, False), ("3 skipped in 0.01s\n" * 2, 2, False), ("3 skipped in 0.01s\n", 2, False),
+                                 ("3 skipped in 0.01s\n", 0, True), (two + "5 passed in 0.1s\n", 2, False)):
+            self.assertIs(zero(text, runs=runs), want, (text, runs))
 
     def test_cut_output(self):
         for text in (VITEST, JEST, NODE, PYTEST, UNITTEST, MAVEN, CARGO):

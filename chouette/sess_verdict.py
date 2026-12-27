@@ -28,6 +28,7 @@ SV_LATE_S = 900          # a test step without a row this long has no known resu
 SV_RUN_LEAD_S, SV_RUN_TAIL_S = 5, 60   # a gate belongs to a pipeline run from this long before its start to this long after its end
 SV_TESTS = ("test", "tests", "tests-new")   # step names that are unit tests (scripts/check.sh, hooks/ev_hook.py)
 SV_DOC = re.compile(r"\.(?:mdx?|txt|rst|adoc|pdf|log|csv|png|jpe?g|gif|svg|webp|ico|bmp|avif)\Z", re.I)
+SV_DATA = re.compile(r"\.(?:csv|txt)\Z", re.I)   # code under a test folder
 SV_DOC_NAMES = ("changelog", "license", "readme")
 SV_BUILD_TXT = re.compile(r"(?:requirements|constraints)[\w.-]*\.txt|cmakelists\.txt", re.I)
 SV_WT = re.compile(r"\A\.claude/worktrees/[^/]+/")   # a deleted worktree's file resolves to the main checkout's root
@@ -43,6 +44,8 @@ def is_code(rel):
     base = rel.rsplit("/", 1)[-1]
     if SV_BUILD_TXT.fullmatch(base):
         return True
+    if SV_DATA.search(base) and any(d in sec_testpaths.DIRS for d in rel.split("/")[:-1]):   # test data, a README is none
+        return not (rel.startswith("docs/") or base.lower().split(".")[0] in SV_DOC_NAMES)
     return not (rel.startswith("docs/") or SV_DOC.search(base) or base.lower() in SV_DOC_NAMES)
 
 
@@ -64,10 +67,12 @@ def _result(row):
             return "unk", None, None, set(), set()
         return (st, s.get("n"), s.get("failed")) + ((names or own, set()) if st == "fail" else (set(), names | own))
     red = {s["name"] for s in steps if s["rc"]}
-    green = {s["name"] for s in steps if s["rc"] == 0}
+    green = {s["name"] for s in steps if s["rc"] == 0 and not s.get("zero")}
+    bad = bool(row["rc"] or red)
+    if not bad and any(s.get("zero") for s in steps):   # no test ran: neither a pass nor the end of a red step
+        return "unk", None, None, set(), set()
     if row["rc"] is None:
         return "unk", None, None, red, green
-    bad = bool(row["rc"] or red)
     red, green = (red or own, green) if bad else (red, green | own)
     tests = [s for s in steps if s["name"] in SV_TESTS and bool(s["rc"]) == bad]
     if not tests:
@@ -155,11 +160,11 @@ def _step_of(ts, end, used):
     return t, bool(again or free), free[0] if free else t
 
 
-def _runs_of(rows, linked, unread, steps, commits, now):
+def _runs_of(rows, linked, unread, others, steps, commits, now):
     """Result per evidence row of one repo, oldest end first; `sid` = its owner or '', `step` = the owner's step time, `since` =
     edits after it are not in the run (`vague` = it may have begun earlier), `old` = the oldest step it may belong to. `unread` = sessions that may be linked: they
-    compete, but own nothing. `commits` = {sid: sorted commit times}: the commit of another session may have run a check.sh row
-    as its hook."""
+    compete, but own nothing; `others` = sessions without a link. `commits` = {sid: sorted commit times}: the commit of another
+    session may have run a check.sh row as its hook."""
     todo = []
     for row in rows:
         if row["kind"] == "ci" or row["mode"] == "checks-security" or not 0 < row["ts"] <= now + SV_RUN_TAIL_S:
@@ -202,7 +207,11 @@ def _runs_of(rows, linked, unread, steps, commits, now):
                 out.append({"st": st, "n": n, "nf": nf, "red": red, "green": green, "kind": k, "start": end, "end": end, "sid": sid,
                             "step": t, "since": t, "old": t, "co": row.get("co") or "", "vague": True})
             own, step = chain[0]
-        first = (own, k, step) not in used
+        # ⚠A session without a link may have run it here. It takes the pass away, never the row: a newer red would lose its owner.
+        if own and dur and st in ("pass", "gate") and any(
+                (_between(steps[x][k], start - SV_LEAD_S, start + SV_SLACK_S) or 0) > step for x in others):
+            st, n, nf, red, green = "unk", None, None, set(), set()
+        first =(own, k, step) not in used
         if own:
             used[own, k, step] = end
         # ⚠Without a duration the row's end is no start: an edit made while it ran would read as tested. The first row of a step
@@ -215,36 +224,47 @@ def _runs_of(rows, linked, unread, steps, commits, now):
     return sorted(out, key=lambda x: (x["end"], x["start"]))
 
 
-def _after(files, start, blind, seen=()):
-    """Code files changed after `start`, or None = not known. ⚠A zero is a claim: none when a write whose files are not known
-    came later, or when the files were edited in a checkout the run did not test (`seen` = checkouts, more than one)."""
-    n = sum(t > start for t in files.values())
-    return n or (None if blind > start or len(seen) > 1 else 0)
+def _after(files, repo, since, blind, tests, seen=(), end=0):
+    """Code files of `repo` changed after `since`, or None = not known. ⚠A zero is a claim: none when a write whose files are not
+    known came later, or when the files were edited in a checkout the run did not test (`seen` = checkouts, more than one).
+    `tests` = _changed() records of this repo or an unknown one, `end` = when the test run ended, 0 = no run."""
+    got = {k for k, t in files.items() if t > since}
+    for r, rel, _co, t0, t1, sure in tests:
+        # ⚠Begun by `since` and ended with the run = the test command itself: the snapshots it wrote. t0 0 = begun nobody knows when.
+        if t1 <= since or 0 < t0 <= since and t1 <= end + SV_SLACK_S:
+            continue
+        # ⚠Begun while the test ran: maybe a repeat of it, or a change made before the test read the file. Not a number.
+        if r == repo and sure and t0 > max(since, end):
+            got.add((r, rel))
+        else:
+            blind = float("inf")
+    return len(got) or (None if blind > since or len(seen) > 1 else 0)
 
 
-def _card(files, runs, steps, now, blind, co, changed, commits):
-    """(reply row, oldest edit time it relies on) of one session: `files` = {rel: newest edit} of its code files in the card's
-    repo, `runs` = its own test runs there, `blind` = its newest write there without a file name, `co` = checkouts of its edits,
-    `changed(span)` = _changed() of its test files, `commits` = its commit times there."""
+def _card(files, repo, runs, steps, now, blind, co, tests, commits):
+    """(reply row, oldest edit time it relies on) of one session: `files` = {(repo, rel): newest edit} of its code files in `repo`,
+    `runs` = its own test runs there, `blind` = its newest write there without a file name, `co` = checkouts of its edits,
+    `tests` = its _changed() records, `commits` = its commit times there."""
     none = {"tfiles": None, "tmore": False, "tfrom": None}
     base = _last(runs)[0]
     known = {x["step"] for x in runs}
     lost = [t for t in steps if t not in known and (base is None or t >= base["old"])]
     late = [t for t in lost if now - t > SV_LATE_S]
-    ed = max(files.values())
+    ed, ended = max(files.values()), 0
     if late or (lost and base is None):
         st, n, nf, at, start = "unk", None, None, (late or lost)[-1], (late or lost)[-1]
     elif base is None:
         return dict({"st": "none", "n": None, "nf": None, "at": None, "after": None}, **none), ed
     else:
         st, n, nf, start = base["st"], base["n"], base["nf"], base["since"]
-        blind = now if base["vague"] else blind
+        blind, ended = now if base["vague"] else blind, base["end"]
         at, co = base["step"] if st == "unk" else base["end"], co | ({base["co"]} if base["co"] else set())
-    row, ed = dict({"st": st, "n": n, "nf": nf, "at": int(at), "after": _after(files, start, blind, co)}, **none), min(ed, start)
+    after = _after(files, repo, start, blind, [x for x in tests if x[0] in (repo, "")], co, ended)
+    row, ed = dict({"st": st, "n": n, "nf": nf, "at": int(at), "after": after}, **none), min(ed, start)
     span = _span(runs, commits) if st == "pass" else None
     if span:
         red, _green, need, done = span
-        row["tfiles"], row["tmore"] = changed(span)
+        row["tfiles"], row["tmore"] = _changed(span, tests, repo)
         row["tfrom"] = need if not done and n and need > n else None
         ed = min(ed, red["start"])
     return row, ed
@@ -301,25 +321,27 @@ def verdicts(edits, log, rows, sess, now, since=None):
         if repo not in memo:
             linked = [x for x in steps if repo in link[x]]
             unread = [x for x in steps if repo not in link[x] and sess.get(x, {}).get("unread")]
-            memo[repo] = _runs_of(rows.get(repo, ((), 0))[0], linked, unread, steps, commits.get(repo, {}), now)
+            others = [x for x in steps if x not in linked and x not in unread]
+            memo[repo] = _runs_of(rows.get(repo, ((), 0))[0], linked, unread, others, steps, commits.get(repo, {}), now)
         return memo[repo]
 
     cards, gates, since = {}, {}, {} if since is None else since
     for sid, s in sess.items():
         mine = steps.get(sid) or {"t": [], "b": [], "l": []}
         code, repo, un = {k: t for k, t in edits.get(sid, {}).items() if is_code(k[1])}, "", s.get("blind", {})
+        tests = s.get("tests", ())
         if code and not s.get("unread"):
             repo = max(code, key=lambda k: (code[k], k))[0]
             files = {k: t for k, t in code.items() if k[0] == repo}
-            cards[sid], since[sid] = _card(files, [x for x in runs_of(repo) if x["sid"] == sid and x["kind"] == "t"], mine["t"], now,
+            cards[sid], since[sid] = _card(files, repo, [x for x in runs_of(repo) if x["sid"] == sid and x["kind"] == "t"], mine["t"], now,
                                            max(un.get(repo, 0), un.get("", 0)), {c for k, c in s.get("co", {}).items() if k in files},
-                                           lambda span, s=s, repo=repo: _changed(span, s.get("tests", ()), repo),
-                                           sorted(commits.get(repo, {}).get(sid, ())))
+                                           tests, sorted(commits.get(repo, {}).get(sid, ())))
         got = []
         for rid, t0, end, r in s["runs"]:
             of, tail = repo or r, end + SV_RUN_TAIL_S
-            n = None if s.get("unread") else _after({k: t for k, t in code.items() if k[0] == of}, tail,
-                                                    max(un.get(x, 0) for x in (of, r, "")) if r else max(un.values(), default=0))
+            n = None if s.get("unread") else _after({k: t for k, t in code.items() if k[0] == of}, of, tail,
+                                                    max(un.get(x, 0) for x in (of, r, "")) if r else max(un.values(), default=0),
+                                                    [x for x in tests if not r or x[0] in (of, r, "")])
             got.append([rid, _gate(sid, t0, end, runs_of(r) if r else None, rows.get(r, ((), 0))[1], mine, now), n])
             if sid in since:
                 since[sid] = min(since[sid], tail)
@@ -342,14 +364,14 @@ def _real(p, memo):
 
 
 def _place(p, memo):
-    """(git root, path under it, checkout) of a file, None outside every repo; root "" = its folder is gone, maybe a removed
-    worktree: any repo."""
+    """(git root, path under it, checkout) of a file, None outside every repo; root "" (and the whole path) = its folder is gone,
+    maybe a removed worktree: any repo."""
     d = os.path.dirname(p)
     k = ("root", d)
     if k not in memo:
         memo[k] = gitinfo._git_root(d) or (None if os.path.isdir(d) or harness_evidence._group(d) == harness_evidence.EV_TMP else "")
     if not memo[k]:
-        return None if memo[k] is None else ("", os.path.basename(p), "")
+        return None if memo[k] is None else ("", p.replace(os.sep, "/"), "")   # ⚠whole path: is_code asks for its test folder
     root = memo[k].rstrip(os.sep) + os.sep
     if not p.startswith(root):
         return None

@@ -62,6 +62,14 @@ class EvLine(unittest.TestCase):
         self.assertIn(">게이트 PASS · 테스트 2908 · 화면 2/2<", h)
         self.assertIn("tests rc=0 n=2908 failed=0", h)
 
+    def test_gate_without_tests_says_so(self):
+        r = {"ts": 100, "rc": 0, "steps": [{"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 1, "zero": True}]}
+        h = _ev([r], {"w0": 90, "w1": 110}, [])
+        self.assertIn(">게이트 PASS · 실행된 테스트 없음<", h)
+        self.assertNotIn("plevng", h)
+        r["steps"][0].pop("zero")
+        self.assertIn(">게이트 PASS<", _ev([r], {"w0": 90, "w1": 110}, []))
+
     def test_fail_screen_first_bad_plus_more(self):
         r = {"ts": 100, "rc": 1, "head": "abc1234", "steps": [{"name": "tests", "rc": 0, "n": 5}, {"name": "screen", "rc": 1, "n": 6, "failed": 2}],
              "screen": [{"w": 900, "lang": "ko", "ok": True}, {"w": 1100, "lang": "ko", "ok": False}, {"w": 1440, "lang": "en", "ok": False}]}

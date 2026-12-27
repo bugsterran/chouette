@@ -72,8 +72,9 @@ function plNewForm(){
       '<option value="' + esc(k) + '"' + (k === PLNEW.tpl ? ' selected' : '') + '>' + esc(lab) + '</option>').join('') + '</select></label>')
     + (PLNEW.replaced && PLNEW.replaced.length ? '<div class="plfd plnerr">' + esc(T('Agents missing here, set to general-purpose') + ': ' + PLNEW.replaced.join(', ')) + '</div>' : '')
     + '<div class=plfd>' + esc(T('Agents the project lacks become general-purpose · edit them on the canvas afterwards')) + '</div>'
+    // ⚠Above the diff (below it the message was off screen) and after the name check: the input handler writes into the first .plnerr.
+    + (PLNEW.err ? '<div class="plfd plnerr" role=alert>' + esc(PLNEW.err) + '</div>' : '')
     + (PLNEW.diff ? '<pre>' + diffHtml(PLNEW.diff, agLang('x.json')) + '</pre>' : '')
-    + (PLNEW.err ? '<div class="plfd plnerr">' + esc(PLNEW.err) + '</div>' : '')
     + '<div class=plbar>' + (PLNEW.diff
       ? '<button class="wkrgb" data-plnok' + (PLNEW.busy ? ' disabled' : '') + '>' + esc(T('Confirm — create')) + '</button>'
       : '<button class="wkrgb" data-plnprev' + (PLNEW.busy || !PLNEW.name || nerr || (PLNEW.src === 'other' && !PLNEW.fname) ? ' disabled' : '') + '>' + esc(T('Preview')) + '</button>')
@@ -197,6 +198,8 @@ async function plNewSend(write, why){
   else if(!write){ PLNEW.diff = r.diff || ''; PLNEW.sha = r.sha || ''; if(r.demo && !r.diff) PLNEW.err = T('Demo — nothing is written'); PLNEW.replaced = r.replaced || []; }
   else { plModeSet('edit', true); PLS.sel = r.name; PLS.std = ''; PLSTD = false; PLS.msg = T('Created') + ' · .claude/pipelines/' + r.name + '.json'; PLNEW = null; PLS.projs = null; await Promise.all([plLoadProjs(), plLoad(PLS.proj, true)]); }
   plPaint(); plRefocus(why ? '[data-plnf=name]' : '[data-plnok]:not([disabled])', '[data-plnprev]:not([disabled])', '[data-plnf=name]', '[data-ppk="plsel"]');
+  const a = why && document.querySelector('.plnew [role=alert]');
+  if(a) a.scrollIntoView({ block: 'nearest' });   // plRefocus does not scroll
 }
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;

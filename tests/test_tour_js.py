@@ -134,14 +134,22 @@ R.finish = {writes: writes.slice(), tabs: tabs.slice(), hidden: root.hidden};
 
     def test_arch_step_points_at_security_checks(self):
         r = run("R.ko = tourBody({id: 'arch', mode: 'spot'}, '').h; LANG = 'en'; R.en = tourBody({id: 'arch', mode: 'spot'}, '').h;")
-        self.assertIn("The «Security issues N ↗» button in this row opens the security check results", r["en"])
-        self.assertIn("이 줄의 «보안 문제 N ↗» 버튼을 누르면 보안 점검 결과가 열립니다", r["ko"])
+        self.assertIn("The «Security check ↗» button in this row opens the security checks — once there are results it reads «Security issues N ↗»", r["en"])   # one text for both button states
+        self.assertIn("이 줄의 «보안 점검 ↗» 버튼을 누르면 보안 점검이 열립니다 — 결과가 있으면 «보안 문제 N ↗» 로 보입니다", r["ko"])
         self.assertEqual([r["en"].count("<p>"), r["ko"].count("<p>")], [2, 2])   # second line under the Architecture line
 
     def test_pl_start_without_target_points_at_project(self):
         self.assertIn("«편집» 을 누른 뒤", self.R["startSpot"])
         self.assertIn("프로젝트를 고르거나 여세요", self.R["startMiss"])   # no project yet: «Edit» is missing
         self.assertNotIn("을 누른 뒤", self.R["startMiss"])
+
+    def test_pl_start_without_project_names_only_new(self):
+        # A project without a pipeline has no enabled «Edit»: the text for «no project yet» must not send people to it.
+        r = run("editEl = null; newEl = null; R.ko = tourBody({id: 'pl-start', mode: 'centre'}, '').h; LANG = 'en'; R.en = tourBody({id: 'pl-start', mode: 'centre'}, '').h;")
+        self.assertIn("then «+ New ▾» starts your first pipeline", r["en"])
+        self.assertIn("그다음 «+ 새로 만들기 ▾» 로 첫 파이프라인을 시작합니다", r["ko"])
+        self.assertNotIn("Edit", r["en"])
+        self.assertNotIn("편집", r["ko"])
 
     def test_pl_start_edit_off_screen_still_says_press_edit(self):
         # «Edit» exists but is outside the viewport (centred bubble): the text still says to press it.

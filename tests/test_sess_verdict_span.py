@@ -82,8 +82,36 @@ class Runs(unittest.TestCase):
         self.assertEqual(self.of(rows, one, (700, "", False, "", "")), (1, True, None))
         self.assertEqual(self.of(rows, (700, "", False, "", "")), (None, False, None))
 
+    def test_change_after_the_pass(self):   # R4
+        """`after` of the card and of a run that ended at 500 s, from records alone: files a script changed are in no edit list."""
+        def got(*recs, rows=(full(1000, 50, secs=100),), steps=(1100,), edits=T.ed(5000), run=(1300, 500, R)):
+            tests = [(r, rel, R, NOW - a if a else 0.0, NOW - b, sure) for a, b, rel, sure, r in [x + (True, R)[len(x) - 3:] for x in recs]]
+            c, g = T.ask({A: edits}, [log(A, *steps)], rows, runs=[run], n=True, tests=tests)
+            return c["after"], g[0][1]
+        t = "tests/test_a.py"
+        self.assertEqual(got(), (0, 0))
+        self.assertEqual(got((300, 295, t)), (1, 1))
+        self.assertEqual(got((700, 695, t)), (1, 0))                               # after the test, before the end of the run
+        self.assertEqual(got((300, 295, t), (200, 195, t), (200, 195, "tests/b.py")), (2, 2))
+        self.assertEqual(got((300, 295, t), edits={(R, t): NOW - 250, (R, "src/a.py"): NOW - 250}), (2, 2))   # one count per path
+        # not sure: whose change, which file, or when it began. A known count stays
+        for rec in ((300, 295, t, False), (300, 295, "", False, ""), (0, 295, t, False), (1050, 295, t), (300, 295, "", False, R)):
+            self.assertEqual(got(rec), (None, None), rec)
+            self.assertEqual(got(rec, (200, 195, "tests/b.py")), (1, 1), rec)
+        self.assertEqual(got((0, 1000, t, False))[0], None)                        # ended with the test, begun nobody knows when
+        self.assertEqual(got((300, 295, t, True, Q)), (0, 0))
+        self.assertEqual(got((300, 295, t, True, Q), run=(1300, 500, Q)), (0, None))   # the run's own repo is not the card's
+        self.assertEqual(got((300, 295, t, True, Q), run=(1300, 500, "")), (0, None))
+        # the test command itself: snapshots it wrote, also in a repeat that has no step of its own; what ran before it is no change
+        for rec in ((1100, 1000, "tests/s.snap"), (1100, 999, "tests/s.snap", False), (1200, 1150, t), (1200, 1150, "", False, "")):
+            self.assertEqual(got(rec), (0, 0), rec)
+        twice = (full(1090, 50, 1, secs=10), full(1040, 50, secs=10))
+        self.assertEqual(got((1049, 1040, "tests/s.snap"), rows=twice)[0], None)
+        self.assertEqual(got((1050, 1040, "tests/s.snap"), rows=twice)[0], 0)
+        self.assertEqual(got((1100, 900, t)), (None, 0))                           # the command went on after the test
+
     def test_names(self):   # R1
-        yes = ["src/FooTest.java", "src/FooTests.cs", "src/FooSpec.scala", "src/FooIT.java", "src/foo_spec.rb", "a/foo_test.go", "a/b.test.ts", "a/b.spec.ts",
+        yes = ["tests/fixtures/a.csv", "src/FooTest.java","src/FooTests.cs", "src/FooSpec.scala", "src/FooIT.java", "src/foo_spec.rb", "a/foo_test.go", "a/b.test.ts", "a/b.spec.ts",
                "test_a.py"] + [d + "/x.py" for d in SP.DIRS]
         no = ["src/latest.py", "src/contest.py", "src/AUDIT.py", "docs/tests/a.py", "tests/README.md", ".git/tests/x", "src/a.py"]
         self.assertEqual(([x for x in yes if not SV.is_test(x)], [x for x in no if SV.is_test(x)]), ([], []))
@@ -154,6 +182,18 @@ class Live(unittest.TestCase):
         self.diff("tests/test_a.py", "tests/test_b.py")
         self.bash((1400, "rm tests/test_c.py; echo 1 > src/a.py"), mt=NOW + 50)
         self.assertEqual(self.got(), (3, False))
+
+    def test_script_change_after_the_pass_is_no_zero(self):   # R4
+        def after():
+            self.got()
+            return SV._SV["v"]["rows"][A]["after"]
+        for change, want in ((lambda: None, 0), (lambda: self.diff("tests/test_a.py", ago=300), 1), (lambda: self.diff("tests/test_a.py", ago=300, shared=True), None),
+                             (lambda: self.diff("tests/s.snap", ago=1010, secs=11, cmd="npm test"), 0), (lambda: self.diff("tests/README.md", "src/a.py", ago=300), 0)):
+            self.reset()
+            change()
+            self.assertEqual(after(), want)
+        with mock.patch.object(WR, "session_tests", lambda *a: None):   # not read
+            self.assertIsNone(after())
 
     def test_worktree_subagent_and_names(self):   # R1
         self.reset()

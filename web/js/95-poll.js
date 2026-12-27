@@ -203,6 +203,8 @@ function pollDown(bad, t0){
   document.documentElement.classList.add('agstale');
   document.getElementById('dot').classList.add('off');
   try{ buildSbar(); }catch(e2){}
+  // Overview drops what has expired (49h OVVD_KEEP). ⚠Not before the first state: SESS is still empty and would read «no sessions».
+  if(STATE_IN && mainView === 'ov' && typeof ovPaint === 'function') try{ ovPaint(); }catch(e2){ softErr('ovPaintDown', e2); }
 }
 document.getElementById('sreload').onclick=()=>location.reload();
 document.getElementById('bell').onclick=(e)=>{ e.stopPropagation(); if(!alarmOpen) ovCloseAll('alarm'); openAlarm(); };

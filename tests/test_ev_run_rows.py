@@ -122,6 +122,16 @@ class Whitelist(_Base):
         self.assertEqual(bad["steps"][0], {"name": "test", "n": None, "failed": None, "skip": None, "secs": 700.0})
         self.assertEqual(chk["steps"], [{"name": "test", "rc": 0, "n": 4, "failed": 1, "secs": 0.0, "skip": 0}])
 
+    def test_zero_mark(self):
+        """Only the exact mark of the hook passes, and only on a green step without counts."""
+        def step(rc=0, **kw):
+            return dict({"name": "test", "rc": rc, "n": 0, "failed": 0, "secs": 1}, **kw)
+        steps = [step(zero=True), step(), step(zero=1), step(zero="SENTINEL"), step(1, zero=True), step(zero=True, n=3), step(zero=True, failed=1)]
+        self.write([_check(self.repo, T, 0, steps=steps)])
+        got = EV.scan(self.repo)[0][0]["steps"]
+        self.assertEqual([s.get("zero") for s in got], [True] + [None] * 6)
+        self.assertNotIn("SENTINEL", json.dumps(got))
+
     def test_unknown_stays_unknown(self):
         self.write([_run(self.repo, T, "unknown", "none", None, None, None), _run(self.repo, T + 1, "pass", "none"), _run(self.repo, T + 2, ["pass"])])
         rows = EV.run_rows(self.repo)

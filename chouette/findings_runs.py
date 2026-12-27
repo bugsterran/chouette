@@ -52,7 +52,7 @@ def _cell(d):
         st = next((s for s in r["steps"] if s["name"] in FR_STEPS), None)
         if st is None:
             return (ts, "x", None, None, head) if r["rc"] == 0 else None
-        let = "u" if st["rc"] is None else "f" if st["rc"] else "p"
+        let = "u" if st["rc"] is None or st.get("zero") else "f" if st["rc"] else "p"   # zero: no test ran, so it proves nothing
     else:
         return None
     return ts, let, st.get("n") or None, st.get("failed") or None, head   # ⚠the writers put 0 for «not known»

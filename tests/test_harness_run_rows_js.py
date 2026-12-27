@@ -68,6 +68,20 @@ class RunRows(unittest.TestCase):
         self.assertIn("tests rc=1 · failed 1/4 · 3 skipped · 2s", h)
         self.assertNotIn("skipped", _res([dict(r, steps=[dict(r["steps"][0], skip=0)])]))
 
+    def test_run_without_tests_is_not_a_pass(self):
+        st = {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 2, "skip": 3, "zero": True}
+        r = {"kind": "check", "ts": 1790000000, "mode": "hook-test", "head": "abc1234", "dirty": False, "rc": 0, "steps": [st]}
+        h = _res([r])
+        self.assertIn(">no tests ran<", h)
+        for bad in ("PASS", "FAIL", "hnng", "hnpf"):
+            self.assertNotIn(bad, h)
+        self.assertIn(">실행된 테스트 없음<", _res([r], "ko"))
+        self.assertIn("PASS", _res([dict(r, steps=[dict(st, zero=x)]) for x in (1, "true")]))
+        old = _res([dict(r, steps=[{k: v for k, v in st.items() if k != "zero"}])])   # passed, count not known
+        self.assertIn('class="hnpf hnok">PASS', old)
+        self.assertNotIn("no tests ran", old)
+        self.assertIn('class="hnpf hnng">FAIL', _res([dict(r, rc=1)]))
+
     def test_report_empty_text_points_to_runs(self):
         js = "LANG = 'en'; console.log(JSON.stringify([hnReport({evidence: %s}), hnReport({evidence: []}), hnReport({})]))" % json.dumps([_run()])
         with_runs, none, missing = thj._js(js)

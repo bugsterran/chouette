@@ -368,8 +368,9 @@ function hnRes(list, bare){
   const rows = list.map(r => {
     r = r || {};
     if(r.kind === 'run') return hnRunRow(r);
+    const zero = r.rc === 0 && Array.isArray(r.steps) && r.steps.some(s => s && s.zero === true);   // exit code 0 of a run without tests is not a PASS
     return '<div class="hnrun' + (r.rc === 0 ? '' : ' hnng') + '"><span class=hnrh>' + hnRunHead(r)
-      + hnDirty(r.dirty) + ' ' + hnPF(r.rc === 0) + '</span>'
+      + hnDirty(r.dirty) + ' ' + (zero ? '<i class=hntm>' + esc(T('no tests ran')) + '</i>' : hnPF(r.rc === 0)) + '</span>'
       + '<span class=hnsteps>' + (Array.isArray(r.steps) ? r.steps.map(hnStep).join('') : '') + (Array.isArray(r.screen) ? r.screen.map(hnShot).join('') : '') + '</span></div>';
   });
   return '<div class=hnres>' + head + hnFold(rows, 5, 'ev') + '</div>';

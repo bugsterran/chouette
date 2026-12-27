@@ -324,6 +324,35 @@ class EvHook(unittest.TestCase):
         row = self.evt("PostToolUseFailure", "npm test", error="Exit code 1\n" + jest(2, 9))
         self.assertEqual((row["rc"], row["steps"][0]["n"], row["steps"][0]["failed"]), (1, 11, 2))
 
+    def test_zero_tests_are_marked(self):
+        """n 0 alone means «passed, count not known»."""
+        plain = {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0}
+        node = "\u2139 tests 0\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n"
+        cargo = "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+        for cmd, out in (("pytest -q", "3 skipped in 0.01s\n"), ("npm test", "No tests found, exiting with code 0\n"), ("node --test", node),
+                         ("go test ./...", "?   \tm/c\t[no test files]\n"), ("cargo test", cargo)):
+            row = self.run_row(cmd, out)
+            self.assertEqual((row["kind"], row["rc"], row["steps"]), ("check", 0, [dict(plain, zero=True)]), cmd)
+        self.assertIs(self.run_row("python3 -m unittest", "", stderr="Ran 0 tests in 0.000s\n\nOK\n")["steps"][0]["zero"], True)
+        for cmd, out in (("./gradlew test", "BUILD SUCCESSFUL in 3s\n"), ("npm test", cargo + "  10 passing (5ms)\n"), ("npm test", "all good\n"),
+                         ("pytest a && pytest b", "3 skipped in 0.01s\n")):
+            self.assertEqual(self.run_row(cmd, out)["steps"], [plain], cmd)
+        self.assertNotIn("zero", self.run_row("npm test", jest(0, 9))["steps"][0])
+        row = self.evt("PostToolUseFailure", "pytest -q", error="Exit code 5\nno tests ran in 0.01s\n")
+        self.assertEqual((row["rc"], "zero" in row["steps"][0]), (5, False))
+        row = self.run_row("pytest -q | tail -3", "3 skipped in 0.01s\n")   # exit code lost: unknown says it already
+        self.assertEqual((row["res"], "zero" in row["steps"][0]), ("unknown", False))
+
+    def test_zero_is_not_read_from_part_of_a_saved_output(self):
+        p = os.path.join(self.d, "out.txt")
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("5 passed in 0.1s\n" + ("y" * 300 + "\n") * 300 + "3 skipped in 0.01s\n")
+        row = self.run_row("npm test", "", persistedOutputPath=p, persistedOutputSize=os.path.getsize(p))
+        self.assertNotIn("zero", row["steps"][0])
+        resp = {"stdout": "", "stderr": "", "persistedOutputPath": p, "persistedOutputSize": os.path.getsize(p)}
+        row = self.evt("PostToolUse", "npm test", tool_response=resp, transcript_path=os.path.join(self.d, "s.jsonl"))
+        self.assertEqual((row["rc"], "zero" in row["steps"][0]), (0, False))
+
     def test_reinterpreted_exit_code_is_not_zero(self):
         """Claude Code reports exit 1 of a last `grep` as a success «No matches found»; with `&&` that 1 can be the test's."""
         row = self.run_row("npm test && grep x y", returnCodeInterpretation="No matches found")

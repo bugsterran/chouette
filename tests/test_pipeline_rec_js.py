@@ -11,7 +11,7 @@ from tests._load import ROOT, js_all, js_fn
 from tests._node import node_e
 
 FNS = ("plRecOf", "plRecDraft", "plRecOver", "plRecTpl", "plRecClean", "plRecPoll", "plRecSettle", "plRecStepName", "plRecCounts", "plRecShown", "plRecHtml",
-       "plRecText", "plSchemaText", "plRecOpen", "plRecClose", "plRecPanel", "plRecSend", "plRecSet", "plRecPreview", "plRecClick", "plRecChange",
+       "plRecText", "plSchemaText", "plRecOpen", "plRecClose", "plRecPanel", "plRecSend", "plRecFree", "plRecUndone", "plRecSet", "plRecPreview", "plRecClick", "plRecChange",
        "plStartOnly", "plNewDis", "plTplList", "plDraftText", "plDraftOpt", "plNewNameErr", "plPreviewOld", "plNewSend", "plStartFetch", "plHeadRow", "plCur", "plBody", "plDraftEsc")
 
 STUBS = r"""
@@ -25,12 +25,13 @@ async function postJSON(u, b){ POSTS.push([u, b]); if(u === '/api/pipelines/crea
 let SS = [{ sid: 's1aaaaaaaa', id: 'agent-1', login: true, project: 'p', model: 'opus', sh: false }, { sid: 's2bbbbbbbb', id: '', login: false, project: 'p' }];
 const SESS = [{ sid: 's1aaaaaaaa', cwd: '/r/p' }];
 function plSessions(){ return SS; } function sid8(s){ return s.slice(0, 8); }
-function plPaint(){ PAINTS++; } function plRefocus(){} function plDraftSet(d){ DR.push(d); }
+function plPaint(){ PAINTS++; } let FOC = []; function plRefocus(...s){ FOC.push(s); } function plDraftSet(d){ DR.push(d); }
 function plAgSet(){} function plgShow(s){ return s; } function plgTplShow(s){ return s; } let MODE = 'watch'; function plModeSet(m){ MODE = m; } function plWatchOn(){ return MODE === 'watch'; } async function plLoad(){} async function plLoadProjs(){}
 let PLNEW = null, PLDRAFT = null, PLSTD = false, PLST_PV = null, PLAG = false, PLRUN = null, PLESC_MENU = false, PL_TPLS = [['empty', 'Empty pipeline (one stage)']], ARCH_PL = 'arch-map';
 let DIRTY = [], PICKS = []; function plDirty(n){ return DIRTY.includes(n); } function plSelPick(v){ PICKS.push(v); PLS.sel = v; }
 function plBorrowOf(){ return null; } function plLiveProjs(){ return {}; } function plMem(){} function plKnown(){} function wfBtns(){ return ''; } function plBorrowChips(){ return ''; }
 function plPickHtml(){ return ''; } function plNewBtn(){ return ''; } function plNewForm(){ return ''; } function plTplPick(){ return '<TPL/>'; } function plSugBody(){ return '<SUG/>'; }
+let ALERT = null; const BODY = {}, document = { activeElement: BODY, body: BODY, querySelector: () => ALERT };   // ALERT = the form's message node
 function plMenuOpen(){ return false; } function plEscOwned(){ return false; } var mainView = 'pipe';
 let PLS = { proj: '/r/p', std: '', wf: null, sel: '', data: { '/r/p': { ok: true, pipelines: [], suggest: [{ name: 'guess', title: 'Guess', stages: [{ title: 'A' }] }], std: [] } } };
 const REC = x => Object.assign({ ok: true, now: 1, ready: true, days: 30, n: 24, steps: [{ k: 'live', name: '', n: 21 }, { k: 'test', name: '', n: 11 }, { k: 'skill', name: 'ship<b>', n: 10 }],
@@ -188,6 +189,25 @@ class PipelineRec(unittest.TestCase):
         self.assertIn("The steps changed", r[2])
         self.assertIn("data-plrecun", r[2])
         self.assertIn("data-plrecig", r[3])
+
+    def test_undo_keeps_the_strip_until_the_reply(self):   # R4: cleared at once, the strip blinked and focus fell to <body>
+        go = "await load(REC()); press('data-plrecig'); await tick(); PEND.pop().ok(REC({ mode: '', ig: true, draft: null })); await tick(); FOC = []; press('data-plrecun'); await tick();"
+        end = "PEND.pop().%s; await tick();" + _out("[mid, plRecHtml(), FOC, PLREC.note, PLREC.busy, POSTS.length]")
+        ok, no = "ok(REC())", "no(new Error('x'))"
+        mid, h, foc, note, busy, n = _run(go + "const mid = plRecHtml(); press('data-plrecun'); await tick();" + end % ok)
+        self.assertRegex(mid, r"Ignored.*data-plrecun disabled")
+        self.assertEqual((n, note, busy), (2, None, False))            # a second press while waiting posts nothing
+        self.assertIn("data-plrecig", h)
+        self.assertEqual(foc, [["[data-plrecig]", "[data-plnewm]"]])
+        self.assertEqual(_run(go + "const mid = 0;" + end % no)[1:5], ["", [["[data-plrecig]", "[data-plnewm]"]], None, False])   # a failed poll clears the note too
+        for moved in ("document.activeElement = { closest: () => null };", "PLS.proj = '/r/q';"):
+            self.assertEqual(_run(go + "const mid = 0;" + moved + end % ok)[2:4], [[], None])   # focus or project moved on: left alone
+        self.assertEqual(len(_run(go + "const mid = 0; document.activeElement = { closest: s => s === '.plrec' ? {} : null };" + end % ok)[2]), 1)
+
+    def test_refused_confirm_scrolls_the_message_in(self):   # R3: focus goes to «Name» without scrolling
+        r = _run("const S = []; ALERT = { scrollIntoView: o => S.push(o) }; PLNEW = { name: 'n1', title: '', tpl: 'empty', diff: '', busy: false, err: '' }; await plNewSend(false); const n = S.length;"
+                 "WRITE = { ok: false, code: 'preview' }; await plNewSend(true);" + _out("[n, S, PLNEW.err]"))
+        self.assertEqual(r, [0, [{"block": "nearest"}], "The draft changed — preview it again"])
 
     def test_ended_ignore_leaves_no_dead_undo(self):   # R4: the steps changed and nothing is ignored any more
         r = _run("await load(REC()); press('data-plrecig'); await tick(); PEND.pop().ok(REC({ mode: '', ig: false, steps: [], key: '', draft: null })); await tick();" + _out("plRecHtml()"))

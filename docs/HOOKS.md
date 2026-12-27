@@ -254,6 +254,7 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 
 - Row when the call's exit code is the run's own (`npm test`, `cd x && npm test`, `a && npm test 2>&1`): kind `check` =
   `mode` (`hook-<kind>` or `gate-<kind>`), repo, short commit, dirty, `rc`, one step (kind, `rc`, seconds, counts if read).
+  `n` `0` = count not known; `zero` `true` = the summary says no test ran, shown as «no tests ran», never as a pass.
 - Row when it is not (`npm test | tail -5`, `npm test; echo`): kind `run` = no `rc`, `res` `pass`·`fail`·`unknown`,
   `src` `sum` (read from the summary)·`none`, one step with `n`, `failed`, `skip`, `secs` (`null` = not known). ⚠It is
   never gate evidence: `requireGates` and every result count ignore it.

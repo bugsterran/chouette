@@ -236,7 +236,8 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 | `gh run watch`/`view` `<id> --exit-status`(`-R`/`--repo` 없이) | 종류 `ci` 줄: `rc`, 저장소, 짧은 커밋만 |
 
 - 호출의 종료 코드가 그 실행의 것일 때(`npm test`, `cd x && npm test`, `a && npm test 2>&1`): 종류 `check` = `mode`(`hook-<종류>`
-  또는 `gate-<종류>`), 저장소, 짧은 커밋, dirty, `rc`, 단계 하나(종류, `rc`, 초, 읽었으면 개수).
+  또는 `gate-<종류>`), 저장소, 짧은 커밋, dirty, `rc`, 단계 하나(종류, `rc`, 초, 읽었으면 개수). `n` `0` 은 개수 모름,
+  `zero` `true` 는 요약에 돌린 테스트가 없다고 나온 것이다. 통과가 아니라 «실행된 테스트 없음» 으로 보인다.
 - 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약에서
   읽음)·`none`, 단계 하나에 `n`·`failed`·`skip`·`secs`(`null` = 모름). ⚠게이트 증거가 아니다. `requireGates` 와 모든 결과 집계가
   무시한다.

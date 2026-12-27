@@ -31,6 +31,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Overview and Harness: a test run in which no test ran (all skipped, or no test files) no longer counts as a pass. "Gate runs" says "no tests ran", the session card shows the result as unknown, and such a run does not resolve a failure in Findings.
+- Overview: when the viewer server stops, test results on session cards disappear after two minutes instead of staying green.
+- Pipelines: when a new pipeline file is refused because something changed after the preview, the message appears above the preview, where it can be seen, instead of below it.
+- Tour: the steps for an empty Pipelines tab and for security checks name the buttons that are really on the screen, and the demo offers the "Review only" template the tour mentions.
 - Harness: a project that records many gate and test runs no longer pushes out the records of other projects. Each project keeps its own latest runs.
 - Settings: when `disableAllHooks` or your organization's `allowManagedHooksOnly` keeps Chouette's hooks from running, the «Approval hook» row says «Hook turned off» with the reason, and a warning says that «Awaiting approval» will not show. Both used to look connected.
 - Settings: the warning that «Awaiting approval» will not show goes away within five minutes of fixing the setting; it stayed for up to half an hour.

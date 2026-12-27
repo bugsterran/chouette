@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A run that tested nothing read as a green pass** (`hooks/evf_sum.py` `zero` · `hooks/ev_hook.py` `_step` · `findings_runs._cell` · 47b `hnRes` · 48f `plEvLine`).
+  - Cause: the writer puts `n 0` for «count not known», so all skipped, «No tests found» and Gradle's `BUILD SUCCESSFUL` left the same step, and it could close a red.
+  - ⇒ The step of such a run carries `zero: true` (written only when true): no PASS badge in «Gate runs», «no tests ran» on the stage card, and in the findings archive the letter `u`.
+  - ⚠`n 0` without `zero` stays «passed, count not known», as do all rows older than this change. `rc` stays 0: a gate must not block a repo that has no tests.
+  - ⚠When in doubt no mark: `zero` needs one no-tests summary per run, nothing that passed in any wording (`10 passing`), no `BUILD SUCCESSFUL`, and the whole output (a saved large output is read from its end only).
+  - ⚠mocha's `0 passing` is not read and stays «passed, count not known». Tests `test_evf_sum.py` `test_zero*`, `test_ev_hook.py` `test_zero_*`.
 - **Almost no test run left evidence, and one busy repo erased the others' rows** (`hooks/ev_hook.py`, `hooks/evf_shell.py` · `evf_cmd.py` · `evf_sum.py` · `evf_store.py`).
   - Cause: agents run `npm test | tail -5` or `a; npm test; b`, so the call's exit code is not the run's (★2026-12-25, 14 days, other repos: 2 of 1,969 recognised runs owned it). The writer kept the newest 200 rows of all repos together.
   - ⇒ Such a run is a kind `run` row: `res` from the printed summary, ⚠never an `rc` key (an old reader takes a missing rc under `check` for a FAIL). `evf_store.trim` cuts only the repo just written.

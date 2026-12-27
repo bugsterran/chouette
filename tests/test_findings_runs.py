@@ -184,6 +184,17 @@ class Files(unittest.TestCase):
         FR.harvest()
         self.assertEqual(self.stored(), [c(90, "f", 10, 2), c(80, "p", 10), c(70, "u"), c(60, "f"), c(50, "p", 30), c(40, "u"), c(30, "x")])
 
+    def test_run_without_tests_closes_nothing(self):   # R2
+        zero = self.gate(100, 0, [("test", 0, 0, 0)], mode="hook-test")
+        self.write(self.ev(9000, "fail"), zero)
+        self.assertEqual(self.run_item()["state"], "resolved")   # an unsized red: a pass without a count closes it
+        zero["steps"][0]["zero"] = True
+        self.write(self.ev(9000, "fail"), zero)
+        shutil.rmtree(os.path.dirname(FR._path(self.key)), ignore_errors=True)
+        self.assertEqual(self.run_item()["state"], "unresolved")
+        FR.harvest()
+        self.assertEqual(self.stored(), [c(9000, "f"), c(100, "u")])
+
     def test_repo_without_pipeline_listed(self):   # R1
         self.write(self.ev(3 * 3600, "fail", 40, 2))
         it = self.run_item()

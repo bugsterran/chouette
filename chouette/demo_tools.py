@@ -333,6 +333,16 @@ DEMO_PIPE = {"name": "change-flow", "ok": True, "errs": [], "sha": "0d1e2m3o4p5i
                  {"title": "리뷰", "agent": "code-reviewer", "onFail": {"goto": "구현", "max": 1}, "ui": {"x": 788, "y": 24}}]}
 # Definition of the ended demo `release-check` run: «Since your last visit» grades «pass» only when `cur` is the last defined stage.
 DEMO_PIPE_REL = dict(DEMO_PIPE, name="release-check", sha="0r1e2l3c4h5e6c7k", title="Release check — acme-web")
+# The «Review only» template the tour names. ⚠A copy: demo code may not import the pipeline feature (test_demo_pipelines_empty.py compares them).
+DEMO_STD = {"name": "review", "ok": True, "errs": [], "title": "리뷰만", "use": "", "rules": "Never commit or push.",
+            "defaults": {"model": "inherit", "retry": 0}, "after": 0, "stages": [
+                {"title": "맥락 파악", "agent": "general-purpose",
+                 "instr": "Read the change and its purpose. Summarise what it does and which files matter. Change nothing."},
+                {"title": "리뷰", "agent": "code-reviewer"}],
+            "std": True, "src": "https://google.github.io/eng-practices/review/reviewer/looking-for.html",
+            "chain": [{"title": "맥락 파악", "role": "P", "opt": False}, {"title": "리뷰", "role": "R", "opt": False},
+                      {"title": "지적 검증", "role": "C", "opt": True}],
+            "gp": ["맥락 파악"]}
 
 
 def _demo_catalog(demo_proj):
@@ -372,7 +382,7 @@ def _demo_pipelines(proj, demo_proj, empty_proj=None, unlisted=()):
     pls = [json.loads(json.dumps(p)) for p in (DEMO_PIPE, DEMO_PIPE_REL)] if proj == demo_proj else []
     return 200, {"ok": True, "proj": proj, "pipelines": pls, "agents": agents, "catalog": _demo_catalog(demo_proj),
                  "models": ["inherit", "fable", "opus", "sonnet", "haiku"], "roles": {}, "default_tasks": {}, "skills": [],
-                 "rule_files": [], "workflows": [], "suggest": [], "std": [],
+                 "rule_files": [], "workflows": [], "suggest": [], "std": [json.loads(json.dumps(DEMO_STD))],
                  "apply": {"mode": "auto", "global": "auto", "own": None}}
 
 

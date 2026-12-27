@@ -24,7 +24,8 @@ class DemoPipelinesWorkflowProject(unittest.TestCase):
         self.assertTrue(self.w.wf_runs("search"))   # the run the «Working now» row opens lives in this folder
         code, b = self.get("proj=" + self.search)
         self.assertEqual(code, 200)
-        self.assertEqual((b["proj"], b["pipelines"], b["std"], b["suggest"]), (self.search, [], [], []))
+        self.assertEqual((b["proj"], b["pipelines"], b["suggest"]), (self.search, [], []))
+        self.assertEqual([x["name"] for x in b["std"]], ["review"])
 
     def test_project_chips_unchanged(self):
         code, b = self.get("")

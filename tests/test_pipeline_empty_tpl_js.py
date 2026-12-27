@@ -167,6 +167,16 @@ class PipelineEmptyTpl(unittest.TestCase):
         self.assertTrue(all(p[1]["dry"] for p in posts))                  # never a write without «Confirm — create»
         self.assertEqual(nm, "main")
 
+    def test_refusal_is_above_the_diff(self):
+        # Below a long diff the message was off screen, so a refused «Confirm — create» looked like a dead button.
+        r = run("let PLS = {proj: '/p', data: {}}; function plStdList(){ return ''; } function plTplList(){ return []; } function diffHtml(d){ return d; } function agLang(){ return ''; }\n"
+                + "".join(js_fn(n) + "\n" for n in ("plNewNameErr", "plBackBtn")) + js_fn("plNewForm") +
+                "\nPLNEW = {name: 'Bad Name', title: '', tpl: '', diff: '+x', err: 'draft <b> changed'}; const a = plNewForm(); PLNEW.err = ''; console.log(JSON.stringify([a, plNewForm()]));")
+        h, clean = r
+        self.assertIn("role=alert>draft &lt;b> changed</div><pre>+x</pre>", h)
+        self.assertLess(h.index("Name: lowercase"), h.index("role=alert"))   # the input handler writes into the first .plnerr = the name check
+        self.assertNotIn("role=alert", clean)
+
     def test_start_panels_close_each_other(self):
         # Alternating «Ask AI for a draft» and «Start from a template» showed both panels at once.
         s = _src("48e-pipeline-new.js")

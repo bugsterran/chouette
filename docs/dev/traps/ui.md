@@ -4,6 +4,21 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**Data with an expiry needs a repaint while the server is down** (`95-poll.js` `pollDown` · `49h` `ovVdData`). `ovPaint` ran only after a good poll, so a verdict past `OVVD_KEEP` stayed green beside «Disconnected» (★2026-12-27: 9 lines still shown at reply age 139–157 s).
+  - ⇒ `pollDown` calls `ovPaint` on Overview, last and in its own `try`: a throw there must not hide «Disconnected».
+  - ⚠Only after `STATE_IN`: before the first state `SESS` is empty and the page would say «no sessions».
+
+- ⚠**A form message drawn below a long diff is off screen, and `plRefocus` does not scroll** (`48e` `plNewForm` · `plNewSend`). A refused «Confirm — create» looked like a dead button (★1920×1000: message at y 956–977, visible area ends at 960).
+  - ⇒ The message is above the `<pre>` with `role=alert`; after a refusal it is brought in with `scrollIntoView({block: 'nearest'})`.
+  - ⚠Keep it after the name check: the input handler writes into the first `.plnerr`.
+
+- ⚠**Refocus after an «Undo» needs the reply first** (`48o` `plRecUndone`). Clearing the note before the forced poll removed the strip, so its «Ignore» did not exist yet and focus fell to `<body>`.
+  - ⇒ The note stays (`note.pend`, «Undo» disabled) until the poll ends, and is cleared after a failed poll too.
+  - ⚠Move focus only when it is on `<body>` or in the strip and the project is the same (`plRecFree`), and repaint with `plPaint(true)`: a plain `plPaint()` drops the focus of wherever the person went.
+
+- ⚠**A tour text names a button in every state it can have** (`98b` `tourBody`; guard `TourDrift`). «Security issues N ↗» reads «Security check ↗» before the first results, and a project without a pipeline has no enabled «Edit».
+  - ⇒ One sentence for both states. ⚠Do not branch on the DOM: the map can load after the bubble is drawn.
+
 - ⚠**A poll morph must not run while an Overview divider is dragged** (`49-overview.js` `ovPaint` · `49g-overview-split.js` · 81i key `ovg`). The markup holds the last saved size, so a morph puts it back over the dragged one and can drop the captured grip.
   - ⇒ `ovPaint` skips the morph and the card refit while `body.dragging` is set; the first paint after release applies the new rows.
   - ⚠Saved sizes must be in `ovHtml`'s markup (`style`, class `ovhs`): set by hand on the node only, the next morph removes them.

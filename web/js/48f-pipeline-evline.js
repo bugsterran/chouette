@@ -40,7 +40,7 @@ function plEvLine(rows, L, commits, link){
     const badTxt = !bad ? '' : bad.name === 'screen' && scBad.length ? T('screen ') + scTag(scBad[0]) + (scBad.length > 1 ? ' +' + (scBad.length - 1) : '')
       : bad.name + (bad.failed > 0 ? ' ' + T('failed ') + bad.failed + (bad.n > 0 ? '/' + bad.n : '') : ' rc=' + bad.rc);
     body = r.rc === 0
-      ? [T('gate PASS'), t && t.n > 0 ? TV({msg: '{n} tests', vars: {n: t.n}}) : '', sc.length ? T('screen ') + scOk + '/' + sc.length : ''].filter(Boolean).join(' · ')
+      ? [T('gate PASS'), steps.some(s => s && s.zero === true) ? T('no tests ran') : '', t && t.n > 0 ? TV({msg: '{n} tests', vars: {n: t.n}}) : '', sc.length ? T('screen ') + scOk + '/' + sc.length : ''].filter(Boolean).join(' · ')
       : T('gate FAIL') + (badTxt ? ' · ' + badTxt : '');
     steps.forEach(s => { if(s) tip.push(s.name + ' rc=' + s.rc + ' n=' + (s.n || 0) + ' failed=' + (s.failed || 0) + ' ' + (s.secs || 0) + 's'); });
     if(sc.length) tip.push(T('screen ') + sc.map(x => scTag(x) + (x.ok ? ' ok' : ' FAIL')).join(', '));

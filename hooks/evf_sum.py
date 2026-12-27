@@ -2,6 +2,7 @@
 
 res is "pass", "fail" or "unknown"; each number is an int, or None when the output does not tell it. Unknown has three Nones.
 A fail may have passed None (`tail -1` of unittest shows only the failures).
+`zero(text, cut, runs)` -> True when the output says that no test ran (all skipped, none found). `read` calls that unknown.
 Formats: vitest, jest, node:test (spec, TAP), pytest, unittest, Gradle, Maven, go, cargo.
 ⚠Metadata only (AGENTS.md rule 1): only fixed words, ints and None leave this module, never a piece of the text.
 ⚠A false pass is the worst error: a pass needs passed >= 1, no failure, no fail marker and output that was not cut.
@@ -68,6 +69,15 @@ _BAD = _rx(
 )
 # A red exit code echoed anywhere in a line: `test exit: 1`, `rc=1 done`, `=== exit 1 ===`. Same effect as _BAD, but search().
 _EXIT = _rx(r"(?i)(?<![a-z])(?:exit(?:ed)?|rc)(?: with)?(?:[ _-]?(?:code|status))?(?: ?[:=] ?[1-9]\d{0,2}(?![\w.])| ?[1-9]\d{0,2}\W{0,40}$)")
+
+# zero(): lines and words that say no test ran.
+_Z_NONE = _rx(r"No test(?: file)?s found(?:, exiting with code 0| related to files changed since .{1,80})|(?:=+ )?no tests ran in [\d.]{1,20}s(?: =+)?"
+              r"|Tests: +0 total|Tests +no tests")
+_Z_GO = _rx(r"\?   \t\S+\t\[no test files\]|ok  \t\S+\t.{0,120}\[no tests to run\]")
+_Z_MVN = _rx(_LOG + r"No tests to run\.")
+_Z_WORDS = ("skipped", "deselected", "todo", "warning", "warnings")   # ⚠not xfailed: such a test ran
+_Z_RAN = _rx(r"[1-9][\d,]{0,12} {1,3}pass|[1-9]\d{0,8} measured;")   # a runner read() does not know (mocha `10 passing`), cargo benches
+_Z_BUILD = _rx(r"BUILD SUCCESSFUL\b")   # ⚠Gradle prints no count of passed tests
 
 
 def _lines(text):
@@ -262,6 +272,94 @@ def _read(text, cut, runs):
     if cut or bad or total.weak or not passed or runs is None or total.found < runs:
         return UNKNOWN
     return "pass", passed, failed, skipped
+
+
+def _zero_items(m):
+    return all(word in _Z_WORDS or not int(n) for n, word in _ITEM.findall(m.group(1)))
+
+
+def _zero_node(b):
+    return b.get("pass") == 0 and b.get("fail") == 0 and not b.get("cancelled") and b.get("tests") == b.get("skipped", 0) + b.get("todo", 0)
+
+
+def _zero(text, cut, runs):
+    if cut or runs is None or len(text) > MAX_CHARS or text.count("\n") >= MAX_LINES or _Z_RAN.search(_ANSI.sub("", text)):
+        return False   # ⚠a long text is read in part: the tests that ran can be in the other part
+    seen, blocks, ran, skip, mvn, built = set(), [], 0, False, False, 0   # seen: zero summaries, a repeated one once
+    for raw in _lines(text):
+        ln = raw.strip()
+        m = _NODE.fullmatch(ln)
+        if m:
+            if not blocks or m.group(1) in blocks[-1]:
+                blocks.append({})
+            blocks[-1][m.group(1)] = int(m.group(2))
+            continue
+        if not ln:
+            continue
+        m = _UT_END.fullmatch(ln)
+        if ran:   # unittest: `Ran 3 tests` needs `OK (skipped=3)`
+            if not m or m.group(2) != "skipped=%d" % ran:
+                return False
+            seen.add(("unittest", ran))
+            ran = 0
+            continue
+        m = _UT_RAN.fullmatch(ln)
+        if m:
+            ran = int(m.group(1))
+            if not ran:
+                seen.add("unittest")
+            continue
+        if _Z_NONE.fullmatch(ln) or _Z_GO.fullmatch(ln):
+            seen.add(ln)
+            continue
+        if _BAD.match(ln) or _EXIT.search(ln) or _Z_BUILD.match(ln) or _GRADLE.fullmatch(ln):
+            return False
+        if _MVN_OK.fullmatch(ln):
+            built += 1
+            continue
+        m = _MAVEN.fullmatch(ln)
+        if m or _Z_MVN.fullmatch(ln):
+            if m and m.group(1) != m.group(4):
+                return False
+            mvn = True
+            continue
+        m = _VITEST.fullmatch(ln) or _JEST.fullmatch(ln)
+        if m and not _whole(m):
+            return False
+        m = m or _PYTEST.fullmatch(ln)
+        if m:
+            if not _zero_items(m):
+                return False
+            seen.add(ln)
+            continue
+        m = _CARGO.fullmatch(ln)
+        if m:
+            if int(m.group(1)) or int(m.group(2)):
+                return False
+            seen.add(("cargo", len(seen)))   # two crates can have equal lines
+            continue
+        m = _GO_TEST.fullmatch(ln)
+        if m:
+            if m.group(1) != "SKIP":
+                return False
+            skip = True
+            continue
+        if _GO_PKG.fullmatch(ln):
+            if not skip:   # -v prints the tests of a package above its line
+                return False
+            seen.add(ln)
+            skip = False
+    if ran or not all(_zero_node(b) for b in blocks) or bool(built) != mvn:
+        return False
+    return len(seen) + len({tuple(sorted(b.items())) for b in blocks}) + built >= max(runs, 1)
+
+
+def zero(text, cut=False, runs=1):
+    """True when every run in `text` says that it ran no test. ⚠In doubt False: the caller then keeps «passed, count not known»."""
+    try:
+        return isinstance(text, str) and _zero(text, cut, runs)
+    except Exception:  # noqa: BLE001 — a hook must never trap a session
+        return False
 
 
 def read(text, cut=False, runs=1):

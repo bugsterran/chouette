@@ -54,6 +54,11 @@ def run(ago, res="pass", n=30, failed=0, secs=None, mode="hook-test"):
     return {"kind": "run", "ts": NOW - ago, "mode": mode, "res": res, "steps": [{"name": "test", "n": n, "failed": failed, "secs": secs}]}
 
 
+def zero(row):
+    """The row with the mark «no test ran» on its first step (hooks/ev_hook.py writes it)."""
+    return dict(row, steps=[dict(row["steps"][0], zero=True)] + row["steps"][1:])
+
+
 def log(sid, *steps, commits=()):
     """work_log() row; a step is an age in seconds (a test) or (age, code)."""
     st = sorted([NOW - x, "t"] if isinstance(x, int) else [NOW - x[0], x[1]] for x in steps)
@@ -134,6 +139,22 @@ class Card(unittest.TestCase):
 
     def test_no_test_ran_is_not_a_pass(self):   # R2
         self.assertEqual(card(ed(9000), [log(A, 810)], [run(800, n=0)])[0], "unk")
+        # a check row says it with a mark: a zero without one is a count that was not recorded
+        e, two, red = ed(9000), [log(A, 810, 610)], chk(800, 1, "hook-test", test=(1, 10, 2))
+        ok = chk(600, 0, "hook-test", test=(0, 0, 0))
+        self.assertEqual(card(e, two, [red, ok]), ("pass", None, None, 0))
+        self.assertEqual(card(e, two, [red, zero(ok)]), ("unk", None, None, 0))
+        self.assertEqual(card(e, two, [zero(ok)], runs=[(700, 500)]), ("unk", None, None, 0))
+        self.assertEqual(ask({A: e}, two, [red, zero(ok)], runs=[(900, 500)])[1], ["unk"])
+        self.assertEqual(card(e, two, [red, zero(dict(ok, rc=None))])[0], "unk")
+        # it closes no red step: a later pass of another step leaves that one open, its own pass does not
+        three, screen = [log(A, 810, 610, 410)], chk(800, 1, screen=(1, 8, 2))
+        self.assertEqual(card(e, three, [screen, zero(chk(600, screen=(0, 0, 0))), full(400)])[0], "gfail")
+        self.assertEqual(card(e, three, [red, zero(ok), full(400, 10)])[0], "pass")
+        self.assertEqual(card(e, three, [red, zero(ok), fast(400)])[0], "unk")
+        # a red row stays red, and its zero step passed nothing
+        self.assertEqual(card(e, [log(A, 810)], [zero(chk(800, 1, test=(0, 0, 0)))])[0], "gfail")
+        self.assertEqual(card(e, two, [red, zero(chk(600, 1, tests=(0, 0, 0), arch=(1, 1, 1)))])[:3], ("fail", 10, 2))
 
     def test_count_starts_at_the_step(self):   # R1
         """Without a duration the row's end is all it gives; with one, the time between the steps of a gate is missing."""
@@ -195,6 +216,12 @@ class Card(unittest.TestCase):
         self.assertEqual(card({**docs, **ed(300)}, [log(A, 200)], [full(190)]), ("pass", 100, None, 0))
         for f in ("tests/test_a.py", "requirements-dev.txt", "CMakeLists.txt", "conf.json", "src/docs/a.js", "license_check.py"):
             self.assertTrue(SV.is_code(f), f)
+        # data under a test folder changes a result; a README there does not
+        for f in ("tests/fixtures/a.csv", "pkg/mocks/deep/b.TXT", "/nowhere/app-wt/tests/a.csv"):
+            self.assertTrue(SV.is_code(f), f)
+        for f in ("tests/README.md", "tests/README.txt", "tests/a.log", "docs/tests/a.csv", "data/a.csv", "tests.csv"):
+            self.assertFalse(SV.is_code(f), f)
+        self.assertEqual(card({**ed(900), (R, "tests/fixtures/a.csv"): NOW - 100}, [log(A, 200)], [full(190)])[3], 1)
 
     def test_card_is_about_the_repo_of_the_newest_edit(self):   # R1
         e = {**ed(3000), **ed(100, repo=Q)}
@@ -217,6 +244,25 @@ class Owner(unittest.TestCase):
         # too early, or another kind of step
         for st in (2311, (2010, "b")):
             self.assertIn(ask({A: ed(3000)}, [log(A, st)], row)[0]["st"], ("unk", "none"))
+
+    def test_pass_a_session_without_a_link_may_have_run(self):   # R4
+        """B works in another repo and tests in this one: `cd app && npm test`."""
+        def got(b, *rows, a=(1000,), kind="t", **kw):
+            edits = {A: ed(3000), B: ed(3000, repo=Q)}
+            return ask(edits, [log(A, *a), log(B, *[(x, kind) for x in b])], rows, sids=(A, B), **kw)
+        red, ok = full(990, 10, 2, secs=5), full(950, 231, secs=5)
+        self.assertEqual(got((956,), red, ok)[0]["st"], "unk")
+        self.assertEqual(got((956,), red, ok, runs=[(1100, 500)])[1], ["unk"])
+        self.assertEqual(got((890,), full(880, 231, secs=5))[0]["st"], "unk")      # A's own run was killed
+        self.assertEqual(got((890,), fast(880, secs=5))[0]["st"], "unk")
+        # B's step is older than mine, of another kind, or taken after the run began: mine
+        for b, kind in ((1001, "t"), (956, "b"), (900, "t")):
+            self.assertEqual(got((b,), red, ok, kind=kind)[0]["st"], "pass", (b, kind))
+        # a red row keeps its owner, also over an older pass, and so does a row without a duration
+        self.assertEqual(got((956,), full(990, secs=5), full(950, 231, 3, secs=5))[0]["nf"], 3)
+        self.assertEqual(got((956,), run(950, n=9))[0]["st"], "pass")
+        # a later pass of my own is one again
+        self.assertEqual(got((956,), red, ok, full(700, 10, secs=5), a=(1000, 706))[0]["st"], "pass")
 
     def test_step_with_its_row_owns_no_later_one(self):   # R4
         mine, e = run(990, n=12, secs=10), {A: ed(3000), B: ed(3000)}
@@ -493,7 +539,7 @@ class Reply(unittest.TestCase):
     def test_edit_in_a_removed_folder_is_not_a_zero(self):   # R1
         """No git root is found any more: it may have been a worktree of this repo."""
         a = os.path.join(self.wt, "src", "a.py")
-        for p, want in (("/nowhere/app-wt/src/a.py", None), ("/nowhere/app-wt/notes.md", 0), (os.path.join(self.tmp, "gone", "a.py"), 0)):
+        for p, want in (("/nowhere/app-wt/src/a.py", None), ("/nowhere/app-wt/tests/a.csv", None), ("/nowhere/app-wt/notes.md", 0), (os.path.join(self.tmp, "gone", "a.py"), 0)):
             self.files = {A: {a: NOW - 5000, p: NOW - 50}}
             SV._SV.update(at=0.0, v=None)
             self.assertEqual(self.route()[1]["rows"][A]["after"], want, p)

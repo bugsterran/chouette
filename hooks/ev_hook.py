@@ -381,10 +381,13 @@ def output_of(ev):
 def _step(ev, name, secs, run, rc=None):
     """(res, step) of a run: a `check` step when rc is its own, else a `run` step with null for what is not known.
     ⚠Only the output of a test run that evf_shell found is read (AGENTS.md rule 1), not of a gate that is named «test»."""
-    res, passed, failed, skipped_ = "unknown", None, None, None
+    res, passed, failed, skipped_, zero = "unknown", None, None, None, False
     if run and name == "test":
         text, cut = output_of(ev)
         res, passed, failed, skipped_ = _mod("evf_sum").read(text, cut, run["runs"])
+        if rc == 0 and res == "unknown":
+            resp = ev.get("tool_response")   # ⚠a saved output is read from its end only: a run that passed can stand above it
+            zero = _mod("evf_sum").zero(text, cut or bool(isinstance(resp, dict) and resp.get("persistedOutputPath")), run["runs"])
     n = None if passed is None or failed is None else passed + failed
     if rc is None:
         return res, {"name": name, "n": n, "failed": failed, "skip": skipped_, "secs": secs or None}
@@ -393,6 +396,8 @@ def _step(ev, name, secs, run, rc=None):
     step = {"name": name, "rc": rc, "n": n or 0, "failed": failed or 0, "secs": secs}
     if skipped_ is not None:
         step["skip"] = skipped_
+    if zero:
+        step["zero"] = True   # ⚠n 0 alone means «passed, count not known»; written only when true
     return res, step
 
 

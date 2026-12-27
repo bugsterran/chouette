@@ -17,7 +17,8 @@ var document = {getElementById: id => id === 'dot' ? {classList: CL} : null, doc
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 let NOW = 0; Date.now = () => NOW;
 let STATE_IN = true, since = 0, alarmAll = false, SBN = 0, ERR = null, TO = [];
-function pollAcksQ(){ return ''; } function buildSbar(){ SBN++; } function softErr(){}
+function pollAcksQ(){ return ''; } function buildSbar(){ SBN++; } let SOFT = []; function softErr(t){ SOFT.push(t); }
+var OVN = 0; function ovPaint(){ OVN++; }
 async function getJSON(u, o){ TO.push(o.timeout); NOW += 1000; throw ERR; }
 function timeoutErr(){ const e = new Error('aborted'); e.timeout = true; return e; }
 """
@@ -114,9 +115,6 @@ R.hiEn = sbBusyHtml(sbBusy({load1: 5.04, snapAge: 30, slow: [['cards', 900]]}, o
         self.assertIn("load 5 · slow: cards 900 ms", self.R["hiEn"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class SlowAgeTicks(unittest.TestCase):
@@ -127,3 +125,27 @@ class SlowAgeTicks(unittest.TestCase):
                 "await poll(false); R.slow = SBN;\n"
                 "CONN.slow = false; SBN = 0; await poll(false); R.fresh = SBN;")
         self.assertEqual((r["slow"], r["fresh"]), (1, 0))
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class DownRepaintsOverview(unittest.TestCase):
+    def test_expired_verdict_leaves_the_page(self):
+        # The good poll was the only caller of ovPaint, so a green verdict outlived OVVD_KEEP beside «Disconnected».
+        ovvd = re.search(r"^const OVVD = [^\n]*", js_all(), re.M).group(0)
+        r = run(ovvd + "\n" + js_fn("ovVdData") + "\nlet FEED = ''; ovPaint = () => { OVN++; FEED = ovVdData() ? 'Tests passed' : ''; };\n"
+                "mainView = 'ov'; OVVD.d = {ready: true}; OVVD.ok = 1000; NOW = 60000; pollDown(false, NOW); R.kept = FEED;\n"
+                "NOW = 122000; pollDown(false, NOW); R.gone = FEED; R.n = OVN;")
+        self.assertEqual((r["kept"], r["gone"], r["n"]), ("Tests passed", "", 2))
+
+    def test_not_before_the_first_state_nor_off_overview(self):
+        r = run("mainView = 'ov'; STATE_IN = false; pollDown(false, 1); R.first = OVN; STATE_IN = true; mainView = 'time'; pollDown(false, 1); R.other = OVN;")
+        self.assertEqual((r["first"], r["other"]), (0, 0))
+
+    def test_failed_repaint_keeps_disconnected(self):
+        r = run("mainView = 'ov'; ovPaint = () => { throw new Error('x'); }; ERR = new TypeError('Failed to fetch'); await poll(false);"
+                "R.v = [CONN.fails, CL.on, SBN, pollBusy, SOFT];")
+        self.assertEqual(r["v"], [1, True, 1, False, ["ovPaintDown"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

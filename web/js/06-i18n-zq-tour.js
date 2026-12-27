@@ -2,7 +2,7 @@
 Object.assign(I18N.ko, {
   'Implement': '구현',
   'Structure › Architecture': '구조 › 아키텍처',
-  'The «Security issues N ↗» button in this row opens the security check results': '이 줄의 «보안 문제 N ↗» 버튼을 누르면 보안 점검 결과가 열립니다',
+  'The «Security check ↗» button in this row opens the security checks — once there are results it reads «Security issues N ↗»': '이 줄의 «보안 점검 ↗» 버튼을 누르면 보안 점검이 열립니다 — 결과가 있으면 «보안 문제 N ↗» 로 보입니다',
   // 84l-structure-arch-checks.js: last line of the «Security issues N» button tooltip (the tour step points at it)
   'Click to open the security checks': '누르면 보안 점검이 열립니다',
   'Each session’s work over time — the evidence behind a pipeline verdict': '세션마다 시간순으로 한 일 — 파이프라인 판정의 근거입니다',

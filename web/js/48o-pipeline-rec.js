@@ -68,7 +68,7 @@ function plRecHtml(){
   const v = plRecOf(proj), S = PLREC, dis = S.busy ? ' disabled' : '', err = S.err && S.err.proj === proj ? '<span class=plrece role=alert>' + esc(S.err.txt) + '</span>' : '';
   const hd = '<b>' + esc(T('Usual steps without a pipeline')) + '</b>';
   const nt = S.note && !S.note.demo ? '<span class=plrecm role=status>' + esc(T('Ignored')) + '</span>' : '';
-  if(!v || !v.mode) return (nt ? '<div class=plrec>' + hd + nt + '<span class=plreca><button type=button class=wkrgb data-plrecun' + dis + '>' + esc(T('Undo')) + '</button></span>' + err + '</div>' : '') + plRecPanel();
+  if(!v || !v.mode) return (nt ? '<div class=plrec>' + hd + nt + '<span class=plreca><button type=button class=wkrgb data-plrecun' + (S.note.pend ? ' disabled' : dis) + '>' + esc(T('Undo')) + '</button></span>' + err + '</div>' : '') + plRecPanel();
   const t = S.note && S.note.demo ? T('Demo — nothing is written') : v.have && v.mode === 'link' ? TV({msg: '{t} already has these steps', vars: {t: v.have.title}})
     : v.have && v.have.stages && v.draft && v.mode === 'light' ? TV({msg: '{t} has {n} stages; these steps need {k}', vars: {t: v.have.title, n: v.have.stages, k: v.draft.stages.length}}) : '';
   const on = v.have && v.mode === 'link' && plRecShown(v.have.name);
@@ -134,20 +134,33 @@ async function plRecSend(){
   plPaint(); plRefocus(sent ? '[data-plrecs]' : '[data-plrecgo]:not([disabled])');
   return sent;
 }
+// Focus may move only when nobody holds it: on <body> (a repaint dropped it) or still in the strip.
+function plRecFree(){ const a = document.activeElement; return !a || a === document.body || !!(a.closest && a.closest('.plrec')); }
+// ⚠After «Undo» the note stays until the forced poll ends: cleared earlier, the strip vanished and its «Ignore» was not there to focus. It is cleared after a failed poll too.
+async function plRecUndone(proj, note){
+  if(note) note.pend = true;
+  plPaint(true);
+  await plRecPoll(proj, Date.now(), true);
+  if(PLREC.note === note) PLREC.note = null;
+  const free = proj === PLS.proj && plRecFree();
+  plPaint(true);
+  if(free) plRefocus('[data-plrecig]', '[data-plnewm]');
+}
 // «Ignore» / «Undo»: the store only, nothing is sent. ⚠The forced poll bumps seq, so a reply asked for before the write cannot bring the strip back.
 async function plRecSet(proj, act){
   const S = PLREC, v = plRecOf(proj), key = (v && v.key) || (act === 'unignore' && S.note ? S.note.key : '');   // ⚠newest key: the server refuses the one from the press once the steps changed
-  if(S.busy || !key) return false;
+  if(S.busy || !key || (act === 'unignore' && S.note && S.note.pend)) return false;
   S.busy = true; S.err = ''; plPaint();
   let r;
   try{ r = await postJSON('/api/pipelines/recs/set', { proj, key, act }); }
   catch(x){ r = Object.assign({ ok: false, err: String((x && x.message) || x) }, x && x.body, { status: x && x.status }); }
   S.busy = false;
   if(r && r.ok){
-    S.note = act === 'ignore' ? { proj, key, demo: !!r.demo } : null;
+    if(act === 'ignore') S.note = { proj, key, demo: !!r.demo };
     if(act === 'ignore' && !r.demo && plRecOf(proj)) S.data[proj] = Object.assign({}, plRecOf(proj), { mode: '', ig: true });
     if(S.open && S.open.proj === proj && !r.demo) S.open = null;
     if(act === 'ignore' && !r.demo && proj === PLS.proj && PLNEW && !PLNEW.busy && /^rec:/.test(PLNEW.tpl || '')) PLNEW = null;
+    if(act === 'unignore'){ await plRecUndone(proj, S.note); return true; }
   } else S.err = { proj, txt: r && r.status === 409 ? T('The steps changed — press it again') : T('Could not save') + (r && (r.err || r.error || r.why) ? ' — ' + TE(r) : '') };
   plRecPoll(proj, Date.now(), true);   // also after a 409: the next press uses the key this brings
   plPaint(); plRefocus('[data-plrecun]', '[data-plrecig]', '[data-plnewm]');

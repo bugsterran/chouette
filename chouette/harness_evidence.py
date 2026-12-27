@@ -74,6 +74,8 @@ def _step(s):
            "failed": _int(s.get("failed"), 0), "secs": _num(s.get("secs"))}
     if _cnt(s.get("skip")) is not None:
         out["skip"] = _cnt(s["skip"])
+    if s.get("zero") is True and out["rc"] == 0 and not out["n"] and not out["failed"]:
+        out["zero"] = True   # no test ran (hooks/ev_hook.py); n 0 without it = passed, count not known
     return out
 
 

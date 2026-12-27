@@ -602,6 +602,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Do not widen `sec_testpaths.is_test` for names like `FooTest.java`: the security scan drops those files too. The wider rule is `sess_verdict.is_test`, and `write_repos.maybe_test` must accept everything it accepts.
 - ⚠The diff lines are read by the scan inside the `/api/state` build: one substring test per line, no git and no file system there.
 
+## Verdict card said «passed» or «no edits after» without proof (`sess_verdict._result` · `_after` · `_runs_of` · `is_code`)
+- Cause: a run of zero tests wrote the same row as a pass, script changes to test files were not read after the run, and a session without a link to the repo never competed for a row.
+- ⇒ A step with `zero: true` reads «unknown» and clears no red step. ⚠A row with n 0 and no mark is a pass whose count is not known; older rows cannot be told apart.
+- ⇒ A sure change of a test file after the run counts, one per path, on the card and on a finished run. Not sure, or begun while the test ran = null, never a number. ⚠A command begun by the run's start and ended with it (2 s) is the test itself: its snapshots are no edit.
+- ⇒ A pass with a duration reads «unknown» when a session without a link has a later step of that kind in the same window. ⚠Do not let such a session own or compete for the row: a newer red would lose its owner and an older pass would show.
+- ⇒ `.csv`/`.txt` under a test folder counts as code, a README there does not. ⚠Do not change `sec_testpaths.is_test` for it.
+- ⚠Known limit: pytest and `npm test` both store the step name `test`, so a pass of one clears a red of the other. The row holds no runner name.
+- Tests: `tests/test_sess_verdict.py`, `tests/test_sess_verdict_span.py` (`test_change_after_the_pass`).
+
 ## Windows: verdict line went vague after a glob write or a Git Bash `/tmp` write (`write_shell._folder` · `harness_evidence._group`)
 - Cause: `_folder` cut only at `/`, so a `\` path gave "" = any repo; `/tmp/x` becomes `\tmp\x`, which the temp pattern did not match, so it read as a removed worktree.
 - ⇒ `_folder` cuts at `/` or `os.sep`; `_group` compares with `/` (same line in `hooks/evf_store.py`).
