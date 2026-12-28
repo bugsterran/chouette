@@ -330,6 +330,10 @@ def _drops(ev, i, reds, runs=1):
     return True
 
 
+# A `set` word that takes an option name from the next one. ⚠Not every letter behind the `o`: zsh reads `-oxtrace` as `-o xtrace`.
+_SET_O = re.compile(r"[-+][abefhkmnptuvxBCEHPT]*o[eufvxET]*")
+
+
 def _builtin(words, state):
     """(state keys it sets, cannot fail) for a command that only changes shell state, else None. Applies the change."""
     name, args = words[0], words[1:]
@@ -349,13 +353,23 @@ def _builtin(words, state):
             state["$" + a] = None
         return {"$" + a for a in args}, False
     if name in ("set", "setopt", "unsetopt"):
-        names, on = set(), name != "unsetopt"
+        names, on, named = set(), name != "unsetopt", name != "set"
         for a in args:
-            if a[:1] in ("+", "-") and name == "set":
-                on = a[0] == "-"
-            opt = "errexit" if name == "set" and a[:1] in ("+", "-") and "e" in a else a.replace("_", "").lower()
+            opt = a.replace("_", "").lower()
+            if a[:1] in ("+", "-") and name == "set" and a not in ("-", "--"):
+                on, named, opt = a[0] == "-", bool(_SET_O.fullmatch(a)), "errexit" if "e" in a else ""
+                if "o" in a and not named:   # `-ouo pipefail errexit`: which names it takes is not read
+                    state.update(pipefail=None, errexit=None)
+                    names, opt = names | {"pipefail", "errexit"}, ""
+            elif not named:   # ⚠`set pipefail` and `set -- pipefail` only set $1
+                break
+            else:
+                named = name != "set"   # one name per `-o`
+            sure = opt == a or name != "set"   # `PIPE_FAIL`, `nopipefail`: a name in zsh, an error in bash
+            if opt == "nopipefail":
+                opt, sure = "pipefail", False
             if opt in ("pipefail", "errexit"):
-                state[opt] = on
+                state[opt] = on if sure or opt == "errexit" else None
                 names.add(opt)
         return names, True
     if name in ("source", ".", "eval"):   # may turn on `set -e`

@@ -257,7 +257,8 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 | a `gate` string of `<repo>/.claude/pipelines/*.json` (whitespace-normalised) | `gate-*`, step `gate` if no kind word |
 | `gh run watch`/`view` `<id> --exit-status` (no `-R`/`--repo`) | kind `ci` row: `rc`, repo, short commit only |
 
-- Row when the call's exit code is the run's own (`npm test`, `cd x && npm test`, `a && npm test 2>&1`): kind `check` =
+- Row when the call's exit code is the run's own (`npm test`, `cd x && npm test`, `a && npm test 2>&1`,
+  `set -o pipefail; npm test | tail`): kind `check` =
   `mode` (`hook-<kind>` or `gate-<kind>`), repo, short commit, dirty, `rc`, one step (kind, `rc`, seconds, counts if read).
   `n` `0` = count not known; `zero` `true` = the summary says no test ran, shown as «no tests ran», never as a pass.
 - Row when it is not (`npm test | tail -5`, `npm test; echo`): kind `run` = no `rc`, `res` `pass`·`fail`·`unknown`,
@@ -279,6 +280,11 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
   whole output is there (no pipe, no redirect to a file, not cut or over 600 lines) and one kind of summary is in it. ⚠Such a script can
   run two tools, and `| tail` would show only the last. A line of a tool that is not certain (`5 failed`) also leaves it out.
   Otherwise the key is absent (= not known).
+- The tool is named only when the command surely runs it once, not once per package. `pnpm -r`, npm `--workspaces`, two `--filter` or one
+  that is not a plain package name (`'@a/*'`, `a...`) leave it out, and for pnpm so does `-w` with a `--filter` or any option the hook does
+  not know. Behind `| tail` or `| grep` such a run is `unknown` when it is green.
+- ⚠Limit: with `set -o pipefail` (also `setopt pipefail`, which only zsh knows) the exit code counts as the run's own. An npm script that
+  hides its exit code (`jest; vitest run`) then reads as a pass.
 - An own `rc` `0` with failed tests (a runner told to ignore failures) keeps `rc` and its counts. If Gradle's output shows the failure
   but no count, the step carries `res` `fail`. The step is shown as «exit code 0, but tests failed» and its result as unknown; a gate goes by `rc`.
 - One row per call (test, then check, build, lint). The line is read as shell: an echo, a commit message, a heredoc,

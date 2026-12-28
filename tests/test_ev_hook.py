@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -327,20 +328,62 @@ class EvHook(unittest.TestCase):
         self.assertEqual(self.run_row("pytest | tail -5", "9 passed in 0.10s\n")["res"], "pass")
 
     def test_tool_run_once_per_package_is_read_as_a_script(self):
-        """`-r` and `--workspaces` print one summary per package: a tail leaves only the last one."""
+        """`-r`, `--workspaces` and a wide `--filter` print one summary per package: a tail leaves only the last one.
+        ⚠pnpm keeps the name only with options that are known to give one run."""
         runner = ev._mod("evf_cmd").runner
         for cmd in ("pnpm -r exec vitest run", "pnpm exec --recursive vitest run", "pnpm -r vitest run", "npm exec --workspaces -- vitest run",
-                    "npm -ws exec vitest run", "npm exec vitest run --workspaces", "npx --workspaces vitest run"):
-            self.assertIsNone(runner(cmd.split()), cmd)
-            self.assertEqual(self.run_row(cmd + " 2>&1 | tail -5", VITEST)["res"], "unknown", cmd)
+                    "npm -ws exec vitest run", "npm exec vitest run --workspaces", "npx --workspaces vitest run",
+                    "pnpm --filter '@a/*' exec vitest run", "pnpm --filter='*' exec vitest run", "pnpm -F '*' exec vitest run",
+                    "pnpm -F='*' exec vitest run", "pnpm exec --filter '*' vitest run", "pnpm --filter '*' vitest run",
+                    "pnpm --filter 'a...' exec vitest run", "pnpm --filter '...a' exec vitest run", "pnpm --filter '!a' exec vitest run",
+                    "pnpm --filter '{packages/a}' exec vitest run", "pnpm --filter '[main]' exec vitest run",
+                    "pnpm --filter ./packages/a exec vitest run", "pnpm --filter $PKG exec vitest run",
+                    "pnpm --filter a --filter b exec vitest run", "pnpm --filter a -F=b exec vitest run",
+                    "pnpm --filter-prod '*' exec vitest run", "pnpm --filter-prod='a...' exec vitest run", "pnpm --filter-prod '*' vitest run",
+                    "pnpm --filter a --filter-prod b exec vitest run",
+                    "pnpm --parallel exec vitest run", "pnpm --parallel --filter a exec vitest run",
+                    "pnpm -w --filter='@s/*' exec vitest run", "pnpm -w --filter=a --filter=b exec vitest run", "pnpm -w -F='*' exec vitest run",
+                    "pnpm -w --filter '*' vitest run", "pnpm --parallel=true exec vitest run", "pnpm --recursive=true exec vitest run",
+                    "npm exec --workspaces=true -- vitest run", "pnpm -rF='*' exec vitest run", "pnpm -rF x exec vitest run",
+                    "pnpm -wr exec vitest run", "pnpm -wF '*' exec vitest run",
+                    # `-w` adds the root to a filter: two runs. An option that is not known may spread the tool too
+                    "pnpm -w --filter=name exec vitest run", "pnpm -w --filter a exec vitest run", "pnpm -wF a exec vitest run",
+                    "pnpm --filter a -w exec vitest run", "pnpm --workspace-root -F a vitest run", "pnpm --some-new-flag exec vitest run",
+                    "pnpm --recursive=false exec vitest run", "pnpm --reporter --filter='*' exec vitest run", "bun --filter '*' x vitest run"):
+            self.assertIsNone(runner(shlex.split(cmd)), cmd)
+            for cut in ("tail -5", "grep -E 'Tests|Test Files'"):
+                self.assertEqual(self.run_row(cmd + " 2>&1 | " + cut, VITEST)["res"], "unknown", cmd)
             row = self.run_row(cmd + "; echo done", VITEST)   # all of it was read: the summary still names the tool
             self.assertEqual((row["res"], row["steps"][0].get("runner")), ("pass", "vitest"), cmd)
         for cmd in ("pnpm exec vitest run", "pnpm vitest run -r sub", "pnpm exec vitest run -r sub", "npm exec -- vitest run --workspaces",
-                    "npm exec -w a -- vitest run", "yarn vitest run", "npx vitest run"):   # one run, or an option of the tool itself
-            self.assertEqual(runner(cmd.split()), "vitest", cmd)
-            self.assertEqual(self.run_row(cmd + " | tail -5", VITEST)["res"], "pass", cmd)
+                    "npm exec -w a -- vitest run", "yarn vitest run", "npx vitest run",
+                    "pnpm --filter @scope/name exec vitest run", "pnpm --filter=name exec vitest run", "pnpm -F lib.name exec vitest run",
+                    "pnpm -F=. exec vitest run", "pnpm --filter name vitest run", "pnpm --filter-prod name exec vitest run",
+                    "pnpm --filter-prod=@scope/name exec vitest run", "pnpm -w exec vitest run", "pnpm -w vitest run",
+                    "pnpm --workspace-root exec vitest run", "pnpm -C sub -s exec vitest run", "pnpm --dir=sub --filter a exec vitest run",
+                    "pnpm --loglevel error --reporter append-only -F a exec vitest run", "pnpm --fail-if-no-match --filter a exec vitest run",
+                    "pnpm --silent exec -- vitest run", "npm -w a exec -- vitest run", "bun --filter a x vitest run",
+                    "pnpm exec vitest run --parallel --filter '*'",
+                    "npm exec vitest run --parallel"):   # one run, or an option of the tool itself
+            self.assertEqual(runner(shlex.split(cmd)), "vitest", cmd)
+            for cut in ("tail -5", "grep -E 'Tests|Test Files'"):
+                self.assertEqual(self.run_row(cmd + " | " + cut, VITEST)["res"], "pass", cmd)
         for cmd in ("yarn workspaces foreach -A exec vitest run | tail -5", "yarn workspaces run vitest run | tail -5"):
             self.assertIsNone(self.run_row(cmd, VITEST), cmd)   # not read as a run
+        self.assertEqual(self.run_row("set -o pipefail; pnpm --filter '*' exec vitest run | tail -5", VITEST)["rc"], 0)   # its own exit code
+
+    def test_pipefail_counts_only_when_the_shell_turns_it_on(self):
+        """`set pipefail` sets $1: the 0 is the tail's, and a red `npm test` ends with 0 too."""
+        for cmd in ("set pipefail; npm test | tail", "set -e pipefail; npm test | tail", "set -- pipefail; npm test | tail"):
+            row = self.run_row(cmd, VITEST)
+            self.assertEqual((row["kind"], row.get("rc"), row.get("res")), ("run", None, "unknown"), cmd)
+            self.assertEqual(self.run_row(cmd, jest(2, 9))["res"], "fail", cmd)
+
+    def test_pipefail_makes_the_exit_code_the_runs_own(self):
+        """⚠A script that hides its own exit code is green here too: the hook cannot tell it from a green run."""
+        for cmd in ("set -o pipefail; npm test | tail", "set -euo pipefail; npm test | tail"):
+            row = self.run_row(cmd, VITEST)
+            self.assertEqual((row["kind"], row.get("rc"), row["steps"][0]["n"]), ("check", 0, 2), cmd)
 
     def test_script_whose_output_was_read_in_part_is_never_a_pass(self):
         """A red first tool above the end that is read: a saved file over OUT_TAIL, or more lines than evf_sum reads."""

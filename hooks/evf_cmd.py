@@ -39,7 +39,12 @@ _PY_RUN = {"uv": ("--with", "--python", "-p", "--project", "--extra", "--group",
            "poetry": (), "pipenv": (), "pdm": (), "rye": ()}
 _NPM_DIR = ("--prefix", "-C", "--dir", "--cwd")
 _NPM_EACH = {"-r", "--recursive", "--workspaces", "-ws"}
-_NPM_VAL = _NPM_DIR + ("-w", "--workspace", "--filter", "-F", "-p", "--package", "--loglevel")
+_NPM_VAL = _NPM_DIR + ("-w", "--workspace", "--filter", "--filter-prod", "-F", "-p", "--package", "--loglevel")
+_PNPM_VAL = _NPM_DIR + ("--filter", "--filter-prod", "-F", "-rF", "-wF", "--package", "--loglevel", "--reporter")   # ⚠`-w` is a flag there
+_NPM_ONE = re.compile(r"\.|(?!.*\.\.)(?:@[\w.-]+/)?\w[\w.-]*")   # `--filter` with one package; `pkg...` adds the ones around it
+# ⚠pnpm options proven to give one run (10.34 source), at most one filter or `-w` among them: `-w` adds the root to a filter.
+_PNPM_ANY = r"(?:(?:--|-s|--silent|--fail-if-no-match)=|(?:-C|--dir|--prefix|--loglevel|--reporter)=[^-\n].*)\n"
+_PNPM_ONCE = re.compile(r"(?:{0})*(?:(?:(?:-w|--workspace-root)=|(?:-F|--filter(?:-prod)?)=(?:{1}))\n(?:{0})*)?".format(_PNPM_ANY, _NPM_ONE.pattern))
 _NODE_VAL = ("--import", "-r", "--require", "--loader", "--experimental-loader", "--env-file", "--conditions", "-C")
 _GRADLE_VAL = ("-p", "--project-dir", "-I", "--init-script", "-b", "--build-file", "-c", "--settings-file", "-g",
                "--gradle-user-home", "--max-workers", "--console", "--tests", "--dependency", "--configuration",
@@ -110,23 +115,30 @@ def _js(words):
     return ("test", name) if hit else (None, None)
 
 
-def _exec(words, lead=()):
+def _exec(words, lead=(), name="npx", val=_NPM_VAL):
     """(kind, runner) of `npx <words>` or `npm exec <words>`; lead: options that stand elsewhere.
-    ⚠`-r` and `--workspaces` run the tool once per package, each with its own summary: no runner, as for a script."""
-    rest = _rest(words, _NPM_VAL)
+    ⚠No runner, as for a script, when the tool can run once per package, each time with its own summary. npm has no `--filter`."""
+    rest = _rest(words, val)
     kind, by = _js(rest)
-    return kind, None if _NPM_EACH.intersection(words[:len(words) - len(rest)] + list(lead)) else by
+    lead = words[:len(words) - len(rest)] + list(lead)
+    opts = _args(lead, val)[1]
+    if name == "pnpm":
+        return kind, by if _PNPM_ONCE.fullmatch("".join("%s=%s\n" % o for o in opts)) else None
+    flags = {k for k, _, v in (w.partition("=") for w in lead) if v != "false"}
+    picks = [bool(_NPM_ONE.fullmatch(v)) for k, v in opts if k in ("--filter", "--filter-prod", "-F")]
+    many = "--parallel" in flags or picks not in ([], [True])
+    return kind, None if many and name != "npm" or _NPM_EACH & flags else by
 
 
 def _npm(name, words):
     """(kind, folder, runner) of an npm/pnpm/yarn/bun command. A script does not say which tool it runs: no runner."""
-    i, folder = 1, None
+    i, folder, val = 1, None, _PNPM_VAL if name == "pnpm" else _NPM_VAL
     while i < len(words):
         w = words[i]
         i += 1
         if w.startswith("-"):
             k, eq, v = w.partition("=")
-            if k in _NPM_VAL and not eq:
+            if k in val and not eq:
                 v = words[i] if i < len(words) else "\0()"
                 i += 1
             folder = v if k in _NPM_DIR else folder
@@ -134,13 +146,13 @@ def _npm(name, words):
             i += 1
         elif w in ("exec", "dlx", "x"):
             # npm itself reads the options behind the tool name too, up to `--`
-            kind, by = _exec(words[i:], words[1:words.index("--") if "--" in words else None] if name == "npm" else words[1:i - 1])
+            kind, by = _exec(words[i:], words[1:(words + ["--"]).index("--") if name == "npm" else i - 1], name, val)
             return kind, folder, by
         elif w not in ("run", "run-script"):
             m = _SCRIPT.fullmatch(w)
             if m and not _SCRIPT_NOT.search(m.group(2) or ""):
                 return m.group(1), folder, None
-            kind, by = (None, None) if name == "npm" else _exec(words[i - 1:], words[1:i - 1])
+            kind, by = (None, None) if name == "npm" else _exec(words[i - 1:], words[1:i - 1], name, val)
             return kind, folder, by
     return None, folder, None
 

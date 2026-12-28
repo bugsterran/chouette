@@ -219,6 +219,18 @@ class ExitCode(Base):
                 ("set -o pipefail; npm test | tail", "S"), ("set -euo pipefail; npm test 2>&1 | tail -5", "S"),
                 ("set -o pipefail; npm test | tail; ls", ""), ("(set -o pipefail; npm test) | tail", ""),
                 ("(set -o pipefail); npm test | tail", ""), ("set -o pipefail; set +o pipefail; npm test | tail", ""),
+                ("set -e -o pipefail; npm test | tail", "S"), ("set -o errexit -o pipefail; npm test | tail", "S"),
+                # bash takes the name from an `o` anywhere in the word; there zsh ends the line with an error
+                ("set -oe pipefail; npm test | tail", "S"), ("set -oeu pipefail; npm test | tail", "S"), ("set -ou pipefail; npm test | tail", "S"),
+                ("set -ou pipefail; cat gone | npm test", "S"), ("set -oxtrace pipefail; npm test | tail", ""),   # zsh: `-o xtrace`, then $1
+                ("set -ouo pipefail errexit; cat gone | npm test", "S"), ("set -ouo pipefail errexit; npm test | tail", ""),   # two names: not read
+                # another spelling is a name in one of the two shells only
+                ("set -o PIPE_FAIL; npm test | tail", ""), ("setopt PIPE_FAIL; npm test | tail", "S"), ("set -o PIPE_FAIL; yes | npm test", "S"),
+                ("set -o pipefail; setopt no_pipe_fail; npm test | tail", ""), ("set -o pipefail; setopt nopipefail; npm test | tail", ""),
+                ("set -o pipefail; set -o nopipefail; npm test | tail", ""), ("set -o pipefail; set -o nopipefail; yes | npm test", "S"),
+                ("set pipefail; npm test | tail", ""), ("set -e pipefail; npm test | tail", ""), ("set -- pipefail; npm test | tail", ""),
+                ("set -- -o pipefail; npm test | tail", ""), ("set -o errexit pipefail; npm test | tail", ""),   # only $1
+                ("set pipefail && npm test | tail", ""), ("setopt pipefail; npm test | tail", "S"),
                 ("a && set -o pipefail; npm test | tail", ""), ("cd sub && set -o pipefail && npm test | tail", "S"),
                 # failure: the last command, and nothing before it can fail or end the shell
                 ("cd sub && npm test", "SF"), ("cd gone && npm test", "S"), ("export A=1 && B=2 && npm test", "SF"),

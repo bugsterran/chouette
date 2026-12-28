@@ -239,7 +239,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 | `<repo>/.claude/pipelines/*.json` 의 `gate` 문자열(공백 정규화) | `gate-*`, 종류 단어가 없으면 단계 `gate` |
 | `gh run watch`/`view` `<id> --exit-status`(`-R`/`--repo` 없이) | 종류 `ci` 줄: `rc`, 저장소, 짧은 커밋만 |
 
-- 호출의 종료 코드가 그 실행의 것일 때(`npm test`, `cd x && npm test`, `a && npm test 2>&1`): 종류 `check` = `mode`(`hook-<종류>`
+- 호출의 종료 코드가 그 실행의 것일 때(`npm test`, `cd x && npm test`, `a && npm test 2>&1`, `set -o pipefail; npm test | tail`): 종류 `check` = `mode`(`hook-<종류>`
   또는 `gate-<종류>`), 저장소, 짧은 커밋, dirty, `rc`, 단계 하나(종류, `rc`, 초, 읽었으면 개수). `n` `0` 은 개수 모름,
   `zero` `true` 는 요약에 돌린 테스트가 없다고 나온 것이다. 통과가 아니라 «실행된 테스트 없음» 으로 보인다.
 - 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약이나 Gradle 빌드
@@ -259,6 +259,11 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
   알 수 없는 실행(`npm test`)은 호출의 유일한 테스트 실행이고, 출력이 전부 있고(파이프·파일로 보내기 없음, 잘리지 않음, 600줄 이내) 요약이 한
   종류만 보일 때 그 요약에서 읽는다. ⚠이런 스크립트는 도구를 둘 돌릴 수 있고 `| tail` 은 마지막 것만 보여 준다. 어느 도구인지 확실하지 않은
   줄(`5 failed`)이 있을 때도 남기지 않는다. 그 밖에는 키가 없다(= 모름).
+- 도구 이름은 명령이 그 도구를 확실히 한 번만 돌릴 때만 남긴다(패키지마다 한 번씩이면 남기지 않는다). `pnpm -r`, npm `--workspaces`, `--filter` 두 개,
+  패키지 이름 하나가 아닌 `--filter`(`'@a/*'`, `a...`)는 남기지 않고, pnpm 은 `--filter` 와 같이 쓴 `-w` 나 훅이 모르는 옵션이 있어도 남기지 않는다.
+  이런 실행은 `| tail` 이나 `| grep` 뒤에서 초록이어도 `unknown` 이다.
+- ⚠한계: `set -o pipefail`(zsh 에만 있는 `setopt pipefail` 도)이 있으면 종료 코드를 그 실행의 것으로 본다. 종료 코드를 숨기는 npm 스크립트
+  (`jest; vitest run`)는 이때 통과로 읽힌다.
 - 자기 `rc` 가 `0` 인데 실패한 테스트가 있으면(실패를 무시하게 설정한 실행) `rc` 와 개수를 그대로 남긴다. Gradle 출력에 실패는 보이는데 개수가 없으면 단계에
   `res` `fail` 을 남긴다. 화면에는 «종료 코드 0, 실패한 테스트 있음» 으로 나오고 결과는 모름으로 본다. 게이트는 `rc` 로 판정한다.
 - 호출마다 한 줄(test, check, build, lint 순). 명령줄을 셸처럼 읽는다. echo·커밋 메시지·heredoc·`$(…)`·`bash -c`·`ssh`·`docker` 안의
