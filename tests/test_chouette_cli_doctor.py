@@ -86,6 +86,7 @@ class Doctor(unittest.TestCase):
         hooks = cli.setup_hooks(PY)["hooks"]
         # ⚠Script name by regex, not rsplit("/"): on Windows the command is `"py" "D:\...\hooks\x.py"`.
         os.mkdir(os.path.join(self.home, "hooks"))
+        open(os.path.join(self.home, "mailbox_config.py"), "w", encoding="utf-8").close()      # what makes the folder a Chouette copy
         base = "python3 " + self.home.replace(os.sep, "/") + "/hooks/"
         for n in cli.missing_hook_scripts({}, hooks):      # the scripts exist there: a hook whose file is gone is a FAIL of its own
             open(os.path.join(self.home, "hooks", n), "w", encoding="utf-8").close()
@@ -104,6 +105,22 @@ class Doctor(unittest.TestCase):
             json.dump({"hooks": moved}, f)
         line = self.run_doctor()[1][3]
         self.assertTrue(line.startswith("FAIL") and "(pl_mark.py)" in line, line)
+
+    def test_someone_elses_script_of_the_same_name_does_not_count(self):
+        """Another program's pl_mark.py, live or gone, is not our hook; a path only the shell can read stays counted."""
+        hooks = cli.setup_hooks(PY)["hooks"]
+        other = os.path.join(self.home, "tools", "pl_mark.py")
+        os.mkdir(os.path.dirname(other))
+        open(other, "w", encoding="utf-8").close()
+
+        def line(command):
+            self.put_settings({"hooks": {ev: [dict(g, hooks=[dict(h, command=command) if "pl_mark.py" in h["command"] else h
+                                                             for h in g["hooks"]]) for g in gs] for ev, gs in hooks.items()}})
+            return self.run_doctor()[1][3]
+        for cmd in ("python3 " + cli._shq(other), "python3 " + cli._shq(os.path.join(self.home, "gone", "pl_mark.py"))):
+            got = line(cmd)
+            self.assertTrue(got.startswith("FAIL") and "(pl_mark.py)" in got and "setup-claude --write" in got, got)
+        self.assertTrue(line("python3 $CHOUETTE_DIR/hooks/pl_mark.py").startswith("OK"))
 
     def put_settings(self, d, name="settings.json"):
         with open(os.path.join(self.home, name), "w", encoding="utf-8") as f:

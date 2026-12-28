@@ -585,7 +585,7 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 
 ## `setup-claude --write` dropped hooks, rewrote the whole file, and ignored a deleted clone (`chouette_cli_hooks.py` `merge_hooks` · `splice_hooks` · `gone_scripts`)
 - Cause: presence was «this command under this event». One script sits under several matchers (`pl_flow.py`, `pl_mark.py`), so a fresh home lost 3 PreToolUse entries and a second run and `doctor` said all present. The file was also re-serialised (escapes, layout), and a `hooks` of another shape was replaced.
-- ⇒ Presence = event + covering matcher (`_covers`) + command (`doctor`: script name). Only the `hooks` member is spliced (`hook_connect._splice`), else refused. `gone_scripts` reads entries as `--remove` does. `tests/test_chouette_cli_setup_write.py` · `tests/test_chouette_cli_doctor.py`.
+- ⇒ Presence = event + covering matcher (`_covers`) + command (`doctor`: script name, unless `setup_remove.classify` says «foreign»: another program's `pl_mark.py` read as OK). Only the `hooks` member is spliced (`hook_connect._splice`), else refused. `gone_scripts` reads entries as `--remove` does. `tests/test_chouette_cli_setup_write.py` · `tests/test_chouette_cli_doctor.py`.
 - ⚠Never compare hooks by command or script name alone. A doctor test must point at scripts that exist: a missing file is a FAIL of its own.
 
 ## `start --port N` left the first viewer running with no way to stop it (`chouette_cli_proc.py` `_move_from`)

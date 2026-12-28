@@ -51,6 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `chouette start --port N` next to a running login service starts nothing and prints how to move the service. It used to start a second viewer.
 - `chouette start --install-service` says when the installed service runs the code of another folder, or of one that is gone, and prints the commands to replace it. `chouette doctor` suggests restarting an installed service instead of starting a second viewer.
 - `setup-claude --write` run from a second clone or with another Python no longer adds every hook a second time. `chouette doctor` reports hooks that already run twice.
+- `chouette doctor` no longer counts another program's script with the same file name as a Chouette hook.
 - Harness: a pipx or uv install no longer shows a self-check command that needs a clone.
 - Settings › Features no longer lists needed items that are not in the list.
 

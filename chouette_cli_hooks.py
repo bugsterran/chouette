@@ -256,12 +256,18 @@ def _read_settings(home):
 
 def missing_hook_scripts(settings, want):
     """Script file names of `want` that settings.json does not run for one of their events and matchers.
-    ⚠By basename, any path/interpreter: an exact-command match failed working setups whose hooks live elsewhere."""
+    ⚠Any folder/interpreter: an exact-command match failed working setups whose hooks live elsewhere. But not another program's script
+    of the same name, nor hook files copied without their tree (they crash on import): `--write` and `--remove` skip those too."""
+    from chouette import setup_remove as sr    # lazy: the launcher must not pull the viewer package at import
+    known, own = sr.names(B.ASSET_DIR), os.path.join(B.ASSET_DIR, "hooks")
+
+    def foreign(c):
+        return (sr.classify({"command": c}, known, own) or ("",))[0] == "foreign"
     have = _hook_rows(settings.get("hooks") if isinstance(settings, dict) else None)
     out = set()
     for ev, m, c in _hook_rows(want):
         n = _script_name(c)
         if n and not any(e == ev and _covers(hm, m) and re.search(r"(^|[\\/'\"\s])" + re.escape(n) + r"(['\"\s]|$)", hc)
-                         for e, hm, hc in have):
+                         and not foreign(hc) for e, hm, hc in have):
             out.add(n)
     return sorted(out)
