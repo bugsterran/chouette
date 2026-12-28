@@ -1,6 +1,7 @@
 """Recorded verification evidence for the harness view («Results»): `scan(proj)` / `recent(proj)` read the tail of `evidence.jsonl`.
 
-⚠Metadata only: rows keep a fixed field whitelist (counts, rc, names); anything else in a line is dropped.
+⚠Metadata only: rows keep a fixed field whitelist (counts, rc, names, the test tool as one word of EV_RUNNERS); anything else in
+a line is dropped.
 ⚠Only the last EV_READ_MAX bytes are read; hooks/evf_store.py keeps the file below that.
 """
 import functools
@@ -30,6 +31,9 @@ EV_TS_MAX = 4102444800   # 2100-01-01 UTC
 EV_KINDS = ("check", "ci")   # ci = ev_hook `gh run watch|view --exit-status` row (rc · head only)
 EV_RUN = "run"               # ev_hook row whose exit code was lost (piped or combined command)
 EV_RES = ("pass", "fail")    # anything else is "unknown"
+EV_TESTS = ("test", "tests")   # step names that are a test run (hooks/ev_hook.py, scripts/check.sh)
+# Test tools a step may name = hooks/evf_cmd.py RUNNERS (tests/test_ev_run_rows.py compares them).
+EV_RUNNERS = ("pytest", "unittest", "jest", "vitest", "mocha", "playwright", "node", "go", "cargo", "gradle", "maven")
 EV_STEP = re.compile(r"[a-z0-9_-]{1,20}")
 EV_MODE = re.compile(r"[a-z0-9_-]{1,20}")
 EV_HEAD = re.compile(r"[0-9a-f]{4,40}")
@@ -67,6 +71,22 @@ def _ts(v):
     return round(float(v), 3)
 
 
+def other_runner(a, b):
+    """True when both test tools are known and differ: the pass of one says nothing about a red run of the other.
+    ⚠'' = not known, which matches any tool: scripts/check.sh rows and rows written before the field have none."""
+    return bool(a and b and a != b)
+
+
+def runner_of(steps):
+    """Test tool of the first test step in a row's `steps` (raw or whitelisted), '' when it is not known."""
+    s = next((s for s in steps if isinstance(s, dict) and s.get("name") in EV_TESTS), {}) if isinstance(steps, list) else {}
+    return s["runner"] if s.get("runner") in EV_RUNNERS else ""
+
+
+def _runner(s):
+    return {"runner": s["runner"]} if s.get("runner") in EV_RUNNERS else {}
+
+
 def _step(s):
     if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not EV_STEP.fullmatch(s["name"]):
         return None
@@ -78,7 +98,7 @@ def _step(s):
         out["zero"] = True   # no test ran (hooks/ev_hook.py); n 0 without it = passed, count not known
     if s.get("res") == "fail" and out["rc"] == 0:
         out["res"] = "fail"   # tests failed under exit code 0, count not known (hooks/ev_hook.py); no other word is kept
-    return out
+    return dict(out, **_runner(s))
 
 
 def _cnt(v):
@@ -89,8 +109,8 @@ def _cnt(v):
 def _run_step(s):
     if not isinstance(s, dict) or not isinstance(s.get("name"), str) or not EV_STEP.fullmatch(s["name"]):
         return None
-    return {"name": s["name"], "n": _cnt(s.get("n")), "failed": _cnt(s.get("failed")), "skip": _cnt(s.get("skip")),
-            "secs": None if s.get("secs") is None else _num(s["secs"])}
+    return dict({"name": s["name"], "n": _cnt(s.get("n")), "failed": _cnt(s.get("failed")), "skip": _cnt(s.get("skip")),
+                 "secs": None if s.get("secs") is None else _num(s["secs"])}, **_runner(s))
 
 
 def _shot(s):

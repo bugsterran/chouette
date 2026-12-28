@@ -1,4 +1,5 @@
 """Harness «Results» trail: `trail(rows, repo, git)` → «Red→Green» (FAIL→PASS pairs per mode) and «Pass stability» (did each PASS hold).
+Two runs of one mode that name different test tools say nothing about each other (harness_evidence.other_runner).
 
 ⚠Metadata only: reads ts · head/tree hashes · counts · whitelisted step names. Git is read-only and hash-only
   (rev-parse · merge-base --is-ancestor · log %H%x09%T · rev-list --count) — never subjects, file names, diffs or --stat.
@@ -45,7 +46,7 @@ def _norm(r, ci=False):
         if isinstance(ts, bool) or not isinstance(ts, (int, float)) or ts <= 0 or isinstance(rc, bool) or not isinstance(rc, int):
             return None
         head = r.get("head") if isinstance(r.get("head"), str) and TR_HEX.fullmatch(r["head"]) else ""
-        return {"ts": float(ts), "mode": "ci", "rc": rc, "head": head, "dirty": False, "steps": [("ci", rc)], "failed": 0}
+        return {"ts": float(ts), "mode": "ci", "rc": rc, "head": head, "dirty": False, "steps": [("ci", rc)], "failed": 0, "by": ""}
     if isinstance(ts, bool) or not isinstance(ts, (int, float)) or ts <= 0:
         return None
     if isinstance(rc, bool) or not isinstance(rc, int) or not isinstance(mode, str) or not TR_MODE.fullmatch(mode):
@@ -59,7 +60,7 @@ def _norm(r, ci=False):
             failed += f if isinstance(f, int) and not isinstance(f, bool) and f > 0 else 0
     head = r.get("head") if isinstance(r.get("head"), str) and TR_HEX.fullmatch(r["head"]) else ""
     return {"ts": float(ts), "mode": mode, "rc": rc, "head": head, "dirty": harness_evidence.dirty_of(r), "steps": steps,
-            "failed": failed}
+            "failed": failed, "by": harness_evidence.runner_of(r.get("steps"))}
 
 
 class _Ctx(object):
@@ -99,13 +100,16 @@ def _head(ctx):
 
 
 def _pairs(rows):
-    """[(fail, pass)] per mode, oldest first: the latest FAIL before a PASS pairs with that PASS."""
-    last, out = {}, []
+    """[(fail, pass)] per mode, oldest first: the latest FAIL before a PASS pairs with that PASS, never one of another test tool."""
+    last, out = {}, []   # last: (mode, test tool) -> newest FAIL not yet paired, the newest at the end
     for r in rows:
         if r["rc"] != 0:
-            last[r["mode"]] = r
-        elif r["mode"] in last:
-            out.append((last.pop(r["mode"]), r))
+            last.pop((r["mode"], r["by"]), None)
+            last[r["mode"], r["by"]] = r
+            continue
+        done = [k for k in last if k[0] == r["mode"] and not harness_evidence.other_runner(k[1], r["by"])]
+        if done:
+            out.append(([last.pop(k) for k in done][-1], r))   # ⚠a PASS without a tool closes them all, as one pair
     return out
 
 
@@ -125,18 +129,22 @@ def _fix(f, p, ctx):
 
 
 def _evidence_state(p, later):
-    """(state, steps, at) from later rows of the same mode: an overlapping FAIL breaks it, a PASS after that refixes it."""
+    """(state, steps, at) from later rows of the same mode: an overlapping FAIL breaks it, a PASS after that refixes it.
+    ⚠Two test tools can break a PASS that names none: refixed only when each of them has passed."""
     ok = set(n for n, rc in p["steps"] if rc == 0)
-    st, steps, at = "held", [], 0
+    st, steps, at, red = "held", [], 0, set()   # red: test tools of the FAILs still open
     for r in later:
         if r["rc"] != 0 and r["dirty"] is not False:
             continue   # ⚠a dirty (or unknown, None) tree holds the next change's uncommitted work, code the PASS never saw: its red is not this PASS breaking
         if r["rc"] != 0:
             hit = [n for n, rc in r["steps"] if rc != 0 and n in ok]
+            if hit:
+                red.add(r["by"])
             if hit and st != "broke":
                 st, steps, at = "broke", hit, r["ts"]
         elif st == "broke":
-            st = "refixed"
+            red = {b for b in red if harness_evidence.other_runner(b, r["by"])}
+            st = "broke" if red else "refixed"
     return st, steps, at
 
 
@@ -166,7 +174,7 @@ def _git_state(p, ctx, head):
 
 
 def _held(p, rows, ctx, head):
-    later = [r for r in rows if r["mode"] == p["mode"] and r["ts"] > p["ts"]]
+    later = [r for r in rows if r["mode"] == p["mode"] and r["ts"] > p["ts"] and not harness_evidence.other_runner(r["by"], p["by"])]
     st, steps, at = _evidence_state(p, later)
     git = False
     if st == "held" and p["dirty"] is not False:

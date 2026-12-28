@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Findings, Overview and Harness: in a repo with two test tools, a pass of one no longer clears failed tests of the other, such as a jest pass after a pytest failure. For this, the test tool's name is stored with the counts as one word from a fixed list; the command, the output and test names are still not stored.
 - Getting started: uninstalling after `setup-claude --write` now starts with removing the hooks. Deleting the clone first left hooks without their script, and Claude Code then blocked every prompt. It also covers more than one account folder.
 - Getting started: added how to upgrade under a running viewer, use a custom `MAILBOX_DIR` with Claude Code, install pipx with Homebrew, uninstall a pipx or uv install, and start the macOS service again after stopping it.
 - Docs: the install commands can be pasted into a macOS terminal as they are. The notes after `#` were passed to the command as arguments there.

@@ -34,6 +34,9 @@ def jest(failed, passed):
         "%d failed, " % failed if failed else "", passed, failed + passed + 1)
 
 
+VITEST = " Test Files  1 passed (1)\n      Tests  2 passed (2)\n   Start at  08:52:58\n   Duration  148ms\n"
+
+
 class EvHook(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -194,8 +197,9 @@ class EvHook(unittest.TestCase):
                  tool_response={"stdout": "password=hunter2"})
         with open(ev.EV_FILE, encoding="utf-8") as f:
             raw = f.read()
-        for s in ("SECRET_TOKEN", "sk-live", "hunter2", "pytest", "API_KEY"):
+        for s in ("SECRET_TOKEN", "sk-live", "hunter2", "API_KEY"):
             self.assertNotIn(s, raw)
+        self.assertEqual((raw.count("pytest"), json.loads(raw)["steps"][0]["runner"]), (1, "pytest"))   # only as the fixed word
 
     def run_row(self, cmd, out="", **resp):
         return self.evt("PostToolUse", cmd, tool_response=dict({"stdout": out, "stderr": "", "interrupted": False}, **resp))
@@ -209,7 +213,7 @@ class EvHook(unittest.TestCase):
         row = self.run_row("npm test | tail -5", jest(0, 9))
         self.assertEqual(row, {"v": 1, "kind": "run", "ts": 1012, "mode": "hook-test", "repo": os.path.realpath(self.repo), "head": SHA[:7],
                                "dirty": None, "res": "pass", "src": "sum",
-                               "steps": [{"name": "test", "n": 9, "failed": 0, "skip": 1, "secs": None}]})
+                               "steps": [{"name": "test", "n": 9, "failed": 0, "skip": 1, "secs": None}]})   # a script behind a pipe: no `runner`
         self.assertEqual(self.rows(), [row])
         self.git.assert_not_called()
         self.assertFalse(os.path.exists(ev.START_DIR))   # another command shares the time: no duration
@@ -220,6 +224,52 @@ class EvHook(unittest.TestCase):
         self.assertEqual((row["res"], row["steps"][0]["n"]), ("pass", 3))
         row = self.run_row("python3 -m unittest 2>&1 | tail -1", "FAILED (failures=2)\n")
         self.assertEqual((row["res"], row["steps"][0]["n"], row["steps"][0]["failed"]), ("fail", None, 2))
+
+    def test_runner_word(self):
+        """R1: the step names its test tool when that is certain, else it has no such key."""
+        def step(cmd, out="", **kw):
+            return self.run_row(cmd, out, **kw)["steps"][0]
+        x = "SENTINEL"
+        noise = "FAIL src/%s.test.js\n  \u25cf %s \u203a name\n" % (x, x)
+        for cmd, out, want in (("npm test", noise + jest(0, 9), "jest"), ("npx jest %s | tail" % x, noise + jest(1, 9), "jest"),
+                               ("pytest -q", "", "pytest"), ("cd sub && uv run pytest -k %s" % x, "2 passed in 0.1s\n", "pytest"),
+                               ("./gradlew test | tail -3", "BUILD SUCCESSFUL in 3s\n", "gradle"), ("pytest a && pytest b", "", "pytest")):
+            self.assertEqual(step(cmd, out).get("runner"), want, cmd)
+        self.assertEqual(self.evt("PostToolUseFailure", "npm test", error="Exit code 1\n" + jest(2, 9))["steps"][0]["runner"], "jest")
+        for cmd, out in (("pytest; npx jest", jest(0, 9)), ("npm test", "all good"), ("npm test; npm run test:e2e", jest(0, 9)), ("npx jest", "2 passed in 0.1s\n"),
+                         ("npm test", jest(0, 9) + "2 passed in 0.1s\n"), ("npm run build | tail", jest(0, 9)), ("for d in a b; do npm test; done", jest(0, 9)),
+                         ("npm test -- %s | tail -5" % x, noise + jest(1, 9)), ("npm test > o.log 2>&1; tail o.log", jest(1, 9)),   # R2: may be half of it
+                         ("npm test", VITEST + "  5 failed\n    a.spec.ts:3:1\n")):   # R1: Playwright, all red
+            self.assertNotIn("runner", step(cmd, out), cmd)
+        with open(ev.EV_FILE, encoding="utf-8") as f:
+            raw = f.read()
+        for s in (x, "npx", "uv run", "tail", "src/", ".test.js"):
+            self.assertNotIn(s, raw)
+        with mock.patch.object(ev._mod("evf_sum"), "runner", return_value=x):   # a word that is not in the list never reaches the row
+            self.assertNotIn("runner", step("npm test", jest(0, 9)))
+
+    def test_script_with_two_tools(self):
+        """R1, R2: `jest && vitest run` behind `npm test`. A red and its later pass must not get two different words."""
+        red, green = jest(2, 9), jest(0, 9) + VITEST
+        for cmd in ("npm test 2>&1 | tail -5", "npm test | grep Tests", "(cd sub; npm test) | head -40"):
+            for out in (red, VITEST):   # what a tail leaves of the red and of the green run
+                self.assertNotIn("runner", self.run_row(cmd, out)["steps"][0], cmd)
+        self.assertNotIn("runner", self.run_row("npm test", green)["steps"][0])   # both are there: a pass without a word closes any red
+        for resp in ({"persistedOutputPath": os.path.join(self.d, "gone.txt")}, {"persistedOutputSize": 90000}, {"stdout": "x" * 30000 + "\n" + VITEST}):
+            self.assertNotIn("runner", self.run_row("npm test", **dict({"stdout": VITEST}, **resp))["steps"][0], list(resp))
+        err = "Exit code 1\nsome text\n\n... [500 characters truncated] ...\n\n" + red
+        self.assertNotIn("runner", self.evt("PostToolUseFailure", "npm test", error=err)["steps"][0])
+        self.assertEqual(self.evt("PostToolUseFailure", "npx jest", error=err)["steps"][0]["runner"], "jest")   # the command names it
+
+    def test_runner_of_a_pipeline_gate(self):
+        """R1: a test command that is a gate keeps its word; `make test` names no tool and its output is not read."""
+        pd = os.path.join(self.repo, ".claude", "pipelines")
+        os.makedirs(pd)
+        with open(os.path.join(pd, "p.json"), "w", encoding="utf-8") as f:
+            json.dump({"stages": [{"title": "a", "gate": "make test"}, {"title": "b", "gate": "timeout 600 npm test"}]}, f)
+        self.assertNotIn("runner", self.run_row("make test", jest(0, 9))["steps"][0])
+        row = self.run_row("timeout 600 npm test", jest(0, 9))
+        self.assertEqual((row["kind"], row["steps"][0]["runner"]), ("check", "jest"))
 
     def test_failed_call_with_a_lost_exit_code(self):
         def fail(cmd, out):
@@ -318,9 +368,9 @@ class EvHook(unittest.TestCase):
 
     def test_owned_rc_keeps_counts(self):
         row = self.run_row("npm test", jest(0, 9))
-        self.assertEqual((row["kind"], row["rc"], row["steps"][0]), ("check", 0, {"name": "test", "rc": 0, "n": 9, "failed": 0, "secs": 0, "skip": 1}))
+        self.assertEqual((row["kind"], row["rc"], row["steps"][0]), ("check", 0, {"name": "test", "rc": 0, "n": 9, "failed": 0, "secs": 0, "skip": 1, "runner": "jest"}))
         row = self.run_row("npm test", jest(2, 9))   # told to ignore failures: rc stays, and the counts stay for the readers
-        self.assertEqual((row["rc"], row["steps"][0]), (0, {"name": "test", "rc": 0, "n": 11, "failed": 2, "secs": 0, "skip": 1}))
+        self.assertEqual((row["rc"], row["steps"][0]), (0, {"name": "test", "rc": 0, "n": 11, "failed": 2, "secs": 0, "skip": 1, "runner": "jest"}))
         for cmd, out in (("mvn test", "[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS\n"),
                          ("./gradlew test", "5 tests completed, 1 failed\n\nBUILD SUCCESSFUL in 3s\n")):
             st = self.run_row(cmd, out)["steps"][0]
@@ -334,14 +384,14 @@ class EvHook(unittest.TestCase):
         plain = {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0}
         node = "\u2139 tests 0\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n"
         cargo = "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
-        for cmd, out in (("pytest -q", "3 skipped in 0.01s\n"), ("npm test", "No tests found, exiting with code 0\n"), ("node --test", node),
-                         ("go test ./...", "?   \tm/c\t[no test files]\n"), ("cargo test", cargo)):
+        for cmd, out, by in (("pytest -q", "3 skipped in 0.01s\n", "pytest"), ("npm test", "No tests found, exiting with code 0\n", None), ("node --test", node, "node"),
+                             ("go test ./...", "?   \tm/c\t[no test files]\n", "go"), ("cargo test", cargo, "cargo")):
             row = self.run_row(cmd, out)
-            self.assertEqual((row["kind"], row["rc"], row["steps"]), ("check", 0, [dict(plain, zero=True)]), cmd)
+            self.assertEqual((row["kind"], row["rc"], row["steps"]), ("check", 0, [dict(plain, zero=True, **({"runner": by} if by else {}))]), cmd)
         self.assertIs(self.run_row("python3 -m unittest", "", stderr="Ran 0 tests in 0.000s\n\nOK\n")["steps"][0]["zero"], True)
-        for cmd, out in (("./gradlew test", "BUILD SUCCESSFUL in 3s\n"), ("npm test", cargo + "  10 passing (5ms)\n"), ("npm test", "all good\n"),
-                         ("pytest a && pytest b", "3 skipped in 0.01s\n")):
-            self.assertEqual(self.run_row(cmd, out)["steps"], [plain], cmd)
+        for cmd, out, by in (("./gradlew test", "BUILD SUCCESSFUL in 3s\n", "gradle"), ("npm test", cargo + "  10 passing (5ms)\n", None), ("npm test", "all good\n", None),
+                             ("pytest a && pytest b", "3 skipped in 0.01s\n", "pytest")):
+            self.assertEqual(self.run_row(cmd, out)["steps"], [dict(plain, **({"runner": by} if by else {}))], cmd)
         self.assertNotIn("zero", self.run_row("npm test", jest(0, 9))["steps"][0])
         row = self.evt("PostToolUseFailure", "pytest -q", error="Exit code 5\nno tests ran in 0.01s\n")
         self.assertEqual((row["rc"], "zero" in row["steps"][0]), (5, False))
@@ -365,7 +415,7 @@ class EvHook(unittest.TestCase):
         self.assertEqual(self.run_row("npm test && grep x y")["rc"], 0)
 
     def test_unknown_row(self):
-        nul = {"name": "test", "n": None, "failed": None, "skip": None, "secs": None}
+        nul = {"name": "test", "n": None, "failed": None, "skip": None, "secs": None, "runner": "gradle"}
         for out in ("", "all good", "BUILD SUCCESSFUL"):
             row = self.run_row("./gradlew test | tail -3", out)
             self.assertEqual((row["res"], row["src"], row["steps"]), ("unknown", "none", [nul]), out)
@@ -380,7 +430,7 @@ class EvHook(unittest.TestCase):
         self.assertEqual(len(self.rows()), n)
 
     def test_gradle_cut_run(self):   # R1, R2
-        nul = {"name": "test", "n": None, "failed": None, "skip": None, "secs": None}
+        nul = {"name": "test", "n": None, "failed": None, "skip": None, "secs": None, "runner": "gradle"}
         for cmd in ("./gradlew test 2>&1 | tail -5", "./gradlew test > o.log 2>&1; tail o.log"):
             for out, res in (("BUILD SUCCESSFUL in 3s\n5 actionable tasks: 5 executed\n", "pass"), ("BUILD FAILED in 1m 3s\n", "fail")):
                 row = self.run_row(cmd, out)
@@ -404,7 +454,7 @@ class EvHook(unittest.TestCase):
         self.assertIs(st["zero"], True)
 
     def test_gradle_failure_without_count_under_exit_0(self):   # R3: ignoreFailures, the count went to a dropped stderr
-        out, st = "There were failing tests. See the report at: file:///x\n\nBUILD SUCCESSFUL in 3s\n", {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0}
+        out, st = "There were failing tests. See the report at: file:///x\n\nBUILD SUCCESSFUL in 3s\n", {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0, "runner": "gradle"}
         for cmd in ("./gradlew test 2>/dev/null", "./gradlew apiTest 2>/dev/null", "./gradlew clean 2>/dev/null && ./gradlew test 2>/dev/null"):
             row = self.run_row(cmd, out)
             self.assertEqual((row["kind"], row["rc"], row["steps"]), ("check", 0, [dict(st, res="fail")]), cmd)
@@ -413,7 +463,7 @@ class EvHook(unittest.TestCase):
         self.assertNotIn("res", self.evt("PostToolUseFailure", "./gradlew test", error="Exit code 1\nBUILD FAILED in 3s\n")["steps"][0])
 
     def test_gradle_zero(self):   # R3
-        plain, ok = {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0}, "BUILD SUCCESSFUL in 3s\n"
+        plain, ok = {"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0, "runner": "gradle"}, "BUILD SUCCESSFUL in 3s\n"
         idle = "> Task :a:test NO-SOURCE\n"
         self.assertEqual(self.run_row("./gradlew test", idle + ok)["steps"], [dict(plain, zero=True)])
         self.assertEqual(self.run_row("./gradlew test", idle + "> Task :b:test\n" + ok)["steps"], [plain])
@@ -431,7 +481,8 @@ class EvHook(unittest.TestCase):
         for r in rows:
             run = r["kind"] == "run"
             self.assertEqual(set(r), {"v", "kind", "ts", "mode", "repo", "head", "dirty", "steps"} | ({"res", "src"} if run else {"rc"}))
-            self.assertLessEqual(set(r["steps"][0]), {"name", "n", "failed", "skip", "secs"} if run else {"name", "rc", "n", "failed", "secs", "skip", "zero", "res"})
+            self.assertLessEqual(set(r["steps"][0]), {"name", "n", "failed", "skip", "secs", "runner"} if run else {"name", "rc", "n", "failed", "secs", "skip", "zero", "res", "runner"})
+            self.assertEqual(r["steps"][0]["runner"], "gradle")
 
     def test_large_output(self):
         tdir = os.path.join(self.d, "proj")
@@ -491,6 +542,7 @@ class EvHook(unittest.TestCase):
         self.assertEqual(len(rows), 8)
         self.assertNotIn(x, json.dumps([dict(r, repo=r["repo"] if x not in r["repo"].rsplit(os.sep, 1)[-1] else "") for r in rows]))
         words = {v for r in rows for v in [r["kind"], r["mode"], r.get("res"), r.get("src")] + [s["name"] for s in r["steps"]]}
+        self.assertLessEqual({s.get("runner") for r in rows for s in r["steps"]}, {"jest", None})
         self.assertLessEqual(words, {"check", "run", "hook-test", "pass", "fail", "unknown", "sum", "none", "test", None})
 
     def test_missing_module_is_silent(self):

@@ -104,6 +104,28 @@ class FlowTest(unittest.TestCase):
         self.assertEqual((n["keep"]["st"], n["keep"]["v"]["state"]), ("ng", "broke"))
         self.assertEqual(n["req"]["st"], "ok")
 
+    def test_gate_per_runner(self):   # R2
+        t0 = NOW - 1000
+        self._write("aaaaaaaa1111", {"chg": _run(self.repo, t0, NOW - 100, NOW - 100)})
+
+        def got(*rows):
+            ev = []
+            for i, (tool, rc) in enumerate(rows):
+                r = _row(t0 + i + 1, "hook-test", rc)
+                r["steps"][0].update({"runner": tool} if tool else {})
+                ev.insert(0, r)
+            g = self._nodes(HF.flow(self.repo, ev, {})[0])["gate"]
+            self.assertEqual(g["v"]["rows"], len(rows))
+            return g["st"], g["v"]["r2g"], [(s.get("runner", ""), s["rc"]) for s in g["v"]["steps"]]
+        P, J = "pytest", "jest"
+        self.assertEqual(got((P, 1), (J, 0)), ("ng", False, [(P, 1), (J, 0)]))
+        self.assertEqual(got((P, 1), (J, 0), (P, 0)), ("ok", True, [(P, 0), (J, 0)]))
+        self.assertEqual(got((P, 1), ("", 0)), ("ok", True, [("", 0)]))
+        self.assertEqual(got(("", 1), (J, 0)), ("ok", True, [(J, 0)]))
+        self.assertEqual(got((P, 0), ("", 1)), ("ng", False, [("", 1)]))
+        self.assertEqual(got((P, 1), ("", 1), (J, 0))[:2], ("ng", True))      # the red without a tool does not hide pytest's
+        self.assertEqual(got(("npm run x", 1), (J, 0)), ("ok", True, [(J, 0)]))   # not a word of the list: not known
+
     def test_unknown_dirty_is_not_clean(self):
         t0 = NOW - 1000
         self._write("aaaaaaaa1111", {"chg": _run(self.repo, t0, NOW - 100, NOW - 100)})

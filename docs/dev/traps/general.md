@@ -46,6 +46,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   ⚠A first red run without a count is taken as large as the largest of the last 20 passes. With no counted pass on record the
   size is unknown: any pass closes it, and a later red run with a count sets the size.
   ⚠«Unknown», a smaller pass and a pass without a count never close a line whose size is known.
+  ⚠Every size here (usual, `need`, largest red, first uncounted red) is per test tool: a jest suite of 976 must not set the size of a
+  pytest red. An episode ends when no tool's red is left; a run without a known tool counts for all (`pipeline.md`, «A jest pass»).
   Tests: `tests/test_findings_runs.py`.
 - ★**A finished run nobody closed had no ledger row** (★12-22: 86 archived un-ended runs). ⇒ `plf_stage._close_replaced`
   ends it at its last activity when a new run replaces it; the row is late, so sort the ledger by `end`.

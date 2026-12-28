@@ -54,6 +54,11 @@ def run(ago, res="pass", n=30, failed=0, secs=None, mode="hook-test"):
     return {"kind": "run", "ts": NOW - ago, "mode": mode, "res": res, "steps": [{"name": "test", "n": n, "failed": failed, "secs": secs}]}
 
 
+def by(tool, row):
+    """The row with the test tool on each of its steps, as hooks/ev_hook.py writes it on a test step."""
+    return dict(row, steps=[dict(s, runner=tool) for s in row["steps"]])
+
+
 def zero(row):
     """The row with the mark «no test ran» on its first step (hooks/ev_hook.py writes it)."""
     return dict(row, steps=[dict(row["steps"][0], zero=True)] + row["steps"][1:])
@@ -136,6 +141,35 @@ class Card(unittest.TestCase):
         twice["steps"].append(dict(twice["steps"][0], rc=1))
         self.assertEqual(card(e, three, [fast(800, rc=1), twice, full(400)])[0], "gfail")
         self.assertEqual(card(e, [log(A, 810)], [chk(800, 0, screen=(1, 8, 2))])[0], "gfail")
+
+    def test_red_of_another_runner_stays(self):   # R2
+        e, two, three = ed(9000), [log(A, 810, 610)], [log(A, 810, 610, 410)]
+        red = by("pytest", run(800, "fail", 55, 3))
+        for other in (by("jest", run(600, n=976)), by("jest", chk(600, test=(0, 976, 0), mode="hook-test"))):
+            self.assertEqual(card(e, two, [red, other]), ("fail", 55, 3, 0))
+            self.assertEqual(card(e, three, [red, other, by("pytest", run(400, n=55))])[:2], ("pass", 55))
+        self.assertEqual(card(e, three, [red, by("jest", run(600, "fail", 976, 1)), by("jest", run(400, n=976))])[0], "fail")
+        whole = dict(red, steps=[])   # a red row without a step names no tool
+        self.assertEqual(card(e, two, [whole, by("jest", run(600))])[0], "pass")
+        odd = by("pytest", chk(800, 1, "hook-test", test=(0, 9, 0)))   # the exit code is red, its test step is not
+        self.assertEqual([card(e, two, [odd, by(w, chk(600, 0, "hook-test", test=(0, 9, 0)))])[0] for w in ("jest", "pytest")], ["gfail", "pass"])
+        # a gate step has no tool: any later pass of that step clears it
+        lint = by("pytest", chk(800, 1, test=(0, 9, 0), lint=(1, 0, 0)))
+        self.assertEqual(card(e, two, [lint, by("jest", chk(600, test=(0, 9, 0), lint=(0, 0, 0)))])[0], "pass")
+        # the pipeline run's gate word: a red of one tool, or its smaller repeat, is not made good by the other
+        gate = lambda *rows: ask({A: e}, three, rows, runs=[(1300, 300)])[1]   # noqa: E731
+        self.assertEqual(gate(red, by("jest", run(600, n=976))), ["ng"])
+        self.assertEqual(gate(red, by("pytest", run(600, n=3)), by("jest", run(400, n=976))), ["unk"])
+        self.assertEqual(gate(red, by("jest", run(600, n=976)), by("pytest", run(400, n=55))), ["ok"])
+
+    def test_unknown_runner_as_before(self):   # R3
+        e, two = ed(9000), [log(A, 810, 610)]
+        self.assertEqual(card(e, two, [by("jest", run(800, "fail", 55, 3)), full(600, 100)]), ("pass", 100, None, 0))
+        self.assertEqual(card(e, two, [full(800, 55, 3), by("jest", run(600, n=55))])[0], "pass")
+        gate = lambda *rows: ask({A: e}, [log(A, 810, 710, 610)], rows, runs=[(1300, 300)])[1]   # noqa: E731
+        self.assertEqual(gate(by("jest", run(800, "fail", 55, 3)), full(600, 55)), ["ok"])
+        # a red without a tool and without a count, then one with both: a pass as large as the known size makes both good
+        self.assertEqual(gate(chk(800, 1, tests=(1, 0, 0)), by("jest", run(700, "fail", 55, 3)), by("jest", run(600, n=55))), ["ok"])
 
     def test_no_test_ran_is_not_a_pass(self):   # R2
         self.assertEqual(card(ed(9000), [log(A, 810)], [run(800, n=0)])[0], "unk")

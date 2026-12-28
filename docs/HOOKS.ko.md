@@ -250,6 +250,11 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
   이 줄은 테스트 명령마다 테스트를 돌린다고 알려진 태스크 이름이 있을 때만 읽는다: `test`, `test…UnitTest`, `connected…AndroidTest`, `jvmTest`,
   `unit`·`integration`·`functional`·`acceptance`·`e2e`·`smoke`·`contract` + `Test(s)`. 다른 이름(`checkstyleTest`, `allTests`, `apiTest`)은 Gradle 이 실패
   개수를 찍지 않는 한 `unknown` 이다.
+- 테스트 단계는 도구 이름을 `runner` 에 남긴다: `pytest`, `unittest`(`manage.py test` 도), `jest`, `vitest`, `mocha`, `playwright`, `node`, `go`,
+  `cargo`, `gradle`, `maven` 중 하나. 호출 안의 테스트 실행이 모두 같은 도구를 부르고 출력에 다른 도구의 요약이 없을 때 명령에서 읽는다. 도구를
+  알 수 없는 실행(`npm test`)은 호출의 유일한 테스트 실행이고, 출력이 전부 있고(파이프·파일로 보내기 없음, 잘리지 않음, 600줄 이내) 요약이 한
+  종류만 보일 때 그 요약에서 읽는다. ⚠이런 스크립트는 도구를 둘 돌릴 수 있고 `| tail` 은 마지막 것만 보여 준다. 어느 도구인지 확실하지 않은
+  줄(`5 failed`)이 있을 때도 남기지 않는다. 그 밖에는 키가 없다(= 모름).
 - 자기 `rc` 가 `0` 인데 실패한 테스트가 있으면(실패를 무시하게 설정한 실행) `rc` 와 개수를 그대로 남긴다. Gradle 출력에 실패는 보이는데 개수가 없으면 단계에
   `res` `fail` 을 남긴다. 화면에는 «종료 코드 0, 실패한 테스트 있음» 으로 나오고 결과는 모름으로 본다. 게이트는 `rc` 로 판정한다.
 - 호출마다 한 줄(test, check, build, lint 순). 명령줄을 셸처럼 읽는다. echo·커밋 메시지·heredoc·`$(…)`·`bash -c`·`ssh`·`docker` 안의

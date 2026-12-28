@@ -268,6 +268,12 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
   The line is read only when each test command names a task known to run tests: `test`, `test…UnitTest`, `connected…AndroidTest`,
   `jvmTest`, or `unit`·`integration`·`functional`·`acceptance`·`e2e`·`smoke`·`contract` + `Test(s)`. Any other name (`checkstyleTest`,
   `allTests`, `apiTest`) stays `unknown` unless Gradle prints a failed count.
+- A test step names its tool in `runner`: `pytest`, `unittest` (also `manage.py test`), `jest`, `vitest`, `mocha`, `playwright`, `node`,
+  `go`, `cargo`, `gradle` or `maven`. It comes from the command when every test run of the call names the same tool and no other tool's
+  summary is in the output. A run that names none (`npm test`) is named by its summary, only when it is the call's one test run, its
+  whole output is there (no pipe, no redirect to a file, not cut or over 600 lines) and one kind of summary is in it. ⚠Such a script can
+  run two tools, and `| tail` would show only the last. A line of a tool that is not certain (`5 failed`) also leaves it out.
+  Otherwise the key is absent (= not known).
 - An own `rc` `0` with failed tests (a runner told to ignore failures) keeps `rc` and its counts. If Gradle's output shows the failure
   but no count, the step carries `res` `fail`. The step is shown as «exit code 0, but tests failed» and its result as unknown; a gate goes by `rc`.
 - One row per call (test, then check, build, lint). The line is read as shell: an echo, a commit message, a heredoc,

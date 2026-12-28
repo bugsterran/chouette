@@ -1,4 +1,5 @@
 """Failed test runs as a «Findings» item (chouette/findings_runs.py): episode fold, archive, loop, rep. Temp files only."""
+import itertools
 import json
 import os
 import shutil
@@ -140,6 +141,124 @@ class Fold(unittest.TestCase):
         self.assertEqual(eps(c(31 * DAY, "f", 100, 1)), [])
 
 
+def by(tool, *a, **kw):
+    """c() of a run whose test tool is known."""
+    return c(*a, **kw) + (tool,)
+
+
+class Tools(unittest.TestCase):
+    """A red run is closed by a pass of its own test tool, or by one that names none."""
+    PY, JS = "pytest", "jest"
+
+    def short(self, *cells, **kw):
+        return [(e["need"], e["nf"], e["end"] and NOW - e["end"]) for e in eps(*cells, **kw)]
+
+    def test_other_runner_does_not_close(self):   # R2
+        P, J = self.PY, self.JS
+        red = by(P, 9000, "f", 100, 2)
+        self.assertEqual(self.short(red, by(J, 8000, "p", 976)), [(100, 2, None)])
+        self.assertEqual(self.short(red, by(J, 8000, "p")), [(100, 2, None)])
+        self.assertEqual(self.short(by(P, 9000, "f"), by(J, 8000, "p", 976)), [(None, None, None)])                 # no size at all
+        self.assertEqual(self.short(red, by(J, 8000, "p", 976), by(P, 100, "p", 100)), [(100, 2, 100)])
+        self.assertEqual(self.short(red, by(J, 8000, "p", 976), by(P, 100, "p", 99)), [(100, 2, None)])
+        # two open tools: one episode, the size of the newest one still open, and both have to pass
+        two = [red, by(J, 8000, "f", 900, 7)]
+        self.assertEqual(self.short(*two), [(900, 7, None)])
+        self.assertEqual(self.short(*(two + [by(J, 7000, "p", 900)])), [(100, 2, None)])
+        self.assertEqual(self.short(*(two + [by(P, 7000, "p", 100)])), [(900, 7, None)])
+        self.assertEqual(self.short(*(two + [by(J, 7000, "p", 900), by(P, 100, "p", 100)])), [(100, 2, 100)])
+        self.assertEqual(self.short(*(two + [by(P, 7000, "f", 90, 3)])), [(90, 3, None)])
+        self.assertEqual(self.short(*(two + [by(P, 7000, "f", 90, 3), by(P, 100, "p", 90)])), [(900, 7, None)])
+        e = eps(*(two + [by(P, 7000, "f", 90, 3), by(J, 6000, "p", 900)]))[0]
+        self.assertEqual((e["t0"], e["last"], e["ig_at"], e["reds"]), (NOW - 9000, NOW - 7000) + ([NOW - 9000, NOW - 8000, NOW - 7000],) * 2)
+        # a tool that passed starts over: its next red is a new one in the same episode
+        self.assertEqual(self.short(*(two + [by(J, 7000, "p", 900), by(J, 6000, "f", 800, 1)])), [(800, 1, None)])
+
+    def test_sizes_per_runner(self):   # R2
+        P, J = self.PY, self.JS
+        js, py = [by(J, 9900 - i, "p", 900) for i in range(20)], [by(P, 9800 - i, "p", 40) for i in range(4)]
+        self.assertEqual(self.short(*(js + py + [by(P, 7000, "f", 38, 1)])), [(38, 1, None)])           # small only next to jest
+        self.assertEqual(self.short(*(js + py + [by(P, 7000, "f", 19, 1)])), [])                        # partial next to its own
+        self.assertEqual(self.short(*(js + py + [by(P, 7000, "f")])), [(40, None, None)])               # no count: its own largest pass
+        self.assertEqual(self.short(*(js + [by(P, 7000, "f")])), [(None, None, None)])
+        self.assertEqual(self.short(*(js + py + [c(7000, "f")])), [(900, None, None)])                  # no tool: every pass counts
+        many = py + [by(J, 9700 - i, "p", 900) for i in range(30)]
+        self.assertEqual(self.short(*(many + [by(P, 7000, "f", 19, 1)])), [])                           # 20 passes of the tool, not of all
+        # a partial red run of a tool changes neither its own size nor the other's
+        two = [by(P, 9000, "f", 100, 2), by(J, 8000, "f", 900, 7)]
+        self.assertEqual(self.short(*(two + [by(P, 7000, "f", 9, 1), by(P, 6900, "p", 9)])), [(900, 7, None)])
+        self.assertEqual(self.short(*(two + [by(P, 7000, "f", 9, 1), by(J, 6900, "p", 900)])), [(100, 2, None)])
+
+    def test_unknown_runner_as_before(self):   # R3
+        P, J = self.PY, self.JS
+        self.assertEqual(self.short(by(P, 9000, "f", 100, 2), c(100, "p", 100)), [(100, 2, 100)])
+        self.assertEqual(self.short(c(9000, "f", 100, 2), by(J, 100, "p", 100)), [(100, 2, 100)])
+        self.assertEqual(self.short(c(9000, "f", 100, 2), c(100, "p", 100)), [(100, 2, 100)])
+        self.assertEqual(self.short(by(P, 9000, "f", 100, 2), c(100, "p", 99)), [(100, 2, None)])
+        two = [by(P, 9000, "f", 100, 2), by(J, 8000, "f", 900, 7)]
+        self.assertEqual(self.short(*(two + [c(100, "p", 900)])), [(900, 7, 100)])                      # large enough for both
+        self.assertEqual(self.short(*(two + [c(100, "p", 200)])), [(900, 7, None)])
+        # ★a red `a && b` (no tool, both sizes) followed by the red and the pass of one of them: the newest size counts, as before
+        self.assertEqual(self.short(c(9000, "f", 5758, 1), by(P, 8000, "f", 5519, 1), by(P, 100, "p", 5536)), [(5519, 1, 100)])
+        self.assertEqual(self.short(by(P, 9000, "f", 5758, 1), c(8000, "f", 5519, 1), by(P, 100, "p", 5536)), [(5519, 1, 100)])
+        self.assertEqual(self.short(by(P, 9000, "f", 5758, 1), c(8000, "f", 5519, 1), by(J, 100, "p", 5536)), [(5519, 1, None)])
+        self.assertEqual(self.short(c(9900, "p", 150), c(9000, "f", 100, 1), by(P, 8000, "f"), by(P, 100, "p", 100)), [(100, None, 100)])
+        # the tool of a red stays open under a later red without one
+        self.assertEqual(self.short(by(P, 9000, "f", 100, 2), c(8000, "f", 100, 1), by(J, 100, "p", 900)), [(100, 2, None)])
+
+    def test_a_red_never_raises_the_size_of_another(self):   # R2
+        P, J = self.PY, self.JS
+        both = [by(J, 9000, "f", 100, 1), c(8000, "f", 976, 1)]
+        self.assertEqual(self.short(*(both + [by(P, 7000, "p", 976), by(J, 100, "p", 100)])), [(100, 1, 100)])
+        self.assertEqual(self.short(*(both + [by(J, 7000, "p", 100), by(P, 100, "p", 976)])), [(976, 1, 100)])
+        self.assertEqual(self.short(*(both + [by(J, 100, "p", 100)])), [(976, 1, None)])            # the size of the red without a tool is still due
+        # a red of unknown size: no tiny pass ends it while a size is known, and its tool's own pass is enough for its part
+        none = [by(J, 9000, "f"), c(8000, "f", 976, 1)]
+        self.assertEqual(self.short(*(none + [by(J, 100, "p", 3)])), [(976, 1, None)])
+        self.assertEqual(self.short(*(none + [by(P, 7000, "p", 976), by(J, 100, "p", 100)])), [(None, None, 100)])
+        self.assertEqual(self.short(c(9900, "p", 976), by(J, 9000, "f"), by(J, 100, "p", 3)), [(976, None, None)])
+
+    def test_full_passes_close_every_order(self):   # R2: here and on the session card
+        """Runs of two tools and of none in every order of three, then one full pass of each tool."""
+        SV, P, J = chouette("sess_verdict"), self.PY, self.JS
+
+        def card(cells):
+            """(state, passed fewer or unknown, test count the span still waits for) as sess_verdict reads the same runs."""
+            runs = [{"st": {"f": "fail", "p": "pass"}[x[1]], "n": x[2], "by": FR._tool(x), "start": x[0], "end": x[0],
+                     "red": {"tests"} if x[1] == "f" else set(), "green": {"tests"} if x[1] == "p" else set()} for x in cells]
+            (last, part), span = SV._last(runs), SV._span(runs, [])
+            return last["st"], part, span and not span[3] and span[2]
+        for js, py in ((100, 976), (100, 100)):
+            kinds = [(J, "f", js), (J, "f", None), (J, "p", js), (J, "p", 3), (P, "f", py), (P, "f", None), (P, "p", py),
+                     ("", "f", js), ("", "f", py), ("", "f", None), ("", "p", py), ("", "p", 3)]
+            for rs in itertools.chain.from_iterable(itertools.product(kinds, repeat=k) for k in (1, 2, 3)):
+                cells = [c(9000 - i * 1000, let, n) + ((t,) if t else ()) for i, (t, let, n) in enumerate(rs)]
+                for full in ([by(J, 5000, "p", js), by(P, 4000, "p", py)], [by(P, 5000, "p", py), by(J, 4000, "p", js)]):
+                    e, (st, part, due) = eps(*(cells + full)), card(cells + full)
+                    self.assertTrue(not e or e[-1]["end"], (rs, full))
+                    self.assertEqual((st, bool(due)), ("pass", False), (rs, full))
+                    # the gate word stays «unknown» when a red run had no count, and only then
+                    self.assertFalse(part and all(n or let == "p" for _t, let, n in rs), (rs, full))
+                # sizes apart (the card clears a step by any pass that matches), both say the same
+                if js == py and all(n == js or let == "f" for _t, let, n in rs):
+                    e = eps(*cells)
+                    self.assertEqual(bool(e) and not e[-1]["end"], card(cells)[0] == "fail", rs)
+
+    def test_one_tool_and_none_fold_as_before(self):   # R3
+        """Every order of a few runs of one repo: naming the tool of some of them changes no episode."""
+        kinds = [("f", 100, 2), ("f", 60, 1), ("f", None, None), ("f", 9, 1), ("p", 100, None), ("p", 60, None), ("p", None, None)]
+        for rs in itertools.product(kinds, repeat=4):
+            cells = [c(9000 - i * 2000, *r) for i, r in enumerate(rs)]
+            want = eps(*cells)
+            for mask in (1, 2, 4, 5, 8, 10, 15):
+                mix = [x + ((self.PY,) if mask >> i & 1 else ()) for i, x in enumerate(cells)]
+                self.assertEqual(eps(*mix), want, mix)
+
+    def test_other_runner_blocks_the_commit_reason(self):   # R3: any run between a red one and a commit, as before
+        self.assertEqual(eps(by(self.PY, 900, "f", 100, 2), by(self.JS, 800, "p", 900), head=B), [])
+        self.assertEqual(eps(by(self.PY, 900, "f", 100, 2), head=B)[0]["why"], "commit")
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="findings-runs-"))
@@ -244,6 +363,62 @@ class Files(unittest.TestCase):
         FR.harvest()
         self.assertEqual([x[0] for x in self.stored()][-2:], [NOW - 1, NOW])
         self.assertEqual(len(self.stored()), 3)
+
+    def tool(self, row, word):
+        return dict(row, steps=[dict(row["steps"][0], runner=word)])
+
+    def archived(self):
+        with open(FR._path(self.key), encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_old_archive_and_twins(self):   # R3
+        # an archive of five items loads, and one without a tool is written the same way
+        rows = [self.ev(900, "fail", 9, 1), self.ev(500, "pass", 30, 0), self.gate(400, 0, [("tests", 0, 30, 0)])]
+        five = [list(c(900, "f", 9, 1)), list(c(500, "p", 30)), list(c(400, "p", 30))]
+        self.write(*rows)
+        FR.harvest()
+        self.assertEqual(self.archived(), {"v": 1, "rows": five})
+        # a server without the field archived these rows; the same rows with their tool make no second cell
+        self.write(*([self.tool(r, "jest") for r in rows[:2]] + rows[2:]))
+        FR.harvest()
+        want = [by("jest", 900, "f", 9, 1), by("jest", 500, "p", 30), c(400, "p", 30)]
+        self.assertEqual(self.stored(), want)
+        self.assertEqual(self.archived(), {"v": 1, "rows": [five[0] + ["jest"], five[1] + ["jest"], five[2]]})
+        FR._SEEN["ev"] = None
+        FR.harvest()
+        self.assertEqual(self.stored(), want)
+        self.write(*rows[2:])   # the writer cut the two rows: the archive keeps their tool
+        FR.harvest()
+        self.assertEqual(self.stored(), want)
+        # an unknown sixth item is no tool, a longer cell is junk
+        FR._save(self.key, [want[0][:5] + (x,) for x in ("npm run x", 3, None, ["jest"], "jest")] + [want[0] + ("jest",)])
+        self.assertEqual(self.stored(), [c(900, "f", 9, 1)] * 4 + want[:1])
+
+    def test_two_tools_in_one_second(self):   # R3
+        """Two real runs with the same second and counts stay two cells wherever the writer cuts between them."""
+        a, b = (self.tool(self.ev(500, "pass", 10, 0), w) for w in ("pytest", "jest"))
+        both = [by("pytest", 500, "p", 10), by("jest", 500, "p", 10)]
+        for old in ([a, b], [self.ev(500, "pass", 10, 0)] * 2):   # archived with the tools, and by a server without them
+            shutil.rmtree(os.path.dirname(FR._path(self.key)), ignore_errors=True)
+            self.write(*old)
+            FR.harvest()
+            self.write(a, b)
+            FR.harvest()
+            self.assertEqual(self.stored(), both)
+            for rows in ([b], [b, self.ev(400, "unknown")], []):
+                self.write(*rows)
+                FR.harvest()
+            self.assertEqual(self.stored(), both + [c(400, "u")])
+
+    def test_other_runner_in_the_list(self):   # R2: rows of both kinds, from the evidence file to the item
+        red = self.tool(self.ev(9000, "fail", 40, 2), "pytest")
+        js = self.tool(self.gate(8000, 0, [("test", 0, 976, 0)], mode="hook-test"), "jest")
+        self.write(red, js)
+        it = self.run_item()
+        self.assertEqual((it["state"], it["need"], it["nf"]), ("unresolved", 40, 2))
+        self.assertNotIn("pytest", json.dumps(it))
+        self.write(red, js, self.tool(self.ev(100, "pass", 40, 0), "pytest"))
+        self.assertEqual(self.run_item()["state"], "resolved")
 
     def test_rows_out_of_time_order_survive_a_cut(self):   # R1
         rows = [self.ev(100, "fail", 10, 1), self.ev(101, "unknown")]

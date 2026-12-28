@@ -2,7 +2,7 @@
 
 Runs come from DATA_DIR/plmark/<sid>.runs.json (hooks/pl_flow.py), evidence rows from harness_evidence.scan, «Kept»
 from harness_trail. No run → one flow from the latest evidence burst.
-⚠Metadata only (rule 1): counts, rc, hashes, times, stage/step titles and changed file paths — never diff bodies,
+⚠Metadata only (rule 1): counts, rc, hashes, times, stage/step titles, the test tool's word and changed file paths — never diff bodies,
   commit subjects or anything from runs.json outside the pl_runs allow-list.
 ⚠Guard `deny` = runs.json `deny` (pl_flow.py counts its denials); None only for runs written before that field (0 = counted, nothing denied).
 """
@@ -13,7 +13,7 @@ import re
 import subprocess
 import time
 
-from chouette import gitinfo, pipeline_rules, pl_outcome, pl_runs
+from chouette import gitinfo, harness_evidence, pipeline_rules, pl_outcome, pl_runs
 from chouette.config import DATA_DIR
 
 HF_DIR = os.path.join(DATA_DIR, "plmark")
@@ -187,7 +187,8 @@ def _row(r):
     ts, rc = r.get("ts"), r.get("rc")
     if isinstance(ts, bool) or not isinstance(ts, (int, float)) or ts <= 0 or isinstance(rc, bool) or not isinstance(rc, int):
         return None
-    steps = [{"name": s["name"][:20], "rc": s.get("rc"), "n": s.get("n"), "failed": s.get("failed"), "secs": s.get("secs")}
+    steps = [dict({"name": s["name"][:20], "rc": s.get("rc"), "n": s.get("n"), "failed": s.get("failed"), "secs": s.get("secs")},
+                  **harness_evidence._runner(s))
              for s in (r.get("steps") if isinstance(r.get("steps"), list) else []) if isinstance(s, dict) and isinstance(s.get("name"), str)]
     head = r.get("head") if isinstance(r.get("head"), str) and HF_HEX.fullmatch(r["head"]) else ""
     mode = r.get("mode")[:20] if isinstance(r.get("mode"), str) else ""
@@ -288,17 +289,21 @@ def _edit(a, b, win, repo, bud, run=None, commits=None):
 
 
 def _gate(win):
-    last = {}
+    """The rows that count now: the newest one per mode and test tool. ⚠A pass takes the place of a red only when the two do not
+    name different tools (harness_evidence.other_runner), and a red never hides an open red of another tool."""
+    last, seen, r2g = [], set(), False   # last: [(mode, test tool, row)] · seen: (mode, test tool) of every red so far
     for r in win:
-        last[r["mode"]] = r
-    steps = [dict(s, mode=m) for m, r in last.items() for s in r["steps"]]
-    seen, r2g = set(), False
-    for r in win:
+        m, by = r["mode"], harness_evidence.runner_of(r["steps"])
+        same = [i for i, (k, b, x) in enumerate(last) if k == m and not harness_evidence.other_runner(b, by)
+                and (b == by or r["rc"] == 0 or x["rc"] == 0)]
+        at = same[0] if same else len(last)
+        last = last[:at] + [(m, by, r)] + [x for i, x in enumerate(last) if i > at and i not in same]
         if r["rc"] != 0:
-            seen.add(r["mode"])
-        elif r["mode"] in seen:
+            seen.add((m, by))
+        elif any(k == m and not harness_evidence.other_runner(b, by) for k, b in seen):
             r2g = True
-    st = "none" if not win else ("ok" if all(r["rc"] == 0 for r in last.values()) else "ng")
+    steps = [dict(s, mode=m) for m, _by, r in last for s in r["steps"]]
+    st = "none" if not win else ("ok" if all(r["rc"] == 0 for _m, _by, r in last) else "ng")
     return _node("gate", st, {"steps": steps, "rows": len(win), "r2g": r2g}, list(reversed(win))[:HF_REC_MAX])
 
 

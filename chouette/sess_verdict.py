@@ -4,8 +4,9 @@ GET /api/session/verdict. An evidence row holds no session id, so it is joined: 
 step of the row's kind just before the run started. ⚠Two such sessions, or none: nobody owns the row (another session's result
 is never shown as mine).
 ⚠Unknown is never zero: no answer is `unk`, a count that is not known is null, and nothing is said while a source loads.
-⚠Green needs proof: a red step stays red until that step passes, and a zero is null after a write whose files are not known.
-⚠Metadata only: states, counts, times, session and run ids. No path, repo, pipeline name or command is in the reply.
+⚠Green needs proof: a red step stays red until that step passes, a red test run until the same test tool passes or a run that
+names none (harness_evidence.other_runner), and a zero is null after a write whose files are not known.
+⚠Metadata only: states, counts, times, session and run ids. No path, repo, pipeline name, test tool or command is in the reply.
 Files a Bash command wrote (write_repos.session_writes) stay in memory and reach the reply as counts only, never their time.
 The paths of test files a Bash command surely changed leave this module for session_changes only (`bash_test_files`).
 ⚠Test files changed between a failed run and the pass after it: only a change that is surely this session's is counted, any other
@@ -90,38 +91,55 @@ def _kind(row):
     return "b" if row["mode"].endswith("-build") else "l" if row["mode"].endswith("-lint") else "t"
 
 
+def _red_key(step, x):
+    """(red step, test tool of the run `x`): only the test steps and the run as a whole belong to a tool."""
+    return step, x["by"] if step in SV_TESTS or step.startswith("mode ") else ""
+
+
 def _last(xs):
     """(the result that counts of one session's runs, oldest first, or None; True = it passed fewer tests than the red run it
     follows, or only one of the two counts is known). ⚠A red step stays red until a later run passes that very step: neither a
-    gate without tests nor a test pass clears a step it did not run."""
-    cur, red, need = None, {}, None      # need: tests of the red run not yet repeated, 0 = not recorded
+    gate without tests nor a test pass clears a step it did not run, nor a pass of another test tool a red test."""
+    other = harness_evidence.other_runner
+    cur, red, need = None, {}, {}      # need: {test tool: tests of its red run not yet repeated, 0 = not recorded}
     for x in xs:
-        red = dict({k: v for k, v in red.items() if k not in x["green"]}, **dict.fromkeys(x["red"], x))
+        red = {k: v for k, v in red.items() if k[0] not in x["green"] or other(k[1], x["by"])}
+        red.update((_red_key(s, x), x) for s in x["red"])
         if x["st"] == "unk" or x["red"]:
             cur = x
         elif not (x["st"] == "gate" and cur and cur["st"] in ("pass", "unk")):
             cur = x
         if x["st"] == "fail":
-            need = max(need or 0, x["n"] or 0)
-        elif x["st"] == "pass" and need is not None and (x["n"] or 0) >= need and bool(x["n"]) == bool(need):
-            need = None
+            need[x["by"]] = max(need.get(x["by"], 0), x["n"] or 0)
+        elif x["st"] == "pass":
+            top = max((v for b, v in need.items() if not other(b, x["by"])), default=0)   # one known size is enough
+            need = {b: v for b, v in need.items() if other(b, x["by"]) or (x["n"] or 0) < v or bool(x["n"]) != bool(top)}
     if red and cur["st"] != "unk":   # an open red step outranks what passed since
         cur = max(red.values(), key=lambda x: (x["st"] == "fail", x["end"]))
-    return cur, need is not None and cur["st"] == "pass"
+    return cur, bool(need) and cur["st"] == "pass"
 
 
 def _span(runs, commits):
     """(red run, green run, tests of the red one or 0, True = the green one ran as many) of the newest failed test run and the
     pass after it, or None. `runs` = one session's, oldest first; `commits` = its sorted commit times there. ⚠A narrower pass
-    stays open: a later pass that ran more tests takes its place. A commit after the green ends the story once tests run again."""
-    red, green, need, done = None, None, 0, False
+    stays open: a later pass that ran more tests takes its place. A commit after the green ends the story once tests run again.
+    ⚠A run of another test tool than the red one is neither its pass nor its size; it only makes good what a red run without a
+    tool added to that size, or the tool's own full pass would read as a smaller one."""
+    red, green, need, done, by, own = None, None, 0, False, "", 0   # by: test tool of the story, own: size of its red runs alone
     for x in runs:
+        mine = not harness_evidence.other_runner(by, x["by"])
         if green and x["st"] in ("pass", "fail", "unk") and _between(commits, green["end"] - 1, x["start"]) is not None:
             red, green = None, None
         if x["st"] == "fail":
             if red is None or green:
-                red, green, need, done = x, None, 0, False
-            need = max(need, x["n"] or 0)
+                red, green, need, done, by, own, mine = x, None, 0, False, "", 0, True
+            if mine:
+                if x["by"] or not by:
+                    own = max(own if x["by"] == by else 0, x["n"] or 0)
+                need, by = max(need, x["n"] or 0), by or x["by"]
+        elif x["st"] == "pass" and red and not mine:
+            if (x["n"] or 0) >= need > own:
+                need, done = own, bool(green and green["n"]) and green["n"] >= own
         elif x["st"] == "pass" and red and not done and (green is None or (x["n"] or 0) > (green["n"] or 0)):
             green, done = x, bool(x["n"]) and x["n"] >= need
     return (red, green, need, done) if red and green else None
@@ -197,7 +215,7 @@ def _runs_of(rows, linked, unread, others, steps, commits, now):
         for sid, ts in commits.items() if row["mode"] in ("fast", "full") else ():
             if sid not in hit and _between(ts, end - SV_SLACK_S, end + SV_RUN_TAIL_S) is not None:
                 hit[sid] = None
-        (st, n, nf, red, green), vague = _result(row), False
+        (st, n, nf, red, green), vague, by = _result(row), False, harness_evidence.runner_of(row["steps"])
         own, step = next(iter(hit.items())) if len(hit) == 1 else ("", None)
         if own in unread or step is None:
             own, step = "", 0
@@ -208,7 +226,7 @@ def _runs_of(rows, linked, unread, others, steps, commits, now):
             st, n, nf, red, green, vague = "unk", None, None, set(), set(), not dur
             for sid, t in chain[1:]:
                 out.append({"st": st, "n": n, "nf": nf, "red": red, "green": green, "kind": k, "start": end, "end": end, "sid": sid,
-                            "step": t, "since": t, "old": t, "co": row.get("co") or "", "vague": True})
+                            "step": t, "since": t, "old": t, "co": row.get("co") or "", "vague": True, "by": by})
             own, step = chain[0]
         # ⚠A session without a link may have run it here. It takes the pass away, never the row: a newer red would lose its owner.
         if own and dur and st in ("pass", "gate") and any(
@@ -223,7 +241,7 @@ def _runs_of(rows, linked, unread, others, steps, commits, now):
         since = old if first or not dur else start
         out.append({"st": st, "n": n, "nf": nf, "red": red, "green": green, "kind": k, "start": start if dur else old if first and own else end,
                     "end": end, "sid": own, "step": step, "since": since, "old": old, "co": row.get("co") or "",
-                    "vague": vague})
+                    "vague": vague, "by": by})
     return sorted(out, key=lambda x: (x["end"], x["start"]))
 
 
@@ -266,9 +284,10 @@ def _card(files, repo, runs, steps, now, blind, co, tests, commits):
     row, ed = dict({"st": st, "n": n, "nf": nf, "at": int(at), "after": after}, **none), min(ed, start)
     span = _span(runs, commits) if st == "pass" else None
     if span:
-        red, _green, need, done = span
+        red, green, need, done = span
         row["tfiles"], row["tmore"] = _changed(span, tests, repo)
-        row["tfrom"] = need if not done and n and need > n else None
+        # ⚠`n` may be the pass of another test tool, which is no smaller repeat of the red run
+        row["tfrom"] = need if not done and n and need > n and not harness_evidence.other_runner(base["by"], green["by"]) else None
         ed = min(ed, red["start"])
     return row, ed
 

@@ -71,6 +71,32 @@ class TrailTest(unittest.TestCase):
         t = TR.trail(_newest_first(_row(1, "fast", 1), _row(2, "full", 0), _row(3, "fast", 0)), "/r", git=False)
         self.assertEqual([(f["mode"], f["fail"]["ts"], f["pass"]["ts"]) for f in t["fixes"]], [("fast", 1, 3)])
 
+    def test_pairs_same_runner(self):   # R2
+        def row(ts, tool, rc):
+            r = _row(ts, "hook-test", rc, steps=[("test", rc)])
+            r["steps"][0].update({"runner": tool} if tool else {})
+            return r
+
+        def got(*rows):
+            rows = _newest_first(*(row(i + 1, *r) for i, r in enumerate(rows)))
+            t = TR.trail(rows, "/r", git=False)
+            self.assertEqual(TR.report(rows, "/r", git=False)["counts"]["caught"], len(t["fixes"]))
+            return [(f["fail"]["ts"], f["pass"]["ts"]) for f in t["fixes"]], [(h["ts"], h["state"], h["at"]) for h in t["held"]]
+        P, J = "pytest", "jest"
+        self.assertEqual(got((P, 1), (J, 0)), ([], [(2, "held", 0)]))
+        self.assertEqual(got((P, 1), (J, 0), (P, 0))[0], [(1, 3)])
+        self.assertEqual(got((P, 1), (J, 1), (P, 0), (J, 0))[0], [(2, 4), (1, 3)])
+        self.assertEqual(got((J, 0), (P, 1)), ([], [(1, "held", 0)]))                          # jest's pass did not break
+        self.assertEqual(got((J, 0), (J, 1), (P, 0)), ([], [(3, "held", 0), (1, "broke", 2)]))
+        # one side without a tool: as before
+        self.assertEqual(got((P, 1), ("", 0))[0], [(1, 2)])
+        self.assertEqual(got(("", 1), (J, 0))[0], [(1, 2)])
+        self.assertEqual(got((P, 0), ("", 1)), ([], [(1, "broke", 2)]))
+        self.assertEqual(got((P, 1), (J, 1), ("", 0), (P, 0))[0], [(2, 3)])                    # one pair, and nothing is left open
+        # both tools broke a pass that names none: refixed when both passed
+        self.assertEqual(got(("", 0), (P, 1), (J, 1), (P, 0))[1][-1], (1, "broke", 2))
+        self.assertEqual(got(("", 0), (P, 1), (J, 1), (P, 0), (J, 0))[1][-1], (1, "refixed", 2))
+
     def test_hook_modes_pair_per_kind(self):
         rows = [_row(1, "hook-test", 1, steps=[("test", 1)]), _row(2, "hook-build", 0, steps=[("build", 0)])]
         self.assertEqual(TR.trail(_newest_first(*rows), "/r", git=False)["fixes"], [])

@@ -203,6 +203,29 @@ class StepWord(unittest.TestCase):
             self.assertNotIn("res", EV._step(d), d)
 
 
+class Runner(unittest.TestCase):
+    def test_runner_whitelist(self):   # R1
+        """One word of the list stays, in both step shapes; the hook that writes it has the same list."""
+        chk, run = {"name": "test", "rc": 0, "n": 3, "failed": 0, "secs": 1}, {"name": "test", "n": 3, "failed": 0, "skip": 0, "secs": 1}
+        for read, st in ((EV._step, chk), (EV._run_step, run)):
+            for w in EV.EV_RUNNERS:
+                self.assertEqual(read(dict(st, runner=w)), dict(read(st), runner=w))
+            for junk in ("npm test /w/x", "Jest", "", None, 1, True, ["jest"], {"jest": 1}):
+                self.assertEqual(read(dict(st, runner=junk)), read(st), junk)
+            self.assertNotIn("runner", read(st))
+        for steps, want in (([dict(chk, runner="jest")], "jest"), ([chk], ""), ([dict(chk, runner="SENTINEL")], ""), ([], ""), (None, ""), ([None, 3], ""),
+                            ([dict(chk, name="lint", runner="jest")], ""), ([dict(chk, name="arch"), dict(chk, name="tests", runner="go")], "go")):
+            self.assertEqual(EV.runner_of(steps), want, steps)
+        spec = importlib.util.spec_from_file_location("evf_cmd_t", os.path.join(ROOT, "hooks", "evf_cmd.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        self.assertEqual(getattr(m, "RUNNERS", None), EV.EV_RUNNERS)
+
+    def test_other_runner(self):   # R2, R3
+        got = [(a, b) for a in ("", "jest", "pytest") for b in ("", "jest", "pytest") if EV.other_runner(a, b)]
+        self.assertEqual(got, [("jest", "pytest"), ("pytest", "jest")])
+
+
 class Demo(unittest.TestCase):
     def test_one_row_of_each_result(self):
         DT = chouette("demo_tools")

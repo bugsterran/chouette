@@ -64,6 +64,31 @@ class Runs(unittest.TestCase):
         self.assertEqual(self.of([red, ok, full(400, 50, 1), full(200, 50)], e, late), (1, False, None))
         self.assertEqual(self.of([T.fast(1000, rc=1), T.chk(500, arch=(0, 40, 0), tests=(0, 50, 0))], e), (None, False, None))
 
+    def test_span_same_runner(self):   # R2
+        P, J = (lambda *a: T.by("pytest", full(*a))), (lambda *a: T.by("jest", full(*a)))
+        e, late, red = (900, "tests/test_a.py"), (600, "tests/test_a.py"), P(1000, 50, 1)
+        # the pass between is no green run: a change after it still counts, and its size is no size
+        self.assertEqual(self.of([red, J(700, 976), P(500, 50)], late), (1, False, None))
+        self.assertEqual(self.of([red, J(800, 976, 1), J(700, 976), P(500, 50)], late), (1, False, None))
+        # after a smaller repeat the other tool's larger pass does not take its place
+        rows = [red, P(800, 9), J(500, 976)]
+        self.assertEqual(self.of(rows, late), (None, False, None))
+        self.assertEqual(self.of(rows, e), (1, False, None))
+        self.assertEqual(self.of([red, P(800, 9), J(500, 5)], e), (1, False, None))        # 5 is no smaller repeat of 50
+        self.assertEqual(self.of([red, P(800, 9)], e), (1, False, 50))
+        # a new red of the other tool starts its own story
+        self.assertEqual(self.of([red, P(800, 50), J(700, 9, 1), J(500, 9)], e, late), (1, False, None))
+        # a red without a tool adds its size, but the tool's own full pass is no smaller repeat once any pass reached that size
+        both = [J(1000, 100, 1), full(900, 976, 1)]
+        self.assertEqual(self.of(both + [P(700, 976), J(500, 100)], late), (1, False, None))
+        self.assertEqual(self.of(both + [J(700, 100), P(500, 976)], (800, "tests/test_a.py")), (1, False, None))
+        self.assertEqual(self.of(both + [J(500, 100)], late), (1, False, 976))
+        self.assertEqual(self.of([full(1000, 976, 1), J(900, 100, 1), P(700, 976), J(500, 100)], late), (1, False, None))
+        # no tool on one side: as before; a red without one takes the tool of the next red
+        self.assertEqual(self.of([red, full(500, 50)], late), (1, False, None))
+        self.assertEqual(self.of([full(1000, 50, 1), J(500, 50)], late), (1, False, None))
+        self.assertEqual(self.of([full(1000, 50, 1), P(900, 50, 1), J(700, 976), P(500, 50)], late), (1, False, None))
+
     def test_fewer_tests(self):   # R2
         for red, ok, want in ((957, 16, 957), (16, 16, None), (16, 957, None), (0, 16, None), (957, 0, None), (0, 0, None)):
             rows = [T.chk(1000, 1, tests=(1, red, 2)), full(500, ok)]

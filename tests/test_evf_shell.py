@@ -87,6 +87,44 @@ class Kinds(Base):
                 self.assertTrue(sh.HINT.search(cmd), cmd)
                 self.assertEqual((self.find(cmd) or {}).get("kind"), kind, cmd)
 
+    def test_runner_names(self):
+        """R1: one entry per test run: the tool its command names, None for a script."""
+        table = {
+            "pytest": "pytest -q|py.test|.venv/bin/pytest|python -m pytest|python3 -m py.test|uv run pytest|uv run -m pytest|poetry run pytest"
+                      "|coverage run -m pytest|python -m coverage run -m pytest|timeout 60 pytest -x",
+            "unittest": "python3.12 -m unittest a|python -W error -m unittest|python manage.py test|coverage run -m unittest",
+            "jest": "npx jest -t name|yarn jest|node node_modules/jest/bin/jest.js", "mocha": "npx mocha|pnpm exec mocha",
+            "vitest": "npx vitest@2 run|npm exec -- vitest run|pnpm dlx vitest run|yarn vitest run|node ./node_modules/vitest/vitest.mjs run",
+            "playwright": "npx playwright test|pnpm exec playwright test", "node": "node --import tsx --test a.js|tsx --test a.ts",
+            "go": "go test ./...|go -C sub test ./...", "cargo": "cargo test|cargo +nightly nextest run",
+            "gradle": "./gradlew test|bash ./gradlew :a:test|gradle integrationTest", "maven": "mvn -q test|./mvnw test",
+            None: "npm test|npm run test:unit|yarn test|yarn test:unit|pnpm -r test|yarn workspace web test|bun test"}
+        self.assertEqual(set(table) - {None}, set(sh.sys.modules["evf_cmd"].RUNNERS))
+        for word, line in table.items():
+            for cmd in line.split("|"):
+                self.assertEqual(self.find(cmd)["names"], [word], cmd)
+        for cmd, want in (
+                ("pytest a | tail; npx jest | tail", ["pytest", "jest"]), ("pytest a && pytest b", ["pytest", "pytest"]), ("npm test; npx jest", [None, "jest"]),
+                ("npm test || npx vitest", [None, "vitest"]), ("npm run build; pytest", ["pytest"]), ("cd sub && go test ./... 2>&1 | tail", ["go"]),
+                ("npx jest & pytest", ["jest", "pytest"]), ("cd sub\nnpm test\npytest", [None, "pytest"]),
+                ("cat > x <<'EOF'\nnpx jest\nEOF\npytest", ["pytest"]),
+                ("for i in 1 2; do npm test; done", [None, None]), ("for i in 1 2; do pytest; done", ["pytest", "pytest"])):
+            self.assertEqual(self.find(cmd)["names"], want, cmd)
+        for cmd in ("./gradlew build", "./gradlew check", "mvn verify", "cargo build", "npm run lint"):   # not a test run
+            self.assertEqual(self.find(cmd)["names"], [None], cmd)
+
+    def test_cut(self):
+        """R2: whether the output of the run went into a pipe or a file, so that the call may show a part of it."""
+        for cmd, want in (
+                ("npm test", False), ("npm test 2>&1", False), ("npm test < in.txt", False), ("yes | npm test", False), ("npm test; tail -5 o.log", False),
+                ("ls | wc -l; npm test", False), ("npm run build > o.log; npm test", False), ("npm run build | tail; npm test", False),
+                ("npm test || echo x | cat", False), ("npm test | tail -5", True), ("npm test 2>&1 | grep Tests", True), ("npm test |& head", True),
+                ("npm test | tee o.log | tail -3", True), ("npm test > o.log 2>&1; tail o.log", True), ("npm test 2>/dev/null", True), ("npm test &> o.log", True),
+                ("npm test >& o.log", True), ("(cd sub; npm test) 2>&1 | tail", True), ("{ npm test; } > o.log", True), ("( (cd sub; npm test); ls ) | tail", True),
+                ("if npm test | tail; then ls; fi", True), ("exec > o.log; npm test", True), ("(exec > o.log); npm test", False),
+                ("npm test; npm run test:unit | tail", True), ("npx jest | tail", True)):
+            self.assertIs(self.find(cmd)["cut"], want, cmd)
+
     def test_already_recognised(self):
         # What ev_hook recorded before this reader existed.
         for cmd, kind in {

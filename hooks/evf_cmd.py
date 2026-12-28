@@ -2,6 +2,7 @@
 
 unwrap(words)   (command without assignments and `env`/`time`/`timeout`..., timeout used)
 tool(words)     (kind or None, folder argument or None) of an unwrapped command
+runner(words)   word of RUNNERS for a test run that the command itself names, else None (`npm test`, `bun test`)
 kind_of(words)  "test" | "check" | "build" | "lint" for one simple command, else None
 is_gradle(words)   True for an unwrapped Gradle command that prints a build result line
 sure_gradle(words) True for one that names a task known to run tests (_GRADLE_SURE)
@@ -10,6 +11,8 @@ Pure. Stdlib only, Python 3.9.
 """
 import re
 
+# Written to evidence rows and compared by the viewer. ⚠chouette/harness_evidence.py EV_RUNNERS is a copy (pinned by test_ev_run_rows.py).
+RUNNERS = ("pytest", "unittest", "jest", "vitest", "mocha", "playwright", "node", "go", "cargo", "gradle", "maven")
 ASSIGN = re.compile(r"[A-Za-z_]\w*\+?=")
 _NOT_RUN = re.compile(r"--watch(?!(?:All)?=false$).*|--help|-h|--version|--list.*|--collect-only|--co|--dry-run|--ui|--init|--showConfig"
                       r"|--fixtures|--markers|--setup-plan|--no-run|--clearCache")
@@ -94,16 +97,18 @@ def unwrap(words):
 
 
 def _js(words):
-    """Kind of a JS test runner command (`vitest run x`)."""
+    """(kind, runner) of a JS test runner command (`vitest run x`)."""
     name = re.sub(r"(?:@.*|\.[cm]?js)$", "", _base("".join(words[:1])))
     pos = _args(words[1:], ("-c", "--config", "-t", "--testNamePattern", "--project", "--reporter"))[0]
     if name == "vitest":
-        return None if "-w" in words or pos[:1] and pos[0] in ("watch", "dev", "list", "bench", "init") else "test"
-    return "test" if name in ("jest", "mocha") or name == "playwright" and pos[:1] == ["test"] else None
+        hit = not ("-w" in words or pos[:1] and pos[0] in ("watch", "dev", "list", "bench", "init"))
+    else:
+        hit = name in ("jest", "mocha") or name == "playwright" and pos[:1] == ["test"]
+    return ("test", name) if hit else (None, None)
 
 
 def _npm(name, words):
-    """(kind, folder) of an npm/pnpm/yarn/bun command."""
+    """(kind, folder, runner) of an npm/pnpm/yarn/bun command. A script does not say which tool it runs: no runner."""
     i, folder = 1, None
     while i < len(words):
         w = words[i]
@@ -117,25 +122,30 @@ def _npm(name, words):
         elif w == "workspace" and name == "yarn":
             i += 1
         elif w in ("exec", "dlx", "x"):
-            return _js(_rest(words[i:], _NPM_VAL)), folder
+            kind, by = _js(_rest(words[i:], _NPM_VAL))
+            return kind, folder, by
         elif w not in ("run", "run-script"):
             m = _SCRIPT.fullmatch(w)
             if m and not _SCRIPT_NOT.search(m.group(2) or ""):
-                return m.group(1), folder
-            return None if name == "npm" else _js(words[i - 1:]), folder
-    return None, folder
+                return m.group(1), folder, None
+            kind, by = (None, None) if name == "npm" else _js(words[i - 1:])
+            return kind, folder, by
+    return None, folder, None
 
 
 def _python(args):
-    """Kind of `python <args>` (also `coverage run <args>`)."""
+    """(kind, runner) of `python <args>` (also `coverage run <args>`)."""
     i = 0
     while i < len(args) and args[i].startswith("-") and args[i] not in ("-m", "-c"):
         i += 2 if args[i] in ("-W", "-X", "--source", "--rcfile", "--omit", "--include") else 1
     args = args[i:]
     if args[:3] == ["-m", "coverage", "run"]:
         return _python(args[3:])
-    return "test" if args[:1] == ["-m"] and args[1:2] in (["pytest"], ["py.test"], ["unittest"]) \
-        or args[1:2] == ["test"] and _base(args[0]) == "manage.py" else None
+    if args[:1] == ["-m"] and args[1:2] in (["pytest"], ["py.test"]):
+        return "test", "pytest"
+    if args[:2] == ["-m", "unittest"] or args[1:2] == ["test"] and _base(args[0]) == "manage.py":
+        return "test", "unittest"
+    return None, None
 
 
 def _tasks(pos, opts):
@@ -180,38 +190,53 @@ def _mvn(args):
     return kind, f + "/.." if f and f.endswith(".xml") else f
 
 
-def tool(words):
-    """(kind or None, folder argument or None) of an unwrapped command."""
+def _tool(words):
+    """(kind or None, folder argument or None, runner or None) of an unwrapped command."""
     if not words or any(_NOT_RUN.fullmatch(a) for a in words[1:]):
-        return None, None
+        return None, None, None
     name, args = _name(words), words[1:]
     if name in ("gradle", "gradlew"):
-        return _gradle(args)
+        return _gradle(args) + ("gradle",)
     if name in ("mvn", "mvnw", "mvnd"):
-        return _mvn(args)
+        return _mvn(args) + ("maven",)
     if name in ("npm", "pnpm", "yarn", "bun"):
         return _npm(name, words)
     if name in ("npx", "bunx", "pnpx"):
-        return _js(_rest(args, _NPM_VAL)), None
+        kind, by = _js(_rest(args, _NPM_VAL))
+        return kind, None, by
     if name in ("pytest", "py.test"):
-        return "test", None
+        return "test", None, "pytest"
     if re.fullmatch(r"python[\d.]*", name):
-        return _python(args), None
+        kind, by = _python(args)
+        return kind, None, by
     if name == "coverage":
-        return _python(args[1:]) if args[:1] == ["run"] else None, None
+        kind, by = _python(args[1:]) if args[:1] == ["run"] else (None, None)
+        return kind, None, by
     if name in ("node", "tsx"):
         rest = _rest(args, _NODE_VAL)
-        return "test" if "--test" in args[:len(args) - len(rest)] else _js(rest), None
+        kind, by = ("test", "node") if "--test" in args[:len(args) - len(rest)] else _js(rest)
+        return kind, None, by
     if name == "go":
         folder = args[1] if args[:1] == ["-C"] and len(args) > 1 else None
         args = args[2:] if folder else args
         idle = any(re.fullmatch(r"-c|-n|--?list(?:=.*)?", a) for a in args)   # -c only compiles
-        return "test" if args[:1] == ["test"] and not idle else None, folder
+        return "test" if args[:1] == ["test"] and not idle else None, folder, "go"
     if name == "cargo":
         pos, opts = _args([a for a in args if a[:1] != "+"], ("--manifest-path", "--color", "--config", "-Z"))
         sub = "test" if pos[:2] == ["nextest", "run"] else "".join(pos[:1])
-        return sub if sub in ("test", "build") else None, next((v + "/.." for k, v in opts if k == "--manifest-path"), None)
-    return _js(words), None
+        return sub if sub in ("test", "build") else None, next((v + "/.." for k, v in opts if k == "--manifest-path"), None), "cargo"
+    kind, by = _js(words)
+    return kind, None, by
+
+
+def tool(words):
+    """(kind or None, folder argument or None) of an unwrapped command."""
+    return _tool(words)[:2]
+
+
+def runner(words):
+    kind, _, by = _tool(words)
+    return by if kind == "test" else None
 
 
 def kind_of(words):

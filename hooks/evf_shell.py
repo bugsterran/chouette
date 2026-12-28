@@ -19,6 +19,9 @@ find(cmd, cwd)    None, or one dict for the call (test > check > build > lint):
   runs      how many runs of this kind took place for sure (0 = none), each owes a summary; None: a loop, not countable
   gradle    None unless every run of a `test` call is Gradle's, else (n, pure): n = all Gradle commands of the line, each owes
             a build line (None: not countable) · pure = all of them are test runs
+  names     one entry per run of this kind, in order: the test tool its command names (evf_cmd.RUNNERS) or None; a run in a loop
+            has two, as it may be several
+  cut       True: output of such a run went into a pipe or a file, so the call may show only a part of it
   sure      True: every run of this kind is a Gradle command naming a task known to run tests, so its build line may say pass or fail
 
 ⚠A wrong own_ok/own_fail is a false PASS/FAIL. Anything not understood must stay False.
@@ -31,7 +34,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.append(_HERE)
-from evf_cmd import ASSIGN, is_gradle, kind_of, may_gradle, sure_gradle, tool, unwrap  # noqa: E402,F401  (kind_of is part of this module's interface)
+from evf_cmd import ASSIGN, is_gradle, kind_of, may_gradle, runner, sure_gradle, tool, unwrap  # noqa: E402,F401  (kind_of is part of this module's interface)
 
 HINT = re.compile(r"(?s)\A(?=.*?(?:gradle|mvn|npm|npx|yarn|bun|node|go\b|cargo|test|jest|mocha))"
                   r"(?=.*?(?:[Tt]est|build|check|lint|verify|jest|mocha))")
@@ -307,6 +310,11 @@ def _redirects_ok(reds, state):
     return known
 
 
+def _diverts(reds):
+    """True when a redirect sends output away (`2>&1` does not). ⚠The descriptor is not known here: `2> x` counts too."""
+    return any(op in (">", ">>", ">|", "&>", "&>>") or op == ">&" and not w.isdigit() for op, w in reds)
+
+
 def _builtin(words, state):
     """(state keys it sets, cannot fail) for a command that only changes shell state, else None. Applies the change."""
     name, args = words[0], words[1:]
@@ -347,7 +355,7 @@ def _builtin(words, state):
 
 def _runs(ev, cwd):
     """(every run in the line, commands that take time, Gradle commands as (countable, test run))"""
-    state = {"cwd": cwd, "pipefail": False, "errexit": False, "left": False, "room": [MAX_EXPAND],
+    state = {"cwd": cwd, "pipefail": False, "errexit": False, "left": False, "cut": False, "room": [MAX_EXPAND],
              "$HOME": os.path.expanduser("~")}
     runs, conns, others, stack, sep, gradle = [], [], 0, [], False, []
     f = _Frame("top", None, state, runs)
@@ -383,6 +391,8 @@ def _runs(ev, cwd):
             opened = _redirects_ok(e[1], g.saved)
             for r in runs[g.first:] if not opened else ():
                 r.update(fail=False, maybe=r["maybe"] or opened is False)
+            for r in runs[g.first:] if to_pipe or _diverts(e[1]) else ():
+                r["cut"] = True
             if g.dead or g.kind == "(" or f.piped or to_pipe:
                 state = g.saved
                 if g.kind != "(" and not to_pipe:   # zsh runs the last part of a pipe in the shell itself
@@ -432,11 +442,13 @@ def _runs(ev, cwd):
         if kind:
             runs.append({
                 "kind": kind, "dir": _join(state["cwd"], folder), "bg": False, "at": len(conns), "limited": limited,
-                "gradle": is_gradle(rest), "sure": sure_gradle(rest), "loop": f.loop, "ctl": f.ctl or f.neg or bool(state["left"]),
+                "runner": runner(rest), "gradle": is_gradle(rest), "sure": sure_gradle(rest), "loop": f.loop,
+                "cut": to_pipe or state["cut"] or _diverts(e[2]), "ctl": f.ctl or f.neg or bool(state["left"]),
                 "maybe": f.maybe or f.ors or state["left"] is True or opened is False, "ands": f.ands or f.up_ands,
                 # ⚠`timeout` replaces the code (124), and a failed redirect exits 1 before the run starts
                 "fail": opened and not limited and state["errexit"] is False
                 and not (f.piped and state["pipefail"] is not False)})
+        state["cut"] = state["cut"] or words == ["exec"] and _diverts(e[2])   # `exec > log`: for the rest of the line
         state["left"] = words[0] == "exec" and len(words) > 1 or state["left"]
     bad = max([k for k, c in enumerate(conns) if c != "&&"] or [-1])
     for r in runs:
@@ -464,6 +476,8 @@ def find(cmd, cwd):
             "alone": others == 1 and not top["loop"],
             "limited": any(r["limited"] for r in same),
             "runs": None if any(r["loop"] for r in same) else sum(1 for r in same if not (r["maybe"] or r["bg"])),
+            "names": [r["runner"] for r in same for _ in range(2 if r["loop"] else 1)],
+            "cut": any(r["cut"] for r in same),
             "sure": all(r["sure"] for r in same),
             "gradle": (len(gradle) if all(c for c, _ in gradle) else None, all(t for _, t in gradle))
             if top["kind"] == "test" and all(r["gradle"] for r in same) else None}

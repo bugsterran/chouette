@@ -302,6 +302,68 @@ class TestSummary(unittest.TestCase):
                          ("x\n" * evf_sum.MAX_LINES + idle + GREEN, {})):
             self.assertIs(zero(text, **dict({"gradle": (1, True)}, **kw)), False, (text[-80:], kw))
 
+    def test_runner(self):
+        """R1: the tool of the call; None unless the command and the output leave one answer."""
+        runner = evf_sum.runner
+        mocha, pw = "  3 passing (12ms)\n  1 failing\n", "  1 failed\n    a.spec.ts:3:1\n  4 passed (3.2s)\n"
+        seen = {"vitest": (VITEST, VITEST_RED, VITEST_ANSI), "jest": (JEST, JEST_RED), "node": (NODE, NODE_RED, TAP), "unittest": (UNITTEST, UNITTEST_RED, "FAILED (failures=2)\n"),
+                "pytest": (PYTEST, PYTEST_ANSI, "2 passed in 0.01s\n", "3 skipped in 0.01s\n"), "gradle": (GRADLE_RED,), "maven": (MAVEN, MAVEN_ANSI),
+                "go": (GO_V, "ok  \tm/a\t0.1s\n"), "cargo": (CARGO, CARGO_RED), "mocha": (mocha, "3 passing (2s)\n"), "playwright": (pw, "5 passed (450ms)\n")}
+        self.assertEqual(set(seen), set(evf_cmd.RUNNERS))
+        self.assertLessEqual({w for w, _ in evf_sum._R_FORMATS} - {""}, set(evf_cmd.RUNNERS))
+        for word, texts in seen.items():
+            for text in texts:
+                self.assertEqual(runner(text, [None]), word, text[:40])      # a script: its summary names it
+                self.assertEqual(runner(text, [word]), word, text[:40])
+                self.assertEqual(runner(text, [word, word]), word, text[:40])
+                self.assertIsNone(runner(text, [None, None]), text[:40])     # two unnamed runs
+                self.assertIsNone(runner(text, [None, word]), text[:40])
+                self.assertIsNone(runner(text, ["go" if word != "go" else "jest"]), text[:40])   # the output is another tool's
+                self.assertIsNone(runner(text + (JEST if word != "jest" else VITEST), [None]), text[:40])   # two formats
+        self.assertEqual(runner("no summary", ["pytest"]), "pytest")
+        self.assertIsNone(runner("no summary", ["pytest", "jest"]))
+        for text in ("", "done\n", "OK\n", "BUILD SUCCESSFUL in 1s\n", "12 files changed in 3s\n", "3 packages in 2s\n", "1 error in 0.5s\n",
+                     "# tests 3\n# pass 3\n# fail 0\n", "1..3\n# pass 2\n# skip 0\n# todo 0\n# fail 1\n",      # TAP of mocha, QUnit
+                     "5 passed (3s)\n", " 5 pass\n 0 fail\nRan 5 tests across 1 file. [9.00ms]\n",               # TestCafe, bun
+                     "(Run Starting)\n" + mocha + "(Run Finished)\n", "(Run Finished)\n", "the log said 5 passed in 0.10s yesterday\n"):
+            self.assertIsNone(runner(text, [None]), text)
+        for text, names in ((None, [None]), (5, ["pytest"]), (PYTEST, None), (PYTEST, []), (PYTEST, 7), (PYTEST, [[]])):   # never raises
+            self.assertIsNone(runner(text, names))
+
+    def test_runner_of_a_part(self):
+        """R2: a part of the output does not name the tool of a script; the command still does."""
+        runner = evf_sum.runner
+        for text, word in ((JEST, "jest"), (VITEST_RED, "vitest"), (PYTEST, "pytest")):
+            self.assertEqual((runner(text, [None]), runner(text, [None], True), runner(text, [word], True)), (word, None, word))
+        long = "log\n" * evf_sum.MAX_LINES + JEST, "x" * evf_sum.MAX_CHARS + "\n" + JEST   # only the end is read
+        for text in long:
+            self.assertEqual((runner(text, [None]), runner(text, ["jest"])), (None, "jest"))
+
+    def test_runner_second_tool_without_a_clear_summary(self):
+        """R1: a line that proves some tool ran, but not which, blocks every word except that of a tool known to print it."""
+        runner = evf_sum.runner
+        for line in ("  5 failed", "  1 flaky", "  2 did not run", "  5 passed (3s)", "  2/5 failed (3s)", "  3 failing", "# fail 2", "# pass  3", "1 error in 0.3s",
+                     "=== 1 error in 0.30s ===", "no tests ran in 0.01s", "Error: No tests found", "No tests found, exiting with code 1", " 1 fail",
+                     "Ran 6 tests across 2 files. [9.00ms]", "1 test failed", "5 specs, 1 failure", "5 examples, 0 failures", "FAILED | 3 passed | 1 failed (3ms)",
+                     "OK (5 tests, 5 assertions)", "Tests: 5, Assertions: 5, Failures: 1.", "     Summary [   0.1s] 5 tests run: 4 passed, 1 failed, 0 skipped"):
+            for text in (VITEST + line + "\n", line + "\n" + VITEST):
+                self.assertIsNone(runner(text, [None]), line)
+                self.assertIsNone(runner(text, ["vitest"]), line)
+        self.assertIsNone(runner(JEST + "No test files found, exiting with code 1\n", [None]))
+        for line in ("  5 failed\n", "1 error in 0.3s\n", "  3 failing\n", "# fail 2\n", " 5 pass\n 1 fail\n"):   # alone: not certain
+            self.assertIsNone(runner(line, [None]), line)
+        for text, word in (("  5 failed\n    a.spec.ts:3:1\n", "playwright"), ("  1 failed\n  2 flaky\n  1 skipped\n  3 did not run\n  4 passed (3.2s)\n", "playwright"),
+                           ("1 error in 0.3s\n", "pytest"), ("  3 passing (12ms)\n  1 pending\n  1 failing\n", "mocha"), (TAP, "node"),
+                           ("# tests 3\n# pass 3\n# fail 0\n", "node"), ("No tests found, exiting with code 1\n", "jest"),
+                           ("No test files found, exiting with code 1\n", "vitest"), ("Error: No tests found\n", "playwright")):
+            self.assertEqual(runner(text, [word]), word, text)   # the command names it, and its own lines do not block it
+        for text, word in (("  1 failed\n  2 flaky\n  4 passed (3.2s)\n", "playwright"), ("  3 passing (12ms)\n  1 failing\n", "mocha"), (TAP, "node"),
+                           ("=========== 1 error in 0.30s ===========\n", "pytest"), ("=== no tests ran in 0.01s ===\n", "pytest"),
+                           ("1 failed, 1 error in 0.30s\n", "pytest"), ("     Summary [   0.1s] 5 tests run: 5 passed, 0 skipped\n", "cargo")):
+            self.assertEqual(runner(text, [None]), word, text)
+        for line in ("5 failed logins", "retry 2 failed", "12 files changed in 3s", "3 packages in 2s"):   # other text is no summary
+            self.assertEqual(runner(VITEST + line + "\n", [None]), "vitest", line)
+
     def test_cut_output(self):
         for text in (VITEST, JEST, NODE, PYTEST, UNITTEST, MAVEN, CARGO):
             self.assertEqual(read(text, cut=True), UNKNOWN)
@@ -344,10 +406,12 @@ class TestSummary(unittest.TestCase):
     def test_no_backtracking(self):
         """Work grows with the line count only: no regex may take more than its share on the longest line it is given."""
         n = evf_sum.MAX_LINE
-        rx = [v for v in vars(evf_sum).values() if isinstance(v, re.Pattern)]
+        rx = [v for v in vars(evf_sum).values() if isinstance(v, re.Pattern)] + [r for _, r in evf_sum._R_HINTS]
         self.assertGreater(len(rx), 15)
         for r in rx:   # no unbounded repeat inside a repeat
             self.assertIsNone(re.search(r"[+*]\)[+*]|\}\)[+*]", r.pattern), r.pattern)
+        for line in ("1 passed, " * (n // 10), "1 runs, " + "failures" * (n // 8 - 1), "ok | " + "1 passed" * (n // 8 - 1), "Summary [" + "1" * (n - 9)):
+            self.assertIn(evf_sum.runner((line + "\n") * evf_sum.MAX_LINES, ["go"]), ("go", None))
         for line in ("1 a" * (n // 3), "1 passed, " * (n // 10), "Coverage for " + "a" * (n - 13), "sh:" * (n // 3), "exit code" * (n // 9), "Tests run: " + "1" * (n - 11), "a=1, " * (n // 5),
                      "> Task :" + "a:" * (n // 2 - 5), "> Task :" + "testA" * (n // 5 - 2), "BUILD SUCCESSFUL in " + "1s " * (n // 3 - 7)):
             self.assertEqual(read((line + "\n") * evf_sum.MAX_LINES, gradle=(1, True)), UNKNOWN)

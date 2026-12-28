@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A jest pass closed a pytest red** (`hooks/evf_cmd.py` `RUNNERS` · `ev_hook._step` · `harness_evidence.other_runner` · `findings_runs.fold`, `_merge` · `sess_verdict._last` · `harness_trail._pairs` · `harness_flow._gate`).
+  - Cause: rows did not name the test tool, so a larger pass of any tool closed a red (★30 days, 118 repos: 12 of 292 closing passes were another tool's).
+  - ⇒ The test step carries `runner` (★known for 98.2% of 3,387 runs). Two different known runners never pair. If either side has none they pair as before (★0 known reds closed that way), so a full `check.sh` pass, which has none, still closes a red.
+  - ⚠A tool that was replaced (jest by vitest) leaves its red open: a big enough pass without a runner, «Ignore» or 30 days end it.
+  - ⚠Hooks are live while you save them: replace `evf_cmd`, `evf_sum`, `evf_shell`, `ev_hook` in this order, each by temp file + rename. Any other order breaks an import or a key, and rows are lost without an error.
+  - ⚠`_merge` matches twins on `cell[:5]`: a server not yet restarted archives new rows without the word, and matching all six items would store each run twice. A cell has 5 items when the word is not known, else 6.
+  - ⚠`EV_RUNNERS` is a copy of `evf_cmd.RUNNERS`, pinned by `tests/test_ev_run_rows.py`; a word outside the list is dropped by the reader.
 - **A cut Gradle test run was always unknown, and a red one could read green** (`hooks/evf_sum.py` `_builds` · `evf_shell.find` `gradle` · `ev_hook._step` · `sess_verdict._result` · `findings_runs._cell` · 47b `hnRunRow`, `hnRes`).
   - Cause: Gradle prints no count of passed tests; and `ignoreFailures` gives exit code 0 with failed tests, whose counts the hook dropped, so the row read «passed, count not known».
   - ⇒ The result comes from `BUILD SUCCESSFUL|FAILED in <time>` with null counts. A pass needs one distinct line per Gradle command of the call: `assemble; test | tail -1` shows only the first one's line.

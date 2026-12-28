@@ -7,6 +7,7 @@ Kinds: "check" = the call's exit code is the run's own (`rc`, plus counts when i
 Events: PreToolUse (start time) · PostToolUse (rc 0) · PostToolUseFailure (rc from «Exit code N»), matcher "Bash".
 evf_shell finds the run in the command line, evf_sum reads the counts, evf_store writes; they load only when HINT hits
 or a row is written. A pipeline `gate` string of the repo counts too; everything else exits at once.
+A test step names its tool (`runner`, one word of evf_cmd.RUNNERS); the key is absent when that is not known.
 ⚠Metadata only: the row holds numbers and fixed words, never the command, output, error text or test names.
 ⚠check.sh is skipped: it writes its own row. Interrupted or background runs and failures without an exit code (timeout) write nothing.
 Fail-open: prints nothing, always exits 0. Stdlib only, Python 3.9.
@@ -381,7 +382,7 @@ def output_of(ev):
 def _step(ev, name, secs, run, rc=None):
     """(res, step) of a run: a `check` step when rc is its own, else a `run` step with null for what is not known.
     ⚠Only the output of a test run that evf_shell found is read (AGENTS.md rule 1), not of a gate that is named «test»."""
-    res, passed, failed, skipped_, zero = "unknown", None, None, None, False
+    res, passed, failed, skipped_, zero, by = "unknown", None, None, None, False, {}
     if run and name == "test":
         text, cut = output_of(ev)
         gradle = run.get("gradle")
@@ -390,17 +391,21 @@ def _step(ev, name, secs, run, rc=None):
         elif not run.get("sure"):
             gradle = None   # ⚠not for zero() below: an unknown there is a PASS
         res, passed, failed, skipped_ = _mod("evf_sum").read(text, cut, run["runs"], gradle)
+        resp = ev.get("tool_response")   # ⚠a saved output is read from its end only: what ran first can stand above it
+        part = cut or bool(isinstance(resp, dict) and resp.get("persistedOutputPath"))
+        word = _mod("evf_sum").runner(text, run["names"], part or run["cut"])
+        if word in _mod("evf_cmd").RUNNERS:   # ⚠nothing but a word of the list may reach the row
+            by = {"runner": word}
         if rc == 0 and res == "unknown":
-            resp = ev.get("tool_response")   # ⚠a saved output is read from its end only: a run that passed can stand above it
-            zero = _mod("evf_sum").zero(text, cut or bool(isinstance(resp, dict) and resp.get("persistedOutputPath")), run["runs"], run.get("gradle"))
+            zero = _mod("evf_sum").zero(text, part, run["runs"], run.get("gradle"))
     n = None if passed is None or failed is None else passed + failed
     if rc is None:
-        return res, {"name": name, "n": n, "failed": failed, "skip": skipped_, "secs": secs or None}
+        return res, dict({"name": name, "n": n, "failed": failed, "skip": skipped_, "secs": secs or None}, **by)
     # ⚠Exit code 0 with failed tests (a runner told to ignore them, or another command's summary) keeps its counts: without them
     #   it reads «passed, count not known». The readers call it unknown.
     if rc == 0 and failed and not n:
         n = failed = skipped_ = None
-    step = {"name": name, "rc": rc, "n": n or 0, "failed": failed or 0, "secs": secs}
+    step = dict({"name": name, "rc": rc, "n": n or 0, "failed": failed or 0, "secs": secs}, **by)
     if skipped_ is not None:
         step["skip"] = skipped_
     if rc == 0 and res == "fail" and not n and run.get("gradle"):

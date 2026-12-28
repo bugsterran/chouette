@@ -3,6 +3,7 @@
 res is "pass", "fail" or "unknown"; each number is an int, or None when the output does not tell it. Unknown has three Nones.
 A fail may have passed None (`tail -1` of unittest shows only the failures).
 `zero(text, cut, runs, gradle)` -> True when the output says that no test ran (all skipped, none found). `read` calls that unknown.
+`runner(text, names, cut)` -> the test tool as one fixed word, or None when the command and the output do not tell it for sure.
 Formats: vitest, jest, node:test (spec, TAP), pytest, unittest, Gradle, Maven, go, cargo.
 ⚠Metadata only (AGENTS.md rule 1): only fixed words, ints and None leave this module, never a piece of the text.
 ⚠A false pass is the worst error: a pass needs passed >= 1, no failure, no fail marker and output that was not cut.
@@ -90,6 +91,27 @@ _G_TEST = re.compile(r"(?!clean|compile|(?:assemble|bundle|package|process|gener
                      r"(?:test(?:[A-Z]\w*)?|\w+Tests?)")
 _G_SURE = re.compile(r"test(?:[A-Z]\w*UnitTest)?|connected(?:[A-Z]\w*)?AndroidTest|jvmTest"
                      r"|(?:unit|integration|functional|acceptance|e2e|smoke|contract)Tests?")
+
+# runner(): lines that only this tool prints. ⚠`# tests 3`, `# pass 3` and `# fail 0` do not name node:test: mocha and QUnit print them as TAP.
+_R_NODE = _rx(r"\u2139 (?:tests|suites|pass|fail|cancelled|skipped|todo) %s|# (?:suites|cancelled|skipped) %s" % (_N, _N))
+_R_MOCHA = _rx(_N + r" passing \(\d{1,9}(?:ms|[smhd])\)")
+_R_PLAYWRIGHT = _rx(_N + r" passed \((?:\d{1,3}ms|\d{1,9}\.\d[smhd])\)")   # ⚠TestCafe prints `5 passed (3s)`, without the decimal
+_R_CYPRESS = _rx(r"\(Run (?:Starting|Finished)\)")   # it prints mocha's summary; not a word of the list, so it only blocks
+_R_NEXTEST = _rx(r"Summary \[ {0,9}[\d.]{1,20}s\] %s(?:/%s)? tests? run: .{1,120}" % (_N, _N))
+_R_PYTEST_LINE = _rx(r"=+ %s errors? in [\d.]{1,20}s.{0,60}|(?:=+ )?no tests ran in [\d.]{1,20}s(?: =+)?" % _N)
+_R_FORMATS = (("vitest", _VITEST), ("vitest", _VT_SUITES), ("jest", _JEST), ("jest", _JEST_SUITES), ("node", _R_NODE), ("unittest", _UT_RAN),
+              ("gradle", _GRADLE), ("maven", _MAVEN), ("go", _GO_TEST), ("go", _GO_PKG), ("cargo", _CARGO), ("cargo", _R_NEXTEST),
+              ("mocha", _R_MOCHA), ("playwright", _R_PLAYWRIGHT), ("pytest", _R_PYTEST_LINE), ("", _R_CYPRESS))
+# Lines that say a tool ran but do not prove which: (tools known to print it, line). They never name one, and block every other word.
+# ⚠Without them `vitest run && playwright test` with every Playwright test red (`5 failed`, no time) reads as vitest alone.
+_R_HINTS = ((("playwright",), _rx(_N + r" (?:failed|flaky|interrupted|skipped|did not run)|Error: No tests found.{0,80}")),
+            (("playwright",), _rx(r"%s(?:/%s)? (?:passed|failed) \([^()]{1,20}\)" % (_N, _N))),   # also TestCafe
+            (("mocha",), _rx(_N + r" (?:passing|failing|pending)")), (("node", "mocha"), _rx(r"# (?:tests|pass|fail) {1,3}" + _N)),
+            (("pytest",), _rx(_N + r" errors? in [\d.]{1,20}s")), (("vitest",), _rx(r"No test files found.{0,80}")), (("jest",), _rx(r"No tests found.{0,80}")),
+            ((), _rx(r"%s (?:pass|fail)|Ran %s tests? across .{1,80}|%s tests? (?:passed|failed).{0,80}" % (_N, _N, _N))),   # bun, ava
+            ((), _rx(r"%s (?:specs?|examples?|runs), .{0,80}\bfailures?.{0,80}|(?:ok|FAILED) \| .{0,40}\b%s (?:passed|failed).{0,80}" % (_N, _N))),   # jasmine, rspec, deno
+            ((), _rx(r"OK \(%s tests?, .{1,80}|Tests: %s, Assertions: .{1,120}" % (_N, _N))))   # phpunit
+_R_PYTEST = ("passed", "failed", "skipped", "deselected", "xfailed", "xpassed")   # ⚠_PYTEST alone also takes `12 files changed in 3s`
 
 
 def _lines(text):
@@ -441,3 +463,41 @@ def read(text, cut=False, runs=1, gradle=None):
         return _read(text, cut, runs, gradle) if isinstance(text, str) else UNKNOWN
     except Exception:  # noqa: BLE001 — a hook must never trap a session
         return UNKNOWN
+
+
+def _formats(text):
+    """(tools whose summary lines are in the text; "" = one that is not in the list, [owners of a line that proves no tool])."""
+    seen, hints = set(), set()
+    for raw in _lines(text):
+        ln = raw.strip()
+        if not ln:
+            continue
+        seen.update(word for word, rx in _R_FORMATS if word not in seen and rx.fullmatch(ln))
+        m = _PYTEST.fullmatch(ln)
+        if m and any(word in _R_PYTEST for _, word in _ITEM.findall(m.group(1))):
+            seen.add("pytest")
+        m = _UT_END.fullmatch(ln)
+        if m and m.group(2):
+            seen.add("unittest")
+        hints.update(own for own, rx in _R_HINTS if own not in hints and rx.fullmatch(ln))
+    return seen, hints
+
+
+def runner(text, names, cut=False):
+    """The tool that ran every test run of the call, or None. names: `names` of evf_shell.find().
+    cut=True: the text may miss a part of the output. ⚠A script can run two tools and `| tail` shows only the last one: `jest && vitest`
+    is jest when red and vitest when green, so its red would never close. Then only the command can name the tool.
+    ⚠In doubt None: the viewer compares two known words, and a wrong one keeps a red open or closes another tool's."""
+    try:
+        if len(set(names)) != 1 or names[0] is None and len(names) != 1:
+            return None
+        if not names[0] and (cut or len(text) > MAX_CHARS or text.count("\n") >= MAX_LINES):   # _lines() reads the end only
+            return None
+        seen, hints = _formats(text)
+        if any(not (seen | {names[0]}).intersection(own) for own in hints):
+            return None
+        if names[0]:
+            return names[0] if seen <= {names[0]} else None
+        return seen.pop() or None if len(seen) == 1 else None
+    except Exception:  # noqa: BLE001 — a hook must never trap a session
+        return None
