@@ -66,6 +66,7 @@ class SetupWrite(unittest.TestCase):
                  '    "zeta": [1, 2]\n}\n')
         rc, out = self.run_write()
         self.assertEqual(rc, 0, out)
+        self.assertNotIn("runs twice", out)                              # no plugin row, no note
         self.assertIn("+++", out)
         text = self.read()
         obj = json.loads(text)
@@ -102,7 +103,35 @@ class SetupWrite(unittest.TestCase):
         self.assertEqual(self.read(), '{"a": 1}\n')
         self.assertEqual(self.baks(), [])
         self.assertIn("plugin is installed", out)
-        self.assertEqual(len(self.adds()), 1)
+        self.assertIn("claude mcp remove chouette -s user", out)
+        self.assertEqual(self.calls, [])                     # the plugin ships the MCP server: no second one
+
+    def test_plugin_scope(self):
+        ip = os.path.join(self.home, "plug")
+        os.makedirs(ip)
+        os.makedirs(os.path.join(self.home, "plugins"))
+        for scopes, want in ((("user",), True), (("managed",), True), ((None,), True), (("other",), True),
+                             (("project",), False), (("local",), False), (("project", "user"), True)):
+            insts = [dict({"installPath": ip}, **({"scope": s} if s else {})) for s in scopes]
+            with open(os.path.join(self.home, "plugins", "installed_plugins.json"), "w", encoding="utf-8") as f:
+                json.dump({"version": 2, "plugins": {"chouette@m": insts}}, f)
+            self.assertEqual(cli.plugin_installed(self.home), want, scopes)
+
+    def test_plugin_of_one_project_still_writes_hooks(self):
+        ip = os.path.join(self.home, "plug")
+        os.makedirs(ip)
+        os.makedirs(os.path.join(self.home, "plugins"))
+        with open(os.path.join(self.home, "plugins", "installed_plugins.json"), "w", encoding="utf-8") as f:
+            json.dump({"plugins": {"chouette@m": [{"installPath": ip, "scope": "project"}]}}, f)
+        self.put('{"a": 1}\n')
+        asked = []
+        with mock.patch("builtins.print", side_effect=lambda *a, **k: asked.append(" ".join(map(str, a)))):
+            self.assertEqual(self.run_write(yes=False, tty=True, answer="n")[0], 1)
+        note = [i for i, s in enumerate(asked) if "every hook runs twice there" in s]
+        self.assertEqual(len(note), 1)
+        self.assertLess(note[0], [i for i, s in enumerate(asked) if "Cancelled" in s][0])    # said before the answer
+        self.assertEqual(self.run_write()[0], 0)
+        self.assertIn("hooks", json.loads(self.read()))
 
     def test_plugin_disabled_still_adds_hooks(self):
         ip = os.path.join(self.home, "plug")

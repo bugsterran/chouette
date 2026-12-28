@@ -301,7 +301,7 @@ def project_pipelines(proj, runs=None):
 
 def _red_counts(rows, proj):
     """Row `red` = stages whose current gate text has a red-check record with verdict «pass» (skip/fail prove nothing,
-    so the «Gate red-checked» step stays open); one redcheck.json read per call.
+    so the «Red-check the gate» step stays open); one redcheck.json read per call.
     ⚠Unreadable store = no `red` key (unknown), never 0. Titles repeat across pipelines, so stages are keyed by position."""
     flat = [(r, s.get("gate")) for r in rows if r.get("ok") for s in r["stages"] if isinstance(s.get("gate"), str)]
     try:

@@ -361,8 +361,9 @@ function paintCfg(){
   const views = vwLoad();
   const dx = typeof cfgPaneDx === 'function' && !(typeof FEATS === 'object' && FEATS && FEATS.diag === false);   // «Diagnostics» (90e-diag.js): route 404s with the feature off
   const ft = typeof cfgPaneFt === 'function';   // ⚠without the guard body=null would fall into cfgPaneVw
-  const cats = [['disp', T('Display')], ['al', T('Alerts')], ['sv', T('Saver mode')], ['tl', T('Timeline')], ['me', T('Preferences')]]
-    .concat(ft ? [['ft', T('Features')]] : [], dx ? [['dx', T('Diagnostics')]] : [], views.length ? [['vw', T('Saved views')]] : []);
+  const sv = !(typeof SVSW === 'object' && SVSW && SVSW.hook === false);   // ⚠only a definite false hides «Saver mode»: null (demo, error, before the first poll) keeps it
+  const cats = [['disp', T('Display')], ['al', T('Alerts')]].concat(sv ? [['sv', T('Saver mode')]] : [], [['tl', T('Timeline')], ['me', T('Preferences')]],
+    ft ? [['ft', T('Features')]] : [], dx ? [['dx', T('Diagnostics')]] : [], views.length ? [['vw', T('Saved views')]] : []);
   const cat = cats.some(c => c[0] === CFGCAT) ? CFGCAT : 'disp';   // ⚠don't persist the fallback: views may come back
   const oldPn = box.querySelector('.cfgpn'), keepTop = (oldPn && oldPn.dataset.cat === cat) ? oldPn.scrollTop : 0;
   const body = {disp: cfgPaneDisp, al: cfgPaneAl, sv: cfgPaneSv, tl: cfgPaneTl, me: cfgPaneMe, ft: ft ? cfgPaneFt : null, dx: typeof cfgPaneDx === 'function' ? cfgPaneDx : null}[cat];

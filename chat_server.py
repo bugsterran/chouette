@@ -23,6 +23,7 @@ Usage: python3 <repo>/chat_server.py [--port N] [--no-open] [--demo]
        http://127.0.0.1:<port>/       <- stays live while open
 Stop:  Ctrl+C  (or pkill -f chat_server.py)
 """
+import errno
 import gzip
 import json
 import os
@@ -196,6 +197,7 @@ class Handler(_GetRoutes, _PostRoutes, BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         if cache:
             self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Chouette-Instance", INSTANCE_ID)   # ⚠/api/hookstate is what chouette_cli probes: without it a launchd viewer reads as another one
         self.end_headers()
         self.wfile.write(body)
 
@@ -316,10 +318,22 @@ def main():
         print("Stopped")
 
 
+def run():
+    """main(), with one line instead of a traceback when the port is taken (the demo binds through main() too)."""
+    try:
+        main()
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        print(f"Port {PORT} is in use — pick another: --port N", file=sys.stderr, flush=True)
+        return 1
+    return 0
+
+
 if __name__ == "__main__":
     for _s in (sys.stdout, sys.stderr):   # ⚠a redirected Windows run uses the ANSI code page; the banner holds an em dash
         try:
             _s.reconfigure(encoding="utf-8")
         except Exception:
             pass
-    main()
+    sys.exit(run())

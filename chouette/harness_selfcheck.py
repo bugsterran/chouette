@@ -9,7 +9,7 @@ import os
 import re
 import time
 
-from chouette import gitinfo
+from chouette import config, gitinfo
 from chouette.config import CODE_DIR, DATA_DIR
 from chouette.memo import Refresher
 
@@ -78,13 +78,14 @@ def _read(fp):
 def load(root=CODE_DIR, now=None):
     """{state: none|ok, ts, head, stale, cmd, cases} for harness_plat._results. `now` is accepted for symmetry with
     the other Harness loaders (no age rule today)."""
+    cmd = HSC_CMD if config.IS_CLONE else ""   # "" = package install: the replay needs a clone, the client drops an empty fold
     d = _read(HSC_FILE)
     if d is None:
-        return {"state": "none", "ts": 0, "head": "", "stale": False, "cmd": HSC_CMD, "cases": []}
+        return {"state": "none", "ts": 0, "head": "", "stale": False, "cmd": cmd, "cases": []}
     cases = d.get("cases") if isinstance(d.get("cases"), list) else []
     head = d.get("head") if isinstance(d.get("head"), str) and HSC_HEAD_RE.fullmatch(d.get("head")) else ""
     ts = d.get("ts")
     cur = _head(root) if root else ""
     return {"state": "ok", "ts": ts if isinstance(ts, (int, float)) and not isinstance(ts, bool) else 0, "head": head,
-            "stale": bool(cur) and head != cur, "cmd": HSC_CMD,
+            "stale": bool(cur) and head != cur, "cmd": cmd,
             "cases": [_case(c) for c in cases[:HSC_CASES_MAX] if isinstance(c, dict)]}

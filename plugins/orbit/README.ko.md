@@ -56,7 +56,7 @@ Claude Code 계정이 섞이지 않게 해 줍니다. 폴더에 들어가 `claud
 등록부는 `~/.claude-accounts`이며, 한 줄에 항목 하나씩 적는 일반 텍스트 파일입니다. 직접 고쳐도 되고,
 주석과 알 수 없는 줄은 그대로 보존됩니다.
 
-```
+```text
 # my accounts
 account default ~/.claude
 account work ~/.claude-work
@@ -117,12 +117,15 @@ rc 블록이 새 버전으로 바뀝니다.
 
 먼저 각 계정에서 `/logout`을 실행하세요. 그래야 로그인 정보가 디스크에 남지 않고 해제됩니다.
 
+그다음 터미널에서 rc 파일의 표시된 블록(그 블록만), 등록부, 고정 복사본을 순서대로 지웁니다.
+
+```sh
+orbit shell uninstall --yes
+rm ~/.claude-accounts
+rm -r ~/.local/share/folder-accounts
 ```
-orbit shell uninstall --yes               # 표시된 블록만 지운다
-rm ~/.claude-accounts                     # 등록부
-rm -r ~/.local/share/folder-accounts      # 고정 복사본
-/plugin uninstall orbit@orbit
-```
+
+마지막으로 Claude Code 안에서 `/plugin uninstall orbit@orbit`을 실행합니다.
 
 아래 항목은 남아 있으므로 직접 지워야 합니다.
 

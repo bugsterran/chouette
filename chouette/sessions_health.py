@@ -2,9 +2,10 @@
 import json
 import os
 import re
+import shlex
 import time
 from chouette import claude_roots, hook_managed
-from chouette.config import CFG
+from chouette.config import CFG, IS_WIN
 from chouette.warn import SOFT_WIN_S, WARN_TTL_S, _SOFT, _THREAD_DEAD, _WARN_LOG, _warn_lock, warn_once, warn_resolved
 from chouette.ident import _sid8
 from chouette.live import (_STALE_LABEL, _STALE_SHOW_S, _sid_claim_stale, _stale, _stale_lock, agent_view,
@@ -51,7 +52,7 @@ def _with_action(w, act):
 
 
 PERM_HOOK_CHECK_S = 300
-_perm_chk = {"at": 0.0, "mt": {}}   # throttle + per-settings-file (mtime, ok) memo
+_perm_chk = {"at": 0.0, "mt": {}, "sig": None}   # last full pass, per-settings-file (mtime, ok) memo, mtimes seen by that pass
 
 
 def own_plugins(cfg, d):
@@ -73,21 +74,51 @@ def _has_perm_hook(cfg):
                for h in g["hooks"] if isinstance(h, dict))
 
 
+def _mtime(path):
+    try:
+        return os.stat(path).st_mtime
+    except OSError:
+        return -1.0
+
+
+def _hook_missing(a, several):
+    """(template, vars) of the «hook is not connected» warning. The command names account `a`'s folder unless the default ~/.claude is the
+    only account (`several` False): the terminal may have another CLAUDE_CONFIG_DIR than the viewer, also for the primary account.
+    ⚠The default ~/.claude runs with the variable unset: set to it, Claude Code keeps .claude.json inside the folder."""
+    d, home = a["dir"], claude_roots.SCAN_HOME
+    default = os.path.realpath(d) == os.path.realpath(os.path.join(home, ".claude"))
+    # ⚠`py` on Windows: `python3` there is the Store alias and does nothing
+    v = {"name": a["label"], "cmd": ("py" if IS_WIN else "python3") + " -m chouette setup-claude --write", "pipx": "chouette setup-claude --write"}
+    if several or not default:
+        if IS_WIN:   # words, not a prefix: `VAR=value command` is neither PowerShell nor cmd
+            if default:
+                return ("Account {name}: the hook for «Awaiting approval» is not connected — install the Chouette plugin, or, with CLAUDE_CONFIG_DIR"
+                        " not set, run `{cmd}` in the Chouette folder (pipx/uv: `{pipx}`)"), v
+            return ("Account {name}: the hook for «Awaiting approval» is not connected — install the Chouette plugin, or, with CLAUDE_CONFIG_DIR"
+                    " set to {dir}, run `{cmd}` in the Chouette folder (pipx/uv: `{pipx}`)"), dict(v, dir=d)
+        # ⚠`~/` stays outside the quotes, or the shell does not expand it
+        short = "~/" + shlex.quote(d[len(home) + 1:]) if d.startswith(home + "/") and len(d) > len(home) + 1 else shlex.quote(d)
+        pre = "env -u CLAUDE_CONFIG_DIR " if default else "CLAUDE_CONFIG_DIR=" + short + " "
+        v.update(cmd=pre + v["cmd"], pipx=pre + v["pipx"])
+    return ("Account {name}: the hook for «Awaiting approval» is not connected — install the Chouette plugin, or run"
+            " `{cmd}` in the Chouette folder (pipx/uv: `{pipx}`)"), v
+
+
 def perm_hook_check(now=None):
     """Warn per signed-in account whose settings.json lacks the perm_mark hook or whose settings turn hooks off. Returns their labels (tests).
 
     ⚠Reads hook names only, never the file's values (it may hold API keys)."""
     now = now or time.time()
-    if now - _perm_chk["at"] < PERM_HOOK_CHECK_S:
+    accts = claude_roots.accounts()
+    # A changed settings.json is checked at once. ⚠Runs in every /api/state build: only stats here, the full pass re-reads the managed files.
+    sig = [(a["dir"], _mtime(os.path.join(a["dir"], "settings.json"))) for a in accts]
+    if now - _perm_chk["at"] < PERM_HOOK_CHECK_S and sig == _perm_chk.get("sig"):
         return None
-    _perm_chk["at"] = now
+    _perm_chk["at"], _perm_chk["sig"] = now, sig
     miss = []
-    for a in claude_roots.accounts():
+    for a in accts:
         path = os.path.join(a["dir"], "settings.json")
-        try:
-            mt = os.stat(path).st_mtime
-        except OSError:
-            mt = -1.0
+        mt = _mtime(path)
         # An account with no settings.json and no projects/ was never used — no warning on a fresh install.
         if mt < 0 and not os.path.isdir(os.path.join(a["dir"], "projects")):
             continue
@@ -113,10 +144,8 @@ def perm_hook_check(now=None):
                       vars={"name": a["label"]})
         elif not memo[1] and not pids:
             miss.append(a["label"])
-            warn_once("hooks:perm_mark:" + a["label"],
-                      "Account {name} settings lack the perm_mark Notification hook — «Awaiting approval» will not show"
-                      " — run `python3 -m chouette setup-claude` or install the plugin",
-                      vars={"name": a["label"]})
+            msg, v = _hook_missing(a, len(accts) > 1)
+            warn_once("hooks:perm_mark:" + a["label"], msg, vars=v)
     return miss
 
 
@@ -134,7 +163,7 @@ def health():
     except Exception as e:
         warn_once("hooks-check", "Hook settings check failed ({err})", soft=True, vars={"err": type(e).__name__})
     try:
-        perm_hook_check()        # throttled inside (PERM_HOOK_CHECK_S)
+        perm_hook_check()        # throttled inside (PERM_HOOK_CHECK_S, or a changed settings.json)
     except Exception as e:      # own key: one shared key would hide which check failed
         warn_once("hooks-check-perm", "Hook settings check failed ({err})", soft=True, vars={"err": type(e).__name__})
     with _warn_lock:

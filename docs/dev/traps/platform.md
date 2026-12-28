@@ -4,6 +4,18 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **`start --install-service` said success with the service booted out** (`chouette_cli.py` `install_service`).
+  - Cause: an existing plist returned 0 at once, although nothing had answered on the port.
+  - ⇒ It runs `launchctl bootstrap` again on the kept plist and waits on the port that plist names. Tests: `tests/test_cli.py` `InstallAgain`.
+  - ⚠Never decide by the bootstrap rc: it is non-zero for an already loaded service that answers fine.
+
+- **`stop` refused a plain start, and `--install-service` called it «running», while the service was booted out** (`chouette_cli.py` `plain_start_on` · `rec_running`).
+  - Cause: an installed plist alone counted as «the service owns this port». ⇒ A run record on that port whose pid is proven wins: command line + start time (macOS), start time (Windows), command line (Linux). Tests: `ServicePort`, `Stop`.
+  - ⚠An alive pid is no proof (pid reuse after a reboot): `stop` kills only a proven one and says so when it cannot tell.
+
+- **`doctor` passed another data dir's viewer** (`chouette_cli.py` `doctor_checks`).
+  - Cause: any 200 counted, while `start` refused the same port through `is_ours`. ⇒ Both use `is_ours`; a slow port (BUSY) stays OK because its owner is unknown. Test `test_other_data_dir_viewer_fails`.
+
 - **A hook run by a venv, nvm or pyenv interpreter was named «python» and Diagnostics lost Chouette's own hooks** (`chouette/hook_managed.py` `script_at` · `_path_interp`).
   - Cause: an interpreter counted only as a bare word or in `_BIN_DIRS`; `chouette setup-claude` writes `sys.executable` when python is not the stock one.
   - ⇒ `own=True` (Harness, Diagnostics): any folder counts when a script file is the next token. Quoted `<>|&;()` are masked before the split, so `"C:\Program Files (x86)\…"` is read too. Tests: `test_own_hook_interpreter_in_any_folder`, `test_quoted_path_with_shell_characters`.
@@ -65,7 +77,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: a row is live only with a `claude` process in its cwd (or its sid alive); the sandbox has none and Chouette never starts one, so abort, loop, ctx95 and done (needs «wait») never reach `/api/state` attention.
   - ⇒ `tests/test_sweep_world.py` runs the real parsers with liveness stubbed; a live check of case h needs a `claude` process started in that cwd and `--now` near the current time.
   - ⚠`sweep_world.py` reads `ATT_DONE_S`/`ATT_LOOP_N` from `chouette/attention.py` with ast (`_att_consts`), never by import: the import chain runs `git --version` and creates DATA_DIR folders. Test `test_thresholds_read_without_importing_attention`.
-  - ⚠`cc/settings.json` (case g) carries one non-Chouette Stop hook, so «Claude Code connected» stays false in the sandbox — not a defect.
+  - ⚠`cc/settings.json` (case g) carries one non-Chouette Stop hook, so the «Connect Claude Code» step stays open in the sandbox — not a defect.
   - ⚠Never fake liveness in the builder (no pid files, no attention values): the case must stay a parser input.
 
 - **pi/Codex/Gemini «Session tools» have no per-item call source** (`chouette/mcp_conn.py` `_ext_kinds`, `_gm`): none of them records skill/agent/hook runs (Gemini: nor MCP calls) Chouette can read.
@@ -291,6 +303,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 - Cause: any Chouette (another data dir) or app answering 200 on 8799 read as «Already running», exit 0, and its port was saved.
 - ⇒ Every reply carries `X-Chouette-Instance` (16-hex sha256 of the data dir realpath); a viewer without it counts as ours only when our `chouette.pid` records a live pid on that port.
+  - ⚠Also the raw JSON routes (`Handler._raw_json`): the CLI probes `/api/hookstate`, and without the header there a viewer started by launchd (no pid record) read as another Chouette in `start` and `doctor` (★2026-12-28, live). Fakes that add the header themselves hid it ⇒ `tests/test_probe_instance.py` calls the real route.
 - ⚠A viewer started before this header existed reads as «taken» until it is restarted.
 
 ## Windows: Store `python3` alias and cp949 stdio (`hooks/pyrun.sh` · plugin `.mcp.json` · stdio entry points)

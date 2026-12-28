@@ -4,7 +4,7 @@
 
 Chouette is a personal tool, shared as-is. No support, no roadmap promise. The direction is the author's.
 
-Settings › «Preferences» and `config.local.json` cover most needs without code — see [Customising](README.md#customising) and [docs/CONFIG.md](docs/CONFIG.md).
+Settings › «Preferences» and `config.local.json` cover most needs without code — see the [README](README.md#documentation) and [docs/CONFIG.md](docs/CONFIG.md).
 
 ## What we accept
 
@@ -39,11 +39,11 @@ Writing code is cheap now; reviewing it is not (see James Ross, "Open source as 
 
 ## Gates in a fork
 
-```sh
-bash scripts/check.sh --fast   # py_compile (/usr/bin/python3, 3.9) + node --check + leak scan
-bash scripts/check.sh --full   # also unit tests and the screen check
-bash tests/run.sh              # unit tests only
-```
+| Command | Runs |
+|---|---|
+| `bash scripts/check.sh --fast` | `py_compile` (`/usr/bin/python3`, 3.9), `node --check` and the leak scan |
+| `bash scripts/check.sh --full` | also the unit tests and the screen check |
+| `bash tests/run.sh` | unit tests only |
 
 - ⚠Use `/usr/bin/python3` (3.9) — launchd runs the viewer with it; a newer Python lets 3.9-incompatible syntax slip in. Tests never touch live files, the clock or the network.
 - On Linux `/usr/bin/python3` is usually there; `PYTHON=<python> bash tests/run.sh` picks another one.

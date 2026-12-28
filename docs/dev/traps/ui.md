@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**A pane or fold for a tool Chouette does not ship is hidden only on a definite «not here»** (`90-settings.js` `paintCfg` · `47f` `hnSelfcheck`). A fresh install showed «Saver mode» with no hook behind it, and a clone-only command in a pipx install.
+  - ⇒ `saverSwitch.hook` (`chouette/saver.py` `_saver_switch`) false drops the tab; `selfcheck.cmd` `""` (package install) drops an empty fold.
+  - ⚠Compare with `=== false` / `=== ''`: null or a missing key (demo, state error, before the first poll) is unknown and keeps the pane.
+
 - ⚠**Data with an expiry needs a repaint while the server is down** (`95-poll.js` `pollDown` · `49h` `ovVdData`). `ovPaint` ran only after a good poll, so a verdict past `OVVD_KEEP` stayed green beside «Disconnected» (★2026-12-27: 9 lines still shown at reply age 139–157 s).
   - ⇒ `pollDown` calls `ovPaint` on Overview, last and in its own `try`: a throw there must not hide «Disconnected».
   - ⚠Only after `STATE_IN`: before the first state `SESS` is empty and the page would say «no sessions».

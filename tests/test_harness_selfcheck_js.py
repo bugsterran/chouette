@@ -59,6 +59,11 @@ class Selfcheck(unittest.TestCase):
             self.assertIn("<code class=hnrc>python3 scripts/harness_selfcheck.py</code>", h)
             self.assertNotIn("hnskg", h)
 
+    def test_package_install_hides_empty_fold(self):
+        for sc in ({"state": "none", "cmd": "", "cases": []}, {"state": "ok", "cmd": "", "cases": []}):
+            self.assertEqual(_js("console.log(JSON.stringify(hnSelfcheck(%s)))" % _data(sc)), "")
+        self.assertIn("PASS 10/11", _js("console.log(JSON.stringify(hnSelfcheck(%s)))" % _data(dict(_OK, cmd=""))))   # recorded results still show
+
     def test_r2_groups_rows(self):
         h = _js("console.log(JSON.stringify(hnSelfcheck(%s)))" % _data(_OK))
         self.assertIn("가드 자가 점검", h)

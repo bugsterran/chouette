@@ -42,7 +42,7 @@ BASE = "http://127.0.0.1:%d" % _port()
 DETECT_SELF = False   # set True under __main__: resolve the caller's sid from its parent claude process
 TIMEOUT_S = 8.0  # ⚠The first request right after a viewer restart took >3s (cold caches) and failed — warm calls are ~3ms.
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")   # newest first; echo the client's if listed
-DOWN = "Chouette is not reachable at %s (%s). Start it: python3 -m chouette start"
+DOWN = "Chouette is not reachable at %s (%s). Start it: `chouette start` (git clone: `python3 -m chouette start` in its folder)"
 PLATFORM = sys.platform   # tests replace this
 
 

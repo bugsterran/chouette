@@ -78,6 +78,15 @@ class Loader(_Tmp):
         v = HSC.load(ROOT, 0)
         self.assertEqual((v["state"], v["cases"], v["cmd"]), ("none", [], "python3 scripts/harness_selfcheck.py"))
 
+    def test_package_install_has_no_command(self):
+        for clone, cmd in ((True, "python3 scripts/harness_selfcheck.py"), (False, "")):
+            with mock.patch.object(HSC.config, "IS_CLONE", clone):
+                if os.path.exists(self.fp):
+                    os.remove(self.fp)
+                self.assertEqual((HSC.load(ROOT, 0)["state"], HSC.load(ROOT, 0)["cmd"]), ("none", cmd))
+                self.write({"v": 1, "ts": 1, "head": SHA, "cases": []})
+                self.assertEqual((HSC.load(ROOT, 0)["state"], HSC.load(ROOT, 0)["cmd"]), ("ok", cmd))
+
     def test_bad_json_and_version(self):
         self.write("{not json")
         self.assertEqual(HSC.load(ROOT, 0)["state"], "none")

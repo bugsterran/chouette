@@ -143,7 +143,7 @@ def load(reload=False):
     except FileNotFoundError:
         # --demo never creates or reads the config, so a missing file is expected there — stay silent.
         if "--demo" not in sys.argv:
-            _warn_once("missing", f"{path} not found — using defaults (`python3 -m chouette start` creates it)")
+            _warn_once("missing", f"{path} not found — using defaults")
         data, FILE_OK = {}, False
     except Exception as e:
         _warn_once("broken", f"{path} unreadable ({type(e).__name__}: {e}) — using defaults")

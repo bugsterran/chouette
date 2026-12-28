@@ -22,6 +22,7 @@ approve arm|reset
 redcheck --pipeline P.json --stage S --repo R [--timeout N]
         runs scripts/pl_eval.py redcheck (bundled on a pipx/uv install) in the foreground and returns its exit code.
 """
+import calendar
 import getpass
 import json
 import os
@@ -70,6 +71,7 @@ START_WAIT_S = 20.0           # ★first /api/state on a fresh data dir measured
 BUSY = -1                    # answering(): connected but no reply in time = a live server that is busy
 PROBE_PATH = "/api/hookstate"  # ⚠quota subset (<1KB, served since 0.1.0); /api/state is ~780KB and wait_up polls every 0.5 s
 STOP_WAIT_S = 5.0
+REC_SLACK_S = 10             # the record is written just after the spawn; ps lstart has 1 s resolution
 _sleep = time.sleep          # tests replace these module attributes
 _now = time.time
 _Popen = subprocess.Popen
@@ -101,6 +103,11 @@ MSG = {
     "running_on": ("이미 %d 포트에서 실행 중입니다 — 먼저 `{cmd} stop` 후 다시 설치하세요.",
                    "Already running on port %d — run `{cmd} stop` first, then install again."),
     "svc_exists": ("서비스가 이미 설치되어 있습니다: %s", "Service already installed: %s"),
+    "svc_running": ("서비스가 이미 설치되어 실행 중입니다 — %s\n재시작:\n  %s", "Service already installed and running — %s\nRestart:\n  %s"),
+    "svc_restart": ("서비스가 아직 다른 포트에서 돌고 있다면 재시작해야 새 포트가 적용됩니다:\n  %s",
+                    "If the service is still running on another port, restart it to apply the new one:\n  %s"),
+    "svc_pinned": ("설치된 서비스는 %d 포트로 고정되어 있어 재시작해도 바뀌지 않습니다. %d 포트를 쓰려면 지우고 다시 설치하세요:\n  %s",
+                   "The installed service is set to port %d, and a restart keeps it. To use port %d, remove it and install again:\n  %s"),
     "svc_mac": ("launchd 서비스 설치: %s (bootstrap %s)", "launchd service installed: %s (bootstrap %s)"),
     "failed_rc": ("실패 rc=%s", "failed rc=%s"),
     "schtasks_fail": ("schtasks 작업 생성 실패 (rc=%s)", "schtasks task creation failed (rc=%s)"),
@@ -127,6 +134,8 @@ MSG = {
     "no_pid": ("실행 기록(chouette.pid)이 없습니다 — 할 일이 없습니다.", "No run record (chouette.pid) — nothing to do."),
     "gone": ("기록된 프로세스(pid %d)는 이미 멈췄습니다 — 기록을 지웠습니다.",
              "The recorded process (pid %d) already stopped — record removed."),
+    "pid_unsure": ("pid %d 가 Chouette 인지 확인하지 못해 멈추지 않았습니다 — 직접 확인하고 멈추세요.",
+                   "Cannot confirm that pid %d is the viewer, so it was not stopped — check it and stop it yourself."),
     "stopped": ("멈췄습니다 (pid %d).", "Stopped (pid %d)."),
     "not_stopped": ("pid %d 가 아직 멈추지 않았습니다 — 기록을 남겨 둡니다. 잠시 뒤 다시 `stop` 하세요.",
                     "pid %d has not stopped yet — record kept. Run `stop` again shortly."),
@@ -178,7 +187,9 @@ MSG = {
                      "/plugin install chouette@chouette in Claude Code, or {cmd} setup-claude --write"),
     "dr_viewer": ("뷰어 응답", "viewer answering"),
     "dr_viewer_other": ("Chouette 가 아닌 응답 %d", "non-Chouette answer %d"),
+    "dr_viewer_taken": ("다른 Chouette(다른 데이터 폴더)", "another Chouette (different data dir)"),
     "dr_viewer_fix": ("{cmd} start", "{cmd} start"),
+    "dr_viewer_taken_fix": ("{cmd} start --port N", "{cmd} start --port N"),
     "dr_winpy": ("CHOUETTE_PYTHON", "CHOUETTE_PYTHON"),
     "dr_unset": ("설정 안 됨", "not set"),
     "dr_nofile": ("%s (파일도 PATH 의 명령도 아님)", "%s (not a file or a command on PATH)"),
@@ -196,8 +207,12 @@ MSG = {
     "w_mcp_have": ("MCP: chouette 가 이미 등록되어 있습니다 — 건너뜁니다.", "MCP: chouette is already registered — skipping."),
     "w_no_claude": ("MCP: `claude` 를 PATH 에서 찾지 못했습니다 — 터미널을 다시 연 뒤 다시 실행하거나 직접 실행하세요:\n  %s",
                     "MCP: `claude` is not on PATH — reopen the terminal and rerun, or run it yourself:\n  %s"),
-    "w_plugin": ("훅: Chouette 플러그인이 설치되어 있어 훅을 넣지 않습니다(두 번 실행됨). MCP 만 등록합니다.",
-                 "Hooks: the Chouette plugin is installed, so no hooks are added (they would run twice). Only MCP is registered."),
+    "w_plugin": ("Chouette 플러그인이 설치되어 있습니다: 훅과 MCP 서버가 이미 들어 있어 아무것도 쓰지 않습니다. "
+                 "`claude mcp list` 에 `chouette` 가 따로 또 보이면 `claude mcp remove chouette -s user` 를 실행하세요.",
+                 "The Chouette plugin is installed: it already has the hooks and the MCP server, so nothing is written. "
+                 "If `claude mcp list` also shows a plain `chouette`, run `claude mcp remove chouette -s user`."),
+    "w_plugin_proj": ("주의: Chouette 플러그인이 일부 프로젝트에만 설치되어 있습니다 — 계정 전체 훅이 있으면 그 프로젝트에서는 모든 훅이 두 번 실행됩니다.",
+                      "Note: the Chouette plugin is installed for some projects only — with account-wide hooks, every hook runs twice there."),
     "w_hooks_have": ("훅: %s 에 이미 모두 들어 있습니다.", "Hooks: already all present in %s."),
     "w_diff": ("훅: %s 변경 내용:", "Hooks: changes to %s:"),
     "w_symlink": ("%s 는 심볼릭 링크입니다 — 쓰지 않습니다. 실제 파일에 직접 합치세요.",
@@ -382,6 +397,52 @@ def read_pid():
         return None
 
 
+def _pid_info(pid):
+    """(start epoch or None, command line or None) of a live pid, or None when it cannot be read."""
+    try:
+        if IS_WIN:
+            from chouette import config as _cfg
+            txt = _cfg.win_pid_start(pid)
+            return (time.mktime(time.strptime(txt, "%a %b %d %H:%M:%S %Y")), None) if txt else None
+        if os.path.exists("/proc/%d/cmdline" % pid):
+            # ⚠No start time on Linux: ps derives it from the uptime, which drifts after a VM pause; no service there either.
+            with open("/proc/%d/cmdline" % pid, "rb") as f:
+                return None, f.read().replace(b"\0", b" ").decode("utf-8", "replace")
+        out = subprocess.run(["/bin/ps", "-ww", "-o", "lstart=", "-o", "command=", "-p", str(pid)], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5,
+                             env={"LC_ALL": "C", "TZ": "UTC0"}).stdout.decode("utf-8", "replace").strip().split(None, 5)
+        return calendar.timegm(time.strptime(" ".join(out[:5]), "%a %b %d %H:%M:%S %Y")), " ".join(out[5:])
+    except (OSError, ValueError, OverflowError, subprocess.SubprocessError):
+        return None
+
+
+def rec_running(rec):
+    """Is the recorded pid still the viewer `start` spawned? True · False (gone, or the pid was reused) · None (cannot tell).
+    ⚠Alive is not enough: `stop` would kill whatever process took a stale record's pid."""
+    if not rec or not pid_alive(rec["pid"]):
+        return False
+    info = _pid_info(rec["pid"])
+    if info is None:
+        return None
+    start, cmd = info
+    if cmd is not None and "chat_server.py" not in cmd:
+        return False
+    if start is None:
+        return True
+    if not isinstance(rec["started"], (int, float)):
+        return None
+    starts = [start]
+    if IS_WIN:       # ⚠read back from local time: in the hour repeated when DST ends, both readings are valid
+        starts += [s for s in (start - 3600, start + 3600) if time.localtime(s)[:6] == time.localtime(start)[:6]]
+    return any(abs(s - rec["started"]) <= REC_SLACK_S for s in starts)
+
+
+def plain_start_on(port):
+    """rec_running() of the record when it names this port, else False."""
+    rec = read_pid()
+    return rec_running(rec) if rec and rec["port"] == int(port) else False
+
+
 def _drop_pid():
     try:
         os.remove(pid_path())
@@ -562,28 +623,65 @@ def svc_owns(port):
     return sp is None or sp == int(port)
 
 
-def install_service(port):
+def service_restart_cmd():
+    """The restart line(s) docs/GETTING-STARTED.md gives for the installed service."""
+    if IS_MAC:
+        return "launchctl kickstart -k gui/$(id -u)/" + mac_label()
+    return "schtasks /End /TN %s\n  schtasks /Run /TN %s" % (WIN_TASK, WIN_TASK)
+
+
+def service_reinstall_cmd(port):
+    """The lines that remove the installed service and install it on `port`."""
+    if IS_MAC:
+        lines = ["launchctl bootout gui/$(id -u)/" + mac_label(), "rm " + _shq(mac_plist_path(mac_label()))]
+    else:
+        lines = ["schtasks /End /TN " + WIN_TASK, "schtasks /Delete /TN %s /F" % WIN_TASK]
+    return "\n  ".join(lines + ["%s start --port %d --install-service" % (cli_cmd(), port)])
+
+
+def service_port_hint(port):
+    """What makes an already installed service serve `port`: a restart, or a reinstall when it names another port."""
+    sp = service_port()
+    if sp and sp != port:
+        return t("svc_pinned", sp, port, service_reinstall_cmd(port))
+    return t("svc_restart", service_restart_cmd())
+
+
+def install_service(port, explicit=False):
     code = answering(port)
     if code == BUSY:
         print(t("busy", "http://127.0.0.1:%d/" % port))
         return 1
+    if is_chouette(code) and not is_ours(port):
+        print(t("other_chouette", port))
+        return 1
+    # ⚠An installed service may be booted out while a plain start holds its port; only the run record tells.
+    if is_chouette(code) and svc_owns(port) and plain_start_on(port) is not True:
+        print(t("svc_running", "http://127.0.0.1:%d/" % port, service_restart_cmd()))
+        return 0
     if code:
         print(t("running_on", port) if is_chouette(code) else t("foreign", port, code))
         return 1
+    want, kept = port, False
     if IS_MAC:
         label = mac_label()
         path = mac_plist_path(label)
         if os.path.exists(path):
             print(t("svc_exists", path))
-            return 0
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        _atomic_write(path, build_plist(label, port, data_dir()))
-        rc = _run(["launchctl", "bootstrap", "gui/%d" % os.getuid(), path])
-        print(t("svc_mac", path, "ok" if rc == 0 else t("failed_rc", rc)))
+            # ⚠bootstrap fails on an already loaded service, so its rc is ignored: the answer below decides.
+            _run(["launchctl", "bootstrap", "gui/%d" % os.getuid(), path])
+            kept, port = True, service_port() or port    # the kept plist may name its own port
+        else:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            _atomic_write(path, build_plist(label, port, data_dir()))
+            rc = _run(["launchctl", "bootstrap", "gui/%d" % os.getuid(), path])
+            print(t("svc_mac", path, "ok" if rc == 0 else t("failed_rc", rc)))
     elif IS_WIN:
         rc = _run(schtasks_argv(pythonw(), port))
         if rc != 0:
             print(t("schtasks_fail", rc))
+            if service_installed():      # /Create without /F never replaces the task
+                print(service_port_hint(port))
             return 1
         _run(["schtasks", "/Run", "/TN", WIN_TASK])
         print(t("svc_win", WIN_TASK))
@@ -592,7 +690,9 @@ def install_service(port):
         return 2
     code = wait_up(port)
     print("http://127.0.0.1:%d  %s" % (port, t("answer", code) if code else t("no_answer_yet")))
-    return 0 if is_chouette(code) else 1
+    if kept and (port != want or not code):
+        print(service_port_hint(want))
+    return 0 if is_chouette(code) and not (explicit and port != want) else 1
 
 
 # ---- commands ----
@@ -625,7 +725,7 @@ def cmd_start(port=None, install=False, open_tab=False):
     if install:
         if explicit and not save_port(port):   # the service reads the config, so save before building it
             print(t("port_unsaved", mailbox_config.config_path()))
-        return install_service(port)
+        return install_service(port, explicit)
     url = "http://127.0.0.1:%d/" % port
     code = answering(port)
     if code and code != BUSY and not is_chouette(code):
@@ -641,8 +741,8 @@ def cmd_start(port=None, install=False, open_tab=False):
             _open_tab(url)
         return 0
     rec = read_pid()
-    if rec and rec["port"] == port and pid_alive(rec["pid"]):
-        # ⚠single spawn guard: a recorded live pid is still booting — wait for it, do not start a second one.
+    if rec and rec["port"] == port and rec_running(rec) is not False:
+        # ⚠single spawn guard: a recorded pid that is (or may be, None) still booting is waited for, never doubled.
         print(t("waiting", rec["pid"]))
     elif code == BUSY:
         pass                 # something already holds the port: a second server would only fail to bind
@@ -679,7 +779,8 @@ def cmd_stop(port=None):
     rec = read_pid()
     if port is None:
         port = rec["port"] if rec else configured_port()
-    if svc_owns(port):
+    mine = plain_start_on(port)
+    if mine is not True and svc_owns(port):
         print(t("svc_owned", "launchd" if IS_MAC else "schtasks"))
         return 0
     if not rec or rec["port"] != port:
@@ -688,7 +789,10 @@ def cmd_stop(port=None):
         return 0
     code = answering(rec["port"])
     # BUSY + live pid = our server, just slow: still ours to stop, never «already stopped».
-    if not (pid_alive(rec["pid"]) and (is_chouette(code) or code == BUSY)):
+    if mine is None:
+        print(t("pid_unsure", rec["pid"]))
+        return 1
+    if not (mine and (is_chouette(code) or code == BUSY)):
         _drop_pid()
         print(t("gone", rec["pid"]))
         return 0
@@ -801,8 +905,8 @@ def claude_home():
     return _scfg.claude_home()
 
 
-def plugin_installed(home):
-    """True when an enabled `chouette@...` plugin with an existing installPath is in this account's registry."""
+def plugin_scopes(home):
+    """Scopes of the enabled `chouette@...` plugin installs with an existing installPath in this account's registry."""
     def load(p):
         try:
             with open(p, encoding="utf-8") as f:
@@ -816,14 +920,23 @@ def plugin_installed(home):
         e = load(os.path.join(home, name)).get("enabledPlugins")
         if isinstance(e, dict):
             en.update(e)
+    out = []
     for k, insts in (reg.items() if isinstance(reg, dict) else ()):
         if str(k).partition("@")[0] != "chouette" or en.get(k, True) is False:   # missing key = enabled
             continue
         for inst in insts if isinstance(insts, list) else ():
             ip = inst.get("installPath") if isinstance(inst, dict) else None
             if isinstance(ip, str) and os.path.isdir(ip):
-                return True
-    return False
+                out.append(inst.get("scope"))
+    return out
+
+
+PROJECT_SCOPES = ("project", "local")     # on in one project only: the account-wide hooks are still missing
+
+
+def plugin_installed(home):
+    """True when the plugin is installed for all projects (any scope but a project one; unknown counts)."""
+    return any(s not in PROJECT_SCOPES for s in plugin_scopes(home))
 
 
 def merge_hooks(settings, hooks):
@@ -895,7 +1008,9 @@ def cmd_setup_write(python, yes=False):
     import difflib
     home = claude_home()
     path = os.path.join(home, "settings.json")
-    plugin = plugin_installed(home)
+    if plugin_installed(home):    # it ships the hooks and the MCP server: a second set would run twice
+        print(t("w_plugin"))
+        return 0
     old_text, obj = "", {}
     if os.path.islink(path):
         print(t("w_symlink", path))
@@ -910,7 +1025,7 @@ def cmd_setup_write(python, yes=False):
         if not isinstance(obj, dict):
             print(t("w_invalid", path))
             return 1
-    new_obj = obj if plugin else merge_hooks(obj, setup_hooks(python)["hooks"])
+    new_obj = merge_hooks(obj, setup_hooks(python)["hooks"])
     new_text = old_text
     if new_obj != obj:
         nl = "\r\n" if "\r\n" in old_text else "\n"
@@ -931,9 +1046,9 @@ def cmd_setup_write(python, yes=False):
         print(t("w_mcp_have"))
     else:
         print(t("w_mcp_run", _argv_text(add)))
-    if plugin:
-        print(t("w_plugin"))
-    elif new_text == old_text:
+    if plugin_scopes(home):    # only project installs get here: say it before asking
+        print(t("w_plugin_proj"))
+    if new_text == old_text:
         print(t("w_hooks_have", path))
     else:
         print(t("w_diff", path))
@@ -1032,10 +1147,16 @@ def doctor_checks(port, home, python, win=None, env=None, version=None):
                     t("dr_hooks_none", spath) + " (" + ", ".join(miss) + ")", t("dr_hooks_fix")))
     code = answering(port)
     # ⚠BUSY = bound and slow (a cold /api/state took 6.5 s); telling the user to `start` again would be wrong.
-    ok = is_chouette(code) or code == BUSY
-    detail = t("answer", code) if ok and code != BUSY else (t("st_busy") if code == BUSY else
-                                                            (t("dr_viewer_other", code) if code else t("st_none")))
-    out.append((t("dr_viewer"), ok, "http://127.0.0.1:%d — %s" % (int(port), detail), t("dr_viewer_fix")))
+    taken = is_chouette(code) and not is_ours(port)    # a 200 from another data dir is not this install's viewer
+    ok = (is_chouette(code) and not taken) or code == BUSY
+    if taken:
+        detail = t("dr_viewer_taken")
+    elif code == BUSY:
+        detail = t("st_busy")
+    else:
+        detail = t("answer", code) if ok else (t("dr_viewer_other", code) if code else t("st_none"))
+    out.append((t("dr_viewer"), ok, "http://127.0.0.1:%d — %s" % (int(port), detail),
+                t("dr_viewer_taken_fix" if taken else "dr_viewer_fix")))
     if win:
         sp = env.get("CHOUETTE_PYTHON") or ""
         sp_ok = bool(sp) and (os.path.isfile(sp) or bool(_which(sp)))    # a command name (`py`) is the documented form

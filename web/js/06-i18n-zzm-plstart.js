@@ -1,9 +1,9 @@
 // Korean for the Pipelines «Get started» checklist (48l) and «Request a red check» (48m).
 Object.assign(I18N.ko, {
-  'Claude Code connected': 'Claude Code 연결됨',
-  'Project added': '프로젝트 추가됨',
-  'First pipeline': '첫 파이프라인',
-  'Gate red-checked': '게이트 red 확인됨',
+  'Connect Claude Code': 'Claude Code 연결',
+  'Add a project': '프로젝트 추가',
+  'Create a first pipeline': '첫 파이프라인 만들기',
+  'Red-check the gate': '게이트 red 확인',
   'Start with recommended setup': '추천 구성으로 시작',
   'Turn on strict mode (file edits need an open run)': '엄격 모드 켜기 (파일 수정에 열린 실행 필요)',
   'When on, file edits in this project need an open pipeline run.': '켜면 이 프로젝트에서 파일을 고칠 때 열린 파이프라인 실행이 필요합니다.',

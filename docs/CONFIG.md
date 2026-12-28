@@ -12,12 +12,12 @@
 Data and code can be the same folder. Config file: `$MAILBOX_CONFIG`, else `$MAILBOX_DIR/config.local.json`, else built-in defaults.
 Each value: environment variable > config file > default.
 
-```sh
-/usr/bin/python3 mailbox_config.py                 # config path + merged settings (JSON)
-/usr/bin/python3 mailbox_config.py --get KEY       # one value; lists/objects print as JSON
-/usr/bin/python3 mailbox_config.py --port          # resolved viewer port
-/usr/bin/python3 mailbox_config.py --label NAME    # launchd label for job NAME
-```
+| Command (in the code folder) | Prints |
+|---|---|
+| `/usr/bin/python3 mailbox_config.py` | config path and merged settings (JSON) |
+| `/usr/bin/python3 mailbox_config.py --get KEY` | one value; lists and objects as JSON |
+| `/usr/bin/python3 mailbox_config.py --port` | resolved viewer port |
+| `/usr/bin/python3 mailbox_config.py --label NAME` | launchd label for job NAME |
 
 On Windows run them as `py mailbox_config.py ...`. The data dir default is `%USERPROFILE%\.mailbox-mcp`.
 
@@ -183,12 +183,12 @@ The other two jobs use the same skeleton with these changes:
 - ⚠ `KeepAlive` on the backup job would rerun it forever. A missed 09:05 run happens on wake.
 - Create `<DATA_DIR>/backup/data` before loading the backup job.
 
-```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist   # load
-launchctl kickstart -k gui/$(id -u)/io.chouette.viewer                             # restart
-launchctl bootout gui/$(id -u)/io.chouette.viewer                                  # unload
-rm ~/Library/LaunchAgents/io.chouette.viewer.plist   # also delete it, or stop/status still see a service
-```
+| To | Run |
+|---|---|
+| Load | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist` |
+| Restart | `launchctl kickstart -k gui/$(id -u)/io.chouette.viewer` |
+| Unload | `launchctl bootout gui/$(id -u)/io.chouette.viewer` |
+| Remove, after unloading (else stop/status still see a service) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 
 Windows (unverified): `--install-service` creates the logon task `Chouette` (`schtasks /Create /SC ONLOGON`, runs
 `pythonw.exe chat_server.py --no-open`). It is not restarted if it dies. Creating it may need an Administrator prompt;

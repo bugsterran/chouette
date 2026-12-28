@@ -12,12 +12,12 @@
 데이터와 코드는 같은 폴더여도 된다. 설정 파일은 `$MAILBOX_CONFIG`, 없으면 `$MAILBOX_DIR/config.local.json`, 그것도 없으면 내장 기본값이다.
 값마다 환경 변수 > 설정 파일 > 기본값 순으로 정한다.
 
-```sh
-/usr/bin/python3 mailbox_config.py                 # config path + merged settings (JSON)
-/usr/bin/python3 mailbox_config.py --get KEY       # one value; lists/objects print as JSON
-/usr/bin/python3 mailbox_config.py --port          # resolved viewer port
-/usr/bin/python3 mailbox_config.py --label NAME    # launchd label for job NAME
-```
+| 명령(코드 폴더에서) | 출력 |
+|---|---|
+| `/usr/bin/python3 mailbox_config.py` | 설정 파일 경로와 합친 설정(JSON) |
+| `/usr/bin/python3 mailbox_config.py --get KEY` | 값 하나. 목록·객체는 JSON |
+| `/usr/bin/python3 mailbox_config.py --port` | 실제로 쓰는 뷰어 포트 |
+| `/usr/bin/python3 mailbox_config.py --label NAME` | NAME 작업의 launchd label |
 
 Windows 에서는 `py mailbox_config.py ...` 로 실행한다. 데이터 폴더 기본값은 `%USERPROFILE%\.mailbox-mcp` 다.
 
@@ -183,12 +183,12 @@ launchd 는 `~` 를 풀지 않는다. `MAILBOX_DIR` 등 변수는 `EnvironmentVa
 - ⚠ 백업 작업에 `KeepAlive` 를 넣으면 끝없이 다시 돈다. 09:05 에 잠들어 있었으면 깨어날 때 돈다.
 - 백업 작업을 올리기 전에 `<DATA_DIR>/backup/data` 를 만든다.
 
-```sh
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist   # load
-launchctl kickstart -k gui/$(id -u)/io.chouette.viewer                             # restart
-launchctl bootout gui/$(id -u)/io.chouette.viewer                                  # unload
-rm ~/Library/LaunchAgents/io.chouette.viewer.plist   # also delete it, or stop/status still see a service
-```
+| 할 일 | 명령 |
+|---|---|
+| 올리기 | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist` |
+| 재시작 | `launchctl kickstart -k gui/$(id -u)/io.chouette.viewer` |
+| 내리기 | `launchctl bootout gui/$(id -u)/io.chouette.viewer` |
+| 제거. 내린 뒤에 한다(안 지우면 stop/status 가 서비스가 있다고 본다) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 
 Windows(확인 못 함): `--install-service` 가 로그온 작업 `Chouette` 를 만든다(`schtasks /Create /SC ONLOGON`,
 `pythonw.exe chat_server.py --no-open` 실행). 죽으면 다시 뜨지 않는다. 만들 때 관리자 권한이 필요할 수 있다.

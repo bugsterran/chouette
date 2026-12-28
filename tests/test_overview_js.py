@@ -409,6 +409,14 @@ class Overview(unittest.TestCase):
         self.assertIn(">No live sessions<", only)
         self.assertIn("ovc-end", only)
 
+    def test_no_session_at_all_names_next_step(self):
+        nxt = "<div class=hidnote>Next: start an AI coding-agent session"
+        h = html("[]")
+        self.assertIn(">No live sessions</div>" + nxt, h)
+        self.assertNotIn(nxt, html("[]", "ATTN = null;"))                            # not loaded yet: «Loading…» only
+        self.assertNotIn(nxt, html(js([sess(2, state="gone")]), "LS['chouette.ovEnd'] = '0';"))   # ended sessions hidden: not a first run
+        self.assertNotIn(nxt, html(js([sess(1)])))
+
     def test_r3_unknown_state_not_live(self):
         h = html(js([sess(1), sess(2, state="unknown"), sess(3, state="")]))
         for sid in ("s02", "s03"):

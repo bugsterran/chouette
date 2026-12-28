@@ -1,4 +1,5 @@
 """chouette_cli.py: first-run config, single spawn, stop guard, service builders — temp DATA_DIR, nothing executed."""
+import errno
 import importlib.util
 import io
 import json
@@ -7,6 +8,7 @@ import plistlib
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 from tests._fs import assert_mode
@@ -62,6 +64,8 @@ class CliBase(unittest.TestCase):
         c._sleep = lambda s: None
         c._home = lambda p: os.path.join(self.tmp, "home")
         c.pid_alive = lambda pid: True
+        self.pid_info = (1, "python3 /x/chat_server.py --no-open")    # matches a record with started=1
+        c._pid_info = lambda pid: self.pid_info
         c.default_id = lambda: "tester-chouette"
         self._kill = mock.patch.object(c.os, "kill", lambda pid, sig: self.killed.append(pid))
         self._kill.start()
@@ -283,6 +287,38 @@ class SpawnGuard(CliBase):
         self.assertEqual(self.cli.main(["start"]), 0)
         self.assertEqual(self.spawned, [])
 
+    def _start_with_record(self, info):
+        """`start` with a live recorded pid while nothing answers yet; the third probe is answered."""
+        with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
+            json.dump({"pid": 999, "port": 8799, "started": 1}, f)
+        self.pid_info = info
+        calls, real = [], self._fake_urlopen
+
+        def slow(url, timeout=None):
+            calls.append(url)
+            self.up = self.up or len(calls) >= 3
+            return real(url, timeout)
+        self.cli._urlopen = slow
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", new=buf):
+            self.assertEqual(self.cli.main(["start"]), 0)
+        return buf.getvalue()
+
+    def test_reused_pid_in_a_stale_record_starts_at_once(self):
+        out = self._start_with_record((5000, "/usr/sbin/cupsd"))
+        self.assertEqual(len(self.spawned), 1)
+        self.assertNotIn("Waiting", out)
+        with open(os.path.join(self.tmp, "chouette.pid"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["pid"], _Proc.pid)      # the stale record is replaced
+
+    def test_process_still_starting_is_waited_for(self):
+        self.assertIn("Waiting", self._start_with_record((1, "python3 /x/chat_server.py --no-open")))
+        self.assertEqual(self.spawned, [])
+
+    def test_unreadable_pid_is_waited_for(self):
+        self.assertIn("Waiting", self._start_with_record(None))
+        self.assertEqual(self.spawned, [])
+
     def test_bad_port_rejected(self):
         for bad in (["x"], ["70000"], ["80"], []):
             buf = io.StringIO()
@@ -421,8 +457,51 @@ class Stop(CliBase):
         self.cli.main(["stop"])
         self.assertEqual(self.killed, [])
 
+    def test_reused_pid_is_never_killed(self):
+        for info in ((1, "/usr/bin/vim notes"), (5000, "python3 /x/chat_server.py --no-open")):   # other program · later start
+            self._pidfile()
+            self.up, self.pid_info = True, info
+            self.assertEqual(self.cli.main(["stop"]), 0)
+            self.assertEqual(self.killed, [])
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, "chouette.pid")))      # stale record dropped
+
+    def test_windows_start_time_in_the_repeated_hour(self):
+        end = 1000000      # the local clock goes back one hour here
+        c, rec = self.cli, {"pid": 555, "port": 8799, "started": end + 600}
+        local = lambda s: time.gmtime(s - 3600 if s >= end else s)
+        with mock.patch.object(c.time, "localtime", local):
+            for win, start, want in ((True, end + 600 - 3600, True),      # the first reading of the same wall time
+                                     (True, end + 600 - 3600 + 60, False), (False, end + 600 - 3600, False)):
+                c.IS_WIN, self.pid_info = win, (start, None)
+                self.assertIs(c.rec_running(rec), want, (win, start))
+            c.IS_WIN, self.pid_info = True, (end + 7200, None)            # one hour off outside the repeated hour
+            self.assertIs(c.rec_running(dict(rec, started=end + 10800)), False)
+
+    def test_unreadable_pid_is_not_killed_and_said(self):
+        self._pidfile()
+        self.up, self.pid_info = True, None
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", new=buf):
+            self.assertEqual(self.cli.main(["stop"]), 1)
+        self.assertEqual(self.killed, [])
+        self.assertIn("Cannot confirm", buf.getvalue())
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
+
+    def test_pid_info_reads_a_real_process_shape(self):
+        c = _load_cli()
+        c.IS_WIN = False
+        out = b"Mon Dec 28 01:26:47 2026     /usr/bin/python3 /x/chat_server.py --no-open\n"
+        with mock.patch.object(c.os.path, "exists", lambda p: False), \
+                mock.patch.object(c.subprocess, "run", lambda *a, **k: mock.Mock(stdout=out)):
+            start, cmd = c._pid_info(5)
+        self.assertEqual((start, cmd), (1798421207, "/usr/bin/python3 /x/chat_server.py --no-open"))
+        with mock.patch.object(c.os.path, "exists", lambda p: False), \
+                mock.patch.object(c.subprocess, "run", lambda *a, **k: mock.Mock(stdout=b"")):
+            self.assertIsNone(c._pid_info(5))
+
     def test_service_owned_left_alone(self):
         self._pidfile()
+        self.pid_info = (5000, "python3 /x/chat_server.py --no-open")    # the service took a stale record's pid
         self.up = True
         self.cli.service_installed = lambda: True
         self.cli.main(["stop"])
@@ -591,6 +670,165 @@ class ServiceBuilders(CliBase):
 
 
 
+class InstallAgain(CliBase):
+    """--install-service with the plist already there: bootstrap again, and the answer decides the exit code."""
+    def _install(self, up, boot_rc, plist_port=8799, foreign=0, flags=()):
+        c = self.cli
+        c.IS_MAC, c.IS_WIN = True, False
+        clock = iter(range(0, 10000, 5))
+        c._now = lambda: next(clock)
+        path = c.mac_plist_path(c.mac_label())
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        text = c.build_plist(c.mac_label(), plist_port, self.tmp)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        asked = []
+
+        def boot(argv):
+            self.ran.append(argv)
+            self.up, self.foreign = up, foreign
+            return boot_rc
+        c._run = boot
+        real = self._fake_urlopen
+        c._urlopen = lambda url, timeout=None: asked.append(url) or real(url, timeout)
+        buf = io.StringIO()
+        with mock.patch.object(os, "getuid", lambda: 4242, create=True), mock.patch("sys.stdout", new=buf):
+            rc = c.main(["start", "--install-service"] + list(flags))
+        self.out = buf.getvalue()
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(f.read(), text)       # the plist is never rewritten
+        self.assertEqual(self.ran, [["launchctl", "bootstrap", "gui/4242", path]])
+        self.assertIn("Service already installed", buf.getvalue())
+        return rc, asked
+
+    def test_loaded_again_after_bootout(self):
+        self.assertEqual(self._install(up=True, boot_rc=0)[0], 0)
+
+    def test_already_loaded_and_answering_is_a_success(self):
+        self.assertEqual(self._install(up=True, boot_rc=5)[0], 0)      # bootstrap refuses a loaded service
+
+    def test_no_answer_is_a_failure(self):
+        for boot_rc in (0, 5):
+            self.ran.clear()
+            self.assertEqual(self._install(up=False, boot_rc=boot_rc)[0], 1)
+
+    def test_foreign_answer_is_a_failure(self):
+        self.assertEqual(self._install(up=True, boot_rc=0, foreign=404)[0], 1)
+
+    def test_waits_on_the_port_the_plist_names(self):
+        rc, asked = self._install(up=True, boot_rc=5, plist_port=9000)
+        self.assertEqual(rc, 0)
+        self.assertIn(":9000/", asked[-1])
+
+    def test_new_port_not_answering_prints_the_restart_command(self):
+        rc, _ = self._install(up=False, boot_rc=5, flags=("--port", "9127"))     # flagless plist: a restart applies 9127
+        self.assertEqual(rc, 1)
+        self.assertIn("launchctl kickstart -k gui/$(id -u)/io.chouette.viewer", self.out)
+
+    def test_new_port_with_a_plist_naming_the_old_one_needs_a_reinstall(self):
+        rc, _ = self._install(up=True, boot_rc=5, plist_port=9000, flags=("--port", "9127"))
+        self.assertEqual(rc, 1)                    # 9000 answers, but 9127 was asked for
+        self.assertIn("set to port 9000", self.out)
+        self.assertNotIn("kickstart", self.out)
+        self.assertRegex(self.out, r"launchctl bootout gui/\$\(id -u\)/io.chouette.viewer\n  rm .*\.plist.*\n"
+                                   r"  .* start --port 9127 --install-service")
+
+    def test_windows_existing_task_prints_the_restart_commands(self):
+        c = self.cli
+        c.IS_MAC, c.IS_WIN = False, True
+        c._run = lambda argv: self.ran.append(argv) or (0 if argv[1] == "/Query" else 1)
+        c._run_out = lambda argv: "<Arguments>chat_server.py --no-open</Arguments>"
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", new=buf):
+            self.assertEqual(c.main(["start", "--install-service", "--port", "9127"]), 1)
+        self.assertIn("schtasks /End /TN Chouette\n  schtasks /Run /TN Chouette", buf.getvalue())
+
+
+class InstallWhileRunning(CliBase):
+    """--install-service while a viewer answers: the service's own = success, a plain start = `stop` first."""
+    def _install(self, mac, installed, ident=None, rec=False):
+        c = self.cli
+        c.IS_MAC, c.IS_WIN = mac, not mac
+        self.up, self.ident = True, ident
+        if rec:
+            with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
+                json.dump({"pid": 777, "port": 8799, "started": 1}, f)
+        if mac and installed:
+            path = c.mac_plist_path(c.mac_label())
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(c.build_plist(c.mac_label(), 8799, self.tmp))
+        c._run = lambda argv: self.ran.append(argv) or (0 if installed else 1)
+        c._run_out = lambda argv: "<Arguments>chat_server.py --no-open</Arguments>" if installed else ""
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", new=buf):
+            rc = c.main(["start", "--install-service"])
+        self.assertEqual([a for a in self.ran if a[:2] != ["schtasks", "/Query"]], [])   # nothing created or started
+        return rc, buf.getvalue()
+
+    def test_service_managed_is_a_success_with_the_restart_command(self):
+        rc, out = self._install(mac=True, installed=True)
+        self.assertEqual(rc, 0)
+        self.assertIn("already installed and running", out)
+        self.assertIn("launchctl kickstart -k gui/$(id -u)/io.chouette.viewer", out)
+        self.assertNotIn(" stop`", out)
+
+    def test_windows_task_is_a_success_with_the_restart_commands(self):
+        rc, out = self._install(mac=False, installed=True)
+        self.assertEqual(rc, 0)
+        self.assertIn("schtasks /End /TN Chouette\n  schtasks /Run /TN Chouette", out)
+
+    def test_plain_start_is_told_to_stop_first(self):
+        for mac in (True, False):
+            rc, out = self._install(mac=mac, installed=False)
+            self.assertEqual(rc, 1)
+            self.assertIn(" stop` first", out)
+
+    def test_plain_start_on_a_booted_out_service_port_is_told_to_stop_first(self):
+        for mac in (True, False):
+            rc, out = self._install(mac=mac, installed=True, rec=True)
+            self.assertEqual(rc, 1)
+            self.assertIn(" stop` first", out)
+        self.pid_info = (5000, "python3 /x/chat_server.py --no-open")     # stale record: the service answers
+        self.assertEqual(self._install(mac=True, installed=True, rec=True)[0], 0)
+
+    def test_other_data_dir_viewer_is_still_refused(self):
+        for mac in (True, False):
+            rc, out = self._install(mac=mac, installed=True, ident="0123456789abcdef")
+            self.assertEqual(rc, 1)
+            self.assertIn("pick another: --port N", out)
+            self.assertNotIn(" stop`", out)
+
+
+class PortInUse(unittest.TestCase):
+    """chat_server.run(): a taken port is one line and exit 1; any other OSError still raises."""
+    def _run(self, err, argv=()):
+        from tests import _load
+        srv = _load.load()
+        demo = _load.chouette("demo")
+        import http.server
+
+        def refuse(*a, **k):
+            raise OSError(err, "bind")
+        out = io.StringIO()
+        with mock.patch.object(srv, "ThreadingHTTPServer", refuse), \
+                mock.patch.object(http.server, "ThreadingHTTPServer", refuse), \
+                mock.patch.object(demo, "install", lambda *a: None), \
+                mock.patch.object(srv, "ui_prefs_memory_only", lambda p: None), \
+                mock.patch.object(srv, "pl_reqs_memory_only", lambda: None), \
+                mock.patch.object(srv, "argv", list(argv)), mock.patch("sys.stderr", new=out):
+            return srv.run(), out.getvalue(), srv.PORT
+
+    def test_port_in_use_is_one_line(self):
+        for argv in ((), ("--demo",)):
+            rc, err, port = self._run(errno.EADDRINUSE, argv)
+            self.assertEqual((rc, err), (1, "Port %d is in use — pick another: --port N\n" % port), argv)
+
+    def test_other_os_error_still_raises(self):
+        with self.assertRaises(OSError):
+            self._run(errno.EACCES)
+
+
 class ServicePort(CliBase):
     """A service on one port does not own a --demo / second instance on another (Refs #11)."""
     def setUp(self):
@@ -640,8 +878,16 @@ class ServicePort(CliBase):
         self.assertEqual(self.killed, [777])
         self.assertNotIn("Managed by a service", out)
 
+    def test_stop_plain_start_while_the_service_is_booted_out(self):
+        self._pidfile(777, 8799)
+        self.cli._sleep = lambda s: setattr(self, "up", False)
+        rc, out = self._main(["stop"])
+        self.assertEqual((rc, self.killed), (0, [777]))
+        self.assertNotIn("Managed by a service", out)
+
     def test_stop_service_port_still_refused(self):
         self._pidfile(777, 8799)
+        self.pid_info = (5000, "python3 /x/chat_server.py --no-open")    # stale record, pid reused
         rc, out = self._main(["stop"])
         self.assertEqual(rc, 0)
         self.assertEqual(self.killed, [])

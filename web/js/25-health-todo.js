@@ -34,6 +34,7 @@ function buildHealth(){
   setHtml(el, head);
 }
 document.getElementById('hlb').onclick = (e) => {
+  if(String(getSelection())) return;   // the click that ends a drag-select (to copy the command) must not dismiss
   const warns = (HLTH && !(HLTH.dead || []).length && HLTH.warns) || [];
   if(!warns.length) return;         // dead strips have no click action
   e.stopPropagation();

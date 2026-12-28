@@ -18,11 +18,11 @@ I usually have several Claude Code and Codex sessions running in different termi
 
 ## Try the demo
 
-The demo uses synthetic data and reads nothing from your machine.
+The demo uses synthetic data and reads nothing from your machine. It runs on port 18799 until you press Ctrl-C. On Windows, write `py` instead of `python3`.
 
 ```sh
 git clone https://github.com/bugsterran/chouette.git ~/chouette && cd ~/chouette
-python3 -m chouette start --demo --open      # port 18799, Ctrl-C stops it. Windows: py -m chouette
+python3 -m chouette start --demo --open
 ```
 
 ## Overview
@@ -83,14 +83,16 @@ This is one person's tool, published so others can fork it. The UI is in English
 
 ```sh
 git clone https://github.com/bugsterran/chouette.git ~/chouette && cd ~/chouette
-python3 -m chouette start --open             # http://127.0.0.1:8799. Windows: chouette.cmd start --open
+python3 -m chouette start --open
 ```
 
-Or install without a clone, using [pipx](https://pipx.pypa.io) or [uv](https://docs.astral.sh/uv/). A few features need a clone; the list is in Getting started.
+The page is at http://127.0.0.1:8799. On Windows the second line is `chouette.cmd start --open`.
+
+Or install without a clone, using [pipx](https://pipx.pypa.io) (with [uv](https://docs.astral.sh/uv/), the first line is `uv tool install git+https://github.com/bugsterran/chouette`). A few features need a clone; the list is in Getting started. The other commands are `chouette status`, `doctor` and `stop`.
 
 ```sh
-pipx install git+https://github.com/bugsterran/chouette    # or: uv tool install git+https://github.com/bugsterran/chouette
-chouette start --open                                      # also: status · doctor · stop
+pipx install git+https://github.com/bugsterran/chouette
+chouette start --open
 ```
 
 To connect Claude Code, install the plugin from inside Claude Code, then restart Claude Code once:
@@ -129,6 +131,7 @@ The plugin registers these. For manual setup see [MCP.md](docs/MCP.md).
 | `chouette_file_peers(path)` | Who else edited this file in the last 30 minutes, and whether they have uncommitted edits |
 | `chouette_peers()` | Live sessions and subagents in the same repo, with state and context % |
 | `chouette_attention()` | Sessions waiting for you |
+| `chouette_todo` | Records one-line to-do labels in Chouette's data folder; the only tool that writes |
 
 Agents rarely call them unprompted, so add a line about them to your `AGENTS.md` or `CLAUDE.md`. The server itself uses no Claude tokens; each MCP call adds a few lines to the calling session's context.
 

@@ -1,7 +1,5 @@
 // Settings «Features» (docs/dev/FEATURES.md): feature toggles from GET /api/prefs `features`; saved to config and applied at once (featsApply, 95-poll.js).
 let MPF_PEND = null, MPF_NOTE = null;   // {id: bool} toggles not saved yet (null = untouched) · {err|ok} after a save
-// Names for deps that are still core (no manifest, so no title in the listing) — ids are not for the screen.
-const MPF_CORE = {hist: 'History', failures: 'Failures', tokens: 'Tokens', tools: 'Tool', struct: 'Structure', br: 'Branches', timeline: 'Timeline'};
 function mpfRows(){ return (MPSRV && Array.isArray(MPSRV.features)) ? MPSRV.features : []; }
 // Wanted toggle per id: pending, else the saved one.
 function mpfWant(rows){ const w = {}; rows.forEach(r => { w[r.id] = MPF_PEND && r.id in MPF_PEND ? MPF_PEND[r.id] : r.set !== false; }); return w; }
@@ -25,7 +23,7 @@ function mpfPane(){
   if(!rows.length) return '';
   const w = mpfWant(rows), deps = {}, tl = {};
   rows.forEach(r => { deps[r.id] = r.deps || []; tl[r.id] = T(r.title || r.id); });
-  const nm = id => tl[id] || (MPF_CORE[id] ? T(MPF_CORE[id]) : id), oo = b => b ? T('On', 'state') : T('Off', 'state');
+  const nm = id => tl[id] || id, oo = b => b ? T('On', 'state') : T('Off', 'state');
   let h = '<div class=cfgpd>' + esc(T('A feature that is off stops its tab, requests and background work. Changes apply on Save.')) + '</div>';
   // ⚠Save/Undo sit above the rows: below the last row they fell off-screen and read as «no Save button».
   const sh = mpfShown(rows, w), ch = rows.filter(r => w[r.id] !== (r.set !== false));
@@ -33,9 +31,9 @@ function mpfPane(){
     + '<button class="strp on" data-mpf=save>' + esc(T('Save')) + '</button>' + cfgOpt('mpf', 'undo', T('Undo'), false);   // primary like hook «Apply»; not cfgOpt(on): no aria-pressed on an action
   if(MPF_NOTE) h += MPF_NOTE.err ? '<span class="mpnote err">' + esc(MPF_NOTE.err) + '</span>' : '<span class=mpnote>' + esc(T('Saved and applied')) + '</span>';
   h += rows.map(r => {
-    const blk = deps[r.id].filter(d => d in w && !mpfEff(w, deps, d));
+    const need = deps[r.id].filter(d => d in w), blk = need.filter(d => !mpfEff(w, deps, d));   // a dep without a row is core: always on, nothing to turn on
     const hint = (blk.length ? T('Turn on first') + ': ' + blk.map(nm).join(', ')
-      : deps[r.id].length ? T('Needed') + ': ' + deps[r.id].map(nm).join(', ') : '');
+      : need.length ? T('Needed') + ': ' + need.map(nm).join(', ') : '');
     return cfgSet(nm(r.id), hint, '<label class="mpfl' + (blk.length ? ' off' : '') + '"><input type=checkbox class=cfgck data-k=mpf value="' + esc(r.id) + '"'
       + (sh[r.id] ? ' checked' : '') + (blk.length ? ' disabled' : '') + '> ' + esc(oo(sh[r.id])) + '</label>')
       + (r.id === 'approve' && typeof apvCfgRow === 'function' ? apvCfgRow() + apvHookRow() : '');   // passkey and hook rows under «Approvals» (35f-approve.js)

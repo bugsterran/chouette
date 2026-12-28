@@ -13,7 +13,9 @@
   background:#2a1c19;border:1px solid #7a3b2e;color:#f0917c}
 .hlb.hlwarn{background:#2a2417;border-color:#6b5a2e;color:#edc472}
 .hlb b{font-weight:700}
-.hlb .hlmsg{display:inline-block;max-width:min(640px,60vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}   /* newest warning text on the strip */
+.hlb{overflow-wrap:anywhere;max-height:94px;overflow-y:auto}   /* wraps; past 4 lines it scrolls instead of pushing the page down */
+/* The command can be selected to copy. ⚠The whole strip, not .hlmsg only: a click on a user-select:none part keeps the selection, so it could never dismiss. */
+.hlb.hlwarn{user-select:text}
 .hlb.hlclk{cursor:pointer}
 .hlb.hlclk:hover{border-color:#8f7a3c}
 /* Floating top-centre pill again

@@ -35,7 +35,7 @@ vm.runInContext('PAINTS = []; paintCfg = () => { PAINTS.push(CFGCAT); }', c);
   await new Promise(r => setTimeout(r, 0));
   R.gets = c.GETS.slice();
   R.err = vm.runInContext('cfgPaneFt()', c);
-  vm.runInContext("MPSRV = {ok: true, keys: {}, features: [{id: 'retro', title: 'Insights', set: true, deps: []},"
+  vm.runInContext("MPSRV = {ok: true, keys: {}, features: [{id: 'retro', title: 'Insights', set: true, deps: ['hist', 'failures']},"
     + " {id: 'harness', title: 'Harness', set: false, deps: []}], mailbox_watch: {mode: 'on', projects: {}}}", c);
   R.ok = vm.runInContext('cfgPaneFt()', c);
   dom = true;
@@ -72,6 +72,7 @@ class FeaturesPane(unittest.TestCase):
         h = self.r["ok"]
         self.assertIn('data-k=mpf value="retro"', h)
         self.assertIn('data-k=mpf value="harness"', h)
+        self.assertNotIn("필요", h)                        # «Needed» never names a core dep that has no row
         self.assertNotIn("class=cfgs", h)                 # the pane title already says «Features»
 
     def test_mailbox_watch_mounts_under_features(self):

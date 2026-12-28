@@ -65,6 +65,7 @@ class _TempSaver(unittest.TestCase):
                   mock.patch.object(sv, "SAVER_LIMIT", os.path.join(self.tmp, ".saver-limit.json")),
                   mock.patch.object(sv, "SAVER_TRASH", os.path.join(self.tmp, "trash")),
                   mock.patch.object(sv, "quota", lambda: {}),
+                  mock.patch.object(sv, "_SAVER_HOOK_DIR", self.tmp),
                   mock.patch.object(sv, "SAVER_VIEW", os.path.join(self.tmp, ".saver-view.json"))):
             p.start()
             self.addCleanup(p.stop)
@@ -252,19 +253,30 @@ class SaverSetLockTest(_TempSaver):
 class SaverSwitchReadTest(_TempSaver):
     def test_default_is_auto_goal_100(self):
         self.assertEqual(sv._saver_switch(),
-                         {"mode": "auto", "stage": 0, "until": None, "goal": 100, "goalSet": False, "limit": "advise"})
+                         {"mode": "auto", "stage": 0, "until": None, "goal": 100, "goalSet": False, "limit": "advise", "hook": False})
+
+    def test_hook_flag_from_script_or_snapshot(self):
+        base = {"mode": "auto", "stage": 0, "until": None, "goal": 100, "goalSet": False, "limit": "advise"}
+        for path in (os.path.join(self.tmp, "saver.py"), sv.SAVER_VIEW):
+            with open(path, "w", encoding="utf-8"):
+                pass
+            sv._saver_sw_cache["at"] = 0.0
+            self.assertEqual(sv._saver_switch(), dict(base, hook=True), path)   # every other field as before
+            os.remove(path)
+        sv._saver_sw_cache["at"] = 0.0
+        self.assertIs(sv._saver_switch()["hook"], False)
 
     def test_roundtrip_on_and_goal(self):
         out = sv.saver_set({"mode": "on", "stage": 2, "goal": 70})
         self.assertEqual(out["switch"],
-                         {"mode": "on", "stage": 2, "until": None, "goal": 70, "goalSet": True, "limit": "advise"})
+                         {"mode": "on", "stage": 2, "until": None, "goal": 70, "goalSet": True, "limit": "advise", "hook": False})
         self.assertEqual(out["saver"]["why"], "manual")
         self.assertEqual(out["saver"]["cap"], 1)
 
     def test_roundtrip_pace_and_goal_off(self):
         out = sv.saver_set({"mode": "pace", "until": "7:30", "goal": "off"})
         self.assertEqual(out["switch"],
-                         {"mode": "pace", "stage": 0, "until": "7:30", "goal": None, "goalSet": True, "limit": "advise"})
+                         {"mode": "pace", "stage": 0, "until": "7:30", "goal": None, "goalSet": True, "limit": "advise", "hook": False})
 
     def test_garbage_files_fall_back(self):
         with open(self.force, "w", encoding="utf-8") as f:

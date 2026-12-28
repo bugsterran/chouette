@@ -18,11 +18,11 @@ Chouette는 AI 코딩 세션이 한 일을 확인하는 로컬 뷰어입니다. 
 
 ## 데모로 둘러보기
 
-데모는 합성 데이터만 쓰고, 내 컴퓨터의 데이터는 읽지 않습니다.
+데모는 합성 데이터만 쓰고, 내 컴퓨터의 데이터는 읽지 않습니다. 18799 포트에서 돌고 Ctrl-C로 끕니다. Windows에서는 `python3` 대신 `py`를 씁니다.
 
 ```sh
 git clone https://github.com/bugsterran/chouette.git ~/chouette && cd ~/chouette
-python3 -m chouette start --demo --open      # 18799 포트, Ctrl-C로 끕니다. Windows: py -m chouette
+python3 -m chouette start --demo --open
 ```
 
 ## 대시보드
@@ -83,14 +83,16 @@ IDE 안에서 에이전트 한두 개만 쓰거나, Claude Code만 쓰면서 기
 
 ```sh
 git clone https://github.com/bugsterran/chouette.git ~/chouette && cd ~/chouette
-python3 -m chouette start --open             # http://127.0.0.1:8799. Windows: chouette.cmd start --open
+python3 -m chouette start --open
 ```
 
-클론 없이 [pipx](https://pipx.pypa.io)나 [uv](https://docs.astral.sh/uv/)로 설치해도 됩니다. 클론이 있어야 되는 기능이 몇 가지 있는데, 목록은 시작하기 문서에 있습니다.
+화면 주소는 http://127.0.0.1:8799 입니다. Windows에서는 둘째 줄을 `chouette.cmd start --open`으로 바꿉니다.
+
+클론 없이 [pipx](https://pipx.pypa.io)로 설치해도 됩니다([uv](https://docs.astral.sh/uv/)라면 첫 줄은 `uv tool install git+https://github.com/bugsterran/chouette`). 클론이 있어야 되는 기능이 몇 가지 있는데, 목록은 시작하기 문서에 있습니다. 다른 명령으로 `chouette status`, `doctor`, `stop`이 있습니다.
 
 ```sh
-pipx install git+https://github.com/bugsterran/chouette    # 또는: uv tool install git+https://github.com/bugsterran/chouette
-chouette start --open                                      # 그 밖에: status · doctor · stop
+pipx install git+https://github.com/bugsterran/chouette
+chouette start --open
 ```
 
 Claude Code와 연결하려면 Claude Code 안에서 플러그인을 설치하고, Claude Code를 한 번 다시 시작하세요.
@@ -129,6 +131,7 @@ Chouette는 세션을 시작하거나 멈추거나 세션에 입력하지 않습
 | `chouette_file_peers(path)` | 최근 30분 안에 이 파일을 고친 다른 세션과 커밋하지 않은 수정이 있는지 |
 | `chouette_peers()` | 같은 저장소의 살아 있는 세션·서브에이전트와 상태, 컨텍스트 % |
 | `chouette_attention()` | 사용자를 기다리는 세션 |
+| `chouette_todo` | 한 줄짜리 할 일을 Chouette 데이터 폴더에 적습니다. 쓰기를 하는 유일한 도구입니다 |
 
 에이전트는 시키지 않으면 잘 부르지 않으니 `AGENTS.md`나 `CLAUDE.md`에 한 줄 적어 두세요. 서버 자체는 Claude 토큰을 쓰지 않고, MCP 호출 한 번이 호출한 세션의 컨텍스트에 몇 줄을 더합니다.
 

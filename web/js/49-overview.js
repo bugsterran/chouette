@@ -289,6 +289,7 @@ function ovSessHtml(live, loaded){
   const er = ovEndRows(live), endTop = er.top, more = er.more;
   const body = !loaded && !live.length ? '<div class=ove>' + esc(T('Loading…')) + '</div>'
     : !live.length && !endTop.length ? '<div class=ove>' + esc(T('No live sessions')) + '</div>'
+      + (SESS.length ? '' : '<div class=hidnote>' + esc(T('Next: start an AI coding-agent session — it shows up here within seconds.')) + '</div>')   // no session at all = likely a first run
     : (live.length ? '' : '<div class=ove>' + esc(T('No live sessions')) + '</div>')
       + '<div class=ovsl>' + live.map(ovSessCard).join('') + endTop.map(ovSessCard).join('') + '</div>'
       + (more > 0 ? '<div class=ove>' + esc(TV({msg: '+{n} more', vars: {n: more}})) + '</div>' : '');

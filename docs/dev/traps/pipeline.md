@@ -523,7 +523,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠`chouette redcheck` is dispatched before the `--help` check, or its own flags would print the launcher usage.
 
 ## Red check `rc` false pass on an always-failing gate (`scripts/pl_eval.py` `_red_gate` · `pipeline._red_counts`)
-- Cause: `rc` judged only the broken clone, so a gate that always fails (wrong command, broken test, missing pytest) recorded «pass», and the «Gate red-checked» step counted any record (skip/fail too).
+- Cause: `rc` judged only the broken clone, so a gate that always fails (wrong command, broken test, missing pytest) recorded «pass», and the «Red-check the gate» step counted any record (skip/fail too).
 - Fix: every rc-judged mode (`rc`, `fast`, `full`) runs the gate on the clean clone first; rc ≠ 0 there = skip «gate fails on a clean clone». Row `red` counts only verdict «pass».
 - ⚠Never judge a red check from the broken run alone — `tests/test_pl_eval_rc_clean_first.py`.
 

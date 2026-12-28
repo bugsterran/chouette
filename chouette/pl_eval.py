@@ -271,7 +271,7 @@ def gate_key(gate):
 
 def red_key(repo_key, gate):
     # ⚠Per repo: the same gate text (`npm test`) in another repo proves nothing here; keyed by gate alone, one repo's
-    # pass showed «Gate red-checked» on a repo whose gate fails on a clean clone, and the next run overwrote the other's.
+    # pass showed «Red-check the gate» as done on a repo whose gate fails on a clean clone, and the next run overwrote the other's.
     return "%s:%s" % (repo_key, gate_key(gate))
 
 

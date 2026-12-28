@@ -35,11 +35,13 @@ code and no subprocess call in `accounts.py`. The launcher runs only `python3` a
 
 ## How to audit
 
-```
+Without `--yes`, `orbit shell uninstall` is a dry run: it only shows what would be removed.
+
+```sh
 cat ~/.claude-accounts
 sed -n '/# >>> folder-accounts >>>/,/# <<< folder-accounts <<</p' ~/.zshrc
 orbit list
-orbit shell uninstall            # dry run: shows what would be removed
+orbit shell uninstall
 diff ~/.local/share/folder-accounts/accounts.py <plugin>/scripts/accounts.py
 ```
 

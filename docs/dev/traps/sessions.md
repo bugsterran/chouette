@@ -611,6 +611,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Known limit: pytest and `npm test` both store the step name `test`, so a pass of one clears a red of the other. The row holds no runner name.
 - Tests: `tests/test_sess_verdict.py`, `tests/test_sess_verdict_span.py` (`test_change_after_the_pass`).
 
+## «Awaiting approval» hook warning: cut text, wrong command, slow to clear (`sessions_health.perm_hook_check` · `25` `#hlb`)
+- Cause: one 640px line cut the command, the command lacked `--write` (it only prints), and a fixed setting was re-read only every `PERM_HOOK_CHECK_S`.
+- ⇒ The strip wraps, scrolls past 94px, and its text can be selected. A `settings.json` mtime change runs the check at once; the 300 s pass stays for managed settings, which live in other files.
+- ⚠The check runs inside the `/api/state` build and a full pass re-reads the managed files (★12-28: median 0.28 ms, 2 accounts). Between passes: `stat` only; do not just lower the constant.
+- ⇒ The command carries `CLAUDE_CONFIG_DIR=<the account's folder>` (words on Windows, with `py`), for the primary account too: the terminal's variable may differ from the viewer's. Only a single default account gets the short form. ⚠For the default `~/.claude` the variable is unset, not set to it (`_hook_missing`).
+- ⚠A click with text selected must not dismiss, and the whole strip must be selectable: a click on a `user-select:none` part keeps the selection, so the strip could never be dismissed. Tests `tests/test_perm_hook_check.py`, `tests/test_health_banner_js.py` `StripClick`.
+
 ## Windows: verdict line went vague after a glob write or a Git Bash `/tmp` write (`write_shell._folder` · `harness_evidence._group`)
 - Cause: `_folder` cut only at `/`, so a `\` path gave "" = any repo; `/tmp/x` becomes `\tmp\x`, which the temp pattern did not match, so it read as a removed worktree.
 - ⇒ `_folder` cuts at `/` or `os.sep`; `_group` compares with `/` (same line in `hooks/evf_store.py`).

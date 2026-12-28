@@ -5,6 +5,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Overview: with no live session, the page says what to do next.
+- Pipelines: the "Get started" steps are worded as things to do, such as "Connect Claude Code".
+- Settings: "Saver mode" is shown only when a saver hook is installed. The hook does not come with Chouette, so on other machines the setting had no effect.
+
+### Fixed
+
+- Getting started: uninstalling after `setup-claude --write` now starts with removing the hooks. Deleting the clone first left hooks without their script, and Claude Code then blocked every prompt. It also covers more than one account folder.
+- Getting started: added how to upgrade under a running viewer, use a custom `MAILBOX_DIR` with Claude Code, install pipx with Homebrew, uninstall a pipx or uv install, and start the macOS service again after stopping it.
+- Docs: the install commands can be pasted into a macOS terminal as they are. The notes after `#` were passed to the command as arguments there.
+- The warning about a missing "Awaiting approval" hook gives a command that fixes it, also for a second account and for pipx and uv installs. The text is no longer cut off, can be selected and copied, and goes away soon after the settings file changes.
+- `setup-claude --write` no longer registers a second MCP server when the plugin is installed.
+- Starting the viewer or the demo on a port in use prints how to pick another one instead of a Python traceback.
+- `chouette doctor` reports a viewer that belongs to another data folder instead of "OK".
+- `chouette start` recognises a viewer that runs as a login service as its own. It used to say the port was taken by another Chouette.
+- `start --install-service` starts an installed but stopped macOS service again, and says so when the service is already running.
+- Harness: a pipx or uv install no longer shows a self-check command that needs a clone.
+- Settings › Features no longer lists needed items that are not in the list.
+
 ## [0.30.0] - 2026-12-28
 
 **Highlights**

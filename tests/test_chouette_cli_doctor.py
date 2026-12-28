@@ -30,7 +30,7 @@ class Doctor(unittest.TestCase):
         shutil.rmtree(self.home, ignore_errors=True)
 
     def run_doctor(self, tools=("git", "claude"), code=200, plugin=False, win=False, env=None, lang=EN, py3=None,
-                   argv0="/repo/chouette_cli.py"):
+                   argv0="/repo/chouette_cli.py", ours=True):
         def which(n):
             if n == "python3":
                 return py3
@@ -39,6 +39,7 @@ class Doctor(unittest.TestCase):
         with mock.patch.object(cli, "claude_home", lambda: self.home), \
                 mock.patch.object(cli, "_which", which), \
                 mock.patch.object(cli, "answering", lambda p: code), \
+                mock.patch.object(cli, "is_ours", lambda p: ours), \
                 mock.patch.object(cli, "plugin_installed", lambda h: plugin), \
                 mock.patch.object(cli, "configured_port", lambda: 8799), \
                 mock.patch.object(cli, "setup_python", lambda: PY), \
@@ -114,6 +115,15 @@ class Doctor(unittest.TestCase):
     def test_foreign_server_fails_busy_passes(self):
         self.assertTrue(self.run_doctor(plugin=True, code=404)[1][4].startswith("FAIL"))
         self.assertTrue(self.run_doctor(plugin=True, code=cli.BUSY)[1][4].startswith("OK"))
+
+    def test_other_data_dir_viewer_fails(self):
+        rc, lines = self.run_doctor(plugin=True, ours=False)
+        self.assertEqual(rc, 1)
+        self.assertTrue(lines[4].startswith("FAIL"), lines[4])
+        self.assertIn("another Chouette (different data dir)", lines[4])
+        self.assertIn("start --port N", lines[4])
+        self.assertTrue(self.run_doctor(plugin=True, ours=False, code=cli.BUSY)[1][4].startswith("OK"))
+        self.assertIn("no answer", self.run_doctor(plugin=True, ours=False, code=0)[1][4])
 
     def test_windows_lines_only_on_windows(self):
         rc, lines = self.run_doctor(plugin=True, win=True, env={"CHOUETTE_PYTHON": self.pyexe},

@@ -17,22 +17,42 @@
 
 ## 1. 코드 받기
 
-```sh
-git clone https://github.com/bugsterran/chouette.git ~/chouette      # 폴더는 어디든 된다
-```
-
-클론 없이 `chouette` 명령만 설치해도 된다(표준 라이브러리만 쓰고 의존성은 없다):
+폴더는 어디든 된다. 이 문서에서는 `~/chouette` 를 쓴다.
 
 ```sh
-pipx install git+https://github.com/bugsterran/chouette    # 또는: uv tool install git+https://github.com/bugsterran/chouette
-chouette start --demo --open                               # 아래의 `python3 -m chouette` 대신 `chouette`
-chouette status
-chouette doctor
+git clone https://github.com/bugsterran/chouette.git ~/chouette
 ```
 
-pipx 가 없으면 `py -m pip install --user pipx`, `py -m pipx ensurepath` 를 실행하고 터미널을 다시 연다(macOS/Linux 는 `python3 -m pip …`).
+클론 없이 `chouette` 명령만 설치해도 된다(표준 라이브러리만 쓰고 의존성은 없다). pipx:
 
-업그레이드: `pipx upgrade chouette`(`uv tool upgrade chouette`). Windows 에서는 실행 중인 뷰어가 venv 의 `python.exe` 를 잡고 있어 실패하므로, 먼저 멈추고(`chouette stop`, 로그온 작업이면 `schtasks /End /TN Chouette`, 3장) 업그레이드한 뒤 다시 띄운다. 이 방식으로는 로그인 시 자동 실행
+```sh
+pipx install git+https://github.com/bugsterran/chouette
+```
+
+uv:
+
+```sh
+uv tool install git+https://github.com/bugsterran/chouette
+```
+
+그다음부터는 이 문서의 `python3 -m chouette` 를 `chouette` 로 바꿔 쓴다. `chouette start --demo --open` 은 데모를 띄우고,
+`chouette status` 와 `chouette doctor` 는 설치를 점검한다.
+
+pipx 가 없으면 macOS 는 `brew install pipx`, Debian/Ubuntu 는 `sudo apt install pipx` 로 설치한 뒤 `pipx ensurepath` 를 실행하고 터미널을 다시 연다.
+Windows 는 `py -m pip install --user pipx`, `py -m pipx ensurepath` 를 실행하고 터미널을 다시 연다.
+
+업그레이드할 때는 뷰어를 멈추고, 올린 뒤, 다시 띄운다. 켜 둔 뷰어는 계속 옛 버전을 보여 준다. Windows 에서는 켜진 뷰어가
+venv 의 `python.exe` 를 잡고 있어 업그레이드도 실패한다. uv 로 설치했으면 가운데 줄은 `uv tool upgrade chouette` 다.
+
+```sh
+chouette stop
+pipx upgrade chouette
+chouette start
+```
+
+클론이면 `git pull` 한 뒤 뷰어를 재시작한다(2장, 서비스로 띄웠으면 3장).
+
+pipx/uv 로 설치하면 로그인 시 자동 실행
 (`start --install-service`, 3장 — 설치 경로가 다시 설치할 때마다 바뀐다)과 `scripts/` 도구를 쓸 수 없다.
 Claude Code 는 GitHub 플러그인으로 연결한다(5장).
 `chouette redcheck` 는 설치본에서도 된다. 시드와 점수(`scripts/pl_eval.py`)는 여전히 클론이 있어야 한다.
@@ -54,15 +74,21 @@ PowerShell 에서 변수는 `$env:CHOUETTE_PYTHON` 으로 본다(`echo %CHOUETTE
 
 ```sh
 cd ~/chouette
-python3 -m chouette start --demo --open      # 합성 데이터, :18799, 실제 데이터는 안 읽는다. Ctrl-C 로 끈다
-python3 -m chouette start --open             # 내 세션, :8799. --port N 으로 옮긴다(저장됨)
-python3 -m chouette status
-python3 -m chouette stop
+python3 -m chouette start --open
 ```
 
+내 세션이 :8799 에 뜬다. 같은 폴더에서 쓰는 다른 명령:
+
+| 명령 | 하는 일 |
+|---|---|
+| `python3 -m chouette start --demo --open` | 합성 데이터를 :18799 에 띄운다. 실제 데이터는 안 읽는다. Ctrl-C 로 끈다 |
+| `python3 -m chouette start --port N` | 뷰어를 N 포트로 옮긴다(저장됨) |
+| `python3 -m chouette status` | 뷰어가 떠 있는지 보여 준다 |
+| `python3 -m chouette stop` | 멈춘다 |
+
 처음 `start` 하면 `config.local.json` 을 만든다(있으면 덮어쓰지 않는다). `self.ids` 기본값 `<user>-chouette` 는
-그대로 써도 된다. 세션은 몇 초 안에 나타난다. 이 기기에서 Claude Code 를 한 번도 안 돌렸다면 경고 없이
-빈 화면이 나온다. 런처 없이 띄우려면 `/usr/bin/python3 chat_server.py [--no-open] [--port N]`.
+그대로 써도 된다. 세션은 몇 초 안에 나타난다. 이 기기에서 Claude Code 를 한 번도 안 돌렸다면
+빈 화면이 나오고 상태 표시줄에 «Claude Code 로그인 정보를 찾지 못했습니다» 가 뜬다. PATH 에 `claude` 가 없으면 경고 줄도 뜬다. 런처 없이 띄우려면 `/usr/bin/python3 chat_server.py [--no-open] [--port N]`.
 두 번째 클론이나 다른 데이터 폴더는 `--port N` 으로 다른 포트를 써야 한다. 8799 에서는 `start` 가 «다른 Chouette(다른 데이터 폴더)» 라며 멈춘다.
 `stop --port N` 은 이 데이터 폴더에서 띄운 것만 멈춘다. `--demo` 나 다른 데이터 폴더의 뷰어는 띄운 터미널에서 Ctrl-C 로, 또는 그 데이터 폴더에서 `stop` 한다.
 
@@ -78,19 +104,22 @@ Windows 실제 PC 에서 뷰어·경로·플러그인 훅과 MCP·세션 목록�
 
 ## 3. 계속 띄워 두기
 
+서비스는 로그인할 때 뜨고, 죽으면 다시 뜬다. 첫 줄은 직접 띄워 둔 뷰어를 멈춘다.
+
 ```sh
-python3 -m chouette stop                         # 그냥 start 로 띄운 게 있으면
-python3 -m chouette start --install-service      # 로그인할 때 뜨고, 죽으면 다시 뜬다
+python3 -m chouette stop
+python3 -m chouette start --install-service
 ```
 
 macOS 는 `~/Library/LaunchAgents/io.chouette.viewer.plist` 를 쓴다. 서비스는 `chouette stop` 으로 꺼지지 않으니
 launchctl 을 쓴다.
 
-```sh
-launchctl kickstart -k gui/$(id -u)/io.chouette.viewer     # 재시작
-launchctl bootout gui/$(id -u)/io.chouette.viewer          # 멈춤
-rm ~/Library/LaunchAgents/io.chouette.viewer.plist         # 제거. 안 지우면 stop/status 가 서비스가 있다고 본다
-```
+| 할 일 | 명령 |
+|---|---|
+| 재시작 | `launchctl kickstart -k gui/$(id -u)/io.chouette.viewer` |
+| 멈춤 | `launchctl bootout gui/$(id -u)/io.chouette.viewer` |
+| 멈춘 뒤 다시 띄우기 | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist` |
+| 제거. 멈춘 뒤에 한다(안 지우면 stop/status 가 서비스가 있다고 본다) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 
 Windows 는 `schtasks /Create /SC ONLOGON` 으로 로그온 작업 `Chouette` 를 만들고 한 번 실행한다(실제 PC 에서는 아직 확인 못 함).
 로그인할 때 뜨지만 죽으면 다시 뜨지 않는다. 만들 때 관리자 권한이 필요할 수 있다. `Access is denied` 가 나오면
@@ -147,8 +176,9 @@ setx CHOUETTE_PYTHON py
 ```sh
 claude plugin marketplace update chouette
 claude plugin update chouette@chouette
-claude plugin list          # Claude Code 재시작 뒤. Version 이 새 버전이어야 한다
 ```
+
+Claude Code 를 재시작하고 `claude plugin list` 를 실행한다. Version 이 새 버전이어야 한다.
 
 Claude Code 는 플러그인 버전별로 사본을 캐시하므로 `plugin/.claude-plugin/plugin.json` 의 `version` 이 바뀌어야
 업데이트가 들어온다. Version 이 그대로면 클론에서 `git status` 를 본다. 커밋 안 한 로컬 수정이 있으면 `git pull` 이
@@ -164,20 +194,25 @@ python3 -m chouette setup-claude --write
 
 실행할 `claude mcp add` 명령과 `settings.json`(`$CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 diff 를 보여 주고
 `Apply? [y/N]` 을 묻는다. 승인하면 파일을 `settings.json.bak-YYYYMMDD-HHMMSS` 로 백업하고 훅을 합친 뒤 MCP 를 등록한다.
-다시 실행해도 같은 항목을 두 번 넣지 않는다. 플러그인이 설치돼 있으면 훅은 넣지 않는다(두 번 실행된다).
+다시 실행해도 같은 항목을 두 번 넣지 않는다. 플러그인이 설치돼 있으면 아무것도 쓰지 않는다(훅과 MCP 서버가 플러그인에 이미 있다).
 `--yes` 는 질문을 건너뛴다(스크립트용). 터미널이 아니고 `--yes` 도 없으면 아무것도 쓰지 않는다.
 
 손으로 하려면 이 클론의 경로와 Python 으로 만든 줄을 출력한다(아무것도 쓰지 않는다).
 
 ```sh
-python3 -m chouette setup-claude [--mailbox-mcp DIR]
+python3 -m chouette setup-claude
 ```
+
+`--mailbox-mcp DIR` 를 붙이면 `mailbox` 줄(6장)까지 채워 준다.
 
 `claude mcp add` 줄을 실행하고 훅 JSON 을 `~/.claude/settings.json` 에 합친다. macOS 에서 MCP 줄은
 `claude mcp add --scope user chouette -- /usr/bin/python3 ~/chouette/mcp/chouette_mcp.py` 꼴이다. Windows 에서는
 `setup-claude` 가 출력한 경로를 쓴다. 훅 JSON 에는 플러그인과 같은 훅 12개가 들어 있다.
 
 어느 쪽도 `mailbox` MCP 서버는 등록하지 않는다(6장).
+
+**`MAILBOX_DIR` 를 바꿔 쓴다면** Claude Code 에도 뷰어와 같은 값을 준다. `~/.claude/settings.json` 의 `env` 블록에 넣으면 된다.
+안 주면 훅과 MCP 서버가 `~/.mailbox-mcp` 와 8799 포트를 쓴다.
 
 에이전트는 시키지 않으면 도구를 잘 부르지 않는다. `AGENTS.md` 나 `CLAUDE.md` 에 넣는다.
 
@@ -218,8 +253,41 @@ claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run 
 
 ## 제거
 
-1. `python3 -m chouette stop`. 서비스는 3장, 플러그인은 5장대로 지운다.
-2. 클론 폴더를 지운다. 데이터까지 지우려면 `~/.mailbox-mcp` 도 지운다.
+순서를 지킨다. 연결부터 끊고, 코드는 그다음에 지운다.
+
+1. Claude Code 연결을 끊는다.
+   - 플러그인: `claude plugin uninstall chouette@chouette` 다음 `claude plugin marketplace remove chouette`.
+   - 수동 설정(5장): `~/.claude/settings.json` 에서 명령이 클론(또는 pipx/uv 설치 폴더)을 가리키는 훅을 모두 지우고
+     `claude mcp remove chouette -s user` 를 실행한다.
+     ⚠ 스크립트가 없어진 훅은 종료 코드 2 로 끝나고, 그러면 Claude Code 가 모든 프롬프트를 막는다.
+   - `~/.claude/settings.json` 의 `env` 블록에서 `MAILBOX_DIR`(5장)와 Chouette 용으로 넣은 4장의 텔레메트리 줄을 지운다.
+     다른 수집기로 보내는 텔레메트리 줄이면 그대로 둔다.
+   - 계정이 여러 개면 설정해 둔 계정 폴더(`CLAUDE_CONFIG_DIR`)마다 위 과정을 되풀이한다. 그 폴더의 `settings.json` 을
+     고치고, `claude` 명령 앞에 폴더를 붙인다. `~/.claude-work` 라면
+     (앞의 두 줄은 플러그인, 마지막 줄은 수동 설정):
+
+     ```sh
+     CLAUDE_CONFIG_DIR=~/.claude-work claude plugin uninstall chouette@chouette
+     CLAUDE_CONFIG_DIR=~/.claude-work claude plugin marketplace remove chouette
+     CLAUDE_CONFIG_DIR=~/.claude-work claude mcp remove chouette -s user
+     ```
+
+     PowerShell 에서는 `$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-work"` 를 먼저 실행하고 명령은 그대로 쓴다.
+   - Claude Code 를 다시 시작한다. 그래야 열려 있던 세션에서도 훅이 빠진다.
+2. «연결» 로 다른 CLI 에 넣은 것을 지운다([파일 목록](HOOKS.ko.md#자동-연결)). Cursor·Codex·Gemini 훅 파일과 pi 의
+   `~/.pi/agent/mcp.json` 에서는 Chouette 항목만 지우고, `~/.copilot/hooks/chouette.json` 과
+   `~/.pi/agent/extensions/chouette.ts` 는 파일째 지운다.
+3. 뷰어를 멈춘다.
+   - 클론: `cd ~/chouette; python3 -m chouette stop`
+   - pipx/uv: `chouette stop`
+   - macOS 서비스: `launchctl bootout gui/$(id -u)/io.chouette.viewer` 다음
+     `rm ~/Library/LaunchAgents/io.chouette.viewer.plist`
+   - Windows 로그온 작업: `schtasks /End /TN Chouette` 다음 `schtasks /Delete /TN Chouette /F`
+4. 코드를 지운다.
+   - 클론: 폴더를 지운다(이 문서에서는 `~/chouette`).
+   - pipx: `pipx uninstall chouette`
+   - uv: `uv tool uninstall chouette`
+5. 데이터까지 지우려면 `~/.mailbox-mcp`(또는 `MAILBOX_DIR` 로 정한 폴더)도 지운다.
 
 ## 이상할 때
 
@@ -229,7 +297,8 @@ claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run 
 | 화면이 안 뜬다 | `python3 -m chouette status` 로 보고 띄운다(서비스면 `launchctl kickstart -k ...`, Windows 는 `schtasks /Run /TN Chouette`) |
 | 코드를 고쳤는데 안 바뀐다 | 화면은 시작할 때 만들어진다. 뷰어를 재시작한다. |
 | 세션이 하나도 안 보인다 | `~/.claude/projects/` 에 최근 `.jsonl` 파일이 있는지 본다. `CLAUDE_CONFIG_DIR` 을 쓰면 뷰어에도 같은 변수를 준다(launchd: `EnvironmentVariables`) |
-| MCP 도구가 "not reachable" | 뷰어가 꺼졌거나 막 재시작했다. 다시 부른다. |
+| 클론을 옮기거나 지운 뒤 프롬프트가 모두 막힌다 | `settings.json` 에 옛 폴더를 가리키는 훅이 남아 있다. 그 훅을 지우고 `claude mcp remove chouette -s user` 를 실행한 뒤 새 폴더에서 다시 설정한다(5장). 계정이 여러 개면 계정 폴더마다 한다([제거](#제거) 1단계) |
+| MCP 도구가 "not reachable" | 뷰어가 꺼졌거나 막 재시작했다. 다시 부른다. `MAILBOX_DIR` 를 바꿔 쓰면 Claude Code 에도 같은 값을 준다(5장) |
 | MCP 도구가 없다 | `claude mcp add` 뒤에 시작한 세션에만 있다 |
 | `claude` 를 찾지 못한다(not recognized) | 터미널을 새로 연다. 열려 있던 터미널은 예전 PATH 를 쓴다 |
 | Windows: `plugin:chouette:chouette ... ✘ Failed to connect` | `setx CHOUETTE_PYTHON py` 뒤 PowerShell 과 Claude Code 를 다시 연다(5장) |

@@ -17,22 +17,42 @@ After installing any of these, open a new terminal: an open one keeps the old PA
 
 ## 1. Get the code
 
-```sh
-git clone https://github.com/bugsterran/chouette.git ~/chouette      # any folder works
-```
-
-Or, without a clone, install the `chouette` command (stdlib only, no dependencies):
+Any folder works; this guide uses `~/chouette`.
 
 ```sh
-pipx install git+https://github.com/bugsterran/chouette    # or: uv tool install git+https://github.com/bugsterran/chouette
-chouette start --demo --open                               # `chouette` replaces `python3 -m chouette` below
-chouette status
-chouette doctor
+git clone https://github.com/bugsterran/chouette.git ~/chouette
 ```
 
-No pipx yet: `py -m pip install --user pipx`, then `py -m pipx ensurepath` and reopen the terminal (`python3 -m pip …` on macOS/Linux).
+Or, without a clone, install the `chouette` command (stdlib only, no dependencies). With pipx:
 
-Upgrade: `pipx upgrade chouette` (`uv tool upgrade chouette`). On Windows a running viewer locks the venv's `python.exe`, so stop it first (`chouette stop`, or `schtasks /End /TN Chouette` if it runs as the logon task, §3), upgrade, then start it again. Not available this way: start at login
+```sh
+pipx install git+https://github.com/bugsterran/chouette
+```
+
+With uv:
+
+```sh
+uv tool install git+https://github.com/bugsterran/chouette
+```
+
+Then use `chouette` wherever this page says `python3 -m chouette`: `chouette start --demo --open` shows the demo, and
+`chouette status` and `chouette doctor` check the install.
+
+No pipx yet: macOS `brew install pipx`, Debian/Ubuntu `sudo apt install pipx`, then `pipx ensurepath` and reopen the terminal.
+Windows: `py -m pip install --user pipx`, then `py -m pipx ensurepath` and reopen the terminal.
+
+Upgrade: stop the viewer, upgrade, start it again. A running viewer keeps serving the old version, and on Windows it
+also locks the venv's `python.exe`, so the upgrade fails. With uv, the middle line is `uv tool upgrade chouette`.
+
+```sh
+chouette stop
+pipx upgrade chouette
+chouette start
+```
+
+In a clone, run `git pull`, then restart the viewer (§2, or §3 if it runs as a service).
+
+Not available with pipx/uv: start at login
 (`start --install-service`, §3 — the install path changes on every reinstall) and `scripts/` tools; connect Claude Code
 with the plugin from GitHub (§5).
 `chouette redcheck` works in installs; seeds and score (`scripts/pl_eval.py`) still need a clone.
@@ -54,15 +74,21 @@ the text as is). `setx` applies only to windows opened afterwards: close and reo
 
 ```sh
 cd ~/chouette
-python3 -m chouette start --demo --open      # synthetic data on :18799, nothing real read; Ctrl-C stops it
-python3 -m chouette start --open             # your own sessions on :8799; --port N moves it (saved)
-python3 -m chouette status
-python3 -m chouette stop
+python3 -m chouette start --open
 ```
 
+This shows your own sessions on :8799. Other commands, from the same folder:
+
+| Command | What it does |
+|---|---|
+| `python3 -m chouette start --demo --open` | Synthetic data on :18799, nothing real read; Ctrl-C stops it |
+| `python3 -m chouette start --port N` | Moves the viewer to port N (saved) |
+| `python3 -m chouette status` | Shows whether the viewer is running |
+| `python3 -m chouette stop` | Stops it |
+
 The first `start` writes `config.local.json` (never overwrites); its default `self.ids`, `<user>-chouette`,
-is fine. Sessions appear within a few seconds. If Claude Code has never run here, the page is empty with
-no warnings. Without the launcher: `/usr/bin/python3 chat_server.py [--no-open] [--port N]`.
+is fine. Sessions appear within a few seconds. If Claude Code has never run here, the page is empty, the status bar
+says «No Claude Code login found», and without `claude` on PATH a warning strip says so. Without the launcher: `/usr/bin/python3 chat_server.py [--no-open] [--port N]`.
 A second clone or data dir needs its own `--port N`; on 8799 `start` stops with "another Chouette (different data dir)".
 `stop --port N` stops only what this data dir started; a `--demo` or another data dir's viewer stops with Ctrl-C in its own terminal or `stop` from that data dir.
 
@@ -79,18 +105,21 @@ The shell scripts (`watch.sh`, `backup.sh`, `backup-data.sh`) need Git Bash or W
 
 ## 3. Keep it running
 
+The service starts at login and restarts if it dies. The first line stops a viewer you started by hand.
+
 ```sh
-python3 -m chouette stop                         # if a plain start is running
-python3 -m chouette start --install-service      # starts at login, restarts if it dies
+python3 -m chouette stop
+python3 -m chouette start --install-service
 ```
 
 macOS writes `~/Library/LaunchAgents/io.chouette.viewer.plist`. `chouette stop` leaves a service alone; use:
 
-```sh
-launchctl kickstart -k gui/$(id -u)/io.chouette.viewer     # restart
-launchctl bootout gui/$(id -u)/io.chouette.viewer          # stop
-rm ~/Library/LaunchAgents/io.chouette.viewer.plist         # uninstall; otherwise stop/status still see a service
-```
+| To | Run |
+|---|---|
+| Restart | `launchctl kickstart -k gui/$(id -u)/io.chouette.viewer` |
+| Stop | `launchctl bootout gui/$(id -u)/io.chouette.viewer` |
+| Start again after a stop | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist` |
+| Uninstall, after a stop (else stop/status still see a service) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 
 Windows (not yet checked on a real PC) creates the logon task `Chouette` with `schtasks /Create /SC ONLOGON` and runs it once.
 It starts at login but is not restarted if it dies. Creating it may need an Administrator prompt: if you
@@ -148,8 +177,9 @@ Update (local clone: after `git pull`):
 ```sh
 claude plugin marketplace update chouette
 claude plugin update chouette@chouette
-claude plugin list          # after restarting Claude Code: Version should be the new one
 ```
+
+Restart Claude Code, then run `claude plugin list`: Version should be the new one.
 
 Claude Code keeps a cached copy per plugin version, so an update only arrives when `version` in
 `plugin/.claude-plugin/plugin.json` changed. If Version stays the same, check `git status` in the clone: uncommitted
@@ -165,20 +195,25 @@ python3 -m chouette setup-claude --write
 
 It shows the `claude mcp add` command it will run and a diff of `settings.json` (in `$CLAUDE_CONFIG_DIR`, else
 `~/.claude`), asks `Apply? [y/N]`, then backs the file up to `settings.json.bak-YYYYMMDD-HHMMSS`, merges the hooks
-and registers the MCP server. Re-running adds nothing twice. With the plugin installed it adds no hooks (they would
-run twice). `--yes` skips the question for scripts; without a terminal and without `--yes` it writes nothing.
+and registers the MCP server. Re-running adds nothing twice. With the plugin installed it writes nothing (the plugin
+already has the hooks and the MCP server). `--yes` skips the question for scripts; without a terminal and without `--yes` it writes nothing.
 
 To do it by hand instead, print the lines with this clone's paths and Python (writes nothing):
 
 ```sh
-python3 -m chouette setup-claude [--mailbox-mcp DIR]
+python3 -m chouette setup-claude
 ```
+
+Add `--mailbox-mcp DIR` to fill in the `mailbox` line (§6).
 
 Run the `claude mcp add` line and merge the hooks JSON into `~/.claude/settings.json`. On macOS the MCP line
 looks like `claude mcp add --scope user chouette -- /usr/bin/python3 ~/chouette/mcp/chouette_mcp.py`; on Windows
 use the paths `setup-claude` prints. The hooks JSON holds the same twelve hooks as the plugin.
 
 Neither way registers the `mailbox` MCP server (§6).
+
+**Custom `MAILBOX_DIR`.** Claude Code must see the same variable as the viewer, for example in the `env` block of
+`~/.claude/settings.json`. Otherwise the hooks and the MCP server use `~/.mailbox-mcp` and port 8799.
 
 Agents rarely call the tools unprompted. Add to your `AGENTS.md` or `CLAUDE.md`:
 
@@ -222,8 +257,41 @@ Everyday use, with screenshots: [GUIDE.md](GUIDE.md).
 
 ## Uninstall
 
-1. `python3 -m chouette stop`; remove the service as in §3 and the plugin as in §5.
-2. Delete the clone and, if you want the data gone too, `~/.mailbox-mcp`.
+Keep this order: disconnect first, delete the code after that.
+
+1. Disconnect Claude Code.
+   - Plugin: `claude plugin uninstall chouette@chouette`, then `claude plugin marketplace remove chouette`.
+   - Manual setup (§5): remove from `~/.claude/settings.json` every hook whose command points into the clone (or the
+     pipx/uv install), then run `claude mcp remove chouette -s user`.
+     ⚠ A hook whose script is gone exits with code 2, and Claude Code then blocks every prompt.
+   - In the `env` block of `~/.claude/settings.json`, remove `MAILBOX_DIR` (§5) and the telemetry lines from §4 if you added them for
+     Chouette. Keep the telemetry lines if they send to another collector.
+   - Several accounts: repeat all of this for every account folder you set up (each `CLAUDE_CONFIG_DIR`). Edit that
+     folder's `settings.json` and put the folder in front of each `claude` command. For `~/.claude-work`
+     (first two lines: plugin; last line: manual setup):
+
+     ```sh
+     CLAUDE_CONFIG_DIR=~/.claude-work claude plugin uninstall chouette@chouette
+     CLAUDE_CONFIG_DIR=~/.claude-work claude plugin marketplace remove chouette
+     CLAUDE_CONFIG_DIR=~/.claude-work claude mcp remove chouette -s user
+     ```
+
+     In PowerShell, run `$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-work"` first, then the plain commands.
+   - Restart Claude Code, so open sessions drop the hooks too.
+2. Remove what «Connect» added to other CLIs ([files](HOOKS.md#automatic-connect)): the Chouette entries in the Cursor,
+   Codex and Gemini hook files and in pi's `~/.pi/agent/mcp.json`, and the files `~/.copilot/hooks/chouette.json` and
+   `~/.pi/agent/extensions/chouette.ts`.
+3. Stop the viewer.
+   - Clone: `cd ~/chouette; python3 -m chouette stop`
+   - pipx/uv: `chouette stop`
+   - macOS service: `launchctl bootout gui/$(id -u)/io.chouette.viewer`, then
+     `rm ~/Library/LaunchAgents/io.chouette.viewer.plist`
+   - Windows logon task: `schtasks /End /TN Chouette`, then `schtasks /Delete /TN Chouette /F`
+4. Remove the code.
+   - Clone: delete its folder (`~/chouette` in this guide).
+   - pipx: `pipx uninstall chouette`
+   - uv: `uv tool uninstall chouette`
+5. If you want the data gone too, delete `~/.mailbox-mcp` (or your `MAILBOX_DIR`).
 
 ## When something looks wrong
 
@@ -233,7 +301,8 @@ Everyday use, with screenshots: [GUIDE.md](GUIDE.md).
 | Page does not load | `python3 -m chouette status`, then start it (service: `launchctl kickstart -k ...`; Windows: `schtasks /Run /TN Chouette`) |
 | A code change does not show | The page is built at start. Restart the viewer. |
 | No sessions listed | Check that `~/.claude/projects/` has recent `.jsonl` files. With `CLAUDE_CONFIG_DIR` set, the viewer must see the same variable (launchd: `EnvironmentVariables`) |
-| MCP tools say "not reachable" | The viewer is down or just restarted. Call again. |
+| Every prompt is blocked after the clone was moved or deleted | `settings.json` still has hooks that point to the old folder. Remove them, run `claude mcp remove chouette -s user`, then set up again from the new folder (§5). With several accounts, do this in every account folder ([Uninstall](#uninstall), step 1) |
+| MCP tools say "not reachable" | The viewer is down or just restarted. Call again. With a custom `MAILBOX_DIR`, Claude Code must see the same variable (§5) |
 | MCP tools missing | Only sessions started after `claude mcp add` have them |
 | `claude` is not recognized | Open a new terminal; the open one has the old PATH |
 | Windows: `plugin:chouette:chouette ... ✘ Failed to connect` | `setx CHOUETTE_PYTHON py`, then reopen PowerShell and Claude Code (§5) |

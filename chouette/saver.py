@@ -80,7 +80,8 @@ def _saver_read(path):
 
 
 def _saver_switch():
-    """Raw switch files → `{mode, stage, until, goal, goalSet}` for the modal (TTL-cached like `_saver_force`).
+    """Raw switch files → `{mode, stage, until, goal, goalSet, limit, hook}` for the modal (TTL-cached like `_saver_force`).
+    `hook` False = no saver hook on this machine (Chouette does not ship one): the modal hides the pane.
     ⚠goal mirrors saver.py `goal_of`: no file = 100 (default), `{"goal":null}` = off (None)."""
     now = time.monotonic()
     c = _saver_sw_cache
@@ -106,7 +107,8 @@ def _saver_switch():
     la = (_saver_read(SAVER_LIMIT) or {}).get("action")
     v = {"mode": mode, "stage": stage if mode == "on" else 0,
          "until": f.get("until") if mode == "pace" else None, "goal": goal, "goalSet": gset,
-         "limit": la if la in SAVER_LIMITS else "advise"}
+         "limit": la if la in SAVER_LIMITS else "advise",
+         "hook": os.path.exists(os.path.join(_SAVER_HOOK_DIR, "saver.py")) or os.path.exists(SAVER_VIEW)}
     c["at"], c["v"] = now, v
     return v
 

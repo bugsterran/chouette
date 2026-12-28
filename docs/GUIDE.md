@@ -65,7 +65,7 @@ Three stacked parts: canvas | selected stage's result | «Running N» card.
 After the viewer was hidden or closed for 10 minutes or more, a «Since your last visit» strip appears under the head row when something changed: runs finished («finished» / «a stage failed»; the rest are unknown, e.g. stopped), commits made after a stage finished, sessions waiting on a person and sessions ended. Click a count to open its run, attention row or session (a list when there are several). «Dismiss» closes it until your next absence. A count with «+» may be missing older runs; «?» means the data did not arrive. The record stays in this browser.
 
 ### Get started
-- A four-step checklist sits at the top: «Claude Code connected», «Project added», «First pipeline», «Gate red-checked». «Hide» dismisses it.
+- A four-step checklist sits at the top: «Connect Claude Code», «Add a project», «Create a first pipeline», «Red-check the gate». «Hide» dismisses it.
 - «Start with recommended setup» writes three starter pipelines (quick-fix, change, review) to `.claude/pipelines/` after a diff preview and confirm. The gate is taken from the project's test command when one is found. Strict mode is an opt-in checkbox, off by default.
 - "Usual steps without a pipeline" appears when the selected project has five or more tasks in the last 30 days that ran outside a pipeline, and a test, build, lint run, live check, review or exploration came back in at least 40% of them. A task is work that ended in a commit. Named agents and skills that repeat are listed too. Only Claude Code sessions are counted, and only the kind of step, names and counts are shown, never a command. A repository without pipelines is in the project list when it has such steps.
   - If a pipeline here already has those steps, "Open" shows it. If the closest one has more than twice the stages you need, or none fits, you get a short draft.
@@ -355,7 +355,7 @@ Settings (gear), one tab per group. Screen values are stored on the viewer serve
 
 - «Display»: language, background tone (default «System»), text size, session list («Drawer» / «Pinned right»), token widgets (only with «Pinned right»), «Terminal integration» (Auto · iTerm2 · Terminal.app · Ghostty · Orca · Off), then «Start view», «Moon mark», «Tab order and visibility» (Timeline cannot be hidden), «Main account» and «Reset display settings».
 - «Alerts»: «Alert level», «Group repeats per session (30 min)», «Cards in the alerts list», «Notify when a session waits for me» (OS notification, off by default).
-- «Saver mode» (same file as `/saver`, every session): «Mode», «Target burn», «At the target limit» («Notify only» · «Warn, then allow» · «Block»), «What each level does».
+- «Saver mode» (shown only when a saver hook is installed; same file as `/saver`, every session): «Mode», «Target burn», «At the target limit» («Notify only» · «Warn, then allow» · «Block»), «What each level does».
 - «Timeline»: replay speed, refresh, range, «Changes baseline», task description on subagent rows.
 - «Features»: the feature on/off switches and «Mailbox watch» (new-session notice and per-project exceptions).
 - «Preferences»: server values («My name», «Default room», «Advanced»: saver hook folder, «Port»), «Auto-compact» and «Compact threshold (tokens)».
@@ -364,7 +364,7 @@ Settings (gear), one tab per group. Screen values are stored on the viewer serve
 
 ⚠ «Auto-compact» and «Compact threshold» are written to each account's Claude Code `settings.json` (preview + backup) and apply to new sessions. «Features» changes apply on «Save», no restart.
 
-Keys: [README «Customising»](../README.md#customising), [CONFIG.md](CONFIG.md).
+Every key: [CONFIG.md](CONFIG.md#keys-configlocaljson).
 
 ## When something looks wrong
 

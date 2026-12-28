@@ -312,6 +312,7 @@ class TestDown(unittest.TestCase):
         t = text()
         self.assertIn("not reachable", t)
         self.assertIn("python3 -m chouette start", t)
+        self.assertIn("Start it: `chouette start`", t)      # the pipx/uv form
         self.assertIn("/io.chouette.viewer", t)
         m._plist_path = lambda label: _P + ".missing"
         self.assertNotIn("launchctl", text())

@@ -4,7 +4,7 @@
 
 슈에뜨는 개인 도구이고, 있는 그대로 공유한다. 지원·로드맵 약속은 없다. 방향은 작성자가 정한다.
 
-대부분은 코드 없이 설정 › «내 방식» 과 `config.local.json` 으로 된다 — [바꾸는 법](README.ko.md#설정-바꾸기) · [docs/CONFIG.ko.md](docs/CONFIG.ko.md).
+대부분은 코드 없이 설정 › «환경설정» 과 `config.local.json` 으로 된다 — [README](README.ko.md#문서) · [docs/CONFIG.ko.md](docs/CONFIG.ko.md).
 
 ## 받는 것
 
@@ -39,11 +39,11 @@
 
 ## 포크에서 게이트 돌리기
 
-```sh
-bash scripts/check.sh --fast   # py_compile(/usr/bin/python3, 3.9) + node --check + 유출 검사
-bash scripts/check.sh --full   # 단위 테스트와 화면 검사까지
-bash tests/run.sh              # 단위 테스트만
-```
+| 명령 | 하는 일 |
+|---|---|
+| `bash scripts/check.sh --fast` | `py_compile`(`/usr/bin/python3`, 3.9), `node --check`, 유출 검사 |
+| `bash scripts/check.sh --full` | 단위 테스트와 화면 검사까지 |
+| `bash tests/run.sh` | 단위 테스트만 |
 
 - ⚠`/usr/bin/python3`(3.9)을 쓴다 — launchd 가 이것으로 뷰어를 돌린다. 새 Python 으로 통과시키면 3.9 에 없는 문법이 새어 들어간다. 테스트는 라이브 파일·시계·네트워크를 쓰지 않는다.
 - Linux 는 보통 `/usr/bin/python3` 가 있다. 다른 Python 은 `PYTHON=<python> bash tests/run.sh` 로 고른다.

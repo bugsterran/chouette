@@ -114,7 +114,7 @@ class FeaturePaneJs(unittest.TestCase):
 
     def test_save_above_rows(self):
         stub = ("let MPSRV = {features: [{id: 'hist', set: true, on: true}, {id: 'retro', set: true, on: true}]}, MPF_PEND = null, MPF_NOTE = null;\n"
-                "const MPF_CORE = {}, T = s => s, esc = s => String(s);\n"
+                "const T = s => s, esc = s => String(s);\n"
                 "const cfgSet = (n, h, c) => '<div class=row data-n=\"' + n + '\">' + c + '</div>';\n"
                 "const cfgOpt = (k, v, l) => '<button data-k=' + k + ' data-v=' + v + '>' + l + '</button>';\n")
         js = ("const R = {}; R.none = mpfPane(); mpfAct('retro:0'); R.pend = mpfPane();"
@@ -130,10 +130,23 @@ class FeaturePaneJs(unittest.TestCase):
         self.assertTrue(0 <= R["pend"].find("data-v=undo") < row)
         self.assertTrue(0 <= R["note"].find("boom") < R["note"].find("class=row"))
 
+    def test_needed_lists_only_deps_with_a_row(self):
+        stub = ("let MPSRV = {features: [{id: 'pipeline', set: true}, {id: 'harness', set: true, deps: ['pipeline', 'hist']},"
+                " {id: 'retro', set: true, deps: ['hist', 'failures']}]}, MPF_PEND = null, MPF_NOTE = null;\n"
+                "const T = s => s, esc = s => String(s), cfgOpt = () => '';\n"
+                "const cfgSet = (n, h, c) => { HINT[n] = h; return ''; }, HINT = {};\n")
+        js = "mpfPane(); const a = Object.assign({}, HINT); mpfAct('pipeline:0'); mpfPane(); process.stdout.write(JSON.stringify([a, HINT]));"
+        src = stub + "\n".join(js_fn(f) for f in ("mpfRows", "mpfWant", "mpfEff", "mpfShown", "mpfPane", "mpfAct")) + "\n" + js
+        r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        on, off = json.loads(r.stdout)
+        self.assertEqual(on, {"pipeline": "", "harness": "Needed: pipeline", "retro": ""})   # core deps have no toggle to turn on
+        self.assertEqual(off, {"pipeline": "", "harness": "Turn on first: pipeline", "retro": ""})
+
     def test_blocked_row_counts_as_off(self):
         stub = ("let MPSRV = {features: [{id: 'pipeline', set: true, on: true}, {id: 'harness', set: false, on: false, deps: ['pipeline']}]},"
                 " MPF_PEND = null, MPF_NOTE = null, SENT = null;\n"
-                "const MPF_CORE = {}, T = s => s, esc = s => String(s), paintCfg = () => {};\n"
+                "const T = s => s, esc = s => String(s), paintCfg = () => {};\n"
                 "const postJSON = async (u, b) => { SENT = b; return {ok: true}; };\n"
                 "const cfgSet = (n, h, c) => '<div class=row>' + c + '</div>';\n"
                 "const cfgOpt = (k, v, l) => '<button data-v=' + v + '>' + l + '</button>';\n")
@@ -148,7 +161,7 @@ class FeaturePaneJs(unittest.TestCase):
 
     def _save_js(self, feats):
         stub = ("let MPSRV = {features: %s}, MPF_PEND = null, MPF_NOTE = null, SENT = null;\n" % json.dumps(feats)
-                + "const MPF_CORE = {}, T = s => s, esc = s => String(s), paintCfg = () => {};\n"
+                + "const T = s => s, esc = s => String(s), paintCfg = () => {};\n"
                 "const postJSON = async (u, b) => { SENT = b; return {ok: true}; };\n"
                 "const cfgSet = (n, h, c) => '<div class=row>' + c + '</div>';\n"
                 "const cfgOpt = (k, v, l) => '<button data-v=' + v + '>' + l + '</button>';\n")
@@ -170,7 +183,7 @@ class FeaturePaneJs(unittest.TestCase):
         # Turning Pipelines off must not save Harness off: re-enabling Pipelines would leave Harness lost.
         stub = ("let MPSRV = {features: [{id: 'pipeline', set: true, on: true}, {id: 'harness', set: true, on: true, deps: ['pipeline']}]},"
                 " MPF_PEND = null, MPF_NOTE = null, SENT = null;\n"
-                "const MPF_CORE = {}, T = s => s, esc = s => String(s), paintCfg = () => {};\n"
+                "const T = s => s, esc = s => String(s), paintCfg = () => {};\n"
                 "const postJSON = async (u, b) => { SENT = b; return {ok: true, features: {pipeline: false, harness: false}}; };\n"
                 "const cfgSet = (n, h, c) => '<div class=row data-n=' + n + '>' + c + '</div>';\n"
                 "const cfgOpt = (k, v, l) => '<button data-v=' + v + '>' + l + '</button>';\n")

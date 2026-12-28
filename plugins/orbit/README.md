@@ -55,7 +55,7 @@ commands run as `orbit ...` (`claude-account` still works as an alias). Sign in 
 `~/.claude-accounts`, plain text, one entry per line. Edit it by hand if you like; comments and
 unknown lines are kept.
 
-```
+```text
 # my accounts
 account default ~/.claude
 account work ~/.claude-work
@@ -113,12 +113,15 @@ After `/plugin update`, run `orbit shell install --yes` once. The launcher runs 
 
 Run `/logout` in each account first, so its sign-in is revoked rather than left on disk.
 
+Then, in a terminal, remove the marked rc block (only that block), the registry and the stable copy, in this order:
+
+```sh
+orbit shell uninstall --yes
+rm ~/.claude-accounts
+rm -r ~/.local/share/folder-accounts
 ```
-orbit shell uninstall --yes               # removes only the marked block
-rm ~/.claude-accounts                     # the registry
-rm -r ~/.local/share/folder-accounts      # the stable copy
-/plugin uninstall orbit@orbit
-```
+
+Last, inside Claude Code, run `/plugin uninstall orbit@orbit`.
 
 These stay and must be deleted by hand:
 

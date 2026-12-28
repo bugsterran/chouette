@@ -87,6 +87,12 @@ R.fsSeed = ['90', '100', '110', '125', 'abc', undefined].map(v => {
   if(v === undefined) delete mem.mbFs; else mem.mbFs = v;
   return [hp['--fs'] === undefined ? 1 : +hp['--fs'], vm.runInContext('fsPref()', c) / 100];
 });
+// paintCfg categories per saverSwitch reply; a saved «sv» tab falls back to «Display» once the pane is gone
+const box = {querySelector: () => null, contains: () => false};
+c.document.getElementById = id => id === 'cfgm' ? {hidden: false} : id === 'cfgbox' ? box : null;
+c.vwLoad = () => [];
+vm.runInContext("cfgShell = (cats, cat) => { SEEN = [cats.map(x => x[0]), cat]; return ''; }; cfgBind = () => {}; CFGCAT = 'sv';", c);
+R.cats = [{mode: 'auto', hook: true}, {mode: 'auto', hook: false}, {mode: 'auto'}, null].map(sw => { c.SVSW = sw; return vm.runInContext('paintCfg(); SEEN', c); });
 process.stdout.write(JSON.stringify(R));
 """
 
@@ -151,6 +157,14 @@ class SettingsPane(unittest.TestCase):
         self.assertIn('data-svp="clear"', pace)
         self.assertEqual(self.R["svSent"], [{"mode": "auto"}, {"limit": "block"}])   # picking 목표 시각 sends nothing; limit saves on click
         self.assertEqual(self.R["svConf"], 0)
+
+    def test_saver_tab_only_without_hook_is_dropped(self):
+        full = ["disp", "al", "sv", "tl", "me", "ft"]
+        with_hook, without, old_server, unknown = self.R["cats"]
+        self.assertEqual(with_hook, [full, "sv"])
+        self.assertEqual(without, [[c for c in full if c != "sv"], "disp"])
+        self.assertEqual(old_server, [full, "sv"])   # no `hook` key: unknown, not «no hook»
+        self.assertEqual(unknown, [full, "sv"])      # null = demo, state error or before the first poll
 
     def test_saver_saved_note(self):
         self.assertIn("— 적용됨 · 모든 세션", self.R["svOk"])

@@ -43,7 +43,7 @@ class StartChecklist(unittest.TestCase):
     def test_r1_no_project_shows_four_steps(self):
         r = _run("PLST_DX = {on: false}; const h = plStartList(); console.log(JSON.stringify([h, LS]));")
         h, ls = r
-        for s in ("Claude Code connected", "Project added", "First pipeline", "Gate red-checked", "data-plsthide"):
+        for s in ("Connect Claude Code", "Add a project", "Create a first pipeline", "Red-check the gate", "data-plsthide"):
             self.assertIn(s, h)
         self.assertEqual(h.count("<li"), 4)
         self.assertNotIn("plsti on", h)

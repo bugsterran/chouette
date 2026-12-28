@@ -35,6 +35,7 @@ function hnSelfcheck(d){
   const cmd = typeof s.cmd === 'string' && s.cmd ? s.cmd : 'python3 scripts/harness_selfcheck.py';
   const cs = (Array.isArray(s.cases) ? s.cases : []).filter(c => c && typeof c === 'object' && typeof c.name === 'string');
   const none = s.state !== 'ok' || !cs.length, ok = cs.filter(c => c.pass === true).length;
+  if(none && s.cmd === '') return '';   // package install: the replay needs a clone, so there is no command to offer
   const head = typeof s.head === 'string' ? s.head.slice(0, 8) : '';
   const badge = !none && s.stale ? ' <em class="hnsc hnskst" title="' + esc(TV({msg: 'results from commit {h}, not the current HEAD', vars: {h: head || '?'}})) + '">' + esc(T('different commit')) + '</em>' : '';
   const sum = none ? ' <i>' + esc(T('Not run yet')) + '</i>' : ' <i>PASS ' + ok + '/' + cs.length + (s.ts ? ' · ' + esc(hnWhen(s.ts)) : '') + '</i>' + badge;
