@@ -10,6 +10,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠A script that exists outside a Chouette tree is foreign; a detached disk, no permission, or `&&` `;` `|` after the script = kept and named.
   - ⚠A folder named by a session record, the registry, prefs or `CLAUDE_CONFIG_DIR` may be a project's `.claude` (relative variable): only `~/.claude`, `~/.claude-*` or a folder with its own `.claude.json` outside a repo is written (`_is_account`).
   - ⚠Never preview a settings file with a whole-file diff: `hook_connect._mask` works per line, so a one-line file printed its `env` values. Only the `hooks` member goes in.
+  - ⚠Everywhere else (`setup-claude --write`, «Connect», hook removal, plugin switch) `hook_connect._lines_of` opens a line only when it lies wholly inside our member; counting a line that merely touches it showed the values beside it.
   - ⚠On Windows `/c/x` (Git Bash) must become `C:/x` before the stat, or a live foreign script reads as gone. Tests: `tests/test_cli_setup_remove.py`.
 
 - **`start --install-service` said success with the service booted out** (`chouette_cli.py` `install_service`).

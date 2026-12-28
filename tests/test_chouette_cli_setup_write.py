@@ -92,6 +92,18 @@ class SetupWrite(unittest.TestCase):
         self.assertEqual(self.adds(), [])
         self.assertIn("Nothing to change", out)
 
+    def test_preview_hides_values_outside_hooks(self):
+        """Any layout: `env` strings never reach the terminal; the added hooks do."""
+        d = {"env": {"K": "s3cret-value"}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}, "z": "s3cret-too"}
+        half = '{"env": {"K": "s3cret-value"}, "hooks": {\n  "Stop": []\n}, "z": "s3cret-too"}\n'
+        for text in (json.dumps(d), json.dumps(d, indent=2) + "\n", json.dumps(d, indent="\t").replace("\n", "\r\n"), half):
+            self.put(text)
+            rc, out = self.run_write()
+            self.assertEqual(rc, 0, out)
+            self.assertNotIn("s3cret", out)
+            self.assertIn("mailbox_stop.py", out)
+            self.assertEqual(json.loads(self.read())["env"], d["env"])
+
     def test_plugin_installed_adds_no_hooks(self):
         ip = os.path.join(self.home, "plugins", "cache", "chouette")
         os.makedirs(ip)

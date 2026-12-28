@@ -156,6 +156,17 @@ class HookConnect(unittest.TestCase):
         self.assertNotIn("approve", out)
         self.assertEqual(HC._state("gemini", self.files["gemini"]), ("connected", ""))
 
+    def test_gemini_one_line_file_shows_no_other_values(self):
+        """A line that also holds another member is masked: `hooks` on the same line does not open the whole line."""
+        os.makedirs(os.path.dirname(self.files["gemini"]), exist_ok=True)
+        for text in ('{"security": {"k": "s3cret"}, "hooksConfig": {"enabled": false}, "hooks": {}, "mcpServers": {"m": {"env": {"K": "s3cret"}}}}',
+                     '{"security": {"k": "s3cret"}, "hooks": {\n}, "mcpServers": {"m": {"env": {"K": "s3cret"}}}}\n'):
+            with open(self.files["gemini"], "w", encoding="utf-8") as f:
+                f.write(text)
+            code, dry = HC.connect({"plat": "gemini", "dry": True})
+            self.assertEqual(code, 200, dry)
+            self.assertNotIn("s3cret", dry["diff"])
+
     def test_gemini_missing_file_refused(self):
         os.makedirs(os.path.join(self.home, ".gemini"), exist_ok=True)
         code, out = HC.connect({"plat": "gemini", "dry": True})

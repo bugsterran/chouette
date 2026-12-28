@@ -69,20 +69,6 @@ def _edit(text, pid, val):
     return text[:brace] + "{" + json.dumps(PT_KEY) + ": " + obj + "}" + text[close + 1:], [PT_KEY]
 
 
-def _own_lines(text, a, b):
-    """Line indexes (as _diff's splitlines counts them) whose content lies wholly inside text[a:b]: shown unmasked.
-    ⚠A line that also holds another member (one-line files) stays masked; splitlines, not "\\n", so indexes match _diff."""
-    out, pos = set(), 0
-    for i, ln in enumerate(text.splitlines(True)):
-        body = ln.rstrip("\r\n\x0b\x0c\x1c\x1d\x1e\x85  ")
-        lo = pos + len(body) - len(body.lstrip(" \t"))
-        hi = pos + len(body.rstrip(" \t,"))
-        if lo < hi and lo >= a and hi <= b:
-            out.add(i)
-        pos += len(ln)
-    return out
-
-
 def _ep_span(text):
     m = cc_settings._members(text)
     hit = [x for x in (m[1] if m else []) if x[0] == PT_KEY]
@@ -119,7 +105,8 @@ def _plan(raw, pid, val):
     osp = _ep_span(text)
     if osp is not None and (text[:osp[0]] != new[:nsp[0]] or text[osp[1]:] != new[nsp[1]:]):
         return None
-    diff = hook_connect._diff(text, new, _paths()[1], _own_lines(text, *osp) if osp else set(), _own_lines(new, *nsp))
+    diff = hook_connect._diff(text, new, _paths()[1],
+                              hook_connect._lines_of(text, [osp] if osp else []), hook_connect._lines_of(new, [nsp]))
     return bom + new.encode("utf-8"), diff
 
 

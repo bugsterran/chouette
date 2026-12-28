@@ -1049,9 +1049,18 @@ def _write_settings(path, text):
         raise
 
 
+def _hooks_diff(old, new, path):
+    """The settings.json diff to show. ⚠Only the `hooks` lines keep their strings: `env` and other keys may hold tokens."""
+    from chouette import cc_settings, hook_connect    # lazy: the launcher must not pull the viewer package at import
+    own = []
+    for text in (old, new):
+        m = cc_settings._members(text)
+        own.append(hook_connect._lines_of(text, [(x[1], x[4]) for x in (m[1] if m else ()) if x[0] == "hooks"]))
+    return hook_connect._diff(old, new, path, *own)
+
+
 def cmd_setup_write(python, yes=False):
     """`setup-claude --write`: show the MCP command and the settings.json diff, confirm, back up, write, register."""
-    import difflib
     home = claude_home()
     path = os.path.join(home, "settings.json")
     if plugin_installed(home):    # it ships the hooks and the MCP server: a second set would run twice
@@ -1098,8 +1107,7 @@ def cmd_setup_write(python, yes=False):
         print(t("w_hooks_have", path))
     else:
         print(t("w_diff", path))
-        sys.stdout.writelines(difflib.unified_diff(old_text.splitlines(True), new_text.splitlines(True), path, path + " (new)"))
-        print()
+        print(_hooks_diff(old_text, new_text, path))
     run_mcp = bool(claude) and not have_mcp
     if new_text == old_text and not run_mcp:
         print(t("w_nothing"))

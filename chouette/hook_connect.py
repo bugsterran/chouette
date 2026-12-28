@@ -274,9 +274,16 @@ def _splice(text, sets):
 
 
 def _lines_of(text, spans):
-    out = set()
-    for a, b in spans:
-        out.update(range(text.count("\n", 0, a), text.count("\n", 0, b) + 1))
+    """Line indexes (as _diff's splitlines counts them) whose content lies wholly inside one of the spans: shown unmasked.
+    ⚠A line that also holds another member (one-line files) stays masked; splitlines, not "\\n", so indexes match _diff."""
+    out, pos = set(), 0
+    for i, ln in enumerate(text.splitlines(True)):
+        body = ln.rstrip("\r\n\x0b\x0c\x1c\x1d\x1e\x85  ")
+        lo = pos + len(body) - len(body.lstrip(" \t"))
+        hi = pos + len(body.rstrip(" \t,"))
+        if lo < hi and any(lo >= a and hi <= b for a, b in spans):
+            out.add(i)
+        pos += len(ln)
     return out
 
 

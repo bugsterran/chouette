@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Setup: the change preview of `setup-claude --write` no longer prints values of other settings, such as tokens in `env`. The "Connect" and hook removal previews no longer do so for a settings file written on one line.
 - Findings, Overview and Harness: in a repo with two test tools, a pass of one no longer clears failed tests of the other, such as a jest pass after a pytest failure. For this, the test tool's name is stored with the counts as one word from a fixed list; the command, the output and test names are still not stored.
 - Getting started: uninstalling after `setup-claude --write` now starts with removing the hooks. Deleting the clone first left hooks without their script, and Claude Code then blocked every prompt. It also covers more than one account folder.
 - Getting started: added how to upgrade under a running viewer, use a custom `MAILBOX_DIR` with Claude Code, install pipx with Homebrew, uninstall a pipx or uv install, and start the macOS service again after stopping it.
