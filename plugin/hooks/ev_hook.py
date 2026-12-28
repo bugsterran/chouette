@@ -390,16 +390,21 @@ def _step(ev, name, secs, run, rc=None):
     if run and name == "test":
         text, cut, part = output_of(ev)
         s = _mod("evf_sum")
+        late = part
         part = part or len(text) > s.MAX_CHARS or text.count("\n") >= s.MAX_LINES   # it reads the end of a long text only
         gradle = run.get("gradle")
         if gradle and rc == 0:
             gradle = gradle[0], True   # a failure line of any Gradle command here puts this green exit code in doubt
         elif not run.get("sure"):
             gradle = None   # ⚠not for zero() below: an unknown there is a PASS
-        res, passed, failed, skipped_ = s.read(text, cut, run["runs"], gradle, rc is None and run["part"])
+        gap = 2 if late else int(rc is None and run["cut"] and _hides(ev["tool_input"]["command"], name))
+        res, passed, failed, skipped_ = s.read(text, cut, run["runs"], gradle, rc is None and run["part"], gap)
         # ⚠A script can run two tools (`jest; vitest run`): of the end of its output only the last one's summary is seen.
-        if rc is None and res == "pass" and None in run["names"] and (part or run["cut"] and _hides(ev["tool_input"]["command"], name)):
+        if rc is None and res == "pass" and None in run["names"] and (part or gap):
             res, passed, failed, skipped_ = s.UNKNOWN
+        # ⚠`go test -run X ./...` prints a line for every package, however few tests ran: no size. Exit code 0 with failures keeps it (below).
+        if run.get("pick") and not (rc == 0 and res == "fail"):
+            passed, failed, skipped_ = None, failed or None, None
         word = s.runner(text, run["names"], part or run["cut"])
         if word in _mod("evf_cmd").RUNNERS:   # ⚠nothing but a word of the list may reach the row
             by = {"runner": word}
@@ -415,8 +420,8 @@ def _step(ev, name, secs, run, rc=None):
     step = dict({"name": name, "rc": rc, "n": n or 0, "failed": failed or 0, "secs": secs}, **by)
     if skipped_ is not None:
         step["skip"] = skipped_
-    if rc == 0 and res == "fail" and not n and run.get("gradle"):
-        step["res"] = "fail"   # ignoreFailures with the count on a dropped stderr: the readers call it unknown
+    if rc == 0 and res == "fail" and not n and (run.get("gradle") or s._formats(text)[0] & {"go", "cargo"}):
+        step["res"] = "fail"   # ignoreFailures with the count on a dropped stderr, a go or nextest fail without a size: the readers call it unknown
     if zero:
         step["zero"] = True   # ⚠n 0 alone means «passed, count not known»; written only when true
     return res, step

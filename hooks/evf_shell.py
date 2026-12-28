@@ -23,6 +23,7 @@ find(cmd, cwd)    None, or one dict for the call (test > check > build > lint):
             has two, as it may be several
   cut       True: output of such a run went into a pipe or a file, so the call may show only a part of it
   part      True: that output also passed something that can drop its last lines (`head`, `grep`, a file); `tail`, `tee` and `cat` keep them
+  pick      True: a run of this kind is `go test` with `-run` or `-skip`, so its package count says nothing about its size
   sure      True: every run of this kind is a Gradle command naming a task known to run tests, so its build line may say pass or fail
 
 ⚠A wrong own_ok/own_fail is a false PASS/FAIL. Anything not understood must stay False.
@@ -35,7 +36,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.append(_HERE)
-from evf_cmd import ASSIGN, is_gradle, kind_of, may_gradle, runner, sure_gradle, tool, unwrap  # noqa: E402,F401  (kind_of is part of this module's interface)
+from evf_cmd import ASSIGN, is_gradle, kind_of, may_gradle, picks_go, runner, sure_gradle, tool, unwrap  # noqa: E402,F401  (kind_of is part of this module's interface)
 
 HINT = re.compile(r"(?s)\A(?=.*?(?:gradle|mvn|npm|npx|yarn|bun|node|go\b|cargo|test|jest|mocha))"
                   r"(?=.*?(?:[Tt]est|build|check|lint|verify|jest|mocha))")
@@ -457,7 +458,7 @@ def _runs(ev, cwd):
         if kind:
             runs.append({
                 "kind": kind, "dir": _join(state["cwd"], folder), "bg": False, "at": len(conns), "limited": limited,
-                "runner": runner(rest), "gradle": is_gradle(rest), "sure": sure_gradle(rest), "loop": f.loop,
+                "runner": runner(rest), "gradle": is_gradle(rest), "sure": sure_gradle(rest), "pick": picks_go(rest), "loop": f.loop,
                 "cut": to_pipe or state["cut"] or _diverts(e[2]), "part": state["cut"] or _drops(ev, i, e[2]), "ctl": f.ctl or f.neg or bool(state["left"]),
                 "maybe": f.maybe or f.ors or state["left"] is True or opened is False, "ands": f.ands or f.up_ands,
                 # ⚠`timeout` replaces the code (124), and a failed redirect exits 1 before the run starts
@@ -494,6 +495,7 @@ def find(cmd, cwd):
             "names": [r["runner"] for r in same for _ in range(2 if r["loop"] else 1)],
             "cut": any(r["cut"] for r in same),
             "part": any(r["part"] for r in same),
+            "pick": any(r["pick"] for r in same),
             "sure": all(r["sure"] for r in same),
             "gradle": (len(gradle) if all(c for c, _ in gradle) else None, all(t for _, t in gradle))
             if top["kind"] == "test" and all(r["gradle"] for r in same) else None}

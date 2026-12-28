@@ -531,6 +531,138 @@ class EvHook(unittest.TestCase):
         self.assertEqual(self.run_row("go test ./... 2>/dev/null", go)["steps"][0]["n"], 2)   # its own exit code
         self.assertEqual(self.run_row("pytest | grep passed", "=== 5 passed in 0.10s ===\n")["res"], "pass")   # one last line for the whole run
 
+    def last(self, *runs):
+        """Newest episode of the runs (command, exit code, output), 40 minutes apart, as Findings folds their rows."""
+        fr = chouette("findings_runs")
+        for cmd, rc, out in runs:
+            self.clock[0] += 2400
+            self.assertIsNotNone(self.fail_row(cmd, rc, out) if rc else self.run_row(cmd, out), cmd)
+        eps = fr.fold(fr._cells(self.rows()), self.clock[0] + 2400)
+        return eps[-1] if eps else None
+
+    def test_go_red_closes_at_the_same_packages(self):
+        ok, v = "".join("ok  \tm/p%d\t0.1s\n" % i for i in range(11)), "=== RUN   TestX%d\n--- PASS: TestX%d (0.00s)\n"
+        many = "".join(v % (i, i) for i in range(59))
+        red_v = many + ok + "=== RUN   TestR\n--- FAIL: TestR (0.00s)\nFAIL\nFAIL\tm/p11\t0.1s\nFAIL\n"
+        red = ok + "--- FAIL: TestR (0.00s)\nFAIL\nFAIL\tm/p11\t0.1s\nFAIL\n"
+        full, one = ok + "ok  \tm/p11\t0.1s\n", "".join(v % (i, i) for i in range(20)) + "PASS\nok  \tm/p1\t0.1s\n"
+        e = self.last(("go test -v ./...", 1, red_v), ("go test ./...", 0, full))
+        self.assertEqual((e["need"], e["end"]), (12, int(self.clock[0])))
+        e = self.last(("go test ./...", 1, red), ("go test -v ./p1", 0, one))
+        self.assertEqual((e["need"], e["end"]), (12, None))
+        for cmd in ("go test -v -run Other ./...", "go test -run=Other ./...", "go test -skip TestR ./... 2>&1 | cat"):
+            self.assertIsNone(self.last((cmd, 0, full))["end"], cmd)
+        self.assertIsNotNone(self.last(("go test -v ./...", 0, many + full))["end"])
+
+    def test_go_red_behind_a_tail_keeps_the_known_size(self):
+        full, red = "".join("ok  \tm/p%d\t0.1s\n" % i for i in range(12)), "ok  \tm/p10\t0.1s\n--- FAIL: TestR (0.00s)\nFAIL\nFAIL\tm/p11\t0.1s\nFAIL\n"
+        one = "ok  \tm/p1\t0.1s\nok  \tm/p2\t0.1s\n"
+        for cmd in ("go test ./... 2>&1 | tail -5", "go test ./... | grep -v x"):
+            e = self.last(("go test ./...", 0, full), (cmd, 0, red), ("go test ./p1 ./p2", 0, one))
+            self.assertEqual((self.rows()[-2]["steps"][0]["n"], e["need"], e["end"]), (None, 12, None), cmd)
+        self.assertEqual(self.run_row("go test ./... 2>&1 | tee o.log", red)["steps"][0]["n"], 2)
+
+    def gate(self, *runs):
+        """The session card's gate word for the runs (command, exit code, output)."""
+        from tests import test_sess_verdict as t
+        he, ages, rows = chouette("harness_evidence"), [800 - 150 * i for i in range(len(runs))], []
+        for age, (cmd, rc, out) in zip(ages, runs):
+            w = self.fail_row(cmd, rc, out) if rc else self.run_row(cmd, out)
+            row = he._row(w, (w["repo"],), he.EV_KINDS + (he.EV_RUN,))
+            rows.append(dict(row, ts=t.NOW - age, steps=[dict(s, secs=5) for s in row["steps"]]))
+        return t.ask({t.A: t.ed(9000)}, [t.log(t.A, *[a + 5 for a in ages])], rows, runs=[(900, 200)])[1]
+
+    def test_ordinary_red_then_full_pass(self):
+        """The full pass after it closes the episode and is a proven gate. ⚠A cargo red without its size broke both."""
+        cargo = "test result: %s. %d passed; %d failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n%s"
+        early, all_ = cargo % ("FAILED", 23, 2, "\nerror: test failed, to rerun pass `--lib`\n"), cargo % ("ok", 25, 0, "") + cargo % ("ok", 15, 0, "")
+        pkgs = "".join("ok  \tm/p%d\t0.1s\n" % i for i in range(11))
+        red, full = pkgs + "--- FAIL: TestR (0.00s)\nFAIL\nFAIL\tm/p11\t0.1s\nFAIL\n", pkgs + "ok  \tm/p11\t0.1s\n"
+        v = "".join("=== RUN   T%d\n--- PASS: T%d (0.00s)\n" % (i, i) for i in range(60))
+        for need, a, b in ((25, ("cargo test", 101, early), ("cargo test", 0, all_)), (12, ("go test ./...", 1, red), ("go test ./...", 0, full)),
+                           (12, ("go test -v ./...", 1, v + red), ("go test -v ./...", 0, v + full)), (12, ("go test -v ./...", 1, v + red), ("go test ./...", 0, full)),
+                           (12, ("go test ./...", 1, red), ("go test -v ./...", 0, v * 6 + full))):
+            self.assertEqual(self.gate(a, b), ["ok"], a[0])
+            e = self.last(a, b)
+            self.assertEqual((e["need"], e["end"]), (need, int(self.clock[0])), a[0])
+        one = cargo % ("ok", 40, 0, "")   # a narrower command, or a test removed since
+        new = self.last(("cargo test --workspace", 0, cargo % ("ok", 180, 0, "")), ("cargo test -p core", 101, cargo % ("FAILED", 39, 1, "")), ("cargo test -p core", 0, one))
+        self.assertEqual(new, e)   # no new episode
+
+    def test_go_pass_read_from_the_middle_has_no_count(self):
+        p = os.path.join(self.d, "saved.txt")
+        with open(p, "w", encoding="utf-8", newline="") as f:
+            f.write("ok  \tm/a\t0.1s\n" + ("y" * 300 + "\n") * 300 + "ok  \tm/b\t0.1s\n")
+        for cmd in ("go test -v ./...", "go test -v ./...; echo done"):
+            row = self.evt("PostToolUse", cmd, transcript_path=os.path.join(self.d, "s.jsonl"),
+                           tool_response={"stdout": "", "stderr": "", "persistedOutputPath": p, "persistedOutputSize": os.path.getsize(p)})
+            self.assertEqual((row.get("res", "pass"), row["steps"][0]["n"] or None), ("pass", None), cmd)
+
+    def test_go_with_a_test_filter_has_no_count(self):
+        ok, red = "ok  \tm/a\t0.1s\nok  \tm/b\t0.1s\n", "ok  \tm/a\t0.1s\n--- FAIL: TestR (0.00s)\nFAIL\nFAIL\tm/b\t0.1s\nFAIL\n"
+        for cmd in ("go test -run X ./...", "go test ./... -skip=X"):
+            self.assertEqual(self.run_row(cmd, ok)["steps"], [{"name": "test", "rc": 0, "n": 0, "failed": 0, "secs": 0, "runner": "go"}], cmd)
+            row = self.fail_row(cmd, 1, red)
+            self.assertEqual((row["rc"], row["steps"][0]["n"], row["steps"][0]["failed"]), (1, 0, 1), cmd)
+            for text, res, failed in ((ok, "pass", None), (red, "fail", 1)):
+                row = self.run_row(cmd + " | tail -20", text)
+                self.assertEqual((row["res"], row["steps"]), (res, [{"name": "test", "n": None, "failed": failed, "skip": None, "secs": None, "runner": "go"}]), cmd)
+        row = self.run_row("pytest -q; go test -run X ./a; echo", "5 passed in 0.10s\n" + ok)
+        self.assertEqual((row["res"], row["steps"][0]["n"]), ("pass", None))
+        self.assertEqual(self.run_row("go test -run X ./...", "ok  \tm/a\t0.1s [no tests to run]\n")["steps"][0]["zero"], True)
+
+    def test_exit_code_0_with_a_red_go_or_cargo_is_no_pass(self):
+        """A red without a size must not turn into «passed, count not known»."""
+        cell = chouette("findings_runs")._cell
+        cargo = "test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\nerror: test failed, to rerun pass `--lib`\n"
+        go = "ok  \tm/a\t0.1s\n--- FAIL: TestR (0.00s)\nFAIL\nFAIL\tm/b\t0.1s\nFAIL\n"
+        for cmd, out in (("cargo test", cargo), ("npm test", cargo), ("go test ./...", go), ("go test -run X ./...", go), ("npm test", "--- FAIL: TestR (0.00s)\n"),
+                         ("go test -run X ./a && npm test", "ok  \tm/a\t0.1s\n" + jest(2, 9))):
+            row = self.run_row(cmd, out)
+            self.assertEqual((row["rc"], cell(row)[1]), (0, "u"), (cmd, row["steps"]))
+
+    def test_nextest_red_waits_for_the_whole_run(self):
+        out = "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s\n     Summary [   0.123s] %s, 0 skipped\n"
+        red, ok = out % "4/10 tests run: 3 passed, 1 failed", "     Summary [   0.123s] %d tests run: %d passed, 0 skipped\n"
+        e = self.last(("cargo nextest run", 100, red), ("cargo nextest run a", 0, ok % (4, 4)))
+        self.assertEqual((e["need"], e["nf"], e["end"]), (10, 1, None))
+        self.assertIsNotNone(self.last(("cargo nextest run 2>&1 | tail -3", 0, ok % (10, 10)))["end"])
+
+    def test_nextest_red_beside_red_doctests(self):
+        """A pass of nextest alone does not prove the doctests."""
+        doc = "test result: %s. %d passed; %d failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+        ok = "     Summary [   0.123s] 10 tests run: 10 passed, 0 skipped\n"
+        red = "     Summary [   0.123s] 10 tests run: 9 passed, 1 failed, 0 skipped\n" + doc % ("FAILED", 4, 1) + "error: doctest failed, to rerun pass `--doc`\n"
+        both = ("cargo nextest run && cargo test --doc", 0, ok + doc % ("ok", 5, 0))
+        e = self.last(("cargo nextest run", 0, ok), ("cargo nextest run --no-fail-fast; cargo test --doc", 101, red), ("cargo nextest run", 0, ok))
+        self.assertEqual((e["need"], e["nf"], e["end"]), (15, 2, None))
+        self.assertIsNotNone(self.last(both)["end"])
+
+    def test_script_with_nextest_and_red_doctests(self):
+        """`npm test` hides both tools: the green summary of nextest must not cover the red one of cargo."""
+        doc = "test result: %s. %d passed; %d failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+        ok, cell = "     Summary [   0.123s] 10 tests run: 10 passed, 0 skipped\n", chouette("findings_runs")._cell
+        red, green = ok + doc % ("FAILED", 4, 1) + "error: doctest failed, to rerun pass `--doc`\n", ok + doc % ("ok", 5, 0)
+        for cmd in ("npm test | cat", "npm test | tail -30", "npm test; echo done"):
+            self.assertEqual(cell(self.run_row(cmd, red))[1:4], ("f", 15, 1), cmd)
+        self.assertEqual(cell(self.run_row("npm test", red))[1:4], ("u", 15, 1))
+        self.assertEqual(cell(self.run_row("npm test", ok + doc % ("FAILED", 0, 1) + "error: doctest failed, to rerun pass `--doc`\n"))[1:4], ("u", 10, 1))
+        self.assertEqual(cell(self.fail_row("npm test", 101, red))[1:4], ("f", 15, 1))
+        for a, b in ((("npm test", 101, red), ("npm test", 0, green)), (("npm test | cat", 0, red), ("npm test | cat", 0, green))):
+            self.assertEqual(self.gate(a, b), ["ok"], a[0])
+            e = self.last(a, b)
+            self.assertEqual((e["need"], e["end"]), (15, int(self.clock[0])), a[0])
+
+    def test_nextest_output_of_one_test_is_not_counted(self):
+        one = "test result: %s. %d passed; %d failed; 0 ignored; 0 measured; %d filtered out; finished in 0.00s\n"
+        ok, cell = "     Summary [   0.123s] %d tests run: %d passed%s, 0 skipped\n", chouette("findings_runs")._cell
+        row = self.run_row("cargo nextest run --no-capture", one % ("ok", 1, 0, 0) * 6 + ok % (6, 6, ""))
+        self.assertEqual(cell(row)[1:4], ("p", 6, None))
+        for pad in ("", "    "):   # a test that passed at the second try
+            for cmd in ("cargo nextest run", "cargo nextest run | cat", "npm test | cat"):
+                row = self.run_row(cmd, pad + one % ("FAILED", 0, 1, 9) + ok % (10, 10, " (1 flaky)"))
+                self.assertEqual((row.get("res"), row["steps"][0]["failed"] or 0), ("unknown" if "|" in cmd else None, 0), (pad, cmd))
+
     def test_mocha_red_beside_a_green_tool(self):
         out = "\n  18 passing (12ms)\n  2 failing\n\n  1) x\n" + "=== 5 passed in 0.10s ===\n"
         for cmd in ("npx mocha & pytest; wait", "npx mocha || pytest"):

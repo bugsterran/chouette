@@ -46,6 +46,7 @@ GO_V = ("=== RUN   TestA\n=== RUN   TestA/sub\n--- PASS: TestA (0.00s)\n    --- 
 CARGO = ("test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests m\n\n"
          "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n")
 CARGO_RED = "test result: FAILED. 3 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\nerror: test failed, to rerun pass `--lib`\n"
+NEXTEST = "     Summary [   0.123s] %s, 2 skipped\n"
 
 
 class TestSummary(unittest.TestCase):
@@ -66,7 +67,7 @@ class TestSummary(unittest.TestCase):
             ("unittest", UNITTEST, ("pass", 3, 0, 1)), ("unittest red", UNITTEST_RED, ("fail", 4, 2, 1)),
             ("gradle", GRADLE_RED, ("fail", 3, 1, 2)), ("gradle none skipped", "2 tests completed, 2 failed\n", ("fail", 0, 2, 0)),
             ("maven", MAVEN, ("pass", 4, 0, 1)), ("maven ansi", MAVEN_ANSI, ("fail", 0, 2, 0)),
-            ("go -v", GO_V, ("fail", 1, 1, 1)),
+            ("go -v", GO_V, ("fail", 0, 1, None)),
             ("go packages", "ok  \tm/a\t0.1s\nok  \tm/b\t(cached)\tcoverage: 50.0% of statements\n?   \tm/c\t[no test files]\n", ("pass", 2, 0, None)),
             ("go build failed", "ok  \tm/a\t0.1s\nFAIL\tm/b [build failed]\nFAIL\n", ("fail", 1, 1, None)),
             ("cargo", CARGO, ("pass", 4, 0, 1)), ("cargo red", CARGO_RED, ("fail", 3, 2, 0)),
@@ -116,7 +117,8 @@ class TestSummary(unittest.TestCase):
             ("unittest tail -1", "FAILED (failures=2, skipped=1)\n", ("fail", None, 2, 1)),
             ("unittest subtests", "Ran 2 tests in 0.000s\n\nFAILED (failures=4)\n", ("fail", None, 4, 0)),
             ("node grep fail", "\u2139 fail 1\n", ("fail", None, 1, None)),
-            ("go without -v", "--- FAIL: TestC (0.01s)\nFAIL\nFAIL\tm/a\t0.1s\nok  \tm/b\t0.1s\nFAIL\n", ("fail", None, 1, None)),
+            ("go without -v", "--- FAIL: TestC (0.01s)\nFAIL\nFAIL\tm/a\t0.1s\nok  \tm/b\t0.1s\nFAIL\n", ("fail", 1, 1, None)),
+            ("go without a package line", "--- FAIL: TestC (0.01s)\nok  \tm/b\t0.1s\n", ("fail", None, 1, None)),
         ])
 
     def test_modules_not_double_counted(self):
@@ -379,6 +381,94 @@ class TestSummary(unittest.TestCase):
             self.assertEqual(read(text)[0], "fail")
         for text in (VITEST, JEST, NODE, PYTEST, UNITTEST, MAVEN):
             self.assertEqual(read(text, part=True)[0], "pass")
+
+    def test_go_counts_packages_with_and_without_v(self):
+        """The same packages give the same size, however many tests -v shows."""
+        run = "=== RUN   Test%s\n--- %s: Test%s (0.00s)\n"
+        a, b = "".join(run % (x, "PASS", x) for x in "ABC"), run % ("D", "FAIL", "D")
+        ok, red, build = "ok  \tm/a\t0.1s\n", "FAIL\nFAIL\tm/b\t0.1s\n", "FAIL\tm/c [build failed]\n"
+        for plain, v, want in (
+                (ok + ok.replace("m/a", "m/b"), a + "PASS\n" + ok + run % ("D", "PASS", "D") + "PASS\n" + ok.replace("m/a", "m/b"), ("pass", 2, 0, None)),
+                (ok + "--- FAIL: TestD (0.00s)\n" + red + "FAIL\n", a + "PASS\n" + ok + b + red + "FAIL\n", ("fail", 1, 1, None)),
+                (ok + build + "FAIL\n", a + "PASS\n" + ok + build + "FAIL\n", ("fail", 1, 1, None)),
+                (ok + "--- FAIL: TestD (0.00s)\n" + red + build, a + ok + b + red + build, ("fail", 1, 2, None)),
+                (ok, run % ("A", "SKIP", "A") + run % ("B", "PASS", "B") + ok, ("pass", 1, 0, None))):
+            self.assertEqual((read(plain), read(v)), (want, want), v)
+        skipped = run % ("A", "SKIP", "A") + "PASS\n" + ok
+        self.assertEqual((read(skipped), zero(skipped)), (UNKNOWN, True))
+        self.assertEqual(read(a), UNKNOWN)                                     # no package line
+        self.assertEqual(read(skipped + build), ("fail", 1, 1, None))
+
+    def test_go_with_lines_missing_has_no_size(self):
+        """go prints one line per package: a package above the visible end can be missing."""
+        ok, red = "ok  \tm/a\t0.1s\n", "ok  \tm/a\t0.1s\n--- FAIL: TestD (0.00s)\nFAIL\nFAIL\tm/b\t0.1s\nFAIL\n"
+        long = "y" * 300 + "\n"
+        for text, kw, want in ((red, {}, 1), (red, {"gap": 1}, None), (red, {"gap": 2}, None), (red, {"cut": True}, None), (long * 250 + red, {}, None)):
+            self.assertEqual(read(text, **kw), ("fail", want, 1, None), kw)
+        for text, kw, want in ((ok, {"gap": 1}, ("pass", 1, 0, None)), (ok, {"gap": 2}, PASS), (long * 250 + ok, {}, PASS), (ok, {"cut": True}, UNKNOWN)):
+            self.assertEqual(read(text, **kw), want, kw)
+        for text in (JEST_RED, PYTEST_ANSI, CARGO_RED, CARGO, NEXTEST % "3 tests run: 2 passed, 1 failed"):   # as printed
+            self.assertEqual((read(text, gap=1), read(text, gap=2), read("x\n" * evf_sum.MAX_LINES + text)), (read(text),) * 3)
+
+    def test_go_reads_more_lines_than_the_others(self):
+        """-v prints lines for every test: the package lines of a full run are not all in the last MAX_LINES."""
+        text = "".join("".join("=== RUN   T%d\n    a_test.go:1: log\n--- PASS: T%d (0.00s)\n" % (t, t) for t in range(30)) + "PASS\nok  \tm/p%d\t0.1s\n" % p for p in range(12))
+        self.assertGreater(text.count("\n"), evf_sum.MAX_LINES)
+        self.assertEqual(read(text), ("pass", 12, 0, None))
+        self.assertEqual(read("--- FAIL: TestR (0.00s)\nFAIL\nFAIL\tm/r\t0.1s\n" + text + "FAIL\n"), ("fail", 12, 1, None))
+        self.assertEqual(read(text.replace("PASS: T", "SKIP: T")), UNKNOWN)
+
+    def test_go_counts_a_package_once(self):
+        """`go test ./... || go test ./...`: twice the packages would never be reached by a pass."""
+        ok, red = "ok  \tm/a\t0.%ds\nok  \tm/b\t0.%ds\n", "ok  \tm/a\t0.1s\nFAIL\tm/b\t0.1s\nFAIL\n"
+        self.assertEqual(read(red + ok % (3, 4), runs=None), ("fail", 1, 1, None))
+        self.assertEqual(read(ok % (1, 2) + ok % (3, 4), runs=2), ("pass", 2, 0, None))
+
+    def test_nextest(self):
+        slow = " (1 slow, 1 flaky, 2 leaky)"
+        for text, want in (
+                ("10 tests run: 10 passed", ("pass", 10, 0, 2)), ("10 tests run: 10 passed" + slow, ("pass", 10, 0, 2)), ("1 test run: 1 passed", ("pass", 1, 0, 2)),
+                ("10 tests run: 8 passed, 2 failed", ("fail", 8, 2, 2)), ("1 test run: 0 passed, 1 failed", ("fail", 0, 1, 2)),
+                ("10 tests run: 4 passed" + slow + ", 1 failed, 2 exec failed, 3 timed out", ("fail", 4, 6, 2)),
+                ("10 tests run: 9 passed, 1 timed out", ("fail", 9, 1, 2)), ("10 tests run: 9 passed, 1 exec failed", ("fail", 9, 1, 2)),
+                ("10 tests run: 9 passed, 1 failed (1 due to being leaky)", ("fail", 9, 1, 2)),
+                ("4/10 tests run: 3 passed, 1 failed", ("fail", 9, 1, 2)), ("4/10 tests run: 4 passed", UNKNOWN), ("1/1 test run: 1 passed", UNKNOWN),
+                ("0 tests run: 0 passed", UNKNOWN), ("10 tests run: 9 passed", UNKNOWN), ("10 tests run: 10 passed, 1 odd", UNKNOWN),
+                ("10 tests run: 8 passed, 1 failed", ("fail", None, 1, 2)), ("10 tests run: 8 passed, 1 failed, 1 odd", ("fail", None, 1, 2))):
+            self.assertEqual(read(NEXTEST % text), want, text)
+            self.assertEqual(read(NEXTEST % text, cut=True), want if want[0] == "fail" else UNKNOWN, text)
+        green = NEXTEST % "10 tests run: 10 passed"
+        self.assertEqual((read(green + green), read(green + green, runs=2)), (("pass", 10, 0, 2), UNKNOWN))   # printed twice
+        self.assertEqual(read(green + "error: test run failed\n"), UNKNOWN)
+        self.assertEqual(read("        PASS [   0.004s] m tests::a\n", runs=1), UNKNOWN)   # the summary is not in view
+
+    def test_nextest_prints_the_output_of_a_test(self):
+        """Each test is a run of its own there: its `test result` line is not one of `cargo test`."""
+        line = "test result: %s. %d passed; %d failed; 0 ignored; 0 measured; %d filtered out; finished in 0.00s\n"
+        one, doc = line % ("FAILED", 0, 1, 9), line % ("ok", 5, 0, 0)
+        red, green = NEXTEST % "10 tests run: 9 passed, 1 failed", NEXTEST % "10 tests run: 10 passed"
+        for text in (one + red, "    " + one + red, red + one + "error: test run failed\n", one + one + red):
+            self.assertEqual(read(text), ("fail", 9, 1, 2), text)
+        for text in ("    " + line % ("ok", 1, 0, 9), line % ("ok", 1, 0, 9), line % ("ok", 1, 0, 0) * 6):   # --no-capture
+            self.assertEqual(read(text + green), ("pass", 10, 0, 2), text)
+        self.assertEqual(read(line % ("ok", 1, 0, 9) + green + doc, runs=2), ("pass", 15, 0, 2))
+        self.assertEqual(read(line % ("ok", 1, 0, 9) + green, runs=2), UNKNOWN)
+        for runs in (1, 2, None):   # a test that passed at the second try: no failure, but not a clear pass
+            self.assertEqual((read("    " + one + green, runs=runs), read(one + green, runs=runs)), (UNKNOWN, UNKNOWN))
+        self.assertEqual(read(green + doc, runs=2), ("pass", 15, 0, 2))
+        self.assertEqual(read(green + line % ("ok", 1, 0, 0), runs=2), UNKNOWN)   # one doctest reads like the output of a test
+        docs, again = line % ("FAILED", 4, 1, 0), "error: %s failed, to rerun pass `--doc`\n"
+        for runs in (1, 2, None):   # a script can run both
+            self.assertEqual(read(green + docs + again % "doctest", runs=runs), ("fail", 14, 1, 2))
+            self.assertEqual(read(one + green + docs + again % "doctest", runs=runs), ("fail", 14, 1, 2))   # and a second try
+            self.assertEqual(read("    " + one + red + docs, runs=runs), ("fail", 13, 2, 2))
+            self.assertEqual(read(one + red + doc, runs=runs), ("fail", 14, 1, 2))
+            for word in ("test", "doctest"):   # one red doctest: a failure, the size stays
+                self.assertEqual(read(green + line % ("FAILED", 0, 1, 0) + again % word, runs=runs), ("fail", 9, 1, 2))
+            self.assertEqual(read(red + one + again % "doctest", runs=runs), ("fail", 9, 1, 2))
+        self.assertEqual(read("  " + CARGO_RED.replace("\n", "\n  ")), read(CARGO_RED))   # indented, but not by nextest
+        self.assertEqual(read(doc, runs=2), UNKNOWN)
+        self.assertEqual(read(green + doc, runs=2, part=True), UNKNOWN)
 
     def test_mocha_failures(self):
         self.assertEqual(read("  18 passing (12ms)\n  1 pending\n  2 failing\n\n  1) x\n"), ("fail", None, 2, None))

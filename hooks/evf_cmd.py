@@ -7,6 +7,7 @@ kind_of(words)  "test" | "check" | "build" | "lint" for one simple command, else
 is_gradle(words)   True for an unwrapped Gradle command that prints a build result line
 sure_gradle(words) True for one that names a task known to run tests (_GRADLE_SURE)
 may_gradle(words)  True for a command that may start Gradle itself (`xargs ./gradlew x`)
+picks_go(words)    True for an unwrapped `go test` with `-run` or `-skip`: it runs a part of each package
 Pure. Stdlib only, Python 3.9.
 """
 import re
@@ -25,6 +26,7 @@ _GRADLE_TEST = re.compile(r"(?!clean|compile|(?:assemble|bundle|package|process|
 #   turn a green build line into a pass; a name missing here costs an unknown, never a false pass.
 _GRADLE_SURE = re.compile(r"test(?:[A-Z]\w*UnitTest)?|connected(?:[A-Z]\w*)?AndroidTest|jvmTest"
                           r"|(?:unit|integration|functional|acceptance|e2e|smoke|contract)Tests?")
+_GO_PICK = re.compile(r"--?(?:test\.)?(?:run|skip)(?:=|\Z)")
 _GRADLE_IDLE = ("-t", "--continuous", "-m", "-v", "-?", "--status", "--stop", "help", "tasks")
 _GRADLE_MUTE = ("--stop", "--status", "--version", "-v", "--help", "-h", "-?")   # no build line
 _STARTS = ("sudo", "doas", "env", "xargs", "parallel", "watch", "ssh", "docker", "bash", "sh", "zsh", "make")
@@ -189,6 +191,10 @@ def sure_gradle(words):
 
 def may_gradle(words):
     return _name(words) in _STARTS and any("gradle" in w for w in words[1:])
+
+
+def picks_go(words):
+    return _name(words) == "go" and _tool(words)[0] == "test" and any(_GO_PICK.match(a) for a in words[1:])
 
 
 def _mvn(args):

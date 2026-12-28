@@ -135,6 +135,16 @@ class Kinds(Base):
                 ("(cd sub; go test ./...) | head", True), ("{ go test ./a; go test ./b; } | tail -2", True), ("go test ./a | tail -1; go test ./b | head -1", True)):
             self.assertIs(self.find(cmd)["part"], want, cmd)
 
+    def test_pick(self):
+        """`go test` with a test filter, for each run of the call."""
+        for cmd in ("go test -run X ./...", "go test ./... -run=X", "go test --run X", "go test --run=X", "go test -test.run X", "go test -test.run=X ./a", "go test -skip X",
+                    "go test --skip=X ./...", "go test -test.skip=X", "go test -v -run 'TestA|TestB' ./... 2>&1 | tail -5", "CI=1 timeout 60 go -C sub test -run X", "go test -run=\"$T\" ./...",
+                    "go test ./... && go test -run X ./a", "go test -run X ./a; go test ./...", "pytest && go test -run X ./a", "for t in A B; do go test -run $t; done"):
+            self.assertIs(self.find(cmd)["pick"], True, cmd)
+        for cmd in ("go test ./...", "go test -v -count=1 -race ./...", "go test -runtime ./...", "go test ./run", "npm test -- -run X", "cargo test -- --skip X", "npx vitest --run",
+                    "go run ./x -run X; go test ./...", "npx vitest run"):
+            self.assertIs(self.find(cmd)["pick"], False, cmd)
+
     def test_already_recognised(self):
         # What ev_hook recorded before this reader existed.
         for cmd, kind in {

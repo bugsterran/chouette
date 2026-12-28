@@ -1,11 +1,12 @@
-"""Test summary reader for ev_hook: `read(text, cut, runs, gradle, part)` -> (res, passed, failed, skipped).
+"""Test summary reader for ev_hook: `read(text, cut, runs, gradle, part, gap)` -> (res, passed, failed, skipped).
 
 res is "pass", "fail" or "unknown"; each number is an int, or None when the output does not tell it. Unknown has three Nones.
 A fail may have passed None (`tail -1` of unittest shows only the failures).
+⚠go counts packages, never tests: the viewer compares the sizes of two runs. A go run with lines missing has passed None.
 `zero(text, cut, runs, gradle)` -> True when the output says that no test ran (all skipped, none found). `read` calls that unknown.
 `idle(text, rc, name)` -> True when a failed run of the tool `name` proves that it ran no test (tool missing, nothing to test).
 `runner(text, names, cut)` -> the test tool as one fixed word, or None when the command and the output do not tell it for sure.
-Formats: vitest, jest, node:test (spec, TAP), pytest, unittest, Gradle, Maven, go, cargo; mocha: failures only.
+Formats: vitest, jest, node:test (spec, TAP), pytest, unittest, Gradle, Maven, go, cargo, cargo-nextest; mocha: failures only.
 ⚠Metadata only (AGENTS.md rule 1): only fixed words, ints and None leave this module, never a piece of the text.
 ⚠A false pass is the worst error: a pass needs passed >= 1, no failure, no fail marker and output that was not cut.
   Only exception: Gradle prints no count of passed tests, so its build line gives a pass or fail with three Nones (_builds).
@@ -17,6 +18,7 @@ MAX_CHARS = 64 * 1024
 MAX_LINES = 600
 MAX_LINE = 400
 UNKNOWN = ("unknown", None, None, None)
+PASS = ("pass", None, None, None)   # its size is not known
 
 
 def _rx(p):
@@ -48,10 +50,13 @@ _GRADLE = _rx(r"(%s) tests? completed, (%s) failed(?:, (%s) skipped)?" % (_N, _N
 _MAVEN = _rx(_LOG + r"Tests run: (%s), Failures: (%s), Errors: (%s), Skipped: (%s)(?:, Flakes: %s)?" % ((_N,) * 5))
 _MVN_OK = _rx(_LOG + r"BUILD SUCCESS")
 _CARGO = _rx(r"test result: (?:ok|FAILED)\. (%s) passed; (%s) failed; (%s) ignored;.{0,120}" % ((_N,) * 3))
+_CARGO_RERUN = _rx(r"error: (?:doc)?test failed, to rerun")
+_NEXTEST = _rx(r"Summary \[ {0,9}[\d.]{1,20}s\] (%s)(?:/(%s))? tests? run: (.{1,200})" % (_N, _N))
+_NX_NOTE = _rx(r" \([^()]{1,120}\)")   # `3 passed (1 slow, 1 flaky)`
+_NX_ITEM = _rx(r"(%s) (passed|failed|exec failed|timed out|skipped)" % _N)
 _MOCHA_RED = _rx(r"(%s) failing" % _N)
-_GO_RUN = _rx(r"=== RUN +(\S+)")
-_GO_TEST = _rx(r"--- (PASS|FAIL|SKIP): (\S+) \([\d.]+s\)")
-_GO_PKG = _rx(r"(?:(ok  )\t\S+\t(?:[\d.]+s|\(cached\))(?!.*\[no tests to run\]).*|FAIL\t\S+(?:\t[\d.]+s| \[(?:build|setup) failed\]))")
+_GO_TEST = _rx(r"--- (PASS|FAIL|SKIP): \S+ \([\d.]+s\)")
+_GO_PKG = _rx(r"(?:(ok  )\t(\S+)\t(?:[\d.]+s|\(cached\))(?!.*\[no tests to run\]).*|FAIL\t(\S+)(?:\t[\d.]+s| \[(?:build|setup) failed\]))")
 
 # Each of these turns a pass into unknown, never anything into a fail. Tested with match() on the stripped line.
 _BAD = _rx(
@@ -113,10 +118,9 @@ _R_NODE = _rx(r"\u2139 (?:tests|suites|pass|fail|cancelled|skipped|todo) %s|# (?
 _R_MOCHA = _rx(_N + r" passing \(\d{1,9}(?:ms|[smhd])\)")
 _R_PLAYWRIGHT = _rx(_N + r" passed \((?:\d{1,3}ms|\d{1,9}\.\d[smhd])\)")   # ⚠TestCafe prints `5 passed (3s)`, without the decimal
 _R_CYPRESS = _rx(r"\(Run (?:Starting|Finished)\)")   # it prints mocha's summary; not a word of the list, so it only blocks
-_R_NEXTEST = _rx(r"Summary \[ {0,9}[\d.]{1,20}s\] %s(?:/%s)? tests? run: .{1,120}" % (_N, _N))
 _R_PYTEST_LINE = _rx(r"=+ %s errors? in [\d.]{1,20}s.{0,60}|(?:=+ )?no tests ran in [\d.]{1,20}s(?: =+)?" % _N)
 _R_FORMATS = (("vitest", _VITEST), ("vitest", _VT_SUITES), ("jest", _JEST), ("jest", _JEST_SUITES), ("node", _R_NODE), ("unittest", _UT_RAN),
-              ("gradle", _GRADLE), ("maven", _MAVEN), ("go", _GO_TEST), ("go", _GO_PKG), ("cargo", _CARGO), ("cargo", _R_NEXTEST),
+              ("gradle", _GRADLE), ("maven", _MAVEN), ("go", _GO_TEST), ("go", _GO_PKG), ("cargo", _CARGO), ("cargo", _NEXTEST),
               ("mocha", _R_MOCHA), ("playwright", _R_PLAYWRIGHT), ("pytest", _R_PYTEST_LINE), ("", _R_CYPRESS))
 # Lines that say a tool ran but do not prove which: (tools known to print it, line). They never name one, and block every other word.
 # ⚠Without them `vitest run && playwright test` with every Playwright test red (`5 failed`, no time) reads as vitest alone.
@@ -130,12 +134,12 @@ _R_HINTS = ((("playwright",), _rx(_N + r" (?:failed|flaky|interrupted|skipped|di
 _R_PYTEST = ("passed", "failed", "skipped", "deselected", "xfailed", "xpassed")   # ⚠_PYTEST alone also takes `12 files changed in 3s`
 
 
-def _lines(text):
+def _lines(text, most=MAX_LINES):
     """Last lines of the text, bounded, without ANSI codes; a line redrawn with CR counts as its last state."""
     if len(text) > MAX_CHARS:
         text = text[-MAX_CHARS:].partition("\n")[2]   # ⚠the first line is a fragment: `12 passed` could read as `2 passed`
     out = []
-    for ln in _ANSI.sub("", text).split("\n")[-MAX_LINES:]:
+    for ln in _ANSI.sub("", text).split("\n")[-most:]:
         ln = ln.rstrip().rpartition("\r")[2]
         if len(ln) <= MAX_LINE:
             out.append(ln)
@@ -152,6 +156,7 @@ class _Sum(object):
         self.seen = set()
         self.found = 0      # summaries, a repeated one once
         self.weak = False   # a summary was found, but the part that could show a failure was not
+        self.go = False
         self.each = False   # go, cargo: one line per package or binary, so a dropped line can be a red one
 
     def add(self, passed, failed, skipped, key=None, found=1):
@@ -207,37 +212,67 @@ def _unittest(ran, m, total):
 
 
 def _go(lines, total):
-    """Top-level `--- PASS/FAIL/SKIP` lines when all of them are visible, else package lines (skips are not printed then)."""
-    runs, tests, pkgs = set(), [], {}
+    """Packages only, each once, with and without -v: a count of tests would not compare with a run of the same packages without -v.
+    Skipped tests are not counted: without -v go does not print them."""
+    tests, seen, pkgs = [], set(), {}
     for ln in lines:
-        m = _GO_RUN.fullmatch(ln)
-        if m:
-            runs.add(m.group(1))
-            continue
         m = _GO_TEST.fullmatch(ln)
         if m:
-            tests.append(m.groups())
+            tests.append(m.group(1))
             continue
         m = _GO_PKG.fullmatch(ln)
         if m:
-            pkgs[ln] = bool(m.group(1))
+            name = m.group(2) or m.group(3)
+            seen.add(ln)
+            pkgs[name] = pkgs.get(name, True) and bool(m.group(1))
     if not tests and not pkgs:
         return
-    total.each = True
-    good, red = (sum(1 for w, _ in tests if w == x) for x in ("PASS", "FAIL"))
-    if tests and runs and all(name in runs for _, name in tests):   # -v, not cut by a tail
-        total.weak = total.weak or not pkgs
-        total.add(good, red, len(tests) - good - red, found=len(pkgs))
-        if not all(pkgs.values()):
-            total.weak = True   # a package that did not build has no test line
-    elif red:
-        total.add(None, red, None)   # without -v go prints only the failed tests
-    elif pkgs:
-        good = sum(1 for ok in pkgs.values() if ok)
-        total.add(good, len(pkgs) - good, None, found=len(pkgs))
-    else:
+    total.each = total.go = True
+    good, red = sum(pkgs.values()), tests.count("FAIL")
+    bad = len(pkgs) - good
+    if red and not bad:
+        total.add(None, red, None)   # the line of the failed package is not in view
+    elif not pkgs:
         total.weak = True
         total.add(0, 0, None)
+    elif not bad and tests and tests.count("SKIP") == len(tests):   # -v, nothing ran
+        total.add(0, 0, None, found=len(seen))
+    else:
+        total.add(good, bad, None, found=len(seen))
+
+
+def _nextest(m, total):
+    """One cargo-nextest `Summary` line; returns its failures. `4/10 tests run` = stopped early: a red has the size of the whole
+    run, and without a failure the rest is not known."""
+    ran, of = int(m.group(1)), int(m.group(2) or m.group(1))
+    d, odd = {}, False
+    for x in _NX_NOTE.sub("", m.group(3)).split(", "):
+        it = _NX_ITEM.fullmatch(x)
+        if it:
+            d[it.group(2)] = int(it.group(1))
+        odd = odd or not it
+    good, red = d.get("passed", 0), d.get("failed", 0) + d.get("exec failed", 0) + d.get("timed out", 0)
+    odd = odd or ran != good + red or of < ran
+    if not red and (odd or m.group(2)):
+        total.weak = True
+    total.add(None if odd else of - red, red, d.get("skipped", 0), ("nextest", m.group()))
+    return red
+
+
+def _cargo(crates, nextest, lines, total):
+    """`test result` lines as (line, indented), one per test binary. nextest: failures of its summary, None without one.
+    ⚠nextest runs each test in its own process and prints the output of some: such a line holds one test, which its summary counts."""
+    lone = False
+    if nextest is not None:
+        flat = [(m, int(m.group(1)) + int(m.group(2)) == 1) for m, inner in crates if not inner]
+        crates = [(m, one) for m, one in flat if not one]
+        lone = nextest == 0 and any(one and m.group(2) == "1" for m, one in flat) and not any(int(m.group(2)) for m, _ in crates)
+    for m, _ in crates:
+        total.each = True
+        total.add(*(int(x) for x in m.groups()))
+    if lone and any(_CARGO_RERUN.match(ln) for ln in lines):   # one red doctest, not a test that nextest ran again: only cargo prints this
+        good, red, skipped = total.n
+        total.n = (good - 1 if good else good, _add(red, 1), skipped)   # it may be in the size already
 
 
 def _tested(tasks):
@@ -289,9 +324,9 @@ def _builds(lines, gradle):
     return "pass" if not idle else None if True in said else "none", idle
 
 
-def _read(text, cut, runs, gradle=None, part=False):
+def _read(text, cut, runs, gradle=None, part=False, gap=0):
     lines = _lines(text)
-    total, block, ran = _Sum(), {}, None
+    total, block, ran, crates, nextest = _Sum(), {}, None, [], None
     web = suites = open_ = mvn = built = bad = False
     for raw in lines:
         ln = raw.strip()
@@ -358,17 +393,25 @@ def _read(text, cut, runs, gradle=None, part=False):
             continue
         m = _CARGO.fullmatch(ln)
         if m:
-            total.each = True
-            total.add(*(int(x) for x in m.groups()))
+            crates.append((m, raw[:1] in (" ", "\t")))
+            continue
+        m = _NEXTEST.fullmatch(ln)
+        if m:
+            nextest = (nextest or 0) + _nextest(m, total)
             continue
         m = _MOCHA_RED.fullmatch(ln)
         if m:
             total.add(None, int(m.group(1)), None, ("mocha", ln))
     if block:
         _node(block, total)
-    _go(lines, total)
+    _cargo(crates, nextest, lines, total)
+    _go(_lines(text, MAX_CHARS) if text.count("\n") >= MAX_LINES else lines, total)   # -v prints far more lines than packages
+    late = gap == 2 or len(text) > MAX_CHARS
     passed, failed, skipped = total.n
     if failed:
+        # ⚠A package may be missing: a red read too small ends at a pass that is too small.
+        if total.go and (cut or gap or late):
+            passed = None
         return "fail", passed, failed, skipped
     word = _builds(lines, gradle)[0] if gradle else None
     if word == "fail":
@@ -378,11 +421,11 @@ def _read(text, cut, runs, gradle=None, part=False):
     if (web and not suites) or open_ or (mvn and not built) or (part and total.each):
         total.weak = True
     if word == "pass" and not (cut or bad or total.weak or total.found or runs is None):
-        return "pass", None, None, None
+        return PASS
     # ⚠Two runs in one call and one summary: the other run died without one (`pytest a | tail -5; pytest b | tail -5`).
     if cut or bad or total.weak or not passed or runs is None or total.found < runs:
         return UNKNOWN
-    return "pass", passed, failed, skipped
+    return PASS if total.go and late else ("pass", passed, failed, skipped)
 
 
 def _zero_items(m):
@@ -500,13 +543,15 @@ def idle(text, rc, name):
         return False
 
 
-def read(text, cut=False, runs=1, gradle=None, part=False):
+def read(text, cut=False, runs=1, gradle=None, part=False, gap=0):
     """Counts of the test summaries in `text`. cut=True: the end of the output is missing, so only a failure counts.
     runs: how many test runs printed into it, each owes a summary for a pass; None = not known, so never a pass.
     gradle: `gradle` of evf_shell.find(); None = build lines are not read.
-    part: `part` of evf_shell.find(): a line can be missing, so go and cargo lines give no pass."""
+    part: `part` of evf_shell.find(): a line can be missing, so go and cargo lines give no pass.
+    gap: 1 = a pipe can have dropped lines above the end (`tail`), so a go fail has no size; 2 = the text starts in the middle of the output,
+    so a go pass has none either."""
     try:
-        return _read(text, cut, runs, gradle, part) if isinstance(text, str) else UNKNOWN
+        return _read(text, cut, runs, gradle, part, gap) if isinstance(text, str) else UNKNOWN
     except Exception:  # noqa: BLE001 — a hook must never trap a session
         return UNKNOWN
 
