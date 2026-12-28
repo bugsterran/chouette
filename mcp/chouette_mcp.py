@@ -47,7 +47,7 @@ PLATFORM = sys.platform   # tests replace this
 
 
 def _plist_path(label):
-    """Same path chouette_cli.mac_plist_path uses (mirrored: importing chouette_cli reloads the config)."""
+    """Same path chouette_cli_service.mac_plist_path uses (mirrored: importing it reloads the config)."""
     return os.path.join(os.path.expanduser("~"), "Library", "LaunchAgents", label + ".plist")
 
 

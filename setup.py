@@ -73,7 +73,8 @@ def version():
         return "0.0.0"
 
 
-PY_MODULES = ["chat_server", "mailbox_config", "mailbox_core", "monitor_stream", "readcheck", "chouette_cli", "watch_bus"]
+PY_MODULES = ["chat_server", "mailbox_config", "mailbox_core", "monitor_stream", "readcheck", "chouette_cli", "chouette_cli_base", "chouette_cli_proc",
+              "chouette_cli_service", "chouette_cli_hooks", "chouette_cli_setup", "watch_bus"]
 PACKAGE_DATA = ["stage_catalog.json", "plat_TEMPLATE.py.txt"]
 
 if __name__ == "__main__":   # build_meta and legacy setup.py both run it as __main__; tests import bundle_files() without building

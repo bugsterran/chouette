@@ -259,16 +259,16 @@ def _hook_state(cfg, plug=()):
 @functools.lru_cache(maxsize=1)
 def _hook_python():
     """The interpreter `setup-claude` writes into hook commands; cached, since on macOS it starts a short probe process."""
-    import chouette_cli   # lazy: the launcher owns the hook-command rules and must not import this package
-    return chouette_cli.setup_python()
+    import chouette_cli_hooks   # lazy: this launcher module owns the hook-command rules; it must not import this package at load
+    return chouette_cli_hooks.setup_python()
 
 
 def _hook_line():
     """The PermissionRequest group `setup-claude` writes for perm_approve.py on this install, as one line of JSON; "" when it cannot be built.
     ⚠Byte-identical command: `setup-claude --write` skips only an exact match, any other shape registers the hook twice."""
     try:
-        import chouette_cli
-        groups = chouette_cli.setup_hooks(_hook_python(), config.ASSET_DIR)["hooks"]["PermissionRequest"]
+        import chouette_cli_hooks
+        groups = chouette_cli_hooks.setup_hooks(_hook_python(), config.ASSET_DIR)["hooks"]["PermissionRequest"]
         g = next(g for g in groups if any(HOOK_CMD_RE.search(h["command"]) for h in g["hooks"]))
         return json.dumps(g, ensure_ascii=False)
     except Exception:

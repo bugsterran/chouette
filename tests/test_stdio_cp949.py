@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 
+from tests._cli import fresh
 from tests._load import ROOT
 
 PY = sys.executable
@@ -51,9 +52,7 @@ class Cp949Test(unittest.TestCase):
         self.assertEqual(s.buffer.getvalue(), "—".encode("utf-8"))
 
     def test_cli_utf8_stdio_keeps_error_mode(self):
-        spec = importlib.util.spec_from_file_location("chouette_cli_cp", os.path.join(ROOT, "chouette_cli.py"))
-        cli = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cli)
+        cli = fresh()
         s = io.TextIOWrapper(io.BytesIO(), encoding="cp949", errors="backslashreplace")
         cli.utf8_stdio([s])
         self.assertEqual((s.encoding, s.errors), ("utf-8", "backslashreplace"))

@@ -4,7 +4,7 @@ import io
 import unittest
 from unittest import mock
 
-import chouette_cli as cli
+import chouette_cli_proc as cli
 from tests._load import load, chouette
 
 cs = load()

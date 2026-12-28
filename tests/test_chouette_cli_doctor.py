@@ -1,6 +1,5 @@
 """chouette_cli.py doctor: one OK/FAIL line per check, fix on FAIL, exit code, Windows-only lines, Korean output."""
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -10,14 +9,15 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._cli import fresh
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-spec = importlib.util.spec_from_file_location("chouette_cli_doctor_t", os.path.join(ROOT, "chouette_cli.py"))
-cli = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cli)
+cli = fresh()
 
 PY = "/x/python3"
 EN = {"LANG": "en_US.UTF-8", "LC_ALL": "", "LC_MESSAGES": ""}
 KO = {"LANG": "ko_KR.UTF-8", "LC_ALL": "", "LC_MESSAGES": ""}
+KEEP = {"MAILBOX_DIR": os.environ["MAILBOX_DIR"]}   # ⚠survives clear=True: without it a first import of chouette.config binds the live data folder
 
 
 class Doctor(unittest.TestCase):
@@ -52,7 +52,7 @@ class Doctor(unittest.TestCase):
                 mock.patch.object(cli, "service_restart_cmd", lambda: "RESTART-THE-SERVICE"), \
                 mock.patch.object(cli, "IS_WIN", win), \
                 mock.patch.object(cli.sys, "argv", [argv0]), \
-                mock.patch.dict(os.environ, dict(lang, **(env or {})), clear=True), \
+                mock.patch.dict(os.environ, dict(lang, **dict(KEEP, **(env or {}))), clear=True), \
                 contextlib.redirect_stdout(out):
             rc = cli.main(["doctor"])
         return rc, out.getvalue().splitlines()
@@ -181,8 +181,8 @@ class Doctor(unittest.TestCase):
         # ⚠ntpath + fake open: on macOS os.path.join would emit `/`, never the `\` a real Windows build writes.
         for code in (r"D:\src\chouette", r"C:\My Repos\side reus"):
             with mock.patch.object(cli, "IS_WIN", True), \
-                    mock.patch.object(cli, "os", types.SimpleNamespace(path=ntpath)), \
-                    mock.patch.object(cli, "open", mock.mock_open(read_data=src), create=True):
+                    mock.patch.object(cli.owner("setup_hooks"), "os", types.SimpleNamespace(path=ntpath)), \
+                    mock.patch.object(cli.owner("setup_hooks"), "open", mock.mock_open(read_data=src), create=True):
                 h = cli.setup_hooks(r"C:\Py 3\python.exe", code=code)["hooks"]
             cmds = [x["command"] for gs in h.values() for g in gs for x in g["hooks"]]
             self.assertIn('"C:\\Py 3\\python.exe" "%s\\hooks\\pl_mark.py"' % code, cmds)

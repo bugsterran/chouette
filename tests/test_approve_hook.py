@@ -14,7 +14,8 @@ from tests._load import load, chouette, ROOT
 
 load()
 A = chouette("approve")
-import chouette_cli as CLI  # noqa: E402  (load() puts the repo root on sys.path)
+import chouette_cli_base as CLI_BASE  # noqa: E402  (load() puts the repo root on sys.path)
+import chouette_cli_hooks as CLI  # noqa: E402  (the copy approve.py imports, so a patch here reaches it)
 
 PY = "/opt/my py/bin/python3"
 HOOK_PYTHON = A._hook_python   # the cached original; setUp replaces it
@@ -137,7 +138,7 @@ class Line(_Base):
         root = os.path.join(self.tmp, "it's my dir")
         os.makedirs(os.path.join(root, "plugin", "hooks"))
         shutil.copy(os.path.join(ROOT, "plugin", "hooks", "hooks.json"), os.path.join(root, "plugin", "hooks"))
-        with mock.patch.object(A.config, "ASSET_DIR", root), mock.patch.object(CLI, "IS_WIN", False):   # macOS-only feature: sh quoting
+        with mock.patch.object(A.config, "ASSET_DIR", root), mock.patch.object(CLI_BASE, "IS_WIN", False):   # macOS-only feature: sh quoting
             fp = self.account("main", perm(group(OTHER_CMD)))
             before = A.hook_status()
             self.assertEqual(before["accounts"], [{"name": "main", "state": "missing"}])
@@ -162,7 +163,7 @@ class Line(_Base):
 
     def test_R2_script_exists(self):
         # R2: the script the line names is in this install
-        with mock.patch.object(CLI, "IS_WIN", False):
+        with mock.patch.object(CLI_BASE, "IS_WIN", False):
             p = shlex.split(json.loads(A._hook_line())["hooks"][0]["command"])[-1]
         self.assertEqual(p, os.path.join(A.config.ASSET_DIR, "hooks", "perm_approve.py"))
         self.assertTrue(os.path.isfile(p), p)

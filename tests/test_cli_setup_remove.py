@@ -6,7 +6,6 @@ another CLI's file resolves outside that dir.
 """
 import contextlib
 import copy
-import importlib.util
 import io
 import json
 import ntpath
@@ -18,6 +17,7 @@ import types
 import unittest
 from unittest import mock
 
+from tests._cli import fresh
 from tests._load import ROOT, chouette
 
 SR = chouette("setup_remove")
@@ -25,9 +25,7 @@ HC = chouette("hook_connect")
 HP = chouette("hook_connect_pi")
 HM = chouette("hook_managed")
 CR = chouette("claude_roots")
-spec = importlib.util.spec_from_file_location("chouette_cli_setup_remove_t", os.path.join(ROOT, "chouette_cli.py"))
-cli = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cli)
+cli = fresh()
 
 PY = "/x/python3"
 OWN = os.path.join(ROOT, "hooks")

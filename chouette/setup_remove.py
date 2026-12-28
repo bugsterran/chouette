@@ -1,6 +1,6 @@
 """`setup-claude --remove`: take Chouette's own hooks and user-scope MCP registration out of every Claude Code account folder.
 
-Terminal command only (chouette_cli.cmd_setup_claude imports it lazily; no route of the viewer reaches it). `cli` = the launcher's names.
+Terminal command only (chouette_cli_setup.cmd_setup_claude imports it lazily; no route of the viewer reaches it). `cli` = the names that function hands over.
 Preview of everything, one question, then per account: hooks (backup, bytes re-read, `hooks` value only), then `claude mcp remove`.
 ⚠In doubt an entry is kept and named: a hook that is not ours must never be cut, and one left behind must be said out loud
 (a hook whose script is gone exits 2, and Claude Code then blocks every prompt).

@@ -51,9 +51,10 @@ CHILD = textwrap.dedent(r'''
     srv.shutdown()
 
     import glob, importlib
+    CLI = ["chouette_cli", "chouette_cli_base", "chouette_cli_proc", "chouette_cli_service", "chouette_cli_hooks", "chouette_cli_setup"]
     bad = []
-    for f in sorted(glob.glob(os.path.join(ROOT, "chouette", "*.py"))) + ["chouette_cli"]:
-        name = f if f == "chouette_cli" else "chouette." + os.path.basename(f)[:-3]
+    for f in sorted(glob.glob(os.path.join(ROOT, "chouette", "*.py"))) + CLI:
+        name = f if f in CLI else "chouette." + os.path.basename(f)[:-3]
         if name in ("chouette.__main__",):
             continue                   # runs chouette_cli.main() on import
         try:
@@ -74,13 +75,13 @@ CHILD = textwrap.dedent(r'''
     aw._awake_apply(False); held_off = aw._awake_held()
     out["awake"] = [sets, held_on, held_off]
 
-    import chouette_cli as cli
+    import chouette_cli_base, chouette_cli_proc as cli
     seen = {}
     class _P:
         pid = 4242
     def _fake_popen(argv, **kw):
         seen.update(kw); return _P()
-    cli.IS_WIN, cli._Popen = True, _fake_popen
+    chouette_cli_base.IS_WIN, cli._Popen = True, _fake_popen
     cli.data_dir = lambda: os.environ["MAILBOX_DIR"]
     cli.spawn(cfg.PORT)
     out["spawn"] = {"flags": seen.get("creationflags"), "want": cli.WIN_SPAWN_FLAGS,

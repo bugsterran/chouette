@@ -82,7 +82,8 @@ class WheelBuild(unittest.TestCase):
         base = [os.path.basename(n) for n in names]
         self.assertFalse([n for n in base if n.endswith(".jsonl") or n in ("identity.json", "config.local.json")])
         self.assertFalse([n for n in names if "__pycache__" in n or ".bak" in n])
-        for want in ("chat_server.py", "chouette_cli.py", "chouette/stage_catalog.json",
+        for want in ("chat_server.py", "chouette_cli.py", "chouette_cli_base.py", "chouette_cli_proc.py", "chouette_cli_service.py",
+                     "chouette_cli_hooks.py", "chouette_cli_setup.py", "chouette/stage_catalog.json",
                      "chouette/_bundle/web/index.html", "chouette/_bundle/config.example.json",
                      "chouette/_bundle/mcp/chouette_mcp.py", "chouette/_bundle/docs/verdicts/dup.md", "chouette/_bundle/plugin/hooks/hooks.json",
                      "chouette/_bundle/ext-hooks/ext_hook.py", "chouette/_bundle/ext-hooks/copilot-hooks-example.json"):
@@ -103,6 +104,21 @@ class WheelBuild(unittest.TestCase):
         self.assertFalse(got["clone"])
         clone = hashlib.sha256(chouette("page").PAGE.encode("utf-8")).hexdigest()
         self.assertEqual(got["page"], clone)
+
+    def test_installed_launcher_runs(self):
+        """Both installed entries start with every launcher module in place: `python -m chouette` and the console script's chouette_cli:main."""
+        site, home = os.path.join(self.tmp, "site-cli"), os.path.join(self.tmp, "home-cli")
+        with zipfile.ZipFile(self.whl) as z:
+            z.extractall(site)
+        os.makedirs(home)
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "PYTHONPATH": site, "MAILBOX_DIR": os.path.join(home, "data"),
+               "HOME": home, "LANG": "en_US.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
+        script = "import sys; from chouette_cli import main; sys.argv = ['/x/bin/chouette', '--help']; sys.exit(main())"
+        for args, cmd in ((["-m", "chouette", "--help"], "python3 -m chouette"), (["-c", script], "chouette")):
+            r = subprocess.run([PY] + args, capture_output=True, text=True, encoding="utf-8", cwd=home, env=env, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            self.assertTrue(r.stdout.startswith("usage: %s start " % cmd), r.stdout[:200])
+        self.assertEqual(os.listdir(home), [])      # usage only: no data folder, no config
 
 
 @unittest.skipUnless(importlib.util.find_spec("setuptools"), "test interpreter lacks setuptools (setup.py imports it)")

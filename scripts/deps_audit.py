@@ -34,7 +34,8 @@ NODE_EOL = {"18": "2025-04-30", "20": "2026-04-30", "22": "2027-04-30", "24": "2
 EOL_SOON_DAYS = 180
 
 PY_DIRS = ("chouette", "hooks", "plugin", "plugins", "mcp")
-PY_FILES = ("chat_server.py", "mailbox_config.py", "mailbox_core.py", "chouette_cli.py")
+PY_FILES = ("chat_server.py", "mailbox_config.py", "mailbox_core.py", "chouette_cli.py", "chouette_cli_base.py", "chouette_cli_proc.py",
+            "chouette_cli_service.py", "chouette_cli_hooks.py", "chouette_cli_setup.py")
 # Browser drivers a scripts/*.mjs may import besides node: builtins. screen_check.mjs drives Chrome over raw CDP (none today).
 KNOWN_DRIVERS = ("playwright", "playwright-core", "puppeteer", "puppeteer-core")
 # The viewer's LaunchAgent: any plist whose arguments run this checkout's chat_server.py (label is per-install).

@@ -19,16 +19,21 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠`$` and a backtick are literal only inside single quotes (`_literal`; `--write` quotes a clone path that way); bare or in double quotes the entry is kept and named.
   - ⚠On Windows `/c/x` (Git Bash) must become `C:/x` before the stat, or a live foreign script reads as gone. Tests: `tests/test_cli_setup_remove.py`.
 
-- **`start --install-service` said success with the service booted out** (`chouette_cli.py` `install_service`).
+- ⚠**A patch on the launcher does not reach a moved function** (2026-12-28, `chouette_cli.py` split into `chouette_cli_*.py`).
+  - Cause: `mock.patch.object(chouette_cli, "IS_WIN", …)` sets a name nobody reads now; the function reads `B.IS_WIN`. The test passes without testing, or runs the real `launchctl` or writes the real `~/.claude`.
+  - ⇒ Tests load the launcher with `tests/_cli.py` `fresh()`: `cli.X = …` and `patch.object(cli, "X", …)` go to the module that owns X, and a name with no owner or two raises. For `os` or `open` patch `cli.owner("<function>")`.
+  - ⚠Do not import `chouette_cli` in a test or re-export a moved name on it. Guard: `tests/test_cli_modules.py`.
+
+- **`start --install-service` said success with the service booted out** (`chouette_cli_service.py` `install_service`).
   - Cause: an existing plist returned 0 at once, although nothing had answered on the port.
   - ⇒ It runs `launchctl bootstrap` again on the kept plist and waits on the port that plist names. Tests: `tests/test_cli.py` `InstallAgain`.
   - ⚠Never decide by the bootstrap rc: it is non-zero for an already loaded service that answers fine.
 
-- **`stop` refused a plain start, and `--install-service` called it «running», while the service was booted out** (`chouette_cli.py` `plain_start_on` · `rec_running`).
+- **`stop` refused a plain start, and `--install-service` called it «running», while the service was booted out** (`chouette_cli_proc.py` `plain_start_on` · `rec_running`).
   - Cause: an installed plist alone counted as «the service owns this port». ⇒ A run record on that port whose pid is proven wins: command line + start time (macOS), start time (Windows), command line (Linux). Tests: `ServicePort`, `Stop`.
   - ⚠An alive pid is no proof (pid reuse after a reboot): `stop` kills only a proven one and says so when it cannot tell.
 
-- **`doctor` passed another data dir's viewer** (`chouette_cli.py` `doctor_checks`).
+- **`doctor` passed another data dir's viewer** (`chouette_cli_setup.py` `doctor_checks`).
   - Cause: any 200 counted, while `start` refused the same port through `is_ours`. ⇒ Both use `is_ours`; a slow port (BUSY) stays OK because its owner is unknown. Test `test_other_data_dir_viewer_fails`.
 
 - **A hook run by a venv, nvm or pyenv interpreter was named «python» and Diagnostics lost Chouette's own hooks** (`chouette/hook_managed.py` `script_at` · `_path_interp`).
@@ -188,7 +193,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: the wheel installs code flat, so CODE_DIR means «repo root» in a clone but «site-packages» when installed; `web/`, `hooks/`, `docs/` are not there.
   - ⇒ Read assets via `ASSET_DIR` (`asset_dir()`: CODE_DIR if it has `web/`, else `chouette/_bundle`); `setup.py` copies an explicit allow-list into the bundle (`tests/test_wheel_build.py`).
   - ⚠Never glob the repo root into the bundle — it may hold live data (`bus.jsonl`, `identity.json`, `config.local.json`). A new asset read = one `BUNDLE` row.
-- **A closed localhost port times out on Windows, not refuses** (`chouette_cli.py` `answering`).
+- **A closed localhost port times out on Windows, not refuses** (`chouette_cli_proc.py` `answering`).
   - Cause: Windows retries the SYN to a closed 127.0.0.1 port for ~2 s, so the 2 s `/api/state` probe timed out and `start` reported a free port as BUSY and never spawned.
   - ⇒ On Windows a timeout is BUSY only when `port_bound()` (a probe bind on 127.0.0.1) fails; a free port returns 0.
   - ⚠Keep the timeout-is-BUSY rule for a bound port — a live `/api/state` can take >2 s; do not raise the probe timeout instead.
@@ -206,7 +211,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠**Under pre-commit, `head` is the parent commit** (2026-10-07, «Results» rows). The gate runs before the commit exists, so `git rev-parse HEAD` names the commit it will sit on, and `dirty` is true. ⚠Do not read a pre-commit row's `head` as the commit that was checked.
 - **Feature off: routes and remembered tabs** (2026-10-05). Cause: `/api/pick-folder` was in FEATURES.md but not in `features/pipeline.json`, so it stayed live with pipeline off; a remembered `mbMainView` of `pipe`/`retro` was restored without checking features, so the tab showed and its route 404'd. ⇒ `test_doc_routes_in_manifest` checks the docs table against the manifests; `buildMv` (92) falls back to the timeline and stores `mbTabsOff`, which the 05 restore skips; a retro 404 shows «The Insights feature is off». ⚠The first load after a feature is turned off still makes one 404 call, because `FEATS` only arrives with the first `/api/state`. That is accepted, because `mbTabsOff` covers later loads.
 - ★**PATH separator is `os.pathsep`** (2026-10-03, `chouette/ident.py` `rich_env` · `chouette/usage.py`). Cause: `split(":")`/`":".join` cuts `C:\...` entries in two, so claude/ccusage/projcost children lose PATH on Windows. ⇒ `os.pathsep` everywhere; Homebrew dirs only on `IS_MAC`, POSIX `_BIN_DIRS` empty on Windows. ⚠Never hard-code `":"` in a PATH string.
-- ★**Child processes on Windows: `CREATE_NO_WINDOW`, not `DETACHED_PROCESS`** (2026-10-03). Cause: a console child started with `DETACHED_PROCESS` gets a new console, so every poll flashes a window. ⇒ spawn the server with `CREATE_NO_WINDOW` (`chouette_cli.WIN_SPAWN_FLAGS`); polled children inherit its hidden console. ⚠Do not combine the two flags.
+- ★**Child processes on Windows: `CREATE_NO_WINDOW`, not `DETACHED_PROCESS`** (2026-10-03). Cause: a console child started with `DETACHED_PROCESS` gets a new console, so every poll flashes a window. ⇒ spawn the server with `CREATE_NO_WINDOW` (`chouette_cli_proc.WIN_SPAWN_FLAGS`); polled children inherit its hidden console. ⚠Do not combine the two flags.
 - ★**Redirected child stdio on Windows needs `PYTHONUTF8=1`** (2026-10-03). Cause: a Python child writing to a pipe/file uses the ANSI code page, so Korean output raises `UnicodeEncodeError`. ⇒ set `PYTHONUTF8=1` in the child env. ⚠`encoding="utf-8"` on our side only fixes reading, not the child's write.
 - ★**Hooks must not use `os.kill(pid, 0)` either** (2026-10-03). Cause: on Windows it calls `TerminateProcess` — a stale pid in a hook state file kills an unrelated process. ⇒ same `pid_alive` rule as the viewer. ⚠Applies to `hooks/` and `ext-hooks/` scripts, not only `chouette/`.
 - ⚠**`os.replace` may raise `PermissionError` on Windows while a reader holds the target open** (2026-10-03, unverified — no Windows run yet). ⇒ go through `_atomic_write` (retries). ⚠Confirm on a real Windows box before removing the retry.
@@ -227,7 +232,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Re-serialising settings.json changed other keys' bytes** (2026-10-05, `cc_settings.cc_set`). `json.dumps(indent=2)` turned 4-space indent into 2, expanded one-line objects and escaped `é` into raw text — equal after parsing, not equal byte for byte. Out-of-range `autoCompactWindow` was clamped and stored with 200.
   ⇒ `_splice` replaces only the target value's span (absent key: appended after the last member, copying its indent and colon spacing); duplicate key or unparseable layout = 400, file untouched. `_v_win` refuses outside 50000..1000000.
   ⚠Never write the whole file back from a dict, and never clamp a settings value — the page confirms the exact number.
-- ★**Windows `os.kill(pid, 0)` is not a probe — it terminates the target** (2026-09-28, Windows phase 1). ⇒ liveness goes through `pid_alive` (chouette/config.py; `chouette_cli.py` falls back to «gone» on Windows until it exists). ⚠Never write `os.kill(pid, 0)` in code that can run on Windows.
+- ★**Windows `os.kill(pid, 0)` is not a probe — it terminates the target** (2026-09-28, Windows phase 1). ⇒ liveness goes through `pid_alive` (chouette/config.py; `chouette_cli_proc.py` falls back to «gone» on Windows until it exists). ⚠Never write `os.kill(pid, 0)` in code that can run on Windows.
 - ★**Launcher tab opens only on the run that created `config.local.json`** (2026-09-28, `chouette_cli.py start`). ⇒ `cmd_start` calls `webbrowser.open` only when `ensure_config()` returned True. ⚠Do not open on every start — the user keeps one tab (rule 5), same reason the plist passes `--no-open`.
 - ★**Launcher single spawn guard** (2026-09-28). ⇒ `start` spawns nothing when `/api/state` answers, and waits (no second spawn) while `chouette.pid` holds a live pid still booting; `stop` kills only that recorded pid, only while it is alive and either its port answers or its start time matches the record (still booting), and leaves a launchd/schtasks-owned viewer alone. ⚠A silent port without a start time (always so on Linux) is refused as unconfirmed: any process with `chat_server.py` in its command line passes the text check, so a reused pid would be killed.
 - ★**Demo mode `--demo`** (2026-09-24, for README screenshots). `chouette/demo.py install()` swaps `Handler._GET_ROUTES` · `_POST_ROUTES` in one place — only page paths are real, `/api/*` is a synthetic `World`, POST writes nothing. 0 background threads.
@@ -314,21 +319,21 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ Demo and Chrome start behind a stdin-EOF watchdog; stale `screen-check-*` chrome/home dirs older than 10 min are swept at start.
 - ⚠Unix only (same as the existing process-group kill). Two concurrent long runs could sweep each other's dirs.
 
-## `chouette start`: a 200 on the port is not proof it is ours (`chouette_cli.py` `is_ours`)
+## `chouette start`: a 200 on the port is not proof it is ours (`chouette_cli_proc.py` `is_ours`)
 
 - Cause: any Chouette (another data dir) or app answering 200 on 8799 read as «Already running», exit 0, and its port was saved.
 - ⇒ Every reply carries `X-Chouette-Instance` (16-hex sha256 of the data dir realpath); a viewer without it counts as ours only when our `chouette.pid` records a live pid on that port.
   - ⚠Also the raw JSON routes (`Handler._raw_json`): the CLI probes `/api/hookstate`, and without the header there a viewer started by launchd (no pid record) read as another Chouette in `start` and `doctor` (★2026-12-28, live). Fakes that add the header themselves hid it ⇒ `tests/test_probe_instance.py` calls the real route.
 - ⚠A viewer started before this header existed reads as «taken» until it is restarted.
 
-## An installed service is not a loaded one (`chouette_cli.py` `svc_owns` · `service_loaded`)
+## An installed service is not a loaded one (`chouette_cli_service.py` `svc_owns` · `service_loaded`)
 
 - Cause: the plist file alone counted as ownership, so a viewer started by hand on the port of a booted-out service read as «Managed by a service» in `stop` and as «already installed and running» in `start --install-service`.
 - ⇒ macOS: `launchctl print gui/<uid>/<label>` rc 113 = not loaded, so not the service's; `status` adds «not loaded».
 - ⚠Any other rc is unknown and keeps the old answer. Windows is always unknown: the task state `schtasks` prints is localized.
 - Limit: a loaded service that cannot bind because a hand-started viewer holds the port still reads as the owner.
 
-## Installing or starting beside a service gave two viewers, or none (`chouette_cli.py` `install_service` · `service_blocks_start`)
+## Installing or starting beside a service gave two viewers, or none (`chouette_cli_service.py` `install_service` · `service_blocks_start`)
 
 - Cause: `--install-service` saved the port before its checks and never looked at the run record; a plain `start` and `doctor` ignored the service; nothing compared the code path in the plist with this folder.
 - ⇒ Every refusal comes before the first write. A proven recorded viewer is moved (`_move_check`), a plain `start` beside a loaded service starts nothing, and a service of another or a missing folder is named with the reinstall lines (`service_script`).
@@ -578,12 +583,12 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - ⇒ Mode asserts run only when `os.name != "nt"`; FIFO tests `skipUnless(hasattr(os, "mkfifo"))`; ESM loads go through `pathToFileURL(p).href` (as `test_i18n_flip.py` already did).
 - ⚠macOS/Linux gates cannot catch these — only the Windows CI job does; copy the `pathToFileURL` form for any new `import()` of a repo file.
 
-## `setup-claude --write` dropped hooks, rewrote the whole file, and ignored a deleted clone (`chouette_cli.py` `merge_hooks` · `splice_hooks` · `gone_scripts`)
+## `setup-claude --write` dropped hooks, rewrote the whole file, and ignored a deleted clone (`chouette_cli_hooks.py` `merge_hooks` · `splice_hooks` · `gone_scripts`)
 - Cause: presence was «this command under this event». One script sits under several matchers (`pl_flow.py`, `pl_mark.py`), so a fresh home lost 3 PreToolUse entries and a second run and `doctor` said all present. The file was also re-serialised (escapes, layout), and a `hooks` of another shape was replaced.
 - ⇒ Presence = event + covering matcher (`_covers`) + command (`doctor`: script name). Only the `hooks` member is spliced (`hook_connect._splice`), else refused. `gone_scripts` reads entries as `--remove` does. `tests/test_chouette_cli_setup_write.py` · `tests/test_chouette_cli_doctor.py`.
 - ⚠Never compare hooks by command or script name alone. A doctor test must point at scripts that exist: a missing file is a FAIL of its own.
 
-## `start --port N` left the first viewer running with no way to stop it (`chouette_cli.py` `_move_from`)
+## `start --port N` left the first viewer running with no way to stop it (`chouette_cli_proc.py` `_move_from`)
 - Cause: `spawn` overwrites `chouette.pid`, the only handle on the process, and only a record of the same port was looked at.
 - ⇒ A recorded viewer on another port is stopped first, behind the same pid and answer checks as `stop`; one that cannot be confirmed starts nothing. `tests/test_cli.py` `MovePort`.
 - ⚠Check that N is free before the stop. `port_bound` needs `SO_REUSEADDR` off Windows, or a port left seconds ago (TIME_WAIT) reads as taken and moving back is refused.

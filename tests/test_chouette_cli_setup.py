@@ -1,7 +1,6 @@
 """chouette_cli.py setup-claude: prints real paths, writes no file (open-for-write and os.replace must not be called)."""
 import builtins
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -9,10 +8,10 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests._cli import fresh
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-spec = importlib.util.spec_from_file_location("chouette_cli_setup_t", os.path.join(ROOT, "chouette_cli.py"))
-cli = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cli)
+cli = fresh()
 
 
 class SetupClaude(unittest.TestCase):

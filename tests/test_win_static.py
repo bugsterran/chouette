@@ -11,19 +11,19 @@ POSIX_MODS = {"fcntl", "pwd", "grp", "termios", "resource"}
 # os.kill(<pid>, 0) is TerminateProcess on Windows — allowed only where a Windows branch precedes it.
 KILL0_OK = {
     ("chouette/config.py", "pid_alive"),         # IS_WIN uses OpenProcess first
-    ("chouette_cli.py", "pid_alive"),            # delegates to config.pid_alive; IS_WIN returns early
+    ("chouette_cli_proc.py", "pid_alive"),       # delegates to config.pid_alive; IS_WIN returns early
     ("hooks/mailbox_stop.py", "watch_alive"),  # os.name == "nt" returns False first
 }
 # POSIX path literals allowed by (file, function).
 LITERAL_OK = {
-    ("chouette_cli.py", "build_plist"),          # launchd plist default python (macOS only)
-    ("chouette_cli.py", "setup_python"),         # documented macOS python, used only behind IS_MAC
+    ("chouette_cli_service.py", "build_plist"),  # launchd plist default python (macOS only)
+    ("chouette_cli_hooks.py", "setup_python"),   # documented macOS python, used only behind IS_MAC
     ("chouette/demo_tools.py", "_demo_runtime"),  # demo display string, never opened
 }
 
 
 def _files():
-    pats = ["chat_server.py", "chouette/*.py", "chouette_cli.py", "mailbox_*.py", "monitor_stream.py",
+    pats = ["chat_server.py", "chouette/*.py", "chouette_cli*.py", "mailbox_*.py", "monitor_stream.py",
             "watch_bus.py", "readcheck.py", "hooks/*.py"]
     out = []
     for p in pats:

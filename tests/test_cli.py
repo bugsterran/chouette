@@ -13,18 +13,12 @@ import tempfile
 import time
 import unittest
 
+from tests._cli import fresh
 from tests._fs import assert_mode
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 T0 = 1_700_000_000     # start time of a recorded viewer; ⚠never near 1970: Windows localtime() refuses a negative time
-
-
-def _load_cli():
-    spec = importlib.util.spec_from_file_location("chouette_cli_t", os.path.join(ROOT, "chouette_cli.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 class _Resp:
@@ -46,7 +40,7 @@ class CliBase(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, {"MAILBOX_DIR": self.tmp, "MAILBOX_CONFIG": self.cfg, "CHOUETTE_PORT": "",
                                                  "LC_ALL": "en_US.UTF-8"})
         self.env.start()
-        self.cli = _load_cli()
+        self.cli = fresh()
         self.cli.mailbox_config._cache = None
         self.up = False          # does the fake /api/state answer?
         self.foreign = 0         # non-zero: a non-Chouette server on the port answers this HTTP status
@@ -237,7 +231,7 @@ class ModuleEntry(unittest.TestCase):
     def test_python_m_chouette_delegates(self):
         before = list(sys.path)
         with mock.patch.object(sys, "path", list(sys.path)):
-            cli = _load_cli()
+            cli = fresh()
         seen = []
         cli.main = lambda argv=None: seen.append(argv) or 7
         spec = importlib.util.spec_from_file_location("chouette_main_t", os.path.join(ROOT, "chouette", "__main__.py"))
@@ -597,7 +591,7 @@ class Stop(CliBase):
         self.assertTrue(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
 
     def test_pid_info_reads_a_real_process_shape(self):
-        c = _load_cli()
+        c = fresh()
         c.IS_WIN = False
         out = b"Mon Dec 28 01:26:47 2026     /usr/bin/python3 /x/chat_server.py --no-open\n"
         with mock.patch.object(c.os.path, "exists", lambda p: False), \
