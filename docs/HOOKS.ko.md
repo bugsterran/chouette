@@ -235,7 +235,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 | `gradle`/`./gradlew` 테스트 태스크·`check`·`build`, `mvn`/`./mvnw` `test`·`verify` | test · check · build |
 | `npm`/`pnpm`/`yarn`/`bun` (`run`) `test`·`build`·`check`·`lint`, `test:unit`·`build-lib` 도 | test · build · check · lint |
 | `vitest`, `jest`, `mocha`, `playwright test`(`npx` 로 불러도), `node --test` | test |
-| `pytest`, `python -m pytest`/`unittest`, `manage.py test`, `go test`, `cargo test`·`build` | test · build |
+| `pytest`, `python -m pytest`/`unittest`, `manage.py test`, `go test`, `cargo test`·`nextest run`·`build` | test · build |
 | `<repo>/.claude/pipelines/*.json` 의 `gate` 문자열(공백 정규화) | `gate-*`, 종류 단어가 없으면 단계 `gate` |
 | `gh run watch`/`view` `<id> --exit-status`(`-R`/`--repo` 없이) | 종류 `ci` 줄: `rc`, 저장소, 짧은 커밋만 |
 
@@ -245,7 +245,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 - 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약이나 Gradle 빌드
   결과 줄에서 읽음)·`none`, 단계 하나에 `n`·`failed`·`skip`·`secs`(`null` = 모름). ⚠게이트 증거가 아니다. `requireGates` 와 모든 결과 집계가
   무시한다.
-- 읽는 요약: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo. 통과는 통과한 테스트가 1개 이상이고 실패가 0이며
+- 읽는 요약: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo, cargo-nextest. 통과는 통과한 테스트가 1개 이상이고 실패가 0이며
   실패 표시(출력에 찍힌 `exit 1` 포함)가 없고 출력이 잘리지 않았을 때만이다. 한 호출에 실행이 여럿이면 요약도 그 수만큼 있어야 하고,
   반복문은 통과로 읽지 않으며, `timeout` 으로 돌린 실행도 종료 코드가 자기 것일 때만 통과다. 실패가 1개라도 있으면 실패, 나머지는 `unknown` 이다. Gradle 은 성공하면 개수를
   찍지 않으므로 잘라 돌린 Gradle 테스트 실행은 `BUILD SUCCESSFUL|FAILED in <시간>` 줄에서 결과를 읽고 개수는 `null` 로 둔다. 통과로 읽으려면 호출 안의
@@ -254,6 +254,10 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
   이 줄은 테스트 명령마다 테스트를 돌린다고 알려진 태스크 이름이 있을 때만 읽는다: `test`, `test…UnitTest`, `connected…AndroidTest`, `jvmTest`,
   `unit`·`integration`·`functional`·`acceptance`·`e2e`·`smoke`·`contract` + `Test(s)`. 다른 이름(`checkstyleTest`, `allTests`, `apiTest`)은 Gradle 이 실패
   개수를 찍지 않는 한 `unknown` 이다.
+- Go 는 `-v` 가 있든 없든 패키지 수로 센다. 그래야 두 실행을 견줄 수 있다. `go test -run`·`-skip` 과, 줄이 빠진 실패 실행(`| tail`, `| grep`)은 결과만
+  남기고 개수는 비운다. `go test -json` 은 읽지 않는다.
+- `cargo nextest run` 은 `Summary` 줄에서 읽는다. `4/10 tests run` 에서 멈춘 실패 실행은 10개로 센다. nextest 는 doctest 를 돌리지 않아 `cargo test`
+  보다 개수가 적을 수 있다.
 - 테스트 단계는 도구 이름을 `runner` 에 남긴다: `pytest`, `unittest`(`manage.py test` 도), `jest`, `vitest`, `mocha`, `playwright`, `node`, `go`,
   `cargo`, `gradle`, `maven` 중 하나. 호출 안의 테스트 실행이 모두 같은 도구를 부르고 출력에 다른 도구의 요약이 없을 때 명령에서 읽는다. 도구를
   알 수 없는 실행(`npm test`)은 호출의 유일한 테스트 실행이고, 출력이 전부 있고(파이프·파일로 보내기 없음, 잘리지 않음, 600줄 이내) 요약이 한

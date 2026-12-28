@@ -253,7 +253,7 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 | `gradle`/`./gradlew` test tasks, `check`, `build`; `mvn`/`./mvnw` `test`, `verify` | test · check · build |
 | `npm`/`pnpm`/`yarn`/`bun` (`run`) `test`·`build`·`check`·`lint`, also `test:unit`, `build-lib` | test · build · check · lint |
 | `vitest`, `jest`, `mocha`, `playwright test` (also through `npx`), `node --test` | test |
-| `pytest`, `python -m pytest`/`unittest`, `manage.py test`, `go test`, `cargo test`·`build` | test · build |
+| `pytest`, `python -m pytest`/`unittest`, `manage.py test`, `go test`, `cargo test`·`nextest run`·`build` | test · build |
 | a `gate` string of `<repo>/.claude/pipelines/*.json` (whitespace-normalised) | `gate-*`, step `gate` if no kind word |
 | `gh run watch`/`view` `<id> --exit-status` (no `-R`/`--repo`) | kind `ci` row: `rc`, repo, short commit only |
 
@@ -264,7 +264,7 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 - Row when it is not (`npm test | tail -5`, `npm test; echo`): kind `run` = no `rc`, `res` `pass`·`fail`·`unknown`,
   `src` `sum` (read from the summary or Gradle's build line)·`none`, one step with `n`, `failed`, `skip`, `secs` (`null` = not known). ⚠It is
   never gate evidence: `requireGates` and every result count ignore it.
-- Summaries read: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo. A pass needs at least one passed
+- Summaries read: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo, cargo-nextest. A pass needs at least one passed
   test, none failed, no failure marker (also a printed `exit 1`) and output that was not cut; one failed test is a fail;
   the rest is `unknown`. Several runs in one call need one summary each, a loop never reads as a pass, and neither does a
   run under `timeout` unless the exit code is its own.
@@ -274,6 +274,10 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
   The line is read only when each test command names a task known to run tests: `test`, `test…UnitTest`, `connected…AndroidTest`,
   `jvmTest`, or `unit`·`integration`·`functional`·`acceptance`·`e2e`·`smoke`·`contract` + `Test(s)`. Any other name (`checkstyleTest`,
   `allTests`, `apiTest`) stays `unknown` unless Gradle prints a failed count.
+- Go is counted in packages, with and without `-v`, so that two runs compare. `go test -run` or `-skip`, and a failed run with lines
+  missing (`| tail`, `| grep`), keep their result but have no count. `go test -json` is not read.
+- `cargo nextest run` is read from its `Summary` line; a failed run that stopped at `4/10 tests run` counts as 10 tests. nextest runs no doctests,
+  so its count can be smaller than that of `cargo test`.
 - A test step names its tool in `runner`: `pytest`, `unittest` (also `manage.py test`), `jest`, `vitest`, `mocha`, `playwright`, `node`,
   `go`, `cargo`, `gradle` or `maven`. It comes from the command when every test run of the call names the same tool and no other tool's
   summary is in the output. A run that names none (`npm test`) is named by its summary, only when it is the call's one test run, its
