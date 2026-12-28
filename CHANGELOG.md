@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-28
+
+**Highlights**
+
+- Overview: each session card says how its last test run ended and how many code files were edited after it, such as "214 tests passed · 2 files edited after", so you can see whether the result still covers the code.
+- Harness and Findings: test runs are recorded in every project, also without a pipeline and when their output is cut, such as `npm test | tail -5`; tests left failing, or committed while failing, are listed in Findings.
+- Pipelines: "Usual steps without a pipeline" suggests a pipeline from the steps you repeat in a project; nothing is saved or sent before you confirm.
+
 ### Added
 
 - Overview: each session card says how its last test run ended and how many code files the session changed after it, with its edit tools or by name in a Bash command, such as "214 tests passed · 2 files edited after". An unknown result and a missing record are named as such, and a finished pipeline run that passed without any gate says "PASS · No gate".
@@ -15,6 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Findings: failed test runs are listed in every project, with or without a pipeline. A line opens when the tests stay failed for 30 minutes or a commit is made while they fail, and resolves when the same number of tests or more pass. A run of less than half the usual number of tests does not open a line. Test counts are kept for 30 days; commands, output and test names are not.
 - Findings: "Request stronger gate" on a gate, judge or test line that failed three or more times in 30 days. It shows a draft asking a session to propose a stronger check, and sends it only after you confirm.
 - Pipelines: "Usual steps without a pipeline" shows the steps you repeat in a project without a pipeline, such as "Live check 21 · Test 11", counted over 30 days of Claude Code work. It opens the pipeline that already has them, or offers a short draft to preview and save, or to have a session fit to your repository after you confirm. "Ignore" hides it until your steps change. Only step kinds, agent and skill names and counts are shown, never a command.
+- Pipelines: a repository where sessions often commit is listed as a project when it has steps to suggest, also when it has no pipeline yet.
+- Pipelines: "Start with recommended setup" also finds the test command of Gradle and Maven projects.
 - Harness: "Common to all projects" lists the check results of your user settings and plugins once, with the reason and the next step.
 - Structure: a search box above the «Edges» list finds edges by module name or id, kind, label, evidence file or symbol; `A → B` lists one direction only.
 - Structure: «Stylesheets» in the JSP and HTML preview picks CSS files of the repo, in order, for every preview of that project; useful when a page's stylesheets are not linked in the file itself. A file that is gone shows as «Not found».
@@ -34,9 +44,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Overview and Harness: a test run in which no test ran (all skipped, or no test files) no longer counts as a pass. "Gate runs" says "no tests ran", the session card shows the result as unknown, and such a run does not resolve a failure in Findings.
 - Overview, Harness and Findings: a test run that exits with code 0 although tests failed, such as Gradle or Maven told to ignore failures, no longer reads as a pass. "Gate runs" and the stage card in Pipelines say "exit code 0, but tests failed", the session card shows the result as unknown, and such a run does not resolve a failure in Findings. A gate still goes by the exit code.
-- Harness: Gradle tasks that only build test code, such as `assembleAndroidTest` or `testJar`, are no longer recorded as test runs.
-- Overview: when the viewer server stops, test results on session cards disappear after two minutes instead of staying green.
-- Pipelines: when a new pipeline file is refused because something changed after the preview, the message appears above the preview, where it can be seen, instead of below it.
+- Pipelines: "Start with recommended setup" and a new pipeline file are written only as previewed. If a project file changed after the preview, nothing is written and the new preview is shown. When a new pipeline file is refused, the message appears above the preview, where it can be seen, instead of below it.
+- Findings: "Request fix" sends exactly the text shown in its preview; a refresh while the preview was open could change it.
 - Tour: the steps for an empty Pipelines tab and for security checks name the buttons that are really on the screen, and the demo offers the "Review only" template the tour mentions.
 - Harness: a project that records many gate and test runs no longer pushes out the records of other projects. Each project keeps its own latest runs.
 - Settings: when `disableAllHooks` or your organization's `allowManagedHooksOnly` keeps Chouette's hooks from running, the «Approval hook» row says «Hook turned off» with the reason, and a warning says that «Awaiting approval» will not show. Both used to look connected.
@@ -46,7 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Harness and Diagnostics: a hook's name no longer shows a piece of its command's arguments, such as the value of a flag. A hook is named after its script when that is certain, otherwise after the interpreter (`node`, `bash`) or «command».
 - Harness and Diagnostics: a hook with inline code or a flag before its script no longer opens, describes or reports as missing a file that is only an argument.
 - Harness: when an organization's managed settings add a hook on Bash, your own Bash hooks no longer show about twice their runs and half their average time. Days recorded before this update still read `≤`. The hook overhead total is exact and no longer carries `≤`.
-- Timeline: «Window summary» reads the most recently active repos first. In a long window with many repos it left out the one being worked in and could show «≥0 gate runs».
+- Timeline: «Window summary» reads the most recently active repos first. In a long window with many repos it left out the one being worked in and could say «no gate runs».
 - Timeline: a subagent's row no longer shows small bars from before the subagent started; they came from queued messages copied from its parent session.
 - Diagnostics: while Claude Code updates itself, the viewer no longer reports the session lookup as slow, and sessions keep their identity as long as no session file changed.
 - The page updates more evenly on a busy machine: checking which sessions edited the same file no longer reads transcripts or runs git while the page waits. After a restart that warning can appear one update later.
@@ -72,6 +81,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: in the JSP and HTML preview, an imported stylesheet that is cut off or has a stray brace no longer breaks the page's own styles.
 - Structure: the JSP and HTML preview no longer applies alternate or disabled stylesheet links, and no longer says that parts were not rendered when every stylesheet and image was inlined.
 - Structure: with two source windows open, each preview shows its own latest mock data.
+- Structure: in the JSP and HTML preview, a mock data edit made just before switching to another file is saved to the file it was typed for; it could be saved to the other file.
 - Changes: a repository without commits lists its files and opens their diffs instead of «git failed».
 - Diffs, commit lists, run reports and fix requests work in a repository that holds a file named `HEAD`.
 - Timeline: «per commit» in «Window summary» divides the tokens of the chosen range by its commits; it used the current 5-hour window for any range. Commit and gate counts that may be incomplete are shown as «≥N».
@@ -1602,7 +1612,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - launchd labels default to neutral `io.chouette.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
-[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/bugsterran/chouette/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/bugsterran/chouette/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/bugsterran/chouette/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/bugsterran/chouette/compare/v0.26.0...v0.27.0
