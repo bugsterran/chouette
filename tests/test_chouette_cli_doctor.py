@@ -186,7 +186,12 @@ class Doctor(unittest.TestCase):
         rc, lines = self.run_doctor(plugin=True)
         self.assertEqual((rc, len(lines)), (1, 6))
         self.assertTrue(lines[4].startswith("FAIL") and "gone-clone" in lines[4] and "setup-claude --remove" in lines[4], lines[4])
-        for d in (entry(os.path.join(ROOT, "mcp", "chouette_mcp.py")), entry("$X/chouette_mcp.py"), entry("/x/other.py"), [], {"mcpServers": 1}):
+        old = {"mcpServers": {"sidereus": {"command": "python3", "args": [os.path.join(ROOT, "mcp", "sidereus_mcp.py")]}}}
+        self.put_settings(old, ".claude.json")      # registered before the project was renamed: that file is gone in every new clone
+        rc, lines = self.run_doctor(plugin=True)
+        self.assertTrue(rc == 1 and lines[4].startswith("FAIL") and "sidereus_mcp.py" in lines[4], lines)
+        other = {"mcpServers": {"sidereus": {"command": "python3", "args": ["/x/gone/server.py"]}}}
+        for d in (other, entry(os.path.join(ROOT, "mcp", "chouette_mcp.py")), entry("$X/chouette_mcp.py"), entry("/x/other.py"), [], {"mcpServers": 1}):
             self.put_settings(d, ".claude.json")      # present, not readable as a path, not ours, broken: nothing said
             self.assertEqual(self.run_doctor(plugin=True)[0], 0, d)
 

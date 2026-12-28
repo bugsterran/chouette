@@ -208,17 +208,18 @@ def _no_file(p):
     return False
 
 
-def _mcp_scripts(home):
-    """Script paths of the user-scope MCP server `chouette` when it is Chouette's."""
+def _mcp_scripts(home, old=False):
+    """Script paths of the user-scope MCP server `chouette` when it is Chouette's; `old` = the one under the project's former name."""
     from chouette import config, setup_remove as sr    # lazy: the launcher must not pull the viewer package at import
+    name, files = (sr.SR_OLD, sr.SR_OLD_MCP) if old else ("chouette", (sr.SR_MCP,))
     out = []
     for f, _dir in sr._mcp_files(home):
         try:
-            e = json.loads(config.read_text(f))["mcpServers"]["chouette"]
+            e = json.loads(config.read_text(f))["mcpServers"][name]
             words = [e.get("command")] + (e["args"] if isinstance(e.get("args"), list) else [])
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             continue
-        out += [sr._path(w) for w in words if sr._runs({"command": w}, (sr.SR_MCP,))]
+        out += [sr._path(w) for w in words if sr._runs({"command": w}, files)]
     return [p for p in out if p]
 
 
@@ -235,7 +236,7 @@ def gone_scripts(home):
     from chouette import hook_connect, setup_remove as sr    # lazy: the launcher must not pull the viewer package at import
     d = hook_connect._read(os.path.join(home, "settings.json"))[1] or {}
     ours = sr.scan(d.get("hooks"), sr.names(B.ASSET_DIR), os.path.join(B.ASSET_DIR, "hooks"))["ours"]
-    return sorted({x[3] for x in ours if _no_file(x[3])}), sorted({p for p in _mcp_scripts(home) if _no_file(p)})
+    return sorted({x[3] for x in ours if _no_file(x[3])}), sorted({p for p in _mcp_scripts(home) + _mcp_scripts(home, old=True) if _no_file(p)})
 
 
 def _gone_lines(home):
