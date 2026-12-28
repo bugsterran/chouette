@@ -267,10 +267,10 @@ def fold(cells, now, head=""):
         big = max((v for k, v in e["big"].items() if not other(k, by)), default=0) if e else 0
         if let == "f" and not (n and n < FR_PART * max(_usual(sizes), big)):
             e = e or {"t0": ts, "end": None, "why": "", "need": 0, "of": "", "met": True, "open": {}, "big": {}, "ig_at": [], "reds": []}
-            if n or e["met"]:   # a first red run without a count is taken as large as the largest recent pass, never as small
-                e.update(need=n or max(sizes, default=0), of=by)
-                e["big"][by] = max(e["big"].get(by, 0), e["need"])
             o = e["open"].pop(by, None)
+            if n or e["met"] or not e["need"]:   # ⚠a red run without a count: its tool's open size, else the largest recent pass, never less
+                e.update(need=n or (o["need"] if o else 0) or max(sizes, default=0), of=by)
+                e["big"][by] = max(e["big"].get(by, 0), e["need"])
             need = n or (o["need"] if o else max(_sizes(ps, by, True), default=0))
             e["open"][by] = {"need": need if other(e["of"], by) else min(need, e["need"]), "nf": failed}
             for k, o in e["open"].items() if n else ():   # ⚠a red of `a && b` names no tool and has both sizes: the red of `a` sets it

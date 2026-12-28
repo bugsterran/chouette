@@ -218,6 +218,22 @@ class Tools(unittest.TestCase):
         self.assertEqual(self.short(*(none + [by(P, 7000, "p", 976), by(J, 100, "p", 100)])), [(None, None, 100)])
         self.assertEqual(self.short(c(9900, "p", 976), by(J, 9000, "f"), by(J, 100, "p", 3)), [(976, None, None)])
 
+    def test_red_without_count_keeps_the_size_of_its_tool(self):   # R2
+        """The pass of another tool between two reds of one tool: the second red has no count, the size of the first one holds."""
+        P, J = self.PY, self.JS
+        q = [by(J, 9000, "f", 100, 2), by(P, 8000, "p", 976), by(J, 7000, "f")]
+        self.assertEqual(self.short(*q), [(100, None, None)])
+        for n in (3, 99):
+            self.assertEqual(self.short(*(q + [by(J, 100, "p", n)])), [(100, None, None)])
+        self.assertEqual(self.short(*(q + [by(J, 100, "p", 100)])), [(100, None, 100)])
+
+    def test_later_red_without_count_takes_a_known_size(self):   # R2
+        """The first red of an episode has no size at all, a later one of another key has: the known size holds."""
+        q = [by(self.JS, 9000, "p", 100), by(self.PY, 8000, "f"), c(7000, "f")]
+        self.assertEqual(self.short(*q), [(100, None, None)])
+        self.assertEqual(self.short(*(q + [c(100, "p", 3)])), [(100, None, None)])
+        self.assertEqual(self.short(*(q + [c(100, "p", 100)])), [(100, None, 100)])
+
     def test_full_passes_close_every_order(self):   # R2: here and on the session card
         """Runs of two tools and of none in every order of three, then one full pass of each tool."""
         SV, P, J = chouette("sess_verdict"), self.PY, self.JS
