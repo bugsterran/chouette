@@ -28,6 +28,7 @@ Every blocking finding carries file:line + the rule or failure scenario + a shor
 - A real defect of this diff that need not stop it. Same evidence as a blocking one. Style, naming, cleanup and comment wording are never listed.
 
 ## Output (fixed format, ≤25 lines, nothing else)
+A section without findings is one line, `- none`. The rule or scenario stands outside backticks; a longer excerpt may be a fence right after its finding.
 ```
 VERDICT: CLEAN|BLOCKING
 BLOCKING:

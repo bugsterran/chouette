@@ -31,6 +31,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `start --install-service` starts an installed but stopped macOS service again, and says so when the service is already running.
 - `chouette status`, `stop` and `start --install-service` no longer take a viewer you started by hand for the macOS login service when that service is stopped. `status` shows such a service as "not loaded".
 - The output of `chouette setup-claude` has no lines starting with `#` any more. Pasted into a macOS terminal, they ran as commands.
+- `setup-claude --write` adds every hook. Three pipeline hooks were left out, and `chouette doctor` still said "OK". If you set up by hand, run it once more; it adds only what is missing.
+- `setup-claude --write` changes only the hooks part of `settings.json` and keeps the rest byte for byte. It refuses a file it can't edit safely, and a file that changed while it waited for your answer.
+- `chouette start --port N` moves the running viewer to that port. It used to start a second viewer, and the first one could no longer be stopped with `chouette stop`.
+- `chouette stop` stops a viewer that is still starting. It used to say the viewer had already stopped and left it running.
+- `chouette doctor` and `setup-claude --write` report hooks or an MCP server left from a deleted folder. `doctor` suggests another port when a different program uses this one.
+- Setup commands: Ctrl-C, Ctrl-D or a read-only folder no longer ends in a Python traceback.
+- Settings previews no longer show commands, URLs, headers or `env` values of hooks that Chouette is not adding or removing.
+- "Connect" says which hook event to fix when a settings file has an unexpected shape there. It used to fail with an error.
+- The warning strip: a click dismisses only the warning shown, so the next one can be read and copied. Double-clicking to select text no longer dismisses anything.
+- Findings, Overview and Harness: a test tool that is not installed, or that finds no tests, no longer shows as "Tests failed".
+- Findings, Overview and Harness: a Go or Cargo test run cut by `head` or `grep` no longer counts as passed, and failed Mocha tests are counted when another tool passes in the same command.
 - Harness: a pipx or uv install no longer shows a self-check command that needs a clone.
 - Settings › Features no longer lists needed items that are not in the list.
 

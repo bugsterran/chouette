@@ -150,7 +150,7 @@ def classify(cmd, cwd):
         if run:
             repo = repo_of(cwd, target)
             if plain and repo and _norm(rest) in gates(repo):
-                run = dict(run, own_ok=True, own_fail=True)   # a pipeline gate is one command: its exit code is its result (`timeout 600 npm test`)
+                run = dict(run, own_ok=True, own_fail=True, gate=True)   # a pipeline gate is one command: its exit code is its result (`timeout 600 npm test`)
             else:
                 repo = repo_of(run["dir"], None)
             return "hook-" + run["kind"], run["kind"], repo, run
@@ -390,7 +390,7 @@ def _step(ev, name, secs, run, rc=None):
             gradle = gradle[0], True   # a failure line of any Gradle command here puts this green exit code in doubt
         elif not run.get("sure"):
             gradle = None   # ⚠not for zero() below: an unknown there is a PASS
-        res, passed, failed, skipped_ = _mod("evf_sum").read(text, cut, run["runs"], gradle)
+        res, passed, failed, skipped_ = _mod("evf_sum").read(text, cut, run["runs"], gradle, rc is None and run["part"])
         resp = ev.get("tool_response")   # ⚠a saved output is read from its end only: what ran first can stand above it
         part = cut or bool(isinstance(resp, dict) and resp.get("persistedOutputPath"))
         word = _mod("evf_sum").runner(text, run["names"], part or run["cut"])
@@ -413,6 +413,15 @@ def _step(ev, name, secs, run, rc=None):
     if zero:
         step["zero"] = True   # ⚠n 0 alone means «passed, count not known»; written only when true
     return res, step
+
+
+def _idle(ev, run, rc):
+    """True when a failed call of one named test tool ran no test: the tool is missing or found nothing to run.
+    ⚠Not for a pipeline gate: one that could not run is not passed, and a `run` row would leave its last green standing."""
+    if run.get("gate") or run["kind"] != "test" or run["runs"] != 1 or len(run["names"]) != 1 or run["cut"]:
+        return False
+    (text, cut), name, s = output_of(ev), run["names"][0], _mod("evf_sum")
+    return not cut and s.runner(text, [name]) == name and s.idle(text, rc, name)
 
 
 def _write(row):
@@ -478,7 +487,7 @@ def handle(ev):
     odd = ok and isinstance(resp, dict) and bool(resp.get("returnCodeInterpretation"))
     if odd and not run:
         return None
-    if run and (odd or not run["own_ok" if ok else "own_fail"]):
+    if run and (odd or not run["own_ok" if ok else "own_fail"] or not ok and _idle(ev, run, rc)):
         res, st = _step(ev, step, secs, run)
         if res == "pass" and (run["limited"] or not ok and run["alone"]):
             res, st = "unknown", dict(st, n=None, failed=None, skip=None)   # `timeout 60 go test ./... | tail` cut off after a green package

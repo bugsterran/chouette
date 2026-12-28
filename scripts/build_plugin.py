@@ -14,6 +14,7 @@ import re
 import shutil
 import sys
 
+USAGE = "Usage: build_plugin.py [--check | --version-check]   (no argument: rebuild plugin/ and the marketplace file)"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "plugin")
 MARKET = os.path.join(ROOT, ".claude-plugin", "marketplace.json")
@@ -215,6 +216,13 @@ def unbumped():
 
 
 def main(argv):
+    if "-h" in argv or "--help" in argv:
+        print(USAGE)
+        return 0
+    bad = [a for a in argv if a not in ("--check", "--version-check")]
+    if bad:   # ⚠before any write: an ignored argument ran a full build
+        print("unknown argument: %s\n%s" % (" ".join(bad), USAGE), file=sys.stderr)
+        return 2
     if "--version-check" in argv:
         problem, bad = unbumped()
         if problem:

@@ -188,7 +188,7 @@ launchd 는 `~` 를 풀지 않는다. `MAILBOX_DIR` 등 변수는 `EnvironmentVa
 | 올리기 | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 | 재시작 | `launchctl kickstart -k gui/$(id -u)/io.chouette.viewer` |
 | 내리기 | `launchctl bootout gui/$(id -u)/io.chouette.viewer` |
-| 제거. 내린 뒤에 한다(안 지우면 stop/status 가 서비스가 있다고 본다) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
+| 제거. 내린 뒤에 한다(지우기 전에는 `status` 에 «설치됨 (포트 N), 내려가 있음» 으로 나온다) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 
 Windows(확인 못 함): `--install-service` 가 로그온 작업 `Chouette` 를 만든다(`schtasks /Create /SC ONLOGON`,
 `pythonw.exe chat_server.py --no-open` 실행). 죽으면 다시 뜨지 않는다. 만들 때 관리자 권한이 필요할 수 있다.

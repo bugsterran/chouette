@@ -369,6 +369,35 @@ class TestSummary(unittest.TestCase):
             self.assertEqual(read(text, cut=True), UNKNOWN)
         self.assertEqual(read(VITEST_RED, cut=True), ("fail", 2, 1, 1))
 
+    def test_part_of_the_lines(self):
+        """go and cargo print one line per package: with a line missing they prove no pass, but a failure still counts."""
+        go = "ok  \tm/a\t0.1s\nok  \tm/b\t0.1s\n"
+        for text in (go, CARGO, "=== RUN   TestA\n--- PASS: TestA (0.00s)\n" + go):
+            self.assertEqual((read(text)[0], read(text, part=True)), ("pass", UNKNOWN))
+        for text in (GO_V, CARGO_RED, go + "FAIL\tm/c\t0.1s\n"):
+            self.assertEqual(read(text, part=True), read(text))
+            self.assertEqual(read(text)[0], "fail")
+        for text in (VITEST, JEST, NODE, PYTEST, UNITTEST, MAVEN):
+            self.assertEqual(read(text, part=True)[0], "pass")
+
+    def test_mocha_failures(self):
+        self.assertEqual(read("  18 passing (12ms)\n  1 pending\n  2 failing\n\n  1) x\n"), ("fail", None, 2, None))
+        self.assertEqual(read("\x1b[31m  2 failing\x1b[0m\n5 passed in 0.10s\n", runs=2), ("fail", None, 2, None))
+        for text in ("  20 passing (12ms)\n", "the log said 2 failing\n", "2 failing tests\n"):
+            self.assertEqual(read(text), UNKNOWN)
+
+    def test_idle_tool_and_code_must_fit(self):
+        """The proof is a line of that tool with the exit code it has then."""
+        gone, none = "zsh:1: command not found: pytest\n", "No test files found, exiting with code 1\n"
+        for text in (gone, "bash: line 3: pytest: command not found\n", "sh: 1: pytest: not found\n", "env: pytest: No such file or directory\n", "zsh:1: no such file or directory: ./.venv/bin/pytest\n"):
+            self.assertIs(evf_sum.idle(text, 127, "pytest"), True, text)
+            self.assertIs(evf_sum.idle(text, 1, "pytest"), False, text)
+        for text, rc, name, want in ((none, 1, "vitest", True), (none, 1, "pytest", False), (none, 2, "vitest", False), (none + "  3 passing (5ms)\n", 1, "vitest", False),
+                                     (none + "FAIL x\n", 1, "vitest", False), (gone + "2 failing\n", 127, "pytest", False), (gone, 127, None, False), (None, 127, "pytest", False),
+                                     (gone + "y\n" * evf_sum.MAX_LINES, 127, "pytest", False), ("no tests ran in 0.01s\n", 5, "pytest", True),
+                                     ("no tests ran in 0.01s\n", 5, "jest", False), ("the test said: command not found: pytest\n", 127, "pytest", False)):
+            self.assertIs(evf_sum.idle(text, rc, name), want, (text and text[:50], rc, name))
+
     def test_bounds(self):
         pad = "x" * 80 + "\n"
         self.assertEqual(read(pad * 5000 + PYTEST), ("pass", 2, 0, 1))
@@ -406,7 +435,7 @@ class TestSummary(unittest.TestCase):
     def test_no_backtracking(self):
         """Work grows with the line count only: no regex may take more than its share on the longest line it is given."""
         n = evf_sum.MAX_LINE
-        rx = [v for v in vars(evf_sum).values() if isinstance(v, re.Pattern)] + [r for _, r in evf_sum._R_HINTS]
+        rx = [v for v in vars(evf_sum).values() if isinstance(v, re.Pattern)] + [r for _, r in evf_sum._R_HINTS] + [r[3] for r in evf_sum._I_LINES]
         self.assertGreater(len(rx), 15)
         for r in rx:   # no unbounded repeat inside a repeat
             self.assertIsNone(re.search(r"[+*]\)[+*]|\}\)[+*]", r.pattern), r.pattern)

@@ -78,10 +78,14 @@ class Doctor(unittest.TestCase):
     def test_hooks_elsewhere_count_by_basename(self):
         hooks = cli.setup_hooks(PY)["hooks"]
         # ⚠Script name by regex, not rsplit("/"): on Windows the command is `"py" "D:\...\hooks\x.py"`.
-        moved = {ev: [dict(g, hooks=[dict(h, command="python3 ~/.claude/hooks/" +
+        os.mkdir(os.path.join(self.home, "hooks"))
+        base = "python3 " + self.home.replace(os.sep, "/") + "/hooks/"
+        for n in cli.missing_hook_scripts({}, hooks):      # the scripts exist there: a hook whose file is gone is a FAIL of its own
+            open(os.path.join(self.home, "hooks", n), "w", encoding="utf-8").close()
+        moved = {ev: [dict(g, hooks=[dict(h, command=base +
                                           re.search(r"([\w.-]+\.py)['\"]?$", h["command"]).group(1))
                                      for h in g["hooks"]]) for g in gs] for ev, gs in hooks.items()}
-        self.assertIn("python3 ~/.claude/hooks/pl_mark.py", [h["command"] for gs in moved.values()
+        self.assertIn(base + "pl_mark.py", [h["command"] for gs in moved.values()
                                                               for g in gs for h in g["hooks"]])
         with open(os.path.join(self.home, "settings.json"), "w", encoding="utf-8") as f:
             json.dump({"hooks": moved}, f)
@@ -93,6 +97,39 @@ class Doctor(unittest.TestCase):
             json.dump({"hooks": moved}, f)
         line = self.run_doctor()[1][3]
         self.assertTrue(line.startswith("FAIL") and "(pl_mark.py)" in line, line)
+
+    def put_settings(self, d, name="settings.json"):
+        with open(os.path.join(self.home, name), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+
+    def test_script_missing_under_one_matcher_fails(self):
+        hooks = cli.setup_hooks(PY)["hooks"]
+        hooks["PreToolUse"] = [g for g in hooks["PreToolUse"] if g.get("matcher") != "Task|Agent|SendMessage"]
+        self.put_settings({"hooks": hooks})
+        line = self.run_doctor()[1][3]
+        self.assertTrue(line.startswith("FAIL") and "(pl_flow.py, pl_mark.py)" in line, line)
+
+    def test_hooks_of_a_deleted_clone_fail_and_name_remove(self):
+        def moved(code):
+            return {ev: [dict(g, hooks=[dict(h, command=h["command"].replace(ROOT, code)) for h in g["hooks"]]) for g in gs]
+                    for ev, gs in cli.setup_hooks(PY)["hooks"].items()}
+        self.put_settings({"hooks": moved(os.path.join(self.home, "gone-clone"))})
+        for plugin in (False, True):      # those entries block prompts with the plugin on as well
+            rc, lines = self.run_doctor(plugin=plugin)
+            self.assertEqual((rc, len(lines)), (1, 5))
+            self.assertTrue(lines[3].startswith("FAIL") and "no longer exist" in lines[3] and "gone-clone" in lines[3], lines[3])
+            self.assertIn("setup-claude --remove", lines[3])
+
+    def test_mcp_server_of_a_deleted_clone(self):
+        def entry(p):
+            return {"mcpServers": {"chouette": {"command": "python3", "args": [p]}}}
+        self.put_settings(entry(os.path.join(self.home, "gone-clone", "mcp", "chouette_mcp.py")), ".claude.json")
+        rc, lines = self.run_doctor(plugin=True)
+        self.assertEqual((rc, len(lines)), (1, 6))
+        self.assertTrue(lines[4].startswith("FAIL") and "gone-clone" in lines[4] and "setup-claude --remove" in lines[4], lines[4])
+        for d in (entry(os.path.join(ROOT, "mcp", "chouette_mcp.py")), entry("$X/chouette_mcp.py"), entry("/x/other.py"), [], {"mcpServers": 1}):
+            self.put_settings(d, ".claude.json")      # present, not readable as a path, not ours, broken: nothing said
+            self.assertEqual(self.run_doctor(plugin=True)[0], 0, d)
 
     def test_windows_quoted_hook_commands_match(self):
         import ntpath
@@ -113,7 +150,10 @@ class Doctor(unittest.TestCase):
             self.assertEqual(cli.missing_hook_scripts({"hooks": drop}, h), ["pl_mark.py"])
 
     def test_foreign_server_fails_busy_passes(self):
-        self.assertTrue(self.run_doctor(plugin=True, code=404)[1][4].startswith("FAIL"))
+        line = self.run_doctor(plugin=True, code=404)[1][4]
+        self.assertTrue(line.startswith("FAIL"))
+        self.assertIn("start --port N", line)      # a plain `start` would only refuse
+        self.assertNotIn("--port N", self.run_doctor(plugin=True, code=0)[1][4])
         self.assertTrue(self.run_doctor(plugin=True, code=cli.BUSY)[1][4].startswith("OK"))
 
     def test_other_data_dir_viewer_fails(self):

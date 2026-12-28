@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **Settings previews printed values of other people's hooks** (`chouette/hook_connect.py` `_diff` · `_masked` · `_lines`).
+  - Cause: the whole `hooks` member counted as ours, so a rewritten one-line file printed another hook's `headers` or `env`; `splitlines()` also cuts at a raw U+2028, U+2029 or U+0085 inside a JSON string, and the rest was no longer seen as a string.
+  - ⇒ Under `hooks` only entries whose count differs between old and new are readable; in the rest only `type` and `matcher` are. Lines end at `\r\n`, `\n`, `\r` (`_lines`).
+  - ⚠Compare entries as parsed JSON, not as text: the rewrite normalises escapes and floats, and a kept entry would read as edited. ⚠Never `splitlines()` on text that is masked by line. Tests: `tests/test_hook_connect_mask.py`.
+
 - **Uninstall: the default account, and a clone that is already gone** (`chouette/setup_remove.py` `_mcp_files` · `_owner`).
   - `CLAUDE_CONFIG_DIR=~/.claude` is not the default account: Claude Code then reads `~/.claude/.claude.json`, not `~/.claude.json`. ⇒ The default runs `claude mcp remove` with the variable unset; both files are checked.
   - A hook whose script is gone exits 2 and blocks every prompt. ⇒ A missing `hooks/<shipped name>.py` counts as ours.
@@ -11,6 +16,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠A folder named by a session record, the registry, prefs or `CLAUDE_CONFIG_DIR` may be a project's `.claude` (relative variable): only `~/.claude`, `~/.claude-*` or a folder with its own `.claude.json` outside a repo is written (`_is_account`).
   - ⚠Never preview a settings file with a whole-file diff: `hook_connect._mask` works per line, so a one-line file printed its `env` values. Only the `hooks` member goes in.
   - ⚠Everywhere else (`setup-claude --write`, «Connect», hook removal, plugin switch) `hook_connect._lines_of` opens a line only when it lies wholly inside our member; counting a line that merely touches it showed the values beside it.
+  - ⚠`$` and a backtick are literal only inside single quotes (`_literal`; `--write` quotes a clone path that way); bare or in double quotes the entry is kept and named.
   - ⚠On Windows `/c/x` (Git Bash) must become `C:/x` before the stat, or a live foreign script reads as gone. Tests: `tests/test_cli_setup_remove.py`.
 
 - **`start --install-service` said success with the service booted out** (`chouette_cli.py` `install_service`).
@@ -223,7 +229,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   ⚠Never write the whole file back from a dict, and never clamp a settings value — the page confirms the exact number.
 - ★**Windows `os.kill(pid, 0)` is not a probe — it terminates the target** (2026-09-28, Windows phase 1). ⇒ liveness goes through `pid_alive` (chouette/config.py; `chouette_cli.py` falls back to «gone» on Windows until it exists). ⚠Never write `os.kill(pid, 0)` in code that can run on Windows.
 - ★**Launcher tab opens only on the run that created `config.local.json`** (2026-09-28, `chouette_cli.py start`). ⇒ `cmd_start` calls `webbrowser.open` only when `ensure_config()` returned True. ⚠Do not open on every start — the user keeps one tab (rule 5), same reason the plist passes `--no-open`.
-- ★**Launcher single spawn guard** (2026-09-28). ⇒ `start` spawns nothing when `/api/state` answers, and waits (no second spawn) while `chouette.pid` holds a live pid still booting; `stop` kills only that recorded pid, only while it is alive and its port answers, and leaves a launchd/schtasks-owned viewer alone. ⚠Do not drop the answering check from `stop` — a reused pid would be killed.
+- ★**Launcher single spawn guard** (2026-09-28). ⇒ `start` spawns nothing when `/api/state` answers, and waits (no second spawn) while `chouette.pid` holds a live pid still booting; `stop` kills only that recorded pid, only while it is alive and either its port answers or its start time matches the record (still booting), and leaves a launchd/schtasks-owned viewer alone. ⚠A silent port without a start time (always so on Linux) is refused as unconfirmed: any process with `chat_server.py` in its command line passes the text check, so a reused pid would be killed.
 - ★**Demo mode `--demo`** (2026-09-24, for README screenshots). `chouette/demo.py install()` swaps `Handler._GET_ROUTES` · `_POST_ROUTES` in one place — only page paths are real, `/api/*` is a synthetic `World`, POST writes nothing. 0 background threads.
   - ⚠Every value must be invented — `tests/test_demo.py` scans every response against a real-name list (home path · real project names). If the list matches, fix the demo, never trim the list.
   - ⚠Times are relative to a base fixed once at install — if message `t` moves, incremental polling re-appends the same posts. `since` is `int()` (19-digit ns; as float the last post repeats).
@@ -561,3 +567,13 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - Cause: mode-bit asserts (Windows reports 0o666/0o777), `os.mkfifo` (absent on Windows) and node `import("<abs path>")` (Windows ESM needs a `file://` URL: `ERR_UNSUPPORTED_ESM_URL_SCHEME`, protocol `d:`).
 - ⇒ Mode asserts run only when `os.name != "nt"`; FIFO tests `skipUnless(hasattr(os, "mkfifo"))`; ESM loads go through `pathToFileURL(p).href` (as `test_i18n_flip.py` already did).
 - ⚠macOS/Linux gates cannot catch these — only the Windows CI job does; copy the `pathToFileURL` form for any new `import()` of a repo file.
+
+## `setup-claude --write` dropped hooks, rewrote the whole file, and ignored a deleted clone (`chouette_cli.py` `merge_hooks` · `splice_hooks` · `gone_scripts`)
+- Cause: presence was «this command under this event». One script sits under several matchers (`pl_flow.py`, `pl_mark.py`), so a fresh home lost 3 PreToolUse entries and a second run and `doctor` said all present. The file was also re-serialised (escapes, layout), and a `hooks` of another shape was replaced.
+- ⇒ Presence = event + covering matcher (`_covers`) + command (`doctor`: script name). Only the `hooks` member is spliced (`hook_connect._splice`), else refused. `gone_scripts` reads entries as `--remove` does. `tests/test_chouette_cli_setup_write.py` · `tests/test_chouette_cli_doctor.py`.
+- ⚠Never compare hooks by command or script name alone. A doctor test must point at scripts that exist: a missing file is a FAIL of its own.
+
+## `start --port N` left the first viewer running with no way to stop it (`chouette_cli.py` `_move_from`)
+- Cause: `spawn` overwrites `chouette.pid`, the only handle on the process, and only a record of the same port was looked at.
+- ⇒ A recorded viewer on another port is stopped first, behind the same pid and answer checks as `stop`; one that cannot be confirmed starts nothing. `tests/test_cli.py` `MovePort`.
+- ⚠Check that N is free before the stop. `port_bound` needs `SO_REUSEADDR` off Windows, or a port left seconds ago (TIME_WAIT) reads as taken and moving back is refused.

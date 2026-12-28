@@ -7,9 +7,9 @@ once the viewer answers (`--install-service` saves it first: the service reads t
 
 start   first run copies config.example.json -> config.local.json (never overwrites), then runs
         chat_server.py --no-open detached, records DATA_DIR/chouette.pid and waits for the viewer to answer (PROBE_PATH).
-        Opens a browser tab only with --open.
+        Opens a browser tab only with --open. A recorded viewer on another port is stopped first (one viewer per data dir).
         --demo runs chat_server.py --demo in the foreground (port --port or 18799); no config, no pid record.
-stop    stops only the pid this launcher recorded, and only while that pid is alive and its port answers.
+stop    stops only the pid this launcher recorded, and only while that pid is alive and is the viewer it started.
         A viewer owned by launchd/schtasks (on that port) is left alone.
 status  prints what it sees; writes nothing.
 doctor  one OK/FAIL line per setup check (Python, git, claude, hooks, viewer; Windows interpreter); exit 1 on a FAIL.
@@ -134,6 +134,10 @@ MSG = {
     "stop_other": ("%d 포트의 Chouette 는 이 데이터 폴더에서 `{cmd} start` 로 띄운 것이 아니거나 `--demo` 입니다 — 띄운 터미널에서 Ctrl+C 로, 또는 그 데이터 폴더에서 멈추세요.",
                    "The Chouette on port %d was not started with `{cmd} start` from this data dir, or is a `--demo` — stop it with Ctrl+C in its own terminal, or from that data dir."),
     "no_pid": ("실행 기록(chouette.pid)이 없습니다 — 할 일이 없습니다.", "No run record (chouette.pid) — nothing to do."),
+    "move_unsure": ("이 데이터 폴더의 Chouette(pid %d, 포트 %d)인지 확인하지 못했거나 아직 응답이 없어 아무것도 시작하지 않았습니다 — "
+                    "그 프로세스를 확인하거나 잠시 뒤 다시 실행하세요.",
+                    "Nothing started: this data dir's recorded viewer (pid %d, port %d) can't be confirmed or is not answering yet — "
+                    "check that process, or try again shortly."),
     "gone": ("기록된 프로세스(pid %d)는 이미 멈췄습니다 — 기록을 지웠습니다.",
              "The recorded process (pid %d) already stopped — record removed."),
     "pid_unsure": ("pid %d 가 Chouette 인지 확인하지 못해 멈추지 않았습니다 — 직접 확인하고 멈추세요.",
@@ -188,6 +192,11 @@ MSG = {
     "dr_hooks_none": ("플러그인 없음, %s 에 빠진 훅 있음", "no plugin, hooks missing from %s"),
     "dr_hooks_fix": ("Claude Code 에서 /plugin install chouette@chouette 또는 {cmd} setup-claude --write",
                      "/plugin install chouette@chouette in Claude Code, or {cmd} setup-claude --write"),
+    "dr_hooks_gone": ("%s 의 훅이 없는 스크립트를 실행합니다(모든 프롬프트가 막힐 수 있음): %s",
+                      "hooks in %s run scripts that no longer exist (this can block every prompt): %s"),
+    "dr_mcp": ("MCP 서버 chouette", "MCP server chouette"),
+    "dr_mcp_gone": ("등록된 스크립트가 없습니다: %s", "its registered script no longer exists: %s"),
+    "dr_gone_fix": ("{cmd} setup-claude --remove 를 실행한 뒤 다시 연결하세요", "run {cmd} setup-claude --remove, then connect again"),
     "dr_viewer": ("뷰어 응답", "viewer answering"),
     "dr_viewer_other": ("Chouette 가 아닌 응답 %d", "non-Chouette answer %d"),
     "dr_viewer_taken": ("다른 Chouette(다른 데이터 폴더)", "another Chouette (different data dir)"),
@@ -222,6 +231,11 @@ MSG = {
                   "%s is a symlink — not writing it. Merge into the real file by hand."),
     "w_invalid": ("%s 를 JSON 객체로 읽지 못했습니다 — 쓰지 않습니다. 파일을 고친 뒤 다시 실행하세요.",
                   "%s is not a valid JSON object — not writing it. Fix the file and rerun."),
+    "w_shape": ("%s 의 `hooks` 는 객체여야 하고 그 안의 이벤트 값은 모두 목록이어야 합니다 — 쓰지 않습니다. 파일을 고친 뒤 다시 실행하세요.",
+                "`hooks` in %s must be an object whose events are all lists — not writing it. Fix the file and rerun."),
+    "w_unsafe": ("%s 는 안전하게 고칠 수 없는 형식입니다(중복 키, 깨진 문자 등) — 쓰지 않습니다. 파일을 고친 뒤 다시 실행하세요.",
+                 "%s can't be edited safely (a repeated key or a broken character?) — not writing it. Fix the file and rerun."),
+    "w_gone": ("경고: %s — 먼저 `{cmd} setup-claude --remove` 를 실행하세요.", "Warning: %s — run `{cmd} setup-claude --remove` first."),
     "w_nothing": ("바꿀 것이 없습니다.", "Nothing to change."),
     "w_ask": ("적용할까요? [y/N] ", "Apply? [y/N] "),
     "w_notty": ("터미널이 아니라 묻지 못했습니다 — 아무것도 쓰지 않았습니다. 적용하려면 --yes 를 붙이세요.",
@@ -351,6 +365,8 @@ def port_bound(port):
     """True when something holds 127.0.0.1:port (our probe bind fails)."""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        if not IS_WIN:       # as the server binds: a port left moments ago (TIME_WAIT) is free. ⚠On Windows it would share a used port
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         s.bind(("127.0.0.1", int(port)))
         return False
     except OSError:
@@ -802,8 +818,10 @@ def cmd_start(port=None, install=False, open_tab=False):
         # ⚠single spawn guard: a recorded pid that is (or may be, None) still booting is waited for, never doubled.
         print(t("waiting", rec["pid"]))
     elif code == BUSY:
-        pass                 # something already holds the port: a second server would only fail to bind
+        pass                 # something already holds the port: a second server would only fail to bind, and nothing is stopped for it
     else:
+        if rec and rec["port"] != port and not _move_from(rec, port):
+            return 1
         pid = spawn(port)
         print(t("started", pid, os.path.join(data_dir(), "viewer.err")))
     code = wait_up(port)
@@ -826,10 +844,47 @@ def cmd_start(port=None, install=False, open_tab=False):
     return 0
 
 
+def _move_from(rec, port):
+    """Stop the recorded viewer of another port before one starts on `port`. False = the reason is printed, start nothing.
+    ⚠spawn() overwrites the record, the only handle on that process: a second viewer would leave the first one unstoppable."""
+    mine = rec_running(rec)
+    if mine is False:
+        return True
+    if port_bound(port):     # ⚠before the stop: a taken port must not cost the running viewer
+        print(t("other_chouette", port))
+        return False
+    code = answering(rec["port"])
+    if mine is None or not (is_chouette(code) or code == BUSY):
+        print(t("move_unsure", rec["pid"], rec["port"]))
+        return False
+    return _stop_recorded(rec, code)
+
+
 def _keep_port(port, explicit):
     # ⚠Saved only once the viewer answers: a port that failed to start must not become the next default.
     if explicit and not save_port(port):
         print(t("port_unsaved", mailbox_config.config_path()))
+
+
+def _stop_recorded(rec, code):
+    """End the recorded viewer and drop its record; False when it is still there. `code` = its answering() just now.
+    ⚠Only behind the rec_running() guard."""
+    def up():      # ⚠a silent port proves nothing about a viewer that never answered (still booting): watch the process instead,
+        # and not by pid_alive(): the `start` that waits for it is its parent, so a killed one stays a zombie with a live pid
+        return answering(rec["port"]) if code else rec_running(rec) is not False
+    # ⚠On Windows this is TerminateProcess (no cleanup).
+    os.kill(rec["pid"], signal.SIGTERM)
+    end = _now() + STOP_WAIT_S
+    left = up()
+    while left and _now() < end:
+        _sleep(0.3)
+        left = up()
+    if left and pid_alive(rec["pid"]):
+        print(t("not_stopped", rec["pid"]))     # keep the record: it is still the only handle on that process
+        return False
+    _drop_pid()
+    print(t("stopped", rec["pid"]))
+    return True
 
 
 def cmd_stop(port=None):
@@ -845,27 +900,16 @@ def cmd_stop(port=None):
         print(t("stop_other", port) if is_chouette(answering(port)) else t("no_pid"))
         return 0
     code = answering(rec["port"])
-    # BUSY + live pid = our server, just slow: still ours to stop, never «already stopped».
-    if mine is None:
+    # BUSY or no answer + live pid = our server, slow or still booting: still ours to stop, never «already stopped».
+    # ⚠Silent port and no start time (Linux): a reused pid with chat_server.py in its command line looks the same, so refuse.
+    if mine is None or (mine and code == 0 and (_pid_info(rec["pid"]) or (None,))[0] is None):
         print(t("pid_unsure", rec["pid"]))
         return 1
-    if not (mine and (is_chouette(code) or code == BUSY)):
+    if not (mine and (is_chouette(code) or code in (BUSY, 0))):
         _drop_pid()
         print(t("gone", rec["pid"]))
         return 0
-    # ⚠On Windows this is TerminateProcess (no cleanup) — safe only behind the pid + answering guard above.
-    os.kill(rec["pid"], signal.SIGTERM)
-    end = _now() + STOP_WAIT_S
-    code = answering(rec["port"])
-    while code and _now() < end:
-        _sleep(0.3)
-        code = answering(rec["port"])
-    if code and pid_alive(rec["pid"]):
-        print(t("not_stopped", rec["pid"]))     # keep the record: it is still the only handle on that process
-        return 1
-    _drop_pid()
-    print(t("stopped", rec["pid"]))
-    return 0
+    return 0 if _stop_recorded(rec, code) else 1
 
 
 def cmd_status(port=None):
@@ -998,36 +1042,59 @@ def plugin_installed(home):
     return any(s not in PROJECT_SCOPES for s in plugin_scopes(home))
 
 
+def _hook_rows(hooks):
+    """[(event, matcher, command)] of a `hooks` value of any shape."""
+    return [(ev, g.get("matcher"), h["command"]) for ev, groups in (hooks.items() if isinstance(hooks, dict) else ())
+            for g in (groups if isinstance(groups, list) else ()) if isinstance(g, dict)
+            for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else ())
+            if isinstance(h, dict) and isinstance(h.get("command"), str)]
+
+
+def _covers(have, want):
+    """True when a hook under matcher `have` also runs for everything `want` matches."""
+    every = (None, "", "*", ".*")
+    if have in every or have == want:
+        return True
+    if want in every or not all(isinstance(m, str) and re.fullmatch(r"[\w|-]+", m) for m in (have, want)):
+        return False
+    return set(want.split("|")) <= set(have.split("|"))
+
+
 def merge_hooks(settings, hooks):
-    """Copy of settings with every hook command of `hooks` not yet present under its event appended (exact command match)."""
-    out = dict(settings)
-    cur = out.get("hooks") if isinstance(out.get("hooks"), dict) else {}
-    cur = dict(cur)
+    """Copy of settings with every hook of `hooks` appended that no entry of its event runs yet (exact command, covering matcher).
+    ⚠The matcher counts: one script sits under several matchers of an event, and the command alone dropped three PreToolUse entries."""
+    out, cur = dict(settings), dict(settings.get("hooks") or {})
+    have = _hook_rows(cur)
     for ev, groups in hooks.items():
-        have = list(cur.get(ev)) if isinstance(cur.get(ev), list) else []
-        seen = {h.get("command") for g in have if isinstance(g, dict)
-                for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else []) if isinstance(h, dict)}
-        added = False
         for g in groups:
-            new = [h for h in g.get("hooks", []) if h.get("command") not in seen]
+            new = [h for h in g.get("hooks", []) if not any(
+                e == ev and c == h.get("command") and _covers(m, g.get("matcher")) for e, m, c in have)]
             if new:
-                have.append(dict(g, hooks=new))
-                seen.update(h.get("command") for h in new)
-                added = True
-        if added:
-            cur[ev] = have
-    if cur != (settings.get("hooks") if isinstance(settings.get("hooks"), dict) else {}):
-        out["hooks"] = cur
+                cur[ev] = list(cur.get(ev) or []) + [dict(g, hooks=new)]
+                out["hooks"] = cur
     return out
 
 
-def _indent_of(text):
-    """The file's JSON indent (first indented line), default 2; a tab stays a tab."""
-    m = re.search(r"\n([ \t]+)\S", text)
-    if not m:
-        return 2
-    ws = m.group(1)
-    return "\t" if ws.startswith("\t") else len(ws)
+def splice_hooks(raw, want):
+    """settings.json bytes `raw` (None = no file) with only the `hooks` member set to want["hooks"], or None when the edit can't be
+    proven to leave the rest alone (a repeated key, a lone surrogate)."""
+    from chouette import cc_settings, hook_connect, setup_remove    # lazy: the launcher must not pull the viewer package at import
+    bom = b"\xef\xbb\xbf" if raw and raw.startswith(b"\xef\xbb\xbf") else b""
+    text = raw[len(bom):].decode("utf-8") if raw and raw.strip() else "{}\n"
+    try:
+        json.dumps(want, ensure_ascii=False).encode("utf-8")
+        sp = None if setup_remove._twice(text.encode("utf-8")) else hook_connect._splice(text, [("hooks", want["hooks"])])
+        if sp is None or json.loads(sp[0]) != want:
+            return None
+    except ValueError:
+        return None
+    new, spans = sp
+    mem = cc_settings._members(text)[1]
+    if mem:      # else `{}`: nothing around it to keep
+        a, b = next(((x[1], x[4]) for x in mem if x[0] == "hooks"), (mem[-1][4], mem[-1][4]))
+        if new[:a] != text[:a] or new[spans[0][1]:] != text[b:]:
+            return None
+    return bom + new.encode("utf-8")
 
 
 def mcp_add_argv(claude, python, code=ASSET_DIR, win=None):
@@ -1043,14 +1110,14 @@ def _argv_text(argv):
     return " ".join(_shq(a) for a in argv)
 
 
-def _write_settings(path, text):
+def _write_settings(path, data):
     """Atomic replace that keeps the original file mode."""
     d = os.path.dirname(path) or "."
     os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".settings.", suffix=".tmp", dir=d)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-            f.write(text)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
         if os.path.exists(path):
             shutil.copymode(path, tmp)
         os.replace(tmp, path)
@@ -1072,33 +1139,72 @@ def _hooks_diff(old, new, path):
     return hook_connect._diff(old, new, path, *own)
 
 
+def _no_file(p):
+    """True only when `p` certainly does not exist: a denied read or a disk that is not attached now is not «gone»."""
+    from chouette import setup_remove
+    try:
+        os.stat(p)
+    except (FileNotFoundError, NotADirectoryError):
+        return not (setup_remove._disk_off(p) or setup_remove._disk_off(os.path.realpath(p)))
+    except (OSError, ValueError):
+        pass
+    return False
+
+
+def gone_scripts(home):
+    """([hook scripts], [MCP server scripts]) of Chouette that this account still runs although the file is gone (a deleted clone).
+    Same reading as `--remove`, so whatever is named here is what it takes out."""
+    from chouette import config, hook_connect, setup_remove as sr    # lazy: the launcher must not pull the viewer package at import
+    d = hook_connect._read(os.path.join(home, "settings.json"))[1] or {}
+    ours = sr.scan(d.get("hooks"), sr.names(ASSET_DIR), os.path.join(ASSET_DIR, "hooks"))["ours"]
+    mcp = []
+    for f, _dir in sr._mcp_files(home):
+        try:
+            e = json.loads(config.read_text(f))["mcpServers"]["chouette"]
+            words = [e.get("command")] + (e["args"] if isinstance(e.get("args"), list) else [])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            continue
+        mcp += [sr._path(w) for w in words if sr._runs({"command": w}, (sr.SR_MCP,))]
+    return sorted({x[3] for x in ours if _no_file(x[3])}), sorted({p for p in mcp if p and _no_file(p)})
+
+
+def _gone_lines(home):
+    """(hooks line or "", MCP line or "") for doctor and `--write`."""
+    hooks, mcp = [ps and ps[0] + (" (+%d)" % (len(ps) - 1) if len(ps) > 1 else "") for ps in gone_scripts(home)]
+    return (t("dr_hooks_gone", os.path.join(home, "settings.json"), hooks) if hooks else "",
+            t("dr_mcp_gone", mcp) if mcp else "")
+
+
 def cmd_setup_write(python, yes=False):
     """`setup-claude --write`: show the MCP command and the settings.json diff, confirm, back up, write, register."""
     home = claude_home()
     path = os.path.join(home, "settings.json")
+    gone_hooks, gone_mcp = _gone_lines(home)
+    if gone_hooks:
+        print(t("w_gone", gone_hooks))
+    if gone_mcp:
+        print(t("w_gone", t("dr_mcp") + ": " + gone_mcp))
     if plugin_installed(home):    # it ships the hooks and the MCP server: a second set would run twice
         print(t("w_plugin"))
         return 0
-    old_text, obj = "", {}
     if os.path.islink(path):
         print(t("w_symlink", path))
         return 1
-    if os.path.exists(path):
-        try:
-            with open(path, encoding="utf-8", newline="") as f:
-                old_text = f.read()
-            obj = json.loads(old_text) if old_text.strip() else {}
-        except (OSError, ValueError):
-            obj = None
-        if not isinstance(obj, dict):
-            print(t("w_invalid", path))
-            return 1
-    new_obj = merge_hooks(obj, setup_hooks(python)["hooks"])
-    new_text = old_text
-    if new_obj != obj:
-        nl = "\r\n" if "\r\n" in old_text else "\n"
-        tail = nl if (old_text.endswith(("\n", "\r\n")) or not old_text) else ""
-        new_text = json.dumps(new_obj, indent=_indent_of(old_text), ensure_ascii=False).replace("\n", nl) + tail
+    from chouette import hook_connect    # lazy: the launcher must not pull the viewer package at import
+    raw, obj, err = hook_connect._read(path)
+    if raw is None or not raw.strip():      # no file or an empty one; err stays set for an unreadable one
+        obj = {}
+    if err and (raw is None or raw.strip()):
+        print(t("w_shape" if err.startswith("`hooks`") else "w_invalid", path))
+        return 1
+    if any(not isinstance(v, list) for v in obj.get("hooks", {}).values()):
+        print(t("w_shape", path))
+        return 1
+    want = merge_hooks(obj, setup_hooks(python)["hooks"])
+    new_raw = raw if want == obj else splice_hooks(raw, want)
+    if want != obj and new_raw is None:
+        print(t("w_unsafe", path))
+        return 1
     claude = _which("claude")
     add = mcp_add_argv(claude or "claude", python)
     have_mcp = False
@@ -1116,28 +1222,40 @@ def cmd_setup_write(python, yes=False):
         print(t("w_mcp_run", _argv_text(add)))
     if plugin_scopes(home):    # only project installs get here: say it before asking
         print(t("w_plugin_proj"))
-    if new_text == old_text:
+    if new_raw == raw:
         print(t("w_hooks_have", path))
     else:
         print(t("w_diff", path))
-        print(_hooks_diff(old_text, new_text, path))
+        print(_hooks_diff((raw or b"").decode("utf-8-sig"), new_raw.decode("utf-8-sig"), path))
     run_mcp = bool(claude) and not have_mcp
-    if new_text == old_text and not run_mcp:
+    if new_raw == raw and not run_mcp:
         print(t("w_nothing"))
         return 0 if claude else 1
     if not yes:
         if not _isatty():
             print(t("w_notty"))
             return 1
-        if _input(t("w_ask")).strip().lower() not in ("y", "yes"):
+        try:
+            ans = _input(t("w_ask"))
+        except (EOFError, KeyboardInterrupt):     # Ctrl-D, Ctrl-C
+            print()
+            ans = ""
+        if ans.strip().lower() not in ("y", "yes"):
             print(t("w_cancel"))
             return 1
-    if new_text != old_text:
-        if os.path.exists(path):
-            bak = "%s.bak-%s" % (path, time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())))
-            shutil.copy2(path, bak)
-            print(t("w_backup", bak))
-        _write_settings(path, new_text)
+    if new_raw != raw:
+        if os.path.islink(path) or hook_connect._read(path)[0] != raw:      # edited while the question waited
+            print(t("r_changed", path))
+            return 1
+        try:
+            if raw is not None:
+                bak = "%s.bak-%s" % (path, time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())))
+                shutil.copy2(path, bak)
+                print(t("w_backup", bak))
+            _write_settings(path, new_raw)
+        except OSError as e:      # read-only folder: the backup fails first, so nothing was touched
+            print(t("r_fail", path, e.strerror or type(e).__name__))
+            return 1
         print(t("w_wrote", path))
     rc = 0 if claude else 1
     if run_mcp:
@@ -1180,29 +1298,28 @@ def cmd_setup_claude(rest):
 
 def _read_settings(home):
     try:
-        with open(os.path.join(home, "settings.json"), encoding="utf-8") as f:
+        with open(os.path.join(home, "settings.json"), encoding="utf-8-sig") as f:
             v = json.load(f)
         return v if isinstance(v, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
-def _hook_cmds(hooks):
-    return [h.get("command") or "" for groups in (hooks.values() if isinstance(hooks, dict) else ())
-            for g in (groups if isinstance(groups, list) else ()) if isinstance(g, dict)
-            for h in (g.get("hooks") if isinstance(g.get("hooks"), list) else ()) if isinstance(h, dict)]
-
-
 def missing_hook_scripts(settings, want):
-    """Hook script file names of `want` that no settings.json hook command mentions.
+    """Script file names of `want` that settings.json does not run for one of their events and matchers.
     ⚠By basename, any path/interpreter: an exact-command match failed working setups whose hooks live elsewhere."""
-    names = sorted({m.group(1) for c in _hook_cmds(want) for m in [re.search(r"([\w.-]+\.py)['\"]?$", c)] if m})
-    have = _hook_cmds(settings.get("hooks") if isinstance(settings, dict) else None)
-    return [n for n in names if not any(re.search(r"(^|[\\/'\"\s])" + re.escape(n) + r"(['\"\s]|$)", c) for c in have)]
+    have = _hook_rows(settings.get("hooks") if isinstance(settings, dict) else None)
+    out = set()
+    for ev, m, c in _hook_rows(want):
+        n = re.search(r"([\w.-]+\.py)['\"]?$", c)
+        if n and not any(e == ev and _covers(hm, m) and re.search(r"(^|[\\/'\"\s])" + re.escape(n.group(1)) + r"(['\"\s]|$)", hc)
+                         for e, hm, hc in have):
+            out.add(n.group(1))
+    return sorted(out)
 
 
 def doctor_checks(port, home, python, win=None, env=None, version=None):
-    """[(name, ok, detail, fix)] for `doctor`; reads only (PATH, settings.json, plugin registry, one GET on port)."""
+    """[(name, ok, detail, fix)] for `doctor`; reads only (PATH, settings.json, .claude.json, plugin registry, one GET on port)."""
     win = IS_WIN if win is None else win
     env = os.environ if env is None else env
     version = tuple(sys.version_info[:3]) if version is None else tuple(version)
@@ -1211,13 +1328,18 @@ def doctor_checks(port, home, python, win=None, env=None, version=None):
         p = _which(tool)
         out.append((t("dr_" + tool), bool(p), p or t("dr_notfound"), t("dr_%s_fix" % tool)))
     spath = os.path.join(home, "settings.json")
-    if plugin_installed(home):
+    gone_hooks, gone_mcp = _gone_lines(home)
+    if gone_hooks:        # ⚠first, plugin or not: these entries block prompts whatever else is connected
+        out.append((t("dr_hooks"), False, gone_hooks, t("dr_gone_fix")))
+    elif plugin_installed(home):
         out.append((t("dr_hooks"), True, t("dr_hooks_plugin"), ""))
     else:
         miss = missing_hook_scripts(_read_settings(home), setup_hooks(python)["hooks"])
         ok = not miss
         out.append((t("dr_hooks"), ok, t("dr_hooks_manual", spath) if ok else
                     t("dr_hooks_none", spath) + " (" + ", ".join(miss) + ")", t("dr_hooks_fix")))
+    if gone_mcp:
+        out.append((t("dr_mcp"), False, gone_mcp, t("dr_gone_fix")))
     code = answering(port)
     # ⚠BUSY = bound and slow (a cold /api/state took 6.5 s); telling the user to `start` again would be wrong.
     taken = is_chouette(code) and not is_ours(port)    # a 200 from another data dir is not this install's viewer
@@ -1229,7 +1351,7 @@ def doctor_checks(port, home, python, win=None, env=None, version=None):
     else:
         detail = t("answer", code) if ok else (t("dr_viewer_other", code) if code else t("st_none"))
     out.append((t("dr_viewer"), ok, "http://127.0.0.1:%d — %s" % (int(port), detail),
-                t("dr_viewer_taken_fix" if taken else "dr_viewer_fix")))
+                t("dr_viewer_taken_fix" if code else "dr_viewer_fix")))
     if win:
         sp = env.get("CHOUETTE_PYTHON") or ""
         sp_ok = bool(sp) and (os.path.isfile(sp) or bool(_which(sp)))    # a command name (`py`) is the documented form

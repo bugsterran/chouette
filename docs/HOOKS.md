@@ -155,8 +155,9 @@ hook prints nothing and exits 0, so no stage is checked.
   `VERDICT: PASS` (read from the end of each subagent transcript; only agent ids and the count of returned dispatches are stored);
   a `BLOCKING`/`FAIL`, a missing or unreadable verdict, or an agent still running leaves it allowed.
 - Pre: a stage with `"form": "findings"` is not left while a finding in its reports (a `- ` line under `BLOCKING:` or
-  `NONBLOCKING:`) lacks one of three: file:line, the rule or `input -> wrong result`, a quoted code excerpt. The message says how
-  many, never the text. A report that cannot be read, or an agent still running, does not hold the stage.
+  `NONBLOCKING:`) lacks one of three: file:line, the rule or `input -> wrong result`, a quoted code excerpt
+  (in backticks, or a fence right after the finding). The rule or result must stand outside the quoted code; an empty section is written
+  `- none`. The message says how many, never the text. A report that cannot be read, or an agent still running, does not hold the stage.
   When the reviewer cannot be continued, `[pl-skip:<name>/<that stage>] <reason>` waives the check for that pass.
 - Pre: a tagged Agent/Task must pass the stage's agent as `subagent_type` and its model as `model`, or it is denied
   (when the stage names a model, omitting `model` is a mismatch; `inherit`, a `main` stage and a stage agent that is not installed, where

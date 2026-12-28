@@ -1,5 +1,7 @@
 """Claude Code plugin package (plugin/ + .claude-plugin/marketplace.json): repo files only."""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -7,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN = os.path.join(ROOT, "plugin")
@@ -107,6 +110,15 @@ class PluginTest(unittest.TestCase):
     def test_up_to_date_and_allow_listed(self):
         # Byte-equal copies + generated manifests + nothing outside the allow-list (run scripts/build_plugin.py).
         self.assertEqual(_load_build().stale(), [])
+
+    def test_help_and_unknown_arguments_write_nothing(self):
+        mod = _load_build()
+        with mock.patch.object(mod, "build", side_effect=AssertionError("built")):
+            for want, argv in ((0, ["--help"]), (0, ["-h"]), (0, ["--check", "--help"]), (2, ["--chek"]), (2, ["--check", "x"]), (2, [""])):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertEqual(mod.main(argv), want, argv)
+                self.assertIn("Usage: build_plugin.py", (err if want else out).getvalue(), argv)
 
     def test_ev_hook_shipped(self):
         # Evidence hook: allow-listed, byte-equal copy, registered for the three Bash events.

@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A test tool that never ran left a red only that tool could clear** (`hooks/evf_sum.py` `idle` · `ev_hook._idle` · `evf_shell.find` `part`).
+  - Cause: `pytest` exit 127 or «No module named pytest» was a fail named pytest, so a later unittest pass did not close it; exit 5 of `pytest -k typo` was a fail while its piped form was unknown.
+  - ⇒ Such a call writes a `run` row with `res: unknown`, as the piped form does. It needs a tool named by the command, the exit code and the line that belong together (`_I_LINES`), the whole output and no fail marker.
+  - ⚠Never decide on the exit code alone: `os._exit(5)` in a test gives pytest's exit 5 with no summary. Playwright's «No tests found» also follows a load error, so it stays a fail.
+  - ⚠A pipeline gate string keeps its red: as a `run` row it would leave the gate's last green standing. `npm test` stays a fail too, a script can run more than one tool.
+  - ⇒ go and cargo print one line per package, so after `head`, `grep` or a file (`part`) they give no pass. `tail`, `tee` and `cat` keep go's last line `FAIL`; for two runs in one group `tail` does not.
+  - ⚠mocha: only «N failing» is read; its green run stays «count not known». Tests `test_ev_hook.py` `test_run_that_never_tested_is_not_a_fail`, `test_real_failure_stays_a_fail`.
 - **A jest pass closed a pytest red** (`hooks/evf_cmd.py` `RUNNERS` · `ev_hook._step` · `harness_evidence.other_runner` · `findings_runs.fold`, `_merge` · `sess_verdict._last` · `harness_trail._pairs` · `harness_flow._gate`).
   - Cause: rows did not name the test tool, so a larger pass of any tool closed a red (★30 days, 118 repos: 12 of 292 closing passes were another tool's).
   - ⇒ The test step carries `runner` (★known for 98.2% of 3,387 runs). Two different known runners never pair. If either side has none they pair as before (★0 known reds closed that way), so a full `check.sh` pass, which has none, still closes a red.
@@ -791,3 +798,9 @@ Moved from «Platform, config, launcher, tests and tooling».
   - ⚠Keep `t0` = meta mtime: `arch_prov` reads it. ⚠Never use the first log record as the start (inherited, older).
   - ⚠A continued agent with no write since the stage start is not listed: it would count as a finished review (`_review_done`). Linux has no birth time and still shows the old value.
   - ⚠In the page data an agent's `t0` is the real start: to ask «did it work in this pass» also check `run` / `t1` (`plModelMis`, `plPass`), with no 5 s margin on `t1`, because an agent often ends just before the next pass opens. Test `test_latest_pass_compares_continued_agents`.
+
+- **A complete or clean review report was sent back** (`plf_form._items` · `_full`).
+  - Cause: «none» was matched at the start of a line only (`0`, «No findings.» refused, «None-check missing» accepted), a code fence ended the finding and its `- x` lines read as findings, and a `->` inside quoted code passed as the reason.
+  - ⇒ `FORM_NONE` is a closed list on the whole line; a fence is quoted into the finding before it; the reason is searched outside quotes. After «none», a line counts only when it names file:line.
+  - ⚠A report may sit whole inside one fence: a fence before the first heading hides nothing, and its closing mark is no quote. ⚠Of the sentences only «None in scope …» is a note; any other («None found under …») is refused on purpose, the message names `- none` (★12-28: 2 of 112 past reports).
+  - A bare number on the heading is a count: it stands for one finding until a finding line follows. A label line («Excerpt:», closed list `FORM_LABEL`) right before a fence keeps the section open. Tests `tests/test_pl_flow_form.py`.

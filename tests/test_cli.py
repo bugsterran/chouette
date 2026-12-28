@@ -338,6 +338,77 @@ class SpawnGuard(CliBase):
         self.assertEqual(self.cli.main(["bogus"]), 2)
 
 
+class MovePort(CliBase):
+    """`start --port N` while the recorded viewer runs on another port: stop it first, never a second one."""
+    def setUp(self):
+        super().setUp()
+        self.pid = os.path.join(self.tmp, "chouette.pid")
+        with open(self.pid, "w", encoding="utf-8") as f:
+            json.dump({"pid": 555, "port": 9100, "started": 1}, f)
+        self.live, self.bound = {9100}, set()
+        self.cli._urlopen = self._by_port
+        self.cli.port_bound = lambda port: port in self.bound
+        self.cli.service_installed = lambda: False
+        self._kill.stop()
+        self._kill = mock.patch.object(self.cli.os, "kill", self._end)
+        self._kill.start()
+
+    def _by_port(self, url, timeout=None):
+        port = int(url.split(":")[2].split("/")[0])
+        self.up = port in self.live
+        return self._fake_urlopen(url, timeout)
+
+    def _end(self, pid, sig):
+        self.assertEqual(self.spawned, [])      # stopped before the new one starts
+        self.killed.append(pid)
+        self.live.discard(9100)
+
+    def _start(self, port="9200"):
+        def popen(argv, **kw):
+            self.live.add(int(port))
+            return self._fake_popen(argv, **kw)
+        self.cli._Popen = popen
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", new=buf):
+            rc = self.cli.main(["start", "--port", port])
+        with open(self.pid, encoding="utf-8") as f:
+            return rc, buf.getvalue(), json.load(f)
+
+    def test_running_viewer_is_stopped_then_started_on_the_new_port(self):
+        rc, out, rec = self._start()
+        self.assertEqual((rc, self.killed, len(self.spawned)), (0, [555], 1), out)
+        self.assertEqual((rec["pid"], rec["port"], self.live), (43210, 9200, {9200}))
+
+    def _refused(self, word):
+        rc, out, rec = self._start()
+        self.assertEqual((rc, self.killed, self.spawned, rec["pid"]), (1, [], [], 555), out)
+        self.assertIn(word, out)
+
+    def test_taken_port_leaves_the_running_viewer_alone(self):
+        self.bound = {9200}
+        self._refused("Port 9200 is taken")
+
+    def test_unconfirmed_or_silent_pid_starts_nothing(self):
+        self.pid_info = None
+        self._refused("Nothing started")
+        self.pid_info = (1, "python3 /x/chat_server.py --no-open")
+        self.live = set()      # ours, still booting: no answer yet
+        self._refused("Nothing started")
+
+    def test_still_there_after_the_stop_starts_nothing(self):
+        clock = [0.0]
+        self.cli._now = lambda: clock.__setitem__(0, clock[0] + 1) or clock[0]
+        self._kill.stop()
+        self._kill = mock.patch.object(self.cli.os, "kill", lambda pid, sig: None)
+        self._kill.start()
+        self._refused("has not stopped yet")
+
+    def test_stale_record_starts_at_once(self):
+        self.pid_info = (1, "/usr/bin/other")      # the pid was reused
+        rc, out, rec = self._start()
+        self.assertEqual((rc, self.killed, rec["port"]), (0, [], 9200), out)
+
+
 class WindowsSpawn(CliBase):
     def test_windows_hidden_console_and_utf8(self):
         self.cli.IS_WIN = True
@@ -452,6 +523,37 @@ class Stop(CliBase):
         self.assertEqual(self.cli.main(["stop"]), 0)
         self.assertEqual(self.killed, [555])
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
+
+    def test_viewer_still_booting_is_stopped(self):
+        self._pidfile()      # pid_alive stays True: a killed child of a waiting `start` is a zombie
+        self.cli._sleep = lambda s: setattr(self, "pid_info", (1, "<defunct>"))
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", new=buf):
+            self.assertEqual(self.cli.main(["stop"]), 0)
+        self.assertEqual(self.killed, [555])
+        self.assertIn("Stopped (pid 555)", buf.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
+
+    def test_silent_port_without_a_start_time_is_never_signalled(self):
+        self._pidfile()
+        self.pid_info = (None, "vi /x/chat_server.py")      # Linux: a stale record's pid, reused
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", new=buf):
+            self.assertEqual(self.cli.main(["stop"]), 1)
+        self.assertEqual(self.killed, [])
+        self.assertIn("Cannot confirm", buf.getvalue())
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
+        self.up = True                                      # it answers as ours: stopped as before
+        self.cli._sleep = lambda s: setattr(self, "up", False)
+        self.assertEqual(self.cli.main(["stop"]), 0)
+        self.assertEqual(self.killed, [555])
+
+    def test_booting_viewer_that_outlives_the_stop_keeps_its_record(self):
+        clock = [0.0]
+        self.cli._now = lambda: clock.__setitem__(0, clock[0] + 1) or clock[0]
+        self._pidfile()
+        self.assertEqual(self.cli.main(["stop"]), 1)      # the port was silent all along: that is not «stopped»
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
 
     def test_dead_pid_not_killed(self):
         self._pidfile()
@@ -624,6 +726,7 @@ class Stop(CliBase):
 
     def test_stop_uses_recorded_port(self):
         self._pidfile(port=9123)
+        self.cli.pid_alive = lambda pid: False
         self.assertEqual(self._probed_ports(["stop"]), [9123])
 
 

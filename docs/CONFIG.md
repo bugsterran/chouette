@@ -188,7 +188,7 @@ The other two jobs use the same skeleton with these changes:
 | Load | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 | Restart | `launchctl kickstart -k gui/$(id -u)/io.chouette.viewer` |
 | Unload | `launchctl bootout gui/$(id -u)/io.chouette.viewer` |
-| Remove, after unloading (else stop/status still see a service) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
+| Remove, after unloading (until then `status` lists it as «installed (port N), not loaded») | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 
 Windows (unverified): `--install-service` creates the logon task `Chouette` (`schtasks /Create /SC ONLOGON`, runs
 `pythonw.exe chat_server.py --no-open`). It is not restarted if it dies. Creating it may need an Administrator prompt;

@@ -4,7 +4,7 @@
    ★Normally not drawn at all (`:empty`) — an empty box declares "all clear" on every poll,
      and then it goes unnoticed on the day it really shows.
    ⚠**No close button, deliberately.** A stuck thread is not for the user to dismiss (it disappears only on server restart).
-   ★Only the warnings strip (.hlclk) is clickable: one click dismisses all (it is an acknowledgement);
+   ★Only the warnings strip (.hlclk) is clickable: one click dismisses the warning shown, a double-click selects;
      dead / stale-only strips have no action, so cursor:default. Details are in the title tooltip.
    No new colors, existing families as-is: red `.td.hot` (#2a1c19/#7a3b2e/#f0917c),
    amber `.td.ask` (#2a2417/#6b5a2e/#edc472). */

@@ -193,6 +193,19 @@ class Which(Base):
         with mock.patch.object(SR.os.path, "samefile", same):
             self.assertEqual(self.cls("python3 " + cli._shq(os.path.join(caps, "HOOKS", "pl_flow.py"))), "ours")
 
+    @unittest.skipIf(os.name == "nt", "POSIX quoting")
+    def test_dollar_and_backtick_in_the_path(self):
+        """[R1] `--write` single-quotes such a clone path: ours. Bare or in double quotes the shell expands it, so nobody knows the path."""
+        for name in ("a$b", "a`id`b", "it's $HOME", "end$"):
+            old = os.path.join(self.tmp, name, "hooks", "pl_flow.py")
+            self.assertEqual(SR.classify(_h(old), KNOWN, OWN), ("ours", old), name)
+            self.assertEqual(self.cls(_h(old, py=cli._shq(os.path.join(self.tmp, name, "venv", "bin", "python3")))["command"]), "ours", name)
+            self.assertEqual(self.cls(_h(old, tail=" && say hi")["command"]), "unsure", name)
+        self.assertEqual(self.cls("python3 " + cli._shq(self.clone("their$", marker=None))), "foreign")
+        for cmd in ('python3 "/gone/a$b/hooks/pl_flow.py"', "python3 /gone/a$b/hooks/pl_flow.py", 'python3 "/gone/`id`/hooks/pl_flow.py"',
+                    "python3 $'/gone/a/hooks/pl_flow.py'", "python3 '$HOME/hooks/pl_flow.py'", "python3 \"'/gone/$b'/hooks/pl_flow.py\""):
+            self.assertEqual(self.cls(cmd), "unsure", cmd)
+
     def test_no_permission_is_not_gone(self):
         fake = types.SimpleNamespace(path=os.path, name=os.name, sep=os.sep, stat=mock.Mock(side_effect=PermissionError()))
         with mock.patch.object(SR, "os", fake):
@@ -398,14 +411,18 @@ class Remove(Base):
         self.assertIn("changed after the preview", out)
 
     def test_question(self):
-        """[R2] «n», end of input and no terminal write nothing; `y` does."""
+        """[R2] «n», end of input, Ctrl-C and no terminal write nothing; `y` does."""
         self.put(self.stop(_h(os.path.join(self.gone, "pl_flow.py"))))
         _w(os.path.join(self.home, ".claude.json"), {"mcpServers": {"chouette": OURS_MCP}})
         old = _b(self.us)
 
         def eof(_p):
             raise EOFError
-        for kw, msg in (({"tty": True}, "Cancelled"), ({"tty": True, "answer": eof}, "Cancelled"), ({}, "Add --yes")):
+
+        def ctrl_c(_p):
+            raise KeyboardInterrupt
+        for kw, msg in (({"tty": True}, "Cancelled"), ({"tty": True, "answer": eof}, "Cancelled"),
+                        ({"tty": True, "answer": ctrl_c}, "Cancelled"), ({}, "Add --yes")):
             rc, out = self.go("--remove", **kw)
             self.assertEqual((rc, _b(self.us), self.baks(), self.calls), (1, old, [], []))
             self.assertIn(msg, out)
@@ -486,6 +503,21 @@ class Mcp(Base):
             rc, out = self.go(run=lambda argv, **k: subprocess.CompletedProcess(argv, rcode))
             self.assertEqual(rc, 1)
             self.assertIn("claude mcp remove chouette -s user", out.split("removal failed", 1)[1])
+
+    def test_old_name_is_named_with_the_command(self):
+        """[R4] a server left under the project's old name: listed per account with the command, never removed, rc 1; a namesake is not ours."""
+        work = os.path.join(self.home, ".claude-work", ".claude.json")
+        for args, rc_want in ((["/x/mcp/sidereus_mcp.py"], 1), (["/x/mcp/chouette_mcp.py"], 1), (["/x/other.py"], 0)):
+            for p in (os.path.join(self.home, ".claude.json"), work):
+                _w(p, {"mcpServers": {"sidereus": {"command": PY, "args": args, "env": {"K": "SECRET-o"}}}})
+            with mock.patch.object(cli, "IS_WIN", False):
+                rc, out = self.go()
+            self.assertEqual((rc, self.calls, "Nothing to remove: " in out), (rc_want, [], not rc_want), out)
+            self.assertNotIn("SECRET", out)
+            left = out.partition("Not removed automatically")[2]
+            for s in (work, "    claude mcp remove sidereus -s user\n",
+                      "    CLAUDE_CONFIG_DIR=%s claude mcp remove sidereus -s user\n" % cli._shq(os.path.dirname(work))):
+                self.assertEqual(s in left, bool(rc_want), out)
 
     def test_no_claude_on_path(self):
         """The command to paste, rc 1; the hooks still go."""

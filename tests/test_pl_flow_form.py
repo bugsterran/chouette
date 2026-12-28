@@ -52,10 +52,64 @@ class Form(unittest.TestCase):
             self.assertEqual(P._form_bad(txt), 1, txt)
 
 
+    def test_an_empty_section_in_other_words(self):
+        """Closed list, whole line: a clean report goes on, a finding that starts with «None» does not."""
+        for ln in ("- No findings.", "- nothing", "- N/A", "- **none**", "- `none`", "- (none)", "- 0", "- no blocking issues",
+                   "- \ud574\ub2f9 \uc5c6\uc74c", "- \uc5c6\uc2b5\ub2c8\ub2e4", "- \uc5c6\uc74c", "- none\n- Checked all routes", "- none\n  all routes read"):
+            self.assertEqual(P._form_bad("BLOCKING:\n%s\nNONBLOCKING:\n%s" % (ln, ln)), 0, ln)
+        self.assertEqual(P._form_bad("BLOCKING: 0\nNONBLOCKING: 0"), 0)
+        for ln in ("- None-check missing in a.py", "- nothing stops the loop", "- 0 is shown for unknown", "- none\n- a.py:3 is wrong", "- "):
+            self.assertEqual(P._form_bad("BLOCKING:\n" + ln), 1, ln)
+
+    def test_a_fence_after_a_finding_is_its_quote(self):
+        f = "- a.py:3 | in -> out |"
+        for want, txt in (
+                (0, f + "\n```\nx = 1\n```"), (0, f + "\n\n```diff\n- x = 1\n+ x = 2\n\n- y\n```\n" + GOOD), (0, f + "\n~~~\n- a `b`\n~~~"),
+                (0, f + "\n````\n```\n- x\n```\n````"), (0, f + "\n```diff\n- x = 1"), (1, f + "\n```\n```"),
+                (1, f + "\n```\nx\n```\n" + NIT), (1, NIT + "\n```diff\n- x = 1\n```")):
+            self.assertEqual(P._form_bad("BLOCKING:\n" + txt), want, txt)
+
+    def test_a_report_inside_one_fence_is_still_read(self):
+        """⚠Its closing mark is not a quote for the last finding."""
+        for want, last in ((0, "- none"), (0, GOOD), (1, NIT), (1, "- a.py:3 | in -> out"), (0, "- a.py:3 | in -> out\n```diff\n- x\n```")):
+            self.assertEqual(P._form_bad("```\n" + report(last) + "\n```\nAll routes read."), want, last)
+
+    def test_a_number_on_the_heading_is_a_count(self):
+        for want, txt in (
+                (0, "BLOCKING: 1\n" + GOOD + "\nNON-BLOCKING: 2\n" + GOOD + "\n" + GOOD), (0, "**BLOCKING:** 1\n\n" + GOOD), (1, "BLOCKING: 1\n" + NIT),
+                (1, "BLOCKING: 1"), (2, "BLOCKING: 1\nNON-BLOCKING: 1\n"), (1, "BLOCKING: 1\n- none"), (1, "BLOCKING: 2\nsee above\nNONBLOCKING: 0"),
+                (1, "BLOCKING: 1\n- none\n- Checked all routes"), (1, "BLOCKING: 1\n- none\n- all read\n" + NIT), (1, "BLOCKING: 1 crash in a.py:3")):
+            self.assertEqual(P._form_bad(txt), want, txt)
+
+    def test_a_label_line_before_a_fence_keeps_the_section(self):
+        f, q = "BLOCKING:\n- a.py:3 | in -> out\n", "\n```diff\n- x = 1\n```\n"
+        for lab in ("Excerpt:", "\nDiff:", "**Code:**", "**Excerpt**:", "code: "):
+            self.assertEqual(P._form_bad(f + lab + q), 0, lab)
+            self.assertEqual(P._form_bad(f + lab + q + NIT), 1, lab)       # the next finding is still read
+            self.assertEqual(P._form_bad(f + lab + "\nx = 1"), 1, lab)     # no fence: no quote
+        self.assertEqual(P._form_bad(f + "Checked with this script:" + q), 1)
+
+    def test_none_in_scope_is_a_note(self):
+        for want, ln in ((0, "None in scope. Checked and holding: esc(), paths -> all fine"), (0, "**None in scope**: all routes read"), (0, "None in scope"),
+                         (0, "None in scope.\n- Checked all routes"), (1, "None in scope. But a.py:3 is wrong"), (1, "None in scope.\n- a.py:3 is wrong"),
+                         (1, "None in scope leaks out of the loop"), (1, "None-check missing in a.py")):
+            self.assertEqual(P._form_bad("BLOCKING:\n- " + ln), want, ln)
+            self.assertEqual(P._form_bad("BLOCKING: " + ln), want, ln)
+
+    def test_the_reason_is_read_outside_quoted_code(self):
+        self.assertEqual(P._form_bad(report("- a.py:3 | ugly | `def f() -> int`")), 1)
+        self.assertEqual(P._form_bad(report("- a.py:3 | ugly\n```\ndef f() -> int:\n```")), 1)
+        for ln in ("- a.py:3 | breaks `AGENTS.md` | `x`", "- a.py:3 | `[]` -> crash | `def f() -> int`"):
+            self.assertEqual(P._form_bad(report(ln)), 0, ln)
+
+    def test_the_message_names_the_empty_form(self):
+        self.assertIn("«- none»", P.FORM_DENY)
+
     def test_a_long_token_is_quick(self):
         """⚠The hook has 5 s and holds the runs lock: a pattern that backtracks on one long token would run it out."""
         t = time.process_time()
         P._form_bad(report("- " + "a" * 60000 + " | in -> out | `x`", "- " + "-" * 60000, "- " + "`" * 60000))
+        P._form_bad("```\n" + report("- none " + "*" * 60000 + "x", GOOD) + "\n" + "```x\n" * 40000 + "```\n" * 40001)
         self.assertLess(time.process_time() - t, 1)
 
 
@@ -88,6 +142,10 @@ class Leave(_Base):
 
     def test_unknown_report_never_blocks(self):
         self.assertFalse(self.denied(self.leave(V._running())))
+
+    def test_an_error_in_the_check_never_blocks(self):
+        with mock.patch.object(P, "_items", side_effect=RuntimeError):
+            self.assertFalse(self.denied(self.leave(V._handback("VERDICT: BLOCKING\nBLOCKING:\n" + NIT))))
 
     def test_the_same_stage_may_go_on(self):
         self.to_review()

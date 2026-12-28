@@ -615,3 +615,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: button and token cell wrap together by a fixed 108px margin and pull-back, and «+N tokens without a price» is wider than that, so a wrapped cell started left of the row.
 - ⇒ Only such a cell shares one `inline-flex` box (`.hsrp`) with its button (85 `paintHist`); every other row keeps the fixed margin.
 - ⚠Text added to the `<em>` token cell needs the box too: the pull-back only holds up to about 100px (★24 unpriced rows: 13 cut at 1100 en and 900 ko before, 0 after).
+
+## Warnings strip `#hlb`: a click acts on one warning, after the double-click interval (25 `hlDrop`)
+- Cause: `click` fires before the second press of a double-click, so acting at once dismissed every warning while the person was selecting a word of the command; the unseen ones («+N more») were muted for `WARN_MUTE_S` too.
+- ⇒ `detail` 1 waits `HL_DBL_MS` and the next press cancels it; a press that moved over 4px is a drag, even when nothing got selected; the timer holds the warning shown at the click and matches it by key, because each poll replaces `HLTH`.
+- ⚠Do not POST a key that is no longer in `HLTH.warns`: the server would mute the next occurrence of a warning that had already cleared.

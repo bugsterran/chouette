@@ -119,7 +119,7 @@ launchctl 을 쓴다.
 | 재시작 | `launchctl kickstart -k gui/$(id -u)/io.chouette.viewer` |
 | 멈춤 | `launchctl bootout gui/$(id -u)/io.chouette.viewer` |
 | 멈춘 뒤 다시 띄우기 | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist` |
-| 제거. 멈춘 뒤에 한다(안 지우면 stop/status 가 서비스가 있다고 본다) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
+| 제거. 멈춘 뒤에 한다(지우기 전에는 `status` 에 «설치됨 (포트 N), 내려가 있음» 으로 나온다) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 
 Windows 는 `schtasks /Create /SC ONLOGON` 으로 로그온 작업 `Chouette` 를 만들고 한 번 실행한다(실제 PC 에서는 아직 확인 못 함).
 로그인할 때 뜨지만 죽으면 다시 뜨지 않는다. 만들 때 관리자 권한이 필요할 수 있다. `Access is denied` 가 나오면

@@ -1,10 +1,11 @@
-"""Test summary reader for ev_hook: `read(text, cut, runs, gradle)` -> (res, passed, failed, skipped).
+"""Test summary reader for ev_hook: `read(text, cut, runs, gradle, part)` -> (res, passed, failed, skipped).
 
 res is "pass", "fail" or "unknown"; each number is an int, or None when the output does not tell it. Unknown has three Nones.
 A fail may have passed None (`tail -1` of unittest shows only the failures).
 `zero(text, cut, runs, gradle)` -> True when the output says that no test ran (all skipped, none found). `read` calls that unknown.
+`idle(text, rc, name)` -> True when a failed run of the tool `name` proves that it ran no test (tool missing, nothing to test).
 `runner(text, names, cut)` -> the test tool as one fixed word, or None when the command and the output do not tell it for sure.
-Formats: vitest, jest, node:test (spec, TAP), pytest, unittest, Gradle, Maven, go, cargo.
+Formats: vitest, jest, node:test (spec, TAP), pytest, unittest, Gradle, Maven, go, cargo; mocha: failures only.
 ⚠Metadata only (AGENTS.md rule 1): only fixed words, ints and None leave this module, never a piece of the text.
 ⚠A false pass is the worst error: a pass needs passed >= 1, no failure, no fail marker and output that was not cut.
   Only exception: Gradle prints no count of passed tests, so its build line gives a pass or fail with three Nones (_builds).
@@ -47,6 +48,7 @@ _GRADLE = _rx(r"(%s) tests? completed, (%s) failed(?:, (%s) skipped)?" % (_N, _N
 _MAVEN = _rx(_LOG + r"Tests run: (%s), Failures: (%s), Errors: (%s), Skipped: (%s)(?:, Flakes: %s)?" % ((_N,) * 5))
 _MVN_OK = _rx(_LOG + r"BUILD SUCCESS")
 _CARGO = _rx(r"test result: (?:ok|FAILED)\. (%s) passed; (%s) failed; (%s) ignored;.{0,120}" % ((_N,) * 3))
+_MOCHA_RED = _rx(r"(%s) failing" % _N)
 _GO_RUN = _rx(r"=== RUN +(\S+)")
 _GO_TEST = _rx(r"--- (PASS|FAIL|SKIP): (\S+) \([\d.]+s\)")
 _GO_PKG = _rx(r"(?:(ok  )\t\S+\t(?:[\d.]+s|\(cached\))(?!.*\[no tests to run\]).*|FAIL\t\S+(?:\t[\d.]+s| \[(?:build|setup) failed\]))")
@@ -80,6 +82,20 @@ _Z_MVN = _rx(_LOG + r"No tests to run\.")
 _Z_WORDS = ("skipped", "deselected", "todo", "warning", "warnings")   # ⚠not xfailed: such a test ran
 _Z_RAN = _rx(r"[1-9][\d,]{0,12} {1,3}pass|[1-9]\d{0,8} measured;")   # a runner read() does not know (mocha `10 passing`), cargo benches
 _Z_BUILD = _rx(r"BUILD SUCCESSFUL\b")   # ⚠Gradle prints no count of passed tests
+
+# idle(): (tools or None for all, exit code, True when the tool is missing, line that proves it). ⚠A load error, a crash and a bad config print none of these lines and stay a fail.
+_I_BIN = (r"(?:[^\s:]{0,200}/)?(?:pytest|py\.test|python[\d.]*|coverage|uv|poetry|pdm|hatch|pipenv|rye|jest|vitest|mocha|playwright|node|tsx|npx|bunx|pnpx"
+          r"|npm|pnpm|yarn|bun|go|cargo|gradlew?|mvnw?|mvnd)")
+_I_JS = ("jest", "vitest", "mocha", "playwright")
+_I_NPM = _rx(r"npm (?:error|ERR!|warn|WARN|notice)\b.*")
+_I_BEGAN = _rx(r"(?:=+ )?test session starts|collected \d|RUN +v\d|PASS |> Task |\[INFO\] ")
+_I_LINES = (
+    (None, 127, True, _rx(r"(?:(?:[^\s:]{0,200}sh|\(eval\)|env|pyenv): ?(?:line \d+: |\d+: )?)?(?:(?:command not found|no such file or directory): " + _I_BIN
+                    + r"|" + _I_BIN + r": (?:command not found|not found|No such file or directory))")),
+    (("pytest",), 1, True, _rx(r".{0,300}python[\d.]*(?:\.exe)?: No module named (?:pytest|coverage)")),
+    (_I_JS, 1, True, _rx(r"npm (?:error|ERR!) (?:could not determine executable to run|npx canceled due to missing packages and no YES option: .{1,300})")),
+    (("jest", "vitest"), 1, False, _rx(r"No test(?: file)?s found, exiting with code 1")),
+    (("pytest",), 4, False, _rx(r"ERROR: (?:file or directory )?not found: .{1,380}")))
 
 # Gradle's own lines. ⚠The time is part of the match: Ant prints `BUILD SUCCESSFUL` alone.
 _G_BUILD = _rx(r"BUILD (SUCCESSFUL|FAILED) in \d{1,9}(?:ms|[dhms])(?: \d{1,9}(?:ms|[dhms])){0,4}")
@@ -136,6 +152,7 @@ class _Sum(object):
         self.seen = set()
         self.found = 0      # summaries, a repeated one once
         self.weak = False   # a summary was found, but the part that could show a failure was not
+        self.each = False   # go, cargo: one line per package or binary, so a dropped line can be a red one
 
     def add(self, passed, failed, skipped, key=None, found=1):
         """⚠key: an identical summary line printed again (tee + grep) is the same run."""
@@ -206,6 +223,7 @@ def _go(lines, total):
             pkgs[ln] = bool(m.group(1))
     if not tests and not pkgs:
         return
+    total.each = True
     good, red = (sum(1 for w, _ in tests if w == x) for x in ("PASS", "FAIL"))
     if tests and runs and all(name in runs for _, name in tests):   # -v, not cut by a tail
         total.weak = total.weak or not pkgs
@@ -271,7 +289,7 @@ def _builds(lines, gradle):
     return "pass" if not idle else None if True in said else "none", idle
 
 
-def _read(text, cut, runs, gradle=None):
+def _read(text, cut, runs, gradle=None, part=False):
     lines = _lines(text)
     total, block, ran = _Sum(), {}, None
     web = suites = open_ = mvn = built = bad = False
@@ -340,7 +358,12 @@ def _read(text, cut, runs, gradle=None):
             continue
         m = _CARGO.fullmatch(ln)
         if m:
+            total.each = True
             total.add(*(int(x) for x in m.groups()))
+            continue
+        m = _MOCHA_RED.fullmatch(ln)
+        if m:
+            total.add(None, int(m.group(1)), None, ("mocha", ln))
     if block:
         _node(block, total)
     _go(lines, total)
@@ -352,7 +375,7 @@ def _read(text, cut, runs, gradle=None):
         return "fail", None, None, None
     # ⚠A grep or tail can hide the line that shows the failure: a test file that did not load is only in the line above `Tests`,
     # vitest's unhandled errors only between `Tests` and `Start at`, a Maven module that did not compile only in BUILD FAILURE.
-    if (web and not suites) or open_ or (mvn and not built):
+    if (web and not suites) or open_ or (mvn and not built) or (part and total.each):
         total.weak = True
     if word == "pass" and not (cut or bad or total.weak or total.found or runs is None):
         return "pass", None, None, None
@@ -455,12 +478,35 @@ def zero(text, cut=False, runs=1, gradle=None):
         return False
 
 
-def read(text, cut=False, runs=1, gradle=None):
+def _idle(text, rc, name):
+    if len(text) > MAX_CHARS or text.count("\n") >= MAX_LINES or _Z_RAN.search(_ANSI.sub("", text)) or _read(text, False, 1) != UNKNOWN:
+        return False
+    if rc == 5:   # ⚠a test that ends the process with 5 prints no summary
+        return name in ("pytest", "unittest") and _zero(text, False, 1)
+    lines = [ln.strip() for ln in _lines(text)]
+    for tools, code, missing, rx in _I_LINES:
+        if rc == code and (tools is None or name in tools) and any(rx.fullmatch(ln) for ln in lines):
+            rest = [ln for ln in lines if not (rx.fullmatch(ln) or _Z_NONE.fullmatch(ln) or name in _I_JS and _I_NPM.fullmatch(ln))]
+            return not any(_BAD.match(ln) or _EXIT.search(ln) or missing and _I_BEGAN.match(ln) for ln in rest)
+    return False
+
+
+def idle(text, rc, name):
+    """True when a run that failed with exit code `rc` ran no test. text: its whole output; name: its tool, as the command names it.
+    ⚠In doubt False: the caller then keeps the fail."""
+    try:
+        return bool(name) and isinstance(text, str) and _idle(text, rc, name)
+    except Exception:  # noqa: BLE001 — a hook must never trap a session
+        return False
+
+
+def read(text, cut=False, runs=1, gradle=None, part=False):
     """Counts of the test summaries in `text`. cut=True: the end of the output is missing, so only a failure counts.
     runs: how many test runs printed into it, each owes a summary for a pass; None = not known, so never a pass.
-    gradle: `gradle` of evf_shell.find(); None = build lines are not read."""
+    gradle: `gradle` of evf_shell.find(); None = build lines are not read.
+    part: `part` of evf_shell.find(): a line can be missing, so go and cargo lines give no pass."""
     try:
-        return _read(text, cut, runs, gradle) if isinstance(text, str) else UNKNOWN
+        return _read(text, cut, runs, gradle, part) if isinstance(text, str) else UNKNOWN
     except Exception:  # noqa: BLE001 — a hook must never trap a session
         return UNKNOWN
 

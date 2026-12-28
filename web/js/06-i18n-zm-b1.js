@@ -8,7 +8,7 @@ Object.assign(I18N.ko, {
   // 20-session-state.js
   'Subagent': '서브에이전트',
   // 25-health-todo.js
-  'Click = dismiss all (shows again if it recurs)': '클릭 = 모두 치움 (다시 발생하면 또 뜹니다)',
+  'Click to dismiss this warning (shows again if it recurs)': '클릭하면 이 경고만 치웁니다 (다시 발생하면 또 뜹니다)',
   'Attn': '주목',
   'Background tasks': '백그라운드 작업',
   'Jobs': '작업',

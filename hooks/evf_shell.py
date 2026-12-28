@@ -22,6 +22,7 @@ find(cmd, cwd)    None, or one dict for the call (test > check > build > lint):
   names     one entry per run of this kind, in order: the test tool its command names (evf_cmd.RUNNERS) or None; a run in a loop
             has two, as it may be several
   cut       True: output of such a run went into a pipe or a file, so the call may show only a part of it
+  part      True: that output also passed something that can drop its last lines (`head`, `grep`, a file); `tail`, `tee` and `cat` keep them
   sure      True: every run of this kind is a Gradle command naming a task known to run tests, so its build line may say pass or fail
 
 ⚠A wrong own_ok/own_fail is a false PASS/FAIL. Anything not understood must stay False.
@@ -315,6 +316,19 @@ def _diverts(reds):
     return any(op in (">", ">>", ">|", "&>", "&>>") or op == ">&" and not w.isdigit() for op, w in reds)
 
 
+def _drops(ev, i, reds, runs=1):
+    """True when the output of event i can lose its last lines on the way. ⚠Of two runs, `tail` can hide the first one's last lines."""
+    while not _diverts(reds):
+        if ev[i + 1:i + 2] != [("op", "|")]:
+            return False
+        e = ev[i + 2] if i + 2 < len(ev) else ("",)
+        name = os.path.basename((e[1] or [""])[0]) if e[0] == "cmd" else ""
+        if name not in ("tee", "cat") and not (name == "tail" and runs == 1):
+            return True
+        i, reds = i + 2, e[2]
+    return True
+
+
 def _builtin(words, state):
     """(state keys it sets, cannot fail) for a command that only changes shell state, else None. Applies the change."""
     name, args = words[0], words[1:]
@@ -393,6 +407,7 @@ def _runs(ev, cwd):
                 r.update(fail=False, maybe=r["maybe"] or opened is False)
             for r in runs[g.first:] if to_pipe or _diverts(e[1]) else ():
                 r["cut"] = True
+                r["part"] = r["part"] or _drops(ev, i, e[1], len(runs) - g.first)
             if g.dead or g.kind == "(" or f.piped or to_pipe:
                 state = g.saved
                 if g.kind != "(" and not to_pipe:   # zsh runs the last part of a pipe in the shell itself
@@ -443,7 +458,7 @@ def _runs(ev, cwd):
             runs.append({
                 "kind": kind, "dir": _join(state["cwd"], folder), "bg": False, "at": len(conns), "limited": limited,
                 "runner": runner(rest), "gradle": is_gradle(rest), "sure": sure_gradle(rest), "loop": f.loop,
-                "cut": to_pipe or state["cut"] or _diverts(e[2]), "ctl": f.ctl or f.neg or bool(state["left"]),
+                "cut": to_pipe or state["cut"] or _diverts(e[2]), "part": state["cut"] or _drops(ev, i, e[2]), "ctl": f.ctl or f.neg or bool(state["left"]),
                 "maybe": f.maybe or f.ors or state["left"] is True or opened is False, "ands": f.ands or f.up_ands,
                 # ⚠`timeout` replaces the code (124), and a failed redirect exits 1 before the run starts
                 "fail": opened and not limited and state["errexit"] is False
@@ -478,6 +493,7 @@ def find(cmd, cwd):
             "runs": None if any(r["loop"] for r in same) else sum(1 for r in same if not (r["maybe"] or r["bg"])),
             "names": [r["runner"] for r in same for _ in range(2 if r["loop"] else 1)],
             "cut": any(r["cut"] for r in same),
+            "part": any(r["part"] for r in same),
             "sure": all(r["sure"] for r in same),
             "gradle": (len(gradle) if all(c for c, _ in gradle) else None, all(t for _, t in gradle))
             if top["kind"] == "test" and all(r["gradle"] for r in same) else None}

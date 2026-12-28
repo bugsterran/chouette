@@ -16,7 +16,9 @@ from chouette import cc_settings, claude_roots, config, hook_connect, hook_conne
 
 SR_EXTRA = ("room_auto.py",)      # a manual-only hook (docs/HOOKS.md); the others come from plugin/hooks/hooks.json
 SR_MCP = "chouette_mcp.py"
-SR_MCP_ANY = (SR_MCP, "gemini_mailbox_mcp.sh")      # MCP commands of this code in other CLIs' files
+SR_OLD = "sidereus"               # the project's name before 0.28.0: an MCP server may still be registered under it
+SR_OLD_MCP = ("sidereus_mcp.py", SR_MCP)
+SR_MCP_ANY = SR_OLD_MCP + ("gemini_mailbox_mcp.sh",)      # MCP commands of this code in other CLIs' files
 SR_REMOVE = ("mcp", "remove", "chouette", "-s", "user")
 SR_ACCT_MAX = 1000                # newest session records read for account folders outside ~/.claude-*
 SR_FILES = ("settings.json", "settings.local.json", ".claude.json")
@@ -24,6 +26,8 @@ SR_FILES = ("settings.json", "settings.local.json", ".claude.json")
 # free-threaded, debug and Intel-only builds (`--write` prints sys.executable, whatever its name).
 _PY = re.compile(r"(?i)(py|python|pypy)[0-9.]*t?(-dbg|-intel64)?(\.exe)?")
 _PY_OPT = re.compile(r"-[0-9][0-9.]*(-\d+)?|-V:\S+|-[uBEIsS]")
+_LIT = {ord("$"): 0xE010, ord("`"): 0xE011}      # the two inside single quotes, where the shell leaves them alone
+_UNLIT = {v: k for k, v in _LIT.items()}
 _DISK = re.compile(r"(/Volumes/[^/]+|/media/[^/]+/[^/]+|/run/media/[^/]+/[^/]+|/mnt/[^/]+)/")
 
 
@@ -41,12 +45,20 @@ def _named(text, known, path=False):
     return m.group(1) if m else ""
 
 
+def _literal(cmd):
+    """`cmd` with `$` and backticks inside single quotes set aside (_LIT): `--write` quotes a clone path that holds one this way.
+    ⚠Single quotes only: in double quotes or bare the shell expands them, and only it knows the path then."""
+    q = hook_managed._QUOTED_NT if os.name == "nt" else hook_managed._QUOTED
+    return q.sub(lambda m: m.group().translate(_LIT) if m.group()[0] == "'" else m.group(), cmd)
+
+
 def _path(tok):
     """Absolute path of a script token, or "" when only a shell or the session's folder could tell."""
     p = re.sub(r"^\$(HOME|\{HOME\})(?=[\\/])", "~", tok)
     p = os.path.expanduser(p)
     if "$" in p or "\0" in p:      # a NUL makes realpath raise
         return ""
+    p = p.translate(_UNLIT)
     if os.name == "nt" and p.startswith("/"):
         # ⚠Hooks run through Git Bash there: /c/x is C:\x, while os.stat reads it as \c\x and would call a live script gone.
         m = re.match(r"/([A-Za-z])/", p)
@@ -109,7 +121,7 @@ def classify(h, known, own):
     n = _named(cmd, known)
     if not n:
         return None
-    toks, i, name = hook_managed.script_at(cmd, own=True)
+    toks, i, name = hook_managed.script_at(_literal(cmd), own=True)
     if i >= 0 and name in ("", "env") and _PY.fullmatch(os.path.basename(toks[i])):
         i, name = i + 1, "python"
         while i < len(toks) and _PY_OPT.fullmatch(toks[i]):
@@ -177,7 +189,7 @@ def _preview_of(raw, new, d, ours, path):
         return "".join("  - %s: %s\n" % (ev, d["hooks"][ev][gi]["hooks"][hi]["command"].strip()) for ev, gi, hi, _p in ours)
     pad, off = "" if lead.strip() else lead, a.count("\n", 0, a1)
     old, cur = pad + a[a1:a2], pad + b[b1:b2]
-    every = set(range(max(len(old.splitlines()), len(cur.splitlines()))))
+    every = set(range(max(len(hook_connect._lines(old)), len(hook_connect._lines(cur)))))
     return re.sub(r"(?m)^@@ -(\d+),(\d+) \+(\d+),(\d+) @@$", lambda m: "@@ -%d,%s +%d,%s @@" % (
         int(m.group(1)) + off, m.group(2), int(m.group(3)) + off, m.group(4)), hook_connect._diff(old, cur, path, every, every))
 
@@ -278,19 +290,23 @@ def _settings_of(dirs):
 
 # ---- MCP registration ----
 
-def mcp_state(path):
-    """User-scope `chouette` server of one .claude.json: "" · "ours" · "other" · "unread". ⚠No other value of that file is kept."""
+def mcp_state(path, name="chouette", files=(SR_MCP,)):
+    """User-scope server `name` of one .claude.json: "" · "ours" · "other" · "unread". ⚠No other value of that file is kept."""
     try:
         d = json.loads(config.read_text(path))
         ms = d.get("mcpServers")
-        e = ms.get("chouette") if isinstance(ms, dict) else None
+        e = ms.get(name) if isinstance(ms, dict) else None
     except (FileNotFoundError, NotADirectoryError):
         return ""
     except (OSError, ValueError, AttributeError, RecursionError):
         return "unread"
     if e is None:
         return ""
-    return "ours" if isinstance(e, dict) and _runs(e, (SR_MCP,)) else "other"
+    return "ours" if isinstance(e, dict) and _runs(e, files) else "other"
+
+
+def _old_mcp(path):
+    return mcp_state(path, SR_OLD, SR_OLD_MCP) == "ours"
 
 
 def _runs(e, files):
@@ -369,7 +385,7 @@ def _refused(dirs, done, known, own):
             if not os.path.isfile(p) or os.path.realpath(p) in done:
                 continue
             if f == ".claude.json":
-                found = ["mcpServers: chouette"] if mcp_state(p) == "ours" else []
+                found = (["mcpServers: chouette"] if mcp_state(p) == "ours" else []) + (["mcpServers: " + SR_OLD] if _old_mcp(p) else [])
             else:
                 pl = plan(p, known, own)
                 found = ["%s: %s" % (x[0], x[-1]) for x in pl["found"]["ours"] + pl["found"]["unsure"]]
@@ -382,7 +398,8 @@ def _refused(dirs, done, known, own):
 
 
 def _survey(cli):
-    """([{dir, set: settings.json plan or None, local: settings.local.json plan, mcp: [(config file, dir, state)]}] per account, _refused())"""
+    """([{dir, set: settings.json plan or None, local: settings.local.json plan, mcp: [(config file, dir, state)],
+    old: [(config file, dir)] with a server under the old name}] per account, _refused())"""
     known, own = names(cli.ASSET_DIR), os.path.join(cli.ASSET_DIR, "hooks")
     dirs, other = folders()
     files = _settings_of(dirs)
@@ -390,7 +407,8 @@ def _survey(cli):
     for d in dirs:
         loc = plan(os.path.join(d, "settings.local.json"), known, own)
         mcp = [(p, e, mcp_state(p)) for p, e in _mcp_files(d)]
-        out.append({"dir": d, "set": plan(files[d], known, own) if d in files else None, "local": loc, "mcp": [m for m in mcp if m[2]]})
+        out.append({"dir": d, "set": plan(files[d], known, own) if d in files else None, "local": loc, "mcp": [m for m in mcp if m[2]],
+                    "old": [(p, e) for p, e in _mcp_files(d) if _old_mcp(p)]})
     return out, _refused(other, {os.path.realpath(p) for p in files.values()}, known, own)
 
 
@@ -431,6 +449,7 @@ def _preview(cli, rows, refused, claude, clis):
             else:
                 skipped = True
                 lines.append(t("r_mcp_noclaude", cmd) if st == "ours" else t("r_mcp_unread", p, cmd))
+        skipped = skipped or bool(r["old"])      # named by _left
         print("== " + r["dir"])
         print("\n".join(lines) if lines else t("r_clean"))
     for p, found in refused:
@@ -444,7 +463,7 @@ def _preview(cli, rows, refused, claude, clis):
 
 
 def _left(cli, rows, many):
-    """Lines for what an account folder keeps: the plugin (also when it is turned off) and `env` lines."""
+    """Lines for what an account folder keeps: the plugin (also when it is turned off), an MCP server under the old name and `env` lines."""
     out = []
     for r in rows:
         d = None if _is_default(r["dir"]) else r["dir"]
@@ -452,6 +471,8 @@ def _left(cli, rows, many):
             un = ("plugin", "uninstall", "chouette@chouette") + (("--scope", sc) if sc else ())
             out.append("- " + cli.t("r_plugin_proj" if sc else "r_plugin", r["dir"]))
             out += ["    " + _cmd(cli, d, a, many) for a in (un, ("plugin", "marketplace", "remove", "chouette"))]
+        for p, e in r["old"]:
+            out += ["- MCP `%s` — %s:" % (SR_OLD, p), "    " + _cmd(cli, e, ("mcp", "remove", SR_OLD, "-s", "user"), many)]
         for pl in (r["set"], r["local"]):
             out += ["- " + cli.t("r_env", k, pl["path"]) for k in _env_left(pl["env"])] if pl else []
     return out
@@ -499,7 +520,8 @@ def run(cli, yes=False):
         sys.stdout.flush()
         try:
             ans = cli._input(t("r_ask"))
-        except EOFError:
+        except (EOFError, KeyboardInterrupt):
+            print()
             ans = ""
         if ans.strip().lower() not in ("y", "yes"):
             print(t("r_cancel"))

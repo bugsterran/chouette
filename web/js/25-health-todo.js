@@ -3,9 +3,11 @@
 //   ★Normally innerHTML is an empty string, so CSS `:empty` removes even the slot.
 //   ⚠Stuck threads (dead) are **not user-dismissable** — they disappear only on server restart.
 //     Neither has a click action (cursor:default); details live in the strip's title tooltip.
-//   ★Warnings strip: one click = dismiss every current warning (the strip is an acknowledgement, not a detail view).
-//     It used to expand a list; the list moved into the tooltip. The server drops each from `_warned`, so a recurrence shows again.
+//   ★Warnings strip: one click = dismiss the warning shown, then the next one appears. The others are only counted (and in the
+//     tooltip), so they are never dismissed unseen. The server drops it from `_warned`, so a recurrence shows again.
 let HLTH = null;
+let hlTimer = 0, hlDown = [0, 0];  // warnings strip: pending single click · where the button went down
+const HL_DBL_MS = 500;            // default double-click interval of macOS and Windows
 function buildHealth(){
   const el = document.getElementById('hlb');
   if(!el) return;
@@ -26,22 +28,32 @@ function buildHealth(){
     const w0 = warns[warns.length - 1];
     head = TV({msg: 'Warnings <b>{n}</b>', vars: {n: warns.length}}) + ' — <span class=hlmsg>' + esc(hlMsg(w0))
       + (warns.length > 1 ? TV({msg: ' +{n} more', vars: {n: (warns.length - 1)}}) : '') + '</span>';
-    tip = [T('Click = dismiss all (shows again if it recurs)')]
+    tip = [T('Click to dismiss this warning (shows again if it recurs)')]
       .concat(warns.slice().reverse().map(w => hlMsg(w) + ' · ' + agoAt(w.at)));
   }
   if(el.className !== cls) el.className = cls;
   el.title = tip.join('\n');   // DOM property, not markup — text only, no HTML path
   setHtml(el, head);
 }
+// ⚠`w` is the warning that was on the strip at the click; a poll may have replaced HLTH since, so match by key (no key: by text).
+function hlDrop(w){
+  const warns = (HLTH && HLTH.warns) || [];
+  const rest = warns.filter(x => x.key !== w.key || (!w.key && hlMsg(x) !== hlMsg(w)));
+  if(rest.length === warns.length) return;   // already resolved: a POST would only mute its next occurrence
+  HLTH.warns = rest; buildHealth();
+  if(w.key) postJSON('/api/health/dismiss', {key: w.key}).catch(() => note(T('Could not clear — check the server')));
+}
+document.getElementById('hlb').onmousedown = (e) => { clearTimeout(hlTimer); hlDown = [e.clientX, e.clientY]; };   // a second press cancels the first click
 document.getElementById('hlb').onclick = (e) => {
   if(String(getSelection())) return;   // the click that ends a drag-select (to copy the command) must not dismiss
+  // ⚠A drag can end with nothing selected (busy page, or started inside selected text): the distance tells it from a click
+  if(e.detail && Math.hypot(e.clientX - hlDown[0], e.clientY - hlDown[1]) > 4) return;
   const warns = (HLTH && !(HLTH.dead || []).length && HLTH.warns) || [];
   if(!warns.length) return;         // dead strips have no click action
   e.stopPropagation();
-  const ks = warns.map(w => w.key).filter(Boolean);
-  HLTH.warns = []; buildHealth();
-  Promise.all(ks.map(k => postJSON('/api/health/dismiss', {key:k})))
-    .catch(() => note(T('Could not clear — check the server')));
+  const w = warns[warns.length - 1];
+  if(!e.detail) return hlDrop(w);   // keyboard: no double-click to wait for
+  if(e.detail === 1) hlTimer = setTimeout(() => { if(!String(getSelection())) hlDrop(w); }, HL_DBL_MS);
 };
 
 let todoOpen = false;             // stale-thread list expanded

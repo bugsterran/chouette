@@ -5,6 +5,7 @@ GET lists installed CLIs and whether every template entry is present (names, sta
 POST previews a diff (dry) or writes after confirm: only the `hooks` / `hooksConfig` members are spliced,
 the user's own entries are kept in order, a backup is taken first, and a changed file (sha) is never clobbered.
 """
+import collections
 import difflib
 import hashlib
 import json
@@ -33,6 +34,7 @@ _TPL = {"cursor": "cursor-hooks-example.json", "codex": "codex-hooks-example.jso
         "copilot": "copilot-hooks-example.json"}
 _KEY_RE = re.compile(r"""(?:^|[/\s"'])(%s)["']?(?=\s|$)(.*)$""" % "|".join(re.escape(x) for x in OURS))
 _STR_RE = re.compile(r'"(?:[^"\\]|\\.)*"(\s*:)?')
+_TOK_RE = re.compile(r'"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:"]+')
 
 
 def _now():
@@ -198,10 +200,11 @@ def _read(p):
 def _merge(plat, cur, tpl):
     """-> (new hooks dict, number of entries added) or raises ValueError. Never edits an existing entry or group."""
     new, adds = dict(cur), 0
+    for ev, have in cur.items():        # ⚠events the template does not use too: _check compares every one as a list
+        if not isinstance(have, list):
+            raise ValueError(_Err("hooks.{ev} is not a list — fix it by hand", ev=ev))
     for ev, tl in tpl.items():
         have = cur.get(ev, [])
-        if not isinstance(have, list):
-            raise ValueError("hooks.%s is not a list — fix it by hand" % ev)
         lst = list(have)
         if plat in FLAT:
             keys = {_key(_cmd(e)) for e in have if isinstance(e, dict)}
@@ -273,12 +276,18 @@ def _splice(text, sets):
     return text, spans
 
 
+def _lines(text):
+    """Lines of `text` with their ends. ⚠Not splitlines(): it also cuts at U+2028, U+2029, U+0085, \\x0b and \\x0c, which a JSON
+    string may hold raw, and the rest of a cut value no longer looks like a string, so it was printed unmasked."""
+    return re.findall(r"[^\r\n]*(?:\r\n|\n|\r)|[^\r\n]+", text)
+
+
 def _lines_of(text, spans):
-    """Line indexes (as _diff's splitlines counts them) whose content lies wholly inside one of the spans: shown unmasked.
-    ⚠A line that also holds another member (one-line files) stays masked; splitlines, not "\\n", so indexes match _diff."""
+    """Line indexes (as _diff counts them) whose content lies wholly inside one of the spans: shown unmasked, `hooks` entries aside.
+    ⚠A line that also holds another member (one-line files) stays masked."""
     out, pos = set(), 0
-    for i, ln in enumerate(text.splitlines(True)):
-        body = ln.rstrip("\r\n\x0b\x0c\x1c\x1d\x1e\x85  ")
+    for i, ln in enumerate(_lines(text)):
+        body = ln.rstrip("\r\n")
         lo = pos + len(body) - len(body.lstrip(" \t"))
         hi = pos + len(body.rstrip(" \t,"))
         if lo < hi and any(lo >= a and hi <= b for a, b in spans):
@@ -292,8 +301,74 @@ def _mask(line, ours):
     return line if ours else _STR_RE.sub(lambda m: m.group(0) if m.group(1) else '"…"', line)
 
 
+def _values(text):
+    """[(start, end, path)] of every value in JSON `text` (an object, or one `"key": value` member), or None when it is not JSON."""
+    try:
+        try:
+            json.loads(text)
+        except ValueError:
+            json.loads("{%s}" % text)
+    except ValueError:
+        return None
+    out, st = [], [[0, (), None]]       # open containers: [start, path, next index (list) or pending key (object)]
+    for m in _TOK_RE.finditer(text):
+        t, top = m.group(0), st[-1]
+        if t in "}]":
+            st.pop()
+            out.append((top[0], m.end(), top[1]))
+        elif t == ",":
+            top[2] = top[2] + 1 if isinstance(top[2], int) else None
+        elif t[0] == '"' and top[2] is None:
+            top[2] = json.loads(t)
+        elif t != ":":
+            path = top[1] + (top[2],) if len(st) > 1 or top[2] is not None else ()
+            if t in "{[":
+                st.append([m.start(), path, None if t == "{" else 0])
+            else:
+                out.append((m.start(), m.end(), path))
+    return out
+
+
+def _entries(text, vals):
+    """[(start, end, (event, canonical JSON))] of the hook entries: hooks.<event>[i].hooks[j], or hooks.<event>[i] in a flat file."""
+    out = []
+    for s, e, p in vals or ():
+        if p[:1] == ("hooks",) and text[s] == "{" and (len(p) == 3 or (len(p) == 5 and p[3] == "hooks")):
+            d = json.loads(text[s:e])
+            if len(p) == 5 or "hooks" not in d:
+                out.append((s, e, (p[1], json.dumps(d, sort_keys=True))))
+    return out
+
+
+def _masked(text, own, vals, edited):
+    """Lines of `text` to show. Under `hooks` only the `edited` entries [(start, end)] are readable: any other entry is someone's hook
+    whose command, `env`, `headers` or url may hold a secret. ⚠Its lines are inside the `own` span too, and a one-line file is rewritten."""
+    lines = _lines(text)
+    if vals is None:
+        return [_mask(ln.rstrip("\r\n"), i in own) for i, ln in enumerate(lines)]
+    cuts, i, end = [], 0, len(lines[0]) if lines else 0
+    for s, e, p in sorted(v for v in vals if text[v[0]] not in "{["):
+        while s >= end:
+            i += 1
+            end += len(lines[i])
+        if any(a <= s and e <= b for a, b in edited):
+            continue
+        hook = p[:1] == ("hooks",)
+        label = p[-1:] in (("type",), ("matcher",)) and (len(p) == 4 or (len(p) == 6 and p[3] == "hooks"))
+        if (i not in own or (hook and not label)) if text[s] == '"' else (hook and ("env" in p[2:] or "headers" in p[2:])):
+            cuts.append((s, e))
+    for s, e in reversed(cuts):
+        text = text[:s] + '"…"' + text[e:]
+    return [ln.rstrip("\r\n") for ln in _lines(text)]
+
+
 def _diff(old, new, shown, ospan, nspan):
-    a, b = old.splitlines(), new.splitlines()
+    a, b = ([ln.rstrip("\r\n") for ln in _lines(x)] for x in (old, new))
+    va, vb = _values(old), _values(new)
+    ea, eb = _entries(old, va), _entries(new, vb)
+    na, nb = collections.Counter(x[2] for x in ea), collections.Counter(x[2] for x in eb)
+    ma, mb = (_masked(x, own, v, [y[:2] for y in ent if na[y[2]] != nb[y[2]]])
+              for x, own, v, ent in ((old, ospan, va, ea), (new, nspan, vb, eb)))
     out = ["--- " + shown, "+++ " + shown]
     sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
     for grp in sm.get_grouped_opcodes(3):
@@ -301,12 +376,12 @@ def _diff(old, new, shown, ospan, nspan):
         out.append("@@ -%d,%d +%d,%d @@" % (i1 + 1, i2 - i1, j1 + 1, j2 - j1))
         for tag, x1, x2, y1, y2 in grp:
             if tag == "equal":
-                out += [" " + _mask(a[i], i in ospan) for i in range(x1, x2)]
+                out += [" " + ln for ln in ma[x1:x2]]
                 continue
             if tag in ("replace", "delete"):
-                out += ["-" + _mask(a[i], i in ospan) for i in range(x1, x2)]
+                out += ["-" + ln for ln in ma[x1:x2]]
             if tag in ("replace", "insert"):
-                out += ["+" + _mask(b[j], j in nspan) for j in range(y1, y2)]
+                out += ["+" + ln for ln in mb[y1:y2]]
     return "\n".join(out) + "\n"
 
 
@@ -335,7 +410,7 @@ def _plan(plat, p):
     try:
         hooks, adds = _merge(plat, d.get("hooks") or {}, tpl)
     except ValueError as e:
-        return {"raw": raw, "err": (400, str(e))}
+        return {"raw": raw, "err": (400, e.args[0])}      # args[0] keeps the _Err slots, str(e) drops them
     sets = []
     if raw is None and plat in FLAT:
         sets.append(("version", 1))
@@ -413,7 +488,7 @@ def _state(plat, p):
     try:
         _h, adds = _merge(plat, d.get("hooks") or {}, tpl)
     except ValueError as e:
-        return "unreadable", str(e)
+        return "unreadable", e.args[0]
     if not _has_ours(d.get("hooks") or {}):     # ⚠only the user's own hooks = not connected, not «Partly connected»
         return "missing", ""
     if plat == "gemini" and (d.get("hooksConfig") or {}).get("enabled") is not True:

@@ -119,7 +119,7 @@ macOS writes `~/Library/LaunchAgents/io.chouette.viewer.plist`. `chouette stop` 
 | Restart | `launchctl kickstart -k gui/$(id -u)/io.chouette.viewer` |
 | Stop | `launchctl bootout gui/$(id -u)/io.chouette.viewer` |
 | Start again after a stop | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.chouette.viewer.plist` |
-| Uninstall, after a stop (else stop/status still see a service) | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
+| Uninstall, after a stop (until then `status` lists it as «installed (port N), not loaded») | `rm ~/Library/LaunchAgents/io.chouette.viewer.plist` |
 
 Windows (not yet checked on a real PC) creates the logon task `Chouette` with `schtasks /Create /SC ONLOGON` and runs it once.
 It starts at login but is not restarted if it dies. Creating it may need an Administrator prompt: if you

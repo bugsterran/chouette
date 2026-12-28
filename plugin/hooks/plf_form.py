@@ -9,43 +9,81 @@ import plf_stage
 # One finding of a review report: `- file:line | rule, or input -> wrong result | `diff excerpt` | ...`.
 FORM_HEAD = re.compile(r"[#* ]*(?:NON-?)?BLOCKING(?: ?\([^)]*\))?\**:\**\s*(.*)")
 FORM_ITEM = re.compile(r"(\s*)(?:[-*]|\d+[.)])\s+(.*)")
-FORM_NONE = re.compile(r"(?i)\(?(?:none|\uc5c6\uc74c)\b.*")
+# ⚠Whole line, closed list: a start match read «None-check missing» as «none».
+FORM_NONE = re.compile(r"(?i)[\s*_`(]*(?:0|none(?: found)?|nothing(?: found)?|n/?a|no (?:(?:non-?)?blocking )?(?:findings?|issues?)(?: found)?"
+                       r"|(?:(?:\ud574\ub2f9|\uc9c0\uc801)(?: ?\uc0ac\ud56d)? ?)?\uc5c6(?:\uc74c|\uc2b5\ub2c8\ub2e4))[\s*_`).]*")
+# «None in scope. Checked: ...» is a note like the lines after «none»: a finding only when it names a place.
+FORM_NOTE = re.compile(r"(?i)[\s*_`(]*none in scope[*_`]*(?:\s*[.:;,(\u2014].*| - .*)?")
+FORM_LABEL = re.compile(r"(?i)[*_]*(?:excerpt|diff|code|quote|snippet)[*_]*:[*_]*\s*")   # only right before a fence
+FORM_FENCE = re.compile(r"\s*(`{3,}|~{3,})[^`]*")
 # No extension needed: LICENSE:3, .githooks/pre-commit:12. ⚠Starts only at a token start: anything looser backtracks on a long token.
 FORM_AT = re.compile(r"(?<![\w./\\-])[\w./\\-]+:\d+")
 FORM_QUOTE = re.compile(r"`[^`]+`")
 FORM_WHY = re.compile(r"->|\u2192|AGENTS\.md|(?i:\brules? ?\d)")
 FORM_KEY = "finding(s) lack evidence"
-FORM_DENY = ("%s: %d " + FORM_KEY + ". Each needs file:line, the rule («rule 3») or «input -> wrong result», and a `quoted excerpt`. "
+FORM_DENY = ("%s: %d " + FORM_KEY + ". Each needs file:line, the rule («rule 3») or «input -> wrong result» outside code, and a `quoted excerpt`; "
+             "a section without findings is written «- none». "
              "SendMessage that reviewer ([pl:%s/%s]) to complete or drop them; a finding without these is a nit. "
              "Reviewer gone: a Bash described [pl-skip:%s/%s] <reason> waives this check for the current pass.")
 
 
+def _closes(ln, mark):
+    """True when `ln` is a bare fence line that closes `mark`."""
+    x = ln.strip()
+    return len(x) >= len(mark) and not x.strip(mark[0])
+
+
 def _items(txt):
-    """Findings under the BLOCKING / NONBLOCKING headings, each with its wrapped lines. Deeper bullets belong to their finding."""
-    out, on, ind = [], False, None
-    for ln in txt.splitlines():
-        h, m = FORM_HEAD.fullmatch(ln), FORM_ITEM.fullmatch(ln)
-        if h:
-            on, ind = True, None
-            if h.group(1):
-                out.append(h.group(1))
-        elif not ln.strip():
+    """Findings under the BLOCKING / NONBLOCKING headings, each with its wrapped lines. Deeper bullets belong to their finding;
+    a fence is quoted into the finding before it, its lines are never findings."""
+    lines, out, cur, on, ind, none, num, wrap, i = txt.splitlines(), [], None, False, None, False, None, "", 0
+    while i < len(lines):
+        ln = lines[i]
+        i += 1
+        f, h, m = FORM_FENCE.fullmatch(ln), FORM_HEAD.fullmatch(ln), FORM_ITEM.fullmatch(ln)
+        if f and not on:   # ⚠a whole report may sit in one fence: outside a section a fence hides nothing
+            wrap = "" if wrap and _closes(ln, wrap) else wrap or f.group(1)
+        elif f:
+            end = next((j for j in range(i, len(lines)) if _closes(lines[j], f.group(1))), None)
+            if end is None and wrap and _closes(ln, wrap):   # the end of that outer fence, not a quote
+                on, wrap = False, ""
+                continue
+            if cur:
+                cur += ["`%s`" % x.replace("`", " ").strip() for x in lines[i:end] if x.strip("` \t")]
+            i = len(lines) if end is None else end + 1
+        elif h or on and m and (ind is None or len(m.group(1)) <= ind):
+            if h:
+                on, ind, none, num, cur = True, None, False, None, None
+            else:
+                ind = len(m.group(1))
+            x = h.group(1) if h else m.group(2)
+            if h and re.fullmatch(r"0*[1-9]\d*[\s*_.]*", x):   # a count: stands for one finding until a real one follows
+                num = (False, [x])
+                out.append(num)
+            elif x or not h:
+                cur = [x]
+                none = none or bool(FORM_NONE.fullmatch(x) or FORM_NOTE.fullmatch(x))
+                if not FORM_NONE.fullmatch(x):
+                    if num and (not none or FORM_AT.search(x)):
+                        out.remove(num)
+                        num = None
+                    out.append((none, cur))
+        elif not ln.strip() or cur and FORM_LABEL.fullmatch(ln) and i < len(lines) and FORM_FENCE.fullmatch(lines[i]):
             continue
-        elif on and m and (ind is None or len(m.group(1)) <= ind):
-            ind = len(m.group(1))
-            out.append(m.group(2))
         elif on and ind is not None and (ln[0].isspace() or ln[0] == "`"):
-            out[-1] += " " + ln.strip()
+            cur.append(ln.strip())
         else:   # ⚠Any other plain line ends the findings: read past it, «checked, fine» notes counted as findings and refused good reports
             on = False
-    return [x for x in out if not FORM_NONE.fullmatch(x)]
+    # After «none» a line is a note («Checked all routes») unless it names a place.
+    return [x for none, x in ((n, " ".join(c)) for n, c in out) if not none or FORM_AT.search(x)]
 
 
 def _full(x):
     """True when finding `x` has all three parts. ⚠A `max:1` inside the excerpt is not a location."""
     head, _p, rest = x.partition("|")
     at = [m.group(0) for s in (head, FORM_QUOTE.sub(" ", rest)) for m in FORM_AT.finditer(s) if re.search(r"[A-Za-z_]", m.group(0))]
-    return bool(at and FORM_WHY.search(x) and any(at[0] not in q for q in FORM_QUOTE.findall(x)))
+    why = FORM_QUOTE.sub(lambda m: m.group(0) if m.group(0) == "`AGENTS.md`" else " ", x)   # ⚠a `->` in quoted code is not a reason
+    return bool(at and FORM_WHY.search(why) and any(at[0] not in q for q in FORM_QUOTE.findall(x)))
 
 
 def _form_bad(txt):

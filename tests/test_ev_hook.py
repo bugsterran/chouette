@@ -394,9 +394,92 @@ class EvHook(unittest.TestCase):
             self.assertEqual(self.run_row(cmd, out)["steps"], [dict(plain, **({"runner": by} if by else {}))], cmd)
         self.assertNotIn("zero", self.run_row("npm test", jest(0, 9))["steps"][0])
         row = self.evt("PostToolUseFailure", "pytest -q", error="Exit code 5\nno tests ran in 0.01s\n")
-        self.assertEqual((row["rc"], "zero" in row["steps"][0]), (5, False))
+        self.assertEqual((row["res"], "rc" in row, "zero" in row["steps"][0]), ("unknown", False, False))
         row = self.run_row("pytest -q | tail -3", "3 skipped in 0.01s\n")   # exit code lost: unknown says it already
         self.assertEqual((row["res"], "zero" in row["steps"][0]), ("unknown", False))
+
+    def fail_row(self, cmd, rc, out):
+        return self.evt("PostToolUseFailure", cmd, error="Exit code %d\n%s" % (rc, out))
+
+    def test_run_that_never_tested_is_not_a_fail(self):
+        """A named tool that is missing or found nothing to run: the same row as the piped form gives, not a red only that tool can clear."""
+        for cmd, rc, out, by in (
+                ("pytest", 127, "(eval):1: command not found: pytest\n", "pytest"), ("cd sub && pytest -q 2>&1", 127, "bash: line 1: pytest: command not found\n", "pytest"),
+                ("python3 -m pytest", 1, "/usr/bin/python3: No module named pytest\n", "pytest"),
+                ("pytest -k SENTINEL", 5, "\n=== 50 deselected in 0.10s ===\n", "pytest"), ("pytest", 5, "=== no tests ran in 0.01s ===\n", "pytest"),
+                ("pytest SENTINEL.py", 4, "ERROR: file or directory not found: SENTINEL.py\n\n=== no tests ran in 0.00s ===\n", "pytest"),
+                ("python3 -m unittest", 5, "\nRan 0 tests in 0.000s\n\nNO TESTS RAN\n", "unittest"),
+                ("npx jest", 1, "npm error could not determine executable to run\nnpm error A complete log of this run can be found in: /x.log\n", "jest"),
+                ("npx jest SENTINEL", 1, "No tests found, exiting with code 1\nRun with `--passWithNoTests` to exit with code 0\n", "jest"),
+                ("npx vitest run SENTINEL", 1, "\nNo test files found, exiting with code 1\n\nfilter: SENTINEL\n", "vitest"),
+                ("mvn test", 127, "zsh:1: command not found: mvn\n", "maven"), ("./gradlew test", 127, "bash: ./gradlew: No such file or directory\n", "gradle")):
+            row = self.fail_row(cmd, rc, out)
+            self.assertEqual((row["kind"], row["res"], row["src"], "rc" in row), ("run", "unknown", "none", False), cmd)
+            self.assertEqual(row["steps"], [{"name": "test", "n": None, "failed": None, "skip": None, "secs": None, "runner": by}], cmd)
+            piped = self.run_row(cmd.replace(" 2>&1", "") + " 2>&1 | tail -3", out)
+            self.assertEqual(dict(row, head=None), dict(piped, head=None), cmd)
+        with open(ev.EV_FILE, encoding="utf-8") as f:
+            self.assertNotIn("SENTINEL", f.read())
+
+    def test_real_failure_stays_a_fail(self):
+        """⚠The opposite error: a load error, a crash, a bad config or an unclear text must keep its red exit code."""
+        none = "=== no tests ran in 0.01s ===\n"
+        for cmd, rc, out in (
+                ("pytest", 1, "=== 2 failed, 48 passed in 1.23s ===\n"), ("pytest", 1, ""), ("pytest", 127, ""), ("pytest", 5, ""),
+                ("pytest -k x", 2, "E   ModuleNotFoundError: No module named 'pytest'\n!!!! Interrupted: 1 error during collection !!!!\n=== 1 error in 0.06s ===\n"),
+                ("pytest -k x", 5, "=== 3 deselected, 1 error in 0.06s ===\n"),
+                ("pytest", 4, "ImportError while loading conftest '/x/conftest.py'.\nE   ModuleNotFoundError: No module named 'pytest'\n"),
+                ("pytest a nope", 4, "ImportError while loading conftest '/x/conftest.py'.\nERROR: file or directory not found: nope\n" + none),
+                ("pytest --zork", 4, "ERROR: usage: pytest [options]\npytest: error: unrecognized arguments: --zork\n"), ("pytest", 4, none),
+                ("pytest", 5, "=== test session starts ===\ncollected 2 items\n\ntest_e.py ."),   # os._exit(5) in a test
+                ("pytest", 139, "Fatal Python error: Segmentation fault\n"), ("pytest", 3, "INTERNALERROR> x\n" + none), ("pytest", 2, none),
+                ("pytest", 1, "=== test session starts ===\ncollected 2 items\n/usr/bin/python3: No module named pytest\n"),   # printed by a test
+                ("pytest", 127, "=== test session starts ===\nsh: node: command not found\n"), ("pytest", 127, "sh: foo: command not found\n"),
+                ("python3 -m unittest", 1, "ModuleNotFoundError: No module named 'pytest'\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n"),
+                ("python3 -m unittest", 1, "/usr/bin/python3: No module named pytest\n"), ("python3 -m unittest", 5, "Ran 3 tests in 0.1s\n"),
+                ("npx jest", 1, "Test Suites: 1 failed, 1 total\nTests:       0 total\n"), ("npx jest", 1, "FAIL a.test.js\nNo tests found, exiting with code 1\n"),
+                ("npx jest", 1, "npm error code E404\n"), ("npx jest", 1, "\u25cf Validation Error:\n\n  Module x in the config was not found.\n"),
+                ("npx vitest run", 1, "\u23af\u23af\u23af Startup Error \u23af\u23af\u23af\nNo test files found, exiting with code 1\n"),
+                ("npx vitest run", 1, " FAIL  a.test.ts\nError: No test suite found in file a.test.ts\n"),
+                ("npx playwright test", 1, "SyntaxError: a.spec.ts\nError: No tests found\n"),
+                ("cargo test", 101, "error[E0425]: cannot find value `x`\nerror: could not compile `m`\n"), ("go test ./...", 1, "FAIL\tm/b [build failed]\nFAIL\n"),
+                ("mvn test", 1, "[ERROR] COMPILATION ERROR :\n[INFO] BUILD FAILURE\n"), ("./gradlew test", 1, "> No tests found for given includes: [x]\nBUILD FAILED in 1s\n"),
+                ("npx jest", 1, "x" * 9900 + "\nNo tests found, exiting with code 1\n"),   # may be cut
+                ("pytest a; pytest -k x", 5, none), ("pytest -k x 2>/dev/null", 5, none),    # another run, or hidden text
+                ("npm test", 127, "sh: jest: command not found\n"), ("npm test", 1, "No tests found, exiting with code 1\n")):   # a script can run more than that
+            row = self.fail_row(cmd, rc, out)
+            self.assertEqual((row["kind"], row.get("rc")), ("check", rc), (cmd, rc, out[:60]))
+        self.assertIsNone(self.evt("PostToolUseFailure", "pytest", error="Command timed out after 2m\n" + none))
+        self.assertEqual(self.fail_row("timeout 5 pytest", 124, "")["res"], "unknown")
+
+    def test_gate_that_could_not_run_stays_red(self):
+        """⚠As a `run` row it would leave the last green of the gate standing."""
+        pd = os.path.join(self.repo, ".claude", "pipelines")
+        os.makedirs(pd)
+        with open(os.path.join(pd, "p.json"), "w", encoding="utf-8") as f:
+            json.dump({"stages": [{"title": "a", "gate": "pytest -q"}]}, f)
+        self.assertEqual(self.fail_row("pytest -q", 127, "zsh:1: command not found: pytest\n")["rc"], 127)
+        self.assertEqual(self.fail_row("pytest", 127, "zsh:1: command not found: pytest\n")["res"], "unknown")
+
+    def test_filtered_go_and_cargo_are_no_pass(self):
+        """One line per package: `head` or `grep` can drop the red one. `tail` keeps go's last line, `FAIL`."""
+        go, cargo = "ok  \tm/a\t0.01s\nok  \tm/b\t0.01s\n", "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+        for cmd in ("go test ./... | head -2", "go test ./... 2>&1 | grep ok", "go test ./... > o.log; head -2 o.log", "(go test ./a; go test ./b) | tail -2"):
+            self.assertEqual(self.run_row(cmd, go)["res"], "unknown", cmd)
+        self.assertEqual(self.run_row("cargo test --no-fail-fast | head -3", cargo)["res"], "unknown")
+        red = self.run_row("go test ./... | head -3", go + "FAIL\tm/c\t0.1s\n")
+        self.assertEqual((red["res"], red["steps"][0]["failed"]), ("fail", 1))
+        for cmd, out, n in (("go test ./... 2>&1 | tail -20", go, 2), ("go test ./... | tee o.log | tail -5", go, 2), ("go test ./...; echo done", go, 2), ("cargo test | tail -5", cargo, 3)):
+            row = self.run_row(cmd, out)
+            self.assertEqual((row["res"], row["steps"][0]["n"]), ("pass", n), cmd)
+        self.assertEqual(self.run_row("go test ./... 2>/dev/null", go)["steps"][0]["n"], 2)   # its own exit code
+        self.assertEqual(self.run_row("pytest | grep passed", "=== 5 passed in 0.10s ===\n")["res"], "pass")   # one last line for the whole run
+
+    def test_mocha_red_beside_a_green_tool(self):
+        out = "\n  18 passing (12ms)\n  2 failing\n\n  1) x\n" + "=== 5 passed in 0.10s ===\n"
+        for cmd in ("npx mocha & pytest; wait", "npx mocha || pytest"):
+            row = self.run_row(cmd, out)
+            self.assertEqual((row["res"], row["steps"][0]["failed"]), ("fail", 2), cmd)
 
     def test_zero_is_not_read_from_part_of_a_saved_output(self):
         p = os.path.join(self.d, "out.txt")

@@ -125,6 +125,16 @@ class Kinds(Base):
                 ("npm test; npm run test:unit | tail", True), ("npx jest | tail", True)):
             self.assertIs(self.find(cmd)["cut"], want, cmd)
 
+    def test_part(self):
+        """Whether the last lines of the run can be missing: `tail`, `tee` and `cat` keep them, any other reader or a file may not."""
+        for cmd, want in (
+                ("go test ./...", False), ("go test ./... 2>&1", False), ("go test ./... 2>&1 | tail -5", False), ("go test ./... | tee o.log | tail -3", False),
+                ("go test ./... | cat", False), ("(cd sub; go test ./...) | tail", False), ("go test ./... | tail -3; ls | head", False), ("yes | go test ./...", False),
+                ("go test ./... | head", True), ("go test ./... | grep ok", True), ("go test ./... | tail -9 | head -2", True), ("go test ./... | (head -2)", True),
+                ("go test ./... | tee o.log > /dev/null", True), ("go test ./... > o.log; tail o.log", True), ("exec > o.log; go test ./...", True),
+                ("(cd sub; go test ./...) | head", True), ("{ go test ./a; go test ./b; } | tail -2", True), ("go test ./a | tail -1; go test ./b | head -1", True)):
+            self.assertIs(self.find(cmd)["part"], want, cmd)
+
     def test_already_recognised(self):
         # What ev_hook recorded before this reader existed.
         for cmd, kind in {

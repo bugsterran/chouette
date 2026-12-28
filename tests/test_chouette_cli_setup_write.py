@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -40,7 +41,7 @@ class SetupWrite(unittest.TestCase):
                 mock.patch.object(cli, "_which", lambda n: claude), \
                 mock.patch.object(cli, "_sub_run", self.fake_run), \
                 mock.patch.object(cli, "_isatty", lambda: tty), \
-                mock.patch.object(cli, "_input", lambda p: answer), \
+                mock.patch.object(cli, "_input", mock.Mock(side_effect=[answer])), \
                 mock.patch.object(cli, "_now", lambda: 0), \
                 mock.patch.dict(os.environ, {"LANG": "en_US.UTF-8"}), \
                 contextlib.redirect_stdout(out):
@@ -74,12 +75,9 @@ class SetupWrite(unittest.TestCase):
         self.assertEqual((obj["model"], obj["zeta"]), ("x", [1, 2]))
         self.assertTrue(text.startswith('{\n    "model"'))               # file's indent kept
         self.assertEqual(obj["hooks"]["Stop"][0], {"hooks": [{"type": "command", "command": "mine"}]})
-        want = cli.setup_hooks(PY)["hooks"]
-        for ev, groups in want.items():
-            cmds = [h["command"] for g in obj["hooks"][ev] for h in g["hooks"]]
-            for g in groups:
-                for h in g["hooks"]:
-                    self.assertEqual(cmds.count(h["command"]), 1)
+        rows = cli._hook_rows(obj["hooks"])
+        for row in cli._hook_rows(cli.setup_hooks(PY)["hooks"]):
+            self.assertEqual(rows.count(row), 1, row)
         self.assertEqual(len(self.baks()), 1)
         self.assertEqual(len(self.adds()), 1)
         # re-run: nothing changes, no new backup, MCP already registered
@@ -91,6 +89,137 @@ class SetupWrite(unittest.TestCase):
         self.assertEqual(len(self.baks()), 1)
         self.assertEqual(self.adds(), [])
         self.assertIn("Nothing to change", out)
+
+    def rows(self):
+        return sorted(cli._hook_rows(json.loads(self.read())["hooks"]), key=str)
+
+    def want(self):
+        return sorted(cli._hook_rows(cli.setup_hooks(PY)["hooks"]), key=str)
+
+    def test_fresh_home_gets_the_plugin_set_per_matcher(self):
+        self.assertEqual(self.run_write()[0], 0)
+        self.assertEqual(self.rows(), self.want())
+        with open(os.path.join(ROOT, "plugin", "hooks", "hooks.json"), encoding="utf-8") as f:
+            plug = cli._hook_rows(json.load(f)["hooks"])
+        name = re.compile(r"([\w.-]+\.py)\W*$")
+        self.assertEqual(sorted((e, str(m), name.search(c).group(1)) for e, m, c in self.rows()),
+                         sorted((e, str(m), name.search(c).group(1)) for e, m, c in plug))
+
+    def test_file_of_the_old_version_gets_the_missing_entries_once(self):
+        old = {}
+        for ev, groups in cli.setup_hooks(PY)["hooks"].items():      # the old rule: a command once per event, whatever the matcher
+            seen = set()
+            for g in groups:
+                new = [h for h in g["hooks"] if h["command"] not in seen]
+                seen |= {h["command"] for h in new}
+                old.setdefault(ev, []).extend([dict(g, hooks=new)] if new else [])
+        want = cli.setup_hooks(PY)["hooks"]
+        self.assertEqual(len(self.want()) - len(cli._hook_rows(old)), 3)
+        self.assertEqual(cli.missing_hook_scripts({"hooks": old}, want), ["pl_flow.py", "pl_mark.py"])
+        self.put(json.dumps({"hooks": old}, indent=2) + "\n")
+        self.assertEqual(self.run_write()[0], 0)
+        self.assertEqual(self.rows(), self.want())
+        self.assertEqual(cli.missing_hook_scripts(json.loads(self.read()), want), [])
+        text = self.read()
+        self.run_write()
+        self.assertEqual(self.read(), text)
+
+    def test_our_command_under_a_wider_matcher_is_not_added_again(self):
+        mine = [h for g in cli.setup_hooks(PY)["hooks"]["PreToolUse"] for h in g["hooks"] if "pl_flow.py" in h["command"]][:1]
+        for group in ({}, {"matcher": ""}, {"matcher": "*"}):
+            self.put(json.dumps({"hooks": {"PreToolUse": [dict(group, hooks=mine)]}}))
+            self.assertEqual(self.run_write()[0], 0)
+            self.assertEqual([r for r in self.rows() if r[0] == "PreToolUse" and r[2] == mine[0]["command"]],
+                             [("PreToolUse", group.get("matcher"), mine[0]["command"])])
+            self.assertEqual(cli.missing_hook_scripts(json.loads(self.read()), cli.setup_hooks(PY)["hooks"]), [])
+        for have, want, ok in (("Bash|Edit", "Edit", True), ("Edit", "Edit|Write", False), ("Bash", None, False), (["x"], "Bash", False),
+                               ("Ed.*", "Edit", False)):
+            self.assertEqual(cli._covers(have, want), ok, (have, want))
+
+    def test_bytes_outside_hooks_stay_identical(self):
+        mine = b'"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}'
+        for raw, keep in ((b'{ "a":1,\r\n   "b" : "\\u00e9\\/x",\r\n\t' + mine + b',\r\n "z": [1,2 , 3] }', mine),
+                          (b'\xef\xbb\xbf{\n "b": "\\u00e9",\n "z": 1e3\n}\n\n', None),
+                          (b'{"z":1.0}', None)):
+            with open(self.path, "wb") as f:
+                f.write(raw)
+            rc, out = self.run_write()
+            self.assertEqual(rc, 0, out)
+            with open(self.path, "rb") as f:
+                new = f.read()
+            head, tail = raw.split(keep) if keep else (raw[:raw.rindex(b"\n}")] if b"\n}" in raw else raw[:-1], raw[raw.index(b"}") - (b"\n}" in raw):])
+            self.assertTrue(new.startswith(head) and new.endswith(tail), new[:80])
+            self.assertIn("pl_flow.py", json.loads(new.decode("utf-8-sig"))["hooks"]["PreToolUse"][0]["hooks"][1]["command"])
+            if b"\r\n" in raw:
+                self.assertEqual(new.count(b"\n"), new.count(b"\r\n"))
+            with open(self.baks()[0], "rb") as f:
+                self.assertEqual(f.read(), raw)
+            os.remove(self.baks()[0])
+
+    def refused(self, text, word):
+        self.calls = []
+        self.put(text)
+        rc, out = self.run_write()
+        self.assertEqual((rc, self.read(), self.baks(), self.calls), (1, text, [], []), out)
+        self.assertIn(word, out)
+        self.assertEqual(len(out.strip().splitlines()), 1, out)
+
+    def test_repeated_keys_are_refused(self):
+        self.refused('{"hooks": {"Stop": [], "Stop": []}}', "repeated key")
+        self.refused('{"hooks": {}, "a": 1, "hooks": {}}', "repeated key")
+
+    def test_wrong_hooks_shape_is_refused(self):
+        for text in ('{"hooks": []}', '{"hooks": "x"}', '{"hooks": null}', '{"hooks": {"Stop": {"a": 1}}}', '{"hooks": {"Stop": null}}'):
+            self.refused(text, "must be an object whose events are all lists")
+
+    def test_lone_surrogate_is_refused(self):
+        self.refused('{"a": "\\ud800"}', "edited safely")
+        self.refused('{"hooks": {"Stop": [{"matcher": "\\ud800", "hooks": []}]}}', "edited safely")
+
+    def test_ctrl_d_and_ctrl_c_cancel(self):
+        for exc in (EOFError, KeyboardInterrupt):
+            self.put('{"a": 1}\n')
+            rc, out = self.run_write(yes=False, tty=True, answer=exc)
+            self.assertEqual((rc, self.read(), self.baks(), self.adds()), (1, '{"a": 1}\n', [], []))
+            self.assertIn("Cancelled", out)
+
+    def test_file_changed_while_asking_is_left_alone(self):
+        for before, after in (('{"a": 1}\n', '{"a": 2}\n'), (None, '{"a": 2}\n')):
+            if before:
+                self.put(before)
+            else:
+                os.remove(self.path)
+            with mock.patch.object(cli, "_hooks_diff", lambda *a: self.put(after) or ""):     # another program writes after the preview read
+                rc, out = self.run_write()
+            self.assertEqual((rc, self.read(), self.baks(), self.adds()), (1, after, [], []))
+            self.assertIn("changed after the preview", out)
+
+    def test_write_error_is_one_line_and_registers_nothing(self):
+        def deny(*a, **k):
+            raise PermissionError(13, "Permission denied")
+        for text, name in (('{"a": 1}\n', "copy2"), (None, "mkstemp")):
+            if text:
+                self.put(text)
+            else:
+                os.remove(self.path)
+            with mock.patch.object(cli.shutil if name == "copy2" else cli.tempfile, name, deny):
+                rc, out = self.run_write()
+            self.assertEqual((rc, self.baks(), self.adds()), (1, [], []))
+            self.assertIn("Could not write %s: Permission denied" % self.path, out)
+            self.assertEqual(self.read() if text else os.path.exists(self.path), text or False)
+
+    def test_deleted_clone_is_said_before_asking(self):
+        gone = os.path.join(self.home, "old clone", "hooks", "pl_flow.py")
+        self.put(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": 'python3 "%s"' % gone}]}]}}))
+        with open(os.path.join(self.home, ".claude.json"), "w", encoding="utf-8") as f:
+            json.dump({"mcpServers": {"chouette": {"command": "python3", "args": [os.path.join(self.home, "old", "mcp", "chouette_mcp.py")]}}}, f)
+        rc, out = self.run_write(yes=False, tty=True, answer="n")
+        self.assertEqual(rc, 1)
+        warn = [ln for ln in out.splitlines() if ln.startswith("Warning:")]
+        self.assertEqual(len(warn), 2, out)
+        self.assertTrue(all("setup-claude --remove" in ln for ln in warn))
+        self.assertIn(gone, warn[0])
+        self.assertIn("chouette_mcp.py", warn[1])
 
     def test_preview_hides_values_outside_hooks(self):
         """Any layout: `env` strings never reach the terminal; the added hooks do."""
