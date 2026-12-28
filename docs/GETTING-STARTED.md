@@ -82,7 +82,7 @@ This shows your own sessions on :8799. Other commands, from the same folder:
 | Command | What it does |
 |---|---|
 | `python3 -m chouette start --demo --open` | Synthetic data on :18799, nothing real read; Ctrl-C stops it |
-| `python3 -m chouette start --port N` | Moves the viewer to port N (saved) |
+| `python3 -m chouette start --port N` | Moves the viewer to port N (saved); beside a running service (§3) it starts nothing and prints how to move the service |
 | `python3 -m chouette status` | Shows whether the viewer is running |
 | `python3 -m chouette stop` | Stops it |
 
@@ -195,7 +195,8 @@ python3 -m chouette setup-claude --write
 
 It shows the `claude mcp add` command it will run and a diff of `settings.json` (in `$CLAUDE_CONFIG_DIR`, else
 `~/.claude`), asks `Apply? [y/N]`, then backs the file up to `settings.json.bak-YYYYMMDD-HHMMSS`, merges the hooks
-and registers the MCP server. Re-running adds nothing twice. With the plugin installed it writes nothing (the plugin
+and registers the MCP server. Re-running adds nothing twice, also from another clone or Python: hooks that already run
+from there stay, and it tells you how to switch (`setup-claude --remove`, then `--write`). With the plugin installed it writes nothing (the plugin
 already has the hooks and the MCP server). `--yes` skips the question for scripts; without a terminal and without `--yes` it writes nothing.
 
 To do it by hand instead, print the lines with this clone's paths and Python (writes nothing):

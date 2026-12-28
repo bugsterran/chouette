@@ -32,10 +32,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ only an absent file or a parsed one without the hook is `missing`; every other failure is `unknown` (`tests/test_approve_hook.py` `test_R4_broken_is_unknown`).
   - ⚠Never put a value or a parse error text from that file in a reply or a log: it can hold keys, and the error can quote them (`test_R4_reply_has_no_file_values`).
 
-- **A pasted approval hook ran twice after `setup-claude --write`** (`chouette/approve.py` `_hook_line`, `chouette_cli.py` `merge_hooks`).
-  - Cause: `merge_hooks` skips only an exact command match, so an entry of another shape (`sh pyrun.sh …`) gets a second one beside it.
-  - ⇒ the pasted line is `setup_hooks(setup_python())`'s own PermissionRequest group (`tests/test_approve_hook.py` `test_R2_line_matches_setup_claude`).
-  - ⚠Never build the command in `approve.py`; `chouette_cli.py` owns the interpreter and quoting. The plugin beside either still doubles it, and so does `setup-claude` run with another Python than the viewer's.
+- **`setup-claude --write` from a second clone or Python made every hook run twice** (`chouette/approve.py` `_hook_line`, `chouette_cli.py` `merge_hooks` · `_live_hooks` · `doubled_hooks`).
+  - Cause: `merge_hooks` skipped only an exact command match (24 entries became 48), and `doctor` looked at script names, so it said OK. A pasted approval hook of another shape (`sh pyrun.sh …`) doubled the same way.
+  - ⇒ an entry that runs a live Chouette copy of the script under a covering matcher keeps ours out, whatever its folder or Python; `--write` names both, `doctor` fails on doubles (also beside the plugin). Whose script it is = `setup_remove.scan`. The pasted line stays `setup_hooks(setup_python())`'s own group. Tests: `test_chouette_cli_setup_write.py`, `test_chouette_cli_doctor.py`, `test_approve_hook.py`.
+  - ⚠Never match by file name alone (another tool's `ev_hook.py` would keep ours out), and never edit or cut an entry in `--write`: switching copies is `--remove`, then `--write`.
+  - ⚠Never build the command in `approve.py`; `chouette_cli.py` owns the interpreter and quoting. A partly overlapping matcher is still appended; `doctor` then reports it.
 
 - **A subagent passed the security-fix gate on an abandoned older run** (`hooks/plf_strict.py` `_fix_gate`).
   - Cause: the subagent branch skipped `IDLE_S` so a long stage is never cut off, but it also skipped any link to the request: an un-ended security-fix run from before the request licensed every subagent of that session.

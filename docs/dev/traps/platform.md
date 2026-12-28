@@ -328,6 +328,16 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Any other rc is unknown and keeps the old answer. Windows is always unknown: the task state `schtasks` prints is localized.
 - Limit: a loaded service that cannot bind because a hand-started viewer holds the port still reads as the owner.
 
+## Installing or starting beside a service gave two viewers, or none (`chouette_cli.py` `install_service` · `service_blocks_start`)
+
+- Cause: `--install-service` saved the port before its checks and never looked at the run record; a plain `start` and `doctor` ignored the service; nothing compared the code path in the plist with this folder.
+- ⇒ Every refusal comes before the first write. A proven recorded viewer is moved (`_move_check`), a plain `start` beside a loaded service starts nothing, and a service of another or a missing folder is named with the reinstall lines (`service_script`).
+- ⚠launchd never gets the shell's `CHOUETTE_PORT`: a flagless plist is judged by `file_port()`, not `configured_port()`. A Windows task gets it only from `setx`, so there it stays unknown and is only named when nothing answers.
+- ⚠`service_port()` names the port after the next restart. A loaded service may still run on its old one, so a silent port is no reason to start a second viewer.
+- ⚠Printed advice must end with one viewer: with a recorded viewer alive `doctor` keeps saying `start` (it moves that one) and a restart line gets `stop` before it; a pipx/uv install is never told `--install-service`. A new advice line goes into the table test `test_following_the_advice_ends_with_one_viewer`.
+- ⚠A viewer stopped for a service that launchd then refuses to load is started again (`install_service`).
+- ⚠Unknown (unreadable plist, a `sh -c` command, a garbled path from `schtasks`, a Windows task while `MAILBOX_DIR` names another folder) keeps the old answer. Tests: `tests/test_cli.py` `ServiceWorld`.
+
 ## `setup-claude` prints no `# note` lines
 
 - Cause: an interactive zsh has no comments, so a pasted `#` line runs as a command.

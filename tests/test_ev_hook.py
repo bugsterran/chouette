@@ -208,9 +208,9 @@ class EvHook(unittest.TestCase):
         self.assertEqual((ev.HINT.pattern, ev.HINT.flags), (ev._mod("evf_shell").HINT.pattern, ev._mod("evf_shell").HINT.flags))
 
     def test_piped_run_row(self):
-        self.evt("PreToolUse", "npm test | tail -5")
+        self.evt("PreToolUse", "npm test | cat")
         self.clock[0] = 1012.5
-        row = self.run_row("npm test | tail -5", jest(0, 9))
+        row = self.run_row("npm test | cat", jest(0, 9))
         self.assertEqual(row, {"v": 1, "kind": "run", "ts": 1012, "mode": "hook-test", "repo": os.path.realpath(self.repo), "head": SHA[:7],
                                "dirty": None, "res": "pass", "src": "sum",
                                "steps": [{"name": "test", "n": 9, "failed": 0, "skip": 1, "secs": None}]})   # a script behind a pipe: no `runner`
@@ -309,6 +309,62 @@ class EvHook(unittest.TestCase):
         self.assertEqual(self.run_row(cmd, "2 passed in 0.02s\n1 passed in 0.01s\n")["res"], "pass")
         self.assertEqual(self.run_row("for d in a b; do pytest $d | tail -3; done", "1 passed in 0.01s\n")["res"], "unknown")
 
+    def test_script_behind_a_tail_is_never_a_pass(self):
+        """`jest; vitest run` or `--workspaces` behind one `npm test`: the red first summary is above the tail."""
+        red, green = jest(2, 9), VITEST
+        for cmd in ("npm test 2>&1 | tail -10", "npm test --workspaces 2>&1 | tail -10", "npm test | tee o.log | tail -5", "npm test | grep Tests",
+                    "(npm test) | tail -5", "npm test > o.log 2>&1; tail o.log", "npm test | tee o.log > /dev/null; tail o.log",
+                    "X=test; npm run $X | tail -5", "exec > o.log; npm test; tail o.log", "npx jest | tail -5; npm test | tail -5"):
+            row = self.run_row(cmd, (jest(0, 9) if "npx" in cmd else "") + green)
+            self.assertEqual((row["res"], row["src"], row["steps"][0]["n"], row["steps"][0]["failed"]), ("unknown", "none", None, None), cmd)
+            self.assertEqual(self.run_row(cmd, red)["res"], "fail", cmd)
+        for cmd in ("npm test 2>&1 | tee o.log", "npm test | cat", "(npm test) 2>&1 | tee -a o.log | cat", "git log | head -3; npm test | tee o.log",
+                    "npm test; echo done"):   # nothing is hidden: a red first tool would be there
+            self.assertEqual(self.run_row(cmd, green)["res"], "pass", cmd)
+            self.assertEqual(self.run_row(cmd, red + green)["res"], "fail", cmd)
+        for cmd in ("npx jest | tail -5", "npx jest > o.log; tail o.log"):   # one tool, named
+            self.assertEqual(self.run_row(cmd, jest(0, 9))["res"], "pass", cmd)
+        self.assertEqual(self.run_row("pytest | tail -5", "9 passed in 0.10s\n")["res"], "pass")
+
+    def test_tool_run_once_per_package_is_read_as_a_script(self):
+        """`-r` and `--workspaces` print one summary per package: a tail leaves only the last one."""
+        runner = ev._mod("evf_cmd").runner
+        for cmd in ("pnpm -r exec vitest run", "pnpm exec --recursive vitest run", "pnpm -r vitest run", "npm exec --workspaces -- vitest run",
+                    "npm -ws exec vitest run", "npm exec vitest run --workspaces", "npx --workspaces vitest run"):
+            self.assertIsNone(runner(cmd.split()), cmd)
+            self.assertEqual(self.run_row(cmd + " 2>&1 | tail -5", VITEST)["res"], "unknown", cmd)
+            row = self.run_row(cmd + "; echo done", VITEST)   # all of it was read: the summary still names the tool
+            self.assertEqual((row["res"], row["steps"][0].get("runner")), ("pass", "vitest"), cmd)
+        for cmd in ("pnpm exec vitest run", "pnpm vitest run -r sub", "pnpm exec vitest run -r sub", "npm exec -- vitest run --workspaces",
+                    "npm exec -w a -- vitest run", "yarn vitest run", "npx vitest run"):   # one run, or an option of the tool itself
+            self.assertEqual(runner(cmd.split()), "vitest", cmd)
+            self.assertEqual(self.run_row(cmd + " | tail -5", VITEST)["res"], "pass", cmd)
+        for cmd in ("yarn workspaces foreach -A exec vitest run | tail -5", "yarn workspaces run vitest run | tail -5"):
+            self.assertIsNone(self.run_row(cmd, VITEST), cmd)   # not read as a run
+
+    def test_script_whose_output_was_read_in_part_is_never_a_pass(self):
+        """A red first tool above the end that is read: a saved file over OUT_TAIL, or more lines than evf_sum reads."""
+        red, p = jest(2, 9), os.path.join(self.d, "saved.txt")
+
+        def res(cmd, text, saved):
+            if not saved:
+                return self.run_row(cmd, text)
+            with open(p, "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+            r = {"stdout": text[:30000], "stderr": "", "persistedOutputPath": p, "persistedOutputSize": os.path.getsize(p)}
+            return self.evt("PostToolUse", cmd, tool_response=r, transcript_path=os.path.join(self.d, "s.jsonl"))
+        wide, lines = ("y" * 300 + "\n") * 300, "y\n" * ev._mod("evf_sum").MAX_LINES
+        for gap, saved in ((wide, True), (lines, False)):
+            for cmd in ("npm test; echo done", "npm test | cat", "npm test 2>&1 | tee o.log"):
+                row = res(cmd, red + gap + VITEST, saved)
+                self.assertEqual((row["res"], row["src"], row["steps"][0]["n"], row["steps"][0]["failed"]), ("unknown", "none", None, None), cmd)
+                self.assertEqual(res(cmd, gap + red, saved)["res"], "fail", cmd)
+            self.assertEqual(res("npx jest; echo done", gap + jest(0, 9), saved)["res"], "pass")   # one tool, named
+            self.assertEqual(res("npm test", gap + jest(0, 9), saved)["rc"], 0)   # its own exit code
+        short = ("y" * 300 + "\n") * 120   # saved, but read from its first line on
+        self.assertEqual(res("npm test; echo done", short + VITEST, True)["res"], "pass")
+        self.assertEqual(res("npm test; echo done", red + short + VITEST, True)["res"], "fail")
+
     def test_limited_run_is_never_a_summary_pass(self):
         """B2 (R2): `timeout` may have ended the run after a green part."""
         go = "ok  \tex/a\t0.1s\nok  \tex/b\t0.1s\n"
@@ -362,7 +418,7 @@ class EvHook(unittest.TestCase):
 
     def test_one_shot_watch_flag(self):
         """B6 (R3)"""
-        self.assertEqual(self.run_row("CI=true npm test -- --watchAll=false | tail", jest(0, 9))["res"], "pass")
+        self.assertEqual(self.run_row("CI=true npm test -- --watchAll=false | tail", jest(0, 9))["res"], "unknown")   # a row, though no pass
         self.assertFalse(ev.skipped("npm test -- --watchAll=false"))
         self.assertTrue(ev.skipped("npm test -- --watchAll") and ev.skipped("npm test --watch=true"))
 

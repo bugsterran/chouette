@@ -7,7 +7,11 @@ import plf_store
 import plf_stage
 
 # One finding of a review report: `- file:line | rule, or input -> wrong result | `diff excerpt` | ...`.
-FORM_HEAD = re.compile(r"[#* ]*(?:NON-?)?BLOCKING(?: ?\([^)]*\))?\**:\**\s*(.*)")
+# Without a colon, or in mixed case, only a heading alone on its line (a count may follow): «Blocking: none of these ...» is prose.
+FORM_HEAD = re.compile(r"[#* ]*(?:(?:NON-?)?BLOCKING(?: ?\([^)]*\))?\**:\**\s*"
+                       r"|(?i:(?:NON-?)?BLOCKING)[ *]*(?:(?:\([^)]*\)|[-\u2013\u2014]? ?\d+)[ *]*)?(?::[ *]*)?\Z)(.*)")
+FORM_SAID = re.compile(r"(?i)[#* ]*(?:NON-?)?BLOCKING[ *]*(?:\(([^)]*)\)|[-\u2013\u2014]? ?(\d+))[ *:]*")   # the count on such a heading
+FORM_VERDICT = re.compile(r"(?i)[#*_ ]*VERDICT[*_: ]*")   # its word may stand on the next line
 FORM_ITEM = re.compile(r"(\s*)(?:[-*]|\d+[.)])\s+(.*)")
 # ⚠Whole line, closed list: a start match read «None-check missing» as «none».
 FORM_NONE = re.compile(r"(?i)[\s*_`(]*(?:0|none(?: found)?|nothing(?: found)?|n/?a|no (?:(?:non-?)?blocking )?(?:findings?|issues?)(?: found)?"
@@ -36,11 +40,14 @@ def _closes(ln, mark):
 def _items(txt):
     """Findings under the BLOCKING / NONBLOCKING headings, each with its wrapped lines. Deeper bullets belong to their finding;
     a fence is quoted into the finding before it, its lines are never findings."""
-    lines, out, cur, on, ind, none, num, wrap, i = txt.splitlines(), [], None, False, None, False, None, "", 0
+    lines, out, cur, on, ind, none, num, wrap, i, last = txt.splitlines(), [], None, False, None, False, None, "", 0, ""
     while i < len(lines):
         ln = lines[i]
         i += 1
         f, h, m = FORM_FENCE.fullmatch(ln), FORM_HEAD.fullmatch(ln), FORM_ITEM.fullmatch(ln)
+        if h and ":" not in ln and FORM_VERDICT.fullmatch(last):
+            h = None
+        last = ln if ln.strip() else last
         if f and not on:   # ⚠a whole report may sit in one fence: outside a section a fence hides nothing
             wrap = "" if wrap and _closes(ln, wrap) else wrap or f.group(1)
         elif f:
@@ -53,7 +60,8 @@ def _items(txt):
             i = len(lines) if end is None else end + 1
         elif h or on and m and (ind is None or len(m.group(1)) <= ind):
             if h:
-                on, ind, none, num, cur = True, None, False, None, None
+                said = FORM_SAID.fullmatch(ln)
+                on, ind, none, num, cur = True, None, bool(said and FORM_NONE.fullmatch(said.group(1) or said.group(2) or "")), None, None
             else:
                 ind = len(m.group(1))
             x = h.group(1) if h else m.group(2)

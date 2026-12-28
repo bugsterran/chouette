@@ -4,6 +4,18 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A review finding under a heading without a colon was not checked** (`hooks/plf_form.py` `FORM_HEAD`).
+  - Cause: the heading needed `BLOCKING:`, so the bullets under `## BLOCKING` or `### Blocking (2)` belonged to no section and an incomplete finding let the stage go on.
+  - ⇒ Without a colon, or in mixed case, a heading counts when it is alone on its line; a count or a note in brackets may follow (★12-28: 2 more headings in 257 past reports, 1 count changed).
+  - ⇒ A heading that says zero (`Blocking (0)`, `BLOCKING - 0`) is an empty section like `BLOCKING: 0`. A bare one right after a line with only `VERDICT` is the verdict, not a heading.
+  - ⚠Text after the word makes it prose («BLOCKING issues were not found», «Blocking: none of these ...»): never widen it to that. Keep one repeat per run of `*` and spaces, two in a row backtrack. Tests `test_a_heading_without_a_colon`, `test_a_heading_that_says_zero_is_an_empty_section`, `test_a_verdict_on_two_lines_is_not_a_heading`.
+- **A script with two tools behind a tail read as a pass** (`hooks/ev_hook.py` `_step`, `_hides`, `output_of`).
+  - Cause: `npm test` names no tool, so one summary was enough. For `jest; vitest run` or `npm test --workspaces` with a red first part, `| tail -10` leaves only the green last summary, and that pass closed an earlier red.
+  - ⇒ A pass read from a summary is `unknown` when a run without a known tool went through something that can hide lines (`tail`, `head`, `grep`, a file). `tee` and `cat` hide nothing and stay a pass; a red stays a red; `npx jest | tail` and `pytest | tail` stay a pass.
+  - ⇒ `pnpm -r exec vitest run` and `--workspaces` run the tool once per package, so `evf_cmd._exec` gives them no name. ⚠Only options before the tool count: `-r` behind it is vitest's own. `pnpm --filter '<glob>' exec` is not covered.
+  - ⇒ The same holds, also without a pipe, when only the end of the output was read: a saved file over 64 KB, or 600 lines or more. `part` in `_step` is that one signal, shared with `zero` and `runner`.
+  - ⚠Cost: about 4% of the summary passes become unknown, a green `npm test | tail -5` among them (★12-28, 30 days: 42 of 1,045; 0 more by output read in part). A `tee` run is unknown too when a command with a `$NAME` word on the same line is cut.
+  - ⚠Limit: `set -o pipefail; npm test | tail` with parts joined by `;` is a `check` row with rc 0 and stays green. Tests `test_script_behind_a_tail_is_never_a_pass`, `test_script_whose_output_was_read_in_part_is_never_a_pass`, `test_tool_run_once_per_package_is_read_as_a_script`.
 - **A test tool that never ran left a red only that tool could clear** (`hooks/evf_sum.py` `idle` · `ev_hook._idle` · `evf_shell.find` `part`).
   - Cause: `pytest` exit 127 or «No module named pytest» was a fail named pytest, so a later unittest pass did not close it; exit 5 of `pytest -k typo` was a fail while its piped form was unknown.
   - ⇒ Such a call writes a `run` row with `res: unknown`, as the piped form does. It needs a tool named by the command, the exit code and the line that belong together (`_I_LINES`), the whole output and no fail marker.

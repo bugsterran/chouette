@@ -43,6 +43,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The warning strip: a click dismisses only the warning shown, so the next one can be read and copied. Double-clicking to select text no longer dismisses anything.
 - Findings, Overview and Harness: a test tool that is not installed, or that finds no tests, no longer shows as "Tests failed".
 - Findings, Overview and Harness: a Go or Cargo test run cut by `head` or `grep` no longer counts as passed, and failed Mocha tests are counted when another tool passes in the same command.
+- Findings, Overview and Harness: `npm test` and other scripts no longer count as passed when their output was cut, for example by `tail`, or was too long to read in full. A failure of the first test tool or workspace could be hidden above the last summary. Such a run now shows as unknown, unless a failure is visible.
+- Pipelines: the check that review findings carry their evidence also reads a "BLOCKING" heading without a colon.
+- `chouette start --install-service --port N` no longer leaves a second viewer running, and a refused command no longer changes the saved port. After such a refusal, the next restart of the service could leave no viewer at all.
+- `chouette start --port N` next to a running login service starts nothing and prints how to move the service. It used to start a second viewer.
+- `chouette start --install-service` says when the installed service runs the code of another folder, or of one that is gone, and prints the commands to replace it. `chouette doctor` suggests restarting an installed service instead of starting a second viewer.
+- `setup-claude --write` run from a second clone or with another Python no longer adds every hook a second time. `chouette doctor` reports hooks that already run twice.
 - Harness: a pipx or uv install no longer shows a self-check command that needs a clone.
 - Settings › Features no longer lists needed items that are not in the list.
 

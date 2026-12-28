@@ -51,6 +51,32 @@ class Form(unittest.TestCase):
                     "BLOCKING:\n- it never stops | in -> out | `{max:1}`", "BLOCKING:\n- `a.py:3` | in -> out"):
             self.assertEqual(P._form_bad(txt), 1, txt)
 
+    def test_a_heading_without_a_colon(self):
+        bad = "\n- a.py:3 bad"
+        for h in ("BLOCKING", "## BLOCKING", "**BLOCKING**", "### Blocking (2)", "BLOCKING - 2", "## Non-blocking", "### Blocking:", "**Blocking:**",
+                  "**Non-blocking**: ", "### Blocking (2):"):
+            self.assertEqual(P._form_bad(h + bad), 1, h)
+            self.assertEqual(P._form_bad(h + "\n" + GOOD), 0, h)
+            self.assertEqual(P._form_bad(h + "\n- none"), 0, h)
+        for txt in ("BLOCKING issues were not found" + bad, "VERDICT: BLOCKING" + bad, "## BLOCKING\nNone." + bad, "Blocking: none of these stop a release" + bad,
+                    "Blocking (as said): see below" + bad, "Blocking calls" + bad):   # prose, or a plain line that ends the section
+            self.assertEqual(P._form_bad(txt), 0, txt)
+
+    def test_a_heading_that_says_zero_is_an_empty_section(self):
+        for h in ("### Blocking (0)", "BLOCKING 0", "BLOCKING - 0", "## Blocking (none)", "**BLOCKING (0)**", "### Non-blocking (0):", "BLOCKING (0):"):
+            self.assertEqual(P._form_bad(h + "\n- checked all routes"), 0, h)
+            self.assertEqual(P._form_bad(h + "\n- a.py:3 is wrong"), 1, h)
+            self.assertEqual(P._form_bad(h + "\n- checked all routes\n## NONBLOCKING\n" + NIT), 1, h)
+        for h in ("### Blocking (10)", "BLOCKING - 1", "## Blocking (none of them fixed)", "BLOCKING (all seen)"):
+            self.assertEqual(P._form_bad(h + "\n- it never stops"), 1, h)
+
+    def test_a_verdict_on_two_lines_is_not_a_heading(self):
+        for v in ("**VERDICT**", "## Verdict", "VERDICT:", "**Verdict:**\n"):
+            for w in ("**BLOCKING**", "BLOCKING", "Blocking (2)"):
+                self.assertEqual(P._form_bad("%s\n%s\n- checked all routes" % (v, w)), 0, (v, w))
+            self.assertEqual(P._form_bad(v + "\nBLOCKING\n- all read\n\n## BLOCKING\n" + NIT), 1, v)   # the section after it
+            self.assertEqual(P._form_bad(v + "\nBLOCKING:\n" + NIT), 1, v)
+        self.assertEqual(P._form_bad("VERDICT: CLEAN\nBLOCKING\n" + NIT), 1)
 
     def test_an_empty_section_in_other_words(self):
         """Closed list, whole line: a clean report goes on, a finding that starts with «None» does not."""
@@ -110,6 +136,10 @@ class Form(unittest.TestCase):
         t = time.process_time()
         P._form_bad(report("- " + "a" * 60000 + " | in -> out | `x`", "- " + "-" * 60000, "- " + "`" * 60000))
         P._form_bad("```\n" + report("- none " + "*" * 60000 + "x", GOOD) + "\n" + "```x\n" * 40000 + "```\n" * 40001)
+        for x in ("BLOCKING" + "*" * 60000 + "x", "Blocking" + " " * 60000 + "x", "Blocking:" + " *" * 30000 + "x", "BLOCKING (" + "*" * 60000,
+                  "Blocking 2" + " " * 60000 + "x", "#" * 60000 + "x", "BLOCKING (0)" + " *" * 30000 + "x",
+                  "*" * 60000 + "x\nBLOCKING", "VERDICT" + "* " * 30000 + "x\nBLOCKING"):
+            P._form_bad(x)
         self.assertLess(time.process_time() - t, 1)
 
 

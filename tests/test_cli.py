@@ -2,9 +2,11 @@
 import errno
 import importlib.util
 import io
+import itertools
 import json
 import os
 import plistlib
+import re
 import shutil
 import sys
 import tempfile
@@ -63,6 +65,7 @@ class CliBase(unittest.TestCase):
         c._run = lambda argv: self.ran.append(argv) or 1
         c._run_out = lambda argv: ""    # never query the real schtasks
         c._sleep = lambda s: None
+        c.port_bound = lambda port: False    # never probe a real port
         c._home = lambda p: os.path.join(self.tmp, "home")
         c.pid_alive = lambda pid: True
         self.pid_info = (T0, "python3 /x/chat_server.py --no-open")    # matches a record with started=T0
@@ -804,7 +807,7 @@ class InstallAgain(CliBase):
         self.out = buf.getvalue()
         with open(path, encoding="utf-8") as f:
             self.assertEqual(f.read(), text)       # the plist is never rewritten
-        self.assertEqual(self.ran, [["launchctl", "bootstrap", "gui/4242", path]])
+        self.assertEqual([a for a in self.ran if a[1] != "print"], [["launchctl", "bootstrap", "gui/4242", path]])
         self.assertIn("Service already installed", buf.getvalue())
         return rc, asked
 
@@ -905,6 +908,410 @@ class InstallWhileRunning(CliBase):
             self.assertEqual(rc, 1)
             self.assertIn("pick another: --port N", out)
             self.assertNotIn(" stop`", out)
+
+
+class ServiceWorld(CliBase):
+    """Two viewers on one data dir, or a config that names a port nobody serves: a fake launchd / schtasks and a port table."""
+    def setUp(self):
+        super().setUp()
+        c = self.cli
+        c.IS_MAC, c.IS_WIN = True, False
+        self.live, self.held = {}, {}          # port -> who serves it; port -> HTTP status of another app (0 = silent)
+        self.loaded = False
+        self.gone = self.dead = False          # its code folder is missing; launchd refuses to load it
+        self.task = None                       # Windows: the task's argument text
+        clock = iter(range(0, 100000, 5))
+        c._now = lambda: next(clock)
+        c._urlopen = self._ask
+        c.port_bound = lambda port: port in self.live or port in self.held
+        c._run, c._run_out = self._tool, lambda argv: self._xml()
+        c._Popen = self._popen
+        self._kill.stop()
+        self._kill = mock.patch.object(c.os, "kill", self._end)
+        self._kill.start()
+        self._config(9000)
+
+    def _config(self, port):
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            json.dump({"port": port}, f)
+
+    def _cfg_port(self):
+        with open(self.cfg, encoding="utf-8") as f:
+            return json.load(f)["port"]
+
+    def _ask(self, url, timeout=None):
+        port = int(url.split(":")[2].split("/")[0])
+        self.up, self.foreign = port in self.live, self.held.get(port, 0)
+        return self._fake_urlopen(url, timeout)
+
+    def _popen(self, argv, **kw):
+        self.spawned.append(argv)
+        port = int(argv[argv.index("--port") + 1]) if "--port" in argv else self.cli.configured_port()
+        self.live[port] = "plain"
+        return _Proc()
+
+    def _end(self, pid, sig):
+        self.killed.append(pid)
+        self.live = {p: w for p, w in self.live.items() if w != "plain"}
+
+    def _serve(self):
+        """The service comes up as the real one does: its own argv, then the config file; no shell variable."""
+        args = " ".join(self.cli._service_args())
+        if self.gone or self.dead:
+            return
+        port = int(args.split("--port ")[1].split()[0]) if "--port " in args else self._cfg_port()
+        if port not in self.held:
+            self.live.setdefault(port, "service")
+
+    def _tool(self, argv):
+        self.ran.append(argv)
+        if argv[:2] == ["launchctl", "print"]:
+            return 0 if self.loaded else 113
+        if argv[:2] == ["launchctl", "bootstrap"]:
+            if self.loaded or self.dead:
+                return 5
+            self.loaded = True
+            self._serve()
+            return 0
+        if argv[1] == "/Query":
+            return 0 if self.task else 1
+        if argv[1] == "/Create":
+            if self.task:
+                return 1
+            self.task = argv[-1].split('" ', 1)[1]
+            return 0
+        self._serve()                          # schtasks /Run
+        return 0
+
+    def _xml(self):
+        return "<Arguments>%s</Arguments>" % self.task.replace('"', "&quot;") if self.task else ""
+
+    def _windows(self):
+        c = self.cli
+        c.IS_MAC, c.IS_WIN = False, True
+        c._home = lambda p: self.tmp if p.endswith(".mailbox-mcp") else os.path.join(self.tmp, "home")    # our data dir is the default one
+
+    def _plist(self):
+        return self.cli.mac_plist_path(self.cli.mac_label())
+
+    def _service(self, code=ROOT, port=9000, loaded=True, data=None):
+        """An installed service; `loaded` = running on `port`, unless its code is gone."""
+        os.makedirs(os.path.dirname(self._plist()), exist_ok=True)
+        with open(self._plist(), "w", encoding="utf-8") as f:
+            f.write(self.cli.build_plist(self.cli.mac_label(), port, data or self.tmp, code=code))
+        self.loaded = loaded
+        self.gone = not os.path.exists(os.path.join(code, "chat_server.py"))
+        if loaded and not self.gone:
+            self.live[port] = "service"
+
+    def _plain(self, port):
+        with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
+            json.dump({"pid": 555, "port": port, "started": T0}, f)
+        self.live[port] = "plain"
+
+    def _clone(self, there=True):
+        d = os.path.join(self.tmp, "clone-a")
+        if there:
+            os.makedirs(d, exist_ok=True)
+            open(os.path.join(d, "chat_server.py"), "w", encoding="utf-8").close()
+        return d
+
+    def _main(self, *argv, **env):
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", new=buf), mock.patch.dict(os.environ, env):
+            rc = self.cli.main(list(argv))
+        return rc, buf.getvalue()
+
+    def _install(self, *flags, **env):
+        return self._main("start", "--install-service", *flags, **env)
+
+    def test_install_on_another_port_moves_the_plain_viewer(self):
+        for windows in (False, True):
+            if windows:
+                self._windows()
+                self.live, self.killed = {}, []
+                self._config(9000)
+            self._plain(9000)
+            rc, out = self._install("--port", "9100")
+            self.assertEqual((rc, self.killed, self.live, self._cfg_port()), (0, [555], {9100: "service"}, 9100), out)
+            self.assertFalse(os.path.exists(os.path.join(self.tmp, "chouette.pid")))
+
+    def test_install_never_stops_a_viewer_it_cannot_prove(self):
+        self._plain(9000)
+        self.pid_info = None
+        rc, out = self._install("--port", "9100")
+        self.assertEqual((rc, self.killed, self.live, self._cfg_port()), (1, [], {9000: "plain"}, 9000), out)
+        self.assertIn("Nothing started", out)
+        self.assertFalse(os.path.exists(self._plist()))
+
+    def test_install_leaves_the_plain_viewer_when_the_kept_plist_names_another_port(self):
+        self._service(port=9300, loaded=False)
+        self._plain(9000)
+        rc, out = self._install("--port", "9100")
+        self.assertEqual((rc, self.killed, self.live, self._cfg_port()), (1, [], {9000: "plain"}, 9000), out)
+        self.assertIn(" stop` first", out)
+
+    def test_install_over_a_stopped_service_moves_the_plain_viewer_too(self):
+        self._service(loaded=False)
+        self._plain(9000)
+        rc, out = self._install("--port", "9100")
+        self.assertEqual((rc, self.killed, self.live), (0, [555], {9100: "service"}), out)
+
+    def test_refused_install_leaves_the_config_unchanged(self):
+        for status in (404, 0):                # another app that answers, and one that only holds the port
+            self.held = {9100: status}
+            for installed in (False, True):
+                if installed:
+                    self._service()
+                rc, out = self._install("--port", "9100")
+                self.assertEqual((rc, self._cfg_port()), (1, 9000), out)
+                self.assertIn("ort 9100 is ", out)
+                self.assertNotIn("bootstrap", str(self.ran))
+            os.remove(self._plist())
+            self.live = {}
+
+    def test_kept_plist_naming_another_port_leaves_the_config_unchanged(self):
+        self._service(port=9300)
+        rc, out = self._install("--port", "9100")
+        self.assertEqual((rc, self._cfg_port()), (1, 9000))
+        self.assertIn("set to port 9300", out)
+
+    def test_windows_create_failure_leaves_the_config_unchanged(self):
+        self._windows()
+        self._plain(9000)
+        self.cli._run = lambda argv: 1         # access denied, and no task exists
+        rc, out = self._install("--port", "9100")
+        self.assertEqual((rc, self._cfg_port(), self.killed), (1, 9000, []), out)
+
+    def test_unsupported_platform_leaves_the_config_unchanged(self):
+        self.cli.IS_MAC = False
+        self._plain(9000)
+        rc, out = self._install("--port", "9100")
+        self.assertEqual((rc, self._cfg_port(), self.killed), (2, 9000, []), out)
+
+    def test_install_waits_on_the_port_the_service_really_uses(self):
+        rc, out = self._install(CHOUETTE_PORT="9200")
+        self.assertEqual((rc, self.live), (0, {9000: "service"}), out)
+        self.assertIn("CHOUETTE_PORT=9200 in this shell does not reach the service", out)
+        with open(self._plist(), "rb") as f:
+            self.assertEqual(plistlib.load(f)["ProgramArguments"][-1], "--no-open")
+        with mock.patch.dict(os.environ, {"CHOUETTE_PORT": "9200"}):
+            self.assertEqual(self.cli.service_port(), 9000)
+
+    def test_windows_install_names_the_shell_variable_when_nothing_answers(self):
+        self._windows()
+        rc, out = self._install(CHOUETTE_PORT="9200")
+        self.assertEqual(rc, 1)
+        self.assertIn("check port 9000 from the config file too", out)
+
+    def test_plain_start_beside_the_running_service_starts_nothing(self):
+        self._service()
+        rc, out = self._main("start", "--port", "9100")
+        self.assertEqual((rc, self.spawned, self.live, self._cfg_port()), (1, [], {9000: "service"}, 9000), out)
+        self.assertIn("already runs on port 9000", out)
+        self.assertIn(self.cli.service_reinstall_cmd(9100), out)
+
+    def test_windows_plain_start_beside_the_running_service_starts_nothing(self):
+        self._windows()
+        self.task = '"%s" --no-open' % os.path.join(ROOT, "chat_server.py")
+        self.live = {9000: "service"}
+        rc, out = self._main("start", "--port", "9100")
+        self.assertEqual((rc, self.spawned), (1, []), out)
+        self.assertIn(self.cli.service_reinstall_cmd(9100), out)
+        self._plain(9000)                      # the recorded viewer answers there, not the task: it moves as before
+        self.assertEqual(self._main("start", "--port", "9100")[0], 0)
+        self.assertEqual((self.killed, self.live), ([555], {9100: "plain"}))
+
+    def test_plain_start_while_the_service_still_runs_on_its_old_port(self):
+        self._service()
+        self._config(9100)                     # saved, but the service was not restarted yet
+        rc, out = self._main("start")
+        self.assertEqual((rc, self.spawned), (1, []), out)
+        self.assertIn(self.cli.service_restart_cmd(), out)
+
+    def test_plain_start_beside_a_service_that_cannot_be_this_viewer(self):
+        for kw in ({"loaded": False}, {"code": self._clone(there=False)}, {"data": os.path.join(self.tmp, "other")}):
+            self.live, self.spawned = {}, []
+            self._config(9000)
+            self._service(**kw)
+            rc, out = self._main("start", "--port", "9100")
+            self.assertEqual((rc, len(self.spawned)), (0, 1), (kw, out))
+            os.remove(os.path.join(self.tmp, "chouette.pid"))
+
+    def test_install_names_the_other_clone_the_service_runs(self):
+        for loaded, port in ((True, "9000"), (True, "9100"), (False, "9000")):
+            self.live = {}
+            self._service(code=self._clone(), loaded=loaded)
+            with open(self._plist(), "rb") as f:
+                before = f.read()
+            rc, out = self._install("--port", port)
+            self.assertEqual((rc, self._cfg_port()), (1, 9000), out)
+            self.assertIn("runs the code in %s," % self._clone(), out)
+            self.assertIn(self.cli.service_reinstall_cmd(int(port)), out)
+            self.assertNotIn("already installed and running", out)
+            with open(self._plist(), "rb") as f:
+                self.assertEqual(f.read(), before)
+
+    def test_windows_install_names_the_other_clone_the_task_runs(self):
+        self._windows()
+        self.live = {9000: "service"}
+        self.task = '"%s" --no-open' % os.path.join(self._clone(), "chat_server.py")
+        rc, out = self._install()
+        self.assertEqual(rc, 1)
+        self.assertIn("runs the code in %s," % self._clone(), out)
+        self.assertIn(self.cli.service_reinstall_cmd(9000), out)
+        for text in ("chat_server.py --no-open", '"%s" --no-open' % os.path.join(self.tmp, "a?b", "chat_server.py")):
+            self.task = text                   # no folder, or a garbled one: unknown, so as before
+            self.assertEqual(self._install()[0], 0)
+
+    def test_same_folder_by_another_name_is_not_another_clone(self):
+        link = os.path.join(self.tmp, "link")
+        try:
+            os.symlink(ROOT, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("no symlinks here")
+        self._service(code=link)
+        rc, out = self._install()
+        self.assertEqual(rc, 0)
+        self.assertIn("already installed and running", out)
+
+    def test_install_over_a_service_whose_folder_is_gone(self):
+        gone = self._clone(there=False)
+        for loaded in (True, False):
+            self._service(code=gone, loaded=loaded)
+            rc, out = self._install()
+            self.assertEqual(rc, 1)
+            self.assertIn("missing or has no viewer code: " + gone, out)
+            self.assertIn(self.cli.service_reinstall_cmd(9000), out)
+            self.assertNotIn("kickstart", out)
+
+    def test_doctor_advice_for_an_installed_service(self):
+        self.assertIsNone(self.cli.service_fix(9000))
+        self._service()
+        self._config(9100)
+        self.assertEqual(self.cli.service_fix(9100), self.cli.service_restart_cmd())
+        self.assertIn(self.cli.service_reinstall_cmd(9200), self.cli.service_fix(9200))
+        self.loaded = False
+        self.assertEqual(self.cli.service_fix(9100), "launchctl bootstrap gui/$(id -u) " + self.cli._shq(self._plist()))
+        self._service(code=self._clone(there=False))
+        self.assertIn(self.cli.service_reinstall_cmd(9100), self.cli.service_fix(9100))
+        self._service(data=os.path.join(self.tmp, "other"))
+        self.assertIsNone(self.cli.service_fix(9100))
+
+
+    def test_doctor_keeps_start_while_a_recorded_viewer_runs(self):
+        self._service(port=9100, loaded=False)
+        self._config(9100)
+        self._plain(9000)
+        self.assertIsNone(self.cli.service_fix(9100))       # `bootstrap` would add a second viewer; `start` moves this one
+        self.pid_info = None                                # cannot tell: the same
+        self.assertIsNone(self.cli.service_fix(9100))
+        self.pid_info = (T0, "/usr/bin/other")              # the pid was reused: no viewer
+        self.assertIn("launchctl bootstrap", self.cli.service_fix(9100))
+
+    def test_pipx_install_is_not_told_to_install_a_service(self):
+        self.assertTrue(self.cli.service_reinstall_cmd(9100).endswith(" start --port 9100 --install-service"))
+        self.cli.IS_CLONE = False
+        self.assertTrue(self.cli.service_reinstall_cmd(9100).endswith(" start --port 9100"))
+        self._service()
+        rc, out = self._main("start", "--port", "9100")
+        self.assertEqual((rc, self.spawned), (1, []))
+        self.assertNotIn("--install-service", out)
+
+    def test_failed_bootstrap_after_a_stop_brings_the_viewer_back(self):
+        for kept in (False, True):
+            self.live, self.killed, self.spawned, self.dead = {}, [], [], True
+            self._config(9000)
+            if kept:
+                self._service(loaded=False)
+            self._plain(9000)
+            rc, out = self._install("--port", "9100")
+            self.assertEqual((rc, self.killed, self.live), (1, [555], {9100: "plain"}), out)
+            self.assertNotIn("kickstart", out)
+
+    def test_failed_bootstrap_without_a_stop_names_the_next_step(self):
+        self.dead = True
+        rc, out = self._install()
+        self.assertEqual((rc, self.live), (1, {}))
+        self.assertIn(self.cli.start_cmd(9000), out)
+
+    def test_windows_second_data_dir_never_touches_the_default_task(self):
+        self._windows()
+        self.task = '"%s" --no-open' % os.path.join(ROOT, "chat_server.py")
+        self.assertEqual(self.cli.service_fix(9000), self.cli.service_restart_cmd())
+        self.cli._home = lambda p: os.path.join(self.tmp, "home")       # MAILBOX_DIR is no longer the default folder
+        self.assertIsNone(self.cli.service_fix(9000))
+        self.live = {9000: "by hand"}                                   # this dir's own viewer, not the task's
+        rc, out = self._main("start", "--port", "9100")
+        self.assertEqual((rc, len(self.spawned)), (0, 1), out)
+        self.assertNotIn("schtasks", out)
+
+    def test_a_shell_command_in_the_plist_is_not_a_path(self):
+        self._service()
+        with open(self._plist(), "rb") as f:
+            pl = plistlib.load(f)
+        pl["ProgramArguments"] = ["/bin/sh", "-c", "/usr/bin/python3 " + os.path.join(self._clone(), "chat_server.py")]
+        with open(self._plist(), "wb") as f:
+            plistlib.dump(pl, f)
+        self.assertIsNone(self.cli.service_script())
+        rc, out = self._install()
+        self.assertEqual(rc, 0)
+        self.assertIn("already installed and running", out)
+
+    def _follow(self, text, again, depth=0):
+        """Do what the printed lines say, as a person would, and go on with what those commands print."""
+        self.assertLess(depth, 5, "advice loops: " + text)
+        c = self.cli
+        if " stop` first" in text:
+            self._main("stop")
+            return self._follow(self._main(*again)[1], again, depth + 1)
+        for line in [ln.split(" — fix: ")[-1].strip() for ln in text.splitlines()]:
+            if line.startswith(c.cli_cmd() + " "):
+                argv = line[len(c.cli_cmd()) + 1:].split()
+                rc, out = self._main(*argv)
+                if rc:
+                    self._follow(out, argv, depth + 1)
+            elif re.match(r"launchctl (kickstart|bootout)|schtasks /(End|Run)", line):
+                self.assertTrue(self.loaded or "kickstart" not in line, line)
+                self.live = {p: w for p, w in self.live.items() if w != "service"}
+                self.loaded = self.loaded and "bootout" not in line
+                if "kickstart" in line or "/Run" in line:
+                    self._serve()
+            elif line.startswith("launchctl bootstrap"):
+                self.assertEqual(self._tool(["launchctl", "bootstrap"]), 0)
+            elif line.startswith("rm "):
+                os.remove(self._plist())
+                self.gone = False
+            elif line.startswith("schtasks /Delete"):
+                self.task, self.gone = None, False
+
+    def test_following_the_advice_ends_with_one_viewer(self):
+        """Config says 9100, nothing answers there; a loaded service still runs on 9000, a recorded viewer on 9200."""
+        for state, rec, clone, code, ask in itertools.product(("loaded", "booted out", "windows task"), (True, False), (True, False),
+                                                              ("own", "other", "missing"), ("doctor", "start", "install")):
+            if ask == "install" and not clone:
+                continue                       # refused with its own text
+            with self.subTest(state=state, rec=rec, clone=clone, code=code, ask=ask):
+                self.tearDown()
+                self.setUp()
+                self.cli.IS_CLONE = clone
+                folder = ROOT if code == "own" else self._clone(there=code == "other")
+                if state == "windows task":
+                    self._windows()
+                    self.task, self.gone = '"%s" --no-open' % os.path.join(folder, "chat_server.py"), code == "missing"
+                else:
+                    self._service(code=folder, loaded=state == "loaded")
+                self._config(9100)
+                if rec:
+                    self._plain(9200)
+                if ask == "doctor":
+                    argv, text = ["start"], self.cli.service_fix(9100) or self.cli.cli_cmd() + " start"
+                else:
+                    argv = ["start"] + (["--install-service"] if ask == "install" else [])
+                    rc, text = self._main(*argv)
+                    text = text if rc else ""
+                self._follow(text, argv)
+                self.assertEqual(list(self.live), [9100], text)
 
 
 class PortInUse(unittest.TestCase):

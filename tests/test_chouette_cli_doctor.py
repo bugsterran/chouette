@@ -30,7 +30,7 @@ class Doctor(unittest.TestCase):
         shutil.rmtree(self.home, ignore_errors=True)
 
     def run_doctor(self, tools=("git", "claude"), code=200, plugin=False, win=False, env=None, lang=EN, py3=None,
-                   argv0="/repo/chouette_cli.py", ours=True):
+                   argv0="/repo/chouette_cli.py", ours=True, service=False):
         def which(n):
             if n == "python3":
                 return py3
@@ -43,6 +43,13 @@ class Doctor(unittest.TestCase):
                 mock.patch.object(cli, "plugin_installed", lambda h: plugin), \
                 mock.patch.object(cli, "configured_port", lambda: 8799), \
                 mock.patch.object(cli, "setup_python", lambda: PY), \
+                mock.patch.object(cli, "service_installed", lambda: service), \
+                mock.patch.object(cli, "service_loaded", lambda: True), \
+                mock.patch.object(cli, "service_port", lambda saved=None: 8799), \
+                mock.patch.object(cli, "service_script", lambda: None), \
+                mock.patch.object(cli, "_service_not_mine", lambda: False), \
+                mock.patch.object(cli, "read_pid", lambda: None), \
+                mock.patch.object(cli, "service_restart_cmd", lambda: "RESTART-THE-SERVICE"), \
                 mock.patch.object(cli, "IS_WIN", win), \
                 mock.patch.object(cli.sys, "argv", [argv0]), \
                 mock.patch.dict(os.environ, dict(lang, **(env or {})), clear=True), \
@@ -120,6 +127,41 @@ class Doctor(unittest.TestCase):
             self.assertTrue(lines[3].startswith("FAIL") and "no longer exist" in lines[3] and "gone-clone" in lines[3], lines[3])
             self.assertIn("setup-claude --remove", lines[3])
 
+    def test_hooks_that_run_twice_fail(self):
+        """R4: two Pythons or two copies of one script, or the plugin beside manual hooks; one script under distinct matchers is OK."""
+        pys = []
+        for n in ("a", "b", "c"):
+            os.mkdir(os.path.join(self.home, n))
+            pys.append(os.path.join(self.home, n, "python3"))
+            open(pys[-1], "w", encoding="utf-8").close()
+        sets = [cli.setup_hooks(p)["hooks"] for p in pys]
+        n = len(cli._hook_rows(sets[0]))
+        for k in (2, 3):
+            self.put_settings({"hooks": {ev: [g for s in sets[:k] for g in s[ev]] for ev in sets[0]}})
+            rc, lines = self.run_doctor()
+            self.assertEqual((rc, len(lines)), (1, 5))
+            self.assertTrue(lines[3].startswith("FAIL") and "%d Chouette hook(s) run twice" % n in lines[3], lines[3])
+            self.assertIn("setup-claude --remove, then python3 -m chouette setup-claude --write", lines[3])
+        self.put_settings({"hooks": sets[0]})
+        self.assertTrue(self.run_doctor()[1][3].startswith("OK"))
+        rc, lines = self.run_doctor(plugin=True)
+        self.assertTrue(rc == 1 and lines[3].startswith("FAIL") and "%d run twice" % n in lines[3], lines[3])
+        self.assertIn("setup-claude --remove", lines[3])
+        self.assertNotIn("--write", lines[3])      # the plugin stays, so there is nothing to write
+
+    def test_only_overlapping_matchers_of_one_event_count(self):
+        py = os.path.join(self.home, "python3")
+        open(py, "w", encoding="utf-8").close()
+        cmd = {"command": "%s %s" % (cli._shq(py), cli._shq(os.path.join(ROOT, "hooks", "ev_hook.py")))}
+        alt = {"command": "python3 " + cli._shq(os.path.join(ROOT, "hooks", "ev_hook.py"))}
+        for ma, mb, second, want in (("Bash", "Edit", alt, 0), ("Bash|Edit", "Edit|Write", alt, 1), ("Bash", None, alt, 1),
+                                     ("Ed.*", "Edit", alt, 0), ("Bash", "Bash|Edit", cmd, 0)):
+            d = {"hooks": {"PreToolUse": [{"matcher": ma, "hooks": [cmd]}, {"matcher": mb, "hooks": [second]}]}}
+            self.assertEqual(cli.doubled_hooks(d), want, (ma, mb))
+        self.assertEqual(cli.doubled_hooks({"hooks": {"PreToolUse": [{"hooks": [cmd]}], "PostToolUse": [{"hooks": [alt]}]}}), 0)
+        for bad in (None, [], {"hooks": []}, {"hooks": {"Stop": {"a": 1}}}):
+            self.assertEqual(cli.doubled_hooks(bad), 0)
+
     def test_mcp_server_of_a_deleted_clone(self):
         def entry(p):
             return {"mcpServers": {"chouette": {"command": "python3", "args": [p]}}}
@@ -155,6 +197,13 @@ class Doctor(unittest.TestCase):
         self.assertIn("start --port N", line)      # a plain `start` would only refuse
         self.assertNotIn("--port N", self.run_doctor(plugin=True, code=0)[1][4])
         self.assertTrue(self.run_doctor(plugin=True, code=cli.BUSY)[1][4].startswith("OK"))
+
+    def test_silent_viewer_with_a_service_names_the_service_restart(self):
+        line = self.run_doctor(plugin=True, code=0, service=True)[1][4]
+        self.assertTrue(line.startswith("FAIL"))
+        self.assertIn("fix: RESTART-THE-SERVICE", line)     # `start` would add a second viewer
+        self.assertNotIn("chouette start", line)
+        self.assertIn("start --port N", self.run_doctor(plugin=True, code=404, service=True)[1][4])
 
     def test_other_data_dir_viewer_fails(self):
         rc, lines = self.run_doctor(plugin=True, ours=False)

@@ -336,7 +336,8 @@ def _take_secs(tuid, now):
 
 
 def _saved(resp, tp):
-    """Last OUT_TAIL bytes of the full output Claude Code saved for a large run, or None (no file, or none we may read).
+    """(last OUT_TAIL bytes of the full output Claude Code saved for a large run, True when there is more above), or None (no file, or none
+    we may read).
     ⚠The path comes from the event: only a regular file whose real path is under the transcript's folder is opened."""
     p = resp.get("persistedOutputPath")
     if not (isinstance(p, str) and isinstance(tp, str) and os.path.isabs(p) and os.path.isabs(tp)):
@@ -356,27 +357,30 @@ def _saved(resp, tp):
         return None
     if st.st_size > OUT_TAIL:
         b = b.partition(b"\n")[2]   # ⚠a fragment: `12 passed` could read as `2 passed`
-    return b.decode("utf-8", "replace")
+    return b.decode("utf-8", "replace"), st.st_size > OUT_TAIL
 
 
 def output_of(ev):
-    """(text of the finished call, True when its end or middle is missing). ⚠For evf_sum.read only; never stored."""
+    """(text of the finished call, True when its end or middle is missing, True when any of it is). ⚠For evf_sum only; never stored."""
     if ev.get("hook_event_name") != "PostToolUse":
         err = ev.get("error")
         err = _EXIT.sub("", err) if isinstance(err, str) else ""
         a, hole, b = err.partition(" characters truncated]")
         if hole:   # `<text>\n\n... [N characters truncated] ...\n\n<text>`: the lines on both sides are fragments
             a, b = a.rpartition("\n")[0].rstrip("\n").rpartition("\n")[0], b.partition("\n")[2].lstrip("\n").partition("\n")[2]
-        return a + "\n" + b, bool(hole) or len(err) >= ERR_FULL
+        cut = bool(hole) or len(err) >= ERR_FULL
+        return a + "\n" + b, cut, cut
     resp = ev.get("tool_response")
     if not isinstance(resp, dict):
-        return "", True
+        return "", True, True
     out, err = (x if isinstance(x, str) else "" for x in (resp.get("stdout"), resp.get("stderr")))
     cut = bool(resp.get("persistedOutputPath") or resp.get("persistedOutputSize")) or len(out.encode("utf-8", "replace")) >= OUT_FULL
+    part = cut
     if cut:
         full = _saved(resp, ev.get("transcript_path"))
-        out, cut = (out.rpartition("\n")[0], True) if full is None else (full, False)
-    return out + "\n" + err, cut
+        cut = full is None
+        out, part = (out.rpartition("\n")[0], True) if cut else full
+    return out + "\n" + err, cut, part
 
 
 def _step(ev, name, secs, run, rc=None):
@@ -384,20 +388,23 @@ def _step(ev, name, secs, run, rc=None):
     ⚠Only the output of a test run that evf_shell found is read (AGENTS.md rule 1), not of a gate that is named «test»."""
     res, passed, failed, skipped_, zero, by = "unknown", None, None, None, False, {}
     if run and name == "test":
-        text, cut = output_of(ev)
+        text, cut, part = output_of(ev)
+        s = _mod("evf_sum")
+        part = part or len(text) > s.MAX_CHARS or text.count("\n") >= s.MAX_LINES   # it reads the end of a long text only
         gradle = run.get("gradle")
         if gradle and rc == 0:
             gradle = gradle[0], True   # a failure line of any Gradle command here puts this green exit code in doubt
         elif not run.get("sure"):
             gradle = None   # ⚠not for zero() below: an unknown there is a PASS
-        res, passed, failed, skipped_ = _mod("evf_sum").read(text, cut, run["runs"], gradle, rc is None and run["part"])
-        resp = ev.get("tool_response")   # ⚠a saved output is read from its end only: what ran first can stand above it
-        part = cut or bool(isinstance(resp, dict) and resp.get("persistedOutputPath"))
-        word = _mod("evf_sum").runner(text, run["names"], part or run["cut"])
+        res, passed, failed, skipped_ = s.read(text, cut, run["runs"], gradle, rc is None and run["part"])
+        # ⚠A script can run two tools (`jest; vitest run`): of the end of its output only the last one's summary is seen.
+        if rc is None and res == "pass" and None in run["names"] and (part or run["cut"] and _hides(ev["tool_input"]["command"], name)):
+            res, passed, failed, skipped_ = s.UNKNOWN
+        word = s.runner(text, run["names"], part or run["cut"])
         if word in _mod("evf_cmd").RUNNERS:   # ⚠nothing but a word of the list may reach the row
             by = {"runner": word}
         if rc == 0 and res == "unknown":
-            zero = _mod("evf_sum").zero(text, part, run["runs"], run.get("gradle"))
+            zero = s.zero(text, part, run["runs"], run.get("gradle"))
     n = None if passed is None or failed is None else passed + failed
     if rc is None:
         return res, dict({"name": name, "n": n, "failed": failed, "skip": skipped_, "secs": secs or None}, **by)
@@ -420,8 +427,22 @@ def _idle(ev, run, rc):
     ⚠Not for a pipeline gate: one that could not run is not passed, and a `run` row would leave its last green standing."""
     if run.get("gate") or run["kind"] != "test" or run["runs"] != 1 or len(run["names"]) != 1 or run["cut"]:
         return False
-    (text, cut), name, s = output_of(ev), run["names"][0], _mod("evf_sum")
+    (text, cut, _), name, s = output_of(ev), run["names"][0], _mod("evf_sum")
     return not cut and s.runner(text, [name]) == name and s.idle(text, rc, name)
+
+
+def _hides(cmd, kind):
+    """True when a pipe or a file can hide a part of what a `kind` run in `cmd` printed; `tee` and `cat` show all of it."""
+    sh, kept = _mod("evf_shell"), False
+    ev = sh.segments(cmd)
+    for i, e in enumerate(ev):
+        if e[0] not in ("cmd", "close") or kept and ev[i - 1] == ("op", "|"):   # the pipe it stands in was checked to its end
+            continue
+        # ⚠A word with a `$NAME` in it is not read here, so it counts as a run.
+        kept = e[0] == "close" or sh.kind_of(e[1]) == kind or e[1] == ["exec"] or any("\0" in w for w in e[1])
+        if kept and sh._drops(ev, i, e[-1] if e[0] == "close" else e[2], 2):   # 2: `tail` hides the first of two tools
+            return True
+    return not ev
 
 
 def _write(row):

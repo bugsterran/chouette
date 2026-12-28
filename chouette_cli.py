@@ -25,6 +25,7 @@ redcheck --pipeline P.json --stage S --repo R [--timeout N]
 """
 import calendar
 import getpass
+import html
 import json
 import os
 import plistlib
@@ -108,8 +109,23 @@ MSG = {
     "svc_running": ("서비스가 이미 설치되어 실행 중입니다 — %s\n재시작:\n  %s", "Service already installed and running — %s\nRestart:\n  %s"),
     "svc_restart": ("서비스가 아직 다른 포트에서 돌고 있다면 재시작해야 새 포트가 적용됩니다:\n  %s",
                     "If the service is still running on another port, restart it to apply the new one:\n  %s"),
-    "svc_pinned": ("설치된 서비스는 %d 포트로 고정되어 있어 재시작해도 바뀌지 않습니다. %d 포트를 쓰려면 지우고 다시 설치하세요:\n  %s",
-                   "The installed service is set to port %d, and a restart keeps it. To use port %d, remove it and install again:\n  %s"),
+    "svc_pinned": ("설치된 서비스는 %d 포트로 고정되어 있어 재시작해도 바뀌지 않습니다. %d 포트를 쓰려면 먼저 지우세요:\n  %s",
+                   "The installed service is set to port %d, and a restart keeps it. To use port %d, remove it first:\n  %s"),
+    "svc_blocks": ("시작하지 않았습니다 — 설치된 서비스가 이미 %d 포트에서 실행 중입니다.",
+                   "Nothing started: the installed service already runs on port %d."),
+    "svc_silent": ("시작하지 않았습니다 — 설치된 서비스가 올라와 있지만 %d 포트에서 아직 응답이 없습니다.",
+                   "Nothing started: the installed service is loaded but does not answer on port %d yet."),
+    "svc_code": ("설치된 서비스는 이 폴더가 아니라 %s 의 코드를 실행합니다. 이 폴더의 코드를 쓰려면 먼저 지우세요:\n  %s",
+                 "The installed service runs the code in %s, not in this folder. To use this one, remove it first:\n  %s"),
+    "svc_gone": ("설치된 서비스가 가리키는 폴더에 코드가 없습니다(지워졌거나 옮겨짐): %s\n지우고 다시 시작하세요:\n  %s",
+                 "The installed service points to a folder that is missing or has no viewer code: %s\nRemove it and start again:\n  %s"),
+    "svc_back": ("launchd 가 서비스를 올리지 못했습니다 — 서비스 없이 실행합니다.",
+                 "launchd did not load the service: running without it."),
+    "svc_next": ("서비스가 응답하지 않습니다. 서비스 없이 실행하려면:\n  %s", "The service does not answer. To run without it:\n  %s"),
+    "svc_env": ("이 셸의 CHOUETTE_PORT=%d 는 서비스에 전달되지 않습니다 — 서비스는 설정 파일의 %d 포트를 씁니다. 바꾸려면 --port N 을 쓰세요.",
+                "CHOUETTE_PORT=%d in this shell does not reach the service: it uses port %d from the config file. To change it, use --port N."),
+    "svc_env_win": ("CHOUETTE_PORT 가 이 셸에만 설정되어 있으면 작업에 전달되지 않습니다 — 설정 파일의 %d 포트도 확인하세요.",
+                    "If CHOUETTE_PORT is set in this shell only, the task does not get it: check port %d from the config file too."),
     "svc_mac": ("launchd 서비스 설치: %s (bootstrap %s)", "launchd service installed: %s (bootstrap %s)"),
     "failed_rc": ("실패 rc=%s", "failed rc=%s"),
     "schtasks_fail": ("schtasks 작업 생성 실패 (rc=%s)", "schtasks task creation failed (rc=%s)"),
@@ -192,6 +208,12 @@ MSG = {
     "dr_hooks_none": ("플러그인 없음, %s 에 빠진 훅 있음", "no plugin, hooks missing from %s"),
     "dr_hooks_fix": ("Claude Code 에서 /plugin install chouette@chouette 또는 {cmd} setup-claude --write",
                      "/plugin install chouette@chouette in Claude Code, or {cmd} setup-claude --write"),
+    "dr_hooks_twice": ("%s 의 Chouette 훅 %d개가 두 번 실행됩니다", "%s: %d Chouette hook(s) run twice"),
+    "dr_twice_fix": ("{cmd} setup-claude --remove 를 실행한 다음 {cmd} setup-claude --write 를 실행하세요",
+                     "run {cmd} setup-claude --remove, then {cmd} setup-claude --write"),
+    "dr_twice_plugin": ("플러그인이 설치되어 있는데 %s 에도 훅이 있어 %d개가 두 번 실행됩니다",
+                        "plugin installed, but %s has hooks too: %d run twice"),
+    "dr_twice_plugin_fix": ("{cmd} setup-claude --remove (플러그인은 그대로 남습니다)", "{cmd} setup-claude --remove (the plugin stays)"),
     "dr_hooks_gone": ("%s 의 훅이 없는 스크립트를 실행합니다(모든 프롬프트가 막힐 수 있음): %s",
                       "hooks in %s run scripts that no longer exist (this can block every prompt): %s"),
     "dr_mcp": ("MCP 서버 chouette", "MCP server chouette"),
@@ -217,6 +239,8 @@ MSG = {
                     "2) Merge into \"hooks\" in ~/.claude/settings.json (this command writes no file):"),
     "w_mcp_run": ("MCP 등록 — 실행할 명령:\n  %s", "MCP registration — will run:\n  %s"),
     "w_mcp_have": ("MCP: chouette 가 이미 등록되어 있습니다 — 건너뜁니다.", "MCP: chouette is already registered — skipping."),
+    "w_mcp_have_at": ("MCP: chouette 가 이미 다른 경로로 등록되어 있습니다 — 건너뜁니다: %s",
+                      "MCP: chouette is already registered from another path — skipping: %s"),
     "w_no_claude": ("MCP: `claude` 를 PATH 에서 찾지 못했습니다 — 터미널을 다시 연 뒤 다시 실행하거나 직접 실행하세요:\n  %s",
                     "MCP: `claude` is not on PATH — reopen the terminal and rerun, or run it yourself:\n  %s"),
     "w_plugin": ("Chouette 플러그인이 설치되어 있습니다: 훅과 MCP 서버가 이미 들어 있어 아무것도 쓰지 않습니다. "
@@ -226,6 +250,10 @@ MSG = {
     "w_plugin_proj": ("주의: Chouette 플러그인이 일부 프로젝트에만 설치되어 있습니다 — 계정 전체 훅이 있으면 그 프로젝트에서는 모든 훅이 두 번 실행됩니다.",
                       "Note: the Chouette plugin is installed for some projects only — with account-wide hooks, every hook runs twice there."),
     "w_hooks_have": ("훅: %s 에 이미 모두 들어 있습니다.", "Hooks: already all present in %s."),
+    "w_held": ("훅: %d개는 이미 %s 의 Chouette 가 실행하고 있어 다시 넣지 않습니다 (Python: %s). "
+               "이 폴더와 Python(%s)으로 바꾸려면 `{cmd} setup-claude --remove` 다음 `{cmd} setup-claude --write` 를 실행하세요.",
+               "Hooks: %d already run from the Chouette in %s (Python: %s), so they are not added again. "
+               "To switch to this folder and Python (%s), run `{cmd} setup-claude --remove`, then `{cmd} setup-claude --write`."),
     "w_diff": ("훅: %s 변경 내용:", "Hooks: changes to %s:"),
     "w_symlink": ("%s 는 심볼릭 링크입니다 — 쓰지 않습니다. 실제 파일에 직접 합치세요.",
                   "%s is a symlink — not writing it. Merge into the real file by hand."),
@@ -518,8 +546,20 @@ def configured_port():
     return mailbox_config.port()
 
 
-def save_port(port):
-    """Write `port` into config.local.json, other keys untouched. ⚠A broken file is left alone (returns False)."""
+def file_port():
+    """The config file's port alone: launchd never gets the shell's CHOUETTE_PORT."""
+    mailbox_config.load(reload=True)
+    return mailbox_config.valid_port(mailbox_config.get("port")) or DEFAULT_PORT
+
+
+def service_config_port():
+    """Port a service without --port serves. ⚠A Windows task does get the variable when it was set with setx."""
+    return file_port() if IS_MAC else configured_port()
+
+
+def save_port(port, dry=False):
+    """Write `port` into config.local.json, other keys untouched. ⚠A broken file is left alone (returns False).
+    `dry` = only say whether it could be saved."""
     path = mailbox_config.config_path()
     try:
         with open(path, encoding="utf-8") as f:
@@ -530,6 +570,8 @@ def save_port(port):
         return False
     if not isinstance(cfg, dict):
         return False
+    if dry:
+        return True
     if cfg.get("port") != int(port):
         cfg["port"] = int(port)
         _atomic_write(path, json.dumps(cfg, ensure_ascii=False, indent=2) + "\n")
@@ -537,11 +579,11 @@ def save_port(port):
     return True
 
 
-def server_argv(python, port, code=CODE_DIR):
+def server_argv(python, port, code=CODE_DIR, follows=None):
     # ⚠--port only when the config does not already say it: the server reads the config itself, so a service
     #   built without the flag follows a later «Port» change after a restart (a baked-in flag would override it).
     argv = [python, os.path.join(code, "chat_server.py"), "--no-open"]
-    if int(port) != configured_port():
+    if int(port) != (follows or configured_port()):
         argv += ["--port", str(int(port))]
     return argv
 
@@ -594,7 +636,7 @@ def build_plist(label, port, data, code=CODE_DIR, python="/usr/bin/python3"):
     """launchd agent text for the viewer (pure)."""
     return plistlib.dumps({
         "Label": label,
-        "ProgramArguments": server_argv(python, port, code),
+        "ProgramArguments": server_argv(python, port, code, follows=file_port()),
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 10,
@@ -616,10 +658,10 @@ def pythonw(python=None):
     return python
 
 
-def schtasks_argv(pyw, port, code=CODE_DIR):
-    """schtasks /Create argv for a logon task (pure)."""
+def schtasks_argv(pyw, port, code=CODE_DIR, follows=None):
+    """schtasks /Create argv for a logon task (pure). `follows` = the port the config will name."""
     tr = '"%s" "%s" --no-open' % (pyw, os.path.join(code, "chat_server.py"))
-    if int(port) != configured_port():
+    if int(port) != (follows or configured_port()):
         tr += " --port %d" % int(port)
     return ["schtasks", "/Create", "/SC", "ONLOGON", "/TN", WIN_TASK, "/TR", tr]
 
@@ -650,30 +692,78 @@ def _run_out(argv):
     return r.stdout.decode("utf-8", "replace").replace("\x00", "") if r.returncode == 0 else ""
 
 
-def service_port():
-    """Port the installed service serves, None when not installed or unreadable.
-    No --port in its argv = it follows the config (server_argv / schtasks_argv omit the flag then)."""
-    args = svc_data = None
+def _mac_plist():
+    try:
+        with open(mac_plist_path(mac_label()), "rb") as f:
+            pl = plistlib.load(f)
+    except Exception:
+        return {}
+    return pl if isinstance(pl, dict) else {}
+
+
+def _service_args():
+    """The installed service's arguments, [] when not installed or unreadable."""
     if IS_MAC:
-        try:
-            with open(mac_plist_path(mac_label()), "rb") as f:
-                pl = plistlib.load(f)
-            args = " ".join(str(a) for a in pl.get("ProgramArguments") or [])
-            svc_data = os.path.dirname(str(pl.get("StandardErrorPath") or "")) or None
-        except Exception:
-            return None
-    elif IS_WIN:
-        args = _run_out(["schtasks", "/Query", "/TN", WIN_TASK, "/XML"])
+        args = _mac_plist().get("ProgramArguments")
+        return [str(a) for a in args] if isinstance(args, list) else []
+    if IS_WIN:
+        m = re.search(r"<Arguments>(.*?)</Arguments>", _run_out(["schtasks", "/Query", "/TN", WIN_TASK, "/XML"]), re.S)
+        return [q or w for q, w in re.findall(r'"([^"]*)"|(\S+)', html.unescape(m.group(1)))] if m else []
+    return []
+
+
+def _service_data():
+    """Data dir of the installed macOS service, None = unknown."""
+    return os.path.dirname(str(_mac_plist().get("StandardErrorPath") or "")) or None if IS_MAC else None
+
+
+def _service_other_data():
+    d = _service_data()
+    return bool(d) and os.path.realpath(d) != os.path.realpath(data_dir())
+
+
+def _service_not_mine():
+    """Is the installed service another data dir's? ⚠A Windows task does not say, so a MAILBOX_DIR of one's own counts as yes."""
+    if IS_WIN:
+        return os.path.realpath(data_dir()) != os.path.realpath(_home("~/.mailbox-mcp"))
+    return _service_other_data()
+
+
+def service_port(saved=None):
+    """Port the installed service serves, None when not installed or unreadable. `saved` = as if the config named that port.
+    No --port in its argv = it follows the config (server_argv / schtasks_argv omit the flag then)."""
+    args = _service_args()
     if not args:
         return None
-    m = re.search(r"--port\s+(\d+)", args)
+    m = re.search(r"--port\s+(\d+)", " ".join(args))
     if m:
         return int(m.group(1))
     # ⚠A flagless service follows the config of its own data dir (launchd sets no MAILBOX_DIR), not of the
     #   caller's: with MAILBOX_DIR elsewhere, our config port made a second instance look like the service's.
-    if svc_data and os.path.realpath(svc_data) != os.path.realpath(data_dir()):
-        return _config_port_in(svc_data)
-    return configured_port()
+    if _service_other_data():
+        return _config_port_in(_service_data())
+    return saved or service_config_port()
+
+
+def service_script():
+    """(chat_server.py path the installed service runs when it is not this folder's, is it missing), or None = ours or unknown."""
+    # ⚠Only where this tool writes it: in a hand-made `sh -c "python3 /x/chat_server.py"` the whole command looks like one path
+    p = "".join(_service_args()[1:2] if IS_MAC else _service_args()[:1])
+    if os.path.basename(p) != "chat_server.py" or not os.path.isabs(p) or re.search(r"[?\ufffd]", p):   # ⚠schtasks may garble a non-ASCII path
+        return None
+    mine = os.path.join(CODE_DIR, "chat_server.py")
+    try:
+        return None if os.path.samefile(p, mine) else (p, False)
+    except (FileNotFoundError, NotADirectoryError):
+        return (p, True) if not os.path.exists(p) else None
+    except OSError:
+        return None
+
+
+def service_code_hint(port):
+    """What to print when the installed service runs another folder's code, else None."""
+    s = service_script()
+    return t("svc_gone" if s[1] else "svc_code", os.path.dirname(s[0]), service_reinstall_cmd(port)) if s else None
 
 
 def _config_port_in(d):
@@ -704,12 +794,16 @@ def service_restart_cmd():
 
 
 def service_reinstall_cmd(port):
-    """The lines that remove the installed service and install it on `port`."""
+    """The lines that remove the installed service and bring the viewer up on `port`: as a service again, or plain from pipx/uv."""
     if IS_MAC:
         lines = ["launchctl bootout gui/$(id -u)/" + mac_label(), "rm " + _shq(mac_plist_path(mac_label()))]
     else:
         lines = ["schtasks /End /TN " + WIN_TASK, "schtasks /Delete /TN %s /F" % WIN_TASK]
-    return "\n  ".join(lines + ["%s start --port %d --install-service" % (cli_cmd(), port)])
+    return "\n  ".join(lines + [start_cmd(port) + (" --install-service" if IS_CLONE else "")])
+
+
+def start_cmd(port):
+    return "%s start --port %d" % (cli_cmd(), port)
 
 
 def service_port_hint(port):
@@ -717,10 +811,45 @@ def service_port_hint(port):
     sp = service_port()
     if sp and sp != port:
         return t("svc_pinned", sp, port, service_reinstall_cmd(port))
-    return t("svc_restart", service_restart_cmd())
+    # ⚠a recorded viewer on another port would stay beside the restarted service
+    stop = cli_cmd() + " stop\n  " if rec_running(read_pid()) is not False else ""
+    return t("svc_restart", stop + service_restart_cmd())
+
+
+def service_blocks_start(port):
+    """True, with the reason printed, when the installed service is this data dir's viewer: a plain start would add a second one."""
+    if not service_installed() or _service_not_mine():
+        return False
+    sp = service_port()
+    loaded = service_loaded()
+    if sp is None or loaded is False:
+        return False
+    code = answering(sp)
+    up = code == BUSY or (is_chouette(code) and is_ours(sp))
+    if loaded is None and (not up or plain_start_on(sp) is True):
+        return False
+    if not up and (service_script() or ("", False))[1]:     # its code is gone, so it can never come up
+        return False
+    print(t("svc_blocks" if up else "svc_silent", sp))
+    print(service_code_hint(port) or service_port_hint(port))
+    return True
+
+
+def service_fix(port):
+    """doctor's advice when nothing answers on `port`, None = `start` is right (no service here that could serve it)."""
+    if not service_installed() or _service_not_mine() or rec_running(read_pid()) is not False:
+        return None              # ⚠a recorded viewer is alive: `start` moves it, a service command would add a second one
+    gone, sp = (service_script() or ("", False))[1], service_port()
+    if service_loaded() is False:
+        # ⚠kickstart fails on a service that is not loaded; bootstrap is its restart
+        return None if gone or sp != port else "launchctl bootstrap gui/$(id -u) " + _shq(mac_plist_path(mac_label()))
+    if gone:
+        return service_code_hint(port)
+    return service_port_hint(port) if sp and sp != port else service_restart_cmd()
 
 
 def install_service(port, explicit=False):
+    """⚠Everything that can refuse comes before the first write: a port saved by a refused command left the service without a viewer."""
     code = answering(port)
     if code == BUSY:
         print(t("busy", "http://127.0.0.1:%d/" % port))
@@ -730,41 +859,84 @@ def install_service(port, explicit=False):
         return 1
     # ⚠An installed service may be booted out while a plain start holds its port; only the run record tells.
     if is_chouette(code) and svc_owns(port) and plain_start_on(port) is not True:
-        print(t("svc_running", "http://127.0.0.1:%d/" % port, service_restart_cmd()))
-        return 0
+        other = service_code_hint(port)
+        print(other or t("svc_running", "http://127.0.0.1:%d/" % port, service_restart_cmd()))
+        if not other:
+            _keep_port(port, explicit)
+        return 1 if other else 0
     if code:
         print(t("running_on", port) if is_chouette(code) else t("foreign", port, code))
         return 1
-    want, kept = port, False
+    if not (IS_MAC or IS_WIN):
+        print(t("svc_none"))
+        return 2
+    kept = service_installed()
+    other = service_code_hint(port) if kept else None
+    if other:
+        print(other)
+        return 1
+    if port_bound(port) and not (kept and service_port() == port and service_loaded() is not False):
+        print(t("other_chouette", port))     # bound but silent, and not our own service still booting
+        return 1
+    serves = service_port(saved=port) in (None, port) if kept else True     # False = the kept service names another port
+    rec = read_pid()
+    if rec_running(rec) is not False:
+        if rec["port"] == port:
+            print(t("move_unsure", rec["pid"], port))
+            return 1
+        if kept and (IS_WIN or not serves):   # it would not come up on `port` now, so the running viewer stays
+            print(t("running_on", rec["port"]))
+            return 1
+    move = _move_check(rec, port)
+    if move is None:
+        return 1
+    want = port
     if IS_MAC:
+        if move and not _stop_recorded(rec, move):
+            return 1
+        if serves:
+            _keep_port(port, explicit)       # the plist is built from the config, so save first
         label = mac_label()
         path = mac_plist_path(label)
-        if os.path.exists(path):
+        if kept:
             print(t("svc_exists", path))
             # ⚠bootstrap fails on an already loaded service, so its rc is ignored: the answer below decides.
             _run(["launchctl", "bootstrap", "gui/%d" % os.getuid(), path])
-            kept, port = True, service_port() or port    # the kept plist may name its own port
+            port = service_port() or port    # the kept plist may name its own port
         else:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             _atomic_write(path, build_plist(label, port, data_dir()))
             rc = _run(["launchctl", "bootstrap", "gui/%d" % os.getuid(), path])
             print(t("svc_mac", path, "ok" if rc == 0 else t("failed_rc", rc)))
-    elif IS_WIN:
-        rc = _run(schtasks_argv(pythonw(), port))
+    else:
+        saves = explicit and save_port(port, dry=True) and not os.environ.get("CHOUETTE_PORT")
+        rc = _run(schtasks_argv(pythonw(), port, follows=port if saves else None))
         if rc != 0:
             print(t("schtasks_fail", rc))
-            if service_installed():      # /Create without /F never replaces the task
+            if kept:                         # /Create without /F never replaces the task
+                if serves:
+                    _keep_port(port, explicit)      # the restart below reads it
                 print(service_port_hint(port))
+            return 1
+        _keep_port(port, explicit)
+        if move and not _stop_recorded(rec, move):
             return 1
         _run(["schtasks", "/Run", "/TN", WIN_TASK])
         print(t("svc_win", WIN_TASK))
-    else:
-        print(t("svc_none"))
-        return 2
     code = wait_up(port)
     print("http://127.0.0.1:%d  %s" % (port, t("answer", code) if code else t("no_answer_yet")))
-    if kept and (port != want or not code):
+    if not code and service_loaded() is False:       # the bootstrap really failed: no service to restart
+        if move:
+            print(t("svc_back"))
+            cmd_start(port)      # its viewer was stopped for this service
+        else:
+            print(t("svc_next", start_cmd(port)))
+    elif kept and (port != want or not code):
         print(service_port_hint(want))
+    elif move and not code:
+        print(service_port_hint(want) if service_loaded() else t("svc_next", start_cmd(port)))
+    if IS_WIN and not code and not explicit and configured_port() != file_port():
+        print(t("svc_env_win", file_port()))
     return 0 if is_chouette(code) and not (explicit and port != want) else 1
 
 
@@ -796,8 +968,11 @@ def cmd_start(port=None, install=False, open_tab=False):
     if not explicit:
         port = configured_port()
     if install:
-        if explicit and not save_port(port):   # the service reads the config, so save before building it
-            print(t("port_unsaved", mailbox_config.config_path()))
+        shell = port
+        if not explicit:
+            port = service_config_port()
+            if port != shell:
+                print(t("svc_env", shell, port))
         return install_service(port, explicit)
     url = "http://127.0.0.1:%d/" % port
     code = answering(port)
@@ -820,6 +995,8 @@ def cmd_start(port=None, install=False, open_tab=False):
     elif code == BUSY:
         pass                 # something already holds the port: a second server would only fail to bind, and nothing is stopped for it
     else:
+        if service_blocks_start(port):
+            return 1
         if rec and rec["port"] != port and not _move_from(rec, port):
             return 1
         pid = spawn(port)
@@ -847,17 +1024,23 @@ def cmd_start(port=None, install=False, open_tab=False):
 def _move_from(rec, port):
     """Stop the recorded viewer of another port before one starts on `port`. False = the reason is printed, start nothing.
     ⚠spawn() overwrites the record, the only handle on that process: a second viewer would leave the first one unstoppable."""
+    code = _move_check(rec, port)
+    return code is not None and (not code or _stop_recorded(rec, code))
+
+
+def _move_check(rec, port):
+    """May the recorded viewer be stopped for one on `port`? Its answering() code, 0 = none runs, None = no (reason printed)."""
     mine = rec_running(rec)
     if mine is False:
-        return True
+        return 0
     if port_bound(port):     # ⚠before the stop: a taken port must not cost the running viewer
         print(t("other_chouette", port))
-        return False
+        return None
     code = answering(rec["port"])
     if mine is None or not (is_chouette(code) or code == BUSY):
         print(t("move_unsure", rec["pid"], rec["port"]))
-        return False
-    return _stop_recorded(rec, code)
+        return None
+    return code
 
 
 def _keep_port(port, explicit):
@@ -1050,29 +1233,82 @@ def _hook_rows(hooks):
             if isinstance(h, dict) and isinstance(h.get("command"), str)]
 
 
+def _tools(m):
+    """Tool names a plain matcher lists, or None for any other form."""
+    return set(m.split("|")) if isinstance(m, str) and re.fullmatch(r"[\w|-]+", m) else None
+
+
 def _covers(have, want):
     """True when a hook under matcher `have` also runs for everything `want` matches."""
     every = (None, "", "*", ".*")
     if have in every or have == want:
         return True
-    if want in every or not all(isinstance(m, str) and re.fullmatch(r"[\w|-]+", m) for m in (have, want)):
-        return False
-    return set(want.split("|")) <= set(have.split("|"))
+    a, b = _tools(have), _tools(want)
+    return want not in every and a is not None and b is not None and b <= a
 
 
-def merge_hooks(settings, hooks):
-    """Copy of settings with every hook of `hooks` appended that no entry of its event runs yet (exact command, covering matcher).
+def _overlaps(a, b):
+    """True when some tool certainly matches both. ⚠A real regex is not worked out: unknown is not a fault."""
+    return _covers(a, b) or _covers(b, a) or bool((_tools(a) or set()) & (_tools(b) or set()))
+
+
+def _script_name(command):
+    m = re.search(r"([\w.-]+\.py)['\"]?$", command)
+    return m.group(1) if m else ""
+
+
+def _live_hooks(settings):
+    """[(event, matcher, script name, command, Chouette folder, interpreter)] of the entries that certainly run a Chouette script now.
+    ⚠Whose script it is comes from `--remove`'s own reading, so what is named here is what it takes out."""
+    from chouette import setup_remove as sr    # lazy: the launcher must not pull the viewer package at import
+    hooks = settings.get("hooks") if isinstance(settings, dict) else None
+    out = []
+    for ev, gi, hi, p in sr.scan(hooks, sr.names(ASSET_DIR), os.path.join(ASSET_DIR, "hooks"))["ours"]:
+        g = hooks[ev][gi]
+        h, name = g["hooks"][hi], os.path.basename(p)
+        toks = sr.hook_managed.script_at(sr._literal(h["command"].strip()), own=True)[0]
+        head = toks[:next((i for i, x in enumerate(toks) if os.path.basename(x) == name), 0)]
+        # `if` narrows an entry to some calls, and a deleted Python runs nothing: neither may keep a working hook out.
+        if h.get("if") or _no_file(p) or any(q and _no_file(q) for q in map(sr._path, head)):
+            continue
+        # ⚠`NAME=value` is left out of what gets printed: it may be a token.
+        py = " ".join(x.translate(sr._UNLIT) for x in head if not sr.hook_managed._ASSIGN.match(x))
+        out.append((ev, g.get("matcher"), name, h["command"], os.path.dirname(os.path.dirname(p)), py or name))
+    return out
+
+
+def merge_hooks(settings, hooks, held=None):
+    """Copy of settings with every hook of `hooks` appended that no entry of its event runs yet under a covering matcher: the exact
+    command, or a live Chouette copy of the script from any folder or Python (its (folder, Python) goes to the list `held`).
     ⚠The matcher counts: one script sits under several matchers of an event, and the command alone dropped three PreToolUse entries."""
     out, cur = dict(settings), dict(settings.get("hooks") or {})
-    have = _hook_rows(cur)
+    have, live = _hook_rows(cur), _live_hooks(settings)
+
+    def runs(ev, m, c):
+        if any(e == ev and hc == c and _covers(hm, m) for e, hm, hc in have):
+            return True
+        by = next((x for x in live if x[0] == ev and x[2] == _script_name(c) and _covers(x[1], m)), None)
+        if by and held is not None:
+            held.append(by[4:])
+        return bool(by)
     for ev, groups in hooks.items():
         for g in groups:
-            new = [h for h in g.get("hooks", []) if not any(
-                e == ev and c == h.get("command") and _covers(m, g.get("matcher")) for e, m, c in have)]
+            new = [h for h in g.get("hooks", []) if not runs(ev, g.get("matcher"), h.get("command") or "")]
             if new:
                 cur[ev] = list(cur.get(ev) or []) + [dict(g, hooks=new)]
                 out["hooks"] = cur
     return out
+
+
+def doubled_hooks(settings, plugin=None):
+    """How many Chouette hooks run twice for one event and an overlapping matcher: within settings.json, or beside the hook set `plugin`."""
+    live = _live_hooks(settings)
+    if plugin is not None:
+        return sum(any(x[0] == ev and x[2] == _script_name(c) and _overlaps(x[1], m) for x in live) for ev, m, c in _hook_rows(plugin))
+
+    def twin(a, b):      # ⚠the same command twice is not counted: Claude Code runs an identical handler once
+        return a[0] == b[0] and a[2] == b[2] and a[3] != b[3] and _overlaps(a[1], b[1])
+    return sum(any(twin(a, b) for b in live[i + 1:]) and not any(twin(a, b) for b in live[:i]) for i, a in enumerate(live))
 
 
 def splice_hooks(raw, want):
@@ -1151,21 +1387,34 @@ def _no_file(p):
     return False
 
 
-def gone_scripts(home):
-    """([hook scripts], [MCP server scripts]) of Chouette that this account still runs although the file is gone (a deleted clone).
-    Same reading as `--remove`, so whatever is named here is what it takes out."""
-    from chouette import config, hook_connect, setup_remove as sr    # lazy: the launcher must not pull the viewer package at import
-    d = hook_connect._read(os.path.join(home, "settings.json"))[1] or {}
-    ours = sr.scan(d.get("hooks"), sr.names(ASSET_DIR), os.path.join(ASSET_DIR, "hooks"))["ours"]
-    mcp = []
+def _mcp_scripts(home):
+    """Script paths of the user-scope MCP server `chouette` when it is Chouette's."""
+    from chouette import config, setup_remove as sr    # lazy: the launcher must not pull the viewer package at import
+    out = []
     for f, _dir in sr._mcp_files(home):
         try:
             e = json.loads(config.read_text(f))["mcpServers"]["chouette"]
             words = [e.get("command")] + (e["args"] if isinstance(e.get("args"), list) else [])
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
             continue
-        mcp += [sr._path(w) for w in words if sr._runs({"command": w}, (sr.SR_MCP,))]
-    return sorted({x[3] for x in ours if _no_file(x[3])}), sorted({p for p in mcp if p and _no_file(p)})
+        out += [sr._path(w) for w in words if sr._runs({"command": w}, (sr.SR_MCP,))]
+    return [p for p in out if p]
+
+
+def _mcp_elsewhere(home):
+    """The registered MCP server script when it is not this copy's, else ""."""
+    own = os.path.realpath(os.path.join(ASSET_DIR, "mcp", "chouette_mcp.py"))
+    ps = _mcp_scripts(home)
+    return ps[0] if ps and not any(os.path.normcase(os.path.realpath(p)) == os.path.normcase(own) for p in ps) else ""
+
+
+def gone_scripts(home):
+    """([hook scripts], [MCP server scripts]) of Chouette that this account still runs although the file is gone (a deleted clone).
+    Same reading as `--remove`, so whatever is named here is what it takes out."""
+    from chouette import hook_connect, setup_remove as sr    # lazy: the launcher must not pull the viewer package at import
+    d = hook_connect._read(os.path.join(home, "settings.json"))[1] or {}
+    ours = sr.scan(d.get("hooks"), sr.names(ASSET_DIR), os.path.join(ASSET_DIR, "hooks"))["ours"]
+    return sorted({x[3] for x in ours if _no_file(x[3])}), sorted({p for p in _mcp_scripts(home) if _no_file(p)})
 
 
 def _gone_lines(home):
@@ -1200,7 +1449,8 @@ def cmd_setup_write(python, yes=False):
     if any(not isinstance(v, list) for v in obj.get("hooks", {}).values()):
         print(t("w_shape", path))
         return 1
-    want = merge_hooks(obj, setup_hooks(python)["hooks"])
+    held = []
+    want = merge_hooks(obj, setup_hooks(python)["hooks"], held)
     new_raw = raw if want == obj else splice_hooks(raw, want)
     if want != obj and new_raw is None:
         print(t("w_unsafe", path))
@@ -1217,11 +1467,14 @@ def cmd_setup_write(python, yes=False):
     if not claude:
         print(t("w_no_claude", _argv_text(add)))
     elif have_mcp:
-        print(t("w_mcp_have"))
+        at = _mcp_elsewhere(home)
+        print(t("w_mcp_have_at", at) if at else t("w_mcp_have"))
     else:
         print(t("w_mcp_run", _argv_text(add)))
     if plugin_scopes(home):    # only project installs get here: say it before asking
         print(t("w_plugin_proj"))
+    for folder, py in sorted(set(held)):
+        print(t("w_held", held.count((folder, py)), folder, py, python))
     if new_raw == raw:
         print(t("w_hooks_have", path))
     else:
@@ -1311,15 +1564,15 @@ def missing_hook_scripts(settings, want):
     have = _hook_rows(settings.get("hooks") if isinstance(settings, dict) else None)
     out = set()
     for ev, m, c in _hook_rows(want):
-        n = re.search(r"([\w.-]+\.py)['\"]?$", c)
-        if n and not any(e == ev and _covers(hm, m) and re.search(r"(^|[\\/'\"\s])" + re.escape(n.group(1)) + r"(['\"\s]|$)", hc)
+        n = _script_name(c)
+        if n and not any(e == ev and _covers(hm, m) and re.search(r"(^|[\\/'\"\s])" + re.escape(n) + r"(['\"\s]|$)", hc)
                          for e, hm, hc in have):
-            out.add(n.group(1))
+            out.add(n)
     return sorted(out)
 
 
 def doctor_checks(port, home, python, win=None, env=None, version=None):
-    """[(name, ok, detail, fix)] for `doctor`; reads only (PATH, settings.json, .claude.json, plugin registry, one GET on port)."""
+    """[(name, ok, detail, fix)] for `doctor`; reads only (PATH, settings.json, .claude.json, plugin registry, the installed service, one GET on port)."""
     win = IS_WIN if win is None else win
     env = os.environ if env is None else env
     version = tuple(sys.version_info[:3]) if version is None else tuple(version)
@@ -1332,12 +1585,16 @@ def doctor_checks(port, home, python, win=None, env=None, version=None):
     if gone_hooks:        # ⚠first, plugin or not: these entries block prompts whatever else is connected
         out.append((t("dr_hooks"), False, gone_hooks, t("dr_gone_fix")))
     elif plugin_installed(home):
-        out.append((t("dr_hooks"), True, t("dr_hooks_plugin"), ""))
+        n = doubled_hooks(_read_settings(home), setup_hooks(python)["hooks"])
+        out.append((t("dr_hooks"), not n, t("dr_twice_plugin", spath, n) if n else t("dr_hooks_plugin"), t("dr_twice_plugin_fix")))
     else:
-        miss = missing_hook_scripts(_read_settings(home), setup_hooks(python)["hooks"])
-        ok = not miss
-        out.append((t("dr_hooks"), ok, t("dr_hooks_manual", spath) if ok else
-                    t("dr_hooks_none", spath) + " (" + ", ".join(miss) + ")", t("dr_hooks_fix")))
+        cur = _read_settings(home)
+        n, miss = doubled_hooks(cur), missing_hook_scripts(cur, setup_hooks(python)["hooks"])
+        if n:        # ⚠before «missing»: --write alone would leave the doubles in place
+            out.append((t("dr_hooks"), False, t("dr_hooks_twice", spath, n), t("dr_twice_fix")))
+        else:
+            out.append((t("dr_hooks"), not miss, t("dr_hooks_none", spath) + " (" + ", ".join(miss) + ")" if miss else
+                        t("dr_hooks_manual", spath), t("dr_hooks_fix")))
     if gone_mcp:
         out.append((t("dr_mcp"), False, gone_mcp, t("dr_gone_fix")))
     code = answering(port)
@@ -1351,7 +1608,7 @@ def doctor_checks(port, home, python, win=None, env=None, version=None):
     else:
         detail = t("answer", code) if ok else (t("dr_viewer_other", code) if code else t("st_none"))
     out.append((t("dr_viewer"), ok, "http://127.0.0.1:%d — %s" % (int(port), detail),
-                t("dr_viewer_taken_fix" if code else "dr_viewer_fix")))
+                t("dr_viewer_taken_fix") if code else service_fix(int(port)) or t("dr_viewer_fix")))
     if win:
         sp = env.get("CHOUETTE_PYTHON") or ""
         sp_ok = bool(sp) and (os.path.isfile(sp) or bool(_which(sp)))    # a command name (`py`) is the documented form

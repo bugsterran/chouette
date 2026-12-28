@@ -36,6 +36,7 @@ _WRAP = {
 _PY_RUN = {"uv": ("--with", "--python", "-p", "--project", "--extra", "--group", "--package", "--with-requirements", "--env-file"),
            "poetry": (), "pipenv": (), "pdm": (), "rye": ()}
 _NPM_DIR = ("--prefix", "-C", "--dir", "--cwd")
+_NPM_EACH = {"-r", "--recursive", "--workspaces", "-ws"}
 _NPM_VAL = _NPM_DIR + ("-w", "--workspace", "--filter", "-F", "-p", "--package", "--loglevel")
 _NODE_VAL = ("--import", "-r", "--require", "--loader", "--experimental-loader", "--env-file", "--conditions", "-C")
 _GRADLE_VAL = ("-p", "--project-dir", "-I", "--init-script", "-b", "--build-file", "-c", "--settings-file", "-g",
@@ -107,6 +108,14 @@ def _js(words):
     return ("test", name) if hit else (None, None)
 
 
+def _exec(words, lead=()):
+    """(kind, runner) of `npx <words>` or `npm exec <words>`; lead: options that stand elsewhere.
+    ⚠`-r` and `--workspaces` run the tool once per package, each with its own summary: no runner, as for a script."""
+    rest = _rest(words, _NPM_VAL)
+    kind, by = _js(rest)
+    return kind, None if _NPM_EACH.intersection(words[:len(words) - len(rest)] + list(lead)) else by
+
+
 def _npm(name, words):
     """(kind, folder, runner) of an npm/pnpm/yarn/bun command. A script does not say which tool it runs: no runner."""
     i, folder = 1, None
@@ -122,13 +131,14 @@ def _npm(name, words):
         elif w == "workspace" and name == "yarn":
             i += 1
         elif w in ("exec", "dlx", "x"):
-            kind, by = _js(_rest(words[i:], _NPM_VAL))
+            # npm itself reads the options behind the tool name too, up to `--`
+            kind, by = _exec(words[i:], words[1:words.index("--") if "--" in words else None] if name == "npm" else words[1:i - 1])
             return kind, folder, by
         elif w not in ("run", "run-script"):
             m = _SCRIPT.fullmatch(w)
             if m and not _SCRIPT_NOT.search(m.group(2) or ""):
                 return m.group(1), folder, None
-            kind, by = (None, None) if name == "npm" else _js(words[i - 1:])
+            kind, by = (None, None) if name == "npm" else _exec(words[i - 1:], words[1:i - 1])
             return kind, folder, by
     return None, folder, None
 
@@ -202,7 +212,7 @@ def _tool(words):
     if name in ("npm", "pnpm", "yarn", "bun"):
         return _npm(name, words)
     if name in ("npx", "bunx", "pnpx"):
-        kind, by = _js(_rest(args, _NPM_VAL))
+        kind, by = _exec(args)
         return kind, None, by
     if name in ("pytest", "py.test"):
         return "test", None, "pytest"

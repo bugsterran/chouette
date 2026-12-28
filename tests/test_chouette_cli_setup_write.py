@@ -35,7 +35,7 @@ class SetupWrite(unittest.TestCase):
         rc = 0 if argv[1:3] != ["mcp", "get"] or self.registered else 1
         return subprocess.CompletedProcess(argv, rc)
 
-    def run_write(self, yes=True, tty=False, answer="n", claude="/bin/claude"):
+    def run_write(self, yes=True, tty=False, answer="n", claude="/bin/claude", python=PY):
         out = io.StringIO()
         with mock.patch.object(cli, "claude_home", lambda: self.home), \
                 mock.patch.object(cli, "_which", lambda n: claude), \
@@ -45,7 +45,7 @@ class SetupWrite(unittest.TestCase):
                 mock.patch.object(cli, "_now", lambda: 0), \
                 mock.patch.dict(os.environ, {"LANG": "en_US.UTF-8"}), \
                 contextlib.redirect_stdout(out):
-            rc = cli.cmd_setup_write(PY, yes)
+            rc = cli.cmd_setup_write(python, yes)
         return rc, out.getvalue()
 
     def put(self, text):
@@ -135,6 +135,88 @@ class SetupWrite(unittest.TestCase):
         for have, want, ok in (("Bash|Edit", "Edit", True), ("Edit", "Edit|Write", False), ("Bash", None, False), (["x"], "Bash", False),
                                ("Ed.*", "Edit", False)):
             self.assertEqual(cli._covers(have, want), ok, (have, want))
+
+    def file(self, *parts):
+        p = os.path.join(self.home, *parts)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, "w", encoding="utf-8").close()
+        return p
+
+    def clone(self, name="clone b", tree=True):
+        """Another copy with every hook script; without `tree` just a folder of files with the same names."""
+        d = os.path.join(self.home, name)
+        for n in {cli._script_name(c) for _e, _m, c in cli._hook_rows(cli.setup_hooks(PY)["hooks"])}:
+            self.file(name, "hooks", n)
+        self.file(name, "plugin", "hooks", "hooks.json")
+        shutil.copy(os.path.join(ROOT, "plugin", "hooks", "hooks.json"), os.path.join(d, "plugin", "hooks"))
+        if tree:
+            self.file(name, "chouette_cli.py")
+        return d
+
+    def held(self, out):
+        return [ln for ln in out.splitlines() if "already run from the Chouette in" in ln]
+
+    def test_hooks_of_another_clone_or_python_are_not_added_again(self):
+        """R1: 24 entries stay 24, whichever of clone and Python differs; the folder, the Python and the switch are named."""
+        py1, py2 = self.file("py one", "python3"), self.file("py2", "python3")
+        for code, py in ((self.clone(), py1), (self.clone(), py2), (ROOT, py1)):
+            text = json.dumps({"hooks": cli.setup_hooks(py, code)["hooks"]}, indent=2) + "\n"
+            self.put(text)
+            rc, out = self.run_write(python=py2)
+            self.assertEqual((rc, self.read(), self.baks()), (0, text, []), out)
+            line, = self.held(out)
+            for s in ("Hooks: %d " % len(self.want()), code, py, py2, "setup-claude --remove`, then", "setup-claude --write`"):
+                self.assertIn(s, line)
+
+    def test_hooks_an_older_clone_lacks_are_still_added(self):
+        """R3: only what the other copy runs under a covering matcher is left out."""
+        py, code = self.file("py", "python3"), self.clone()
+        old = cli.setup_hooks(py, code)["hooks"]
+        for ev in ("PreCompact", "PostCompact"):
+            del old[ev]
+        old["PreToolUse"] = [g for g in old["PreToolUse"] if g.get("matcher") != "Bash"]
+        self.put(json.dumps({"hooks": old}))
+        self.assertEqual(self.run_write()[0], 0)
+        new = [(e, m, cli._script_name(c)) for e, m, c in self.rows() if c.startswith(cli._shq(PY))]
+        self.assertEqual(new, [("PostCompact", None, "compact_mark.py"), ("PreCompact", None, "compact_mark.py")] +
+                         [("PreToolUse", "Bash", n) for n in ("ev_hook.py", "pl_flow.py", "pl_mark.py")])
+
+    def test_entry_that_is_not_surely_a_running_chouette_hook_keeps_nothing_out(self):
+        """R2, R3: another tool's file of the same name, an unreadable command, an `if`, a deleted clone, a deleted Python."""
+        py, code = self.file("py", "python3"), self.clone()
+        ours = os.path.join(code, "hooks", "ev_hook.py")
+        q = cli._shq
+        for h in ({"command": "%s %s" % (q(py), q(os.path.join(self.clone("other tool", tree=False), "hooks", "ev_hook.py")))},
+                  {"command": "%s $X/hooks/ev_hook.py" % q(py)},
+                  {"command": "%s %s && other" % (q(py), q(ours))},
+                  {"command": "%s %s" % (q(py), q(ours)), "if": "Bash(git *)"},
+                  {"command": "%s %s" % (q(py), q(os.path.join(self.home, "gone", "hooks", "ev_hook.py")))},
+                  {"command": "%s %s" % (q(os.path.join(self.home, "gone", "python3")), q(ours))}):
+            entry = {"matcher": "Bash", "hooks": [dict(h, type="command")]}
+            self.put(json.dumps({"hooks": {"PreToolUse": [entry]}}))
+            rc, out = self.run_write()
+            self.assertEqual((rc, self.held(out)), (0, []), h)
+            self.assertEqual(json.loads(self.read())["hooks"]["PreToolUse"][0], entry)      # never edited
+            self.assertEqual(self.rows().count(next(r for r in self.want() if r[:2] == ("PreToolUse", "Bash") and "ev_hook" in r[2])), 1, h)
+
+    def test_held_line_prints_no_env_value(self):
+        py, code = self.file("py", "python3"), self.clone()
+        cmd = "K=s3cret %s %s" % (cli._shq(py), cli._shq(os.path.join(code, "hooks", "ev_hook.py")))
+        self.put(json.dumps({"hooks": {"PostToolUse": [{"hooks": [{"type": "command", "command": cmd}]}]}}))
+        line, = self.held(self.run_write()[1])
+        self.assertIn(py, line)
+        self.assertNotIn("s3cret", line)
+
+    def test_mcp_line_names_another_clone(self):
+        self.registered = True
+        for code, other in ((self.clone(), True), (ROOT, False)):
+            p = os.path.join(code, "mcp", "chouette_mcp.py")
+            if other:
+                self.file(os.path.relpath(p, self.home))
+            with open(os.path.join(self.home, ".claude.json"), "w", encoding="utf-8") as f:
+                json.dump({"mcpServers": {"chouette": {"command": "python3", "args": [p]}}}, f)
+            line, = [ln for ln in self.run_write()[1].splitlines() if ln.startswith("MCP:")]
+            self.assertEqual((p in line, "already registered" in line), (other, True), line)
 
     def test_bytes_outside_hooks_stay_identical(self):
         mine = b'"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}'

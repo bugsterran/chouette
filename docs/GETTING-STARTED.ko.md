@@ -82,7 +82,7 @@ python3 -m chouette start --open
 | 명령 | 하는 일 |
 |---|---|
 | `python3 -m chouette start --demo --open` | 합성 데이터를 :18799 에 띄운다. 실제 데이터는 안 읽는다. Ctrl-C 로 끈다 |
-| `python3 -m chouette start --port N` | 뷰어를 N 포트로 옮긴다(저장됨) |
+| `python3 -m chouette start --port N` | 뷰어를 N 포트로 옮긴다(저장됨). 서비스(§3)가 돌고 있으면 아무것도 시작하지 않고 서비스를 옮기는 방법을 보여 준다 |
 | `python3 -m chouette status` | 뷰어가 떠 있는지 보여 준다 |
 | `python3 -m chouette stop` | 멈춘다 |
 
@@ -194,7 +194,8 @@ python3 -m chouette setup-claude --write
 
 실행할 `claude mcp add` 명령과 `settings.json`(`$CLAUDE_CONFIG_DIR`, 없으면 `~/.claude`)의 diff 를 보여 주고
 `Apply? [y/N]` 을 묻는다. 승인하면 파일을 `settings.json.bak-YYYYMMDD-HHMMSS` 로 백업하고 훅을 합친 뒤 MCP 를 등록한다.
-다시 실행해도 같은 항목을 두 번 넣지 않는다. 플러그인이 설치돼 있으면 아무것도 쓰지 않는다(훅과 MCP 서버가 플러그인에 이미 있다).
+다시 실행해도 같은 항목을 두 번 넣지 않는다. 다른 클론이나 다른 Python 으로 실행해도 이미 도는 훅은 그대로 두고,
+바꾸는 방법(`setup-claude --remove` 다음 `--write`)을 알려 준다. 플러그인이 설치돼 있으면 아무것도 쓰지 않는다(훅과 MCP 서버가 플러그인에 이미 있다).
 `--yes` 는 질문을 건너뛴다(스크립트용). 터미널이 아니고 `--yes` 도 없으면 아무것도 쓰지 않는다.
 
 손으로 하려면 이 클론의 경로와 Python 으로 만든 줄을 출력한다(아무것도 쓰지 않는다).
