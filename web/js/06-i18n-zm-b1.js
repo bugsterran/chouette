@@ -320,7 +320,7 @@ Object.assign(I18N.ko, {
   'same command registered again ({s})': '같은 명령이 한 번 더 등록됨 ({s})', 'MCP servers|full': 'MCP 서버', 'MCP': 'MCP',
   // 47b-harness.js hook deny codes (HN_GD)
   'Stage jump': '단계 건너뛰기', 'Wrong agent': '에이전트 불일치', 'Wrong model': '모델 불일치', 'Missing tag': '태그 누락', 'Unknown stage': '없는 단계', 'Stopped|flow': '중단됨',
-  'Commit before gate': '게이트 전 커밋', 'Required gate skipped': '필수 게이트 건너뛰기', 'Loop-back after a pass': '통과 후 되돌리기',
+  'Commit before gate': '게이트 전 커밋', 'Required gate skipped': '필수 게이트 건너뛰기', 'Loop-back after a pass': '통과 후 되돌리기', 'Finding without evidence': '근거 없는 지적',
   // 48-pipeline.js
   'Ask each time': '매번 묻기',
   'Picks the pipeline that fits the request and runs it · skips unneeded stages': '요청에 맞는 파이프라인을 골라 바로 실행합니다 · 필요 없는 단계는 건너뜁니다',

@@ -87,7 +87,7 @@ def _sha(raw):
 
 # Stage keys in file order for new keys (existing stages keep their own order — minimal diffs).
 STAGE_KEYS = ("title", "agent", "task", "model", "effort", "skill", "retry", "gate", "parallel", "produces", "fanout", "onError",
-              "onFail", "onlyOnJump", "judge", "ui")   # judge: round trip only, not editable on the canvas
+              "onFail", "onlyOnJump", "judge", "form", "ui")   # judge, form: round trip only, not editable on the canvas
 _FAIL_KEYS = ("goto", "max", "then", "stopOn")
 TITLE_MAX = 24              # a title typed in Chouette; ⚠files may hold up to 40 (schema), only new titles are capped
 _TITLE_BAD = re.compile(r"[/\]|\r\n\x00-\x1f]")   # «/» «]» break the [pl:name/title] tag, «|» the shell marker

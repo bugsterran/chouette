@@ -49,6 +49,7 @@
     },
     {
       "title": "리뷰-찾기",
+      "form": "findings",
       "agent": "chouette-reviewer",
       "model": "opus",
       "effort": "high",

@@ -272,6 +272,14 @@ Basis: seeded defects stand in for real ones because mutant detection correlates
 
 Adapting it: seeds and the answer key are data — write your own `seeds.json` (schema `seed_errors`) and store it with `pl_eval.py seeds --set`. Matching is `matches()` and the kind → tool map `KIND_TOOLS`; the line window is `EVAL_LINE_K`, the unstable window `EVAL_FLAKY_DAYS`, the graded rule `graded_summary()` (all in `chouette/pl_eval.py`). Breaks per gate mode are `inject()` in `scripts/pl_eval.py`; a new gate mode needs a row in `pipeline_schema.GATE_MODES`. Pass/fail of `score` (every public seed caught) is in `cmd_score()`.
 
+### Findings form (`form: "findings"`)
+
+- `hooks/plf_form.py` `why()` (called in `plf_order.pre()` and `pl_flow.bash_denied`) denies leaving such a stage while it counts a finding without file:line, the rule or «input -> wrong result», or a quoted excerpt. Reports are read from the subagent transcripts; only the count leaves them.
+- ★30 days to 12-28: 71 of 102 review reports would have been sent back once, 224 findings without evidence (the old report format asked for a one-line note).
+- ⚠Unreadable report or running agent = 0, per report: unknown never blocks.
+- Way out: `[pl-skip:]` on the current findings stage sets `fw` (waived for this pass, dropped on a new one); the stage is not marked skipped. Deny code `form`.
+- ⚠Keep the key in `STAGE_KEYS` and `PLG_KEYS`, or a canvas save drops it and the check is off without a word.
+
 ### LLM judge (two passes)
 
 - Field: stage `judge: {rubric: .claude/rubrics/<name>.json, agent, model?, effort?}`. After the stage reports, the orchestrator runs two read-only judge agents tagged `[pl-judge:<name>/<stage title>=a|b]` (a = rubric items in file order, b = reversed); each ends with `JUDGE: <id>=y|n …`.

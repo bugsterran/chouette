@@ -36,6 +36,7 @@ try:   # ⚠fail-open: a missing or broken sibling turns the hook off (rc 0, no 
     import plf_stage
     import plf_judge
     import plf_ledger
+    import plf_form
     import plf_order
     import plf_strict
     import plf_none
@@ -131,8 +132,7 @@ def _main(plat, ev):
     del plf_stage._FD_NOTE[:]
     sid = ev.get("session_id")
     plf_base._SID[:] = [sid] if isinstance(sid, str) and plf_base.SID.fullmatch(sid) else []
-    tp = ev.get("transcript_path")
-    plf_base._TP[:] = [tp] if isinstance(tp, str) and os.path.isabs(tp) and tp.endswith(".jsonl") and ".." not in tp.split(os.sep) else []
+    _set_tp(ev)
     try:
         try:   # pipeline `guards` (hooks/pl_guard.py); ⚠fail-open: a missing or broken guard module runs the flow unguarded
             import importlib.util as _iu
@@ -141,7 +141,7 @@ def _main(plat, ev):
             _g = _iu.module_from_spec(_sp)
             _sp.loader.exec_module(_g)
             _ns = {}
-            for _m in (plf_base, plf_store, plf_stage, plf_judge, plf_ledger, plf_order, plf_strict, plf_none):
+            for _m in (plf_base, plf_store, plf_stage, plf_judge, plf_ledger, plf_form, plf_order, plf_strict, plf_none):
                 _ns.update(vars(_m))
             _ns.update(globals())
             _me = _ty.SimpleNamespace(**_ns)   # every module's current (test-patched) names
@@ -171,8 +171,13 @@ def _main(plat, ev):
         plf_ledger._autoscore()
 
 
+def _set_tp(ev):
+    tp = ev.get("transcript_path")
+    plf_base._TP[:] = [tp] if isinstance(tp, str) and os.path.isabs(tp) and tp.endswith(".jsonl") and ".." not in tp.split(os.sep) else []
+
+
 def bash_denied(ev, desc, mark_dir):
-    """True when this hook would deny a tagged cc Bash Pre (unknown stage or undeclared jump); read-only, never raises.
+    """True when this hook would deny a tagged cc Bash Pre (unknown stage, undeclared jump, incomplete findings); read-only, never raises.
     ⚠pl_mark runs as a separate hook (no shared result): it calls this so a denied tag never lights «main»."""
     try:
         m = plf_base.TAG.search(desc or "")
@@ -197,7 +202,9 @@ def bash_denied(ev, desc, mark_dir):
         if plf_order._closed_tail(r, st, title, now):
             return False
         plf_stage._boundary(st, r, title, now)
-        return bool(plf_store._jumped(st, plf_stage._run_of(d, name, cwd, now, st=st, title=title), title))
+        r = plf_stage._run_of(d, name, cwd, now, st=st, title=title)
+        _set_tp(ev)   # ⚠after _run_of: with a transcript path its ledger step would do more than this dry run needs
+        return bool(plf_store._jumped(st, r, title) or plf_form.why(st, r, name, title))
     except Exception:
         return False
 
@@ -344,7 +351,8 @@ def _flow(plat, ev):
                 r["tail"] = title
                 r["st"][title]["t1"] = now
             if why:
-                plf_store._deny_note(r, title, "verdict" if why == plf_stage.VERDICT_DENY % r.get("cur") else "jump", now)   # ⚠cur unchanged on deny
+                plf_store._deny_note(r, title, "verdict" if why == plf_stage.VERDICT_DENY % r.get("cur")
+                                      else "form" if plf_form.FORM_KEY in why else "jump", now)   # ⚠cur unchanged on deny
                 out = {"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                               "permissionDecision": "deny", "permissionDecisionReason": why}}
         plf_store._save(path, d)

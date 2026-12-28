@@ -6,6 +6,7 @@ import plf_store
 import plf_stage
 import plf_judge
 import plf_ledger
+import plf_form
 
 
 def _cm_stage(r, name, ev):
@@ -58,6 +59,9 @@ def pre(tool, cwd, name, title, st, r, now, shell=False, sh_decl=False):
         return why
     t = plf_store._idx(st, title)
     c = plf_store._idx(st, r["cur"])
+    bad = plf_form.why(st, r, name, title)   # before any state change
+    if bad:
+        return bad
     if 0 <= t < c:
         f = plf_store._onfail(st[c])
         if f and f["goto"] == title and plf_stage._verdict_pass(r, r["cur"]):
@@ -91,6 +95,8 @@ def pre(tool, cwd, name, title, st, r, now, shell=False, sh_decl=False):
         r["vp"].pop(title, None)
     if newround and isinstance(r.get("jg"), dict):
         r["jg"].pop(title, None)   # judge passes of the old round judged the old report
+    if newround and r.get("fw") == title:
+        r["fw"] = ""
     if again and r["st"][title]["t0"] != now:
         e = r["st"][title]
         plf_stage._ps(e, old)
@@ -254,6 +260,8 @@ def _declare(ev, cwd, path, desc, now):
             if model is None and plf_stage._boundary(pl[0], o, title, now):   # skipping the first stage of a run already past it = a new run
                 plf_ledger._ledger_add(o, name, now)
             if model is None and plf_store._is_open(o, now, pl[0], title) and 0 <= plf_store._idx(pl[0], title) <= plf_store._idx(pl[0], o.get("cur") or ""):
+                if plf_form.waive(pl[0], o, title):
+                    plf_store._save(path, d)
                 continue   # ⚠the open run already passed this stage: a no-op, never a second run
             if model is None and isinstance(o, dict) and o.get("stop") and o.get("end") \
                     and plf_store._idx(pl[0], title) > plf_store._idx(pl[0], o.get("cur") or ""):

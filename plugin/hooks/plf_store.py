@@ -306,7 +306,7 @@ def _new_run(cwd, now):
             "dl": []}
 
 
-DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict")   # gate/skipgate: pl_guard requireGates; same set as chouette/harness_flow.py HF_DENY_CODES
+DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict", "form")   # gate/skipgate: pl_guard requireGates; same set as chouette/harness_flow.py HF_DENY_CODES
 DL_MAX = 20   # deny log entries kept per run
 
 

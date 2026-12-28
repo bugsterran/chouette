@@ -154,6 +154,8 @@ def validate(P, name):
             errs.append(at + ".onError: stop|continue")
         if "onlyOnJump" in s and not isinstance(s["onlyOnJump"], bool):
             errs.append(at + ".onlyOnJump: boolean")
+        if "form" in s and s["form"] != "findings":
+            errs.append(at + '.form: "findings"')
         if "judge" in s and not _judge_ok(s["judge"]):
             errs.append(at + ".judge: {rubric: .claude/rubrics/<name>.json, agent, model?, effort?}")
         if "ui" in s and not _ui_ok(s["ui"]):

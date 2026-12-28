@@ -25,14 +25,13 @@ Every blocking finding carries file:line + the rule or failure scenario + a shor
 - A UI string literal in Korean, or a `T()` literal with no `I18N.ko` entry (UI strings are English-source; Korean lives only in `web/js/06-i18n-*.js`; `scripts/i18n_check.mjs` enforces it); user data passed through `T()`; mobile-only CSS.
 
 ## Non-blocking
-- Simplicity: dead code, duplicated helpers that already exist (`esc`, `setHtml`, `getJSON`/`postJSON`, `softErr`, `BoundedMemo`, `timefmt`), needless abstraction.
-- Comments not English, too long, or missing the why on a trap; missing `docs/dev/traps/<domain>.md` entry for a new trap.
+- A real defect of this diff that need not stop it. Same evidence as a blocking one. Style, naming, cleanup and comment wording are never listed.
 
 ## Output (fixed format, ≤25 lines, nothing else)
 ```
 VERDICT: CLEAN|BLOCKING
 BLOCKING:
-- <file:line> | <rule or scenario> | `<diff excerpt>` | <one-line fix>
+- <file:line> | <rule, or input -> wrong result> | `<diff excerpt>` | <one-line fix>
 NONBLOCKING:
-- <file:line> | <one line>
+- <file:line> | <rule, or input -> wrong result> | `<diff excerpt>` | <one-line fix>
 ```

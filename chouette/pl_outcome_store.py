@@ -21,7 +21,7 @@ OC_IDLE_S = 6 * 3600           # = hooks/plf_base.py IDLE_S: past it the hook no
 OC_RUNS_READ_MAX = 262144      # bytes read of one plmark/<sid>.runs.json; = pl_runs PLR_READ_MAX
 OC_ALIAS_MAX = 16 * 1024       # eval/<key>/alias.json bytes read; a larger file is refused
 OC_EVAL_DIR = os.path.join(config.DATA_DIR, "eval")   # same folder as pl_eval.EVAL_DIR; tests patch it here
-OC_DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict")   # = hooks/plf_store.py DENY_CODES
+OC_DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict", "form")   # = hooks/plf_store.py DENY_CODES
 OC_NAME = pipeline_rules.NAME
 OC_HEX = re.compile(r"[0-9a-f]{4,64}")
 OC_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})\.md")
