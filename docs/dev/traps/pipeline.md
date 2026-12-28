@@ -781,10 +781,19 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 ## Findings «since the request» counts only runs started after it (`chouette/findings.py` `fold` · `_after` · 49f `fdSince`)
 - Cause: a run open at the request can end after it, and one gate run emits both a fail and a pass, so counting by `end` or by event credits the fix with old work or counts a run twice.
-- ⇒ `af = {p, f, last, part}`: only runs with `req.at < t0 < end`, one result per run (last event wins, as the state word). A new request restarts the counts.
+- ⇒ `af = {p, f, last, part, ok}` (`hf` = the same since `hq.at`): only runs with `req.at < t0 < end`, or whose gate last ran after the request (ledger `gt`), one result per run (last event wins, as the state word). A new request restarts the counts.
 - ⚠`t0 == end` is the `_rows` fallback for a missing start: unknown, not counted. No `gc`, a judge why-code or a single «y» pass is neither pass nor fail.
-- ⚠`part` = the request is older than the 30-day read: say «last 30 days», and draw nothing when none is scored — never «no scored run since».
+- ⚠A pipeline run can stay open for hours (★12-28: a push run 15:06 to 17:42, request 15:56, gate red again 17:00), so `t0` alone hid the failed re-run and the row said «waiting for a re-run». A row without `gt` whose fail ended after the request claims neither.
+- ⚠`part` = the request is older than the 30-day read: say «last 30 days», and draw no result when none is scored — never «waiting for a re-run».
 - ⚠★2026-12-22 the rubric text of `risk-traps` began to accept «accepted: <reason>»; the ledger keeps ids and y/n only, so scores before and after are not strictly comparable. Never rename the id. Tests `tests/test_findings.py` · `tests/test_findings_js.py`.
+
+## How far a finding's request got: unknown is null (`chouette/findings.py` `_track` · `chouette/bus.py` `relay_seen` · `mailbox_core.ack_fold` `ht`)
+- Cause: a sent request showed its send time only; receipts, commits and the pass sat in three stores, and a passed item left Overview at once.
+- ⇒ `tr.<req|hq|ck>.got` = first `hooked` time, else the recipient's `ack`; 0 only when the message was found and has no receipt at all. `cs` = commits after the request on every local branch. `ok` = end of the first pass no later fail undid.
+- ⚠A lone `delivered` receipt may be a watcher notice: null, never «not delivered yet». A read error, a git miss or no matching message is null too, never 0.
+- ⚠`ok` also takes a run that was open at the request; `p`/`f` do not. Merging the two rules makes that pass vanish from Overview or counts old work.
+- ⚠A mark without `mid` takes the nearest message within 5 s before it: ★2026-12-28 two gate requests to one mailbox were 3.2 s apart; all 7 stored marks matched.
+- ⚠Never call `_track` from `_items`: `set_item` runs that under `_LOCK`, and git would hold it. Tests `tests/test_findings_track.py`.
 
 ## Finding lines never read as a deny (`hooks/plf_stage.py` `_gate_catch` · `hooks/plf_judge.py` `_judge_fd` · `hooks/plf_stage.py` `_fd_emit` · `r["gc"]`/`r["fn"]`)
 - Cause: `_flow` returned `bool(out)` on Pre, and every Pre output used to be a deny; a gate-catch note on the loop-back Pre would make `_main` skip `_none_clear`/`_commit_close` as if the call were refused.

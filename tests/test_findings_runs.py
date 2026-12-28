@@ -284,7 +284,8 @@ class Files(unittest.TestCase):
         self.now = NOW
         for m, k, v in ((ST, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")), (HE, "EV_FILE", os.path.join(self.tmp, "evidence.jsonl")),
                         (HE, "_group", lambda r: r), (FR, "_now", lambda: self.now), (FD, "_now", lambda: self.now),
-                        (FR, "_SEEN", {"ev": None, "prune": 0.0, "err": ""}), (PP, "allowed_projects", lambda: [self.proj])):
+                        (FR, "_SEEN", {"ev": None, "prune": 0.0, "err": ""}), (PP, "allowed_projects", lambda: [self.proj]),
+                        (FD, "_commits", lambda proj, since: None)):
             self.addCleanup(setattr, m, k, getattr(m, k))
             setattr(m, k, v)
         self.key = ST.repo_key(self.proj)
@@ -352,7 +353,7 @@ class Files(unittest.TestCase):
         it = self.run_item()
         self.assertEqual(it, {"k": FD.item_key("run", "", "", ""), "kind": "run", "pipe": "", "stage": "", "id": "", "state": "unresolved", "n": 1,
                               "first": NOW - 10800, "last": NOW - 10800, "run": {"t0": NOW - 10800, "end": NOW - 10800, "sid": ""}, "why": "quiet",
-                              "nc": 0, "need": 40, "nf": 2, "ig": 0, "req": None, "af": None, "rep": False, "hq": None})
+                              "nc": 0, "need": 40, "nf": 2, "ig": 0, "req": None, "af": None, "hf": None, "rep": False, "hq": None, "ck": None, "tr": {}})
 
     def test_archive_outlives_the_evidence_cap(self):   # R1
         same = [self.ev(500, "fail", 10, 1), self.ev(500, "fail", 10, 1), self.ev(500, "pass", 10, 0)]   # one second, two equal rows
@@ -580,10 +581,10 @@ class Files(unittest.TestCase):
         self.write(self.ev(9000, "fail", 40, 2))
         k = self.run_item()["k"]
         self.assertEqual(FD.set_item({"proj": self.proj, "k": k, "act": "req", "to": "mbox-a"})[0], 200)
-        self.assertEqual(self.run_item()["af"], {"p": 0, "f": 0, "last": 0, "part": False})
+        self.assertEqual(self.run_item()["af"], {"p": 0, "f": 0, "last": 0, "part": False, "ok": 0})
         self.now = NOW + 9000
         self.write(self.ev(9000, "fail", 40, 2), self.ev(-100, "pass", 40, 0), self.ev(-200, "fail", 40, 2))
-        self.assertEqual(self.run_item()["af"], {"p": 1, "f": 1, "last": NOW + 200, "part": False})
+        self.assertEqual(self.run_item()["af"], {"p": 1, "f": 1, "last": NOW + 200, "part": False, "ok": 0})
 
     def test_red_reruns_since_a_request_count(self):   # R2
         rows = [self.ev(9000, "fail", 40, 2)]
@@ -594,9 +595,9 @@ class Files(unittest.TestCase):
         rows += [self.ev(-100, "fail", 40, 2), self.ev(-200, "fail", 40, 1), self.ev(-300, "fail", 3, 1), self.ev(-400, "unknown")]
         self.write(*rows)
         it = self.run_item()
-        self.assertEqual((it["n"], it["af"]), (1, {"p": 0, "f": 3, "last": NOW + 300, "part": False}))   # one episode, three red runs
+        self.assertEqual((it["n"], it["af"]), (1, {"p": 0, "f": 3, "last": NOW + 300, "part": False, "ok": 0}))   # one episode, three red runs
         self.write(*(rows + [self.ev(-500, "pass", 40, 0), self.ev(-550, "fail", 40, 2)]))
-        self.assertEqual(self.run_item()["af"], {"p": 1, "f": 3, "last": NOW + 500, "part": False})      # the new red is not listed yet
+        self.assertEqual(self.run_item()["af"], {"p": 1, "f": 3, "last": NOW + 500, "part": False, "ok": NOW + 500})      # the new red is not listed yet
 
     def test_no_text_in_archive_or_reply(self):   # R5
         bad = "SECRET npm test /w/private"

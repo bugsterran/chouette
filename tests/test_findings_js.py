@@ -7,11 +7,11 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import js_all, js_fn
+from tests._load import chouette, js_all, js_fn
 from tests._node import node_e
 
 FNS = ("fdHas", "fdItemOk", "fdWanted", "fdTrack", "fdPoll", "fdRepaint", "fdFind", "fdCands", "fdStat", "fdNum", "fdWhen", "fdAge", "fdBody",
-       "fdHardBody", "fdCan", "fdClose", "fdSettle", "fdPrevHtml", "fdSince", "fdRunBits", "fdRow", "fdNoteHtml", "fdCutHtml", "ovFdSection", "ovFdSay", "fdSend", "fdSet", "fdClick", "fdChange", "hnFdHtml")
+       "fdHardBody", "fdCheckBody", "fdWaits", "fdCs", "fdCan", "fdMode", "fdFresh", "fdClose", "fdSettle", "fdPrevHtml", "fdGot", "fdFails", "fdSteps", "fdRunBits", "fdRow", "fdNoteHtml", "fdCutHtml", "ovFdSection", "ovFdSay", "fdSend", "fdSet", "fdClick", "fdChange", "hnFdHtml")
 
 STUBS = r"""
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -19,10 +19,10 @@ const T = s => s;
 function TV(j){ const v = j.vars || {}; return T(j.msg).replace(/\{(\w+)\}/g, (a, k) => k in v ? String(v[k]) : a); }
 function hnWhen(t){ return t ? 'W' + t : ''; } function hhmm(){ return '10:00'; } function ovProjName(p){ return p.split('/').pop(); }
 function archChkCandLabel(c){ return [c.proj, c.sid, c.id].filter(Boolean).join(' · '); }
-let CANDS = [], POSTS = [], GETS = [], NOTES = [], PAINTS = 0, FAIL_SET = false, PEND = [];
+let CANDS = [], POSTS = [], GETS = [], NOTES = [], PAINTS = 0, FAIL_SET = false, PEND = [], DM_ID;
 function plEvalRecips(){ return CANDS; } function plEvalPick(c){ return c.find(x => x.ran && x.login) || c[0] || null; }
 function note(m){ NOTES.push(m); }
-async function postJSON(u, b){ POSTS.push([u, b]); if(u === '/api/findings/set' && FAIL_SET) throw new Error('HTTP 500'); return { ok: true }; }
+async function postJSON(u, b){ POSTS.push([u, b]); if(u === '/api/findings/set' && FAIL_SET) throw new Error('HTTP 500'); return u === '/api/dm' ? { ok: true, id: DM_ID } : { ok: true }; }
 function getJSON(u){ GETS.push(u); return new Promise(r => PEND.push(r)); }
 var mainView = 'ov'; function ovPaint(){ PAINTS++; }
 const SESS = [];
@@ -146,27 +146,26 @@ class Findings(unittest.TestCase):
 
     def _rows(self, af, state="recurred"):
         """[Overview html, Harness html] of one requested item with result counts `af`."""
-        return _run("const it = IT('a', '%s', { req: { at: 7, to: 'm' }, af: %s }); FD.cache['/r/p'] = { items: [it], cut: false };"
+        return _run("const it = IT('a', '%s', { last: 6, req: { at: 7, to: 'm' }, af: %s }); FD.cache['/r/p'] = { items: [it], cut: false };"
                     "const o = ovFdSection(['/r/p']); FD.hproj = '/r/p'; FD.at['/r/p'] = Date.now(); mainView = 'pipe';"
                     "console.log(JSON.stringify([o, hnFdHtml('/r/p')]));" % (state, json.dumps(af)))
 
     def test_r1_since_text_both_views(self):
-        want = ('<span class=fdrq>Fix requested W7</span><span class=fdaf>since then: 1 passed, 1 failed · last run W9</span>')
+        want = '<div class=fdst>Fix requested W7 · since then: 1 passed, 1 failed · last run W9</div>'
         for h in self._rows({"p": 1, "f": 1, "last": 9, "part": False}):
             self.assertIn(want, h)
         ov, hn = self._rows({"p": 2, "f": 0, "last": 9, "part": False}, "resolved")
-        self.assertEqual(ov, "")                                    # Overview lists open items only
+        self.assertEqual(ov, "")                                    # no pass time in the reply (older server): not kept in Overview
         self.assertIn("since then: 2 passed, 0 failed · last run W9", hn)
         for h in self._rows({"p": 1, "f": 0, "last": 9, "part": True}):
-            self.assertIn("<span class=fdaf>last 30 days: 1 passed, 0 failed · last run W9</span>", h)
+            self.assertIn("Fix requested W7 · last 30 days: 1 passed, 0 failed · last run W9</div>", h)
 
     def test_r2_no_scored_run_since(self):
         for h in self._rows({"p": 0, "f": 0, "last": 0, "part": False}):
-            self.assertIn("<span class=fdaf>no scored run since</span>", h)
+            self.assertIn("<div class=fdst>Fix requested W7 · waiting for a re-run</div>", h)
         for af in ({"p": 0, "f": 0, "last": 0, "part": True}, None):   # unknown: nothing drawn
             for h in self._rows(af):
-                self.assertIn("Fix requested W7", h)
-                self.assertNotIn("fdaf", h)
+                self.assertIn("<div class=fdst>Fix requested W7</div>", h)
 
     def test_r3_harness_switch_drops_old_project_cache(self):
         r = _run("FD.cache['/r/a'] = { items: ALL4, cut: false }; FD.cache['/r/o'] = { items: ALL4, cut: false }; FD.hproj = '/r/a'; FD.want = { '/r/o': 1 };"
@@ -231,7 +230,7 @@ class Findings(unittest.TestCase):
                 self.assertNotIn("data-fdhard", h)
                 self.assertNotIn("Gate request", h)
         for h in self._both("IT('a', 'recurred', { n: 3, rep: true, hq: { at: 7, to: 'MBOXX' } })"):
-            self.assertIn("<span class=fdrq>Gate request sent W7</span>", h)
+            self.assertIn("<div class=fdst>Gate request sent W7</div>", h)
             self.assertNotIn("MBOXX", h)
 
     def test_gate_request_previews_then_sends(self):   # R3
@@ -286,19 +285,23 @@ class Findings(unittest.TestCase):
         self.assertEqual(c, "")
 
     def test_draft_goes_away_with_its_item(self):   # R3
-        for act, after in (("data-fdreq", "[]"), ("data-fdhard", "[]"), ("data-fdreq", "[it({ state: 'resolved' })]"), ("data-fdhard", "[it({ rep: false })]")):
-            r = _run(self.MOVE + "hit('%s'); await poll(%s); const gone = [FD.open, FD.body]; const n0 = PAINTS; hit('data-fdgo'); await tick(); const rep = PAINTS - n0;"
-                     "await poll([it({})]); console.log(JSON.stringify([gone, rep, dm(), POSTS.length]));" % (act, after))
+        ck = "{ req: { at: 7, to: 'm' }, af: { p: %d, f: %d, last: 9, part: false, ok: 0 }, tr: { req: { got: 7, cs: %s, more: false } } }"
+        wait = "await poll([it(%s)]);" % (ck % (0, 0, 3))
+        for pre, act, after in (("", "data-fdreq", "[]"), ("", "data-fdhard", "[]"), ("", "data-fdreq", "[it({ state: 'resolved' })]"), ("", "data-fdhard", "[it({ rep: false })]"),
+                                (wait, "data-fdreq", "[]"), (wait, "data-fdreq", "[it(%s)]" % (ck % (0, 1, 3))), (wait, "data-fdreq", "[it(%s)]" % (ck % (1, 0, 3)))):
+            r = _run(self.MOVE + pre + "hit('%s'); if(FD.mode !== '%s') throw new Error(FD.mode); await poll(%s); const gone = [FD.open, FD.body]; const n0 = PAINTS; hit('data-fdgo'); await tick(); const rep = PAINTS - n0;"
+                     "await poll([it({})]); console.log(JSON.stringify([gone, rep, dm(), POSTS.length]));" % (act, "gate" if act == "data-fdhard" else "check" if pre else "fix", after))
             self.assertEqual(r, [["", ""], 1, "", 0])               # a stale confirm sends nothing, and the draft does not come back
 
-    def test_since_wording_of_a_test_run(self):   # R3
-        zero = "req: { at: 7, to: 'm' }, af: { p: 0, f: 0, last: 0, part: false }"
-        for h in self._both("RUN('a', 'recurred', { %s })" % zero):
-            self.assertIn("<span class=fdaf>no test run left failing or resolved since</span>", h)
-            self.assertNotIn("no scored run", h)
-        for item in ("IT('a', 'recurred', { %s })", "IT('a', 'recurred', { kind: 'judge', id: 'R2', %s })"):
+    def test_waiting_wording(self):   # R1
+        """A smaller test pass may have come since, so a test item never says that a re-run is awaited, neither in the row nor in the message."""
+        zero = "last: 6, req: { at: 7, to: 'm' }, af: { p: 0, f: 0, last: 0, part: false }"
+        for item, wait in (("RUN('a', 'recurred', { %s })", "no full pass yet"), ("IT('a', 'recurred', { %s })", "waiting for a re-run"),
+                           ("IT('a', 'recurred', { kind: 'judge', id: 'R2', %s })", "waiting for a re-run")):
             for h in self._both(item % zero):
-                self.assertIn("<span class=fdaf>no scored run since</span>", h)
+                self.assertIn("Fix requested W7 · %s</div>" % wait, h)
+        for h in self._both("IT('a', 'recurred', { %s, last: 8 })" % zero):   # failed after the request, not known whether its gate ran again
+            self.assertIn("Fix requested W7</div>", h)
 
     def test_gate_request_without_session(self):   # R3
         r = _run("const it = RUN('a', 'recurred', { n: 3, rep: true }); FD.cache['/r/p'] = { items: [it], cut: false };"
@@ -340,6 +343,120 @@ class Findings(unittest.TestCase):
         self.assertNotIn("<img", r)
         self.assertNotIn("<i>", r)
         self.assertNotIn("/r/<b>", r)
+
+    # --- steps of a request ---
+    STEP = ("hnWhen = t => !t ? '' : (t < 2000 ? '12-28 ' : '12-29 ') + t; const NONE = { p: 0, f: 0, last: 0, part: false, ok: 0 };"
+            "const lines = (st, x) => (fdRow('/r/p', IT('a', st, x), true, 5000).match(/<div class=fdst>[^]*?<\\/div>/g) || []).map(s => s.replace(/^<div class=fdst>|<\\/div>$/g, ''));")
+
+    def _steps(self, state, item):
+        return _run(self.STEP + "console.log(JSON.stringify(lines('%s', %s)));" % (state, item))
+
+    def test_step_line(self):   # R1
+        def req(tr, af="NONE", more=""):
+            return "{ req: { at: 1000, to: 'MBOXX' }, af: %s, tr: %s%s }" % (af, tr, more)
+        head, wait = "Fix requested 12-28 1000", " · waiting for a re-run"
+        for item, want in (
+                (req("{ req: { got: 0, cs: 0, more: false } }"), " · not delivered yet · no commits since" + wait),
+                (req("{ req: { got: 1001, cs: 1, more: false } }"), " · delivered 1001 · 1 commit since" + wait),
+                (req("{ req: { got: 2001, cs: 3, more: false } }"), " · delivered 12-29 2001 · 3 commits since" + wait),   # another day keeps its date
+                (req("{ req: { got: 1001, cs: 50, more: true } }"), " · delivered 1001 · 50+ commits since" + wait),
+                (req("{ req: { got: null, cs: null, more: false } }"), wait),
+                (req("{}"), wait), (req("undefined"), wait), (req("null", "null"), ""),
+                (req("{ req: { got: 1001, cs: 3, more: false } }", "{ p: 0, f: 0, last: 0, part: true, ok: 0 }"), " · delivered 1001 · 3 commits since"),
+                (req("{ req: { got: 1001, cs: 3, more: false }, ck: { got: 2005 } }", more=", ck: { at: 2004, to: 'MBOXX' }"),
+                 " · 3 commits since · Re-check asked 12-29 2004 · delivered 2005" + wait),
+                (req("{ req: { got: 1001, cs: 3, more: false }, ck: { got: null } }", more=", ck: { at: 2004, to: 'MBOXX' }"), " · 3 commits since · Re-check asked 12-29 2004" + wait)):
+            self.assertEqual(self._steps("recurred", item), [head + want], item)
+        self.assertEqual(self._steps("resolved", req("{ req: { got: 1001, cs: 3, more: false } }", "{ p: 1, f: 0, last: 1500, part: false, ok: 1500 }")),
+                         [head + " · delivered 1001 · 3 commits since · since then: 1 passed, 0 failed · last run 12-28 1500"])
+        self.assertEqual(self._steps("recurred", "{ tr: {} }"), [])     # no request, no line
+
+    def test_gate_step_line(self):   # R4
+        got = self._steps("recurred", "{ req: { at: 1000, to: 'm' }, af: { p: 1, f: 0, last: 1200, part: false, ok: 1200 }, hq: { at: 1300, to: 'm' }, hf: NONE,"
+                                      "tr: { req: { got: 1001, cs: 5, more: false }, hq: { got: 1301, cs: 4, more: false } } }")
+        self.assertEqual(got, ["Fix requested 12-28 1000 · delivered 1001 · 5 commits since · since then: 1 passed, 0 failed · last run 12-28 1200",
+                               "Gate request sent 12-28 1300 · delivered 1301 · 4 commits since · waiting for a re-run"])
+        self.assertEqual(self._steps("resolved", "{ hq: { at: 1300, to: 'm' }, hf: { p: 1, f: 2, last: 1900, part: false, ok: 1900 }, tr: { hq: { got: 0, cs: null, more: false } } }"),
+                         ["Gate request sent 12-28 1300 · not delivered yet · since then: 1 passed, 2 failed · last run 12-28 1900"])
+
+    def test_resolved_stays_a_day(self):   # R2
+        h23, h25, inrun, gate, old, say = _run(
+            "Date.now = () => 1.8e12; const now = 1.8e9, show = x => { FD.cache['/r/p'] = { items: [IT('a', 'resolved', Object.assign({ rep: true, n: 3 }, x))], cut: false }; return ovFdSection(['/r/p']); };"
+            "const rq = { at: 7, to: 'm' }, af = (h, p) => ({ p, f: 0, last: p ? 9 : 0, part: false, ok: now - h * 3600 });"
+            "const a = show({ req: rq, af: af(23, 1) }), say = ovFdSay(['/r/p']); const b = show({ req: rq, af: af(25, 1) }), c = show({ req: rq, af: af(1, 0) });"
+            "FD.open = '/r/p\\n' + 'a'.repeat(16); FD.mode = 'gate'; FD.body = 'x'; const d = show({ hq: rq, hf: af(1, 1) });"
+            "console.log(JSON.stringify([a, b, c, d, show({ req: rq, af: { p: 1, f: 0, last: 9, part: false } }), say]));")
+        self.assertIn('<span class="stat-w is-ok">Resolved</span>', h23)
+        self.assertIn("since then: 1 passed, 0 failed", h23)
+        self.assertEqual((h25, old, say), ("", "", ""))             # gone after a day, unknown pass time not kept, never counted as open
+        self.assertIn("Fix requested W7</div>", inrun)              # a run already open at the request passed: shown, no counts and no «waiting»
+        self.assertIn("Gate request sent W7", gate)
+        for h in (h23, inrun, gate):
+            self.assertNotIn("<button", h)
+            self.assertNotIn("waiting", h)
+
+    def test_still_failing_is_stressed_once(self):   # R2
+        word = '<span class="stat-w is-fail">still failing after the request</span>'
+        bad, good = "{ p: 1, f: 2, last: 1500, part: false, ok: 0 }", "{ p: 1, f: 2, last: 1500, part: false, ok: 1500 }"
+        item = "{ req: { at: 1000, to: 'm' }, af: %s, hq: { at: 1100, to: 'm' }, hf: %s }"
+        both = self._steps("recurred", item % (bad, bad))
+        self.assertIn(" · " + word + " · since then: 1 passed, 2 failed", both[0])
+        self.assertNotIn("still failing", both[1])
+        self.assertIn(word, self._steps("recurred", item % (good, bad))[1])
+        self.assertIn(word, self._steps("recurred", "{ hq: { at: 1100, to: 'm' }, hf: %s }" % bad)[0])
+        for st, a in (("recurred", good), ("recurred", "NONE"), ("resolved", bad), ("ignored", bad), ("recurred", "{ p: 0, f: 1, last: 1500, part: false }")):
+            self.assertNotIn("still failing", " ".join(self._steps(st, item % (a, a))))   # last: an older reply without `ok` is unknown
+
+    CK = "{ req: { at: 7, to: 'm' }, af: { p: %s, f: %s, last: 0, part: %s, ok: 0 }, tr: { req: { got: 7, cs: %s, more: false } } }"
+
+    def test_recheck_button(self):   # R3
+        btn = lambda h: re.search(r"data-fdreq[^>]*>([^<]*)<", h).group(1)
+        for a, want in ((("0", "0", "false", "3"), "Ask to re-check"), (("0", "0", "false", "0"), "Request fix"), (("0", "0", "false", "null"), "Request fix"),
+                        (("0", "0", "true", "3"), "Request fix"), (("0", "1", "false", "3"), "Request fix")):
+            for h in self._both("IT('a', 'recurred', %s)" % (self.CK % a)):
+                self.assertEqual(btn(h), want, a)
+        for h in self._both("IT('a', 'recurred', { hq: { at: 7, to: 'm' }, hf: { p: 0, f: 0, last: 0, part: false, ok: 0 }, tr: { hq: { got: 7, cs: 3, more: false } } })"):
+            self.assertEqual(btn(h), "Request fix")                 # only a gate request: no fix was asked yet
+        pv, n0, posts, note, seen, kept = _run(
+            self.MOVE + "DM_ID = 'deadbeef'; const w = cs => it(Object.assign(%s, {})); await poll([w()]); hit('data-fdreq'); const pv = ovFdSection(['/r/p']), n0 = POSTS.length, seen = dm();"
+            "const u = w(); u.tr.req.cs = null; await poll([u]); const kept = dm(); hit('data-fdgo'); await tick(); console.log(JSON.stringify([pv, n0, POSTS, FD.note.txt, seen, kept]));"
+            % (self.CK % ("0", "0", "false", "3")))
+        self.assertEqual(n0, 0)                                     # the preview sends nothing
+        self.assertIn('aria-label="Ask to re-check"', pv)
+        self.assertIn("data-fdreq aria-expanded=true", pv)
+        self.assertEqual(kept, seen)                                # an unknown commit count keeps the open draft
+        self.assertEqual(posts, [["/api/dm", {"to": "agent-1", "body": seen, "relay": True, "sid": "s1", "thread": "finding-check"}],
+                                 ["/api/findings/set", {"proj": "/r/p", "k": "a" * 16, "act": "check", "to": "agent-1", "mid": "deadbeef"}]])
+        self.assertTrue(note.startswith("Re-check asked"))
+
+    def test_fix_draft_survives_new_commits(self):   # R3
+        a, b, posts = _run(self.MOVE + "hit('data-fdreq'); const a = dm(); await poll([it(%s)]); const b = dm(); hit('data-fdgo'); await tick();"
+                                       "console.log(JSON.stringify([a, b, POSTS]));" % (self.CK % ("0", "0", "false", "3")))
+        self.assertEqual(b, a)
+        self.assertEqual((posts[0][1]["body"], posts[0][1]["thread"], posts[1][1]["act"]), (a, "finding-fix", "req"))   # text and thread stay one pair
+
+    def test_recheck_body(self):   # R3
+        x = "{ need: %s, req: { at: 3, to: 'MBOXX', mid: 'MIDX' }, ck: { at: 4, to: 'MBOXX', mid: 'MIDX' }, run: { t0: 1, end: 2, sid: 'SIDX' }, cmd: 'SECRETX' }"
+        gate, judge, run, bare = _run("console.log(JSON.stringify([IT('a', 'recurred', %s), IT('a', 'recurred', Object.assign({ kind: 'judge', id: 'R7' }, %s)), RUN('a', 'recurred', %s), RUN('a', 'recurred', %s)]"
+                                      ".map(i => fdCheckBody(i, '/r/p'))));" % (x % "null", x % "null", x % "214", x % "null"))
+        head, tgt = "Chouette finding: there are commits in this repository since the fix request of W3, but ", "\nTarget repository: /r/p — work there (cd), not in your own cwd."
+        stage = "\nRe-run only that stage, in a new run of that pipeline. Change no code. The finding closes when that run passes. Reply with the result."
+        self.assertEqual(gate, head + "the gate of stage Verify (pipeline ci) has not been scored by a run started after it." + tgt + stage)
+        self.assertEqual(judge, head + "rubric item R7 at stage Verify (pipeline ci) has not been scored by a run started after it." + tgt + stage)
+        tests = "no full test run has passed since." + tgt + "\nRun the whole test suite once. Change no code. The finding closes when %s. Reply with the result."
+        self.assertEqual(run, head + tests % "a run ends with 214 or more passing tests")
+        self.assertEqual(bare, head + tests % "a run passes")
+
+    def test_threads_match_server(self):   # R1, R3: the server finds a request's message by its thread
+        fd = chouette("findings")
+        page = _run("console.log(JSON.stringify(Object.values(FD_MODE).map(m => [m.act, m.thread, m.ttl, m.done])));")
+        self.assertEqual({fd.FD_SEND[act]: th for act, th, _t, _d in page}, fd.FD_THREADS)
+        with open("web/js/06-i18n-zzzo-findings.js", encoding="utf-8") as f:
+            ko = f.read()
+        for _a, _th, ttl, done in page:                             # T(variable): the static i18n check cannot see these
+            self.assertIn("'%s': " % done, ko)
+            if ttl != "Request fix":                                # its entry is in the security checks dictionary
+                self.assertIn("'%s': " % ttl, ko)
 
 
 if __name__ == "__main__":

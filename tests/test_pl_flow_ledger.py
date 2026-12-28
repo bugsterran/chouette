@@ -112,12 +112,12 @@ class Ledger(_Base):
         self.t = 1040.0
         self._cmd("git commit -m x")
         row = self.rows()[0]
-        self.assertEqual((row["gc"], row["gr"]), ({}, {"구현": 0, "검증": 1}))
+        self.assertEqual((row["gc"], row["gr"], row["gt"]), ({}, {"구현": 0, "검증": 1}, {"구현": 1021, "검증": 1035}))
 
     def test_gr_unknown_leaves_stage_out(self):
         self.to_verify()                           # no evidence file
         self._cmd("git commit -m x")
-        self.assertEqual(self.rows()[0]["gr"], {})
+        self.assertEqual((self.rows()[0]["gr"], "gt" in self.rows()[0]), ({}, False))
 
     def test_gr_ungraded_gate_and_last_pass(self):
         pipe = json.loads(json.dumps(F.PIPE))

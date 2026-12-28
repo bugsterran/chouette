@@ -17,12 +17,14 @@ SID = "0123abcd-0000-4000-8000-00000000beef"
 IDS = ["cites-lines", "tests-named"]
 
 
-def row(end, gc=None, ss=None, jd=None, name="flow", sid=SID, gr=None):
+def row(end, gc=None, ss=None, jd=None, name="flow", sid=SID, gr=None, gt=None):
     r = {"name": name, "t0": end - 100, "end": end, "ss": {t: {"s": s} for t, s in (ss or {}).items()}}
     if gc is not None:
         r["gc"] = gc
     if gr is not None:
         r["gr"] = gr
+    if gt is not None:
+        r["gt"] = gt
     if jd is not None:
         r["jd"] = jd
     if sid:
@@ -117,7 +119,7 @@ class Fold(unittest.TestCase):
         ok = self.r(NOW - 500, gc={}, gr={"verify": 0}, ss={"verify": "done"})
         fail2 = self.r(NOW - 200, gc={"verify": 1}, ss={"verify": "fail"})
         it = self.gate(fail, ok, fail2, store=self.req(NOW - 800))[0]
-        self.assertEqual((it["state"], it["af"]), ("recurred", {"p": 1, "f": 1, "last": NOW - 200, "part": False}))
+        self.assertEqual((it["state"], it["af"]), ("recurred", {"p": 1, "f": 1, "last": NOW - 200, "part": False, "ok": 0}))
         # another pipeline's run of a same-named stage is another item
         other = self.r(NOW - 100, gc={}, gr={"verify": 0}, ss={"verify": "done"}, name="flow2")
         self.assertEqual(self.gate(fail, ok, fail2, other, store=self.req(NOW - 800))[0]["af"], it["af"])
@@ -128,22 +130,22 @@ class Fold(unittest.TestCase):
         same = dict(self.r(NOW - 700, gc={}, gr={"verify": 0}, ss={"verify": "done"}), t0=NOW - 800)
         no_start = dict(self.r(NOW - 300, gc={}, gr={"verify": 0}, ss={"verify": "done"}), t0=NOW - 300)
         it = self.gate(fail, open_at_req, same, no_start, store=self.req(NOW - 800))[0]
-        self.assertEqual((it["state"], it["af"]), ("resolved", {"p": 0, "f": 0, "last": 0, "part": False}))
+        self.assertEqual((it["state"], it["af"]), ("resolved", {"p": 0, "f": 0, "last": 0, "part": False, "ok": NOW - 750}))   # its pass still closes the item
 
     def test_r1_fail_then_pass_in_one_run_counts_once(self):
         fail = self.r(NOW - 900, gc={"verify": 1}, ss={"verify": "back"})
         both = self.r(NOW - 300, gc={"verify": 1}, ss={"verify": "done"})
         it = self.gate(fail, both, store=self.req(NOW - 800))[0]
-        self.assertEqual((it["state"], it["n"], it["af"]), ("resolved", 2, {"p": 1, "f": 0, "last": NOW - 300, "part": False}))
+        self.assertEqual((it["state"], it["n"], it["af"]), ("resolved", 2, {"p": 1, "f": 0, "last": NOW - 300, "part": False, "ok": NOW - 300}))
 
     def test_r1_pass_before_first_window_fail_counts(self):
         ok = self.r(NOW - 500, gc={}, gr={"verify": 0}, ss={"verify": "done"})
         fail = self.r(NOW - 200, gc={"verify": 1}, ss={"verify": "back"})
         it = self.gate(ok, fail, store=self.req(NOW - FD.FD_WIN_S - 10))[0]
-        self.assertEqual((it["state"], it["af"]), ("unresolved", {"p": 1, "f": 1, "last": NOW - 200, "part": True}))
+        self.assertEqual((it["state"], it["af"]), ("unresolved", {"p": 1, "f": 1, "last": NOW - 200, "part": True, "ok": 0}))
 
     def test_r2_unknown_result_is_neither(self):
-        zero = {"p": 0, "f": 0, "last": 0, "part": False}
+        zero = {"p": 0, "f": 0, "last": 0, "part": False, "ok": 0}
         fail = self.r(NOW - 900, gc={"verify": 1}, ss={"verify": "back"})
         old = self.r(NOW - 300, ss={"verify": "done"})   # no `gc`
         self.assertEqual(self.gate(fail, old, store=self.req(NOW - 800))[0]["af"], zero)
@@ -176,11 +178,12 @@ class Store(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.proj = os.path.join(self.tmp, "proj")
         os.makedirs(self.proj)
-        saved = [(ST, "OC_EVAL_DIR"), (FD, "_now"), (PP, "allowed_projects")]
+        saved = [(ST, "OC_EVAL_DIR"), (FD, "_now"), (FD, "_commits"), (PP, "allowed_projects")]
         for m, k in saved:
             self.addCleanup(setattr, m, k, getattr(m, k))
         ST.OC_EVAL_DIR = os.path.join(self.tmp, "eval")
         FD._now = lambda: NOW
+        FD._commits = lambda proj, since: None
         PP.allowed_projects = lambda: [self.proj]
         p = OC._ledger_path(OC.repo_key(self.proj))
         os.makedirs(os.path.dirname(p))
@@ -196,9 +199,9 @@ class Store(unittest.TestCase):
         self.assertEqual((code, out["ok"], out["cut"], out["now"]), (200, True, False, NOW))
         self.assertEqual(states(out["items"]), {("gate", "verify", ""): "unresolved", ("judge", "review", "cites-lines"): "unresolved"})
         for it in out["items"]:
-            self.assertEqual(set(it), {"k", "kind", "pipe", "stage", "id", "state", "n", "first", "last", "run", "ig", "req", "af", "rep", "hq"})
+            self.assertEqual(set(it), {"k", "kind", "pipe", "stage", "id", "state", "n", "first", "last", "run", "ig", "req", "af", "hf", "rep", "hq", "ck", "tr"})
             self.assertEqual((it["rep"], it["hq"]), (False, None))
-            self.assertIsNone(it["af"])                              # no request, no counts
+            self.assertEqual((it["af"], it["hf"], it["ck"], it["tr"]), (None, None, None, {}))   # no request, no counts
 
     def test_rows_sorted_by_end_and_gr_whitelisted(self):
         """A replaced run is appended long after its end: file order must not make its old fail the newest event."""
@@ -217,9 +220,9 @@ class Store(unittest.TestCase):
         with open(OC._ledger_path(OC.repo_key(self.proj)), "a", encoding="utf-8") as f:
             f.write(json.dumps(row(NOW - 50, gc={}, gr={"verify": 0}, ss={"verify": "done"}, name="flow")) + "\n")
         FD._now = lambda: NOW
-        self.assertEqual(af(), {"p": 1, "f": 0, "last": NOW - 50, "part": False})
+        self.assertEqual(af(), {"p": 1, "f": 0, "last": NOW - 50, "part": False, "ok": NOW - 50})
         FD.set_item({"proj": self.proj, "k": self.gk, "act": "req", "to": "mbox-a"})
-        self.assertEqual(af(), {"p": 0, "f": 0, "last": 0, "part": False})
+        self.assertEqual(af(), {"p": 0, "f": 0, "last": 0, "part": False, "ok": 0})
 
     def test_r2_store_round_trip(self):
         self.assertEqual(FD.set_item({"proj": self.proj, "k": self.gk, "act": "ignore"})[0], 200)

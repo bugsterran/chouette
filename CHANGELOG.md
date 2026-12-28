@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Overview: with no live session, the page says what to do next.
 - Pipelines: the "Get started" steps are worded as things to do, such as "Connect Claude Code".
+- Findings: after "Request fix" or "Request stronger gate", the row shows how far the request got: delivered or not, commits since, and the result of later runs. An item that passes stays in Overview as "Resolved" for 24 hours. When there are commits but no run has checked the item again, the button becomes "Ask to re-check".
 - Settings: "Saver mode" is shown only when a saver hook is installed. The hook does not come with Chouette, so on other machines the setting had no effect.
 
 ### Fixed

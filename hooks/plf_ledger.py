@@ -294,11 +294,12 @@ def _stage_summary(r, name, now):
     return ss
 
 
-def _gate_results(r, name, proj, now, close=0):
+def _gate_results(r, name, proj, now, close=0, at=None):
     """Row `gr` = {gated stage title: rc of the newest evidence row of its gate's mode, from the stage's last pass start to
     `now`}. No row, an ungraded gate, a skipped stage or any error leaves the title out (unknown, never a pass).
     `close` > `now` = the run ended at `now` and was closed later: a stage with no row by then takes a later one that
     _gate_until ties to this run (main ran the gate after the agent), unless such rows disagree.
+    `at` = a dict that takes {stage title: time of that evidence row}.
     ⚠Stored at run end: evidence.jsonl keeps days, findings read 30. ⚠Its rows name the repo, not the session, so a
     parallel session's gate run in the same window counts here."""
     out, until = {}, None
@@ -311,13 +312,15 @@ def _gate_results(r, name, proj, now, close=0):
             if not mode or not isinstance(e, dict) or e.get("s") not in SS_STATES or e["s"] == "skip":
                 continue
             start = int(e.get("p0", e.get("t0")))   # evidence ts is whole seconds
-            rc = [x[2] for x in rows if x[1] == mode and start <= x[0] <= now][:1]
-            if not rc and close > now:
+            hit = [x for x in rows if x[1] == mode and start <= x[0] <= now][:1]
+            if not hit and close > now:
                 until = _gate_until(r, name, now, close, repos) if until is None else until
-                rc = [x[2] for x in rows if x[1] == mode and now < x[0] and x[0] + 1 <= until]   # whole seconds: the row may be up to 1 s later
-                rc = rc[:1] if len({c == 0 for c in rc}) == 1 else []
-            if rc and len(out) < plf_stage.SS_MAX:
-                out[s["title"]] = rc[0]
+                hit = [x for x in rows if x[1] == mode and now < x[0] and x[0] + 1 <= until]   # whole seconds: the row may be up to 1 s later
+                hit = hit[:1] if len({x[2] == 0 for x in hit}) == 1 else []
+            if hit and len(out) < plf_stage.SS_MAX:
+                out[s["title"]] = hit[0][2]
+                if at is not None:
+                    at[s["title"]] = hit[0][0]
     except Exception:
         pass
     return out
@@ -392,7 +395,10 @@ def _ledger_add(r, name, now):
         # ⚠Always written ({} = no gate failed): a row without gc is an older row, unknown — not «passed»
         row["gc"] = {t: int(n) for t, n in (r.get("gc") or {}).items()
                      if isinstance(t, str) and isinstance(n, int) and n > 0} if isinstance(r.get("gc"), dict) else {}
-        row["gr"] = _gate_results(r, name, proj, end, now)
+        gt = {}
+        row["gr"] = _gate_results(r, name, proj, end, now, gt)
+        if gt:
+            row["gt"] = gt   # when that gate ran: a run can stay open for hours around a fix request
         d = os.path.join(plf_base.DATA_DIR, "eval", _key(proj))
         os.makedirs(d, mode=0o700, exist_ok=True)
         p = os.path.join(d, "runs.jsonl")

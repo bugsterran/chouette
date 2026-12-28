@@ -239,9 +239,10 @@ class BusIncremental(unittest.TestCase):
         out = dict(shared)
         own = set()
         mailbox_core.ack_fold(out, [json.dumps({"id": "m1", "who": "amy", "kind": "hooked", "t": 9}),
+                                    json.dumps({"id": "m1", "who": "amy", "kind": "hooked", "t": 12}),
                                     json.dumps({"id": "m2", "who": "eve", "t": 3})], own)
         self.assertEqual(shared, {"m1": {"delivered": ["bob"], "ack": [], "t": 5}})   # cached map untouched
-        self.assertEqual(out, {"m1": {"delivered": ["bob", "amy"], "ack": [], "t": 9, "hooked": ["amy"]},
+        self.assertEqual(out, {"m1": {"delivered": ["bob", "amy"], "ack": [], "t": 12, "hooked": ["amy"], "ht": 9},
                                "m2": {"delivered": ["eve"], "ack": [], "t": 3}})
         self.assertEqual(own, {"m1", "m2"})
 

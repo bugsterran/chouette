@@ -152,21 +152,28 @@ def demo_feature_off(handler, path):
 
 
 def demo_findings(w, proj):
-    """Demo `GET /api/findings?proj=` (chouette/findings.py shape): a recurring test failure, a resolved gate and an open judge
-    item on the web project, one test failure on the billing project, none elsewhere."""
+    """Demo `GET /api/findings?proj=` (chouette/findings.py shape): a recurring test failure, an open judge item and a resolved
+    gate on the web project, one test failure on the billing project, none elsewhere. Their requests: gate request waiting ·
+    fix request with commits but no re-run · passed after the request · failed again after it."""
+    def sent(q, s, ago, cs, p=0, f=0, last=0):   # ago, last = hours before the anchor; a pass here is always the newest result
+        at, last = w.a - int(ago * 3600), w.a - int(last * 3600) if last else 0
+        return {q: {"at": at, "to": s["mbox"]}, "af" if q == "req" else "hf": {"p": p, "f": f, "last": last, "part": False, "ok": last if p else 0},
+                "tr": {q: {"got": at + 6, "cs": cs, "more": False}}}
+
     def item(k, kind, state, n, first, ago, **kw):   # first, ago = hours before the anchor
         last = w.a - int(ago * 3600)
         run = {"t0": last - 900, "end": last, "sid": "" if kind == "run" else w.by["web"]["sid"]}
         return dict({"k": "%016x" % k, "kind": kind, "pipe": "", "stage": "", "id": "", "state": state, "n": n,
-                     "first": w.a - int(first * 3600), "last": last, "run": run, "ig": 0, "req": None, "af": None,
-                     "rep": n >= 3, "hq": None}, **kw)
+                     "first": w.a - int(first * 3600), "last": last, "run": run, "ig": 0, "req": None, "af": None, "hf": None,
+                     "rep": n >= 3, "hq": None, "ck": None, "tr": {}}, **kw)
     items = []
-    if proj == w.by["web"]["cwd"]:
-        items = [item(1, "run", "recurred", 4, 410, 1.4, why="commit", nc=3, need=231, nf=2),
-                 item(2, "judge", "unresolved", 1, 5, 5, pipe="change-flow", stage="리뷰", id="cites-lines"),
-                 item(3, "gate", "resolved", 3, 300, 29, pipe="change-flow", stage="검증")]
-    elif proj == w.by["bill"]["cwd"]:
-        items = [item(4, "run", "unresolved", 1, 3, 2.6, why="quiet", nc=0, need=88, nf=1)]
+    web, bill = w.by["web"], w.by["bill"]
+    if proj == web["cwd"]:
+        items = [item(1, "run", "recurred", 4, 410, 1.4, why="commit", nc=3, need=231, nf=2, **sent("hq", web, 1.2, 2)),
+                 item(2, "judge", "unresolved", 1, 5, 5, pipe="change-flow", stage="리뷰", id="cites-lines", **sent("req", web, 4.5, 3)),
+                 item(3, "gate", "resolved", 3, 300, 29, pipe="change-flow", stage="검증", **sent("req", web, 28, 4, p=1, last=3))]
+    elif proj == bill["cwd"]:
+        items = [item(4, "run", "unresolved", 1, 3.6, 2.6, why="quiet", nc=0, need=88, nf=1, **sent("req", bill, 2.9, 1, f=1, last=2.6))]
     return {"ok": True, "now": w.a, "items": items, "cut": False}
 
 

@@ -345,6 +345,26 @@ def _ack_slim(cut):
     return out
 
 
+def relay_seen(mid, to):
+    """When message `mid` got to mailbox id `to`, in seconds: a hook handed it over, else `to` confirmed it.
+    0 = no receipt at all; None = unknown (only a watcher notice or a fetch, or the receipts cannot be read)."""
+    try:
+        if CODE_DIR not in sys.path:
+            sys.path.insert(0, CODE_DIR)
+        import mailbox_core
+        parsed, err = _cached(mailbox_core.ACKS, _ack_fold)
+        if err is not None:
+            raise err
+    except Exception as e:
+        _ack_warn(e)
+        return None
+    e = parsed.get(mid)
+    if e is None:
+        return 0
+    ns = e.get("ht") if to in e.get("hooked", ()) else next((a.get("at") for a in e["ack"] if a.get("who") == to), None)
+    return int(ns or 0) / 1e9 or None   # ⚠a receipt without a time is unknown, never «not delivered»
+
+
 def presence():
     """Id -> presence. mailbox_core is the source of truth (same rule as watcher and MCP)."""
     try:

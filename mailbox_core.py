@@ -266,8 +266,10 @@ def ack_fold(out, lines, own=None):
             if who not in e["delivered"]:
                 e["delivered"].append(who)
             # Stop-hook receipt kept apart too: «delivered» also covers a watcher that only notified
-            if kind == "hooked" and who not in e.setdefault("hooked", []):
-                e["hooked"].append(who)
+            if kind == "hooked":
+                e.setdefault("ht", t)   # time of the first hand-over (ns)
+                if who not in e.setdefault("hooked", []):
+                    e["hooked"].append(who)
     return out
 
 

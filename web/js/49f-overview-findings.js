@@ -1,13 +1,16 @@
 // «Findings»: gate catches, judge «n» items and failed test runs per repo from GET /api/findings?proj= (chouette/findings.py folds the ledger, findings_runs.py the test runs).
-// Overview (49b, under the runs of the Pipelines tab: above them five rows pushed every run out of the half-height panel) lists unresolved + recurred only; the Harness report (47s hnFdHtml) lists all four states.
+// Overview (49b, under the runs of the Pipelines tab: above them five rows pushed every run out of the half-height panel) lists unresolved + recurred, and for 24 h an item that passed after a request; the Harness report (47s hnFdHtml) lists all four states.
 // ⚠Metadata only: stage title, gate or rubric id, run time, mailbox id. Stage, id, pipeline and path are user data: esc() only, never T().
-// ⚠Rule 7: «Request fix» and «Request stronger gate» open a preview; only its «Confirm — send» reaches fdSend. «Ignore»/«Undo» write the store and send nothing.
+// ⚠Rule 7: «Request fix», «Ask to re-check» and «Request stronger gate» open a preview; only its «Confirm — send» reaches fdSend. «Ignore»/«Undo» write the store and send nothing.
 const FD_TTL = 30000, FD_OPEN = { unresolved: 1, recurred: 1 }, FD_KRE = /^[0-9a-f]{16}$/;
 const FD_ORDER = ['unresolved', 'recurred', 'resolved', 'ignored'];
 const FD_ST = { unresolved: 'fail', recurred: 'need', resolved: 'ok', ignored: 'idle' };   // 02-status is-X per state
 const FD_LBL = { unresolved: 'Unresolved', recurred: 'Recurred', resolved: 'Resolved', ignored: 'Ignored' };
 const FD_OFF = 'Open an AI session in this project and log in to the mailbox to request it';
-// cache[proj] = last good reply {items, cut}; no entry = unknown (nothing drawn, never zero). open = proj + '\n' + k of the one preview, mode = 'fix' | 'gate' (which request it is).
+const FD_FRESH = 86400;   // s: how long a passed request stays in Overview
+// Per request: act of /api/findings/set, mail thread (⚠equal to findings.py FD_THREADS: the server finds the message by it), title and status text.
+const FD_MODE = { fix: { act: 'req', thread: 'finding-fix', ttl: 'Request fix', done: 'Fix requested → {s} · {t}' }, gate: { act: 'hard', thread: 'finding-gate', ttl: 'Request stronger gate', done: 'Gate request sent → {s} · {t}' }, check: { act: 'check', thread: 'finding-check', ttl: 'Ask to re-check', done: 'Re-check asked → {s} · {t}' } };
+// cache[proj] = last good reply {items, cut}; no entry = unknown (nothing drawn, never zero). open = proj + '\n' + k of the one preview, mode = its FD_MODE key.
 // ⚠body = the DM text frozen when the preview opened: preview and send both use it, so a poll in between cannot change what is sent.
 let FD = { cache: {}, open: '', mode: 'fix', body: '', sid: '', pick: false, busy: false, msg: '', at: {}, seq: {}, inf: {}, want: {}, hproj: '', note: null };
 function fdHas(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
@@ -96,28 +99,63 @@ function fdHardBody(it, proj){
     + '\nPropose one stronger check that would have stopped this earlier: a gate on a pipeline stage, a new pipeline stage, or a check that runs before a commit.'
     + '\nShow the exact change (file and diff) and wait for approval before you save anything. Do not weaken or skip an existing check.';
 }
+// Pure: DM body of «Ask to re-check» (wire text, English): fields of the item + repo path only.
+function fdCheckBody(it, proj){
+  const at = fdWhen(it.req && it.req.at), need = fdNum(it.need), isRun = it.kind === 'run', stage = String(it.stage || '');
+  // ⚠Say only what holds for every open item: a smaller or uncounted test pass, or a run already open at the request, may have ended since.
+  const what = isRun ? 'no full test run has passed since'
+    : (it.kind === 'judge' ? 'rubric item ' + String(it.id || '') + ' at stage ' + stage : 'the gate of stage ' + stage) + ' (pipeline ' + String(it.pipe || '') + ') has not been scored by a run started after it';
+  return 'Chouette finding: there are commits in this repository since the fix request' + (at ? ' of ' + at : '') + ', but ' + what + '.'
+    + '\nTarget repository: ' + String(proj || '') + ' — work there (cd), not in your own cwd.'
+    + (isRun ? '\nRun the whole test suite once. Change no code. The finding closes when ' + (need ? 'a run ends with ' + need + ' or more passing tests' : 'a run passes') + '. Reply with the result.'
+      : '\nRe-run only that stage, in a new run of that pipeline. Change no code. The finding closes when that run passes. Reply with the result.');
+}
+// Open item, counts since the request known, and no run scored it yet. ⚠`part` (request older than the 30-day read) = unknown, not «none».
+function fdWaits(it, a){ return !!FD_OPEN[it.state] && !!a && typeof a === 'object' && !(+a.p || 0) && !(+a.f || 0) && !a.part; }
+function fdCs(it){ const r = it.tr && it.tr.req; return r && typeof r.cs === 'number' ? r.cs : null; }   // commits since the fix request, null = unknown
 // Whether the item takes a request of `mode`; ⚠`rep` absent (older server) = no gate request.
-function fdCan(it, mode){ return mode === 'gate' ? it.rep === true : !!FD_OPEN[it.state]; }
+// ⚠An unknown commit count keeps `check` allowed: one slow git call must not close an open draft (fdMode still needs a known count to offer it).
+function fdCan(it, mode){ return mode === 'gate' ? it.rep === true : mode === 'check' ? !!(it.req && it.req.at) && fdWaits(it, it.af) && fdCs(it) !== 0 : !!FD_OPEN[it.state]; }
+// Which request the first button opens: commits since the fix request but no scoring run = ask for the re-run only.
+function fdMode(it){ return fdCs(it) > 0 && fdCan(it, 'check') ? 'check' : 'fix'; }
+// Resolved by a pass after a request, under a day ago: stays in Overview so the result is seen.
+function fdFresh(it, now){ return it.state === 'resolved' && [it.af, it.hf].some(a => a && a.ok > 0 && now - a.ok < FD_FRESH); }
 // Preview block (recipient + frozen body + confirm), as 48m plRedReqHtml.
 function fdPrevHtml(cands){
   const S = FD, cur = cands.find(x => x.sid === S.sid) || null, off = !cur ? T(FD_OFF) : !cur.login ? T('That session is not logged in to the mailbox') : '';
   const lab = x => archChkCandLabel(x) + (x.ran ? ' · ' + T('ran this pipeline') : '');   // metadata only (dir · sid · model · mailbox id)
   const to = cur && !S.pick ? '<span class=plsto>' + esc(lab(cur)) + '</span>' + (cands.length > 1 ? ' <button type=button class=wkrgb data-fdch>' + esc(T('Change')) + '</button>' : '')
     : '<select data-fds>' + (cands.length ? cands.map(x => '<option value="' + esc(x.sid) + '"' + (x.sid === S.sid ? ' selected' : '') + '>' + esc(lab(x)) + '</option>').join('') : '<option value="">' + esc(T('None')) + '</option>') + '</select>';
-  const gate = S.mode === 'gate', ttl = T(gate ? 'Request stronger gate' : 'Request fix');
+  const ttl = T(FD_MODE[S.mode].ttl);
   return '<div class="archreq fdpv" role=group aria-label="' + esc(ttl) + '"><div class=archrqh><b>' + esc(ttl) + '</b><label>' + esc(T('To session')) + ' ' + to + '</label></div>'
     + '<pre class=archdm>' + esc(S.body) + '</pre><div class=archrqb><button type=button class="wkrgb archok" data-fdgo' + (off || S.busy ? ' disabled' : '') + (off ? ' title="' + esc(off) + '"' : '') + '>'
     + esc(T(S.busy ? 'Sending…' : 'Confirm — send')) + '</button><button type=button class=wkrgb data-fdx>' + esc(T('Cancel')) + '</button>' + (off ? '<span class=archwhy>' + esc(off) + '</span>' : '') + '</div></div>';
 }
-// Pure: results of the runs started after the fix request (`af`). ⚠Unknown (no `af`, or none scored in a cut window) draws nothing, never «0».
-function fdSince(it){
-  const af = it && it.af;
-  if(!af || typeof af !== 'object') return '';
-  const p = +af.p || 0, f = +af.f || 0, vars = {p, f, t: fdWhen(+af.last || 0)};
-  if(!(p + f) && af.part) return '';
-  const s = !(p + f) ? T(it.kind === 'run' ? 'no test run left failing or resolved since' : 'no scored run since')
-    : af.part ? TV({msg: 'last 30 days: {p} passed, {f} failed · last run {t}', vars}) : TV({msg: 'since then: {p} passed, {f} failed · last run {t}', vars});
-  return '<span class=fdaf>' + esc(s) + '</span>';
+// Delivery of the request sent at `at`: got = seconds, 0 = not handed over yet, anything else = unknown ('').
+function fdGot(got, at){
+  if(typeof got !== 'number') return '';
+  if(!(got > 0)) return T('not delivered yet');
+  const s = fdWhen(got), i = s.indexOf(' ') + 1;
+  return TV({msg: 'delivered {t}', vars: {t: i && s.slice(0, i) === fdWhen(at).slice(0, i) ? s.slice(i) : s}});   // same day: time only
+}
+function fdFails(it, a){ return !!FD_OPEN[it.state] && !!a && +a.f > 0 && a.ok === 0; }   // the newest run counted since the request failed
+// Pure: the step line of one request (q = 'req' fix | 'hq' gate): request · delivery · commits since · result. A re-check asked since then takes the delivery's place.
+// ⚠An unknown step (null, or an older server without `tr`) draws nothing, never «0» or «not delivered yet». Commits are «since», never «by this request».
+function fdSteps(it, q){
+  const r = it[q], tr = it.tr || {}, x = tr[q] || {}, a = q === 'req' ? it.af : it.hf, ck = q === 'req' && it.ck && it.ck.at ? it.ck : null, out = [], add = s => { if(s) out.push(esc(s)); };
+  if(!r || !r.at) return '';
+  add(TV({msg: q === 'req' ? 'Fix requested {t}' : 'Gate request sent {t}', vars: {t: fdWhen(r.at)}}));
+  if(!ck) add(fdGot(x.got, r.at));
+  if(typeof x.cs === 'number') add(!x.cs ? T('no commits since') : TV({msg: x.more ? '{n}+ commits since' : x.cs === 1 ? '{n} commit since' : '{n} commits since', vars: {n: x.cs}}));
+  if(ck){ add(TV({msg: 'Re-check asked {t}', vars: {t: fdWhen(ck.at)}})); add(fdGot((tr.ck || {}).got, ck.at)); }
+  // ⚠Tests may have run since, too few to settle it. A run that was open at the request and ended failed after it: whether its check ran again is not known, so no result is claimed.
+  if(fdWaits(it, a)) add(it.kind === 'run' ? T('no full pass yet') : +it.last > r.at ? '' : T('waiting for a re-run'));
+  else if(a && typeof a === 'object' && ((+a.p || 0) + (+a.f || 0))){
+    if(fdFails(it, a) && !(q === 'hq' && it.req && it.req.at && fdFails(it, it.af))) out.push('<span class="stat-w is-fail">' + esc(T('still failing after the request')) + '</span>');   // once per row
+    const vars = {p: +a.p || 0, f: +a.f || 0, t: fdWhen(+a.last || 0)};
+    add(a.part ? TV({msg: 'last 30 days: {p} passed, {f} failed · last run {t}', vars}) : TV({msg: 'since then: {p} passed, {f} failed · last run {t}', vars}));
+  }
+  return '<div class=fdst>' + out.join(' · ') + '</div>';
 }
 // Pure: why a test-run item is listed, its failed count and what resolves it; an unknown number draws nothing.
 function fdRunBits(it){
@@ -125,25 +163,23 @@ function fdRunBits(it){
   return (why ? '<span class=fdwy>' + esc(why) + '</span>' : '') + (nf ? '<span class=fdnf>' + esc(TV({msg: '{n} failed', vars: {n: nf}})) + '</span>' : '')
     + (need ? '<span class=fdnd>' + esc(TV({msg: 'resolves at {n}+ passing', vars: {n: need}})) + '</span>' : '');
 }
-// One row: state · stage · «Gate» or rubric id (test run: «Test run» · why · counts) · run time · age · requests + results since · actions. all = Harness (ignored rows get «Undo», resolved ones keep «Request stronger gate»).
+// One row: state · stage · «Gate» or rubric id (test run: «Test run» · why · counts) · run time · age · actions · one step line per request. all = Harness (ignored rows get «Undo», resolved ones keep «Request stronger gate»).
 function fdRow(proj, it, all, now){
   const key = proj + '\n' + it.k, st = it.state, run = it.run || {}, rt = fdWhen(run.end || run.t0);
   const t = typeof now === 'number' ? now : Date.now() / 1000, last = +it.last || 0, n = +it.n || 0, isRun = it.kind === 'run';
   const what = isRun ? fdRunBits(it) : it.kind === 'judge' ? '<span class=fdid title="' + esc(T('Judge rubric item')) + '">' + esc(String(it.id || '')) + '</span>' : '<span class=fdid>' + esc(T('Gate')) + '</span>';
-  const rq = it.req && it.req.at ? '<span class=fdrq>' + esc(TV({msg: 'Fix requested {t}', vars: {t: fdWhen(it.req.at)}})) + '</span>' + fdSince(it) : '';
-  const hq = it.hq && it.hq.at ? '<span class=fdrq>' + esc(TV({msg: 'Gate request sent {t}', vars: {t: fdWhen(it.hq.at)}})) + '</span>' : '';
-  const on = m => FD.open === key && FD.mode === m ? 'true' : 'false';
-  const hard = fdCan(it, 'gate') && (all || FD_OPEN[st]) ? '<button type=button class=wkrgb data-fdhard aria-expanded=' + on('gate') + '>' + esc(T('Request stronger gate')) + '</button>' : '';
-  const act = FD_OPEN[st] ? '<button type=button class=wkrgb data-fdreq aria-expanded=' + on('fix') + '>' + esc(T('Request fix')) + '</button>' + hard
+  const on = m => FD.open === key && FD.mode === m ? 'true' : 'false', m1 = fdMode(it), live = all || !!FD_OPEN[st];   // a resolved Overview row only reports: no buttons, no preview
+  const hard = fdCan(it, 'gate') && live ? '<button type=button class=wkrgb data-fdhard aria-expanded=' + on('gate') + '>' + esc(T('Request stronger gate')) + '</button>' : '';
+  const act = FD_OPEN[st] ? '<button type=button class=wkrgb data-fdreq aria-expanded=' + on(m1) + '>' + esc(T(FD_MODE[m1].ttl)) + '</button>' + hard
       + '<button type=button class=wkrgb data-fdig>' + esc(T('Ignore')) + '</button>'
     : all && st === 'ignored' ? '<button type=button class=wkrgb data-fdun>' + esc(T('Undo')) + '</button>' : hard;
-  const pv = FD.open === key && fdCan(it, FD.mode) ? fdPrevHtml(fdCands(proj, it)) : '';
+  const pv = live && FD.open === key && fdCan(it, FD.mode) ? fdPrevHtml(fdCands(proj, it)) : '';
   const er = FD.msg && FD.note && FD.note.key === key && FD.note.err ? '<div class="archmsg archerr fdpv" role=alert>' + esc(FD.msg) + '</div>' : '';
   return '<li class=fdr data-fdp="' + esc(proj) + '" data-fdk="' + esc(it.k) + '">' + fdStat(st)
     + (isRun ? '<b class=fdsg>' + esc(T('Test run')) + '</b>'
       : '<b class=fdsg title="' + esc(String(it.pipe || '')) + '">' + esc(typeof plgShow === 'function' ? plgShow(String(it.stage || '')) : String(it.stage || '')) + '</b>') + what
-    + (rt ? '<span class=fdt>' + esc(rt) + '</span>' : '') + (last ? '<span class=fdage>' + esc(fdAge(t - last)) + '</span>' : '') + (n > 1 ? '<span class=fdn>×' + n + '</span>' : '') + rq + hq
-    + (act ? '<span class=fdact>' + act + '</span>' : '') + pv + er + '</li>';
+    + (rt ? '<span class=fdt>' + esc(rt) + '</span>' : '') + (last ? '<span class=fdage>' + esc(fdAge(t - last)) + '</span>' : '') + (n > 1 ? '<span class=fdn>×' + n + '</span>' : '')
+    + (act ? '<span class=fdact>' + act + '</span>' : '') + fdSteps(it, 'req') + fdSteps(it, 'hq') + pv + er + '</li>';
 }
 // Status line after a send or an ignore (an ignored row leaves the Overview list, so «Undo» lives here).
 function fdNoteHtml(proj){
@@ -153,11 +189,11 @@ function fdNoteHtml(proj){
     + (N.undo ? ' <button type=button class=wkrgb data-fdun>' + esc(T('Undo')) + '</button>' : '') + '</div>';
 }
 function fdCutHtml(c){ return c && c.cut ? '<div class=hidnote>' + esc(TV({msg: 'Showing the newest {n} findings', vars: {n: c.items.length}})) + '</div>' : ''; }
-// Overview: open items (unresolved + recurred) grouped per live repo; '' when none (also when every repo is still unknown).
+// Overview: open items (unresolved + recurred) and fresh results (fdFresh) grouped per live repo; '' when none (also when every repo is still unknown).
 function ovFdSection(ps){
   const now = Date.now() / 1000;
   const g = fdTrack(ps).map(p => {
-    const c = FD.cache[p], its = c ? c.items.filter(x => FD_OPEN[x.state]) : [], nt = fdNoteHtml(p);
+    const c = FD.cache[p], its = c ? c.items.filter(x => FD_OPEN[x.state] || fdFresh(x, now)) : [], nt = fdNoteHtml(p);
     if(!its.length && !nt) return '';
     return '<div class=fdgrp><div class=fdrepo title="' + esc(p) + '">' + esc(typeof ovProjName === 'function' ? ovProjName(p) : p) + '</div>'
       + (its.length ? '<ul class="stat-rows fdl">' + its.map(it => fdRow(p, it, false, now)).join('') + '</ul>' + fdCutHtml(c) : '') + nt + '</div>';
@@ -173,20 +209,20 @@ function ovFdSay(ps){
 }
 // The only sender: reached from the preview's «Confirm — send» alone. DM first, then the request is recorded on the item.
 async function fdSend(){
-  const S = FD, gate = S.mode === 'gate', body = S.body, key = S.open, i = key.indexOf('\n'), proj = key.slice(0, i), k = key.slice(i + 1), it = i > 0 ? fdFind(proj, k) : null;
+  const S = FD, M = FD_MODE[S.mode], body = S.body, key = S.open, i = key.indexOf('\n'), proj = key.slice(0, i), k = key.slice(i + 1), it = i > 0 ? fdFind(proj, k) : null;
   if(!it || !body || S.busy || !fdCan(it, S.mode)) return false;
   const cur = fdCands(proj, it).find(c => c.sid === S.sid);
   if(!cur || !cur.login || !cur.id) return false;
   S.busy = true; S.msg = ''; S.note = null; fdRepaint();
   let sent = false;
   try{
-    const j = await postJSON('/api/dm', { to: cur.id, body, relay: true, sid: cur.sid, thread: gate ? 'finding-gate' : 'finding-fix' });
+    const j = await postJSON('/api/dm', { to: cur.id, body, relay: true, sid: cur.sid, thread: M.thread });
     if(!j || !j.ok) throw new Error((j && (j.error || j.err)) || '?');
     sent = true;
-    const r = await postJSON('/api/findings/set', { proj, k, act: gate ? 'hard' : 'req', to: cur.id });
+    const r = await postJSON('/api/findings/set', { proj, k, act: M.act, to: cur.id, mid: j.id });   // mid = the mail id: the server looks up its delivery
     if(!r || !r.ok) throw new Error((r && (r.error || r.err)) || '?');
     const lab = typeof archChkCandLabel === 'function' ? archChkCandLabel(cur) : cur.id, at = typeof hhmm === 'function' ? hhmm(new Date()) : '';
-    S.note = { key, txt: T(gate ? 'Gate request sent → {s} · {t}' : 'Fix requested → {s} · {t}').replace('{s}', () => lab).replace('{t}', () => at) };
+    S.note = { key, txt: T(M.done).replace('{s}', () => lab).replace('{t}', () => at) };
     if(typeof note === 'function') note(S.note.txt);
   }catch(e){
     if(sent) S.note = { key, txt: T('Sent, not recorded') };   // ⚠the DM went out: never offer a second send for the same press
@@ -222,9 +258,9 @@ function fdClick(e){
   if(!proj || !FD_KRE.test(k)) return;
   if(t.hasAttribute('data-fdreq') || t.hasAttribute('data-fdhard')){
     if(FD.busy) return;
-    const mode = t.hasAttribute('data-fdhard') ? 'gate' : 'fix';
+    const it = fdFind(proj, k), mode = t.hasAttribute('data-fdhard') ? 'gate' : it ? fdMode(it) : 'fix';
     if(FD.open === key && FD.mode === mode) fdClose();   // second press closes the preview
-    else { const it = fdFind(proj, k); if(!it || !fdCan(it, mode)) return; FD.open = key; FD.mode = mode; FD.body = (mode === 'gate' ? fdHardBody : fdBody)(it, proj); FD.pick = false; FD.msg = ''; FD.note = null; FD.sid = (typeof plEvalPick === 'function' ? plEvalPick(fdCands(proj, it)) || {} : {}).sid || ''; }
+    else { if(!it || !fdCan(it, mode)) return; FD.open = key; FD.mode = mode; FD.body = (mode === 'gate' ? fdHardBody : mode === 'check' ? fdCheckBody : fdBody)(it, proj); FD.pick = false; FD.msg = ''; FD.note = null; FD.sid = (typeof plEvalPick === 'function' ? plEvalPick(fdCands(proj, it)) || {} : {}).sid || ''; }
     fdRepaint(); return;
   }
   if(t.hasAttribute('data-fdch')){ if(!FD.busy){ FD.pick = true; fdRepaint(); } return; }

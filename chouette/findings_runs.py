@@ -314,7 +314,7 @@ def episodes(proj, now):
 
 
 def item(proj, now, ig):
-    """The `run` item of `proj` without k/ig/req/hq/af/rep, or None when no episode is listed. `ig` = time of «Ignore» or 0."""
+    """The `run` item of `proj` without k/ig/rep and the request fields, or None when no episode is listed. `ig` = time of «Ignore» or 0."""
     eps = episodes(proj, now)
     if not eps:
         return None
@@ -326,8 +326,11 @@ def item(proj, now, ig):
 
 
 def after(proj, now, at):
-    """{p, f, last, part} since a request at `at`: p = listed episodes closed after it, f = red runs after it in listed
-    episodes. ⚠Runs, not episodes: a red re-run in the episode still open must not read as «no run since»."""
+    """{p, f, last, part, ok} since a request at `at`: p = listed episodes closed after it, f = red runs after it in listed
+    episodes, ok = the close after it that no later red run undid (0 = none).
+    ⚠Runs, not episodes: a red re-run in the episode still open must not read as «no run since»."""
     eps = episodes(proj, now)
+    end = eps[-1]["end"] if eps else None   # every listed episode has a red run, so only the last close can stand
     p, f = [e["end"] for e in eps if e["end"] and e["end"] > at], [t for e in eps for t in e["reds"] if t > at]
-    return {"p": len(p), "f": len(f), "last": max(p + f, default=0), "part": at < now - FR_WIN_S}
+    return {"p": len(p), "f": len(f), "last": max(p + f, default=0), "part": at < now - FR_WIN_S,
+            "ok": end if end and end > at else 0}

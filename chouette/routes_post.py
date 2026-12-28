@@ -330,7 +330,7 @@ class _PostRoutes:
         return self._send(code, json.dumps(out, ensure_ascii=False), "application/json; charset=utf-8")
 
     def _p_findings_set(self, u):
-        # Finding mark {proj, k, act: ignore|unignore|req, to}: writes DATA_DIR only and sends nothing (the DM is /api/dm)
+        # Finding mark {proj, k, act: ignore|unignore|req|hard|check, to, mid}: writes DATA_DIR only and sends nothing (the DM is /api/dm)
         req = self._body_json(1024, None)
         try:
             code, out = findings_set(req)
