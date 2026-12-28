@@ -15,6 +15,7 @@ from tests._fs import assert_mode
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+T0 = 1_700_000_000     # start time of a recorded viewer; ⚠never near 1970: Windows localtime() refuses a negative time
 
 
 def _load_cli():
@@ -64,7 +65,7 @@ class CliBase(unittest.TestCase):
         c._sleep = lambda s: None
         c._home = lambda p: os.path.join(self.tmp, "home")
         c.pid_alive = lambda pid: True
-        self.pid_info = (1, "python3 /x/chat_server.py --no-open")    # matches a record with started=1
+        self.pid_info = (T0, "python3 /x/chat_server.py --no-open")    # matches a record with started=T0
         c._pid_info = lambda pid: self.pid_info
         c.default_id = lambda: "tester-chouette"
         self._kill = mock.patch.object(c.os, "kill", lambda pid, sig: self.killed.append(pid))
@@ -270,7 +271,7 @@ class SpawnGuard(CliBase):
         self.ident = ""                      # an older viewer without the header
         self.assertEqual(self.cli.main(["start", "--port", "8811"]), 1)
         with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
-            json.dump({"pid": 999, "port": 8811, "started": 1}, f)
+            json.dump({"pid": 999, "port": 8811, "started": T0}, f)
         self.assertEqual(self.cli.main(["start", "--port", "8811"]), 0)
         self.assertEqual(self.spawned, [])
 
@@ -278,7 +279,7 @@ class SpawnGuard(CliBase):
         with open(self.cfg, "w", encoding="utf-8") as f:
             f.write("{}\n")
         with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
-            json.dump({"pid": 999, "port": 8799, "started": 1}, f)
+            json.dump({"pid": 999, "port": 8799, "started": T0}, f)
         calls = []
 
         def slow(url, timeout=None):
@@ -293,7 +294,7 @@ class SpawnGuard(CliBase):
     def _start_with_record(self, info):
         """`start` with a live recorded pid while nothing answers yet; the third probe is answered."""
         with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
-            json.dump({"pid": 999, "port": 8799, "started": 1}, f)
+            json.dump({"pid": 999, "port": 8799, "started": T0}, f)
         self.pid_info = info
         calls, real = [], self._fake_urlopen
 
@@ -308,14 +309,14 @@ class SpawnGuard(CliBase):
         return buf.getvalue()
 
     def test_reused_pid_in_a_stale_record_starts_at_once(self):
-        out = self._start_with_record((5000, "/usr/sbin/cupsd"))
+        out = self._start_with_record((T0 + 5000, "/usr/sbin/cupsd"))
         self.assertEqual(len(self.spawned), 1)
         self.assertNotIn("Waiting", out)
         with open(os.path.join(self.tmp, "chouette.pid"), encoding="utf-8") as f:
             self.assertEqual(json.load(f)["pid"], _Proc.pid)      # the stale record is replaced
 
     def test_process_still_starting_is_waited_for(self):
-        self.assertIn("Waiting", self._start_with_record((1, "python3 /x/chat_server.py --no-open")))
+        self.assertIn("Waiting", self._start_with_record((T0, "python3 /x/chat_server.py --no-open")))
         self.assertEqual(self.spawned, [])
 
     def test_unreadable_pid_is_waited_for(self):
@@ -344,7 +345,7 @@ class MovePort(CliBase):
         super().setUp()
         self.pid = os.path.join(self.tmp, "chouette.pid")
         with open(self.pid, "w", encoding="utf-8") as f:
-            json.dump({"pid": 555, "port": 9100, "started": 1}, f)
+            json.dump({"pid": 555, "port": 9100, "started": T0}, f)
         self.live, self.bound = {9100}, set()
         self.cli._urlopen = self._by_port
         self.cli.port_bound = lambda port: port in self.bound
@@ -391,7 +392,7 @@ class MovePort(CliBase):
     def test_unconfirmed_or_silent_pid_starts_nothing(self):
         self.pid_info = None
         self._refused("Nothing started")
-        self.pid_info = (1, "python3 /x/chat_server.py --no-open")
+        self.pid_info = (T0, "python3 /x/chat_server.py --no-open")
         self.live = set()      # ours, still booting: no answer yet
         self._refused("Nothing started")
 
@@ -404,7 +405,7 @@ class MovePort(CliBase):
         self._refused("has not stopped yet")
 
     def test_stale_record_starts_at_once(self):
-        self.pid_info = (1, "/usr/bin/other")      # the pid was reused
+        self.pid_info = (T0, "/usr/bin/other")      # the pid was reused
         rc, out, rec = self._start()
         self.assertEqual((rc, self.killed, rec["port"]), (0, [], 9200), out)
 
@@ -509,7 +510,7 @@ class PortConfig(CliBase):
 class Stop(CliBase):
     def _pidfile(self, pid=555, port=8799):
         with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
-            json.dump({"pid": pid, "port": port, "started": 1}, f)
+            json.dump({"pid": pid, "port": port, "started": T0}, f)
 
     def test_no_pid_file_is_noop(self):
         self.up = True
@@ -526,7 +527,7 @@ class Stop(CliBase):
 
     def test_viewer_still_booting_is_stopped(self):
         self._pidfile()      # pid_alive stays True: a killed child of a waiting `start` is a zombie
-        self.cli._sleep = lambda s: setattr(self, "pid_info", (1, "<defunct>"))
+        self.cli._sleep = lambda s: setattr(self, "pid_info", (T0, "<defunct>"))
         buf = io.StringIO()
         with mock.patch("sys.stdout", new=buf):
             self.assertEqual(self.cli.main(["stop"]), 0)
@@ -563,7 +564,7 @@ class Stop(CliBase):
         self.assertEqual(self.killed, [])
 
     def test_reused_pid_is_never_killed(self):
-        for info in ((1, "/usr/bin/vim notes"), (5000, "python3 /x/chat_server.py --no-open")):   # other program · later start
+        for info in ((T0, "/usr/bin/vim notes"), (T0 + 5000, "python3 /x/chat_server.py --no-open")):   # other program · later start
             self._pidfile()
             self.up, self.pid_info = True, info
             self.assertEqual(self.cli.main(["stop"]), 0)
@@ -606,7 +607,7 @@ class Stop(CliBase):
 
     def test_service_owned_left_alone(self):
         self._pidfile()
-        self.pid_info = (5000, "python3 /x/chat_server.py --no-open")    # the service took a stale record's pid
+        self.pid_info = (T0 + 5000, "python3 /x/chat_server.py --no-open")    # the service took a stale record's pid
         self.up = True
         self.cli.service_installed = lambda: True
         self.cli.main(["stop"])
@@ -858,7 +859,7 @@ class InstallWhileRunning(CliBase):
         self.up, self.ident = True, ident
         if rec:
             with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
-                json.dump({"pid": 777, "port": 8799, "started": 1}, f)
+                json.dump({"pid": 777, "port": 8799, "started": T0}, f)
         if mac and installed:
             path = c.mac_plist_path(c.mac_label())
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -895,7 +896,7 @@ class InstallWhileRunning(CliBase):
             rc, out = self._install(mac=mac, installed=True, rec=True)
             self.assertEqual(rc, 1)
             self.assertIn(" stop` first", out)
-        self.pid_info = (5000, "python3 /x/chat_server.py --no-open")     # stale record: the service answers
+        self.pid_info = (T0 + 5000, "python3 /x/chat_server.py --no-open")     # stale record: the service answers
         self.assertEqual(self._install(mac=True, installed=True, rec=True)[0], 0)
 
     def test_other_data_dir_viewer_is_still_refused(self):
@@ -949,7 +950,7 @@ class ServicePort(CliBase):
 
     def _pidfile(self, pid, port):
         with open(os.path.join(self.tmp, "chouette.pid"), "w", encoding="utf-8") as f:
-            json.dump({"pid": pid, "port": port, "started": 1}, f)
+            json.dump({"pid": pid, "port": port, "started": T0}, f)
 
     def _main(self, argv):
         buf = io.StringIO()
@@ -993,7 +994,7 @@ class ServicePort(CliBase):
 
     def test_stop_service_port_still_refused(self):
         self._pidfile(777, 8799)
-        self.pid_info = (5000, "python3 /x/chat_server.py --no-open")    # stale record, pid reused
+        self.pid_info = (T0 + 5000, "python3 /x/chat_server.py --no-open")    # stale record, pid reused
         rc, out = self._main(["stop"])
         self.assertEqual(rc, 0)
         self.assertEqual(self.killed, [])

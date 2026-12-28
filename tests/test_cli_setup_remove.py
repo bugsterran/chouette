@@ -512,11 +512,12 @@ class Mcp(Base):
                 _w(p, {"mcpServers": {"sidereus": {"command": PY, "args": args, "env": {"K": "SECRET-o"}}}})
             with mock.patch.object(cli, "IS_WIN", False):
                 rc, out = self.go()
+                acct = cli._shq(os.path.dirname(work))     # ⚠quoted under the same IS_WIN as the output
             self.assertEqual((rc, self.calls, "Nothing to remove: " in out), (rc_want, [], not rc_want), out)
             self.assertNotIn("SECRET", out)
             left = out.partition("Not removed automatically")[2]
             for s in (work, "    claude mcp remove sidereus -s user\n",
-                      "    CLAUDE_CONFIG_DIR=%s claude mcp remove sidereus -s user\n" % cli._shq(os.path.dirname(work))):
+                      "    CLAUDE_CONFIG_DIR=%s claude mcp remove sidereus -s user\n" % acct):
                 self.assertEqual(s in left, bool(rc_want), out)
 
     def test_no_claude_on_path(self):
