@@ -29,6 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `chouette doctor` reports a viewer that belongs to another data folder instead of "OK".
 - `chouette start` recognises a viewer that runs as a login service as its own. It used to say the port was taken by another Chouette.
 - `start --install-service` starts an installed but stopped macOS service again, and says so when the service is already running.
+- `chouette status`, `stop` and `start --install-service` no longer take a viewer you started by hand for the macOS login service when that service is stopped. `status` shows such a service as "not loaded".
+- The output of `chouette setup-claude` has no lines starting with `#` any more. Pasted into a macOS terminal, they ran as commands.
 - Harness: a pipx or uv install no longer shows a self-check command that needs a clone.
 - Settings › Features no longer lists needed items that are not in the list.
 

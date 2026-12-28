@@ -40,6 +40,7 @@ class SetupClaude(unittest.TestCase):
         self.assertIn("claude mcp add --scope user chouette -- ", out)
         self.assertIn(os.path.join(cli.CODE_DIR, "mcp", "chouette_mcp.py"), out)
         self.assertIn("claude mcp add --scope user mailbox", out)
+        self.assertEqual([ln for ln in out.splitlines() if ln.lstrip().startswith("#")], [])   # a pasted `#` runs in an interactive zsh
         block = json.loads(out[out.index("{"):])
         hooks = block["hooks"]
         with open(os.path.join(ROOT, "plugin", "hooks", "hooks.json"), encoding="utf-8") as f:

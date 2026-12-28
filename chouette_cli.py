@@ -131,8 +131,8 @@ MSG = {
     "st_busy": ("응답 지연(바쁨)", "slow answer (busy)"),
     "svc_owned": ("서비스(%s)가 관리 중이라 멈추지 않습니다 — 서비스 도구로 멈추세요.",
                   "Managed by a service (%s), not stopping it — stop it with the service tool."),
-    "stop_other": ("%d 포트의 Chouette 는 이 데이터 폴더에서 띄운 것이 아니거나 `--demo` 입니다 — 띄운 터미널에서 Ctrl+C 로, 또는 그 데이터 폴더에서 멈추세요.",
-                   "The Chouette on port %d was not started from this data dir, or is a `--demo` — stop it with Ctrl+C in its own terminal, or from that data dir."),
+    "stop_other": ("%d 포트의 Chouette 는 이 데이터 폴더에서 `{cmd} start` 로 띄운 것이 아니거나 `--demo` 입니다 — 띄운 터미널에서 Ctrl+C 로, 또는 그 데이터 폴더에서 멈추세요.",
+                   "The Chouette on port %d was not started with `{cmd} start` from this data dir, or is a `--demo` — stop it with Ctrl+C in its own terminal, or from that data dir."),
     "no_pid": ("실행 기록(chouette.pid)이 없습니다 — 할 일이 없습니다.", "No run record (chouette.pid) — nothing to do."),
     "gone": ("기록된 프로세스(pid %d)는 이미 멈췄습니다 — 기록을 지웠습니다.",
              "The recorded process (pid %d) already stopped — record removed."),
@@ -150,6 +150,7 @@ MSG = {
     "st_svc": ("서비스: %s", "service: %s"),
     "st_inst": ("설치됨", "installed"),
     "st_inst_port": ("설치됨 (포트 %d)", "installed (port %d)"),
+    "st_unloaded": (", 내려가 있음", ", not loaded"),
     "st_noinst": ("없음", "none"),
     "foreign": ("%d 포트를 Chouette 가 아닌 다른 프로그램이 쓰고 있습니다 (응답 %d) — 다른 포트를 쓰세요: --port N",
                 "Port %d is in use by something that isn't Chouette (answered %d) — pick another: --port N"),
@@ -200,11 +201,11 @@ MSG = {
                      "set it to the full python.exe path: setx CHOUETTE_PYTHON C:\\...\\python.exe"),
     "dr_alias": ("python3 가 스토어 별칭이 아님", "python3 is not the Store alias"),
     "dr_alias_fix": ("설정 › 앱 실행 별칭에서 python3 를 끄세요", "turn off python3 in Settings > App execution aliases"),
-    "setup_mcp": ("# 1) MCP 등록 — 터미널에서 실행하세요", "# 1) Register the MCP servers — run these in a terminal"),
-    "setup_nombx": ("# mailbox-mcp 는 별도 패키지입니다 — 경로를 --mailbox-mcp DIR 로 주면 아래 줄이 채워집니다",
-                    "# mailbox-mcp is a separate package — pass --mailbox-mcp DIR to fill in the line below"),
-    "setup_hooks": ("# 2) ~/.claude/settings.json 의 \"hooks\" 에 합쳐 넣으세요 (이 명령은 아무 파일도 쓰지 않습니다)",
-                    "# 2) Merge into \"hooks\" in ~/.claude/settings.json (this command writes no file)"),
+    "setup_mcp": ("1) MCP 등록 — 터미널에서 실행하세요:", "1) Register the MCP servers — run these in a terminal:"),
+    "setup_nombx": ("mailbox-mcp 는 별도 패키지입니다 — 경로를 --mailbox-mcp DIR 로 주면 아래 줄이 채워집니다:",
+                    "mailbox-mcp is a separate package — pass --mailbox-mcp DIR to fill in the line below:"),
+    "setup_hooks": ("2) ~/.claude/settings.json 의 \"hooks\" 에 합쳐 넣으세요 (이 명령은 아무 파일도 쓰지 않습니다):",
+                    "2) Merge into \"hooks\" in ~/.claude/settings.json (this command writes no file):"),
     "w_mcp_run": ("MCP 등록 — 실행할 명령:\n  %s", "MCP registration — will run:\n  %s"),
     "w_mcp_have": ("MCP: chouette 가 이미 등록되어 있습니다 — 건너뜁니다.", "MCP: chouette is already registered — skipping."),
     "w_no_claude": ("MCP: `claude` 를 PATH 에서 찾지 못했습니다 — 터미널을 다시 연 뒤 다시 실행하거나 직접 실행하세요:\n  %s",
@@ -232,8 +233,8 @@ MSG = {
                 "clone 을 쓰거나, 로그인할 때 `chouette start` 를 실행하세요.",
                 "--install-service works only from a git clone — the pipx/uv install path changes when its Python changes. "
                 "Use a clone, or run `chouette start` at login."),
-    "setup_pkg": ("# 먼저 GitHub 의 Chouette 플러그인을 권합니다 (Claude Code: /plugin marketplace add bugsterran/chouette) — 아래는 수동 설정입니다",
-                  "# Prefer the Chouette plugin from GitHub first (Claude Code: /plugin marketplace add bugsterran/chouette) — manual setup below"),
+    "setup_pkg": ("먼저 GitHub 의 Chouette 플러그인을 권합니다 (Claude Code: /plugin marketplace add bugsterran/chouette) — 아래는 수동 설정입니다",
+                  "Prefer the Chouette plugin from GitHub first (Claude Code: /plugin marketplace add bugsterran/chouette) — manual setup below"),
     "w_mcp_ok": ("MCP: chouette 를 등록했습니다.", "MCP: chouette registered."),
     "r_hooks": ("%s 에서 지울 Chouette 훅 %d개:", "%s: %d Chouette hook(s) to remove:"),
     "r_clean": ("지울 것이 없습니다.", "Nothing to remove here."),
@@ -615,6 +616,14 @@ def service_installed():
     return False
 
 
+def service_loaded():
+    """macOS: is the installed launchd service loaded? None = unknown (launchctl gave no clear answer, or not macOS)."""
+    if IS_MAC:
+        rc = _run(["launchctl", "print", "gui/%d/%s" % (os.getuid(), mac_label())])
+        return {0: True, 113: False}.get(rc)      # 113 = no such service in this domain
+    return None
+
+
 def _run_out(argv):
     """Run a read-only service query; its stdout text, or "" on failure."""
     try:
@@ -666,7 +675,9 @@ def svc_owns(port):
     if not service_installed():
         return False
     sp = service_port()
-    return sp is None or sp == int(port)
+    if sp is not None and sp != int(port):
+        return False
+    return service_loaded() is not False    # ⚠booted out: whatever answers there was started by hand
 
 
 def service_restart_cmd():
@@ -864,7 +875,8 @@ def cmd_status(port=None):
     code = answering(port)
     svc = service_installed()
     sport = service_port() if svc else None
-    owns = svc and (sport is None or sport == port)
+    down = svc and service_loaded() is False
+    owns = svc and not down and (sport is None or sport == port)
     print(t("st_url", port, t("st_busy") if code == BUSY else (code or t("st_none"))))
     if code and code != BUSY and not is_chouette(code):
         print(t("foreign", port, code))
@@ -875,7 +887,7 @@ def cmd_status(port=None):
     else:
         print(t("st_pid", t("st_norec")))
     print(t("st_cfg", os.path.normpath(mailbox_config.config_path()), "" if os.path.exists(mailbox_config.config_path()) else t("st_missing")))
-    print(t("st_svc", (t("st_inst_port", sport) if sport else t("st_inst")) if svc else t("st_noinst")))
+    print(t("st_svc", (t("st_inst_port", sport) if sport else t("st_inst")) + (t("st_unloaded") if down else "") if svc else t("st_noinst")))
     return 0
 
 
@@ -908,12 +920,13 @@ def setup_hooks(python, code=ASSET_DIR):
 def setup_claude_text(python, code=ASSET_DIR, mailbox_mcp=None):
     """Text of `setup-claude` (pure, prints only). Writing is `--write` (cmd_setup_write): confirm + backup first."""
     hooks = setup_hooks(python, code)
+    # ⚠No `# note` lines: an interactive zsh runs a pasted `#` as a command. Notes are plain text, commands are indented.
     lines = [t("setup_mcp"),
-             "claude mcp add --scope user chouette -- %s %s" % (_shq(python), _shq(os.path.join(code, "mcp", "chouette_mcp.py")))]
+             "  claude mcp add --scope user chouette -- %s %s" % (_shq(python), _shq(os.path.join(code, "mcp", "chouette_mcp.py")))]
     if mailbox_mcp:
-        lines.append("claude mcp add --scope user mailbox -- uv --directory %s run mailbox-mcp" % _shq(mailbox_mcp))
+        lines.append("  claude mcp add --scope user mailbox -- uv --directory %s run mailbox-mcp" % _shq(mailbox_mcp))
     else:
-        lines += [t("setup_nombx"), "claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run mailbox-mcp"]
+        lines += [t("setup_nombx"), "  claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run mailbox-mcp"]
     lines += ["", t("setup_hooks"), json.dumps(hooks, indent=2)]
     return "\n".join(lines)
 

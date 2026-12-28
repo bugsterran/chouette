@@ -69,6 +69,8 @@ class CliBase(unittest.TestCase):
         c.default_id = lambda: "tester-chouette"
         self._kill = mock.patch.object(c.os, "kill", lambda pid, sig: self.killed.append(pid))
         self._kill.start()
+        self._uid = mock.patch.object(c.os, "getuid", lambda: 4242, create=True)   # tests set IS_MAC on Windows too
+        self._uid.start()
         self._out = mock.patch("sys.stdout", new=open(os.devnull, "w", encoding="utf-8"))
         self._out.start()
 
@@ -76,6 +78,7 @@ class CliBase(unittest.TestCase):
         sys.stdout.close()
         self._out.stop()
         self._kill.stop()
+        self._uid.stop()
         self.env.stop()
         self.cli.mailbox_config._cache = None
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -763,7 +766,7 @@ class InstallWhileRunning(CliBase):
         buf = io.StringIO()
         with mock.patch("sys.stdout", new=buf):
             rc = c.main(["start", "--install-service"])
-        self.assertEqual([a for a in self.ran if a[:2] != ["schtasks", "/Query"]], [])   # nothing created or started
+        self.assertEqual([a for a in self.ran if a[:2] not in (["schtasks", "/Query"], ["launchctl", "print"])], [])   # nothing created or started
         return rc, buf.getvalue()
 
     def test_service_managed_is_a_success_with_the_restart_command(self):
@@ -897,7 +900,32 @@ class ServicePort(CliBase):
         rc, out = self._main(["stop", "--port", "18799"])
         self.assertEqual(rc, 0)
         self.assertEqual(self.killed, [])
-        self.assertIn("not started from this data dir", out)
+        self.assertIn("was not started with", out)
+
+    def _hand_started_while_booted_out(self):
+        self.cli._run = lambda argv: self.ran.append(argv) or (113 if argv[:2] == ["launchctl", "print"] else 1)
+
+    def test_hand_started_viewer_is_not_the_booted_out_service(self):
+        self._hand_started_while_booted_out()
+        rc, out = self._main(["status"])
+        self.assertEqual(rc, 0)
+        self.assertIn("something answers on 8799 (no run record)", out)
+        self.assertIn("installed (port 8799), not loaded", out)
+        rc, out = self._main(["stop"])
+        self.assertEqual((rc, self.killed), (0, []))
+        self.assertNotIn("Managed by a service", out)
+        self.assertIn("Ctrl+C", out)
+        rc, out = self._main(["start", "--install-service"])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("already installed and running", out)
+        self.assertEqual({tuple(a) for a in self.ran}, {("launchctl", "print", "gui/4242/io.chouette.viewer")})   # read-only
+
+    def test_only_a_clear_answer_reads_as_not_loaded(self):
+        for rc, want in ((0, True), (113, False), (1, None), (None, None)):
+            self.cli._run = lambda argv, rc=rc: rc
+            self.assertIs(self.cli.service_loaded(), want)
+            self.assertEqual(self.cli.svc_owns(8799), want is not False)
+            self.assertEqual("not loaded" in self._main(["status"])[1], want is False)
 
     def test_status_other_port_not_owned_by_service(self):
         rc, out = self._main(["status", "--port", "18799"])

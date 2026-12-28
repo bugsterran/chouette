@@ -315,6 +315,18 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Also the raw JSON routes (`Handler._raw_json`): the CLI probes `/api/hookstate`, and without the header there a viewer started by launchd (no pid record) read as another Chouette in `start` and `doctor` (★2026-12-28, live). Fakes that add the header themselves hid it ⇒ `tests/test_probe_instance.py` calls the real route.
 - ⚠A viewer started before this header existed reads as «taken» until it is restarted.
 
+## An installed service is not a loaded one (`chouette_cli.py` `svc_owns` · `service_loaded`)
+
+- Cause: the plist file alone counted as ownership, so a viewer started by hand on the port of a booted-out service read as «Managed by a service» in `stop` and as «already installed and running» in `start --install-service`.
+- ⇒ macOS: `launchctl print gui/<uid>/<label>` rc 113 = not loaded, so not the service's; `status` adds «not loaded».
+- ⚠Any other rc is unknown and keeps the old answer. Windows is always unknown: the task state `schtasks` prints is localized.
+- Limit: a loaded service that cannot bind because a hand-started viewer holds the port still reads as the owner.
+
+## `setup-claude` prints no `# note` lines
+
+- Cause: an interactive zsh has no comments, so a pasted `#` line runs as a command.
+- ⇒ Notes are plain text and commands are indented two spaces (`tests/test_chouette_cli_setup.py`).
+
 ## Windows: Store `python3` alias and cp949 stdio (`hooks/pyrun.sh` · plugin `.mcp.json` · stdio entry points)
 
 - Cause: `python3` on PATH is the Microsoft Store alias (`WindowsApps\python3.exe`, exit 49); every Python start costs ~0.5-1.5 s, so a probe that ran up to three of them overran the 10 s UserPromptSubmit timeout. Pipes and redirects use the ANSI code page (cp949 has no «—»), so `tools/list` and `setup-claude` died on their first write.
