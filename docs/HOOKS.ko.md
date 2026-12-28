@@ -99,7 +99,7 @@ Stop 의 `context_window_size` 로 메인 세션의 컨텍스트 창 크기도 �
 
 ### pipelines_brief.py
 
-`SessionStart` 에 `<cwd>/.claude/pipelines/*.json` 마다 한 줄과 실행 방법을 붙인다. 최대 2048바이트. «적용» 설정
+`SessionStart` 에 `<cwd>/.claude/pipelines/*.json` 마다 한 줄과 실행 방법을 붙인다. 최대 4096바이트. «적용» 설정
 (`pipeline_apply`)이 자동·먼저 묻기를 고르거나 끈다. ⚠`task` 와 `rules` 내용은 넣지 않는다.
 `UserPromptSubmit` 에서는 세션이 마지막으로 받은 뒤 파이프라인 이름이나 단계 제목이 바뀐 경우에만 다시 보낸다
 (해시는 `plbrief/<session_id>`).
@@ -109,6 +109,11 @@ Stop 의 `context_window_size` 로 메인 세션의 컨텍스트 창 크기도 �
 저장소에 파일을 쓰지 않으며 안내에 파일 경로도 없다. 설정 `features.todo` 가 false 면 붙이지 않는다(설정 › «기능» ›
 «할 일»). git 루트가 없거나 홈 폴더 저장소면 붙이지 않는다. `pl_flow.py` 에 할 일 예외는 없다(`todo.md` 편집도
 다른 파일처럼 막힌다).
+
+Claude Code 에서는 `SessionStart` 의 마지막 줄로, 출력을 거르는 테스트 명령은 `set -o pipefail;` 로 시작하고 요약 줄을 남기라고
+안내한다. 그래야 `ev_hook.py` 가 `tail` 이 아니라 테스트 실행의 종료 코드를 받는다. 파이프라인이 없어도, «적용» 이 꺼져 있어도 붙인다.
+git 저장소이고, 같은 폴더의 `ev_hook.py` 가 `Bash` 의 `PostToolUse` 훅일 때만이다(플러그인, 또는 그 계정 설정 폴더의
+`settings.json`). 프로젝트 설정의 훅은 치지 않는다. ⚠서브에이전트는 `SessionStart` 안내를 받지 않으므로, 전달하라는 말이 이 줄에 있다.
 
 | CLI | 시작 시 할 일 안내 |
 |---|---|
@@ -268,6 +273,10 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
   이런 실행은 `| tail` 이나 `| grep` 뒤에서 초록이어도 `unknown` 이다.
 - ⚠한계: `set -o pipefail`(zsh 에만 있는 `setopt pipefail` 도)이 있으면 종료 코드를 그 실행의 것으로 본다. 종료 코드를 숨기는 npm 스크립트
   (`jest; vitest run`)는 이때 통과로 읽힌다.
+- 호출이 `0` 이 아닌 코드로 끝났고, 그 코드가 출력이 파이프나 파일로 나간 테스트 실행의 것일 수 있으면 통과로 읽지 않는다. 실패한 이유(커버리지 기준
+  미달, 처리되지 않은 오류)가 걸러졌을 수 있다. 실패가 보이지 않으면 `unknown` 이다. 실행이 둘일 때의 마지막 것(`set -o pipefail; pytest a | tail;
+  pytest b | tail`), 뒤에 `exit` 가 있거나 `set -e` 아래에서 돈 실행도 그렇다. `npm test && git commit` 에서 커밋만 실패했으면 출력이 온전하므로
+  통과로 남는다. 대신 출력이 잘린 초록 실행도 뒤의 명령이 실패하면 `unknown` 으로 읽힐 수 있다.
 - 자기 `rc` 가 `0` 인데 실패한 테스트가 있으면(실패를 무시하게 설정한 실행) `rc` 와 개수를 그대로 남긴다. Gradle 출력에 실패는 보이는데 개수가 없으면 단계에
   `res` `fail` 을 남긴다. 화면에는 «종료 코드 0, 실패한 테스트 있음» 으로 나오고 결과는 모름으로 본다. 게이트는 `rc` 로 판정한다.
 - 호출마다 한 줄(test, check, build, lint 순). 명령줄을 셸처럼 읽는다. echo·커밋 메시지·heredoc·`$(…)`·`bash -c`·`ssh`·`docker` 안의

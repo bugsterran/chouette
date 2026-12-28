@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -384,6 +385,111 @@ class EvHook(unittest.TestCase):
         for cmd in ("set -o pipefail; npm test | tail", "set -euo pipefail; npm test | tail"):
             row = self.run_row(cmd, VITEST)
             self.assertEqual((row["kind"], row.get("rc"), row["steps"][0]["n"]), ("check", 0, 2), cmd)
+
+    # A test command written as the session brief says (hooks/pipelines_brief.py PIPEFAIL): (command, its whole output, filters that keep the
+    # summary lines). A filter is (its command, what it lets through).
+    FILTERED = (
+        ("npx vitest run", " \u2713 a.test.js (2 tests) 3ms\n\n" + VITEST, "Test Files|Tests|Start at|Duration"),
+        ("node --test", "\u2714 adds (0.4ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 2\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 41.2\n",
+         "^. (tests|pass|fail|cancelled|skipped|todo)"),
+        ("./gradlew test", "> Task :compileJava\n> Task :test\n\nBUILD SUCCESSFUL in 3s\n5 actionable tasks: 5 executed\n", "BUILD"))
+
+    @staticmethod
+    def filters(pat):
+        def grep(t):
+            return "".join(x for x in t.splitlines(True) if re.search(pat, x))
+        return (("grep -E '%s'" % pat, grep), ("tail -12", lambda t: "".join(t.splitlines(True)[-12:])),
+                ("head -40", lambda t: "".join(t.splitlines(True)[:40])),
+                ("grep -E '%s' | tail -9" % pat, lambda t: "".join(grep(t).splitlines(True)[-9:])),
+                ("grep -E '%s' | head -9" % pat, lambda t: "".join(grep(t).splitlines(True)[:9])))
+
+    def test_pipefail_green_filtered_is_passed(self):
+        """R4: green, and the row holds its own exit code 0."""
+        for tool, out, pat in self.FILTERED:
+            for name, f in self.filters(pat):
+                cmd = "set -o pipefail; %s 2>&1 | %s" % (tool, name)
+                row = self.run_row(cmd, f(out))
+                st = row["steps"][0]
+                self.assertEqual((row["kind"], row.get("rc"), st["n"], st["failed"]), ("check", 0, 0 if "gradlew" in tool else 2, 0), cmd)
+                self.assertFalse({"zero", "res"} & set(st), cmd)
+
+    def test_pipefail_red_filtered_never_passes(self):
+        """R4: a red run whose filter leaves only a passing summary. The reason (coverage limit, unhandled error, a crash after the
+        summary) stands on a line the filter dropped; the exit code still says red."""
+        reason = {"npx vitest run": ("ERROR: Coverage for lines (50%) does not meet global threshold (80%)\n", "     Errors  1 error\n"),
+                  "node --test": ("\u2139 Error: 50.00% line coverage does not meet threshold of 80%.\n", "Segmentation fault: 11\n"),
+                  "./gradlew test": ("FAILURE: Build failed with an exception.\n", "Killed: 9\n")}
+        failed = {"npx vitest run": VITEST.replace("Tests  2 passed (2)", "Tests  1 failed | 1 passed (2)"),
+                  "node --test": self.FILTERED[1][1].replace("pass 2", "pass 1").replace("fail 0", "fail 1"),
+                  "./gradlew test": "2 tests completed, 1 failed\n\nBUILD FAILED in 3s\n"}
+        bad = []
+        for tool, out, pat in self.FILTERED:
+            for text in [out + r for r in reason[tool]] + [r + out for r in reason[tool]] + [failed[tool]]:
+                for name, f in self.filters(pat):
+                    cmd = "set -o pipefail; %s 2>&1 | %s" % (tool, name)
+                    for row in (self.evt("PostToolUseFailure", cmd, error="Exit code 1\n" + f(text)),
+                                self.run_row(cmd, f(text), returnCodeInterpretation="No matches found")):
+                        if row["kind"] != "run" or row["res"] not in (("fail",) if text == failed[tool] else ("fail", "unknown")):
+                            bad.append((cmd, row["kind"], row.get("res"), row.get("rc")))
+        self.assertEqual(bad, [])
+
+    def test_red_that_can_be_a_cut_runs_own_is_no_pass(self):
+        """R4: two runs, both summaries green, and the exit code is not 0 (`pytest --cov-fail-under` cut to its last line)."""
+        two = "2 passed in 0.02s\n1 passed in 0.01s\n"
+        a, b, p = "pytest a | tail -1", "pytest b | tail -1", "set -o pipefail; "
+
+        def res(cmd):
+            rows = (self.evt("PostToolUseFailure", cmd, error="Exit code 1\n" + two), self.run_row(cmd, two, returnCodeInterpretation="No matches found"))
+            return [r and r.get("res") for r in rows]
+        for cmd in (p + a + "; " + b, p.replace("; ", "\n") + a + "\n" + b + "\n", p + a + "; false || " + b, p + a + "; (" + b + ")",
+                    p + a + "; { " + b + "; }", p + "(" + a + "; " + b + ")", "(" + p + a + "; " + b + ")", p + a + "; cd . && " + b,
+                    p + a + "; for d in b; do pytest $d | tail -1; done", p + a + "; if true; then " + b + "; fi", p + a + "; " + b + " || exit 1",
+                    p + a + "; " + b + "; exit $?", "set -eo pipefail; " + a + "; " + b + "; git commit"):
+            self.assertNotIn("pass", res(cmd), cmd)
+        for cmd in (a + "; " + b, p + a + "; " + b + "; git commit -m x"):   # tail's code, the commit's code
+            self.assertEqual(res(cmd), ["pass", "pass"], cmd)
+        self.assertEqual(self.run_row(p + a + "; " + b, two)["res"], "pass")   # exit code 0
+
+    def red(self, cmd, out):
+        """res of the two ways a call ends with a code that is not 0; None = no row."""
+        rows = (self.evt("PostToolUseFailure", cmd, error="Exit code 1\n" + out), self.run_row(cmd, out, returnCodeInterpretation="No matches found"))
+        return [r and (r["kind"], r.get("res")) for r in rows]
+
+    def test_red_after_another_command_leaves_a_row(self):
+        """R4: the summary was read, so the run did start. Without a row the pass before it stays the newest."""
+        for pre in ("set -o pipefail; npm run lint && ", "set -o pipefail; [ -d pkg ] && ", "source x && set -o pipefail && "):
+            cmd = pre + "pytest --cov 2>&1 | tail -1"
+            with self.subTest(cmd):
+                self.assertEqual(self.red(cmd, "9 passed in 0.10s\n"), [("run", "unknown")] * 2)
+            self.assertIsNone(self.evt("PostToolUseFailure", cmd, error="Exit code 1\nlint: 3 problems\n"), cmd)   # no summary: it may not have run
+
+    def test_red_under_errexit_that_is_not_known_is_no_pass(self):
+        """R4: ⚠a sourced file or an `eval` may turn on `set -e`, and then the red run ends the line, not the `echo`."""
+        for pre in ("source ./env.sh; set -o pipefail; ", ". ./env.sh; set -o pipefail; ", "eval 'set -e'; set -o pipefail; ", "[ -d pkg ] && set -e; set -o pipefail; "):
+            cmd = pre + "pytest --cov 2>&1 | tail -1; echo done"
+            self.assertEqual(self.red(cmd, "9 passed in 0.10s\n"), [("run", "unknown")] * 2, cmd)
+
+    def test_red_with_a_reason_the_reader_does_not_know_is_no_pass(self):
+        """R4: ⚠`tee` and `cat` hide nothing, but evf_sum knows no such reason: only the exit code tells."""
+        why = "bundle size 312 kB is over the limit of 300 kB\n"
+        for cmd, out in (("set -o pipefail; npm test 2>&1 | cat", jest(0, 9)), ("set -o pipefail; pytest 2>&1 | tee o.log", "9 passed in 0.10s\n")):
+            for text in (out + why, why + out):
+                self.assertEqual(self.red(cmd, text), [("run", "unknown")] * 2, cmd)
+
+    def test_pipefail_green_without_a_match_is_unknown(self):
+        """R4: `grep` that finds nothing exits 1 and a closed `head` gives 141: not a red."""
+        for tool, _, _ in self.FILTERED:
+            cmd = "set -o pipefail; %s 2>&1 | " % tool
+            for row in (self.evt("PostToolUseFailure", cmd + "grep nothing", error="Exit code 1"),
+                        self.run_row(cmd + "grep nothing", returnCodeInterpretation="No matches found"),
+                        self.evt("PostToolUseFailure", cmd + "head -1", error="Exit code 141\nfirst line\n")):
+                self.assertEqual((row["kind"], row["res"], row["src"]), ("run", "unknown", "none"), cmd)
+
+    def test_failed_command_after_a_green_test_keeps_its_pass(self):
+        """R4: nothing was filtered, so the summary is whole and the red is the commit's."""
+        for cmd in ("npm test && git commit -m x", "npm test 2>&1 && git commit -m x", "npx vitest run && git commit -m x"):
+            row = self.evt("PostToolUseFailure", cmd, error="Exit code 1\n" + VITEST + "nothing to commit, working tree clean\n")
+            self.assertEqual((row["kind"], row["res"], row["steps"][0]["n"]), ("run", "pass", 2), cmd)
 
     def test_script_whose_output_was_read_in_part_is_never_a_pass(self):
         """A red first tool above the end that is read: a saved file over OUT_TAIL, or more lines than evf_sum reads."""

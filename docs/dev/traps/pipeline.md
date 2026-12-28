@@ -4,6 +4,17 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A red run whose filter shows only a passing summary read as a pass** (`hooks/evf_shell.py` `find` `red_cut` · `ev_hook.handle` `hidden`).
+  - Cause: `set -o pipefail; vitest run --coverage | grep Tests` below the coverage limit prints a green summary, and grep drops the reason. The exit code was the run's own and not 0, but only a command that stands alone was checked for that.
+  - ⇒ The exit code beats the summary: when it is not 0 (a failed call or `returnCodeInterpretation`) and can come from a run with cut output (`red_cut`), a pass becomes `unknown`.
+  - ⇒ `red_cut` = such a run, its pipe under pipefail, in the last list of the line, before an `exit`, under `set -e` or in the background. ⚠Not `own_ok`: that is False for `pytest a | tail; pytest b | tail`, whose last run gives the code.
+  - ⚠Keep the cut output in that check: `npm test && git commit` with a failed commit has its whole output and stays a pass.
+  - ⚠Cost: a green run that ends with 141 (`| head`), or whose later `&&` command fails, is `unknown` too when its output was cut.
+  - ⚠A pass taken back this way still writes its row, also behind `a &&`: its summary proves that the run started, and without the row the older pass stays the newest.
+  - ⚠`source`, `.` and `eval` before the run make errexit unknown, on purpose: the file may hold `set -e`. Cost: a green run is `unknown` when a later command fails.
+  - ⚠`tee` and `cat` count as cut, on purpose: they hide nothing, but `evf_sum` does not know every reason (a bundle size limit). Same cost.
+  - ⚠Limit, still a pass: a code handed on without `exit` (`pytest a | tail; test $? = 0`), and `exit ${PIPESTATUS[0]}` without pipefail.
+  - Tests `test_red_cut`, `test_red_that_can_be_a_cut_runs_own_is_no_pass`, `test_pipefail_red_filtered_never_passes`, `test_red_after_another_command_leaves_a_row`, `test_red_under_errexit_that_is_not_known_is_no_pass`, `test_red_with_a_reason_the_reader_does_not_know_is_no_pass`, `test_failed_command_after_a_green_test_keeps_its_pass`.
 - **A review finding under a heading without a colon was not checked** (`hooks/plf_form.py` `FORM_HEAD`).
   - Cause: the heading needed `BLOCKING:`, so the bullets under `## BLOCKING` or `### Blocking (2)` belonged to no section and an incomplete finding let the stage go on.
   - ⇒ Without a colon, or in mixed case, a heading counts when it is alone on its line; a count or a note in brackets may follow (★12-28: 2 more headings in 257 past reports, 1 count changed).

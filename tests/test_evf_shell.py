@@ -125,6 +125,23 @@ class Kinds(Base):
                 ("npm test; npm run test:unit | tail", True), ("npx jest | tail", True)):
             self.assertIs(self.find(cmd)["cut"], want, cmd)
 
+    def test_red_cut(self):
+        """R4: whether a code other than 0 can be that of a run whose output was cut."""
+        a, b, p = "pytest a | tail", "pytest b | tail", "set -o pipefail; "
+        for cmd, want in (
+                (p + a, True), (p + a + "; " + b, True), (p + a + "\n" + b + "\n", True), (p + a + ";", True), (p + a + " && git commit", True),
+                (p + "make || " + a, True), (p + a + " || exit 1", True), (p + "(" + a + ")", True), (p + "ls; { ls; " + a + "; }", True),
+                (p + "for d in x; do " + a + "; ls; done", True), (p + "if " + a + "; then ls; fi", True), (p + a + "; exit $?", True),
+                (p + a + "; rc=$?; echo $rc; exit $rc", True), (p + a + "; [ $? = 0 ] || exit 1", True), ("set -eo pipefail; " + a + "; ls", True),
+                (p + a + " & wait $!; " + b, True), ("(" + p + a + ")", True), ("pytest a > o.log", True), ("setopt pipefail; " + a, True),
+                # another command ends the line, tail's own code, or nothing was cut
+                (p + a + "; git commit", False), (p + a + "\ngit commit", False), (p + a + "; cd .", False), (p + "(" + a + "); git commit", False),
+                (p + "if ls; then " + a + "; fi; git commit", False), (a, False), (a + "; " + b, False), (a + " || exit 1", False),
+                ("pytest a > o.log; tail o.log", False), ("(pytest a) | tail", False), ("(" + p + "pytest a) | tail", False), ("(" + p + "ls); " + a, False),
+                (p + "pytest a && git commit", False), ("pytest a", False), ("pytest a; pytest b", False), (p + "pytest a; npm run lint | tail", False),
+                (p + a + "; pytest b", False)):
+            self.assertIs(self.find(cmd)["red_cut"], want, cmd)
+
     def test_part(self):
         """Whether the last lines of the run can be missing: `tail`, `tee` and `cat` keep them, any other reader or a file may not."""
         for cmd, want in (

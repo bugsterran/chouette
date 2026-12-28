@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `chouette setup-claude --remove` disconnects Claude Code after a manual setup: it removes Chouette's hooks and MCP server from every account folder, also when the clone was already moved or deleted. It shows the changes, asks once and backs up each file first.
 - Pipelines: a stage can set `"form": "findings"`. The run does not leave that stage while a finding in its review reports lacks a file and line, the rule or the wrong result, or a quoted piece of code. The message gives only the number of such findings.
+- Claude Code sessions are told at the start to begin a test command whose output they filter with `set -o pipefail;`, so that Chouette sees whether the tests passed. The line appears only in a git repo and only when the test evidence hook is installed.
 
 ### Changed
 
@@ -46,6 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Findings, Overview and Harness: a test tool that is not installed, or that finds no tests, no longer shows as "Tests failed".
 - Findings, Overview and Harness: a Go or Cargo test run cut by `head` or `grep` no longer counts as passed, and failed Mocha tests are counted when another tool passes in the same command.
 - Findings, Overview and Harness: `npm test` and other scripts no longer count as passed when their output was cut, for example by `tail`, or was too long to read in full. A failure of the first test tool or workspace could be hidden above the last summary. Such a run now shows as unknown, unless a failure is visible. The same goes for `pnpm --filter` with a pattern, which runs the tests once per package, and for `set pipefail` without `-o`, which the shell ignores.
+- Findings, Overview and Harness: a failed test run no longer counts as passed when `grep`, `tail` or `head` left only a passing summary, for example when the coverage limit was missed. This needs `set -o pipefail`; the run now shows as unknown.
 - Pipelines: the check that review findings carry their evidence also reads a "BLOCKING" heading without a colon.
 - `chouette start --install-service --port N` no longer leaves a second viewer running, and a refused command no longer changes the saved port. After such a refusal, the next restart of the service could leave no viewer at all.
 - `chouette start --port N` next to a running login service starts nothing and prints how to move the service. It used to start a second viewer.

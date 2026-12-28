@@ -105,7 +105,7 @@ Monitor or watch.sh; when woken, read with `mailbox_inbox`.
 
 ### pipelines_brief.py
 
-At `SessionStart`, one line per `<cwd>/.claude/pipelines/*.json` plus how to run it, at most 2048 bytes. The «Apply»
+At `SessionStart`, one line per `<cwd>/.claude/pipelines/*.json` plus how to run it, at most 4096 bytes. The «Apply»
 setting (`pipeline_apply`) picks auto or ask-first, or turns it off. ⚠Never includes `task` or `rules` text.
 On `UserPromptSubmit` it re-sends the brief only when pipeline names or stage titles changed since the session's last
 brief (hash in `plbrief/<session_id>`).
@@ -115,6 +115,12 @@ request with the `chouette_todo` MCP tool (`add`; `start` when begun, one per se
 finished), never as a file in the repo. The line has no file path. Off when config `features.todo` is false
 (Settings › «Features» › «To-do»); no line without a git root or for a repo at the home folder. `pl_flow.py` has no
 to-do exemption: a `todo.md` edit is gated like any file.
+
+For Claude Code, the last line at `SessionStart` says to start a test command whose output is filtered with
+`set -o pipefail;` and to keep its summary lines, so that `ev_hook.py` gets the exit code of the test run and not of `tail`.
+It comes with or without pipelines and with «Apply» off, only in a git repo and only when `ev_hook.py` from the same folder is
+a `PostToolUse` hook for `Bash`: in the plugin, or in `settings.json` of the account's config folder. A hook in project
+settings does not count. ⚠Subagents get no `SessionStart` text, so the line asks the session to pass it on.
 
 | CLI | To-do line at start |
 |---|---|
@@ -289,6 +295,11 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
   not know. Behind `| tail` or `| grep` such a run is `unknown` when it is green.
 - ⚠Limit: with `set -o pipefail` (also `setopt pipefail`, which only zsh knows) the exit code counts as the run's own. An npm script that
   hides its exit code (`jest; vitest run`) then reads as a pass.
+- When the call ends with a code other than `0` that can come from a test run whose output went through a pipe or into a file, it is no
+  pass: the filter may have dropped the reason (a coverage limit, an unhandled error). Without a visible failure it is `unknown`. This
+  also holds for the last of two runs (`set -o pipefail; pytest a | tail; pytest b | tail`), and for any run before an `exit` or under
+  `set -e`. `npm test && git commit` with a failed commit stays a pass, its output is whole.
+  The cost: a green run with cut output can read as `unknown` when a later command fails.
 - An own `rc` `0` with failed tests (a runner told to ignore failures) keeps `rc` and its counts. If Gradle's output shows the failure
   but no count, the step carries `res` `fail`. The step is shown as «exit code 0, but tests failed» and its result as unknown; a gate goes by `rc`.
 - One row per call (test, then check, build, lint). The line is read as shell: an echo, a commit message, a heredoc,

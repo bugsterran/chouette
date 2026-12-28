@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tests import _cli
+
 _P = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "pipelines_brief.py")
 _spec = importlib.util.spec_from_file_location("pipelines_brief", _P)
 H = importlib.util.module_from_spec(_spec)
@@ -259,6 +261,170 @@ class Brief(unittest.TestCase):
         self.assertIn("- ok — ", self._run("UserPromptSubmit", "sess-0003")["additionalContext"])
         self.assertIsNone(self._run("UserPromptSubmit", "sess-0003"))
         self.assertIsNone(self._run("UserPromptSubmit", "../bad"))          # bad sid: prompts stay silent
+
+    # --- the PIPEFAIL line (Claude Code, SessionStart, git repo, evidence hook on) ---
+    def _repo(self):
+        os.makedirs(os.path.join(self.tmp, ".git"), exist_ok=True)
+
+    def _group(self, cmd=None, matcher="Bash", **kw):
+        cmd = '/usr/bin/python3 "%s"' % os.path.join(H.HOOK_DIR, "ev_hook.py") if cmd is None else cmd
+        return dict({"hooks": [{"type": "command", "command": cmd}]}, **dict({} if matcher is None else {"matcher": matcher}, **kw))
+
+    def _settings(self, v, root=None, enc="utf-8"):
+        d = root or self.user
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "settings.json"), "w", encoding=enc) as f:
+            f.write(v if isinstance(v, str) else json.dumps(v))
+
+    def _hook(self, *groups, **kw):
+        self._settings({"hooks": {"PostToolUse": list(groups) or [self._group()]}}, **kw)
+
+    def _start(self, *argv, event="SessionStart", cwd=None, sid="sess-0100"):
+        out = io.StringIO()
+        ev = {"cwd": cwd or self.tmp, "session_id": sid, "hook_event_name": event}
+        with mock.patch("sys.stdin", io.StringIO(json.dumps(ev))), mock.patch("sys.stdout", out):
+            self.assertEqual(H.main(list(argv)), 0)
+        return json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"] if out.getvalue() else ""
+
+    def test_pipefail_line_with_and_without_pipelines(self):
+        """R1"""
+        self._repo()
+        self._hook()
+        self.assertIn("`set -o pipefail;`", H.PIPEFAIL)
+        self.assertEqual(self._start(), H.TODO + "\n" + H.PIPEFAIL)
+        self._w("ok", _pipe("ok"))
+        self.assertEqual(self._start(), "\n".join((H.brief(self.tmp), H.TODO, H.PIPEFAIL)))
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            json.dump({"pipeline_apply": {"mode": "off"}, "features": {"todo": False}}, f)
+        self.assertEqual(self._start(), H.PIPEFAIL)
+        sub = os.path.join(self.tmp, "a", "b")
+        os.makedirs(sub)
+        self.assertEqual(self._start(cwd=sub), H.PIPEFAIL)
+
+    def test_pipefail_line_not_on_prompt_or_other_platform(self):
+        """R1"""
+        self._repo()
+        self._hook()
+        self._w("ok", _pipe("ok"))
+        t = self._start(event="UserPromptSubmit")
+        self.assertIn("- ok — ", t)
+        self.assertNotIn("pipefail", t)
+        for plat in ("codex", "pi"):
+            t = self._start("--platform", plat)
+            self.assertIn(H.TODO, t)
+            self.assertNotIn("pipefail", t)
+
+    def test_pipefail_line_needs_the_evidence_hook(self):
+        """R2: no hook or any doubt = no line, and the rest of the brief still comes."""
+        self._repo()
+        self._w("ok", _pipe("ok"))
+        rest = H.brief(self.tmp) + "\n" + H.TODO
+        self.assertEqual(self._start(), rest)   # no settings file
+        own = os.path.join(H.HOOK_DIR, "ev_hook.py")
+        g = self._group()
+        for bad in ("", "{bad", "[1]", "null", "3", {"hooks": []}, {"hooks": {"PostToolUse": {}}}, {"hooks": {"PostToolUse": None}},
+                    {"hooks": {"PostToolUse": [None, 1]}}, {"hooks": {"PostToolUse": [{"matcher": 3, "hooks": 3}]}},
+                    {"hooks": {"PostToolUse": [{"matcher": "Bash"}]}}, {"hooks": {"PostToolUse": [{"hooks": ["x"]}]}},
+                    {"hooks": {"PreToolUse": [g], "PostToolUseFailure": [g]}}, " " * (H.PL_READ_MAX + 1)):
+            self._settings(bad)
+            self.assertEqual(self._start(), rest, str(bad)[:80])
+        inner = self._group()
+        inner["hooks"][0]["if"] = "Bash(git *)"
+        for bad in (self._group(matcher="Edit"), self._group(matcher="Edit|Write"), self._group(matcher="BashOutput"), self._group(**{"if": "Bash(git *)"}),
+                    inner, self._group("python3 /other/clone/hooks/ev_hook.py"), self._group("python3 /x%s" % own), self._group(own + ".bak"),
+                    self._group("python3 ev_hook.py"), self._group(own.replace("ev_hook", "my_ev_hook")), self._group("")):
+            self._hook(bad)
+            self.assertEqual(self._start(), rest, bad)
+        proj = os.path.join(self.tmp, ".claude")   # a project's settings do not count
+        os.remove(os.path.join(self.user, "settings.json"))
+        self._hook(root=proj)
+        self.assertEqual(self._start(), rest)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "FIFOs are POSIX only")
+    def test_pipefail_line_never_opens_a_fifo(self):
+        """R2"""
+        self._repo()
+        os.makedirs(self.user)
+        os.mkfifo(os.path.join(self.user, "settings.json"))
+        self.assertEqual(self._start(), H.TODO)
+
+    def test_pipefail_line_install_shapes(self):
+        """R2"""
+        self._repo()
+        cfg = {"features": {"todo": False}}
+        with open(self.cfg, "w", encoding="utf-8") as f:
+            json.dump(cfg, f)
+        for m in (None, "", "*", ".*", "Bash", "Edit|Bash"):
+            self._hook(self._group("other"), self._group(matcher=m))
+            self.assertEqual(self._start(), H.PIPEFAIL, m)
+        own = os.path.join(H.HOOK_DIR, "ev_hook.py")
+        for cmd in (own, "python3 '%s'" % own, "python3 %s 2>/dev/null" % own):
+            self._hook(self._group(cmd))
+            self.assertEqual(self._start(), H.PIPEFAIL, cmd)
+        self._hook(enc="utf-8-sig")
+        self.assertEqual(self._start(), H.PIPEFAIL)
+        second = os.path.join(self.tmp, "home-claude-2")   # another account folder: its own settings decide
+        with mock.patch.object(H, "CLAUDE_DIR", second):
+            self.assertEqual(self._start(), "")
+            self._hook(root=second)
+            self.assertEqual(self._start(), H.PIPEFAIL)
+        home = os.path.join(self.tmp, "my home")
+        with mock.patch.object(H, "HOOK_DIR", os.path.join(home, "code", "hooks")), mock.patch.object(H, "HOME_DIR", home), \
+                mock.patch.dict(os.environ, {"HOME": home}):
+            for cmd in ('python3 "$HOME/code/hooks/ev_hook.py"', 'python3 "${HOME}/code/hooks/ev_hook.py"', "python3 ~/code/hooks/ev_hook.py",
+                        'python3 "%s/code/hooks/ev_hook.py"' % home):
+                self._hook(self._group(cmd))
+                self.assertEqual(self._start(), H.PIPEFAIL, cmd)
+        with mock.patch.object(H, "HOOK_DIR", "C:\\Users\\a b\\code\\hooks"):
+            self._hook(self._group('"C:\\Python\\python.exe" "C:\\Users\\a b\\code\\hooks\\ev_hook.py"'))
+            self.assertEqual(self._start(), H.PIPEFAIL)
+        os.remove(os.path.join(self.user, "settings.json"))
+        plug = os.path.join(self.tmp, "cache", "hooks")   # plugin: hooks.json beside the script, nothing in settings.json
+        os.makedirs(plug)
+        shutil.copy(os.path.join(os.path.dirname(H.HOOK_DIR), "plugin", "hooks", "hooks.json"), plug)
+        with mock.patch.object(H, "HOOK_DIR", plug):
+            self.assertEqual(self._start(), H.PIPEFAIL)
+        self.assertEqual(self._start(), "")
+
+    def test_pipefail_line_as_setup_claude_writes_it(self):
+        """R2: the hooks of `setup-claude --write`, also for a code folder with a space or an apostrophe."""
+        self._repo()
+        cli = _cli.fresh()
+        for name in ("code", "my code", "o'brien", "o'brien's code"):
+            hooks = os.path.join(self.tmp, name, "hooks")
+            os.makedirs(os.path.join(self.tmp, name, "plugin", "hooks"))
+            shutil.copy(os.path.join(os.path.dirname(H.HOOK_DIR), "plugin", "hooks", "hooks.json"), os.path.join(self.tmp, name, "plugin", "hooks"))
+            self._settings(cli.setup_hooks("/usr/bin/python3", os.path.join(self.tmp, name)))
+            self.assertEqual(self._start(), H.TODO, name)   # another folder's hook
+            with mock.patch.object(H, "HOOK_DIR", hooks):
+                self.assertEqual(self._start(), H.TODO + "\n" + H.PIPEFAIL, name)
+
+    @unittest.skipUnless(os.name == "posix", "a backslash is a separator on Windows")
+    def test_pipefail_line_escaped_space(self):
+        """R2"""
+        self._repo()
+        with mock.patch.object(H, "HOOK_DIR", "/a b/hooks"):
+            self._hook(self._group("python3 /a\\ b/hooks/ev_hook.py"))
+            self.assertIn(H.PIPEFAIL, self._start())
+
+    def test_pipefail_line_needs_a_repo(self):
+        """R2"""
+        self._hook()
+        self._w("ok", _pipe("ok"))
+        with mock.patch.object(H, "_git_root", lambda d: ""):   # the tmp folder may itself lie in a repo
+            self.assertEqual(self._start(), H.brief(self.tmp))
+
+    def test_pipefail_line_size_and_cap(self):
+        """R3"""
+        self.assertLessEqual(len(H.PIPEFAIL.encode("utf-8")), 200)
+        self.assertNotIn("\n", H.PIPEFAIL)
+        self._repo()
+        for i in range(30):
+            self._w("p%02d" % i, _pipe("p%02d" % i, title="긴 제목 " * 10, use="u" * 120))
+        full = H.brief(self.tmp)
+        self.assertIn("more (see", full)
+        self._hook()
+        self.assertEqual(self._start(), "\n".join((full, H.TODO, H.PIPEFAIL)))
 
 
 if __name__ == "__main__":

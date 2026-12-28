@@ -268,7 +268,7 @@ class _Frame(object):
         self.loop = kind in _PHASE["do"] or bool(up and up.loop)
         self.maybe = bool(up and (up.maybe or up.ors))
         self.up_ands = bool(up and (up.ands or up.up_ands))
-        self.touched, self.first = set(), len(runs)
+        self.touched, self.first, self.done = set(), len(runs), len(runs)   # done: runs before it are not in the last list
         self.start(state, runs)
 
     def start(self, state, runs):
@@ -386,7 +386,7 @@ def _runs(ev, cwd):
     """(every run in the line, commands that take time, Gradle commands as (countable, test run))"""
     state = {"cwd": cwd, "pipefail": False, "errexit": False, "left": False, "cut": False, "room": [MAX_EXPAND],
              "$HOME": os.path.expanduser("~")}
-    runs, conns, others, stack, sep, gradle = [], [], 0, [], False, []
+    runs, conns, others, stack, sep, gradle, left = [], [], 0, [], False, [], 0   # left: runs before the last `exit`
     f = _Frame("top", None, state, runs)
     for i, e in enumerate(ev):
         to_pipe = ev[i + 1:i + 2] == [("op", "|")]
@@ -407,7 +407,7 @@ def _runs(ev, cwd):
                 state.update(dict.fromkeys(f.pend))
                 if op == "&":   # the whole list ran in a background subshell
                     for r in runs[f.run0:]:
-                        r["bg"] = True
+                        r["bg"] = r["any"] = True   # `wait $!` can hand its code on
                     state = dict(f.at, left=state["left"])   # zsh: `exit 4 || x & y` ends the shell too
                 f.start(state, runs)
             continue
@@ -422,6 +422,7 @@ def _runs(ev, cwd):
                 r.update(fail=False, maybe=r["maybe"] or opened is False)
             for r in runs[g.first:] if to_pipe or _diverts(e[1]) else ():
                 r["cut"] = True
+                r["code"] = r["code"] and (not to_pipe or g.saved["pipefail"] is not False)
                 r["part"] = r["part"] or _drops(ev, i, e[1], len(runs) - g.first)
             if g.dead or g.kind == "(" or f.piped or to_pipe:
                 state = g.saved
@@ -438,6 +439,9 @@ def _runs(ev, cwd):
         if sep:
             conns.append(";")
             sep = False
+            for r in runs[f.done:] if not f.ctl else ():   # ⚠not in an `if` or a loop: which of its lists ends the line is not read
+                r["last"] = False
+            f.done = len(runs)
         f.neg = f.neg or e[-1]   # `! a | b` turns the code of the whole pipe
         if e[0] == "open":
             stack.append(f)
@@ -460,6 +464,8 @@ def _runs(ev, cwd):
             elif not to_pipe:
                 state.update(dict.fromkeys(done[0]))
             state["left"] = inner["left"]
+            if words[:1] in (["exit"], ["return"]):   # `exit $?`, `[ $rc = 0 ] || exit 1`: any run before it may be the reason
+                left = len(runs)
             continue
         f.ok = False
         others += 1
@@ -474,6 +480,8 @@ def _runs(ev, cwd):
                 "kind": kind, "dir": _join(state["cwd"], folder), "bg": False, "at": len(conns), "limited": limited,
                 "runner": runner(rest), "gradle": is_gradle(rest), "sure": sure_gradle(rest), "pick": picks_go(rest), "loop": f.loop,
                 "cut": to_pipe or state["cut"] or _diverts(e[2]), "part": state["cut"] or _drops(ev, i, e[2]), "ctl": f.ctl or f.neg or bool(state["left"]),
+                # last: in the last list of the line · code: its exit code gets through its pipe · any: it may end the line from anywhere
+                "last": True, "code": not to_pipe or state["pipefail"] is not False, "any": state["errexit"] is not False,
                 "maybe": f.maybe or f.ors or state["left"] is True or opened is False, "ands": f.ands or f.up_ands,
                 # ⚠`timeout` replaces the code (124), and a failed redirect exits 1 before the run starts
                 "fail": opened and not limited and state["errexit"] is False
@@ -481,7 +489,8 @@ def _runs(ev, cwd):
         state["cut"] = state["cut"] or words == ["exec"] and _diverts(e[2])   # `exec > log`: for the rest of the line
         state["left"] = words[0] == "exec" and len(words) > 1 or state["left"]
     bad = max([k for k, c in enumerate(conns) if c != "&&"] or [-1])
-    for r in runs:
+    for k, r in enumerate(runs):
+        r["last"] = r["last"] or r["any"] or k < left
         clean = not (r["ctl"] or r["maybe"] or r["bg"])
         r["ok"] = clean and r["at"] > bad
         r["fail"] = clean and r["fail"] and not r["ands"] and r["at"] == len(conns)
@@ -502,6 +511,8 @@ def find(cmd, cwd):
             # ⚠`npm test; npm run test:e2e`: 0 says nothing about the first run
             "own_ok": all(r["ok"] for r in same),
             "own_fail": any(r["fail"] for r in same) and all(r["dir"] == top["dir"] for r in same),
+            # ⚠A code other than 0 may come from such a run while its summary, read from cut output, is green. In doubt True.
+            "red_cut": any(r["last"] and r["code"] and r["cut"] for r in same),
             "started": True if True in began else None if began else False,
             "alone": others == 1 and not top["loop"],
             "limited": any(r["limited"] for r in same),

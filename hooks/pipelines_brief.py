@@ -7,7 +7,8 @@ Chouette's «Apply» mode (config `pipeline_apply`) picks the how-to line (auto 
 ⚠Metadata only: name · title · use · stage titles · missing agent names — never `task` or `rules` text.
 UserPromptSubmit re-sends the brief only when the pipeline set changed since this session's last brief
 (fingerprint in <data dir>/plbrief/<sid>) -- a pipeline created mid-session is otherwise never announced.
-SessionStart also carries one TODO line (Chouette «To-do» via the chouette_todo MCP tool) in a git repo, with or without pipelines.
+SessionStart also carries one TODO line (Chouette «To-do» via the chouette_todo MCP tool) in a git repo, with or without pipelines,
+and last the PIPEFAIL line when this account runs Chouette's evidence hook (Claude Code only).
 ⚠Never blocks a session: any failure prints nothing and exits 0. Stdlib only, Python 3.9 (/usr/bin/python3).
 """
 import glob
@@ -55,6 +56,10 @@ STRICT = "Strict mode is on: file edits need an open run."   # <project>/.claude
 # ⚠No file path: items live in the Chouette data dir, written only by the MCP tool (nothing in the repo).
 TODO = ("To-do list: record each person-level request with the chouette_todo tool (add; start when you begin, one per "
         "session, open if paused; done when finished); never write a to-do file in the repo; skip if the tool is unavailable.")
+# Why: `npm test | tail` ends with tail's exit code, so hooks/ev_hook.py can only guess the result from the text. ⚠At most 200 bytes (tests).
+PIPEFAIL = ("Test runs: start a test command whose output you filter (grep, head, tail) with `set -o pipefail;` and keep its "
+            "summary lines in the output; tell subagents the same.")
+HOOK_DIR = os.path.dirname(os.path.abspath(__file__))   # patched in tests
 # Chouette's «Apply» setting (chouette/prefs.py `pipeline_apply`): auto = HOW, ask = HOW_ASK, off = no output.
 BRIEF_DIR = os.path.join(os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp"), "plbrief")   # patched in tests
 SID = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
@@ -205,6 +210,40 @@ def _todo_line(cwd):
     return TODO
 
 
+def _ev_in(p):
+    """True when the hooks file `p` runs ev_hook.py of this folder after every Bash call. ⚠Only tested for a match, never shown or stored."""
+    for g in json.loads(_read_file(p).decode("utf-8-sig"))["hooks"]["PostToolUse"]:
+        m = g.get("matcher")
+        if g.get("if") or not (m in (None, "", "*", ".*") or "Bash" in [x.strip() for x in m.split("|")]):
+            continue
+        for h in g["hooks"]:
+            c = h.get("command")
+            if h.get("if") or not isinstance(c, str):
+                continue
+            c = c.replace("${CLAUDE_PLUGIN_ROOT}", os.path.dirname(HOOK_DIR)).replace("\\ ", " ")
+            c = re.sub(r"(^|\s)~(?=[/\\])", lambda t: t.group(1) + HOME_DIR, os.path.expandvars(c))
+            for d in (HOOK_DIR, os.path.realpath(HOOK_DIR)):
+                d = os.path.join(d, "ev_hook.py")
+                *want, c1 = (os.path.normcase(x).replace("\\", "/") for x in (d, d.replace("'", "'\\''"), c))   # `'\''`: as setup-claude quotes it
+                if any(re.search(r"(?:^|[\s\"'])" + re.escape(w) + r"(?:[\s\"']|$)", c1) for w in want):
+                    return True
+    return False
+
+
+def _pipefail_line(cwd):
+    """PIPEFAIL in a git repo when the evidence hook is on: in the plugin's own hooks.json or this account's settings.json, else "".
+    ⚠Any doubt (odd JSON, a hook of another clone or of a project) = no line."""
+    if not (isinstance(cwd, str) and os.path.isabs(cwd) and _git_root(cwd)):
+        return ""
+    for p in (os.path.join(HOOK_DIR, "hooks.json"), os.path.join(CLAUDE_DIR, "settings.json")):
+        try:
+            if _ev_in(p):
+                return PIPEFAIL
+        except Exception:
+            pass
+    return ""
+
+
 def _clip(s, n):
     s = " ".join(str(s).split())
     return s if len(s) <= n else s[:n - 1] + "…"
@@ -258,13 +297,12 @@ def _short(d):
     return "~/" + d[len(h):] if d.startswith(h) else d
 
 
-PL_READ_MAX = 1 << 20   # bytes of one pipeline file
+PL_READ_MAX = 1 << 20   # bytes of one pipeline or settings file
 
 
-def _read_pl(proj, name):
-    """Same as plf_base.read_pl (this hook imports no sibling). Parsed <proj>/.claude/pipelines/<name>.json; OSError or ValueError when it cannot be read.
-    ⚠A repo file: a FIFO blocks a plain open() and a link to /dev/zero never ends, and this runs on every tool call."""
-    p = os.path.join(proj, ".claude", "pipelines", name + ".json")
+def _read_file(p):
+    """Bytes of the regular file `p`; OSError when it cannot be read.
+    ⚠A FIFO blocks a plain open() and a link to /dev/zero never ends."""
     if not stat.S_ISREG(os.stat(p).st_mode):
         raise OSError("not a regular file")
     with open(os.open(p, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)), "rb") as f:
@@ -273,7 +311,12 @@ def _read_pl(proj, name):
         b = f.read(PL_READ_MAX + 1)
     if len(b) > PL_READ_MAX:
         raise OSError("file too large")
-    return json.loads(b.decode("utf-8"))
+    return b
+
+
+def _read_pl(proj, name):
+    """Same as plf_base.read_pl (this hook imports no sibling). Parsed <proj>/.claude/pipelines/<name>.json; OSError or ValueError when it cannot be read."""
+    return json.loads(_read_file(os.path.join(proj, ".claude", "pipelines", name + ".json")).decode("utf-8"))
 
 
 def _strict(d):
@@ -430,7 +473,8 @@ def main(argv=None):
             return 0
         text = brief(cwd, dirs[1:], plat)
         if event == "SessionStart":   # ⚠independent of «Apply» off: the to-do list is not a pipeline
-            text = "\n".join(x for x in (text, _todo_line(cwd)) if x)
+            # ⚠Outside brief() and its byte cap: these lines never push out a pipeline line
+            text = "\n".join(x for x in (text, _todo_line(cwd), _pipefail_line(cwd) if plat == "cc" else "") if x)
         if text:
             sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}},
                                         ensure_ascii=False))

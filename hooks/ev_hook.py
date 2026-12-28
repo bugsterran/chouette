@@ -515,10 +515,13 @@ def handle(ev):
         return None
     if run and (odd or not run["own_ok" if ok else "own_fail"] or not ok and _idle(ev, run, rc)):
         res, st = _step(ev, step, secs, run)
-        if res == "pass" and (run["limited"] or not ok and run["alone"]):
+        # ⚠The exit code is not 0 and can be the run's (`set -o pipefail; vitest run | grep Tests`): the filter may have dropped the line that
+        #   says why. Only when output was cut: `npm test && git commit` with a red commit keeps its pass.
+        hidden, seen = (odd or not ok) and run["red_cut"], res == "pass"
+        if res == "pass" and (run["limited"] or not ok and run["alone"] or hidden):
             res, st = "unknown", dict(st, n=None, failed=None, skip=None)   # `timeout 60 go test ./... | tail` cut off after a green package
         # ⚠A run that may not have started (`a && npm test | tail` with a red `a`) leaves a row only when its summary is there.
-        if res == "unknown" and not (run["started"] or run["started"] is None and ok):
+        if res == "unknown" and not seen and not (run["started"] or run["started"] is None and ok):
             return None
         return _write(dict(row, kind="run", dirty=None, res=res, src="none" if res == "unknown" else "sum", steps=[st]))
     out = git_status(repo)
