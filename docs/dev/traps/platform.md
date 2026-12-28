@@ -4,6 +4,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **Uninstall: the default account, and a clone that is already gone** (`chouette/setup_remove.py` `_mcp_files` · `_owner`).
+  - `CLAUDE_CONFIG_DIR=~/.claude` is not the default account: Claude Code then reads `~/.claude/.claude.json`, not `~/.claude.json`. ⇒ The default runs `claude mcp remove` with the variable unset; both files are checked.
+  - A hook whose script is gone exits 2 and blocks every prompt. ⇒ A missing `hooks/<shipped name>.py` counts as ours.
+  - ⚠A script that exists outside a Chouette tree is foreign; a detached disk, no permission, or `&&` `;` `|` after the script = kept and named.
+  - ⚠A folder named by a session record, the registry, prefs or `CLAUDE_CONFIG_DIR` may be a project's `.claude` (relative variable): only `~/.claude`, `~/.claude-*` or a folder with its own `.claude.json` outside a repo is written (`_is_account`).
+  - ⚠Never preview a settings file with a whole-file diff: `hook_connect._mask` works per line, so a one-line file printed its `env` values. Only the `hooks` member goes in.
+  - ⚠On Windows `/c/x` (Git Bash) must become `C:/x` before the stat, or a live foreign script reads as gone. Tests: `tests/test_cli_setup_remove.py`.
+
 - **`start --install-service` said success with the service booted out** (`chouette_cli.py` `install_service`).
   - Cause: an existing plist returned 0 at once, although nothing had answered on the port.
   - ⇒ It runs `launchctl bootstrap` again on the kept plist and waits on the port that plist names. Tests: `tests/test_cli.py` `InstallAgain`.

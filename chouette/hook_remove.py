@@ -94,16 +94,17 @@ def _find(proj, rm):
     return None, (404, HR_E_GONE)
 
 
-def _plan(hit):
-    """-> (new raw, diff, what) or None when the edit can't be proven to touch only that entry."""
-    raw, d, ev, gi, hi = hit["raw"], hit["d"], hit["ev"], hit["gi"], hit["hi"]
+def cut(raw, d, hits, shown):
+    """-> (new raw, diff) of settings bytes `raw` (parsed `d`) without the hooks `hits` [(event, group index, hook index)], or None when
+    the edit can't be proven to touch only them. A group or event that ends empty goes too."""
     hooks = copy.deepcopy(d["hooks"])
-    grp = hooks[ev][gi]
-    h = grp["hooks"].pop(hi)
-    if not grp["hooks"]:
-        hooks[ev].pop(gi)
-    if not hooks[ev]:
-        del hooks[ev]
+    for ev, gi, hi in sorted(hits, key=lambda x: x[1:], reverse=True):   # from the end: earlier indexes stay valid
+        grp = hooks[ev][gi]
+        grp["hooks"].pop(hi)
+        if not grp["hooks"]:
+            hooks[ev].pop(gi)
+        if not hooks[ev]:
+            del hooks[ev]
     bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
     try:
         text = raw[len(bom):].decode("utf-8")
@@ -126,13 +127,23 @@ def _plan(hit):
     if not ok or len(oh) != 1 or len(nh) != 1 or [x[0] for x in om[1]] != [x[0] for x in nm[1]] \
             or text[:oh[0][3]] != new[:nh[0][3]] or text[oh[0][4]:] != new[nh[0][4]:]:
         return None
-    diff = hook_connect._diff(text, new, hook_connect._shown(hit["path"]),
-                              hook_connect._lines_of(text, [(oh[0][1], oh[0][4])]),
+    diff = hook_connect._diff(text, new, shown, hook_connect._lines_of(text, [(oh[0][1], oh[0][4])]),
                               hook_connect._lines_of(new, [(nh[0][1], nh[0][4])]))
+    return bom + new.encode("utf-8"), diff
+
+
+def _plan(hit):
+    """-> (new raw, diff, what) or None when the edit can't be proven to touch only that entry."""
+    ev, gi, hi = hit["ev"], hit["gi"], hit["hi"]
+    res = cut(hit["raw"], hit["d"], [(ev, gi, hi)], hook_connect._shown(hit["path"]))
+    if res is None:
+        return None
+    grp = hit["d"]["hooks"][ev][gi]
+    h = grp["hooks"][hi]
     c = h.get("command") if h.get("type", "command") == "command" else None
     what = {"ev": str(ev), "matcher": grp.get("matcher") if isinstance(grp.get("matcher"), str) else "",
             "cmd": harness.cmd_name(c) if isinstance(c, str) else str(h.get("type") or "")[:harness.HN_CMD_MAX], "src": hit["src"]}
-    return bom + new.encode("utf-8"), diff, what
+    return res[0], res[1], what
 
 
 def remove(req):

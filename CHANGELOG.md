@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `chouette setup-claude --remove` disconnects Claude Code after a manual setup: it removes Chouette's hooks and MCP server from every account folder, also when the clone was already moved or deleted. It shows the changes, asks once and backs up each file first.
+
 ### Changed
 
 - Overview: with no live session, the page says what to do next.

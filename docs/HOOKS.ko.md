@@ -30,7 +30,7 @@
 | `room_auto.py` | `SessionStart` | `room-map.json` 의 경로별 방에 들어간다(선택. 플러그인에는 없다) |
 
 플러그인(`scripts/build_plugin.py`)이 `room_auto.py` 를 뺀 12개를 모두 등록한다(`hooks/pyrun.sh` 경유라 Windows 에서는 Git Bash 가 필요하다). `python3 -m chouette setup-claude`(Windows: `py -m chouette setup-claude`)는 이 클론 경로로
-같은 훅 12개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
+같은 훅 12개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. `--remove` 는 모든 계정 폴더에서 다시 뺀다([제거](GETTING-STARTED.ko.md#제거)). ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
 
 ⚠도구 호출을 거부하는 훅은 `pl_mark.py`, `pl_flow.py` 뿐이고(플러그인·수동 모두), `.claude/pipelines/*.json` 이 있는 프로젝트에서만이다
 (아래 참고). 나머지 훅은 문맥을 더하거나 표시 파일을 쓸 뿐이다.

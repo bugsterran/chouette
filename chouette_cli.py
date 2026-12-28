@@ -16,6 +16,7 @@ doctor  one OK/FAIL line per setup check (Python, git, claude, hooks, viewer; Wi
 setup-claude [--mailbox-mcp DIR]
         prints the `claude mcp add` lines and the hooks JSON block with this clone's real paths; writes nothing.
         --write shows the MCP command and a settings.json diff, asks, then backs up, merges hooks and registers MCP.
+        --remove takes Chouette's own hooks and MCP registration out of every account folder (chouette/setup_remove.py).
 approve arm|reset
         arm: prints a one-time code (also in DATA_DIR/approve/arm) to type into Settings › «Features» within 10 minutes; one try.
         reset: moves the registered passkey to DATA_DIR/tool-trash/ (macOS only; the viewer cannot remove it).
@@ -36,6 +37,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import urllib.request
 import webbrowser
 
@@ -157,10 +159,10 @@ MSG = {
     "st_dead": (" (실행 중 아님)", " (not running)"),
     "st_unowned": ("%d 포트에 무언가 응답합니다 (실행 기록 없음)", "something answers on %d (no run record)"),
     "usage": ("사용법: {cmd} start [--port N] [--open] [--demo] [--install-service] | stop [--port N] | status [--port N]"
-              " | setup-claude [--mailbox-mcp DIR] [--write [--yes]] | doctor [--port N]"
+              " | setup-claude [--mailbox-mcp DIR] [--write [--yes]] | setup-claude --remove [--yes] | doctor [--port N]"
               " | approve arm|reset | redcheck --pipeline P.json --stage S --repo R",
               "usage: {cmd} start [--port N] [--open] [--demo] [--install-service] | stop [--port N] | status [--port N]"
-              " | setup-claude [--mailbox-mcp DIR] [--write [--yes]] | doctor [--port N]"
+              " | setup-claude [--mailbox-mcp DIR] [--write [--yes]] | setup-claude --remove [--yes] | doctor [--port N]"
               " | approve arm|reset | redcheck --pipeline P.json --stage S --repo R"),
     "apv_mac": ("승인(Approvals)은 macOS 에서만 됩니다.", "Approvals work on macOS only."),
     "apv_haskey": ("패스키가 이미 등록되어 있습니다 — 먼저 `{cmd} approve reset`", "A passkey is already registered — run `{cmd} approve reset` first."),
@@ -233,6 +235,50 @@ MSG = {
     "setup_pkg": ("# 먼저 GitHub 의 Chouette 플러그인을 권합니다 (Claude Code: /plugin marketplace add bugsterran/chouette) — 아래는 수동 설정입니다",
                   "# Prefer the Chouette plugin from GitHub first (Claude Code: /plugin marketplace add bugsterran/chouette) — manual setup below"),
     "w_mcp_ok": ("MCP: chouette 를 등록했습니다.", "MCP: chouette registered."),
+    "r_hooks": ("%s 에서 지울 Chouette 훅 %d개:", "%s: %d Chouette hook(s) to remove:"),
+    "r_clean": ("지울 것이 없습니다.", "Nothing to remove here."),
+    "r_broken": ("건너뜀: %s 를 JSON 객체로 읽지 못했습니다. 파일을 고친 뒤 다시 실행하세요.",
+                 "Skipped: %s is not a valid JSON object. Fix the file and run this again."),
+    "r_symlink": ("건너뜀: %s 는 심볼릭 링크입니다. 실제 파일에서 Chouette 훅을 직접 지우세요.",
+                  "Skipped: %s is a symlink. Remove the Chouette hooks from the real file by hand."),
+    "r_unsafe": ("건너뜀: %s 는 안전하게 고칠 수 없는 형식입니다(중복 키 등). Chouette 훅을 직접 지우세요.",
+                 "Skipped: %s can't be edited safely (a repeated key?). Remove the Chouette hooks by hand."),
+    "r_hand": ("직접 확인하고 고치세요 — %s:", "Check and edit by hand — %s:"),
+    "r_notacct": ("계정 폴더가 아니라 고치지 않습니다. 직접 고치세요 — %s:", "Not an account folder, edit by hand — %s:"),
+    "r_foreign": ("그대로 둠(Chouette 훅이 아님) — %s: %s", "Kept, not a Chouette hook — %s: %s"),
+    "r_mcp_run": ("MCP 등록 해제 — 실행할 명령:\n  %s", "MCP — will run:\n  %s"),
+    "r_mcp_noclaude": ("MCP: `claude` 를 PATH 에서 찾지 못했습니다 — 직접 실행하세요:\n  %s",
+                       "MCP: `claude` is not on PATH — run it yourself:\n  %s"),
+    "r_mcp_other": ("그대로 둠: %s 의 MCP 서버 `chouette` 는 이 도구의 서버가 아닙니다.",
+                    "Kept: the MCP server `chouette` in %s is not this tool's server."),
+    "r_mcp_unread": ("MCP: %s 를 읽지 못했습니다 — `chouette` 가 등록되어 있다면 직접 실행하세요:\n  %s",
+                     "MCP: cannot read %s — if `chouette` is registered there, run it yourself:\n  %s"),
+    "r_mcp_ok": ("MCP: chouette 등록을 해제했습니다 — %s", "MCP: chouette removed from %s"),
+    "r_mcp_fail": ("MCP 등록 해제 실패 (rc=%s) — 직접 실행하세요:\n  %s", "MCP removal failed (rc=%s) — run it yourself:\n  %s"),
+    "r_left": ("자동으로 지우지 않는 것 — 직접 정리하세요:", "Not removed automatically — clean these up yourself:"),
+    "r_plugin": ("Chouette 플러그인 (%s):", "The Chouette plugin (%s):"),
+    "r_plugin_proj": ("일부 프로젝트에만 설치된 Chouette 플러그인 (%s) — 해당 프로젝트 폴더에서 실행하세요:",
+                      "The Chouette plugin, installed for some projects (%s) — run these in the project's folder:"),
+    "r_env": ("`env` 의 %s 줄: %s", "The `env` line %s in %s"),
+    "r_cli": ("다른 CLI 파일의 Chouette 항목: %s", "Chouette entries in another CLI's file: %s"),
+    "r_ask": ("지울까요? [y/N] ", "Remove? [y/N] "),
+    "r_notty": ("터미널이 아니라 묻지 못했습니다 — 아무것도 지우지 않았습니다. 지우려면 --yes 를 붙이세요.",
+                "Not a terminal, cannot ask — nothing removed. Add --yes to remove."),
+    "r_cancel": ("취소했습니다 — 아무것도 지우지 않았습니다.", "Cancelled — nothing removed."),
+    "r_wrote": ("%s 에서 훅 %d개를 지웠습니다.", "%s: removed %d hook(s)."),
+    "r_changed": ("건너뜀: %s 가 미리보기 뒤에 바뀌었습니다. 다시 실행하세요.", "Skipped: %s changed after the preview. Run this again."),
+    "r_fail": ("%s 를 쓰지 못했습니다: %s", "Could not write %s: %s"),
+    "r_nothing": ("계정 폴더에 지울 Chouette 훅이나 MCP 등록이 없습니다.",
+                  "Nothing to remove: no Chouette hooks or MCP registration in the account folders."),
+    "r_restart": ("열려 있는 세션마다 Claude Code 를 다시 시작하세요.", "Restart Claude Code in every open session."),
+    "r_delete": ("코드는 그 다음에 지우세요.", "Delete the code only after that."),
+    "r_clis_first": ("위 목록의 다른 CLI 파일부터 정리하고, 코드는 그 다음에 지우세요: 그 훅들도 이 코드를 실행합니다.",
+                     "Clean up the other CLIs' files listed above first, and delete the code only after that: those hooks run it too."),
+    "r_more": ("위 목록에 없는 계정 폴더가 있다면 CLAUDE_CONFIG_DIR 를 그 폴더로 지정해 다시 실행하세요.",
+               "An account folder that is not listed above needs another run with CLAUDE_CONFIG_DIR set to it."),
+    "r_partial": ("아직 남은 것이 있습니다(위 참고). 정리하기 전에는 코드를 지우지 마세요: 스크립트가 없는 훅은 모든 프롬프트를 막습니다.",
+                  "Something is still in place (see above). Don't delete the code before you clean it up: a hook whose script is gone "
+                  "blocks every prompt."),
     "w_mcp_fail": ("MCP 등록 실패 (rc=%s) — 직접 실행하세요:\n  %s", "MCP registration failed (rc=%s) — run it yourself:\n  %s"),
 }
 
@@ -905,8 +951,8 @@ def claude_home():
     return _scfg.claude_home()
 
 
-def plugin_scopes(home):
-    """Scopes of the enabled `chouette@...` plugin installs with an existing installPath in this account's registry."""
+def plugin_scopes(home, off=False):
+    """Scopes of the enabled `chouette@...` plugin installs with an existing installPath in this account's registry; `off` = disabled ones too."""
     def load(p):
         try:
             with open(p, encoding="utf-8") as f:
@@ -922,7 +968,7 @@ def plugin_scopes(home):
             en.update(e)
     out = []
     for k, insts in (reg.items() if isinstance(reg, dict) else ()):
-        if str(k).partition("@")[0] != "chouette" or en.get(k, True) is False:   # missing key = enabled
+        if str(k).partition("@")[0] != "chouette" or (en.get(k, True) is False and not off):   # missing key = enabled
             continue
         for inst in insts if isinstance(insts, list) else ():
             ip = inst.get("installPath") if isinstance(inst, dict) else None
@@ -1087,6 +1133,12 @@ def cmd_setup_write(python, yes=False):
 
 
 def cmd_setup_claude(rest):
+    if "--remove" in rest:
+        if set(rest) - {"--remove", "--yes"}:     # it deletes: any other word is a mistake, not something to ignore
+            print(t("usage"))
+            return 2
+        from chouette import setup_remove    # lazy: the launcher must not pull the viewer package at import
+        return setup_remove.run(types.SimpleNamespace(**globals()), "--yes" in rest)
     if "--write" in rest:
         return cmd_setup_write(setup_python(), "--yes" in rest)
     mbx = None

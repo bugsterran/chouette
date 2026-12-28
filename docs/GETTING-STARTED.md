@@ -261,19 +261,20 @@ Keep this order: disconnect first, delete the code after that.
 
 1. Disconnect Claude Code.
    - Plugin: `claude plugin uninstall chouette@chouette`, then `claude plugin marketplace remove chouette`.
-   - Manual setup (§5): remove from `~/.claude/settings.json` every hook whose command points into the clone (or the
-     pipx/uv install), then run `claude mcp remove chouette -s user`.
+   - Manual setup (§5): in the clone, run `python3 -m chouette setup-claude --remove` (Windows:
+     `py -m chouette setup-claude --remove`; pipx/uv: `chouette setup-claude --remove`). It covers every account folder
+     it can find: shows a diff per file, asks once, backs up, then removes only Chouette's hooks and MCP server and names what is left.
+     An account folder missing from its list needs another run with `CLAUDE_CONFIG_DIR` set to that folder.
+     By hand: in each account's `settings.json`, delete the hooks that point into the clone (or the pipx/uv install),
+     then run `claude mcp remove chouette -s user`.
      ⚠ A hook whose script is gone exits with code 2, and Claude Code then blocks every prompt.
-   - In the `env` block of `~/.claude/settings.json`, remove `MAILBOX_DIR` (§5) and the telemetry lines from §4 if you added them for
+   - In the `env` block of each account's `settings.json`, remove `MAILBOX_DIR` (§5) and the telemetry lines from §4 if you added them for
      Chouette. Keep the telemetry lines if they send to another collector.
-   - Several accounts: repeat all of this for every account folder you set up (each `CLAUDE_CONFIG_DIR`). Edit that
-     folder's `settings.json` and put the folder in front of each `claude` command. For `~/.claude-work`
-     (first two lines: plugin; last line: manual setup):
+   - Several accounts: put the account folder in front of each `claude` command. For `~/.claude-work`:
 
      ```sh
      CLAUDE_CONFIG_DIR=~/.claude-work claude plugin uninstall chouette@chouette
      CLAUDE_CONFIG_DIR=~/.claude-work claude plugin marketplace remove chouette
-     CLAUDE_CONFIG_DIR=~/.claude-work claude mcp remove chouette -s user
      ```
 
      In PowerShell, run `$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-work"` first, then the plain commands.
@@ -301,7 +302,7 @@ Keep this order: disconnect first, delete the code after that.
 | Page does not load | `python3 -m chouette status`, then start it (service: `launchctl kickstart -k ...`; Windows: `schtasks /Run /TN Chouette`) |
 | A code change does not show | The page is built at start. Restart the viewer. |
 | No sessions listed | Check that `~/.claude/projects/` has recent `.jsonl` files. With `CLAUDE_CONFIG_DIR` set, the viewer must see the same variable (launchd: `EnvironmentVariables`) |
-| Every prompt is blocked after the clone was moved or deleted | `settings.json` still has hooks that point to the old folder. Remove them, run `claude mcp remove chouette -s user`, then set up again from the new folder (§5). With several accounts, do this in every account folder ([Uninstall](#uninstall), step 1) |
+| Every prompt is blocked after the clone was moved or deleted | `settings.json` still has hooks that point to the old folder. In the new clone, run `python3 -m chouette setup-claude --remove`, then `python3 -m chouette setup-claude --write` (once per account, with its `CLAUDE_CONFIG_DIR`). No clone left: clone again first, or remove the hooks by hand ([Uninstall](#uninstall), step 1) |
 | MCP tools say "not reachable" | The viewer is down or just restarted. Call again. With a custom `MAILBOX_DIR`, Claude Code must see the same variable (§5) |
 | MCP tools missing | Only sessions started after `claude mcp add` have them |
 | `claude` is not recognized | Open a new terminal; the open one has the old PATH |

@@ -30,7 +30,7 @@ Every hook is standalone stdlib Python 3.9 and follows two rules:
 | `room_auto.py` | `SessionStart` | joins rooms by path from `room-map.json` (optional, not in the plugin) |
 
 The plugin (`scripts/build_plugin.py`) registers the twelve hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m chouette setup-claude` (Windows: `py -m chouette setup-claude`) prints the
-same twelve hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
+same twelve hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). `--remove` takes them out again, in every account folder ([Uninstall](GETTING-STARTED.md#uninstall)). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
 
 ⚠`pl_mark.py` and `pl_flow.py` are the only hooks that deny a tool call (plugin or manual), and only in a
 project with `.claude/pipelines/*.json` (details below). Every other hook only adds context or writes a marker.

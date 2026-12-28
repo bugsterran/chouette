@@ -257,19 +257,19 @@ claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run 
 
 1. Claude Code 연결을 끊는다.
    - 플러그인: `claude plugin uninstall chouette@chouette` 다음 `claude plugin marketplace remove chouette`.
-   - 수동 설정(5장): `~/.claude/settings.json` 에서 명령이 클론(또는 pipx/uv 설치 폴더)을 가리키는 훅을 모두 지우고
+   - 수동 설정(5장): 클론에서 `python3 -m chouette setup-claude --remove` 를 실행한다(Windows:
+     `py -m chouette setup-claude --remove`, pipx/uv: `chouette setup-claude --remove`). 찾을 수 있는 계정 폴더를 한 번에 처리한다.
+     목록에 없는 계정 폴더는 `CLAUDE_CONFIG_DIR` 를 그 폴더로 지정해 한 번 더 실행한다. 파일마다 diff 를 보여 주고 한 번 묻고 백업한 뒤 Chouette 훅과 MCP 서버만 지우고, 남은 것을 알려 준다.
+     손으로 하려면 계정마다 `settings.json` 에서 클론(또는 pipx/uv 설치 폴더)을 가리키는 훅을 지우고
      `claude mcp remove chouette -s user` 를 실행한다.
      ⚠ 스크립트가 없어진 훅은 종료 코드 2 로 끝나고, 그러면 Claude Code 가 모든 프롬프트를 막는다.
-   - `~/.claude/settings.json` 의 `env` 블록에서 `MAILBOX_DIR`(5장)와 Chouette 용으로 넣은 4장의 텔레메트리 줄을 지운다.
+   - 계정마다 `settings.json` 의 `env` 블록에서 `MAILBOX_DIR`(5장)와 Chouette 용으로 넣은 4장의 텔레메트리 줄을 지운다.
      다른 수집기로 보내는 텔레메트리 줄이면 그대로 둔다.
-   - 계정이 여러 개면 설정해 둔 계정 폴더(`CLAUDE_CONFIG_DIR`)마다 위 과정을 되풀이한다. 그 폴더의 `settings.json` 을
-     고치고, `claude` 명령 앞에 폴더를 붙인다. `~/.claude-work` 라면
-     (앞의 두 줄은 플러그인, 마지막 줄은 수동 설정):
+   - 계정이 여러 개면 `claude` 명령 앞에 계정 폴더를 붙인다. `~/.claude-work` 라면:
 
      ```sh
      CLAUDE_CONFIG_DIR=~/.claude-work claude plugin uninstall chouette@chouette
      CLAUDE_CONFIG_DIR=~/.claude-work claude plugin marketplace remove chouette
-     CLAUDE_CONFIG_DIR=~/.claude-work claude mcp remove chouette -s user
      ```
 
      PowerShell 에서는 `$env:CLAUDE_CONFIG_DIR = "$HOME\.claude-work"` 를 먼저 실행하고 명령은 그대로 쓴다.
@@ -297,7 +297,7 @@ claude mcp add --scope user mailbox -- uv --directory <path-to-mailbox-mcp> run 
 | 화면이 안 뜬다 | `python3 -m chouette status` 로 보고 띄운다(서비스면 `launchctl kickstart -k ...`, Windows 는 `schtasks /Run /TN Chouette`) |
 | 코드를 고쳤는데 안 바뀐다 | 화면은 시작할 때 만들어진다. 뷰어를 재시작한다. |
 | 세션이 하나도 안 보인다 | `~/.claude/projects/` 에 최근 `.jsonl` 파일이 있는지 본다. `CLAUDE_CONFIG_DIR` 을 쓰면 뷰어에도 같은 변수를 준다(launchd: `EnvironmentVariables`) |
-| 클론을 옮기거나 지운 뒤 프롬프트가 모두 막힌다 | `settings.json` 에 옛 폴더를 가리키는 훅이 남아 있다. 그 훅을 지우고 `claude mcp remove chouette -s user` 를 실행한 뒤 새 폴더에서 다시 설정한다(5장). 계정이 여러 개면 계정 폴더마다 한다([제거](#제거) 1단계) |
+| 클론을 옮기거나 지운 뒤 프롬프트가 모두 막힌다 | `settings.json` 에 옛 폴더를 가리키는 훅이 남아 있다. 새 클론에서 `python3 -m chouette setup-claude --remove` 를 실행한 다음 `python3 -m chouette setup-claude --write` 를 실행한다(계정이 여러 개면 `CLAUDE_CONFIG_DIR` 을 바꿔 가며 계정마다 한 번씩). 남은 클론이 없으면 먼저 다시 클론하거나 훅을 손으로 지운다([제거](#제거) 1단계) |
 | MCP 도구가 "not reachable" | 뷰어가 꺼졌거나 막 재시작했다. 다시 부른다. `MAILBOX_DIR` 를 바꿔 쓰면 Claude Code 에도 같은 값을 준다(5장) |
 | MCP 도구가 없다 | `claude mcp add` 뒤에 시작한 세션에만 있다 |
 | `claude` 를 찾지 못한다(not recognized) | 터미널을 새로 연다. 열려 있던 터미널은 예전 PATH 를 쓴다 |
