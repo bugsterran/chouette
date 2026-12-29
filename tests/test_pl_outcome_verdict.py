@@ -87,6 +87,16 @@ class Verdict(unittest.TestCase):
         self.assertEqual(OC.verdict(rf((10, 10), (0, 10), runs=3)), "pl_refix")
         self.assertEqual(OC.verdict(rf((10, 10), (0, 10), lb=((10, 10), (0, 10)))), "pl_refix")
 
+    def test_r2_cut_checks_are_not_healthy(self):
+        """R2: with the line checks cut a refix rise may be hidden: never healthy. Other verdicts are true facts and stay."""
+        def cut(**kw):
+            return dict(rf((0, 0), None, **kw), fxcut=True)
+        self.assertEqual(OC.verdict(rf((0, 0), None)), "healthy")
+        for o, want in ((cut(), "pl_unknown"), (cut(broke=1), "pl_broke"), (cut(runs=4), "pl_too_few"),
+                        (cut(lb=((10, 10), (0, 10))), "pl_loopback"), (dict(cut(), fxcut="x"), "healthy")):
+            self.assertEqual((OC.verdict(o), OC.verdict(OC.counts(o))), (want, want))
+        self.assertNotIn("fxcut", OC.counts(oc()))
+
     def test_r2_fixed_over_n_clamped(self):
         # k > n would make the pooled share > 1 and sqrt of a negative raise ValueError
         o = rf((20, 5), (9, 5))

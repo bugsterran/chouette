@@ -150,7 +150,7 @@ In the data folder, written atomically (temp file + `os.replace`). The owner mod
 | `nowmark/<sid>.json`, `<sid>.<aid>.json` | `now_mark.py` hook, `now_marks` | «now» line: tool name, Edit/Write/Read path or Bash `description` (≤ 80 chars), start/end time; never the command |
 | `ctxwin/<sid>.json` | `mailbox_stop.py` (Stop hook), `ctx_marks` | main session's context window: sid, size, time |
 | `file-hist/` | `file_hist` | 7 days of file edits: path, time, session, agent, Agent `description`, model, cwd; never file contents |
-| `eval/<key>/` | `pl_eval`, `pl_flow.py` | pipeline evaluation per repo: `seeds.json`, per-commit `eval.json`, run ledger `runs.jsonl` (stage titles, counts, judge y/n) |
+| `eval/<key>/` | `pl_eval`, `pl_flow.py`, `pl_outcome_store` | pipeline evaluation per repo: `seeds.json`, per-commit `eval.json`, run ledger `runs.jsonl` (stage titles, counts, judge y/n), "fixed again" line answers `fixlines.json` (hashed ids, 0/1) |
 | `eval/redcheck.json` | `pl_eval` | red-check verdicts of every repo, one shared file keyed by repo and gate |
 | `viewer.log`, `viewer.err` | launchd | stdout, stderr, append-only |
 

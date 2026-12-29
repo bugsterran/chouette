@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **«Fixed again» counted a fix in another part of the same file** (`chouette/pl_outcome_lines.py` · `pl_outcome._fixed`).
+  - Cause: the rule compared file names, and large files are in most commits. ★2026-12-29, this repo, chouette-change: 28 of 30 runs by file, 16 of 30 by line.
+  - ⇒ A fix counts when `git blame <F> ^<C>^@` gives commit C fewer lines than at `F^`. Answers are kept per (C, F, file) in `eval/<key>/fixlines.json`.
+  - ⚠Failed blame is unknown, never 0 lines: only `ls-tree` with rc 0 and no output means the file is gone (`rev-parse F:f` gives rc 1 for both). Gone at `F^` and at F too = git does not find the printed name again (trailing space, U+2028, NFD): unknown. `^<C>^@`, not `<C>^..`: a root commit has no parent.
+  - ⚠Blame prints author, subject and file name: only the commit id and line count leave the parser. A cut `outcome()` has `fxcut` instead of fx, is never «healthy» and is not memoized; the budget is read between pairs only, or one slow blame repeats forever.
+  - Tests `tests/test_pl_outcome_lines.py`, `tests/test_pl_outcome.py` `test_r2_budget_spent` · `test_r2_unknown_run_left_out`.
 - **A hook that imports a sibling can print an error at every subagent start** (`hooks/subagent_brief.py`).
   - Cause: a missing or broken `pipelines_brief.py` raises at import, and a closed stdout is flushed again at exit (a message on stderr, exit code 120).
   - ⇒ The import stands inside the `try`, `SystemExit` is caught too, and the `except` points stdout at `os.devnull` (`os.dup2`).

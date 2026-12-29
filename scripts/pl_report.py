@@ -18,6 +18,7 @@ import time
 _HERE = os.path.dirname(os.path.abspath(__file__))
 CODE_DIR = os.path.dirname(_HERE)   # holds builtin pipelines; patched in tests
 REPORT_AGE_DAYS = 7
+LINE_S = 60   # line checks of pl_outcome: no page waits for this process, and it fills the store the panel reads
 _NAME = re.compile(r"[a-z0-9-]{1,40}")
 _now = time.time   # tests patch this
 
@@ -73,16 +74,20 @@ def render(name, date, sents, oc, vd=None):
         lines.append("Verdict: %s — %s" % vd)
     lines.append("")
     lines += ["- %s" % s for s in sents]
-    rows = [x for x in ((oc or {}).get("result") or {}).get("list") or [] if x.get("broke") or x.get("fixed")]
+    seen = ((oc or {}).get("result") or {}).get("list") or []
+    rows = [x for x in seen if x.get("broke") or x.get("fixed")]
+    unk = sum(1 for x in seen if x.get("fixed", 0) is None)   # git did not answer for its lines
     lines += ["", "## Passes that broke or were fixed again within 7 days", ""]
     if rows:
         lines += ["| commit | broke | fixed again within 7 days | files |", "|---|---|---|---|"]
         for x in rows:
             fs = ", ".join("`%s`" % f.replace("`", "").replace("|", "/") for f in x.get("files") or [])
             lines.append("| %s | %s | %s | %s |" % (x.get("sha", ""), "yes" if x.get("broke") else "no",
-                                                   "yes" if x.get("fixed") else "no", fs))
-    else:
+                                                   "not checked" if x.get("fixed", 0) is None else "yes" if x.get("fixed") else "no", fs))
+    elif not unk:   # ⚠an unchecked commit is not a clean one
         lines.append("None.")
+    if unk:
+        lines += [""] * bool(rows) + ["Not checked for a later fix: %d." % unk]
     eff = (oc or {}).get("eff") or {}
     lines += ["", "## Stage cost (last 30 days)", ""]
     co = (oc or {}).get("cost") or {}
@@ -152,7 +157,7 @@ def main(argv=None):
         print("pl_report: unreadable pipeline", file=sys.stderr)
         return 2
     stages = [s for s in (P.get("stages") if isinstance(P, dict) else None) or [] if isinstance(s, dict)]
-    oc = OC.outcome(repo, name, V.review_titles(stages), now, fix=V.fix_pipes(repo))
+    oc = OC.outcome(repo, name, V.review_titles(stages), now, fix=V.fix_pipes(repo), line_s=LINE_S)
     vid = OC.verdict(oc)
     text = render(name, today, OC.sentences(_gate(P, name, repo, now), oc), oc, (vid, OC.OC_VERDICT[vid]))
     path = os.path.join(OC.report_dir(repo, name), today + ".md")

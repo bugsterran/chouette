@@ -102,6 +102,7 @@ const PLE_OC = { gate: 'Gate: {g} of {m} gates confirmed able to fail', proc: 'P
   fx: 'Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days) vs {prev}% ({pk} of the newest {pn} runs, 30 days before)',
   fx1: 'Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days), no earlier data',
   fxp: 'Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk} of the newest {pn} runs, 30 days before)',
+  fxc: 'Fixed again within 7 days: not fully checked yet',   // server `fxcut`: the line checks ran out of time, the next request goes on
   // No pass in the window is unknown, never «0/0».
   result0: 'Result: no pass checked yet', result0u: 'Result: no pass checked, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})',
   // Each % carries its k/n: a bare % hides how few runs it rests on (1/8 reads very differently from 100/800).
@@ -137,7 +138,7 @@ function plEvalOutcome(ev, name){
     if(prev.n && !cur.n) L.push(TV({msg: none, vars: {prev: plOcPct(prev), pk: pk, pn: prev.n | 0}}));
     else if(cur.n || prev.n) L.push(TV(prev.n ? {msg: both, vars: {cur: plOcPct(cur), prev: plOcPct(prev), ck: ck, cn: cur.n | 0, pk: pk, pn: prev.n | 0}} : {msg: one, vars: {cur: plOcPct(cur), ck: ck, cn: cur.n | 0}}));
   };
-  trend(o.fx, PLE_OC.fx, PLE_OC.fx1, PLE_OC.fxp);
+  if(o.fxcut === true) L.push(T(PLE_OC.fxc)); else trend(o.fx, PLE_OC.fx, PLE_OC.fx1, PLE_OC.fxp);
   trend(o.lb || {}, PLE_OC.lb, PLE_OC.lb0, PLE_OC.lbp);
   const has = ev.rep && ev.rep.date, path = has ? String(ev.rep.path || '') : '';
   const rp = has ? TV({msg: PLE_OC.rep, vars: {date: String(ev.rep.date)}}) : T(PLE_OC.norep);

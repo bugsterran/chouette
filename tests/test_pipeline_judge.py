@@ -7,11 +7,13 @@ import re
 import shutil
 import unittest
 
+from tests import test_pl_flow_verdict as V
 from tests._load import ROOT, chouette
 from tests.test_pipeline_schema_mirror import BASE, _runner
 
 PS = chouette("pipeline_schema")
 PL = chouette("pipeline")
+FORM = V.H.plf_form
 RUBRICS = {"설계": ".claude/rubrics/chouette-design.json", "리뷰-찾기": ".claude/rubrics/chouette-review.json"}
 WANT_IDS = {"설계": ["slice-r-ids", "files-disjoint", "tests-cite-r", "screen-widths", "rules-named", "risk-traps"],
             "리뷰-찾기": ["file-line", "scenario", "diff-excerpt", "in-diff-only", "no-nits", "verdict-consistent"]}
@@ -55,6 +57,26 @@ class Rubrics(unittest.TestCase):
         risk = re.search(r"(?m)^RISK: .*$", _read(".claude/agents/chouette-designer.md")).group(0)
         self.assertIn("— accepted: <reason>»", risk)
         self.assertIn("a bare «no guard» is not enough", risk)
+
+    def test_r3_rubric_matches_form_gate(self):
+        # One rule, two readers: what the judge scores «y» is what hooks/plf_form.py lets through.
+        items = {it["id"]: it["text"] for it in json.loads(_read(RUBRICS["리뷰-찾기"]))["items"]}
+        self.assertEqual(list(items), WANT_IDS["리뷰-찾기"])
+        self.assertIn("file:line", items["file-line"])
+        for w in ("outside backticks", '"rule N"', "AGENTS.md", '"input -> wrong result"'):
+            self.assertIn(w, items["scenario"])
+        for w in ("in backticks or a code fence", "the file:line itself is not an excerpt"):
+            self.assertIn(w, items["diff-excerpt"])
+        for why in ("rule 3", "AGENTS.md", "empty list -> crash"):
+            self.assertTrue(FORM._full("chouette/a.py:12 | %s | `x = rows[0]`" % why), why)
+        for bad in ("chouette/a.py | rule 3 | `x = rows[0]`",             # no line
+                    "chouette/a.py:12 | looks wrong | `x = rows[0]`",     # no rule or scenario
+                    "chouette/a.py:12 | looks wrong | `a -> b  # rule 3`",   # the reason only in backticks
+                    "chouette/a.py:12 | rule 3 | x = rows[0]",            # excerpt not quoted
+                    "`chouette/a.py:12` | rule 3 | no excerpt"):          # the location is not an excerpt
+            self.assertFalse(FORM._full(bad), bad)
+        fenced = "BLOCKING:\n- chouette/a.py:12 | rule 3 | see below\n```\nx = rows[0]\n```\nNONBLOCKING:\n- none"
+        self.assertEqual((len(FORM._items(fenced)), FORM._form_bad(fenced)), (1, 0))
 
     def test_r5_rubrics_not_gitignored(self):
         # ⚠`.claude/*` is ignored; without this exception a clean clone has no rubric files

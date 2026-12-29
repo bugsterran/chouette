@@ -1,5 +1,5 @@
 """Everything the pipeline «Result layer» keeps on disk under `eval/<key>/`: the run ledger `runs.jsonl` (appended by
-hooks/pl_flow.py at every run end), the rename map `alias.json` and the dated `reports/`; split out of `pl_outcome`.
+hooks/pl_flow.py at every run end), the rename map `alias.json`, the line answers `fixlines.json` and the dated `reports/`.
 
 `ledger()` also reads plmark/*.runs.json for finished runs the hook never closed. No git here; `pl_outcome` imports this
 module, never the reverse. ⚠Metadata only: rows are whitelisted to stage titles, counts, times and short hashes."""
@@ -8,9 +8,11 @@ import hashlib
 import json
 import os
 import re
+import sys
 import time
 
 from chouette import config, pipeline_rules
+from chouette.bus import _atomic_write
 from chouette.pl_outcome_counts import OC_SS_MAX, _int, _sec, _title, _tok
 
 OC_DAY = 86400
@@ -20,6 +22,9 @@ OC_LEDGER_READ_MAX = 1024 * 1024
 OC_IDLE_S = 6 * 3600           # = hooks/plf_base.py IDLE_S: past it the hook no longer closes a finished run by itself
 OC_RUNS_READ_MAX = 262144      # bytes read of one plmark/<sid>.runs.json; = pl_runs PLR_READ_MAX
 OC_ALIAS_MAX = 16 * 1024       # eval/<key>/alias.json bytes read; a larger file is refused
+OC_FL_MAX = 5000               # fixlines.json rows kept, the oldest dropped. ★2026-12-29 this repo: 513
+OC_FL_READ_MAX = 1024 * 1024
+OC_FL_ID = re.compile(r"[0-9a-f]{24}")
 OC_EVAL_DIR = os.path.join(config.DATA_DIR, "eval")   # same folder as pl_eval.EVAL_DIR; tests patch it here
 OC_DENY_CODES = ("jump", "agent", "model", "tag", "stage", "stop", "gate", "skipgate", "verdict", "form")   # = hooks/plf_store.py DENY_CODES
 OC_NAME = pipeline_rules.NAME
@@ -27,6 +32,7 @@ OC_HEX = re.compile(r"[0-9a-f]{4,64}")
 OC_DATE = re.compile(r"(\d{4}-\d{2}-\d{2})\.md")
 OC_SS = ("done", "skip", "back", "fail")   # = hooks/plf_ledger.py SS_STATES, the per-stage outcome in the ledger row's "ss"
 _OC_RUNS = {}   # plmark runs file -> ((mtime, size), [(repo key, row)]) of its finished, un-ended runs
+_FL_ERR = [""]  # last fixlines.json write error printed
 _now = time.time
 
 
@@ -105,6 +111,38 @@ def aliases(key):
     if not isinstance(d, dict) or not all(isinstance(v, str) and OC_NAME.fullmatch(k) and OC_NAME.fullmatch(v) for k, v in d.items()):
         return {}
     return {} if set(d) & set(d.values()) else d
+
+
+def _fix_lines_path(key):
+    return os.path.join(OC_EVAL_DIR, key, "fixlines.json")
+
+
+def fix_lines(key):
+    """{row id: 0 | 1} kept by pl_outcome_lines for repo `key`, oldest first; {} when missing, too large or broken."""
+    try:
+        with open(_fix_lines_path(key), "rb") as f:
+            raw = f.read(OC_FL_READ_MAX + 1)
+        d = json.loads(raw.decode("utf-8")) if len(raw) <= OC_FL_READ_MAX else None
+    except (OSError, ValueError, RecursionError):
+        return {}
+    rows = d.get("rows") if isinstance(d, dict) and d.get("v") == 1 else None
+    return {k: v for k, v in (rows.items() if isinstance(rows, dict) else ())
+            if OC_FL_ID.fullmatch(k) and type(v) is int and v in (0, 1)}
+
+
+def add_fix_lines(key, new):
+    """Merge `new` rows into fixlines.json. ⚠Only hashed ids and 0/1: no path, commit id or text. A failed write is
+    not raised: those pairs are asked of git again."""
+    p = _fix_lines_path(key)
+    rows = dict(fix_lines(key), **new)   # read again: another request or pl_report.py may have added rows
+    rows = dict(list(rows.items())[-OC_FL_MAX:])
+    try:
+        os.makedirs(os.path.dirname(p), mode=0o700, exist_ok=True)
+        _atomic_write(p, json.dumps({"v": 1, "rows": rows}, separators=(",", ":")).encode("utf-8"), mode=0o600)
+    except OSError as e:
+        if _FL_ERR[0] != type(e).__name__:   # stderr once per error kind, not at every panel request
+            _FL_ERR[0] = type(e).__name__
+            print("pl_outcome: fixlines.json not written (%s)" % type(e).__name__, file=sys.stderr, flush=True)
 
 
 def _unclosed_row(name, r):

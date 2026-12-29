@@ -48,7 +48,12 @@ class Report(unittest.TestCase):
         log = "\x1e%s\x1f%d\n\na.py\n\x1e%s\x1f%d\n\na.py\nb.py\n" % ("b" * 40, NOW - 10, "a" * 40, NOW - 150)
         log += "".join("\x1e%s\x1f%d\n\nold%d.py\n" % (c * 40, NOW - 900, k) for k, c in enumerate("cd"))   # older unrelated commits
         out = {"rev-parse": "f" * 40 + "\n", "log": log, "rev-list": "b" * 40 + "\n"}   # rev-list: b descends from a
-        git = lambda repo, args: (0, out[args[0]]) if args[0] in out else None
+        self.own = {"b" * 40 + "^": 2, "b" * 40: 1}   # commit b leaves one of a's two lines; None = blame does not answer
+
+        def git(repo, args):
+            if "blame" in args:
+                return None if self.own is None else (0, "%s 1 1 %d\nfilename x\n" % ("a" * 40, self.own[args[4]]))
+            return (0, out[args[0]]) if args[0] in out else None
         trgit = lambda repo, args: (0, "f" * 40 + "\n") if args[0] == "rev-parse" else (0, "")   # head an ancestor, no rollback
         for mod, k, v in ((ST, "OC_EVAL_DIR", os.path.join(self.tmp, "eval")), (OC, "_git", git),
                           (EV, "EV_FILE", os.path.join(self.tmp, "evidence.jsonl")), (TR, "_git", trgit),
@@ -57,6 +62,7 @@ class Report(unittest.TestCase):
             p.start()
             self.addCleanup(p.stop)
         OC._OC_MEMO.clear()
+        chouette("pl_outcome_lines")._OL_MISS.clear()
         self.now = NOW
 
     def run_(self, *extra):
@@ -84,6 +90,17 @@ class Report(unittest.TestCase):
         vid = OC.verdict(oc)
         self.assertEqual(vid, "pl_too_few")   # one run in the fixture
         self.assertEqual(ls[i + 1], "Verdict: %s — %s" % (vid, OC.OC_VERDICT[vid]))
+
+    def test_unchecked_lines_are_said(self):
+        """R2: a commit whose lines git did not answer for is «not checked», never «no» or an empty «None.» list."""
+        self.own = None
+        self.assertEqual(self.run_(), 0)
+        with open(os.path.join(self.rep, "2026-10-18.md"), encoding="utf-8") as f:
+            part = f.read().split("## Passes that broke or were fixed again within 7 days")[1].split("## Stage cost")[0]
+        self.assertEqual(part.strip(), "Not checked for a later fix: 1.")
+        text = R.render("flow", "2026-10-18", [], {"result": {"list": [{"sha": "a" * 12, "files": ["a.py"], "broke": True, "fixed": None}]}})
+        self.assertIn("| aaaaaaaaaaaa | yes | not checked | `a.py` |", text)
+        self.assertEqual(R.LINE_S, 60)
 
     def test_stage_cost_table(self):
         # R3: per-stage median time / tokens / n, unknown tokens as a dash, «None.» when empty

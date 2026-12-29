@@ -23,6 +23,7 @@ SENT = [
     "Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days) vs {prev}% ({pk} of the newest {pn} runs, 30 days before)",
     "Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days), no earlier data",
     "Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk} of the newest {pn} runs, 30 days before)",
+    "Fixed again within 7 days: not fully checked yet",
     "Result: no pass checked yet",
     "Result: no pass checked, not checked {u} (no commit {nc} \u00b7 not in history {oh} \u00b7 git did not answer {ng})",
     "Review or verify loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)",
@@ -120,7 +121,7 @@ class ResultLayer(unittest.TestCase):
             self.skipTest("pl_outcome.OC_SENT fx not landed yet")
         with open(os.path.join(ROOT, "web", "js", "48i-pipeline-eval.js"), encoding="utf-8") as fh:
             src = fh.read()
-        for k in ("result", "resultu", "result0", "result0u", "fx", "fx1", "fxp"):
+        for k in ("result", "resultu", "result0", "result0u", "fx", "fx1", "fxp", "fxc"):
             self.assertIn(k + ": '" + oc.OC_SENT[k] + "'", src, k)
         for cur, prev in (({"n": 0, "k": 0}, {"n": 4, "k": 1}), ({"n": 8, "k": 1}, {"n": 12, "k": 3}), ({"n": 8, "k": 1}, {"n": 0, "k": 0})):
             o = {"proc": {"runs": 8, "jump": 0}, "fx": {"cur": cur, "prev": prev}, "result": {"n": 1, "broke": 0}}
@@ -128,6 +129,14 @@ class ResultLayer(unittest.TestCase):
             self.assertEqual(len(want), 1)
             h = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: %s })));" % json.dumps(o))
             self.assertIn("<li>" + want[0] + "</li>", h)
+
+    def test_r2_cut_checks_say_so(self):
+        # R2: checks cut by the budget: one plain line in the fixed-again place, same text as sentences(); no 0%
+        o = {"proc": {"runs": 8, "jump": 0}, "result": {"n": 1, "broke": 0}, "fxcut": True}
+        want = [x for x in chouette("pl_outcome").sentences(None, o) if x.startswith("Fixed again")]
+        h = _run("console.log(JSON.stringify(plEvalOutcome({ outcome: %s })));" % json.dumps(o))
+        self.assertIn("broke later</li><li>" + want[0] + "</li>", h)
+        self.assertEqual(h.count("Fixed again"), 1)
 
     def test_loopback_matches_server(self):
         # R3: panel template and output equal pl_outcome.OC_SENT / sentences() for the same counts (R1/R2 text)

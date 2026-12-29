@@ -59,6 +59,7 @@ Object.assign(I18N.ko, {
   'Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days) vs {prev}% ({pk} of the newest {pn} runs, 30 days before)': '7일 안 다시 고침: 실행 {cur}% (최근 30일의 최신 실행 {cn}회 중 {ck}회) vs {prev}% (직전 30일의 최신 실행 {pn}회 중 {pk}회)',
   'Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days), no earlier data': '7일 안 다시 고침: 실행 {cur}% (최근 30일의 최신 실행 {cn}회 중 {ck}회), 이전 데이터 없음',
   'Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk} of the newest {pn} runs, 30 days before)': '7일 안 다시 고침: 최근 30일 실행 없음 vs {prev}% (직전 30일의 최신 실행 {pn}회 중 {pk}회)',
+  'Fixed again within 7 days: not fully checked yet': '7일 안 다시 고침: 아직 다 확인하지 못함',
   'Result: no pass checked yet': '결과: 아직 확인한 통과 없음',
   'Result: no pass checked, not checked {u} (no commit {nc} · not in history {oh} · git did not answer {ng})': '결과: 확인한 통과 없음, 확인 못 함 {u}건 (커밋 없음 {nc} · 이력에 없음 {oh} · git 응답 없음 {ng})',
   'Review or verify loop-backs: {cur}% of runs ({ck}/{cn}, last 30 days) vs {prev}% ({pk}/{pn}, 30 days before)': '리뷰·검증 되돌림: 실행의 {cur}% ({ck}/{cn}, 최근 30일) · 그 전 30일 {prev}% ({pk}/{pn})',

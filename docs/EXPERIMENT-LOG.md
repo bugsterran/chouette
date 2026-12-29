@@ -113,3 +113,27 @@ Measured: on 2026-11-01, this repo, last 30 days: 12 of 12 flagged passes were u
 Verdict: undecided. File names alone cannot tell a fix of this pass from another fix on the same file.
 
 Next: watch the real counts over the coming weekly reports before adding any cause-analysis stage.
+
+## 10. How many planted defects does the review stage find?
+
+Hypothesis: the two reviewers of the `chouette-change` pipeline (one on repo rules and security, one on logic) find most defects that the tests let through.
+
+Tried: four real changes ([3bea261d](https://github.com/bugsterran/chouette/commit/3bea261d), [a65043c2](https://github.com/bugsterran/chouette/commit/a65043c2), [78b1d2da](https://github.com/bugsterran/chouette/commit/78b1d2da), [caf476a3](https://github.com/bugsterran/chouette/commit/caf476a3)), each in a separate checkout at the commit before it, with four defects planted per change. Tests that caught a planted defect were removed first, so each change looked like one that had passed its gate. The reviewers were not told about the defects.
+
+Measured: on 2026-12-29, 15 of 16 found by the two together (95% interval 72–99%), 14 by the logic reviewer alone and 12 by the rules reviewer alone. Missed: a detached main checkout that cannot be named is reported as "not a git repo". The reviewers also reported four things nobody planted; three were reproduced as real defects in the current code, the fourth is not checked. Ten of the first 16 planted defects failed a test before those tests were removed.
+
+Verdict: kept, with both reviewers.
+
+Next: the person who planted the defects also chose them, so real ones may be harder to find. Repeat with defects taken from later bug fixes before reading the number as a miss rate.
+
+## 11. Fixed again counted by lines, not files
+
+Hypothesis: "fixed again" (entry 9) says more when the later fix has to change a line the run itself wrote.
+
+Tried: comparing both rules over the same runs, with `git blame` on each side of every later fix.
+
+Measured: on 2026-12-29, this repo, runs of the last 30 days that are at least 7 days old: `chouette-change` 28 of 30 by file, 16 of 30 by line; `quick-fix` 23 of 30 and 7 of 30; `chouette-bugfix` 12 of 17 and 4 of 17.
+
+Verdict: kept. The file rule fired on nearly every run; the line rule separates the pipelines.
+
+Next: an unrelated fix that edits or moves the same line still counts. Read the flagged runs by hand in a few weekly reports.

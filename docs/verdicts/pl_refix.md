@@ -1,7 +1,7 @@
 # pl_refix
 
 ## Meaning
-The share of this pipeline's runs whose committed code a bug-fix run fixed again within 7 days rose against the 30 days before by more than chance explains: at least 5 points, and at least twice the spread expected from the two windows' run counts (fewer runs need a bigger rise). Only runs whose 7 days have passed are compared, read from the run ledger.
+The share of this pipeline's runs whose committed lines a bug-fix run changed or removed within 7 days rose against the 30 days before by more than chance explains: at least 5 points, and at least twice the spread expected from the two windows' run counts (fewer runs need a bigger rise). Only runs whose 7 days have passed are compared, read from the run ledger. A run whose lines could not be checked is left out.
 
 ## Why it matters
 More finished work needs a fix soon after, so the gates pass changes that do not hold.

@@ -11,6 +11,7 @@ from tests._load import load, chouette
 
 load()
 OC = chouette("pl_outcome")
+OL = chouette("pl_outcome_lines")
 ST = chouette("pl_outcome_store")
 EV = chouette("harness_evidence")
 TR = chouette("harness_trail")
@@ -148,10 +149,11 @@ R3_CASES = [   # (pipeline, PASS commit, [(PASS ts, head, dirty)])
 
 
 class Git(object):
-    """Fake git: rev-parse HEAD + one `log --name-only` built from [(sha, ct, files)] newest first."""
+    """Fake git: rev-parse HEAD + one `log --name-only` built from [(sha, ct, files)] newest first.
+    blame: `own[(F, file)]` = lines of the earlier commit (before F, at F), default 2 -> 1; None = git does not answer."""
 
     def __init__(self, commits):
-        self.commits, self.calls, self.side = commits, [], set()
+        self.commits, self.calls, self.side, self.own = commits, [], set(), {}
 
     def __call__(self, repo, args):
         self.calls.append(list(args))
@@ -163,6 +165,10 @@ class Git(object):
             c = args[-1].split("..")[0]
             shas = [x[0] for x in self.commits]
             return 0, "".join(x + "\n" for x in shas[:shas.index(c)] if x not in self.side)
+        if args[0] == "-c" and args[2] == "blame":
+            tip, c, f = args[4], args[5][1:-2], args[7]
+            n = self.own.get((tip.rstrip("^"), f), (2, 1))
+            return None if n is None else (0, "%s 1 1 %d\nauthor x\nfilename %s\n" % (c, n[0 if tip.endswith("^") else 1], f))
         return None
 
 
@@ -203,6 +209,7 @@ class Outcome(unittest.TestCase):
             setattr(mod, k, v)
             self.addCleanup(setattr, mod, k, old)
         OC._OC_MEMO.clear()
+        OL._OL_MISS.clear()
         self.ledger([BASE])
 
     def ledger(self, rows, junk=False):
@@ -327,21 +334,22 @@ class Outcome(unittest.TestCase):
         self.assertEqual([f for f in meta + ["scripts/check.sh", "web/js/a.js"] if OC._code(f)], ["scripts/check.sh", "web/js/a.js"])
 
     def test_r3_measured_false_cases(self):
-        """R3: the measured «fix followed» PASSes recompute to 0, except two real fix-run follow-ups."""
+        """R3: the measured «fix followed» PASSes all recompute to 0."""
         self.now, self.fix = R3_NOW, ["quick-fix", "chouette-bugfix"]
         self.ledger([{"name": n, "t0": t0, "end": end} for n, t0, end in R3_RUNS])
         self.evidence(*[(ts, 0, h, dr) for _n, _s, ps in R3_CASES for ts, h, dr in ps])
-        got = {}
+        got, full = {}, lambda s: s.ljust(40, "0")   # blame names full ids
+        # R1: chouette/hook_connect.py is shared with two later fix-run commits, which left every line of the PASS commit
+        # as it was (★measured: 1 -> 1 for 6580f96d, 7 -> 7 and 9 -> 9 for 96f5d91c), so the file rule's two hits are gone
+        hc = "chouette/hook_connect.py"
+        self.git.own = {(full("b7512c449aeb"), hc): (1, 1), (full("6580f96de993"), hc): (7, 7)}
         for name in sorted(set(n for n, _s, _p in R3_CASES)):
-            self.git.commits = [(s, ct, list(fs)) for s, ct, fs in R3_LOG]
+            self.git.commits = [(full(s), ct, list(fs)) for s, ct, fs in R3_LOG]
             OC._OC_MEMO.clear()
             for x in OC.outcome(self.proj, name, [], fix=self.fix)["result"]["list"]:
                 got[(name, x["sha"])] = int(x["fixed"])
-        # ⚠6580f96d -> b7512c44: a quick-fix run edited the same chouette/hook_connect.py 10 min later, a real same-code
-        # fix-run follow-up that file names cannot tell apart; 96f5d91c (release) is followed by those same two commits
-        real = {("chouette-bugfix", "6580f96de993"), ("release", "96f5d91cb96d")}
-        want = dict(((n, s), int((n, s) in real)) for n, s, _p in R3_CASES)
-        self.assertEqual(dict((k, got.get(k)) for k in want), want)
+        self.assertEqual(got, dict(((n, s), 0) for n, s, _p in R3_CASES))
+        self.assertTrue([a for a in self.git.calls if "blame" in a and a[-1] == hc])   # the lines were read, not skipped
 
     def test_r3_synthetic_fix_run_same_code_file(self):
         """R3: a fix run committing the same code file after the PASS gives 1."""
@@ -439,14 +447,25 @@ class Outcome(unittest.TestCase):
 
     def test_git_argv_read_only(self):
         self.evidence((P, 0, "aaaaaaa", False))
-        self.result([("a" * 40, int(P - 30), ["a.py"])])
-        self.assertTrue(self.git.calls)
+        self.ledger([BASE, fixrun(P + 3 * D)])
+        self.git.own = {("d" * 40, "a.py"): (2, 2), ("d" * 40, "b.py"): None}
+        self.result([("d" * 40, int(P + 3 * D), ["a.py", "b.py"]), ("a" * 40, int(P - 30), ["a.py", "b.py"])])
+        git = self.git
+        with mock.patch.object(OC, "_git", lambda repo, args: git(repo, args) and (128, "") if args[0] == "-c" else git(repo, args)):
+            self.git.own = {}
+            OL._OL_MISS.clear()
+            self.result([("d" * 40, int(P + 3 * D), ["c.py"]), ("a" * 40, int(P - 30), ["c.py"])])   # blame fails: ls-tree
+        self.assertTrue({"-c", "ls-tree"} <= set(a[0] for a in self.git.calls))
         for a in self.git.calls:
             self.assertFalse({"-p", "--patch", "--stat", "cat-file", "show", "diff"} & set(a), a)
             if a[0] in ("log", "diff-tree"):
                 self.assertIn("--name-only", a)
             if a[0] == "rev-list":
                 self.assertIn("--ancestry-path", a)
+            if "blame" in a:
+                self.assertIn("--incremental", a)   # any other form prints file contents
+            if a[0] == "ls-tree":
+                self.assertIn("--name-only", a)
 
     def test_loopback_split_and_procedure(self):
         lb = [{"f": "review", "g": "impl", "n": 1}]
@@ -820,6 +839,60 @@ class Outcome(unittest.TestCase):
         with mock.patch.object(OC, "_git", lambda repo, args: None if args[0] == "rev-list" else git(repo, args)):
             self.assertEqual(self.fx([("a" * 40, int(P + 5), ["a.py"])] + FILL)["cur"], {"n": 0, "k": 0})
 
+    def fixlog(self, *fixes):
+        """A run of N whose commit `a` wrote a.py and b.py, then one fix-run commit per (sha letter, files)."""
+        self.ledger([BASE] + [fixrun(P + (i + 1) * D) for i in range(len(fixes))])
+        return [(s * 40, int(P + (i + 1) * D), fs) for i, (s, fs) in reversed(list(enumerate(fixes)))] + [
+            ("a" * 40, int(P + 5), ["a.py", "b.py"])] + FILL
+
+    def test_r1_shared_file_without_line_change_not_fixed(self):
+        """R1: a fix run's commit in the same file counts only when it changed or removed a line of the run's commit."""
+        self.evidence((P + 6, 0, "aaaaaaa", False))
+        log = self.fixlog(("d", ["a.py"]))
+        for own, k in (((3, 3), 0), ((0, 0), 0), ((3, 2), 1), ((3, 0), 1)):
+            self.git.own = {("d" * 40, "a.py"): own}
+            shutil.rmtree(os.path.join(self.tmp, "eval"))
+            self.fixlog(("d", ["a.py"]))
+            self.assertEqual(self.fx(log)["cur"], {"n": 1, "k": k}, own)
+            r = self.result(log)
+            self.assertEqual((r["n"], r["fixed"], r["list"][0]["fixed"]), (1, k, bool(k)))   # both use one rule
+
+    def test_r2_unknown_run_left_out(self):
+        """R2: a run whose lines git did not answer for is not in n; one changed line counts it despite another miss."""
+        self.evidence((P + 6, 0, "aaaaaaa", False))
+        log = self.fixlog(("d", ["a.py"]), ("e", ["b.py"]))
+        self.git.own = {("d" * 40, "a.py"): None, ("e" * 40, "b.py"): (2, 2)}
+        self.assertEqual(self.fx(log)["cur"], {"n": 0, "k": 0})
+        r = self.result(log)
+        self.assertEqual((r["n"], r["fixed"], r["list"][0]["fixed"]), (1, 0, None))   # n is the «broke» denominator
+        self.git.own[("e" * 40, "b.py")] = (2, 1)
+        shutil.rmtree(os.path.join(self.tmp, "eval"))
+        log = self.fixlog(("d", ["a.py"]), ("e", ["b.py"]))
+        self.assertEqual(self.fx(log)["cur"], {"n": 1, "k": 1})
+
+    def test_r2_budget_spent(self):
+        """R2: checks cut by the budget show no fx at all and are not memoized; the next call resumes from the store."""
+        log = self.fixlog(("d", ["a.py"]), ("e", ["b.py"]))
+        self.git.own = {("d" * 40, "a.py"): (2, 2)}
+        self.git.commits = log
+        blames = lambda: len([a for a in self.git.calls if "blame" in a])
+        ask = lambda **kw: OC.outcome(self.proj, N, ["review"], fix=self.fix, **kw)
+        with mock.patch.object(OL, "OL_SPAWN_MAX", 2):
+            o = ask()
+            self.assertEqual((o["fx"], blames()), ({"cur": {"n": 0, "k": 0}, "prev": {"n": 0, "k": 0}}, 2))
+            c = OC.counts(o)
+            self.assertEqual(("fx" in c, c["fxcut"]), (False, True))
+            self.assertEqual([s for s in OC.sentences(None, o) if s.startswith("Fixed again")], ["Fixed again within 7 days: not fully checked yet"])
+            o = ask()
+            self.assertEqual((o["fx"]["cur"], blames()), ({"n": 1, "k": 1}, 4))   # no memo entry, first answer kept
+            self.assertNotIn("fxcut", OC.counts(o))
+            self.assertEqual((ask()["fx"]["cur"], blames()), ({"n": 1, "k": 1}, 4))
+        OC._OC_MEMO.clear()
+        shutil.rmtree(os.path.join(self.tmp, "eval"))
+        self.fixlog(("d", ["a.py"]), ("e", ["b.py"]))
+        self.assertEqual(ask(line_s=0)["fx"]["cur"], {"n": 0, "k": 0})
+        self.assertEqual(blames(), 4)
+
     def test_r3_unchecked_reasons(self):
         """R3: unchecked split into no commit (dirty, nothing landed) · not in history (clean head off the log) · git."""
         self.ledger([BASE, {"name": N, "t0": P + 900, "end": P + 1100}, {"name": N, "t0": P + 1900, "end": P + 2100}])
@@ -875,6 +948,16 @@ class Outcome(unittest.TestCase):
         self.assertEqual((o["result"]["n"], o["fx"]["cur"]["n"], o["fx"]["prev"]["n"]), (OC.OC_PASS_MAX,) * 3)
         self.assertEqual(len([a for a in self.git.calls if a[0] == "rev-list"]), 2 * OC.OC_PASS_MAX)   # cur runs share PASS commits
         self.assertLessEqual(len(self.git.calls), OC.OC_SPAWN_MAX)
+        # the line checks have their own cap plus the rest of the last pair (at most 2 calls), plus one rev-parse for the top folder
+        self.ledger(rows + [fixrun(t + 1000 * k + 3000) for t in (P, q)])
+        self.git.commits = sorted(log + [(c * 40, int(t + 1000 * k + 3000), ["a%d.py" % (i + j) for i in range(k)])
+                                         for c, t, j in (("e", P, 0), ("d", q, k))], key=lambda c: -c[1])
+        OC._OC_MEMO.clear()
+        del self.git.calls[:]
+        with mock.patch.object(OL, "OL_SPAWN_MAX", 20):
+            OC.outcome(self.proj, N, ["review"], fix=self.fix)
+        self.assertEqual(len([a for a in self.git.calls if "blame" in a]), 20)
+        self.assertLessEqual(len(self.git.calls), OC.OC_SPAWN_MAX + 20 + 2 + 1)
 
     def test_latest_report(self):
         self.assertIsNone(OC.latest_report(self.proj, "flow"))

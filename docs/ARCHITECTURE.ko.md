@@ -147,7 +147,7 @@ sequenceDiagram
 | `nowmark/<sid>.json`, `<sid>.<aid>.json` | `now_mark.py` 훅, `now_marks` | «now» 줄: 도구 이름, Edit/Write/Read 경로나 Bash `description`(80자 이하), 시작·끝 시각. 명령은 없음 |
 | `ctxwin/<sid>.json` | `mailbox_stop.py`(Stop 훅), `ctx_marks` | 메인 세션의 컨텍스트 창: sid, 크기, 시각 |
 | `file-hist/` | `file_hist` | 7일 치 파일 편집: 경로, 시각, 세션, 에이전트, Agent `description`, 모델, cwd. 파일 내용은 없음 |
-| `eval/<key>/` | `pl_eval`, `pl_flow.py` | 저장소별 파이프라인 평가: `seeds.json`, 커밋별 `eval.json`, 실행 대장 `runs.jsonl`(단계 제목, 횟수, 판정 y/n) |
+| `eval/<key>/` | `pl_eval`, `pl_flow.py`, `pl_outcome_store` | 저장소별 파이프라인 평가: `seeds.json`, 커밋별 `eval.json`, 실행 대장 `runs.jsonl`(단계 제목, 횟수, 판정 y/n), 다시 고침 줄 확인 결과 `fixlines.json`(해시 id, 0/1) |
 | `eval/redcheck.json` | `pl_eval` | 모든 저장소의 빨간불 확인 결과. 저장소와 게이트를 키로 쓰는 공유 파일 하나 |
 | `viewer.log`, `viewer.err` | launchd | stdout, stderr. 추가만 |
 

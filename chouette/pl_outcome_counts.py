@@ -28,6 +28,7 @@ OC_SENT = {
           "vs {prev}% ({pk} of the newest {pn} runs, 30 days before)",
     "fx1": "Fixed again within 7 days: {cur}% of runs ({ck} of the newest {cn} runs, last 30 days), no earlier data",
     "fxp": "Fixed again within 7 days: no runs in the last 30 days vs {prev}% ({pk} of the newest {pn} runs, 30 days before)",
+    "fxc": "Fixed again within 7 days: not fully checked yet",   # `fxcut`, also in PLE_OC and the ko dictionary
     "rep": "Latest report {date} · {path}",
     "norep": "No report yet",
 }
@@ -96,6 +97,8 @@ def counts(oc):
            "lb": {"cur": nk(lb.get("cur")), "prev": nk(lb.get("prev"))}, "result": res}
     if nk(fx.get("cur"))["n"] or nk(fx.get("prev"))["n"]:   # absent when both windows are unknown (earlier body shape)
         out["fx"] = {"cur": nk(fx.get("cur")), "prev": nk(fx.get("prev"))}
+    if oc.get("fxcut") is True:   # the line checks of fx were cut: unknown yet, not «no runs»
+        out["fxcut"] = True
     if eff:   # absent when empty: rows without per-stage data keep the earlier body shape
         out["eff"] = eff
     co = oc.get("cost") if isinstance(oc.get("cost"), dict) else {}
@@ -114,7 +117,9 @@ def counts(oc):
 
 def _verdict(c):
     """R1 on a counts() body: first match of broke, refix rise, too few runs, loop-back rise; else healthy, or pl_unknown
-    when no pass was checked or a loop-back window is empty (no review stage, no runs)."""
+    when no pass was checked, a loop-back window is empty (no review stage, no runs) or the fixed-again checks were cut.
+    ⚠A cut may hide a refix rise from pl_too_few and pl_loopback too: both stay, their sentences are true either way and
+    the fixed-again line next to them says it was not fully checked."""
     r = c["result"]
     if r["broke"] >= 1:
         return "pl_broke"
@@ -126,7 +131,7 @@ def _verdict(c):
     cur, prev = c["lb"]["cur"], c["lb"]["prev"]
     if prev["n"] and cur["n"] and _pct(cur) - _pct(prev) >= lb_rise_pp(cur, prev):   # ⚠no earlier runs is unknown, never a 0% baseline
         return "pl_loopback"
-    return "healthy" if r["n"] and cur["n"] and prev["n"] else "pl_unknown"   # ⚠healthy claims all three facts, each must be known
+    return "healthy" if r["n"] and cur["n"] and prev["n"] and not c.get("fxcut") else "pl_unknown"   # ⚠healthy claims all these facts, each must be known
 
 
 def lb_rise_pp(cur, prev):
@@ -163,7 +168,8 @@ def sentences(gate, oc, lang="en"):
     c = counts(oc) or counts({})
     out = [OC_SENT["gate"].format(g=_int(g.get("n")), m=_int(g["m"]))] if _int(g.get("m")) else []
     out += [OC_SENT["proc"].format(**c["proc"]), _result_sent(c["result"])]
-    for key in ("fx", "lb")[0 if "fx" in c else 1:]:   # fixed-again line right after «Result»; none with no runs
+    out += [OC_SENT["fxc"]] if c.get("fxcut") else []
+    for key in ("fx", "lb")[0 if "fx" in c and not c.get("fxcut") else 1:]:   # fixed-again line right after «Result»; none with no runs
         cur, prev = c[key]["cur"], c[key]["prev"]
         v = dict(cur=_pct(cur), prev=_pct(prev), ck=cur["k"], cn=cur["n"], pk=prev["k"], pn=prev["n"])
         if prev["n"] or cur["n"]:
