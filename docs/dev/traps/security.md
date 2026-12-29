@@ -89,6 +89,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `_inside` compares device and inode on every parent folder, after the string check; the same rule as `git_write._same`.
   - ⚠A folder that is gone does not match; any other error is unknown and blocks the save (409, busy null).
   - ★`tests/test_srcedit.py` `test_R3_session_under_another_spelling_busy` (the save went through on the old code).
+  - ⚠The edited root may be a subfolder of the repo: `_row_in` also takes `gitinfo.git_tops`, else a session next to it behind a broken `.git` or a symlinked cwd is missed (see `git.md`, «Branch operations»).
 
 - **A browser textarea turns CRLF into LF and keeps an invisible BOM** (`chouette/srcedit.py` `_new_bytes`, `structure_tree._edit_why`).
   - Cause: saving `textarea.value` as-is rewrote every line of a CRLF file and could double a BOM.

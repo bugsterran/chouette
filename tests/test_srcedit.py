@@ -1,19 +1,22 @@
 """R1-R4: chouette/srcedit.py save() on temp dirs only.
-Patched on srcedit: `sessions_rows`, `live_cwds`, `_wt_of`, `TRASH_DIR`, `LOG_PATH`; on structure_tree: `_struct_src_root`,
+Patched on srcedit: `sessions_cached`, `live_cwds`, `_wt_of`, `TRASH_DIR`, `LOG_PATH`; on structure_tree: `_struct_src_root`,
 `_claude_dirs`, `_tree_git_ls` (no git runs). The live repo and DATA_DIR are never touched."""
 import glob
 import hashlib
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
 
+from tests._live_state import live_state, snapshot, unlisted
 from tests._load import chouette
 
 S = chouette("srcedit")
 T = chouette("structure_tree")
+SS = chouette("sessions")
 MARK = "SRCEDIT-MARKER-7f3a"
 
 
@@ -36,7 +39,7 @@ class Base(unittest.TestCase):
         roots = lambda p: (os.path.realpath(p) if p and os.path.realpath(p) == self.root else "")
         pats = [mock.patch.object(T, "_struct_src_root", roots),
                 mock.patch.object(T, "_claude_dirs", lambda: {os.path.join(self.tmp, "claude")}),
-                mock.patch.object(S, "sessions_rows", lambda: self.rows),
+                mock.patch.object(S, "sessions_cached", lambda **k: (self.rows, True)),
                 mock.patch.object(S, "live_cwds", lambda: {}),
                 mock.patch.object(S, "_wt_of", lambda c: None),
                 mock.patch.object(S, "TRASH_DIR", self.trash),
@@ -44,6 +47,7 @@ class Base(unittest.TestCase):
         for p in pats:
             p.start()
             self.addCleanup(p.stop)
+        live_state(self, S.LV)
         self.addCleanup(T._tree_cache.clear)
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
@@ -189,12 +193,38 @@ class SaveTest(Base):
         self.rows += [{"sid": "s2", "state": "idle", "cwd": os.path.join(self.tmp, "gone", "deep")}]
         self.assertEqual(self.save("a.py", "y\n")[0], 200)   # a sibling folder and a deleted one do not block
 
+    def test_R3_session_elsewhere_in_the_repo_above_busy(self):
+        self.put("a.py", b"x\n")                             # the edited root is a subfolder of the repo `tmp`
+        for d in (self.tmp, os.path.join(self.tmp, "nested")):
+            subprocess.run(["git", "init", "-q", d], check=True, capture_output=True)
+        broken, plain = os.path.join(self.tmp, "broken"), os.path.join(self.tmp, "plain")
+        os.makedirs(os.path.join(broken, ".git"))            # git walks past an empty `.git`
+        os.makedirs(plain)
+        out = os.path.realpath(tempfile.mkdtemp(prefix="chouette-srcedit-out-"))
+        self.addCleanup(shutil.rmtree, out, True)
+        link = os.path.join(out, "link")
+        try:
+            os.symlink(plain, link, target_is_directory=True)
+        except OSError:
+            link = ""                                        # Windows without the privilege
+        for f in [x for x in (broken, link) if x]:
+            for rows, cw in (([{"sid": "s1", "state": "idle", "cwd": f}], {}), ([], {f: 1}),
+                             ([{"sid": "s1", "state": "idle", "wt": {"root": f}}], {}),
+                             ([{"sid": "s1", "state": "idle", "repos": [f]}], {})):
+                with self.subTest(folder=f, rows=rows, cw=cw):
+                    self.rows = rows
+                    with mock.patch.object(S, "live_cwds", lambda: cw):
+                        self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
+        self.assertEqual(self.raw("a.py"), b"x\n")
+        self.rows = [{"sid": "s1", "state": "idle", "cwd": os.path.join(self.tmp, "nested")}]
+        self.assertEqual(self.save("a.py", "y\n")[0], 200)   # a repo of its own
+
     def test_R3_unknown_liveness_busy_null(self):
         self.put("a.py", b"x\n")
 
-        def boom():
+        def boom(**k):
             raise OSError("ps failed")
-        with mock.patch.object(S, "sessions_rows", boom):
+        with mock.patch.object(S, "sessions_cached", boom):
             code, out = self.save("a.py", "y\n")
             self.assertEqual((code, out["busy"]), (409, None))
             self.assertIsNone(self.save("a.py", "y\n", dry=True)[1]["live"])
@@ -204,6 +234,29 @@ class SaveTest(Base):
             self.assertEqual(self.save("a.py", "y\n")[1]["busy"], True)
         self.assertEqual(self.raw("a.py"), b"x\n")
         self.assertEqual(self.backups(), [])
+
+
+    def test_R3_session_list_not_fresh_busy(self):
+        self.put("a.py", b"x\n")
+        for name, at in (("cold", 0), ("stale", 61)):
+            with self.subTest(name), snapshot(S, SS, at, self.rows):
+                self.assertEqual(self.save("a.py", "y\n", dry=True)[1].get("live", 0), None)
+                code, out = self.save("a.py", "y\n")
+                self.assertEqual((code, out.get("busy", 0), self.raw("a.py")), (409, None, b"x\n"))
+        with snapshot(S, SS, 1, self.rows):
+            self.assertEqual(self.save("a.py", "y\n")[0], 200)
+
+    def test_R3_running_session_without_a_row_busy(self):
+        self.put("a.py", b"x\n")
+        for name, here, there in unlisted(S.LV, self.root, self.out):
+            with self.subTest(name):
+                with here:
+                    self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
+                with there:
+                    self.assertEqual(self.save("a.py", "y\n", dry=True)[1]["live"], [])
+        with mock.patch.object(S.LV, "_live_sids", [1.0, {"s-1"}]):
+            self.assertEqual(self.save("a.py", "y\n")[1].get("busy", 0), None)
+        self.assertEqual(self.raw("a.py"), b"x\n")
 
 
 class GuardTest(Base):

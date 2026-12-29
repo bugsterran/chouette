@@ -1,8 +1,9 @@
 """Branches tab git writes (feature `gitops`): POST /api/git/op preview (`dry`) and run.
 
 Flow: allow-listed repo (`_branch_ok`) -> work folder must be one of the repo's worktrees -> repo-local config gate ->
-`git_ops.build()` -> op checks -> token (op, argv, folder, HEAD). Run: same token, no live session in the folder for
-work-folder ops (unknown = busy), one Chouette write per common git dir, no `index.lock`, `deny()` on the final argv, then spawn.
+`git_ops.build()` -> op checks -> token (op, argv, folder, HEAD). Run: same token, no live session for work-folder ops
+in the folder or in another one on the branch the op moves (unknown = busy), one Chouette write per common git dir, no
+`index.lock`, `deny()` on the final argv, then spawn.
 Every run (refusals too) appends one metadata line to DATA_DIR/gitops.jsonl. Never a shell; never stdin.
 """
 import hashlib
@@ -17,11 +18,13 @@ import time
 from chouette.config import DATA_DIR, read_bytes
 from chouette.bus import _atomic_write
 from chouette.redact import redact
+from chouette import live as LV
 from chouette.live import live_cwds
-from chouette.gitinfo import GIT_VERSION_TEXT, _git_run, _wt_of, git_write_argv, git_write_env
+from chouette.gitinfo import GIT_VERSION_TEXT, SHA_HEX_RE, _git_run, _wt_of, git_tops, git_write_argv, git_write_env
 from chouette.git_filters import _line_of
+from chouette import git_wtlist
 from chouette.git_wtlist import _worktrees
-from chouette.sessions import sessions_rows
+from chouette.sessions import sessions_cached
 from chouette.git import _branch_ok, branch_cache_drop
 from chouette import git_ops as G
 from chouette.ident import _disk_name, folder_name
@@ -30,6 +33,7 @@ LOG_PATH = os.path.join(DATA_DIR, "gitops.jsonl")
 LOG_KEEP = 2000
 T_LOCAL, T_NET = 30, 90           # seconds; past it the process group is killed (outcome "timeout")
 T_READ = 10
+LIVE_WAIT_S = 3                   # wait for a session list when the last one is too old or there is none yet
 TAIL_MAX = 2000
 PATH_MAX = 1024
 _LOCKS = {}                       # common git dir (st_dev, st_ino) -> Lock (one Chouette write per repo, from any work folder)
@@ -285,54 +289,141 @@ def _same(p, root):
         return False
 
 
+def _dot_git(p):
+    """The git dir `p/.git` is or names, "" for neither. ⚠Raises OSError/ValueError, FileNotFoundError when it is missing."""
+    g = os.path.join(p, ".git")
+    mode = os.stat(g).st_mode
+    if stat.S_ISREG(mode):
+        line = _line_of(g)
+        return os.path.join(p, line[8:]) if line.startswith("gitdir: ") else ""
+    return g if stat.S_ISDIR(mode) else ""
+
+
 def _uses(p, gitdir):
     """Git in the folder `p` uses the git dir `gitdir`: its HEAD and index are the ones an op there changes.
     ⚠Raises like `_same`: only a missing `.git` or git dir is a plain no."""
     if not isinstance(p, str) or not p:
         return False
-    g = os.path.join(p, ".git")
     try:
-        mode = os.stat(g).st_mode
-        if stat.S_ISREG(mode):
-            line = _line_of(g)
-            if not line.startswith("gitdir: "):
-                return False
-            g = os.path.join(p, line[8:])
-        elif not stat.S_ISDIR(mode):
-            return False
-        return os.path.samefile(g, gitdir)
+        g = _dot_git(p)
+        return bool(g) and os.path.samefile(g, gitdir)
     except (FileNotFoundError, NotADirectoryError):
         return False
 
 
+def _branches(w, gitdir):
+    """Branches the work folder `w` (a `_worktrees` entry) stands on: the checked-out one, and in a rebase (HEAD is
+    detached) the one being rebased. Empty = detached. ⚠Raises OSError/ValueError when that cannot be read."""
+    if not w["branch"] and not w["detached"]:
+        raise ValueError("HEAD unreadable")
+    out = {w["branch"]}
+    for n in ("rebase-merge", "rebase-apply"):
+        p = os.path.join(gitdir, n)
+        try:
+            b = read_bytes(os.path.join(p, "head-name"), head=4096).decode("utf-8", "replace").strip()
+        except (FileNotFoundError, NotADirectoryError):
+            if os.path.isdir(p) and not os.path.isfile(os.path.join(p, "applying")):     # `applying` = git am: HEAD stays
+                raise ValueError("rebase without head-name")
+            continue
+        if b.startswith("refs/"):
+            out.add(b[11:] if b.startswith("refs/heads/") else b)
+        elif b != "detached HEAD":
+            raise ValueError("bad head-name")
+    # ⚠Letter case: on a case-insensitive disk `Main` and `main` are one ref file
+    return {b.casefold() for b in out if b}
+
+
+def _peers(c):
+    """(folder or "", git dir) of every other work folder whose HEAD moves with the branch op `c` moves; None = unknown."""
+    if c["op"] not in ("merge", "pull", "rebase") and c["tail"] != ["rebase", "--abort"]:
+        return []
+    wts, held, common = c["wts"], c["held"], c["common"]
+    if len(wts) + (held is not None) >= git_wtlist.WT_MAX:
+        return None               # ⚠the list may be cut
+    try:
+        mine = _branches(next(w for w in wts if w["path"] == c["dir"]), c["gitdir"])
+        if not mine:
+            return []
+        rest = []
+        for w in wts:
+            try:
+                g = _dot_git(w["path"])
+            except (FileNotFoundError, NotADirectoryError):
+                g = None          # a locked folder that is gone stays listed; its git dir is added below
+            if g is not None and w["path"] != c["dir"]:
+                rest.append((w, w["path"], g))
+        if held is not None:
+            sha = read_bytes(os.path.join(common, "HEAD"), head=80).strip()
+            rest.append(({"branch": held, "detached": bool(SHA_HEX_RE.fullmatch(sha.decode("ascii", "replace")))}, "", common))
+        out = [(p, g) for w, p, g in rest if _branches(w, g) & mine]
+        seen = [os.stat(g) for g in [c["gitdir"]] + [g for _w, _p, g in rest]]
+        links = os.path.join(common, "worktrees")
+        # ⚠A linked folder moved with `mv` is prunable (not listed) or missing at its listed path, yet git still works in it
+        for n in os.listdir(links) if os.path.isdir(links) else ():
+            st = os.stat(os.path.join(links, n))
+            if not any(os.path.samestat(st, x) for x in seen):
+                out.append(("", os.path.join(links, n)))
+        return out
+    except (OSError, ValueError, StopIteration):
+        return None
+
+
+def _cwd_in(c, hit):
+    """A session or process working in `c` is in a folder `hit` accepts."""
+    if not isinstance(c, str) or not c:
+        return False
+    w = _wt_of(c)
+    # ⚠`_wt_of` alone stops at an empty `.git` that git walks past, and climbs a symlink by its name
+    return bool(w and hit(w.get("root"))) or any(hit(t) for t in git_tops(c))
+
+
 def _row_in(r, hit):
     wt = r.get("wt")
-    if isinstance(wt, dict) and hit(wt.get("root")):
-        return True
-    c = r.get("cwd")
-    w = _wt_of(c) if isinstance(c, str) and c else None
-    if w and hit(w.get("root")):
-        return True
-    return any(hit(x) for x in r.get("repos") or ())
+    for x in [wt.get("root") if isinstance(wt, dict) else None] + list(r.get("repos") or ()):
+        if hit(x) or (isinstance(x, str) and os.path.exists(x) and any(hit(t) for t in git_tops(x))):
+            return True
+    return _cwd_in(r.get("cwd"), hit)
 
 
-def _live_in(root, gitdir):
-    """[{sid, mbox, project}] of live sessions in work folder `root` or in another folder on the same `gitdir` (every CLI
-    row; state other than "done" = live, "unknown" included) plus running Claude processes there. None = unknown (no
-    rows, no process list, a folder that cannot be compared)."""
+def _unlisted(rows):
+    """Folders of running Claude sessions without an open row in `rows` (built up to 60 s ago, `sessions()` caps them).
+    None = such a session cannot be located. ⚠After `live_cwds()`: it fills the ids and leaves these folders out."""
+    lost = set(LV._live_sids[1]) - {r.get("sid") for r in rows if isinstance(r, dict) and r.get("state") != "done"}
+    out, view, snap, cwds = [], (LV.agent_view() or {}) if lost else {}, LV._ps_snap() if lost else (), LV._live_pid_cwd[1]
+    for s in lost:
+        got = [x["cwd"] for x in view.values() if isinstance(x, dict) and x.get("sessionId") == s and x.get("cwd")]
+        # ⚠A `claude -c` argv names no id: any of those processes may be this session
+        got += [cwds[p] for p, _pp, cmd in snap if p in cwds and (s in cmd or LV._CONT_ARG_RE.search(cmd))]
+        if not got:
+            return None
+        out += got
+    return out
+
+
+def _live_in(root, gitdir, peers=()):
+    """[{sid, mbox, project}] of live sessions in work folder `root`, in another folder on the same `gitdir` or in one of
+    `peers` (every CLI row; state other than "done" = live, "unknown" included) plus running Claude processes there.
+    None = unknown (no fresh rows, no process list, a folder that cannot be compared, `peers` None)."""
     # ⚠Not by folder alone: a copied `--separate-git-dir` checkout shares HEAD with its original
     def hit(p):
-        return _same(p, root) or _uses(p, gitdir)
+        return any(_same(p, f) or _uses(p, g) for f, g in places)
     root = _real(root)
+    if peers is None:
+        return None
+    places = [(root, gitdir)] + list(peers)
     try:
-        rows = sessions_rows()
+        rows, fresh = sessions_cached(wait=LIVE_WAIT_S)
         cw = live_cwds()
-        if rows is None or cw is None or not root:
+        if not fresh or cw is None or not root:    # ⚠not fresh = [] after a start, never «no sessions»
             return None
         out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
                for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, hit)]
-        if not out and any(hit((_wt_of(k) or {}).get("root")) for k in cw):
-            out.append({"sid": "", "mbox": "", "project": folder_name(root)})
+        if not out:
+            more = _unlisted(rows)
+            if more is None:
+                return None
+            if any(_cwd_in(k, hit) for k in list(cw) + more):
+                out.append({"sid": "", "mbox": "", "project": folder_name(root)})
     except Exception:
         return None
     return out
@@ -369,7 +460,7 @@ def _prepare(req):
     head = _head(d)
     tok = hashlib.sha256(json.dumps([op, tail, d, head]).encode("utf-8")).hexdigest()
     return {"op": op, "dir": d, "main": main, "tail": tail, "head": head, "token": tok, "gitdir": gds[0],
-            "common": gds[1], "repo": req["repo"], "r3": G.OPS[op]["r3"], "net": G.OPS[op]["net"]}
+            "common": gds[1], "wts": wts, "held": held, "repo": req["repo"], "r3": G.OPS[op]["r3"], "net": G.OPS[op]["net"]}
 
 
 def plan(req):
@@ -378,7 +469,7 @@ def plan(req):
     if c["op"] == "state":
         return 200, dict(op_state(c["dir"]) or {}, ok=True)
     return 200, {"ok": True, "op": c["op"], "cmd": G.display(c["dir"], c["tail"]), "target": c["dir"],
-                 "live": _live_in(c["dir"], c["gitdir"]), "token": c["token"], "r3": c["r3"]}
+                 "live": _live_in(c["dir"], c["gitdir"], _peers(c)), "token": c["token"], "r3": c["r3"]}
 
 
 def _lock(common):
@@ -485,7 +576,7 @@ def run(req):
         if req.get("token") != c["token"]:
             _refuse("moved", 409)
         if c["r3"]:
-            live = _live_in(c["dir"], c["gitdir"])
+            live = _live_in(c["dir"], c["gitdir"], _peers(c))
             if live is None or live:
                 _refuse("busy", 409, busy=live)
         code, out, entry["outcome"] = _exec(c)

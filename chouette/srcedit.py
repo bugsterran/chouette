@@ -4,7 +4,7 @@
 Run: same guards, no live or unknown session in the folder (409 busy → the screen relays «Ask the session»), backup to
 DATA_DIR/tool-trash, tmp + fsync, re-read == base bytes, os.replace. Every run and every refusal appends one metadata
 line (path, byte sizes, outcome) to DATA_DIR/srcedit.jsonl — never the text.
-⚠Does not import hook_connect (diag) or git_write (gitops): feature_couplings would flag it, so `_live_in`/`_write` are own copies.
+⚠Does not import hook_connect (diag) or git_write (gitops): feature_couplings would flag it, so `_live_in`/`_unlisted`/`_write` are own copies.
 """
 import difflib
 import errno
@@ -19,15 +19,17 @@ import time
 
 from chouette import config
 from chouette.bus import _atomic_write
-from chouette.gitinfo import _wt_of
+from chouette.gitinfo import _wt_of, git_tops
+from chouette import live as LV
 from chouette.live import live_cwds
-from chouette.sessions import sessions_rows
+from chouette.sessions import sessions_cached
 from chouette import structure_tree as ST
 from chouette.ident import folder_name
 
 TRASH_DIR = None                  # None = DATA_DIR/tool-trash; ⚠tests set a tmp dir
 LOG_PATH = os.path.join(config.DATA_DIR, "srcedit.jsonl")
 LOG_KEEP = 2000
+LIVE_WAIT_S = 3                   # wait for a session list when the last one is too old or there is none yet
 SE_DIFF_MAX = 256 * 1024          # diff preview bytes; past it `cut`
 SE_BODY_MAX = 2 * ST.FILE_MAX_BYTES + 8192   # ⚠JSON escaping can double the text (routes_post body cap)
 SE_PATH_MAX = 4096
@@ -94,32 +96,53 @@ def _row_in(r, root):
     wt = r.get("wt")
     if isinstance(wt, dict) and isinstance(wt.get("root"), str):
         paths.append(wt["root"])
+    paths += [_real(x) for x in r.get("repos") or () if isinstance(x, str)]
+    # ⚠A folder with an empty `.git` passes for a root; git takes the repo above it
+    paths += [t for x in list(paths) if x and os.path.exists(x) for t in git_tops(x)]
     c = r.get("cwd")
     if isinstance(c, str) and c:
         paths.append(_real(c))
         w = _wt_of(c)
         if w:
             paths.append(w.get("root") or "")
-    paths += [_real(x) for x in r.get("repos") or () if isinstance(x, str)]
+        paths += git_tops(c)
     return any(_overlap(p, root) for p in paths)
+
+
+def _unlisted(rows):
+    """Folders of running Claude sessions without an open row in `rows` (built up to 60 s ago, `sessions()` caps them).
+    None = such a session cannot be located. ⚠After `live_cwds()`: it fills the ids and leaves these folders out."""
+    lost = set(LV._live_sids[1]) - {r.get("sid") for r in rows if isinstance(r, dict) and r.get("state") != "done"}
+    out, view, snap, cwds = [], (LV.agent_view() or {}) if lost else {}, LV._ps_snap() if lost else (), LV._live_pid_cwd[1]
+    for s in lost:
+        got = [x["cwd"] for x in view.values() if isinstance(x, dict) and x.get("sessionId") == s and x.get("cwd")]
+        # ⚠A `claude -c` argv names no id: any of those processes may be this session
+        got += [cwds[p] for p, _pp, cmd in snap if p in cwds and (s in cmd or LV._CONT_ARG_RE.search(cmd))]
+        if not got:
+            return None
+        out += got
+    return out
 
 
 def _live_in(root):
     """[{sid, mbox, project}] of live sessions over `root` (every CLI row; state other than "done" = live, "unknown"
-    included) plus running Claude processes there. None = unknown (no rows, no process list, a folder that cannot be
+    included) plus running Claude processes there. None = unknown (no fresh rows, no process list, a folder that cannot be
     compared) — callers treat it as live."""
     root = _real(root)
     try:
-        rows = sessions_rows()
+        rows, fresh = sessions_cached(wait=LIVE_WAIT_S)
         cw = live_cwds()
-        if rows is None or cw is None or not root:
+        if not fresh or cw is None or not root:    # ⚠not fresh = [] after a start, never «no sessions»
             return None
         out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
                for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, root)]
         if not out:
-            for k in cw:
+            more = _unlisted(rows)
+            if more is None:
+                return None
+            for k in list(cw) + more:
                 w = _wt_of(k) if isinstance(k, str) else None
-                if _overlap(_real(k), root) or (w and _overlap(w.get("root") or "", root)):
+                if any(_overlap(p, root) for p in [_real(k), (w or {}).get("root") or ""] + git_tops(k)):
                     out.append({"sid": "", "mbox": "", "project": folder_name(root)})
                     break
     except Exception:

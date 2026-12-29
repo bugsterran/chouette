@@ -250,6 +250,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: a copied `--separate-git-dir` checkout keeps the `.git` file of its original, so both folders share one HEAD; liveness compared folders only and a `switch` in the copy moved the original's HEAD under its live session (★2026-12-29).
   - ⇒ `_live_in` also counts a session whose folder uses the same git dir (`_uses`); an unreadable `.git` is busy.
   - ⚠Do not refuse the copy in `_main_dir` instead: with `core.worktree` unset nothing tells it from the original.
+- Cause: `git worktree add -f` puts one branch in two folders; merge, pull, rebase and rebase abort move the shared ref, so HEAD of the other folder moved under its live session (★2026-12-29).
+  - ⇒ `_peers` adds every other folder on that branch (`_branches`: checked-out ref, or `head-name` in a rebase, where HEAD is detached) and every linked git dir without a folder in the list (moved with `mv`: «prunable», or still listed when locked; a gone locked folder must not read as unknown). A list at `WT_MAX` or an unreadable HEAD is unknown = busy.
+  - ⚠Compare branches without letter case: on a case-insensitive disk `Main` and `main` are one ref file. ⚠Switch, stash and `merge --abort` do not move the branch: do not add them.
+- Cause: liveness took the session's top level from `_wt_of`, which stops at an empty or broken `.git` that git walks past, and climbs a symlinked cwd by its name.
+  - ⇒ `gitinfo.git_tops` lists each folder holding a `.git` up to the first usable one, for the path and its realpath. Usable (★git 2.43.2): `HEAD` = `ref: refs/…` or a sha, plus `objects` and `refs` (in the `commondir` if there is one); a `.git` file must name such a folder.
+  - ⚠Never use it for an allow-list, and do not make `_git_walk` do this: both would open more folders to diff and structure.
+- Cause: before the first session list `sessions_rows()` is `[]`, and `live_cwds()` leaves out processes bound to a session id, so for up to 40 s after a start every folder counted as free (★2026-12-29).
+  - ⇒ `_live_in` takes `sessions_cached()` and treats «not fresh» as unknown; `_unlisted` adds the folder of a running session without an open row (its row can be past the 40-row cap or 12 h, or the list older than the session). `srcedit` has the same copies.
+  - ⚠Never decide «free» from `sessions_rows()` or from empty `live_cwds()` paths alone.
 - ⚠A `commondir` file inside a repo's own `.git` makes git write another repo's refs: a `merge` moved its branch (★2026-12-24). ⇒ `_one_repo` refuses unless the requested repo and the work folder have the same common git dir.
 - Cause: `git worktree list` prints a linked folder as it was spelled at `worktree add`; after a rename in letter case only, its card and token share found no session.
   - ⇒ `ident._disk_name` takes the on-disk name (macOS `F_GETPATH`; Windows `realpath` already returns it) in `_worktrees`, `_wt_of` and `git_write._folder` alike: with only one of them, a request under the old name was refused. ⚠The folder's own spelling wins, never a lowercase compare: two folders may differ only in case on a case-sensitive disk.

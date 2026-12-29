@@ -310,7 +310,7 @@ With the «gitops» feature turned on (off by default), the Branches tab can run
 
 - Merged local branches carry a dim «✓ merged» in the branch tree. «Fetch» sits next to the remote's last-fetch time.
 - Under the tree header, the work-folder row has Pull (fast-forward only unless «Merge if needed» is checked), Stash and Pop stash. Click a branch to get its row: Switch, Merge into the current branch («Merge commit» on by default), Rebase onto it, New branch from here, Tag, Push (the confirm names the remote and branch) and, for a merged branch only, Delete.
-- Commands that change the work folder (switch, merge, rebase, pull, stash, abort) run only when no live session is working in that folder. Otherwise, or while the session list has not loaded, the button reads «Ask the session: …» and sends the command to that session through the mailbox, after a preview you confirm.
+- Commands that change the work folder (switch, merge, rebase, pull, stash, abort) run only when no live session is working in that folder. Merge, pull, rebase and aborting a rebase also need no live session in another work folder on the same branch, and a repo with 40 or more work folders always asks. Otherwise, or while the session list has not loaded, the button reads «Ask the session: …» and sends the command to that session through the mailbox, after a preview you confirm.
 - If a merge, rebase or stash pop stops on a conflict, a banner shows the count of unmerged files with «Abort» and «Tell a session». Chouette has no conflict editor.
 - Force push, hard reset, clean and deleting an unmerged branch are never offered, and the server refuses them.
 

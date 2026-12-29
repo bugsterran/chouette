@@ -460,6 +460,51 @@ def _wt_of(cwd):
     return val
 
 
+def git_tops(p):
+    """Every folder git may take as the top level from `p`: walking up, each one holding a `.git`, to the first that git
+    accepts; for the path as given and for its realpath. Uncached; [] for a relative path.
+    ⚠Liveness checks only (a doubt adds a folder); allow-lists stay on `_git_walk`."""
+    def usable(g):
+        """git's own test (setup.c `is_git_directory`); False when unreadable, so the walk goes on."""
+        try:
+            if os.path.isfile(g):
+                line = git_filters._line_of(g)
+                if not line.startswith("gitdir: "):
+                    return False
+                g = os.path.join(os.path.dirname(g), line[8:])
+            h, cd = os.path.join(g, "HEAD"), os.path.join(g, "commondir")
+            if os.path.islink(h):
+                head = "ref: " + os.readlink(h)
+            else:
+                head = git_filters._line_of(h) if os.path.isfile(h) else ""
+            if not re.match(r"ref:[ \t]*refs/|[0-9a-fA-F]{40}", head):
+                return False
+            g = os.path.join(g, git_filters._line_of(cd)) if os.path.isfile(cd) else g
+            return all(os.path.isdir(x) and os.access(x, os.X_OK) for x in (os.path.join(g, "objects"), os.path.join(g, "refs")))
+        except (OSError, ValueError):
+            return False
+    out = []
+    if not isinstance(p, str) or not os.path.isabs(p):
+        return out
+    for cur in (os.path.abspath(p), os.path.realpath(p)):
+        while True:
+            g = os.path.join(cur, ".git")
+            try:
+                os.lstat(g)
+                held = True
+            except (FileNotFoundError, NotADirectoryError):
+                held = False
+            except OSError:
+                held = True           # cannot tell: the caller's own check of the folder decides
+            if held and cur not in out:
+                out.append(cur)
+            up = os.path.dirname(cur)
+            if up == cur or (held and usable(g)):
+                break
+            cur = up
+    return out
+
+
 def repos_wt(cwd, repos, wt_of=None):
     """repos (git repos touched, most recent first) + wt (Branches tab work unit + sidebar worktree chip)."""
     wt_of = wt_of or _wt_of

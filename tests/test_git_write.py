@@ -1,5 +1,6 @@
 """R2/R3: chouette/git_write.py plan/run on throwaway repos in a temp dir (real git, no network, no global config).
-Patched on git_write: `_branch_ok`, `sessions_rows`, `live_cwds`, `LOG_PATH`; the live repo is never touched."""
+Patched on git_write: `_branch_ok`, `sessions_cached`, `live_cwds`, `LOG_PATH`; on live: `_live_sids`, `agent_view`, `_ps_snap`,
+`_live_pid_cwd`. The live repo is never touched."""
 import json
 import os
 import shutil
@@ -9,9 +10,11 @@ import unittest
 from unittest import mock
 
 from tests._fs import rmtree_force
+from tests._live_state import live_state, snapshot, unlisted
 from tests._load import chouette
 
 W = chouette("git_write")
+SS = chouette("sessions")
 
 ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_COMMITTER_NAME": "t",
        "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
@@ -95,11 +98,12 @@ class _Repo(unittest.TestCase):
         sh(r, "worktree", "add", "-q", "-b", "side", self.wt)
         self.rows, self.cw = [], {}
         self.log = os.path.join(t, "gitops.jsonl")
-        for name, val in (("_branch_ok", lambda repo: True), ("sessions_rows", lambda: self.rows),
+        for name, val in (("_branch_ok", lambda repo: True), ("sessions_cached", lambda **k: (self.rows, True)),
                           ("live_cwds", lambda: self.cw), ("LOG_PATH", self.log), ("_LOCKS", {}), ("_POP_CONFLICT", {})):
             q = mock.patch.object(W, name, val)
             q.start()
             self.addCleanup(q.stop)
+        live_state(self, W.LV)
 
     def call(self, op, dry, wt=None, token=None, **p):
         req = dict(p, op=op, repo=self.repo, dry=dry)
@@ -411,8 +415,35 @@ class R3(_Repo):
         self.assertIsNone(pv["live"])
         self.assertEqual((code, out["busy"]), (409, None))
         self.cw = {}
-        with mock.patch.object(W, "sessions_rows", mock.Mock(side_effect=RuntimeError)):
+        with mock.patch.object(W, "sessions_cached", mock.Mock(side_effect=RuntimeError)):
             self.assertEqual(self.busy()[1], 409)
+
+    def test_R3_session_list_not_fresh_busy(self):
+        was = sh(self.repo, "rev-parse", "main")
+        for name, at in (("cold", 0), ("stale", 61)):                  # none yet, and too old with a refresh that never ends
+            with self.subTest(name), snapshot(W, SS, at, self.rows):
+                code, pv = self.call("merge", True, ref="refs/heads/wip")
+                self.assertEqual((code, pv["live"]), (200, None), pv)
+                code, out = self.call("merge", False, token=pv["token"], ref="refs/heads/wip")
+                self.assertEqual((code, out.get("busy", 0), sh(self.repo, "rev-parse", "main")), (409, None, was), out)
+        with snapshot(W, SS, 1, self.rows):
+            self.assertEqual(self.do("merge", ref="refs/heads/wip")[0], 200)
+
+    def test_R3_running_session_without_a_row_busy(self):
+        other = os.path.join(self.tmp, "other")
+        for name, here, there in unlisted(W.LV, self.repo, other):
+            with self.subTest(name):
+                with here:
+                    self.assertEqual(self.busy()[1], 409)
+                    self.rows = [{"sid": "s-1", "cwd": self.repo, "state": "done"}]    # resumed after the list was built
+                    self.assertEqual(self.busy()[1], 409)
+                    self.rows = [{"sid": "s-1", "cwd": other, "state": "wait"}]        # its row says where it is
+                    self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])
+                    self.rows = []
+                with there:
+                    self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])
+        with mock.patch.object(W.LV, "_live_sids", [1.0, {"s-1"}]):    # running, and nothing says where
+            self.assertEqual(self.busy()[2].get("busy", 0), None)
 
     def test_R3_running_process_busy(self):
         os.makedirs(os.path.join(self.repo, "sub"))
@@ -763,6 +794,238 @@ class GitDirElsewhere(_Repo):
                     self.assertEqual(inner[b][0], 409, inner)
                     self.assertIn("another Chouette git operation", inner[b][1]["err"])
                     self.assertEqual(inner[free][0], 200, inner)
+
+
+class SharedBranch(_Repo):
+    """Two work folders on one branch (`git worktree add -f`): an op that moves the branch moves HEAD in both."""
+
+    def setUp(self):
+        super().setUp()
+        self.twin = os.path.join(self.tmp, "twin")
+        sh(self.repo, "worktree", "add", "-q", "-f", self.twin, "main")
+        sh(self.repo, "config", "branch.main.remote", ".")
+        sh(self.repo, "config", "branch.main.merge", "refs/heads/wip")
+
+    def ref(self, d=None):
+        return sh(d or self.repo, "rev-parse", "refs/heads/main")
+
+    def sessions(self, at):
+        sub = os.path.join(at, "deep")
+        os.makedirs(sub, exist_ok=True)
+        yield [{"sid": "s1", "cwd": sub, "state": "tool"}], {}
+        yield [{"sid": "s1", "cwd": "/x", "repos": [at], "state": "unknown"}], {}
+        yield [], {sub: 1}
+
+    def busy(self, op, wt, at, **p):
+        """`op` in `wt` is refused at preview and at run while a session works in `at`; the branch stays."""
+        was = self.ref()
+        for rows, cw in self.sessions(at):
+            with self.subTest(op=op, wt=wt, at=at, rows=rows):
+                self.rows, self.cw = rows, cw
+                code, pv = self.call(op, True, wt, **p)
+                self.assertEqual((code, len(pv.get("live") or ())), (200, 1), pv)
+                code, out = self.call(op, False, wt, token=pv["token"], **p)
+                self.assertEqual((code, out["err"], self.ref()), (409, "busy", was), out)
+        self.rows, self.cw = [], {}
+
+    def free(self, op, wt, **p):
+        code, out = self.do(op, wt, **p)
+        self.assertEqual((code, out.get("ok")), (200, True), out)
+
+    def rebasing(self, d, *opts):
+        """Leave `d` in a stopped rebase of main (HEAD detached)."""
+        put(os.path.join(d, "a.txt"), "clash %s\n" % d)
+        sh(d, "commit", "-q", "--allow-empty", "-am", "clash")
+        subprocess.run(["git", "-C", d] + list(opts) + ["rebase", "wip"], capture_output=True)
+        self.assertRaises(subprocess.CalledProcessError, sh, d, "symbolic-ref", "-q", "HEAD")
+
+    def test_R1_merge_pull_rebase_busy(self):
+        ops = (("merge", {"ref": "refs/heads/wip"}), ("pull", {}), ("rebase", {"upstream": "refs/heads/wip"}))
+        for op, p in ops:
+            self.busy(op, self.twin, self.repo, **p)
+            self.busy(op, self.repo, self.twin, **p)
+        for op, p in ops:                                              # the same ops run once the session is on another branch
+            sh(self.repo, "update-ref", "refs/heads/main", "done")
+            sh(self.twin, "reset", "-q", "--hard")
+            self.rows = [{"cwd": self.wt, "state": "tool"}]
+            self.free(op, self.twin, **p)
+            self.assertEqual(self.ref(), sh(self.repo, "rev-parse", "wip"))
+
+    def test_R1_rebase_abort_busy(self):
+        for wt, at in ((self.twin, self.repo), (self.repo, self.twin)):
+            self.rebasing(wt)
+            sh(at, "reset", "-q", "--hard")
+            sh(at, "commit", "-q", "--allow-empty", "-m", "session work")   # an abort would drop it from the branch
+            self.busy("abort", wt, at, kind="rebase")
+            self.free("abort", wt, kind="rebase")
+            sh(at, "reset", "-q", "--hard")
+
+    def test_R1_session_folder_in_a_rebase_busy(self):
+        for opts in ((), ("-c", "rebase.backend=apply")):
+            with self.subTest(opts=opts):
+                self.rebasing(self.twin, *opts)
+                sh(self.repo, "reset", "-q", "--hard")
+                self.busy("merge", self.repo, self.twin, ref="refs/heads/done")
+                sh(self.twin, "rebase", "--abort")
+
+    def test_R1_other_or_no_branch_free(self):
+        self.rows, self.cw = [{"cwd": self.wt, "state": "tool"}], {self.wt: 1}
+        self.free("merge", self.twin, ref="refs/heads/done")
+        for d in (self.repo, self.twin):
+            sh(d, "switch", "-q", "--detach", "main")
+        self.rows = [{"cwd": self.repo, "state": "tool"}]
+        self.free("merge", self.twin, ref="refs/heads/wip")
+
+    def test_R1_switch_stash_merge_abort_free(self):
+        self.rows = [{"cwd": self.repo, "state": "tool"}]
+        put(os.path.join(self.twin, "a.txt"), "twin\n")
+        self.free("stash", self.twin, action="push", msg="x")
+        self.free("stash", self.twin, action="pop")
+        sh(self.twin, "commit", "-q", "-am", "c3")
+        subprocess.run(["git", "-C", self.twin, "merge", "wip"], capture_output=True)
+        self.free("abort", self.twin, kind="merge")
+        self.free("switch", self.twin, name="done")
+
+    def test_R1_branch_read_again_at_run(self):
+        sh(self.twin, "switch", "-q", "--detach")
+        self.rows = [{"cwd": self.repo, "state": "tool"}]
+        code, pv = self.call("merge", True, self.twin, ref="refs/heads/wip")
+        self.assertEqual((code, pv["live"]), (200, []), pv)
+        sh(self.twin, "symbolic-ref", "HEAD", "refs/heads/main")       # same commit: the token still matches
+        code, out = self.call("merge", False, self.twin, token=pv["token"], ref="refs/heads/wip")
+        self.assertEqual((code, out["err"]), (409, "busy"), out)
+
+    def test_R1_moved_folder_busy(self):
+        new = self.twin + "-new"
+        os.rename(self.twin, new)                                      # git lists it as prunable, yet works in it
+        self.busy("merge", self.repo, new, ref="refs/heads/wip")
+        self.free("merge", self.repo, ref="refs/heads/wip")
+
+    def test_R1_locked_folder_gone_free_moved_busy(self):
+        sh(self.repo, "worktree", "lock", self.twin)                   # git never calls a locked folder prunable
+        new = self.twin + "-new"
+        os.rename(self.twin, new)
+        self.assertNotIn("prunable", sh(self.repo, "worktree", "list", "--porcelain"))
+        self.busy("merge", self.repo, new, ref="refs/heads/wip")
+        rmtree_force(new)
+        self.free("merge", self.repo, ref="refs/heads/wip")
+
+    def test_R1_branch_in_another_letter_case_busy(self):
+        if not os.path.exists(os.path.join(self.repo, ".git", "refs", "heads", "MAIN")):
+            self.skipTest("case-sensitive disk")
+        sh(self.twin, "symbolic-ref", "HEAD", "refs/heads/Main")       # the same ref file
+        self.busy("merge", self.repo, self.twin, ref="refs/heads/wip")
+
+    def test_R1_unlisted_main_busy(self):
+        f, _gd = separate(self.tmp)
+        put(os.path.join(f, "a.txt"), "two\n")
+        sh(f, "commit", "-q", "-am", "s2")
+        sh(f, "branch", "wip")
+        sh(f, "reset", "-q", "--hard", "done")
+        fwt = os.path.join(self.tmp, "sep-wt")
+        sh(f, "worktree", "add", "-q", "-f", fwt, "main")
+        self.repo = fwt
+        self.busy("merge", None, f, ref="refs/heads/wip")
+        self.rebasing(f)
+        sh(fwt, "reset", "-q", "--hard")
+        self.busy("merge", None, f, ref="refs/heads/done")
+        sh(f, "rebase", "--abort")
+        sh(f, "switch", "-q", "--detach")
+        self.rows = [{"cwd": f, "state": "tool"}]
+        self.free("merge", None, ref="refs/heads/done")
+
+    def test_R1_cut_list_or_unreadable_head_unknown(self):
+        def unknown():
+            code, out = self.do("merge", self.twin, ref="refs/heads/wip")
+            self.assertEqual((code, out["busy"]), (409, None), out)
+            self.free("switch", self.twin, name="done")                # moves no shared branch
+            self.free("switch", self.twin, name="main")
+        sh(self.twin, "switch", "-q", "done")
+        sh(self.repo, "switch", "-q", "--detach")                      # lets git switch the twin back to main
+        with mock.patch.object(W.git_wtlist, "WT_MAX", 3):             # exactly at the cap
+            unknown()
+        head = os.path.join(sh(self.wt, "rev-parse", "--absolute-git-dir"), "HEAD")
+        put(head, "junk\n")
+        unknown()
+        put(head, "ref: refs/heads/side\n")
+        self.free("merge", self.twin, ref="refs/heads/wip")
+
+
+class RealTopLevel(_Repo):
+    """The folder git works in from a session's cwd, where the nearest `.git` or the literal path says otherwise."""
+
+    def shapes(self):
+        """(name, make(folder)) of `.git` entries; git itself says which are usable."""
+        gone, inner = os.path.join(self.tmp, "gone"), os.path.join(self.tmp, "inner")
+        sh(self.tmp, "init", "-q", inner)
+
+        def make(files, dirs=("objects", "refs")):
+            def do(d):
+                for x in dirs:
+                    os.makedirs(os.path.join(d, ".git", x))
+                os.makedirs(os.path.join(d, ".git"), exist_ok=True)
+                for n, text in files.items():
+                    put(os.path.join(d, ".git", n), text)
+            return do
+
+        def gitfile(text):
+            return lambda d: put(os.path.join(d, ".git"), text)
+        ref = "ref: refs/heads/x\n"
+        return (("empty", make({}, ())), ("no-head", make({})), ("no-refs", make({"HEAD": ref}, ("objects",))),
+                ("no-objects", make({"HEAD": ref}, ("refs",))), ("junk-head", make({"HEAD": "junk\n"})),
+                ("odd-ref", make({"HEAD": "ref: nope/x\n"})), ("common-gone", make({"HEAD": ref, "commondir": gone})),
+                ("file-gone", gitfile("gitdir: %s\n" % gone)), ("file-junk", gitfile("junk\n")),
+                ("file-no-space", gitfile("gitdir:%s\n" % os.path.join(inner, ".git"))),
+                ("ok", make({"HEAD": ref})), ("ok-sha", make({"HEAD": "0" * 39 + "1\n"})),
+                ("ok-common", make({"HEAD": ref, "commondir": os.path.join(inner, ".git")}, ())),
+                ("ok-file", gitfile("gitdir: %s\n" % os.path.join(inner, ".git"))))
+
+    def places(self, at):
+        """The session in `at` as a row's cwd, its work folder root, a repo it wrote in, and a bare process."""
+        yield [{"sid": "s1", "cwd": at, "state": "tool"}], {}
+        yield [{"sid": "s1", "cwd": "/x", "wt": {"root": at}, "state": "tool"}], {}
+        yield [{"sid": "s1", "cwd": "/x", "repos": [at], "state": "tool"}], {}
+        yield [], {at: 1}
+
+    def test_R2_broken_git_entry_is_walked_past_as_git_does(self):
+        for name, make in self.shapes():
+            sub = os.path.join(self.repo, "sub-" + name)
+            os.makedirs(sub)
+            make(sub)
+            r = subprocess.run(["git", "-C", sub, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                               encoding="utf-8")
+            own = r.returncode == 0 and os.path.samefile(r.stdout.strip(), sub)
+            self.assertEqual(own, name.startswith("ok"), (name, r))
+            for rows, cw in self.places(sub):
+                with self.subTest(shape=name, rows=rows, cw=cw):
+                    self.rows, self.cw = rows, cw
+                    was = self.head()
+                    code, out = self.do("switch", name="done" if was == "main" else "main")
+                    if own:
+                        self.assertEqual((code, out.get("ok")), (200, True), out)
+                    else:
+                        self.assertEqual((code, out["err"], self.head()), (409, "busy", was), out)
+
+    def test_R2_symlinked_cwd_busy(self):
+        os.makedirs(os.path.join(self.repo, "sub"))
+        two = os.path.join(self.tmp, "two")
+        sh(self.tmp, "clone", "-q", self.repo, two)
+        sh(two, "branch", "done")
+        links = [os.path.join(self.tmp, "link"), os.path.join(two, "link")]
+        try:
+            for x in links:
+                os.symlink(os.path.join(self.repo, "sub"), x, target_is_directory=True)
+        except OSError:
+            self.skipTest("no symlinks")
+        for link, repos in ((links[0], (self.repo,)), (links[1], (self.repo, two))):
+            for repo in repos:
+                for rows, cw in (([{"sid": "s1", "cwd": link, "state": "tool"}], {}), ([], {link: 1})):
+                    with self.subTest(link=link, repo=repo, rows=rows):
+                        self.repo, self.rows, self.cw = repo, rows, cw
+                        code, out = self.do("switch", name="done")
+                        self.assertEqual((code, out["err"], self.head(repo)), (409, "busy", "main"), out)
+        self.repo, self.rows, self.cw = two, [{"cwd": links[0], "state": "tool"}], {links[0]: 1}
+        self.assertEqual(self.do("switch", name="done")[0], 200)       # a link beside `two` says nothing about it
 
 
 if __name__ == "__main__":
