@@ -1,13 +1,14 @@
 """Open background-shell rows persisted across viewer restarts (split from bgtasks_parse for its size cap)."""
 import json
 import os
+import subprocess
 import time
-from chouette.config import DATA_DIR
+from chouette.config import DATA_DIR, IS_MAC
 from chouette.warn import warn_once
 from chouette.bus import _atomic_write
 from chouette.live_probe import _sid_transcript
 from chouette.sess_clear import clear_chain
-from chouette.bgtasks_parse import _bg_dropped, _bg_open, _bg_open_at, _bg_out, _bg_preds, _bg_seeded
+from chouette.bgtasks_parse import _bg_drop_save, _bg_dropped, _bg_open, _bg_open_at, _bg_out, _bg_preds, _bg_seeded
 
 # ⚠Open bg rows live only in memory, and a subagent's launch is read only while its log is within the 6 h window
 #   (`bgtasks._sub_transcripts`), so a dev server started by a subagent vanished after a restart. Rows are saved here
@@ -153,3 +154,52 @@ def _bg_pred_save(fp):
             if _bg_open[q]:
                 _bg_open_at[q] = time.time()
             _bg_open_save(q, _bg_open[q])
+
+
+BG_PROBE_S = 60            # a row is probed this often, and only once it is this old
+BG_PROBE_MAX = 4           # probes per poll (★81 ms each, 2026-12-29)
+_bg_probed = {}            # tid -> (last probe, output file found closed then)
+
+
+def _out_open(path):
+    """Some process has the output file `path` open; True when that cannot be told."""
+    if not os.path.isfile(path):
+        return True
+    try:
+        r = subprocess.run(["lsof", "-w", "-t", "--", path],  # nosec B607 -- PATH lookup on purpose: the tool's location differs per OS
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=4)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return True
+    return r.returncode != 1 or bool(r.stdout.strip() or r.stderr.strip())
+
+
+def bg_close_dead(fps, lock):
+    """Close the open bg rows of the live transcripts `fps` (and their /clear predecessors) whose shell died without a
+    notice; returns how many. The shell keeps its output file open while it runs, also when its command writes elsewhere.
+    ⚠Two probes in a row must agree: right after a normal end the notice is still on its way."""
+    if not IS_MAC:
+        return 0
+    now, todo, seen = time.time(), [], set()
+    with lock:
+        for q in dict.fromkeys(q for fp in fps for q in [fp] + list(_bg_preds.get(fp, ()))):
+            for k, v in (_bg_open.get(q) or {}).items():
+                if v[0] == "bg" and len(v) > 3 and v[3] and now - v[2] >= BG_PROBE_S:
+                    seen.add(k)
+                    if now - _bg_probed.get(k, (0, False))[0] >= BG_PROBE_S:
+                        todo.append((_bg_probed.get(k, (0, False))[0], q, k, v))
+    for k in set(_bg_probed) - seen:
+        _bg_probed.pop(k, None)
+    dead = []
+    for _at, q, k, v in sorted(todo, key=lambda t: t[0])[:BG_PROBE_MAX]:     # outside the lock: it forks
+        closed = not _out_open(v[3])
+        if closed and _bg_probed.get(k, (0, False))[1]:
+            dead.append((q, k, v))
+        _bg_probed[k] = (now, closed)
+    with lock:
+        gone = [(q, k) for q, k, v in dead if (_bg_open.get(q) or {}).get(k) is v]
+        for q, k in gone:
+            _bg_open[q].pop(k)
+            _bg_open_save(q, _bg_open[q])
+        if gone:
+            _bg_drop_save([k for _q, k in gone])      # else a restart reads the launch again
+    return len(gone)

@@ -19,7 +19,8 @@ from chouette.memo import on_request_path
 from chouette.usage import _sid_proj
 from chouette.otel import OTEL_TRUST_S, _otel_state
 from chouette.projcost import _projcost_of
-from chouette.bgtasks import _bg_open, clear_shown
+from chouette.bgtasks import _bg_lock, _bg_open, clear_shown
+from chouette.bgtasks_open import bg_close_dead
 from chouette.notes import _note_bg_done, _note_ctx, _note_transition, _sess_state
 from chouette.parse import _parse_transcript
 from chouette.ext import codex_env_dedupe, ext_children, ext_rollout_rows, ext_rows
@@ -345,7 +346,11 @@ def _live_overlap(now, max_age_h, cap):
 def _clear_bgs(pre):
     """Swap in the bg shells each live row shows across /clear (`bgs` for the row, `bgv` with output paths for idle/long)."""
     try:
-        got = clear_shown([(p.get("sid") or "", fp) for _mt, fp, p, lv, stale in pre if not (stale or _dead(p, lv))])
+        live = [(p.get("sid") or "", fp) for _mt, fp, p, lv, stale in pre if not (stale or _dead(p, lv))]
+        if bg_close_dead([fp for _sid, fp in live], _bg_lock):
+            with _parse_lock:
+                _parse_cache.clear()      # the next poll rebuilds the rows without them
+        got = clear_shown(live)
     except Exception as e:
         warn_once("sess-clear", "Could not read /clear links ({err})", vars={"err": type(e).__name__}, soft=True)
         return pre

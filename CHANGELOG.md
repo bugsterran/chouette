@@ -66,6 +66,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Findings: a gate that ran again after its pipeline run had ended now counts as a result after "Request fix" or "Request stronger gate". If it failed after "Ignore", the item comes back.
 - Pipelines: in the "Stage cost" table, the note about how many runs are known no longer covers the next column.
 - Branches and the source editor: a direct git operation or a save no longer runs under a live session that Chouette missed: one in another work folder on the same branch (merge, pull, rebase), in a subfolder with an empty or broken `.git`, in a folder reached through a symlink, or any session while the session list was still loading after a start.
+- macOS: a background shell that was killed without a completion notice no longer stays on its session's card.
 
 ## [0.30.0] - 2026-12-28
 
