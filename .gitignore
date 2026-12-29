@@ -13,6 +13,7 @@ acks.jsonl
 cards.jsonl
 bg-alive.json
 bg-open.json
+bg-dismissed.txt
 cards-read.txt
 cards-read-ids.txt
 quota-log.jsonl
