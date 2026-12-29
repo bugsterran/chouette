@@ -13,6 +13,14 @@ for _k in ("LC_ALL", "LC_MESSAGES"):
     os.environ.pop(_k, None)
 os.environ["LANG"] = "ko_KR.UTF-8"
 
+# ⚠Git gives a commit hook GIT_INDEX_FILE=.git/index (in a linked worktree also GIT_DIR = the real repo), and the gate runs
+# the tests from that hook: `worktree add` in a temp repo failed, and a GIT_DIR would point a test's git at the real repo.
+# ⇒ Drop what `git rev-parse --local-env-vars` lists; a test that needs one sets it itself.
+for _k in ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_OBJECT_DIRECTORY",
+           "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE", "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS",
+           "GIT_REPLACE_REF_BASE", "GIT_PREFIX", "GIT_SHALLOW_FILE", "GIT_COMMON_DIR"):
+    os.environ.pop(_k, None)
+
 # ⚠Isolation env lives here, not only in tests/_load.py: a test module doing `from chouette import x` before
 # `from tests._load import ...` froze chouette.config.DATA_DIR on the live ~/.mailbox-mcp for its whole process,
 # and ext_store._ext_load() then read the live ext-sessions.json at import.
