@@ -315,6 +315,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: a restart re-reads the subagent's log (launch) but only the last 20 MB of the parent (★24.4 MB file, failure notice at 2.6 MB, row stuck 6 h).
   - ⇒ On a transcript's first scan, open bg rows are also searched for by `<tool-use-id>` in the bytes before the window (`tests/test_bg_open_persist.py`).
   - ⚠Only for open bg rows: scanning every front would read hundreds of MB at start. A shell killed without any notice still stays open until its session ends.
+- **A background shell started before `/clear` was on no card, list or Attention item** (`bgtasks.clear_shown`, `bgtasks_open._bg_pred_seed`).
+  - Cause: its row is kept under the pre-/clear transcript, whose session reads ended, while its notice is written to the successor, so the row also never closed.
+  - ⇒ The newest live session of the same process shows the chain's open rows (`/clear` links by pid, each link only what was launched before it); a notice, stop or ✕ there closes and unsaves the predecessor's row (`tests/test_bg_clear.py`).
+  - ⚠Load a predecessor's rows before the successor's lines, else a notice already read never closes them. Past 12 h only `bg-open.json` is read: chains reach 41 transcripts (★12-29, 235 MB of tails).
+  - ⚠Subagents, `Monitor` rows and workflow runs are not carried over.
 - **A background job's pre-/clear sid lives in `--resume <path>/OLD.jsonl`, not `--session-id`** (`live._live_official`).
   - Cause: only `--session-id X` fed `_live_retired`; a bg job's argv stays `--resume …/projects/<slug>/OLD.jsonl`, so OLD skipped the `retired` early return in `sessions` and took a free same-cwd path slot (stale «idlelong» row, copy command only).
   - ⇒ `_RESUME_ID_RE` also reads the official pid's `--resume` arg (bare uuid or `…/<uuid>.jsonl`) and retires it when it differs from the official sessionId. Fixture `tests/fixtures/states/clear-retired-resume-path/`.

@@ -19,7 +19,7 @@ from chouette.memo import on_request_path
 from chouette.usage import _sid_proj
 from chouette.otel import OTEL_TRUST_S, _otel_state
 from chouette.projcost import _projcost_of
-from chouette.bgtasks import _bg_open
+from chouette.bgtasks import _bg_open, clear_shown
 from chouette.notes import _note_bg_done, _note_ctx, _note_transition, _sess_state
 from chouette.parse import _parse_transcript
 from chouette.ext import codex_env_dedupe, ext_children, ext_rollout_rows, ext_rows
@@ -342,11 +342,22 @@ def _live_overlap(now, max_age_h, cap):
     return box.get("v")
 
 
-def _sessions(max_age_h, cap):
-    out, said = [], []
-
+def _clear_bgs(pre):
+    """Swap in the bg shells each live row shows across /clear (`bgs` for the row, `bgv` with output paths for idle/long)."""
     try:
-        now = time.time()
+        got = clear_shown([(p.get("sid") or "", fp) for _mt, fp, p, lv, stale in pre if not (stale or _dead(p, lv))])
+    except Exception as e:
+        warn_once("sess-clear", "Could not read /clear links ({err})", vars={"err": type(e).__name__}, soft=True)
+        return pre
+    # ⚠A copy: `p` is the shared parse-cache entry.
+    return [(mt, fp, dict(p, bgs=[[v[1], v[2]] for v in got[fp]], bgv=got[fp]) if fp in got else p, lv, stale)
+            for mt, fp, p, lv, stale in pre]
+
+
+def _sessions(max_age_h, cap):
+    out, said, pre = [], [], []
+    now = time.time()
+    try:
         live = _live_overlap(now, max_age_h, cap)
         # ⚠Off macOS `live` is only the accounts whose `claude agents` answered — a failed account's rows are not provably ended.
         blind = agent_view_unknown() if not IS_MAC else set()
@@ -360,6 +371,11 @@ def _sessions(max_age_h, cap):
             acct = (_row_acct(p.get("sid") or os.path.basename(fp)[:-6], fp).get("acct") or "") if blind else ""
             lv, stale = _live_slot(p.get("cwd") or "", acct, p.get("contd"), sid_alive(p.get("sid")),
                                    live, slots, blind, (p.get("sid") or "") in _live_retired[0])
+            pre.append((mt, fp, p, lv, stale))
+    except Exception as e:                        # rows read so far are still built below
+        warn_once("sessions", "Could not read session state ({err})", vars={"err": f"{type(e).__name__}: {e}"})
+    try:   # ⚠a second pass: who shows a /clear predecessor's shells is known only once every row's liveness is
+        for mt, fp, p, lv, stale in _clear_bgs(pre):
             row = _session_row(fp, mt, now, lv, p, stale)
             _note_bg_done(fp, row)          # finished ones become cards here (after the row is built, so project·cwd are known)
             out.append(row)

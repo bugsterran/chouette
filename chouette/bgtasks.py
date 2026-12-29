@@ -9,13 +9,15 @@ from chouette.warn import warn_once
 from chouette.memo import MISS, BoundedMemo
 from chouette.transcript import _tail_bytes
 from chouette.agents import _agent_busy, _agent_ended, _agent_last, _agent_meta, boot_time
+from chouette.live_agents import agent_view
 from chouette.perm_marks import note_sub_log
+from chouette.sess_clear import clear_chain, clear_links
 # ⚠Re-exported for importers (chat_server, sessions, notes, tests). Patch BG_DROP/warn_once/_atomic_write/_agent_meta
 #   for the drop list and line handlers on bgtasks_parse — their functions read that module's globals.
 from chouette.bgtasks_parse import (_bg_open, _bg_open_at, _bg_seeded, _bg_finished, _bg_dropped, _bg_drop_save,
                                  _bg_popped, _bg_resume, _bg_sent, _sub_label, _bg_pop, _bg_on_notice, _bg_on_line,
-                                 _alive_beat)
-from chouette.bgtasks_open import _bg_open_restore, _bg_open_save
+                                 _bg_preds, _bg_shells, _alive_beat)
+from chouette.bgtasks_open import _bg_front_ended, _bg_open_restore, _bg_open_save, _bg_pred_save, _bg_pred_seed, _pred_fp
 
 RUN_STALE_S = 7200        # agents launched over 2 hours ago are not counted (a completion notice may have been missed)
 SUB_LIVE_S = 120           # if the subagent log was updated within this, **treat it as running** (comment below)
@@ -63,26 +65,6 @@ _bg_gap_tids = []              # completion tids picked up in skipped spans — 
 BG_SEED_BYTES = 20_000_000     # how far back to read on first sight
 BG_MAX_READ = 24_000_000       # cap per read (runaway guard) — must exceed the seeding window (20MB) to avoid truncation
 _bg_offset = {}                # fp → byte offset to start the next read
-
-
-def _bg_front_ended(fp, end, tids):
-    """Subset of `tids` whose completion notice lies in the first `end` bytes of transcript `fp` (byte search, no parsing)."""
-    left, found, tail = {b"<tool-use-id>" + t.encode("utf-8") + b"</tool-use-id>": t for t in tids}, set(), b""
-    keep = max(map(len, left), default=1) - 1        # a notice split across two chunks
-    try:
-        with open(fp, "rb") as f:
-            while end > 0 and left:
-                chunk = f.read(min(8_000_000, end))
-                if not chunk:
-                    break
-                end -= len(chunk)
-                buf = tail + chunk
-                for n in [n for n in left if n in buf]:
-                    found.add(left.pop(n))
-                tail = buf[-keep:]
-    except OSError as e:
-        warn_once("bgfront", "Could not search older background notices ({err})", vars={"err": str(e)}, soft=True)   # rows stay as they are
-    return found
 
 
 def _bg_lines(fp):
@@ -173,14 +155,19 @@ def bg_dismiss(cwd, tid, cwd_of):
     # ⚠Under _bg_lock: the poll thread iterates _bg_open values in _running_bg_locked (RuntimeError/KeyError otherwise).
     gone, dropped = 0, []
     with _bg_lock:
+        # ⚠A row shown under a session may live in a /clear predecessor whose own cwd is unknown (not in the list any more).
+        heirs = {q for s, qs in _bg_preds.items() if cwd and cwd_of(s) == cwd for q in qs}
         for fp, opened in list(_bg_open.items()):
+            n0 = gone
             for k, v in list(opened.items()):
                 if tid and k != tid:
                     continue
-                if v[0] in ("sub", "bg") and (tid or not cwd or cwd_of(fp) == cwd):
+                if v[0] in ("sub", "bg") and (tid or not cwd or cwd_of(fp) == cwd or fp in heirs):
                     opened.pop(k, None)
                     dropped.append(k)
                     gone += 1
+            if gone > n0:
+                _bg_open_save(fp, opened)     # an unlisted predecessor is never scanned again: unsave here
         if dropped:
             _bg_drop_save(dropped)        # ★Persisted to file — does not come back after a restart
     return gone
@@ -222,6 +209,7 @@ def _running_bg_locked(fp, rows=None):
     now = time.time()
     if seeding:
         _bg_open_restore(fp, open_now, boot_time())   # before the lines, so a notice read now still closes the row
+    _bg_pred_seed(fp, now, boot_time(), _running_bg_locked)   # before the lines too: they may close a predecessor's shell
     # ⚠A subagent's own Bash shells (background, or a foreground call moved to the background at its timeout) are
     #   recorded only in that agent's transcript, while their completion notices land in this parent transcript.
     #   Read the agents' Bash lines first so a launch and its notice in the same tick open then close in order.
@@ -242,12 +230,14 @@ def _running_bg_locked(fp, rows=None):
     if seeding:
         # ⚠A shell launched by a subagent reopens from that agent's own log, while its notice may sit before the
         #   parent's seed window: look there too, or a finished command shows as running after every restart.
-        bgs = [k for k, v in open_now.items() if v[0] == "bg"]
+        # ⚠A /clear predecessor's shells close in this transcript, so its front is searched for them as well.
+        shells = _bg_shells(fp, open_now)
+        bgs = [k for k, _v in shells]
         try:
             front = os.path.getsize(fp) - BG_SEED_BYTES   # sized after the read: may overlap the window, never leaves a hole
         except OSError:
             front = 0
-        for k in _bg_front_ended(fp, front, bgs) if front > 0 and bgs else ():
+        for k in _bg_front_ended(fp, front, bgs, [x for x in shells if x[0] not in open_now]) if front > 0 and bgs else ():
             _bg_pop(open_now, k, fp, seeding)
     # ⚠Stamp after the scan so the saved alive time covers every line read; force it when a card is due,
     #   else a restart within 30 s re-announces that completion.
@@ -257,6 +247,7 @@ def _running_bg_locked(fp, rows=None):
     _bg_expire(open_now, now)
     _bg_revive(fp, open_now, now)
     _bg_open_save(fp, open_now)
+    _bg_pred_save(fp)
     return _bg_result(fp, open_now)
 
 
@@ -301,13 +292,18 @@ def _bg_expire(open_now, now):
 BG_IDLE_S = 900            # an open bg shell whose output file has not grown for this long counts as idle
 
 
-def bg_idle(fp, now):
+def _bg_rows(fp, rows):
+    """`rows` when given (own + inherited, `clear_shown`), else the open bg rows of `fp`. Call under `_bg_lock`."""
+    return [v for v in ((_bg_open.get(fp) or {}).values() if rows is None else rows) if v and v[0] == "bg"]
+
+
+def bg_idle(fp, now, rows=None):
     """{"n": open bg shells, "idle": idle count, "max": longest idle seconds, "at": oldest idle mtime,
     "last": newest idle mtime} for session `fp`,
     or None when none is idle. ⚠`at` is absolute: the snapshot holding `max` is served stale, so `now - max` drifts.
     ⚠stat only (never opens the output file); called per poll — the parse cache would freeze the elapsed time."""
     with _bg_lock:
-        paths = [v[3] if len(v) > 3 else "" for v in (_bg_open.get(fp) or {}).values() if v[0] == "bg"]
+        paths = [v[3] if len(v) > 3 else "" for v in _bg_rows(fp, rows)]
     bt = boot_time()
     k, mx, at, last = 0, 0, 0, 0
     for p in paths:
@@ -330,12 +326,12 @@ def bg_idle(fp, now):
 BG_LONG_S = 1800           # an open bg shell launched this long ago counts as long-running (output or not)
 
 
-def bg_long(fp, now):
+def bg_long(fp, now, rows=None):
     """{"n": open bg shells, "long": count open > BG_LONG_S, "max": longest open seconds, "at": oldest launch,
     "last": newest launch past the threshold} for session `fp`, or None when none is long.
     Launch time only (row slot 2) — no stat, no output read. ⚠`at` is absolute, same reason as bg_idle."""
     with _bg_lock:
-        ts = [v[2] for v in (_bg_open.get(fp) or {}).values() if v and v[0] == "bg" and len(v) > 2]
+        ts = [v[2] for v in _bg_rows(fp, rows) if len(v) > 2]
     bt = boot_time()
     k, mx, at, last, n = 0, 0, 0, 0, 0
     for t in ts:
@@ -352,6 +348,51 @@ def bg_long(fp, now):
             at = int(t) if not at else min(at, int(t))
             last = max(last, int(t))
     return {"n": n, "long": k, "max": mx, "at": at, "last": last} if k else None
+
+
+def _live_pids():
+    """{sid: {pid}} from `claude agents`; a sid it does not name is unknown, not another process."""
+    out = {}
+    for pid, it in (agent_view() or {}).items():
+        sid = it.get("sessionId") if isinstance(it, dict) else None
+        if sid:
+            out.setdefault(sid, set()).add(str(pid))
+    return out
+
+
+def clear_shown(live):
+    """{fp: [bg row]} for the `live` [(sid, fp)] whose shells differ from their own transcript's: inherited ones added,
+    ones shown on a successor removed. Each shell is on one session, the newest live one of its process.
+    ⚠Reads the open rows only (no transcript, no copy into the successor's rows), so a closed row is gone at the next poll."""
+    links = clear_links()
+    chains = [(c[0]["at"], sid, fp, c) for sid, fp in live for c in [clear_chain(sid, links)] if c]
+    if not chains:
+        return {}
+    pids, alive, outs = _live_pids(), {sid for sid, _fp in live}, {}
+    for x in links:
+        outs.setdefault(x["old"], []).append(x["at"])
+    got, taken = {}, set()
+    with _bg_lock:
+        for _at, sid, fp, chain in sorted(chains, key=lambda c: -c[0]):     # newest successor first
+            if sid in pids and chain[0]["pid"] not in pids[sid]:
+                continue                      # resumed in another process: the old one's shells are not its own
+            for x in chain:
+                old, ats = x["old"], outs[x["old"]]
+                # ⚠A pre-/clear session can be resumed elsewhere and cleared again: each link carries only what ran before it.
+                lo = max([a for a in ats if a < x["at"]], default=0)
+                hi = x["at"] if old in alive or max(ats) > x["at"] else float("inf")
+                q = _pred_fp(old, os.path.dirname(fp))
+                for k, v in (_bg_open.get(q) or {}).items():
+                    if v[0] == "bg" and (q, k) not in taken and v[2] <= hi and (not lo or v[2] > lo):
+                        taken.add((q, k))
+                        got.setdefault(fp, []).append(v)
+        out = {}
+        for _sid, fp in live:
+            own = [(k, v) for k, v in (_bg_open.get(fp) or {}).items() if v[0] == "bg"]
+            keep = [v for k, v in own if (fp, k) not in taken]
+            if fp in got or len(keep) < len(own):
+                out[fp] = keep + got.get(fp, [])
+    return out
 
 
 def _bg_revive(fp, open_now, now):

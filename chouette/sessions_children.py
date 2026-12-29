@@ -161,8 +161,8 @@ def _row_children(fp, p, now, dead, act="run"):
     except Exception:
         plnone = None
     # idle bg shells (stat per poll, never cached); added only when present (demo-mirrored key set)
-    bgidle = None if dead else bg_idle(fp, now)
-    bglong = None if dead else bg_long(fp, now)   # launch time only; same present-only rule
+    bgidle = None if dead else bg_idle(fp, now, p.get("bgv"))
+    bglong = None if dead else bg_long(fp, now, p.get("bgv"))   # launch time only; same present-only rule
     # `wfh` is added only when present, so rows without history keep the demo-mirrored key set.
     return dict({"wf": wf}, **({"wfh": wfh} if wfh else {}), **({"team": team} if team else {}), **({"plm": plm} if plm else {}),
                 **({"plrun": plrun} if plrun else {}), **({"plOff": True} if ploff else {}),

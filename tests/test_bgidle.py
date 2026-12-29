@@ -160,7 +160,7 @@ class BgIdleOpenAndExcluded(_Base):
     def test_R4_dead_row_has_no_bgIdle(self):
         calls = []
 
-        def fake(fp, now):
+        def fake(fp, now, rows=None):
             calls.append(fp)
             return {"n": 2, "idle": 1, "max": 1000}
         with mock.patch.object(ss, "bg_idle", fake), \

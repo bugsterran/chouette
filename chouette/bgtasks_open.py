@@ -1,10 +1,13 @@
 """Open background-shell rows persisted across viewer restarts (split from bgtasks_parse for its size cap)."""
 import json
 import os
+import time
 from chouette.config import DATA_DIR
 from chouette.warn import warn_once
 from chouette.bus import _atomic_write
-from chouette.bgtasks_parse import _bg_dropped, _bg_out
+from chouette.live_probe import _sid_transcript
+from chouette.sess_clear import clear_chain
+from chouette.bgtasks_parse import _bg_dropped, _bg_open, _bg_open_at, _bg_out, _bg_preds, _bg_seeded
 
 # ⚠Open bg rows live only in memory, and a subagent's launch is read only while its log is within the 6 h window
 #   (`bgtasks._sub_transcripts`), so a dev server started by a subagent vanished after a restart. Rows are saved here
@@ -76,3 +79,77 @@ def _bg_open_save(fp, open_now):
     except OSError as e:
         warn_once("bgopen", "Could not save open background shells ({err}) — they vanish after a restart",
                   vars={"err": str(e)}, soft=True)
+
+
+def _bg_task_id(row):
+    """Shell id of a bg row (its output file name), "" when no receipt named one."""
+    return os.path.basename(row[3])[:-len(".output")] if len(row) > 3 and row[3] else ""
+
+
+def _bg_front_ended(fp, end, tids, stopped=()):
+    """Subset of `tids` whose completion notice lies in the first `end` bytes of transcript `fp` (byte search, no parsing).
+    `stopped` = [(tid, row)] also closed by a «Successfully stopped task» result, which names the shell id only."""
+    left, found, tail = {b"<tool-use-id>" + t.encode("utf-8") + b"</tool-use-id>": t for t in tids}, set(), b""
+    left.update({b"Successfully stopped task: " + _bg_task_id(v).encode("utf-8"): t for t, v in stopped if _bg_task_id(v)})
+    keep = max(map(len, left), default=1) - 1        # a notice split across two chunks
+    try:
+        with open(fp, "rb") as f:
+            while end > 0 and left:
+                chunk = f.read(min(8_000_000, end))
+                if not chunk:
+                    break
+                end -= len(chunk)
+                buf = tail + chunk
+                for n in [n for n in left if n in buf]:
+                    found.add(left.pop(n))
+                tail = buf[-keep:]
+    except OSError as e:
+        warn_once("bgfront", "Could not search older background notices ({err})", vars={"err": str(e)}, soft=True)   # rows stay as they are
+    return found
+
+
+CLR_SCAN_S = 12 * 3600     # a predecessor this recent is in the session list, so its transcript is read anyway
+
+
+def _mtime(fp):
+    try:
+        return os.path.getmtime(fp)
+    except OSError:
+        return 0
+
+
+def _pred_fp(sid, folder):
+    """Transcript of a pre-/clear sid: beside the successor, else wherever it is (another project folder); "" when gone."""
+    p = os.path.join(folder, sid + ".jsonl")
+    return p if os.path.exists(p) else _sid_transcript(sid)
+
+
+def _bg_pred_seed(fp, now, boot, scan):
+    """Set `_bg_preds[fp]` and, once per process, load the open bg rows of those /clear predecessors.
+    ⚠Oldest first and before `fp`'s own lines: a row loaded after its notice was read would never close."""
+    sid = os.path.basename(fp)[:-len(".jsonl")]
+    qs = [q for q in (_pred_fp(x["old"], os.path.dirname(fp)) for x in clear_chain(sid)) if q]
+    _bg_preds[fp] = qs
+    for i in range(len(qs) - 1, -1, -1):
+        q = qs[i]
+        if q in _bg_seeded:
+            continue
+        if now - _mtime(q) <= CLR_SCAN_S:
+            scan(q)
+        elif q in _bg_open_prev:              # ⚠saved rows only: chains reach 40 transcripts, too much to parse at start
+            op = _bg_open.setdefault(q, {})
+            _bg_open_restore(q, op, boot)
+            for later in qs[:i]:              # a notice written while the viewer was down, in a transcript that is not scanned
+                if op and later not in _bg_seeded and now - _mtime(later) > CLR_SCAN_S:
+                    for k in _bg_front_ended(later, 1 << 62, list(op), list(op.items())):
+                        op.pop(k, None)
+            _bg_open_save(q, op)
+
+
+def _bg_pred_save(fp):
+    """Save the predecessors' rows `fp`'s lines may have closed, and keep the open ones from LRU eviction."""
+    for q in _bg_preds.get(fp, ()):
+        if q in _bg_open:
+            if _bg_open[q]:
+                _bg_open_at[q] = time.time()
+            _bg_open_save(q, _bg_open[q])

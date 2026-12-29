@@ -64,6 +64,17 @@ def clear_of(sid):
     return [x for x in clear_links() if x["new"] == sid]
 
 
+def clear_chain(sid, links=None):
+    """Links walked back from `sid` to its first pre-/clear sid, newest first. ⚠One process only: a link of another pid ends it."""
+    by = {x["new"]: x for x in (clear_links() if links is None else links)}
+    out, seen, x = [], {sid}, by.get(sid)
+    while x and x["old"] not in seen and (not out or (x["pid"] == out[-1]["pid"] and x["at"] <= out[-1]["at"])):
+        out.append(x)
+        seen.add(x["old"])
+        x = by.get(x["old"])
+    return out
+
+
 def mark_cleared(rows):
     """Set `clrBy` (the new sid only) on each row whose sid an /clear replaced; Overview drops those from «Ended»."""
     by = {x["old"]: x["new"] for x in clear_links()}     # newest link wins (oldest first)

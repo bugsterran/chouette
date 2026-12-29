@@ -58,6 +58,21 @@ _bg_open = {}          # transcript path → {tool_use_id: (kind, label)}
 #   i.e. it evicted that active session first. Losing the record makes that session's agent rows flicker away and back.
 #   ⚠An empty dict is also «seen» information — so the time is stamped on every scan of fp regardless of whether `_bg_open[fp]` exists.
 _bg_open_at = {}       # transcript path → last scan time (eviction key. LRU)
+_bg_preds = {}         # transcript path → its /clear predecessors' paths, newest first (set by bgtasks_open._bg_pred_seed)
+
+
+def _bg_shells(fp, open_now):
+    """[(key, row)] of the open bg shells a line of `fp` may close: its own, then those of its /clear predecessors."""
+    return [(k, v) for o in [open_now] + [_bg_open.get(q) or {} for q in _bg_preds.get(fp, ())]
+            for k, v in o.items() if v[0] == "bg"]
+
+
+def _bg_pred_pop(fp, key):
+    """Remove and return a predecessor's open bg row, or None. ⚠A shell outlives /clear, but its notice is written to the successor."""
+    for q in _bg_preds.get(fp, ()):
+        if ((_bg_open.get(q) or {}).get(key) or ("",))[0] == "bg":
+            return _bg_open[q].pop(key)
+    return None
 
 # ⚠Seeding drops every completion, so one that finished while the viewer was down never rang the bell.
 #   The per-fp scan clock is saved as «last alive time»; seeding announces only completions after it.
@@ -201,7 +216,7 @@ def _bg_pop(open_now, key, fp, seeding, done=True, at=0, line_at=0):
     ★Record the removal time (measured 2026-08-28): a completion notice passes **only once**, and if revival below re-adds
       the same item afterwards there is no chance to ever remove it, so it stays until the 2-hour backstop. Three actually finished
       agents stuck on screen that way ("really 2 but 4 on screen")."""
-    v = open_now.pop(key, None)
+    v = open_now.pop(key, None) or _bg_pred_pop(fp, key)
     # ★Record **whether removed or not** (measured 2026-08-31). Yesterday it was recorded only when `v` existed, so
     #   when the item was not yet in the list at notice time (during restart seeding the tool_use is outside the window, the notice inside)
     #   nothing was recorded, revival re-added it later, and it never went away.
@@ -294,8 +309,8 @@ def _bg_on_notice(line, open_now, fp, seeding, now):
     for tid in _stopped:
         open_now.pop("task:" + tid, None)
     # a bg row is keyed by tool_use id; match the stopped shell id through its output file name
-    for _k5, _v5 in (list(open_now.items()) if _stopped else ()):
-        if _v5[0] == "bg" and len(_v5) > 3 and os.path.basename(_v5[3])[:-len(".output")] in _stopped:
+    for _k5, _v5 in (_bg_shells(fp, open_now) if _stopped else ()):
+        if len(_v5) > 3 and os.path.basename(_v5[3])[:-len(".output")] in _stopped:
             _bg_pop(open_now, _k5, fp, seeding, done=False)
     for tid in _TASKID_RE.findall(txt):
         if alive:
@@ -429,8 +444,8 @@ def _bg_on_result(x, open_now, fp, seeding, line_at=0):
             _sid = _mp.group(1) if _mp else None
     if _sid:
         open_now.pop("task:" + _sid, None)
-        for _k6, _v6 in list(open_now.items()):
-            if _v6[0] == "bg" and len(_v6) > 3 and os.path.basename(_v6[3])[:-len(".output")] == _sid:
+        for _k6, _v6 in _bg_shells(fp, open_now):
+            if len(_v6) > 3 and os.path.basename(_v6[3])[:-len(".output")] == _sid:
                 _bg_pop(open_now, _k6, fp, seeding, done=False)
         return
     if tid and tid in _mon_lab:
