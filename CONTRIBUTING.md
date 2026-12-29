@@ -41,7 +41,7 @@ Writing code is cheap now; reviewing it is not (see James Ross, "Open source as 
 
 | Command | Runs |
 |---|---|
-| `bash scripts/check.sh --fast` | `py_compile` (`/usr/bin/python3`, 3.9), `node --check` and the leak scan |
+| `bash scripts/check.sh --fast` | `py_compile` (`/usr/bin/python3`, 3.9), `node --check`, the leak scan and the unit tests that name a changed file |
 | `bash scripts/check.sh --full` | also the unit tests and the screen check |
 | `bash tests/run.sh` | unit tests only |
 

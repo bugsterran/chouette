@@ -44,6 +44,7 @@ class CheckSignalTest(unittest.TestCase):
             self.write(os.path.join(self.repo, rel), body)
         for f in ("check.sh", "evidence_rec.py"):
             shutil.copy(os.path.join(ROOT, "scripts", f), os.path.join(self.repo, "scripts", f))
+        shutil.copy(os.path.join(ROOT, "tests", "run_parallel.py"), os.path.join(self.repo, "tests", "run_parallel.py"))
         os.makedirs(os.path.join(self.repo, "hooks"))
         shutil.copy(os.path.join(ROOT, "hooks", "evf_store.py"), os.path.join(self.repo, "hooks", "evf_store.py"))
         self.write(os.path.join(self.tmp, "bin", "node"), NODE)

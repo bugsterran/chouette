@@ -3,6 +3,7 @@
 Groups are balanced greedily by tests/durations.json (per-file seconds; unknown files get the median).
 Each process gets its own MAILBOX_DIR / temp dirs from tests/_load.py, so groups share no paths.
 Output keeps the serial format check.sh parses: «FAIL:/ERROR:» lines, «Ran N tests», «OK» / «FAILED (...)».
+Only some files: python3 tests/run_parallel.py --only tests/test_a.py tests/test_b.py
 Refresh the timing table: python3 tests/run_parallel.py --measure
 """
 import glob
@@ -89,7 +90,8 @@ def main():
         return _run_group(sys.argv[2:])
     sys.stdout.reconfigure(errors="backslashreplace")   # a console codec without a test's characters must not crash the summary
     t0 = time.time()
-    groups = _groups(_mods(), _workers())
+    only = [os.path.basename(a)[:-3] for a in sys.argv[2:]] if sys.argv[1:2] == ["--only"] else None   # chosen test files (check.sh --fast)
+    groups = _groups(_mods() if only is None else only, _workers())
     tmp = tempfile.mkdtemp(prefix="chouette-tests-")
     procs = []
     for i, g in enumerate(groups):

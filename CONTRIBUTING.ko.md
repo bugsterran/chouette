@@ -41,7 +41,7 @@
 
 | 명령 | 하는 일 |
 |---|---|
-| `bash scripts/check.sh --fast` | `py_compile`(`/usr/bin/python3`, 3.9), `node --check`, 유출 검사 |
+| `bash scripts/check.sh --fast` | `py_compile`(`/usr/bin/python3`, 3.9), `node --check`, 유출 검사, 바뀐 파일을 언급하는 단위 테스트 |
 | `bash scripts/check.sh --full` | 단위 테스트와 화면 검사까지 |
 | `bash tests/run.sh` | 단위 테스트만 |
 

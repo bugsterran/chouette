@@ -1,6 +1,6 @@
 #!/bin/bash
 # Single gate runner: check.sh [--fast|--full]  (default --full). Fail-fast; last line is PASS or FAIL.
-# --fast skips the unit tests (except tests/test_arch.py and the row key-set tests) and the screen check (pre-commit hook).
+# --fast skips the unit tests (except tests/test_arch.py, the row key-set and repo-rule tests, and tests that name a changed file) and the screen check (pre-commit hook).
 set -u
 MODE=full
 case "${1:-}" in
@@ -146,6 +146,25 @@ n=$(sed -n 's/^Ran \([0-9][0-9]*\) tests\{0,1\}.*/\1/p' "$TMP/rules.log" | tail 
 [ $rc -eq 0 ] || fail rules "$(grep -m1 -E '^(FAIL|ERROR): ' "$TMP/rules.log" || tail -1 "$TMP/rules.log") (log $TMP/rules.log)"
 need rules "repo-rule tests (Ran N)" "$n"
 ok rules "$n tests"
+
+# 5e. --fast only: tests that name a changed file (--full runs all) — `tests` failed --full most often (★2026-12: 4 of 11).
+if [ $MODE = fast ]; then
+  { git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u >"$TMP/changed.txt"
+  grep -E '^((chouette|hooks|ext-hooks|scripts|web/js)/.*|[^/]+)\.(py|js|mjs)$' "$TMP/changed.txt" | sed 's#.*/##; s/\.[a-z]*$//' >"$TMP/stems.txt"
+  rel=(); while IFS= read -r f; do [ -f "$f" ] && rel+=("$f"); done < <(
+    { grep -E '^tests/test_[^/]*\.py$' "$TMP/changed.txt"; [ -s "$TMP/stems.txt" ] && grep -lwFf "$TMP/stems.txt" tests/test_*.py; } | sort -u)
+  if [ ${#rel[@]} -eq 0 ]; then
+    ok related "skipped (no test names a changed file)"
+  else
+    # 4 jobs: several implementers may run this gate at once
+    PYTHONPYCACHEPREFIX="$TMP/pyc" TZ=UTC LC_ALL=C.UTF-8 PYTHONIOENCODING=utf-8 TESTS_JOBS="${TESTS_JOBS:-4}" "$PY" tests/run_parallel.py --only "${rel[@]}" >"$TMP/related.log" 2>&1
+    rc=$?
+    n=$(sed -n 's/^Ran \([0-9][0-9]*\) tests\{0,1\}.*/\1/p' "$TMP/related.log" | tail -1)
+    [ $rc -eq 0 ] || { grep -E '^(FAIL|ERROR): ' "$TMP/related.log" | sort -u | head -30; fail related "log $TMP/related.log"; }
+    need related "related tests (Ran N)" "$n"
+    ok related "$n tests in ${#rel[@]} files"
+  fi
+fi
 
 # 6a. screen check before the unit tests — the most frequent --full failure, so it surfaces in seconds, not after ~200s
 if [ $MODE = full ] && [ -f scripts/screen_check.mjs ]; then

@@ -597,6 +597,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - Cause: `tests/test_arch.py` ran only in `--full`, and a behaviour fix could pass the fix stage with no trap entry; both were patched by hand after review.
 - Fix: `--fast` runs `tests.test_arch` after leakscan (13 tests ≈5 s, «Ran N» via `need`). The quick-fix and chouette-bugfix fix stages gate on `scripts/check.sh --fast && /usr/bin/python3 scripts/trap_check.py`: a changed `chouette/*.py` (untracked counts) without a changed `docs/dev/traps/*.md` = FAIL.
 - ⚠A git error is FAIL «unknown», never PASS (`tests/test_trap_check.py`). Keep `check.sh --fast` first in the compound gate — `GATE_MODES` grades it as `fast` by that substring. A deleted trap file (porcelain `D`) is not an entry.
+- `--fast` step `related` runs the test files that name a changed file (`tests/run_parallel.py --only`, 4 jobs; ★2026-12-29: 659 tests in 46 files, gate 40 → 41 s, serial 79 s). ⚠A break that shows only in a test that does not name the file still waits for `--full`.
 - ⚠Evidence limit: check.sh writes its `fast` row (rc 0) before trap_check runs, so a trap_check FAIL leaves no failing row and pl_eval/scorecard still read the gate as held. Do not make trap_check write a `fast` row — a pass and a fail on one clean commit marks `fast` flaky (`pl_eval.flaky`).
 
 ## Auto-backgrounded gate recorded as a pass (`hooks/ev_hook.py` `handle`)
