@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- File history (⌘K) and the warning that two sessions edit the same file: a session forked from another one is no longer shown as the author of the edits it copied from the first session.
 - Sessions: a background command started before `/clear` stays visible on the session that continues in that terminal, in its list and in "Attention", until it ends. It used to disappear while it was still running.
 - Tools and the Harness report: check results and "Next step" appear as soon as they arrive. They stayed hidden while the mouse pointer rested on a cell with a tooltip.
 - The work log window shows the agent's name on its tab at once instead of a short id for about 3 seconds.

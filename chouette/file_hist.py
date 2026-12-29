@@ -196,7 +196,7 @@ def _cc_line(ln):
         return []
     m = e.get("message") if isinstance(e, dict) else None
     c = m.get("content") if isinstance(m, dict) else None
-    if not isinstance(c, list):
+    if not isinstance(c, list) or e.get("forkedFrom"):   # ⚠a fork's copy: its file is newer, so it is read before the parent's
         return []
     ts = _line_ts(e, 0)
     model = m.get("model") if isinstance(m.get("model"), str) else ""

@@ -91,6 +91,15 @@ class TestIndex(Base):
         self.assertEqual(own[("parent1", "x1")]["agent"], "general-purpose")
         self.assertEqual(fo._by_sid(own)["parent1"]["agents"], {"general-purpose"})
 
+    def test_forked_copy_is_not_the_forks_edit(self):
+        line = edit_line(self.now - 60, "Edit", self.p("a.py"))
+        self.main("s1", [line])
+        self.main("s2", [json.dumps(dict(json.loads(line), forkedFrom={"sessionId": "s1"})),
+                         edit_line(self.now - 30, "Edit", self.p("b.js"))])
+        idx = fo.index(self.now)
+        self.assertEqual(set(idx[self.p("a.py")]), {("s1", fo.FO_MAIN)})
+        self.assertEqual(set(idx[self.p("b.js")]), {("s2", fo.FO_MAIN)})
+
     def test_24h_expiry(self):
         self.main("s1", [edit_line(self.now - 25 * 3600, "Edit", self.p("old.py")),
                          edit_line(self.now - 60, "Edit", self.p("a.py"))])

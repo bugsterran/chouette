@@ -63,7 +63,7 @@ def _edits(lines):
         except Exception:
             continue
         c = (e.get("message") or {}).get("content") if isinstance(e, dict) else None
-        if not isinstance(c, list):
+        if not isinstance(c, list) or e.get("forkedFrom"):   # ⚠a fork's copy of its parent's edit is not the fork's own
             continue
         ts = _line_ts(e, 0)
         for it in c:

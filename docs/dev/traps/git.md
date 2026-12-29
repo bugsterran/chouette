@@ -229,6 +229,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `--exclude=refs/stash --all`, in this order: `--exclude` applies only to the `--all` after it.
 - ⚠Do not replace `--all` with `--branches --remotes HEAD`: commits held by a tag alone vanish, and `HEAD` fails on an unborn branch.
 
+## A forked session owned its parent's edits (`file_hist._cc_line` · `file_owner._edits`)
+- Cause: a forked session's transcript starts with copies of its parent's lines. File history reads the newest file first and keeps one record per tool_use id, so after a cold scan the parent's edits belonged to the fork; `file_owner` listed both sessions as editors of one file (a false conflict).
+- ⇒ Skip lines with `forkedFrom`; the parent's own transcript still holds them (★2026-12-29: 3,016 transcripts, 2 copied edits, both marked).
+- ⚠Do not rely on the tool_use id alone: it stops double counting, not the wrong owner.
+
 ## Overview «N files» counts (`file_hist.files_list` `by_sid`)
 - Cause: `files` is cut at `FH_LIST_MAX` rows, so a per-session count taken from that list undercounts a session whose files fell past the cut.
 - ⇒ `by_sid` counts distinct files per sid over every in-window record before the cut (subagent edits under the parent sid, empty sids skipped).

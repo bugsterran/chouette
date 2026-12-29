@@ -391,6 +391,16 @@ class TestRestart(Base):
         self.assertEqual((n["a.py"], n["b.py"]), (1, 1))
         self.assertEqual(len(self.store_lines()), 3)
 
+    def test_forked_copy_stays_with_the_parent_session(self):
+        a, b = os.path.join(REPO, "a.py"), os.path.join(REPO, "b.py")
+        fp = self.write(SID + ".jsonl", [edit_line(NOW - 3000, a, tid="t1")])
+        os.utime(fp, (NOW - 2900, NOW - 2900))        # the fork's file is newer, so a cold scan reads it first
+        copy = json.dumps(dict(json.loads(edit_line(NOW - 3000, a, tid="t1")), forkedFrom={"sessionId": SID}))
+        self.write(SID2 + ".jsonl", [copy, edit_line(NOW - 100, b, tid="t2")])
+        fh.scan_pass(NOW)
+        self.assertEqual({(r["p"], r["s"]) for r in self.store_lines()},
+                         {(os.path.normpath(a), SID), (os.path.normpath(b), SID2)})
+
 
 class TestRoutesAndDemo(unittest.TestCase):
     def test_routes_registered(self):
