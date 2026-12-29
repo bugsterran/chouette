@@ -628,3 +628,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: `click` fires before the second press of a double-click, so acting at once dismissed every warning while the person was selecting a word of the command; the unseen ones («+N more») were muted for `WARN_MUTE_S` too.
 - ⇒ `detail` 1 waits `HL_DBL_MS` and the next press cancels it; a press that moved over 4px is a drag, even when nothing got selected; the timer holds the warning shown at the click and matches it by key, because each poll replaces `HLTH`.
 - ⚠Do not POST a key that is no longer in `HLTH.warns`: the server would mute the next occurrence of a warning that had already cleared.
+
+## «Stage cost» notes ran over the next column (44-pipeline-eval.css `.pleeff .pleci`)
+- Cause: the table has a fixed layout and `nowrap` number cells, so «n of m runs known» beside the number spilled into the next column (seen at 1440).
+- ⇒ The note is a block under its number and wraps. ⚠Do not let the whole cell wrap: «1h 9m» breaks in two.

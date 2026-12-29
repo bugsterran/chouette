@@ -261,7 +261,8 @@ def branch_graph(cwd, n=BRANCH_N_DEF, _warm=False):
                   "--format=" + _BR_FMT, "refs/heads", "refs/remotes"])
         if r1.returncode != 0:
             return {"ok": False, "err": "not a git repo"}
-        r2 = run(["log", "--all", "--date-order", "--abbrev=7", "-n", str(n + 1),
+        # ⚠--exclude first: it only applies to the next --all; a stash is not a commit of any branch
+        r2 = run(["log", "--exclude=refs/stash", "--all", "--date-order", "--abbrev=7", "-n", str(n + 1),
                   "--format=" + _BR_LOG_FMT])
         log_out = r2.stdout if r2.returncode == 0 else ""   # ⚠repo without commits — return an empty graph
     except subprocess.TimeoutExpired:

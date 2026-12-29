@@ -387,7 +387,7 @@ def _cl_log(repo):
         return hit[1]
     out = []
     try:
-        r = _git_run(repo, ["log", "--all", "--date-order", "--abbrev=7", "-n", str(CL_LOG_N),
+        r = _git_run(repo, ["log", "--exclude=refs/stash", "--all", "--date-order", "--abbrev=7", "-n", str(CL_LOG_N),
                             "--format=%h%x09%ct%x09%s"], 5)
         for ln in r.stdout.splitlines():
             p = ln.split("\t", 2)

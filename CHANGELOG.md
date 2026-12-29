@@ -61,6 +61,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Harness: a pipx or uv install no longer shows a self-check command that needs a clone.
 - Settings › Features no longer lists needed items that are not in the list.
 - Branches: in a copied folder of a repository made with `--separate-git-dir`, "Switch" and the other work-folder operations no longer run while a session works in the original. Both folders share one HEAD, so the switch changed the branch under that session.
+- File history and Branches: a stash no longer shows up as commits such as "WIP on main".
+- Findings: a gate that ran again after its pipeline run had ended now counts as a result after "Request fix" or "Request stronger gate". If it failed after "Ignore", the item comes back.
+- Pipelines: in the "Stage cost" table, the note about how many runs are known no longer covers the next column.
 
 ## [0.30.0] - 2026-12-28
 

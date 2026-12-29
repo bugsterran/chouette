@@ -564,7 +564,7 @@ def _commits(root, rel, cut, now):
         return hit[1]
     try:
         # ⚠`:(literal)` keeps glob/magic characters in a file name from widening the pathspec.
-        r = _git_run(root, ["log", "--all", "--since=@%d" % int(cut), "-n", str(FH_GIT_N),
+        r = _git_run(root, ["log", "--exclude=refs/stash", "--all", "--since=@%d" % int(cut), "-n", str(FH_GIT_N),
                             "--format=%h%x1f%ct%x1f%s", "--", ":(literal)" + rel], FH_GIT_TIMEOUT, wait=0)
     except (subprocess.TimeoutExpired, OSError):
         return None

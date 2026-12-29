@@ -161,12 +161,12 @@ def item_key(kind, pipe, stage, rid):
                         usedforsecurity=False).hexdigest()[:16]
 
 
-def _fail(it, r, ig):
+def _fail(it, r, ig, t):
     # ⚠a fail after an «Ignore» that covered the earlier fails (or none in the window) is a recurrence
-    if it["state"] == "resolved" or (0 < ig < r["end"] and it["last"] <= ig):
+    if it["state"] == "resolved" or (0 < ig < t and it["last"] <= ig):
         it["state"] = "recurred"
     it["n"] += 1
-    it["last"] = r["end"]
+    it["last"] = t
     it["run"] = {"t0": r["t0"], "end": r["end"], "sid": r["sid"]}
 
 
@@ -176,14 +176,15 @@ def _req_at(store, k, q="req"):
 
 def _after(aft, k, at, r, ok, ran=0):
     """Count one run's result for item `k` when the run started after the request at `at`, or its gate last ran (`ran`) after it. `ok` also takes a run that was
-    open at the request: the end of the first pass that no later fail undid."""
-    if not at or r["end"] <= at:
+    open at the request: the time of the first pass that no later fail undid."""
+    t = max(r["end"], ran)   # ⚠a run is closed at its last stage's end, and its gate can run again after that
+    if not at or t <= at:
         return
     a = aft.setdefault(k, {"p": 0, "f": 0, "last": 0, "ok": 0})
-    a["ok"] = (a["ok"] or r["end"]) if ok else 0
+    a["ok"] = (a["ok"] or t) if ok else 0
     if at < r["t0"] < r["end"] or at < ran:   # ⚠t0 == end is _rows' fallback for a missing start: unknown, not counted
         a["p" if ok else "f"] += 1
-        a["last"] = max(a["last"], r["end"])
+        a["last"] = max(a["last"], t)
 
 
 def fold(rows, store, now):
@@ -209,7 +210,7 @@ def fold(rows, store, now):
             if ok:
                 it["state"] = "resolved"
             else:
-                _fail(it, r, (store.get(k) or {}).get("ig") or 0)
+                _fail(it, r, (store.get(k) or {}).get("ig") or 0, max(r["end"], ran[k]))
         for k, ok in res.items():
             for q in aft:
                 _after(aft[q], k, _req_at(store, k, q), r, ok, ran[k])

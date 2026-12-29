@@ -224,6 +224,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Match the `error: ` prefix only: a localized git keeps it but translates «failed to push» (★a ko-locale push refused by the pre-push leak scan was announced as «Pushed»).
 - ⚠Do not drop the `is_error` check for this: a push that fails before printing (killed, timeout) has only the status.
 
+## A stash showed as commits (`file_hist._commits` · `commit_link._cl_log` · `git.branch_graph`)
+- Cause: `git log --all` walks `refs/stash` too, so one stash added its «WIP on …», «index on …» and untracked-files commits to file history and the Branches graph.
+- ⇒ `--exclude=refs/stash --all`, in this order: `--exclude` applies only to the `--all` after it.
+- ⚠Do not replace `--all` with `--branches --remotes HEAD`: commits held by a tag alone vanish, and `HEAD` fails on an unborn branch.
+
 ## Overview «N files» counts (`file_hist.files_list` `by_sid`)
 - Cause: `files` is cut at `FH_LIST_MAX` rows, so a per-session count taken from that list undercounts a session whose files fell past the cut.
 - ⇒ `by_sid` counts distinct files per sid over every in-window record before the cut (subagent edits under the parent sid, empty sids skipped).

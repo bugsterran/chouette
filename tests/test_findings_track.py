@@ -169,6 +169,22 @@ class Track(unittest.TestCase):
         self.ledger(row(NOW - 700, gt={"verify": NOW - 710}, **PASS))
         self.assertEqual([self.item()["af"][x] for x in ("p", "ok")], [1, NOW - 700])
 
+    def test_gate_run_after_the_run_ended(self):   # R2
+        """The run is closed at its last stage's end; its gate ran again later, after the request or the «Ignore»."""
+        ended = lambda **kw: row(NOW - 820, gt={"verify": NOW - 700}, **kw)   # noqa: E731
+        af = lambda: [self.item()["af"][x] for x in ("p", "f", "last", "ok")]   # noqa: E731
+        for kw, want in ((PASS, [1, 0, NOW - 700, NOW - 700]), (FAIL, [0, 1, NOW - 700, 0])):
+            open(OC._ledger_path(self.key), "w", encoding="utf-8").close()
+            self.ledger(row(NOW - 900, **FAIL), ended(**kw))
+            self.mark(req={"at": NOW - 800, "to": "mbox-a"})
+            self.assertEqual(af(), want)
+            self.mark(req={"at": NOW - 690, "to": "mbox-a"})
+            self.assertEqual(af(), [0, 0, 0, 0])
+        FD._save(self.key, {self.gk: {"ig": NOW - 800, "req": None}})
+        self.assertEqual((self.item()["state"], self.item()["last"]), ("recurred", NOW - 700))
+        FD._save(self.key, {self.gk: {"ig": NOW - 690, "req": None}})
+        self.assertEqual(self.item()["state"], "ignored")
+
     def test_ok_time_of_a_test_run_item(self):   # R2
         rk = FD.item_key("run", "", "", "")
         put = lambda *cells: FR._save(self.key, [[int(NOW - ago), let, 40, n, ""] for ago, let, n in cells])   # noqa: E731

@@ -33,6 +33,7 @@ html[data-theme=light] .plevp .pleja,html[data-theme=light] .plevp .plejw{color:
 .pleoc b{font-weight:600}.pleoc ul{margin:4px 0 0;padding:0 0 0 14px}.pleoc li{padding:1px 0;line-height:1.4}
 .pleeff{margin-top:6px;width:100%;table-layout:fixed}.pleeff caption{text-align:left;color:#8fa0b8;font-size:11px;padding-bottom:2px}   /* «Stage cost»: fixed layout wraps long titles inside 560px */
 .pleeff th:first-child,.pleeff td:first-child{width:38%;overflow-wrap:anywhere}.pleeff td:not(:first-child),.pleeff th:not(:first-child){text-align:right;white-space:nowrap}
+.pleeff .pleci{display:block;white-space:normal;line-height:1.3}   /* «n of m runs known» under its number: on one line it ran over the next column */
 .pleeffs{margin-top:4px;font-size:11px;color:#8fa0b8}   /* median per run + last run under «Stage cost» */
 .pleover{color:#e0a53d;white-space:nowrap}html[data-theme=light] .pleover{color:#9a5a00}   /* «Over budget» mark: .pleun warning colour */
 .plevp .plevd{font-weight:600}.plevp .plevd-bad{color:#e0a53d}.plevp .plevd-ok{color:#5fbf7f}   /* R4 verdict line (plEvalVerdict), first in «Result layer» */

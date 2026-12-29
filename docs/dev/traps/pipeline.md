@@ -807,6 +807,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⇒ `af = {p, f, last, part, ok}` (`hf` = the same since `hq.at`): only runs with `req.at < t0 < end`, or whose gate last ran after the request (ledger `gt`), one result per run (last event wins, as the state word). A new request restarts the counts.
 - ⚠`t0 == end` is the `_rows` fallback for a missing start: unknown, not counted. No `gc`, a judge why-code or a single «y» pass is neither pass nor fail.
 - ⚠A pipeline run can stay open for hours (★12-28: a push run 15:06 to 17:42, request 15:56, gate red again 17:00), so `t0` alone hid the failed re-run and the row said «waiting for a re-run». A row without `gt` whose fail ended after the request claims neither.
+- ⚠A gate can run again after its run ended: the run is closed at its last stage's end while the ledger reads gate records up to the close. ⇒ `_after` and `_fail` time a gate result by the later of `end` and `gt`; by `end` alone the result was dropped, and a red gate after «Ignore» stayed hidden.
 - ⚠`part` = the request is older than the 30-day read: say «last 30 days», and draw no result when none is scored — never «waiting for a re-run».
 - ⚠★2026-12-22 the rubric text of `risk-traps` began to accept «accepted: <reason>»; the ledger keeps ids and y/n only, so scores before and after are not strictly comparable. Never rename the id. Tests `tests/test_findings.py` · `tests/test_findings_js.py`.
 
