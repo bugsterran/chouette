@@ -224,6 +224,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Stripping `lab`/`desc` on the server turns pipeline stage lights off. Never touch the source fields.
 - ⚠**Header KPI strip removed** (`#kn`, former 56/56b). 5h/7d quota shows only in the status bar `#sbar`.
   - ⇒ `screen_check.mjs` / `readme_cdp.mjs` wait for first render on `#sbar` text; `screen_check` fails if `#kn` or `.kni` comes back.
+  - ⇒ Each tab then waits for its own replies (`screen_check` `DRAWN`): «text is still» passed on a half-loaded tab under load. Popups have the same table (`DRAWN_POP`). ⚠A new request whose reply reaches a snapshot needs its condition there, not a higher tolerance or settle time. ⚠A condition only reads: painting for the page hid a reply that was never drawn.
   - ⚠`knQ` (55a), `sesCount` (41), `knUnc` (57) keep their `kn` names on purpose — tests and callers find them by name.
   - Server `extUsage[].rate10` stays in `state()` with no page reader; `fail1h` and `bgskip` were dropped from `state()` (no reader).
 - **Tab content heads do not repeat the header title** (`#vtitle`). Timeline · Tokens · Tools · Insights · Pipelines · Structure · Branches heads keep only the caption (age, status, «Tool list»).
@@ -379,6 +380,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: list decorations (stage chips, check marks, «not installed» rows, the «Check results» line) come from `/api/harness`, which only the Harness report loaded; opening the Tools tab first left them empty for good.
 - ⇒ `paintTools` calls `hnLoad(PLS.proj, false)` on every paint (cached per project, skipped when feature `harness` is off); no harness data still means plain rows.
 - ⚠Do not rely on the Harness report having run first, and never show «not installed» or a zero count while the load is pending.
+
+## A first reply must paint under a resting pointer (`47a-tools-tab.js` tlPaint `fill` · `47b-harness.js` hnLoad · `47g-harness-next.js` hnNxLoad)
+- Cause: `tlPaint(true)` holds every poll repaint while a `.tvw [title]` cell is hovered, and the replies of `/api/harness` and `/api/verdict-guide` repaint as polls; with the pointer at rest the check results and «Next step» were loaded but never drawn.
+- ⇒ Both loads pass `fill` when the reply brings content not shown before (first harness reply even when it failed, first good one after a failure, end of a `scanning` run, first non-empty guide per language); `fill` skips the hover hold only (`tests/test_tools_first_reply_js.py`).
+- ⚠Do not pass `fill` for a refresh, a repeated failure, a state poll or a partial `scanning` reply (every 5 s): each rebuild closes the open tooltip.
+- ⚠Do not replace it with a plain `tlPaint()`: that also skips the focus guard and drops keyboard focus to <body>.
+- The Harness report has the same hold (`48-pipeline.js` paintPipe, `.hnw [title]:hover`) and takes the same `fill`; ⚠its focus, open `<select>` and drag holds still win over `fill`.
 
 ## A plugin without a listed item still needs a «Plugins» row (`chouette/toolinv_load.py` plugin_sums)
 - Cause: the rows were summed from the item list only; an LSP-only plugin has no skill, agent, command, MCP or hook file, so it had no row and no «Enable» (★live 2026-12-23: `swift-lsp`, installed and off, was missing).

@@ -289,8 +289,8 @@ function wtFetch(t, retry){
       if(j && j.ok === false && !retry){ return setTimeout(() => wtFetch(t, 1), 900); }
       wtData[t.key] = j;
       if(wtKeyOf(wtFocus) === t.key) agentData = j;
+      buildMv();   // ⚠before the repaint: it writes the agent name the tab label is drawn from
       if(wtShown().includes(t.key)) agentRepaint();
-      buildMv();
     })
     .catch(e => {
       wtBusy.delete(t.key);

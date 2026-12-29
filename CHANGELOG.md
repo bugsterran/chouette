@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Tools and the Harness report: check results and "Next step" appear as soon as they arrive. They stayed hidden while the mouse pointer rested on a cell with a tooltip.
+- The work log window shows the agent's name on its tab at once instead of a short id for about 3 seconds.
 - Setup: the change preview of `setup-claude --write` no longer prints values of other settings, such as tokens in `env`. The "Connect" and hook removal previews no longer do so for a settings file written on one line.
 - Findings, Overview and Harness: in a repo with two test tools, a pass of one no longer clears failed tests of the other, such as a jest pass after a pytest failure. For this, the test tool's name is stored with the counts as one word from a fixed list; the command, the output and test names are still not stored.
 - Findings, Overview and Harness: failed Go tests are no longer marked as resolved by a run of fewer packages, and a full pass resolves them. Go runs are counted in packages with and without `-v`, and a run with `-run` or `-skip` has no count. `cargo nextest` results are read, also when the run stopped at the first failure.

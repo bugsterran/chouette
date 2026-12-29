@@ -45,6 +45,47 @@ const ovcpFake = (sid, root) => `(() => { const ps = [];
 const OVCP_FAKE = ovcpFake('fakesess-0-0', '/fake/p0'), OVCP_FAKE_WT = ovcpFake('fakesess-12-0', '/fake/p12');
 const DEADLINE_MS = 85000;
 const CONCURRENCY = 3;
+// Parts of a view that come from their own requests: [page expression, true once the page itself has drawn them; what is missing otherwise].
+// ⚠Only read here, never paint for the page or move the pointer: a reply the page does not draw is a defect to report.
+// ⚠Read the page's own state or drawn node, never a request count: a tab reuses replies that another tab already fetched.
+const NODE = sel => `!!document.querySelector(${JSON.stringify(sel)})`;
+const IDLE = o => `Object.values(${o}).every(c => c && c.at && !c.busy)`;
+const RAIL_IN = q => `(${q}).filter((r, i, a) => r && r.ck && a.findIndex(x => x && x.ck === r.ck) === i).slice(0, TLG_MAX_REPOS).every(r => (tlgC[r.ck] || {}).d)`;
+const OV_PS = 'ovRepos(ovLive(SESS))';
+const DRAWN = {
+  ov: [['!!ovVdData()', 'verdict lines (/api/session/verdict)'],
+    [`${OV_PS}.length > 0 && ${OV_PS}.every(p => FD.cache[p])`, 'findings (/api/findings)'],
+    [`${OV_PS}.every(p => ARCH.cache[p])`, 'map and security badges (/api/arch)'],
+    [`tlgRailRepos(ovgSess()).length > 0 && ${RAIL_IN('tlgRailRepos(ovgSess())')}`, '«Changes» box (/api/git/diff)'],
+    ['!!OVCP.ix', '«N files» counts (/api/session/changes)'],
+    [`${IDLE('VISIT_DEFS')} && ${IDLE('PLEV')}`, 'run verdicts or gate lines (/api/pipelines, /api/harness/evidence)'],
+    // Some of these replies repaint only with the next state poll (2.5 s)
+    [`document.getElementById('feed')._sh === ovHtml()`, 'a repaint with the replies above']],
+  pipe: [[NODE('.plw .plst'), '«Get started» (/api/diag)'], [NODE('.plw [data-plevred]'), 'red-check counts (/api/pipelines/eval)'],
+    [NODE('.plw .plev'), 'gate lines (/api/harness/evidence)'], [`!!HC && (!${NODE('.plw [data-hcw]')} || ${NODE('.plw .hcr')})`, 'hook notices (/api/hooks/connect)'], [NODE('.plw .plrec'), 'usual steps (/api/pipelines/recs)']],
+  struct: [[`!!strOn[0] && !!ARCH.cache[strOn[0]] && document.getElementById('feed')._arj === ARCH.cache[strOn[0]]`, 'module map (/api/arch)']],
+  // ⚠tlgTarget and tlgRailRepos answer from the rows already drawn: without tlCurRows they are true before /api/agents/timeline
+  time: [['tlCurRows.length > 0', 'rows (/api/agents/timeline)'],
+    [`tlCurRows.length > 0 && !!tlgTarget() && ${RAIL_IN('[tlgTarget()].concat(tlgTarget().mine, tlgRailRepos())')}`, '«Changes» rail (/api/git/diff)'],
+    [`(() => { const b = document.getElementById('tlgrb'), t = document.createElement('div'); if (b) t.innerHTML = tlgRailBody(); return !b || b.textContent === t.textContent; })()`, 'a repaint of the «Changes» rail'],
+    [NODE('#feed .tlpls.pl-wait'), 'stages not started yet (/api/pipelines)'], [`${IDLE('PLEV')} && !Object.keys(TLPL_EVW).length && !TLPL_RP && ${NODE('#feed .plev')}`, 'gate lines (/api/harness/evidence)']],
+  tools: [[NODE('.tvw .hnvdl'), 'tool list or «Check results» (/api/tools, /api/harness)'], [NODE('.tvw .hnnx'), '«Next step» (/api/verdict-guide)']],
+  br: [[NODE('#feed .brr'), 'branch list (/api/branches)'], [NODE('#feed .brr .brlk'), 'session tags of commits (/api/git/links)']],
+  token: [['!!(BURN && !BURN_BUSY)', '5h limit (/api/quota/burn)'], [NODE('#feed .brep'), 'token report (/api/wkuse)'], [NODE('#feed .brep .rgw'), 'period totals (/api/wkuse?range)']],
+  hist: [[NODE('#feed .hsr'), 'session list (/api/history)']],
+  retro: [[NODE('#feed .rtg'), 'cards (/api/retro)']],
+};
+// ⚠Answered, not ok: a refused burn body is a legitimate state; a projection in it must also be on the status bar.
+const POP_BURN = [`!!BURN && !BURN_BUSY && (!(BURN.ok && BURN.proj && BURN.proj.pct != null) || ${NODE('#sbar .sbd2')})`, 'quota in the status bar (/api/quota/burn)'];
+const POP_LOG = url => [`!!(agentData && agentData.ok) && ${NODE('#wkmb .aghd')}`, `work log (${url})`];
+const POP_STAGES = [NODE('#wkmb .wplw .tlpls.pl-wait'), 'stages not started yet (/api/pipelines)'];
+const DRAWN_POP = {
+  diff: [POP_BURN, [NODE('#dbody .dfi'), 'changed files (/api/git/diff)']],
+  work: [POP_BURN, POP_LOG('/api/agent/work'), POP_STAGES, [`[...document.querySelectorAll('#wkmb .wtl')].some(e => e.textContent === wkLab(agentData.type))`, 'agent name on the tab (/api/agent/work)']],
+  // The context line is fetched lazily (35d-ctxsrc.js); left collapsed
+  sess: [POP_BURN, POP_LOG('/api/session/work'), POP_STAGES, [NODE('details.ctxs'), 'context line (/api/session/context)']],
+};
+const DRAWN_MS = 6000;
 const FIRST_SCREEN_MS = 2000;   // budget: cold navigation to `/` until the first-render marker (1100 en)
 const args = new Set(process.argv.slice(2));
 const UPDATE = args.has('--update');
@@ -350,6 +391,13 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
     }
     return snap();
   };
+  // «Text is still» is not «loaded»: wait until every part of the view is drawn, or name the parts that are missing.
+  const drawn = async (what, parts) => {
+    if (!parts) return;
+    let left = parts;
+    const look = async () => { const r = await ev(`[${parts.map(p => `(() => { try { return !!(${p[0]}); } catch { return false; } })()`).join(',')}]`); left = parts.filter((p, i) => !r[i]); return !left.length; };
+    if (!(await until(look, DRAWN_MS, tag + ' ' + what).catch(() => false))) issues.push(what + ': not drawn after ' + DRAWN_MS / 1000 + ' s: ' + left.map(p => p[1]).join('; '));
+  };
   const shot = async name => {
     const r = await S('Page.captureScreenshot', { format: 'jpeg', quality: 60 });
     fs.writeFileSync(path.join(SHOTS, tag + '-' + name + '.jpg'), Buffer.from(r.data, 'base64'));
@@ -414,8 +462,7 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
   };
   for (const k of keys) {
     await ev(`(() => { const b = document.querySelector('#mvw .mvb[data-mv="${k}"]'); if (!b) throw new Error('tab ${k} gone'); b.click(); return 1; })()`);
-    // The verdict lines (49h) come from their own request: wait for its reply, or the snapshot depends on the timing.
-    if (k === 'ov' && !(await until(async () => await ev(`!!ovVdData()`), 6000, tag + ' verdicts').catch(() => false))) issues.push('overview verdict lines: no ready reply from /api/session/verdict');
+    await drawn('tab ' + k, DRAWN[k]);
     s = await settle();
     if (inject && k === keys[keys.length - 1]) { await ev(`(document.getElementById('feed').insertAdjacentHTML('afterbegin','<div>SELFTEST CHANGED LINE A</div><div>SELFTEST CHANGED LINE B</div><div>SELFTEST CHANGED LINE C</div>'), 1)`); s = await snap(); }
     regions['tab:' + k] = norm(s.tbar + '\n' + s.feed);
@@ -713,8 +760,7 @@ async function runCombo(cdp, base, width, lang, pop, inject) {
   for (const [name, url] of [['diff', pop.diff], ['work', pop.work], ['sess', pop.sess]]) {
     await S('Page.navigate', { url: base + noBar(url) });
     await until(async () => await ev(`document.readyState==='complete'`), 10000, tag + ' ' + name + ' popup');
-    // Session work view: the «컨텍스트» line is fetched lazily (35d-ctxsrc.js) — wait for it, left collapsed.
-    if (name === 'sess') await until(async () => await ev(`!!document.querySelector('details.ctxs')`), 8000, tag + ' sess ctx line');
+    await drawn('popup ' + name, DRAWN_POP[name]);
     s = await settle('body');
     regions['pop:' + name] = norm(s.body);
     s.soft.forEach(x => soft.add(x));

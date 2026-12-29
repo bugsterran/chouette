@@ -15,12 +15,12 @@ async function hnNxLoad(){
   let v = null;
   try{ v = await hnGet('/api/verdict-guide?lang=' + l); }catch(e){ v = null; }
   HN_NXS.guide[l] = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
-  hnNxRepaint(true);
+  hnNxRepaint(true, l === hnNxLang() && Object.keys(HN_NXS.guide[l]).length > 0);   // loads once per language, so a non-empty guide is always new content
 }
 // R4: folds also live in the Pipelines «Evaluation» popover (48i plEvalVerdict); repaint whichever view shows them.
-function hnNxRepaint(poll){
-  if(typeof popIsOpen === 'function' && popIsOpen('plevp') && typeof plPaint === 'function') plPaint(poll);
-  else if(typeof hnRepaint === 'function') hnRepaint(poll);
+function hnNxRepaint(poll, fill){
+  if(typeof popIsOpen === 'function' && popIsOpen('plevp') && typeof plPaint === 'function') plPaint(poll, fill);
+  else if(typeof hnRepaint === 'function') hnRepaint(poll, fill);
 }
 function hnNxGuide(id){
   const g = HN_NXS.guide[hnNxLang()];

@@ -291,18 +291,19 @@ async function hnLoad(proj, force){
   let v;
   try{ v = await hnGet('/api/harness?plat=' + encodeURIComponent(plat) + '&proj=' + encodeURIComponent(proj) + '&days=' + HN.days); }
   catch(e){ v = { ok: false, msg: fetchErrMsg(e) }; }
+  const was = HN.data[k], fill = k === hnKey(PLS.proj) && (!was || (!!(v && v.ok) && (!was.ok || (!!was.scanning && !v.scanning))));   // first reply (a failed one replaces «Loading…»), first good one or end of a scan; ⚠a partial reply in between is a plain refresh
   HN.busy[k] = 0; HN.data[k] = v;
   if(v && v.ok && Array.isArray(v.plats)) HN.plats = v.plats;   // kept across loads so the switch stays while another platform loads
   // A remembered platform this server no longer knows: fall back to Claude Code instead of a dead end.
   if(v && v.msg === 'unknown platform' && HN.plat === plat && plat !== 'cc'){ hnSetPlat('cc'); return; }
-  hnRepaint(true);   // poll-style: skipped while focus is inside .hnw
+  hnRepaint(true, fill);   // poll-style: skipped while focus is inside .hnw
   if(v && v.scanning) setTimeout(() => { if(FEATS.harness !== false && hnShown() && PLS.proj === proj && HN.plat === plat) hnLoad(proj, true); }, 5000);
 }
 // Harness data shows in two places: the Harness report (with «Config map») and the Tools tab list (stage chips, check results).
 function hnShown(){ return hnVdView() !== ''; }
-function hnRepaint(poll){
-  if(mainView === 'pipe' && PLVIEW === 'harness') plPaint(poll);
-  else if(hnTlOn()) tlPaint(poll === true);   // ⚠tlPaint holds a poll rebuild while focus/hover is inside .tvw
+function hnRepaint(poll, fill){
+  if(mainView === 'pipe' && PLVIEW === 'harness') plPaint(poll, fill);
+  else if(hnTlOn()) tlPaint(poll === true, fill);   // ⚠tlPaint holds a poll rebuild while focus/hover is inside .tvw
 }
 function hnSetPlat(p){
   HN.plat = String(p || 'cc'); lsSet('chouette.hnplat', HN.plat); HN.go = null;

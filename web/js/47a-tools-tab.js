@@ -27,14 +27,15 @@ document.addEventListener('click', e => {
   tlSetView(b.dataset.tlv);
   if(hadF) kbHold('.wkrgb[data-tlv].on');
 });
-function tlPaint(fromPoll){
+// fill = a poll reply with content not shown before (47b hnLoad · 47g hnNxLoad): it passes the tooltip hold only, never the focus guard.
+function tlPaint(fromPoll, fill){
   if(mainView !== 'tools') return;
   const box = document.getElementById('feed');
   if(!box) return;
   tbSlot('tools', tlViewSeg());   // the switch lives in the header toolbar slot, never in the body
   if(TLVIEW === 'conn'){ paintMcpConn(box); return; }
   const fe = document.activeElement;   // ⚠poll rebuilds keep keyboard focus and an open title tooltip in the tool lists; this is the one guard (47b hnRepaint calls tlPaint(poll) for it)
-  if(fromPoll === true && document.querySelector && document.querySelector('.tvw [title]:hover')) return;
+  if(fromPoll === true && !fill && document.querySelector && document.querySelector('.tvw [title]:hover')) return;
   // A focused row (kept by tvwRepaint after open/close, also after a mouse click) is repainted with its focus put back;
   // skipping here would freeze the list until focus leaves it. Any other focused control still skips the poll.
   if(fromPoll === true && fe && fe.closest && fe.closest('.tvw')){

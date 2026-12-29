@@ -12,14 +12,15 @@ from tests._node import node_e
 
 PRE = """
 let agentData = null, wtFocus = 'k';
-const wtData = {}, PAINTS = [], OPTS = [], PEND = [];
+let LABEL = 'a1b2c3';
+const wtData = {}, LABELS = [], PAINTS = [], OPTS = [], PEND = [];
 function T(s){ return s; }
 function wtShown(){ return ['k']; }
 function wtKeyOf(x){ return x; }
 function workUrl(cwd, tid){ return '/api/ext/work?tid=' + tid; }
 function getJSON(url, opts){ OPTS.push(opts || null); return new Promise((res, rej) => PEND.push({res, rej})); }
-function agentRepaint(){ PAINTS.push(agentData && agentData.v); }
-function buildMv(){}
+function agentRepaint(){ PAINTS.push(agentData && agentData.v); LABELS.push(LABEL); }
+function buildMv(){ if(wtData.k && wtData.k.type) LABEL = wtData.k.type; }
 const tick = async () => { for(let i = 0; i < 5; i++) await new Promise(r => process.nextTick(r)); };
 """
 
@@ -49,6 +50,14 @@ class WorkTabFetchSeq(unittest.TestCase):
             R.data = wtData.k.v; R.paints = PAINTS;
         """)
         self.assertEqual(out, {"data": "new", "paints": ["new"]})
+
+    def test_reply_paints_with_the_agent_name(self):
+        out = run("""
+            wtFetch({key: 'k', cwd: '/w', tid: 'a1'});
+            PEND[0].res({ok: true, v: 'x', type: 'general-purpose'}); await tick();
+            R.labels = LABELS;
+        """)
+        self.assertEqual(out, {"labels": ["general-purpose"]})
 
     def test_request_has_a_timeout(self):
         out = run("""

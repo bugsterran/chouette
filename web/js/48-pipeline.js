@@ -447,11 +447,12 @@ async function plApplySet(mode){
   plPaint();
   return true;
 }
-function plPaint(fromPoll){
+// fill = a poll reply with content not shown before (47b hnLoad · 47g hnNxLoad): it passes the Harness tooltip hold only.
+function plPaint(fromPoll, fill){
   if(mainView !== 'pipe') return;
   const box = document.getElementById('feed');
   if(!box) return;
-  paintPipe(box, fromPoll === true);
+  paintPipe(box, fromPoll === true, fill === true);
 }
 // «Running N» overview sits under the canvas as a fixed card: at the top its come-and-go moved the chips and canvas on every run start/end.
 // Bodies with no canvas (loading, empty, Workflow/arch panels) get it at their end instead.
@@ -475,7 +476,7 @@ function plFocusKey(el, box){
   const i = all.indexOf(el);
   return i < 0 ? null : { sel, i };
 }
-function paintPipe(box, fromPoll){
+function paintPipe(box, fromPoll, fill){
   if(PLDRAG) return;                   // ⚠a repaint mid-drag would drop the dragged node
   if(document.body.classList.contains('dragging')) return;   // ⚠81i grip drag (list width): a poll repaint resets the dragged width
   plLoadProjs();
@@ -498,7 +499,7 @@ function paintPipe(box, fromPoll){
   if(fromPoll && fe && fe.closest && fe.closest('.hnw')) return;   // harness chips/rows are focusable: a rebuild drops keyboard focus
   if(fromPoll && fe && fe.closest && fe.closest('.plnewm')) return;   // ⚠open «+ New ▾» menu: a rebuild drops the focused item (48e)
   // ⚠Harness HTML changes every poll (relative times), and a rebuilt node drops its native title tooltip before the ~1s delay ends: hold while hovering one.
-  if(fromPoll && box.querySelector('.hnw [title]:hover')) return;
+  if(fromPoll && !fill && box.querySelector('.hnw [title]:hover')) return;
   // ⚠a focused button/row loses focus to innerHTML: restore it by a stable key, or hold the poll when it has none
   const fk = fromPoll && fe && fe !== document.body && box.contains && box.contains(fe) && (fe.tagName === 'BUTTON' || (fe.hasAttribute && fe.hasAttribute('tabindex'))) ? (plFocusKey(fe, box) || 'hold') : null;
   if(fk === 'hold') return;
