@@ -60,6 +60,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `chouette doctor` reports an MCP server still registered under the project's old name when its script is gone.
 - Harness: a pipx or uv install no longer shows a self-check command that needs a clone.
 - Settings › Features no longer lists needed items that are not in the list.
+- Branches: in a copied folder of a repository made with `--separate-git-dir`, "Switch" and the other work-folder operations no longer run while a session works in the original. Both folders share one HEAD, so the switch changed the branch under that session.
 
 ## [0.30.0] - 2026-12-28
 

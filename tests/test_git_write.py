@@ -2,6 +2,7 @@
 Patched on git_write: `_branch_ok`, `sessions_rows`, `live_cwds`, `LOG_PATH`; the live repo is never touched."""
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -650,6 +651,40 @@ class GitDirElsewhere(_Repo):
                     self.rows, self.cw = rows, cw
                     self.assertEqual(self.do("switch", name="done")[0], 409)
         self.assertEqual(self.head(), "main")
+
+    def test_R3_live_session_in_a_folder_on_the_same_git_dir_busy(self):
+        f, _gd = separate(self.tmp)
+        fwt = os.path.join(self.tmp, "sep-wt")
+        sh(f, "worktree", "add", "-q", "-b", "sep-side", fwt)
+        copy, wcopy = f + "-copy", fwt + "-copy"
+        shutil.copytree(f, copy)                                       # its `.git` file names the original's git dir
+        shutil.copytree(fwt, wcopy)
+        for at, wt in ((f, copy), (copy, f), (wcopy, fwt)):            # (session, switched folder)
+            sub = os.path.join(at, "pkg")
+            os.makedirs(sub, exist_ok=True)
+            for rows, cw in (([{"sid": "s1", "cwd": sub, "state": "tool"}], {}), ([], {sub: 1}),
+                             ([{"cwd": "/x", "wt": {"root": at}, "state": "tool"}], {}),
+                             ([{"cwd": "/x", "repos": [at], "state": "tool"}], {})):
+                with self.subTest(at=at, rows=rows, cw=cw):
+                    self.repo, self.rows, self.cw = wt, rows, cw
+                    before = self.head(at)
+                    code, out = self.do("switch", name="done")
+                    self.assertEqual((code, out["err"], self.head(at)), (409, "busy", before), out)
+        self.repo, self.rows, self.cw = copy, [{"cwd": fwt, "state": "tool"}, {"cwd": self.wt, "state": "tool"}], {}
+        self.assertEqual(self.do("switch", name="done")[0], 200)       # a linked folder has its own HEAD
+
+    def test_R3_unreadable_git_file_busy_no_git_file_free(self):
+        other = os.path.join(self.tmp, "other")
+        self.rows = [{"cwd": "/x", "repos": [other], "state": "tool"}]
+        for text in (None, "", "junk\n", "gitdir: %s\n" % os.path.join(self.tmp, "gone")):
+            with self.subTest(text=text):
+                os.makedirs(other, exist_ok=True)
+                if text is not None:
+                    put(os.path.join(other, ".git"), text)
+                self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])
+        with mock.patch.object(W, "_line_of", side_effect=PermissionError(13, "x")):
+            code, out = self.do("switch", name="done")
+        self.assertEqual((code, out["busy"], self.head()), (409, None, "main"), out)
 
     def test_R3_gone_folder_free_uncomparable_folder_busy(self):
         gone = os.path.join(self.tmp, "gone")

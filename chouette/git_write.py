@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import signal
+import stat
 import subprocess
 import threading
 import time
@@ -18,6 +19,7 @@ from chouette.bus import _atomic_write
 from chouette.redact import redact
 from chouette.live import live_cwds
 from chouette.gitinfo import GIT_VERSION_TEXT, _git_run, _wt_of, git_write_argv, git_write_env
+from chouette.git_filters import _line_of
 from chouette.git_wtlist import _worktrees
 from chouette.sessions import sessions_rows
 from chouette.git import _branch_ok, branch_cache_drop
@@ -283,21 +285,44 @@ def _same(p, root):
         return False
 
 
-def _row_in(r, root):
+def _uses(p, gitdir):
+    """Git in the folder `p` uses the git dir `gitdir`: its HEAD and index are the ones an op there changes.
+    ⚠Raises like `_same`: only a missing `.git` or git dir is a plain no."""
+    if not isinstance(p, str) or not p:
+        return False
+    g = os.path.join(p, ".git")
+    try:
+        mode = os.stat(g).st_mode
+        if stat.S_ISREG(mode):
+            line = _line_of(g)
+            if not line.startswith("gitdir: "):
+                return False
+            g = os.path.join(p, line[8:])
+        elif not stat.S_ISDIR(mode):
+            return False
+        return os.path.samefile(g, gitdir)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
+def _row_in(r, hit):
     wt = r.get("wt")
-    if isinstance(wt, dict) and _same(wt.get("root"), root):
+    if isinstance(wt, dict) and hit(wt.get("root")):
         return True
     c = r.get("cwd")
     w = _wt_of(c) if isinstance(c, str) and c else None
-    if w and _same(w.get("root"), root):
+    if w and hit(w.get("root")):
         return True
-    return any(_same(x, root) for x in r.get("repos") or ())
+    return any(hit(x) for x in r.get("repos") or ())
 
 
-def _live_in(root):
-    """[{sid, mbox, project}] of live sessions in work folder `root` (every CLI row; state other than "done" = live,
-    "unknown" included) plus running Claude processes there. None = unknown (no rows, no process list, a folder that
-    cannot be compared)."""
+def _live_in(root, gitdir):
+    """[{sid, mbox, project}] of live sessions in work folder `root` or in another folder on the same `gitdir` (every CLI
+    row; state other than "done" = live, "unknown" included) plus running Claude processes there. None = unknown (no
+    rows, no process list, a folder that cannot be compared)."""
+    # ⚠Not by folder alone: a copied `--separate-git-dir` checkout shares HEAD with its original
+    def hit(p):
+        return _same(p, root) or _uses(p, gitdir)
     root = _real(root)
     try:
         rows = sessions_rows()
@@ -305,8 +330,8 @@ def _live_in(root):
         if rows is None or cw is None or not root:
             return None
         out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
-               for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, root)]
-        if not out and any(_same((_wt_of(k) or {}).get("root"), root) for k in cw):
+               for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, hit)]
+        if not out and any(hit((_wt_of(k) or {}).get("root")) for k in cw):
             out.append({"sid": "", "mbox": "", "project": folder_name(root)})
     except Exception:
         return None
@@ -353,7 +378,7 @@ def plan(req):
     if c["op"] == "state":
         return 200, dict(op_state(c["dir"]) or {}, ok=True)
     return 200, {"ok": True, "op": c["op"], "cmd": G.display(c["dir"], c["tail"]), "target": c["dir"],
-                 "live": _live_in(c["dir"]), "token": c["token"], "r3": c["r3"]}
+                 "live": _live_in(c["dir"], c["gitdir"]), "token": c["token"], "r3": c["r3"]}
 
 
 def _lock(common):
@@ -460,7 +485,7 @@ def run(req):
         if req.get("token") != c["token"]:
             _refuse("moved", 409)
         if c["r3"]:
-            live = _live_in(c["dir"])
+            live = _live_in(c["dir"], c["gitdir"])
             if live is None or live:
                 _refuse("busy", 409, busy=live)
         code, out, entry["outcome"] = _exec(c)
