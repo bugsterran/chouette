@@ -1,4 +1,4 @@
-"""Liveness state for the tests of git_write and srcedit (`_live_in`, `_unlisted`): no process, no clock, no live file."""
+"""Liveness state for the tests of live_dirs, git_write and srcedit (`_live_in`, `_unlisted`): no process, no clock, no live file."""
 import contextlib
 import types
 from unittest import mock

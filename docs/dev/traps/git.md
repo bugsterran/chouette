@@ -257,7 +257,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `gitinfo.git_tops` lists each folder holding a `.git` up to the first usable one, for the path and its realpath. Usable (★git 2.43.2): `HEAD` = `ref: refs/…` or a sha, plus `objects` and `refs` (in the `commondir` if there is one); a `.git` file must name such a folder.
   - ⚠Never use it for an allow-list, and do not make `_git_walk` do this: both would open more folders to diff and structure.
 - Cause: before the first session list `sessions_rows()` is `[]`, and `live_cwds()` leaves out processes bound to a session id, so for up to 40 s after a start every folder counted as free (★2026-12-29).
-  - ⇒ `_live_in` takes `sessions_cached()` and treats «not fresh» as unknown; `_unlisted` adds the folder of a running session without an open row (its row can be past the 40-row cap or 12 h, or the list older than the session). `srcedit` has the same copies.
+  - ⇒ `_live_in` takes `sessions_cached()` and treats «not fresh» as unknown; `_unlisted` adds the folder of a running session without an open row (its row can be past the 40-row cap or 12 h, or the list older than the session). Both live in `live_dirs`; `srcedit` shares `_unlisted` and has its own `_live_in` (path overlap).
   - ⚠Never decide «free» from `sessions_rows()` or from empty `live_cwds()` paths alone.
 - ⚠A `commondir` file inside a repo's own `.git` makes git write another repo's refs: a `merge` moved its branch (★2026-12-24). ⇒ `_one_repo` refuses unless the requested repo and the work folder have the same common git dir.
 - Cause: `git worktree list` prints a linked folder as it was spelled at `worktree add`; after a rename in letter case only, its card and token share found no session.

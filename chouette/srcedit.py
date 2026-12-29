@@ -4,7 +4,8 @@
 Run: same guards, no live or unknown session in the folder (409 busy → the screen relays «Ask the session»), backup to
 DATA_DIR/tool-trash, tmp + fsync, re-read == base bytes, os.replace. Every run and every refusal appends one metadata
 line (path, byte sizes, outcome) to DATA_DIR/srcedit.jsonl — never the text.
-⚠Does not import hook_connect (diag) or git_write (gitops): feature_couplings would flag it, so `_live_in`/`_unlisted`/`_write` are own copies.
+⚠Does not import hook_connect (diag) or git_write (gitops): feature_couplings would flag it, so `_write` is an own copy.
+⚠`_live_in` is not `live_dirs._live_in`: this one asks about path overlap, that one about a git work folder.
 """
 import difflib
 import errno
@@ -20,11 +21,11 @@ import time
 from chouette import config
 from chouette.bus import _atomic_write
 from chouette.gitinfo import _wt_of, git_tops
-from chouette import live as LV
 from chouette.live import live_cwds
 from chouette.sessions import sessions_cached
 from chouette import structure_tree as ST
 from chouette.ident import folder_name
+from chouette.live_dirs import _real, _unlisted
 
 TRASH_DIR = None                  # None = DATA_DIR/tool-trash; ⚠tests set a tmp dir
 LOG_PATH = os.path.join(config.DATA_DIR, "srcedit.jsonl")
@@ -55,13 +56,6 @@ def _sha(b):
 
 
 # ── live sessions (fail closed) ─────────────────────────────────────────────
-
-def _real(p):
-    try:
-        return os.path.realpath(p)
-    except (OSError, ValueError, TypeError):
-        return ""
-
 
 def _folder_id(p):
     """(device, inode) of a folder, None when it is gone. ⚠Any other OSError/ValueError is raised: it must count as busy."""
@@ -107,21 +101,6 @@ def _row_in(r, root):
             paths.append(w.get("root") or "")
         paths += git_tops(c)
     return any(_overlap(p, root) for p in paths)
-
-
-def _unlisted(rows):
-    """Folders of running Claude sessions without an open row in `rows` (built up to 60 s ago, `sessions()` caps them).
-    None = such a session cannot be located. ⚠After `live_cwds()`: it fills the ids and leaves these folders out."""
-    lost = set(LV._live_sids[1]) - {r.get("sid") for r in rows if isinstance(r, dict) and r.get("state") != "done"}
-    out, view, snap, cwds = [], (LV.agent_view() or {}) if lost else {}, LV._ps_snap() if lost else (), LV._live_pid_cwd[1]
-    for s in lost:
-        got = [x["cwd"] for x in view.values() if isinstance(x, dict) and x.get("sessionId") == s and x.get("cwd")]
-        # ⚠A `claude -c` argv names no id: any of those processes may be this session
-        got += [cwds[p] for p, _pp, cmd in snap if p in cwds and (s in cmd or LV._CONT_ARG_RE.search(cmd))]
-        if not got:
-            return None
-        out += got
-    return out
 
 
 def _live_in(root):

@@ -15,6 +15,7 @@ from tests._live_state import live_state, snapshot, unlisted
 from tests._load import chouette
 
 S = chouette("srcedit")
+LD = chouette("live_dirs")
 T = chouette("structure_tree")
 SS = chouette("sessions")
 MARK = "SRCEDIT-MARKER-7f3a"
@@ -47,7 +48,7 @@ class Base(unittest.TestCase):
         for p in pats:
             p.start()
             self.addCleanup(p.stop)
-        live_state(self, S.LV)
+        live_state(self, LD.LV)
         self.addCleanup(T._tree_cache.clear)
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
@@ -248,13 +249,13 @@ class SaveTest(Base):
 
     def test_R3_running_session_without_a_row_busy(self):
         self.put("a.py", b"x\n")
-        for name, here, there in unlisted(S.LV, self.root, self.out):
+        for name, here, there in unlisted(LD.LV, self.root, self.out):
             with self.subTest(name):
                 with here:
                     self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
                 with there:
                     self.assertEqual(self.save("a.py", "y\n", dry=True)[1]["live"], [])
-        with mock.patch.object(S.LV, "_live_sids", [1.0, {"s-1"}]):
+        with mock.patch.object(LD.LV, "_live_sids", [1.0, {"s-1"}]):
             self.assertEqual(self.save("a.py", "y\n")[1].get("busy", 0), None)
         self.assertEqual(self.raw("a.py"), b"x\n")
 

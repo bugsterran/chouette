@@ -86,7 +86,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 - **«Save» missed a live session when its folder was spelled in another letter case** (`chouette/srcedit.py` `_overlap`).
   - Cause: folders were compared as strings, and `realpath` keeps the letter case it is given on macOS.
-  - ⇒ `_inside` compares device and inode on every parent folder, after the string check; the same rule as `git_write._same`.
+  - ⇒ `_inside` compares device and inode on every parent folder, after the string check; the same rule as `live_dirs._same`.
   - ⚠A folder that is gone does not match; any other error is unknown and blocks the save (409, busy null).
   - ★`tests/test_srcedit.py` `test_R3_session_under_another_spelling_busy` (the save went through on the old code).
   - ⚠The edited root may be a subfolder of the repo: `_row_in` also takes `gitinfo.git_tops`, else a session next to it behind a broken `.git` or a symlinked cwd is missed (see `git.md`, «Branch operations»).

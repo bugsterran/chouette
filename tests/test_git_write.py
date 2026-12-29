@@ -1,6 +1,6 @@
 """R2/R3: chouette/git_write.py plan/run on throwaway repos in a temp dir (real git, no network, no global config).
-Patched on git_write: `_branch_ok`, `sessions_cached`, `live_cwds`, `LOG_PATH`; on live: `_live_sids`, `agent_view`, `_ps_snap`,
-`_live_pid_cwd`. The live repo is never touched."""
+Patched on git_write: `_branch_ok`, `LOG_PATH`; on live_dirs: `sessions_cached`, `live_cwds`; on live: `_live_sids`,
+`agent_view`, `_ps_snap`, `_live_pid_cwd`. The live repo is never touched."""
 import json
 import os
 import shutil
@@ -14,6 +14,7 @@ from tests._live_state import live_state, snapshot, unlisted
 from tests._load import chouette
 
 W = chouette("git_write")
+LD = chouette("live_dirs")
 SS = chouette("sessions")
 
 ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_COMMITTER_NAME": "t",
@@ -98,12 +99,13 @@ class _Repo(unittest.TestCase):
         sh(r, "worktree", "add", "-q", "-b", "side", self.wt)
         self.rows, self.cw = [], {}
         self.log = os.path.join(t, "gitops.jsonl")
-        for name, val in (("_branch_ok", lambda repo: True), ("sessions_cached", lambda **k: (self.rows, True)),
-                          ("live_cwds", lambda: self.cw), ("LOG_PATH", self.log), ("_LOCKS", {}), ("_POP_CONFLICT", {})):
-            q = mock.patch.object(W, name, val)
+        for mod, name, val in ((W, "_branch_ok", lambda repo: True), (LD, "sessions_cached", lambda **k: (self.rows, True)),
+                               (LD, "live_cwds", lambda: self.cw), (W, "LOG_PATH", self.log), (W, "_LOCKS", {}),
+                               (W, "_POP_CONFLICT", {})):
+            q = mock.patch.object(mod, name, val)
             q.start()
             self.addCleanup(q.stop)
-        live_state(self, W.LV)
+        live_state(self, LD.LV)
 
     def call(self, op, dry, wt=None, token=None, **p):
         req = dict(p, op=op, repo=self.repo, dry=dry)
@@ -415,23 +417,23 @@ class R3(_Repo):
         self.assertIsNone(pv["live"])
         self.assertEqual((code, out["busy"]), (409, None))
         self.cw = {}
-        with mock.patch.object(W, "sessions_cached", mock.Mock(side_effect=RuntimeError)):
+        with mock.patch.object(LD, "sessions_cached", mock.Mock(side_effect=RuntimeError)):
             self.assertEqual(self.busy()[1], 409)
 
     def test_R3_session_list_not_fresh_busy(self):
         was = sh(self.repo, "rev-parse", "main")
         for name, at in (("cold", 0), ("stale", 61)):                  # none yet, and too old with a refresh that never ends
-            with self.subTest(name), snapshot(W, SS, at, self.rows):
+            with self.subTest(name), snapshot(LD, SS, at, self.rows):
                 code, pv = self.call("merge", True, ref="refs/heads/wip")
                 self.assertEqual((code, pv["live"]), (200, None), pv)
                 code, out = self.call("merge", False, token=pv["token"], ref="refs/heads/wip")
                 self.assertEqual((code, out.get("busy", 0), sh(self.repo, "rev-parse", "main")), (409, None, was), out)
-        with snapshot(W, SS, 1, self.rows):
+        with snapshot(LD, SS, 1, self.rows):
             self.assertEqual(self.do("merge", ref="refs/heads/wip")[0], 200)
 
     def test_R3_running_session_without_a_row_busy(self):
         other = os.path.join(self.tmp, "other")
-        for name, here, there in unlisted(W.LV, self.repo, other):
+        for name, here, there in unlisted(LD.LV, self.repo, other):
             with self.subTest(name):
                 with here:
                     self.assertEqual(self.busy()[1], 409)
@@ -442,7 +444,7 @@ class R3(_Repo):
                     self.rows = []
                 with there:
                     self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])
-        with mock.patch.object(W.LV, "_live_sids", [1.0, {"s-1"}]):    # running, and nothing says where
+        with mock.patch.object(LD.LV, "_live_sids", [1.0, {"s-1"}]):    # running, and nothing says where
             self.assertEqual(self.busy()[2].get("busy", 0), None)
 
     def test_R3_running_process_busy(self):
@@ -675,7 +677,7 @@ class GitDirElsewhere(_Repo):
             os.symlink(self.repo, link, target_is_directory=True)
         except OSError:
             self.skipTest("no symlinks")
-        with mock.patch.object(W, "_wt_of", lambda c: {"root": link} if c == "/there" else None):
+        with mock.patch.object(LD, "_wt_of", lambda c: {"root": link} if c == "/there" else None):
             for rows, cw in (([{"cwd": "/x", "wt": {"root": link}, "state": "tool"}], {}), ([{"cwd": "/there", "state": "tool"}], {}),
                              ([{"cwd": "/x", "repos": [link], "state": "tool"}], {}), ([], {"/there": 1})):
                 with self.subTest(rows=rows, cw=cw):
@@ -713,7 +715,7 @@ class GitDirElsewhere(_Repo):
                 if text is not None:
                     put(os.path.join(other, ".git"), text)
                 self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])
-        with mock.patch.object(W, "_line_of", side_effect=PermissionError(13, "x")):
+        with mock.patch.object(LD, "_line_of", side_effect=PermissionError(13, "x")):
             code, out = self.do("switch", name="done")
         self.assertEqual((code, out["busy"], self.head()), (409, None, "main"), out)
 
