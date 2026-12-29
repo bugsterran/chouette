@@ -19,6 +19,7 @@ quota-log.jsonl
 quota-roots-pts.json
 otel-bysrc.json
 compact-win.json
+compacting/
 commit-links.json
 identity.json
 identity.json.*
