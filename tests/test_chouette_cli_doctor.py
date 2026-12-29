@@ -133,6 +133,13 @@ class Doctor(unittest.TestCase):
         line = self.run_doctor()[1][3]
         self.assertTrue(line.startswith("FAIL") and "(pl_flow.py, pl_mark.py)" in line, line)
 
+    def test_missing_subagent_start_is_named(self):
+        """R3: a manual setup from before the hook existed."""
+        self.put_settings({"hooks": {ev: gs for ev, gs in cli.setup_hooks(PY)["hooks"].items() if ev != "SubagentStart"}})
+        rc, lines = self.run_doctor()
+        self.assertEqual(rc, 1)
+        self.assertTrue(lines[3].startswith("FAIL") and "(subagent_brief.py)" in lines[3] and "setup-claude --write" in lines[3], lines[3])
+
     def test_hooks_of_a_deleted_clone_fail_and_name_remove(self):
         def moved(code):
             return {ev: [dict(g, hooks=[dict(h, command=h["command"].replace(ROOT, code)) for h in g["hooks"]]) for g in gs]

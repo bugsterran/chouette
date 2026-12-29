@@ -57,8 +57,9 @@ STRICT = "Strict mode is on: file edits need an open run."   # <project>/.claude
 TODO = ("To-do list: record each person-level request with the chouette_todo tool (add; start when you begin, one per "
         "session, open if paused; done when finished); never write a to-do file in the repo; skip if the tool is unavailable.")
 # Why: `npm test | tail` ends with tail's exit code, so hooks/ev_hook.py can only guess the result from the text. ⚠At most 200 bytes (tests).
-PIPEFAIL = ("Test runs: start a test command whose output you filter (grep, head, tail) with `set -o pipefail;` and keep its "
-            "summary lines in the output; tell subagents the same.")
+PIPEFAIL_SUB = ("Test runs: start a test command whose output you filter (grep, head, tail) with `set -o pipefail;` and keep its "
+                "summary lines in the output.")   # printed by subagent_brief.py, which also uses _pipefail_line
+PIPEFAIL = PIPEFAIL_SUB[:-1] + "; tell subagents the same."
 HOOK_DIR = os.path.dirname(os.path.abspath(__file__))   # patched in tests
 # Chouette's «Apply» setting (chouette/prefs.py `pipeline_apply`): auto = HOW, ask = HOW_ASK, off = no output.
 BRIEF_DIR = os.path.join(os.path.expanduser(os.environ.get("MAILBOX_DIR") or "~/.mailbox-mcp"), "plbrief")   # patched in tests

@@ -149,7 +149,7 @@ transcripts, a little later.
 Pick one way. ⚠ Not both: you would get every hook twice and two MCP servers (`chouette` and `plugin:chouette:chouette`
 in `claude mcp list`). If you have both, keep the plugin and run `claude mcp remove chouette -s user`.
 
-**Plugin (recommended).** Registers the `chouette` MCP server and the twelve hooks in
+**Plugin (recommended).** Registers the `chouette` MCP server and the thirteen hooks in
 [HOOKS.md](HOOKS.md#claude-code-hooks). Its hooks run `python3` on macOS/Linux; on Windows they look on PATH
 for Python 3.9+ as `py -3`, then `python3`, then `python` (the Microsoft Store `python3` alias is skipped, the find
 is cached), and run through Git Bash, so install Git for Windows.
@@ -198,6 +198,7 @@ It shows the `claude mcp add` command it will run and a diff of `settings.json` 
 and registers the MCP server. Re-running adds nothing twice, also from another clone or Python: hooks that already run
 from there stay, and it tells you how to switch (`setup-claude --remove`, then `--write`). With the plugin installed it writes nothing (the plugin
 already has the hooks and the MCP server). `--yes` skips the question for scripts; without a terminal and without `--yes` it writes nothing.
+After updating the clone, run it again: a new version can add hooks. `chouette doctor` names the missing ones.
 
 To do it by hand instead, print the lines with this clone's paths and Python (writes nothing):
 
@@ -209,7 +210,7 @@ Add `--mailbox-mcp DIR` to fill in the `mailbox` line (§6).
 
 Run the `claude mcp add` line and merge the hooks JSON into `~/.claude/settings.json`. On macOS the MCP line
 looks like `claude mcp add --scope user chouette -- /usr/bin/python3 ~/chouette/mcp/chouette_mcp.py`; on Windows
-use the paths `setup-claude` prints. The hooks JSON holds the same twelve hooks as the plugin.
+use the paths `setup-claude` prints. The hooks JSON holds the same thirteen hooks as the plugin.
 
 Neither way registers the `mailbox` MCP server (§6).
 

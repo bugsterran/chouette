@@ -123,6 +123,20 @@ class SetupWrite(unittest.TestCase):
         self.run_write()
         self.assertEqual(self.read(), text)
 
+    def test_older_file_gets_subagent_start_once(self):
+        """R3: a second `--write` after the update adds that one entry, a third adds nothing."""
+        want = cli.setup_hooks(PY)["hooks"]
+        old = {ev: gs for ev, gs in want.items() if ev != "SubagentStart"}
+        self.assertEqual(cli.missing_hook_scripts({"hooks": old}, want), ["subagent_brief.py"])
+        self.put(json.dumps({"hooks": old}, indent=2) + "\n")
+        self.assertEqual(self.run_write()[0], 0)
+        new = json.loads(self.read())["hooks"]
+        self.assertEqual(new.pop("SubagentStart"), want["SubagentStart"])
+        self.assertEqual(new, old)
+        text = self.read()
+        self.assertEqual(self.run_write()[0], 0)
+        self.assertEqual(self.read(), text)
+
     def test_our_command_under_a_wider_matcher_is_not_added_again(self):
         mine = [h for g in cli.setup_hooks(PY)["hooks"]["PreToolUse"] for h in g["hooks"] if "pl_flow.py" in h["command"]][:1]
         for group in ({}, {"matcher": ""}, {"matcher": "*"}):

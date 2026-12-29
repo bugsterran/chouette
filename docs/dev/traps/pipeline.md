@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A hook that imports a sibling can print an error at every subagent start** (`hooks/subagent_brief.py`).
+  - Cause: a missing or broken `pipelines_brief.py` raises at import, and a closed stdout is flushed again at exit (a message on stderr, exit code 120).
+  - ⇒ The import stands inside the `try`, `SystemExit` is caught too, and the `except` points stdout at `os.devnull` (`os.dup2`).
+  - ⚠Do not move the import to the top of the file. Tests `test_odd_input_and_broken_sibling`, `test_closed_stdout_is_silent`.
 - **A red run whose filter shows only a passing summary read as a pass** (`hooks/evf_shell.py` `find` `red_cut` · `ev_hook.handle` `hidden`).
   - Cause: `set -o pipefail; vitest run --coverage | grep Tests` below the coverage limit prints a green summary, and grep drops the reason. The exit code was the run's own and not 0, but only a command that stands alone was checked for that.
   - ⇒ The exit code beats the summary: when it is not 0 (a failed call or `returnCodeInterpretation`) and can come from a run with cut output (`red_cut`), a pass becomes `unknown`.

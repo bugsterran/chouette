@@ -19,6 +19,7 @@
 | `mailbox_wake.py` | `Stop`, `SessionStart` (`clear\|resume`), `asyncRewake`, 6시간 | 턴이 끝나면(그리고 `/clear`·재개 직후) 뒤에서 기다리다 새 메일이 오면 쉬고 있는 세션을 깨운다 (Monitor·watch.sh 불필요) |
 | `invite_notice.py` | `SessionStart`, `UserPromptSubmit`, 10초 | 방 초대, 미등록 아이디, 깨우기 안내 |
 | `pipelines_brief.py` | `SessionStart`, `UserPromptSubmit`, 5초 | 프로젝트의 파이프라인 목록 |
+| `subagent_brief.py` | `SubagentStart`, 5초 | 출력을 거르는 테스트 명령은 `set -o pipefail;` 로 시작하라고 서브에이전트에 안내한다 |
 | `file_peers_notice.py` | `PreToolUse`(`Edit\|Write\|MultiEdit\|NotebookEdit`), 2초 | 다른 실행 중 세션이 이 파일을 고쳤음 |
 | `pl_mark.py` | `PreToolUse`(`Task\|Agent\|SendMessage`, `Bash`), 5초 | 메인 에이전트의 파이프라인 단계 기록 |
 | `pl_flow.py` | `PreToolUse`(`Task\|Agent\|SendMessage`, `Bash`, `Edit\|Write\|MultiEdit\|NotebookEdit`), `PostToolUse`(`Task\|Agent\|SendMessage`), 5초 | 태그 붙은 실행을 단계 순서대로 묶고 다음 단계를 넘겨준다 |
@@ -29,8 +30,8 @@
 | `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure`(matcher 없음), 2초 | 행의 «지금» 줄에 쓸, 진행 중인 도구 호출을 기록한다 |
 | `room_auto.py` | `SessionStart` | `room-map.json` 의 경로별 방에 들어간다(선택. 플러그인에는 없다) |
 
-플러그인(`scripts/build_plugin.py`)이 `room_auto.py` 를 뺀 12개를 모두 등록한다(`hooks/pyrun.sh` 경유라 Windows 에서는 Git Bash 가 필요하다). `python3 -m chouette setup-claude`(Windows: `py -m chouette setup-claude`)는 이 클론 경로로
-같은 훅 12개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. `--remove` 는 모든 계정 폴더에서 다시 뺀다([제거](GETTING-STARTED.ko.md#제거)). ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
+플러그인(`scripts/build_plugin.py`)이 `room_auto.py` 를 뺀 13개를 모두 등록한다(`hooks/pyrun.sh` 경유라 Windows 에서는 Git Bash 가 필요하다). `python3 -m chouette setup-claude`(Windows: `py -m chouette setup-claude`)는 이 클론 경로로
+같은 훅 13개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. `--remove` 는 모든 계정 폴더에서 다시 뺀다([제거](GETTING-STARTED.ko.md#제거)). ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
 
 ⚠도구 호출을 거부하는 훅은 `pl_mark.py`, `pl_flow.py` 뿐이고(플러그인·수동 모두), `.claude/pipelines/*.json` 이 있는 프로젝트에서만이다
 (아래 참고). 나머지 훅은 문맥을 더하거나 표시 파일을 쓸 뿐이다.
@@ -113,7 +114,7 @@ Stop 의 `context_window_size` 로 메인 세션의 컨텍스트 창 크기도 �
 Claude Code 에서는 `SessionStart` 의 마지막 줄로, 출력을 거르는 테스트 명령은 `set -o pipefail;` 로 시작하고 요약 줄을 남기라고
 안내한다. 그래야 `ev_hook.py` 가 `tail` 이 아니라 테스트 실행의 종료 코드를 받는다. 파이프라인이 없어도, «적용» 이 꺼져 있어도 붙인다.
 git 저장소이고, 같은 폴더의 `ev_hook.py` 가 `Bash` 의 `PostToolUse` 훅일 때만이다(플러그인, 또는 그 계정 설정 폴더의
-`settings.json`). 프로젝트 설정의 훅은 치지 않는다. ⚠서브에이전트는 `SessionStart` 안내를 받지 않으므로, 전달하라는 말이 이 줄에 있다.
+`settings.json`). 프로젝트 설정의 훅은 치지 않는다. 서브에이전트에게도 전하라는 말이 이 줄에 있다.
 
 | CLI | 시작 시 할 일 안내 |
 |---|---|
@@ -124,6 +125,13 @@ git 저장소이고, 같은 폴더의 `ev_hook.py` 가 `Bash` 의 `PostToolUse` 
 
 이 훅과 `pl_mark.py`·`pl_flow.py` 는 cwd 밖에서 세션이 작업하는 프로젝트의 파이프라인도 읽는다. cwd 에 파이프라인이 있으면 cwd 만 본다(대화 기록 끝부분의 Bash `cd`
 대상·기록의 `cwd` 의 git 루트, 읽기만 한 경로는 제외, `plbrief/<session_id>.dirs` 에 캐시. 메일박스 폴더는 제외). `pl_flow.py` 는 cwd 에 파이프라인이 있어도 찾는다. 같은 이름 `<name>.json` 이 여럿이면 단계 제목·단계 에이전트(`subagent_type`)가 맞는 쪽을 골라 실행(`proj`)에 기억한다.
+
+### subagent_brief.py
+
+`SubagentStart` 에 모든 서브에이전트에게 같은 `set -o pipefail;` 안내(140바이트)를 준다. 조건은
+[`pipelines_brief.py` 의 마지막 줄](#pipelines_briefpy)과 같다. 파이프라인 목록과 할 일 안내는 주지 않는다.
+훅 입력의 내용은 출력하지 않고 파일도 쓰지 않는다. Claude Code 전용이다.
+⚠같은 폴더에 `pipelines_brief.py` 가 있어야 한다. 없으면 아무것도 출력하지 않는다.
 
 ### file_peers_notice.py
 
@@ -387,6 +395,7 @@ Claude Code 는 한 이벤트의 훅을 모두 돌린다. 출력은 합쳐지고
 | `mailbox_wake.py` | 쉬는 세션 깨우기(exit 2) | 영향 없음. 뒤에서 기다린다(`claude -p`/SDK 는 이 훅을 기다리므로 바로 끝낸다. SDK 로 띄운 세션은 쉬는 중에 깨우지 않고 다음 멈춤에 `mailbox_stop.py` 로 받는다) | 설정에서 뺀다(cwd 규칙 같음) |
 | `invite_notice.py` | 문맥 추가 | 프롬프트가 막히면 그 줄은 사라진다. 이미 보인 초대는 프롬프트마다 반복하지 않고 다음 `SessionStart` 에만 다시 보인다 | `mailbox_watch` off 는 깨우기 안내만 끈다. `identity-skip.json` 은 미등록 안내만 끈다 |
 | `pipelines_brief.py` | 문맥 추가 | 프롬프트가 막히면 목록은 사라진다. 다음 `SessionStart` 나 파이프라인 변경 때 다시 보낸다 | `pipeline_apply` off |
+| `subagent_brief.py` | 문맥 추가 | 영향 없음 | 설정에서 뺀다 |
 | `file_peers_notice.py` | 문맥 추가 | 편집이 거부돼도 알린 것으로 친다(파일·상대별 10분) | 설정에서 뺀다(뷰어가 꺼져 있으면 조용) |
 | `pl_mark.py` | 도구 거부(태그 없는 Agent/Task), 표시 기록 | 이 훅의 거부가 허용을 이긴다. 다른 훅이 거부해도 표시는 이미 쓰였거나 지워졌다 | `pipeline_apply` off 면 거부하지 않는다. 표시는 계속 기록한다 |
 | `pl_flow.py` | 도구 거부(단계 순서·에이전트/모델·태그), 문맥 추가(Post) | 이 훅의 거부가 허용을 이긴다. 다른 훅이 디스패치를 거부해도 실행은 이미 그 단계로 넘어갔고, 다시 디스패치하면 통과한다 | `pipeline_apply` off |
@@ -420,7 +429,7 @@ stdout 으로 나가는 `JSON.stringify`/`json.dumps` 객체의 키를 아래 �
 | `PostToolUse` | `decision`, `reason`, `hookSpecificOutput.{additionalContext, updatedMCPToolOutput}` |
 | `UserPromptSubmit` | `decision`, `reason`, `hookSpecificOutput.additionalContext` |
 | `Stop`, `SubagentStop` | `decision`, `reason` |
-| `SessionStart` | `hookSpecificOutput.additionalContext` |
+| `SessionStart`, `SubagentStart` | `hookSpecificOutput.additionalContext` |
 | `PermissionRequest` | `hookSpecificOutput.decision.{behavior, updatedInput, message, interrupt}` |
 
 판정: **silent** = JSON 을 내보내고, 읽히지 않는 키가 하나 이상이며, 나머지는 효과 없는 키(`continue:true`, `suppressOutput`)뿐이고

@@ -149,7 +149,7 @@ Claude Code 는 세션 상태(생각 중, 어떤 도구)를 Chouette 로 바로 
 둘 중 한 방법만 고른다. ⚠ 둘 다 하면 훅이 모두 두 번 걸리고 `claude mcp list` 에 MCP 서버도 둘(`chouette`, `plugin:chouette:chouette`)이 된다.
 둘 다 있으면 플러그인을 남기고 `claude mcp remove chouette -s user` 를 실행한다.
 
-**플러그인 (권장).** `chouette` MCP 서버와 [HOOKS.ko.md](HOOKS.ko.md#claude-code-훅) 의 훅 12개를 등록한다.
+**플러그인 (권장).** `chouette` MCP 서버와 [HOOKS.ko.md](HOOKS.ko.md#claude-code-훅) 의 훅 13개를 등록한다.
 훅은 macOS/Linux 에서 `python3` 를 부른다. Windows 에서는 PATH 에서 `py -3`, `python3`, `python` 순으로 Python 3.9 이상을 찾고
 (Microsoft Store 의 `python3` 별칭은 건너뛰고, 찾은 결과는 캐시한다) Git Bash 로 돌아가니 Git for Windows 를 설치한다.
 MCP 서버는 `python3` 를, `CHOUETTE_PYTHON` 이 있으면 그것을 부른다(훅도 같은 변수를 쓴다).
@@ -197,6 +197,7 @@ python3 -m chouette setup-claude --write
 다시 실행해도 같은 항목을 두 번 넣지 않는다. 다른 클론이나 다른 Python 으로 실행해도 이미 도는 훅은 그대로 두고,
 바꾸는 방법(`setup-claude --remove` 다음 `--write`)을 알려 준다. 플러그인이 설치돼 있으면 아무것도 쓰지 않는다(훅과 MCP 서버가 플러그인에 이미 있다).
 `--yes` 는 질문을 건너뛴다(스크립트용). 터미널이 아니고 `--yes` 도 없으면 아무것도 쓰지 않는다.
+클론을 업데이트한 뒤에는 다시 실행한다. 새 버전에 훅이 추가될 수 있고, 빠진 훅은 `chouette doctor` 가 알려 준다.
 
 손으로 하려면 이 클론의 경로와 Python 으로 만든 줄을 출력한다(아무것도 쓰지 않는다).
 
@@ -208,7 +209,7 @@ python3 -m chouette setup-claude
 
 `claude mcp add` 줄을 실행하고 훅 JSON 을 `~/.claude/settings.json` 에 합친다. macOS 에서 MCP 줄은
 `claude mcp add --scope user chouette -- /usr/bin/python3 ~/chouette/mcp/chouette_mcp.py` 꼴이다. Windows 에서는
-`setup-claude` 가 출력한 경로를 쓴다. 훅 JSON 에는 플러그인과 같은 훅 12개가 들어 있다.
+`setup-claude` 가 출력한 경로를 쓴다. 훅 JSON 에는 플러그인과 같은 훅 13개가 들어 있다.
 
 어느 쪽도 `mailbox` MCP 서버는 등록하지 않는다(6장).
 

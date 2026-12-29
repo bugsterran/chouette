@@ -149,6 +149,16 @@ class PluginTest(unittest.TestCase):
             cmds = [(g.get("matcher"), c["timeout"]) for g in h[e] for c in g["hooks"] if "now_mark.py" in c["command"]]
             self.assertEqual(cmds, [(None, 2)], e)
 
+    def test_subagent_brief_shipped(self):
+        # R3: allow-listed, byte-equal copy, one entry with no matcher (every agent type).
+        self.assertIn("hooks/subagent_brief.py", _load_build().COPY)
+        with open(os.path.join(ROOT, "hooks", "subagent_brief.py"), "rb") as a, \
+                open(os.path.join(PLUGIN, "hooks", "subagent_brief.py"), "rb") as b:
+            self.assertEqual(a.read(), b.read())
+        cmds = [(e, g.get("matcher"), c["timeout"]) for e, gs in _json("plugin/hooks/hooks.json")["hooks"].items() for g in gs
+                for c in g["hooks"] if "subagent_brief.py" in c["command"]]
+        self.assertEqual(cmds, [("SubagentStart", None, 5)])
+
     def test_perm_mark_matcher(self):
         # MCP elicitation dialogs mark «Awaiting approval» like permission prompts.
         h = _json("plugin/hooks/hooks.json")["hooks"]

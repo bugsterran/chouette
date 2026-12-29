@@ -19,6 +19,7 @@ Every hook is standalone stdlib Python 3.9 and follows two rules:
 | `mailbox_wake.py` | `Stop`, `SessionStart` (`clear\|resume`), `asyncRewake`, 6 h | waits in the background after each turn (and right after `/clear` or resume) and wakes the idle session on new mail (no Monitor or watch.sh needed) |
 | `invite_notice.py` | `SessionStart`, `UserPromptSubmit`, 10 s | room invites, unregistered id, wake notice |
 | `pipelines_brief.py` | `SessionStart`, `UserPromptSubmit`, 5 s | lists the project's pipelines |
+| `subagent_brief.py` | `SubagentStart`, 5 s | tells a subagent to start a filtered test command with `set -o pipefail;` |
 | `file_peers_notice.py` | `PreToolUse` (`Edit\|Write\|MultiEdit\|NotebookEdit`), 2 s | another live session edited this file |
 | `pl_mark.py` | `PreToolUse` (`Task\|Agent\|SendMessage`, `Bash`), 5 s | records the main agent's pipeline stage |
 | `pl_flow.py` | `PreToolUse` (`Task\|Agent\|SendMessage`, `Bash`, `Edit\|Write\|MultiEdit\|NotebookEdit`), `PostToolUse` (`Task\|Agent\|SendMessage`), 5 s | keeps a tagged run in stage order, hands off the next stage |
@@ -29,8 +30,8 @@ Every hook is standalone stdlib Python 3.9 and follows two rules:
 | `now_mark.py` | `PreToolUse`, `PostToolUse`, `PostToolUseFailure` (no matcher), 2 s | records the tool call in progress for the row's «now» line |
 | `room_auto.py` | `SessionStart` | joins rooms by path from `room-map.json` (optional, not in the plugin) |
 
-The plugin (`scripts/build_plugin.py`) registers the twelve hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m chouette setup-claude` (Windows: `py -m chouette setup-claude`) prints the
-same twelve hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). `--remove` takes them out again, in every account folder ([Uninstall](GETTING-STARTED.md#uninstall)). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
+The plugin (`scripts/build_plugin.py`) registers the thirteen hooks other than `room_auto.py` (via `hooks/pyrun.sh`; on Windows that needs Git Bash). `python3 -m chouette setup-claude` (Windows: `py -m chouette setup-claude`) prints the
+same thirteen hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). `--remove` takes them out again, in every account folder ([Uninstall](GETTING-STARTED.md#uninstall)). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
 
 ⚠`pl_mark.py` and `pl_flow.py` are the only hooks that deny a tool call (plugin or manual), and only in a
 project with `.claude/pipelines/*.json` (details below). Every other hook only adds context or writes a marker.
@@ -120,7 +121,7 @@ For Claude Code, the last line at `SessionStart` says to start a test command wh
 `set -o pipefail;` and to keep its summary lines, so that `ev_hook.py` gets the exit code of the test run and not of `tail`.
 It comes with or without pipelines and with «Apply» off, only in a git repo and only when `ev_hook.py` from the same folder is
 a `PostToolUse` hook for `Bash`: in the plugin, or in `settings.json` of the account's config folder. A hook in project
-settings does not count. ⚠Subagents get no `SessionStart` text, so the line asks the session to pass it on.
+settings does not count. The line also asks the session to tell its subagents.
 
 | CLI | To-do line at start |
 |---|---|
@@ -131,6 +132,13 @@ settings does not count. ⚠Subagents get no `SessionStart` text, so the line as
 
 This hook, `pl_mark.py` and `pl_flow.py` also read the pipelines of projects the session works in outside its cwd
 when the cwd has none (git roots of Bash `cd` targets and transcript `cwd` in the transcript tail, never paths only read; cached in `plbrief/<session_id>.dirs`; the mailbox folder excluded). `pl_flow.py` also scans when the cwd has pipelines: if several projects own `<name>.json` it picks the best fit (stage title, stage agent = `subagent_type`) and keeps it for the run (`proj`).
+
+### subagent_brief.py
+
+At `SubagentStart` it gives every subagent the same `set -o pipefail;` line (140 bytes), under the same conditions as
+the [last line of `pipelines_brief.py`](#pipelines_briefpy). A subagent gets no pipeline list and no to-do line. Nothing
+from the hook input is printed and no file is written. Claude Code only.
+⚠It needs `pipelines_brief.py` in the same folder. Without that file it stays silent.
 
 ### file_peers_notice.py
 
@@ -415,6 +423,7 @@ Claude Code runs every hook on an event; outputs are combined and a `deny` from 
 | `mailbox_wake.py` | wake an idle session (exit 2) | not affected; it waits in the background (exits at once under `claude -p`/SDK, which would wait for it; SDK-hosted sessions get mail at their next Stop via `mailbox_stop.py`, no idle wake) | remove from settings (same cwd rule) |
 | `invite_notice.py` | inject context | a blocked prompt loses the line; invites already shown are not repeated on prompts, only at the next `SessionStart` | `mailbox_watch` off drops the wake notice only; `identity-skip.json` drops the unregistered notice |
 | `pipelines_brief.py` | inject context | a blocked prompt loses the brief; resent at the next `SessionStart` or pipeline change | `pipeline_apply` off |
+| `subagent_brief.py` | inject context | not affected | remove from settings |
 | `file_peers_notice.py` | inject context | a denied edit still counts as noticed (10 min per file and peer) | remove from settings (silent while the viewer is down) |
 | `pl_mark.py` | deny tool (untagged Agent/Task), record mark | its deny wins over an allow; if another hook denies, the mark is already written or cleared | `pipeline_apply` off stops the deny; marks are still recorded |
 | `pl_flow.py` | deny tool (stage order, agent/model, tag), inject context (Post) | its deny wins over an allow; if another hook denies a dispatch, the run has already moved to that stage and re-dispatching it passes | `pipeline_apply` off |
@@ -450,7 +459,7 @@ Keys of the object passed to `JSON.stringify`/`json.dumps` on stdout are compare
 | `PostToolUse` | `decision`, `reason`, `hookSpecificOutput.{additionalContext, updatedMCPToolOutput}` |
 | `UserPromptSubmit` | `decision`, `reason`, `hookSpecificOutput.additionalContext` |
 | `Stop`, `SubagentStop` | `decision`, `reason` |
-| `SessionStart` | `hookSpecificOutput.additionalContext` |
+| `SessionStart`, `SubagentStart` | `hookSpecificOutput.additionalContext` |
 | `PermissionRequest` | `hookSpecificOutput.decision.{behavior, updatedInput, message, interrupt}` |
 
 Verdicts: **silent** = JSON goes out, at least one key is unread, the rest are no-ops (`continue:true`, `suppressOutput`)

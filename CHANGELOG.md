@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `chouette setup-claude --remove` disconnects Claude Code after a manual setup: it removes Chouette's hooks and MCP server from every account folder, also when the clone was already moved or deleted. It shows the changes, asks once and backs up each file first.
 - Pipelines: a stage can set `"form": "findings"`. The run does not leave that stage while a finding in its review reports lacks a file and line, the rule or the wrong result, or a quoted piece of code. The message gives only the number of such findings.
-- Claude Code sessions are told at the start to begin a test command whose output they filter with `set -o pipefail;`, so that Chouette sees whether the tests passed. The line appears only in a git repo and only when the test evidence hook is installed.
+- Claude Code sessions and their subagents are told at the start to begin a test command whose output they filter with `set -o pipefail;`, so that Chouette sees whether the tests passed. The line appears only in a git repo and only when the test evidence hook is installed. The plugin brings the new subagent hook with its update; after a manual setup, run `chouette setup-claude --write` once more.
 
 ### Changed
 

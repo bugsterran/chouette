@@ -26,6 +26,7 @@ HF_READ = {
     "Stop": ("decision", "reason"),
     "SubagentStop": ("decision", "reason"),
     "SessionStart": ("hookSpecificOutput.additionalContext",),
+    "SubagentStart": ("hookSpecificOutput.additionalContext",),
     "PermissionRequest": ("hookSpecificOutput.decision.behavior", "hookSpecificOutput.decision.updatedInput",
                           "hookSpecificOutput.decision.message", "hookSpecificOutput.decision.interrupt"),
 }

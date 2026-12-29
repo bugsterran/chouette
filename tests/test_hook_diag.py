@@ -134,6 +134,10 @@ class HookDiag(unittest.TestCase):
         self.assertEqual(sorted((s["event"], s["verdict"], s["unread"][0]) for s in out["silent"]),
                          [("Stop", "silent", "message"), ("UserPromptSubmit", "partial", "message")])
 
+    def test_subagent_start_output_is_read(self):
+        """R1: Diagnostics knows what Claude Code reads for SubagentStart, so our own hook is never listed as silent."""
+        self.assertEqual(HF.judge(os.path.realpath(os.path.join(ROOT, "hooks", "subagent_brief.py")), "SubagentStart"), ("ok", []))
+
     def test_R3_never_executes(self):
         def boom(*a, **k):
             raise AssertionError("executed")

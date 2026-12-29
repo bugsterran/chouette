@@ -253,6 +253,15 @@ class Remove(Base):
             self.assertIn(p, out)
         self.assertIn("Restart Claude Code", out)
 
+    def test_subagent_start_is_removed(self):
+        """R3"""
+        self.assertIn("subagent_brief.py", KNOWN)
+        mine = {"type": "command", "command": "mine"}
+        self.put({"SubagentStart": [{"hooks": [_h(os.path.join(OWN, "subagent_brief.py"), timeout=5)]}, {"matcher": "Explore", "hooks": [mine]}]})
+        rc, out = self.go()
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.hooks(), {"SubagentStart": [{"matcher": "Explore", "hooks": [mine]}]})
+
     def test_other_bytes_and_backup(self):
         """[R2] odd indentation, CRLF, BOM, key order and non-ASCII outside `hooks` survive byte for byte; the backup is the old file."""
         cmd = json.dumps(_h(os.path.join(self.gone, "pl_flow.py"))["command"])

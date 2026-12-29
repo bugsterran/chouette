@@ -301,6 +301,16 @@ class Brief(unittest.TestCase):
         os.makedirs(sub)
         self.assertEqual(self._start(cwd=sub), H.PIPEFAIL)
 
+    def test_pipefail_text_once(self):
+        """R4: the session text is unchanged by the subagent variant, and stands in the brief exactly once."""
+        self.assertEqual(H.PIPEFAIL, "Test runs: start a test command whose output you filter (grep, head, tail) with `set -o pipefail;` and keep "
+                                     "its summary lines in the output; tell subagents the same.")
+        self._repo()
+        self._hook()
+        self._w("ok", _pipe("ok"))
+        t = self._start()
+        self.assertEqual((t.count("set -o pipefail;"), t.count(H.PIPEFAIL)), (1, 1))
+
     def test_pipefail_line_not_on_prompt_or_other_platform(self):
         """R1"""
         self._repo()
