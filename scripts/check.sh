@@ -150,9 +150,23 @@ ok rules "$n tests"
 # 5e. --fast only: tests that name a changed file (--full runs all) — `tests` failed --full most often (★2026-12: 4 of 11).
 if [ $MODE = fast ]; then
   { git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u >"$TMP/changed.txt"
-  grep -E '^((chouette|hooks|ext-hooks|scripts|web/js)/.*|[^/]+)\.(py|js|mjs)$' "$TMP/changed.txt" | sed 's#.*/##; s/\.[a-z]*$//' >"$TMP/stems.txt"
+  # Clean tree: check the commits since the nearest of origin/HEAD and origin/dev (neither there = nothing to compare).
+  # ⚠Not @{upstream} (empty after a push to the fork), and not on a dirty tree: the pre-commit hook would rerun every unpushed commit's tests.
+  if [ ! -s "$TMP/changed.txt" ]; then
+    base=""; bn=""
+    for r in HEAD dev; do
+      b=$(git merge-base HEAD "refs/remotes/origin/$r" 2>/dev/null) && c=$(git rev-list --count "$b..HEAD" 2>/dev/null) || continue
+      if [ -z "$bn" ] || [ "$c" -lt "$bn" ]; then base=$b; bn=$c; fi
+    done
+    [ -z "$base" ] || git diff --name-only "$base" HEAD >"$TMP/changed.txt" 2>/dev/null
+  fi
+  # ⚠plugin/ stays out: byte copies of hooks/ and mcp/
+  grep -E '^((chouette|hooks|ext-hooks|scripts|mcp|plugins|web)/.*|[^/]+)\.(py|js|mjs)$' "$TMP/changed.txt" | sed 's#.*/##; s/\.[a-z]*$//' >"$TMP/stems.txt"
   rel=(); while IFS= read -r f; do [ -f "$f" ] && rel+=("$f"); done < <(
-    { grep -E '^tests/test_[^/]*\.py$' "$TMP/changed.txt"; [ -s "$TMP/stems.txt" ] && grep -lwFf "$TMP/stems.txt" tests/test_*.py; } | sort -u)
+    { grep -E '^tests/test_[^/]*\.py$' "$TMP/changed.txt"
+      sed -n -e 's#^docs/verdicts/.*#tests/test_verdict_guide.py#p' -e 's#^features/.*#tests/test_features.py#p' \
+        -e 's#^tests/fixtures/adapters/.*#tests/test_adapter_contract.py#p' "$TMP/changed.txt"
+      [ -s "$TMP/stems.txt" ] && grep -lwFf "$TMP/stems.txt" tests/test_*.py; } | sort -u)
   if [ ${#rel[@]} -eq 0 ]; then
     ok related "skipped (no test names a changed file)"
   else

@@ -1,6 +1,7 @@
 **What and why**
 
-**Gates** (CI runs the same)
+**Gates** (CI runs the last three and starts the `--demo` server once, on Linux, macOS and Windows; it does not run `check.sh`, the leak scan or the screen check)
+- [ ] `bash scripts/check.sh --fast`
 - [ ] `for f in chat_server.py chouette/*.py; do /usr/bin/python3 -m py_compile "$f"; done`
 - [ ] `for f in web/*.js web/js/*.js; do node --check "$f"; done`
 - [ ] `bash tests/run.sh`
@@ -13,5 +14,5 @@
 - [ ] Checked on the rendered page, not only `/api/...`
 - [ ] Metadata only: no conversation text on the page or in MCP answers
 - [ ] No new dependencies
-- [ ] New UI strings have an English entry in `I18N.en`
+- [ ] New UI strings are English in the code and have a Korean entry in `I18N.ko`
 - [ ] Screenshots (if any) taken with `--demo`

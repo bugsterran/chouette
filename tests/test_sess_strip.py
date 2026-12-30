@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 from tests._load import chouette
 
@@ -134,6 +135,12 @@ class ExtRsn(unittest.TestCase):
         self.assertIsNone(ext.ext_rsn("codex", m, "/r.jsonl"))
         m, _c = self.mod(meta=None)
         self.assertIsNone(ext.ext_rsn("codex", m, "/r.jsonl"))
+
+    def test_new_adapter_in_registry_gets_rsn(self):
+        m, _c = self.mod(meta={"effort": "low"})
+        self.assertIsNone(ext.ext_rsn("newcli", m, "/r.jsonl"))
+        with mock.patch.dict(ext.PLAT_MODS, {"newcli": m}):
+            self.assertEqual(ext.ext_rsn("newcli", m, "/r.jsonl"), {"effort": "low"})
 
     def test_cursor_and_copilot_skipped(self):
         m, calls = self.mod(meta={"effort": "high"})

@@ -36,16 +36,18 @@ Writing code is cheap now; reviewing it is not (see James Ross, "Open source as 
 - Metadata only — no conversation text or tool inputs on the page or in MCP answers.
 - Comments in English.
 - No new dependencies (standard library only, runs offline).
+- An adapter PR may add its logo entry to `AILG` in `web/js/55-saver-quota.js`. Other UI changes are not accepted.
 
 ## Gates in a fork
 
 | Command | Runs |
 |---|---|
-| `bash scripts/check.sh --fast` | `py_compile` (`/usr/bin/python3`, 3.9), `node --check`, the leak scan and the unit tests that name a changed file |
+| `bash scripts/check.sh --fast` | `py_compile` (`/usr/bin/python3`, 3.9), `node --check`, the leak scan and the unit tests that name a changed file (nothing uncommitted: the files your commits changed since `origin`) |
 | `bash scripts/check.sh --full` | also the unit tests and the screen check |
 | `bash tests/run.sh` | unit tests only |
 
 - ⚠Use `/usr/bin/python3` (3.9) — launchd runs the viewer with it; a newer Python lets 3.9-incompatible syntax slip in. Tests never touch live files, the clock or the network.
+- `--full` needs Google Chrome. If it is not in the default macOS place, set its path: `CHROME=<path> bash scripts/check.sh --full`.
 - On Linux `/usr/bin/python3` is usually there; `PYTHON=<python> bash tests/run.sh` picks another one.
 - ⚠Windows: `scripts/check.sh` calls `/usr/bin/python3` only, so it fails in Git Bash. Run the same gates as the Windows CI job (Git Bash, Python 3.9 if you can):
 
@@ -53,6 +55,15 @@ Writing code is cheap now; reviewing it is not (see James Ross, "Open source as 
 for f in chat_server.py chouette/*.py hooks/*.py mcp/*.py; do py -m py_compile "$f"; done
 for f in web/*.js web/js/*.js; do node --check "$f"; done
 PYTHON=py bash tests/run.sh
+```
+
+## Git identity and hooks
+
+The hooks in `.githooks/` are optional; `git config core.hooksPath .githooks` turns them on. The pre-push hook refuses commits that carry your global git name or e-mail. Set a noreply identity for this clone before you commit:
+
+```sh
+git config user.name "<login>"
+git config user.email "<id>+<login>@users.noreply.github.com"
 ```
 
 ## Keep these if you want the metadata-only guarantee

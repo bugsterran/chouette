@@ -58,6 +58,7 @@ flowchart LR
 
 - 영역별 함수 줄 수 트리맵이다. «코드» 로 본코드·전체·테스트를, «색» 으로 색 기준을 바꾼다.
 - 칸을 누르면 코드, 변경, 짝 테스트가 열린다.
+- 짝 테스트: Python, Java, Kotlin, JS/TS, Go, C/C++, C#. 새 플러그인을 포함한 다른 언어에는 짝을 찾는 규칙이 따로 없다.
 - 언어: Java, Kotlin, Python, JS/TS, Go, JSP 내장. C/C++, C#, PHP, Ruby, Rust, Svelte 는 플러그인이다([언어 추가](EXTENDING.ko.md#언어-플러그인)).
 
 <details>

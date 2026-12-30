@@ -64,23 +64,38 @@ def _judge_ok(j):
         "model" not in j or j["model"] in MODELS) and ("effort" not in j or j["effort"] in EFFORTS)
 
 
+# Every key some reader uses (viewer, hooks/plf_*.py, runner, editor). ⚠Same lists in the runner's validate block; STAGE_KEYS and
+# FAIL_KEYS = chouette/pipeline.py STAGE_KEYS, _FAIL_KEYS (tests/test_pipeline_schema_mirror.py pins all of them).
+TOP_KEYS = ("v", "name", "title", "use", "rules", "after", "readonly", "catch", "builtin", "budget", "guards", "defaults", "stages")
+DEFAULTS_KEYS = ("model", "effort", "retry")
+STAGE_KEYS = ("title", "agent", "task", "model", "effort", "skill", "retry", "gate", "parallel", "produces", "fanout", "onError",
+              "onFail", "onlyOnJump", "judge", "form", "ui")
+FAIL_KEYS = ("goto", "max", "then", "stopOn")
+
+
+def _unknown(o, keys, at):
+    return ['%s: unknown key "%s"' % (at, k) for k in o if k not in keys] if isinstance(o, dict) else []
+
+
 BUDGET_TOK_MAX = 10 ** 12   # = pl_outcome_counts._tok clamp
 
 
 def budget_tok(P):
-    """Token budget per run from `"budget": {"tok": N}`, or None when absent or malformed (only key tok, int >= 1, not bool)."""
+    """Token budget per run from `"budget": {"tok": N}`, or None when absent or malformed (only key tok, whole number >= 1, not bool)."""
     b = P.get("budget") if isinstance(P, dict) else None
     if not (isinstance(b, dict) and set(b) == {"tok"}):
         return None
     t = b["tok"]
-    return t if isinstance(t, int) and not isinstance(t, bool) and 1 <= t <= BUDGET_TOK_MAX else None
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not 1 <= t <= BUDGET_TOK_MAX or t != int(t):
+        return None
+    return int(t)   # 5.0 counts: the runner's JSON.parse cannot tell it from 5
 
 
 def validate(P, name):
     """Error list for pipeline dict P stored as `<name>.json` — a port of the runner's validate block."""
     if not isinstance(P, dict):
         return ["top level must be an object"]
-    errs = []
+    errs = _unknown(P, TOP_KEYS, "top level")   # a misspelled key would drop its guard or loop-back silently
     if not (_is_int(P.get("v"), 1, 1)):
         errs.append("v must be 1")
     if P.get("name") != name:
@@ -97,9 +112,12 @@ def validate(P, name):
         errs.append("readonly: true|false")
     if "catch" in P and P["catch"] != "person":   # bug-fix pipeline: its runs count as «Found by a person first» (harness_person)
         errs.append('catch: "person"')
+    if "builtin" in P and not isinstance(P["builtin"], bool):   # readers test `is True` (pipeline._builtin, hooks/plf_ledger.py)
+        errs.append("builtin: true|false")
     if "budget" in P and budget_tok(P) is None:   # display-only token budget per run (pl_outcome.run_cost); never stops a run
         errs.append("budget: {tok: integer 1..10^12}")
-    D =P.get("defaults") if isinstance(P.get("defaults"), dict) else {}
+    D = P.get("defaults") if isinstance(P.get("defaults"), dict) else {}
+    errs += _unknown(D, DEFAULTS_KEYS, "defaults")
     if D.get("model") not in MODELS:
         errs.append("defaults.model: inherit|fable|opus|sonnet|haiku")
     if "effort" in D and D["effort"] not in EFFORTS:
@@ -118,9 +136,12 @@ def validate(P, name):
         if not isinstance(s, dict):
             errs.append(at + ": object")
             continue
+        errs += _unknown(s, STAGE_KEYS, at)
         t = s.get("title")
         if not _one_line(t, 40) or not _trim(t):
             errs.append(at + ".title: 1-40 chars, one line")
+        elif "]" in t:
+            errs.append(at + '.title: no "]" (the stage tag [pl:name/title] ends at it)')
         elif t.startswith(SLOT_PREFIX):
             errs.append('%s.title "%s": «사용자 단계» names are reserved phase slots' % (at, t))
         elif _ren(t) not in STAGE_TITLES and not (isinstance(s.get("task"), str) and _trim(s["task"])):
@@ -159,9 +180,10 @@ def validate(P, name):
         if "judge" in s and not _judge_ok(s["judge"]):
             errs.append(at + ".judge: {rubric: .claude/rubrics/<name>.json, agent, model?, effort?}")
         if "ui" in s and not _ui_ok(s["ui"]):
-            errs.append(at + ".ui: {x, y} numbers")
+            errs.append(at + ".ui: {x, y} numbers (+ color \"#rrggbb\")")
         if "onFail" in s:
             f = s["onFail"] if isinstance(s["onFail"], dict) else {}
+            errs += _unknown(f, FAIL_KEYS, at + ".onFail")
             g = idx(f.get("goto"))
             if g < 0 or g >= i:
                 errs.append(at + ".onFail.goto must name an earlier stage")

@@ -51,14 +51,13 @@ home. `CODE_DIR` is the repo root. Both are in `chouette/config.py`. The mailbox
 ## Server
 
 `chat_server.py` holds the `Handler` core (`_send` with gzip, guards, exact-path dispatch) and `main()`.
-Routes are in `chouette/routes_get.py` (`_GET_ROUTES`, about 65 paths, 4 of them pages), `routes_struct.py`, `routes_git.py`, `routes_usage.py` and
-`routes_post.py` (`_POST_ROUTES`, about 30). Unknown paths get 404.
+Routes are in `chouette/routes_get.py` (`_GET_ROUTES`), `routes_struct.py`, `routes_git.py`, `routes_usage.py` and
+`routes_post.py` (`_POST_ROUTES`). Unknown paths get 404.
 
 Guards: `_host_ok` (DNS rebinding), `_origin_ok` (cross-origin POST; skipped for OTel and `/api/hook`),
 `Sec-Fetch-Site: cross-site|same-site` refused on `/api/*` GET, chunked bodies refused.
 
-`main()` starts twelve daemon loops (window learning, usage, quota, project cost, weekly usage, today, failures,
-file history, keep-awake, structure, timeline and tool-index warm-up) and two one-shot warm-ups (quota burn, Branch tab),
+`main()` starts the daemon loops (usage, quota, failures, file history, …) and the one-shot warm-ups (quota burn, Branch tab),
 each gated by `features.thread_on(name)`.
 `--demo` serves a synthetic world with no threads and reads nothing real.
 
@@ -175,10 +174,11 @@ In the data folder, written atomically (temp file + `os.replace`). The owner mod
 
 | To add | Do |
 |---|---|
-| state piece | function in the owner module + one `_piece(...)` line in `state()`; metadata only |
+| state piece | function in the owner module + one `_piece(...)` line in `state()` + one line in `web/js/95-poll.js` that hands the key to the page; metadata only |
 | route | `_g_*` + `_GET_ROUTES`, or `_p_*` + `_POST_ROUTES`; bound the body with `_body_json(cap, …)` |
 | module | a place and the count in `refactor/STAGE3.md` |
-| web part | `web/js/NN-name.js` or `web/css/NN-name.css` |
+| web part | `web/js/NN-name.js` or `web/css/NN-name.css`; a ko entry in `web/js/06-i18n-*.js` for every `T()` label |
+| feature you can switch off | [dev/FEATURES.md](dev/FEATURES.md#extension-contract) |
 
 Adapters, languages, pipelines: [EXTENDING](EXTENDING.md). Hooks (stdlib; ⚠exit 0 with empty output on any error): [HOOKS](HOOKS.md). MCP tools: [MCP](MCP.md).
 

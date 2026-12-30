@@ -59,7 +59,34 @@ sessions · live · attention · cards · bus/chat · dm · otel · hook · term
 
 ## Extension contract
 
-A fork adds `features/<id>.json` + its `chouette/` modules (placed in STAGE3) + `web/js|css/NN-<id>-*` + a tab key in `MP_TABS`. Routes and threads are claimed only through the manifest.
+A fork adds `features/<id>.json` + its `chouette/` modules (placed in STAGE3) + `web/js|css/NN-<id>-*`. Routes and threads are claimed only through the manifest.
+
+| Step | Where |
+|---|---|
+| manifest | `features/<id>.json`, id `[a-z][a-z0-9_]{0,31}`; copy `features/retro.json` |
+| public default | `config.example.json` `features`: `"<id>"` = the manifest's `default_on_public` |
+| route | `_GET_ROUTES` / `_POST_ROUTES` in `chouette/routes_get.py` / `routes_post.py`, and the manifest's `routes` |
+| state key | a `_piece(...)` line in `chouette/state.py`, the manifest's `state_keys`, a reader in `web/js/95-poll.js` |
+| table row | «Features and couplings» above: every route named there must be in the manifest |
+| labels | a ko entry in `web/js/06-i18n-*.js` for every `T()` label and for the manifest `title` (Settings shows it through `T()`) |
+
+A state key: `state_off()` only drops the key after the piece has run. To stop the work, write `_piece(...) if feature_on("<id>") else <empty>` as `todo` does. `state.py` then imports the module, so the manifest keeps `modules: []`: a module listed there may be imported only by features that declare the dep and by `chat_server`, `routes_get`, `routes_post`.
+
+A tab key goes in all of these; a missed one gives an empty label, the wrong view or a blank page after a refresh:
+
+| File | Add the key to |
+|---|---|
+| `web/js/90b-mypref.js` | `MP_TABS` (last: earlier positions shift the shortcut digits) and the `lab` map of the tab-order list |
+| `web/js/92-mainview-tabs.js` | `TAB_ICO`, `TAB_FEAT` (`<tab>: '<id>'`, hides the tab while the feature is off), `mvLab`, `mvHashKey` and `mvHashOf` |
+| `web/js/92-mainview-tabs.js` `setMainView` | the allow-list (unknown = `time`) and a branch that paints and loads the view |
+| `web/js/92-mainview-tabs.js` `bootView` | the same paint and load after a page refresh |
+| `web/js/05-i18n.js` | the `ok` list of `mainView` (a refresh or start view with an unlisted key opens Overview) |
+
+Tests that pin the stock set, to extend in the same change:
+
+- `tests/test_mainview_hash_js.py` (`TABS`, `MP_TABS` order, `'tools'` last in the `setMainView` allow-list) · `tests/test_overview_tab_js.py` (`OLD_TABS`) · `tests/test_mypref_js.py` (`TABS`)
+- `tests/test_features.py` `test_default_on_false_needs_a_toggle`: the `off` tuple, for a manifest with `default_on: false`
+
 `tests/test_arch.py`: each route / web file claimed by ≤1 manifest · cross-feature imports only via declared `deps` or `arch_baseline.json` `feature_couplings` (may only shrink) · manifest modules exist in STAGE3.
 
 ## Migration (one feature per commit)

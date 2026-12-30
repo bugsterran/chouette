@@ -5,8 +5,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Pipelines: a misspelled or unknown key in a pipeline file is now an error that names the key and its place, such as `stages[1]: unknown key "efort"`. Before, the file looked valid and the guard or loop-back was silently missing. A stage title can no longer contain `]`, because such a stage could never run.
+- Pipelines: `scripts/pipeline_check.mjs` now refuses the same files as the viewer; it used to accept a bad `budget`, `form`, `readonly` or `catch`.
+
 ### Fixed
 
+- Extending: `docs/EXTENDING.md` works when followed step by step. The pipeline example was invalid, and steps for a new CLI, language, verdict guide and feature were missing. The examples are now tested.
+- Extending: a new CLI adapter shows its effort and session strip, and an unknown CLI gets a neutral logo instead of Claude's. A CLI registered for presence only no longer shows a Copilot session twice.
+- Extending: a language plug-in with a `(?i)` test pattern no longer stops the viewer on Python 3.12 and later. A plug-in's preview button appears, its edits show after a restart, and one bad row skips that file instead of failing the whole project. Each project's structure is computed once more after this update.
+- Extending: a new verdict guide no longer breaks the tests, and a pipeline name in backticks no longer makes the guide disappear.
+- Contributing: `scripts/check.sh --fast` and the tests pass in a fresh clone on another machine. They read the contributor's own Claude settings, and the leak scan took common words such as "users" or "root" from a git identity as leaks.
+- Contributing: `scripts/check.sh --fast` also tests commits that are not pushed yet and changes under `mcp/`. `--full` says at once when Chrome is not found.
 - Sessions: a new session no longer shows a far too high context percentage until its first answer ends. With an auto-compact window of 350K, Chouette took early compactions as proof of a 200K model.
 - Sessions: the context percentage now matches Claude Code's status line. Both measure against the auto-compact window; Chouette used the full model window, so with a 350K setting it showed about a third of the CLI's number. The "Compacts in ~N turns" estimate also follows a per-model window and the 400K default.
 - Structure: keyboard focus on the architecture map stays on the same button when the map refreshes because a session started or ended. It was lost, and with a module open it jumped to the close button.

@@ -35,8 +35,7 @@ class CheckRelatedTest(unittest.TestCase):
         for k in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "TESTS_JOBS"):   # set inside a commit hook
             self.env.pop(k, None)
         self.git("init", "-q")
-        self.git("add", "-A")
-        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
+        self.commit()
 
     def write(self, rel, body):
         p = os.path.join(self.repo, rel)
@@ -46,6 +45,10 @@ class CheckRelatedTest(unittest.TestCase):
 
     def git(self, *a):
         subprocess.run(["git"] + list(a), cwd=self.repo, env=self.env, check=True, stdout=subprocess.DEVNULL)
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
 
     def fast(self):
         p = subprocess.run(["bash", "scripts/check.sh", "--fast"], cwd=self.repo, env=self.env, stdout=subprocess.PIPE,
@@ -63,6 +66,59 @@ class CheckRelatedTest(unittest.TestCase):
         rc, out = self.fast()
         self.assertEqual(rc, 0, out)
         self.assertIn("skipped (no test names a changed file)", out)
+
+    def test_a_committed_break_fails_on_a_clean_tree(self):
+        self.git("update-ref", "refs/remotes/origin/HEAD", "HEAD")   # older base: test_other is changed after it
+        self.write("tests/test_other.py", '"""more."""\n' + RED)
+        self.commit()
+        self.git("update-ref", "refs/remotes/origin/dev", "HEAD")    # the nearest base wins
+        self.write("chouette/widget.py", "X = 1\n")
+        self.commit()
+        rc, out = self.fast()
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAIL: test_w (tests.test_uses.T", out)
+        self.assertNotIn("test_other", out)
+
+    def test_a_dirty_tree_does_not_rerun_committed_changes(self):
+        self.git("update-ref", "refs/remotes/origin/dev", "HEAD")
+        self.write("chouette/widget.py", "X = 1\n")
+        self.commit()
+        self.write("notes.txt", "x")
+        rc, out = self.fast()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("skipped (no test names a changed file)", out)
+
+    def changed(self, rel):
+        """--fast with `rel` as the only change."""
+        self.write(rel, "")
+        try:
+            return self.fast()
+        finally:
+            os.remove(os.path.join(self.repo, rel))
+
+    def test_mcp_web_and_plugins_files_run_the_tests_that_name_them(self):
+        self.write("tests/test_named.py", '"""gadget."""\n' + RED)
+        self.commit()
+        for rel in ("mcp/gadget.py", "web/gadget.js", "plugins/p/scripts/gadget.py"):
+            with self.subTest(rel):
+                rc, out = self.changed(rel)
+                self.assertEqual(rc, 1, out)
+                self.assertIn("FAIL: test_w (tests.test_named.T", out)
+        rc, out = self.changed("plugin/mcp/gadget.py")   # a byte copy: its source is what names the tests
+        self.assertEqual(rc, 0, out)
+
+    def test_data_folders_run_their_own_test(self):
+        own = {"docs/verdicts/x.md": "test_verdict_guide", "features/x.json": "test_features",
+               "tests/fixtures/adapters/pi/x.jsonl": "test_adapter_contract"}
+        for t in own.values():
+            self.write("tests/%s.py" % t, RED)
+        self.commit()
+        for rel, t in own.items():
+            with self.subTest(rel):
+                rc, out = self.changed(rel)
+                self.assertEqual(rc, 1, out)
+                self.assertEqual(out.count("FAIL: test_w ("), 1, out)
+                self.assertIn("FAIL: test_w (tests.%s.T" % t, out)
 
     def test_a_new_test_file_runs_itself(self):
         self.write("tests/test_new.py", RED.replace("self.fail('red')", "pass"))

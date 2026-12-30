@@ -24,7 +24,8 @@ function strShort(p){ return p.split('/').pop(); } function strProjList(){ retur
 function getJSON(u){ URLS.push(u); return new Promise(() => {}); }
 function fetch(u){ URLS.push(u); return new Promise(() => {}); }
 const AILG = {cc: ['클로드', '<svg>c</svg>'], cx: ['Codex', '<svg>x</svg>'], gm: ['Gemini', '<svg>g</svg>']};
-function platName(k){ return AILG[k][0]; }
+const AILG_NA = '<svg>na</svg>';
+function platName(k){ return AILG[k] ? AILG[k][0] : String(k); }
 """
 
 
@@ -381,6 +382,9 @@ class Harness(unittest.TestCase):
         for nm in ("Codex", "Gemini", "클로드", "Claude"):
             self.assertNotIn(nm, text)
         self.assertIn('class="hnpb ailg-cc on"', sw)
+        new = _js("console.log(JSON.stringify(hnPlatSwitch(['cc', 'zz'])))")   # unknown CLI: neutral mark, never Claude's
+        self.assertIn('class="hnpb ailg-na" data-hnplat="zz" title="zz"', new)
+        self.assertEqual(new.count("<svg>c</svg>"), 1)
 
     def test_mcp_skill_missing_fields(self):
         data = {"ok": True, "events": [], "rules": [], "agents": [], "counts": {}}   # Codex: Claude Code shows these rows in the Tools list

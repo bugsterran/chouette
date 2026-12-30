@@ -167,7 +167,7 @@ def _bad_defs():
                  ("defaults", {"model": "gpt", "retry": 0}), ("defaults", {"model": "opus", "retry": 4}),
                  ("defaults", {"model": "opus", "retry": 0, "effort": "huge"}), ("stages", []), ("stages", st * 7),
                  ("stages", st[:1] + st[:1]), ("stages", [dict(st[0], title="")]), ("stages", [dict(st[0], title="x" * 41)]),
-                 ("stages", [dict(st[0], title="\ufeff")]), ("stages", [dict(st[0], agent="")]), ("stages", ["plan"])):
+                 ("stages", [dict(st[0], title="\ufeff")]), ("stages", [dict(st[0], title="plan [v2]")]), ("stages", [dict(st[0], agent="")]), ("stages", ["plan"])):
         d = copy.deepcopy(DEF)
         if v is None:
             d.pop(k)

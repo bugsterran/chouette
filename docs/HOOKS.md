@@ -476,6 +476,8 @@ The CLI runs `ext-hooks/ext_hook.py --platform <key>`, which maps the stdin even
 `--platform` must be a key of `EXT_PLAT` (`chouette/ext_store.py`): `gemini`, `codex`, `copilot`, `cursor`, `cline`,
 `windsurf`, `warp`, `trae`, `zed`, `openrouter`, `grok`, `deepseek`, `qwen`, `kimi`, `mistral`, `ollama`,
 `perplexity`, `huggingface`, `meta`, `pi`. ⚠`claude` is not one; Claude sessions come from transcripts.
+A new key needs more than `EXT_PLAT`: `ext_hook.py` drops an event whose platform is not in its own `EVENTS`, and the pipeline
+and mail hooks keep their own lists. Every place: [EXTENDING](EXTENDING.md#register-the-platform-key).
 
 | Event | State | Gemini name | Codex name | Cursor name | Copilot name |
 |---|---|---|---|---|---|

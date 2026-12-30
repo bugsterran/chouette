@@ -116,17 +116,32 @@ if (Array.isArray(P.stages)) P.stages.forEach(s => { if (s && typeof s === 'obje
 if (P.guards && Array.isArray(P.guards.requireGates)) P.guards.requireGates = P.guards.requireGates.map(ren)
 
 const errs = []
+// A misspelled key would drop its guard or loop-back silently. ⚠Same lists as chouette/pipeline_schema.py TOP_KEYS … FAIL_KEYS (tests pin).
+const KEYS = {
+  top: ['v', 'name', 'title', 'use', 'rules', 'after', 'readonly', 'catch', 'builtin', 'budget', 'guards', 'defaults', 'stages'],
+  defaults: ['model', 'effort', 'retry'],
+  stage: ['title', 'agent', 'task', 'model', 'effort', 'skill', 'retry', 'gate', 'parallel', 'produces', 'fanout', 'onError', 'onFail', 'onlyOnJump', 'judge', 'form', 'ui'],
+  onFail: ['goto', 'max', 'then', 'stopOn'],
+}
+const unknownKeys = (o, keys, at) => { if (o && typeof o === 'object' && !Array.isArray(o)) for (const k of Object.keys(o)) if (!keys.includes(k)) errs.push(`${at}: unknown key "${k}"`) }
 // Optional reasoning effort (stage/defaults). ⚠Inside the validate block (pipeline_check.mjs runs it alone); same literal as chouette/pipeline_schema.py EFFORTS.
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 const isInt = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi
 const oneLine = (x, max) => typeof x === 'string' && x.length <= max && !/[\r\n]/.test(x)
+unknownKeys(P, KEYS.top, 'top level')
 if (P.v !== 1) errs.push('v must be 1')
 if (P.name !== pipelineName) errs.push(`name must equal file stem "${pipelineName}"`)
 if (!oneLine(P.title, 80) || !P.title) errs.push('title: 1-80 chars, one line')
 if (P.use !== undefined && !(oneLine(P.use, 120) && P.use.trim())) errs.push('use: one line, 1..120 chars')
 if (P.rules !== undefined && (typeof P.rules !== 'string' || P.rules.length > 2000)) errs.push('rules: string <= 2000')
 if (P.after !== undefined && !(Array.isArray(P.after) && P.after.every(x => oneLine(x, 200)))) errs.push('after: array of one-line strings')
+if (P.readonly !== undefined && typeof P.readonly !== 'boolean') errs.push('readonly: true|false')
+if (P.catch !== undefined && P.catch !== 'person') errs.push('catch: "person"')
+if (P.builtin !== undefined && typeof P.builtin !== 'boolean') errs.push('builtin: true|false')
+const B = P.budget
+if (B !== undefined && !(B && typeof B === 'object' && !Array.isArray(B) && Object.keys(B).join() === 'tok' && isInt(B.tok, 1, 1e12))) errs.push('budget: {tok: integer 1..10^12}')
 const D = P.defaults || {}
+unknownKeys(D, KEYS.defaults, 'defaults')
 if (!MODELS.includes(D.model)) errs.push('defaults.model: inherit|fable|opus|sonnet|haiku')
 if (D.effort !== undefined && !EFFORTS.includes(D.effort)) errs.push('defaults.effort: low|medium|high|xhigh|max')
 if (!isInt(D.retry, 0, 3)) errs.push('defaults.retry: 0..3')
@@ -136,8 +151,10 @@ const idx = t => S.findIndex(s => s && s.title === t)
 S.forEach((s, i) => {
   const at = `stages[${i}]`
   if (!s || typeof s !== 'object') { errs.push(`${at}: object`); return }
+  unknownKeys(s, KEYS.stage, at)
   const rec = STAGE_TITLES.filter(t => !t.startsWith('사용자 단계'))
   if (!oneLine(s.title, 40) || !String(s.title).trim()) errs.push(`${at}.title: 1-40 chars, one line`)
+  else if (s.title.includes(']')) errs.push(`${at}.title: no "]" (the stage tag [pl:name/title] ends at it)`)
   else if (s.title.startsWith('사용자 단계')) errs.push(`${at}.title "${s.title}": «사용자 단계» names are reserved phase slots`)
   else if (!rec.includes(s.title) && !(typeof s.task === 'string' && s.task.trim())) errs.push(`${at}.task: required for a custom stage "${s.title}" (no default instruction)`)
   if (idx(s.title) !== i) errs.push(`${at}.title duplicated`)
@@ -156,6 +173,7 @@ S.forEach((s, i) => {
   }
   if (s.onError !== undefined && !['stop', 'continue'].includes(s.onError)) errs.push(`${at}.onError: stop|continue`)
   if (s.onlyOnJump !== undefined && typeof s.onlyOnJump !== 'boolean') errs.push(`${at}.onlyOnJump: boolean`)
+  if (s.form !== undefined && s.form !== 'findings') errs.push(`${at}.form: "findings"`)
   // judge = two read-only judge passes the orchestrator runs on the stage report; never blocks or loops back
   const J = s.judge
   if (J !== undefined && !(J && typeof J === 'object' && !Array.isArray(J) && Object.keys(J).every(k => ['rubric', 'agent', 'model', 'effort'].includes(k))
@@ -166,6 +184,7 @@ S.forEach((s, i) => {
     && (s.ui.color === undefined || /^#[0-9a-f]{6}$/.test(s.ui.color)))) errs.push(`${at}.ui: {x, y} numbers (+ color "#rrggbb")`)
   if (s.onFail !== undefined) {
     const f = s.onFail || {}
+    unknownKeys(f, KEYS.onFail, `${at}.onFail`)
     const g = idx(f.goto)
     if (g < 0 || g >= i) errs.push(`${at}.onFail.goto must name an earlier stage`)
     if (!isInt(f.max, 1, 5)) errs.push(`${at}.onFail.max: 1..5`)

@@ -38,14 +38,15 @@ def parse(text):
         elif cur is not None and ln.strip():
             out[cur].append(ln.strip())
     g = dict((k, " ".join(v)[:VG_FIELD_MAX]) for k, v in out.items())
+    g["pipeline"] = g.get("pipeline", "").strip("`").strip()   # a name written as inline code
     if any(not g.get(k) for k in ("meaning", "why", "who", "next")) or g["who"] not in VG_WHO:
         return None
     if g["who"] == "owner" and not g.get("ignore"):
         return None
-    if g.get("pipeline") and not VG_PIPE.fullmatch(g["pipeline"]):
+    if g["pipeline"] and not VG_PIPE.fullmatch(g["pipeline"]):
         return None
     return {"meaning": g["meaning"], "why": g["why"], "who": g["who"], "next": g["next"],
-            "ignore": g.get("ignore") or "", "pipeline": g.get("pipeline") or ""}
+            "ignore": g.get("ignore") or "", "pipeline": g["pipeline"]}
 
 
 def _read(lang):

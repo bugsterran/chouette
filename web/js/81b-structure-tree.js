@@ -23,6 +23,7 @@ function strTreeAdapt(kind, j){
     return { ok: true, files: ok, truncated: !!j.truncated, stn: { A: +sn.A || 0, M: +sn.M || 0, D: +sn.D || 0 } };
   }
   if(!j || !j.ok) return { ok: false, locked: !!(j && j.locked), bin: !!(j && j.bin), gone: !!(j && j.gone), msg: fail.msg, vars: fail.vars };
+  if(j.prev === true && j.file) strTplExts.add(strTplExt(j.file));       // 81j: this file type has a template preview
   const code = (j.code != null) ? j.code : j.text;
   return { ok: true, text: String(code == null ? '' : code), lines: +(j.n || j.lines) || 0, bytes: +j.bytes || 0,
            truncated: !!j.truncated, enc: String(j.enc || ''), note: j.note ? String(j.note) : '',

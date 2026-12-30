@@ -3,7 +3,9 @@ import json
 import os
 import shutil
 import time
+import types
 import unittest
+from unittest import mock
 
 from tests._load import chouette
 
@@ -171,6 +173,22 @@ class Presence(unittest.TestCase):
         self.assertEqual(pr.ext_work_any("pi", "pi-1", NOW)["tool"], "")
         w = pr.ext_work_any("cu", SID, NOW)
         self.assertEqual((w["src"], w["tool"]), ("file", ""))
+
+    def test_new_presence_module(self):
+        calls = []
+
+        def scan(since, max_n):
+            calls.append((since, max_n))
+            return [{"sid": "nw-1", "cwd": "/w/nw", "start": NOW - 50, "mtime": NOW - 5}]
+        for plat, key, attrs, label in (("qwen", "qw", {"NAME": "Qwen Code"}, "Qwen Code · "), ("newcli", "newcli", {}, "Newcli · ")):
+            m = types.SimpleNamespace(PLAT=plat, scan=scan, **attrs)
+            with self.subTest(plat=plat), mock.patch.dict(pr.PRES_MODS, {plat: m}):
+                self.assertEqual(sorted(r["plat"] for r in self.rows()), sorted(["cp", "cu", key]))   # Copilot row not doubled
+                w = pr.ext_work_any(plat, "nw-1", NOW)
+                self.assertEqual((w["ok"], w["plat"], w["cwd"]), (True, key, "/w/nw"))
+                self.assertTrue(w["type"].startswith(label), w["type"])
+                self.assertFalse(pr.ext_work_any(plat, "missing", NOW)["ok"])     # no `one()` in the module
+        self.assertEqual(calls[0], (NOW - pr.PRES_WIN_S, pr.PRES_MAX_N))
 
     def test_work_hook_row_first(self):
         st._ext[("cursor", SID)] = {"cwd": "/w/hook", "state": "think", "lastSeen": NOW, "firstSeen": NOW}

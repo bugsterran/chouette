@@ -27,6 +27,6 @@
   "compact_history": [],
   "_port_comment": "Viewer port (1024..65535; also 설정 > 내 방식 «포트»). Env CHOUETTE_PORT overrides; `chouette_cli.py start --port N` writes it here. Hooks, MCP and saver read the same value. Applies after a restart.",
   "port": 8799,
-  "_features_comment": "Optional features (features/<id>.json manifests, docs/dev/FEATURES.md): {id: true|false}. A missing id is on; a feature whose dep is off is off too. Public default = core only. Applied after a restart.",
+  "_features_comment": "Optional features (features/<id>.json manifests, docs/dev/FEATURES.md): {id: true|false}. A missing id uses the manifest default (on unless it says \"default_on\": false); a feature whose dep is off is off too. The values here are the public defaults. Save in Settings applies at once; an edit of this file applies after a restart.",
   "features": {"pipeline": true, "retro": false, "harness": true, "diag": true, "todo": true, "gitops": false, "srcedit": false, "approve": false}
 }

@@ -21,7 +21,13 @@ from chouette.write_repos import row_wrepos
 from chouette import live_probe, term   # module access: tests patch `_ps_snap_cache` / `_probe_cwd`
 
 PRES_MODS = {plat_cursor.PLAT: plat_cursor, plat_copilot.PLAT: plat_copilot, plat_pi.PLAT: plat_pi}
-PRES_NAME = {"cursor": "Cursor", "copilot": "Copilot", "pi": "Pi"}
+
+
+def _pres_name(plat):
+    return getattr(PRES_MODS.get(plat), "NAME", "") or plat.title()
+
+
+PRES_NAME = {p: _pres_name(p) for p in PRES_MODS}
 PRES_WIN_S = ROLL_WIN_S       # Cursor has no liveness file: a chat written this recently counts as open
 PRES_MAX_N = 300              # sid folders stat'ed per root per scan
 PRES_MEMO_S = 5
@@ -106,8 +112,10 @@ def _cands(plat, now):
         c = plat_cursor.scan(now - PRES_WIN_S, PRES_MAX_N, PRES_STAT_N)
     elif plat == "pi":            # no liveness file: a running pi in the cwd, else a file written within PRES_WIN_S
         c = _pi_cands(now)
-    else:
+    elif plat == "copilot":
         c = [x for x in plat_copilot.scan(PRES_MAX_N) if _copilot_live(x, now)]
+    else:                         # any other registered module: the Cursor contract
+        c = PRES_MODS[plat].scan(now - PRES_WIN_S, PRES_MAX_N)
     _PRES_MEMO[plat] = (now, c)
     return c
 
@@ -127,7 +135,7 @@ def _row(plat, c, now):
         "mbox": "", "mboxSrc": "", "cost": 0, "ctx": 0, "model": "",
         "win": 0, "winSrc": "", "winN": 0,
         "git": "", "wt": None, "state": "unknown", "blocked": "",
-        "otel": False, "otelEv": "", "otelAt": 0, "err": False, "plat": EXT_PLAT[plat],
+        "otel": False, "otelEv": "", "otelAt": 0, "err": False, "plat": EXT_PLAT.get(plat, plat),
     }
     row.update({
         "id": _sid8(sid), "sid": sid, "project": _proj_name(cwd) or "?", "cwd": cwd,
@@ -197,8 +205,8 @@ def ext_work_any(plat, sid, now=None):
         return out
     first, last = float(c.get("start") or 0), float(c.get("mtime") or 0)
     iso = lambda t: iso_local(t) if t else ""
-    return {"ok": True, "ext": True, "plat": EXT_PLAT[name], "platform": name, "sid": sid,
-            "type": PRES_NAME[name] + " · " + _sid8(sid), "desc": c.get("cwd") or "",
+    return {"ok": True, "ext": True, "plat": EXT_PLAT.get(name, name), "platform": name, "sid": sid,
+            "type": _pres_name(name) + " · " + _sid8(sid), "desc": c.get("cwd") or "",
             "cwd": c.get("cwd") or "", "model": str(c.get("model") or "")[:40] if name == "pi" else "",
             # src 'file': no hook record, rows read from the session folder; tool = last recorded tool name (pi only)
             "state": "unknown", "src": "file", "tool": (c.get("tools") or [(0, "")])[-1][1] if name == "pi" else "",

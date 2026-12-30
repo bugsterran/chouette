@@ -29,7 +29,7 @@ class Matcher(unittest.TestCase):
         self.assertEqual(kinds("a.py", "who: kimt\n"), ["ident"])
         self.assertEqual(kinds("a.py", "kimtx acmecorpish CL\n"), [])   # word-bounded; short parts ignored
 
-    def _idents(self, glob, local):
+    def _idents(self, glob, local, user="kimt", listed=None):
         """git_idents() in a temp repo with the given global/local (name, email); never reads live config."""
         d = tempfile.mkdtemp()
         try:
@@ -40,7 +40,12 @@ class Matcher(unittest.TestCase):
             if local:
                 subprocess.run(["git", "-C", d, "config", "user.name", local[0]], check=True)
                 subprocess.run(["git", "-C", d, "config", "user.email", local[1]], check=True)
-            env = {"GIT_CONFIG_GLOBAL": g, "GIT_CONFIG_NOSYSTEM": "1", "USER": "kimt"}
+            if listed:
+                subprocess.run(["git", "-C", d, "config", "--add", "leakscan.ident", listed], check=True)
+                os.makedirs(os.path.join(d, "tests"))
+                with open(os.path.join(d, "tests", ".private-deny"), "w", encoding="utf-8") as f:
+                    f.write("runner\n")
+            env = {"GIT_CONFIG_GLOBAL": g, "GIT_CONFIG_NOSYSTEM": "1", "USER": user}
             old = {k: os.environ.get(k) for k in env}
             os.environ.update(env)
             try:
@@ -68,6 +73,26 @@ class Matcher(unittest.TestCase):
         hit = self._idents(self.PRIV, self.PRIV)
         self.assertEqual(hit("by Kim Tester\n"), ["ident"])
         self.assertEqual(hit("host acmecorp.io\n"), ["ident"])
+
+    ORDINARY = "users noreply github dev Dev admin root ubuntu runner\n"
+
+    def test_ordinary_identity_words_are_not_leaks(self):
+        # A fork's identity: GitHub noreply, a role mailbox, a cloud image's login.
+        for glob, user in ((("octofork", "123+octofork@users.noreply.github.com"), "root"),
+                           (("Dev", "dev@acmecorp.example"), "dev"), (("Ubuntu", "ubuntu@github.example"), "ubuntu")):
+            for g, loc in ((glob, None), (None, glob)):
+                self.assertEqual(self._idents(g, loc, user)(self.ORDINARY), [], (g, loc))
+
+    def test_company_domain_and_real_login_still_hit(self):
+        hit = self._idents(("Dev", "dev@acmecorp.example"), None, "kimt")
+        self.assertEqual(hit("host acmecorp.io\n"), ["ident"])
+        self.assertEqual(hit("who: kimt\n"), ["ident"])
+        self.assertEqual(self._idents(("octofork", "123+octofork@users.noreply.github.com"), None)("by octofork\n"), ["ident"])
+
+    def test_a_listed_ordinary_word_still_hits(self):
+        hit = self._idents(("Dev", "dev@acmecorp.example"), None, "dev", listed="dev")
+        self.assertEqual(hit("the dev branch\n"), ["ident"])   # leakscan.ident
+        self.assertEqual(hit("a runner\n"), ["ident"])         # tests/.private-deny
 
     def _config_words(self, out):
         """config_words() with L._git patched: `out` is the config stdout, or an exception to raise."""

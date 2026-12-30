@@ -49,16 +49,14 @@ flowchart LR
 ## 서버
 
 `chat_server.py` 에는 `Handler` 핵심부(gzip 을 하는 `_send`, 가드, 경로 일치 분기)와 `main()` 만 있다.
-라우트는 `chouette/routes_get.py`(`_GET_ROUTES`, 경로 65개쯤, 그중 페이지 4개), `routes_struct.py`, `routes_git.py`, `routes_usage.py`,
-`routes_post.py`(`_POST_ROUTES`, 30개쯤)에 있다. 모르는 경로는 404 다.
+라우트는 `chouette/routes_get.py`(`_GET_ROUTES`), `routes_struct.py`, `routes_git.py`, `routes_usage.py`,
+`routes_post.py`(`_POST_ROUTES`)에 있다. 모르는 경로는 404 다.
 
 가드: `_host_ok`(DNS 리바인딩), `_origin_ok`(다른 출처 POST. OTel 과 `/api/hook` 은 건너뜀),
 `/api/*` GET 의 `Sec-Fetch-Site: cross-site|same-site` 거부, chunked 본문 거부.
 
-`main()` 은 데몬 반복 스레드 12개(창 학습, 사용량, 한도, 프로젝트 비용, 주간 사용량, 오늘, 실패, 파일 이력, 잠자기 방지,
-구조·타임라인·도구 색인 예열)와 한 번 도는 예열 2개(한도 소진, 브랜치 탭)를 띄운다. 각각 `features.thread_on(name)` 이
-허락할 때만 시작한다. `--demo` 는 스레드
-없이 가짜 세계를 띄우고 실제 파일은 읽지 않는다.
+`main()` 은 데몬 반복 스레드(사용량, 한도, 실패, 파일 이력 등)와 한 번 도는 예열(한도 소진, 브랜치 탭)을 띄운다.
+각각 `features.thread_on(name)` 이 허락할 때만 시작한다. `--demo` 는 스레드 없이 가짜 세계를 띄우고 실제 파일은 읽지 않는다.
 
 기능(`features/<id>.json`, `chouette/features.py`, `docs/dev/FEATURES.md`)은 자기 모듈, 라우트, 스레드, 상태 키, 웹 파일을
 적어 둔다. 끄면 라우트는 404 `{"error":"feature off"}`, 스레드는 시작 안 함, 상태 키는 빠진다. 모듈과 웹 파일은 그대로
@@ -172,10 +170,11 @@ sequenceDiagram
 
 | 추가할 것 | 할 일 |
 |---|---|
-| 상태 조각 | 주인 모듈에 함수 + `state()` 에 `_piece(...)` 한 줄. 메타데이터만 |
+| 상태 조각 | 주인 모듈에 함수 + `state()` 에 `_piece(...)` 한 줄 + `web/js/95-poll.js` 에 그 키를 화면으로 넘기는 한 줄. 메타데이터만 |
 | 라우트 | `_g_*` + `_GET_ROUTES`, 또는 `_p_*` + `_POST_ROUTES`. 본문은 `_body_json(cap, …)` 으로 제한 |
 | 모듈 | `refactor/STAGE3.md` 에 자리와 개수 |
-| 웹 조각 | `web/js/NN-name.js` 나 `web/css/NN-name.css` |
+| 웹 조각 | `web/js/NN-name.js` 나 `web/css/NN-name.css`. `T()` 라벨마다 `web/js/06-i18n-*.js` 에 ko 항목 |
+| 켜고 끄는 기능 | [dev/FEATURES.md](dev/FEATURES.md#extension-contract) |
 
 어댑터·언어·파이프라인: [EXTENDING](EXTENDING.ko.md). 훅(표준 라이브러리. ⚠어떤 오류든 빈 출력으로 0 종료): [HOOKS](HOOKS.ko.md). MCP 도구: [MCP](MCP.ko.md).
 

@@ -4,6 +4,18 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Platform, config, launcher, tests and tooling
 
+- **The extension guide did not work when followed literally** (2026-12-30, five fresh clones with an empty HOME, one per extension point).
+  - Cause: a registry existed, but copies of its list sat elsewhere: `ext.RSN_PLATS`, the `else` branch of `ext_presence._cands`, `aiLogo` falling back to Claude, a fixed three in `tests/_load.py`.
+  - ⇒ Read the registry (`PLAT_MODS`, `PRES_MODS`, `plug_preview`). Hooks cannot import `chouette/`, so their lists stay by hand and `tests/test_adapter_lists.py` names the file to edit.
+  - ⇒ The examples in `docs/EXTENDING.md` run through the validators in `tests/test_extending_docs.py`.
+  - ⚠An unknown CLI never falls back to the Claude logo or to another CLI's reader: that credits its sessions to someone else.
+  - ⚠Never join plug-in regexes into one: a `(?i)` in one stopped the viewer on Python 3.12+ and made every language's test match ignore case on 3.9.
+- **`check.sh --fast` was red on every machine but the author's** (`tests/test_demo_data.py`, `scripts/leakscan.py`).
+  - Cause: a test read the real `~/.claude/settings.json`; the leak scan took a fork's `users.noreply`, `dev@` or `root` as private words.
+  - ⇒ Patch `compact_eta.SETTINGS_FILE`, `CW_FILE` and `_SET_MEMO`; `leakscan.GENERIC` drops fixed words from the git/login list only.
+  - ⚠Never filter `private_words` or `config_words`, and no «hits many files = ordinary» rule: it would hide a mass leak.
+  - ⚠Before a release run `--fast` in a fresh clone with an empty HOME; this machine cannot show the defect.
+
 - **Settings previews printed values of other people's hooks** (`chouette/hook_connect.py` `_diff` · `_masked` · `_lines`).
   - Cause: the whole `hooks` member counted as ours, so a rewritten one-line file printed another hook's `headers` or `env`; `splitlines()` also cuts at a raw U+2028, U+2029 or U+0085 inside a JSON string, and the rest was no longer seen as a string.
   - ⇒ Under `hooks` only entries whose count differs between old and new are readable; in the rest only `type` and `matcher` are. Lines end at `\r\n`, `\n`, `\r` (`_lines`).

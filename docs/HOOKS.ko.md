@@ -446,6 +446,8 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 `--platform` 은 `EXT_PLAT`(`chouette/ext_store.py`)의 키여야 한다. `gemini`, `codex`, `copilot`, `cursor`, `cline`,
 `windsurf`, `warp`, `trae`, `zed`, `openrouter`, `grok`, `deepseek`, `qwen`, `kimi`, `mistral`, `ollama`, `perplexity`,
 `huggingface`, `meta`, `pi`. ⚠`claude` 는 없다. Claude 세션은 대화 기록에서 읽는다.
+새 키는 `EXT_PLAT` 만으로는 모자란다. `ext_hook.py` 는 자기 `EVENTS` 에 없는 플랫폼의 이벤트를 버리고, 파이프라인 훅과
+메일 훅도 목록을 따로 갖는다. 넣을 자리 전부: [EXTENDING](EXTENDING.ko.md#플랫폼-키-등록).
 
 | 이벤트 | 상태 | Gemini 이름 | Codex 이름 | Cursor 이름 | Copilot 이름 |
 |---|---|---|---|---|---|

@@ -7,9 +7,9 @@ from datetime import datetime
 # Language scanners live in structure_lang (split 2026-09-24); re-exported here for importers and tests.
 from chouette.structure_lang import (STRUCT_JS_EXTS, STRUCT_JAVA_EXTS, STRUCT_JSP_EXTS, STRUCT_GO_EXTS,
     _struct_one_file)
-from chouette.structure_plug import plug_exts, plug_is_test, plug_load, plug_skip, plug_test_pats
+from chouette.structure_plug import plug_exts, plug_is_test, plug_load, plug_skip
 
-plug_load()     # ⚠before STRUCT_EXTS / STRUCT_TEST_FILE / _struct_wanted's default: they take the plug-in values
+plug_load()     # ⚠before STRUCT_EXTS / _struct_wanted's default: they take the plug-in values
 
 
 # ── structure/growth treemap (GET /api/structure) ──────────────────────────────
@@ -52,10 +52,11 @@ STRUCT_VENDOR_LIC = re.compile(rb"Copyright|Licensed under|@license|MIT License"
 #   `src/main` 96,315 lines vs `src/test` 111,052 lines — tests took the top 1·2 areas.
 #   ⇒ Included only when `?tests=1` (default 0).
 STRUCT_TEST_DIRS = {"test", "tests", "__tests__"}
-STRUCT_TEST_FILE = re.compile("|".join([
+# ⚠Built-in languages only. A plug-in `test` joined in here applies its flags and matches to every language's files.
+STRUCT_TEST_FILE = re.compile(
     r"(?:[A-Za-z0-9_$]Test|Tests|IT)\.(?:java|kt)$"
     r"|\.(?:test|spec)\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts)$"
-    r"|(?:^|/)test_[^/]*\.py$|_test\.py$|_test\.go$"] + ["(?:%s)" % p for p in plug_test_pats()]))
+    r"|(?:^|/)test_[^/]*\.py$|_test\.py$|_test\.go$")
 
 
 def _struct_tmode(v):
@@ -277,7 +278,7 @@ def _struct_is_test(rel):
     p = rel.replace("\\", "/")
     if any(seg.lower() in STRUCT_TEST_DIRS for seg in p.split("/")[:-1]):
         return True
-    return bool(STRUCT_TEST_FILE.search(p)) or plug_is_test(p)    # plug-in test_dirs (e.g. `X.Tests/`)
+    return bool(STRUCT_TEST_FILE.search(p)) or plug_is_test(p)    # the file's own plug-in: `test` and `test_dirs` (e.g. `X.Tests/`)
 
 
 def _struct_vendor_blob(rel, b):

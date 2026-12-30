@@ -30,15 +30,14 @@ from chouette.ext_life import ext_gone_check, ext_dismiss
 
 EXT_NAME = {m.KEY: m.NAME for m in PLAT_MODS.values()}
 ROLL_WIN_S = EXT_ENDED_KEEP_S   # 600 s: a Codex rollout written this recently, with no hook event, gets a row
-# Platforms whose record file carries reasoning metadata; ⚠Cursor and Copilot have none, so they never get `rsn`.
-RSN_PLATS = ("codex", "gemini", "pi")
 
 
 def ext_rsn(plat, mod, path):
     """Row `rsn` from the adapter's optional `session_meta(path)`; None (key absent) when missing, refused or failing.
+    ⚠Registered adapters only (PLAT_MODS): Cursor and Copilot are not, so they never get `rsn`.
     ⚠The path may come from a hook POST: only the adapter's own `path_ok` lets it through."""
     fn, ok = getattr(mod, "session_meta", None), getattr(mod, "path_ok", None)
-    if plat not in RSN_PLATS or fn is None or ok is None or not path:
+    if plat not in PLAT_MODS or fn is None or ok is None or not path:
         return None
     try:
         m = fn(path) if ok(path) else None
@@ -379,7 +378,7 @@ def ext_rows():
                 cr = plat_pi.credit(plat_pi.session_msgs(tpath))
                 if cr:
                     row["credit"] = cr
-            rsn = ext_rsn(plat, PLAT_MODS.get(plat), tpath)   # reasoning strip; Cursor/Copilot: not in RSN_PLATS
+            rsn = ext_rsn(plat, PLAT_MODS.get(plat), tpath)   # reasoning strip; Cursor/Copilot: not in PLAT_MODS
             if rsn:
                 row["rsn"] = rsn
             plm = None if dead or v.get("goneWhy") else plm_of(sid, now)   # shell-marker [pl:] stage; added only when live, like Claude rows

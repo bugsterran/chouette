@@ -8,7 +8,10 @@ const STR_TPL_KEEP = 8;
 const STR_TPL_MS = 400;             // mock edit debounce
 const strTplGen = {};               // project → stylesheet saves so far (81j1); a GET sent before the last one is stale
 let strTplChain = Promise.resolve();
-function strIsTpl(file){ return /\.(jsp|jspf|html?)$/i.test(String(file || '')); }
+const strTplExts = new Set();       // extensions the server reported a preview for (language plug-ins)
+// From the first dot of the name: a plug-in may own '.blade.php' and not '.php'.
+function strTplExt(file){ const b = String(file || '').split('/').pop().toLowerCase(), i = b.indexOf('.'); return i < 0 ? '' : b.slice(i); }
+function strIsTpl(file){ return /\.(jsp|jspf|html?)$/i.test(String(file || '')) || strTplExts.has(strTplExt(file)); }
 function strTplBtns(){
   return '<button data-srb="tpl:src"' + (strTplv === 'src' ? ' class=on' : '') + '>' + esc(T('Source', 'code')) + '</button>'
     + '<button data-srb="tpl:prev"' + (strTplv === 'prev' ? ' class=on' : '') + '>' + esc(T('Preview')) + '</button>';

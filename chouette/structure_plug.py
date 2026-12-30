@@ -22,6 +22,7 @@ _loaded = []
 _KEYS = frozenset(("exts", "lang", "scan", "test", "test_dirs", "skip", "gen", "preview"))
 _PREVIEW_KEYS = frozenset(("render", "mock", "label"))
 _RX = ("test", "test_dirs", "gen")
+_ROW = (("name", str), ("line", int), ("lines", int), ("h", object))    # keys every `scan` row needs
 
 
 def lang_register(name, spec):
@@ -84,9 +85,27 @@ def plug_lang(spec, rel, src):
     return spec["lang"] if isinstance(spec["lang"], str) else spec["lang"](rel, src) if spec["lang"] else spec["name"]
 
 
-def plug_test_pats():
-    """Pattern strings of every plug-in `test` regex (structure_scan joins them into STRUCT_TEST_FILE)."""
-    return [s["test"].pattern for s in LANGS.values() if isinstance(s["test"], re.Pattern)]
+def _plug_warn(key, mod, err):
+    warn_once("plug:" + key, "Structure language plug-in failed to load: {mod} ({err}) — that language is skipped",
+              vars={"mod": mod, "err": err})
+
+
+def plug_rows(spec, rel, src):
+    """Treemap rows of one file from the plug-in's `scan`, `lang` filled in; None = parse failure.
+    ⚠A malformed row raises here, so structure_scan skips this one file; past this point it fails the whole project."""
+    fns = spec["scan"](src) if spec["scan"] else []
+    if fns is None:
+        return None
+    fns = list(fns) if hasattr(fns, "__iter__") else [fns]
+    for f in fns:
+        bad = next((k for k, t in _ROW if not isinstance(f, dict) or k not in f or not isinstance(f[k], t)), None)
+        if bad:
+            _plug_warn("row:" + spec["name"], spec["name"], "scan row without a valid `%s`" % bad)
+            raise ValueError("plug-in %s: scan row without a valid %s" % (spec["name"], bad))
+    lg = plug_lang(spec, rel, src) if fns else ""
+    for f in fns:
+        f.setdefault("lang", lg)
+    return fns
 
 
 def plug_is_test(rel):
@@ -123,6 +142,5 @@ def plug_load():
         try:
             _import(mod)
         except Exception as e:      # ⚠one broken plug-in must not take the Structure tab down
-            warn_once("plug:" + mod, "Structure language plug-in failed to load: {mod} ({err}) — that language is skipped",
-                      vars={"mod": mod, "err": type(e).__name__})
+            _plug_warn(mod, mod, type(e).__name__)
     return list(_loaded)

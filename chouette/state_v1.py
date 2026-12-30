@@ -101,7 +101,7 @@ def _def_ok(P, name):
     if not (isinstance(S, list) and 0 < len(S) <= 20 and all(isinstance(s, dict) for s in S)):
         return False
     ts = [s.get("title") for s in S]
-    return (all(_line(t, 40) for t in ts) and len({RENAMED.get(t, t) for t in ts}) == len(ts)
+    return (all(_line(t, 40) and "]" not in t for t in ts) and len({RENAMED.get(t, t) for t in ts}) == len(ts)
             and all(isinstance(s.get("agent"), str) and AGENT.fullmatch(s["agent"]) for s in S))
 
 

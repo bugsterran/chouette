@@ -46,7 +46,7 @@ Windows 에서는 `py mailbox_config.py ...` 로 실행한다. 데이터 폴더 
 | `mail_idle_min` | int | `10` | 메일박스 감시가 깨우지 않는 세션에서 읽지 않은 메일이 몇 분(정수) 기다리면 그 줄에 표시할지. 1 미만은 1 로 본다. 정수가 아니면(예: `7.5`) 경고 한 번 내고 무시한다. |
 | `compact_history` | `["YYYY-MM-DD", int\|null]` 목록 | `[]` | 자동 압축 기준 이력: 적용 날짜, 토큰 수(`null` = 끔). 날짜는 엄격히 오름차순, 최대 50행, 값은 1000~10000000. `[]` 면 현재 설정만. |
 | `port` | int | `8799` | 뷰어 포트, 1024~65535. 범위 밖은 맞추지 않고 거부한다. [포트](#포트) 참고. |
-| `features` | 객체 `{id: bool}` | `{}` | 기능 켜고 끄기(`features/<id>.json`). 없는 id 는 켜짐. 의존 기능이 꺼지면 같이 꺼진다. 모르는 id 는 거부한다. |
+| `features` | 객체 `{id: bool}` | `{}` | 기능 켜고 끄기(`features/<id>.json`). 없는 id 는 그 기능 파일의 기본값을 따른다. 의존 기능이 꺼지면 같이 꺼진다. 모르는 id 는 거부한다. |
 | `pipeline_apply` | `{mode, projects}` | `{"mode": "auto", "projects": {}}` | 파이프라인 탭 «적용». `mode` 는 `auto`·`ask`·`off`. `projects` 는 `{절대 경로: mode}`, 최대 200개. `hooks/pipelines_brief.py` 가 읽는다. |
 | `mailbox_watch` | `{mode, projects}` | `{"mode": "on", "projects": {}}` | 설정 «메일박스 감시». `mode` 는 `on`·`off`, `projects` 는 위와 같고 가장 긴 접두 경로가 이긴다. SessionStart 훅이 읽는다. |
 | `claude_roots` | `{dir, label}` 목록 | `[]` | 더 읽을 Claude Code 설정 폴더. [Claude 계정 여러 개](#claude-계정-여러-개) 참고. |

@@ -12,13 +12,13 @@ from tests._i18n_js import i18n_prelude
 from tests._load import ROOT, js_fn
 from tests._node import node_e
 
-FNS = ("strIsTpl", "strTplBtns", "strTplAdapt", "strTplKey", "strTplK2", "strTplNotes", "strTplBody")
+FNS = ("strTplExt", "strIsTpl", "strTreeAdapt", "strTplBtns", "strTplAdapt", "strTplKey", "strTplK2", "strTplNotes", "strTplBody")
 SRC = os.path.join(ROOT, "web", "js", "81j-structure-tplprev.js")
 
 
 def run(body):
     src = ("const esc = s => String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'})[c]);\n"
-           + i18n_prelude("'ko'", ("T", "TV")) + "let strTplv = 'src'; const strTplC = {}, strTplGen = {};\n"
+           + i18n_prelude("'ko'", ("T", "TV")) + "let strTplv = 'src'; const strTplC = {}, strTplGen = {}, strTplExts = new Set();\n"
            + "\n".join(js_fn(f) for f in FNS) + "\nconst R = {};\n" + body + "\nprocess.stdout.write(JSON.stringify(R));")
     r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
     if r.returncode != 0:
@@ -43,6 +43,10 @@ R.na = strTplBody(strTplAdapt({ok: true}));
 R.err = strTplBody(strTplAdapt({ok: false, msg: 'This file has no preview.'}));
 R.bad = strTplAdapt({ok: true, html: 'x', mock: [1]}).mock;
 R.is = ['a.jsp', 'B.JSPF', 'a.jsp.bak', 'a.html', 'B.HTM', 'a.html.txt', ''].map(strIsTpl);
+const pv = f => strTreeAdapt('file', {ok: true, code: 'x', file: f, prev: true});
+strTreeAdapt('file', {ok: true, code: 'x', file: 'a/b.zz', prev: false});
+R.p0 = ['a/b.zz', 'c.blade.php'].map(strIsTpl); pv('a/b.ZZ'); pv('v/c.blade.php');
+R.p1 = ['x/y.zz', 'Y.Zz', 'd.blade.php', 'd.php', 'zz', 'a.zz/b', 'a.jsp', ''].map(strIsTpl);
 R.html = strTplBody(strTplAdapt({ok: true, html: '<b>x</b>', mock: {}}));
 R.saved0 = strTplBody(strTplAdapt({ok: true, html: 'x', mock: {}, saved: true}));
 R.btnSrc = strTplBtns(); strTplv = 'prev'; R.btnPrev = strTplBtns();
@@ -71,6 +75,8 @@ R.lits = %s.map(s => [s, T(s)]);
 
     def test_detect_and_buttons(self):
         self.assertEqual(self.R["is"], [True, True, False, True, True, False, False])
+        self.assertEqual(self.R["p0"], [False, False])                 # a plug-in preview: known once the file reply says so
+        self.assertEqual(self.R["p1"], [True, True, True, False, False, False, True, False])
         self.assertIn('data-srb="tpl:src" class=on', self.R["btnSrc"])
         self.assertIn('data-srb="tpl:prev" class=on', self.R["btnPrev"])
 

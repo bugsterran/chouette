@@ -46,7 +46,7 @@ Copy `config.example.json`. Keys starting with `_` are comments. An unknown key 
 | `mail_idle_min` | int | `10` | Whole minutes unread mail may wait on a session that no mailbox watch will wake before its row is flagged. Below 1 counts as 1. A non-integer (e.g. `7.5`) is ignored with a warning. |
 | `compact_history` | list of `["YYYY-MM-DD", int\|null]` | `[]` | Auto-compact threshold history: date it took effect, tokens (`null` = off). Dates strictly ascending, at most 50 rows, values 1000..10000000. `[]` = only the current setting. |
 | `port` | int | `8799` | Viewer port, 1024..65535. Out of range is rejected, not clamped. See [Port](#port). |
-| `features` | object `{id: bool}` | `{}` | Feature toggles (`features/<id>.json`). Missing id = on. A feature whose dependency is off is off. Unknown ids are refused. |
+| `features` | object `{id: bool}` | `{}` | Feature toggles (`features/<id>.json`). A missing id uses the default of that feature file. A feature whose dependency is off is off. Unknown ids are refused. |
 | `pipeline_apply` | `{mode, projects}` | `{"mode": "auto", "projects": {}}` | Pipelines tab «Apply». `mode`: `auto`, `ask` or `off`. `projects`: `{absolute path: mode}`, at most 200. Read by `hooks/pipelines_brief.py`. |
 | `mailbox_watch` | `{mode, projects}` | `{"mode": "on", "projects": {}}` | Settings «Mailbox watch». `mode`: `on` or `off`; `projects` as above, longest prefix wins. Read by the SessionStart hook. |
 | `claude_roots` | list of `{dir, label}` | `[]` | Extra Claude Code config dirs to read. See [Several Claude accounts](#several-claude-accounts). |

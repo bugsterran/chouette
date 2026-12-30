@@ -20,9 +20,14 @@ chouette("state_v1")
 from chouette.state_v1 import load_schema, validate  # noqa: E402  (after the loader)
 
 FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "adapters")
-FIX_DIR = {"gm": "gemini", "cx": "codex", "pi": "pi"}
 CANARY = "CANARY-ADAPTER"
 SMALL_MAX = 64 << 10
+
+
+def _big_name(name):
+    """Name of the oversized copy; ⚠never `name` itself, that would overwrite the real record."""
+    stem, ext = os.path.splitext(name)
+    return name.replace("-", "-big-", 1) if "-" in name else stem + "-big" + ext
 
 
 class _Home:
@@ -34,7 +39,11 @@ class _Home:
     def __enter__(self):
         self.tmp = tempfile.mkdtemp(prefix="chouette-adapter-")
         self.root = os.path.join(self.tmp, "home")
-        shutil.copytree(os.path.join(FIX, FIX_DIR[self.mod.KEY]), self.root)
+        src = os.path.join(FIX, self.mod.PLAT)
+        if not os.path.isdir(src):
+            shutil.rmtree(self.tmp, ignore_errors=True)
+            raise AssertionError("add tests/fixtures/adapters/%s/" % self.mod.PLAT)
+        shutil.copytree(src, self.root)
         self.files = []
         for d, _ds, fs in os.walk(self.root):
             self.files += [os.path.join(d, f) for f in fs if f.endswith(".jsonl")]
@@ -47,7 +56,7 @@ class _Home:
                  for i in range(150)]
         with open(src, "wb") as f:
             f.write(b"".join(lines[:-1] + noise + lines[-1:]))
-        big = os.path.join(os.path.dirname(src), os.path.basename(src).replace("-", "-big-", 1))
+        big = os.path.join(os.path.dirname(src), _big_name(os.path.basename(src)))
         with open(big, "wb") as f:
             f.write(b"".join(lines) + noise[0] * (SMALL_MAX // len(noise[0]) + 10))
         self.big = big
@@ -69,13 +78,26 @@ def _no_net(*a, **k):
 
 class AdapterContract(unittest.TestCase):
     def test_registry(self):
-        self.assertEqual(list(st.PLAT_MODS), ["gemini", "codex", "pi"])
+        self.assertEqual(list(st.PLAT_MODS)[:3], ["gemini", "codex", "pi"])   # output order; a new adapter goes after
         self.assertIs(st.PLAT_MODS["gemini"], gm)
         self.assertIs(st.PLAT_MODS["codex"], cx)
         self.assertIs(st.PLAT_MODS["pi"], pi)
         for k, m in ad.ADAPTERS.items():
             self.assertIs(st.PLAT_MODS[m.PLAT], m)
             self.assertEqual(st.EXT_PLAT[m.PLAT], k)
+
+    def test_missing_fixture_names_the_folder(self):
+        with self.assertRaisesRegex(AssertionError, "add tests/fixtures/adapters/fake/"), _Home(self._fake()):
+            pass
+
+    def test_big_copy_never_overwrites_the_record(self):
+        self.assertEqual(_big_name("rollout-1-a.jsonl"), "rollout-big-1-a.jsonl")
+        self.assertEqual(_big_name("events.jsonl"), "events-big.jsonl")
+
+    def test_loader_keeps_every_root_off_the_live_folder(self):
+        for m in list(st.PLAT_MODS.values()) + list(chouette("ext_presence").PRES_MODS.values()):
+            with self.subTest(plat=m.PLAT):
+                self.assertFalse(os.path.exists(m.root()), "%s.root() is a real folder in tests" % m.__name__)
 
     def test_required_keys(self):
         for m in ad.ADAPTERS.values():

@@ -4,7 +4,7 @@ import hashlib
 import os
 import re
 import warnings
-from chouette.structure_plug import lang_for, plug_lang
+from chouette.structure_plug import lang_for, plug_rows
 
 # ⚠ast.parse of user code prints SyntaxWarning (invalid escapes) to viewer.err on 3.12+; filter by pseudo-filename (catch_warnings is not thread-safe).
 _USER_SRC = "<user-src>"
@@ -444,13 +444,9 @@ def _struct_one_file(rel, src):
     elif rel.endswith(STRUCT_GO_EXTS):
         fns = _go_scan(src)
     elif not rel.endswith(STRUCT_JS_EXTS) and lang_for(rel) is not None:   # language plug-in (structure_plug); None = parse failure, like java
-        sp = lang_for(rel)
-        fns = sp["scan"](src) if sp["scan"] else []
+        fns = plug_rows(lang_for(rel), rel, src)
         if fns is None:
             fns, skip = [], 1
-        lg = plug_lang(sp, rel, src) if fns else ""
-        for f in fns:
-            f.setdefault("lang", lg)
     else:
         fns = _js_scan(src, 1)
     for f in fns:

@@ -15,6 +15,7 @@ from chouette.claude_roots import accounts as claude_accounts
 from chouette.gitinfo import _git_slot, git_argv, git_env
 from chouette.structure_scan import STRUCT_SKIP
 from chouette.structure import _struct_src_root
+from chouette.structure_plug import plug_preview
 
 TREE_MAX = 20000               # listing entries cap (git and walk)
 TREE_WALK_S = 1.0              # non-git walk deadline
@@ -384,9 +385,12 @@ def structure_file(path=None, file="", line=1):
     # ⚠Lines are not redacted: a source viewer that blanks values (`KEY = •••`) reads as if the file held them.
     #   The guards above stay — secret file names lock, PRIVATE KEY refuses, *.jsonl and ~/.claude refuse.
     note = "" if enc != "replace" else "Characters not readable as UTF-8/CP949 show as replacement characters"
-    return {"ok": True, "path": root, "file": rel, "line": min(line, len(lines)), "n": len(lines),
-            "code": "\n".join(lines), "truncated": trunc, "bytes": size, "enc": enc, "note": note,
-            "sha": sha, "edit": {"ok": not why, "why": why}}
+    out = {"ok": True, "path": root, "file": rel, "line": min(line, len(lines)), "n": len(lines),
+           "code": "\n".join(lines), "truncated": trunc, "bytes": size, "enc": enc, "note": note,
+           "sha": sha, "edit": {"ok": not why, "why": why}}
+    if plug_preview(rel):
+        out["prev"] = True               # the page shows «Preview» for this file type (81j)
+    return out
 
 
 def _img_ext(p):

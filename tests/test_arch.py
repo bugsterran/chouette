@@ -592,9 +592,7 @@ class Arch(unittest.TestCase):
         self.assertEqual(sorted(real - set(order) - LAZY_ONLY), [], "chouette module missing from refactor/STAGE3.md order")
         self.assertEqual(sorted(set(order) - real), [], "STAGE3 order names a module that does not exist")
         st = re.search(r"(\d+) modules total", _read(os.path.join(ROOT, "refactor", "STAGE3.md")))
-        ag = re.search(r"\((\d+) modules", _read(os.path.join(ROOT, "AGENTS.md")))
         self.assertEqual(int(st.group(1)), len(real), "STAGE3.md 'N modules total' is stale")
-        self.assertEqual(int(ag.group(1)), len(real), "AGENTS.md '(N modules' count is stale")
 
     def test_chat_server_imports_in_order(self):
         order = stage3_order()

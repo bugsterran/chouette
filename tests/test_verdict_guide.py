@@ -102,21 +102,21 @@ class TestShippedGuides(unittest.TestCase):
     def test_r4_owner_guides_say_when_to_ignore(self):
         en = VG.load("en")
         owners = [k for k, g in en.items() if g["who"] == "owner"]
-        self.assertEqual(sorted(owners), ["idle", "never_ran", "no_effect", "pl_too_few", "reverted", "skipgate", "slow", "slow_block"])
+        # included, not equal: a fork adds a guide by adding a file
+        self.assertEqual({"idle", "never_ran", "no_effect", "pl_too_few", "reverted", "skipgate", "slow", "slow_block"} - set(owners), set())
         for k in owners:
             self.assertTrue(en[k]["ignore"], k)
 
     def test_r2_self_guides_name_a_command_or_setting(self):
         en = VG.load("en")
-        self.assertEqual(sorted(k for k, g in en.items() if g["who"] == "self"),
-                         ["dup", "hook_missing", "mcp_fail", "runtime-behind", "unchecked"])
+        self.assertEqual({"dup", "hook_missing", "mcp_fail", "runtime-behind", "unchecked"} - {k for k, g in en.items() if g["who"] == "self"}, set())
         for k, g in en.items():
             if g["who"] == "self":
                 self.assertIn("`", g["next"], k)
 
     def test_r3_ai_guides_and_bugfix_pipeline(self):
         en = VG.load("en")
-        self.assertEqual(sorted(k for k, g in en.items() if g["who"] == "ai"), ["pl_broke", "pl_loopback", "pl_refix", "ref_missing", "refixed", "rule_big"])
+        self.assertEqual({"pl_broke", "pl_loopback", "pl_refix", "ref_missing", "refixed", "rule_big"} - {k for k, g in en.items() if g["who"] == "ai"}, set())
         self.assertEqual(en["refixed"]["pipeline"], "chouette-bugfix")
         self.assertTrue(os.path.isfile(os.path.join(ROOT, ".claude", "pipelines", "chouette-bugfix.json")))
 
@@ -133,6 +133,13 @@ class TestLoad(_Dir):
         g = VG.load("en")["my_verdict"]
         self.assertEqual((g["meaning"], g["why"], g["who"], g["next"], g["ignore"], g["pipeline"]),
                          ("m", "w", "ai", "n", "", "my-fix"))
+
+    def test_pipeline_in_backticks_reads_as_bare(self):
+        head = GUIDE.format(id="x", who="ai") + "\n## Pipeline\n"
+        bare = VG.parse(head + "chouette-bugfix\n")
+        self.assertEqual(bare["pipeline"], "chouette-bugfix")
+        self.assertEqual(VG.parse(head + "`chouette-bugfix`\n"), bare)
+        self.assertIsNone(VG.parse(head + "`two words`\n"))   # still a bad name
 
     def test_bad_id_missing_field_bad_who_skipped(self):
         self.put("Bad.md", GUIDE.format(id="Bad", who="self"))

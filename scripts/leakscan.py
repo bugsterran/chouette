@@ -27,6 +27,10 @@ _OPAQUE = re.compile(r"^[\"']?[A-Za-z0-9+/_\-]{24,}={0,2}[\"']?$")
 # ⚠Boundary added: bare _TOKENS matches the "sk-" inside "task-notification".
 SECRETS = (("private-key", _r._PEM), ("token", re.compile(r"(?<![A-Za-z0-9])" + _r._TOKENS.pattern)),
            ("jwt", _r._JWT))
+# Account and mail-host words that are ordinary text in any repo; a fork's git identity or login often is one of them.
+# ⚠Fixed list, git/login words only: a rule like «hits many files = ordinary» would hide a mass leak.
+GENERIC = ("users", "noreply", "gmail", "outlook", "hotmail", "icloud", "yahoo", "github", "dev", "admin", "root", "ubuntu",
+           "user", "info", "mail", "runner", "vscode", "codespace")
 
 
 def identifiers(name, email, login=None):
@@ -118,7 +122,10 @@ def git_idents(root):
     if (gname or gmail) and (lname, lmail) != (gname, gmail):
         keep = {rx.pattern for rx in identifiers(gname, gmail)}
         pub = {rx.pattern for rx in identifiers(lname, lmail)} - keep
-    return [rx for rx in priv if rx.pattern not in pub] + private_words(root) + config_words(root)
+    # ⚠Words the owner listed (private_words, config_words) are never filtered.
+    generic = {rx.pattern.lower() for w in GENERIC for rx in identifiers(w, None)}
+    own = [rx for rx in priv if rx.pattern not in pub and rx.pattern.lower() not in generic]
+    return own + private_words(root) + config_words(root)
 
 
 def config_words(root):

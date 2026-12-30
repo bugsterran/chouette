@@ -104,6 +104,23 @@ CASES = [  # (label, mutation, expected valid)
         ("bad model", {"rubric": ".claude/rubrics/r.json", "agent": "j", "model": "gpt"}, False),
         ("bad effort", {"rubric": ".claude/rubrics/r.json", "agent": "j", "effort": "ultra"}, False),
         ("null", None, False), ("list", [], False), ("string", ".claude/rubrics/r.json", False))
+] + [  # a key no reader uses is refused at every level
+    ("unknown top", _set(("gaurds",), {}), False), ("unknown defaults", _set(("defaults", "efort"), "high"), False),
+    ("unknown stage", _set(S1 + ("onfail",), {}), False), ("unknown onFail", _set(S1 + ("onFail", "maxx"), 1), False),
+    ("unknown __proto__", _set(("__proto__",), 1), False), ("unknown constructor", _set(S1 + ("constructor",), 1), False),
+    ("defaults list", _set(("defaults",), ["efort"]), False), ("onFail list", _set(S1 + ("onFail",), ["x"]), False),
+    ("onFail null", _set(S1 + ("onFail",), None), False),
+] + [("%s %r" % (k, v), _set((k,), v), ok) for k, v, ok in (
+    ("readonly", True, True), ("readonly", False, True), ("readonly", "yes", False), ("readonly", 1, False), ("readonly", None, False),
+    ("catch", "person", True), ("catch", "x", False), ("catch", True, False), ("catch", None, False),
+    ("builtin", True, True), ("builtin", "yes", False), ("builtin", None, False),
+    ("budget", {"tok": 1}, True), ("budget", {"tok": 5.0}, True), ("budget", {"tok": 10 ** 12}, True), ("budget", {"tok": 10 ** 12 + 1}, False),
+    ("budget", {"tok": 0}, False), ("budget", {"tok": 1.5}, False), ("budget", {"tok": True}, False), ("budget", {"tok": "5"}, False),
+    ("budget", {"tok": 5, "usd": 1}, False), ("budget", {}, False), ("budget", [5], False), ("budget", None, False), ("budget", 5, False))
+] + [
+    ("form findings", _set(S1 + ("form",), "findings"), True), ("form bad", _set(S1 + ("form",), "x"), False), ("form null", _set(S1 + ("form",), None), False),
+    ("title ]", _set(("stages", 0), {"title": "a]b", "agent": "a", "task": "t"}), False),   # the stage tag cannot hold it
+    ("title [", _set(("stages",), [{"title": "a[b/c|d", "agent": "a", "task": "t"}, {"title": "검증", "agent": "a", "gate": "check.sh --fast"}]), True),
 ]
 
 
@@ -139,6 +156,27 @@ class SchemaMirror(unittest.TestCase):
             pe = PS.validate(P, "x")
             self.assertEqual(not pe, want, (label, pe))
             self.assertEqual(not je, want, (label, je))
+            self.assertEqual(je, pe, label)
+
+    def test_unknown_keys_named_with_their_place(self):
+        bad = copy.deepcopy(BASE)
+        bad["gaurds"] = bad.pop("guards")
+        bad["defaults"]["efort"] = "high"
+        bad["stages"][0]["onfail"] = {}
+        bad["stages"][1]["onFail"]["gotoo"] = "x"
+        want = ['top level: unknown key "gaurds"', 'defaults: unknown key "efort"', 'stages[0]: unknown key "onfail"',
+                'stages[1].onFail: unknown key "gotoo"']
+        self.assertEqual(PS.validate(bad, "x"), want)
+        self.assertEqual(_runner([["x", bad]])[0], want)
+
+    def test_allowed_keys_one_list(self):
+        # runner literal == schema tuples == the keys a canvas save writes
+        with open(RUNNER, encoding="utf-8") as f:
+            m = re.search(r"^const KEYS = \{\n(.*?)^\}$", f.read(), re.M | re.S)
+        got = {k: tuple(json.loads(v.replace("'", '"'))) for k, v in re.findall(r"^  (\w+): (\[.*\]),$", m.group(1), re.M)}
+        self.assertEqual(got, {"top": PS.TOP_KEYS, "defaults": PS.DEFAULTS_KEYS, "stage": PS.STAGE_KEYS, "onFail": PS.FAIL_KEYS})
+        PL = chouette("pipeline")
+        self.assertEqual((PS.STAGE_KEYS, PS.FAIL_KEYS), (PL.STAGE_KEYS, PL._FAIL_KEYS))
 
     def test_effort_errors_and_literal_agree(self):
         # R1: same error strings on both sides, and EFFORTS is the same literal in the schema and the runner
@@ -165,7 +203,7 @@ class SchemaMirror(unittest.TestCase):
 
 
 class CatchKey(unittest.TestCase):
-    """`catch` is Python-only (like `readonly`): the runner ignores it; only "person" is valid (R1)."""
+    """`catch`: the runner validates it but does not act on it; only "person" is valid (R1)."""
     def test_catch_values(self):
         for v, ok in (("person", True), ("gate", False), (True, False), (None, False)):
             P = copy.deepcopy(BASE)

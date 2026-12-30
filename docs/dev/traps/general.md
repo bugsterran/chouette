@@ -68,7 +68,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   ⚠Each `rsn` key is present only when known — never `effort:""`, `think:false` or `min:0` for unknown; a parse-cache entry
   from before the key has none. ⚠Block TYPES only: a body read here would put conversation on the page (rule 1).
   ⚠Every row builder goes through `strip_rsn` (Claude Code, Codex hook + rollout, Gemini, pi hook + hook-less); Cursor and
-  Copilot are skipped on purpose (`ext.RSN_PLATS`).
+  Copilot are skipped on purpose (not in `PLAT_MODS`).
 
 - ★**«Float up and overlay» (`float` + negative margin) reserves an overlap** (§31). A neighbour's length is set by data —
   put hints and badges in as **siblings in the flow**. CSS whose overlap must be checked by eye is already wrong CSS.

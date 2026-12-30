@@ -20,6 +20,7 @@ dd = chouette("demo_data")
 parse = chouette("parse")
 sessions = chouette("sessions")
 children = chouette("sessions_children")
+compact_eta = chouette("compact_eta")
 ext = chouette("ext")
 work = chouette("work")
 pl_runs = chouette("pl_runs")
@@ -46,6 +47,15 @@ def _real_session_row(t):
     t.patch(parse, "_tail_lines", lambda fp, nbytes=0, limit=0: [line])
     t.patch(parse, "_running_bg", lambda fp: ([], [], []))
     t.patch(parse, "_home_cwd", lambda s, *c: cwd)
+    # ⚠Auto-compact off = no `cwin`; with no settings file (a clean machine) the 400k default adds it.
+    d = tempfile.mkdtemp(prefix="chouette-demo-set-")
+    t.addCleanup(shutil.rmtree, d, True)
+    for n, v in (("SETTINGS_FILE", {"autoCompactEnabled": False}), ("CW_FILE", {})):
+        fp = os.path.join(d, n + ".json")
+        with open(fp, "w", encoding="utf-8") as f:
+            json.dump(v, f)
+        t.patch(compact_eta, n, fp)
+    t.patch(compact_eta, "_SET_MEMO", {})
     p = parse._parse_transcript("/x/-w-repo-d/s1.jsonl")
     for n, v in {"_ctx_window": lambda *a: (1000000, "obs"), "_otel_state": lambda sid: None,
                  "session_repos": lambda *a: [], "_wt_of": lambda *a: None, "mbox_of": lambda *a: ("", ""),

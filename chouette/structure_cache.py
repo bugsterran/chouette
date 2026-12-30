@@ -1,12 +1,14 @@
 """Structure disk cache (split out of chouette/structure_scan.py for the size cap): gzip JSON files under STRUCT_DISK_DIR,
 build encode/decode, per-file parse cache load/save, prune. Owns `_struct_fc_loaded`/`_struct_fc_sig`;
 `_struct_file_cache`/`_struct_lock` stay owned by structure_scan (mutated in place here)."""
+import glob
 import gzip
 import hashlib
 import json
 import os
 import time
 import zlib
+from chouette import structure_plug as SP
 from chouette.config import DATA_DIR
 from chouette.warn import warn_once
 from chouette.bus import _atomic_write
@@ -31,12 +33,30 @@ STRUCT_DISK_MAX_MB = 200                 # total cap
 STRUCT_DISK_MAX_DAYS = 30                # age cap — delete oldest first by whichever of the two hits first
 
 
+def _struct_plug_sig():
+    """Hash of the language plug-in files and the two helpers they may import (names + bytes)."""
+    h = hashlib.sha256()
+    for p in sorted(glob.glob(os.path.join(SP.PLUG_DIR, SP.PLUG_GLOB))
+                    + [os.path.join(SP.PLUG_DIR, n) for n in ("structure_lex.py", "structure_c_util.py")]):
+        try:
+            with open(p, "rb") as f:
+                body = f.read()
+        except OSError:
+            body = b""                   # missing or unreadable: it did not load either
+        h.update(("%s|%d|" % (os.path.basename(p), len(body))).encode("utf-8", "replace") + body)
+    return h.hexdigest()
+
+
+# ⚠Taken at import, next to plug_load(): hashed later, an edit made in between would file old results under the new code.
+STRUCT_PLUG_SIG = _struct_plug_sig()
+
+
 def _struct_disk_file(kind, key):
-    """⚠Mix the versions (`STRUCT_DISK_VER`·`STRUCT_RULES_VER`) **into the file name**. With only the `rv` check in the body,
+    """⚠Mix the versions (`STRUCT_DISK_VER`·`STRUCT_RULES_VER`) and `STRUCT_PLUG_SIG` **into the file name**. With only the `rv` check in the body,
     two copies of different versions alternately overwrite the same file and neither side's cache hits
     (measured 2026-09-22: changing the rules version and running once invalidated repo-B's blob cache entirely)."""
     # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- persisted cache key, not security
-    h = hashlib.sha1(("%d|%d|%s" % (STRUCT_DISK_VER, STRUCT_RULES_VER, key))
+    h = hashlib.sha1(("%d|%d|%s|%s" % (STRUCT_DISK_VER, STRUCT_RULES_VER, STRUCT_PLUG_SIG, key))
                      .encode("utf-8", "replace"), usedforsecurity=False).hexdigest()
     return os.path.join(STRUCT_DISK_DIR, "%s-%s.json.gz" % (kind, h))
 

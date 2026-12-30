@@ -13,6 +13,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _MOD = None
 # Data dir, CODEX_HOME and CHOUETTE_HOOK_NO_PID are pinned by the package bootstrap (tests/__init__.py).
 from tests import DATA_TMP  # noqa: E402,F401
+# Tests call these two real root()s (test_codex, test_first_run); a pinned CODEX_HOME and Gemini `_real_home` keep them off the live folder.
+REAL_ROOT = ("codex", "gemini")
 
 
 def load():
@@ -65,9 +67,16 @@ def load():
         cr.ACCT_DIR = os.path.join(tmp, "no-acct")   # acct_of: never the live per-session account records
         cr._ACCT_MEMO.clear()
         importlib.import_module("chouette.quota_roots").USER_HOME = os.path.join(tmp, "no-home")
-        # ⚠sessions() adds hook-less Cursor/Copilot/pi rows: without this the live ~/.cursor / ~/.copilot / ~/.pi folders are scanned.
-        for m in ("chouette.plat_cursor", "chouette.plat_copilot", "chouette.plat_pi"):
-            importlib.import_module(m).root = lambda: os.path.join(tmp, "no-home")
+        # ⚠Every registered CLI module: without this the live record folders (~/.cursor, ~/.pi, a new adapter's) are scanned.
+        os.environ.pop("GEMINI_CLI_HOME", None)
+        real = importlib.import_module("chouette.ident")._real_home
+        live = real()   # only the live home is swapped: a test's own sandbox home still reaches Gemini root()
+        importlib.import_module("chouette.plat_gemini")._real_home = \
+            lambda: os.path.join(tmp, "no-home") if real() == live else real()
+        pres = importlib.import_module("chouette.ext_presence").PRES_MODS
+        for m in list(ext.PLAT_MODS.values()) + list(pres.values()):
+            if m.PLAT not in REAL_ROOT:
+                m.root = lambda: os.path.join(tmp, "no-home")
         # ⚠Written-repo scans: a fixed clock, and the cold scan runs in the caller instead of a background thread.
         wr = importlib.import_module("chouette.write_repos")
         from tests._clock import NOW as clock_now

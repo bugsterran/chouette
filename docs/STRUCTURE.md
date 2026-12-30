@@ -58,6 +58,7 @@ Its second stage, «Threat model review», has a model review the code against t
 
 - A line-count treemap of functions per area. «Code» switches main / all / tests, «Color» the colouring.
 - A click opens the code, its diff and its test pair.
+- Test pairs: Python, Java, Kotlin, JS/TS, Go, C/C++ and C#. Other languages, a new plug-in included, have no pairing rules of their own.
 - Languages: Java, Kotlin, Python, JS/TS, Go, JSP built in; C/C++, C#, PHP, Ruby, Rust, Svelte as plug-ins ([add a language](EXTENDING.md#language-plug-in)).
 
 <details>

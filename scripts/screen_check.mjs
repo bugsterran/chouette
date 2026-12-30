@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE_DIR = path.join(ROOT, 'scripts', 'screen_baseline');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+// ⚠Only a path is checked: a bare command name is looked up on PATH by the shell that starts it.
+if (CHROME.includes('/') && !fs.existsSync(CHROME)) { console.error(`Chrome not found at ${CHROME}; set CHROME=<path>`); process.exit(2); }
 const PY = '/usr/bin/python3';   // same interpreter launchd uses (3.9)
 const WIDTHS = [900, 1100, 1440, 1920];   // design base is 1920; narrower widths must wrap or collapse
 const LANGS = ['ko', 'en'];

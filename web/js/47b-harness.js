@@ -313,9 +313,9 @@ function hnSetPlat(p){
 function hnPlatSwitch(plats){
   if(!Array.isArray(plats) || plats.length < 2) return '';
   return '<div class=hnplat role=group aria-label="' + esc(T('Platform')) + '">' + plats.map(p => {
-    const nm = typeof platName === 'function' && p !== 'cc' ? platName(p) : T((AILG[p] || AILG.cc)[0]);
-    return '<button class="hnpb ailg-' + (AILG[p] ? p : 'cc') + (p === HN.plat ? ' on' : '') + '" data-hnplat="' + esc(p) + '" title="' + esc(nm) + '" aria-label="' + esc(nm)
-      + '" aria-pressed=' + (p === HN.plat ? 'true' : 'false') + '>' + (AILG[p] ? AILG[p][1] : AILG.cc[1]) + '</button>';
+    const nm = typeof platName === 'function' && p !== 'cc' ? platName(p) : AILG[p] ? T(AILG[p][0]) : String(p);
+    return '<button class="hnpb ailg-' + (AILG[p] ? p : 'na') + (p === HN.plat ? ' on' : '') + '" data-hnplat="' + esc(p) + '" title="' + esc(nm) + '" aria-label="' + esc(nm)
+      + '" aria-pressed=' + (p === HN.plat ? 'true' : 'false') + '>' + (AILG[p] ? AILG[p][1] : AILG_NA) + '</button>';
   }).join('') + '</div>';
 }
 // «Results»: recorded gate runs (/api/harness evidence, newest first) as raw rc/counts — no narrative. ts = epoch s|ms or ISO.

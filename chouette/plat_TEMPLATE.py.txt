@@ -1,5 +1,6 @@
 """<Name> CLI adapter — copy to chouette/plat_<name>.py, fill in, then register it in chouette/ext_store.py PLAT_MODS
 and add `"<platform>": "<key>"` to ext_store.EXT_PLAT. Contract and checks: chouette/adapter.py.
+Every other place the key goes (hooks, logo, fixture): docs/EXTENDING.md «CLI adapter».
 
 ⚠Metadata only: ids, timestamps, cwd, model, token counts. Never keep message text, prompts or tool input/output.
 ⚠Local files only: no network, no writes. Python 3.9, stdlib only.
