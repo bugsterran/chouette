@@ -377,7 +377,7 @@ function archPaint(box, head){
   // ⚠a paint while the diagram is still loading (a lit flow's off-screen count resizes the bar, so the next poll repaints):
   //   the DOM scroll was clamped to 0 under the loading line, use the saved one
   const hold = same && box._arpend && box._arpend[0] ? box._arpend : null;
-  let sm = hold ? hold[0] : keep('.archmap'); const sl = hold ? hold[1] : keep('.archel-list'), sd = hold ? hold[2] : keep('.archdet'), slm = sel && !lyNew ? keep('.archlym') : null;   // ⚠innerHTML resets scroll: clicks must not move the view
+  let sm = hold ? hold[0] : keep('.archmap'); const sl = hold ? hold[1] : keep('.archel-list'), sd = hold ? hold[2] : keep('.archdet'); let slm = sel && !lyNew ? keep('.archlym') : null;   // ⚠innerHTML resets scroll: clicks must not move the view
   box._arsm = [sm, sl, sd];   // a cache miss draws after a frame (archDiagram fill): it restores this once the diagram is in
   const devAt = {}, devSn = d.style && d.style.style ? archStyleName(d.style) : '';   // edge index -> deviation (server validated i)
   if(devSn) (Array.isArray(d.dev) ? d.dev : []).forEach(x => { if(x && typeof x.i === 'number') devAt[x.i] = x; });
@@ -392,6 +392,7 @@ function archPaint(box, head){
   //   instead of the carried one; before archDiagram reads box._arsm. No saved entry = carried scroll (archMmFirst rules apply).
   // ⚠Also after a project switch (no carried scroll): a map seen earlier is never re-anchored by archMmFirst, so without its saved entry it opened at 0,0.
   const sk = same && typeof archSrcKeep === 'function' ? archSrcKeep(box) : [];   // open «Source text» (84j8)
+  const lsp = slm && sk.length ? archSrcSpot(sk, box.querySelector('.archlym')) : null;   // the layer drawing's own spot under its open source
   if(!hold && typeof archMmPick === 'function'){ const od = same && box.querySelector && box.querySelector('.archdg'), ok = od && od.dataset ? od.dataset.k : null;
     const sp = sk.length && !(ok === k && ARCH.svg[k]) ? archSrcSpot(sk, box.querySelector('.archmap')) : null;   // ⚠a source that will not reopen: carry the map's own spot, not the source's scroll
     const pv = archMmPick(sp || sm, ok, k); if(pv !== sm){ sm = pv; box._arsm = [sm, sl, sd]; } }
@@ -425,6 +426,7 @@ function archPaint(box, head){
     + (typeof archEdBoxHtml === 'function' ? archEdBoxHtml(ls) : base()) + '</aside>') + strSplitGrip('archbody') + '</div></div>';
   if(typeof archZmApply === 'function') archZmApply(box.querySelector && box.querySelector('.archdg'));   // ⚠zoom first: a 1x svg clamps the restored scroll (84j8)
   if(sk.length) archSrcPut(box, sk);   // ⚠before archScrollPut: the open source has its own scroll range
+  if(lsp && !box.querySelector('.archlym .mmd.src')) slm = lsp;   // ⚠the layer's source did not reopen: its scroll is not the drawing's
   const fs = ly && box.querySelector ? box.querySelector('.archly .archdg') : null;
   if(fs && typeof archLyZoomPut === 'function') archLyZoomPut(fs);   // layer zoom + route (s2 archFhRoute) before its scroll goes back
   archScrollPut(box, sm, sl, sd, slm);

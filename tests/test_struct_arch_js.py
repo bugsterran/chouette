@@ -70,7 +70,7 @@ EDGES = [{"from": "a", "to": "b", "kind": "uses", "label": "x", "ok": True, "est
 MODS = [{"id": "a", "name": "A", "path": "a", "kind": "pkg"}, {"id": "b", "name": "B", "path": "b", "kind": "pkg"},
         {"id": "c", "name": "C", "path": "c", "kind": "pkg"}]
 
-# Fake box: each innerHTML write builds a new .archmap > .archdg > .mmd (with the diagram drawn) whose scroll range shrinks while the source shows.
+# Fake box: each innerHTML write builds a new .archmap > .archdg > .mmd (with the diagram drawn) whose scroll range shrinks while the source shows; with a focus layer in it, box.ly = the same under .archlym.
 SRC_DOM = r"""
 const H = {}; Object.assign(document, { addEventListener: (t, f) => { H[t] = f; } }); globalThis.getComputedStyle = e => ({ overflowX: e.ov, overflowY: e.ov });
 function cl(){ const s = new Set(); return { contains: c => s.has(c), add: c => { s.add(c); }, toggle: (c, on = !s.has(c)) => { on ? s.add(c) : s.delete(c); return on; } }; }
@@ -78,13 +78,15 @@ function scr(w, h, up, src){ let l = 0, t = 0; const o = { ov: 'auto', clientWid
   const W = () => src() ? 1000 : w, Hh = () => src() ? 900 : h;
   return Object.defineProperties(o, { scrollWidth: { get: W }, scrollHeight: { get: Hh },
     scrollLeft: { get: () => (l = Math.min(l, W() - 1000)), set: x => { l = Math.min(x, W() - 1000); } }, scrollTop: { get: () => (t = Math.min(t, Hh() - 700)), set: x => { t = Math.min(x, Hh() - 700); } } }); }
-const box = { map: null, get innerHTML(){ return this.h || ''; }, set innerHTML(x){ this.h = x; const m = /data-k="([^"]*)"/.exec(x);
-    const w = { ov: 'visible', classList: cl() }, map = this.map = scr(2400, 1500, null, () => w.classList.contains('src'));
+const pane = x => { const m = /data-k="([^"]*)"/.exec(x);
+    const w = { ov: 'visible', classList: cl() }, map = scr(2400, 1500, null, () => w.classList.contains('src'));
     const g = { dataset: { k: m ? m[1] : '' }, drawn: x.includes('<M>'), parentElement: map, closest: q => q === '.archmap,.archlym' ? map : null, querySelector: q => q === '.mmd' && g.drawn ? w : null };
     const v = { ov: 'visible', scrollLeft: 0, scrollTop: 0, parentElement: w }, b = { at: { 'aria-pressed': 'false' }, classList: cl(), closest: q => q === '.mmdtg' ? b : q === '.mmd' ? w : null, setAttribute(k, z){ b.at[k] = z; } };
-    Object.assign(w, { parentElement: g, closest: () => g, querySelector: q => q === '.mmdv' ? v : q === '.mmdtg' ? b : null }); Object.assign(this, { g, w, b }); },
-  querySelector(q){ return q === '.archmap' ? this.map : q === '.archdg' ? this.g : q === '.archtab' ? this.w || null : null; },
-  querySelectorAll(q){ return q === '.archdg[data-k]' ? [this.g] : q === '.archdg[data-k] .mmd.src' && this.w && this.g.drawn && this.w.classList.contains('src') ? [this.w] : []; } };
+    Object.assign(w, { parentElement: g, closest: () => g, querySelector: q => q === '.mmdv' ? v : q === '.mmdtg' ? b : null }); return { map, g, w, b }; };
+const box = { map: null, ly: null, get innerHTML(){ return this.h || ''; }, set innerHTML(x){ this.h = x; const [m, l] = x.split('<div class=archlym>'); Object.assign(this, pane(m)); this.ly = l === undefined ? null : pane(l); },
+  querySelector(q){ const l = this.ly; if(q === '.archlym') return l && l.map; if(q === '.archlym .mmd.src') return l && l.w.classList.contains('src') ? l.w : null;
+    return q === '.archmap' ? this.map : q === '.archdg' ? this.g : q === '.archtab' ? this.w || null : null; },
+  querySelectorAll(q){ const ps = this.w ? [this, this.ly].filter(Boolean) : []; return q === '.archdg[data-k]' ? ps.map(y => y.g) : q === '.archdg[data-k] .mmd.src' ? ps.filter(y => y.g.drawn && y.w.classList.contains('src')).map(y => y.w) : []; } };
 const st = () => [box.w.classList.contains('src'), box.b.classList.contains('on'), box.b.at['aria-pressed'], box.map.scrollLeft, box.map.scrollTop];
 const click = () => { void box.map.scrollLeft; H.click({ target: box.b }); void box.map.scrollLeft; void box.map.scrollTop; };
 """ + re.search(r"^document\.addEventListener\('click'.*?^\}\);", _read(_SRC_P.replace("84j-structure-arch.js", "81e-structure-mermaid.js")), re.M | re.S).group(0) + "\n"
@@ -793,6 +795,24 @@ class ArchOverview(unittest.TestCase):
     def test_same_key_repaint_keeps_source_scroll(self):
         self.assertEqual(self._tick("box._arsig = '';"), [[True, True, "true", 0, 150], [120, 466]])
         self.assertEqual(self._tick("box._arsig = ''; ARCH.svg = {};"), [[False, False, "false", 466, 120], [120, 466]])   # dropped drawing: the source closes, the map is at its own spot
+
+    def _layer(self, act, opened=True):
+        # Focus layer of an old map at [40, 30] (top, left); its source is opened and scrolled to 150, then `act` repaints. -> [source open, top, left] after it and after a click on an open toggle
+        return run(SRC_DOM + "ARCH.cache['/r'] = Object.assign({ok: true, commit: 'c1'}, " + json.dumps(MAP) + "); SESS = [{sid: 's1', cwd: '/r'}]; globalThis.archMmd = () => '<M>';"
+                   "ARCH.sel = {p: '/r', id: ARCH.cache['/r'].modules[0].id}; const paint = async () => { archPaint(box, head); await new Promise(r => setTimeout(r, 5)); };"
+                   "const at = () => [box.ly.w.classList.contains('src'), box.ly.map.scrollTop, box.ly.map.scrollLeft], tog = () => { at(); H.click({ target: box.ly.b }); at(); };"
+                   "await paint(); box.ly.map.scrollTop = 40; box.ly.map.scrollLeft = 30;"
+                   + ("tog(); box.ly.map.scrollTop = 150;" if opened else "") + "const old = box.ly;" + act +
+                   "await paint(); const a = at(); if(a[0]) tog(); console.log(JSON.stringify([old !== box.ly, a, at()]));")
+
+    def test_layer_repaint_with_another_key_keeps_drawing_spot_under_open_source(self):
+        for name, act in (("rebuilt map", "ARCH.cache['/r'] = Object.assign({}, ARCH.cache['/r'], {commit: 'c2'});"), ("tests", "ARCH.tests = true;")):
+            for opened in (True, False):   # without the source the layer keeps its spot too
+                with self.subTest(name, source=opened):
+                    self.assertEqual(self._layer(act, opened), [True, [False, 40, 30], [False, 40, 30]])
+
+    def test_layer_same_key_repaint_keeps_source_scroll(self):
+        self.assertEqual(self._layer("box._arsig = '';"), [True, [True, 150, 0], [False, 40, 30]])   # reopened at its scroll; closing it returns the drawing's
 
     def test_open_source_reopens_before_scroll_restore(self):
         paint = _SRC[_SRC.index("const ls = box._arls"):]

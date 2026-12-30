@@ -28,7 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: "Next lit", the zoom buttons and the minimap of the architecture map now close an open "Source text" first and act on the map. Before, "Next lit" jumped to the top of the source and skipped a module, zooming lost your place on the map, and the minimap did nothing.
 - Structure: the architecture map returns to the spot you left when you come back from another tab, also when "Source text" was open and scrolled.
 - Structure: ticking "All edges" or "Tests", or a map rebuilt by a new commit, no longer moves the architecture map to the scroll position of an open "Source text".
-- Attention: "Context 95% — auto-compact soon" now fires. It measured against the full model window, so with a smaller auto-compact window it never appeared. The 85% notice is not shown for those sessions, since compaction clears it by itself.
+- Structure: the same now holds for a module opened on a map in the old format. Its zoom buttons, which did nothing there, are gone; Ctrl/Cmd+wheel still zooms.
+- Attention: "Context 95% — auto-compact soon" now measures against the auto-compact window, like the session list, instead of the full model window. Compaction usually runs before 95%, so the notice is rare. The 85% notice is not shown for those sessions, since compaction clears it by itself.
 - Sessions: the context percentage is right in more cases: a session resumed past 400K tokens, a window set as `350k` or below 100K in the settings `env`, a setting saved after the session started, and recently ended sessions.
 - Contributing: the leak scan again finds a private address made only of common or very short words, such as `admin@` or `me@` at a mail provider.
 - Contributing: `docs/dev/FEATURES.md` now lists every place a new tab and a new background thread must be registered.

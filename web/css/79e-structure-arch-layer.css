@@ -13,6 +13,7 @@
 .archly-t>.archzm{margin-left:auto}
 .archly-t .archzm-b{background:var(--nx-bg,#0d1014)}
 .archlym{flex:1 1 auto;min-height:0;overflow:auto;padding:8px}
+.archlym .archzm{display:none}   /* ⚠old-format layer: archMmd adds the buttons but no handler serves them here; the v2 layer's own sit in .archly-t */
 .archmap[inert]{user-select:none}
 /* ≤1060: the module detail popover (79) shares cell 1/1 and must stay above the layer; the scroll spacer moves into the layer */
 @media (max-width:1060px){

@@ -672,6 +672,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠«Will reopen» = same archKey and the drawing still in `ARCH.svg`; only then is the source's scroll the right one to carry.
 - ⚠`archSrcKeep` must run before `archMmPick`, which fills `box._arsm` for a drawing that comes a frame later.
 
+## Old-format focus layer: the drawing took its «Source text» scroll, and the zoom buttons did nothing (`84j` `archPaint`, `web/css/79e-structure-arch-layer.css`)
+- Cause: only the overview scroll got the `archSrcSpot` correction; `.archlym` kept the source's when a rebuilt map or «Tests» changed the archKey. ★1440: 40 → 1335 (900: 1671; old map replaced by a v2 one: 1620).
+- ⇒ archPaint reads the layer drawing's own spot before the rebuild and uses it when the source is not open after `archSrcPut`. ★`test_layer_repaint_with_another_key_keeps_drawing_spot_under_open_source`.
+- ⚠Same archKey: the source reopens and its own scroll is the right one.
+- Zoom: `archMmd` puts `.archzm` in every bar, but `archLyZoom` needs `[data-fh]` and the 84j8 click needs `.archmap`. ⇒ hidden inside `.archlym`; Ctrl/⌘+wheel still zooms. ★`test_no_zoom_buttons_in_old_format_layer`.
+- ⚠Do not hide `.archly .archzm`: the v2 layer's working buttons are in `.archly-t`.
+
 ## «Source text» on the map began with «mermaidflowchart TB» (`web/css/75-structure.css`)
 - Cause: `codeBlock` prints the language as `<span class=cl>` before the code, and the rules that place it need `.bd` (chat, document preview); the map has no `.bd`.
 - ⇒ `.archtab :is(.mmdsrc,.mmdno) pre.cb .cl` places it at the top right and out of a selection.

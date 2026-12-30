@@ -159,6 +159,13 @@ class ArchZoom(unittest.TestCase):
                 "archZmApply(m.slot); console.log(JSON.stringify([P['--archtop-sh'], s.a.width]));")
         self.assertEqual(r, ["100px", "800"])   # set even with no stored zoom
 
+    def test_no_zoom_buttons_in_old_format_layer(self):
+        # An old map's layer draws with archMmd, whose bar has the buttons, but no handler serves them there; the v2 layer's own bar is in .archly-t.
+        css = _read("css", "79e-structure-arch-layer.css")
+        self.assertIn("\n.archlym .archzm{display:none}", css)
+        ly = js_fn("archLyHtml")
+        self.assertLess(ly.index("archZmBar()"), ly.index("<div class=archlym>"))
+
     def test_source_text_in_flex_flow_never_over_zoom_group(self):
         css = _read("css", "79d-structure-arch-zoom.css")
         self.assertIn("\n.archdg .mmdtg{position:static;flex:0 0 auto}", css)   # overrides 79 sticky right:10px (offset ignores the flex sibling)
