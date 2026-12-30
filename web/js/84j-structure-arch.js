@@ -391,8 +391,10 @@ function archPaint(box, head){
   // ⚠no .archmap in the DOM (back from another main tab / «Size» / a flow) or a view-key change: put back that view's last scroll (84j7)
   //   instead of the carried one; before archDiagram reads box._arsm. No saved entry = carried scroll (archMmFirst rules apply).
   // ⚠Also after a project switch (no carried scroll): a map seen earlier is never re-anchored by archMmFirst, so without its saved entry it opened at 0,0.
-  if(!hold && typeof archMmPick === 'function'){ const od = same && box.querySelector && box.querySelector('.archdg');
-    const pv = archMmPick(sm, od && od.dataset ? od.dataset.k : null, k); if(pv !== sm){ sm = pv; box._arsm = [sm, sl, sd]; } }
+  const sk = same && typeof archSrcKeep === 'function' ? archSrcKeep(box) : [];   // open «Source text» (84j8)
+  if(!hold && typeof archMmPick === 'function'){ const od = same && box.querySelector && box.querySelector('.archdg'), ok = od && od.dataset ? od.dataset.k : null;
+    const sp = sk.length && !(ok === k && ARCH.svg[k]) ? archSrcSpot(sk, box.querySelector('.archmap')) : null;   // ⚠a source that will not reopen: carry the map's own spot, not the source's scroll
+    const pv = archMmPick(sp || sm, ok, k); if(pv !== sm){ sm = pv; box._arsm = [sm, sl, sd]; } }
   const fa = Array.isArray(d.flows) && d.flows.length ? archFlowAt(d, p) : null, fl = fa && fa.fi >= 0 ? fa.fls[fa.fi] : null;   // ⚠no flows: no 84k call, same page as before
   // ⚠A module/flow pick or a rebuilt map without deviations turns the filter off, so the badge never stays pressed over another aside.
   const dvOn = ARCH.dvf === p && !!devSn && Object.keys(devAt).length > 0 && !sel && !fl;
@@ -411,7 +413,6 @@ function archPaint(box, head){
     : typeof archEdTreeHtml === 'function' ? archEdTreeHtml(d, names, p, { op: ARCH.op, et: ARCH.et, dv: devAt, sn: devSn, lit: ARCH.lit && ARCH.lit.p === p ? ARCH.lit.flow : null })
     : '<ul class=archel-list>' + ord.map(o => archEdgeRow(o.e, names, o.i, ARCH.op === p + '\t' + o.i, o.io, devAt[o.i], devSn)).join('') + '</ul>';
   const ls = box._arls = { p, d, names, devAt, devSn, dvOn, base }, car = typeof archEdCaret === 'function' ? archEdCaret(box) : null;
-  const sk = same && typeof archSrcKeep === 'function' ? archSrcKeep(box) : [];   // open «Source text» (84j8)
   box.innerHTML = '<div class="strtab archtab">' + head(hn, '', hst + pre) + (rq ? '<div class=archck>' + rq + '</div>' : '') + msg
     + '<div class=archbody' + strSplitStyle('archbody') + '><div class=archmap' + (ly ? ' inert' : '') + '><div class=archtop>' + (typeof archPathHtml === 'function' ? archPathHtml(mods, d.groups, '', ARCH.scope && ARCH.scope.p === p ? ARCH.scope : null) : '') + archBarHtml(mods, edges, '', tests0, ARCH.full, pick, false, any)
     + (lay0 ? '' : '<div class="archmsg archnol" role=status>' + esc(T('No layers — redraw the diagram')) + '</div>')

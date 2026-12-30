@@ -249,9 +249,9 @@ class PctWinTest(_Fix, unittest.TestCase):
     """The % window equals the one Claude Code's status line uses."""
     M = "claude-opus-5-6"
 
-    def w(self, d, win=1_000_000, model=M):
+    def w(self, d, win=1_000_000, model=M, ctx=0):
         self.settings(d)
-        return ce.pct_win(self.fp, "s1", model, win)
+        return ce.pct_win(self.fp, "s1", model, win, ctx)
 
     def test_documented_order(self):
         ms = lambda v: {"autoCompactWindow": 450000, "modelSettings": {"claude-opus-5-6": {"autoCompactWindow": v}, "claude-opus-5": {"autoCompactWindow": 120000}}}
@@ -279,6 +279,40 @@ class PctWinTest(_Fix, unittest.TestCase):
         self.assertEqual(ce.row_cwin(self.fp, p, 1_000_000), {"cwin": 450000})
         self.assertEqual(ce.row_cwin(self.fp, p, 200_000), {})               # same as win: no key
         self.assertEqual(ce.row_cwin(self.fp, p, 0), {})
+
+    def test_auto_past_400k_uses_the_model_window(self):
+        self.assertEqual(self.w({}, ctx=400_000), 400_000)
+        self.assertEqual(self.w({}, ctx=400_001), 1_000_000)
+        self.window(400_000)
+        self.assertEqual(self.w({"autoCompactWindow": 400_000}, ctx=500_000), 400_000)      # explicit: stays, the % goes over 100
+        self.settings({})
+        p = {"sid": "s1", "model": self.M, "ctx": 0, "ctxs": [400_000, 420_000, 440_000, 460_000]}
+        self.assertEqual(ce.row_cwin(self.fp, p, 1_000_000), {})                            # ctx 0: the kept series decides
+        self.assertEqual(ce.row_eta(self.fp, p, 1_000_000, False), {"cmpEta": {"n": 27, "pt": 1_000_000, "grow": 20_000, "k": 3}})
+        p["ctxs"] = [300_000, 320_000, 340_000, 360_000]
+        self.assertEqual(ce.row_eta(self.fp, p, 1_000_000, False)["cmpEta"]["pt"], ce.row_cwin(self.fp, p, 1_000_000)["cwin"])
+
+    def test_env_values(self):
+        K = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+        for v, want in (("200000", 200_000), (250000, 250_000), ("200k", 200_000), ("0.5M", 500_000), ("1m", 1_000_000), ("200", 100_000), ("50000", 100_000),
+                        ("auto", None), ("abc", None), ("", None), ("0", None), ("-200000", None), (True, None), (None, None), ("9" * 400, None)):
+            d = {"env": {K: v}}
+            self.assertEqual(ce._env_window(d), want, v)
+            self.assertEqual(ce.settings_compact(d)[0], want or ce.COMPACT_DEFAULT, v)
+            if want:
+                self.window(want)
+                self.assertEqual(self.w(dict(d, modelSettings={self.M: {"autoCompactWindow": 300_000}})), want, v)
+            else:                                                                           # ignored: model, top-level key, auto
+                self.window(450_000)
+                self.assertEqual(self.w(dict(d, autoCompactWindow=450_000, modelSettings={self.M: {"autoCompactWindow": 300_000}})), 300_000, v)
+                self.assertEqual(self.w(dict(d, autoCompactWindow=450_000)), 450_000, v)
+                self.assertEqual(self.w(d), 400_000, v)
+
+    def test_session_born_under_auto_keeps_it_after_a_save(self):
+        for flag, ctx, want in ((True, 300_000, 400_000), (True, 500_000, 1_000_000), (False, 300_000, 1_000_000), (None, 300_000, 1_000_000)):
+            with open(self.cw, "w", encoding="utf-8") as f:
+                json.dump(dict({"value": 350_000, "since": FUTURE, "prev": 1_000_000, "auto": False}, **({} if flag is None else {"prevAuto": flag})), f)
+            self.assertEqual(self.w({"autoCompactWindow": 350_000}, ctx=ctx), want, (flag, ctx))
 
 
 if __name__ == "__main__":

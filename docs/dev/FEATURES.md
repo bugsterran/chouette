@@ -67,6 +67,7 @@ A fork adds `features/<id>.json` + its `chouette/` modules (placed in STAGE3) + 
 | public default | `config.example.json` `features`: `"<id>"` = the manifest's `default_on_public` |
 | route | `_GET_ROUTES` / `_POST_ROUTES` in `chouette/routes_get.py` / `routes_post.py`, and the manifest's `routes` |
 | state key | a `_piece(...)` line in `chouette/state.py`, the manifest's `state_keys`, a reader in `web/js/95-poll.js` |
+| thread | a `("<name>", <start_fn>, "loop"\|"once")` row in `register_threads((...))` in `chat_server.py` `main()`, and `<name>` in the manifest's `threads`. A loop calls `thread_on("<name>")` (`chouette/features.py`) every cycle and idles while it is `False`; it never returns. A "once" function is called inline at boot, so it starts its own thread |
 | table row | «Features and couplings» above: every route named there must be in the manifest |
 | labels | a ko entry in `web/js/06-i18n-*.js` for every `T()` label and for the manifest `title` (Settings shows it through `T()`) |
 
@@ -81,10 +82,12 @@ A tab key goes in all of these; a missed one gives an empty label, the wrong vie
 | `web/js/92-mainview-tabs.js` `setMainView` | the allow-list (unknown = `time`) and a branch that paints and loads the view |
 | `web/js/92-mainview-tabs.js` `bootView` | the same paint and load after a page refresh |
 | `web/js/05-i18n.js` | the `ok` list of `mainView` (a refresh or start view with an unlisted key opens Overview) |
+| `web/js/90-settings.js` `setLang` and `setTheme` | the repaint chain in each (`else if(mainView === '<tab>') <paint>();`). Without it a language switch leaves the old text, and a theme switch with a chat room selected replaces the page with the chat feed |
 
 Tests that pin the stock set, to extend in the same change:
 
 - `tests/test_mainview_hash_js.py` (`TABS`, `MP_TABS` order, `'tools'` last in the `setMainView` allow-list) · `tests/test_overview_tab_js.py` (`OLD_TABS`) · `tests/test_mypref_js.py` (`TABS`)
+- The saved-order lists, which spell every key out: `tests/test_mypref_js.py` `test_tabs_normalise` (`tabs1`) and `test_r1_old_saved_order_gets_tools_below_structure` (`tabs3`) · `tests/test_overview_tab_js.py` `test_r1_saved_order_without_ov_puts_ov_first` (`saved` and the partial order)
 - `tests/test_features.py` `test_default_on_false_needs_a_toggle`: the `off` tuple, for a manifest with `default_on: false`
 
 `tests/test_arch.py`: each route / web file claimed by ≤1 manifest · cross-feature imports only via declared `deps` or `arch_baseline.json` `feature_couplings` (may only shrink) · manifest modules exist in STAGE3.

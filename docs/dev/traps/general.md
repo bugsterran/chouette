@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## General lessons
 
+- **The leak scan let `admin@gmail.com` and `me@gmail.com` through** (`scripts/leakscan.py` `git_idents`; v0.31.0 caught them).
+  - Cause: the address is split into words; `GENERIC` drops the ordinary ones and the length rule the short ones, so no pattern was left.
+  - ⇒ The whole address becomes one identifier when no remaining pattern matches it.
+  - ⚠Not for every address: a `noreply.github.com` or the public repo-local one would fail `--pre-push` on its own author lines.
+
 - **A session in a folder with a non-ASCII name showed as its parent project, and as ended** (`chouette/ident.py` `_cwd_from_slug`).
   - Cause: every non-ASCII character is `-` in the slug, so `/home/me/<Korean name>` leaves no part after `me` and the walk returned `/home/me`.
   - ⇒ the path is returned only if `_slug(path)` equals the folder name, else `""`; callers then take the transcript's `cwd` (`parse._session_cwd`, `history._cwd_probe`).

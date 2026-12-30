@@ -5,6 +5,7 @@ Owns COMPACT_DEFAULT, ETA_MIN, ETA_KEEP, ETA_DROP, CW_FILE, SETTINGS_FILE, _SET_
 import json
 import math
 import os
+import re
 import statistics
 import threading
 from collections import OrderedDict
@@ -20,6 +21,8 @@ ETA_DROP = 0.7     # newer ctx below 70% of the older one = a compaction we did 
 CW_FILE = os.path.join(DATA_DIR, "compact-win.json")   # read only — chouette/burn_scan.py owns and writes it
 SETTINGS_FILE = os.path.join(claude_home(), "settings.json")   # primary account; read only
 SET_MAX = 1_000_000
+ENV_MIN = 100_000  # a smaller env size counts as 100k (Claude Code docs, model-config)
+_ENV_WIN = re.compile(r"\s*(\d{1,12}(?:\.\d{1,12})?)([kKmM]?)\s*", re.ASCII)
 _SET_MEMO = {}     # path -> (mtime_ns, size, parsed object); settings files + CW_FILE, a handful of paths
 # ⚠The parse tail (400 KB / 600 lines) can hold only a few responses after big tool results, so the series is kept
 #   per transcript across parses; recomputing it from each tail alone made k fall below ETA_MIN and the hint flicker.
@@ -34,19 +37,34 @@ def _is_win_key(k):
     return "AUTOCOMPACT" in ku.replace("_", "") and ku.endswith("WINDOW") and "PCT" not in ku
 
 
+def _env_window(d):
+    """Usable window in the settings `env` (tokens; k/M suffix allowed), or None: an unusable value is ignored, not a default."""
+    env, win = d.get("env"), None
+    for k, v in (env.items() if isinstance(env, dict) else ()):
+        # ⚠Only *WINDOW keys — a DISABLE_AUTOCOMPACT=1 flag must not become a 1-token window.
+        m = _ENV_WIN.fullmatch(str(v)) if _is_win_key(k) else None
+        n = int(float(m.group(1)) * {"": 1, "k": 1_000, "m": 1_000_000}[m.group(2).lower()]) if m else 0
+        if n > 0:
+            win = max(n, ENV_MIN)
+    return win
+
+
+def settings_auto(d):
+    """True when the account setting is «auto»: no key or "auto", and no usable env value."""
+    d = d if isinstance(d, dict) else {}
+    return _env_window(d) is None and d.get("autoCompactWindow") in (None, "auto")
+
+
 def settings_compact(d):
-    """settings.json object -> (window, enabled). Window rules unchanged from burn_scan._compact_setting."""
+    """settings.json object -> (window, enabled); «auto» reads as COMPACT_DEFAULT, `settings_auto` tells it from a real 1M."""
     d = d if isinstance(d, dict) else {}   # ⚠a non-object top level / `env` falls back to the default, not a crash
-    win = d.get("autoCompactWindow")
+    win = _env_window(d)                   # an env override in the settings file wins
+    win = d.get("autoCompactWindow") if win is None else win
     env = d.get("env")
     env = env if isinstance(env, dict) else {}
     off = d.get("autoCompactEnabled") is False
-    # An env override in the settings file wins.
     for k, v in env.items():
         kn = str(k).upper().replace("_", "")
-        # ⚠Only *WINDOW keys — a DISABLE_AUTOCOMPACT=1 flag must not become a 1-token window.
-        if _is_win_key(k):
-            win = v
         if kn in ("DISABLEAUTOCOMPACT", "DISABLECOMPACT") and str(v).strip().lower() not in ("", "0", "false", "no", "off", "none"):
             off = True
     try:
@@ -61,6 +79,11 @@ def sess_win(born, cw):
     if not isinstance(cw, dict) or cw.get("value") is None:
         return None
     return cw["value"] if born > (cw.get("since") or 0) else cw.get("prev")
+
+
+def sess_auto(born, cw):
+    """True when that window was «auto». ⚠Only from the recorded flag: an explicit 1,000,000 is legal."""
+    return isinstance(cw, dict) and cw.get("auto" if born > (cw.get("since") or 0) else "prevAuto") is True
 
 
 def _json_at(path):
@@ -174,18 +197,25 @@ def ctx_turns(rows, fp=None):
 def _model_set(d, model):
     """Window the settings give `model` ahead of the plain account setting: an int, "auto", or None (the account setting decides).
     Order as documented: env, then modelSettings.<model>, then the top-level key; no key at all = "auto"."""
-    env, ms = d.get("env"), d.get("modelSettings")
-    if isinstance(env, dict) and any(_is_win_key(k) for k in env):
+    ms = d.get("modelSettings")
+    if _env_window(d) is not None:
         return None
     lab = _model_label(model)
     for k, v in (ms.items() if lab and isinstance(ms, dict) else ()):
         w = v.get("autoCompactWindow") if isinstance(v, dict) and _model_label(k) == lab else None
         if w == "auto" or (isinstance(w, int) and not isinstance(w, bool) and w >= 100_000):
             return w
-    return "auto" if d.get("autoCompactWindow") in (None, "auto") else None
+    return "auto" if settings_auto(d) else None
 
 
-def _acct_window(fp, sid, model="", mwin=0):
+def _auto_win(model, mwin, ctx):
+    """Window «auto» gives a model of window `mwin` (None = unknown) at `ctx` tokens."""
+    # ⚠4.6 models with a 1M window keep it on «auto»; past 400K the window is 1M until the conversation compacts (docs).
+    keep = mwin < 1_000_000 or _model_label(model).endswith("-4-6") or ctx > AUTO_1M
+    return (mwin if keep else AUTO_1M) or None
+
+
+def _acct_window(fp, sid, model, mwin, ctx):
     """(session compaction window or None, auto-compaction enabled or None) for the account that ran `sid`; mwin = the model window."""
     _lab, adir = claude_roots.acct_of(sid, fp)
     sp = os.path.join(adir, "settings.json") if adir else SETTINGS_FILE
@@ -195,8 +225,7 @@ def _acct_window(fp, sid, model="", mwin=0):
     win, on = settings_compact(d)
     ms = _model_set(d if isinstance(d, dict) else {}, model)
     if ms:
-        # ⚠4.6 models with a 1M window keep it on «auto»; a smaller model window caps every value (callers take the min).
-        return (ms if ms != "auto" else mwin if mwin < 1_000_000 or _model_label(model).endswith("-4-6") else AUTO_1M) or None, on
+        return (_auto_win(model, mwin, ctx) if ms == "auto" else ms), on   # ⚠a smaller model window caps every value (callers take the min)
     if adir:
         return win, on                     # no change log for an extra account: its current setting
     try:
@@ -205,21 +234,26 @@ def _acct_window(fp, sid, model="", mwin=0):
         return None, on
     born = born_at(st, fp)
     cw = _json_at(CW_FILE)
-    return sess_win(born, cw if isinstance(cw, dict) else {}), on
+    return (_auto_win(model, mwin, ctx) if sess_auto(born, cw) else sess_win(born, cw)), on
 
 
-def pct_win(fp, sid, model, win):
+def _used(p):
+    """Context tokens of a parsed row. ⚠A tail without a response parses ctx=0; the kept series still knows it."""
+    return int(p.get("ctx") or 0) or ((p.get("ctxs") or [0])[-1])
+
+
+def pct_win(fp, sid, model, win, ctx):
     """Window the context % is measured against, as Claude Code's own status line does: the auto-compact window
     (≤ the model window), or the model window when auto-compact is off or the setting is unknown."""
     if not win:
         return 0
-    cw, on = _acct_window(fp, sid, model, win)
+    cw, on = _acct_window(fp, sid, model, win, ctx)
     return min(int(win), int(cw)) if on and cw else int(win)
 
 
 def row_cwin(fp, p, win):
     """{"cwin": tokens} when the % window differs from the row's model window `win`, else {}."""
-    w = pct_win(fp, p.get("sid") or os.path.basename(fp)[:-6], p.get("model"), win)
+    w = pct_win(fp, p.get("sid") or os.path.basename(fp)[:-6], p.get("model"), win, _used(p))
     return {"cwin": w} if w and w != win else {}
 
 
@@ -235,11 +269,11 @@ def row_eta(fp, p, win, dead):
     if grow <= 0:
         return {}
     sid = p.get("sid") or os.path.basename(fp)[:-6]
-    cw, on = _acct_window(fp, sid, p.get("model"), win)
+    ctx = _used(p)
+    cw, on = _acct_window(fp, sid, p.get("model"), win, ctx)
     if not on or not cw:
         return {}
     pt = min(int(win), int(cw))
-    ctx = int(p.get("ctx") or 0) or ctxs[-1]   # ⚠tail without a response parses ctx=0; the kept series still knows it
     if pt <= ctx:
         return {}
     return {"cmpEta": {"n": int(math.ceil((pt - ctx) / grow)), "pt": pt, "grow": int(round(grow)), "k": len(diffs)}}

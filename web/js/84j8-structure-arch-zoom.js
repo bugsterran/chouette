@@ -66,6 +66,11 @@ function archSrcKeep(box){
   return box.querySelectorAll ? Array.from(box.querySelectorAll('.archdg[data-k] .mmd.src'), w => { const g = w.closest('.archdg');
     return { k: g.dataset.k, v: w.querySelector('.mmdv'), m: g.closest('.archmap,.archlym'), sc: w._mmdsc }; }) : [];
 }
+// Pure: [top, left] of the drawing under scroller am's open source (ks = archSrcKeep), null when am shows none. The 81e toggle leaves out a scroller with nothing to scroll: 0,0.
+function archSrcSpot(ks, am){
+  const o = am && ks.find(x => x.m === am), s = o && (o.sc || []).find(x => x[0] === am);
+  return o ? (s ? [s[2], s[1]] : [0, 0]) : null;
+}
 // After it: reopen them where the same archKey is drawn. ⚠_mmdsc holds elements: point it at the new ones, else closing the source scrolls detached nodes.
 function archSrcPut(box, ks){
   box.querySelectorAll('.archdg[data-k]').forEach(g => {

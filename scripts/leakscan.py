@@ -125,6 +125,12 @@ def git_idents(root):
     # ⚠Words the owner listed (private_words, config_words) are never filtered.
     generic = {rx.pattern.lower() for w in GENERIC for rx in identifiers(w, None)}
     own = [rx for rx in priv if rx.pattern not in pub and rx.pattern.lower() not in generic]
+    # admin@gmail.com, me@gmail.com: every part is ordinary or too short, so the address itself is the identifier.
+    # ⚠Not for a noreply or the public local address: --pre-push would fail on its own author lines.
+    mail = gmail or cfg("user.email")
+    public = (gname or gmail) and (lname, lmail) != (gname, gmail) and mail.lower() == lmail.lower()
+    if "@" in mail and not public and not mail.lower().endswith("noreply.github.com") and not any(rx.search(mail) for rx in own):
+        own.append(re.compile(r"(?i)(?<![A-Za-z0-9])" + re.escape(mail) + r"(?![A-Za-z0-9])"))
     return own + private_words(root) + config_words(root)
 
 

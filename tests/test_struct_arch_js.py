@@ -22,7 +22,7 @@ FNS += ["archModN", "archModTip"]   # header module count
 FNS.append("archDevListHtml")   # deviation filter list (archPaint calls it)
 FNS += ["archLyHtml", "archLyZoomPut", "archLyZoom", "archLyClose"]   # focus layer (archPaint / click / Esc call them)
 FNS += ["archDoneHere", "archDoneSeen", "archDoneHtml", "archDoneDot"]   # 84jc: «ready» mark (tab dot + line above the map)
-FNS += ["archSrcKeep", "archSrcPut", "mmdScrollSave"]   # 84j8: open «Source text» over a repaint (archPaint calls them), 81e toggle
+FNS += ["archSrcKeep", "archSrcSpot", "archSrcPut", "mmdScrollSave"]   # 84j8: open «Source text» over a repaint (archPaint calls them), 81e toggle
 FNS += ["archFocKeep", "archFocPut"]   # 84j8: keyboard focus over a repaint (archPaint calls them)
 def _read(p):
     with open(p, encoding="utf-8") as fh:
@@ -771,8 +771,32 @@ class ArchOverview(unittest.TestCase):
         self.assertEqual(r["reopen"][:3], opened[:3])
         self.assertEqual(r["sameKeyOtherProject"][:3], shut[:3])   # two checkouts of one commit share the archKey
 
+    def _tick(self, act, opened=True, warm=''):
+        # Map at [120, 466] (top, left); the source is opened and scrolled to 150, then `act` repaints with another archKey. -> [state, kept spot of the drawn view]
+        return run(SRC_DOM + "const ARCH_MM = {seen: {}, pos: {}, at: null, pad: {}};"
+                   + "".join("globalThis.%s = %s;" % (n, js_fn(n)) for n in ("archMmId", "archMmVk", "archMmKeep", "archMmPos", "archMmPick"))
+                   + "ARCH.cache['/r'] = Object.assign({ok: true, commit: 'c1'}, " + json.dumps(MAP) + "); SESS = [{sid: 's1', cwd: '/r'}]; globalThis.archMmd = () => '<M>';"
+                   "const scrolled = () => archMmKeep(Object.assign(box.map, {querySelector: q => q === '.archdg' ? box.g : q === '.archdg .mmd.src' && box.w.classList.contains('src') ? box.w : null}));"
+                   "const paint = async () => { archPaint(box, head); await new Promise(r => setTimeout(r, 5)); scrolled(); };" + warm +
+                   "await paint(); box._arsig = ''; await paint(); box.map.scrollLeft = 466; box.map.scrollTop = 120; scrolled();"
+                   + ("click(); box.map.scrollTop = 150; scrolled();" if opened else "") + act +
+                   "await paint(); console.log(JSON.stringify([st(), archMmPos(box.g.dataset.k)]));")
+
+    def test_repaint_with_another_key_keeps_map_spot_under_open_source(self):
+        rebuilt = "ARCH.cache['/r'] = Object.assign({}, ARCH.cache['/r'], {commit: 'c2'});"
+        for name, act, warm in (("all edges", "ARCH.full = true;", ""), ("tests", "ARCH.tests = true;", ""), ("rebuilt map", rebuilt, ""),
+                                ("all edges, drawn before", "ARCH.full = true;", "ARCH.full = true; await paint(); ARCH.full = false;")):
+            for opened in (True, False):   # without the source the map keeps its spot too
+                with self.subTest(name, source=opened):
+                    self.assertEqual(self._tick(act, opened, warm), [[False, False, "false", 466, 120], [120, 466]])
+
+    def test_same_key_repaint_keeps_source_scroll(self):
+        self.assertEqual(self._tick("box._arsig = '';"), [[True, True, "true", 0, 150], [120, 466]])
+        self.assertEqual(self._tick("box._arsig = ''; ARCH.svg = {};"), [[False, False, "false", 466, 120], [120, 466]])   # dropped drawing: the source closes, the map is at its own spot
+
     def test_open_source_reopens_before_scroll_restore(self):
         paint = _SRC[_SRC.index("const ls = box._arls"):]
+        self.assertLess(_SRC.index("archSrcKeep(box)"), _SRC.index("const ls = box._arls"))
         self.assertIn("archSrcPut(box, sk)", paint)
         self.assertLess(paint.index("box.innerHTML = "), paint.index("archZmApply("))
         self.assertLess(paint.index("archZmApply("), paint.index("archSrcPut(box, sk)"))

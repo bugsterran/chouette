@@ -40,6 +40,12 @@ class NoteTransitionTest(unittest.TestCase):
         self.assertEqual(self.added[0][3], "")
         self.assertEqual(notes._task_line("<command-name>/review</command-name>"), "/review")
 
+    def test_ctx_card_uses_the_auto_compact_window(self):
+        with mock.patch.dict(notes.os.environ, {"MAILBOX_CARD_CTX": "1"}), mock.patch.object(notes, "_recent_card", lambda *a: False), \
+                mock.patch.object(notes, "_ctx_warned", set()):
+            notes._note_ctx({"sid": "s1", "cwd": "/w", "project": "p", "ctx": 315_000, "win": 1_000_000, "cwin": 350_000, "state": "tool"})
+        self.assertEqual(self.added[0][-1], {"pct": 90, "used": 315, "win": 350})
+
     def test_empty_task_writes_no_prefix(self):
         self._go("ask", "")
         self.assertEqual(self.added[0][3], "")

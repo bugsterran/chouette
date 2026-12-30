@@ -1,4 +1,5 @@
 """docs/EXTENDING(.ko).md: the examples a reader pastes pass the real validators, and the names it points at exist.
+docs/dev/FEATURES.md: the tab-key lists name every file that holds a stock feature tab key.
 
 Reads the shipped docs and source files only (no live data)."""
 import ast
@@ -88,6 +89,32 @@ class ExtendingDocs(unittest.TestCase):
                         self.assertRegex(src, r"(?m)^(?:const )?%s = " % name, rel)
                 want = want or rows
                 self.assertEqual(rows, want)             # both languages list the same places
+
+    def test_tab_key_places_are_complete(self):
+        """FEATURES.md names every web/js file and every test that spells out `retro`, a stock tab behind a feature."""
+        doc = _read("docs", "dev", "FEATURES.md")
+        table, tests = doc.split("A tab key goes in all of these", 1)[1].split("`tests/test_arch.py`: each route", 1)[0].split("Tests that pin the stock set", 1)
+        own = set(json.loads(_read("features", "retro.json"))["web"])
+        code = {f: re.sub(r"(?m)//.*$", "", _read("web", "js", f)) for f in sorted(os.listdir(os.path.join(ROOT, "web", "js"))) if f.endswith(".js")}
+        got = {"web/js/" + f for f, src in code.items() if "js/" + f not in own and re.search(r"'retro'|\bretro:", src)}
+        self.assertEqual(set(re.findall(r"(?m)^\| `(web/js/[\w-]+\.js)`", table)), got)
+        for fn in ("setLang", "setTheme"):      # one repaint chain each
+            self.assertIn("`%s`" % fn, table)
+            body = code["90-settings.js"].split("function %s(" % fn, 1)[1].split("\nfunction ", 1)[0]
+            self.assertIn("mainView === 'retro'", body, fn)
+        key = re.compile(r"""["']token["'], ["']hist["'], ["']retro["']""")
+        pins = {"tests/" + f for f in os.listdir(os.path.join(ROOT, "tests")) if re.fullmatch(r"test_\w+\.py", f) and key.search(_read("tests", f))}
+        self.assertEqual({p for p in re.findall(r"`(tests/\w+\.py)`", tests) if p != "tests/test_features.py"}, pins)
+        for f, name in re.findall(r"`(tests/\w+\.py)` `(test_\w+)`", tests):
+            self.assertIn("def %s(" % name, _read(*f.split("/")), f)
+
+    def test_thread_row_matches_the_code(self):
+        row = re.search(r"(?m)^\| thread \| .*$", _read("docs", "dev", "FEATURES.md")).group(0)
+        main = _read("chat_server.py").split("\ndef main(", 1)[1]
+        for name in ("register_threads", "thread_on"):
+            self.assertIn(name + "(", row)
+            self.assertIn("\ndef %s(" % name, _read("chouette", "features.py"))
+        self.assertRegex(main, r"register_threads\(\(\s*\(\"\w+\", \w+, \"loop\"\)")
 
     def test_hook_platform_list_is_ext_plat(self):
         for n in ast.parse(_read("chouette", "ext_store.py")).body:

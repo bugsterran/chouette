@@ -141,7 +141,7 @@ class ArchMinimap(unittest.TestCase):
 
     def test_paint_restores_saved_scroll_before_diagram(self):
         src = js_fn("archPaint")
-        i = src.find("archMmPick(sm, ")
+        i = src.find("archMmPick(sp || sm, ")
         self.assertGreater(i, 0)
         self.assertLess(i, src.find("archDiagram(box"))   # archDiagram copies box._arsm for a cache-miss fill
         self.assertIn("box._arsm = [sm, sl, sd]", src[i:i + 120])
@@ -149,7 +149,7 @@ class ArchMinimap(unittest.TestCase):
     def test_paint_restores_saved_scroll_after_project_switch(self):
         # Back to a map seen earlier from another project: archMmFirst skips seen maps, so the pick must run without `same`.
         src = js_fn("archPaint")
-        i = src.find("archMmPick(sm, ")
+        i = src.find("archMmPick(sp || sm, ")
         head = src[src.rfind("if(", 0, i):i]
         self.assertNotIn("same && !hold", head)
         self.assertIn("const od = same &&", head)

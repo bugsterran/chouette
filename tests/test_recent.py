@@ -61,8 +61,9 @@ class RecentList(unittest.TestCase):
         p = mock.patch.object(chouette("ident"), "_cwd_from_slug", lambda sl: "")   # no disk lookup of the synthetic slug
         p.start()
         self.addCleanup(p.stop)
+        self.ctxs = {}                               # sid -> context tokens passed along
         self.cwin = {}                               # sid -> auto-compact window; never the machine's settings.json
-        p = mock.patch.object(R.compact_eta, "pct_win", lambda fp, sid, model, win: min(win, self.cwin.get(sid, win)))
+        p = mock.patch.object(R.compact_eta, "pct_win", lambda fp, sid, model, win, ctx: self.ctxs.update({sid: ctx}) or min(win, self.cwin.get(sid, win)))
         p.start()
         self.addCleanup(p.stop)
 
@@ -128,6 +129,12 @@ class RecentList(unittest.TestCase):
         self.cwin = {a: 400_000}                     # the auto-compact window, as on the session row
         R._recent_cache.clear()
         self.assertEqual({r["sid"]: r["pct"] for r in R.recent_sessions(7)["rows"]}[a], 25)
+        self.assertEqual(self.ctxs[a], 100_010)      # «auto» needs it: past 400k the window is the model's
+
+    def test_done_row_pct_uses_the_auto_compact_window(self):
+        rows = R._done_rows([{"sid": _sid(1), "state": "done", "ctx": 175_000, "win": 1_000_000, "cwin": 350_000},
+                             {"sid": _sid(2), "state": "done", "ctx": 175_000, "win": 1_000_000}], set(), NOW)
+        self.assertEqual([r["pct"] for r in rows], [50, 18])
 
     def test_agent_desc_is_the_only_tool_input_kept(self):
         sid = self.add(1, 60)

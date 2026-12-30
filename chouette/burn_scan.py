@@ -22,7 +22,7 @@ from chouette.usage import _usage_save
 from chouette.sessions import sessions_rows
 from chouette.timeline import _resp_key
 from chouette.otel import _otel_src_save
-from chouette.compact_eta import COMPACT_DEFAULT, settings_compact, sess_win as _sess_win  # noqa: F401 (window rules live there)
+from chouette.compact_eta import COMPACT_DEFAULT, settings_auto, settings_compact, sess_win as _sess_win  # noqa: F401 (window rules live there)
 
 
 # ★Sessions run in scratchpads are **folded into one row** (2026-09-04).
@@ -225,20 +225,21 @@ COMPACT_STATE = os.path.join(DATA_DIR, "compact-win.json")
 
 
 def _compact_setting():
-    """(window, mtime) from settings.json; window None when the file is unreadable (mid-write)."""
+    """(window, mtime, auto) from settings.json; window None when the file is unreadable (mid-write)."""
     try:
         mt = os.path.getmtime(CLAUDE_SETTINGS)
     except OSError:
-        return COMPACT_DEFAULT, 0
+        return COMPACT_DEFAULT, 0, True
     try:
         d = json.loads(read_text(CLAUDE_SETTINGS))
     except (OSError, ValueError):
-        return None, mt                  # mid-write settings.json: caller keeps the previous window
-    return settings_compact(d)[0], mt   # window rules shared with compact_eta (row cmpEta)
+        return None, mt, False           # mid-write settings.json: caller keeps the previous window
+    return settings_compact(d)[0], mt, settings_auto(d)   # window rules shared with compact_eta (row cmpEta)
 
 
 def _compact_win(now=None):
-    """{value, since, prev, approx} — `since` moves only when the value changes, not on unrelated edits."""
+    """{value, since, prev, approx, auto, prevAuto} — `since` moves only when the value changes, not on unrelated edits.
+    `auto` = the value came from no key or "auto" (it reads 1,000,000, which is also a legal explicit value)."""
     now = now or time.time()
     try:
         with open(COMPACT_STATE, encoding="utf-8") as f:
@@ -247,13 +248,16 @@ def _compact_win(now=None):
             st = None
     except Exception:
         st = None
-    val, mt = _compact_setting()
+    val, mt, auto = _compact_setting()
     if val is None:
         return st or {"value": None, "since": 0, "prev": None, "approx": True}
     if st is None:
-        st = {"value": val, "since": int(mt), "prev": None, "approx": True}
-    elif st.get("value") != val:
-        st = {"value": val, "since": int(now), "prev": st.get("value"), "approx": False}
+        st = {"value": val, "since": int(mt), "prev": None, "approx": True, "auto": auto, "prevAuto": False}
+    elif st.get("value") != val or st.get("auto", auto) != auto:
+        st = {"value": val, "since": int(now), "prev": st.get("value"), "approx": False,
+              "auto": auto, "prevAuto": st.get("auto") is True}
+    elif "auto" not in st:
+        st = dict(st, auto=auto)         # file from before the flag: same value, so `since` stays
     else:
         return st
     try:

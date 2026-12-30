@@ -113,7 +113,7 @@ def _done_rows(snap, have, now):
             continue
         have.add(sid)
         cwd, wt = r.get("cwd") or "", r.get("wt") or None
-        ctx, win = int(r.get("ctx") or 0), int(r.get("win") or 0)
+        ctx, win = int(r.get("ctx") or 0), int(r.get("cwin") or r.get("win") or 0)
         out.append({
             "sid": sid, "cwd": cwd,
             "name": proj_alias(wt.get("root")) or wt["name"] if (isinstance(wt, dict) and not wt.get("main") and wt.get("name")) else (r.get("project") or "?"),
@@ -161,7 +161,7 @@ def recent_sessions(days=7):
         wt = _wt_of(cwd) if cwd and os.path.isdir(cwd) else None
         proj = _proj_name(cwd) or sl.lstrip("-") or "?"
         # ⚠sid lets the Stop-hook window win, as on the session row; no key: an ended file must not seed _win_seen.
-        win = compact_eta.pct_win(fp, sid, p["model"], _ctx_window(p["model"], p["ctx"], sid=sid)[0]) if p["ctx"] else 0
+        win = compact_eta.pct_win(fp, sid, p["model"], _ctx_window(p["model"], p["ctx"], sid=sid)[0], p["ctx"]) if p["ctx"] else 0
         rows.append({
             "sid": sid, "cwd": cwd,
             # same name as the board card (88b brBdName): wt.main == "" (main checkout) -> wt.name; linked worktree -> project

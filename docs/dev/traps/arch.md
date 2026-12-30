@@ -666,6 +666,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the source and the map share the `.archmap` scroller, and every scroll was kept as the map's. ★Live 1440: left 4417 → 0, 17 of 17 lit modules off-screen.
 - ⇒ `archMmKeep` keeps nothing while the source is open. ★`test_open_source_scroll_is_not_kept`.
 
+## «All edges», «Tests» or a rebuilt map with «Source text» open put the map at the source's scroll (`web/js/84j-structure-arch.js` `archPaint`)
+- Cause: these change the archKey, so the source is not reopened, but the scroll carried over the repaint was the source's; the next scroll event kept it. ★Live 1440: [200,300] → [900,0].
+- ⇒ When the source will not reopen, archPaint carries the map's own spot from the toggle's saved scroll (`84j8` `archSrcSpot`). ★`test_repaint_with_another_key_keeps_map_spot_under_open_source`.
+- ⚠«Will reopen» = same archKey and the drawing still in `ARCH.svg`; only then is the source's scroll the right one to carry.
+- ⚠`archSrcKeep` must run before `archMmPick`, which fills `box._arsm` for a drawing that comes a frame later.
+
 ## «Source text» on the map began with «mermaidflowchart TB» (`web/css/75-structure.css`)
 - Cause: `codeBlock` prints the language as `<span class=cl>` before the code, and the rules that place it need `.bd` (chat, document preview); the map has no `.bd`.
 - ⇒ `.archtab :is(.mmdsrc,.mmdno) pre.cb .cl` places it at the top right and out of a selection.

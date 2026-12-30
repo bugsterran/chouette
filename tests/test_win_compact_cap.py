@@ -74,8 +74,8 @@ class CompactCap(unittest.TestCase):
         self.assertEqual(L._ctx_window("claude-sonnet-5", 172_453, ""), (0, ""))   # no clean evidence -> no %
 
     def test_hook_record_overrules_a_compaction(self):
-        self.mk("aaaaaaaa", _lines("claude-opus-5-6", (2026, 9, 25), 208_000))   # 450k setting: clean by the cap rule
-        self.mk("bbbbbbbb", _lines("claude-opus-5-6", (2026, 9, 25), 208_000))
+        self.mk("aaaaaaaa", _lines("claude-opus-5-6", (2026, 9, 25), 190_000))   # 450k setting: clean by the cap rule
+        self.mk("bbbbbbbb", _lines("claude-opus-5-6", (2026, 9, 25), 190_000))
         with mock.patch.object(L.ctx_marks, "hook_win", lambda sid: 1_000_000 if sid == "aaaaaaaa" else 0):
             self.assertEqual(self.scan(datetime(2026, 9, 28).timestamp()), {"claude-opus-5-6": {200_000: 1}})   # only the session without a record
 
@@ -84,6 +84,30 @@ class CompactCap(unittest.TestCase):
             json.dump({"value": 200_000, "since": datetime(2026, 9, 26).timestamp()}, f)
         self.mk("e", _lines("claude-sonnet-4-6", (2026, 9, 27), 180_000))
         self.assertEqual(self.scan(datetime(2026, 9, 28).timestamp()), {})
+
+    def test_above_200k_is_no_200k_evidence(self):
+        self.mk("f", _lines("claude-opus-5-6", (2026, 8, 20), 200_632))      # unset, so the cap rule alone would keep it
+        self.mk("g", _lines("claude-sonnet-4-6", (2026, 8, 20), 200_000))    # exactly full: a real 200k window
+        self.assertEqual(self.scan(datetime(2026, 9, 28).timestamp()), {"claude-sonnet-4-6": {200_000: 1}})
+        self.assertGreaterEqual(L.WIN_FMT, 5)                                # stored votes are never judged again without a bump
+
+    def test_format_change_keeps_1m_proof_only(self):
+        old = {"v": L.WIN_FMT - 1, "scanned": {"a": 1.0, "b": 1.0}, "sessions": {"a": 1_000_000, "b": 200_000},
+               "evidence": {"claude-opus-5-6": {"1000000": ["a"], "200000": ["b"]}, "claude-sonnet-5": {"200000": ["b"]}}}
+        with open(os.path.join(self.d, "win-old.json"), "w", encoding="utf-8") as f:
+            json.dump(old, f)
+        ev, seen, scanned = {}, {}, {}
+        with mock.patch.object(L, "WIN_FILE", f.name), mock.patch.object(L, "_win_ev", ev), mock.patch.object(L, "_win_seen", seen), \
+                mock.patch.object(L, "_win_scanned", scanned), mock.patch.object(L, "warn_once"):
+            L._win_load()
+        self.assertEqual((ev, seen, scanned), ({"claude-opus-5-6": {1_000_000: {"a"}}}, {"a": 1_000_000}, {}))
+
+    def test_auto_state_reads_as_unset(self):
+        since = datetime(2026, 9, 26).timestamp()
+        for st, want in (({"value": 1_000_000, "since": since, "auto": True}, None), ({"value": 1_000_000, "since": since}, 1_000_000)):
+            with open(L.COMPACT_STATE_FILE, "w", encoding="utf-8") as f:
+                json.dump(st, f)
+            self.assertEqual(L._compact_hist()[-1], (since, want))
 
 
 if __name__ == "__main__":

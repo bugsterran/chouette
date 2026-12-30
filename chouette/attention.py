@@ -332,12 +332,13 @@ def _row_sigs(r, now, listed=None):
     la = int(cr.get("lastAt") or 0) if isinstance(cr, dict) else 0
     if live and la > 0 and now - la <= ATT_CREDIT_S:
         sg.append(_sig("credit", {"s": max(0, int(now - la))}, la))   # s = seconds since the last spend
-    win = r.get("win") or 0
+    win = r.get("cwin") or r.get("win") or 0   # same base as the % on the row
     if live and win:
         pct = int((r.get("ctx") or 0) * 100 / win)
         if pct >= 95:
             sg.append(_sig("ctx95", {"pct": pct}, t0))
-        elif pct >= 85:
+        elif pct >= 85 and not r.get("cwin"):
+            # ⚠★7 days, 102 sessions: 85% of a 350k auto-compact window 154 times, median 5 min, cleared by compaction with nothing to do
             sg.append(_sig("ctx85", {"pct": pct}, t0))
     # ⚠Owner split first: a cwd-wide count raised `wreck` on idle non-owner rows that never resume to clear it.
     w = wreck_of(r.get("sid") or "", r.get("cwd") or "", listed or set())

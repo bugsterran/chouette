@@ -53,7 +53,9 @@ class Matcher(unittest.TestCase):
             finally:
                 for k, v in old.items():
                     os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-            return lambda t: [h[2] for h in L.scan_text("a.py", t, ids)]
+            hit = lambda t: [h[2] for h in L.scan_text("a.py", t, ids)]  # noqa: E731
+            hit.ids = ids
+            return hit
         finally:
             rmtree_force(d)
 
@@ -88,6 +90,25 @@ class Matcher(unittest.TestCase):
         self.assertEqual(hit("host acmecorp.io\n"), ["ident"])
         self.assertEqual(hit("who: kimt\n"), ["ident"])
         self.assertEqual(self._idents(("octofork", "123+octofork@users.noreply.github.com"), None)("by octofork\n"), ["ident"])
+
+    def test_address_of_ordinary_or_short_parts_is_caught_whole(self):
+        for mail in ("admin@gmail.com", "me@gmail.com"):
+            for g, loc in ((("Dev", mail), None), (None, ("Dev", mail)), (("Dev", mail), self.PUB)):
+                hit = self._idents(g, loc, "dev")
+                self.assertEqual(hit("mail <%s>.\n" % mail.upper()), ["ident"], (mail, g, loc))
+                self.assertEqual(hit("x%s admin me gmail %sx\n" % (mail, mail)), [], (mail, g, loc))
+
+    def test_noreply_or_public_address_is_not_added(self):
+        for mail in ("dev@users.noreply.github.com", "me@users.noreply.github.com"):
+            self.assertEqual(self._idents(("Dev", mail), None, "dev")("<%s>\n" % mail), [], mail)
+        # The repo-local author address stays public, whether the global one is another, missing or the same.
+        for glob in (("Dev", "me@outlook.example"), ("Dev", ""), ("Root", "admin@gmail.com")):
+            self.assertEqual(self._idents(glob, ("Dev", "admin@gmail.com"), "dev")("<admin@gmail.com>\n"), [], glob)
+
+    def test_real_identity_list_is_unchanged(self):
+        for loc in (None, self.PUB):
+            got = [rx.pattern for rx in self._idents(self.PRIV, loc).ids]
+            self.assertEqual(got, [rx.pattern for rx in IDS])
 
     def test_a_listed_ordinary_word_still_hits(self):
         hit = self._idents(("Dev", "dev@acmecorp.example"), None, "dev", listed="dev")

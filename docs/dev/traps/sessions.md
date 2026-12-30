@@ -158,7 +158,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**AskUserQuestion on a sibling line showed as «tool»**. Cause: parallel tool_use blocks of one message (same id) are split across lines and only the latest line was read. ⇒ `parse._pending_ask_sibling` — an unanswered Ask/ExitPlanMode on a same-id line. `tests/test_ask_state.py`.
   - Same cause when the tail ends with a tool_result of another id (parallel Bash, unrelated call): shape went `result` and «Awaiting answer» cleared. ⇒ `_scan_tail` hands the newest assistant message id to `_ask_pending` for a user-line `result` shape; an open ask emits shape `tool`. ⚠Do not key on the newest line alone.
 - ★**«per-session compact window» was 1M for everyone** (2026-09-24). Cause: labels were fixed «300K» (Korean 10^4-unit form)/«1M» and keyed on settings.json **mtime**, so an unrelated edit (adding a Stop hook) turned every session «1M». The real value was `autoCompactWindow` 450000.
-  - ⇒ `burn._compact_win` reads the value and moves `since` in `DATA_DIR/compact-win.json` {value, since, prev} **only when the value changes**. Session `win` = value if born after since, else prev (none → null → «previous setting»). Screen uses `fmtTok` (45-tokens, the Korean «300K» form removed). `tests/test_compact_win.py`.
+  - ⇒ `burn._compact_win` reads the value and moves `since` in `DATA_DIR/compact-win.json` {value, since, prev, auto, prevAuto} **only when the value changes**. Session `win` = value if born after since, else prev (none → null → «previous setting»). Screen uses `fmtTok` (45-tokens, the Korean «300K» form removed). `tests/test_compact_win.py`.
   - ⚠The first `since` is seeded from the file mtime (`approx`) — if that mtime was an unrelated edit, earlier sessions show «previous setting».
   - ⚠settings.json is read only. In env, only keys containing `AUTOCOMPACT` and not `PCT` count as the window value.
 - ★**Waiting on AskUserQuestion showed «thinking»** (2026-09-24 UX audit, a393bb9a 09:58:18–09:59:48). Two causes: `_sess_state` checked shape=`tool` before `asking` → `tool`; then the same response's OTel `api_request` (→ think) overwrote it.
@@ -567,12 +567,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: before its first Stop a session has no hook record, so the model vote decides; opus-5-6 had 3 votes for 200k from compactions that the 350k `autoCompactWindow` caused, while the hook reported 1M for all three sessions.
 - ⇒ `WIN_CAP_X` 2.2 (was 1.5) · a compaction whose session has a hook record of another window is no vote · ctx > 200k votes 1M also with a record · `WIN_FMT` 4 relearns. Tests `tests/test_win_compact_cap.py`, `tests/test_ctx_marks.py`.
 - ⚠Auto compaction can fire far below the setting: ★224 compactions under 350k started at 200,632 (0.57x), median 317,901.
-- ⚠A changed evidence rule needs a `WIN_FMT` bump: stored votes are never judged again.
+- ⚠A changed evidence rule needs a `WIN_FMT` bump: stored votes are never judged again. A bump keeps the 1M votes (>200k in one context is proof) and drops the rest; dropping all left no % until a session passed 200k again.
 
 ## Context % was a third of what the CLI showed (`chouette/compact_eta.py` `pct_win`, row `cwin`)
 - Cause: Claude Code's status line divides by the auto-compact window (docs, statusline `used_percentage`), Chouette divided by the model window. ★182K under a 350K setting: CLI 52%, Chouette 18%.
-- ⇒ `cwin` = min(model window, session's auto-compact window), absent when equal, off or unknown; every % reads `x.cwin || x.win`, and `cmpEta` uses the same window. Tests `tests/test_compact_eta.py` `PctWinTest`, `tests/test_sess_strip_js.py`.
-- ⚠Order: env, `modelSettings.<model>`, top-level key; «auto» or unset = 400K on a native 1M model, never 1M.
+- ⇒ `cwin` = min(model window, session's auto-compact window), absent when equal, off or unknown; every % and `ctx95` reads `cwin || win`, `cmpEta` uses the same window. Tests `tests/test_compact_eta.py` `PctWinTest`, `tests/test_sess_strip_js.py`.
+- ⚠Order: usable env value (k/M suffix, below 100K = 100K; an unusable one is ignored), `modelSettings.<model>`, top-level key, «auto». «auto» or unset = 400K on a native 1M model, and the model window once ctx > 400K (never for an explicit value).
+- ⚠`compact-win.json` stores «auto» as 1,000,000 plus `auto`/`prevAuto`; never infer auto from the number, an explicit 1M is legal. A file without the flag gets it with `since` unmoved.
+- ⚠No `ctx85` on a row with `cwin`: ★85% of a 350K window came 154 times in 7 days (102 sessions), median 5 min, cleared by compaction; 95% came 4 times.
+- ⚠Auto compaction above 200K tokens is no proof of a 200K window (`live_win._scan_windows`, `WIN_FMT` 5).
 - ⚠Not seen: the `--autocompact` flag and an env variable set in the shell — the % then differs from the CLI.
 
 ## «Now» line from the tool hooks (`now_marks.row_now` · row `nowl`/`nowa`)

@@ -30,9 +30,10 @@ from chouette.transcript import CLAUDE_PROJECTS, _line_ts
 #     ③ none  model never seen ⇒ return 0 so the UI shows absolute (k) instead of %
 #   Learned (2026-08-19, 108 auto compactions): opus-5·opus-4-8·opus-4-7 = 1M · sonnet-4-6 = 200k.
 WIN_FILE = os.path.join(DATA_DIR, "win-model.json")   # learned result — survives restarts (skip the 1.6 s first scan each time)
-WIN_FMT = 4                                        # format version. On change, drop scan records and relearn from scratch
+WIN_FMT = 5                                        # format version. On change, drop scan records and 200k votes, then rescan
 #   v3 (2026-09-28): v2 learned from compactions caused by the user's autoCompactWindow (sonnet-5 {200k:3} showed 86% of a 1M window).
 #   v4 (2026-12-30): same with a 350k setting (opus-5-6 {200k:3}, all three reported 1M by the Stop hook): a new session showed 91%, CLI 52%.
+#   v5 (2026-12-31): v4 still took an auto compaction above 200k tokens (up to 250k) as proof of a 200k window.
 WIN_STEPS = (200_000, 1_000_000)
 CLAUDE_SCAN_DAYS = 30                              # older transcripts are not read (old-model evidence is worthless)
 _win_seen = {}                 # session (transcript path) -> window. Proven by ①
@@ -53,6 +54,11 @@ def _win_load():
             #   leaves "all 88 scanned", nothing is reread, and the learned values stay empty forever (design trap).
             warn_once("winfmt", "Window-learning data format changed — relearning (v{old} → v{new})",
                       vars={"old": d.get("v"), "new": WIN_FMT})
+            # ⚠1M proof is kept: it needs more than 200k in one context, which no rule change can turn into a smaller window.
+            for k, v in (d.get("evidence") or {}).items():
+                if v.get("1000000"):
+                    _win_ev[k] = {1_000_000: set(v["1000000"])}
+            _win_seen.update({k: 1_000_000 for k, v in (d.get("sessions") or {}).items() if v == 1_000_000})
             return
         for k, v in (d.get("evidence") or {}).items():
             _win_ev[k] = {int(w): set(keys) for w, keys in v.items()}
@@ -96,7 +102,7 @@ def _compact_hist():
     try:
         with open(COMPACT_STATE_FILE, encoding="utf-8") as f:
             st = json.load(f)
-        since, val = float(st.get("since") or 0), st.get("value")
+        since, val = float(st.get("since") or 0), None if st.get("auto") is True else st.get("value")   # «auto» = unset
         if since > h[-1][0] and val != h[-1][1]:
             h.append((since, int(val) if val else None))
     except (OSError, ValueError, TypeError, AttributeError):
@@ -247,7 +253,10 @@ def _scan_windows(days=CLAUDE_SCAN_DAYS):
                             continue
                         if cm.get("trigger") != "auto":
                             continue                  # ★manual fires at points unrelated to the window
-                        w = _round_win(int(cm.get("preTokens") or 0))
+                        pt = int(cm.get("preTokens") or 0)
+                        w = _round_win(pt)
+                        if w == 200_000 and pt > w:
+                            w = 0                     # ⚠a 200k window cannot hold more than 200k
                         tc = _line_ts(d, mt)
                         if w and not _win_clean(w, _compact_cap(t0 if t0 is not None else tc, tc, hist)):
                             w = 0                     # ⚠caused by autoCompactWindow, not the model window

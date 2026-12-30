@@ -123,6 +123,10 @@ class TestCtx(Base):
         self.assertEqual(self.kinds(sess("a", ctx=85, win=100)), ["ctx85"])
         self.assertEqual(self.kinds(sess("a", ctx=95, win=100)), ["ctx95"])
 
+    def test_ctx_auto_compact_window_is_the_base(self):
+        self.assertEqual(self.kinds(sess("a", ctx=340, win=1000, cwin=350)), ["ctx95"])
+        self.assertEqual(self.kinds(sess("a", ctx=310, win=1000, cwin=350)), [])        # 88%: compaction clears it, nothing to do
+
     def test_ctx_ignored_when_done(self):
         self.assertEqual(self.kinds(sess("a", state="done", ctx=99, win=100)), [])
 

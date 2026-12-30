@@ -38,6 +38,8 @@ def load():
         importlib.import_module("chouette.file_owner").CLAUDE_PROJECTS = os.path.join(tmp, "no-projects")
         # ⚠Managed settings live outside every patched root: without this the machine's own system file is read.
         importlib.import_module("chouette.hook_managed").SYS_DIR = os.path.join(tmp, "no-managed")
+        # ⚠Every session row reads this for its auto-compact window: without it a row's % depends on the machine's settings.
+        importlib.import_module("chouette.compact_eta").SETTINGS_FILE = os.path.join(tmp, "no-settings.json")
         # ⚠The project list asks the commit index, which scans live transcripts: no feed here, and no live root either.
         importlib.import_module("chouette.pipeline_projects").FEEDS.clear()
         importlib.import_module("chouette.commit_link").CL_ROOT = os.path.join(tmp, "no-projects")

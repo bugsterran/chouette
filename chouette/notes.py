@@ -154,7 +154,7 @@ def _note_ctx(info):
     #   To revive: `MAILBOX_CARD_CTX=1`.
     if os.environ.get("MAILBOX_CARD_CTX") != "1":
         return
-    win, ctx = info.get("win") or 0, info.get("ctx") or 0
+    win, ctx = info.get("cwin") or info.get("win") or 0, info.get("ctx") or 0
     if not win or not ctx or info.get("state") == "done":
         return
     key = info.get("sid") or info.get("cwd") or info.get("id")   # per session, same reason as _note_transition
