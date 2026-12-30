@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 from tests._load import chouette, js_all
 from tests._node import node_e
@@ -51,12 +52,15 @@ class RecentList(unittest.TestCase):
             "_uidx_refresh": lambda: self.refresh.__setitem__(0, self.refresh[0] + 1),
             "sessions_rows": lambda **k: fake_sessions() or self.live_snap or [],
             "sid_alive": lambda s: s in self.alive, "_wt_of": lambda cwd: None,
-            "_cwd_from_slug": lambda sl: "", "_ctx_window": lambda m, c, key="", sid="": _fake_win(self, c, sid),
+            "_ctx_window": lambda m, c, key="", sid="": _fake_win(self, c, sid),
             "time": self.clock, "_recent_cache": {}, "_probe_memo": chouette("memo").BoundedMemo(64),
         }
         for k, v in patches.items():
             self.saved[k] = getattr(R, k)
             setattr(R, k, v)
+        p = mock.patch.object(chouette("ident"), "_cwd_from_slug", lambda sl: "")   # no disk lookup of the synthetic slug
+        p.start()
+        self.addCleanup(p.stop)
 
     def tearDown(self):
         for k, v in self.saved.items():
@@ -103,6 +107,12 @@ class RecentList(unittest.TestCase):
         self.assertNotIn("SECRET-PROMPT", json.dumps(out))
         self.assertFalse({"title", "task", "prompt", "reply"} & set(r))
         self.assertEqual(self.sess_calls[0], 1)          # one snapshot-helper call per list build
+
+    def test_cd_into_a_subfolder_keeps_the_session_folder(self):
+        # the row's cwd goes into the resume command, which finds the session only from its own folder
+        self.add(1, 60, cwd="/w/p/src")
+        r = R.recent_sessions(7)["rows"][0]
+        self.assertEqual((r["cwd"], r["name"]), ("/w/p", "p"))
 
     def test_pct_uses_the_hook_window_of_that_sid(self):
         # ⚠Without the sid the Recent % used the model estimate while the session row used the hook value.

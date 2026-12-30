@@ -7,6 +7,7 @@ from tests._load import chouette
 
 gv = chouette("git_rail")   # rail owner join moved from git_view (2026-09-25)
 fo = chouette("file_owner")
+ident = chouette("ident")
 
 
 def live(*sids, subs=()):
@@ -101,15 +102,16 @@ class TestRailOwners(unittest.TestCase):
         self.fake = {"/r/a.py": {("s1", "x1"): dict(self.unit(60), cwd="/wt/x"),
                                  ("s2", "x2"): dict(self.unit(30), cwd="/wt/y")}}
         self.homes = {"s1": "-r", "s2": "-r"}
-        saved = gv._cwd_from_slug
-        gv._cwd_from_slug = lambda name: "/r" if name == "-r" else ""
+        saved = ident._cwd_from_slug
+        ident._cwd_from_slug = lambda name: "/r" if name == "-r" else ""
         try:
             own = {o["sid"]: o for o in self.join([{"sid": "s1", "state": "run", "cwd": "/r"}], "a.py")["a.py"]["own"]}
         finally:
-            gv._cwd_from_slug = saved
+            ident._cwd_from_slug = saved
         self.assertEqual(own["s1"]["cwd"], "/r")          # on screen: the session row's cwd
         self.assertEqual(own["s2"]["cwd"], "/r")          # past session: cwd rebuilt from the project dir name
         self.assertEqual(gv._rail_pcwd("", "", "/wt/x"), "/wt/x")   # dir unknown: keep the edit's cwd
+        self.assertEqual(gv._rail_pcwd("-w-my-app", "", "/w/my.app/src"), "/w/my.app")   # cd'd session, name not restorable
 
     def test_rail_home_and_tid(self):
         import json, os, tempfile

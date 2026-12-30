@@ -12,7 +12,7 @@ from chouette.claude_roots import projects_dirs
 from chouette.memo import MISS, BoundedMemo
 from chouette.gitinfo import SHA_HEX_RE, empty_tree
 from chouette.git_view import RAIL_READ_MAX, _commits, _git_common_dir, _read_small, _repo_root
-from chouette.ident import _cwd_from_slug, _sid8, _slug, folder_name
+from chouette.ident import _home_cwd, _sid8, _slug, folder_name
 from chouette.sessions import sessions_snapshot
 from chouette.work import _sid_path
 
@@ -299,15 +299,7 @@ def _rail_home(fo, sid, *cwds):
 def _rail_pcwd(home, *cwds):
     """cwd for the work log: work.agent_work/_past_row only look under `_slug(cwd)`, so it must slug to `home`.
     ⚠The edit's own cwd can differ (worktree-isolated agent, cd'd session) — sending it made the popup fail."""
-    cwds = [c for c in cwds if c]
-    if home:
-        for c in cwds:
-            if _slug(c) == home:
-                return c
-        c = _cwd_from_slug(home)
-        if c and _slug(c) == home:
-            return c
-    return cwds[0] if cwds else ""
+    return _home_cwd(home, *cwds)
 
 
 def _rail_tid(fo, sid, aid, home):

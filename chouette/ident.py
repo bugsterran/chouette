@@ -247,6 +247,21 @@ def _cwd_from_slug(dirname):
     return path if _slug(path) == dirname and os.path.isdir(path) else ""
 
 
+def _home_cwd(dirname, *cwds):
+    """Folder a session was started in: the cwd or its ancestor that slugs to `dirname`, else the restored slug, else the first cwd."""
+    # ⚠Ancestors before `_cwd_from_slug`: that one guesses, and `my.app` next to a `my-app` would resolve to `my-app`.
+    cwds = [c for c in cwds if c]
+    for c in cwds:
+        while os.path.isabs(c):
+            if _slug(c) == dirname:
+                return c
+            up = os.path.dirname(c)
+            if up == c:
+                break
+            c = up
+    return _cwd_from_slug(dirname) or (cwds[0] if cwds else "")
+
+
 PROJ_ROOT_MAX = 512
 _PROJ_ROOT = BoundedMemo(PROJ_ROOT_MAX)   # cwd -> project root, hits only (no TTL, like gitinfo._GITROOT)
 # ⚠A miss (no usable git root) is kept only for PROJ_MISS_TTL: cached forever, a later `git init`/clone above the

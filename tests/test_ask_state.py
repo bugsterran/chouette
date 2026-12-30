@@ -1,6 +1,6 @@
 """A pending AskUserQuestion/ExitPlanMode is the user's turn («질문 대기»), not «도구 실행 중»/«생각 중».
 
-Synthetic transcript tails only — parse._tail_lines/_running_bg/_cwd_from_slug and every
+Synthetic transcript tails only — parse._tail_lines/_running_bg/_home_cwd and every
 file/git/otel reader of sessions._session_row are monkeypatched. No live file is read.
 """
 import json
@@ -57,7 +57,7 @@ class Patch(unittest.TestCase):
     def parse(self, lines):
         self.patch(parse, "_tail_lines", lambda fp, nbytes=0, limit=0: list(lines))
         self.patch(parse, "_running_bg", lambda fp: ([], [], []))
-        self.patch(parse, "_cwd_from_slug", lambda s: CWD)
+        self.patch(parse, "_home_cwd", lambda s, *c: CWD)
         return parse._parse_transcript("/x/-w-repo-s/s1.jsonl")
 
 
@@ -159,7 +159,7 @@ class ParseAndState(Patch):
         with open(fp, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         self.patch(parse, "_running_bg", lambda fp: ([], [], []))
-        self.patch(parse, "_cwd_from_slug", lambda s: CWD)
+        self.patch(parse, "_home_cwd", lambda s, *c: CWD)
         p = parse._parse_transcript(fp)
         reply = int(parse._line_ts(json.loads(lines[0]), 0))
         self.assertEqual(p["humanAt"], reply)

@@ -52,7 +52,7 @@ class SessionRowKeys(_Patch):
     def row(self, lines):
         self.patch(parse, "_tail_lines", lambda fp, nbytes=0, limit=0: list(lines))
         self.patch(parse, "_running_bg", lambda fp: ([], [], []))
-        self.patch(parse, "_cwd_from_slug", lambda s: CWD)
+        self.patch(parse, "_home_cwd", lambda s, *c: CWD)
         p = parse._parse_transcript("/x/-w-repo-m/s1.jsonl")
         for n, v in {"_ctx_window": lambda *a: (1000000, "obs"), "_otel_state": lambda sid: None,
                      "session_repos": lambda *a: [], "_wt_of": lambda *a: None, "mbox_of": lambda *a: ("", ""),

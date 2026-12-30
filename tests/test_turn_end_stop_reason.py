@@ -1,7 +1,7 @@
 """An assistant text line that closes the turn by itself (stop_reason end_turn/stop_sequence or a
 "<synthetic>" reply) is the turn-ended shape even with no turn_duration/stop_hook_summary after it.
 
-Synthetic transcript tails only — parse._tail_lines/_running_bg/_cwd_from_slug are monkeypatched.
+Synthetic transcript tails only — parse._tail_lines/_running_bg/_home_cwd are monkeypatched.
 """
 import json
 import unittest
@@ -35,7 +35,7 @@ class TurnEndByStopReason(unittest.TestCase):
     def parse(self, lines):
         self.patch(parse, "_tail_lines", lambda fp, nbytes=0, limit=0: list(lines))
         self.patch(parse, "_running_bg", lambda fp: ([], [], []))
-        self.patch(parse, "_cwd_from_slug", lambda s: CWD)
+        self.patch(parse, "_home_cwd", lambda s, *c: CWD)
         return parse._parse_transcript("/x/-w-repo-t/s1.jsonl")
 
     def st(self, p):

@@ -27,12 +27,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - History: "Copy resume command" names the account folder for a session of a second Claude account, and quotes the project path, so a path with a space works. The resume button in the session list quotes the path too.
 - Session tools and the context sources panel show the MCP servers, hooks, plugins and `CLAUDE.md` of the session's own Claude account. For a session of a second account they showed those of the main account.
 - Sessions: a session in a folder whose name has no Latin letter or digit, such as an all-Korean name, is shown under its own folder. It appeared as its parent folder, and as ended while it was still running.
+- Sessions: a session that moved into a subfolder is shown under its own folder in the session list and in the recent sessions, also when the folder name has a dot, an underscore or non-Latin letters. The copied resume command uses that folder too.
 - Timeline: the tokens of a finished subagent are no longer added a second time to the main session.
 - Chat and the note box in Session tools: text typed while a message is being sent is kept. The note box also no longer shows the note of the item picked before.
 - Two diff or file windows for different files with non-Latin names of the same length open separately.
 - To-do: after you toggle an item with the keyboard, the focus stays on that item when the list is re-sorted.
 - Tools: when the list could not be read, a "Retry" button is shown. The error used to stay for up to a minute.
 - Structure: closing "Source text" keeps the map's scroll position, cut names in a flow have a tooltip, and "Size" says so when a project has no code to show.
+- Structure: open "Source text" on the architecture map stays open when a session starts or ends. It used to close by itself.
 - Accessibility: tinted states in Session tools have enough contrast, the "Size" slider has a name, and the minimap is no longer a Tab stop.
 - The title of a session's work log is translated in the Korean interface.
 - Sessions: a background command started before `/clear` stays visible on the session that continues in that terminal, in its list and in "Attention", until it ends. It used to disappear while it was still running.

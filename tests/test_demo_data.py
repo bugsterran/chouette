@@ -45,7 +45,7 @@ def _real_session_row(t):
         {"type": "tool_use", "id": "a1", "name": "Agent", "input": {"description": "d", "prompt": SECRET}}]}})
     t.patch(parse, "_tail_lines", lambda fp, nbytes=0, limit=0: [line])
     t.patch(parse, "_running_bg", lambda fp: ([], [], []))
-    t.patch(parse, "_cwd_from_slug", lambda s: cwd)
+    t.patch(parse, "_home_cwd", lambda s, *c: cwd)
     p = parse._parse_transcript("/x/-w-repo-d/s1.jsonl")
     for n, v in {"_ctx_window": lambda *a: (1000000, "obs"), "_otel_state": lambda sid: None,
                  "session_repos": lambda *a: [], "_wt_of": lambda *a: None, "mbox_of": lambda *a: ("", ""),

@@ -61,6 +61,21 @@ function archZmApply(slot){
   archZmSize(s, z);
   archZmLabel(slot, z);
 }
+// Diagrams (map and focus layer) showing their «Source text» before a repaint: archKey, old .mmdv and scroller, scroll saved by the 81e toggle.
+function archSrcKeep(box){
+  return box.querySelectorAll ? Array.from(box.querySelectorAll('.archdg[data-k] .mmd.src'), w => { const g = w.closest('.archdg');
+    return { k: g.dataset.k, v: w.querySelector('.mmdv'), m: g.closest('.archmap,.archlym'), sc: w._mmdsc }; }) : [];
+}
+// After it: reopen them where the same archKey is drawn. ⚠_mmdsc holds elements: point it at the new ones, else closing the source scrolls detached nodes.
+function archSrcPut(box, ks){
+  box.querySelectorAll('.archdg[data-k]').forEach(g => {
+    const o = ks.find(x => x.k === g.dataset.k), w = o && g.querySelector('.mmd'), b = w && w.querySelector('.mmdtg');
+    if(!b) return;
+    w.classList.add('src'); b.classList.add('on'); b.setAttribute('aria-pressed', 'true');
+    const v = w.querySelector('.mmdv'), m = g.closest('.archmap,.archlym');
+    if(o.sc) w._mmdsc = o.sc.map(s => [s[0] === o.v ? v : s[0] === o.m ? m : s[0], s[1], s[2]]);
+  });
+}
 document.addEventListener('click', ev => {
   const b = ev.target && ev.target.closest ? ev.target.closest('.archdg [data-arz]') : null, am = b && b.closest('.archmap');
   if(!am) return;

@@ -211,7 +211,7 @@ class CompactEtaTest(unittest.TestCase):
         with open(self.fp, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         self.patch(parse, "_running_bg", lambda fp: ([], [], []))
-        self.patch(parse, "_cwd_from_slug", lambda s: cwd)
+        self.patch(parse, "_home_cwd", lambda s, *c: cwd)
         self.patch(parse, "_human_deep", lambda fp: 0)
         p = parse._parse_transcript(self.fp)
         self.assertEqual(p["ctxs"], [100000, 120000, 140000, 160000, 180000, 200000])

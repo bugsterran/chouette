@@ -622,6 +622,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ The click handler saves the scroll of `.mmdv` and its nearest scrolling ancestor before the class toggle and restores both when the source closes. ★`test_source_toggle_keeps_scroll` 466 → 0 → 466.
 - ⚠Save before `classList.toggle`: after it the values are already clamped.
 
+## Open «Source text» closed by itself when any session started, ended or changed order (`web/js/84j8-structure-arch-zoom.js` `archSrcKeep`, `archSrcPut`)
+- Cause: archPaint's `sig` holds the request candidates (sessions of every project), and the repaint draws the cached html, whose toggle is off; the open state lived only on the replaced `.mmd` node.
+- ⇒ archPaint reads the open diagrams before the rebuild and reopens the same archKey after it; the scroll saved by the toggle (`_mmdsc`) is pointed at the new elements. ★`test_open_source_survives_repaint`.
+- ⚠Do not take the candidates out of `sig`: the request button uses them.
+- ⚠Reopen after `archZmApply` and before `archScrollPut`: the open source has another scroll range.
+- ⚠Same project only: two checkouts of one commit share the archKey.
+
 ## Module names in flow steps and edge rows were cut with no way to read them (`84j6` `archEdTreeHtml`, `84j` `archEdgeRow`)
 - Cause: `.archen b` and `.archel` use an ellipsis but had no title.
 - ⇒ Both `<b>` and `.archel` carry the full text as title. ⚠Module names and labels are agent data: esc() in the attribute too.

@@ -8,7 +8,7 @@ from chouette.agents import slash
 from chouette.memo import BoundedMemo
 from chouette.redact import redact
 from chouette.transcript import _model_label
-from chouette.ident import _cwd_from_slug, _proj_name, proj_alias
+from chouette.ident import _home_cwd, _proj_name, proj_alias
 from chouette.usage_index import _uidx, _uidx_lock, _uidx_refresh
 from chouette.live import _ctx_window, sid_alive
 from chouette.gitinfo import _wt_of
@@ -156,7 +156,7 @@ def recent_sessions(days=7):
     # Only the keys 41b-sesrecent.js reads (name · branch · model · pct · age · gone · cwd/sid for the command).
     for mt, fp, sid, sl, sz, br in cand[:RECENT_CAP]:
         p = _probe(fp, mt, sz)
-        cwd = p["cwd"] or _cwd_from_slug(sl) or ""
+        cwd = _home_cwd(sl, p["cwd"])   # ⚠not the newest cwd: `claude --resume` finds the sid only from the session's own folder
         wt = _wt_of(cwd) if cwd and os.path.isdir(cwd) else None
         proj = _proj_name(cwd) or sl.lstrip("-") or "?"
         # ⚠sid lets the Stop-hook window win, as on the session row; no key: an ended file must not seed _win_seen.

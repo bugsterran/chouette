@@ -22,6 +22,7 @@ FNS += ["archModN", "archModTip"]   # header module count
 FNS.append("archDevListHtml")   # deviation filter list (archPaint calls it)
 FNS += ["archLyHtml", "archLyZoomPut", "archLyZoom", "archLyClose"]   # focus layer (archPaint / click / Esc call them)
 FNS += ["archDoneHere", "archDoneSeen", "archDoneHtml", "archDoneDot"]   # 84jc: «ready» mark (tab dot + line above the map)
+FNS += ["archSrcKeep", "archSrcPut", "mmdScrollSave"]   # 84j8: open «Source text» over a repaint (archPaint calls them), 81e toggle
 def _read(p):
     with open(p, encoding="utf-8") as fh:
         return fh.read()
@@ -67,6 +68,25 @@ EDGES = [{"from": "a", "to": "b", "kind": "uses", "label": "x", "ok": True, "est
          {"from": "c", "to": "a", "kind": "uses", "label": "", "ok": False, "est": False, "evidence": []}]
 MODS = [{"id": "a", "name": "A", "path": "a", "kind": "pkg"}, {"id": "b", "name": "B", "path": "b", "kind": "pkg"},
         {"id": "c", "name": "C", "path": "c", "kind": "pkg"}]
+
+# Fake box: each innerHTML write builds a new .archmap > .archdg > .mmd (with the diagram drawn) whose scroll range shrinks while the source shows.
+SRC_DOM = r"""
+const H = {}; Object.assign(document, { addEventListener: (t, f) => { H[t] = f; } }); globalThis.getComputedStyle = e => ({ overflowX: e.ov, overflowY: e.ov });
+function cl(){ const s = new Set(); return { contains: c => s.has(c), add: c => { s.add(c); }, toggle: (c, on = !s.has(c)) => { on ? s.add(c) : s.delete(c); return on; } }; }
+function scr(w, h, up, src){ let l = 0, t = 0; const o = { ov: 'auto', clientWidth: 1000, clientHeight: 700, parentElement: up };
+  const W = () => src() ? 1000 : w, Hh = () => src() ? 900 : h;
+  return Object.defineProperties(o, { scrollWidth: { get: W }, scrollHeight: { get: Hh },
+    scrollLeft: { get: () => (l = Math.min(l, W() - 1000)), set: x => { l = Math.min(x, W() - 1000); } }, scrollTop: { get: () => (t = Math.min(t, Hh() - 700)), set: x => { t = Math.min(x, Hh() - 700); } } }); }
+const box = { map: null, get innerHTML(){ return this.h || ''; }, set innerHTML(x){ this.h = x; const m = /data-k="([^"]*)"/.exec(x);
+    const w = { ov: 'visible', classList: cl() }, map = this.map = scr(2400, 1500, null, () => w.classList.contains('src'));
+    const g = { dataset: { k: m ? m[1] : '' }, drawn: x.includes('<M>'), parentElement: map, closest: q => q === '.archmap,.archlym' ? map : null, querySelector: q => q === '.mmd' && g.drawn ? w : null };
+    const v = { ov: 'visible', scrollLeft: 0, scrollTop: 0, parentElement: w }, b = { at: { 'aria-pressed': 'false' }, classList: cl(), closest: q => q === '.mmdtg' ? b : q === '.mmd' ? w : null, setAttribute(k, z){ b.at[k] = z; } };
+    Object.assign(w, { parentElement: g, closest: () => g, querySelector: q => q === '.mmdv' ? v : q === '.mmdtg' ? b : null }); Object.assign(this, { g, w, b }); },
+  querySelector(q){ return q === '.archmap' ? this.map : q === '.archdg' ? this.g : q === '.archtab' ? this.w || null : null; },
+  querySelectorAll(q){ return q === '.archdg[data-k]' ? [this.g] : q === '.archdg[data-k] .mmd.src' && this.w && this.g.drawn && this.w.classList.contains('src') ? [this.w] : []; } };
+const st = () => [box.w.classList.contains('src'), box.b.classList.contains('on'), box.b.at['aria-pressed'], box.map.scrollLeft, box.map.scrollTop];
+const click = () => { void box.map.scrollLeft; H.click({ target: box.b }); void box.map.scrollLeft; void box.map.scrollTop; };
+""" + re.search(r"^document\.addEventListener\('click'.*?^\}\);", _read(_SRC_P.replace("84j-structure-arch.js", "81e-structure-mermaid.js")), re.M | re.S).group(0) + "\n"
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -725,6 +745,37 @@ class ArchOverview(unittest.TestCase):
                 "strOn = ['/b']; archPaint(box, head); const b = [map.scrollLeft, map.scrollTop, list.scrollTop];"
                 "console.log(JSON.stringify([a, b]));")
         self.assertEqual(r, [[2424, 949, 30], [0, 0, 0]])
+
+    def test_open_source_survives_repaint(self):
+        # Poll repaint after a session of another project joins or the order changes: source stays open, closing it returns the map scroll.
+        r = run(SRC_DOM + "ARCH.cache['/r'] = Object.assign({ok: true, commit: 'c1'}, " + json.dumps(MAP) + "); ARCH.cache['/b'] = ARCH.cache['/r'];"
+                "globalThis.archMmd = src => '<M>'; const o = {}, all = [{sid: 's1', cwd: '/r'}, {sid: 's2', cwd: '/other'}, {sid: 's3', cwd: '/third'}];"
+                "const paint = () => { const n = box.map; archPaint(box, head); return n !== box.map; };"
+                "SESS = all.slice(0, 2); paint(); await new Promise(r => setTimeout(r, 5)); box._arsig = ''; paint();"
+                "box.map.scrollLeft = 466; box.map.scrollTop = 120; click(); box.map.scrollTop = 40; o.open = st(); o.same = paint();"
+                "SESS = all; o.join = [paint(), st()]; SESS = all.slice().reverse(); o.reorder = [paint(), st()];"
+                "click(); o.closed = st(); SESS = all; o.after = [paint(), st()];"
+                "click(); ARCH.full = true; ARCH.cache['/r'] = Object.assign({}, ARCH.cache['/r'], {commit: 'c2'}); paint(); await new Promise(r => setTimeout(r, 5)); o.newMap = st();"
+                "box._arsig = ''; paint(); o.newMap2 = st(); click(); o.reopen = st(); ARCH.cache['/b'] = ARCH.cache['/r']; strOn = ['/b']; paint(); o.sameKeyOtherProject = st();"
+                "console.log(JSON.stringify(o));")
+        opened, shut = [True, True, "true", 0, 40], [False, False, "false", 466, 120]
+        self.assertEqual(r["open"], opened)
+        self.assertFalse(r["same"])                       # unchanged sessions: no repaint
+        self.assertEqual(r["join"], [True, opened])       # [repainted, state]: the repaint itself must still happen
+        self.assertEqual(r["reorder"], [True, opened])
+        self.assertEqual(r["closed"], shut)               # the saved scroll moved to the new elements
+        self.assertEqual(r["after"], [True, shut])        # a closed one is not reopened
+        self.assertEqual(r["newMap"][:3], shut[:3])
+        self.assertEqual(r["newMap2"][:3], shut[:3])
+        self.assertEqual(r["reopen"][:3], opened[:3])
+        self.assertEqual(r["sameKeyOtherProject"][:3], shut[:3])   # two checkouts of one commit share the archKey
+
+    def test_open_source_reopens_before_scroll_restore(self):
+        paint = _SRC[_SRC.index("const ls = box._arls"):]
+        self.assertIn("archSrcPut(box, sk)", paint)
+        self.assertLess(paint.index("box.innerHTML = "), paint.index("archZmApply("))
+        self.assertLess(paint.index("archZmApply("), paint.index("archSrcPut(box, sk)"))
+        self.assertLess(paint.index("archSrcPut(box, sk)"), paint.index("archScrollPut(box, sm, sl, sd"))
 
     def test_toolbar_sticky_in_map(self):
         # Bar, notice and legend sit in one .archtop block that is sticky at the scroller's top-left.

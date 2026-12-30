@@ -5,7 +5,7 @@ import re
 from chouette.transcript import (_human_text, _line_ts, _noise_user, _reply_summary, _tail_lines,
     _tool_target, iso_epoch)
 from chouette import sess_strip   # module access: tests patch `sess_strip.head_ts`
-from chouette.ident import _cwd_from_slug
+from chouette.ident import _home_cwd
 from chouette.bgtasks import _running_bg
 from chouette.compact_eta import ctx_turns
 from chouette.parse_pmode import _pmode_of
@@ -462,15 +462,14 @@ def _ask_pending(rows, shp):
 
 
 def _session_cwd(fp, cwd):
-    """Session cwd from the transcript folder slug; the transcript's own cwd only when restoration fails."""
+    """Session cwd from the transcript folder slug; the transcript's own cwd only when no folder matches the slug."""
     # ★A session's identity is **the folder slug**. Using the `cwd` of the transcript's last line makes the name change constantly —
     #   tools running in subagents·subdirectories leave their own cwd (measured 2026-08-20:
     #   repo-A changed from `template` → `js`. The 400KB tail had two kinds of cwd:
     #   `…/webapp/template` 41 times · `…/webapp/template/js` 12 times — the last line won).
     #   The slug is where the session started so it does not change, and matches the `claude` process cwd too (liveness gets accurate as well).
     #   Path restoration costs isdir calls, so it is done **once here** (per poll it would add syscalls per session).
-    base = _cwd_from_slug(os.path.basename(os.path.dirname(fp)))
-    return base or cwd          # the slug is the source of truth · the transcript value only when restoration fails (folder renamed, etc.)
+    return _home_cwd(os.path.basename(os.path.dirname(fp)), cwd)
 
 
 def _use_rate(use):

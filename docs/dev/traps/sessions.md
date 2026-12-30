@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Sessions: state, subagents, external CLIs
 
+- ⚠**A session that ran `cd` into a subfolder was shown under that subfolder** (`ident._home_cwd` · `parse._session_cwd` · `recent.recent_sessions` · `git_rail._rail_pcwd`).
+  - Cause: `_cwd_from_slug` cannot restore a name with `.`, `_` or non-ASCII letters, so the newest cwd was used: wrong name, project cost 0, `done` instead of `wait`. The recent list took the newest cwd first for every name (★2026-12-30: 4 of 247 transcripts in 30 days), so its resume command failed too.
+  - ⇒ `_home_cwd(slug, *cwds)`: the cwd or its ancestor whose `_slug()` equals the folder name, then `_cwd_from_slug`, then the cwd itself. Tests `tests/test_ident_slug.py` `HomeCwd`, `tests/test_recent.py`.
+  - ⚠Do not try `_cwd_from_slug` first: `my.app` next to a `my-app` resolves to `my-app`.
+  - ⚠Do not use the transcript's newest `cwd` as the session's folder.
+
 - ⚠**A background job that waited for an answer left the list and «Attention» when its process ended** (`live_agents.waiting_view` · `sess_clear.waiting_now` · row `noproc`).
   - Cause: `claude agents --json` lists it as `state: blocked` without `pid`, and `_av_fetch` keeps entries with a pid only.
   - ⇒ These jobs are stored apart, per account, on a successful answer only. `_sessions` gives them an «ask» row past the age limit and the cap, with `noproc: true` and no path slot. No transcript = no row.

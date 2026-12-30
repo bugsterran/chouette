@@ -410,6 +410,7 @@ function archPaint(box, head){
     : typeof archEdTreeHtml === 'function' ? archEdTreeHtml(d, names, p, { op: ARCH.op, et: ARCH.et, dv: devAt, sn: devSn, lit: ARCH.lit && ARCH.lit.p === p ? ARCH.lit.flow : null })
     : '<ul class=archel-list>' + ord.map(o => archEdgeRow(o.e, names, o.i, ARCH.op === p + '\t' + o.i, o.io, devAt[o.i], devSn)).join('') + '</ul>';
   const ls = box._arls = { p, d, names, devAt, devSn, dvOn, base }, car = typeof archEdCaret === 'function' ? archEdCaret(box) : null;
+  const sk = same && typeof archSrcKeep === 'function' ? archSrcKeep(box) : [];   // open «Source text» (84j8)
   box.innerHTML = '<div class="strtab archtab">' + head(hn, '', hst + pre) + (rq ? '<div class=archck>' + rq + '</div>' : '') + msg
     + '<div class=archbody' + strSplitStyle('archbody') + '><div class=archmap' + (ly ? ' inert' : '') + '><div class=archtop>' + (typeof archPathHtml === 'function' ? archPathHtml(mods, d.groups, '', ARCH.scope && ARCH.scope.p === p ? ARCH.scope : null) : '') + archBarHtml(mods, edges, '', tests0, ARCH.full, pick, false, any)
     + (lay0 ? '' : '<div class="archmsg archnol" role=status>' + esc(T('No layers — redraw the diagram')) + '</div>')
@@ -421,6 +422,7 @@ function archPaint(box, head){
     + '<button type=button class=archrf data-arf title="' + esc(T('Reload now')) + '">↻</button></div>'
     + (typeof archEdBoxHtml === 'function' ? archEdBoxHtml(ls) : base()) + '</aside>') + strSplitGrip('archbody') + '</div></div>';
   if(typeof archZmApply === 'function') archZmApply(box.querySelector && box.querySelector('.archdg'));   // ⚠zoom first: a 1x svg clamps the restored scroll (84j8)
+  if(sk.length) archSrcPut(box, sk);   // ⚠before archScrollPut: the open source has its own scroll range
   const fs = ly && box.querySelector ? box.querySelector('.archly .archdg') : null;
   if(fs && typeof archLyZoomPut === 'function') archLyZoomPut(fs);   // layer zoom + route (s2 archFhRoute) before its scroll goes back
   archScrollPut(box, sm, sl, sd, slm);
