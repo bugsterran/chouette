@@ -128,6 +128,28 @@ class ArchEvLit(unittest.TestCase):
         self.assertEqual(r[4], {"p": "/r", "i": 2})                    # row still under the pointer keeps the hover
         self.assertIsNone(r[5])                                        # a repaint that lost the row drops it
 
+    def test_marker_follows_source_toggle(self):
+        # The real 81e toggle and 84j5 click listeners, in load order; an open source hides the drawing, so every edge rect is zero.
+        with open(os.path.join(WEB, "js", "81e-structure-mermaid.js"), encoding="utf-8") as fh:
+            src = fh.read()
+        clicks = "\n".join(m for s in (src, EVL) for m in re.findall(r"^document\.addEventListener\('click'.*?^\}\);", s, re.M | re.S))
+        r = run("const H = [], mk = []; document.addEventListener = (t, f) => H.push(f); globalThis.mmdScrollSave = () => []; let on = false, off = {left: 900, top: 100, right: 950, bottom: 120};"
+                "const seen = {left: 100, top: 100, right: 150, bottom: 120}, zero = {left: 0, top: 0, right: 0, bottom: 0}; let er = seen;"
+                "const w = {classList: {contains: () => on, toggle: () => (on = !on)}, querySelector: () => ({})};"
+                "const body = {getBoundingClientRect: () => ({left: 0, top: 0}), querySelector: () => mk[0] || null, appendChild(m){ mk.push(m); m.remove = () => mk.splice(mk.indexOf(m), 1); }};"
+                "const am = {clientWidth: 500, clientHeight: 400, clientLeft: 0, clientTop: 0, getBoundingClientRect: () => ({left: 0, top: 0}), closest: () => body,"
+                " querySelector: q => q === '.archdg .mmd.src' && on ? w : null, querySelectorAll: () => [{getBoundingClientRect: () => on ? zero : er}]};"
+                "const slot = {closest: () => am}, b = {classList: {toggle(){}}, setAttribute(){}, closest: q => q === '.mmd' ? w : q === '.archdg' ? slot : /\\.mmdtg$/.test(q) ? b : null};"
+                "globalThis.archViewRect = " + js_fn("archViewRect") + "; document.createElement = () => ({style: {}, setAttribute(){}});" + clicks +
+                "const click = () => H.forEach(f => f({target: b})), m = () => [on, mk.length ? mk[0].className : null], o = [];"
+                "archOffMark(slot); o.push(m()); click(); o.push(m()); archOffMark(slot); o.push(m()); click(); o.push(m());"      # edge in view: open, repaint while open, close
+                "er = off; archOffMark(slot); o.push(m()); click(); o.push(m()); archOffMark(slot); o.push(m()); click(); o.push(m());"   # edge off to the right: same steps
+                "console.log(JSON.stringify(o));")
+        self.assertEqual(r[:4], [[False, None], [True, None], [True, None], [False, None]])
+        self.assertEqual(r[4:], [[False, "archoff r"], [True, None], [True, None], [False, "archoff r"]])
+        names = sorted(os.listdir(os.path.join(WEB, "js")))
+        self.assertLess(names.index("81e-structure-mermaid.js"), names.index("84j5-structure-arch-evlit.js"))   # the toggle must run first
+
     def test_file_rules(self):
         self.assertNotRegex(EVL, r"[가-힣]")
         self.assertIsNone(re.search(r"^ARCH\.", EVL, re.M))

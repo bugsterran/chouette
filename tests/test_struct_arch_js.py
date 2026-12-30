@@ -23,6 +23,7 @@ FNS.append("archDevListHtml")   # deviation filter list (archPaint calls it)
 FNS += ["archLyHtml", "archLyZoomPut", "archLyZoom", "archLyClose"]   # focus layer (archPaint / click / Esc call them)
 FNS += ["archDoneHere", "archDoneSeen", "archDoneHtml", "archDoneDot"]   # 84jc: «ready» mark (tab dot + line above the map)
 FNS += ["archSrcKeep", "archSrcPut", "mmdScrollSave"]   # 84j8: open «Source text» over a repaint (archPaint calls them), 81e toggle
+FNS += ["archFocKeep", "archFocPut"]   # 84j8: keyboard focus over a repaint (archPaint calls them)
 def _read(p):
     with open(p, encoding="utf-8") as fh:
         return fh.read()
@@ -1222,6 +1223,70 @@ class ArchLayer(unittest.TestCase):
         self.assertIn(".archbody>.archly~.archdetp{z-index:5}", css)       # ≤1060 detail popover stays above the layer
         self.assertNotRegex(css, r"\.archly[^{]*\{[^}]*opacity")           # dim by backdrop colour, text stays readable
         self.assertRegex(css, r"\.archly-t>\.archbar\{flex:1 1 100%")      # bar owns its row: container-type makes its auto basis ~0
+
+
+# Fake page: each innerHTML write drops the focus to <body> and the map scroll to 0, and rebuilds the tab stops from the html. A <g> needs a tabindex to take focus.
+FOC_DOM = ("const A11Y_NATIVE = /^BUTTON$/; globalThis.CSS = {escape: x => x}; globalThis.getComputedStyle = () => ({cursor: 'pointer'}); const BODY = {}, FOC = [];"
+           + "".join("globalThis.%s = %s;" % (n, js_fn(n)) for n in ("a11yKey", "a11yOne", "archLyFocus", "archZmBar")) + r"""
+let AE = BODY, TABS = []; const outside = {tag: 'outside'};
+function tabStop(tag, at, ly){ const attributes = [...at.matchAll(/([\w-]+)(?:=(?:"([^"]*)"|([^\s>]+)))?/g)].map(m => ({name: m[1], value: m[2] || m[3] || ''}));
+  const get = n => (attributes.find(a => a.name === n) || {}).value;
+  return {tagName: tag, id: get('id') || '', ly, attributes, classList: (get('class') || '').split(' ').filter(Boolean), hasAttribute: n => get(n) !== undefined, setAttribute(n, v){ attributes.push({name: n, value: v}); },
+    set tabIndex(v){ this.setAttribute('tabindex', String(v)); }, closest: () => null, matches: () => false, key: n => get(n),
+    focus(o){ if(tag === 'BUTTON' || get('tabindex') !== undefined){ AE = this; FOC.push(!!(o && o.preventScroll)); } }}; }
+const map = {scrollTop: 0, scrollLeft: 0};
+const box = {h: '', get innerHTML(){ return this.h; }, set innerHTML(x){ this.h = x; if(TABS.includes(AE)) AE = BODY; Object.assign(map, {scrollTop: 0, scrollLeft: 0});
+    const l = x.indexOf('<div class=archly '), e = x.indexOf('<aside'); TABS = [...x.matchAll(/<(button|g) ([^>]*)>/g)].map(m => tabStop(m[1] === 'g' ? 'g' : 'BUTTON', m[2], l >= 0 && m.index > l && m.index < e)); },
+  contains: n => TABS.includes(n),
+  querySelector(q){ return q === '.archmap' ? map : q === '.archtab' ? {} : q === '.archly' && this.h.includes('<div class=archly ') ? {querySelector: () => TABS.find(t => t.classList[0] === 'archlyx')} : null; }};
+Object.assign(document, {body: BODY, documentElement: {}, querySelectorAll(sel){ const m = /^(\w+)(?:\.([\w-]+))?/.exec(sel), ds = [...sel.matchAll(/\[([\w-]+)="([^"]*)"\]/g)];
+  return TABS.filter(t => t.tagName.toLowerCase() === m[1] && (!m[2] || t.classList.includes(m[2])) && ds.every(d => t.key(d[1]) === d[2])); }});
+Object.defineProperty(document, 'activeElement', {get: () => AE, configurable: true});
+globalThis.archMmd = () => archZmBar() + '<g class=mmdn data-p=m0>'; globalThis.archFhHtml = () => '<button type=button class="archfh-n" data-p="m2">';
+const who = () => AE === BODY ? 'body' : AE.tag || [AE.tagName, AE.classList[0], AE.key('data-arz') || AE.key('data-p') || '', AE.ly].join(' ');
+let N = 0; const join = () => { const h = TABS; N++; SESS = SESS.concat([{sid: 'o' + N, cwd: '/other' + N}]); archPaint(box, head); return h !== TABS; };   // a session of another project starts
+const put = (k, v, ly) => { AE = TABS.find(t => t.key(k) === v && t.ly === ly); map.scrollTop = 120; map.scrollLeft = 46; FOC.length = 0; const a = who(), r = join(); return [a, r, who(), FOC.slice(), map.scrollTop, map.scrollLeft]; };
+const start = async () => { SESS = [{sid: 's1', cwd: '/r'}]; archPaint(box, head); await new Promise(f => setTimeout(f, 5)); box._arsig = ''; archPaint(box, head); };
+""")
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class ArchFocusKept(unittest.TestCase):
+    """A repaint nobody asked for (a session of another project starts) keeps the keyboard focus and the scroll."""
+
+    def kept(self, r, name):
+        self.assertEqual(r, [name, True, name, [True], 120, 46])   # same control, focused once with preventScroll, map not moved
+
+    def test_map_controls_keep_focus(self):
+        r = run(FOC_DOM + "ARCH.cache['/r'] = " + json.dumps(LY_MAP) + "; await start();"
+                "const o = [put('data-arz', '1', false), put('data-p', 'm0', false)]; AE = outside; FOC.length = 0; o.push([join(), who(), FOC.length]);"
+                "put('data-arz', '1', false); ARCH.svg = {}; FOC.length = 0; join(); o.push([who(), FOC.length]);"   # map redrawn: the button is not there yet
+                "console.log(JSON.stringify(o));")
+        self.kept(r[0], "BUTTON archzm-b 1 false")
+        self.kept(r[1], "g mmdn m0 false")                          # svg node: gets its tabindex back first
+        self.assertEqual(r[2], [True, "outside", 0])                # focus elsewhere is not pulled in
+        self.assertEqual(r[3], ["body", 0])                         # control gone: nothing else is focused
+
+    def test_layer_keeps_focus_and_open_still_moves_it(self):
+        r = run(FOC_DOM + "ARCH.cache['/r'] = " + json.dumps(LY_MAP) + "; await start(); AE = TABS.find(t => t.key('data-arz') === '1'); const o = [];"
+                "ARCH.sel = {p: '/r', id: 'b'}; archPaint(box, head); o.push(who());"                # opened by a press
+                "o.push(put('data-p', 'm2', true), put('data-arz', '1', true));"
+                "AE = TABS.find(t => t.key('data-p') === 'm2' && t.ly); ARCH.sel = {p: '/r', id: 'c'}; archPaint(box, head); o.push(who());"   # drilling opens another one
+                "AE = BODY; join(); o.push(who()); console.log(JSON.stringify(o));")
+        self.assertEqual(r[0], "BUTTON archlyx  true")
+        self.kept(r[1], "BUTTON archfh-n m2 true")
+        self.kept(r[2], "BUTTON archzm-b 1 true")                   # the layer's button, not the map's one with the same data-arz
+        self.assertEqual(r[3:], ["BUTTON archlyx  true"] * 2)       # a dropped focus still goes to ×
+
+    def test_flow_view_keeps_focus(self):
+        d = {"ok": True, "commit": "c1", "modules": MODS, "edges": EDGES, "flows": FLOWS}
+        r = run_flow(FOC_DOM + "ARCH.cache['/r'] = " + json.dumps(d) + "; ARCH.flow = {p: '/r', id: 'sync'}; SESS = [{sid: 's1', cwd: '/r'}]; archPaint(box, head);"
+                     "console.log(JSON.stringify([box.innerHTML.includes('archfdg'), put('data-arf', '', false)]));")
+        self.assertTrue(r[0])
+        self.kept(r[1], "BUTTON archrf  false")
+
+    def test_search_box_keeps_its_own_restore(self):
+        self.assertIn("if(fk && !car) archFocPut(box, fk);", _SRC)
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

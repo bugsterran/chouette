@@ -401,8 +401,9 @@ function archPaint(box, head){
   const fhd = d.stale ? archStatusHtml(p, archReqBtn(p, home, cands, d)) : hst;
   const hn = typeof archChipsHtml === 'function' ? archChipsHtml(archHeadNote(d, dvOn)) : archHeadNote(d, dvOn);   // typeof: unit tests load archPaint without the fold helpers
   const fit = () => { if(typeof archChipFit === 'function') archChipFit(box); };
+  const fk = same && !lyNew && typeof archFocKeep === 'function' ? archFocKeep(box) : null;   // 84j8 · ⚠not on lyNew: an opened layer takes the focus itself
   if(fl){ box.innerHTML = '<div class="strtab archtab">' + head(hn, '', fhd) + (d.stale && req ? '<div class=archck>' + req + '</div>' : '') + msg + archFlowBody(fa.fls, fa.fi, names) + '</div>';
-    archScrollPut(box, sm, sl); archFlowMark(box.querySelector && box.querySelector('.archfdg svg'), fl); fit(); return; }
+    archScrollPut(box, sm, sl); if(fk) archFocPut(box, fk); archFlowMark(box.querySelector && box.querySelector('.archfdg svg'), fl); fit(); return; }
   const pick = fa ? archFlowPick(fa.fls, ARCH.lit && ARCH.lit.p === p ? ARCH.lit.flow : '') : '';
   const ly = sel && typeof archLyHtml === 'function' ? archLyHtml(d, mods, edges, sel, si, tests, pick, any) : '';   // 84j3
   // «Edges» list without a search: the flagged edges, the flow tree (84j6) or the flat list. ⚠Reads ARCH live: the search (84je) calls it again without a repaint.
@@ -426,6 +427,7 @@ function archPaint(box, head){
   const fs = ly && box.querySelector ? box.querySelector('.archly .archdg') : null;
   if(fs && typeof archLyZoomPut === 'function') archLyZoomPut(fs);   // layer zoom + route (s2 archFhRoute) before its scroll goes back
   archScrollPut(box, sm, sl, sd, slm);
+  if(fk && !car) archFocPut(box, fk);   // ⚠before archLyFocus, which moves a dropped focus to × · the search box has its own restore (car)
   if(ly && typeof archLyFocus === 'function') archLyFocus(box);   // 84j3: modal layer takes focus only when the repaint dropped it
   if(car) archEdCaretPut(box, car);
   if(typeof archLitNow === 'function') archLitNow(box.querySelector && box.querySelector('.archdg'));   // cached svg: lit classes go back on (the layer too)

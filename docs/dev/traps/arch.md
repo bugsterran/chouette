@@ -642,3 +642,14 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: only an empty `snaps` list was caught; snapshots whose `areas` are empty went on to the canvas.
 - ⇒ When no snapshot has an area with lines, the «No structure to read» message shows with the selects and the «Excluded» line of the last snapshot.
 - ⚠Test all snapshots, not the shown one: an empty early snapshot must still draw. The slider's name is `aria-label` «Snapshot».
+
+## Keyboard focus on the map was lost when any session started or ended (`web/js/84j-structure-arch.js` `archPaint`, `web/js/84j8-structure-arch-zoom.js` `archFocKeep`, `archFocPut`)
+- Cause: the repaint replaces `box.innerHTML`, and 98-a11y `a11yRestore` tracks only `data-kb` / role=button nodes, so a native button ended on `<body>`; with the focus layer open `archLyFocus` then took the × button.
+- ⇒ archPaint takes `a11yKey` of the focused control before the rebuild (map and flow view) and focuses the same one after `archScrollPut`, before `archLyFocus`. ★`ArchFocusKept`.
+- ⚠Not on `lyNew` (an opened layer takes the focus itself) and not for the search box (`archEdCaret` restores it with its caret).
+- ⚠`a11yKey` counts over the whole document: the map and the layer both have `[data-arz]` buttons, so never look the control up inside one of them.
+
+## «← Off screen» showed for an edge in plain view (`web/js/84j5-structure-arch-evlit.js` `archOffMark`)
+- Cause: an open «Source text» hides the drawing, so edge rects are 0,0,0,0 and `archOffPos` reads them as off to the left; closing it at scroll 0,0 sends no scroll event, so the marker stayed.
+- ⇒ `archOffMark` shows no marker while the map's source is open, and a click on `.archmap .mmdtg` runs it again. ★`test_marker_follows_source_toggle`.
+- ⚠The click listener must load after the 81e toggle (file order): before it, the rects are those of the old state.

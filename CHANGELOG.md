@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Structure: keyboard focus on the architecture map stays on the same button when the map refreshes because a session started or ended. It was lost, and with a module open it jumped to the close button.
+- Structure: the "Off screen" marker on the architecture map no longer appears for a connection that is in view after "Source text" was opened or closed.
+
 ## [0.31.0] - 2026-12-30
 
 **Highlights**

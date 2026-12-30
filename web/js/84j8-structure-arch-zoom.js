@@ -76,6 +76,17 @@ function archSrcPut(box, ks){
     if(o.sc) w._mmdsc = o.sc.map(s => [s[0] === o.v ? v : s[0] === o.m ? m : s[0], s[1], s[2]]);
   });
 }
+// Focused control of the box before a repaint (98 a11yKey), null when focus is elsewhere; archFocPut focuses the same control after it.
+function archFocKeep(box){
+  const a = document.activeElement;
+  return a && box.contains && box.contains(a) && typeof a11yKey === 'function' ? a11yKey(a) : null;
+}
+function archFocPut(box, k){
+  const el = document.querySelectorAll(k.sel)[k.i];   // ⚠document-wide index, as in a11yKey
+  if(!el || !box.contains(el)) return;
+  a11yOne(el);   // a new svg node has no tabindex yet
+  el.focus({ preventScroll: true });
+}
 document.addEventListener('click', ev => {
   const b = ev.target && ev.target.closest ? ev.target.closest('.archdg [data-arz]') : null, am = b && b.closest('.archmap');
   if(!am) return;

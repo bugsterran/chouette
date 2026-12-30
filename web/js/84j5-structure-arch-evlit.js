@@ -43,7 +43,7 @@ function archOffMark(slot){
   let r = null;
   es.forEach(g => { const b = g.getBoundingClientRect();
     r = r ? { left: Math.min(r.left, b.left), top: Math.min(r.top, b.top), right: Math.max(r.right, b.right), bottom: Math.max(r.bottom, b.bottom) } : b; });
-  const at = r && v ? archOffPos(r, v) : null;
+  const at = r && v && !am.querySelector('.archdg .mmd.src') ? archOffPos(r, v) : null;   // ⚠open «Source text» hides the drawing: its rects are all 0, which reads as off to the left
   if(!at){ if(old) old.remove(); return; }
   const m = old || document.createElement('div'), o = body.getBoundingClientRect();
   if(!old){ m.setAttribute('aria-hidden', 'true'); body.appendChild(m); }
@@ -66,6 +66,11 @@ document.addEventListener('pointerout', ev => {
   const t = ev.target && ev.target.closest ? ev.target : null, li = t && t.closest('.archtab .arche'), r = ev.relatedTarget;
   if(!li || !ARCH_EVL || (r && (li.contains(r) || (r.closest && r.closest('.archtab .arche'))))) return;   // ⚠into another row (or a node's own child): its pointerover takes over, no blink
   ARCH_EVL = null; archEvlPaint(li);
+});
+// «Source text» toggled: re-check the marker, a map at 0,0 sends no scroll event. ⚠Runs after the 81e toggle listener (load order).
+document.addEventListener('click', ev => {
+  const b = ev.target && ev.target.closest ? ev.target.closest('.archtab .archmap .mmdtg') : null, g = b && b.closest('.archdg');
+  if(g) archOffMark(g);
 });
 // ⚠scroll does not bubble: capture phase, one reposition per frame, only while a marker could show.
 document.addEventListener('scroll', ev => {
