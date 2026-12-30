@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-30
+
+**Highlights**
+
+- Findings, Overview and Harness: a test run that failed or died no longer counts as passed because of a passing summary left in its output, and a run cut by `tail`, `head` or `grep` shows as unknown when the cut could hide a failure.
+- Branches and the source editor: running sessions are looked up at the moment you confirm, so a direct git operation or a save no longer runs under a live session that Chouette had missed; if the lookup fails, it is refused.
+- Setup: `chouette setup-claude --write` now adds every hook, and only once, so run it once more if you set up by hand; `chouette setup-claude --remove` disconnects Claude Code, and changing the port with `chouette start` no longer leaves a second viewer running.
+
 ### Added
 
 - `chouette setup-claude --remove` disconnects Claude Code after a manual setup: it removes Chouette's hooks and MCP server from every account folder, also when the clone was already moved or deleted. It shows the changes, asks once and backs up each file first.
@@ -26,8 +34,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sessions: for a session of a second Claude account, the terminal button copies a command that names the account folder. Without it, `claude attach` and `claude --resume` did not find the session.
 - History: "Copy resume command" names the account folder for a session of a second Claude account, and quotes the project path, so a path with a space works. The resume button in the session list quotes the path too.
 - Session tools and the context sources panel show the MCP servers, hooks, plugins and `CLAUDE.md` of the session's own Claude account. For a session of a second account they showed those of the main account.
+- Sessions: a session of a second Claude account that leads an agent team shows its "Team" block also when both accounts share one history folder. The block was missing there.
 - Sessions: a session in a folder whose name has no Latin letter or digit, such as an all-Korean name, is shown under its own folder. It appeared as its parent folder, and as ended while it was still running.
-- Sessions: a session that moved into a subfolder is shown under its own folder in the session list and in the recent sessions, also when the folder name has a dot, an underscore or non-Latin letters. The copied resume command uses that folder too.
+- Sessions: a session that moved into a subfolder is shown under its own folder in the session list and in the recent sessions, also when the folder name has a dot, an underscore or non-Latin letters. The copied resume command uses that folder too. With such a name, the project cost was also shown as 0, and a waiting session could appear as ended.
 - Timeline: the tokens of a finished subagent are no longer added a second time to the main session.
 - Chat and the note box in Session tools: text typed while a message is being sent is kept. The note box also no longer shows the note of the item picked before.
 - Two diff or file windows for different files with non-Latin names of the same length open separately.
@@ -68,7 +77,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Findings, Overview and Harness: a Go or Cargo test run cut by `head` or `grep` no longer counts as passed, and failed Mocha tests are counted when another tool passes in the same command.
 - Findings, Overview and Harness: `npm test` and other scripts no longer count as passed when their output was cut, for example by `tail`, or was too long to read in full. A failure of the first test tool or workspace could be hidden above the last summary. Such a run now shows as unknown, unless a failure is visible. The same goes for `pnpm --filter` with a pattern, which runs the tests once per package, and for `set pipefail` without `-o`, which the shell ignores.
 - Findings, Overview and Harness: a failed test run no longer counts as passed when `grep`, `tail` or `head` left only a passing summary, for example when the coverage limit was missed. This needs `set -o pipefail`; the run now shows as unknown.
-- Pipelines: the check that review findings carry their evidence also reads a "BLOCKING" heading without a colon.
 - `chouette start --install-service --port N` no longer leaves a second viewer running, and a refused command no longer changes the saved port. After such a refusal, the next restart of the service could leave no viewer at all.
 - `chouette start --port N` next to a running login service starts nothing and prints how to move the service. It used to start a second viewer.
 - `chouette start --install-service` says when the installed service runs the code of another folder, or of one that is gone, and prints the commands to replace it. `chouette doctor` suggests restarting an installed service instead of starting a second viewer.
@@ -88,7 +96,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Branches: "Stash pop" is refused when another session has stashed something since the preview. It used to take that session's stash.
 - Findings, Overview and Harness: a test run that died without a summary no longer counts as passed when a Go or Cargo run in the same command passed. Two Go or Cargo runs that are both piped through `tail` now show as unknown.
 - Findings, Overview and Harness: a `cargo nextest` run without any tests no longer shows as passed or failed.
-- Findings: the text after a request says "no scored re-run yet" instead of "waiting for a re-run", which was also shown when a later run had no gate result.
 - Harness: stage titles are translated in the note about a missing agent or skill.
 - `chouette doctor` and the other commands print hints that work as typed when you use another port or run `chouette_cli.py` from a different folder.
 
@@ -1699,7 +1706,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - launchd labels default to neutral `io.chouette.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
-[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/bugsterran/chouette/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/bugsterran/chouette/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/bugsterran/chouette/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/bugsterran/chouette/compare/v0.27.0...v0.28.0
