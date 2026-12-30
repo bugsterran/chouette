@@ -132,10 +132,11 @@ function paintHist(){
     shown += all.length;
     const rows = all.map(x => {
       if(x.plat && x.plat !== 'cc') return histGmRow(x);
-      const rz = (x.sid && x.sid.length > 8 && x.cwd && x.plat === 'cc')
+      const rzc = (x.sid && x.sid.length > 8 && x.cwd && x.plat === 'cc') ? resumeCmd(x.cwd, x.sid, x.acctDir) : '';
+      const rz = rzc
         // A worded button: a bare «↻» read as «refresh», but it copies the resume command.
-        ? '<button type=button class="srz hsrz" data-rz="'+esc('cd '+x.cwd+' && claude --resume '+x.sid)
-          + '" aria-label="'+esc(T('Copy resume command'))+'" title="'+esc(T('Copy resume command'))+': cd '+esc(x.cwd)+' &amp;&amp; claude --resume '+esc(x.sid)+'">'
+        ? '<button type=button class="srz hsrz" data-rz="'+esc(rzc)
+          + '" aria-label="'+esc(T('Copy resume command'))+'" title="'+esc(T('Copy resume command'))+': '+esc(rzc)+'">'
           // Below 1100 only the icon shows (60-sessions.css); the label stays in aria-label/title
           + '<svg class=ic viewBox="0 0 16 16" aria-hidden=true><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5"/></svg>'
           + '<span class=hsrzl>'+esc(T('Copy resume command'))+'</span></button>' : '';

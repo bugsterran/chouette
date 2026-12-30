@@ -12,7 +12,7 @@ from tests._node import node_e
 
 FNS = ("acctList", "mainAcct", "mainAcctOk", "lsGet", "lsSet", "lsDel", "acctLabel", "acctPick", "acctInPick",
        "acctPickHtml", "acctPickFocusId", "acctPickWire", "acctOthHtml", "acctOthClick",
-       "costUnp", "histMatch", "histExtKeys", "histDayTot", "histProjs", "histProjHtml", "paintHist")
+       "costUnp", "histMatch", "histExtKeys", "histDayTot", "histProjs", "histProjHtml", "paintHist", "shq", "resumeCmd")
 
 STUBS = r"""
 let ACCTS = [], STORE = {}, TB = '', HIST = null, histDays = 7, histBusy = 0, histWant = 0, histProj = [], histQ = '';
@@ -56,6 +56,10 @@ STORE['mbAcctPick.hist'] = 'work'; paintHist(); R.work = snap();
 STORE['mbAcctPick.hist'] = 'me'; paintHist(); R.me = snap();
 ACC_OTH.hist = 1; paintHist(); R.open = snap(); delete ACC_OTH.hist;
 STORE = {'mbAcctPick.sess': 'work', 'mbAcctPick.time': 'work'}; paintHist(); R.indep = snap();
+const RW = (sid, o) => Object.assign({date: '2026-10-02', sid, plat: 'cc', project: 'a', cwd: '/w/a b', from: 1, to: 2, tok: 1, cost: 0}, o);
+STORE = {}; HIST = {ok: true, days: 7, list: [{date: '2026-10-02', n: 2, tok: 2, cost: 0, rows: [
+  RW('aaaaaaaa-1111'), RW('bbbbbbbb-2222', {acct: 'work', acctDir: '/h/.claude-work'})]}]};
+paintHist(); R.rz = (BOX.innerHTML.match(/data-rz="[^"]*"/g) || []).map(s => s.slice(9, -1).replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
 """
 
 
@@ -109,6 +113,11 @@ class HistAcctPick(unittest.TestCase):
 
     def test_independent_of_sessions_and_timeline(self):
         self.assertEqual(self.R["indep"]["body"], self.R["all"]["body"])
+
+    def test_resume_command_names_the_account_folder(self):
+        self.assertEqual(sorted(self.R["rz"]), [
+            "cd '/w/a b' && CLAUDE_CONFIG_DIR='/h/.claude-work' claude --resume bbbbbbbb-2222",
+            "cd '/w/a b' && claude --resume aaaaaaaa-1111"])
 
 
 if __name__ == "__main__":

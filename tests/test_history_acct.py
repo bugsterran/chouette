@@ -69,8 +69,9 @@ class HistAcct(unittest.TestCase):
 
     def test_non_primary_only(self):
         rows, d = self._rows()
-        self.assertEqual(rows["work"]["acct"], "work")
+        self.assertEqual((rows["work"]["acct"], rows["work"]["acctDir"]), ("work", "/acct/work"))   # the dir goes into the resume command
         self.assertNotIn("acct", rows["prim"])
+        self.assertNotIn("acctDir", rows["prim"])
         self.assertNotIn("acct", d["gm"]["rows"][0])
 
     def test_subagent_only_row_takes_parent(self):

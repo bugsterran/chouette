@@ -207,7 +207,7 @@ def history(days=7):
                 md = _model_disp(mdl)             # tier/TTL keys merge into one model
                 a["m"][md] = a["m"].get(md, 0) + t
     cw = {}                                   # slug -> cwd (isdir once per slug)
-    ac = {}                                   # sid -> account label ('' = primary)
+    ac = {}                                   # sid -> (account label, config dir), ('', '') = primary
     byd = {}
     for a in agg.values():
         slug = a["slug"]
@@ -231,11 +231,12 @@ def history(days=7):
             "title": a["tb"][0], "branch": a["tb"][1], "runFrom": rf, "runTo": rt})
         if a["unp"]:                          # key only when there is something to say (goldens stay byte-equal)
             byd[a["date"]][-1]["unp"] = a["unp"]
-        # Account picker filter key; primary rows get no key so the goldens stay byte-equal (as timeline.py).
+        # acct = account picker filter key, acctDir = for the resume command; primary rows get no key so the goldens stay byte-equal (as timeline.py).
         if a["sid"] not in ac:
-            ac[a["sid"]] = claude_roots.acct_of(a["sid"], a["fp"])[0]
-        if ac[a["sid"]]:
-            byd[a["date"]][-1]["acct"] = ac[a["sid"]]
+            ac[a["sid"]] = claude_roots.acct_of(a["sid"], a["fp"])
+        lab, adir = ac[a["sid"]]
+        if lab:
+            byd[a["date"]][-1].update(acct=lab, acctDir=adir)
     out = {"ok": True, "days": days, "at": time.time(), "n": len(agg), "list": [
         {"date": d, "n": len(rs), "tok": sum(r["tok"] for r in rs),
          "cost": round(sum(r["cost"] for r in rs), 4),
