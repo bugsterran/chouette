@@ -61,6 +61,10 @@ class RecentList(unittest.TestCase):
         p = mock.patch.object(chouette("ident"), "_cwd_from_slug", lambda sl: "")   # no disk lookup of the synthetic slug
         p.start()
         self.addCleanup(p.stop)
+        self.cwin = {}                               # sid -> auto-compact window; never the machine's settings.json
+        p = mock.patch.object(R.compact_eta, "pct_win", lambda fp, sid, model, win: min(win, self.cwin.get(sid, win)))
+        p.start()
+        self.addCleanup(p.stop)
 
     def tearDown(self):
         for k, v in self.saved.items():
@@ -121,6 +125,9 @@ class RecentList(unittest.TestCase):
         self.hook = {a: 1_000_000}
         pct = {r["sid"]: r["pct"] for r in R.recent_sessions(7)["rows"]}
         self.assertEqual((pct[a], pct[b]), (10, 50))
+        self.cwin = {a: 400_000}                     # the auto-compact window, as on the session row
+        R._recent_cache.clear()
+        self.assertEqual({r["sid"]: r["pct"] for r in R.recent_sessions(7)["rows"]}[a], 25)
 
     def test_agent_desc_is_the_only_tool_input_kept(self):
         sid = self.add(1, 60)

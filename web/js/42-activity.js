@@ -174,7 +174,7 @@ function actHovHtml(k){
   add('Session', esc(sid8(x.sid || x.id || '')));
   add('Model', esc(x.model || ''));
   if((x.sub || []).length) add('Subagents', esc(String(x.sub.length)));
-  if(x.win && x.ctx) add('Context', esc(Math.round(x.ctx / x.win * 100) + '%'));
+  if(x.win && x.ctx) add('Context', esc(Math.round(x.ctx / (x.cwin || x.win) * 100) + '%'));
   add('Path', esc(x.cwd || ''));
   return '<div class=tlhch>' + esc(actProj(x)) + '</div><dl>' + rows.join('') + '</dl>'
     + '<div class=tlhcf>' + esc(T('Click to show it in the Attention list')) + '</div>';

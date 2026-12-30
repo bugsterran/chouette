@@ -11,7 +11,7 @@ function buildSessions(){
   // Ended sessions are listed only under «Recently ended sessions» (41b); the rest scroll in this area.
   //   The server sorts state-first (working → awaiting input → unknown → finished), then by recent activity within a state.
   const stOK = x => !stFil
-    || (stFil === 'hot' ? (x.win && x.ctx && x.ctx / x.win >= 0.85)
+    || (stFil === 'hot' ? (x.win && x.ctx && x.ctx / (x.cwin || x.win) >= 0.85)
     : (stFil === 'blocked' ? !!x.blocked : x.state === stFil));
   const pass = x => (!idleMin || isIdle(x, idleMin)) && (!gitFil || hasGit(x, gitFil)) && stOK(x);
   const live = SESS.filter(x => x.state !== 'done'), act0 = live.filter(pass);

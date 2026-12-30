@@ -120,8 +120,8 @@ function sstSesCls(m){ return m >= 120 ? 's-hot' : (m >= 60 ? 's-mid' : 's-ok');
 function sstSesLen(m){ return m < 120 ? m+'m' : (m < 1440 ? Math.floor(m/60)+'h'+(m%60)+'m' : Math.floor(m/1440)+'d'+Math.floor(m%1440/60)+'h'); }
 // Context segment [class, keep, label, title] or null when there is no context reading (external rows send ctx 0).
 function sstCtx(x){
-  // ★The ceiling is **the model window**, not ours (1m sessions ~1M · 200k models ~200k). Reaching it, the harness
-  //   auto-compacts and this number drops sharply — so we don't clamp and use the value as-is.
+  // ★The ceiling is the auto-compact window (x.cwin), as in Claude Code's own status line; x.win (the model window) when cwin is absent.
+  //   ⚠Never the model window alone: ★182K read 18% here and 52% in the CLI under a 350K setting. Compaction makes the number drop, so no clamp.
   //   From 1000k it is shown in M (more digits made the row jitter).
   // ★% is better (2026-08-19) — absolute values mean nothing without the model window (150k on a 200k model is nearly full).
   //   Models with unknown windows get no % and no bar, only the absolute value (a bar over an unknown limit would be false).
@@ -129,17 +129,17 @@ function sstCtx(x){
   if(!k) return null;
   // Uppercase K/M to match fmtTok («264M» · «1.7B») — one token notation across the UI.
   const abs = k>=1000 ? (x.ctx/1e6).toFixed(2).replace(/0$/,'')+'M' : k+'K';
-  const pct = (x.win && x.ctx) ? Math.round(x.ctx/x.win*100) : 0;
+  const cw = x.cwin || x.win, pct = (cw && x.ctx) ? Math.round(x.ctx/cw*100) : 0;
   const est = pct && x.winSrc === 'model';        // window learned from **another session of the same model** (estimate)
   // ★Evidence goes in the tooltip — window detection is observational, and if "where does this % come from" can't be asked it can't be trusted.
-  const winLbl = x.win>=1000000 ? '1M' : Math.round(x.win/1000)+'K';
+  const lbl = w => w>=1000000 ? '1M' : Math.round(w/1000)+'K', winLbl = lbl(x.win);
   const basis = est
     ? TV({msg: 'estimate — a {w} window was observed in {n} {m} sessions on this machine (auto-compaction point or over 200K). This session has not passed 200K yet, so it has not proven it itself',
           vars: {w: winLbl, n: (x.winN||0), m: x.model || T('same-model')}})
     // 'hook' = window reported by the CLI's Stop hook (strongest basis), solid like 'obs'.
     : x.winSrc === 'hook' ? T('window reported by Claude Code for this session')
     : T('proven by this session — seen over 200K, or its own auto-compaction point');
-  const tip = (pct ? abs+' / '+winLbl+T(' window · ')+basis
+  const tip = (pct ? abs+' / '+(x.cwin ? lbl(x.cwin)+T(' auto-compact window · model window ')+winLbl+' · ' : winLbl+T(' window · '))+basis
                    : abs+T(' (window unknown — no auto-compaction seen for this model yet, so no %)'))
     + T(' · as of the last response (cache read + write + input) · drops via auto-compaction when it hits the window');
   return ['sst-cx'+ctxCls(pct)+(est ? ' est' : ''), 1, 'ctx:'+(pct ? sstBar(pct)+pct+'%' : abs), tip];

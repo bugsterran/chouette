@@ -85,6 +85,14 @@ class SessStripJs(unittest.TestCase):
         (h,) = strips([{"model": "m", "ctx": 150000}])
         self.assertEqual(text(h), "m | ctx:150K")
 
+    def test_percent_uses_the_auto_compact_window(self):
+        # Same base as the CLI's status line; the model window stays in the tooltip.
+        (h, g) = strips([dict(FULL, ctx=182000, win=1000000, cwin=350000), dict(FULL, ctx=182000, win=1000000)])
+        self.assertTrue(text(h).endswith("ctx:[#####-----]52%"))
+        self.assertIn("182K / 350K", h)
+        self.assertIn("1M", h)
+        self.assertTrue(text(g).endswith("18%"))                  # no cwin (auto-compact off): the model window
+
     def test_R3_session_colour_edges(self):
         rows = [dict(FULL, rsn={"min": m}) for m in (0, 59, 60, 119, 120, 600)]
         cls = [[c for s in segs(h) if "sst-se" in s[0] for c in s[0] if c.startswith("s-")] for h in strips(rows)]

@@ -87,7 +87,7 @@ function brBdCard(c){
   const cwd = x.cwd || r.cwd || '', sid = x.sid || r.sid || '';
   const name = brBdName(x, r, cwd);
   const br = x.branch || r.branch || '';
-  const pct = (x.win && x.ctx) ? Math.round(x.ctx / x.win * 100) : 0;
+  const pct = (x.win && x.ctx) ? Math.round(x.ctx / (x.cwin || x.win) * 100) : 0;
   const age = c.r && (c.col === 'rv' || c.col === 'ok') && r.since ? agoAt(r.since) : (x.ageSec != null ? AGO(ago(x.ageSec)) : '');
   const gm = String(x.git || '').match(/~(\d+)/);
   const files = r.nf ? '<span class=bdnf title="' + esc(T('Changed files')) + '">' + esc(T('{n} files', 'bare').replace('{n}', r.nf))

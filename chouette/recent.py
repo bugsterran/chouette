@@ -10,6 +10,7 @@ from chouette.redact import redact
 from chouette.transcript import _model_label
 from chouette.ident import _home_cwd, _proj_name, proj_alias
 from chouette.usage_index import _uidx, _uidx_lock, _uidx_refresh
+from chouette import compact_eta
 from chouette.live import _ctx_window, sid_alive
 from chouette.gitinfo import _wt_of
 from chouette.sessions import _SNAP, sessions_rows
@@ -160,7 +161,7 @@ def recent_sessions(days=7):
         wt = _wt_of(cwd) if cwd and os.path.isdir(cwd) else None
         proj = _proj_name(cwd) or sl.lstrip("-") or "?"
         # ⚠sid lets the Stop-hook window win, as on the session row; no key: an ended file must not seed _win_seen.
-        win = _ctx_window(p["model"], p["ctx"], sid=sid)[0] if p["ctx"] else 0
+        win = compact_eta.pct_win(fp, sid, p["model"], _ctx_window(p["model"], p["ctx"], sid=sid)[0]) if p["ctx"] else 0
         rows.append({
             "sid": sid, "cwd": cwd,
             # same name as the board card (88b brBdName): wt.main == "" (main checkout) -> wt.name; linked worktree -> project

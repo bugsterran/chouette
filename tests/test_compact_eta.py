@@ -26,7 +26,7 @@ FUTURE = 2 ** 40   # a recorded change after any fixture file was born
 BOUNDARY = json.dumps({"type": "system", "subtype": "compact_boundary", "compactMetadata": {"trigger": "auto"}})
 
 
-class CompactEtaTest(unittest.TestCase):
+class _Fix:
     def setUp(self):
         self.d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.d, True)
@@ -60,6 +60,8 @@ class CompactEtaTest(unittest.TestCase):
     def eta(self, ctxs, win=1_000_000, dead=False):
         return ce.row_eta(self.fp, {"sid": "s1", "ctx": ctxs[-1] if ctxs else 0, "ctxs": ctxs}, win, dead)
 
+
+class CompactEtaTest(_Fix, unittest.TestCase):
     def test_R1_n_from_median(self):
         # diffs 10k, 20k, 30k -> median 20k; (450k - 160k) / 20k = 14.5 -> 15
         self.assertEqual(self.eta([100000, 110000, 130000, 160000]),
@@ -241,6 +243,42 @@ class CompactEtaTest(unittest.TestCase):
             self.assertEqual(bu._compact_setting()[0], want, d)
         self.assertIs(bu.COMPACT_DEFAULT, ce.COMPACT_DEFAULT)
         self.assertIs(bu._sess_win, ce.sess_win)
+
+
+class PctWinTest(_Fix, unittest.TestCase):
+    """The % window equals the one Claude Code's status line uses."""
+    M = "claude-opus-5-6"
+
+    def w(self, d, win=1_000_000, model=M):
+        self.settings(d)
+        return ce.pct_win(self.fp, "s1", model, win)
+
+    def test_documented_order(self):
+        ms = lambda v: {"autoCompactWindow": 450000, "modelSettings": {"claude-opus-5-6": {"autoCompactWindow": v}, "claude-opus-5": {"autoCompactWindow": 120000}}}
+        self.assertEqual(self.w({"autoCompactWindow": 450000}), 450000)
+        self.assertEqual(self.w(ms(300000)), 300000)                         # the model's own value first; another model's is not taken
+        self.assertEqual(self.w(ms("auto")), 400000)
+        self.assertEqual(self.w(ms(True)), 450000)
+        self.window(200000)
+        self.assertEqual(self.w(dict(ms(300000), env={"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000"})), 200000)   # env over both
+
+    def test_auto_and_unset(self):
+        for d in ({}, {"autoCompactWindow": "auto"}):
+            self.assertEqual(self.w(d), 400000)
+            self.assertEqual(self.w(d, 200000), 200000)                      # capped at the model window
+            self.assertEqual(self.w(d, model="claude-opus-4-6[1m]"), 1_000_000)
+
+    def test_model_window_when_off_or_unknown(self):
+        self.assertEqual(self.w({"autoCompactWindow": 450000, "autoCompactEnabled": False}), 1_000_000)
+        self.window(450000, since=FUTURE, prev=None)
+        self.assertEqual(self.w({"autoCompactWindow": 450000}), 1_000_000)   # born before an unrecorded change
+        self.assertEqual(self.w({"autoCompactWindow": 450000}, 0), 0)
+
+    def test_row_key(self):
+        p = {"sid": "s1", "model": self.M}
+        self.assertEqual(ce.row_cwin(self.fp, p, 1_000_000), {"cwin": 450000})
+        self.assertEqual(ce.row_cwin(self.fp, p, 200_000), {})               # same as win: no key
+        self.assertEqual(ce.row_cwin(self.fp, p, 0), {})
 
 
 if __name__ == "__main__":

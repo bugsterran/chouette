@@ -218,6 +218,7 @@ def _session_row(fp, mt, now, live, p, stale=False):
         **dict(zip(("mbox", "mboxSrc"), mbox_of(p.get("cwd")))),
         "cost": round(_projcost_of(p.get("cwd")), 2),   # ★project total (not per session — comment above)
         **_row_ctx(p, win, win_src),
+        **compact_eta.row_cwin(fp, p, win),   # cwin = window behind the ctx % when it is not `win` (the auto-compact window)
         **compact_eta.row_eta(fp, p, win, dead),   # cmpEta {n, pt, grow, k} or absent (unknown never shows a number)
         # rsn {effort, think, min} from sess_strip.strip_rsn; absent = unknown (an old parse-cache entry has no key)
         **({"rsn": dict(p["rsn"])} if isinstance(p.get("rsn"), dict) and p["rsn"] else {}),

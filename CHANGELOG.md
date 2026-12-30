@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Sessions: a new session no longer shows a far too high context percentage until its first answer ends. With an auto-compact window of 350K, Chouette took early compactions as proof of a 200K model.
+- Sessions: the context percentage now matches Claude Code's status line. Both measure against the auto-compact window; Chouette used the full model window, so with a 350K setting it showed about a third of the CLI's number. The "Compacts in ~N turns" estimate also follows a per-model window and the 400K default.
 - Structure: keyboard focus on the architecture map stays on the same button when the map refreshes because a session started or ended. It was lost, and with a module open it jumped to the close button.
 - Structure: the "Off screen" marker on the architecture map no longer appears for a connection that is in view after "Source text" was opened or closed.
 - Structure: with a flow lit, the "lit · off-screen" count above the map no longer counts every module as off-screen after "Source text" was opened; it hides while the source is open and is right again once it closes.

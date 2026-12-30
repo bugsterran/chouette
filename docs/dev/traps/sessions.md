@@ -569,6 +569,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Auto compaction can fire far below the setting: ★224 compactions under 350k started at 200,632 (0.57x), median 317,901.
 - ⚠A changed evidence rule needs a `WIN_FMT` bump: stored votes are never judged again.
 
+## Context % was a third of what the CLI showed (`chouette/compact_eta.py` `pct_win`, row `cwin`)
+- Cause: Claude Code's status line divides by the auto-compact window (docs, statusline `used_percentage`), Chouette divided by the model window. ★182K under a 350K setting: CLI 52%, Chouette 18%.
+- ⇒ `cwin` = min(model window, session's auto-compact window), absent when equal, off or unknown; every % reads `x.cwin || x.win`, and `cmpEta` uses the same window. Tests `tests/test_compact_eta.py` `PctWinTest`, `tests/test_sess_strip_js.py`.
+- ⚠Order: env, `modelSettings.<model>`, top-level key; «auto» or unset = 400K on a native 1M model, never 1M.
+- ⚠Not seen: the `--autocompact` flag and an env variable set in the shell — the % then differs from the CLI.
+
 ## «Now» line from the tool hooks (`now_marks.row_now` · row `nowl`/`nowa`)
 - Cause: the transcript only shows a tool once its line is written and carries no Bash description on the row (rule 1), so «Working now» had no action/target.
 - ⇒ hooks/now_mark.py writes `nowmark/<sid>[.<aid>].json`; `now_marks` re-validates (sid/aid = file name, regular file ≤ 2 KB, allow-listed {k, n, g, t0, t1?, ok?}, `g` cut again to 80/300) and `_session_row` reads it on every build. Tests `tests/test_now_marks.py`, `tests/test_metadata_only.py`.

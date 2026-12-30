@@ -257,7 +257,7 @@ function ovDetailsHtml(x){
   const tok = typeof extTokChip === 'function' ? extTokChip(x) : '', burn = typeof sessBurn === 'function' ? sessBurn(x) : '', eta = typeof sessEtaHtml === 'function' ? sessEtaHtml(x) : '';
   if(tok) out.push(ovD('tok', T('Tokens'), tok));
   if(burn) out.push(ovD('burn', T('Context'), burn));
-  if(num(x.ctx) && typeof fmtTok === 'function') out.push(ovD('ctx', T('Context'), esc(fmtTok(x.ctx) + (num(x.win) ? ' / ' + fmtTok(x.win) : ''))));
+  if(num(x.ctx) && typeof fmtTok === 'function') out.push(ovD('ctx', T('Context'), esc(fmtTok(x.ctx) + (num(x.win) ? ' / ' + fmtTok(x.cwin || x.win) : ''))));
   if(eta) out.push(ovD('eta', T('Context'), eta));
   if(typeof x.pmode === 'string' && x.pmode) out.push(ovD('pmode', T('Permission: ') + x.pmode, esc(x.pmode)));
   if(typeof x.mbox === 'string' && x.mbox) out.push(ovD('mbox', T('Mailbox id'), esc('✉ ' + x.mbox)));

@@ -121,7 +121,7 @@ def _sub_types(r):
 
 
 def _peer(r, here_root):
-    win, ctx = r.get("win") or 0, r.get("ctx") or 0
+    win, ctx = r.get("cwin") or r.get("win") or 0, r.get("ctx") or 0
     wt = r.get("wt") or {}
     return {"sid8": _sid8(r.get("sid")), "project": r.get("project") or "", "branch": r.get("branch") or "",
             "worktree": wt.get("name") or "", "sameWorktree": bool(here_root) and wt.get("root") == here_root,
