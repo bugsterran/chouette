@@ -39,6 +39,8 @@ _av_lock = threading.Lock()   # single-account (sig_key "") lock; each extra acc
 _av_locks = {}
 _av_held = {}               # account key ("" single, else realpath) -> last successful view; never cut (live._live_held)
 # Each account's CLI lists only its own sessions (CLAUDE_CONFIG_DIR) ⇒ one lookup per account, merged by pid.
+# ⚠A job that waits for an answer after its process ended is listed without `pid`; kept apart, so `agent_view()` stays «running».
+_av_waiting = {}            # account key (as in _av_held) -> {sid: {sessionId, id, kind, state, cwd}} of the last successful answer
 _av_acct = {}               # realpath(dir) -> ([ok_at, view], [fail_at]) per account when more than one is signed in
 _av_unknown = set()         # account labels whose lookup is unknown as of the last agent_view() (primary = "")
 # ★Re-run the CLI only when its answer could have changed (2026-10-13: the 8 s TTL spawned `claude agents --json`
@@ -151,6 +153,31 @@ def agent_view(ttl=None):
     return out
 
 
+def waiting_view():
+    """{sid: entry} of background jobs that wait for an answer without a process, per the last successful answers (never asks)."""
+    if not any(_av_waiting.values()):
+        return {}
+    accs, out = _av_accounts(), {}
+    # ⚠Only the keys of the current accounts: "" (single) and realpaths (several) never mix, else a stale answer returns.
+    for key in ([""] if len(accs) == 1 else [os.path.realpath(d) for _l, d, _p in accs]):
+        for sid, it in (_av_waiting.get(key) or {}).items():
+            out.setdefault(sid, it)
+    return out
+
+
+def _av_pidless_blocked(arr, out):
+    """The waiting jobs of one answer; `out` = its {pid: entry}. ⚠Named fields only: an entry also holds free text."""
+    held = [it.get("sessionId") for it in out.values()]
+    return {it["sessionId"]: {k: it.get(k) for k in ("sessionId", "id", "kind", "state", "cwd")} for it in arr
+            if isinstance(it, dict) and it.get("pid") is None and it.get("kind") == "background" and it.get("state") == "blocked"
+            and isinstance(it.get("sessionId"), str) and it["sessionId"] and it["sessionId"] not in held}
+
+
+def lookup_unknown():
+    """Did the last `agent_view()` fail for any account?"""
+    return _av_cache[1] is None or bool(_av_unknown)
+
+
 def view_current(dirs):
     """Does the last `claude agents` answer still match the session registry of every account folder in `dirs`?"""
     return not agent_view_unknown() and all(
@@ -213,7 +240,9 @@ def _av_fetch(env, cache, fail, skey, sig, sig_key, fresh):
             for it in arr:
                 if isinstance(it, dict) and it.get("pid") is not None:
                     out[str(it["pid"])] = it
+            waiting = _av_pidless_blocked(arr, out)
             cache[0], cache[1] = time.time(), out
+            _av_waiting[sig_key or ""] = waiting
             _av_sigs[sig_key] = sig      # taken before the spawn, so a change during it refreshes again
             fail[0] = 0.0                # recovered — lift the negative cache
             warn_resolved("agents-nobin")   # the binary answered: «install Claude Code» is no longer true

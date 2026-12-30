@@ -8,6 +8,7 @@ import stat
 
 from chouette import live as LV
 from chouette.live import live_cwds_now as live_cwds
+from chouette.live_agents import lookup_unknown
 from chouette.gitinfo import _wt_of, git_tops
 from chouette.git_filters import _line_of
 from chouette.sessions import sessions_cached
@@ -79,7 +80,7 @@ def _unlisted(rows):
     # ⚠Sessions with a row too: after `git worktree move` or `mv` the row still names the old folder.
     # ⚠Not every claude process: a parked terminal or the spawner of a job is no session of its own.
     sids, view, snap, cwds = LV.guard_seen()
-    lost = sids - {r.get("sid") for r in rows if isinstance(r, dict) and r.get("state") != "done"}
+    lost = sids - {r.get("sid") for r in rows if isinstance(r, dict) and r.get("state") != "done" and not r.get("noproc")}
     out = []
     for s in sids:
         got = [c for p, x in view.items() if isinstance(x, dict) and x.get("sessionId") == s
@@ -95,8 +96,12 @@ def _unlisted(rows):
 
 
 def _open(r):
-    """The row `r` is a session that runs. ⚠After `live_cwds()`: a session resumed since the rows were built still says "done"."""
-    return isinstance(r, dict) and (r.get("state") != "done" or r.get("sid") in LV.guard_seen()[0])
+    """The row `r` is a session that runs. ⚠After `live_cwds()`: a session resumed since the rows were built still says "done"
+    or `noproc` (waits for an answer without a process), and with the official list unknown a `noproc` row counts as running."""
+    if not isinstance(r, dict):
+        return False
+    ended = r.get("state") == "done" or (r.get("noproc") is True and not lookup_unknown())
+    return not ended or r.get("sid") in LV.guard_seen()[0]
 
 
 def _live_in(root, gitdir, peers=()):

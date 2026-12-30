@@ -44,6 +44,10 @@ class SelfcheckPlat(unittest.TestCase):
         self.assertIn(CC[:8], live[0])
         self.assertNotIn(GM[:8], live[0])
 
+    def test_noproc_row_not_warned(self):
+        ss.selfcheck([{"sid": CC, "plat": "cc", "state": "ask", "noproc": True}])
+        self.assertEqual(self.warns, [])
+
 
 if __name__ == "__main__":
     unittest.main()

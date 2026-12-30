@@ -50,6 +50,12 @@ def _rows(*pids):
     return json.dumps([{"pid": p, "sessionId": "s%d" % p} for p in pids])
 
 
+def _job(sid, **kw):
+    """A listed background job that waits for an answer and has no process."""
+    return dict({"id": "ab12", "sessionId": sid, "kind": "background", "state": "blocked", "cwd": "/w",
+                 "name": "free text", "waitingFor": "free text"}, **kw)
+
+
 class AgentViewAccounts(unittest.TestCase):
     def setUp(self):
         self.clock = _Clock()
@@ -90,6 +96,9 @@ class AgentViewAccounts(unittest.TestCase):
         la._av_fail[:] = [0.0]
         la._av_acct.clear()
         la._av_unknown.clear()
+        p = mock.patch.dict(la._av_waiting, clear=True)
+        p.start()
+        self.addCleanup(p.stop)
 
     def two(self):
         self.accs.append({"dir": WORK, "label": "work", "primary": False})
@@ -202,6 +211,46 @@ class AgentViewAccounts(unittest.TestCase):
         self.signed.discard(WORK)
         self.sub.outs[PRIM] = ValueError("x")
         self.assertIsNone(la.agent_view())                      # unknown, not a false "no sessions"
+
+    def test_pidless_blocked_kept_apart_from_pid_view(self):
+        self.sub.outs[PRIM] = json.dumps([
+            {"pid": 1, "sessionId": "s1"}, _job("w1"), _job("s1"),                  # s1: its process runs again
+            _job("w2", state="working"), _job("w3", kind="interactive"), _job(["bad"]), _job(None), "junk"])
+        self.assertEqual(set(la.agent_view()), {"1"})
+        self.assertEqual(la.waiting_view(), {"w1": {"sessionId": "w1", "id": "ab12", "kind": "background",
+                                                    "state": "blocked", "cwd": "/w"}})   # no name, no waitingFor
+
+    def test_waiting_survives_failed_lookup_and_clears_on_success(self):
+        self.sub.outs[PRIM] = json.dumps([_job("w1")])
+        self.assertEqual(la.agent_view(), {})
+        for bad in (_real_sp.TimeoutExpired("claude", 6), ValueError("x"), FileNotFoundError("claude")):
+            self.sub.outs[PRIM] = bad
+            self.clock.t += la.AGENTS_STALE_S + 1
+            self.assertIsNone(la.agent_view())
+            self.assertEqual(set(la.waiting_view()), {"w1"})
+        self.assertTrue(la.lookup_unknown())
+        self.sub.outs[PRIM] = "[]"
+        self.clock.t += la.AGENTS_FAIL_TTL + 1
+        self.assertEqual((la.agent_view(), la.waiting_view(), la.lookup_unknown()), ({}, {}, False))
+
+    def test_waiting_per_account(self):
+        self.sub.outs[PRIM] = json.dumps([_job("w1")])
+        la.agent_view()
+        self.two()
+        self.assertEqual(la.waiting_view(), {})                 # the one-account answer is not one of these accounts'
+        self.sub.outs[PRIM], self.sub.outs[WORK] = _rows(1), json.dumps([_job("w2")])
+        la.agent_view()
+        self.assertEqual(set(la.waiting_view()), {"w2"})
+        self.sub.outs[PRIM], self.sub.outs[WORK] = json.dumps([_job("w3")]), ValueError("x")
+        self.clock.t += la.AGENTS_STALE_S + 1
+        self.assertEqual(la.agent_view(), {})
+        self.assertEqual(set(la.waiting_view()), {"w2", "w3"})  # one account failed: its last answer stays
+        self.assertTrue(la.lookup_unknown())
+        self.accs.pop()                                         # account removed
+        self.sub.outs[PRIM] = "[]"
+        self.clock.t += la.AGENTS_STALE_S + 1
+        la.agent_view()
+        self.assertEqual(la.waiting_view(), {})
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ lp = chouette("live_probe")
 la = chouette("live_agents")
 sessions = chouette("sessions")
 notes = chouette("notes")
+sclr = chouette("sess_clear")
 
 CWD = "/nonexistent-chouette/repo"
 JOB = "db7d334e-0000-4000-8000-000000000001"
@@ -136,6 +137,68 @@ class R2BgAsk(unittest.TestCase):
         self._live(snap, self._ask([self.JOB_ROW]))
         out, alive = self._live(snap, self._ask([]))
         self.assertFalse(alive[JOB])
+
+
+class Waiting(unittest.TestCase):
+    """A background job that waits for an answer after its process ended: listed as `blocked` without a pid."""
+
+    def rows(self, files, waiting, live_map, alive=(), stale=(), shape="text"):
+        """_sessions() over `files` (newest first), all in CWD -> [row]; the row is the real state decision."""
+        self.cache = {f: {"sid": f, "cwd": CWD, "shape": shape} for f in files}
+
+        def row(fp, mt, now, lv, p, st=False):
+            state, _o, _got, dead = sessions._row_state(mt, now, lv, p, st)
+            return {"sid": p["sid"], "state": state, "dead": dead, "noproc": p.get("noproc")}
+        pats = dict({k: (lambda *a, **k: None) for k in ("_note_bg_done", "_wreck_stamp", "mark_cleared", "_note_transition",
+                                                         "_note_ctx", "ext_children", "term_attach", "_otel_state")},
+                    _live_overlap=lambda *a: live_map, _recent_transcripts=lambda *a: [(NOW - i, f + ".jsonl") for i, f in enumerate(files)],
+                    _parse_src=lambda fp, mt, now: self.cache[fp[:-6]], waiting_now=lambda: dict(waiting), _session_row=row,
+                    _clear_bgs=lambda pre: pre, sid_alive=lambda s: s in alive, sid_alive_stale=lambda s: s in stale,
+                    ext_rows=list, ext_rollout_rows=list, ext_presence_rows=list, _sid_proj=mock.Mock(), IS_MAC=True)
+        with mock.patch.multiple(sessions, **pats), _clock.frozen(sessions, notes), \
+                mock.patch.multiple(notes, sid_alive=lambda s: s in alive, sid_alive_stale=lambda s: s in stale):
+            return {r["sid"]: r for r in sessions._sessions(1, 10)}
+
+    def test_pidless_blocked_row_is_ask_and_takes_no_slot(self):
+        got = self.rows([JOB, SIB, DEAD], {JOB: {}}, {CWD: 1})      # one process in the folder: the sibling's
+        self.assertEqual({s: r["state"] for s, r in got.items()}, {JOB: "ask", SIB: "wait", DEAD: "done"})
+        self.assertEqual((got[JOB]["noproc"], got[JOB]["dead"], got[SIB]["noproc"]), (True, True, None))
+        self.assertTrue(sessions._dead({"sid": JOB, "cwd": CWD, "noproc": True}, {CWD: 1}))   # shows no shells across a /clear
+        self.assertNotIn("noproc", self.cache[JOB])                 # the shared parse-cache entry is not written to
+        self.assertEqual(self.rows([JOB], {JOB: {}}, None)[JOB]["state"], "ask")            # process list unknown
+        self.assertEqual(self.rows([JOB], {JOB: {}}, {}, shape="result")[JOB]["state"], "ask")   # the list decides, not the tail
+
+    def test_resumed_sid_not_waiting(self):
+        got = self.rows([JOB], {JOB: {}}, {}, alive=(JOB,), shape="result")[JOB]
+        self.assertEqual((got["state"], got["noproc"]), ("think", None))
+        got = self.rows([JOB], {JOB: {}}, {}, stale=(JOB,))[JOB]    # seen alive, not measured since: unknown, no question made up
+        self.assertEqual((got["state"], got["noproc"]), ("unknown", None))
+
+    def test_waiting_run_is_not_over(self):
+        seen = []
+        p = {"sid": JOB, "cwd": CWD, "noproc": True}
+        with mock.patch.object(sessions, "_row_children", lambda fp, p, now, dead, act: seen.append((dead, act)) or {}), \
+                mock.patch.object(sessions, "session_repos", lambda *a: []), mock.patch.object(sessions, "session_wrepos", lambda *a: None), \
+                _clock.frozen(sessions):
+            row = sessions._session_row("/nonexistent-chouette/x.jsonl", NOW, NOW, {CWD: 1}, p)
+        self.assertEqual((seen, row["state"], row["noproc"]), ([(True, "ask")], "ask", True))
+
+    def test_pre_clear_sid_maps_to_successor(self):
+        def link(pid, old, new, at):
+            return {"pid": pid, "old": old, "new": new, "at": at}
+        links = [link("5", OLD, SIB, 10), link("5", SIB, JOB, 20), link("9", JOB, DEAD, 30)]
+
+        def now(view, mt=0):
+            with mock.patch.object(sclr, "waiting_view", lambda: view), mock.patch.object(sclr, "clear_links", lambda: links), \
+                    mock.patch.object(sclr, "_sid_transcript", lambda s: s), \
+                    mock.patch.object(sclr.os.path, "getmtime", lambda p: mt):
+                return sclr.waiting_now()
+        self.assertEqual(now({OLD: {"id": "a"}}), {JOB: {"id": "a"}})          # newest successor of that process only
+        for view in ({JOB: {"id": "a"}, DEAD: {"id": "b"}}, {DEAD: {"id": "b"}, JOB: {"id": "a"}}):
+            self.assertEqual(now(view), {DEAD: {"id": "b"}})                   # a sid listed itself keeps its entry
+        self.assertEqual(now({OLD: {"id": "a"}}, mt=10 + sclr.CLEAR_LATE_S + 1), {OLD: {"id": "a"}})   # in use again after the /clear
+        got = self.rows([JOB, OLD], now({OLD: {}}), {})
+        self.assertEqual({s: r["state"] for s, r in got.items()}, {JOB: "ask", OLD: "done"})   # never both
 
 
 if __name__ == "__main__":

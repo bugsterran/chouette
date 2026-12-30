@@ -196,5 +196,34 @@ class Resumed(unittest.TestCase):
                     self.assertEqual([r["sid"] for r in mod._live_in(*args)], want)
 
 
+class NoProcess(unittest.TestCase):
+    """A `noproc` row: a job that waits for an answer after its process ended."""
+    APP = os.path.realpath(os.path.join(os.sep, "w", "app"))
+    ROW = {"sid": "s-1", "cwd": "/w/other", "repos": [APP], "state": "ask", "noproc": True}
+
+    def live(self, sids, known=True, row=None, **kw):
+        out = []
+        for mod, args in ((LD, (self.APP, os.path.join(self.APP, ".git"))), (S, (self.APP,))):
+            with mock.patch.object(mod, "live_cwds", dict), mock.patch.object(LD, "lookup_unknown", lambda: not known), \
+                    _state(LV, sids, **kw), mock.patch.object(mod, "sessions_cached", lambda **k: ([row or self.ROW], True)):
+                got = mod._live_in(*args)
+                out.append(got if got is None else [r["sid"] for r in got])
+        self.assertEqual(out[0], out[1])
+        return out[0]
+
+    def test_noproc_row_is_not_live(self):
+        self.assertEqual(self.live(()), [])
+        self.assertEqual(self.live((), row={k: v for k, v in self.ROW.items() if k != "noproc"}), ["s-1"])
+
+    def test_noproc_row_resumed_since_stays_live(self):
+        self.assertEqual(self.live(("s-1",), view={"7": {"sessionId": "s-1", "cwd": "/w/other"}}), ["s-1"])
+
+    def test_noproc_row_is_live_while_the_official_list_is_unknown(self):
+        self.assertEqual(self.live((), known=False), ["s-1"])
+
+    def test_noproc_row_resumed_in_a_folder_nobody_can_name(self):
+        self.assertIsNone(self.live(("s-1",), row=dict(self.ROW, repos=[])))
+
+
 if __name__ == "__main__":
     unittest.main()

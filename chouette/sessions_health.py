@@ -306,7 +306,7 @@ def selfcheck(rows):
         #     `_sess_state` uses) is true, exclude it from the comparison. The original target (old home-dir ghost rows) matched
         #     only by path with **no** sid evidence, so it is still caught.
         zomb = [sid for sid, r in ours.items()
-                if r.get("state") not in ("done", "unknown") and sid not in off and sid not in skip
+                if r.get("state") not in ("done", "unknown") and not r.get("noproc") and sid not in off and sid not in skip
                 and not sid_alive(sid) and sid not in cl_new and not _cleared_in_cwd(off, r.get("cwd"))]
         if _self_hold("sc-live", bool(zomb)):
             warn_once("selfcheck-live",

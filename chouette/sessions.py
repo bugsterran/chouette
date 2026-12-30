@@ -10,7 +10,7 @@ from chouette.warn import warn_once
 from chouette.transcript import EXITED, _continued, _model_label  # noqa: F401 (EXITED re-exported)
 from chouette.ident import _proj_name, _proj_root, _sid8, mbox_of
 from chouette.live import (_blocked, _ctx_window, _model_win, _parse_cache,
-    _live_retired, _parse_lock, live_cwds, sid_alive)
+    _live_retired, _parse_lock, live_cwds, sid_alive, sid_alive_stale)
 from chouette.gitinfo import _git_state, _wt_of, git_branch, repos_wt, session_repos
 from chouette.agents import _DESC_TOOLS, _subs_mt, _subs_newer
 from chouette.write_repos import card_repos, merge_written, session_wrepos
@@ -29,7 +29,7 @@ from chouette.sessions_children import _row_children   # sub/bgs/mon/wf/team/plr
 from chouette import pl_runs   # pl_act per row; tests stub pl_runs attributes through this module
 from chouette.perm_marks import perm_wait
 from chouette.compact_marks import compacting
-from chouette.sess_clear import mark_cleared
+from chouette.sess_clear import mark_cleared, waiting_now
 from chouette import compact_eta
 from chouette import now_marks   # tests patch NM_DIR on now_marks
 from chouette.term import term_attach
@@ -37,7 +37,8 @@ from chouette.term import term_attach
 
 def _dead(p, live):
     """Ended session — no process, so nothing is running (only old notifications linger)."""
-    return _sess_state(p.get("cwd"), p.get("shape"), live, sid=p.get("sid")) == "done"
+    # ⚠`noproc` first: another session's process in the same folder would make it read as running.
+    return bool(p.get("noproc")) or _sess_state(p.get("cwd"), p.get("shape"), live, sid=p.get("sid")) == "done"
 
 
 def _row_state(mt, now, live, p, stale):
@@ -46,6 +47,8 @@ def _row_state(mt, now, live, p, stale):
     #   But (a) if there is no process (done) that wins (b) `Awaiting answer` (ask) is more specific than events, so it is kept
     #     (it was caught from AskUserQuestion·ExitPlanMode in the transcript; events do not make that distinction).
     dead = stale or _dead(p, live)
+    if p.get("noproc"):
+        return "ask", None, 0, True       # the official list says it waits; its transcript and events are of the ended process
     st0 = "done" if stale else _sess_state(p.get("cwd"), p.get("shape"), live, p.get("ask"),
                                            p.get("abort"), p.get("err"), sid=p.get("sid"),
                                            ask_tool=bool(p.get("askTool")))
@@ -194,7 +197,8 @@ def _session_row(fp, mt, now, live, p, stale=False):
         "tool": ((o or {}).get("tool") if (o and o.get("state") == "tool") else None) or p.get("tool") or "",
         # ⚠Only an Agent call's one-line description — other targets are tool input (Bash command, path): rule 1, 2026-09-25.
         "targ": (p.get("targ") or "") if p.get("tool") in _DESC_TOOLS else "",
-        **_row_children(fp, p, now, dead, pl_runs.pl_act(st0, st0 == "tool" and perm_wait(p.get("sid") or "", p.get("actAt") or mt, now), dead)),
+        **_row_children(fp, p, now, dead, pl_runs.pl_act(st0, st0 == "tool" and perm_wait(p.get("sid") or "", p.get("actAt") or mt, now),
+                                                   dead and not p.get("noproc"))),   # ⚠a run that waits for an answer is not over
         "kind": p.get("kind") or "",
         # ★Measured from **last activity**, not file mtime — so noise records (away_summary) touching the file
         #   do not look like "just worked". If the tail window has no activity at all, fall back to mtime.
@@ -226,6 +230,7 @@ def _session_row(fp, mt, now, live, p, stale=False):
         **_row_status(st0, o, p, now, mt),
         **({"fresh": True} if _fresh(st0, p, live) else {}),   # just started or cleared, no turn yet; absent otherwise
         **({"oneoff": p["oneoff"]} if p.get("oneoff") else {}),   # {agent}: a `claude -p` run; absent = ordinary session
+        **({"noproc": True} if p.get("noproc") else {}),   # waits for an answer without a process (`waiting_now`); absent otherwise
         "err": bool(p.get("err")),
         "rep": p.get("rep") or {"n": 0, "tool": ""},   # consecutive identical tool calls at the tail (loop signal)
         "plat": "cc",                     # ★platform marker — the only key separating external CLI rows (`ext_rows`)
@@ -372,9 +377,16 @@ def _sessions(max_age_h, cap):
         #   Without this, dead shells of the same path linger in the list as `Awaiting input`.
         slots = dict(live) if isinstance(live, dict) else {}
         files = _recent_transcripts(now, max_age_h, live)
+        waiting = waiting_now()
         # ⚠A running session keeps its row past the cap: nothing else names the repos it edits outside its cwd.
-        for mt, fp in files[:cap] + [x for x in files[cap:] if sid_alive(os.path.basename(x[1])[:-6])]:
+        for mt, fp in files[:cap] + [x for x in files[cap:] for s in [os.path.basename(x[1])[:-6]] if sid_alive(s) or s in waiting]:
             p = _parse_src(fp, mt, now)     # files the overlap pre-parsed are cache hits here
+            sid = p.get("sid") or os.path.basename(fp)[:-6]
+            # ⚠Seen alive but not measured since = unknown, not «without a process»: the old way decides that one.
+            if sid in waiting and not sid_alive(sid) and not sid_alive_stale(sid):
+                del waiting[sid]            # one row per job; it takes no path slot
+                pre.append((mt, fp, dict(p, noproc=True), live, False))   # ⚠a copy: `p` is the shared parse-cache entry
+                continue
             acct = (_row_acct(p.get("sid") or os.path.basename(fp)[:-6], fp).get("acct") or "") if blind else ""
             lv, stale = _live_slot(p.get("cwd") or "", acct, p.get("contd"), sid_alive(p.get("sid")),
                                    live, slots, blind, (p.get("sid") or "") in _live_retired[0])

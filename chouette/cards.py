@@ -12,6 +12,7 @@ from chouette.memo import BoundedMemo
 from chouette.transcript import CLAUDE_PROJECTS, _tail_lines, iso_epoch
 from chouette.ident import _slug
 from chouette.live import _sid_transcript, agent_view
+from chouette.sess_clear import waiting_now
 
 
 # ★Source of the session row's "leftover N" badge — cwd -> count of uncommitted wreckage files.
@@ -313,11 +314,11 @@ def _recent_transcripts(now, max_age_h, live=None):
     #     already hit on 2026-08-24: a session may be left open doing nothing).
     #   ⇒ **Revive directly by sid.** More accurate than guessing by path; sessions the official list does not know are
     #     still handled by the cwd path above (the two do not overlap and together leave no gap).
-    _av = agent_view()
-    if _av:
+    _sids = [(_it.get("sessionId") or "") if isinstance(_it, dict) else "" for _it in (agent_view() or {}).values()]
+    _sids += waiting_now()                    # ⚠also while the lookup is unknown: nothing else names a job without a process
+    if _sids:
         have2 = {fp for _mt, fp in files}
-        for _it in _av.values():
-            _sid = (_it.get("sessionId") or "") if isinstance(_it, dict) else ""
+        for _sid in _sids:
             if not _sid:
                 continue
             _fp = _sid_transcript(_sid)

@@ -9,11 +9,14 @@ import re
 import threading
 
 from chouette.config import DATA_DIR
+from chouette.live_agents import waiting_view
+from chouette.live_probe import _sid_transcript
 
 CLEAR_FILE = os.path.join(DATA_DIR, "clears.jsonl")
 SESSPID_DIR = os.path.join(DATA_DIR, "sesspid")
 CLEAR_TAIL = 64 * 1024               # bytes read from the end of CLEAR_FILE
 CLEAR_MAX = 200                      # newest links kept
+CLEAR_LATE_S = 60                    # a pre-/clear transcript written this long after the /clear is in use again
 _SID_RE = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 _clr_cache = {"key": None, "links": []}
 _clr_lock = threading.Lock()
@@ -72,6 +75,35 @@ def clear_chain(sid, links=None):
         out.append(x)
         seen.add(x["old"])
         x = by.get(x["old"])
+    return out
+
+
+def clear_now(sid, links):
+    """The sid the session `sid` goes by now: its newest /clear successor, or `sid` itself. ⚠One process only, as in `clear_chain`."""
+    i = max((n for n, x in enumerate(links) if x["old"] == sid), default=None)
+    if i is None:
+        return sid
+    try:
+        late = os.path.getmtime(_sid_transcript(sid)) > links[i]["at"] + CLEAR_LATE_S
+    except OSError:
+        late = False
+    if late:
+        return sid                       # resumed after the /clear: the list means this one, not its successor
+    cur = links[i]["new"]
+    for x in links[i + 1:]:
+        if x["old"] == cur and x["pid"] == links[i]["pid"]:
+            cur = x["new"]
+    return cur
+
+
+def waiting_now():
+    """`live_agents.waiting_view()` keyed by the sid each job goes by now (`claude agents` can keep the pre-/clear one)."""
+    view = waiting_view()
+    links, out = clear_links() if view else [], {}
+    for sid, it in view.items():
+        cur = clear_now(sid, links)
+        if cur == sid or cur not in view:
+            out[cur] = it
     return out
 
 

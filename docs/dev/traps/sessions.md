@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Sessions: state, subagents, external CLIs
 
+- ⚠**A background job that waited for an answer left the list and «Attention» when its process ended** (`live_agents.waiting_view` · `sess_clear.waiting_now` · row `noproc`).
+  - Cause: `claude agents --json` lists it as `state: blocked` without `pid`, and `_av_fetch` keeps entries with a pid only.
+  - ⇒ These jobs are stored apart, per account, on a successful answer only. `_sessions` gives them an «ask» row past the age limit and the cap, with `noproc: true` and no path slot. No transcript = no row.
+  - ⚠Do not add them to `agent_view()`: its readers take every entry as a running process. ⚠Do not write `noproc` into the parsed transcript: that cache is shared.
+  - ⚠Guards: `noproc` is not live only while the official list answers and `guard_seen()` lacks the sid (`live_dirs._open` · `_unlisted`).
+  - ⚠The list can name the pre-/clear sid: read `waiting_now()`, not `waiting_view()`. Tests `tests/test_sessions_roots.py` `WaitingTest`, `tests/test_attention_bg_ask_r2.py` `Waiting`.
+
 - **A finished log «started» when it ended on Linux** (`transcript.born_at` · `log_start`).
   - Cause: Linux gives Python no `st_birthtime`, and the fallback `st_ctime` moves with every write, so start = end: finished agents showed «0s», and window and saver samples began at the end.
   - ⇒ `born_at(st, fp)`: birth time, else (Windows) `st_ctime`, else the time of the first record in the log. ★2026-12-24, 704 real logs with a birth time: all within 5 s of it. Test `tests/test_log_start.py`.

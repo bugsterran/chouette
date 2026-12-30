@@ -14,6 +14,7 @@ from chouette.bus import _load, _save_json
 from chouette.live import BG_HOST_ARG, _orphan_spawner, _spawner_pid
 from chouette.live_probe import _UUID_RE, _ps_snap_cache, _ps_snap, is_claude_argv
 from chouette.live_agents import _av_cache, agent_view
+from chouette.sess_clear import waiting_now
 
 TERM_CFG_FILE = "term-cfg.json"            # under DATA_DIR, via bus._load/_save_json
 TERM_APPS = ("auto", "iterm", "apple", "ghostty", "orca", "off")
@@ -255,7 +256,8 @@ def _bg_id(sid):
         if isinstance(it, dict) and it.get("sessionId") == sid and it.get("kind") == "background":
             i = it.get("id")
             return i if isinstance(i, str) and BG_ID_RE.fullmatch(i) else ""
-    return ""
+    i = (waiting_now().get(sid) or {}).get("id")       # a job without a process is not in the list by pid
+    return i if isinstance(i, str) and BG_ID_RE.fullmatch(i) else ""
 
 
 def _resolve(sid):
@@ -356,6 +358,9 @@ def term_attach(rows):
     for r in rows:
         r["term"] = None
         if r.get("state") == "done":
+            continue
+        if r.get("noproc"):
+            r["term"] = {"app": "bg", "tty": None}     # no process, no tab: the button copies `claude attach <id>`
             continue
         if _is_ext(r):
             r["term"] = _resolve_ext(r, snap, force=False)[1]

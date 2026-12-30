@@ -59,6 +59,16 @@ class Detect(Base):
         term.term_attach(rows)                      # cached: no second fork
         self.assertEqual(len(run.calls), 1)
 
+    def test_noproc_row_offers_attach(self):
+        self.patch(term, "_av_cache", [0.0, {}])
+        self.patch(term, "_ps_snap_cache", [0.0, []])
+        self.patch(term, "waiting_now", lambda: {SID: {"id": "ab12"}, SID2: {"id": "a b"}})
+        rows = [{"sid": s, "state": "ask", "noproc": True} for s in (SID, SID2)]
+        term.term_attach(rows)
+        self.assertEqual([r["term"] for r in rows], [{"app": "bg", "tty": None}] * 2)
+        got = [term.term_focus(s, rows, "auto")[1] for s in (SID, SID2)]
+        self.assertEqual([(g["how"], g["cmd"]) for g in got], [("bg", "claude attach ab12"), ("bg", "")])   # a bad id gives no command
+
     def test_attach_marks_background_job(self):
         host = "/x/claude.exe --bg-pty-host /tmp/cc-daemon-501/a/pty/5a49e0bd.sock 140 36 -- /x/claude.exe --session-id " + SID
         snap = [("50", "1", host), ("101", "50", "claude --resume " + SID)]

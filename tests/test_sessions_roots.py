@@ -111,6 +111,75 @@ class LookupTest(RootsBase):
         self.assertEqual(t["total"], 1)
 
 
+class WaitingTest(RootsBase):
+    """From the `claude agents --json` answer of an extra account to the «Attention» signal."""
+
+    def setUp(self):
+        super().setUp()
+        S, la, lp, live = (_load.chouette(m) for m in ("sessions", "live_agents", "live_probe", "live"))
+        _w(os.path.join(self.work, ".claude.json"))
+        self.job, self.S = {"id": "ab12", "sessionId": SID, "kind": "background", "state": "blocked", "cwd": "/w/proj"}, S
+        self.down = False
+
+        def run(argv, env=None, **kw):
+            if self.down:
+                raise subprocess.TimeoutExpired("claude", 6)
+            here = os.path.realpath((env or {}).get("CLAUDE_CONFIG_DIR") or "/") == os.path.realpath(self.work)
+            return types.SimpleNamespace(stdout=json.dumps([self.job] if here and self.job else []), returncode=0)
+        self.t = [NOW]
+        clock = types.SimpleNamespace(time=lambda: self.t[0], sleep=lambda s: None)
+        ps = [mock.patch.object(la, "subprocess", types.SimpleNamespace(run=run)), mock.patch.object(la, "bin_path", lambda n: n),
+              mock.patch.object(la, "warn_once", lambda *a, **k: None), mock.patch.object(la, "_av_cache", [0.0, None]),
+              mock.patch.object(la, "_av_fail", [0.0]), mock.patch.object(la, "_av_unknown", set()),
+              mock.patch.object(la, "rich_env", dict), mock.patch.object(la, "_slow_why", list),
+              mock.patch.object(lp, "_sid_file", [0.0, {}]), mock.patch.object(live, "_live_cache", (0.0, set())),
+              mock.patch.object(live, "_ps_snap", lambda *a: []), mock.patch.object(live, "IS_MAC", True),
+              mock.patch.object(S, "IS_MAC", True), mock.patch.object(S, "ext_rows", list),
+              mock.patch.object(S, "ext_rollout_rows", list), mock.patch.object(S, "ext_presence_rows", list),
+              mock.patch.object(S, "_otel_state", lambda s: None), mock.patch.object(S, "_note_transition", lambda i: None),
+              mock.patch.object(S, "_note_ctx", lambda i: None)]
+        ps += [mock.patch.dict(getattr(la, n), clear=True) for n in ("_av_acct", "_av_waiting", "_av_held", "_av_sigs")]
+        ps += [mock.patch.object(m, "time", clock) for m in (S, la, lp, live, _load.chouette("notes"), _load.chouette("attention"))]
+        ps.append(mock.patch.object(_load.chouette("agents"), "_BOOT", [NOW - 86400]))
+        for p in ps:
+            p.start()
+            self.addCleanup(p.stop)
+        saved = (list(lp._live_sids), set(live._live_retired[0]))
+        self.addCleanup(lambda: (lp._live_sids.__setitem__(slice(None), saved[0]), live._live_retired.__setitem__(0, saved[1])))
+        for i in range(2):
+            self.rec(os.path.join(self.pp, "-w-q", "0123abcd-0000-4000-8000-0000000000b%d.jsonl" % i), "/w/q", 60 + i)
+
+    def rec(self, fp, cwd, age):
+        return _w(fp, json.dumps({"type": "assistant", "sessionId": os.path.basename(fp)[:-6], "cwd": cwd,
+                                  "timestamp": "2027-01-01T00:00:00Z", "message": {"role": "assistant", "content": []}}) + "\n", mt=NOW - age)
+
+    def look(self, cap=2):
+        """-> (the job's row or None, its attention signals)"""
+        self.t[0] += 200
+        rows = self.S._sessions(12, cap)
+        att = _load.chouette("attention").attention(rows, [], read="", read_ids=[])["rows"]
+        return (next((r for r in rows if r["sid"] == SID), None),
+                [s["k"] for a in att if a["sid"] == SID for s in a["sigs"]])
+
+    def test_waiting_transcript_revived_past_age_and_cap(self):
+        self.rec(os.path.join(self.wp, SLUG, SID + ".jsonl"), "/w/proj", 99 * 3600)
+        row, sigs = self.look()
+        self.assertEqual((row["state"], row["noproc"], row["acct"], row["term"]), ("ask", True, "work", {"app": "bg", "tty": None}))
+        self.assertIn("ask", sigs)
+        self.down = True                                    # no answer any more: neither dropped nor made up
+        for _ in range(2):
+            self.assertEqual(self.look()[0]["state"], "ask")
+        self.assertEqual([r["sid"] for r in self.S._sessions(12, 2) if r.get("noproc")], [SID])
+        self.down, self.job = False, None                   # deleted
+        self.assertEqual(self.look(), (None, []))
+
+    def test_waiting_without_transcript_no_row(self):
+        self.assertEqual(self.look(), (None, []))
+        self.assertEqual(set(_load.chouette("live_agents").waiting_view()), {SID})
+        self.rec(os.path.join(self.wp, SLUG, SID + ".jsonl"), "/w/proj", 99 * 3600)
+        self.assertEqual(self.look()[0]["state"], "ask")
+
+
 class RowTest(RootsBase):
     def test_row_acct_only_for_extra_root(self):
         S = _load.chouette("sessions")
