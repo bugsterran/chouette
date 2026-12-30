@@ -51,6 +51,13 @@ class CtxMarks(unittest.TestCase):
         self.assertEqual(L._ctx_window("sonnet", 50_000, FP, SID), (1_000_000, "hook"))
         self.assertEqual(L._win_ev, before)
 
+    def test_ctx_over_200k_votes_with_a_record(self):
+        # Else a machine with the hook never learns a new 1M model, and its next session has no % until its first Stop.
+        self.put(w=1_000_000)
+        self.assertEqual(L._ctx_window("m", 250_000, FP, SID), (1_000_000, "hook"))
+        self.assertEqual(L._ctx_window("m", 10, "/new.jsonl", "ffffffff-new"), (1_000_000, "model"))
+        self.assertEqual(L._win_seen, {})
+
     def test_odd_window_not_learned(self):
         self.put(w=400_000)
         self.assertEqual(L._ctx_window("m", 50_000, FP, SID), (400_000, "hook"))

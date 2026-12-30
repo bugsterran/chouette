@@ -563,6 +563,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠`HW_MIN`/`HW_MAX` and the sid rule exist in both the hook and `ctx_marks`; the test pins them equal.
 - ⚠Every `_ctx_window` caller passes `sid` — `recent.py` once omitted it, so a Recent row's % used the model estimate while the session row used the hook value (`tests/test_recent.py` `test_pct_uses_the_hook_window_of_that_sid`). Recent passes no `key`: an ended file must not seed `_win_seen`.
 
+## A new session showed 91% context where the CLI showed 52% (`chouette/live_win.py` `_win_clean`, `_scan_windows`)
+- Cause: before its first Stop a session has no hook record, so the model vote decides; opus-5-6 had 3 votes for 200k from compactions that the 350k `autoCompactWindow` caused, while the hook reported 1M for all three sessions.
+- ⇒ `WIN_CAP_X` 2.2 (was 1.5) · a compaction whose session has a hook record of another window is no vote · ctx > 200k votes 1M also with a record · `WIN_FMT` 4 relearns. Tests `tests/test_win_compact_cap.py`, `tests/test_ctx_marks.py`.
+- ⚠Auto compaction can fire far below the setting: ★224 compactions under 350k started at 200,632 (0.57x), median 317,901.
+- ⚠A changed evidence rule needs a `WIN_FMT` bump: stored votes are never judged again.
+
 ## «Now» line from the tool hooks (`now_marks.row_now` · row `nowl`/`nowa`)
 - Cause: the transcript only shows a tool once its line is written and carries no Bash description on the row (rule 1), so «Working now» had no action/target.
 - ⇒ hooks/now_mark.py writes `nowmark/<sid>[.<aid>].json`; `now_marks` re-validates (sid/aid = file name, regular file ≤ 2 KB, allow-listed {k, n, g, t0, t1?, ok?}, `g` cut again to 80/300) and `_session_row` reads it on every build. Tests `tests/test_now_marks.py`, `tests/test_metadata_only.py`.

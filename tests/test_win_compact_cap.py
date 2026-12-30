@@ -60,6 +60,7 @@ class CompactCap(unittest.TestCase):
         # born under 200k, compacted after the 09-22 raise -> still 200k (setting read at session start)
         self.assertEqual(L._compact_cap(datetime(2026, 9, 21).timestamp(), datetime(2026, 9, 23).timestamp(), h), 200_000)
         self.assertFalse(L._win_clean(200_000, 300_000))
+        self.assertFalse(L._win_clean(200_000, 350_000))    # compactions under 350k were seen from 200,632 up
         self.assertTrue(L._win_clean(200_000, 450_000))
         self.assertTrue(L._win_clean(1_000_000, None))
 
@@ -71,6 +72,12 @@ class CompactCap(unittest.TestCase):
         got = self.scan(datetime(2026, 9, 28).timestamp())
         self.assertEqual(got, {"claude-sonnet-4-6": {200_000: 1}, "claude-opus-5": {1_000_000: 1}})
         self.assertEqual(L._ctx_window("claude-sonnet-5", 172_453, ""), (0, ""))   # no clean evidence -> no %
+
+    def test_hook_record_overrules_a_compaction(self):
+        self.mk("aaaaaaaa", _lines("claude-opus-5-6", (2026, 9, 25), 208_000))   # 450k setting: clean by the cap rule
+        self.mk("bbbbbbbb", _lines("claude-opus-5-6", (2026, 9, 25), 208_000))
+        with mock.patch.object(L.ctx_marks, "hook_win", lambda sid: 1_000_000 if sid == "aaaaaaaa" else 0):
+            self.assertEqual(self.scan(datetime(2026, 9, 28).timestamp()), {"claude-opus-5-6": {200_000: 1}})   # only the session without a record
 
     def test_compact_state_extends_history(self):
         with open(L.COMPACT_STATE_FILE, "w", encoding="utf-8") as f:

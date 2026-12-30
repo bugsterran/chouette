@@ -30,8 +30,9 @@ from chouette.transcript import CLAUDE_PROJECTS, _line_ts
 #     ③ none  model never seen ⇒ return 0 so the UI shows absolute (k) instead of %
 #   Learned (2026-08-19, 108 auto compactions): opus-5·opus-4-8·opus-4-7 = 1M · sonnet-4-6 = 200k.
 WIN_FILE = os.path.join(DATA_DIR, "win-model.json")   # learned result — survives restarts (skip the 1.6 s first scan each time)
-WIN_FMT = 3                                        # format version. On change, drop scan records and relearn from scratch
+WIN_FMT = 4                                        # format version. On change, drop scan records and relearn from scratch
 #   v3 (2026-09-28): v2 learned from compactions caused by the user's autoCompactWindow (sonnet-5 {200k:3} showed 86% of a 1M window).
+#   v4 (2026-12-30): same with a 350k setting (opus-5-6 {200k:3}, all three reported 1M by the Stop hook): a new session showed 91%, CLI 52%.
 WIN_STEPS = (200_000, 1_000_000)
 CLAUDE_SCAN_DAYS = 30                              # older transcripts are not read (old-model evidence is worthless)
 _win_seen = {}                 # session (transcript path) -> window. Proven by ①
@@ -123,9 +124,14 @@ def _compact_cap(t0, t1, hist):
     return lo
 
 
+# ★Compaction can fire far below the setting: 224 auto compactions under 350k (2026-11-07..12-30) had preTokens from 200,632 (0.57x),
+#   27 of them <= 250k = «200k» to _round_win. 1.25·w / 0.57 = 2.2·w is the lowest setting that cannot fake a window of w.
+WIN_CAP_X = 2.2
+
+
 def _win_clean(w, cap):
-    """Compaction at ~w is window evidence only if the setting could not have caused it (cap > 1.5·w, so 300k/200k is discarded)."""
-    return cap is None or cap > 1.5 * w
+    """Compaction at ~w is window evidence only if the setting could not have caused it (cap > WIN_CAP_X·w, so 350k/200k is discarded)."""
+    return cap is None or cap > WIN_CAP_X * w
 
 
 def _round_win(pt):
@@ -158,6 +164,8 @@ def _ctx_window(model, ctx=0, key="", sid=""):
     """(window, basis) — basis is `hook` (the CLI reported it) · `obs` (session proved it) · `model` (same model's learned value) · `''` (unknown)."""
     hw = ctx_marks.hook_win(sid) if sid else 0
     if hw and ctx <= hw:
+        if ctx > 200_000 and hw == 1_000_000:
+            _win_learn(model, 1_000_000, key)   # voted by its own ctx, not by the record: else a hooked machine never learns a 1M model
         # ⚠Never written to _win_seen or voted into _win_ev: the record can be stale for one turn after /model.
         return hw, "hook"
     if ctx > 200_000:                      # past 200k = that session has a 1M window (nothing more to check)
@@ -243,6 +251,8 @@ def _scan_windows(days=CLAUDE_SCAN_DAYS):
                         tc = _line_ts(d, mt)
                         if w and not _win_clean(w, _compact_cap(t0 if t0 is not None else tc, tc, hist)):
                             w = 0                     # ⚠caused by autoCompactWindow, not the model window
+                        if w and ctx_marks.hook_win(os.path.basename(fp)[:-6]) not in (0, w):
+                            w = 0                     # Claude Code reported another window for this very session
                         if w:
                             win = w
                             _win_learn(model, w, fp)   # per file (session) — five compactions still count as 1
