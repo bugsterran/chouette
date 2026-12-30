@@ -658,8 +658,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## «Next lit» and the zoom buttons worked on the hidden drawing while «Source text» was open (`web/js/84j8-structure-arch-zoom.js` `archSrcOff`)
 - Cause: same 0,0,0,0 rects. «Next lit» scrolled the source to its top and passed a module nobody saw; a zoom kept no centre, so closing the source showed another spot. ★Live 1440: source scroll 300 → 0, 2 modules passed, zoomed node out of view.
+- The minimap press did nothing for the same reason (`84j7` `archMmGo`); it closes the source too. ★`test_minimap_press_closes_open_source_first`.
 - ⇒ Both close the source first through the 81e toggle (it restores the scroll), then act on the drawing. ★`test_next_lit_closes_open_source_first`, `test_click_closes_open_source_first`.
 - ⚠Close it by the toggle's click, never by removing `.src`: the saved scroll, `aria-pressed` and the 84j5 recount hang on that click.
+
+## The map came back at the scroll of its «Source text» after another tab (`web/js/84j7-structure-arch-minimap.js` `archMmKeep`)
+- Cause: the source and the map share the `.archmap` scroller, and every scroll was kept as the map's. ★Live 1440: left 4417 → 0, 17 of 17 lit modules off-screen.
+- ⇒ `archMmKeep` keeps nothing while the source is open. ★`test_open_source_scroll_is_not_kept`.
 
 ## «Source text» on the map began with «mermaidflowchart TB» (`web/css/75-structure.css`)
 - Cause: `codeBlock` prints the language as `<span class=cl>` before the code, and the rules that place it need `.bd` (chat, document preview); the map has no `.bd`.

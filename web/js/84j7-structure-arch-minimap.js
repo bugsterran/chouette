@@ -35,7 +35,7 @@ function archMmVk(k){ const m = archMmId(k); return m ? m.id + '\t' + (m.all ? '
 // Record the live scroll of a .archmap under its view key (scroll listener below).
 function archMmKeep(am){
   const dg = am && am.querySelector ? am.querySelector('.archdg') : null, vk = archMmVk(dg && dg.dataset && dg.dataset.k);
-  if(!vk) return;
+  if(!vk || am.querySelector('.archdg .mmd.src')) return;   // open «Source text»: that is the source's scroll, not the map's
   if(!(vk in ARCH_MM.pos) && Object.keys(ARCH_MM.pos).length >= 100) ARCH_MM.pos = {};
   ARCH_MM.pos[vk] = [am.scrollTop, am.scrollLeft];
 }
@@ -173,7 +173,9 @@ document.addEventListener('scroll', ev => {
 }, true);
 // Press / drag on the minimap: centre the map on that point. ⚠A poll repaint swaps .archmap mid-drag: re-query on every move.
 function archMmGo(ev){
-  const am = document.querySelector('.archtab .archmap'), m = archMmMeasure(am);
+  const am = document.querySelector('.archtab .archmap');
+  archSrcOff(am);   // 84j8: a hidden drawing has no geometry
+  const m = archMmMeasure(am);
   if(!m || !m.g) return;
   const to = m.g.to(ev.clientX - m.c.left, ev.clientY - m.c.top);
   am.scrollLeft = to.left; am.scrollTop = to.top;

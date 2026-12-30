@@ -7,7 +7,7 @@ import unittest
 from tests._load import js_fn
 from tests._node import node_e
 
-FNS = ["archMmOn", "archMmHtml", "archMmAt", "archMmStay", "archMmPadCss", "archMmGeom", "archMmLit", "archMmId", "archMmAnchor", "archMmHub", "archMmVM", "archMmFirst", "archMmVk", "archMmKeep", "archMmPos", "archMmPick"]
+FNS = ["archMmOn", "archMmHtml", "archMmAt", "archMmStay", "archMmPadCss", "archMmGeom", "archMmLit", "archMmId", "archMmAnchor", "archMmHub", "archMmVM", "archMmFirst", "archMmVk", "archMmKeep", "archMmPos", "archMmPick", "archMmMeasure", "archMmGo", "archSrcOff"]
 PRE = """
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const T = s => 'T[' + s + ']';
@@ -121,6 +121,23 @@ class ArchMinimap(unittest.TestCase):
         self.assertIsNone(r[3])                       # other focused module: none
         self.assertEqual(r[4], [10, 20])              # latest scroll wins
         self.assertEqual(r[5], 2)                     # unparsable key not stored
+
+    def test_open_source_scroll_is_not_kept(self):
+        r = run("const ARCH_MM = {seen: {}, pos: {}}, k = ['c1', 'all', '', 0, 0, 'en', 40, 90].join('\\t'); let src = false;"
+                "const am = (t, l) => ({scrollTop: t, scrollLeft: l, querySelector: q => q === '.archdg' ? {dataset: {k}} : q === '.archdg .mmd.src' && src ? {} : null});"
+                "archMmKeep(am(300, 1200)); src = true; archMmKeep(am(2500, 0)); const a = archMmPos(k); src = false; archMmKeep(am(10, 20));"
+                "console.log(JSON.stringify([a, archMmPos(k)]));")
+        self.assertEqual(r, [[300, 1200], [10, 20]])   # the tab comes back to the map's own spot
+
+    def test_minimap_press_closes_open_source_first(self):
+        r = run("let src = true, clicks = 0; const R = (l, t, w, h) => ({left: l, top: t, width: w, height: h});"
+                "const cs = {getBoundingClientRect: () => R(800, 600, 200, 100)}, body = {querySelector: () => cs};"
+                "const g = {getBoundingClientRect: () => src ? R(0, 0, 0, 0) : R(-am.scrollLeft, -am.scrollTop, 4000, 2000)};"
+                "const am = {scrollLeft: 0, scrollTop: 600, clientWidth: 1000, clientHeight: 500, scrollWidth: 4000, scrollHeight: 2000, getBoundingClientRect: () => R(0, 0, 1000, 500),"
+                " closest: () => body, querySelector: q => q === '.archdg svg' ? g : q === '.archdg .mmd.src .mmdtg' && src ? {click(){ clicks++; src = false; }} : null};"
+                "globalThis.document = {querySelector: () => am}; const o = [];"
+                "for(const x of [900, 850]){ archMmGo({clientX: x, clientY: 650}); o.push([src, clicks, am.scrollLeft, am.scrollTop]); } console.log(JSON.stringify(o));")
+        self.assertEqual(r, [[False, 1, 1500, 750], [False, 1, 500, 750]])   # pressed point centred; a drag move does not toggle again
 
     def test_paint_restores_saved_scroll_before_diagram(self):
         src = js_fn("archPaint")
