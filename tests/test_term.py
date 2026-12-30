@@ -283,6 +283,18 @@ class Focus(Base):
         self.assertEqual(term.term_focus(SID, [dict(self.ROW, term=None)])[1]["how"], "bg")
         self.assertEqual((self.run.calls, self.warns), ([], []))
 
+    def test_command_names_the_account_folder(self):
+        bg = dict(self.ROW, term={"app": "bg", "tty": None}, acct="work", acctDir="/h/my acc")
+        self.patch(term, "_av_cache", [0.0, {"7": {"sessionId": SID, "kind": "background", "id": "5a49e0bd"}}])
+        self.patch(term, "IS_WIN", False)
+        self.assertEqual(term.term_focus(SID, [dict(bg)])[1]["cmd"], "CLAUDE_CONFIG_DIR='/h/my acc' claude attach 5a49e0bd")
+        out = term.term_focus(SID, [dict(self.ROW, acctDir="/h/w")], cfg="off")[1]      # the resume fallback too
+        self.assertEqual(out["cmd"], "CLAUDE_CONFIG_DIR=/h/w claude --resume " + SID)
+        self.patch(term, "IS_WIN", True)
+        self.assertEqual(term.term_focus(SID, [dict(bg)])[1]["cmd"], "$env:CLAUDE_CONFIG_DIR = '/h/my acc'; claude attach 5a49e0bd")
+        self.patch(term, "_av_cache", [0.0, {}])
+        self.assertEqual(term.term_focus(SID, [dict(bg)])[1]["cmd"], "")                # no id: still no command
+
     def test_background_job_in_spawner_tab_never_offers_resume(self):
         tagged = dict(self.ROW, term={"app": "iterm", "tty": "ttys003", "bg": True})
 

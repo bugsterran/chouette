@@ -3,6 +3,7 @@ Detection is metadata only (tty + TERM_PROGRAM of the claude pid). Focus runs a 
 as an argv item — never text injection (AGENTS.md rule 7). Orca: fixed `orca terminal switch` argv, same rule. Owns `TERM_CFG_FILE`, `_TTY_CACHE`, `_TTY_FAIL`, `_TTY_LOCK`, `_JUMP_FAILS`, `_CWD_CACHE`, `_CWD_FAIL`, `_BG_LAST`, `_BG_LOCK`."""
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -437,6 +438,8 @@ def term_focus(sid, rows, cfg=None):
     """Bring `sid`'s tab forward -> (code, out). The caller validated the sid shape; tty comes from `rows` (or `_resolve`) only.
     Every failure but «off» and «bg» goes to viewer.err (how + short reason, never conversation text)."""
     code, out = _focus(sid, rows, cfg)
+    if out.get("cmd"):
+        out["cmd"] = _for_acct(out["cmd"], next((r for r in rows or [] if r.get("sid") == sid), {}))
     how = out.get("how")
     if not out.get("ok") and how not in ("off", "bg"):   # bg = expected answer, not a failed jump
         n = _JUMP_FAILS[how] = _JUMP_FAILS.get(how, 0) + 1
@@ -444,6 +447,16 @@ def term_focus(sid, rows, cfg=None):
         warn_once("term-jump-" + str(how), "terminal jump failed ({how}: {why}; {n} so far)",
                   vars={"how": how, "why": why, "n": n}, soft=True)
     return code, out
+
+
+def _for_acct(cmd, row):
+    """`cmd` under the row's account folder. ⚠The CLI looks up sessions and jobs only in its own config folder; same prefix as `resumeCmd` (40b)."""
+    d = row.get("acctDir")               # set for a non-primary Claude account only
+    if not isinstance(d, str) or not d:
+        return cmd
+    if IS_WIN:
+        return "$env:CLAUDE_CONFIG_DIR = '%s'; %s" % (d.replace("'", "''"), cmd)
+    return "CLAUDE_CONFIG_DIR=%s %s" % (shlex.quote(d), cmd)
 
 
 def _bg_cmd(sid):

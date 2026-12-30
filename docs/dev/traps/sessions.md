@@ -50,6 +50,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ `term._orphan_spawner`: a live `daemon run` with `--json-path` under the host's account dir (`--resume <acct>/projects/…`) and `--spawned-by` cwd equal to the job cwd (av cwd, else slug) supplies the pid; the claude/iTerm/tty checks still follow. `tests/test_term.py`.
   - ⚠The daemon's `--spawned-by` is whoever started the daemon, not this job — never drop the account and cwd match; two daemons naming different pids stay «Background».
 
+- **The terminal button copied a command that failed for a second account** (`term._for_acct`).
+  - Cause: `claude attach <id>` and `claude --resume <sid>` came without the account folder, and the CLI looks only in its own config folder.
+  - ⇒ `term_focus` puts `CLAUDE_CONFIG_DIR=<acctDir>` in front, as `resumeCmd` (40b) does. Test `tests/test_term.py` `test_command_names_the_account_folder`.
+  - ⚠A new way out of `_focus` needs nothing: the prefix is added once, in `term_focus`. ⚠Primary-account rows carry no `acctDir` and stay bare.
+
 - ⚠**Session to-do list — store in DATA_DIR, not the repo** (2026-11-01; `chouette/todo.py`, 40c-sessions-todo.js).
   - Cause: a repo file (`.claude/todo.md`) needed a permission prompt per write and a byte-exact writer in the viewer.
   - ⇒ Sessions record items via the chouette MCP tool (POST `/api/todo/agent`) into DATA_DIR/todo/<sha1(repo)[:16]>.json; an old todo.md is imported once when no v2 file exists, then never read again (editing it changes nothing).
