@@ -1090,6 +1090,15 @@ class ArchFlow(unittest.TestCase):
         self.assertEqual(r[1:3], ["", True])                     # all lit nodes visible: hidden
         self.assertEqual(r[3:], [7, 9, []])                      # counting never moves the view
 
+    def test_count_hides_while_source_is_open(self):
+        # An open source hides the drawing: each rect is 0,0,0,0, which would count every lit node as off-screen.
+        r = run_flow("let on = false; const R = (l, t) => ({left: l, top: t, right: l + 40, bottom: t + 20}), Z = {left: 0, top: 0, right: 0, bottom: 0};"
+                     "const nodes = [R(10, 60), R(900, 60)].map(b => ({getBoundingClientRect(){ return on ? Z : b; }})), c = {textContent: '', hidden: true}, o = [];"
+                     "const am = {clientWidth: 500, clientHeight: 400, getBoundingClientRect(){ return {left: 0, top: 0}; },"
+                     " querySelector(q){ return q === '[data-arlitc]' ? c : q === '.archdg svg' ? {querySelectorAll(){ return nodes; }} : q === '.archdg .mmd.src' && on ? {} : null; }};"
+                     "[false, true, false].forEach(s => { on = s; archLitCount(am); o.push([c.textContent, c.hidden]); }); console.log(JSON.stringify(o));")
+        self.assertEqual(r, [["2개 강조 · 1개 화면 밖", False], ["", True], ["2개 강조 · 1개 화면 밖", False]])
+
     def test_R1_R2_no_view_move_outside_next(self):
         src = _read(_SRC_P.replace("84j-structure-arch.js", "84k-structure-arch-flow.js"))
         det = _read(_SRC_P.replace("84j-structure-arch.js", "84j3-structure-arch-detail.js"))

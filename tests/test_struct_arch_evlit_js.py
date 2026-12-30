@@ -140,11 +140,13 @@ class ArchEvLit(unittest.TestCase):
                 "const am = {clientWidth: 500, clientHeight: 400, clientLeft: 0, clientTop: 0, getBoundingClientRect: () => ({left: 0, top: 0}), closest: () => body,"
                 " querySelector: q => q === '.archdg .mmd.src' && on ? w : null, querySelectorAll: () => [{getBoundingClientRect: () => on ? zero : er}]};"
                 "const slot = {closest: () => am}, b = {classList: {toggle(){}}, setAttribute(){}, closest: q => q === '.mmd' ? w : q === '.archdg' ? slot : /\\.mmdtg$/.test(q) ? b : null};"
-                "globalThis.archViewRect = " + js_fn("archViewRect") + "; document.createElement = () => ({style: {}, setAttribute(){}});" + clicks +
+                "globalThis.archViewRect = " + js_fn("archViewRect") + "; document.createElement = () => ({style: {}, setAttribute(){}}); const lc = []; globalThis.archLitCount = x => lc.push([on, x === am]);" + clicks +
                 "const click = () => H.forEach(f => f({target: b})), m = () => [on, mk.length ? mk[0].className : null], o = [];"
                 "archOffMark(slot); o.push(m()); click(); o.push(m()); archOffMark(slot); o.push(m()); click(); o.push(m());"      # edge in view: open, repaint while open, close
                 "er = off; archOffMark(slot); o.push(m()); click(); o.push(m()); archOffMark(slot); o.push(m()); click(); o.push(m());"   # edge off to the right: same steps
-                "console.log(JSON.stringify(o));")
+                "console.log(JSON.stringify([o, lc]));")
+        r, recount = r
+        self.assertEqual(recount, [[True, True], [False, True]] * 2)     # the lit count (84k) runs again on each toggle, after the class changed
         self.assertEqual(r[:4], [[False, None], [True, None], [True, None], [False, None]])
         self.assertEqual(r[4:], [[False, "archoff r"], [True, None], [True, None], [False, "archoff r"]])
         names = sorted(os.listdir(os.path.join(WEB, "js")))

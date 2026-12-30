@@ -67,10 +67,11 @@ document.addEventListener('pointerout', ev => {
   if(!li || !ARCH_EVL || (r && (li.contains(r) || (r.closest && r.closest('.archtab .arche'))))) return;   // ⚠into another row (or a node's own child): its pointerover takes over, no blink
   ARCH_EVL = null; archEvlPaint(li);
 });
-// «Source text» toggled: re-check the marker, a map at 0,0 sends no scroll event. ⚠Runs after the 81e toggle listener (load order).
+// «Source text» toggled: re-check the marker and the lit count (84k), a map at 0,0 sends no scroll event. ⚠Runs after the 81e toggle listener (load order).
 document.addEventListener('click', ev => {
   const b = ev.target && ev.target.closest ? ev.target.closest('.archtab .archmap .mmdtg') : null, g = b && b.closest('.archdg');
-  if(g) archOffMark(g);
+  if(!g) return;
+  archOffMark(g); if(typeof archLitCount === 'function') archLitCount(g.closest('.archmap'));
 });
 // ⚠scroll does not bubble: capture phase, one reposition per frame, only while a marker could show.
 document.addEventListener('scroll', ev => {

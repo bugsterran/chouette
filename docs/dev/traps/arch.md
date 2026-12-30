@@ -653,3 +653,5 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: an open «Source text» hides the drawing, so edge rects are 0,0,0,0 and `archOffPos` reads them as off to the left; closing it at scroll 0,0 sends no scroll event, so the marker stayed.
 - ⇒ `archOffMark` shows no marker while the map's source is open, and a click on `.archmap .mmdtg` runs it again. ★`test_marker_follows_source_toggle`.
 - ⚠The click listener must load after the 81e toggle (file order): before it, the rects are those of the old state.
+- The «n lit · m off-screen» line (`84k` `archLitCount`) had the same cause: it hides while the source is open and the same click counts again. ★Live map at 1440: 9 off-screen became 10 and stayed after closing.
+- ⚠Anything new that measures `.archdg svg` must check `.archdg .mmd.src` first.

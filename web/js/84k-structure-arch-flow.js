@@ -195,11 +195,12 @@ function archViewRect(am){
   return { left: l, top: t + (top ? top.offsetHeight : 0), right: l + am.clientWidth, bottom: t + am.clientHeight };
 }
 // Fill «{n} lit · {m} off-screen» from the painted .arlit nodes. ⚠Reads rects only: never moves the view.
+// ⚠Open «Source text» hides the drawing: every rect is 0 and all nodes would count as off-screen, so the line hides.
 function archLitCount(am){
   const c = am && am.querySelector && am.querySelector('[data-arlitc]');
   if(!c) return;
   const svg = am.querySelector('.archdg svg'), ns = svg ? Array.from(svg.querySelectorAll('[data-p].arlit')) : [], v = archViewRect(am);
-  const m = v && ns.length ? archOffCount(ns.map(g => g.getBoundingClientRect()), v) : 0, t = m ? archLitText(ns.length, m) : '';
+  const m = v && ns.length && !am.querySelector('.archdg .mmd.src') ? archOffCount(ns.map(g => g.getBoundingClientRect()), v) : 0, t = m ? archLitText(ns.length, m) : '';
   c.textContent = t; c.title = t; c.hidden = !t;   // title: the one-row bar may cut the count (79 css)
   if(c.dataset) c.dataset.n = t ? ns.length + ' · ' + m + '↗' : '';   // numbers-only form a narrow bar shows (79 css)
 }
