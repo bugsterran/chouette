@@ -4,3 +4,8 @@
 68268bb45e49173b95c62c9023df9628ed6c541d:tests/test_harness.py:generic-api-key:154
 68268bb45e49173b95c62c9023df9628ed6c541d:tests/test_redact.py:generic-api-key:76
 68268bb45e49173b95c62c9023df9628ed6c541d:web/js/90b-mypref.js:generic-api-key:9
+# Fake test fixtures committed before their inline comment, or a bare key header with no key.
+21f044de0aeee34825578c2c16df9d2769f433b2:tests/test_srcedit.py:private-key:236
+cdf7151b72ea32e62ce8189f2f24c9e868ca7217:tests/test_overview_js.py:generic-api-key:12
+f85092c1a1779f1911ce98f01123e5efa7958478:tests/test_toolinv_ext.py:generic-api-key:19
+fe153c60f175721d0f829eeaf06506731c1e0037:tests/test_pl_outcome_lines.py:generic-api-key:20

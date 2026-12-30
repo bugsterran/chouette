@@ -17,7 +17,7 @@ OL = chouette("pl_outcome_lines")
 OC = chouette("pl_outcome")
 ST = chouette("pl_outcome_store")
 C, F, F2 = "a" * 40, "b" * 40, "d" * 40
-KEY = "0123456789abcdef"
+KEY = "0123456789abcdef"  # gitleaks:allow
 
 
 def entry(sha, n, first=1):

@@ -54,7 +54,7 @@ def _cell(d):
         if r["mode"] != "hook-test":
             return None
         st = r["steps"][0] if r["steps"] else {}
-        let = {"pass": "p", "fail": "f"}.get(r["res"], "u")
+        let = {"pass": "p", "fail": "f"}.get(r["res"], "u")  # nosec B105 -- a result word, not a password
     elif r["kind"] == "check":
         st = next((s for s in r["steps"] if s["name"] in FR_STEPS), None)
         if st is None:
