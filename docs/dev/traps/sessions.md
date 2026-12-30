@@ -54,7 +54,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: `claude attach <id>` and `claude --resume <sid>` came without the account folder, and the CLI looks only in its own config folder.
   - ⇒ `term_focus` puts `CLAUDE_CONFIG_DIR=<acctDir>` in front, as `resumeCmd` (40b) does. Test `tests/test_term.py` `test_command_names_the_account_folder`.
   - ⚠A new way out of `_focus` needs nothing: the prefix is added once, in `term_focus`. ⚠Primary-account rows carry no `acctDir` and stay bare.
-  - The History tab had the same defect: its rows held `acct` only and the view built the command itself. ⇒ `history()` rows carry `acctDir` too, and the view calls `resumeCmd`. ⚠Do not write `claude --resume` by hand in a view. Tests `tests/test_history_acct.py`, `tests/test_hist_acct_pick_js.py`.
+  - The History tab had the same defect: its rows held `acct` only and the view built the command itself. ⇒ `history()` rows carry `acctDir` too, and the view calls `resumeCmd`. The session list's ↻ button left the path unquoted for the primary account; it calls `resumeCmd` too. ⚠Do not write `claude --resume` by hand in a view (`tests/test_resume_cmd_quote.py` scans them all). Tests `tests/test_history_acct.py`, `tests/test_hist_acct_pick_js.py`.
 
 - ⚠**Session to-do list — store in DATA_DIR, not the repo** (2026-11-01; `chouette/todo.py`, 40c-sessions-todo.js).
   - Cause: a repo file (`.claude/todo.md`) needed a permission prompt per write and a byte-exact writer in the viewer.

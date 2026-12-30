@@ -207,9 +207,9 @@ function sessActs(x){
   // ★Copy `claude --resume` — the server had the full session id but sent it cut to 8 chars, so
   //   **there was no way to resume a finished session.** This chip copies that resume command.
   //   ⚠Do not drop `plat==='cc'` - external CLI sessions would get a command they don't understand.
-  // an extra Claude root resumes under its own config dir (resumeCmd adds CLAUDE_CONFIG_DIR)
-  const rzc = x.acctDir ? resumeCmd(x.cwd, x.sid, x.acctDir) : 'cd '+x.cwd+' && claude --resume '+x.sid;
-  const rs = (x.sid && x.sid.length > 8 && x.cwd && (!x.plat || x.plat === 'cc'))
+  // resumeCmd quotes the path and adds CLAUDE_CONFIG_DIR for an extra Claude root
+  const rzc = (x.sid && x.sid.length > 8 && x.cwd && (!x.plat || x.plat === 'cc')) ? resumeCmd(x.cwd, x.sid, x.acctDir) : '';
+  const rs = rzc
     ? '<span class=srz data-rz="'+esc(rzc)+'" title="'+T('Copy: ')+esc(rzc)+'">↻</span>' : '';
   return rs + termBtnHtml(x, 'sx');   // switch-to-terminal chip (88d-term.js)
 }

@@ -35,11 +35,18 @@ class ResumeCmdTest(unittest.TestCase):
         self.assertEqual(out[3:], ["", ""])
 
     def test_callers_share_helper(self):
-        for f, pat in (("17-attention.js", "resumeCmd(cwd, sid,"), ("41b-sesrecent.js", "resumeCmd(r.cwd, r.sid,")):
+        for f, pat in (("17-attention.js", "resumeCmd(cwd, sid,"), ("41b-sesrecent.js", "resumeCmd(r.cwd, r.sid,"),
+                       ("40ba-sessions-row.js", "resumeCmd(x.cwd, x.sid,"), ("85-history.js", "resumeCmd(x.cwd, x.sid,")):
             with open(os.path.join(WEB, f), encoding="utf-8") as fh:
-                src = fh.read()
-            self.assertIn(pat, src)
-            self.assertNotIn("claude --resume ' + ", src)
+                self.assertIn(pat, fh.read())
+
+    def test_no_view_builds_the_command_itself(self):
+        hits = []
+        for f in sorted(os.listdir(WEB)):
+            if f.endswith(".js"):
+                with open(os.path.join(WEB, f), encoding="utf-8") as fh:
+                    hits += [f] * len(re.findall(r"claude --resume\s*'\s*\+", fh.read()))
+        self.assertEqual(hits, ["40b-sessions-list.js"])   # resumeCmd itself
 
 
 if __name__ == "__main__":
