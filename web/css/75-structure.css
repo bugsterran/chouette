@@ -263,6 +263,9 @@ li.mdtask>input:checked::after{content:'';position:absolute;left:3px;top:0;width
 .mmd.src .mmdsrc{display:block}
 .mmd.src .mmdv{display:none}
 .mmdsrc pre.cb{margin:4px 8px 8px}
+/* ⚠The label rules of 65 need .bd: on the map the language name ran into the first word («mermaidflowchart TB»). */
+.archtab :is(.mmdsrc,.mmdno) pre.cb{position:relative}
+.archtab :is(.mmdsrc,.mmdno) pre.cb .cl{position:absolute;top:0;right:0;font-size:10.5px;color:var(--nx-t3,#8b95a7);padding:1px 6px;user-select:none}
 .mmdnote{font-size:11px;color:var(--nx-warn,#d6a64a);margin:6px 0 2px}
 /* sequenceDiagram (81h): lifelines, frames, notes, autonumber badges — same --mmd-* tokens. */
 .mmdahx{fill:none;stroke:var(--mmd-ln);stroke-width:1.5}

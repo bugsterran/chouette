@@ -152,6 +152,16 @@ class ArchEvLit(unittest.TestCase):
         names = sorted(os.listdir(os.path.join(WEB, "js")))
         self.assertLess(names.index("81e-structure-mermaid.js"), names.index("84j5-structure-arch-evlit.js"))   # the toggle must run first
 
+    def test_source_label_is_placed_on_the_map(self):
+        # `codeBlock` prints the language before the code; without a rule for the map it ran into the first word.
+        with open(os.path.join(WEB, "css", "75-structure.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        rule = re.search(r"^\.archtab :is\(\.mmdsrc,\.mmdno\) pre\.cb \.cl\{([^}]*)\}", css, re.M)
+        self.assertIsNotNone(rule)
+        self.assertIn("position:absolute", rule.group(1))
+        self.assertIn("user-select:none", rule.group(1))
+        self.assertIn(".archtab :is(.mmdsrc,.mmdno) pre.cb{position:relative}", css)
+
     def test_file_rules(self):
         self.assertNotRegex(EVL, r"[가-힣]")
         self.assertIsNone(re.search(r"^ARCH\.", EVL, re.M))
