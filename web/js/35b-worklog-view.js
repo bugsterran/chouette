@@ -51,8 +51,8 @@ function wkSum(d){
 function wkSumSet(d){
   const e = document.getElementById('wkms'); if(e) e.textContent = wkSum(d);
 }
-// ⚠Server type/desc = user data + a Korean ' · session <8 hex>' suffix (chouette/work.py); T() would translate a project named like a key, so only the suffix.
-function wkLab(s){ s = plStrip(s); return (LANG === 'en' && typeof s === 'string') ? s.replace(/ · 세션 ([0-9a-f]{8})$/, ' · session $1') : s; }
+// ⚠Server type/desc = user data + ' · session <8 hex>' (chouette/work.py): T() only the suffix word, or a project named like a key is translated too.
+function wkLab(s){ s = plStrip(s); return typeof s === 'string' ? s.replace(/ · session ([0-9a-f]{8})$/, (m, id) => ' · ' + T('session') + ' ' + id) : s; }
 // Account chip (chouette/work.py acct*, only with 2+ accounts); labels are user data, so esc() and never T().
 function wkAcct(d){
   if(!d || !d.ok || !d.acct) return '';

@@ -14,6 +14,7 @@ load()
 ag = chouette("agents")
 aw = chouette("agents_wf")
 S = chouette("sessions_children")
+cr = chouette("claude_roots")
 
 SID = "ec5938f2-0000-1111-2222-333344445555"
 SECRET_D, SECRET_T = "SECRET-TASK-DESCRIPTION", "SECRET-INBOX-TEXT"
@@ -68,6 +69,28 @@ class AgentTeam(unittest.TestCase):
         self.assertEqual(by["alpha"]["tsub"], "")                      # completed is not current
         self.assertEqual((by["alpha"]["unread"], by["beta"]["unread"]), (0, 2))
         self.assertTrue(t["run"])
+
+    @unittest.skipIf(os.name == "nt", "symlinks need a POSIX OS")
+    def test_shared_history_account_reads_its_own_team(self):
+        # projects/ links to the primary's, so only the SessionStart record names the account that holds the team files.
+        prim, alt = os.path.join(self.home, ".claude"), os.path.join(self.home, ".claude-alt")
+        os.makedirs(prim)
+        os.makedirs(alt)
+        for n in ("tasks", "teams"):
+            os.rename(os.path.join(self.home, n), os.path.join(alt, n))
+        os.rename(os.path.join(self.home, "projects"), os.path.join(prim, "projects"))
+        os.symlink(os.path.join(prim, "projects"), os.path.join(alt, "projects"))
+        rec = os.path.join(self.home, "acct")
+        os.makedirs(rec)
+        with open(os.path.join(rec, SID), "w", encoding="utf-8") as f:
+            f.write(alt + "\n")
+        self.addCleanup(cr.reset)
+        with mock.patch.object(cr, "SCAN_HOME", self.home), mock.patch.object(cr, "ACCT_DIR", rec), \
+                mock.patch.object(cr, "claude_home", lambda: prim), mock.patch.object(cr, "effective", lambda k: []), \
+                mock.patch.object(aw, "TEAM_ROOT", prim):
+            cr.reset()
+            t = aw.team_info(os.path.join(prim, "projects", "-w-repo", SID))
+        self.assertEqual((t["done"], t["total"], [m["name"] for m in t["members"]]), (1, 4, ["alpha", "beta", "gamma"]))
 
     def test_row_is_metadata_only(self):
         blob = json.dumps(S._team_row(self.sd + ".jsonl"))

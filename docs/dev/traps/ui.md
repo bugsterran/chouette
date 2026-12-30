@@ -4,6 +4,25 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**A box that stays editable during its POST must not be emptied on the reply** (`10-feed` `send` · `47l` `mcpcSend` · `36` `wkcPost`). Text typed while the send was pending was erased.
+  - ⇒ Clear only when the box still holds the sent text; the note box is set from the draft of the item it shows now.
+  - ⚠The morph reuses the note box across picks, so A's typed text stayed under B and the next key saved it as B's draft: `paintMcpConn` syncs it after each morph and writes only on a difference (caret, IME).
+  - ⚠Kept chat text keeps its reply target: without it the rest of a DM reply would go to the open room.
+
+- ⚠**A window name built from a path needs `popName`** (`35c`). Non-ASCII letters all become `_`, so two Korean folder names of equal length shared one window and the second diff never opened.
+  - ⇒ `popName` adds a hash of the raw text for non-ASCII or over-120 input. ⚠Short ASCII names carry none: tests and open windows rely on them.
+
+- ⚠**A morph moves focus to another item when a list re-sorts** (`40c` `stodoRefocus`). Inputs are reused by position, so after Space the next Space ticked a different to-do.
+  - ⇒ Track the focused box by (`data-todok`, `data-tdi`) and refocus it in `stodoAfter` with `preventScroll`.
+  - ⚠Match the row key too (sessions of one repo show the same ids), and drop the hold on any focus move, or focus is pulled back.
+
+- ⚠**A load gate also holds back a failed read** (`47-tools` `loadTools`, 60 s). The error row stayed with nothing to press.
+  - ⇒ «Retry» calls `loadTools(true)`. ⚠Never retry from the paint: every poll repaints.
+
+- ⚠**`--nx-t3` and accent text fall under 4.5:1 on a tinted state** (`41c` · `41d`: picked, open, used, error badge).
+  - ⇒ On a tint use `--nx-t2` for sub text and `--nx-t1` for labels; `tests/test_mcpconn_tint_contrast_css.py` measures the four tones.
+  - ⚠`.mcpck b` sets its own colour, so the picked count needs its own `.on b` rule.
+
 - ⚠**A pane or fold for a tool Chouette does not ship is hidden only on a definite «not here»** (`90-settings.js` `paintCfg` · `47f` `hnSelfcheck`). A fresh install showed «Saver mode» with no hook behind it, and a clone-only command in a pipx install.
   - ⇒ `saverSwitch.hook` (`chouette/saver.py` `_saver_switch`) false drops the tab; `selfcheck.cmd` `""` (package install) drops an empty fold.
   - ⚠Compare with `=== false` / `=== ''`: null or a missing key (demo, state error, before the first poll) is unknown and keeps the pane.
@@ -150,7 +169,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Korean output must stay byte-identical — never append `n` + a Korean counter word directly in a new place. Some all-Korean tooltips (`title`) remain.
   - ⇒ Sentences containing numbers branch whole: `LANG === 'en' ? English sentence : existing Korean expression` (timeline header · summary panel · name-cell tooltip, 09-23). Bar `title` («this segment …») is translated too.
   - ★09-24 full demo English sweep (text · title · aria · placeholder · hover cards · drawer · settings · work window): Hangul 4 → 2. Remaining: the token tab «(sub)» row (`45-tokens.js` does not go through `TN()`).
-  - ⚠The server `type`/`desc` suffix ` · session <id>` (Korean on the wire) is swapped only at the tail by `wkLab()` (35b-worklog-view) — it contains user data, so never pass it whole to `T()`.
+  - ⚠The server `type`/`desc` suffix ` · session <8 hex>` (English on the wire, `chouette/work.py`) is translated only at the tail by `wkLab()` (35b-worklog-view, `T('session')`) — it contains user data, so never pass it whole to `T()`.
 - ★**The language pack keys on the Korean source text** (2026-09-23; Korean and English only).
   - `T(<Korean «Settings»>)` ⇒ `LANG==='ko'` returns the source as-is, `'en'` returns `I18N.en[<same key>]`, **else the source** (around `:12809`). An empty dictionary never breaks the screen.
   - ⚠**Never wrap fragments in `T()`** — pieces joined to numbers or HTML like the Korean counter words for items · cases · people break in English word order. Wrap **complete phrases** only (so «22 hours ago» · «300 cases» stay Korean on the English screen — not a defect).

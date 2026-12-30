@@ -39,7 +39,7 @@ function archEdTreeHtml(d, names, p, o){
       + car(f.n, on) + '<b title="' + esc(f.name) + '">' + esc(f.name) + '</b><small>' + esc(lbl) + '</small></button>'
       + (on ? '<ul class=archetl role=group>' + f.steps.map(s => { const sk = f.n + '.' + s.k, sp = op === p + '\tf' + sk;
         return '<li class="arche' + (sp ? ' on' : '') + (s.s.ok === false ? ' bad' : '') + '" role=treeitem><button type=button class=archeb data-ats="' + sk + '" aria-expanded=' + (sp ? 'true' : 'false') + '>'
-          + '<span class=archen><em class=archsk>' + (s.k + 1) + '</em><b>' + esc(nm(s.from)) + '</b><i>→</i><b>' + esc(nm(s.to)) + '</b>'
+          + '<span class=archen><em class=archsk>' + (s.k + 1) + '</em><b title="' + esc(nm(s.from)) + '">' + esc(nm(s.from)) + '</b><i>→</i><b title="' + esc(nm(s.to)) + '">' + esc(nm(s.to)) + '</b>'
           + (s.eis.length > 1 ? '<small>' + esc(T('+{n} same pair').replace('{n}', s.eis.length - 1)) + '</small>' : '') + '</span></button>'
           + (sp ? archEvHtml(Array.isArray(s.s.evidence) ? s.s.evidence : [s.s.evidence], 'f' + sk) : '') + '</li>'; }).join('') + '</ul>' : '') + '</li>'; });
   const oth = tr.other.w.concat(tr.other.c), oo = open('other'), bad = oth.filter(i => es[i].ok !== true).length;

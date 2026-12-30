@@ -17,6 +17,7 @@ const A11Y_SEL = a11yBuildSel();
 function a11yOne(el){
   // ⚠Skip elements that already manage focus (own tabindex + keydown, e.g. .wpk, .sbar) — marking them double-fires.
   if(A11Y_NATIVE.test(el.tagName) || el.hasAttribute('tabindex') || el.closest('a,button,summary,label')) return;
+  if(el.closest('[aria-hidden="true"]')) return;   // ⚠a Tab stop inside aria-hidden has no name (the minimap's cloned svg)
   if(getComputedStyle(el).cursor !== 'pointer') return;               // e.g. read failure cards override to default
   // ⚠Timeline bars are not tab stops (up to 50 per row hid everything after #feed); arrows reach them (74b tlRoveTarget).
   el.tabIndex = el.matches('#feed .tlr .tlb') ? -1 : 0; el.setAttribute('data-kb', '');

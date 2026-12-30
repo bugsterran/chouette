@@ -122,6 +122,40 @@ class McpConnTest(unittest.TestCase):
                                   "kinds"})
         self.assertEqual(set(b["servers"][0]), {"name", "scope", "plug", "transport", "on", "state", "err", "at", "n", "last"})
 
+    def test_second_account_lists_its_own_config(self):
+        cd, work = CX.CLAUDE_DIR, os.path.join(self.tmp, "home", ".claude-work")
+        plug = os.path.join(cd, "plugins", "cache", "mk", "browser", "1.0.0")
+        wplug = os.path.join(work, "plugins", "cache", "mk", "lint", "2.0.0")
+        hook = [{"hooks": [{"type": "command", "command": SECRET}]}]
+        _w(os.path.join(cd, "settings.json"), {"enabledPlugins": {"browser@mk": True}, "hooks": {"Stop": hook}})
+        _w(os.path.join(cd, "skills", "prim-skill", "SKILL.md"), "x")
+        for d, ev in ((plug, "PreCompact"), (wplug, "SessionStart")):
+            _w(os.path.join(d, "hooks", "hooks.json"), {"hooks": {ev: hook}})
+        _w(os.path.join(wplug, ".mcp.json"), {"mcpServers": {"lint": {"command": "x"}}})
+        # The account installed both plugins and turned the primary's one off.
+        _w(os.path.join(work, "plugins", "installed_plugins.json"),
+           {"plugins": {"browser@mk": [{"installPath": plug}], "lint@mk": [{"installPath": wplug}]}})
+        _w(os.path.join(work, "settings.json"), {"enabledPlugins": {"browser@mk": False}, "hooks": {"SessionEnd": hook}})
+        _w(os.path.join(work, "skills", "work-skill", "SKILL.md"), "x")
+        _w(os.path.join(work, ".claude.json"), {"mcpServers": {"wdocs": {"command": "npx", "env": {"K": SECRET}}},
+                                                "projects": {self.cwd: {"mcpServers": {"wtrack": {"type": "http", "url": SECRET}}}}})
+        before = MC.conn(S2)
+        self._clear()
+        self.rows[1] = dict(self.rows[1], acctDir=work)
+        b, prim = MC.conn(S2), MC.conn(S1)
+        names = lambda x, k: sorted(i["name"] for i in x["kinds"][k]["items"])
+        self.assertEqual(sorted(self._by(b)), ["lint", "wdocs", "wtrack"])
+        self.assertEqual((names(b, "hook"), names(b, "skill")), (["SessionEnd", "SessionStart"], ["work-skill"]))
+        self.assertNotIn("off", b["kinds"]["hook"]["items"][0])
+        self.assertNotIn(SECRET, json.dumps(b))
+        self.assertEqual(sorted(self._by(prim)), ["browser", "docs", "tracker"])   # a row without acctDir is unchanged
+        self.assertEqual((names(prim, "hook"), names(prim, "skill")), (["PreCompact", "Stop"], ["prim-skill"]))
+        self.assertEqual((prim["servers"], prim["kinds"]), (before["servers"], before["kinds"]))
+        _w(os.path.join(work, "settings.json"), {"disableAllHooks": True, "hooks": {"SessionEnd": hook}})
+        self._clear()
+        off = lambda sid: [i.get("off") for i in MC.conn(sid)["kinds"]["hook"]["items"]]
+        self.assertEqual((set(off(S2)), set(off(S1))), ({"all-off"}, {None}))
+
     def test_R1_key_forms_match_harness(self):
         it = {"name": "srv-1", "scope": "plugin", "file": "/x/cache/mk/browser/2.0.1/.mcp.json", "entry": {"command": "c"}, "on": True}
         uses = {"mcp:srv-1": {"n": 2, "last": 5}, "mcp:plugin_browser_srv-1": {"n": 3, "last": 9}, "mcp:zz": {"n": 7, "last": 1}}

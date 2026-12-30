@@ -513,6 +513,9 @@ function paintMcpConn(box){
   // ⚠#feed is shared with every tab, the Tools list too (they write innerHTML): morph only inside our own root, never setHtml(box).
   if(!fresh) morphHtml(root, h);
   else { box.innerHTML = '<div class=mcpc></div>'; morphHtml(box.firstElementChild, h); }
+  // ⚠The morph reuses the note box and keeps its typed value: show the draft of the item it stands for now. Equal = no write (caret, IME).
+  const nb = box.querySelector('.mcpc .mcpcnote'), nv = nb ? MCPC.note[nb.dataset.mcpcnote] || '' : '';
+  if(nb && nb.value !== nv) nb.value = nv;
   // Polls keep the person's sideways scroll; only a new pick or a freshly built strip scrolls to the picked chip.
   if(fresh || MCPC.shown !== MCPC.sid){ MCPC.shown = MCPC.sid; mcpcReveal(box); }
   const st = box.querySelector('.mcpc .mcpcst'), wh = st && st.clientWidth > 0 ? mcpcSize(box, d) : null;

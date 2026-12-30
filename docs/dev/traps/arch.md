@@ -616,3 +616,22 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: plan.arch `framework` was cut to 79 chars + «…» before verify.json, so the last chip read «J…» at any width; the splitter also split on commas inside «Head (a, b)».
 - ⇒ `FW_MAX` is 200 (still a cap on model output); `archFwParts` splits only at paren depth 0 and turns «Head (a, b)» into Head, a, b. A store verified under the old cap shows plan.json's full string (`arch_map._full_fw`) only when it extends the stored prefix.
 - ⚠Nested or unbalanced parentheses stay one chip, never dropped. ★`test_framework_parts_respect_parentheses`, `test_style_framework_cut_by_old_cap_reads_plan`.
+
+## «Source text» on then off threw a wide map to its left edge (`web/js/81e-structure-mermaid.js` `mmdScrollSave`)
+- Cause: hiding `.mmdv` shrinks its scroller (`.archmap`), so the browser clamps scrollLeft/scrollTop to 0 and nothing put them back.
+- ⇒ The click handler saves the scroll of `.mmdv` and its nearest scrolling ancestor before the class toggle and restores both when the source closes. ★`test_source_toggle_keeps_scroll` 466 → 0 → 466.
+- ⚠Save before `classList.toggle`: after it the values are already clamped.
+
+## Module names in flow steps and edge rows were cut with no way to read them (`84j6` `archEdTreeHtml`, `84j` `archEdgeRow`)
+- Cause: `.archen b` and `.archel` use an ellipsis but had no title.
+- ⇒ Both `<b>` and `.archel` carry the full text as title. ⚠Module names and labels are agent data: esc() in the attribute too.
+
+## Minimap clone was a Tab stop inside aria-hidden (`web/js/98-a11y.js` `a11yOne`)
+- Cause: a11yOne marks every cursor:pointer element, and the minimap's cloned svg has that cursor.
+- ⇒ a11yOne skips anything under `[aria-hidden="true"]`.
+- ⚠Do not drop the cursor or put a tabindex on the clone. A control that needs the keyboard must not sit inside aria-hidden.
+
+## «Size» drew a blank canvas and «0 lines» for a project with no code (`web/js/80-structure.js` `paintStruct`)
+- Cause: only an empty `snaps` list was caught; snapshots whose `areas` are empty went on to the canvas.
+- ⇒ When no snapshot has an area with lines, the «No structure to read» message shows with the selects and the «Excluded» line of the last snapshot.
+- ⚠Test all snapshots, not the shown one: an empty early snapshot must still draw. The slider's name is `aria-label` «Snapshot».

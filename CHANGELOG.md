@@ -25,6 +25,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sessions: a Claude Code background session that waits for your answer stays in the list and in "Attention" after its process has ended, until you answer or delete it. Its button copies the `claude attach` command.
 - Sessions: for a session of a second Claude account, the terminal button copies a command that names the account folder. Without it, `claude attach` and `claude --resume` did not find the session.
 - History: "Copy resume command" names the account folder for a session of a second Claude account, and quotes the project path, so a path with a space works. The resume button in the session list quotes the path too.
+- Session tools and the context sources panel show the MCP servers, hooks, plugins and `CLAUDE.md` of the session's own Claude account. For a session of a second account they showed those of the main account.
+- Sessions: a session in a folder whose name has no Latin letter or digit, such as an all-Korean name, is shown under its own folder. It appeared as its parent folder, and as ended while it was still running.
+- Timeline: the tokens of a finished subagent are no longer added a second time to the main session.
+- Chat and the note box in Session tools: text typed while a message is being sent is kept. The note box also no longer shows the note of the item picked before.
+- Two diff or file windows for different files with non-Latin names of the same length open separately.
+- To-do: after you toggle an item with the keyboard, the focus stays on that item when the list is re-sorted.
+- Tools: when the list could not be read, a "Retry" button is shown. The error used to stay for up to a minute.
+- Structure: closing "Source text" keeps the map's scroll position, cut names in a flow have a tooltip, and "Size" says so when a project has no code to show.
+- Accessibility: tinted states in Session tools have enough contrast, the "Size" slider has a name, and the minimap is no longer a Tab stop.
+- The title of a session's work log is translated in the Korean interface.
 - Sessions: a background command started before `/clear` stays visible on the session that continues in that terminal, in its list and in "Attention", until it ends. It used to disappear while it was still running.
 - Tools and the Harness report: check results and "Next step" appear as soon as they arrive. They stayed hidden while the mouse pointer rested on a cell with a tooltip.
 - The work log window shows the agent's name on its tab at once instead of a short id for about 3 seconds.

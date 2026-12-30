@@ -159,13 +159,13 @@ function archEvHtml(ev, i){
 function archEdgeRow(e, names, i, open, io, dv, sn){
   const nm = id => names[id] || String(id || '');
   return '<li class="arche' + (open ? ' on' : '') + (e.ok ? '' : ' bad') + (io ? ' ' + io : '') + '"><button type=button class=archeb data-ae="' + i + '" aria-expanded=' + (open ? 'true' : 'false') + '>'
-    + '<span class=archen>' + (io ? '<em class=archio>' + esc(T(io === 'in' ? 'In' : 'Out')) + '</em>' : '') + '<b>' + esc(nm(e.from)) + '</b><i>→</i><b>' + esc(nm(e.to)) + '</b></span>'
+    + '<span class=archen>' + (io ? '<em class=archio>' + esc(T(io === 'in' ? 'In' : 'Out')) + '</em>' : '') + '<b title="' + esc(nm(e.from)) + '">' + esc(nm(e.from)) + '</b><i>→</i><b title="' + esc(nm(e.to)) + '">' + esc(nm(e.to)) + '</b></span>'
     + '<span class=archem>' + (e.kind ? '<em class=archk>' + esc(e.kind) + '</em>' : '')
     + (e.est ? '<em class="archbg archest" title="' + esc(T('Evidence is inferred, not a direct reference')) + '">' + esc(T('estimate')) + '</em>' : '')
     + (dv ? '<em class="archbg archdev">' + esc(T('{a} → {b} is outside the {s} flow').replace('{a}', archRoleName(dv.a)).replace('{b}', archRoleName(dv.b)).replace('{s}', sn || '')) + '</em>' : '')
     + (e.ok ? '' : '<em class="archbg archbad">' + esc(T('Check failed')) + '</em>')
     + '<small>' + esc(T('{n} refs').replace('{n}', ((e.evidence || []).length))) + '</small></span>'
-    + (e.label ? '<span class=archel>' + esc(e.label) + '</span>' : '') + '</button>'
+    + (e.label ? '<span class=archel title="' + esc(e.label) + '">' + esc(e.label) + '</span>' : '') + '</button>'
     + (open ? archEvHtml(e.evidence, i) : '') + '</li>';
 }
 // Pure: deviation filter list — one row per flagged edge index, ascending. ⚠Bypasses the flow tree: flow steps never show the reason badge.

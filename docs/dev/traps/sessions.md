@@ -310,7 +310,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠**Extra Claude roots (accounts) share slugs** (`chouette/claude_roots.py`). The same cwd can have transcripts in two roots; one slug dir per root.
   - ⇒ cwd/sid lookups (`live._newest_slug`, `live_probe._sid_transcript`, `cards._recent_transcripts` revival, `work._slug_files`) take the **newest mtime across roots**; a `/clear` successor is looked for in the **claimed file's own root**.
   - ⇒ The work/history path guard is `work._under_projects`: realpath strictly under one `projects_dirs()` entry. ⚠Never widen it to the root dir (`settings.json`, credentials sit there).
-  - Team files and the window-learning cap come from the transcript's own root (`agents_wf.team_info`, `live_win._root_hist`). Rows get `acct`/`acctDir` only for a non-primary root — single-root output is unchanged.
+  - The window-learning cap comes from the transcript's own root (`live_win._root_hist`); team files come from the session's account (`claude_roots.acct_of`). Rows get `acct`/`acctDir` only for a non-primary root — single-root output is unchanged.
 - ★**A run that reports via `SubagentHandback` ends on a `tool_result`, not on text** (2026-10-05: 90 of 94 timeline rows «cut off without a report»). `_agent_ended` treated any trailing tool record as still working. ⇒ Ended when the last tool_result is a non-error answer to a `SubagentHandback` tool_use (`tests/test_agent_ended_handback.py`). ⚠Do not widen this to other tools — a pending or failed handback is still running.
 - **An idle session showed «think» after auto-compact** (`chouette/parse.py` `_scan_tail`).
   - Cause: the compact summary is a `user` line (`isCompactSummary`, string content); as the newest user line it mapped to shape `result` = think, and its text could become the task label.
@@ -645,3 +645,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: `_folder` cut only at `/`, so a `\` path gave "" = any repo; `/tmp/x` becomes `\tmp\x`, which the temp pattern did not match, so it read as a removed worktree.
 - ⇒ `_folder` cuts at `/` or `os.sep`; `_group` compares with `/` (same line in `hooks/evf_store.py`).
 - ⚠Tests that put a Windows path in a shell command must quote it: bash eats an unquoted `\`. A new file whose bytes are hashed is written with `newline=""` (`pipeline_new`).
+
+## A second account's session showed the primary account's servers, hooks and files (`mcp_conn.conn` · `ctxsrc.session_context` · `agents_wf.team_info`)
+- Cause: these read the primary's config folder for every session, and the context cache was keyed by cwd only. `root_of` cannot name an account whose `projects/` links to another one's.
+- ⇒ The account folder (`acctDir`, or `claude_roots.acct_of(sid, path)`) is passed down as `acct`; empty = the primary. `claude_roots.claude_json_of` gives its `.claude.json`. Tests `tests/test_mcp_conn.py`, `tests/test_ctxsrc.py`, `tests/test_agent_team.py`.
+- ⚠`~/.claude` as an extra account keeps its file next to the folder (`~/.claude.json`), not inside.
+- ⚠Never pass `acct` where an id is written back: `item_by_id`, hook removal, the harness and the plugin toggle stay on the primary.

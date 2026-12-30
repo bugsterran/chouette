@@ -465,11 +465,23 @@ function mmdBlock(src){
   return '<div class=mmd><div class=mmdbar><button type=button class=mmdtg aria-pressed=false>' + esc(T('Source text')) + '</button></div>'
     + '<div class=mmdv>' + svg + '</div><div class=mmdsrc>' + code + '</div></div>';
 }
+// Scroll offsets of a diagram pane and its nearest scrolling ancestor: [[element, left, top], …].
+function mmdScrollSave(v){
+  const at = p => [p, p.scrollLeft, p.scrollTop], out = [at(v)];
+  for(let p = v.parentElement; p; p = p.parentElement){
+    const cs = getComputedStyle(p);
+    if((/auto|scroll/.test(cs.overflowX) && p.scrollWidth > p.clientWidth) || (/auto|scroll/.test(cs.overflowY) && p.scrollHeight > p.clientHeight)){ out.push(at(p)); break; }
+  }
+  return out;
+}
 // «Source text» toggle: one delegated listener (the preview is re-rendered as a string, so no per-node handlers).
 document.addEventListener('click', ev => {
   const b = ev.target && ev.target.closest && ev.target.closest('.mmdtg'), w = b && b.closest('.mmd');
   if(!w) return;
+  const v = w.querySelector('.mmdv');
+  if(v && !w.classList.contains('src')) w._mmdsc = mmdScrollSave(v);   // ⚠before the toggle: hiding .mmdv shrinks the scroller and clamps its scroll to 0
   const on = w.classList.toggle('src');
+  if(!on && w._mmdsc){ w._mmdsc.forEach(s => { s[0].scrollLeft = s[1]; s[0].scrollTop = s[2]; }); w._mmdsc = null; }
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
 });

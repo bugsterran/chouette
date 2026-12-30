@@ -22,7 +22,7 @@ html[data-ui=next] .mcpchev{display:flex;flex-direction:column;align-items:stret
   border:1px solid var(--nx-rule);border-radius:8px;background:var(--nx-panel);color:var(--nx-t1);font:inherit;text-align:left;cursor:pointer}
 html[data-ui=next] button.mcpchev:hover{background:var(--nx-hover);opacity:1}
 html[data-ui=next] .mcpchev.st-used{border-color:var(--mcpc-kc);background:color-mix(in srgb,var(--mcpc-kc) 10%,var(--nx-panel))}
-html[data-ui=next] .mcpchev.st-used:hover{background:color-mix(in srgb,var(--mcpc-kc) 18%,var(--nx-panel))}
+html[data-ui=next] .mcpchev.st-used:hover{background:color-mix(in srgb,var(--mcpc-kc) 15%,var(--nx-panel))}   /* ⚠18% took the meta line (t2) to 4.40:1 */
 html[data-ui=next] .mcpchev.st-unused{color:var(--nx-t3)}
 html[data-ui=next] .mcpchev.dim{opacity:.3}
 html[data-ui=next] .mcpchev.sel{opacity:1;outline:2px solid var(--nx-info);outline-offset:1px}
@@ -36,6 +36,7 @@ html[data-ui=next] .mcpchev.ghost .mcpchi{color:var(--nx-t3);opacity:.7}
 html[data-ui=next] .mcpchn{min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:18px;font-weight:700}
 html[data-ui=next] .mcpchev.ghost .mcpchn{font-weight:600}
 html[data-ui=next] .mcpchmt{display:flex;flex-wrap:wrap;gap:2px 8px;padding-left:20px;font-size:12px;color:var(--nx-t3)}
+html[data-ui=next] .mcpchev.st-used .mcpchmt{color:var(--nx-t2)}   /* ⚠t3 is under 4.5:1 on the used tint */
 html[data-ui=next] .mcpchc{font-family:var(--mono,ui-monospace,Menlo,monospace);font-size:12px;color:var(--nx-t2);white-space:nowrap}
 html[data-ui=next] .mcpchev.st-used .mcpchc{color:var(--nx-t1);font-weight:700}
 html[data-ui=next] .mcpcha{white-space:nowrap}

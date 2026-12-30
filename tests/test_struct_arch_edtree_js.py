@@ -50,7 +50,7 @@ class ArchEdTree(unittest.TestCase):
         self.assertIn("배선 (1)", h)
         self.assertIn("호출 (1)", h)
         self.assertIn("(모듈 3개 · 2단계)", h)
-        self.assertIn("<em class=archsk>2</em><b>order</b><i>→</i><b>PostgreSQL</b>", h)       # «k  from → to», 1-based
+        self.assertIn('<em class=archsk>2</em><b title="order">order</b><i>→</i><b title="PostgreSQL">PostgreSQL</b>', h)       # «k  from → to», 1-based
 
     def test_R1_all_verified_label(self):
         r = run("const D4 = JSON.parse(JSON.stringify(D)); D4.edges[4].ok = true;"
@@ -69,6 +69,14 @@ class ArchEdTree(unittest.TestCase):
         self.assertIn("같은 쌍 +1", r[3])
         self.assertEqual(r[2], 3)                        # no passed edge: first one with the pair
         self.assertIn('<b title="A &lt;b&gt;">A &lt;b&gt;</b>', r[3])   # flow name escaped, not translated; full name on hover
+
+    def test_cut_names_have_escaped_title(self):
+        r = run("NAMES.web = 'a very long <web> \"module\"'; archEdTreeClick('/r', {aetall: '1'});"
+                "console.log(JSON.stringify([H(), archEdgeRow({from: 'web', to: 'order', ok: true, evidence: [], label: 'sends <x> \"y\"'}, NAMES, 0, false)]));")
+        nm = "a very long &lt;web&gt; &quot;module&quot;"
+        for h in r:                                      # flow step and edge row
+            self.assertIn('<b title="%s">%s</b><i>→</i><b title="order">order</b>' % (nm, nm), h)
+        self.assertIn('<span class=archel title="sends &lt;x&gt; &quot;y&quot;">', r[1])
 
     def test_R2_hover_flow_step_and_leave(self):
         r = run("ARCH.scope = {p: '/r', layer: 'x', group: null}; const P = () => { archLitPaint(svg, archLitSet(ARCH.cache['/r'], archLitQ('/r'))); return lit(svg); };"

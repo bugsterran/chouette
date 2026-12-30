@@ -156,7 +156,8 @@ def _line_tokens(ln):
     ⚠Don't cut `iterations` by name — old lines lacked the field, and other copy fields may appear later.
       "First per field" is a rule that does not depend on shape."""
     i = ln.find('"usage"')
-    if i < 0:
+    # ⚠A finished subagent's result line repeats usage its own log already holds; the key form skips quoted (escaped) text.
+    if i < 0 or '"toolUseResult":' in ln:
         return 0
     got = {}
     for m in _TOKRE.finditer(ln, i):

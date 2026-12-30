@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## General lessons
 
+- **A session in a folder with a non-ASCII name showed as its parent project, and as ended** (`chouette/ident.py` `_cwd_from_slug`).
+  - Cause: every non-ASCII character is `-` in the slug, so `/home/me/<Korean name>` leaves no part after `me` and the walk returned `/home/me`.
+  - ⇒ the path is returned only if `_slug(path)` equals the folder name, else `""`; callers then take the transcript's `cwd` (`parse._session_cwd`, `history._cwd_probe`).
+  - ⚠`""` means unknown. A new caller needs its own fallback, never the nearest existing folder. Test `tests/test_ident_slug.py`.
 - **Hook blocks and missing auto mode verdicts were counted as tool errors** (`chouette/failures_scan.py` `_fail_line`).
   - Cause: the hook marker list lacked the `PreToolUse:<Tool> hook error` prefix, and the «gave no verdict» wording matched no rule (★7 days: 278 and 265 distinct calls).
   - ⇒ The prefix is `hook`, only at the start of the result (tool output may quote it); no verdict is `api`; «denied by the ... classifier» stays `deny`. Tool results dedupe by (kind, tool_use id).

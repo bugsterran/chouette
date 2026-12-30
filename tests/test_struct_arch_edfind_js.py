@@ -144,7 +144,7 @@ class ArchEdFind(unittest.TestCase):
         r = run("const L = LS0({edges: [{from: 'x', to: 'y', ok: true, evidence: []}]}); L.names = {x: '<b>\"', y: 'y'}; ARCH.q = {'/r': '<b>\"'};"
                 "console.log(JSON.stringify(archEdBoxHtml(L)));", "en")
         self.assertIn('value="&lt;b&gt;&quot;"', r)
-        self.assertIn("<b>&lt;b&gt;&quot;</b>", r)
+        self.assertIn('<b title="&lt;b&gt;&quot;">&lt;b&gt;&quot;</b>', r)
         self.assertNotIn('<b>"', r)
         self.assertIn("1 of 1 edges", r)
 

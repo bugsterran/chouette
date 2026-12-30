@@ -1,7 +1,14 @@
 // One popup helper for the work log, session diff and branch file diff: regular windows, several open at once.
 //   Name per item -> re-click focuses that window; new ones cascade 30px and wrap after 8. POPS drops closed windows.
 const POPS = {};
-function popName(pre, s){ return pre + String(s || '').replace(/[^A-Za-z0-9]/g, '_').slice(-120); }
+// ⚠Non-ASCII letters all become «_» and long names are cut, so two such items shared one window: those names end with a hash (FNV-1a) of the raw text.
+function popName(pre, s){
+  const r = String(s || ''), n = pre + r.replace(/[^A-Za-z0-9]/g, '_').slice(-120);
+  if(r.length <= 120 && !/[^\x00-\x7f]/.test(r)) return n;
+  let h = 0x811c9dc5;
+  for(let i = 0; i < r.length; i++) h = Math.imul(h ^ r.charCodeAt(i), 0x01000193);
+  return n + '_' + (h >>> 0).toString(36);
+}
 // ★2026-09-30 popups opened top-left on dual monitors ⇒ left/top are screen coords of the primary display, so place over the Chouette window (same monitor), centred, cascading 30px.
 function popFeat(w, h, n){
   const W = Math.min(screen.availWidth - 40, w), H = Math.min(screen.availHeight - 40, h);
@@ -165,7 +172,7 @@ function loadDiff(cwd, file, scope, rvsid, sid){
   const url = '/diff?cwd=' + encodeURIComponent(cwd) + (file || scope ? '&scope=' + encodeURIComponent(scope || 'work') : '')
     + (file ? '&file=' + encodeURIComponent(file) : '') + (rvsid ? '&rvsid=' + encodeURIComponent(rvsid) : '')
     + (sid ? '&sid=' + encodeURIComponent(sid) : '');
-  const nm = 'chouette_diff_' + cwd.replace(/[^A-Za-z0-9]/g, '_');
+  const nm = popName('chouette_diff_', cwd);
   if((file || scope) && POPS[nm]) try{ if(!POPS[nm].closed) POPS[nm].location.href = url; }catch(e){}   // popOpen only focuses an open window
   popOpen(url, nm, 1700, 1100);
 }

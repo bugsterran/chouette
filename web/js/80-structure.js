@@ -523,7 +523,8 @@ function paintStruct(){
       + '<div class=strload><b>' + esc(T('Reading the structure…')) + '</b><br>' + esc(T('Past snapshots are scanned too — the first pass takes 2-4s.')) + '</div>';
     return strWire(); }
   const snaps = STR.snaps || [];
-  if(!snaps.length){ box.innerHTML = head('') + '<div class=strload>' + esc(T('No structure to read at this path.')) + '</div>';
+  // No snapshot with areas = nothing to draw; ⚠one empty early snapshot among others must still reach the canvas.
+  if(!snaps.some(s => (s.areas || []).some(a => (a.lines || 0) > 0))){ box.innerHTML = head('', strExLine(snaps[snaps.length - 1])) + '<div class=strload>' + esc(T('No structure to read at this path.')) + '</div>';
                      return strWire(); }
   const snap = snaps[Math.min(strIdx, snaps.length - 1)];
   const zn = strZoom ? (snap.areas || []).find(a => a.key === strZoom) : null;
@@ -553,7 +554,7 @@ function paintStruct(){
     + '<div class=strbar>'
     + '<button class=strpl id=strpl title="' + esc(T(strPlay ? 'Stop' : 'Replay the growth every 0.6s'))
     + '">' + esc(T(strPlay ? '■ Stop' : '▶ Play')) + '</button>'
-    + '<input type=range class=strrg id=strrg min=0 max="' + (snaps.length - 1) + '" value="'
+    + '<input type=range class=strrg id=strrg aria-label="' + esc(T('Snapshot')) + '" min=0 max="' + (snaps.length - 1) + '" value="'
     + Math.min(strIdx, snaps.length - 1) + '"' + (snaps.length < 2 ? ' disabled' : '') + '>'
     + '<span class=strlb id=strlb></span>'
     + '<b class=strtt id=strtt></b><em>' + esc(T('lines')) + '</em></div></div>';

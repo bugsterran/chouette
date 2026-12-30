@@ -238,6 +238,12 @@ def acct_of(sid, fp):
     return root_of(fp)
 
 
+def claude_json_of(d):
+    """User-level config file of extra account dir `d`: next to the default ~/.claude, inside any other dir (quota_roots._conf_path rule)."""
+    base = os.path.join(SCAN_HOME, ".claude")
+    return base + ".json" if os.path.realpath(d) == os.path.realpath(base) else os.path.join(d, ".claude.json")
+
+
 def primary_owned(sid, fp):
     """True when `sid` (transcript `fp`) ran under the primary account — for primary-only token sums.
     ⚠Unlike acct_of, no record is not «primary» when another account shares the primary's projects dir

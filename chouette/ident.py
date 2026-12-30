@@ -243,7 +243,8 @@ def _cwd_from_slug(dirname):
         if best is None:
             return ""
         path, i = os.path.join(path, best), best_j
-    return path if os.path.isdir(path) else ""
+    # ⚠A folder name with no ASCII letter or digit leaves no part, so the walk ends at its parent: accept only a round trip.
+    return path if _slug(path) == dirname and os.path.isdir(path) else ""
 
 
 PROJ_ROOT_MAX = 512

@@ -247,24 +247,24 @@ def _kind_cap(rows):
     return {"supported": True, "items": rows, "more": 0}
 
 
-def _plug_on_dirs():
+def _plug_on_dirs(acct=None):
     """realpaths of enabled plugin dirs. ⚠toolinv marks every plugin hook on (the Tools view), so the hook filter is here."""
-    us = toolinv._read_json(os.path.join(ctxsrc.CLAUDE_DIR, "settings.json"))
-    return set(os.path.realpath(d) for _lb, d, on in toolinv._plugins(us) if on)
+    us = toolinv._read_json(os.path.join(acct or ctxsrc.CLAUDE_DIR, "settings.json"))
+    return set(os.path.realpath(d) for _lb, d, on in toolinv._plugins(us, acct) if on)
 
 
-def _cc_kinds(ev, raw, cwd):
+def _cc_kinds(ev, raw, cwd, acct=None):
     """`kinds` block of a Claude Code session: skills (+ slash commands), agents and hook events it loads, with its own counts."""
     use, cw = ev.get("kinds") or {}, os.path.realpath(cwd) if cwd else ""
     items = [it for it in raw if it["kind"] in ("skill", "cmd", "agent", "hook") and _loadable(it, cw)
              and (it["kind"] == "hook" or it["on"])]   # skillOverrides off / chouette-off = not loadable
     if any(it["kind"] == "hook" and it["scope"] == "plugin" for it in items):
-        on = _plug_on_dirs()
+        on = _plug_on_dirs(acct)
         items = [it for it in items if not (it["kind"] == "hook" and it["scope"] == "plugin")
                  or os.path.realpath(os.path.dirname(os.path.dirname(it["file"]))) in on]
     return {"skill": _kind_cap(_md_rows([it for it in items if it["kind"] in ("skill", "cmd")], use, "skill:")),
             "agent": _kind_cap(_md_rows([it for it in items if it["kind"] == "agent"], use, "agent:")),
-            "hook": _kind_cap(_hook_rows(toolinv.mark_off([it for it in items if it["kind"] == "hook"], cwd or ""), use))}
+            "hook": _kind_cap(_hook_rows(toolinv.mark_off([it for it in items if it["kind"] == "hook"], cwd or "", acct), use))}
 
 
 def _kinds_none():
@@ -507,10 +507,11 @@ def conn(sid):
     plat, cwd = str(row.get("plat") or ""), str(row.get("cwd") or "")
     servers, scanning, counts, since, kinds, ok = [], False, False, 0, _kinds_none(), True
     if plat == "cc":
-        ev, raw = toolidx.session_mcp(sid, now - MC_DAYS * 86400, now), toolinv._raw_items()   # one read each for every kind
+        acct = row.get("acctDir") or None   # set for a non-primary Claude account only
+        ev, raw = toolidx.session_mcp(sid, now - MC_DAYS * 86400, now), toolinv._raw_items(acct)   # one read each for every kind
         ev = _with_agent_run(ev, row)
         servers, scanning, counts = _cc(ev, raw, cwd)
-        kinds = _cc_kinds(ev, raw, cwd)
+        kinds = _cc_kinds(ev, raw, cwd, acct)
     elif plat == "cx":
         servers, scanning, counts = _cx(sid, cwd)
         kinds = _ext_session_kinds("cx", cwd, ".codex")

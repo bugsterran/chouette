@@ -160,7 +160,8 @@ function paintTools(box){
   const head = '<div class="wvh wvht"><span>' + esc(T('Tool list · 30-day use')) + '</span>' + (TOOLS && TOOLS.ok ? tvwSortSel() : '') + '</div>';
   let body;
   if(!TOOLS) body = '<div class=hidnote>' + esc(T('Loading…')) + '</div>';
-  else if(!TOOLS.ok) body = '<div class=hidnote>' + esc(T('Could not read the tool list')) + (TOOLS.msg ? ' — ' + esc(TOOLS.msg) : '') + '</div>';
+  else if(!TOOLS.ok) body = '<div class=hidnote>' + esc(T('Could not read the tool list')) + (TOOLS.msg ? ' — ' + esc(TOOLS.msg) : '')
+    + ' <button type=button class=wkrgb data-tvwretry>' + esc(T('Retry')) + '</button></div>';
   else {
     const items = TOOLS.items || [], hn = tvwHn(items), mp = tvwMultiPlat(items);
     body = (hn ? hnVdLine(hn.vd, hn.com, true) : tvwHnNote())   // check line here too, so stepping continues in this list
@@ -189,6 +190,13 @@ function paintTools(box){
   box._tvw = h;
   box.innerHTML = h;
 }
+// «Retry» of a failed read: the 60 s gate in loadTools is only for paints. ⚠Never retry from paintTools: every poll would refetch.
+function tvwRetry(){
+  TOOLS = null;   // shows «Loading…» while it reads
+  loadTools(true);
+  tlPaint();
+  kbHold('.tvw [data-tvwretry]', '.tvwr[data-tid]');   // the button is gone after the repaint
+}
 // ⚠tlPaint replaces the list's innerHTML, so a focused row or Close button dropped focus to <body>; put it back on row `id`.
 function tvwRepaint(id){
   const fe = document.activeElement, had = !!(fe && fe.closest && fe.closest('.tvw'));
@@ -215,6 +223,7 @@ function tvwClose(){ const id = TOOLF && TOOLF.id; TOOLF = null; tvwRepaint(id);
 document.addEventListener('click', e => {
   if(!e.target.closest) return;
   if(e.target.closest('[data-tvwx]')){ tvwClose(); return; }
+  if(e.target.closest('[data-tvwretry]')){ tvwRetry(); return; }
   const r = e.target.closest('.tvwr[data-tid]');
   if(r) tvwOpen(r.dataset.tid);
 });

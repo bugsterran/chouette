@@ -220,7 +220,7 @@ def team_info(sess_dir, now=None):
     """Team node for a leader session, or None when it has no team files (or the team went quiet)."""
     now = time.time() if now is None else now
     sid = os.path.basename(sess_dir)
-    base = claude_roots.root_of(sess_dir)[1] or TEAM_ROOT   # team files live in the transcript's own Claude root
+    base = claude_roots.acct_of(sid, sess_dir)[1] or TEAM_ROOT   # ⚠not root_of: a symlinked projects/ resolves to the primary
     td, ib = os.path.join(base, "tasks", sid), os.path.join(base, "teams", sid, "inboxes")
     tfs, ifs = glob.glob(os.path.join(td, "*.json")), glob.glob(os.path.join(ib, "*.json"))
     if not tfs and not ifs:

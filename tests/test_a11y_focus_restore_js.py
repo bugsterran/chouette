@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import unittest
 
-from tests._load import js_all
+from tests._load import js_all, js_fn
 from tests._node import node_e
 
 
@@ -62,6 +62,20 @@ class FocusRestore(unittest.TestCase):
 
     def test_negative_tabindex_button_not_tracked(self):
         self.assertEqual(run("const ATTRS = {role: 'button', tabindex: '-1'}, TI = -1;" + SWAP), 0)
+
+    def test_aria_hidden_subtree_gets_no_tab_stop(self):
+        # the minimap's cloned svg: aria-hidden on the svg itself, clickable nodes below it
+        code = r"""
+const A11Y_NATIVE = /^(A|BUTTON)$/, getComputedStyle = () => ({ cursor: 'pointer' });
+const mk = (hidden, parent) => { const a = hidden ? {'aria-hidden': 'true'} : {}; return { tagName: 'svg', tabIndex: null, a, parent,
+  hasAttribute: k => k in a, setAttribute: (k, v) => { a[k] = v; }, matches: () => false,
+  closest(q){ for(let n = this; n; n = n.parent) if(q === '[aria-hidden="true"]' && n.a['aria-hidden'] === 'true') return n; return null; } }; };
+const svg = mk(true), node = mk(false, svg), live = mk(false);
+[svg, node, live].forEach(a11yOne);
+process.stdout.write(JSON.stringify([svg, node, live].map(e => [e.tabIndex, 'data-kb' in e.a, e.a.role || ''])));
+"""
+        out = subprocess.run(node_e(js_fn("a11yOne") + code), capture_output=True, text=True, check=True, encoding="utf-8").stdout
+        self.assertEqual(json.loads(out), [[None, False, ""], [None, False, ""], [0, True, "button"]])
 
 
 if __name__ == "__main__":

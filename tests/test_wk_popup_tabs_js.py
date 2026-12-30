@@ -58,6 +58,23 @@ class WkPopupTabs(unittest.TestCase):
         self.assertEqual(R["opened"], ["chouette_work_agA"])
         self.assertEqual(R["err"], ["wkReopen"])
 
+    def test_non_ascii_or_cut_names_stay_apart(self):
+        # Every non-ASCII letter becomes «_»: two folders of equal length shared one window, so the second never opened.
+        R = run("const n = s => popName('p_', s), L = 'a'.repeat(130);"
+                " R.x = [n('/w/가나'), n('/w/다라'), n('/w/가나'), n('x' + L), n('y' + L), n('/w/a-b')];")
+        a, b, a2, x, y, plain = R["x"]
+        self.assertNotEqual(a, b)
+        self.assertEqual(a, a2)                       # the same item finds its own window again
+        self.assertNotEqual(x, y)
+        self.assertEqual(plain, "p__w_a_b")           # short ASCII names carry no hash
+        for s in R["x"]:
+            self.assertRegex(s, r"^[A-Za-z0-9_]+$")
+
+    def test_diff_of_a_second_korean_folder_opens_its_own_window(self):
+        R = run("const ISPOP = false;\n" + js_fn("loadDiff") + "\nloadDiff('/w/가나'); loadDiff('/w/다라'); loadDiff('/w/가나');")
+        self.assertEqual(len(R["opened"]), 2)
+        self.assertEqual(len(set(R["opened"])), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

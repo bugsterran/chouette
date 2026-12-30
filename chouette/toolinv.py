@@ -11,7 +11,7 @@ import hashlib
 import json
 import os
 import re
-from chouette import ctxsrc, hook_managed
+from chouette import claude_roots, ctxsrc, hook_managed
 from chouette.redact import redact
 from chouette.work import _allowed_cwds
 from chouette.toolidx import tool_uses, hook_load, scanning
@@ -136,9 +136,9 @@ def _mask_deep(v):
     return redact(v) if isinstance(v, str) else v
 
 
-def known_projects():
-    """~/.claude.json `projects` keys that are existing dirs + the cwds of sessions on screen (sorted, unique)."""
-    pr = _read_json(ctxsrc.CLAUDE_JSON).get("projects")
+def known_projects(cj_path=None):
+    """~/.claude.json (or `cj_path`) `projects` keys that are existing dirs + the cwds of sessions on screen (sorted, unique)."""
+    pr = _read_json(cj_path or ctxsrc.CLAUDE_JSON).get("projects")
     out = set(k for k in (pr if isinstance(pr, dict) else {}) if isinstance(k, str) and os.path.isabs(k) and os.path.isdir(k))
     try:
         # ⚠wait=0: sessions are only a bonus here; with no snapshot each call blocked 0.5 s (empty result is not cached),
@@ -267,8 +267,8 @@ def plugin_on(en, k):
     return bool(en.get(k, True))
 
 
-def _registry():
-    reg = _read_json(os.path.join(ctxsrc.CLAUDE_DIR, "plugins", "installed_plugins.json")).get("plugins")
+def _registry(acct=None):
+    reg = _read_json(os.path.join(acct or ctxsrc.CLAUDE_DIR, "plugins", "installed_plugins.json")).get("plugins")
     return reg if isinstance(reg, dict) else {}
 
 
@@ -282,9 +282,9 @@ def org_ids():
     return set(hook_managed.managed_plugins(ctxsrc.CLAUDE_DIR))
 
 
-def _plugin_list(user_settings):
+def _plugin_list(user_settings, acct=None):
     """Installed plugins: [(id, label, install dir, enabled)]. ⚠The organization's managed value beats the person's."""
-    reg, org = _registry(), hook_managed.managed_plugins(ctxsrc.CLAUDE_DIR)
+    reg, org = _registry(acct), hook_managed.managed_plugins(acct or ctxsrc.CLAUDE_DIR)
     en = user_settings.get("enabledPlugins") if isinstance(user_settings.get("enabledPlugins"), dict) else {}
     out = []
     for k in sorted(reg):
@@ -296,9 +296,9 @@ def _plugin_list(user_settings):
     return out
 
 
-def _plugins(user_settings):
+def _plugins(user_settings, acct=None):
     """Installed plugins: [(label, install dir, enabled)] (mcp_conn unpacks three)."""
-    return [(lb, d, on) for _k, lb, d, on in _plugin_list(user_settings)]
+    return [(lb, d, on) for _k, lb, d, on in _plugin_list(user_settings, acct)]
 
 
 def plugin_states():
@@ -306,21 +306,23 @@ def plugin_states():
     return [(lb, k, on) for k, lb, _d, on in _plugin_list(_read_json(os.path.join(ctxsrc.CLAUDE_DIR, "settings.json")))]
 
 
-def _raw_items():
-    """Every item with its private fields (file, key, entry, base, rel). Deduped by id."""
-    cd = ctxsrc.CLAUDE_DIR
+def _raw_items(acct=None):
+    """Every item with its private fields (file, key, entry, base, rel). Deduped by id.
+    `acct` = config dir of an extra account. ⚠Read-only views only: item_by_id and every writer resolve primary items."""
+    cd = acct or ctxsrc.CLAUDE_DIR
+    cj_path = claude_roots.claude_json_of(acct) if acct else ctxsrc.CLAUDE_JSON
     us_path = os.path.join(cd, "settings.json")
     us = _read_json(us_path)
     ov = us.get("skillOverrides") if isinstance(us.get("skillOverrides"), dict) else {}
     items = _md_items(cd, "user", "", ov)
-    cj = _read_json(ctxsrc.CLAUDE_JSON)
-    items += _mcp_items(ctxsrc.CLAUDE_JSON, ["mcpServers"], cj.get("mcpServers"), "user", "")
+    cj = _read_json(cj_path)
+    items += _mcp_items(cj_path, ["mcpServers"], cj.get("mcpServers"), "user", "")
     items += _hook_items(us_path, us.get("hooks"), "user", "")
     ul = os.path.join(cd, "settings.local.json")
     items += _hook_items(ul, _read_json(ul).get("hooks"), "user", "", ro=True)
     cjp = cj.get("projects") if isinstance(cj.get("projects"), dict) else {}
     home_rc = os.path.realpath(cd)
-    for proj in known_projects():
+    for proj in (known_projects(cj_path) if acct else known_projects()):
         base = os.path.join(proj, ".claude")
         if os.path.realpath(base) == home_rc:
             continue
@@ -329,7 +331,7 @@ def _raw_items():
         pov = loc.get("skillOverrides") if isinstance(loc.get("skillOverrides"), dict) else {}
         items += _md_items(base, "project", proj, pov)
         pj = cjp.get(proj) if isinstance(cjp.get(proj), dict) else {}
-        items += _mcp_items(ctxsrc.CLAUDE_JSON, ["projects", proj, "mcpServers"], pj.get("mcpServers"), "project", proj)
+        items += _mcp_items(cj_path, ["projects", proj, "mcpServers"], pj.get("mcpServers"), "project", proj)
         dis = set(x for v in (loc.get("disabledMcpjsonServers"), pj.get("disabledMcpjsonServers"))
                   for x in (v if isinstance(v, list) else []) if isinstance(x, str))   # ⚠a non-list value is ignored, not a crash
         mj = os.path.join(proj, ".mcp.json")
@@ -337,7 +339,7 @@ def _raw_items():
         sp = os.path.join(base, "settings.json")
         items += _hook_items(sp, _read_json(sp).get("hooks"), "project", proj, ro=True)
         items += _hook_items(loc_path, loc.get("hooks"), "project", proj)
-    for pid, label, d, on in _plugin_list(us):
+    for pid, label, d, on in _plugin_list(us, acct):
         pi = _md_items(d, "plugin", "", {}, prefix=label + ":", ro=True, plug_on=on)
         mj = os.path.join(d, ".mcp.json")
         pi += _mcp_items(mj, ["mcpServers"], _read_json(mj).get("mcpServers"), "plugin", "", ro=True, on=on, plug=label)
@@ -356,10 +358,10 @@ def _raw_items():
     return out
 
 
-def mark_off(items, proj=None):
+def mark_off(items, proj=None, acct=None):
     """Set `off` (hook_managed.off_rule code) on the hook items of _raw_items that settings keep from running, judged in project `proj`
     (None = each item's own project). ⚠A disabled plugin's hooks are off already and get no code; the key is absent on a hook that runs."""
-    rule = hook_managed.off_rule(ctxsrc.CLAUDE_DIR)
+    rule = hook_managed.off_rule(acct or ctxsrc.CLAUDE_DIR)
     for it in items:
         if it["kind"] == "hook" and it["on"]:
             why = rule(it["scope"], it.get("plugId") or "", it["proj"] if proj is None else proj)

@@ -11,6 +11,7 @@ html[data-ui=next] .mcpcsh{display:flex;align-items:center;gap:5px;min-width:0;m
 html[data-ui=next] .mcpcsh b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-ui=next] .mcpcsh .ailg svg{width:13px;height:13px}
 html[data-ui=next] .mcpcsm{max-width:100%;font-size:12px;color:var(--nx-t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-ui=next] .mcpcss.on .mcpcsm{color:var(--nx-t2)}   /* ⚠t3 is under 4.5:1 on the picked tint */
 html[data-ui=next] .mcpcsd{flex:none;width:7px;height:7px;border-radius:50%;background:var(--nx-idle)}
 html[data-ui=next] .mcpcsd.run{background:var(--nx-ok)}
 html[data-ui=next] .mcpcsd.wait{background:var(--nx-warn)}
@@ -98,12 +99,12 @@ html[data-ui=next] .mcpcn.small .mcpct.l2{font-size:11px}
 html[data-ui=next] .mcpcn.small .mcpct.l3{font-size:10.5px}
 html[data-ui=next] .mcpccl .mcpcb{width:34px;height:34px;border-radius:50%;border-color:var(--nx-info);font-size:12px;font-weight:700;color:var(--nx-info)}
 html[data-ui=next] .mcpccl .mcpct,html[data-ui=next] .mcpccl .mcpcu{color:var(--nx-info)}
-html[data-ui=next] .mcpccl.open .mcpcb{background:color-mix(in srgb,var(--nx-info) 14%,var(--nx-bg))}
+html[data-ui=next] .mcpccl.open .mcpcb{color:var(--nx-t1);background:color-mix(in srgb,var(--nx-info) 14%,var(--nx-bg))}
 /* ⚠The error code is never cut and never wrapped mid-word: the failed node grows to fit it instead (ellipsis is for the server name only). */
 html[data-ui=next] .mcpcn.st-fail{width:max-content;min-width:104px;max-width:260px}
 html[data-ui=next] .mcpcn.st-fail .mcpcu{overflow:visible}
 html[data-ui=next] .mcpcbad{display:inline-block;box-sizing:border-box;white-space:nowrap;padding:0 5px;border-radius:3px;font-size:12px;font-weight:700;font-family:var(--mono,ui-monospace,Menlo,monospace);
-  color:var(--nx-err);background:color-mix(in srgb,var(--nx-err) 16%,transparent)}
+  color:var(--nx-t1);background:color-mix(in srgb,var(--nx-err) 16%,transparent)}   /* ⚠err text on its own tint is under 4.5:1; the tint and the node ring carry the red */
 html[data-ui=next] .mcpcleg{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 2px 0;font-size:12px;color:var(--nx-t3)}
 /* Legend swatch = the kind icon (47n) in the colour it explains; dashed stroke = login needed / off, as the badge border. */
 html[data-ui=next] .mcpclk{display:inline-flex;margin-right:5px;vertical-align:-3px;border-radius:4px;color:var(--nx-idle)}
@@ -155,7 +156,7 @@ html[data-ui=next] .mcpcerr{font-family:var(--mono,ui-monospace,Menlo,monospace)
 html[data-ui=next] .mcpcacts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
 html[data-ui=next] .mcpcbtn{padding:4px 10px;border:1px solid var(--nx-rule);border-radius:4px;background:var(--nx-hover);color:var(--nx-t1);font:inherit;font-size:12.5px;cursor:pointer}
 html[data-ui=next] .mcpcbtn:focus-visible,html[data-ui=next] .mcpctile:focus-visible,html[data-ui=next] .mcpcbar:focus-visible,html[data-ui=next] .mcpcss:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
-html[data-ui=next] .mcpcbtn.on{border-color:var(--nx-active);color:var(--nx-active);background:color-mix(in srgb,var(--nx-active) 10%,var(--nx-panel))}
+html[data-ui=next] .mcpcbtn.on{border-color:var(--nx-active);color:var(--nx-t1);background:color-mix(in srgb,var(--nx-active) 10%,var(--nx-panel))}
 html[data-ui=next] .mcpcbtn:disabled{opacity:.45;cursor:not-allowed}
 html[data-ui=next] .mcpcnote{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--nx-field);border-radius:4px;background:var(--nx-bg);color:var(--nx-t1);font:inherit;font-size:13px}
 html[data-ui=next] .mcpcto{margin:6px 0 2px;font-size:12px;color:var(--nx-t3);overflow-wrap:anywhere}
@@ -190,7 +191,8 @@ html[data-ui=next] .mcpck{display:inline-flex;align-items:baseline;gap:6px;paddi
 html[data-ui=next] .mcpck .mcpci{align-self:center;width:14px;height:14px;color:var(--mcpc-kc)}
 html[data-ui=next] .mcpck b{font-weight:600;font-size:12px;color:var(--nx-t3)}
 html[data-ui=next] .mcpck:hover{background:var(--nx-hover)}
-html[data-ui=next] .mcpck.on{border-color:var(--nx-active);color:var(--nx-active);background:color-mix(in srgb,var(--nx-active) 12%,var(--nx-panel))}
+html[data-ui=next] .mcpck.on{border-color:var(--nx-active);color:var(--nx-t1);background:color-mix(in srgb,var(--nx-active) 12%,var(--nx-panel))}
+html[data-ui=next] .mcpck.on b{color:var(--nx-t2)}   /* ⚠.mcpck b sets its own colour, so the count does not inherit the .on one */
 html[data-ui=next] .mcpck:disabled{opacity:.45;cursor:default}
 html[data-ui=next] .mcpck:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
 html[data-ui=next] .mcpclk.st-used{color:var(--mcpc-kc)}

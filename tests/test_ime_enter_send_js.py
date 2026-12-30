@@ -1,6 +1,6 @@
 """Composer Enter handlers (chat box, work-popup composer, attention reply, To-do add box, Cmd+K palette) ignore Safari's IME commit Enter
-(keyCode 229 with isComposing false), and a network failure on send shows fetchErrMsg's text, not the browser's
-untranslated «Failed to fetch»."""
+(keyCode 229 with isComposing false), a network failure on send shows fetchErrMsg's text, not the browser's
+untranslated «Failed to fetch», and text typed in the chat box while a post is pending stays."""
 import json
 import re
 import subprocess
@@ -103,6 +103,29 @@ class NetworkErrorText(unittest.TestCase):
               "(async () => { await wkcPost('s1', 'hi'); ERR = new Error('server text'); await wkcPost('s1', 'hi');"
               " process.stdout.write(JSON.stringify(SHOWN)); })();")
         self.assertEqual(run(js), ["T:Could not send: T:check the server", "T:Could not send: TE:server text"])
+
+
+class TypedWhilePending(unittest.TestCase):
+    # `mid` runs while the POST is pending; returns [box text, reply target] after it.
+    def after(self, mid):
+        js = ("function T(s){ return s; } function mk(){ return {value: ' hi ', style: {}, focus(){}, disabled: false}; }\n"
+              "const E = {cbox: mk(), csend: mk()}; const document = {getElementById: i => E[i]};\n"
+              "let replyTo = 'm1', GO; const MSGS = [];\n"
+              "function setReply(id){ replyTo = id; } function chatTarget(){ return {room: 'r1'}; } function ctoPaint(){} async function poll(){}\n"
+              "function postJSON(){ return new Promise(r => { GO = r; }); }\n" + js_fn("send") + "\n"
+              "(async () => { const p = send(); " + mid + " GO({ok: true}); await p;"
+              " process.stdout.write(JSON.stringify([E.cbox.value, replyTo])); })();")
+        return run(js)
+
+    def test_sent_text_is_cleared_with_its_reply_target(self):
+        self.assertEqual(self.after(""), ["", None])
+
+    def test_typed_text_stays_under_the_same_reply_target(self):
+        # ⚠Dropping the target would send the rest of a DM reply to the open room.
+        self.assertEqual(self.after("E.cbox.value = 'hi there';"), ["hi there", "m1"])
+
+    def test_reply_target_picked_meanwhile_stays(self):
+        self.assertEqual(self.after("setReply('m2');"), ["", "m2"])
 
 
 if __name__ == "__main__":

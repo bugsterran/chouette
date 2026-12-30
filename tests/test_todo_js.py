@@ -19,7 +19,7 @@ STUB = ("const TCALLS = [];"
         "const sessLabel = x => 'LIVE-' + x.state; const softErr = () => {}; let note = () => {};"
         "const getJSON = () => new Promise(() => {}); let postJSON = () => new Promise(() => {});"
         "let sessHover = false, sessDirty = false; const buildSessions = () => {};"
-        "const document = {getElementById: () => null};\n")
+        "const DL = {}; const document = {body: {}, activeElement: null, hasFocus: () => true, getElementById: () => null, addEventListener(t, f){ DL[t] = f; }};\n")
 
 
 def _js(body):
@@ -108,6 +108,44 @@ class TodoAddBox(unittest.TestCase):
     def test_saved_post_clears_box(self):
         o = _js(_key("() => Promise.resolve({ok: true})"))
         self.assertEqual([o["v"], o["d"], o["n"]], ["", None, []])
+
+
+# A list stub: rows() = one .stdl per [row key, item ids]; morph() rewrites the ids in place, as morphHtml does.
+_LIST = """
+function mkBox(k, i){ const e = {a: {'data-tdi': String(i)}, isConnected: true, row: null, classList: {contains: c => c === 'stdx'},
+  getAttribute: n => e.a[n], closest: s => s === '.stdl' ? e.row : null,
+  focus(o){ FOC.push([e.row.k, e.a['data-tdi'], !!(o && o.preventScroll)]); document.activeElement = e; DL.focusin({target: e}); }}; return e; }
+const FOC = [];
+const rows = spec => spec.map(([k, ids]) => { const r = {k, getAttribute: () => k}; r.x = ids.map(i => { const e = mkBox(k, i); e.row = r; return e; });
+  r.querySelectorAll = () => r.x; return r; });
+const boxOf = rs => ({querySelectorAll: s => s === '.stdl' ? rs : []});
+const morph = (r, ids) => ids.forEach((i, n) => { r.x[n].a['data-tdi'] = String(i); });
+const cur = () => { const e = document.activeElement; return e && e.row ? [e.row.k, e.a['data-tdi']] : null; };
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class TodoFocus(unittest.TestCase):
+    def test_resorted_list_keeps_focus_on_the_same_item(self):
+        # Two rows of one repo show the same ids: the row key decides.
+        o = _js(_LIST + "const R = rows([['A|/r', [1, 2, 3]], ['B|/r', [1, 2, 3]]]), b = boxOf(R); R[1].x[0].focus(); FOC.length = 0;"
+                " for(const r of R) morph(r, [2, 3, 1]); stodoAfter(b); const one = cur(); stodoAfter(b);"
+                " console.log(JSON.stringify([one, FOC]));")
+        self.assertEqual(o, [["B|/r", "1"], [["B|/r", "1", True]]])
+
+    def test_focus_is_never_pulled_back(self):
+        o = _js(_LIST + "const R = rows([['A|/r', [1, 2]]]), b = boxOf(R), out = [], other = {classList: {contains: () => false}};"
+                " R[0].x[0].focus(); document.activeElement = other; DL.focusin({target: other}); morph(R[0], [2, 1]); stodoAfter(b);"
+                " out.push(document.activeElement === other);"
+                " R[0].x[0].focus(); document.activeElement = document.body; DL.focusout({relatedTarget: null}); R[0].x[0].isConnected = false; stodoAfter(b);"
+                " out.push(document.activeElement === document.body); console.log(JSON.stringify(out));")
+        self.assertEqual(o, [True, True])
+
+    def test_removed_node_and_window_switch_keep_the_item(self):
+        o = _js(_LIST + "const R = rows([['A|/r', [1, 2]]]), N = rows([['A|/r', [2, 1]]]); R[0].x[0].focus(); FOC.length = 0;"
+                " document.hasFocus = () => false; DL.focusout({relatedTarget: null});"
+                " R[0].x[0].isConnected = false; document.activeElement = document.body; stodoAfter(boxOf(N)); console.log(JSON.stringify([cur(), FOC.length]));")
+        self.assertEqual(o, [["A|/r", "1"], 1])
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Mermaid flowcharts in the source viewer markdown preview (web/js/81e-structure-mermaid.js, 00-core md/mdLinks).
 One node run over own fixtures — no server, no DOM."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -397,6 +398,27 @@ R.tips = ['flowchart TD', 'flowchart LR'].map(h => { const g = mmdParse(h + SHAP
         self.assertIn('<a class=mdrel data-mdrel="../H.md"><code>../H.md</code></a>', h)
         self.assertIn("<code>[k](x.md)</code>", h)                       # a link inside code stays code
         self.assertIn('<a class=mdrel data-mdrel="d.md">a <code>b</code> c</a>', h)
+
+    def test_source_toggle_keeps_scroll(self):
+        # hiding .mmdv shrinks its scroller, whose scroll clamps to 0 -> turning «Source text» off puts it back
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "js", "81e-structure-mermaid.js"), encoding="utf-8") as fh:
+            tog = re.search(r"^document\.addEventListener\('click'.*?^\}\);", fh.read(), re.M | re.S).group(0)
+        js = r"""
+const H = {}, document = { addEventListener: (t, f) => { H[t] = f; } }, getComputedStyle = e => ({ overflowX: e.ov, overflowY: e.ov });
+const cls = new Set(), pane = { ov: 'auto', l: 466, t: 120, clientWidth: 1000, clientHeight: 700, parentElement: null };
+Object.defineProperties(pane, { scrollWidth: { get: () => cls.has('src') ? 1000 : 2400 }, scrollHeight: { get: () => cls.has('src') ? 700 : 1500 },
+  scrollLeft: { get: () => pane.l, set: x => { pane.l = Math.min(x, pane.scrollWidth - 1000); } },
+  scrollTop: { get: () => pane.t, set: x => { pane.t = Math.min(x, pane.scrollHeight - 700); } } });
+const w = { ov: 'visible', parentElement: pane, querySelector: q => q === '.mmdv' ? v : null, classList: { contains: c => cls.has(c),
+  toggle(c){ const on = !cls.has(c); on ? cls.add(c) : cls.delete(c); if(on){ pane.scrollLeft = pane.l; pane.scrollTop = pane.t; v.scrollLeft = 0; } return on; } } };
+const v = { ov: 'auto', scrollLeft: 30, scrollTop: 0, scrollWidth: 0, clientWidth: 0, scrollHeight: 0, clientHeight: 0, parentElement: w };
+const b = { closest: q => q === '.mmdtg' ? b : q === '.mmd' ? w : null, classList: { toggle(){} }, setAttribute(){} };
+const at = () => [pane.scrollLeft, pane.scrollTop, v.scrollLeft], R = [at()];
+H.click({ target: b }); R.push(at()); H.click({ target: b }); R.push(at());
+process.stdout.write(JSON.stringify(R));
+"""
+        out = subprocess.run(node_e(js_fn("mmdScrollSave") + js.replace("const at = ", tog + "\nconst at = ")), capture_output=True, text=True, check=True, encoding="utf-8").stdout
+        self.assertEqual(json.loads(out), [[466, 120, 30], [0, 0, 0], [466, 120, 30]])
 
 
 if __name__ == "__main__":

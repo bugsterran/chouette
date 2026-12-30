@@ -134,10 +134,30 @@ function stodoKeydown(e){
     if(t.getAttribute('data-tdadd') === k && t.value === raw) t.value = '';   // ⚠morph may have moved this input to another row
   }).finally(() => STODO_SENDING.delete(k));
 }
-// ⚠morphHtml reuses inputs by position: put each row's own draft back after a redraw.
+// Focused checkbox {k: row key, i: item id, el}. ⚠Cleared on any focus move, so stodoAfter never pulls focus back.
+let STODO_FOC = null;
+function stodoFocOf(el){
+  const l = el && el.closest && el.classList && el.classList.contains('stdx') ? el.closest('.stdl') : null;
+  return l ? {k: l.getAttribute('data-todok'), i: el.getAttribute('data-tdi'), el: el} : null;
+}
+document.addEventListener('focusin', e => { STODO_FOC = stodoFocOf(e.target); });
+// Focus left for no other element: a click on empty space ends the hold, a window switch does not.
+document.addEventListener('focusout', e => { if(!e.relatedTarget && document.hasFocus()) STODO_FOC = null; });
+function stodoRefocus(box){
+  const f = STODO_FOC, a = document.activeElement;
+  if(!f || !(a === f.el || ((!a || a === document.body) && !f.el.isConnected))) return;
+  const now = stodoFocOf(a);
+  if(now && now.k === f.k && now.i === f.i) return;
+  // ⚠Row key + item id: sessions of one repo show the same item ids.
+  const l = Array.from(box.querySelectorAll('.stdl')).find(x => x.getAttribute('data-todok') === f.k);
+  const t = l && Array.from(l.querySelectorAll('.stdx')).find(x => x.getAttribute('data-tdi') === f.i);
+  if(t) t.focus({preventScroll: true}); else STODO_FOC = now;
+}
+// ⚠morphHtml reuses inputs by position: put each row's own draft back after a redraw, and focus back on the same item.
 function stodoAfter(box){
   for(const el of box.querySelectorAll('input.stda[data-tdadd]')){
     const v = STODO_DRAFT[el.getAttribute('data-tdadd')] || '';
     if(el.value !== v) el.value = v;
   }
+  stodoRefocus(box);
 }

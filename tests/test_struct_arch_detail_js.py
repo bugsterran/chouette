@@ -254,8 +254,8 @@ class ArchReduceLayers(unittest.TestCase):
                 "console.log(JSON.stringify([k(archReduce(archPairs(m, es, false))), archNbrTree(d, 'u1', nm, {}, {})]));", lang="en")
         self.assertEqual(r[0], ["u1>u2", "u2>u3", "u3>ep"])     # reduction unchanged: the est shortcut u1->ep is hidden
         self.assertIn('data-ae="3"', r[1])                      # ...but u1's panel lists u1 -> ep
-        self.assertIn("<b>ep</b>", r[1])
-        self.assertNotIn("p.x", JD)                             # no cross-layer exemption in archReduce
+        self.assertIn('<b title="ep">ep</b>', r[1])
+        self.assertNotIn("p.x", JD)                            # no cross-layer exemption in archReduce
 
 
 if __name__ == "__main__":

@@ -167,7 +167,7 @@ async function mcpcSend(){
   // ⚠While mcpcKeep draws a kept row the session is not in the live rows: say so instead of a silent no-op.
   if(!row && (srv || it) && !MCPC.sending){ MCPC.msg = T('This session is not live right now, so nothing was sent'); mcpcRepaint(); return false; }
   if(MCPC.sending || !(srv || it) || !row || !(typeof mboxIn === 'function' && mboxIn(row))) return false;
-  const act = it ? 'task' : mcpcActOf(srv), n = mcpcNote(MCPC.note[it ? kd + ':' + name : name]);
+  const nk = it ? kd + ':' + name : name, raw = MCPC.note[nk], act = it ? 'task' : mcpcActOf(srv), n = mcpcNote(raw);
   if(!MCPC_SENDS.includes(act) || (act === 'task' && !n)) return false;
   const body = it ? mcpcKindBody(kd, it, n) : mcpcBody(act, srv, row, n);
   MCPC.sending = true; MCPC.msg = ''; mcpcRepaint();
@@ -179,10 +179,7 @@ async function mcpcSend(){
   }catch(e){ MCPC.msg = T('Could not send') + ': ' + (e && e.body && (e.body.error || e.body.err || e.body.msg) ? String(e.message) : fetchErrMsg(e)); }
   MCPC.sending = false;
   mcpcLogAdd({a: act, s: name, sid: sid8(row.sid), at: Math.floor(Date.now() / 1000), ok, k: it ? kd : 'mcp'});
-  if(ok){
-    MCPC.note[it ? kd + ':' + name : name] = '';
-    const i = document.querySelector('.mcpc .mcpcnote'); if(i) i.value = '';   // ⚠morph keeps a typed value: clear the property
-  }
+  if(ok && MCPC.note[nk] === raw) MCPC.note[nk] = '';   // text typed during the POST is kept; the repaint below syncs the box
   mcpcRepaint();
   return ok;
 }

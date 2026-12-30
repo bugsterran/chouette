@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Timeline
 
+- **A finished subagent's tokens were added to the main session too** (`chouette/timeline_scan.py` `_line_tokens`).
+  - Cause: the parent's `type:user` result line carries `toolUseResult.usage`, which the subagent's own log already holds (★2026-12-30: 10 lines, 645,695 tokens in 7 days; every other usage line is an assistant line).
+  - ⇒ a line with the key `"toolUseResult":` counts 0 tokens; its time stays activity. Test `tests/test_seg_tool_result.py`.
+  - ⚠Match the key form, not the bare word: quoted text is escaped (`\"toolUseResult\":`) and must keep its tokens. Do not require `"type":"assistant"` or parse the line (hot path).
+  - ⚠The quota sums use the same counter; the change is too small to recalibrate their anchors.
+
 - **The rail header clipped its own × button** (`web/css/22b-timeline-rail.css` `#tlgr .tlgrh`).
   - Cause: one nowrap row in a panel with `overflow:hidden`; ★2026-12-24 with «Since session start» the row needs 303 px in a 238 px rail, so «Collapse all» was cut and × was out of view. The Overview copy already wrapped.
   - ⇒ the header wraps and × is pinned top right. Test `tests/test_tlg_rail_shared_js.py`.
@@ -139,7 +145,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
     read that path's **newest** transcript (★same cwd old/new: 89 steps 12.9MB ↔ 54 steps 1.07MB).
   - ⇒ ① `session_work(cwd, sid="")` — without `sid`, newest as before (the session-card path calls it so)
     ② JS `workUrl()`/`tidSid()` appends the sid from the tid in one place (poll, tab and drawer all use it)
-    ③ tab title and `desc` get `· session <first 8>` (Korean suffix on the wire) — ⛔conversation content still never goes up, metadata only.
+    ③ tab title and `desc` get `· session <first 8>` (English on the wire) — ⛔conversation content still never goes up, metadata only.
   - ⚠`sid` is external input — **never remove** `_sid_path()`'s allow-list (hex·hyphen) + rejection outside the normalized
     `CLAUDE_PROJECTS` (negative control: `../..`·`<sid>.jsonl`·80 chars all rejected).
 - ★**Timeline tokens were 23% below actual** (2026-09-09).

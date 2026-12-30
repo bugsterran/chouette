@@ -152,11 +152,16 @@ async function send(){
   const g = chatTarget();
   if(!g){ note(T('No target — pick a post to reply to')); return; }
   btn.disabled=true; btn._busy=true;
+  const rid = replyTo;
   try{
     const par = replyTo ? MSGS.find(x=>x.id===replyTo) : null;
     const j=await postJSON('/api/say', {body, replyTo, room:g.room, to:g.to, thread:(par&&par.thread)||undefined});
     if(j&&j.error) throw new Error(j.error);
-    box.value=''; box.style.height='auto'; setReply(null); await poll();
+    // ⚠The box stays editable during the POST: text typed meanwhile is kept, with the reply target it was typed under.
+    const left = box.value.trim(), kept = !!left && left !== body;
+    if(!kept){ box.value=''; box.style.height='auto'; }
+    if(!kept && replyTo === rid) setReply(null);
+    await poll();
     // ⚠«Outside rooms» shows only room-less posts, so a default-room post would vanish — follow it into that room.
     if(g.dflt && place.indexOf('room:') !== 0) rcOpen('room:' + g.room);
   }catch(e){ await uiAlert(T('Could not send'), {body: e instanceof TypeError ? fetchErrMsg(e) : TE(e.message)}); }  // ⚠TE: the error may carry a typed room name · a TypeError is the browser's untranslated network text · awaited so finally's focus() runs after the dialog closes

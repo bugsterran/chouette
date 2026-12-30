@@ -231,6 +231,41 @@ class McpConnJs(unittest.TestCase):
         self.assertTrue(out["log"][0]["ok"])
         self.assertNotIn("find the docs", out["store"])                  # the log keeps no body
 
+    # Real paintMcpConn over a stub feed: NB = the one reused note box, whose typed value survives a morph; WRITES = values set by the page.
+    _BOX = ("mainView = 'tools'; TLVIEW = 'conn'; let NB = null, GO; const WRITES = [];"
+            " const mkNb = v => { let val = v; return {dataset: {}, type(t){ val = t; fire('input', {'data-mcpcnote': NB.dataset, ds: {}}); },"
+            " get value(){ return val; }, set value(t){ WRITES.push(t); val = t; }}; };"
+            " function morphHtml(r, h){ const m = /data-mcpcnote=\"([^\"]*)\"[^>]* value=\"([^\"]*)\"/.exec(h);"
+            " if(!m){ NB = null; return; } if(!NB) NB = mkNb(m[2]); NB.dataset.mcpcnote = m[1]; }"
+            " const ROOT = {classList: {contains: () => true}}, FEED = {clientWidth: 1200, clientHeight: 800, children: [ROOT], firstElementChild: ROOT,"
+            " querySelector: s => s === '.mcpc .mcpcnote' ? NB : null}; document.getElementById = () => FEED;"
+            " fire = (t, h) => { for(const f of LST[t] || []) f({target: {closest: () => t === 'input' ? NB : null}}); };"
+            " const pick = n => { MCPC.sel = n; mcpcRepaint(); };"
+            " postJSON = () => new Promise(r => { GO = r; });"
+            " SESS = [%s]; const D = %s; MCPC.sid = D.sid; MCPC.data = D; MCPC.act.ctx7 = MCPC.act.idle = 'task'; pick('ctx7');"
+            % (json.dumps(_ROW), json.dumps(_DATA)))
+
+    def test_note_typed_while_sending_stays(self):
+        # `mid` runs while the POST is pending.
+        def after(mid):
+            return _js(_EV + self._BOX + " NB.type('find it'); (async () => { const p = mcpcSend(); " + mid + " GO({ok: true}); const ok = await p;"
+                       " console.log(JSON.stringify([ok, MCPC.note.ctx7, NB.value])); })();")
+        self.assertEqual(after(""), [True, "", ""])
+        self.assertEqual(after("NB.type('find it now');"), [True, "find it now", "find it now"])
+        self.assertEqual(after("pick('idle'); NB.type('other');"), [True, "", "other"])
+
+    def test_note_box_follows_the_picked_item(self):
+        out = _js(_EV + self._BOX + " const r = []; NB.type('for A'); const box = NB; pick('idle'); r.push(NB.value); NB.type('for B');"
+                  " pick('ctx7'); r.push(NB.value); pick('idle'); r.push(NB.value);"
+                  " console.log(JSON.stringify([r, NB === box, MCPC.note]))")
+        self.assertEqual(out, [["", "for A", "for B"], True, {"ctx7": "for A", "idle": "for B"}])
+
+    def test_repaint_while_typing_writes_nothing(self):
+        # Each keystroke, also inside an IME composition, is stored by the input handler: a write here would move the caret or end the composition.
+        out = _js(_EV + self._BOX + " for(const t of ['\u3131', '\uac00', '\uac00 b']){ NB.type(t); mcpcRepaint(); mcpcRepaint(); }"
+                  " console.log(JSON.stringify([WRITES, NB.value]))")
+        self.assertEqual(out, [[], "\uac00 b"])
+
     def test_R4_not_logged_in_disables_send(self):
         row = dict(_ROW, mboxSrc="env")
         out = _js(_EV + "SESS = [%s]; const D = %s; MCPC.sid = D.sid; MCPC.data = D; MCPC.sel = 'ctx7'; MCPC.act.ctx7 = 'diag';"
