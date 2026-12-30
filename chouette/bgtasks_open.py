@@ -6,6 +6,7 @@ import time
 from chouette.config import DATA_DIR, IS_MAC
 from chouette.warn import warn_once
 from chouette.bus import _atomic_write
+from chouette.ident import is_claude_argv
 from chouette.live_probe import _sid_transcript
 from chouette.sess_clear import clear_chain
 from chouette.bgtasks_parse import _bg_drop_save, _bg_dropped, _bg_open, _bg_open_at, _bg_out, _bg_preds, _bg_seeded
@@ -158,6 +159,7 @@ def _bg_pred_save(fp):
 
 BG_PROBE_S = 60            # a row is probed this often, and only once it is this old
 BG_PROBE_MAX = 4           # probes per poll (★81 ms each, 2026-12-29)
+BG_BORN_S = (-1, 2)        # a shell starts this close to its output file's birth (★0.6 and -0.2 s, 2026-12-29)
 _bg_probed = {}            # tid -> (last probe, output file found closed then)
 
 
@@ -173,9 +175,44 @@ def _out_open(path):
     return r.returncode != 1 or bool(r.stdout.strip() or r.stderr.strip())
 
 
+def _exec_starts():
+    """Start times of the processes that replaced a Claude shell (`exec cmd`), None when `ps` failed.
+    ⚠The command line is only tested here, never returned, stored or logged."""
+    try:
+        r = subprocess.run(["ps", "-Ao", "pid=,ppid=,pgid=,etime=,command="],  # nosec B607 -- PATH lookup on purpose: the tool's location differs per OS
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=4)
+        rows = [p for p in (ln.split(None, 4) for ln in r.stdout.splitlines()) if len(p) == 5]
+        if r.returncode or not rows:
+            return None
+        now, out = time.time(), []
+        claude = {p[0] for p in rows if is_claude_argv(p[4])}
+        for pid, ppid, pgid, etime, cmd in rows:
+            if pid == pgid and ppid in claude and "shell-snapshot" not in cmd and "mailbox_wake" not in cmd:
+                day, _, hms = etime.rpartition("-")      # [[dd-]hh:]mm:ss
+                sec = 0
+                for n in hms.split(":"):
+                    sec = sec * 60 + int(n)
+                out.append(now - sec - int(day or 0) * 86400)
+        return out
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _exec_alive(path, starts):
+    """One of `starts` is the shell of output file `path`; True when that cannot be told.
+    ⚠`exec cmd > log 2>&1` closes the output file while the shell runs on; its start time survives the exec.
+    ⚠Birth time, not the launch time in the transcript (★8.1 s off on one).
+    ⚠A Stop hook that waits for mail is a Claude child too: a wider window kept a dead shell for hours."""
+    try:
+        born = getattr(os.stat(path), "st_birthtime", None)      # absent on Linux
+    except OSError:
+        born = None
+    return starts is None or born is None or any(BG_BORN_S[0] <= t - born <= BG_BORN_S[1] for t in starts)
+
+
 def bg_close_dead(fps, lock):
     """Close the open bg rows of the live transcripts `fps` (and their /clear predecessors) whose shell died without a
-    notice; returns how many. The shell keeps its output file open while it runs, also when its command writes elsewhere.
+    notice; returns how many. Dead = no process holds its output file and none started with it (`_exec_alive`).
     ⚠Two probes in a row must agree: right after a normal end the notice is still on its way."""
     if not IS_MAC:
         return 0
@@ -185,18 +222,20 @@ def bg_close_dead(fps, lock):
             for k, v in (_bg_open.get(q) or {}).items():
                 if v[0] == "bg" and len(v) > 3 and v[3] and now - v[2] >= BG_PROBE_S:
                     seen.add(k)
-                    if now - _bg_probed.get(k, (0, False))[0] >= BG_PROBE_S:
-                        todo.append((_bg_probed.get(k, (0, False))[0], q, k, v))
-    for k in set(_bg_probed) - seen:
-        _bg_probed.pop(k, None)
-    dead = []
-    for _at, q, k, v in sorted(todo, key=lambda t: t[0])[:BG_PROBE_MAX]:     # outside the lock: it forks
-        closed = not _out_open(v[3])
-        if closed and _bg_probed.get(k, (0, False))[1]:
-            dead.append((q, k, v))
-        _bg_probed[k] = (now, closed)
+                    at, was = _bg_probed.get(k, (0, False))
+                    if now - at >= BG_PROBE_S:
+                        todo.append((at, was, q, k, v))
+        for k in set(_bg_probed) - seen:
+            _bg_probed.pop(k, None)
+        todo = sorted(todo, key=lambda t: t[0])[:BG_PROBE_MAX]
+        for _at, _was, _q, k, _v in todo:
+            _bg_probed[k] = (now, False)      # ⚠stamped under the lock: an overlapping poll must not be the second probe
+    shut = {k for _at, _was, _q, k, v in todo if not _out_open(v[3])}      # outside the lock: it forks
+    starts = _exec_starts() if shut else None
+    shut = {k for _at, _was, _q, k, v in todo if k in shut and not _exec_alive(v[3], starts)}
     with lock:
-        gone = [(q, k) for q, k, v in dead if (_bg_open.get(q) or {}).get(k) is v]
+        _bg_probed.update((k, (now, True)) for k in shut)
+        gone = [(q, k) for _at, was, q, k, v in todo if was and k in shut and (_bg_open.get(q) or {}).get(k) is v]
         for q, k in gone:
             _bg_open[q].pop(k)
             _bg_open_save(q, _bg_open[q])

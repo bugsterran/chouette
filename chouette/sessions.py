@@ -371,7 +371,9 @@ def _sessions(max_age_h, cap):
         #   With 2 processes only the newest 2 count as alive; the rest are frozen as ended.
         #   Without this, dead shells of the same path linger in the list as `Awaiting input`.
         slots = dict(live) if isinstance(live, dict) else {}
-        for mt, fp in _recent_transcripts(now, max_age_h, live)[:cap]:
+        files = _recent_transcripts(now, max_age_h, live)
+        # ⚠A running session keeps its row past the cap: nothing else names the repos it edits outside its cwd.
+        for mt, fp in files[:cap] + [x for x in files[cap:] if sid_alive(os.path.basename(x[1])[:-6])]:
             p = _parse_src(fp, mt, now)     # files the overlap pre-parsed are cache hits here
             acct = (_row_acct(p.get("sid") or os.path.basename(fp)[:-6], fp).get("acct") or "") if blind else ""
             lv, stale = _live_slot(p.get("cwd") or "", acct, p.get("contd"), sid_alive(p.get("sid")),

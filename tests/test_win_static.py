@@ -12,6 +12,7 @@ POSIX_MODS = {"fcntl", "pwd", "grp", "termios", "resource"}
 KILL0_OK = {
     ("chouette/config.py", "pid_alive"),         # IS_WIN uses OpenProcess first
     ("chouette_cli_proc.py", "pid_alive"),       # delegates to config.pid_alive; IS_WIN returns early
+    ("chouette/live_probe.py", "_pid_mine"),     # not IS_MAC returns first
     ("hooks/mailbox_stop.py", "watch_alive"),  # os.name == "nt" returns False first
 }
 # POSIX path literals allowed by (file, function).

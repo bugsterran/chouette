@@ -311,6 +311,27 @@ class EvHook(unittest.TestCase):
         self.assertEqual(self.run_row(cmd, "2 passed in 0.02s\n1 passed in 0.01s\n")["res"], "pass")
         self.assertEqual(self.run_row("for d in a b; do pytest $d | tail -3; done", "1 passed in 0.01s\n")["res"], "unknown")
 
+    def test_dead_run_beside_a_green_go_or_cargo(self):
+        """The call exits 0, as each `tail` does: that 0 is not the runs' own, and two package lines are not two runs."""
+        for d in "ab":
+            os.makedirs(os.path.join(self.repo, d))
+        dead = "ERROR: usage: pytest [options]\npytest: error: unrecognized arguments: --cov=app\n  inifile: None\n"
+        go, cargo = "ok  \tm/a\t0.12s\nok  \tm/b\t0.10s\n", "test result: ok. %d passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+        for end in ("go test ./... | tail -20", "go test ./...", "cargo test | tail -20"):
+            out = dead + (go if end[:3] == "go " else cargo % 3 + cargo % 4)
+            for cmd in ("cd a && pytest --cov=app -q | tail -20; cd ../b && " + end, "cd a && pytest --cov=app -q | tail -20 && cd ../b && " + end,
+                        "set -o pipefail; cd a && pytest --cov=app -q | tail -20; cd ../b && " + end):
+                row = self.run_row(cmd, out)
+                self.assertEqual((row["kind"], row["res"], "rc" in row, row["steps"][0]["n"]), ("run", "unknown", False, None), cmd)
+        self.assertEqual(self.run_row("cd a && pytest -q | tail -20; cd ../b && go test ./... | tail -20", "5 passed in 0.10s\n" + go)["res"], "pass")
+
+    def test_two_green_go_runs_with_their_own_exit_code_close_a_red(self):
+        go, two = "ok  \tm/a\t0.12s\n%s\tm/b\t0.10s\n", "go test ./a && go test ./b"
+        for cmd in (two, "set -o pipefail; go test ./a | tail -5 && go test ./b | tail -5"):
+            e = self.last((two, 1, go % "FAIL" + "FAIL\n"), (cmd, 0, go % "ok  "))
+            row = self.rows()[-1]
+            self.assertEqual((row["kind"], row["rc"], row["steps"][0]["n"], e["need"], e["end"]), ("check", 0, 2, 2, int(self.clock[0])), cmd)
+
     def test_script_behind_a_tail_is_never_a_pass(self):
         """`jest; vitest run` or `--workspaces` behind one `npm test`: the red first summary is above the tail."""
         red, green = jest(2, 9), VITEST
@@ -590,7 +611,8 @@ class EvHook(unittest.TestCase):
         node = "\u2139 tests 0\n\u2139 suites 0\n\u2139 pass 0\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n"
         cargo = "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
         for cmd, out, by in (("pytest -q", "3 skipped in 0.01s\n", "pytest"), ("npm test", "No tests found, exiting with code 0\n", None), ("node --test", node, "node"),
-                             ("go test ./...", "?   \tm/c\t[no test files]\n", "go"), ("cargo test", cargo, "cargo")):
+                             ("go test ./...", "?   \tm/c\t[no test files]\n", "go"), ("cargo test", cargo, "cargo"),
+                             ("cargo nextest run", "     Summary [   0.001s] 0 tests run: 0 passed, 3 skipped\n", "cargo")):
             row = self.run_row(cmd, out)
             self.assertEqual((row["kind"], row["rc"], row["steps"]), ("check", 0, [dict(plain, zero=True, **({"runner": by} if by else {}))]), cmd)
         self.assertIs(self.run_row("python3 -m unittest", "", stderr="Ran 0 tests in 0.000s\n\nOK\n")["steps"][0]["zero"], True)
@@ -617,6 +639,7 @@ class EvHook(unittest.TestCase):
                 ("npx jest", 1, "npm error could not determine executable to run\nnpm error A complete log of this run can be found in: /x.log\n", "jest"),
                 ("npx jest SENTINEL", 1, "No tests found, exiting with code 1\nRun with `--passWithNoTests` to exit with code 0\n", "jest"),
                 ("npx vitest run SENTINEL", 1, "\nNo test files found, exiting with code 1\n\nfilter: SENTINEL\n", "vitest"),
+                ("cargo nextest run SENTINEL", 4, "     Summary [   0.001s] 0 tests run: 0 passed, 3 skipped\nerror: no tests to run\n", "cargo"),
                 ("mvn test", 127, "zsh:1: command not found: mvn\n", "maven"), ("./gradlew test", 127, "bash: ./gradlew: No such file or directory\n", "gradle")):
             row = self.fail_row(cmd, rc, out)
             self.assertEqual((row["kind"], row["res"], row["src"], "rc" in row), ("run", "unknown", "none", False), cmd)

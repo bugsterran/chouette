@@ -149,7 +149,7 @@ function fdSteps(it, q){
   if(typeof x.cs === 'number') add(!x.cs ? T('no commits since') : TV({msg: x.more ? '{n}+ commits since' : x.cs === 1 ? '{n} commit since' : '{n} commits since', vars: {n: x.cs}}));
   if(ck){ add(TV({msg: 'Re-check asked {t}', vars: {t: fdWhen(ck.at)}})); add(fdGot((tr.ck || {}).got, ck.at)); }
   // ⚠Tests may have run since, too few to settle it. A run that was open at the request and ended failed after it: whether its check ran again is not known, so no result is claimed.
-  if(fdWaits(it, a)) add(it.kind === 'run' ? T('no full pass yet') : +it.last > r.at ? '' : T('waiting for a re-run'));
+  if(fdWaits(it, a)) add(it.kind === 'run' ? T('no full pass yet') : +it.last > r.at ? '' : T('no scored re-run yet'));
   else if(a && typeof a === 'object' && ((+a.p || 0) + (+a.f || 0))){
     if(fdFails(it, a) && !(q === 'hq' && it.req && it.req.at && fdFails(it, it.af))) out.push('<span class="stat-w is-fail">' + esc(T('still failing after the request')) + '</span>');   // once per row
     const vars = {p: +a.p || 0, f: +a.f || 0, t: fdWhen(+a.last || 0)};

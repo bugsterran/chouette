@@ -242,8 +242,10 @@ def doctor_checks(port, home, python, win=None, env=None, version=None):
         detail = B.t("st_busy")
     else:
         detail = B.t("answer", code) if ok else (B.t("dr_viewer_other", code) if code else B.t("st_none"))
+    # ⚠a plain `start` serves the configured port, so another asked port is named
+    start = B.t("dr_viewer_fix") if int(port) == P.configured_port() else S.start_cmd(int(port))
     out.append((B.t("dr_viewer"), ok, "http://127.0.0.1:%d — %s" % (int(port), detail),
-                B.t("dr_viewer_taken_fix") if code else S.service_fix(int(port)) or B.t("dr_viewer_fix")))
+                B.t("dr_viewer_taken_fix") if code else S.service_fix(int(port)) or start))
     if win:
         sp = env.get("CHOUETTE_PYTHON") or ""
         sp_ok = bool(sp) and (os.path.isfile(sp) or bool(_which(sp)))    # a command name (`py`) is the documented form

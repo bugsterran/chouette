@@ -61,6 +61,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Known limit, a false close: with exactly one doctest in the repo, its `0 passed; 1 failed` line looks like a test that nextest printed. nextest and that doctest both red → a pass of nextest alone closes it, and a full pass of both does not (replayed 2026-12-28). Two or more doctests are read right.
   - ⚠Known limit: when the whole output is indented (`npm test | sed 's/^/  /'`), a red `cargo test --doc` beside a green nextest summary is not seen; with exit code 0 it reads as passed.
   - Tests `test_evf_sum.py` `test_go_*`, `test_nextest*` · `test_ev_hook.py` `test_ordinary_red_then_full_pass`, `test_go_red_closes_at_the_same_packages`, `test_nextest_*`, `test_script_with_nextest_and_red_doctests`, `test_exit_code_0_with_a_red_go_or_cargo_is_no_pass`.
+- **A dead run beside a green go or cargo run read as passed** (`hooks/evf_sum.py` `_Sum.runs`, `_go`, `_cargo` · `ev_hook._step` `own`).
+  - Cause: «every run owes a summary» counted go package lines and cargo test binaries, so two packages of one go run stood in for a pytest that died before its summary (★2026-12-29).
+  - ⇒ `runs` counts what the lines prove: go = the most distinct lines of one package, all cargo lines = 1. The stored size stays in packages. With an exit code that is the runs' own (`rc == 0`), `found` is enough.
+  - ⚠Never pass `own` for the 0 of `a | tail; b | tail`: it is the last `tail`'s. ⚠Two green go or cargo runs behind a `tail` now read unknown.
+  - nextest with no tests: `0 tests run: 0 passed` is `zero`; exit 4 with `error: no tests to run` is unknown, not red. ⚠Format not checked against a real nextest.
+  - Tests `test_evf_sum.py` `test_lines_of_one_run_do_not_prove_two` · `test_ev_hook.py` `test_dead_run_beside_a_green_go_or_cargo`, `test_two_green_go_runs_with_their_own_exit_code_close_a_red`.
 - **A cut Gradle test run was always unknown, and a red one could read green** (`hooks/evf_sum.py` `_builds` · `evf_shell.find` `gradle` · `ev_hook._step` · `sess_verdict._result` · `findings_runs._cell` · 47b `hnRunRow`, `hnRes`).
   - Cause: Gradle prints no count of passed tests; and `ignoreFailures` gives exit code 0 with failed tests, whose counts the hook dropped, so the row read «passed, count not known».
   - ⇒ The result comes from `BUILD SUCCESSFUL|FAILED in <time>` with null counts. A pass needs one distinct line per Gradle command of the call: `assemble; test | tail -1` shows only the first one's line.
@@ -808,7 +814,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠`t0 == end` is the `_rows` fallback for a missing start: unknown, not counted. No `gc`, a judge why-code or a single «y» pass is neither pass nor fail.
 - ⚠A pipeline run can stay open for hours (★12-28: a push run 15:06 to 17:42, request 15:56, gate red again 17:00), so `t0` alone hid the failed re-run and the row said «waiting for a re-run». A row without `gt` whose fail ended after the request claims neither.
 - ⚠A gate can run again after its run ended: the run is closed at its last stage's end while the ledger reads gate records up to the close. ⇒ `_after` and `_fail` time a gate result by the later of `end` and `gt`; by `end` alone the result was dropped, and a red gate after «Ignore» stayed hidden.
-- ⚠`part` = the request is older than the 30-day read: say «last 30 days», and draw no result when none is scored — never «waiting for a re-run».
+- ⚠`part` = the request is older than the 30-day read: say «last 30 days», and draw no result when none is scored — never «no scored re-run yet».
 - ⚠★2026-12-22 the rubric text of `risk-traps` began to accept «accepted: <reason>»; the ledger keeps ids and y/n only, so scores before and after are not strictly comparable. Never rename the id. Tests `tests/test_findings.py` · `tests/test_findings_js.py`.
 
 ## How far a finding's request got: unknown is null (`chouette/findings.py` `_track` · `chouette/bus.py` `relay_seen` · `mailbox_core.ack_fold` `ht`)

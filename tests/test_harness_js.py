@@ -312,6 +312,11 @@ class Harness(unittest.TestCase):
         a, k = _js("LANG = 'en'; console.log(JSON.stringify([hnAgents([%s]), hnSkills([%s])]))" % ((json.dumps(ref),) * 2))
         self.assertIn("no agent file with this name found (built-in ones are not listed)", a)
         self.assertIn("uses it, but it is not defined", k)
+        # the stage shows its display name (48c plgShow), the saved Korean title stays out of the English text
+        ref["vd"]["vp"]["stage"] = "\ubc30\ud3ec"
+        for out in _js("LANG = 'en'; globalThis.plgShow = t => t === '\ubc30\ud3ec' ? 'Publish' : t; console.log(JSON.stringify([hnAgents([%s]), hnSkills([%s])]))" % ((json.dumps(ref),) * 2)):
+            self.assertIn("pipeline p · Publish", out)
+            self.assertNotIn("\ubc30\ud3ec", out)
         n = _js("LANG = 'en'; console.log(JSON.stringify(hnVdTxt({why: 'never_ran', lvl: 'check', vp: {days: 9}})))")
         self.assertEqual(n, "no firing this matcher fits in 9 days (all projects)")
 

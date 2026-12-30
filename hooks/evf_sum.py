@@ -1,4 +1,4 @@
-"""Test summary reader for ev_hook: `read(text, cut, runs, gradle, part, gap)` -> (res, passed, failed, skipped).
+"""Test summary reader for ev_hook: `read(text, cut, runs, gradle, part, gap, own)` -> (res, passed, failed, skipped).
 
 res is "pass", "fail" or "unknown"; each number is an int, or None when the output does not tell it. Unknown has three Nones.
 A fail may have passed None (`tail -1` of unittest shows only the failures).
@@ -81,7 +81,7 @@ _EXIT = _rx(r"(?i)(?<![a-z])(?:exit(?:ed)?|rc)(?: with)?(?:[ _-]?(?:code|status)
 
 # zero(): lines and words that say no test ran.
 _Z_NONE = _rx(r"No test(?: file)?s found(?:, exiting with code 0| related to files changed since .{1,80})|(?:=+ )?no tests ran in [\d.]{1,20}s(?: =+)?"
-              r"|Tests: +0 total|Tests +no tests")
+              r"|Tests: +0 total|Tests +no tests|Summary \[ {0,9}[\d.]{1,20}s\] 0 tests run: 0 passed(?:, \d{1,9} skipped)?")
 _Z_GO = _rx(r"\?   \t\S+\t\[no test files\]|ok  \t\S+\t.{0,120}\[no tests to run\]")
 _Z_MVN = _rx(_LOG + r"No tests to run\.")
 _Z_WORDS = ("skipped", "deselected", "todo", "warning", "warnings")   # ⚠not xfailed: such a test ran
@@ -100,7 +100,8 @@ _I_LINES = (
     (("pytest",), 1, True, _rx(r".{0,300}python[\d.]*(?:\.exe)?: No module named (?:pytest|coverage)")),
     (_I_JS, 1, True, _rx(r"npm (?:error|ERR!) (?:could not determine executable to run|npx canceled due to missing packages and no YES option: .{1,300})")),
     (("jest", "vitest"), 1, False, _rx(r"No test(?: file)?s found, exiting with code 1")),
-    (("pytest",), 4, False, _rx(r"ERROR: (?:file or directory )?not found: .{1,380}")))
+    (("pytest",), 4, False, _rx(r"ERROR: (?:file or directory )?not found: .{1,380}")),
+    (("cargo",), 4, False, _rx(r"error: no tests to run")))   # nextest
 
 # Gradle's own lines. ⚠The time is part of the match: Ant prints `BUILD SUCCESSFUL` alone.
 _G_BUILD = _rx(r"BUILD (SUCCESSFUL|FAILED) in \d{1,9}(?:ms|[dhms])(?: \d{1,9}(?:ms|[dhms])){0,4}")
@@ -155,17 +156,19 @@ class _Sum(object):
         self.n = (0, 0, 0)
         self.seen = set()
         self.found = 0      # summaries, a repeated one once
+        self.runs = 0       # runs they prove: many go or cargo lines can come from one run
         self.weak = False   # a summary was found, but the part that could show a failure was not
         self.go = False
         self.each = False   # go, cargo: one line per package or binary, so a dropped line can be a red one
 
-    def add(self, passed, failed, skipped, key=None, found=1):
+    def add(self, passed, failed, skipped, key=None, found=1, runs=None):
         """⚠key: an identical summary line printed again (tee + grep) is the same run."""
         if key is not None:
             if key in self.seen:
                 return
             self.seen.add(key)
         self.found += found
+        self.runs += found if runs is None else runs
         if passed is not None and passed < 0:
             passed = None   # unittest: subtests can fail or skip more often than there are tests
         self.n = tuple(_add(a, b) for a, b in zip(self.n, (passed, failed, skipped)))
@@ -214,7 +217,7 @@ def _unittest(ran, m, total):
 def _go(lines, total):
     """Packages only, each once, with and without -v: a count of tests would not compare with a run of the same packages without -v.
     Skipped tests are not counted: without -v go does not print them."""
-    tests, seen, pkgs = [], set(), {}
+    tests, seen, pkgs, times = [], set(), {}, {}
     for ln in lines:
         m = _GO_TEST.fullmatch(ln)
         if m:
@@ -223,12 +226,14 @@ def _go(lines, total):
         m = _GO_PKG.fullmatch(ln)
         if m:
             name = m.group(2) or m.group(3)
+            times[name] = times.get(name, 0) + (ln not in seen)
             seen.add(ln)
             pkgs[name] = pkgs.get(name, True) and bool(m.group(1))
     if not tests and not pkgs:
         return
     total.each = total.go = True
     good, red = sum(pkgs.values()), tests.count("FAIL")
+    runs = max(times.values(), default=0)   # ⚠one run prints a package once, so its packages prove no second run
     bad = len(pkgs) - good
     if red and not bad:
         total.add(None, red, None)   # the line of the failed package is not in view
@@ -236,9 +241,9 @@ def _go(lines, total):
         total.weak = True
         total.add(0, 0, None)
     elif not bad and tests and tests.count("SKIP") == len(tests):   # -v, nothing ran
-        total.add(0, 0, None, found=len(seen))
+        total.add(0, 0, None, found=len(seen), runs=runs)
     else:
-        total.add(good, bad, None, found=len(seen))
+        total.add(good, bad, None, found=len(seen), runs=runs)
 
 
 def _nextest(m, total):
@@ -269,7 +274,8 @@ def _cargo(crates, nextest, lines, total):
         lone = nextest == 0 and any(one and m.group(2) == "1" for m, one in flat) and not any(int(m.group(2)) for m, _ in crates)
     for m, _ in crates:
         total.each = True
-        total.add(*(int(x) for x in m.groups()))
+        total.add(*(int(x) for x in m.groups()), runs=0)
+    total.runs += bool(crates)   # ⚠one line per test binary: two runs cannot be told from one
     if lone and any(_CARGO_RERUN.match(ln) for ln in lines):   # one red doctest, not a test that nextest ran again: only cargo prints this
         good, red, skipped = total.n
         total.n = (good - 1 if good else good, _add(red, 1), skipped)   # it may be in the size already
@@ -324,7 +330,7 @@ def _builds(lines, gradle):
     return "pass" if not idle else None if True in said else "none", idle
 
 
-def _read(text, cut, runs, gradle=None, part=False, gap=0):
+def _read(text, cut, runs, gradle=None, part=False, gap=0, own=False):
     lines = _lines(text)
     total, block, ran, crates, nextest = _Sum(), {}, None, [], None
     web = suites = open_ = mvn = built = bad = False
@@ -364,7 +370,7 @@ def _read(text, cut, runs, gradle=None, part=False, gap=0):
             continue
         if _MVN_OK.fullmatch(ln):
             built = True
-            total.found += 1   # ⚠one per run: the totals are one per module
+            total.add(0, 0, 0)   # ⚠one per run: the totals are one per module
             continue
         m = _VITEST.fullmatch(ln)
         if m and ("web", ln) not in total.seen:
@@ -423,7 +429,7 @@ def _read(text, cut, runs, gradle=None, part=False, gap=0):
     if word == "pass" and not (cut or bad or total.weak or total.found or runs is None):
         return PASS
     # ⚠Two runs in one call and one summary: the other run died without one (`pytest a | tail -5; pytest b | tail -5`).
-    if cut or bad or total.weak or not passed or runs is None or total.found < runs:
+    if cut or bad or total.weak or not passed or runs is None or (total.found if own else total.runs) < runs:
         return UNKNOWN
     return PASS if total.go and late else ("pass", passed, failed, skipped)
 
@@ -543,15 +549,16 @@ def idle(text, rc, name):
         return False
 
 
-def read(text, cut=False, runs=1, gradle=None, part=False, gap=0):
+def read(text, cut=False, runs=1, gradle=None, part=False, gap=0, own=False):
     """Counts of the test summaries in `text`. cut=True: the end of the output is missing, so only a failure counts.
     runs: how many test runs printed into it, each owes a summary for a pass; None = not known, so never a pass.
     gradle: `gradle` of evf_shell.find(); None = build lines are not read.
     part: `part` of evf_shell.find(): a line can be missing, so go and cargo lines give no pass.
     gap: 1 = a pipe can have dropped lines above the end (`tail`), so a go fail has no size; 2 = the text starts in the middle of the output,
-    so a go pass has none either."""
+    so a go pass has none either.
+    own: the exit code says that every run passed, so go and cargo lines that prove one run only do for several."""
     try:
-        return _read(text, cut, runs, gradle, part, gap) if isinstance(text, str) else UNKNOWN
+        return _read(text, cut, runs, gradle, part, gap, own) if isinstance(text, str) else UNKNOWN
     except Exception:  # noqa: BLE001 — a hook must never trap a session
         return UNKNOWN
 

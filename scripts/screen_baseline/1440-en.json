@@ -273,7 +273,7 @@
    "#t ago",
    "Ask to re-check",
    "Ignore",
-   "Fix requested # # · delivered # · # commits since · waiting for a re-run",
+   "Fix requested # # · delivered # · # commits since · no scored re-run yet",
    "Resolved",
    "Verify",
    "Gate",

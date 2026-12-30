@@ -174,9 +174,24 @@ class TestSummary(unittest.TestCase):
         go = "ok  \tm/a\t0.1s\nok  \tm/b\t0.1s\n"
         for text, runs, want in ((PYTEST, 1, "pass"), (PYTEST, 0, "pass"), (PYTEST, 2, "unknown"), (two, 2, "pass"), (two, 3, "unknown"),
                                  (PYTEST + PYTEST, 2, "unknown"),      # may be one run printed twice
-                                 (go, 2, "pass"), (go, 3, "unknown"), (MAVEN, 1, "pass"), (MAVEN, 2, "unknown"),   # Maven totals are per module
+                                 (go, 2, "unknown"), (go, 3, "unknown"), (MAVEN, 1, "pass"), (MAVEN, 2, "unknown"),   # Maven totals are per module
                                  (MAVEN + MAVEN, 2, "pass"), (two, None, "unknown"), (UNITTEST_RED, 2, "fail"), (UNITTEST_RED, None, "fail")):
             self.assertEqual(read(text, runs=runs)[0], want, (text[:30], runs))
+        self.assertEqual(read(go, runs=2, own=True), ("pass", 2, 0, None))
+
+    def test_lines_of_one_run_do_not_prove_two(self):
+        """go prints a line per package and cargo one per test binary: they must not stand in for a run that died."""
+        go, dead = "ok  \tm/a\t0.12s\nok  \tm/b\t0.10s\n", "ERROR: usage: pytest [options]\npytest: error: unrecognized arguments: --cov=app\n"
+        skip = "=== RUN   TestB\n--- SKIP: TestB (0.00s)\n"
+        for text in (dead + go, dead + CARGO, go + "go: go.mod file not found in current directory or any parent directory\n", CARGO, go * 2, dead + CARGO * 2):
+            self.assertEqual(read(text, runs=2), UNKNOWN, text)
+        self.assertEqual(read(PYTEST + skip + go, runs=3)[0], "unknown")
+        again = go.replace("0.1", "0.2")   # the same packages at another time: a second run
+        for text, runs, want in ((go + again, 2, 2), (go + again, 3, None), (PYTEST + go, 2, 4), (PYTEST + go, 3, None), (PYTEST + CARGO, 2, 6), (PYTEST + CARGO, 3, None)):
+            self.assertEqual(read(text, runs=runs)[1], want, (text, runs))
+        for text, n in ((go, 2), (CARGO, 4)):
+            self.assertEqual((read(text)[:2], read(text, runs=2, own=True)[:2]), (("pass", n),) * 2)
+        self.assertEqual(read(go, runs=3, own=True), UNKNOWN)
 
     def test_marker_of_a_run_that_never_started(self):
         """B1, B3 (R2): lines without a summary that say a run died, and the node:test coverage threshold."""
@@ -213,6 +228,7 @@ class TestSummary(unittest.TestCase):
                      go, go + go.replace("m/c", "m/d"), "testing: warning: no tests to run\nPASS\nok  \tm/a\t0.1s [no tests to run]\n" + go,
                      "=== RUN   TestB\n    b_test.go:5: later\n--- SKIP: TestB (0.00s)\nPASS\nok  \tm/a\t0.1s\n",
                      "Ran 0 tests in 0.000s\n\nOK\n", "Ran 0 tests in 0.000s\n\nNO TESTS RAN\n", "Ran 2 tests in 0.000s\n\nOK (skipped=2)\n",
+                     "     Summary [   0.001s] 0 tests run: 0 passed\n", NEXTEST % "0 tests run: 0 passed",
                      cargo, cargo + "\n   Doc-tests m\n\n" + cargo,
                      "[INFO] No tests to run.\n[INFO] BUILD SUCCESS\n", "[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 2\n[INFO] BUILD SUCCESS\n"):
             self.assertIs(zero(text), True, text)
@@ -230,6 +246,7 @@ class TestSummary(unittest.TestCase):
                      "2 skipped, 3 subtests passed in 0.02s\n", "1 failed, 2 skipped in 0.02s\n", "Ran 3 tests in 0.0s\n\nOK (skipped=2)\n",
                      "Ran 1 test in 0.0s\n\nOK (expected failures=1)\n", "Ran 0 tests in 0.0s\n\nFAILED (errors=1)\n", "# tests 0\n", "# tests 3\n# pass 0\n# fail 0\n",
                      "test result: ok. 0 passed; 0 failed; 0 ignored; 4 measured; 0 filtered out\n", "Tests:       3 skipped, 9 total\n",
+                     NEXTEST % "1 test run: 1 passed", NEXTEST % "0/4 tests run: 0 passed", NEXTEST % "0 tests run: 0 passed" + "error: no tests to run\n",
                      "=== RUN   TestB\n--- SKIP: TestB (0.00s)\nok  \tm/a\t0.1s\nok  \tm/b\t0.1s\n", "--- PASS: TestA (0.00s)\nok  \tm/a\t0.1s\n",
                      "the log said 3 skipped in 0.10s yesterday\n", VITEST, JEST, NODE, PYTEST, UNITTEST, MAVEN, CARGO, GO_V, GRADLE_RED,
                      "2 passed in 0.1s\n" + "x\n" * evf_sum.MAX_LINES + "3 skipped in 0.01s\n", None, 5, b"3 skipped in 0.01s"):
@@ -485,7 +502,9 @@ class TestSummary(unittest.TestCase):
         for text, rc, name, want in ((none, 1, "vitest", True), (none, 1, "pytest", False), (none, 2, "vitest", False), (none + "  3 passing (5ms)\n", 1, "vitest", False),
                                      (none + "FAIL x\n", 1, "vitest", False), (gone + "2 failing\n", 127, "pytest", False), (gone, 127, None, False), (None, 127, "pytest", False),
                                      (gone + "y\n" * evf_sum.MAX_LINES, 127, "pytest", False), ("no tests ran in 0.01s\n", 5, "pytest", True),
-                                     ("no tests ran in 0.01s\n", 5, "jest", False), ("the test said: command not found: pytest\n", 127, "pytest", False)):
+                                     ("no tests ran in 0.01s\n", 5, "jest", False), ("the test said: command not found: pytest\n", 127, "pytest", False),
+                                     ("error: no tests to run\n", 4, "cargo", True), ("error: no tests to run\n", 101, "cargo", False), ("error: no tests to run\n", 4, "go", False),
+                                     ("error: no tests to run\nerror: could not compile `m`\n", 4, "cargo", False), (NEXTEST % "3 tests run: 3 passed" + "error: no tests to run\n", 4, "cargo", False)):
             self.assertIs(evf_sum.idle(text, rc, name), want, (text and text[:50], rc, name))
 
     def test_bounds(self):

@@ -115,6 +115,24 @@ class PsSnapTest(_Base):
         self.assertEqual(lp._ps_snap(), [("5", "1", "x")])
         self.assertEqual(lp._ps_snap_fail, [0.0, None])
 
+    def test_failed_or_empty_ps_raises_and_is_cached(self):
+        for bad in ((1, ""), (1, "5 1 0.0 1 x\n"), (0, ""), (0, "junk\n")):
+            with self.subTest(bad):
+                lp._ps_snap_cache[:], lp._ps_snap_fail[:], self.sub.calls[:] = [0.0, None], [0.0, None], []
+                self.sub.outs["ps"] = bad
+                for _ in range(2):
+                    self.assertRaises(RuntimeError, lp._ps_snap)
+                self.assertEqual((len(self.sub.calls), lp._ps_snap_cache[1]), (1, None))
+
+    def test_pid_mine(self):
+        for err, want in ((None, True), (PermissionError(), False), (ProcessLookupError(), False)):
+            with mock.patch.object(lp.os, "kill", mock.Mock(side_effect=err)) as kill:
+                self.assertEqual(lp._pid_mine("42"), want)
+                kill.assert_called_once_with(42, 0)
+        lp.IS_MAC = False
+        with mock.patch.object(lp.os, "kill", side_effect=AssertionError("os.kill kills on Windows")):
+            self.assertIs(lp._pid_mine("42"), True)
+
     def test_non_mac_is_empty_without_ps(self):
         lp.IS_MAC = False
         self.assertEqual(lp._ps_snap(), [])

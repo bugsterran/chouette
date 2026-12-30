@@ -17,8 +17,8 @@ from chouette.ident import _slug
 # ⚠Probes (staleness, sid lookups, _ps_snap, tool_busy/_blocked) live in chouette/live_probe.py, agent_view in live_agents.py;
 #   re-exported here for importers and for live_cwds/watchers. Patch probe internals on the owning module.
 from chouette.live_probe import (LIVE_STALE_S, _STALE_LABEL, _STALE_SHOW_S, _UUID_RE, _blocked, _live_pid_cwd,
-    _live_sids, _ps_snap, _sid_claim_stale, _sid_transcript, _slow_why, _stale, _stale_clear, _stale_lock,
-    _stale_mark, is_claude_argv, sid_alive, sid_alive_stale)
+    _guard, _live_sids, _pid_mine, _ps_snap, _sid_claim_stale, _sid_transcript, _slow_why, _stale, _stale_clear, _stale_lock,
+    _stale_mark, guard_seen, is_claude_argv, sid_alive, sid_alive_stale)
 from chouette.live_agents import agent_view
 from chouette import live_agents as _la
 # ⚠Window learning lives in chouette/live_win.py (re-exported for chat_server/sessions/recent). Patch its state there.
@@ -55,32 +55,52 @@ def live_cwds(ttl=2):
       reads as "did all sessions die". The processes had not gone; **the lookup was just slow**.
       ⇒ On failure, first reuse **the last good value** for up to 30 s; only older than that go to unknown.
       The timeout was also widened 2 s → 4 s (normal path measured ~100ms, so no impact)."""
-    global _live_cache
     if time.time() - _live_cache[0] < ttl:
         return _live_cache[1]
     prev_at, prev = _live_cache
-    out = {}
     try:
-        if not IS_MAC:
-            return _live_official_only()
-        snap = _ps_snap()
-        pids = _live_claude_pids(snap)
-        if not pids:
-            _live_sids[0], _live_sids[1] = time.time(), set()
-            _live_retired[0] = set()
-            _live_cache = (time.time(), out)
-            _stale_clear("live")
-            return out
-        pmap = _live_pid_cwds(pids)
-        sids, claimed = set(), set()
-        av = _live_official(sids, claimed, snap)
-        _live_argv_claims(snap, pids, av, pmap, sids, claimed)
-        _live_bg_hosts(snap, av, claimed)
-        _live_parked(pmap, av, claimed)
-        _live_sids[0], _live_sids[1] = time.time(), sids
-        _live_count_paths(pmap, claimed, out)
+        return _live_take()
     except Exception as e:
         return _live_fail(e, prev_at, prev)
+
+
+def live_cwds_now():
+    """`live_cwds()` for a guard: `ps` and `lsof` run in this very call. None = unknown, never the last good value."""
+    if on_request_path():
+        return None                        # nothing is spawned there, so only an older list could be given
+    try:
+        return _live_take(now=True)
+    except Exception:
+        return None                        # the guards count unknown as busy; the poll's own lookup warns
+
+
+def _live_take(now=False):
+    """Read the processes and publish the result; raises when that fails. `now` = use no cached list."""
+    global _live_cache
+    if not IS_MAC:
+        off = _live_official_only()
+        return off if not now or _la.view_current([os.path.dirname(x) for x in _reg_dirs()]) else None
+    out = {}
+    snap = _ps_snap(0) if now else _ps_snap()
+    pids = _live_claude_pids(snap)
+    if not pids:
+        _guard.seen = (set(), {}, snap, {})
+        _live_sids[0], _live_sids[1] = time.time(), set()
+        _live_retired[0] = set()
+        _live_cache = (time.time(), out)
+        _stale_clear("live")
+        return out
+    pmap = _live_pid_cwds(pids, True) if now else _live_pid_cwds(pids)
+    if now and any(_pid_mine(p) for p in pids if p not in pmap):
+        return None                        # a running claude in a folder nobody could name
+    sids, claimed = set(), set()
+    av = _live_official(sids, claimed, snap)
+    _live_argv_claims(snap, pids, av, pmap, sids, claimed)
+    _live_bg_hosts(snap, av, claimed)
+    _live_parked(pmap, av, claimed)
+    _guard.seen = (sids, av or {}, snap, pmap)
+    _live_sids[0], _live_sids[1] = time.time(), sids
+    _live_count_paths(pmap, claimed, out)
     _live_cache = (time.time(), out)
     _stale_clear("live")
     return out
@@ -97,6 +117,7 @@ def _live_official_only():
         return None
     pmap = {p: it["cwd"] for p, it in av.items() if isinstance(it, dict) and it.get("cwd")}
     out = {}
+    _guard.seen = (sids, av, (), pmap)
     _live_sids[0], _live_sids[1] = time.time(), sids
     _live_count_paths(pmap, claimed, out)
     _live_cache = (time.time(), out)
@@ -114,8 +135,8 @@ def _live_claude_pids(snap):
 PID_CWD_TTL = 60.0
 
 
-def _live_pid_cwds(pids):
-    """One lsof call -> {pid: cwd}; also publishes it as `_live_pid_cwd`."""
+def _live_pid_cwds(pids, now=False):
+    """One lsof call -> {pid: cwd}; also publishes it as `_live_pid_cwd`. `now` = ask for every pid."""
     # ★★**Bind directly by session id** (2026-09-04; a repo-A session running a shell script was not detected).
     #   Path-only matching broke on `--resume`:
     #     measured PID 41002 `claude --resume aa11aa11…` has cwd `~/work/repo-A`, but
@@ -135,8 +156,8 @@ def _live_pid_cwds(pids):
     #   ⇒ The by-product `_live_pid_cwd` now holds **all** claude processes (`mailbox_watches()` learns
     #     the cwd of `--resume` sessions too, not just bare `claude` — nothing gets worse).
     # ⚠live_cwds' TTL only caches successes — a later step raising re-ran lsof every call; reuse a fresh covering map.
-    want, m = pids[:64], _live_pid_cwd[1]
-    missing = [p for p in want if p not in m]
+    want, m = pids if now else pids[:64], _live_pid_cwd[1]
+    missing = [p for p in want if now or p not in m]   # ⚠`m` keeps the old path of a folder that was moved
     if not missing:
         if time.time() - _live_pid_cwd[0] < PID_CWD_TTL:
             return {p: m[p] for p in pids if p in m}   # ⚠only the requested pids — callers aggregate every key

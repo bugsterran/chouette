@@ -60,8 +60,8 @@ function hnVdTxt(v, kind){
   switch(v.why){
     case 'hook_missing': return T('script file not found');
     case 'mcp_fail': return T('last record is a connection failure');
-    case 'ref_missing': return TV(kind === 'agent' ? {msg: 'pipeline {n} · {m}: no agent file with this name found (built-in ones are not listed)', vars: {n: n(a.pipe), m: n(a.stage)}}
-      : {msg: 'pipeline {n} · {m} uses it, but it is not defined', vars: {n: n(a.pipe), m: n(a.stage)}});
+    case 'ref_missing': return TV(kind === 'agent' ? {msg: 'pipeline {n} · {m}: no agent file with this name found (built-in ones are not listed)', vars: {n: n(a.pipe), m: hnStg(n(a.stage))}}
+      : {msg: 'pipeline {n} · {m} uses it, but it is not defined', vars: {n: n(a.pipe), m: hnStg(n(a.stage))}});
     case 'idle': return TV({msg: 'no tool call matched «{m}» in {n} days', vars: {n: n(a.days), m: n(a.matcher)}});
     case 'never_ran': return TV({msg: 'no firing this matcher fits in {n} days (all projects)', vars: {n: n(a.days)}});
     case 'dup': return TV({msg: 'same command registered again ({s})', vars: {s: hnSrcs(a.srcs)}});

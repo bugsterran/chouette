@@ -151,6 +151,12 @@ def agent_view(ttl=None):
     return out
 
 
+def view_current(dirs):
+    """Does the last `claude agents` answer still match the session registry of every account folder in `dirs`?"""
+    return not agent_view_unknown() and all(
+        _av_registry_sig(d) == _av_sigs.get(os.path.realpath(d) if len(dirs) > 1 else "") for d in dirs)
+
+
 def agent_view_unknown():
     """Account labels whose official lookup is unknown as of the last `agent_view()` (primary = "").
 

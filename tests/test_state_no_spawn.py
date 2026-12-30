@@ -25,7 +25,7 @@ class _SlowSub(object):
     def run(self, argv, **kw):
         self.threads.append(threading.get_ident())
         self.gate.wait(5)
-        return mock.Mock(stdout="", returncode=0)
+        return mock.Mock(stdout="1 0 0.0 9 /sbin/launchd\n" if argv[0] == "ps" else "", returncode=0)
 
 
 class StateNoSpawn(unittest.TestCase):
@@ -107,7 +107,7 @@ class StateNoSpawn(unittest.TestCase):
 
     def test_outside_request_path_still_spawns_inline(self):
         self.gate.set()
-        self.assertEqual(lp._ps_snap(), [])
+        self.assertEqual(lp._ps_snap(), [("1", "0", "/sbin/launchd")])
         self.assertIn(threading.get_ident(), self.sub.threads)
 
 

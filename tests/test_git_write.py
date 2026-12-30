@@ -1,6 +1,6 @@
 """R2/R3: chouette/git_write.py plan/run on throwaway repos in a temp dir (real git, no network, no global config).
-Patched on git_write: `_branch_ok`, `LOG_PATH`; on live_dirs: `sessions_cached`, `live_cwds`; on live: `_live_sids`,
-`agent_view`, `_ps_snap`, `_live_pid_cwd`. The live repo is never touched."""
+Patched on git_write: `_branch_ok`, `LOG_PATH`; on live_dirs: `sessions_cached`, `live_cwds`; on live: `guard_seen`.
+The live repo is never touched."""
 import json
 import os
 import shutil
@@ -10,12 +10,13 @@ import unittest
 from unittest import mock
 
 from tests._fs import rmtree_force
-from tests._live_state import live_state, snapshot, unlisted
+from tests._live_state import live_state, procs, snapshot, unlisted
 from tests._load import chouette
 
 W = chouette("git_write")
 LD = chouette("live_dirs")
 SS = chouette("sessions")
+LIVE = LD.live_cwds               # the real one; `_Repo.setUp` patches the name
 
 ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_COMMITTER_NAME": "t",
        "GIT_AUTHOR_EMAIL": "t@example.invalid", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
@@ -439,13 +440,69 @@ class R3(_Repo):
                     self.assertEqual(self.busy()[1], 409)
                     self.rows = [{"sid": "s-1", "cwd": self.repo, "state": "done"}]    # resumed after the list was built
                     self.assertEqual(self.busy()[1], 409)
-                    self.rows = [{"sid": "s-1", "cwd": other, "state": "wait"}]        # its row says where it is
-                    self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])
+                    self.rows = [{"sid": "s-1", "cwd": other, "state": "wait"}]        # its folder moved here since
+                    self.assertEqual(self.busy()[1], 409)
                     self.rows = []
                 with there:
                     self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])
-        with mock.patch.object(LD.LV, "_live_sids", [1.0, {"s-1"}]):    # running, and nothing says where
+        with mock.patch.object(LD.LV, "guard_seen", lambda: ({"s-1"}, {}, (), {})):    # running, and nothing says where
             self.assertEqual(self.busy()[2].get("busy", 0), None)
+            self.rows = [{"sid": "s-1", "cwd": other, "state": "wait"}]                # its row does
+            self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])
+
+    def test_B1_failed_ps_busy(self):
+        with procs(LD, LIVE) as ps:
+            self.assertEqual(self.call("switch", True, name="done")[1]["live"], [])     # a good value just before
+            ps.rc = 1
+            pv, code, out = self.busy()
+            self.assertEqual((pv["live"], code, out.get("busy", 0), self.head()), (None, 409, None, "main"))
+
+    def test_B6_process_started_after_the_preview_busy(self):
+        with procs(LD, LIVE) as ps:
+            pv = self.call("switch", True, name="done")[1]
+            self.assertEqual(pv["live"], [])
+            ps.table["7"] = ("claude", self.repo)
+            code, out = self.call("switch", False, token=pv["token"], name="done")
+            self.assertEqual((code, out["err"], self.head()), (409, "busy", "main"), out)
+            ps.table["7"] = ("claude", None)                                            # no folder known, still running
+            self.assertIsNone(self.call("switch", True, name="done")[1]["live"])
+            ps.table["7"] = ("claude", self.tmp)
+            self.assertEqual(self.busy()[1], 200)
+
+    def test_B3_moved_folder_busy(self):
+        def move_wt():
+            sh(self.repo, "worktree", "move", self.wt, self.wt + "-moved")
+            return self.wt + "-moved"
+
+        def rename_main():
+            os.rename(self.repo, self.repo + "-new")
+            self.repo += "-new"
+            return self.repo
+        for old, move in ((self.wt, move_wt), (self.repo, rename_main)):
+            with self.subTest(move.__name__), procs(LD, LIVE) as ps:
+                self.rows = [{"sid": "s-1", "cwd": old, "state": "tool"}]
+                ps.view, ps.table = {"7": {"sessionId": "s-1", "cwd": old}}, {"7": ("claude", old)}
+                self.assertEqual(len(self.call("switch", True, old, name="done")[1]["live"]), 1)
+                new = move()
+                ps.table["7"] = ("claude", new)
+                was = self.head(new)
+                code, out = self.do("switch", new, name="done")
+                self.assertEqual((code, out["err"], self.head(new)), (409, "busy", was), out)
+                self.rows, ps.view, ps.table = [], {}, {}
+                self.assertEqual(self.call("switch", True, new, name="done")[1]["live"], [])
+
+    def test_B5_stash_pushed_after_the_preview_409(self):
+        put(os.path.join(self.repo, "a.txt"), "person\n")
+        sh(self.repo, "stash", "push", "-q", "-m", "person")
+        code, pv = self.call("stash", True, action="pop")
+        self.assertEqual(code, 200, pv)
+        put(os.path.join(self.wt, "a.txt"), "session\n")
+        sh(self.wt, "stash", "push", "-q", "-m", "session")
+        code, out = self.call("stash", False, token=pv["token"], action="pop")
+        self.assertEqual((code, out["err"]), (409, "moved"), out)
+        self.assertEqual((len(sh(self.repo, "stash", "list").split("\n")), sh(self.repo, "status", "--porcelain")), (2, ""))
+        sh(self.wt, "stash", "drop", "-q")
+        self.assertEqual(self.call("stash", False, token=pv["token"], action="pop")[0], 200)    # the previewed entry again
 
     def test_R3_running_process_busy(self):
         os.makedirs(os.path.join(self.repo, "sub"))
@@ -517,6 +574,47 @@ class R3(_Repo):
         code, out = self.do("switch", name="feat", track="origin/feat")
         self.assertEqual(out["outcome"], "ok", out)
         self.assertEqual(self.head(), "feat")
+
+
+class BranchCase(_Repo):
+    """Branch names that differ only in letter case: one ref file on a case-insensitive disk, two on others."""
+
+    def setUp(self):
+        super().setUp()
+        sh(self.repo, "branch", "s2")
+        sh(self.repo, "pack-refs", "--all")                            # packed names keep their case on every disk
+        sh(self.repo, "remote", "add", "origin", os.path.join(self.tmp, "none.git"))
+        sh(self.repo, "update-ref", "refs/remotes/origin/S2", "wip")
+
+    def test_B4_one_case_follows_the_disk(self):
+        g = os.path.join(self.repo, ".git")
+        put(os.path.join(self.tmp, "Probe"), "")
+        self.assertEqual(W._one_case(g), os.path.exists(os.path.join(self.tmp, "pROBE")))
+
+    def test_B4_new_branch(self):
+        for op, p in (("create", {"name": "S2", "start": "refs/heads/wip"}), ("switch", {"name": "S2", "track": "origin/S2"})):
+            for one, want in ((True, (400, "branch exists")), (False, (200, None))):
+                with self.subTest(op, one_case=one), mock.patch.object(W, "_one_case", lambda g: one):
+                    code, out = self.call(op, True, **p)
+                    self.assertEqual((code, out.get("err")), want, out)
+
+    def test_B4_new_branch_leaves_the_checked_out_one(self):
+        sh(self.wt, "switch", "-q", "s2")
+        was = sh(self.wt, "rev-parse", "HEAD")
+        code, out = self.call("create", True, name="S2", start="refs/heads/wip")
+        if code == 200:                                                # case-sensitive disk: a branch of its own
+            code = self.do("create", name="S2", start="refs/heads/wip")[0]
+            self.assertFalse(W._one_case(os.path.join(self.repo, ".git")))
+        self.assertEqual((code == 400, sh(self.wt, "rev-parse", "HEAD")), (W._one_case(os.path.join(self.repo, ".git")), was), out)
+
+    def test_B4_delete_checked_out_in_another_case(self):
+        sh(self.repo, "update-ref", "refs/heads/Side", "main")          # self.wt is on `side`
+        sh(self.repo, "pack-refs", "--all")
+        for one, want in ((True, (400, "branch is checked out in a worktree")), (False, (200, None))):
+            with self.subTest(one_case=one), mock.patch.object(W, "_one_case", lambda g: one):
+                code, out = self.call("delete", True, name="Side")
+                self.assertEqual((code, out.get("err")), want, out)
+        self.assertEqual(self.call("delete", True, name="done")[0], 200)
 
 
 class GitDirElsewhere(_Repo):

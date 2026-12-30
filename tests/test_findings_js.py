@@ -162,7 +162,7 @@ class Findings(unittest.TestCase):
 
     def test_r2_no_scored_run_since(self):
         for h in self._rows({"p": 0, "f": 0, "last": 0, "part": False}):
-            self.assertIn("<div class=fdst>Fix requested W7 · waiting for a re-run</div>", h)
+            self.assertIn("<div class=fdst>Fix requested W7 · no scored re-run yet</div>", h)
         for af in ({"p": 0, "f": 0, "last": 0, "part": True}, None):   # unknown: nothing drawn
             for h in self._rows(af):
                 self.assertIn("<div class=fdst>Fix requested W7</div>", h)
@@ -294,10 +294,10 @@ class Findings(unittest.TestCase):
             self.assertEqual(r, [["", ""], 1, "", 0])               # a stale confirm sends nothing, and the draft does not come back
 
     def test_waiting_wording(self):   # R1
-        """A smaller test pass may have come since, so a test item never says that a re-run is awaited, neither in the row nor in the message."""
+        """A smaller test pass may have come since, so a test item never says that no re-run came, neither in the row nor in the message."""
         zero = "last: 6, req: { at: 7, to: 'm' }, af: { p: 0, f: 0, last: 0, part: false }"
-        for item, wait in (("RUN('a', 'recurred', { %s })", "no full pass yet"), ("IT('a', 'recurred', { %s })", "waiting for a re-run"),
-                           ("IT('a', 'recurred', { kind: 'judge', id: 'R2', %s })", "waiting for a re-run")):
+        for item, wait in (("RUN('a', 'recurred', { %s })", "no full pass yet"), ("IT('a', 'recurred', { %s })", "no scored re-run yet"),
+                           ("IT('a', 'recurred', { kind: 'judge', id: 'R2', %s })", "no scored re-run yet")):
             for h in self._both(item % zero):
                 self.assertIn("Fix requested W7 · %s</div>" % wait, h)
         for h in self._both("IT('a', 'recurred', { %s, last: 8 })" % zero):   # failed after the request, not known whether its gate ran again
@@ -354,7 +354,7 @@ class Findings(unittest.TestCase):
     def test_step_line(self):   # R1
         def req(tr, af="NONE", more=""):
             return "{ req: { at: 1000, to: 'MBOXX' }, af: %s, tr: %s%s }" % (af, tr, more)
-        head, wait = "Fix requested 12-28 1000", " · waiting for a re-run"
+        head, wait = "Fix requested 12-28 1000", " · no scored re-run yet"
         for item, want in (
                 (req("{ req: { got: 0, cs: 0, more: false } }"), " · not delivered yet · no commits since" + wait),
                 (req("{ req: { got: 1001, cs: 1, more: false } }"), " · delivered 1001 · 1 commit since" + wait),
@@ -375,7 +375,7 @@ class Findings(unittest.TestCase):
         got = self._steps("recurred", "{ req: { at: 1000, to: 'm' }, af: { p: 1, f: 0, last: 1200, part: false, ok: 1200 }, hq: { at: 1300, to: 'm' }, hf: NONE,"
                                       "tr: { req: { got: 1001, cs: 5, more: false }, hq: { got: 1301, cs: 4, more: false } } }")
         self.assertEqual(got, ["Fix requested 12-28 1000 · delivered 1001 · 5 commits since · since then: 1 passed, 0 failed · last run 12-28 1200",
-                               "Gate request sent 12-28 1300 · delivered 1301 · 4 commits since · waiting for a re-run"])
+                               "Gate request sent 12-28 1300 · delivered 1301 · 4 commits since · no scored re-run yet"])
         self.assertEqual(self._steps("resolved", "{ hq: { at: 1300, to: 'm' }, hf: { p: 1, f: 2, last: 1900, part: false, ok: 1900 }, tr: { hq: { got: 0, cs: null, more: false } } }"),
                          ["Gate request sent 12-28 1300 · not delivered yet · since then: 1 passed, 2 failed · last run 12-28 1900"])
 

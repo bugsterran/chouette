@@ -323,6 +323,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **A shell killed without a notice stayed on its session's card** (`bgtasks_open.bg_close_dead`).
   - Cause: a row closes only on a notice, a stop or ✕ (★2026-12-29: one shown for 23 h with no process left).
   - ⇒ macOS: a row older than 60 s is closed after two probes 60 s apart find its output file open in no process (`lsof`). ★A running shell keeps it open for `cmd > other`, `exec cmd`, `exec cmd > other` and a pipe alike.
+  - ⚠A closed output file does not prove a dead shell: with both streams redirected `exec cmd > log 2>&1` replaces the shell and closes it (`lsof` rc 1 while it runs). ⇒ Such a shell is found in `ps`: pid == pgid, a claude parent, and a start time from 1 s before to 2 s after the output file's birth (★measured 0.6 and -0.2 s). ⚠No wider: the Stop hook that waits for mail is a claude child as well, and with 5 s it kept a dead shell on the card for hours.
   - ⚠One probe is not enough: after a normal end the notice is still on its way, and closing first loses its «done» card. ⚠An `lsof` error or a missing file is unknown = still open. Test: `tests/test_bg_dead.py`.
 - **A background job's pre-/clear sid lives in `--resume <path>/OLD.jsonl`, not `--session-id`** (`live._live_official`).
   - Cause: only `--session-id X` fed `_live_retired`; a bg job's argv stays `--resume …/projects/<slug>/OLD.jsonl`, so OLD skipped the `retired` early return in `sessions` and took a free same-cwd path slot (stale «idlelong» row, copy command only).

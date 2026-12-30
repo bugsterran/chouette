@@ -1,7 +1,7 @@
 """Branches tab git writes (feature `gitops`): POST /api/git/op preview (`dry`) and run.
 
 Flow: allow-listed repo (`_branch_ok`) -> work folder must be one of the repo's worktrees -> repo-local config gate ->
-`git_ops.build()` -> op checks -> token (op, argv, folder, HEAD). Run: same token, no live session for work-folder ops
+`git_ops.build()` -> op checks -> token (op, argv, folder, HEAD, top stash of a pop). Run: same token, no live session for work-folder ops
 in the folder or in another one on the branch the op moves (unknown = busy), one Chouette write per common git dir, no
 `index.lock`, `deny()` on the final argv, then spawn.
 Every run (refusals too) appends one metadata line to DATA_DIR/gitops.jsonl. Never a shell; never stdin.
@@ -129,11 +129,23 @@ def _commit_ok(d, rev):
     return _ok(d, ["rev-parse", "-q", "--verify", rev + "^{commit}"])   # rev passed git_ops.rev_ok: no leading "-"
 
 
-def _new_branch(d, name):
+def _one_case(common):
+    """Is the disk of the git dir `common` case-insensitive? There `Side` and `side` are one ref file."""
+    return os.path.exists(os.path.join(common, "head"))      # every git dir holds `HEAD`
+
+
+def _new_branch(d, name, common):
     if not _ok(d, ["check-ref-format", "--branch", name]):
         _refuse("bad branch name")
     if _exists(d, "refs/heads/" + name):
         _refuse("branch exists")
+    if _one_case(common):
+        # ⚠git misses a packed `s2` when asked for `S2`; the loose file it would write then answers for both
+        refs = _out(d, ["for-each-ref", "--format=%(refname)", "refs/heads"])
+        if refs is None:
+            _refuse("branch list unreadable")
+        if ("refs/heads/" + name).casefold() in refs.casefold().split("\n"):
+            _refuse("branch exists")
 
 
 def _lfs(d, gitdirs):
@@ -147,13 +159,14 @@ def _lfs(d, gitdirs):
 def _check(op, p, d, wts, held, gitdirs):
     """Per-op checks that need the repo; raises _Stop."""
     if op == "create":
-        _new_branch(d, p["name"])
+        _new_branch(d, p["name"], gitdirs[1])
         if not _commit_ok(d, p["start"]):
             _refuse("start not found")
     elif op == "delete":
         if not _exists(d, "refs/heads/" + p["name"]):
             _refuse("no such branch")
-        if p["name"] in [w.get("branch") for w in wts] + [held]:
+        name, used = p["name"], [b for b in [w.get("branch") for w in wts] + [held] if b]
+        if name in used or (_one_case(gitdirs[1]) and name.casefold() in [b.casefold() for b in used]):
             _refuse("branch is checked out in a worktree")
         got = _out(d, ["for-each-ref", "--merged=HEAD", "--format=%(refname)", "refs/heads/" + p["name"]]) or ""
         if "refs/heads/" + p["name"] not in got.split("\n"):
@@ -167,7 +180,7 @@ def _check(op, p, d, wts, held, gitdirs):
         _check_push_url(p, d)
         _check_push(p, d, gitdirs)
     else:
-        _check_r3(op, p, d)
+        _check_r3(op, p, d, gitdirs[1])
 
 
 def _check_push(p, d, gitdirs):
@@ -190,10 +203,10 @@ def _check_push_url(p, d):
         _refuse("push to a local path or file:// remote is not offered; push from a terminal")
 
 
-def _check_r3(op, p, d):
+def _check_r3(op, p, d, common):
     if op == "switch":
         if p.get("track"):
-            _new_branch(d, p["name"])
+            _new_branch(d, p["name"], common)
             if not _exists(d, "refs/remotes/" + p["track"]):
                 _refuse("no such remote branch")
         elif not _exists(d, "refs/heads/" + p["name"]):
@@ -352,7 +365,9 @@ def _prepare(req):
     _one_repo(req["repo"], d, gds[1])
     _check(op, _params(req), d, wts, held, gds)
     head = _head(d)
-    tok = hashlib.sha256(json.dumps([op, tail, d, head]).encode("utf-8")).hexdigest()
+    # ⚠Every work folder shares one stash list: the top at confirm may be the entry another session just pushed
+    top = _out(d, ["rev-parse", "-q", "--verify", "refs/stash"]) if tail == ["stash", "pop"] else None
+    tok = hashlib.sha256(json.dumps([op, tail, d, head, top]).encode("utf-8")).hexdigest()
     return {"op": op, "dir": d, "main": main, "tail": tail, "head": head, "token": tok, "gitdir": gds[0],
             "common": gds[1], "wts": wts, "held": held, "repo": req["repo"], "r3": G.OPS[op]["r3"], "net": G.OPS[op]["net"]}
 

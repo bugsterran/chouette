@@ -249,23 +249,45 @@ def _ps_snap(ttl=PS_SNAP_TTL):
             raise _ps_snap_fail[1].with_traceback(None)   # another thread just failed — don't run again
         try:
             # ⚠`errors="replace"` is required — encoding alone means strict, and one bad byte kills session detection entirely.
-            txt = subprocess.run(["ps", "-Ao", "pid=,ppid=,pcpu=,rss=,command="],  # nosec B607 -- PATH lookup on purpose: the tool's location differs per OS
-                                 capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                 timeout=4).stdout
+            r = subprocess.run(["ps", "-Ao", "pid=,ppid=,pcpu=,rss=,command="],  # nosec B607 -- PATH lookup on purpose: the tool's location differs per OS
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=4)
+            rows, res = [], {}
+            for ln in r.stdout.splitlines():
+                parts = ln.split(None, 4)
+                if len(parts) < 5:
+                    continue
+                rows.append((parts[0], parts[1], parts[4]))   # ⚠rows stay 3-tuples — ~10 callers unpack (pid, ppid, cmd)
+                res[parts[0]] = (parts[2], parts[3])
+            # ⚠A failed `ps` prints nothing; read as an empty list it ended every live session.
+            if r.returncode != 0 or not rows:
+                raise RuntimeError("ps exit %s, %d rows" % (r.returncode, len(rows)))
         except Exception as e:
             _ps_snap_fail[0], _ps_snap_fail[1] = time.time(), e
             raise
         _ps_snap_fail[0], _ps_snap_fail[1] = 0.0, None    # recovered — lift the negative cache
-        rows, res = [], {}
-        for ln in txt.splitlines():
-            parts = ln.split(None, 4)
-            if len(parts) < 5:
-                continue
-            rows.append((parts[0], parts[1], parts[4]))   # ⚠rows stay 3-tuples — ~10 callers unpack (pid, ppid, cmd)
-            res[parts[0]] = (parts[2], parts[3])
         _ps_snap_cache[0], _ps_snap_cache[1] = time.time(), rows
         _ps_res[0], _ps_res[1] = _ps_snap_cache[0], res
         return rows
+
+
+_guard = threading.local()     # .seen = what the last lookup of this thread read
+
+
+def guard_seen():
+    """(ids, official view with the held entries, process list, {pid: cwd}) of this thread's last lookup.
+    ⚠A guard must not read `_live_sids` and the like after its call: a poll that began earlier may publish in between."""
+    return getattr(_guard, "seen", (set(), {}, (), {}))
+
+
+def _pid_mine(pid):
+    """Is `pid` still running as this user? ⚠lsof never shows another user's cwd: counting it would be busy forever."""
+    if not IS_MAC:
+        return True          # ⚠os.kill(pid, 0) terminates the process on Windows; only the macOS lookup asks
+    try:
+        os.kill(int(pid), 0)
+    except (ProcessLookupError, PermissionError):
+        return False
+    return True
 
 
 _busy_cache = (0.0, {})

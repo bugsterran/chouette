@@ -398,7 +398,8 @@ def _step(ev, name, secs, run, rc=None):
         elif not run.get("sure"):
             gradle = None   # ⚠not for zero() below: an unknown there is a PASS
         gap = 2 if late else int(rc is None and run["cut"] and _hides(ev["tool_input"]["command"], name))
-        res, passed, failed, skipped_ = s.read(text, cut, run["runs"], gradle, rc is None and run["part"], gap)
+        # ⚠rc is None unless it is the run's own (`handle`): the 0 of `a | tail; b | tail` hides a dead `a`, so it must not get here.
+        res, passed, failed, skipped_ = s.read(text, cut, run["runs"], gradle, rc is None and run["part"], gap, rc == 0)
         # ⚠A script can run two tools (`jest; vitest run`): of the end of its output only the last one's summary is seen.
         if rc is None and res == "pass" and None in run["names"] and (part or gap):
             res, passed, failed, skipped_ = s.UNKNOWN

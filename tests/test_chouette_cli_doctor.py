@@ -30,7 +30,7 @@ class Doctor(unittest.TestCase):
         shutil.rmtree(self.home, ignore_errors=True)
 
     def run_doctor(self, tools=("git", "claude"), code=200, plugin=False, win=False, env=None, lang=EN, py3=None,
-                   argv0="/repo/chouette_cli.py", ours=True, service=False):
+                   argv0="/repo/chouette_cli.py", ours=True, service=False, port=None):
         def which(n):
             if n == "python3":
                 return py3
@@ -54,7 +54,7 @@ class Doctor(unittest.TestCase):
                 mock.patch.object(cli.sys, "argv", [argv0]), \
                 mock.patch.dict(os.environ, dict(lang, **dict(KEEP, **(env or {}))), clear=True), \
                 contextlib.redirect_stdout(out):
-            rc = cli.main(["doctor"])
+            rc = cli.main(["doctor"] + (["--port", str(port)] if port else []))
         return rc, out.getvalue().splitlines()
 
     def test_all_ok(self):
@@ -71,7 +71,7 @@ class Doctor(unittest.TestCase):
         bad = [ln for ln in lines if ln.startswith("FAIL")]
         self.assertEqual(len(bad), 3, lines)    # claude, hooks, viewer
         self.assertTrue(all(" — fix: " in ln for ln in bad))
-        self.assertIn("python3 -m chouette start", lines[4])
+        self.assertIn("python3 /repo/chouette_cli.py start", lines[4])
         self.assertIn("setup-claude --write", lines[3])
 
     def test_manual_hooks_count(self):
@@ -165,7 +165,7 @@ class Doctor(unittest.TestCase):
             rc, lines = self.run_doctor()
             self.assertEqual((rc, len(lines)), (1, 5))
             self.assertTrue(lines[3].startswith("FAIL") and "%d Chouette hook(s) run twice" % n in lines[3], lines[3])
-            self.assertIn("setup-claude --remove, then python3 -m chouette setup-claude --write", lines[3])
+            self.assertIn("setup-claude --remove, then python3 /repo/chouette_cli.py setup-claude --write", lines[3])
         self.put_settings({"hooks": sets[0]})
         self.assertTrue(self.run_doctor()[1][3].startswith("OK"))
         rc, lines = self.run_doctor(plugin=True)
@@ -231,7 +231,7 @@ class Doctor(unittest.TestCase):
         line = self.run_doctor(plugin=True, code=0, service=True)[1][4]
         self.assertTrue(line.startswith("FAIL"))
         self.assertIn("fix: RESTART-THE-SERVICE", line)     # `start` would add a second viewer
-        self.assertNotIn("chouette start", line)
+        self.assertNotIn(" start", line)
         self.assertIn("start --port N", self.run_doctor(plugin=True, code=404, service=True)[1][4])
 
     def test_other_data_dir_viewer_fails(self):
@@ -285,6 +285,29 @@ class Doctor(unittest.TestCase):
 
     def test_cli_cmd_posix_module(self):
         self.assertEqual(cli.cli_cmd("/src/chouette/__main__.py", False), "python3 -m chouette")
+
+    def test_cli_cmd_script_path_as_typed(self):
+        """`-m chouette` finds the package only from inside the clone; the typed path works where it was typed."""
+        for argv0, win, want in (("/src/chouette/chouette_cli.py", False, "python3 /src/chouette/chouette_cli.py"),
+                                 ("../repo/chouette_cli.py", False, "python3 ../repo/chouette_cli.py"),
+                                 ("chouette_cli.py", False, "python3 chouette_cli.py"),
+                                 ("/my src/chouette_cli.py", False, "python3 '/my src/chouette_cli.py'"),
+                                 ("C:\\my src\\chouette_cli.py", True, 'py "C:\\my src\\chouette_cli.py"')):
+            with self.subTest(argv0=argv0):
+                self.assertEqual(cli.cli_cmd(argv0, win), want)
+
+    def test_percent_in_the_script_path_is_not_a_format(self):
+        with mock.patch.object(cli.sys, "argv", ["/a%d/chouette_cli.py"]), mock.patch.object(cli, "IS_WIN", False), \
+                mock.patch.dict(os.environ, EN):
+            self.assertIn("run `python3 /a%d/chouette_cli.py stop` first", cli.t("running_on", 8851))      # a text with arguments
+            self.assertEqual(cli.t("dr_viewer_fix"), "python3 /a%d/chouette_cli.py start")                  # and one without
+
+    def test_viewer_fix_names_a_port_other_than_the_configured_one(self):
+        """A plain `start` serves the configured port (8799 here), so the asked one would still be silent."""
+        for port, end in ((None, "chouette_cli.py start"), (8799, "chouette_cli.py start"), (8852, "chouette_cli.py start --port 8852")):
+            with self.subTest(port=port):
+                line = self.run_doctor(code=0, port=port)[1][4]
+                self.assertTrue(line.startswith("FAIL") and line.endswith(end), line)
 
     def test_viewer_fix_names_install_command(self):
         _, lines = self.run_doctor(code=0, argv0="/home/u/.local/bin/chouette")

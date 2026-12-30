@@ -11,13 +11,14 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tests._live_state import live_state, snapshot, unlisted
+from tests._live_state import live_state, procs, snapshot, unlisted
 from tests._load import chouette
 
 S = chouette("srcedit")
 LD = chouette("live_dirs")
 T = chouette("structure_tree")
 SS = chouette("sessions")
+LIVE = S.live_cwds                # the real one; `Base.setUp` patches the name
 MARK = "SRCEDIT-MARKER-7f3a"
 
 
@@ -255,9 +256,29 @@ class SaveTest(Base):
                     self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
                 with there:
                     self.assertEqual(self.save("a.py", "y\n", dry=True)[1]["live"], [])
-        with mock.patch.object(LD.LV, "_live_sids", [1.0, {"s-1"}]):
+        with mock.patch.object(LD.LV, "guard_seen", lambda: ({"s-1"}, {}, (), {})):
             self.assertEqual(self.save("a.py", "y\n")[1].get("busy", 0), None)
         self.assertEqual(self.raw("a.py"), b"x\n")
+
+    def test_B1_B3_B6_processes_read_at_the_save(self):
+        self.put("a.py", b"x\n")
+        with procs(S, LIVE) as ps:
+            self.assertEqual(self.save("a.py", "y\n", dry=True)[1]["live"], [])
+            ps.rc = 1
+            self.assertEqual(self.save("a.py", "y\n")[1].get("busy", 0), None)          # `ps` failed: unknown
+        with procs(S, LIVE) as ps:
+            self.assertEqual(self.save("a.py", "y\n", dry=True)[1]["live"], [])
+            ps.table["7"] = ("claude", self.root)                                       # started after the preview
+            self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
+        with procs(S, LIVE) as ps:
+            self.rows = [{"sid": "s-1", "cwd": self.out, "state": "tool"}]
+            ps.view, ps.table = {"7": {"sessionId": "s-1", "cwd": self.out}}, {"7": ("claude", self.out)}
+            self.assertEqual(self.save("a.py", "y\n", dry=True)[1]["live"], [])
+            ps.table["7"] = ("claude", self.root)                                       # its folder was moved to `root`
+            self.assertEqual(self.save("a.py", "y\n")[1].get("busy"), True)
+            self.assertEqual(self.raw("a.py"), b"x\n")
+            ps.table["7"] = ("claude", self.out)
+            self.assertEqual(self.save("a.py", "y\n")[0], 200)
 
 
 class GuardTest(Base):

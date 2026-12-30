@@ -142,6 +142,26 @@ class Card(unittest.TestCase):
         self.assertEqual(card(e, three, [fast(800, rc=1), twice, full(400)])[0], "gfail")
         self.assertEqual(card(e, [log(A, 810)], [chk(800, 0, screen=(1, 8, 2))])[0], "gfail")
 
+    def test_related_tests_of_the_fast_gate_clear_a_red_run(self):   # R1
+        """check.sh --fast runs the tests that name a changed file as step «related»: a test run, but no size of the whole suite."""
+        e, two = ed(9000), [log(A, 810, 610)]
+        rel = lambda ago, n, rc=0: chk(ago, rc, "fast", arch=(0, 40, 0), related=(rc, n, rc))   # noqa: E731
+        gate = lambda *rows: ask({A: e}, two, rows, runs=[(1300, 300)])[1]   # noqa: E731
+        small = by("unittest", run(800, "fail", 44, 1))
+        self.assertEqual(card(e, two, [small, rel(600, 2325)]), ("pass", 2325, None, 0))
+        self.assertEqual(gate(small, rel(600, 2325)), ["ok"])
+        # «skipped (no test names a changed file)» is rc 0 without a count: it proves nothing, for a red `related` neither
+        self.assertEqual(card(e, two, [small, rel(600, 0)]), ("fail", 44, 1, 0))
+        self.assertEqual(gate(small, rel(600, 0)), ["ng"])
+        self.assertEqual(gate(rel(800, 44, 1), rel(600, 0)), ["ng"])
+        self.assertEqual(card(e, two, [full(800), rel(600, 0)]), ("pass", 100, None, 0))
+        # fewer tests than the red run had: not made good
+        self.assertEqual(gate(full(800, 10492, 1), rel(600, 224)), ["unk"])
+        self.assertEqual(ask({A: e}, two, [full(800, 10492, 1), rel(600, 224)])[0]["tfrom"], 10492)
+        # the whole suite clears a red `related`, whose failed count check.sh does not read (it writes 1)
+        self.assertEqual(card(e, two, [rel(800, 2325, 1)]), ("fail", 2325, None, 0))
+        self.assertEqual(gate(rel(800, 224, 1), full(600, 10492)), ["ok"])
+
     def test_red_of_another_runner_stays(self):   # R2
         e, two, three = ed(9000), [log(A, 810, 610)], [log(A, 810, 610, 410)]
         red = by("pytest", run(800, "fail", 55, 3))

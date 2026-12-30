@@ -1,13 +1,13 @@
 """Live sessions in a folder: who works in it now, or None when that cannot be told (fail closed).
 
-`_live_in` answers for git work folders (used by git_write); `_unlisted` lists running Claude sessions without a row (also
-used by srcedit, whose own `_live_in` asks about path overlap). Feature-neutral: ⚠do not list it in features/*.json.
+`_live_in` answers for git work folders (used by git_write); `_unlisted` lists the folders running Claude sessions are in
+now (also used by srcedit, whose own `_live_in` asks about path overlap). Feature-neutral: ⚠do not list it in features/*.json.
 """
 import os
 import stat
 
 from chouette import live as LV
-from chouette.live import live_cwds
+from chouette.live import live_cwds_now as live_cwds
 from chouette.gitinfo import _wt_of, git_tops
 from chouette.git_filters import _line_of
 from chouette.sessions import sessions_cached
@@ -74,18 +74,29 @@ def _row_in(r, hit):
 
 
 def _unlisted(rows):
-    """Folders of running Claude sessions without an open row in `rows` (built up to 60 s ago, `sessions()` caps them).
-    None = such a session cannot be located. ⚠After `live_cwds()`: it fills the ids and leaves these folders out."""
-    lost = set(LV._live_sids[1]) - {r.get("sid") for r in rows if isinstance(r, dict) and r.get("state") != "done"}
-    out, view, snap, cwds = [], (LV.agent_view() or {}) if lost else {}, LV._ps_snap() if lost else (), LV._live_pid_cwd[1]
-    for s in lost:
-        got = [x["cwd"] for x in view.values() if isinstance(x, dict) and x.get("sessionId") == s and x.get("cwd")]
-        # ⚠A `claude -c` argv names no id: any of those processes may be this session
-        got += [cwds[p] for p, _pp, cmd in snap if p in cwds and (s in cmd or LV._CONT_ARG_RE.search(cmd))]
-        if not got:
+    """Folders where the running Claude sessions known by id work now. None = one without an open row in `rows` (built up
+    to 60 s ago) cannot be located. ⚠After `live_cwds()`: it fills the ids and leaves these folders out."""
+    # ⚠Sessions with a row too: after `git worktree move` or `mv` the row still names the old folder.
+    # ⚠Not every claude process: a parked terminal or the spawner of a job is no session of its own.
+    sids, view, snap, cwds = LV.guard_seen()
+    lost = sids - {r.get("sid") for r in rows if isinstance(r, dict) and r.get("state") != "done"}
+    out = []
+    for s in sids:
+        got = [c for p, x in view.items() if isinstance(x, dict) and x.get("sessionId") == s
+               for c in (x.get("cwd"), cwds.get(p)) if c]
+        got += [cwds[p] for p, _pp, cmd in snap if p in cwds and s in cmd]
+        # ⚠A `claude -c` argv names no id: any of them may be this session. Only when needed: it may be a parked terminal
+        if s in lost or not got:
+            got += [cwds[p] for p, _pp, cmd in snap if p in cwds and LV._CONT_ARG_RE.search(cmd)]
+        if not got and s in lost:
             return None
         out += got
     return out
+
+
+def _open(r):
+    """The row `r` is a session that runs. ⚠After `live_cwds()`: a session resumed since the rows were built still says "done"."""
+    return isinstance(r, dict) and (r.get("state") != "done" or r.get("sid") in LV.guard_seen()[0])
 
 
 def _live_in(root, gitdir, peers=()):
@@ -105,7 +116,7 @@ def _live_in(root, gitdir, peers=()):
         if not fresh or cw is None or not root:    # ⚠not fresh = [] after a start, never «no sessions»
             return None
         out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
-               for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, hit)]
+               for r in rows if _open(r) and _row_in(r, hit)]
         if not out:
             more = _unlisted(rows)
             if more is None:

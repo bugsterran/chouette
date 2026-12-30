@@ -68,6 +68,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Pipelines: in the "Stage cost" table, the note about how many runs are known no longer covers the next column.
 - Branches and the source editor: a direct git operation or a save no longer runs under a live session that Chouette missed: one in another work folder on the same branch (merge, pull, rebase), in a subfolder with an empty or broken `.git`, in a folder reached through a symlink, or any session while the session list was still loading after a start.
 - macOS: a background shell that was killed without a completion notice no longer stays on its session's card.
+- Branches and the source editor: they now look up running sessions at the moment you confirm. A direct operation could run under a live session when the process list could not be read, when the session's folder had been moved, when the session had just started or resumed, or when more than 40 newer sessions existed. If the lookup fails, the operation is refused.
+- Branches: on a disk that ignores letter case, "Create" and "Delete" no longer touch a branch whose name differs only in case, such as `S2` and `s2`. That could move or remove the branch of a live session.
+- Branches: "Stash pop" is refused when another session has stashed something since the preview. It used to take that session's stash.
+- Findings, Overview and Harness: a test run that died without a summary no longer counts as passed when a Go or Cargo run in the same command passed. Two Go or Cargo runs that are both piped through `tail` now show as unknown.
+- Findings, Overview and Harness: a `cargo nextest` run without any tests no longer shows as passed or failed.
+- Findings: the text after a request says "no scored re-run yet" instead of "waiting for a re-run", which was also shown when a later run had no gate result.
+- Harness: stage titles are translated in the note about a missing agent or skill.
+- `chouette doctor` and the other commands print hints that work as typed when you use another port or run `chouette_cli.py` from a different folder.
 
 ## [0.30.0] - 2026-12-28
 

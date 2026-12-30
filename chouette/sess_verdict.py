@@ -58,9 +58,10 @@ def is_test(rel):
 def _result(row):
     """(st, n, nf, red, green) of a whitelisted evidence row; red/green = names of its failed/passed steps. A red or green row
     also names its mode, so a red row without a red step is cleared by the same command passing."""
-    # check.sh writes tests-new rc 0 with no count when there is no second python: it did not run.
-    steps = [dict(s, name="tests" if s["name"] == "test" else s["name"]) for s in row["steps"]
-             if not (s["name"] == "tests-new" and s.get("rc") == 0 and not s["n"])]
+    # check.sh writes tests-new (no second python) and related (no test names a changed file) rc 0 with no count: they did not run.
+    # ⚠related is a test run of --fast; its failed count is always 1 there, so it is not known.
+    steps = [dict(s, name="tests", failed=s["failed"] if s["name"] == "test" else 0) if s["name"] in ("test", "related") else s
+             for s in row["steps"] if not (s["name"] in ("tests-new", "related") and s.get("rc") == 0 and not s["n"])]
     names, own = {s["name"] for s in steps}, {"mode " + row["mode"]}
     if row["kind"] == harness_evidence.EV_RUN:
         s, st = steps[0] if steps else {}, row["res"]

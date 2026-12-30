@@ -588,6 +588,11 @@ Also `47g` `hnNxCands` and `48i` `plEvalRecips` (pass `all`): a non-Claude pick 
 - ⇒ Presence = event + covering matcher (`_covers`) + command (`doctor`: script name, unless `setup_remove.classify` says «foreign»: another program's `pl_mark.py` read as OK). Only the `hooks` member is spliced (`hook_connect._splice`), else refused. `gone_scripts` reads entries as `--remove` does, also the MCP server under the former name (`SR_OLD`): its script went with the rename, and `doctor` said nothing. `tests/test_chouette_cli_setup_write.py` · `tests/test_chouette_cli_doctor.py`.
 - ⚠Never compare hooks by command or script name alone. A doctor test must point at scripts that exist: a missing file is a FAIL of its own.
 
+## Printed commands failed as typed (`chouette_cli_base.py` `cli_cmd` · `chouette_cli_setup.py` `doctor_checks`)
+- Cause: a run as `python3 <clone>/chouette_cli.py` was told `python3 -m chouette …`, which finds the package only from inside the clone; `doctor --port N` was told a plain `start`, which serves the configured port.
+- ⇒ `cli_cmd` prints the script path as typed, quoted; the viewer fix adds `--port N` when N is not `configured_port()`. `tests/test_chouette_cli_doctor.py`.
+- ⚠`{cmd}` can hold a path: `t()` doubles its `%` before formatting.
+
 ## `start --port N` left the first viewer running with no way to stop it (`chouette_cli_proc.py` `_move_from`)
 - Cause: `spawn` overwrites `chouette.pid`, the only handle on the process, and only a record of the same port was looked at.
 - ⇒ A recorded viewer on another port is stopped first, behind the same pid and answer checks as `stop`; one that cannot be confirmed starts nothing. `tests/test_cli.py` `MovePort`.

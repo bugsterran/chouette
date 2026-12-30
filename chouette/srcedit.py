@@ -21,11 +21,11 @@ import time
 from chouette import config
 from chouette.bus import _atomic_write
 from chouette.gitinfo import _wt_of, git_tops
-from chouette.live import live_cwds
+from chouette.live import live_cwds_now as live_cwds
 from chouette.sessions import sessions_cached
 from chouette import structure_tree as ST
 from chouette.ident import folder_name
-from chouette.live_dirs import _real, _unlisted
+from chouette.live_dirs import _open, _real, _unlisted
 
 TRASH_DIR = None                  # None = DATA_DIR/tool-trash; ⚠tests set a tmp dir
 LOG_PATH = os.path.join(config.DATA_DIR, "srcedit.jsonl")
@@ -114,7 +114,7 @@ def _live_in(root):
         if not fresh or cw is None or not root:    # ⚠not fresh = [] after a start, never «no sessions»
             return None
         out = [{"sid": r.get("sid") or "", "mbox": r.get("mbox") or "", "project": r.get("project") or ""}
-               for r in rows if isinstance(r, dict) and r.get("state") != "done" and _row_in(r, root)]
+               for r in rows if _open(r) and _row_in(r, root)]
         if not out:
             more = _unlisted(rows)
             if more is None:

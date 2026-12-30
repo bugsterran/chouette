@@ -266,22 +266,25 @@ def lang():
 
 
 def cli_cmd(argv0=None, win=None):
-    """Command prefix the user typed: console script (pipx/uv) -> `chouette`, else `py -m chouette` on Windows."""
+    """Command prefix the user typed: console script (pipx/uv) -> `chouette`, the script file -> its path, else `-m chouette`."""
     argv0 = sys.argv[0] if argv0 is None else argv0
     win = IS_WIN if win is None else win
-    if re.split(r"[\\/]", argv0 or "")[-1].lower().split(".")[0] == "chouette":
+    name = re.split(r"[\\/]", argv0 or "")[-1].lower()
+    if name.split(".")[0] == "chouette":
         return "chouette"
     # ⚠ Windows `python3` is usually the Store alias (exit 49, does nothing)
-    return "py -m chouette" if win else "python3 -m chouette"
+    py = "py " if win else "python3 "
+    return py + (_shq(argv0, win) if name == "chouette_cli.py" else "-m chouette")    # ⚠`-m` finds a clone only from inside it
 
 
 def t(key, *args):
-    s = MSG[key][0 if lang() == "ko" else 1].replace("{cmd}", cli_cmd())
+    cmd = cli_cmd()
+    s = MSG[key][0 if lang() == "ko" else 1].replace("{cmd}", cmd.replace("%", "%%") if args else cmd)    # it may hold a path
     return s % args if args else s
 
 
-def _shq(p):
+def _shq(p, win=None):
     """Quote a path for the printed shell line only when needed."""
-    if IS_WIN:
+    if IS_WIN if win is None else win:
         return '"%s"' % p    # ⚠always: cmd metacharacters (& ( ) ^ | < > % !) break unquoted paths; `"` cannot occur in one
     return p if re.fullmatch(r"^[\w@%+=:,./-]+$", p) else "'" + p.replace("'", "'\\''") + "'"
