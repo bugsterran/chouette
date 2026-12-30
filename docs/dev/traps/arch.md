@@ -656,6 +656,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - The «n lit · m off-screen» line (`84k` `archLitCount`) had the same cause: it hides while the source is open and the same click counts again. ★Live map at 1440: 9 off-screen became 10 and stayed after closing.
 - ⚠Anything new that measures `.archdg svg` must check `.archdg .mmd.src` first.
 
+## «Next lit» and the zoom buttons worked on the hidden drawing while «Source text» was open (`web/js/84j8-structure-arch-zoom.js` `archSrcOff`)
+- Cause: same 0,0,0,0 rects. «Next lit» scrolled the source to its top and passed a module nobody saw; a zoom kept no centre, so closing the source showed another spot. ★Live 1440: source scroll 300 → 0, 2 modules passed, zoomed node out of view.
+- ⇒ Both close the source first through the 81e toggle (it restores the scroll), then act on the drawing. ★`test_next_lit_closes_open_source_first`, `test_click_closes_open_source_first`.
+- ⚠Close it by the toggle's click, never by removing `.src`: the saved scroll, `aria-pressed` and the 84j5 recount hang on that click.
+
 ## «Source text» on the map began with «mermaidflowchart TB» (`web/css/75-structure.css`)
 - Cause: `codeBlock` prints the language as `<span class=cl>` before the code, and the rules that place it need `.bd` (chat, document preview); the map has no `.bd`.
 - ⇒ `.archtab :is(.mmdsrc,.mmdno) pre.cb .cl` places it at the top right and out of a selection.

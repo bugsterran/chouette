@@ -109,6 +109,18 @@ class ArchZoom(unittest.TestCase):
                 "click('0'); o.push(m.pct.textContent, s.a.width); console.log(JSON.stringify(o));")
         self.assertEqual(r, ["125%", "100%", "50%", "1000", "100%", "2000"])
 
+    def test_click_closes_open_source_first(self):
+        # With the drawing hidden its rects are 0: the zoom kept no centre and the map came back off the module in view.
+        r = run("const s = fakeSvg(2000, 1500), {am} = fakeMap(s), q0 = am.querySelector, r0 = s.getBoundingClientRect; let src = true, clicks = 0;"
+                "s.getBoundingClientRect = () => src ? {left: 0, top: 0, width: 0, height: 0} : r0();"
+                "const tg = {click(){ clicks++; src = false; am.scrollLeft = 400; am.scrollTop = 300; }};"
+                "am.querySelector = q => q === '.archdg .mmd.src .mmdtg' ? (src ? tg : null) : q0(q);"
+                "const b = {dataset: {arz: '1'}, closest: () => am}, at = () => [(am.scrollLeft + 500 - 10) / +s.a.width, (am.scrollTop + 400 - 50) / +s.a.height];"
+                "H.click({target: {closest: () => b}}); console.log(JSON.stringify([src, clicks, s.a.width, at()]));")
+        self.assertEqual(r[:3], [False, 1, "2500"])
+        self.assertAlmostEqual(r[3][0], 890 / 2000, places=3)     # same map point under the centre as before the source was opened
+        self.assertAlmostEqual(r[3][1], 650 / 1500, places=3)
+
     def test_R3_fit(self):
         r = run("console.log(JSON.stringify([archZmFit(400, 2000), archZmFit(1200, 800), archZmFit(9000, 100), archZmFit(500, 0)]));")
         self.assertEqual(r, [0.5, 1.5, 3, 1])

@@ -920,7 +920,7 @@ class ArchMdRender(unittest.TestCase):
 
 FLOW_FNS = ["archFlowKind", "archFlowWhy", "archFlowTip", "archFlowRateText", "archFlowName", "archFlowAt", "archFlowCur", "archFlowPick", "archFlowSrc", "archFlowGraph", "archFlowLay", "archFlowSvg", "archFlowMark",
             "archFlowRow", "archFlowBody", "archFlowOpen", "archFlowClick", "archFlowEntries", "archFlowBtn", "archFlowSet",
-            "archLitOrder", "archLitNext", "archOffCount", "archLitText", "archScrollAt", "archViewRect", "archLitCount", "archLitGo", "archLitGoBtn",
+            "archLitOrder", "archLitNext", "archOffCount", "archLitText", "archScrollAt", "archViewRect", "archLitCount", "archLitGo", "archLitGoBtn", "archSrcOff",
             "codeBlock", "mmdLabel", "mmdSplit", "mmdChain", "mmdParse", "mmdTw", "mmdBox", "mmdSeqParse", "mmdSeqLayout", "mmdSeqSvg", "mmdBlock"]
 FLOWS = [{"id": "login", "name": "Log <in>", "ok": True, "entry": {"kind": "http", "label": "POST /login; #x"},
           "steps": [{"from": "a", "to": "b", "label": "check<pw>", "ok": True, "est": 0, "why": "", "evidence": {"file": "a.py", "line": 3, "symbol": "chk"}},
@@ -1140,6 +1140,21 @@ class ArchFlow(unittest.TestCase):
         self.assertEqual(ms, 1100)
         self.assertFalse(other)
         self.assertFalse(off)                                    # nothing lit: not handled
+
+    def test_next_lit_closes_open_source_first(self):
+        # An open source hides the drawing (0,0,0,0 rects): the press used to scroll the source to its top and skip a module unseen.
+        d = {"ok": True, "commit": "c1", "modules": MODS, "edges": EDGES, "flows": FLOWS}
+        r = run_flow("ARCH.cache['/r'] = " + json.dumps(d) + "; ARCH.lit = {p: '/r', flow: 'login'}; ARCH.tests = false; globalThis.setTimeout = () => 0;"
+                     "let src = true, clicks = 0; const tg = {click(){ clicks++; src = false; am.scrollLeft = 30; am.scrollTop = 60; }};"   # the toggle restores the saved scroll
+                     "const n = {classList: {add(){}, remove(){}}, getBoundingClientRect(){ return src ? {left: 0, top: 0, right: 0, bottom: 0}"
+                     " : {left: 900 - am.scrollLeft, top: 500 - am.scrollTop, right: 940 - am.scrollLeft, bottom: 520 - am.scrollTop}; }};"
+                     "const svg = {querySelector(q){ return q.indexOf('m0') > 0 ? n : null; }};"
+                     "const am = {scrollLeft: 0, scrollTop: 300, clientWidth: 500, clientHeight: 440, getBoundingClientRect(){ return {left: 0, top: 0}; },"
+                     " scrollTo(o){ this.scrollLeft = o.left; this.scrollTop = o.top; }, querySelector(q){ return q === '.archtop' ? {offsetHeight: 40}"
+                     "  : q === '.archdg svg' ? svg : q === '.archdg .mmd.src .mmdtg' && src ? tg : null; }};"
+                     "const b = {closest(q){ return q === '.archmap' ? am : null; }}, t = el({'.archtab': {}, '[data-arlitn]': b}), o = [];"
+                     "for(let i = 0; i < 2; i++){ archLitGoBtn(t); o.push([src, clicks, am.scrollLeft, am.scrollTop]); } console.log(JSON.stringify(o));")
+        self.assertEqual(r, [[False, 1, 670, 270], [False, 1, 670, 270]])   # m0 centred; a closed source is not toggled again
 
     def test_R4_kind_label_ko(self):
         r = run_flow("console.log(JSON.stringify([archFlowKind('hook'), archFlowKind('mcp'), archFlowKind('<x>')]));")

@@ -224,6 +224,7 @@ function archLitGoBtn(t){
   const k = archLitNext(archLitOrder(ARCH.cache[p], f, !!ARCH.tests).filter(node), G.p === p && G.f === f ? G.k : '');
   if(!k) return true;
   G.p = p; G.f = f; G.k = k;
+  archSrcOff(am);   // 84j8: a hidden node has a 0 rect
   archLitGo(am, node(k));
   return true;
 }

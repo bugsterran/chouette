@@ -76,6 +76,11 @@ function archSrcPut(box, ks){
     if(o.sc) w._mmdsc = o.sc.map(s => [s[0] === o.v ? v : s[0] === o.m ? m : s[0], s[1], s[2]]);
   });
 }
+// Close the map's open «Source text» (the 81e toggle restores the scroll), so a button that moves or sizes the drawing measures a shown one.
+function archSrcOff(am){
+  const b = am && am.querySelector('.archdg .mmd.src .mmdtg');
+  if(b) b.click();
+}
 // Focused control of the box before a repaint (98 a11yKey), null when focus is elsewhere; archFocPut focuses the same control after it.
 function archFocKeep(box){
   const a = document.activeElement;
@@ -92,6 +97,7 @@ document.addEventListener('click', ev => {
   if(!am) return;
   const s = archZmSvg(am), a = b.dataset.arz;
   if(!s) return;
+  archSrcOff(am);
   const z = +s.dataset.z || 1, vb = (s.getAttribute('viewBox') || '').split(' ').map(Number);
   const slot = am.querySelector('.archdg'), pane = (slot || am).clientWidth - 18;   // ⚠not .mmdv: it grows with a wide svg (79 .archdg .mmd max-content) · .mmd border 1px x2 + .mmdv padding 8px x2
   archZmSet(am, a === 'fit' ? archZmFit(pane, vb[2]) : a === '0' ? 1 : archZmStep(z, +a));
