@@ -141,7 +141,7 @@ function sstCtx(x){
     : T('proven by this session — seen over 200K, or its own auto-compaction point');
   const tip = (pct ? abs+' / '+(x.cwin ? lbl(x.cwin)+T(' auto-compact window · model window ')+winLbl+' · ' : winLbl+T(' window · '))+basis
                    : abs+T(' (window unknown — no auto-compaction seen for this model yet, so no %)'))
-    + T(' · as of the last response (cache read + write + input) · drops via auto-compaction when it hits the window');
+    + T(' · as of the last response (cache read + write + input) · drops via auto-compaction shortly before it fills the window');
   return ['sst-cx'+ctxCls(pct)+(est ? ' est' : ''), 1, 'ctx:'+(pct ? sstBar(pct)+pct+'%' : abs), tip];
 }
 // R1: one strip «model | thinking | effort:<lvl> | session:Nm | ctx:[####------]N%» (oh-my-claudecode HUD order) from
@@ -171,7 +171,7 @@ function sessEtaHtml(x, warnOnly){
   const ce = (x.cmpEta && typeof x.cmpEta === 'object' && (!x.plat || x.plat === 'cc')) ? x.cmpEta : null;
   const cn = ce ? Math.round(+ce.n) : 0;
   if(!(cn >= 1) || (warnOnly && cn > 3)) return '';   // ⚠!(>=1), not <1: a missing n is NaN
-  return '<span class="sce'+(cn <= 3 ? ' warn' : '')+'" title="'+esc(TV({msg: 'Auto-compaction at {pt} tokens · now {ctx} tokens · ~{g} tokens per turn (median of last {k})',
+  return '<span class="sce'+(cn <= 3 ? ' warn' : '')+'" title="'+esc(TV({msg: 'Auto-compaction at about {pt} tokens · now {ctx} tokens · ~{g} tokens per turn (median of last {k})',
       vars: {pt: fmtTok(+ce.pt || 0), ctx: fmtTok(+x.ctx || 0), g: fmtTok(+ce.grow || 0), k: +ce.k || 0}}))+'">'
     +esc(cn === 1 ? T('Compacts in ~1 turn') : TV({msg: 'Compacts in ~{n} turns', vars: {n: cn}}))+'</span>';
 }

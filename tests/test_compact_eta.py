@@ -63,9 +63,18 @@ class _Fix:
 
 class CompactEtaTest(_Fix, unittest.TestCase):
     def test_R1_n_from_median(self):
-        # diffs 10k, 20k, 30k -> median 20k; (450k - 160k) / 20k = 14.5 -> 15
+        # diffs 10k, 20k, 30k -> median 20k; (450k - 33k - 160k) / 20k = 12.85 -> 13
         self.assertEqual(self.eta([100000, 110000, 130000, 160000]),
-                         {"cmpEta": {"n": 15, "pt": 450000, "grow": 20000, "k": 3}})
+                         {"cmpEta": {"n": 13, "pt": 417000, "grow": 20000, "k": 3}})
+
+    def test_point_is_a_fixed_amount_below_the_window(self):
+        self.settings({"autoCompactWindow": 350000})
+        self.window(350000)
+        ctxs = [237197 - 1556 * i for i in (3, 2, 1, 0)]
+        self.assertEqual(self.eta(ctxs), {"cmpEta": {"n": 52, "pt": 317000, "grow": 1556, "k": 3}})   # 73 against the window itself
+        p = {"sid": "s1", "ctx": ctxs[-1], "ctxs": ctxs}
+        self.assertEqual(ce.row_cwin(self.fp, p, 1_000_000), {"cwin": 350000})   # the % window keeps the full setting
+        self.assertEqual(self.eta([314000, 315000, 316000, 317000]), {})         # at the point, still under the window
 
     def test_R1_dedups_message_id_and_skips_sidechain(self):
         rows = [_asst(100000, "m1"), _asst(100000, "m1"), _asst(120000, "m2"), _asst(900000, "sx", side=True),
@@ -81,17 +90,17 @@ class CompactEtaTest(_Fix, unittest.TestCase):
 
     def test_R1_window_is_min_of_model_and_session_setting(self):
         ctxs = [100000, 110000, 120000, 130000]
-        self.assertEqual(self.eta(ctxs, win=200000)["cmpEta"]["pt"], 200000)      # model window smaller
-        self.assertEqual(self.eta(ctxs, win=1000000)["cmpEta"]["pt"], 450000)     # session setting smaller
+        self.assertEqual(self.eta(ctxs, win=200000)["cmpEta"]["pt"], 167000)      # model window smaller
+        self.assertEqual(self.eta(ctxs, win=1000000)["cmpEta"]["pt"], 417000)     # session setting smaller
         # born before the last recorded change: the previous value is in effect for this session
         self.window(450000, since=FUTURE, prev=300000)
-        self.assertEqual(self.eta(ctxs)["cmpEta"]["pt"], 300000)
+        self.assertEqual(self.eta(ctxs)["cmpEta"]["pt"], 267000)
         # extra account: that account's own settings.json
         other = os.path.join(self.d, "acct2")
         os.mkdir(other)
         self.settings({"autoCompactWindow": 250000}, os.path.join(other, "settings.json"))
         self.acct = ("work", other)
-        self.assertEqual(self.eta(ctxs)["cmpEta"]["pt"], 250000)
+        self.assertEqual(self.eta(ctxs)["cmpEta"]["pt"], 217000)
 
     def test_R2_disabled_setting(self):
         self.settings({"autoCompactWindow": 450000, "autoCompactEnabled": False})
@@ -139,7 +148,7 @@ class CompactEtaTest(_Fix, unittest.TestCase):
         ctxs = [800000, 850000, 900000, 950000, 1000000]
         self.assertEqual(ce.row_eta(self.fp, {"sid": "s1", "ctx": 0, "ctxs": ctxs}, 1_000_000, False), {})
         self.assertEqual(ce.row_eta(self.fp, {"sid": "s1", "ctxs": ctxs[:-1]}, 1_000_000, False),
-                         {"cmpEta": {"n": 1, "pt": 1000000, "grow": 50000, "k": 3}})
+                         {"cmpEta": {"n": 1, "pt": 967000, "grow": 50000, "k": 3}})
 
     def test_R4_cut_at_compact_boundary(self):
         rows = [_asst(300000, "a"), _asst(320000, "b"), _asst(340000, "c"), BOUNDARY,
@@ -163,7 +172,7 @@ class CompactEtaTest(_Fix, unittest.TestCase):
         self.assertEqual(got, [100000 + i * 10000 for i in range(1, 10)] + [200000, 210000])
         eta = self.eta(got)["cmpEta"]
         self.assertGreaterEqual(eta["k"], 10)
-        self.assertEqual((eta["grow"], eta["n"]), (10000, 24))   # (450k - 210k) / 10k
+        self.assertEqual((eta["grow"], eta["n"]), (10000, 21))   # (417k - 210k) / 10k = 20.7
         # a tail with no response at all keeps the series
         self.write([big])
         self.assertEqual(ce.ctx_turns([big], self.fp), got)
@@ -229,8 +238,8 @@ class CompactEtaTest(_Fix, unittest.TestCase):
         self.patch(sessions.pl_runs, "PLR_DIR", self.d)   # no live plmark/ reads
         now = os.path.getmtime(self.fp) + 5    # file time, not the clock
         row = sessions._session_row(self.fp, now - 5, now, {cwd: 1}, p)
-        # (450k - 200k) / 20k = 12.5 -> 13
-        self.assertEqual(row["cmpEta"], {"n": 13, "pt": 450000, "grow": 20000, "k": 5})
+        # (417k - 200k) / 20k = 10.85 -> 11
+        self.assertEqual(row["cmpEta"], {"n": 11, "pt": 417000, "grow": 20000, "k": 5})
 
     def test_R5_burn_compact_setting_unchanged(self):
         self.patch(bu, "CLAUDE_SETTINGS", self.stg)
@@ -288,9 +297,9 @@ class PctWinTest(_Fix, unittest.TestCase):
         self.settings({})
         p = {"sid": "s1", "model": self.M, "ctx": 0, "ctxs": [400_000, 420_000, 440_000, 460_000]}
         self.assertEqual(ce.row_cwin(self.fp, p, 1_000_000), {})                            # ctx 0: the kept series decides
-        self.assertEqual(ce.row_eta(self.fp, p, 1_000_000, False), {"cmpEta": {"n": 27, "pt": 1_000_000, "grow": 20_000, "k": 3}})
+        self.assertEqual(ce.row_eta(self.fp, p, 1_000_000, False), {"cmpEta": {"n": 26, "pt": 967_000, "grow": 20_000, "k": 3}})
         p["ctxs"] = [300_000, 320_000, 340_000, 360_000]
-        self.assertEqual(ce.row_eta(self.fp, p, 1_000_000, False)["cmpEta"]["pt"], ce.row_cwin(self.fp, p, 1_000_000)["cwin"])
+        self.assertEqual(ce.row_eta(self.fp, p, 1_000_000, False)["cmpEta"]["pt"], ce.row_cwin(self.fp, p, 1_000_000)["cwin"] - 33_000)
 
     def test_env_values(self):
         K = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"

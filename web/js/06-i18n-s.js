@@ -4,7 +4,7 @@ Object.assign(I18N.ko, {
   'A running Claude Code may rewrite this file, so it is re-read after 3 seconds to check.': '실행 중인 Claude Code 가 이 파일을 다시 쓸 수 있어 3초 뒤 다시 읽어 확인합니다.',
   'Auto-compact': '자동 압축', 'Claude Code summarises the conversation when the context fills up.': '컨텍스트가 차면 Claude Code 가 대화를 자동으로 요약합니다.',
   'Compact threshold (tokens)': '압축 기준 (토큰)',
-  "Auto-compacts at this many tokens (50000-1000000). A change is recorded in the auto-compact history under today's date.": '이 토큰 수에서 자동 압축합니다 (50000~1000000). 바꾸면 오늘 날짜로 자동 압축 이력에 남깁니다.',
+  "Auto-compacts about 33K tokens before this many (50000-1000000). A change is recorded in the auto-compact history under today's date.": '이 토큰 수보다 약 3.3만 앞에서 자동 압축합니다 (50000~1000000). 바꾸면 오늘 날짜로 자동 압축 이력에 남깁니다.',
   'Unset now, so the model window decides.': '지금은 비어 있어 모델 창 크기가 정합니다.',
   'Change this Claude Code setting? It applies from new sessions.': 'Claude Code 설정을 바꿀까요? 새 세션부터 적용됩니다.',
   'Applied, but the auto-compact history was not updated': '적용됐지만 자동 압축 이력은 못 남겼습니다',

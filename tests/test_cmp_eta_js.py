@@ -67,7 +67,7 @@ class CmpEtaJs(unittest.TestCase):
 
     def test_R3_tooltip_has_pt_ctx_grow(self):
         tip = chip(chips([eta(2)])[0])[1]
-        self.assertEqual(tip, "Auto-compaction at 180K tokens · now 150K tokens · ~6K tokens per turn (median of last 5)")
+        self.assertEqual(tip, "Auto-compaction at about 180K tokens · now 150K tokens · ~6K tokens per turn (median of last 5)")
 
     def test_helper_matches_row_chip(self):
         # The sub-line helper builds the same chip the full row draws; warnOnly drops n>3 only.

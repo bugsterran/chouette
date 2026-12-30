@@ -1,6 +1,6 @@
 """«Compacts in ~N turns» estimate for Claude Code rows (row `cmpEta`) + the compaction-window rules burn_scan shares.
 
-Owns COMPACT_DEFAULT, ETA_MIN, ETA_KEEP, ETA_DROP, CW_FILE, SETTINGS_FILE, _SET_MEMO, SERIES_CAP, _SERIES; tests patch them here.
+Owns COMPACT_DEFAULT, COMPACT_EARLY, ETA_MIN, ETA_KEEP, ETA_DROP, CW_FILE, SETTINGS_FILE, _SET_MEMO, SERIES_CAP, _SERIES; tests patch them here.
 ⚠Metadata only: reads `usage`, `message.id`, `isSidechain` and the `compact_boundary` type — never content."""
 import json
 import math
@@ -15,6 +15,7 @@ from chouette.transcript import _model_label, born_at
 
 COMPACT_DEFAULT = 1_000_000
 AUTO_1M = 400_000  # «auto» or no setting on a native 1M model (Claude Code docs, model-config)
+COMPACT_EARLY = 33_000  # ★compaction runs this far below the window: median gap 32.3K at 350K (104 events), 32.5K at 400K (55), ~33K at 1M (docs)
 ETA_MIN = 3        # growth samples (diffs) needed before any estimate — fewer is a guess
 ETA_KEEP = 11      # newest points kept (-> at most 10 diffs)
 ETA_DROP = 0.7     # newer ctx below 70% of the older one = a compaction we did not see marked: cut there
@@ -258,7 +259,7 @@ def row_cwin(fp, p, win):
 
 
 def row_eta(fp, p, win, dead):
-    """{} or {"cmpEta": {n, pt, grow, k}} — n = ceil((pt - ctx) / median per-turn growth), pt = min(model, session window)."""
+    """{} or {"cmpEta": {n, pt, grow, k}} — n = ceil((pt - ctx) / median per-turn growth), pt = min(model, session window) - COMPACT_EARLY."""
     if dead or not win:
         return {}
     ctxs = p.get("ctxs") or []
@@ -273,7 +274,7 @@ def row_eta(fp, p, win, dead):
     cw, on = _acct_window(fp, sid, p.get("model"), win, ctx)
     if not on or not cw:
         return {}
-    pt = min(int(win), int(cw))
+    pt = min(int(win), int(cw)) - COMPACT_EARLY   # ⚠not in pct_win: the CLI's % divides by the full window
     if pt <= ctx:
         return {}
     return {"cmpEta": {"n": int(math.ceil((pt - ctx) / grow)), "pt": pt, "grow": int(round(grow)), "k": len(diffs)}}

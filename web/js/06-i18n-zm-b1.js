@@ -50,7 +50,7 @@ Object.assign(I18N.ko, {
   ' window · ': ' 창 · ',
   ' auto-compact window · model window ': ' 자동 압축 창 · 모델 창 ',
   ' (window unknown — no auto-compaction seen for this model yet, so no %)': ' (창 미상 — 이 모델의 자동 압축을 아직 한 번도 못 봐서 %를 붙이지 않습니다)',
-  ' · as of the last response (cache read + write + input) · drops via auto-compaction when it hits the window': ' · 마지막 응답 기준(캐시읽기+생성+입력) · 창에 닿으면 자동 압축으로 떨어집니다',
+  ' · as of the last response (cache read + write + input) · drops via auto-compaction shortly before it fills the window': ' · 마지막 응답 기준(캐시읽기+생성+입력) · 창이 다 차기 조금 전에 자동 압축으로 떨어집니다',
   '↑unpushed ~dirty · ': '↑미푸시 ~더티 · ',
   'Leftover ': '잔재 ',
   'Transcript ': '트랜스크립트 ',

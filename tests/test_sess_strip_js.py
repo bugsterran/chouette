@@ -19,7 +19,7 @@ const TV = o => o.msg.replace(/\{(\w+)\}/g, (_, k) => o.vars[k]);
 """
 FNS = "\n".join(js_fn(n) for n in ("sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls", "sstSesLen")) + "\n"
 FULL = {"model": "opus-5", "ctx": 412000, "win": 1000000, "rsn": {"effort": "high", "think": True, "min": 38}}
-TAIL = " · as of the last response (cache read + write + input) · drops via auto-compaction when it hits the window"
+TAIL = " · as of the last response (cache read + write + input) · drops via auto-compaction shortly before it fills the window"
 
 
 def run(expr):

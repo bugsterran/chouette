@@ -39,7 +39,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ one sample per message.id on the main thread (no `isSidechain`, no zero usage); the series is cut at a `compact_boundary` line or where a newer ctx is below 70% (`ETA_DROP`) of the older one. Test `tests/test_compact_eta.py`.
   - ⚠No hint (never a guessed number) when auto-compaction is off, < 3 diffs, median ≤ 0 or the session window is unknown; Claude Code rows only.
   - ⚠The 400 KB / 600-line parse tail can hold only a few responses (big tool results): `_SERIES` keeps the last `ETA_KEEP` samples per transcript and the tail only adds newer ones; reset on a cut, a shrunk or replaced file. Never rebuild the series from the tail alone (k fell 10 → <3 and the hint flickered).
-  - ⚠The point is min(model window, session `autoCompactWindow`); Claude Code may compact a little before it (reserved buffer) and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is not read, so N can run high — the label keeps «~».
+  - Cause (N ran high, 73 instead of 52): Claude Code compacts a fixed ~33K below the window, not at it and not at a percentage. ★2026-12-22..12-31: 350K → 104 of 111 at 300-335K, median gap 32.3K · 400K → 32.5K (55 events) · 1M → one at 966,369, docs «about 967K». Not measured: 200K, 450K.
+  - ⇒ point = min(model window, session `autoCompactWindow`) − `COMPACT_EARLY` (33K), in `row_eta` only. ⚠Not in `pct_win`/`cwin`: the CLI's % divides by the full window.
+  - ⚠`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` is not read, so N can still run high — the label keeps «~».
 
 - ⚠**Tool bar and account band on stacked rows sat at different x and ends** (`60-sessions.css .sxw.s-tool::before`).
   - Cause: the bar was `left:-9px; top/bottom:4px; 2px` while the `.acb` band is `inset 3px` at the row edge, full height.

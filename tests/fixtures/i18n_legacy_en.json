@@ -976,7 +976,6 @@
 "이 탭의 검색 칸으로":"Focus this tab's search box",
 "이 터미널은 연동되지 않아 명령을 복사했습니다":"This terminal is not supported — copied a command instead",
 "이 토막":"This span",
-"이 토큰 수에서 자동 압축합니다 (50000~1000000). 바꾸면 오늘 날짜로 자동 압축 이력에 남깁니다.":"Auto-compacts at this many tokens (50000-1000000). A change is recorded in the auto-compact history under today's date.",
 "이 파일의 함수가 아직 목록에 없습니다":"This file's functions are not in the list yet",
 "이 폴더 추가":"Add this folder",
 "이 폴더의 변경(diff) 보기 — 세션이 아니라 폴더 기준입니다":"View changes (diff) in this folder — by folder, not by session",

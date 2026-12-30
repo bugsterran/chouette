@@ -39,8 +39,8 @@ CART_BG_LONG = {"n": 2, "long": 1, "max": 41 * 60}   # `npm run dev` open 41 min
 # ⚠`min` grows with now: a fixed 16 untied the command from the run (74c tlPlWaitTied, 30 min) and the strip read «Aborted».
 INV_BGS = lambda now, a: [{"lab": "pytest tests/pdf", "min": max(1, (int(now) - (a - 16 * 60)) // 60)}]
 INV_REP = {"n": 9, "tool": "Bash"}   # same call 9x in a row (attention «loop», ATT_LOOP_N = 8)
-DEMO_ETA = {"inv": {"n": 2, "pt": 1000000, "grow": 64000, "k": 10},   # «Compacts in ~N turns»: warning (n <= 3)
-            "web": {"n": 12, "pt": 1000000, "grow": 49000, "k": 10}}
+DEMO_ETA = {"inv": {"n": 2, "pt": 967000, "grow": 64000, "k": 10},   # «Compacts in ~N turns»: warning (n <= 3)
+            "web": {"n": 12, "pt": 967000, "grow": 49000, "k": 10}}
 SEARCH_FAIL = {"n": 5, "tool": "Edit"}   # same tool error 5x on the search session (attention «toolfail»)
 # Demo attention covers every attention.ATT_PTS kind (tests/test_demo_attention_kinds.py); minutes before the anchor:
 SEARCH_BLOCK_M = 5    # search: its running subagent waits for approval (perm_marks sub path: blocked + blockedAt)
