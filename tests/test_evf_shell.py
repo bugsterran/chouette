@@ -368,12 +368,14 @@ class Shape(Base):
                 sh.find(s, self.d)
                 best = min(best, time.process_time() - t)
             return best
-        floor = 0.1 if os.name == "nt" else 0.02   # process_time ticks every 15.6 ms on Windows
+        # ⚠process_time ticks every 15.6 ms on Windows: a short run can read one tick too low, so the bound counts that tick
+        # (★2026-12-30: 0.015625 against 0.140625, exactly 9 times, failed a linear run).
+        tick = 1 / 64 if os.name == "nt" else 0
         for piece in ("(", "$(", '"$(', "{ ", "a;", "a|", "a||b;", "\\", "`", '"', "'", "$'", "${", "<<A\n", "<<A;\n", "A=1;", "a\\b", "npm test;",
                       "npm test && ", "npm test &", "cd a;", "[[ ", "x()", "#", "((a", "< a ", "if a;then ",
                       "for i in a;do npm test;done;"):
             big = cost(piece, 20000)
-            self.assertLess(big, max(floor, 9 * cost(piece, 5000)), repr(piece))
+            self.assertLess(big, max(0.02, 9 * (cost(piece, 5000) + tick)), repr(piece))
 
     def test_long_path_is_unknown(self):
         self.assertIsNone(self.find("cd a&&" * 3000 + "npm test"))
