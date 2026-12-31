@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Overview: the list in the "Changes" layer no longer shows the to-do labels of ended sessions right under the open session's files, where they looked like rows with their files missing. Ended sessions sit behind one "Ended sessions N" row, each session row has an arrow that opens and closes its files, and its time is always visible.
 - Extending: `docs/EXTENDING.md` works when followed step by step. The pipeline example was invalid, and steps for a new CLI, language, verdict guide and feature were missing. The examples are now tested.
 - Extending: a new CLI adapter shows its effort and session strip, and an unknown CLI gets a neutral logo instead of Claude's. A CLI registered for presence only no longer shows a Copilot session twice.
 - Extending: a language plug-in with a `(?i)` test pattern no longer stops the viewer on Python 3.12 and later. A plug-in's preview button appears, its edits show after a restart, and one bad row skips that file instead of failing the whole project. Each project's structure is computed once more after this update.

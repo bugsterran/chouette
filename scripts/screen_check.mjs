@@ -31,7 +31,7 @@ const HEIGHT = 900;
 // «Changes» layer tree (49d/63b): rows in document order must never overlap; project rows below the column, file count, file-box height,
 // and the empty space left inside the open group (it must end at its content).
 const OVCP_MEASURE = `(() => { const l = document.querySelector('.ovcp .ovcpl'), lb = l.getBoundingClientRect().bottom, R = e => e.getBoundingClientRect();
-  const els = [...l.querySelectorAll('.ovcpj,.ovcps,.ovcpmr,.ovcpfl')], js = [...l.querySelectorAll('.ovcpj')], g = l.querySelector('.ovcpjg.fx'), fl = l.querySelector('.ovcpfl');
+  const els = [...l.querySelectorAll('.ovcpj,.ovcps,.ovcpeh,.ovcpfl')], js = [...l.querySelectorAll('.ovcpj')], g = l.querySelector('.ovcpjg.fx'), fl = l.querySelector('.ovcpfl');
   return { n: l.querySelectorAll('.ovcpj:not(.wt)').length, below: js.filter(j => R(j).bottom > lb + 0.5).length, files: l.querySelectorAll('.ovcpfl .ovcpi').length,
     overlap: els.filter((e, i) => i && R(e).top < R(els[i - 1]).bottom - 0.5).length, flh: fl ? Math.round(R(fl).height) : -1,
     gap: g && g.lastElementChild ? Math.round(R(g).bottom - R(g.lastElementChild).bottom) : 0 }; })()`;

@@ -593,6 +593,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠HEAD is untrusted: regular file only, ≤1024 bytes, printable branch name or hex id, nothing else leaves the server.
 - ⚠A reftable repo holds only the placeholder `refs/heads/.invalid` there, so it shows no branch.
 
+## Ended sessions read as rows whose files are missing (49d `ovcpTreeHtml`)
+- Cause: a session row was only its To-do label with the time and «Ended» at the end of the same text, so a long label cut both; ended rows followed the open session's file list with no chevron or break.
+- ⇒ Live sessions are listed; ended ones sit behind «Ended sessions N» (`OVCP.ended`), a selected one always shows. Time is its own `flex:none` cell, the chevron follows `aria-expanded`.
+- ⚠Never append a state or a time to a label that can be cut; the tooltip alone does not carry it.
+- Test: `test_overview_changes_js.py` (`ended_behind_one_row` · `time_outside_the_cut_label` · `chevron_folds_its_files`).
+
 ## A tree row's file was lost before the «Changes» list arrived (49d `ovcpCur` · `OVCP.pick`)
 - Cause: `ovcpCur` reset `OVCP.pick` whenever the picked file was not in `OVCP.d`, and `OVCP.d` is still null right after a tree «View diff» click, so the layer fell back to the auto-pick.
 - ⇒ `ovcpCur` leaves `OVCP.pick` alone while `OVCP.d` is null; it only drops a pick that the arrived list does not hold (`scripts/screen_check.mjs` checks `.ovcpi.on[data-ovcpp]` = the clicked row).

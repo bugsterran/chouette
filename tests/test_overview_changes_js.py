@@ -275,19 +275,19 @@ class OverviewChanges(unittest.TestCase):
                 " if(/\\bovcpj\\b/.test(k)) o.push(['P', c._a['data-ovcpj'], c.textContent]); if(/\\bovcps\\b/.test(k)) o.push(['S', c._a['data-ovcps'], c._a.title, c.textContent, /\\bon\\b/.test(k)]);"
                 " if(/\\bovcpi\\b/.test(k)) o.push(['F', c._a['data-ovcpp']]); walk(c, o); } } return o; };"
                 " reply('/api/session/changes?sid=s01', " + js(LIST) + "); await tick(); OUT.push(walk(L, []), L._sh);"
-                " clickOn(findBy('data-ovcpj', '/w/lib')); clickOn(findBy('data-ovcps', 'old-ended-1')); OUT.push(OVCP.sid, OVCP.ctx, OVCP.open, GETS.slice(-1)[0], walk(L, []));"
+                " clickOn(findBy('data-ovcpj', '/w/lib')); clickOn(findBy('data-ovcpa', 'ended')); clickOn(findBy('data-ovcps', 'old-ended-1')); OUT.push(OVCP.sid, OVCP.ctx, OVCP.open, GETS.slice(-1)[0], walk(L, []));"
                 " SESS = []; ovPaint(); OUT.push(OVCP.sid);")
         tree, raw, sid, ctx, open_, url, tree2, kept = out
         P = [r for r in tree if r[0] == "P"]
         self.assertEqual(P, [["P", "/w/lib", "lib1 session · 4 files"], ["P", "/w/shop", "shop3 sessions · 3 files"]])   # newest project first, index counts
         S = [r for r in tree if r[0] == "S"]
-        self.assertEqual([r[1] for r in S], ["s01", "s02", "old-ended-2"])   # only the selection's project is expanded; live first, then ended; newest first
-        self.assertEqual(S[0][3], "Fix the &lt;b>cart&lt;/b> total · T100")                 # To-do label, escaped; live: no «Ended»
+        self.assertEqual([r[1] for r in S], ["s01", "s02"])   # only the selection's project is expanded; live sessions, newest first; the ended one waits behind its row
+        self.assertEqual(S[0][3], "Fix the &lt;b>cart&lt;/b> totalT100")                 # To-do label, escaped; live: no «Ended»
         self.assertTrue(S[0][4])
-        self.assertEqual(S[1][3], "1 file · a.py · T50")
+        self.assertEqual(S[1][3], "1 file · a.pyT50")
         S2 = [r for r in tree2 if r[0] == "S"]
         self.assertEqual([r[1] for r in S2], ["old-ended-1"])                                 # shop collapsed once lib holds the selection
-        self.assertEqual(S2[0][2:4], ["old-ende", "4 files · x.py · T200 · Ended"])         # no To-do label: files · newest file; sid8 only in the title
+        self.assertEqual(S2[0][2:4], ["4 files · x.py · T200 · Ended · old-ende", "4 files · x.pyT200"])         # no To-do label: files · newest file; «Ended» and sid8 only in the title
         self.assertEqual([r[1] for r in tree if r[0] == "F"], ["src/a.py", "new.txt", "lib/same.py"])   # only the selected node's files
         self.assertEqual([r[0] for r in tree].index("F"), [r[1] for r in tree].index("s01") + 1)        # right under the selected session
         self.assertNotIn("<b>cart", raw)
@@ -305,58 +305,75 @@ class OverviewChanges(unittest.TestCase):
         return h("SESS = " + js([sess(1, state="ask")]) + "; OVCP.ix = " + js(ix) + "; function hhmm(t){ return 'T' + t; }",
                  "const tree = () => { const o = []; (function w(n){ for(const c of n.childNodes || []){ if(c.nodeType === 1){ const k = c._a['class'] || '';"
                  " if(/\\bovcpj\\b/.test(k)) o.push(['P', c._a['data-ovcpj'], c._a['aria-expanded']]); if(/\\bovcps\\b/.test(k)) o.push(['S', c._a['data-ovcps']]);"
-                 " if(/\\bovcpmr\\b/.test(k)) o.push(['M', c._a['data-ovcpr'], c.textContent]); if(/\\bovcpfl\\b/.test(k)) o.push(['FL']); w(c); } } })(part('ovcpl')); return o; };"
+                 " if(/\\bovcpeh\\b/.test(k)) o.push(['E', c._a['data-ovcpr'], c.textContent, c._a['aria-expanded']]); if(/\\bovcpfl\\b/.test(k)) o.push(['FL']); w(c); } } })(part('ovcpl')); return o; };"
                  " OVCP.open = true; " + body)
 
-    def test_fold_r1_collapsed_except_selection_r2_five_and_more(self):
+    def test_fold_r1_collapsed_except_selection_r2_ended_behind_one_row(self):
         out = self._fold("ovcpSelect('s01', true); ovPaint(); OUT.push(tree());"
-                         " clickOn(findBy('data-ovcpa', 'more')); OUT.push(tree(), [...OVCP.more]);")
-        t0, t1, more = out
+                         " clickOn(findBy('data-ovcpa', 'ended')); OUT.push(tree(), [...OVCP.ended]); clickOn(findBy('data-ovcpa', 'ended')); OUT.push(tree());")
+        t0, t1, ended, t2 = out
         self.assertEqual([r for r in t0 if r[0] == "P"], [["P", "/w/one", "false"], ["P", "/w/big", "true"], ["P", "/w/two", "false"]])   # R1: one row each, only the selection's expanded
-        S0 = [r[1] for r in t0 if r[0] == "S"]
-        self.assertEqual(S0, ["s01", "sess-b0", "sess-b1", "sess-b2", "sess-b3"])        # R2: live first, then newest, 5 shown
-        self.assertEqual([r for r in t0 if r[0] == "M"], [["M", "/w/big", "4 more"]])
-        self.assertEqual([r[1] for r in t1 if r[0] == "S"][5:], ["sess-b4", "sess-b5", "sess-b6", "sess-b7"])   # «more» reveals the rest
-        self.assertFalse([r for r in t1 if r[0] == "M"])
-        self.assertEqual(more, ["/w/big"])
+        self.assertEqual(t0[2:5], [["S", "s01"], ["FL"], ["E", "/w/big", "Ended sessions 8", "false"]])   # R2: live, its files, then one row for all ended ones
+        self.assertEqual([r[1] for r in t0 if r[0] == "S"], ["s01"])                          # no ended label under the live session's files
+        self.assertEqual([r[1] for r in t1 if r[0] == "S"], ["s01"] + ["sess-b%d" % i for i in range(8)])   # a click lists every one, newest first
+        self.assertEqual([r[3] for r in t1 if r[0] == "E"], ["true"])
+        self.assertEqual(ended, ["/w/big"])
+        self.assertEqual(t2, t0)                                                             # a second click folds them again
 
-    def test_fold_r2_selected_beyond_five_shown_r3_collapsed_shows_nothing(self):
+    def test_fold_r2_selected_ended_shown_r3_collapsed_shows_nothing(self):
         out = self._fold("ovcpSel('sess-b7', '', '/w/big', true); ovPaint(); OUT.push(tree());")
         t = out[0]
         S = [r[1] for r in t if r[0] == "S"]
-        self.assertEqual(S, ["s01", "sess-b0", "sess-b1", "sess-b2", "sess-b3", "sess-b7"])   # the selected one is always shown
-        self.assertEqual([r for r in t if r[0] == "M"], [["M", "/w/big", "3 more"]])
+        self.assertEqual(S, ["s01", "sess-b7"])                                              # the selected one is always shown
+        self.assertEqual([r for r in t if r[0] == "E"], [["E", "/w/big", "Ended sessions 8", "false"]])
         self.assertEqual(t.index(["FL"]), t.index(["S", "sess-b7"]) + 1)                  # files under the selected session only
         self.assertNotIn("sess-o1", S)                                                       # R3: collapsed projects list no sessions or files
         self.assertNotIn("sess-t1", S)
+
+    def test_session_row_chevron_folds_its_files(self):
+        out = self._fold("const ex = sid => findBy('data-ovcps', sid)._a['aria-expanded']; ovcpSelect('s01', true); ovPaint(); clickOn(findBy('data-ovcpa', 'ended')); OUT.push([ex('s01'), ex('sess-b0')]);"
+                         " clickOn(findBy('data-ovcps', 's01')); OUT.push([OVCP.sid, ex('s01'), tree().some(r => r[0] === 'FL')]); ovPaint(); OUT.push(ex('s01'));"
+                         " clickOn(findBy('data-ovcps', 's01')); OUT.push([ex('s01'), tree().some(r => r[0] === 'FL')]);"
+                         " clickOn(findBy('data-ovcps', 's01')); ovcpSelect('s01', true); ovPaint(); OUT.push(ex('s01'));")
+        first, folded, kept, again, picked = out
+        self.assertEqual(first, ["true", "false"])                                           # the chevron says which row has its files open
+        self.assertEqual(folded, ["s01", "false", False])                                     # second click: files folded, selection (and the diff) kept
+        self.assertEqual(kept, "false")
+        self.assertEqual(again, ["true", True])
+        self.assertEqual(picked, "true")                                                      # picked again from a card: files open
+
+    def test_session_row_time_outside_the_cut_label(self):
+        # The time used to be the tail of the label, so a long To-do label cut it away.
+        out = self._fold("OVCP.ix.projects[1].sessions[8].todo = 'x'.repeat(200); ovcpSelect('s01', true); ovPaint(); const r = findBy('data-ovcps', 's01');"
+                         " OUT.push(r.childNodes.filter(c => c.nodeType === 1).map(c => [c._a['class'], c.textContent]), r._a.title);")
+        kids, title = out
+        self.assertEqual(kids, [["ovcpsd", ""], ["ovcpsl", "x" * 200], ["ovcpsa", "T10"]])
+        self.assertEqual(title, "x" * 200 + " · T10 · s01")                                  # the tooltip holds what the row cuts
+        self.assertRegex(CSS_B, r"\.ovcpsl\{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis\}")
+        self.assertRegex(CSS_B, r"\.ovcpsa\{flex:none;")
 
     def test_fold_r2_second_click_toggles_r4_state_survives_repaint(self):
         out = self._fold("ovPaint(); clickOn(findBy('data-ovcpj', '/w/two')); OUT.push(OVCP.root, tree());"
                          " clickOn(findBy('data-ovcpj', '/w/two')); OUT.push(tree()); ovPaint(); ovPaint(); OUT.push(tree());"
                          " clickOn(findBy('data-ovcpj', '/w/two')); OUT.push(tree());"
                          " clickOn(findBy('data-ovcpj', '/w/one')); OUT.push(tree());"
-                         " ovcpClose(); OUT.push(OVCP.fold.size, OVCP.more.size);")
+                         " ovcpClose(); OUT.push(OVCP.fold.size, OVCP.ended.size);")
         root, t_open, t_fold, t_kept, t_unfold, t_other, fs, ms = out
         P = lambda t: {r[1]: r[2] for r in t if r[0] == "P"}
         self.assertEqual(root, "/w/two")
         self.assertEqual(P(t_open)["/w/two"], "true")                                      # select + expand
-        self.assertIn(["S", "sess-t1"], t_open)
+        self.assertIn(["E", "/w/two", "Ended sessions 1", "false"], t_open)
         self.assertEqual(P(t_fold)["/w/two"], "false")                                     # second click folds
-        self.assertFalse([r for r in t_fold if r[0] in ("S", "FL")])
+        self.assertFalse([r for r in t_fold if r[0] in ("S", "E", "FL")])
         self.assertEqual(t_kept, t_fold)                                                   # R4: fold lives in OVCP, repaints keep it
         self.assertEqual(P(t_unfold)["/w/two"], "true")
         self.assertEqual(P(t_other), {"/w/one": "true", "/w/big": "false", "/w/two": "false"})   # a new selection collapses the old one
         self.assertEqual((fs, ms), (0, 0))                                                 # closing resets the tree state
 
-    def test_fold_nits_more_keeps_focus_top_row_never_folds(self):
-        out = self._fold("ovcpSelect('s01', true); ovPaint();"
-                         " pane().querySelectorAll = q => { const m = /data-ovcpj=\"([^\"]*)\"/.exec(q), v = m[1].replace(/\\\\(.)/g, '$1'), o = []; (function w(n){ for(const c of n.childNodes || []){ if(c.nodeType === 1){"
-                         " if(/\\bovcps\\b/.test(c._a['class'] || '') && c._a['data-ovcpj'] === v){ c.getAttribute = k => c._a[k]; c.focus = () => FOCUS.push(c._a['data-ovcps']); o.push(c); } w(c); } } })(pane()); return o; };"
-                         " FOCUS = []; clickOn(findBy('data-ovcpa', 'more')); OUT.push(FOCUS.slice());"
-                         " OVCP.ix = null; ovcpSel('', '/w/new', '/w/new', true); ovPaint(); clickOn(findBy('data-ovcpj', '/w/new')); OUT.push(OVCP.fold.size, findBy('data-ovcpj', '/w/new')._a['aria-expanded']);")
-        focus, folds, ex = out
-        self.assertEqual(focus, ["sess-b4"])                                          # focus moves to the first revealed session, not <body>
-        self.assertEqual((folds, ex), (0, "true"))                                     # the pre-index top row is not folded
+    def test_fold_nits_top_row_never_folds(self):
+        out = self._fold("OVCP.ix = null; ovcpSel('', '/w/new', '/w/new', true); ovPaint(); clickOn(findBy('data-ovcpj', '/w/new')); OUT.push(OVCP.fold.size, findBy('data-ovcpj', '/w/new')._a['aria-expanded']);"
+                         " ovcpSel('sess-new', '', '', true); ovPaint(); clickOn(findBy('data-ovcps', 'sess-new')); OUT.push(OVCP.fold.size, findBy('data-ovcps', 'sess-new')._a['aria-expanded']);")
+        self.assertEqual(out, [0, "true", 0, "true"])                                         # the pre-index top rows are not folded
 
     def test_fold_short_file_list_marked_few(self):
         out = h("SESS = " + js([sess(1, state="ask")]) + ";",
@@ -372,7 +389,7 @@ class OverviewChanges(unittest.TestCase):
                        " if(/\\bfx\\b/.test(c._a['class'] || '')) g = c; w(c); } } })(part('ovcpl')); OUT.push(g._a.style, g._a['class']);")
         _a, _n, style, cls = out
         self.assertEqual(cls, "ovcpjg fx")
-        self.assertEqual(style, "--ovcpgm:%dpx" % (28 + 2 * 24 + 2 * 26 + 5 * 24 + 24))         # group row, main's 2 sessions, 2 sub-rows, 5 sessions + «more»
+        self.assertEqual(style, "--ovcpgm:%dpx" % (28 + 2 * 24 + 2 * 26 + 24))         # group row, main's live session + «Ended sessions», 2 sub-rows, wt-a's «Ended sessions»
 
     def _wt(self, body, extra=None, sel="ovcpSelect('s01', true);"):
         # Group /w/app (main, 2 sessions) + worktrees /w/app/.claude/worktrees/wt-a (7 sessions) and wt-b; /w/solo carries a main with one member; /w/plain none.
@@ -388,7 +405,7 @@ class OverviewChanges(unittest.TestCase):
         return h("SESS = " + js([sess(1, state="ask")]) + "; OVCP.ix = " + js(ix) + "; function hhmm(t){ return 'T' + t; }",
                  "const tree = () => { const o = []; (function w(n){ for(const c of n.childNodes || []){ if(c.nodeType === 1){ const k = c._a['class'] || '';"
                  " if(/\\bovcpj\\b/.test(k)) o.push([/\\bwt\\b/.test(k) ? 'W' : 'P', c._a['data-ovcpj'], c.textContent, c._a['aria-expanded']]);"
-                 " if(/\\bovcps\\b/.test(k)) o.push(['S', c._a['data-ovcps'], c._a['data-ovcpj']]); if(/\\bovcpmr\\b/.test(k)) o.push(['M', c._a['data-ovcpr'], c.textContent]);"
+                 " if(/\\bovcps\\b/.test(k)) o.push(['S', c._a['data-ovcps'], c._a['data-ovcpj']]); if(/\\bovcpeh\\b/.test(k)) o.push(['E', c._a['data-ovcpr'], c.textContent]);"
                  " if(/\\bovcpfl\\b/.test(k)) o.push(['FL']); w(c); } } })(part('ovcpl')); return o; };"
                  " OVCP.open = true; " + sel + " ovPaint(); " + body)
 
@@ -398,17 +415,17 @@ class OverviewChanges(unittest.TestCase):
         self.assertEqual([r[1] for r in P], ["/w/app", "/w/plain", "/w/solo/.claude/worktrees/w1", "/w/odd"])   # group at its newest member's slot
         self.assertEqual(P[0][2], "app&lt;x>2 worktrees · 9 sessions · 8 files")             # mproj; distinct sids (sess-a0 in two members once); 3 + 4 + 1 files
 
-    def test_r2_group_expands_to_wt_subrows_with_more_rule(self):
+    def test_r2_group_expands_to_wt_subrows_with_ended_rule(self):
         out = self._wt("OUT.push(tree()); clickOn(findBy('data-ovcpj', '/w/app/.claude/worktrees/wt-a')); OUT.push(tree());"
                        " clickOn(findBy('data-ovcpr', '/w/app/.claude/worktrees/wt-a')); OUT.push(tree());")
         t0, t1, t2 = out
         g0 = [r for r in t0 if r[0] != "P" or r[1] == "/w/app"]
-        self.assertEqual([r[:2] for r in g0][:6], [["P", "/w/app"], ["S", "s01"], ["FL"], ["S", "sess-a0"], ["W", "/w/app/.claude/worktrees/wt-a"], ["W", "/w/app/.claude/worktrees/wt-b"]])   # main's sessions, then sub-rows
+        self.assertEqual([r[:2] for r in g0][:6], [["P", "/w/app"], ["S", "s01"], ["FL"], ["E", "/w/app"], ["W", "/w/app/.claude/worktrees/wt-a"], ["W", "/w/app/.claude/worktrees/wt-b"]])   # main's sessions, then sub-rows
         W = {r[1]: r for r in t0 if r[0] == "W"}
         self.assertEqual(W["/w/app/.claude/worktrees/wt-a"][2:], ["wt-a7 sessions · 3 files", "false"])          # folder name · sessions · files, closed
         S1 = [r for r in t1 if r[0] == "S" and r[2] == "/w/app/.claude/worktrees/wt-a"]
-        self.assertEqual(len(S1), 5)                                                                       # max 5 + «more»
-        self.assertIn(["M", "/w/app/.claude/worktrees/wt-a", "2 more"], t1)
+        self.assertEqual(S1, [])
+        self.assertIn(["E", "/w/app/.claude/worktrees/wt-a", "Ended sessions 7"], t1)
         self.assertEqual(t1.index(["FL"]), [r[:2] for r in t1].index(["W", "/w/app/.claude/worktrees/wt-a"]) + 1)   # sub-row = its files
         self.assertEqual(len([r for r in t2 if r[0] == "S" and r[2] == "/w/app/.claude/worktrees/wt-a"]), 7)
 
@@ -442,7 +459,7 @@ class OverviewChanges(unittest.TestCase):
         self.assertIn("&lt;img src=x onerror=1>", t)
 
     def test_fold_css_chevron_compact_rows(self):
-        self.assertRegex(CSS_B, r"\.ovcpj::before\{content:''[^}]*border-right")            # chevron drawn by CSS borders, not a glyph
+        self.assertRegex(CSS_B, r"\.ovcps::before,\.ovcpeh::before,\.ovcpj::before\{content:''[^}]*border-right")            # chevron drawn by CSS borders, not a glyph
         self.assertIn(".ovcpj[aria-expanded=true]::before{transform:rotate(45deg)", CSS_B)
         self.assertRegex(CSS_B, r"\.ovcpj\{height:28px")
         self.assertRegex(CSS_B, r"\.ovcpjm\{[^}]*margin-left:auto")                         # meta right-aligned
@@ -452,7 +469,7 @@ class OverviewChanges(unittest.TestCase):
         self.assertIn(".ovcpjg.fx>.ovcpfl{flex:0 1 auto;min-height:120px}", CSS_B)
         for k, px in (("j", 28), ("wt", 26), ("s", 24)):                                      # 49d OVCP_ROW_H = the 63b row heights
             self.assertIn("%s: %d" % (k, px), SRC)
-        for rule in (".ovcpj{height:28px", ".ovcpj.wt{height:26px", ".ovcps,.ovcpmr{display:block;height:24px"):
+        for rule in (".ovcpj{height:28px", ".ovcpj.wt{height:26px", ".ovcps,.ovcpeh{height:24px"):
             self.assertIn(rule, CSS_B)
         self.assertIn(".ovcpjg.fx>.ovcpfl.few{flex:none;min-height:0}", CSS_B)
         self.assertIn(".ovcpl{flex:0 0 auto;display:flex;flex-direction:column;", CSS_B)
