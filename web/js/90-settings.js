@@ -21,6 +21,11 @@ function setLang(v){
 // ⚠Default (nothing stored) = system; web/app-head.js applies the same default before first paint.
 function tonePref(){ try{ const v = UIS.mbTone; return ['black','grey','blue','white','system'].includes(v) ? v : 'system'; }catch(e){ return 'system'; } }
 function toneDk(){ const v = lsGet('mbToneDk', '') || document.documentElement.dataset.tone; return (v === 'grey' || v === 'blue') ? v : 'black'; }   // falls back to the tone on screen (users from before mbToneDk)
+// Tone and style of every open window with its own copy of the style sheet: Structure code windows (81) and the issues window (84l).
+function popTheme(){
+  const ws = Object.keys(strWins).map(k => strWins[k]).concat(typeof ARCH_CW !== 'undefined' && ARCH_CW ? ARCH_CW.w : []);
+  ws.forEach(w => { try{ if(w && !w.closed) strWinTheme(w); }catch(e){ softErr('popTheme', e); } });
+}
 // Applies html[data-tone]/[data-theme]; JS-drawn tabs repaint because they bake colors in via thc().
 function setTheme(v){
   if(v && lsSet('mbTone', v) && (v === 'black' || v === 'grey' || v === 'blue')) lsSet('mbToneDk', v);
@@ -29,7 +34,7 @@ function setTheme(v){
   de.dataset.tone = (p === 'grey' || p === 'blue' || p === 'black') ? p : toneDk();
   const same = de.dataset.theme === nt;
   de.dataset.theme = nt;
-  try{ Object.keys(strWins).forEach(k => { if(!strWins[k].closed) strWinTheme(strWins[k]); }); }catch(e){ softErr('popTheme', e); }
+  popTheme();
   if(same) return;
   try{ strPopPaint(); }catch(e){ softErr('popRepaint', e); }   // popups bake thc() colors too
   try{ full(); }catch(e){ softErr('full', e); }   // ⚠before the tab repaint — full() writes the chat feed into #feed and wiped the open tab
@@ -38,6 +43,49 @@ function setTheme(v){
   try{ buildPeople(); }catch(e){ softErr('buildPeople', e); }   // people list bakes nmSty() colors; full() only redraws the feed
 }
 try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if(tonePref() === 'system') setTheme(''); }); }catch(e){}
+// «Screen style» (mbLook): base | bbs, shapes only (97-look-bbs.css), independent of the tone. ⚠web/app-head.js applies the same normalisation before first paint.
+function lookPref(){ try{ return UIS.mbLook === 'bbs' ? 'bbs' : 'base'; }catch(e){ return 'base'; } }
+// Square corners for every screen: sets each px/var() radius rule of `doc` to 0 (on) or back (off). `50%` stays: dots, spinners, avatars.
+// ⚠Keyed by documentElement: a rewritten popup has a new one, so it is done again; a second call with the same state does nothing.
+const LOOK_SQ = new WeakMap(), LOOK_RAD = ['border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
+function lookSquare(doc, on){
+  const de = doc && doc.documentElement, had = de && LOOK_SQ.get(de);
+  if(!de || !!had === !!on) return;
+  if(!on){ had.forEach(q => q[0].setProperty(q[1], q[2], q[3])); LOOK_SQ.delete(de); return; }
+  const out = [];
+  const walk = rs => { for(const r of rs){
+    const st = r.selectorText && r.style;   // ⚠not instanceof: a popup's rules belong to another window
+    if(st) for(const p of LOOK_RAD){
+      const v = st.getPropertyValue(p);
+      if(!v || v.includes('%') || !/[1-9]|var\(/.test(v)) continue;
+      out.push([st, p, v, st.getPropertyPriority(p)]);
+      st.setProperty(p, '0', st.getPropertyPriority(p));
+    }
+    if(r.cssRules) walk(r.cssRules);
+  } };
+  for(const sh of doc.styleSheets){ let rs; try{ rs = sh.cssRules; }catch(e){ continue; } walk(rs); }
+  LOOK_SQ.set(de, out);
+}
+// Re-measure what depends on text width or card height, now and once the dot font is in. ⚠sbFit measured with the fallback font hides the wrong parts.
+function lookFit(boot){
+  const fit = () => { try{
+    if(typeof mainView !== 'undefined' && mainView === 'ov' && typeof ovFit === 'function') ovFit();
+    const b = document.getElementById('sbar');   // ⚠an empty bar has no data yet: the first poll draws it
+    // ⚠Not buildSbar(): the HTML is the same in both styles, so it skips sbFit. sbFit only adds .sbh, so the marks go first.
+    if(b && b.firstElementChild){ b.querySelectorAll('.sbh').forEach(n => n.classList.remove('sbh')); sbFit(b); }
+  }catch(e){ softErr('lookFit', e); } };
+  if(!boot) fit();
+  if(lookPref() === 'bbs' && document.fonts && document.fonts.load) document.fonts.load('16px NeoDGM').then(fit, () => {});
+}
+function setLook(v){
+  const on = v === 'bbs', de = document.documentElement;
+  if(on) lsSet('mbLook', 'bbs'); else lsDel('mbLook');
+  de.dataset.look = on ? 'bbs' : 'base';
+  lookSquare(document, on);
+  popTheme();
+  lookFit();
+}
+if(lookPref() === 'bbs'){ lookSquare(document, true); lookFit(true); }   // boot; ⚠base never reads the style sheets
 // «Text size» (mbFs): text scale only via --fs (font-size calc); 100 = nothing stored. ⚠web/app-head.js seeds --fs with the same normalisation.
 const FS_OPTS = [90, 100, 110, 125];
 function fsPref(){ const v = +lsGet('mbFs', '100'); return FS_OPTS.includes(v) ? v : 100; }
@@ -121,6 +169,8 @@ function cfgPaneDisp(){
     + set(T('Background tone'), T('Color of the page background and panels.') + ' ' + T('System follows the OS: white when light, your last dark tone when dark.'),
           seg(T('Background tone'), [['black','Black'],['grey','Grey'],['blue','Blue'],['white','White'],['system','System']]
         .map(x => opt('tone', x[0], T(x[1]), tone === x[0])).join('')))
+    + set(T('Screen style'), T('Shapes only; colors follow the background tone. Dial-up BBS draws square lines and dot text on Overview, the left rail and the status bar; dot text stays at 16px whatever «Text size» is.'),
+          seg(T('Screen style'), opt('look','base',T('Default'),lookPref()==='base') + opt('look','bbs',T('Dial-up BBS'),lookPref()==='bbs')))
     + set(T('Text size'), T('Scales text only; layout and widths stay the same.'),
           seg(T('Text size'), FS_OPTS.map(n => opt('fs', n, n + '%', fsPref() === n)).join('')))
     + set(T('Session list'), T('The drawer opens and closes from the «Sessions» button at the top. Pinned keeps it as the right column, as before.'),
@@ -276,6 +326,7 @@ function cfgActs(){
   return Object.assign(mpActs(), {   // «Preferences» actions (90b-mypref.js)
     lang: v => setLang(v),
     tone: v => setTheme(v),
+    look: v => setLook(v),
     fs:   v => setFs(v),   // no full() — CSS reflows; cfgBind repaints only the modal
     ls:   v => sesdrPin(v === '1', false),
     wks:  v => { wkSideSet(v === '1'); buildWku(); if(mainView === 'token') paintToken(); },

@@ -114,6 +114,14 @@ SOFTWARE.
 Not used because their simple-icons license is neither CC0-1.0 nor MIT: `openjdk` (BSD-3-Clause), `rust`
 (CC-BY-SA-4.0), `git` (CC-BY-3.0). Java, Rust and git files get drawn glyphs instead.
 
+## NeoDunggeunmo web font
+
+`web/fonts/neodgm.woff2` is copied unchanged from
+[neodgm-webfont](https://github.com/neodgm/neodgm-webfont). It is used only by the «Dial-up BBS» screen style.
+Copyright (c) 2021-2026, Eunbin Jeong (Dalgona.), with Reserved Font Name NeoDunggeunmo.
+
+**SIL Open Font License 1.1** — full text in `web/fonts/neodgm-OFL.txt`.
+
 ## Original glyphs
 
 The Codex (`cx`) icon is the OpenAI mark (`openai`) from simple-icons 9.x, CC0-1.0; it was removed from

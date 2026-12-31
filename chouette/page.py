@@ -100,12 +100,16 @@ MANIFEST = json.dumps({
               {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}],
 }, indent=1).encode("utf-8")
 PWA_FILES = {"/manifest.webmanifest": (MANIFEST, "application/manifest+json"), "/icon.svg": (ICON_SVG, "image/svg+xml"),
-             "/icon-192.png": (ICON_PNG[192], "image/png"), "/icon-512.png": (ICON_PNG[512], "image/png")}
+             "/icon-192.png": (ICON_PNG[192], "image/png"), "/icon-512.png": (ICON_PNG[512], "image/png"),
+             # ⚠The name holds the first 8 hex of the file's sha256 (cached for a year): new bytes need a new name here and in 97-look-bbs.css.
+             "/fonts/neodgm-0c0ca9cd.woff2": (_read_bytes("fonts/neodgm.woff2"), "font/woff2")}
 
 
 def pwa_reply(path):
-    """(code, headers, body) for a manifest/icon path; fixed bytes per process, so no-cache (revalidate after a restart)."""
+    """(code, headers, body) for a manifest, icon or font path; fixed bytes per process, so no-cache (revalidate after a restart)
+    except the font, whose URL carries its hash."""
     body, ctype = PWA_FILES[path]
     if not body:
         return 404, [("Content-Type", "text/plain; charset=utf-8")], b"not found"
-    return 200, [("Content-Type", ctype), ("Cache-Control", "no-cache"), ("X-Content-Type-Options", "nosniff")], body
+    cache = "public, max-age=31536000, immutable" if ctype == "font/woff2" else "no-cache"
+    return 200, [("Content-Type", ctype), ("Cache-Control", cache), ("X-Content-Type-Options", "nosniff")], body

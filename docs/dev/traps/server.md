@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Server, /api/state payload, caching, performance
 
+- **The web font is cached for a year, so its URL is its version** (`chouette/page.py` `PWA_FILES`, `pwa_reply`; `web/fonts/neodgm.woff2`).
+  - Cause: `font/woff2` is sent `immutable`, so a browser never asks again for the same URL; every other `PWA_FILES` entry stays `no-cache`.
+  - ⇒ The URL holds the first 8 hex of the file's sha256. New font bytes = new URL in `PWA_FILES` and in `web/css/97-look-bbs.css`. Test `tests/test_look_font.py`.
+  - ⚠Keep `web/fonts/neodgm-OFL.txt` beside the font (the licence must ship with it). ⚠Do not subset or convert the font under its own name: the OFL reserves «NeoDunggeunmo» for the original.
+
 - **Tools and «Session tools» showed «unused», «fail» and «Not used» without evidence** (`chouette/toolidx_fmt.py` `mcp_agg`, `chouette/toolinv.py` `_use_keys`, `chouette/mcp_conn.py` `_hook_rows`).
   - Cause: `mcp_agg` dropped `mcpauth:` offers, so a server waiting for sign-in kept its old failure; a command called through the Skill tool is recorded as `skill:<n>` and its row read 0 (★`/push` 10, `/token` 11); a hook event started at 0, but the CLI writes no record for a silent hook.
   - ⇒ Status `auth` when the newest offer is newer than the last failure and not older than the last call or connect; a row adds the mirrored key (`toolinv._mirror`); no `hook:` record = n/last None.

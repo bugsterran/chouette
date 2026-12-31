@@ -129,5 +129,8 @@ document.documentElement.dataset.ui='next';try{var t0=UIS.mbTone;document.docume
 /* mbTone white/system -> data-theme before first paint; system in OS dark uses the last dark tone (mbToneDk).
    ⚠No stored (or unknown) tone = system, the same default as tonePref() in 90-settings.js — they must agree or the page flashes. */
 try{if(UIS.mbTheme){if(UIS.mbTheme==='light')UIS.mbTone='white';UIS.removeItem('mbTheme');}var t1=UIS.mbTone,dk1=UIS.mbToneDk;if(['black','grey','blue','white','system'].indexOf(t1)<0)t1='system';if(t1==='system'&&(dk1==='grey'||dk1==='blue'))document.documentElement.dataset.tone=dk1;document.documentElement.dataset.theme=(t1==='white'||(t1==='system'&&matchMedia('(prefers-color-scheme: light)').matches))?'light':'dark';}catch(e){try{document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}catch(e2){document.documentElement.dataset.theme='dark';}}
+/* mbLook «Screen style» -> html[data-look] before first paint. ⚠Same normalisation as lookPref() in 90-settings.js; always written, because
+   strWinTheme (81) copies dataset keys to open windows and never deletes one. */
+try{document.documentElement.dataset.look=UIS.mbLook==='bbs'?'bbs':'base';}catch(e){document.documentElement.dataset.look='base';}
 /* mbFs text scale (90/100/110/125 %) -> --fs before first paint. ⚠Same normalisation as fsPref() in 90-settings.js or the page flashes. */
 try{var f1=UIS.mbFs;if(['90','110','125'].indexOf(f1)>=0)document.documentElement.style.setProperty('--fs',String(f1/100));}catch(e){}

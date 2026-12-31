@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Settings: "Screen style" in "Display" switches between Default and Dial-up BBS. Dial-up BBS draws Overview, the left rail and the status bar with square lines and dot text, and squares the corners of every other screen. Colors still come from the background tone. The font ships with Chouette, so it works offline.
+
 ### Changed
 
 - Pipelines: a misspelled or unknown key in a pipeline file is now an error that names the key and its place, such as `stages[1]: unknown key "efort"`. Before, the file looked valid and the guard or loop-back was silently missing. A stage title can no longer contain `]`, because such a stage could never run.

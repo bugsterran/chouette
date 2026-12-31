@@ -202,6 +202,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **CSP: adding an external source** (`chouette/routes_get.py` `PAGE_CSP`, sent by `_page_reply` for `/`, `/diff`, `/work`, `/brdiff`).
   - Same-origin only: a CDN script/font, a fetch to another host or port (OTel collector, update check), or an `<iframe>` is silently blocked; the console shows the CSP violation.
   - ⇒ widen the one directive that needs it in `PAGE_CSP` with a `⚠` comment on why. `img-src data:` is the favicon swap (`15-alarms.js`).
+  - A font is self-hosted under `web/fonts/` and listed in `page.PWA_FILES`, so `font-src 'self'` stays. ⚠Never add a font host or `data:` to `font-src`.
   - ⚠Never drop `frame-ancestors 'none'` / `X-Frame-Options: DENY` (clickjacking on Send/Apply buttons) or `connect-src 'self'`.
 - **CSP script-src is hash-based** (`chouette/page.py` `PAGE_SCRIPT_HASHES` → `routes_get.PAGE_CSP`): no `'unsafe-inline'`, so injected `<img onerror>` markup cannot run.
   - ⇒ hashes = each attribute-less inline `<script>` in PAGE (after the `__PAGE_BUILD__` replace) + the issues-window script `ARCH_CW_JS` (document.write()n into an about:blank popup that inherits the CSP).

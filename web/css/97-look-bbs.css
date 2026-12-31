@@ -1,0 +1,120 @@
+/* «Screen style» › Dial-up BBS (html[data-look=bbs]; app-head.js · 90-settings.js setLook): shapes only — dot font, square single lines, an inverted
+   selected row, a double line on sessions that need an answer. Other screens get square corners only, from lookSquare (90).
+   ⚠No colour literal here: every colour is an existing variable of the current tone, so all four tones work (tests/test_look_css.py).
+   ⚠Every rule starts with html[data-ui=next][data-ui][data-look=bbs]: data-ui keeps the 00-core twins off, and the default style never matches.
+   ⚠Font size is written calc(16px): fsSize (00-core) rewrites a plain px or var() size with --fs, and a dot font blurs at any other size. */
+@font-face{font-family:NeoDGM;src:url(/fonts/neodgm-0c0ca9cd.woff2) format('woff2');font-display:block}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :not(#ovcp,#ovcp *),
+html[data-ui=next][data-ui][data-look=bbs] :is(#rail,#rail *,#railtip,#railtip *,#sbar,#sbar *),
+html[data-ui=next][data-ui][data-look=bbs][data-mv=ov] :is(header,header *){font-family:NeoDGM,ui-monospace,monospace;font-size:calc(16px);font-weight:400;font-synthesis:none;letter-spacing:0;-webkit-font-smoothing:none}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :not(#ovcp,#ovcp *){line-height:22px}
+/* Static HTML is square before lookSquare runs */
+html[data-ui=next][data-ui][data-look=bbs] :is(#rail,#rail *,#railtip,#sbar,#sbar *,.ovw,.ovw :not(#ovcp *)),
+html[data-ui=next][data-ui][data-look=bbs][data-mv=ov] :is(header,header *){border-radius:0}
+/* Other screens: a corner set inline, and SVG boxes with an rx attribute. ⚠Not in icons (16 or 24 unit viewBox): a logo keeps its shape. */
+html[data-ui=next][data-ui][data-look=bbs] [style*="border-radius"]{border-radius:0!important}
+html[data-ui=next][data-ui][data-look=bbs] #feed svg:not([viewBox='0 0 16 16'],[viewBox='0 0 24 24']) rect{rx:0;ry:0}
+
+/* Counts strip: plain text, the switch reads [*] / [ ] */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovkr{background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovk{gap:0 28px;padding:0 4px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovend{align-self:start;height:22px;gap:8px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovendc{width:auto;height:auto;border:0;background:none;color:var(--nx-t1)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovendc::after{position:static;width:auto;height:auto;background:none;content:'[ ]'}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovend[aria-pressed=true] .ovendc::after{background:none;content:'[*]'}
+
+/* Session cards: the head line sits on the top border */
+/* ⚠The 12px .ovside gap stays: the drag grips and 49g OVSP_REST count on it. */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovg{padding-top:11px;row-gap:22px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsl{gap:22px 12px;grid-auto-rows:auto}
+/* ⚠overflow visible: any clipping cuts the labels on the border */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc{min-height:0;padding:12px 12px 10px;overflow:visible;background:var(--nx-bg);border:1px solid var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc.ovc-act{background:var(--nx-bg);border:1px solid var(--stat-work-edge);animation:none}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc.ovc-dim{border:1px dashed var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovc.ovc-need,.ovc.ovc-need.ovc-act){padding:10px 10px 8px;background:var(--nx-bg);border:3px double var(--stat-need)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw:has(>.ovcp.on) .ovc.ovsel{outline:none;box-shadow:inset 0 0 0 2px var(--nx-info)}   /* ⚠an outline is drawn over the labels */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovhd{gap:0;padding:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovhd:hover{background:none}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsh{margin-top:-24px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs1>*{padding:0 8px;background:var(--nx-bg);border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs1>.ovag:empty{padding:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovhd:hover .ovs1>b>.tlp{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc-need .ovs1>.ovst{background:var(--stat-need);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsa:not(:empty){height:auto}
+/* Pills become plain text, details are joined by a dot */
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovd,.ovrp){padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovrp:hover{background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovdt{gap:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovd>*{margin:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovd:not(:last-child)::after{content:' · ';white-space:pre}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovpath,.ovrps,.ovs3){gap:8px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovrp{gap:0 6px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .plnagr.tlnm{min-height:22px;padding:0 6px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .plnagr .tlagt{min-width:0;padding:0;background:none;border:0}
+/* Quiet subagent row in the light tone: one muted colour instead of the .55 fade, which left 2.2-3.3:1 on --nx-bg */
+html[data-ui=next][data-ui][data-look=bbs][data-theme=light] .ovw .plnagr.quiet{opacity:1}
+html[data-ui=next][data-ui][data-look=bbs][data-theme=light] .ovw :is(.plnagr.quiet,.plnagr.quiet *){color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs][data-theme=light] .ovw .sbn{background:var(--nx-panel)}   /* its inline green is 4.49:1 on the light --nx-bg */
+/* Buttons read [label]; the brackets are not spoken.
+   ⚠This sheet wins a specificity tie by loading last: before a fill is taken away, look for an older rule whose text or ring colour needs it. */
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo,.fdr .wkrgb){height:auto;padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo,.fdr .wkrgb)::before{font-family:inherit;content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo,.fdr .wkrgb)::after{content:']';content:']' / ''}
+/* «Confirm — send» keeps its fill: 05-controls sets white text for it */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .fdr .wkrgb.archok:where(:not([disabled])){padding:0 8px;background:var(--nx-info-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .fdr .wkrgb[disabled]{opacity:.55}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo,.fdr .wkrgb):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg);filter:none}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovpath{overflow:clip;overflow-clip-margin:3px}   /* room for the ring, the line itself still cuts */
+/* ⚠Focus ring outside the box: inside, it falls on an inverted or filled one (1.1-2.5:1). #feed outranks the inset ring of 95-focus and 05-controls. */
+html[data-ui=next][data-ui][data-look=bbs] #feed :is(.ovtb,.ovdf,.tmgo,.fdr .wkrgb):focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc-need .tmgo{padding:0;background:var(--stat-need);color:var(--nx-bg)}
+/* Stage and state marks are squares */
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovtd,.ovbgd):not(.ovtd-unk){width:12px;height:12px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtd-cur{box-shadow:inset 0 0 0 2px var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtk{padding:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovvdt,.plnld){width:8px;height:8px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs3 .plnld{margin-right:8px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .plnlpulse::after{display:none}
+
+/* Side boxes: tabs and the «Changes» header sit on the top border */
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovtabs,.ovgr>.tlgrp){overflow:visible;background:var(--nx-bg);border:1px solid var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtbl{gap:0 8px;margin-top:-12px;padding:0 10px;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb{margin:0;padding:0 8px;background:var(--nx-bg);border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb:hover{background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb.on{background:var(--nx-t1);color:var(--nx-bg)}
+/* The level of a count (--ovbc, 63) was its border and fill: here it is the text, always on --nx-bg, so a selected or hovered tab shows it too */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovbg{min-width:0;height:auto;padding:0;background:var(--nx-bg);border:0;color:var(--ovbc)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb.on .ovbg{margin-right:-8px;padding:0 8px 0 4px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtp{padding:4px 10px 10px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovrun,.ovsec,.ovmap){padding:1px 0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovv{padding:0 8px;border:0;color:var(--nx-bg);background:var(--stat-idle)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovv-pass{background:var(--stat-ok)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovv-fail{background:var(--stat-fail)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovgr{box-sizing:border-box;padding-top:11px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh{gap:0 8px;margin-top:-12px;padding:0 10px;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>*{height:auto;padding:0 8px;background:var(--nx-bg);border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>.tlgrhn{margin-left:-8px;padding-left:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrgc{width:16px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrbr{flex:0 99999 auto;min-width:64px;max-width:none;padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .fdr+.fdr{border-top-style:dashed}   /* ⚠not on the first row: it has no line, and a style alone draws a 3px one */
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.tlgri,.tlgrm,.tlgrdir){padding-top:0;padding-bottom:0}
+/* 24px less than the default height: the bottom line stays above the status bar */
+@media (min-width:1280px){html[data-ui=next][data-ui][data-look=bbs] .ovw .ovside{height:calc(100vh - var(--ovsdt,160px) - 48px)}}
+
+/* Left rail */
+html[data-ui=next][data-ui][data-look=bbs] body.rail #rail{background:var(--nx-bg);border-right-color:var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on::before{display:none}
+html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on:focus-visible{outline-color:var(--nx-bg);outline-offset:-4px}
+html[data-ui=next][data-ui][data-look=bbs] #rail .rbot>.bell{border:0;background:none}
+html[data-ui=next][data-ui][data-look=bbs] #rail .rbot>.bell:hover{background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on .mvic{color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on>i.mvdot{background:var(--nx-bg);box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on>i.mvnum{background:var(--nx-bg);color:var(--nx-t1);box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] #rail :is(.mvb>i.mvnum,.rattn h4 b,.rattn h4 i,.rattnb>b,.rattnb>i,.bell .bdg){min-width:18px;height:18px;line-height:18px}
+
+/* Header row on Overview and the status bar */
+html[data-ui=next][data-ui][data-look=bbs][data-mv=ov] header{border-bottom-color:var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs][data-mv=ov] .hrow>#todo{flex-wrap:wrap;flex-shrink:1;min-width:0}
+html[data-ui=next][data-ui][data-look=bbs] #sbar{background:var(--nx-bg);border-top-color:var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] #sbar:hover{background:var(--nx-hover)}

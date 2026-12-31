@@ -153,6 +153,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Light theme** (2026-09-24). Settings → «Display» → **one background tone** (black · grey · blue · white · system) = `localStorage.mbTone` → `html[data-tone]`+`html[data-theme]` (before first paint in `app-head.js`; switching via `setTheme` · 90-settings).
   - System = OS light → white, OS dark → the last dark tone (`mbToneDk`, else black). The trial `mbTheme=light` is migrated once to `mbTone=white` and deleted.
   - ⚠Do not add a separate «theme» — it overlapped with background tone, so they were merged (2026-09-24).
+  - «Screen style» (`mbLook` → `html[data-look=base|bbs]`, `97-look-bbs.css` + `lookSquare` in 90-settings) is shapes only. ⚠A look never holds a colour literal; it uses the tone's variables (`tests/test_look_css.py`).
   - Tokens: `css/91-light.css` redefines `--nx-*` (body contrast ≥4.5). Hard-coded colours in old CSS are moved by the `#nxlt` twin (`lite()`) in `00-core.js` to `html[data-ui=next]:where([data-theme=light])`.
   - Colours drawn from JS (canvas · SVG attributes · inline style) use `thc(dark, light)` — on switch `setTheme` repaints the current tab and burndown.
   - ⚠New colours only via `var(--nx-*)` or `thc()`. The twin skips hard-coded colours in selectors containing `data-ui` → add an override in 91-light.
@@ -651,3 +652,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## «Stage cost» notes ran over the next column (44-pipeline-eval.css `.pleeff .pleci`)
 - Cause: the table has a fixed layout and `nowrap` number cells, so «n of m runs known» beside the number spilled into the next column (seen at 1440).
 - ⇒ The note is a block under its number and wraps. ⚠Do not let the whole cell wrap: «1h 9m» breaks in two.
+
+## «Screen style» Dial-up BBS (`97-look-bbs.css` · 90 `lookSquare`)
+- Cause: a dot font is sharp at 16px only, and `fsSize` (00-core) rewrites every plain px or `var()` font size with `* var(--fs)`. ⇒ Write `calc(16px)`, which it leaves alone.
+- Corners are squared by setting each px/`var()` radius rule to 0 in the CSSOM, so `50%` dots stay round and «Default» gets every value back. ⚠`<style>` textContent does not carry CSSOM edits: a window written from it (81 `strPopWrite`, 84l) is squared again by `strWinTheme`.
+- ⚠Head labels sit on the box border: `overflow` other than visible on `.ovc`, `.ovtabs` or `.ovgr > .tlgrp` cuts them.
+- ⚠Keep the 12px `.ovside` gap: the drag grips and 49g `OVSP_REST` count on it.
+- ⚠Text that sat on `--nx-panel` is on `--nx-bg` here: ★the inline green burn chip (`.sbn`) fell to 4.49:1 in the white tone, so it keeps the panel fill there.
+- ⚠The sheet loads last and wins every specificity tie. Taking a fill away also has to answer for what an older rule drew for that fill: ★«Confirm — send» was white on `--nx-bg` (1.09:1), and inset focus rings on inverted boxes fell to 1.05-2.52:1. ⇒ `look_check.mjs` part a opens the request form and focuses these controls.
+- ⚠A window with its own copy of the sheet follows a switch only through `popTheme` (90): `strWins` and `ARCH_CW.w`. Add a new one there.
+- ⚠A style switch leaves the status bar's HTML the same, so `buildSbar` skips `sbFit`. ⇒ `lookFit` clears `.sbh` and calls `sbFit` itself; clearing `_sh` instead would replace every node of the bar.

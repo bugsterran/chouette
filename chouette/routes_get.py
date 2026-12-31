@@ -70,7 +70,7 @@ _PAGE_GZ = [None]      # compressed once per process, on the first gzip request
 #   so injected markup cannot run script.
 # ⚠Any on*= attribute, javascript: URL or new inline/popup script is blocked unless page.py hashes it.
 # ⚠'unsafe-inline' stays in style-src only: style= attributes are used everywhere.
-# ⚠img-src data: — the favicon (index.html, FAV_DOT swap in 15-alarms.js) is a data: SVG. No blob:/web fonts are used.
+# ⚠img-src data: — the favicon (index.html, FAV_DOT swap in 15-alarms.js) is a data: SVG. No blob: is used; the one web font is our own file (font-src 'self').
 # ⚠Adding an external host (CDN, update check, other port) means widening this string — see docs/dev/traps/security.md «CSP: adding an external source».
 PAGE_CSP = ("default-src 'self'; script-src 'self' " + " ".join(PAGE_SCRIPT_HASHES) + "; style-src 'self' 'unsafe-inline'; "
             "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
