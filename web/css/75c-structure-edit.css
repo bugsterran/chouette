@@ -20,7 +20,7 @@
 .sedbar button,.sedf button{padding:3px 10px;font-size:11px;background:transparent;color:var(--nx-t2,#aab4c3);
   border:1px solid var(--nx-rule,#2a3442);border-radius:5px;cursor:pointer}
 .sedbar button:hover,.sedf button:hover{color:var(--nx-t1,#dfe5ee);border-color:var(--nx-info,#3a6fb8)}
-.sedf button.on{color:var(--nx-t1,#dfe5ee);background:var(--nx-info-bg,#1d2b42);border-color:var(--nx-info,#3f6ea8)}
+html[data-ui] .sedf button.on,html[data-ui] .sedf button.on:hover{color:#fff;background:var(--nx-info-bg,#1d2b42);border-color:var(--nx-info,#3f6ea8)}
 .sedf button:disabled,.sedbar button:disabled{opacity:.5;cursor:default}
 /* Preview: meta line · diff · sticky bottom bar. */
 .sedp{height:auto;min-height:100%}

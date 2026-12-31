@@ -56,7 +56,7 @@ html[data-theme=light] .plnlh>small.plnln{color:color-mix(in srgb,var(--nx-info,
 .plnag.plnagrn{background:color-mix(in srgb,var(--nx-info,#5899f3) 7%,transparent);border-radius:4px}   /* tagged subs of the open run = a faint blue tone (no side stripe); untagged ones keep the plain group */
 .plw .plnl .plnagr.tlnm{flex:none;display:flex;width:100%;min-height:24px;padding:2px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden}
 .plw .plnl .plnagr.tlnm>b{flex:0 1 auto;min-width:0;font-size:11.5px;font-weight:500}
-.plw .plnl .plnagr:hover{background:var(--nx-hover,#1b1e23)}
+html[data-ui=next][data-ui] .plw .plnl .plnagr:hover{background:var(--nx-hover,#1b1e23)}   /* ⚠data-ui twice: one still ties with the generated twin of .plnagr.tlnm above, which comes later (00-core) */
 .plw .plnl .plnagr:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .plnagr.quiet{opacity:.55}
 .plw .plnl .plnagr .tlagd~.tlagt{display:none}   /* ⚠the narrow list let the 110px type chip squeeze the description to 0; type stays in the row title. Only beside a description: with descriptions off the type is the label */
@@ -74,7 +74,7 @@ html[data-ui] .plw aside.plnl.plnlc{padding:4px 0;border:0;background:none;overf
 #plnltip{position:fixed;z-index:250;transform:translateY(-50%);display:flex;flex-direction:column;gap:1px;max-width:280px;padding:5px 9px;background:var(--nx-panel,#121417);border:1px solid var(--nx-rule,#252629);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:12px;line-height:1.35;color:var(--nx-t2,#909298);pointer-events:none;white-space:nowrap}
 #plnltip b{color:var(--nx-t1,#cdcedc);overflow:hidden;text-overflow:ellipsis}#plnltip span{overflow:hidden;text-overflow:ellipsis}   /* rail dot label (48j plNowTipShow): fixed on body so the scrolling rail cannot clip it */
 .plnlrd.plnlrp::after{content:'';position:absolute;left:7px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--nx-info,#5899f3);animation:plr 1.5s cubic-bezier(.4,0,.6,1) infinite;pointer-events:none}   /* working only: the dot ripples outward in the work colour (plr = 60-sessions.css); selection is the static neutral ring on the 24px edge */
-@media (prefers-reduced-motion:reduce){.plnlrd.plnlrp::after{animation:none;background:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--nx-info,#5899f3) 55%,transparent);left:5px;top:5px;width:14px;height:14px}}
+@media (prefers-reduced-motion:reduce){html[data-ui] .plnlrd.plnlrp::after{animation:none;background:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--nx-info,#5899f3) 55%,transparent);left:5px;top:5px;width:14px;height:14px}}
 .plnlrd.on{box-shadow:inset 0 0 0 2px var(--nx-t1,#cdcedc)}.plnlrd.on::before{left:6px;top:6px;width:12px;height:12px}   /* selected session: neutral ring on the 24px edge + larger dot, so it is not colour-only and differs from the blue focus ring */
 .plnames .mvdot{margin-left:5px;vertical-align:1px}
 .plagrun{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 10px}   /* 48h read-only Chouette pipeline run */
@@ -280,7 +280,7 @@ html[data-ui=next] .plw .plcvt .plzv{color:var(--nx-t1)}
 .plro{display:contents}.plro .plpal,.plro .plpan,.plro .plnt{pointer-events:none;opacity:.55}   /* borrowed pipeline (48h): no editing controls */
 .plpal{min-height:0;overflow:auto;border:1px solid #2b3545;border-radius:6px;padding:4px;box-sizing:border-box}
 .plph{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:#8b95a5;margin:4px 2px}
-.plph .plti{flex:1;min-width:0;font:inherit;font-weight:700;color:var(--nx-t1,#e6e6e6);background:transparent;border:1px solid transparent;border-radius:4px;padding:1px 4px}.plph .plti:is(:hover,:focus){border-color:var(--nx-rule,#252629);background:var(--nx-field,#1a1c20)}   /* stage title, renamed in place */
+.plph .plti{flex:1;min-width:0;font:inherit;font-weight:700;color:var(--nx-t1,#e6e6e6);background:transparent;border:1px solid transparent;border-radius:4px;padding:1px 4px}html[data-ui] .plph .plti:is(:hover,:focus){border-color:var(--nx-rule,#252629);background:var(--nx-hover,#1b1d20)}   /* stage title, renamed in place */
 .pldiff .plwarnrun{color:var(--nx-warn,#e0a53d);margin:4px 2px}
 .plpi{font-size:12px;line-height:16px;padding:1px 6px;margin:2px 0;border:1px solid #2b3545;border-radius:4px;cursor:grab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none;display:block;width:100%;box-sizing:border-box;text-align:left;font-family:inherit;color:inherit;background:none}
 /* «Stage catalog» group folds (48d plPalette): one line per item — name, graded mark, tool dot, «+ Add» — so it fits a 190px palette at 900 */

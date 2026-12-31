@@ -316,6 +316,8 @@ html[data-theme=light] .tlnm u.tlwtc,html[data-ui=next][data-theme=light] .tlnm 
 .tlbr2{font-style:normal;color:#7d90ab;font-weight:700;flex:0 0 auto;
   font-family:ui-monospace,Menlo,monospace}
 .tlrk:hover .tlbr2{color:#b8cbe6}
+/* Grey tone: the connector fell to 4.11 on the hovered agent row and 3.54 on the linked-file row, the type chip to 4.40 */
+html[data-ui] :is(.plnagr:hover,.tlr.tlrfh) .tlbr2,html[data-ui] .plnagr:hover .tlagt{color:color-mix(in srgb,var(--nx-t2,#909298) 50%,var(--nx-t1,#cdcedc))}
 .tlrs:hover .tlb{opacity:.7}
 .tlage{font-style:normal;color:#6b7688}
 /* Hidden session count — same family as `.tlage` (header-row side info). ⚠Do not use `.tlsi`,

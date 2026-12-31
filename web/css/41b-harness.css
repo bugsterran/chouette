@@ -78,7 +78,7 @@ html[data-theme=light] .hnfailb{color:#b0473a;border-color:#e6c0b9}
 html[data-theme=light] .hnst-none{background:#b8bcc6}
 html[data-theme=light] .hnst-ok{background:var(--nx-ok,#2a7d43)}   /* #4fb08a was 2.43:1 on light panels (non-text needs 3) */
 html[data-theme=light] .hncol{background:var(--nx-panel);border-color:var(--nx-rule)}
-html[data-theme=light] .hncol.hntool{background:transparent}
+html[data-theme=light] .hncol:is(.hntool,.hnempty){background:transparent}
 html[data-theme=light] .hnc,html[data-theme=light] .hnef,html[data-theme=light] .hnsc{border-color:var(--nx-rule)}
 html[data-theme=light] .hncn{color:var(--nx-t1)}
 .hnco,.hnro{cursor:pointer}

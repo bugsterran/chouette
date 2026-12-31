@@ -163,7 +163,7 @@ console.log(JSON.stringify(R.map(r => [plNowRun({ cwd: '/w', plrun: [r] }, 'idle
         self.assertIn("#plnltip{position:fixed;", css)
         self.assertIn(".plnlrd.plnlrp::after{", css)
         self.assertIn("animation:plr ", css.split(".plnlrd.plnlrp::after{", 1)[1].split("}", 1)[0])
-        self.assertIn("@media (prefers-reduced-motion:reduce){.plnlrd.plnlrp::after{animation:none;", css)
+        self.assertIn("@media (prefers-reduced-motion:reduce){html[data-ui] .plnlrd.plnlrp::after{animation:none;", css)
         self.assertIn(".plnlrd.plnld-need::before{background:var(--nx-warn", css)
 
     def test_r5_rail_dot_click_expands_and_picks(self):

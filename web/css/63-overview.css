@@ -168,7 +168,7 @@ html[data-ui=next][data-ui] .ovw .ovc-need .tmgo:hover{background:var(--nx-err,#
 .ovw .plnow-ok,.ovw .plnow-fail,.ovw .plnow-end{color:var(--nx-t3,#8b95a5)}   /* finished = muted; ✓/✗ carries the outcome (no red/green text: light-theme contrast) */
 .ovw .plnagr.tlnm{flex:none;display:flex;flex-wrap:wrap;align-items:center;width:100%;min-height:24px;padding:2px 6px;background:none;border:0;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow:hidden}
 .ovw .plnagr.tlnm>b{flex:0 1 auto;min-width:0;font-size:11.5px;font-weight:500}
-.ovw .plnagr:hover{background:var(--nx-hover,#1b1e23)}
+html[data-ui=next][data-ui] .ovw .plnagr:hover{background:var(--nx-hover,#1b1e23)}   /* ⚠data-ui twice: one still ties with the generated twin of .plnagr.tlnm above, which comes later (00-core) */
 .ovw .plnagr:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .ovw .plnagr .tlagd~.tlagt{display:none}
 .ovw .plnagr>.plnow{flex:0 0 100%;padding-left:22px}   /* wrapping subagent row: full basis puts the line under the name */
@@ -219,6 +219,9 @@ html[data-ui=next][data-ui] .ovw .ovc-need .tmgo:hover{background:var(--nx-err,#
 .ovv-pass{color:var(--nx-ok,#71c269)}.ovv-fail{color:var(--nx-err,#e5484d)}.ovv-stop,.ovv-unknown{color:var(--nx-t3,#8b95a5)}
 .ovw .ovrun .plev{flex:0 0 100%;min-width:0;padding-left:2px;font-size:11px;font-weight:600;color:var(--nx-ok,#71c269);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ovw .ovrun .plev.plevng{color:var(--nx-err,#e5484d)}
+/* On the hover fill --nx-ok is 4.40 in white and --nx-err 4.01 in grey: one step stronger there. ⚠.ovw on the .plev pair: the generated twin of `.ovw .ovrun .plev` outranks a shorter selector */
+html[data-ui] .ovrun:hover .ovv-pass,html[data-ui] .ovw .ovrun:hover .plev:not(.plevng){color:color-mix(in srgb,var(--nx-ok,#71c269) 85%,var(--nx-t1,#cdcedc))}
+html[data-ui] .ovrun:hover .ovv-fail,html[data-ui] .ovw .ovrun:hover .plev.plevng,html[data-ui] .ovsec:hover .ovsev-critical:not(.z) b{color:color-mix(in srgb,var(--nx-err,#e5484d) 70%,var(--nx-t1,#cdcedc))}
 .ovsev{flex:none;font-size:11px;color:var(--nx-t2,#a8b3c4)}
 .ovsev b{font-weight:700;color:var(--nx-t1,#cdcedc)}
 .ovsev-critical:not(.z) b{color:var(--nx-err,#e5484d)}.ovsev-high:not(.z) b{color:var(--nx-warn,#fad83e)}
