@@ -33,6 +33,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sessions: the context percentage is right in more cases: a session resumed past 400K tokens, a window set as `350k` or below 100K in the settings `env`, a setting saved after the session started, and recently ended sessions.
 - Contributing: the leak scan again finds a private address made only of common or very short words, such as `admin@` or `me@` at a mail provider.
 - Contributing: `docs/dev/FEATURES.md` now lists every place a new tab and a new background thread must be registered.
+- Docs: the user guide and the hook, configuration, structure and MCP pages were checked line by line against the program, and labels, steps and limits that no longer matched were corrected in both languages. Following the Gemini, Cursor or Codex hook steps literally left every hook broken, because the `<PYTHON>` placeholder was not mentioned.
+- MCP: `chouette_file_peers` reports a new file that git does not track yet as uncommitted. It said "clean".
+- Mailbox: `watch.sh` follows `MAILBOX_HOME`, the old name of `MAILBOX_DIR`. It locked that folder but read mail from the default one.
+- Backup: `backup.sh` also keeps the pi extension, the Codex config example, `ask-gemini` and `hooks/pyrun.sh`.
+- Settings: with no auto-compact window set, the text names the real default (400K on a 1M model). It said that the model window decides.
+- Settings: the "Approvals" commands say how to run them from a clone, where there is no `chouette` command.
+- Hooks: `ext-hooks/demo.sh` prints English messages with the current product name.
 
 ## [0.31.0] - 2026-12-30
 

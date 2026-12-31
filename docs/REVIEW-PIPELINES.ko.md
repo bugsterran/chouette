@@ -79,7 +79,7 @@
 | 리뷰어가 읽는 규칙 파일 | `REVIEW.md` 또는 `.claude/review-guide.md`, 그리고 `AGENTS.md`/`CLAUDE.md` | `AGENTS.md` 의 «Code Review Rules» 절 | `.gemini/styleguide.md` + `.gemini/config.yaml` |
 | 단계 실행 방식 | Agent 도구 서브에이전트, 설명에 `[pl:<name>/<stage>]` 태그. Find 는 한 메시지에서 서브에이전트 둘 | 한 세션이 단계를 차례로 돈다. 단계는 셸 명령 `echo "[pl:<name>/<stage>]"` 로 시작하고 `[pl-end:<name>/<stage>]`(또는 `…\|fail]`)로 끝낸다 | Codex 와 같은 셸 마커 |
 | Chouette 지원 | 단계 표시, 순서·agent·model 확인(`pl_mark.py`, `pl_flow.py`), 커밋 전 `guards`. 다른 모델 계열로 돈 단계 에이전트에는 주황 «≠» 표시(표시만) | 마커와 다음 단계 안내(`pl_mark.py` / `pl_flow.py --platform codex`). guards 없음. ⚠훅 입력 형식은 실제 CLI 로 확인하지 않았다 | 마커와 안내(`--platform gemini`). guards 없음. ⚠입력 형식은 실제 CLI 로 확인하지 않았다 |
-| 템플릿 | 이 저장소의 리뷰(`chouette-change`, 여기는 «설계» 와 «리뷰-찾기» 도 판정)와 같은 단계 | CLI 에서 미검증 | CLI 에서 미검증 |
+| 템플릿 | 이 저장소 파이프라인(`chouette-change`, 여기는 «설계» 와 «리뷰-찾기» 도 판정)의 리뷰 단계와 같은 방식 | CLI 에서 미검증 | CLI 에서 미검증 |
 
 - `model` 은 `inherit|fable|opus|sonnet|haiku` 만 받는다. Codex·Gemini 템플릿은 `inherit` 이라 CLI 자체 모델을 쓴다.
 - Codex·Gemini 에서 `agent` 는 이름표일 뿐이다. 확인하는 곳이 없다.

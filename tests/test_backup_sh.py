@@ -42,6 +42,21 @@ class BackupSh(unittest.TestCase):
         self.assertIn("a.py", names)
         self.assertIn("web/js/00-x.js", names)                 # directories recurse, no «web/js:» junk names
 
+    def test_every_hook_file_is_archived(self):
+        want = []
+        for d in ("hooks", "ext-hooks"):
+            os.makedirs(os.path.join(self.code, d))
+            for f in os.listdir(os.path.join(os.path.dirname(SRC), d)):
+                if f != "__pycache__" and not f.startswith(".") and ".bak" not in f:
+                    want.append(d + "/" + f)
+                    open(os.path.join(self.code, d, f), "w", encoding="utf-8").close()
+        r = self.run_backup()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with tarfile.open(self.archives()[0]) as t:
+            names = t.getnames()
+        self.assertIn("ext-hooks/pi-extension.ts", want)
+        self.assertEqual(sorted(set(want) - set(names)), [])
+
     def test_failed_tar_leaves_no_archive_and_keeps_old_ones(self):
         os.makedirs(os.path.join(self.data, "backup"))
         old = [os.path.join(self.data, "backup", "mailbox-202601%02d-000000.tar.gz" % i) for i in range(1, 11)]

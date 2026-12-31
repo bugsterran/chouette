@@ -7,9 +7,9 @@ Chouette only copies the command to the clipboard; you run it in a terminal.
 
 ## Rules
 
-- Chouette never runs a shell, git or a session. Claude Code starts sessions (`claude -w <name> --tmux` creates a worktree, starts a session and opens a tmux/iTerm2 pane); Chouette watches them.
+- Chouette never runs a shell or a session, and writes with git only through the opt-in «Branch actions» feature. Claude Code starts sessions (`claude -w <name> --tmux` creates a worktree, starts a session and opens a tmux/iTerm2 pane); Chouette watches them.
 - ⚠ No endpoint that spawns processes from the page. With Host and Origin checks, local HTTP would still be a path to remote code execution.
-- ⚠ No checkout, merge, rebase or push. They change the working folder under a running agent. Use a terminal or Claude.
+- ⚠ No checkout, merge, rebase or push unless that feature is on (off by default, each after a confirm). They change the working folder under a running agent. Use a terminal or Claude.
 
 ## Steps
 

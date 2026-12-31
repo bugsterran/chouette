@@ -14,6 +14,7 @@
 set -euo pipefail
 
 HOME_DIR="${MAILBOX_DIR:-${MAILBOX_HOME:-$HOME/.mailbox-mcp}}"   # data dir
+export MAILBOX_DIR="$HOME_DIR"   # ⚠monitor_stream.py reads only MAILBOX_DIR
 CODE_DIR="$(cd "$(dirname "$0")" && pwd)"
 ME="${1:-${MAILBOX_ME:-}}"
 

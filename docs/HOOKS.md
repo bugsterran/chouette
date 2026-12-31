@@ -34,13 +34,13 @@ The plugin (`scripts/build_plugin.py`) registers the thirteen hooks other than `
 same thirteen hooks with this clone's paths; it writes nothing unless `--write` (shows the diff, asks, backs up, then merges into `settings.json`). `--remove` takes them out again, in every account folder ([Uninstall](GETTING-STARTED.md#uninstall)). ⚠Use the plugin or the manual blocks, not both (every hook would run twice).
 
 ⚠`pl_mark.py` and `pl_flow.py` are the only hooks that deny a tool call (plugin or manual), and only in a
-project with `.claude/pipelines/*.json` (details below). Every other hook only adds context or writes a marker.
+project with `.claude/pipelines/*.json` (details below); `perm_approve.py` can also pass on your own «Allow»/«Deny» when «Approvals» is on. Every other hook only adds context or writes a marker.
 
 ### Claude Code Stop hook
 
 `mailbox_stop.py` serves sessions that do not run `watch.sh`. With mail waiting it prints
 `{"decision":"block","reason":"..."}` so the model reads its inbox before going idle. The reason holds only the count
-and senders (`bob(DM)`, or `bob(<room> r1)` with the Korean word for "room").
+and senders (`bob(DM)`, or `bob(room r1)`).
 
 | Check | Rule |
 |---|---|
@@ -76,7 +76,7 @@ delivered with its body.
 | Target | `to` is the id; `sid` absent or equal to this `session_id` |
 | Newer than | max(`relay_t`, now − 24 h) |
 | Not seen | no `hooked` or `ack` for it. ⚠`delivered` does not count; a watcher writes it within ~1 s and only notifies. |
-| Cap | 3 oldest per stop, 24000 characters in total; the rest waits, never cut. A body over 20000 (`DM_MAX`) ends with a Korean "truncated — read the full text with mailbox_inbox, id N" note. |
+| Cap | 3 oldest per stop, 24000 characters in total; the rest waits, never cut. A body over 20000 (`DM_MAX`) ends with "… (truncated — read the full text with mailbox_inbox, id N)". |
 
 - Delivered even with a live watcher. Write order: `relay_t` (staged as `pending` when two-phase), stdout, then a
   `hooked` row in `acks.jsonl` (two-phase: at the promoting stop).
@@ -131,7 +131,7 @@ settings does not count. The line also asks the session to tell its subagents.
 | Gemini · Cursor · Copilot | nothing injected at start |
 
 This hook, `pl_mark.py` and `pl_flow.py` also read the pipelines of projects the session works in outside its cwd
-when the cwd has none (git roots of Bash `cd` targets and transcript `cwd` in the transcript tail, never paths only read; cached in `plbrief/<session_id>.dirs`; the mailbox folder excluded). `pl_flow.py` also scans when the cwd has pipelines: if several projects own `<name>.json` it picks the best fit (stage title, stage agent = `subagent_type`) and keeps it for the run (`proj`).
+when the cwd has none (git roots of Bash `cd` targets and transcript `cwd` in the transcript tail, never paths only read; cached in `plbrief/<session_id>.dirs`; the mailbox folder excluded). `pl_flow.py` also scans when the cwd has pipelines: if several projects own `<name>.json`, the cwd project wins, then the open run's project, then the latest `cd` target; the fit (stage title, stage agent = `subagent_type`) only ranks projects outside those.
 
 ### subagent_brief.py
 
@@ -148,8 +148,8 @@ from `GET /api/agent/file`. Once per (session, file, peer) per 10 min. ⚠Advice
 ### pl_mark.py
 
 A Bash description starting `[pl:<name>/<stage>]` writes `plmark/<session_id>.json`; `[pl:-]` or a tagged
-Agent/Task/SendMessage clears it. Stores pipeline, stage, time and cwd only. The first Agent/Task without any
-`[pl:` tag in a project with pipelines is denied every time with a «tag it or use `[pl:-]`» reason.
+Agent/Task/SendMessage clears it. Stores pipeline, stage, time and cwd only. Every Agent/Task without a
+`[pl:` tag in a project with pipelines is denied with a «tag it or use `[pl:-]`» reason.
 
 ### pl_flow.py
 
@@ -163,7 +163,8 @@ hook prints nothing and exits 0, so no stage is checked.
   the next stage, the current stage's `onFail.goto` or pending return, or the current stage while it has work in flight.
   A continued run keeps its start and records the idle stretch (last activity to resume) in `gp` (newest 16), which is
   left out of its total time. A jump forward past unrun stages
-  (`onlyOnJump` stages excepted) is denied once per skipped stage; dispatching again passes. Earlier stages always pass;
+  (`onlyOnJump` stages excepted) is denied every time until each skipped stage is run or declared with `[pl-skip:<name>/<stage>] <reason>`.
+  Earlier stages pass, but from the last stage an earlier tag starts a new run (denied as a jump unless it is the first stage);
   tagging the current stage's `onFail.goto` counts a loop round and returns to it (or `onFail.then`).
 - Pre: that loop-back is denied when every agent of the current stage's pass ended its report with `VERDICT: CLEAN` or
   `VERDICT: PASS` (read from the end of each subagent transcript; only agent ids and the count of returned dispatches are stored);
@@ -193,7 +194,7 @@ hook prints nothing and exits 0, so no stage is checked.
   or untagged `git commit` in a project with pipelines is denied once, listing them; the retry passes. ⚠Manual
   setups need the `Edit|Write|MultiEdit|NotebookEdit` matcher for `pl_flow.py` (re-run `setup-claude`).
 - Strict mode (per-project opt-in): `.claude/pipelines/_policy.json` = `{"enforce": "writes"}`. With no open run, every
-  Edit/Write/MultiEdit/NotebookEdit and untagged `git commit` is denied (not once), listing each pipeline with its `use`
+  Edit/Write/MultiEdit/NotebookEdit and `git commit` is denied (not once), listing each pipeline with its `use`
   line; a subagent is denied only when the session has no un-ended run. `[pl-none:explore]` is accepted but unlocks no
   edits; the other categories are refused with a pointer to the `quick-fix` pipeline. A missing or other value keeps the
   deny-once behaviour; «Apply» off bypasses it.
@@ -210,10 +211,11 @@ hook prints nothing and exits 0, so no stage is checked.
   the model to offer a draft pipeline and write `.claude/pipelines/<name>.json` only after the user agrees; once per
   project per 7 days.
 - Main's `git commit` closes this session's open runs of that project; a commit described `[pl:-]` closes none, one
-  tagged `[pl:<name>/<stage>]` closes only `<name>`.
+  tagged `[pl:<name>/<stage>]` closes only `<name>`, and only when no stage is left after it.
 - Run end (last stage, `[pl-end:]`, main's `git commit`): if `<data dir>/eval/<repo key>/seeds.json` exists it starts
   `scripts/pl_eval.py score --auto` detached (no wait, no output); errors are swallowed and never block the call.
-- Silent when «Apply» is off, the pipeline file is missing or bad, or the stage title does not match.
+- Silent when «Apply» is off or the pipeline file is missing or bad. A dispatch with an unknown stage title is denied
+  with the list of stages.
 
 #### Guards (`hooks/pl_guard.py`, Claude Code only)
 
@@ -267,7 +269,7 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 | `gradle`/`./gradlew` test tasks, `check`, `build`; `mvn`/`./mvnw` `test`, `verify` | test · check · build |
 | `npm`/`pnpm`/`yarn`/`bun` (`run`) `test`·`build`·`check`·`lint`, also `test:unit`, `build-lib` | test · build · check · lint |
 | `vitest`, `jest`, `mocha`, `playwright test` (also through `npx`), `node --test` | test |
-| `pytest`, `python -m pytest`/`unittest`, `manage.py test`, `go test`, `cargo test`·`nextest run`·`build` | test · build |
+| `pytest`, `python -m pytest`/`unittest`, `python manage.py test`, `go test`, `cargo test`·`nextest run`·`build` | test · build |
 | a `gate` string of `<repo>/.claude/pipelines/*.json` (whitespace-normalised) | `gate-*`, step `gate` if no kind word |
 | `gh run watch`/`view` `<id> --exit-status` (no `-R`/`--repo`) | kind `ci` row: `rc`, repo, short commit only |
 
@@ -421,7 +423,7 @@ Claude Code runs every hook on an event; outputs are combined and a `deny` from 
 |---|---|---|---|
 | `mailbox_stop.py` | block stop (mail count, senders; relay bodies) | `continue:false` elsewhere: see [two-phase](#claude-code-stop-hook), mail comes again next stop. Another block: both reasons reach the model | remove from settings (silent for a cwd without an id in `identity.json`) |
 | `mailbox_wake.py` | wake an idle session (exit 2) | not affected; it waits in the background (exits at once under `claude -p`/SDK, which would wait for it; SDK-hosted sessions get mail at their next Stop via `mailbox_stop.py`, no idle wake) | remove from settings (same cwd rule) |
-| `invite_notice.py` | inject context | a blocked prompt loses the line; invites already shown are not repeated on prompts, only at the next `SessionStart` | `mailbox_watch` off drops the wake notice only; `identity-skip.json` drops the unregistered notice |
+| `invite_notice.py` | inject context | a blocked prompt loses the line; invites already shown at a prompt are not repeated at later prompts; each `SessionStart` lists them all | `mailbox_watch` off drops the wake notice only; `identity-skip.json` drops the unregistered notice |
 | `pipelines_brief.py` | inject context | a blocked prompt loses the brief; resent at the next `SessionStart` or pipeline change | `pipeline_apply` off |
 | `subagent_brief.py` | inject context | not affected | remove from settings |
 | `file_peers_notice.py` | inject context | a denied edit still counts as noticed (10 min per file and peer) | remove from settings (silent while the viewer is down) |
@@ -490,10 +492,11 @@ and mail hooks keep their own lists. Every place: [EXTENDING](EXTENDING.md#regis
 | `SessionEnd` | `done`, listed under «Recently ended sessions» for 12 h | same | same | `sessionEnd` | same |
 
 - Other platforms use the Codex mapping. ⚠Only Gemini, Codex, Cursor and Copilot were checked; otherwise pass `--event <name>`.
-- The blocked mark and «needs me» badge stay until the CLI's next event, `SessionEnd` or a dead pid — never by age.
+- The blocked mark stays until the CLI's next event, `SessionEnd` or a dead pid — never by age.
   Any other row silent for 24 h (`EXT_TTL_S`) is deleted. Rows survive restarts (`ext-sessions.json`).
 - A dead pid or silence while busy lists the row as `done` at once; it folds like `SessionEnd`. The next event brings it back.
-- A hook row has no transcript, cost, context or git data and no resume chip. The model name is cut to 20 characters.
+- A hook row has no context data and no resume chip; cost is an estimate, only for CLIs with a token reader. The model
+  name is cut to 40 characters.
 
 `ext_hook.py` options: `--platform` (required), `--event`, `--url` or `CHOUETTE_HOOK_URL` (default port: `CHOUETTE_PORT` >
 config `port` > 8799), `--dry-run` (body to stderr), `MAILBOX_DIR` (log location). It forwards `session_id`, `cwd`,
@@ -512,7 +515,7 @@ hooks; nothing shows when every entry is present. «Later» hides it per CLI.
 
 - Detected: Cursor (`cursor-agent`, or `agent` when `~/.cursor` exists) → `~/.cursor/hooks.json` · Codex (`codex`) →
   `$CODEX_HOME/hooks.json` · Gemini (`gemini`) → its `settings.json` · Copilot (`copilot`) →
-  `$COPILOT_HOME/hooks/chouette.json` (default `~/.copilot`; a Chouette-owned file, created if missing). Installed = on `PATH` or the config folder exists.
+  `$COPILOT_HOME/hooks/chouette.json` (default `~/.copilot`; a Chouette-owned file, created if missing). Installed = on `PATH` or the config folder exists (Cursor: the commands above or `~/.cursor/cli-config.json`).
 - «Connect» shows a diff, writes only after confirm, and adds only the missing entries of the example file
   (`<PYTHON>` and `<MAILBOX_CODE_DIR>` filled in). Your hook entries are kept in order (the `hooks` value is re-serialised, so its formatting may change); every other
   top-level key stays byte for byte. Codex and
@@ -526,7 +529,7 @@ hooks; nothing shows when every entry is present. «Later» hides it per CLI.
 ### Gemini CLI
 
 Merge `ext-hooks/gemini-settings-example.json` into `~/.gemini/settings.json` (or `$GEMINI_CLI_HOME/.gemini`),
-replacing `<MAILBOX_CODE_DIR>`. Timeouts are in ms. `AfterAgent` also runs `gemini_mail_stop.py`, which applies the
+replacing `<PYTHON>` and `<MAILBOX_CODE_DIR>`. «Connect» does not add the mailbox server: copy `mcpServers.mailbox` from the example by hand. Timeouts are in ms. `AfterAgent` also runs `gemini_mail_stop.py`, which applies the
 Stop hook rules above; Gemini sends `reason` as a new prompt. `gemini_mailbox_mcp.sh` starts the mailbox MCP.
 
 - Id: `identity.json["gemini:<physical cwd>"]`, else `<folder>-gemini`. ⚠Never `identity.json[cwd]`: that is the
@@ -548,7 +551,7 @@ at turn end with nothing pending it blocks with «`mailbox_wait`, do the task, r
   `{"model": {"disableLoopDetection": true}}` in the worker folder.
 - ★About $0.024 per empty round, one per hour. After `CHOUETTE_MAIL_WORKER_MAX_IDLE` (3) empty rounds it goes idle.
 - ⚠While waiting the TUI shows «Running a tool»; it is not hung. ⚠The worker folder decides what it can read.
-- Gemini only. Codex ignores `.mail-worker`: it waits in the Stop hook instead (below), with no model call per round.
+- Gemini only. Codex ignores `.mail-worker`; with `--wait` it waits in the Stop hook instead (below), with no model call per round.
 
 </details>
 
@@ -560,14 +563,14 @@ chat-file growth, exit 125). It shows as a child row of the calling session (`ex
 ### Cursor CLI
 
 Copy `ext-hooks/cursor-hooks-example.json` to `~/.cursor/hooks.json` or `<project>/.cursor/hooks.json` (form
-`{"version":1,"hooks":{"<event>":[{"command":"..."}]}}`). ★Checked on macOS with Cursor CLI 2026.10.22 (2026-10-24).
+`{"version":1,"hooks":{"<event>":[{"command":"..."}]}}`), replacing `<PYTHON>` and `<MAILBOX_CODE_DIR>`. ★Checked on macOS with Cursor CLI 2026.10.22 (2026-10-24).
 
 - Events are camelCase. `afterAgentThought` and `afterAgentResponse` carry model text and are never sent.
 - Cursor sends no base `cwd` (tool events send `""`), so the folder is the first `workspace_roots` entry. `session_id`
   equals `conversation_id`. `user_email` and `tool_input` are dropped.
 - `stop` forwards token counts only (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` as
   `usage`) plus `generation_id` (as `gen_id`), so «Today» and the Timeline count each turn once. They are kept for 7 days
-  in `ext-hooktok.json` (data dir) and survive `sessionEnd`. ⚠`agent -p` fires no hooks, so headless runs carry no tokens.
+  in `ext-hooktok.json` (data dir) and survive `sessionEnd`. ⚠`agent -p` sends no `stop`, so headless runs carry no tokens.
 - ⚠Cursor reads stdout of `before*`/`preToolUse` hooks as a decision; `ext_hook.py` prints nothing.
 - ⚠`cursor-agent -p` sends no `beforeSubmitPrompt`/`stop`: a headless row keeps its last state until `sessionEnd`.
 - Interactive order: `sessionStart`, `beforeSubmitPrompt`, tool events, `stop`; `/quit` sends `sessionEnd`.
@@ -603,7 +606,7 @@ Copy `ext-hooks/copilot-hooks-example.json` to `~/.copilot/hooks/chouette.json` 
 
 ### Codex CLI
 
-Copy `ext-hooks/codex-hooks-example.json` to `~/.codex/hooks.json`. Checked with Codex 0.156.1; timeouts in seconds.
+Copy `ext-hooks/codex-hooks-example.json` to `~/.codex/hooks.json`, replacing `<PYTHON>` and `<MAILBOX_CODE_DIR>`. Checked with Codex 0.156.1; timeouts in seconds.
 
 - ⚠Codex ignores the entries until approved with `/hooks`, and again after every edit (it stores a hash). Do not
   default to `--dangerously-bypass-hook-trust`.

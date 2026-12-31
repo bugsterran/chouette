@@ -195,6 +195,8 @@ const reverted = async () => { reset(); TYPED = '300000'; GET = () => ({ok: true
   // every other MPERR family: set under en, repainted under ko
   const both = () => { const e = pane(); LANG = 'ko'; const k = pane(); LANG = 'en'; return [e, k]; };
   const errOf = k => { const e = vm.runInContext('mpErrTxt(MPERR.' + k + ')', c); LANG = 'ko'; const o = vm.runInContext('mpErrTxt(MPERR.' + k + ')', c); LANG = 'en'; return [e, o]; };
+  const cs = c.cfgSet; c.cfgSet = (a, b, x) => a + b + x;   // with the help text
+  reset(); vm.runInContext('MPSRV.keys.cc_compact_window.value = null', c); R.unset = both(); c.cfgSet = cs;
   reset(); TYPED = '10'; await vm.runInContext("mpCcSet('cc_compact_window', null)", c); R.fCheck = both();
   reset(); TYPED = '10'; vm.runInContext("MPACON = true; MPSRV.cc_accts = [{label: '<w>', path: '/w/settings.json', auto: true, window: 450000, err: null}]", c);
   await vm.runInContext('mpAcctApply()', c); R.fAcct = errOf('cc_acct0');
@@ -229,6 +231,10 @@ class ReRead(unittest.TestCase):
 
     def test_revert_note_then_same_value_apply_not_checking(self):
         self.assertNotIn("Checking…", self.R["same"])
+
+    def test_unset_window_names_the_real_default(self):
+        self.assertIn("Unset now, so Claude Code uses its default: 400K on a 1M model, the model window otherwise.", self.R["unset"][0])
+        self.assertIn("1M 모델은 400K", self.R["unset"][1])
 
     def test_note_follows_language(self):
         self.assertIn("적용 안 됨 — 실행 중인 Claude Code 가 파일을 되돌렸습니다 (450000)", self.R["ko"])

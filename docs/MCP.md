@@ -34,7 +34,7 @@ claude mcp add --scope user chouette -- /usr/bin/python3 "$PWD/mcp/chouette_mcp.
 - `chouette_todo` works from any CLI that has this server registered. `sid` defaults to the parent Claude process's session, else empty.
 - The advice line copies the saver hook's verdict (`.saver-view.json` `lv` and stage); the server has no rule of its own.
   The hook (`~/.claude/hooks/saver.py`) is optional and not shipped. Without it, or without its snapshot, `chouette_quota`
-  still returns usage, with no stage and the advice «no pace verdict». If the projected empty time is before the 5h reset, the advice is a warning instead.
+  still returns usage, with no stage and the advice «no pace data yet». If the projected empty time is before the 5h reset, the advice is a warning instead.
 
 ## Implementation
 

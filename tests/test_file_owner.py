@@ -48,6 +48,7 @@ class Base(unittest.TestCase):
                                          "files": [{"st": "M", "path": p} for p in self.dirty]})
         fo._FO.update(at=0.0, off={}, per={}, who={})
         fo._FO_GIT.clear()
+        fo._FO_UNTR.clear()
         self.now = _clock.NOW
         _freeze(self)
 
@@ -409,6 +410,18 @@ class TestConflict(Base):
         self.main("s1", [edit_line(self.now - 100, "Edit", self.p("a.py"))])
         self.main("s2", [edit_line(self.now - 50, "Edit", self.p("a.py"))])
         self.assertEqual(fo.conflicts(live("s1", "s2"), self.now), [])
+        self.assertEqual(fo._dirty(self.repo, self.now), set())
+        self.assertTrue(fo._untracked(self.repo, self.p("a.py")))
+        self.assertFalse(fo._untracked(self.repo, self.p("b.js")))
+
+    def test_untracked_folder_matches_its_files_only(self):
+        fo.wt_files = lambda cwd: (200, {"ok": True, "cwd": cwd, "n": 1, "files": [{"st": "??", "path": "pkg/"}]})
+        fo._dirty(self.repo, self.now)
+        got = [fo._untracked(self.repo, self.p(f)) for f in ("pkg/x.py", "pkg/sub/x.py", "pkg2/x.py", "pkg.py")]
+        self.assertEqual(got, [True, True, False, False])
+        fo.wt_files = lambda cwd: (504, {"ok": False})
+        fo._dirty(self.repo, self.now + fo.FO_TTL)
+        self.assertFalse(fo._untracked(self.repo, self.p("pkg/x.py")))    # a failed status keeps no old list
 
     def test_wt_owners_shape_and_warn(self):
         self.main("s1", [edit_line(self.now - 100, "Edit", self.p("a.py"))])
@@ -583,11 +596,13 @@ class CacheBounds(unittest.TestCase):
     def test_fo_git_bounded(self):
         saved_git, saved_wt = dict(fo._FO_GIT), fo.wt_files
         fo._FO_GIT.clear()
+        fo._FO_UNTR.clear()
         fo.wt_files = lambda root: (200, {"files": []})
         try:
             for i in range(fo.FO_GIT_MAX * 3):
                 fo._dirty("/nope/r%d" % i, 1000.0)
                 self.assertLessEqual(len(fo._FO_GIT), fo.FO_GIT_MAX)
+                self.assertLessEqual(len(fo._FO_UNTR), fo.FO_GIT_MAX)
             self.assertIn("/nope/r%d" % (fo.FO_GIT_MAX * 3 - 1), fo._FO_GIT)
         finally:
             fo.wt_files = saved_wt

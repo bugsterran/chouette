@@ -38,20 +38,20 @@ Copy `config.example.json`. Keys starting with `_` are comments. An unknown key 
 | `saver_view_path` | string | `"~/.claude/hooks/.saver-view.json"` | Snapshot written by an external saver hook (not shipped). Missing file: no saver chip or advice line. Optional `levels` (`[{lv, cap, rules}]`) and `how` (strings) fill Settings › «Saver mode» › «What each level does»; absent or malformed = fold hidden. |
 | `saver_hook_dir` | string | `"~/.claude/hooks"` | Folder of the saver hook's `.saver-force.json` and goal file. Absolute or `~`, no `..`. |
 | `hook_session_patterns` | string list | `[]` | Regexes for the working dirs of hook-spawned sessions; matches are hidden. |
-| `launchd_label_prefix` | string | `"io.chouette"` | `--label viewer` prints `<prefix>.viewer`. Used by `ext-hooks/demo.sh` and the MCP down hint. The shipped plists do not read it. |
+| `launchd_label_prefix` | string | `"io.chouette"` | `--label viewer` prints `<prefix>.viewer`. Used by the CLI service commands (`start --install-service`, `status`, `stop`, `doctor`), the MCP down hint and `ext-hooks/demo.sh`. The shipped plists do not read it. |
 | `launchd_labels` | object | `{"viewer": "", "watch": "", "databackup": ""}` | Full label per job. Non-empty overrides `<prefix>.<name>`. |
 | `quota_probe` | bool | `false` | While the quota lookup returns 429, send one paid Haiku call (`max_tokens 1`, about $0.00002; ~$0.02/month if 429 all month) every 120 s to read the credit ratio from headers. ⚠ Sends inference requests with the Claude Code sign-in token outside Claude Code; Anthropic's terms may restrict that for third-party tools — leave it off unless you accept the risk. |
 | `quota_lookup` | bool | `true` | `false`: never read the OAuth token from the keychain or call `api.anthropic.com`. The 5h/7d figures in the status bar go blank. ⚠ The lookup reuses the Claude Code sign-in token outside Claude Code (read-only usage call); Anthropic's terms may restrict use of subscription credentials by third-party tools. See [SECURITY.md](../SECURITY.md). |
 | `keep_awake` | bool | `true` | `false`: never hold `caffeinate` while sessions work. |
 | `mail_idle_min` | int | `10` | Whole minutes unread mail may wait on a session that no mailbox watch will wake before its row is flagged. Below 1 counts as 1. A non-integer (e.g. `7.5`) is ignored with a warning. |
 | `compact_history` | list of `["YYYY-MM-DD", int\|null]` | `[]` | Auto-compact threshold history: date it took effect, tokens (`null` = off). Dates strictly ascending, at most 50 rows, values 1000..10000000. `[]` = only the current setting. |
-| `port` | int | `8799` | Viewer port, 1024..65535. Out of range is rejected, not clamped. See [Port](#port). |
+| `port` | int | `8799` | Viewer port. Settings and `start --port` accept 1024..65535 and refuse anything else (not clamped). See [Port](#port). |
 | `features` | object `{id: bool}` | `{}` | Feature toggles (`features/<id>.json`). A missing id uses the default of that feature file. A feature whose dependency is off is off. Unknown ids are refused. |
 | `pipeline_apply` | `{mode, projects}` | `{"mode": "auto", "projects": {}}` | Pipelines tab «Apply». `mode`: `auto`, `ask` or `off`. `projects`: `{absolute path: mode}`, at most 200. Read by `hooks/pipelines_brief.py`. |
 | `mailbox_watch` | `{mode, projects}` | `{"mode": "on", "projects": {}}` | Settings «Mailbox watch». `mode`: `on` or `off`; `projects` as above, longest prefix wins. Read by the SessionStart hook. |
 | `claude_roots` | list of `{dir, label}` | `[]` | Extra Claude Code config dirs to read. See [Several Claude accounts](#several-claude-accounts). |
 
-Server-side keys apply after a viewer restart.
+Server-side keys apply after a viewer restart; `features` saved in Settings applies at once.
 
 ### Port
 
@@ -67,9 +67,9 @@ Running sessions pick it up after their restart. `--port` on the CLI never touch
 
 If you run Claude Code with several config dirs (one per account, via `CLAUDE_CONFIG_DIR`), Chouette finds them: the default account
 (`$CLAUDE_CONFIG_DIR`, else `~/.claude`), `~/.claude` when the viewer runs with `CLAUDE_CONFIG_DIR`, every `~/.claude-*` with a
-`projects/` folder, and `claude_roots` in `config.local.json` (restart to apply; `/` and your home are refused).
-A root's label is its `claude_roots` label, else its name in the Orbit registry (`~/.claude-accounts`), else the folder name.
-A root shows as signed in when its `.claude.json` names a different account than the default account. Sessions of other accounts resume with `CLAUDE_CONFIG_DIR`; usage, files and failures cover all roots; the settings and tools views use the default account only.
+`projects/` folder, signed-in folders registered in `~/.claude-accounts`, and `claude_roots` in `config.local.json` (restart to apply; `/` and your home are refused).
+A root's label is its `claude_roots` label, else its name in the Orbit registry (`~/.claude-accounts`), else the folder name without `.claude-`.
+A root shows as signed in when its `.claude.json` names a different account than the default account. Sessions of other accounts resume with `CLAUDE_CONFIG_DIR`; usage, files and failures cover all roots; the Tools view uses the default account only.
 On screen (account bands, status-bar layer, «Main account», pickers): [GUIDE](GUIDE.md#check-whether-quota-lasts-until-the-reset).
 Browser-side keys (UIS): `mbAcctPick.<view>` per view (`hist`, `tok`, `retro` included; «All accounts» by default), `mbKpiAcct` for «Show in bar». The older «Only main account» setting carries over once as the Sessions pick.
 While another account is main, the plan, token estimates and pace (default account's) are hidden.
@@ -85,8 +85,8 @@ Settings › «Preferences» and «Features» (feature toggles, «Mailbox watch�
 
 | Route | Body | Response |
 |---|---|---|
-| `GET /api/prefs` | | `{ok, path, keys:{k:{value, default, src, restart:true}}, mailbox_watch, ...}`; `src` is `env`, `file`, `default` or `claude` |
-| `POST /api/prefs/set` | `{key, value}` or `{key, reset:true}` | `{ok, value, restart:true}`; 400 `{ok:false, err}`; 403 without the viewer Origin |
+| `GET /api/prefs` | | `{ok, path, keys:{k:{value, default, src, restart:bool}}, mailbox_watch, ...}`; `src` is `env`, `file`, `default` or `claude` |
+| `POST /api/prefs/set` | `{key, value}` or `{key, reset:true}` | `{ok, value, restart:bool}` (`false` for `features` and the two Claude keys); 400 `{ok:false, err}`; 403 without the viewer Origin |
 
 - ⚠ A key set by an environment variable is read-only (`src:"env"`).
 - Writes go to a temp file and are renamed into place, with a `.bak`. Unknown and `_` keys in the file are kept.
@@ -99,7 +99,7 @@ Two keys write Claude Code's `settings.json` (`src:"claude"`) — the default ac
 | `cc_auto_compact` | `autoCompactEnabled` | bool | Absent = `true`. |
 | `cc_compact_window` | `autoCompactWindow` | int | 50000..1000000; out of range is rejected, not clamped. Also adds `[today, value]` to `compact_history` (same date replaced). |
 
-- ⚠ Only these two keys, plus the OTEL port above, are ever written. Every other byte stays the same.
+- ⚠ A save here writes only these two keys, plus the OTEL port above. Every other byte stays the same.
 - With 2+ accounts a «Per account» switch appears: each account gets its own row, prefilled from its current values. After a preview + confirm only accounts whose values changed are written, each with a backup.
 - A missing or symlinked extra account is skipped, never created.
 - They apply to new Claude Code sessions; no viewer restart. `reset` is not supported.
@@ -118,7 +118,7 @@ Two keys write Claude Code's `settings.json` (`src:"claude"`) — the default ac
 | `MAILBOX_VIEWER_ME` | `chouette/config.py` | `viewer_me` | Name on viewer posts. |
 | `MAILBOX_VIEWER_ROOM` | `chouette/config.py` | `default_room` | Room the viewer opens. |
 | `CHOUETTE_PORT` | server, CLI, MCP, hooks | `port` | Viewer port. |
-| `CLAUDE_CONFIG_DIR` | server, MCP | `~/.claude` | Claude Code config root: transcripts, `settings.json`, skills/agents/plugins, and `.claude.json` inside it (unset: `~/.claude.json`). |
+| `CLAUDE_CONFIG_DIR` | server, MCP, hooks | `~/.claude` | Claude Code config root: transcripts, `settings.json`, skills/agents/plugins, and `.claude.json` inside it (unset: `~/.claude.json`). |
 | `CHOUETTE_LAUNCHD_LABEL` | `mcp/chouette_mcp.py` | from config | Viewer job label in the MCP down hint. |
 | `CHOUETTE_QUOTA_PROBE` | `chouette/quota.py` | `quota_probe` | `1` / `0`: paid quota probe on / off. |
 | `CHOUETTE_QUOTA_LOOKUP` | `chouette/quota.py` | `quota_lookup` | `1` / `0`: allow / forbid the keychain read and quota API call. |
@@ -133,7 +133,8 @@ Two keys write Claude Code's `settings.json` (`src:"claude"`) — the default ac
 | `MAILBOX_BODY_CAP` | `monitor_stream.py` | `3000` | Characters of a body printed. |
 | `MAILBOX_SKIP_QUIET_S` | `monitor_stream.py` | `1800` | Warn if nothing was delivered for this long. |
 | `MAILBOX_MCP_SRC` | `backup.sh` | `~/projects/mailbox-mcp` | Mailbox MCP server checkout included in code backups. |
-| `CHOUETTE_EVIDENCE` | `scripts/check.sh`, `hooks/ev_hook.py` | `$MAILBOX_DIR/evidence.jsonl` | Gate and test run record file (one JSON line per run, only counts and the test tool's name; per repo, the last 200 are kept past 400 lines or 320 KB). |
+| `MAILBOX_MCP_DIR` | `ext-hooks/gemini_mailbox_mcp.sh` | `~/projects/mailbox-mcp` | Mailbox MCP server checkout the launcher starts. |
+| `CHOUETTE_EVIDENCE` | `scripts/check.sh` and other gate scripts, `hooks/` | `$MAILBOX_DIR/evidence.jsonl` | Gate and test run record file (one JSON line per run, only counts and the test tool's name; per repo, the last 200 are kept past 400 lines or 320 KB). |
 
 - ⚠ The launchd watch daemon starts without `MAILBOX_ME`; its identity comes from `self.*`. An empty or wrong `self.ids` drops or misattributes mail.
 - ⚠ `self.ids[0]` (or `MAILBOX_ME`) names the cursor file `stream-<id>.cursor`. Changing it starts a new cursor.
@@ -199,8 +200,8 @@ on `Access is denied`, rerun from «Run as administrator». Restart: `schtasks /
 
 | Script | Includes | Output | Keeps |
 |---|---|---|---|
-| `backup.sh` (manual) | `*.py`, `*.sh`, `config.example.json`, `hooks/`, `ext-hooks/`, `config.local.json`, `$MAILBOX_MCP_SRC/{src,pyproject.toml}` | `$MAILBOX_DIR/backup/mailbox-<stamp>.tar.gz` | 10 |
-| `backup-data.sh` (launchd) | `bus.jsonl`, `acks.jsonl`, `cards.jsonl`, `rooms.json`, `profiles.json`, `identity.json` | `$MAILBOX_DIR/backup/data/mailbox-data-<stamp>.tar.gz` | 7; skipped if unchanged |
+| `backup.sh` (manual) | `*.py`, `*.sh`, `chouette/`, `web/`, `features/`, `config.example.json`, `hooks/`, `ext-hooks/`, `config.local.json`, `$MAILBOX_MCP_SRC/{src,pyproject.toml}` | `$MAILBOX_DIR/backup/mailbox-<stamp>.tar.gz` | 10 |
+| `backup-data.sh` (launchd) | `bus.jsonl`, `acks.jsonl`, `cards.jsonl`, `rooms.json`, `room-admin.json`, `room-tags.json`, `profiles.json`, `identity.json` | `$MAILBOX_DIR/backup/data/mailbox-data-<stamp>.tar.gz` | 7; skipped if unchanged |
 
 Cursors, PID files and presence are excluded: restoring them would rewind delivery. Backups stay on the local machine.
 

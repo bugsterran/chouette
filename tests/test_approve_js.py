@@ -356,6 +356,8 @@ class ApproveJs(unittest.TestCase):
         self.assertIn("Registered · D1766400000000", self.R["cfgReg"])
         self.assertIn("<code class=apvcmd>chouette approve reset</code>", self.R["cfgReg"])
         self.assertNotIn("<button", self.R["cfgReg"])
+        for k, cmd in (("cfg127", "arm"), ("cfgLocal", "arm"), ("cfgReg", "reset")):   # a clone has no `chouette` command
+            self.assertIn("chouette approve %s</code> (running from a clone: in its folder, type python3 -m chouette instead" % cmd, self.R[k])
         self.assertIn("Could not read the passkey state", self.R["cfgErr"])
         self.assertNotIn("data-mpf=apvreg", self.R["cfgErr"])
         self.assertNotIn("data-mpf", self.R["cfgOff"])
@@ -489,6 +491,8 @@ class ApproveHookRowJs(unittest.TestCase):
         self.assertIn(">Connected: personal<", R["both"])
         self.assertIn(">Hook not connected: a&lt;b&gt;, c&quot;d<", R["both"])
         self.assertNotIn("Could not check", R["both"])
+        self.assertIn('</code><button class="strp" data-mpf="apvcopy">', R["both"])   # the JSON line is no `chouette` command: no clone hint
+        self.assertNotIn("running from a clone", R["both"])
         self.assertIn(">Connected: personal<", R["on"])
         self.assertNotIn("Hook not connected", R["on"])
         self.assertTrue(R["stk"])

@@ -68,6 +68,20 @@ class TestFile(Patch):
         self.assertEqual([e["unit"] for e in out["editors"]], ["main", "bbbbbbbb"])
         self.assertNotIn(SECRET, json.dumps(out))
 
+    def test_untracked_file_is_uncommitted(self):
+        fo, root = ab._fo, os.path.normpath(ROOT)
+        self.patch(fo, "index", lambda n=None: {})
+        self.patch(fo, "_FO_GIT", {})
+        self.patch(fo, "_FO_UNTR", {})
+        self.patch(fo, "wt_files", lambda c: (200, {"files": [{"st": "??", "path": "new.py"}, {"st": "??", "path": "pkg/"}]}))
+        self.patch(ab, "_edit_target", lambda x: {"cwd": root, "path": ""})
+        self.patch(ab, "_exists", lambda p: not p.endswith("typo.py"))
+        got = {f: ab.brief_file(f, root, rows=[], now=1.0)["uncommitted"]
+               for f in ("new.py", "pkg/sub/x.py", "pkg2/x.py", "pkg/typo.py")}
+        self.assertEqual(got, {"new.py": True, "pkg/sub/x.py": True, "pkg2/x.py": False, "pkg/typo.py": False})
+        self.patch(fo, "wt_files", lambda c: (504, {"ok": False}))
+        self.assertIsNone(ab.brief_file("new.py", root, rows=[], now=1000.0)["uncommitted"])   # git failed: unknown
+
     def test_missing_file_flagged(self):
         self.patch(ab._fo, "index", lambda n=None: {})
         self.patch(ab, "_edit_target", lambda x: None)

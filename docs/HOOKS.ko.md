@@ -34,12 +34,12 @@
 같은 훅 13개를 출력만 한다. `--write` 를 붙이면 diff 를 보여 주고 묻고 백업한 뒤 `settings.json` 에 합친다. `--remove` 는 모든 계정 폴더에서 다시 뺀다([제거](GETTING-STARTED.ko.md#제거)). ⚠플러그인과 수동 등록 중 하나만 쓴다(둘 다 하면 훅이 모두 두 번 돈다).
 
 ⚠도구 호출을 거부하는 훅은 `pl_mark.py`, `pl_flow.py` 뿐이고(플러그인·수동 모두), `.claude/pipelines/*.json` 이 있는 프로젝트에서만이다
-(아래 참고). 나머지 훅은 문맥을 더하거나 표시 파일을 쓸 뿐이다.
+(아래 참고). «승인» 이 켜져 있으면 `perm_approve.py` 도 직접 누른 «허용»/«거부» 를 전달한다. 나머지 훅은 문맥을 더하거나 표시 파일을 쓸 뿐이다.
 
 ### Claude Code Stop 훅
 
 `mailbox_stop.py` 는 `watch.sh` 를 돌리지 않는 세션을 위한 것이다. 메일이 있으면 `{"decision":"block","reason":"..."}`
-를 출력해서 모델이 쉬기 전에 편지함을 읽게 한다. reason 에는 개수와 보낸 사람(`bob(DM)`, `bob(방 r1)`)만 들어간다.
+를 출력해서 모델이 쉬기 전에 편지함을 읽게 한다. reason 에는 개수와 보낸 사람(`bob(DM)`, `bob(room r1)`)만 들어간다.
 
 | 검사 | 규칙 |
 |---|---|
@@ -72,7 +72,7 @@ Stop 의 `context_window_size` 로 메인 세션의 컨텍스트 창 크기도 �
 | 대상 | `to` 가 그 아이디, `sid` 가 없거나 이 `session_id` 와 같음 |
 | 기준 시각 | max(`relay_t`, 지금 − 24시간) |
 | 안 본 것 | 그 글의 `hooked` 나 `ack` 가 없음. ⚠`delivered` 는 치지 않는다. 감시기가 1초 안에 쓰고 알리기만 한다. |
-| 상한 | 한 번에 오래된 것 3개, 합계 24000자. 나머지는 기다리고 자르지 않는다. 20000자(`DM_MAX`)를 넘는 본문은 «… (잘림 — mailbox_inbox 로 전문 확인, id N)» 로 끝난다. |
+| 상한 | 한 번에 오래된 것 3개, 합계 24000자. 나머지는 기다리고 자르지 않는다. 20000자(`DM_MAX`)를 넘는 본문은 "… (truncated — read the full text with mailbox_inbox, id N)" 로 끝난다. |
 
 - 감시기가 살아 있어도 건넨다. 쓰는 순서는 `relay_t`(두 단계면 `pending`), stdout, 그다음 `acks.jsonl` 의 `hooked` 행이다(두 단계면 확정하는 Stop 에서).
 - ⚠다른 출처의 `kind:"relay"` 행은 일반 메일이다.
@@ -124,7 +124,7 @@ git 저장소이고, 같은 폴더의 `ev_hook.py` 가 `Bash` 의 `PostToolUse` 
 | Gemini · Cursor · Copilot | 시작 시 넣지 않음 |
 
 이 훅과 `pl_mark.py`·`pl_flow.py` 는 cwd 밖에서 세션이 작업하는 프로젝트의 파이프라인도 읽는다. cwd 에 파이프라인이 있으면 cwd 만 본다(대화 기록 끝부분의 Bash `cd`
-대상·기록의 `cwd` 의 git 루트, 읽기만 한 경로는 제외, `plbrief/<session_id>.dirs` 에 캐시. 메일박스 폴더는 제외). `pl_flow.py` 는 cwd 에 파이프라인이 있어도 찾는다. 같은 이름 `<name>.json` 이 여럿이면 단계 제목·단계 에이전트(`subagent_type`)가 맞는 쪽을 골라 실행(`proj`)에 기억한다.
+대상·기록의 `cwd` 의 git 루트, 읽기만 한 경로는 제외, `plbrief/<session_id>.dirs` 에 캐시. 메일박스 폴더는 제외). `pl_flow.py` 는 cwd 에 파이프라인이 있어도 찾는다. `<name>.json` 을 가진 프로젝트가 여럿이면 cwd 프로젝트, 열린 실행의 프로젝트, 가장 최근 `cd` 대상 순으로 고른다. 단계 제목·단계 에이전트(`subagent_type`)가 맞는지는 그 밖의 프로젝트끼리 순위를 매길 때만 본다.
 
 ### subagent_brief.py
 
@@ -156,7 +156,8 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
   연다. 잇는 경우는 다음 단계, 현재 단계의 `onFail.goto` 나 대기 중인 복귀 단계, 진행 중인 작업이 있는 현재 단계다.
   이어진 실행은 시작 시각을 그대로 두고, 멈춘 구간(마지막 활동부터 재개까지)을 `gp`(최신 16개)에 기록해 전체 시간에서 뺀다.
   아직 안 돈 단계를 건너뛰는 앞쪽 점프는
-  건너뛴 단계마다 한 번 거절된다(`onlyOnJump` 단계는 제외). 다시 보내면 통과한다. 앞 단계는 늘 통과하고, 현재 단계의
+  건너뛴 단계를 모두 돌리거나 `[pl-skip:<name>/<stage>] <이유>` 로 선언할 때까지 매번 거절된다(`onlyOnJump` 단계는 제외).
+  앞 단계는 통과하지만, 마지막 단계에서 앞 단계 태그를 쓰면 새 실행이 열린다(첫 단계가 아니면 건너뛰기로 거절된다). 현재 단계의
   `onFail.goto` 로 돌아가면 반복 한 번으로 세고 끝나면 그 단계(또는 `onFail.then`)로 돌아온다.
 - Pre: 현재 단계의 이번 회차 에이전트가 모두 보고를 `VERDICT: CLEAN` 이나 `VERDICT: PASS` 로 끝냈으면 그 되돌아가기는
   거절된다(각 서브에이전트 기록 끝부분을 읽고, 저장하는 것은 에이전트 id 와 돌아온 호출 수뿐). `BLOCKING`/`FAIL` 이 있거나,
@@ -182,7 +183,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
   선언도 열린 실행도 없으면, 파이프라인이 있는 프로젝트에서 메인 세션의 첫 Edit/Write 나 태그 없는 `git commit` 을 목록과 함께
   한 번 거부하고 다시 하면 통과한다. ⚠수동 등록이면 `pl_flow.py` 에 `Edit|Write|MultiEdit|NotebookEdit` 매처가 필요하다(`setup-claude` 다시 실행).
 - 엄격 모드(프로젝트별 선택): `.claude/pipelines/_policy.json` 이 `{"enforce": "writes"}` 이면, 열린 실행이 없을 때
-  Edit/Write/MultiEdit/NotebookEdit 와 태그 없는 `git commit` 을 매번 거부하고 파이프라인마다 이름과 `use` 한 줄을 보여 준다.
+  Edit/Write/MultiEdit/NotebookEdit 와 `git commit` 을 매번 거부하고 파이프라인마다 이름과 `use` 한 줄을 보여 준다.
   서브에이전트는 세션에 끝나지 않은 실행이 하나도 없을 때만 거부한다. `[pl-none:explore]` 는 받지만 수정은 풀지 않고, 다른 분류는
   `[pl:quick-fix/수정]` 안내와 함께 거부한다. 파일이 없거나 다른 값이면 지금처럼 한 번만 거부하고, «Apply» 를 끄면 건너뛴다.
 - 보안 수정 잠금(`_policy.json` 불필요): `<data dir>/plreq.json` 에 저장소 X 의 `security-fix` 요청이 24시간 안에 보내졌고
@@ -192,10 +193,10 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 - 한 프로젝트에서 7일 안에 `[pl-none:no-fit]` 이 세 번째로 선언되면, 사용자에게 이 일에 맞는 파이프라인 초안을 제안하고 동의한 뒤에만
   `.claude/pipelines/<name>.json` 을 쓰라는 문맥을 더한다(횟수·프로젝트 경로만, 거부하지 않음). 프로젝트마다 7일에 한 번.
 - 메인의 `git commit` 은 이 세션에서 그 프로젝트의 열린 실행을 닫는다. 설명이 `[pl:-]` 인 커밋은 아무것도 닫지 않고,
-  `[pl:<name>/<stage>]` 태그가 붙은 커밋은 `<name>` 만 닫는다.
+  `[pl:<name>/<stage>]` 태그가 붙은 커밋은 그 뒤에 남은 단계가 없을 때만 `<name>` 하나를 닫는다.
 - 실행이 끝나면(마지막 단계 · `[pl-end:]` · 메인의 `git commit`) `<data dir>/eval/<repo key>/seeds.json` 이 있을 때만
   `scripts/pl_eval.py score --auto` 를 떼어 띄운다(기다리지 않고 출력 없음). 오류는 삼키고 호출을 막지 않는다.
-- «적용» 이 꺼져 있거나, 파이프라인 파일이 없거나 깨졌거나, 단계 제목이 맞지 않으면 조용하다.
+- «적용» 이 꺼져 있거나 파이프라인 파일이 없거나 깨졌으면 조용하다. 없는 단계 제목으로 보낸 호출은 단계 목록과 함께 거절된다.
 
 #### 가드 (`hooks/pl_guard.py`, Claude Code 만)
 
@@ -248,7 +249,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 | `gradle`/`./gradlew` 테스트 태스크·`check`·`build`, `mvn`/`./mvnw` `test`·`verify` | test · check · build |
 | `npm`/`pnpm`/`yarn`/`bun` (`run`) `test`·`build`·`check`·`lint`, `test:unit`·`build-lib` 도 | test · build · check · lint |
 | `vitest`, `jest`, `mocha`, `playwright test`(`npx` 로 불러도), `node --test` | test |
-| `pytest`, `python -m pytest`/`unittest`, `manage.py test`, `go test`, `cargo test`·`nextest run`·`build` | test · build |
+| `pytest`, `python -m pytest`/`unittest`, `python manage.py test`, `go test`, `cargo test`·`nextest run`·`build` | test · build |
 | `<repo>/.claude/pipelines/*.json` 의 `gate` 문자열(공백 정규화) | `gate-*`, 종류 단어가 없으면 단계 `gate` |
 | `gh run watch`/`view` `<id> --exit-status`(`-R`/`--repo` 없이) | 종류 `ci` 줄: `rc`, 저장소, 짧은 커밋만 |
 
@@ -393,7 +394,7 @@ Claude Code 는 한 이벤트의 훅을 모두 돌린다. 출력은 합쳐지고
 |---|---|---|---|
 | `mailbox_stop.py` | 멈춤 차단(메일 개수·보낸 사람, 전달은 본문) | 다른 훅의 `continue:false`: [두 단계](#claude-code-stop-훅) 참고, 다음 멈춤에 같은 메일이 다시 온다. 같이 막으면 두 reason 이 모두 모델에 간다 | 설정에서 뺀다(`identity.json` 에 아이디가 없는 cwd 에서는 조용) |
 | `mailbox_wake.py` | 쉬는 세션 깨우기(exit 2) | 영향 없음. 뒤에서 기다린다(`claude -p`/SDK 는 이 훅을 기다리므로 바로 끝낸다. SDK 로 띄운 세션은 쉬는 중에 깨우지 않고 다음 멈춤에 `mailbox_stop.py` 로 받는다) | 설정에서 뺀다(cwd 규칙 같음) |
-| `invite_notice.py` | 문맥 추가 | 프롬프트가 막히면 그 줄은 사라진다. 이미 보인 초대는 프롬프트마다 반복하지 않고 다음 `SessionStart` 에만 다시 보인다 | `mailbox_watch` off 는 깨우기 안내만 끈다. `identity-skip.json` 은 미등록 안내만 끈다 |
+| `invite_notice.py` | 문맥 추가 | 프롬프트가 막히면 그 줄은 사라진다. 프롬프트에서 이미 보인 초대는 다음 프롬프트에 반복하지 않는다. `SessionStart` 마다 전부 다시 보인다 | `mailbox_watch` off 는 깨우기 안내만 끈다. `identity-skip.json` 은 미등록 안내만 끈다 |
 | `pipelines_brief.py` | 문맥 추가 | 프롬프트가 막히면 목록은 사라진다. 다음 `SessionStart` 나 파이프라인 변경 때 다시 보낸다 | `pipeline_apply` off |
 | `subagent_brief.py` | 문맥 추가 | 영향 없음 | 설정에서 뺀다 |
 | `file_peers_notice.py` | 문맥 추가 | 편집이 거부돼도 알린 것으로 친다(파일·상대별 10분) | 설정에서 뺀다(뷰어가 꺼져 있으면 조용) |
@@ -457,13 +458,13 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 | `PostToolUse` | `think` | `AfterTool` | 같음 | `postToolUse`, `postToolUseFailure` | 같음 |
 | `Stop` | `wait` | `AfterAgent` | `Stop`, `Interrupt` | `stop` | 같음 |
 | `Notification` | `ask`(막힘) | 같음 | `PermissionRequest` | 없음 | `PermissionRequest` |
-| `SessionEnd` | `done`, 12시간 «종료 n개 보기» 아래로 접힘 | 같음 | 같음 | `sessionEnd` | 같음 |
+| `SessionEnd` | `done`, 12시간 동안 «최근 끝난 세션» 에 보인다 | 같음 | 같음 | `sessionEnd` | 같음 |
 
 - 나머지 플랫폼은 Codex 변환을 쓴다. ⚠Gemini, Codex, Cursor, Copilot 만 확인했다. 이름이 다르면 `--event <이름>` 을 넘긴다.
-- 막힘 표시와 «나를 기다림» 배지는 CLI 의 다음 이벤트, `SessionEnd`, 프로세스 종료(pid)로만 사라진다. 시간으로는 지우지 않는다. 그 밖에 24시간(`EXT_TTL_S`) 조용한 행은 지운다.
+- 막힘 표시는 CLI 의 다음 이벤트, `SessionEnd`, 프로세스 종료(pid)로만 사라진다. 시간으로는 지우지 않는다. 그 밖에 24시간(`EXT_TTL_S`) 조용한 행은 지운다.
   행은 재시작해도 남는다(`ext-sessions.json`).
 - 프로세스 종료(pid)나 작업 중 무소식이면 바로 `done` 으로 보이고 `SessionEnd` 처럼 접힌다. 다음 이벤트가 오면 다시 살아난다.
-- 훅 행에는 대화 기록, 비용, 컨텍스트, git 정보와 이어 하기 칩이 없다. 모델 이름은 20자에서 자른다.
+- 훅 행에는 컨텍스트 정보와 이어 하기 칩이 없다. 비용은 추정치이고 토큰을 읽을 수 있는 CLI 에만 나온다. 모델 이름은 40자에서 자른다.
 
 `ext_hook.py` 옵션: `--platform`(필수), `--event`, `--url` 또는 `CHOUETTE_HOOK_URL`(기본 포트 `CHOUETTE_PORT` > 설정 `port` >
 8799), `--dry-run`(본문을 stderr 로), `MAILBOX_DIR`(로그 위치). `session_id`, `cwd`, `transcript_path`, `model`,
@@ -483,7 +484,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 
 - 찾는 것: Cursor(`cursor-agent`, 또는 `~/.cursor` 가 있을 때 `agent`) → `~/.cursor/hooks.json` · Codex(`codex`) →
   `$CODEX_HOME/hooks.json` · Gemini(`gemini`) → 그 `settings.json` · Copilot(`copilot`) →
-  `$COPILOT_HOME/hooks/chouette.json`(기본 `~/.copilot`, 슈에뜨 전용 파일이라 없으면 만든다). 설치됨 = `PATH` 에 있거나 설정 폴더가 있다.
+  `$COPILOT_HOME/hooks/chouette.json`(기본 `~/.copilot`, 슈에뜨 전용 파일이라 없으면 만든다). 설치됨 = `PATH` 에 있거나 설정 폴더가 있다(Cursor 는 위 명령 또는 `~/.cursor/cli-config.json`).
 - «연결» 은 diff 를 보여 주고 확인한 뒤에만 쓴다. 예시 파일의 항목 중 없는 것만 더한다(`<PYTHON>`, `<MAILBOX_CODE_DIR>`
   는 채워 넣는다). 사용자 훅 항목은 순서 그대로 남는다(`hooks` 값은 다시 직렬화되므로 서식은 바뀔 수 있다).
   그 밖의 최상위 키는 한 바이트도 바뀌지 않는다. Codex·Gemini 는 이벤트마다 새 그룹 하나를 붙이고
@@ -497,7 +498,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 ### Gemini CLI
 
 `ext-hooks/gemini-settings-example.json` 을 `~/.gemini/settings.json`(또는 `$GEMINI_CLI_HOME/.gemini`)에 합치고
-`<MAILBOX_CODE_DIR>` 를 바꾼다. 시간 단위는 ms 다. `AfterAgent` 는 `gemini_mail_stop.py` 도 부르는데, 위 Stop 훅과 같은
+`<PYTHON>`, `<MAILBOX_CODE_DIR>` 를 바꾼다. «연결» 은 메일박스 서버를 넣지 않는다. 예시의 `mcpServers.mailbox` 를 직접 옮긴다. 시간 단위는 ms 다. `AfterAgent` 는 `gemini_mail_stop.py` 도 부르는데, 위 Stop 훅과 같은
 규칙이고 Gemini 는 `reason` 을 새 프롬프트로 보낸다. 메일박스 MCP 는 `gemini_mailbox_mcp.sh` 가 띄운다.
 
 - 아이디: `identity.json["gemini:<물리 cwd>"]`, 없으면 `<폴더>-gemini`. ⚠`identity.json[cwd]` 는 쓰지 않는다. 같은
@@ -508,7 +509,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
   (`IneligibleTierError`, 0.61.0). AI Studio 키를 쓴다.
 - ★2026-09-24 끝까지 확인: 한 번 막힘, 편지함, "pong" 답장, ack.
 
-<details><summary>일꾼 모드: 쉬는 Gemini·Codex 가 메일을 기다린다</summary>
+<details><summary>일꾼 모드: 쉬는 Gemini 가 메일을 기다린다</summary>
 
 일꾼 모드(폴더에 `touch .mail-worker`, 또는 `CHOUETTE_MAIL_WORKER=1`)는 쉬는 Gemini 를 메일 대기 상태로 둔다. 턴이
 끝났는데 할 일이 없으면 «`mailbox_wait`, 일 하기, 같은 스레드로 답하기» 로 막는다.
@@ -519,10 +520,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
   일꾼 폴더에 `{"model": {"disableLoopDetection": true}}` 를 둔다.
 - ★빈 라운드 하나에 약 $0.024, 한 시간에 한 번. 빈 라운드가 `CHOUETTE_MAIL_WORKER_MAX_IDLE`(3)번 이어지면 쉰다.
 - ⚠기다리는 동안 TUI 에 «도구 실행 중» 이 보인다. 멈춘 것이 아니다. ⚠일꾼 폴더가 읽을 수 있는 파일을 정한다.
-- Codex(`Stop`, 켜는 법 같음): `[mcp_servers.mailbox]` 에 `tool_timeout_sec = 3600`. `codex exec` 는
-  `-c 'mcp_servers.mailbox.default_tools_approval_mode="approve"'` 도 필요하다.
-  ★0.163.0(2026-10-20): 연속 8번 막아도 받아들임, 반복 감지기 없음. 메일 → 답장 → 다시 막음 → 빈 라운드
-  `MAX_IDLE` 번 뒤 멈춤, `codex exec` 는 0 으로 끝남. 라운드마다 맥락을 다시 보낸다(입력 약 3.3만 토큰, 대부분 캐시).
+- Gemini 전용이다. Codex 는 `.mail-worker` 를 무시한다. 대신 `--wait` 를 붙이면 Stop 훅에서 기다린다(아래). 라운드마다 모델을 부르지 않는다.
 
 </details>
 
@@ -534,14 +532,14 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 ### Cursor CLI
 
 `ext-hooks/cursor-hooks-example.json` 을 `~/.cursor/hooks.json` 또는 `<프로젝트>/.cursor/hooks.json` 으로 복사한다(형식
-`{"version":1,"hooks":{"<event>":[{"command":"..."}]}}`). ★macOS, Cursor CLI 2026.10.22 로 확인했다(2026-10-24).
+`{"version":1,"hooks":{"<event>":[{"command":"..."}]}}`). `<PYTHON>`, `<MAILBOX_CODE_DIR>` 를 바꾼다. ★macOS, Cursor CLI 2026.10.22 로 확인했다(2026-10-24).
 
 - 이벤트 이름은 camelCase 다. `afterAgentThought`·`afterAgentResponse` 는 모델 글을 담고 있어 보내지 않는다.
 - Cursor 는 기본 `cwd` 를 보내지 않는다(도구 이벤트는 `""`). 그래서 폴더는 `workspace_roots` 의 첫 항목이다.
   `session_id` 는 `conversation_id` 와 같다. `user_email`, `tool_input` 은 버린다.
 - `stop` 은 토큰 수만 보낸다(`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` → `usage`)
   와 `generation_id`(→ `gen_id`). 그래서 «오늘»과 타임라인이 턴마다 한 번씩 센다. 데이터 폴더의 `ext-hooktok.json` 에
-  7일 동안 남고 `sessionEnd` 뒤에도 유지된다. ⚠`agent -p` 는 훅을 보내지 않으니 헤드리스 실행에는 토큰이 없다.
+  7일 동안 남고 `sessionEnd` 뒤에도 유지된다. ⚠`agent -p` 는 `stop` 을 보내지 않으니 헤드리스 실행에는 토큰이 없다.
 - ⚠Cursor 는 `before*`/`preToolUse` 훅의 stdout 을 결정으로 읽는다. `ext_hook.py` 는 아무것도 출력하지 않는다.
 - ⚠`cursor-agent -p` 는 `beforeSubmitPrompt`/`stop` 을 보내지 않는다. 헤드리스 행은 `sessionEnd` 까지 마지막 상태로 남는다.
 - 대화형 순서: `sessionStart`, `beforeSubmitPrompt`, 도구 이벤트, `stop`. `/quit` 은 `sessionEnd` 를 보낸다.
@@ -575,7 +573,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
 
 ### Codex CLI
 
-`ext-hooks/codex-hooks-example.json` 을 `~/.codex/hooks.json` 으로 복사한다. Codex 0.156.1 로 확인했고 시간 단위는 초다.
+`ext-hooks/codex-hooks-example.json` 을 `~/.codex/hooks.json` 으로 복사하고 `<PYTHON>`, `<MAILBOX_CODE_DIR>` 를 바꾼다. Codex 0.156.1 로 확인했고 시간 단위는 초다.
 
 - ⚠Codex 는 `/hooks` 로 승인하기 전까지 항목을 무시하고, 고칠 때마다 다시 승인해야 한다(해시를 저장한다).
   `--dangerously-bypass-hook-trust` 를 기본으로 쓰지 않는다.
@@ -594,7 +592,7 @@ CLI 가 `ext-hooks/ext_hook.py --platform <key>` 를 실행하면, 스크립트�
   ★0.163.0, 2026-10-21: 17초 만에 턴 실행, 훅 전부 실행, TUI 에 표시; ★0.164.0, 2026-10-24: 실험 플래그 없이도 같은
   호출이 동작.
   ⚠macOS/Linux 만. Windows 에서는 아무것도 띄우지 않는다.
-- 막고 기다리기(`--wait`, timeout 3600)는 사람 없이 도는 세션 전용이다. 입력이 메일·시간 초과·Esc 까지 대기열에 쌓인다.
+- 막고 기다리기(`--wait`, timeout 3600)는 사람 없이 도는 세션 전용이다. 최대 59분 기다린다(`CHOUETTE_MAIL_WAIT_S`, 60~3540). 입력이 메일·시간 초과·Esc 까지 대기열에 쌓인다.
 - 훅이 없어도(승인 전) 최근 10분 안에 rollout 이 바뀐 Codex 세션은 «훅 미연결» 표시가 붙은 행으로 나온다. 폴더와
   모델만 보이고 상태는 알 수 없다. 훅 이벤트가 들어오면 훅 행으로 바뀐다.
 - Cursor CLI 와 Copilot CLI 도 자기 폴더에서 같은 «훅 미연결» 행을 얻는다. Cursor 는 `~/.cursor/chats/*/<id>/` 파일이

@@ -34,7 +34,7 @@ claude mcp add --scope user chouette -- /usr/bin/python3 "$PWD/mcp/chouette_mcp.
 - `chouette_todo` 는 이 서버를 등록한 CLI 라면 어디서나 쓴다. `sid` 기본값은 부모 Claude 프로세스의 세션, 없으면 빈 값.
 - 조언 줄은 절약 훅의 판정(`.saver-view.json` 의 `lv` 와 수준)을 옮긴 것이다. 서버에는 자체 규칙이 없다.
   훅(`~/.claude/hooks/saver.py`)은 선택 사항이고 동봉하지 않는다. 훅이나 스냅숏이 없어도 `chouette_quota` 는 사용량을
-  답하고, 수준은 비우고 조언은 «no pace verdict» 가 된다. 예상 소진 시각이 5h 리셋보다 앞이면 조언이 경고로 바뀐다.
+  답하고, 수준은 비우고 조언은 «no pace data yet» 이 된다. 예상 소진 시각이 5h 리셋보다 앞이면 조언이 경고로 바뀐다.
 
 ## 구현
 

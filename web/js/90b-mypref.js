@@ -209,7 +209,7 @@ function mpCcPane(){
     cfgSeg(T('Auto-compact'), cfgOpt('mpcc', 'cc_auto_compact:on', T('On', 'state'), a.value === true) + cfgOpt('mpcc', 'cc_auto_compact:off', T('Off', 'state'), a.value === false))
     + note('cc_auto_compact'));
   h += cfgSet(T('Compact threshold (tokens)'), T("Auto-compacts about 33K tokens before this many (50000-1000000). A change is recorded in the auto-compact history under today's date.") + ' (autoCompactWindow)'
-      + (w.value == null ? ' · ' + T('Unset now, so the model window decides.') : ''),
+      + (w.value == null ? ' · ' + T('Unset now, so Claude Code uses its default: 400K on a 1M model, the model window otherwise.') : ''),
     '<input class="svin mpin" data-mpcin=cc_compact_window type=number min=50000 max=1000000 step=10000 value="' + esc('cc_compact_window' in MPDRAFT ? MPDRAFT.cc_compact_window : w.value == null ? '' : String(w.value))
       + '" aria-label="' + esc(T('Compact threshold (tokens)')) + '">' + cfgOpt('mpcc', 'cc_compact_window:set', T('Apply'), false) + note('cc_compact_window'), true);
   return h;

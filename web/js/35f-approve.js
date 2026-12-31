@@ -297,14 +297,15 @@ function apvCfgRow(){
   apvKeyLoad(!!(APVK && APVK.off));   // a 404 from before the feature was on is stale
   let ctl = '';
   const desc = T('Answer permission prompts from the work log with Touch ID or a passkey.');
+  const hint = ' ' + esc(T('(running from a clone: in its folder, type python3 -m chouette instead of chouette)'));
   if(!APVK) ctl = '<span class=mpnote>' + esc(T('Loading…')) + '</span>';
   else if(APVK.err) ctl = '<span class="mpnote err">' + esc(T('Could not read the passkey state')) + '</span>' + cfgOpt('mpf', 'apvchk', T('Check again'), false);
   else if(!APVK.supported) ctl = '<span class=mpnote>' + esc(T('Available on macOS only')) + '</span>';
   else if(APVK.passkey){
     const d = APVK.created && typeof MDCLK === 'function' ? ' · ' + MDCLK(new Date(APVK.created * 1000)) : '';
-    ctl = '<span class=mpnote>' + esc(T('Registered') + d) + '</span><span class=mpnote>' + esc(T('To remove it, run in a terminal:')) + ' ' + apvCmdHtml(APV_CMD_RESET) + '</span>';
+    ctl = '<span class=mpnote>' + esc(T('Registered') + d) + '</span><span class=mpnote>' + esc(T('To remove it, run in a terminal:')) + ' ' + apvCmdHtml(APV_CMD_RESET) + hint + '</span>';
   } else {
-    ctl = '<span class=mpnote>' + esc(T('Not registered')) + '</span><span class=mpnote>' + esc(T('To register, run in a terminal and enter the code it prints:')) + ' ' + apvCmdHtml(APV_CMD_ARM) + '</span>';
+    ctl = '<span class=mpnote>' + esc(T('Not registered')) + '</span><span class=mpnote>' + esc(T('To register, run in a terminal and enter the code it prints:')) + ' ' + apvCmdHtml(APV_CMD_ARM) + hint + '</span>';
     if(!apvLocal(location) && !APVK.demo){ const u = apvLocalUrl(location);
       ctl += '<span class=mpnote>' + esc(T('Passkeys work only on localhost — open Chouette at')) + ' <a class=apvlk href="' + esc(u) + '" target=_blank rel=noopener>' + esc(u) + '</a></span>'; }
     else ctl += '<input id=apvcode class=apvcode type=text maxlength=9 autocomplete=off spellcheck=false autocapitalize=characters placeholder="XXXX-XXXX" aria-label="'

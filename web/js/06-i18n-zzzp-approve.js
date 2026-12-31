@@ -46,6 +46,7 @@ Object.assign(I18N.ko, {
   'One-time code': '일회용 코드',
   'The code was wrong or has expired — run this again for a new one:': '코드가 틀렸거나 만료되었습니다 — 새 코드를 받으려면 다시 실행하세요:',
   'To remove it, run in a terminal:': '제거하려면 터미널에서 실행하세요:',
+  '(running from a clone: in its folder, type python3 -m chouette instead of chouette)': '(클론으로 쓰는 중이면 클론 폴더에서 chouette 대신 python3 -m chouette 로 실행하세요)',
   'Turn on Approvals and save to register a passkey.': '패스키를 등록하려면 승인 기능을 켜고 저장하세요.',
   'Approval hook': '승인 훅',
   'Hook not connected': '훅 미연결',

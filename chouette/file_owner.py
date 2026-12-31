@@ -44,8 +44,9 @@ _FO_BG = Refresher()             # a state() poll's scans ("scan") and git statu
 _FO_N = {}                       # fp -> {abs path: [edit ts, ...]} pruned to FO_KEEP_S (read with per; reset together)
 FO_N_MAX = 500                   # timestamps kept per (transcript, path): a runaway loop must not grow memory unbounded
 _FO_GIT = {}                     # repo root -> (at, set of abs paths uncommitted)
+_FO_UNTR = {}                    # repo root -> set of abs untracked paths (a new folder is one entry); written and evicted with _FO_GIT
 FO_GIT_MAX = 512
-_FO_GIT_LOCK = threading.Lock()  # guards _FO_GIT: background refreshes of several roots write and evict at once
+_FO_GIT_LOCK = threading.Lock()  # guards _FO_GIT and _FO_UNTR: background refreshes of several roots write and evict at once
 _FO_PIH = {}                     # pi session fp -> (sid, cwd, since) from its line-1 header (pruned with _FO)
 # index() memo: one /api/state poll calls index() 4x (conflicts + review._owned per item); rebuild only when a scan
 # committed (gen), the stores were swapped, or the advancing cut would drop an entry (nxt) — same output as a rebuild.
@@ -359,12 +360,22 @@ def _dirty_run(root, now):
     # ⚠wt_files lists untracked ("??") too; conflicts stay tracked-only to match git_rail._status_tracked
     val = {os.path.normpath(os.path.join(root, f["path"])) for f in out.get("files") or []
            if f.get("st") != "??"} if code == 200 else None
+    untr = {os.path.normpath(os.path.join(root, f["path"])) for f in out.get("files") or []
+            if f.get("st") == "??"} if code == 200 else set()
     with _FO_GIT_LOCK:
         if len(_FO_GIT) >= FO_GIT_MAX:      # API routes add arbitrary roots — drop the oldest half
             for k in list(_FO_GIT)[:FO_GIT_MAX // 2]:
                 _FO_GIT.pop(k, None)
-        _FO_GIT[root] = (now, val)
+                _FO_UNTR.pop(k, None)
+        _FO_GIT[root], _FO_UNTR[root] = (now, val), untr
     return val
+
+
+def _untracked(root, path):
+    """True if `path` is untracked, or inside an untracked folder, in the status the last _dirty(root) call read."""
+    with _FO_GIT_LOCK:
+        untr = _FO_UNTR.get(root) or ()
+    return any(path == u or path.startswith(u + os.sep) for u in untr)
 
 
 def conflicts(rows, now=None):

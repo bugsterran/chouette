@@ -7,7 +7,7 @@ Supported `--platform` (source of truth: `EXT_PLAT` in `chouette/ext_store.py`):
 - In the example JSON, replace `<MAILBOX_CODE_DIR>` with the absolute path of this repository and `<PYTHON>` with macOS `/usr/bin/python3` · Windows `py -3` (or the full `python.exe` path).
 - Gemini: merge `hooksConfig`·`mcpServers`·`hooks` from `gemini-settings-example.json` into `~/.gemini/settings.json` (`timeout` = ms)
   - `gemini_mail_stop.py` — AfterAgent hook. At turn end, if there is new mail, it blocks once so the agent reads it (same rule as Claude `hooks/mailbox_stop.py`; id is `<folder>-gemini`)
-  - `gemini_mailbox_mcp.sh` — mailbox MCP launcher for Gemini. Picks a per-folder id and never uses the Claude id (`docs/HOOKS.md` «Gemini CLI: mail at turn end»)
+  - `gemini_mailbox_mcp.sh` — mailbox MCP launcher for Gemini. Picks a per-folder id and never uses the Claude id (`docs/HOOKS.md` «Gemini CLI»)
 - Codex: `codex-hooks-example.json` into `~/.codex/hooks.json` (`timeout` = seconds, SessionEnd at most 3)
   - Append the entries as a new group per event (keep existing groups first): Codex stores approval per `event:group:entry`, so other tools' approvals stay valid. Then approve them once in the Codex TUI with `/hooks` — the lines read `ext_hook.py` / `gemini_mail_stop.py`, not «Chouette». ★Verified on 0.163.0 (2026-10-19): list, state, turn-end mail, `[pl:]` marks.
   - Without hooks a Codex session whose rollout changed in the last 10 minutes gets a coarse row marked «Hooks not connected» (folder, model, state unknown); the hook row replaces it once events arrive.
