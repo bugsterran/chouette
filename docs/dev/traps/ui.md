@@ -669,6 +669,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠`data-ink` is always written (`none` too): name `blue` and `grey`, never a bare `[data-ink]`.
 - ⚠97 sets the variables of `.hrow` in a list with ids, so the grey title line needs an id in its selector (`header:not(#tbar) .hrow`). A role inside it is not the page's.
 - ⚠A colour drawn by JS goes through `thc()` or `inkOf()`, else it keeps the old tone; `color-mix()` of variables and colour names are not seen by the pass, so they need a rule in 97a. So do colours in `@keyframes` (not rewritten; `test_ink_keyframe_colours_are_known` lists them) and a low-alpha wash over the page (it comes out opaque: `body.svon`). A dark see-through veil behind a dialog stays as it is.
+- ⚠An inverted box (picked, hovered) is `background:var(--lk-inv,var(--nx-t1))`, never plain `--nx-t1`: the grey set gives `--lk-inv` the blue of the title line, and a box without it stays black there. Do not define it for the page in general: it would take the page's t1 into the title line.
 - ⚠`mbTone`/`mbToneDk` are never written by a set; `data-tone` is `black` under one, so do not read the stored tone from the page.
 - ⇒ `look_check.mjs` reports `ground outside the set` and drawn text on its shape; a ground that stays on purpose goes in its `GROUND` list with a reason.
 

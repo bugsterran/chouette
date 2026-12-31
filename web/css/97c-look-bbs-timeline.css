@@ -4,7 +4,7 @@
 html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb){height:auto;max-width:100%;padding:0;background:none;border:0;border-radius:0}
 html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb)::before{width:auto;height:auto;background:none;content:'[';content:'[' / ''}
 html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb)::after{content:']';content:']' / ''}
-html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb):where(:not([disabled])):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb):where(:not([disabled])):hover :not(:empty){color:var(--nx-bg)!important}
 html[data-ui=next][data-ui][data-look=bbs] :is(.strbr,#tlgcp,.wvh .tlplhb){gap:0 4px}
 html[data-ui=next][data-ui][data-look=bbs] :is(.strbr,#tlgcp,.wvh .tlplhb)::before{margin-right:-4px}

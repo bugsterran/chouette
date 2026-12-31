@@ -3,15 +3,15 @@
 /* Mode switch: tabs like the others. ⚠79 styles it by id */
 html[data-ui=next][data-ui][data-look=bbs] #strmd{height:auto}
 html[data-ui=next][data-ui][data-look=bbs] #strmd button{padding:0 8px}
-html[data-ui=next][data-ui][data-look=bbs] #strmd button.on{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #strmd button.on{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 /* Buttons with their own class = [label] */
 html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true])){white-space:nowrap;height:auto;min-width:0;min-height:0;padding:0;background:none;border:0}
 html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true]))::before{content:'[';content:'[' / ''}
 html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true]))::after{content:']';content:']' / ''}
-html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true])):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true])):where(:not([disabled])):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true]))[disabled]{opacity:.55}
 html[data-ui=next][data-ui][data-look=bbs] .strh button.strbg-archcki:not([aria-pressed=true])::after{content:' \2197]';content:' \2197]' / ''}
-html[data-ui=next][data-ui][data-look=bbs] :is(.archfbt.on,.mmdtg.on,.archgo.on,.stca button.on,.sedf button.on,.strh button.strbg[aria-pressed=true]){height:auto;padding:0 8px;background:var(--nx-t1);border:0;color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archfbt.on,.mmdtg.on,.archgo.on,.stca button.on,.sedf button.on,.strh button.strbg[aria-pressed=true]){height:auto;padding:0 8px;background:var(--lk-inv,var(--nx-t1));border:0;color:var(--nx-bg)}
 /* The main action keeps its fill: 79 sets white text for it */
 html[data-ui=next][data-ui][data-look=bbs] .archall{padding:0 8px;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .archzm{gap:0 8px}
@@ -20,7 +20,7 @@ html[data-ui=next][data-ui][data-look=bbs] .strh .strbg{margin-right:12px;paddin
 html[data-ui=next][data-ui][data-look=bbs] :is(.archbg,.archio,.ckuc){padding:0;background:none;border:0}
 html[data-ui=next][data-ui][data-look=bbs] :is(.archsent,.archdone){background:none}
 /* Selected rows: one inverted box (.dfi = 97f) */
-html[data-ui=next][data-ui][data-look=bbs] :is(.arche.on>.archeb,.archfv button.on){background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.arche.on>.archeb,.archfv button.on){background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] :is(.arche.on>.archeb,.archfv button.on) :not(:empty){background:none!important;color:var(--nx-bg)!important}
 html[data-ui=next][data-ui][data-look=bbs] .arche.on{background:none}
 html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi.on{box-shadow:none}

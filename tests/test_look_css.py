@@ -79,7 +79,7 @@ class LookCss(unittest.TestCase):
     def test_shapes(self):
         self.assertIn("border:3px double var(--stat-need)", self.body(P + " .ovw :is(.ovc.ovc-need,.ovc.ovc-need.ovc-act)"))
         on = self.body(P + " #rail .mvb.on")
-        self.assertIn("background:var(--nx-t1)", on)
+        self.assertIn("background:var(--lk-inv,var(--nx-t1))", on)
         self.assertIn("color:var(--nx-bg)", on)
         self.assertIn("overflow:visible", self.body(P + " .ovw .ovc"))   # the head label sits on the border
         self.assertNotRegex(css(), r"[;{]font:")
@@ -109,7 +109,7 @@ class LookCss(unittest.TestCase):
         self.assertIn("content:']' / ''", self.body(P + " " + BTN + "::after"))
         self.assertIn("background:none", self.body(P + " " + BTN))
         tab = self.body(P + " :is(.rm,.tab,.strp,.strseg button,.strpnb button,.th,.wkrgb,.atpb):is(.on,[aria-pressed=true])")
-        self.assertIn("background:var(--nx-t1);color:var(--nx-bg)", tab)
+        self.assertIn("background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)", tab)
         for s, b in rules():   # the plain hover ground under a selected one's text is 1.1:1
             if ":is(.rm,.tab,.strp," in s and ":hover" in s and "background:var(--nx-hover)" in b:
                 self.assertIn(":not(.on,[aria-pressed=true]):hover", s)
@@ -197,6 +197,16 @@ class LookCss(unittest.TestCase):
             self.assertIn("background:var(--nx-", self.body(INKS + " input[type=range]::" + part))
         self.assertIn("color:var(--nx-t3)", self.body(INKS + " .ovw :is(.ovd,.nlg,.nle)"))   # #452: key numbers are t1, close to t2 in a set
 
+    def test_ink_grey_inverts_in_the_title_colour(self):
+        # A picked or hovered box is blue in the grey set only: every inverted rule asks --lk-inv first, and nothing else defines it
+        self.assertIn("--lk-inv:var(--nx-info)", self.body(P + "[data-ink=grey]"))
+        self.assertIn("--lk-inv:initial", self.body(P + "[data-ink=grey] header:not(#tbar) .hrow"))   # the title line is that blue itself
+        self.assertEqual(len(re.findall(r"--lk-inv:", css())), 2)
+        boxes = [b for _, b in rules() if "background:var(--lk-inv,var(--nx-t1))" in b]
+        self.assertGreater(len(boxes), 20)
+        for s, b in rules():
+            self.assertNotRegex(b, r"(?:background|-acc-bg):var\(--nx-t1\)", s)
+
     def test_ink_saver_washes(self):
         # R2: the pass makes a low-alpha page wash opaque, so each one of a saver stage goes
         wash = [one for s, b in rules("45-saver-quota.css") if "body.svon" in s and "background-image" in b for one in split(s)]
@@ -232,7 +242,7 @@ class LookCss(unittest.TestCase):
         for s in (" #feed :is(.ovtb,.ovdf,.tmgo)", " :is(#feed,body) :is(.rm,.tab,.strp,.strseg button,.strpnb button,.wkrgb,.atpb,.wsb)"):   # ⚠#feed: 05-controls draws a white inset ring at id level
             self.assertIn("outline:2px solid var(--nx-info);outline-offset:1px", self.body(P + s + ":focus-visible"))
         self.assertIn("outline-color:var(--nx-bg)", self.body(P + " #rail .mvb.on:focus-visible"))
-        self.assertIn("background:var(--nx-t1)", self.body(strip + ":where(:not([disabled],.archok,.plsv)):hover"))   # a disabled or a filled one does not react
+        self.assertIn("background:var(--lk-inv,var(--nx-t1))", self.body(strip + ":where(:not([disabled],.archok,.plsv)):hover"))   # a disabled or a filled one does not react
         for t, v in self.tones().items():
             self.assertGreaterEqual(_ratio("#ffffff", v["--nx-info-bg"]), 4.5, t)
             self.assertGreaterEqual(_ratio(v["--nx-info"], v["--nx-bg"]), 3, t)

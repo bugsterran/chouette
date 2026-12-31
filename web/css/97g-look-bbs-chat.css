@@ -52,7 +52,7 @@ html[data-ui=next][data-ui][data-look=bbs] #feed .older:hover span{color:inherit
 html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on)){gap:0;padding:0}
 html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on))::before{content:'[';content:'[' / ''}
 html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on))::after{content:']';content:']' / ''}
-html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on)):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on)):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 
 /* A box that clips at a fraction of a pixel cut the first column of dots of its text: it starts 1px earlier, the text stays */
 html[data-ui=next][data-ui][data-look=bbs] :is(#rooms>.rmmem,#rooms>.rmname,.rcnm,.rcwho){margin-left:-1px;padding-left:1px}
@@ -75,6 +75,6 @@ html[data-ui=next][data-ui][data-look=bbs] .jump{top:-34px;padding:2px 8px;backg
 html[data-ui=next][data-ui][data-look=bbs] .jump::before{content:'[';content:'[' / ''}
 html[data-ui=next][data-ui][data-look=bbs] .jump::after{content:']';content:']' / ''}
 html[data-ui=next][data-ui][data-look=bbs] .jump b{color:var(--nx-t1)}
-html[data-ui=next][data-ui][data-look=bbs] .jump:hover{background:var(--nx-t1)}
+html[data-ui=next][data-ui][data-look=bbs] .jump:hover{background:var(--lk-inv,var(--nx-t1))}
 html[data-ui=next][data-ui][data-look=bbs] .jump:hover,html[data-ui=next][data-ui][data-look=bbs] .jump:hover b{color:var(--nx-bg)}
-html[data-ui=next][data-ui][data-look=bbs] #csend:not([disabled]):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #csend:not([disabled]):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}

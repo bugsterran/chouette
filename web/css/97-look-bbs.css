@@ -35,21 +35,21 @@ html[data-ui=next][data-ui][data-look=bbs] #feed svg:not([viewBox='0 0 16 16'],[
 html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb){height:auto;min-height:0;padding:0;background:none;border:0;box-shadow:none}
 html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb)::before{content:'[';content:'[' / ''}
 html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb)::after{content:']';content:']' / ''}
-html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb):where(:not([disabled],.archok,.plsv)):hover{background:var(--nx-t1);color:var(--nx-bg);filter:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb):where(:not([disabled],.archok,.plsv)):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg);filter:none}
 /* The main action keeps its fill: 05-controls sets white text for it (.plsv = 97b) */
 html[data-ui=next][data-ui][data-look=bbs] .wkrgb.archok:not(.on,[aria-pressed],[disabled]){padding:0 8px;background:var(--nx-info-bg)}
 html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb,.strp)[disabled]{opacity:.55}
 /* Tab and toggle: a glyph of padding on each side is as wide as the two brackets, so a pick never moves its neighbours */
 html[data-ui=next][data-ui][data-look=bbs] :is(.rm,.tab,.strp,.strseg button,.strpnb button,.th,:is(.wkrgb,.atpb):is(.on,[aria-pressed])){height:auto;min-height:0;padding:0 8px;border-color:transparent;border-width:0;box-shadow:none}
 html[data-ui=next][data-ui][data-look=bbs] :is(.rm,.tab,.strp,.strseg button,.strpnb button,.th,:is(.wkrgb,.atpb):is(.on,[aria-pressed])):not(.on,[aria-pressed=true]):hover{background:var(--nx-hover)}
-html[data-ui=next][data-ui][data-look=bbs] :is(.rm,.tab,.strp,.strseg button,.strpnb button,.th,.wkrgb,.atpb):is(.on,[aria-pressed=true]){background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.rm,.tab,.strp,.strseg button,.strpnb button,.th,.wkrgb,.atpb):is(.on,[aria-pressed=true]){background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .strseg{height:auto}
 /* ⚠Focus ring outside the box: an inset one falls on an inverted or filled box */
 html[data-ui=next][data-ui][data-look=bbs] :is(#feed,body) :is(.rm,.tab,.strp,.strseg button,.strpnb button,.wkrgb,.atpb,.wsb):focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
 /* Input. ⚠min-height, not height: a textarea and a dragged size stay as they are */
 html[data-ui=next][data-ui][data-look=bbs] :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=button],[type=submit],[type=file]),select,textarea){min-height:24px;padding:1px 8px;background-color:var(--nx-bg);border:1px solid var(--nx-field);box-shadow:none}
 html[data-ui=next][data-ui][data-look=bbs] :is(input[type=checkbox],input[type=radio]){appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-box;width:12px;height:12px;margin:0;padding:0;background:var(--nx-bg);border:1px solid var(--nx-field);vertical-align:-1px}
-html[data-ui=next][data-ui][data-look=bbs] :is(input[type=checkbox],input[type=radio]):checked{background:var(--nx-t1);border-color:var(--nx-t1);box-shadow:inset 0 0 0 2px var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(input[type=checkbox],input[type=radio]):checked{background:var(--lk-inv,var(--nx-t1));border-color:var(--lk-inv,var(--nx-t1));box-shadow:inset 0 0 0 2px var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] :is(td,th){border-color:var(--lk-rule)}
 /* State dots are squares. ⚠.tlds has no size while it is off. */
 html[data-ui=next][data-ui][data-look=bbs] :is(.mvdot,.tlds.on,.plnld,.sd,.nxd,.brdot,.hnst,.mcpcsd,.wkd){width:8px;height:8px;border-radius:0}
@@ -80,7 +80,7 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw .ovhd:hover{background:none}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsh{margin-top:-24px}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs1>*{padding:0 8px;background:var(--nx-bg);border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs1>.ovag:empty{padding:0}
-html[data-ui=next][data-ui][data-look=bbs] .ovw .ovhd:hover .ovs1>b>.tlp{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovhd:hover .ovs1>b>.tlp{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc-need .ovs1>.ovst{background:var(--stat-need);color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsa:not(:empty){height:auto}
 /* Pills become plain text; details stand in two named rows, their key numbers one step brighter */
@@ -122,7 +122,7 @@ html[data-ui=next][data-ui][data-look=bbs][data-theme=light] :is(.sbn,.wkrb,.wkr
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo){height:auto;padding:0;background:none;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo)::before{font-family:inherit;content:'[';content:'[' / ''}
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo)::after{content:']';content:']' / ''}
-html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg);filter:none}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo):where(:not([disabled])):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg);filter:none}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .sst-sp{color:var(--nx-t3)}   /* was 2.1:1 */
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovpath{overflow:clip;overflow-clip-margin:3px}   /* room for the ring, the line itself still cuts */
 /* ⚠Focus ring outside the box: inside, it falls on an inverted or filled one (1.1-2.5:1). #feed outranks the inset ring of 95-focus and 05-controls. */
@@ -141,7 +141,7 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovtabs,.ovgr>.tlgrp){overfl
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtbl{gap:0 8px;margin-top:-12px;padding:0 10px;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb{margin:0;padding:0 8px;background:var(--nx-bg);border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb:hover{background:var(--nx-hover)}
-html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb.on{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb.on{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 /* The level of a count (--ovbc, 63) was its border and fill: here it is the text, always on --nx-bg, so a selected or hovered tab shows it too */
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovbg{min-width:0;height:auto;padding:0;background:var(--nx-bg);border:0;color:var(--ovbc)}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovtb.on .ovbg{margin-right:-8px;padding:0 8px 0 4px}
@@ -158,7 +158,7 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa){gap
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgbsel .tlgbcv{margin-left:5px}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa)::before{content:'[';content:'[' / ''}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa)::after{content:']';content:']' / ''}
-html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrgc{width:16px}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrbr{flex:0 1 auto;max-width:100%;padding:0;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.tlgrgh,.tlgrsub){flex-wrap:wrap;row-gap:0}   /* a long branch goes to its own line */
@@ -170,7 +170,7 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.tlgri,.tlgrm,.tlgrdir){padd
 
 /* Left rail */
 html[data-ui=next][data-ui][data-look=bbs] body.rail #rail{background:var(--nx-bg);border-right-color:var(--nx-field)}
-html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on::before{display:none}
 html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on:focus-visible{outline-color:var(--nx-bg);outline-offset:-4px}
 html[data-ui=next][data-ui][data-look=bbs] #rail .rbot>.bell{border:0;background:none}

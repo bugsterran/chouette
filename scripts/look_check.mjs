@@ -182,7 +182,7 @@ function pageKit(KEEP, PLAIN, GROUND, LITS) {
   // SVG boxes with an rx attribute. ⚠Icon drawings (viewBox up to 24) keep their shape: they are glyphs, not boxes on the screen.
   const icon = v => { const b = v.viewBox.baseVal; return !!b && b.width > 0 && b.width <= 24; };
   const rx = e => e.localName === 'rect' && e.ownerSVGElement && !icon(e.ownerSVGElement) ? css(e).rx : '';
-  const tokens = (doc, at) => { const i = doc.createElement('i'); (at || doc.body).append(i); const v = n => { i.style.color = ''; i.style.color = n; return css(i).color; }; const o = { t1: v('var(--nx-t1)'), bg: v('var(--nx-bg)'), need: v('var(--stat-need)'), t3: v('var(--nx-t3)'), info: v('var(--nx-info-bg)'), v }; o.end = () => i.remove(); return o; };
+  const tokens = (doc, at) => { const i = doc.createElement('i'); (at || doc.body).append(i); const v = n => { i.style.color = ''; i.style.color = n; return css(i).color; }; const o = { t1: v('var(--nx-t1)'), inv: v('var(--lk-inv,var(--nx-t1))'), bg: v('var(--nx-bg)'), need: v('var(--stat-need)'), t3: v('var(--nx-t3)'), info: v('var(--nx-info-bg)'), v }; o.end = () => i.remove(); return o; };
 
   // Elements that draw text (own text nodes, a filled control, a ::before/::after with letters) and the parts that do: Map(e -> [''|'::before'|...])
   const own1px = e => { for (let n = e; n && n.nodeType === 1 && n !== n.ownerDocument.body; n = n.parentElement) { const r = n.getBoundingClientRect(); if ((r.width <= 1 || r.height <= 1) && css(n).overflowX !== 'visible' && css(n).display !== 'inline') return true; } return false; };   // screen-reader text, a folded box
@@ -347,7 +347,7 @@ function pageKit(KEEP, PLAIN, GROUND, LITS) {
       // .ovbg = the level colour of a tab badge, form() checks it
       if (!word(e.textContent) || off(e) || [e, ...e.querySelectorAll('*')].some(x => PS.slice(1).some(p => /\[\*\]/.test(css(x, p).content)))) continue;   // an icon; a [*] switch
       const c1 = bar && bar.contains(e) ? tb : tk, g = css(e).backgroundColor, x = [...T.keys()].find(x => e.contains(x) && !x.closest('.ovbg') && !inKeep(x) && T.get(x).includes('') && word(x.textContent) && css(x).color !== c1.bg);
-      if (g !== c1.t1) B(e, 'selected, not inverted', 'ground ' + g); else if (x) B(x, 'selected, text not inverted', css(x).color);
+      if (g !== c1.inv) B(e, 'selected, not inverted', 'ground ' + g); else if (x) B(x, 'selected, text not inverted', css(x).color);
     }
     for (const b of btns) {
       if (sel.has(b) || !word(b.textContent)) continue;
@@ -422,7 +422,7 @@ function pageKit(KEEP, PLAIN, GROUND, LITS) {
     const bad = [], q = s => [...document.querySelectorAll(s)];
     if (document.documentElement.dataset.look !== 'bbs') return { bad: [['html', 'data-look is not bbs', '', 1]], n: 0 };
     still(document);
-    const tk = tokens(document), t1 = tk.t1, bg = tk.bg, need = tk.need; tk.end();
+    const tk = tokens(document), t1 = tk.inv, bg = tk.bg, need = tk.need; tk.end();
     const want = (s, f) => { const xs = q(s).filter(vis); if (!xs.length) bad.push([s, 'missing']); else if (f) xs.forEach(f); return xs; };
     // Shapes
     const edge = (e, st, w, col) => { const cs = getComputedStyle(e); for (const k of ['Top', 'Right', 'Bottom', 'Left']) {

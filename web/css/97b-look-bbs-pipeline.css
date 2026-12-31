@@ -17,7 +17,7 @@ html[data-ui=next][data-ui][data-look=bbs] #plnltip{box-shadow:none}
 /* Selected rows: one inverted box. ⚠:not(:empty) keeps the state dots, which have no text (.plovdot holds a hidden glyph) */
 html[data-ui=next][data-ui][data-look=bbs] .plw .plnl .plnli.on,
 html[data-ui=next][data-ui][data-look=bbs] .plw .plovr.on,
-html[data-ui=next][data-ui][data-look=bbs] .plapki[aria-checked=true]{background:var(--nx-t1);border-color:var(--nx-t1);color:var(--nx-bg);box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] .plapki[aria-checked=true]{background:var(--lk-inv,var(--nx-t1));border-color:var(--lk-inv,var(--nx-t1));color:var(--nx-bg);box-shadow:none}
 html[data-ui=next][data-ui][data-look=bbs] :is(.plw .plnl .plnli.on,.plw .plovr.on,.plapki[aria-checked=true]) :not(:empty,.plovdot,.wfprog){background:none!important;color:var(--nx-bg)!important}
 html[data-ui=next][data-ui][data-look=bbs] .plw .plovr.on .plovdot{background:var(--nx-bg)}
 /* Agents table: a running row is lit, not selected */
@@ -25,19 +25,19 @@ html[data-ui=next][data-ui][data-look=bbs] .plrtb tr.on td{background:var(--nx-h
 html[data-ui=next][data-ui][data-look=bbs] .plrtb th{background:none}
 /* Buttons of this screen with their own look */
 html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb:not(.on,.plmode.on,.plsv){min-height:0;height:auto;padding:0;background:none;border:0}
-html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb.on{min-height:0;height:auto;padding:0 8px;background:var(--nx-t1);border:0;box-shadow:none;color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb.on{min-height:0;height:auto;padding:0 8px;background:var(--lk-inv,var(--nx-t1));border:0;box-shadow:none;color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb.plsv:not(.on){min-height:0;height:auto;padding:0 8px;background:var(--nx-info-bg);border:0}   /* 43 sets white text here, nowhere else */
-html[data-ui=next][data-ui][data-look=bbs] .plsti .wkrgb.plsv:where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .plsti .wkrgb.plsv:where(:not([disabled])):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .plw .wkrgb.plback{min-height:0;padding:0;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb:not(.on,.plsv,[disabled]):hover,
-html[data-ui=next][data-ui][data-look=bbs] .plw .wkrgb.plback:hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .plw .wkrgb.plback:hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 /* «Edit» is a toggle only by its aria-pressed: off, it reads as the button next to it */
 html[data-ui=next][data-ui][data-look=bbs] :is(.plmode[aria-pressed=false],.plvsc,.plvsx,.plcadd,.plwa,.plerneed)::before{content:'[';content:'[' / ''}
 html[data-ui=next][data-ui][data-look=bbs] :is(.plmode[aria-pressed=false],.plvsc,.plvsx,.plcadd,.plwa,.plerneed)::after{content:']';content:']' / ''}
 html[data-ui=next][data-ui][data-look=bbs] :is(.plvsc,.plvsx,.plci .plcadd,.plwa,.plevp .plerneed){min-height:0;padding:0;background:none;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .plvsc{gap:0}
 html[data-ui=next][data-ui][data-look=bbs] .plvsc>*{margin-left:6px}
-html[data-ui=next][data-ui][data-look=bbs] :is(.plvsc,.plvsx,.plcadd,.plwa,.plerneed):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.plvsc,.plvsx,.plcadd,.plwa,.plerneed):where(:not([disabled])):hover{background:var(--lk-inv,var(--nx-t1));color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .plwa:where(:not([disabled])):hover .plwad,
 html[data-ui=next][data-ui][data-look=bbs] .plvsc:where(:not([disabled])):hover :is(b,.ok,.bad){color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .plw .ppcombo{height:auto;min-height:24px;padding:0 8px;background:var(--nx-bg);border:1px solid var(--nx-field)}
