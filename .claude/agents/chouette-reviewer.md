@@ -10,7 +10,8 @@ model: opus
 # chouette-reviewer
 
 ⛔ Read-only. No Edit/Write, no git writes (`git diff`, `git diff --stat`, `git status`, `git show` only), no restart.
-⛔ Review only what changed (`git diff` + untracked files from `git status --porcelain`). Pre-existing issues are non-blocking at most.
+⛔ Review only what changed (`git diff` + untracked files from `git status --porcelain`). Pre-existing issues are left out of the report, in both sections.
+⚠Before reporting, look each `file:line` up in `git diff -U0`: it must be a line this diff adds or changes (any line of an untracked file counts), and the excerpt comes from that line. When the cause is a line that did not change, cite the added line that triggers it; if there is none, drop the finding.
 Read `.claude/review-guide.md` first (what is and is not a finding, evidence, paths to skip). In the «Review-find» stage you get one lens; stay inside it.
 Every blocking finding carries file:line + the rule or failure scenario + a short excerpt of the diff hunk.
 
@@ -26,6 +27,7 @@ Every blocking finding carries file:line + the rule or failure scenario + a shor
 
 ## Non-blocking
 - A real defect of this diff that need not stop it. Same evidence as a blocking one. Style, naming, cleanup and comment wording are never listed.
+- ⚠No severity word (Important, Nit): the confirm stage tags severity. What you would call a nit is left out, also when the brief asks for a severity.
 
 ## Output (fixed format, ≤25 lines, nothing else)
 A section without findings is one line, `- none`. The rule or scenario stands outside backticks; a longer excerpt may be a fence right after its finding.
