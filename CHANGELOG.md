@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Structure: the architecture map returns to the spot you left when you come back from another tab, also when "Source text" was open and scrolled.
 - Structure: ticking "All edges" or "Tests", or a map rebuilt by a new commit, no longer moves the architecture map to the scroll position of an open "Source text".
 - Structure: the same now holds for a module opened on a map in the old format. Its zoom buttons, which did nothing there, are gone; Ctrl/Cmd+wheel still zooms.
+- Pipelines: "Running" lists every open run, as Overview does. It left out a run between two stages and a run whose pipeline file is in no known project, so it could show nothing while a session was working.
 - Attention: "Context 95% — auto-compact soon" now measures against the auto-compact window, like the session list, instead of the full model window. Compaction usually runs before 95%, so the notice is rare. The 85% notice is not shown for those sessions, since compaction clears it by itself.
 - Sessions: the context percentage is right in more cases: a session resumed past 400K tokens, a window set as `350k` or below 100K in the settings `env`, a setting saved after the session started, and recently ended sessions.
 - Contributing: the leak scan again finds a private address made only of common or very short words, such as `admin@` or `me@` at a mail provider.

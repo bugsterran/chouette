@@ -360,7 +360,7 @@ class Overview(unittest.TestCase):
         # Chouette's arch-map on a target project: the row comes from plAgRun/plAgOvRow (48h), not the empty tag-only row.
         stub = (self.STUB + " globalThis.T = s => s; globalThis.LOADS = []; Object.assign(globalThis, {SESS: [], PLS: {data: {}, proj: '/t'}, ARCH_PL: 'arch-map',"
                 " plLiveProjs: () => ({'/t': ['arch-map']}), plMem: () => ({}), plKnown: () => ({}), plCur: () => null, plOrphHtml: () => '',"
-                " plLoad: p => LOADS.push(p), plAgRun: p => p === '/t' ? {stage: 'b', n: 2, of: 3} : null,"
+                " plOvOpen: () => 0, plLoad: p => LOADS.push(p), plAgRun: p => p === '/t' ? {stage: 'b', n: 2, of: 3} : null,"
                 " plAgOvRow: (proj, r) => ({proj, name: 'arch-map', sid: 's', stages: [{t: 'a', st: 'done'}, {t: r.stage, st: 'run'}], cur: [r.stage], n: 0, sumh: 'N2OF3'})});")
         h, loads = _js("(() => { %s return [plOverview(), LOADS]; })()" % stub, "plOverview", "plOvHtml", "plOvRunHtml", "plRbAttr")
         self.assertIn("N2OF3", h)
@@ -372,10 +372,82 @@ class Overview(unittest.TestCase):
         # The short Watch card clips later rows: a failed run must not sort below an ok one.
         stub = (self.STUB + " globalThis.T = s => s; Object.assign(globalThis, {SESS: [], PLS: {data: {}, proj: '/t'}, ARCH_PL: 'x',"
                 " plLiveProjs: () => ({'/a': ['x'], '/b': ['x'], '/c': ['x']}), plMem: () => ({}), plKnown: () => ({}), plCur: () => null, plOrphHtml: () => '',"
-                " plLoad: () => 0, plAgRun: p => ({p}), plAgOvRow: (proj) => ({proj, name: proj.slice(1), sid: 's', n: 0,"
+                " plOvOpen: () => 0, plLoad: () => 0, plAgRun: p => ({p}), plAgOvRow: (proj) => ({proj, name: proj.slice(1), sid: 's', n: 0,"
                 " stages: [{t: 's', st: proj === '/b' ? 'fail' : 'done'}], cur: []})});")
         h = _js("(() => { %s return plOverview(); })()" % stub, "plOverview", "plOvHtml", "plOvRunHtml", "plRbAttr")
         self.assertEqual(re.findall(r'data-plovwn="(\w)"', h), ["b", "a", "c"])   # fail first, the rest keep their order
+
+    OPEN_FNS = ("plOverview", "plOvOpen", "plOvRow", "plOvHtml", "plOvRunHtml", "plRbAttr", "plOrphHtml", "plLiveProjs", "plLiveRun", "plProjSess", "plSubsOf", "plLight",
+                "plBi", "plBorrows", "plBorrowOf", "ovRuns", "ovLive", "ovKey", "ovRunOpen", "ovRunOver", "visitDefs") + MODEL
+
+    def _open(self, sess, data, projs):
+        """(rows as [proj, name, sid, [chip text]], html, loads) of plOverview with the real attach rules."""
+        stub = (self.STUB + " globalThis.sid8 = s => s; Object.assign(globalThis, {LOADS: [], ARCHRUN: {}, ARCH_PL: 'arch-map', OV_RUN_MAX: 5, VISIT_DEFS: {},"
+                " plMem: () => ({}), plCur: () => null, plAgRun: () => null, plLoadAll: () => LOADS.push('all'), plLoad: p => LOADS.push(p),"
+                " SESS: %s, PLS: {data: %s, proj: '', projs: {ok: true, projects: %s}}});" % (json.dumps(sess), json.dumps(data), json.dumps(projs)))
+        h, loads = _js("(() => { %s return [plOverview(), LOADS]; })()" % stub, *self.OPEN_FNS)
+        rows = []
+        for r in h.split("<div role=button")[1:]:
+            at = [re.search(r'data-%s="([^"]*)"' % k, r).group(1) for k in ("plovwp", "plovwn", "plovw")]
+            rows.append(at + [[re.sub(r"<[^>]*>", "", c).strip() for c in re.findall(r'<span class="plovst[^>]*>(.*?)</span>', r)]])
+        return rows, h, loads
+
+    @staticmethod
+    def _run(name, proj, stages, **kw):
+        st = {t: {"o": o, "n": 1, "t0": 10 * i + 1, "t1": 10 * i + 9, "ag": []} for i, (t, o) in enumerate(stages)}
+        return dict({"name": name, "proj": proj, "rid": 1, "t0": 1, "t1": 99, "end": 0, "cur": stages[-1][0], "stages": st}, **kw)
+
+    DATA = {"/a": {"ok": True, "pipelines": [P]}}
+    PROJS = [{"path": "/a", "n": 1}]
+
+    def test_open_run_between_stages_has_a_row(self):
+        s = {"sid": "s1", "cwd": "/a", "state": "idle", "plrun": [self._run("bugfix", "/a", [("재현", "done"), ("수정", "back")])]}
+        rows, h, _ = self._open([s], self.DATA, self.PROJS)
+        self.assertEqual(rows, [["/a", "bugfix", "s1", ["✓ 재현", "↺ 수정", "· 검증"]]])   # stages from the file, states from the run
+        self.assertIn("실행 중 1", h)
+
+    def test_open_run_of_unknown_file_has_row_and_note(self):
+        s = {"sid": "s1", "cwd": "/a", "state": "tool", "plrun": [self._run("bugfix", "/a", [("재현", "run")]), self._run("hotfix", "/a", [("<b>", "done"), ("수정", "run")])]}
+        # Recorded key order is not the start order
+        s["plrun"][1]["stages"] = dict(reversed(list(s["plrun"][1]["stages"].items())))
+        rows, h, _ = self._open([s], self.DATA, self.PROJS)
+        self.assertEqual([r[:3] for r in rows], [["/a", "bugfix", "s1"], ["/a", "hotfix", "s1"]])
+        self.assertIn("● 수정", rows[1][3])
+        self.assertLess(h.index("✓ <b>"), h.rindex("</i> 수정"))
+        self.assertIn("실행 중 2", h)
+        self.assertEqual((h.count("눌러서 이 파이프라인 열기"), h.count("눌러서 이 프로젝트 열기")), (1, 1))   # no file: nothing of that name to open
+        self.assertEqual(h.count("<div class=hidnote>다른 폴더에서 실행 중인 파이프라인: hotfix"), 1)
+
+    def test_ended_run_or_session_has_no_row(self):
+        gap = [("재현", "done")]
+        ss = [{"sid": "s1", "cwd": "/a", "state": "idle", "plrun": [self._run("bugfix", "/a", gap, end=99), self._run("hotfix", "/a", gap, end=99)]},
+              {"sid": "s2", "cwd": "/a", "state": "gone", "plrun": [self._run("bugfix", "/a", gap)]},
+              {"sid": "s3", "cwd": "/a", "state": "idle", "plrun": [self._run("bugfix", "/a", [("재현", "done"), ("검증", "done")])]}]   # past its last stage
+        self.assertEqual(self._open(ss, self.DATA, self.PROJS)[:2], ([], ""))
+
+    def test_live_run_is_not_listed_twice(self):
+        live = {"sid": "s1", "cwd": "/a", "state": "tool", "plrun": [self._run("bugfix", "/a", [("재현", "run")])]}
+        gap = {"sid": "s2", "cwd": "/a", "state": "idle", "plrun": [self._run("bugfix", "/a", [("재현", "done")])]}
+        self.assertEqual([r[:3] for r in self._open([gap, live], self.DATA, self.PROJS)[0]], [["/a", "bugfix", "s1"]])
+        # Launched from /x, which owns no pipeline: `live` lists it under its home /a while the entry's project is /x.
+        far = {"sid": "s1", "cwd": "/x", "state": "tool", "sub": [{"aid": "a1", "lab": "fixer: [pl:bugfix/재현] go"}], "plrun": [self._run("bugfix", "/x", [("재현", "run")])]}
+        fgap = {"sid": "s2", "cwd": "/x", "state": "idle", "plrun": [self._run("bugfix", "/x", [("재현", "done")])]}
+        self.assertEqual([r[:2] for r in self._open([far, fgap], self.DATA, self.PROJS)[0]], [["/a", "bugfix"]])
+        # Between stages it stays under the same home, with the file's stages.
+        self.assertEqual(self._open([fgap], self.DATA, self.PROJS)[0], [["/a", "bugfix", "s2", ["✓ 재현", "· 수정", "· 검증"]]])
+
+    def test_same_session_under_another_project_is_one_row(self):
+        # Only the sid ties the two: `live` names a project the entry does not resolve to.
+        stub = (self.STUB + " Object.assign(globalThis, {SESS: [], PLS: {data: {}}, plKnown: () => null, plAway: () => ({home: {}}), ovLive: () => [], plLoad: () => 0, plBorrowOf: () => null,"
+                " ovRuns: () => ({open: [{x: {sid: 's1'}, r: {name: 'bugfix', stages: {}}, proj: '/x'}, {x: {sid: 's2'}, r: {name: 'bugfix', stages: {}}, proj: '/y'}]})});")
+        rows = _js("(() => { %s const R = [{proj: '/a', name: 'bugfix', sid: 's1'}]; plOvOpen(R, 0); return R.map(r => [r.proj, r.sid]); })()" % stub, "plOvOpen", "plOvRow", *MODEL)
+        self.assertEqual(rows, [["/a", "s1"], ["/y", "s2"]])
+
+    def test_open_run_loads_its_project_once_unloaded(self):
+        s = {"sid": "s1", "cwd": "/a", "state": "idle", "plrun": [self._run("bugfix", "/a", [("재현", "done")])]}
+        rows, _, loads = self._open([s], {}, self.PROJS)
+        self.assertEqual(rows, [["/a", "bugfix", "s1", ["✓ 재현"]]])   # recorded stages until the file is loaded
+        self.assertIn("/a", loads)
 
     def test_overview_placed_under_canvas_not_chips(self):
         # Top placement shifted the chips and canvas on every run start/end: the overview goes after the canvas (the per-stage table is gone).

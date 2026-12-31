@@ -525,8 +525,8 @@ class _WorldPanels:
         if not s:
             return {"ok": False, "msg": "unknown session"}
         a = self.a
-        return {"ok": True, "sid": s["sid"], "type": "%s · 세션 %s" % (s.get("proj") or s["repo"], s["id"]),   # tab label uses proj (worktree «.wt» differs)
-                "desc": "%s · 세션 %s" % (s["cwd"], s["id"]), "depth": 1, "first": _iso(a - 40 * 60),
+        return {"ok": True, "sid": s["sid"], "type": "%s · session %s" % (s.get("proj") or s["repo"], s["id"]),   # tab label uses proj (worktree «.wt» differs)
+                "desc": "%s · session %s" % (s["cwd"], s["id"]), "depth": 1, "first": _iso(a - 40 * 60),
                 "last": _iso(a - 10), "prompt": "(demo)", "says": [{"t": _iso(a - 30 * 60), "text": "Working on it."}],
                 # One older edit with its body cut (editCut) so the «first N edit bodies cut» note shows in the demo.
                 "cutSays": 0, "cutEdits": 1, "steps": [{"t": _iso(a - 29 * 60), "tool": "Read", "targ": "src/app.ts", "arg": ""},

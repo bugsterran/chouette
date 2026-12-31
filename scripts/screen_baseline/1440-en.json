@@ -552,6 +552,16 @@
    "● Verify",
    "· Review",
    "Agents #",
+   "acme-web",
+   "hotfix",
+   "✓ Design",
+   "● Implement",
+   "Agents #",
+   "billing-api",
+   "invoice-change",
+   "✓ Design",
+   "✓ Implement",
+   "Agents #",
    "Pipeline running from another folder: hotfix · session acme-web · #e#b# — pipeline file not found. Use «Add project» on the folder that holds its pipeline file to see its stages."
   ],
   "tab:time": [

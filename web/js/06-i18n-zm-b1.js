@@ -155,6 +155,7 @@ Object.assign(I18N.ko, {
   'orchestrator': '직접 진행',
   'Click to open this Workflow': '눌러서 이 Workflow 열기',
   'Click to open this pipeline': '눌러서 이 파이프라인 열기',
+  'Click to open this project': '눌러서 이 프로젝트 열기',
   'session': '세션',
   // 48d-pipeline-canvas.js
   'max ': '최대 ',

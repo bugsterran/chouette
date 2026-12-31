@@ -864,3 +864,9 @@ Moved from «Platform, config, launcher, tests and tooling».
   - ⇒ `FORM_NONE` is a closed list on the whole line; a fence is quoted into the finding before it; the reason is searched outside quotes. After «none», a line counts only when it names file:line.
   - ⚠A report may sit whole inside one fence: a fence before the first heading hides nothing, and its closing mark is no quote. ⚠Of the sentences only «None in scope …» is a note; any other («None found under …») is refused on purpose, the message names `- none` (★12-28: 2 of 112 past reports).
   - A bare number on the heading is a count: it stands for one finding until a finding line follows. A label line («Excerpt:», closed list `FORM_LABEL`) right before a fence keeps the section open. Tests `tests/test_pl_flow_form.py`.
+
+- **«Running N» left out open runs the dashboard counted** (48b `plOverview` · `plOvOpen`).
+  - Cause: rows came from `plLiveProjs` only, which drops a run between stages (no tag, no `run` stage) and one whose pipeline file no known project owns.
+  - ⇒ `plOvOpen` adds every `ovRuns(...).open` entry (49b, the dashboard's rule) that has no row yet, matched by name and project or session id; without a file it draws the run's recorded stages.
+  - ⚠Do not loosen `plTagNames` / `plPrLive` / `plLiveProjs` for this: they also feed the tab dot, the project chips, Structure and `plProjSess`.
+  - ⚠Resolve the project with `plHomes`, then `plAway`: the entry's own folder gives a run launched from elsewhere a second row. Tests `test_open_run_*` and `test_live_run_is_not_listed_twice` in `tests/test_pipeline_run.py`.

@@ -157,6 +157,8 @@ class DemoTest(unittest.TestCase):
         w = self.w.session_work(self.w.sess[0]["sid"])
         self.assertGreater(w["cutEdits"], 0)
         self.assertEqual(sum(1 for s in w["steps"] if s.get("editCut")), w["cutEdits"])
+        for k in ("type", "desc"):   # the server's shape: 35b wkLab translates only this suffix
+            self.assertRegex(w[k], r" · session [0-9a-f]{8}$")
 
     def test_ext_work_answers_every_external_timeline_row(self):
         rows = [r for r in self.get("/api/agents/timeline", "hours=48")["rows"] if str(r.get("tid", "")).startswith("ext:")]

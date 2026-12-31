@@ -502,12 +502,29 @@ function plOvHtml(rows, proj, sel){
   return '<div class=plov><b class=plovh>' + esc(TV({msg: 'Running {n}', vars: {n: rows.length}})) + '</b>' + rows.map(r => '<div role=button tabindex=0 class="plovr'
     + ((r.wf ? r.on : r.proj === proj && r.name === sel) ? ' on' : '') + '" data-plovw="' + esc(r.sid || '') + '" data-plovwp="' + esc(r.proj) + '" data-plovwn="' + esc(r.name) + '"'
     + (r.wf ? ' data-plovwf="' + esc(r.wf) + '"' : '') + ' title="'   // Workflow run row (48g): opens that run read-only
-    + esc(r.proj + '\n' + (r.wf ? T('Click to open this Workflow') : T('Click to open this pipeline'))) + '"><span class=plovp>'
+    + esc(r.proj + '\n' + (r.wf ? T('Click to open this Workflow') : r.nof ? T('Click to open this project') : T('Click to open this pipeline'))) + '"><span class=plovp>'
     + esc(strShort(r.proj)) + '</span><b class=plovn>' + esc(r.name) + '</b><span class=plovs>'
     + (r.stages ? r.stages.map(s => s.st === 'run' ? plOvRunHtml(plgShow(s.t) + (s.rb ? ' ↺' + s.rb : ''), s.rb)   // display name, as the canvas
         : '<span class="plovst plov-' + s.st + '"' + plRbAttr(s.rb, mk[s.st] + ' ' + plgShow(s.t) + ' ↺' + s.rb) + '>' + esc(mk[s.st] + ' ' + plgShow(s.t) + (s.rb ? ' ↺' + s.rb : '')) + '</span>').join('')
       : r.cur.map(t => plOvRunHtml(plgShow(t))).join(''))
     + '</span><span class=plova>' + (r.sumh || esc(r.main ? T('orchestrator') : TV({msg: 'Agents {n}', vars: {n: r.n}}))) + '</span></div>').join('') + '</div>';   // sumh = 48g wfSumHtml (escaped there)
+}
+// Open runs (49b ovRuns, the dashboard's rule) that plLiveProjs gave no row: between stages (no tag, no `run` stage) or pipeline file unknown.
+// ⚠The project is resolved as plLiveProjs does (plHomes, then plAway), else a run launched from another folder gets a second row.
+function plOvOpen(rows, now){
+  const known = plKnown();
+  ovRuns(SESS, ovLive(SESS)).open.forEach(e => {
+    const n = e.r.name, sid = e.x.sid || '', aw = plAway(e.x, [n], known);
+    if(aw.wait) plLoadAll();
+    const proj = (known && plHomes(e.x, n, known)[0]) || aw.home[n] || e.proj;
+    if(rows.some(r => r.name === n && (r.proj === proj || r.proj === e.proj || (sid && r.sid === sid)))) return;
+    const d = PLS.data[proj];
+    if(!d) plLoad(proj, false);
+    const f = (d && d.ok && (d.pipelines || []).find(q => q.name === n)) || plBorrowOf(d, n), S = e.r.stages || {}, at = t => (S[t] && S[t].t0) || 0;
+    // No file: the run's own recorded stages in start order.
+    const ts = Object.keys(S).sort((a, b) => at(a) - at(b)), p = f && (f.stages || []).length ? f : { stages: (ts.length ? ts : [e.r.cur]).filter(Boolean).map(title => ({ title })) };
+    rows.push(Object.assign(plOvRow(proj, n, p, plPrLv(sid, e.r, p.stages, now), null, now), { nof: !f }));   // nof: no file to open, the click lands on the project
+  });
 }
 // Live data → rows; a project whose pipeline list isn't loaded gets the tag-only row and a load kick (plLoad guards repeats).
 function plOverview(){
@@ -525,6 +542,7 @@ function plOverview(){
       .filter(t => t.d && t.d.name === name).map(t => ({ aid: t.aid, sid: t.sid, title: t.d.title }));
     rows.push(plOvRow(proj, name, p, p ? plLiveRun(proj, name) : null, tags, now));
   }));
+  plOvOpen(rows, now);
   (SESS || []).forEach(x => (x && x.cwd ? x.wf || [] : []).forEach(r => {   // running Workflow-tool runs (not the pipeline runner)
     if(!r || !r.id || !r.run || r.name === 'pipeline') return;
     const lt = wfLight(r);
