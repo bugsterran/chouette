@@ -459,18 +459,19 @@ function rcFitMem(el){
   while(shown > 1 && s.scrollWidth > s.clientWidth + 1){ ws[--shown].style.display = 'none'; put(); }
   s.classList.remove('rmfit');                // one long remaining member may still shrink with its ellipsis
 }
-// ⚠The strip's room changes with the window and with the filter chips beside it; refit only when either width moves
+// ⚠The strip's room changes with the window, the filter chips and the message counter (.tbr) beside it; refit only when one of these widths moves
 // (refitting changes .rooms itself, so observing it would re-trigger).
 function rcFitMemWatch(el){
-  const bar = el.parentElement, tabs = document.getElementById('tabs');
+  const bar = el.parentElement, tabs = document.getElementById('tabs'), tbr = bar && bar.querySelector('.tbr');
   if(el._rmro || !bar || !window.ResizeObserver) return;
   let last = '';
   el._rmro = new ResizeObserver(() => {
-    const k = bar.clientWidth + ':' + (tabs ? tabs.offsetWidth : 0);
+    const k = bar.clientWidth + ':' + (tabs ? tabs.offsetWidth : 0) + ':' + (tbr ? tbr.offsetWidth : 0);
     if(k !== last){ last = k; rcFitMem(el); }
   });
   el._rmro.observe(bar);
   if(tabs) el._rmro.observe(tabs);
+  if(tbr) el._rmro.observe(tbr);
 }
 function buildTabs(){
   // ★Rooms were removed from this row — `buildRooms` above owns places. What remains here is **filters within the chosen place**.

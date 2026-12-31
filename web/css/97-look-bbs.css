@@ -1,19 +1,61 @@
 /* «Screen style» › Dial-up BBS (html[data-look=bbs]; app-head.js · 90-settings.js setLook): shapes only — dot font, square single lines, an inverted
-   selected row, a double line on sessions that need an answer. Other screens get square corners only, from lookSquare (90).
+   selected row, a double line on sessions that need an answer. This sheet = the font and the shared shapes, then Overview, rail, header and status bar;
+   97b-97f = one sheet per screen group. Px corners are squared by lookSquare (90).
    ⚠No colour literal here: every colour is an existing variable of the current tone, so all four tones work (tests/test_look_css.py).
    ⚠Every rule starts with html[data-ui=next][data-ui][data-look=bbs]: data-ui keeps the 00-core twins off, and the default style never matches.
    ⚠Font size is written calc(16px): fsSize (00-core) rewrites a plain px or var() size with --fs, and a dot font blurs at any other size. */
 @font-face{font-family:NeoDGM;src:url(/fonts/neodgm-0c0ca9cd.woff2) format('woff2');font-display:block}
-html[data-ui=next][data-ui][data-look=bbs] .ovw :not(#ovcp,#ovcp *),
-html[data-ui=next][data-ui][data-look=bbs] :is(#rail,#rail *,#railtip,#railtip *,#sbar,#sbar *),
-html[data-ui=next][data-ui][data-look=bbs][data-mv=ov] :is(header,header *){font-family:NeoDGM,ui-monospace,monospace;font-size:calc(16px);font-weight:400;font-synthesis:none;letter-spacing:0;-webkit-font-smoothing:none}
-html[data-ui=next][data-ui][data-look=bbs] .ovw :not(#ovcp,#ovcp *){line-height:22px}
+/* Everything but drawings: those are zoomed or size their boxes from the text. ⚠One list, in six rules here; look_check.mjs reads it from the restore rule below, tests/test_look_css.py pins it.
+   ⚠Not on <body>: 82-structure-canvas reads its font size to scale the treemap text. */
+html[data-ui=next][data-ui][data-look=bbs] body :not(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk,:is(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk) *),
+html[data-ui=next][data-ui][data-look=bbs] body :not(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk,:is(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk) *)::before,
+html[data-ui=next][data-ui][data-look=bbs] body :not(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk,:is(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk) *)::after,
+html[data-ui=next][data-ui][data-look=bbs] body :not(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk,:is(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk) *)::placeholder{font-family:NeoDGM,ui-monospace,monospace!important;font-size:calc(16px)!important;font-weight:400!important;font-synthesis:none;letter-spacing:0;-webkit-font-smoothing:none}
+html[data-ui=next][data-ui][data-look=bbs] ::placeholder{color:var(--nx-t3);opacity:1}   /* the browser grey is 3.7:1 */
+/* ⚠The ids put this rule over id rules elsewhere, so an exception needs an id too */
+html[data-ui=next][data-ui][data-look=bbs] body :not(#rail,#rail *,#railtip,#sbar,#sbar *,svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk,:is(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk) *){line-height:22px}
+/* A drawing inherits from a dotted parent: give the page font back. ⚠No weight, so its own sizes win. */
+:where(html[data-ui=next][data-ui][data-look=bbs]) :where(svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk){font-family:var(--nx-sans);font-size:calc(14.5px * var(--fs,1));font-weight:400;line-height:1.62;letter-spacing:normal;-webkit-font-smoothing:auto}
+/* Lines and grounds by role: boxes of every screen get the field line on the page ground. ⚠ok and err fall to 4.0-4.4:1 on --nx-hover, --stat-* do not.
+   Overview, rail and status bar are drawn below and keep the tone's own values (--lk-*). */
+html[data-ui=next][data-ui][data-look=bbs]{--lk-rule:var(--nx-rule);--lk-panel:var(--nx-panel);--lk-ok:var(--nx-ok);--lk-err:var(--nx-err)}
+html[data-ui=next][data-ui][data-look=bbs] :is(body,#ovcp){--nx-rule:var(--nx-field);--nx-panel:var(--nx-bg);--nx-ok:var(--stat-ok);--nx-err:var(--stat-fail);--pop-bd:1px solid var(--nx-field);--pop-r:0;--seg-bd:var(--nx-field);--seg-r:0}
+html[data-ui=next][data-ui][data-look=bbs] :is(.ovw,.hrow,#rail,#railtip,#sbar){--nx-rule:var(--lk-rule);--nx-panel:var(--lk-panel);--nx-ok:var(--lk-ok);--nx-err:var(--lk-err);--seg-bd:var(--lk-rule)}
+/* Hover ground: a tint of the tone's blue instead of a lighter grey, which left dim and state text at 3.8-4.4:1 */
+html[data-ui=next][data-ui][data-look=bbs] body{--nx-hover:color-mix(in srgb,var(--nx-info-bg) 9%,var(--nx-bg))}
+html[data-ui=next][data-ui][data-look=bbs][data-theme=light] body{--nx-hover:color-mix(in srgb,var(--nx-info-bg) 3%,var(--nx-bg))}
 /* Static HTML is square before lookSquare runs */
-html[data-ui=next][data-ui][data-look=bbs] :is(#rail,#rail *,#railtip,#sbar,#sbar *,.ovw,.ovw :not(#ovcp *)),
-html[data-ui=next][data-ui][data-look=bbs][data-mv=ov] :is(header,header *){border-radius:0}
-/* Other screens: a corner set inline, and SVG boxes with an rx attribute. ⚠Not in icons (16 or 24 unit viewBox): a logo keeps its shape. */
+html[data-ui=next][data-ui][data-look=bbs] :is(#rail,#rail *,#railtip,#sbar,#sbar *,header,header *,.ovw,.ovw :not(#ovcp *)){border-radius:0}
+/* A corner set inline, and SVG boxes with an rx attribute. ⚠Not in icons (16 or 24 unit viewBox): a logo keeps its shape. */
 html[data-ui=next][data-ui][data-look=bbs] [style*="border-radius"]{border-radius:0!important}
 html[data-ui=next][data-ui][data-look=bbs] #feed svg:not([viewBox='0 0 16 16'],[viewBox='0 0 24 24']) rect{rx:0;ry:0}
+
+/* Shared shapes. A screen sheet repeats one only for its own classes. */
+/* Button = [label]; the brackets are not spoken. ⚠A button whose ::before is a hit area (.plrv, .tlq) or that holds one icon is not in the list. */
+html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb){height:auto;min-height:0;padding:0;background:none;border:0;box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb)::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb)::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb):where(:not([disabled],.archok,.plsv)):hover{background:var(--nx-t1);color:var(--nx-bg);filter:none}
+/* The main action keeps its fill: 05-controls sets white text for it (.plsv = 97b) */
+html[data-ui=next][data-ui][data-look=bbs] .wkrgb.archok:not(.on,[aria-pressed],[disabled]){padding:0 8px;background:var(--nx-info-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.wkrgb,.strp)[disabled]{opacity:.55}
+/* Tab and toggle: a glyph of padding on each side is as wide as the two brackets, so a pick never moves its neighbours */
+html[data-ui=next][data-ui][data-look=bbs] :is(.rm,.tab,.strp,.strseg button,.strpnb button,.th,:is(.wkrgb,.atpb):is(.on,[aria-pressed])){height:auto;min-height:0;padding:0 8px;border-color:transparent;border-width:0;box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(.rm,.tab,.strp,.strseg button,.strpnb button,.th,:is(.wkrgb,.atpb):is(.on,[aria-pressed])):not(.on,[aria-pressed=true]):hover{background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.rm,.tab,.strp,.strseg button,.strpnb button,.th,.wkrgb,.atpb):is(.on,[aria-pressed=true]){background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .strseg{height:auto}
+/* ⚠Focus ring outside the box: an inset one falls on an inverted or filled box */
+html[data-ui=next][data-ui][data-look=bbs] :is(#feed,body) :is(.rm,.tab,.strp,.strseg button,.strpnb button,.wkrgb,.atpb,.wsb):focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
+/* Input. ⚠min-height, not height: a textarea and a dragged size stay as they are */
+html[data-ui=next][data-ui][data-look=bbs] :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=button],[type=submit],[type=file]),select,textarea){min-height:24px;padding:1px 8px;background-color:var(--nx-bg);border:1px solid var(--nx-field);box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(input[type=checkbox],input[type=radio]){appearance:none;-webkit-appearance:none;flex:none;box-sizing:border-box;width:12px;height:12px;margin:0;padding:0;background:var(--nx-bg);border:1px solid var(--nx-field);vertical-align:-1px}
+html[data-ui=next][data-ui][data-look=bbs] :is(input[type=checkbox],input[type=radio]):checked{background:var(--nx-t1);border-color:var(--nx-t1);box-shadow:inset 0 0 0 2px var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(td,th){border-color:var(--lk-rule)}
+/* State dots are squares. ⚠.tlds has no size while it is off. */
+html[data-ui=next][data-ui][data-look=bbs] :is(.mvdot,.tlds.on,.plnld,.sd,.nxd,.brdot,.hnst,.mcpcsd,.wkd){width:8px;height:8px;border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] :is(.mvdot,.tlds.on,.plnld,.sd,.nxd,.brdot,.hnst,.mcpcsd,.wkd)::after{display:none}
+/* The «now» line takes two lines before it ends in an ellipsis (whole text = its title, 48ja nowlHtml) */
+html[data-ui=next][data-ui][data-look=bbs] :is(.ovw,.plw .plnl) .plnow{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere}
 
 /* Counts strip: plain text, the switch reads [*] / [ ] */
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovkr{background:none;border:0}
@@ -26,7 +68,7 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw .ovend[aria-pressed=true] .ovend
 /* Session cards: the head line sits on the top border */
 /* ⚠The 12px .ovside gap stays: the drag grips and 49g OVSP_REST count on it. */
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovg{padding-top:11px;row-gap:22px}
-html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsl{gap:22px 12px;grid-auto-rows:auto}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsl{gap:22px 12px;grid-auto-rows:1fr}   /* ⚠not auto: card rows of different heights */
 /* ⚠overflow visible: any clipping cuts the labels on the border */
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc{min-height:0;padding:12px 12px 10px;overflow:visible;background:var(--nx-bg);border:1px solid var(--nx-field)}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc.ovc-act{background:var(--nx-bg);border:1px solid var(--stat-work-edge);animation:none}
@@ -49,24 +91,28 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw .ovd>*{margin:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovd:not(:last-child)::after{content:' · ';white-space:pre}
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovpath,.ovrps,.ovs3){gap:8px}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovrp{gap:0 6px}
+/* A path, branch or test count that does not fit goes to the next line instead of ending in an ellipsis */
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovpath,.ovrps,.ovvd){flex-wrap:wrap;row-gap:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovbr{max-width:100%}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovrp{max-width:100%}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovvdc{flex:0 1 auto;white-space:normal}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .plnagr.tlnm{min-height:22px;padding:0 6px}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .plnagr .tlagt{min-width:0;padding:0;background:none;border:0}
-/* Quiet subagent row in the light tone: one muted colour instead of the .55 fade, which left 2.2-3.3:1 on --nx-bg */
-html[data-ui=next][data-ui][data-look=bbs][data-theme=light] .ovw .plnagr.quiet{opacity:1}
-html[data-ui=next][data-ui][data-look=bbs][data-theme=light] .ovw :is(.plnagr.quiet,.plnagr.quiet *){color:var(--nx-t3)}
-html[data-ui=next][data-ui][data-look=bbs][data-theme=light] .ovw .sbn{background:var(--nx-panel)}   /* its inline green is 4.49:1 on the light --nx-bg */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs2,html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs2 :is(.sst,.sst-sp){white-space:normal}   /* the context % is last on this line; it breaks at « | » only */
+/* Subagent row: the now line stays beside the name while it fits in one line, else it goes below */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsa .plnagr.tlnm{flex-wrap:wrap;row-gap:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsa .plnagr>.plnow{flex:1 1 auto}
+html[data-ui=next][data-ui][data-look=bbs][data-theme=light] :is(.sbn,.wkrb,.wkrh>i)[style*="1a7f6a"]{color:var(--stat-ok)!important}   /* the inline «Easy» green (burnBand in 20-session-state, BAND in 45-tokens) is 4.49:1 on the light --nx-bg */
 /* Buttons read [label]; the brackets are not spoken.
    ⚠This sheet wins a specificity tie by loading last: before a fill is taken away, look for an older rule whose text or ring colour needs it. */
-html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo,.fdr .wkrgb){height:auto;padding:0;background:none;border:0}
-html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo,.fdr .wkrgb)::before{font-family:inherit;content:'[';content:'[' / ''}
-html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo,.fdr .wkrgb)::after{content:']';content:']' / ''}
-/* «Confirm — send» keeps its fill: 05-controls sets white text for it */
-html[data-ui=next][data-ui][data-look=bbs] .ovw .fdr .wkrgb.archok:where(:not([disabled])){padding:0 8px;background:var(--nx-info-bg)}
-html[data-ui=next][data-ui][data-look=bbs] .ovw .fdr .wkrgb[disabled]{opacity:.55}
-html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo,.fdr .wkrgb):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg);filter:none}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo){height:auto;padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo)::before{font-family:inherit;content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo)::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdf,.tmgo):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg);filter:none}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .sst-sp{color:var(--nx-t3)}   /* was 2.1:1 */
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovpath{overflow:clip;overflow-clip-margin:3px}   /* room for the ring, the line itself still cuts */
 /* ⚠Focus ring outside the box: inside, it falls on an inverted or filled one (1.1-2.5:1). #feed outranks the inset ring of 95-focus and 05-controls. */
-html[data-ui=next][data-ui][data-look=bbs] #feed :is(.ovtb,.ovdf,.tmgo,.fdr .wkrgb):focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
+html[data-ui=next][data-ui][data-look=bbs] #feed :is(.ovtb,.ovdf,.tmgo):focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc-need .tmgo{padding:0;background:var(--stat-need);color:var(--nx-bg)}
 /* Stage and state marks are squares */
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovtd,.ovbgd):not(.ovtd-unk){width:12px;height:12px}
@@ -94,8 +140,15 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw .ovgr{box-sizing:border-box;padd
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh{gap:0 8px;margin-top:-12px;padding:0 10px;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>*{height:auto;padding:0 8px;background:var(--nx-bg);border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>.tlgrhn{margin-left:-8px;padding-left:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa){gap:0;padding:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgbsel .tlgbcv{margin-left:5px}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa)::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa)::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrh>:is(.tlgbsel,.tlgrfa):hover{background:var(--nx-t1);color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrgc{width:16px}
-html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrbr{flex:0 99999 auto;min-width:64px;max-width:none;padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrbr{flex:0 1 auto;max-width:100%;padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.tlgrgh,.tlgrsub){flex-wrap:wrap;row-gap:0}   /* a long branch goes to its own line */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .tlgrgh>.tlgrgn{margin-left:auto}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .fdr+.fdr{border-top-style:dashed}   /* ⚠not on the first row: it has no line, and a style alone draws a 3px one */
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.tlgri,.tlgrm,.tlgrdir){padding-top:0;padding-bottom:0}
 /* 24px less than the default height: the bottom line stays above the status bar */
@@ -113,8 +166,11 @@ html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on>i.mvdot{background:var(
 html[data-ui=next][data-ui][data-look=bbs] #rail .mvb.on>i.mvnum{background:var(--nx-bg);color:var(--nx-t1);box-shadow:none}
 html[data-ui=next][data-ui][data-look=bbs] #rail :is(.mvb>i.mvnum,.rattn h4 b,.rattn h4 i,.rattnb>b,.rattnb>i,.bell .bdg){min-width:18px;height:18px;line-height:18px}
 
-/* Header row on Overview and the status bar */
-html[data-ui=next][data-ui][data-look=bbs][data-mv=ov] header{border-bottom-color:var(--nx-field)}
-html[data-ui=next][data-ui][data-look=bbs][data-mv=ov] .hrow>#todo{flex-wrap:wrap;flex-shrink:1;min-width:0}
+/* Header row and the status bar */
+html[data-ui=next][data-ui][data-look=bbs] header{border-bottom-color:var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] .hrow>#todo{flex-wrap:wrap;flex-shrink:1;min-width:0}
 html[data-ui=next][data-ui][data-look=bbs] #sbar{background:var(--nx-bg);border-top-color:var(--nx-field)}
 html[data-ui=next][data-ui][data-look=bbs] #sbar:hover{background:var(--nx-hover)}
+/* Open rail: a session name wraps, it is not cut */
+html[data-ui=next][data-ui][data-look=bbs] #rail #rattnl>.acp{column-gap:5px}
+html[data-ui=next][data-ui][data-look=bbs] #rail #rattnl>.acp .acn{white-space:normal;overflow-wrap:anywhere}

@@ -1,0 +1,64 @@
+/* «Screen style» › Dial-up BBS: Structure (architecture map, size view, source view and edit) and its windows (75*, 79* classes). Shared shapes = 97-look-bbs.css.
+   ⚠No colour literal, every rule starts with html[data-ui=next][data-ui][data-look=bbs] (tests/test_look_css.py). The map (svg, .archfh) is a drawing and keeps its font. */
+/* Mode switch: tabs like the others. ⚠79 styles it by id */
+html[data-ui=next][data-ui][data-look=bbs] #strmd{height:auto}
+html[data-ui=next][data-ui][data-look=bbs] #strmd button{padding:0 8px}
+html[data-ui=next][data-ui][data-look=bbs] #strmd button.on{background:var(--nx-t1);color:var(--nx-bg)}
+/* Buttons with their own class = [label] */
+html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true])){white-space:nowrap;height:auto;min-width:0;min-height:0;padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true]))::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true]))::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true])):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archgo:not(.on),.archnxa,.archfbt:not(.on),.archzm-b,.mmdtg:not(.on),.archlgt,.strpl,.srtplr,.stca button:not(.on),.sedbar button,.sedf button:not(.on),.strpnb button:is([data-srb^="edit:"],[data-srb^="fold:"],[data-srb="tpl:css"]):not(.on),.strpnb button[data-sop],.strh button.strbg:not([aria-pressed=true]))[disabled]{opacity:.55}
+html[data-ui=next][data-ui][data-look=bbs] .strh button.strbg-archcki:not([aria-pressed=true])::after{content:' \2197]';content:' \2197]' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archfbt.on,.mmdtg.on,.archgo.on,.stca button.on,.sedf button.on,.strh button.strbg[aria-pressed=true]){height:auto;padding:0 8px;background:var(--nx-t1);border:0;color:var(--nx-bg)}
+/* The main action keeps its fill: 79 sets white text for it */
+html[data-ui=next][data-ui][data-look=bbs] .archall{padding:0 8px;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .archzm{gap:0 8px}
+/* Chips are plain text in their own colour */
+html[data-ui=next][data-ui][data-look=bbs] .strh .strbg{margin-right:12px;padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archbg,.archio,.ckuc){padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archsent,.archdone){background:none}
+/* Selected rows: one inverted box (.dfi = 97f) */
+html[data-ui=next][data-ui][data-look=bbs] :is(.arche.on>.archeb,.archfv button.on){background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.arche.on>.archeb,.archfv button.on) :not(:empty){background:none!important;color:var(--nx-bg)!important}
+html[data-ui=next][data-ui][data-look=bbs] .arche.on{background:none}
+html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi.on{box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(.strpn,.strtip,.stc,#srbltip,.archly-p,.archxm,.archmm,.archbody>.archdetp){box-shadow:none}
+/* The field line would double the map's own frame */
+html[data-ui=next][data-ui][data-look=bbs] .archdg .mmd{border-color:transparent}
+/* Names wrap instead of ending in an ellipsis; the branch is whole while there is room */
+html[data-ui=next][data-ui][data-look=bbs] .strbr{max-width:100%}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archet .archtn>.archtnb,.archdh,.archev button){flex-wrap:wrap}
+html[data-ui=next][data-ui][data-look=bbs] .archev :is(.archevf,code){white-space:normal;overflow-wrap:anywhere;direction:ltr}
+html[data-ui=next][data-ui][data-look=bbs] :is(.archtnb b,.archen b){max-width:none;white-space:normal;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi .fp{white-space:normal;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] #spop .dhead{flex-wrap:wrap}
+/* Below 1440 the chips get a row of their own: beside the buttons the first one was cut */
+@media (max-width:1439px){html[data-ui=next][data-ui][data-look=bbs] .wvh.strh:has(.archchips){flex-wrap:wrap}html[data-ui=next][data-ui][data-look=bbs] .wvh.strh:has(.archchips)>span:first-child{flex-basis:100%}html[data-ui=next][data-ui][data-look=bbs] .wvh .archchc{max-height:26px}}
+/* ⚠A narrow bar hides words with a zero font size, which the dot font undoes: the lit count is shown once, in full or (below 860px) in its short form */
+html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archfl{gap:6px}
+html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]{flex-shrink:1;overflow:hidden}
+html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]::after{content:none}
+@container (max-width:860px){html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]:not([data-n='']){position:relative;flex:none;width:9ch;text-indent:-99ch}html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]:not([data-n=''])::after{content:attr(data-n);position:absolute;left:0;text-indent:0}}
+/* A locked file is muted by colour: a .55 fade is 2.8:1 */
+html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi.dflk{opacity:1}
+html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi.dflk .fp{color:var(--nx-t3)}
+/* Code on the page ground: its colours fall to 4.0:1 on the grey one */
+html[data-ui=next][data-ui][data-look=bbs] :is(.srtc table.sbs,.srmdp pre.cb,.srmdp pre.cb .cl){background:var(--nx-bg)}
+/* ⚠The gutter and the edit box share padding, or the numbers drift from their lines */
+html[data-ui=next][data-ui][data-look=bbs] .sedw .sedt{padding:6px 8px;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .sedw .sedg{margin:0;padding:6px 8px;background:var(--nx-bg);border-width:0 1px 0 0}
+/* A heading was larger: here it is underlined */
+html[data-ui=next][data-ui][data-look=bbs] .sedp .sedd{padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] table.srft .srfb{color:var(--nx-t2)}
+html[data-ui=next][data-ui][data-look=bbs] .srmdp h1{border-bottom:3px double var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] .srmdp h2{border-bottom:1px solid var(--nx-field)}
+/* Number columns fit the wider digits */
+html[data-ui=next][data-ui][data-look=bbs] :is(.strpnc .strfl,.strflh) .c1{flex-basis:64px}
+html[data-ui=next][data-ui][data-look=bbs] :is(.strpnc .strfl,.strflh) .c2{flex-basis:40px}
+html[data-ui=next][data-ui][data-look=bbs] :is(.strpnc .strfl,.strflh) .c4{flex-basis:64px}
+html[data-ui=next][data-ui][data-look=bbs] .srtq{padding:0 4px}
+html[data-ui=next][data-ui][data-look=bbs] :is(.strpnc .strfl,.strflh) :is(.c3,.c5){flex-basis:96px}
+/* The box is centred on its first line */
+html[data-ui=next][data-ui][data-look=bbs] .archckl li>input{margin:11px 2px 0 4px}

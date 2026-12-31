@@ -1,0 +1,76 @@
+/* «Screen style» › Dial-up BBS: Pipelines, its canvas toolbar and panels, the popups it opens (05 · 43* · 44 classes). Shared shapes = 97-look-bbs.css.
+   ⚠No colour literal, every rule starts with html[data-ui=next][data-ui][data-look=bbs] (tests/test_look_css.py).
+   ⚠Stage boxes on the canvas are a drawing (.plcv): they keep their font and shape. */
+/* A wider list and a third name line: the dot font is a third wider, names that fit in the default look were cut. A dragged width is inline and wins. */
+html[data-ui=next][data-ui][data-look=bbs] .plmd:not(.plmdf){grid-template-columns:clamp(240px,20%,320px) minmax(0,1fr)}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnl .tlnm :is(.tlp,.tlagd){-webkit-line-clamp:3;line-clamp:3}
+/* Session list: name, meta and «now» line stack without extra gaps; the selected card is inverted */
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnl .plnli.tlnm{gap:0 8px;padding:3px 8px}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnl .plnagr.tlnm{row-gap:0;padding:1px 6px}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnl :is(.plnag.plnagrn,.plnagr .tlagt){background:none}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnl .plnagr .tlagt{min-width:0;padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnlh>small.plnln{min-width:0;padding:0;background:none;color:var(--nx-info)}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnlrd::before{border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnlrd{border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnlrd.plnlrp::after{display:none}
+html[data-ui=next][data-ui][data-look=bbs] #plnltip{box-shadow:none}
+/* Selected rows: one inverted box. ⚠:not(:empty) keeps the state dots, which have no text (.plovdot holds a hidden glyph) */
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnl .plnli.on,
+html[data-ui=next][data-ui][data-look=bbs] .plw .plovr.on,
+html[data-ui=next][data-ui][data-look=bbs] .plapki[aria-checked=true]{background:var(--nx-t1);border-color:var(--nx-t1);color:var(--nx-bg);box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(.plw .plnl .plnli.on,.plw .plovr.on,.plapki[aria-checked=true]) :not(:empty,.plovdot,.wfprog){background:none!important;color:var(--nx-bg)!important}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plovr.on .plovdot{background:var(--nx-bg)}
+/* Agents table: a running row is lit, not selected */
+html[data-ui=next][data-ui][data-look=bbs] .plrtb tr.on td{background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs] .plrtb th{background:none}
+/* Buttons of this screen with their own look */
+html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb:not(.on,.plmode.on,.plsv){min-height:0;height:auto;padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb.on{min-height:0;height:auto;padding:0 8px;background:var(--nx-t1);border:0;box-shadow:none;color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb.plsv:not(.on){min-height:0;height:auto;padding:0 8px;background:var(--nx-info-bg);border:0}   /* 43 sets white text here, nowhere else */
+html[data-ui=next][data-ui][data-look=bbs] .plsti .wkrgb.plsv:where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .plw .wkrgb.plback{min-height:0;padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plact,.pltop,.pltpl,.plnames,.plcvt) .wkrgb:not(.on,.plsv,[disabled]):hover,
+html[data-ui=next][data-ui][data-look=bbs] .plw .wkrgb.plback:hover{background:var(--nx-t1);color:var(--nx-bg)}
+/* «Edit» is a toggle only by its aria-pressed: off, it reads as the button next to it */
+html[data-ui=next][data-ui][data-look=bbs] :is(.plmode[aria-pressed=false],.plvsc,.plvsx,.plcadd,.plwa,.plerneed)::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.plmode[aria-pressed=false],.plvsc,.plvsx,.plcadd,.plwa,.plerneed)::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.plvsc,.plvsx,.plci .plcadd,.plwa,.plevp .plerneed){min-height:0;padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .plvsc{gap:0}
+html[data-ui=next][data-ui][data-look=bbs] .plvsc>*{margin-left:6px}
+html[data-ui=next][data-ui][data-look=bbs] :is(.plvsc,.plvsx,.plcadd,.plwa,.plerneed):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .plwa:where(:not([disabled])):hover .plwad,
+html[data-ui=next][data-ui][data-look=bbs] .plvsc:where(:not([disabled])):hover :is(b,.ok,.bad){color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] .plw .ppcombo{height:auto;min-height:24px;padding:0 8px;background:var(--nx-bg);border:1px solid var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] .plw .ppcombo:hover:not([disabled]){background:var(--nx-hover);border-color:var(--nx-field)}
+/* Bands and heads: a line, no fill */
+html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plcvt,.plmband,.plsugb.pldraftb,.plpal>.plph:first-child,.plpan>.plph:first-child){background:none}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plmband{border:1px solid var(--nx-info)}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plsugb.pldraftb{border:1px solid var(--nx-warn)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.plst,.plnew,.plstdc,.plrun,.plevp){background:var(--nx-bg);border-color:var(--nx-field);box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plpal,.plpan,.plgw.plwt>.plwp){background:var(--nx-bg);box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(.plnewm,.plapk){box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plci[class*=pf-]{background:none}
+html[data-ui=next][data-ui][data-look=bbs] .wfnd.pl-run{box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] .wfnd.pl-run::before{display:none}
+/* Marks are squares */
+html[data-ui=next][data-ui][data-look=bbs] .plw :is(.plstm,.plhelp,.plsw,.plovdot,.plrtdot,.plcdot){border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] #feed .plw .plovdot{width:8px;height:8px;margin-right:8px;line-height:8px;vertical-align:1px}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plovdot::after{display:none}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plhelp{width:18px;height:18px}
+/* Chips become plain text in their own colour */
+html[data-ui=next][data-ui][data-look=bbs] :is(.plrtb td .plrtpl,.plevp .plerv,.gmspar,.plbrb){padding:0;background:none;border:0}
+/* Already on the canvas: muted by colour, a .55 fade is 2.6-4.4:1 */
+html[data-ui=next][data-ui][data-look=bbs] .plw .plci.used :is(.plpi,.plcu){opacity:1;color:var(--nx-t3)}
+/* Room for the wider text: a line wraps where the default look fits it in one */
+html[data-ui=next][data-ui][data-look=bbs] .plrec:not(.plrecf)>.plrecm,html[data-ui=next][data-ui][data-look=bbs] .plrecf>.plrecm{flex:1 1 auto;white-space:normal}
+html[data-ui=next][data-ui][data-look=bbs] .plrun .plrsel{min-width:0}
+html[data-ui=next][data-ui][data-look=bbs] .plbrr{flex-wrap:wrap}
+html[data-ui=next][data-ui][data-look=bbs] .plbrr .plbrin{flex:1 1 320px}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plpi,
+html[data-ui=next][data-ui][data-look=bbs] .plapki>span{white-space:normal;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] .plw .pltop>.plwrun>.plrunst>span{padding:0;margin:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plbar>.plrunst>span{padding:0;margin:0}
+html[data-ui=next][data-ui][data-look=bbs] .plwp .plph{flex-wrap:wrap}
+html[data-ui=next][data-ui][data-look=bbs] .plwp .plph .plphd{white-space:normal}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plova{white-space:normal}
+html[data-ui=next][data-ui][data-look=bbs] .plova .wfsum{flex-wrap:wrap;row-gap:0;white-space:normal}

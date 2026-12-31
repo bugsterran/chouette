@@ -1,0 +1,133 @@
+/* «Screen style» › Dial-up BBS: Settings, the sessions drawer, «Changes» layer, diff and work log pages, popovers, dialogs, alerts, palette, tour
+   (10 · 42 · 45 · 50 · 60* · 62 · 63b · 65* · 70 · 85* · 90 · 92 · 96* classes). Shared shapes = 97-look-bbs.css.
+   ⚠No colour literal, every rule starts with html[data-ui=next][data-ui][data-look=bbs] (tests/test_look_css.py). */
+/* Boxes over the page: one line, no shadow. ⚠Not .tourring: its shadow is the dimmed page. */
+html[data-ui=next][data-ui][data-look=bbs] :is(#cfgbox,.cmdkb,.thpop,.alarm,.toast,.ucf,.kbhelp,.fhp,.ovcp,#tour .tourbub,.sdrw .sdrwin,.wpn,.stale:not(.td)),
+html[data-ui=next][data-ui][data-look=bbs] body:not(.sespin) .wrap>.lside{box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(.ucf,.toast,.kbhelp,.fhp,.alarm){background:var(--nx-bg);border:1px solid var(--nx-field)}
+
+/* Button = [label] (the shared recipe of 97 for the classes of these screens); a main action has the brackets and keeps a fill. ⚠One icon alone stays as it is: .cfgx .fhx .atx .stm .ovcpcl #sesx */
+html[data-ui=next][data-ui][data-look=bbs] :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button,.strp.on:is([data-mpf=save],[data-hca=apply]),.apvb.apvok,.tourgo,.wkcq button:not([data-q=no]))::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button,.strp.on:is([data-mpf=save],[data-hca=apply]),.apvb.apvok,.tourgo,.wkcq button:not([data-q=no]))::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] body :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button),html[data-ui=next][data-ui][data-look=bbs] #cfgbox :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button),html[data-ui=next][data-ui][data-look=bbs] #sess .sxlog,html[data-ui=next][data-ui][data-look=bbs] #tour :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button),html[data-ui=next][data-ui][data-look=bbs] #wkcsend{height:auto;min-height:0;min-width:0;padding:0;background:none;border:0;box-shadow:none;line-height:22px}
+html[data-ui=next][data-ui][data-look=bbs] body :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button):where(:not([disabled],.dim)):hover,html[data-ui=next][data-ui][data-look=bbs] #cfgbox :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button):where(:not([disabled])):hover,html[data-ui=next][data-ui][data-look=bbs] #sess .sxlog:hover,html[data-ui=next][data-ui][data-look=bbs] #tour :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button):hover,html[data-ui=next][data-ui][data-look=bbs] #wkcsend:where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] body :is(.cfgtour,.cfgrc>.strp:not(.on,[aria-pressed]),.mpli>.strp[aria-label],.hcr .strp:not(.on),.sesdb:not([id=sesx]),.at2 button:not(.atx),.atcp button,.atrp button,.sxlog,.swfa,.cfab,.ovcpbt:not(.ovcpcl),.dscb:not(.on),.dfx:not(.on),.dfall:not(.on),.wplj,[id=wkcsend],.apvb:not(.apvok),.sbl-btn,.kbhtour,.stdb:not(.on),.srecb,.srcp button,.tourlk,.tourbk,.wkcq button[data-q=no],.hit[data-diff],.stdc,.ppf .strp,.tourcmd button):focus-visible,html[data-ui=next][data-ui][data-look=bbs] #cfgbox :is(.strp,.cfgtour):focus-visible,html[data-ui=next][data-ui][data-look=bbs] #sess .sxlog:focus-visible{outline:2px solid var(--nx-info);outline-offset:1px}
+
+/* Selected rows and tabs: one inverted box. ⚠:not(:empty) keeps the state dots, which have no text */
+html[data-ui=next][data-ui][data-look=bbs] :is(.cmdki.on,.ovcpj.on,.ovcps.on,.ovcpi.on,.dfi.on,.dfc.on,.dscb.on,.dfx.on,.wsb.on,.wt1.on,.stdb.on),html[data-ui=next][data-ui][data-look=bbs] #cfgbox :is(.cfgnv.on,.strp.on){background:var(--nx-t1);border-color:var(--nx-t1);color:var(--nx-bg);box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] :is(.cmdki.on,.ovcpj.on,.ovcps.on,.ovcpi.on,.dfi.on,.dfc.on,.dscb.on,.dfx.on,.wsb.on,.wt1.on,.stdb.on,.cfgnv.on) :not(:empty,svg,svg *){background:none!important;color:var(--nx-bg)!important;border-color:currentColor}
+html[data-ui=next][data-ui][data-look=bbs] :is(.ovcps,.ovcpj).on::before{border-color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] body :is(.ovcpj,.ovcps,.ovcpi,.dfi,.cfgnv).on:focus-visible{outline:2px solid var(--nx-bg);outline-offset:-4px}
+
+/* Settings */
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .cfgh span{word-break:keep-all}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .cfgnv{padding:2px 8px}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .cfgnv .cfgic{background:none}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .cfgnv.on .cfgic{color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .cfgseg{height:auto}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .cfgseg .strp{padding:1px 8px;border-left:1px solid var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .cfgseg .strp:first-child{border-left:0}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .mpli>.strp:not([aria-label]),html[data-ui=next][data-ui][data-look=bbs] #cfgbox .cfgrc>.strp.on{padding:0 8px;border:0}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .mpli>.strp:not(.on){background:none}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .mpli{flex-wrap:wrap}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox :is(.dxchip,.dxsrc,.dxok,.dxmiss,.apvcmd){padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] #cfgbox .dxl :is(code,li>span,small),html[data-ui=next][data-ui][data-look=bbs] #cfgbox .dxchip{white-space:normal;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] .hcr .hcf{white-space:normal;overflow-wrap:anywhere}
+
+/* Sessions drawer: what did not fit one line goes to the next one */
+html[data-ui=next][data-ui][data-look=bbs] .attn .at1{flex-wrap:wrap;row-gap:0}
+html[data-ui=next][data-ui][data-look=bbs] .attn .at1 b{max-width:100%}
+html[data-ui=next][data-ui][data-look=bbs] .attn .atw{white-space:normal}
+html[data-ui=next][data-ui][data-look=bbs] .attn .ata{margin-left:auto}
+html[data-ui=next][data-ui][data-look=bbs] .attn .atl{flex:1 1 auto;white-space:normal}
+html[data-ui=next][data-ui][data-look=bbs] .attn .at2{gap:2px 8px}
+html[data-ui=next][data-ui][data-look=bbs] .attn .atk{gap:8px}
+html[data-ui=next][data-ui][data-look=bbs] .acpk{max-width:none}
+html[data-ui=next][data-ui][data-look=bbs] #sfil>span{padding:0 8px;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] #sfil>span:hover{background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs] #sfil>span.on{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxrb{flex-wrap:wrap;gap:0 6px}
+html[data-ui=next][data-ui][data-look=bbs] #sess :is(.sxrn,.sxrbr){max-width:100%}
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxrnow{flex:1 1 auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+/* Ended rows are muted by colour: a .62 fade is 2.5-4.1:1 */
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxw:is(.sxk-end,.sxk-unk)>.sxr{opacity:1}
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxw:is(.sxk-end,.sxk-unk)>.sxr :is(.sxrn,.sxrbr,.sxrst,.sxrnow,.sxrsub,.sxrage){color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxw:is(.sxk-end,.sxk-unk)>.sxr :is(.sd,.ailg){opacity:.62}
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxr .sd,html[data-ui=next][data-ui][data-look=bbs] .sx .sd{width:8px;height:8px;border-radius:0;box-shadow:none}
+/* Opened card: chips become plain text, its buttons [label]. ⚠.sb.hit lays its parts in a grid: a bracket would take a column */
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxw.sxo :is(.hit[data-diff],.stdc,.stdb,.swt){padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxw.sxo :is(.hit[data-diff],.stdc,.stdb,.swt):is(:hover,.on){background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #sess .sxid>.sb.hit{display:inline-flex;gap:0}
+html[data-ui=next][data-ui][data-look=bbs] #sess :is(.sb,.sbn,.spl,.spm,.stq,.stdw,.sty,.dp2,.k,.tg){padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] #sess :is(.sst-sp,.sl)::before,html[data-ui=next][data-ui][data-look=bbs] #sess .sst-sp{color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] .sti :is(.v,.swtst){white-space:normal;overflow-wrap:anywhere}
+
+html[data-ui=next][data-ui][data-look=bbs] .srec .srecn{padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .srec .srecr{gap:0 8px}
+html[data-ui=next][data-ui][data-look=bbs] .srec :is(.srecnm,.srecbr){max-width:100%}
+html[data-ui=next][data-ui][data-look=bbs] .srec .srecds{flex:1 1 auto;white-space:normal;overflow-wrap:anywhere}
+
+/* Alerts and toasts */
+html[data-ui=next][data-ui][data-look=bbs] .ahead{flex-wrap:wrap}
+html[data-ui=next][data-ui][data-look=bbs] .aact span{white-space:nowrap}
+html[data-ui=next][data-ui][data-look=bbs] .chint{color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] .crow1{flex-wrap:wrap;row-gap:0}
+
+/* Palette and project picker: a long path takes its own line */
+html[data-ui=next][data-ui][data-look=bbs] .cmdkb:not(.ppop){width:min(720px,94vw)}
+html[data-ui=next][data-ui][data-look=bbs] .cmdki{flex-wrap:wrap;row-gap:0}
+html[data-ui=next][data-ui][data-look=bbs] .cmdkc{max-width:100%}
+html[data-ui=next][data-ui][data-look=bbs] .ppdot{width:8px;height:8px;border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] .ppf{flex-wrap:wrap}
+html[data-ui=next][data-ui][data-look=bbs] .ppf .strp{flex:none;max-width:none}
+html[data-ui=next][data-ui][data-look=bbs] .cmdkb>input{border:0;border-bottom:1px solid var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] .cmdkb>input:focus-visible{outline-offset:-2px}
+
+/* «Changes» layer */
+@media (min-width:1000px){html[data-ui=next][data-ui][data-look=bbs] .ovcpl{width:clamp(280px,36%,560px)}}
+html[data-ui=next][data-ui][data-look=bbs] :is(.ovcpj,.ovcps,.ovcpeh){height:auto;min-height:24px}
+html[data-ui=next][data-ui][data-look=bbs] .ovcpj{flex-wrap:wrap;gap:0 6px}
+html[data-ui=next][data-ui][data-look=bbs] .ovcpsl{flex:1 1 0;min-width:8ch}
+html[data-ui=next][data-ui][data-look=bbs] .ovcpl>.ovcpjg.fx:not(.few){min-height:calc(var(--ovcpgm,0px)*1.8 + 120px)}   /* a wrapped row is up to 1.8 times the height 49d counts */
+html[data-ui=next][data-ui][data-look=bbs] :is(.ovcpsl,.ovcpp,.ovcprh){white-space:normal;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] .ovcp .ovcpb .rvnbar{white-space:normal}
+html[data-ui=next][data-ui][data-look=bbs] .ovcprh{flex-wrap:wrap;gap:0 6px}
+html[data-ui=next][data-ui][data-look=bbs] .ovcpsd{width:8px;height:8px;border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovcptg{max-width:none;padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovcptgs{gap:8px}
+
+/* Diffs: five digits fit the number column */
+html[data-ui=next][data-ui][data-look=bbs] table.sbs col.cg{width:60px}
+html[data-ui=next][data-ui][data-look=bbs] table.sbs tr.xhk td{color:var(--nx-info);background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs] .dfi{padding:0 6px}
+html[data-ui=next][data-ui][data-look=bbs] .dfi .fa{color:var(--nx-ok)}
+html[data-ui=next][data-ui][data-look=bbs] .dfi .fr{color:var(--nx-err)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.dfx,.dscb).on{padding:0 8px;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .dfc{padding:0 8px;background:none;border:0}
+
+/* Work log. «Allow» keeps its fill: 65b sets white text for it */
+html[data-ui=next][data-ui][data-look=bbs] .apvb.apvok{padding:0 8px;border:0;line-height:22px}
+html[data-ui=next][data-ui][data-look=bbs] .apvdot{width:8px;height:8px;border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] .apvhid{padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .wt1{padding:1px 8px}
+html[data-ui=next][data-ui][data-look=bbs] .wph{flex-wrap:wrap;gap:0 8px}
+html[data-ui=next][data-ui][data-look=bbs] :is(.wph>b,.wph>span,.wpk>b){white-space:normal;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] :is(.wph u,.wkcw){padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .wkcq button:not([data-q=no]){padding:0 8px}
+html[data-ui=next][data-ui][data-look=bbs] #wkcsend{align-self:center}
+html[data-ui=next][data-ui][data-look=bbs] .wtk{padding:0;background:none}
+html[data-ui=next][data-ui][data-look=bbs] .wtd{width:8px;height:8px;border-radius:0}
+
+/* Status bar popover */
+html[data-ui=next][data-ui][data-look=bbs] .sblpop .sbl-badge{padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .sblpop .sbl-main{width:8px;height:8px;border-radius:0}
+
+/* Tour: its own palette is mapped to the tone's variables */
+html[data-ui=next][data-ui][data-look=bbs] #tour{--tour-bg:var(--nx-bg);--tour-fg:var(--nx-t1);--tour-t2:var(--nx-t2);--tour-rule:var(--nx-field);--tour-acc:var(--nx-info);--tour-acc-bg:var(--nx-t1);--tour-acc-fg:var(--nx-bg);--tour-ok:var(--nx-ok);--tour-run:var(--nx-info);--tour-code:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #tour .tourbub{background:var(--nx-bg);border:1px solid var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] #tour .tourgo{padding:0 8px;border:0;background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #tour .tourlpt{background:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #tour .tourdots i,html[data-ui=next][data-ui][data-look=bbs] #tour .tourdots i.on{width:8px;height:8px;border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] #tour .tourmn b{border-width:1px;border-radius:0}
+/* Footsteps lines: their own hover ground left the time and the brackets at 4.0:1 */
+html[data-ui=next][data-ui][data-look=bbs] .cline.crun:hover{background:var(--nx-hover)}

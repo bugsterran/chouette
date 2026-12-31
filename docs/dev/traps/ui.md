@@ -663,12 +663,20 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: the table has a fixed layout and `nowrap` number cells, so «n of m runs known» beside the number spilled into the next column (seen at 1440).
 - ⇒ The note is a block under its number and wraps. ⚠Do not let the whole cell wrap: «1h 9m» breaks in two.
 
-## «Screen style» Dial-up BBS (`97-look-bbs.css` · 90 `lookSquare`)
+## «Screen style» Dial-up BBS (`97*-look-bbs*.css` · 90 `lookSquare` · `lookFit`)
 - Cause: a dot font is sharp at 16px only, and `fsSize` (00-core) rewrites every plain px or `var()` font size with `* var(--fs)`. ⇒ Write `calc(16px)`, which it leaves alone.
 - Corners are squared by setting each px/`var()` radius rule to 0 in the CSSOM, so `50%` dots stay round and «Default» gets every value back. ⚠`<style>` textContent does not carry CSSOM edits: a window written from it (81 `strPopWrite`, 84l) is squared again by `strWinTheme`.
 - ⚠Head labels sit on the box border: `overflow` other than visible on `.ovc`, `.ovtabs` or `.ovgr > .tlgrp` cuts them.
 - ⚠Keep the 12px `.ovside` gap: the drag grips and 49g `OVSP_REST` count on it.
-- ⚠Text that sat on `--nx-panel` is on `--nx-bg` here: ★the inline green burn chip (`.sbn`) fell to 4.49:1 in the white tone, so it keeps the panel fill there.
-- ⚠The sheet loads last and wins every specificity tie. Taking a fill away also has to answer for what an older rule drew for that fill: ★«Confirm — send» was white on `--nx-bg` (1.09:1), and inset focus rings on inverted boxes fell to 1.05-2.52:1. ⇒ `look_check.mjs` part a opens the request form and focuses these controls.
+- ⚠Text that sat on `--nx-panel` is on `--nx-bg` here: ★the inline green burn chip (`.sbn`) fell to 4.49:1 in the white tone. ⇒ `97` gives `--stat-ok` to the chips `.sbn`, `.wkrb` and `.wkrh > i` whose inline style holds `1a7f6a`. ⚠Change that green in `burnBand` (20-session-state) or `BAND` (45-tokens) and the rule no longer matches.
+- ⚠A hover ground on a toggle list skips the selected one (`:not(.on,[aria-pressed=true]):hover`): with its inverted text it was 1.06-1.17:1.
+- The font rule covers all text except drawings: one KEEP list (`svg`, `canvas`, `.plcv`, `.tlb`, …) in `97-look-bbs.css`; `look_check.mjs` reads it from the restore rule and `tests/test_look_css.py` pins it. ⚠A new drawing that is zoomed or sizes boxes from its text goes in every copy in the sheet and in the test. A drawing sits in a dotted parent, so the zero-weight `:where()` rule gives it the page font back; without it the treemap turns dotted.
+- ⚠Never put the dot font on `body`: `82-structure-canvas.js` `strFontOf` reads its size to scale the treemap text.
+- Lines and grounds change by role: on `body`, `--nx-rule`/`--nx-panel`/`--nx-ok`/`--nx-err` point at `--nx-field`/`--nx-bg`/`--stat-ok`/`--stat-fail` (★ok 4.40:1 in white and err 4.01:1 in grey on `--nx-hover` otherwise). Overview, `.hrow`, rail and status bar take the tone's own values back from `--lk-*`; `#ovcp` inside `.ovw` does not. A variable built on `html` (`--seg-bd`, `--pop-bd`) is already resolved there, so it is set again on `body`.
+- ⚠The 22px line-height rule names `#rail` and `#sbar` in its `:not()`, which also puts it over id rules: an exception needs an id in its selector.
+- ⚠A shared button is stripped of its fill, so white text needs the fill back: `.archok` everywhere, `.plsv` only inside `.plact`/`.pltop`/`.plnames`/`.pltpl`, where 43-pipeline sets `#fff`.
+- ⚠Keep `grid-auto-rows:1fr` on `.ovsl`: `auto` gives card rows different heights.
+- ⚠The `97*` sheets load last and win every specificity tie. Taking a fill away also has to answer for what an older rule drew for that fill: ★«Confirm — send» was white on `--nx-bg` (1.09:1), and inset focus rings on inverted boxes fell to 1.05-2.52:1. ⇒ `look_check.mjs` part a opens the request form and focuses these controls.
 - ⚠A window with its own copy of the sheet follows a switch only through `popTheme` (90): `strWins` and `ARCH_CW.w`. Add a new one there.
-- ⚠A style switch leaves the status bar's HTML the same, so `buildSbar` skips `sbFit`. ⇒ `lookFit` clears `.sbh` and calls `sbFit` itself; clearing `_sh` instead would replace every node of the bar.
+- ⚠A style switch leaves the status bar's HTML the same, so `buildSbar` skips `sbFit`. ⇒ `lookFit` clears `.sbh` and calls `sbFit` itself; clearing `_sh` instead would replace every node of the bar. It also refits the drawer and the Timeline and sends one `resize`, which the canvas, MCP graph, Branches and Structure already refit on.
+- ⚠Do not dim a subagent row with opacity (`.plnagr.quiet` at .55 was 2.3-2.7:1): its text takes `--nx-t3`, only the logo fades.

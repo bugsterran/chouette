@@ -58,7 +58,11 @@ html[data-theme=light] .plnlh>small.plnln{color:color-mix(in srgb,var(--nx-info,
 .plw .plnl .plnagr.tlnm>b{flex:0 1 auto;min-width:0;font-size:11.5px;font-weight:500}
 html[data-ui=next][data-ui] .plw .plnl .plnagr:hover{background:var(--nx-hover,#1b1e23)}   /* ⚠data-ui twice: one still ties with the generated twin of .plnagr.tlnm above, which comes later (00-core) */
 .plw .plnl .plnagr:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
-.plnagr.quiet{opacity:.55}
+/* ⚠Muted by colour: a .55 fade left its text at 2.3-2.7:1. data-ui twice: over the hover and .tlagd text colours; no chip fill, --nx-t3 on it is 4.3-4.4:1 */
+html[data-ui][data-ui] .plnagr.quiet{opacity:1}
+html[data-ui][data-ui] .plnagr.quiet :not(.ailg,.ailg *){color:var(--nx-t3)}
+html[data-ui][data-ui] .plnagr.quiet .tlagt{background:none}
+html[data-ui][data-ui] .plnagr.quiet .ailg{opacity:.55}
 .plw .plnl .plnagr .tlagd~.tlagt{display:none}   /* ⚠the narrow list let the 110px type chip squeeze the description to 0; type stays in the row title. Only beside a description: with descriptions off the type is the label */
 .plnagm{padding:1px 6px 1px 22px;font-size:11px;color:var(--nx-t3,#84868c)}
 .gmspar{flex:none;padding:0 5px;border:1px solid var(--nx-info,#5899f3);border-radius:8px;color:var(--nx-info,#5899f3);font-size:10px;font-weight:600;line-height:14px;white-space:nowrap}   /* «parallel ×N» child-CLI chip: drawer row (sgpar) and «Working now» card (plngpar); flex:none so the count is never clipped */

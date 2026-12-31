@@ -98,6 +98,21 @@ c.ARCH_CW.w.closed = true; run("setLook('base')"); R.closed = calls.filter(x => 
 c.ARCH_CW = null; run("setLook('bbs')"); R.none = de.dataset.look; R.code = calls.filter(x => x === 'code').length;""")
         self.assertEqual(r, {"look": 1, "tone": 2, "closed": 2, "none": "bbs", "code": 4})
 
+    def test_switch_refits_every_view(self):
+        # R4: the drawer, the Timeline and whatever listens to «resize» (canvas, graphs, branches) are measured again on a switch and when the font is in
+        r = settings("""
+c.document.getElementById = id => id === 'sess' ? {_sxw: 1} : null; c.sessFit = l => { calls.push('sessFit ' + l._sxw); };
+c.mainView = 'time'; c.paintTl = () => { calls.push('paintTl'); };
+c.Event = class { constructor(t){ this.type = t; } }; c.window = {dispatchEvent: e => { calls.push('event ' + e.type); }};
+run("setLook('bbs')"); R.on = calls.splice(0); await new Promise(q => setImmediate(q)); R.font = calls.splice(0);
+run("setLook('base')"); R.off = calls.splice(0);
+c.document.getElementById = id => id === 'sess' ? {} : null; c.mainView = 'hist'; run("setLook('bbs')"); R.other = calls.splice(0);""")
+        fit = ["sessFit 1", "paintTl", "event resize"]
+        self.assertEqual(r["on"], ["w1"] + fit + ["font 16px NeoDGM"])
+        self.assertEqual(r["font"], fit)
+        self.assertEqual(r["off"], ["w1"] + fit)
+        self.assertEqual(r["other"], ["w1", "event resize", "font 16px NeoDGM"])   # a drawer never fitted and a hidden Timeline are left alone
+
     def test_font_arrival_refits(self):
         r = settings("run(\"setLook('bbs')\"); calls.length = 0; await new Promise(q => setImmediate(q)); R.after = calls;")
         self.assertEqual(r["after"], ["ovFit", "sbFit"])

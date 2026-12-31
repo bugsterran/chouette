@@ -1,0 +1,80 @@
+/* «Screen style» › Dial-up BBS: Chat as a dial-up chat room (rows of 60, 65; the input of 65; markup 10-feed.js bubble()).
+   «name : text» in one column of names and one of texts, every message on the left; the Default style keeps its bubbles.
+   ⚠No colour literal, every rule starts with html[data-ui=next][data-ui][data-look=bbs] (tests/test_look_css.py). */
+
+/* One message. .col and .nm draw no box, so their parts are items of the row: name, text, then what is quiet. The row's own
+   left space is the name column (128px and « : »), so a second line and everything after the text start under the text. */
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t]{position:relative;display:flex;flex-flow:row wrap;align-items:baseline;gap:0 16px;margin:0;padding:2px 88px 2px 152px}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] :is(.col,.nm){display:contents}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .av{display:none}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .nm>b{flex:0 0 128px;margin-left:-152px;margin-right:8px;text-align:right;overflow-wrap:anywhere}
+/* My own name is in the plain ink: every other name has a hue. !important over the inline colour of nmSty */
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t].me .nm>b{color:var(--nx-t1)!important}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bub{position:relative;order:1;flex:0 1 auto;min-width:0;max-width:100%;padding:0;background:none;border:0;overflow:visible}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bub::before{content:':';position:absolute;left:-16px;top:0;color:var(--nx-t3)}
+/* The time is the last span with no class (10-feed bubble: role, then time) */
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .nm>span:nth-last-child(1 of span:not([class])){position:absolute;right:0;top:2px;color:var(--nx-t3);white-space:nowrap}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .nm>:is(.open,.pill){order:2}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .nm>span:not([class]){order:3;color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .rcpt{order:5;min-width:0;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] :is(.rd,.rd em){margin:0;text-align:left;color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .rbtn{order:4;color:var(--nx-t3)}   /* before the receipt, so a receipt that does not fit starts the next line and the button never stands alone */
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .rbtn:hover{color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .pill{color:var(--nx-t2)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .pill.thp{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* Text. A one-paragraph post runs on after its subject */
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] :is(.bd,.sum,.sl){margin:0}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bd>:first-child{margin-top:0}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bd>:last-child{margin-bottom:0}
+/* A post of several blocks takes the whole line: what is quiet goes under it, not beside its first line */
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bub:has(.reply,.sum,.bd>:nth-child(2),.bd>:not(p)){flex-basis:100%}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bub:not(:has(.sum,.bd>:nth-child(2),.bd>:not(p))) :is(.bd,.bd>p){display:inline}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .subj{color:var(--nx-t1)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bub:not(:has(.sum,.bd>:nth-child(2),.bd>:not(p),.bd:empty)) .subj::after{content:' — ';content:' — ' / ' ';color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bd{color:var(--nx-t1)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] :is(.reply,.sum){padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] :is(.reply,.reply b,.smeta){margin:0;color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bd.clamp{max-height:308px}   /* 14 whole lines */
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .sl::before{color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bd :is(pre,pre .cl,th){background:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bd pre{border:1px solid var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .row[data-t] .bd pre .cc{color:var(--nx-t3)}
+
+/* A new day is a rule with its date */
+html[data-ui=next][data-ui][data-look=bbs] #feed .day{display:flex;align-items:center;gap:16px;margin:8px 0}
+html[data-ui=next][data-ui][data-look=bbs] #feed .day::before,html[data-ui=next][data-ui][data-look=bbs] #feed .day::after{content:'';flex:1;border-top:1px solid var(--nx-rule)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .day span{padding:0;color:var(--nx-t2)}
+html[data-ui=next][data-ui][data-look=bbs] #feed .older{margin:4px auto}
+html[data-ui=next][data-ui][data-look=bbs] #feed .older:hover span{color:inherit}
+
+/* Header: back and «Save» are buttons, not tabs */
+html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on)){gap:0;padding:0}
+html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on))::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on))::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] #tbchat :is(.rmback,.vww>button:not(.on)):hover{background:var(--nx-t1);color:var(--nx-bg)}
+
+/* A box that clips at a fraction of a pixel cut the first column of dots of its text: it starts 1px earlier, the text stays */
+html[data-ui=next][data-ui][data-look=bbs] :is(#rooms>.rmmem,#rooms>.rmname,.rcnm,.rcwho){margin-left:-1px;padding-left:1px}
+
+/* The input is a prompt */
+html[data-ui=next][data-ui][data-look=bbs] #compose{padding:6px 0 8px;background:var(--nx-bg);border-top:1px solid var(--nx-rule)}
+html[data-ui=next][data-ui][data-look=bbs] :is(#cto,#rt){margin-bottom:2px}
+html[data-ui=next][data-ui][data-look=bbs] #rt .x{color:var(--nx-info)}
+html[data-ui=next][data-ui][data-look=bbs] #rt .x::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] #rt .x::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .crow::before{content:'>';content:'>' / '';align-self:flex-start;padding:1px 0;color:var(--nx-t2)}
+html[data-ui=next][data-ui][data-look=bbs] #cbox{min-height:24px;padding:1px 0;background:none;border:0;border-radius:0;color:var(--nx-t1)}
+/* ⚠The ring of 95-focus is a box: here a line under the text and the prompt mark show the focus */
+html[data-ui=next][data-ui][data-look=bbs] #cbox:focus{outline:0!important;box-shadow:0 2px 0 var(--nx-info)}
+html[data-ui=next][data-ui][data-look=bbs] .crow:has(#cbox:focus)::before{color:var(--nx-info)}
+html[data-ui=next][data-ui][data-look=bbs] #csend{height:auto;padding:1px 0;background:none;border:0;border-radius:0;color:var(--nx-info)}
+html[data-ui=next][data-ui][data-look=bbs] #csend::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] #csend::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .jump{top:-34px;padding:2px 8px;background:var(--nx-bg);border:1px solid var(--nx-field);border-radius:0;box-shadow:none;color:var(--nx-info)}
+html[data-ui=next][data-ui][data-look=bbs] .jump::before{content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .jump::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] .jump b{color:var(--nx-t1)}
+html[data-ui=next][data-ui][data-look=bbs] .jump:hover{background:var(--nx-t1)}
+html[data-ui=next][data-ui][data-look=bbs] .jump:hover,html[data-ui=next][data-ui][data-look=bbs] .jump:hover b{color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] #csend:not([disabled]):hover{background:var(--nx-t1);color:var(--nx-bg)}

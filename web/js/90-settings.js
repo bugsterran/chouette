@@ -43,7 +43,7 @@ function setTheme(v){
   try{ buildPeople(); }catch(e){ softErr('buildPeople', e); }   // people list bakes nmSty() colors; full() only redraws the feed
 }
 try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if(tonePref() === 'system') setTheme(''); }); }catch(e){}
-// «Screen style» (mbLook): base | bbs, shapes only (97-look-bbs.css), independent of the tone. ⚠web/app-head.js applies the same normalisation before first paint.
+// «Screen style» (mbLook): base | bbs, shapes only (97*-look-bbs*.css), independent of the tone. ⚠web/app-head.js applies the same normalisation before first paint.
 function lookPref(){ try{ return UIS.mbLook === 'bbs' ? 'bbs' : 'base'; }catch(e){ return 'base'; } }
 // Square corners for every screen: sets each px/var() radius rule of `doc` to 0 (on) or back (off). `50%` stays: dots, spinners, avatars.
 // ⚠Keyed by documentElement: a rewritten popup has a new one, so it is done again; a second call with the same state does nothing.
@@ -66,13 +66,16 @@ function lookSquare(doc, on){
   for(const sh of doc.styleSheets){ let rs; try{ rs = sh.cssRules; }catch(e){ continue; } walk(rs); }
   LOOK_SQ.set(de, out);
 }
-// Re-measure what depends on text width or card height, now and once the dot font is in. ⚠sbFit measured with the fallback font hides the wrong parts.
+// Re-measure what depends on text width or card height on every view, now and once the dot font is in. ⚠sbFit measured with the fallback font hides the wrong parts.
 function lookFit(boot){
   const fit = () => { try{
     if(typeof mainView !== 'undefined' && mainView === 'ov' && typeof ovFit === 'function') ovFit();
     const b = document.getElementById('sbar');   // ⚠an empty bar has no data yet: the first poll draws it
     // ⚠Not buildSbar(): the HTML is the same in both styles, so it skips sbFit. sbFit only adds .sbh, so the marks go first.
     if(b && b.firstElementChild){ b.querySelectorAll('.sbh').forEach(n => n.classList.remove('sbh')); sbFit(b); }
+    const l = document.getElementById('sess'); if(l && l._sxw && typeof sessFit === 'function') sessFit(l);   // _sxw = fitted before
+    if(typeof mainView !== 'undefined' && mainView === 'time' && typeof paintTl === 'function') paintTl();
+    if(typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new Event('resize'));   // pipeline canvas, MCP graph, branches and Structure refit on it
   }catch(e){ softErr('lookFit', e); } };
   if(!boot) fit();
   if(lookPref() === 'bbs' && document.fonts && document.fonts.load) document.fonts.load('16px NeoDGM').then(fit, () => {});
@@ -169,7 +172,7 @@ function cfgPaneDisp(){
     + set(T('Background tone'), T('Color of the page background and panels.') + ' ' + T('System follows the OS: white when light, your last dark tone when dark.'),
           seg(T('Background tone'), [['black','Black'],['grey','Grey'],['blue','Blue'],['white','White'],['system','System']]
         .map(x => opt('tone', x[0], T(x[1]), tone === x[0])).join('')))
-    + set(T('Screen style'), T('Shapes only; colors follow the background tone. Dial-up BBS draws square lines and dot text on Overview, the left rail and the status bar; dot text stays at 16px whatever «Text size» is.'),
+    + set(T('Screen style'), T('Shapes only; colors follow the background tone. Dial-up BBS draws every screen with square lines and dot text, and chat as «name : text» lines. Dot text stays at 16px whatever «Text size» is.'),
           seg(T('Screen style'), opt('look','base',T('Default'),lookPref()==='base') + opt('look','bbs',T('Dial-up BBS'),lookPref()==='bbs')))
     + set(T('Text size'), T('Scales text only; layout and widths stay the same.'),
           seg(T('Text size'), FS_OPTS.map(n => opt('fs', n, n + '%', fsPref() === n)).join('')))

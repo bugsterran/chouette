@@ -1,0 +1,50 @@
+/* «Screen style» › Dial-up BBS: Timeline, its «Changes» rail and popovers (20-22b classes), also where the Pipelines list shows them. Shared shapes = 97-look-bbs.css.
+   ⚠No colour literal, every rule starts with html[data-ui=next][data-ui][data-look=bbs] (tests/test_look_css.py). Bars (.tlb) are a drawing and keep their font. */
+/* Buttons with their own class = [label]. ⚠Icon-only ones (▶ ↻ ? ×) keep a box. */
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb){height:auto;max-width:100%;padding:0;background:none;border:0;border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb)::before{width:auto;height:auto;background:none;content:'[';content:'[' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb)::after{content:']';content:']' / ''}
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb):where(:not([disabled])):hover{background:var(--nx-t1);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlrf:not(#tlrf,#strrf),.tlsmore,.tldb,#tlgr .tlgrfa,.wvh .tlplhb):where(:not([disabled])):hover :not(:empty){color:var(--nx-bg)!important}
+html[data-ui=next][data-ui][data-look=bbs] :is(.strbr,#tlgcp,.wvh .tlplhb){gap:0 4px}
+html[data-ui=next][data-ui][data-look=bbs] :is(.strbr,#tlgcp,.wvh .tlplhb)::before{margin-right:-4px}
+html[data-ui=next][data-ui][data-look=bbs] :is(.strbr,#tlgcp,.wvh .tlplhb)::after{margin-left:-4px}
+/* The worst run state was the border and a dot: here it is the text */
+html[data-ui=next][data-ui][data-look=bbs] .wvh .tlplhb:not(.tlplhb-none):where(:not(:hover)){color:var(--c-ac)}
+html[data-ui=next][data-ui][data-look=bbs] .tlgbk{padding:0;border:0}
+/* «Runs» popover: plain rows, the state border becomes the name's colour */
+html[data-ui=next][data-ui][data-look=bbs] .tlplh>.tlplc{padding:0 6px;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .tlplh>.tlplc:hover{background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs] .tlplh>:is(.tlplc-fail,.tlplc-back,.tlplc-stuck)>.tlplcn{color:var(--c-ac)}
+/* Toolbar and head wrap instead of running off a narrow page */
+html[data-ui=next][data-ui][data-look=bbs] .tlhx{display:contents}
+html[data-ui=next][data-ui][data-look=bbs] #feed .wvh.wvht>.tlsum{flex-basis:520px;white-space:normal}   /* room for the longest age text; a longer line wraps */
+html[data-ui=next][data-ui][data-look=bbs] .tldh{background:none}
+html[data-ui=next][data-ui][data-look=bbs] .tlsb i{flex-basis:112px}
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlhc,.tlcurp,#tlgr.tlgrf .tlgrp,.tlplg>.tlplgp){box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] .tlcurp{width:320px}
+/* Axis: the label is a line of text, not a 10px mark */
+html[data-ui=next][data-ui][data-look=bbs] .tlaxr .tlt{height:24px}
+html[data-ui=next][data-ui][data-look=bbs] #feed .tlax i{line-height:20px}
+/* Chips are plain text in their own colour */
+html[data-ui=next][data-ui][data-look=bbs] .tlnm u{padding:0;background:none!important;border:0;box-shadow:none}
+html[data-ui=next][data-ui][data-look=bbs] .tlnm .tlpar{max-width:none;padding:0;background:none;border:0}
+html[data-ui=next][data-ui][data-look=bbs] .tlnm b{gap:0 8px}
+/* A name takes more lines once its chips are gone (74b tlNmFit: .tlnf3 is its last step); a gate line wraps */
+html[data-ui=next][data-ui][data-look=bbs] .tlrk .tlnm.tlnf3 .tlagd{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;white-space:normal;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] .tlnm>:is(.tlploff,.tlpl>.plev),html[data-ui=next][data-ui][data-look=bbs] .tlpl>.plev{white-space:normal}
+/* Marks are squares; the running ring turns in quarter steps, «no output» is a dotted square so it still differs from «waiting» */
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlrs.tlrpl>.tlnm,.tlpl>.plev,.tlplc>.plev)::before{width:8px;height:8px;border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] :is(.tlsi i,.tlcp::after){border-radius:0}
+html[data-ui=next][data-ui][data-look=bbs] .tlsi.s-tool i{animation-timing-function:steps(4)}
+html[data-ui=next][data-ui][data-look=bbs] .tlsi.s-stuck i{border-style:dotted}
+/* The wider toolbar takes a second line instead of leaving the window */
+html[data-ui=next][data-ui][data-look=bbs] #tbtime{flex-wrap:wrap;row-gap:6px}
+/* «Changes» rail: the branch has its own line, so the project name stays whole */
+html[data-ui=next][data-ui][data-look=bbs] #tlgr :is(.tlgrgh,.tlgrsub){flex-wrap:wrap;row-gap:0}
+html[data-ui=next][data-ui][data-look=bbs] #tlgr .tlgrbr{flex:0 1 auto;max-width:100%;padding:0;border:0}
+html[data-ui=next][data-ui][data-look=bbs] #tlgr .tlgrgh>.tlgrbr{order:1;flex:0 0 calc(100% - 21px);margin-left:21px}
+html[data-ui=next][data-ui][data-look=bbs] #tlgr .tlgrgc{width:16px}
+html[data-ui=next][data-ui][data-look=bbs] #tlgr :is(.tlgrfn,.tlgrbr span){white-space:normal;overflow-wrap:anywhere}
+/* Coloured names fall to 4.0:1 on the highlighted row */
+html[data-ui=next][data-ui][data-look=bbs] .tlrfh .tlnm :is(.tlwff,.tlp,.tlpls.cur>.tlpn,.tlplx){color:var(--nx-t1)}

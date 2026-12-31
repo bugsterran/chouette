@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Settings: "Screen style" in "Display" switches between Default and Dial-up BBS. Dial-up BBS draws Overview, the left rail and the status bar with square lines and dot text, and squares the corners of every other screen. Colors still come from the background tone. The font ships with Chouette, so it works offline.
+- Settings: "Screen style" in "Display" switches between Default and Dial-up BBS. Dial-up BBS draws every screen, Settings, the sessions drawer and the popups with square lines, `[button]` text and a dot font. Text inside drawings, such as pipeline stages, Timeline bars, charts and the architecture map, keeps its font. Chat reads as `name : text` lines instead of speech bubbles. Long "now" lines get a second line on Overview cards and in the Pipelines session list. Colors still come from the background tone. The font ships with Chouette, so it works offline.
 
 ### Changed
 
@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Overview: the list in the "Changes" layer no longer shows the to-do labels of ended sessions right under the open session's files, where they looked like rows with their files missing. Ended sessions sit behind one "Ended sessions N" row, each session row has an arrow that opens and closes its files, and its time is always visible.
 - Overview: the selected session, project and file in the "Changes" layer, and the row under the pointer, are highlighted again.
 - Display: about 40 more hover and selected highlights show again, in Overview, Timeline, Pipelines, Structure and the Harness report. Text on them stays readable in every background tone.
+- Display: dimmed subagent rows, on Overview and in Pipelines, and the highlighted file row of the Timeline were too faint. Their text now has a contrast of at least 4.5:1 in every background tone.
+- Chat: the last member name in a room's header is no longer cut when the message count beside it grows; it moves into "+N".
 - Extending: `docs/EXTENDING.md` works when followed step by step. The pipeline example was invalid, and steps for a new CLI, language, verdict guide and feature were missing. The examples are now tested.
 - Extending: a new CLI adapter shows its effort and session strip, and an unknown CLI gets a neutral logo instead of Claude's. A CLI registered for presence only no longer shows a Copilot session twice.
 - Extending: a language plug-in with a `(?i)` test pattern no longer stops the viewer on Python 3.12 and later. A plug-in's preview button appears, its edits show after a restart, and one bad row skips that file instead of failing the whole project. Each project's structure is computed once more after this update.

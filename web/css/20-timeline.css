@@ -2,7 +2,7 @@
 /* ★`position:relative` is the **containing box for the time cursor** — the vertical line must span
    all rows, so it is absolutely positioned on the group (.tlwrap), not the row (.tlr). Remove it and the cursor
    jumps to the left edge of the screen (the nearest positioned ancestor becomes body). */
-.tlwrap{padding:2px 0 10px;position:relative}
+.tlwrap{padding:2px 0 10px;position:relative;--tl-hi:color-mix(in srgb,var(--nx-t2,#909298) 50%,var(--nx-t1,#cdcedc))}   /* --tl-hi = muted text on the .tlrfh row */
 /* ★Full width like the structure tab — a Gantt has no reading column; .wrap caps at 2240px otherwise. */
 html[data-mv=time] .wrap{max-width:none}
 /* Rows scroll inside .tlscr; #feed itself does not, so the window summary (#tldrw) stays pinned at the bottom and the gap sits above it.
@@ -317,7 +317,8 @@ html[data-theme=light] .tlnm u.tlwtc,html[data-ui=next][data-theme=light] .tlnm 
   font-family:ui-monospace,Menlo,monospace}
 .tlrk:hover .tlbr2{color:#b8cbe6}
 /* Grey tone: the connector fell to 4.11 on the hovered agent row and 3.54 on the linked-file row, the type chip to 4.40 */
-html[data-ui] :is(.plnagr:hover,.tlr.tlrfh) .tlbr2,html[data-ui] .plnagr:hover .tlagt{color:color-mix(in srgb,var(--nx-t2,#909298) 50%,var(--nx-t1,#cdcedc))}
+html[data-ui] .plnagr:hover :is(.tlbr2,.tlagt){color:color-mix(in srgb,var(--nx-t2,#909298) 50%,var(--nx-t1,#cdcedc))}
+html[data-ui] .tlr.tlrfh .tlbr2{color:var(--tl-hi)}
 .tlrs:hover .tlb{opacity:.7}
 .tlage{font-style:normal;color:#6b7688}
 /* Hidden session count — same family as `.tlage` (header-row side info). ⚠Do not use `.tlsi`,
@@ -403,5 +404,7 @@ html[data-ui=next][data-theme=light] .tlnm .tlpar.tlagt{color:var(--nx-t1)}
 .tlrw .tlnm b{color:#9aa7b8}
 .tlrs.tlrwk{margin-top:2px}
 /* File history jump (75 tlJumpTo): the target session row flashes 2.5 s; tlCurApply re-marks it after a poll repaint. */
+/* Muted text was 3.8-4.5:1 on the fill; the row maps both muted tokens to --tl-hi (5.9:1 or more). ⚠Set on .tlwrap: here it would refer to itself. */
+html[data-ui][data-ui] .tlr.tlrfh{--nx-t2:var(--tl-hi);--nx-t3:var(--tl-hi)}
 .tlr.tlrfh,.tlr.tlrfh:hover{background:color-mix(in srgb,var(--nx-info,#5899f3) 24%,transparent);box-shadow:inset 0 0 0 1px var(--nx-info,#5899f3)}
 html[data-ui][data-theme=light] .tlr.tlrfh,html[data-ui][data-theme=light] .tlr.tlrfh:hover{background:color-mix(in srgb,var(--nx-info,#1961d4) 14%,transparent);box-shadow:inset 0 0 0 1px var(--nx-info,#1961d4)}

@@ -445,5 +445,11 @@ Token widget placement:
 | `96-tour.css` | First-visit tour overlay and step card (98b-tour.js). | | |
 | `96b-automation-banner.css` | Automation banner pill (98c-automation-banner.js): top-centre, `pointer-events:none`, `--nx-warn` on `--nx-bg`. | `#autobar` | |
 | `96c-confirm.css` | Shared dialog `.ucf` (08c): `--nx-*` colours (dark + light), body `pre-wrap` + scroll, prompt input `.ucfi` (`[hidden]` outside prompt mode; alert hides `[data-ucf]` «Cancel»), danger ok `.dng` = `--nx-bg` on `--nx-err`; every selector carries `[data-ui]` (no 00-core twins). | `.ucf`, `.ucft`, `.ucfb`, `.ucfi`, `.ucfa`, `.dng` | |
-| `97-look-bbs.css` | «Screen style» Dial-up BBS: dot font, line boxes, inverted selected row on Overview · rail · status bar; every rule scoped to `html[data-ui=next][data-ui][data-look=bbs]`. Pref, corner pass and boot = 90 `lookPref` · `setLook` · `lookSquare` · `lookFit`; first paint = `app-head.js`. | `[data-look=bbs]` | ⚠no colour literal; loads last |
+| `97-look-bbs.css` | «Screen style» Dial-up BBS, shared part: dot font on everything but drawings (one KEEP list), line and ground roles (`--lk-*` = the tone's own values), shared shapes (button, tab, input, dot), then Overview · rail · header · status bar. Pref, corner pass, refit and boot = 90 `lookPref` · `setLook` · `lookSquare` · `lookFit`; first paint = `app-head.js`. | `[data-look=bbs]` | ⚠no colour literal; every rule scoped to `html[data-ui=next][data-ui][data-look=bbs]`; all `97*` load last, this one first |
+| `97b-look-bbs-pipeline.css` | Dial-up BBS: Pipelines, its canvas toolbar, panels, tables and popups (classes of 05 · 43* · 44 · 93 · 93b). | `[data-look=bbs]` | ⚠stage boxes on the canvas are a drawing |
+| `97c-look-bbs-timeline.css` | Dial-up BBS: Timeline (20-22b). | `[data-look=bbs]` | |
+| `97d-look-bbs-structure.css` | Dial-up BBS: Structure and its windows (75* · 79*). | `[data-look=bbs]` | |
+| `97e-look-bbs-tabs.css` | Dial-up BBS: Tools · Branches · Tokens · History · Insights · Chat room list (40 · 41* · 80* · 81-83 · 87). | `[data-look=bbs]` | |
+| `97f-look-bbs-popups.css` | Dial-up BBS: Settings, sessions drawer, popups, `/work`, `/diff` (10 · 42 · 45 · 50 · 60* · 62 · 63b · 65* · 70 · 85* · 92 · 96*). | `[data-look=bbs]` | |
+| `97g-look-bbs-chat.css` | Dial-up BBS: Chat messages as `name : text` lines and the message box (rows of 60 · 65, markup 10-feed.js `bubble()`). | `[data-look=bbs]` | ⚠Default keeps its bubbles |
 | `95-focus.css` † | Keyboard focus ring for native controls and `[data-kb]` (98-a11y.js) · shortcut help box. | | |

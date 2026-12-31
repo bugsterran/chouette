@@ -64,6 +64,29 @@ class TwinVars(unittest.TestCase):
         self.assertEqual(r["win"], ["transparent", "transparent"])
 
 
+def tokens(sel, sep):
+    """(match, bracket depth after it) of every bracket and separator outside a string."""
+    depth = 0
+    for m in re.finditer(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[()\[\]]|""" + sep, sel):
+        if m[0][0] not in "\"'":
+            depth += (m[0] in "([") - (m[0] in ")]")
+            yield m, depth
+
+
+def split_top(sel, sep=","):
+    """Split at separators outside every bracket. ⚠Counts them: a look-ahead for `)` cuts `P :is(.a,.b:not(.c))` and drops P from .b."""
+    out, start, depth = [], 0, 0
+    for m, depth in tokens(sel, sep):
+        if depth < 0:
+            break
+        if not depth and m[0] not in ")]":
+            out.append(sel[start:m.start()])
+            start = m.end()
+    if depth:
+        raise ValueError("unbalanced selector: " + sel)
+    return out + [sel[start:]]
+
+
 def css_rules(css):
     """(in an at-rule, selector part, declarations) for every style rule."""
     css, stack, start, out = re.sub(r"/\*.*?\*/", "", css, flags=re.S), [], 0, []
@@ -75,7 +98,7 @@ def css_rules(css):
             sel = stack.pop()
             if txt and not sel.startswith("@"):
                 at = any(s.startswith("@") for s in stack)
-                out += [(at, p.strip(), txt) for p in re.split(r",(?![^(]*\))", sel)]
+                out += [(at, p.strip(), txt) for p in split_top(sel)]
     return out
 
 
@@ -86,7 +109,7 @@ def bg(body):
 
 def simple(sel):
     """Tag, classes, attributes and pseudos of the last compound."""
-    return set(re.findall(r"^\w[\w-]*|::?[\w-]+|[.#][\w-]+|\[[^\]]*\]", re.split(r"[\s>+~]+(?![^(]*\))", sel)[-1]))
+    return set(re.findall(r"^\w[\w-]*|::?[\w-]+|[.#][\w-]+|\[[^\]]*\]", split_top(sel, r"[\s>+~]+")[-1]))
 
 
 def weight(sel):
@@ -104,9 +127,14 @@ STATE = {".on", ".off", ".open", ".sel", ".cur", ".act", ".lv", ".hot", ".bad", 
 
 
 def expand(sel):
-    """One selector per alternative of :is()/:where()."""
-    m = re.search(r":(?:is|where)\(((?:[^()]|\([^()]*\))*)\)", sel)
-    return [x for a in re.split(r",(?![^(]*\))", m[1]) for x in expand(sel[:m.start()] + a.strip() + sel[m.end():])] if m else [sel]
+    """One selector per alternative of :is()/:where(), at any depth."""
+    m = re.search(r":(?:is|where)\(", sel)
+    if not m:
+        return [sel]
+    end = next((m.end() + t.start() for t, depth in tokens(sel[m.end():], ",") if depth < 0), None)
+    if end is None:
+        raise ValueError("unbalanced selector: " + sel)
+    return [x for a in split_top(sel[m.end():end]) for x in expand(sel[:m.start()] + a.strip() + sel[end + 1:])]
 
 
 def spec(sel):
@@ -155,6 +183,23 @@ class TwinTies(unittest.TestCase):
         for ok in (".x:hover{background:var(--a)} .x.y{background:none}", ".x.y{background:none} html[data-ui=next][data-ui] .x:hover{background:var(--a)}",
                    ".x.on{background:none} .z.on{background:var(--a)}", ".x.y{background:none} .x:hover{background:var(--a)} .x.y:hover{background:var(--b)}"):
             self.assertEqual(lost_ties(ok), [], ok)
+
+    def test_a_nested_list_keeps_its_prefix(self):
+        p, deep = "html[data-ui=next][data-ui] ", ".b:not(.c:is(.e,.f:not(.g)),[title=\"a,(b\"])"
+        self.assertEqual([s for _, s, _ in css_rules(p + ":is(.a,.b:not(.c),.d),.z{color:red}")], [p + ":is(.a,.b:not(.c),.d)", ".z"])
+        self.assertEqual(expand(p + ":is(.a,.b:not(.c),.d)"), [p + ".a", p + ".b:not(.c)", p + ".d"])
+        self.assertEqual(expand(p + ":is(.a,:where(.b,.c:is(.d,.e:not(.f))) i)"), [p + x for x in (".a", ".b i", ".c.d i", ".c.e:not(.f) i")])
+        self.assertEqual(split_top(".a," + deep + ",.d"), [".a", deep, ".d"])
+        self.assertEqual(simple(".k .a:not(.b:not(.c) > .d)"), simple(".a:not(.b:not(.c) > .d)"))
+        self.assertRaises(ValueError, split_top, ".a:not(.b,.c")
+        self.assertRaises(ValueError, expand, ":is(.a,.b")
+        # ⚠The prefix outranks both twins; without it the same list ties, in its first, nested and last item
+        for x in (".a.y", ".b.y:not(.c)", ".d.y"):
+            css = "%%s :is(.a,.b:not(.c),.d):hover{background:var(--a)} %s{background:none}" % x
+            back = "%s{background:none} %%s :is(.a,.b:not(.c),.d):hover{background:var(--a)}" % x
+            self.assertEqual(lost_ties(back % p) + lost_ties(css % p), [], x)
+            self.assertEqual([w for _, w in lost_ties(back % "")], [x])
+            self.assertEqual([w for _, w in lost_ties(back % "html[data-ui]")], [x])
 
     def test_the_browser_order_is_a_real_loss(self):
         # what lost_ties() guards: source order cannot decide between the two generated sheets
