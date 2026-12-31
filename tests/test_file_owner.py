@@ -41,7 +41,9 @@ class Base(unittest.TestCase):
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(os.path.join(self.repo, ".git"))
         os.makedirs(os.path.join(self.proj, "-repo"))
-        self._saved = (fo.CLAUDE_PROJECTS, fo.wt_files)
+        # ⚠addCleanup, not tearDown: cleanups run after tearDown, so record()'s would put the fake below back for later modules
+        self.addCleanup(setattr, fo, "wt_files", fo.wt_files)
+        self.addCleanup(setattr, fo, "CLAUDE_PROJECTS", fo.CLAUDE_PROJECTS)
         fo.CLAUDE_PROJECTS = self.proj
         self.dirty = ["a.py", "b.js"]
         fo.wt_files = lambda cwd: (200, {"ok": True, "cwd": cwd, "n": len(self.dirty),
@@ -53,7 +55,6 @@ class Base(unittest.TestCase):
         _freeze(self)
 
     def tearDown(self):
-        fo.CLAUDE_PROJECTS, fo.wt_files = self._saved
         fo._FO.update(at=0.0, off={}, per={}, who={})
         fo._FO_GIT.clear()
         shutil.rmtree(self.tmp, ignore_errors=True)
