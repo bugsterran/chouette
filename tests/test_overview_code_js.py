@@ -325,7 +325,7 @@ SD.getBoundingClientRect = SL.getBoundingClientRect = () => ({top: 144}); ovFit(
                   self.R9 + todo)
         c1 = card(h, "s01")
         got = re.findall(r'class="ovd ovd-([a-z]+)"', c1)
-        self.assertEqual(got, ["git", "cost", "burn", "ctx", "eta", "pmode", "mbox", "wt", "human", "mon", "term", "todo", "todo", "todo", "todo"])
+        self.assertEqual(got, ["cost", "burn", "ctx", "eta", "git", "pmode", "mbox", "wt", "human", "mon", "term", "todo", "todo", "todo", "todo"])
         t = text(c1)
         for part in ("↑2 ~3", "$13", "80K/req", "90K / 200K", "Compacts in ~2 turns", "acceptEdits", "✉ mb-7", "⎇ wt-a", "Monitors 1", "iTerm2",
                      "second", "first", "third", "+2 more"):
@@ -333,7 +333,10 @@ SD.getBoundingClientRect = SL.getBoundingClientRect = () => ({top: 144}); ovFit(
         self.assertNotIn("gone", t)                                        # done To-do items are not open
         for chip in re.findall(r'<span class="ovd [^"]+" title="([^"]*)"', c1):
             self.assertTrue(chip.strip(), "every chip names its field")
-        self.assertIn('class="ovd ovd-todo" title="To-do">To-do 2<', card(h, "s02"))   # labels not loaded: the open count
+        self.assertIn('class="ovd ovd-todo" title="To-do">To-do <span class=ovdn>2</span><', card(h, "s02"))   # labels not loaded: the open count
+        self.assertEqual(re.findall(r"<span class=ovdl>([^<]*)", c1), ["Usage", "Session"])
+        self.assertEqual(re.findall(r"<span class=ovdn>([^<]*)", c1), ["$13", "90K", "~2"])   # key numbers
+        self.assertRegex(CSS, r"\.ovdg,\.ovdi\{display:contents\}\.ovdl\{display:none\}\.ovd-git\{order:-1\}")   # default look: one row, git first, no names
         for sid in ("s02", "s03"):
             c = card(h, sid)
             for f in ("git", "cost", "burn", "ctx", "eta", "pmode", "mbox", "wt", "repos", "human", "mon", "term"):

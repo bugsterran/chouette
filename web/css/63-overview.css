@@ -143,6 +143,7 @@ html[data-ui=next][data-ui] .ovw .ovc-need .tmgo:hover{background:var(--nx-err,#
 /* R9 details: wrapping chips under the head lines (one class per field, ovd-<field>); the card scrolls when they overflow (R5) */
 .ovdt{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:3px 5px;min-width:0;font-size:10.5px}
 .ovd{flex:none;min-width:0;max-width:100%;padding:0 4px;line-height:15px;color:var(--nx-t2,#a8b3c4);border:1px solid var(--nx-rule,#2b3545);border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovdg,.ovdi{display:contents}.ovdl{display:none}.ovd-git{order:-1}   /* the two groups and their names are for the Dial-up BBS style (97-look-bbs) */
 .ovd>span{padding:0;border:0;background:none;font-size:inherit}
 /* R7 stage track: one dot per stage; the popover (#ovtkp, .tlhc on <body>) lists every stage */
 .ovtk{display:inline-flex;flex:none;align-items:center;gap:3px;padding:2px 3px;border-radius:3px}

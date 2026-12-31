@@ -159,7 +159,7 @@ class Overview(unittest.TestCase):
         x = sess(1, ageSec=150, nowl={"k": "bash", "n": "Bash", "g": "Build", "t0": 990})
         out = run(H + "var mainView = 'ov'; SESS = " + js([x]) + ";"
                   " const AG = {getAttribute: k => 'sid:s01', innerHTML: ''}, CARD = {getAttribute: k => 'sid:s01'};"
-                  " const NLS = {getAttribute: k => '', closest: q => CARD, textContent: 'Bash · Build', title: ''};"
+                  " const NLS = {getAttribute: k => '', closest: q => CARD, textContent: 'Bash · Build', title: '', set innerHTML(v){ this.textContent = v.replace(/<[^>]*>/g, ''); }};"
                   " FEED = {firstElementChild: null, addEventListener(){}, querySelectorAll: q => q.indexOf('ovag') >= 0 ? [AG] : q.indexOf('plnow') >= 0 ? [NLS] : []};"
                   " ovPaint(); console.log(JSON.stringify([FEED.innerHTML.indexOf('<div class=ovw>') === 0, AG.innerHTML, NLS.textContent]));")
         self.assertEqual(out, [True, "2m ago", "Bash · Build · 10s"])

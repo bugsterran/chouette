@@ -67,9 +67,9 @@ function ovVdLine(x){
   const test = !run || o.st !== 'none', after = o.st === 'none' ? null : ovVdNum(o.after);
   // ⚠A failed run gate is named even beside a later test pass, or the line would be red without a reason.
   const word = nogate || (run === 'ng' && !bad) || (run === 'ok' && blank) ? T(OVVD_RUN[run]) : '';
-  const txt = [run ? 'PASS' : '', word, test ? ovVdTestTxt(o) : '', o.st === 'none' ? '' : ovVdAfterTxt(after)].filter(Boolean).join(' · ');
+  const res = [run ? 'PASS' : '', word, test ? ovVdTestTxt(o) : ''].filter(Boolean).join(' · '), aft = o.st === 'none' ? '' : ovVdAfterTxt(after), txt = [res, aft].filter(Boolean).join(' · ');
   const tone = bad || run === 'ng' ? 'err' : blank || after === null ? 'mut' : after > 0 ? 'warn' : nogate ? 'mut' : 'ok';
   const at = test ? ovVdNum(o.at) : null, t = at ? hhmm(at, { date: true, dsep: '-' }) : '';
   const tip = [txt, t ? TV({msg: o.st === 'unk' ? 'Run started {t}' : 'Run ended {t}', vars: {t}}) : '', after === null ? '' : T('Counts code files this session changed with its edit tools or named in a Bash command; files changed by a script it ran are not seen')].filter(Boolean).join('\n');
-  return '<span class="ovvd stat-w is-' + OVVD_CLS[tone] + '" title="' + esc(tip) + '"><i class=ovvdt aria-hidden=true></i><span class=ovvdx>' + esc(txt) + '</span>' + ovVdChgBtn(x, o) + '</span>';
+  return '<span class="ovvd stat-w is-' + OVVD_CLS[tone] + '" title="' + esc(tip) + '"><i class=ovvdt aria-hidden=true></i><span class=ovvdx>' + (blank ? esc(res) : '<span class=ovvdn>' + esc(res) + '</span>') + (aft ? esc((res ? ' · ' : '') + aft) : '') + '</span>' + ovVdChgBtn(x, o) + '</span>';
 }

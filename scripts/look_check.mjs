@@ -814,7 +814,7 @@ async function selftest(X) {
       ['missing card', `${L} .ovw .ovc-need{display:none!important}`, /ovc-need · missing/],
       ['cards of different heights', `${L} .ovw .ovsl{grid-auto-rows:auto!important;align-items:start!important}${L} .ovw .ovc-need{padding-bottom:60px!important}`, /different heights/]]);
     const now = async () => (await P.ev(`__LK.longNow('.ovw .ovc', ovPaint)`)).bad;
-    await css(P, 'b', now, [['«now» line on one line', `${L} .ovw .plnow{display:block!important;white-space:nowrap!important}`, /session now line of 200 characters · 22px/]]);
+    await css(P, 'b', now, [['«now» line on one line', `${L} .ovw .nlg{display:block!important;white-space:nowrap!important}`, /session now line of 200 characters · 22px/]]);
     await P.ev(click('.ovw .ovtb[data-ovtab=pipe]')); await reqForm(P, pre, at);
     await css(P, 'a', async () => (await P.ev(`__LK.form()`)).bad, [
       ['primary button without its fill', `${L} .ovw .fdr .wkrgb.archok{background:none!important}`, /primary button not filled/],

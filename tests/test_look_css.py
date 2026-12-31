@@ -123,13 +123,15 @@ class LookCss(unittest.TestCase):
 
     def test_now_line_two_lines(self):
         # R3: two lines with the style on only; R5: the default style keeps one
-        b = self.body(P + " :is(.ovw,.plw .plnl) .plnow")
+        b = self.body(P + " .plw .plnl .plnow")
         for x in ("-webkit-line-clamp:2", "display:-webkit-box", "white-space:normal", "overflow:hidden"):
             self.assertIn(x, b)
         for f in ("43c-now-line.css", "63-overview.css"):
             own = [m for m in re.findall(r"[^{}]*\.plnow\{([^}]*)\}", _read(f)) if "white-space" in m]
             self.assertTrue(own, f)
             self.assertTrue(all("white-space:nowrap" in m and "clamp" not in m for m in own), f)
+        # the parts inside the line keep the line's own colour and size there: 20-timeline `.tlnm span` would recolour them
+        self.assertRegex(_read("43c-now-line.css"), r"\.tlnm \.plnow>span\{[^}]*font-size:inherit;color:inherit")
 
     def tones(self):
         main, light, stat = _read("90-main-ui.css"), _read("91-light.css"), _read("02-status.css")

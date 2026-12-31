@@ -12,7 +12,7 @@ function U(n, u){ return n + u; }
 function AGO(t){ return t + ' ago'; }
 """
 NL = (STUB + js_fn("ago") + "\n" + _const("NOWL_KIND", "48ja-now-line.js") + "\n" + _const("NOWL_END", "48ja-now-line.js") + "\n"
-      + "\n".join(js_fn(n) for n in ("nowlWaiting", "nowlRel", "nowlData", "nowlTxt", "nowlKey", "nowlHtml", "nowlRefresh")) + "\n")
+      + "\n".join(js_fn(n) for n in ("nowlWaiting", "nowlRel", "nowlData", "nowlTxt", "nowlInner", "nowlKey", "nowlHtml", "nowlRefresh")) + "\n")
 CLOCK = "Date.now = () => 1000000;\n"   # plNowList calls nowl* without `now`: pin the clock
 SOLO = NL + _const("PLNOW_AGMAX", "48j-pipeline-now.js") + "\n"   # NOW already declares PLNOW_QUIET (same statement)
 SECRET = "rm -rf /w/private-notes"
@@ -36,7 +36,7 @@ def text(h):
 class NowLine(unittest.TestCase):
     def test_r1_edit_path_relative_to_cwd_full_in_title(self):
         x = "{state: 'tool', cwd: '/w/app', nowl: {k: 'edit', n: 'Edit', g: '/w/app/src/a.py', t0: 988}}"
-        self.assertEqual(seen(x), {"txt": "Edit · src/a.py · 12s", "tip": "Edit · /w/app/src/a.py · Running · 12s", "cls": "run"})
+        self.assertEqual(seen(x), {"txt": "Edit · src/a.py · 12s", "tip": "Edit · /w/app/src/a.py · Running · 12s", "cls": "run", "p": ["Edit", "src/a.py", "12s"]})
         h = line(x)
         self.assertEqual(text(h), "Edit · src/a.py")                      # poll HTML carries no elapsed part
         self.assertIn('title="Edit · /w/app/src/a.py · Running"', h)
@@ -106,11 +106,11 @@ class NowLine(unittest.TestCase):
         h = run(NOW + NL + CLOCK + "console.log(JSON.stringify(plNowList(" + S + ")));")
         i = h.index('class="plnli')
         card = h[i:h.index("</button>", i)]
-        self.assertRegex(card, r'<span class="plnow plnow-run" data-nlk="/w\ncc" data-nla="" title="[^"]*">Edit · a\.py</span>$')
+        self.assertRegex(card, r'<span class="plnow plnow-run" data-nlk="/w\ncc" data-nla="" title="[^"]*"><span class=nln>Edit</span><span class=nls> · </span><span class=nlg>a\.py</span></span>$')
         self.assertRegex(card, r'aria-label="p · Working · [^"]*Edit · a\.py"')
         subs = re.findall(r'<button type=button class="plnagr[^>]*>.*?</button>', h, re.S)
         self.assertEqual(len(subs), 2)
-        self.assertIn('data-nla="a1" title="Bash · Lint · Running">Bash · Lint</span>', subs[0])
+        self.assertIn('data-nla="a1" title="Bash · Lint · Running"><span class=nln>Bash</span><span class=nls> · </span><span class=nlg>Lint</span></span>', subs[0])
         self.assertNotIn("plnow", subs[1])                           # a2 not in nowa
         self.assertEqual(h.count("<button"), 4)                     # fold + card + 2 subs: no new focusable element
         self.assertNotIn("private-notes", h)
@@ -138,8 +138,20 @@ class NowLine(unittest.TestCase):
         self.assertLess(body.index("nowlRefresh(box)"), body.index("box._plw === h"))       # also on the skip / hold returns
         self.assertLess(body.index("box.innerHTML = h;"), body.rindex("nowlRefresh(box)"))  # and on the rebuilt nodes
 
+    def test_parts_spell_the_line(self):
+        """The spans of a line, tags removed, are its text: a style may place them, the default look reads as before."""
+        rows = ["{state: 'think', cwd: '/w', nowl: {k: 'edit', n: 'Edit', g: '/w/a<b', t0: 990}}", "{state: 'think', cwd: '/w', nowl: {k: 'bash', n: 'Bash', g: '', t0: 990, t1: 995, ok: 1}}",
+                "{state: 'think', cwd: '/w', nowl: {k: 'bash', n: 'Bash', g: 'x', t0: 990, t1: 995, ok: 0}}", "{state: 'think', cwd: '/w', nowl: {k: 'read', n: 'Read', g: '/w/a', t0: 990, t1: 995}}",
+                "{state: 'tool', tool: 'Grep', ageSec: 25}", "{state: 'think', cwd: '/w', sub: [{busy: 1}, {busy: 1}], nowl: {k: 'agent', n: 'Agent', g: 'x', t0: 990}}"]
+        got = run(SOLO + "console.log(JSON.stringify([" + ",".join(rows) + "].flatMap(x => [0, 1].map(b => { const d = nowlData(x, undefined, 1000, !!b); return [nowlInner(d).replace(/<[^>]*>/g, ''), esc(d.txt)]; }))));")
+        self.assertEqual(len(got), 12)
+        for a, b in got:
+            self.assertEqual(a, b)
+        self.assertEqual(got[4][0], "✗ Bash · x · 5s ago")
+
     def test_refresh_updates_line_and_open_rail_tip_in_place(self):
         dom = """
+const HT = o => Object.defineProperty(o, 'innerHTML', {set(v){ this.textContent = v.replace(/<[^>]*>/g, ''); }});
 const span = {dataset: {nlk: '/w\\ncc', nla: ''}, textContent: 'Edit · a.py', title: 'Edit · /w/a.py · Running'};
 const sub = {dataset: {nlk: '/w\\ncc', nla: 'a1'}, textContent: 'Bash · Lint', title: ''};
 const lost = {dataset: {nlk: '/gone\\ncc', nla: ''}, textContent: 'Read · x', title: 't'};
@@ -147,6 +159,7 @@ const dot = {dataset: {nlk: '/w\\ncc', pnlp: 'p', pnls: 'Working · Edit · a.py
 let TIP = {dataset: {k: '/w\\ncc'}, style: {}, innerHTML: 'stale', remove(){ TIP = null; }};
 globalThis.document = {getElementById: () => TIP, querySelectorAll: () => [dot]};
 const box = {querySelectorAll: q => q.indexOf('.plnow') >= 0 ? [span, sub, lost] : q.indexOf('.plnlrd') >= 0 ? [dot] : []};
+[span, sub, lost].forEach(HT);
 SESS = """ + self.S1 + """;
 const snap = () => [span.textContent, span.title, sub.textContent, lost.textContent, dot.dataset.pnls, TIP && TIP.innerHTML];
 Date.now = () => 1000000; nowlRefresh(box); const a = snap();

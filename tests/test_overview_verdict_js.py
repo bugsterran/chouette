@@ -56,7 +56,7 @@ def lines(cases):
 def parts(h):
     if not h:
         return ""
-    m = re.fullmatch(r'<span class="ovvd stat-w (is-\w+)" title="([^"]*)"><i class=ovvdt aria-hidden=true></i><span class=ovvdx>([^<]*)</span></span>', h)
+    m = re.fullmatch(r'<span class="ovvd stat-w (is-\w+)" title="([^"]*)"><i class=ovvdt aria-hidden=true></i><span class=ovvdx>([^<]*)</span></span>', re.sub(r"<span class=ovvdn>([^<]*)</span>", r"\1", h))   # ovvdn = the result part
     assert m, h
     return TONE[m.group(1)], m.group(3), m.group(2)
 

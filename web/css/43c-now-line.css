@@ -3,3 +3,4 @@
 .plw .plnl .plnow-ok,.plw .plnl .plnow-fail,.plw .plnl .plnow-end{color:var(--nx-t3,#8b95a5)}   /* finished = muted; ✓/✗ and the words in the title carry the outcome (no red/green text: light-theme contrast) */
 .plw .plnl .plnagr.tlnm:has(>.plnow){flex-wrap:wrap}   /* ⚠.plnagr is a nowrap flex row: without wrap the line sat beside the name and squeezed it */
 .plw .plnl .plnagr>.plnow{padding-left:22px}   /* under the description, past the ├ connector and logo */
+.plnow>span,.tlnm .plnow>span{overflow:visible;font-size:inherit;color:inherit;white-space:inherit}   /* parts of the line (48ja nowlInner): 20-timeline `.tlnm span` would recolour them in a subagent row */

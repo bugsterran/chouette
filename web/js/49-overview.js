@@ -249,16 +249,19 @@ function ovRepoPopOf(k){
 // ⚠Unknown/empty is omitted, never «0» or «—». Rule 1: counts, labels and ids only; To-do items are the stored one-line request labels.
 // ⚠Renderers live in 40ba/40b/40c (sessBurn, sessEtaHtml, extTokChip, stodo*): each guarded, tests load this file without them.
 const OV_TERM = { iterm: 'iTerm2', apple: 'Terminal', ghostty: 'Ghostty', orca: 'Orca', bg: 'Background' }, OV_TODO_MAX = 3;
+// Two labelled groups, use of tokens and session facts: only the Dial-up BBS style shows them (63-overview keeps ovdg/ovdi out of the layout and hides ovdl).
+function ovDGrp(k, label, l){ const h = l.join(''); return h ? '<span class="ovdg ovdg-' + k + '"><span class=ovdl>' + esc(label) + '</span><span class=ovdi>' + h + '</span></span>' : ''; }
+function ovDNum(h, re){ return h.replace(re, (m, a, b) => a + '<span class=ovdn>' + b + '</span>'); }   // marks the first number of a chip's text (after «>» or at the start), never one in a title
 function ovD(f, tip, inner){ return '<span class="ovd ovd-' + f + '" title="' + esc(tip) + '">' + inner + '</span>'; }
 function ovDetailsHtml(x){
-  const out = [], num = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const out = [], use = [], num = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
   if(typeof x.git === 'string' && x.git) out.push(ovD('git', T('↑unpushed ~dirty ') + x.git, esc(x.git)));
-  if(num(x.cost) && typeof money === 'function') out.push(ovD('cost', TV({msg: '{n} project total cost {m} — a per-project total, not per session; subagents are counted separately', vars: {n: x.project || '', m: money(x.cost)}}), esc(money(x.cost))));
+  if(num(x.cost) && typeof money === 'function') use.push(ovD('cost', TV({msg: '{n} project total cost {m} — a per-project total, not per session; subagents are counted separately', vars: {n: x.project || '', m: money(x.cost)}}), '<span class=ovdn>' + esc(money(x.cost)) + '</span>'));
   const tok = typeof extTokChip === 'function' ? extTokChip(x) : '', burn = typeof sessBurn === 'function' ? sessBurn(x) : '', eta = typeof sessEtaHtml === 'function' ? sessEtaHtml(x) : '';
-  if(tok) out.push(ovD('tok', T('Tokens'), tok));
-  if(burn) out.push(ovD('burn', T('Context'), burn));
-  if(num(x.ctx) && typeof fmtTok === 'function') out.push(ovD('ctx', T('Context'), esc(fmtTok(x.ctx) + (num(x.win) ? ' / ' + fmtTok(x.cwin || x.win) : ''))));
-  if(eta) out.push(ovD('eta', T('Context'), eta));
+  if(tok) use.push(ovD('tok', T('Tokens'), tok));
+  if(burn) use.push(ovD('burn', T('Context'), burn));
+  if(num(x.ctx) && typeof fmtTok === 'function') use.push(ovD('ctx', T('Context'), '<span class=ovdn>' + esc(fmtTok(x.ctx)) + '</span>' + esc(num(x.win) ? ' / ' + fmtTok(x.cwin || x.win) : '')));
+  if(eta) use.push(ovD('eta', T('Context'), ovDNum(eta, /(>[^<>]*?)(~\d+[^\s<]*)/)));
   if(typeof x.pmode === 'string' && x.pmode) out.push(ovD('pmode', T('Permission: ') + x.pmode, esc(x.pmode)));
   if(typeof x.mbox === 'string' && x.mbox) out.push(ovD('mbox', T('Mailbox id'), esc('✉ ' + x.mbox)));
   if(x.wt && typeof x.wt === 'object' && x.wt.name) out.push(ovD('wt', T('Worktree') + ': ' + (x.wt.root || x.wt.name), esc('⎇ ' + ((!x.wt.main && typeof projAlias === 'function' && projAlias(x.wt.root)) || x.wt.name))));
@@ -267,7 +270,7 @@ function ovDetailsHtml(x){
   const ta = x.term && typeof x.term === 'object' && typeof x.term.app === 'string' ? x.term.app : '';
   if(ta) out.push(ovD('term', T('Terminal'), esc(OV_TERM[ta] ? T(OV_TERM[ta]) : ta)));
   out.push(ovTodoHtml(x));
-  const h = out.join('');
+  const h = ovDGrp('use', T('Usage', 'card'), use) + ovDGrp('ses', T('Session', 'card'), out);
   return h ? '<span class=ovdt>' + h + '</span>' : '';
 }
 // Open To-do of this folder (40c): cached labels (STODO_DATA, filled when its layer was opened), else the open count.
@@ -276,7 +279,7 @@ function ovTodoHtml(x){
   if(!(n > 0)) return '';
   const dt = typeof STODO_DATA === 'object' && STODO_DATA ? STODO_DATA[x.cwd] : null;
   const its = dt && Array.isArray(dt.items) && typeof stodoOrder === 'function' ? stodoOrder(dt.items).filter(it => it && it.s !== 'x' && it.t) : [];
-  if(!its.length) return ovD('todo', T('To-do'), esc(TV({msg: 'To-do {n}', vars: {n}})));
+  if(!its.length) return ovD('todo', T('To-do'), ovDNum(esc(TV({msg: 'To-do {n}', vars: {n}})), /^(\D*)(\d+)/));
   const top = its.slice(0, OV_TODO_MAX), more = its.length - top.length;
   return top.map(it => ovD('todo', T('To-do') + ': ' + it.t, esc(String(it.t)))).join('') + (more > 0 ? ovD('todo', T('To-do'), esc(TV({msg: '+{n} more', vars: {n: more}}))) : '');
 }
@@ -377,7 +380,7 @@ function ovTick(box){
   box.querySelectorAll('.ovw .plnow[data-nlk]').forEach(s => {
     const c = s.closest('[data-ovs]'), x = c && by[c.getAttribute('data-ovs')], d = x && nowlData(x, s.getAttribute('data-nla') || '', now);
     if(!d) return;   // row gone since the build: keep the bare line, never a guessed age
-    if(s.textContent !== d.txt) s.textContent = d.txt;
+    if(s.textContent !== d.txt) s.innerHTML = nowlInner(d);
     if(s.title !== d.tip) s.title = d.tip;
   });
   box.querySelectorAll('.ovw .ovag[data-ovs]').forEach(s => {

@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Settings: "Screen style" in "Display" switches between Default and Dial-up BBS. Dial-up BBS draws every screen, Settings, the sessions drawer and the popups with square lines, `[button]` text and a dot font. Text inside drawings, such as pipeline stages, Timeline bars, charts and the architecture map, keeps its font. Chat reads as `name : text` lines instead of speech bubbles. Long "now" lines get a second line on Overview cards and in the Pipelines session list. Colors still come from the background tone. The font ships with Chouette, so it works offline.
+- Settings: "Screen style" in "Display" switches between Default and Dial-up BBS. Dial-up BBS draws every screen, Settings, the sessions drawer and the popups with square lines, `[button]` text and a dot font. Text inside drawings, such as pipeline stages, Timeline bars, charts and the architecture map, keeps its font. Chat reads as `name : text` lines instead of speech bubbles. Long "now" lines get a second line on Overview cards and in the Pipelines session list. On Overview cards the details stand in two named rows, "Usage" and "Session", with the key numbers brighter, and a "now" line ends with its time at the right. Colors still come from the background tone. The font ships with Chouette, so it works offline.
 
 ### Changed
 

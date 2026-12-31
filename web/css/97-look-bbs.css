@@ -55,7 +55,7 @@ html[data-ui=next][data-ui][data-look=bbs] :is(td,th){border-color:var(--lk-rule
 html[data-ui=next][data-ui][data-look=bbs] :is(.mvdot,.tlds.on,.plnld,.sd,.nxd,.brdot,.hnst,.mcpcsd,.wkd){width:8px;height:8px;border-radius:0}
 html[data-ui=next][data-ui][data-look=bbs] :is(.mvdot,.tlds.on,.plnld,.sd,.nxd,.brdot,.hnst,.mcpcsd,.wkd)::after{display:none}
 /* The «now» line takes two lines before it ends in an ellipsis (whole text = its title, 48ja nowlHtml) */
-html[data-ui=next][data-ui][data-look=bbs] :is(.ovw,.plw .plnl) .plnow{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] .plw .plnl .plnow{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere}
 
 /* Counts strip: plain text, the switch reads [*] / [ ] */
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovkr{background:none;border:0}
@@ -83,12 +83,19 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs1>.ovag:empty{padding:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovhd:hover .ovs1>b>.tlp{background:var(--nx-t1);color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovc-need .ovs1>.ovst{background:var(--stat-need);color:var(--nx-bg)}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsa:not(:empty){height:auto}
-/* Pills become plain text, details are joined by a dot */
+/* Pills become plain text; details stand in two named rows, their key numbers one step brighter */
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovd,.ovrp){padding:0;background:none;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovrp:hover{background:var(--nx-hover)}
-html[data-ui=next][data-ui][data-look=bbs] .ovw .ovdt{gap:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovdt{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 16px;align-items:start}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovdi{display:flex;flex-wrap:wrap;gap:0 16px;min-width:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovdl{display:block;color:var(--nx-t3)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovdn,.ovvd.is-idle .ovvdn){color:var(--nx-t1)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .sce.warn .ovdn{color:inherit}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovd-git{order:0}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovd-burn,.ovd-pmode){order:1}
+html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovd-mon,.ovd-todo){order:2}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovd-human{order:3}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovd>*{margin:0}
-html[data-ui=next][data-ui][data-look=bbs] .ovw .ovd:not(:last-child)::after{content:' · ';white-space:pre}
 html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovpath,.ovrps,.ovs3){gap:8px}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovrp{gap:0 6px}
 /* A path, branch or test count that does not fit goes to the next line instead of ending in an ellipsis */
@@ -96,12 +103,19 @@ html[data-ui=next][data-ui][data-look=bbs] .ovw :is(.ovpath,.ovrps,.ovvd){flex-w
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovbr{max-width:100%}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovrp{max-width:100%}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovvdc{flex:0 1 auto;white-space:normal}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .ovvdx:has(+.ovvdc)::after{content:' ·';content:' ·' / ''}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .plnagr.tlnm{min-height:22px;padding:0 6px}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .plnagr .tlagt{min-width:0;padding:0;background:none;border:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs2,html[data-ui=next][data-ui][data-look=bbs] .ovw .ovs2 :is(.sst,.sst-sp){white-space:normal}   /* the context % is last on this line; it breaks at « | » only */
 /* Subagent row: the now line stays beside the name while it fits in one line, else it goes below */
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsa .plnagr.tlnm{flex-wrap:wrap;row-gap:0}
 html[data-ui=next][data-ui][data-look=bbs] .ovw .ovsa .plnagr>.plnow{flex:1 1 auto}
+/* Now line: tool name in colour, target up to two lines, elapsed time at the right end */
+html[data-ui=next][data-ui][data-look=bbs] .ovw .plnow{display:flex;gap:8px;white-space:normal;overflow-wrap:anywhere}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .nls{display:none}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .nln{flex:none;color:var(--stat-work)}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .nlg{flex:0 1 auto;min-width:0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+html[data-ui=next][data-ui][data-look=bbs] .ovw .nle{flex:none;margin-left:auto}
 html[data-ui=next][data-ui][data-look=bbs][data-theme=light] :is(.sbn,.wkrb,.wkrh>i)[style*="1a7f6a"]{color:var(--stat-ok)!important}   /* the inline «Easy» green (burnBand in 20-session-state, BAND in 45-tokens) is 4.49:1 on the light --nx-bg */
 /* Buttons read [label]; the brackets are not spoken.
    ⚠This sheet wins a specificity tie by loading last: before a fill is taken away, look for an older rule whose text or ring colour needs it. */
