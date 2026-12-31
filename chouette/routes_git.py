@@ -3,7 +3,7 @@ Methods use `self._raw_json` from Handler."""
 import os
 from urllib.parse import parse_qs
 
-from chouette.git import BRANCH_N_DEF, _branch_ok, branch_graph, git_commit, git_diff, git_file_diff, wt_files
+from chouette.git import BRANCH_N_DEF, WT_FILES_MAX, _branch_ok, branch_graph, git_commit, git_diff, git_file_diff, wt_files
 from chouette.file_owner import wt_owners
 from chouette.file_hist import file_detail as filehist_file, files_list as filehist_files
 from chouette.commit_link import commit_links
@@ -35,6 +35,8 @@ class _GitRoutes:
         q = parse_qs(u.query)
         try:
             code, out = wt_files(_q1(q, "cwd"))
+            if code == 200:
+                out["files"] = out["files"][:WT_FILES_MAX]
         except Exception as e:
             code, out = 500, {"ok": False, "err": _exc_err(e)}
         self._raw_json(code, out)

@@ -90,6 +90,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
     - attention `conflict` 85 pts (below question wait 90) — one signal on the last editor's row: within one session «conflict risk · N files · subagents a, b» (description ≤24 chars); across sessions «sessions a, b».
     - ★Sibling subagents count too (measured 09-24: all 16 co-edited files were agents of one session b12214b1). Main editing after an agent finished is not a conflict.
     - ⚠Edits via Bash (sed -i · > · heredoc) are invisible — guessing from command text is too loose to blame a session. Untracked (-uno) files excluded.
+    - Cause: `wt_files` cut its list at 300 for the Branches panel, so `_dirty` took every later changed file for clean (★2026-12-31: file 350 of 400), in `chouette_file_peers` and in the conflict signal.
+      - ⇒ `wt_files` returns the whole list; only the route `_g_wtfiles` cuts to `WT_FILES_MAX`. ⚠Never cut a list another module looks a file up in.
+      - ⚠`uncommitted: null` = no answer, not «outside git»: `brief_file` sends `git` for that, and a repo no session touched is refused by `_branch_ok`.
     - ⚠Tests swap `attention._conflicts` — otherwise attention() reads live transcripts.
 - ★**Module global `_LOG_FMT` was defined twice; the later one (branch graph) overwrote the earlier (diff)** (2026-09-23). The diff screen's unpushed/pushed lists were always empty (git `ambiguous argument`).
   - ⇒ Graph side renamed `_BR_LOG_FMT`. ⚠In a single file nobody catches global name clashes — check a new global with `grep -n "^name ="` first.

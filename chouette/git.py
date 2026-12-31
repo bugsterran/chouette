@@ -81,7 +81,7 @@ def _branch_refs(txt):
     return out
 
 
-WT_FILES_MAX = 300
+WT_FILES_MAX = 300   # rows sent to the Branches panel (routes_git); ⚠callers that look a file up need the whole list
 
 
 def wt_files(cwd):
@@ -99,7 +99,7 @@ def wt_files(cwd):
     if r.returncode != 0:
         return 400, {"ok": False, "err": "not a git repo"}
     files = [{"st": rec[:2].strip(), "path": rec[3:]} for rec in r.stdout.split("\0") if len(rec) > 3]
-    return 200, {"ok": True, "cwd": cwd, "files": files[:WT_FILES_MAX], "n": len(files)}
+    return 200, {"ok": True, "cwd": cwd, "files": files, "n": len(files)}
 
 
 def _br_warm_start():

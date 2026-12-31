@@ -176,7 +176,7 @@ def brief_file(path, cwd="", rows=None, now=None):
         dirty = None if d is None else path in d or (exists and _fo._untracked(t["cwd"], path))
     # exists lets the MCP say "no such file" instead of "clean" (git status is silent for unknown paths).
     return {"ok": True, "path": path, "exists": exists, "windowMin": _fo.FO_CONFLICT_S // 60,
-            "uncommitted": dirty,
+            "git": bool(t), "uncommitted": dirty,   # git true + uncommitted null = git gave no answer (repo not allowed, timeout)
             "editors": eds[:AB_FILE_MAX], "n": len(eds), "liveN": sum(1 for e in eds if e["live"]),
             # liveN counts (sid, aid) units, so a session + its own subagent is 2; the rail's conflict needs 2+
             # distinct sessions (git_rail), so callers warn on liveSids, not liveN.

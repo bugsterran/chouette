@@ -80,7 +80,15 @@ class TestFile(Patch):
                for f in ("new.py", "pkg/sub/x.py", "pkg2/x.py", "pkg/typo.py")}
         self.assertEqual(got, {"new.py": True, "pkg/sub/x.py": True, "pkg2/x.py": False, "pkg/typo.py": False})
         self.patch(fo, "wt_files", lambda c: (504, {"ok": False}))
-        self.assertIsNone(ab.brief_file("new.py", root, rows=[], now=1000.0)["uncommitted"])   # git failed: unknown
+        out = ab.brief_file("new.py", root, rows=[], now=1000.0)
+        self.assertIsNone(out["uncommitted"])   # git failed: unknown
+        self.assertIs(out["git"], True)         # ... which is not «outside git»
+
+    def test_outside_git(self):
+        self.patch(ab._fo, "index", lambda n=None: {})
+        self.patch(ab, "_edit_target", lambda x: None)
+        out = ab.brief_file("/r/plain/a.txt", "", rows=[], now=1.0)
+        self.assertEqual((out["git"], out["uncommitted"]), (False, None))
 
     def test_missing_file_flagged(self):
         self.patch(ab._fo, "index", lambda n=None: {})

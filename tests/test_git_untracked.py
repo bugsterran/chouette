@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+from urllib.parse import urlencode, urlparse
 
 from tests._load import chouette
 
@@ -51,6 +52,21 @@ class Untracked(unittest.TestCase):
         self.assertEqual(out["files"][:2], [{"st": "??", "path": "a.txt"}, {"st": "??", "path": "new/"}])
         self.assertEqual(out["files"][2], {"st": "M", "path": "b.py"})
         self.assertIn("-unormal", self.calls[0])
+
+    def test_only_the_route_caps_the_list(self):
+        names = ["f%03d.txt" % i for i in range(g.WT_FILES_MAX + 50)]
+        g._git_run = lambda cwd, args, timeout, **kw: _R("".join(" M %s\0" % n for n in names))
+        self.assertEqual([f["path"] for f in g.wt_files(self.td.name)[1]["files"]], names)
+        fo = chouette("file_owner")
+        with fo._FO_GIT_LOCK:
+            fo._FO_GIT.pop(self.td.name, None)
+        self.addCleanup(fo._FO_GIT.pop, self.td.name, None)
+        self.addCleanup(fo._FO_UNTR.pop, self.td.name, None)
+        self.assertIn(os.path.normpath(os.path.join(self.td.name, names[-1])), fo._dirty(self.td.name, 1.0))
+        rg, sent = chouette("routes_git"), []
+        h = type("H", (), {"_raw_json": lambda self, code, out: sent.append((code, out))})()
+        rg._GitRoutes._g_wtfiles(h, urlparse("/api/git/wtfiles?" + urlencode({"cwd": self.td.name})))
+        self.assertEqual((sent[0][0], len(sent[0][1]["files"]), sent[0][1]["n"]), (200, g.WT_FILES_MAX, len(names)))
 
     def test_wt_files_timeout_unchanged(self):
         def slow(cwd, args, timeout, **kw):

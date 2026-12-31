@@ -255,7 +255,7 @@ def fmt_file(d, me=""):
     eds = d.get("editors") or []
     out = ["%s · %s · edited by %d unit(s) in last %s min (%d live)" % (
         d.get("path"), "uncommitted" if unc else "no such file" if d.get("exists") is False
-        else "clean" if unc is False else "not in git",
+        else "clean" if unc is False else "not in git" if d.get("git") is False else "git state unknown",
         d.get("n", 0), d.get("windowMin", 30), d.get("liveN", 0))]
     for e in eds[:10]:
         out.append("- %s/%s %s · %s · %s ago%s%s" % (e.get("sid8"), e.get("unit"), e.get("agent"), e.get("project"),

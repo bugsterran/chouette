@@ -47,6 +47,12 @@ class TestWarning(unittest.TestCase):
     def test_clean_file_no_warning(self):
         self.assertNotIn("warning", m.fmt_file(_file([_ed("aaaaaaaa", "main"), _ed("cccccccc", "main")], unc=False)))
 
+    def test_no_git_answer_is_not_called_outside_git(self):
+        first = lambda **kw: m.fmt_file(dict(_file([], unc=None), **kw)).splitlines()[0]
+        self.assertIn("git state unknown", first(git=True))
+        self.assertIn("git state unknown", first())            # older viewer without `git`: cannot tell either
+        self.assertIn("not in git", first(git=False))
+
     def test_caller_excluded(self):
         eds = [_ed("aaaaaaaa", "main"), _ed("aaaaaaaa", "bbbbbbbb")]
         self.assertNotIn("warning", m.fmt_file(_file(eds), me="aaaaaaaa-1111-2222"))

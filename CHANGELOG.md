@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Contributing: `docs/dev/FEATURES.md` now lists every place a new tab and a new background thread must be registered.
 - Docs: the user guide and the hook, configuration, structure and MCP pages were checked line by line against the program, and labels, steps and limits that no longer matched were corrected in both languages. Following the Gemini, Cursor or Codex hook steps literally left every hook broken, because the `<PYTHON>` placeholder was not mentioned.
 - MCP: `chouette_file_peers` reports a new file that git does not track yet as uncommitted. It said "clean".
+- MCP: `chouette_file_peers` no longer calls a changed file "clean" in a repo with more than 300 changed files, and says "git state unknown" instead of "not in git" when git gave no answer or no session has worked in that repo. The conflict notice also covers files past the first 300.
 - Mailbox: `watch.sh` follows `MAILBOX_HOME`, the old name of `MAILBOX_DIR`. It locked that folder but read mail from the default one.
 - Backup: `backup.sh` also keeps the pi extension, the Codex config example, `ask-gemini` and `hooks/pyrun.sh`.
 - Settings: with no auto-compact window set, the text names the real default (400K on a 1M model). It said that the model window decides.
