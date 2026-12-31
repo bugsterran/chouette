@@ -58,7 +58,7 @@ function tlAgNm(g, on){
   const wb = /^wfa:/.test(String(r.tid || '')) && typeof wfBadge === 'function' ? wfBadge(wfRunNameOf(r.tid, r.par), g.type) : '';   // Workflow-run agent (48g)
   return a.type ? '<em class=tlagd title="'+esc(a.lab)+'">'+esc(a.lab)+'</em><i class="tlpar tlagt">'+esc(a.type)+'</i>' + wb : esc(a.lab) + wb;
 }
-const TLC = {run:'#5b8def'};
+const TLC = {get run(){ return typeof inkOf === 'function' ? inkOf('#5b8def', 'line') : '#5b8def'; }};   // asked per bar: a colour set (00b-ink.js) can change while the page is open
 // ★Project (repo) colors — **the same 7 colors** as repoHue used elsewhere (diff tab, timeline chips).
 // Painting bars in this color tells which project they belong to by color alone (2026-09-01).
 const HUE7 = ['#8ab4f8','#5fd3ba','#f0b357','#c98fd8','#9ccc8f','#e88f8f','#c9c34a'];
@@ -69,7 +69,8 @@ const projColor = cwd => thc(HUE7, HUE7_LT)[repoHue(cwd) % HUE7.length];
 // Uses a separate band with lower saturation/lightness so it does not mix with project colors.
 function agColor(t){
   let h = 0; for(let i=0;i<t.length;i++) h = (h*37 + t.charCodeAt(i)) % 360;
-  return 'hsl('+h+' 38% '+thc('52%)', '42%)');   // light 42%: greens at 52% were 2.5:1 on the light track
+  const c = 'hsl('+h+' 38% '+thc('52%)', '42%)');   // light 42%: greens at 52% were 2.5:1 on the light track
+  return typeof inkOf === 'function' ? inkOf(c, 'line') : c;   // ⚠the whole colour: thc() cannot move a piece of one into a set
 }
 // ★Session state colors/names — one bar can only say 'now', so the tooltip says so.
 const TLS = {stuck:['#c98fd8','Prompt received, quiet'],

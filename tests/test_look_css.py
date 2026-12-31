@@ -1,5 +1,5 @@
 """«Screen style» stylesheets (web/css/97*.css, a new one is covered by itself): shapes only. Every rule is scoped to data-look=bbs,
-no colour literal, one font size that --fs cannot scale, and every text/background pair it creates keeps 4.5:1 in the four tones."""
+no colour literal (97a = the colour sets, literals only as tokens), one font size that --fs cannot scale, and every text/background pair it creates keeps 4.5:1 in the four tones and the two sets."""
 import glob
 import os
 import re
@@ -8,12 +8,14 @@ import subprocess
 import unittest
 
 from tests._load import ROOT
-from tests.test_status_tokens_css import _ratio, _read, _vars
+from tests.test_status_tokens_css import STATES, _ratio, _read, _vars
 
 P = "html[data-ui=next][data-ui][data-look=bbs]"
 SHEETS = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "web", "css", "97*.css")))
 # The drawings that keep their font. ⚠Pinned: a wider entry would take a whole screen out of the font rule and out of scripts/look_check.mjs.
 KEEP = "svg,canvas,.plcv,.tlb,.archfh,.mcpcst,.wkdb,.rgx,.rgy,.wkrx,.wkry,.tlplk"
+INK = "97a-look-ink.css"
+INKS = P + ":is([data-ink=blue],[data-ink=grey])"
 BTN = ":is(.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb)"
 NAMED = ("black white red green blue yellow orange purple pink brown gray grey cyan magenta navy teal lime olive maroon silver aqua fuchsia gold "
          "crimson tomato coral salmon khaki indigo violet beige ivory canvas canvastext").split()
@@ -52,7 +54,13 @@ class LookCss(unittest.TestCase):
         return ";".join(got)
 
     def test_no_colour_literal(self):
-        for sel, b in rules():
+        for sel, b in rules(INK):   # a set is tokens: a literal anywhere else would be a colour the mapper (00b-ink) does not know
+            toks = [x.split(":", 1) for x in b.split(";") if x.strip()]
+            for k, v in toks:
+                if re.search(r"#[0-9a-fA-F]{3,8}\b", v):
+                    self.assertRegex(k.strip(), r"^--(?:nx|stat)-", sel)
+                    self.assertRegex(sel, r"\[data-ink=(?:blue|grey)\]", sel)
+        for sel, b in rules(*[f for f in SHEETS if f != INK]) + [(s, re.sub(r"--(?:nx|stat)-[\w-]+:#[0-9a-f]{6}", "", b)) for s, b in rules(INK)]:
             v = re.sub(r"var\([^()]*(?:\([^()]*\))?[^()]*\)|'[^']*'", "", b)
             self.assertIsNone(re.search(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", v), sel)   # color-mix() of variables is fine: a literal inside it is still caught here and below
             words = set(re.findall(r"(?<![\w-])[a-z]+(?![\w(-])", " ".join(x.split(":", 1)[1] for x in v.split(";") if ":" in x)))
@@ -142,6 +150,71 @@ class LookCss(unittest.TestCase):
             tones[t] = {**dark, **_vars(main, base + "[data-tone=%s]" % t), **_vars(stat, base + "[data-tone=%s]" % t)}
         tones["white"] = {**dark, **_vars(light, h), **_vars(stat, h)}
         return tones
+
+    def inks(self):
+        s = css(INK)
+        return {"blue": _vars(s, P + "[data-ink=blue]," + P + "[data-ink=grey] header:not(#tbar) .hrow"), "grey": _vars(s, P + "[data-ink=grey]")}
+
+    def test_ink_roles_are_the_mock(self):
+        # R2: the approved values; need = warn, removed lines = err
+        want = {"blue": "bg:#0000a8 hover:#000080 t1:#ffffff t3:#a8a8a8 field:#a8a8a8 rule:#7878d8 info:#54fcfc warn:#fcfc54 ok:#54fc54 err:#ff8c8c",
+                "grey": "bg:#c0c0c0 hover:#acacac t1:#000000 t3:#404040 field:#5a5a5a rule:#7c7c7c info:#0000a8 warn:#6a2c00 ok:#004a00 err:#800000"}
+        for k, v in self.inks().items():
+            for kv in want[k].split():
+                n, c = kv.split(":")
+                self.assertEqual(v["--nx-" + n], c, (k, n))
+            for a, b in (("--stat-need", "--nx-warn"), ("--stat-warn", "--nx-warn"), ("--stat-ok", "--nx-ok"), ("--stat-fail", "--nx-err"), ("--nx-diff-del", "--nx-err"),
+                         ("--stat-work", "--nx-info"), ("--stat-idle", "--nx-t3"), ("--nx-panel", "--nx-bg")):
+                self.assertEqual(v[a], v[b], (k, a))
+            page = {**self.tones()["black"]}
+            self.assertEqual({x for x in page if x.startswith(("--nx-", "--stat-")) and re.match(r"#|rgb|linear", page[x])} - set(v), set(), k)   # no colour of the tone is left
+        # the grey title line: the blue values, over the side padding of the header
+        head = self.body(P + "[data-ink=grey] header:not(#tbar) .hrow")
+        self.assertIn("background:var(--nx-bg)", head)
+        self.assertIn("margin:0 -16px;padding:0 16px", head)
+        self.assertRegex(_read("00-base.css"), r"header\{[^}]*padding:9px 16px")
+        self.assertIn("color:var(--nx-t1)", self.body(P + "[data-ink=grey] .hrow .ailg"))   # R4: a logo hue fitted to the grey page was 1.3:1 there
+
+    def test_ink_pairs_contrast(self):
+        self.assertEqual(sum(bool(re.search(r"--stat-[\w-]+\s*:", b)) for _, b in rules(INK)), 2)   # the two rules read here (blue = also the grey title line); a third would go unmeasured
+        for k, v in self.inks().items():
+            for g in ("--nx-bg", "--nx-panel", "--nx-hover"):
+                for n in ("t1", "t2", "t3", "ok", "warn", "err", "info", "idle", "active", "diff-del"):
+                    self.assertGreaterEqual(_ratio(v["--nx-" + n], v[g]), 4.5, (k, n, g))
+                for n in STATES:
+                    self.assertGreaterEqual(_ratio(v["--stat-" + n], v[g]), 4.5, (k, n, g))
+            self.assertGreaterEqual(_ratio("#ffffff", v["--nx-info-bg"]), 4.5, k)
+            self.assertGreaterEqual(_ratio(v["--nx-field"], v["--nx-bg"]), 3, k)
+
+    def test_ink_rules_need_a_set(self):
+        # ⚠data-ink=none is always on the page: a bare [data-ink] rule would change the style without a set
+        for sel, b in rules(INK):
+            for one in split(sel):
+                self.assertRegex(one, r"\[data-ink=(?:blue|grey)\]", one)
+                self.assertNotIn("[data-ink]", one)
+        self.assertNotIn("data-ink", css(*[f for f in SHEETS if f != INK]))
+        for part in ("-webkit-slider-runnable-track", "-webkit-slider-thumb"):   # the browser's own slider is near-white in both sets
+            self.assertIn("background:var(--nx-", self.body(INKS + " input[type=range]::" + part))
+        self.assertIn("color:var(--nx-t3)", self.body(INKS + " .ovw :is(.ovd,.nlg,.nle)"))   # #452: key numbers are t1, close to t2 in a set
+
+    def test_ink_saver_washes(self):
+        # R2: the pass makes a low-alpha page wash opaque, so each one of a saver stage goes
+        wash = [one for s, b in rules("45-saver-quota.css") if "body.svon" in s and "background-image" in b for one in split(s)]
+        self.assertEqual(len(wash), 3)
+        for one in wash:
+            self.assertIn("background-image:none", self.body(INKS + " " + one))
+
+    def test_ink_keyframe_colours_are_known(self):
+        # R4: the pass (00b-ink) does not move keyframes. A new one with a colour of its own fails here until someone decides what the sets do with it
+        known = {"svpulse": "border and glow of the saver box, no text", "svpulseb": "stopped in the grey set (97a); on the blue box it reads",
+                 "arflash": "a fallback only, --nx-info is always set"}
+        got = set()
+        for p in sorted(glob.glob(os.path.join(ROOT, "web", "css", "*.css"))):
+            for name, body in re.findall(r"@(?:-webkit-)?keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}", css(os.path.basename(p))):
+                if re.search(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|(?<![\w-])(?:" + "|".join(NAMED) + r")(?![\w-])", body):
+                    got.add(name)
+        self.assertEqual(got, set(known))
+        self.assertIn("animation:none", self.body(P + "[data-ink=grey] .saver.on b"))
 
     def test_new_pairs_contrast(self):
         for t, v in self.tones().items():

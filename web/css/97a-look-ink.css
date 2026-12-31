@@ -1,0 +1,34 @@
+/* Colour sets of the Dial-up BBS style (html[data-ink=blue|grey]; app-head.js · 90-settings.js setInk): the only 97* sheet with colour literals,
+   and only as --nx-* and --stat-* values. 00b-ink.js reads them here and moves the literals of every other sheet and of the JS drawings into the set.
+   ⚠data-ink=none is always on the page, so a rule names blue and grey: a bare [data-ink] would change the style without a set. */
+/* The blue set. In the grey one it is also the title line. */
+html[data-ui=next][data-ui][data-look=bbs][data-ink=blue],html[data-ui=next][data-ui][data-look=bbs][data-ink=grey] header:not(#tbar) .hrow{--nx-bg:#0000a8;--nx-panel:#0000a8;--nx-hover:#000080;--nx-rule:#7878d8;--nx-field:#a8a8a8;--nx-t1:#ffffff;--nx-t2:#d4d4d4;--nx-t3:#a8a8a8;--nx-ok:#54fc54;--nx-warn:#fcfc54;--nx-err:#ff8c8c;--nx-info:#54fcfc;--nx-info-bg:#0074c8;--nx-idle:#a8a8a8;--nx-active:#54fcfc;--nx-diff-del:#ff8c8c;
+--stat-need:#fcfc54;--stat-work:#54fcfc;--stat-idle:#a8a8a8;--stat-ok:#54fc54;--stat-fail:#ff8c8c;--stat-warn:#fcfc54;--stat-info:#54fcfc;--stat-work-edge:#54fcfc;--stat-work-dim:#7878d8;--stat-work-bg:none;color-scheme:dark}
+html[data-ui=next][data-ui][data-look=bbs][data-ink=grey]{--nx-bg:#c0c0c0;--nx-panel:#c0c0c0;--nx-hover:#acacac;--nx-rule:#7c7c7c;--nx-field:#5a5a5a;--nx-t1:#000000;--nx-t2:#202020;--nx-t3:#404040;--nx-ok:#004a00;--nx-warn:#6a2c00;--nx-err:#800000;--nx-info:#0000a8;--nx-info-bg:#0000a8;--nx-idle:#404040;--nx-active:#0000a8;--nx-diff-del:#800000;
+--stat-need:#6a2c00;--stat-work:#0000a8;--stat-idle:#404040;--stat-ok:#004a00;--stat-fail:#800000;--stat-warn:#6a2c00;--stat-info:#0000a8;--stat-work-edge:#0000a8;--stat-work-dim:#7c7c7c;--stat-work-bg:none;color-scheme:light}
+/* 97 mixes its own hover ground on <body>; a set has one */
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]){--lk-hover:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) body{--nx-hover:var(--lk-hover)}
+/* The grey title line fills the side padding of the header. ⚠header:not(#tbar) = id weight: 97 sets these variables on .hrow in a list with ids. */
+html[data-ui=next][data-ui][data-look=bbs][data-ink=grey] header:not(#tbar) .hrow{margin:0 -16px;padding:0 16px;background:var(--nx-bg);color:var(--nx-t1)}
+/* A logo keeps its hue, fitted to the grey page: on the blue title line some were 1.3:1 */
+html[data-ui=next][data-ui][data-look=bbs][data-ink=grey] .hrow .ailg{color:var(--nx-t1)}
+/* A saver stage: the pass makes a faint wash opaque, so the page would lose the ground of the set, and it does not see keyframes, so in grey the title would pulse in light amber on a light box */
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) body.svon,html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) body.svon .lside,html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) body.svon .wpn{background-image:none}
+html[data-ui=next][data-ui][data-look=bbs][data-ink=grey] .saver.on b{animation:none}
+/* t1 and t2 are close here, so the quiet card details step down and the key numbers stand out */
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) .ovw :is(.ovd,.nlg,.nle){color:var(--nx-t3)}
+/* Here «needs you» is not the colour of an error: its counts take the colour of the card and of the title line */
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) #rail :is(#rattnb.on>b,#rattnh b){background:var(--stat-need);color:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) .ovw .ovkp-need b{color:var(--stat-need)}
+/* Mixes of variables, which the pass does not see: too strong a tint for the text on it, or a shape that kept the old ground */
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) .plw .plnd[class*=pf-]{background:color-mix(in srgb,var(--pf) 6%,var(--nx-bg))}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) .mcpcbar:hover{background:var(--nx-bg)}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) .mmdn :is(rect,polygon,circle,path){fill:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) .mmdsvg .mmdst{fill:var(--nx-t1)}
+/* The browser draws a range slider in its own near-white, which no variable reaches. ⚠No ::-moz- twin: Chrome drops such a rule, and look_check counts a dropped rule as broken. */
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) input[type=range]{appearance:none;height:16px;background:none}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) input[type=range]::-webkit-slider-runnable-track{box-sizing:border-box;height:6px;border:1px solid var(--nx-field);background:var(--nx-hover)}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) input[type=range]::-webkit-slider-thumb{appearance:none;box-sizing:border-box;width:10px;height:16px;margin-top:-6px;border:1px solid var(--nx-bg);background:var(--nx-info)}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) input[type=range]:disabled::-webkit-slider-thumb{background:var(--nx-field)}
+html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) input[type=range]:focus-visible{outline:2px solid var(--nx-info)}

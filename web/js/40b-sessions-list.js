@@ -203,7 +203,7 @@ function sessBurn(x){
     + T('\n\n97.9% of the cost is cache reads — so these two numbers are the bill.')
     + T('\nWith a large context per request, starting a new session is cheaper (compaction only kicks in at 1M).')
     + T('\nBased on the recent tail, not the whole-session average.');
-  const c = bb ? bb.col : '#6f7889';
+  const c = bb ? bb.col : typeof inkOf === 'function' ? inkOf('#6f7889', 'text') : '#6f7889';
   return '<span class=sbn style="color:'+c+';border-color:'+c+'55" title="'+esc(tip)+'">'
     + fmtTok(x.creq)+'/req' + (x.burn ? ' · '+fmtTok(x.burn)+T('/min') : '') + '</span>';
 }

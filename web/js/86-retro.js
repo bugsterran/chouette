@@ -150,7 +150,7 @@ function rtTools(r){
     + '<table class=brt><thead><tr><th>'+esc(T('Tool'))+'</th><th class=brv>'+esc(T('Failures'))+'</th><th></th><th class=brv>'
     + esc(T('Calls'))+'</th><th class=brv>'+esc(T('Fail rate'))+'</th></tr></thead><tbody>'
     + t.map(x => '<tr><td class=brn>'+esc(x[0])+'</td><td class=brv>'+x[2]+'</td>'
-      + '<td class=brg><span class=brb><i style="width:'+Math.max(1, x[2]/mx*100).toFixed(1)+'%;background:#d96a6a"></i></span></td>'
+      + '<td class=brg><span class=brb><i style="width:'+Math.max(1, x[2]/mx*100).toFixed(1)+'%;background:'+thc('#d96a6a', '#d96a6a')+'"></i></span></td>'
       + '<td class=brv>'+x[1]+'</td><td class=brv>'+(x[1] ? fmtPct(x[2]/x[1]*100) : '—')+'</td></tr>').join('')
     + '</tbody></table>';
 }

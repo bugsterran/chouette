@@ -271,11 +271,11 @@ function strPopWrite(w){
   d.close();
   strWinTheme(w);
 }
-// ⚠The CSS keys on html[data-theme]/[data-tone]/[data-ui]; a written popup has a bare <html>, so copy them (and again on setTheme).
+// ⚠The CSS keys on html[data-*] (theme, tone, look, ink, ui); a written popup has a bare <html>, so copy them (and again on setTheme).
 function strWinTheme(w){
   try{ const a = document.documentElement.dataset, b = w.document.documentElement.dataset;
     Object.keys(a).forEach(k => { b[k] = a[k]; });
-    if(typeof lookSquare === 'function') lookSquare(w.document, a.look === 'bbs');   // ⚠the window holds a copy of the <style> text, without this page's CSSOM edits
+    if(typeof lookRules === 'function') lookRules(w.document);   // ⚠the window holds a copy of the <style> text, without this page's CSSOM edits
   }catch(e){ softErr('strwin-theme', e); }
 }
 // Same target open -> focus it (a requested tab still applies); else a new window cascading 30px like 35c popOpen.

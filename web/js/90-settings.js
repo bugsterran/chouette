@@ -20,7 +20,12 @@ function setLang(v){
 // «Background tone» (mbTone): black·grey·blue = dark tones, white = light theme, system = OS light -> white, OS dark -> last dark tone.
 // ⚠Default (nothing stored) = system; web/app-head.js applies the same default before first paint.
 function tonePref(){ try{ const v = UIS.mbTone; return ['black','grey','blue','white','system'].includes(v) ? v : 'system'; }catch(e){ return 'system'; } }
-function toneDk(){ const v = lsGet('mbToneDk', '') || document.documentElement.dataset.tone; return (v === 'grey' || v === 'blue') ? v : 'black'; }   // falls back to the tone on screen (users from before mbToneDk)
+// Falls back to the stored tone, then to the one on screen (users from before mbToneDk). ⚠Under a colour set the screen always says black: toneHeld = the tone it covered.
+let toneHeld = '';
+function toneDk(){
+  const s = lsGet('mbTone', ''), v = lsGet('mbToneDk', '') || (s === 'grey' || s === 'blue' ? s : toneHeld || document.documentElement.dataset.tone);
+  return (v === 'grey' || v === 'blue') ? v : 'black';
+}
 // Tone and style of every open window with its own copy of the style sheet: Structure code windows (81) and the issues window (84l).
 function popTheme(){
   const ws = Object.keys(strWins).map(k => strWins[k]).concat(typeof ARCH_CW !== 'undefined' && ARCH_CW ? ARCH_CW.w : []);
@@ -28,23 +33,41 @@ function popTheme(){
 }
 // Applies html[data-tone]/[data-theme]; JS-drawn tabs repaint because they bake colors in via thc().
 function setTheme(v){
+  const dk = toneDk();   // ⚠before mbTone is written
   if(v && lsSet('mbTone', v) && (v === 'black' || v === 'grey' || v === 'blue')) lsSet('mbToneDk', v);
   const p = v || tonePref(), lt = p === 'white' || (p === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
-  const nt = lt ? 'light' : 'dark', de = document.documentElement;
-  de.dataset.tone = (p === 'grey' || p === 'blue' || p === 'black') ? p : toneDk();
-  const same = de.dataset.theme === nt;
-  de.dataset.theme = nt;
+  const de = document.documentElement, ink = inkPref(), set = ink !== 'none', was = de.dataset.ink || 'none';
+  const nt = (set ? ink === 'grey' : lt) ? 'light' : 'dark';   // a colour set brings its own ground; mbTone and mbToneDk stay as stored
+  const tone = (p === 'grey' || p === 'blue' || p === 'black') ? p : dk;
+  toneHeld = set ? tone : '';
+  de.dataset.tone = set ? 'black' : tone;
+  const same = de.dataset.theme === nt && was === ink;
+  de.dataset.theme = nt; de.dataset.ink = ink;
+  if(was !== ink) lookRules(document);
   popTheme();
   if(same) return;
   try{ strPopPaint(); }catch(e){ softErr('popRepaint', e); }   // popups bake thc() colors too
   try{ full(); }catch(e){ softErr('full', e); }   // ⚠before the tab repaint — full() writes the chat feed into #feed and wiped the open tab
   try{ if(mainView === 'token') paintToken(); else if(mainView === 'struct') paintStruct(); else if(mainView === 'br') paintBr(); else if(mainView === 'hist') paintHist(); else if(mainView === 'retro') paintRetro(); else if(mainView === 'time') paintTl(); else if(mainView === 'pipe') plPaint(); else if(mainView === 'tools') tlPaint(); else if(mainView === 'ov' && typeof ovPaint === 'function') ovPaint(); }catch(e){ softErr('paintTab', e); }
   try{ buildBurn(); }catch(e){ softErr('buildBurn', e); }
+  try{ buildWku(); }catch(e){ softErr('buildWku', e); }   // the token widgets of the session list bake thc() colors too; empty when they are off
   try{ buildPeople(); }catch(e){ softErr('buildPeople', e); }   // people list bakes nmSty() colors; full() only redraws the feed
 }
 try{ matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if(tonePref() === 'system') setTheme(''); }); }catch(e){}
 // «Screen style» (mbLook): base | bbs, shapes only (97*-look-bbs*.css), independent of the tone. ⚠web/app-head.js applies the same normalisation before first paint.
 function lookPref(){ try{ return UIS.mbLook === 'bbs' ? 'bbs' : 'base'; }catch(e){ return 'base'; } }
+// «BBS colors» (mbInk): blue | grey, or none = the background tone. Only with the Dial-up BBS style; the pick is kept while another style is on.
+// ⚠web/app-head.js applies the same rule before first paint.
+function inkPref(){ try{ const v = UIS.mbInk; return lookPref() === 'bbs' && (v === 'blue' || v === 'grey') ? v : 'none'; }catch(e){ return 'none'; } }
+function setInk(v){ if(v === 'blue' || v === 'grey') lsSet('mbInk', v); else lsDel('mbInk'); setTheme(''); }
+// Rewrites the rules of `doc` for the style and the colour set of this page.
+// ⚠Order: a set goes on after the square corners and off before them, or its undo writes them back into the default style.
+function lookRules(doc){
+  const k = inkSet(), sq = document.documentElement.dataset.look === 'bbs';
+  if(!k) inkSheet(doc, '');
+  lookSquare(doc, sq);
+  if(k) inkSheet(doc, k);
+}
 // Square corners for every screen: sets each px/var() radius rule of `doc` to 0 (on) or back (off). `50%` stays: dots, spinners, avatars.
 // ⚠Keyed by documentElement: a rewritten popup has a new one, so it is done again; a second call with the same state does nothing.
 const LOOK_SQ = new WeakMap(), LOOK_RAD = ['border-radius', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
@@ -84,11 +107,11 @@ function setLook(v){
   const on = v === 'bbs', de = document.documentElement;
   if(on) lsSet('mbLook', 'bbs'); else lsDel('mbLook');
   de.dataset.look = on ? 'bbs' : 'base';
-  lookSquare(document, on);
-  popTheme();
+  if(inkPref() !== (de.dataset.ink || 'none')) setTheme('');   // the stored set comes and goes with the style
+  else { lookRules(document); popTheme(); }
   lookFit();
 }
-if(lookPref() === 'bbs'){ lookSquare(document, true); lookFit(true); }   // boot; ⚠base never reads the style sheets
+if(lookPref() === 'bbs'){ lookRules(document); lookFit(true); }   // boot; ⚠base never reads the style sheets
 // «Text size» (mbFs): text scale only via --fs (font-size calc); 100 = nothing stored. ⚠web/app-head.js seeds --fs with the same normalisation.
 const FS_OPTS = [90, 100, 110, 125];
 function fsPref(){ const v = +lsGet('mbFs', '100'); return FS_OPTS.includes(v) ? v : 100; }
@@ -165,15 +188,17 @@ const cfgSel = (k, lab, items, cur) => '<select class=cfgsel data-k=' + k + ' ar
   + items.map(x => '<option value="' + esc(String(x[0])) + '"' + (x[0] === cur ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select>';
 function cfgPaneDisp(){
   const opt = cfgOpt, set = cfgSet, seg = cfgSeg;
-  const tone = tonePref();
+  const tone = tonePref(), ink = inkPref();
   const lsPin = sesdrPinned();
   return set(T('Display language'), T('Language used for the interface. Untranslated text shows in English.') + ' ' + T('Applies immediately, no reload needed.'),
           seg(T('Display language'), opt('lang','ko',T('Korean'),LANG==='ko') + opt('lang','en','English',LANG==='en')))
     + set(T('Background tone'), T('Color of the page background and panels.') + ' ' + T('System follows the OS: white when light, your last dark tone when dark.'),
           seg(T('Background tone'), [['black','Black'],['grey','Grey'],['blue','Blue'],['white','White'],['system','System']]
-        .map(x => opt('tone', x[0], T(x[1]), tone === x[0])).join('')))
-    + set(T('Screen style'), T('Shapes only; colors follow the background tone. Dial-up BBS draws every screen with square lines and dot text, and chat as «name : text» lines. Dot text stays at 16px whatever «Text size» is.'),
+        .map(x => opt('tone', x[0], T(x[1]), tone === x[0])).join('')), false, ink === 'none' ? '' : T('Not used while «BBS colors» is blue or grey'))
+    + set(T('Screen style'), T('Shapes only; colors follow the background tone unless «BBS colors» is set. Dial-up BBS draws every screen with square lines and dot text, and chat as «name : text» lines. Dot text stays at 16px whatever «Text size» is.'),
           seg(T('Screen style'), opt('look','base',T('Default'),lookPref()==='base') + opt('look','bbs',T('Dial-up BBS'),lookPref()==='bbs')))
+    + (lookPref() !== 'bbs' ? '' : set(T('BBS colors'), T('Blue and grey replace the background tone on every screen; the tone you picked is kept.'),
+          seg(T('BBS colors'), [['none','Follow background tone'],['blue','BBS blue'],['grey','BBS grey']].map(x => opt('ink', x[0], T(x[1]), ink === x[0])).join(''))))
     + set(T('Text size'), T('Scales text only; layout and widths stay the same.'),
           seg(T('Text size'), FS_OPTS.map(n => opt('fs', n, n + '%', fsPref() === n)).join('')))
     + set(T('Session list'), T('The drawer opens and closes from the «Sessions» button at the top. Pinned keeps it as the right column, as before.'),
@@ -330,6 +355,7 @@ function cfgActs(){
     lang: v => setLang(v),
     tone: v => setTheme(v),
     look: v => setLook(v),
+    ink:  v => setInk(v),
     fs:   v => setFs(v),   // no full() — CSS reflows; cfgBind repaints only the modal
     ls:   v => sesdrPin(v === '1', false),
     wks:  v => { wkSideSet(v === '1'); buildWku(); if(mainView === 'token') paintToken(); },

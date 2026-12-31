@@ -74,18 +74,18 @@ function burnSvg(b){
   const Y = p => H-P - Math.max(0, Math.min(100, p))/100*(H-2*P);
   const d = pts => pts.map((q,i) => (i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join(' ');
   const cur = c.pts.map(q => [q[0]-c.start, q[1]]);
-  const col = burnCol(b);
+  const col = burnCol(b), ink = typeof inkSet === 'function' && inkSet();
   let pr = [[c.elapsed, c.now_pct]];
   if(pj.over_at) pr.push([pj.over_at - c.start, 100], [WIN, 100]);
   else pr.push([WIN, pj.raw == null ? c.now_pct : pj.raw]);
   let s = '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">';
-  s += '<line x1="'+P+'" y1="'+Y(100)+'" x2="'+(W-P)+'" y2="'+Y(100)+'" stroke="'+thc('#2a3340','#d0d5dc')+'" stroke-width=".7"/>';
+  s += '<line x1="'+P+'" y1="'+Y(100)+'" x2="'+(W-P)+'" y2="'+Y(100)+'" stroke="'+(ink ? inkRoles().val.soft : thc('#2a3340','#d0d5dc'))+'" stroke-width=".7"/>';
   // ⚠Layer order: band → median → extrapolation → current. The band must be **at the bottom** so it does not cover the solid line.
   // (The server already filters samples/width — not re-judged here. See `base.why`)
   if(band.length >= 2){
     const up = band.map(q => [q[0], q[2]]);                       // p75 (upper)
     const dn = band.slice().reverse().map(q => [q[0], q[1]]);     // p25 (lower) — traced back to close
-    s += '<path d="'+d(up)+' '+d(dn).replace('M','L')+' Z" fill="#5f6a7a" opacity=".16" stroke="none"/>';
+    s += '<path d="'+d(up)+' '+d(dn).replace('M','L')+' Z" fill="'+(ink ? inkOf('#5f6a7a') : '#5f6a7a')+'" opacity=".16" stroke="none"/>';
   }
   if(base.length >= 2)
     s += '<path d="'+d(base)+'" fill="none" stroke="'+thc('#8b95a7','#61656c')+'" stroke-width="1.2" stroke-dasharray="2 2"/>';   // same colour as the legend ┄ (burnCurve)

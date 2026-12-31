@@ -162,6 +162,8 @@ function strDraw(){
   const F = strFontOf(cv), grps = strGroups(strRects);
   const nw = strNew || new Set();
   const glow = !!strFlash && (Date.now() - strFlash < 900);
+  // Colour set (00b-ink.js): a box is its ground plus a hairline; the outline of a new or changed cell must stand out from its fill too, so it is a line, not a text colour.
+  const set = inkSet(), role = set ? inkRoles().val : null, ln = (dk, lt) => role ? inkOf(set === 'grey' ? lt : dk, 'line') : thc(dk, lt);
   g.textBaseline = 'middle';
   for(let i = 0; i < strRects.length; i++){
     const r = strRects[i];
@@ -182,9 +184,9 @@ function strDraw(){
     if(r.area){
       // Test areas (only sent when "include tests" is on) — desaturated and separated by a dotted border
       const tst = r.a && r.a.test === true;
-      g.fillStyle = tst ? thc('#191720', '#f3f1f8') : thc('#141922', '#f7f8fa'); g.fillRect(r.x, r.y, r.w, r.h);
+      g.fillStyle = role ? role.bg : tst ? thc('#191720', '#f3f1f8') : thc('#141922', '#f7f8fa'); g.fillRect(r.x, r.y, r.w, r.h);
       if(tst) g.setLineDash([4, 3]);
-      g.strokeStyle = tst ? thc('#55506b', '#a9a2c2') : thc('#2a3442', '#d0d6de'); g.lineWidth = 1;
+      g.strokeStyle = tst ? ln('#55506b', '#a9a2c2') : role ? role.soft : thc('#2a3442', '#d0d6de'); g.lineWidth = 1;
       g.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(0, r.w - 1), Math.max(0, r.h - 1));
       if(tst) g.setLineDash([]);
       if(tg ? r.h > 13 : r.h > 16){
@@ -196,25 +198,26 @@ function strDraw(){
     }
     const f = r.f;
     const lv = strLevel(r.a, f);          // Color axis ("recent change" default · "edit count" optional)
-    g.fillStyle = strColor(lv);
+    const fill = strColor(lv), ink = inkOn(fill);   // ink = black or white, whichever reads on this step; '' without a colour set
+    g.fillStyle = fill;
     g.fillRect(r.x, r.y, r.w, r.h);
     const isNew = !f.more && nw.has(strFk(r.a, f));
     // Cells changed at this point = magenta border (newly created cells stay gold) — `#ff4fa3` below is the source of truth
     const isChg = !f.more && !isNew && strSi(r.a) > 0 && strLastOf(r.a, f) === strSi(r.a);
-    if(isNew){ g.strokeStyle = glow ? thc('#ffe7a8', '#f0a800') : thc('#e0b45f', '#b57f00'); g.lineWidth = glow ? 2 : 1.4; }
-    else if(isChg){ g.strokeStyle = glow ? thc('#ffc0dd', '#ff7ab8') : thc('#ff4fa3', '#d6247a'); g.lineWidth = 2; }
+    if(isNew){ g.strokeStyle = glow ? ln('#ffe7a8', '#f0a800') : ln('#e0b45f', '#b57f00'); g.lineWidth = glow ? 2 : 1.4; }
+    else if(isChg){ g.strokeStyle = glow ? ln('#ffc0dd', '#ff7ab8') : ln('#ff4fa3', '#d6247a'); g.lineWidth = 2; }
     else { g.strokeStyle = thc('#0d1014', '#f4f5f7'); g.lineWidth = 1; }
     if(r.w > 1.6 && r.h > 1.6) g.strokeRect(r.x + 0.8, r.y + 0.8, r.w - 1.6, r.h - 1.6);
     // Width gate is the fit itself (strCellLab) — a cell with no distinguishing label that fits stays blank.
     if(r.w >= 24 && r.h >= (tg ? 18 : 15)){
       const dark = lv >= 3;                            // Dark text on dark-filled cells
       const two = r.h >= (tg ? 34 : 29);
-      g.fillStyle = dark ? thc('#0c1219', '#ffffff') : thc('#d7dfea', '#252b31');
+      g.fillStyle = ink || (dark ? thc('#0c1219', '#ffffff') : thc('#d7dfea', '#252b31'));
       g.font = F(tg ? 9.5 : 10);
       const lab = strCellLab(g, f, grps.get(r.a), r.w - 7);
       if(lab) g.fillText(lab, r.x + 4, r.y + (two ? 11 : r.h / 2));
       if(two && lab){
-        g.fillStyle = dark ? thc('#16324d', '#e6effa') : thc('#8b95a7', '#61656c');
+        g.fillStyle = ink || (dark ? thc('#16324d', '#e6effa') : thc('#8b95a7', '#61656c'));
         g.font = F(tg ? 9 : 9.5);
         const ln = U(String(f.lines || 0), ' lines');
         const l2 = strFit(g, [ln + ((f.churn || 0) > 0 ? ' · ' + T('{n} edits').replace('{n}', f.churn) : ''), ln], r.w - 7);
@@ -223,7 +226,7 @@ function strDraw(){
     }
   }
   if(snap.partial){        // Dotted border = only some files existed at that point
-    g.setLineDash([5, 4]); g.strokeStyle = thc('#e0b45f', '#b57f00'); g.lineWidth = 2;
+    g.setLineDash([5, 4]); g.strokeStyle = ln('#e0b45f', '#b57f00'); g.lineWidth = 2;
     g.strokeRect(1, 1, W - 2, H - 2); g.setLineDash([]);
   }
   strMs = t0 ? Math.round((performance.now() - t0) * 10) / 10 : 0;

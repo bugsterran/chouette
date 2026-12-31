@@ -199,21 +199,22 @@ function tkTrend(dl, td, add){
           '<i class="'+(k===0?'a0':(k===xi.length-1?'a1':''))+'"'
           + (k===xi.length-1 ? '' : ' style="left:' + (px(i)/W*100).toFixed(2)+'%"')+'>'+esc(sd(dl[i].d))+'</i>').join('') + '</div>';
       // ⚠The svg stretches (preserveAspectRatio=none), so dots are HTML on top — an svg circle drew as a ~4x-wide ellipse.
+      const all = typeof inkOf === 'function' ? inkOf('#7e8896', 'line') : '#7e8896';   // ⚠asked for as a line: the style sheet draws the «All» curve itself (.rgs .tl)
       const dot = (a, c) => '<i class=rgdot style="background:'+c+';left:100%;top:'+(py(a[a.length-1])/H*100).toFixed(2)+'%"></i>';
-      TKTR = {d: dl.map(x => sd(x.d)), tot: tot, tr: tr.map((t,i) => ({n: TN(t.name), s: t.series, c: wkc(i)})),
+      TKTR = {d: dl.map(x => sd(x.d)), all, tot: tot, tr: tr.map((t,i) => ({n: TN(t.name), s: t.series, c: wkc(i)})),
               y: v => py(v) / H * 100};
       lnh = '<div class=rgw>' + ylab + xlab + '<div class=rgp>'
         + '<svg class=rgs viewBox="0 0 '+W+' '+H+'" preserveAspectRatio=none>'
         + '<defs><linearGradient id=rgg x1=0 y1=0 x2=0 y2=1>'
-          + '<stop offset="0%" stop-color="#7e8896" stop-opacity=".22"/>'
-          + '<stop offset="100%" stop-color="#7e8896" stop-opacity="0"/></linearGradient></defs>'
+          + '<stop offset="0%" stop-color="'+all+'" stop-opacity=".22"/>'
+          + '<stop offset="100%" stop-color="'+all+'" stop-opacity="0"/></linearGradient></defs>'
         + grid
         + '<path class=ar d="'+pth(tot)+' L'+W+','+H+' L0,'+H+' Z"/>'
         + '<path class=tl d="'+pth(tot)+'"/>'
         + tr.map((t,i) => '<path class=ln style="stroke:'+wkc(i)+'" d="'+pth(t.series)+'"/>').join('')
         + '</svg>' + tr.map((t,i) => dot(t.series, wkc(i))).join('')
         + '<i class=rgcur hidden></i><div class=rgtip hidden></div></div></div>'
-        + '<div class=rglg><span><em style="background:#7e8896"></em>'+T('All')+' <b>'
+        + '<div class=rglg><span><em style="background:'+all+'"></em>'+T('All')+' <b>'
           + fmtTok(tot.reduce((a,b)=>a+b,0))+'</b></span>'
         + tr.map((t,i) => '<span><em style="background:'+wkc(i)+'"></em>'
             + esc(TN(t.name))+' <b>'+fmtTok(t.tok)+'</b></span>').join('')
@@ -233,7 +234,7 @@ document.addEventListener('mousemove', e => {
   const x = n > 1 ? i / (n - 1) * 100 : 0;
   const cur = p.querySelector('.rgcur'), tip = p.querySelector('.rgtip');
   cur.hidden = false; cur.style.left = x + '%';
-  tip.innerHTML = '<b>' + esc(TKTR.d[i]) + '</b><span><em style="background:#7e8896"></em>' + esc(T('All'))
+  tip.innerHTML = '<b>' + esc(TKTR.d[i]) + '</b><span><em style="background:' + TKTR.all + '"></em>' + esc(T('All'))
     + ' <s>' + fmtTok(TKTR.tot[i], {zero: 1}) + '</s></span>'
     + TKTR.tr.map(t => '<span><em style="background:' + t.c + '"></em>' + esc(t.n) + ' <s>' + fmtTok(t.s[i], {zero: 1}) + '</s></span>').join('');
   tip.hidden = false;

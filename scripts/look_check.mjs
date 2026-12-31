@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Headless check of «Screen style» (html[data-look], web/css/97*.css, setLook in web/js/90-settings.js) on every screen, in all four tones.
+// Headless check of «Screen style» (html[data-look], web/css/97*.css, setLook in web/js/90-settings.js) on every screen, in the four tones
+// and the two colour sets of «BBS colors» (html[data-ink], web/css/97a-look-ink.css, web/js/00b-ink.js).
 // Two `--demo` servers with one Chrome each, temp dirs (readme_cdp.mjs). ⚠Never touches the live viewer. Not in check.sh (extra Chrome runs).
 //
 //   node scripts/look_check.mjs                    exit 0/1
@@ -10,10 +11,11 @@
 //
 // a) Overview at every width: (b) plus line shapes, labels on a border, one card height, status bar fitted, request form, focus rings, badge levels
 // b) every screen: dot font 16px outside drawings, drawings as in Default, square corners, 1px lines, [button] or a reason (PLAIN), inverted selection,
-//    contrast 4.5:1 with and without the pointer on it, nothing cut, outside the window or drawn over other text, a two-line «now» line
-// c) default style: all computed styles are equal with and without the data-look rules, and nothing stays after the style was on
+//    contrast 4.5:1 with and without the pointer on it, nothing cut, outside the window or drawn over other text, a two-line «now» line;
+//    with a colour set also: no ground outside the set (or a reason, GROUND), and drawn text read against the shape under it
+// c) default style: all computed styles are equal with and without the data-look rules, and nothing stays after the style and a set were on
 // d) the font is requested only with the style on, once, from this server
-// e) a pick in Settings survives a reload, is set before the first paint, and never moves the tone (nor the reverse)
+// e) a pick in Settings survives a reload, is set before the first paint, and never moves the tone (nor the reverse); a colour set too, and «follow» brings the tone back
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +24,9 @@ import { ROOT, sandbox, CDP, openApp, until, sleep } from './readme_cdp.mjs';
 const TONES = [['black', 'ko'], ['grey', 'en'], ['blue', 'ko'], ['white', 'en']];   // overflow depends on the language, contrast on the tone: both languages get covered
 const SHAPE = ['black', 'white'];   // the tones (one per language) the other screens are measured in at every width
 const WIDTHS = [1920, 1536, 1440, 1100, 1000, 900];
+// The colour sets: run name -> [set, stored tone, language]. ⚠The stored tone is the opposite one, so whatever a set leaves behind shows.
+const SETS = { 'set-blue': ['blue', 'white', 'ko'], 'set-grey': ['grey', 'black', 'en'] };
+const RUNS = [...TONES, ...Object.entries(SETS).map(([k, v]) => [k, v[2]])];
 const HEIGHT = 900;
 // A node each tab draws last. ⚠A tab missing here, or here but not on the page, is a failure: an unlisted screen would never be compared.
 const TABS = {
@@ -34,6 +39,9 @@ const FILES = fs.readdirSync(CSSDIR).filter(n => n.endsWith('.css'));
 // The drawings that keep their font: one list, in the sheet (the rule that gives the page font back). Read here, never repeated.
 const KEEP = (/:where\(html[^)]*\)\s*:where\(([^()]*)\)\s*\{/.exec(FILES.filter(n => n.startsWith('97')).map(sheet).join('\n')) || [])[1];
 const RULES = FILES.map(sheet).join('\n').split(/[{}]/).filter(x => x.includes('data-look')).length;
+// Every colour written in the sheets and scripts: a painted ground of exactly this value was not moved into the set. ⚠97a holds the sets themselves.
+const LITS = [...new Set([...FILES.filter(n => n !== '97a-look-ink.css').map(sheet), ...fs.readdirSync(path.join(ROOT, 'web', 'js')).filter(n => n.endsWith('.js') && !n.startsWith('06-')).map(n => fs.readFileSync(path.join(ROOT, 'web', 'js', n), 'utf8'))]
+  .join('\n').toLowerCase().match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b|rgba?\([\d\s.,%]+\)/g))];
 const argv = process.argv.slice(2);
 if (!KEEP) { console.error('FAIL look_check: no drawing list (:where(html...) :where(...)) in web/css/97*.css'); process.exit(1); }
 if (argv.includes('--keep')) { console.log(KEEP); process.exit(0); }
@@ -51,9 +59,17 @@ const PLAIN = [
   ['.plnli,.tlr,.card,.toast,.rcard,.mcpcss,.mcpctile', 'a row or a card that opens something'],
 ];
 
+// Grounds that are no role of a colour set, on purpose: [selector, why, 'mix'?]. mix = allowed only as a mix the browser made of variables (color-mix), never as a written colour.
+const GROUND = [
+  ['.bmowl *', 'the owl logo: a picture with its own colours'],
+  ['#tour .tourblk', 'the dark veil behind the tour'],
+  ['.plcv .plnd', 'a pipeline stage: the colour of its kind mixed into the ground', 'mix'],
+  ['.mcpcst .mcpcb', 'a circle of «Session tools»: its state mixed into the ground', 'mix'],
+];
+
 // Runs in the page as window.__LK. ⚠Every comparison is made inside one task: a poll can never repaint between its two sides.
 // A finding is [selector, what, value]. KEEP = the drawings, read from the sheet.
-function pageKit(KEEP, PLAIN) {
+function pageKit(KEEP, PLAIN, GROUND, LITS) {
   const own = e => e.ownerDocument.defaultView;
   const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 3).map(c => '.' + c).join('');
   const desc = (e, ps) => (e.parentElement && e.parentElement !== e.ownerDocument.body ? name(e.parentElement) + '>' : '') + name(e) + (ps || '');
@@ -98,15 +114,75 @@ function pageKit(KEEP, PLAIN) {
     const w = [255, 255, 255, 1], a = lum(over(f, w)), b = lum(over(g, w));
     return Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 100) / 100;
   };
+  // Text of a drawing against the shapes painted under its middle, then the boxes around the drawing. null = not drawn, undefined = a gradient under it, which cannot be told.
+  const SHAPE = 'rect,path,circle,ellipse,polygon', shapes = new Map();   // svg -> its filled shapes in paint order, emptied by each reader
+  const faint = (e, top) => { let o = 1; for (let n = e; n && n !== top; n = n.parentElement) o *= +css(n).opacity; return o; };
+  function onShape(e) {
+    const sv = e.ownerSVGElement, r = e.getBoundingClientRect(); if (!sv || !r.width || !faint(e, null)) return null;
+    if (!shapes.has(sv)) shapes.set(sv, [...sv.querySelectorAll(SHAPE)].filter(n => !n.closest('defs,clipPath,marker,mask') && vis(n) && css(n).fill !== 'none').map(n => [n, n.getBoundingClientRect(), n.getScreenCTM()]));
+    const x = r.left + r.width / 2, y = r.top + r.height / 2; let g = [0, 0, 0, 0];
+    for (const [n, b, m] of shapes.get(sv).slice().reverse()) {
+      if (x < b.left || x > b.right || y < b.top || y > b.bottom || !(n.compareDocumentPosition(e) & 4) || !m || !n.isPointInFill(new DOMPoint(x, y).matrixTransform(m.inverse()))) continue;
+      const s = css(n); if (/url/.test(s.fill)) return undefined;
+      const f = rgba(s.fill).slice(); f[3] *= +s.fillOpacity * faint(n, sv); g = over(g, f); if (g[3] > 0.99) break;
+    }
+    for (let n = sv; n && n.nodeType === 1; n = n.parentElement) g = over(g, rgba(css(n).backgroundColor));
+    g = over(g, [255, 255, 255, 1]); const f = rgba(css(e).fill).slice(); f[3] *= faint(e, sv);
+    const a = lum(over(f, g)), b = lum(g); return Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 100) / 100;
+  }
+  const read = (e, p) => inkOn() && isSvg(e) && !p ? onShape(e) : ratio(e, p);
+
+  // ---- a colour set: every painted ground is a role of the set, a step between its quiet ground and its accent (a data scale), or a hue of its own.
+  // Reported: a colour of the sheets or scripts that was not moved, and any grey that is no role.
+  const ROLES = ['--nx-bg', '--nx-hover', '--nx-rule', '--nx-field', '--nx-t1', '--nx-t2', '--nx-t3', '--nx-info-bg', '--nx-ok', '--nx-warn', '--nx-err', '--nx-info', '--stat-need', '--stat-ok', '--stat-fail', '--stat-idle', '--stat-work', '--stat-warn'];
+  let old = null;
+  const near = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 6;
+  const hex = c => '#' + c.slice(0, 3).map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+  function grounds(els, doc) {
+    if (!old) old = new Set(LITS.map(rgba).filter(c => c[3] >= 0.5).map(hex));
+    const out = [], sets = new Map(), k = document.documentElement.dataset.ink;
+    const at = h => { if (!sets.has(h)) { const t = tokens(doc, h); sets.set(h, ROLES.map(n => rgba(t.v('var(' + n + ')')))); t.end(); } return sets.get(h); };
+    const roles = e => { const h = e.closest('header .hrow'); return at(h).concat(h ? [] : at(doc.documentElement)); };   // the title line of the grey set has its own; <body> points some roles at others
+    const ramp = (c, t) => { const a = t[1], b = t[11], d = [0, 1, 2].map(i => b[i] - a[i]), q = d.reduce((s, x, i) => s + x * (c[i] - a[i]), 0) / d.reduce((s, x) => s + x * x, 0); return q >= 0 && q <= 1 && near(c, a.map((x, i) => x + d[i] * q)); };
+    const test = (e, p, s, what) => {
+      const c = rgba(s); if (c[3] < 0.5) return;
+      const t = roles(e); if (t.some(r => near(r, c)) || GROUND.some(([sel, , mix]) => e.matches(sel) && (!mix || /^color\(/.test(s)))) return;
+      const l = (Math.max(...c.slice(0, 3)) + Math.min(...c.slice(0, 3))) / 510, grey = (Math.max(...c.slice(0, 3)) - Math.min(...c.slice(0, 3))) / 255 <= 0.06;
+      if ((grey || (old.has(hex(c)) && (k === 'blue' ? l < 0.3 : l > 0.8))) && !ramp(c, t)) out.push([desc(e, p), 'ground outside the set', what + ' ' + hex(c)]);
+    };
+    for (const [e, p, s] of styles(els)) {
+      if (isSvg(e)) { if (!p && e.matches(SHAPE) && s.fill !== 'none' && +s.fillOpacity >= 0.5 && !(e.ownerSVGElement && icon(e.ownerSVGElement))) { const r = e.getBoundingClientRect(); if (r.width * r.height < 60 || faint(e, e.ownerSVGElement) < 0.5) continue; const id = /^url\("?#([^")]+)/.exec(s.fill);
+        if (!id) test(e, p, s.fill, 'shape'); else for (const x of doc.querySelectorAll('#' + CSS.escape(id[1]) + ' stop')) if (+css(x).stopOpacity >= 0.5) test(e, p, css(x).stopColor, 'gradient'); } continue; }
+      const r = p ? { width: px(s.width), height: px(s.height) } : e.getBoundingClientRect(); if (r.width * r.height < 60) continue;
+      test(e, p, s.backgroundColor, 'ground');
+      if (/gradient/.test(s.backgroundImage)) for (const c of s.backgroundImage.match(/(?:rgba?|color)\([^()]*\)/g) || []) test(e, p, c, 'gradient');
+      if (e.localName === 'canvas' && !p && e.width && e.height) {   // the fills of a canvas: every colour that covers 2% of it
+        const d = e.getContext('2d').getImageData(0, 0, e.width, e.height).data, m = new Map(); let n = 0;
+        for (let i = 0; i < d.length; i += 4 * 37) if (d[i + 3] > 250) { n++; const q = d[i] << 16 | d[i + 1] << 8 | d[i + 2]; m.set(q, (m.get(q) || 0) + 1); }
+        if (!n) out.push([desc(e), 'missing: an empty canvas', '']);
+        for (const [q, x] of m) if (x > n * 0.02) test(e, p, 'rgb(' + [q >> 16, q >> 8 & 255, q & 255].join() + ')', 'canvas');
+      }
+    }
+    return out;
+  }
   const off = e => !!e.closest(':disabled,[aria-disabled=true]');   // a disabled control may be faint (WCAG 1.4.3)
 
-  const raw = (on, doc) => { doc = doc || document; doc.documentElement.dataset.look = on ? 'bbs' : 'base'; lookSquare(doc, on); };
+  // The style on or off with no repaint, a colour set with it: off = Default in the stored tone, on = as it was, or with the set `ink`.
+  // ⚠lookRules (90) reads the style and the set from the main page, so a window's switch is written on both.
+  let held = 'none';
+  const raw = (on, doc, ink) => {
+    const m = document.documentElement.dataset, p = tonePref(); if (!on && m.ink !== 'none') held = m.ink;
+    const k = !on ? 'none' : held = ink || held, d = { look: on ? 'bbs' : 'base', ink: k, theme: k === 'blue' || (k === 'none' && p !== 'white') ? 'dark' : 'light', tone: k === 'none' && (p === 'grey' || p === 'blue') ? p : 'black' };
+    Object.assign(m, d); if (doc) Object.assign(doc.documentElement.dataset, d);
+    lookRules(doc || document);
+  };
+  const inkOn = () => document.documentElement.dataset.ink !== 'none';
   const RAD = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'];
   const round = v => !v.includes('%') && /[1-9]/.test(v);   // 50% dots and avatars stay round by design
   // SVG boxes with an rx attribute. ⚠Icon drawings (viewBox up to 24) keep their shape: they are glyphs, not boxes on the screen.
   const icon = v => { const b = v.viewBox.baseVal; return !!b && b.width > 0 && b.width <= 24; };
   const rx = e => e.localName === 'rect' && e.ownerSVGElement && !icon(e.ownerSVGElement) ? css(e).rx : '';
-  const tokens = doc => { const i = doc.createElement('i'); doc.body.append(i); const v = n => { i.style.color = ''; i.style.color = n; return css(i).color; }; const o = { t1: v('var(--nx-t1)'), bg: v('var(--nx-bg)'), need: v('var(--stat-need)'), t3: v('var(--nx-t3)'), info: v('var(--nx-info-bg)'), v }; o.end = () => i.remove(); return o; };
+  const tokens = (doc, at) => { const i = doc.createElement('i'); (at || doc.body).append(i); const v = n => { i.style.color = ''; i.style.color = n; return css(i).color; }; const o = { t1: v('var(--nx-t1)'), bg: v('var(--nx-bg)'), need: v('var(--stat-need)'), t3: v('var(--nx-t3)'), info: v('var(--nx-info-bg)'), v }; o.end = () => i.remove(); return o; };
 
   // Elements that draw text (own text nodes, a filled control, a ::before/::after with letters) and the parts that do: Map(e -> [''|'::before'|...])
   const own1px = e => { for (let n = e; n && n.nodeType === 1 && n !== n.ownerDocument.body; n = n.parentElement) { const r = n.getBoundingClientRect(); if ((r.width <= 1 || r.height <= 1) && css(n).overflowX !== 'visible' && css(n).display !== 'inline') return true; } return false; };   // screen-reader text, a folded box
@@ -219,11 +295,14 @@ function pageKit(KEEP, PLAIN) {
     doc = doc || document; still(doc);
     const de = doc.documentElement, bad = [], note = [], B = (e, w, v) => bad.push([typeof e === 'string' ? e : desc(e), w, v]);
     if (de.dataset.look !== 'bbs') return { bad: [['html', 'the style did not reach this screen', 'data-look ' + de.dataset.look, 1]], note, n: 0 };
+    if (de.dataset.ink !== (o.ink || 'none')) return { bad: [['html', 'the colour set did not reach this screen', 'data-ink ' + de.dataset.ink, 1]], note, n: 0 };
+    const set = inkOn(); shapes.clear();
     const rs = [...doc.querySelectorAll(root)].filter(vis);
     if (!rs.length) return { bad: [[root, 'missing', '', 1]], note, n: 0 };
     const els = under(rs).filter(e => vis(e) && !(o.skip && e.closest(o.skip)));
     if (els.length < (o.min || 1)) return { bad: [[root, 'nearly empty', els.length + ' elements, expected ' + o.min + ' or more', 1]], note, n: 0 };
     const T = texts(els), page = doc.scrollingElement, tk = tokens(doc), free = els.filter(e => !inKeep(e));
+    const bar = doc.querySelector('header .hrow'), tb = set && bar ? tokens(doc, bar) : tk; if (tb !== tk) tb.end();   // the title line of the grey set has its own colours
     const draw = els.filter(e => inKeep(e) && (T.has(e) || e.localName === 'canvas'));
     const btns = free.filter(e => e.matches('button,[role=button]'));
     const lone = e => { const b = btnOf(e); if (!b || !word(b.textContent)) return null; for (const x of T.keys()) if (x !== e && b.contains(x) && word(x.textContent)) return null; return b; };   // the button whose only label this is
@@ -244,9 +323,11 @@ function pageKit(KEEP, PLAIN) {
       m.spill = new Map(); for (const [e, b] of labels) if (b && !ctl(e) && m.cut.get(e)[0] !== 2) m.spill.set(e, spill(b, lines(e)));
       return m;
     };
-    const on = look(), low = o.con ? [...T].flatMap(([e, ps]) => off(e) ? [] : ps.map(p => [e, p, ratio(e, p)]).filter(x => x[2] != null && x[2] < 4.5)) : [];
+    const on = look(), low = o.con ? [...T].flatMap(([e, ps]) => off(e) ? [] : ps.map(p => [e, p, read(e, p)]).filter(x => x[2] != null && x[2] < 4.5)) : [];
+    if (set && o.con) for (const e of T.keys()) if (isSvg(e) && onShape(e) === undefined) note.push([desc(e), 'text on a gradient: contrast not read', '']);
+    if (set && o.con) bad.push(...grounds(els, doc));   // ⚠before raw(): it moves a rule added after the set was put on
     raw(false, doc);
-    const was = look(), wasLow = low.map(([e, p]) => inKeep(e) ? ratio(e, p) : null);
+    const was = look(), wasLow = low.map(([e, p]) => !set && inKeep(e) ? ratio(e, p) : null);
     raw(true, doc);
     // R1: the dot font, and drawings as in the default style
     for (const [e, ps] of T) if (!inKeep(e)) for (const p of ps) { const s = css(e, p); if (!/^"?NeoDGM"?,/.test(s.fontFamily) || s.fontSize !== '16px' || s.fontWeight !== '400') B(desc(e, p), 'font', s.fontSize + ' ' + s.fontWeight + ' ' + s.fontFamily.slice(0, 24)); }
@@ -265,16 +346,16 @@ function pageKit(KEEP, PLAIN) {
       sel.add(e);
       // .ovbg = the level colour of a tab badge, form() checks it
       if (!word(e.textContent) || off(e) || [e, ...e.querySelectorAll('*')].some(x => PS.slice(1).some(p => /\[\*\]/.test(css(x, p).content)))) continue;   // an icon; a [*] switch
-      const g = css(e).backgroundColor, x = [...T.keys()].find(x => e.contains(x) && !x.closest('.ovbg') && !inKeep(x) && T.get(x).includes('') && word(x.textContent) && css(x).color !== tk.bg);
-      if (g !== tk.t1) B(e, 'selected, not inverted', 'ground ' + g); else if (x) B(x, 'selected, text not inverted', css(x).color);
+      const c1 = bar && bar.contains(e) ? tb : tk, g = css(e).backgroundColor, x = [...T.keys()].find(x => e.contains(x) && !x.closest('.ovbg') && !inKeep(x) && T.get(x).includes('') && word(x.textContent) && css(x).color !== c1.bg);
+      if (g !== c1.t1) B(e, 'selected, not inverted', 'ground ' + g); else if (x) B(x, 'selected, text not inverted', css(x).color);
     }
     for (const b of btns) {
       if (sel.has(b) || !word(b.textContent)) continue;
       if (b.matches('.wkrgb:not(.on,[aria-pressed]),.atpb:not(.on,[aria-pressed]),.wsb')) { if (!open(b) || !shut(b)) B(b, 'button without its [ ]', 'before ' + css(b, '::before').content + ', after ' + css(b, '::after').content); }
       else if (was.boxed.has(b) && ![b, ...b.querySelectorAll('*')].some(open) && !PLAIN.some(([s]) => b.matches(s))) B(b, 'button with neither [ ] nor inversion', b.textContent.trim().replace(/\s+/g, ' ').slice(0, 24));
     }
-    // R4: contrast, cuts, overflow. ⚠In a drawing the ground can be a sibling shape, so its text is only compared with the default style.
-    low.forEach(([e, p, c], i) => { if (!inKeep(e)) B(desc(e, p), 'contrast', c); else if (wasLow[i] == null || c < wasLow[i] - 0.01) B(desc(e, p), 'contrast in a drawing, lower than Default', c); else note.push([desc(e, p), 'contrast in a drawing, as in Default', c]); });
+    // R4: contrast, cuts, overflow. ⚠In a drawing the ground can be a sibling shape: in a tone its text is only compared with the default style, in a colour set it is read on that shape.
+    low.forEach(([e, p, c], i) => { if (!inKeep(e)) B(desc(e, p), 'contrast', c); else if (set) B(desc(e, p), 'contrast in a drawing', c); else if (wasLow[i] == null || c < wasLow[i] - 0.01) B(desc(e, p), 'contrast in a drawing, lower than Default', c); else note.push([desc(e, p), 'contrast in a drawing, as in Default', c]); });
     for (const [e, c] of on.cut) {
       const d = was.cut.get(e), b = labels.get(e), v = c[1] + (c[2] ? ' ' + c[2] + 'px' : '');
       if (c[0] === 2) { if (d[0] !== 2) B(e, (b ? 'button' : 'text') + ' not visible any more', v); }
@@ -294,14 +375,16 @@ function pageKit(KEEP, PLAIN) {
   function pointer(els, doc) {
     const all = new Set(els), hot = new Set(), out = [];
     for (const s of hovered(doc)) { let xs; try { xs = doc.querySelectorAll(s); } catch { out.push([s, 'missing: a :hover selector this check cannot read', '']); continue; } for (const e of xs) if (all.has(e) && !off(e) && css(e).pointerEvents !== 'none') hot.add(e); }
+    const set = inkOn(), calmG = set ? new Set(grounds(els, doc).map(String)) : null;
     const layers = [], told = new Map(); for (const e of hot) { let d = 0; for (let n = e.parentElement; n; n = n.parentElement) if (hot.has(n)) d++; (layers[d] = layers[d] || []).push(e); }
     const mark = xs => { const m = new Set(); for (const e of xs) for (let n = e; n && !m.has(n); n = n.parentElement) m.add(n); m.forEach(n => n.setAttribute(HV, '')); return () => m.forEach(n => n.removeAttribute(HV)); };
     for (const xs of layers) {
       if (!xs) continue;
       const own1 = new Set(xs), low = [], undo = mark(xs);
-      for (const [e, ps] of texts(under(xs))) if (!off(e)) for (const p of ps) { const c = ratio(e, p); if (c != null && c < 4.5) low.push([e, p, c]); }
+      if (set) for (const g of grounds(under(xs), doc)) if (!calmG.has(String(g))) { calmG.add(String(g)); out.push([g[0] + ':hover', g[1], g[2]]); }
+      for (const [e, ps] of texts(under(xs))) if (!off(e)) for (const p of ps) { const c = read(e, p); if (c != null && c < 4.5) low.push([e, p, c]); }
       undo(); if (!low.length) continue;
-      const calm = low.map(([e, p]) => ratio(e, p)), keep = low.map(([e]) => inKeep(e)); let was = [];
+      const calm = low.map(([e, p]) => read(e, p)), keep = low.map(([e]) => !set && inKeep(e)); let was = [];
       if (keep.includes(true)) { raw(false, doc); const u = mark(xs); was = low.map(([e, p], i) => keep[i] ? ratio(e, p) : null); u(); raw(true, doc); }
       low.forEach(([e, p, c], i) => {
         if (calm[i] != null && calm[i] < 4.5 && c >= calm[i] - 0.01) return;   // faint without the pointer too: reported by `contrast`
@@ -350,6 +433,12 @@ function pageKit(KEEP, PLAIN) {
     want('.ovw .ovc:not(.ovc-need)', e => edge(e, ['solid', 'dashed'], 1));
     want('.ovw .ovtabs', e => edge(e, ['solid'], 1)); want('.ovw .ovgr>.tlgrp', e => edge(e, ['solid'], 1));
     want('#rail .mvb.on', inv); want('.ovw .ovtb.on', inv);
+    if (inkOn()) want('header .hrow', e => {   // in a colour set it is one filled line across the window, also when it wraps
+      const r = e.getBoundingClientRect(), W = document.documentElement.clientWidth, tt = tokens(document, e), g = getComputedStyle(e).backgroundColor, grey = document.documentElement.dataset.ink === 'grey'; tt.end();
+      if (grey && (r.left > document.querySelector('header').getBoundingClientRect().left || r.right < W)) bad.push([desc(e), 'title line not full width', Math.round(r.left) + '-' + Math.round(r.right) + ' of ' + W]);
+      if (grey ? g !== tt.bg || g === bg : tt.bg !== bg) bad.push([desc(e), 'title line without its ground', g]);
+      for (const x of e.querySelectorAll('*')) { const q = x.getBoundingClientRect(); if (q.width && word(x.textContent) && (q.top < r.top - 1 || q.bottom > r.bottom + 1)) { bad.push([desc(x), 'outside the title line', Math.round(q.top - r.top) + ' to ' + Math.round(q.bottom - r.top) + ' of ' + Math.round(r.height)]); break; } }
+    });
     for (const s of ['.ovw', '#rail', '#sbar', 'header']) want(s, r => { if (!word(r.textContent)) bad.push([s, 'missing: visible text']); });
     // Overflow: the page, the bar and the grid
     for (const e of [document.scrollingElement, ...q('#sbar,.ovw,.ovw .ovc,.ovw .ovtabs,.ovw .ovgr>.tlgrp')]) if (e.scrollWidth > e.clientWidth + 1) bad.push([desc(e), 'overflow', e.scrollWidth + ' > ' + e.clientWidth]);
@@ -417,16 +506,34 @@ function pageKit(KEEP, PLAIN) {
     return bad;
   }
 
+  // A saver stage in a colour set, «Quota details» open: the page keeps the ground of the set, and the badge reads at both ends of its pulse. ⚠Needs motion on: every other reading is made with it off.
+  function saver(on) {
+    if (!on) { sdrwSet(false); SV = saver.sv; buildSaver(SVST); return []; }
+    saver.sv = SV; SV = null; buildSaver({ on: true, stage: 2, cap: 1, pct: 78, th: 50 }); sdrwSet(true);
+    const box = document.querySelector('.saver.on'), els = box ? [...box.querySelectorAll('b,span,i')].filter(e => word(e.textContent) || e.localName === 'i') : [];
+    if (els.length < 3 || !vis(box) || !document.body.classList.contains('svon')) return [['.saver.on', 'missing: saver badge', '', 1]];
+    const bad = [document.body, ...document.querySelectorAll('.lside')].filter(e => css(e).backgroundImage !== 'none').map(e => [desc(e), 'saver wash over the ground of the set', css(e).backgroundImage]), an = box.getAnimations({ subtree: true });
+    if (!an.length) bad.push(['.saver.on', 'missing: the pulse does not run', '']);
+    for (const t of [0, 1000]) { an.forEach(a => { a.pause(); a.currentTime = t; }); for (const e of els) { const r = ratio(e, ''); if (r < 4.5) bad.push([desc(e), 'contrast in the saver pulse', r]); } }
+    return pack(bad);
+  }
+
   // (c) ---------------------------------------------------------------------
-  // The style on and off again: nothing it did may stay. ⚠`refit` = through setLook, which also measures again and closes an open picker.
+  // The style on, a colour set on and off inside it (`ink`), and the style off again: nothing they did may stay. ⚠`refit` = through setLook, which also measures again and closes an open picker.
   const COL = ['color', 'background-color', 'background-image', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'fill', 'stroke', 'font-family', 'font-size'];
-  function restored(root, doc, refit) {
+  function restored(root, doc, refit, ink) {
     doc = doc || document; still(doc);
-    const bad = [], read = () => [...styles(under([...doc.querySelectorAll(root)]))].map(([e, p, s]) => [desc(e, p), COL.concat(RAD).map(k => s.getPropertyValue(k)).concat(p ? '' : rx(e))]);
-    if (refit) setLook('base');   // a repaint that was waiting for data happens now, not between the two readings
-    const a = read(); if (refit) setLook('bbs'); else raw(true, doc);
-    const on = doc.documentElement.dataset.look; if (refit) setLook('base'); else raw(false, doc);
-    const b = read();
+    const bad = [], all = () => [...styles(under([...doc.querySelectorAll(root)]))].map(([e, p, s]) => [desc(e, p), COL.concat(RAD).map(k => s.getPropertyValue(k)).concat(p ? '' : rx(e))]);
+    if (refit) { setLook('base'); if (ink) buildPeople(); }   // a repaint that was waiting for data happens now, not between the two readings; a set repaints the hidden people list too, as a tone does
+    const a = all(); held = 'none'; if (refit) setLook('bbs'); else raw(true, doc);
+    const on = doc.documentElement.dataset.look;
+    if (ink) {
+      if (refit) setInk(ink); else raw(true, doc, ink);
+      if (doc.documentElement.dataset.ink !== ink) bad.push(['html', 'the colour set did not reach this screen', 'data-ink ' + doc.documentElement.dataset.ink]);
+      if (refit) setInk('none');
+    }
+    if (refit) setLook('base'); else raw(false, doc);
+    held = 'none'; const b = all();
     if (on !== 'bbs') bad.push(['html', 'the style did not reach this screen', 'data-look ' + on]);
     if (!a.length) bad.push([root, 'missing']);
     if (a.length !== b.length) bad.push([root, 'elements differ after «Default»', a.length + ' -> ' + b.length]);
@@ -458,9 +565,9 @@ function pageKit(KEEP, PLAIN) {
     }
     return { bad: pack(bad), n: els.length };
   }
-  return { screen, longNow, overview, form, bar, restored, baseEqual };
+  return { screen, longNow, overview, form, bar, saver, restored, baseEqual };
 }
-const KIT = `window.__LK=(${pageKit})(${JSON.stringify(KEEP)},${JSON.stringify(PLAIN)});`;
+const KIT = `window.__LK=(${pageKit})(${[KEEP, PLAIN, GROUND, LITS].map(x => JSON.stringify(x)).join()});`;
 
 // ---- helpers ---------------------------------------------------------------
 const J = JSON.stringify;
@@ -485,11 +592,12 @@ async function shot(S, name) {
   fs.writeFileSync(path.join(SHOTS, name.replace(/[^\w.-]+/g, '_') + '.png'), Buffer.from(r.data, 'base64'));
 }
 async function open(cdp, base, tone, lang, look, w) {
-  const P = await openApp(cdp, base, { name: tone, lang, prefs: { mbTone: tone, mbLook: look, 'chouette.rail': '0' }, w, h: HEIGHT, dsf: 1, boot: KIT });
-  await P.S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  const [ink, kept] = SETS[tone] || ['none', tone];
+  const P = await openApp(cdp, base, { name: tone, lang, prefs: { mbTone: kept, mbLook: look, 'chouette.rail': '0', ...(ink === 'none' ? {} : { mbInk: ink }) }, w, h: HEIGHT, dsf: 1, boot: KIT });
+  await motion(P, 'reduce');
   await P.S('Emulation.setFocusEmulationEnabled', { enabled: true });   // ⚠pages share one browser; an unfocused one is throttled
-  const t = await P.ev(`[document.documentElement.dataset.tone, document.documentElement.dataset.theme, document.documentElement.dataset.look].join()`);
-  const want = (tone === 'white' ? 'black,light,' : tone + ',dark,') + look;
+  const t = await P.ev(`[document.documentElement.dataset.tone, document.documentElement.dataset.theme, document.documentElement.dataset.look, document.documentElement.dataset.ink].join()`);
+  const want = (ink === 'grey' || tone === 'white' ? 'black,light,' : (ink === 'blue' ? 'black' : tone) + ',dark,') + look + ',' + ink;
   if (t !== want) throw new Error('page opened as ' + t + ', not ' + want);
   return P;
 }
@@ -604,16 +712,21 @@ const reqForm = async (P, res, at) => {
   if (!(await seen(P, vis('.ovw .fdpv .wkrgb.archok'), '.ovw .fdpv .wkrgb.archok', res, 'a', at))) return false;
   await rest(P); return true;
 };
-// Overview with every tab of its side box, the request form and the open rail, at each width
+const inkFor = tone => (SETS[tone] || ['none'])[0];   // the set a page of this run must carry
+const motion = (P, value) => P.S('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+const saverOn = async P => { await motion(P, 'no-preference'); return P.ev('__LK.saver(true)'); }, saverOff = async P => { await P.ev('__LK.saver(false)'); await motion(P, 'reduce'); };
+// Overview with every tab of its side box, the request form and the open rail, at each width. ⚠Shapes and sizes are the same in every tone of a language: six widths in
+// two tones; the others at 1440, a colour set at 900 too, where the title line wraps.
 async function partA(cdp, base, tone, lang, res) {
-  const P = await open(cdp, base, tone, lang, 'bbs', WIDTHS[0]);
-  for (const w of WIDTHS) {
+  const widths = SHAPE.includes(tone) ? WIDTHS : SETS[tone] ? [1440, 900] : [1440], P = await open(cdp, base, tone, lang, 'bbs', widths[0]);
+  for (const w of widths) {
     const at = ['ov', w, tone], on = n => ['ov[' + n + ']', w, tone];
-    const look = async (at, root = OVR) => { res.add('a', at, await P.ev(`__LK.overview()`)); res.add('a', at, await P.ev(scr(root, 'document', { con: true, hov: at[1] === 1440 }))); };
+    const look = async (at, root = OVR) => { res.add('a', at, await P.ev(`__LK.overview()`)); res.add('a', at, await P.ev(scr(root, 'document', { con: true, hov: at[1] === 1440, ink: inkFor(tone) }))); };
     await size(P.S, w);
     await seen(P, `innerWidth === ${w}`, 'width ' + w, res, 'a', at);
     await overviewReady(P, res, at);
     res.add('a', at, { bad: await P.ev(`__LK.bar()`) });
+    if (SETS[tone] && w === 1440) { res.add('a', on('saver stage'), { bad: await saverOn(P) }); if (SHOTS) await shot(P.S, `ov-${tone}-${w}-saver`); await saverOff(P); await rest(P); }
     const tabs = await P.ev(`[...document.querySelectorAll('.ovw .ovtb[data-ovtab]')].map(b => b.dataset.ovtab)`);
     if (tabs.length < 2) res.fail('a', at, '.ovw .ovtb', 'missing: side box tabs', tabs.length);
     for (const t of tabs) {
@@ -639,25 +752,25 @@ async function partA(cdp, base, tone, lang, res) {
   }
   await P.close();
 }
-// Every other screen with the style on. Widths are measured in two tones (one per language): sizes do not depend on the tone. Contrast is read in all four, at 1440.
+// Every other screen with the style on. Widths are measured in two tones (one per language): sizes do not depend on the tone. Contrast is read in all four and in the two colour sets, at 1440.
 async function partB(cdp, base, tone, lang, list, res) {
   const P = await open(cdp, base, tone, lang, 'bbs', 1440);
   await seen(P, FONT_IN, 'dot font', res, 'b', [list[0].v, 1440, tone]);
   const widths = SHAPE.includes(tone) ? [1440, ...WIDTHS.filter(w => w !== 1440)] : [1440];
   await walk(cdp, base, P, list, widths, tone, res, 'b', async (s, at, doc, S) => {
     if (at[1] === 1440 && await seen(P, fontIn(doc), 'dot font', res, 'b', at)) await rest(P, doc);   // a window loads the font by itself: widths of the fallback font mean nothing
-    res.add('b', at, await P.ev(scr(s.root || PAGE, doc, { con: at[1] === 1440, hov: at[1] === 1440, skip: SKIP, min: s.min || 200 })));
+    res.add('b', at, await P.ev(scr(s.root || PAGE, doc, { con: at[1] === 1440, hov: at[1] === 1440, skip: SKIP, min: s.min || 200, ink: inkFor(tone) })));
     if (s.now) res.add('b', at, await P.ev(`__LK.longNow(${J(s.now[0])}, () => ${s.now[1]})`));
     if (SHOTS) await shot(S, `${at[0]}-${tone}-${at[1]}`);
   });
   await P.close();
 }
-// Every screen in the default style, at 1440: the look rules change nothing, and nothing stays after the style was on.
+// Every screen in the default style, at 1440: the look rules change nothing, and nothing stays after the style was on (in two tones a colour set too, the one of the opposite ground).
 async function partC(cdp, base, tone, lang, list, res) {
   const P = await open(cdp, base, tone, lang, 'base', 1440);
   await walk(cdp, base, P, list, [1440], tone, res, 'c', async (s, at, doc) => {
     res.add('c', at, await P.ev(`__LK.baseEqual(${doc}, ${RULES})`));
-    res.add('c', at, await P.ev(`__LK.restored(${J(s.root || PAGE)}, ${doc}, ${!s.over && !s.layer})`));
+    res.add('c', at, await P.ev(`__LK.restored(${J(s.root || PAGE)}, ${doc}, ${!s.over && !s.layer}, ${J({ black: 'grey', white: 'blue' }[tone] || '')})`));
   });
   await P.close();
 }
@@ -694,11 +807,11 @@ async function rawPage(cdp, base, store, how = {}) {
   await Promise.all([S('Page.enable'), S('Runtime.enable'), S('Network.enable'), S('Fetch.enable', { patterns: [{ urlPattern: '*/api/ui-prefs*' }] })]);
   await S('Emulation.setDeviceMetricsOverride', { width: 1440, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
   await S('Emulation.setFocusEmulationEnabled', { enabled: true });
-  // Every data-look value from the moment <body> exists (what a frame could have painted), and the corners of the first frame
+  // Style, colour set and theme from the moment <body> exists (what a frame could have painted), and the font and ground of the first frame
   await S('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
-    ${KIT} window.__seen = []; { const d = document, note = () => { const v = d.documentElement && d.documentElement.dataset.look || '(none)'; if (d.body && __seen[__seen.length - 1] !== v) __seen.push(v); };
-    new MutationObserver(note).observe(d, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-look'] });
-    const tick = () => { note(); if (!d.body) return requestAnimationFrame(tick); const r = d.getElementById('rail'); window.__first = r ? getComputedStyle(r).fontFamily : ''; }; requestAnimationFrame(tick); }` + (how.boot || '') });
+    ${KIT} window.__seen = []; { const d = document, note = () => { const h = d.documentElement, v = h && h.dataset.look ? [h.dataset.look, h.dataset.ink, h.dataset.theme].join() : '(none)'; if (d.body && __seen[__seen.length - 1] !== v) __seen.push(v); };
+    new MutationObserver(note).observe(d, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-look', 'data-ink', 'data-theme'] });
+    const tick = () => { note(); if (!d.body) return requestAnimationFrame(tick); const r = d.getElementById('rail'); window.__ground = getComputedStyle(d.body).backgroundColor; window.__first = r ? getComputedStyle(r).fontFamily : ''; }; requestAnimationFrame(tick); }` + (how.boot || '') });
   const P = { S, ev, fonts, posts, load: async () => {
     await ev('(window.__old = 1, 1)');
     await S('Page.navigate', { url: base + '/?autobar=0&tour=0' });
@@ -707,7 +820,7 @@ async function rawPage(cdp, base, store, how = {}) {
   P.close = async () => { await cdp.send('Target.closeTarget', { targetId }).catch(() => {}); await cdp.send('Target.disposeBrowserContext', { browserContextId }).catch(() => {}); };
   return P;
 }
-const AT = `[document.documentElement.dataset.look, document.documentElement.dataset.tone, document.documentElement.dataset.theme].join()`;
+const AT = `(({ look, tone, theme, ink }) => [look, tone, theme].concat(ink === 'none' ? [] : ink).join())(document.documentElement.dataset)`;   // look,tone,theme and the colour set, if one is on
 const PREF = ['prefs', 1440, 'blue'];
 async function pick(P, k, v, res) {
   if (!(await P.ev(vis('#cfgm .cfgnv')))) await P.ev(click('#gear'));
@@ -718,10 +831,9 @@ async function pick(P, k, v, res) {
   for (const type of ['mousePressed', 'mouseReleased']) await P.S('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
   await seen(P, `document.querySelector(${JSON.stringify(sel)}).classList.contains('on')`, sel + '.on', res, 'e', PREF, 2000);
 }
-async function partDE(cdp, base, res, how = {}, quick = false) {
-  const store = { _v: '1', mbLang: 'en', mbTone: 'blue', mbToneDk: 'blue' };
-  const P = await rawPage(cdp, base, store, how);
-  const E = what => res.fail('e', PREF, 'html', what), D = what => res.fail('d', PREF, 'NeoDGM', what);
+// What both pref runs do and compare: the attributes, a stored pref, a reload that must not flash
+function steps(P, store, res) {
+  const E = what => res.fail('e', PREF, 'html', what);
   const is = async (want, when) => { const v = await P.ev(AT); res.n.e++; if (v !== want) E(when + ': ' + v + ' (expected ' + want + ')'); };
   const saved = (k, v, when) => until(() => store[k] === v, 3000, '').catch(() => E(when + ': ' + k + ' stored as ' + store[k] + ' (expected ' + v + ')'));
   const fitted = async when => { await rest(P); res.add('a', ['prefs: ' + when, 1440, 'blue'], { bad: await P.ev(`__LK.bar()`) }); };
@@ -729,10 +841,17 @@ async function partDE(cdp, base, res, how = {}, quick = false) {
     await P.load(); await is(want, when);
     if (want.startsWith('bbs')) await seen(P, FONT_IN, 'dot font: ' + when, res, 'd', PREF);
     await fitted(when);
-    const [s, f] = await P.ev('[__seen, __first]'), look = want.split(',')[0];
-    if (String(s) !== look) E(when + ': data-look from <body> on was ' + JSON.stringify(s) + ' (expected only ' + look + ')');
+    const [s, f, g, now] = await P.ev('[__seen, __first, __ground, getComputedStyle(document.body).backgroundColor]'), [look, , theme, ink = 'none'] = want.split(','), only = [look, ink, theme].join();
+    if (s.length !== 1 || s[0] !== only) E(when + ': style, set and theme from <body> on were ' + JSON.stringify(s) + ' (expected only ' + only + ')');
+    if (g !== now) E(when + ': the first frame has the ground ' + g + ', later ' + now);
     if (/NeoDGM/.test(f) !== (look === 'bbs')) E(when + ': the first frame has the ' + (look === 'bbs' ? 'default' : 'dot') + ' font on the rail');
   };
+  return { is, saved, fitted, reload };
+}
+async function partDE(cdp, base, res, how = {}, quick = false) {
+  const store = { _v: '1', mbLang: 'en', mbTone: 'blue', mbToneDk: 'blue' };
+  const P = await rawPage(cdp, base, store, how);
+  const E = what => res.fail('e', PREF, 'html', what), D = what => res.fail('d', PREF, 'NeoDGM', what), { is, saved, fitted, reload } = steps(P, store, res);
   await reload('base,blue,dark', 'first load');
   if (how.css) await spoil(P, how.css);
   for (const k of quick ? ['ov'] : Object.keys(TABS)) { await P.ev(click(`#mvw .mvb[data-mv="${k}"]`)); await seen(P, vis(TABS[k]), 'tab ' + k, res, 'd', PREF); await rest(P); }
@@ -755,6 +874,28 @@ async function partDE(cdp, base, res, how = {}, quick = false) {
     await reload('base,black,light', 'reload after Default');
     if (store.mbTone !== 'white' || store.mbToneDk !== 'grey') E('a style pick changed the stored tone: ' + store.mbTone + '/' + store.mbToneDk);
   }
+  await P.close();
+}
+// A colour set picked in Settings: it stays over a reload and a style switch, the tone row waits, and «follow» brings the stored tone back.
+async function partInk(cdp, base, res, how = {}, quick = false) {
+  const store = { _v: '1', mbLang: 'en', mbTone: 'white', mbToneDk: 'grey', mbLook: 'bbs' }, P = await rawPage(cdp, base, store, how);
+  const E = what => res.fail('e', PREF, 'html', what), kept = when => { if (store.mbTone !== 'white' || store.mbToneDk !== 'grey') E(when + ': the stored tone is ' + store.mbTone + '/' + store.mbToneDk + ' (expected white/grey)'); };
+  const { is, saved, reload } = steps(P, store, res);
+  const ground = () => P.ev(`getComputedStyle(document.body).backgroundColor`), row = async (want, when) => {   // the tone row: its stored option marked, and usable or not
+    res.n.e++; const v = await P.ev(`[...document.querySelectorAll('#cfgm .strp[data-tone]')].filter(b => b.classList.contains('on') || !b.disabled).map(b => b.dataset.tone + (b.classList.contains('on') ? '*' : '') + (b.disabled ? '-' : '')).join()`);
+    if (v !== want) E(when + ': tone row ' + v + ' (expected ' + want + ')'); };
+  await reload('bbs,black,light', 'white tone, no set'); const was = await ground();
+  await pick(P, 'ink', 'blue', res); await is('bbs,black,dark,blue', 'blue picked'); await saved('mbInk', 'blue', 'blue picked'); await row('white*-', 'blue picked'); kept('blue picked');
+  await reload('bbs,black,dark,blue', 'reload with blue'); const blue = await ground();
+  if (quick) return P.close();
+  await pick(P, 'ink', 'grey', res); await is('bbs,black,light,grey', 'grey picked'); await saved('mbInk', 'grey', 'grey picked'); const grey = await ground();
+  if (new Set([was, blue, grey]).size !== 3) E('a set without its own ground: ' + [was, blue, grey].join(' | '));
+  await pick(P, 'look', 'base', res); await is('base,grey,light', 'Default over a set'); kept('Default over a set');
+  await pick(P, 'look', 'bbs', res); await is('bbs,black,light,grey', 'Dial-up BBS again'); await saved('mbInk', 'grey', 'Dial-up BBS again');
+  await pick(P, 'ink', 'none', res); await is('bbs,grey,light', 'back to «follow»'); await saved('mbInk', undefined, 'back to «follow»'); await row('black,grey,blue,white*,system', 'back to «follow»'); kept('back to «follow»');
+  if (await ground() !== was) E('back to «follow»: the ground is ' + await ground() + ', before the set it was ' + was);
+  await reload('bbs,black,light', 'reload after «follow»');
+  await pick(P, 'tone', 'grey', res); await is('bbs,grey,dark', 'a tone after the set');
   await P.close();
 }
 
@@ -790,8 +931,8 @@ async function boot(name) {
 function report(res, k, max) {
   const rows = new Map();
   for (const [p, [v, w, t], [sel, what, val, n]] of res) if (p === k) { const id = [v, sel, what].join('\0'), o = rows.get(id) || rows.set(id, { v, sel, what, val, n: 0, w: new Set(), t: new Set() }).get(id); o.w.add(w); o.t.add(t); o.n = Math.max(o.n, n || 1); if (/^[\d.]+:1$/.test(val) && parseFloat(val) < parseFloat(o.val)) o.val = val; }
-  const ORD = [...WIDTHS, ...TONES.map(t => t[0])], by = new Map(), all = (s, full) => s.size >= full ? 'all' : [...s].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b)).join(',');
-  for (const o of rows.values()) by.set(o.v, (by.get(o.v) || []).concat([[o.v, all(o.w, WIDTHS.length), all(o.t, 4), o.sel, o.what, String(o.val).replace(/\s+/g, ' ') + (o.n > 1 ? ' (x' + o.n + ')' : '')].filter(x => x !== '').join(' · ')]));
+  const ORD = [...WIDTHS, ...RUNS.map(t => t[0])], by = new Map(), all = (s, full) => s.size >= full ? 'all' : [...s].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b)).join(',');
+  for (const o of rows.values()) by.set(o.v, (by.get(o.v) || []).concat([[o.v, all(o.w, WIDTHS.length), all(o.t, RUNS.length), o.sel, o.what, String(o.val).replace(/\s+/g, ' ') + (o.n > 1 ? ' (x' + o.n + ')' : '')].filter(x => x !== '').join(' · ')]));
   for (const xs of by.values()) { xs.slice(0, max).forEach(x => console.log('    ' + x)); if (xs.length > max) console.log('    ... ' + (xs.length - max) + ' more on this screen (--only lists all)'); }
   return rows.size;
 }
@@ -886,14 +1027,46 @@ async function selftest(X) {
     row('c', 'rule that reaches the default style', [], await eq(RULES + 1), /letter-spacing/); await unspoil(P);
     row('c', 'rule missing on the page', [], await eq(RULES + 1), /data-look rules on the page/);
     const was = await back(); await P.ev('(window.__sq = lookSquare, window.lookSquare = (d, on) => { if (on) __sq(d, on); }, 1)');
-    row('c', 'corners stay square after «Default»', was, await back(), /not restored/);
+    row('c', 'corners stay square after «Default»', was, await back(), /not restored/); await P.ev('(window.lookSquare = __sq, lookSquare(document, false), 1)');
+    const set = async () => (await P.ev(`__LK.restored('body', document, true, 'grey')`)).bad, was2 = await set(); await P.ev('(window.__ik = inkSheet, window.inkSheet = (d, k) => { if (k) __ik(d, k); }, 1)');
+    row('c', 'colours of a set stay after «Default»', was2, await set(), /not restored/);
     await P.close();
   };
-  const D = (what, how, k, re) => async () => { const r = fresh(); await partDE(two.cdp, two.base, r, how, true); row(k, what, [], r.bad.filter(x => x[0] === k).map(x => x[2]), re); };
-  await Promise.all([ovw, tab, map, def,
+  // The colour sets: each on its own page, with what the four tones cannot show
+  const sets = async () => {
+    const tint = LITS.find(c => { const v = /^#[0-9a-f]{6}$/.test(c) ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : [0]; return Math.min(...v) > 200 && Math.max(...v) - Math.min(...v) > 24; });   // a light tint written in the sheets
+    const scan = (P, ink, o = {}, doc = 'document') => async () => (await P.ev(scr(PAGE, doc, { con: true, skip: SKIP, min: 40, ink, ...o }))).bad;
+    const G = await open(cdp, base, 'set-grey', 'en', 'bbs', 1440); await overviewReady(G, pre, at); await size(G.S, 900); await rest(G);
+    await css(G, 'a', async () => (await G.ev(`__LK.overview()`)).bad, [
+      ['title line of the grey set inside its padding', `${L} header:not(#x):not(#y) .hrow{margin:0!important}`, /hrow.* · title line not full width/],
+      ['title line on the page ground', `${L} header:not(#x):not(#y) .hrow{background:none!important}`, /title line without its ground/]]);
+    await css(G, 'a', async () => { const r = await saverOn(G); await saverOff(G); return r; }, [
+      ['saver wash over the grey page', `${L} body.svon{background-image:linear-gradient(#cdc6b8,#cdc6b8)!important}`, /body\S* · saver wash/],
+      ['saver title in its pulse colours', `${L} .saver.on b{animation:svpulseb 2s infinite!important}`, /contrast in the saver pulse/]]);
+    await size(G.S, 1440); await tabTo(G, 'pipe', pre, 'b', at); await seen(G, FONT_IN, 'dot font', pre, 'b', at);
+    await css(G, 'b', scan(G, 'grey'), [['tint of the sheets not moved into the grey set (' + tint + ')', `${L} body #feed .plw .plnl{background:${tint}!important}`, /plnl · ground outside the set/]]);
+    await G.close();
+    const P = await open(two.cdp, two.base, 'set-blue', 'ko', 'bbs', 1440); await tabTo(P, 'pipe', pre, 'b', at); await seen(P, FONT_IN, 'dot font', pre, 'b', at);
+    await css(P, 'b', scan(P, 'blue'), [
+      ['ground of the old tone in the blue set', `${L} body #feed .plw .plnl{background:#1b2027!important}`, /plnl · ground outside the set/],
+      ['faint text in the blue set', `${L} body #feed .plnl .plnli *{color:var(--nx-hover)!important}`, /plnli.* · contrast · /]]);
+    await css(P, 'b', scan(P, 'blue', { hov: true }), [['grey under the pointer that the pass does not know (a colour name)', `${L} body #feed .plnl .plnli:hover{background:dimgray!important}`, /plnli[^ ]*:hover · ground outside the set/]]);
+    row('b', 'set that did not reach the page', [], await scan(P, 'grey')(), /the colour set did not reach this screen/);
+    await walk(two.cdp, two.base, P, all.struct.filter(s => /^struct(\[size\])?$/.test(s.v)), [1440], 'set-blue', pre, 'b', async (s, at, doc) => {
+      const get = scan(P, 'blue', {}, doc);
+      if (s.v === 'struct') return css(P, 'b', get, [['light shape under light text in the map', `${L} #feed .archbody svg :is(rect,path,polygon){fill:var(--nx-t1)!important}`, /contrast in a drawing/]]);
+      const was = await get(); await P.ev(`(() => { const c = document.querySelector('#feed canvas'), x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#1b2027'; x.fillRect(0, 0, c.width / 2, c.height); return 1; })()`);
+      row('b', 'ground of the old tone in the size drawing', was, await get(), /canvas.* · ground outside the set/);
+    });
+    await P.close();
+  };
+  const D = (what, how, k, re, run = partDE) => async () => { const r = fresh(); await run(two.cdp, two.base, r, how, true); row(k, what, [], r.bad.filter(x => x[0] === k).map(x => x[2]), re); };
+  await Promise.all([ovw, tab, map, def, sets,
     D('dot font used in the default style', { css: 'html[data-look=base][data-ui][data-ui] #rail *{font-family:NeoDGM!important}' }, 'd', /default style: 1 font request/),
     D('pref not saved', { drop: true }, 'e', /reload after the pick: base/),
-    D('flash of the default style', { boot: `document.addEventListener('DOMContentLoaded', () => { const h = document.documentElement, v = h.dataset.look; h.dataset.look = 'base'; setTimeout(() => { h.dataset.look = v; }); });` }, 'e', /reload after the pick: data-look from <body> on was/),
+    D('flash of the default style', { boot: `document.addEventListener('DOMContentLoaded', () => { const h = document.documentElement, v = h.dataset.look; h.dataset.look = 'base'; setTimeout(() => { h.dataset.look = v; }); });` }, 'e', /reload after the pick: style, set and theme from <body> on were/),
+    D('colour set not saved', { drop: true }, 'e', /reload with blue: bbs,black,light /, partInk),
+    D('flash of the tone before the set', { boot: `document.addEventListener('DOMContentLoaded', () => { const h = document.documentElement, v = h.dataset.ink; h.dataset.ink = 'none'; setTimeout(() => { h.dataset.ink = v; }); });` }, 'e', /reload with blue: style, set and theme from <body> on were/, partInk),
   ].map(f => f().catch(e => { rows.push(false); console.log('MISSED ' + (e.stack || e)); })));
   for (const x of pre.bad) console.log('NOTE not ready: ' + x[2].join(' · '));
   const bad = rows.filter(x => !x).length + pre.bad.length;
@@ -909,13 +1082,13 @@ async function main() {
   for (const k of ctx.tabs) if (!TABS[k]) res.fail('b', [k, 1440, 'black'], 'tab ' + k, 'missing: not listed in TABS');
   if (!ctx.cats.length) res.fail('b', ['cfg', 1440, 'black'], '#cfgm .cfgnv', 'missing: no categories');
   const pick = ks => ks.filter(has).flatMap(k => all[k]), jobs = [];
-  TONES.forEach(([t, l], i) => {
-    const { cdp, base } = X[i >> 1], add = (f, ...a) => jobs.push(f(cdp, base, t, l, ...a, res));
+  RUNS.forEach(([t, l], i) => {
+    const { cdp, base } = X[i < 4 ? i >> 1 : i - 4], add = (f, ...a) => jobs.push(f(cdp, base, t, l, ...a, res));
     if (has('ov')) add(partA);
     for (const ks of SHAPE.includes(t) ? GROUPS4 : GROUPS1) { const s = pick(ks).filter(x => x.v !== 'ov'), n = SHAPE.includes(t) ? 6 : s.length; for (let i = 0; i < s.length; i += n) add(partB, s.slice(i, i + n)); }
-    for (const ks of GROUPS1) { const s = pick(ks); if (s.length) add(partC, s); }
+    if (!SETS[t]) for (const ks of GROUPS1) { const s = pick(ks); if (s.length) add(partC, s); }   // the default style has no colour set
   });
-  if (!ONLY) jobs.push(partDE(X[1].cdp, X[1].base, res));
+  if (!ONLY) jobs.push(partDE(X[1].cdp, X[1].base, res), partInk(X[0].cdp, X[0].base, res));
   await Promise.all(jobs);
   let bad = 0;
   for (const k of ONLY ? 'abc' : 'abcde') {
@@ -927,7 +1100,7 @@ async function main() {
     report(res.bad, k, ONLY ? 1e9 : 25);
   }
   const notes = res.note.length ? new Set(res.note.map(x => [x[1][0], x[2][0], x[2][1]].join('\0'))).size : 0;
-  if (notes) { console.log('NOTE ' + notes + ' not failed' + (ONLY ? ': cut, faint or outside the window in the default style too' : ' (--only lists them)')); if (ONLY) for (const k of 'ab') report(res.note, k, 1e9); }
+  if (notes) { console.log('NOTE ' + notes + ' not failed' + (ONLY ? ': cut, faint or outside the window in the default style too, or not read' : ' (--only lists them)')); if (ONLY) for (const k of 'ab') report(res.note, k, 1e9); }
   console.log((SHOTS ? 'screenshots: ' + SHOTS + ' · ' : '') + ((Date.now() - T0) / 1000).toFixed(1) + 's');
   return bad ? 1 : 0;
 }

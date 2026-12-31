@@ -174,7 +174,7 @@ function tlCurSnap(ts){
     + (g._par > 1 ? ' ' + g._pi + '/' + g._par : '') + '</b>'
     + '<s>'+esc(g.proj || '')+'</s></u>').join('');
   if(cps.length) h += '<em>'+T('Compaction (cursor ±2 min)')+'</em>' + cps.map(c =>
-    '<u class=tlcx title="'+esc(T('At this point the session lost its earlier context'))+'"><i style="background:#e8b478"></i>'
+    '<u class=tlcx title="'+esc(T('At this point the session lost its earlier context'))+'"><i style="background:'+thc('#e8b478', '#e8b478')+'"></i>'
     + '<b>'+esc(c.g.proj || '')+'</b><s>'+Math.round(c.cp.pre/1000)+'K → '
     + Math.round(c.cp.post/1000)+'K</s></u>').join('');
   if(clrs.length) h += '<em>'+T('Cleared (cursor ±2 min)')+'</em>' + clrs.map(c =>

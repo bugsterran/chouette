@@ -157,7 +157,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ★**Light theme** (2026-09-24). Settings → «Display» → **one background tone** (black · grey · blue · white · system) = `localStorage.mbTone` → `html[data-tone]`+`html[data-theme]` (before first paint in `app-head.js`; switching via `setTheme` · 90-settings).
   - System = OS light → white, OS dark → the last dark tone (`mbToneDk`, else black). The trial `mbTheme=light` is migrated once to `mbTone=white` and deleted.
   - ⚠Do not add a separate «theme» — it overlapped with background tone, so they were merged (2026-09-24).
-  - «Screen style» (`mbLook` → `html[data-look=base|bbs]`, `97-look-bbs.css` + `lookSquare` in 90-settings) is shapes only. ⚠A look never holds a colour literal; it uses the tone's variables (`tests/test_look_css.py`).
+  - «Screen style» (`mbLook` → `html[data-look=base|bbs]`, `97-look-bbs.css` + `lookSquare` in 90-settings) is shapes only. ⚠A look never holds a colour literal, except `97a-look-ink.css` (the two «BBS colors» sets); it uses the tone's variables (`tests/test_look_css.py`).
   - Tokens: `css/91-light.css` redefines `--nx-*` (body contrast ≥4.5). Hard-coded colours in old CSS are moved by the `#nxlt` twin (`lite()`) in `00-core.js` to `html[data-ui=next]:where([data-theme=light])`.
   - Colours drawn from JS (canvas · SVG attributes · inline style) use `thc(dark, light)` — on switch `setTheme` repaints the current tab and burndown.
   - ⚠New colours only via `var(--nx-*)` or `thc()`. The twin skips hard-coded colours in selectors containing `data-ui` → add an override in 91-light.
@@ -662,6 +662,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ## «Stage cost» notes ran over the next column (44-pipeline-eval.css `.pleeff .pleci`)
 - Cause: the table has a fixed layout and `nowrap` number cells, so «n of m runs known» beside the number spilled into the next column (seen at 1440).
 - ⇒ The note is a block under its number and wraps. ⚠Do not let the whole cell wrap: «1h 9m» breaks in two.
+
+## «BBS colors» (`mbInk` → `html[data-ink]`, `97a-look-ink.css` · `00b-ink.js` · 90 `lookRules`)
+- Cause: variables alone do not move the page: the sheets hold ~3,200 colour literals, so `inkSheet` rewrites the rules that hold one (★2026-12-31: 2,187 of 9,818 in blue, 2,551 in grey, 35 ms) and undoes it from the saved rule text.
+- ⚠Order (`lookRules`): square corners on, then the set on; set off, then square off. Reversed, the undo writes square corners into «Default».
+- ⚠`data-ink` is always written (`none` too): name `blue` and `grey`, never a bare `[data-ink]`.
+- ⚠97 sets the variables of `.hrow` in a list with ids, so the grey title line needs an id in its selector (`header:not(#tbar) .hrow`). A role inside it is not the page's.
+- ⚠A colour drawn by JS goes through `thc()` or `inkOf()`, else it keeps the old tone; `color-mix()` of variables and colour names are not seen by the pass, so they need a rule in 97a. So do colours in `@keyframes` (not rewritten; `test_ink_keyframe_colours_are_known` lists them) and a low-alpha wash over the page (it comes out opaque: `body.svon`). A dark see-through veil behind a dialog stays as it is.
+- ⚠`mbTone`/`mbToneDk` are never written by a set; `data-tone` is `black` under one, so do not read the stored tone from the page.
+- ⇒ `look_check.mjs` reports `ground outside the set` and drawn text on its shape; a ground that stays on purpose goes in its `GROUND` list with a reason.
 
 ## «Screen style» Dial-up BBS (`97*-look-bbs*.css` · 90 `lookSquare` · `lookFit`)
 - Cause: a dot font is sharp at 16px only, and `fsSize` (00-core) rewrites every plain px or `var()` font size with `* var(--fs)`. ⇒ Write `calc(16px)`, which it leaves alone.

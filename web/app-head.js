@@ -132,5 +132,8 @@ try{if(UIS.mbTheme){if(UIS.mbTheme==='light')UIS.mbTone='white';UIS.removeItem('
 /* mbLook «Screen style» -> html[data-look] before first paint. ⚠Same normalisation as lookPref() in 90-settings.js; always written, because
    strWinTheme (81) copies dataset keys to open windows and never deletes one. */
 try{document.documentElement.dataset.look=UIS.mbLook==='bbs'?'bbs':'base';}catch(e){document.documentElement.dataset.look='base';}
+/* mbInk «BBS colors» -> html[data-ink] before first paint: blue|grey only with the Dial-up BBS style, else none (always written, as data-look).
+   A set brings its own ground: theme and tone are forced on the page, the stored tone stays. ⚠Same rule as inkPref() and setTheme() in 90-settings.js. */
+try{var k1=UIS.mbInk,ds1=document.documentElement.dataset;ds1.ink=ds1.look==='bbs'&&(k1==='blue'||k1==='grey')?k1:'none';if(ds1.ink!=='none'){ds1.tone='black';ds1.theme=k1==='grey'?'light':'dark';}}catch(e){document.documentElement.dataset.ink='none';}
 /* mbFs text scale (90/100/110/125 %) -> --fs before first paint. ⚠Same normalisation as fsPref() in 90-settings.js or the page flashes. */
 try{var f1=UIS.mbFs;if(['90','110','125'].indexOf(f1)>=0)document.documentElement.style.setProperty('--fs',String(f1/100));}catch(e){}

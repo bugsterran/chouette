@@ -117,7 +117,8 @@ function fsApply(){
   try{ fsApply(); }catch(e){ softErr('fsApply', e); }
 }
 // Theme-aware literal for JS-drawn colors (canvas/SVG attributes can't read --nx-*): dark value first, light second.
-const thc = (dk, lt) => document.documentElement.dataset.theme === 'light' ? lt : dk;
+// ⚠With a colour set on (00b-ink.js) the pick is moved into it, each item of an array too.
+const thc = (dk, lt) => { const v = document.documentElement.dataset.theme === 'light' ? lt : dk; return typeof inkSet !== 'function' || !inkSet() ? v : Array.isArray(v) ? v.map(x => inkOf(x, 'js')) : inkOf(v, 'js'); };
 const NL = String.fromCharCode(10);
 // ★Quotes are escaped too. It used to escape only `& < >`, so **a quote inside `title="..."` ended
 //   the attribute right there** — tooltips were silently truncated (measured 2026-09-02: verdict tooltip cut before `"`).
@@ -385,8 +386,8 @@ function hueOf(w){
   }
   return HUES[s]=h;
 }
-const avSty=w=>' style="background:hsl('+hueOf(w)+' 40% 21%);color:hsl('+hueOf(w)+' 72% 74%)"';
-const nmSty=w=>' style="color:hsl('+hueOf(w)+thc(' 72% 74%',' 72% 25%')+')"';   // ⚠light 25%: lowest lightness where all 360 hues reach 4.5:1 on #eceef2 (hover)
+const avSty=w=>' style="background:'+inkOf('hsl('+hueOf(w)+' 40% 21%)','bg')+';color:'+inkOf('hsl('+hueOf(w)+' 72% 74%)','text')+'"';
+const nmSty=w=>' style="color:'+inkOf('hsl('+hueOf(w)+thc(' 72% 74%',' 72% 25%')+')','text')+'"';   // ⚠light 25%: lowest lightness where all 360 hues reach 4.5:1 on #eceef2 (hover)
 
 // ★Is this document **the diff popup window**. Same HTML/JS reused; in the popup the main view is hidden and
 //   only the diff shows full screen (why not two copies: the diff renderer and CSS are reused as-is).

@@ -52,6 +52,25 @@ def _split(sel):
     return out + [cur.strip()]
 
 
+# The one other definer: a colour set of the Dial-up BBS style replaces the tone. Its values are held to 4.5:1 by test_look_css test_ink_pairs_contrast.
+INK_SHEET = "97a-look-ink.css"
+INK_ROOT = r"html\[data-ui=next\]\[data-ui\]\[data-look=bbs\]\[data-ink=(?:blue|grey)\](?![^\s{]*:not)"
+
+
+def _second_definers(name, src):
+    """What another sheet may not do: declare --stat-* (97a only under a colour set) or restyle .stat-w/.stat-rows themselves."""
+    src, bad = re.sub(r"/\*.*?\*/", "", src, flags=re.S), []
+    for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", src):
+        decl = re.search(r"--stat-[\w-]+\s*:", sel + "{" + body)   # sel: inside @media the pair is shifted by one brace
+        for one in _split(sel):
+            if decl and not (name == INK_SHEET and re.match(INK_ROOT, one)):
+                bad.append(one)
+            # consumers may place the classes inside their rows; a bare redefinition is a second definer
+            elif re.search(r"^(html\[data-ui=next\](\[[^\]]*\]|:is\([^()]*\))*\s+)?(:is\([^)]*\))?\.stat-(w|rows)(\.is-\w+)?(::before)?$", one):
+                bad.append(one)
+    return bad
+
+
 BASE = "html[data-ui=next]"
 TONES = {"default": BASE, "grey": BASE + "[data-tone=grey]", "blue": BASE + "[data-tone=blue]", "light": BASE + "[data-theme=light]"}
 
@@ -61,17 +80,22 @@ class StatusTokens(unittest.TestCase):
         self.css = _read("02-status.css")
 
     def test_r2_one_definer(self):
-        # Only 02-status.css declares --stat-* or styles .stat-w/.stat-rows; s2/s3 files only use the classes.
+        # Only 02-status.css declares --stat-* or styles .stat-w/.stat-rows; the others only use the classes.
         for p in sorted(glob.glob(os.path.join(CSS_DIR, "*.css"))):
             if os.path.basename(p) == "02-status.css":
                 continue
-            with open(p, encoding="utf-8") as f:
-                src = f.read()
-            self.assertNotRegex(src, r"--stat-[\w-]+\s*:", p)
-            for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", src):
-                for one in _split(sel):
-                    # consumers may place the classes inside their rows; a bare redefinition is a second definer
-                    self.assertNotRegex(one, r"^(html\[data-ui=next\](\[[^\]]*\])*\s+)?(:is\([^)]*\))?\.stat-(w|rows)(\.is-\w+)?(::before)?$", p)
+            self.assertEqual(_second_definers(os.path.basename(p), _read(os.path.basename(p))), [], p)
+
+    def test_r2_the_exception_is_narrow(self):
+        root, tok = "html[data-ui=next][data-ui][data-look=bbs]", "{--stat-need:#fcfc54}"
+        blue = root + "[data-ink=blue]"
+        self.assertEqual(_second_definers(INK_SHEET, blue + "," + root + "[data-ink=grey] header:not(#tbar) .hrow" + tok), [])
+        self.assertEqual(_second_definers("97-look-bbs.css", blue + tok), [blue])
+        for sel in (root, root + "[data-ink]", root + "[data-ink=none]", root + ":not([data-ink=blue])", blue + ":not([data-ink=blue])", "html[data-ui=next][data-ui][data-ink=blue]", ".ovw"):
+            self.assertEqual(_second_definers(INK_SHEET, blue + "," + sel + tok), [sel])   # one selector of a list is enough
+        self.assertTrue(_second_definers(INK_SHEET, "@media print{" + blue + tok + "}"))
+        for sel in (blue + " .stat-w.is-need", root + ":is([data-ink=blue],[data-ink=grey]) .stat-rows"):
+            self.assertEqual(_second_definers(INK_SHEET, sel + "{color:var(--nx-t1)}"), [sel])
 
     def test_no_state_glyph_anywhere(self):
         # The state word carries the state; a shape glyph beside it only repeated it, so no CSS or JS emits .stat-g.

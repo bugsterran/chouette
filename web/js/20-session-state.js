@@ -148,7 +148,7 @@ function tlSessLabel(it){
   const live = tlLiveOf(it.cwd, it.plat);
   const x = live || {state: it.state, blocked: it.blocked, ageSec: it.idle, sub: [], bgs: []};
   const key = (x.gotPrompt > 0) ? 'stuck' : (x.state || 'unknown');
-  return {lab: sessLabel(x), mon: monSuffix(x, x.state), col: (TLS[key] || TLS.unknown)[0], live: !!live};
+  return {lab: sessLabel(x), mon: monSuffix(x, x.state), col: typeof inkOf === 'function' ? inkOf((TLS[key] || TLS.unknown)[0], 'line') : (TLS[key] || TLS.unknown)[0], live: !!live};
 }
 // ★Blocked tooltip — states the evidence. What was observed to reach that verdict, not a guess, must be on screen
 //   so the user can catch misjudgments (same principle as this file's other verdicts).

@@ -205,7 +205,11 @@ function strNewSet(i){
 // sharing a filename make each other «already existing». With a single selection there is no `pk`, so the old key stays.
 function strFk(a, f){ return ((a && a.pk) || '') + f.file + ':' + f.lang + ':' + f.name; }
 const STR_COL_LT = ['#eef1f5', '#d3e3f5', '#a6c8ee', '#5b9be3', '#2f78d0'], STR_MORE_LT = '#dde1e6';   // light-theme twin of the same 5 steps
-function strColor(lv){ return lv < 0 ? thc(STR_MORE, STR_MORE_LT) : thc(STR_COL, STR_COL_LT)[Math.min(STR_COL.length - 1, lv || 0)]; }
+// In a colour set (00b-ink.js) the steps run from its quiet ground to its accent; cells over the cap take its hairline colour, which is no step.
+function strColor(lv){
+  if(typeof inkSet === 'function' && inkSet()) return lv < 0 ? inkRoles().val.soft : inkMix(Math.min(STR_COL.length - 1, lv || 0) / (STR_COL.length - 1));
+  return lv < 0 ? thc(STR_MORE, STR_MORE_LT) : thc(STR_COL, STR_COL_LT)[Math.min(STR_COL.length - 1, lv || 0)];
+}
 // ── Color levels ────────────────────────────────────────────────────────────────
 // "Recent change" is cut **relatively** (against number of past snapshots). Snapshot counts differ per project
 // (measured chouette 21 · repo-B 11 · merged 30), so cutting by absolute count makes one side wholly bright or dark.
@@ -619,7 +623,7 @@ function strSpark(vals, cur){
   }
   const cv = (cur >= 0 && cur < n) ? vals[cur] : null;
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio=none>'
-    + '<path d="' + d + '" fill=none stroke="#63a9e8" stroke-width=1.4 '
+    + '<path d="' + d + '" fill=none stroke="' + thc('#63a9e8', '#63a9e8') + '" stroke-width=1.4 '
     + 'stroke-linejoin=round vector-effect=non-scaling-stroke></path>'
     + (cv == null ? '' : '<circle cx=' + px(cur).toFixed(1) + ' cy=' + py(cv).toFixed(1)
         + ' r=2.6 fill="' + thc('#ffe7a8', '#b57f00') + '"></circle>') + '</svg>';

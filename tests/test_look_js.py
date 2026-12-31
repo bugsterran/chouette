@@ -1,5 +1,5 @@
 """«Screen style» (mbLook): web/app-head.js agrees with lookPref(), look and tone never change each other, the Settings row,
-and the CSSOM corner pass lookSquare (web/js/90-settings.js). Node with stubbed globals; no live prefs, no browser."""
+the colour set (mbInk), and the CSSOM corner pass lookSquare (web/js/90-settings.js). Node with stubbed globals; no live prefs, no browser."""
 import json
 import os
 import shutil
@@ -21,14 +21,14 @@ def node(src):
 
 
 def head(stored):
-    """[data-look, lookPref(), data-theme, data-tone] after the <head> script ran on these stored prefs (OS dark)."""
+    """[data-look, lookPref(), data-theme, data-tone, data-ink, inkPref()] after the <head> script ran on these stored prefs (OS dark)."""
     with open(os.path.join(ROOT, "web", "app-head.js"), encoding="utf-8") as f:
         src = f.read()
     return node("const window = {__UIP: " + json.dumps(stored) + ", addEventListener(){}};\n"
                 "const matchMedia = () => ({matches: false});\n"
-                "const document = {documentElement: {dataset: {}, style: {setProperty(){}}}};\n" + src + "\n" + js_fn("lookPref") + "\n"
+                "const document = {documentElement: {dataset: {}, style: {setProperty(){}}}};\n" + src + "\n" + js_fn("lookPref") + "\n" + js_fn("inkPref") + "\n"
                 "const d = document.documentElement.dataset;\n"
-                "process.stdout.write(JSON.stringify([d.look, lookPref(), d.theme, d.tone]));")
+                "process.stdout.write(JSON.stringify([d.look, lookPref(), d.theme, d.tone, d.ink, inkPref()]));")
 
 
 # A fake CSSStyleDeclaration/CSSRule set is enough: lookSquare uses selectorText, cssRules and get/set/priority only.
@@ -44,14 +44,16 @@ const RS = [rule('.a', {'border-radius': ['8px', '']}), rule('.b', {'border-radi
 const all = RS.map(r => r.selectorText ? r : r.cssRules[0]);
 const dump = () => Object.fromEntries(all.map(r => [r.selectorText, JSON.parse(JSON.stringify(r.style.m))]));
 const sets = () => all.reduce((n, r) => n + r.style.sets, 0);
-const de = {dataset: {tone: 'black', theme: 'dark', look: 'x'}, style: {setProperty(){}, removeProperty(){}}};
-const c = {T, softErr: (k, e) => { throw e; }, tabGet: (k, d) => d, LANG: LANG0,
+const de = {dataset: {tone: 'black', theme: 'dark', look: mem.mbLook || 'base', ink: mem.mbInk || 'none'}, style: {setProperty(){}, removeProperty(){}}};
+const inked = [];   // 00b-ink stand-in: which set each document is in, and the corners at that moment
+const c = {T, inkSet: () => /^(blue|grey)$/.test(de.dataset.ink) ? de.dataset.ink : '',
+  inkSheet: (d, k) => { const n = d.documentElement; if((n.ink0 || '') === k) return; n.ink0 = k; inked.push([k, RS[0].style.m['border-radius'][0]]); }, softErr: (k, e) => { throw e; }, tabGet: (k, d) => d, LANG: LANG0,
   esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
   lsGet: (k, d) => k in mem ? mem[k] : d, lsSet: (k, v) => { mem[k] = String(v); return true; }, lsDel: k => { delete mem[k]; return true; },
   UIS: mem, matchMedia: () => ({matches: false, addEventListener(){}}),
   strWins: {w1: {closed: false}, w2: {closed: true}}, strWinTheme: w => { calls.push(w === c.strWins.w1 ? 'w1' : 'closed'); },
   mainView: 'ov', ovFit: () => { calls.push('ovFit'); }, buildSbar: () => {}, sbFit: () => { calls.push('sbFit'); },
-  sesdrPinned: () => false, wkSide: () => true, TERM_APP: 'auto', mpActs: () => ({}), strPopPaint(){}, full(){}, ovPaint(){}, buildBurn(){}, buildPeople(){},
+  sesdrPinned: () => false, wkSide: () => true, TERM_APP: 'auto', mpActs: () => ({}), strPopPaint(){}, full(){}, ovPaint(){}, buildBurn(){}, buildPeople(){}, buildWku(){ calls.push('wku ' + de.dataset.theme + ' ' + de.dataset.ink); },
   document: {documentElement: de, get styleSheets(){ reads++; return [{get cssRules(){ throw new Error('cross-origin'); }}, {cssRules: RS}]; },
     fonts: {load: f => { calls.push('font ' + f); return Promise.resolve([]); }},
     getElementById: id => id === 'sbar' ? {firstElementChild: {}, querySelectorAll: () => []} : null, querySelector: () => null}};
@@ -71,10 +73,88 @@ def settings(js, stored=None, lang="en"):
 class LookJs(unittest.TestCase):
     def test_head_agrees_with_pref(self):
         tone = head({"mbTone": "blue"})[2:]
+        self.assertEqual(tone, ["dark", "blue", "none", "none"])
         self.assertEqual(head({"mbTone": "blue"})[:2], ["base", "base"])
         self.assertEqual(head({"mbTone": "blue", "mbLook": "bbs"}), ["bbs", "bbs"] + tone)
         for junk in ("nope", "BBS", ""):
             self.assertEqual(head({"mbLook": junk})[:2], ["base", "base"], junk)
+
+    def test_head_agrees_with_ink_pref(self):
+        # R1: a set only with the Dial-up BBS style; it forces theme and tone on the page before first paint
+        for tone in ("blue", "white", "system"):
+            self.assertEqual(head({"mbTone": tone, "mbLook": "bbs", "mbInk": "blue"}), ["bbs", "bbs", "dark", "black", "blue", "blue"], tone)
+            self.assertEqual(head({"mbTone": tone, "mbLook": "bbs", "mbInk": "grey"}), ["bbs", "bbs", "light", "black", "grey", "grey"], tone)
+            plain = head({"mbTone": tone})[2:]
+            self.assertEqual(head({"mbTone": tone, "mbInk": "grey"})[2:], plain, tone)
+            for junk in ("none", "GREY", "", "white"):
+                self.assertEqual(head({"mbTone": tone, "mbLook": "bbs", "mbInk": junk})[2:], plain, (tone, junk))
+
+    def test_ink_keeps_tone(self):
+        # R5: a pick forces theme and tone on the page only; «follow» and the default style bring them back, blue <-> grey repaints
+        r = settings("""
+Object.assign(c, {paintBr(){ calls.push('paint'); }, mainView: 'br'});
+const at = () => [de.dataset.ink, de.dataset.theme, de.dataset.tone].join(' ');
+mem.mbTone = 'white'; mem.mbToneDk = 'blue'; mem.mbLook = 'bbs'; de.dataset.look = 'bbs'; run("setTheme('')"); R.start = at(); calls.length = 0;
+R.steps = ['blue', 'grey', 'none'].map(k => { run("cfgActs().ink('" + k + "')"); return [at(), calls.splice(0).filter(x => x === 'paint').length]; });
+run("setInk('grey')"); run("setLook('base')"); R.base = at(); R.kept = mem.mbInk; run("setLook('bbs')"); R.again = at(); run("setInk('none')"); R.end = at(); R.mem = Object.assign({}, mem);
+// a user from before mbToneDk: the dark tone is only on the screen
+delete mem.mbToneDk; mem.mbTone = 'system'; de.dataset.tone = 'grey'; run("setInk('blue')"); R.held = at(); run("setInk('none')"); R.back = at();
+mem.mbTone = 'blue'; run("setInk('grey')"); run("setTheme('system')"); run("setInk('none')"); R.stored = at();""")
+        self.assertEqual(r["start"], "none light blue")
+        self.assertEqual(r["steps"], [["blue dark black", 1], ["grey light black", 1], ["none light blue", 1]])
+        self.assertEqual([r["base"], r["kept"], r["again"], r["end"]], ["none light blue", "grey", "grey light black", "none light blue"])
+        self.assertEqual(r["mem"], {"mbTone": "white", "mbToneDk": "blue", "mbLook": "bbs"})
+        self.assertEqual([r["held"], r["back"]], ["blue dark black", "none dark grey"])
+        self.assertEqual(r["stored"], "none dark blue")
+
+    def test_pick_repaints_token_widgets(self):
+        # R3: the widgets of the session list bake thc() colours; without a repaint they kept the old tone until the next token load
+        r = settings("""
+const n = s => { calls.length = 0; run(s); return calls.filter(x => x.startsWith('wku')); };
+mem.mbLook = 'bbs'; de.dataset.look = 'bbs'; mem.mbTone = 'black';
+R.v = ["setInk('blue')", "setInk('grey')", "setInk('none')", "setTheme('white')", "setTheme('black')", "setTheme('grey')"].map(n);""")
+        self.assertEqual(r["v"], [["wku dark blue"], ["wku light grey"], ["wku dark none"], ["wku light none"], ["wku dark none"], []])   # after the attributes, once; two dark tones draw alike
+
+    def test_ink_and_corners_order(self):
+        # ⚠A set goes on after the square corners and off before them: its undo writes whole rules back
+        r = settings("""
+run("setLook('bbs')"); run("setInk('blue')"); run("setInk('grey')"); run("setLook('base')"); R.log = inked; R.off = dump()['.a'];""")
+        self.assertEqual(r["log"], [["blue", "0"], ["grey", "0"], ["", "0"]])
+        self.assertEqual(r["off"]["border-radius"], ["8px", ""])
+        b = settings("R.log = inked;", {"mbLook": "bbs", "mbInk": "grey"})   # boot: the page has the attribute from the <head> script
+        self.assertEqual(b["log"], [["grey", "0"]])
+
+    def test_ink_row(self):
+        for lang, title, names, why in (("en", "BBS colors", ("Follow background tone", "BBS blue", "BBS grey"), "Not used while «BBS colors» is blue or grey"),
+                                        ("ko", "PC통신 색", ("배경 톤 따름", "PC통신 파랑", "PC통신 회색"), "«PC통신 색»이 파랑·회색인 동안은 쓰지 않습니다")):
+            def row(h, t):
+                return next((x for x in h.split('<div class="cfgr') if "<b>" + t + "</b>" in x), "")
+            tone, style = ("Background tone", "Screen style") if lang == "en" else ("배경 톤", "화면 스타일")
+            for ink in (None, "blue", "grey"):
+                st = {"mbTone": "white", "mbLook": "bbs"}
+                if ink:
+                    st["mbInk"] = ink
+                h = settings("R.h = run('cfgPaneDisp()');", st, lang)["h"]
+                got = row(h, title)
+                for v, n in zip(("none", "blue", "grey"), names):
+                    self.assertIn('data-ink="%s"%s>%s</button>' % (v, " aria-pressed=true" if v == (ink or "none") else "", n), got)
+                self.assertLess(h.index("<b>" + style + "</b>"), h.index("<b>" + title + "</b>"))
+                t = row(h, tone)
+                self.assertRegex(t, r'data-tone="white" aria-pressed=true')   # the stored tone stays marked
+                self.assertEqual((why in t, t.count("<button disabled")), (True, 5) if ink else (False, 0))
+            self.assertEqual(row(settings("R.h = run('cfgPaneDisp()');", {"mbInk": "blue"}, lang)["h"], title), "")
+
+    def test_drawn_colours_go_through_the_set(self):
+        # thc, avSty and nmSty give today's strings without a set, and work where 00b-ink is not loaded (code windows of other tests)
+        with open(os.path.join(ROOT, "web", "js", "00-core.js"), encoding="utf-8") as f:
+            src = [x for x in f.read().split("\n") if x.startswith(("const thc =", "const avSty=", "const nmSty="))]
+        out = node("const document = {documentElement: {dataset: {theme: 'dark'}}}, hueOf = () => 120; let S = ''; const seen = [];\n"
+                   "const inkSet = () => S, inkOf = (v, k) => { if(S) seen.push([v, k]); return S && typeof v === 'string' && /^(#|hsl)/.test(v) ? 'X' : v; };\n" + "\n".join(src)
+                   + "\nconst r = () => [thc('#111', '#eee'), thc(['#1', 2], []), thc(' 1%', ''), avSty('a'), nmSty('a')], a = r(); S = 'blue'; process.stdout.write(JSON.stringify([a, r(), seen.filter(x => x[0].length > 8)]));")
+        self.assertEqual(len(src), 3)
+        self.assertEqual(out[0], ["#111", ["#1", 2], " 1%", ' style="background:hsl(120 40% 21%);color:hsl(120 72% 74%)"', ' style="color:hsl(120 72% 74%)"'])
+        self.assertEqual(out[1], ["X", ["X", 2], " 1%", ' style="background:X;color:X"', ' style="color:X"'])
+        self.assertEqual([k for _, k in out[2]], ["bg", "text", "text"])
 
     def test_look_and_tone_independent(self):
         r = settings("""
@@ -94,9 +174,10 @@ run("cfgActs().look('base')"); R.off = ['mbLook' in mem, de.dataset.look, mem.mb
 c.strWinTheme = w => { calls.push(w.nm || 'code'); };
 c.ARCH_CW = {w: {closed: false, nm: 'issues'}};
 run("setLook('bbs')"); R.look = calls.filter(x => x === 'issues').length; run("setTheme('white')"); R.tone = calls.filter(x => x === 'issues').length;
+run("setInk('grey')"); R.ink = calls.filter(x => x === 'issues').length; run("setInk('none')");
 c.ARCH_CW.w.closed = true; run("setLook('base')"); R.closed = calls.filter(x => x === 'issues').length;
 c.ARCH_CW = null; run("setLook('bbs')"); R.none = de.dataset.look; R.code = calls.filter(x => x === 'code').length;""")
-        self.assertEqual(r, {"look": 1, "tone": 2, "closed": 2, "none": "bbs", "code": 4})
+        self.assertEqual(r, {"look": 1, "tone": 2, "ink": 3, "closed": 4, "none": "bbs", "code": 6})
 
     def test_switch_refits_every_view(self):
         # R4: the drawer, the Timeline and whatever listens to «resize» (canvas, graphs, branches) are measured again on a switch and when the font is in
@@ -165,12 +246,13 @@ document2 = {documentElement: {}, styleSheets: [{cssRules: [all[0]]}]}; c.d2 = d
         self.assertEqual([b["reads"], b["a"]["border-radius"][0]], [1, "0"])
 
     def test_popup_copies_look_and_squares(self):
-        out = node(js_fn("strWinTheme") + """
-const document = {documentElement: {dataset: {look: 'bbs', tone: 'grey'}}}, L = [], softErr = (k, e) => { throw e; };
+        out = node(js_fn("strWinTheme") + js_fn("lookRules") + """
+const document = {documentElement: {dataset: {look: 'bbs', tone: 'grey', ink: 'blue'}}}, L = [], softErr = (k, e) => { throw e; };
+const inkSet = () => document.documentElement.dataset.ink.replace('none', ''), inkSheet = (d, k) => L.push([d.id, k]);
 const lookSquare = (d, on) => L.push([d.id, on]), w = {document: {id: 'pop', documentElement: {dataset: {}}}};
-strWinTheme(w); document.documentElement.dataset.look = 'base'; strWinTheme(w);
+strWinTheme(w); Object.assign(document.documentElement.dataset, {look: 'base', ink: 'none'}); strWinTheme(w);
 process.stdout.write(JSON.stringify([w.document.documentElement.dataset, L]));""")
-        self.assertEqual(out, [{"look": "base", "tone": "grey"}, [["pop", True], ["pop", False]]])
+        self.assertEqual(out, [{"look": "base", "tone": "grey", "ink": "none"}, [["pop", True], ["pop", "blue"], ["pop", ""], ["pop", False]]])
 
 
 if __name__ == "__main__":
