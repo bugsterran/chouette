@@ -16,9 +16,8 @@ html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) b
 html[data-ui=next][data-ui][data-look=bbs][data-ink=grey] header:not(#tbar) .hrow{margin:0 -16px;padding:0 16px;background:var(--nx-bg);color:var(--nx-t1)}
 /* A logo keeps its hue, fitted to the grey page: on the blue title line some were 1.3:1 */
 html[data-ui=next][data-ui][data-look=bbs][data-ink=grey] .hrow .ailg{color:var(--nx-t1)}
-/* A saver stage: the pass makes a faint wash opaque, so the page would lose the ground of the set, and it does not see keyframes, so in grey the title would pulse in light amber on a light box */
+/* A saver stage: the pass makes a faint wash opaque, so the page would lose the ground of the set */
 html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) body.svon,html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) body.svon .lside,html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) body.svon .wpn{background-image:none}
-html[data-ui=next][data-ui][data-look=bbs][data-ink=grey] .saver.on b{animation:none}
 /* t1 and t2 are close here, so the quiet card details step down and the key numbers stand out */
 html[data-ui=next][data-ui][data-look=bbs]:is([data-ink=blue],[data-ink=grey]) .ovw :is(.ovd,.nlg,.nle){color:var(--nx-t3)}
 /* Here «needs you» is not the colour of an error: its counts take the colour of the card and of the title line */

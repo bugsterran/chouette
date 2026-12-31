@@ -506,13 +506,13 @@ function pageKit(KEEP, PLAIN, GROUND, LITS) {
     return bad;
   }
 
-  // A saver stage in a colour set, «Quota details» open: the page keeps the ground of the set, and the badge reads at both ends of its pulse. ⚠Needs motion on: every other reading is made with it off.
+  // A saver stage, «Quota details» open: in a colour set the page keeps the ground of the set, and the badge reads at both ends of its pulse. ⚠Needs motion on: every other reading is made with it off.
   function saver(on) {
     if (!on) { sdrwSet(false); SV = saver.sv; buildSaver(SVST); return []; }
     saver.sv = SV; SV = null; buildSaver({ on: true, stage: 2, cap: 1, pct: 78, th: 50 }); sdrwSet(true);
     const box = document.querySelector('.saver.on'), els = box ? [...box.querySelectorAll('b,span,i')].filter(e => word(e.textContent) || e.localName === 'i') : [];
     if (els.length < 3 || !vis(box) || !document.body.classList.contains('svon')) return [['.saver.on', 'missing: saver badge', '', 1]];
-    const bad = [document.body, ...document.querySelectorAll('.lside')].filter(e => css(e).backgroundImage !== 'none').map(e => [desc(e), 'saver wash over the ground of the set', css(e).backgroundImage]), an = box.getAnimations({ subtree: true });
+    const bad = (document.documentElement.dataset.ink === 'none' ? [] : [document.body, ...document.querySelectorAll('.lside')]).filter(e => css(e).backgroundImage !== 'none').map(e => [desc(e), 'saver wash over the ground of the set', css(e).backgroundImage]), an = box.getAnimations({ subtree: true });
     if (!an.length) bad.push(['.saver.on', 'missing: the pulse does not run', '']);
     for (const t of [0, 1000]) { an.forEach(a => { a.pause(); a.currentTime = t; }); for (const e of els) { const r = ratio(e, ''); if (r < 4.5) bad.push([desc(e), 'contrast in the saver pulse', r]); } }
     return pack(bad);
@@ -726,7 +726,7 @@ async function partA(cdp, base, tone, lang, res) {
     await seen(P, `innerWidth === ${w}`, 'width ' + w, res, 'a', at);
     await overviewReady(P, res, at);
     res.add('a', at, { bad: await P.ev(`__LK.bar()`) });
-    if (SETS[tone] && w === 1440) { res.add('a', on('saver stage'), { bad: await saverOn(P) }); if (SHOTS) await shot(P.S, `ov-${tone}-${w}-saver`); await saverOff(P); await rest(P); }
+    if ((SETS[tone] || tone === 'white') && w === 1440) { res.add('a', on('saver stage'), { bad: await saverOn(P) }); if (SHOTS) await shot(P.S, `ov-${tone}-${w}-saver`); await saverOff(P); await rest(P); }
     const tabs = await P.ev(`[...document.querySelectorAll('.ovw .ovtb[data-ovtab]')].map(b => b.dataset.ovtab)`);
     if (tabs.length < 2) res.fail('a', at, '.ovw .ovtb', 'missing: side box tabs', tabs.length);
     for (const t of tabs) {
@@ -1042,7 +1042,7 @@ async function selftest(X) {
       ['title line on the page ground', `${L} header:not(#x):not(#y) .hrow{background:none!important}`, /title line without its ground/]]);
     await css(G, 'a', async () => { const r = await saverOn(G); await saverOff(G); return r; }, [
       ['saver wash over the grey page', `${L} body.svon{background-image:linear-gradient(#cdc6b8,#cdc6b8)!important}`, /body\S* · saver wash/],
-      ['saver title in its pulse colours', `${L} .saver.on b{animation:svpulseb 2s infinite!important}`, /contrast in the saver pulse/]]);
+      ['saver title in its pulse colours', `${L} .saver.on b{--svp:#ffe6a8!important}`, /contrast in the saver pulse/]]);
     await size(G.S, 1440); await tabTo(G, 'pipe', pre, 'b', at); await seen(G, FONT_IN, 'dot font', pre, 'b', at);
     await css(G, 'b', scan(G, 'grey'), [['tint of the sheets not moved into the grey set (' + tint + ')', `${L} body #feed .plw .plnl{background:${tint}!important}`, /plnl · ground outside the set/]]);
     await G.close();

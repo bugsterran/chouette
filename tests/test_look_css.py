@@ -216,7 +216,7 @@ class LookCss(unittest.TestCase):
 
     def test_ink_keyframe_colours_are_known(self):
         # R4: the pass (00b-ink) does not move keyframes. A new one with a colour of its own fails here until someone decides what the sets do with it
-        known = {"svpulse": "border and glow of the saver box, no text", "svpulseb": "stopped in the grey set (97a); on the blue box it reads",
+        known = {"svpulse": "border and glow of the saver box, no text", "svpulseb": "a fallback for dark grounds, --svp is set on light ones",
                  "arflash": "a fallback only, --nx-info is always set"}
         got = set()
         for p in sorted(glob.glob(os.path.join(ROOT, "web", "css", "*.css"))):
@@ -224,7 +224,12 @@ class LookCss(unittest.TestCase):
                 if re.search(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(|(?<![\w-])(?:" + "|".join(NAMED) + r")(?![\w-])", body):
                     got.add(name)
         self.assertEqual(got, set(known))
-        self.assertIn("animation:none", self.body(P + "[data-ink=grey] .saver.on b"))
+
+    def test_saver_title_pulse_on_light(self):
+        # #453: light twins skip keyframes, so the pulse holds only its peak, and a light theme sets that one
+        src = css("45-saver-quota.css")
+        self.assertIn("@keyframes svpulseb{50%{color:var(--svp,#ffe6a8)}}", src)
+        self.assertIn("html[data-theme=light] .saver.on b{--svp:var(--nx-t1)}", src)
 
     def test_new_pairs_contrast(self):
         for t, v in self.tones().items():

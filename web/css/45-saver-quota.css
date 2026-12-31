@@ -15,7 +15,9 @@
   0%,100%{border-color:#5a4520;box-shadow:0 0 0 0 rgba(232,198,122,0)}
   50%    {border-color:#9a7630;box-shadow:0 0 0 3px rgba(232,198,122,.13)}}
 .saver.on b{animation:svpulseb 2s ease-in-out infinite}
-@keyframes svpulseb{0%,100%{color:#e8c67a}50%{color:#ffe6a8}}
+/* ⚠No literal colour of the title at 0%/100%: the light twins (00-core) copy rules, not keyframes, so in the white tone it stayed light amber on a light box (1.4:1). */
+@keyframes svpulseb{50%{color:var(--svp,#ffe6a8)}}
+html[data-theme=light] .saver.on b{--svp:var(--nx-t1)}
 .saver b{font-size:12px;color:#e8c67a;font-weight:600}
 /* ★2026-09-21 (text small and too faint) ⇒ hierarchy (`b` > `span` > `i`) kept,
    **only the floor** raised. On `#2a2113`: b #e8c67a 9.7 > span #cbb48c 7.9 (was #a8926a 5.3)
