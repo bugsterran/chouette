@@ -370,6 +370,14 @@ class OverviewChanges(unittest.TestCase):
         self.assertEqual(P(t_other), {"/w/one": "true", "/w/big": "false", "/w/two": "false"})   # a new selection collapses the old one
         self.assertEqual((fs, ms), (0, 0))                                                 # closing resets the tree state
 
+    def test_state_fills_outrank_the_generated_base_rule(self):
+        # 00-core re-emits `.x{background:none}` as `html[data-ui=next] .x{background-color:transparent}`: a bare `.x.on` / `.x:hover` fill never showed.
+        css = re.sub(r"/\*.*?\*/", "", CSS_B, flags=re.S)
+        fills = [m for m in re.findall(r"([^{}]+)\{([^{}]*)\}", css) if re.search(r"(:hover|\.on)\s*(,|$)", m[0].strip()) and "background:" in m[1] and "ovcpg" not in m[0]]
+        self.assertGreaterEqual(len(fills), 5)
+        for sel, _body in fills:
+            self.assertTrue(sel.strip().startswith("html[data-ui] "), sel)
+
     def test_fold_nits_top_row_never_folds(self):
         out = self._fold("OVCP.ix = null; ovcpSel('', '/w/new', '/w/new', true); ovPaint(); clickOn(findBy('data-ovcpj', '/w/new')); OUT.push(OVCP.fold.size, findBy('data-ovcpj', '/w/new')._a['aria-expanded']);"
                          " ovcpSel('sess-new', '', '', true); ovPaint(); clickOn(findBy('data-ovcps', 'sess-new')); OUT.push(OVCP.fold.size, findBy('data-ovcps', 'sess-new')._a['aria-expanded']);")
