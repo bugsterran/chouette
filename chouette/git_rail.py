@@ -325,9 +325,10 @@ def _rail_owners(root, files, rows=None, now=None, dirty=None):
     ⛔Metadata only: the description is the parent's one-line label."""
     from chouette import file_owner as fo          # ⚠lazy: file_owner -> chouette.git -> git_view is an import cycle
     now = time.time() if now is None else now
-    idx = fo.index(now)
+    idx = fo.real_index(now)
     if not idx:
         return
+    root = fo.real_path(root)
     rows = (sessions_snapshot(60) or []) if rows is None else rows
     lu = fo._live_units(rows)
     rw = {r.get("sid"): r for r in rows if isinstance(r, dict) and r.get("sid")}

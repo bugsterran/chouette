@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Overview: "Findings" says "Could not load" when its first request fails instead of disappearing.
 - Insights: a very long failure name no longer pushes the "Frequent failures" table out of its column.
 - MCP: `chouette_file_peers` also finds sessions that edited the file through a symlink when asked by its real path. It answered that nobody had edited it.
+- Attention, Branches and the Timeline "Changes" rail: two sessions editing the same file now show as a conflict when one of them opened it through a symlink.
 
 ## [0.32.0] - 2027-01-01
 

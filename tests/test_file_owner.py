@@ -36,7 +36,7 @@ def edit_line(ts, name, path, cwd="/w"):
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp()
+        self.tmp = os.path.realpath(tempfile.mkdtemp())   # conflicts() answers in real paths
         self.proj = os.path.join(self.tmp, "projects")
         self.repo = os.path.join(self.tmp, "repo")
         os.makedirs(os.path.join(self.repo, ".git"))
@@ -434,6 +434,42 @@ class TestConflict(Base):
         self.assertEqual([o["sid8"] for o in out["owners"]["a.py"]], ["s2", "s1"])
         self.assertEqual(set(out["owners"]["a.py"][0]), {"sid8", "proj", "agent", "ago", "live"})
         self.assertEqual(out["owners"]["b.js"][0]["agent"], "Explore")
+
+
+class TestLinkNames(Base):
+    """One file edited by its own name in s1 and through a link in s2."""
+    def setUp(self):
+        super().setUp()
+        self.dirty = ["a.py"]
+        try:
+            os.symlink(self.repo, os.path.join(self.tmp, "lnk"))
+            os.symlink(self.p("a.py"), self.p("la"))
+        except (OSError, NotImplementedError):
+            self.skipTest("no symlinks here")
+        with open(self.p("a.py"), "w", encoding="utf-8") as f:
+            f.write("x")
+        self.main("s1", [edit_line(self.now - 100, "Edit", self.p("a.py"))])
+
+    def check(self, name):
+        rows = live("s1", "s2")
+        self.main("s2", [edit_line(self.now - 50, "Edit", name)])
+        self.assertEqual([(g["sids"], g["files"]) for g in fo.conflicts(rows, self.now)], [(["s1", "s2"], [self.p("a.py")])])
+        for root in (self.repo, os.path.join(self.tmp, "lnk")):       # the Branches tab may hold either spelling
+            out = fo.wt_owners(root, rows=rows, now=self.now)[1]
+            self.assertEqual(([o["sid8"] for o in out["owners"]["a.py"]], out["warn"]), (["s2", "s1"], ["a.py"]))
+
+    def test_linked_folder(self):
+        self.check(os.path.join(self.tmp, "lnk", "a.py"))
+
+    def test_linked_file(self):
+        self.check(self.p("la"))
+
+    def test_one_session_under_two_names_is_one_unit(self):
+        self.main("s1", [edit_line(self.now - 50, "Edit", self.p("la"))])
+        self.assertEqual(fo.conflicts(live("s1", "s2"), self.now), [])
+        u = fo.real_index(self.now)[self.p("a.py")][("s1", "main")]
+        self.assertEqual((u["ts"], u["n"]), (self.now - 50, 2))
+        self.assertEqual(fo.index(self.now)[self.p("a.py")][("s1", "main")]["n"], 1)   # the shared index is not touched
 
 
 class TestAttentionSignal(unittest.TestCase):

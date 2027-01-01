@@ -7,7 +7,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - **`chouette_file_peers` must know a file by its real name, and never guess «clean»** (`agent_brief._spots`, `_uncommitted`).
   - Cause: `_edit_target` is None under `_BUILD_DIRS`, so a tracked, changed file in `build/` or `vendor/` read «not in git»; the edit index and git status hold resolved paths, so a path typed through a symlinked folder read «edited by 0 unit(s)».
   - ⇒ The root falls back to `_git_root`; listed by git = uncommitted, not listed in a build folder = null. Editors and state are also looked up under the realpath (folder resolved, and a symlink's target).
-  - ⇒ The other way round too: the index keeps the spelling a session typed, so an edit made under a link name is matched to the real name by `_link_names` (★2027-01-02: 8 of 1,600 paths edited in 30 days were link names).
+  - ⇒ The other way round too: the index keeps the spelling a session typed, so an edit made under a link name is looked up in `file_owner.real_index` (★2027-01-02: 8 of 1,600 paths edited in 30 days were link names).
+    - Cause: two sessions editing one file, one through a link, gave no «Conflict» in Attention or the Changes rail, and Branches named one editor.
+    - ⚠Look a file up in `real_index()` with `real_path()` of the repo root, never in `index()`: its keys are what each session typed. Tests `TestLinkNames`, `test_rail_owners.py`.
   - ⚠A link that leaves the typed path's own repo is not followed: no git call, no editors of the target, state null.
   - ⚠Do not shrink `_BUILD_DIRS` for this: steps, review and conflicts use it. Letter case on macOS stays open (realpath keeps the typed case).
   - Tests `tests/test_agent_brief.py` `TestFileRealNames`.

@@ -178,23 +178,12 @@ def _spots(path):
     return out, known
 
 
-def _link_names(names, idx, now):
-    """Index keys edited in the window that are a link to one of `names`: the index keeps the spelling the session typed.
-    ⚠Only names that are real paths themselves count, so a link out of the typed path's repo is still not followed."""
+def _real_names(names):
+    """The `names` that are real paths themselves. ⚠A link out of the typed path's repo is not one, so it is still not followed."""
     try:
-        reals = {p for p in names if _realpath(p) == p}
+        return [p for p in names if _realpath(p) == p]
     except (OSError, ValueError):            # NUL byte or an unreadable link
         return []
-    out = []
-    for k, units in idx.items() if reals else ():
-        if k in names or all(now - o["ts"] > _fo.FO_CONFLICT_S for o in units.values()):
-            continue
-        try:
-            if _realpath(k) in reals:
-                out.append(k)
-        except (OSError, ValueError):
-            continue
-    return out
 
 
 def _uncommitted(spots, known, exists, now):
@@ -225,8 +214,9 @@ def brief_file(path, cwd="", rows=None, now=None):
     spots, known = _spots(path)
     idx, units = _fo.index(now), {}
     names = list(dict.fromkeys([path] + [s[1] for s in spots]))
-    for p in names + _link_names(names, idx, now):
-        for u, o in (idx.get(p) or {}).items():
+    real = _fo.real_index(now)               # edits made under a link name are found by the real one
+    for own in [idx.get(p) for p in names] + [real.get(p) for p in _real_names(names)]:
+        for u, o in (own or {}).items():
             if u not in units or o["ts"] > units[u]["ts"]:   # one unit under two names counts once
                 units[u] = o
     eds = []

@@ -1,5 +1,7 @@
 """Rail owner join (git_rail._rail_owners): file_owner index -> per-file `own` chips + cross-session `conflict` flag."""
 import os
+import shutil
+import tempfile
 import unittest
 
 from tests import _clock
@@ -50,6 +52,22 @@ class TestRailOwners(unittest.TestCase):
         self.assertEqual(own[1]["lab"], "")
         self.assertNotIn("own", f["b.py"])                                 # edited outside Claude: no chip
         self.assertNotIn("conflict", f["a.py"])
+
+    def test_edit_through_a_linked_folder_is_a_conflict(self):
+        top = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, top, True)
+        os.makedirs(os.path.join(top, "repo"))
+        try:
+            os.symlink(os.path.join(top, "repo"), os.path.join(top, "lnk"))
+        except (OSError, NotImplementedError):
+            self.skipTest("no symlinks here")
+        self.fake = {os.path.join(top, "repo", "a.py"): {("s1", fo.FO_MAIN): self.unit(60)},
+                     os.path.join(top, "lnk", "a.py"): {("s2", fo.FO_MAIN): self.unit(30)}}
+        for root in ("repo", "lnk"):
+            files = [{"path": "a.py"}]
+            gv._rail_owners(os.path.join(top, root), files, rows=live("s1", "s2"), now=self.now)
+            self.assertEqual([o["sid"] for o in files[0]["own"]], ["s2", "s1"], root)
+            self.assertTrue(files[0]["conflict"], root)
 
     def test_same_session_agents_not_conflict(self):
         self.fake = {"/r/a.py": {("s1", "x1"): self.unit(60), ("s1", "x2"): self.unit(30)}}

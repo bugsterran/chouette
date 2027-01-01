@@ -50,6 +50,7 @@ _FO_GIT_LOCK = threading.Lock()  # guards _FO_GIT and _FO_UNTR: background refre
 _FO_PIH = {}                     # pi session fp -> (sid, cwd, since) from its line-1 header (pruned with _FO)
 # index() memo: one /api/state poll calls index() 4x (conflicts + review._owned per item); rebuild only when a scan
 # committed (gen), the stores were swapped, or the advancing cut would drop an entry (nxt) — same output as a rebuild.
+_FO_REAL = [(None, {})]              # [(index() result, the same by real path)] (see real_index)
 _FO_IDX = {"gen": 0, "key": None, "now": 0.0, "nxt": 0.0, "out": {}}
 
 
@@ -294,6 +295,37 @@ def index(now=None):
     return out
 
 
+def real_path(p):
+    """realpath, or `p` itself when it cannot be resolved (NUL byte, unreadable link)."""
+    try:
+        return os.path.realpath(p)
+    except (OSError, ValueError):
+        return p
+
+
+def real_index(now=None):
+    """index() with every file under its real path: one file edited through a link and by its own name is one entry.
+    ⚠Look a file up here, with real_path() of the repo root; index() keys keep the spelling each session typed.
+    ⚠Shared between callers, like index(): read it, never mutate it."""
+    idx = index(now)
+    hit = _FO_REAL[0]                        # one read of one tuple: no torn pair across threads
+    if hit[0] is idx:
+        return hit[1]
+    out = {}
+    for p, units in idx.items():
+        r = real_path(p)
+        if r not in out:
+            out[r] = units
+            continue
+        both = dict(out[r])                  # a copy: the units belong to index()
+        for u, o in units.items():
+            a = both.get(u)
+            both[u] = o if a is None else dict(max(a, o, key=lambda x: x["ts"]), n=(a.get("n") or 1) + (o.get("n") or 1))
+        out[r] = both
+    _FO_REAL[0] = (idx, out)
+    return out
+
+
 def _by_sid(units):
     """Units of one file folded per parent session for display: {sid: {"ts", "agents": set, "cwd"}}."""
     out = {}
@@ -387,7 +419,7 @@ def conflicts(rows, now=None):
         return []
     grp, dk = {}, {}   # dk: repo root -> normcased dirty set (Windows only), built once per repo
     ds = {}            # repo root -> dirty set, one per call: a background refresh landing mid-loop would report half a repo's files
-    for p, own in index(now).items():
+    for p, own in real_index(now).items():
         hs = _hot(own, live, now)
         if len(hs) < 2:
             continue
@@ -424,7 +456,7 @@ def wt_owners(cwd, rows=None, now=None):
     proj = {r.get("sid"): r.get("project") or "" for r in rows if isinstance(r, dict) and r.get("sid")}
     live = {r.get("sid") for r in rows if isinstance(r, dict) and r.get("sid") and r.get("state") != "done"}
     lu = _live_units(rows)
-    root, idx, own_out, warn = _git_root(cwd) or cwd, index(now), {}, []
+    root, idx, own_out, warn = real_path(_git_root(cwd) or cwd), real_index(now), {}, []
     if os.name == "nt":
         idx = {_fkey(k): v for k, v in idx.items()}
     for f in out.get("files") or []:
