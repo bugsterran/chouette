@@ -168,6 +168,20 @@ class TestFileRealNames(Patch):
             self.assertEqual(self.ask(name.replace("a.py", "b.py")), (True, False), name)
         self.assertEqual(set(self.asked), {self.repo})
 
+    def test_edit_under_a_link_name_is_found_by_the_real_name(self):
+        self.mk("repo/src", "a.py", "b.py")
+        self.link(self.repo, "lnk")
+        self.link(os.path.join(self.repo, "src", "a.py"), "repo/a")
+        ed = lambda sid, ts: {(sid, "main"): {"ts": ts, "agent": "", "cwd": self.repo}}
+        self.idx[os.path.join(self.top, "lnk", "src", "a.py")] = ed("aaaaaaaa-1", 4900.0)   # through a linked folder
+        self.idx[os.path.join(self.repo, "a")] = ed("cccccccc-2", 4800.0)                   # through a linked file
+        self.idx[os.path.join(self.top, "lnk", "src", "b.py")] = ed("dddddddd-3", 4900.0 - ab._fo.FO_CONFLICT_S)
+        for name in ("repo/src/a.py", "lnk/src/a.py", "repo/a"):
+            out = ab.brief_file(os.path.join(self.top, *name.split("/")), "", rows=[], now=5000.0)
+            self.assertEqual([(e["sid8"], e["agoSec"]) for e in out["editors"]], [("aaaaaaaa", 100), ("cccccccc", 200)], name)
+        out = ab.brief_file(os.path.join(self.repo, "src", "b.py"), "", rows=[], now=5000.0)
+        self.assertEqual(out["editors"], [])                                                # out of the window
+
     def test_symlink_to_a_build_folder_is_not_clean(self):
         self.mk("repo/build", "x.o")
         self.link(os.path.join(self.repo, "build"), "repo/latest")

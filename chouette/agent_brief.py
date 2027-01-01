@@ -178,6 +178,25 @@ def _spots(path):
     return out, known
 
 
+def _link_names(names, idx, now):
+    """Index keys edited in the window that are a link to one of `names`: the index keeps the spelling the session typed.
+    ⚠Only names that are real paths themselves count, so a link out of the typed path's repo is still not followed."""
+    try:
+        reals = {p for p in names if _realpath(p) == p}
+    except (OSError, ValueError):            # NUL byte or an unreadable link
+        return []
+    out = []
+    for k, units in idx.items() if reals else ():
+        if k in names or all(now - o["ts"] > _fo.FO_CONFLICT_S for o in units.values()):
+            continue
+        try:
+            if _realpath(k) in reals:
+                out.append(k)
+        except (OSError, ValueError):
+            continue
+    return out
+
+
 def _uncommitted(spots, known, exists, now):
     """True when git lists one of the spots, False when it is sure about all of them, else None (unknown)."""
     got = [] if known and spots else [None]
@@ -205,7 +224,8 @@ def brief_file(path, cwd="", rows=None, now=None):
     live = _fo._live_units(rows)
     spots, known = _spots(path)
     idx, units = _fo.index(now), {}
-    for p in dict.fromkeys([path] + [s[1] for s in spots]):
+    names = list(dict.fromkeys([path] + [s[1] for s in spots]))
+    for p in names + _link_names(names, idx, now):
         for u, o in (idx.get(p) or {}).items():
             if u not in units or o["ts"] > units[u]["ts"]:   # one unit under two names counts once
                 units[u] = o
