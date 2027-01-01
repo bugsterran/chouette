@@ -119,7 +119,7 @@ function ovEndBtn(n){
 // ⚠project, cwd, branch and model are user data: esc() only, never T().
 function ovSessCard(x){
   const end = ovEndOf(x), unk = !end && ovUnk(x), dim = end || unk, k = dim ? 'idle' : plNowSt(x);
-  const st = end ? T(x.state === 'abort' ? 'Aborted' : 'Ended') : unk ? T('Unknown', 'short') : x.fresh && k === 'idle' ? T('New session') : T(PLNOW_ST[k]);   // abort keeps its own word (20 LBL): the process may still hold its tab
+  const st = end ? T(x.state === 'abort' ? 'Aborted' : 'Ended') : unk ? T('Unknown', 'short') : x.fresh && k === 'idle' ? T('New session') : plNowWord(x, k);   // abort keeps its own word (20 LBL): the process may still hold its tab
   const act = !dim && (k === 'work' || OV_ACT_ST.indexOf(x.state) >= 0);
   const cwd = x.cwd || '', fn = ovFilesN(x), ftx = fn ? ovFilesTxt(fn) : '', br = ovBranch(x), r = dim ? null : ovOpenRun(x);
   const it = { cwd, plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (as 48j)
@@ -132,7 +132,7 @@ function ovSessCard(x){
   return '<div class="ovc' + (ac ? ' ' + ac : '') + kc + (on ? ' ovsel' : '') + '" data-ovs="' + esc(ovKey(x)) + '"><div class=ovhd tabindex=-1' + at + '>'
     + '<button type=button class=ovsh' + at + ' title="' + esc(cwd + (x.sid ? '\n' + sid8(x.sid) : '')) + '" aria-label="' + esc(al) + '">'
     + '<span class=ovs1>' + nm + (rg.length ? '<span class=ovrn title="" data-ovtk="' + esc('R+' + ovKey(x)) + '">+' + rg.length + '</span>' : '') + acctChip(x, 'ovac') + (typeof sessOnceChip === 'function' ? sessOnceChip(x, 'ovonce') : '')
-    + '<span class="ovst stat-w is-' + k + '">' + esc(st) + '</span>'
+    + '<span class="ovst stat-w is-' + (dim ? k : plNowTone(x, k)) + '">' + esc(st) + '</span>'
     + (ftx ? '<span class=ovfn title="' + esc(T('Files this session edited in the last 7 days')) + '">' + esc(ftx) + '</span>' : '')
     + '<span class=ovag data-ovs="' + esc(ovKey(x)) + '"></span></span></button>'
     + '<span class=ovpath title="' + esc(cwd + (br ? ' · ' + br : '')) + '"><span class=ovpp>' + esc(cwd) + '</span>'

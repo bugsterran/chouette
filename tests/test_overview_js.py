@@ -427,6 +427,17 @@ class Overview(unittest.TestCase):
         self.assertIn("<b>1</b> Working", k)
         self.assertEqual(run(H + "SESS = " + js([sess(1), sess(2, state="done")]) + "; console.log(JSON.stringify(ovLive(SESS).map(x => x.sid)));"), ["s01"])   # ovLive unchanged (49d uses it)
 
+    def test_api_error_stop_is_not_idle(self):
+        rows = [dict(sess(i, state="wait"), apiErr=w) for i, w in ((1, "limit"), (2, "sleep"), (4, "server"))] + [sess(3, state="wait")]
+        for r in rows:
+            r.pop("plrun", None)
+            r.pop("sub", None)
+            r.pop("bgs", None)
+        rows[2]["bgs"] = [{"lab": "gates", "min": 2}]   # open background work still reads «Working»
+        h = html(js(rows))
+        for sid, want in (("s01", "is-warn\">Stopped by an error"), ("s02", "is-idle\">Stopped by sleep"), ("s03", "is-idle\">Idle"), ("s04", "is-work\">Working")):
+            self.assertIn('<span class="ovst stat-w ' + want + "</span>", self._card(h, sid))
+
     def test_fresh_session_is_new_and_counted_idle(self):
         h = html(js([sess(1), sess(2, state="unknown", fresh=True)]))
         c = self._card(h, "s02")

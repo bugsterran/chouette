@@ -27,7 +27,7 @@ function plNowEnd(x, r){
 function plNowRun(x, k){
   const runs = (x.plrun || []).filter(r => r && r.name), r = runs.find(q => !q.end);
   if(r) return '<span class="plnlrun plnlrun-' + k + '" title="' + esc(T('Pipeline run') + ': ' + r.name + (r.cur ? ' · ' + plgShow(r.cur) : '')) + '"><i class="plnld plnld-' + k + (k === 'work' ? ' plnlpulse' : '') + '"></i>'
-    + esc(T(PLNOW_ST[k]) + ' · ' + (r.cur ? plgShow(r.cur) : r.name)) + '</span>';   // display name, as the canvas
+    + esc(plNowWord(x, k) + ' · ' + (r.cur ? plgShow(r.cur) : r.name)) + '</span>';   // display name, as the canvas
   if(runs.length){ const e = plNowEnd(x, runs[0]); return '<span class="plnlrun plnlrun-' + e[0] + '" title="' + esc(T('Pipeline run') + ': ' + runs[0].name + ' · ' + e[2] + (e[0] === 'idle' ? '\n' + T('No activity for over 6 h — its next stage continues this run') : '')) + '">' + esc(e[1]) + '</span>'; }
   return sessPlChip(x);
 }
@@ -91,6 +91,9 @@ function plNowSt(x){
   return run || sub || gms || (x.bgs || []).length ? 'work' : 'idle';
 }
 const PLNOW_ST = { work: 'Working', need: 'Needs you', idle: 'Idle' };
+// Word and 02-status tone of a live row. ⚠A turn that an API error ended is idle by state but did not finish: say what «Attention» says, never «Idle».
+function plNowWord(x, k){ return k === 'idle' && x.apiErr ? T(x.apiErr === 'sleep' ? 'Stopped by sleep' : 'Stopped by an error') : T(PLNOW_ST[k]); }
+function plNowTone(x, k){ return k === 'idle' && x.apiErr && x.apiErr !== 'sleep' ? 'warn' : k; }
 // Plain-text run summary for the row's aria-label (the visible summary carries its state by colour/dot too).
 function plNowRunTxt(x){
   const runs = (x.plrun || []).filter(r => r && r.name), r = runs.find(q => !q.end), n = x.plNone;
@@ -100,14 +103,14 @@ function plNowRunTxt(x){
   return n && n.u ? T('Undeclared') : '';
 }
 // Rail dot label (data-pnls); bare = without the live line's elapsed part, the form kept in the poll HTML (48ja nowlRefresh fills it in place).
-function plNowRailTxt(x, bare){ return [T(PLNOW_ST[plNowSt(x)]), plNowRunTxt(x), typeof nowlTxt === 'function' ? nowlTxt(x, undefined, undefined, bare) : ''].filter(Boolean).join(' · '); }
+function plNowRailTxt(x, bare){ return [plNowWord(x, plNowSt(x)), plNowRunTxt(x), typeof nowlTxt === 'function' ? nowlTxt(x, undefined, undefined, bare) : ''].filter(Boolean).join(' · '); }
 function plNowList(ss){
   const live = plNowLive(ss === undefined ? SESS : ss), c = plNowFolded();
   const fold = '<button type=button class=plnlf data-pnfold aria-expanded="' + (c ? 'false' : 'true') + '" title="' + esc(T(c ? 'Expand list' : 'Collapse list'))
     + '" aria-label="' + esc(T(c ? 'Expand list' : 'Collapse list')) + '">' + (c ? '›' : '‹') + '</button>';
   const head = '<div class=plnlh>' + (c ? '' : '<b>' + esc(T('Working now')) + '</b><small class=plnln>' + live.length + '</small>') + fold + '</div>';
   // Collapsed rail: one dot per live session; hover/focus shows the floating label (plNowTip, data-pnlp/pnls); a dot click expands and picks it.
-  if(c) return '<aside class="plnl plnlc">' + head + live.map(x => { const k = plNowSt(x), on = !!PLS.nowSid && x.sid === PLS.nowSid, st = T(PLNOW_ST[k]); return '<button type=button class="plnlrd plnld-' + k + (k === 'work' ? ' plnlrp' : '') + (on ? ' on' : '') + '" data-pncwd="' + esc(x.cwd || '')
+  if(c) return '<aside class="plnl plnlc">' + head + live.map(x => { const k = plNowSt(x), on = !!PLS.nowSid && x.sid === PLS.nowSid, st = plNowWord(x, k); return '<button type=button class="plnlrd plnld-' + k + (k === 'work' ? ' plnlrp' : '') + (on ? ' on' : '') + '" data-pncwd="' + esc(x.cwd || '')
     + '" data-pnplat="' + esc(x.plat || '') + '" data-pnlp="' + esc(x.project || '') + '" data-pnls="' + esc(plNowRailTxt(x, true)) + '"' + (typeof nowlKey === 'function' ? ' data-nlk="' + esc(nowlKey(x)) + '"' : '') + ' aria-label="' + esc((x.project || '') + ' · ' + st) + '"' + (on ? ' aria-current=true' : '') + '></button>'; }).join('') + '</aside>';
   const hc = typeof hcRow === 'function' ? hcRow('pl') : '';   // «Connect» notice for CLIs without Chouette hooks (90f); expanded list only
   if(!live.length) return '<aside class=plnl>' + head + '<div class=plnle>' + esc(T('No sessions working now')) + '</div>' + hc + '</aside>';
@@ -115,7 +118,7 @@ function plNowList(ss){
   // wtKid: a linked-worktree run carries the «worktree» tag — its project name equals the main repo's.
   return '<aside class=plnl>' + head + live.map(x => {
     const on = !!PLS.nowSid && x.sid === PLS.nowSid, k = plNowSt(x), it = { cwd: x.cwd || '', plat: x.plat || '', state: k === 'work' && x.state === 'wait' ? 'run' : x.state, blocked: x.blocked, idle: x.ageSec };   // dot agrees with plNowSt (list item only, x untouched)
-    const nl = typeof nowlHtml === 'function' ? nowlHtml(x) : '', st = T(PLNOW_ST[k]), al = [x.project || '', st, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');   // ⚠project is user data: never through T(); nl = 48ja live line
+    const nl = typeof nowlHtml === 'function' ? nowlHtml(x) : '', st = plNowWord(x, k), al = [x.project || '', st, plNowRunTxt(x), nl ? nowlTxt(x, undefined, undefined, true) : ''].filter(Boolean).join(' · ');   // ⚠project is user data: never through T(); nl = 48ja live line
     return '<div class="plnlr' + (on ? ' on' : '') + '"><button type=button class="plnli tlnm' + (on ? ' on' : '') + '" data-pncwd="' + esc(x.cwd || '') + '" data-pnplat="' + esc(x.plat || '') + '" title="' + esc((x.project || '') + '\n' + st) + '" aria-label="' + esc(al) + '"'
       + (on ? ' aria-current=true' : '') + '>' + tlSessNmB({ sess: true, cwd: x.cwd || '', plat: x.plat || '', proj: x.project || '', items: [it], wtKid: typeof tlWtOf === 'function' && tlWtOf(x.cwd || '') ? 1 : 0 }, it, 0, 0, true)
       + (typeof gmsParChip === 'function' ? gmsParChip(x, 'plngpar') : '') + plNowRun(x, k) + nl + '</button>' + plNowAgentRows(x) + (typeof plNowGms === 'function' ? plNowGms(x) : '') + '</div>';   // typeof: harnesses load plNowList alone
