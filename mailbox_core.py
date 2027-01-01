@@ -342,6 +342,61 @@ def is_closed(r, st=None):
     return bool(st.get(k, {}).get("closed"))
 
 
+# ⚠advance_cursor and read_upto have no caller in this repo: the mailbox MCP server (a separate package) imports them by
+#   name, and one missing name turns all of its receipts, presence and read cursors into no-ops. Keep both.
+def advance_cursor(who, t):
+    """**Only advance** the read cursor to t (never move it back).
+
+    ★Why: since alerts carry the body, peers read without opening `inbox` — but the cursor only moved
+      in `inbox`. So **even after reading and replying it stayed "unread"** (measured 2026-08-07:
+      a peer replied to 1d5dd704 while its cursor was stuck at 11:23). A reply/confirmation is evidence of reading.
+    """
+    t = int(t or 0)
+    if not who or t <= 0:
+        return 0
+    f = os.path.join(HOME, f"read-{who}.cursor")
+    try:
+        cur = int(open(f, encoding="utf-8", errors="replace").read().strip())
+    except Exception:
+        cur = 0
+    if t <= cur:
+        return cur
+    # ⚠tmp + os.replace: an in-place "w" truncates first, so a concurrent reader saw "" -> 0 and every message turned unread.
+    tmp = "%s.%d.tmp" % (f, os.getpid())
+    try:
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write(str(t))
+        os.replace(tmp, f)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return cur
+    return t
+
+
+def read_upto(msg):
+    """Advance **the author's** read cursor based on the post just written (`msg`).
+
+    ★`mine()` decides "is this for me (SELF)", so it can't be used from someone else's view — here we look directly
+      at where msg sits (same room / DM to the author). Conservatively counts **only posts earlier than the author's own**.
+    """
+    who, t = msg.get("from"), int(msg.get("t") or 0)
+    room = msg.get("room")
+    vis = []
+    for r in rows():
+        rt = int(r.get("t", 0))
+        if rt >= t or r.get("from") == who:
+            continue
+        if room:
+            if r.get("room") == room:
+                vis.append(rt)
+        elif r.get("to") == who:
+            vis.append(rt)
+    return advance_cursor(who, max(vis)) if vis else cursors().get(who, 0)
+
+
 def where(r):
     return f"방 {r['room']}" if r.get("room") else f"to={r.get('to')}"
 

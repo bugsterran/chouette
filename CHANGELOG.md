@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Mailbox: the mailbox MCP server records confirmations, presence and read positions again. Since 0.29.0 it wrote none of them. Restart open sessions to pick this up.
 - Pipelines: the note about a run whose pipeline file was not found is visible under the "Running N" list again; it was always pushed just below the edge of the box.
 - Attention: a Claude Code session that stops on an API error no longer looks like a normal finish. It shows as "Stopped by an error" with the reason (usage limit, server error, signed out or another API error) and what to do next, stays until you reply or the session goes on, and follows the "Aborted" alert setting. A turn cut off because the computer slept is listed quietly as "Stopped by sleep". The session cards, the "Working now" list and the session drawer use the same words instead of "Idle".
 - Overview: the list in the "Changes" layer no longer shows the to-do labels of ended sessions right under the open session's files, where they looked like rows with their files missing. Ended sessions sit behind one "Ended sessions N" row, each session row has an arrow that opens and closes its files, and its time is always visible.
