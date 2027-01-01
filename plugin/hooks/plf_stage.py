@@ -11,6 +11,8 @@ _FD_NOTE = []          # finding lines of this hook call (gate catch, judge «n�
 FN_MAX = 32            # finding item keys kept per run in r["fn"] (one line per item per run)
 FD_GATE = ("Chouette finding: gate of stage %s (pipeline %s) failed in this run. Suggested: fix the cause and re-run "
            "that stage; it stays open in Overview until a later run passes it.")
+FD_GATE_UNK = ("Chouette note: the gate result of stage %s (pipeline %s) is not known: no gate run was recorded in this "
+               "pass. It is not counted as a gate failure.")
 
 
 def _fd_note(r, key, line=None):
@@ -29,11 +31,17 @@ def _fd_note(r, key, line=None):
         return False
 
 
-def _gate_catch(r, name, s, title):
+def _gate_catch(r, name, s, title, rc=1):
     """Count a failed gate of stage `s` (title `title`) in r["gc"] and queue its line once per run; a stage without a
-    `gate` (e.g. a review) is never a gate catch. ⚠never raises — runs live."""
+    `gate` (e.g. a review) is never a gate catch. `rc` = this pass's recorded gate result: 0 = no catch.
+    ⚠None = no row = unknown: not counted, only said once per run. ⚠never raises — runs live."""
     try:
         if not (isinstance(s, dict) and isinstance(s.get("gate"), str) and s["gate"].strip()):
+            return
+        if rc == 0:
+            return
+        if rc is None:
+            _fd_note(r, "u|" + title, FD_GATE_UNK % (title, name))
             return
         gc = r["gc"] if isinstance(r.get("gc"), dict) else {}
         if title not in gc and len(gc) >= SS_MAX:

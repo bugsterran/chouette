@@ -241,6 +241,9 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   ⇒ Extras get the same per-file guards; missing/unparsable/layout-refused/symlinked = `skipped`, a 409/500 on write = `failed`, reported in `files` and on the page as «Applied, but not to».
   ⚠Never create an extra's settings.json and never write through a symlink (deduped by realpath first, so a link to the primary is dropped, not skipped). ⚠The OTEL port stays primary only.
   ⚠The symlink skip checks `settings.json` only: an account dir that is itself a symlink to a folder outside the known roots is still written.
+- ★**A settings.json changed while the preview was open was written over** (`cc_settings.cc_set` · `cc_set_accts`). Cause: the file was read again at save time, so the person confirmed a diff of older bytes.
+  ⇒ GET /api/prefs and the dry reply carry the sha of the bytes shown; the save sends it back as `base`, and one mismatch or missing entry = 409 `changed` with no account written.
+  ⚠Take the sha from the same read as the values. ⚠A change between this check and an extra's own write still ends as «failed» for that account.
 - ★**Re-serialising settings.json changed other keys' bytes** (2026-10-05, `cc_settings.cc_set`). `json.dumps(indent=2)` turned 4-space indent into 2, expanded one-line objects and escaped `é` into raw text — equal after parsing, not equal byte for byte. Out-of-range `autoCompactWindow` was clamped and stored with 200.
   ⇒ `_splice` replaces only the target value's span (absent key: appended after the last member, copying its indent and colon spacing); duplicate key or unparseable layout = 400, file untouched. `_v_win` refuses outside 50000..1000000.
   ⚠Never write the whole file back from a dict, and never clamp a settings value — the page confirms the exact number.

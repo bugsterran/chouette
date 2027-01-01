@@ -51,7 +51,7 @@ class ErrVars(unittest.TestCase):
     def test_skipped_row_is_template(self):
         self._put(self.sp)
         self._put(self.xp, "{bad")
-        code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
+        code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000, "base": get("/api/prefs")[1]["cc_base"]}, origin=ORIGIN)
         self.assertEqual(code, 200, out)
         row = out["files"][1]
         self.assertEqual((row["status"], row["err"], row["vars"]), ("skipped", CCBAD, {"e": "JSONDecodeError"}))

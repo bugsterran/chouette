@@ -520,10 +520,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠The shared dialog (08c) must register first on window capture or it loses its Esc to the palette (`tests/test_overlay_solo_js.py` takes the order from the page).
 - ⚠Do not put «Saved views» in `popReg`: its opener calls `ovCloseAll('vw')` right after opening and would close it again.
 
-## Preferences with two pages open (`15-alarms.js` apolSync · `20-session-state.js` sessFilSync · `41-sesdrawer.js` sesdrSave)
+## Preferences with two pages open (`15-alarms.js` apolSync · `20-session-state.js` sessFilSync · `41-sesdrawer.js` sesdrSave · `90g-pref-sync.js` prefSync)
 - Cause: a preference read once at load and written back whole put the other page's old fields back (alert level, drawer pin, session filter).
 - ⇒ Re-read it in `UIS.onChange`, or write only the key that changed.
 - ⚠An `onChange` listener never writes a preference: two pages would answer each other for ever (`tests/test_prefs_two_pages_js.py`).
+- ⇒ Display preferences are applied by the receiving page in place (`prefSync`, `setLang`/`setLook`/`setFs` with `quiet`), with no reload.
+- ⚠A repaint waits while a field it would rebuild holds uncommitted text, during IME input, an open select, a press or a drag. Exempt fields are listed by name (`PSY_KEEP`); add one only when no repaint rebuilds it, or when its text is stored on input and its own repaint puts it back.
+- ⚠A search box filled from a variable without `value=` differs from `defaultValue` for as long as it has text (`#histq`): counted, it would hold the change for ever, also after a reload.
+- ⚠A press counts only for button 0 and ends on a move without a button, a key or window blur too: a menu or a native select popup swallows the release.
+- ⚠Closed popovers and hidden toolbars keep their old text in the DOM (`PSY_SHUT`): counted, they would hold the change for ever.
 
 ## `kbHold` after hiding the focused node (`97` vwApply · `98b` tourEnd)
 - Cause: an element hidden with `hidden` or `display:none` stays `document.activeElement` until the next frame; `kbHold` sees focus outside BODY and gives up, then focus falls to BODY.
@@ -672,6 +677,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Cause: findings add to the Pipelines tab's aria-label even when no run badge exists; a badge object with no `txt`/`dot` drew an empty 16px capsule.
 - ⇒ `ovBadgeHtml` draws nothing unless the badge has `txt` or `dot`; the `say` part still reaches the tab's aria-label.
 - ⚠Findings render after `ovPipeBody`, never before: ★2026-12-22, 5 open findings (two lines each) left one run row visible at 1920x1080 because the panel is capped at 50% height.
+- ⚠A failed first load shows «Could not load» under the repo name (`FD.fail`), never an empty block: absent reads as «no findings». A cached reply stays, and the retry comes after `FD_TTL`.
 - ⚠Findings keys are per repo: `FD.open` is `proj + '\n' + k` (the server key hashes pipeline/stage/id, not the repo).
 
 ## Harness report: an unknown count must not draw as 0 or as a claim (47b `hnUnchecked` · `hnWin` · `hnDirty`, 47e `late`, harness_flow `guards`)
@@ -724,3 +730,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠A style switch leaves the status bar's HTML the same, so `buildSbar` skips `sbFit`. ⇒ `lookFit` clears `.sbh` and calls `sbFit` itself; clearing `_sh` instead would replace every node of the bar. It also refits the drawer and the Timeline and sends one `resize`, which the canvas, MCP graph, Branches and Structure already refit on.
 - Overview cards carry group names and marked parts (`.ovdl`, `.ovdn`, `.nln`/`.nlg`/`.nle`) that only this style shows. ⚠A new `<span>` inside a `.tlnm` row takes the 10.5px grey of `.tlnm span` in the default style too: give it `inherit` (43c) and compare the default look per text node, not per line.
 - ⚠Do not dim a subagent row with opacity (`.plnagr.quiet` at .55 was 2.3-2.7:1): its text takes `--nx-t3`, only the logo fades.
+
+## Insights «Frequent failures» grew past its column (`40-tokens.css` `.rtsg` · `86-retro.js` `rtSigs`)
+- Cause: an auto-layout table grows with a nowrap cell; `max-width:520px` on the cell left it wider than a narrow column (★754 px in 724 px at 1440).
+- ⇒ The table is `min(100%,820px)` and the cell shrinks (`max-width:0`); only `.rtsn` gets the ellipsis.
+- ⚠Keep the chip outside `.rtsn`, or the ellipsis cuts it. ⚠Not 100% wide: at 1920 Type sat 1487 px from the name.

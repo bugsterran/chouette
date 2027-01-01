@@ -482,6 +482,7 @@ html[data-ui=next] .plw .plnd.hasloop .plpbk[data-plport]{opacity:0}   /* ⚠lan
 /* User stage colour: --pfc (stage.ui.color) replaces the family hue everywhere --pf is read (bar, tint, glow, rain, ports, edges) */
 [style*="--pfc"]{--pf:var(--pfc)}
 .plcol{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.plcol select{min-width:0;max-width:100%;font-size:12px}   /* a 40-character stage name must not widen the panel */
 .plsw{width:18px;height:18px;border-radius:50%;border:1px solid var(--nx-rule);padding:0;cursor:pointer}
 .plsw.on{outline:2px solid var(--nx-t1);outline-offset:1px}
 .plcol input[type=color]{width:26px;height:20px;padding:0;border:1px solid var(--nx-rule);background:none;cursor:pointer}

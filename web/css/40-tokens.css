@@ -127,9 +127,10 @@ body:not(.wkside) .lside > .wku{display:none}
 .brt .brn s{text-decoration:none;color:#7e8896;font-size:10.5px}
 .brt .brd{color:#8b95a7;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;max-width:280px}
 .brt .brg{width:34%}
-/* Insights «Frequent failures»: content-width table — at 100% the Type cell sat 1487px from the name at 1920 */
-.brt.rtsg{width:auto;min-width:min(100%,560px);max-width:min(100%,1100px)}
-.rtw .brt.rtsg .brd{width:auto;max-width:520px}   /* ⚠overrides 87-retro's width:100%, which stretched the table back to the cap */
+/* Insights «Frequent failures»: capped, not 100% — at 100% the Type cell sat 1487px from the name at 1920 */
+.brt.rtsg{width:min(100%,820px)}   /* ⚠no max-width in px on .brd: the cell must shrink (87-retro max-width:0), or a long name widens the table past its column */
+.rtsc{display:flex;align-items:baseline;min-width:0}.rtsc>*{flex:none}
+.rtsc>.rtsn{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}   /* only the name is cut, never the chip; white-space comes from .brd (BBS wraps) */
 /* ⚠auto table layout grows to fit a nowrap name, so a long project path pushed the table past its card; max-width:0 lets the cell shrink and ellipsize. */
 .brt.rtpj .brn{max-width:0;width:30%;overflow:hidden;text-overflow:ellipsis}
 /* «Daily» table: ⚠fixed height (~8 rows, not max-height) + inner scroll so switching 7/30 days never moves what is below. */

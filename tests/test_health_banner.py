@@ -39,7 +39,7 @@ class Banner(_Patch):
     def setUp(self):
         super().setUp()
         self.g["time"] = types.SimpleNamespace(time=lambda: NOW)
-        self.g["ext_hook_check"] = self.g["receipts_check"] = lambda: None
+        self.g["ext_hook_check"] = self.g["receipts_check"] = lambda **k: None
         self.g["_SOFT"], self.g["_stale"], self.g["_THREAD_DEAD"] = {}, {}, {}
 
     def run_health(self, *keys):

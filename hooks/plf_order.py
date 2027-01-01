@@ -41,6 +41,11 @@ def _reopen(st, r, g):
     r["skipok"] = [x for x in r["skipok"] if plf_store._idx(st, x) < g]
 
 
+def _gate_rc(r, name, title, now):
+    """Recorded gate rc of `title`'s current pass, None = no row; a red row of an earlier pass is outside the window."""
+    return plf_ledger._gate_results(r, name, r.get("repo") or r.get("proj"), now).get(title)
+
+
 def pre(tool, cwd, name, title, st, r, now, shell=False, sh_decl=False):
     """Advance run `r` for a tagged Pre; returns a deny reason or None (nothing changed on a deny).
     `sh_decl`: the CLI declares skips by a shell command (pi), so the deny names that form."""
@@ -70,9 +75,7 @@ def pre(tool, cwd, name, title, st, r, now, shell=False, sh_decl=False):
         if f and f["goto"] == title:
             r["loops"][r["cur"]] = int(r["loops"].get(r["cur"]) or 0) + 1
             plf_stage._lb(r, r["cur"], title, now)
-            # a gated stage sent back = its gate failed, unless its recorded gate passed (e.g. sent back for a review finding)
-            if plf_ledger._gate_results(r, name, r.get("repo") or r.get("proj"), now).get(r["cur"]) != 0:
-                plf_stage._gate_catch(r, name, st[c], r["cur"])
+            plf_stage._gate_catch(r, name, st[c], r["cur"], _gate_rc(r, name, r["cur"], now))
             then = f.get("then")
             r["ret"] = then if isinstance(then, str) and plf_store._idx(st, then) >= 0 else r["cur"]
             plf_stage._mark(r, r["cur"], "back", now)   # sent back (e.g. review fixes), not failed; a later pass marks it done
@@ -205,8 +208,9 @@ def end(name, title, st, after, r, fail, now):
         t = post(name, title, st, after, r, False, now)
         return "\n".join(x for x in t.split("\n") if not x.startswith("FAIL")) if t else t
     r["inflight"][title] = 0
+    rc = _gate_rc(r, name, title, now)
     plf_stage._mark(r, title, "fail", now)
-    plf_stage._gate_catch(r, name, st[i], title)
+    plf_stage._gate_catch(r, name, st[i], title, rc)
     f = plf_store._onfail(st[i])
     if not f:
         return "FAIL → %s has no onFail: stop and report." % title

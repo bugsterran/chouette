@@ -7,11 +7,12 @@ import time
 from chouette import claude_roots, hook_managed
 from chouette.config import CFG, IS_WIN
 from chouette.warn import SOFT_WIN_S, WARN_TTL_S, _SOFT, _THREAD_DEAD, _WARN_LOG, _warn_lock, warn_once, warn_resolved
-from chouette.ident import _sid8
-from chouette.mail_receipts import all_ids as receipts_ids, check as receipts_check
+from chouette.bus import _load
+from chouette.ident import _sid8, mbox_of
+from chouette.mail_receipts import all_ids as receipts_ids, check as receipts_check, unknown_ids as receipts_unknown
 from chouette.live import (_STALE_LABEL, _STALE_SHOW_S, _sid_claim_stale, _stale, _stale_lock, agent_view,
-                        mailbox_watches, sid_alive)
-from chouette.live_agents import agent_view_unknown
+                        live_cwds, mailbox_watches, sid_alive)
+from chouette.live_agents import agent_view_unknown, waiting_view
 from chouette.ext import ext_hook_check
 from chouette.sess_clear import clear_links
 
@@ -151,6 +152,51 @@ def perm_hook_check(now=None):
     return miss
 
 
+_open_mbox = [None]   # mailbox ids of the open rows at the last selfcheck(); None = no row list seen yet
+
+
+def _nested(a, b):
+    """Is one of these two real paths the other, or inside it?"""
+    a, b = (os.path.normcase(x).rstrip(os.sep) + os.sep for x in (a, b))
+    return a.startswith(b) or b.startswith(a)
+
+
+def _mbox_seen():
+    """(ids in use, real folders of running sessions, {id: its identity.json folders}, ids of other keys), or None = unknown."""
+    av, cwds, rows = agent_view(), live_cwds(), _open_mbox[0]
+    if av is None or agent_view_unknown() or cwds is None or rows is None:
+        return None
+    seen = set(cwds) | {it.get("cwd") for it in list(av.values()) + list(waiting_view().values()) if isinstance(it, dict)}
+    seen = {c for c in seen if isinstance(c, str) and c}
+    dirs, other = {}, set()
+    for k, v in _load("identity.json", {}).items():
+        if isinstance(v, str) and os.path.isabs(k):
+            dirs.setdefault(v, []).append(os.path.realpath(k))
+        elif isinstance(v, str):
+            other.add(v)         # `pi:`, `codex:`, `default`: a CLI the official list does not cover may use it
+    return rows | {mbox_of(c)[0] for c in seen}, [os.path.realpath(c) for c in seen], dirs, other
+
+
+def _mbox_live():
+    """fn(mailbox id) -> True (a session may use it) | False (its session has ended) | None (unknown); looks up once, on the first id."""
+    got = []
+
+    def live(mid):
+        try:
+            if not got:
+                got.append(None)     # stays None (unknown) when the lookup raises
+                got[0] = _mbox_seen()
+            if got[0] is None:
+                return None
+            used, cwds, dirs, other = got[0]
+            if mid in used or any(_nested(c, d) for d in dirs.get(mid, ()) for c in cwds):
+                return True
+            return False if mid in dirs and mid not in other else None
+        except Exception:            # ⚠unknown, never «ended»
+            return None
+    return live
+
+
 def health():
     """Server self-status — surfaces **silent failures up to the screen** (2026-09-07).
 
@@ -169,7 +215,7 @@ def health():
     except Exception as e:      # own key: one shared key would hide which check failed
         warn_once("hooks-check-perm", "Hook settings check failed ({err})", soft=True, vars={"err": type(e).__name__})
     try:
-        receipts_check()         # one stat unless acks.jsonl changed
+        receipts_check(live=_mbox_live())   # one stat unless acks.jsonl changed; the lookup runs only with a warning on
     except Exception as e:
         warn_once("receipts-check", "Mail receipt check failed ({err})", soft=True, vars={"err": type(e).__name__})
     with _warn_lock:
@@ -198,9 +244,9 @@ def health():
                        for k, v in _SOFT.items() if (v.get("last") or 0) >= _scut),
                       key=lambda x: -x["last"])
     for w in warns:                  # ⚠outside _warn_lock: receipts_ids takes the receipts lock, which comes first
-        ids = receipts_ids(w.get("key"))
-        if ids:
-            w["ids"] = ids           # only receipt warnings, and those are copies (_with_action)
+        for k, v in (("ids", receipts_ids(w.get("key"))), ("unk", receipts_unknown(w.get("key")))):
+            if v:
+                w[k] = v             # only receipt warnings, and those are copies (_with_action)
     # ★**Staleness**, separate from tier 2 (2026-09-21) — puts "currently using the previous value" on the banner.
     #   ⚠`at` is **the last success time (absolute)**. Elapsed seconds are counted by the screen per the ⚠ above.
     #   ⚠Only fallbacks taken within the recent `_STALE_SHOW_S` — collectors not called since are not left as stale.
@@ -265,6 +311,10 @@ def selfcheck(rows):
 
     ⚠Failure does not kill the poll — a self-check that prevents the screen from rendering would defeat its purpose."""
     try:
+        # ⚠Before the return below: _mbox_live needs it when a session works outside the folder it was started in.
+        # ⚠Empty is unknown only until the first list: later it means no session in 12 h, and unknown would name ended ids again.
+        if rows or _open_mbox[0] is not None:
+            _open_mbox[0] = {r["mbox"] for r in rows if r.get("mbox") and r.get("state") != "done"}
         av = agent_view()
         if av is None:
             return                    # unknown — no decision

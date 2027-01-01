@@ -3,6 +3,7 @@
 ⚠SETTINGS_PATH, TRASH_DIR and prefs.CONFIG_PATH point at a temp dir — the live ~/.claude/settings.json and
 config.local.json are never read or written.
 """
+import hashlib
 import json
 import os
 import shutil
@@ -23,6 +24,11 @@ SETTINGS = {
     "model": "opus", "env": {"A": "1", "한글": "값"}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "x.py"}]}]},
     "autoCompactWindow": 450000, "permissions": {"allow": ["Bash(ls:*)"], "deny": []}, "n": 1.5, "flag": None,
 }
+
+
+def save(body, origin):
+    """POST a Claude Code key the way the page does: with the base of the GET it previewed."""
+    return post("/api/prefs/set", dict(body, base=get("/api/prefs")[1]["cc_base"]), origin=origin)
 
 
 class CcSettings(unittest.TestCase):
@@ -68,7 +74,7 @@ class CcSettings(unittest.TestCase):
     def test_only_one_key_changes(self):
         self._put(mode=0o640)
         before = json.loads(self._bytes())
-        code, out, _ = post("/api/prefs/set", {"key": "cc_auto_compact", "value": False}, origin=ORIGIN)
+        code, out, _ = save({"key": "cc_auto_compact", "value": False}, origin=ORIGIN)
         self.assertEqual((code, out["ok"], out["value"]), (200, True, False))
         after = json.loads(self._bytes())
         self.assertIs(after["autoCompactEnabled"], False)
@@ -85,7 +91,7 @@ class CcSettings(unittest.TestCase):
         with open(real, "w", encoding="utf-8") as f:
             json.dump(SETTINGS, f, indent=2)
         os.symlink(real, self.sp)
-        code, out, _ = post("/api/prefs/set", {"key": "cc_auto_compact", "value": False}, origin=ORIGIN)
+        code, out, _ = save({"key": "cc_auto_compact", "value": False}, origin=ORIGIN)
         self.assertEqual((code, out["ok"]), (200, True))
         self.assertTrue(os.path.islink(self.sp))                          # link kept, target rewritten
         with open(real, encoding="utf-8") as f:
@@ -95,14 +101,14 @@ class CcSettings(unittest.TestCase):
     def test_indent2_file_changes_one_line(self):
         self._put()
         old = self._bytes().decode("utf-8").splitlines()
-        post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
+        save({"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
         new = self._bytes().decode("utf-8").splitlines()
         self.assertEqual([(a, b) for a, b in zip(old, new) if a != b], [('  "autoCompactWindow": 450000,', '  "autoCompactWindow": 300000,')])
 
     def _set_exact(self, text, key, value, want):
         """Write text, set key, assert the file is exactly want (every byte outside the value unchanged)."""
         self._put(text=text)
-        code, out, _ = post("/api/prefs/set", {"key": key, "value": value}, origin=ORIGIN)
+        code, out, _ = save({"key": key, "value": value}, origin=ORIGIN)
         self.assertEqual(code, 200, out)
         self.assertEqual(self._bytes().decode("utf-8"), want)
 
@@ -121,7 +127,7 @@ class CcSettings(unittest.TestCase):
     def test_duplicate_key_refused(self):
         text = '{"autoCompactWindow": 450000, "autoCompactWindow": 300000}'
         self._put(text=text)
-        code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 200000}, origin=ORIGIN)
+        code, out, _ = save({"key": "cc_compact_window", "value": 200000}, origin=ORIGIN)
         self.assertEqual((code, out["ok"]), (400, False))
         self.assertEqual(self._bytes().decode("utf-8"), text)
         self.assertFalse(os.path.exists(self.trash))
@@ -129,20 +135,20 @@ class CcSettings(unittest.TestCase):
     def test_backup_written(self):
         self._put()
         orig = self._bytes()
-        code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 200000}, origin=ORIGIN)
+        code, out, _ = save({"key": "cc_compact_window", "value": 200000}, origin=ORIGIN)
         self.assertEqual(code, 200)
         bak = os.path.join(self.trash, "20260929-120000", "settings.json")
         self.assertEqual(out["backup"], bak)
         with open(bak, "rb") as f:
             self.assertEqual(f.read(), orig)
-        post("/api/prefs/set", {"key": "cc_compact_window", "value": 250000}, origin=ORIGIN)
+        save({"key": "cc_compact_window", "value": 250000}, origin=ORIGIN)
         self.assertTrue(os.path.exists(os.path.join(self.trash, "20260929-120000-2", "settings.json")))
 
     def test_origin_required(self):
         self._put()
         orig = self._bytes()
         for origin in (None, EVIL):
-            code, _out, _ = post("/api/prefs/set", {"key": "cc_auto_compact", "value": False}, origin=origin)
+            code, _out, _ = save({"key": "cc_auto_compact", "value": False}, origin=origin)
             self.assertEqual(code, 403)
         self.assertEqual(self._bytes(), orig)
         self.assertFalse(os.path.exists(self.trash))
@@ -151,30 +157,30 @@ class CcSettings(unittest.TestCase):
         self._put()
         orig = self._bytes()
         for v in (10, 49_999, 1_000_001, 99_999_999):     # ⚠refused, not clamped
-            code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": v}, origin=ORIGIN)
+            code, out, _ = save({"key": "cc_compact_window", "value": v}, origin=ORIGIN)
             self.assertEqual((code, out["ok"]), (400, False), v)
             self.assertIn("50000", out["err"])
             self.assertIn("1000000", out["err"])
         self.assertEqual(self._bytes(), orig)
         self.assertFalse(os.path.exists(self.trash))
         for v in (50_000, 1_000_000):
-            code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": v}, origin=ORIGIN)
+            code, out, _ = save({"key": "cc_compact_window", "value": v}, origin=ORIGIN)
             self.assertEqual((code, out["value"]), (200, v))
         for body in ({"key": "cc_compact_window", "value": "300000"}, {"key": "cc_compact_window", "value": True},
                      {"key": "cc_auto_compact", "value": 1}, {"key": "cc_auto_compact", "reset": True},
                      {"key": "autoCompactWindow", "value": 300000}, {"key": "model", "value": "x"}):
-            code, out, _ = post("/api/prefs/set", body, origin=ORIGIN)
+            code, out, _ = save(body, origin=ORIGIN)
             self.assertEqual(code, 400, body)
 
     def test_unparsable_refused_untouched(self):
         for text in ('{"autoCompactWindow": 450000,', "[1, 2]"):
             self._put(text=text)
-            code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
+            code, out, _ = save({"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
             self.assertEqual((code, out["ok"]), (400, False))
             self.assertEqual(self._bytes().decode("utf-8"), text)
         self.assertFalse(os.path.exists(self.trash))
         os.remove(self.sp)
-        code, _out, _ = post("/api/prefs/set", {"key": "cc_auto_compact", "value": False}, origin=ORIGIN)
+        code, _out, _ = save({"key": "cc_auto_compact", "value": False}, origin=ORIGIN)
         self.assertEqual(code, 400)
         self.assertFalse(os.path.exists(self.sp))
 
@@ -187,20 +193,68 @@ class CcSettings(unittest.TestCase):
                 f.write(" ")
             return real(p)
         with mock.patch.object(CC, "_backup", race):
-            code, _out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
+            code, _out, _ = save({"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
         self.assertEqual(code, 409)
         self.assertEqual(json.loads(self._bytes())["autoCompactWindow"], 450000)
+
+    def test_changed_since_preview_is_409(self):
+        self._put()
+        base = get("/api/prefs")[1]["cc_base"]
+        self._put(dict(SETTINGS, model="sonnet"))                         # another key moved on while the dialog was open
+        now = self._bytes()
+        code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000, "base": base}, origin=ORIGIN)
+        self.assertEqual((code, out), (409, {"ok": False, "changed": True, "err": "file changed since the preview — open it again"}))
+        self.assertEqual(self._bytes(), now)
+        self.assertFalse(os.path.exists(self.trash))
+        self.assertFalse(os.path.exists(self.cp))                         # no compact_history row either
+        os.remove(self.sp)
+        self.assertEqual(post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000, "base": base}, origin=ORIGIN)[0], 400)
+        self.assertFalse(os.path.exists(self.sp))
+
+    def test_save_without_base_is_refused(self):
+        self._put()
+        orig = self._bytes()
+        good = get("/api/prefs")[1]["cc_base"]
+        other = {os.path.join(self.tmp, "gone", "settings.json"): "0" * 64}
+        for base, want in ((None, 409), ({}, 409), (dict(good, **other), 409), ("x", 400), ([], 400), ({self.sp: 1}, 400)):
+            with self.subTest(base=base):
+                code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000, "base": base}, origin=ORIGIN)
+                self.assertEqual((code, out["ok"], out.get("changed")), (want, False, True if want == 409 else None))
+        self.assertEqual(post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)[0], 409)
+        self.assertEqual(self._bytes(), orig)
+        self.assertFalse(os.path.exists(self.trash))
+
+    def test_base_is_of_the_bytes_shown(self):
+        body = json.dumps(SETTINGS, ensure_ascii=False, indent=2).encode("utf-8")
+        for raw in (body, b"\xef\xbb\xbf" + body):
+            with open(self.sp, "wb") as f:
+                f.write(raw)
+            self.assertEqual(get("/api/prefs")[1]["cc_base"][self.sp], hashlib.sha256(raw).hexdigest())
+        real, seen = CC._read_at, []
+
+        def moving(p):                                                    # the file changes right after every read
+            r = real(p)
+            if p == self.sp:
+                seen.append(r[0])
+                with open(p, "ab") as f:
+                    f.write(b" ")
+            return r
+        with mock.patch.object(CC, "_read_at", moving):
+            out = get("/api/prefs")[1]
+        self.assertEqual(out["cc_base"][self.sp], hashlib.sha256(seen[0]).hexdigest())   # the read that gave the values
+        os.remove(self.sp)
+        self.assertNotIn(self.sp, get("/api/prefs")[1]["cc_base"])
 
     def test_compact_history_append_and_replace(self):
         self._put()
         with open(self.cp, "w", encoding="utf-8") as f:
             json.dump({"x": 1, "compact_history": [["2026-09-03", 300000], ["2026-09-22", 450000]]}, f)
-        post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
+        save({"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
         self.assertEqual(self._cfg()["compact_history"], [["2026-09-03", 300000], ["2026-09-22", 450000], ["2026-09-29", 300000]])
-        post("/api/prefs/set", {"key": "cc_compact_window", "value": 600000}, origin=ORIGIN)
+        save({"key": "cc_compact_window", "value": 600000}, origin=ORIGIN)
         self.assertEqual(self._cfg()["compact_history"], [["2026-09-03", 300000], ["2026-09-22", 450000], ["2026-09-29", 600000]])
         self.assertEqual(self._cfg()["x"], 1)
-        post("/api/prefs/set", {"key": "cc_compact_window", "value": 600000}, origin=ORIGIN)   # unchanged value: no new row
+        save({"key": "cc_compact_window", "value": 600000}, origin=ORIGIN)   # unchanged value: no new row
         self.assertEqual(len(self._cfg()["compact_history"]), 3)
 
     def test_bom_settings_read_and_saved_byte_exact(self):
@@ -212,7 +266,7 @@ class CcSettings(unittest.TestCase):
         code, out = get("/api/prefs")
         self.assertNotIn("cc_err", out)
         self.assertEqual(out["keys"]["cc_compact_window"]["value"], 450000)
-        code, out, _ = post("/api/prefs/set", {"key": "cc_compact_window", "value": 50000}, origin=ORIGIN)
+        code, out, _ = save({"key": "cc_compact_window", "value": 50000}, origin=ORIGIN)
         self.assertEqual((code, out["ok"]), (200, True))
         self.assertNotIn("hist_err", out)
         want = b"\xef\xbb\xbf" + body.replace('"autoCompactWindow": 450000', '"autoCompactWindow": 50000').encode("utf-8")
@@ -225,7 +279,7 @@ class CcSettings(unittest.TestCase):
 
     def test_compact_history_empty_and_out_of_order(self):
         self._put()
-        post("/api/prefs/set", {"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
+        save({"key": "cc_compact_window", "value": 300000}, origin=ORIGIN)
         self.assertEqual(self._cfg()["compact_history"], [["2026-09-29", 300000]])
         self.assertIsNone(P.compact_hist_append("2026-09-10", 200000))
         self.assertEqual(self._cfg()["compact_history"], [["2026-09-10", 200000], ["2026-09-29", 300000]])
@@ -312,7 +366,7 @@ class CcAccounts(OtelPort):
             return f.read()
 
     def _set(self, v=300000):
-        return post("/api/prefs/set", {"key": "cc_compact_window", "value": v}, origin=ORIGIN)
+        return save({"key": "cc_compact_window", "value": v}, origin=ORIGIN)
 
     def test_both_files_change_one_value(self):
         self._put()

@@ -180,6 +180,65 @@ const APPLY = "mpCcSet('cc_compact_window', null)";
   R.already = await run('cc_compact_window', win(450000), '300000', APPLY);   // typed = the file's own value
   GET = down;
   R.noread = await run('cc_compact_window', win(450000), '300000', APPLY);
+  // a file that moved on since the preview: the server answers 409 {changed} (postJSON throws with the body)
+  const moved = () => { const e = new Error('409'); e.status = 409; e.body = {ok: false, changed: true, err: 'file changed since the preview — open it again'}; throw e; };
+  const file = (w, sha) => ({ok: true, cc_path: '/p', cc_base: {'/p': sha}, keys: {cc_compact_window: win(w)}});
+  let gets = 0;
+  GET = () => gets++ ? file(350000, 'B') : file(450000, 'A');
+  POST = b => b.base['/p'] === 'B' ? {ok: true, value: b.value, files: []} : moved();
+  const paint = c.paintCfg, ask = c.uiConfirm; R.typedUnder = [];
+  c.uiConfirm = async (t, o) => { const v = await ask(t, o); R.typedUnder.push(INP.value); return v; };
+  R.moved = await run('cc_compact_window', win(450000), '300000', APPLY);
+  c.uiConfirm = ask; gets = 0;
+  GET = () => gets++ ? file(300000, 'B') : file(450000, 'A');   // the other writer stored the same value
+  R.movedSame = await run('cc_compact_window', win(450000), '300000', APPLY);
+  gets = 0; GET = () => gets++ ? down() : file(450000, 'A');    // the second read fails: no preview of old values
+  R.movedNoread = await run('cc_compact_window', win(450000), '300000', APPLY);
+  // MPSRV replaced (another repaint's read) while the dialog is open
+  GET = () => file(450000, 'A'); POST = b => ({ok: true, value: b.value, files: []});
+  c.uiConfirm = async (t, o) => { vm.runInContext("MPSRV = Object.assign({}, MPSRV, {cc_base: {'/p': 'NEW'}})", c); return ask(t, o); };
+  R.replaced = await run('cc_compact_window', win(450000), '300000', APPLY);
+  GET = down;   // no fresh read: the cached base, still taken before the dialog
+  const run2 = async () => { c.K = 'cc_compact_window'; POSTS.length = 0; INP.value = '300000';
+    vm.runInContext('MPSRV = ' + JSON.stringify(file(450000, 'C')), c); await vm.runInContext(APPLY, c); return POSTS.slice(); };
+  R.cachedBase = await run2();
+  c.uiConfirm = ask;
+  // «Per account»: each round is a dry post (new base) + a real post
+  const AF = (w, st) => ({label: 'me', path: '/p', primary: true, status: st, before: {auto: true, window: w}, after: {auto: true, window: 300000}});
+  let dry = 0; c.paintCfg = () => {}; POSTS.length = ASK.length = 0;
+  POST = b => b.dry ? (dry++ ? {ok: true, files: [AF(350000, 'change')], base: {'/p': 'B'}} : {ok: true, files: [AF(450000, 'change')], base: {'/p': 'A'}})
+    : b.base['/p'] === 'B' ? {ok: true, files: [AF(350000, 'written')]} : moved();
+  vm.runInContext("MPERR = {}; MPDONE = {}; MPACON = true; MPACD = {'/p': {auto: true, win: '300000'}}; MPSRV = "
+    + JSON.stringify({ok: true, cc_path: '/p', keys: {cc_auto_compact: {value: true}, cc_compact_window: win(450000)}}), c);
+  const q = c.document.querySelector; c.document.querySelector = () => null;   // typed text comes from the draft
+  await vm.runInContext('mpAcctApply()', c);
+  c.document.querySelector = q; c.paintCfg = paint;
+  R.acctMoved = {ask: ASK.slice(), posts: POSTS.map(b => [b.dry, b.base || null, b.accts[0].window]), err: vm.runInContext("MPERR.cc_accounts ? 1 : 0", c)};
+  // only /p is edited; /w (drawn at 300000) becomes 200000 outside, while the dialog is open or before «Apply»
+  Object.assign(c, {cfgSet: () => '', cfgSeg: () => '', cfgOpt: () => '', fmtTok: String});
+  const untouched = async early => {
+    const F = {'/p': 450000, '/w': 300000}, one = {auto: true};
+    const srv = () => vm.runInContext('MPSRV = ' + JSON.stringify({ok: true, cc_path: '/p', keys: {cc_auto_compact: {value: true}, cc_compact_window: win(F['/p'])},
+      cc_accts: [{label: 'w', path: '/w', auto: true, window: F['/w'], err: null}]}), c);
+    vm.runInContext('MPERR = {}; MPDONE = {}; MPACON = true; MPACD = {}', c); srv(); vm.runInContext('mpCcPane()', c);
+    vm.runInContext("MPACD['/p'] = {auto: true, win: '350000'}", c);
+    if(early){ F['/w'] = 200000; srv(); }   // a later read, no repaint (a field has the focus)
+    POSTS.length = ASK.length = 0;
+    POST = b => {
+      const sha = {'/p': String(F['/p']), '/w': String(F['/w'])};
+      if(!b.dry && JSON.stringify(b.base) !== JSON.stringify(sha)) return moved();
+      const files = b.accts.map(a => { const was = F[a.path], to = a.window == null ? was : a.window; if(!b.dry) F[a.path] = to;
+        return {label: a.path, path: a.path, primary: a.path === '/p', status: to === was ? 'same' : b.dry ? 'change' : 'written',
+          before: Object.assign({window: was}, one), after: Object.assign({window: to}, one)}; });
+      return {ok: true, files: files, base: sha};
+    };
+    c.uiConfirm = async (t, o) => { const v = await ask(t, o); F['/w'] = 200000; return v; };
+    c.paintCfg = () => {}; c.document.querySelector = () => null;
+    await vm.runInContext('mpAcctApply()', c);
+    c.uiConfirm = ask; c.document.querySelector = q; c.paintCfg = paint;
+    return {file: F, ask: ASK.slice(), drafts: vm.runInContext('Object.keys(MPACD)', c)};
+  };
+  R.untouched = [await untouched(false), await untouched(true)];
   process.stdout.write(JSON.stringify(R));
 })().catch(e => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });
 """
@@ -481,6 +540,33 @@ class DraftAndReread(unittest.TestCase):
         n = self.R["noread"]
         self.assertIn("450000\n→ 300000", n["ask"][0])
         self.assertEqual([p["value"] for p in n["posts"]], [300000])
+
+    def test_changed_reply_opens_a_new_preview(self):
+        line = "The file changed since the preview. Preview again."
+        m = self.R["moved"]
+        self.assertEqual([p["base"] for p in m["posts"]], [{"/p": "A"}, {"/p": "B"}])
+        self.assertEqual(len(m["ask"]), 2)
+        self.assertNotIn(line, m["ask"][0])
+        self.assertEqual(m["ask"][1].splitlines()[0], line)
+        self.assertIn("350000\n→ 300000", m["ask"][1])               # the second preview shows the file as it is now
+        self.assertEqual((self.R["typedUnder"][1], m["err"], m["draft"]), ("300000", "", None))
+        s = self.R["movedSame"]
+        self.assertEqual((len(s["ask"]), len(s["posts"]), s["draft"], s["err"]), (1, 1, None, ""))
+        n = self.R["movedNoread"]
+        self.assertEqual((len(n["ask"]), len(n["posts"]), n["draft"]), (1, 1, "300000"))
+        self.assertIn("file changed since the preview", n["err"])
+        a = self.R["acctMoved"]
+        self.assertEqual(a["posts"], [[True, None, 300000], [False, {"/p": "A"}, 300000], [True, None, 300000], [False, {"/p": "B"}, 300000]])
+        self.assertEqual((len(a["ask"]), a["ask"][1].splitlines()[0], a["err"]), (2, line, 0))
+
+    def test_untouched_account_keeps_its_outside_change(self):
+        for u, dialogs in zip(self.R["untouched"], (2, 1)):
+            self.assertEqual((u["file"], len(u["ask"]), u["drafts"]), ({"/p": 350000, "/w": 200000}, dialogs, []))
+            self.assertFalse([a for a in u["ask"] if "/w" in a])
+
+    def test_base_is_taken_before_the_dialog(self):
+        self.assertEqual([p["base"] for p in self.R["replaced"]["posts"]], [{"/p": "A"}])
+        self.assertEqual([p["base"] for p in self.R["cachedBase"]], [{"/p": "C"}])
 
     def test_no_raw_browser_error_text_in_settings(self):
         for f in ("90b-mypref", "90c-features", "90d-mailwatch", "90e-diag", "90f-hookconn"):

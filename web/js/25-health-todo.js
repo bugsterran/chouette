@@ -29,7 +29,7 @@ function buildHealth(){
     head = TV({msg: 'Warnings <b>{n}</b>', vars: {n: warns.length}}) + ' — <span class=hlmsg>' + esc(hlMsg(w0))
       + (warns.length > 1 ? TV({msg: ' +{n} more', vars: {n: (warns.length - 1)}}) : '') + '</span>';
     tip = [T('Click to dismiss this warning (shows again if it recurs)')]
-      .concat(warns.slice().reverse().map(w => hlMsg(w) + (w.ids ? ' · ' + w.ids : '') + ' · ' + agoAt(w.at)));
+      .concat(warns.slice().reverse().map(w => hlMsg(w) + (w.ids ? ' · ' + w.ids : '') + (w.unk ? ' · ' + TV({msg: 'may have ended: {ids}', vars: {ids: w.unk}}) : '') + ' · ' + agoAt(w.at)));
   }
   if(el.className !== cls) el.className = cls;
   el.title = tip.join('\n');   // DOM property, not markup — text only, no HTML path

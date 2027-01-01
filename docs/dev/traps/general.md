@@ -43,7 +43,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   INT/TERM/HUP exit 130/143/129; `ev_hook` skips a failure without «Exit code N»; `dirty: null` = unknown.
   ⚠Never record 128+n: a red row pairs with the next PASS as a false «Caught».
   ⚠bash runs a trap only after the current step ends, so a `kill` of the gate alone waits for that step.
-- ★**Ledger `gr` (`plf_ledger._gate_results`): a pass needs a recorded rc 0.** `gc` counts declared loop-backs only
+- ★**Ledger `gr` (`plf_ledger._gate_results`): a pass needs a recorded rc 0.** `gc` counts only send-backs with a recorded red gate
+  (before 2027-01 also those without a row)
   (★12-22: 3 catches in 793 rows), so a red gate nobody looped back on read as passed. ⇒ `gr` = rc of each gated
   stage's last gate run, stored at run end; `findings.events` passes on `gr` 0 only, a title left out is unknown.
   ⚠Do not read 30 days from `evidence.jsonl` alone: it keeps 200 to 400 rows of a repo (★this repo: 1.8 to 3.6 days).

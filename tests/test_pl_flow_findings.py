@@ -18,11 +18,26 @@ GATE = "Chouette finding: gate of stage 검증"
 
 
 class Findings(_Base):
-    def to_verify_fail(self):
-        """Run through 검증 and send it back to 구현 (gated loop-back); returns that Pre's output."""
+    def line(self, const, title="검증"):
+        return getattr(own(H, const), const) % (title, N)
+
+    def to_verify_fail(self, rc=1):
+        """Run through 검증, record its gate as `rc` (None = no row) and send it back to 구현; returns that Pre's output."""
         for s in ("설계", "구현", "검증"):
             self.t += 1
             self.ev("PreToolUse", s), self.ev("PostToolUse", s)
+        if rc is not None:
+            self.gate_ran(rc)
+        self.t += 1
+        return self.ev("PreToolUse", "구현", tool="SendMessage", to="impl1")
+
+    def again(self, rc=None):
+        """Second round after to_verify_fail: 구현 reports, 검증 runs again with gate `rc`, back to 구현."""
+        self.ev("PostToolUse", "구현", tool="SendMessage")
+        self.t += 1
+        self.ev("PreToolUse", "검증"), self.ev("PostToolUse", "검증")
+        if rc is not None:
+            self.gate_ran(rc)
         self.t += 1
         return self.ev("PreToolUse", "구현", tool="SendMessage", to="impl1")
 
@@ -34,21 +49,45 @@ class Findings(_Base):
         self.assertEqual(o["additionalContext"].count("Chouette finding"), 1)
         self.assertIn(GATE + " (pipeline %s)" % N, o["additionalContext"])
         self.assertNotIn("task", o["additionalContext"])   # tool input never reaches the line
-        self.ev("PostToolUse", "구현", tool="SendMessage")
-        self.t += 1
-        self.ev("PreToolUse", "검증"), self.ev("PostToolUse", "검증")
-        self.t += 1
-        self.assertIsNone(self.ev("PreToolUse", "구현", tool="SendMessage", to="impl1"))
+        self.assertIsNone(self.again(1))
         r = self.run_()
         self.assertEqual((r["gc"], r["fn"]), ({"검증": 2}, ["g|검증"]))
 
     def test_sent_back_after_a_recorded_pass_is_not_a_catch(self):
-        """The newest gate row of the stage decides: rc 0 = sent back for another reason; rc 1 or no row = a catch."""
-        for rc, gc in ((0, {}), (1, {"검증": 1})):
-            with mock.patch.object(own(H, "_gate_results"), "_gate_results", lambda r, *a: {r["cur"]: rc}):
-                o = self.to_verify_fail()
-            self.assertEqual((o is not None, self.run_()["gc"] if gc else self.run_().get("gc") or {}), (bool(gc), gc), rc)
-            self.close()
+        """The gate row of this pass decides: rc 0 = sent back for another reason, rc 1 = a catch, no row = unknown."""
+        for rc, gc in ((0, {}), (1, {"검증": 1}), (None, {})):
+            with self.subTest(rc=rc):
+                o = self.to_verify_fail(rc)
+                t = (o or {}).get("additionalContext", "")
+                self.assertNotIn("permissionDecision", o or {})
+                self.assertEqual(self.run_().get("gc") or {}, gc)
+                self.assertEqual("failed in this run" in t, rc == 1)
+                self.assertEqual(t, {0: "", 1: self.line("FD_GATE"), None: self.line("FD_GATE_UNK")}[rc])
+                self.assertEqual(self.close()[-1]["gc"], gc)
+                self.t += 10
+
+    def test_unknown_line_once_per_run(self):
+        self.assertEqual(self.to_verify_fail(None)["additionalContext"], self.line("FD_GATE_UNK"))
+        self.assertIsNone(self.again())
+        r = self.run_()
+        self.assertEqual((r.get("gc") or {}, r["fn"], r["loops"]), ({}, ["u|검증"], {"검증": 2}))
+
+    def test_declared_fail_uses_the_recorded_rc(self):
+        for i, (rc, gc, name) in enumerate(((1, {"검증": 1}, "FD_GATE"), (0, {}, ""), (None, {}, "FD_GATE_UNK"))):
+            with self.subTest(rc=rc):
+                self.t = 2000.0 + 100 * i
+                self.stage("설계", "codex"), self.stage("구현", "codex")
+                t = self.stage("검증", "codex", fail=True, rc=rc).split("\n")
+                self.assertTrue(t[0].startswith("FAIL (round 1/2)"))   # the hand-off does not depend on the evidence
+                self.assertEqual(t[1:], [self.line(name)] if name else [])
+                self.assertEqual(self.run_().get("gc") or {}, gc)
+                self.close()
+
+    def test_red_row_of_an_earlier_pass_is_unknown(self):
+        """Real _gate_results: the second pass ran no gate, so the first pass's red row is not counted again."""
+        self.assertIn(GATE, self.to_verify_fail(1)["additionalContext"])
+        self.assertEqual(self.again()["additionalContext"], self.line("FD_GATE_UNK"))
+        self.assertEqual((self.run_()["gc"], self.run_()["fn"]), ({"검증": 1}, ["g|검증", "u|검증"]))
 
     def test_r3_ledger_row_has_gc_and_sid(self):
         self.to_verify_fail()
@@ -75,6 +114,7 @@ class Findings(_Base):
         for s in ("설계", "구현", "검증"):
             self.t += 1
             self.ev("PreToolUse", s), self.ev("PostToolUse", s)
+        self.gate_ran()
         self.t += 1
         ev = {"hook_event_name": "PreToolUse", "tool_name": "SendMessage", "session_id": SID, "cwd": self.proj,
               "tool_input": {"summary": "[pl:%s/구현] fix" % N, "to": "impl1"}, "transcript_path": self.tp}
@@ -113,14 +153,16 @@ class Findings(_Base):
         self.jev("PreToolUse", "설계", "b")
         self.assertIsNone(self.jev("PostToolUse", "설계", "b", resp={"agentId": "jb"}))   # unknown is not «n»
 
-    def stage(self, title, plat, fail=False):
+    def stage(self, title, plat, fail=False, rc=None):
         self.assertEqual(self.sh(": [pl:%s/%s]" % (N, title), "PreToolUse", plat=plat, tool="Bash"), "")
+        if rc is not None:
+            self.gate_ran(rc)
         v = self.sh("echo '[pl-end:%s/%s%s]'" % (N, title, "|fail" if fail else ""), "PostToolUse", plat=plat, tool="Bash")
         return json.loads(v)["hookSpecificOutput"]["additionalContext"] if v else ""
 
     def test_r4_codex_end_fail_gated(self):
         self.stage("설계", "codex"), self.stage("구현", "codex")
-        t = self.stage("검증", "codex", fail=True)
+        t = self.stage("검증", "codex", fail=True, rc=1)
         self.assertTrue(t.startswith("FAIL (round 1/2)"))
         self.assertEqual(t.split("\n")[-1], own(H, "FD_GATE").FD_GATE % ("검증", N))
         self.assertEqual(self.run_()["gc"], {"검증": 1})
@@ -129,13 +171,14 @@ class Findings(_Base):
         """Pre context is cc-only: a codex start marker going back from gated 검증 prints nothing, gc still counts."""
         self.stage("설계", "codex"), self.stage("구현", "codex")
         self.assertEqual(self.sh(": [pl:%s/검증]" % N, "PreToolUse", plat="codex", tool="Bash"), "")
+        self.gate_ran()
         self.assertEqual(self.sh(": [pl:%s/구현]" % N, "PreToolUse", plat="codex", tool="Bash"), "")
         self.assertEqual((self.run_()["gc"], self.run_()["fn"]), ({"검증": 1}, ["g|검증"]))
 
     def test_r4_pi_records_gc_without_text(self):
         """pi is not in EMIT: the catch is counted, nothing is printed."""
         self.stage("설계", "pi"), self.stage("구현", "pi")
-        self.assertEqual(self.stage("검증", "pi", fail=True), "")
+        self.assertEqual(self.stage("검증", "pi", fail=True, rc=1), "")
         self.assertEqual(self.run_()["gc"], {"검증": 1})
 
 

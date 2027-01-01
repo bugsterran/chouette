@@ -10,7 +10,7 @@ KEEP_NS = 72 * 3600 * 10 ** 9   # an old run leaves the strip by itself (covers 
 IDS_MAX = 4
 MUTE_FILE = "receipt-mute.json"
 _lock = threading.Lock()     # ⚠taken before warn._warn_lock, never inside it
-_st = {"map": None, "pairs": [], "key": None, "t": 0, "mute": None, "ids": []}   # mute None = file not read yet
+_st = {"map": None, "pairs": [], "key": None, "t": 0, "mute": None, "ids": [], "unk": []}   # mute None = file not read yet
 
 
 def _pairs(parsed):
@@ -37,8 +37,9 @@ def _muted():
     return _st["mute"]
 
 
-def check(now=None):
-    """Warn, or clear the warning, from the current acks.jsonl. `now` in ns. Runs in every /api/state build."""
+def check(now=None, live=None):
+    """Warn, or clear the warning, from the current acks.jsonl. `now` in ns. Runs in every /api/state build.
+    `live(id)` -> True | False (its session has ended: not named) | None (unknown: named and kept for unknown_ids)."""
     now = time.time_ns() if now is None else now
     parsed, err = ack_parsed()
     if err is not None:
@@ -57,10 +58,15 @@ def check(now=None):
             if who not in ids:
                 ids.append(who)
         on = len(mails) >= MIN_RUN and now - newest <= KEEP_NS and newest > _muted()
+        unk = []
+        if on and live is not None:      # asked only with a warning on
+            known = [(i, live(i)) for i in ids]
+            ids, unk = [i for i, v in known if v is not False], [i for i, v in known if v is None]
+            on = bool(ids)
         key = "receipts:%d" % newest if on else None
         if _st["key"] and _st["key"] != key:
             warn_resolved(_st["key"])
-        _st["key"], _st["t"], _st["ids"] = key, newest, ids
+        _st["key"], _st["t"], _st["ids"], _st["unk"] = key, newest, ids, unk
         if on:
             warn_once(key, "{n} mails in a row were handed to sessions without a recorded receipt: {ids}"
                       + (" +{more} more" if len(ids) > IDS_MAX else ""),
@@ -72,6 +78,12 @@ def all_ids(key):
     with _lock:
         ids = _st["ids"]
         return ", ".join(ids) if key and key == _st["key"] and len(ids) > IDS_MAX else None
+
+
+def unknown_ids(key):
+    """Ids named by warning `key` whose session may have ended (liveness unknown), else None (strip tooltip)."""
+    with _lock:
+        return ", ".join(_st["unk"]) or None if key and key == _st["key"] else None
 
 
 def dismissed(key):

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - Mailbox: the status strip warns when four or more mails in a row were handed to sessions and no receipt was recorded for over an hour, and names the mailbox ids to restart. Dismissing it lasts until another mail goes without a receipt.
+- Pipeline editor: the stage panel has "Next stage" and "Loop back to", so links can be made and removed with the keyboard.
 
 ### Fixed
 
@@ -26,6 +27,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Timeline: times in the hover cards show the date when they are not from today.
 - Mailbox: the missing-receipts warning goes away as soon as receipts are written again, and its tooltip lists every mailbox id.
 - Chat: a long subject without spaces wraps instead of being cut off.
+- Mailbox: the missing-receipts warning no longer names sessions that have ended. An id whose state is not known is marked "may have ended" in the tooltip.
+- Settings: tone, style, text size, language, Timeline range and alert choices changed on one page show on other open pages without a reload. A page where text is being typed waits until it is done.
+- Settings: when Claude Code's settings file changes while the auto-compact preview is open, nothing is written and a new preview opens.
+- Pipeline runs: a stage sent back before its gate was run is no longer reported or counted as a failed gate.
+- Overview: "Findings" says "Could not load" when its first request fails instead of disappearing.
+- Insights: a very long failure name no longer pushes the "Frequent failures" table out of its column.
 
 ## [0.32.0] - 2027-01-01
 

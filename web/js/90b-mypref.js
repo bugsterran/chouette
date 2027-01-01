@@ -216,7 +216,8 @@ function mpCcPane(){
 }
 // «Per account» mode: one auto/window pair per settings.json. MPACON null = derived from the values (not persisted);
 //   MPACD = per-path drafts {auto, win (typed text)} so a seg click repaint keeps typed windows.
-let MPACON = null, MPACD = {}, MPANOTE = '';
+//   MPAWAS = per-path values the row was drawn from: only a field that differs from them is saved.
+let MPACON = null, MPACD = {}, MPAWAS = {}, MPANOTE = '';
 function mpAcctDrop(){ MPACON = null; MPACD = {}; }   // unsaved «Per account» mode and typed values (cfgDropDrafts)
 // Primary first; label/path are user data (esc'd at render, never through T()).
 function mpAcctRows(){
@@ -229,9 +230,11 @@ function mpAcctOn(){
   const r = mpAcctRows(), p = r[0];
   return r.slice(1).some(x => !x.err && (x.auto !== p.auto || x.window !== p.window));
 }
-const mpAcctD = x => MPACD[x.path] || {auto: x.auto, win: x.window == null ? '' : String(x.window)};
+const mpAcctV = x => ({auto: x.auto, win: x.window == null ? '' : String(x.window)});
+const mpAcctD = x => MPACD[x.path] || MPAWAS[x.path] || mpAcctV(x);
 function mpAcctPane(){
   return mpAcctRows().map((x, i) => {
+    if(!MPACD[x.path]) MPAWAS[x.path] = mpAcctV(x);
     const d = mpAcctD(x), k = 'cc_acct' + i;
     const ctl = cfgSeg(T('Auto-compact'), cfgOpt('mpacc', i + ':on', T('On', 'state'), d.auto === true) + cfgOpt('mpacc', i + ':off', T('Off', 'state'), d.auto === false))
       + '<input class=svin data-mpacct=' + i + ' type=number min=50000 max=1000000 step=10000 style="width:96px" value="' + esc(x.err ? '' : d.win)
@@ -254,29 +257,35 @@ async function mpAcctApplyRun(){
   rows.forEach((x, i) => {
     delete MPERR['cc_acct' + i];
     if(x.err) return;
-    const d = mpAcctD(x), t = mpAcctWin(x, i).trim();
-    MPACD[x.path] = {auto: d.auto, win: t};
+    // ⚠Against the drawn values, not MPSRV: a newer read would make an untouched account look edited and undo an outside change.
+    const d = mpAcctD(x), t = mpAcctWin(x, i).trim(), was = MPAWAS[x.path] || mpAcctV(x);
+    if(d.auto !== was.auto || t !== was.win) MPACD[x.path] = {auto: d.auto, win: t}; else delete MPACD[x.path];
     let w = null;
-    if(t !== '' || x.window != null){   // unset stays unset; clearing a set value is refused like the single field
+    if(t !== was.win){   // unset stays unset; clearing a set value is refused like the single field
       const c = mpWinChk(t);
       if(!c[0]){ MPERR['cc_acct' + i] = mpBadF(() => mpWinChk(t)); bad = true; return; }
       w = c[1];
     }
     // ⚠auto only when it differs: the server appends autoCompactEnabled to a file that lacked it otherwise.
-    accts.push({path: x.path, auto: d.auto !== x.auto ? d.auto : null, window: w});
+    accts.push({path: x.path, auto: d.auto !== was.auto ? d.auto : null, window: w});
   });
   if(bad){ paintCfg(); return; }
-  const post = async dry => { try{ return await postJSON('/api/prefs/set', {key: 'cc_accounts', dry: dry, accts: accts}); }
+  const post = async base => { try{ return await postJSON('/api/prefs/set', Object.assign({key: 'cc_accounts', dry: !base, accts: accts}, base ? {base: base} : {})); }
     catch(e){ return e.body || {ok: false, err: fetchErrMsg(e)}; } };
-  const r0 = await post(true);
-  if(!(r0 && r0.ok)){ MPERR.cc_accounts = () => mpSrvErr(r0); paintCfg(); return; }
-  const files = Array.isArray(r0.files) ? r0.files : [], nm = f => String(f.label || '') + ' ' + String(f.path || '');
-  const ch = files.filter(f => f && f.status === 'change'), sk = files.filter(f => f && f.status === 'skipped');
-  const skTxt = sk.map(f => nm(f) + '\n' + T('skipped') + ': ' + (f.err ? TE(f) : '?'));
-  if(!ch.length){ MPANOTE = [T('No account changed')].concat(sk.map(f => nm(f) + ' ' + T('skipped') + ': ' + (f.err ? TE(f) : '?'))).join(' · '); paintCfg(); return; }
-  const msg = ch.map(f => nm(f) + '\n' + mpAcctFmt(f.before) + ' → ' + mpAcctFmt(f.after)).concat(skTxt).join('\n\n');
-  if(!await uiConfirm(T('Change this Claude Code setting? It applies from new sessions.'), {body: msg, ok: T('Change')})){ paintCfg(); return; }
-  const r = await post(false);
+  const nm = f => String(f.label || '') + ' ' + String(f.path || '');
+  let r = null;
+  do {   // `changed` = a file moved on since the preview: preview again and ask again
+    const r0 = await post(null);
+    if(!(r0 && r0.ok)){ MPERR.cc_accounts = () => mpSrvErr(r0); paintCfg(); return; }
+    const files = Array.isArray(r0.files) ? r0.files : [];
+    const ch = files.filter(f => f && f.status === 'change'), sk = files.filter(f => f && f.status === 'skipped');
+    const skTxt = sk.map(f => nm(f) + '\n' + T('skipped') + ': ' + (f.err ? TE(f) : '?'));
+    if(!ch.length){ MPANOTE = [T('No account changed')].concat(sk.map(f => nm(f) + ' ' + T('skipped') + ': ' + (f.err ? TE(f) : '?'))).join(' · '); paintCfg(); return; }
+    const msg = (r ? [T('The file changed since the preview. Preview again.')] : [])
+      .concat(ch.map(f => nm(f) + '\n' + mpAcctFmt(f.before) + ' → ' + mpAcctFmt(f.after)), skTxt).join('\n\n');
+    if(!await uiConfirm(T('Change this Claude Code setting? It applies from new sessions.'), {body: msg, ok: T('Change')})){ paintCfg(); return; }
+    r = await post(r0.base || {});
+  } while(r && r.changed);
   if(!(r && r.ok)){ MPERR.cc_accounts = () => mpSrvErr(r); paintCfg(); return; }
   const out = Array.isArray(r.files) ? r.files : [], wr = out.filter(f => f && f.status === 'written');
   const ap = mpAppliedF(r.hist_err, out.filter(f => f && (f.status === 'skipped' || f.status === 'failed')));
@@ -322,24 +331,29 @@ async function mpCcSetRun(key, val){
     if(!c[0]){ MPERR[key] = mpBadF(() => mpWinChk(t)); MPDRAFT[key] = raw; paintCfg(); return; }
     val = c[1];
   }
-  // ⚠Compare with the file as it is now: against a cached value an outside edit made «Apply» a silent no-op.
-  let g = null;
-  try{ g = await getJSON('/api/prefs'); }catch(e){ g = null; }   // failed: the cached value stands
-  if(g && g.ok && g.keys && g.keys[key]){ mpVmDefault(g); MPSRV = g; MPSRV_AT = Date.now(); it = g.keys[key]; }
-  if(val === it.value){ delete MPDRAFT[key]; paintCfg(); return; }
-  const show = v => v == null ? T('None') : String(v);
-  const lab = T(key === 'cc_auto_compact' ? 'Auto-compact' : 'Compact threshold (tokens)') + ' (' + MP_CC[key] + ')';
-  // One «path / old → new» block per account file, primary first; files the server will skip say why.
-  const accts = Array.isArray(MPSRV.cc_accts) ? MPSRV.cc_accts : [];
-  const cur = x => key === 'cc_auto_compact' ? x.auto : x.window;
-  const blocks = accts.filter(x => x.err || cur(x) !== val).map(x => (x.path || '') + '\n' + (x.err ? T('skipped') + ': ' + TE(x)
-    : show(cur(x)) + '\n→ ' + show(val)));   // accounts already at the new value are left out
-  const msg = !accts.length ? (MPSRV.cc_path || it.path || '') + '\n' + lab + '\n' + show(it.value) + '\n→ ' + show(val)
-    : lab + '\n\n' + [(MPSRV.cc_path || it.path || '') + '\n' + show(it.value) + '\n→ ' + show(val)].concat(blocks).join('\n\n');
-  if(!await uiConfirm(T('Change this Claude Code setting? It applies from new sessions.'), {body: msg, ok: T('Change')})){
-    delete MPDRAFT[key]; paintCfg(); return; }
+  const show = v => v == null ? T('None') : String(v), cur = x => key === 'cc_auto_compact' ? x.auto : x.window;
   let r = null;
-  try{ r = await postJSON('/api/prefs/set', {key: key, value: val}); }catch(e){ r = e.body || {ok: false, err: fetchErrMsg(e)}; }
+  do {   // `changed` = a file moved on since the preview: read again and ask again
+    // ⚠Compare with the file as it is now: against a cached value an outside edit made «Apply» a silent no-op.
+    let g = null;
+    try{ g = await getJSON('/api/prefs'); }catch(e){ g = null; }   // failed: the cached value stands
+    if(g && g.ok && g.keys && g.keys[key]){ mpVmDefault(g); MPSRV = g; MPSRV_AT = Date.now(); it = g.keys[key]; }
+    else if(r) break;   // the cache is known to be old here, so show the refusal
+    if(val === it.value){ delete MPDRAFT[key]; paintCfg(); return; }
+    const base = MPSRV.cc_base;   // ⚠before the dialog: MPSRV can be replaced while it is open
+    const lab = T(key === 'cc_auto_compact' ? 'Auto-compact' : 'Compact threshold (tokens)') + ' (' + MP_CC[key] + ')';
+    // One «path / old → new» block per account file, primary first; files the server will skip say why.
+    const accts = Array.isArray(MPSRV.cc_accts) ? MPSRV.cc_accts : [];
+    const blocks = accts.filter(x => x.err || cur(x) !== val).map(x => (x.path || '') + '\n' + (x.err ? T('skipped') + ': ' + TE(x)
+      : show(cur(x)) + '\n→ ' + show(val)));   // accounts already at the new value are left out
+    const msg = (r ? T('The file changed since the preview. Preview again.') + '\n\n' : '')
+      + (!accts.length ? (MPSRV.cc_path || it.path || '') + '\n' + lab + '\n' + show(it.value) + '\n→ ' + show(val)
+        : lab + '\n\n' + [(MPSRV.cc_path || it.path || '') + '\n' + show(it.value) + '\n→ ' + show(val)].concat(blocks).join('\n\n'));
+    if(!await uiConfirm(T('Change this Claude Code setting? It applies from new sessions.'), {body: msg, ok: T('Change')})){
+      delete MPDRAFT[key]; paintCfg(); return; }
+    try{ r = await postJSON('/api/prefs/set', {key: key, value: val, base: base}); }catch(e){ r = e.body || {ok: false, err: fetchErrMsg(e)}; }
+    if(r && r.changed && raw != null) MPDRAFT[key] = raw;   // typed text survives a repaint under the next dialog
+  } while(r && r.changed);
   if(!(r && r.ok)){ MPERR[key] = () => mpSrvErr(r); if(raw != null) MPDRAFT[key] = raw; paintCfg(); return; }
   delete MPERR[key]; delete MPDRAFT[key]; MPDONE[key] = 2; it.value = r.value;
   // ⚠Mirror written extras too: a stale cc_accts made mpAcctOn flip to «Per account» until the 3 s re-read.

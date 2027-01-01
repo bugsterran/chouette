@@ -1,9 +1,10 @@
 // Settings modal (header gear): every user-controllable setting in one place.
 //   It only surfaces EXISTING client preferences; each row drives the same state/function as its original control.
 //   ⚠Do not invent settings here. Nothing is fetched: every choice lives in UIS, as before.
-function setLang(v){
+// quiet (setLang, setLook, setFs) = the value came from another page (90g prefSync): apply it, store nothing.
+function setLang(v, quiet){
   LANG = (v === 'en') ? 'en' : 'ko';
-  lsSet('mbLang', LANG);
+  if(!quiet) lsSet('mbLang', LANG);
   // ★Redraw in place instead of reloading — the tab row and this pane are all that speak T() yet.
   //   ⚠hdrLang() is required here: header text is static HTML and nothing else repaints it.
   buildMv(); paintCfg(); try{ hdrLang(); }catch(e){ softErr('hdrLang', e); }
@@ -103,9 +104,9 @@ function lookFit(boot){
   if(!boot) fit();
   if(lookPref() === 'bbs' && document.fonts && document.fonts.load) document.fonts.load('16px NeoDGM').then(fit, () => {});
 }
-function setLook(v){
+function setLook(v, quiet){
   const on = v === 'bbs', de = document.documentElement;
-  if(on) lsSet('mbLook', 'bbs'); else lsDel('mbLook');
+  if(!quiet){ if(on) lsSet('mbLook', 'bbs'); else lsDel('mbLook'); }
   de.dataset.look = on ? 'bbs' : 'base';
   if(inkPref() !== (de.dataset.ink || 'none')) setTheme('');   // the stored set comes and goes with the style
   else { lookRules(document); popTheme(); }
@@ -115,11 +116,11 @@ if(lookPref() === 'bbs'){ lookRules(document); lookFit(true); }   // boot; ⚠ba
 // «Text size» (mbFs): text scale only via --fs (font-size calc); 100 = nothing stored. ⚠web/app-head.js seeds --fs with the same normalisation.
 const FS_OPTS = [90, 100, 110, 125];
 function fsPref(){ const v = +lsGet('mbFs', '100'); return FS_OPTS.includes(v) ? v : 100; }
-function setFs(v){
+function setFs(v, quiet){
   v = FS_OPTS.includes(+v) ? +v : 100;
   const st = document.documentElement.style;
-  if(v === 100){ st.removeProperty('--fs'); lsDel('mbFs'); }
-  else { st.setProperty('--fs', String(v / 100)); lsSet('mbFs', String(v)); }
+  if(v === 100){ st.removeProperty('--fs'); if(!quiet) lsDel('mbFs'); }
+  else { st.setProperty('--fs', String(v / 100)); if(!quiet) lsSet('mbFs', String(v)); }
   // ⚠The graph is laid out from measured card heights: a resize or a plain repaint keeps the old ones, and the cards overlap.
   const box = mainView === 'pipe' && document.getElementById('feed');
   if(box && box.querySelector('.plcv')) try{ plAfterPaint(box); }catch(e){ softErr('setFs', e); }

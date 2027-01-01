@@ -160,6 +160,16 @@ function plDelSel(E){
   else if(s.k === 'f') E.G.flow.splice(s.i, 1);
   E.sel = null; E.first = false; plTouch(); plPaint();
 }
+// Keyboard twin of the port drag: the selected stage's outgoing link, '' = none. False = nothing changed.
+function plLinkSet(E, kind, to){
+  const G = E.G, a = E.sel && E.sel.k === 'n' && plgNode(G, E.sel.id) ? E.sel.id : '', loop = kind === 'loop';
+  if(E.lk) delete E.lk[loop ? 'loop' : 'flow'];
+  const cur = loop ? (G.loops.find(l => l.from === a) || {}).to : (G.flow.find(e => e[0] === a) || [])[1];
+  if(!a || (cur || '') === to) return false;
+  if(to) return plgConnect(G, loop ? 'loop' : 'flow', a, to);
+  if(loop) G.loops = G.loops.filter(l => l.from !== a); else G.flow = G.flow.filter(e => e[0] !== a);
+  return true;
+}
 document.addEventListener('keydown', e => {
   if(mainView !== 'pipe' || (e.key !== 'Delete' && e.key !== 'Backspace')) return;
   if(typeof PLVIEW !== 'undefined' && PLVIEW !== 'pipe') return;   // ⚠E.sel survives a switch to Harness: Backspace there deleted an unseen stage
@@ -193,10 +203,12 @@ document.addEventListener('click', e => {
   E.first = false;
   const pk = e.target.closest('[data-plpick]');
   if(pk){ E.sel = { k: 'n', id: pk.dataset.plpick }; plPaint(); return; }
-  if(plRO() && e.target.closest('[data-plsdel],[data-plmv],[data-plcol],[data-pldrag],[data-pladd],[data-plcadd],[data-plfit]')) return;   // borrowed: view and zoom only
+  if(plRO() && e.target.closest('[data-plsdel],[data-plmv],[data-pllkgo],[data-plcol],[data-pldrag],[data-pladd],[data-plcadd],[data-plfit]')) return;   // borrowed: view and zoom only
   if(e.target.closest('[data-plsdel]')) return plDelSel(E);   // ⚠not data-pldel: that is the file Delete (48 plDelete)
   const mv = e.target.closest('[data-plmv]');
   if(mv){ if(E.sel && E.sel.k === 'n' && plgMove(E.G, E.sel.id, +mv.dataset.plmv)){ plTouch(); plPaintKeep(); } return; }
+  const lk = e.target.closest('[data-pllkgo]'), ls = lk && lk.parentNode.querySelector('[data-pllk]');
+  if(lk){ if(ls && plLinkSet(E, lk.dataset.pllkgo, ls.value)){ plTouch(); plPaintKeep(); } return; }
   const sw = e.target.closest('[data-plcol]');
   if(sw) return plSetColor(E, sw.dataset.plcol);
   // Catalog item by «+ Add» or its name (click / Enter / Space): same slot as «+ Stage» — after the selected node, else at the end.
@@ -274,6 +286,8 @@ function plField(E, f, el){
 document.addEventListener('change', e => {
   const el = e.target, pan = el && el.closest && el.closest('.plpan');
   if(pan && plRO()) return;   // borrowed (48h): keyboard can still reach the dimmed panel
+  // A pick waits for «Apply»; ⚠kept in E.lk, or a poll repaint resets it.
+  if(pan && el.dataset.pllk != null){ const E = plCurEnt(), id = E && E.sel && E.sel.k === 'n' && E.sel.id; if(id) E.lk = Object.assign({}, E.lk && E.lk.id === id ? E.lk : { id }, { [el.dataset.pllk]: el.value }); return; }
   if(pan && el.dataset.plcolc != null){ const E = plCurEnt(); if(E) plSetColor(E, el.value); return; }
   if(pan && (el.dataset.plr != null || el.dataset.plrf != null)){ const E = plCurEnt(); if(E){ E.G.rules = plRulesRead(pan); plTouch(); plPaintKeep(); } return; }
   if(pan && (el.dataset.plgq != null || el.dataset.plgm != null)){ const E = plCurEnt(); if(E){ E.G.guards = plGuardsRead(pan); plTouch(); plPaintKeep(); } return; }
@@ -294,10 +308,10 @@ document.addEventListener('input', e => {
   const E = plCurEnt();
   if(E) plField(E, el.dataset.plf, el);
 });
-// ⚠Typing does not repaint, so «Save» was still disabled under the first click after it.
+// ⚠Typing does not repaint, so «Save» was still disabled under the first click after it. Not for a select: its `change` repaints, or is a link pick.
 document.addEventListener('input', e => {
   const el = e.target, E = el && el.closest && el.closest('.plpan') && !plRO() && plCurEnt(), b = E && document.querySelector('.plw [data-plsave]');
-  if(b && !PLS.saving && !plgCheck(E.G).errs.length) b.disabled = !plDirty(plCur().name) && el.value === el.defaultValue;
+  if(b && el.tagName !== 'SELECT' && !PLS.saving && !plgCheck(E.G).errs.length) b.disabled = !plDirty(plCur().name) && el.value === el.defaultValue;
 });
 document.addEventListener('dblclick', e => {
   const gh = e.target.closest && e.target.closest('.plw [data-plgh]'), g = gh && gh.closest('.plgw');

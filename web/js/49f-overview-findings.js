@@ -10,9 +10,9 @@ const FD_OFF = 'Open an AI session in this project and log in to the mailbox to 
 const FD_FRESH = 86400;   // s: how long a passed request stays in Overview
 // Per request: act of /api/findings/set, mail thread (⚠equal to findings.py FD_THREADS: the server finds the message by it), title and status text.
 const FD_MODE = { fix: { act: 'req', thread: 'finding-fix', ttl: 'Request fix', done: 'Fix requested → {s} · {t}' }, gate: { act: 'hard', thread: 'finding-gate', ttl: 'Request stronger gate', done: 'Gate request sent → {s} · {t}' }, check: { act: 'check', thread: 'finding-check', ttl: 'Ask to re-check', done: 'Re-check asked → {s} · {t}' } };
-// cache[proj] = last good reply {items, cut}; no entry = unknown (nothing drawn, never zero). open = proj + '\n' + k of the one preview, mode = its FD_MODE key.
+// cache[proj] = last good reply {items, cut}; no entry = unknown (never zero): nothing drawn, or «Could not load» while fail[proj] is set (first load failed). open = proj + '\n' + k of the one preview, mode = its FD_MODE key.
 // ⚠body = the DM text frozen when the preview opened: preview and send both use it, so a poll in between cannot change what is sent.
-let FD = { cache: {}, open: '', mode: 'fix', body: '', sid: '', pick: false, busy: false, msg: '', at: {}, seq: {}, inf: {}, want: {}, hproj: '', note: null };
+let FD = { cache: {}, fail: {}, open: '', mode: 'fix', body: '', sid: '', pick: false, busy: false, msg: '', at: {}, seq: {}, inf: {}, want: {}, hproj: '', note: null };
 function fdHas(o, k){ return Object.prototype.hasOwnProperty.call(o, k); }
 function fdItemOk(x){ return !!x && typeof x.k === 'string' && FD_KRE.test(x.k) && typeof x.state === 'string' && fdHas(FD_ST, x.state); }
 // A reply is kept only for a repo still shown (Overview's live repos or the Harness project).
@@ -22,6 +22,7 @@ function fdTrack(ps){
   const w = {};
   (ps || []).forEach(p => { if(p) w[p] = 1; });
   Object.keys(FD.cache).forEach(p => { if(!w[p] && p !== FD.hproj){ delete FD.cache[p]; delete FD.at[p]; } });
+  Object.keys(FD.fail).forEach(p => { if(!w[p] && p !== FD.hproj){ delete FD.fail[p]; delete FD.at[p]; } });
   FD.want = w;
   return Object.keys(w);
 }
@@ -36,8 +37,9 @@ async function fdPoll(proj, ms, force){
   if(seq !== FD.seq[proj]) return;
   FD.inf[proj] = 0;
   if(!fdWanted(proj)) return;
-  if(!(v && v.ok)) return;
   const had = !!FD.cache[proj];
+  if(!(v && v.ok)){ if(!had && !FD.fail[proj]){ FD.fail[proj] = 1; fdRepaint(true); } return; }
+  delete FD.fail[proj];
   FD.cache[proj] = { items: Array.isArray(v.items) ? v.items.filter(fdItemOk) : [], cut: !!v.cut };   // --demo answers {ok:true} with no items: empty
   fdSettle(proj, had);
   fdRepaint(true);
@@ -189,14 +191,15 @@ function fdNoteHtml(proj){
     + (N.undo ? ' <button type=button class=wkrgb data-fdun>' + esc(T('Undo')) + '</button>' : '') + '</div>';
 }
 function fdCutHtml(c){ return c && c.cut ? '<div class=hidnote>' + esc(TV({msg: 'Showing the newest {n} findings', vars: {n: c.items.length}})) + '</div>' : ''; }
-// Overview: open items (unresolved + recurred) and fresh results (fdFresh) grouped per live repo; '' when none (also when every repo is still unknown).
+// Overview: open items (unresolved + recurred) and fresh results (fdFresh) grouped per live repo; '' when none (also while every repo is still loading).
 function ovFdSection(ps){
   const now = Date.now() / 1000;
   const g = fdTrack(ps).map(p => {
     const c = FD.cache[p], its = c ? c.items.filter(x => FD_OPEN[x.state] || fdFresh(x, now)) : [], nt = fdNoteHtml(p);
-    if(!its.length && !nt) return '';
+    const bad = !c && FD.fail[p] ? '<div class=hidnote>' + esc(T('Could not load')) + '</div>' : '';
+    if(!its.length && !nt && !bad) return '';
     return '<div class=fdgrp><div class=fdrepo title="' + esc(p) + '">' + esc(typeof ovProjName === 'function' ? ovProjName(p) : p) + '</div>'
-      + (its.length ? '<ul class="stat-rows fdl">' + its.map(it => fdRow(p, it, false, now)).join('') + '</ul>' + fdCutHtml(c) : '') + nt + '</div>';
+      + (its.length ? '<ul class="stat-rows fdl">' + its.map(it => fdRow(p, it, false, now)).join('') + '</ul>' + fdCutHtml(c) : '') + bad + nt + '</div>';
   }).join('');
   return g ? '<div class=ovsub>' + esc(T('Findings')) + '</div><div class=fdov>' + g + '</div>' : '';
 }

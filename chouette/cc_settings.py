@@ -5,6 +5,7 @@ Exactly these two keys, nothing else in that file, ever. A save writes every acc
 One more: `env.OTEL_EXPORTER_OTLP_ENDPOINT`, only its port, only together with a
 «Port» save, only while it is the local Chouette URL form. The value is replaced in the raw bytes, so no other byte moves.
 """
+import hashlib
 import json
 import os
 import re
@@ -79,6 +80,30 @@ def _read():
     return _read_at(settings_path())
 
 
+def _sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _base_bad(base, tg, raws, writes):
+    """True when a file differs from the bytes the person saw, or a file about to be written has no sha in base.
+
+    ⚠base paths are only looked up among the targets, never opened; gone or unreadable counts as changed.
+    """
+    now = {t["path"]: _sha(r) for t, r in zip(tg, raws) if r is not None}
+    return any(now.get(p) != s for p, s in base.items()) or any(p not in base for p in writes)
+
+
+def _base_arg(base):
+    """base as a dict (None = {}), or None when it is not an object of strings."""
+    if base is None:
+        return {}
+    return base if isinstance(base, dict) and all(isinstance(v, str) for v in base.values()) else None
+
+
+def _changed():
+    return 409, {"ok": False, "changed": True, "err": "file changed since the preview — open it again"}
+
+
 class _Err(str):
     """Fixed error template with {name} slots; .vars fills them (the page's TE() translates the template)."""
     def __new__(cls, tpl, **kw):
@@ -127,9 +152,14 @@ def _same_others(a, b, key):
     return ka == kb and all(a[k] == b[k] for k in ka)
 
 
-def cc_get():
-    """{pref key: {value, default, src:"claude", path, apply:"new_session"}} plus an error string or None."""
-    _raw, d, err = _read()
+def cc_get(base=None):
+    """{pref key: {value, default, src:"claude", path, apply:"new_session"}} plus an error string or None.
+
+    ⚠base (a dict) gets {path: sha} of these same bytes: a second read could cover a change nobody saw.
+    """
+    raw, d, err = _read()
+    if base is not None and raw is not None:
+        base[settings_path()] = _sha(raw)
     out = {}
     for pk, (sk, check, default) in CC_KEYS.items():
         val = default
@@ -294,11 +324,13 @@ def _splice(raw, sk, val):
     return bom + new.encode("utf-8")
 
 
-def _acct_row(t):
-    """One extra account's current values for the page note, same check/default fallback as cc_get."""
+def _acct_row(t, base=None):
+    """One extra account's current values for the page note, same check/default fallback (and base) as cc_get."""
     if os.path.islink(t["path"]):
         return {"label": t["label"], "path": t["path"], "auto": None, "window": None, "err": "symlink"}
-    _raw, d, err = _read_at(t["path"])
+    raw, d, err = _read_at(t["path"])
+    if base is not None and raw is not None:
+        base[t["path"]] = _sha(raw)
     row = dict({"label": t["label"], "path": t["path"], "err": None}, **(_efull(err) if err else {}))
     for name, pk in (("auto", "cc_auto_compact"), ("window", "cc_compact_window")):
         sk, check, default = CC_KEYS[pk]
@@ -315,7 +347,8 @@ def _acct_row(t):
 def prefs_get_all():
     """GET /api/prefs body: config.local.json prefs + the two Claude Code keys."""
     out = prefs_get()
-    cc, err = cc_get()
+    base = out["cc_base"] = {}
+    cc, err = cc_get(base)
     out["keys"].update(cc)
     out["cc_path"] = settings_path()
     out["otel"] = otel_get()
@@ -327,7 +360,7 @@ def prefs_get_all():
     tg = _targets()
     out["cc_primary_label"] = tg[0]["label"]
     if len(tg) > 1:
-        out["cc_accts"] = [_acct_row(t) for t in tg[1:]]
+        out["cc_accts"] = [_acct_row(t, base) for t in tg[1:]]
     return out
 
 
@@ -382,13 +415,19 @@ def _plan_raw(raw, old, sk, val):
     return new_raw, chk, None
 
 
-def cc_set(pk, value):
-    """Write one of the two keys -> (code, out). ⚠Raw-byte splice of that one value: every other byte stays identical."""
+def cc_set(pk, value, base=None):
+    """Write one of the two keys -> (code, out). ⚠Raw-byte splice of that one value: every other byte stays identical.
+
+    base = {path: sha} of the bytes the preview showed; any mismatch refuses the whole save.
+    """
     sk, check, _default = CC_KEYS[pk]
     try:
         val = check(value)
     except ValueError as e:
         return 400, {"ok": False, "err": str(e)}
+    base = _base_arg(base)
+    if base is None:
+        return 400, {"ok": False, "err": "bad request"}
     with _LOCK:
         tg = _targets()
         plans = []
@@ -400,6 +439,8 @@ def cc_set(pk, value):
         raw, new_raw, prev, perr = plans[0]
         if perr:
             return perr[0], dict({"ok": False}, **_efull(perr[1]))    # primary refused: nothing is written anywhere
+        if _base_bad(base, tg, [p[0] for p in plans], [t["path"] for t, p in zip(tg, plans) if not p[3] and p[1] != p[0]]):
+            return _changed()
         bak = None
         if new_raw != raw:
             code, bak = _write_raw(tg[0]["path"], raw, new_raw)
@@ -471,13 +512,18 @@ def _plan_acct(t, want):
 
 
 def cc_set_accts(req):
-    """POST /api/prefs/set {key:"cc_accounts", dry, accts:[{path, auto, window}]} -> (code, out). Per-account values.
+    """POST /api/prefs/set {key:"cc_accounts", dry, accts:[{path, auto, window}], base} -> (code, out). Per-account values.
+
+    The dry reply carries `base` ({path: sha} of the bytes it planned with); the real save sends it back.
 
     ⚠Paths are matched against _targets() exactly, never joined or resolved; an unknown path refuses the whole request.
     """
     accts, dry = req.get("accts"), req.get("dry") is True
     if not isinstance(accts, list) or not accts:
         return 400, {"ok": False, "err": "accts must be a non-empty list"}
+    base = _base_arg(req.get("base"))
+    if base is None:
+        return 400, {"ok": False, "err": "bad request"}
     with _LOCK:
         tg = _targets()
         by_path = {t["path"]: t for t in tg}
@@ -497,13 +543,13 @@ def cc_set_accts(req):
             except ValueError as e:
                 return 400, {"ok": False, "err": str(e)}
             want[p] = w
-        rows, plans = [], []
+        rows, plans, raws = [], [], []
         for t in tg:
             w = want.get(t["path"]) or {}
             pl = _plan_acct(t, w) if w else None
             row = {"label": t["label"], "path": t["path"], "primary": t["primary"], "err": None}
             if pl is None:
-                _r, d, _e = (None, None, None) if (not t["primary"] and os.path.islink(t["path"])) else _read_at(t["path"])
+                raw, d, _e = (None, None, None) if (not t["primary"] and os.path.islink(t["path"])) else _read_at(t["path"])
                 row.update(before=_shown(d), status="same")
             elif pl["err"]:
                 if t["primary"]:
@@ -514,8 +560,11 @@ def cc_set_accts(req):
             row["after"] = _shown(json.loads(pl["new_raw"].decode("utf-8-sig"))) if row["status"] == "change" else dict(row["before"])
             rows.append(row)
             plans.append(pl)
+            raws.append(pl["raw"] if pl else raw)
         if dry:
-            return 200, {"ok": True, "dry": True, "files": rows}
+            return 200, {"ok": True, "dry": True, "files": rows, "base": {t["path"]: _sha(r) for t, r in zip(tg, raws) if r is not None}}
+        if _base_bad(base, tg, raws, [r["path"] for r in rows if r["status"] == "change"]):
+            return _changed()
         into = None
         for t, row, pl in zip(tg, rows, plans):
             if row["status"] != "change":
@@ -550,7 +599,7 @@ def prefs_set_all(req):
     if isinstance(req, dict) and req.get("key") in CC_KEYS:
         if req.get("reset") is True or "value" not in req:
             return 400, {"ok": False, "err": "value missing (reset is not supported for Claude Code keys)"}
-        return cc_set(req["key"], req["value"])
+        return cc_set(req["key"], req["value"], req.get("base"))
     if isinstance(req, dict) and req.get("key") == "features":
         return features_save(req)       # swaps the toggle cache, then writes (check_toggles: manifest ids only)
     code, out = prefs_set(req)

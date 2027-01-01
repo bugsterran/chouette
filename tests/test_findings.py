@@ -79,6 +79,15 @@ class Fold(unittest.TestCase):
         self.assertEqual(ev(gc={}, ss=done), [])                                           # older row: no proof of a pass
         self.assertEqual(ev(gc={"verify": 1}, ss=done), [False, True])                     # older row: as before
 
+    def test_sent_back_without_evidence_is_no_event(self):
+        """A send-back with no recorded gate (gc {}, title not in gr) is neither a catch nor a pass."""
+        row = self.r(NOW - 100, gc={}, gr={}, ss={"verify": "back"})
+        self.assertEqual(FD.events(row), [])
+        self.assertEqual(self.gate(row), [])
+        fail = self.r(NOW - 400, gc={"verify": 1}, gr={"verify": 1}, ss={"verify": "back"})
+        later = self.r(NOW - 50, gc={}, gr={}, ss={"verify": "done"})   # sent back, then passed unrecorded
+        self.assertEqual(states(self.gate(fail, row, later)), {("gate", "verify", ""): "unresolved"})
+
     def test_r3_row_without_gc_is_unknown(self):
         # older ledger rows: no gate events, so a done stage does not resolve an open catch
         fail = self.r(NOW - 400, gc={"verify": 1}, ss={"verify": "back"})

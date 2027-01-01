@@ -254,11 +254,16 @@ function plAgOpts(ags, agents, cur){ return plGrpOpts(ags, cur, n => plAgMissing
 function plSkOpts(sks, skills, cur){ return plGrpOpts(sks, cur, n => (skills || []).some(k => k && k.name === n) ? 'outside this project' : 'not installed', 'General'); }
 function plPanel(E, d){
   const G = E.G, s = E.sel, models = d.models || PLG_MODELS;
+  if(E.lk && !(s && s.k === 'n' && s.id === E.lk.id)) E.lk = null;   // a link pick not applied ends with its stage's selection
   let h = '';   // ⚠inspector Delete is data-plsdel: data-pldel is the file Delete and both document listeners (48, 48d) act on it
   if(s && s.k === 'n' && plgNode(G, s.id)){
     const n = plgNode(G, s.id), ags = plPickAgents(d.agents, n.agent, PLS.proj);   // d = PLS.data[PLS.proj]: follows the project picker
     const sks = plPickSkills(d.skills, n.skill, PLS.proj, ((PLS.projs && PLS.projs.projects) || []).map(x => x.path).concat(Object.keys(PLS.data)));   // same scoping as agents: another project's skill is not offered
     const tp = plgTpl(d.catalog, n.title) || {}, pt = !PLG_TITLES.includes(plTk(n.title)) && tp.instr;   // catalog stage with its own instruction: instr was prefilled
+    const lkc = { flow: (G.flow.find(e => e[0] === n.id) || [])[1] || '', loop: (G.loops.find(l => l.from === n.id) || {}).to || '' };
+    // ⚠«Apply», not `change`: a closed select sends `change` on each arrow key, and plgConnect drops the neighbours' edges every time.
+    const lkr = (k, lab) => plRow(lab, '<span class=plcol><select data-pllk=' + k + ' aria-label="' + esc(lab) + '">' + (c => plOpt('', T('none'), c) + G.nodes.filter(x => x.id !== n.id).map(x => plOpt(x.id, plgShow(x.title), c)).join(''))(E.lk && E.lk[k] != null ? E.lk[k] : lkc[k])
+      + '</select><button class=wkrgb data-pllkgo=' + k + ' aria-label="' + esc(T('Apply') + ': ' + lab) + '">' + esc(T('Apply')) + '</button></span>');
     h = '<div class=plph><input class=plti data-plti maxlength=24 value="' + esc(n.title) + '" aria-label="' + esc(T('Stage name')) + '" title="' + esc(T('Rename the stage — loop-backs follow; saved with «Save»')) + '"><button class=wkrgb data-plsdel>' + esc(T('Delete')) + '</button></div>'
       + plRow('Agent', '<select data-plf=agent>' + plAgOpts(ags, d.agents, n.agent) + '</select>')
       + plRow('Model', '<select data-plf=model>' + plOpt('', T('default', 'short') + ' (' + G.defaults.model + ')', n.model || '') + models.map(m => plOpt(m, m, n.model || '')).join('') + '</select>')
@@ -267,6 +272,7 @@ function plPanel(E, d){
       + plRow('Retry', '<select data-plf=retry>' + plOpt('', T('default', 'short') + ' (' + G.defaults.retry + ')', n.retry == null ? '' : n.retry) + [0, 1, 2, 3].map(k => plOpt(k, k, n.retry == null ? '' : n.retry)).join('') + '</select>')
       + plRow(T('Order'), (o => '<span class=plcol><button class=wkrgb data-plmv=-1' + (!o || o[0] === n.id ? ' disabled' : '') + '>◀</button><button class=wkrgb data-plmv=1'
         + (!o || o[o.length - 1] === n.id ? ' disabled' : '') + '>▶</button></span>')(plgLine(G)))
+      + lkr('flow', T('Next stage')) + lkr('loop', T('Loop back to'))
       + plRow(T('Color'), '<span class=plcol>' + PL_SWATCH.map(c => '<button class="plsw' + (plgColor(n) === c ? ' on' : '') + '" data-plcol="' + c + '" style="background:' + c + '" title="' + c + '"></button>').join('')
         + '<input type=color data-plcolc value="' + (plgColor(n) || '#2ec4b6') + '" title="' + esc(T('Pick a colour')) + '"><button class=wkrgb data-plcol="">' + esc(T('default', 'short')) + '</button></span>')
       + plRow('Gate', '<input data-plf=gate maxlength=200 value="' + esc(n.gate || '') + '" placeholder="' + esc(tp.gateHint || 'scripts/check.sh --fast') + '"' + (tp.asserts ? ' title="' + esc(T('Checks') + ': ' + tp.asserts) + '"' : '') + '>')

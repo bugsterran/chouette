@@ -48,6 +48,8 @@ R.inside = X.rtRank({days: 30, rank: Object.assign({from: today}, rank)});
 R.before = X.rtRank({days: 7, rank: Object.assign({from: '2020-01-01'}, rank)});
 R.sigs = X.rtSigs({sigs: [{sig: 'A', kind: 'tool', grade: 'noise', n: 3, last: now},
                           {sig: 'B', kind: 'agent', grade: 'check', n: 1, last: now, chk: 1}]});
+R.long = X.rtSigs({sigs: [{sig: '<' + 'x'.repeat(89), kind: 'tool', grade: 'noise', n: 1, last: now},
+                          {sig: 'y'.repeat(90), kind: 'agent', n: 1, last: now, chk: 2}]});
 // Tokens without a price: named beside a partial cost, «—» when nothing was priced, nothing added at 0
 R.unpTot = [c.histDayTot(Object.assign({unp: 7}, d), shown, false).unp,
             c.histDayTot(d, [{tok: 5, unp: 3}, {tok: 5, unp: 4}, {tok: 1, cost: 1}], true).unp];
@@ -113,6 +115,24 @@ class HistRetroUx(unittest.TestCase):
         self.assertIn("잡음", s)
         self.assertEqual(s.count("rtgc"), 1)               # the «봐야 할 것» row keeps its own mark instead
         self.assertIn("rtchkt", s)
+
+    def test_long_signature_cell(self):
+        s = self.R["long"]
+        for sig in ("&lt;" + "x" * 89, "y" * 90):
+            self.assertIn('<td class=brd title="' + sig, s)
+            self.assertIn("<span class=rtsn>" + sig + "</span>", s)
+        self.assertEqual(re.findall(r'<span class=rtsn>[^<]*</span> <em class="?(rtgc|rtchkt)', s), ["rtgc", "rtchkt"])   # the chip is never cut
+        self.assertEqual(s.count("<div class=rtsc>"), s.count("</div></td>"))
+
+    def test_failures_table_is_bounded(self):
+        with open(os.path.join(ROOT, "web", "css", "40-tokens.css"), encoding="utf-8") as f:
+            css = f.read()
+        self.assertRegex(css, r"\.brt\.rtsg\{width:min\(100%,\d+px\)\}")
+        self.assertRegex(css, r"\.rtsn\{[^}]*min-width:0;overflow:hidden;text-overflow:ellipsis")
+        rules = re.findall(r"[^{}]*rtsg[^{}]*\{[^}]*\}", re.sub(r"/\*.*?\*/", "", css, flags=re.S))
+        self.assertEqual(len(rules), 1, rules)   # no cell override: a px max-width let a long name widen the table
+        with open(os.path.join(ROOT, "web", "css", "87-retro.css"), encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"\.rtw \.brt \.brd\{[^}]*max-width:0;width:100%")
 
 
 if __name__ == "__main__":

@@ -123,6 +123,15 @@ class StripClick(unittest.TestCase):
         self.assertNotIn("<img", R["h"])
         self.assertIn("&lt;img src=x&gt;", R["h"])
 
+    def test_tooltip_marks_unknown_ids(self):
+        R = run("HLTH = {warns: [{key: 'receipts:1', msg: 'm', at: 1, unk: 'x, <b>y'}]}; buildHealth(); R.t = EL.title; R.h = EL.html;"
+                " HLTH.warns[0].unk = undefined; buildHealth(); R.t2 = EL.title;")
+        self.assertIn("m · may have ended: x, <b>y · 1m", R["t"])   # a DOM property: plain text, not markup
+        self.assertNotIn("<b>y", R["h"])
+        self.assertNotIn("may have ended", R["t2"])
+        R = run("HLTH = {warns: [{key: 'receipts:1', msg: 'm', at: 1, unk: 'x'}]}; buildHealth(); R.t = EL.title;", lang="'ko'")
+        self.assertIn("끝났을 수 있음: x", R["t"])
+
     def test_text_wraps_and_is_selectable(self):
         with open(os.path.join(ROOT, "web", "css", "70-health.css"), encoding="utf-8") as f:
             css = f.read()

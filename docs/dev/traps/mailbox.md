@@ -11,6 +11,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Not time alone: some receipts took 5–9 h.
   - ⚠`delivered`, before or after the hand-over, can come from the watcher (`monitor_stream.py`), so only `ack` proves the MCP server writes receipts. Limit: mail read only with `mailbox_inbox(mark_read=false)` writes no `ack` (★0 of 13 such lines in the live file).
   - ⚠`ack_fold` must copy `hk` before changing it: the entry is shared with the viewer's cached map.
+  - ⇒ An id whose session has ended is not named; with none left the warning goes (`sessions_health._mbox_live`). Ended = a good lookup of every account, a plain `identity.json` key, and no running process, waiting job or open row for it.
+  - ⚠Everything else is unknown, stays named and reads «may have ended» in the tooltip: folder-name ids, other CLIs, a failed lookup.
 - **`mailbox_ack` always answered «could not read the id», and the MCP server wrote no receipts, presence or read cursors** (`mailbox_core.py`). Cause: a dead-code pass removed `read_upto` and `advance_cursor` (85951f09, 714b2009), which have no caller in this repo; the mailbox MCP server, a separate package, imports eight names in one `try`, so one missing name turns all of them into no-op stubs. ★`acks.jsonl`: 151 `ack` records on 12-22, none from 12-23 to 01-01.
   - ⇒ Both are back. Test `test_every_imported_name_exists` lists the eight names.
   - ⚠No caller in this repo does not make a `mailbox_core` function dead. A running MCP server keeps the stubs until its session restarts.

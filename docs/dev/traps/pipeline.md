@@ -114,7 +114,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠`evidence.jsonl` keeps the last 200 rows of a busy repo (★5.4 days), less than the 7-day window: from `EV_KEEP` rows of that repo on, `scan()` returns its oldest row's time as `floor` and the figure shows «≥».
 - **A loop-back from a gated stage was always counted as a caught gate failure** (`hooks/plf_order.py` `pre`, `_gate_catch`).
   - Cause: `gc` was raised by the declared loop-back alone (★12-22: a full gate passed, a review finding sent the run back, and the hook said «gate failed»).
-  - ⇒ The stage's newest gate row decides (`plf_ledger._gate_results`): rc 0 = no catch. ⚠No row = unknown = still a catch, so runs without evidence count as before.
+  - ⇒ The stage's newest gate row of this pass decides, for a loop-back and for a declared `|fail` (`plf_ledger._gate_results`): rc != 0 = a catch, rc 0 = none.
+  - ⚠No row = unknown: not counted, and the hook says the result is not known. Ledger rows written before this keep their `gc`; they cannot be told apart.
 - **A run's `end` proves no pass** (`web/js/48j-pipeline-now.js`, `chouette/pl_outcome.py` `_unlink` · `_resolve`).
   - Cause: the server stamps `end` on idle, resting and stopped runs too, and older hooks closed a replaced run at the next run's `t0`, so its last stage held idle time (★one stage read 41327 s).
   - ⇒ A finished state comes from 48n `visitVerdict` (unknown definition = «Ended»); `_unlink` sets those last-stage seconds to None and keeps `end`.
@@ -776,6 +777,11 @@ Moved from «Platform, config, launcher, tests and tooling».
 - ⚠A schema constant a core module needs is moved into `pipeline_rules`, never copied; the only copies left are `hooks/plf_base.py`, the runner and 48c (outside the chouette package). `tests/test_pipeline_rules.py` `test_no_name_copy` fails on another `[a-z0-9-]{1,40}` pattern under `chouette/`.
 - ⚠Check a run name with `NAME.fullmatch`, never `re.match(r"^...$")`: `$` also matches before a trailing "\n", so `pl_runs.pl_runs_of` and `harness_flow._parse` accepted a run keyed `"ok\n"`. `test_trailing_newline_name_refused`.
 
+## Stage links by keyboard (`48d-pipeline-canvas.js` `plPanel` · `48d-pipeline-cv-input.js`)
+- ⇒ «Next stage» and «Loop back to» call `plgConnect`, the function the port drag uses; «none» removes that link.
+- ⚠Apply by the button, never on `change`: a closed select can send `change` on each arrow key, and `plgConnect` drops the neighbours' edges every time.
+- ⚠The pick lives in `E.lk` until applied, or a poll repaint resets it.
+
 ## Stage «Delete» and file «Delete» share no attribute (`48d-pipeline-canvas.js`)
 - Cause: the stage inspector «Delete» used `data-pldel`, the file delete's attribute; two document click listeners (`48-pipeline.js` → `plDelete`, `48d-pipeline-cv-input.js` → `plDelSel`) both fired, so deleting a stage also opened the whole-file «Delete pipeline» preview.
 - ⇒ Inspector buttons use `data-plsdel`. Test `tests/test_pipeline_stage_del_js.py` (old code: one click reached both).
@@ -848,7 +854,7 @@ Moved from «Platform, config, launcher, tests and tooling».
 
 ## Finding lines never read as a deny (`hooks/plf_stage.py` `_gate_catch` · `hooks/plf_judge.py` `_judge_fd` · `hooks/plf_stage.py` `_fd_emit` · `r["gc"]`/`r["fn"]`)
 - Cause: `_flow` returned `bool(out)` on Pre, and every Pre output used to be a deny; a gate-catch note on the loop-back Pre would make `_main` skip `_none_clear`/`_commit_close` as if the call were refused.
-- ⇒ `denied` is taken before `_fd_emit` merges the line; a note is sent once per item per run (`r["fn"]` keys `g|<title>` · `j|<title>|<id>`); the ledger row always carries `gc` (`{}` = no gate failed) and `sid`.
+- ⇒ `denied` is taken before `_fd_emit` merges the line; a note is sent once per item per run (`r["fn"]` keys `g|<title>` · `u|<title>` (unknown gate result) · `j|<title>|<id>`); the ledger row always carries `gc` (`{}` = no gate failed) and `sid`.
 - ⚠Only a stage with a `gate` counts; an ungated review loop-back is not a gate catch. A background judge pass is still running at its Post, so it gets no line (the ledger `jd` at run end still files it). pi is not in `EMIT`: counted, nothing printed.
 - ⚠Lines name stage, pipeline and rubric ids only — never tool input or report text. Test `tests/test_pl_flow_findings.py`.
 

@@ -74,12 +74,40 @@ class Findings(unittest.TestCase):
         self.assertNotIn("border-left", css)                       # no left stripes
         self.assertNotRegex(css, r"--stat-[a-z-]+\s*:")             # consumes 02-status tokens, never defines them
 
-    def test_r1_unknown_or_failed_fetch_shows_nothing(self):
+    def test_r1_unknown_shows_nothing_and_failed_first_load_says_so(self):
         r = _run("const a = ovFdSection(['/r/p']), s = ovFdSay(['/r/p']); PEND.forEach(f => f(null)); await tick();"
                  "console.log(JSON.stringify([a, s, ovFdSection(['/r/p']), ovFdSay(['/r/p']), GETS.length, hnFdHtml('/r/p')]));")
         a, s, b, s2, gets, hn = r
-        self.assertEqual((a, s, b, s2, hn), ("", "", "", "", ""))   # unknown is not zero: no «0 findings», no counts
+        self.assertEqual((a, s, s2, hn), ("", "", "", ""))          # unknown is not zero: no «0 findings», no counts
+        self.assertIn('<div class=fdrepo title="/r/p">p</div><div class=hidnote>Could not load</div>', b)
         self.assertEqual(gets, 1)                                   # one fetch per TTL
+
+    def test_r6_failed_load_recovers(self):
+        for items, want in (("ALL4", True), ("[]", False)):
+            r = _run("let NOW = 1e6; Date.now = () => NOW; const S = () => ovFdSection(['/r/p']); ovFdSay(['/r/p']); PEND.pop()(null); await tick();"
+                     "const bad = S(), n = PAINTS; NOW += FD_TTL; ovFdSay(['/r/p']); PEND.pop()(null); await tick(); const n2 = PAINTS;"
+                     "NOW += FD_TTL; ovFdSay(['/r/p']); const wait = S(); PEND.pop()({ ok: true, items: %s }); await tick();"
+                     "console.log(JSON.stringify([bad, n, n2, wait, S(), PAINTS, GETS.length]));" % items)
+            bad, n, n2, wait, ok, paints, gets = r
+            self.assertIn("Could not load", bad)
+            self.assertEqual((n, n2, paints, gets), (1, 1, 2, 3))      # a repeated failure paints nothing new
+            self.assertEqual(wait, bad)                                # the note stays while the retry runs
+            self.assertNotIn("Could not load", ok)
+            self.assertEqual("data-fdk" in ok, want)
+            self.assertEqual(ok == "", not want)
+
+    def test_r6_failure_keeps_cached_items(self):
+        a, b, f = _run("FD.cache['/r/p'] = { items: ALL4, cut: false }; const a = ovFdSection(['/r/p']); ovFdSay(['/r/p']); PEND.pop()(null); await tick();"
+                       "console.log(JSON.stringify([a, ovFdSection(['/r/p']), FD.fail]));")
+        self.assertIn("data-fdk", a)
+        self.assertNotIn("Could not load", b)
+        self.assertEqual(b.count("<li class=fdr"), a.count("<li class=fdr"))
+        self.assertEqual(f, {})
+
+    def test_r6_failure_of_a_dropped_repo_is_forgotten(self):
+        r = _run("ovFdSay(['/r/p']); PEND.pop()(null); await tick(); fdTrack(['/r/q']); const gone = [FD.fail, FD.at['/r/p']];"
+                 "ovFdSay(['/r/p']); console.log(JSON.stringify([gone, ovFdSection(['/r/p']), GETS.length]));")
+        self.assertEqual(r, [[{}, None], "", 2])
 
     def test_r1_reply_without_items_is_empty(self):
         r = _run("ovFdSay(['/r/p']); PEND[0]({ ok: true }); await tick();"

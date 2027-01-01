@@ -89,10 +89,10 @@ function rtSigs(r){
     + esc(T('Count'))+'</th><th class=brv>'+esc(T('Last'))+'</th></tr></thead><tbody>'
     + s.map((x, i) => { const op = rtOpen.has(rtKey(x));
       return '<tr class="rtsr'+(x.chk ? ' rtchk' : '')+(op ? ' on' : '')+'" data-rsi="'+i+'" role=button tabindex=0 aria-expanded="'+op+'">'
-      + '<td class=brd title="'+esc(rtSig(x.sig)+' — '+T('click to see the sessions it happened in'))+'"><span class=hsc aria-hidden=true>'+(op ? '▾' : '▸')+'</span>'+esc(rtSig(x.sig))
+      + '<td class=brd title="'+esc(rtSig(x.sig)+' — '+T('click to see the sessions it happened in'))+'"><div class=rtsc><span class=hsc aria-hidden=true>'+(op ? '▾' : '▸')+'</span><span class=rtsn>'+esc(rtSig(x.sig))+'</span>'
       + (x.chk ? ' <em class=rtchkt>'+esc(T('to check'))+' '+x.chk+'</em>'
         // grade chip: without it a top row of «noise» looked as urgent as a real failure
-        : x.grade && RT_GRADE[x.grade] ? ' <em class="rtgc rtg-'+esc(x.grade)+'" title="'+esc(T(RT_GRADE_TIP[x.grade]))+'">'+esc(T(RT_GRADE[x.grade]))+'</em>' : '')+'</td>'
+        : x.grade && RT_GRADE[x.grade] ? ' <em class="rtgc rtg-'+esc(x.grade)+'" title="'+esc(T(RT_GRADE_TIP[x.grade]))+'">'+esc(T(RT_GRADE[x.grade]))+'</em>' : '')+'</div></td>'
       + '<td class=brn><span style="color:'+rtKind(x.kind)[1]+'">■</span> '+esc(T(rtKind(x.kind)[0]))+'</td>'
       + '<td class=brv>'+x.n+'</td><td class=brv title="'+esc(stamp(x.last))+'">'+agoAt(x.last)+'</td></tr>'
       + (op ? '<tr class=rtwr><td colspan=4>'+rtWhere(x)+'</td></tr>' : ''); }).join('')

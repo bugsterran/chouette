@@ -52,8 +52,9 @@ class CcAccts(unittest.TestCase):
         with open(p, "rb") as f:
             return f.read()
 
-    def _save(self, accts, dry=False):
-        return post("/api/prefs/set", {"key": "cc_accounts", "dry": dry, "accts": accts}, origin=ORIGIN)
+    def _save(self, accts, dry=False, base=None):
+        b = get("/api/prefs")[1]["cc_base"] if base is None else base
+        return post("/api/prefs/set", {"key": "cc_accounts", "dry": dry, "accts": accts, "base": b}, origin=ORIGIN)
 
     def _hist(self):
         if not os.path.exists(self.cp):
@@ -130,6 +131,38 @@ class CcAccts(unittest.TestCase):
         self.assertEqual(f0["status"], "change")                     # auto absent -> explicit true is still a byte change
         self.assertEqual((f1["status"], f1["before"]["window"], f1["after"]["window"]), ("change", 450000, 300000))
         self.assertEqual((self._b(self.sp), self._b(self.xp)), (p0, x0))
+        self.assertFalse(os.path.exists(self.trash))
+        self.assertIsNone(self._hist())
+
+    def test_dry_reply_has_base(self):
+        self._put(self.sp)
+        self._put(self.xp)
+        accts = [{"path": self.sp, "window": 300000}, {"path": self.xp, "window": 200000}]
+        code, out, _ = post("/api/prefs/set", {"key": "cc_accounts", "dry": True, "accts": accts}, origin=ORIGIN)   # no base needed
+        self.assertEqual((code, sorted(out["base"])), (200, sorted([self.sp, self.xp])), out)
+        self.assertEqual(out["base"], get("/api/prefs")[1]["cc_base"])
+        code, res, _ = self._save(accts, base=out["base"])
+        self.assertEqual((code, [f["status"] for f in res["files"]]), (200, ["written", "written"]), res)
+        code, res, _ = self._save([{"path": self.sp, "window": 400000}], base=out["base"])     # one preview, one save
+        self.assertEqual((code, res["changed"]), (409, True))
+
+    def test_one_changed_account_stops_all(self):
+        both = [{"path": self.sp, "window": 300000}, {"path": self.xp, "window": 300000}]
+        bodies = ({"key": "cc_compact_window", "value": 300000}, {"key": "cc_accounts", "accts": both},
+                  {"key": "cc_accounts", "accts": both[:1]})               # also when the changed account is not being written
+        p0 = self._put(self.sp)
+        for first in (json.dumps(SETTINGS), None):                         # None: the extra file appears after the preview
+            for body in bodies[:2] if first is None else bodies:
+                with self.subTest(first=first, body=body):
+                    if first is None:
+                        os.remove(self.xp)
+                    else:
+                        self._put(self.xp, first)
+                    base = get("/api/prefs")[1]["cc_base"]
+                    x0 = self._put(self.xp, json.dumps(dict(SETTINGS, model="sonnet")))
+                    code, out, _ = post("/api/prefs/set", dict(body, base=base), origin=ORIGIN)
+                    self.assertEqual((code, out.get("changed")), (409, True), out)
+                    self.assertEqual((self._b(self.sp), self._b(self.xp)), (p0, x0))
         self.assertFalse(os.path.exists(self.trash))
         self.assertIsNone(self._hist())
 
