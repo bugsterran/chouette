@@ -146,9 +146,9 @@ def _gates(proj, names):
     gates = []
     for n in names:
         _raw, P, err = pipeline._read_pipe(proj, n)
-        if err or not isinstance(P, dict):
+        if err:
             continue
-        gates += [s["gate"] for s in P.get("stages") or [] if isinstance(s, dict) and isinstance(s.get("gate"), str)]
+        gates += [s["gate"] for s in pipeline.dict_stages(P) if isinstance(s.get("gate"), str)]
     return gates
 
 

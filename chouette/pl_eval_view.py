@@ -295,7 +295,8 @@ def pl_eval(proj, name):
     _raw, P, err = pipeline._read_pipe(proj, name)
     if err or not isinstance(P, dict):
         return 400, {"ok": False, "msg": "unreadable pipeline"}
-    stages = [s for s in P.get("stages") or [] if isinstance(s, dict)]
+    stages = pipeline.dict_stages(P)
+    P = dict(P, stages=stages)   # pl_eval below iterates P["stages"] itself
     titles = [s["title"] for s in stages if isinstance(s.get("title"), str)]
     commit = _head(proj)
     sec = None

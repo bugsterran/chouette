@@ -241,7 +241,7 @@ class Counters(unittest.TestCase):
                         "let SESS = " + json.dumps(sess) + ";", fn(q, "sesCount"),
                         "let ACCTS = []; const UIS = {getItem: () => null, setItem(){}, removeItem(){}}; function softErr(){}",
                         *(js_fn(n) for n in ("acctList", "mainAcctOk", "mainAcct", "lsGet", "lsSet", "lsDel", "acctLabel", "acctPick", "acctInPick")), fn(s, "sessLabel"),
-                        fn(s, "wfRunning"), fn(s, "waitOnLabel"),
+                        fn(s, "wfRunning"), fn(s, "waitOnLabel"), js_fn("sessStop"), js_fn("sessStopLbl"),
                         "console.log(JSON.stringify([sesCount(), SESS.map(sessLabel)]));"])
         r = subprocess.run(node_e(js), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
         self.assertEqual(r.returncode, 0, r.stderr)

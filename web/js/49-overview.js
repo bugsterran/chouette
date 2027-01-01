@@ -18,10 +18,10 @@ function ovLive(ss){
 function ovKey(x){ return x.sid ? 'sid:' + x.sid : (x.cwd || '') + '\n' + (x.plat || ''); }
 // Running subagent = the 48j «hot» rule (busy, or a log write within PLNOW_QUIET s).
 function ovHot(a){ return !!a && (a.busy || !(a.idle > PLNOW_QUIET)); }
-// -> {n, work, need, idle, subs}; state per 48j plNowSt (same as the «Working now» row and rail dot).
+// -> {n, work, need, idle, subs}; state per 48j plNowSt (same as the «Working now» row and rail dot); an error stop (amber card) needs the person.
 function ovCounts(live){
   const c = { n: live.length, work: 0, need: 0, idle: 0, subs: 0 };
-  live.forEach(x => { if(ovUnk(x)){ c.n--; return; } c[plNowSt(x)]++; c.subs += (x.sub || []).filter(ovHot).length; });   // R3: an unknown state is never counted as live
+  live.forEach(x => { if(ovUnk(x)){ c.n--; return; } const k = plNowSt(x); c[plNowTone(x, k) === 'warn' ? 'need' : k]++; c.subs += (x.sub || []).filter(ovHot).length; });   // R3: an unknown state is never counted as live
   return c;
 }
 // KPI strip; loaded = false before the first /api/state: unknown reads «…», never 0.

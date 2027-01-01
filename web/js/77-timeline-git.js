@@ -113,7 +113,7 @@ function tlgFollow(cwd, plat, tid){
 // ⚠Two combos: this session button ('tlgs') and the chip's repo list ('tlgr', tlgRepoCfg) — never point the chip at 'tlgs'.
 const TLG_AUTO = 'auto';   // ⚠never a cpKey ('s:'/'c:' prefix), so 97b cannot restore it as a pick
 function tlgProj(x){ return x.project || x.cwd.split('/').pop() || x.cwd; }
-function tlgNote(x){ return [x.sid ? sid8(x.sid) : '', x.state ? (stateLbl(x.state) || T(x.state)) : ''].filter(Boolean).join(' · '); }
+function tlgNote(x){ return [x.sid ? sid8(x.sid) : '', x.state ? (waitOnLabel(x, x.state) || sessStopLbl(x) || stateLbl(x.state) || T(x.state)) : ''].filter(Boolean).join(' · '); }
 function tlgRepoName(p){ return (typeof projAlias === 'function' && projAlias(p)) || String(p).split('/').filter(Boolean).pop() || String(p); }
 function tlgSelHtml(tg){
   if(!tg || tg.all.length < 2) return '';

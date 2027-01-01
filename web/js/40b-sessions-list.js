@@ -77,6 +77,7 @@ function sessStateRow(x, st){
   //   repeating them here says the same thing twice and lengthens the row until it wraps.
   //   The label says only **what it is waiting for**.
   const waitOn = waitOnLabel(x, st);
+  const sw = sessStop(x), stopTip = sw && sessLabel(x) === sessStopLbl(x) ? attnWhy(sw === 'sleep' ? {k: 'slept', v: {}} : {k: 'apistop', v: {w: sw}}) : '';   // reason + next step, as Attention
   const lost = rm >= 30;
   // ★The count chip was replaced by the tree — the same info twice overflows the row (2026-08-19, wrapping).
   //   Sub-items each get their own row in stree below.
@@ -86,7 +87,7 @@ function sessStateRow(x, st){
   //   The state value (`state`) itself is untouched. Sorting, filters and cards use it, so swapping only the display is safe.
   //   «Awaiting answer» (ask) is more urgent, so it is not overridden.
   return '<div class=sx2><span class="sl'+(x.blocked?' sblk':'')+(waitOn?' swait':'')+(mute?' smute':'')+'" title="'
-    + esc(x.blocked ? T(BLKTIP) : (mute ? MUTETIP : (waitOn ? T(WAITTIP) : T(TIP[st]||''))))+'">'
+    + esc(x.blocked ? T(BLKTIP) : (mute ? MUTETIP : (waitOn ? T(WAITTIP) : stopTip || T(TIP[st]||''))))+'">'
     + esc(sessLabel(x))+'</span>'+sessCmpHtml(x)+(ms ? ' <span class=smon>'+esc(ms)+'</span>' : '')+' '+(tool ? tool+' · ' : '· ')
     + sessAgoHtml(x, st)
     + sessBurn(x)

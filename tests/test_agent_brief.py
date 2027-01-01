@@ -1,6 +1,8 @@
 """chouette/agent_brief.py — read-only briefs for the MCP server. No live files: every reader is monkeypatched."""
 import json
 import os
+import shutil
+import tempfile
 import unittest
 from tests._load import chouette
 
@@ -50,6 +52,9 @@ class TestPeers(Patch):
 
 
 class TestFile(Patch):
+    def setUp(self):
+        self.patch(ab, "_realpath", lambda p: p)   # fake roots: Windows would add a drive letter
+
     def test_recent_editors_live_and_dirty(self):
         now = 10000.0
         p = os.path.normpath(ROOT + "/a.py")   # brief_file normpaths (backslashes on Windows)
@@ -98,6 +103,104 @@ class TestFile(Patch):
 
     def test_relative_without_cwd(self):
         self.assertFalse(ab.brief_file("a.py", "", rows=[])["ok"])
+
+
+class TestFileRealNames(Patch):
+    """brief_file on a real folder tree (bare `.git` folders, git status stubbed): build folders and symlinks."""
+    def setUp(self):
+        self.top = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.top, True)
+        self.listed, self.asked, self.idx = {}, [], {}   # listed: realpath of a root -> status rows
+        fo = ab._fo
+        self.patch(fo, "index", lambda n=None: self.idx)
+        self.patch(fo, "_FO_GIT", {})
+        self.patch(fo, "_FO_UNTR", {})
+        self.patch(fo, "wt_files", self._git)
+        self.repo = self.mk("repo/.git", "")
+
+    def _git(self, cwd):
+        self.asked.append(os.path.realpath(cwd))
+        return 200, {"files": [{"st": st, "path": p} for st, p in self.listed.get(os.path.realpath(cwd), ())]}
+
+    def mk(self, d, *files):
+        d = os.path.join(self.top, *d.split("/"))
+        os.makedirs(d, exist_ok=True)
+        for f in filter(None, files):
+            with open(os.path.join(d, f), "w", encoding="utf-8") as h:
+                h.write("x")
+        return d if not d.endswith(".git") else os.path.dirname(d)
+
+    def link(self, target, name):
+        try:
+            os.symlink(target, os.path.join(self.top, *name.split("/")))
+        except (OSError, NotImplementedError):
+            self.skipTest("no symlinks here")
+
+    def ask(self, name):
+        o = ab.brief_file(os.path.join(self.top, *name.split("/")), "", rows=[], now=5000.0)
+        return o["git"], o["uncommitted"]
+
+    def test_build_folder_listed_or_unknown_never_clean(self):
+        self.mk("repo/build", "changed.py", "ignored.o")
+        self.mk("repo/vendor/new", "a.py")
+        self.mk("repo/src", "a.py")
+        self.listed[self.repo] = [("M", "build/changed.py"), ("??", "vendor/")]
+        self.assertEqual(self.ask("repo/build/changed.py"), (True, True))
+        self.assertEqual(self.ask("repo/vendor/new/a.py"), (True, True))
+        self.assertEqual(self.ask("repo/build/ignored.o"), (True, None))
+        self.assertEqual(self.ask("repo/src/a.py"), (True, False))      # elsewhere git's silence still means clean
+
+    def test_symlinked_folder_finds_editors_and_state(self):
+        self.mk("repo/src", "a.py", "b.py")
+        self.link(self.repo, "lnk")                                      # a link to the repo
+        self.link(os.path.join(self.repo, "src"), "sub")                 # a link to a folder in it, from outside git
+        self.link(os.path.join(self.repo, "src"), "repo/in")             # a link inside the repo
+        self.listed[self.repo] = [("M", "src/a.py")]
+        real = os.path.join(self.repo, "src", "a.py")
+        self.idx[real] = {("aaaaaaaa-1", "main"): {"ts": 4900.0, "agent": "", "cwd": self.repo},
+                          ("cccccccc-2", "main"): {"ts": 4800.0, "agent": "", "cwd": self.repo}}
+        typed = os.path.join(self.top, "lnk", "src", "a.py")
+        self.idx[typed] = {("aaaaaaaa-1", "main"): {"ts": 4700.0, "agent": "", "cwd": self.repo}}
+        for name in ("lnk/src/a.py", "sub/a.py", "repo/in/a.py"):
+            out = ab.brief_file(os.path.join(self.top, *name.split("/")), "", rows=[], now=5000.0)
+            self.assertEqual((out["git"], out["uncommitted"]), (True, True), name)
+            self.assertEqual([(e["sid8"], e["agoSec"]) for e in out["editors"]], [("aaaaaaaa", 100), ("cccccccc", 200)], name)
+            self.assertEqual(self.ask(name.replace("a.py", "b.py")), (True, False), name)
+        self.assertEqual(set(self.asked), {self.repo})
+
+    def test_symlink_to_a_build_folder_is_not_clean(self):
+        self.mk("repo/build", "x.o")
+        self.link(os.path.join(self.repo, "build"), "repo/latest")
+        self.assertEqual(self.ask("repo/latest/x.o"), (True, None))
+
+    def test_symlinked_file_target_state(self):
+        self.mk("repo/src", "a.py", "b.py")
+        self.link(os.path.join(self.repo, "src", "a.py"), "repo/a")
+        self.link(os.path.join(self.repo, "src", "b.py"), "repo/b")
+        self.listed[self.repo] = [("M", "src/a.py")]
+        self.assertEqual(self.ask("repo/a"), (True, True))
+        self.assertEqual(self.ask("repo/b"), (True, False))
+
+    def test_link_out_of_the_repo_is_not_followed(self):
+        other = self.mk("other/.git", "")
+        self.mk("other/src", "s.py")
+        self.mk("plain", "p.txt")
+        self.link(os.path.join(other, "src"), "repo/ext")
+        self.link(os.path.join(self.top, "plain", "p.txt"), "repo/p.txt")
+        self.listed[other] = [("M", "src/s.py")]
+        for p in (os.path.join(other, "src", "s.py"), os.path.join(self.top, "plain", "p.txt")):
+            self.idx[p] = {("dddddddd-3", "main"): {"ts": 4900.0, "agent": "", "cwd": other}}
+        for name in ("repo/ext/s.py", "repo/p.txt"):
+            out = ab.brief_file(os.path.join(self.top, *name.split("/")), "", rows=[], now=5000.0)
+            self.assertEqual((out["git"], out["uncommitted"], out["editors"]), (True, None, []), name)
+            self.assertNotIn(other, json.dumps(out))
+        self.assertNotIn(other, self.asked)
+
+    def test_outside_git_and_odd_path(self):
+        self.mk("plain", "p.txt")
+        self.assertEqual(self.ask("plain/p.txt"), (False, None))
+        out = ab.brief_file(os.path.join(self.repo, "a\0b.py"), "", rows=[], now=5000.0)   # no exception
+        self.assertEqual((out["exists"], bool(out["uncommitted"])), (False, False))         # MCP: «no such file»
 
 
 class TestQuota(Patch):

@@ -8,7 +8,7 @@ A session can ASK Chouette instead of the user watching the screen.
 import os
 import time
 from chouette.ident import _sid8, folder_name
-from chouette.gitinfo import _wt_of
+from chouette.gitinfo import _git_root, _wt_of
 from chouette.sessions import sessions_rows
 from chouette.cards import cards
 from chouette.quota import quota
@@ -26,6 +26,7 @@ AB_SNAP_S = 60       # reuse the last state() poll's rows if this fresh; else sh
 AB_PEERS_MAX = 20
 AB_FILE_MAX = 10
 _exists = os.path.exists   # tests replace this
+_realpath = os.path.realpath   # tests replace this
 _now = time.time            # tests replace this
 PACE_EN = {2: "way too fast", 1: "fast", 0: "on pace", -1: "slow", -2: "way too slow"}
 
@@ -146,6 +147,49 @@ def brief_peers(cwd, rows=None):
     return {"ok": True, "repo": key, "worktree": root, "peers": out[:AB_PEERS_MAX], "n": len(out)}
 
 
+def _spot(path):
+    """(git root, path, sure) of an abs path; None outside git. ⚠sure False (build folders, often ignored): not listed by git = unknown, never clean."""
+    t = _edit_target(path)
+    if t:
+        return t["cwd"], path, True
+    root = _git_root(os.path.dirname(path))
+    return (root, path, False) if root else None
+
+
+def _spots(path):
+    """([_spot, ...], known): the names git and the edit index may have for `path` — its folder resolved, and a symlink's target.
+    ⚠A name that resolves out of the typed path's own repo is not looked up at all: known False, so the state is never «clean»."""
+    home = _spot(path)
+    try:
+        names = [os.path.join(_realpath(os.path.dirname(path)), os.path.basename(path)), _realpath(path)]
+        base = _realpath(home[0]) if home else ""
+    except (OSError, ValueError):            # NUL byte or an unreadable link
+        return [home] if home else [], False
+    if names == [path, path]:
+        return [home] if home else [], True
+    out, known = [], True
+    for p in dict.fromkeys(names):
+        if base and not p.startswith(os.path.join(base, "")):
+            known = False
+            continue
+        s = _spot(p)
+        if s:
+            out.append(s)
+    return out, known
+
+
+def _uncommitted(spots, known, exists, now):
+    """True when git lists one of the spots, False when it is sure about all of them, else None (unknown)."""
+    got = [] if known and spots else [None]
+    for root, p, sure in spots:
+        d = _fo._dirty(root, now)
+        # ⚠exists: a mistyped path inside an untracked folder is «no such file», not uncommitted
+        if d is not None and (p in d or (exists and _fo._untracked(root, p))):
+            return True
+        got.append(False if d is not None and sure else None)
+    return None if None in got else False
+
+
 def brief_file(path, cwd="", rows=None, now=None):
     """Sessions/subagents that edited `path` in the last FO_CONFLICT_S, live flag, and whether it is uncommitted."""
     now = time.time() if now is None else now
@@ -159,7 +203,12 @@ def brief_file(path, cwd="", rows=None, now=None):
     rows = _rows() if rows is None else rows
     proj = {r.get("sid"): r.get("project") or "" for r in rows if isinstance(r, dict) and r.get("sid")}
     live = _fo._live_units(rows)
-    units = _fo.index(now).get(path) or {}
+    spots, known = _spots(path)
+    idx, units = _fo.index(now), {}
+    for p in dict.fromkeys([path] + [s[1] for s in spots]):
+        for u, o in (idx.get(p) or {}).items():
+            if u not in units or o["ts"] > units[u]["ts"]:   # one unit under two names counts once
+                units[u] = o
     eds = []
     for u, o in sorted(units.items(), key=lambda kv: -kv[1]["ts"]):
         if now - o["ts"] > _fo.FO_CONFLICT_S:
@@ -168,15 +217,12 @@ def brief_file(path, cwd="", rows=None, now=None):
                     "agent": o.get("agent") or ("main" if u[1] == _fo.FO_MAIN else "agent"),
                     "project": proj.get(u[0]) or folder_name(o.get("cwd")),
                     "agoSec": int(now - o["ts"]), "live": u in live})
-    t = _edit_target(path)
-    dirty, exists = None, _exists(path)
-    if t:
-        d = _fo._dirty(t["cwd"], now)
-        # ⚠exists: a mistyped path inside an untracked folder is «no such file», not uncommitted
-        dirty = None if d is None else path in d or (exists and _fo._untracked(t["cwd"], path))
+    exists = _exists(path)
+    dirty = _uncommitted(spots, known, exists, now)
     # exists lets the MCP say "no such file" instead of "clean" (git status is silent for unknown paths).
     return {"ok": True, "path": path, "exists": exists, "windowMin": _fo.FO_CONFLICT_S // 60,
-            "git": bool(t), "uncommitted": dirty,   # git true + uncommitted null = git gave no answer (repo not allowed, timeout)
+            # git true + uncommitted null = no sure answer (repo not allowed, timeout, build folder, link out of the repo)
+            "git": bool(spots) or not known, "uncommitted": dirty,
             "editors": eds[:AB_FILE_MAX], "n": len(eds), "liveN": sum(1 for e in eds if e["live"]),
             # liveN counts (sid, aid) units, so a session + its own subagent is 2; the rail's conflict needs 2+
             # distinct sessions (git_rail), so callers warn on liveSids, not liveN.

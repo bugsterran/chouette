@@ -22,7 +22,7 @@ function sessBranchHtml(){ return ''; } function acctChip(){ return ''; }
 function sessGitChip(){ return ''; } function sessUsage(){ return '<i class=sc>9%</i>'; }
 function sessActs(){ return '<i class=srz>R</i>'; }
 """
-FNS = "\n".join(js_fn(n) for n in ("sessIdRow", "sessLabel", "sessPlChip", "sessWorkBadges")) + "\n"
+FNS = "\n".join(js_fn(n) for n in ("sessIdRow", "sessStop", "sessStopLbl", "sessLabel", "sessPlChip", "sessWorkBadges")) + "\n"
 
 
 def run(body):

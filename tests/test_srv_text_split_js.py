@@ -24,9 +24,9 @@ def run(lang, body, fns):
 class PageSide(unittest.TestCase):
     def test_blocked_tool_keeps_name(self):
         body = "(() => { const stateLbl = s => s; return [T('Blocked'), sessLabel({state: 'tool', blocked: 'Bash waiting for approval'})]; })()"
-        blk, got = run("ko", body, ["sessLabel"])
+        blk, got = run("ko", body, ["sessStop", "sessStopLbl", "sessLabel"])
         self.assertEqual(got, blk + " · Bash 승인 대기")
-        self.assertEqual(run("en", body, ["sessLabel"])[1], "Blocked · Bash waiting for approval")
+        self.assertEqual(run("en", body, ["sessStop", "sessStopLbl", "sessLabel"])[1], "Blocked · Bash waiting for approval")
 
     def test_ctx_card_numbers_translate(self):
         c = {"kind": "ctx", "pct": 87, "used": 174, "win": 200, "text": "87% (174k / 200k) — leave a handover before auto-compaction"}

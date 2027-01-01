@@ -81,6 +81,12 @@ def _no_const(c):
     raise ValueError("%s is not JSON" % c)
 
 
+def dict_stages(P):
+    """Dict stages of a parsed, unvalidated file, else []. ⚠Any JSON parses: P, `stages` or one stage can be a list, number or null."""
+    S = P.get("stages") if isinstance(P, dict) else None
+    return [s for s in S if isinstance(s, dict)] if isinstance(S, list) else []
+
+
 def _sha(raw):
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
@@ -566,7 +572,7 @@ def suggest(proj, agents=None, std=False):
     R = _role_agents(proj, ags)
     rules = ["Follow %s in the repo." % f for f in _rule_files(proj)] + ["Never commit or push."]
     if std:   # agents the project's saved pipelines already use win (cart-code-review is not cart-api-*)
-        used = {s.get("agent") for n in _names(proj) for s in ((_read_pipe(proj, n)[1] or {}).get("stages") or [])}
+        used = {s["agent"] for n in _names(proj) for s in dict_stages(_read_pipe(proj, n)[1]) if isinstance(s.get("agent"), str)}
         R = dict(R, **_role_agents("", [dict(a, scope="project") for a in ags if a.get("name") in used]))
         tasks = {t["title"]["ko"]: t["instr"] for t in catalog()["items"] if t.get("instr")}
         return [d for d in std_drafts(R, rules, tasks) if not validate(d["P"], d["name"])]

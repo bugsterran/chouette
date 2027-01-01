@@ -5,6 +5,8 @@
 /* ⚠Vertical: .archmap is the scroller and .archtop (sticky, opaque) covers its top, so top:0 hides the bar under it; pin at the live .archtop height (84j8 archZmTop) minus the 6px padding .archtop's top:-6px cancels. */
 .archdg .mmdbar{top:calc(var(--archtop-sh,0px) - 6px);z-index:1;background:var(--mmd-bg)}
 .archmap{scroll-padding-top:calc(var(--archtop-h) + 25px)}   /* focus scroll clears the pinned bar row too */
+/* ⚠The two sticky bars sit inside that padding: without this, Tab to one of their own controls scrolls the map to its top */
+.archmap :is(.archtop,.archdg .mmdbar) *{scroll-margin-top:calc(-25px - var(--archtop-h))}
 /* ⚠Focus view: a row of its own like the overview (overrides 79 height:0) — floating, the group covered the band's top-right at 1100/900 and at any width once zoomed in. ★hub still on the first screen: +25px on 767/771/723 (900/1100/1440) stays under the ~819 pane bottom */
 .archdg[data-fv] .mmdbar{position:sticky;height:auto;padding:4px 6px 0;align-items:center}
 .archdg[data-fv] .mmdtg{margin-top:0}

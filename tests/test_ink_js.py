@@ -75,6 +75,20 @@ class InkJs(unittest.TestCase):
             for s in (".scrim", ".fall", ".url", "html[data-ink=blue] .own", ".none"):
                 self.assertEqual(on[s], was[s], (k, s))
 
+    def test_a_veil_stays_see_through(self):
+        """The tour veil is a custom property, so its kind is `js`: on the grey ground a dark one was read as text and drawn solid."""
+        css = _read("96-tour.css")
+        veils = re.findall(r"--tour-dim:([^;]+);", css)
+        self.assertEqual(len(veils), 2)
+        src = "const D = sheets(%s); inkSheet(D, inkSet()); R.on = all(D); R.js = %s.map(v => inkOf(v, 'js')); R.solid = inkOf('#171b22', 'js'); R.faint = inkOf('rgba(0, 0, 0, .1)', 'js');" % (
+            ", ".join("rule('.v%d', '--tour-dim: %s')" % (i, v) for i, v in enumerate(veils)), json.dumps(veils))
+        for k in ("blue", "grey"):
+            r = ink(src, k)
+            self.assertEqual(r["on"], {".v%d" % i: "--tour-dim: %s;" % v for i, v in enumerate(veils)}, k)
+            self.assertEqual(r["js"], veils, k)
+            self.assertNotEqual(r["solid"], "#171b22", k)   # an opaque dark is still moved
+        self.assertNotEqual(r["faint"], "rgba(0, 0, 0, .1)")   # grey: a faint one is no veil
+
     def test_off_is_exact(self):
         r = ink(self.PAGE + """
 R.was = all(D); inkSheet(D, 'blue'); R.on = all(D); const n = reads; inkSheet(D, 'blue'); R.again = reads - n; inkSheet(D, ''); R.off = all(D);

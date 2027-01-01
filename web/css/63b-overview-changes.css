@@ -52,6 +52,9 @@ html[data-ui] :is(.ovcpj,.ovcps,.ovcpeh):hover{background:var(--nx-hover,#1b1e23
 html[data-ui] :is(.ovcpj,.ovcps).on{color:var(--nx-t1,#cdcedc);background:color-mix(in srgb,var(--nx-info,#5899f3) 12%,transparent)}
 /* On the selected fill the dim cells and the +/- counts fell to 3.4-4.4:1 in some tones: one step stronger there (4.5 or more in all four) */
 html[data-ui] :is(.ovcps,.ovcpj,.ovcpi).on :is(.ovcpsa,.ovcpjm,.ovcpst,.ovcpsm){color:var(--nx-t2,#a8b3c4)}
+/* Hover fill, not selected: 4.01 (grey −d) and 4.40 (white +a) without this. ⚠Above the .on pair: same weight, and selected wins */
+html[data-ui] .ovcpi:hover .ovcpa{color:color-mix(in srgb,var(--nx-ok,#71c269) 85%,var(--nx-t1,#cdcedc))}
+html[data-ui] .ovcpi:hover .ovcpd{color:color-mix(in srgb,var(--nx-err,#e5484d) 70%,var(--nx-t1,#cdcedc))}
 html[data-ui] .ovcpi.on .ovcpa{color:color-mix(in srgb,var(--nx-ok,#71c269) 65%,var(--nx-t1,#cdcedc))}
 html[data-ui] .ovcpi.on .ovcpd{color:color-mix(in srgb,var(--nx-err,#e5484d) 55%,var(--nx-t1,#cdcedc))}
 /* The open file box takes what the column has left (≥120px) and scrolls inside, so every project row stays on screen; a vh cap overflowed at 15 projects. */

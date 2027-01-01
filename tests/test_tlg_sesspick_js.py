@@ -32,7 +32,7 @@ SESS = [{"sid": "s1aaaaaaaa", "cwd": "/r/a", "project": "a", "ageSec": 5, "state
 def run(body):
     auto = "\n".join(re.search(p, js_all(), re.M).group(0) for p in (r"^const TLG_AUTO = .*$", r"^const TLG_MAX_REPOS = .*$",
                                                                           r"^let tlgSelS = .*$"))
-    fns = "\n".join(js_fn(n) for n in ("ppComboHtml", "tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgRepos", "tlgTarget", "tlgFollow",
+    fns = "\n".join(js_fn(n) for n in ("wfRunning", "waitOnLabel", "sessStop", "sessStopLbl", "ppComboHtml", "tlgAge", "tlgName", "tlgSessions", "tlgSid", "tlgRepos", "tlgTarget", "tlgFollow",
                                         "tlgShownN", "tlgNum", "tlgCnt", "tlgNoGit", "tlgRepoName", "tlgProj", "tlgNote", "tlgSelHtml", "tlgRepoCfg",
                                         "tlgDirty", "tlgOpen", "tlgChipClick", "tlgOpenRepo", "tlgChipInner",
                                         "tlgFocusId", "tlgPaint"))
@@ -67,6 +67,12 @@ class TlgSessPick(unittest.TestCase):
         self.assertNotIn("SECRET", "".join(r["rows"]))
         self.assertEqual(r["q"], ["s:s2bbbbbbbb"])
         self.assertEqual(r["ph"], ["Find a session", "No matching sessions", None])
+
+    def test_stopped_session_reads_as_on_its_card(self):
+        # A turn ended by an API error has state «wait»; its row said «Awaiting input» here only.
+        r = run("const n = o => tlgNote(Object.assign({sid: 's1aaaaaaaa', state: 'wait', apiErr: 'limit', apiErrAt: 100}, o));"
+                "R.n = [n({}), n({apiErr: 'sleep'}), n({humanAt: 200}), n({bgs: [1]})];")
+        self.assertEqual(r["n"], ["s1aaaaaa · Stopped by an error", "s1aaaaaa · Stopped by sleep", "s1aaaaaa · wait", "s1aaaaaa · Command waiting on work"])
 
     def test_session_pick_follows_its_repo_and_auto_clears(self):
         r = run("tlgSelHtml(tlgTarget()); PPC.tlgs.pick('s:s2bbbbbbbb'); R.a = tlgSel; const t = tlgTarget(); R.cur = (tlgSelHtml(t), PPC.tlgs.cur);"

@@ -565,7 +565,12 @@ function pageKit(KEEP, PLAIN, GROUND, LITS) {
     }
     return { bad: pack(bad), n: els.length };
   }
-  return { screen, longNow, overview, form, bar, saver, restored, baseEqual };
+  // A veil dims the page behind it: solid, or gone, is a finding. ⚠Its box is listed in GROUND, so grounds() never reads it.
+  function veil(root, name) {
+    const e = document.querySelector(root), t = tokens(document, e), a = rgba(t.v('var(' + name + ')'))[3]; t.end();
+    return { bad: a > 0 && a < 1 ? [] : [[desc(e), a ? 'the veil hides the page' : 'no veil', name + ' alpha ' + a, 1]], n: 1 };
+  }
+  return { screen, longNow, overview, form, bar, saver, restored, baseEqual, veil };
 }
 const KIT = `window.__LK=(${pageKit})(${[KEEP, PLAIN, GROUND, LITS].map(x => JSON.stringify(x)).join()});`;
 
@@ -641,7 +646,7 @@ const SCREENS = ctx => ({
     ['prompt', `void uiPrompt('Name', { body: 'One line', value: 'abc' })`, 'dialog[open] .ucfi', 'dialog[open]', 'ucfDone(null)', 4], ['palette', 'cpOpen()', '#cmdk .cmdki', '#cmdk', 'cpClose()', 20],
     ['shortcuts', 'kbHelpOpen()', '#kbhelp dt', '#kbhelp', 'kbHelpClose()', 20], ['project picker', `document.querySelector('[data-ppk=hist]').click()`, '#ppop *', '#ppop', 'ppClose(false)', 10],
     ['file history', 'void fhOpen(SESS.find(x => x.cwd).cwd + "/src/checkout/Form.tsx")', '#fhp .fhb *', '#fhp', 'fhClose()', 6], ['tour', 'tourOpen(0)', '#tour .tourbub *', '#tour', 'tourEnd()', 6]]
-    .map(([n, open, sel, root, close, min]) => ({ v: 'pop[' + n + ']', tab: 'hist', over: 1, open, sel, root, close, min })).concat({ v: 'pop[changes]', tab: 'ov', layer: 1, sel: '#ovcpb table.sbs', root: '#ovcp', close: `ovcpClose()`, min: 40 }),
+    .map(([n, open, sel, root, close, min]) => ({ v: 'pop[' + n + ']', tab: 'hist', over: 1, open, sel, root, close, min, veil: n === 'tour' ? '--tour-dim' : '' })).concat({ v: 'pop[changes]', tab: 'ov', layer: 1, sel: '#ovcpb table.sbs', root: '#ovcp', close: `ovcpClose()`, min: 40 }),
   work: [{ v: 'work', url: ctx.work, sel: '#wkmb .aghd', root: 'body', min: 40 }],
   diff: [{ v: 'diff', url: ctx.diff, sel: '#dbody .dfi', root: 'body', min: 40 }],
 });
@@ -760,6 +765,7 @@ async function partB(cdp, base, tone, lang, list, res) {
   await walk(cdp, base, P, list, widths, tone, res, 'b', async (s, at, doc, S) => {
     if (at[1] === 1440 && await seen(P, fontIn(doc), 'dot font', res, 'b', at)) await rest(P, doc);   // a window loads the font by itself: widths of the fallback font mean nothing
     res.add('b', at, await P.ev(scr(s.root || PAGE, doc, { con: at[1] === 1440, hov: at[1] === 1440, skip: SKIP, min: s.min || 200, ink: inkFor(tone) })));
+    if (s.veil) res.add('b', at, await P.ev(`__LK.veil(${J(s.root)}, ${J(s.veil)})`));
     if (s.now) res.add('b', at, await P.ev(`__LK.longNow(${J(s.now[0])}, () => ${s.now[1]})`));
     if (SHOTS) await shot(S, `${at[0]}-${tone}-${at[1]}`);
   });
@@ -1045,6 +1051,8 @@ async function selftest(X) {
       ['saver title in its pulse colours', `${L} .saver.on b{--svp:#ffe6a8!important}`, /contrast in the saver pulse/]]);
     await size(G.S, 1440); await tabTo(G, 'pipe', pre, 'b', at); await seen(G, FONT_IN, 'dot font', pre, 'b', at);
     await css(G, 'b', scan(G, 'grey'), [['tint of the sheets not moved into the grey set (' + tint + ')', `${L} body #feed .plw .plnl{background:${tint}!important}`, /plnl · ground outside the set/]]);
+    await G.ev('(tourOpen(0), 1)'); await seen(G, vis('#tour .tourbub *'), '#tour', pre, 'b', at);
+    await css(G, 'b', async () => (await G.ev(`__LK.veil('#tour', '--tour-dim')`)).bad, [['solid veil behind the tour', `${L} body #tour{--tour-dim:#000!important}`, /#tour.* · the veil hides the page/]]);
     await G.close();
     const P = await open(two.cdp, two.base, 'set-blue', 'ko', 'bbs', 1440); await tabTo(P, 'pipe', pre, 'b', at); await seen(P, FONT_IN, 'dot font', pre, 'b', at);
     await css(P, 'b', scan(P, 'blue'), [

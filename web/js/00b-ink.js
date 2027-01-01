@@ -57,12 +57,14 @@ function inkRoles(){
 function inkOne(R, s, kind){
   const v = inkParse(s); if(!v || !v[3]) return null;
   const [h, , l, d] = inkHsl(v), a = v[3], D = R.dark, neutral = d <= .025 || (d <= .06 && l < .8) || (h >= 190 && h <= 250 && d <= .18);
+  const veil = a < 1 && neutral && l < .3 && (D || a >= .25);   // the scrim behind a dialog or the tour
+  if(veil && kind === 'js') return null;   // ⚠before js is told from the lightness: on a light ground a dark one reads as text, drawn solid
   if(kind === 'js' || kind === 'fill') kind = (D ? l < .3 : l > .8) ? 'bg' : 'text';
   if(kind === 'shadow'){ if(a < 1 && neutral) return null; kind = 'line'; }
   if(neutral){
     if(kind === 'text') return D ? (l < .2 ? null : l >= .75 ? 't1' : l >= .62 ? 't2' : 't3') : (l > .9 ? null : l < .2 ? 't1' : l < .3 ? 't2' : 't3');   // null = text that was on an inverted fill
     if(kind === 'line') return D ? (l < .2 || a < .5 ? 'soft' : l < .5 ? 'line' : 't2') : (l > .75 || a < .5 ? 'soft' : l > .5 ? 'line' : 't2');
-    if(a < 1 && l < .3 && (D || a >= .25)) return null;   // the scrim behind a dialog
+    if(veil) return null;
     if(a < .5) return 'deep';
     return D ? (l < .115 ? 'bg' : l < .3 ? 'deep' : l < .5 ? 'soft' : 't2') : (l > .955 ? 'bg' : l > .8 ? 'deep' : l > .5 ? 'soft' : 't2');
   }

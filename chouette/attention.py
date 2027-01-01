@@ -342,10 +342,11 @@ def _row_sigs(r, now, listed=None):
         sg.append(_sig("credit", {"s": max(0, int(now - la))}, la))   # s = seconds since the last spend
     win = r.get("cwin") or r.get("win") or 0   # same base as the % on the row
     if live and win:
-        pct = int((r.get("ctx") or 0) * 100 / win)
-        if pct >= 95:
+        raw = (r.get("ctx") or 0) * 100 / win
+        pct = int(raw + .5)   # ⚠shown like the row's Math.round; the 95 and 85 limits compare the unrounded value
+        if raw >= 95:
             sg.append(_sig("ctx95", {"pct": pct}, t0))
-        elif pct >= 85 and not r.get("cwin"):
+        elif raw >= 85 and not r.get("cwin"):
             # ⚠★7 days, 102 sessions: 85% of a 350k auto-compact window 154 times, median 5 min, cleared by compaction with nothing to do
             sg.append(_sig("ctx85", {"pct": pct}, t0))
     # ⚠Owner split first: a cwd-wide count raised `wreck` on idle non-owner rows that never resume to clear it.

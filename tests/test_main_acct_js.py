@@ -11,7 +11,7 @@ from tests.test_saver_quota_js import i18n, jconst
 from tests._node import node_e
 
 FNS = ("acctList", "mainAcct", "mainAcctOk", "acctHash", "acctCls", "fmtPct", "knQ",
-       "lsGet", "lsSet", "lsDel", "acctLabel", "acctPick", "acctInPick", "sesCount")
+       "lsGet", "lsSet", "lsDel", "acctLabel", "acctPick", "acctInPick", "sessStop", "sesCount")
 
 
 def run(body):
@@ -97,6 +97,9 @@ STORE['mbAcctPick.sess'] = 'me';
 R.on = sesCount();
 STORE['mbAcctPick.sess'] = 'work';
 R.onWork = sesCount();
+STORE['mbAcctPick.sess'] = 'me';
+SESS.push({sid: 'd', state: 'wait', apiErr: 'limit', apiErrAt: 5}, {sid: 'e', state: 'wait', apiErr: 'limit', apiErrAt: 5, acct: 'work'});
+R.stop = sesCount();
 """
 
 
@@ -113,6 +116,7 @@ class OnlyMain(unittest.TestCase):
         on = self.R["on"]
         self.assertEqual([on["open"], on["work"], on["need"], on["oth"]], [1, 1, 0, 2])
         self.assertEqual([self.R["onWork"]["open"], self.R["onWork"]["oth"]], [2, 1])
+        self.assertEqual([self.R["stop"][k] for k in ("open", "need", "idle", "oth")], [2, 1, 0, 3])   # an error stop needs the person, in the picked account only
 
 
 SBAR = r"""

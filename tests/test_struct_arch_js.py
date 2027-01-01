@@ -844,6 +844,22 @@ class ArchOverview(unittest.TestCase):
             self.assertIn("text-overflow:ellipsis", rule)
         self.assertIn('class=archhint title="', top)   # cut hint keeps its full text on hover
 
+    def test_tab_in_the_sticky_bars_does_not_scroll_the_map(self):
+        css = _read(os.path.join(os.path.dirname(_SRC_P), "..", "css", "79d-structure-arch-zoom.css"))
+        pad = re.search(r"^\.archmap\{scroll-padding-top:calc\(var\(--archtop-h\) \+ (\d+)px\)\}", css, re.M)
+        self.assertIsNotNone(pad)   # a map element reached by Tab still lands below both bars
+        self.assertIn("\n.archmap :is(.archtop,.archdg .mmdbar) *{scroll-margin-top:calc(-%spx - var(--archtop-h))}" % pad.group(1), css)   # cancels that padding for the bars' own controls
+
+    def test_bbs_lit_flow_hides_the_flows_word_in_a_narrow_bar(self):
+        css = _read(os.path.join(os.path.dirname(_SRC_P), "..", "css", "97d-look-bbs-structure.css"))
+        bar = "html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on):has(.archlitc:not([hidden]))"
+        line = next((x for x in css.splitlines() if bar in x), "")
+        self.assertTrue(line.startswith("@container (max-width:860px){"), line)   # the 79 cutoff that shows the short count
+        rule = line.split(bar + " .archfl{", 1)[1].split("}", 1)[0]
+        self.assertIn("text-indent:-99ch", rule)       # takes the word's width away; 79's font-size:0 loses to the dot font, and the select overflowed its label
+        self.assertIn("min-width:90px", rule)          # = the select's own minimum (79)
+        self.assertIn(bar + "{column-gap:6px}", line)
+
     def test_loading_state(self):
         r = run("const box = {innerHTML: '', querySelector(){ return null; }}; archPaint(box, head); console.log(JSON.stringify(box.innerHTML));")
         self.assertIn("아키텍처 구조도를 불러오는 중…", r)
@@ -1107,6 +1123,15 @@ class ArchFlow(unittest.TestCase):
         self.assertNotIn("data-arseq", r[8])                                                   # a flow gone from the map: no buttons
         self.assertNotIn("data-arlitx", r[9])
         self.assertFalse(r[10])
+
+    def test_clear_flow_by_keyboard_moves_focus_to_the_picker(self):
+        # «Clear flow» is gone after the repaint: its focus goes to the «Flows» select, never to <body>.
+        r = run_flow("const HOLDS = [], o = []; globalThis.kbHold = (...s) => { HOLDS.push([PAINTS, s]); }; const tab = {};"
+                     "const press = (d, focused) => { const b = {dataset: d}; document.activeElement = focused ? b : {}; ARCH.lit = {p: '/r', flow: 'sync'}; ARCH.flow = null; PAINTS = 0; HOLDS.length = 0;"
+                     " archFlowBtn(el({'.archtab': tab, '[data-arseq],[data-arlitx]': b})); return HOLDS.slice(); };"
+                     "console.log(JSON.stringify([press({arlitx: ''}, true), press({arlitx: ''}, false), press({arseq: 'sync'}, true)]));")
+        self.assertEqual(r[0], [[1, [".archtab [data-arfl]"]]])   # held after the repaint
+        self.assertEqual(r[1:], [[], []])                          # focus elsewhere is not pulled in; «Sequence diagram» is still there (archFocPut)
 
     def test_R1_off_count_text_and_toolbar(self):
         F = json.dumps(FLOWS)

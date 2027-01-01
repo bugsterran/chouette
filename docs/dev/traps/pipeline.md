@@ -261,6 +261,11 @@ Moved from «Sessions: state, subagents, external CLIs».
 
 Moved from «Platform, config, launcher, tests and tooling».
 
+- **One malformed pipeline file took down the Pipelines tab and the Harness report** (`pipeline.suggest(std=True)`, `pl_scorecard._gates`, `pl_eval_view.pl_eval`).
+  - Cause: `_read_pipe` returns whatever JSON holds, and these three walked `stages` of a file that `validate` had not passed: a list, a number, `null`, a stage that is no object or an `agent` that is a list raised (HTTP 500, no file named).
+  - ⇒ Read stages of an unvalidated file through `pipeline.dict_stages(P)`; check a value's type before using it as a key. `_row` names the error.
+  - ⚠The runner's validate block throws on a `null` file and on a `null` first stage: `scripts/pipeline_check.mjs` catches both before calling it.
+  - Tests `test_malformed_file_is_an_error_row`, `tests/test_pipeline_check_bad_files.py`.
 - **A model the Agent tool accepts could not be set on a stage** (`pipeline_rules.MODELS` · runner `MODELS` · 48c `PLG_MODELS` · `demo_tools`).
   - Cause: the stage model list is four literal copies and `fable` was in none, so a file naming it was refused as `stages[i].model`.
   - ⇒ Add a model to all four, plus the error text in `pipeline_schema` and the runner and the prompt in 48e. Test `test_every_model_list_is_the_same`.

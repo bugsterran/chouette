@@ -4,6 +4,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**`border:0` in a base rule painted the line of a later `border-right:1px solid var(..)`** (`00-core.js` twin block). Chrome reads the reset back as colour `currentcolor`, style `none`; the twin copied that colour and outranks the rule with the `var()` (★2027-01-01, black: gutter line of the source editor and the line above «Ended sessions N» rgb(132,134,140), not rgb(37,38,41)).
+  - ⇒ Both twin filters skip a side that is `currentcolor` and `none`. `tests/test_twin_vars_js.py`.
+  - ⚠Do not twin `border … var()` as well: it changed 7 (black) and 13 (white) other kinds of element.
+
+- ⚠**A see-through dark custom property turned solid in the grey set** (`00b-ink.js` `inkOne`). Its kind is `js`, told from the lightness, so on the light ground the tour veil `--tour-dim` was read as text: all 6 steps black.
+  - ⇒ The veil test comes before `js` is told apart; `look_check.mjs` reads the veil's alpha, because `GROUND` lists its box.
+
+- ⚠**A text-size change needs `plAfterPaint`, not a repaint** (`90-settings.js` `setFs`). The graph is laid out from measured card heights; `lookFit`, `plPaint` and `plFitSoon` keep the old ones (★100 → 125%: cards overlapped by up to 24px, ~13 s in BBS).
+
 - ⚠**A `<pre>` in the source popup styled by one class loses to `.dbody pre`** (`50-layout-feed.css` · `75c-structure-edit.css`). The edit box's line numbers took its margin, padding, border and 1.55 line-height and drifted from the text (★2027-01-01: 3px at line 1, 15px at line 20, 132px at line 200).
   - ⇒ Use two classes (`.sedw .sedg`) and set again everything `.dbody pre` sets. `tests/test_srcedit_gutter_css.py`.
   - ⚠Keep the gutter's bottom padding taller (24px): a horizontal scrollbar (~15px) shortens only the textarea, so the last numbers stop early.

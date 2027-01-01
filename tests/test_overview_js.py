@@ -438,6 +438,24 @@ class Overview(unittest.TestCase):
         for sid, want in (("s01", "is-warn\">Stopped by an error"), ("s02", "is-idle\">Stopped by sleep"), ("s03", "is-idle\">Idle"), ("s04", "is-work\">Working")):
             self.assertIn('<span class="ovst stat-w ' + want + "</span>", self._card(h, sid))
 
+    def test_stopped_session_reads_the_same_everywhere(self):
+        """One rule (20 sessStop) behind the label, the card word and tone, and both counts."""
+        pre = "\n".join(js_fn(n) for n in ("sesCount", "sessLabel", "wfRunning", "waitOnLabel")) + """
+          function stateLbl(k){ return k === 'wait' ? 'Awaiting input' : k; } function acctPick(){ return ''; } function acctInPick(){ return true; }
+          function row(o){ const x = Object.assign({state: 'wait', sid: 's', cwd: '/w', ageSec: 90}, o), k = plNowSt(x), c = ovCounts([x]); SESS = [x]; const d = sesCount();
+            const on = c => ['work', 'need', 'idle'].filter(n => c[n]).join(); return [sessLabel(x), plNowWord(x, k), plNowTone(x, k), on(c), on(d)]; }
+        """
+        err, slp, idle = "Stopped by an error", "Stopped by sleep", ["Awaiting input", "Idle", "idle", "idle", "idle"]
+        for o, want in (({"apiErr": "limit", "apiErrAt": 50}, [err, err, "warn", "need", "need"]),
+                        ({"apiErr": "other", "apiErrAt": 50, "humanAt": 50}, [err, err, "warn", "need", "need"]),
+                        ({"apiErr": "login", "apiErrAt": 0, "humanAt": 60}, [err, err, "warn", "need", "need"]),   # unknown time: never read as a reply
+                        ({"apiErr": "sleep", "apiErrAt": 50, "humanAt": 40}, [slp, slp, "idle", "idle", "idle"]),
+                        ({"apiErr": "limit", "apiErrAt": 50, "humanAt": 60}, idle),                                # replied (`!` line, /login): Attention dropped it too
+                        ({"apiErr": "sleep", "apiErrAt": 50, "humanAt": 60}, idle), ({}, idle),
+                        ({"apiErr": "limit", "apiErrAt": 50, "sub": [{"tid": "t", "idle": 5}]}, ["Subagent waiting on work", "Working", "work", "work", "work"]),
+                        ({"apiErr": "limit", "apiErrAt": 50, "state": "tool"}, ["tool", "Working", "work", "work", "work"])):
+            self.assertEqual(run(H + pre + "console.log(JSON.stringify(row(" + js(o) + ")));"), want, o)
+
     def test_fresh_session_is_new_and_counted_idle(self):
         h = html(js([sess(1), sess(2, state="unknown", fresh=True)]))
         c = self._card(h, "s02")

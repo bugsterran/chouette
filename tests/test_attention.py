@@ -123,6 +123,15 @@ class TestCtx(Base):
         self.assertEqual(self.kinds(sess("a", ctx=85, win=100)), ["ctx85"])
         self.assertEqual(self.kinds(sess("a", ctx=95, win=100)), ["ctx95"])
 
+    def test_ctx_pct_is_rounded_like_the_row_but_limits_are_not(self):
+        def sig(ctx):
+            row = self.one(sess("a", ctx=ctx, win=10000))
+            return (row["sigs"][0]["k"], row["sigs"][0]["v"]["pct"]) if row else None
+        self.assertEqual(sig(9555), ("ctx95", 96))       # the row says 96%
+        self.assertEqual(sig(9550), ("ctx95", 96))       # half rounds up, as Math.round
+        self.assertEqual(sig(9460), ("ctx85", 95))       # 94.6%: under the limit
+        self.assertIsNone(sig(8460))
+
     def test_ctx_auto_compact_window_is_the_base(self):
         self.assertEqual(self.kinds(sess("a", ctx=340, win=1000, cwin=350)), ["ctx95"])
         self.assertEqual(self.kinds(sess("a", ctx=310, win=1000, cwin=350)), [])        # 88%: compaction clears it, nothing to do

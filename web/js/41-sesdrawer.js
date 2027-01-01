@@ -183,6 +183,7 @@ function sesCount(){
     else if(x.state === 'tool') tool++;
     else if(x.state === 'ask' || x.state === 'abort') need++;   // ⚠blocked on the user — not idle
     else if(waitOnLabel(x, x.state)) subw++;
+    else if(!['', 'sleep'].includes(sessStop(x))) need++;   // stopped by an error (20 sessStop); a sleep cut stays idle
   }
   const work = think + tool + subw;
   return { open, work, need, idle: open - work - need, think, tool, subw, oth };

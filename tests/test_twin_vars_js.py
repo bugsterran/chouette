@@ -15,9 +15,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # ⚠Like Chrome: a `background` shorthand holding var() reads '' from backgroundColor and its text from background.
 BODY = r"""
 const vm = require('vm'), t = require('fs').readFileSync(ROOT + '/web/js/00-core.js', 'utf8');
-class CSSStyleRule { constructor(sel, bg, pri){ this.selectorText = sel; this.bg = bg; const v = /var\(/.test(bg);
+class CSSStyleRule { constructor(sel, bg, pri, more){ this.selectorText = sel; this.bg = bg; const v = /var\(/.test(bg);
   this.style = {background: bg, backgroundColor: v ? '' : bg === 'none' ? 'transparent' : bg,
-    getPropertyValue: () => '', getPropertyPriority: p => p === 'background' ? pri || '' : ''}; } }
+    getPropertyValue: () => '', getPropertyPriority: p => p === 'background' ? pri || '' : ''}; Object.assign(this.style, more); } }
 const rules = RULES.map(r => new CSSStyleRule(...r)), page = [], main = {id: 'main', before: e => page.splice(page.indexOf(main), 0, e)};
 page.push(main);
 const document = {styleSheets: [{cssRules: rules}], querySelector: s => s === 'style' ? main : null, createElement: () => ({}),
@@ -30,7 +30,7 @@ const win = cls => { let best = null; for(const [sel, bg, imp] of all){
   const need = [...sel.replace(/\[[^\]]*\]/g, '').matchAll(/\.([\w-]+)/g)].map(m => m[1]); if(need.some(c => !cls.includes(c))) continue;
   const w = (imp ? 1e4 : 0) + 100 * (sel.match(/[.[]/g) || []).length + (/^html/.test(sel) ? 1 : 0);
   if(!best || w >= best[0]) best = [w, bg]; } return best && best[1]; };
-process.stdout.write(JSON.stringify({order: page.map(e => e.id), twins: all.filter(r => r[0].startsWith('html[data-ui=next]')), win: ASK.map(win)}));
+process.stdout.write(JSON.stringify({text: Object.fromEntries(page.map(e => [e.id, e.textContent || ''])), order: page.map(e => e.id), twins: all.filter(r => r[0].startsWith('html[data-ui=next]')), win: ASK.map(win)}));
 """
 
 
@@ -62,6 +62,21 @@ class TwinVars(unittest.TestCase):
     def test_reset_of_a_plain_colour_still_ends_as_none(self):
         r = twins([[".a", "#123"], [".a.b", "none"], [".v", "var(--a)"], [".v.b", "none"]], [["a", "b"], ["v", "b"]])
         self.assertEqual(r["win"], ["transparent", "transparent"])
+
+    def test_border_reset_gets_no_colour_twin(self):
+        """`border:0` reads back as currentcolor + none (Chrome). Its twin beat `.g .h{border-right:1px solid var(--nx-rule)}`: the line took the text colour."""
+        def side(s, color, style):
+            return {"border%sColor" % s: color, "border%sStyle" % s: style}
+        reset = {k: v for s in ("Top", "Right", "Bottom", "Left") for k, v in side(s, "currentcolor", "none").items()}
+        r = twins([[".g", "#123456", "", reset], [".drawn", "none", "", side("Top", "currentcolor", "solid")],
+                   [".later", "none", "", side("Left", "currentcolor", "")], [".hex", "none", "", side("Right", "rgb(42, 52, 66)", "none")]], [])["text"]
+        for sheet in ("nxcss", "nxlt"):
+            body = dict(re.findall(r"html\[data-ui=next\]\S* (\.\w+)\{([^}]*)\}", r[sheet]))
+            self.assertIn("background-color:", body[".g"], sheet)   # the rest of the rule keeps its twin
+            self.assertNotIn("border", body[".g"], sheet)
+            self.assertIn("border-top-color:currentcolor", body[".drawn"], sheet)   # a drawn side and a colour given alone are still copied
+            self.assertIn("border-left-color:currentcolor", body[".later"], sheet)
+            self.assertIn("border-right-color:", body[".hex"], sheet)
 
 
 def tokens(sel, sep):

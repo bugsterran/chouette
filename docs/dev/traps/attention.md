@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Alarms, cards, health strip, attention
 
+- ⚠**A stopped session still read «Awaiting input» and counted as idle** (2027-01-01).
+  - Cause: `plNowWord` knew `apiErr`, but `sessLabel`, both session counts, the folded dot and the board each read the state alone; the card also kept «Stopped» after a `!` line or /login that made Attention drop the row.
+  - ⇒ One rule, `sessStop(x)` (20): '' | `sleep` | error kind, for state `wait`, empty once `humanAt > apiErrAt` (the client half of `attention._human_after`). `sessLabel`, `plNowWord`, `plNowTone`, `ovCounts`, `sesCount`, ⌘K `cpHay` and the drawer state tooltip (40b, `attnWhy` text) go through it. An error stop counts as «Needs you», a sleep cut stays idle.
+  - ⚠`apiErrAt` 0 is unknown, never a reply. ⚠Never read `x.apiErr` directly on the page. ⚠Open background work still wins («Working»).
+  - ⚠The board reads the attention signal (`slept`), not the row. ⚠`.plnlrd` has no `plnld-warn` colour: the folded dot maps `warn` to `need`. Test: `test_overview_js.py` `test_stopped_session_reads_the_same_everywhere`.
 - ⚠**A main turn that an API error ended looked like a normal finish** (2027-01-01).
   - Cause: Claude Code closes such a turn with a `<synthetic>` assistant line (`isApiErrorMessage: true`), which `parse._turn_shape` reads as a closed turn -> `wait` -> only the list-only `done`, and nothing at all after 30 min or with open background work.
   - ⇒ `parse._api_err` maps `error` / `apiError` / `apiErrorStatus` to one word (row `apiErr` + `apiErrAt`); `attention._row_sigs` raises `apistop` (badge) or `slept` (list-only, Mac sleep) instead of `done`, from 30 s on. ★2 of 26 records resumed by themselves within 8 s; 10 of 12 `server_error` records were `computer_slept`, so sleep is tested first.

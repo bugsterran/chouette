@@ -20,7 +20,7 @@ claude mcp add --scope user chouette -- /usr/bin/python3 "$PWD/mcp/chouette_mcp.
 | Tool | Arguments | Returns |
 |---|---|---|
 | `chouette_quota` | none | 5h/7d used %, tokens used on this PC in this 5h window (no remaining budget), reset time, time to empty at this pace, pace vs goal, saver stage, one advice line |
-| `chouette_file_peers` | `path` (required), `sid`, `cwd` | sessions and agents that edited the file in the last 30 min (sid8/unit, agent type, project, time ago, live), and whether it is uncommitted; `no such file` for a missing path, `git state unknown` when git gave no answer or no session has worked in that repo |
+| `chouette_file_peers` | `path` (required), `sid`, `cwd` | sessions and agents that edited the file in the last 30 min (sid8/unit, agent type, project, time ago, live), and whether it is uncommitted; `no such file` for a missing path, `git state unknown` when git gave no answer, no session has worked in that repo, an unchanged or ignored file sits in a build folder (`build`, `dist`, `vendor`), or a link leads out of the repo |
 | `chouette_peers` | `cwd` | live sessions and subagents in the same repo, any worktree: state, current tool, ctx % |
 | `chouette_attention` | none | sessions that need the user now, labels only |
 | `chouette_todo` | `action` (required: `add` `start` `done` `open` `list`), `text` (add, max 200 chars), `id` (integer), `cwd`, `sid` | the repo's to-do items, one line each: `#id [s] text` |

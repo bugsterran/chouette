@@ -7,6 +7,7 @@ import subprocess
 import unittest
 
 from tests._i18n_js import i18n_switch
+from tests._load import js_fn
 from tests._node import node_e
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,8 +32,8 @@ def run(lang, extra_cases=(), row=False):
     out = ("C.map(x => sessStateRow(x, x.state))" if row else "C.map(x => [sessLabel(x), monSuffix(x, x.state)])")
     js = "\n".join(["let LANG = " + json.dumps(lang) + ";",
                     i18n_switch(("T", "TV", "U", "srvEn", "monLab")), lbl, ctx, fn("stateLbl"),
-                    fn("sessLabel"), fn("wfRunning"), fn("waitOnLabel"), fn("monSuffix"), fn("sessKidLab", lst),
-                    fn("sessStateRow", lst), fn("sessCmpHtml", lst), "const esc = v => String(v), TIP = {}, BLKTIP = '', WAITTIP = '';",
+                    fn("sessLabel"), fn("wfRunning"), fn("waitOnLabel"), js_fn("sessStop"), js_fn("sessStopLbl"), js_fn("attnWhy"), fn("monSuffix"), fn("sessKidLab", lst),
+                    fn("sessStateRow", lst), fn("sessCmpHtml", lst), "const esc = v => String(v), TIP = {wait: 'TIP-WAIT'}, BLKTIP = 'TIP-BLK', WAITTIP = 'TIP-BG';",
                     "const sessAgoHtml = () => 'AGO', sessBurn = () => '';",
                     "const C = " + json.dumps(cases) + ";",
                     "console.log(JSON.stringify(" + out + "));"])
@@ -52,6 +53,19 @@ class MonSuffix(unittest.TestCase):
     def test_en_plural(self):
         r = run("en")
         self.assertEqual((r[0][1], r[2][1], r[1][1]), ("· 2 monitors", "· x", ""))
+
+    def test_error_stop_names_itself(self):
+        w = [{"state": "wait", "apiErr": e, "apiErrAt": 50, "mon": []} for e in ("limit", "sleep")]
+        self.assertEqual([x[0] for x in run("ko", w)[-2:]], ["오류로 멈춤", "잠자기로 끊김"])
+        self.assertEqual([x[0] for x in run("en", w)[-2:]], ["Stopped by an error", "Stopped by sleep"])
+
+    def test_row_tooltip_of_a_stopped_session(self):
+        w = {"state": "wait", "apiErr": "limit", "apiErrAt": 50, "ageSec": 90}
+        xs = [w, dict(w, apiErr="server"), dict(w, apiErr="sleep"), dict(w, humanAt=60), dict(w, bgs=[{}]), dict(w, blocked="b"), dict(w, gotPrompt=5)]
+        tips = lambda lang: [re.search(r'title="([^"]*)"', h).group(1) for h in run(lang, xs, row=True)[-len(xs):]]
+        self.assertEqual(tips("en"), ["Stopped by the usage limit — continue after it resets", "Stopped by a server error — send it again",
+                                      "Stopped by sleep — send it again", "TIP-WAIT", "TIP-BG", "TIP-BLK", "TIP-WAIT"])
+        self.assertEqual(tips("ko")[:3], ["사용 한도로 멈춤 — 리셋 뒤 이어서 지시", "서버 오류로 멈춤 — 다시 지시 필요", "잠자기로 끊김 — 다시 지시 필요"])
 
     def test_single_watcher_label(self):
         w = [{"state": "wait", "mon": [{"lab": "Mailbox watch · ab12", "min": 1, "src": "proc"}]}]

@@ -92,8 +92,8 @@ function plNowSt(x){
 }
 const PLNOW_ST = { work: 'Working', need: 'Needs you', idle: 'Idle' };
 // Word and 02-status tone of a live row. ⚠A turn that an API error ended is idle by state but did not finish: say what «Attention» says, never «Idle».
-function plNowWord(x, k){ return k === 'idle' && x.apiErr ? T(x.apiErr === 'sleep' ? 'Stopped by sleep' : 'Stopped by an error') : T(PLNOW_ST[k]); }
-function plNowTone(x, k){ return k === 'idle' && x.apiErr && x.apiErr !== 'sleep' ? 'warn' : k; }
+function plNowWord(x, k){ return k === 'idle' && sessStopLbl(x) || T(PLNOW_ST[k]); }
+function plNowTone(x, k){ const w = k === 'idle' ? sessStop(x) : ''; return w && w !== 'sleep' ? 'warn' : k; }
 // Plain-text run summary for the row's aria-label (the visible summary carries its state by colour/dot too).
 function plNowRunTxt(x){
   const runs = (x.plrun || []).filter(r => r && r.name), r = runs.find(q => !q.end), n = x.plNone;
@@ -109,8 +109,8 @@ function plNowList(ss){
   const fold = '<button type=button class=plnlf data-pnfold aria-expanded="' + (c ? 'false' : 'true') + '" title="' + esc(T(c ? 'Expand list' : 'Collapse list'))
     + '" aria-label="' + esc(T(c ? 'Expand list' : 'Collapse list')) + '">' + (c ? '›' : '‹') + '</button>';
   const head = '<div class=plnlh>' + (c ? '' : '<b>' + esc(T('Working now')) + '</b><small class=plnln>' + live.length + '</small>') + fold + '</div>';
-  // Collapsed rail: one dot per live session; hover/focus shows the floating label (plNowTip, data-pnlp/pnls); a dot click expands and picks it.
-  if(c) return '<aside class="plnl plnlc">' + head + live.map(x => { const k = plNowSt(x), on = !!PLS.nowSid && x.sid === PLS.nowSid, st = plNowWord(x, k); return '<button type=button class="plnlrd plnld-' + k + (k === 'work' ? ' plnlrp' : '') + (on ? ' on' : '') + '" data-pncwd="' + esc(x.cwd || '')
+  // Collapsed rail: one dot per live session; hover/focus shows the floating label (plNowTip, data-pnlp/pnls); a dot click expands and picks it. An error stop takes the amber `need` dot.
+  if(c) return '<aside class="plnl plnlc">' + head + live.map(x => { const k = plNowSt(x), on = !!PLS.nowSid && x.sid === PLS.nowSid, st = plNowWord(x, k); return '<button type=button class="plnlrd plnld-' + (plNowTone(x, k) === 'warn' ? 'need' : k) + (k === 'work' ? ' plnlrp' : '') + (on ? ' on' : '') + '" data-pncwd="' + esc(x.cwd || '')
     + '" data-pnplat="' + esc(x.plat || '') + '" data-pnlp="' + esc(x.project || '') + '" data-pnls="' + esc(plNowRailTxt(x, true)) + '"' + (typeof nowlKey === 'function' ? ' data-nlk="' + esc(nowlKey(x)) + '"' : '') + ' aria-label="' + esc((x.project || '') + ' · ' + st) + '"' + (on ? ' aria-current=true' : '') + '></button>'; }).join('') + '</aside>';
   const hc = typeof hcRow === 'function' ? hcRow('pl') : '';   // «Connect» notice for CLIs without Chouette hooks (90f); expanded list only
   if(!live.length) return '<aside class=plnl>' + head + '<div class=plnle>' + esc(T('No sessions working now')) + '</div>' + hc + '</aside>';

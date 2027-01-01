@@ -23,12 +23,13 @@ const c = {T, KE, U, softErr: () => {}, tabGet: (k, d) => d,
   document: {documentElement: {dataset: {}, style: {p: {}, setProperty(k, v){ this.p[k] = v; }, removeProperty(k){ delete this.p[k]; }}}, getElementById: () => null, querySelector: () => null},
   APOL: {preset: 'imp', group: true, kinds: {}}, apolOf: () => 'badge', unreadOnly: false,
   NTF: false, ntfOn(){ return this.NTF; }, ntfPref: () => ({visible: false}), ntfHint: () => '',
+  mainView: 'ov', PLFIT: [], plAfterPaint(box){ this.PLFIT.push([box, this.document.documentElement.style.p['--fs']]); },
   SVSW: {mode: 'auto', goal: null}, SVST: {}, SVERR: '', LANG: LANG0,
   UIS: {getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }},
   acctList: () => [{label: 'main', primary: true}, {label: 'work'}], mainAcct: () => '', TE: r => r.err,
   tlHours: 6, TL_RSP: [['1', 'x1']], TL_EVERY: [[0, 'Manual']], tlRpSpeed: '1', tlAuto: 0, rangeLbl: h => h + 'h',
   TLG_BASES: [['wt', 'Uncommitted']], tlgBase: 'wt', tlAgDesc: true};
-c.ntfOn = c.ntfOn.bind(c);
+c.ntfOn = c.ntfOn.bind(c); c.plAfterPaint = c.plAfterPaint.bind(c);
 vm.createContext(c);
 vm.runInContext('Date.now = () => 1790000000000', c);   // fixed clock inside the context (its own Date)
 vm.runInContext(js('90-settings.js') + '\n' + js('90b-mypref.js') + '\n' + js('90c-features.js'), c);
@@ -74,6 +75,11 @@ R.fsNorm = ['90', '100', '110', '125', 'abc', '120', ''].map(v => { mem.mbFs = v
 delete mem.mbFs; R.fsNone = vm.runInContext('fsPref()', c);
 vm.runInContext('setFs(110)', c); R.fs110 = [st.p['--fs'], mem.mbFs];
 vm.runInContext('setFs(100)', c); R.fs100 = ['--fs' in st.p, 'mbFs' in mem];
+// Pipelines open: the cards are measured again in the same click, not on another tab nor in «Harness report» (no canvas there)
+const feed = {id: 'feed', querySelector: s => s === '.plcv' && c.CANVAS}, byId = c.document.getElementById; c.document.getElementById = id => id === 'feed' ? feed : null;
+R.fsFit = [['ov', true], ['pipe', true], ['pipe', false]].map(([v, cv]) => { c.mainView = v; c.CANVAS = cv; c.PLFIT.length = 0;
+  vm.runInContext('setFs(125)', c); vm.runInContext('setFs(100)', c); return c.PLFIT.map(x => [x[0] === feed, x[1] || '']); });
+c.mainView = 'ov'; c.document.getElementById = byId;
 Object.assign(c, {sesdrPinned: () => false, wkSide: () => true, BURN_OPEN: false, TERM_APP: 'auto'});
 R.disp = vm.runInContext('cfgPaneDisp()', c);
 R.fsRow = row(R.disp, '글자 크기');
@@ -176,6 +182,7 @@ class SettingsPane(unittest.TestCase):
         self.assertEqual(self.R["fsNone"], 100)
         self.assertEqual(self.R["fs110"], ["1.1", "110"])
         self.assertEqual(self.R["fs100"], [False, False])   # 100 = nothing stored, no --fs
+        self.assertEqual(self.R["fsFit"], [[], [[True, "1.25"], [True, ""]], []])   # after --fs is set, each way
         for n in (90, 100, 110, 125):
             self.assertIn('data-fs="%d"' % n, self.R["fsRow"])
         for a, b in self.R["fsSeed"]:   # first-paint seed == fsPref, or the page flashes

@@ -27,9 +27,9 @@ document.addEventListener('visibilitychange', () => { if(sessHover) sessHoverEnd
 // A non-empty query also lists Pipelines · Tools · Projects by name (40d-palette.js); cpRows holds only selectable rows.
 let cpOn = false, cpSel = 0, cpRows = [], cpFlash = '';
 function cpHay(x){
-  const p = (x && AILG[x.plat]) ? x.plat : 'cc';
+  const p = (x && AILG[x.plat]) ? x.plat : 'cc', sw = sessStopLbl(x);   // stop word, searched only when it is the word the row shows (sessLabel)
   return [x.project||'', x.cwd||'', x.id||'', x.sid||'', x.model||'',
-          x.state||'', stateLbl(x.state||'unknown'), platHay(p)].join(' ').toLowerCase();
+          x.state||'', sw && sessLabel(x) === sw ? sw : stateLbl(x.state||'unknown'), platHay(p)].join(' ').toLowerCase();
 }
 // Pure function — doesn't touch the DOM (callable directly from node). Every whitespace-separated word must match.
 function cpMatch(q, list){

@@ -92,19 +92,21 @@ function fsApply(){
       out.push(cur); return out.map(x => x.trim()).filter(Boolean); };
     const pre = sel => split(sel).map(p => p.startsWith(':root') ? 'html[data-ui=next]'
       : (/^html\b/.test(p) ? p.replace(/^html/, 'html[data-ui=next]') : 'html[data-ui=next] ' + p)).join(',');
+    // ⚠`border:0` reads back as 'currentcolor' + 'none': its twin would outrank a side the sheet draws with var().
+    const put = (st, k) => st[k] && !(/^border/.test(k) && st[k] === 'currentcolor' && st[k.replace('Color', 'Style')] === 'none');
     let css = '', lcss = '', vcss = '';
     for(const sh of document.styleSheets){ let rs; try { rs = sh.cssRules; } catch(e){ continue; }
       for(const r of rs){
         if(!(r instanceof CSSStyleRule) || r.selectorText.includes('data-ui')) continue;
         const sel = r.selectorText, f = fsz(r.style.fontSize, sel), c = r.style.color, g = GRAY[hex(c)];
         // ⚠:where() keeps light twins at the dark twins' specificity, so they win only by coming later (same cascade).
-        const lp = LPROP.filter(p => r.style[p[0]]).map(p => p[1] + ':' + (p[0] === 'color' && g ? g
+        const lp = LPROP.filter(p => put(r.style, p[0])).map(p => p[1] + ':' + (p[0] === 'color' && g ? g
           : r.style[p[0]].replace(/rgba?\([^)]*\)/g, m => lite(m, p[2]))) + ';').join('');
         if(lp) lcss += pre(sel).split('html[data-ui=next]').join('html[data-ui=next]:where([data-theme=light])') + '{' + lp + '} ';
         // `background:var(..)` leaves backgroundColor empty, so BPROP misses it: copied as it is, untoned.
         if(/var\(/.test(r.style.background) && !r.style.backgroundColor) vcss += pre(sel) + '{background:' + r.style.background
           + (r.style.getPropertyPriority('background') ? ' !important' : '') + ';} ';
-        const bp = BPROP.filter(p => r.style[p[0]]).map(p => p[1] + ':' + tone(r.style[p[0]], sel, p[0] === 'backgroundColor' ? 'bg' : 'border') + ';').join('');
+        const bp = BPROP.filter(p => put(r.style, p[0])).map(p => p[1] + ':' + tone(r.style[p[0]], sel, p[0] === 'backgroundColor' ? 'bg' : 'border') + ';').join('');
         if(!f && !c && !bp) continue;
         css += pre(sel) + '{' + (f ? 'font-size:' + f + ';' : '')
              + (c ? 'color:' + (g && !/\.c\d\b/.test(sel) ? g : tone(c, sel, 'text')) + ';' : '') + bp + '} ';

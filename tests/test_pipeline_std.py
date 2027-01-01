@@ -108,6 +108,32 @@ class StdDrafts(unittest.TestCase):
         self.assertEqual((st["재현"], st["원인"], st["수정"], st["리뷰"]), ("p-bugfix", "p-bugfix", "p-bugfix", "x-code-review"))
         self.assertNotIn("리뷰", d["bugfix"]["gp"])
 
+    def test_malformed_file_is_an_error_row(self):
+        # Valid JSON of any shape: the file gets a row with errs, and the drafts, create, gates and evaluation still answer.
+        ok = {"title": "수정", "agent": "chouette-fixer", "gate": "g"}
+        shapes = {"list": [1], "num": 3, "str": "x", "null": None, "st-obj": {"stages": {"a": 1}}, "st-num": {"stages": 3}, "st-str": {"stages": "abc"},
+                  "stage-num": {"stages": [3, ok]}, "stage-null": {"stages": [None, ok]}, "agent-list": {"stages": [dict(ok, agent=["a"])]}}
+        d = os.path.join(self.proj, ".claude", "pipelines")
+        os.makedirs(d)
+        SC, EV = chouette("pl_scorecard"), chouette("pl_eval_view")
+        for name, v in shapes.items():
+            p = os.path.join(d, name + ".json")
+            with open(p, "w", encoding="utf-8") as f:
+                json.dump(v, f)
+            with self.subTest(name):
+                out = PL.project_pipelines(self.proj)
+                row = next(r for r in out["pipelines"] if r["name"] == name)
+                self.assertFalse(row["ok"])
+                self.assertTrue(row["errs"])
+                self.assertEqual(len(out["std"]), 11)
+                self.assertEqual(PN.create({"proj": self.proj, "name": "n", "template": "std:bugfix", "dry": True})[0], 200)
+                self.assertEqual(SC._gates(self.proj, [name]), ["g"] if name.startswith(("stage-", "agent-")) else [])
+                with mock.patch.object(chouette("pipeline_projects"), "_proj_ok", lambda q: q == self.proj), \
+                        mock.patch.object(EV, "_head", lambda q: ""), mock.patch.object(EV, "_outcome", lambda *a: (None, None)), \
+                        mock.patch.object(EV, "_judge", lambda *a: None), mock.patch.object(EV, "_pe", lambda: None):
+                    self.assertEqual(EV.pl_eval(self.proj, name)[0], 200 if isinstance(v, dict) else 400)
+            os.remove(p)
+
     def test_fix_first(self):
         d = {x["name"]: x for x in self._drafts(FULL)}
         agent = lambda k, t: next(s["agent"] for s in d[k]["P"]["stages"] if s["title"] == t)

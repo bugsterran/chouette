@@ -30,7 +30,13 @@ class BoardModel(unittest.TestCase):
     def test_api_error_stop_is_blocked(self):
         r = model([{"sid": "a", "state": "wait"}, {"sid": "b", "state": "wait"}], [],
                   [{"sid": "a", "sigs": [{"k": "apistop"}]}, {"sid": "b", "sigs": [{"k": "slept"}]}])
-        self.assertEqual((r["cols"]["blk"], r["cols"]["idle"]), (["a:apistop"], ["b"]))
+        self.assertEqual((r["cols"]["blk"], r["cols"]["idle"]), (["a:apistop"], ["b:slept"]))
+
+    def test_sleep_cut_is_named_only_on_an_idle_card(self):
+        sl = [{"sid": s, "sigs": [{"k": "done"}, {"k": "slept"}]} for s in ("a", "b", "c", "d")]
+        r = model([{"sid": "a", "state": "wait"}, {"sid": "b", "state": "wait", "bgs": [{}]}, {"sid": "c", "state": "wait"}, {"sid": "d", "state": "wait", "err": 1}],
+                  [{"sid": "c", "done": 0}], sl)
+        self.assertEqual(r["cols"], {"blk": ["d:err"], "run": ["b"], "rv": ["c"], "ok": [], "idle": ["a:slept"]})
 
     def test_blocked_beats_review(self):
         r = model([{"sid": "a", "state": "ask"}], [{"sid": "a", "done": 0}], [])

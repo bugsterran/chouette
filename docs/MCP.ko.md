@@ -20,7 +20,7 @@ claude mcp add --scope user chouette -- /usr/bin/python3 "$PWD/mcp/chouette_mcp.
 | 도구 | 인자 | 답 |
 |---|---|---|
 | `chouette_quota` | 없음 | 5h/7d 사용 %, 이번 5h 창에 이 PC 가 쓴 토큰(남은 예산은 없음), 리셋 시각, 이 속도로 바닥나는 시각, 목표 대비 속도, 절약 수준, 조언 한 줄 |
-| `chouette_file_peers` | `path`(필수), `sid`, `cwd` | 최근 30분 안에 이 파일을 고친 세션·에이전트(sid8/unit, 에이전트 종류, 프로젝트, 경과 시간, 살아 있는지)와 미커밋 여부. 없는 경로는 `no such file`, git 이 답하지 못했거나 어떤 세션도 작업한 적 없는 저장소면 `git state unknown` |
+| `chouette_file_peers` | `path`(필수), `sid`, `cwd` | 최근 30분 안에 이 파일을 고친 세션·에이전트(sid8/unit, 에이전트 종류, 프로젝트, 경과 시간, 살아 있는지)와 미커밋 여부. 없는 경로는 `no such file`, git 이 답하지 못했거나, 어떤 세션도 작업한 적 없는 저장소거나, 빌드 폴더(`build`, `dist`, `vendor`)의 바뀌지 않았거나 무시된 파일이거나, 저장소 밖으로 나가는 링크면 `git state unknown` |
 | `chouette_peers` | `cwd` | 같은 저장소(worktree 무관)에서 살아 있는 세션·서브에이전트: 상태, 지금 도구, ctx % |
 | `chouette_attention` | 없음 | 지금 사용자가 봐야 할 세션(라벨만) |
 | `chouette_todo` | `action`(필수: `add` `start` `done` `open` `list`), `text`(add, 200자까지), `id`(정수), `cwd`, `sid` | 저장소의 할 일, 한 줄에 하나: `#id [s] text` |

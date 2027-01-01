@@ -50,7 +50,7 @@ function brBoardModel(sess, rrows, arows){
     else if(!ended && (st === 'tool' || st === 'think' || (x.sub || []).length || (x.bgs || []).length || nwf)) col = 'run';
     else if(r) col = r.done ? 'ok' : 'rv';
     else col = 'idle';
-    cols[col].push({ col: col, x: x, r: r, why: bk || (x.blocked ? 'blocked' : (st === 'ask' || st === 'abort' ? st : (x.err ? 'err' : ''))) });
+    cols[col].push({ col: col, x: x, r: r, why: bk || (x.blocked ? 'blocked' : (st === 'ask' || st === 'abort' ? st : (x.err ? 'err' : (col === 'idle' && ks.includes('slept') ? 'slept' : '')))) });
   });
   // Review rows whose session already left the list still belong in «Review»/«Done».
   (rrows || []).forEach(r => { if(!r || (r.sid && seen.has(r.sid))) return;

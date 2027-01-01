@@ -120,6 +120,9 @@ function setFs(v){
   const st = document.documentElement.style;
   if(v === 100){ st.removeProperty('--fs'); lsDel('mbFs'); }
   else { st.setProperty('--fs', String(v / 100)); lsSet('mbFs', String(v)); }
+  // ⚠The graph is laid out from measured card heights: a resize or a plain repaint keeps the old ones, and the cards overlap.
+  const box = mainView === 'pipe' && document.getElementById('feed');
+  if(box && box.querySelector('.plcv')) try{ plAfterPaint(box); }catch(e){ softErr('setFs', e); }
 }
 // Poll → modal. Repaint only when the switch changed, and never while the user is typing in the modal.
 function svSwSync(sw, st){

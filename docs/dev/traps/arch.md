@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Structure tab (Architecture · Size)
 
+- **Tab in the map's toolbar threw a scrolled map to its top** (79d `scroll-padding-top` · `scroll-margin-top`).
+  - Cause: the sticky bars sit inside the scroll padding that keeps map elements clear of them, so focus on a bar control scrolled to «uncover» it. ★Demo, 1920 and 1100: 300 → 0; now stays 300.
+  - ⇒ The bars' own controls cancel the padding with a negative `scroll-margin-top`. ⚠Keep both numbers equal, and keep the padding: without it a map edge hides under the header.
+  - Same toolbar, Dial-up BBS below an 860px bar: the dot font undid the `font-size:0` that hides «Flows», and the select ran under «Sequence diagram» (97d `text-indent`, as the lit count). ★1100 en: 18 of 22 points hit, now 22. ⚠Do not wrap the bar: it moves the map.
+  - «Clear flow» removes its own button: `archFlowBtn` holds the focus on the «Flows» select. Test: `tests/test_struct_arch_js.py`.
 - **A pinned edge jumped to another edge on a rebuilt map** (84j `archOpSync` · `archOpMove`).
   - Cause: `ARCH.op` stores an edge index (or `f<flow>.<step>`), and a rebuilt map numbers its edges anew.
   - ⇒ `archPaint` renumbers the pin by from / to / kind (label only when that is not unique) against the map it was last painted from, or clears it.

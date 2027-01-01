@@ -155,7 +155,9 @@ function archFlowBtn(t){
   if(!b) return false;
   if(b.dataset.arseq == null){ ARCH.lit = null; ARCH.flow = null; }
   else { const id = b.dataset.arseq; ARCH.flow = ARCH.flow && ARCH.flow.p === p ? null : { p, id }; ARCH.lit = { p, flow: id }; }
+  const hadF = document.activeElement === b;
   ARCH.op = ''; paintStruct();
+  if(hadF && b.dataset.arseq == null && typeof kbHold === 'function') kbHold('.archtab [data-arfl]');   // the pressed button is gone after the repaint
   return true;
 }
 // Picker: lights the flow on the map (the map stays); inside the sequence view it switches that view; «Module diagram» clears both.

@@ -11,6 +11,9 @@ parts) is in [ARCHITECTURE](ARCHITECTURE.md#extending). A feature with its own t
 - A new `chouette/` module goes into `refactor/STAGE3.md` (the import-order list and the «N modules total» count), or `tests/test_arch.py` fails.
 - Code, `web/` files and verdict guides are read once at start. To see a change: `python3 -m chouette stop`, then
   `python3 -m chouette start`.
+- If you already use Chouette, give the clone its own data folder first, or `stop` can stop the viewer you use. In the
+  clone's terminal: `export MAILBOX_DIR=~/chouette-dev`, then `python3 -m chouette start --port 8801`. In that terminal,
+  `stop` and `start` then act on this viewer only, and the port is remembered.
 - A repo shows in Structure once a session has run in it. Pipelines also has «+ Add project».
 - Tests never read live files, the clock or the network; patch the owning module.
 

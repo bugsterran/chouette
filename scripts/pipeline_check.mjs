@@ -106,6 +106,9 @@ for (const f of files) {
   if (!/^[a-z0-9-]{1,40}$/.test(name)) { errs.push(`${f}: file name must match ^[a-z0-9-]{1,40}$`); continue }
   let P
   try { P = JSON.parse(readFileSync(join(dir, f), 'utf8')) } catch (e) { errs.push(`${f}: ${e.message}`); continue }
+  // ⚠The runner's block reads P.stages and stages[0] unchecked: a null there throws and loses every other file's errors.
+  if (!P || typeof P !== 'object' || Array.isArray(P)) { errs.push(`${f}: top level must be an object`); continue }
+  if (Array.isArray(P.stages)) P.stages = P.stages.map(s => s === null ? 0 : s)   // 0 = reported as «stages[i]: object»
   for (const e of validate(P, name, STAGE_TITLES, MODELS)) errs.push(`${f}: ${e}`)
   // ⚠The path shape is checked by validate above; only a well-formed path is opened (no traversal: [a-z0-9-] stem).
   for (const s of Array.isArray(P.stages) ? P.stages : []) {

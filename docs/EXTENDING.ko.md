@@ -11,6 +11,9 @@
 - `chouette/` 에 새 모듈을 넣으면 `refactor/STAGE3.md` 의 import 순서 목록과 «N modules total» 개수에 올린다. 안 그러면 `tests/test_arch.py` 가 실패한다.
 - 코드, `web/` 파일, 판정 안내는 시작할 때 한 번 읽는다. 바꾼 것을 보려면 `python3 -m chouette stop` 다음에
   `python3 -m chouette start` 를 실행한다.
+- 이미 슈에뜨를 쓰고 있으면 클론에 데이터 폴더를 따로 준다. 안 그러면 `stop` 이 쓰던 뷰어를 멈출 수 있다. 클론 터미널에서
+  `export MAILBOX_DIR=~/chouette-dev` 다음에 `python3 -m chouette start --port 8801` 을 실행한다. 그 터미널에서는
+  `stop` 과 `start` 가 이 뷰어에만 듣고, 포트도 기억한다.
 - 저장소는 그 안에서 세션을 한 번 돌리면 «구조» 에 뜬다. 파이프라인 탭에는 «+ 프로젝트 불러오기» 도 있다.
 - 테스트는 실제 파일, 시계, 네트워크를 쓰지 않는다. 주인 모듈을 패치한다.
 

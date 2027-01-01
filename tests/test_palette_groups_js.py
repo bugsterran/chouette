@@ -11,7 +11,7 @@ from tests._load import js_fn
 from tests._node import node_e
 
 WEB = Path(__file__).resolve().parent.parent / "web" / "js"
-FNS = ("cpKey", "cpRowKey", "cpSessRow", "cpHay", "cpMatch", "cpMatchBy", "cpBase", "cpTabsOff", "cpPipeOn", "cpTplEn",
+FNS = ("cpKey", "cpRowKey", "cpSessRow", "sessStop", "sessStopLbl", "cpHay", "cpMatch", "cpMatchBy", "cpBase", "cpTabsOff", "cpPipeOn", "cpTplEn",
        "cpPipeRows", "cpToolRows", "cpProjRows", "cpItemRow", "cpGroupsHtml", "cpGoItem")
 
 

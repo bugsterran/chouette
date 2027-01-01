@@ -103,7 +103,7 @@ function sessLabel(x){
   if((st === 'tool' || st === 'think') && x.ageSec >= 300)
     return stateLbl(st) + ' ' + U(Math.floor(x.ageSec / 60),'m', 'ongoing');
   // model turn done but background running is not «Awaiting input» — it is not the human's turn
-  return waitOnLabel(x, st) || (x.fresh && st === 'unknown' ? T('New session') : stateLbl(st)) || stateLbl('unknown');
+  return waitOnLabel(x, st) || sessStopLbl(x) || (x.fresh && st === 'unknown' ? T('New session') : stateLbl(st)) || stateLbl('unknown');
 }
 // ⚠A Workflow call returns at launch, so the parent ends its turn while the run goes on (server `wf[].run`).
 function wfRunning(x){ return (x.wf||[]).some(w => w && w.run); }
@@ -114,6 +114,10 @@ function waitOnLabel(x, st){
   const w1 = (x.sub||[]).length ? T('Subagent') : ((x.bgs||[]).length ? T('Command') : '');
   return w1 ? w1 + ' ' + T('waiting on work') : '';
 }
+// A finished turn that an API error ended: '' | 'sleep' | error kind (server `apiErr`). The one rule for labels, tones and counts.
+// ⚠Same reply test as attention.py _human_after, or «Attention» drops the row while the card still says stopped; a missing time is unknown, never a reply.
+function sessStop(x){ return x && x.state === 'wait' && x.apiErr && !(x.apiErrAt > 0 && x.humanAt > x.apiErrAt) ? x.apiErr : ''; }
+function sessStopLbl(x){ const w = sessStop(x); return w ? T(w === 'sleep' ? 'Stopped by sleep' : 'Stopped by an error') : ''; }
 // Muted «· <watcher>» / «· N monitors» beside «Awaiting input» ('' otherwise). ⚠Monitors don't change the state (still the human's turn).
 // ⚠One watcher shows its label: a bare «1 monitor» read as «monitor 1 = <last tool>» next to the tool name.
 function monSuffix(x, st){

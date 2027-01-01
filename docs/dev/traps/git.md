@@ -4,6 +4,13 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Branch tab, board, git and worktrees
 
+- **`chouette_file_peers` must know a file by its real name, and never guess «clean»** (`agent_brief._spots`, `_uncommitted`).
+  - Cause: `_edit_target` is None under `_BUILD_DIRS`, so a tracked, changed file in `build/` or `vendor/` read «not in git»; the edit index and git status hold resolved paths, so a path typed through a symlinked folder read «edited by 0 unit(s)».
+  - ⇒ The root falls back to `_git_root`; listed by git = uncommitted, not listed in a build folder = null. Editors and state are also looked up under the realpath (folder resolved, and a symlink's target).
+  - ⚠A link that leaves the typed path's own repo is not followed: no git call, no editors of the target, state null.
+  - ⚠Do not shrink `_BUILD_DIRS` for this: steps, review and conflicts use it. Letter case on macOS stays open (realpath keeps the typed case).
+  - Tests `tests/test_agent_brief.py` `TestFileRealNames`.
+
 - **A SHA-256 repo needs its own empty tree in `--attr-source`** (`git_filters.local`, `gitinfo.git_argv`, `gitinfo.empty_tree`).
   - Cause: the empty tree id was the SHA-1 one everywhere. ★2026-12-24, git 2.43.2, `git init --object-format=sha256`: `status`, `show`, `diff` and `blame` exit 128 «bad --attr-source or GIT_ATTR_SOURCE», so the row had no branch and no dirty count; patterns capped at 40 hex refused full 64-hex ids.
   - ⇒ `local(cwd)` reads `extensions.objectFormat` from the config files it already scans (no git process); `git_argv` swaps only the id, and the argv of a SHA-1 repo is unchanged. The unborn diff base (`work_base`, rail) comes from `empty_tree(cwd)`. Fields that take a full `%H` accept 4–64 hex.

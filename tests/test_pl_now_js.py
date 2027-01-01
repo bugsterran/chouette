@@ -46,7 +46,7 @@ NOW = ("\n".join([_const("PL_DESC_RE", "48b-pipeline-run.js"), _const("STR_SPLIT
                 + [js_fn(n) for n in ("sessPlChip", "plStrip", "plTk", "plDescStage", "plSubsOf", "plLabType", "plLabParts", "plLabDesc", "plLabTip",
                                       "strSplitGet", "strSplitCols", "strSplitDecl", "strSplitStyle", "strSplitGrip",
                                       "tlSessNmB", "tlAgNmB", "tlAgNm", "tlAgLab", "subWorkId", "plNowAgents", "plNowAgentRows", "plNowBgs", "plNowPickApply",
-                                      "plPrLive", "plNowSt", "plNowWord", "plNowTone", "plNowEnd", "plNowRun", "plNowRunTxt", "plNowRailTxt", "plNowLive", "plNowFolded", "plNowList", "plNowWrap", "plNowPick", "plNowGoProj", "plProjGo", "plPickProj")])
+                                      "plPrLive", "plNowSt", "sessStop", "sessStopLbl", "plNowWord", "plNowTone", "plNowEnd", "plNowRun", "plNowRunTxt", "plNowRailTxt", "plNowLive", "plNowFolded", "plNowList", "plNowWrap", "plNowPick", "plNowGoProj", "plProjGo", "plPickProj")])
        + "\n" + _const("PLNOW_ST", "48j-pipeline-now.js") + "\n" + _const("PLNOW_AGMAX", "48j-pipeline-now.js") + "\n")
 LIVE = """[{state: 'tool', sid: 's1', cwd: '/a', plat: 'cx', project: 'alpha', plrun: [{name: 'chg', cur: 'Implement'}]},
 {state: 'wait', sid: 's2', cwd: '/b', plat: 'cc', project: 'beta', plNone: {cat: 'docs'}},
@@ -314,6 +314,14 @@ console.log(JSON.stringify(R.map(r => [plNowRun({ cwd: '/w', plrun: [r] }, 'idle
         self.assertIn("<D run>", h[0])                                         # expanded row dot: working
         self.assertIn("<D wait>", h[0])                                        # idle row unchanged
         self.assertEqual(h[1], "wait")                                         # session object not mutated
+
+    def test_folded_dot_of_an_error_stop_is_amber(self):
+        w = "{state: 'wait', cwd: '/b', project: 'p', apiErrAt: 50, sid: "
+        h = run(NOW + "SESS = [" + w + "'a', apiErr: 'limit'}, " + w + "'b', apiErr: 'sleep'}, " + w + "'c', apiErr: 'limit', humanAt: 60}, "
+                + w + "'d', apiErr: 'limit', bgs: [{lab: 'g', min: 1}]}].map((x, i) => Object.assign(x, {cwd: '/b' + i}));"
+                + "lsSet('chouette.plnowc', '1'); console.log(JSON.stringify(plNowList()));")
+        self.assertEqual(re.findall(r'class="plnlrd plnld-(\w+)', h), ["need", "idle", "idle", "work"])
+        self.assertEqual(re.findall(r'aria-label="p · ([^"]+)"', h), ["Stopped by an error", "Stopped by sleep", "Idle", "Working"])
 
     def test_r3_start_buttons_first(self):
         h = run(_const("PL_TPLS", "48e-pipeline-new.js") + "\n"
