@@ -25,7 +25,8 @@ class Owned(unittest.TestCase):
         self.idx = idx
         self.by_sid = mock.Mock(side_effect=fo._by_sid)
         self.targets = []
-        for name, val in (("index", lambda now=None: self.idx), ("_by_sid", self.by_sid)):
+        for name, val in (("index", lambda now=None: self.idx), ("_by_sid", self.by_sid),
+                          ("real_path", lambda p: p)):   # fake roots: Windows would add a drive letter
             p = mock.patch.object(fo, name, val)
             p.start()
             self.addCleanup(p.stop)

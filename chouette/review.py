@@ -1,6 +1,6 @@
 """«Review» queue: finished sessions' uncommitted files with per-file / per-session «reviewed» marks (metadata only).
 
-A (root, sid) item lists files the session (or its subagents) edited (file_owner.index) that still differ from HEAD.
+A (root, sid) item lists files the session (or its subagents) edited (file_owner.real_index: root is a real path) that still differ from HEAD.
 Marks are stored as signatures; any change to a file (or HEAD) changes its signature and reopens the item.
 ⛔Metadata only: paths, status letter, line counts, sizes. No diff text leaves this module.
 ⚠Read-only git (`diff`/`rev-parse`, wait=0). Chouette never runs git write commands.
@@ -31,7 +31,7 @@ RV_BODY_MAX = 4096
 _RV_LOCK = threading.RLock()  # guards the store read-modify-write and _RV_MEM
 _RV_MEM = {"key": None, "items": {}}   # parsed store keyed by (path, mtime_ns, size)
 _RV_CACHE = BoundedMemo(128)           # (root, rels) -> {"at", "head", "files": {rel: (st, add, del)}}
-_RV_OWN = [(None, {})]                 # [(index() result, {sid: {root: set(rel)}})] (see _owned_by_sid)
+_RV_OWN = [(None, {})]                 # [(real_index() result, {sid: {root: set(rel)}})] (see _owned_by_sid)
 _RV_BG = Refresher()                   # poll-path git refresh, one per (root, rels)
 
 
@@ -56,7 +56,7 @@ def _roots(r):
 
 
 def _owned_by_sid(idx):
-    """{sid: {root: set(rel)}} for one index() result, built once and reused while index() returns the same object.
+    """{sid: {root: set(rel)}} for one real_index() result, built once and reused while it returns the same object.
     ★Folding per file x per session was ~45% of /api/state poll CPU; ⚠keyed by identity (`is`), and the memo keeps
     `idx` alive so its id cannot be reused by another dict."""
     hit = _RV_OWN[0]                   # one read of one tuple: no torn (idx, by) pair across threads
@@ -75,7 +75,7 @@ def _owned_by_sid(idx):
 
 def _owned(sid, now):
     """{root: sorted [rel]} of files `sid` (main or its subagents) edited in the last 24 h."""
-    out = _owned_by_sid(_fo.index(now)).get(sid) or {}
+    out = _owned_by_sid(_fo.real_index(now)).get(sid) or {}
     return {k: sorted(v)[:RV_FILES_MAX] for k, v in out.items()}
 
 
@@ -268,6 +268,7 @@ def _resolve(cwd, sid, now):
         root = _git_root(cwd) or cwd
     else:
         return "cwd not allowed"
+    root = _fo.real_path(root)               # items are keyed by the real root; the request may name a link to it
     got = _files(root, _owned(sid, now).get(root) or [], now)
     if got is None:
         return root, "", {}

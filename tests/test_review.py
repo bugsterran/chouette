@@ -24,7 +24,7 @@ NOW = 1_800_000_000.0
 
 class _Base(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="chouette-rv-")
+        self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="chouette-rv-"))   # review() answers in real paths
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.root = os.path.join(self.tmp, "repo")
         os.makedirs(os.path.join(self.root, ".git"))
@@ -103,6 +103,40 @@ class Queue(_Base):
             raise subprocess.TimeoutExpired("git (slot wait)", 0)
         self.patch(rv, "_git_run", busy)
         self.assertEqual(self.rows(NOW + 60)["rows"][0]["nf"], 2)
+
+
+class LinkNames(_Base):
+    """Files edited through a symlink are listed once, under the real root."""
+    def setUp(self):
+        super().setUp()
+        self.lnk = os.path.join(self.tmp, "lnk")
+        try:
+            os.symlink(self.root, self.lnk)
+            os.symlink(os.path.join(self.root, "a.py"), os.path.join(self.root, "la"))
+        except (OSError, NotImplementedError):
+            self.skipTest("no symlinks here")
+
+    def edited(self, *paths):
+        idx = {p: {(SID, "main"): {"ts": NOW - 60, "n": 1, "agent": "", "desc": "", "cwd": self.root}} for p in paths}
+        self.patch(fo, "index", lambda now=None: idx)
+        return [(r["root"], r["nf"]) for r in self.rows()["rows"]]
+
+    def test_linked_file(self):
+        self.assertEqual(self.edited(os.path.join(self.root, "la")), [(self.root, 1)])
+
+    def test_two_names_of_one_repo_are_one_row(self):
+        self.row["repos"] = [self.root, self.lnk]
+        self.assertEqual(self.edited(os.path.join(self.root, "a.py"), os.path.join(self.lnk, "a.py"),
+                                     os.path.join(self.lnk, "b.py")), [(self.root, 2)])
+
+    def test_marks_through_either_name(self):
+        self.row.update(cwd=self.lnk, repos=[self.lnk])
+        self.assertEqual(self.edited(os.path.join(self.lnk, "a.py")), [(self.root, 1)])
+        code, out = rv.review_mark({"cwd": self.lnk, "sid": SID, "path": "a.py", "on": True}, NOW)
+        self.assertEqual((code, out["done"]), (200, True))
+        for cwd in (self.lnk, self.root):
+            self.assertTrue(rv.review_files(cwd, SID, NOW)[1]["done"], cwd)
+        self.assertTrue(self.rows()["rows"][0]["done"])
 
 
 class Marks(_Base):
