@@ -1,4 +1,5 @@
 """Parse cache in chouette/bus.py: messages() and ack_map() on temp files only (never the live bus/acks)."""
+import copy
 import json
 import os
 import shutil
@@ -78,6 +79,11 @@ class BusCache(unittest.TestCase):
         a = bus.ack_map()
         self.assertEqual(a["m1"], {"delivered": ["bob"], "ack": []})            # watcher only: no hooked key
         self.assertEqual(a["m2"], {"delivered": ["bob"], "ack": [], "hooked": ["bob"]})
+
+    def test_ack_map_has_no_hk(self):
+        self.write(self.acks_path, [{"id": "m1", "who": "bob", "kind": "hooked", "t": NOW - 1}])
+        self.assertEqual(set(bus.ack_map()["m1"]), {"delivered", "ack", "hooked"})
+        self.assertIn("hk", bus.ack_parsed()[0]["m1"])
 
     def test_ack_cut_applied_after_cache(self):
         old_t = NOW - bus.ACK_KEEP_S * 10 ** 9 + 5
@@ -217,7 +223,7 @@ class BusIncremental(unittest.TestCase):
                 {"id": "m2", "who": "amy", "kind": "ack", "note": "n", "t": NOW - 3}]
         self.raw(self.acks_path, "".join(json.dumps(r) + "\n" for r in recs[:2]), "w")
         first = bus._cached(self.acks_path, bus._ack_fold)[0]
-        snap = json.loads(json.dumps(first))
+        snap = copy.deepcopy(first)        # not a JSON round trip: `hk` holds tuples
         more = [{"id": "m1", "who": "eve", "kind": "ack", "note": "late", "t": NOW - 1}, {"id": "m1", "who": "bob", "t": NOW - 2}]
         self.raw(self.acks_path, "".join(json.dumps(r) + "\n" for r in recs[2:] + more))
         got = bus._cached(self.acks_path, bus._ack_fold)
@@ -242,9 +248,27 @@ class BusIncremental(unittest.TestCase):
                                     json.dumps({"id": "m1", "who": "amy", "kind": "hooked", "t": 12}),
                                     json.dumps({"id": "m2", "who": "eve", "t": 3})], own)
         self.assertEqual(shared, {"m1": {"delivered": ["bob"], "ack": [], "t": 5}})   # cached map untouched
-        self.assertEqual(out, {"m1": {"delivered": ["bob", "amy"], "ack": [], "t": 12, "hooked": ["amy"], "ht": 9},
+        self.assertEqual(out, {"m1": {"delivered": ["bob", "amy"], "ack": [], "t": 12, "hooked": ["amy"], "ht": 9,
+                                      "hk": {"amy": (9, False)}},
                                "m2": {"delivered": ["eve"], "ack": [], "t": 3}})
         self.assertEqual(own, {"m1", "m2"})
+        later = mailbox_core.ack_fold(dict(out), [json.dumps({"id": "m1", "who": "amy", "kind": "ack", "t": 15}),
+                                                  json.dumps({"id": "m1", "who": "bob", "kind": "hooked", "t": 16})], set())
+        self.assertEqual(out["m1"]["hk"], {"amy": (9, False)})                          # `hk` is copied too
+        self.assertEqual(later["m1"]["hk"], {"amy": (9, True), "bob": (16, False)})
+
+    def test_hk_receipt_rules(self):
+        def hk(*recs):
+            out = mailbox_core.ack_fold({}, [json.dumps({"id": "m1", "who": w, "kind": k, "t": t}) for w, k, t in recs])
+            return out.get("m1", {}).get("hk")
+        self.assertEqual(hk(("amy", "ack", 1), ("amy", "hooked", 2)), {"amy": (2, True)})
+        self.assertEqual(hk(("amy", "hooked", 2), ("amy", "ack", 3)), {"amy": (2, True)})
+        self.assertEqual(hk(("amy", "delivered", 1), ("amy", "hooked", 2)), {"amy": (2, False)})   # the watcher writes it too: no receipt
+        self.assertEqual(hk(("amy", "hooked", 2), ("amy", "delivered", 3)), {"amy": (2, False)})
+        self.assertEqual(hk(("amy", "hooked", 2), ("bob", "ack", 3)), {"amy": (2, False)})
+        self.assertEqual(hk(("amy", "hooked", 2), ("amy", "ack", 3), ("amy", "hooked", 4)), {"amy": (2, True)})
+        self.assertIsNone(hk(("amy", "ack", 1)))
+        self.assertIsNone(hk((["amy"], "hooked", 1)))                                              # skipped, no error
 
 
 class BusSlack(unittest.TestCase):

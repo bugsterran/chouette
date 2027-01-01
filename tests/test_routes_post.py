@@ -23,6 +23,7 @@ bt = chouette("bgtasks")
 bp = chouette("bgtasks_parse")
 live = chouette("live")
 wm = chouette("warn")
+mr = chouette("mail_receipts")
 PORT = cs.PORT
 HOST = "127.0.0.1:%d" % PORT
 EVIL = "http://evil.example"
@@ -304,6 +305,20 @@ class HealthDismissTest(_Base):
         self.assertNotIn("k1", wm._warned)
         self.assertIn("k2", wm._warned)
         self.assertIn("k1", wm._wmute)
+
+    def test_receipts_key_is_remembered(self):
+        self.patch(bus, "DATA_DIR", self.tmp)
+        saved = dict(mr._st)
+        self.addCleanup(mr._st.update, saved)
+        mr._st.update(key="receipts:77", t=77, mute=0)
+        path = os.path.join(self.tmp, mr.MUTE_FILE)
+        for key in ("k1", "receipts:76"):
+            post("/api/health/dismiss", {"key": key})
+            self.assertFalse(os.path.exists(path), key)
+        post("/api/health/dismiss", {"key": "receipts:77"})
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"t": 77})
+        self.assertEqual(mr._st["mute"], 77)
 
 
 class BgDismissTest(_Base):

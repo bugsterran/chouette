@@ -237,9 +237,9 @@ def ack_fold(out, lines, own=None):
     """Fold raw acks.jsonl lines into `out` (id → entry) in place and return it — the one ack merge rule
     (acks() here and the viewer's incremental cache in chouette/bus.py both call it).
 
-    A malformed record (bad JSON, not a dict, non-int `t`, unhashable id) is skipped, never a stop.
+    A malformed record (bad JSON, not a dict, non-int `t`, unhashable id or who) is skipped, never a stop.
     ⚠`own` = set of ids whose entries `out` owns: any other existing entry is shared with a cached map that readers
-      iterate outside a lock, so it is copied (lists too) before the first change. None = `out` owns everything."""
+      iterate outside a lock, so it is copied (lists and `hk` too) before the first change. None = `out` owns everything."""
     for line in lines:
         line = line.strip()
         if not line:
@@ -247,7 +247,7 @@ def ack_fold(out, lines, own=None):
         try:
             r = json.loads(line)
             mid, t, kind, who = r.get("id"), int(r.get("t") or 0), r.get("kind"), r.get("who")
-            hash(mid)
+            hash(mid), hash(who)
         except Exception:
             continue
         e = out.get(mid)
@@ -256,7 +256,7 @@ def ack_fold(out, lines, own=None):
             if own is not None:
                 own.add(mid)
         elif own is not None and mid not in own:
-            e = out[mid] = {k: (list(v) if isinstance(v, list) else v) for k, v in e.items()}
+            e = out[mid] = {k: (list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v) for k, v in e.items()}
             own.add(mid)
         # ★**last record time** for the id — the viewer uses it to keep only recent ones (delivered has no time)
         e["t"] = max(e.get("t") or 0, t)
@@ -270,6 +270,10 @@ def ack_fold(out, lines, own=None):
                 e.setdefault("ht", t)   # time of the first hand-over (ns)
                 if who not in e.setdefault("hooked", []):
                     e["hooked"].append(who)
+                # hk: who -> (first hand-over t, acked). ⚠A repeated hand-over never reopens it
+                e.setdefault("hk", {}).setdefault(who, (t, any(a["who"] == who for a in e["ack"])))
+        if kind == "ack" and who in e.get("hk", ()):   # ⚠not `delivered`: the watcher writes that without the MCP server
+            e["hk"][who] = (e["hk"][who][0], True)
     return out
 
 

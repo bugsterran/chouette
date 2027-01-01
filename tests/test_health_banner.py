@@ -32,12 +32,12 @@ class _Patch(unittest.TestCase):
 
 
 class Banner(_Patch):
-    NAMES = ("_WARN_LOG", "_THREAD_DEAD", "_SOFT", "_stale", "time", "ext_hook_check")
+    NAMES = ("_WARN_LOG", "_THREAD_DEAD", "_SOFT", "_stale", "time", "ext_hook_check", "receipts_check")
 
     def setUp(self):
         super().setUp()
         self.g["time"] = types.SimpleNamespace(time=lambda: NOW)
-        self.g["ext_hook_check"] = lambda: None
+        self.g["ext_hook_check"] = self.g["receipts_check"] = lambda: None
         self.g["_SOFT"], self.g["_stale"], self.g["_THREAD_DEAD"] = {}, {}, {}
 
     def run_health(self, *keys):
@@ -51,13 +51,14 @@ class Banner(_Patch):
                          ["live-slow", "loop:quota", "ccusage-missing", "agents-slow", "failscan:x", "selfcheck-mon"])
 
     def test_kept_keys_carry_action(self):
-        h = self.run_health("thread:wkuse", "agents", "agents-nobin", "pref:x", "bus", "hooks:gm", "selfcheck-live")
+        h = self.run_health("thread:wkuse", "agents", "agents-nobin", "pref:x", "bus", "hooks:gm", "selfcheck-live", "receipts:1")
         by = {w["key"]: w for w in h["warns"]}
-        self.assertEqual(set(by), {"thread:wkuse", "agents", "agents-nobin", "pref:x", "bus", "hooks:gm", "selfcheck-live"})
+        self.assertEqual(set(by), {"thread:wkuse", "agents", "agents-nobin", "pref:x", "bus", "hooks:gm", "selfcheck-live", "receipts:1"})
         self.assertEqual(by["thread:wkuse"]["tv"][-1], {"msg": "restart Chouette"})
         self.assertTrue(by["agents"]["msgEn"].endswith("in a terminal to see why"))
         self.assertEqual(by["bus"]["tv"][-1]["msg"], "check free disk space and permissions of the data folder")
         self.assertEqual(by["hooks:gm"]["tv"], [{"msg": "m"}])          # its text already says what to do
+        self.assertEqual(by["receipts:1"]["tv"][-1]["msg"], "restart those sessions; their mailbox MCP server writes no receipts")
         self.assertEqual(h["diag"], [])
 
     def test_log_entry_not_mutated(self):

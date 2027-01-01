@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Mailbox: the status strip warns when four or more mails in a row were handed to sessions and no receipt was recorded for over an hour, and names the mailbox ids to restart. Dismissing it lasts until another mail goes without a receipt.
+
 ## [0.32.0] - 2027-01-01
 
 **Highlights**

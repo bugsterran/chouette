@@ -311,22 +311,27 @@ def ack_map(cut=None):
 
 
 def _ack_fold(base, lines, err):
-    """Incremental fold for the parse cache: (id -> {delivered, ack, t[, hooked]}, read error).
+    """Incremental fold for the parse cache: (id -> {delivered, ack, t[, hooked, ht, hk]}, read error).
     The merge rule is mailbox_core.ack_fold (also behind mailbox_core.acks); `own=set()` makes it copy a cached
     entry before changing it, since `base` is shared with readers."""
-    if CODE_DIR not in sys.path:    # ⚠same lazy import as _ack_slim: mailbox_core lives in CODE_DIR
+    if CODE_DIR not in sys.path:    # ⚠same lazy import as ack_parsed: mailbox_core lives in CODE_DIR
         sys.path.insert(0, CODE_DIR)
     import mailbox_core
     out = dict(base[0]) if base else {}
     return mailbox_core.ack_fold(out, lines, set()), err
 
 
-def _ack_slim(cut):
-    """ack_map body for one cut; raises on failure."""
+def ack_parsed():
+    """(id -> entry, read error) of acks.jsonl from the parse cache. ⚠Shared object: read only, never change it."""
     if CODE_DIR not in sys.path:    # ⚠called per poll: an unconditional insert grew sys.path forever
         sys.path.insert(0, CODE_DIR)
     import mailbox_core
-    parsed, err = _cached(mailbox_core.ACKS, _ack_fold)
+    return _cached(mailbox_core.ACKS, _ack_fold)
+
+
+def _ack_slim(cut):
+    """ack_map body for one cut; raises on failure."""
+    parsed, err = ack_parsed()
     if err is not None:
         raise err                          # ack_map warns and sends no version (AckMapError)
     out = {}
@@ -349,10 +354,7 @@ def relay_seen(mid, to):
     """When message `mid` got to mailbox id `to`, in seconds: a hook handed it over, else `to` confirmed it.
     0 = no receipt at all; None = unknown (only a watcher notice or a fetch, or the receipts cannot be read)."""
     try:
-        if CODE_DIR not in sys.path:
-            sys.path.insert(0, CODE_DIR)
-        import mailbox_core
-        parsed, err = _cached(mailbox_core.ACKS, _ack_fold)
+        parsed, err = ack_parsed()
         if err is not None:
             raise err
     except Exception as e:

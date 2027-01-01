@@ -8,6 +8,7 @@ from chouette import claude_roots, hook_managed
 from chouette.config import CFG, IS_WIN
 from chouette.warn import SOFT_WIN_S, WARN_TTL_S, _SOFT, _THREAD_DEAD, _WARN_LOG, _warn_lock, warn_once, warn_resolved
 from chouette.ident import _sid8
+from chouette.mail_receipts import check as receipts_check
 from chouette.live import (_STALE_LABEL, _STALE_SHOW_S, _sid_claim_stale, _stale, _stale_lock, agent_view,
                         mailbox_watches, sid_alive)
 from chouette.live_agents import agent_view_unknown
@@ -21,6 +22,7 @@ _FILE = "fix or remove that file"
 BANNER_KEEP = {
     "thread:": "restart Chouette",
     "hooks:": None,
+    "receipts:": "restart those sessions; their mailbox MCP server writes no receipts",
     "agents-nobin": "install Claude Code or add it to PATH",
     "agents": "run `claude agents --json` in a terminal to see why",
     "selfcheck-dead": None, "selfcheck-live": None,
@@ -166,6 +168,10 @@ def health():
         perm_hook_check()        # throttled inside (PERM_HOOK_CHECK_S, or a changed settings.json)
     except Exception as e:      # own key: one shared key would hide which check failed
         warn_once("hooks-check-perm", "Hook settings check failed ({err})", soft=True, vars={"err": type(e).__name__})
+    try:
+        receipts_check()         # one stat unless acks.jsonl changed
+    except Exception as e:
+        warn_once("receipts-check", "Mail receipt check failed ({err})", soft=True, vars={"err": type(e).__name__})
     with _warn_lock:
         dead = sorted(_THREAD_DEAD.values(), key=lambda x: -(x.get("at") or 0))
         # ★A warning that did not recur within `WARN_TTL_S` **is treated as resolved** (see constant comment above).

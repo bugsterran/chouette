@@ -10,6 +10,7 @@ advocate/
 bus.jsonl
 bus.jsonl.*
 acks.jsonl
+receipt-mute.json
 cards.jsonl
 bg-alive.json
 bg-open.json

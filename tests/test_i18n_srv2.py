@@ -22,7 +22,8 @@ PARTS = ("repeated {n}× in {min} min — still slow", "still slow", "load {load
          # action clauses sessions_health.health() appends to kept warnings (BANNER_KEEP)
          "restart Chouette", "install Claude Code or add it to PATH",
          "run `claude agents --json` in a terminal to see why", "fix or remove that file",
-         "check free disk space and permissions of the data folder")
+         "check free disk space and permissions of the data folder",
+         "restart those sessions; their mailbox MCP server writes no receipts")
 # Phrases spliced into a template with `%` at the call site (usage.py `_shape_list(..., what)`).
 WHATS = ("the 5-hour blocks view", "the weekly totals view")
 

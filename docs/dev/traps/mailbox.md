@@ -4,6 +4,11 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Mailbox and chat
 
+- **Receipts stopped for 9 days and nothing said so** (`chouette/mail_receipts.py`). Cause: the MCP server's stubs fail silently; the page showed only missing marks.
+  - ⇒ 4 hooked mails in a row without an `ack` from that recipient, newest 1–72 h old -> strip warning `receipts:<t>`. A hand-over younger than 1 h is pending: skipped, so new mail does not switch the warning off. Tests `tests/test_mail_receipts.py`.
+  - ⚠Not time alone: some receipts took 5–9 h.
+  - ⚠`delivered`, before or after the hand-over, can come from the watcher (`monitor_stream.py`), so only `ack` proves the MCP server writes receipts. Limit: mail read only with `mailbox_inbox(mark_read=false)` writes no `ack` (★0 of 13 such lines in the live file).
+  - ⚠`ack_fold` must copy `hk` before changing it: the entry is shared with the viewer's cached map.
 - **`mailbox_ack` always answered «could not read the id», and the MCP server wrote no receipts, presence or read cursors** (`mailbox_core.py`). Cause: a dead-code pass removed `read_upto` and `advance_cursor` (85951f09, 714b2009), which have no caller in this repo; the mailbox MCP server, a separate package, imports eight names in one `try`, so one missing name turns all of them into no-op stubs. ★`acks.jsonl`: 151 `ack` records on 12-22, none from 12-23 to 01-01.
   - ⇒ Both are back. Test `test_every_imported_name_exists` lists the eight names.
   - ⚠No caller in this repo does not make a `mailbox_core` function dead. A running MCP server keeps the stubs until its session restarts.

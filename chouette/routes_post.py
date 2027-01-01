@@ -8,6 +8,7 @@ from chouette.config import ROOM_DEFAULT, VIEWER_ME
 from chouette import config as _cfg
 from chouette.warn import WARN_MUTE_S, _SOFT, _WARN_LOG, _warn_lock, _warned, _wmute, warn_once
 from chouette.bus import _bus_append, dm_send, dm_target_error, thread_close
+from chouette.mail_receipts import dismissed as receipts_dismissed
 from chouette.live import _parse_cache, _parse_lock
 from chouette.cards import mark_cards_read, set_cards_read
 from chouette.otel import _otel_ingest, _otel_lock, _otel_stat
@@ -154,6 +155,7 @@ class _PostRoutes:
                     _wmute.pop(_mk, None)
                 _wmute[_k] = _now2 + WARN_MUTE_S
             _warned.discard(_k)
+            receipts_dismissed(_k)   # ⚠after _warn_lock is released: it may warn
         return self._send(200, json.dumps({"ok": bool(gone), "n": gone}),
                           "application/json; charset=utf-8")
 
