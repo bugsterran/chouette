@@ -362,6 +362,10 @@ class PlMode(unittest.TestCase):
         self.assertGreaterEqual(r[1], r[0])
         self.assertGreaterEqual(r[2], 260)
         self.assertIn(".plwov{overflow:auto;min-height:84px;", _src("web/css/43-pipeline.css"))
+        # the orphan note follows .plov in the same box: a full-height list pushed it under the fold
+        rule = _src("web/css/43-pipeline.css").split(".plwov>.plov{", 1)[1].split("}", 1)[0]
+        self.assertIn("flex:1 0 auto", rule)
+        self.assertNotIn("min-height", rule)
 
     def test_r8_running_card_always_present(self):
         r = run(MODE + "console.log(JSON.stringify([plWatchOv(''), plWatchOv('<div class=plov>X</div>')]));")
