@@ -302,6 +302,11 @@ class Ended(_Base):
         SH.agent_view_unknown = lambda: set(unknown)
         SH._open_mbox[0] = rows
 
+    def rows(self, rows):
+        """selfcheck() of `rows` up to its early return: past it, a real process lookup warns where no claude is installed."""
+        with mock.patch.object(SH, "agent_view", lambda: None):
+            SH.selfcheck(rows)
+
     def warn(self):
         """(named ids, unknown ids) of the warning, None = no warning."""
         ws = SH.health()["warns"]
@@ -355,22 +360,21 @@ class Ended(_Base):
 
     def test_open_row_elsewhere_counts_as_live(self):
         row = {"sid": "x", "mbox": "app-a", "state": "wait", "cwd": "/elsewhere"}
-        with mock.patch.object(SH, "agent_view", lambda: None):           # selfcheck returns early, and still keeps the rows
-            SH.selfcheck([row, dict(row, mbox="app-b", state="done")])
+        self.rows([row, dict(row, mbox="app-b", state="done")])           # selfcheck returns early, and still keeps the rows
         self.assertEqual(SH._open_mbox[0], {"app-a"})
         self.assertEqual(self.warn(), ("app-a", None))
 
     def test_empty_list_before_any_rows_is_unknown(self):
         self.look(rows=None)
-        SH.selfcheck([])
+        self.rows([])
         self.assertIsNone(SH._open_mbox[0])
         self.assertEqual(self.warn(), ("app-b, app-a", "app-b, app-a"))
 
     def test_empty_list_after_rows_keeps_ended_ids_out(self):            # rows leave the list after 12 h, the warning stays 72 h
         self.look(rows=None)
-        SH.selfcheck([{"sid": "x", "mbox": "app-a", "state": "done"}])
+        self.rows([{"sid": "x", "mbox": "app-a", "state": "done"}])
         self.assertIsNone(self.warn())
-        SH.selfcheck([])
+        self.rows([])
         self.assertEqual(SH._open_mbox[0], set())
         self.assertIsNone(self.warn())
 

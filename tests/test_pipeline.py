@@ -432,7 +432,7 @@ class Routes(unittest.TestCase):
         P = _copy()
         P["stages"][0]["task"] = "one\u2028two"                                   # splitlines would cut here
         raw = json.dumps(P, ensure_ascii=False, indent=2)
-        with open(self.file, "w", encoding="utf-8") as f:
+        with open(self.file, "w", encoding="utf-8", newline="") as f:             # the bytes are compared below
             f.write(raw)
         edit = {"stages": {"리뷰": {"model": "opus"}}}
         code, out, _ = self._save(dict(edit, dry=True))
