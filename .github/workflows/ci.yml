@@ -2,6 +2,10 @@ name: CI
 
 on:
   push:
+    # One full run per commit: main and a release tag only ever point at a commit whose branch run is already green
+    # (★2026-12: each of 4 releases ran the same commit 3 times). ⚠A branch filter alone also turns tag pushes off.
+    branches-ignore: [main]
+    tags: ['v*']
   pull_request:
 
 jobs:
@@ -19,6 +23,7 @@ jobs:
         run: python3 scripts/build_plugin.py --version-check
 
   gates:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -94,6 +99,7 @@ jobs:
           fi
 
   windows:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: windows-latest
     timeout-minutes: 20
     strategy:

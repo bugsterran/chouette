@@ -120,6 +120,18 @@ class CheckRelatedTest(unittest.TestCase):
                 self.assertEqual(out.count("FAIL: test_w ("), 1, out)
                 self.assertIn("FAIL: test_w (tests.%s.T" % t, out)
 
+    def test_a_document_runs_the_document_tests(self):
+        own = ("no_hangul_docs", "docs_paste", "extending_docs", "no_old_name", "review_templates", "git_rule7_doc")
+        for t in own:
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "tests", "test_%s.py" % t)), t)   # a renamed test would be skipped silently
+            self.write("tests/test_%s.py" % t, RED)
+        self.commit()
+        for rel in ("README.md", "docs/dev/traps/x.md"):
+            with self.subTest(rel):
+                rc, out = self.changed(rel)
+                self.assertEqual(rc, 1, out)
+                self.assertEqual(out.count("FAIL: test_w ("), len(own), out)
+
     def test_a_new_test_file_runs_itself(self):
         self.write("tests/test_new.py", RED.replace("self.fail('red')", "pass"))
         rc, out = self.fast()

@@ -166,6 +166,8 @@ if [ $MODE = fast ]; then
     { grep -E '^tests/test_[^/]*\.py$' "$TMP/changed.txt"
       sed -n -e 's#^docs/verdicts/.*#tests/test_verdict_guide.py#p' -e 's#^features/.*#tests/test_features.py#p' \
         -e 's#^tests/fixtures/adapters/.*#tests/test_adapter_contract.py#p' "$TMP/changed.txt"
+      # A document names no test: run the ones that read documents (~1s), so a docs change needs no full run before a commit.
+      grep -q '\.md$' "$TMP/changed.txt" && printf 'tests/test_%s.py\n' no_hangul_docs docs_paste extending_docs no_old_name review_templates git_rule7_doc
       [ -s "$TMP/stems.txt" ] && grep -lwFf "$TMP/stems.txt" tests/test_*.py; } | sort -u)
   if [ ${#rel[@]} -eq 0 ]; then
     ok related "skipped (no test names a changed file)"

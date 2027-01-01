@@ -146,13 +146,24 @@ class Main(unittest.TestCase):
                ("/repo", "rev-parse", "--verify", "--quiet", "dev^{commit}"): self.SHA}
         self.assertIsNone(self.run_main("git push origin dev", git, {"stdout": "", "stderr": "", "backgroundTaskId": "b1"}))
 
-    def test_two_branches_get_two_hints(self):
+    def test_main_gets_no_hint(self):   # ci.yml ignores main: ci_wait.sh would wait 5 min for a run that never comes
+        with open(os.path.join(os.path.dirname(os.path.dirname(_P)), ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            self.assertIn("branches-ignore: [main]", f.read())
         git = {("/repo", "rev-parse", "--abbrev-ref", "HEAD"): "dev",
                ("/repo", "rev-parse", "--verify", "--quiet", "dev^{commit}"): self.SHA,
                ("/repo", "rev-parse", "--verify", "--quiet", "main^{commit}"): self.SHA}
+        self.assertIsNone(self.run_main("git push origin main v1.2.3", git))
         out = self.run_main("git push origin dev main", git)
         self.assertIn("ci_wait.sh %s dev`" % self.SHA, out)
-        self.assertIn("ci_wait.sh %s main`" % self.SHA, out)
+        self.assertNotIn(" main`", out)
+
+    def test_two_branches_get_two_hints(self):
+        git = {("/repo", "rev-parse", "--abbrev-ref", "HEAD"): "dev",
+               ("/repo", "rev-parse", "--verify", "--quiet", "dev^{commit}"): self.SHA,
+               ("/repo", "rev-parse", "--verify", "--quiet", "fix^{commit}"): self.SHA}
+        out = self.run_main("git push origin dev fix", git)
+        self.assertIn("ci_wait.sh %s dev`" % self.SHA, out)
+        self.assertIn("ci_wait.sh %s fix`" % self.SHA, out)
 
 
 if __name__ == "__main__":

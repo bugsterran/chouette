@@ -28,7 +28,7 @@
       "title": "CI 확인",
       "agent": "main",
       "gate": "gh run watch \"$(gh run list --branch dev --commit \"$(git rev-parse HEAD)\" --limit 1 --json databaseId --jq '.[0].databaseId')\" --exit-status",
-      "task": "The orchestrator pushes dev (the owner approved pushing for this release), then waits for the CI run of that exact commit (`gh run list --branch dev --limit 1`, `gh run watch <id> --exit-status`). Pass only when the run and every job conclude success; read step conclusions too (a Windows job has hidden a failed step before). A run whose attempt > 1 or that has a re-run job is reported as FAIL with its attempt count (`gh run view <id> --json attempt`): a green re-run hides a flaky test. On failure: list each failing job, step and test with its error line (`gh run view <id> --log-failed`), say how long the branch has been red (`gh run list --branch main --limit 5`), and stop; fix through chouette-bugfix, then rerun this stage. ⚠A local check --full on one OS is not a substitute: Windows and other Python versions only run in CI.",
+      "task": "The orchestrator pushes dev (the owner approved pushing for this release), then waits for the CI run of that exact commit (`gh run list --branch dev --limit 1`, `gh run watch <id> --exit-status`). Pass only when the run and every job conclude success; read step conclusions too (a Windows job has hidden a failed step before). A run whose attempt > 1 or that has a re-run job is reported as FAIL with its attempt count (`gh run view <id> --json attempt`): a green re-run hides a flaky test. On failure: list each failing job, step and test with its error line (`gh run view <id> --log-failed`), say how long the branch has been red (`gh run list --branch dev --limit 5`), and stop; fix through chouette-bugfix, then rerun this stage. ⚠A local check --full on one OS is not a substitute: Windows and other Python versions only run in CI.",
       "ui": { "x": 540, "y": 24, "color": "#ff9f1c" }
     },
     {
@@ -58,8 +58,8 @@
     {
       "title": "배포",
       "agent": "main",
-      "gate": "gh run watch \"$(gh run list --branch main --commit \"$(git rev-parse HEAD)\" --limit 1 --json databaseId --jq '.[0].databaseId')\" --exit-status",
-      "task": "Only after the owner says to publish: the orchestrator fast-forwards main to dev (`git checkout main && git merge --ff-only dev`, back to dev after), pushes dev, main and the tag vX.Y.Z. Then wait for the main CI run of that commit and require it green as in «CI 확인», and check the GitHub release for vX.Y.Z exists (`gh release view vX.Y.Z`; create it from the notes with `gh release create vX.Y.Z -F <notes>` if the workflow did not). ⚠Never force-push; if main cannot fast-forward, stop and ask. Report the main hash, the CI run and the release URL.",
+      "gate": "gh run watch \"$(gh run list --branch dev --commit \"$(git rev-parse HEAD)\" --limit 1 --json databaseId --jq '.[0].databaseId')\" --exit-status",
+      "task": "Only after the owner says to publish: the orchestrator fast-forwards main to dev (`git checkout main && git merge --ff-only dev`, back to dev after), pushes dev, main and the tag vX.Y.Z. CI does not run again on main or the tag (the tag runs only the plugin version check), so wait for the dev CI run of that same commit, which now holds the CHANGELOG commit, and require it green as in «CI 확인», and check the GitHub release for vX.Y.Z exists (`gh release view vX.Y.Z`; create it from the notes with `gh release create vX.Y.Z -F <notes>` if the workflow did not). ⚠Never force-push; if main cannot fast-forward, stop and ask. Report the main hash, the CI run and the release URL.",
       "ui": { "x": 1780, "y": 24, "color": "#2ec4b6" }
     }
   ]

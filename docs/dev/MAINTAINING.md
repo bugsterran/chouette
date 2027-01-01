@@ -46,7 +46,7 @@ A bug report needs: OS, Claude Code version (`claude --version`), and the output
   2. Rename `[Unreleased]` to `[x.y.z] - YYYY-MM-DD`, open a new empty `[Unreleased]`.
   3. Tag `vx.y.z` locally; a commit after it means re-tagging before publish. A pushed tag never moves.
   4. Release notes = that CHANGELOG section plus 3–5 highlights at the top.
-  5. After the owner confirms: fast-forward `main` to `dev`, push both and the tag, check `main` CI and the GitHub release.
+  5. After the owner confirms: fast-forward `main` to `dev`, push both and the tag, check the `dev` CI run of that commit and the GitHub release. CI runs the tests once per commit: not again on `main` or the tag.
 - ⚠Screenshots only from `python3 -m chouette start --demo` — never the real viewer.
 
 ## Milestones

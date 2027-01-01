@@ -3,7 +3,7 @@
 Registered in the project's own `.claude/settings.local.json`, so it fires only in this repo.
 It never waits itself (a hook has a timeout and blocks the turn); it only injects one line asking
 the session to run `scripts/ci_wait.sh` in the background, which notifies when CI concludes.
-Tag-only pushes are skipped: the release pipeline's «CI check» stage covers them.
+Tag-only pushes and main are skipped: CI does not run the tests again there (`branches-ignore` in ci.yml).
 """
 import json
 import os
@@ -190,6 +190,8 @@ def main():
             return
     msgs = []
     for branch in pushed_branches(cmd, _git(cwd, "rev-parse", "--abbrev-ref", "HEAD")):
+        if branch == "main":   # no CI run to wait for: the commit was tested on its own branch
+            continue
         sha = _git(cwd, "rev-parse", "--verify", "--quiet", branch + "^{commit}")
         if not re.fullmatch(r"[0-9a-f]{40}", sha):
             continue
