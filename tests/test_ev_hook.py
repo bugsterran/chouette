@@ -244,7 +244,7 @@ class EvHook(unittest.TestCase):
                          ("npm test", VITEST + "  5 failed\n    a.spec.ts:3:1\n")):   # R1: Playwright, all red
             self.assertNotIn("runner", step(cmd, out), cmd)
         with open(ev.EV_FILE, encoding="utf-8") as f:
-            raw = f.read()
+            raw = f.read().replace(json.dumps(os.path.realpath(self.repo))[1:-1], "")   # ⚠a random temp name can hold "npx" (tmpuujnpx1m)
         for s in (x, "npx", "uv run", "tail", "src/", ".test.js"):
             self.assertNotIn(s, raw)
         with mock.patch.object(ev._mod("evf_sum"), "runner", return_value=x):   # a word that is not in the list never reaches the row
