@@ -95,9 +95,11 @@ const SHOTS = [
     await P.wait(`document.getElementById('sesb').getAttribute('aria-expanded') === 'true'`, 'sessions drawer');
   } },
   // Pipelines: the demo change-flow run lit on the canvas (crop from the header to the «Running N» overview).
-  { name: 'pipeline-run', crop: { from: '.plw', to: '.plw .plov' }, async run(P) {
+  // ⚠Crop to the box (.plwov), never its content (.plov): the rows scroll inside, so the content runs past the page. plwv = canvas/pane/Running shares.
+  { name: 'pipeline-run', crop: { from: '.plw', to: '.plw .plwov' }, prefs: { 'chouette.plwv': '[0.66,0.15,0.19]' }, async run(P) {
     await P.ev(tab('pipe'));
     await P.wait(`!!document.querySelector('.plw .plcv .plcvi') && !!document.querySelector('.plw .plrunst.on') && !!document.querySelector('.plw .plov')`, 'lit run');
+    await P.wait(`(b => b.querySelector('.plov').lastElementChild.getBoundingClientRect().bottom <= b.getBoundingClientRect().bottom)(document.querySelector('.plw .plwov'))`, 'every «Running N» row in view (raise the last plwv share)');
   } },
   // GUIDE.md only: «Harness» gate report (crop = the report panel: count tiles, «What is guarding» strip, cards).
   { name: 'harness-report', crop: { from: '.plw .hnrep', to: '.plw .hnrep' }, async run(P) {
