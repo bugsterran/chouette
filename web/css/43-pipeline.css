@@ -189,7 +189,6 @@ html[data-ui=next][data-ui] .plact .wkrgb[disabled]{opacity:.45;cursor:default}
 /* 2b: live lighting (48b-pipeline-run.js plLight) + «Runs» panel */
 .plnd.pl-done{border-color:#3f7d4e}
 .plnd.pl-fail{border-color:#a0523d}
-.plnd.pl-back{border-color:var(--pl-back)}   /* loop-back (pl_flow «back»): amber, same as the ↺ glyph */
 .plnd.pl-skip{border-style:dashed}   /* skipped by [pl-skip:] (pl_runs st); ⚠no opacity: .6 put title/pill/↷ at 2.7–4.2:1 */
 .plls{font-size:11px;color:#9aa6b8}
 .plrt{margin:8px 0;font-size:12px;background:var(--nx-panel,#121417);border:1px solid var(--nx-rule,#252629);border-radius:6px;padding:6px 8px}   /* 48g agent table: fixed layout, cells ellipsize */
@@ -398,6 +397,7 @@ html[data-ui=next] .plw .plnd:where([class*=pf-]){background:color-mix(in srgb,v
 html[data-ui=next] .plw .plnd:where([class*=pf-]) .plt{color:var(--nx-t1);font-weight:700}
 html[data-ui=next] .plw .plnd:where([class*=pf-]) .plna,html[data-ui=next] .plw .plnd:where([class*=pf-]) .plnm{color:color-mix(in srgb,var(--nx-t1) 80%,var(--pf))}
 html[data-ui=next] .plw .plnd.pl-skip{border-style:dashed;border-color:var(--nx-t2)}html[data-ui=next] .plw .plnd.pl-skip .plsk{color:var(--nx-t2)}   /* beats the pf- border shorthand above */
+html[data-ui=next] .plw .plnd.pl-back{border-color:var(--pl-back)}   /* loop-back (pl_flow «back»): amber, same as the ↺ glyph. ⚠Not a plain .plnd.pl-back: var() gets no twin, so the pf- border wins */
 html[data-ui=next] .plw .plnd.pl-done,html[data-ui=next] .plw .plnd.pl-fail,html[data-ui=next] .plw .plnd.pl-run,html[data-ui=next] .plw .plnd.pl-back{border-width:2px}
 html[data-ui=next] .plw .plnd.on{border-width:2px;outline:2px solid var(--nx-t1);outline-offset:2px}
 html[data-ui=next] .plw .plnd.bad{background:#2a1618}

@@ -8,6 +8,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⇒ Both twin filters skip a side that is `currentcolor` and `none`. `tests/test_twin_vars_js.py`.
   - ⚠Do not twin `border … var()` as well: it changed 7 (black) and 13 (white) other kinds of element.
 
+- ⚠**A stage sent back had the same border colour as any other stage** (`43-pipeline.css` `.plnd.pl-back`). `border-color:var(..)` gets no twin, so the stage-family border won; «done» and «failed» are plain hex and did show (★2027-01-01, demo: the family purple instead of `--pl-back`, black and white).
+  - ⇒ Written as `html[data-ui=next] .plw .plnd.pl-back`, like `.pl-skip` and `.pl-run`.
+  - ★Same day, all 10 tabs, black and white: no other hover or selected border loses this way.
+
 - ⚠**A see-through dark custom property turned solid in the grey set** (`00b-ink.js` `inkOne`). Its kind is `js`, told from the lightness, so on the light ground the tour veil `--tour-dim` was read as text: all 6 steps black.
   - ⇒ The veil test comes before `js` is told apart; `look_check.mjs` reads the veil's alpha, because `GROUND` lists its box.
 

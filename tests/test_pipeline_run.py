@@ -645,6 +645,8 @@ class CssRules(unittest.TestCase):
     def test_back_amber_token(self):
         # one «back» token with a light value >=3:1; no hard-coded #d9a441 left in the canvas or the overview
         self.assertIn(":root{--pl-back:#d9a441}", self.CSS)
+        # a plain `.plnd.pl-back` loses to the pf- family border: 00-core makes no twin of a border colour with var()
+        self.assertIn("html[data-ui=next] .plw .plnd.pl-back{border-color:var(--pl-back)}", self.CSS)
         light = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "css", "91-light.css"), encoding="utf-8").read()
         self.assertIn("html[data-ui=next][data-theme=light]{--pl-back:#b45309}", light)
         self.assertIn(".plovst.plov-back{color:var(--pl-back)}", self.CSS)
