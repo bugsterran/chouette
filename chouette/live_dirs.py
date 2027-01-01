@@ -68,7 +68,7 @@ def _cwd_in(c, hit):
 
 def _row_in(r, hit):
     wt = r.get("wt")
-    for x in [wt.get("root") if isinstance(wt, dict) else None] + list(r.get("repos") or ()):
+    for x in [wt.get("root") if isinstance(wt, dict) else None] + list(r.get("repos") or ()) + list(r.get("lrepos") or ()):
         if hit(x) or (isinstance(x, str) and os.path.exists(x) and any(hit(t) for t in git_tops(x))):
             return True
     return _cwd_in(r.get("cwd"), hit)

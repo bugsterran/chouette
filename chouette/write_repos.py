@@ -24,18 +24,19 @@ WR_PEND_MAX = 64           # Bash calls per file that wait for a result with a d
 WR_PATH_MAX = 4096         # a longer path in a diff is not a path
 WR_SUB_TTL_S = 10          # the subagent file list is re-globbed at most this often
 WR_MAX = 16                # roots kept per session (most recent first)
+WR_REAL_MAX = 32           # real roots kept per transcript file and per row (most recent first)
 WR_FILE_MAX = 512          # per-file scan cache entries
 WR_INLINE_MAX = 262144     # unscanned bytes read inline; more goes to the background scan
 WR_PACE_N, WR_PACE_S = 32, 0.004   # background cold scan sleeps this long every N tool lines
 _now = time.time           # patched by tests (never the real clock there)
 _sleep = time.sleep
 # file -> (mtime, offset, [roots], [explicit roots], {file: Bash write time}, read without error, {root: newest unnamed write},
-#          ([`session_tests` record], {tool id: (command time, unnamed write, moves the tree)})) — incremental like gitinfo.session_repos
+#          ([`session_tests` record], {tool id: (command time, unnamed write, moves the tree)}), [real roots]) — incremental like gitinfo.session_repos
 _WR_FILE = BoundedMemo(WR_FILE_MAX)
 _WR_OLD = BoundedMemo(4096)           # same for subagent files past WR_KEEP_S (`session_writes` only); ⚠in _WR_FILE they would push out live ones
 # transcript -> (glob time, ((sub path, mtime), ...) up to WR_KEEP_S old, the same for older ones up to WR_FW_KEEP_S)
 _WR_SUBS = BoundedMemo(WR_FILE_MAX)
-_WR_OUT = BoundedMemo(WR_FILE_MAX)    # transcript -> ((mtime, glob time, cwd), [roots], [explicit roots])
+_WR_OUT = BoundedMemo(WR_FILE_MAX)    # transcript -> ((mtime, glob time, cwd), [roots], [explicit roots], [real roots])
 _WR_RP = BoundedMemo(WR_FILE_MAX)     # root -> realpath, stamped with a 60 s bucket (merge_written runs per row per poll)
 _WR_IGN = BoundedMemo(4096)           # (root, target) -> git-ignored there (a missed check is not stored)
 _WR_DIR = BoundedMemo(WR_FILE_MAX)    # root -> still a directory, stamped with a 60 s bucket (card_repos runs per row per poll)
@@ -69,6 +70,20 @@ def _root_of(p):
         return ""
     # ⚠`repos` is the diff/work-log allow-list: keep the same home-parent bound session_repos' `_PATH_RE` applies.
     return r if gitinfo._PATH_RE.match(r + "/") else ""
+
+
+def _real_root(p, memo):
+    """Git root of the folder a write to `p` really lands in, "" when none; `memo` (one per scan) = one realpath per distinct path."""
+    gone = isinstance(p, _Gone)          # ⚠rm and mv act on a link itself: resolve only its folder
+    k = (gone, str(p))
+    if k not in memo:
+        q = str(p) if os.path.isabs(p) and "\0" not in p else ""   # ⚠realpath("") is the server's cwd
+        try:
+            q = q and (os.path.join(os.path.realpath(os.path.dirname(q)), os.path.basename(q)) if gone else os.path.realpath(q))
+        except OSError as e:             # the path as typed counts
+            warn_once("lrepos", "Could not list the session's repos ({err})", vars={"err": type(e).__name__}, soft=True)
+        memo[k] = gitinfo._git_root(q if os.path.isdir(q) else os.path.dirname(q))
+    return memo[k]
 
 
 def _ignored(root, paths):
@@ -198,9 +213,9 @@ def _note(fw, un, got, blind, t, recs):
             un[r] = max(at, un.get(r, 0))
 
 
-def _line_targets(raw, row_cwd, fw=None, un=None, td=None):
+def _line_targets(raw, row_cwd, fw=None, un=None, td=None, more=None):
     """Targets of one transcript line; the file writes of its Bash calls go into `fw`, those it cannot name into `un`, changes
-    of test files into `td`."""
+    of test files into `td`, places it writes that are no target (`tool_write_targets` blind) into `more`."""
     try:
         obj = json.loads(raw)
     except (ValueError, RecursionError):
@@ -221,6 +236,8 @@ def _line_targets(raw, row_cwd, fw=None, un=None, td=None):
             blind = None if fw is None else []
             got = tool_write_targets(blk.get("name"), blk.get("input"), cwd, blind)
             out += got
+            if more is not None:
+                more += blind or ()
             # ⚠A line without `usage` repeats an old call; one with `forkedFrom` is the parent session's.
             if fw is not None and blk.get("name") == "Bash" and isinstance(m.get("usage"), dict) and not obj.get("forkedFrom"):
                 t, mine = _line_ts(obj, 0), {}
@@ -230,7 +247,7 @@ def _line_targets(raw, row_cwd, fw=None, un=None, td=None):
                     for r, at in mine.items():
                         un[r] = max(at, un.get(r, 0))
         elif blk.get("type") == "toolCall":
-            out += tool_write_targets(blk.get("name"), blk.get("arguments"), cwd)
+            out += tool_write_targets(blk.get("name"), blk.get("arguments"), cwd, more)
     return [p for p in out if p]
 
 
@@ -242,12 +259,7 @@ def _link(roots, r):
 
 def _scan_file(fp, mt, cwd, pace=False):
     """Roots written by one transcript file, most recent first; only appended complete lines are read again."""
-    return _scan_both(fp, mt, cwd, pace)[0]
-
-
-def _scan_both(fp, mt, cwd, pace=False):
-    """(roots written, roots with an explicit non-ignored target) of one transcript file, most recent first."""
-    return _scan(fp, mt, cwd, pace)[2:4]
+    return _scan(fp, mt, cwd, pace)[2]
 
 
 def _scan(fp, mt, cwd, pace=False, old=False):
@@ -261,11 +273,12 @@ def _scan(fp, mt, cwd, pace=False, old=False):
         return hit
     offset, roots, eroots, fw, un = (hit[1], list(hit[2]), list(hit[3]), dict(hit[4]), dict(hit[6])) if hit is not None else (0, [], [], {}, {})
     td = (list(hit[7][0]), dict(hit[7][1])) if hit is not None else ([], {})
+    reals, rmemo = list(hit[8]) if hit is not None else [], {}
     n, pend, epend, ok = 0, {}, {}, True
     try:
         with open(fp, "rb") as f:
             if os.fstat(f.fileno()).st_size < offset:
-                offset, roots, eroots, fw, un, td = 0, [], [], {}, {}, ([], {})   # rewritten file: read it again from the start
+                offset, roots, eroots, fw, un, td, reals = 0, [], [], {}, {}, ([], {}), []   # rewritten file: read it again from the start
             f.seek(offset)
             for raw in f:
                 if not raw.endswith(b"\n"):
@@ -276,9 +289,15 @@ def _scan(fp, mt, cwd, pace=False, old=False):
                 n += 1
                 if pace and not n % WR_PACE_N:
                     _sleep(WR_PACE_S)    # background scan: hand the GIL back to the poll build
-                for p in _line_targets(raw, cwd, fw, un, td):
-                    if old:
-                        break
+                more = []
+                got = _line_targets(raw, cwd, fw, un, td, more)
+                if old:
+                    continue
+                for p in got + more:
+                    r = _real_root(p, rmemo)
+                    if r:
+                        _link(reals, r)
+                for p in got:
                     r = _root_of(p)
                     if r and isinstance(p, _GitW):
                         _link(roots, r)
@@ -306,7 +325,8 @@ def _scan(fp, mt, cwd, pace=False, old=False):
             _link(eroots, r)
     del roots[32:]
     del eroots[32:]
-    return memo.put(fp, (mt, offset, roots, eroots, fw, ok, un, td))
+    del reals[WR_REAL_MAX:]
+    return memo.put(fp, (mt, offset, roots, eroots, fw, ok, un, td, reals))
 
 
 def _subs(fp, now):
@@ -401,29 +421,30 @@ def _dedupe(rs):
 
 
 def _written(fp, mt, cwd):
-    """(wrepos, explicit wrepos) of a session, or None while unknown; memoised in `_WR_OUT`."""
+    """(wrepos, explicit wrepos, real roots) of a session, or None while unknown; memoised in `_WR_OUT`."""
     cwd = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else ""
     try:
         now = _now()
         gt, subs = _subs(fp, now)[:2]
         key = (mt, gt, cwd)
         hit = _WR_OUT.get(fp)
-        if hit is not None and hit[0] == key and len(hit) > 2:
-            return hit[1], hit[2]
+        if hit is not None and hit[0] == key and len(hit) > 3:
+            return hit[1:4]
         files = ((fp, mt),) + subs
         # a file gone between isfile and getsize raises into the except below: unknown this poll, retried next
         if sum(os.path.getsize(p) for p, _m in files if _WR_FILE.get(p) is None and os.path.isfile(p)) > WR_INLINE_MAX:
             _queue(fp, files, cwd)
             if any(_WR_FILE.get(p) is None for p, _m in files):   # ⚠re-read: an inline spawn (tests) has filled it
                 return None
-        allr, alle = [], []
+        allr, alle, real = [], [], []
         for p, m in files:
-            r, e = _scan_both(p, m, cwd)   # appended lines only
-            allr += r
-            alle += e
-        out, eout = _dedupe(allr), _dedupe(alle)
-        _WR_OUT.put(fp, (key, out, eout))
-        return out, eout
+            e = _scan(p, m, cwd)           # appended lines only
+            allr += e[2]
+            alle += e[3]
+            real += enumerate(e[8])
+        # each file's newest root first: a main transcript with many roots must not push out its subagents'
+        real = list(dict.fromkeys(r for _i, r in sorted(real, key=lambda x: x[0])))
+        return _WR_OUT.put(fp, (key, _dedupe(allr), _dedupe(alle), real))[1:4]
     except Exception as e:
         warn_once("wrepos", "Could not list the session's repos ({err})", vars={"err": type(e).__name__}, soft=True)
         return None
@@ -501,6 +522,18 @@ def merge_written(repos, wr):
     return out, w
 
 
+def linked_row(repos, fp, mt, cwd):
+    """{"lrepos": [git root]} of the repos this session really wrote in (links followed, any folder) that `repos` lacks; {} when none
+    or unknown."""
+    # ⚠For the live-session guards only, never in `repos`: that is the diff allow-list, and following a link must not open a folder
+    got = _written(fp, mt, cwd)
+    if not got or not got[2]:
+        return {}
+    have = {_realpath(r) for r in repos or ()}
+    out = [r for r in got[2] if r not in have][:WR_REAL_MAX]
+    return {"lrepos": out} if out else {}
+
+
 def card_repos(repos, fp, mt, cwd):
     """Row `crepos` (Overview card only): [[root, "w"|"t"]] in `repos` order, each root a `repos` string; None = unknown.
     "w" = an explicit non-ignored write (main + subagents) · "t" = a Read/Edit/Write/MultiEdit/NotebookEdit (pi edit/write) path."""
@@ -526,7 +559,7 @@ def card_repos(repos, fp, mt, cwd):
 
 
 def row_wrepos(repos, fp, cwd):
-    """{"repos", "wrepos", "crepos"?} for an external row with a session file; {} when the file is unreadable (unknown, not none)."""
+    """{"repos", "wrepos", "crepos"?, "lrepos"?} for an external row with a session file; {} when the file is unreadable (unknown, not none)."""
     try:
         mt = os.path.getmtime(fp) if isinstance(fp, str) and fp else None
     except OSError:
@@ -537,4 +570,4 @@ def row_wrepos(repos, fp, cwd):
     if w is None:
         return {}
     c = card_repos(r, fp, mt, cwd)
-    return dict({"repos": r, "wrepos": w}, **({"crepos": c} if c is not None else {}))
+    return dict({"repos": r, "wrepos": w}, **({"crepos": c} if c is not None else {}), **linked_row(r, fp, mt, cwd))

@@ -289,6 +289,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Off macOS there is no `ps`/`lsof`: a moved folder is seen only as far as `claude agents` updates its own cwd, and a list that no longer matches the session registry is unknown. Rows of other CLIs give only the cwd they recorded.
 - Cause: `sessions()` stops at 40 rows; past that a running session lost its row and with it `repos`, so the repo it edited outside its cwd counted as free (★2026-12-29).
   - ⇒ A transcript whose id is `sid_alive` keeps its row past the cap.
+- Cause: a row's `repos` climbs each path as typed, so a session in A that wrote into B through a symlink (`A/lib -> B/src`) left B free for both guards (★2027-01-02: 9 of 1,603 paths edited in 30 days went through a link, none into another repo).
+  - ⇒ The write scan also keeps the git root of each target's realpath, and `write_repos.linked_row` puts those that `repos` lacks on the row as `lrepos`, which only `live_dirs._row_in` and `srcedit._row_in` read.
+  - ⚠Never add them to `repos`, `wrepos` or `crepos`, and do not make `_git_root` follow links: `repos` is the allow-list for diff, branches and structure, so a link would open a folder to view. Test `tests/test_linked_repos.py`.
+  - ⚠Open: a path is resolved once, when its line is scanned; one command that makes a link and writes through it can be scanned before the link exists, and that repo stays free.
 - ⚠A `commondir` file inside a repo's own `.git` makes git write another repo's refs: a `merge` moved its branch (★2026-12-24). ⇒ `_one_repo` refuses unless the requested repo and the work folder have the same common git dir.
 - Cause: `git worktree list` prints a linked folder as it was spelled at `worktree add`; after a rename in letter case only, its card and token share found no session.
   - ⇒ `ident._disk_name` takes the on-disk name (macOS `F_GETPATH`; Windows `realpath` already returns it) in `_worktrees`, `_wt_of` and `git_write._folder` alike: with only one of them, a request under the old name was refused. ⚠The folder's own spelling wins, never a lowercase compare: two folders may differ only in case on a case-sensitive disk.

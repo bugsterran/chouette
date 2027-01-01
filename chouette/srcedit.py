@@ -90,7 +90,7 @@ def _row_in(r, root):
     wt = r.get("wt")
     if isinstance(wt, dict) and isinstance(wt.get("root"), str):
         paths.append(wt["root"])
-    paths += [_real(x) for x in r.get("repos") or () if isinstance(x, str)]
+    paths += [_real(x) for k in ("repos", "lrepos") for x in r.get(k) or () if isinstance(x, str)]
     # ⚠A folder with an empty `.git` passes for a root; git takes the repo above it
     paths += [t for x in list(paths) if x and os.path.exists(x) for t in git_tops(x)]
     c = r.get("cwd")
