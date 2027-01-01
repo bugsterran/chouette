@@ -4,6 +4,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## UI kit, CSS, layout, header, i18n
 
+- ⚠**A `<pre>` in the source popup styled by one class loses to `.dbody pre`** (`50-layout-feed.css` · `75c-structure-edit.css`). The edit box's line numbers took its margin, padding, border and 1.55 line-height and drifted from the text (★2027-01-01: 3px at line 1, 15px at line 20, 132px at line 200).
+  - ⇒ Use two classes (`.sedw .sedg`) and set again everything `.dbody pre` sets. `tests/test_srcedit_gutter_css.py`.
+  - ⚠Keep the gutter's bottom padding taller (24px): a horizontal scrollbar (~15px) shortens only the textarea, so the last numbers stop early.
+
 - ⚠**A box that stays editable during its POST must not be emptied on the reply** (`10-feed` `send` · `47l` `mcpcSend` · `36` `wkcPost`). Text typed while the send was pending was erased.
   - ⇒ Clear only when the box still holds the sent text; the note box is set from the draft of the item it shows now.
   - ⚠The morph reuses the note box across picks, so A's typed text stayed under B and the next key saved it as B's draft: `paintMcpConn` syncs it after each morph and writes only on a difference (caret, IME).

@@ -98,8 +98,8 @@ class HarnessCostJs(unittest.TestCase):
     def test_evidence_list_columns_and_escaping(self):
         h = self.R["open"]
         self.assertIn("data-hncev=overridden", h)
-        for c in ("Reason", "Stage", "Time", "Duration", "Overridden by"):
-            self.assertIn("<th>" + c + "</th>", h)
+        for c in ("<th>Reason", "<th>Stage", "<th class=brv>Time", "<th class=brv>Duration", "<th>Overridden by"):
+            self.assertIn(c + "</th>", h)
         self.assertIn("&lt;b&gt;x&lt;/b&gt;", h)
         self.assertIn("&lt;i&gt;s&lt;/i&gt;", h)
         self.assertNotIn("<b>x</b>", h)

@@ -70,18 +70,18 @@ function paintToken(){
     + '<div class=brsum>'+esc(T('Total'))+' <b>'+fmtTok(b.tot)+'</b>'
       + (lim && b.pctx > 0 ? TV({msg: ' · <b>{n}</b> of the 5h limit', vars: {n: fmtPct(pct(b.pctx))}}) : '')
       + TV({msg: ' · {n}/min · {m} requests', vars: {n: fmtTok(Math.round(b.tot/Math.max(1,b.min))), m: (b.rows||[]).reduce((a,r)=>a+r.req,0)}})+'</div>'
-    + (rows ? '<table class=brt><thead><tr><th>'+esc(T('Project'))+'</th><th>'+esc(T('Context'))+'</th><th></th><th>'+esc(T('Requests'))+'</th>'
-      + '<th>'+esc(T('Per request'))+'</th><th>'+esc(T('Per minute'))+'</th><th>'+esc(T('Of limit'))+'</th></tr></thead><tbody>'+rows+'</tbody></table>' : tkNone())
+    + (rows ? '<table class=brt><thead><tr><th>'+esc(T('Project'))+'</th><th class=brv>'+esc(T('Context'))+'</th><th></th><th class=brv>'+esc(T('Requests'))+'</th>'
+      + '<th class=brv>'+esc(T('Per request'))+'</th><th class=brv>'+esc(T('Per minute'))+'</th><th class=brv>'+esc(T('Of limit'))+'</th></tr></thead><tbody>'+rows+'</tbody></table>' : tkNone())
     + '<div class="bsp'+(subs || agch ? ' split2' : '')+'"><div>'
     // ⚠`b.subs` = every subagent with requests in the burn window (burn_scan), finished ones included — the dot marks
     // the running ones. Titling it «running now» listed agents that had ended an hour ago.
     + (subs ? '<div class=brh2>'+esc(TV({msg: 'Subagents, last {n} min', vars: {n: b.min}}))
         +' <i>'+esc(T('most requests first · dot = running now'))+'</i></div>'
-        + '<table class=brt><thead><tr><th>'+esc(T('Type'))+'</th><th>'+esc(T('Requests'))+'</th><th>'+esc(T('Project'))+'</th><th>'+esc(T('Doing'))+'</th></tr></thead>'
+        + '<table class=brt><thead><tr><th>'+esc(T('Type'))+'</th><th class=brv>'+esc(T('Requests'))+'</th><th>'+esc(T('Project'))+'</th><th>'+esc(T('Doing'))+'</th></tr></thead>'
         + '<tbody>'+subs+'</tbody></table>' : '')
     + agch + '</div><div>'
     + '<div class=brh2>'+esc(T('Compaction window per session'))+' <i>'+esc(T('Each session keeps the setting it started with'))+(b.win ? ' · '+esc(T('Current'))+' '+fmtTok(b.win) : '')+'</i></div>'
-    + (ses ? '<table class=brt><thead><tr><th>'+esc(T('Sessions'))+'</th><th>'+esc(T('Started'))+'</th><th>'+esc(T('Window'))+'</th></tr></thead><tbody>'+ses+'</tbody></table>' : tkNone())
+    + (ses ? '<table class=brt><thead><tr><th>'+esc(T('Sessions'))+'</th><th>'+esc(T('Started'))+'</th><th class=brv>'+esc(T('Window'))+'</th></tr></thead><tbody>'+ses+'</tbody></table>' : tkNone())
     + '</div></div></div>';
   if(typeof acctPickWire === 'function') acctPickWire('tok', () => { WKR = null; wkrAt = 0; paintToken(); loadWkRange(true); }, apFo);
 }
@@ -102,8 +102,8 @@ function tkAgentCost(d){
         + Math.round(ac.ms)+'ms '+esc(T('to aggregate · every 2 min'))+'</i></div>'
       + '<div class=brsum>'+esc(T('Subagents'))+' <b>'+fmtMoney(ac.sub)+'</b> · '+fmtTok(ac.subtok)
         + TV({msg: ' · {n} calls · {m} types — <b>{x}</b> of {k} total', vars: {n: ac.n.toLocaleString(), m: ac.types, k: fmtMoney(ac.all), x: fmtPct(shr)}})+'</div>'
-      + '<table class=brt><thead><tr><th>'+esc(T('Subagent'))+'</th><th>'+esc(T('Cost'))+'</th><th></th><th>'+esc(T('Calls'))+'</th>'
-        + '<th>'+esc(T('Average'))+'</th><th>'+esc(T('Tokens'))+'</th><th>'+esc(T('Last'))+'</th></tr></thead><tbody>'
+      + '<table class=brt><thead><tr><th>'+esc(T('Subagent'))+'</th><th class=brv>'+esc(T('Cost'))+'</th><th></th><th class=brv>'+esc(T('Calls'))+'</th>'
+        + '<th class=brv>'+esc(T('Average'))+'</th><th class=brv>'+esc(T('Tokens'))+'</th><th class=brv>'+esc(T('Last'))+'</th></tr></thead><tbody>'
       + ac.rows.map((r,i) => '<tr><td class=brn><span style="color:'+wkc(i)+'">■</span> '
           + esc(r.type)+'</td><td class=brv>'+fmtMoney(r.cost)+'</td>'
           + '<td class=brg>'+bar(r.cost, amx, wkc(i))+'</td>'
@@ -144,7 +144,7 @@ function tkRange(){
       + lnh + dth
       // Mix + models | projects side by side when #feed is wide (`.split2`, container query in 50-layout-feed.css).
       + '<div class="bsp'+(mixh || moh ? ' split2' : '')+'"><div>' + mixh + moh + '</div><div>'
-      + (!rr.length ? tkNone() : '<table class=brt><thead><tr><th>'+esc(T('Project'))+'</th><th>'+esc(T('Tokens'))+'</th><th></th><th>'+esc(T('Cost'))+'</th><th>'+esc(T('Share'))+'</th></tr></thead><tbody>'
+      + (!rr.length ? tkNone() : '<table class=brt><thead><tr><th>'+esc(T('Project'))+'</th><th class=brv>'+esc(T('Tokens'))+'</th><th></th><th class=brv>'+esc(T('Cost'))+'</th><th class=brv>'+esc(T('Share'))+'</th></tr></thead><tbody>'
       + rr.map((x,i) => '<tr><td class=brn><span style="color:'+wkc(i)+'">■</span> '+esc(TN(x.name))+'</td>'
           + '<td class=brv>'+fmtTok(x.tok)+'</td><td class=brg>'+bar(x.tok, rmx, wkc(i))+'</td>'
           + '<td class=brv>'+tkCost(x)+'</td>'
@@ -326,15 +326,15 @@ function tkPlat(d){
           + (rd ? ' · ' + rd : ''), e.n_sessions); }).join('');
   return '<div class=brh><b>' + esc(T('By platform')) + '</b><i>' + esc(T('Today')) + ' · '
     + esc(T('Limits are Claude only · other platforms’ cost is estimated')) + '</i></div>'
-    + '<table class=brt><thead><tr><th>' + esc(T('Platform')) + '</th><th>' + esc(T('Tokens')) + '</th><th>' + esc(T('Cost'))
-    + '</th><th>' + esc(T('Breakdown')) + '</th><th>' + esc(T('Sessions')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    + '<table class=brt><thead><tr><th>' + esc(T('Platform')) + '</th><th class=brv>' + esc(T('Tokens')) + '</th><th class=brv>' + esc(T('Cost'))
+    + '</th><th>' + esc(T('Breakdown')) + '</th><th class=brv>' + esc(T('Sessions')) + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 function tkModels(){
     const mo = (WKR.models || []).filter(x => x.tok > 0);
     let moh = '';
     if(mo.length > 1){
       const mot = mo.reduce((a,x)=>a+x.tok, 0);
-      moh = '<table class=brt><thead><tr><th>'+esc(T('Model'))+'</th><th>'+esc(T('Tokens'))+'</th><th>'+esc(T('Cost'))+'</th><th>'+esc(T('Share'))+'</th></tr></thead><tbody>'
+      moh = '<table class=brt><thead><tr><th>'+esc(T('Model'))+'</th><th class=brv>'+esc(T('Tokens'))+'</th><th class=brv>'+esc(T('Cost'))+'</th><th class=brv>'+esc(T('Share'))+'</th></tr></thead><tbody>'
         + mo.map((x,i) => '<tr><td class=brn><span style="color:'+wkc(i)+'">■</span> '
             + esc(TN(x.name))+'</td><td class=brv>'+fmtTok(x.tok)+'</td>'
             + '<td class=brv>'+tkCost(x)+'</td>'

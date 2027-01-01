@@ -46,9 +46,9 @@ html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi.dflk{opacity:1}
 html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi.dflk .fp{color:var(--nx-t3)}
 /* Code on the page ground: its colours fall to 4.0:1 on the grey one */
 html[data-ui=next][data-ui][data-look=bbs] :is(.srtc table.sbs,.srmdp pre.cb,.srmdp pre.cb .cl){background:var(--nx-bg)}
-/* ⚠The gutter and the edit box share padding, or the numbers drift from their lines */
+/* ⚠The gutter and the edit box share top padding, or the numbers drift; the taller bottom covers the scrollbar (75c) */
 html[data-ui=next][data-ui][data-look=bbs] .sedw .sedt{padding:6px 8px;border:0}
-html[data-ui=next][data-ui][data-look=bbs] .sedw .sedg{margin:0;padding:6px 8px;background:var(--nx-bg);border-width:0 1px 0 0}
+html[data-ui=next][data-ui][data-look=bbs] .sedw .sedg{margin:0;padding:6px 8px 24px;background:var(--nx-bg);border-width:0 1px 0 0}
 /* A heading was larger: here it is underlined */
 html[data-ui=next][data-ui][data-look=bbs] .sedp .sedd{padding:0;background:none;border:0}
 html[data-ui=next][data-ui][data-look=bbs] table.srft .srfb{color:var(--nx-t2)}

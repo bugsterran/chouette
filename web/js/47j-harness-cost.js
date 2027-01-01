@@ -22,8 +22,8 @@ function hnCostItem(c, k, txt, title){
 function hnCostEv(c, k){
   const rows = hnCostRows(c, k), by = k === 'overridden';
   if(!rows.length) return '';
-  const th = ['Reason', 'Stage', 'Time', 'Duration'].concat(by ? ['Overridden by'] : []);
-  return '<div class=hncev data-hncev=' + k + '><table class="brt hncevt"><thead><tr>' + th.map(h => '<th>' + esc(T(h)) + '</th>').join('') + '</tr></thead><tbody>'
+  const th = ['Reason', 'Stage', 'Time', 'Duration'].concat(by ? ['Overridden by'] : []), num = ['Time', 'Duration'];
+  return '<div class=hncev data-hncev=' + k + '><table class="brt hncevt"><thead><tr>' + th.map(h => '<th' + (num.includes(h) ? ' class=brv' : '') + '>' + esc(T(h)) + '</th>').join('') + '</tr></thead><tbody>'
     + rows.map(r => '<tr><td class=brd>' + esc(r.code == null ? '' : r.code) + '</td><td class=brd>' + esc(r.stage == null ? '' : hnStg(String(r.stage))) + '</td><td class=brv>'
       + esc(hnWhen(r.ts)) + '</td><td class=brv>' + esc(r.dur_ms == null ? '' : hnCostDur(r.dur_ms)) + '</td>' + (by ? '<td class=brd>' + esc(hnCostByTxt(r.by)) + '</td>' : '') + '</tr>').join('')
     + '</tbody></table></div>';

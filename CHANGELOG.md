@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Display: dimmed subagent rows, on Overview and in Pipelines, and the highlighted file row of the Timeline were too faint. Their text now has a contrast of at least 4.5:1 in every background tone.
 - Quota details: with the white background tone, the pulsing title of the saver badge was almost invisible (contrast 1.0 to 1.4). It now reads at every point of the pulse.
 - Sessions: the token widgets of the session list take the new colors at once when the background tone changes. They kept the old ones until the next load.
+- Structure: in "Edit" of the source view, the line numbers stay next to their lines. They drifted further apart down the file, by about 7 lines at line 200.
+- Tokens: the headings of numeric columns sit right above their numbers. The rules table and the gate evidence of the Harness report had the same offset.
 - Chat: the last member name in a room's header is no longer cut when the message count beside it grows; it moves into "+N".
 - Extending: `docs/EXTENDING.md` works when followed step by step. The pipeline example was invalid, and steps for a new CLI, language, verdict guide and feature were missing. The examples are now tested.
 - Extending: a new CLI adapter shows its effort and session strip, and an unknown CLI gets a neutral logo instead of Claude's. A CLI registered for presence only no longer shows a Copilot session twice.

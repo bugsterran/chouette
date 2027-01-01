@@ -1,11 +1,12 @@
 /* Source viewer: «Edit» → «Save» (81k). ⚠Child window has no --nx-* tokens — keep the fallbacks. No left colour stripe: status = text colour + background tone. */
 .sed{display:flex;flex-direction:column;gap:6px;height:100%;min-height:0}
 .sedw{flex:1 1 auto;display:flex;min-height:0;border:1px solid var(--nx-rule,#2a3442);border-radius:5px;background:var(--nx-bg,#0f141b);overflow:hidden}
-/* ⚠Gutter and textarea share font, line-height and vertical padding, or the numbers drift from their lines. */
-.sedg,.sedt{margin:0;padding:6px 8px;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
-.sedg{flex:0 0 auto;min-width:3ch;overflow:hidden;text-align:right;color:var(--nx-t3,#6b7688);background:var(--nx-panel,#121923);
+/* ⚠Gutter and textarea share font, line-height and top padding, or the numbers drift. Two classes: `.dbody pre` (50) beats one and sets its own box. */
+.sedw .sedg,.sedw .sedt{margin:0;padding:6px 8px;border:0;border-radius:0;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+/* Taller bottom padding: the textarea's horizontal scrollbar lets it scroll further than the gutter. */
+.sedw .sedg{flex:0 0 auto;min-width:3ch;padding-bottom:24px;overflow:hidden;text-align:right;color:var(--nx-t3,#6b7688);background:var(--nx-panel,#121923);
   border-right:1px solid var(--nx-rule,#2a3442);user-select:none;white-space:pre}
-.sedt{flex:1 1 auto;min-width:0;resize:none;border:0;outline:none;white-space:pre;overflow:auto;tab-size:4;
+.sedw .sedt{flex:1 1 auto;min-width:0;resize:none;outline:none;white-space:pre;overflow:auto;tab-size:4;
   background:transparent;color:var(--nx-t1,#c8d0dc)}
 /* ⚠.sedw clips the global textarea focus outline (95-focus, !important) to a left-edge line: focus shows on the wrapper, four sides. */
 .sedw .sedt:focus,.sedw .sedt:focus-visible{outline:none!important}

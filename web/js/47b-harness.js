@@ -202,7 +202,7 @@ function hnLegend(){
 }
 function hnRules(rules){
   if(!(rules || []).length) return '<div class=hidnote>' + esc(T('No rule files')) + '</div>';
-  return '<table class="brt hnrt"><thead><tr><th>' + esc(T('Order')) + '</th><th>' + esc(T('Path')) + '</th><th>' + esc(T('Size')) + '</th></tr></thead><tbody>'
+  return '<table class="brt hnrt"><thead><tr><th class=brv>' + esc(T('Order')) + '</th><th>' + esc(T('Path')) + '</th><th class=brv>' + esc(T('Size')) + '</th></tr></thead><tbody>'
     + rules.slice().sort((a, b) => (a.order || 0) - (b.order || 0)).map(r => '<tr' + ((r.open ? ' hnro' : '') + hnVdCls(r) ? ' class="' + ((r.open ? 'hnro' : '') + hnVdCls(r)).trim() + '"' : '') + hnVdAttr(r)
       + (r.open ? ' data-hnref="' + esc(r.open) + '" tabindex=0' : '') + '><td class=brv>' + esc(r.order == null ? '' : r.order) + '</td><td class="brd hnp" title="' + esc(r.path)
       + '">' + esc(r.path) + hnVdRow(r) + '</td><td class=brv>' + esc(fmtTok(r.size || 0)) + 'B</td></tr>').join('') + '</tbody></table>';
