@@ -58,6 +58,15 @@ class Rubrics(unittest.TestCase):
         self.assertIn("— accepted: <reason>»", risk)
         self.assertIn("a bare «no guard» is not enough", risk)
 
+    def test_tests_cite_r_covers_risk_guards(self):
+        # A test asked for only in a RISK line carried no R id: the designer must list it under TESTS too.
+        spec = _read(".claude/agents/chouette-designer.md")
+        tests = re.search(r"(?m)^TESTS: .*$", spec).group(0)
+        self.assertIn("«R<n> — <test file::name>: <what it asserts>»", tests)
+        self.assertIn("one asked for anywhere else (task, RISK, SCREEN) has its line here too", tests)
+        risk = re.search(r"(?m)^RISK: .*$", spec).group(0)
+        self.assertIn("that test also has its R<n> line under TESTS", risk)
+
     def test_r3_rubric_matches_form_gate(self):
         # One rule, two readers: what the judge scores «y» is what hooks/plf_form.py lets through.
         items = {it["id"]: it["text"] for it in json.loads(_read(RUBRICS["리뷰-찾기"]))["items"]}
