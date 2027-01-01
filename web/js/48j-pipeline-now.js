@@ -92,8 +92,9 @@ function plNowSt(x){
 }
 const PLNOW_ST = { work: 'Working', need: 'Needs you', idle: 'Idle' };
 // Word and 02-status tone of a live row. ⚠A turn that an API error ended is idle by state but did not finish: say what «Attention» says, never «Idle».
-function plNowWord(x, k){ return k === 'idle' && sessStopLbl(x) || T(PLNOW_ST[k]); }
-function plNowTone(x, k){ const w = k === 'idle' ? sessStop(x) : ''; return w && w !== 'sleep' ? 'warn' : k; }
+// ⚠Its open work wins, as in sessLabel: plNowSt does not count a plain Workflow run or a quiet subagent, so ask waitOnLabel here too.
+function plNowWord(x, k){ const s = k === 'idle' ? sessStopLbl(x) : ''; return s && (waitOnLabel(x, x.state) || s) || T(PLNOW_ST[k]); }
+function plNowTone(x, k){ const w = k === 'idle' ? sessStop(x) : ''; return w && w !== 'sleep' && !waitOnLabel(x, x.state) ? 'warn' : k; }
 // Plain-text run summary for the row's aria-label (the visible summary carries its state by colour/dot too).
 function plNowRunTxt(x){
   const runs = (x.plrun || []).filter(r => r && r.name), r = runs.find(q => !q.end), n = x.plNone;

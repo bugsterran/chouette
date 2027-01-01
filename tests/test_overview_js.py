@@ -453,7 +453,10 @@ class Overview(unittest.TestCase):
                         ({"apiErr": "limit", "apiErrAt": 50, "humanAt": 60}, idle),                                # replied (`!` line, /login): Attention dropped it too
                         ({"apiErr": "sleep", "apiErrAt": 50, "humanAt": 60}, idle), ({}, idle),
                         ({"apiErr": "limit", "apiErrAt": 50, "sub": [{"tid": "t", "idle": 5}]}, ["Subagent waiting on work", "Working", "work", "work", "work"]),
-                        ({"apiErr": "limit", "apiErrAt": 50, "state": "tool"}, ["tool", "Working", "work", "work", "work"])):
+                        ({"apiErr": "limit", "apiErrAt": 50, "state": "tool"}, ["tool", "Working", "work", "work", "work"]),
+                        # work that plNowSt does not count (a run without a pipeline, a subagent quiet for over 2 min): the label's word, never amber
+                        ({"apiErr": "limit", "apiErrAt": 50, "wf": [{"run": True}]}, ["Workflow running", "Workflow running", "idle", "idle", "work"]),
+                        ({"apiErr": "limit", "apiErrAt": 50, "sub": [{"tid": "t", "idle": 500}]}, ["Subagent waiting on work", "Subagent waiting on work", "idle", "idle", "work"])):
             self.assertEqual(run(H + pre + "console.log(JSON.stringify(row(" + js(o) + ")));"), want, o)
 
     def test_fresh_session_is_new_and_counted_idle(self):

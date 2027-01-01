@@ -16,7 +16,7 @@ from tests.test_saver_quota_js import i18n, jconst
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-FNS = ("lsGet", "lsSet", "lsDel", "plStrip", "cpKey", "ago", "plNowSt", "sessStop", "sessStopLbl", "plNowWord", "plNowTone", "sessRowHtml", "sessXSet", "sessXToggle",
+FNS = ("lsGet", "lsSet", "lsDel", "plStrip", "cpKey", "ago", "plNowSt", "sessStop", "sessStopLbl", "wfRunning", "waitOnLabel", "plNowWord", "plNowTone", "sessRowHtml", "sessXSet", "sessXToggle",
        "sessXSt", "sessXSubN", "sessXRow", "sessClick")
 
 STUBS = r"""
