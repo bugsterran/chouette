@@ -43,6 +43,8 @@ html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]::
 @container (max-width:860px){html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]:not([data-n='']){position:relative;flex:none;width:9ch;text-indent:-99ch}html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]:not([data-n=''])::after{content:attr(data-n);position:absolute;left:0;text-indent:0}}
 /* ⚠The same font brought back the hidden «Flows» word: the select ran out of its label, under «Sequence diagram» */
 @container (max-width:860px){html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on):has(.archlitc:not([hidden])) .archfl{gap:0;min-width:90px;text-indent:-99ch}html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on):has(.archlitc:not([hidden])){column-gap:6px}}
+/* ⚠Still 57px (ko) / 65px (en) too wide at 616: «Legend» left the bar. The lit count gives way, its numbers are on the flow's row beside the map */
+@container (max-width:700px){html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]:not([data-n='']){width:0;overflow:hidden;margin-left:-6px}}
 /* A locked file is muted by colour: a .55 fade is 2.8:1 */
 html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi.dflk{opacity:1}
 html[data-ui=next][data-ui][data-look=bbs] .srtt .dfi.dflk .fp{color:var(--nx-t3)}

@@ -859,6 +859,8 @@ class ArchOverview(unittest.TestCase):
         self.assertIn("text-indent:-99ch", rule)       # takes the word's width away; 79's font-size:0 loses to the dot font, and the select overflowed its label
         self.assertIn("min-width:90px", rule)          # = the select's own minimum (79)
         self.assertIn(bar + "{column-gap:6px}", line)
+        cnt = "html[data-ui=next][data-ui][data-look=bbs] .archbar:not(.on) .archlitc[data-n]:not([data-n=''])"
+        self.assertIn("\n@container (max-width:700px){" + cnt + "{width:0;overflow:hidden;margin-left:-6px}}", css)   # the lit count gives way, or «Legend» leaves the bar
 
     def test_loading_state(self):
         r = run("const box = {innerHTML: '', querySelector(){ return null; }}; archPaint(box, head); console.log(JSON.stringify(box.innerHTML));")
