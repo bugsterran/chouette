@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2027-01-01
+
+**Highlights**
+
+- Mailbox: confirmations, presence and read positions are recorded again. Releases 0.29.0 to 0.31.0 wrote none of them, and those records cannot be restored. Restart open sessions to pick this up.
+- Sessions and Attention: the context percentage matches Claude Code's status line, and "Compacts in ~N turns" counts to where compaction really runs.
+- Attention: a Claude Code session that stops on an API error shows as "Stopped by an error" with the reason and what to do next, instead of looking finished or idle.
+
 ### Added
 
 - Settings: "Screen style" in "Display" switches between Default and Dial-up BBS. Dial-up BBS draws every screen, Settings, the sessions drawer and the popups with square lines, `[button]` text and a dot font. Text inside drawings, such as pipeline stages, Timeline bars, charts and the architecture map, keeps its font. Chat reads as `name : text` lines instead of speech bubbles. Long "now" lines get a second line on Overview cards and in the Pipelines session list. On Overview cards the details stand in two named rows, "Usage" and "Session", with the key numbers brighter, and a "now" line ends with its time at the right. Dial-up BBS has its own colors, "BBS colors": "Follow background tone" (default), "BBS blue" or "BBS grey". The background tone you picked is kept and comes back with "Follow background tone". The font ships with Chouette, so it works offline.
@@ -1764,7 +1772,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - launchd labels default to neutral `io.chouette.*`, overridable per install (`launchd_labels` in `config.local.json`).
 - Optional hook `hooks/file_peers_notice.py` (PreToolUse, Edit/Write): one metadata line when another live session recently edited the file; never blocks. Enable steps in GETTING-STARTED.
 
-[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/bugsterran/chouette/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/bugsterran/chouette/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/bugsterran/chouette/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/bugsterran/chouette/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/bugsterran/chouette/compare/v0.28.0...v0.29.0
