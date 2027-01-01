@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import unittest
 
+from tests._i18n_js import i18n_prelude
 from tests._load import js_fn
 from tests._node import node_e
 
@@ -72,7 +73,32 @@ class ChatBubbles(unittest.TestCase):
             self.assertNotIn(raw, h)
 
 
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class DigestMeta(unittest.TestCase):
+    def meta(self, src, lang="'en'"):
+        js = (i18n_prelude(lang) + "\n" + js_fn("fmtChars") + "\n" + js_fn("digest")
+              + "\nprocess.stdout.write(JSON.stringify(digest(%s).meta));" % json.dumps(src))
+        r = subprocess.run(node_e(js), capture_output=True, text=True, timeout=20, encoding="utf-8")
+        if r.returncode:
+            raise AssertionError(r.stderr)
+        return json.loads(r.stdout).split(" · ")[1:]
+
+    def test_rows_in_a_run_are_one_table(self):
+        tbl, code = "| a | b |\n|---|---|\n| 1 | 2 |\n", "```\n| x | y |\n```\n"
+        self.assertEqual(self.meta(tbl), ["1 table"])
+        self.assertEqual(self.meta(tbl + "text\n" + tbl), ["2 tables"])
+        self.assertEqual(self.meta(tbl + code + tbl + code), ["2 tables", "2 code blocks"])
+        self.assertEqual(self.meta("plain text"), [])
+        self.assertEqual(self.meta(code), ["1 code block"])
+        self.assertEqual(self.meta(tbl + code, "'ko'"), ["\ud45c 1", "\ucf54\ub4dc 1"])
+
+
 class ChatBubblesCss(unittest.TestCase):
+    def test_long_unbroken_subject_wraps(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "web", "css", "60-sessions.css"), encoding="utf-8") as fh:
+            self.assertRegex(fh.read(), r"\n\.bub\{[^}]*overflow-wrap:anywhere")
+
     def test_r4_bubbles_without_left_stripe(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "web", "css", "60-sessions.css"), encoding="utf-8") as fh:

@@ -180,6 +180,12 @@ class FileHistJs(unittest.TestCase):
         self.assertEqual(R["note"], "Could not open the Timeline")
         self.assertEqual(R["url"], "/api/filehist/file?path=%2Fw%2Fapp%2Fa.py")
 
+    def test_close_with_a_replaced_opener_focuses_the_open_tab(self):
+        r = run("const H = []; kbHold = s => H.push(s); let n = 0; const op = c => ({isConnected: c, focus(){ n++; }});"
+                "FHP_RET = op(false); fhClose(); FHP_RET = op(true); fhClose(); document.body.isConnected = true; FHP_RET = document.body; fhClose(); FHP_RET = null; fhClose();"
+                "R.h = H; R.n = n;", extra="let mainView = 'time', kbHold = () => {};")
+        self.assertEqual(r, {"h": ['.mvb[data-mv="time"]'], "n": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

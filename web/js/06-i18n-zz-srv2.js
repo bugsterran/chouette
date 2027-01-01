@@ -13,7 +13,7 @@ Object.assign(I18N.ko, {
   "Status uncertain for {n} sessions — could not confirm they are running: {sids} +{more} more — check those sessions in their terminal": "상태 확인 안 됨 {n}개 — 실행 중인지 확인하지 못했습니다: {sids} 외 {more} — 그 세션의 터미널에서 확인하세요",
   "{n} mails in a row were handed to sessions without a recorded receipt: {ids}": "세션에 전달된 메일 {n}건이 연속으로 수신 기록이 없습니다: {ids}",
   "{n} mails in a row were handed to sessions without a recorded receipt: {ids} +{more} more": "세션에 전달된 메일 {n}건이 연속으로 수신 기록이 없습니다: {ids} 외 {more}",
-  "restart those sessions; their mailbox MCP server writes no receipts": "그 세션들을 다시 시작하세요. 메일박스 MCP 서버가 수신 기록을 남기지 않고 있습니다",
+  "restart those sessions if they are still open; their mailbox MCP server writes no receipts": "그 세션들이 아직 열려 있으면 다시 시작하세요. 메일박스 MCP 서버가 수신 기록을 남기지 않고 있습니다",
   "Mail receipt check failed ({err})": "메일 수신 기록 점검이 실패했습니다({err})",
   "Could not save the dismissed mail receipt warning ({err})": "메일 수신 경고를 치운 기록을 저장하지 못했습니다({err})",
   "restart Chouette": "Chouette 를 다시 시작하세요",

@@ -12,6 +12,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Pipelines: a stage that was sent back has its amber border in the graph again. It looked like any other stage.
+- Overview: when the viewer is briefly unreachable, "Structure" and "Security" keep their last result instead of saying that no map or security check exists.
+- Pipelines, Branches, History, Insights and Structure: a tab first opened while the viewer was down loads by itself once it is back. Pipelines used to need a page reload.
+- Pipeline editor: a failed save shows its reason inside the view, a draft is no longer dropped when its file changes on disk, and the saved file is exactly the one in the preview.
+- Pipeline editor: switching the project while a save or delete preview loads no longer shows that preview in the other project, where "Confirm" could change the wrong file.
+- Pipeline editor: inserting a stage keeps the colours of the later stages. Saving keeps a loop-back or a required gate that uses a stage's old name.
+- Pipeline editor: keyboard focus stays on the field after a change, and clicking "Save" right after typing always works.
+- Pipeline editor: a stage whose skill is no longer installed can be renamed.
+- Settings: a second open page no longer puts back old alert, drawer or session filter choices, and text typed into a setting stays when saving fails.
+- Search (⌘K): Enter opens the row that has the focus, and Esc closes only the search.
+- Saved views can be closed and deleted with the keyboard.
+- Tokens: quick clicks on another period no longer leave the numbers of the previous one under the new title.
+- Timeline: times in the hover cards show the date when they are not from today.
+- Mailbox: the missing-receipts warning goes away as soon as receipts are written again, and its tooltip lists every mailbox id.
+- Chat: a long subject without spaces wraps instead of being cut off.
 
 ## [0.32.0] - 2027-01-01
 

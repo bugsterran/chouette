@@ -6,7 +6,7 @@ import re
 import shutil
 import unittest
 
-from tests._load import ROOT
+from tests._load import ROOT, js_fn
 from tests.test_overview_js import FAKE_DOM, H, SECRET, body, html, js, run, sess, text
 
 DAY = 86400
@@ -165,14 +165,45 @@ class OverviewSide(unittest.TestCase):
         self.assertIn('class="ovfr st"', row({"ok": True, "at": T0 - DAY, "stale": True}))
 
     def test_r2_unknown_rows_no_digit_no_date_no_bar(self):
-        for tb, d, want in (("map", None, "Loading…"), ("map", {"ok": True, "empty": True}, "Not built"), ("map", {"ok": False, "msg": "x"}, "Not built"),
-                            ("sec", None, "Loading…"), ("sec", {"ok": True, "checks": {}}, "No security check yet"), ("sec", {"ok": False, "msg": "x"}, "No security check yet")):
+        for tb, d, want in (("map", None, "Loading…"), ("map", {"ok": True, "empty": True}, "Not built"), ("map", {"ok": False, "msg": "x"}, "Could not load"),
+                            ("sec", None, "Loading…"), ("sec", {"ok": True, "checks": {}}, "No security check yet"), ("sec", {"ok": False, "msg": "x"}, "Could not load")):
             pre = "OV.tab = '" + tb + "';" + (cache({"/r": d}) if d else "")
             card = body(html(js([sess(1, repos=["/r"])]), pre), "ovmapc" if tb == "map" else "ovsecc")
             self.assertIn(want, card)
             self.assertNotRegex(text(card), r"\d", (tb, d))                                      # never 0, a count or a date
             for cls in ("ovfr", "ovsb", "ovmc"):
                 self.assertNotIn(cls, card)
+
+    # Outage ──────────────────────────────────────────────────────────────────
+    def _net(self, steps):
+        """Real archFetch over a fake fetch; each step sets REP, fetches and records the cached object -> [[ok, msg, same object as MAP, fail set]]."""
+        return run(H + js_fn("archFetch") + "\nlet mainView = 'ov', REP = null; function archSentFin(){} function paintStruct(){}"
+                   " const rep = (st, body) => () => Promise.resolve({status: st, json: async () => JSON.parse(body)}), down = () => Promise.reject(new TypeError('Failed to fetch'));"
+                   " globalThis.fetch = () => REP(); const MAP = {ok: true, at: 5, modules: []}, TXT = JSON.stringify(MAP), got = [];"
+                   " const go = async r => { REP = r; archFetch('/r', true); for(let i = 0; i < 12; i++) await null;"
+                   " const d = ARCH.cache['/r']; got.push([d.ok, d.msg || '', d === MAP, !!ARCH.fail['/r'], !!ARCH.load['/r']]); };"
+                   " (async () => { " + steps + " console.log(JSON.stringify(got)); })();")
+
+    def test_failed_fetch_keeps_a_good_map(self):
+        out = self._net("ARCH.cache['/r'] = MAP; await go(down); await go(rep(503, '{\"ok\": false, \"busy\": true}')); await go(rep(500, 'oops'));"
+                        " await go(rep(200, '{\"ok\": tr')); await go(rep(200, TXT));")
+        self.assertEqual(out, [[True, "", True, True, False]] * 4 + [[True, "", True, False, False]])   # an unchanged answer keeps the object and clears the mark
+
+    def test_failed_fetch_without_a_map_is_an_error_then_recovers(self):
+        out = self._net("await go(down); await go(rep(200, TXT));")
+        self.assertEqual(out, [[False, "Could not fetch — check the server", False, True, False], [True, "", False, False, False]])
+
+    def test_server_refusal_replaces_a_good_map(self):
+        for st, b in ((403, '{"ok": false, "msg": "no"}'), (200, '{"ok": false, "msg": "no"}'), (403, "forbidden")):   # JSON at any status, or plain-text 4xx
+            out = self._net("ARCH.cache['/r'] = MAP; await go(rep(%d, %s));" % (st, js(b)))
+            self.assertEqual(out, [[False, "no" if b[0] == "{" else "HTTP 403", False, False, False]], (st, b))
+
+    def test_retry_after_20s_only_while_the_last_fetch_failed(self):
+        out = run(H + "const got = []; const n = t => { CALLS = []; ovArchPoll('/r', t); got.push(CALLS.length); };"
+                  " ARCH.cache['/r'] = {ok: true}; OV.archAt['/r'] = 1000; n(1000 + 21000); n(1000 + 299000);"           # healthy: TTL 300 s
+                  " ARCH.fail['/r'] = 1; n(1000 + 19000); n(1000 + 20000); n(1000 + 39000); n(1000 + 40000);"
+                  " ARCH.load['/r'] = 1; n(1000 + 90000); console.log(JSON.stringify(got));")
+        self.assertEqual(out, [0, 0, 0, 1, 0, 1, 0])
 
     def test_r2_modules_flows_only_when_arrays(self):
         def row(extra):

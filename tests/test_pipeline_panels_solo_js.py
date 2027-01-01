@@ -71,7 +71,7 @@ const H = [], T = s => s;
 let PLS = { proj: '/p', diff: null, del: null, msg: '', saving: false, g: {}, data: {} }, PLRUN = null;
 const P = { name: 'a', sha: 's1', ok: true };
 function plCur(){ return P; } function plDirty(){ return true; } function plEnt(){ return { G: { defaults: {}, rules: [], use: '' } }; }
-function plgCheck(){ return { errs: [], order: [] }; } function plgGuards(){ return []; } function plSaveStages(){ return []; }
+function plgCheck(){ return { errs: [], order: [] }; } function plDraftKey(){ return 'k'; } function plCommitField(){} function plgGuards(){ return []; } function plSaveStages(){ return []; }
 function plPaint(){} function plRefocus(){} function TE(){ return ''; } function plEntKey(n){ return n; }
 async function plLoad(){} async function plLoadProjs(){} function plModeOf(){ return 'watch'; } function plRunFocusIn(){} function plRunClose(){ PLRUN = null; }
 async function postJSON(u, b){ return u.endsWith('/delete') ? { ok: true, path: '/p/a.json', to: '/bak/a.json' } : { ok: true, diff: '+x' }; }

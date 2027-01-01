@@ -37,11 +37,14 @@ h1{margin:0;font-size:14px;font-weight:650}
 .vwpop{position:absolute;top:calc(100% + 6px);left:0;z-index:40;min-width:190px;max-width:min(360px,90vw);max-height:320px;
   overflow:auto;background:#12171f;border:1px solid #273040;border-radius:8px;padding:4px;
   box-shadow:0 8px 24px #000a}
-.vwi{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;
+/* ⚠No cursor:pointer on the row: 98-a11y would make it a second Tab stop around its two buttons */
+.vwi{display:flex;align-items:center;gap:8px;padding:0 8px 0 0;border-radius:6px;
   color:#cfd8e6;font-size:12px}
 .vwi:hover{background:#1c2432}
-.vwn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vwx{color:#7e8896;font-style:normal;font-size:11px;padding:0 3px;border-radius:4px}
+.vwn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 0 5px 8px;text-align:left;border-radius:6px}
+.vwn,.vwx{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:is(.vwn,.vwx):focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
+.vwx{color:#7e8896;font-size:11px;padding:0 3px;border-radius:4px}
 .vwx:hover{color:#e0736c;background:#2a1e20}
 /* IDE-style tabs — only clicked items stack up, closed with ✕ */
 /* Tab row at the top of the work log — must stick while scrolling so you don't lose which tab you're on */

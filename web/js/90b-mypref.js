@@ -57,7 +57,7 @@ async function mpSrvLoad(force){
   if(MPSRV_LD || (!force && MPSRV && Date.now() - MPSRV_AT < 15000)) return;
   MPSRV_LD = true;
   try{ const r = await getJSON('/api/prefs'); MPSRV = (r && r.ok && r.keys) ? r : {ok: false, err: (r && r.err) || T('unexpected response shape'), vars: r && r.vars}; }
-  catch(e){ MPSRV = {ok: false, err: String((e && e.message) || e)}; }
+  catch(e){ MPSRV = {ok: false, err: fetchErrMsg(e)}; }
   mpVmDefault(MPSRV);
   MPSRV_LD = false; MPSRV_AT = Date.now();
   const m = document.getElementById('cfgm'), ae = document.activeElement;
@@ -137,10 +137,10 @@ function mpSrvSet(key, reset){ return mpOnce(key, () => mpSrvSetRun(key, reset))
 async function mpSrvSetRun(key, reset){
   const it = MPSRV && MPSRV.keys && MPSRV.keys[key];
   if(!it || it.src === 'env') return;
-  let body = {key: key, reset: true}, after = mpShow(it.default);
+  let body = {key: key, reset: true}, after = mpShow(it.default), raw = null;
   delete MPERR[key];
   if(!reset){
-    const el = document.querySelector('#cfgbox [data-mpin="' + key + '"]'), raw = el ? el.value : '';
+    const el = document.querySelector('#cfgbox [data-mpin="' + key + '"]'); raw = el ? el.value : '';
     const chk = () => { const p = mpParse(raw, it.default); return p[0] ? mpCheck(key, p[1]) : p; }, c = chk();   // before the confirm: the preview must be the stored value
     if(!c[0]){ MPERR[key] = mpBadF(chk); MPDRAFT[key] = raw; paintCfg(); return; }
     body = {key: key, value: c[1]}; after = mpShow(c[1]);
@@ -157,8 +157,8 @@ async function mpSrvSetRun(key, reset){
   const lab = T((MP_SRV_LAB[key] || [key])[0]) + (MP_SRV_LAB[key] ? ' (' + key + ')' : '');   // screen label first, raw key after
   if(!await uiConfirm(T('Change this server setting? It applies after a restart.'), {body: lab + '\n' + mpShow(it.value) + '\n→ ' + after + extra, ok: T('Change')})){ delete MPDRAFT[key]; paintCfg(); return; }
   let r = null;
-  try{ r = await postJSON('/api/prefs/set', body); }catch(e){ r = e.body || {ok: false, err: String((e && e.message) || e)}; }
-  if(!reset && !(r && r.ok)){ const el = document.querySelector('#cfgbox [data-mpin="' + key + '"]'); if(el) MPDRAFT[key] = el.value; }   // refused by the server: keep the text too
+  try{ r = await postJSON('/api/prefs/set', body); }catch(e){ r = e.body || {ok: false, err: fetchErrMsg(e)}; }
+  if(raw != null && !(r && r.ok)) MPDRAFT[key] = raw;   // ⚠not the live input: the confirm repaint has put the stored value back there
   if(r && r.ok){ delete MPERR[key]; delete MPDRAFT[key]; MPDONE[key] = 1; it.value = r.value; it.src = reset ? 'default' : 'file';
     if(r.otel && !r.otel.ok) MPERR[key] = () => 'OTEL: ' + (TE(r.otel) || '?'); else if(r.otel && r.otel.value) MPSRV.otel.value = r.otel.value; }
   else MPERR[key] = () => mpSrvErr(r);
@@ -267,7 +267,7 @@ async function mpAcctApplyRun(){
   });
   if(bad){ paintCfg(); return; }
   const post = async dry => { try{ return await postJSON('/api/prefs/set', {key: 'cc_accounts', dry: dry, accts: accts}); }
-    catch(e){ return e.body || {ok: false, err: String((e && e.message) || e)}; } };
+    catch(e){ return e.body || {ok: false, err: fetchErrMsg(e)}; } };
   const r0 = await post(true);
   if(!(r0 && r0.ok)){ MPERR.cc_accounts = () => mpSrvErr(r0); paintCfg(); return; }
   const files = Array.isArray(r0.files) ? r0.files : [], nm = f => String(f.label || '') + ' ' + String(f.path || '');
@@ -311,7 +311,7 @@ function mpAcctLocal(s, wr){
 }
 function mpCcSet(key, val){ return mpOnce(key, () => mpCcSetRun(key, val)); }
 async function mpCcSetRun(key, val){
-  const it = MPSRV && MPSRV.keys && MPSRV.keys[key];
+  let it = MPSRV && MPSRV.keys && MPSRV.keys[key];
   if(!it || !MP_CC[key]) return;
   delete MPERR[key];
   let raw = null;
@@ -322,6 +322,10 @@ async function mpCcSetRun(key, val){
     if(!c[0]){ MPERR[key] = mpBadF(() => mpWinChk(t)); MPDRAFT[key] = raw; paintCfg(); return; }
     val = c[1];
   }
+  // ⚠Compare with the file as it is now: against a cached value an outside edit made «Apply» a silent no-op.
+  let g = null;
+  try{ g = await getJSON('/api/prefs'); }catch(e){ g = null; }   // failed: the cached value stands
+  if(g && g.ok && g.keys && g.keys[key]){ mpVmDefault(g); MPSRV = g; MPSRV_AT = Date.now(); it = g.keys[key]; }
   if(val === it.value){ delete MPDRAFT[key]; paintCfg(); return; }
   const show = v => v == null ? T('None') : String(v);
   const lab = T(key === 'cc_auto_compact' ? 'Auto-compact' : 'Compact threshold (tokens)') + ' (' + MP_CC[key] + ')';
@@ -335,7 +339,7 @@ async function mpCcSetRun(key, val){
   if(!await uiConfirm(T('Change this Claude Code setting? It applies from new sessions.'), {body: msg, ok: T('Change')})){
     delete MPDRAFT[key]; paintCfg(); return; }
   let r = null;
-  try{ r = await postJSON('/api/prefs/set', {key: key, value: val}); }catch(e){ r = e.body || {ok: false, err: String((e && e.message) || e)}; }
+  try{ r = await postJSON('/api/prefs/set', {key: key, value: val}); }catch(e){ r = e.body || {ok: false, err: fetchErrMsg(e)}; }
   if(!(r && r.ok)){ MPERR[key] = () => mpSrvErr(r); if(raw != null) MPDRAFT[key] = raw; paintCfg(); return; }
   delete MPERR[key]; delete MPDRAFT[key]; MPDONE[key] = 2; it.value = r.value;
   // ⚠Mirror written extras too: a stale cc_accts made mpAcctOn flip to «Per account» until the 3 s re-read.
@@ -433,7 +437,7 @@ function mpUiReset(){ return mpOnce('uireset', mpUiResetRun); }
 async function mpUiResetRun(){
   if(!await uiConfirm(T('Return display settings (sizes, filters, selected tabs and so on) to their initial state? The current settings are moved to the backup folder.'), {ok: T('Reset'), danger: true})) return;
   let r = null;
-  try{ r = await postJSON('/api/ui-prefs/reset', {}); }catch(e){ r = e.body || {ok: false, err: String((e && e.message) || e)}; }
+  try{ r = await postJSON('/api/ui-prefs/reset', {}); }catch(e){ r = e.body || {ok: false, err: fetchErrMsg(e)}; }
   if(!(r && r.ok)){ MPERR.uireset = () => mpSrvErr(r); paintCfg(); return; }
   delete MPERR.uireset;
   UIS.wipe();

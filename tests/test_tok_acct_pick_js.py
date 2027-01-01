@@ -1,5 +1,5 @@
 """Tokens «Period totals» account pick (45 loadWkRange · 46 paintToken): `&acct=` only when picked,
-a reply for an older pick is dropped, one account = no #acpk-tok."""
+a reply for an older pick or period is dropped, one account = no #acpk-tok."""
 import json
 import os
 import re
@@ -20,7 +20,7 @@ const UIS = {getItem: k => k in STORE ? STORE[k] : null, setItem: (k, v) => { ST
 function softErr(){}
 function paintToken(){ PAINT++; }
 function keepGood(p, m){ return {err: m}; }
-function getJSON(u){ URLS.push(u); return new Promise(r => PEND.push(r)); }
+function getJSON(u){ URLS.push(u); return new Promise((r, j) => { r.fail = j; PEND.push(r); }); }
 let WKR = null, WKRANGE = 7, wkrAt = 0, wkrWatch = 0;
 const WKU_TICK_MS = 3000, WKU_WAIT_TICKS = 100, WKU_WAIT_SEC = 300;
 """
@@ -37,6 +37,10 @@ SCEN = r"""
   WKR = null; loadWkRange(true); delete STORE['mbAcctPick.tok'];
   PEND.shift()({acct: 'work', at: 9}); await 0; await 0;
   R.stale = [WKR, URLS[URLS.length - 1]];
+  // period switched to 30 days while the 7-day request is in flight: neither its reply nor its failure is painted
+  const late = async f => { WKR = null; WKRANGE = 7; loadWkRange(true); WKRANGE = 30; loadWkRange(true); const old = PEND.shift(), cur = PEND.shift(), n = PAINT;
+    f(old); await 0; await 0; await 0; const mid = [WKR, PAINT - n]; cur({acct: '', at: 30}); await 0; await 0; return [mid, WKR, URLS[URLS.length - 1]]; };
+  R.lateOk = await late(p => p({acct: '', at: 7})); R.lateFail = await late(p => p.fail(new TypeError('x'))); WKRANGE = 7;
   // other views' picks do not leak in
   STORE = {'mbAcctPick.sess': 'work', 'mbAcctPick.time': 'work'}; URLS = [];
   loadWkRange(true); R.indep = URLS[0];
@@ -74,6 +78,11 @@ class TokAcctPick(unittest.TestCase):
 
     def test_stale_reply_dropped(self):
         self.assertEqual(self.R["stale"], [None, "/api/wkuse?range=7&acct=work"])
+
+    def test_late_reply_of_another_period_dropped(self):
+        want = [[None, 0], {"acct": "", "at": 30}, "/api/wkuse?range=30"]
+        self.assertEqual(self.R["lateOk"], want)
+        self.assertEqual(self.R["lateFail"], want)
 
     def test_pick_is_per_tab(self):
         self.assertEqual(self.R["indep"], "/api/wkuse?range=7")

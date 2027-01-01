@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Structure tab (Architecture · Size)
 
+- **A short outage turned a good map into «Not built» and «No security check yet» on Overview** (`84j-structure-arch.js` `archFetch`, `49b-overview-cards.js` `ovArchPoll`; ★2027-01-01: 5 of 5 demo repos, still wrong 80 s after «Connected»).
+  - Cause: any reply was stored over `ARCH.cache`, and Overview asked again only after 300 s.
+  - ⇒ a network error, a cut-off reply or HTTP 5xx carries `net:1`, sets `ARCH.fail[p]` and never replaces an ok map; retry after `OV_ARCH_RETRY` (20 s).
+  - ⚠A server refusal (`ok:false` JSON, any 4xx) must still replace the map.
+  - ⚠A failed load reads «Could not load», never «Not built» or «No security check yet».
+
 - **Tab in the map's toolbar threw a scrolled map to its top** (79d `scroll-padding-top` · `scroll-margin-top`).
   - Cause: the sticky bars sit inside the scroll padding that keeps map elements clear of them, so focus on a bar control scrolled to «uncover» it. ★Demo, 1920 and 1100: 300 → 0; now stays 300.
   - ⇒ The bars' own controls cancel the padding with a negative `scroll-margin-top`. ⚠Keep both numbers equal, and keep the padding: without it a map edge hides under the header.

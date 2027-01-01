@@ -464,6 +464,23 @@ def _replace(P, req):
     return new
 
 
+def _diff(old, new, rel):
+    """Unified diff for the preview. ⚠Split on "\n" only: splitlines also cuts at U+2028, which JSON text may hold raw."""
+    a, b = ([x for x in re.split(r"(?<=\n)", t) if x] for t in (old, new))
+    return "".join(ln if ln.endswith("\n") else ln + "\n\\ No newline at end of file\n"
+                   for ln in difflib.unified_diff(a, b, "a/" + rel, "b/" + rel))
+
+
+def _old_titles(P, new, req):
+    """Title each stage of `new` has in the file P: a list save names it in `was`, a dict save keeps the stage order."""
+    rows, now = req.get("stages"), [s["title"] for s in new["stages"]]
+    if not isinstance(rows, list):
+        return [s["title"] for s in P["stages"]]
+    had = {s["title"] for s in P["stages"]}
+    was = [r.get("was") for r in rows]   # ⚠ignored while the old stage is still listed: a new stage must not inherit its skill
+    return [w if t not in had and isinstance(w, str) and w in had and w not in now else t for t, w in zip(now, was)]
+
+
 def save(req):
     """(code, body) for POST /api/pipelines/save {proj, name, base, dry, defaults?, stages?}. ⚠Caller checks Origin.
     `stages` list = canvas save (whole stage list); dict = per-stage agent/model/effort edits (step 2a)."""
@@ -492,15 +509,15 @@ def save(req):
         # a new/changed stage skill must be installed; an unchanged one is kept even if uninstalled since
         old_sk = {s.get("title"): s.get("skill") for s in P["stages"]}
         have = None
-        for s in new["stages"]:
+        for s, t in zip(new["stages"], _old_titles(P, new, req)):
             sk = s.get("skill")
-            if sk and sk != old_sk.get(s.get("title")):
+            if sk and sk != old_sk.get(t):
                 have = {x["name"] for x in skill_names(proj)} if have is None else have
                 if sk not in have:
                     return 400, {"ok": False, "err": "unknown skill {name}", "vars": {"name": sk}}
         text = dump(new)
         rel = ".claude/pipelines/%s.json" % name
-        diff = "".join(difflib.unified_diff(raw.splitlines(True), text.splitlines(True), "a/" + rel, "b/" + rel))
+        diff = _diff(raw, text, rel)
         if new == P:
             return 400, {"ok": False, "err": "no change"}
         if req.get("dry") is not False:

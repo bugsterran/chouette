@@ -61,8 +61,8 @@ function stodoLayer(x){
   if(!dt || (!dt.busy && (dt.sig !== sig || Date.now() - dt.at > 30000))) Promise.resolve().then(() => stodoLoad(x.cwd, sig));
   const day = STODO_DAY.has(k);
   const body = !dt || (!dt.items && !dt.err) ? '<div class=stdn>' + esc(T('Loading…')) + '</div>'
-    : dt.err ? '<div class=stdn>' + esc(T('Could not read the to-do list')) + '</div>'
-    : (day ? stodoDaysHtml(dt.days) : stodoItemsHtml(dt.items, x));
+    : (dt.err ? '<div class=stdn>' + esc(T('Could not read the to-do list')) + '</div>' : '')   // a failed refresh keeps the last list
+      + (!dt.items ? '' : day ? stodoDaysHtml(dt.days) : stodoItemsHtml(dt.items, x));
   return '<div class=stdl data-todok="' + esc(k) + '" title=""><div class=stdhd><span class=stdh>' + esc(T('To-do')) + '</span>'
     + '<button type=button class="stdb' + (day ? ' on' : '') + '" data-tdday="' + esc(k) + '">' + esc(T('By day')) + '</button></div>'
     + '<input type=text class=stda data-tdadd="' + esc(k) + '" maxlength=' + ((dt && +dt.max > 0) ? +dt.max : STODO_MAX) + ' placeholder="' + esc(T('Add a to-do — Enter to save')) + '">'

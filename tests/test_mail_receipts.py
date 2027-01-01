@@ -19,7 +19,7 @@ import mailbox_core  # noqa: E402  (on sys.path after the loader)
 MIN = 60 * 10 ** 9
 H = 60 * MIN
 NOW = 1_800_000_000 * 10 ** 9
-ACT = "restart those sessions; their mailbox MCP server writes no receipts"
+ACT = "restart those sessions if they are still open; their mailbox MCP server writes no receipts"
 
 
 class _Base(unittest.TestCase):
@@ -191,6 +191,29 @@ class Clears(_Base):
         self.assertEqual((W._WARN_LOG, W._wmute), ([], {}))
         self.assertFalse(os.path.exists(os.path.join(self.tmp, MR.MUTE_FILE)))
 
+    def test_later_ack_of_another_mail_clears(self):
+        self.hooked(5 * H, 4 * H, 3 * H, 2 * H)
+        on = self.keys()
+        self.assertEqual(len(on), 1)
+        cases = {
+            "another recipient": ("x1", "app-b", "ack", NOW),
+            "no time": ("x2", "app-a", "ack", None),
+            "before every hand-over": ("x3", "app-a", "ack", NOW - 6 * H),
+            "watcher": ("x4", "app-a", "delivered", NOW),
+        }
+        for name, rec in cases.items():
+            with self.subTest(name):
+                self.put(rec)
+                self.assertEqual(self.keys(), on)
+        self.put(("x5", "app-a", "ack", NOW - 2 * H))       # same time as the newest hand-over
+        self.assertEqual(self.keys(), [])
+
+    def test_ack_between_hand_overs_ends_the_run_there(self):
+        self.hooked(9 * H, 8 * H, 7 * H, 6 * H, 5 * H, 4 * H, 3 * H)
+        self.assertEqual(SH.health()["warns"][0]["tv"][0]["vars"]["n"], 7)
+        self.put(("x1", "app-a", "ack", NOW - 7 * H + MIN))
+        self.assertEqual(SH.health()["warns"][0]["tv"][0]["vars"]["n"], 4)
+
     def test_dismissed_until_next_unreceipted_mail(self):
         self.hooked(6 * H, 5 * H, 4 * H, 3 * H)
         key = self.keys()[0]
@@ -241,9 +264,15 @@ class Content(_Base):
         v = h["warns"][0]["tv"][0]["vars"]
         self.assertEqual(v, {"n": 5, "ids": "app-e, app-d, app-c, app-b", "more": 1})
         self.assertIn("app-b +1 more", h["warns"][0]["msgEn"])
+        self.assertEqual(h["warns"][0]["ids"], "app-e, app-d, app-c, app-b, app-a")   # every id, for the tooltip
+        self.assertNotIn("ids", W._WARN_LOG[0])
         text = json.dumps(h)
         self.assertNotIn("NOTEMARK", text)
         self.assertNotIn("mail-", text)
+
+    def test_four_ids_need_no_full_list(self):
+        self.put(*[("m%d" % i, "app-%s" % c, "hooked", NOW - (9 - i) * H) for i, c in enumerate("abcd")])
+        self.assertNotIn("ids", SH.health()["warns"][0])
 
 
 if __name__ == "__main__":

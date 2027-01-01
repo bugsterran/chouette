@@ -4,12 +4,13 @@
 const PL_SPLIT = { v: '--plpanh', key: 'chouette.plpanh', min: 200, cv: 200 };   // pane row height under the canvas; cv = canvas row floor while dragged
 let PLDRAG = null;          // active pointer gesture {k: node|pan|edge|split, ...}; poll repaints wait while set
 function plEntKey(name){ return PLS.proj + '\n' + name; }
-// Editor entry per pipeline: graph copy, its saved key (dirty check), selection and view. Rebuilt when the file sha changes.
+// Editor entry per pipeline: graph copy, its saved key (dirty check), selection and view. Rebuilt when the file sha changes,
+// ⚠but not over unsaved edits: they stay on the sha they were made on, so «Save» is refused instead of the draft going away unseen.
 function plEnt(p){
   if(!p || !p.ok) return null;
   const k = plEntKey(p.name);
   let E = PLS.g[k];
-  if(!E || E.sha !== p.sha){
+  if(!E || (E.sha !== p.sha && (!E.sha || !p.sha || plgKey(E.G) === E.base))){   // no sha = an unsaved suggestion, never a draft of a file
     const G = plgFrom(p);
     // auto = the file has no node positions: the first paint lays the chain out to the canvas width (base re-keyed then, not dirty)
     const O = E;
@@ -237,7 +238,7 @@ function plSetColor(E, c){
   if(!n) return;
   c = String(c || '').toLowerCase();
   if(/^#[0-9a-f]{6}$/.test(c)) n.ui.color = c; else delete n.ui.color;
-  plTouch(); plPaint();
+  plTouch(); plPaintKeep();
 }
 function plOpt(v, lab, cur){ return '<option value="' + esc(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }
 function plRow(lab, ctl){ return '<label class=plfr><span>' + esc(lab) + '</span>' + ctl + '</label>'; }

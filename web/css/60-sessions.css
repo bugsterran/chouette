@@ -334,7 +334,7 @@ html[data-lang=en] .hst{min-width:16ch}
 /* «Awaiting reply» pill (10-feed.js) — scoped to span so state classes (#rail.open, #alarm.open) don't inherit it */
 span.open{background:#3b2f10;color:#f0c674;border:1px solid #5a4718;border-radius:5px;padding:0 6px;font-size:10.5px}
 .bub{background:#151a22;border:1px solid #232a35;border-radius:13px;padding:8px 13px;
-  border-top-left-radius:3px;overflow:hidden}
+  border-top-left-radius:3px;overflow:hidden;overflow-wrap:anywhere}
 .row.me .bub{background:#16211c;border-color:#263a30;border-top-left-radius:13px;border-top-right-radius:3px}
 .row.odd .bub{border-style:dashed;border-color:#3d3520;background:#17150f}
 .row.odd .av{background:#33291a;color:#d9b567}

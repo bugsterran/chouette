@@ -83,6 +83,7 @@ A tab key goes in all of these; a missed one gives an empty label, the wrong vie
 | `web/js/92-mainview-tabs.js` `bootView` | the same paint and load after a page refresh |
 | `web/js/05-i18n.js` | the `ok` list of `mainView` (a refresh or start view with an unlisted key opens Overview) |
 | `web/js/90-settings.js` `setLang` and `setTheme` | the repaint chain in each (`else if(mainView === '<tab>') <paint>();`). Without it a language switch leaves the old text, and a theme switch with a chat room selected replaces the page with the chat feed |
+| `web/js/95-poll.js` `pollReconnView` | a branch that loads the view again when it shows a fetch error (today `br`, `hist`, `retro`, `struct`), for a tab that otherwise refetches only on a click. Without it the error stays after the viewer is back |
 
 Tests that pin the stock set, to extend in the same change:
 

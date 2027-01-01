@@ -66,7 +66,7 @@ function tlFetch(cwd, tid){
                              tlSelEnd = true;
                              tlToEnd(); }
                  } })
-    .catch(e => { tlSelD[k] = {ok:false, msg:T('Could not fetch')+' — '+((e&&e.message)||T('unknown error'))};
+    .catch(e => { tlSelD[k] = {ok:false, msg:T('Could not fetch')+' — '+fetchErrMsg(e)};
                   if(tlSel && tlKey(tlSel.cwd,tlSel.tid) === k) tlDrawer(); });
 }
 // Replace timeline state markers in place **based on live SESS** (bars untouched)

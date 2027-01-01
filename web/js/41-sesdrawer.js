@@ -9,7 +9,8 @@ let SESPIN = false, SESOPEN = false, sesdrBdg = '';
   if(ISPOP || ISWP || ISBP) SESOPEN = false;       // popup windows have no header button
 })();
 function sesdrPinned(){ return SESPIN; }
-function sesdrSave(){ lsSet('chouette.sespin', SESPIN ? '1' : '0') && lsSet('chouette.sesdr', SESOPEN ? '1' : '0'); }
+// ⚠Open/close never writes chouette.sespin: SESPIN is this page's copy and would undo a pin made on another page.
+function sesdrSave(pin){ if(!pin || lsSet('chouette.sespin', SESPIN ? '1' : '0')) lsSet('chouette.sesdr', SESOPEN ? '1' : '0'); }
 // Anchor right under the button row (like the alerts panel) — the header below it grows with tabs/cards and would eat the drawer height.
 function sesdrPlace(){
   const h = document.querySelector('header .hrow'); if(h) document.body.style.setProperty('--sesdr-top', Math.round(h.getBoundingClientRect().bottom + 6) + 'px');
@@ -49,7 +50,7 @@ let sesdrAttn = false;  // opened by an Attention chip: handling the row (Done /
 function sesdrReveal(attn){ if(!SESPIN && !SESOPEN){ sesdrOpen(true, false); sesdrAttn = !!attn; } }
 function sesdrPin(on, keepOpen){
   SESPIN = !!on; if(!SESPIN) SESOPEN = !!keepOpen;
-  sesdrSave(); sesdrApply();
+  sesdrSave(true); sesdrApply();
   if(SESPIN && typeof wrFit === 'function') wrFit();   // ⚠boot fit ran with the drawer unpinned (no column): a stored width crammed #feed
 }
 function sesdrBadge(){

@@ -4,6 +4,12 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## General lessons
 
+- **A tab first opened while the viewer was down kept its error after «Connected»** (`95-poll.js` `pollReconnView`; Branches, History, Insights, Structure).
+  - Cause: a view that fetches only on a click never sees the reconnect; only Timeline had a hook.
+  - ⇒ a new view of that kind gets a branch in `pollReconnView`.
+  - ⚠Only on a reconnect and only when the view is in error: `/api/branches` forks git.
+  - ⚠Hidden tabs poll too and would use the reconnect up: `reconnVw` stays set until the tab is visible.
+
 - **The leak scan let `admin@gmail.com` and `me@gmail.com` through** (`scripts/leakscan.py` `git_idents`; v0.31.0 caught them).
   - Cause: the address is split into words; `GENERIC` drops the ordinary ones and the length rule the short ones, so no pattern was left.
   - ⇒ The whole address becomes one identifier when no remaining pattern matches it.

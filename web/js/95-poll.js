@@ -38,6 +38,18 @@ function featsApply(f){
 function pollReconnTl(){
   if(tlErr && mainView === 'time' && !document.hidden) try{ loadTl(true); }catch(e){ softErr('pollReconnTl', e); }
 }
+// Same for the views that otherwise refetch only on a click: one retry per reconnect, and only while they show an error.
+let reconnVw = false;   // reconnected while the tab was hidden (it still polls every 10 s): retry on the first visible poll
+function pollReconnView(){
+  reconnVw = document.hidden;
+  if(reconnVw) return;
+  try{
+    if(mainView === 'br'){ if(BR && !BR.ok && !BR.empty) loadBr(true); }
+    else if(mainView === 'hist'){ if(HIST && HIST.ok === false) loadHist(true); }
+    else if(mainView === 'retro'){ if(RETRO && RETRO.ok === false && !RETRO.off) loadRetro(true); }
+    else if(mainView === 'struct'){ const p = strOn[0]; if(strErr) loadStruct(true); if(p && ARCH.fail[p]) archFetch(p, true); }
+  }catch(e){ softErr('pollReconnView', e); }
+}
 async function poll(first){
   if(pollBusy && !first){   // Previous request not finished — skip this tick; a long wait refreshes «Data delayed» (60)
     // ⚠Also while CONN.slow: a timed-out poll resets pend, so the age froze for the first SB_POLL_SLOW_MS of the next request.
@@ -66,7 +78,8 @@ async function poll(first){
     SRVLOAD = s && s.srvLoad && typeof s.srvLoad === 'object' ? s.srvLoad : null;   // absent on an old server
     document.documentElement.classList.remove('agstale');
     document.getElementById('dot').classList.remove('off');
-    if(wasDown){ loadWku(true); pollReconnTl(); }     // token figures and a Timeline error note were held from before the outage — refresh now
+    if(wasDown){ loadWku(true); pollReconnTl(); pollReconnView(); }     // token figures and error notes were held from before the outage — refresh now
+    else if(reconnVw) pollReconnView();
     if(s.cfg&&Array.isArray(s.cfg.stripPrefixes)) STRIP_PREFIXES=s.cfg.stripPrefixes;
     if(s.cfg) CFG = s.cfg;
     if(s.cfg) termCfg(s.cfg.termApp);   // «Terminal link» setting (88d-term.js)

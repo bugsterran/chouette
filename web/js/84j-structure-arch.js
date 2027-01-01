@@ -3,19 +3,22 @@
 // ⚠Evidence is file:line:symbol only (metadata); code opens on click through the existing popup (81 strPopOpenRel).
 // ⚠The request button never sends by itself: preview → a person presses confirm → /api/dm relay (AGENTS.md rule 7).
 const ARCH_PL = 'arch-map';
-const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, full: false, svg: {}, sent: null, done: null, flow: null, pstop: null, breq: null, xm: '', scope: null, lit: null, nx: {}, ifx: null, et: {}, dvf: '', q: {}, ly0: null, lyz: 1, chx: false, leg: false };   // q = project path → «Edges» search text (84je), flipped in place like chx / leg   // chx = narrow header chips expanded · leg = narrow legend shown (both outside archPaint's sig: flipped in place)   // ly0 = {p, scope, lit} overview state when the focus layer opened · lyz = focus layer zoom   // dvf = project path while the deviation filter is on, '' off · et = «Connections» tree folds, key p\tn | p\tother, true = open (84j6) · ifx = {p, id} focus view with infrastructure unfolded (84j4) · scope = {p, layer, group} lit path level · lit = {p, flow, fs?} lit flow(s) · nx = folded neighbour branches (84j3)   // svg = archKey → rendered diagram; flow = {p, id} picked flow (84k)   // done = {p, at, seen} the open request's map arrived (84jc archSentFin): tab dot while !seen, line until × · lost on reload   // op = «path\tedge index» of the open evidence list; sel = {p, id} focused module
+const ARCH = { cache: {}, load: {}, fail: {}, op: '', req: null, msg: '', sel: null, tests: false, full: false, svg: {}, sent: null, done: null, flow: null, pstop: null, breq: null, xm: '', scope: null, lit: null, nx: {}, ifx: null, et: {}, dvf: '', q: {}, ly0: null, lyz: 1, chx: false, leg: false };   // fail = project path → ms of a fetch the viewer did not answer, cleared by the next answer   // q = project path → «Edges» search text (84je), flipped in place like chx / leg   // chx = narrow header chips expanded · leg = narrow legend shown (both outside archPaint's sig: flipped in place)   // ly0 = {p, scope, lit} overview state when the focus layer opened · lyz = focus layer zoom   // dvf = project path while the deviation filter is on, '' off · et = «Connections» tree folds, key p\tn | p\tother, true = open (84j6) · ifx = {p, id} focus view with infrastructure unfolded (84j4) · scope = {p, layer, group} lit path level · lit = {p, flow, fs?} lit flow(s) · nx = folded neighbour branches (84j3)   // svg = archKey → rendered diagram; flow = {p, id} picked flow (84k)   // done = {p, at, seen} the open request's map arrived (84jc archSentFin): tab dot while !seen, line until × · lost on reload   // op = «path\tedge index» of the open evidence list; sel = {p, id} focused module
 const ARCH_DIR = 'TB';   // ★live map, 17 modules · 46 pairs: TB 917x1146px, 85 crossings · LR 2870x328px, 88 crossings
 
 // Fetch through fetch(), not getJSON: an allow-list refusal is a non-2xx whose JSON message must reach the screen.
 // ⚠No ARCH.svg wipe on a new response: keys carry the commit, and a wipe re-laid every project out on each switch.
+// ⚠`net` = no usable answer (network error, cut-off reply, HTTP 5xx): never replaces a loaded map; a refusal (ok:false JSON, any 4xx) does.
 function archFetch(p, force){
   if(!p || ARCH.load[p] || (!force && ARCH.cache[p])) return;
   ARCH.load[p] = 1;
   fetch('/api/arch?path=' + encodeURIComponent(p), { cache: 'no-store' })
-    .then(r => r.json().catch(() => null).then(j => j || { ok: false, msg: 'HTTP ' + r.status }))
-    .catch(() => ({ ok: false, msg: 'Could not fetch — check the server' }))
+    .then(r => r.json().catch(() => null)
+      .then(j => Object.assign(j || { ok: false, msg: 'HTTP ' + r.status }, r.status >= 500 || (!j && r.status < 400) ? { net: 1 } : null)))
+    .catch(() => ({ ok: false, msg: 'Could not fetch — check the server', net: 1 }))
     .then(j => { const o = ARCH.cache[p];   // an unchanged refresh keeps the old object: no repaint, cached diagram stays valid
-      if(!(o && JSON.stringify(o) === JSON.stringify(j))) ARCH.cache[p] = j; delete ARCH.load[p]; archSentFin(p, ARCH.cache[p]); if(mainView === 'struct' && strMode === 'arch') paintStruct(); });
+      if(j.net) ARCH.fail[p] = Date.now(); else delete ARCH.fail[p];
+      if(!(j.net && o && o.ok) && !(o && JSON.stringify(o) === JSON.stringify(j))) ARCH.cache[p] = j; delete ARCH.load[p]; archSentFin(p, ARCH.cache[p]); if(mainView === 'struct' && strMode === 'arch') paintStruct(); });
 }
 // Pure: {n passed, m total, pct}; server `rate` may be a 0..1 fraction or a percent.
 function archRate(d){
@@ -335,11 +338,12 @@ function archPaint(box, head){
   if(ARCH.req && !cands.some(c => c.sid === ARCH.req.sid) && cands.length) ARCH.req.sid = cands[0].sid;
   if(typeof archOpSync === 'function') archOpSync(box, p, d);   // before sig: it holds ARCH.op
   // Poll repaints on every session change: same response + same view state keeps the drawing (no flicker, select keeps focus).
-  const sig = [p, LANG, ARCH.op, JSON.stringify(ARCH.req), typeof archXSig === 'function' ? archXSig(p) : '', ARCH.msg, JSON.stringify(ARCH.done), archSentPh(p), run ? [run.stage, run.n, run.sid].join('/') : '', JSON.stringify(ARCH.sel), JSON.stringify(ARCH.flow || null), JSON.stringify([ARCH.scope, ARCH.lit, ARCH.nx, ARCH.ifx, ARCH.et, ARCH.dvf]), ARCH.tests, ARCH.full, typeof archReqSig === 'function' ? archReqSig(p) : '', cands.map(c => c.sid + (c.login ? '+' : '')).join(',')].join('\t');
+  const sig = [p, LANG, ARCH.op, JSON.stringify(ARCH.req), typeof archXSig === 'function' ? archXSig(p) : '', ARCH.msg, !!ARCH.fail[p],JSON.stringify(ARCH.done), archSentPh(p), run ? [run.stage, run.n, run.sid].join('/') : '', JSON.stringify(ARCH.sel), JSON.stringify(ARCH.flow || null), JSON.stringify([ARCH.scope, ARCH.lit, ARCH.nx, ARCH.ifx, ARCH.et, ARCH.dvf]), ARCH.tests, ARCH.full, typeof archReqSig === 'function' ? archReqSig(p) : '', cands.map(c => c.sid + (c.login ? '+' : '')).join(',')].join('\t');
   if(d && box._arj === d && box._arsig === sig && box.querySelector('.archtab')) return;
   if(typeof archEdHold === 'function' && archEdHold(box, p)) return;   // ⚠before _arj / _arsig are written, so the held paint still runs later (84je)
   box._arj = d; box._arsig = sig;
-  const msg = archDoneHtml(p) + (ARCH.msg ? '<div class=archmsg role=status>' + esc(ARCH.msg) + '</div>' : '');   // «ready» line sits above .archbody in every branch
+  const msg = archDoneHtml(p) + (ARCH.fail[p] && d && d.ok ? '<div class=archmsg role=status>' + esc(T('Could not fetch — showing the last data received')) + '</div>' : '')
+    + (ARCH.msg ? '<div class=archmsg role=status>' + esc(ARCH.msg) + '</div>' : '');   // «ready» line sits above .archbody in every branch
   if(!d){ box.innerHTML = '<div class="strtab archtab">' + head(esc(T('Loading…'))) + '' + archWaitHtml() + '</div>'; return; }
   const req = archReqHtml(ARCH.req, p, home, cands, ARCH.req && ARCH.req.busy, d);
   const pre = archReqBtn(p, home, cands, d) + (typeof archXBtn === 'function' ? archXBtn(d, p) : ''), pre0 = pre + (typeof archChkEntry === 'function' ? archChkEntry(d) : '');   // no-map states: security check entry too (84l)

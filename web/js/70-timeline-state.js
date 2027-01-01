@@ -3,6 +3,7 @@
 // Start/end are the creation and last-modified times of that agent's log file. End is 'last written', so
 // slightly earlier than the real finish — the screen calls it that (nothing invented).
 let TLD = null, tlAt = 0;
+let tlOkAt = 0;   // last stored reply, for the age text; tlAt is the last attempt (throttle and auto-refresh clock)
 let tlSeq = 0, tlBusy = false, tlErr = '';   // Overlap/order guard + last failure text
 // ── Timeline time cursor state ───────────────────────────────────────────────
 // ★The window (t0/t1) is **recorded here at draw time**. It is a local in paintTl, invisible outside,
@@ -101,11 +102,11 @@ async function loadTl(force){
   if(!TLD) tlWaitTick();
   try{
     const d = await getJSON('/api/agents/timeline?hours='+tlHours, {signal: ac ? ac.signal : undefined});
-    if(want === tlSeq){ TLD = d; tlErr = ''; }
+    if(want === tlSeq){ TLD = d; tlErr = ''; tlOkAt = Date.now(); }
   }catch(e){
     if(want === tlSeq) tlErr = 'Could not fetch — showing the last data received';
     const why = (e && e.name === 'AbortError') ? T('No response') + ' (' + U(TL_TIMEOUT_S, 's') + ')'
-              : ((e && e.message) || T('unknown error'));
+              : fetchErrMsg(e);
     if(!TLD) TLD = {ok:false, msg: T('Could not fetch') + ' — ' + why};
   }finally{ clearTimeout(to); tlBusy = false; tlReqAt = 0; }
   paintTl();
@@ -129,7 +130,7 @@ function tlAgeTick(){
     if(document.hidden) return;   // hidden tab: no DOM writes, no polling; tlAt goes stale so the first visible tick reloads
     const el = document.getElementById('tlage');
     if(!el){ clearInterval(tlAgeTimer); return; }
-    const s2 = Math.max(0, Math.round((Date.now() - tlAt) / 1000));
+    const s2 = Math.max(0, Math.round((Date.now() - (tlOkAt || tlAt)) / 1000));
     el.textContent = ' · ' + AGO(s2 < 60 ? U(s2,'s') : U(Math.floor(s2/60),'m'))
       + (tlAuto ? '' : ' (' + T('Manual') + ')');
     if(tlAuto && mainView === 'time' && Date.now() - tlAt >= tlAuto * 1000) loadTl();

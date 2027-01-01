@@ -12,7 +12,7 @@ from tests.test_pipeline_graph import P, _js
 
 FNS = ("plEntKey", "plEnt", "plCurEnt", "plViewCarry", "plResetEnt", "plFit", "plFitKey", "plSizeKey", "plFitRaw", "plCvNeed", "plWrapCols",
        "plWrapBest", "plWrapFirst", "plCentre", "plDrawBox", "plVisY", "plApplyView", "plZoomLabel", "plPanH", "plGwFit", "plAfterPaint",
-       "plNowPickApply", "plZFloor", "plSaveStages", "plPlaced")
+       "plNowPickApply", "plZFloor", "plSaveStages", "plPlaced", "plDraftKey", "plCommitField")
 ASYNC = ("plSave",)   # js_fn matches `function name(` only
 
 

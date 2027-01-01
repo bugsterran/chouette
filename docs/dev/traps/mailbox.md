@@ -6,6 +6,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 - **Receipts stopped for 9 days and nothing said so** (`chouette/mail_receipts.py`). Cause: the MCP server's stubs fail silently; the page showed only missing marks.
   - ⇒ 4 hooked mails in a row without an `ack` from that recipient, newest 1–72 h old -> strip warning `receipts:<t>`. A hand-over younger than 1 h is pending: skipped, so new mail does not switch the warning off. Tests `tests/test_mail_receipts.py`.
+  - ⇒ A hand-over also counts as received when its recipient has an `ack` of any mail at or after it (`_pairs`). Cause: reading `hk` alone kept the warning on after the server wrote again (★live file: 3178 acks of mail no hook handed over, 111 of handed-over mail). Test `test_later_ack_of_another_mail_clears`.
+  - ⚠Per recipient, and only an integer `at`: another session's `ack` says nothing about this one.
   - ⚠Not time alone: some receipts took 5–9 h.
   - ⚠`delivered`, before or after the hand-over, can come from the watcher (`monitor_stream.py`), so only `ack` proves the MCP server writes receipts. Limit: mail read only with `mailbox_inbox(mark_read=false)` writes no `ack` (★0 of 13 such lines in the live file).
   - ⚠`ack_fold` must copy `hk` before changing it: the entry is shared with the viewer's cached map.

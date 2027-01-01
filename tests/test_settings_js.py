@@ -15,7 +15,7 @@ BODY = r"""
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const js = f => fs.readFileSync(path.join(ROOT, 'web', 'js', f), 'utf8');
 const mem = {};
-const c = {T, KE, U, softErr: () => {}, tabGet: (k, d) => d,
+const c = {T, KE, U, softErr: () => {}, fetchErrMsg: () => 'net', tabGet: (k, d) => d,
   lsGet: (k, d) => k in mem ? mem[k] : d, lsSet: (k, v) => { mem[k] = String(v); return true; },
   lsDel: k => { delete mem[k]; return true; },
   esc: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),

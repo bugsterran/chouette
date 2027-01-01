@@ -391,10 +391,13 @@ function rcBind(){
   feed.querySelectorAll('.rcard').forEach(c => c.onclick = () => rcOpen(c.dataset.p));
 }
 function rcOpen(k){
+  const a = document.activeElement, had = !!(a && a.closest && a.closest('#feed,#rooms')), old = place;   // ⚠the repaint drops focus to <body> (08-ui-kit kbHold)
   place = k; setFilter('all'); shownN = 10;
   rcMarkSeen(k);
   buildRooms(); buildTabs(); buildPeople(); full();
   if(place === 'all') feed.scrollTop = 0; else toBottom(false);
+  if(had && place !== 'all') kbHold('.rmback');
+  else if(had) kbHold('.rcnm[data-p="' + old.replace(/["\\]/g, '\\$&') + '"]', '.rcnm');
 }
 // List mode has no compose box and no participant column (they belong to one room); the grid takes the width.
 function chatShell(){

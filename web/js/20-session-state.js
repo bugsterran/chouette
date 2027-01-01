@@ -38,12 +38,18 @@ const IDLE_ST = { wait:1, ask:1, abort:1 };
 const IDLE_STEPS = [0, 10, 30, 60];      // 0 = filter off. Clicking the chip cycles (no hidden modifier-key tricks)
 const GIT_STEPS  = ['', 'push', 'dirty'];// '' = off · push = unpushed (↑) only · dirty = unpushed or dirty (↑~)
 let idleMin = 0, gitFil = '', stFil = '';   // stFil: '' | 'ask' | 'abort' | 'hot' | 'blocked' (top bar)
-{ const v = lsJson('mbSessFil', {});
-  if(IDLE_STEPS.includes(v.idle)) idleMin = v.idle;
-  if(GIT_STEPS.includes(v.git)) gitFil = v.git;
-  if(['','ask','abort','hot','blocked'].includes(v.st)) stFil = v.st; }
+function sessFilLoad(){
+  const v = lsJson('mbSessFil', {});
+  idleMin = IDLE_STEPS.includes(v.idle) ? v.idle : 0;
+  gitFil = GIT_STEPS.includes(v.git) ? v.git : '';
+  stFil = ['','ask','abort','hot','blocked'].includes(v.st) ? v.st : '';
+}
+sessFilLoad();
 // also accept 'time' as a saved mode
 function saveFil(){ lsSetJson('mbSessFil', {idle:idleMin, git:gitFil, st:stFil}); }
+// Another page changed the filter: re-read and repaint. ⚠Never write from this listener (two pages would ping-pong).
+function sessFilSync(ks){ if((ks || []).includes('mbSessFil')){ sessFilLoad(); buildSessions(); buildTodo(); } }
+try{ UIS.onChange(sessFilSync); }catch(e){ softErr('sessFilSync', e); }
 // The marker threshold is **the filter value when on**, 30 min when off (so there aren't two thresholds).
 const markMin = () => idleMin || 30;
 const isIdle = (x, m) => !!IDLE_ST[x.state] && x.ageSec >= m*60;

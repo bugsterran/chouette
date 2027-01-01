@@ -25,7 +25,7 @@ html[data-mv=tools] .wrap{max-width:none}   /* same full width as the Pipelines 
 .tvwptb{font-size:10px;line-height:1.4;padding:0 6px;border-radius:3px;border:1px solid #3a4556;background:transparent;color:#9aa6b8;cursor:pointer;white-space:nowrap}
 .tvworg{font-size:10px;color:var(--nx-t3,#8b95a7)}
 .tvwptb:hover,.tvwptb:focus-visible{color:#c9d2df;border-color:#5b6b82}
-.tvwptb:focus-visible{outline:1px solid #5b8def;outline-offset:-1px}
+.tvwptb:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 html[data-theme=light] .tvwptb{color:var(--nx-t2,#4b5565);border-color:var(--nx-rule,#c9d1dc)}
 html[data-theme=light] .tvwptb:hover,html[data-theme=light] .tvwptb:focus-visible{color:var(--nx-t1,#1d2633)}
 .tvwpl.off td,html[data-ui=next][data-ui] .tvwpl.off td{color:var(--nx-t3,#8b95a7)}
@@ -52,7 +52,7 @@ html[data-ui=next][data-ui][data-theme=light] .tvwpl.off .tvwo{color:var(--nx-wa
 .tvwt td:first-child .ailg svg{width:13px;height:13px}
 /* ⚠Scoped [data-ui=next][data-ui] so the 00-core twin skips it (the twin's --nx-panel hover was 1.07:1); t1 tint works on either theme */
 .tvwr:hover td,html[data-ui=next][data-ui] .tvwr:hover td{background:color-mix(in srgb,var(--nx-t1,#dfe5ee) 10%,transparent)}
-.tvwr:focus-visible{outline:1px solid #5b8def;outline-offset:-1px}
+.tvwr:focus-visible{outline:2px solid var(--nx-info,#5899f3);outline-offset:-2px}
 .tvwr.on td{background:#16202e}
 /* ⚠Off rows dim through text colour, not opacity (opacity .6 put the text at 2.3-3.9:1) */
 .tvwr.off td,html[data-ui=next][data-ui] .tvwr.off td{color:var(--nx-t3,#8b95a7)}

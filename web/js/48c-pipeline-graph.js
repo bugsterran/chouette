@@ -31,11 +31,14 @@ function plgFrom(p){
     if(!placed) n.ui = { x: PLG_X0 + i * (PLG_W + PLG_GX), y: PLG_Y0 };
     return n;
   });
-  const byT = t => ids[S.findIndex(s => s.title === t)];
+  const at = t => { const i = S.findIndex(s => s.title === t); return i < 0 ? S.findIndex(s => plTk(s.title) === plTk(t)) : i; };   // the schema accepts a renamed title here; exact match first
+  const byT = t => ids[at(t)], real = t => (S[at(t)] || { title: t }).title;
   const loops = S.map((s, i) => s.onFail ? Object.assign({ from: ids[i], to: byT(s.onFail.goto), max: s.onFail.max },
-    s.onFail.then ? { then: s.onFail.then } : {}, s.onFail.stopOn !== undefined ? { stopOn: s.onFail.stopOn.slice() } : {}) : null).filter(Boolean);
+    s.onFail.then ? { then: real(s.onFail.then) } : {}, s.onFail.stopOn !== undefined ? { stopOn: s.onFail.stopOn.slice() } : {}) : null).filter(Boolean);
+  const guards = JSON.parse(JSON.stringify(p.guards || {}));
+  if(guards.requireGates) guards.requireGates = guards.requireGates.map(real);   // ⚠plgGuards and plRetitle compare real titles: an old name would be dropped on save
   return { nodes, flow: ids.slice(1).map((id, i) => [ids[i], id]), loops,
-    defaults: Object.assign({ model: p.defaults.model, retry: p.defaults.retry }, p.defaults.effort ? { effort: p.defaults.effort } : {}), use: p.use || '', rules: p.rules || '', guards: JSON.parse(JSON.stringify(p.guards || {})), seq: S.length };   // ⚠Save posts G.defaults: dropping effort here would erase defaults.effort
+    defaults: Object.assign({ model: p.defaults.model, retry: p.defaults.retry }, p.defaults.effort ? { effort: p.defaults.effort } : {}), use: p.use || '', rules: p.rules || '', guards, seq: S.length };   // ⚠Save posts G.defaults: dropping effort here would erase defaults.effort
 }
 function plgNode(G, id){ return G.nodes.find(n => n.id === id) || null; }
 // Node width = its content, measured by the canvas (48d plMeasure) into G.wd {id: px}; PLG_W until then. ⚠G.wd is never saved.
@@ -246,7 +249,7 @@ function plgConnect(G, kind, a, b){
   if(kind === 'loop'){
     const old = G.loops.find(l => l.from === a);
     G.loops = G.loops.filter(l => l.from !== a);
-    G.loops.push(Object.assign({ from: a, to: b, max: old ? old.max : 1 }, old && old.then ? { then: old.then } : {}));
+    G.loops.push(Object.assign({ from: a, to: b, max: old ? old.max : 1 }, old && old.then ? { then: old.then } : {}, old && old.stopOn !== undefined ? { stopOn: old.stopOn } : {}));   // ⚠[] is a value (stop on nothing)
     return true;
   }
   G.flow = G.flow.filter(e => e[0] !== a && e[1] !== b && !(e[0] === b && e[1] === a));
@@ -324,7 +327,7 @@ function plgEdgeAt(G, p, skip, tol){
 function plgInsert(G, title, after){
   const { order } = plgOrder(G), at = after && order.includes(after) ? after : order[order.length - 1];
   const prev = at ? plgNode(G, at) : null, dx = PLG_W + PLG_GX, id = 'n' + (++G.seq), px = prev ? prev.ui.x + plgW(G, at) + PLG_GX : 0;
-  order.slice(order.indexOf(at) + 1).forEach(k => { const n = plgNode(G, k); n.ui = { x: n.ui.x + dx, y: n.ui.y }; });
+  order.slice(order.indexOf(at) + 1).forEach(k => { const n = plgNode(G, k); n.ui = Object.assign({}, n.ui, { x: n.ui.x + dx }); });   // keeps ui.color
   G.nodes.push({ id, title, agent: 'general-purpose', ui: prev ? { x: px, y: prev.ui.y } : { x: PLG_X0, y: PLG_Y0 } });
   if(prev){ const out = G.flow.find(e => e[0] === at); if(out) out[0] = id; G.flow.push([at, id]); }
   return id;

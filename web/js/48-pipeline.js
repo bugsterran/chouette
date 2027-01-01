@@ -79,18 +79,24 @@ function plGoHarness(key){
   if(typeof hnGo === 'function') hnGo(String(key || ''));
   plPaint();
 }
+// ⚠A failed list is asked for again, but this runs inside every paint and ends with one: without the 5 s pause it would loop.
+const PL_PROJS_RETRY = 5000;
 async function plLoadProjs(){
-  if(PLS.projs || PLS.busy['']) return;
+  const old = PLS.projs, now = Date.now();
+  if(PLS.busy[''] || PLS.off || (old && (old.ok || now - (PLS.projsAt || 0) < PL_PROJS_RETRY))) return;
   PLS.busy[''] = 1;
-  try{ PLS.projs = await getJSON('/api/pipelines'); }
-  catch(e){ PLS.projs = { ok: false, msg: String((e && e.message) || e) }; PLS.off = !!(e && e.status === 404); }
+  try{ PLS.projs = (await getJSON('/api/pipelines')) || { ok: false, msg: '' }; }
+  catch(e){ PLS.projs = { ok: false, msg: fetchErrMsg(e) }; PLS.off = !!(e && e.status === 404); }
   PLS.busy[''] = 0;
+  PLS.projsAt = Date.now();
+  if(!PLS.projs.ok){ plPaint(!!old); return; }   // the picked project and a pending jump wait for the next try
+  if(old) Object.keys(PLS.data).forEach(p => { if(PLS.data[p] && !PLS.data[p].ok) delete PLS.data[p]; });   // project lists that failed in the same outage
   // Last-picked project if it is still listed (even with no pipelines: reopening it is intended), else the first listed one.
   // ⚠A self-only chip (Chouette clone, no history/session there) is never the default: a fresh clone opened its developer pipelines.
-  const has = ((PLS.projs.ok && PLS.projs.projects) || []).filter(x => !x.self_only || x.path === PLS.proj).map(x => x.path);
+  const has = (PLS.projs.projects || []).filter(x => !x.self_only || x.path === PLS.proj).map(x => x.path);
   if(has.length && !has.includes(PLS.proj) && PLS.pend !== PLS.proj) PLS.proj = has[0];   // a jump made before the list loaded keeps its project
   PLS.pend = '';
-  plPaint();
+  plPaint(!!old);   // ⚠a retry was asked for by no one: repaint as a poll (caret, open <select>)
 }
 // keep = background refresh (plRefresh): a failed fetch keeps the loaded list, and an unchanged or edit-held list is not replaced.
 // Returns false when nothing was stored (callers skip their repaint), true otherwise.
@@ -99,23 +105,25 @@ async function plLoad(proj, force, keep){
   PLS.busy[proj] = 1;
   let v;
   try{ v = await getJSON('/api/pipelines?proj=' + encodeURIComponent(proj)); }
-  catch(e){ v = { ok: false, msg: String((e && e.message) || e), status: e && e.status }; }
+  catch(e){ v = { ok: false, msg: fetchErrMsg(e), status: e && e.status }; }
   PLS.busy[proj] = 0;
   PLS.at[proj] = Date.now();
   const old = PLS.data[proj];
   // ⚠an edit started while the refresh was in flight must not be replaced either: re-check the hold after the await
-  if(keep && old && ((old.ok && !(v && v.ok)) || plEditHold(proj) || JSON.stringify(old) === JSON.stringify(v))) return false;
+  if(keep && old && ((old.ok && !(v && v.ok)) || (old.ok && plEditHold(proj)) || JSON.stringify(old) === JSON.stringify(v))) return false;
   PLS.data[proj] = v;
   const pk = document.activeElement && document.activeElement.closest ? document.activeElement.closest('[data-ppk]') : null;
+  const back = keep ? null : plGrip();
   plPaint(!!keep);   // ⚠a background refresh repaints as a poll: a plain repaint rebuilt an open Run panel under the caret / an open <select>
   const nb = pk && !pk.isConnected && typeof ppBtn === 'function' ? ppBtn(pk.dataset.ppk) : null;   // ⚠the repaint replaced the focused picker button: focus its successor
   if(nb && document.activeElement !== nb) nb.focus({ preventScroll: true });
+  if(back) back();
   return true;
 }
 // ⚠PLS.data had no expiry: a pipeline file edited on disk (agent change, added stage) never reached an open tab, and
 //   Pipelines read «3/3 done» while Timeline showed the added stage running. Callers re-list a stale project through plRefresh.
 const PL_STALE_MS = 30000;
-// Local work a refetch could wipe: plEnt rebuilds an entry whose file sha changed, dropping unsaved edits; a Save/Delete
+// Local work a refetch could disturb: unsaved edits (plEnt keeps them, but on the old sha: «Save» is then refused), a Save/Delete
 // preview, an open New/draft form, a save in flight or a drag all read the current list.
 function plEditHold(proj){
   if(PLS.saving || PLS.diff || PLS.del) return true;
@@ -125,8 +133,12 @@ function plEditHold(proj){
   return Object.keys(g).some(k => k.indexOf(proj + '\n') === 0 && g[k] && typeof plgKey === 'function' && plgKey(g[k].G) !== g[k].base);
 }
 // Loaded, older than PL_STALE_MS, not loading and no local edit held. A never-stamped entry counts as stale.
+// ⚠A failed list holds nothing an edit could lose: without its own branch it stayed failed for good in Edit mode. A refusal (4xx) keeps the slow pace.
 function plStale(proj, now){
-  return !!proj && !!PLS.data[proj] && !PLS.busy[proj] && now - ((PLS.at || {})[proj] || 0) > PL_STALE_MS && !plEditHold(proj);
+  const d = proj && PLS.data[proj];
+  if(!d || PLS.busy[proj]) return false;
+  const age = now - ((PLS.at || {})[proj] || 0);
+  return d.ok ? age > PL_STALE_MS && !plEditHold(proj) : age > (d.status >= 400 && d.status < 500 ? PL_STALE_MS : PL_PROJS_RETRY);
 }
 // Background re-list of a stale project (plPoll, Timeline tlPlOne). Returns plLoad's promise, or null when fresh.
 function plRefresh(proj, now){ return plStale(proj, now) ? plLoad(proj, true, true) : null; }
@@ -261,6 +273,7 @@ function plChips(){
 // Every person-driven project switch; ⚠a form built for one project (48e PLNEW/PLDRAFT/PLSTD) must not survive into another (typed draft text is dropped, as PLNEW always was).
 function plProjGo(p){
   if(p === PLS.proj) return false;
+  if(!(PLS.projs && PLS.projs.ok)) PLS.pend = p;   // picked before the list is here: plLoadProjs keeps it
   PLS.proj = p; lsSet('chouette.plproj', PLS.proj); PLNEW = null; PLDRAFT = null; PLSTD = false; PLS.std = ''; PLS.wf = null; PLS.diff = null; PLS.del = null; PLS.msg = ''; if(typeof plRecClose === 'function') plRecClose();
   PLRUN = null;   // ⚠48b plRunPanel matches by pipeline name only: a typed request followed into a same-named pipeline elsewhere
   PLS.nowPick = null;   // 48j stage pick; ⚠nowSid/runSel are per project (plProjPref): clearing them here wiped the destination's saved pick
@@ -353,7 +366,7 @@ function plBody(ov, hd){
   if(bp) return plBorrowBody(d, bp, plHeadRow(hd, names(null) + plNewBtn(!ps.length) + wfb) + plNewForm(), ov);
   // One suggestion at a time: a draft from the usual steps (48o) comes first; the name-based ones stay in the template list.
   if(!ps.length && (d.suggest || []).length && !(typeof plRecOver === 'function' && plRecOver(d.suggest))) return plSugBody(d, agc + plBorrowChips(d), hd);
-  if(!ps.length) return plTplPick() + plHeadRow(hd, names(null) + plNewBtn() + wfb) + plNewForm() + (PLS.msg ? '<div class=hidnote>' + esc(PLS.msg) + '</div>' : '');
+  if(!ps.length) return plTplPick() + plHeadRow(hd, names(null) + plNewBtn() + wfb) + plNewForm() + (PLS.msg ? '<div class=hidnote data-plmsg>' + esc(PLS.msg) + '</div>' : '');
   const p = plCur(), wt = typeof plWatchFor === 'function' && plWatchFor(p);   // wt = 48k Watch: Run only, file operations wait for «Edit»
   const mb = typeof plModeBtn === 'function' ? plModeBtn() : '';   // «Edit»/«Close» sits right before «Run»
   if(hd) hd.mb = true;
@@ -363,7 +376,7 @@ function plBody(ov, hd){
   if(!p.ok) return list + '<div class=hidnote>' + esc(T('The file breaks the schema — fix it by hand')) + '</div><ul class=plerrs>'
     + p.errs.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'
     + (p.from ? '' : '<div class=plbar><span class=plact><button class="wkrgb pldl" data-pldel' + (PLS.saving ? ' disabled' : '') + ' title="' + esc(T('Moves the file to the backup folder without reading it')) + '">' + esc(T('Force delete')) + '</button></span></div>')
-    + plDelPrev(p) + (PLS.msg ? '<div class=hidnote>' + esc(PLS.msg) + '</div>' : '');
+    + plDelPrev(p) + (PLS.msg ? '<div class=hidnote data-plmsg>' + esc(PLS.msg) + '</div>' : '');
   const models = d.models || [];
   const lv = plViewRun(PLS.proj, p.name), lt = lv ? (lv.lt || plLight(p.stages, lv.run)) : null;   // a run picked in the head menu, else the live one (48b)
   const cv = plCanvas(p, d, lt);
@@ -382,7 +395,7 @@ function plBody(ov, hd){
     + '<button class="wkrgb" data-plok' + (PLS.saving ? ' disabled' : '') + '>' + esc(T('Confirm')) + '</button>'
     + '<button class="wkrgb" data-plno>' + esc(T('Cancel')) + '</button></div></div>' : '';
   return list + bar + plUseLine(p) + (PLEVAL_OPEN === p.name ? plEvalPanel(ev) : '') + plDelPrev(p) + cv.html + (ov || '') + plRunPanel(p, models)
-    + (PLS.msg ? '<div class=hidnote>' + esc(PLS.msg) + '</div>' : '') + diff;
+    + (PLS.msg ? '<div class=hidnote data-plmsg>' + esc(PLS.msg) + '</div>' : '') + diff;
 }
 // Run = the primary filled button in both modes; dirty = disabled until saved.
 function plRunBtn(p, dirty){
@@ -406,7 +419,7 @@ function plWatchBody(p, d, row, hd, ov, mb){
   const act = '<span class=plact>' + (dirty ? '<span class=plwdirty>' + esc(T('Unsaved changes — Edit to save')) + '</span>' : '') + (mb || '') + plRunBtn(p, dirty) + '</span>';
   const head = plHeadRow(hd, row + ce.html + '<span class=plwrun>' + plLiveHead(lv, lt) + '</span>' + act);
   return head + plUseLine(p) + (PLEVAL_OPEN === p.name ? plEvalPanel(ce.ev) : '') + plNewForm() + cv.html + plWGrip('r') + plWatchOv(ov) + plRunPanel(p, d.models || [])
-    + (PLS.msg ? '<div class=hidnote>' + esc(PLS.msg) + '</div>' : '');
+    + (PLS.msg ? '<div class=hidnote data-plmsg>' + esc(PLS.msg) + '</div>' : '');
 }
 // Delete preview: what moves where (rule 7: moved to the backup folder, never deleted)
 function plDelPrev(p){
@@ -480,8 +493,9 @@ function paintPipe(box, fromPoll, fill){
   if(PLDRAG) return;                   // ⚠a repaint mid-drag would drop the dragged node
   if(document.body.classList.contains('dragging')) return;   // ⚠81i grip drag (list width): a poll repaint resets the dragged width
   plLoadProjs();
-  if(PLS.projs && !PLS.proj && typeof strDefProj === 'function') PLS.proj = strDefProj() || '';   // same default as «Structure»; not remembered until clicked
+  if(PLS.projs && PLS.projs.ok && !PLS.proj && typeof strDefProj === 'function') PLS.proj = strDefProj() || '';   // same default as «Structure»; not remembered until clicked
   if(PLS.projs) plLoad(PLS.proj, false);
+  if(fromPoll && typeof PLPRESS !== 'undefined' && PLPRESS) return;   // ⚠a poll between press and release replaced the pressed button: its click was lost (48d-pipeline-cv-input)
   const hv = !PLS.off && plHnOn();
   tbSlot('pipe', plViewSeg());   // sub-view switch lives in the header toolbar slot ('' clears it when only one view remains)
   if(!hv && !PLS.off && typeof plNowFollow === 'function') plNowFollow(SESS);   // 48j: select a newly started live run before head and body read the selection
@@ -534,40 +548,66 @@ function plSaveStages(E, p, order){
   });
   return S;
 }
+// The message line sits below the editor, out of the window on most sizes. ⚠After a press only, never on a poll repaint.
+function plMsgShow(){ const m = document.querySelector('.plw [data-plmsg]'); if(m && m.scrollIntoView) m.scrollIntoView({ block: 'nearest' }); }
+// What tells an edit made while a save was out. ⚠Without the card positions: our own re-wrap moves them; a person's move counts in E.placed.
+function plDraftKey(E){ return (E.placed || 0) + plgKey(Object.assign({}, E.G, { nodes: E.G.nodes.map(n => Object.assign({}, n, { ui: { color: (n.ui || {}).color } })) })); }
 async function plSave(write){
-  const p = plCur();
+  const p = plCur(), D = PLS.diff;
   if(!p || !plDirty(p.name) || PLS.saving || p.from) return;   // borrowed: saved only in its own project
+  if(write && !(D && D.body && D.name === p.name && D.body.proj === PLS.proj)) return;
   const E = plEnt(p), chk = plgCheck(E.G);
   if(chk.errs.length) return;
+  // ⚠«Confirm» sends the body of the preview: a window resize re-wraps the cards in between, so a second build wrote other positions.
+  const body = write ? Object.assign({}, D.body, { dry: false }) : JSON.parse(JSON.stringify({ proj: PLS.proj, name: p.name, base: E.sha, dry: true, defaults: E.G.defaults, use: E.G.use || '', rules: E.G.rules, guards: plgGuards(E.G, (PLS.data[PLS.proj]||{}).gate_modes), stages: plSaveStages(E, p, chk.order) }));
+  const key = write ? D.key : plDraftKey(E), G0 = write ? D.G : JSON.parse(JSON.stringify(E.G));   // the draft this body was built from
   PLS.saving = true; PLS.msg = ''; PLS.del = null; plRunDrop(); plPaint();   // one write preview at a time: Save replaces a Delete preview and the run request
   let r;
-  try{ r = await postJSON('/api/pipelines/save', { proj: PLS.proj, name: p.name, base: p.sha, dry: !write, defaults: E.G.defaults, use: E.G.use || '', rules: E.G.rules, guards: plgGuards(E.G, (PLS.data[PLS.proj]||{}).gate_modes), stages: plSaveStages(E, p, chk.order) }); }
-  catch(x){ r = x.body || { ok: false, err: String((x && x.message) || x) }; }
+  try{ r = await postJSON('/api/pipelines/save', body); }
+  catch(x){ if(x && x.status === 409) E.conflict = 1; r = x.body || { ok: false, err: String((x && x.message) || x) }; }
   PLS.saving = false;
+  if(PLS.proj !== body.proj){   // ⚠project switched meanwhile: a same-named pipeline there must not get this preview or its «Confirm»
+    if(write && r && r.ok && !r.demo){ plWritten(E, plDraftKey(E) !== key ? G0 : null, r.sha); delete PLS.data[body.proj]; }
+    plPaint(); return;
+  }
+  plCommitField();
+  const newer = !!(r && r.ok) && plDraftKey(E) !== key;
   if(!r || !r.ok){ PLS.msg = T('Could not save') + ' — ' + (r && (r.err || r.error || r.why) ? TE(r) : '') + (r && r.errs ? ' (' + r.errs.join(' · ') + ')' : ''); PLS.diff = null; }
-  else if(!write) PLS.diff = { name: p.name, text: r.diff || '' };
-  else { PLS.diff = null; PLS.msg = T('Saved · backup') + ' ' + (r.backup || ''); await plLoad(PLS.proj, true); if(typeof plModeSet === 'function') plModeSet('watch', true); }   // a confirmed save ends the edit
+  else if(!write && newer) PLS.msg = T('The draft changed — preview it again');
+  else if(!write) PLS.diff = { name: p.name, text: r.diff || '', body: body, key: key, G: G0 };
+  else { PLS.diff = null; PLS.msg = T('Saved · backup') + ' ' + (r.backup || ''); if(!r.demo) plWritten(E, newer ? G0 : null, r.sha); await plLoad(PLS.proj, true); if(!newer && typeof plModeSet === 'function') plModeSet('watch', true); }   // a confirmed save ends the edit
+  if(newer){ plPaintKeep(write ? null : plMsgShow); return; }   // the person is still editing: no focus jump
   plPaint(); plRefocus('[data-plok]:not([disabled])', '[data-plsave]:not([disabled])', '[data-ppk="plsel"]');   // awaited load: a later repaint would drop focus again
   const dv = !write && PLS.diff && document.querySelector('.plw .pldiff');   // refocus uses preventScroll: the preview + Confirm sat below the fold
   if(dv && dv.scrollIntoView) dv.scrollIntoView({ block: 'nearest' });
+  if(!r || !r.ok) plMsgShow();
+}
+// After a write the entry is clean and follows the file. G0 = what was written, given when the draft has newer edits: they stay, unsaved, on the new sha.
+function plWritten(E, G0, sha){
+  if(!G0){ E.base = plgKey(E.G); return; }
+  [E.G, G0].forEach(G => G.nodes.forEach(n => { const o = plgNode(G0, n.id); if(o) n.t0 = o.title; }));   // ⚠t0 = title in the file, now the written one
+  E.base = plgKey(G0); E.sha = sha || E.sha;
 }
 async function plDelete(write){
   const p = plCur();
   if(!p || PLS.saving || p.std || (!p.sha && p.ok) || p.from) return;   // ⚠unsaved drafts (std/suggest) have no file (no sha); borrowed rows are deleted only in their own project; an unreadable file (!ok, no sha) is still force-deletable
+  const proj = PLS.proj, ek = plEntKey(p.name);
   PLS.saving = true; PLS.msg = ''; PLS.diff = null; plRunDrop(); plPaint();
   let r;
-  try{ r = await postJSON('/api/pipelines/delete', { proj: PLS.proj, name: p.name, dry: !write }); }
+  try{ r = await postJSON('/api/pipelines/delete', { proj, name: p.name, dry: !write }); }
   catch(x){ r = x.body || { ok: false, err: String((x && x.message) || x) }; }
   PLS.saving = false;
+  if(PLS.proj !== proj){ if(write && r && r.ok){ delete PLS.g[ek]; delete PLS.data[proj]; } plPaint(); return; }   // as in plSave
   if(!r || !r.ok){ PLS.del = null; PLS.msg = T('Could not delete') + ' — ' + (r && (r.err || r.error || r.why) ? TE(r) : ''); }
   else if(!write) PLS.del = { name: p.name, path: r.path || '', to: r.to || '' };
   else {
-    PLS.del = null; delete PLS.g[plEntKey(p.name)];
+    PLS.del = null; delete PLS.g[ek];
     PLS.msg = T('Deleted · backup') + ' ' + (r.backup || '');
     PLS.sel = '';   // plCur falls back to the first remaining pipeline
     PLS.projs = null; await Promise.all([plLoadProjs(), plLoad(PLS.proj, true)]);
   }
   plPaint(); plRefocus('[data-pldelok]:not([disabled])', '[data-pldel]:not([disabled])', '[data-ppk="plsel"]', '[data-plnewm]');
+  if(!r || !r.ok) plMsgShow();
 }
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;
@@ -576,7 +616,7 @@ document.addEventListener('click', e => {
   if(e.target.closest('[data-plprojadd]')) return plBrOpen();
   const ap = e.target.closest('[data-plap]');
   if(ap){ const a = (PLS.data[PLS.proj] || {}).apply; if(a && ap.dataset.plap !== a.mode) plApplySet(ap.dataset.plap); return; }
-  if(e.target.closest('[data-plsave]')) return plSave(false);
+  if(e.target.closest('[data-plsave]')) return PLHELD && PLHELD.bad ? undefined : plSave(false);   // a refused stage name: its message shows, not a preview without it
   if(e.target.closest('[data-plok]')) return plWatchOn() ? undefined : plSave(true);   // 48k Watch never confirms a write
   if(e.target.closest('[data-plno]')){ PLS.diff = null; plPaint(); return; }
   if(e.target.closest('[data-pldel]')) return plDelete(false);
@@ -590,6 +630,7 @@ function plResetEnt(p){
   const k = plEntKey(p.name), O = PLS.g[k];
   delete PLS.g[k];
   plViewCarry(plEnt(p), O);
+  if(O && O.conflict) plLoad(PLS.proj, true);   // ⚠the server refused the sha of this list: without a fetch every later Save is refused too
 }
 // Pipeline combobox pick / borrowed run chip (48h): opens that pipeline; «sug:k» = an unsaved suggestion (48e plSugBody).
 function plSelPick(v){

@@ -149,6 +149,41 @@ const srv = () => vm.runInContext("MPSRV = {ok: true, keys: {port: {value: 8800,
 })();
 """
 
+# A repaint during the confirm puts the stored value (or the draft) back into the input; GET is the file as it is now.
+DRAFT = i18n_prelude("'en'", ("T", "KE", "TE")) + js_fn("fetchErrMsg") + r"""
+const fs = require('fs'), vm = require('vm'), path = require('path');
+const R = {}, ASK = [], POSTS = [], INP = {value: ''};
+let GET = null, POST = null;
+const c = {T, TE, fetchErrMsg, softErr: () => {}, UIS: {getItem: () => null, setItem(){}, removeItem(){}}, esc: String, setTimeout: () => 0,
+  document: {documentElement: {dataset: {}}, getElementById: () => null, querySelector: () => INP},
+  paintCfg: () => { INP.value = vm.runInContext("K in MPDRAFT ? MPDRAFT[K] : String(MPSRV.keys[K].value)", c); },
+  uiConfirm: async (t, o) => { ASK.push(o.body); c.paintCfg(); return true; },
+  getJSON: async () => GET(), postJSON: async (u, b) => { POSTS.push(b); return POST(b); }};
+vm.createContext(c);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'web', 'js', '90b-mypref.js'), 'utf8'), c);
+const run = async (key, val, typed, call) => {
+  c.K = key; ASK.length = POSTS.length = 0; INP.value = typed;
+  vm.runInContext("MPDRAFT[K] = undefined; delete MPDRAFT[K]; MPERR = {}; MPDONE = {}; MPACON = null; MPSRV = " + JSON.stringify({ok: true, cc_path: '/p', keys: {[key]: val}}), c);
+  await vm.runInContext(call, c);
+  return {ask: ASK.slice(), posts: POSTS.slice(), draft: vm.runInContext("K in MPDRAFT ? MPDRAFT[K] : null", c), input: INP.value,
+    err: vm.runInContext("MPERR[K] ? mpErrTxt(MPERR[K]) : ''", c)};
+};
+const port = {value: 8800, default: 8799, src: 'file'}, win = v => ({value: v, path: '/p'}), down = () => { throw new TypeError('Failed to fetch'); };
+const APPLY = "mpCcSet('cc_compact_window', null)";
+(async () => {
+  POST = down;
+  R.fail = await run('port', port, '9000', "mpSrvSet('port', false)");
+  R.reset = await run('port', port, '9000', "mpSrvSet('port', true)");
+  POST = b => ({ok: true, value: b.value, files: []});
+  GET = () => ({ok: true, cc_path: '/p', keys: {cc_compact_window: win(300000)}});
+  R.outside = await run('cc_compact_window', win(450000), '450000', APPLY);   // typed = cached, the file says 300000
+  R.already = await run('cc_compact_window', win(450000), '300000', APPLY);   // typed = the file's own value
+  GET = down;
+  R.noread = await run('cc_compact_window', win(450000), '300000', APPLY);
+  process.stdout.write(JSON.stringify(R));
+})().catch(e => { process.stderr.write(String(e && e.stack || e)); process.exit(1); });
+"""
+
 
 # 3 s re-read after a Claude Code write: a revert / failed re-read note never decays to «Checking…» and follows LANG.
 REREAD = "let LANG = 'en';\n" + i18n_switch(("T", "KE", "TE")) + r"""
@@ -415,6 +450,45 @@ class SrvConfirm(unittest.TestCase):
         self.assertEqual(R["pending"], [1, 0, 0, "Change", True])   # dialog open: no POST, no repaint yet
         self.assertEqual(R["cancel"], [0, 1, False, 0])              # Cancel/Esc: draft dropped, repainted once, nothing posted
         self.assertEqual(R["ok"], [1, [["/api/prefs/set", "port", 9000]], 1])
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class DraftAndReread(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        r = subprocess.run(node_e("const ROOT = %s;\n" % json.dumps(ROOT) + DRAFT), capture_output=True, text=True, timeout=20, encoding="utf-8")
+        if r.returncode != 0:
+            raise AssertionError(r.stderr)
+        cls.R = json.loads(r.stdout)
+
+    def test_failed_save_keeps_the_typed_text(self):
+        f = self.R["fail"]
+        self.assertEqual((len(f["ask"]), f["posts"][0]["value"]), (1, 9000))
+        self.assertEqual((f["draft"], f["input"]), ("9000", "9000"))
+        self.assertEqual(f["err"], "Save failed: check the server")   # not the browser's «Failed to fetch»
+
+    def test_failed_reset_stores_no_draft(self):
+        self.assertEqual((len(self.R["reset"]["posts"]), self.R["reset"]["draft"]), (1, None))
+
+    def test_compaction_apply_compares_with_the_file_now(self):
+        o = self.R["outside"]
+        self.assertEqual(len(o["ask"]), 1)
+        self.assertIn("300000\n→ 450000", o["ask"][0])
+        self.assertEqual([p["value"] for p in o["posts"]], [450000])
+        self.assertEqual((self.R["already"]["ask"], self.R["already"]["posts"]), ([], []))
+
+    def test_compaction_apply_goes_on_when_the_reread_fails(self):
+        n = self.R["noread"]
+        self.assertIn("450000\n→ 300000", n["ask"][0])
+        self.assertEqual([p["value"] for p in n["posts"]], [300000])
+
+    def test_no_raw_browser_error_text_in_settings(self):
+        for f in ("90b-mypref", "90c-features", "90d-mailwatch", "90e-diag", "90f-hookconn"):
+            with open(os.path.join(ROOT, "web", "js", f + ".js"), encoding="utf-8") as fh:
+                s = fh.read()
+            with self.subTest(file=f):
+                self.assertNotRegex(s, r"\(e && e\.message\) \|\| e")
+                self.assertIn("fetchErrMsg(e)", s)
 
 
 if __name__ == "__main__":

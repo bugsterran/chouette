@@ -3,9 +3,11 @@ selfcheck makes no decision on rows whose account's official lookup is unknown.
 
 No live files or clock: sessions_health globals (_WARN_LOG, _THREAD_DEAD, time, agent_view, ...) are replaced.
 """
+import shutil
 import types
 import unittest
 
+from tests import test_health_banner_js as strip_js
 from tests._load import chouette
 from tests.test_i18n_srv2 import PARTS
 
@@ -58,7 +60,7 @@ class Banner(_Patch):
         self.assertTrue(by["agents"]["msgEn"].endswith("in a terminal to see why"))
         self.assertEqual(by["bus"]["tv"][-1]["msg"], "check free disk space and permissions of the data folder")
         self.assertEqual(by["hooks:gm"]["tv"], [{"msg": "m"}])          # its text already says what to do
-        self.assertEqual(by["receipts:1"]["tv"][-1]["msg"], "restart those sessions; their mailbox MCP server writes no receipts")
+        self.assertEqual(by["receipts:1"]["tv"][-1]["msg"], "restart those sessions if they are still open; their mailbox MCP server writes no receipts")
         self.assertEqual(h["diag"], [])
 
     def test_log_entry_not_mutated(self):
@@ -68,6 +70,15 @@ class Banner(_Patch):
     def test_every_action_has_ko(self):
         acts = {a for a in ss.BANNER_KEEP.values() if a}
         self.assertEqual(acts - set(PARTS), set())
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class StripIds(unittest.TestCase):
+    def test_full_id_list_is_in_the_tooltip_only(self):
+        R = strip_js.run("HLTH = {warns: [{key: 'bus', msg: 'B', at: 1}, {key: 'receipts:1', msg: 'M a +1 more', ids: 'a, b', at: 1}]};"
+                         " buildHealth(); R.h = EL.html; R.t = EL.title.split('\\n').slice(1);")
+        self.assertEqual(R["t"], ["M a +1 more · a, b · 1m", "B · 1m"])
+        self.assertNotIn("a, b", R["h"])
 
 
 class SelfcheckAccounts(_Patch):

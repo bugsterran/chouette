@@ -50,7 +50,7 @@ function railPeekEnd(){ if(!railPeek) return false; railPeek = false; railShow(f
 // Outside press ends a peek; presses inside the rail (incl. the attention list) do not.
 function railPeekOut(t){ return railPeek && !(t && t.closest && t.closest('#rail,#rattnl')); }
 function railCloseOver(){
-  if(!railOpen || railMode(innerWidth, railOpen) !== 'overlay') return false;
+  if(!railOpen || (!railPeek && railMode(innerWidth, railOpen) !== 'overlay')) return false;   // a peek closes at any width; a pinned-open wide rail stays
   const o = railOpener;
   if(!railPeekEnd()) railSet(false);
   const t = railBackTo(o, document.getElementById('railtg')); if(t) t.focus({preventScroll: true});

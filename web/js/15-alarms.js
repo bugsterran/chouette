@@ -44,6 +44,9 @@ function apolLoad(){
 }
 let APOL = apolLoad();
 function apolSave(){ lsSetJson('mbAlertPolicy', APOL); }
+// Another page saved the policy: re-read it, or the next change here writes the old one back. ⚠Never write from this listener (two pages would ping-pong).
+function apolSync(ks){ if((ks || []).includes('mbAlertPolicy')){ APOL = apolLoad(); buildAlarm(); } }
+try{ UIS.onChange(apolSync); }catch(e){ softErr('apolSync', e); }
 // ⚠Unknown future kinds: 'list' unless the preset is «Everything» (everything badges).
 function apolOf(kind){ return APOL.kinds[kind] || (APOL.preset === 'all' ? 'badge' : 'list'); }
 // Newest-first cards -> groups. With grouping on, same cwd+kind within 30 min of the group's newest card merge.

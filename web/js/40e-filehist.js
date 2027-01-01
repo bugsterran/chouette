@@ -112,6 +112,7 @@ function fhClose(){
   FHP = null; fhSeq++; fhPaint();
   const r = FHP_RET; FHP_RET = null;
   if(r && r !== document.body && r.isConnected && typeof r.focus === 'function') r.focus({ preventScroll: true });
+  else if(r && !r.isConnected) kbHold('.mvb[data-mv="' + mainView + '"]');   // a jump to the Timeline repainted the opener away
 }
 function fhClick(ev){
   const t = ev.target;

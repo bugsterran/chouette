@@ -514,6 +514,21 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⚠Group headers and «+n more» carry no `data-i` and never enter `cpRows`: ↑/↓ and the click handler index `cpRows` directly.
 - ⚠Search only names and metadata: pipeline `use`/`rules`/stage task and tool file text stay out of every `hay` (rule 1).
 
+## One Esc closes one layer: the Cmd+K palette and «Saved views» (`40-sessions.js` cpEsc · `97-saved-views.js` vwEsc)
+- Cause: every layer has its own document keydown listener, so file order decided who saw Esc: one press closed the palette and Alerts or «Run» together, or only the status-bar popover under the palette.
+- ⇒ `cpEsc` listens on window capture and stops the event while the palette is open; `vwEsc` is document capture like the 08-ui-kit popovers.
+- ⚠The shared dialog (08c) must register first on window capture or it loses its Esc to the palette (`tests/test_overlay_solo_js.py` takes the order from the page).
+- ⚠Do not put «Saved views» in `popReg`: its opener calls `ovCloseAll('vw')` right after opening and would close it again.
+
+## Preferences with two pages open (`15-alarms.js` apolSync · `20-session-state.js` sessFilSync · `41-sesdrawer.js` sesdrSave)
+- Cause: a preference read once at load and written back whole put the other page's old fields back (alert level, drawer pin, session filter).
+- ⇒ Re-read it in `UIS.onChange`, or write only the key that changed.
+- ⚠An `onChange` listener never writes a preference: two pages would answer each other for ever (`tests/test_prefs_two_pages_js.py`).
+
+## `kbHold` after hiding the focused node (`97` vwApply · `98b` tourEnd)
+- Cause: an element hidden with `hidden` or `display:none` stays `document.activeElement` until the next frame; `kbHold` sees focus outside BODY and gives up, then focus falls to BODY.
+- ⇒ `blur()` the hidden node first. A node removed by `innerHTML` needs nothing.
+
 ## Demo values come from one hash stream (`chouette/demo_data.py` `_Seq`)
 - Cause: demo_data and demo_git still drew from `random.Random` under `# nosec B311` after demo.py moved to the SHA-256 `_Seq`.
 - ⇒ `_Seq` (randint · choice · sample) lives in demo_data; demo.py and demo_git import it. Values changed, so the demo screen baseline was refreshed.

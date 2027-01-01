@@ -144,8 +144,8 @@ function tkRange(){
       + lnh + dth
       // Mix + models | projects side by side when #feed is wide (`.split2`, container query in 50-layout-feed.css).
       + '<div class="bsp'+(mixh || moh ? ' split2' : '')+'"><div>' + mixh + moh + '</div><div>'
-      + (!rr.length ? tkNone() : '<table class=brt><thead><tr><th>'+esc(T('Project'))+'</th><th class=brv>'+esc(T('Tokens'))+'</th><th></th><th class=brv>'+esc(T('Cost'))+'</th><th class=brv>'+esc(T('Share'))+'</th></tr></thead><tbody>'
-      + rr.map((x,i) => '<tr><td class=brn><span style="color:'+wkc(i)+'">■</span> '+esc(TN(x.name))+'</td>'
+      + (!rr.length ? tkNone() : '<table class="brt rtpj"><thead><tr><th>'+esc(T('Project'))+'</th><th class=brv>'+esc(T('Tokens'))+'</th><th></th><th class=brv>'+esc(T('Cost'))+'</th><th class=brv>'+esc(T('Share'))+'</th></tr></thead><tbody>'
+      + rr.map((x,i) => '<tr><td class=brn title="'+esc(TN(x.name))+'"><span style="color:'+wkc(i)+'">■</span> '+esc(TN(x.name))+'</td>'
           + '<td class=brv>'+fmtTok(x.tok)+'</td><td class=brg>'+bar(x.tok, rmx, wkc(i))+'</td>'
           + '<td class=brv>'+tkCost(x)+'</td>'
           + '<td class=brv>'+(tt ? fmtPct(x.tok/tt*100) : '—')+'</td></tr>').join('')

@@ -57,6 +57,14 @@ class KbHelpTourFocus(unittest.TestCase):
                         "process.stdout.write(JSON.stringify({inHelp, back: document.activeElement === opener}));")
         self.assertEqual(R, {"inHelp": True, "back": True})
 
+    def test_tour_end_with_a_replaced_opener_focuses_the_open_tab(self):
+        # The tour switches tabs, which rebuilds the tab button it was opened from.
+        R = self.run_js("const H = []; const kbHold = s => H.push([s, document.activeElement === document.body]);"
+                        "opener.focus(); tourOpen(0); opener.isConnected = false; const inb = mk('button'); EL.tour.contains = x => x === inb;"
+                        "inb.blur = () => { document.activeElement = document.body; }; inb.focus(); mainView = 'struct'; tourEnd();"
+                        "process.stdout.write(JSON.stringify(H));")
+        self.assertEqual(R, [['.mvb[data-mv="pipe"]', True]])
+
 
 if __name__ == "__main__":
     unittest.main()

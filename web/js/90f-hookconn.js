@@ -15,7 +15,7 @@ async function hcLoad(force){
   if(!hcOn() || HC_LD || (HC && !force && Date.now() - HC_AT < HC_TTL)) return;
   HC_LD = true;
   let r = null;
-  try{ r = await getJSON('/api/hooks/connect'); }catch(e){ r = { err: String((e && e.message) || e) }; }
+  try{ r = await getJSON('/api/hooks/connect'); }catch(e){ r = { err: fetchErrMsg(e) }; }
   HC = r && r.ok ? r : { err: String((r && (r.err || r.error)) || '?') }; HC_AT = Date.now(); HC_LD = false;
   hcPaint();
   if(HC_AGAIN){ HC_AGAIN = false; hcLoad(true); }
@@ -73,7 +73,7 @@ function hcPaint(){
   if(typeof buildTodo === 'function') buildTodo();   // header chip follows every reload, «Later» and «Apply» without a page reload
 }
 const hcErr = e => e && e.status === 409 ? T('The file changed since the preview. Preview again.')
-  : T('Could not connect') + ': ' + String((e && e.body && TE(e.body)) || (e && e.message) || e);
+  : T('Could not connect') + ': ' + String((e && e.body && TE(e.body)) || fetchErrMsg(e));
 // A failed second write (pi) carries the first file's backup(s): ⚠shown so the person can undo the half-done write.
 const hcBak = e => { const b = e && e.body; const L = b && Array.isArray(b.backups) ? b.backups : (b && b.backup ? [b.backup] : []); return L.filter(x => typeof x === 'string' && x).join(', '); };
 async function hcAct(a, p){

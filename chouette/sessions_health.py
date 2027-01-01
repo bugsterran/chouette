@@ -8,7 +8,7 @@ from chouette import claude_roots, hook_managed
 from chouette.config import CFG, IS_WIN
 from chouette.warn import SOFT_WIN_S, WARN_TTL_S, _SOFT, _THREAD_DEAD, _WARN_LOG, _warn_lock, warn_once, warn_resolved
 from chouette.ident import _sid8
-from chouette.mail_receipts import check as receipts_check
+from chouette.mail_receipts import all_ids as receipts_ids, check as receipts_check
 from chouette.live import (_STALE_LABEL, _STALE_SHOW_S, _sid_claim_stale, _stale, _stale_lock, agent_view,
                         mailbox_watches, sid_alive)
 from chouette.live_agents import agent_view_unknown
@@ -22,7 +22,7 @@ _FILE = "fix or remove that file"
 BANNER_KEEP = {
     "thread:": "restart Chouette",
     "hooks:": None,
-    "receipts:": "restart those sessions; their mailbox MCP server writes no receipts",
+    "receipts:": "restart those sessions if they are still open; their mailbox MCP server writes no receipts",
     "agents-nobin": "install Claude Code or add it to PATH",
     "agents": "run `claude agents --json` in a terminal to see why",
     "selfcheck-dead": None, "selfcheck-live": None,
@@ -197,6 +197,10 @@ def health():
         soft = sorted(({"key": k, "n": v.get("n") or 0, "last": v.get("last") or 0}
                        for k, v in _SOFT.items() if (v.get("last") or 0) >= _scut),
                       key=lambda x: -x["last"])
+    for w in warns:                  # ⚠outside _warn_lock: receipts_ids takes the receipts lock, which comes first
+        ids = receipts_ids(w.get("key"))
+        if ids:
+            w["ids"] = ids           # only receipt warnings, and those are copies (_with_action)
     # ★**Staleness**, separate from tier 2 (2026-09-21) — puts "currently using the previous value" on the banner.
     #   ⚠`at` is **the last success time (absolute)**. Elapsed seconds are counted by the screen per the ⚠ above.
     #   ⚠Only fallbacks taken within the recent `_STALE_SHOW_S` — collectors not called since are not left as stale.

@@ -172,6 +172,10 @@ function tourEnd(){
   try{ UIS.setItem(TOUR_KEY, '1'); }catch(e){ softErr('tourDone', e); }
   if(tourFrom && mainView !== tourFrom) try{ setMainView(tourFrom); }catch(e){ softErr('tourBackTab', e); }
   if(tourBack && tourBack.isConnected && tourBack.focus) tourBack.focus({preventScroll: true});
+  else if(tourBack){   // the opener was repainted away while the tour switched tabs
+    const a = document.activeElement; if(a && root.contains(a)) a.blur();   // ⚠a hidden node keeps focus until the next frame, and kbHold acts only on BODY
+    kbHold('.mvb[data-mv="' + mainView + '"]');
+  }
   tourBack = null;
 }
 function tourCopy(btn, text){

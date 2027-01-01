@@ -257,14 +257,15 @@ async function loadWkRange(force, retry){
   const now = Date.now();
   if(!force && now - wkrAt < 60000) return;      // 1 min — server aggregates refresh every 2-3 min (local index)
   wkrAt = now;
-  const pk = typeof acctPick === 'function' ? acctPick('tok') : '';
+  const pk = typeof acctPick === 'function' ? acctPick('tok') : '', want = WKRANGE;
   try{
     const r = await getJSON('/api/wkuse?range=' + WKRANGE + (pk ? '&acct=' + encodeURIComponent(pk) : ''));
+    if(want !== WKRANGE) return;   // ⚠a late reply for another period would paint its totals under the new button; the newer call owns wkrWatch
     // ⚠A reply for an older pick lands after the switch — painting it would show another account's totals.
     if(String((r && r.acct) || '') !== (typeof acctPick === 'function' ? acctPick('tok') : '')) return;
     WKR = r;
   }
-  catch(e){ WKR = keepGood(WKR, 'Could not fetch'); }   // last good totals stay (46-tokens-tab.js)
+  catch(e){ if(want !== WKRANGE) return; WKR = keepGood(WKR, 'Could not fetch'); }   // last good totals stay (46-tokens-tab.js)
   paintToken();
   // ⚠Watcher retries keep the one running timer (recreating it reset `n`, so the cap never tripped); stop only once settled.
   if(retry){ if(!WKR || WKR.at || WKR.err) clearInterval(wkrWatch); return; }

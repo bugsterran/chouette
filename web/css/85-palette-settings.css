@@ -30,6 +30,9 @@ html[data-ui=next][data-ui] .cmdkc{color:var(--nx-t3)}
 html[data-ui=next][data-ui] :is(.cmdkg,.cmdkmore){color:var(--nx-t2)}
 /* ⚠Pipeline/tool names can be long: let them shrink with an ellipsis inside the 520px box instead of pushing it wider. */
 .cmdkx .cmdkp,.cmdkx .cmdks{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Session row: a long project name is cut, so state and model stay in the box. ⚠The path starts at 0 and grows: sharing the shrink cut short names by a sub-pixel, which already draws an ellipsis */
+.cmdki:not(.cmdkx) .cmdkp{flex:0 1 auto;min-width:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmdki:not(.cmdkx) .cmdkc{flex:1 1 0;text-align:right}
 :is(.sxw,.atr).cphit{outline:1px solid #8ab4ff;outline-offset:2px;border-radius:5px}
 @media(max-width:640px){.col{max-width:90%}}
 /* Settings modal behind the header gear (#gear). ⚠[hidden] must win over display:flex, hence the explicit rule. */

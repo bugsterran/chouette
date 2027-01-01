@@ -25,7 +25,7 @@ function tlHovHtml(el){
   add('Type', esc(g.sess ? (g.plat && g.plat !== 'cc' ? platName(g.plat)+' ' : '') + T('Session') : g.type) + (g._par > 1 ? ' <s>'+g._pi+'/'+g._par+'</s>' : ''), 'kind');
   add('Status', st);
   if((g.sess || g.plat) && (r.model || (live && live.model))) add('Model', esc(r.model || live.model));
-  add('Time', hh(r.start)+' ~ '+hh(r.end)+' <s>'+mn(r.end - r.start)+'</s>', 'span');
+  add('Time', tlHhR(r.start, r.end)+' <s>'+mn(r.end - r.start)+'</s>', 'span');
   if(g.sess && !bar) add('Active', U(h.act || 0, 'm') + ' <s>'+TV({msg: '{n} spans', vars: {n: h.nSeg}})
       + (g.items.length > 1 ? ' · ' + TV({msg: '{n} sessions', vars: {n: g.items.length}}) : '')+'</s>');
   else add('Active', mn(actOf(r)) + (!bar && g.items.length > 1
@@ -33,7 +33,7 @@ function tlHovHtml(el){
   if(bar){                                   // Segment under the pointer — merged here instead of a second tooltip
     const ps = (r.segs && r.segs.length) ? r.segs : [[r.start, r.end]], si = +el.dataset.tls, p = ps[si];
     if(p){ const tkv = (r.segs && r.segs.length) ? ((r.tks && r.tks[si]) || 0) : (r.tk || 0);
-      add('This span', hh(p[0])+' ~ '+hh(p[1])+' <s>'+mn(p[1] - p[0])+' · '+(tkv ? fmtTok(tkv) : esc(T('no token records')))+'</s>'); }
+      add('This span', tlHhR(p[0], p[1])+' <s>'+mn(p[1] - p[0])+' · '+(tkv ? fmtTok(tkv) : esc(T('no token records')))+'</s>'); }
   }
   const tkAll = (g.sess && !bar) ? h.tkSum : r.tk;
   add('Tokens', (tkAll ? fmtTok(tkAll) : '') + (!bar && !g.sess && g.items.length > 1 && h.tkSum ? ' <s>'+esc(T('Total'))+' '+fmtTok(h.tkSum)+'</s>' : ''));
@@ -204,6 +204,12 @@ function paintTl(){
 }
 // en uses the CLK 12h clock like the rest of the page (24h here beside «4:00 PM» elsewhere read as two clocks)
 function tlHh(sec){ return LANG === 'en' ? CLK(new Date(sec * 1000)) : hhmm(sec); }
+// ⚠Hover ranges: a bare clock on another day's span reads as today. One other day = its date once, two days = both dates.
+function tlHhR(a, b, now, sep){
+  const at = s => new Date(s * 1000), day = s => at(s).toDateString(), md = s => (at(s).getMonth() + 1)+'/'+at(s).getDate()+' ';
+  const two = day(a) !== day(b), old = two || day(a) !== day(now || Date.now() / 1000);
+  return (old ? md(a) : '') + tlHh(a) + (sep || ' ~ ') + (two ? md(b) : '') + tlHh(b);
+}
 function tlRange(d, rows){
   // ★Horizontal range is fixed to **the requested window** (2026-09-02: shrinking to 1 hour changed nothing).
   // Before, it started at the oldest bar's start, so one agent started before the window stretched the whole axis.
@@ -368,7 +374,7 @@ function tlCarve(drawn, l0, r0){
   return ps;
 }
 function tlIdle(d, drawn, pct){
-  const hh = tlHh, carve = (l0, r0) => tlCarve(drawn, l0, r0);
+  const carve = (l0, r0) => tlCarve(drawn, l0, r0);
   // ★**Idle bands** (approved 2026-09-21 · server `_idle_gaps`). Time that is not sleep and has no bar.
   // ⚠The server guarantees zero overlap, but that is **data** — on screen the bar minimum width (TLBMINW)
   // spreads short fragments sideways (the trap already hit with sleep bands). **Trim the band** the same way.
@@ -380,7 +386,7 @@ function tlIdle(d, drawn, pct){
     // ⚠The tooltip uses the **original span** (same reason as sleep bands — writing each piece's own length would
     // state the same idle period with several numbers).
     const tip = esc(TV({msg: 'Idle {n}m', vars: {n: Math.max(1, Math.round((iv[1]-iv[0])/60))}}) + ' · '
-          + hh(iv[0])+'~'+hh(iv[1]));
+          + tlHhR(iv[0], iv[1], 0, '~'));
     for(const p of carve(l, l + w)){
       const pw = p[1] - p[0];
       if(pw < 0.05) continue;                // ⚠Drop dust pieces (they look like dots)
@@ -391,7 +397,6 @@ function tlIdle(d, drawn, pct){
   return idleb;
 }
 function tlNaps(d, drawn, pct){
-  const hh = tlHh;
   let napb = '';
   for(const np of (d.naps || [])){
     const l = Math.max(0, pct(np[0])), w = Math.min(100, pct(np[1])) - l;
@@ -399,7 +404,7 @@ function tlNaps(d, drawn, pct){
     const mm = Math.max(1, Math.round((np[1] - np[0]) / 60));
     // ⚠Tooltip and text use the **original sleep span** — writing each piece's own length would state the same sleep
     // several times with different numbers (there is only one real sleep).
-    const tip = esc(TV({msg: 'Asleep {n}m', vars: {n: mm}}) + ' · '+hh(np[0])+'~'+hh(np[1])
+    const tip = esc(TV({msg: 'Asleep {n}m', vars: {n: mm}}) + ' · '+tlHhR(np[0], np[1], 0, '~')
           + '\n' + T('The Mac was asleep here — an empty record is expected'));
     for(const p of tlCarve(drawn, l, l + w)){
       const pw = p[1] - p[0];

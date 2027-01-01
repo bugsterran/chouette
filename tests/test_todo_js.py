@@ -93,6 +93,16 @@ class TodoAddBox(unittest.TestCase):
         self.assertIn("maxlength=200 ", o[0])   # before GET answers: the server default
         self.assertIn("maxlength=120 ", o[1])
 
+    def test_failed_refresh_keeps_the_list_below_the_error(self):
+        pre = "stodoSet({'/r': {o: 1, w: 0, d: 0}}); STODO_OPEN.add('|/r'); const L = () => stodoLayer({cwd: '/r'}), out = [];"
+        o = _js(pre + "STODO_DATA['/r'] = {sig: '1,0,0', at: Date.now(), items: [{i: 1, s: ' ', t: 'kept', h: 'a'}], days: [{day: '2026-01-01', added: ['dated']}], err: true};"
+                "out.push(L()); STODO_DAY.add('|/r'); out.push(L()); STODO_DAY.clear(); STODO_DATA['/r'] = {sig: '1,0,0', at: Date.now(), err: true}; out.push(L());"
+                "console.log(JSON.stringify(out));")
+        err = "Could not read the to-do list"
+        self.assertLess(o[0].index(err), o[0].index("kept"))
+        self.assertLess(o[1].index(err), o[1].index("dated"))
+        self.assertIn(err + "</div></div></div>", o[2])   # no list yet: the error alone
+
     def test_failed_post_keeps_text_and_shows_reason(self):
         o = _js(_key("() => Promise.reject(Object.assign(new Error('text too long'), {status: 400}))"))
         self.assertEqual(o["v"], " buy milk ")

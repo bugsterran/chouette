@@ -66,6 +66,16 @@ class WorkTabFetchSeq(unittest.TestCase):
         """)
         self.assertEqual(out["opts"], [{"timeout": 15000}])
 
+    def test_browser_error_text_is_not_shown(self):
+        out = run("""
+            wtFetch({key: 'k', cwd: '/w', tid: 'a1'}, 1);
+            PEND[0].rej(new TypeError('Failed to fetch')); await tick(); R.net = wtData.k.msg;
+            wtFetch({key: 'k', cwd: '/w', tid: 'a1'}, 1);
+            PEND[1].rej(Object.assign(new Error('HTTP 403'), {status: 403})); await tick(); R.http = wtData.k.msg;
+        """)
+        self.assertEqual(out, {"net": "Could not fetch — check the server (click the tab again to retry)",
+                               "http": "Could not fetch — HTTP 403 (click the tab again to retry)"})
+
 
 if __name__ == "__main__":
     unittest.main()

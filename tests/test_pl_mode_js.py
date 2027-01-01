@@ -430,7 +430,7 @@ class PlMode(unittest.TestCase):
         self.assertNotIn("postJSON", js_fn("plCancelEdit"))                   # no server write
         body = _src("web/js/48-pipeline.js")
         self.assertIn("(typeof plCancelBtn === 'function' ? plCancelBtn(p) : '')\n    + '<button class=\"wkrgb plsv\" data-plsave", body)   # «Cancel» right before «Save»
-        self.assertIn("await plLoad(PLS.proj, true); if(typeof plModeSet === 'function') plModeSet('watch', true); }", body)   # only the confirmed write branch
+        self.assertIn("await plLoad(PLS.proj, true); if(!newer && typeof plModeSet === 'function') plModeSet('watch', true); }", body)   # only the confirmed write branch
 
     def test_edit_esc_closes_only_when_clean(self):
         pre = ("let mainView = 'pipe', PLNEWM = false, PLRV = false, PLPSK = null, PLAPK = null, PLRUN = null, PLESC_MENU = false, PLNEW = null, PLDRAFT = null; PLS.std = '';"

@@ -198,8 +198,9 @@ async function plNewSend(write, why){
   else if(!write){ PLNEW.diff = r.diff || ''; PLNEW.sha = r.sha || ''; if(r.demo && !r.diff) PLNEW.err = T('Demo — nothing is written'); PLNEW.replaced = r.replaced || []; }
   else { plModeSet('edit', true); PLS.sel = r.name; PLS.std = ''; PLSTD = false; PLS.msg = T('Created') + ' · .claude/pipelines/' + r.name + '.json'; PLNEW = null; PLS.projs = null; await Promise.all([plLoadProjs(), plLoad(PLS.proj, true)]); }
   plPaint(); plRefocus(why ? '[data-plnf=name]' : '[data-plnok]:not([disabled])', '[data-plnprev]:not([disabled])', '[data-plnf=name]', '[data-ppk="plsel"]');
-  const a = why && document.querySelector('.plnew [role=alert]');
+  const a = why && document.querySelector('.plnew [role=alert]'), f = !why && !write && PLNEW && PLNEW.diff && document.activeElement;
   if(a) a.scrollIntoView({ block: 'nearest' });   // plRefocus does not scroll
+  else if(f && f.dataset && f.dataset.plnok != null) f.scrollIntoView({ block: 'nearest' });   // «Confirm — create» sits under the diff
 }
 document.addEventListener('click', e => {
   if(!e.target.closest || !e.target.closest('.plw')) return;

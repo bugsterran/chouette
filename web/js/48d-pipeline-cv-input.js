@@ -1,7 +1,51 @@
 function plCvPt(E, cv, e){ const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - E.view.x) / E.view.z, y: (e.clientY - r.top - E.view.y) / E.view.z }; }
 function plTouch(){ PLS.diff = null; PLS.msg = ''; plRunDrop(); }   // an edit disables «Run»: its open request panel would be stale
+// Grip on the focused control before a repaint (innerHTML drops focus to <body>); the returned call puts focus, caret and scroll on its rebuilt twin.
+// ⚠focus() alone puts the caret at 0: typing in the middle of a text went in at its start.
+function plNoFocus(){ return !document.activeElement || document.activeElement === document.body; }
+function plGrip(){
+  const box = document.getElementById('feed'), fe = document.activeElement, k = !plNoFocus() && box && box.contains(fe) ? plFocusKey(fe, box) : null;
+  if(!k) return () => {};
+  const a = fe.selectionStart, b = fe.selectionEnd, dir = fe.selectionDirection, top = fe.scrollTop, left = fe.scrollLeft;
+  return () => {
+    let t = plNoFocus() ? box.querySelectorAll(k.sel)[k.i] : null;
+    if(t && t.disabled) t = t.parentNode.querySelector('button:not([disabled])');   // ◀ ▶ at either end
+    if(!t) return;
+    t.focus({ preventScroll: true });
+    if(typeof a === 'number' && t.setSelectionRange){ t.setSelectionRange(a, b, dir || 'none'); t.scrollTop = top; t.scrollLeft = left; }   // null on a number field
+  };
+}
+// Take text typed since a save went out. ⚠Otherwise the repaint drops a half-typed name, and its late `change` clears the message of the reply.
+function plCommitField(){
+  const a = document.activeElement;
+  if(a && a.closest && a.closest('.plpan') && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value !== a.defaultValue) a.dispatchEvent(new Event('change', { bubbles: true }));
+}
+// Repaint after an edit in the stage panel: the focused control keeps its place (plGrip).
+// ⚠Tab out of a text field fires `change` while nothing has focus: painting then would remove the control it goes to, so paint one tick later.
+function plPaintKeep(then){
+  const go = () => { const back = plGrip(); plPaint(); back(); if(then) then(); };
+  go.bad = !!then;
+  if(!plNoFocus()){ PLHELD = null; go(); }   // the changed control itself has focus: no other button is being pressed
+  else if(PLPRESS){ PLHELD = go; const r = document.querySelector('.plw [data-plrun]'); if(r && plDirty(plCur().name)) r.disabled = true; }   // «Run» = saved file only
+  else setTimeout(go, 0);
+}
+// ⚠A press on a button blurs the field first: a repaint then replaced that button and its click was lost. The repaint waits for the release.
+// A <select> that took the focus may be open: wait until it is left. ⚠pointermove without a button = released where no pointerup reached us.
+let PLPRESS = false, PLHELD = null;
+function plHeldGo(up){
+  if(up) PLPRESS = false;
+  if(PLHELD) setTimeout(() => {   // a task later: pointerup comes before the click of the same release
+    const a = document.activeElement, f = PLHELD;
+    if(f && !PLPRESS && !(a && a.tagName === 'SELECT' && a.closest('.plpan'))){ PLHELD = null; f(); }
+  }, 0);
+}
+document.addEventListener('pointerdown', e => { PLPRESS = e.button === 0; }, true);
+['pointerup', 'pointercancel', 'keydown'].forEach(t => document.addEventListener(t, () => plHeldGo(true), true));
+document.addEventListener('pointermove', e => { if(PLPRESS && !e.buttons) plHeldGo(true); }, true);
+document.addEventListener('focusout', () => plHeldGo(false));
+window.addEventListener('blur', () => plHeldGo(true));
 // The person laid the cards out (drag, «Arrange»): plSaveStages then saves the shown layout. A fresh entry (load/save/Undo) starts unset.
-function plPlaced(E){ if(E) E.placed = true; }
+function plPlaced(E){ if(E) E.placed = (E.placed || 0) + 1; }   // counted: plDraftKey tells one more move from none
 function plView(E){ return E.view || (E.view = { x: 0, y: 0, z: 1 }); }
 // ⚠Any interaction ends first-open centring: a later re-fit (stage count, height) must not jump the camera.
 function plNoFirst(){ const E = plCurEnt(); if(E) E.first = false; }
@@ -152,7 +196,7 @@ document.addEventListener('click', e => {
   if(plRO() && e.target.closest('[data-plsdel],[data-plmv],[data-plcol],[data-pldrag],[data-pladd],[data-plcadd],[data-plfit]')) return;   // borrowed: view and zoom only
   if(e.target.closest('[data-plsdel]')) return plDelSel(E);   // ⚠not data-pldel: that is the file Delete (48 plDelete)
   const mv = e.target.closest('[data-plmv]');
-  if(mv){ if(E.sel && E.sel.k === 'n' && plgMove(E.G, E.sel.id, +mv.dataset.plmv)){ plTouch(); plPaint(); } return; }
+  if(mv){ if(E.sel && E.sel.k === 'n' && plgMove(E.G, E.sel.id, +mv.dataset.plmv)){ plTouch(); plPaintKeep(); } return; }
   const sw = e.target.closest('[data-plcol]');
   if(sw) return plSetColor(E, sw.dataset.plcol);
   // Catalog item by «+ Add» or its name (click / Enter / Space): same slot as «+ Stage» — after the selected node, else at the end.
@@ -169,7 +213,7 @@ document.addEventListener('click', e => {
     const inp = add.parentNode.querySelector('[data-plnt]'), typed = inp ? inp.value.trim() : '';
     const t = typed || ((plCat().items || []).find(c => !E.G.nodes.some(n => n.title === c.title.ko)) || { title: {} }).title.ko;
     if(!t) return;
-    if(E.G.nodes.some(n => n.title === t)){ PLS.msg = T('A stage with that name exists') + ': ' + t; plPaint(); return; }
+    if(E.G.nodes.some(n => n.title === t)){ PLS.msg = T('A stage with that name exists') + ': ' + t; plPaint(); plMsgShow(); return; }
     const at = E.sel && E.sel.k === 'n' ? E.sel.id : '';   // a catalog title takes its agent/model/task/gate/loop; any other title is a bare custom stage
     PLPQ = ''; E.sel = { k: 'n', id: plgAddTpl(E.G, plgTpl(plCat(), t), plAddCtx(), at) || plgInsert(E.G, t, at) }; plPlaced(E); plTouch(); plPaint();
     return;
@@ -197,14 +241,16 @@ document.addEventListener('drop', e => {
   E.sel = { k: 'n', id }; plPlaced(E); plTouch(); plPaint();   // dropped at a point of the shown layout
 });
 // Stage rename in the editor model: loop-back «then» follows (goto is by node id); written by Save → diff → Confirm (server checks again).
+// Returns the reason of a refused name; the caller paints.
 function plRetitle(E, v){
   const G = E.G, n = E.sel && E.sel.k === 'n' && plgNode(G, E.sel.id), t = String(v || '').trim();
-  if(!n || t === n.title){ plPaint(); return; }
+  if(!n || t === n.title) return '';
   const err = plTitleErr(G, n, t);
-  if(err){ PLS.msg = err; plPaint(); return; }
+  if(err){ PLS.msg = err; return err; }
   G.loops.forEach(l => { if(l.then === n.title) l.then = t; });
   if(G.guards && G.guards.requireGates) G.guards.requireGates = G.guards.requireGates.map(x => x === n.title ? t : x);
-  n.title = t; PLS.msg = ''; plTouch(); plPaint();
+  n.title = t; PLS.msg = ''; plTouch();
+  return '';
 }
 // Field edits in the side panel: node fields (data-plf), loop-back fields, pipeline defaults (data-pld).
 function plField(E, f, el){
@@ -229,14 +275,14 @@ document.addEventListener('change', e => {
   const el = e.target, pan = el && el.closest && el.closest('.plpan');
   if(pan && plRO()) return;   // borrowed (48h): keyboard can still reach the dimmed panel
   if(pan && el.dataset.plcolc != null){ const E = plCurEnt(); if(E) plSetColor(E, el.value); return; }
-  if(pan && (el.dataset.plr != null || el.dataset.plrf != null)){ const E = plCurEnt(); if(E){ E.G.rules = plRulesRead(pan); plTouch(); plPaint(); } return; }
-  if(pan && (el.dataset.plgq != null || el.dataset.plgm != null)){ const E = plCurEnt(); if(E){ E.G.guards = plGuardsRead(pan); plTouch(); plPaint(); } return; }
-  if(pan && el.dataset.plu != null){ const E = plCurEnt(); if(E){ E.G.use = el.value.replace(/[\r\n]+/g, ' ').trim(); plTouch(); plPaint(); } return; }
-  if(pan && el.dataset.plti != null){ const E = plCurEnt(); if(E) plRetitle(E, el.value); return; }
+  if(pan && (el.dataset.plr != null || el.dataset.plrf != null)){ const E = plCurEnt(); if(E){ E.G.rules = plRulesRead(pan); plTouch(); plPaintKeep(); } return; }
+  if(pan && (el.dataset.plgq != null || el.dataset.plgm != null)){ const E = plCurEnt(); if(E){ E.G.guards = plGuardsRead(pan); plTouch(); plPaintKeep(); } return; }
+  if(pan && el.dataset.plu != null){ const E = plCurEnt(); if(E){ E.G.use = el.value.replace(/[\r\n]+/g, ' ').trim(); plTouch(); plPaintKeep(); } return; }
+  if(pan && el.dataset.plti != null){ const E = plCurEnt(); if(E) plPaintKeep(plRetitle(E, el.value) ? plMsgShow : null); return; }
   if(!el || !el.closest || !el.closest('.plpan') || (el.dataset.plf == null && el.dataset.pld == null)) return;
   const E = plCurEnt();
   if(!E) return;
-  plField(E, el.dataset.plf, el); plTouch(); plPaint();
+  plField(E, el.dataset.plf, el); plTouch(); plPaintKeep();
 });
 // Typing in the panel keeps the value without a repaint (a repaint would drop the caret); change/blur repaints.
 document.addEventListener('input', e => {
@@ -247,6 +293,11 @@ document.addEventListener('input', e => {
   if(!el || !el.closest || !el.closest('.plpan') || !/^(instr|gate)$/.test(el.dataset.plf || '')) return;
   const E = plCurEnt();
   if(E) plField(E, el.dataset.plf, el);
+});
+// ⚠Typing does not repaint, so «Save» was still disabled under the first click after it.
+document.addEventListener('input', e => {
+  const el = e.target, E = el && el.closest && el.closest('.plpan') && !plRO() && plCurEnt(), b = E && document.querySelector('.plw [data-plsave]');
+  if(b && !PLS.saving && !plgCheck(E.G).errs.length) b.disabled = !plDirty(plCur().name) && el.value === el.defaultValue;
 });
 document.addEventListener('dblclick', e => {
   const gh = e.target.closest && e.target.closest('.plw [data-plgh]'), g = gh && gh.closest('.plgw');

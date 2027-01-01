@@ -4,6 +4,19 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **The pipeline editor wrote other positions than its preview, and lost the keyboard place** (48 `plSave`, 48d `plPaintKeep`).
+  - Cause: «Confirm» built the body a second time, after a window resize had re-wrapped the cards; each panel edit repaints with innerHTML, which drops focus to `<body>`.
+  - ⇒ `PLS.diff.body` is what «Confirm» sends. Panel edits repaint through `plPaintKeep`.
+  - ⚠Tab out of a text field fires `change` while `document.activeElement` is `<body>`: change the model at once, paint one tick later, or the control Tab goes to is already gone. ⚠Never use it for a poll repaint (`paintPipe` keeps focus there). Tests `tests/test_pipeline_edit_keep_js.py`.
+- **A click on «Save» right after typing was lost** (48d `plPaintKeep`, `plHeldGo`, `PLPRESS` · 48 `paintPipe`).
+  - Cause: the press blurs the field, `change` repaints and the pressed button is gone before the release. «Save» was also still disabled, as typing does not repaint.
+  - ⇒ The model changes at once; the repaint is held (`PLHELD`) until the release and its click. Poll repaints wait for the release too. Typing turns «Save» on in place.
+  - ⚠Keep every release path (`pointercancel`, window `blur`, `keydown`, `pointermove` with no button): an open `<select>` list may send no `pointerup`. ⚠A held repaint also waits while a panel `<select>` has focus, or its list closes. Tests `PressKeepsItsClick`.
+- **Renaming a stage whose skill is not installed was refused; the preview glued the last line** (`pipeline.save`, `_old_titles`, `_diff`).
+  - Cause: the «unchanged skill» check looked the stage up by its new title; `unified_diff` adds no line end when the file has no final newline.
+  - ⇒ `_old_titles` takes the old title from the row's `was` (list save) or the stage order (dict save); `_diff` adds the «No newline at end of file» marker, in the preview only.
+  - ⚠Ignore `was` while the old stage is still listed, else a new stage inherits an uninstalled skill. ⚠Split on "\n", not `splitlines`: JSON text may hold a raw U+2028. Tests `test_rename_*_uninstalled_skill`, `test_preview_marks_missing_final_newline`.
+  - ⚠A title in goto, then or requireGates may be the old name (`RENAMED`): `plgFrom` maps it to the real title on load; never compare the raw file value.
 - **«Fixed again» counted a fix in another part of the same file** (`chouette/pl_outcome_lines.py` · `pl_outcome._fixed`).
   - Cause: the rule compared file names, and large files are in most commits. ★2026-12-29, this repo, chouette-change: 28 of 30 runs by file, 16 of 30 by line.
   - ⇒ A fix counts when `git blame <F> ^<C>^@` gives commit C fewer lines than at `F^`. Answers are kept per (C, F, file) in `eval/<key>/fixlines.json`.
@@ -801,7 +814,9 @@ Moved from «Platform, config, launcher, tests and tooling».
 ## Pipeline list never refreshed in an open tab (48 `plRefresh`/`plEditHold` · 35e `wpOrderStale`)
 - Cause: `PLS.data` has no expiry of its own, so a file edited on disk never reached an open tab; Pipelines read «3/3 done» while Timeline showed the added stage running.
 - ⇒ Background refetch goes through `plRefresh` (30 s, `PL_STALE_MS`) from `plPoll` and Timeline `tlPlOne`; the popup's `WPPL` order refetches on the same 30 s. Test `tests/test_pipeline_fresh_js.py`.
-- ⚠Never refetch past `plEditHold` (Edit mode, unsaved edits, Save/Delete preview, New/draft form, drag): `plEnt` rebuilds on a new sha and drops unsaved edits; a failed refetch keeps the old list.
+- ⚠Never refetch past `plEditHold` (Edit mode, unsaved edits, Save/Delete preview, New/draft form, drag); a failed refetch keeps the old list. A list that is itself failed has nothing to hold: `plStale` asks again after 5 s (30 s after a 4xx), in Edit mode too.
+- ⚠`plEnt` rebuilds a clean entry on a new sha; an entry with unsaved edits stays on its old sha, and `plSave` posts `E.sha`, so «Save» gives the 409 instead of the draft going away unseen. After a write `E.base` is keyed again before `plLoad`, or the entry would stay unsaved on the old sha for good. Undo or Cancel after a 409 (`E.conflict`) loads the list again. Tests `tests/test_pipeline_edit_keep_js.py`.
+- ⚠`plLoadProjs` asks a failed project list again, at most every 5 s (`PL_PROJS_RETRY`): it runs inside each paint and ends with one, so without the pause a failing fetch loops. 404 = feature off, never asked again. A failed list must not pick a default project or clear `PLS.pend`. Tests `ProjectListRetry` in `tests/test_pipeline_pend_js.py`.
 - ⚠`plLoad(…, keep)` repaints with `plPaint(true)` (poll guards). A plain `plPaint()` rebuilt an open Run panel when the list changed: the request box lost focus mid-typing and an open model select closed (`plEditHold` does not cover `PLRUN`).
 - ⚠The «Ask AI for a draft» re-list in `plPoll` (every 20 s for 10 min) also loads with `keep`. A plain `plLoad(p, true)` repainted each time even with no change, dropping Run-panel focus and replacing an Edit in progress.
 

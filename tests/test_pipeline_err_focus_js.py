@@ -83,7 +83,7 @@ const box = { els: [], _plw: '',
   contains(e){ return this.els.indexOf(e) >= 0; } };
 const document = { body: { classList: { contains: () => false } }, get activeElement(){ return ACTIVE; } };
 const performance = { now: () => 0 };
-let PLDRAG = null, PLS = { off: false, proj: '/p', projs: null }, SESS = [], BODY = 'a';
+let PLDRAG = null, PLPRESS = false, PLS = { off: false, proj: '/p', projs: null }, SESS = [], BODY = 'a';
 function plLoadProjs(){} function plHnOn(){ return false; } function tbSlot(){} function plViewSeg(){ return ''; }
 function plNowPickApply(){} function plNowShown(){ return false; } function plMainBody(){ return BODY; } function plAfterPaint(){}
 """
@@ -99,6 +99,16 @@ paintPipe(box, true);
 console.log(JSON.stringify([ROUND, box.els.indexOf(ACTIVE), ACTIVE.getAttribute('data-plrow')]));
 """)
         self.assertEqual(out, [2, 1, "1"])
+
+    def test_poll_never_repaints_under_a_press(self):
+        # a button replaced between press and release gets no click
+        out = _run(_ESC + "const T = s => s;\n" + _DOM + js_fn("plFocusKey") + "\n" + js_fn("paintPipe") + """
+paintPipe(box, false);
+BODY = 'b'; PLPRESS = true; paintPipe(box, true); const held = ROUND;
+PLPRESS = false; paintPipe(box, true);
+console.log(JSON.stringify([held, ROUND]));
+""")
+        self.assertEqual(out, [1, 2])
 
 
 if __name__ == "__main__":

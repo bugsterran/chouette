@@ -420,3 +420,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - Fix: rows are taken by `end`, newest first, on a copy (`TLD.rows` keeps its order for the Gantt).
 - ⚠The cap stays at six, so a window with more repos is still «≥».
 - ★Live 48 h, 2026-12-24: the left-out repo held 60 gate rows (its cap) and 30 commits; the six read held 0 gate rows. `tests/test_tl_window_summary_js.py` `test_most_recently_active_repos_are_read_first`.
+
+### Hover times had no date in a window longer than a day
+- Cause: the row card, the idle and the sleep tooltips printed `tlHh` for both ends, so «10:15 PM ~ 1:40 AM» of two days ago read as last night.
+- Fix: `tlHhR(a, b, now, sep)` (74): both ends today = bare times, one other day = its M/D once, two days = M/D on both.
+- ⚠A new «a ~ b» text uses `tlHhR`; `tlHh` stays bare because the axis prints its own day ticks. `tests/test_tl_range_date_js.py`.

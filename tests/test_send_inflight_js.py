@@ -72,5 +72,15 @@ class RoomCount(unittest.TestCase):
         self.assertEqual(self.cnt("ko", ["room"]), "1개")
 
 
+class RoomFocus(unittest.TestCase):
+    def test_open_and_back_hold_focus_only_from_the_feed_or_strip(self):
+        js = ("let place='all', shownN=0; const H=[]; const kbHold=(...s)=>H.push(s);\n"
+              "const at=s=>({closest:q=>q==='#feed,#rooms'&&s?{}:null}); const document={activeElement:at(true)}, feed={};\n"
+              "const setFilter=()=>{}, rcMarkSeen=()=>{}, buildRooms=()=>{}, buildTabs=()=>{}, buildPeople=()=>{}, full=()=>{}, toBottom=()=>{};\n"
+              + js_fn("rcOpen") + "\nrcOpen('room:a\"b'); rcOpen('all'); document.activeElement=at(false); rcOpen('dm'); document.activeElement=null; rcOpen('all');\n"
+              "process.stdout.write(JSON.stringify(H));")
+        self.assertEqual(run(js), [[".rmback"], ['.rcnm[data-p="room:a\\"b"]', ".rcnm"]])   # compose box / BODY: untouched
+
+
 if __name__ == "__main__":
     unittest.main()

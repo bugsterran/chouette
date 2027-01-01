@@ -194,11 +194,12 @@ function digest(src){
   const out=[], seen=new Set();
   // ⚠Escaped, not a literal emoji: one char above U+FFFF makes the whole inline PAGE str 4 bytes/char (tests/test_page_bmp.py)
   const clean=t=>t.replace(/^[#>\-*\s★⚠✅❌⛔\ud83d\udd36]+/,'').replace(/\*\*/g,'').replace(/`/g,'').trim();
-  let inCode=false, code=0, table=0;
+  let inCode=false, code=0, table=0, row=false;
   for(const ln of raw){
+    const was=row; row=false;
     if(/^```/.test(ln)){ inCode=!inCode; if(inCode) code++; continue; }
     if(inCode) continue;
-    if(/^\s*\|.*\|/.test(ln)){ table++; continue; }
+    if(/^\s*\|.*\|/.test(ln)){ row=true; if(!was) table++; continue; }   // rows in a run = one table
     const t=ln.trim(); if(!t) continue;
     // Priority: ★ mark > bold > heading (by **strength of intent**, not by measured ratio)
     const rank = t.startsWith('★')||t.includes('★') ? 0 : /\*\*[^*]{6,}\*\*/.test(t) ? 1 : /^#{2,}\s/.test(t) ? 2 : 9;
@@ -213,7 +214,8 @@ function digest(src){
     if(first) picks=[clean(first).slice(0,160)];
   }
   const chars=String(src||'').length;
-  const meta=[T('{n} chars').replace('{n}', fmtChars(chars)), table?T('{n} tables').replace('{n}', table):'', code?T('{n} code blocks').replace('{n}', code):'']
+  const meta=[T('{n} chars').replace('{n}', fmtChars(chars)), table===1?T('1 table'):table?T('{n} tables').replace('{n}', table):'',
+    code===1?T('1 code block'):code?T('{n} code blocks').replace('{n}', code):'']
     .filter(Boolean).join(' · ');
   return {picks, meta, long: chars>600};
 }

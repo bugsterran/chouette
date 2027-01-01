@@ -10,16 +10,20 @@ KEEP_NS = 72 * 3600 * 10 ** 9   # an old run leaves the strip by itself (covers 
 IDS_MAX = 4
 MUTE_FILE = "receipt-mute.json"
 _lock = threading.Lock()     # ⚠taken before warn._warn_lock, never inside it
-_st = {"map": None, "pairs": [], "key": None, "t": 0, "mute": None}   # mute None = file not read yet
+_st = {"map": None, "pairs": [], "key": None, "t": 0, "mute": None, "ids": []}   # mute None = file not read yet
 
 
 def _pairs(parsed):
     """[(hand-over t, got, mail id, mailbox id)], oldest first; with equal times the received one is the newer."""
-    out = []
+    out, last = [], {}              # last: mailbox id -> newest `ack` of any mail (its server writes receipts)
+    for e in parsed.values():
+        for a in e.get("ack") or []:
+            if type(a["at"]) is int and a["at"] > last.get(a["who"], 0):
+                last[a["who"]] = a["at"]
     for mid, e in parsed.items():
         for who, (t, got) in (e.get("hk") or {}).items():
             if t > 0 and mid and who and isinstance(who, str):
-                out.append((t, got, mid, who))
+                out.append((t, got or last.get(who, 0) >= t, mid, who))   # ⚠per recipient, and never `delivered`
     out.sort(key=lambda p: p[:2])   # ⚠ids stay out of the key: mixed types do not compare
     return out
 
@@ -56,11 +60,18 @@ def check(now=None):
         key = "receipts:%d" % newest if on else None
         if _st["key"] and _st["key"] != key:
             warn_resolved(_st["key"])
-        _st["key"], _st["t"] = key, newest
+        _st["key"], _st["t"], _st["ids"] = key, newest, ids
         if on:
             warn_once(key, "{n} mails in a row were handed to sessions without a recorded receipt: {ids}"
                       + (" +{more} more" if len(ids) > IDS_MAX else ""),
                       vars={"n": len(mails), "ids": ", ".join(ids[:IDS_MAX]), "more": len(ids) - IDS_MAX})
+
+
+def all_ids(key):
+    """Every mailbox id of warning `key` when its text names only the first IDS_MAX, else None (strip tooltip)."""
+    with _lock:
+        ids = _st["ids"]
+        return ", ".join(ids) if key and key == _st["key"] and len(ids) > IDS_MAX else None
 
 
 def dismissed(key):

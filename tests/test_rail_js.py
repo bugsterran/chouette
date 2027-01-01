@@ -140,6 +140,18 @@ class RailJs(unittest.TestCase):
         self.assertEqual(r, [[True, True, True, False, True], True, "rattnb", [False, False, False, False, True], "railtg", "railtg",
                              [True, True, True, True, True], [False, False, False, False, True], False])
 
+    def test_esc_closes_a_peek_on_a_wide_screen(self):
+        # >=1200px the open rail pushes: a peek still closes (pref untouched), a pinned-open rail does not.
+        src = ("let FOC = '', innerWidth = 1440, railOpen = false, railPeek = false, railOpener = null; const saved = [];\n"
+               "const el = n => ({isConnected: true, getClientRects: () => [1], focus(){ FOC = n; }}), ab = el('rattnb'), tg = el('railtg');\n"
+               "const document = {activeElement: ab, body: {}, getElementById: () => tg};\n"
+               "function lsSet(k, v){ saved.push(v); } function railTip(){} function railApply(){}\n"
+               + "\n".join(js_fn(n) for n in ("railMode", "railBackTo", "railShow", "railSet", "railPeekEnd", "railCloseOver"))
+               + "\nconst r = []; railPeek = true; railShow(true, ab); r.push(railCloseOver(), railOpen, railPeek, FOC, saved.length);\n"
+               "railSet(true); r.push(railCloseOver(), railOpen, saved);\n"
+               "process.stdout.write(JSON.stringify(r));")
+        self.assertEqual(run(src), [True, False, False, "rattnb", 0, False, True, ["1"]])
+
 
 if __name__ == "__main__":
     unittest.main()

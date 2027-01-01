@@ -15,13 +15,13 @@ PL_BASE = r"""
 var document = {hidden: false, activeElement: null, getElementById: () => null};
 let mainView = 'pipe', PLMODE = 'watch', PLNEW = null, PLDRAFT = null, PLDRAG = null, PAINTS = 0, FROMPOLL = [], FETCHES = [], NEXT = null;
 const PLS = {proj: '/p', data: {}, busy: {}, at: {}, g: {}, draft: null};
-const plPaint = fp => { PAINTS++; FROMPOLL.push(fp); }, plgKey = G => JSON.stringify(G);
+const plGrip = () => () => {}, fetchErrMsg = () => 'net', plPaint = fp => { PAINTS++; FROMPOLL.push(fp); }, plgKey = G => JSON.stringify(G);
 const getJSON = u => { FETCHES.push(u); const n = NEXT; return n instanceof Error ? Promise.reject(n) : Promise.resolve(n); };
 """
 
 
 def run_pl(body):
-    src = (PL_BASE + "\n".join([jconst("PL_STALE_MS")] + [js_fn(f) for f in ("plEditHold", "plStale", "plRefresh", "plLoad")])
+    src = (PL_BASE + "\n".join([jconst("PL_STALE_MS"), jconst("PL_PROJS_RETRY")] + [js_fn(f) for f in ("plEditHold", "plStale", "plRefresh", "plLoad")])
            + "\nDate.now = () => %d;\nconst R = {};\n(async () => {\n" % NOW + body
            + "\nprocess.stdout.write(JSON.stringify(R));\n})().catch(e => { console.error(e); process.exit(1); });")
     r = subprocess.run(node_e(src), capture_output=True, text=True, timeout=20, encoding="utf-8")
@@ -67,6 +67,22 @@ PLS.busy['/p'] = 1; R.busy = t();
         self.assertEqual([R["base"], R["edit"], R["otherProj"], R["dirty"], R["clean"], R["diff"], R["draft"], R["saving"], R["busy"]],
                          [True, False, True, False, True, False, False, False, False])
 
+    def test_failed_list_is_asked_for_again_in_edit_mode(self):
+        R = run_pl(r"""
+PLMODE = 'edit'; PLS.g['/p\nx'] = {G: {n: 2}, base: '{"n":1}'}; const G = PLS.g['/p\nx'];
+PLS.data['/p'] = {ok: false, msg: 'net'};
+PLS.at['/p'] = Date.now() - 4000; R.soon = plRefresh('/p', Date.now());
+PLS.at['/p'] = Date.now() - 6000; NEXT = new Error('down'); R.fail = await plRefresh('/p', Date.now()); R.again = plStale('/p', Date.now());
+PLS.at['/p'] = Date.now() - 6000; NEXT = {ok: true, pipelines: []}; R.back = await plRefresh('/p', Date.now());
+R.ok = PLS.data['/p'].ok; R.draft = PLS.g['/p\nx'] === G && G.G.n === 2; R.fp = FROMPOLL;
+PLS.at['/p'] = 0; R.loaded = plStale('/p', Date.now());                          // a loaded list stays held
+PLS.data['/p'] = {ok: false, status: 400}; PLS.at['/p'] = Date.now() - 6000; R.refused = plStale('/p', Date.now());
+PLS.at['/p'] = Date.now() - 31000; R.refusedLater = plStale('/p', Date.now());
+""")
+        self.assertEqual([R["soon"], R["fail"], R["again"], R["back"], R["ok"], R["draft"], R["loaded"], R["refused"], R["refusedLater"]],
+                         [None, False, False, True, True, True, False, False, True])   # the same failure again repaints nothing
+        self.assertTrue(all(R["fp"]))
+
     def test_edit_started_in_flight_is_not_overwritten(self):
         R = run_pl(r"""
 const old = {ok: true, pipelines: []}; PLS.data['/p'] = old; PLS.at['/p'] = 0;
@@ -90,9 +106,9 @@ R.keptSame = PLS.data['/p'] === old; R.paints = PAINTS;
     def test_explicit_force_still_stores_errors(self):
         R = run_pl(r"""
 PLS.data['/p'] = {ok: true}; NEXT = new Error('down'); await plLoad('/p', true);
-R.ok = PLS.data['/p'].ok; R.paints = PAINTS; R.fp = FROMPOLL;
+R.ok = PLS.data['/p'].ok; R.msg = PLS.data['/p'].msg; R.paints = PAINTS; R.fp = FROMPOLL;
 """)
-        self.assertEqual([R["ok"], R["paints"]], [False, 1])
+        self.assertEqual([R["ok"], R["msg"], R["paints"]], [False, "net", 1])   # never the browser's own English text
         self.assertFalse(R["fp"][0])   # an explicit load is a plain repaint
 
     def test_plpoll_refreshes_current_project_unless_draft(self):

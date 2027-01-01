@@ -37,7 +37,7 @@ SEND = re.search(r"^async function archSend\(.*?^}", _REQ, re.S | re.M).group(0)
 PRE = "\n".join([
     "const LANG = 'ko';", i18n_prelude("LANG", ("T", "KE", "U", "TV")), "function sid8(s){ return String(s).slice(0, 8); }",
     "const esc = s => String(s).replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));",
-    "const ARCH_PL = 'arch-map', ARCH_DIR = 'TB'; const ARCH = { cache: {}, load: {}, op: '', req: null, msg: '', sel: null, tests: false, svg: {}, done: null };",
+    "const ARCH_PL = 'arch-map', ARCH_DIR = 'TB'; const ARCH = { cache: {}, load: {}, fail: {}, op: '', req: null, msg: '', sel: null, tests: false, svg: {}, done: null };",
     "let MVS = 0; function buildMv(){ MVS++; }",
     "let ARCHRUN = {}, SESS = [], strOn = ['/r'], mainView = 'struct', strMode = 'arch', POSTS = [], PAINTS = 0;",
     "const ARCH_STAGES = ['읽기 계획', '모듈 그리기', '흐름 그리기', '검증', '개요 그리기', '개요 검증'], TLPL_ICON = {done: '✓', run: '◉', wait: '·', fail: '✕'};",
@@ -164,8 +164,14 @@ class StructArch(unittest.TestCase):
         self.assertIn("두 단계 아래까지", ko)
 
     def test_fetch_error_fixed_key(self):
-        self.assertIn(".catch(() => ({ ok: false, msg: 'Could not fetch — check the server' }))", _SRC)
+        self.assertIn(".catch(() => ({ ok: false, msg: 'Could not fetch — check the server', net: 1 }))", _SRC)
         self.assertNotIn("e.message) || e) }))", _SRC)
+
+    def test_kept_map_says_the_reload_failed(self):
+        r = run("ARCH.cache['/r'] = {ok: true, empty: true, chouette: '/r'}; const out = [], box = {innerHTML: '', querySelector(){ return box.innerHTML ? {} : null; }};"
+                "archPaint(box, head); out.push(box.innerHTML); ARCH.fail['/r'] = 1; archPaint(box, head); out.push(box.innerHTML);"
+                "delete ARCH.fail['/r']; archPaint(box, head); out.push(box.innerHTML); console.log(JSON.stringify(out));", "en")
+        self.assertEqual(["Could not fetch — showing the last data received" in h for h in r], [False, True, False])
 
     def test_first_paint_records_run_sig(self):
         # a run seen at first paint that ends before archTick's first look still refetches the map

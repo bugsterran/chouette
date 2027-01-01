@@ -64,7 +64,7 @@ async function mpfSave(rows){
   const w = mpfWant(rows), all = rows.every(r => w[r.id] === (r.default_on !== false));   // the server applies deps (features.on)
   const body = all ? {key: 'features', reset: true} : {key: 'features', value: w};   // all defaults = drop the key
   let r = null;
-  try{ r = await postJSON('/api/prefs/set', body); }catch(e){ r = e.body || {ok: false, err: String((e && e.message) || e)}; }
+  try{ r = await postJSON('/api/prefs/set', body); }catch(e){ r = e.body || {ok: false, err: fetchErrMsg(e)}; }
   if(r && r.ok){
     const f = r.features && typeof r.features === 'object' ? r.features : null;   // running state after the save (server)
     rows.forEach(x => { x.set = w[x.id]; x.on = f ? f[x.id] !== false : w[x.id]; });

@@ -623,3 +623,8 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 ### Past cycles dropped out of the «vs same time» median
 - Cause: the quota log records changes only, and `_qb_interp` gives None past a cycle's last row, so a cycle idle after 3 h was missing from 3 h on and the median came from the busy ones.
 - ⇒ `_qb_baseline` holds the last value to the cycle end. ⚠Never extend the current cycle, and never fill before a cycle's first row.
+
+### Tokens showed the 7-day totals under «30 days»
+- Cause: `loadWkRange` checked a late reply only against the picked account; a cold 30-day count takes up to a minute, so the 7-day reply or its failure landed after the switch.
+- ⇒ The period is kept before the request and compared on reply and first in the catch; a stale call returns without touching `wkrWatch` (the newer call owns it).
+- ⚠Do not compare `r.range`: an older server or the demo may omit it. `tests/test_tok_acct_pick_js.py`.

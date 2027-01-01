@@ -298,7 +298,7 @@ function wtFetch(t, retry){
       // ★Retry once silently (2026-09-02: work history occasionally failed to load).
       // If the server is heavy at that moment (ps delay, large transcript parse) it bounces once and succeeds next time.
       if(!retry && !(e && e.status === 503)){ return setTimeout(() => wtFetch(t, 1), 900); }   // 503 already backed off
-      const j = {ok:false, msg:T('Could not fetch') + ' — ' + ((e && e.message) || T('unknown error'))
+      const j = {ok:false, msg:T('Could not fetch') + ' — ' + (e && e.status ? e.message : T('check the server'))
                  + ' ' + T('(click the tab again to retry)')};
       wtData[t.key] = j;
       if(wtKeyOf(wtFocus) === t.key) agentData = j;

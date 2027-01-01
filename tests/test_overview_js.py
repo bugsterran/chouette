@@ -18,7 +18,7 @@ TERM = "\nlet TERM_APP = 'auto';\n" + "\n".join(js_fn(n) for n in ("termLive", "
 STUB = """
 Date.now = () => 1000000;
 let ATTN = {rows: []}, ATTN_ROWS = [], ATTN_CALLS = 0, CALLS = [], EVROWS = [], strMode = 'arch', QBTN = null;
-const ARCH = { cache: {}, load: {} };
+const ARCH = { cache: {}, load: {}, fail: {} };
 function attnRows(){ ATTN_CALLS++; return { shown: ATTN_ROWS }; }
 function attnSess(r){ return null; }
 function attnRowGo(r, sid, cwd){ CALLS.push(['attnRowGo', r.sid, sid, cwd]); }
@@ -563,9 +563,10 @@ class Overview(unittest.TestCase):
 
     def test_ovcard_r4_map_unknown_never_zero_or_date(self):
         self.assertIn("Loading…", self._map(""))                                        # not loaded
-        for d in ("{ok: true, empty: true}", "{ok: true, at: 0, commit: 'abc'}", "{ok: false, msg: 'refused <x>'}"):
+        for d, want in (("{ok: true, empty: true}", "Not built"), ("{ok: true, at: 0, commit: 'abc'}", "Not built"), ("{ok: false, msg: 'none', empty: true}", "Not built"),
+                        ("{ok: false, msg: 'refused <x>'}", "Could not load")):
             card = self._map("ARCH.cache['/r'] = " + d + ";")
-            self.assertIn("Not built", card)
+            self.assertIn(want, card)
             self.assertNotRegex(card, r"\d\d-\d\d \d\d:\d\d")
             self.assertNotIn("<b>0</b>", card)
         bad = self._map("ARCH.cache['/r'] = {ok: false, msg: 'refused <x>'};")
@@ -723,10 +724,10 @@ class Overview(unittest.TestCase):
         self.assertIn('data-ovp="/r"', card)
 
     def test_r5_no_checks_is_unknown_not_zero(self):
-        for pre in ("", "ARCH.cache['/r'] = {ok: true, checks: {}};", "ARCH.cache['/r'] = {ok: false, msg: 'refused'};"):
+        for pre, want in (("", "Loading…"), ("ARCH.cache['/r'] = {ok: true, checks: {}};", "No security check yet"), ("ARCH.cache['/r'] = {ok: false, msg: 'refused'};", "Could not load")):
             card = body(html(js([sess(1, repos=["/r"])]), TAB["ovsecc"] + pre), "ovsecc")
             self.assertNotIn("<b>0</b>", card)
-            self.assertTrue("No security check yet" in card or "Loading…" in card, card)
+            self.assertIn(want, card)
         ran = js({"ok": True, "checks": {"security": {"at": 5, "tools": [{"id": "syft", "status": "ok"}]}}})   # syft checks nothing
         card = body(html(js([sess(1, repos=["/r"])]), TAB["ovsecc"] + "ARCH.cache['/r'] = " + ran + ";"), "ovsecc")
         self.assertIn("Security not checked", card)

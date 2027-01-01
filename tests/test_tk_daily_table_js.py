@@ -85,6 +85,17 @@ R.h3 = tkRange();
         self.assertNotIn("a<b>", self.R["h"])
         self.assertNotIn(">z <s>", tr)
 
+    def test_long_project_name_is_cut_with_the_full_name_in_the_tooltip(self):
+        R = run(r"""
+WKR = {at: 1, today: '2026-10-15', days: 1, total: 5, rows: [{name: 'p'.repeat(60) + '"<b', tok: 5, cost: 1}], daily: [{d: '2026-10-15', tok: 5, cost: 1}]};
+R.h = tkRange();
+""")
+        full = "p" * 60 + "&quot;&lt;b"
+        self.assertIn('<table class="brt rtpj">', R["h"])      # the ellipsis rule of the Insights project table
+        self.assertIn('<td class=brn title="%s"><span style="color:#c0">■</span> %s</td>' % (full, full), R["h"])
+        with open(os.path.join(ROOT, "web", "css", "40-tokens.css"), encoding="utf-8") as f:
+            self.assertRegex(f.read(), r"\.brt\.rtpj \.brn\{max-width:0;[^}]*text-overflow:ellipsis")
+
     def test_unpriced_day_dash_and_note(self):
         R = run(r"""
 const day = (d, tok, cost, unp) => ({d, tok, cost, unp, top: []});

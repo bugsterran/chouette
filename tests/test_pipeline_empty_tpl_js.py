@@ -155,12 +155,13 @@ class PipelineEmptyTpl(unittest.TestCase):
         send = send[:send.index("\n}\n") + 3]
         r = run("let PLS = {proj: '/p', data: {'/p': {ok: true, pipelines: []}}};\n"
                 + js_fn("plNewNameErr") + "\n" + send + "\n"
-                "let L = []; const document = { addEventListener(t, f){ L.push(f); } };\n" + h +
+                "let L = [], SEEN = []; const document = { addEventListener(t, f){ L.push(f); }, activeElement: { dataset: { plnok: '' }, scrollIntoView(o){ SEEN.push(o.block); } } };\n" + h +
                 "\nconst ev = k => ({ preventDefault(){}, target: { closest: s => s === '.plw' ? {} : (s === '[data-pltpl]' ? { dataset: { pltpl: k } } : null) } });"
                 "(async () => { await L[0](ev('bugfix')); const a = JSON.parse(JSON.stringify(PLNEW));"
                 " await L[0](ev('change')); const n = POSTS.length; PLNEW = null; await L[0](ev('empty'));"
-                " console.log(JSON.stringify([a, n, POSTS, PLNEW.name])); })();")
-        a, n, posts, nm = r
+                " console.log(JSON.stringify([a, n, POSTS, PLNEW.name, SEEN])); })();")
+        a, n, posts, nm, seen = r
+        self.assertEqual(seen, ["nearest"] * 2)   # «Confirm — create» was under the fold after the preview
         self.assertEqual((a["tpl"], a["name"], a["diff"]), ("bugfix", "bugfix", "+x"))
         self.assertEqual(n, 1)                                             # open form: a second click does nothing
         self.assertEqual(posts[0], ["/api/pipelines/create", {"proj": "/p", "name": "bugfix", "title": "", "dry": True, "template": "bugfix"}])

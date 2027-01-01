@@ -81,6 +81,28 @@ class Graph(unittest.TestCase):
         out = run("plgConnect(G, 'loop', 'n1', 'n3'); console.log(JSON.stringify(plgCheck(G).errs.map(e => e.msg)));")
         self.assertTrue(any("earlier stage" in m for m in out))
 
+    def test_retarget_keeps_stop_on(self):
+        for stop in ([], ["unrelated"], None):
+            out = run("const l = G.loops.find(x => x.from === 'n4'), v = %s; if(v) l.stopOn = v; plgConnect(G, 'loop', 'n4', 'n1');"
+                      "console.log(JSON.stringify(plgStages(G, plgOrder(G).order)[3].onFail));" % json.dumps(stop))
+            want = {"goto": "설계", "max": 1, "then": "재검증"}
+            self.assertEqual(out, want if stop is None else dict(want, stopOn=stop))
+
+    def test_renamed_title_in_goto_and_then(self):
+        # the schema accepts «최종 검증» for «재검증» (RENAMED) both ways: drawn, and saved with the stage's real title
+        def on_fail(titles, goto, then=None):
+            st = [{"title": t, "agent": "a", "instr": "x"} for t in titles]
+            st[2]["onFail"] = dict({"goto": goto, "max": 2}, **({"then": then} if then else {}))
+            p = {"name": "demo", "defaults": {"model": "inherit", "retry": 0}, "stages": st}
+            return _js("const G = plgFrom(%s), c = plgCheck(G); console.log(JSON.stringify({to: G.loops[0].to || null, errs: c.errs, f: plgStages(G, c.order)[2].onFail || null}));" % json.dumps(p))
+        self.assertEqual(on_fail(["구현", "재검증", "리뷰"], "최종 검증"), {"to": "n2", "errs": [], "f": {"goto": "재검증", "max": 2}})
+        self.assertEqual(on_fail(["구현", "최종 검증", "리뷰"], "재검증"), {"to": "n2", "errs": [], "f": {"goto": "최종 검증", "max": 2}})
+        self.assertEqual(on_fail(["구현", "검증", "리뷰", "재검증"], "구현", "최종 검증"),
+                         {"to": "n1", "errs": [], "f": {"goto": "구현", "max": 2, "then": "재검증"}})
+        self.assertEqual(on_fail(["재검증", "최종 검증", "리뷰"], "최종 검증")["to"], "n2")      # an exact match wins
+        out = on_fail(["구현", "검증", "리뷰"], "없음")                                          # unknown: still nothing drawn
+        self.assertEqual((out["to"], out["f"]), (None, None))
+
     def test_remove_relinks(self):
         out = run("plgRemove(G, 'n3'); const c = plgCheck(G); const s = plgStages(G, c.order);"
                   "console.log(JSON.stringify({t: s.map(x => x.title), errs: c.errs}));")
@@ -101,6 +123,14 @@ class Graph(unittest.TestCase):
         self.assertEqual(out["t"], ["설계", "구현", "원인", "검증", "리뷰", "재검증"])
         self.assertEqual(out["e"], [])
         self.assertEqual(out["x"], [44 + 2 * 248, 44 + 3 * 248])        # later nodes shifted right
+
+    def test_insert_keeps_later_stage_colours(self):
+        out = run("plgNode(G, 'n3').ui.color = '#f472b6'; plgNode(G, 'n2').ui.color = '#22c55e'; plgInsert(G, '원인', 'n2');"
+                  "const st = plgStages(G, plgOrder(G).order); console.log(JSON.stringify(st.map(s => s.ui)));")
+        self.assertEqual(out[1], {"x": 44 + 248, "y": 24, "color": "#22c55e"})
+        self.assertNotIn("color", out[2])                                    # the new stage has none
+        self.assertEqual(out[3], {"x": 44 + 3 * 248, "y": 24, "color": "#f472b6"})
+        self.assertNotIn("color", out[4])
 
     def test_loop_lanes_distinct(self):
         out = run("const L = plgLoopLanes(G); console.log(JSON.stringify(G.loops.map((l, i) => L[i])));")
@@ -549,6 +579,19 @@ class Catalog(unittest.TestCase):
         p["stages"][2]["gate"] = "bash t.sh"
         out = _js("const G = plgFrom(%s); console.log(JSON.stringify(plgGuards(G)));" % json.dumps(p))
         self.assertEqual(out, {"requireGates": ["검증"], "maxLoopBacks": 2})
+
+    def test_guard_with_renamed_title(self):
+        # requireGates may name a stage by its other RENAMED title: it must survive a save and follow a rename
+        def guards(title, req, ops):
+            st = [{"title": "구현", "agent": "a"}, {"title": title, "agent": "a", "instr": "x", "gate": "scripts/check.sh --full"}]
+            p = {"name": "demo", "defaults": {"model": "inherit", "retry": 0}, "stages": st, "guards": {"requireGates": req}}
+            return _js("const PLS = {}, plTouch = () => {};\n" + js_fn("plTitleErr") + "\n" + js_fn("plRetitle")
+                       + "\nconst G = plgFrom(%s);\n%s\nconsole.log(JSON.stringify(plgGuards(G)));" % (json.dumps(p), ops))
+        edit, rename = "plgNode(G, 'n1').agent = 'b';", "plRetitle({G, sel: {k: 'n', id: 'n2'}}, 'Again');"
+        self.assertEqual(guards("재검증", ["최종 검증"], edit), {"requireGates": ["재검증"]})
+        self.assertEqual(guards("최종 검증", ["재검증"], edit), {"requireGates": ["최종 검증"]})
+        self.assertEqual(guards("재검증", ["최종 검증"], rename), {"requireGates": ["Again"]})
+        self.assertEqual(guards("재검증", ["없음"], edit), {})                       # matches no stage: dropped, as before
 
     def test_hue(self):
         out = run("const n = plgNode(G, 'n1'); const a = plgHue(n), p = plgPfc(n); n.ui.color = '#123456';"

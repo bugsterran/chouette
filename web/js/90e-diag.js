@@ -3,7 +3,7 @@
 let DX = null, DX_LD = false;   // last /api/diag reply ({ok, ...} or {err}) · request in flight
 let DXT = null, DXCP = null;     // last /api/sec-tools reply ({ok, tools} or {err}) · last «Copy» result {id, ok}
 const dxGet = async u => { try{ const r = await getJSON(u); return r && r.ok ? r : { err: String((r && (r.error || r.err)) || '?') }; }
-  catch(e){ return { err: String((e && e.message) || e) }; } };
+  catch(e){ return { err: fetchErrMsg(e) }; } };
 async function dxLoad(force){
   if(DX_LD || (DX && !force)) return;
   DX_LD = true; DXCP = null;

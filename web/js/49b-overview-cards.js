@@ -173,11 +173,12 @@ function ovRepos(live){
   return out;
 }
 // Shared 84j cache: fetch a repo once, then force a refetch at most every OV_ARCH_TTL s. A cache filled by the Structure tab counts as fresh.
+const OV_ARCH_RETRY = 20;   // s, used while the last fetch got no answer (84j ARCH.fail)
 function ovArchPoll(p, nowMs){
-  const at = OV.archAt[p];
-  if(!ARCH.cache[p]){ if(!ARCH.load[p] && !(at && nowMs - at < OV_ARCH_TTL * 1000)){ OV.archAt[p] = nowMs; archFetch(p); } return; }
+  const at = OV.archAt[p], ttl = (ARCH.fail[p] ? OV_ARCH_RETRY : OV_ARCH_TTL) * 1000;
+  if(!ARCH.cache[p]){ if(!ARCH.load[p] && !(at && nowMs - at < ttl)){ OV.archAt[p] = nowMs; archFetch(p); } return; }
   if(!at){ OV.archAt[p] = nowMs; return; }
-  if(nowMs - at >= OV_ARCH_TTL * 1000 && !ARCH.load[p]){ OV.archAt[p] = nowMs; archFetch(p, true); }
+  if(nowMs - at >= ttl && !ARCH.load[p]){ OV.archAt[p] = nowMs; archFetch(p, true); }
 }
 // R2 stacked severity bar: one segment per non-zero level, flex-grow = its count; a clean scan is one ok segment. Counts are integers (archChkN).
 const OV_SEV = ['critical', 'high', 'medium', 'low'];
@@ -191,7 +192,7 @@ function ovSecRow(p, now){
   const pv = d && d.ok ? ovSecPrev(d) : null, pvh = pv ? '<span class="ovsev ovsev-' + pv.lv + '"><b>' + esc(ovSecPrevTxt(pv.n, pv.ge)) + '</b></span>' : '';
   let body;
   if(!d) body = '<span class=ovunk>' + esc(T('Loading…')) + '</span>';
-  else if(!d.ok || archChkNever(d)) body = '<span class=ovunk' + (d.ok ? '' : ' title="' + esc(String(d.msg || '')) + '"') + '>' + esc(T('No security check yet')) + '</span>';
+  else if(!d.ok || archChkNever(d)) body = '<span class=ovunk' + (d.ok ? '' : ' title="' + esc(String(d.msg || '')) + '"') + '>' + esc(d.ok || d.empty ? T('No security check yet') : T('Could not load')) + '</span>';
   else if(!archChkRanOk(d)) body = '<span class=ovunk>' + esc(T('Security not checked')) + '</span>' + (pvh ? '<span class=ovsvs>' + pvh + '</span>' : '');
   else {
     const s = archChkSum(archChkSec(d)), at = archChkScanAt(d), clean = !(s.c + s.h + s.m + s.l);
@@ -206,7 +207,7 @@ function ovSecRow(p, now){
 const OV_FR_DAYS = 7;
 function ovFresh(at, now){ const f = 1 - Math.max(0, now - at) / (OV_FR_DAYS * 86400); return Math.round(Math.max(0, Math.min(1, f)) * 10) * 10; }
 // R4 Structure row: freshness bar + map time of the repo's module map (84j archHeadNote stamp) + module/flow counts, from the shared ARCH.cache only.
-// ⚠Not loaded «…», no map / failed «Not built»: never a 0, a bar or a fake date. Counts only when the cache holds the arrays. d.msg is server text (title, esc only).
+// ⚠Not loaded «…», no map «Not built», failed «Could not load»: never a 0, a bar or a fake date. Counts only when the cache holds the arrays. d.msg is server text (title, esc only).
 function ovMapRow(p, now){
   const d = ARCH.cache[p], pn = ovProjName(p), at = ovMapAt(d);
   let body, tip = p;
@@ -221,7 +222,7 @@ function ovMapRow(p, now){
   }
   else {
     if(!d.ok && d.msg) tip = p + '\n' + String(d.msg);
-    body = '<span class=ovunk>' + esc(T('Not built')) + '</span>';
+    body = '<span class=ovunk>' + esc(d.ok || d.empty ? T('Not built') : T('Could not load')) + '</span>';
   }
   return '<button type=button class=ovmap data-ovk=map data-ovp="' + esc(p) + '" title="' + esc(tip) + '"><b>' + esc(pn) + '</b>' + body + '</button>';
 }

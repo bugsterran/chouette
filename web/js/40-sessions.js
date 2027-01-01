@@ -134,6 +134,23 @@ function cpGo(x){
   else note(T('That session is not in the list — it probably dropped out between polls'));
   setTimeout(() => { cpFlash = ''; sessHover = false; buildSessions(); }, 1400);
 }
+// Tab stays inside the open palette (same wrap as the work-log modal, 92).
+function cpTab(e){
+  const m = document.getElementById('cmdk'), a = document.activeElement;
+  const fs = m ? [...m.querySelectorAll('button,a[href],input,[tabindex]:not([tabindex="-1"])')].filter(x => x.offsetParent !== null) : [];
+  if(!fs.length) return;
+  const edge = e.shiftKey ? fs[0] : fs[fs.length - 1];
+  if(a === edge || !m.contains(a)){ e.preventDefault(); (e.shiftKey ? fs[fs.length - 1] : fs[0]).focus(); }
+}
+// ⚠Window capture: Esc must close the palette alone, before the document handlers of the layers under it (15 alerts, 08 popovers, 48b Run).
+//   An open dialog still wins: 08c listens on the same target, is registered earlier and stops the event.
+function cpEsc(e){
+  if(!cpOn || e.key !== 'Escape') return;
+  e.stopImmediatePropagation();
+  if(e.isComposing || e.keyCode === 229) return;   // this Esc only ends the IME composition in the query box
+  e.preventDefault(); cpClose();
+}
+window.addEventListener('keydown', cpEsc, true);
 document.addEventListener('keydown', e => {
   // ★Cmd+K (mac) / Ctrl+K — the only other shortcuts in this file are Esc/Enter, so no collision.
   if((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'k' || e.key === 'K')){
@@ -148,7 +165,13 @@ document.addEventListener('keydown', e => {
     return;
   }
   if(!cpOn) return;
-  if(e.key === 'Escape'){ e.preventDefault(); cpClose(); return; }
+  if(e.key === 'Tab'){ cpTab(e); return; }
+  // A row reached with Tab is the one the keys act on. ⚠Arrows hand focus back to the query box: 98-a11y would refocus the old row after the repaint.
+  const row = e.target && e.target.closest ? e.target.closest('.cmdki[data-i]') : null;
+  if(row && (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp')){
+    cpSel = parseInt(row.getAttribute('data-i'), 10) || 0;
+    if(e.key !== 'Enter') document.getElementById('cmdkq').focus({preventScroll: true});
+  }
   if(e.key === 'ArrowDown'){ e.preventDefault(); if(cpRows.length){ cpSel = (cpSel + 1) % cpRows.length; cpPaint(); } return; }
   if(e.key === 'ArrowUp'){ e.preventDefault(); if(cpRows.length){ cpSel = (cpSel - 1 + cpRows.length) % cpRows.length; cpPaint(); } return; }
   // ⚠No match: Enter keeps the palette open (cpGo(undefined) would close it with no feedback).

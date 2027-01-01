@@ -393,6 +393,68 @@ class Routes(unittest.TestCase):
         code, out, _ = self._save({"stages": [st[0], dict(st[1], retry=1)] + st[2:], "dry": False})
         self.assertEqual(code, 200, out)
 
+    def _gone_skill_file(self):
+        P = _copy()
+        for s in P["stages"]:
+            s.setdefault("task", "t")
+        P["stages"][1]["skill"] = "gone-skill"                                    # not installed anywhere
+        with open(self.file, "w", encoding="utf-8") as f:
+            f.write(PS.dump(P))
+
+    def test_rename_keeps_uninstalled_skill(self):
+        self._gone_skill_file()
+        st = self._stages()
+        for s in st:
+            if "onFail" in s:
+                s["onFail"]["goto"] = "Build it"
+        st[1] = dict(st[1], title="Build it", was="구현")
+        code, out, _ = self._save({"stages": st, "dry": False})
+        self.assertEqual(code, 200, out)
+        row = self._list()["pipelines"][0]["stages"][1]
+        self.assertEqual((row["title"], row["skill"]), ("Build it", "gone-skill"))
+        code, out, _ = self._save({"stages": {"Build it": {"title": "Again"}}, "dry": False})     # per-stage edit path
+        self.assertEqual(code, 200, out)
+        self.assertEqual(self._list()["pipelines"][0]["stages"][1]["skill"], "gone-skill")
+
+    def test_rename_refuses_new_uninstalled_skill(self):
+        self._gone_skill_file()
+        st = self._stages()
+        ren = [dict(s, onFail=dict(s["onFail"], goto="Build it")) if "onFail" in s else s for s in st]
+        new = {"title": "New", "agent": "impl", "instr": "x", "skill": "gone-skill"}
+        for bad in ([ren[0], dict(st[1], title="Build it", was="구현", skill="nope")] + ren[2:],      # renamed and changed
+                    [ren[0], dict(st[1], title="Build it", was=["구현"])] + ren[2:],                  # `was` is not a title
+                    st + [new], st + [dict(new, was="구현")], st + [dict(new, was="설계")],           # a new stage
+                    [st[0], st[1], dict(st[2], skill="gone-skill")] + st[3:]):                        # another stage takes it
+            code, out, _ = self._save({"stages": bad, "dry": True})
+            self.assertEqual((code, out.get("err")), (400, "unknown skill {name}"), bad)
+
+    def test_preview_marks_missing_final_newline(self):
+        P = _copy()
+        P["stages"][0]["task"] = "one\u2028two"                                   # splitlines would cut here
+        raw = json.dumps(P, ensure_ascii=False, indent=2)
+        with open(self.file, "w", encoding="utf-8") as f:
+            f.write(raw)
+        edit = {"stages": {"리뷰": {"model": "opus"}}}
+        code, out, _ = self._save(dict(edit, dry=True))
+        self.assertEqual(code, 200, out)
+        lines = out["diff"].split("\n")
+        i = lines.index("\\ No newline at end of file")
+        self.assertEqual(lines[i - 1], "-}")
+        self.assertEqual(out["diff"].count("No newline"), 1)
+        self.assertTrue(all(x[:1] in "-+ @\\" for x in lines), lines)             # no two lines glued, none cut
+        with open(self.file, "rb") as f:
+            self.assertEqual(f.read(), raw.encode("utf-8"))                       # dry wrote nothing
+        P["stages"][3] = {"title": "리뷰", "agent": "reviewer", "model": "opus", "onFail": P["stages"][3]["onFail"]}
+        want = PS.dump(P).encode("utf-8")
+        code, done, _ = self._save(dict(edit, dry=False))
+        self.assertEqual((code, done["diff"]), (200, out["diff"]))
+        with open(self.file, "rb") as f:
+            self.assertEqual(f.read(), want)                                      # the marker is preview text only
+        with open(done["backup"], "rb") as f:
+            self.assertEqual(f.read(), raw.encode("utf-8"))
+        code, out, _ = self._save({"stages": {"리뷰": {"model": "sonnet"}}, "dry": True})
+        self.assertNotIn("No newline", out["diff"])
+
     def _create(self, body, origin=ORIGIN):
         return post("/api/pipelines/create", dict({"proj": self.proj, "title": "", "template": "change"}, **body), origin=origin)
 

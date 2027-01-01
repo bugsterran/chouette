@@ -40,6 +40,9 @@ function vwApply(rec){
   buildRooms(); buildTabs(); buildPeople(); buildTodo(); buildFilters(); buildSessions(); full();
   toBottom(false);
   setMainView(s.mv || 'chat');          // Mode views are drawn only through this one path (no second copy)
+  const b = document.getElementById('vwb');   // hidden with the chat toolbar when the view opens another tab
+  const on = !!(b && b.offsetParent); if(b && !on) b.blur();   // ⚠a hidden node keeps focus until the next frame, and kbHold acts only on BODY
+  kbHold(on ? '#vwb' : '.mvb[data-mv="' + mainView + '"]');
 }
 // «+ Save» only when something differs from the plain room list — saving the default combination is a no-op view.
 function vwHasState(){ return place !== 'all' || filter !== 'all' || !!q || !!idleMin || !!gitFil || !!stFil || !!todoOpen; }
@@ -50,15 +53,16 @@ function vwPaint(){
   if(!b || !p) return;
   const a = vwLoad();
   b.hidden = !a.length;          // An empty dropdown looks broken — hide it entirely if there are none
-  if(!a.length){ vwOpen = false; p.hidden = true; return; }
+  if(!a.length) vwOpen = false;
+  b.setAttribute('aria-expanded', String(vwOpen));
   p.hidden = !vwOpen;
   if(!vwOpen) return;
   p.innerHTML = a.map((it, i) =>
-    '<div class=vwi data-i="'+i+'" title="'+esc(T('Go back to this combination'))+'"><span class=vwn>'
-    + esc(it.n || T('(unnamed)')) + '</span><i class=vwx data-x="'+i+'" title="'+esc(T('Delete this view'))+'">✕</i></div>').join('');
-  p.querySelectorAll('.vwi').forEach(el => el.onclick = (e) => {
-    if(e.target.closest('.vwx')) return;
-    const it = vwLoad()[+el.dataset.i];
+    '<div class=vwi data-i="'+i+'" title="'+esc(T('Go back to this combination'))+'"><button type=button class=vwn data-n="'+i+'">'
+    + esc(it.n || T('(unnamed)')) + '</button><button type=button class=vwx data-x="'+i+'" title="'+esc(T('Delete this view'))+'" aria-label="'+esc(T('Delete this view') + ': ' + (it.n || T('(unnamed)')))+'">✕</button></div>').join('');
+  p.querySelectorAll('.vwn').forEach(el => el.onclick = () => {
+    const it = vwLoad()[+el.dataset.n];
+    b.focus({preventScroll: true});   // ⚠the pressed row is hidden next; kbHold (vwApply) acts only while focus is on BODY
     vwOpen = false; vwPaint();
     if(it) vwApply(it);
   });
@@ -68,11 +72,22 @@ function vwPaint(){
     if(!it) return;
     if(!await uiConfirm(T('Delete view “{n}”?').replace('{n}', () => (it.n||'')), {ok: T('Delete'), danger: true})) return;
     arr.splice(i, 1); vwStore(arr); vwPaint();
+    const ns = p.querySelectorAll('.vwn');
+    if(vwOpen){ const nx = ns[Math.min(i, ns.length - 1)]; if(nx) nx.focus({preventScroll: true}); return; }
+    const f = document.activeElement; if(f && p.contains(f)) f.blur();   // last view gone: the list and its button are hidden
+    kbHold('#vwsave:not([hidden])', '.mvb.on');
   });
 }
 const vwb = document.getElementById('vwb');
 if(vwb) vwb.onclick = (e) => { e.stopPropagation(); vwOpen = !vwOpen; if(vwOpen) ovCloseAll('vw'); vwPaint(); };
 function vwClose(){ if(vwOpen){ vwOpen = false; vwPaint(); } }   // 92 ovCloseAll: view switch, Settings, other overlays
+// ⚠Capture + stopPropagation like the 08-ui-kit popovers: one Esc closes only this list, not the drawer behind it. An open dialog (08c) stops Esc earlier.
+function vwEsc(e){
+  if(!vwOpen || e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+  e.preventDefault(); e.stopPropagation(); vwClose();
+  const b = document.getElementById('vwb'); if(b) b.focus({preventScroll: true});
+}
+document.addEventListener('keydown', vwEsc, true);
 // Name asked through the shared dialog (08c uiPrompt); null (Cancel/Esc) or blank saves nothing.
 async function vwSaveRun(){
   const name = ((await uiPrompt(T('Name for the current filter combination?'), {ok: T('Save'), maxlength: VW_NAME_MAX})) || '').trim().slice(0, VW_NAME_MAX);

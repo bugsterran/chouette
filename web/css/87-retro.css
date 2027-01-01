@@ -17,7 +17,7 @@
 .rts i{display:block;width:100%}
 .rts i:nth-last-child(2){border-radius:2px 2px 0 0}
 .rtz{font-weight:400;text-align:center;font-size:9.5px;color:var(--nx-t2,#909298);font-variant-numeric:tabular-nums;min-height:12px}
-.rtl{font-size:9.5px;color:var(--nx-t3,#84868c);white-space:nowrap;min-height:12px}
+.rtl{font-size:9.5px;color:var(--nx-t3,#84868c);white-space:nowrap;height:14px;line-height:14px}   /* ⚠fixed: text grew only the dated columns, lifting their bars */
 .rtlg{margin-bottom:6px}
 .rtw .brt .brd s{text-decoration:none;color:var(--nx-t3,#7e8896)}
 /* Failure drill-down (rtSigs/rtWhere): clickable rows, «to check» marks and the per-session list under a row. */
