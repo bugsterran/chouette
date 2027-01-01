@@ -294,7 +294,8 @@ class TestWhyEveryKind(unittest.TestCase):
          "wreck": {"n": 2}, "stall": {"m": 30}, "loop": {"n": 8, "tool": None}, "toolfail": {"n": 4, "tool": "Bash"},
          "fail": {"kind": "fcut", "n": 2}, "mailidle": {"n": 3, "m": 7}, "bglong": {"n": 2, "m": 41, "idle": 0},
          "bgidle": {"n": 2, "idle": 1, "m": 9}, "done": {"s": 30}, "bgdone": {"n": 1, "src": ["bg"]},
-         "conflict": {"files": 2, "sids": ["aaaaaaaa", "bbbbbbbb"]}, "credit": {"s": 5}}
+         "conflict": {"files": 2, "sids": ["aaaaaaaa", "bbbbbbbb"]}, "credit": {"s": 5},
+         "apistop": {"w": "limit"}, "slept": {}}
 
     def test_every_attention_kind_has_english_label(self):
         att = chouette("attention")

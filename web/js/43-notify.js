@@ -1,8 +1,8 @@
 // ★«Waiting on you» alert — OS notification when a session newly needs the user.
 // ⚠Default off (quiet defaults). Metadata only: project · branch · state label · sid8 — never message bodies, tool inputs or relay text.
-// Kinds = "the session stopped and waits for me": permission (blocked) · question (ask) · interrupt (abort) · failure stop (fail, merged
+// Kinds = "the session stopped and waits for me": permission (blocked) · question (ask) · interrupt (abort) · API error (apistop) · failure stop (fail, merged
 //   limit/wreck/check/cut cards) + 'rv' = a finished session with unreviewed edits (state().review row not done). conflict/loop/stall/ctx stay in the strip.
-const NTF_KINDS = new Set(['blocked', 'ask', 'abort', 'fail']);
+const NTF_KINDS = new Set(['blocked', 'ask', 'abort', 'apistop', 'fail']);
 const NTF_SID_MS = 120000, NTF_WIN_MS = 60000, NTF_MAX = 4, NTF_RVMARK = '*|rv';
 let NTF_SEEN = null, NTF_ERR = '', NTF_HIST = { sid: {}, all: [] };
 // Stored as chouette.notify {on, visible}; the pre-09-27 key chouette.osntf='1' still reads as on.

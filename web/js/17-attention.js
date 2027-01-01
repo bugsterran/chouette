@@ -117,15 +117,16 @@ let attnLow = false;   // «N low-priority» expanded. ⚠Never saved: these row
 const ATTN_MAX = 5, ATTN_SNZ_MS = 30 * 60 * 1000;
 // sig k -> alert-policy kind (15-alarms.js APOL). Kinds not listed have no policy and always count.
 // ⚠'fail' merges the four failure cards server-side, so it follows the loudest of them.
-const ATTN_APOL = { ask:'ask', abort:'abort', wreck:'fwreck', toolfail:'fcheck', stall:'agent', bgdone:'bgdone',
+const ATTN_APOL = { ask:'ask', abort:'abort', apistop:'abort', wreck:'fwreck', toolfail:'fcheck', stall:'agent', bgdone:'bgdone',
                     fail:['flimit','fwreck','fcheck','fcut'] };
 // Show only what needs attention — list-only kinds are never rendered, whatever APOL says.
-const ATTN_LIST_ONLY = new Set(['done', 'bgdone', 'gone']);
+const ATTN_LIST_ONLY = new Set(['done', 'bgdone', 'gone', 'slept']);
 // ⚠Show through attnLbl() (88b and 89 read this table too): 'done' is 'Done|work' in Korean, unlike plain 'Done'.
 const ATTN_LBL = { blocked:'Blocked', ask:'Awaiting answer', abort:'Aborted', ctx95:'Context 95%+', fail:'Failures', wreck:'Half-edited files',
                    stall:'Subagent stalled', loop:'Repeated calls', toolfail:'Tool failures', ctx85:'Context 85%+',
                    done:'Done', bgdone:'Background done', conflict:'Conflict risk', gone:'Disconnected', mailidle:'Mail waiting',
-                   bgidle:'Idle shells', bglong:'Long background', credit:'Spending credits' };
+                   bgidle:'Idle shells', bglong:'Long background', credit:'Spending credits',
+                   apistop:'Stopped by an error', slept:'Stopped by sleep' };
 function attnLbl(k){ return T(ATTN_LBL[k] || k, 'work'); }
 function attnPolOf(k){
   if(ATTN_LIST_ONLY.has(k)) return 'list';
@@ -159,6 +160,10 @@ function attnWhy(g){
     case 'gone': return v.q ? T('Disconnected?') : T('Disconnected');
     case 'ask': return v.kept ? T('Awaiting answer · kept working', 'why') : T('Awaiting answer');   // card-held ask: session worked on after asking
     case 'abort': return T('Interrupted — needs a new instruction', 'why');
+    case 'apistop': return v.w === 'limit' ? T('Stopped by the usage limit — continue after it resets', 'why')
+      : v.w === 'server' ? T('Stopped by a server error — send it again', 'why')
+      : v.w === 'login' ? T('Signed out — sign in again', 'why') : T('Stopped by an API error — send it again', 'why');
+    case 'slept': return T('Stopped by sleep — send it again', 'why');
     case 'ctx95': return F(T('Context {pct}% — auto-compact soon', 'why'), v);
     case 'ctx85': return F(T('Context {pct}%', 'why'), v);
     case 'wreck': return F(T('Leftover edits in {n} files', 'why'), v);

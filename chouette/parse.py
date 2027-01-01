@@ -175,12 +175,28 @@ def _pending_ask_sibling(rows, mid):
 _ASK_END = ("?", "\uff1f", "까요", "할까", "될까")
 
 
+def _api_err(d):
+    """One fixed word for the API error that ended the turn: limit | server | login | sleep | other; "" = not an error line.
+    ⛔Only the line's own error fields, never its text."""
+    if d.get("type") != "assistant" or d.get("isApiErrorMessage") is not True:
+        return ""
+    e, a = d.get("error"), d.get("apiError")
+    if a == "computer_slept":              # ⚠first: a sleep also carries error «server_error»
+        return "sleep"
+    if e == "rate_limit" or a == "usage_limit_reached" or d.get("apiErrorStatus") == 429:
+        return "limit"
+    if e == "authentication_failed" or a == "no_credential":
+        return "login"
+    return "server" if e == "server_error" or a == "connection_failed" else "other"
+
+
 def _turn_shape(d, msg, turn_end):
-    """Shape of the newest non-noise assistant/user line -> {shape, askTool, mid, ask, reply, abort, err}.
+    """Shape of the newest non-noise assistant/user line -> {shape, askTool, mid, ask, reply, abort, err, apiErr, apiErrAt}.
     Called at most once per scan (the first such line from the tail)."""
     asking = ask_tool = aborted = errored = False
     reply = ""
     last_mid = None
+    api_err = _api_err(d)
     c0 = msg.get("content")
     if d.get("type") == "assistant":
         has_tool = isinstance(c0, list) and any(
@@ -206,6 +222,8 @@ def _turn_shape(d, msg, turn_end):
                     if any(ln.endswith(_ASK_END) for ln in tl):
                         asking = True
         reply = _reply_summary(c0)
+        if api_err:                        # the harness wrote this text: no question, and it is not kept
+            asking, reply = False, ""
         # ★Split shape into three (measured 2026-09-07: the triage bot showed as input-wait
         #   while still working).
         #   Previously no `tool_use` always meant `text` (= `_sess_state` reads it as **input wait**).
@@ -227,7 +245,7 @@ def _turn_shape(d, msg, turn_end):
         elif has_text:
             # ⚠A resumed/ended turn may carry no turn_duration/stop_hook_summary — the line's own stop_reason
             #   (or a "<synthetic>" harness reply) also closes it, else it stays «thinking» with nothing to expire it.
-            closed = turn_end or msg.get("model") == "<synthetic>" \
+            closed = turn_end or api_err or msg.get("model") == "<synthetic>" \
                 or msg.get("stop_reason") in ("end_turn", "stop_sequence")
             shape = "text" if closed else "result"   # has the turn closed · still speaking?
         else:
@@ -246,7 +264,7 @@ def _turn_shape(d, msg, turn_end):
                 if x.get("type") == "text" and (x.get("text") or "").strip().startswith("[Request interrupted"):
                     aborted = True
     return {"shape": shape, "askTool": ask_tool, "mid": last_mid, "ask": asking, "reply": reply,
-            "abort": aborted, "err": errored}
+            "abort": aborted, "err": errored, "apiErr": api_err, "apiErrAt": int(_line_ts(d, 0) or 0) if api_err else 0}
 
 
 def _ask_tool_ids(rows):
@@ -391,7 +409,7 @@ def _scan_tail(rows):
         if cwd and sid and tool and ctx and task and human_at:
             break
     shp = shp or {"shape": None, "askTool": False, "mid": None, "ask": False, "reply": "",
-                  "abort": False, "err": False}
+                  "abort": False, "err": False, "apiErr": "", "apiErrAt": 0}
     # ⚠A `!` line is shape noise (transcript._NOT_HUMAN_STATE), so the older text+ask line kept «Question waiting»;
     #   it is still a response. askTool stays: an open picker is answered only by its tool_result.
     if bang_after:
@@ -579,6 +597,7 @@ def _parse_transcript(fp):
             "model": t["model"], "task": t["task"], "reply": shp["reply"],
             # ⚠an open ask is a pending tool: _sess_state reads askTool only with shape "tool"
             "shape": "tool" if ask_tool else shp["shape"], "ask": shp["ask"], "askTool": ask_tool, "abort": shp["abort"], "err": shp["err"],
+            "apiErr": shp["apiErr"], "apiErrAt": shp["apiErrAt"],
             "fresh": _no_turn_yet(fp, rows, shp["shape"]), "oneoff": _oneoff_of(rows),
             # ⚠the span the rows actually cover, not the 400 KB read window: 600 short rows can end well inside it
             "rep": _tail_rep(rows), "pmode": _pmode_of(fp, rows, sum(len(l.encode("utf-8")) + 1 for l in rows))}

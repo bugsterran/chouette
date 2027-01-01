@@ -27,6 +27,11 @@ class BoardModel(unittest.TestCase):
         self.assertEqual(r["cols"], {"blk": ["b:loop", "e:err"], "run": ["a", "g"], "rv": ["d", "f"], "ok": ["z"], "idle": ["h"]})
         self.assertEqual(r["hidden"], 1)   # c: ended, not in review
 
+    def test_api_error_stop_is_blocked(self):
+        r = model([{"sid": "a", "state": "wait"}, {"sid": "b", "state": "wait"}], [],
+                  [{"sid": "a", "sigs": [{"k": "apistop"}]}, {"sid": "b", "sigs": [{"k": "slept"}]}])
+        self.assertEqual((r["cols"]["blk"], r["cols"]["idle"]), (["a:apistop"], ["b"]))
+
     def test_blocked_beats_review(self):
         r = model([{"sid": "a", "state": "ask"}], [{"sid": "a", "done": 0}], [])
         self.assertEqual(r["cols"]["blk"], ["a:ask"])

@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Attention: a Claude Code session that stops on an API error no longer looks like a normal finish. It shows as "Stopped by an error" with the reason (usage limit, server error, signed out or another API error) and what to do next, stays until you reply or the session goes on, and follows the "Aborted" alert setting. A turn cut off because the computer slept is listed quietly as "Stopped by sleep".
 - Overview: the list in the "Changes" layer no longer shows the to-do labels of ended sessions right under the open session's files, where they looked like rows with their files missing. Ended sessions sit behind one "Ended sessions N" row, each session row has an arrow that opens and closes its files, and its time is always visible.
 - Overview: the selected session, project and file in the "Changes" layer, and the row under the pointer, are highlighted again.
 - Display: about 40 more hover and selected highlights show again, in Overview, Timeline, Pipelines, Structure and the Harness report. Text on them stays readable in every background tone.

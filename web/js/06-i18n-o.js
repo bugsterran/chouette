@@ -9,6 +9,12 @@ Object.assign(I18N.ko, {
   // attnWhy reason templates (slots filled after T(); a slot may be en-only or ko-only)
   'Awaiting answer · kept working|why': '질문 대기 · 이후 작업 계속',
   'Interrupted — needs a new instruction|why': '중단됨 — 다시 지시 필요',
+  'Stopped by an error': '오류로 멈춤', 'Stopped by sleep': '잠자기로 끊김',
+  'Stopped by the usage limit — continue after it resets|why': '사용 한도로 멈춤 — 리셋 뒤 이어서 지시',
+  'Stopped by a server error — send it again|why': '서버 오류로 멈춤 — 다시 지시 필요',
+  'Signed out — sign in again|why': '로그인 풀림 — 다시 로그인 필요',
+  'Stopped by an API error — send it again|why': 'API 오류로 멈춤 — 다시 지시 필요',
+  'Stopped by sleep — send it again|why': '잠자기로 끊김 — 다시 지시 필요',
   'Context {pct}% — auto-compact soon|why': '컨텍스트 {pct}% — 곧 자동 압축', 'Context {pct}%|why': '컨텍스트 {pct}%',
   'Leftover edits in {n} files|why': '반쯤 고친 파일 {n}개',
   'Subagent stalled {age} · parent waiting|why': '서브에이전트 {age} 무기록 · 부모 대기',

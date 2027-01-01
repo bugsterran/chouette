@@ -14,7 +14,7 @@ import time
 
 # ⚠Fixtures, helpers and the tab payload builders (_WorldPanels) live in chouette/demo_data.py; re-exported here
 from chouette.demo_data import (CP_ROW, CU_ROW, CX, CX_ROW, DEMO_RSN, DEMO_TODO, GEM_ROW, H, MSG_FIRST, MSG_RANGE_MAX, hooks_connect_dry, REPOS, SEED,  # noqa: F401
-                             _WorldPanels, _hex, _iso, _local_iso, _uuid, demo_now)
+                             _WorldPanels, _hex, _iso, _local_iso, _uuid, demo_apierr, demo_now)
 from chouette.demo_data import _Seq   # defined there so demo_data/demo_git draw from the same hash stream
 from chouette.demo_git import _WorldGit   # branch tab + rail payloads (split out of demo_data)
 from chouette.demo_retro import _WorldRetro   # retro tab payload (split out of demo_data)
@@ -379,7 +379,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                 "model": s["model"], "win": s["win"], "winSrc": "model", "winN": 0,
                 **({"cmpEta": DEMO_ETA[s["k"]]} if s["k"] in DEMO_ETA else {}),   # compact_eta.row_eta shape
                 **({"rsn": DEMO_RSN[s["k"]]} if s["k"] in DEMO_RSN else {}),   # present-only reasoning strip key
-                **demo_now(s["k"], s["cwd"], run_subs, a),   # now_marks.row_now keys (present-only)
+                **demo_apierr(s["k"], a), **demo_now(s["k"], s["cwd"], run_subs, a),   # now_marks.row_now keys (present-only)
                 "git": {"web": "~4", "cart": "~2", "inv": "~1"}.get(s["k"], ""), "wreck": CART_WRECK if s["k"] == "cart" else 0,
                 **({"bgIdle": CART_BG_IDLE} if s["k"] == "cart" else {}),   # sessions.py shape: one shell quiet 25 min
                 **({"bgLong": CART_BG_LONG} if s["k"] == "cart" else {}),
@@ -489,6 +489,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
         gage = bs[GEM_ROW["sid"]]["ageSec"]
         rows = [
             (se, [sg("blocked", "subagent waiting for approval", None, 100, ba, ep=ba),
+                  sg("apistop", "Stopped by a server error — send it again", {"w": "server"}, 82, demo_apierr("search", a)["apiErrAt"]),
                   sg("stall", "Subagent silent %d min · parent waiting" % ((now - ia) // 60), {"m": (now - ia) // 60}, 55, ia),
                   # toolfail from the tool-failure index (attention._toolfail_sigs: since = last failure)
                   sg("toolfail", "Same error repeated %d× · %s" % (SEARCH_FAIL["n"], SEARCH_FAIL["tool"]),
@@ -510,6 +511,7 @@ class World(_WorldPanels, _WorldGit, _WorldRetro):
                  sg("bgidle", "1 background shell(s) · 1 idle · longest %d min" % ((now - bi_at) // 60),
                     {"n": 1, "idle": 1, "m": (now - bi_at) // 60}, 30, bi_at),
                  sg("ctx85", "Context %d%%" % pct(i), {"pct": pct(i)}, 25, t0["inv"]),
+                 sg("slept", "Stopped by sleep — send it again", {}, 20, demo_apierr("inv", a)["apiErrAt"]),
                  sg("bgdone", "1 agent completion(s) unread", {"n": 1, "src": ["agent"]}, 15, a - 5 * 60, keys=[key(5, i)])]),
             # docs never resumes: its fcut card counts for 30 min (until) and its agent card stays unread
             (d, [sg("fail", "Cut by external cause", {"kind": "fcut", "n": 1}, 60, fc_at, until=fc_at + 1800)] * (now <= fc_at + 1800)

@@ -15,9 +15,9 @@ from chouette.bgtasks import BG_IDLE_S, BG_LONG_S
 #   k + v by _why() — the MCP text as-is; the page renders its own (translated) label from k + v.
 # ★Points decided 2026-09-23. No quota-share ranking; `credit` = a session that spends Anthropic plan/credits outside
 #   Claude Code (pi OAuth row `credit`), shown while it is spending — actionable per session.
-ATT_PTS = {"blocked": 100, "ask": 90, "conflict": 85, "credit": 80, "mailidle": 75, "abort": 70, "ctx95": 65, "fail": 60,
+ATT_PTS = {"blocked": 100, "ask": 90, "conflict": 85, "apistop": 82, "credit": 80, "mailidle": 75, "abort": 70, "ctx95": 65, "fail": 60,
            "wreck": 60, "stall": 55, "loop": 50, "toolfail": 45, "bgidle": 30, "bglong": 30, "ctx85": 25, "done": 20,
-           "bgdone": 15}
+           "slept": 20, "bgdone": 15}
 ATT_CREDIT_S = 300          # «Spending credits» while the newest anthropic/ entry is this recent
 ATT_FAIL_CARD_S = 1800      # failure alert card counts for 30 min at most ...
 # ... and clears once the same session shows real activity (row ageSec =
@@ -41,6 +41,10 @@ _TF_TOOL = (("Exit code", "Bash"), ("Blocked: sleep", "Bash"), ("File does not e
 _TF_NAME = re.compile(r"^(?:InputValidationError: )?([\w.-]{2,60}) (?:was called|failed due)")
 ATT_DONE_S = (15, 1800)     # done & waiting: state "wait" already needs a turn-end marker; the floor only debounces a quick reply-then-type
                             # ⚠30 min cap: an untouched finished session is not news after that (a click also hides it, 17-attention.js)
+ATT_APIERR_S = 30           # an API-error stop shows from here on (★2 of 26 records resumed by themselves within 8 s)
+# parse._api_err word -> reason, with what the person does next; «sleep» is its own kind (slept)
+_API_WHY = {"limit": "Stopped by the usage limit — continue after it resets", "server": "Stopped by a server error — send it again",
+            "login": "Signed out — sign in again", "other": "Stopped by an API error — send it again"}
 # Failure card kinds -> English title (page label source); an unknown f-kind folds into "fail".
 # ⚠Tie-break ranks that keep the pre-`v` picks: cards with the same `at` sorted by their former (Korean) title codepoints,
 #   and an unknown tool (None) outranks every named tool on an equal count, as its former fallback word sorted above ASCII names.
@@ -141,6 +145,10 @@ def _why(k, v):
         return "Asked a question" + (" · kept working since" if v["kept"] else "")
     if k == "abort":
         return "Interrupted — needs a new instruction"
+    if k == "apistop":
+        return _API_WHY.get(v["w"], _API_WHY["other"])
+    if k == "slept":
+        return "Stopped by sleep — send it again"
     if k == "ctx95":
         return "Context %d%% — auto-compact soon" % v["pct"]
     if k == "ctx85":
@@ -379,7 +387,13 @@ def _row_sigs(r, now, listed=None):
             sg.append(_sig("bgidle", {"n": int(bi.get("n") or 0), "idle": int(bi["idle"]), "m": mx // 60}, bsince))
     # ⚠A Workflow call returns at launch, so the parent ends its turn (`wait`) while the run goes on — not the human's turn.
     wf_run = any(isinstance(w, dict) and w.get("run") for w in (r.get("wf") or []))
-    if st == "wait" and not r.get("sub") and not r.get("bgs") and not wf_run \
+    # ⚠Not a finished turn: no `done`, no 30-min cap, and open background work does not hide it.
+    ae = r.get("apiErr") or ""
+    if st == "wait" and ae:
+        at = int(r.get("apiErrAt") or 0) or int(t0)
+        if now - at >= ATT_APIERR_S and not _human_after(r, at):
+            sg.append(_sig("slept", {}, at) if ae == "sleep" else _sig("apistop", {"w": ae}, at))
+    if st == "wait" and not ae and not r.get("sub") and not r.get("bgs") and not wf_run \
             and ATT_DONE_S[0] <= age <= ATT_DONE_S[1] and not _human_after(r, t0):   # ⚠a `!` line is not activity: t0 stays old
         sg.append(_sig("done", {"s": age}, t0))
     return sg

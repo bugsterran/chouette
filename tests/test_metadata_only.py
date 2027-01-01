@@ -100,6 +100,15 @@ class SessionRowKeys(_Patch):
         self.assertNotIn("SECRET-7f3a", out)
         self.assertNotIn("command", out)
 
+    def test_api_error_stop_is_a_fixed_word(self):
+        line = json.loads(_asst({"type": "text", "text": SECRET + "?"}))
+        line.update(isApiErrorMessage=True, error="rate_limit", apiError=SECRET)
+        p, r = self.row([json.dumps(line)])
+        self.assertEqual((r["state"], r["apiErr"], r["apiErrAt"] > 0), ("wait", "limit", True))
+        self.assertNotIn("SECRET-7f3a", json.dumps([p, r], ensure_ascii=False))
+        _p, r = self.row([_asst({"type": "text", "text": "x"})])
+        self.assertNotIn("apiErr", r)                   # absent on a normal turn
+
     def test_agent_description_is_kept(self):
         _p, r = self.row([_asst({"type": "tool_use", "id": "a1", "name": "Agent",
                                  "input": {"description": "Fix the parser", "prompt": SECRET}})])

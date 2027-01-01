@@ -291,7 +291,7 @@ def wt_signals(wts, branches, commits, rows=None, now=None, flow=None, wait=None
 
 
 # ── Worktree card order (Branches tab). ★Single source since 2026-09-24: the screen no longer sorts (brWtOrder removed).
-WT_ATTN_LIST_ONLY = frozenset(("done", "bgdone", "gone"))   # ⚠mirror of ATTN_LIST_ONLY (17-attention.js)
+WT_ATTN_LIST_ONLY = frozenset(("done", "bgdone", "gone", "slept"))   # ⚠mirror of ATTN_LIST_ONLY (17-attention.js)
 _WT_LAST = {"sess": [], "attn": []}   # last poll's sessions + attention rows, for the /api/branches fallback order
 
 

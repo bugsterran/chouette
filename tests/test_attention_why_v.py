@@ -73,6 +73,14 @@ class TestRowSignals(Base):
         self.check("ask", sess(state="ask"), {"kept": False}, "Asked a question")
         self.check("abort", sess(state="abort"), {}, "Interrupted — needs a new instruction")
 
+    def test_api_error_stop(self):
+        for w, why in (("limit", "Stopped by the usage limit — continue after it resets"),
+                       ("server", "Stopped by a server error — send it again"),
+                       ("login", "Signed out — sign in again"),
+                       ("other", "Stopped by an API error — send it again")):
+            self.check("apistop", sess(state="wait", age=90, apiErr=w, apiErrAt=int(NOW) - 90), {"w": w}, why)
+        self.check("slept", sess(state="wait", age=90, apiErr="sleep", apiErrAt=int(NOW) - 90), {}, "Stopped by sleep — send it again")
+
     def test_ctx(self):
         self.check("ctx95", sess(ctx=96, win=100), {"pct": 96}, "Context 96% — auto-compact soon")
         self.check("ctx85", sess(ctx=88, win=100), {"pct": 88}, "Context 88%")

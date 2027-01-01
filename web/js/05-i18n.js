@@ -53,7 +53,7 @@ const I18N = { ko: {
   'Badge': '배지', 'List only': '목록만', 'On': '켜기', 'Subagent done': '서브에이전트 완료', 'Subagent done|legacy': '에이전트 완료', 'Background done': '백그라운드 완료',
   'Important only badges questions, aborts and failures; completions collect quietly in the list.': '중요만은 질문 대기·중단·실패만 배지를 올리고, 완료 알림은 목록에만 조용히 쌓습니다.',
   'A session is waiting on a question or plan approval.': '세션이 질문이나 계획 승인을 기다립니다.',
-  'A session was interrupted and needs a new instruction.': '세션이 중단되어 새 지시를 기다립니다.',
+  'A session was interrupted or stopped by an error and needs a new instruction.': '세션이 중단되거나 오류로 멈춰 새 지시를 기다립니다.',
   'A subagent finished.': '서브에이전트 하나가 끝났습니다.',
   'A background job finished.': '백그라운드 작업 하나가 끝났습니다.',
   'Group repeats per session (30 min)': '같은 세션 반복 묶기 (30분)',

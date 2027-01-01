@@ -233,6 +233,8 @@ def _session_row(fp, mt, now, live, p, stale=False):
         **({"oneoff": p["oneoff"]} if p.get("oneoff") else {}),   # {agent}: a `claude -p` run; absent = ordinary session
         **({"noproc": True} if p.get("noproc") else {}),   # waits for an answer without a process (`waiting_now`); absent otherwise
         "err": bool(p.get("err")),
+        # the turn ended on an API error: fixed word (parse._api_err) + time of that line; absent otherwise
+        **({"apiErr": p["apiErr"], "apiErrAt": int(p.get("apiErrAt") or 0)} if p.get("apiErr") else {}),
         "rep": p.get("rep") or {"n": 0, "tool": ""},   # consecutive identical tool calls at the tail (loop signal)
         "plat": "cc",                     # ★platform marker — the only key separating external CLI rows (`ext_rows`)
         **_row_acct(p.get("sid") or os.path.basename(fp)[:-6], fp),

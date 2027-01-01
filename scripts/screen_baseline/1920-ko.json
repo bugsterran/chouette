@@ -1820,8 +1820,8 @@
    "search-indexworkfeature/search-index서브에이전트 승인 대기 외 #t 전작업 내역재개 복사터미널답장지금 상태 — 풀리면 사라짐완료나중에⋯",
    "billing-apipersdevelop질문 대기 외 #t 전작업 내역재개 복사터미널답장지금 상태 — 풀리면 사라짐완료나중에⋯",
    "참고 #기준 아래 # ▾",
-   "cart-roundingpersbugfix/cart-rounding충돌 위험 · 파일 # · 세션 #e#b#, f#fba# 외 #t 전작업 내역diff재개 복사터미널답장확인 요청지금 상태 — 풀리면 사라짐완료나중에⋯",
    "invoice-pdfpersfeature/invoice-pdf메일 #통 대기 · 세션 쉼 #t 외 #t 전작업 내역diff재개 복사터미널답장확인 요청읽음지금 상태 — 풀리면 사라짐완료나중에⋯",
+   "cart-roundingpersbugfix/cart-rounding충돌 위험 · 파일 # · 세션 #e#b#, f#fba# 외 #t 전작업 내역diff재개 복사터미널답장확인 요청지금 상태 — 풀리면 사라짐완료나중에⋯",
    "acme-webpersfeature/checkout-redesign충돌 위험 · 파일 # · 세션 #e#b#, f#fba#t 전작업 내역diff재개 복사터미널답장지금 상태 — 풀리면 사라짐완료나중에⋯",
    "acme-web크레딧 사용 중방금작업 내역명령 복사답장지금 상태 — 풀리면 사라짐완료나중에⋯",
    "docs-siteworkmain바깥 원인으로 끊김 외 #t 전작업 내역diff재개 복사답장읽음# 발생 · 다시 일하면 사라짐 · 최대 #t 남음완료나중에⋯"
@@ -1829,8 +1829,8 @@
   "rattn": [
    "search-index막힘#t 전",
    "billing-api질문 대기#t 전",
-   "cart-rounding충돌 위험#t 전",
    "invoice-pdf메일 대기#t 전",
+   "cart-rounding충돌 위험#t 전",
    "acme-web충돌 위험#t 전",
    "acme-web크레딧 사용 중방금",
    "docs-site실패#t 전"

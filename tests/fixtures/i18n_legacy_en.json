@@ -742,7 +742,6 @@
 "세션이 나를 기다리면 알림":"Notify when a session waits for me",
 "세션이 받아 실행합니다 — 슈에뜨는 실행하지 않습니다":"The session runs it — Chouette runs nothing",
 "세션이 시작할 때 이 프로젝트의 세션에 알립니다":"Told to this project's sessions when they start",
-"세션이 중단되어 새 지시를 기다립니다.":"A session was interrupted and needs a new instruction.",
 "세션이 질문이나 계획 승인을 기다립니다.":"A session is waiting on a question or plan approval.",
 "세션이 파일을 씁니다 — 슈에뜨는 쓰지 않습니다":"The session writes the file — Chouette writes nothing",
 "소문자·숫자·. _ - 만 쓸 수 있습니다 (셸이 해석하는 문자를 막습니다)":"Only lowercase letters, digits and . _ - (blocks characters the shell would interpret)",

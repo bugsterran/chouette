@@ -8,7 +8,7 @@ try { brBoardOn = UIS.getItem('chouette.brboard') === '1'; } catch(e){ softErr('
 const BD_COLS = [['blk', 'Blocked'], ['run', 'Running'], ['rv', 'Review'], ['ok', 'Done'], ['idle', 'Waiting']];
 const BD_EMPTY = { blk: 'Nothing blocked', run: 'Nothing running', rv: 'Nothing to review', ok: 'No reviewed changes', idle: 'No idle sessions' };
 // Attention signals that put a card in «Blocked» (17-attention.js sig k).
-const BD_BLOCK = new Set(['blocked', 'ask', 'abort', 'conflict', 'loop', 'stall', 'toolfail', 'fail', 'wreck', 'ctx95']);
+const BD_BLOCK = new Set(['blocked', 'ask', 'abort', 'apistop', 'conflict', 'loop', 'stall', 'toolfail', 'fail', 'wreck', 'ctx95']);
 // Relay kinds come from 88c RV_KINDS (single source). ⚠A function, not a const: 88c runs after this file (TDZ).
 function bdRelay(){ return Object.entries(RV_KINDS); }
 const BD_PRIMARY = { blk: 'go', run: 'stop', rv: 'fix', ok: 'commit', idle: 'go' };

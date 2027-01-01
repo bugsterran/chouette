@@ -1620,8 +1620,8 @@
    "search-indexworkfeature/search-indexsubagent waiting for approval +# more#t agoWork logCopy resume commandTerminalReplyLive state — clears when resolvedDoneLater⋯",
    "billing-apipersdevelopAwaiting answer +# more#t agoWork logCopy resume commandTerminalReplyLive state — clears when resolvedDoneLater⋯",
    "For your information # low-priority ▾",
-   "cart-roundingpersbugfix/cart-roundingConflict risk · # file · sessions #e#b#, f#fba# +# more#t agoWork logdiffCopy resume commandTerminalReplyAsk to checkLive state — clears when resolvedDoneLater⋯",
    "invoice-pdfpersfeature/invoice-pdfMail waiting · session idle · # messages · #t +# more#t agoWork logdiffCopy resume commandTerminalReplyAsk to checkSeenLive state — clears when resolvedDoneLater⋯",
+   "cart-roundingpersbugfix/cart-roundingConflict risk · # file · sessions #e#b#, f#fba# +# more#t agoWork logdiffCopy resume commandTerminalReplyAsk to checkLive state — clears when resolvedDoneLater⋯",
    "acme-webpersfeature/checkout-redesignConflict risk · # file · sessions #e#b#, f#fba#t agoWork logdiffCopy resume commandTerminalReplyLive state — clears when resolvedDoneLater⋯",
    "acme-webSpending creditsjust nowWork logCopy commandReplyLive state — clears when resolvedDoneLater⋯",
    "docs-siteworkmainCut by external cause +# more#t agoWork logdiffCopy resume commandReplySeenat # <ap> · clears when work resumes · ≤#t leftDoneLater⋯"
@@ -1629,8 +1629,8 @@
   "rattn": [
    "search-indexBlocked#t ago",
    "billing-apiAwaiting answer#t ago",
-   "cart-roundingConflict risk#t ago",
    "invoice-pdfMail waiting#t ago",
+   "cart-roundingConflict risk#t ago",
    "acme-webConflict risk#t ago",
    "acme-webSpending creditsjust now",
    "docs-siteFailures#t ago"

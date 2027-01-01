@@ -89,7 +89,7 @@ class R2RowsMatchRealRanker(_Base):
         se = self.sess("search")
         self.assertEqual(se["state"], "wait")
         self.assertTrue(any(s["idle"] >= att.ATT_STALL_S and s.get("idleAt") for s in se["sub"]))
-        self.assertEqual(self.kinds("search"), ["blocked", "stall", "toolfail"])
+        self.assertEqual(self.kinds("search"), ["blocked", "apistop", "stall", "toolfail"])
         bill = self.sess("bill")
         self.assertGreaterEqual(bill["ctx"] * 100 / bill["win"], 95)
         self.assertIn("ctx95", self.kinds("bill"))

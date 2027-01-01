@@ -50,6 +50,11 @@ class Notify(unittest.TestCase):
         self.assertEqual(out["calls"][0], ["Chouette — pb · bb", "막힘 · 2분 · b", "chouette|b"])   # metadata only, tag = session
         self.assertEqual(out["calls"][1][2], "chouette|a")
 
+    def test_api_error_stop_notifies_sleep_does_not(self):
+        out = run("ON(); ntfTick(A()); const n = ntfTick(A(R('a', 'apistop'), R('b', 'slept')));"
+                  "process.stdout.write(JSON.stringify([n, calls[0][1].split(' · ')[0], calls[0][2]]));")
+        self.assertEqual(out, [1, "오류로 멈춤", "chouette|a"])
+
     def test_title_uses_board_worktree_name(self):
         out = run("const e = { sid: 'a', r: R('a'), ks: ['ask'], since: 1000 };"
                   "SS = { project: 'invoice-pdf', wt: { main: '/r/billing-api', name: 'x' } }; const a = ntfText(e, 1000).title;"

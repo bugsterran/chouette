@@ -1,10 +1,11 @@
 """Worktree work-unit signals: session -> worktree token aggregation and card order. Synthetic data only."""
+import re
 import threading
 import time
 import unittest
 from unittest import mock
 
-from tests._load import chouette
+from tests._load import chouette, js_all
 
 g = chouette("git_wt")
 git = chouette("git")   # owner of _branch_cache
@@ -92,6 +93,12 @@ class WtSort(unittest.TestCase):
         finally:
             git._branch_cache.clear()
             git._branch_cache.update(saved)
+
+
+class ListOnlyMirror(unittest.TestCase):
+    def test_same_kinds_as_the_screen(self):
+        js = re.search(r"^const ATTN_LIST_ONLY = new Set\(\[(.*?)\]\)", js_all(), re.M).group(1)
+        self.assertEqual(set(re.findall(r"'(\w+)'", js)), set(chouette("git_wt").WT_ATTN_LIST_ONLY))
 
 
 class WtRowsSource(unittest.TestCase):

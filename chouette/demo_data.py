@@ -111,6 +111,15 @@ def _now_rec(spec, cwd, a):
     return dict(rec, t1=a - end[0], ok=end[1]) if end else rec
 
 
+# A main turn that an API error ended: session -> (parse._api_err word, minutes before the anchor) -> «apistop» / «slept»
+DEMO_APIERR = {"search": ("server", 6), "inv": ("sleep", 14)}
+
+
+def demo_apierr(k, a):
+    """Row keys `apiErr`/`apiErrAt` for one demo session; absent when its last turn ended normally (same as _session_row)."""
+    return {"apiErr": DEMO_APIERR[k][0], "apiErrAt": a - DEMO_APIERR[k][1] * 60} if k in DEMO_APIERR else {}
+
+
 def demo_now(k, cwd, run_subs, a):
     """Row keys `nowl`/`nowa` for one demo session; absent when it has no record (same as row_now)."""
     out = {"nowl": _now_rec(DEMO_NOWL[k], cwd, a)} if k in DEMO_NOWL else {}

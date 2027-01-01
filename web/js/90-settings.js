@@ -217,7 +217,7 @@ function cfgPaneAl(){
             + opt('ap','custom',T('Custom'),APOL.preset==='custom')))
     // Per-kind rows only matter for «Custom»; a preset overwrites them (act.ap).
     + (APOL.preset !== 'custom' ? '' : [['ask', 'Awaiting answer', 'A session is waiting on a question or plan approval.'],
-       ['abort', 'Aborted', 'A session was interrupted and needs a new instruction.'],
+       ['abort', 'Aborted', 'A session was interrupted or stopped by an error and needs a new instruction.'],
        ['flimit', 'Stopped by limit', 'A subagent stopped on the usage limit.'],
        ['fwreck', 'Half-edited files', 'A cut-off subagent left uncommitted files.'],
        ['fcheck', 'Cause needs a look', 'The cause text of a failure notice could not be read.'],
