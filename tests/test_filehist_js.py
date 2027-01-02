@@ -1,11 +1,13 @@
 """File history UI (40e-filehist.js + the 40d «Files» palette group): R1 match/cap/escape, R2 row fields with no body
 keys, R3 edit/commit interleave, R4 click -> tlJumpTo(sid, t). Node with stubs; no live files, clock or network."""
 import json
+import os
+import re
 import shutil
 import subprocess
 import unittest
 
-from tests._load import js_fn
+from tests._load import ROOT, js_fn
 from tests._node import node_e
 
 FNS = ("cpMatchBy", "cpBase", "cpTabsOff", "cpPipeOn", "cpTplEn", "cpPipeRows", "cpToolRows", "cpProjRows", "cpItemRow",
@@ -227,6 +229,13 @@ class FileHistJs(unittest.TestCase):
                 "FHP_RET = op(false); fhClose(); FHP_RET = op(true); fhClose(); document.body.isConnected = true; FHP_RET = document.body; fhClose(); FHP_RET = null; fhClose();"
                 "R.h = H; R.n = n;", extra="let mainView = 'time', kbHold = () => {};")
         self.assertEqual(r, {"h": ['.mvb[data-mv="time"]'], "n": 1})
+
+    def test_note_keeps_words_whole(self):
+        # Korean breaks between any two letters without keep-all; anywhere still splits a token that overflows
+        with open(os.path.join(ROOT, "web", "css", "85e-filehist.css"), encoding="utf-8") as f:
+            rule = re.search(r"\.fhp \.fhnote\{([^}]*)\}", f.read()).group(1)
+        self.assertIn("word-break:keep-all", rule)
+        self.assertIn("overflow-wrap:anywhere", rule)
 
 
 if __name__ == "__main__":

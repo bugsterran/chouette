@@ -12,7 +12,7 @@ html[data-ui] .fhp .fhrel{font-family:ui-monospace,SFMono-Regular,Menlo,monospac
 html[data-ui] .fhp .fhproj{color:var(--nx-t2);font-size:12px}
 html[data-ui] .fhp .fhns:empty{display:none}
 html[data-ui] .fhp .fhns{padding:6px 12px 0;display:flex;flex-direction:column;gap:2px}
-html[data-ui] .fhp .fhnote{font-size:12px;color:var(--nx-t2);overflow-wrap:anywhere}
+html[data-ui] .fhp .fhnote{font-size:12px;color:var(--nx-t2);word-break:keep-all;overflow-wrap:anywhere}
 html[data-ui] .fhp .fhb{flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 0 8px}
 html[data-ui] .fhp .fhempty{padding:10px 12px;color:var(--nx-t2);font-size:12px}
 /* Row: time column + a two-line cell (who / project · session · model); the second line wraps under who, never beside it. */
