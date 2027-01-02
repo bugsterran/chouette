@@ -141,6 +141,25 @@ class StructArchChecks(unittest.TestCase):
         self.assertIn(">중간</b>", h)
         self.assertEqual(r[1], [])
 
+    def test_scan_rows_carry_the_scan_commit(self):
+        # data-ac = the commit the scan read; ⚠never on a gitleaks row: old code would put a removed secret back on screen
+        c = json.loads(json.dumps(CHECKS))
+        c["top"].append({"tool": "gitleaks", "file": "s.py", "line": 4, "rule": "key", "sev": "high", "mod": "b"})
+        c["log"] = {"open": [{"sev": "high", "file": "h.py", "line": 3, "key": "k", "desc": "d", "src": "review", "ai": True, "status": "open", "at": 1, "commit": "abcdef123"}],
+                    "resolved": [], "fp": []}
+        def rows(c):
+            h = run("const d = {checks: {security: " + json.dumps(c) + "}}; console.log(JSON.stringify(archChkWinHtml('/r', d, {sel: {}, req: null}, [])));")
+            return {m.group(1): m.group(2) for m in re.finditer(r'data-ckv data-af="([^"]*)" data-al="[^"]*"( data-ac="[^"]*")?', h)}
+        ac = ' data-ac="abcdef123"'
+        self.assertEqual(rows(c), {"a/&lt;x&gt;.py": ac, "b.py": ac, "s.py": None, "h.py": None})
+        self.assertEqual(set(rows(dict(c, src_changed=True)).values()), {None})
+        self.assertEqual(set(rows(dict(c, commit="")).values()), {None})
+        self.assertEqual(rows(dict(c, commit='"><i>'))["b.py"], ' data-ac="&quot;&gt;&lt;i&gt;"')
+        click = re.search(r"closest\('\[data-ckv\]'\)\)\)\{ (strPopOpenRel\(.*?\)); return; \}", _SRC).group(1)
+        r = run("const S = {p: '/r'}, OPENS = []; function strPopOpenRel(){ OPENS.push(Array.from(arguments)); }"
+                "for(const b of [{dataset: {af: 'b.py', al: '3', ac: 'abc'}}, {dataset: {af: 'b.py', al: '3'}}]) " + click + "; console.log(JSON.stringify(OPENS));")
+        self.assertEqual(r, [["/r", "b.py", 3, 80, "", "", "abc", 1], ["/r", "b.py", 3, 80, "", "", None, 1]])   # 1 = never the old code
+
     def test_rule_help_https_only(self):
         c = json.loads(json.dumps(CHECKS))
         c["top"][1]["rk"] = "ruff:E1"; c["rules"] = {"ruff:E1": {"desc": "Use <b>\n hooks", "url": "https://x.dev/r?a=1&b=\"2\""}}

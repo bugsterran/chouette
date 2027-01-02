@@ -1,5 +1,6 @@
 """Demo Structure data (split out of chouette/demo.py for the size cap): demo_arch / demo_src / demo_tree / demo_file."""
 from chouette.arch_checks_parse import zero
+from chouette.arch_schema import COMMIT_RE
 from chouette.arch_verify import render_md
 
 
@@ -139,8 +140,8 @@ def _demo_checks(now):
             "other": dict(z), "top": [], "rules": {}, "security": sec}
 
 
-def demo_src(path="", file="", line="1", lines="0"):
-    """Body of demo `GET /api/structure/src` — a synthetic file from REL_SRC, same keys as structure_src()."""
+def demo_src(path="", file="", line="1", lines="0", base=""):
+    """Body of demo `GET /api/structure/src` — a synthetic file from REL_SRC, same keys as structure_src(); with `base`, as evline_src()."""
     text = REL_SRC.get(file)
     if text is None:
         return {"ok": False, "msg": "This path cannot be read."}
@@ -151,6 +152,10 @@ def demo_src(path="", file="", line="1", lines="0"):
     all_l = text.split("\n")
     seg = all_l[a - 1:a - 1 + n]
     ext = file.rsplit(".", 1)[-1]
+    if base:       # demo files never change, so a line of any commit stands where it stood
+        known = bool(COMMIT_RE.fullmatch(base)) and a <= len(text.splitlines())
+        return {"ok": True, "path": _root(path), "file": file, "line": a, "n": len(seg), "total": len(all_l), "truncated": False,
+                "code": "\n".join(seg), "ev": {"st": "same" if known else "unsure", "from": a, "c": base[:7] if known else ""}}
     return {"ok": True, "path": path if path.startswith("/home/demo/") else REL_ROOT, "file": file, "src": "cur",
             "rev": "", "at": 0, "line": a, "from": a, "n": len(seg), "want": n, "total": len(all_l), "exact": True,
             "note": "", "truncated": False, "code": "\n".join(seg), "lang": ext, "warm": False}

@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Branches and source edits now treat a repository as in use when a live session edits it through a symlink.
 - Harness: a test run whose output or summary could not be read, but whose command printed its exit code right after it (`npm test > log; echo "exit $?"`), now shows as passed or failed instead of unknown.
 - Search (⌘K): file history also lists files changed through Bash, with the session and time when the change is surely one session's. Otherwise it says the file may have been changed through Bash. It used to answer "No edits in the last 7 days".
+- Structure: clicking evidence on an older map, or a row of an older security scan, opens the line where it stands now. It used to open the old line number in the current file. When the line was changed or removed, the popup shows the code as of the map's commit and says so, and it says when a line could not be checked. Security rows never show old code.
 
 ## [0.32.0] - 2027-01-01
 

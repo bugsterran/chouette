@@ -241,22 +241,46 @@ function strTextPaint(t, s, b, body){
 }
 // Architecture evidence (84j/84k file:line) → the same popup, current tree only, code tab only (no snapshot series).
 // lang = the node's own lang from the server (a .h is cpp or c per file); '' = guess from the extension.
-function strPopOpenRel(p, file, line, lines, name, lang){
-  strPop = { rel: { p: p || '', file: file || '', line: line || 1, lines: lines || 80, name: name || '', lang: lang || '' } };
-  strPopShow(name);
+// base = the commit the line was recorded at ('' = unknown): the server finds where that line stands now (chouette/structure_evline.py).
+// ⚠The reply lives on this click's own object, never in strSrc: each click asks again, and a late reply of an older click stays on the older object.
+// noOld (security rows) = never show the code as of base: it may hold a secret that was removed since.
+function strPopOpenRel(p, file, line, lines, name, lang, base, noOld){
+  const q = { p: p || '', file: file || '', line: line || 1, lines: lines || 80, name: name || '', lang: lang || '', base: base || 'none', g: null };
+  strPop = { rel: q };
+  strPopShow(name);          // ⚠before the request: still inside the click gesture
+  const done = j => { q.g = j; strPopPaint(); };
+  getJSON('/api/structure/src?path=' + encodeURIComponent(q.p) + '&file=' + encodeURIComponent(q.file)
+        + '&line=' + q.line + '&lines=' + q.lines + '&base=' + encodeURIComponent(q.base) + (noOld ? '&noold=1' : ''))
+    .then(j => done((j && j.ok) ? j : { ok: false, msg: (j && j.msg) || 'Could not fetch', vars: j && j.vars }),
+          () => done({ ok: false, msg: 'Could not fetch — check the server' }));
+}
+// Pure: reply -> {st, a: recorded line, b: shown line, c: short commit, old: the code is not the current file}.
+// ⚠A missing or unknown `st` reads as unsure, never as «same».
+function strEvOf(g, line){
+  const e = g.ev || {}, st = ['same', 'moved', 'changed', 'gone'].indexOf(e.st) >= 0 ? e.st : 'unsure';
+  return { st: st, a: e.from || line, b: g.line || line, c: String(e.c || ''), old: st === 'changed' || st === 'gone' };
+}
+// Pure: the notice above the code ('' when the line stands where it stood).
+function strEvNote(v){
+  const m = v.st === 'same' ? '' : v.st === 'moved' ? T('Line moved since {c}: {a} → {b}')
+    : v.st === 'changed' ? T('This line was changed or removed after {c}. Below is the code as of {c}, not the current file.')
+    : v.st === 'gone' ? T('This file was removed or renamed after {c}. Below is the code as of {c}, not the current file.')
+    : T('Not checked against later changes: recorded line {a} of the current file.');
+  return m && '<div class=' + (v.st === 'moved' ? 'strpnl' : 'strpnw') + ' role=status>' + esc(m.replace(/\{([abc])\}/g, (x, k) => v[k])) + '</div>';
 }
 function strRelPopPaint(t, s, b, body){
-  const q = strPop.rel, rl = strRelLang(q.file, q.lang), lang = rl.hl;
+  const q = strPop.rel, rl = strRelLang(q.file, q.lang), lang = rl.hl, g = q.g, v = g && g.ok ? strEvOf(g, q.line) : null;
   t.textContent = q.name || String(q.file).split('/').pop();
-  s.textContent = q.file + ' : ' + q.line + ' · ' + rl.label + ' · ' + T('current files');
+  s.textContent = q.file + ' : ' + (v ? v.b : q.line) + ' · ' + rl.label + (v ? ' · ' + (v.old ? T('as of {c}').replace('{c}', () => v.c) : T('current files')) : '');
+  // «Whole file» is always the current file: no button once it is gone, line 1 when there is no found line.
   b.innerHTML = '<button data-spt=code class=on>' + esc(T('Code')) + '</button>'
-    + '<button data-spt=full>' + esc(T('Whole file')) + '</button>';
+    + (v && v.st === 'gone' ? '' : '<button data-spt=full' + (g ? '' : ' disabled') + '>' + esc(T('Whole file')) + '</button>');
   const fb = b.querySelector('button[data-spt=full]');
-  if(fb) fb.onclick = () => strPopOpenTree(q.p, q.file, q.line);
-  const g = strSrcGet({ p: q.p, file: q.file, line: q.line, lines: q.lines, src: 'cur', rev: '', at: 0 });
+  // ⚠Drop the cached text first: the line was found in the file as it is now. An open edit keeps its own text and base sha (81k).
+  if(fb) fb.onclick = () => { delete strTreeFc[q.p + '\n' + q.file]; strPopOpenTree(q.p, q.file, v && !v.old ? v.b : 1); };
   if(!g){ body.innerHTML = '<div class=strpnl>' + esc(T('Reading the code…')) + '</div>'; return; }
   if(!g.ok){ body.innerHTML = '<div class=strpnl>' + esc(TV({msg: g.msg || '', vars: g.vars})) + '</div>'; return; }
-  body.innerHTML = strCodeTable(g.code, lang, g.line || q.line)
+  body.innerHTML = strEvNote(v) + strCodeTable(g.code, lang, v.b)
     + (g.truncated ? ('<div class=strpnh>' + T('Too long — showing the first {n} lines').replace('{n}', g.n) + '</div>') : '');
 }
 // Popup window skeleton (#sptl/#spsub/#spbtn/#spbody + the page's styles).
@@ -286,6 +310,7 @@ function strPopShow(name){
   if(w){
     if(sp.tab) w._sp.tab = sp.tab;
     if(sp.text) w._sp.text = sp.text;   // reopened file: show the fresh text
+    if(sp.rel) w._sp.rel = sp.rel;      // reopened evidence: this click's own reply
     strPop = w._sp; strWin = w;
     try{ w.focus(); }catch(e){ softErr('strpop-focus', e); }
     strPopPaint(); return;

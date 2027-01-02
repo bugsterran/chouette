@@ -6,6 +6,7 @@ from chouette.structure import structure, structure_src, structure_pair, _struct
 from chouette.structure_tree import structure_file, structure_img, structure_tree
 from chouette.structure_preview import preview as structure_preview
 from chouette.structure_blame import blame as structure_blame
+from chouette.structure_evline import evline_src
 from chouette.arch_map import files as arch_files, load as arch_load, security_report as arch_secreport, brief_html as arch_brief
 from chouette import arch_brief as AB
 
@@ -33,15 +34,20 @@ class _StructRoutes:
         # **Source at that point** of one treemap cell (= function); the screen uses it for both code view and
         #   two-point diff.
         # ⚠Path confinement is inside `structure_src()` — projects outside the allow list and `..` are blocked there.
+        # With `base` (the commit an architecture map was made at) the line is mapped to the current file (structure_evline).
         q = parse_qs(u.query)
         try:
-            out = structure_src(_q1(q, "path") or None,
-                                _q1(q, "file"),
-                                (q.get("line") or ["1"])[0],
-                                (q.get("lines") or ["0"])[0],
-                                (q.get("src") or ["cur"])[0].strip().lower(),
-                                _q1(q, "rev").strip(),
-                                (q.get("at") or ["0"])[0])
+            if "base" in q:
+                out = evline_src(_q1(q, "path") or None, _q1(q, "file"), _q1(q, "line", "1"), _q1(q, "lines", "0"),
+                                 _q1(q, "base").strip(), _q1(q, "noold") == "1")
+            else:
+                out = structure_src(_q1(q, "path") or None,
+                                    _q1(q, "file"),
+                                    (q.get("line") or ["1"])[0],
+                                    (q.get("lines") or ["0"])[0],
+                                    (q.get("src") or ["cur"])[0].strip().lower(),
+                                    _q1(q, "rev").strip(),
+                                    (q.get("at") or ["0"])[0])
         except Exception as e:
             out = {"ok": False, **_exc_msg(e)}
         self._raw_json(200, out)

@@ -329,7 +329,7 @@ function archChkWinHtml(p, d, S, cands, rcands){   // rcands = run-picker rows (
   const row = (x, ck) => {
     const k = archChkSelKey(x), ln = parseInt(x.line, 10) || 1, sv = archChkLv(x.sev), hp = archChkHelp(c, x), uc = typeof archChkUseChip === 'function' ? archChkUseChip(x) : '';
     return '<li class="' + sv + '">' + (ck ? '<input type=checkbox data-ckk="' + esc(k) + '"' + (S.sel && S.sel[k] ? ' checked' : '') + ' aria-label="' + esc(x.file + ':' + ln) + '">' : '') + '<div class="ckwr' + (uc ? ' ckwu' : '') + '">'
-        + '<button type=button data-ckv data-af="' + esc(x.file) + '" data-al="' + esc(ln) + '" title="' + esc(T('View code')) + '">'
+        + '<button type=button data-ckv data-af="' + esc(x.file) + '" data-al="' + esc(ln) + (sec && sec.commit && !sec.src_changed && x.tool !== 'gitleaks' ? '" data-ac="' + esc(sec.commit) : '') + '" title="' + esc(T('View code')) + '">'   // data-ac: ⚠not for gitleaks, old code would show a removed secret
         + '<b class=archcks>' + esc(archChkLvLbl(sv)) + '</b><small title="' + esc(x.tool || '') + '">' + esc(x.tool || '') + '</small><code title="' + esc(archChkRule(x)) + '">' + esc(archChkRule(x)) + '</code>'
         + '<span class=archckf title="' + esc(x.file + ':' + ln) + '">' + esc(x.file).replace(/\//g, '/<wbr>') + '<span class=archevl>:' + esc(ln) + '</span></span>'   // full path, may break after «/»
         + '<em title="' + esc(x.mod || '') + '">' + esc(x.mod || '') + '</em></button>' + uc   // chip sits beside the row button: its hit link is a button too
@@ -577,7 +577,7 @@ function archChkWinEv(e, w){
   if((b = t.closest('[data-cksfix]>summary'))){ S.sfc = !!b.parentNode.open; return; }   // fixes group: open by default, sfc = closed
   if((b = t.closest('[data-ckhide]'))){ const hid = archChkHidden(S.p); archChkSetHidden(S.p, hid.concat([b.dataset.ckhide])); archChkWinPaint(); archChkTabRepaint(); return; }
   if(t.closest('[data-ckunhide]')){ archChkSetHidden(S.p, []); archChkWinPaint(); archChkTabRepaint(); return; }
-  if((b = t.closest('[data-ckv]'))){ strPopOpenRel(S.p, b.dataset.af, parseInt(b.dataset.al, 10) || 1, 80, ''); return; }
+  if((b = t.closest('[data-ckv]'))){ strPopOpenRel(S.p, b.dataset.af, parseInt(b.dataset.al, 10) || 1, 80, '', '', b.dataset.ac, 1); return; }
   if((b = t.closest('[data-ckrep]'))){ archChkReportOpen(S.p, b.dataset.ckrep); return; }
   if(t.closest('[data-ckfix]')){
     if(!S.req){ S.req = { sid: archChkPick(archChkFixCands(SESS, S.p, true), S.p), busy: false }; S.msg = ''; }   // S.sent stays: it marks a repeat

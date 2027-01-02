@@ -327,18 +327,39 @@ def _struct_src_root(path):
     return root if root in _struct_allowed_roots() else ""
 
 
+def _struct_git_bytes(root, rel, rev):
+    """Raw bytes of `<rev>:<rel>`; None if git cannot give them (unknown commit or path, over the cap, timeout)."""
+    try:
+        with _git_slot():
+            r = subprocess.run(git_argv(root, ["show", rev + ":" + rel]),
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               timeout=STRUCT_GIT_TIMEOUT, env=git_env())
+    except Exception:
+        return None               # git missing, timeout, no free slot
+    return r.stdout if r.returncode == 0 and len(r.stdout) <= STRUCT_MAX_BYTES else None
+
+
+def _struct_cur_bytes(root, rel):
+    """Raw bytes of the current file; None if missing, not a regular file, over the cap or outside root."""
+    # ⚠confine again with `realpath`: if a link points outside the project it must be filtered here.
+    fp = os.path.realpath(os.path.join(root, rel))
+    if fp != root and not fp.startswith(root + os.sep):
+        return None
+    try:
+        if not os.path.isfile(fp) or os.path.getsize(fp) > STRUCT_MAX_BYTES:
+            return None
+        with open(fp, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
 def _struct_src_at(root, rel, src, rev, at):
     """Full file text at that point -> (body, is it that point, note). (None, …) if unreadable anywhere."""
     if src == "git" and rev and os.path.isdir(os.path.join(root, ".git")):
-        try:
-            with _git_slot():
-                r = subprocess.run(git_argv(root, ["show", rev + ":" + rel]),
-                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                   timeout=STRUCT_GIT_TIMEOUT, env=git_env())
-            if r.returncode == 0 and len(r.stdout) <= STRUCT_MAX_BYTES:
-                return r.stdout.decode("utf-8", "replace"), True, ""
-        except Exception:
-            pass                  # git missing/timeout: fall through to the working-tree read below
+        raw = _struct_git_bytes(root, rel, rev)
+        if raw is not None:       # None: fall through to the working-tree read below
+            return raw.decode("utf-8", "replace"), True, ""
     elif src in ("backup", "bak"):
         want = "tar" if src == "backup" else "bak"
         for ts, kind, p, orig in _struct_backups(root):
@@ -359,17 +380,10 @@ def _struct_src_at(root, rel, src, rev, at):
             except Exception:
                 continue
     # current file — either `cur`, or the substitute when the past point could not be obtained.
-    # ⚠confine again with `realpath`: if a link points outside the project it must be filtered here.
-    fp = os.path.realpath(os.path.join(root, rel))
-    if fp != root and not fp.startswith(root + os.sep):
+    raw = _struct_cur_bytes(root, rel)
+    if raw is None:
         return None, False, ""
-    try:
-        if not os.path.isfile(fp) or os.path.getsize(fp) > STRUCT_MAX_BYTES:
-            return None, False, ""
-        with open(fp, "rb") as f:
-            body = f.read().decode("utf-8", "replace")
-    except OSError:
-        return None, False, ""
+    body = raw.decode("utf-8", "replace")
     if src == "cur":
         return body, True, ""
     return body, False, "Could not get the source at that point — showing the current file"

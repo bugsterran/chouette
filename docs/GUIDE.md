@@ -186,7 +186,7 @@ The Structure tab opens on «Architecture», a diagram of the project's modules.
 ### Read the diagram
 - Only edges with checked evidence are drawn («Edges verified N/M (K%)»); «All edges» adds implied ones.
 - Bands run top to bottom: layers for layered code, or where code runs (Entry · Client · Server · Stores). Hover a band for its meaning.
-- Click an edge for its evidence, then the evidence for the code. Click a module to see it and its neighbours only.
+- Click an edge for its evidence, then the evidence for the code. When the code changed after the map was made, the popup says that the line moved, shows the old code marked with its commit, or says that the line was not checked. Click a module to see it and its neighbours only.
 - After «Generated»: the AI that drew the map (platform logo and model; each model when stages differed, stage names in the tooltip). Older maps show «Drawn by: unknown». An amber ⚠ «Generated …» badge means the map predates HEAD (tooltip: how far HEAD moved).
 - Minimap bottom right: click or drag to move; its corner button hides it.
 

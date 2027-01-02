@@ -4,6 +4,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Structure tab (Architecture · Size)
 
+- **An evidence click on an older map opened unrelated code** (`structure_evline.py` `map_line`, 81 `strPopOpenRel`; ★2027-01-02: the line had moved for 1,424 of 2,914 evidence entries on three maps 99 to 148 commits old, and was changed for 172).
+  - Cause: the recorded line number was used on the current file.
+  - ⇒ The click sends the commit of the map, the server maps that one line, and the popup says moved, changed (code as of the commit) or not checked. Not certain = not checked.
+  - ⚠Not difflib: 125 s on 3,000 half-repeated lines, and more wrong positions on repeated lines. ⚠Not `_git_run_capped`: it decodes with replacement, so two different CP949 lines compare equal.
+  - ⚠Send the commit of the **painted** map (`#feed`._arj), not `ARCH.cache`: a held repaint leaves old rows beside a newer map.
+  - ⚠`show C:rel` is relative to the repository top: read `C:./rel`, and only with `.git` in the project folder itself, or a same-named top file is read.
+  - ⚠A repeated line (`}`) that only one side reaches, and that stands twice there, is not checked: a function put in below ends the same way.
+  - ⚠Security rows never get the code as of the scan (`noold=1`; gitleaks rows send no commit at all): it would show a removed secret, whatever the tool.
+  - ⚠«Whole file» drops the cached text (`strTreeFc`) first: the line was found in the file as it is now. Tests: `tests/test_structure_evline.py`, `tests/test_struct_evline_js.py`.
 - **A short outage turned a good map into «Not built» and «No security check yet» on Overview** (`84j-structure-arch.js` `archFetch`, `49b-overview-cards.js` `ovArchPoll`; ★2027-01-01: 5 of 5 demo repos, still wrong 80 s after «Connected»).
   - Cause: any reply was stored over `ARCH.cache`, and Overview asked again only after 300 s.
   - ⇒ a network error, a cut-off reply or HTTP 5xx carries `net:1`, sets `ARCH.fail[p]` and never replaces an ok map; retry after `OV_ARCH_RETRY` (20 s).

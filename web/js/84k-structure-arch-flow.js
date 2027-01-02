@@ -132,11 +132,11 @@ function archFlowBody(fls, fi, names){
     + '<button type=button class=archrf data-arf title="' + esc(T('Reload now')) + '">↻</button></div>'
     + '<ul class=archel-list>' + (fl.steps || []).map((s, i) => archFlowRow(s || {}, names, i)).join('') + '</ul></aside></div>';
 }
-// Open a step's evidence in the code popup (same call as 84j's [data-aev] handler).
-function archFlowOpen(p, s){
+// Open a step's evidence in the code popup (same call as 84j's [data-aev] handler); base = commit of the map the step came from.
+function archFlowOpen(p, s, base){
   const ev = s && s.evidence;
   if(!ev || !ev.file) return false;
-  strPopOpenRel(p, ev.file, parseInt(ev.line, 10) || 1, 80, ev.symbol || '');
+  strPopOpenRel(p, ev.file, parseInt(ev.line, 10) || 1, 80, ev.symbol || '', '', base);
   return true;
 }
 // Message or step-row click opens that step's code; evidence buttons inside a row stay with 84j's [data-aev] handler.
@@ -146,7 +146,7 @@ function archFlowClick(t){
   if(!fl || t.closest('[data-aev]')) return false;
   const m = t.closest('.archfdg .mmdsqm[data-i]'), r = !m && t.closest('[data-afs]');
   const i = m ? +m.dataset.i - 1 : r ? +r.dataset.afs : -1;
-  return archFlowOpen(p, (fl.steps || [])[i]);
+  return archFlowOpen(p, (fl.steps || [])[i], (ARCH.cache[p] || {}).commit);
 }
 // «Sequence diagram» toggles the sequence view of the lit flow; «Clear flow» clears the highlight and the sequence view.
 function archFlowBtn(t){

@@ -1097,7 +1097,7 @@ class ArchFlow(unittest.TestCase):
                      "const out = [archFlowClick(msg), archFlowClick(row), archFlowClick(ent), archFlowClick(ev)];"
                      "ARCH.flow = null; out.push(archFlowClick(row)); console.log(JSON.stringify([out, OPENS]));")
         self.assertEqual(r[0], [True, True, False, False, False])
-        self.assertEqual(r[1], [["/r", "a.py", 7, 80, "push"], ["/r", "c.py", 1, 80, "pull"]])
+        self.assertEqual(r[1], [["/r", "a.py", 7, 80, "push", "", "c1"], ["/r", "c.py", 1, 80, "pull", "", "c1"]])   # last = commit of the map the step came from
 
 
     def test_R2_picker_sets_lit_not_flow(self):
@@ -1406,6 +1406,22 @@ class ArchClick(unittest.TestCase):
         r = subprocess.run(node_e(js), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
         self.assertEqual(r.returncode, 0, r.stderr.decode())
         self.assertEqual(json.loads(r.stdout), [{"p": "/r", "id": "b"}, 1])
+
+    def test_evidence_click_sends_the_painted_commit(self):
+        # ⚠A held repaint leaves old rows on screen beside a newer map in ARCH.cache.
+        js = "\n".join([
+            "const H = {}, OPENS = []; let FEED = {_arj: {commit: 'old'}};",
+            "globalThis.document = {addEventListener(k, f){ (H[k] = H[k] || []).push(f); }, getElementById: id => id === 'feed' ? FEED : null};",
+            "globalThis.setInterval = () => 0; let strMode = 'arch', strOn = ['/r'], mainView = 'struct';",
+            "function paintStruct(){} function strPopOpenRel(){ OPENS.push(Array.from(arguments)); } function strStop(){} function tabSet(){}",
+            _SRC,
+            "ARCH.cache['/r'] = {commit: 'new', modules: []};",
+            "const b = {dataset: {af: 'a.py', al: '12', as: 'f'}}, t = {closest(sel){ return sel === '.archtab' ? {} : sel === '[data-aev]' ? b : null; }};",
+            "const go = () => H.click.forEach(f => f({target: t})); go(); FEED = null; go();",
+            "console.log(JSON.stringify(OPENS));"])
+        r = subprocess.run(node_e(js), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+        self.assertEqual(r.returncode, 0, r.stderr.decode())
+        self.assertEqual(json.loads(r.stdout), [["/r", "a.py", 12, 80, "f", "", "old"], ["/r", "a.py", 12, 80, "f", "", None]])
 
 
 # Self-map modules [id, name] and verified edges [from, to, ok, est] (copied: tests never read the arch store).

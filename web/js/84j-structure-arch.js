@@ -481,7 +481,8 @@ document.addEventListener('click', ev => {
   // Narrow-width folds flip in place (no paintStruct: map zoom and scroll stay); archPaint reads ARCH.chx / ARCH.leg on its next paint.
   if((b = t.closest('[data-archn]'))){ ARCH.chx = !ARCH.chx; b.setAttribute('aria-expanded', ARCH.chx ? 'true' : 'false'); archChipFit(b.closest('.archchips')); return; }
   if((b = t.closest('[data-arlg]'))){ ARCH.leg = !ARCH.leg; b.setAttribute('aria-expanded', ARCH.leg ? 'true' : 'false'); return; }
-  if((b = t.closest('[data-aev]'))){ strPopOpenRel(p, b.dataset.af, parseInt(b.dataset.al, 10) || 1, 80, b.dataset.as || ''); return; }
+  // ⚠The commit of the map on screen (_arj), not ARCH.cache: a held repaint leaves old rows beside a newer map.
+  if((b = t.closest('[data-aev]'))){ strPopOpenRel(p, b.dataset.af, parseInt(b.dataset.al, 10) || 1, 80, b.dataset.as || '', '', ((document.getElementById('feed') || {})._arj || {}).commit); return; }
   // ⚠.archdg only: flow lifelines (84k .archfdg) carry data-p too
   if(archDgClick(p, t)) return;
   if((b = t.closest('.archly [data-arz]'))){ archLyZoom(b.dataset.arz); return; }

@@ -128,7 +128,7 @@ def respond(world, path, u):
     if path == "/api/arch/files":   # ⚠the bare {"ok": True} fallback left module detail «Files» empty
         return 200, demo_arch_files(_q(u, "id"))
     if path == "/api/structure/src":
-        return 200, demo_src(_q(u, "path"), _q(u, "file"), _q(u, "line", "1"), _q(u, "lines", "0"))
+        return 200, demo_src(_q(u, "path"), _q(u, "file"), _q(u, "line", "1"), _q(u, "lines", "0"), _q(u, "base"))
     if path == "/api/structure/tree":
         return 200, demo_tree(_q(u, "path"))
     if path == "/api/structure/file":
