@@ -4,6 +4,15 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A test run that printed its own exit code stayed unknown** (`hooks/evf_code.py` `verdict` · `evf_shell.find` `spots` · `ev_hook._printed`).
+  - Cause: `npm test > log; echo "exit $?"` shows no summary, and the code of the call is echo's (★6 days: 237 of 709 runs unknown, 63 with a printed code, 14 of them red).
+  - ⇒ The code counts only when the `echo`/`printf` is the next command, its text holds that one marker, and the printed line stands alone in the output exactly once. Red beats a green summary; `0` beside a failure marker changes nothing.
+  - ⚠Never read it after `&&`, `||`, an assignment or another command, and never beside a `$(…)`: that replaces `$?`, and a test that prints `exit 0` itself would be a false pass. Look-alike lines count with any code.
+  - ⚠False passes found in review: after `a | b && npm test` a skipped test leaves the earlier pipe's `${PIPESTATUS[0]}`, so never read it behind `&&`/`||`; zsh keeps only the last code of `time a | b` in `pipestatus`; `printf "%d"` prints 0 for the spelling the other shell does not know, so read `%d` only with `$?`.
+  - ⚠A red code that may be another command's (`timeout`, grep's 1, `tee` on a missing folder, 141, 126/127) is no fail, but takes a green summary back to `unknown`. `src` stays `sum`: the reader turns any other word into `unknown`.
+  - ⚠Hooks are live while you save them: `evf_shell`, `evf_code`, `ev_hook` in this order, each by temp file + rename.
+  - ⚠Limits: a script that hides its code (`jest; vitest run`) reads as a pass; a killed run (130, 143) as a fail; `R=$?; echo $R` and a line that is only `${PIPESTATUS[0]}` are not read (the other shell prints it empty).
+  - Tests `test_evf_code.py`, `test_evf_shell.py` `test_spots`, `test_ev_hook.py` `test_printed_exit_code_row`, `test_uncertain_red_code_is_no_pass`.
 - **The pipeline editor wrote other positions than its preview, and lost the keyboard place** (48 `plSave`, 48d `plPaintKeep`).
   - Cause: «Confirm» built the body a second time, after a window resize had re-wrapped the cards; each panel edit repaints with innerHTML, which drops focus to `<body>`.
   - ⇒ `PLS.diff.body` is what «Confirm» sends. Panel edits repaint through `plPaintKeep`.
@@ -62,7 +71,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - Cause: rows did not name the test tool, so a larger pass of any tool closed a red (★30 days, 118 repos: 12 of 292 closing passes were another tool's).
   - ⇒ The test step carries `runner` (★known for 98.2% of 3,387 runs). Two different known runners never pair. If either side has none they pair as before (★0 known reds closed that way), so a full `check.sh` pass, which has none, still closes a red.
   - ⚠A tool that was replaced (jest by vitest) leaves its red open: a big enough pass without a runner, «Ignore» or 30 days end it.
-  - ⚠Hooks are live while you save them: replace `evf_cmd`, `evf_sum`, `evf_shell`, `ev_hook` in this order, each by temp file + rename. Any other order breaks an import or a key, and rows are lost without an error.
+  - ⚠Hooks are live while you save them: replace `evf_cmd`, `evf_sum`, `evf_shell`, `evf_code`, `ev_hook` in this order, each by temp file + rename. Any other order breaks an import or a key, and rows are lost without an error.
   - ⚠`_merge` matches twins on `cell[:5]`: a server not yet restarted archives new rows without the word, and matching all six items would store each run twice. A cell has 5 items when the word is not known, else 6.
   - ⚠`EV_RUNNERS` is a copy of `evf_cmd.RUNNERS`, pinned by `tests/test_ev_run_rows.py`; a word outside the list is dropped by the reader.
 - **A go or nextest red closed on a pass that was too small, or never** (`hooks/evf_sum.py` `_go`, `_cargo`, `_nextest` · `evf_cmd.picks_go` · `evf_shell.find` `pick` · `ev_hook._step`).

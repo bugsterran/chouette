@@ -82,14 +82,17 @@ class RunRows(unittest.TestCase):
         self.assertNotIn("no tests ran", old)
         self.assertIn('class="hnpf hnng">FAIL', _res([dict(r, rc=1)]))
 
-    def test_build_line_row(self):   # R1, R2: Gradle's build line gives a result without counts
+    def test_build_line_row(self):   # Gradle's build line, a printed exit code or `go test -run` gives a result without counts
         for res, mark in (("pass", "PASS"), ("fail", "FAIL")):
             r = _run(res, n=None, failed=None, skip=None)
             h, ko = _res([r]), _res([r], "ko")
             self.assertIn(">%s</b>" % mark, h)
-            self.assertIn(">read from build result</em>", h)
+            self.assertIn(">read from output</em>", h)
+            self.assertIn("read from its output, which gave no usable test count.", h)
             self.assertIn(">test count not known</span>", h)
-            self.assertIn("빌드 결과에서 읽음", ko)
+            self.assertIn(">출력에서 읽음</em>", ko)
+            self.assertIn("출력에서 결과를 읽었습니다", ko)
+            self.assertNotIn("The exit code of this run", ko)   # both strings have a Korean entry
             self.assertIn("테스트 개수 모름", ko)
             for txt in (h, ko):
                 self.assertNotRegex(txt.split("hnpf", 1)[1], "[0-9]")

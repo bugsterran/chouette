@@ -262,7 +262,7 @@ calls (`PreToolUse`) and again after `Task|Agent|SendMessage` (`PostToolUse`). T
 
 Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results» list fills in any project, not only where
 `scripts/check.sh` runs. `evf_shell.py` finds the run in the command line (`evf_cmd.py` knows the tools), `evf_sum.py` reads the test summary,
-`evf_store.py` writes the row; `ev_hook.py` loads them only when a cheap regex hits.
+`evf_code.py` reads an exit code that the command printed, `evf_store.py` writes the row; `ev_hook.py` loads them only when a cheap regex hits.
 
 | Matched | Kind |
 |---|---|
@@ -278,7 +278,7 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
   `mode` (`hook-<kind>` or `gate-<kind>`), repo, short commit, dirty, `rc`, one step (kind, `rc`, seconds, counts if read).
   `n` `0` = count not known; `zero` `true` = the summary says no test ran, shown as «no tests ran», never as a pass.
 - Row when it is not (`npm test | tail -5`, `npm test; echo`): kind `run` = no `rc`, `res` `pass`·`fail`·`unknown`,
-  `src` `sum` (read from the summary or Gradle's build line)·`none`, one step with `n`, `failed`, `skip`, `secs` (`null` = not known). ⚠It is
+  `src` `sum` (read from the summary, Gradle's build line or the exit code the command printed)·`none`, one step with `n`, `failed`, `skip`, `secs` (`null` = not known). ⚠It is
   never gate evidence: `requireGates` and every result count ignore it.
 - Summaries read: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo, cargo-nextest. A pass needs at least one passed
   test, none failed, no failure marker (also a printed `exit 1`) and output that was not cut; one failed test is a fail;
@@ -290,6 +290,25 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
   The line is read only when each test command names a task known to run tests: `test`, `test…UnitTest`, `connected…AndroidTest`,
   `jvmTest`, or `unit`·`integration`·`functional`·`acceptance`·`e2e`·`smoke`·`contract` + `Test(s)`. Any other name (`checkstyleTest`,
   `allTests`, `apiTest`) stays `unknown` unless Gradle prints a failed count.
+- Printed exit code: when an `echo` or `printf` directly after the test run prints its code, `0` is a pass and any other code a fail,
+  also without a summary (the counts are then `null`). Only the result word is stored, not the code.
+  - Read: `npm test > log; echo "exit $?"`, the same on a new line, `(cd x && npm test); echo $?`, and after a pipe
+    `npm test | tail -5; echo "exit ${PIPESTATUS[0]}"` (zsh: `$pipestatus[1]`), with some text beside the code. `$?` after a pipe needs
+    `set -o pipefail`; `setopt pipefail` is not enough here.
+  - Not read: another command, an assignment (`R=$?`), `&&` or `||` between the test and the `echo`; a loop, an `if`, `&` or `set -e`;
+    an `echo` with `-n`, a `$(…)`, a second code (also both spellings, for bash and zsh) or a `\n` after the code; an `echo` sent to a
+    file, `head` or `grep`, or followed by a command in a group that is piped; an `echo` with unquoted characters that the shell expands
+    (`*`, `?`, `[`, a leading `=`); `printf "%d"` with anything but `$?`; `${PIPESTATUS[0]}` after a pipe when the run is joined to an
+    earlier command by `&&` or `||`, or the pipe is run under `time`. The printed line must stand alone and be in the output exactly once, and the output must not be cut.
+    Otherwise the result stays what the summary says.
+  - Several runs in one call need one `echo` each, with different texts. All must print `0` for a pass; one certain red is a fail.
+  - When the code and the output disagree it is never a pass: a red code beats a green summary, and `0` beside `N failed`, another
+    failure marker or a summary without tests changes nothing. `0` from a Gradle task whose name does not prove that it runs tests
+    (`checkstyleTest`) changes nothing either.
+  - A red code that may not come from the tests is no fail, but a green summary beside it becomes `unknown`: a run under `timeout`,
+    `a && npm test`, output sent to a `$NAME` path the hook cannot read, a closed pipe, a test tool named in the command that could not
+    start, and under `pipefail` a filter like `grep` or one that reads or writes a file (`| tee dir/log`).
+  - ⚠Limit: a script that hides its own exit code (`jest; vitest run`) reads as a pass, and a run that was killed (130, 143) as a fail.
 - Go is counted in packages, with and without `-v`, so that two runs compare. `go test -run` or `-skip`, and a failed run with lines
   missing (`| tail`, `| grep`), keep their result but have no count. `go test -json` is not read.
 - `cargo nextest run` is read from its `Summary` line; a failed run that stopped at `4/10 tests run` counts as 10 tests. nextest runs no doctests,

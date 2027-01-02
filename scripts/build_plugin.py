@@ -21,7 +21,7 @@ MARKET = os.path.join(ROOT, ".claude-plugin", "marketplace.json")
 
 NAME = "chouette"   # plugin + marketplace name (public)
 MCP_NAME = "chouette"   # tools are mcp__chouette__* in configs and hooks
-VERSION = "0.9.21"
+VERSION = "0.9.22"
 AUTHOR = "bugsterran"
 DESC = ("Chouette for Claude Code: mailbox invites and stop-hook relay, pipeline brief, shared-file edit notice, "
         "pipeline stage marks and hand-offs, and the Chouette MCP server (one write tool: To-do labels). "
@@ -47,7 +47,7 @@ COPY = ("LICENSE", "mailbox_config.py", "mcp/chouette_mcp.py",
         "hooks/plf_base.py", "hooks/plf_store.py", "hooks/plf_stage.py", "hooks/plf_judge.py", "hooks/plf_ledger.py",
         "hooks/plf_form.py", "hooks/plf_order.py", "hooks/plf_strict.py", "hooks/plf_none.py", "hooks/pl_guard.py",
         "hooks/perm_mark.py", "hooks/compact_mark.py", "hooks/ev_hook.py", "hooks/evf_shell.py",
-        "hooks/evf_cmd.py", "hooks/evf_sum.py", "hooks/evf_store.py", "hooks/now_mark.py",
+        "hooks/evf_cmd.py", "hooks/evf_sum.py", "hooks/evf_code.py", "hooks/evf_store.py", "hooks/now_mark.py",
         "hooks/perm_approve.py", "hooks/p256.py", "hooks/pyrun.sh")
 
 # Source of the hook set: `chouette_cli.py setup-claude` prints plugin/hooks/hooks.json with the clone's real paths.

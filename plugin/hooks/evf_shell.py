@@ -25,6 +25,11 @@ find(cmd, cwd)    None, or one dict for the call (test > check > build > lint):
   part      True: that output also passed something that can drop its last lines (`head`, `grep`, a file); `tail`, `tee` and `cat` keep them
   pick      True: a run of this kind is `go test` with `-run` or `-skip`, so its package count says nothing about its size
   sure      True: every run of this kind is a Gradle command naming a task known to run tests, so its build line may say pass or fail
+  spots     one dict per run of this kind, in order, for evf_code: i = its index in segments(cmd) · pipefail = it is on for sure ·
+            by = the tool its command names or None · clean = its exit code is left in the shell right after it · red = a code other
+            than 0 there is the run's own, not that of `timeout`, a redirect, a command joined before it or a run in another folder ·
+            joined = a command `&&`-joined before it may have ended the list, so the run may not have started · tests = it is no
+            Gradle command that may run no test (`checkstyleTest`)
 
 ⚠A wrong own_ok/own_fail is a false PASS/FAIL. Anything not understood must stay False.
 ⚠The text inside `$(...)`, backticks, heredocs, `bash -c`, `ssh` and quotes is never read as a command.
@@ -47,7 +52,9 @@ MAX_DEPTH = 64
 MAX_STATE = 64      # shell variables kept
 MAX_EXPAND = 65536  # characters `$NAME` may put into the words of one line; past it a name stays unread
 
-# ---- words. In a word, "\0{NAME}" is an unread $NAME and "\0()" an expansion that is never resolved.
+# ---- words. In a word, "\0{NAME}" is an unread $NAME and "\0()" an expansion that is never resolved; the three that hold an exit
+# code say which: "\0(?)" `$?` · "\0(0)" `${PIPESTATUS[0]}` · "\0(1)" `${pipestatus[1]}` (the same one in zsh).
+_CODES = {"${?}": "\0(?)", "${PIPESTATUS[0]}": "\0(0)", "${pipestatus[1]}": "\0(1)"}
 _PIECE = re.compile(r"(?P<plain>[^\s'\"\\$`;&|()<>]+)|'(?P<sq>[^']*)'|(?P<tick>`(?:[^`\\]|\\.)*`)|\\(?P<cont>\r?\n)|\\(?P<esc>.)", re.S)
 _DQ_PIECE = re.compile(r"(?P<plain>[^\"\\$`]+)|(?P<tick>`(?:[^`\\]|\\.)*`)|\\(?P<cont>\r?\n)|\\(?P<esc>[\"\\$`])|(?P<raw>\\.)", re.S)
 _NAME = re.compile(r"\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})")
@@ -56,6 +63,13 @@ _ANSI = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.S)
 _OP = re.compile(r"&&|\|\||\|&|[;&|()]")
 _REDIR = re.compile(r"&>>|&>|<<<|<<-|<<|<>|<&|>>|>&|>\||<|>")
 _VAR = re.compile(r"\0\{(\w+)\}")
+
+
+_LOOSE = re.compile(r"[*?\[{~]")
+
+
+class Loose(str):
+    """A word the shell may print otherwise than it stands: an unquoted `*`, `?`, `[`, `{`, `~` or a leading `=` (zsh: a command path)."""
 
 
 class _Bad(Exception):
@@ -74,9 +88,9 @@ def _dollar(s, i, depth, quoted):
         m = (_BRACE if c == "{" else _ANSI).match(s, i)
         if not m:
             raise _Bad
-        return "\0()" if c == "{" else m.group(1), m.end()
+        return _CODES.get(m.group(), "\0()") if c == "{" else m.group(1), m.end()
     if c and c in "0123456789@*#?$!-":
-        return "\0()", i + 2
+        return "\0(?)" if c == "?" else "\0()", i + 2
     return "" if c == '"' and not quoted else "$", i + 1   # $"..." is a plain quoted string
 
 
@@ -118,11 +132,15 @@ def _lex(s, i=0, depth=0):
     if depth > MAX_DEPTH:
         raise _Bad
     toks, here, par = [], [], 0
+    loose = False
     cur, bare, redir, dbl = [], True, None, False   # dbl: inside [[ ... ]], where operators are plain text
     while True:
         c, m = s[i:i + 1], _PIECE.match(s, i)
         if m and (cur or c != "#"):
             i, kind = m.end(), m.lastgroup
+            if kind == "plain":   # the `[1]` of `$pipestatus[1]` is no pattern in zsh
+                w = m.group()[3:] if cur[-1:] == ["\0{pipestatus}"] and m.group().startswith("[1]") else m.group()
+                loose = loose or bool(_LOOSE.search(w)) or not cur and w[:1] == "="
             if kind != "cont":
                 cur.append("\0()" if kind == "tick" else m.group(kind))
                 bare = bare and kind == "plain"
@@ -150,9 +168,9 @@ def _lex(s, i=0, depth=0):
                     here.append((w, redir == "<<-"))
                 redir = None
             elif not (bare and c and c in "<>" and w.isdigit()):   # the 2 of 2> is no word
-                toks.append(("w", w, bare))
+                toks.append(("w", Loose(w) if loose else w, bare))
                 dbl = not dbl if bare and w == ("]]" if dbl else "[[") else dbl
-            cur, bare = [], True
+            cur, bare, loose = [], True, False
         if not c:
             break
         if c == "#":
@@ -343,7 +361,7 @@ def _builtin(words, state):
             known = "\0" not in v and k[-1] != "+" and len(state) < MAX_STATE
             state["$" + k.rstrip("+")] = v if known else None
             names.add("$" + k.rstrip("+"))
-        return names, not any("\0()" in w for w in words)
+        return names, not any("\0(" in w for w in words)
     if name in ("cd", "pushd", "popd"):
         pos = [a for a in args if a == "-" or not a.startswith("-")]
         state["cwd"] = _join(state["cwd"], pos[0] if pos else "~") if len(pos) == 1 or name == "cd" and not pos else None
@@ -419,7 +437,7 @@ def _runs(ev, cwd):
             state.update(dict.fromkeys(g.pend))
             opened = _redirects_ok(e[1], g.saved)
             for r in runs[g.first:] if not opened else ():
-                r.update(fail=False, maybe=r["maybe"] or opened is False)
+                r.update(fail=False, red=False, maybe=r["maybe"] or opened is False)
             for r in runs[g.first:] if to_pipe or _diverts(e[1]) else ():
                 r["cut"] = True
                 r["code"] = r["code"] and (not to_pipe or g.saved["pipefail"] is not False)
@@ -478,6 +496,7 @@ def _runs(ev, cwd):
         if kind:
             runs.append({
                 "kind": kind, "dir": _join(state["cwd"], folder), "bg": False, "at": len(conns), "limited": limited,
+                "i": i, "pipefail": state["pipefail"] is True, "red": bool(opened) and not limited,
                 "runner": runner(rest), "gradle": is_gradle(rest), "sure": sure_gradle(rest), "pick": picks_go(rest), "loop": f.loop,
                 "cut": to_pipe or state["cut"] or _diverts(e[2]), "part": state["cut"] or _drops(ev, i, e[2]), "ctl": f.ctl or f.neg or bool(state["left"]),
                 # last: in the last list of the line · code: its exit code gets through its pipe · any: it may end the line from anywhere
@@ -522,5 +541,9 @@ def find(cmd, cwd):
             "part": any(r["part"] for r in same),
             "pick": any(r["pick"] for r in same),
             "sure": all(r["sure"] for r in same),
+            "spots": [{"i": r["i"], "pipefail": r["pipefail"], "by": r["runner"],
+                       "clean": not (r["ctl"] or r["maybe"] or r["any"] or r["bg"] or r["loop"]),
+                       "red": r["red"] and not r["ands"] and r["dir"] == top["dir"],
+                       "joined": r["ands"], "tests": r["sure"] or not r["gradle"]} for r in same],
             "gradle": (len(gradle) if all(c for c, _ in gradle) else None, all(t for _, t in gradle))
             if top["kind"] == "test" and all(r["gradle"] for r in same) else None}

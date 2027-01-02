@@ -349,7 +349,7 @@ function hnRunHead(r){
   return '<i class=hntm>' + esc(hnWhen(r.ts)) + '</i> <em class=hnsc>' + esc(r.mode || '') + '</em> '
     + '<code class=hnrc title="' + esc((r.repo ? r.repo + ' @ ' : '') + h) + '">' + esc(h.slice(0, 8) || '—') + '</code>';
 }
-// `run` row (hooks/ev_hook.py): the exit code was lost, so `res` comes from the test summary. ⚠Anything but pass/fail is unknown: no PASS, FAIL or red.
+// `run` row (hooks/ev_hook.py): the exit code was lost, so `res` comes from the output. ⚠Anything but pass/fail is unknown: no PASS, FAIL or red.
 const HN_RUN_OK = { pass: true, fail: false };
 function hnRunRow(r){
   const known = Object.prototype.hasOwnProperty.call(HN_RUN_OK, r.res), ok = known && HN_RUN_OK[r.res];
@@ -359,12 +359,12 @@ function hnRunRow(r){
   if(n != null && f != null) p.push(TV({msg: '{n} passed', vars: {n: Math.max(0, n - f)}}));   // n = passed + failed
   if(f != null) p.push(TV({msg: '{n} failed', vars: {n: f}}));
   if(k != null) p.push(TV({msg: '{n} skipped', vars: {n: k}}));
-  const bare = n == null && f == null;   // Gradle's build line: a result without any count
+  const bare = n == null && f == null;   // a result without any count: Gradle's build line, a printed exit code, `go test -run`
   if(bare) p.unshift(T('test count not known'));
   return '<div class="hnrun' + (ok ? '' : ' hnng') + '"><span class=hnrh>' + hnRunHead(r) + ' ' + hnPF(ok) + ' <em class=hnsc title="'
-    + esc(bare ? T('The exit code of this run was lost (piped or combined command), so the result was read from the build line Gradle prints. It never counts as a gate pass.')
+    + esc(bare ? T('The exit code of this run was lost (piped or combined command), so the result was read from its output, which gave no usable test count. It never counts as a gate pass.')
       : T('The exit code of this run was lost (piped or combined command), so the result was read from the test summary. It never counts as a gate pass.')) + '">'
-    + esc(bare ? T('read from build result') : T('read from summary')) + '</em></span>'
+    + esc(bare ? T('read from output') : T('read from summary')) + '</em></span>'
     + '<span class=hnsteps>' + (p.length ? '<span class="hnstp' + (f > 0 ? ' hnng' : '') + '">' + esc(p.join(' · ')) + '</span>' : '') + '</span></div>';
 }
 function hnRes(list, bare){

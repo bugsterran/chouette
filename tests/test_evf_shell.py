@@ -152,6 +152,43 @@ class Kinds(Base):
                 ("(cd sub; go test ./...) | head", True), ("{ go test ./a; go test ./b; } | tail -2", True), ("go test ./a | tail -1; go test ./b | head -1", True)):
             self.assertIs(self.find(cmd)["part"], want, cmd)
 
+    def test_spots(self):
+        """What evf_code needs to know of each run: (index in segments, pipefail, tool, clean, red)."""
+        for cmd, want in (
+                ("npm test; echo $?", [(0, False, None, True, True)]), ("cd sub && npx jest | tail", [(2, False, "jest", True, True)]),
+                ("set -o pipefail; pytest | tail", [(2, True, "pytest", True, True)]), ("set -o PIPE_FAIL; pytest | tail", [(2, False, "pytest", True, True)]),
+                ("(set -o pipefail; pytest); pytest b", [(3, True, "pytest", True, True), (6, False, "pytest", True, True)]),
+                ("ls && pytest", [(2, False, "pytest", True, False)]), ("timeout 9 pytest", [(0, False, "pytest", True, False)]), ("pytest > $X", [(0, False, "pytest", True, False)]),
+                ("(pytest) > $X", [(1, False, "pytest", True, False)]), ("pytest > gone/x; ls", [(0, False, "pytest", False, False)]),
+                ("! pytest", [(0, False, "pytest", False, True)]), ("ls || pytest", [(2, False, "pytest", False, True)]), ("set -e; pytest", [(2, False, "pytest", False, True)]),
+                ("pytest & pytest b", [(0, False, "pytest", False, True), (2, False, "pytest", True, True)]), ("pytest a; cd sub; pytest b", [(0, False, "pytest", True, True), (4, False, "pytest", True, False)]),
+                ("for i in 1; do pytest; done", [(4, False, "pytest", False, True)]), ("npm run lint; npm test", [(2, False, None, True, True)])):
+            got = [(s["i"], s["pipefail"], s["by"], s["clean"], s["red"]) for s in self.find(cmd)["spots"]]
+            self.assertEqual(got, want, cmd)
+            self.assertTrue(all(sh.segments(cmd)[s[0]][0] == "cmd" for s in got), cmd)
+
+    def test_spots_joined_and_tests(self):
+        """What may not have started, and what may run no test."""
+        for cmd, joined, tests in (("npm test | tail", False, True), ("ls | grep x && npm test | tail", True, True), ("cd sub && npm test", False, True), ("ls && (npm test)", True, True),
+                                   ("ls && x; npm test", False, True), ("./gradlew test", False, True), ("./gradlew checkstyleTest", False, False)):
+            s, = self.find(cmd)["spots"]
+            self.assertEqual((s["joined"], s["tests"]), (joined, tests), cmd)
+
+    def test_loose_words(self):
+        """A word with an unquoted pattern is marked and equal to its plain text."""
+        for w, want in (("a*", True), ("a?", True), ("[x", True), ("{a,b}", True), ("a~", True), ("==", True), ("'a'*", True), ("$X*", True), ("a=b", False), ("'a*'", False), ('"?"', False),
+                        ("\\*", False), ("'='=", False), ("$?", False), ("$pipestatus[1]", False), ("$pipestatus[1]*", True), ("$X[1]", True), ("'*'b", False)):
+            word = sh.segments("echo %s" % w)[0][1][1]
+            self.assertIs(isinstance(word, sh.Loose), want, w)
+            self.assertEqual(hash(word), hash(str(word)))
+        self.assertEqual([isinstance(x, sh.Loose) for x in sh.segments("a b* c >d* e")[0][1]], [False, True, False, False])
+
+    def test_exit_code_words(self):
+        for w, want in (("$?", "\0(?)"), ("${?}", "\0(?)"), ('"a $? b"', "a \0(?) b"), ("${PIPESTATUS[0]}", "\0(0)"), ("${pipestatus[1]}", "\0(1)"), ("$pipestatus[1]", "\0{pipestatus}[1]"),
+                        ("${PIPESTATUS[1]}", "\0()"), ("${pipestatus[0]}", "\0()"), ("${?:-0}", "\0()"), ("$#", "\0()"), ("'$?'", "$?"), ("\\$?", "$?")):
+            self.assertEqual(sh.segments("echo " + w), [("cmd", ["echo", want], [], False)], w)
+        self.assertEqual(self.flags("R=$? && npm test"), self.flags("R=$(x) && npm test"))   # an assignment from it can still fail
+
     def test_pick(self):
         """`go test` with a test filter, for each run of the call."""
         for cmd in ("go test -run X ./...", "go test ./... -run=X", "go test --run X", "go test --run=X", "go test -test.run X", "go test -test.run=X ./a", "go test -skip X",

@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Attention, Branches and the Timeline "Changes" rail: two sessions editing the same file now show as a conflict when one of them opened it through a symlink.
 - Review: a file edited through a symlink is listed, and a repository used under two names is one row instead of two.
 - Branches and source edits now treat a repository as in use when a live session edits it through a symlink.
+- Harness: a test run whose output or summary could not be read, but whose command printed its exit code right after it (`npm test > log; echo "exit $?"`), now shows as passed or failed instead of unknown.
 
 ## [0.32.0] - 2027-01-01
 

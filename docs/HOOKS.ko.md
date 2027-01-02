@@ -241,8 +241,8 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 ### ev_hook.py
 
 걸린 Bash 실행마다 `evidence.jsonl` 에 한 줄을 붙인다. `scripts/check.sh` 가 없는 프로젝트에서도 하네스 «결과» 가 찬다.
-`evf_shell.py` 가 명령줄에서 실행을 찾고(도구 구분은 `evf_cmd.py`), `evf_sum.py` 가 테스트 요약을 읽고, `evf_store.py` 가 줄을 쓴다. `ev_hook.py` 는 가벼운
-정규식에 걸릴 때만 이 셋을 불러온다.
+`evf_shell.py` 가 명령줄에서 실행을 찾고(도구 구분은 `evf_cmd.py`), `evf_sum.py` 가 테스트 요약을, `evf_code.py` 가 명령이 출력한 종료 코드를 읽고,
+`evf_store.py` 가 줄을 쓴다. `ev_hook.py` 는 가벼운 정규식에 걸릴 때만 이 파일들을 불러온다.
 
 | 걸리는 명령 | 종류 |
 |---|---|
@@ -256,8 +256,8 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 - 호출의 종료 코드가 그 실행의 것일 때(`npm test`, `cd x && npm test`, `a && npm test 2>&1`, `set -o pipefail; npm test | tail`): 종류 `check` = `mode`(`hook-<종류>`
   또는 `gate-<종류>`), 저장소, 짧은 커밋, dirty, `rc`, 단계 하나(종류, `rc`, 초, 읽었으면 개수). `n` `0` 은 개수 모름,
   `zero` `true` 는 요약에 돌린 테스트가 없다고 나온 것이다. 통과가 아니라 «실행된 테스트 없음» 으로 보인다.
-- 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약이나 Gradle 빌드
-  결과 줄에서 읽음)·`none`, 단계 하나에 `n`·`failed`·`skip`·`secs`(`null` = 모름). ⚠게이트 증거가 아니다. `requireGates` 와 모든 결과 집계가
+- 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약, Gradle 빌드
+  결과 줄, 명령이 출력한 종료 코드에서 읽음)·`none`, 단계 하나에 `n`·`failed`·`skip`·`secs`(`null` = 모름). ⚠게이트 증거가 아니다. `requireGates` 와 모든 결과 집계가
   무시한다.
 - 읽는 요약: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo, cargo-nextest. 통과는 통과한 테스트가 1개 이상이고 실패가 0이며
   실패 표시(출력에 찍힌 `exit 1` 포함)가 없고 출력이 잘리지 않았을 때만이다. 한 호출에 실행이 여럿이면 요약도 그 수만큼 있어야 하고,
@@ -268,6 +268,22 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
   이 줄은 테스트 명령마다 테스트를 돌린다고 알려진 태스크 이름이 있을 때만 읽는다: `test`, `test…UnitTest`, `connected…AndroidTest`, `jvmTest`,
   `unit`·`integration`·`functional`·`acceptance`·`e2e`·`smoke`·`contract` + `Test(s)`. 다른 이름(`checkstyleTest`, `allTests`, `apiTest`)은 Gradle 이 실패
   개수를 찍지 않는 한 `unknown` 이다.
+- 출력된 종료 코드: 테스트 실행 바로 뒤의 `echo` 나 `printf` 가 그 종료 코드를 출력하면 `0` 은 통과, 나머지는 실패다. 요약이 없어도 읽으며, 그때 개수는
+  `null` 이다. 결과 단어만 저장하고 코드는 저장하지 않는다.
+  - 읽는 꼴: `npm test > log; echo "exit $?"`(줄을 바꿔 써도 된다), `(cd x && npm test); echo $?`, 파이프 뒤에서는
+    `npm test | tail -5; echo "exit ${PIPESTATUS[0]}"`(zsh 는 `$pipestatus[1]`)처럼 코드 옆에 글자가 있어야 한다. 파이프 뒤의 `$?` 는 `set -o pipefail` 이
+    있어야 읽는다. 여기서는 `setopt pipefail` 로는 안 된다.
+  - 읽지 않는 꼴: 테스트와 `echo` 사이에 다른 명령, 대입(`R=$?`), `&&`, `||` 가 있을 때. 반복문, `if`, `&`, `set -e`. `-n`, `$(…)`, 두 번째 코드(bash·zsh 표기를 함께 쓴 것도)나
+    코드 뒤 `\n` 이 든 `echo`. 파일이나 `head`, `grep` 으로 보낸 `echo`, 파이프로 보낸 묶음 안에서 뒤에 다른 명령이 오는 `echo`. 셸이 풀어 쓰는 글자(`*`, `?`, `[`, 맨 앞의 `=`)를
+    따옴표 없이 쓴 `echo`. `$?` 가 아닌 것을 넣은 `printf "%d"`. 앞 명령과 `&&`, `||` 로 이어졌거나 `time` 을 붙인 실행의 파이프 뒤 `${PIPESTATUS[0]}`. 그 줄은 출력에 따로 한 줄로,
+    정확히 한 번 있어야 하고 출력이 잘리지 않아야 한다. 아니면 요약에서 읽은 결과를 그대로 둔다.
+  - 한 호출에 실행이 여럿이면 `echo` 도 실행마다 있어야 하고 문구가 서로 달라야 한다. 모두 `0` 이면 통과, 확실한 실패 코드가 하나라도 있으면 실패다.
+  - 코드와 출력이 어긋나면 통과로 읽지 않는다. 실패 코드는 초록 요약보다 앞선다. `0` 이라도 `N failed` 같은 실패 표시나 테스트가 없다는 요약이 있으면 결과를
+    바꾸지 않는다. 이름만으로 테스트를 돌린다고 볼 수 없는 Gradle 태스크(`checkstyleTest`)의 `0` 도 마찬가지다.
+  - 테스트의 것이 아닐 수 있는 실패 코드는 실패로 세지 않는다. 대신 옆의 초록 요약은 `unknown` 이 된다. `timeout` 으로 돌린 실행, `a && npm test`, 훅이 값을 모르는
+    `$NAME` 경로로 출력을 보낸 실행, 닫힌 파이프, 명령에 이름이 적힌 테스트 도구가 시작하지 못한 경우, `pipefail` 아래에서 `grep` 같은 필터나
+    파일을 읽고 쓰는 필터(`| tee dir/log`)를 거친 실행이 그렇다.
+  - ⚠한계: 종료 코드를 숨기는 스크립트(`jest; vitest run`)는 통과로, 강제로 끝난 실행(130, 143)은 실패로 읽힌다.
 - Go 는 `-v` 가 있든 없든 패키지 수로 센다. 그래야 두 실행을 견줄 수 있다. `go test -run`·`-skip` 과, 줄이 빠진 실패 실행(`| tail`, `| grep`)은 결과만
   남기고 개수는 비운다. `go test -json` 은 읽지 않는다.
 - `cargo nextest run` 은 `Summary` 줄에서 읽는다. `4/10 tests run` 에서 멈춘 실패 실행은 10개로 센다. nextest 는 doctest 를 돌리지 않아 `cargo test`

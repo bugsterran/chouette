@@ -232,7 +232,7 @@ Borrowed into the schema:
 - ⚠The gate runs where the pipeline's project dir maps into the clone; a pipeline file outside the target repo runs its gate in that project dir (the clone's break is then unseen → fail).
 - ⚠Holdout ids never leave seeds.json (counts only). Evidence readers keyed on `kind: "check"` (pl_guard, harness) ignore eval/red rows.
 - Evidence `kind: "run"` = a test/build run whose exit code was lost (`npm test | tail -5`, `npm test; echo`): `{res pass|fail|unknown, src sum|none, steps:[{name, n, failed, skip, secs}]}`, null = not known. Only the Harness report «Gate runs» list shows it (`harness_evidence.run_rows`).
-  - ⚠No `rc` key, and never `kind: "check"`: a missing rc there reads as FAIL. Red→Green, stage cards, Timeline, gate time, outcome, flaky/agreement and `guards.requireGates` ignore `run` rows, so a pass read from a summary never opens a commit.
+  - ⚠No `rc` key, and never `kind: "check"`: a missing rc there reads as FAIL. Red→Green, stage cards, Timeline, gate time, outcome, flaky/agreement and `guards.requireGates` ignore `run` rows, so a pass read from a summary or from a printed exit code never opens a commit. `src` is `sum` for both; the code itself is not stored.
   - A test step of a `run` or `check` row may carry `runner`: one word of `evf_cmd.RUNNERS`, absent when not known. A pass of another known runner never closes a red, and an absent one matches any (`harness_evidence.other_runner`). `check.sh` steps have none.
   - Caps are per repo (`hooks/evf_store.py`); `harness_evidence.scan()` returns a `floor` only for a repo that may have been cut.
 - View: GET `/api/pipelines/eval?proj=&name=` (`chouette/pl_eval_view.py`, counts and verdict words only) → «Evaluation» panel (`web/js/48i-pipeline-eval.js`).

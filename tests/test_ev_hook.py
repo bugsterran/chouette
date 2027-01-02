@@ -978,15 +978,59 @@ class EvHook(unittest.TestCase):
     def test_no_text_in_row(self):
         x = "SENTINEL"
         out = "FAIL src/%s.test.js\n  \u25cf %s \u203a name\n" % (x, x) + jest(1, 9)
-        for cmd in ("npm test -- %s | tail -40", "K=%s npm test", "npm test; echo %s", "npm test --prefix ./%s | cat"):
+        for cmd in ("npm test -- %s | tail -40", "K=%s npm test", "npm test; echo %s", "npm test --prefix ./%s | cat", 'npm test; echo "%s $?"'):
             self.run_row(cmd % x, out, stderr=x, hiddenRunFailure=x)
             self.evt("PostToolUseFailure", cmd % x, error="Exit code 1\n%s\n" % x + out, transcript_path="/" + x)
+        for n in (0, 1, 77):   # the code itself is not stored either
+            self.run_row('npm test; echo "%s $?"' % x, "%s %d\n" % (x, n))
         rows = self.rows()
-        self.assertEqual(len(rows), 8)
+        self.assertEqual(len(rows), 13)
+        self.assertEqual([r["res"] for r in rows[-3:]], ["pass", "fail", "fail"])
+        self.assertNotIn("77", json.dumps([dict(r, repo="", head="") for r in rows[-3:]]))
         self.assertNotIn(x, json.dumps([dict(r, repo=r["repo"] if x not in r["repo"].rsplit(os.sep, 1)[-1] else "") for r in rows]))
         words = {v for r in rows for v in [r["kind"], r["mode"], r.get("res"), r.get("src")] + [s["name"] for s in r["steps"]]}
         self.assertLessEqual({s.get("runner") for r in rows for s in r["steps"]}, {"jest", None})
         self.assertLessEqual(words, {"check", "run", "hook-test", "pass", "fail", "unknown", "sum", "none", "test", None})
+
+    def test_printed_exit_code_row(self):
+        """R1, R3, R5: the code that the command printed gives a `run` row without counts."""
+        null = (None, None, None)
+        def row(cmd, out, rc=0):
+            r = self.run_row(cmd, out) if not rc else self.evt("PostToolUseFailure", cmd, error="Exit code %d\n" % rc + out)
+            self.assertEqual((r["kind"], r["src"], "rc" in r, "rc" in r["steps"][0]), ("run", "none" if r["res"] == "unknown" else "sum", False, False), cmd)
+            st = r["steps"][0]
+            return r["res"], (st["n"], st["failed"], st["skip"])
+        log, pipe = 'npm test > o.log 2>&1; echo "exit $?"', 'npx jest 2>&1 | tail -5; echo "exit ${PIPESTATUS[0]}"'
+        self.assertEqual(row(log, "exit 0\n"), ("pass", null))
+        self.assertEqual(row(log, "exit 2\n"), ("fail", null))
+        self.assertEqual(row(log + "; exit 1", "exit 0\n", 1), ("pass", null))   # the call's own code is the last command's
+        self.assertEqual(row(pipe, jest(0, 9) + "exit 0\n"), ("pass", (9, 0, 1)))
+        self.assertEqual(row(pipe, jest(0, 9) + "exit 1\n"), ("fail", null))   # green summary, red code
+        self.assertEqual(row(pipe, jest(1, 9) + "exit 0\n"), ("fail", (10, 1, 1)))   # red summary, green code
+        self.assertEqual(row("timeout 60 " + pipe, jest(0, 9) + "exit 0\n"), ("pass", (9, 0, 1)))   # not cut off: its counts come back
+        self.assertEqual(row("npm test | tail -5; echo exit $?", "exit 0\n"), ("unknown", null))   # the code of `tail`
+        self.assertEqual(row(log, "exit 0\nexit 0\n"), ("unknown", null))
+        self.assertEqual(self.run_row(log, "exit 0\n", persistedOutputSize=90000)["res"], "unknown")   # a part of the output
+
+    def test_uncertain_red_code_is_no_pass(self):
+        for cmd, n in (("timeout 60 npm test; echo exit $?", 124), ("ls x && npm test; echo exit $?", 1), ("npm test | head -40; echo exit ${PIPESTATUS[0]}", 1)):
+            row = self.run_row(cmd, jest(0, 9) + "exit %d\n" % n)
+            self.assertEqual((row["res"], row["src"], row["steps"][0]["n"]), ("unknown", "none", None), cmd)
+        row = self.run_row("npx jest; echo exit $?", "exit 127\n")
+        self.assertEqual((row["res"], row["steps"][0]["n"]), ("unknown", None))
+
+    def test_green_printed_code_is_no_pass(self):
+        """R2, R3: rows of the shapes where the 0 is not the tests' result."""
+        for cmd, out in (("ls | grep -q x && npm test; echo exit ${PIPESTATUS[0]}", "exit 0\n"), ("npm test | tail -5; printf 'exit %d\\n' ${PIPESTATUS[0]}", "exit 0\n"),
+                         ("npx playwright test; echo exit $?", "  1 failed\n  2 passed (3.1s)\nexit 0\n"), ("./gradlew checkstyleTest; echo exit $?", "BUILD SUCCESSFUL in 1s\nexit 0\n")):
+            self.assertEqual(self.run_row(cmd, out)["res"], "unknown", cmd)
+        row = self.run_row("set -o pipefail; npx jest 2>&1 | tee gone/o.log; echo exit $?", jest(0, 9) + "exit 1\n")   # the 1 of `tee`
+        self.assertEqual(row["res"], "unknown")
+
+    def test_build_run_is_not_read_for_a_code(self):
+        with mock.patch.object(ev, "output_of", side_effect=AssertionError("read")):
+            for cmd in ("npm run build", "npm run lint", "./gradlew check"):
+                self.assertEqual(self.run_row(cmd + '; echo "exit $?"', "exit 0\n")["res"], "unknown", cmd)
 
     def test_missing_module_is_silent(self):
         """A half-updated hooks/ folder: no row, no output, exit 0. Only a command that hits needs the other modules."""

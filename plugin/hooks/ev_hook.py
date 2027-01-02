@@ -2,13 +2,14 @@
 """Claude Code Bash hook: records test/build/check/lint runs as harness evidence (one `evidence.jsonl` row each).
 
 Kinds: "check" = the call's exit code is the run's own (`rc`, plus counts when its summary is readable) · "run" = it is not
-(`npm test | tail -5`): ⚠no `rc` key, `res` pass|fail|unknown and counts from the summary (Gradle: its build line, null counts) ·
+(`npm test | tail -5`): ⚠no `rc` key, `res` pass|fail|unknown and counts from the summary (null counts: Gradle's build line, or the
+exit code the command printed itself, `npm test > log; echo "exit $?"`) ·
 "ci" = `gh run watch|view <id> --exit-status` (rc · repo · head only).
 Events: PreToolUse (start time) · PostToolUse (rc 0) · PostToolUseFailure (rc from «Exit code N»), matcher "Bash".
-evf_shell finds the run in the command line, evf_sum reads the counts, evf_store writes; they load only when HINT hits
-or a row is written. A pipeline `gate` string of the repo counts too; everything else exits at once.
+evf_shell finds the run in the command line, evf_sum reads the counts, evf_code the printed exit code, evf_store writes; they load
+only when HINT hits or a row is written. A pipeline `gate` string of the repo counts too; everything else exits at once.
 A test step names its tool (`runner`, one word of evf_cmd.RUNNERS); the key is absent when that is not known.
-⚠Metadata only: the row holds numbers and fixed words, never the command, output, error text or test names.
+⚠Metadata only: the row holds numbers and fixed words, never the command, output, error text, test names or the printed code itself.
 ⚠check.sh is skipped: it writes its own row. Interrupted or background runs and failures without an exit code (timeout) write nothing.
 Fail-open: prints nothing, always exits 0. Stdlib only, Python 3.9.
 """
@@ -39,6 +40,7 @@ _ARGS = r"(?:\s+[^|;]*)?$"
 # ⚠Copy of evf_shell.HINT (pinned by test_ev_hook.py): loading that module for every Bash call would cost more than the check.
 HINT = re.compile(r"(?s)\A(?=.*?(?:gradle|mvn|npm|npx|yarn|bun|node|go\b|cargo|test|jest|mocha))"
                   r"(?=.*?(?:[Tt]est|build|check|lint|verify|jest|mocha))")
+_CODE = re.compile(r"\$\?|\$\{\?\}|(?i:pipestatus)")   # no match = the command cannot print the code of a run
 _KIND_WORD = re.compile(r"\b(test|build|check|lint)\b")
 _SKIP_ARG = re.compile(r"(?:^|\s)(?:--watch(?!(?:All)?=false(?:\s|$))\S*|--continuous|-t)(?=\s|$)")
 _EXIT = re.compile(r"^Exit code (\d+)")
@@ -451,6 +453,15 @@ def _hides(cmd, kind):
     return not ev
 
 
+def _printed(ev, run):
+    """"pass" | "fail" | "red" | None: what the exit code that the command printed for its test runs says (evf_code.verdict)."""
+    cmd = ev["tool_input"]["command"]
+    if run["kind"] != "test" or not _CODE.search(cmd):
+        return None
+    text, _, part = output_of(ev)
+    return _mod("evf_code").verdict(cmd, text, part, run)
+
+
 def _write(row):
     store = _mod("evf_store")
     return row if store.append(EV_FILE, store.dump(row)) else None
@@ -516,11 +527,17 @@ def handle(ev):
         return None
     if run and (odd or not run["own_ok" if ok else "own_fail"] or not ok and _idle(ev, run, rc)):
         res, st = _step(ev, step, secs, run)
+        read, none = st, {"n": None, "failed": None, "skip": None}
         # ⚠The exit code is not 0 and can be the run's (`set -o pipefail; vitest run | grep Tests`): the filter may have dropped the line that
         #   says why. Only when output was cut: `npm test && git commit` with a red commit keeps its pass.
         hidden, seen = (odd or not ok) and run["red_cut"], res == "pass"
         if res == "pass" and (run["limited"] or not ok and run["alone"] or hidden):
-            res, st = "unknown", dict(st, n=None, failed=None, skip=None)   # `timeout 60 go test ./... | tail` cut off after a green package
+            res, st = "unknown", dict(st, **none)   # `timeout 60 go test ./... | tail` cut off after a green package
+        said = _printed(ev, run)
+        if said == "pass" and res == "unknown":
+            res, st = "pass", read   # the counts of a pass taken back above, else nulls
+        elif said == "fail" and res != "fail" or said == "red" and res == "pass":   # ⚠a code of 0 never takes a fail back
+            res, st = "fail" if said == "fail" else "unknown", dict(st, **none)
         # ⚠A run that may not have started (`a && npm test | tail` with a red `a`) leaves a row only when its summary is there.
         if res == "unknown" and not seen and not (run["started"] or run["started"] is None and ok):
             return None
