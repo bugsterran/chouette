@@ -1,9 +1,10 @@
-// ── File history: Cmd+K «Files» group (40d cpGroupsHtml) + the #fhp panel. Server: chouette/file_hist.py (/api/filehist[/file]).
+// ── File history: Cmd+K «Files» group (40d cpGroupsHtml) + the #fhp panel. Server: chouette/file_hist.py + file_bash.py (/api/filehist[/file]).
 // ⚠Metadata only (rule 1): path · time · session · main or the Agent description · model · commit hash/subject. Never edit contents.
-// ⚠Unknown is not zero: an unloaded list is «Loading…», a failed one «Could not load», `commits: null` is «Commits not loaded».
+// ⚠Unknown is not zero: an unloaded list is «Loading…», a failed one «Could not load», `commits: null` is «Commits not loaded»,
+// a change through Bash that is not surely one session's is `maybe` (a time, no session), and 503 or `partial` is «still being read».
 let FHL = null;   // last /api/filehist reply {ok, partial, files, cut} | {ok: false} | null (not loaded)
 let fhAt = 0, fhBusy = false;
-let FHP = null, fhSeq = 0, FHP_RET = null;   // open panel {p, st: 'busy'|'ok'|'err'|'gone', d, rows, note}; seq drops a late reply for an old path
+let FHP = null, fhSeq = 0, FHP_RET = null;   // open panel {p, st: 'busy'|'ok'|'err'|'gone'|'wait', d, rows, note}; seq drops a late reply for an old path
 // 60 s cache like loadTools; a failed reply is retried on the next palette open.
 async function fhLoad(force){
   const now = Date.now();
@@ -42,7 +43,7 @@ function fhEditRow(e, i){
   const main = e.aid === 'main', desc = String(e.desc || ''), agent = String(e.agent || '');
   const who = fhWho(e);
   const tip = main ? T('main') : [agent, desc].filter(Boolean).join(' · ');
-  const meta = [String(e.proj || ''), String(e.sid8 || ''), String(e.model || '') || '—'].filter(Boolean).join(' · ');
+  const meta = [String(e.proj || ''), String(e.sid8 || ''), String(e.model || '') || '—', e.bash === true ? 'Bash' : ''].filter(Boolean).join(' · ');
   return '<button type=button class="fhr fhe" data-fhi="' + i + '" title="' + esc(T('Open in Timeline') + ' · ' + agoAt(+e.t || 0)) + '">'
     + '<span class=fhtm>' + esc(hhmm(+e.t || 0, { date: 'other' })) + '</span>'
     + '<span class=fhw><span class="fhwho' + (main ? ' fhmain' : '') + '" title="' + esc(tip) + '">' + esc(who) + '</span>'
@@ -52,11 +53,16 @@ function fhCommitRow(c){
   return '<div class="fhr fhc"><span class=fhtm>' + esc(hhmm(+c.t || 0, { date: 'other' })) + '</span>'
     + '<span class=fhw><span class=fhcs title="' + esc(String(c.s || '')) + '"><code>⎇ ' + esc(String(c.h || '')) + '</code> ' + esc(String(c.s || '')) + '</span></span></div>';
 }
-// Notes above the list: jump result, partial scan, cut list, commits unknown.
+function fhStill(){ return T('Edit history is still being read — some edits may be missing'); }
+function fhMaybe(d){
+  return T('May have been changed through Bash, last {t} — the session is not known').replace('{t}', () => hhmm(+d.maybe || 0, { date: 'other' }));
+}
+// Notes above the list: jump result, maybe through Bash, partial scan, cut list, commits unknown. With no rows the body says the second or third.
 function fhNotes(){
-  const s = FHP, d = s && s.d, out = [];
+  const s = FHP, d = s && s.d, out = [], rows = !!d && [d.edits, d.commits].some(x => (x || []).length > 0);
   if(s && s.note) out.push(s.note);
-  if(d && d.partial) out.push(T('Edit history is still being read — some edits may be missing'));
+  if(d && d.maybe && rows) out.push(fhMaybe(d));
+  if(d && d.partial && (rows || d.maybe)) out.push(fhStill());
   if(d && d.cut) out.push(T('Showing the newest {n} edits').replace('{n}', (d.edits || []).length));
   if(d && !d.repo) out.push(T('Not in a git repository — no commits'));
   else if(d && d.commits == null) out.push(T('Commits not loaded'));
@@ -67,7 +73,8 @@ function fhBodyHtml(){
   if(!s || s.st === 'busy') return '<div class=fhempty>' + esc(T('Loading…')) + '</div>';
   if(s.st === 'err') return '<div class=fhempty>' + esc(T('Could not load')) + '</div>';
   if(s.st === 'gone') return '<div class=fhempty>' + esc(T('No edits in the last 7 days')) + '</div>';
-  if(!s.rows.length) return '<div class=fhempty>' + esc(T('No edits in the last 7 days')) + '</div>';
+  if(s.st === 'wait') return '<div class=fhempty>' + esc(fhStill()) + '</div>';
+  if(!s.rows.length) return '<div class=fhempty>' + esc(s.d && s.d.maybe ? fhMaybe(s.d) : s.d && s.d.partial ? fhStill() : T('No edits in the last 7 days')) + '</div>';
   return s.rows.map((x, i) => x.k === 'e' ? fhEditRow(x.e, i) : fhCommitRow(x.c)).join('');
 }
 // One fixed panel on body; header/notes/body are separate nodes so a note never rebuilds the list (scroll and focus stay).
@@ -101,11 +108,12 @@ async function fhOpen(p){
   fhPaint();
   const el = document.getElementById('fhp'); if(el) el.focus({ preventScroll: true });   // Esc reaches the panel's own handler
   let d = null;
-  // ⚠404 = the path left the 7-day store after the 60 s cached list showed it (aged out), not a load failure.
-  try{ d = await getJSON('/api/filehist/file?path=' + encodeURIComponent(p), { timeout: 30000 }); }catch(e){ d = e && e.status === 404 ? { gone: true } : null; }
+  // ⚠404 = the path left the 7-day store after the 60 s cached list showed it (aged out), not a load failure;
+  // 503 = not found yet, and the server is still reading.
+  try{ d = await getJSON('/api/filehist/file?path=' + encodeURIComponent(p), { timeout: 30000 }); }catch(e){ d = e && e.status === 404 ? { gone: true } : e && e.status === 503 ? { wait: true } : null; }
   if(!FHP || seq !== fhSeq) return;   // closed or another file opened meanwhile
   FHP = d && d.ok ? { p: FHP.p, st: 'ok', d, rows: fhMerge(d.edits, d.commits), note: '' }
-    : { p: FHP.p, st: d && d.gone ? 'gone' : 'err', d: null, rows: [], note: '' };
+    : { p: FHP.p, st: d && d.gone ? 'gone' : d && d.wait ? 'wait' : 'err', d: null, rows: [], note: '' };
   fhPaint();
 }
 function fhClose(){

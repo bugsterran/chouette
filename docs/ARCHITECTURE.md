@@ -18,7 +18,7 @@ Constraints that shape the design:
   never message bodies or tool input. The one exception is the work log (`chouette/work.py`), opened by a click.
   The «now» line adds the tool name and the Edit/Write/Read file path or the Bash `description` (≤ 80 chars), never
   the command. File history (⌘K) keeps 7 days of per-file edit metadata (path, time, session, agent, model), never
-  file contents.
+  file contents; files changed through Bash are added from memory only (`chouette/file_bash.py`).
 - `127.0.0.1` only, Python 3.9 stdlib (`/usr/bin/python3`), no packages. Outbound calls: the optional
   quota lookup and the security checks' package lookups at `api.osv.dev`.
 - ⚠Chouette never types into a session (no pty, `tmux send-keys`, stdin), never spawns or kills one, runs git

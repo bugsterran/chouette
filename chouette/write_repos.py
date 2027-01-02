@@ -2,6 +2,7 @@
 Only root strings leave this module for a row — never a command, a path inside a repo or a tool input (AGENTS.md rule 1).
 ⚠`session_writes` hands {file path: write time} of Bash commands, and {git root: newest time} of writes they do not name, to
 sess_verdict only, which replies with counts: in memory, never on disk, in state(), a log or an error text.
+⚠`diff_changes` hands the paths and times of a result's `bashEditDiff` to file_bash, which keeps them in memory only.
 ⚠`session_tests` does the same for test files: of a result's `bashEditDiff` only file paths and the line time are kept, the changed
 text is dropped with the parsed line."""
 import glob
@@ -151,13 +152,13 @@ def _wait(td, blk, t, blind):
             _td_add(recs, x[0], x[0], "", False)
 
 
-def _diff(obj, m, td):
-    """Records of the test files a Bash result's `bashEditDiff` lists. ⚠Reads paths and flags only, never the changed text."""
+def diff_changes(obj, m, pend):
+    """(tool id, command time or 0, result time, [abs path], sure, all files named) of a Bash result's `bashEditDiff`, or None.
+    `pend` = the waiting calls (`_wait`). ⚠Reads paths and flags only, never the changed text."""
     res = obj.get("toolUseResult")
     d = res.get("bashEditDiff") if isinstance(res, dict) else None
     if d is None or obj.get("forkedFrom"):
-        return
-    recs, pend = td
+        return None
     c = m.get("content")
     ids = [b.get("tool_use_id") for b in c if isinstance(b, dict) and b.get("type") == "tool_result"] if isinstance(c, list) else []
     calls = [pend.pop(k, None) for k in ids if isinstance(k, str)]
@@ -171,12 +172,28 @@ def _diff(obj, m, td):
     names += changed if isinstance(changed, list) else []
     paths = {os.path.normpath(p) for p in names if isinstance(p, str) and os.path.isabs(p) and len(p) <= WR_PATH_MAX and "\0" not in p}
     sure = bool(t0 and not moves and not d.get("shared") and not d.get("unavailable"))
-    for p in sorted(paths):
-        if maybe_test(p):
-            _td_add(recs, t0, t1, p, sure)
     # ⚠`changedFiles` is capped: shorter than the shown and the remaining files = some are not named
-    if not whole or len(changed) < len(files) + more or not all(isinstance(p, str) and os.path.normpath(p) in paths for p in names):
-        _td_add(recs, t0, t1, "", False)
+    whole = whole and len(changed) >= len(files) + more and all(isinstance(p, str) and os.path.normpath(p) in paths for p in names)
+    return next((k for k in ids if isinstance(k, str)), ""), t0, t1, sorted(paths), sure, whole
+
+
+def _diff(obj, m, td):
+    """Records of the test files a Bash result's `bashEditDiff` lists."""
+    got = diff_changes(obj, m, td[1])
+    if got is None:
+        return
+    _k, t0, t1, paths, sure, whole = got
+    for p in paths:
+        if maybe_test(p):
+            _td_add(td[0], t0, t1, p, sure)
+    if not whole:
+        _td_add(td[0], t0, t1, "", False)
+
+
+def edit_clash(sid, t0, t1, edits):
+    """True when another session's edit tool wrote the file of `edits` [(time, sid)] in the same second as a Bash command
+    t0..t1 of `sid`: its diff may show that edit. The one rule for the verdict, «Changes» and file history."""
+    return any(s != sid and t0 - 1 <= t <= t1 + 1 for t, s in edits)
 
 
 def _note(fw, un, got, blind, t, recs):

@@ -16,6 +16,7 @@ from tests._clock import NOW
 from tests._load import load, chouette
 
 fh = chouette("file_hist")
+fs = chouette("file_hist_scan")
 fo = chouette("file_owner")
 pp = chouette("plat_pi")
 
@@ -365,7 +366,7 @@ class TestRestart(Base):
 
     def test_r5_budgeted_pass_is_partial_until_every_file_is_read(self):
         self.write(SID + ".jsonl", [edit_line(NOW - 100 + i, os.path.join(REPO, "f%d.py" % i), tid="t%d" % i) for i in range(20)])
-        with mock.patch.object(fh, "FH_CHUNK", 256):
+        with mock.patch.object(fs, "FH_CHUNK", 256):
             fh.scan_pass(NOW, budget=600)
             first = fh.files_list(NOW)[1]
             self.assertTrue(first["partial"])
@@ -417,10 +418,11 @@ class TestRoutesAndDemo(unittest.TestCase):
                 self.query = q
         code, out = demo.respond(w, "/api/filehist", U())
         self.assertEqual(code, 200)
-        ts = [f["t"] for f in out["files"]]
-        self.assertEqual(ts, sorted(ts, reverse=True))
+        order = [(not f["n"], -f["t"]) for f in out["files"]]
+        self.assertEqual(order, sorted(order))
         for f in out["files"]:
-            self.assertEqual(set(f), FILE_KEYS)
+            self.assertEqual(set(f) - {"maybe"}, FILE_KEYS)
+            self.assertEqual("maybe" in f, not f["n"])
         p = out["files"][0]["p"]
         code, d = demo.respond(w, "/api/filehist/file", U("path=" + p))
         self.assertEqual(code, 200)
@@ -430,6 +432,12 @@ class TestRoutesAndDemo(unittest.TestCase):
         self.assertEqual(demo.respond(w, "/api/filehist/file", U("path=/nowhere"))[0], 404)
         self.assertTrue(any(demo.respond(w, "/api/filehist/file", U("path=" + f["p"]))[1]["commits"] is None
                             for f in out["files"]))
+        # one file changed through Bash by a known session, one where the session is not known (chouette/file_bash.py)
+        det = [demo.respond(w, "/api/filehist/file", U("path=" + f["p"]))[1] for f in out["files"]]
+        self.assertEqual([len(d["edits"]) for d in det], [f["n"] for f in out["files"]])
+        by_bash = [e for d in det for e in d["edits"] if "bash" in e]
+        self.assertEqual([(set(e), e["bash"], e["aid"]) for e in by_bash], [(EDIT_KEYS | {"bash"}, True, "main")])
+        self.assertEqual([(d["edits"], d["maybe"], d["commits"]) for d in det if "maybe" in d], [([], out["files"][-1]["maybe"], [])])
 
     def test_codechg_r3_demo_by_sid_shape(self):
         # R3: the demo reply carries `by_sid` with the live meaning and, like the live reply, no `recent`.
@@ -442,7 +450,7 @@ class TestRoutesAndDemo(unittest.TestCase):
         _, out = demo.respond(w, "/api/filehist", U())
         self.assertNotIn("recent", out)
         self.assertTrue(out["by_sid"])
-        self.assertEqual(sum(out["by_sid"].values()), len(out["files"]))   # demo: one session per file
+        self.assertEqual(sum(out["by_sid"].values()), sum(f["n"] > 0 for f in out["files"]))   # demo: one session per file
         for sid, n in out["by_sid"].items():
             self.assertTrue(sid and isinstance(n, int) and n >= 1)
 

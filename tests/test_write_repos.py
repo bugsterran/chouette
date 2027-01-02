@@ -339,6 +339,23 @@ class SessionWrepos(unittest.TestCase):
         self._write(self.fp, [self._res("gone", 400, self._d(T))], NOW + 1)      # when it began is not known
         self.assertEqual(self._tests()[-1], (0.0, -400, T, False))
 
+    def test_diff_changes_lists_every_path(self):
+        pend = {}
+        call, res = json.loads(self._call("a", 500, "x")), json.loads(self._res("a", 490, self._d("tests/test_a.py", "src/a.py")))
+        wr._wait(([], pend), call["message"]["content"][0], NOW - 500, False)
+        got = wr.diff_changes(res, res["message"], pend)
+        self.assertEqual(got, ("a", NOW - 500, NOW - 490, [os.path.join(self.ra, *p) for p in (("src", "a.py"), ("tests", "test_a.py"))], True, True))
+        self.assertEqual(pend, {})
+        self.assertEqual(wr.diff_changes(res, res["message"], pend)[1:5:3], (0.0, False))    # its call is not known: not sure
+        self.assertIsNone(wr.diff_changes(dict(res, forkedFrom={"sessionId": "p"}), res["message"], pend))
+        self.assertIsNone(wr.diff_changes({"toolUseResult": {"stdout": ""}}, {}, pend))
+        self._write(self.fp, [self._call("a", 500, "x"), self._res("a", 490, self._d("tests/test_a.py", "src/a.py"))])
+        self.assertEqual(self._tests(), [(-500, -490, "tests/test_a.py", True)])            # `session_tests` keeps test files only
+
+    def test_edit_clash(self):
+        for edits, want in (((), False), (((100, "b"),), True), (((100, "a"),), False), (((98, "b"),), False), (((99.5, "b"),), True), (((121, "b"),), True), (((121.1, "b"),), False)):
+            self.assertIs(wr.edit_clash("a", 100, 120, edits), want, edits)
+
     def test_named_writes_and_calls_without_a_diff(self):
         self._write(self.fp, [self._call("a", 900, "echo 1 > tests/test_a.py"), self._call("b", 800, "echo 1 > tests/test_a.py; rm -r tests/unit; echo 1 > src/a.py"),
                               self._call("c", 700, "sed -i s/a/b/ src/*.py"), self._call("d", 600, "ls")])

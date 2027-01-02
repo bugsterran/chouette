@@ -9,7 +9,7 @@ from tests._load import js_fn
 from tests._node import node_e
 
 FNS = ("cpMatchBy", "cpBase", "cpTabsOff", "cpPipeOn", "cpTplEn", "cpPipeRows", "cpToolRows", "cpProjRows", "cpItemRow",
-       "cpGroupsHtml", "cpGoItem", "fhRows", "fhMerge", "fhWho", "fhEditRow", "fhCommitRow", "fhNotes", "fhBodyHtml", "fhOpen", "fhCovers",
+       "cpGroupsHtml", "cpGoItem", "fhRows", "fhMerge", "fhWho", "fhEditRow", "fhCommitRow", "fhStill", "fhMaybe", "fhNotes", "fhBodyHtml", "fhOpen", "fhCovers",
        "fhClose", "fhClick", "fhJump")
 
 STUB = r"""
@@ -141,6 +141,48 @@ class FileHistJs(unittest.TestCase):
         self.assertIn("No edits in the last 7 days", R["body"])
         self.assertEqual(R["notes"], "")
         self.assertIn("Could not load", R["err"])
+
+    def test_maybe_bash_sentence(self):
+        show = "FHP = {p: '/w/a', st: 'ok', d, rows: fhMerge(d.edits, d.commits), note: ''}; return [fhBodyHtml(), fhNotes()];"
+        R = run("const f = (edits, commits, x) => { const d = Object.assign({ok: true, repo: '/w', edits, commits}, x); " + show + " };"
+                "R.bare = f([], [], {maybe: 7}); R.com = f([], [{h: 'abc1234', t: 9, s: 'x'}], {maybe: 7});"
+                "R.ed = f(" + EDITS + ", [], {maybe: 7}); R.none = f([], [], {}); R.fill = f([], [], {maybe: 7, partial: true});")
+        said = "May have been changed through Bash, last hm:7 — the session is not known"
+        self.assertIn(said, R["bare"][0])
+        self.assertEqual(R["bare"][1], "")                  # said once
+        for k in ("com", "ed"):
+            self.assertNotIn(said, R[k][0])
+            self.assertIn(said, R[k][1])
+        for k in ("bare", "com", "ed", "fill"):
+            self.assertNotIn("No edits", "".join(R[k]))
+        self.assertIn(said, R["fill"][0])
+        self.assertIn("still being read", R["fill"][1])
+        self.assertIn("No edits in the last 7 days", R["none"][0])   # negative control
+        self.assertNotIn("Bash", "".join(R["none"]))
+
+    def test_still_reading_is_not_no_edits(self):
+        R = run("const a = fhOpen('/w/a'); const e = new Error('HTTP 503'); e.status = 503; GJ[0].rej(e); await a;"
+                "R.st = FHP.st; R.busy = fhBodyHtml();"
+                "const b = fhOpen('/w/b'); GJ[1].res({ok: true, partial: true, repo: '/w', edits: [], commits: []}); await b;"
+                "R.part = fhBodyHtml(); R.note = fhNotes();")
+        self.assertEqual(R["st"], "wait")
+        for k in ("busy", "part"):
+            self.assertIn("Edit history is still being read", R[k])
+            self.assertNotIn("No edits", R[k])
+        self.assertEqual(R["note"], "")
+
+    def test_bash_row_and_palette_label(self):
+        R = run("const e = " + EDITS + "; e[0].bash = true; R.bash = fhEditRow(e[0], 0); R.edit = fhEditRow(e[1], 1);"
+                "FHL = {ok: true, files: [{p: '/w/a/<x>.py', rel: '<x>.py', proj: 'a', t: 5, n: 0, maybe: 5}, {p: '/w/a/x2.py', rel: 'x2.py', proj: 'a', t: 4, n: 2}]};"
+                "R.pal = cpGroupsHtml('x', [], '').html;")
+        self.assertIn("app · aaaaaaaa · claude-x · Bash<", R["bash"])
+        self.assertIn('data-fhi="0"', R["bash"])            # the same Timeline jump
+        self.assertNotIn("Bash", R["edit"])
+        self.assertIn("a · maybe through Bash<", R["pal"])
+        self.assertNotIn("0 edit", R["pal"])
+        self.assertIn("2 edits<", R["pal"])
+        self.assertIn("&lt;x&gt;.py", R["pal"])
+        self.assertNotIn("<x>", R["pal"])
 
     def test_wide_jump_closes_panel_when_it_covers_the_cursor(self):
         # 1920: a recent edit pins the cursor near the right edge, under the right-docked panel -> close; elsewhere keep it.

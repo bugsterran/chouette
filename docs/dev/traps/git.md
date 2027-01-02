@@ -34,6 +34,10 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
   - ⚠Records first, offsets second: a crash re-reads and the key (tool_use id + path; pi: sid|aid|t|p) drops repeats. Never key on the transcript file alone — a resumed session copies lines into a new file.
   - ⚠pi keys use the line's entry `id` (sid|id|lid|aid|p), not sid|aid|t|p: timestamps are whole seconds, so two same-second edits of one file read in different chunks or passes got one key and the second was dropped. A line with no `id` keeps the old key. Test `test_pi_same_second_edits_in_two_passes_both_kept`.
   - ⚠The Cmd+K list is cached 60 s, so a file can leave the 7-day store before its panel opens: `/api/filehist/file` 404 is «No edits in the last 7 days» (40e `st: 'gone'`), never «Could not load». Test `test_aged_out_404_reads_no_edits_not_could_not_load`.
+  - ⚠«No edits in the last 7 days» was also the answer for a file changed only through Bash (★2027-01-02: 143 of 614 files committed here in 7 days were known, 475 with `bashEditDiff`).
+    - ⇒ `chouette/file_bash.py` keeps the paths and times of `bashEditDiff` in memory and joins them by real path (a link may have another file name) for the two `/api/filehist` routes. A change names a session only when it is sure; else the reply has `maybe` (a time) and no session.
+    - ⚠Not sure: `shared`, `unavailable`, a git verb that moves the tree, a command whose start is not known, another session's edit tool at work during the command (`write_repos.edit_clash`; an edit counts from its call to its result, since a slow one is called before the command and writes inside it; `structuredPatch` marks a successful result), another session's or agent's Bash change of that file at the same time (`_shared`, this history only).
+    - ⚠After a restart everything is read again: an unknown path is 503 (40e `st: 'wait'`, «still being read») until the first full pass, never 404. Do not save these records to DATA_DIR/file-hist or hand them to another reader of `file_hist`. Test `tests/test_file_bash.py`.
   - ⚠A jump to a recent edit pins the Timeline cursor near the right edge, under the right-docked 640px panel: the panel closes when it covers `#tlcur`/`#tlcurp` (40e `fhCovers`), not only below 1280px. Test `test_wide_jump_closes_panel_when_it_covers_the_cursor`.
   - ⚠A git timeout, busy slot or error is `commits: null` (unknown), never `[]`. Inputs (old_string/new_string/content) are parsed and dropped; only an allow-listed tuple is stored. Test `tests/test_file_hist.py`.
 
@@ -243,7 +247,7 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 - ⇒ `--exclude=refs/stash --all`, in this order: `--exclude` applies only to the `--all` after it.
 - ⚠Do not replace `--all` with `--branches --remotes HEAD`: commits held by a tag alone vanish, and `HEAD` fails on an unborn branch.
 
-## A forked session owned its parent's edits (`file_hist._cc_line` · `file_owner._edits`)
+## A forked session owned its parent's edits (`file_hist_scan._cc_line` · `file_owner._edits`)
 - Cause: a forked session's transcript starts with copies of its parent's lines. File history reads the newest file first and keeps one record per tool_use id, so after a cold scan the parent's edits belonged to the fork; `file_owner` listed both sessions as editors of one file (a false conflict).
 - ⇒ Skip lines with `forkedFrom`; the parent's own transcript still holds them (★2026-12-29: 3,016 transcripts, 2 copied edits, both marked).
 - ⚠Do not rely on the tool_use id alone: it stops double counting, not the wrong owner.

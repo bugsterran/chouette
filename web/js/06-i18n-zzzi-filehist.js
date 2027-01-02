@@ -10,6 +10,8 @@ Object.assign(I18N.ko, {
   'Not in a git repository — no commits': 'git 저장소가 아님 — 커밋 없음',
   'Commits not loaded': '커밋을 불러오지 못함',
   'No edits in the last 7 days': '최근 7일 동안 편집이 없습니다',
+  'May have been changed through Bash, last {t} — the session is not known': 'Bash로 바뀌었을 수 있습니다(마지막 {t}) — 어느 세션인지는 알 수 없습니다',
+  'maybe through Bash': 'Bash로 바뀌었을 수 있음',
   'That session is not shown on the Timeline (hidden or filtered) — the cursor is at the edit time': '그 세션이 타임라인에 보이지 않습니다(숨김 또는 필터) — 커서는 편집 시각에 있습니다',
   'That time is outside the Timeline window': '그 시각은 타임라인 범위 밖입니다',
   'Could not open the Timeline': '타임라인을 열지 못했습니다',

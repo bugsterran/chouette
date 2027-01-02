@@ -237,9 +237,13 @@ _FH_DEMO = (
     ("docs", "content/quickstart.md", ((120, "Rewrite quickstart page"), (150, "")), (("2d9b8c4", 60, "Docs: new quickstart"),)),
 )
 
+# Files changed through Bash, for demo_filehist only (⚠the verdict and «Changes» demos count from _FH_DEMO):
+# (session key, rel path, minutes ago, surely that session's change). Not sure = no session is named.
+_FH_DEMO_BASH = (("docs", "content/quickstart.md", 135, True), ("docs", "content/sitemap.xml", 340, False))
+
 
 def demo_filehist(w, path=None):
-    """Demo `GET /api/filehist` (path None) or `/api/filehist/file?path=` — synthetic, keys as file_hist.py."""
+    """Demo `GET /api/filehist` (path None) or `/api/filehist/file?path=` — synthetic, keys as file_hist.py + file_bash.py."""
     a, files, detail = w.a, [], {}
     for k, rel, edits, commits in _FH_DEMO:
         s = w.by[k]
@@ -253,10 +257,19 @@ def demo_filehist(w, path=None):
         files.append({"p": p, "rel": rel, "repo": s["cwd"], "proj": s["proj"], "t": rows[0]["t"], "n": len(rows)})
         cm = None if commits is None else [{"h": h, "t": a - ago * 60, "s": subj} for h, ago, subj in commits]
         detail[p] = {"ok": True, "partial": False, "path": p, "rel": rel, "repo": s["cwd"], "edits": rows, "commits": cm}
+    for k, rel, ago, sure in _FH_DEMO_BASH:
+        s, t = w.by[k], a - ago * 60
+        p = s["cwd"] + "/" + rel
+        if sure:                         # on a file of _FH_DEMO
+            next(f for f in files if f["p"] == p)["n"] += 1
+            detail[p]["edits"] = sorted(detail[p]["edits"] + [dict(detail[p]["edits"][0], t=t, aid="main", agent="", desc="", bash=True)], key=lambda e: -e["t"])
+        else:
+            files.append({"p": p, "rel": rel, "repo": s["cwd"], "proj": s["proj"], "t": t, "n": 0, "maybe": t})
+            detail[p] = {"ok": True, "partial": False, "path": p, "rel": rel, "repo": s["cwd"], "edits": [], "maybe": t, "commits": []}
     if path is None:
-        files.sort(key=lambda f: -f["t"])
+        files.sort(key=lambda f: (not f["n"], -f["t"]))
         by_sid, last_sid = {}, {}
-        for f in files:
+        for f in (f for f in files if f["n"]):
             sid = detail[f["p"]]["edits"][0]["sid"]
             by_sid[sid] = by_sid.get(sid, 0) + 1
             last_sid[sid] = max(f["t"], last_sid.get(sid, 0))

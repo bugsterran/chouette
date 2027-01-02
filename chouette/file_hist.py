@@ -4,10 +4,10 @@ Claude Code Edit/Write/MultiEdit/NotebookEdit targets (session + subagent transc
 read whole by a background loop (file_owner keeps 24 h from a 1 MB tail); request threads only read memory.
 ⛔Kept per edit: path · time · session id · aid · agent type · Agent description · model · cwd. Tool inputs
   (old_string/new_string/content) are parsed and dropped — never stored or returned.
-⚠Not recorded: Bash-made edits and Codex/Gemini/Cursor/Copilot edits (same scope as file_owner).
+⚠Not recorded: Codex/Gemini/Cursor/Copilot edits (same scope as file_owner), and Bash changes: file_bash holds those in memory
+  and passes them to files_list/file_detail for the two routes only, so no other reader of this store sees them.
 """
 import glob
-import hashlib
 import json
 import math
 import os
@@ -23,24 +23,21 @@ from chouette.redact import redact
 from chouette.warn import warn_once
 from chouette.bus import _atomic_write
 from chouette.claude_roots import projects_dirs
-from chouette.transcript import CLAUDE_PROJECTS, _line_ts
+from chouette.transcript import CLAUDE_PROJECTS
 from chouette.ident import _proj_name, _sid8
 from chouette.gitinfo import _git_root, _git_run
 from chouette.agents import sub_globs
-from chouette.file_owner import FO_MAIN, FO_TOOLS, _pi_edits, _pi_who, _who
+from chouette.file_owner import FO_MAIN
+from chouette.file_hist_scan import FH_DESC_MAX, FH_MODEL_MAX, FH_PATH_MAX, _key, _read_file  # noqa: F401 (_key: re-exported for tests)
 
 FH_DIR = os.path.join(DATA_DIR, "file-hist")   # edits-YYYYMMDD.jsonl (UTC day of the edit) + offsets.json
 FH_KEEP_S = 7 * 86400          # reads keep 7 days
 FH_FILE_DAYS = 8               # day files older than this are removed
 FH_TICK_S = 30                 # loop period
 FH_TICK_BYTES = 256 << 20      # bytes read per pass; the rest waits for the next pass (`partial`)
-FH_CHUNK = 1 << 20             # read size
 FH_MAX = 200_000               # records kept in memory; the oldest are dropped past it
 FH_LIST_MAX = 3000             # /api/filehist rows
 FH_EDITS_MAX = 500             # /api/filehist/file edit rows
-FH_DESC_MAX = 200
-FH_MODEL_MAX = 80
-FH_PATH_MAX = 4096
 FH_GIT_N = 50
 FH_GIT_TIMEOUT = 3
 FH_GIT_TTL = 60
@@ -62,11 +59,6 @@ _FH_LOCK = threading.Lock()     # guards _FH and _FH_GIT
 _FH_LOAD = threading.Lock()     # one disk load
 _FH_SCAN = threading.Lock()     # one scanner
 _FH_GIT = {}                    # (repo root, rel) -> (at, [commit] | None), insertion order = age
-
-
-def _key(*parts):
-    # nosemgrep: python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1 -- dedup key, not security
-    return hashlib.sha1("|".join(str(x) for x in parts).encode("utf-8", "replace"), usedforsecurity=False).hexdigest()[:16]
 
 
 def _s(v, cap):
@@ -172,116 +164,6 @@ def _ensure_loaded(now=None):
             _FH["off"] = off
             _prune_mem(now)
             _FH["loaded"] = True
-
-
-def _lines(buf, start, end, needle, limit=0):
-    """Complete lines of buf[start:end] holding `needle` (byte search before any json.loads)."""
-    n, i = 0, buf.find(needle, start, end)
-    while i >= 0:
-        a = max(buf.rfind(b"\n", start, i) + 1, start)
-        b = buf.find(b"\n", i, end)
-        b = end if b < 0 else b
-        yield buf[a:b]
-        n += 1
-        if (limit and n >= limit) or b >= end:
-            return
-        i = buf.find(needle, b + 1, end)
-
-
-def _cc_line(ln):
-    """[(abs path, ts, model, tool_use id)] of one Claude Code line's file-edit tool_use blocks (path only)."""
-    try:
-        e = json.loads(ln)
-    except ValueError:
-        return []
-    m = e.get("message") if isinstance(e, dict) else None
-    c = m.get("content") if isinstance(m, dict) else None
-    if not isinstance(c, list) or e.get("forkedFrom"):   # ⚠a fork's copy: its file is newer, so it is read before the parent's
-        return []
-    ts = _line_ts(e, 0)
-    model = m.get("model") if isinstance(m.get("model"), str) else ""
-    out = []
-    for it in c:
-        if not isinstance(it, dict) or it.get("type") != "tool_use" or it.get("name") not in FO_TOOLS:
-            continue
-        inp = it.get("input") if isinstance(it.get("input"), dict) else {}
-        p = inp.get("file_path") or inp.get("notebook_path") or ""
-        if isinstance(p, str) and os.path.isabs(p) and len(p) <= FH_PATH_MAX and ts:
-            out.append((os.path.normpath(p), ts, model, it.get("id") if isinstance(it.get("id"), str) else ""))
-    return out
-
-
-def _scan_buf(buf, start, end, fp, kind, who, cut, out):
-    """Append (path, record) of complete lines buf[start:end] to `out`; returns the file's who tuple."""
-    if kind == "pi":
-        if who is None:
-            w = _pi_who(fp)
-            who = w if w[0] else None          # no header yet: nothing is attributed, re-read next pass
-        if who is None:
-            return None
-        sid, cwd, since = who
-        seen = {}
-        lines = [x.decode("utf-8", "replace") for x in _lines(buf, start, end, b'"toolCall"')]
-        for p, ts, aid, agent, lid in _pi_edits(lines, cwd, since, ids=True):
-            if ts < cut or len(p) > FH_PATH_MAX:
-                continue
-            # ⚠Timestamps are whole seconds and `seen` lives for one buffer: two same-second edits of one file read in
-            # different chunks or passes got one key and the second was dropped. The line's entry id is stable across
-            # re-reads; a line with no id keeps the old (sid, aid, ts, path) key.
-            g = (lid, aid, p) if lid else (aid, ts, p)
-            j = seen[g] = seen.get(g, -1) + 1   # same call twice in one line: count both
-            base = (sid, "id", lid, aid, p) if lid else (sid, aid, ts, p)
-            out.append((p, (ts, sid, aid, agent or "", "", "", cwd, _key(*base, j) if j else _key(*base))))
-        return who
-    if who is None or not who[4]:
-        cl = [x.decode("utf-8", "replace") for x in _lines(buf, start, end, b'"cwd"', 3)]
-        if cl or who is None:
-            w = _who(fp, kind is True, cl)
-            who = w if who is None or w[4] else who
-    sid, aid, agent, desc, cwd = who
-    for ln in _lines(buf, start, end, b'"tool_use"'):
-        if b'"file_path"' not in ln and b'"notebook_path"' not in ln:
-            continue
-        for p, ts, model, tid in _cc_line(ln):
-            if ts < cut:
-                continue
-            # A tool_use id is unique across copies of the same line (a resumed session's new file): counted once.
-            k = _key(tid, p) if tid else _key(sid, aid, ts, p)
-            out.append((p, (ts, sid, aid, agent, (redact(desc or "") or "")[:FH_DESC_MAX], model[:FH_MODEL_MAX], cwd, k)))
-    return who
-
-
-def _read_file(fp, kind, off, who, budget, cut, out):
-    """Read fp from `off` in FH_CHUNK pieces up to `budget` bytes -> (new offset, who, bytes read, reached EOF).
-    ⚠The offset stays at the start of an unfinished line (same rule as failures_scan._fail_read)."""
-    used, eof, rem, long_, new_off = 0, False, b"", [], off
-    with open(fp, "rb") as f:
-        skip_first = False
-        if off > 0:
-            f.seek(off - 1)
-            skip_first = f.read(1) != b"\n"
-        f.seek(off)
-        while used < budget:
-            chunk = f.read(FH_CHUNK)
-            if not chunk:
-                eof = True
-                break
-            used += len(chunk)
-            new_off += len(chunk)
-            if chunk.find(b"\n") < 0:
-                long_.append(chunk)        # line longer than a chunk: join once
-                continue
-            if long_:
-                rem += b"".join(long_)
-                long_ = []
-            buf = rem + chunk if rem else chunk
-            end, start = buf.rfind(b"\n"), 0
-            if skip_first:
-                start, skip_first = buf.find(b"\n") + 1, False
-            who = _scan_buf(buf, start, end, fp, kind, who, cut, out)
-            rem = buf[end + 1:]
-    new_off -= len(rem) + sum(len(x) for x in long_)
-    return new_off, who, used, eof
 
 
 def _targets(now):
@@ -520,35 +402,38 @@ def recorded_roots(now=None):
 git_view.set_recorded_source(recorded_roots)
 
 
-def files_list(now=None):
-    """(200, {ok, partial, files: [{p, rel, repo, proj, t, n}] newest first, cut?, by_sid: {sid: distinct files},
-    last_sid: {sid: newest edit t}}) — last 7 days.
+def files_list(now=None, bash=None):
+    """(200, {ok, partial, files: [{p, rel, repo, proj, t, n, maybe?}] newest first, cut?, by_sid: {sid: distinct files},
+    last_sid: {sid: newest edit t}}) — last 7 days. `bash` (file_bash only) = {partial, files: {path: (sure changes, newest t,
+    newest unsure t)}}; n counts the sure ones, by_sid and last_sid none.
     ⚠by_sid and last_sid count every in-window record before the FH_LIST_MAX cut (a cut must not lower a session's count)."""
     now = time.time() if now is None else now
     _ensure_loaded(now)
     cut = now - FH_KEEP_S
-    by_sid, last_sid = {}, {}
+    by_sid, last_sid, extra = {}, {}, dict(bash["files"]) if bash else {}
     with _FH_LOCK:
         rows = []
         for p, lst in _FH["by_p"].items():
             win = [r for r in lst if r[0] >= cut]
             if win:
-                rows.append((max(r[0] for r in win), len(win), p))
+                bn, bt, maybe = extra.pop(p, (0, 0, 0))
+                rows.append((max(bt, max(r[0] for r in win)), len(win) + bn, p, maybe))
                 for sid in {r[1] for r in win if r[1]}:
                     by_sid[sid] = by_sid.get(sid, 0) + 1
                 for r in win:
                     if r[1] and r[0] > last_sid.get(r[1], 0):
                         last_sid[r[1]] = r[0]
-        partial = _FH["partial"]
-    rows.sort(key=lambda x: (-x[0], x[2]))
+        partial = _FH["partial"] or bool(bash and bash["partial"])
+    rows += [(bt or maybe, bn, p, maybe) for p, (bn, bt, maybe) in extra.items()]
+    rows.sort(key=lambda x: (not x[1], -x[0], x[2]))   # a file with no known change goes last: the cut drops it first
     out = {"ok": True, "partial": partial, "files": [], "by_sid": by_sid, "last_sid": last_sid}
     if len(rows) > FH_LIST_MAX:
         out["cut"] = len(rows) - FH_LIST_MAX
         rows = rows[:FH_LIST_MAX]
     memo = {}
-    for t, n, p in rows:
+    for t, n, p, maybe in rows:
         rel, repo, proj = _where(p, memo)
-        out["files"].append({"p": p, "rel": rel, "repo": repo, "proj": proj, "t": t, "n": n})
+        out["files"].append(dict({"p": p, "rel": rel, "repo": repo, "proj": proj, "t": t, "n": n}, **({"maybe": maybe} if maybe else {})))
     return 200, out
 
 
@@ -584,29 +469,35 @@ def _commits(root, rel, cut, now):
     return out
 
 
-def file_detail(path, now=None):
-    """(code, {ok, partial, path, rel, repo, edits: [{t, sid, sid8, proj, aid, agent, desc, model}] newest first,
-    commits: [{h, t, s}] | None, cut?}). ⚠`path` must be an exact store key (normpath compare) — nothing else
-    ever reaches the filesystem or git."""
+def file_detail(path, now=None, bash=None):
+    """(code, {ok, partial, path, rel, repo, edits: [{t, sid, sid8, proj, aid, agent, desc, model, bash?}] newest first,
+    commits: [{h, t, s}] | None, cut?, maybe?}). ⚠`path` must be an exact store key (normpath compare) — nothing else
+    ever reaches the filesystem or git. `bash` (file_bash only) = {partial, rows: [record], maybe: newest unsure t} of this path."""
     now = time.time() if now is None else now
     if not isinstance(path, str) or not path or "\0" in path or len(path) > FH_PATH_MAX:
         return 400, {"ok": False, "err": "path required"}
     _ensure_loaded(now)
     cut, key = now - FH_KEEP_S, os.path.normpath(path)
     with _FH_LOCK:
-        lst = [r for r in _FH["by_p"].get(key) or () if r[0] >= cut]
-        partial = _FH["partial"]
-    if not lst:
+        lst = [(r, False) for r in _FH["by_p"].get(key) or () if r[0] >= cut]
+        partial = _FH["partial"] or bool(bash and bash["partial"])
+    lst += [(r, True) for r in bash["rows"]] if bash else []
+    maybe = bash["maybe"] if bash else 0
+    if not lst and not maybe:
+        if bash and partial:             # unknown is not «no edits»: a reader has not reached its end yet
+            return 503, {"ok": False, "err": "file history is still being read"}
         return 404, {"ok": False, "err": "not in file history"}
-    lst.sort(key=lambda r: -r[0])
+    lst.sort(key=lambda x: -x[0][0])
     rel, repo, proj = _where(key, {})
     out = {"ok": True, "partial": partial, "path": key, "rel": rel, "repo": repo, "edits": [], "commits": None}
+    if maybe:
+        out["maybe"] = maybe
     if len(lst) > FH_EDITS_MAX:
         out["cut"] = len(lst) - FH_EDITS_MAX
         lst = lst[:FH_EDITS_MAX]
-    for r in lst:
+    for r, by_bash in lst:
         e = {"t": r[0], "proj": _proj_name(r[6]) if r[6] else proj, "model": r[5]}
-        e.update(_who_dict(r))
+        e.update(_who_dict(r), **({"bash": True} if by_bash else {}))
         out["edits"].append(e)
     out["commits"] = _commits(repo, rel, cut, now) if repo else None
     return 200, out

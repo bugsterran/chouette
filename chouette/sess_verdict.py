@@ -451,7 +451,7 @@ def _bash_tests(recs, others, memo):
             out.append((sid, p, ("", "", ""), t0, t1, False))
         elif full not in drop:
             k = (_main(w[0], memo), w[1], _real(w[2], memo))
-            sure = sure and not any(s != sid and t0 - 1 <= t <= t1 + 1 for t, s in others.get(k, ()))
+            sure = sure and not write_repos.edit_clash(sid, t0, t1, others.get(k, ()))
             out.append((sid, p, k, t0, t1, sure))
     return out
 

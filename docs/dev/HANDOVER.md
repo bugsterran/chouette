@@ -467,7 +467,7 @@ Kept as recorded. Written against the single-file `chat_server.py`: `:NNNN` line
   - Pre/Post/PostToolUseFailure write `DATA_DIR/nowmark/<sid>.json` (main) · `<sid>.<aid>.json` (subagent); rows carry `nowl`/`nowa`, drawn by 48ja.
   - ★Hook cost 0.02 s real per call (5 runs, 2026-12-15) — it runs on every tool call.
   - ⚠Label = tool name · Edit/Write/Read path · Bash `description` (≤80 chars); `command` and other tool input are never read (rule 1).
-- **File history** (`chouette/file_hist.py`, 40e, `/api/filehist`): 7-day on-disk store `DATA_DIR/file-hist/`, filled by `filehist_loop` (30 s, `FH_TICK_BYTES` 256 MB per pass); ⌘K «Files» → per-file edits + commits; edit click → `tlJumpTo`.
+- **File history** (`chouette/file_hist.py`, 40e, `/api/filehist`): 7-day on-disk store `DATA_DIR/file-hist/`, filled by `filehist_loop` (30 s, `FH_TICK_BYTES` 256 MB per pass); ⌘K «Files» → per-file edits + commits; edit click → `tlJumpTo`. Bash changes come from `chouette/file_bash.py` (memory only, `filebash_loop`), for these two routes only.
   - ⚠Path · time · session · agent · model only; `old_string`/`new_string`/`content` are parsed and dropped. Bash-made and Codex/Gemini/Cursor/Copilot edits are not recorded.
   - ⚠`commits: null` = «Commits not loaded», never «no commits».
 - **Tools «Load» + plugin toggle** (`toolinv_load.py`, `plugin_toggle.py`, 47 · 47r): Load = frontmatter name + description for skill/agent/cmd, average injected bytes per run for hooks (`toolidx` `hsz`), MCP blank; «Load vs use» sort; «Plugins» block with on/off.
