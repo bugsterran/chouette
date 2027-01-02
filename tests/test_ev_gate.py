@@ -137,6 +137,13 @@ class Recorded(Base):
         for cmd in ("npm run lint", "make verify", both + " > o.log", both + "; echo $?", "(%s); echo $?" % both, both + " && ls", "make verify && npm run lint"):
             self.nothing(cmd, out="0\n")
 
+    def test_windows_folder(self):
+        """R3: `cd C:/x && <compound gate>` names its folder on Windows too; a relative or unread target never does."""
+        for cmd, want in (("cd C:/a/b && x", "C:/a/b"), ('cd "C:/a b" && x', "C:/a b"), ("cd 'd:/a b' && x", "d:/a b"), ("cd /a && x", "/a"), ("cd ~/a && x", "~/a")):
+            self.assertEqual([g for g in gate._CD.match(cmd).groups() if g], [want], cmd)
+        for cmd in ("cd C:a && x", "cd a && x", "cd CC:/a && x", "cd C:/$X && x", "cd C:/a* && x", 'cd "~/a" && x'):
+            self.assertIsNone(gate._CD.match(cmd), cmd)
+
     def test_other_gates_that_are_no_plain_command(self):
         pipe, sub, bg = "set -o pipefail; make a | tail", 'gh run watch "$(gh run list)" --exit-status', "make a &"
         self.declare(self.root, pipe, sub, bg, "(make b &)", "timeout 600 npm test", "pytest 'a*'", "cd web && npm test", "cd .. && npm test")

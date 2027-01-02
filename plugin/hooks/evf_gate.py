@@ -29,7 +29,8 @@ import evf_shell   # noqa: E402
 
 MAX_KEYS = 8   # of one row
 # ⚠Stricter than ev_hook._CD: a target the shell may read otherwise than it stands (`"~/a"`, `/a*`, `$X`) is no match.
-_CD = re.compile(r"""\s*cd[ \t]+(?:"(/[^"$`\\]*)"|'(/[^']*)'|((?:/|~/)[^\s"'&|;<>()$`\\*?\[{~]*))\s*&&\s*""")
+# `C:/x` is a folder on Windows only: elsewhere it is no absolute path and _Repos drops it.
+_CD = re.compile(r"""\s*cd[ \t]+(?:"((?:[A-Za-z]:)?/[^"$`\\]*)"|'((?:[A-Za-z]:)?/[^']*)'|((?:(?:[A-Za-z]:)?/|~/)[^\s"'&|;<>()$`\\*?\[{~]*))\s*&&\s*""")
 _QUOTED = re.compile(r"""["'\\\n\r#]""")   # with one of these, spaces may count
 _CD_WORD = re.compile(r"\b(?:cd|pushd|popd|chdir)\b")
 _NOT_ONE = re.compile(r"[;&|<>()$`\n]")
