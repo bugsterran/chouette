@@ -86,8 +86,8 @@ def unwrap(words):
     limited = False
     while words:
         name = _base(words[0])
-        if ASSIGN.match(words[0]):
-            words = words[1:]
+        if ASSIGN.match(words[0]):   # all of them in one cut: one list copy per assignment is quadratic
+            words = words[next((i for i, w in enumerate(words) if not ASSIGN.match(w)), len(words)):]
         elif name in _WRAP:
             rest = _rest(words[1:], _WRAP[name])
             lead = words[1:len(words) - len(rest)]
