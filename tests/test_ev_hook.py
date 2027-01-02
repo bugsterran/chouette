@@ -1,5 +1,6 @@
 """hooks/ev_hook.py: Bash test/build runs -> evidence rows (tmp DATA_DIR and git fixtures, clock and git patched)."""
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -191,6 +192,10 @@ class EvHook(unittest.TestCase):
         self.assertEqual(self.evt("PostToolUse", "make test")["mode"], "gate-test")
         row = self.evt("PostToolUse", "./verify.sh")
         self.assertEqual((row["mode"], row["steps"][0]["name"]), ("gate-check", "gate"))
+        # the row says which gate it was (evf_gate.key) and is the same otherwise
+        for cmd, text, old in (("./verify.sh", "./verify.sh", row), ("make test", "make  test", None)):
+            new = self.evt("PostToolUse", cmd, tool_response={"stdout": ""})
+            self.assertEqual(new, dict(old or self.evt("PostToolUse", cmd), gk=[hashlib.sha256(text.encode()).hexdigest()[:12]]))
         self.assertIsNone(self.evt("PostToolUse", "scripts/check.sh --fast"))
         self.assertIsNone(self.evt("PostToolUse", "./other.sh"))
 
@@ -1294,7 +1299,7 @@ class RepoPrograms(unittest.TestCase):
         self.write(d, "ok.json", '{"stages": [{"gate": "make  x"}]}')
         self.write(d, "big.json", " " * (ev.READ_MAX + 1))
         os.mkfifo(os.path.join(d, "x.json"))
-        self.assertEqual(timed(ev.gates, self.repo), {"make x"})
+        self.assertEqual(timed(ev.gates, self.repo), {"make x": ["make  x"]})
         os.remove(os.path.join(self.repo, ".git", "HEAD"))
         os.mkfifo(os.path.join(self.repo, ".git", "HEAD"))
         self.assertEqual(timed(ev.head_of, self.repo), "")

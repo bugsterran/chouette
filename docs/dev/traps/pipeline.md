@@ -4,6 +4,16 @@ Conventions (entry shape, `★` `⚠` `⇒`, `§N`, `:NNNN`): [TRAPS.md](../TRAP
 
 ## Runs, stage hooks and evaluation
 
+- **A gate run with a log file left no result for its stage** (`hooks/evf_gate.py` · `evf_shell.gate_runs` · `evf_code.gate` · `ev_hook.near`, `_gates`).
+  - Cause: only a call that was nothing but the gate text made a row (★30 days in other projects: 14 of 35 finished gated stages printed the code right after the gate instead).
+  - ⇒ `gk` names the gate. A gate counts word for word and with its own code only; in doubt nothing is written.
+  - ⚠`Loose` is a str: without the type check `pytest 'a*'` equals `pytest a*`. ⚠In a subfolder the same words test one package, so the run's folder must be the repo root. ⚠The event's cwd may be the folder after the call: with any `cd` in the line only an absolute target counts.
+  - ⚠`A && B` as a gate is not passed by `A`: it counts only as the whole call.
+  - ⚠A shell can end the line before the gate starts (`${X:?}`, `set -u`, `echo *.x` without a match in zsh, a syntax error, `status=1` or another read-only name, `export 1a=3`, `break` outside of a loop), and bash goes on with the next line: then code 1, or an earlier `exit 0` line, is not the gate's (`_may_abort`, `_plain`, `_bad_set`). ⚠Not any assignment: `LOG=x; <gate>` with code 1 is a real fail.
+  - ⚠A gate behind `make a &&` may never have started, and the summary is that of `make a` (`_reached`). ⚠One broken pipeline file must not hide the gates of the others (`gates`).
+  - ★2027-01-02 checked against real zsh and bash runs of generated lines: 160,608 shapes, 0 wrong, no older row changed (42,888 of them with read-only names, bad names or `break`: 928 wrong results without `_bad_set`).
+  - ⚠Limits: with `noclobber` set in the user's shell profile a refused `> log` reads as a fail; a red gate whose log path holds an unread `$X` is not recorded while its green is.
+  - Tests `test_ev_gate.py`, `test_evf_shell.py` `test_find_unchanged_by_gate_mode`, `test_evf_code.py` `test_gate_code`.
 - **A test run that printed its own exit code stayed unknown** (`hooks/evf_code.py` `verdict` · `evf_shell.find` `spots` · `ev_hook._printed`).
   - Cause: `npm test > log; echo "exit $?"` shows no summary, and the code of the call is echo's (★6 days: 237 of 709 runs unknown, 63 with a printed code, 14 of them red).
   - ⇒ The code counts only when the `echo`/`printf` is the next command, its text holds that one marker, and the printed line stands alone in the output exactly once. Red beats a green summary; `0` beside a failure marker changes nothing.

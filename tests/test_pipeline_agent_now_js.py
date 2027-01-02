@@ -14,7 +14,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const T = s => s, TV = o => o.msg, ago = s => s + 's', plStrip = s => s, PLNOW_QUIET = 120, PL_DESC_RE = /\\[pl:[^\\]]*\\]\\s*/g;
 const PL_MK = {run: '*', wait: '-'};
 let PLS = {proj: '/w/a', data: {}}, SESS = [], AGS = [];
-function plgShow(t){ return t; } function plOc(s){ return s; } function plEvLine(){ return ''; } function plEvRows(){ return []; }
+function plgShow(t){ return t; } function plOc(s){ return s; } function plEvLine(){ return ''; } function plEvGate(){ return {rows: []}; }
 function plEvCommits(){ return []; } function plStageRows(){ return [{st: 'run', n: 1}]; } function plWatchDef(){ return null; }
 function plgNode(){ return {title: 'S', agent: ''}; } function plAgDesc(){ return ''; }
 function plStageAgents(){ return AGS; }

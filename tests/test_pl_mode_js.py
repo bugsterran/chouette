@@ -95,7 +95,7 @@ class PlMode(unittest.TestCase):
         h = run(MODE + _const("PL_DESC_RE", "web/js/48b-pipeline-run.js") + "\n" + _const("PL_MK", "web/js/48b-pipeline-run.js") + "\n"
                 + "\n".join(js_fn(n) for n in fns)
                 + "\nfunction plOc(s){ return 'OC-' + s; } function ago(s){ return s + 's'; } function plgShow(t){ return t; } function plAgLab(a){ return a.lab; }"
-                "function subWorkId(a){ return a.tid; } function plPass(){ return null; } function plEvRows(){ return []; } function plEvCommits(){ return []; }"
+                "function subWorkId(a){ return a.tid; } function plPass(){ return null; } function plEvGate(){ return {rows: []}; } function plEvCommits(){ return []; }"
                 "function plEvLine(rows, L){ return '<span class=plev>EV ' + L.w0 + '</span>'; }"
                 "const SESS = [], PLNOW_QUIET = 120;"
                 "const E = {G: {nodes: [{id: 'n1', title: 'Implement', agent: 'impl', model: 'opus', gate: 'scripts/check.sh --fast'}]}, sel: {k: 'n', id: 'n1'}};"
@@ -122,6 +122,17 @@ class PlMode(unittest.TestCase):
         self.assertIn("<small>impl · low</small>", e[1])
         s = _src("web/js/48k-pipeline-mode.js")
         self.assertIn("plOpenWork(t.dataset.plwsid, t.dataset.plwtid)", s)
+
+    def test_watch_pane_says_gate_not_recorded(self):
+        fns = ["plTk", "plEvGate", "plEvLine", "plEvCommits", "plWatchPane", "plWatchCards", "plWBtn", "plAgDesc", "plStageRows", "plStageAgents", "plLabParts", "plLabDesc", "plLabTip", "plStrip", "plgNode", "plAgNowLine"]
+        seen = run(MODE + _const("PL_DESC_RE", "web/js/48b-pipeline-run.js") + "\n" + _const("PL_MK", "web/js/48b-pipeline-run.js") + "\n" + "\n".join(js_fn(n) for n in fns)
+                   + "\nfunction plOc(s){ return s; } function ago(s){ return s + 's'; } function plgShow(t){ return t; } function plAgLab(a){ return a.lab; } function plPass(){ return null; } function plEvRows(){}"
+                   "const SESS = [], PLNOW_QUIET = 120, PLEV = {'/p': {gate: [{ts: 20, rc: 0, gk: ['other']}], gates: {chg: {Verify: 'k1'}}, since: 0, gat: 900}};"
+                   "const pane = (title, gate, st) => plWatchPane({pn: 'chg', G: {nodes: [{id: 'n1', title, gate}]}, sel: {k: 'n', id: 'n1'}}, {}, {sid: 's1', pr: {stages: {[title]: {}}}}, {[title]: {st, w0: 7, w1: 37, ag: []}});"
+                   "const out = [pane('Verify', 'npm test', 'done'), pane('Verify', 'npm test', 'run'), pane('Review', '', 'done')];"
+                   "PLEV['/p'].gate.unshift({ts: 30, rc: 1, gk: ['k1']}); out.push(pane('Verify', 'npm test', 'done'));"
+                   "console.log(JSON.stringify(out.map(h => [h.includes('gate result not recorded'), h.includes('No gate evidence for this stage yet'), h.includes('gate PASS'), h.includes('gate FAIL')])));")
+        self.assertEqual(seen, [[True, False, False, False], [False, True, False, False], [False, True, False, False], [False, False, False, True]])
 
     def test_r6_mode_persists_and_paints(self):
         r = run(MODE + "const a = PLMODE; plModeSet('edit'); const b = [PLMODE, LS['chouette.plmode'], PAINT]; plModeSet('bogus');"
@@ -293,7 +304,7 @@ class PlMode(unittest.TestCase):
     def test_r4_watch_default_stage_and_no_run(self):
         st = "\n".join(js_fn(n) for n in ("plWatchCards", "plStageRows", "plLabParts", "plLabDesc", "plStrip", "plgNode")) + "\n" + _const("PL_DESC_RE", "web/js/48b-pipeline-run.js") + "\n" + _const("PL_MK", "web/js/48b-pipeline-run.js")
         r = run(MODE + st + "\nfunction plOc(s){ return s; } function ago(s){ return s; } function plgShow(t){ return t; } function plAgLab(a){ return a.lab; } function plPass(){ return null; }"
-                "function plEvLine(){ return ''; } function plEvRows(){ return []; } function plEvCommits(){ return []; }"
+                "function plEvLine(){ return ''; } function plEvGate(){ return {rows: []}; } function plEvCommits(){ return []; }"
                 "const G = {nodes: [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}, {id: 'c', title: 'C'}]};"
                 "const o = [plWatchDef({G}, {A: {st: 'done'}, B: {st: 'run'}, C: {st: 'wait'}}), plWatchDef({G}, {A: {st: 'done'}, B: {st: 'fail'}, C: {st: 'wait'}}),"
                 " plWatchDef({G}, null)].map(n => n && n.id);"

@@ -58,12 +58,15 @@ class EvLineLink(unittest.TestCase):
         self.assertIn(' data-plevf="fast|900" tabindex=0 role=link aria-label="Open this failure in Harness report"', linked)
 
     def test_r3_timeline_unlinked(self):
-        # 74c timeline and 48k mode panel never pass a link: three-argument calls only
+        # 74c timeline and 48k mode panel never pass a link; every caller takes its rows from plEvGate
+        for rel, n in (("web/js/74c-timeline-plrun.js", 1), ("web/js/48k-pipeline-mode.js", 1), ("web/js/48d-pipeline-canvas.js", 1), ("web/js/49b-overview-cards.js", 2)):
+            src = _read(rel)
+            calls = re.findall(r"plEvLine\((?:g\.rows|eg\.rows|plEvGate\(|own === false)", src)
+            self.assertEqual((len(calls), src.count("plEvLine(")), (n, n), rel)
+            self.assertNotIn("plEvRows(", src.split("function tlPlEvSig")[0].replace("// plEvRows", ""), rel)
         for rel in ("web/js/74c-timeline-plrun.js", "web/js/48k-pipeline-mode.js"):
-            calls = re.findall(r"plEvLine\(plEvRows\([^)]*\), [^,]+, plEvCommits\([^)]*\)(,?)", _read(rel))
-            self.assertTrue(calls, rel)
-            self.assertEqual(set(calls), {""}, rel)
-        self.assertIn("FEATS.harness !== false)", _read("web/js/48d-pipeline-canvas.js"))
+            self.assertRegex(_read(rel), r"plEvLine\(e?g\.rows, \w+, plEvCommits\([^)]*\), false, e?g\)")
+        self.assertIn("FEATS.harness !== false, g)", _read("web/js/48d-pipeline-canvas.js"))
         self.assertNotIn("data-plevf", _ev([_call([FAIL], {"w0": 850, "w1": 920}, False)])[0])
 
     def test_r1_key_format_escaped(self):

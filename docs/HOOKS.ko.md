@@ -242,7 +242,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 
 걸린 Bash 실행마다 `evidence.jsonl` 에 한 줄을 붙인다. `scripts/check.sh` 가 없는 프로젝트에서도 하네스 «결과» 가 찬다.
 `evf_shell.py` 가 명령줄에서 실행을 찾고(도구 구분은 `evf_cmd.py`), `evf_sum.py` 가 테스트 요약을, `evf_code.py` 가 명령이 출력한 종료 코드를 읽고,
-`evf_store.py` 가 줄을 쓴다. `ev_hook.py` 는 가벼운 정규식에 걸릴 때만 이 파일들을 불러온다.
+`evf_gate.py` 가 선언한 파이프라인 게이트를 알아보고, `evf_store.py` 가 줄을 쓴다. `ev_hook.py` 는 가벼운 검사에 걸릴 때만 이 파일들을 불러온다.
 
 | 걸리는 명령 | 종류 |
 |---|---|
@@ -251,6 +251,7 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 | `vitest`, `jest`, `mocha`, `playwright test`(`npx` 로 불러도), `node --test` | test |
 | `pytest`, `python -m pytest`/`unittest`, `python manage.py test`, `go test`, `cargo test`·`nextest run`·`build` | test · build |
 | `<repo>/.claude/pipelines/*.json` 의 `gate` 문자열(공백 정규화) | `gate-*`, 종류 단어가 없으면 단계 `gate` |
+| 긴 호출 안에서 돌았고 자기 종료 코드를 알 수 있는 같은 게이트 | 종류 `gate` 줄: `gk`, `res` 만 |
 | `gh run watch`/`view` `<id> --exit-status`(`-R`/`--repo` 없이) | 종류 `ci` 줄: `rc`, 저장소, 짧은 커밋만 |
 
 - 호출의 종료 코드가 그 실행의 것일 때(`npm test`, `cd x && npm test`, `a && npm test 2>&1`, `set -o pipefail; npm test | tail`): 종류 `check` = `mode`(`hook-<종류>`
@@ -259,6 +260,17 @@ Agent/Task/SendMessage 는 지운다. 파이프라인, 단계, 시각, cwd 만 �
 - 아닐 때(`npm test | tail -5`, `npm test; echo`): 종류 `run` = `rc` 없음, `res` `pass`·`fail`·`unknown`, `src` `sum`(요약, Gradle 빌드
   결과 줄, 명령이 출력한 종료 코드에서 읽음)·`none`, 단계 하나에 `n`·`failed`·`skip`·`secs`(`null` = 모름). ⚠게이트 증거가 아니다. `requireGates` 와 모든 결과 집계가
   무시한다.
+- 선언한 게이트: `gk` = 이 줄이 저장소 파이프라인 파일의 어느 게이트인지 나타내는 12자 해시 목록(`evf_gate.key`). 게이트가 호출 전체이거나(`cd <절대 경로> &&` 뒤도)
+  시간이 걸리는 유일한 명령이면 `check` 줄에 붙고, 아니면 따로 한 줄을 쓴다: 종류 `gate` = 저장소, 짧은 커밋, `gk`, `res` `pass`·`fail`. `requireGates`, 지적 사항, 결과 집계는
+  종류 `gate` 를 읽지 않는다.
+  - 읽는 꼴: 게이트와 단어까지 같은 명령 하나이고, 호출의 종료 코드가 그 게이트의 것일 때(통과한 `npm i && <게이트>`, 실패한 `ls; <게이트>`)나 바로 뒤에서 코드를 출력했을 때
+    (`<게이트> > log 2>&1; echo "exit $?"`, 규칙은 아래 «출력된 종료 코드» 와 같다). 출력은 파일로 보내도 된다.
+  - 명령이 둘 이상인 게이트(`a && b`, 파이프, `$(…)`)는 호출 전체일 때만 읽는다. 리다이렉트를 덧붙여도 안 된다.
+  - 결과가 확실하지 않아 쓰지 않는 꼴: 단어가 다른 것(`<게이트> -- x`, `CI=1 <게이트>`, `timeout 60 <게이트>`), 파이프(`pipefail` 이어도), `|| x`, `if`, 반복문, `!`, `&`, 백그라운드
+    실행, Claude Code 가 시간 초과로 멈춘 실행, 한 호출에 같은 게이트 두 번, 줄 안의 함수·alias·source 한 파일(virtualenv `activate` 는 괜찮다), 없는 로그 폴더나 앞 명령 때문일 수
+    있는 실패 코드, 저장소 루트가 아닌 폴더. 호출 어디든 `cd`, `pushd`, `popd` 가 있으면 절대 경로만 인정한다.
+  - 스크립트가 스스로 줄을 쓰는 게이트(같은 저장소에 `scripts/evidence_rec.py` 가 있는 `scripts/check.sh`)는 이 훅이 쓰지 않는다.
+  - 키가 8개를 넘으면 여러 줄로 나눈다. `res` 가 `pass`·`fail` 인 `run` 줄의 `gk` 는 그 게이트가 거기서 다시 돌았고 출력이 그렇게 말했다는 뜻일 뿐, 게이트의 결과가 아니다.
 - 읽는 요약: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo, cargo-nextest. 통과는 통과한 테스트가 1개 이상이고 실패가 0이며
   실패 표시(출력에 찍힌 `exit 1` 포함)가 없고 출력이 잘리지 않았을 때만이다. 한 호출에 실행이 여럿이면 요약도 그 수만큼 있어야 하고,
   반복문은 통과로 읽지 않으며, `timeout` 으로 돌린 실행도 종료 코드가 자기 것일 때만 통과다. 실패가 1개라도 있으면 실패, 나머지는 `unknown` 이다. Gradle 은 성공하면 개수를

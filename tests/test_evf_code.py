@@ -221,6 +221,25 @@ class Code(unittest.TestCase):
                      "alias npm=true\nnpm test; echo exit $?")
         self.assertEqual(self.both("log() { date; }; npm test; echo exit $?"), ("pass", "fail"))
 
+    def test_gate_code(self):
+        """R3: the contract of a gate is its exit code, whatever its output says."""
+        def gate(cmd, text, part=False):
+            runs = code.evf_shell.gate_runs(code.evf_shell.segments(cmd), self.d, lambda words, reds, cwd: words == ["npm", "test"])[0]
+            return code.gate(cmd, text, part, runs[0]["spot"])
+        cmd = 'npm test > o.log; echo "exit $?"; cat o.log'
+        for bad in ("3 failed", "--- FAIL: TestA", "FAILED tests/a.py", "Tests:  1 failed, 1 total", "no tests ran in 0.01s"):
+            self.assertEqual(gate(cmd, "exit 0\n%s\n" % bad), "pass", bad)
+            self.assertIsNone(self.say(cmd, "exit 0\n%s\n" % bad), bad)
+        for n, want in ((1, "fail"), (127, "fail"), (143, "fail"), (141, None)):
+            self.assertEqual(gate(cmd, "exit %d\n" % n), want, n)
+        for cmd2, text, part in ((cmd, "exit 0\nexit 0", False), (cmd, "exit 0", True), (cmd, "", False), ("npm test; ls; echo exit $?", "exit 0", False),
+                                 ("npm() { ls; }; npm test; echo exit $?", "exit 0", False), ("alias npm=ls; npm test; echo exit $?", "exit 0", False)):
+            self.assertIsNone(gate(cmd2, text, part), cmd2)
+        self.assertIsNone(gate("npm i && npm test; echo exit $?", "exit 1"))   # perhaps the code of `npm i`
+        self.assertEqual(gate("npm i && npm test; echo exit $?", "exit 0"), "pass")
+        for bad in ((None, "", False, {}), ("npm test", None, False, {"i": 0}), ("npm test", "", False, None)):
+            self.assertIsNone(code.gate(*bad))
+
     def test_never_raises(self):
         run = code.evf_shell.find("npm test; echo $?", self.d)
         for args in ((None, "", False, run), ("npm test", None, False, run), ("npm test", "", False, {}), ("npm test", "0", False, run), ("npm test; echo $?", "0", False, None)):

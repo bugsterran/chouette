@@ -517,7 +517,7 @@ class LoopBack(unittest.TestCase):
     STUB = ("globalThis.T = s => s; globalThis.KE = (k, e) => LANG === 'en' ? e : k; globalThis.esc = s => String(s).replace(/</g, '&lt;');"
             " globalThis.ago = s => s + 's'; globalThis.plLabTip = s => s; globalThis.plgFam = () => 'cust'; globalThis.plgHue = () => ''; globalThis.plgPfc = () => '';"
             " globalThis.PL_JUDGED = []; globalThis.PL_LOW = [];")
-    CANVAS = ("plEdgesSvg", "plHitA", "plPulseOn", "plVG", "plgNode", "plgW", "plgH", "plgFlowPath", "plgLoopLanes", "plgLoopPath", "plFlagChips", "plNodeHtml", "plEvRows", "plEvLine", "plPassSel", "plPass", "plAgLabs", "plAgLab")
+    CANVAS = ("plEdgesSvg", "plHitA", "plPulseOn", "plVG", "plgNode", "plgW", "plgH", "plgFlowPath", "plgLoopLanes", "plgLoopPath", "plFlagChips", "plNodeHtml", "plEvRows", "plEvGate", "plEvCommits", "plEvLine", "plPassSel", "plPass", "plAgLabs", "plAgLab")
 
     def _cv(self, body, extra=()):
         geo = re.search(r"^const PLG_W = [^\n]*$", js_all(), re.M).group(0).replace("const ", "", 1)   # sloppy-mode globals: the extracted functions live outside this IIFE

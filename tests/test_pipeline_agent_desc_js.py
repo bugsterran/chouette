@@ -14,7 +14,7 @@ const T = s => s, TV = o => o.msg, ago = s => s + 's', plStrip = s => s, PL_DESC
 const PL_MK = {run: '*', wait: '-'}, PL_JUDGED = [], PL_LOW = [], PL_OUTCOME = {};
 let PLS = {proj: '/w/a', data: {'/w/a': {agents: [{name: 'impl', desc: 'Writes <b>x code'}, {name: 'bare'}]}}};
 function plgShow(t){ return t; } function plgFam(){ return 'x'; } function plgHue(){ return ''; } function plFlagChips(){ return []; }
-function plOc(s){ return s; } function plEvLine(){ return ''; } function plEvRows(){ return []; } function plEvCommits(){ return []; }
+function plOc(s){ return s; } function plEvLine(){ return ''; } function plEvGate(){ return {rows: []}; } function plEvCommits(){ return []; }
 function plStageRows(){ return [{st: 'run', n: 2}]; } function plWatchDef(){ return null; }
 const NODES = {}, SESS = [];
 function plgNode(G, id){ return NODES[id]; }

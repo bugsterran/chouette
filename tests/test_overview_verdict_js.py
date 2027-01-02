@@ -240,6 +240,14 @@ class OverviewVerdict(unittest.TestCase):
                    "console.log(JSON.stringify(out));")
         self.assertEqual(out, [[False, True], [False, True], [True, True], [False, True], [True, True]])   # the commit part stays
 
+    def test_row_of_an_undeclared_gate_leaves_the_commit_only(self):
+        row = "{ts: 890, rc: %d, mode: 'full', gk: ['%s'], steps: []}"
+        out = nrun(DEFS + "plEvCommits = () => [{h: 'abcdef1234', ct: 890}]; SESS = " + js([sess(1, plrun=[ran(stages={"Design": DONE, "Ship": dict(DONE, cm=[889])})])]) + ";"
+                   + load({}, {"s01": [[500, "ok", 0]]}) + "const out = []; for(const r of [[" + row % (1, "g2") + "], [" + row % (1, "g2") + ", " + row % (0, "g1") + "]]){ EVROWS = r; out.push(ovPipeBody(ovRuns(SESS, []))); }"
+                   "EVGATES = {}; out.push(ovPipeBody(ovRuns(SESS, []))); console.log(JSON.stringify(out));")
+        self.assertEqual([("gate FAIL" in h, "gate PASS" in h, "Gate passed" in h, "commit abcdef1" in h, "plevnr" in h) for h in out],
+                         [(False, False, True, True, False), (False, True, False, True, False), (False, False, True, True, False)])
+
     # Card, poll, repaint ─────────────────────────────────────────────────────
     def test_card_line_place_and_escape(self):
         evil = dict(vd("pass", 3), n='<b>"' + SECRET, at="<i>")

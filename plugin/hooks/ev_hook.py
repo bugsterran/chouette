@@ -4,10 +4,12 @@
 Kinds: "check" = the call's exit code is the run's own (`rc`, plus counts when its summary is readable) · "run" = it is not
 (`npm test | tail -5`): ⚠no `rc` key, `res` pass|fail|unknown and counts from the summary (null counts: Gradle's build line, or the
 exit code the command printed itself, `npm test > log; echo "exit $?"`) ·
-"ci" = `gh run watch|view <id> --exit-status` (rc · repo · head only).
+"ci" = `gh run watch|view <id> --exit-status` (rc · repo · head only) ·
+"gate" = a gate declared in the repo's pipeline files ran inside the call and passed or failed for sure (`gk` = which one, as a hash; `res`).
+A `check` row whose call was nothing but the gate carries `gk` itself, and so does a `run` row of a gate without a sure result (evf_gate).
 Events: PreToolUse (start time) · PostToolUse (rc 0) · PostToolUseFailure (rc from «Exit code N»), matcher "Bash".
 evf_shell finds the run in the command line, evf_sum reads the counts, evf_code the printed exit code, evf_store writes; they load
-only when HINT hits or a row is written. A pipeline `gate` string of the repo counts too; everything else exits at once.
+only when HINT hits, a gate of the repo may be in the line (`near`) or a row is written. Everything else exits at once.
 A test step names its tool (`runner`, one word of evf_cmd.RUNNERS); the key is absent when that is not known.
 ⚠Metadata only: the row holds numbers and fixed words, never the command, output, error text, test names or the printed code itself.
 ⚠check.sh is skipped: it writes its own row. Interrupted or background runs and failures without an exit code (timeout) write nothing.
@@ -33,6 +35,7 @@ READ_MAX = 1 << 20
 OUT_TAIL = 64 * 1024   # end of a saved large output
 OUT_FULL = 29900       # stdout bytes: Claude Code keeps the first 30,000 (★805 cut outputs: 29,952 or more)
 ERR_FULL = 9900        # chars of a failure's `error`: about 10,000 at most, a longer text loses its middle
+CD_MAX = 4   # folders of one line whose gates are looked up
 NOW = time.time   # patched in tests
 
 _CD = re.compile(r"""^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s"'&|;]+))\s*&&\s*""")
@@ -41,6 +44,9 @@ _ARGS = r"(?:\s+[^|;]*)?$"
 HINT = re.compile(r"(?s)\A(?=.*?(?:gradle|mvn|npm|npx|yarn|bun|node|go\b|cargo|test|jest|mocha))"
                   r"(?=.*?(?:[Tt]est|build|check|lint|verify|jest|mocha))")
 _CODE = re.compile(r"\$\?|\$\{\?\}|(?i:pipestatus)")   # no match = the command cannot print the code of a run
+_DIRS = re.compile(r"""\b(?:(?:cd|pushd)[ \t]+|[A-Za-z_]\w*=)(?:"([^"]+)"|'([^']+)'|([^\s"'&|;()<>]+))""")   # `cd /a`, `R=/a; cd "$R"`
+_QUOTE = re.compile(r"""["'\\]""")
+_TIMEOUT = re.compile(r"^Exit code \d+\s+Command timed out")
 _KIND_WORD = re.compile(r"\b(test|build|check|lint)\b")
 _SKIP_ARG = re.compile(r"(?:^|\s)(?:--watch(?!(?:All)?=false(?:\s|$))\S*|--continuous|-t)(?=\s|$)")
 _EXIT = re.compile(r"^Exit code (\d+)")
@@ -110,23 +116,39 @@ def repo_of(cwd, target):
 
 
 def gates(repo):
-    """Whitespace-normalised `gate` strings of <repo>/.claude/pipelines/*.json."""
-    out = set()
+    """{whitespace-normalised `gate` string: [the strings as declared]} of <repo>/.claude/pipelines/*.json."""
+    out = {}
     d = os.path.join(repo, ".claude", "pipelines")
     try:
         names = [n for n in os.listdir(d) if _PLNAME.fullmatch(n)]
-    except OSError:
+    except (OSError, ValueError):
         return out
     for n in names:
         try:
             pl = json.loads(_read(os.path.join(d, n)).decode("utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):   # ⚠one broken file must not hide the gates of the others
             continue
-        for st in pl.get("stages") or [] if isinstance(pl, dict) else []:
+        stages = pl.get("stages") if isinstance(pl, dict) else None
+        for st in stages if isinstance(stages, list) else ():
             g = st.get("gate") if isinstance(st, dict) else None
             if isinstance(g, str) and g.strip():
-                out.add(_norm(g))
+                out.setdefault(_norm(g), []).append(g)
     return out
+
+
+def near(cmd, cwd):
+    """{folder: its gates} when a gate of the call's folder, or of one that it goes to, may be in the line, else {}.
+    ⚠Asked for every Bash call: only the plain words of a gate are looked for, and no module is loaded."""
+    dirs = [cwd] if isinstance(cwd, str) and os.path.isabs(cwd) else []
+    for m in _DIRS.finditer(cmd):
+        d = os.path.expanduser(re.sub(r"\A\$(?:HOME|\{HOME\})(?=/)", "~", next(g for g in m.groups() if g)))
+        if os.path.isabs(d) and d not in dirs:
+            dirs.append(d)
+            if len(dirs) > CD_MAX:
+                break
+    out = {d: gates(d) for d in map(os.path.normpath, dirs)}
+    hit = any(all(w in cmd for w in g.split() if not _QUOTE.search(w)) for found in out.values() for g in found)
+    return out if hit else {}
 
 
 def _mod(name):
@@ -467,62 +489,57 @@ def _write(row):
     return row if store.append(EV_FILE, store.dump(row)) else None
 
 
-def handle(ev):
-    """Process one hook event dict; returns the row written (for tests) or None."""
-    if not isinstance(ev, dict) or ev.get("tool_name") != "Bash":
-        return None
-    name = ev.get("hook_event_name")
-    if name not in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
-        return None
-    ti = ev.get("tool_input")
-    cmd = ti.get("command") if isinstance(ti, dict) else None
-    if not isinstance(cmd, str) or ti.get("run_in_background") is True:
-        return None
-    hit = classify(cmd, ev.get("cwd"))
-    if not hit:
-        return None
-    mode, step, repo, run = hit
-    timed = run["alone"] if run else mode != "ci"   # the CI watch time is queue + run time on GitHub, not local work
-    now = NOW()
-    tuid = ev.get("tool_use_id")
-    if name == "PreToolUse":
-        if not timed:
-            return None
-        p = _start_path(tuid)
-        if p:
-            os.makedirs(START_DIR, exist_ok=True)
-            with open(p, "w", encoding="utf-8") as f:
-                f.write("%.3f" % now)
-        _sweep(now)
-        return None
-    secs = _take_secs(tuid, now) if timed else 0
-    ok, resp = name == "PostToolUse", ev.get("tool_response")
-    if ok:
-        if isinstance(resp, dict) and resp.get("interrupted") is True:
-            return None
+def _start(tuid):
+    now, p = NOW(), _start_path(tuid)
+    if p:
+        os.makedirs(START_DIR, exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write("%.3f" % now)
+    _sweep(now)
+
+
+def _end(ev):
+    """(exit code, True when a success was explained, so the code was not 0) of a finished call, or None when it is not known."""
+    resp = ev.get("tool_response")
+    if ev["hook_event_name"] == "PostToolUse":
         # Claude Code moves a long foreground command to the background (subagents: after 3 min) without
         # run_in_background in the input; the response then carries backgroundTaskId and no exit code yet.
         # ⚠Recording rc 0 here would pass a gate that has not finished.
-        if isinstance(resp, dict) and resp.get("backgroundTaskId"):
+        if isinstance(resp, dict) and (resp.get("interrupted") is True or resp.get("backgroundTaskId")):
             return None
-        rc = 0
-    else:
-        if ev.get("is_interrupt") is True:
-            return None
-        err = ev.get("error")
-        m = _EXIT.match(err) if isinstance(err, str) else None   # ⚠match only; the text is never stored
-        if not m:
-            return None   # ⚠timeout etc.: an unknown result is not a red
-        rc = min(int(m.group(1)), 255)
+        # ⚠`npm test && grep x y` with a red npm test ends as a success «No matches found»: that exit code was not 0.
+        return 0, isinstance(resp, dict) and bool(resp.get("returnCodeInterpretation"))
+    if ev.get("is_interrupt") is True:
+        return None
+    err = ev.get("error")
+    m = _EXIT.match(err) if isinstance(err, str) else None   # ⚠match only; the text is never stored
+    return (min(int(m.group(1)), 255), False) if m else None   # ⚠timeout etc.: an unknown result is not a red
+
+
+def _gates(ev, row, run, known, now, rc, odd):
+    """The rows of a finished call: that of today and what evf_gate says of the declared gates in it.
+    ⚠Never raises: an error here, or a hooks/ folder without that module, must not cost the row of a test run."""
+    ok = ev["hook_event_name"] == "PostToolUse"
+    if not known or ok and not isinstance(ev.get("tool_response"), dict) or not ok and _TIMEOUT.match(ev["error"]):
+        return [row] if row else []
+    try:
+        g = _mod("evf_gate")
+        found = g.judge(ev["tool_input"]["command"], ev.get("cwd"), lambda d: known[d] if d in known else gates(d), repo_of, rc, odd, lambda: output_of(ev)[::2])
+        return g.rows(row, run, {"v": 1, "kind": "gate", "ts": int(now)}, head_of, found)
+    except Exception:  # noqa: BLE001
+        return [row] if row else []
+
+
+def _row(ev, hit, secs, now, rc, odd):
+    """The check, ci or run row of a call that classify() knows, or None."""
+    (mode, step, repo, run), ok = hit, ev["hook_event_name"] == "PostToolUse"
     # ⚠A folder that is not there is a piece of the command text (`npm --prefix '<words>' test`). Asked after the call: it may have made it.
     if not repo or not os.path.isdir(repo):
         return None
     row = {"v": 1, "kind": "check", "ts": int(now), "mode": mode, "repo": repo, "head": head_of(repo)}
     if mode == "ci":
         del row["mode"]
-        return _write(dict(row, kind="ci", rc=rc))
-    # ⚠`npm test && grep x y` with a red npm test ends as a success «No matches found»: that exit code was not 0.
-    odd = ok and isinstance(resp, dict) and bool(resp.get("returnCodeInterpretation"))
+        return dict(row, kind="ci", rc=rc)
     if odd and not run:
         return None
     if run and (odd or not run["own_ok" if ok else "own_fail"] or not ok and _idle(ev, run, rc)):
@@ -541,10 +558,37 @@ def handle(ev):
         # ⚠A run that may not have started (`a && npm test | tail` with a red `a`) leaves a row only when its summary is there.
         if res == "unknown" and not seen and not (run["started"] or run["started"] is None and ok):
             return None
-        return _write(dict(row, kind="run", dirty=None, res=res, src="none" if res == "unknown" else "sum", steps=[st]))
+        return dict(row, kind="run", dirty=None, res=res, src="none" if res == "unknown" else "sum", steps=[st])
     out = git_status(repo)
     dirty = None if out is None else bool(out.strip())   # None = git gave no answer, not «clean»
-    return _write(dict(row, dirty=dirty, rc=rc, steps=[_step(ev, step, secs, run, rc)[1]]))
+    return dict(row, dirty=dirty, rc=rc, steps=[_step(ev, step, secs, run, rc)[1]])
+
+
+def handle(ev):
+    """Process one hook event dict; returns the first row written (for tests) or None."""
+    if not isinstance(ev, dict) or ev.get("tool_name") != "Bash":
+        return None
+    name = ev.get("hook_event_name")
+    if name not in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+        return None
+    ti = ev.get("tool_input")
+    cmd = ti.get("command") if isinstance(ti, dict) else None
+    if not isinstance(cmd, str) or ti.get("run_in_background") is True:
+        return None
+    hit = classify(cmd, ev.get("cwd"))
+    timed = hit and (hit[3]["alone"] if hit[3] else hit[0] != "ci")   # the CI watch time is queue + run time on GitHub, not local work
+    if name == "PreToolUse":
+        return _start(ev.get("tool_use_id")) if timed else None
+    known = near(cmd, ev.get("cwd"))
+    if not hit and not known:
+        return None
+    now = NOW()
+    secs = _take_secs(ev.get("tool_use_id"), now) if timed else 0
+    end = _end(ev)
+    if not end:
+        return None
+    row = _row(ev, hit, secs, now, *end) if hit else None
+    return next((r for r in [_write(r) for r in _gates(ev, row, hit and hit[3], known, now, *end)] if r), None)
 
 
 def main():

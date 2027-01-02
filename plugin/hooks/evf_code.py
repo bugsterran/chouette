@@ -6,6 +6,8 @@ verdict(cmd, text, part, run)   text, part: output_of() of ev_hook · run: evf_s
   "red"   a run printed another code that can come from something else (`timeout`, a filter, a command before it) or that says it
           ran no test: no pass
   None    nothing is known: the caller keeps its verdict
+gate(cmd, text, part, spot)     spot: that of one evf_shell.gate_runs() entry · "pass" | "fail" | None for a declared pipeline gate. Its
+  contract is the exit code alone, so what its output says is not asked.
 
 ⚠A wrong "pass" is the worst error. A shape that is not listed here must stay None.
 ⚠The code counts only in the line its echo printed: that line must be in the output once, and nothing else may end like it.
@@ -169,10 +171,8 @@ def _red(ln):
     return evf_sum._BAD.match(ln[:MAX_LINE]) or evf_sum._EXIT.search(ln) or evf_sum._G_RED.match(ln) or " FAILED" in ln or _FAILS.search(ln)
 
 
-def _verdict(cmd, text, part, run):
-    spots = run["spots"]
-    if part or not spots or len(spots) > MAX_RUNS:
-        return None
+def _open(cmd, spots):
+    """(events, groups, spots) of a line whose printed codes may be read, else None."""
     ev, groups, stack = evf_shell.segments(cmd) + [("end",)] * 3, {}, []   # groups: index of a close event -> index of its open event
     for k, e in enumerate(ev):
         # `exec` replaces the shell or its output; an alias can stand for the test; a `pipestatus` the command sets itself is no code in bash
@@ -191,7 +191,21 @@ def _verdict(cmd, text, part, run):
         return None
     if any(e[0] == "cmd" and e[1][:1] == ["setopt"] for e in ev):   # ⚠an error in bash, where `$?` then stays the filter's
         spots = [dict(s, pipefail=False) for s in spots]
-    lines = [ln.strip() for ln in evf_sum._ANSI.sub("", text).split("\n")]
+    return ev, groups, spots
+
+
+def _lines(text):
+    return [ln.strip() for ln in evf_sum._ANSI.sub("", text).split("\n")]
+
+
+def _verdict(cmd, text, part, run):
+    spots = run["spots"]
+    if part or not spots or len(spots) > MAX_RUNS:
+        return None
+    seen = _open(cmd, spots)
+    if not seen:
+        return None
+    (ev, groups, spots), lines = seen, _lines(text)
     got = [_spot(ev, groups, s, lines) for s in spots]
     own = {g[1] for g in got if g}
     rest = [ln for k, ln in enumerate(lines) if k not in own]
@@ -202,6 +216,16 @@ def _verdict(cmd, text, part, run):
     if None in got or not all(s["tests"] for s in spots) or any(_red(x) for ln in rest for x in ln.split("\r")) or evf_sum.zero("\n".join(rest), False, run["runs"], run["gradle"]):
         return None
     return "pass"
+
+
+def gate(cmd, text, part, spot):
+    """See the module text. ⚠In doubt None."""
+    try:
+        seen = None if part else _open(cmd, [spot])
+        got = seen and _spot(seen[0], seen[1], seen[2][0], _lines(text))
+        return None if not got else "pass" if got[0] == 0 else "fail" if got[2] else None
+    except Exception:  # noqa: BLE001 — a hook must never trap a session
+        return None
 
 
 def verdict(cmd, text, part, run):

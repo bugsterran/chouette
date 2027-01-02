@@ -158,6 +158,8 @@ function tlPlOffNote(g){
 const TLPL_RECENT_S = 600, TLPL_HMAX = 3;
 const TLPL_STALL_S = 1800;   // mirrors chouette/attention.py ATT_STALL_S
 const TLPL_HK = { fail: 0, back: 1, stuck: 2, run: 3, ok: 4, stop: 4 };   // chip order, most urgent first
+// Gate line of a run's stage `t` (its lt row v): results of the gate that stage declares only (48f plEvGate).
+function tlPlEv(pl, t, v){ const g = plEvGate(pl.proj, pl.name, t, pl.pr); return plEvLine(g.rows, v, plEvCommits(pl.proj), false, g); }
 // -> [{sid, ri, proj, name, stages[], sec, k, why, ev, pl}]; k: fail > back > stuck > run for open runs, fail/ok/stop for ended ones.
 function tlPlHead(sess, attn, now){
   if(typeof FEATS === 'object' && FEATS && FEATS.pipeline === false) return [];
@@ -182,7 +184,7 @@ function tlPlHead(sess, attn, now){
     }
     const stages = runT.length ? runT : cur ? [cur] : [];
     const sec = open ? stages.reduce((m, t) => Math.max(m, lt[t].sec || 0), 0) : Math.max(0, Math.round(now - r.end));
-    const ev = !open || fail ? plEvLine(plEvRows(pl.proj), cv, plEvCommits(pl.proj)) : '';
+    const ev = !open || fail ? tlPlEv(pl, cur, cv) : '';
     out.push({ sid: x.sid, ri, proj: pl.proj, name: r.name, stages, sec, k, why, ev, open, t1: r.t1 || 0, pl });
   }));
   return out.sort((a, b) => (TLPL_HK[a.k] - TLPL_HK[b.k]) || (b.open - a.open) || (b.t1 - a.t1));
@@ -223,7 +225,7 @@ function tlPlStrip(pl){
     return tlPlLine(r, id, more, ev, nm);
   };
   const top = pl.runs[0], tc = tlPlCur(top), tv = tc ? top.lt[tc] : null;
-  const ev = plEvLine(plEvRows(top.proj), tv, plEvCommits(top.proj)) + tlPlEvWatch(top.proj);
+  const ev = tlPlEv(top, tc, tv) + tlPlEvWatch(top.proj);
   const many = pl.runs.length + (exp ? pl.ended.length : 0) > 1;   // 2+ stacked lines: each names its pipeline
   let h = pl.runs.map((r, i) => line(r, i === pl.runs.length - 1 ? pl.more : 0, i ? '' : ev, many)).join('');
   if(exp) h += pl.ended.map(r => line(r, 0, '', many)).join('');
@@ -299,15 +301,16 @@ function tlPlLoad(proj, stale){
 }
 // plEvRows (48d) fetches without a callback: watch its cache entry and repaint once if the rows changed. Returns ''.
 const TLPL_EVW = {};
-function tlPlEvSig(rows){ return Array.isArray(rows) ? rows.length + ':' + ((rows[0] && rows[0].ts) || 0) : ''; }
+// c = a PLEV entry. ⚠The gate words read gate · again · gates · since, not rows: a new `gate` row or an edited gate changes only those.
+function tlPlEvSig(c){ return JSON.stringify([c.rows.length, (c.rows[0] && c.rows[0].ts) || 0, (c.gate || []).map(r => [r.ts, r.gk, r.rc, r.res]), c.again, c.gates, c.since]); }
 function tlPlEvWatch(proj){
   const c = typeof PLEV === 'object' && PLEV ? PLEV[proj] : null;
   if(!c || !c.busy || TLPL_EVW[proj]) return '';
-  const sig0 = tlPlEvSig(c.rows);
+  const sig0 = tlPlEvSig(c);
   TLPL_EVW[proj] = setInterval(() => {
     if(c.busy) return;
     clearInterval(TLPL_EVW[proj]); delete TLPL_EVW[proj];
-    if(tlPlEvSig(c.rows) !== sig0) tlPlRepaint();
+    if(tlPlEvSig(c) !== sig0) tlPlRepaint();
   }, 250);
   return '';
 }

@@ -24,7 +24,7 @@ PRE = "\n".join([
     HEAD_KO,
     "const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');",
     "const sid8 = s => String(s).slice(0, 8); let plgShow = t => t; const plgFam = t => 'impl'; const ago = s => Math.floor(s / 60) + '분'; const AGO = t => t + ' 전';",
-    "const plWhy = v => ''; const plAgLab = a => ''; const plEvRows = p => []; let plEvLine = (r, L) => ''; const plEvCommits = p => [{h: 'abc1234', ct: 1}];",
+    "const plWhy = v => ''; const plAgLab = a => ''; const plEvGate = (p, n, t, pr) => ({ rows: [], gate: [p, n, t, pr && pr.name] }); let plEvLine = (r, L) => ''; const plEvCommits = p => [{h: 'abc1234', ct: 1}];",
     "let LOADS = [], REFRESH = []; const plLoad = p => LOADS.push(p); const plRefresh = p => { REFRESH.push(p); return null; }; const PLS = { data: {} };",
     "const PL_OUTCOME = { run: '진행 중', done: '완료', skip: '건너뜀', back: '되돌림', fail: '실패', hold: '멈춤' };",
     "const plOc = st => T(PL_OUTCOME[st], 'stage');",
@@ -37,7 +37,7 @@ def _run(sess, expr, feats=None, g=None, pls=None, attn=None, extra=""):
                      "const ATTN = " + json.dumps(attn) + ";",
                      _const("PL_OS"), _const("TLPL_REQ"), _const("TLPL_ICON"), _const("TLPL_EXP"), _const("TLPL_MAX"), "let TLPL_FO = '';",
                      js_fn("plTk"), js_fn("plPrLive"), js_fn("plPrLt"), js_fn("plAgLabs"), js_fn("plPsOk"), js_fn("tlPlRun"), js_fn("tlPlWaitTied"), js_fn("tlPlOne"), js_fn("tlPlLine"), js_fn("tlPlEnd"), js_fn("tlPlExp"), js_fn("tlPlOc"), js_fn("tlPlCur"), js_fn("tlPlSt"), js_fn("tlPlRowCls"),
-                     js_fn("plStepper"), _LEG(), js_fn("tlPlLegend"), js_fn("tlPlLegendFor"), js_fn("tlPlStrip"), _const("TLPL_WMAX"), js_fn("tlPlWork"), js_fn("tlPlBands"), js_fn("tlPlLoad"), js_fn("tlPlEvSig"), js_fn("tlPlEvWatch"),
+                     js_fn("plStepper"), _LEG(), js_fn("tlPlLegend"), js_fn("tlPlLegendFor"), js_fn("tlPlStrip"), _const("TLPL_WMAX"), js_fn("tlPlWork"), js_fn("tlPlBands"), js_fn("tlPlLoad"), js_fn("tlPlEv"), js_fn("tlPlEvSig"), js_fn("tlPlEvWatch"),
                      _const("TLPL_EVW"), _const("TLPL_RECENT_S"), _const("TLPL_STALL_S"), _const("TLPL_HK"), js_fn("tlPlHead"), js_fn("tlPlHeadHtml"), js_fn("tlPlHeadBtn"), js_fn("tlPlOffNote"), "let TLPL_HS = [];", "const PLEV = {}; let PAINTS = 0; const tlPlRepaint = () => PAINTS++;",
                      "const g = " + json.dumps(g) + ";",
                      "const L = { t0: 1000, now: 3000, pct: v => (v - 1000) / 20 };",
@@ -280,6 +280,19 @@ console.log(JSON.stringify({ order: tlPlDrop(sts), nn: segs.filter(s => s.c.has(
         self.assertEqual(h.count("<div class=plev>G</div>"), 1)
         self.assertTrue(lines[0].endswith("<div class=plev>G</div></div>"))   # inside the first run's line, after its counter
 
+    def test_gate_line_asks_for_the_current_stage(self):
+        stub = "(plEvLine = (r, L, c, link, g) => JSON.stringify([g.gate, L.st, link]), %s)"
+        run = ["/p", "ended", "검증", "ended"]   # project, pipeline, stage, the run itself
+        self.assertIn(json.dumps([run, "done", False], ensure_ascii=False, separators=(",", ":")), _run([{"sid": "s1", "plrun": [ENDED]}], stub % "tlPlStrip(pl)"))
+        self.assertIn(json.dumps([run, "done", False], ensure_ascii=False, separators=(",", ":")), _run([{"sid": "s1", "plrun": [ENDED]}], stub % "tlPlHead(SESS, null, 2600)[0].ev"))
+
+    def test_not_recorded_leaves_the_run_status_alone(self):
+        nr = "'<div class=\"plev plevnr\">gate result not recorded</div>'"
+        for r in (ENDED, _pr("f", 2500, 2500, {"a": {"o": "fail", "t0": 1100, "t1": 2500}})):
+            was, now = _run([{"sid": "s1", "plrun": [r]}], "[[pl.st, tlPlRowCls(pl), tlPlStrip(pl)], (plEvLine = () => %s, [pl.st, tlPlRowCls(pl), tlPlStrip(pl)])]" % nr)
+            self.assertEqual(was[:2], now[:2])
+            self.assertEqual(was[2], now[2].replace('<div class="plev plevnr">gate result not recorded</div>', ""))
+
     def test_run_line_is_block_under_name(self):
         import os
         css = open(os.path.join(os.path.dirname(__file__), "..", "web", "css", "21-timeline-plrun.css"), encoding="utf-8").read()
@@ -389,6 +402,16 @@ class TlPlRepaint(unittest.TestCase):
                      "setTimeout(() => { PLEV['/p'].rows = [{ ts: 5 }]; PLEV['/p'].busy = false; }, 100);"
                      "setTimeout(() => console.log(JSON.stringify(PAINTS)), 700);")
         self.assertEqual(out, 1)
+
+    def test_new_gate_row_alone_repaints(self):
+        # Same check rows each time; only what the gate words read changes. An equal answer does not repaint.
+        A = "{ gate: [{ kind: 'gate', ts: 5, gk: ['k1'], res: 'pass' }], again: [{ ts: 4, res: 'pass', gk: ['k1'] }], gates: { p: { A: 'k1' } }, since: 0 }"
+        for to, n in ((A, 0), (A.replace("[{ kind", "[{ kind: 'gate', ts: 9, gk: ['k1'], res: 'fail' }, { kind"), 1), (A.replace("gk: ['k1']", "gk: ['k2']"), 1), (A.replace("ts: 4, res: 'pass'", "ts: 6, res: 'fail'"), 1),
+                      (A.replace("A: 'k1'", "A: 'k9'"), 1), (A.replace("since: 0", "since: 4"), 1)):
+            out = _async("PLEV['/p'] = Object.assign({ busy: true, rows: [{ ts: 1 }] }, " + A + "); tlPlEvWatch('/p');"
+                         "setTimeout(() => { Object.assign(PLEV['/p'], " + to + ", { busy: false }); }, 50);"
+                         "setTimeout(() => console.log(JSON.stringify(PAINTS)), 500);")
+            self.assertEqual(out, n, to)
 
     def test_plrun_change_repaints_once(self):
         # The first sync repaints (a Timeline painted before the first poll has no lane yet); elapsed-only changes do not.

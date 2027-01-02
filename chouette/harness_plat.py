@@ -9,7 +9,7 @@ import os
 import re
 import time
 
-from chouette import arch_verify, ctxsrc, harness, harness_evidence, harness_flow, harness_person, harness_selfcheck, harness_trail, harness_verdict, pl_outcome, sec_runtime, toolinv
+from chouette import arch_verify, ctxsrc, gate_rows, harness, harness_evidence, harness_flow, harness_person, harness_selfcheck, harness_trail, harness_verdict, pl_outcome, sec_runtime, toolinv
 from chouette.config import CODE_DIR, DATA_DIR
 from chouette.ext_store import PLAT_MODS
 from chouette.gitinfo import _wt_main
@@ -100,11 +100,12 @@ def _rows(mod, proj, items):
 
 
 def harness_evidence_only(proj):
-    """(code, body) for GET /api/harness/evidence?proj= — gate evidence alone, so the pipeline view can label stages without the hook scan."""
+    """(code, body) for GET /api/harness/evidence?proj= — gate evidence alone, so the pipeline view can label stages without the hook scan.
+    `evidence` = every check row (Timeline «More» counts them); the gate words read `gate` · `gates` · `gate_rerun` · `gate_since` (gate_rows.view)."""
     # ⚠Linked worktree of an allowed repo is accepted here only (read-only); _proj_ok stays exact — it guards writes.
     if not (_proj_ok(proj) or (isinstance(proj, str) and _proj_ok(_wt_main(proj)))):
         return 400, {"ok": False, "msg": "unknown project"}
-    return 200, {"ok": True, "evidence": harness_evidence.recent(proj, 60), "commits": harness_evidence.commits(proj)}
+    return 200, {"ok": True, "evidence": harness_evidence.recent(proj, 60), "commits": harness_evidence.commits(proj), **gate_rows.safe_view(proj)}
 
 
 def _landing(proj, ev, runs):

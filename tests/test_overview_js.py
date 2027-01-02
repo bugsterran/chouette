@@ -11,13 +11,13 @@ from tests.test_now_line_js import NL
 from tests.test_pl_now_js import NOW, _const, run
 
 SECRET = "SENTINEL-private-body-7f3a"  # gitleaks:allow (sentinel for the rule-1 leak check, not a key)
-FNS = ("setHtml", "morphHtml", "morphKids", "morphKind", "visitVerdict", "visitDefs", "sid8", "sessAgoHtml", "sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls", "sstSesLen", "plEvLine",
+FNS = ("setHtml", "morphHtml", "morphKids", "morphKind", "visitVerdict", "visitDefs", "sid8", "sessAgoHtml", "sessStrip", "sstCtx", "ctxCls", "sstBar", "sstSesCls", "sstSesLen", "plEvGate", "plEvLine",
        "archChkN", "archChkTools", "archChkSum", "archChkSec", "archChkScanAt", "archChkRanOk", "archChkNever", "archChkLvLbl", "archModN", "archModTip", "hhmm")
 # The shipped 88d «Terminal» button (no stub): R3 checks the real markup on the card.
 TERM = "\nlet TERM_APP = 'auto';\n" + "\n".join(js_fn(n) for n in ("termLive", "termCanFocus", "termBtnHtml")) + "\n"
 STUB = """
 Date.now = () => 1000000;
-let ATTN = {rows: []}, ATTN_ROWS = [], ATTN_CALLS = 0, CALLS = [], EVROWS = [], strMode = 'arch', QBTN = null;
+let ATTN = {rows: []}, ATTN_ROWS = [], ATTN_CALLS = 0, CALLS = [], EVROWS = [], EVGATES = {chg: {Ship: 'g1'}, ok: {Review: 'g1'}, bad: {Verify: 'g1'}}, strMode = 'arch', QBTN = null;
 const ARCH = { cache: {}, load: {}, fail: {} };
 function attnRows(){ ATTN_CALLS++; return { shown: ATTN_ROWS }; }
 function attnSess(r){ return null; }
@@ -33,7 +33,8 @@ function agoAt(t){ return 'at' + t; }
 function acctRowCls(){ return ''; }
 function acctChip(){ return ''; }
 function archFetch(p, force){ CALLS.push(['archFetch', p, !!force]); }
-function plEvRows(p){ return EVROWS; }
+const PLEV = {};   // a row without `gk` is a result of g1
+function plEvRows(p){ PLEV[p] = { gate: EVROWS.map(r => Object.assign({ gk: ['g1'] }, r)), gates: EVGATES, gat: 1e9 }; return EVROWS; }
 function plEvCommits(p){ return []; }
 function setMainView(v){ CALLS.push(['setMainView', v]); }
 function plOvPick(p, n, s){ CALLS.push(['plOvPick', p, n, s]); }
@@ -636,6 +637,9 @@ class Overview(unittest.TestCase):
         self.assertIn("gate PASS · 12 tests", ok)                     # gate evidence inside the run window
         bad = re.search(r'data-ovr="s01\nbad\n400".*?</button>', card, re.S).group(0)
         self.assertNotIn("gate PASS", bad)                            # gate ran after this run ended: not its evidence
+        halt = re.search(r'data-ovr="s01\nhalt\n300".*?</button>', card, re.S).group(0)
+        for x in (bad, halt):
+            self.assertNotIn("plev", x)                                 # a run never reads «gate result not recorded»
 
     def test_r4_abandoned_run_is_unknown_not_pass(self):
         # pl_runs stamps an idle run's end and _close_stale marks its cur done: stage 2 of 6 must not read PASS

@@ -174,6 +174,26 @@ class Kinds(Base):
             s, = self.find(cmd)["spots"]
             self.assertEqual((s["joined"], s["tests"]), (joined, tests), cmd)
 
+    def test_find_unchanged_by_gate_mode(self):
+        """R3: gate_runs reads the line as find does, and find knows nothing of it."""
+        self.assertEqual(self.find("npm i && npm test > o.log 2>&1; echo $?"), {
+            "kind": "test", "dir": self.d, "own_ok": False, "own_fail": False, "red_cut": False, "started": None, "alone": False, "limited": False, "runs": 1,
+            "names": [None], "cut": True, "part": True, "pick": False, "sure": False, "gradle": None,
+            "spots": [{"i": 2, "pipefail": False, "by": None, "clean": True, "red": False, "joined": True, "tests": True}]})
+        one = lambda words, reds, cwd: ("K",) if words[-2:] == ["npm", "test"] and cwd else ()
+        for cmd, pipe in (("npm test", False), ("git status; npm test", False), ("npm i && npm test && ls", False), ("npm test; echo $?", False), ("(cd sub; npm test) || ls", False),
+                          ("npm test | tail", True), ("set -o pipefail; npm test | tail", True), ("(npm test; ls) | tail", True), ("yes | npm test", True), ("yes | { ls; npm test; }", True),
+                          ("{ npm test; } < in", True), ("ls | tail; npm test", False), ("npm test; ls | tail", False), ("if npm test; then ls; fi", False)):
+            found = self.find(cmd)
+            runs, others = sh.gate_runs(sh.segments(cmd), self.d, one)
+            self.assertEqual(len(runs), 1, cmd)
+            r = runs[0]
+            self.assertEqual((r["keys"], r["pipe"], others == 1), (("K",), pipe, found["alone"]), cmd)
+            self.assertEqual((r["dir"], r["own_ok"], r["own_fail"], [r["spot"]]), (found["dir"], found["own_ok"], found["own_fail"], found["spots"]), cmd)
+            self.assertEqual(self.find(cmd), found, cmd)
+        self.assertEqual(sh.gate_runs(sh.segments("timeout 60 npm test"), self.d, one)[0][0]["own_fail"], True)   # the gate names it itself
+        self.assertEqual(sh.gate_runs(sh.segments("npm test; npm run lint"), None, one)[0], [])   # an unknown folder
+
     def test_loose_words(self):
         """A word with an unquoted pattern is marked and equal to its plain text."""
         for w, want in (("a*", True), ("a?", True), ("[x", True), ("{a,b}", True), ("a~", True), ("==", True), ("'a'*", True), ("$X*", True), ("a=b", False), ("'a*'", False), ('"?"', False),

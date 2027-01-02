@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Mailbox: the status strip warns when four or more mails in a row were handed to sessions and no receipt was recorded for over an hour, and names the mailbox ids to restart. Dismissing it lasts until another mail goes without a receipt.
 - Pipeline editor: the stage panel has "Next stage" and "Loop back to", so links can be made and removed with the keyboard.
+- Pipelines: the result of a stage's gate is recorded also when the gate runs inside a longer command (`npm test > log; echo "exit $?"`), and for gates that are not a test. Needs plugin 0.9.23. Only "pass" or "fail" and a short hash of the gate are stored.
+- Pipelines and Timeline: a finished stage whose gate left no result says "gate result not recorded". It counts neither as a pass nor as a failure. The same words replace an older result when the gate ran again with the opposite outcome and its exit code was not recorded.
+
+### Changed
+
+- Pipelines, Timeline and Overview: "gate PASS" and "gate FAIL" are shown only for the gate declared on that stage. Any check that ran at the same time used to count, even on a stage without a gate.
 
 ### Fixed
 

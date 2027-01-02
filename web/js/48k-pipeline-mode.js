@@ -107,7 +107,7 @@ function plWatchPane(E, d, lv, lt){
     + (r.rb ? (t => '<span title="' + t + '" aria-label="' + t + '">')(esc(TV({msg: 'Sent back here {n} times', vars: {n: r.rb}})))   // the bare ↺n needs words
       + esc('↺ ' + r.rb) + '</span>' : '') + (r.n ? '<span>' + esc(T('Agents') + ' ' + r.n) + '</span>' : '') + (r.sec ? '<span>' + esc(ago(r.sec)) + '</span>' : '')
     + (r.type ? '<span>' + esc(r.type) + '</span>' : '') + '</div>';
-  const ev = L ? plEvLine(plEvRows(PLS.proj), L, plEvCommits(PLS.proj)) : '';
+  const eg = L ? plEvGate(PLS.proj, E.pn, n.title, lv && lv.pr) : null, ev = L ? plEvLine(eg.rows, L, plEvCommits(PLS.proj), false, eg) : '';
   const gate = '<div class=plwg><span>' + esc(T('Gate')) + '</span>' + (n.gate ? '<code>' + esc(n.gate) + '</code>' : '<i>' + esc(T('No gate command — nothing machine-checks this stage')) + '</i>') + '</div>';
   const ags = lv && lv.sid && lt ? plStageAgents(lt, n.title, Date.now()) : [];
   const lx = ags.length ? (SESS || []).find(r => r.sid === lv.sid) : null;

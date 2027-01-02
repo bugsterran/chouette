@@ -308,9 +308,14 @@ def _demo_runs(a):
             row(0.9, "b71e04d", "unknown", "none", None, None, None), row(3.4, "b71e04d", "pass", "sum", None, None, None)]
 
 
+# gate_rows.gate_key() of the two DEMO_PIPE gates, `npm test` and `npm run check` (demo may not import that feature; tests/test_demo.py compares).
+DEMO_GK = {"구현": "328e123c6385", "검증": "71a778652cd9"}
+
+
 def _demo_pl_evidence(a):
     """GET /api/harness/evidence body: the «Results» rows plus «Implement» extras — a screen FAIL in pass 1 (a-85m..a-53m, shown via the pass picker)
     and a PASS in the latest pass (a-52m..a-31m) with the commit stamped there (demo.World.pl_runs `cm`).
+    `gate` = the rows that are a result of those gates (gate_rows.view shape); «Verify» of `release-check` has none: «gate result not recorded».
     ⚠The extra rows stay out of _demo_evidence so the harness view keeps its own story."""
     ok_gates = ("py_compile", 0, 142, 0, 3.1), ("node_check", 0, 96, 0, 2.4)
     shots = [{"w": w, "lang": l, "ok": not (w == 1100 or (w == 1440 and l == "en")), "diff": 0.0} for w in DEMO_QA_WIDTHS for l in ("ko", "en")]
@@ -319,7 +324,10 @@ def _demo_pl_evidence(a):
     ok = {"kind": "check", "ts": a - 40 * 60, "mode": "fast", "head": "b71e04d", "dirty": True, "rc": 0,
           "steps": _ev_steps(*(ok_gates + (("tests", 0, 1284, 0, 40.8),)))}
     rows = sorted(_demo_evidence(a) + [fail, ok], key=lambda r: -r["ts"])
-    return {"ok": True, "evidence": rows, "commits": [{"h": "3f9c2ab", "ct": int(a - 33 * 60 + 20)}, {"h": "b71e04d", "ct": int(a - 3.3 * H)}]}
+    test, chk = [DEMO_GK["구현"]], [DEMO_GK["검증"]]
+    own = {fail["ts"]: test, ok["ts"]: test, a - 0.4 * H: chk, a - 3.1 * H: test}
+    return {"ok": True, "gates": {p["name"]: dict(DEMO_GK) for p in (DEMO_PIPE, DEMO_PIPE_REL)}, "gate_since": 0, "gate_rerun": [],
+            "gate": [dict(r, gk=own[r["ts"]]) for r in rows if r["ts"] in own], "evidence": rows, "commits": [{"h": "3f9c2ab", "ct": int(a - 33 * 60 + 20)}, {"h": "b71e04d", "ct": int(a - 3.3 * H)}]}
 
 
 # «Pipelines» definition for the demo plrun (demo.World.pl_runs): same titles, so the timeline strip opens a populated view.

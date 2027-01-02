@@ -225,6 +225,18 @@ class DemoTest(unittest.TestCase):
             st = [s for s in r["steps"] if s["name"] == "screen"][0]
             self.assertEqual((st["n"], st["failed"]), (len(r["screen"]), sum(not s["ok"] for s in r["screen"])))
 
+    def test_gate_results_of_the_demo_pipelines(self):
+        gr, b = chouette("gate_rows"), self.get("/api/harness/evidence", "proj=" + self.demo.REPOS["acme-web"][0])
+        pls = self.get("/api/pipelines", "proj=" + self.demo.REPOS["acme-web"][0])["pipelines"]
+        self.assertEqual(b["gates"], {p["name"]: {s["title"]: gr.gate_key(s["gate"]) for s in p["stages"] if s.get("gate")} for p in pls})
+        self.assertEqual((b["gate_since"], b["gate_rerun"]), (0, []))
+        known = {k for st in b["gates"].values() for k in st.values()}
+        self.assertTrue(b["gate"] and all(set(r["gk"]) <= known and {k: v for k, v in r.items() if k != "gk"} in b["evidence"] for r in b["gate"]))
+        rows = self.get("/api/state", "since=0")["sessions"]
+        runs = {p["name"]: p["stages"] for x in rows for p in x.get("plrun", [])}
+        hit = lambda pl, t: [r["rc"] for r in b["gate"] if b["gates"][pl][t] in r["gk"] and runs[pl][t].get("p0", runs[pl][t]["t0"]) - 5 <= r["ts"] <= runs[pl][t]["t1"] + 60]
+        self.assertEqual([hit("change-flow", "구현"), hit("change-flow", "검증"), hit("release-check", "구현"), hit("release-check", "검증")], [[0], [0], [0], []])   # [] = «gate result not recorded»
+
     def test_plrun_shape(self):
         rows = self.get("/api/state", "since=0")["sessions"]
         (r,) = [p for x in rows for p in x.get("plrun", []) if p["name"] == "change-flow"]

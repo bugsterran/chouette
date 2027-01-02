@@ -262,7 +262,8 @@ calls (`PreToolUse`) and again after `Task|Agent|SendMessage` (`PostToolUse`). T
 
 Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results» list fills in any project, not only where
 `scripts/check.sh` runs. `evf_shell.py` finds the run in the command line (`evf_cmd.py` knows the tools), `evf_sum.py` reads the test summary,
-`evf_code.py` reads an exit code that the command printed, `evf_store.py` writes the row; `ev_hook.py` loads them only when a cheap regex hits.
+`evf_code.py` reads an exit code that the command printed, `evf_gate.py` recognises a declared pipeline gate, `evf_store.py` writes the row; `ev_hook.py` loads
+them only when a cheap check hits.
 
 | Matched | Kind |
 |---|---|
@@ -271,6 +272,7 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 | `vitest`, `jest`, `mocha`, `playwright test` (also through `npx`), `node --test` | test |
 | `pytest`, `python -m pytest`/`unittest`, `python manage.py test`, `go test`, `cargo test`·`nextest run`·`build` | test · build |
 | a `gate` string of `<repo>/.claude/pipelines/*.json` (whitespace-normalised) | `gate-*`, step `gate` if no kind word |
+| the same gate inside a longer call, when its own exit code is known | kind `gate` row: `gk`, `res` only |
 | `gh run watch`/`view` `<id> --exit-status` (no `-R`/`--repo`) | kind `ci` row: `rc`, repo, short commit only |
 
 - Row when the call's exit code is the run's own (`npm test`, `cd x && npm test`, `a && npm test 2>&1`,
@@ -280,6 +282,18 @@ Appends one `evidence.jsonl` row per matched Bash run, so the harness «Results�
 - Row when it is not (`npm test | tail -5`, `npm test; echo`): kind `run` = no `rc`, `res` `pass`·`fail`·`unknown`,
   `src` `sum` (read from the summary, Gradle's build line or the exit code the command printed)·`none`, one step with `n`, `failed`, `skip`, `secs` (`null` = not known). ⚠It is
   never gate evidence: `requireGates` and every result count ignore it.
+- Declared gate: `gk` = which gate of the repo's pipeline files the row is about, a list of 12-character hashes (`evf_gate.key`). It stands on the
+  `check` row when the gate was the whole call (also after `cd <absolute folder> &&`) or its only command that takes time; otherwise a row of its own is written: kind `gate` =
+  repo, short commit, `gk`, `res` `pass`·`fail`. `requireGates`, the findings and the result counts do not read kind `gate`.
+  More than 8 keys are split over several rows. On a `run` row with `res` `pass` or `fail`, `gk` only says that this gate ran again there and what its output said: it is not a result of the gate.
+  - Read: the gate word for word as one command, with the call's own exit code (`npm i && <gate>` that passed, `ls; <gate>` that failed) or
+    with its code printed right after it (`<gate> > log 2>&1; echo "exit $?"`, same rules as «Printed exit code» below). Output may go to a file.
+  - A gate that is more than one command (`a && b`, a pipe, a `$(…)`) is read only as the whole call, without an added redirect.
+  - Not written, because the result is not sure: other words (`<gate> -- x`, `CI=1 <gate>`, `timeout 60 <gate>`), a pipe (also under `pipefail`), `|| x`,
+    `if`, a loop, `!`, `&`, a background run, a run that Claude Code stopped at its timeout, the gate twice in one call, a function, an alias or a sourced file in the line (a
+    virtualenv `activate` is fine), a red code that can come from a missing log folder or an earlier command, and a folder that is not the root of the repo. After a `cd`, `pushd` or `popd`
+    anywhere in the call only an absolute folder counts.
+  - A gate whose script writes its own row (`scripts/check.sh` with `scripts/evidence_rec.py` in the same repo) gets none from this hook.
 - Summaries read: vitest, jest, node:test, pytest, unittest, Gradle, Maven, go, cargo, cargo-nextest. A pass needs at least one passed
   test, none failed, no failure marker (also a printed `exit 1`) and output that was not cut; one failed test is a fail;
   the rest is `unknown`. Several runs in one call need one summary each, a loop never reads as a pass, and neither does a

@@ -128,9 +128,10 @@ function ovVerdict(e){
 }
 function ovProjName(p){ return (typeof projAlias === 'function' && projAlias(p)) || String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p || ''; }
 // Gate line for an ended run: 48f plEvLine over the run window; commit stamps (cm) of its stages match the commit.
+// Only gates its pipeline declares (48f plEvGate without a title). Never «not recorded»: that is said of a stage, not of a run.
 // ⚠own = false: the server (49h) found no gate of this session in the run, or one with the other result, so the row in its window is another session's: commit part only.
 function ovEvLine(e, own){
-  const S = e.r.stages || {}, cm = [].concat(...Object.keys(S).map(t => (S[t] && Array.isArray(S[t].cm)) ? S[t].cm : [])), rows = plEvRows(e.proj);
+  const S = e.r.stages || {}, cm = [].concat(...Object.keys(S).map(t => (S[t] && Array.isArray(S[t].cm)) ? S[t].cm : [])), rows = plEvGate(e.proj, e.r.name).rows;
   return plEvLine(own === false ? [] : rows, { w0: e.r.t0 || 0, w1: e.end, cm: cm.length ? cm : undefined }, plEvCommits(e.proj));
 }
 // ev = its gate line; gs = that line already shows a passed gate, so the 49h word would repeat it.
@@ -157,7 +158,7 @@ function ovPipeBody(d){
     if(evp.indexOf(e.proj) < 0 && evp.length < OV_EV_MAX) evp.push(e.proj);
     if(evp.indexOf(e.proj) < 0) return ovRunRow(e, true, '');
     const g = typeof ovVdRunSt === 'function' && ovVerdict(e) === 'pass' ? ovVdRunSt(e) : '';
-    const row = plEvLine(plEvRows(e.proj), { w0: e.r.t0 || 0, w1: e.end }), red = row.indexOf('plevng') >= 0;   // the gate part alone
+    const row = plEvLine(plEvGate(e.proj, e.r.name).rows, { w0: e.r.t0 || 0, w1: e.end }), red = row.indexOf('plevng') >= 0;   // the gate part alone
     // ⚠A line that contradicts this run's own gate state is another session's row: never «Gate passed» beside «gate FAIL», nor the reverse
     const own = !(g === 'none' || g === 'unk' || (row && (g === 'ok' ? red : g === 'ng' && !red)));
     return ovRunRow(e, true, ovEvLine(e, own), !!row && own);

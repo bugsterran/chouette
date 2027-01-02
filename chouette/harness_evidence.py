@@ -30,6 +30,7 @@ EV_SCAN_MAX = 4000    # rows per scan(); the flow windows each run over all of t
 EV_TS_MAX = 4102444800   # 2100-01-01 UTC
 EV_KINDS = ("check", "ci")   # ci = ev_hook `gh run watch|view --exit-status` row (rc · head only)
 EV_RUN = "run"               # ev_hook row whose exit code was lost (piped or combined command)
+EV_GATE = "gate"             # ev_hook row of a declared gate inside a longer call (`gk`, `res`; gate_rows reads it)
 EV_RES = ("pass", "fail")    # anything else is "unknown"
 EV_TESTS = ("test", "tests")   # step names that are a test run (hooks/ev_hook.py, scripts/check.sh)
 # Test tools a step may name = hooks/evf_cmd.py RUNNERS (tests/test_ev_run_rows.py compares them).
@@ -158,8 +159,9 @@ def _group(repo):
 
 
 def _parse(raw, cut):
-    """{"repos": {repo: [(line no, row)]}, "groups": {group: [rows, bytes, oldest ts, newest ts]}, "first": oldest ts read, "cut"}."""
-    out = {"repos": {}, "groups": {}, "first": 0.0, "cut": cut}
+    """{"repos": {repo: [(line no, row)]}, "gates": the same for `gate` rows, "groups": {group: [rows, bytes, oldest ts, newest ts]},
+    "first": oldest ts read, "cut"}. ⚠Readers of "repos" (pl_eval, sess_verdict, findings_runs) must not see a gate row."""
+    out = {"repos": {}, "gates": {}, "groups": {}, "first": 0.0, "cut": cut}
     lines = raw.split(b"\n")
     for i, ln in enumerate(lines[1:] if cut else lines):   # ⚠first line of a mid-file seek is partial
         try:
@@ -176,6 +178,8 @@ def _parse(raw, cut):
         g[:] = [g[0] + 1, g[1] + len(ln) + 1, g[2] or ts, ts or g[3]]
         if d.get("kind") in EV_KINDS + (EV_RUN,):
             out["repos"].setdefault(repo, []).append((i, d))
+        elif d.get("kind") == EV_GATE:
+            out["gates"].setdefault(repo, []).append((i, d))
     return out
 
 
@@ -214,13 +218,18 @@ def _floor(p, repos):
     return max(out) if out else 0.0
 
 
-def _scan(proj, kinds):
-    if not isinstance(proj, str) or not proj:
-        return [], 0.0
+def repos_of(proj):
+    """Repo names whose rows belong to `proj`: its real path and its git root."""
     repo = os.path.realpath(proj)
     # Hook rows are keyed by git root; _git_root is a cached fs walk (no git spawn) — safe on every poll.
     root = gitinfo._git_root(repo)
-    repos = {repo, os.path.realpath(root)} if root else {repo}
+    return {repo, os.path.realpath(root)} if root else {repo}
+
+
+def _scan(proj, kinds):
+    if not isinstance(proj, str) or not proj:
+        return [], 0.0
+    repos = repos_of(proj)
     p, out = parsed(EV_FILE), []
     for _i, d in sorted((x for r in repos for x in p["repos"].get(r, ())), key=lambda x: -x[0]):
         if len(out) >= EV_SCAN_MAX:

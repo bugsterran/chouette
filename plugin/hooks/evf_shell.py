@@ -6,6 +6,7 @@ HINT              cheap regex; no match = `find` cannot hit, so callers skip loa
 segments(cmd)     events in order: ("cmd", words, redirects, negated) · ("op", x) · ("open", kind, negated) · ("phase", word)
                   · ("close", redirects); [] = a shape the reader does not understand (`case`, an open quote ...)
 kind_of(words)    "test" | "check" | "build" | "lint" for one simple command, else None
+gate_runs(ev, cwd, match)   for evf_gate: the same reading of segments() for commands that `match` names
 find(cmd, cwd)    None, or one dict for the call (test > check > build > lint):
   kind      the kind above
   dir       absolute folder the run started in (after `cd`, `--prefix`, `-p` ...)
@@ -400,8 +401,9 @@ def _builtin(words, state):
     return None
 
 
-def _runs(ev, cwd):
-    """(every run in the line, commands that take time, Gradle commands as (countable, test run))"""
+def _runs(ev, cwd, gate=None):
+    """(every run in the line, commands that take time, Gradle commands as (countable, test run))
+    With `gate`, a run is a command for which gate(words as typed, redirects, folder) gives keys, not one of a known tool."""
     state = {"cwd": cwd, "pipefail": False, "errexit": False, "left": False, "cut": False, "room": [MAX_EXPAND],
              "$HOME": os.path.expanduser("~")}
     runs, conns, others, stack, sep, gradle, left = [], [], 0, [], False, [], 0   # left: runs before the last `exit`
@@ -436,6 +438,8 @@ def _runs(ev, cwd):
             g, f, sep = f, stack.pop(), False
             state.update(dict.fromkeys(g.pend))
             opened = _redirects_ok(e[1], g.saved)
+            for r in runs[g.first:] if to_pipe or f.piped or any(op[0] == "<" for op, _ in e[1]) else ():
+                r["pipe"] = True
             for r in runs[g.first:] if not opened else ():
                 r.update(fail=False, red=False, maybe=r["maybe"] or opened is False)
             for r in runs[g.first:] if to_pipe or _diverts(e[1]) else ():
@@ -489,6 +493,9 @@ def _runs(ev, cwd):
         others += 1
         rest, limited = unwrap(words)
         kind, folder = tool(rest)
+        keys = gate(e[1], e[2], state["cwd"]) if gate else ()
+        if gate:   # ⚠a gate may say `timeout 600 npm test` itself: 124 is then its own code
+            kind, folder, limited = "gate" if keys else None, None, False
         if is_gradle(rest):
             gradle.append((not f.loop, kind == "test"))
         elif may_gradle(words) or may_gradle(rest):
@@ -496,6 +503,7 @@ def _runs(ev, cwd):
         if kind:
             runs.append({
                 "kind": kind, "dir": _join(state["cwd"], folder), "bg": False, "at": len(conns), "limited": limited,
+                "keys": keys, "pipe": to_pipe or f.piped,   # pipe: one touches the run or a group around it
                 "i": i, "pipefail": state["pipefail"] is True, "red": bool(opened) and not limited,
                 "runner": runner(rest), "gradle": is_gradle(rest), "sure": sure_gradle(rest), "pick": picks_go(rest), "loop": f.loop,
                 "cut": to_pipe or state["cut"] or _diverts(e[2]), "part": state["cut"] or _drops(ev, i, e[2]), "ctl": f.ctl or f.neg or bool(state["left"]),
@@ -514,6 +522,20 @@ def _runs(ev, cwd):
         r["ok"] = clean and r["at"] > bad
         r["fail"] = clean and r["fail"] and not r["ands"] and r["at"] == len(conns)
     return runs, others, gradle
+
+
+def _spot(r, here=True, by=None):
+    """The `spots` entry of a run; here: it took place in the folder of the row."""
+    return {"i": r["i"], "pipefail": r["pipefail"], "by": by,
+            "clean": not (r["ctl"] or r["maybe"] or r["any"] or r["bg"] or r["loop"]),
+            "red": r["red"] and not r["ands"] and here, "joined": r["ands"], "tests": r["sure"] or not r["gradle"]}
+
+
+def gate_runs(ev, cwd, match):
+    """([one dict per command that `match` names], commands that take time). dir, own_ok, own_fail as in `find`, for this run alone ·
+    keys = what `match` gave · pipe = a pipe or an input redirect of a group touches it · spot = its entry for evf_code."""
+    runs, others, _ = _runs(ev, os.path.normpath(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) else None, match)
+    return [{"dir": r["dir"], "keys": r["keys"], "own_ok": r["ok"], "own_fail": r["fail"], "pipe": r["pipe"], "spot": _spot(r)} for r in runs], others
 
 
 def find(cmd, cwd):
@@ -541,9 +563,6 @@ def find(cmd, cwd):
             "part": any(r["part"] for r in same),
             "pick": any(r["pick"] for r in same),
             "sure": all(r["sure"] for r in same),
-            "spots": [{"i": r["i"], "pipefail": r["pipefail"], "by": r["runner"],
-                       "clean": not (r["ctl"] or r["maybe"] or r["any"] or r["bg"] or r["loop"]),
-                       "red": r["red"] and not r["ands"] and r["dir"] == top["dir"],
-                       "joined": r["ands"], "tests": r["sure"] or not r["gradle"]} for r in same],
+            "spots": [_spot(r, r["dir"] == top["dir"], r["runner"]) for r in same],
             "gradle": (len(gradle) if all(c for c, _ in gradle) else None, all(t for _, t in gradle))
             if top["kind"] == "test" and all(r["gradle"] for r in same) else None}

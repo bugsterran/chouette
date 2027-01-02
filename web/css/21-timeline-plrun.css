@@ -100,6 +100,7 @@ html[data-theme=light] .tlpst{--tlpl-bk:var(--nx-warn,#8b6401)}
   color:var(--nx-t2,#909298);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tlpl > .plev::before{content:'';display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:var(--pv);vertical-align:1px}
 .tlpl > .plev.plevng{--pv:var(--nx-err,#f45460)}
+.tlpl > .plev.plevnr{--pv:var(--nx-t3,#84868c)}   /* no result recorded: grey dot; the chip line below is grey already */
 /* Stage bands under the session's bars: 3px at the track bottom; bars stop 4px above it (.tlrs .tlb), so nothing is covered.
    Family colour at .55 for settled stages; the running / sent-back / failed stage uses the stepper's colour at full strength. */
 /* ⚠The faint span tone is a color-mix background, not opacity: parent opacity would also dim the solid work pieces inside. */

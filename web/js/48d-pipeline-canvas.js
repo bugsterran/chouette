@@ -201,13 +201,14 @@ function plNodeHtml(E, n, bad, lt, cdy){   // cdy = 48c plgChipDy offset (status
     + '<i class="plport plpbk" data-plport=loop title="' + esc(T('Drag to an earlier stage to loop back on failure')) + '"></i>'
     + '<div class=plt>' + icon + esc(plgShow(n.title)) + rb + '</div><div class=plna>' + esc(n.agent || '') + '</div>' + adh
     + mln + (chips.length || unv ? '<div class=plnc title="' + esc(chips.map(c => c[0] + ' — ' + c[1]).join('\n')) + '">' + unv + esc(chips.map(c => c[0]).join(' · ')) + '</div>' : '')
-    + (L && typeof PLS === 'object' ? plEvLine(plEvRows(PLS.proj), L, plEvCommits(PLS.proj), typeof FEATS === 'object' && FEATS.harness !== false) : '') + live + pb + '</div>';
+    + (L && typeof PLS === 'object' ? (g => plEvLine(g.rows, L, plEvCommits(PLS.proj), typeof FEATS === 'object' && FEATS.harness !== false, g))(plEvGate(PLS.proj, E.pn, n.title, E.pr)) : '') + live + pb + '</div>';
 }
 function plCanvas(p, d, lt, lv){   // lv = the caller's plViewRun result (Watch), computed here when not passed
   const E = plEnt(p), G = E.G, chk = plgCheck(G), bad = {};
-  E.lt = lt || null;
+  E.lt = lt || null; E.pn = p.name;
   const wt = typeof plWatchFor === 'function' && plWatchFor(p);
   if(wt && lv === undefined) lv = plViewRun(PLS.proj, p.name);
+  E.pr = (lv && lv.pr) || null;   // plNodeHtml: gate line (48f plEvGate)
   if(wt && typeof plWatchFollow === 'function') plWatchFollow(E, lt, plWRunKey(lv));   // before node HTML reads E.sel; same run the pane shows
   chk.errs.forEach(x => { if(x.id) bad[x.id] = 1; });
   const v = E.view || { x: 0, y: 0, z: 1 }, VG = plVG(E);

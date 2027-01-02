@@ -56,7 +56,7 @@ html[data-ui=next][data-theme=light] .plw .plport[data-plport]:hover{border-colo
 html[data-ui=next][data-theme=light] .plw .plpbk[data-plport]:hover{border-color:#d97706}
 html[data-ui=next][data-theme=light] .plw .plrb{background:color-mix(in srgb,#b45309 16%,transparent);color:color-mix(in srgb,#b45309 60%,var(--nx-t1))}
 html[data-ui=next][data-theme=light] .plovr.on .plovst.plov-done{color:#1f6635}
-html[data-ui=next][data-theme=light] .plnd .plev:not(.plevng){color:#1f6635}   /* --nx-ok was 4.02–4.2:1 on the family tints at 11px; 5.64+ */
+html[data-ui=next][data-theme=light] .plnd .plev:not(.plevng):not(.plevnr){color:#1f6635}   /* --nx-ok was 4.02–4.2:1 on the family tints at 11px; 5.64+ */
 html[data-ui=next][data-theme=light] .plrtb td.plrt-back .plrtpl{color:color-mix(in srgb,#b45309 75%,var(--nx-t1));background:color-mix(in srgb,#b45309 14%,transparent)}   /* #d9a441 was 3.01:1; 5.45 */
 html[data-ui=next][data-theme=light]{--pl-back:#b45309}   /* «back» amber token (43-pipeline.css); 5.0:1 on white */
 html[data-ui=next][data-theme=light] .plw .plnd .plls{box-shadow:0 1px 3px rgba(0,0,0,.12)}

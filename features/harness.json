@@ -3,7 +3,7 @@
   "title": "Harness report",
   "default_on_public": true,
   "deps": ["pipeline"],
-  "modules": ["harness", "harness_person", "harness_plat", "hook_remove"],
+  "modules": ["gate_rows", "harness", "harness_person", "harness_plat", "hook_remove"],
   "routes": ["/api/harness", "/api/harness/file", "/api/hooks/remove"],
   "threads": [],
   "state_keys": [],
